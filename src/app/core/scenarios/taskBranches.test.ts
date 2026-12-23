@@ -235,3 +235,18 @@ test("消す直前に、最後の先と追いかけ先を記録してから消�
   const backup = JSON.parse(fs.readFileSync(path.join(t.noteFake.defaultDir, t.project.name, "タスク", "0001_使っている", ".kickoff-task.json"), "utf8")) as { branches: { name: string; tip: string }[] };
   assert.deepEqual(backup.branches.map((b) => [b.name, b.tip]), [["feat/x", last]]);
 });
+
+test("記録を書けなくても、つなぐ・作業・ワークツリーを消すは失敗しない", async () => {
+  const t = setupBranches();
+  t.k.db.exec("CREATE TRIGGER refuse_task_branches BEFORE INSERT ON task_branches BEGIN SELECT RAISE(ABORT, '書けない'); END");
+  const chat = await t.chatIn("feat/x");
+  await t.task({ name: "書けない" });
+  assert.equal((await t.link(1, chat.id)).status, 201);
+  assert.equal((await t.say(chat.id)).status, 200);
+  await untilIdle(t, chat.id);
+  assert.equal((await chatOf(t, chat.id)).status, "completed");
+  const removed = await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.projectId }, body: { path: chat.wt, force: true, delete_branch: true } });
+  assert.equal(removed.status, 200, JSON.stringify(removed.body));
+  assert.equal(t.git("branch", "--list", "feat/x").trim(), "");
+  assert.deepEqual(t.names(), []);
+});

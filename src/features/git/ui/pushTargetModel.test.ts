@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { PushTarget } from "@shared/git/pushTarget";
-import { pushTargetQuestion } from "./pushTargetModel";
+import { pullsBeforeSync, pushTargetQuestion } from "./pushTargetModel";
 
 const CROSSED: PushTarget = { kind: "crossed", upstream: "origin/develop", upstream_branch: "develop" };
 const labels = (q: ReturnType<typeof pushTargetQuestion>) => q?.choices.map((c) => c.label);
@@ -25,4 +25,10 @@ test("送り先の確かめ: リモートが 2 つ以上なら、リモートの
 test("送り先の確かめ: PR を作る前は、同じ名前のブランチだけを出す", () => {
   const question = pushTargetQuestion({ branch: "feat", target: CROSSED, several_remotes: false }, { sameNameOnly: true });
   assert.deepEqual(labels(question), ["feat へプッシュ"]);
+});
+
+test("コミットして同期: 遅れていれば先にプルする。同じ名前のブランチへ直すときは、名前の違う追いかけ先を取り込まない", () => {
+  assert.deepEqual([pullsBeforeSync(0, undefined), pullsBeforeSync(2, undefined)], [false, true]);
+  assert.equal(pullsBeforeSync(2, { to: "same_name", seen_upstream: "origin/develop" }), false);
+  assert.equal(pullsBeforeSync(2, { to: "upstream", seen_upstream: "origin/develop" }), true);
 });

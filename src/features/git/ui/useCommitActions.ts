@@ -5,6 +5,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { ActionState } from "@/foundation/ui/hooks/useAction";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { askPushTarget, sendPush, type PushAnswer } from "./pushTargetAsk";
+import { pullsBeforeSync } from "./pushTargetModel";
 import type { GitStatusController } from "./useGitStatus";
 
 /** コミットの欄の操作（実行中は、ほかの操作のボタンも押せなくする） */
@@ -75,9 +76,8 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
     if (!answer) return;
     await action.run("commit", async () => {
       if (stageAll) await git.act("stage", changes.map((f) => f.path));
-      // 同期は、遅れている分を先に早送りで取り込んでからコミットする（コミットのあとでは早送りできないため）。
-      // 送り先を同じ名前のブランチに直すときは、名前の違ういまの追いかけ先を取り込まない
-      if (mode === "sync" && status.behind > 0 && answer.destination?.to !== "same_name") await git.pull();
+      // 同期は、遅れている分を先に早送りで取り込んでからコミットする（コミットのあとでは早送りできないため）
+      if (mode === "sync" && pullsBeforeSync(status.behind, answer.destination)) await git.pull();
       await git.commit(message, amend);
       setMessage("");
       if (pushes) await sendPush(answer, { load: git.pushTarget }, git.push);

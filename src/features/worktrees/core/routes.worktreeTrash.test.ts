@@ -210,3 +210,18 @@ test("前の形の件（フォルダを持たない）: 途中の変更の控え
   assert.equal(made.head, head);
   assert.equal(fs.readFileSync(path.join(made.root, "a.txt"), "utf8"), "書きかけ\n");
 });
+
+test("ワークツリーだけを消した件は、残したブランチが進んだあとでも、進んだ先とコミットしていない変更で戻る", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt } = await worktreeOf(ctx, "feat/on");
+  fs.writeFileSync(path.join(wt.root, "a.txt"), "書きかけ\n");
+  assert.equal((await remove(ctx, wt.path, { force: true })).status, 200);
+  const next = git("commit-tree", "feat/on^{tree}", "-p", "feat/on", "-m", "残したブランチの続き").trim();
+  git("branch", "-f", "feat/on", next);
+  const [item] = await trashList(ctx);
+  assert.equal((await restore(ctx, item.id)).status, 200);
+  assert.equal(gitIn(wt.root)("rev-parse", "HEAD").trim(), next, "ブランチは動かさない");
+  assert.equal(fs.readFileSync(path.join(wt.root, "a.txt"), "utf8"), "書きかけ\n");
+  assert.match(worktreeList(repo), /branch refs\/heads\/feat\/on/);
+});
