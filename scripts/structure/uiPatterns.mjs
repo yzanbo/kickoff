@@ -33,6 +33,7 @@ export const UI_PATTERNS = [
   {
     name: "list-shared-actions",
     files: ["src/features/{sidebar,board}/ui/**"],
+    codeOnly: true,
     // グループを作る（失敗をその場に出す）・まだ共通の確かめを通らない・読むだけ
     allow: ["GroupCreateForm.tsx", "ArchiveAllButton.tsx", "useFeed.ts"].map((f) => `src/features/board/ui/${f}`),
     // 失敗の種類を見分ける ApiError は読んでよい
@@ -43,12 +44,14 @@ export const UI_PATTERNS = [
   {
     name: "reorder-through-save",
     files: ["renderer"],
+    codeOnly: true,
     // 保存する関数 3 つと、プロジェクトのグループの見出しの並べ替え（変える設定がない）・コアの API の宣言 3 つ
     allow: [
       ...["projects/ui/projectOrder.ts", "chatList/ui/chatOrder.ts", "groups/ui/saveGroupOrder.ts", "projects/ui/groups/useSlotReorder.ts"],
       ...["projects/ui/api/projects.ts", "chat/ui/api/chats.ts", "groups/ui/api/groups.ts"],
     ].map((f) => `src/features/${f}`),
-    forbid: [{ text: "reorderProjects" }, { text: "reorderChats" }, { text: "reorderGroups" }, { text: "/api/project-groups/order" }],
+    // 名前だけでなくパスも見る（名前を変えても、API を通さずに書いても当たる）
+    forbid: ["reorderProjects", "reorderChats", "reorderGroups", "/api/projects/order", "/chats/order", "/groups/order", "/api/project-groups/order"].map((text) => ({ text })),
     message: "並べ替えの保存は saveProjectOrder・saveChatOrder・saveGroupOrder・useSlotReorder を通す（失敗は知らせ、画面の設定は保存できてから変える）",
   },
 ];

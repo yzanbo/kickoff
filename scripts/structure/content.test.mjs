@@ -22,3 +22,10 @@ test("要らない例外: 直したあとに残った・決まりの範囲の外
     assert.deepEqual(violationsWith(["src/core/clock.ts", glob]), [`pattern:no-raw-clock:allow:${glob}`], glob);
   }
 });
+
+test("codeOnly: text だけの決まりでも、文書と CSS は見ない", () => {
+  const texts = new Map(["src/core/a.ts", "src/core/a.css", "src/core/AGENTS.md"].map((file) => [file, "reorder"]));
+  const found = (codeOnly) => checkPatterns(texts, { patterns: [{ name: "no-reorder", files: ["src/core/**"], codeOnly, forbid: [{ text: "reorder" }], message: "書かない" }] }).map((v) => v.key);
+  assert.deepEqual(found(true), ["pattern:no-reorder:src/core/a.ts"]);
+  assert.equal(found(false).length, 3);
+});

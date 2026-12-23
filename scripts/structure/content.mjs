@@ -205,9 +205,9 @@ export function checkPatterns(sources, config) {
   const out = [];
   for (const rule of config.patterns ?? []) {
     const files = expandLayers(rule.files, layers);
-    const syntax = rule.forbid.some(readsSyntax);
+    const codeOnly = rule.codeOnly || rule.forbid.some(readsSyntax);
     // この決まりで見るファイル（例外を引く前）
-    const watched = [...sources].filter(([file]) => (!syntax || isCodeFile(file)) && matchesAny(file, files) && !skipsTest(file, rule, config, "exclude"));
+    const watched = [...sources].filter(([file]) => (!codeOnly || isCodeFile(file)) && matchesAny(file, files) && !skipsTest(file, rule, config, "exclude"));
     const needed = new Set();
     for (const [file, source] of watched) {
       const count = countForbidden(file, source, rule.forbid);
@@ -218,7 +218,7 @@ export function checkPatterns(sources, config) {
     }
     // 要らなくなった例外が残ると、そのファイルが見張られないままになる
     for (const glob of rule.allow ?? []) {
-      if (!needed.has(glob)) out.push({ kind: "pattern", key: `pattern:${rule.name}:allow:${glob}`, value: 1, message: `決まり ${rule.name} の例外 ${glob} は、もう要らない（allow から消す）` });
+      if (!needed.has(glob)) out.push({ kind: "pattern", key: `pattern:${rule.name}:allow:${glob}`, value: 1, message: `決まり ${rule.name} の例外 ${glob} は、もう要らない（allow から消す。禁じた名前のほうを変えたのなら、forbid を新しい名前に直す）` });
     }
   }
   return out;
