@@ -8,6 +8,8 @@ import { git } from "@/foundation/core/workplace/git";
 import { shaOf } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { dropTrashRefs, saveBranchRef, type GitApi } from "@/features/git/core/index";
+import { mergeFactsOf, type MergeCheck } from "./inspect";
+import { lossText } from "./report";
 
 /**
  * ブランチが消えたあとの失敗（控えを、消えた先に合わせられなかった）。消える前の失敗と違い、フォルダや記録を元へ戻しても
@@ -71,14 +73,17 @@ export async function dropBranchItem(trashBin: BranchTrashBin, repo: string, tra
  * ワークツリーのないブランチを消す（ゴミ箱の件の ID を返す）。取り出している作業場所があれば断る（フォルダのない記録も。先に記録を片付ける）。
  * 消せずに残ったら控えも残さない。BranchGoneError のときだけは、ブランチがもうないので件と控えを残す
  */
-export async function removeBranch(deps: { trashBin: BranchTrashBin; withRepoLock: GitApi["withRepoLock"] }, project: Project, branch: string, byChatId: number | null): Promise<string> {
+export async function removeBranch(deps: { trashBin: BranchTrashBin; withRepoLock: GitApi["withRepoLock"]; mergeChecks: readonly MergeCheck[] }, project: Project, branch: string, byChatId: number | null): Promise<string> {
   const repo = project.repo_path;
+  const ref = `refs/heads/${branch}`;
+  // GitHub に聞くことがあるので、リポジトリの順番待ちの外で調べる（ゴミ箱の件の名前に使うだけ）
+  const loss = lossText({ branch, changes: 0, ...(await mergeFactsOf(project, branch, await shaOf(repo, ref), await listWorktrees(repo, { fresh: true }), deps.mergeChecks)) });
   return deps.withRepoLock(repo, "user", async () => {
     const holder = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === branch);
     if (holder) throw new Conflict(`ブランチ「${branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
-    const tip = await shaOf(repo, `refs/heads/${branch}`);
+    const tip = await shaOf(repo, ref);
     if (tip === null) throw new NotFound(`ブランチ「${branch}」が見つかりません`);
-    const trashId = await saveBranchItem(deps.trashBin, project, { label: `ブランチ ${branch}`, byChatId, details: { branch, tip } });
+    const trashId = await saveBranchItem(deps.trashBin, project, { label: `ブランチ ${branch}${loss ? `（${loss}）` : ""}`, byChatId, details: { branch, tip } });
     try {
       await deleteSavedBranch(repo, branch, { trashId, tip });
     } catch (e) {

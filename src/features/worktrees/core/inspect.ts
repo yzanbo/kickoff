@@ -39,19 +39,25 @@ export async function inspectWorktree(project: Project, worktree: GitWorktree, l
     const unmerged = tip ? await countOnlyHere(repo, tip, true, { branches: [], remotes: [] }).catch(() => null) : 0;
     return { folder, branch, changes, merged: null, unmerged, tip };
   }
+  return { folder, branch, changes, tip, ...(await mergeFactsOf(project, branch, tip, list, mergeChecks)) };
+}
+
+/** ブランチが取り込み済みかと、取り込んでいないコミットの数（tip = ブランチの先。ワークツリーのないブランチにも使う） */
+export async function mergeFactsOf(project: Project, branch: string, tip: string | null, list: GitWorktree[], mergeChecks: readonly MergeCheck[]): Promise<Pick<FinishFacts, "merged" | "unmerged">> {
+  const repo = project.repo_path;
   const main = list.find((w) => w.main);
   const into = main?.branch ?? null;
   const mainRef = into ? `refs/heads/${into}` : (main?.head ?? null);
-  if (!tip || !mainRef) return { folder, branch, changes, merged: null, unmerged: tip ? null : 0, tip };
+  if (!tip || !mainRef) return { merged: null, unmerged: tip ? null : 0 };
   const unmerged = await countCommits(repo, [tip, "--not", mainRef]).catch(() => null);
   // ローカルで取り込んだ: ブランチの先が本体のブランチに含まれている
-  if (await isAncestor(repo, tip, mainRef)) return { folder, branch, changes, merged: { via: "local", into: into ?? "本体" }, unmerged: 0, tip };
+  if (await isAncestor(repo, tip, mainRef)) return { merged: { via: "local", into: into ?? "本体" }, unmerged: 0 };
   // GitHub などで取り込んだ: PR がマージ済みで、PR に入った最後のコミットのあとに手元で足したコミットがない
   for (const check of mergeChecks) {
     const pr = await check.mergedPull(project, branch).catch(() => null);
-    if (pr && (pr.head_sha === tip || (await isAncestor(repo, tip, pr.head_sha)))) return { folder, branch, changes, merged: { via: "github", pr: pr.number }, unmerged, tip };
+    if (pr && (pr.head_sha === tip || (await isAncestor(repo, tip, pr.head_sha)))) return { merged: { via: "github", pr: pr.number }, unmerged };
   }
-  return { folder, branch, changes, merged: null, unmerged, tip };
+  return { merged: null, unmerged };
 }
 
 /** AI が指したワークツリー（フォルダ・一番上・ブランチの名前・フォルダの名前のどれか。空なら undefined） */

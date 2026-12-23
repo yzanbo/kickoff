@@ -67,7 +67,7 @@ test("ワークツリーが先に消えて残ったブランチを出し、消�
   t.git("branch", "-f", "feat/only", tip);
   assert.match(reasonOf(await task.close([pickOf(other)])), /ブランチ「feat\/only」を消すと失うものが増えました/);
   assert.equal((await task.close([pickOf(branchOf(await task.plan()))])).kind, "finished");
-  assert.deepEqual([t.branches(), t.trash()], [["main"], ["branch ブランチ feat/only"]]);
+  assert.deepEqual([t.branches(), t.trash()], [["main"], ["branch ブランチ feat/only（取り込んでいないコミット 1 個）"]]);
 });
 
 test("フォルダだけ消えたワークツリーは、記録だけか、記録とブランチを片付けられる。ほかのフォルダのない記録には触らない", async () => {

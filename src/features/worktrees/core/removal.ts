@@ -71,7 +71,7 @@ export interface WorktreeRemoval {
 export function createWorktreeRemoval(d: {
   remover: WorktreeRemover;
   stores: Pick<WorktreeStores, "worktreeEnvs">;
-  branches: Pick<WorktreeRemoverDeps, "trashBin" | "withRepoLock">;
+  branches: Pick<WorktreeRemoverDeps, "trashBin" | "withRepoLock" | "mergeChecks">;
   connectionsIn(folder: string): { id: number; name: string }[];
   terminals(): WorktreeTerminalsPort | null;
   remoteBranches: RemoteBranches;

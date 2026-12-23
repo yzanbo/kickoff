@@ -48,7 +48,7 @@ test("ブランチだけを消すとゴミ箱に 1 件入り、git の掃除の�
   await removal(ctx).removeBranch(ctx.project, "feat");
   assert.equal(shaOf("refs/heads/feat"), "");
   const [item] = ctx.trashBin.items.list(ctx.project.id);
-  assert.deepEqual([item.kind, item.label, item.details], ["branch", "ブランチ feat", { branch: "feat", tip }]);
+  assert.deepEqual([item.kind, item.label, item.details], ["branch", "ブランチ feat（取り込んでいないコミット 1 個）", { branch: "feat", tip }]);
   git("reflog", "expire", "--expire=now", "--all");
   git("gc", "-q", "--prune=now");
 

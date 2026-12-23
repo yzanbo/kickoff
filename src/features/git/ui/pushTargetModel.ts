@@ -11,7 +11,7 @@ export function pushTargetQuestion({ branch, target, several_remotes }: PushTarg
   const same = { value: "same_name" as const, label: `${sameName} へプッシュ`, primary: true };
   if (sameNameOnly) {
     return {
-      title: `「${branch}」を「${sameName}」へプッシュしますか？`,
+      title: `「${branch}」を、同じ名前のブランチへプッシュしますか？`,
       message: `${reason}PR は同じ名前のブランチから作るので、「${sameName}」へプッシュし、次からのプッシュ先もそちらに直します。`,
       choices: [same],
     };
