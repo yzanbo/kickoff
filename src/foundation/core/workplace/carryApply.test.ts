@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { addSubmodule, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { stashForCarry } from "./carry";
+import { stashForCarry } from "./carryStash";
 import { applyCarryTo, carryOutcomeOf, hashFiles, openCarryFiles } from "./carryApply";
 
 const BASE = { "text.txt": "1\n2\n3\n", "other.txt": "o\n", "bin.dat": "\0a", "gone.txt": "g\n" };
@@ -69,8 +69,16 @@ test("ステージした変更がぶつかると何も入らないので、ス�
     git("add", "text.txt");
     w("new.txt", "new\n");
   });
-  t.git("config", "stash.index", "true");
+  // 同じぶつかりを前に直した覚えを作る（当てると、直って見えるのに失敗と返る）
   t.git("config", "rerere.enabled", "true");
+  t.git("config", "rerere.autoupdate", "true");
+  assert.throws(() => t.inWt("stash", "apply", t.carried.sha));
+  writer(t.wt)("text.txt", "1\nboth\n3\n");
+  t.inWt("add", "text.txt");
+  t.inWt("rerere");
+  t.inWt("reset", "-q", "--hard");
+  t.inWt("clean", "-fdq");
+  t.git("config", "stash.index", "true");
   assert.deepEqual(await t.apply(), { kind: "conflict", unresolved: ["text.txt"], blocked: [], unstaged: true });
   assert.equal(t.read("new.txt"), "new\n");
 });
@@ -116,6 +124,44 @@ test("移した先に別の中身がある新しいファイルは「入らな�
   assert.equal(same.read("long.txt"), "theirs\n2\n3\n4\n5\n6\n7\n8\nmine\n");
 });
 
+test("同じ変更がもう入っているファイル・移した先で名前の変わったファイルを、入らなかったと取り違えない", async () => {
+  const long = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
+  const t = await carriedTo(
+    (w, git) => {
+      w("same.txt", long.replace("1", "theirs").replace("9", "mine"));
+      git("mv", "old.txt", "moved.txt");
+      w("new.txt", "theirs\n");
+    },
+    (w) => {
+      w("same.txt", long.replace("9", "mine"));
+      w("old.txt", long.replace("5", "mine"));
+      w("new.txt", "mine\n");
+    },
+    { files: { "same.txt": long, "old.txt": long.replace("1", "old") } },
+  );
+  assert.deepEqual(await t.apply(), { kind: "conflict", unresolved: [], blocked: ["new.txt"], unstaged: false });
+  assert.match(t.read("moved.txt"), /4\nmine\n6/);
+});
+
+test("サブモジュールに変更があっても、ほかの変更は入る", async () => {
+  const root = tempDir({ real: true });
+  const { dir, git } = gitRepo({ dir: path.join(root, "app"), files: BASE });
+  const sub = addSubmodule(dir, "sub");
+  const wt = path.join(root, "wt");
+  git("worktree", "add", "-q", "-b", "theirs", wt);
+  writer(wt)("new.txt", "theirs\n");
+  writer(sub.dir)("in.txt", "changed\n");
+  sub.git("commit", "-q", "-am", "sub");
+  git("add", "sub");
+  writer(dir)("text.txt", "1\n2\nmine\n");
+  writer(dir)("new.txt", "mine\n");
+  const carried = await stashForCarry(dir);
+  assert.ok(carried);
+  assert.deepEqual(await applyCarryTo(wt, carried), { kind: "conflict", unresolved: [], blocked: ["new.txt"], unstaged: false });
+  assert.equal(fs.readFileSync(path.join(wt, "text.txt"), "utf8"), "1\n2\nmine\n");
+  assert.equal(fs.readFileSync(path.join(sub.dir, "in.txt"), "utf8"), "changed\n");
+});
+
 test("新しいファイルの名前が移した先のフォルダと重なったとき、巻き添えで入らなかった新しいファイルも挙げる", async () => {
   const t = await carriedTo((w) => w("name/in.txt", "theirs\n"), (w) => (w("name", "mine\n"), w("z.txt", "z\n")));
   const outcome = await t.apply();
@@ -144,6 +190,12 @@ test("直ったか: 未解決の印が消え、中身も入れた直後と違え
   t.inWt("add", "text.txt");
   assert.deepEqual((await openCarryFiles(t.wt, carry)).unresolved, ["text.txt"], "印の消えた中身のまま");
   t.inWt("reset", "-q", "text.txt");
+  // 中身だけ直して、まだ git add していない
+  const fresh = await carriedTo((w) => w("text.txt", "1\ntheirs\n3\n"), (w) => w("text.txt", "1\nmine\n3\n"));
+  await fresh.apply();
+  const marked = { unresolved: await hashFiles(fresh.wt, ["text.txt"]), blocked: [] };
+  writer(fresh.wt)("text.txt", "1\nboth\n3\n");
+  assert.deepEqual((await openCarryFiles(fresh.wt, marked)).unresolved, ["text.txt"], "未解決の印が残っている");
   writer(t.wt)("text.txt", "1\nboth\n3\n");
   fs.rmSync(path.join(t.wt, "new.txt"));
   assert.deepEqual(await openCarryFiles(t.wt, carry), { unresolved: [], blocked: [] });

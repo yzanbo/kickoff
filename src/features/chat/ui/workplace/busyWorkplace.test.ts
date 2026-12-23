@@ -61,7 +61,7 @@ test("checkBusyWorkplace: 作業中でなければ聞かずに「このまま」
 test("checkBusyWorkplace: 新しいワークツリーで始めるなら、送ろうとした場所のブランチをはじめの元にして、名前と元を聞く（既定がそれでも、元は聞く）", async () => {
   await loadActiveChats([makeChat(4, { project_id: PROJECT, worktree_path: "/wt/0136", status: "running" })]);
   setAction("worktree");
-  const bases = vi.fn(async (_projectId: number, _from: string | null): Promise<WorktreeBaseChoices> => ({ refs: ["refs/heads/main", "refs/heads/task/0136"], initial: { kind: "branch", ref: "refs/heads/task/0136" } }));
+  const bases = vi.fn(async (_projectId: number, _from: string | null): Promise<WorktreeBaseChoices> => ({ refs: ["refs/heads/main", "refs/heads/task/0136"], initial: { kind: "branch", ref: "refs/heads/task/0136" }, in_use: [] }));
   useTestContributions([worktreeSources.item({ bases } as unknown as WorktreeSource)]);
   const names: (string | undefined)[] = [];
   setAskHost((req) => {

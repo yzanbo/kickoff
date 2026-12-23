@@ -3,13 +3,13 @@ import { useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { workplaceMoveApi } from "./api";
-import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
+import { aliveWorktree, useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChipPicker } from "@/foundation/ui/kit/ChipPicker";
 import { useChatWorkplace } from "@/foundation/ui/workplace/useWorkplace";
 import { WORKPLACE_SHORT_LABELS } from "@/foundation/ui/workplace/workplace";
 import { workplaceDecor, workplaceDecorLines } from "@/foundation/ui/workplace/workplaceDecor";
 import { askNewWorktree } from "@/foundation/ui/workplace/newWorktreeAsk";
-import { isGoneWorktree, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
+import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { moveChatWorkplace, workplaceMoveBlock } from "./moveWorkplace";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
@@ -34,7 +34,7 @@ export function useWorkplaceChoices(chat: Pick<Chat, "project_id" | "worktree_pa
   const resolve = async (value: string): Promise<{ place: WorkplaceChoice; label?: string } | null> => {
     if (value === NEW) {
       // はじめの元は、このチャットの作業場所のブランチ（フォルダがもうなければ本体のブランチ）
-      const from = isGoneWorktree(worktrees, chat.worktree_path) ? null : chat.worktree_path;
+      const from = await aliveWorktree(chat.project_id, chat.worktree_path);
       const made = await askNewWorktree(chat.project_id, { from, onExisting: "refuse" });
       return made && { place: { kind: "new", ...made } };
     }

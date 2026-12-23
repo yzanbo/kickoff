@@ -52,6 +52,8 @@ export interface WorkplaceMoveInput {
   carried?: boolean;
   /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら null） */
   carry?: WorkplaceCarry | null;
+  /** 変更を持っていったとき、中の変更が元の作業場所に残ったサブモジュール */
+  submodulesLeft?: string[];
   /** ワークツリーを片付けたとき、コミットしていない変更を控えに入れた */
   backedUp?: boolean;
   /** ワークツリーを片付けたとき、消す直前に確かめたそのワークツリーのブランチ（ブランチから外れていれば null で、チャットが最後に作業したブランチを使う） */
@@ -137,6 +139,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
       reason: input.reason,
       ...(input.carried ? { carried: true as const } : {}),
       ...(input.carry ? { carry: input.carry } : {}),
+      ...(input.submodulesLeft?.length ? { submodules_left: input.submodulesLeft } : {}),
       ...(input.backedUp ? { backed_up: true as const } : {}),
       ...(input.running?.length ? { running: input.running } : {}),
       ...(input.busy ? { busy: input.busy } : {}),

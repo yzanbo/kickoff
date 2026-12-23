@@ -34,6 +34,16 @@ test("選んだ元のブランチから作り、元を追いかけない（利�
   assert.equal(git("for-each-ref", "--format=%(upstream)", "refs/heads/feat/x").toString().trim(), "");
 });
 
+test("新しいブランチだけを頼まれたら、もうあるブランチは、元が同じでも・元を決めたあとにできても使わない", async () => {
+  const { dir, git } = repoWithBase();
+  const origin = await worktreeOriginOf(dir, "feat/x", { base: branchBase("base"), fromDir: dir, onlyNew: true, recorded: null });
+  git("branch", "feat/x", "base");
+  for (const base of [branchBase("base"), null]) await assert.rejects(worktreeOriginOf(dir, "feat/x", { base, fromDir: dir, onlyNew: true, recorded: null }), /同じ名前のブランチ「feat\/x」がもうあります/);
+  await assert.rejects(addWorktree(dir, "feat/x", { origin, onlyNew: true }), Conflict);
+  assert.equal((await addWorktree(dir, "feat/x", { origin })).how, "checked_out");
+  await assert.rejects(addWorktree(dir, "feat/x", { origin, onlyNew: true }), Conflict);
+});
+
 test("同じ名前のタグがあっても、ブランチのほうを元にする", async () => {
   const { dir, git, sha } = repoWithBase();
   git("tag", "base", "main");

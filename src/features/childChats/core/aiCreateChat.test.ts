@@ -268,6 +268,10 @@ test("チャットを作るツール: base_branch の元から作り、承認と
   await create({ worktree_branch: "feat/b" });
   assert.equal(git("rev-parse", "feat/b"), git("rev-parse", "main"));
   assert.deepEqual(asked.map((a) => a.workplace), ["新しいワークツリー（ブランチ feat/a。元: base）", "新しいワークツリー（ブランチ feat/b。元: main）"]);
+  // 作業場所がブランチから外れていれば、そのコミットから作る
+  git("checkout", "-q", "--detach", "base");
+  await create({ worktree_branch: "feat/c" });
+  assert.equal(git("rev-parse", "feat/c"), git("rev-parse", "base"));
 });
 
 test("チャットを作るツール: Git でないプロジェクトではワークツリーを作れない", async () => {

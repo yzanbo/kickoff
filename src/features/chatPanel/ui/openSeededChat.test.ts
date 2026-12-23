@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import type { WorktreeBase } from "@shared/foundation/worktreeBase";
+import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { configureRouter } from "@/foundation/ui/navigation/router";
+import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { panelStateOf } from "@/features/panel/ui";
 import { draftOfPanelTab } from "./drafts/panelDrafts";
-import { openSeededChat } from "./openSeededChat";
+import { openSeededChat, seededChatMessage } from "./openSeededChat";
 import { useChatPanelTestStore } from "./testing";
 
 installMemoryStorage();
@@ -21,4 +23,24 @@ test("「AI に渡す」: 新しいワークツリーを選んだら、名前と
   const [tab] = panelStateOf("kanban:7").tabs;
   const draft = draftOfPanelTab("", { kind: "new", key: tab.key });
   assert.deepEqual([draft?.projectId, draft?.text, draft?.newWorktree], [7, "直して", { branch: "feat/x", base }]);
+});
+
+test("別ウィンドウの「AI に渡す」: その場では開かずメインのウィンドウに頼み、頼んだ中身から、選んだ元の下書きを開ける", () => {
+  useChatPanelTestStore();
+  useTestContributions([popoutKinds.item({ kind: "sidebar", fields: {}, label: "", Page: () => null })]);
+  const focusMain = vi.fn(async () => {});
+  vi.stubGlobal("window", { kickoff: { windows: { focusMain } } });
+  vi.stubGlobal("location", { hash: "#/popout/sidebar" });
+  const base: WorktreeBase = { kind: "branch", ref: "refs/heads/base" };
+  const place = { kind: "new", branch: "feat/x", base } as const;
+  openSeededChat(8, place, { text: "直して" });
+  assert.deepEqual([panelStateOf("kanban:8").tabs.length, focusMain.mock.calls.length], [0, 1]);
+
+  // ウィンドウをまたぐと写しになる
+  const message = structuredClone(seededChatMessage(8, place, { text: "直して" }));
+  vi.stubGlobal("location", { hash: "" });
+  openSeededChat(message.projectId, message.place, message);
+  const [tab] = panelStateOf("kanban:8").tabs;
+  const draft = draftOfPanelTab("", { kind: "new", key: tab.key });
+  assert.deepEqual([draft?.text, draft?.newWorktree], ["直して", { branch: "feat/x", base }]);
 });

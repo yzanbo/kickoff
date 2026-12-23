@@ -153,12 +153,3 @@ export function resolveTaskBranchSuggestion(
   const full = `${normalizedPrefix}${tail}`;
   return { prefix: null, suffix: full, branch: full };
 }
-
-/** ワークツリーが使っていない名前（使っていれば -2・-3…を付ける） */
-export function unusedBranch(base: string, usedBranches: readonly (string | null)[]): string {
-  const used = new Set(usedBranches);
-  if (!used.has(base)) return base;
-  let n = 2;
-  while (used.has(`${base}-${n}`)) n++;
-  return `${base}-${n}`;
-}

@@ -19,7 +19,7 @@ import { ghApi } from "./ghApi";
 import { createRemoteBranchCheck } from "./remoteBranchCheck";
 import { lookupGitHubItems } from "./itemLookup";
 import { githubEnvForGit, listGitHubAccounts } from "./gh";
-import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
+import { autoGitHubRemote, linkedRemoteName, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
 import { WorktreePrWatch } from "./prWatch";
 import { PrNoticeCleanup } from "./prCleanup";
 import { GitHubService } from "./service";
@@ -108,6 +108,7 @@ export function createGitHub(
   // CI の失敗の見張りも相乗りする（ワークツリーのないプロジェクトでも。落ちたら SSE の ci_failed）
   const githubRemotes = env.service.remotes ?? (async (repo: string) => (await readGitHubRemotes(repo)).remotes);
   const basePulls = new BasePulls({ bases: deps.worktrees.bases, remoteGit: k.workplace.git, withRepoLock: deps.git.withRepoLock, remotes: githubRemotes });
+  deps.worktrees.useLinkedRemote((project) => linkedRemoteName(project.repo_path, project.github_remote));
   const prWatch = new WorktreePrWatch({
     store,
     publish: (e) => bus.publish(e),

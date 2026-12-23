@@ -1,6 +1,7 @@
 // ワークツリーの一覧に、元のブランチのいまの様子を付ける（マージ済みか・あと何件かは覚えず、そのつど手元の Git で調べる。通信はしない）
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { baseRefName } from "@shared/foundation/worktreeBase";
+import type { Project } from "@shared/projects/types";
 import type { MergedIntoState, WorktreeBaseStatus } from "@shared/worktrees/baseStatus";
 import { limiter } from "@/foundation/core/system/limiter";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
@@ -22,19 +23,29 @@ export class WorktreeBaseStatuses {
   private readonly contained = ttlCache<string, boolean>(ANSWERS);
   private readonly counts = ttlCache<string, number>(ANSWERS);
 
-  constructor(private readonly records: Pick<WorktreeBaseRecords, "all">) {}
+  constructor(private readonly deps: { records: Pick<WorktreeBaseRecords, "all">; linkedRemote: (project: Project) => Promise<string | null> }) {}
 
   /** 一覧に元の様子を付ける（本体・記録のないブランチには付けない）。調べる所で失敗しても、一覧はそのまま返す */
-  async attach(repo: string, list: GitWorktree[]): Promise<GitWorktree[]> {
-    const rows = await this.records.all(repo);
+  async attach(project: Project, list: GitWorktree[]): Promise<GitWorktree[]> {
+    // Git で管理していないプロジェクト（一覧が空）では、記録を読めないと警告が出るので聞かない
+    if (!list.some((w) => !w.main && w.branch !== null)) return list;
+    const repo = project.repo_path;
+    const rows = await this.deps.records.all(repo);
     const rowOf = (w: GitWorktree) => (w.main || w.branch === null ? undefined : rows.get(w.branch));
     if (!list.some(rowOf)) return list;
     try {
-      const branches = await readBranchTips(repo);
+      const branches = await readBranchTips(repo, () => this.deps.linkedRemote(project));
+      // 同じ元のワークツリーがいくつあっても、先を聞くのは 1 回
+      const known = new Map<string, Promise<string[]>>();
+      const tipsOf = (ref: string): Promise<string[]> => {
+        const tips = known.get(ref) ?? this.run(() => baseTipsOf(repo, branches, ref));
+        known.set(ref, tips);
+        return tips;
+      };
       return await Promise.all(
         list.map(async (w) => {
           const row = rowOf(w);
-          return row ? { ...w, base: await this.statusOf(repo, branches, w.head, row) } : w;
+          return row ? { ...w, base: await this.statusOf(repo, branches, w.head, row, await tipsOf(row.base_ref)) } : w;
         }),
       );
     } catch (e) {
@@ -43,8 +54,7 @@ export class WorktreeBaseStatuses {
     }
   }
 
-  private async statusOf(repo: string, branches: BranchTips, head: string, row: WorktreeBaseRow): Promise<WorktreeBaseStatus> {
-    const tips = await baseTipsOf(repo, branches, row.base_ref);
+  private async statusOf(repo: string, branches: BranchTips, head: string, row: WorktreeBaseRow, tips: readonly string[]): Promise<WorktreeBaseStatus> {
     const isDefault = baseNameOf(branches, row.base_ref)?.isDefault ?? false;
     const defaultName = defaultBranchOf(branches);
     const verdict = baseVerdictOf({

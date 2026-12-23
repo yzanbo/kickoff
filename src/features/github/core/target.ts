@@ -74,9 +74,12 @@ export interface BranchTarget {
   head: PrHead | null;
 }
 
-/** 連携先を決める（chosen = プロジェクトで選んだ remote の名前。null・もうない remote なら自動）。GitHub の remote がなければ null */
+/** 連携先の remote を決める（chosen = プロジェクトで選んだ remote の名前。null・もうない remote なら自動）。GitHub の remote がなければ null */
+const pickGitHubRemote = (remotes: GitHubRemote[], ghDefault: string | null, chosen: string | null): GitHubRemote | null => remotes.find((r) => r.name === chosen) ?? autoGitHubRemote(remotes, ghDefault);
+
+/** 連携先を決める（決まりは pickGitHubRemote） */
 export function pickGitHubTarget(remotes: GitHubRemote[], ghDefault: string | null, chosen: string | null): GitHubTarget | null {
-  const target = remotes.find((r) => r.name === chosen) ?? autoGitHubRemote(remotes, ghDefault);
+  const target = pickGitHubRemote(remotes, ghDefault, chosen);
   return target ? { host: target.host, repo: target.repo } : null;
 }
 
@@ -96,6 +99,12 @@ export function prHeadOf(target: string, pushed: string): PrHead | null {
 export function isPrFrom(head: PrHead, pr: { head_owner: string; is_cross: boolean }): boolean {
   if ("owner" in head) return sameText(head.owner, pr.head_owner);
   return head.fork === null ? !pr.is_cross : pr.is_cross && sameText(head.fork, pr.head_owner);
+}
+
+/** プロジェクトの連携先の remote の名前（GitHub の remote がなければ null） */
+export async function linkedRemoteName(repo: string, chosen: string | null): Promise<string | null> {
+  const { remotes, ghDefault } = await readGitHubRemotes(repo);
+  return pickGitHubRemote(remotes, ghDefault, chosen)?.name ?? null;
 }
 
 /** プロジェクトの連携先（git の remote を読んで決める） */

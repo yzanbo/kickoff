@@ -58,6 +58,16 @@ export function moveToMissingDisk(root: string, disk = "kickoff-test-no-disk"): 
   return gone;
 }
 
+/** 作業場所 dir に、ファイル in.txt のあるサブモジュール name を足してコミットする（git はサブモジュールの中で動かす） */
+export function addSubmodule(dir: string, name: string) {
+  const source = gitRepo({ files: { "in.txt": "in\n" } }).dir;
+  // 手元のフォルダからのサブモジュールは、Git の既定では断られる
+  gitIn(dir)("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", source, name);
+  gitIn(dir)("commit", "-q", "-m", `submodule ${name}`);
+  const inside = path.join(dir, name);
+  return { dir: inside, git: gitIn(inside) };
+}
+
 /** ファイルを書き、すべてステージしてコミットする */
 export function commitFile(dir: string, file: string, content: string, message: string) {
   fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });

@@ -6,9 +6,10 @@ import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMov
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import { fileNames } from "@shared/foundation/fileNames";
-import { carryFiles, carryMissing, carryRefusal, applyCarry, dropCarry, stashForCarry, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { applyCarry, carryChanges, carryMissing, carryRefusal, dropCarry, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import { applyCarryTo } from "@/foundation/core/workplace/carryApply";
 import { keepCarryBackup } from "@/foundation/core/workplace/carryBackup";
+import { HalfStashed, stashForCarry } from "@/foundation/core/workplace/carryStash";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { findWorktree, newWorktreeProblem, removeWorktree, worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -50,9 +51,10 @@ export async function workplaceMoveCheck(deps: WorkplaceUserMoveDeps, chat: Chat
   const dir = workdirOf(chat, project);
   const missing = !fs.existsSync(dir);
   const blocked = await workplaceMoveBlocked(chat, project);
-  const changes = missing || blocked ? [] : await carryFiles(dir).catch((): string[] => []);
+  const none = { files: [], submodules: [] };
+  const { files: changes, submodules } = missing || blocked ? none : await carryChanges(dir).catch(() => none);
   const terminals = runningTerminals(deps, dir, project.id);
-  return { changes, terminals, reserved: [...deps.reservedFolders()], blocked, missing };
+  return { changes, submodules, terminals, reserved: [...deps.reservedFolders()], blocked, missing };
 }
 
 /**
@@ -92,12 +94,14 @@ export async function planUserWorkplaceMove(
   if (refusal) throw new Invalid(refusal);
   const worktreePath = await worktreePathFor(project.repo_path, branch);
   let carried: CarriedChanges | null = null;
+  /** 退避に入れる途中で失敗し、元の場所へ戻しきれなかった変更の知らせ */
+  let stranded: string | null = null;
   let created = false;
   /** ぶつかった・ステージが外れたので、退避を控えとして残す */
   let keep = false;
   // 持っていった変更を元の場所へ戻し、新しいワークツリーを消す。退避を消すのは戻せたときだけ（戻せなければ、変更があるのは退避だけになる）
   const rollback = async (): Promise<string | null> => {
-    const leftover = carried ? await returnCarry(fromDir, carried) : null;
+    const leftover = carried ? await returnCarry(fromDir, carried) : stranded;
     if (created) await removeWorktree(project.repo_path, worktreePath, { force: true, deleteBranch: true }).catch(() => {});
     return leftover;
   };
@@ -105,17 +109,20 @@ export async function planUserWorkplaceMove(
     input: { worktreePath, reason },
     steps: {
       before: async () => {
-        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: body.new_worktree_base ?? null, fromDir });
+        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: body.new_worktree_base ?? null, fromDir, onlyNew: true });
+        // 新しく作ったときだけ来る（ほかが同じ名前で作ったものを、巻き戻しで消さない）
         created = true;
         if (!body.carry) return {};
         try {
+          const { submodules } = await carryChanges(fromDir);
           carried = await stashForCarry(fromDir, carryLabel(chat, branch));
           if (!carried) return {};
           // ぶつかっても移す（移した先で直す）。違う元を選べるので、同じ行がもう変わっていることがある
           const carry = await carryRecord(worktreePath, await applyCarryTo(worktreePath, carried), carried.sha);
           keep = carry !== null;
-          return { carried: true, carry };
+          return { carried: true, carry, submodulesLeft: submodules };
         } catch (e) {
+          if (e instanceof HalfStashed) stranded = leftoverNote(e.carried.tag, e.files);
           throw new Invalid(`コミットしていない変更を持っていけなかったので、作業場所を移しませんでした（${e instanceof Error ? e.message : String(e)}）`);
         }
       },
@@ -134,16 +141,22 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
   try {
     await applyCarry(dir, carried);
   } catch {
+    // 待つ間に元の場所でコミットが進んでいると、ぶつかった印つきで入る（消えたのではないので、分けて伝える）
+    const unresolved = await unresolvedFiles(dir).catch((): string[] => []);
     const missing = await carryMissing(dir, carried).catch(() => null);
-    return leftoverNote(carried.tag, missing ? [...missing.tracked, ...missing.untracked] : []);
+    const files = missing ? [...missing.tracked, ...missing.untracked].filter((file) => !unresolved.includes(file)) : [];
+    return leftoverNote(carried.tag, files, unresolved);
   }
   await dropCarry(dir, carried).catch(() => {});
   return null;
 }
 
 /** 元の場所へ戻せなかった変更の知らせ */
-function leftoverNote(tag: string, files: string[]): string {
-  const names = files.length ? `戻らなかったファイル: ${fileNames(files)}` : "";
-  return `持っていこうとしたコミットしていない変更を、元の場所へ戻せませんでした。変更は消さずに、履歴の退避「${tag}」に残してあります。${names}`;
+function leftoverNote(tag: string, files: string[], unresolved: string[] = []): string {
+  const names = [
+    ...(files.length ? [`戻らなかったファイル: ${fileNames(files)}`] : []),
+    ...(unresolved.length ? [`元の場所でぶつかったまま残っているファイル: ${fileNames(unresolved)}（中身を直し、変更の画面で解決済みにしてください）`] : []),
+  ];
+  return `持っていこうとしたコミットしていない変更を、元の場所へ戻せませんでした。変更は消さずに、履歴の退避「${tag}」に残してあります。${names.join("。")}`;
 }
 

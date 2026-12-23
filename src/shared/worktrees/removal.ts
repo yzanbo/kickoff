@@ -1,4 +1,5 @@
 // ワークツリーを消す前に知らせる注意と、消す確認に添えるチェックの文（Mac の画面とスマホで同じ言葉・同じ決め方にする）
+import { movingFromNote } from "@shared/chat/chatLive";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
@@ -16,7 +17,7 @@ export const removalUnknown = (info: Pick<WorktreeRemovalInfo, "changes_unknown"
 export const removalNeedsForce = (info: Pick<WorktreeRemovalInfo, "changes" | "changes_unknown">): boolean => info.changes > 0 || info.changes_unknown;
 
 /**
- * 消す前に知らせる注意（調べられなかったこと・コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット・どのブランチにもないコミット）。
+ * 消す前に知らせる注意（調べられなかったこと・コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット・どのブランチにもないコミット・移る予約の元に選ばれていて消せないブランチ）。
  * deleteBranch: "ask" はブランチも消すかをこれから選ぶ確認（まだプッシュしていないブランチも知らせる）、false ならブランチを残すので
  * このブランチにしかないコミットの注意は出さない
  */
@@ -27,6 +28,7 @@ export function removalNotes(info: Omit<WorktreeRemovalInfo, "db_connections" | 
     deleteBranch === "ask" && info.has_remote && info.branch && !info.pushed && "このブランチは、まだ GitHub にプッシュしていません。",
     info.has_remote && info.unpushed > 0 && `GitHub にプッシュしていないコミットが ${info.unpushed} 件あります。`,
     deleteBranch !== false && info.only_here > 0 && `このブランチにしかないコミットが ${info.only_here} 件あります。ブランチも消すと、これらのコミットもゴミ箱へ移ります（${TRASH_KEEP_DAYS} 日は戻せます）。`,
+    deleteBranch !== false && info.branch !== null && info.moving_from !== null && `${movingFromNote(info.branch, info.moving_from)}。`,
     info.detached_commits > 0 && detachedNote(info.detached_commits),
   ].filter((note): note is string => Boolean(note));
 }
@@ -40,7 +42,7 @@ export function lossNotes(loss: WorktreeLoss, { deleteBranch }: { deleteBranch: 
   return [
     ...(unknown === null ? [] : [`失うものがあるか調べられませんでした: ${unknown}`]),
     ...removalNotes(
-      { changes, unpushed, only_here, detached_commits: loss.detached ? only_here : 0, has_remote: loss.has_remote, pushed: loss.pushed, branch: null, changes_unknown: false, commits_unknown: false },
+      { changes, unpushed, only_here, detached_commits: loss.detached ? only_here : 0, has_remote: loss.has_remote, pushed: loss.pushed, branch: null, moving_from: null, changes_unknown: false, commits_unknown: false },
       { deleteBranch: deleteBranch && !loss.detached },
     ),
   ];

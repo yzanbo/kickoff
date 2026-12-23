@@ -113,6 +113,7 @@ export interface ChatRunPort {
   hasTurnEnd(chatId: number, kind?: TurnEndKind): boolean;
   retryTurnEnds(): void;
   reservedFolders(): Set<string>;
+  reservedBases(): { chatId: number; ref: string }[];
   /** その作業場所とチャットの AI を動かしてよいか（プロジェクトの信頼の門。AI の CLI を動かして会話を写す前に、continuation.ts の copyPlanOf へ渡す） */
   trustOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck;
   /** 予約した移動のあとの続きの指示を出す箱に置く（止めていて送らないときはお知らせを残す。@shared/chat/outbox の placeContinuation） */
@@ -198,6 +199,8 @@ export function createChatRunner(deps: RunnerDeps) {
     turnEndWork: { count: () => turnEnds.count(), settle: () => turnEnds.stopAndWait() },
     /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にも、新しいチャットを始める場所にもできない） */
     reservedFolders: () => turnEnds.reservedFolders(),
+    /** 移る予約の元に選んだブランチ（消すのを断る。見るのは moveBases.ts） */
+    reservedBases: () => turnEnds.reservedBases(),
     trustOf: (chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck => shell.trustOf(chat),
     continuation: (chatId: number, text: string, afterFinish: boolean) => void shell.dispatch(chatId, { type: "continuation", text, afterFinish }),
 

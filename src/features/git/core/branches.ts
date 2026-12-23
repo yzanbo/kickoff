@@ -1,11 +1,12 @@
 // ブランチ・タグの操作（履歴の左の一覧・コミットのチップの右クリック）と、途中で止まったマージ・リベースの扱い
 import type { GitBranchAction, GitConflictResolution, GitMergePreview, GitOperationAction } from "@shared/git/types";
+import { localRef } from "@shared/foundation/worktreeBase";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { assertBranchName, currentBranch, hasRef, isAncestor, readStashes } from "@/foundation/core/workplace/reads";
-import { gitOperation } from "./status";
+import { gitOperation } from "@/foundation/core/workplace/operation";
 import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, requireTracked, runStoppable, splitRemoteBranch, type BranchActionRunner } from "./actionKit";
 import { COMMIT_ACTIONS } from "./commitActions";
 import { forcePush } from "./forcePush";
@@ -42,6 +43,13 @@ const remoteRef = (name: string) => `refs/remotes/${assertRefName(name)}`;
 async function mergeName(repo: string, ref: string): Promise<string> {
   if (!ref.startsWith("refs/")) return ref;
   return (await git(repo).text(["rev-parse", "--abbrev-ref=strict", ref])) || ref;
+}
+
+/** その操作で消えるブランチ（完全な名前。リモートのブランチを消すと、手元の控えも消える。消さない操作なら空） */
+export async function deletedRefs(repo: string, a: GitBranchAction): Promise<string[]> {
+  if (a.action === "delete_remote_branch") return [remoteRef(a.remote_branch)];
+  if (a.action !== "delete_branch") return [];
+  return [localRef(assertRefName(a.branch)), ...(a.remote ? [(await requireTracked(repo, a.branch)).ref] : [])];
 }
 
 /** ブランチ・タグ・コミットの操作の表（履歴の左の一覧・コミットのチップ・コミットの右クリック。プッシュして PR を作るのは github の POST …/git/pr） */

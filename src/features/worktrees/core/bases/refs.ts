@@ -12,6 +12,8 @@ export interface BranchTips {
   heads: ReadonlyMap<string, string>;
   /** リモートの名前（origin・upstream・ほかは名前の順） */
   remotes: readonly string[];
+  /** PR の連携先のリモート（origin・upstream のほかにリモートがあるときだけ調べる。なければ null） */
+  linked: string | null;
 }
 
 const PREFERRED = ["origin", "upstream"];
@@ -21,7 +23,8 @@ const inOrder = (remotes: Iterable<string>): string[] => [...remotes].sort((a, b
 
 const remoteRef = (remote: string, branch: string): string => `refs/remotes/${remote}/${branch}`;
 
-export async function readBranchTips(repo: string): Promise<BranchTips> {
+/** linkedRemote = PR の連携先のリモートの名前を聞く関数 */
+export async function readBranchTips(repo: string, linkedRemote: () => Promise<string | null>): Promise<BranchTips> {
   const [lines, remotes] = await Promise.all([git(repo).lines(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/heads", "refs/remotes"]), listRemotes(repo)]);
   const tips = new Map<string, string>();
   const heads = new Map<string, string>();
@@ -34,12 +37,13 @@ export async function readBranchTips(repo: string): Promise<BranchTips> {
     const prefix = ref.slice(0, -"HEAD".length);
     if (symref.startsWith(prefix)) heads.set(prefix.slice("refs/remotes/".length, -1), symref.slice(prefix.length));
   }
-  return { tips, heads, remotes: inOrder(remotes) };
+  const linked = remotes.length > 1 && remotes.some((r) => !PREFERRED.includes(r)) ? await linkedRemote().catch(() => null) : null;
+  return { tips, heads, remotes: inOrder(remotes), linked };
 }
 
-/** 既定のブランチやマージ先を見るリモート（origin と upstream。どちらもなければ、名前の順で最初の 1 つ。ほかの人の fork の古いブランチと比べないため） */
-function mainRemotes({ remotes }: BranchTips): string[] {
-  const found = remotes.filter((r) => PREFERRED.includes(r));
+/** 既定のブランチやマージ先を見るリモート（origin と upstream と、PR の連携先。どれもなければ、名前の順で最初の 1 つ。ほかの人の fork の古いブランチと比べないため） */
+function mainRemotes({ remotes, linked }: BranchTips): string[] {
+  const found = remotes.filter((r) => PREFERRED.includes(r) || r === linked);
   return found.length > 0 ? found : remotes.slice(0, 1);
 }
 

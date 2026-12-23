@@ -85,7 +85,7 @@ export function worktreeNames(list: GitWorktree[]): string {
  * 数えられなかったことと、ブランチから外れたコミットも返す（0 件と同じ画面にすると、気づかずに失うため）。
  * ターミナルは、消すときに止める範囲と同じく一番上（フォルダごとゴミ箱へ移る）の中を数える
  */
-export async function removalInfo(repo: string, target: string, terminalsIn: (root: string) => RunningTerminal[]): Promise<Omit<WorktreeRemovalInfo, "db_connections">> {
+export async function removalInfo(repo: string, target: string, terminalsIn: (root: string) => RunningTerminal[]): Promise<Omit<WorktreeRemovalInfo, "db_connections" | "moving_from">> {
   const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   const hasRemote = await hasRemoteIn(repo);

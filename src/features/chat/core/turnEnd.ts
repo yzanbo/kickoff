@@ -110,6 +110,11 @@ export class TurnEndTasks {
     return new Set([...this.tasks.values()].flat().flatMap((t) => (t.folder ? [t.folder] : [])));
   }
 
+  /** 移る予約の元に選んだブランチ（完全な名前）と、予約したチャット */
+  reservedBases(): { chatId: number; ref: string }[] {
+    return [...this.tasks].flatMap(([chatId, tasks]) => tasks.flatMap((t) => (t.shown?.base_ref ? [{ chatId, ref: t.shown.base_ref }] : [])));
+  }
+
   /** 1 回の実行が終わった（turn_ended より前）: 送信待ちを先に止める予約があれば止める */
   turnEnded(chatId: number) {
     this.done.delete(chatId);

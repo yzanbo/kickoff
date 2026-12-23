@@ -41,6 +41,7 @@ export { projectChatGroups, projectChats, type ProjectChat, type ProjectChatGrou
 export { newProjectNoteField, type NewProjectNoteFieldProps } from "./new/NoteDirField";
 export { useEditedProject } from "./settings/editedProject";
 export { projectGit, type ProjectGit } from "./projectGit";
+export { useLiveWorktree } from "./useLiveWorktree";
 export { projectTrashChoices, projectWindows, type ProjectTrashChoice } from "./trashChoices";
 export { isCommonProjectId, projectInView, useFallbackProject, useExistingProject, useIsCommonProject } from "./currentProject";
 export { firstTargetOf } from "./projectTargets";

@@ -10,7 +10,7 @@ import { closingPicksOf, countedOutOf, NOTHING_COUNTED_OUT } from "./closingPick
 import { NO_CHECKS, changesRemote, remoteAskedOf, seeksRemoteOnly, showsItem, type RemoteChecks } from "./remoteChecksModel";
 
 const loss = { tip: "a", detached: false, changes: { ok: true, count: 0 }, unpushed: { ok: true, count: 0 }, only_here: { ok: true, count: 0 }, has_remote: true, pushed: true } as const;
-const branch = (name: string): BranchItem => ({ kind: "branch", branch: name, loss, drift: "same", also_in: [] });
+const branch = (name: string): BranchItem => ({ kind: "branch", branch: name, loss, moving_from: null, drift: "same", also_in: [] });
 const remoteOnly = (name: string): RemoteBranchItem => ({ kind: "remote_branch", remote: "origin", branch: name, also_in: [] });
 const worktree = (name: string | null): WorktreeItem => ({
   kind: "worktree",
@@ -25,6 +25,7 @@ const worktree = (name: string | null): WorktreeItem => ({
   working: false,
   users: [],
   loss,
+  moving_from: null,
   others: { tasks: [], chats: 0, waiting: 0 },
   extras: { compose_names: [], db_connections: [], terminals: [] },
 });

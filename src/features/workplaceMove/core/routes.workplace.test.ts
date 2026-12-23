@@ -1,11 +1,12 @@
 // 画面からチャットの作業場所を移す API
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { onTestFinished, test, vi } from "vitest";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import { setup, until } from "@/app/core/testing/testServer";
-import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { addSubmodule, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { chatOf, eventsOf, isBusy, sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { mainChat as mainChatWith } from "@/features/workplaceMove/core/testing";
 
@@ -117,6 +118,59 @@ test("移すのに失敗し、変更を元の場所へも戻せないとき（�
   const git = gitIn(project.repo_path);
   assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
   assert.equal(git("branch", "--list", "feat/fail").trim(), "", "ワークツリーとブランチは消す");
+  const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+  assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
+});
+
+test("元の場所へ戻すときに、その間のコミットとぶつかったら、ぶつかったまま残ったファイルの名前も知らせる", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project, provider } = ctx;
+  const chatId = await mainChat(ctx);
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "mine\n");
+  provider.onCopy = () => commitFile(project.repo_path, "a.txt", "ほかのチャットのコミット\n", "ほか");
+  provider.copyError = "壊れています";
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/fail", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /残してあります。元の場所でぶつかったまま残っているファイル: a\.txt（/);
+  assert.equal(gitIn(project.repo_path)("show", "stash@{0}:a.txt"), "mine\n");
+});
+
+test("サブモジュールの中の変更は持っていかず、移す前の確かめと区切りに、元の場所に残したことを出す", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { api, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const sub = addSubmodule(project.repo_path, "sub");
+  fs.writeFileSync(path.join(sub.dir, "in.txt"), "changed\n");
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "a changed\n");
+  const check = (await api("GET /api/chats/:chatId/workplace", { params: { chatId } })).body;
+  assert.deepEqual([check.changes, check.submodules], [["a.txt"], ["sub"]]);
+  const res = await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: null, new_worktree_branch: "feat/sub", carry: true } });
+  assert.equal(res.status, 200);
+  const data = await boundaryOf(ctx, chatId);
+  assert.deepEqual([data?.carried, data?.carry, data?.submodules_left], [true, undefined, ["sub"]]);
+  assert.equal(fs.readFileSync(path.join(sub.dir, "in.txt"), "utf8"), "changed\n");
+});
+
+test("変更を退避に入れる途中で失敗し、元の場所へ戻しきれないときも、どの退避に残っているかを、エラーと会話の両方で知らせる", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const git = gitIn(project.repo_path);
+  // b.txt はロックしていて外せない。a.txt は、変更した中身を書こうとすると失敗する
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "mine\n");
+  const locked = path.join(project.repo_path, "b.txt");
+  fs.writeFileSync(locked, "locked\n");
+  execFileSync("chflags", ["uchg", locked]);
+  onTestFinished(() => void execFileSync("chflags", ["nouchg", locked]));
+  fs.writeFileSync(path.join(project.repo_path, ".git/info/attributes"), "a.txt filter=broken\n");
+  git("config", "filter.broken.clean", "cat");
+  git("config", "filter.broken.smudge", "sh -c 'grep -q mine && exit 1; echo a'");
+  git("config", "filter.broken.required", "true");
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/half", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /持っていけなかったので、作業場所を移しませんでした[\s\S]*退避「kickoff-carry-[^」]+」に残してあります。戻らなかったファイル: a\.txt/);
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+  assert.equal(git("branch", "--list", "feat/half").trim(), "");
   const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
   assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
 });

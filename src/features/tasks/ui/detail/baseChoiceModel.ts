@@ -25,7 +25,7 @@ export function baseChoiceOf({ name, choices, picked, onExisting }: { name: stri
   const options = baseOptionsOf(choices);
   const initial = choices.initial ? baseValueOf(choices.initial) : (options[0]?.value ?? "");
   const value = options.find((o) => o.value === picked)?.value ?? initial;
-  const state = baseFieldStateOf(branch, choices.refs, onExisting);
+  const state = baseFieldStateOf(branch, choices, onExisting);
   return { options, value, state, newWorktree: branch === "" || state.blocked ? null : { branch, base: chosenBase(branch, choices.refs, value) } };
 }
 

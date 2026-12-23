@@ -1,6 +1,7 @@
 // Git の状態・差分・履歴・ブランチの操作（とまだ分けていないワークツリー・PR・GitHub の形。P8-2 で worktrees・github へ）
 import type { RunningTerminal } from "@shared/workplaceMove/types";
-import type { GitChangeKind, GitOperation, GitResetMode } from "./labels";
+import type { GitOperation } from "@shared/foundation/gitOperation";
+import type { GitChangeKind, GitResetMode } from "./labels";
 import type { PushDestination } from "./pushTarget";
 
 export type { GitChangeKind, GitOperation, GitResetMode };
@@ -160,6 +161,8 @@ export interface WorktreeRemovalInfo {
   pushed: boolean;
   /** リポジトリにリモートがあるか（なければプッシュの話はしない） */
   has_remote: boolean;
+  /** このブランチを元に移る予約をしたチャットの名前（なければ null。あれば、ブランチは消せない） */
+  moving_from: string | null;
   /** Docker の画面の「DB で開く」でこのワークツリーの DB から作った DB クライアントの接続（消す確認の「この接続も消す」） */
   db_connections: { id: number; name: string }[];
   /** そのワークツリーのフォルダ（とその中）で開いている内蔵ターミナル（消す確認の「開いているターミナルも閉じる」。どのプロジェクトのものも） */

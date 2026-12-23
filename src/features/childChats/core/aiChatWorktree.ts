@@ -40,7 +40,7 @@ export const chatWorktreeText = ({ branch, base }: ChatWorktreePlan): string => 
 export async function makeChatWorktree(workplace: Pick<WorkplaceKit, "creator">, project: Project, from: Chat, plan: ChatWorktreePlan): Promise<MadeChatWorktree> {
   const cwd = workdirOf(from, project);
   const uncommitted = await changedCount(cwd).catch(() => 0);
-  const { folder, base } = await workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, plan.branch, { base: plan.base, fromDir: cwd });
+  const { folder, base } = await workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, plan.branch, { base: plan.base, fromDir: cwd, onlyNew: true });
   return { ...plan, path: folder, sha: base?.sha ?? null, uncommitted };
 }
 

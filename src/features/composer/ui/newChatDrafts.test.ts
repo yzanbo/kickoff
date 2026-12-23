@@ -72,6 +72,9 @@ test("残した下書きの新しいワークツリー: 決めた元ごと戻し
   const none = { worktree: undefined, newWorktree: undefined, seed: undefined };
   assert.deepEqual(read({ newWorktree: { branch: "feat/a", base } }), { ...none, newWorktree: { branch: "feat/a", base } });
   assert.deepEqual(read({ newWorktree: { branch: "feat/a", base: null } }), { ...none, newWorktree: { branch: "feat/a", base: null } });
+  // 本体がブランチから外れているときは、元がコミットになる
+  const commit = { kind: "commit", sha: "a".repeat(40) };
+  assert.deepEqual(read({ newWorktree: { branch: "feat/a", base: commit } }), { ...none, newWorktree: { branch: "feat/a", base: commit } });
   // 元の形が壊れていれば、違う元で始めないように、選んだことごと捨てる
   for (const broken of [{ branch: "feat/a", base: { kind: "branch", ref: "task/0136" } }, { branch: "feat/a" }, { branch: "", base }, "feat/a"]) assert.deepEqual(read({ newWorktree: broken }), none);
   const seed = { text: "続き", attachments: [] };

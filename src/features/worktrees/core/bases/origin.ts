@@ -2,7 +2,7 @@
 import { localRef, type WorktreeBase, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { Conflict } from "@/foundation/core/errors";
 import { defaultBaseOf, resolveBase, type ResolvedBase } from "@/foundation/core/workplace/bases";
-import { shaOf } from "@/foundation/core/workplace/reads";
+import { caseTwinProblem, shaOf } from "@/foundation/core/workplace/reads";
 
 /** 作り方: base = 新しく作るブランチの元（もうあるブランチを取り出すとき・まだコミットがないときは null）、start = その元の呼び名のもと */
 export interface WorktreeOrigin {
@@ -10,12 +10,16 @@ export interface WorktreeOrigin {
   start: WorktreeStart | null;
 }
 
-/** 頼まれたこと: base = 元（null なら fromDir のいまのブランチに任せる）、recorded = そのブランチを Kickoff が前に作ったときの元の記録（なければ null） */
+/** 頼まれたこと: base = 元（null なら fromDir のいまのブランチに任せる）、onlyNew = もうあるブランチは使わない（送り直しも受けない）、recorded = そのブランチを Kickoff が前に作ったときの元の記録（なければ null） */
 export interface OriginRequest {
   base: WorktreeBase | null;
   fromDir: string;
+  onlyNew?: boolean;
   recorded: { base_ref: string; base_sha: string } | null;
 }
+
+/** 新しいブランチだけを頼まれたのに、同じ名前のブランチがある（確かめたあとで、ほかが作った） */
+export const branchTaken = (branch: string) => `同じ名前のブランチ「${branch}」がもうあります。別の名前にしてください`;
 
 const TAKE_OUT: WorktreeOrigin = { base: null, start: null };
 
@@ -23,10 +27,13 @@ const TAKE_OUT: WorktreeOrigin = { base: null, start: null };
  * 頼まれたことと、いまのブランチの有無が食い違えば作らずに断る（決めてから作るまでに、同じ名前のブランチができた・消えたとき。
  * 黙って進めると、選んだ元と違う中身で始まる）。作ったばかりのブランチだけは、送り直しなのでそのまま使う
  * （先が元のコミットのまま。元のほうが先へ進んでいても、記録の元が同じで、ブランチが作ったときから動いていなければ同じ）。
- * base を省いたら（null）、ブランチがあれば取り出し、なければ fromDir のいまのブランチから作る
+ * 大文字・小文字だけ違うブランチがあるときも断る。base を省いたら（null）、ブランチがあれば取り出し、なければ fromDir のいまのブランチから作る
  */
-export async function worktreeOriginOf(repo: string, branch: string, { base, fromDir, recorded }: OriginRequest): Promise<WorktreeOrigin> {
+export async function worktreeOriginOf(repo: string, branch: string, { base, fromDir, onlyNew = false, recorded }: OriginRequest): Promise<WorktreeOrigin> {
+  const twin = await caseTwinProblem(repo, branch);
+  if (twin) throw new Conflict(twin);
   const tip = await shaOf(repo, localRef(branch));
+  if (onlyNew && tip !== null) throw new Conflict(branchTaken(branch));
   if (base?.kind === "checkout") {
     if (tip === null) throw new Conflict(`ブランチ「${branch}」がなくなったので、取り出せません。作業場所を選び直してください`);
     return TAKE_OUT;

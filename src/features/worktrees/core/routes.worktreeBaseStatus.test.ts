@@ -1,6 +1,6 @@
 // ワークツリーの一覧に付く、元のブランチの様子（手元の Git だけで分かるもの）
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { WorktreeBaseStatus } from "@shared/worktrees/baseStatus";
 import { setup } from "@/app/core/testing/testServer";
@@ -52,6 +52,14 @@ test("元が進んだ分を数え、既定のブランチに入ったらマー�
   assert.deepEqual(await statusOf("feat/x"), status({ state: "merged", into: "main", into_state: "ready" }));
   commit("base", "base 4");
   assert.deepEqual(await statusOf("feat/x"), status({ pending: 1 }), "マージのあとに元が進んだら、元の分に戻す");
+});
+
+test("Git で管理していないプロジェクトの一覧では、元の記録を読もうとしない（読めないという警告を残さない）", async () => {
+  const { api, project } = setup({ features: ["worktrees"] });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  assert.deepEqual((await api("GET /api/projects/:projectId/git/worktrees", { params: { projectId: project.id } })).body, []);
+  assert.deepEqual(warn.mock.calls, []);
 });
 
 test("元が既定のブランチならマージ済みと言わず、自分のコミットがまだない元も言わない", async () => {
@@ -108,4 +116,27 @@ test("手元とリモートの同じブランチを合わせて数え、ほか�
   git("push", "-q", "origin", "base:main", "--force");
   git("branch", "-D", "base");
   assert.deepEqual(await statusOf("feat/x"), status({ pending: 1 }), "手元を消したら、origin の同じ名前のものを見る");
+});
+
+test("手元の main が古くても、origin/main にだけ入っていれば「マージ済み」とし、origin/main の分を数える", async () => {
+  const { dir, git, create, statusOf } = setupStatus();
+  git("remote", "add", "origin", bareRemote(dir));
+  git("fetch", "-q", "origin");
+  git("remote", "set-head", "origin", "main");
+  await create("feat/x", ref("heads/base"));
+  git("merge", "-q", "--no-ff", "-m", "merge", "base");
+  git("push", "-q", "origin", "main");
+  git("reset", "-q", "--hard", "HEAD~1");
+  assert.deepEqual(await statusOf("feat/x"), status({ state: "merged", into: "main", into_state: "ready", pending: 1 }));
+});
+
+test("ワークツリーの中で別のブランチに切り替えたら、前のブランチの元は出さない。戻せば、また出す", async () => {
+  const { create, list, statusOf } = setupStatus();
+  const made = (await create("feat/x", ref("heads/base"))).find((w) => w.branch === "feat/x")!;
+  const inWt = gitIn(made.path);
+  inWt("checkout", "-q", "-b", "other");
+  const switched = (await list()).find((w) => w.path === made.path);
+  assert.deepEqual([switched?.branch, switched?.base], ["other", undefined]);
+  inWt("checkout", "-q", "feat/x");
+  assert.deepEqual(await statusOf("feat/x"), status({}));
 });

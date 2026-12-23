@@ -4,7 +4,7 @@ import type { GitBranchAction, GitLostCommits } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git, type Git } from "@/foundation/core/workplace/git";
 import { listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
-import { gitOperation } from "./status";
+import { gitOperation } from "@/foundation/core/workplace/operation";
 
 /** ネットワークを使う操作（プッシュ・プル・フェッチ）の待ち時間 */
 export const NETWORK_TIMEOUT = 120_000;

@@ -1,5 +1,5 @@
 // 「元のブランチ」の欄の選択肢と様子（純粋）。共通のダイアログとタスクの欄が同じものを使う
-import { baseRefName, isLocalRef, localRef, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
+import { baseRefName, caseTwinOf, isLocalRef, localRef, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import type { AskSelectState } from "@/foundation/ui/kit/ask";
 import type { SelectOption } from "@/foundation/ui/kit/SelectOptions";
 
@@ -23,12 +23,19 @@ export function baseOptionsOf({ refs, initial }: WorktreeBaseChoices): SelectOpt
 
 const FREE: AskSelectState = { disabled: false, note: null, blocked: false };
 
-/** 入れたブランチの名前に合わせた欄の様子（もうあるブランチなら元は使わない） */
-export function baseFieldStateOf(name: string, refs: readonly string[], onExisting: OnExistingBranch): AskSelectState {
-  if (!refs.includes(localRef(name))) return FREE;
+const refused = (note: string): AskSelectState => ({ disabled: true, note, blocked: true });
+
+/** 入れたブランチの名前に合わせた欄の様子（もうあるブランチなら元は使わない。作れない・取り出せない名前なら決めさせない） */
+export function baseFieldStateOf(name: string, { refs, in_use }: Pick<WorktreeBaseChoices, "refs" | "in_use">, onExisting: OnExistingBranch): AskSelectState {
+  const ref = localRef(name);
+  if (!refs.includes(ref)) {
+    const twin = caseTwinOf(name, refs.filter(isLocalRef).map(baseRefName));
+    return twin === null ? FREE : refused(`「${twin}」と大文字・小文字だけ違う名前は使えません（Mac では同じブランチになります）`);
+  }
+  if (onExisting === "checkout" && in_use.includes(ref)) return refused("本体などの作業場所で使っているブランチなので、取り出せません");
   return onExisting === "checkout"
     ? { disabled: true, note: "もうあるブランチなので、そのまま取り出します", blocked: false }
-    : { disabled: true, note: "同じ名前のブランチがもうあるので使えません", blocked: true };
+    : refused("同じ名前のブランチがもうあるので使えません");
 }
 
 /** 決めたときに送る元（もうあるブランチの名前なら「取り出す」。まだコミットがなく選ぶものもなければ null） */

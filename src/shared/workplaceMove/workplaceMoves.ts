@@ -5,7 +5,7 @@ import type { ChatEventDataOf, WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef
 import type { ProviderId } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { folderName, workplaceLabel } from "@shared/chat/workplaceBoundaries";
-import { carryLines, carryUnstagedNote } from "./carryNotes";
+import { carryLines, carryUnstagedNote, submodulesNote } from "./carryNotes";
 
 type MoveData = ChatEventDataOf<"workplace_moved">;
 
@@ -43,10 +43,11 @@ export function workplaceMoveLine(data: MoveData): string {
   return `${REASON_HEADS[data.reason]}: ${fromTo(data)}${notes.length ? `（${notes.join("。")}）` : ""}`;
 }
 
-/** 移したときのまわりの様子（片付けを先にした・元の場所で動いているもの・移した先で作業中のチャット。会話の 1 行と AI への知らせで同じ） */
+/** 移したときのまわりの様子（片付けを先にした・持っていけなかったサブモジュール・元の場所で動いているもの・移した先で作業中のチャット。会話の 1 行と AI への知らせで同じ） */
 function situationNotes(data: MoveData): string[] {
   const notes: string[] = [];
   if (data.after_finish) notes.push("先にワークツリーを片付けてから移しました");
+  if (data.submodules_left?.length) notes.push(submodulesNote(data.submodules_left));
   if (data.running?.length) notes.push(`元の作業場所で動いているもの（${data.running.join("、")}）は止めずに残しました`);
   if (data.busy) notes.push(`移した先では、ほかのチャット ${data.busy} 件が作業中です（同じファイルを書き換えるとぶつかることがあります）`);
   return notes;
