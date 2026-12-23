@@ -2,7 +2,9 @@
 import { z } from "zod";
 import type { Project } from "@shared/projects/types";
 import type { BranchSuggestBody } from "@shared/git/types";
+import { localRef } from "@shared/foundation/worktreeBase";
 import { worktreesContract } from "@shared/worktrees/contract";
+import type { MoveBases } from "@/features/chat/core/index";
 import { removalInfo } from "@/features/worktrees/core/inspect";
 import type { WorktreeRemover, WorktreeTerminalsPort } from "@/features/worktrees/core/remove";
 import type { WorktreeService } from "@/features/worktrees/core/service";
@@ -18,6 +20,7 @@ interface WorktreeRouteDeps {
   projectParam: Param<Project>;
   service: WorktreeService;
   remover: WorktreeRemover;
+  moveBases: Pick<MoveBases, "reservedBy">;
   /** ワークツリーの DB から作った接続（database が登録する。名前だけ） */
   connectionsIn: (folder: string) => { id: number; name: string }[];
   /** 内蔵ターミナル（terminal が登録した関数。なければ数えない） */
@@ -28,7 +31,7 @@ interface WorktreeRouteDeps {
  * ワークツリー（一覧・作る・消す）。PR がマージされたあとの片付けは、ブランチも消す（delete_branch）「消す」。
  * 新しいワークツリーのブランチ名の案は branch-suggestions（やりたいことの概要から、プロジェクトの AI に 1 回だけ聞く）
  */
-export function worktreeRoutes({ projectParam, service, remover, connectionsIn, terminals }: WorktreeRouteDeps) {
+export function worktreeRoutes({ projectParam, service, remover, moveBases, connectionsIn, terminals }: WorktreeRouteDeps) {
   return implement(worktreesContract, {
     context: { projectId: projectParam },
     "GET /api/projects/:projectId/git/worktrees": { run: ({ projectId }) => service.list(projectId) },
@@ -44,7 +47,11 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
     // 消す前の確かめ（コミットしていない変更・プッシュしていないコミット・開いている内蔵ターミナル）と、このワークツリーの DB から作った接続（消す確認の「この接続も消す」。名前だけ）
     "GET /api/projects/:projectId/git/worktrees/info": {
       query: z.object({ path: folderPath }),
-      run: async ({ projectId, query }) => ({ ...(await removalInfo(projectId.repo_path, query.path, (root) => terminals()?.in(root, null) ?? [])), db_connections: connectionsIn(query.path) }),
+      run: async ({ projectId: { repo_path: repo }, query }) => {
+        const info = await removalInfo(repo, query.path, (root) => terminals()?.in(root, null) ?? []);
+        const held = info.branch === null ? null : await moveBases.reservedBy(repo, [localRef(info.branch)]);
+        return { ...info, moving_from: held?.chat ?? null, db_connections: connectionsIn(query.path) };
+      },
     },
     /**
      * ワークツリーを消す（down_volumes: Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも docker compose down -v で消す。

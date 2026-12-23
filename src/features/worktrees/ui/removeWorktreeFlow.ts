@@ -72,11 +72,12 @@ export async function confirmRemoveWorktree(projectId: number, worktree: Pick<Gi
     ...(notes.length > 0 ? ["", "注意:", ...notes] : []),
   ].join("\n");
   // ブランチを消しても失うものがなければ（調べられなかったときは、あるものとして）「ブランチも消す」、あれば「ワークツリーだけ消す」をすすめる
-  const safeToDeleteBranch = info.only_here === 0 && info.unpushed === 0 && !removalUnknown(info, "ask");
-  const choices: { value: "keep" | "both"; label: string; primary: boolean }[] = info.branch
+  const held = info.moving_from !== null;
+  const safeToDeleteBranch = !held && info.only_here === 0 && info.unpushed === 0 && !removalUnknown(info, "ask");
+  const choices: { value: "keep" | "both"; label: string; primary: boolean; disabled?: boolean }[] = info.branch
     ? [
         { value: "keep", label: "ワークツリーだけ消す", primary: !safeToDeleteBranch },
-        { value: "both", label: "ブランチも消す", primary: safeToDeleteBranch },
+        { value: "both", label: "ブランチも消す", primary: safeToDeleteBranch, disabled: held },
       ]
     : [{ value: "keep", label: "消す", primary: true }];
   const title = `ワークツリー「${label}」を消しますか？`;

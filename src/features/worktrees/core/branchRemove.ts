@@ -2,6 +2,7 @@
 import { errorMessage } from "@shared/foundation/errors";
 import type { Project } from "@shared/projects/types";
 import type { BranchTrashDetails } from "@shared/trash/types";
+import type { MoveBases } from "@/features/chat/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
@@ -83,6 +84,7 @@ export interface BranchRemoveDeps {
   withRepoLock: GitApi["withRepoLock"];
   mergeChecks: readonly MergeCheck[];
   events: Pick<WorktreeEvents, "beforeRemove">;
+  moveBases: Pick<MoveBases, "assertFree">;
 }
 
 /**
@@ -100,6 +102,7 @@ export async function removeBranch(deps: BranchRemoveDeps, project: Project, bra
     const tip = await shaOf(repo, ref);
     if (tip === null) throw new NotFound(`ブランチ「${branch}」が見つかりません`);
     if (tip !== seenTip) throw new Conflict(`確かめたあとで、ブランチ「${branch}」のコミットが変わりました。もう一度確かめてください`);
+    await deps.moveBases.assertFree(repo, [ref]);
     // 消すと、追いかけ先の設定も読めなくなる
     await deps.events.beforeRemove({ project, branch, chat_ids: [] });
     const trashId = await saveBranchItem(deps.trashBin, project, { label: `ブランチ ${branch}${loss ? `（${loss}）` : ""}`, byChatId, details: { branch, tip } });

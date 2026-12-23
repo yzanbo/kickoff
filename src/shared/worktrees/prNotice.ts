@@ -64,6 +64,9 @@ export const prNoticeDoesNothing = (action: PrWorktreeAction, chatAction: PrChat
 /** 片付けられない（作業中のチャットがあるのに、消す・アーカイブ・削除を選んだ。作業中のまま作業場所を変えないため） */
 export const prNoticeBlocked = (running: number, action: PrWorktreeAction, chatAction: PrChatAction) => running > 0 && !prNoticeDoesNothing(action, chatAction);
 
+/** 選んだ扱いではブランチを消せない（ほかのチャットが、このブランチを元に移る予約をしている。理由は prNoticeWarnings に入る） */
+export const prNoticeBranchHeld = (info: Pick<WorktreeRemovalInfo, "moving_from"> | undefined, action: PrWorktreeAction) => action === "both" && (info?.moving_from ?? null) !== null;
+
 /**
  * 消すと失うものの短い一覧（調べられなかったこと・コミットしていない変更・プッシュしていないコミット）。スマホは、これがあるときだけ片付ける前にもう 1 回確かめる
  * （ゴミ箱から戻せるのは Mac だけなので）。消さないなら空

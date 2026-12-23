@@ -1,5 +1,6 @@
 // 片付けの手順: 片付け中にする → 印を付ける → 失うものを調べ直す → 状態を移すか再開を取り消す → 消す → しまう → 全部済んだら状態を移す・知らせを消す → 印を外す。
 // 使い方（完了にする・取消にする・AI が移したあとの知らせ）の違いは CLOSING_RULES。画面を閉じても最後まで進め、できなかったことは結果に残す
+import { movingFromNote } from "@shared/chat/chatLive";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { chatName } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
@@ -73,6 +74,10 @@ export function createClosingRun(d: ClosingRunDeps) {
     const remains = new Set(source ? (await d.plans.leftoversOf(project, t, source, list)).map(leftoverKey) : []);
     const out: Removable[] = [];
     for (const target of targets) {
+      // 見せたあとで、消すブランチを元に移る予約ができた
+      const losing = target.kind === "branch" || (target.kind === "worktree" && target.pick.delete_branch) ? target.pick.branch : null;
+      const mover = losing === null ? null : await source?.movingFrom(project, losing);
+      if (losing !== null && mover) return movingFromNote(losing, mover);
       if (target.kind === "remote_branch") {
         const reason = remoteReshowReason(target.pick, remains.has(closingKey({ kind: target.kind, ...target.pick.request.target })));
         if (reason !== null) return reason;

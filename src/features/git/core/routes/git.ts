@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { BranchRenamed, GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
-import { mergePreview, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
+import { deletedRefs, mergePreview, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
 import { gitBranchNames, gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitLogThrough, gitRefs } from "@/features/git/core/history";
 import { commitSubjects, type CommitSearch } from "@/features/git/core/commitSearch";
@@ -12,6 +12,7 @@ import { gitCompare, gitCompareDiff } from "@/features/git/core/compare";
 import { forcePushPreview } from "@/features/git/core/forcePush";
 import { pushBranch, pushDestinationSchema, pushTargetInfo } from "@/features/git/core/push";
 import { resetIntoTrash, resetPreview } from "@/features/git/core/resetTrash";
+import type { MoveBases } from "@/features/chat/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { gitContract } from "@shared/git/contract";
 import type { Project } from "@shared/projects/types";
@@ -77,7 +78,7 @@ const hashParam: Param<string> = { parse: (raw) => raw };
  * 作業場所の Git（ソース管理の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。操作するフォルダは取り決めの workdir: true が ?worktree= から解く。
  * ファイルの一覧・中身は files の routes/files.ts、ワークツリーは worktrees の routes/worktrees.ts
  */
-export function gitRoutes({ remoteGit, projectParam, withRepoLock, branchRenamed, autoFetch, trash, commitSearch }: {
+export function gitRoutes({ remoteGit, projectParam, withRepoLock, branchRenamed, moveBases, autoFetch, trash, commitSearch }: {
   remoteGit: RemoteGit;
   /** リセットで外れたコミットを入れる Kickoff のゴミ箱 */
   trash: Pick<TrashApi, "addRecord" | "items">;
@@ -85,6 +86,8 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, branchRenamed
   withRepoLock: GitApi["withRepoLock"];
   /** 登録されたもの（GitApi.onBranchRenamed）を順に呼ぶ */
   branchRenamed: BranchRenamed;
+  /** 移る予約の元に選んだブランチは消さない */
+  moveBases: Pick<MoveBases, "assertFree">;
   autoFetch(dir: string, run: () => Promise<void>): Promise<void>;
   /** ⌘K のコミットの検索（作業場所ごとの記録を持つもの。コアに 1 つ） */
   commitSearch: CommitSearch;
@@ -172,6 +175,7 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, branchRenamed
       query: workdirQuery,
       body: branchActionSchema,
       run: ({ workdir: dir, body, projectId: project }) => withRepoLock(dir, "user", async () => {
+        await moveBases.assertFree(dir, await deletedRefs(dir, body));
         const run = () => runBranchAction(dir, body, remoteGit);
         const { conflicts, trashed } = body.action === "reset" ? await resetIntoTrash(trash, project, dir, body.to, run) : { ...(await run()), trashed: null };
         if (body.action === "rename_branch") await branchRenamed(dir, body.branch, body.name);

@@ -51,6 +51,8 @@ export interface WorktreeItem {
   /** ここを使うチャット（つないだものも、ほかのものも。画面が、作業中が変わったときに計画を取り直すため） */
   users: number[];
   loss: WorktreeLoss;
+  /** このブランチを元に移る予約をしたチャットの名前（なければ null。あれば、ブランチは消せない） */
+  moving_from: string | null;
   /** このタスクにつないでいない、同じワークツリーを使うチャット */
   others: { tasks: OtherTask[]; chats: number; waiting: number };
   /** 一緒に消せるもの（なければ空） */
@@ -62,6 +64,8 @@ export interface BranchItem {
   kind: "branch";
   branch: string;
   loss: WorktreeLoss;
+  /** WorktreeItem の moving_from と同じ */
+  moving_from: string | null;
   drift: BranchDrift;
   also_in: OtherTask[];
 }

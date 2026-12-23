@@ -129,7 +129,7 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
     <DialogActions className="app-dialog-actions" cancelRef={cancelRef} onCancel={req.kind === "confirm" && req.hideCancel ? undefined : () => finish(false)}>
       {req.kind === "choice" ? (
         req.choices.map((c) => (
-          <button key={c.value} type="button" className={`btn ${c.primary ? "btn-primary" : c.danger ? "btn-danger" : ""}`} onClick={() => finish(true, c.value)}>
+          <button key={c.value} type="button" className={`btn ${c.primary ? "btn-primary" : c.danger ? "btn-danger" : ""}`} disabled={c.disabled} onClick={() => finish(true, c.value)}>
             {c.label}
           </button>
         ))

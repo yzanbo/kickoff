@@ -75,8 +75,8 @@ export interface PromptOptions {
 export interface ChooseOptions<T extends string> {
   title: string;
   message?: string;
-  /** キャンセルのほかに並べる選択肢（左から順に。primary はいちばんおすすめのもの、danger は取り消せない操作（赤）） */
-  choices: { value: T; label: string; primary?: boolean; danger?: boolean }[];
+  /** キャンセルのほかに並べる選択肢（左から順に。primary はいちばんおすすめのもの、danger は取り消せない操作（赤）、disabled はいま選べないもの（理由は message に書く）） */
+  choices: { value: T; label: string; primary?: boolean; danger?: boolean; disabled?: boolean }[];
   /** 「次からはこれにする」のチェックの文（あれば出す） */
   remember?: string;
   /** 選ぶときに一緒に決めてもらうチェック（上から順に出す） */

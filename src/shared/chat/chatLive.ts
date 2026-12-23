@@ -171,6 +171,10 @@ export interface WorkplaceMoveReservation {
   continuation: boolean;
 }
 
+/** 移る予約の元に選んだブランチを消せない理由（chat = 予約したチャットの名前。ワークツリーだけなら消せる） */
+export const movingFromNote = (branch: string, chat: string): string =>
+  `チャット「${chat}」が、ブランチ「${branch}」を元に移る予約をしています。予約が済むか、取り消すまで、このブランチは消せません`;
+
 /** 起動したときの再開の確かめを待っているチャットの様子（ChatLive の restart_resume） */
 export interface RestartResumeState {
   interrupted: boolean;

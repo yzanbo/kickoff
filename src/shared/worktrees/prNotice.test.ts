@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import { makeWorktreePrNotice } from "@shared/git/testing";
-import { defaultWorktreeAction, effectivePrChatAction, isPrNoticeChat, prNoticeBlocked, prNoticeKey, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
+import { defaultWorktreeAction, effectivePrChatAction, isPrNoticeChat, prNoticeBlocked, prNoticeBranchHeld, prNoticeKey, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
 
 const notice = (state: "MERGED" | "CLOSED") => makeWorktreePrNotice(12, { pr: { number: 12, title: "t", url: "u", state } });
-const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, detached_commits: 0, changes_unknown: false, commits_unknown: false, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
+const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, detached_commits: 0, changes_unknown: false, commits_unknown: false, pushed: true, has_remote: true, moving_from: null, db_connections: [], terminals: [], ...patch });
 
 test("PR の知らせ: 見出し・印・ワークツリーの扱いの初めの値（マージ = ブランチも消す / 閉じた = ワークツリーだけ）", () => {
   assert.equal(prNoticeTitle(notice("MERGED")), "PR #12 がマージされました");
@@ -66,6 +66,8 @@ test("PR の知らせ: チャットがなければチャットの扱いはその
   assert.equal(prNoticeBlocked(1, "worktree", "keep"), true);
   assert.equal(prNoticeBlocked(1, "keep", "archive"), true);
   assert.equal(prNoticeBlocked(0, "both", "delete"), false);
+  const held = info({ moving_from: "続き" });
+  assert.deepEqual([prNoticeBranchHeld(held, "both"), prNoticeBranchHeld(held, "worktree"), prNoticeBranchHeld(info(), "both"), prNoticeBranchHeld(undefined, "both")], [true, false, false, false]);
 });
 
 test("PR の知らせ: 失うもの（スマホでもう 1 回確かめるもの）は、消すときのコミットしていない変更とプッシュしていないコミットだけ", () => {

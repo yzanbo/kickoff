@@ -42,7 +42,7 @@ export interface GitApi {
 }
 
 /** 作業場所の Git（状態・変更・コミット・履歴・ブランチのルート。ブランチの PR は github の prRoutes.ts） */
-export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "store">; trash: TrashApi; palette: Pick<PaletteApi<unknown>, "addAiItems"> }): CoreFeature<GitApi> {
+export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "store" | "moveBases">; trash: TrashApi; palette: Pick<PaletteApi<unknown>, "addAiItems"> }): CoreFeature<GitApi> {
   const lock = createRepoLock(k.clock, { autoFetchMinMs: AUTO_FETCH_MIN_MS });
   // 鍵は共通の .git（Git でなければ、そのフォルダ）
   const keyOf = (dir: string) => gitCommonDir(dir).catch(() => dir);
@@ -70,7 +70,7 @@ export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param"
   return {
     name: "git",
     api,
-    routes: [gitRoutes({ remoteGit: k.workplace.git, projectParam: deps.projects.param, withRepoLock: api.withRepoLock, branchRenamed, autoFetch, trash: deps.trash, commitSearch })],
+    routes: [gitRoutes({ remoteGit: k.workplace.git, projectParam: deps.projects.param, withRepoLock: api.withRepoLock, branchRenamed, moveBases: deps.chat.moveBases, autoFetch, trash: deps.trash, commitSearch })],
     aiTools: [gitOpenToolGroup({ store: deps.chat.store, publish: (e) => k.bus.publish(e) })],
     stop: () => commitSearch.clear(),
   };

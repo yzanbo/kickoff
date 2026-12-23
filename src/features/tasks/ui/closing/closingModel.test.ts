@@ -21,11 +21,12 @@ const item = (patch: Partial<WorktreeItem> = {}): WorktreeItem => ({
   working: false,
   users: [1],
   loss: loss(),
+  moving_from: null,
   others: { tasks: [], chats: 0, waiting: 0 },
   extras: { compose_names: [], db_connections: [], terminals: [] },
   ...patch,
 });
-const left = (patch: Partial<BranchItem> = {}): BranchItem => ({ kind: "branch", branch: "old", loss: loss(), drift: "same", also_in: [], ...patch });
+const left = (patch: Partial<BranchItem> = {}): BranchItem => ({ kind: "branch", branch: "old", loss: loss(), moving_from: null, drift: "same", also_in: [], ...patch });
 const plan = (...items: ClosingItem[]): ClosingPlan => ({ chats: 1, pinned: 0, working: [], waiting: 0, items });
 const FOLDER = withChoice(NO_SELECTION, item(), "folder");
 const BOTH = withChoice(NO_SELECTION, item(), "both");
@@ -42,6 +43,17 @@ test("選択肢: はじめは「残す」。ブランチがあれば 3 択、外
     assert.match(selectionBlockOf(plan(item(patch)), BOTH) ?? "", /「残す」を選んでください/);
     assert.equal(selectionBlockOf(plan(item(patch)), NO_SELECTION), null);
   }
+});
+
+test("移る予約の元に選ばれたブランチ: 「ワークツリーだけ消す」は選べ、ブランチも消すほうは選べない。先に選んでいても「残す」と読む", () => {
+  const held = item({ moving_from: "続き" });
+  const view = closingItemView(held, BOTH, NO_CHECKS);
+  assert.deepEqual([view.choice, view.options.map((o) => o.disabled)], ["keep", [false, false, true]]);
+  assert.deepEqual(view.about, ["チャット「続き」が、ブランチ「feat」を元に移る予約をしています。予約が済むか、取り消すまで、このブランチは消せません"]);
+  assert.deepEqual(closingPicksOf(plan(held), BOTH, NO_CHECKS), []);
+  assert.deepEqual(closingPicksOf(plan(held), FOLDER, NO_CHECKS).map((p) => p.kind === "worktree" && p.delete_branch), [false]);
+  const branch = left({ moving_from: "続き" });
+  assert.deepEqual(closingItemView(branch, withChoice(NO_SELECTION, branch, "both"), NO_CHECKS).options.map((o) => o.disabled), [false, true]);
 });
 
 test("注意と、一緒に消せるものは、消すほうを選んだときだけ出す。ほかに使っているチャットは、タスクの名前と件数と再開待ちを出す", () => {
