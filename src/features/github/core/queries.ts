@@ -55,6 +55,25 @@ export function itemSummaryQuery(repos: readonly (readonly number[])[]): string 
 }
 
 /**
+ * 手元のブランチに当たる GitHub 側のブランチを消してよいかの材料（消すブランチのあるリポジトリ home と、その fork の元。withLinked なら別の連携先も）。
+ * PR の数はブランチの名前で絞ってから数えるので、ふつうは 1 ページに収まる（続きがあるかも読む）
+ */
+export function remoteBranchQuery(withLinked: boolean): string {
+  const page = (states: string) => `pullRequests(states: ${states}, headRefName: $branch, first: 100) { pageInfo { hasNextPage } nodes { number headRefOid headRepository { nameWithOwner } } }`;
+  const pulls = `nameWithOwner open: ${page("OPEN")} merged: ${page("MERGED")}`;
+  return `query($owner: String!, $name: String!, $branch: String!${withLinked ? ", $linkedOwner: String!, $linkedName: String!" : ""}) {
+  home: repository(owner: $owner, name: $name) {
+    ${pulls}
+    isFork
+    parent { ${pulls} }
+    defaultBranchRef { name }
+    base: pullRequests(states: OPEN, baseRefName: $branch, first: 20) { nodes { number } }
+  }${withLinked ? `
+  linked: repository(owner: $linkedOwner, name: $linkedName) { ${pulls} }` : ""}
+}`;
+}
+
+/**
  * 全 GitHub の「自分に関わるもの」（いくつものリポジトリをまとめた検索。どのリポジトリのものかも読む。q は @shared/github/searchQuery の githubMineQueries）。
  * 作成・担当のバッジのために自分のログイン名を、答えから分からない役割（roles。変数の名前と答えの別名は役割の名前）は同じ頼みの中の別名の検索で
  * 当たるものの URL だけを読む（役割ごとに頼みを分けると gh を動かす回数が役割の数だけ増えるため）

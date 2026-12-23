@@ -21,6 +21,7 @@ import { WorktreeEnvService } from "./env/service";
 import { createWorktreeEvents, type WorktreeEvents } from "./events";
 import { HeadWatch, unwatchedProject } from "./headWatch";
 import type { MergeCheck } from "./inspect";
+import { RemoteBranches } from "./remoteBranches";
 import { WorktreeRemover, type WorktreeTerminalsPort } from "./remove";
 import { worktreeRoutes } from "./routes/worktrees";
 import { allChangesRoutes } from "./routes/allChanges";
@@ -34,6 +35,7 @@ import { externalPlacesOf } from "./trashCopy";
 export type { WorktreeEnvService } from "./env/service";
 export type { AiWorktreeFinish } from "./aiFinish";
 export type { MergeCheck } from "./inspect";
+export type { RemoteBranchAnswer, RemoteBranchPort } from "./remoteBranches";
 export type { WorktreeCleanups } from "./cleanup";
 export type { WorktreeTerminalsPort } from "./remove";
 export { createWorktreeStores, type WorktreeStores } from "./db/stores";
@@ -71,6 +73,8 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoving" | "onRem
   removal: WorktreeRemoval;
   /** 取り込み済みかの Git の外の見分けを足す（github がマージ済みの PR を登録する） */
   mergeChecks: { register(check: MergeCheck): () => void };
+  /** GitHub 側のブランチを消してよいかの確かめ（聞く関数は github が登録する。登録がなければ「確かめられない」） */
+  remoteBranches: Pick<RemoteBranches, "provide" | "targetOf" | "check">;
   /** ワークツリーの DB から作った接続を引く関数（database が登録する。消す確認の「この接続も消す」） */
   useDbConnections(fn: (folder: string) => { id: number; name: string }[]): void;
   /** そのフォルダの内蔵ターミナルを数える・止める関数を受ける（terminal が createTerminal の中で登録する。消す前の確かめと「開いているターミナルも閉じる」） */
@@ -104,6 +108,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   // 消したあと裏で続ける後片付け（できなかったことは頼んだ AI のチャットのお知らせにも残す）
   let terminalPort: WorktreeTerminalsPort | null = null;
   const terminals = () => terminalPort;
+  const remoteBranches = new RemoteBranches({ workplace: k.workplace });
   const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), leftovers: stores.cleanupLeftovers, clock: k.clock, notice: (chatId, message) => void events.add(chatId, { type: "notice", message }) });
   const remover = new WorktreeRemover({
     store: { ...stores, projects, chats },
@@ -161,6 +166,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
           return () => void mergeChecks.splice(mergeChecks.indexOf(check), 1);
         },
       },
+      remoteBranches,
       useDbConnections: (fn) => void (connectionsIn = fn),
       provideTerminals: (port) => void (terminalPort = port),
     },
