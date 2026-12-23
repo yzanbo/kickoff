@@ -8,6 +8,7 @@ import type { Project } from "@shared/projects/types";
 import { taskNameOf } from "@shared/tasks/names";
 import { parseTaskRefTarget } from "@shared/tasks/refs";
 import type { TaskRef, TaskRefKind } from "@shared/tasks/types";
+import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import { isInside, isInsideAnyLoose, relativeApiPath } from "@/foundation/core/system/paths";
 import { readableProjects, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { AiTaskView } from "./aiText";
@@ -29,6 +30,8 @@ export interface TaskAiViewDeps {
   projects: Pick<ChatStoreDeps["projects"], "get" | "list">;
   /** GitHub の紐づけの状態を聞く（失敗は投げない） */
   github: Pick<TaskGitHubStatesApi, "read">;
+  /** 記録した実装の作業場所を確かめる（送るたびに呼ぶので、ワークツリーの一覧は覚えてあるものでよい） */
+  implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
 }
 
 export type TaskAiViews = ReturnType<typeof createTaskAiViews>;
@@ -98,7 +101,7 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
       const canRead = (projectId: number) => readable.has(projectId);
       const githubLinks = s.githubLinks.list(current.id);
       // 参考資料の先を確かめる間に GitHub にも聞く（待つのは githubWaitMs まで）
-      const [refs, githubStates] = await Promise.all([
+      const [refs, githubStates, implWorkplace] = await Promise.all([
         Promise.all(
           s.tasks.refs.list(current.id).map(async (ref) => {
             const where = refWhere(project, ref, dirs, reader, canRead);
@@ -106,10 +109,12 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
           }),
         ),
         known.githubWaitMs === undefined ? undefined : d.github.read(project, githubLinks, known.githubWaitMs),
+        current.impl_workplace_kind === null ? undefined : d.implWorkplace(project, current),
       ]);
       return {
         summary,
         folder: summary.folder_missing || isHidden(folder, dirs) ? null : folder,
+        ...(implWorkplace ? { implWorkplace } : {}),
         stepLists: s.steps.lists.list(current.id),
         steps: s.steps.list(current.id),
         reviews: s.reviews.listReviews(current.id),

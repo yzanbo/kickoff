@@ -6,7 +6,8 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { DESIGN_FINISHED_CHECK, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, SPEC_FILES } from "@shared/tasks/promptRules";
 import { reviewingSideOf, reviewTitle } from "@shared/tasks/reviews";
-import { aiImplWorkplaceOf, IMPL_WORK_STATES, workplaceOfChat, type TaskWorkplace } from "@shared/tasks/workplace";
+import { isStepWritingState } from "@shared/tasks/steps";
+import { aiImplWorkplaceOf, IMPL_WORK_STATES, implElsewhereOf, workplaceOfChat, type TaskWorkplace } from "@shared/tasks/workplace";
 import { AI_DONE_REFUSED, askRef, nextRef, stepWritingNext } from "./aiStateText";
 import { need, type TaskToolDeps } from "./aiTaskBase";
 import { beganText, chatReviewWorkplace } from "./aiTaskReviews";
@@ -48,14 +49,28 @@ const AFTER_MOVE: Record<TaskState, string | null> = {
 /** 移したあとに添える、次にすること（添えなければ空） */
 export const afterMoveHint = (to: TaskState): string => AFTER_MOVE[to] ?? "";
 
+/** 前の実装がほかのワークツリーにあるときに添える、進める前に聞くことの案内（なければ空。場所は、ブランチのないワークツリーもあるのでフォルダで書く） */
+const elsewhereHint = (to: TaskState, elsewhere: string | null): string =>
+  elsewhere === null
+    ? ""
+    : `前の実装は \`${elsewhere}\` にあります。${isStepWritingState(to) ? "ステップを書く" : "作業を始める"}前に、そこへ移って進めるかを利用者に聞いてください（移るなら move_workplace で移ってから続ける）。`;
+
 /**
- * AI が to へ移すときに記録する実装の作業場所（記録しなければ undefined。決まりは aiImplWorkplaceOf）。いまの記録を確かめるのは、記録があって
- * 実装・直しの状態へ入るときだけ（ワークツリーの一覧を読むので、要らないときは読まない）
+ * AI が to へ移すときの実装の作業場所: record = 記録するもの（しなければ undefined。決まりは aiImplWorkplaceOf）・elsewhere = 前の実装のある、
+ * このチャットと違うワークツリー（implElsewhereOf）。いまの記録を確かめるのは、記録があって実装・直しの状態へ入るときだけ
+ * （ワークツリーの一覧を読むので、要らないときは読まない）
  */
-async function implWorkplaceOnMove(d: TaskToolDeps, project: Project, row: TaskRow, self: Chat, to: TaskState): Promise<TaskWorkplace | undefined> {
+async function implWorkplaceOnMove(
+  d: TaskToolDeps,
+  project: Project,
+  row: TaskRow,
+  self: Chat,
+  to: TaskState,
+): Promise<{ record: TaskWorkplace | undefined; elsewhere: string | null }> {
   const chat = self.project_id === project.id ? workplaceOfChat(self) : null;
   const recorded = chat !== null && row.impl_workplace_kind !== null && IMPL_WORK_STATES.includes(to) ? await d.implWorkplace(project, row) : null;
-  return aiImplWorkplaceOf({ from: row.state, to }, chat, recorded) ?? undefined;
+  const move = { from: row.state, to };
+  return { record: aiImplWorkplaceOf(move, chat, recorded) ?? undefined, elsewhere: implElsewhereOf(move, chat, recorded) };
 }
 
 /** edit_task の state 更新を処理する（共通チャットなど別プロジェクトからの更新では作業場所を記録しない。reason は取消にするときの理由で、省ける） */
@@ -81,7 +96,7 @@ export async function runTaskStateTool(
   if (to === "done" && !(leave?.kind === "interrupt" && leave.then === null)) throw new Error(AI_DONE_REFUSED);
   await approve(`状態を${TASK_STATE_LABELS[to]}にする`);
   const implWorkplace = await implWorkplaceOnMove(d, project, row, self, to);
-  await d.edits.setState(project, row.number, to, "ai", { implWorkplace, chatId, ...(to === "cancelled" ? { reason } : {}) });
+  await d.edits.setState(project, row.number, to, "ai", { implWorkplace: implWorkplace.record, chatId, ...(to === "cancelled" ? { reason } : {}) });
   const interrupted = back === null || back === to ? "（レビューを中断しました）" : `（レビューを中断して${TASK_STATE_LABELS[back]}に戻してから移しました）`;
   const left = leave === null ? "" : finishing && leave.kind === "finish" ? `（${reviewTitle(finishing.side, finishing.review_number)}を終えました）` : interrupted;
   const entering = reviewingSideOf(to);
@@ -92,5 +107,5 @@ export async function runTaskStateTool(
     began = beganText(before, open, await d.edits.reviews.begin(project, row.number, entering, chatReviewWorkplace(self, project)));
   }
   d.turnNotes.moved(chatId, project.id, row.number, to);
-  return `${label}を${TASK_STATE_LABELS[to]}にしました${left}${began}。${afterMoveHint(to)}`;
+  return `${label}を${TASK_STATE_LABELS[to]}にしました${left}${began}。${elsewhereHint(to, implWorkplace.elsewhere)}${afterMoveHint(to)}`;
 }

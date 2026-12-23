@@ -49,6 +49,15 @@ test("確かめ: 対象と種類と印（印から ID を読める）。押し�
   );
 });
 
+test("実装した作業場所の行: フォルダの行のすぐ下に、ワークツリー（ブランチの名前）・本体・見つからないを出す。記録がなければ出さない", () => {
+  const lineOf = (implWorkplace: AiTaskView["implWorkplace"]) => taskBodyLines(running({ implWorkplace }))[2];
+  assert.equal(lineOf({ kind: "worktree", worktree_path: "/wt/a", branch: "task/0063-a", recorded: true }), "- 実装した作業場所: `/wt/a`（ブランチ task/0063-a）");
+  assert.equal(lineOf({ kind: "worktree", worktree_path: "/wt/a", branch: null, recorded: true }), "- 実装した作業場所: `/wt/a`");
+  assert.equal(lineOf({ kind: "main", recorded: true }), "- 実装した作業場所: 本体");
+  assert.equal(lineOf({ kind: "unavailable", reason: "missing_worktree", worktree_path: "/wt/a", recorded: true }), "- 実装した作業場所: 見つかりません（`/wt/a`）");
+  for (const none of [undefined, { kind: "main", recorded: false } as const]) assert.ok(!taskBodyLines(running({ implWorkplace: none })).some((l) => l.includes("実装した作業場所")));
+});
+
 test("タスクの中身: 状態・取消の理由・フォルダ・いまのリストのステップ（ID とチェックした人と完了条件）・前のリストの要約・参考資料", () => {
   assert.deepEqual(taskBodyLines(running()), [
     "- 状態: 実装中",

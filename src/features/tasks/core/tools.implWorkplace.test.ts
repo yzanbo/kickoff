@@ -92,3 +92,36 @@ test("ほかの状態から直接入ったとき、記録がない・確かめ�
   await inMain("edit_task", { kind: "state", number: n, state: "implementing" });
   assert.deepEqual(await placeOf(n), ["main", null]);
 });
+
+test("前の実装がほかのワークツリーにあれば、実装ステップ作成と直に実装中へ移した返事で、進める前に聞くよう伝える。聞いているあいだ記録は変わらない", async () => {
+  const { create, move, addStep, addWorktree, chatWithTools, placeOf } = setupTools();
+  const wt = await addWorktree("task/0001-before");
+  const inMain = await chatWithTools();
+  const inWt = await chatWithTools(wt);
+  const n = await create("やり直し");
+  const toState = async (call: typeof inMain, state: TaskState) => String(JSON.stringify(await call("edit_task", { kind: "state", number: n, state })));
+  const asks = `前の実装は \`${wt}\` にあります。`;
+
+  // 記録がなければ添えない
+  await move(n, "impl_waiting");
+  assert.ok(!(await toState(inWt, "impl_step_writing")).includes("前の実装は"));
+  await addStep(n, "作る");
+  await toState(inWt, "implementing");
+  assert.deepEqual(await placeOf(n), ["worktree", wt]);
+  // read_task にも、記録した場所とブランチが出る
+  assert.ok(JSON.stringify(await inMain("read_task", { number: n })).includes(`実装した作業場所: \`${wt}\`（ブランチ task/0001-before）`));
+
+  // 本体のチャットが実装ステップ作成へ: 次にすることの案内の前に添える。記録は変わらない
+  await move(n, "impl_waiting");
+  const start = await toState(inMain, "impl_step_writing");
+  assert.ok(start.includes(`${asks}ステップを書く前に、そこへ移って進めるかを利用者に聞いてください`), start);
+  assert.ok(start.indexOf(asks) < start.indexOf("いまのリスト（実装 N）"));
+  assert.deepEqual(await placeOf(n), ["worktree", wt]);
+
+  // 直に実装中へ: 同じく添え、記録は変わらない。そのワークツリーのチャットには添えない
+  await move(n, "impl_review_waiting");
+  assert.ok((await toState(inMain, "implementing")).includes(`${asks}作業を始める前に、`));
+  assert.deepEqual(await placeOf(n), ["worktree", wt]);
+  await move(n, "impl_waiting");
+  assert.ok(!(await toState(inWt, "impl_step_writing")).includes("前の実装は"));
+});

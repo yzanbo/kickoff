@@ -135,3 +135,14 @@ export function aiImplWorkplaceOf(move: { from: TaskState; to: TaskState }, chat
   if (isStepsWrittenMove(move.from, move.to)) return chat;
   return recorded === null || recorded.kind === "unavailable" ? chat : null;
 }
+
+/**
+ * AI が実装を始める・続ける状態へ移したとき、前の実装がそのチャットと違うワークツリーにあれば、そのフォルダ（なければ null）。AI は、進める前に
+ * そこへ移るかを利用者に聞く（聞かずに進めると、前の実装がない場所で作り直してしまうため）。chat・recorded は aiImplWorkplaceOf と同じ。
+ * ステップを書き終えて実装中へ進んだときは、書く前に聞いてあるので当てない。直しの状態も当てない
+ */
+export function implElsewhereOf(move: { from: TaskState; to: TaskState }, chat: TaskWorkplace | null, recorded: ImplWorkplaceResolution | null): string | null {
+  if (chat === null || recorded?.kind !== "worktree" || !recorded.recorded) return null;
+  if (move.from === move.to || workListOf(move.to)?.kind !== "impl" || isStepsWrittenMove(move.from, move.to)) return null;
+  return chat.worktree_path === recorded.worktree_path ? null : recorded.worktree_path;
+}
