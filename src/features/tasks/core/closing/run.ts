@@ -5,19 +5,20 @@ import { chatName } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
-import { CLOSING_NOT_SHOWN, closingWaitNote, closingKey, type BranchPick, type ClosingBody, type ClosingPlan, type ClosingResult, type WorktreePick, worktreeNameOf } from "@shared/tasks/closing";
+import { CLOSING_NOT_SHOWN, closingWaitNote, closingKey, type BranchPick, type ClosingBody, type ClosingPlan, type ClosingResult, type RemoteBranchPick, type WorktreePick, worktreeNameOf } from "@shared/tasks/closing";
 import { doneEntryBlockReason } from "@shared/tasks/flow";
 import { countOrZero, type WorktreeLoss } from "@shared/worktrees/loss";
+import type { RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
 import type { ChatRunner, ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
 import { Conflict } from "@/foundation/core/errors";
 import type { TaskChats } from "@/features/tasks/core/chats";
 import type { TaskRow } from "@/features/tasks/core/db/tasks";
 import type { TaskEdits } from "@/features/tasks/core/edits";
 import type { TaskService } from "@/features/tasks/core/service";
-import { branchReshowReason, CLOSING_RULES, NO_CLOSING_MARK, showsMarkedNotice, worktreeReshowReason } from "./closingModel";
-import type { Leftover } from "./leftoversModel";
+import { branchReshowReason, CLOSING_RULES, NO_CLOSING_MARK, remoteReshowReason, showsMarkedNotice, worktreeReshowReason } from "./closingModel";
+import { leftoverKey } from "./leftoversModel";
 import type { ClosingPlans } from "./plan";
-import { branchTarget, type TaskWorktreesSource } from "./source";
+import { branchTarget, type AlsoDeleting, type TaskWorktreesSource } from "./source";
 
 export interface ClosingRunDeps {
   service: TaskService;
@@ -33,19 +34,29 @@ export interface ClosingRunDeps {
 export type ClosingDone = { kind: "finished"; kept_chats: string[] } | { kind: "changed"; plan: ClosingPlan; reason: string } | { kind: "partial"; result: ClosingResult };
 
 /** 消すと選んだもの（worktree = いまの一覧の行。もうなければ null） */
-type Target = { kind: "worktree"; pick: WorktreePick; worktree: GitWorktree | null } | { kind: "branch"; pick: BranchPick };
+type Target = { kind: "worktree"; pick: WorktreePick; worktree: GitWorktree | null } | { kind: "branch"; pick: BranchPick } | { kind: "remote_branch"; pick: RemoteBranchPick };
 
 /** 調べ直して、消してよいと決まったもの（users = そこを使っていたチャット。消したあとは本体へ移るので、先に覚える） */
-type Removable = { kind: "worktree"; pick: WorktreePick; worktree: GitWorktree; loss: WorktreeLoss; users: number[] } | { kind: "branch"; pick: BranchPick };
+type Removable = { kind: "worktree"; pick: WorktreePick; worktree: GitWorktree; loss: WorktreeLoss; users: number[] } | Exclude<Target, { kind: "worktree" }>;
 
-/** 消す順番（フォルダのない記録が残っていると、git はそのブランチを消すのを断るので、ブランチは最後） */
-const removalOrder = (r: Target): number => (r.kind === "branch" ? 2 : r.pick.folder === "present" ? 0 : 1);
+/** 消す順番（フォルダのない記録が残っていると、git はそのブランチを消すのを断るので、ブランチはそのあと） */
+const removalOrder = (r: Target): number => {
+  if (r.kind === "worktree") return r.pick.folder === "present" ? 0 : 1;
+  return r.kind === "branch" ? 2 : 3;
+};
 
-/** 一緒に消すブランチ（まとめて除いて数える） */
-const deletingIn = (targets: readonly Target[]): string[] =>
-  targets.flatMap((t) => (t.kind === "branch" ? [t.pick.branch] : t.pick.delete_branch && t.worktree?.branch ? [t.worktree.branch] : []));
+/** まとめて除いて数えるもの（一緒に消すブランチと、見せたときに除いていたもの。どちらかが違うと、変わっていないのに数が食い違う） */
+const alsoOf = (targets: readonly Target[], body: ClosingBody): AlsoDeleting => ({
+  branches: targets.flatMap((t) => {
+    if (t.kind === "remote_branch") return [];
+    if (t.kind === "branch") return [t.pick.branch];
+    return t.pick.delete_branch && t.worktree?.branch ? [t.worktree.branch] : [];
+  }),
+  ...body.counted,
+});
 
-const keyOf = (l: Leftover): string => closingKey(l.kind === "worktree" ? { kind: l.kind, path: l.worktree.path } : l);
+/** 手元のブランチと一緒に消す、GitHub 側の同じ名前のブランチ（名前が違う頼みは受けない） */
+const remoteWith = (branch: string | null, request: RemoteDeleteRequest | null): RemoteDeleteRequest | null => (request !== null && request.target.branch === branch ? request : null);
 
 /** アプリを終えるところなので、消さずに残した理由 */
 const STOPPED = "アプリを終えるので、消さずに残しました";
@@ -53,16 +64,21 @@ const STOPPED = "アプリを終えるので、消さずに残しました";
 export function createClosingRun(d: ClosingRunDeps) {
   const s = d.service;
 
-  /** 見せたときから変わったので、何も変えずに出し直す（消すと選んだブランチは、まとめて除いて数え直す） */
-  const reshow = async (project: Project, t: TaskRow, targets: readonly Target[], reason: string): Promise<ClosingDone> => ({ kind: "changed", plan: await d.plans.planOf(project, t, deletingIn(targets)), reason });
+  /** 見せたときから変わったので、何も変えずに出し直す（消すと選んだときと同じものを除いて数え直す） */
+  const reshow = async (project: Project, t: TaskRow, also: AlsoDeleting, reason: string): Promise<ClosingDone> => ({ kind: "changed", plan: await d.plans.planOf(project, t, also), reason });
 
   /** 消すと選んだものを調べ直す（1 つでも変わっていれば、出し直す理由）。計画と同じ選び方をもう一度通すので、ほかのタスクが使い始めたものは消さない */
-  const recheck = async (project: Project, t: TaskRow, source: TaskWorktreesSource | null, list: GitWorktree[], targets: readonly Target[], usersOf: (w: GitWorktree) => number[]): Promise<Removable[] | string> => {
+  const recheck = async (project: Project, t: TaskRow, source: TaskWorktreesSource | null, list: GitWorktree[], targets: readonly Target[], also: AlsoDeleting, usersOf: (w: GitWorktree) => number[]): Promise<Removable[] | string> => {
     if (targets.length === 0) return [];
-    const remains = new Set(source ? (await d.plans.leftoversOf(project, t, source, list)).map(keyOf) : []);
-    const also = { branches: deletingIn(targets), remotes: [] };
+    const remains = new Set(source ? (await d.plans.leftoversOf(project, t, source, list)).map(leftoverKey) : []);
     const out: Removable[] = [];
     for (const target of targets) {
+      if (target.kind === "remote_branch") {
+        const reason = remoteReshowReason(target.pick, remains.has(closingKey({ kind: target.kind, ...target.pick.request.target })));
+        if (reason !== null) return reason;
+        out.push(target);
+        continue;
+      }
       if (target.kind === "branch") {
         const { pick } = target;
         const reason = branchReshowReason(pick, source && remains.has(closingKey(pick)) ? await source.lossOf(project, branchTarget(pick.branch), also) : null);
@@ -82,12 +98,14 @@ export function createClosingRun(d: ClosingRunDeps) {
   /** ワークツリーを消す（本体へ移したチャットの会話を引き継げなければ、それも result に書く） */
   const removeWorktree = async (project: Project, source: TaskWorktreesSource, r: Extract<Removable, { kind: "worktree" }>, name: string, hold: WorkplaceHold, windowId: string | null, result: ClosingResult): Promise<void> => {
     const deleteBranch = r.pick.delete_branch && r.worktree.branch !== null;
+    const remote = deleteBranch ? remoteWith(r.worktree.branch, r.pick.delete_remote) : null;
     let removed = false;
     try {
       const { failedMoves } = await source.remove(project, r.worktree, {
         force: countOrZero(r.loss.changes) > 0,
         folder: r.pick.folder,
         deleteBranch,
+        remote,
         downVolumes: r.pick.down_volumes,
         dropDbConnections: r.pick.drop_db_connections,
         closeTerminals: r.pick.close_terminals,
@@ -96,6 +114,7 @@ export function createClosingRun(d: ClosingRunDeps) {
       });
       removed = true;
       result.removed.push({ kind: "worktree", name, branch_deleted: deleteBranch });
+      if (remote) result.remotes_started.push(remote.target.branch);
       for (const m of failedMoves) {
         const chat = d.chatStore.get(m.chatId);
         result.failures.push({ kind: "move_chat", name: chat ? chatName(chat, "ui") : `チャット ${m.chatId}`, reason: m.reason });
@@ -109,14 +128,23 @@ export function createClosingRun(d: ClosingRunDeps) {
 
   /** 1 つ消し、できたこととできなかったことを result に書く（1 つ失敗しても、残りは続ける） */
   const removeOne = async (project: Project, source: TaskWorktreesSource, r: Removable, hold: WorkplaceHold, windowId: string | null, result: ClosingResult): Promise<void> => {
-    const name = r.kind === "branch" ? r.pick.branch : worktreeNameOf(r.worktree);
+    const name = r.kind === "worktree" ? worktreeNameOf(r.worktree) : r.kind === "branch" ? r.pick.branch : r.pick.request.target.branch;
     if (s.closing.stopping()) return void result.failures.push({ kind: r.kind, name, reason: STOPPED });
+    let kind = r.kind;
     try {
       if (r.kind === "worktree") return await removeWorktree(project, source, r, name, hold, windowId, result);
-      await source.removeBranch(project, name);
-      result.removed.push({ kind: "branch", name, branch_deleted: true });
+      if (r.kind === "branch") {
+        await source.removeBranch(project, name);
+        result.removed.push({ kind: "branch", name, branch_deleted: true });
+      }
+      const remote = r.kind === "branch" ? remoteWith(name, r.pick.delete_remote) : r.pick.request;
+      if (remote === null) return;
+      // ここからの失敗は、手元のブランチでなく GitHub 側のもの
+      kind = "remote_branch";
+      await source.removeRemote(project, remote, windowId);
+      result.remotes_started.push(name);
     } catch (err) {
-      result.failures.push({ kind: r.kind, name, reason: errorMessage(err) });
+      result.failures.push({ kind, name, reason: errorMessage(err) });
     }
   };
 
@@ -126,8 +154,12 @@ export function createClosingRun(d: ClosingRunDeps) {
     const source = d.worktrees();
     const list = body.picks.length > 0 && source ? await source.list(project) : [];
     const targets = body.picks
-      .map((pick): Target => (pick.kind === "branch" ? { kind: "branch", pick } : { kind: "worktree", pick, worktree: list.find((w) => w.path === pick.path) ?? null }))
+      .map((pick): Target => {
+        if (pick.kind === "worktree") return { kind: pick.kind, pick, worktree: list.find((w) => w.path === pick.path) ?? null };
+        return pick.kind === "branch" ? { kind: pick.kind, pick } : { kind: pick.kind, pick };
+      })
       .sort((a, b) => removalOrder(a) - removalOrder(b));
+    const also = alsoOf(targets, body);
     // ここから印を付けるまでは待ちを挟まない（挟むと、集めたあとに来たチャットに印が付かない）
     const t = s.require(project, number);
     const linked = d.chats.chatsOf(project, t).map((c) => c.id);
@@ -139,11 +171,11 @@ export function createClosingRun(d: ClosingRunDeps) {
       hold = d.runner.holdWorkplace({ roots: roots.map((w) => w.root), chatIds: [...new Set([...roots.flatMap(usersOf), ...(rule.holdsChats ? linked : [])])] });
     } catch (err) {
       if (!(err instanceof Conflict) || !rule.reshowsWhenOccupied) throw err;
-      return reshow(project, t, targets, err.message);
+      return reshow(project, t, also, err.message);
     }
     keep(hold);
-    const checked = await recheck(project, t, source, list, targets, usersOf);
-    if (typeof checked === "string") return reshow(project, t, targets, checked);
+    const checked = await recheck(project, t, source, list, targets, also, usersOf);
+    if (typeof checked === "string") return reshow(project, t, also, checked);
 
     if (body.to !== null && rule.movesFirst) await d.edits.setState(project, number, body.to, "user", { via: "menu", reason: body.cancel_reason, closing: true });
     if (rule.holdsChats) for (const id of linked) if (d.runner.dropWaiting(id, hold)) result.dropped += 1;

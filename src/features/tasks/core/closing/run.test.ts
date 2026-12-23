@@ -33,6 +33,9 @@ async function closingTask(branches: string[]) {
     },
     folderOf: async () => ({ folder: "present", missing_volume: null }),
     removeBranch: async () => {},
+    remoteTargetOf: async () => ({ target: null, crossed: null }),
+    checkRemote: async () => ({ verdict: { kind: "none" }, merged_heads: [] }),
+    removeRemote: async () => {},
     extrasOf: () => ({ compose_names: [], db_connections: [], terminals: [] }),
     remove: async (_project, w) => {
       if (removed.length === 0) await during();
@@ -56,8 +59,8 @@ async function closingTask(branches: string[]) {
   const running = async () => (await ctx.api("DELETE /api/projects/:projectId/tasks/:number/cleanup-notice", { params })).status === 409;
   const close = async (body: Partial<ClosingBody> = {}) => {
     const plan = (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: {} })).body as ClosingPlan;
-    const picks = plan.items.flatMap((i) => i.kind === "branch" ? [] : ({ kind: i.kind, path: i.path, branch: i.branch, folder: i.folder, delete_branch: true, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false }));
-    return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, window_id: null, ...body } })).body as ClosingOutcome;
+    const picks = plan.items.flatMap((i) => i.kind !== "worktree" ? [] : ({ kind: i.kind, path: i.path, branch: i.branch, folder: i.folder, delete_branch: true, delete_remote: null, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false }));
+    return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome;
   };
   const archived = (id: number) => ctx.store.chats.get(id)?.archived_at !== null;
   return { ...ctx, stopApp: ctx.close, params, ids, removed, chat, state, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };

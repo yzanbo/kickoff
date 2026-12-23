@@ -26,6 +26,7 @@ const pickOf = (given: ClosingItem, patch: Partial<WorktreePick> = {}): Worktree
     branch: item.branch,
     folder: item.folder,
     delete_branch: true,
+    delete_remote: null,
     seen: item.loss,
     down_volumes: false,
     drop_db_connections: false,
@@ -51,7 +52,7 @@ async function tasksIn(ctx: Ctx) {
       plan: async (deleting?: string) => (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: { deleting } })).body as ClosingPlan,
       state: async () => ((await ctx.api("GET /api/projects/:projectId/tasks/:number", { params })).body as TaskDetail).task.state,
       close: async (body: Partial<ClosingBody>) => {
-        const res = await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: false, picks: [], window_id: null, ...body } });
+        const res = await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: false, picks: [], counted: { remotes: [], merged: [] }, window_id: null, ...body } });
         return { status: res.status, body: res.body as unknown, outcome: res.body as ClosingOutcome };
       },
     };
@@ -100,7 +101,7 @@ test("見せたあとで変更が増えた・ブランチが変わった・消�
   const first = await t.plan();
   fs.writeFileSync(path.join(b.wt, "new.txt"), "書きかけ\n");
   const second = await changed(await close(first), /「feat\/b」を消すと失うものが増えました/);
-  assert.deepEqual(second.items.find((i) => i.branch === "feat/b")!.loss.changes, { ok: true, count: 1 });
+  assert.deepEqual(worktreeItem(second.items.find((i) => i.branch === "feat/b")).loss.changes, { ok: true, count: 1 });
   gitIn(b.wt)("checkout", "-q", "-b", "feat/other");
   const third = await changed(await close(second), /ブランチが変わりました/);
   gitIn(ctx.project.repo_path)("worktree", "remove", "--force", b.wt);
@@ -119,10 +120,10 @@ test("同じコミットを指すブランチを 2 つ一緒に消すときは�
   const t = await task(1, [a.id, b.id]);
   const plan = await t.plan();
   // 1 つずつなら、もう片方に残る
-  assert.deepEqual(plan.items.map((i) => i.loss.only_here), [{ ok: true, count: 0 }, { ok: true, count: 0 }]);
+  assert.deepEqual(plan.items.map((i) => worktreeItem(i).loss.only_here), [{ ok: true, count: 0 }, { ok: true, count: 0 }]);
   const again = (await t.close({ picks: plan.items.map((i) => pickOf(i)) })).outcome;
   if (again.kind !== "changed") throw new Error(`出し直していない: ${JSON.stringify(again)}`);
-  assert.deepEqual(again.plan.items.map((i) => i.loss.only_here), [{ ok: true, count: 1 }, { ok: true, count: 1 }]);
+  assert.deepEqual(again.plan.items.map((i) => worktreeItem(i).loss.only_here), [{ ok: true, count: 1 }, { ok: true, count: 1 }]);
   assert.ok(branches().includes("feat/a") && branches().includes("feat/b"));
   // 見せ直した数のまま取り直し、それを選べば消せる
   const reloaded = await t.plan("feat/a feat/b");
@@ -162,14 +163,14 @@ test("ブランチから外れたワークツリー: コミットを数えられ
   gitIn(wt)("checkout", "-q", "--detach");
   gitIn(wt)("commit", "-q", "--allow-empty", "-m", "どのブランチにもない");
   const seen = await t.plan();
-  assert.deepEqual([seen.items[0].branch, seen.items[0].loss.only_here], [null, { ok: true, count: 1 }]);
+  assert.deepEqual([seen.items[0].branch, worktreeItem(seen.items[0]).loss.only_here], [null, { ok: true, count: 1 }]);
   // ないコミットを指すタグがあると、数える git rev-list だけが失敗する
   const broken = path.join(repo, ".git/refs/tags/broken");
   fs.writeFileSync(broken, `${"1".repeat(40)}\n`);
   const refused = (await t.close({ picks: [pickOf(seen.items[0], { delete_branch: false })] })).outcome;
   if (refused.kind !== "changed") throw new Error(`出し直していない: ${JSON.stringify(refused)}`);
   assert.match(refused.reason, /調べられませんでした/);
-  assert.deepEqual([refused.plan.items[0].loss.only_here.ok, fs.existsSync(wt), await t.state()], [false, true, "done_checking"]);
+  assert.deepEqual([worktreeItem(refused.plan.items[0]).loss.only_here.ok, fs.existsSync(wt), await t.state()], [false, true, "done_checking"]);
   gitIn(repo)("update-ref", "--no-deref", "-d", "refs/tags/broken");
   const again = await t.plan();
   assert.equal((await t.close({ picks: [pickOf(again.items[0], { delete_branch: false })] })).outcome.kind, "finished");

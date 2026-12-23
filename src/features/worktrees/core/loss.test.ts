@@ -70,3 +70,15 @@ test("lossOf: git が失敗したら 0 件とせず、数えられなかった�
   fs.writeFileSync(path.join(worktree.root, "mine.txt"), "x");
   assert.deepEqual((await lossOf(dir, worktree, { hasRemote: false })).changes, count(0));
 });
+
+test("lossOf: マージ済みの PR のコミットまでは、失うものにもプッシュしていないものにも数えない。手元にないコミットを渡しても、数えられる", async () => {
+  const { dir, git, wt, find } = await repoWithWorktree();
+  git("remote", "add", "origin", bareRemote());
+  const head = gitIn(wt)("rev-parse", "HEAD").trim();
+  const also = { branches: [], remotes: [], merged: [head, "1".repeat(40)] };
+  const merged = await lossOf(dir, await find("feat/a"), { hasRemote: true, also });
+  assert.deepEqual([merged.only_here, merged.unpushed], [count(0), count(0)]);
+  gitIn(wt)("commit", "-q", "--allow-empty", "-m", "マージのあとに足した");
+  const added = await lossOf(dir, await find("feat/a"), { hasRemote: true, also });
+  assert.deepEqual([added.only_here, added.unpushed], [count(1), count(1)]);
+});

@@ -276,7 +276,9 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
         await f.prFake.onRemoteCheck();
         const ok = <T,>(value: T) => ({ ok: true as const, value });
         const pr = f.prFake.merged[branch];
-        const rows = await git(project.repo_path).lines(["ls-remote", remote, `refs/heads/${branch}`]);
+        // 本物と同じく、消す命令の届くプッシュ用の URL を見る（取ってくる URL を GitHub にしたテストで、外へつながない）
+        const [url = remote] = await git(project.repo_path).lines(["remote", "get-url", "--push", remote]);
+        const rows = await git(project.repo_path).lines(["ls-remote", url, `refs/heads/${branch}`]);
         return {
           facts: { has_github: true, repo: ok({ host: "github.com", name: "o/r" }), tip: ok(rows[0]?.split("\t")[0] ?? null), default_branch: ok("main"), base_of: ok([]), open: ok([]), merged: ok(pr ? [{ number: pr.number, head: pr.head_sha }] : []), ...f.prFake.remote },
           merged_heads: pr ? [pr.head_sha] : [],

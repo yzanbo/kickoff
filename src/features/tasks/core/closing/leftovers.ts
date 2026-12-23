@@ -4,12 +4,12 @@ import path from "node:path";
 import { isClosedState } from "@shared/chat/chatTask";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
-import { defaultBranchNames, sameRepo } from "@/features/tasks/core/branches/reads";
+import { defaultBranchNames, gitHubRepoKey, sameRepo } from "@/features/tasks/core/branches/reads";
 import type { TaskChats } from "@/features/tasks/core/chats";
 import type { TaskRow } from "@/features/tasks/core/db/tasks";
 import type { TaskService } from "@/features/tasks/core/service";
 import { git } from "@/foundation/core/workplace/git";
-import { gitCommonDir } from "@/foundation/core/workplace/reads";
+import { gitCommonDir, knownCommits, readRemotes } from "@/foundation/core/workplace/reads";
 import { leftoversOf, type Leftover } from "./leftoversModel";
 import type { TaskWorktreesSource } from "./source";
 
@@ -22,10 +22,6 @@ export interface LeftoverDeps {
 const HEADS = "refs/heads/";
 
 const localBranches = async (repo: string): Promise<Set<string>> => new Set((await git(repo).lines(["for-each-ref", "--format=%(refname)", HEADS])).map((ref) => ref.slice(HEADS.length)));
-
-/** コミットのうち、いまのリポジトリにあるもの */
-const knownCommits = async (repo: string, shas: readonly string[]): Promise<Set<string>> =>
-  new Set(shas.length === 0 ? [] : await git(repo).lines(["rev-list", "--no-walk", "--ignore-missing", ...shas, "--"]));
 
 /** どこかの作業場所でリベースの途中のブランチ（一覧では「外れている」と出るが、git は使用中として消すのを断る） */
 async function rebasingBranches(repo: string): Promise<string[]> {
@@ -62,25 +58,28 @@ export function createLeftovers(d: LeftoverDeps) {
     async of(project: Project, task: TaskRow, source: TaskWorktreesSource, list: GitWorktree[]): Promise<Leftover[]> {
       const records = branches.list(task.id);
       const none: ReadonlySet<string> = new Set();
-      if (records.length === 0 || list.length === 0) return leftoversOf({ records, worktrees: list, linkedPaths: linkedPaths(project, task), locals: none, hidden: none, foreign: none });
+      if (records.length === 0 || list.length === 0) return leftoversOf({ records, worktrees: list, linkedPaths: linkedPaths(project, task), locals: none, hidden: none, foreign: none, remotes: new Map() });
       const repo = project.repo_path;
       const tips = records.flatMap((r) => r.tip ?? []);
-      const [locals, defaults, rebasing, known] = await Promise.all([localBranches(repo), defaultBranchNames(repo), rebasingBranches(repo), knownCommits(repo, tips)]);
+      const [locals, defaults, rebasing, known, remotes] = await Promise.all([localBranches(repo), defaultBranchNames(repo), rebasingBranches(repo), knownCommits(repo, tips), readRemotes(repo)]);
       // チャットの様子は、git を待ったあとのいまのものにする
       const hidden = new Set([...defaults, ...rebasing, ...usedByOthers(task, source, list)]);
       const foreign = new Set(records.flatMap((r) => (r.tip !== null && !known.has(r.tip) ? [r.name] : [])));
-      return leftoversOf({ records, worktrees: list, linkedPaths: linkedPaths(project, task), locals, hidden, foreign });
+      return leftoversOf({ records, worktrees: list, linkedPaths: linkedPaths(project, task), locals, hidden, foreign, remotes: new Map(remotes.map((r) => [r.name, gitHubRepoKey(r.url)])) });
     },
 
-    /** そのブランチの記録がある、ほかの終わっていないタスク（同じリポジトリを使うほかのプロジェクトのものも） */
-    async alsoIn(project: Project, task: TaskRow, branch: string): Promise<TaskRow[]> {
+    /**
+     * そのブランチの記録がある、ほかの終わっていないタスク（同じリポジトリを使うほかのプロジェクトのものも）。remoteRepo = GitHub 側だけに残ったものなら、
+     * そのリポジトリ（記録した先のコミットは、手元からもうなくなっていることがあるので、リポジトリでも見分ける）
+     */
+    async alsoIn(project: Project, task: TaskRow, branch: string, remoteRepo: string | null = null): Promise<TaskRow[]> {
       const repo = project.repo_path;
       const found: TaskRow[] = [];
-      for (const { task_id, tip } of branches.named(branch)) {
+      for (const { task_id, tip, remote_repo } of branches.named(branch)) {
         const other = task_id === task.id ? undefined : tasks.byId(task_id);
         const owner = other && !isClosedState(other.state) ? d.projectOf(other.project_id) : undefined;
         if (!other || !owner || (owner.id !== project.id && !(await sameRepo(owner.repo_path, repo)))) continue;
-        if (tip === null || (await knownCommits(repo, [tip])).has(tip)) found.push(other);
+        if (tip === null || (remoteRepo !== null && remote_repo === remoteRepo) || (await knownCommits(repo, [tip])).has(tip)) found.push(other);
       }
       return found;
     },

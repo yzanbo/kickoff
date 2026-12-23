@@ -5,6 +5,7 @@ import type { TaskState } from "@shared/chat/chatTask";
 import type { FolderState } from "@shared/foundation/workplace";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import type { WorktreeLoss } from "@shared/worktrees/loss";
+import type { RemoteBranchTarget, RemoteDeleteRequest, RemoteVerdict } from "@shared/worktrees/remoteBranch";
 import type { TaskLock } from "./lock";
 import type { TaskDetail } from "./types";
 
@@ -65,8 +66,35 @@ export interface BranchItem {
   also_in: OtherTask[];
 }
 
+/** 手元にはもうないブランチ。GitHub に聞くまで（RemoteCheckResult）、残っているかは分からない */
+export interface RemoteBranchItem extends RemoteBranchTarget {
+  kind: "remote_branch";
+  also_in: OtherTask[];
+}
+
 /** 片付けられるもの */
-export type ClosingItem = WorktreeItem | BranchItem;
+export type ClosingItem = WorktreeItem | BranchItem | RemoteBranchItem;
+
+/** GitHub 側のブランチを確かめた答え（計画とは別に聞く。GitHub を待たずに、手元のものを選べるように） */
+export interface RemoteCheckResult {
+  /** 確かめたもの（closingKey） */
+  key: string;
+  /** 確かめた相手（リモートがなければ null） */
+  target: RemoteBranchTarget | null;
+  verdict: RemoteVerdict;
+  /** 名前の違う追いかけ先（「origin/develop」。なければ null） */
+  crossed: string | null;
+  /** マージ済みの PR の最後のコミットのうち、手元で読めるもの（GitHub 側がもうなくても入る） */
+  merged_heads: string[];
+}
+
+/** 失うコミットを数えるときに、GitHub の答えから除いたもの。計画の取り直しと片付けの本文に同じものを載せる（違うと、押すたびに数が食い違って出し直しになる） */
+export interface CountedWith {
+  /** 一緒に消すか、もう消えているリモートのブランチ（「origin/feat」） */
+  remotes: string[];
+  /** マージ済みの PR の最後のコミット */
+  merged: string[];
+}
 
 /** 何が残っているか */
 export interface ClosingPlan {
@@ -88,6 +116,8 @@ export interface WorktreePick {
   branch: string | null;
   folder: FolderState;
   delete_branch: boolean;
+  /** 同じ名前の GitHub 側のブランチも裏で消す頼み（delete_branch のときだけ。消さないなら null） */
+  delete_remote: RemoteDeleteRequest | null;
   seen: WorktreeLoss;
   down_volumes: boolean;
   drop_db_connections: boolean;
@@ -98,14 +128,24 @@ export interface WorktreePick {
 export interface BranchPick {
   kind: "branch";
   branch: string;
+  delete_remote: RemoteDeleteRequest | null;
   seen: WorktreeLoss;
 }
 
+/** GitHub 側だけに残ったブランチを消す */
+export interface RemoteBranchPick {
+  kind: "remote_branch";
+  request: RemoteDeleteRequest;
+}
+
 /** 選んだもの（残すものは送らない） */
-export type ClosingPick = WorktreePick | BranchPick;
+export type ClosingPick = WorktreePick | BranchPick | RemoteBranchPick;
 
 /** 片付けられるものを見分ける鍵（画面の選びの覚えと、押したあとの確かめで同じ） */
-export const closingKey = (item: Pick<WorktreeItem, "kind" | "path"> | Pick<BranchItem, "kind" | "branch">): string => (item.kind === "worktree" ? `worktree:${item.path}` : `branch:${item.branch}`);
+export const closingKey = (item: Pick<WorktreeItem, "kind" | "path"> | Pick<BranchItem, "kind" | "branch"> | Pick<RemoteBranchItem, "kind" | "remote" | "branch">): string => {
+  if (item.kind === "worktree") return `worktree:${item.path}`;
+  return item.kind === "branch" ? `branch:${item.branch}` : `remote:${item.remote}/${item.branch}`;
+};
 
 /** ワークツリーの呼び名（ブランチ。外れていればフォルダの名前） */
 export const worktreeNameOf = (w: Pick<WorktreeItem, "branch" | "path">): string => w.branch ?? w.path.slice(w.path.lastIndexOf("/") + 1);
@@ -119,11 +159,13 @@ export interface ClosingBody {
   cancel_reason?: string | null;
   archive_chats: boolean;
   picks: ClosingPick[];
+  /** seen を数えたときに除いたもの（GitHub の答えが届いていなければ、どちらも空） */
+  counted: CountedWith;
   /** 頼んだウィンドウ（裏で続ける後片付けの失敗を知らせる） */
   window_id: string | null;
 }
 
-/** できなかったこと（worktree・branch = 消せなかった・move_chat = 本体へ戻したが会話を引き継げなかった・archive = しまえなかった・state = 状態を移せなかった） */
+/** できなかったこと（worktree・branch = 消せなかった・remote_branch = 消し始められなかった（裏で失敗したものは、後片付けの知らせに出る）・move_chat = 本体へ戻したが会話を引き継げなかった・archive = しまえなかった・state = 状態を移せなかった） */
 export interface ClosingFailure {
   kind: ClosingItem["kind"] | "move_chat" | "archive" | "state";
   /** 何が（ワークツリーのブランチかフォルダの名前・チャットの名前・移す先の状態の名前） */
@@ -133,7 +175,9 @@ export interface ClosingFailure {
 
 /** 片付けの結果 */
 export interface ClosingResult {
-  removed: { kind: ClosingItem["kind"]; name: string; branch_deleted: boolean }[];
+  removed: { kind: "worktree" | "branch"; name: string; branch_deleted: boolean }[];
+  /** 裏で消し始めた GitHub 側のブランチ（済んだかは、後片付けの知らせに出る） */
+  remotes_started: string[];
   /** 取り消した再開の件数 */
   dropped: number;
   archived: number;

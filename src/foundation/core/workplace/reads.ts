@@ -52,6 +52,10 @@ export async function shaOf(dir: string, ref: string): Promise<string | null> {
   return (await git(dir).maybe(["rev-parse", "--verify", "-q", ref])).trim() || null;
 }
 
+/** コミット（省かない番号）のうち、このリポジトリにあるもの */
+export const knownCommits = async (repo: string, shas: readonly string[]): Promise<Set<string>> =>
+  new Set(shas.length === 0 ? [] : await git(repo).lines(["rev-list", "--no-walk", "--ignore-missing", ...shas, "--"]));
+
 /** ancestor が of に含まれるか（どちらかがなければ false） */
 export function isAncestor(repo: string, ancestor: string, of: string): Promise<boolean> {
   return git(repo).ok(["merge-base", "--is-ancestor", ancestor, of]);

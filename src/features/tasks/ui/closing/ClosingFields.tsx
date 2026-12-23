@@ -4,12 +4,13 @@ import { closingKey, type ClosingItem, type ClosingResult } from "@shared/tasks/
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { cx } from "@/foundation/ui/lib/cx";
-import { archiveHelpOf, closingItemView, closingResultLines, waitingNoteOf, withChoice, withExtra, type ClosingSelection } from "./closingModel";
+import { archiveHelpOf, closingItemView, closingResultLines, waitingNoteOf, withChoice, withExtra, withRemote, type ClosingSelection } from "./closingModel";
+import { seeksRemoteOnly, showsItem, type RemoteChecks } from "./remoteChecksModel";
 import type { Closing } from "./useClosing";
 
 /** 片付けの選び（チャットのアーカイブと、ワークツリー・ブランチごとの残す/消す）。残っているものがなければ何も出さない */
 export function ClosingFields({ closing, disabled }: { closing: Closing; disabled: boolean }) {
-  const { plan, selection, setSelection, changed } = closing;
+  const { plan, checks, selection, setSelection, changed } = closing;
   if (plan === undefined) {
     return closing.error === undefined ? <span className="muted small">残っているものを調べています…</span> : <ErrorText message={`残っているワークツリーを調べられませんでした: ${closing.error}`} onRetry={closing.reload} />;
   }
@@ -20,18 +21,20 @@ export function ClosingFields({ closing, disabled }: { closing: Closing; disable
       {plan.chats > 0 && (
         <CheckField label="つないだチャットもアーカイブする" help={archiveHelpOf(plan)} checked={selection.archive} disabled={disabled} onChange={(archive) => setSelection((s) => ({ ...s, archive }))} />
       )}
-      {plan.items.map((item) => (
-        <ItemField key={closingKey(item)} item={item} selection={selection} disabled={disabled} change={setSelection} />
+      {plan.items.filter((item) => showsItem(item, checks)).map((item) => (
+        <ItemField key={closingKey(item)} item={item} selection={selection} checks={checks} disabled={disabled} change={setSelection} />
       ))}
+      {seeksRemoteOnly(plan, checks) && <Lines lines={["GitHub 側だけに残ったブランチがないか、確かめています"]} className="muted" />}
       {waiting !== null && <Lines lines={[waiting]} className="muted" />}
     </div>
   );
 }
 
-/** ワークツリーかブランチ 1 つの選び（消すほうを選ぶと、失うものと、一緒に消せるものを出す） */
-function ItemField({ item, selection, disabled, change }: { item: ClosingItem; selection: ClosingSelection; disabled: boolean; change: (next: (s: ClosingSelection) => ClosingSelection) => void }) {
+/** 1 つの選び（消すほうを選ぶと、失うものと、一緒に消せるものを出す。GitHub 側だけのブランチは、消すかのチェックだけ） */
+function ItemField({ item, selection, checks, disabled, change }: { item: ClosingItem; selection: ClosingSelection; checks: RemoteChecks; disabled: boolean; change: (next: (s: ClosingSelection) => ClosingSelection) => void }) {
   const group = useId();
-  const view = closingItemView(item, selection);
+  const view = closingItemView(item, selection, checks);
+  const { remote } = view;
   return (
     <fieldset className="task-closing-item" disabled={disabled}>
       <legend className="field-label" title={view.path ?? undefined}>
@@ -44,12 +47,16 @@ function ItemField({ item, selection, disabled, change }: { item: ClosingItem; s
           <span>{o.label}</span>
         </label>
       ))}
-      {(view.notes.length > 0 || view.extras.length > 0) && (
-        <div className="task-closing-more">
+      {(view.notes.length > 0 || view.extras.length > 0 || remote !== null || view.remoteLines.length > 0) && (
+        <div className={cx("task-closing-more", view.options.length === 0 && "task-closing-more-flush")}>
           <Lines lines={view.notes} className="warn-text" />
           {view.extras.map((c) => (
             <CheckField key={c.key} label={c.label} help={c.help} checked={c.checked} disabled={disabled} onChange={(on) => change((s) => withExtra(s, item, c.key, on))} />
           ))}
+          {remote !== null && (
+            <CheckField label={remote.label} help={remote.help} checked={remote.checked} disabled={disabled || remote.tip === null} className={cx(remote.tip === null && "disabled")} onChange={(on) => change((s) => withRemote(s, item, on ? remote.tip : null))} />
+          )}
+          <Lines lines={view.remoteLines} className="muted" />
         </div>
       )}
     </fieldset>

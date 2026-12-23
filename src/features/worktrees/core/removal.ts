@@ -4,14 +4,19 @@ import type { Chat } from "@shared/chat/types";
 import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeLoss } from "@shared/worktrees/loss";
+import type { RemoteBranchTarget, RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import type { WorkplaceHold } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
 import { folderStateOf, missingVolumeOf } from "@/foundation/core/workplace/folderState";
+import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeStores } from "./db/stores";
 import { hasRemoteIn, lossOf, type AlsoDeleting, type LossTarget } from "./loss";
 import { removeBranch } from "./branchRemove";
+import { remoteBranchKey, type WorktreeCleanups } from "./cleanup";
+import { cleanupSteps, type CleanupStepDeps } from "./cleanupSteps";
+import type { RemoteBranches } from "./remoteBranches";
 import type { FailedMove, WorktreeRemover, WorktreeRemoverDeps, WorktreeTerminalsPort } from "./remove";
 
 /** 消すときに、一緒に消すかを選べるもの */
@@ -30,6 +35,8 @@ export interface PlannedRemovalOptions {
   /** 見せたときのフォルダの様子（消す直前に違っていれば断る。記録だけを片付けるつもりが、戻ってきたフォルダごと消えるのを防ぐ） */
   folder: FolderState;
   deleteBranch: boolean;
+  /** GitHub 側のブランチも裏で消す頼み（消さないなら null） */
+  remote: RemoteDeleteRequest | null;
   downVolumes: boolean;
   dropDbConnections: boolean;
   closeTerminals: boolean;
@@ -53,6 +60,12 @@ export interface WorktreeRemoval {
   remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[] }>;
   /** ワークツリーのないブランチを、控えに入れて消す（取り出している作業場所があれば投げる。BranchGoneError なら、ブランチは消えている） */
   removeBranch(project: Project, branch: string): Promise<void>;
+  /** 手元のブランチに当たる GitHub 側の相手（なければ null）と、名前の違う追いかけ先 */
+  remoteTargetOf: RemoteBranches["targetOf"];
+  /** GitHub 側のブランチを消してよいかを GitHub に聞く（投げない） */
+  checkRemote: RemoteBranches["check"];
+  /** GitHub 側のブランチだけを消す後片付けを始める（済むのは待たない。もう片付けている途中なら CleanupBusy） */
+  removeRemote(project: Project, request: RemoteDeleteRequest, windowId: string | null): Promise<void>;
 }
 
 export function createWorktreeRemoval(d: {
@@ -61,7 +74,11 @@ export function createWorktreeRemoval(d: {
   branches: Pick<WorktreeRemoverDeps, "trashBin" | "withRepoLock">;
   connectionsIn(folder: string): { id: number; name: string }[];
   terminals(): WorktreeTerminalsPort | null;
+  remoteBranches: RemoteBranches;
+  cleanups: Pick<WorktreeCleanups, "claim" | "start">;
+  steps: CleanupStepDeps;
 }): WorktreeRemoval {
+  const remoteName = ({ remote, branch }: RemoteBranchTarget) => `${remote}/${branch}`;
   return {
     // 消すかを決めるので、覚えではなくいまの一覧を読む
     list: async (project) => ((await hasGitWorkplace(project)) ? listWorktrees(project.repo_path, { fresh: true }) : []),
@@ -77,9 +94,22 @@ export function createWorktreeRemoval(d: {
       terminals: d.terminals()?.in(worktree.root, null) ?? [],
     }),
     remove: async (project, worktree, opts) => {
-      const { failedMoves } = await d.remover.remove(project, worktree.path, { ...opts, remote: null, pullMain: false, byChatId: null });
+      const { failedMoves } = await d.remover.remove(project, worktree.path, { ...opts, pullMain: false, byChatId: null });
       return { failedMoves };
     },
     removeBranch: async (project, branch) => void (await removeBranch(d.branches, project, branch, null)),
+    remoteTargetOf: (project, branch) => d.remoteBranches.targetOf(project, branch),
+    checkRemote: (project, target) => d.remoteBranches.check(project, target),
+    removeRemote: async (project, request, windowId) => {
+      const { target } = request;
+      const keys = [remoteBranchKey(await gitCommonDir(project.repo_path), target)];
+      const release = d.cleanups.claim(keys, { kind: "remote_branch", name: remoteName(target) });
+      try {
+        const steps = cleanupSteps(d.steps, { composeNames: [], removeRemote: () => d.remoteBranches.remove(project, request), pullDir: null, copyTrashId: null });
+        d.cleanups.start({ projectId: project.id, path: null, branch: target.branch, windowId, byChatId: null, trashId: null, keys, steps });
+      } finally {
+        release();
+      }
+    },
   };
 }

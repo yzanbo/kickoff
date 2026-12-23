@@ -1,7 +1,7 @@
 // 片付けの純粋な決まり: 知らせの印・知らせを出すか・［完了にしない］で戻す先・使い方ごとの違い・見せたときから変わったか。
 // 印を書くのは状態を移す 1 か所（stateMoves の moveInTx）、手順は run.ts
 import { isAiTurnState, isClosedState, type TaskState } from "@shared/chat/chatTask";
-import { worktreeNameOf, type BranchPick, type ClosingBody, type ClosingResult, type WorktreeItem, type WorktreePick } from "@shared/tasks/closing";
+import { worktreeNameOf, type BranchPick, type ClosingBody, type ClosingResult, type RemoteBranchPick, type WorktreeItem, type WorktreePick } from "@shared/tasks/closing";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import { isStepWritingState } from "@shared/tasks/steps";
 import type { Actor } from "@shared/tasks/types";
@@ -87,7 +87,7 @@ export const CLOSING_RULES: Record<NonNullable<ClosingBody["to"]> | "stay", Clos
   stay: { holdsChats: true, waitsForWorking: true, movesFirst: false, reshowsWhenOccupied: false },
 };
 
-export const emptyResult = (): ClosingResult => ({ removed: [], dropped: 0, archived: 0, kept_chats: [], failures: [] });
+export const emptyResult = (): ClosingResult => ({ removed: [], remotes_started: [], dropped: 0, archived: 0, kept_chats: [], failures: [] });
 
 /** 調べ直したワークツリー（remains = いまも、このタスクに残っているものとして選ばれるか） */
 export interface WorktreeNow extends Pick<WorktreeItem, "folder" | "missing_volume"> {
@@ -118,3 +118,7 @@ export function worktreeReshowReason(pick: WorktreePick, now: WorktreeNow | null
 /** ブランチが見せたときから変わったので、消さずに出し直す理由（now = 残っているものとして選ばれなければ null） */
 export const branchReshowReason = (pick: BranchPick, now: WorktreeLoss | null): string | null =>
   now === null ? `ブランチ「${pick.branch}」は、もう残っていないか、ほかで使われています` : lossReason(`ブランチ「${pick.branch}」`, pick.seen, now, true);
+
+/** GitHub 側だけに残ったブランチを、消さずに出し直す理由（remains = いまも手元になく、残ったものとして選ばれるか。GitHub 側の様子は、消す直前に裏で確かめる） */
+export const remoteReshowReason = (pick: RemoteBranchPick, remains: boolean): string | null =>
+  remains ? null : `GitHub 側のブランチ「${pick.request.target.branch}」は、いまは片付けられません（手元に同じ名前のブランチができたなど）`;

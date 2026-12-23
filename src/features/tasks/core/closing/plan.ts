@@ -10,7 +10,7 @@ import { readDrift } from "@/features/tasks/core/branches/reads";
 import type { TaskRow } from "@/features/tasks/core/db/tasks";
 import { createLeftovers, type LeftoverDeps, type Leftovers } from "./leftovers";
 import type { Leftover } from "./leftoversModel";
-import { branchTarget, type TaskWorktreesSource } from "./source";
+import { branchTarget, type AlsoDeleting, type TaskWorktreesSource } from "./source";
 
 export interface ClosingPlanDeps extends LeftoverDeps {
   runner: Pick<ChatRunner, "isBusy" | "waitsToResume">;
@@ -20,9 +20,9 @@ export interface ClosingPlanDeps extends LeftoverDeps {
 
 export interface ClosingPlans {
   /**
-   * 計画。also = 一緒に消すと選んだブランチ（まとめて除いて数える。選ぶ前は空で、1 つごとに自分のブランチだけを除いて数える）
+   * 計画。also = まとめて除いて数えるもの（一緒に消すと選んだブランチと、GitHub の答えから分かったもの。選ぶ前は空で、1 つごとに自分のブランチだけを除いて数える）
    */
-  planOf(project: Project, task: TaskRow, also?: readonly string[]): Promise<ClosingPlan>;
+  planOf(project: Project, task: TaskRow, also: AlsoDeleting): Promise<ClosingPlan>;
   /** 残っているものだけを選び直す（押したあとの確かめで、計画と同じ決まりを通す） */
   leftoversOf: Leftovers["of"];
 }
@@ -45,9 +45,13 @@ export function createClosingPlans(d: ClosingPlanDeps): ClosingPlans {
     return { rows, chats: others.length, waiting: others.filter((c) => d.runner.waitsToResume(c.id)).length };
   };
 
-  const itemOf = async (project: Project, task: TaskRow, source: TaskWorktreesSource, list: GitWorktree[], left: Leftover, branches: readonly string[]): Promise<ClosingItem> => {
+  const itemOf = async (project: Project, task: TaskRow, source: TaskWorktreesSource, list: GitWorktree[], left: Leftover, also: AlsoDeleting): Promise<ClosingItem> => {
+    if (left.kind === "remote_branch") {
+      const others = await leftovers.alsoIn(project, task, left.target.branch, left.record.remote_repo);
+      return { kind: "remote_branch", ...left.target, also_in: others.map((t) => otherTask(task, t)) };
+    }
     const branch = left.kind === "branch" ? left.branch : left.worktree.branch;
-    const loss = await source.lossOf(project, left.kind === "branch" ? branchTarget(left.branch) : left.worktree, { branches, remotes: [] });
+    const loss = await source.lossOf(project, left.kind === "branch" ? branchTarget(left.branch) : left.worktree, also);
     const recorded = branch === null ? [] : await leftovers.alsoIn(project, task, branch);
     const drift = left.kind === "worktree" && !left.used_before ? "same" : await readDrift(project.repo_path, left.record?.tip ?? null, loss.tip);
     if (left.kind === "branch") return { kind: "branch", branch: left.branch, loss, drift, also_in: recorded.map((t) => otherTask(task, t)) };
@@ -76,7 +80,7 @@ export function createClosingPlans(d: ClosingPlanDeps): ClosingPlans {
 
   return {
     leftoversOf: leftovers.of,
-    async planOf(project, task, also = []) {
+    async planOf(project, task, also) {
       const source = d.worktrees();
       const items: ClosingItem[] = [];
       if (source && leftovers.mayRemain(project, task)) {

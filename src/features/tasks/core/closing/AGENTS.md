@@ -1,17 +1,17 @@
 # タスクの片付け（`tasks/core/closing`）
 
-つないだチャットのアーカイブと、タスクで使ったワークツリー・ブランチを消すこと。形と文は `@shared/tasks/closing.ts`、画面は `tasks/ui/closing/`。受け入れ: `TSK-060`・`CODE-059`。
+つないだチャットのアーカイブと、タスクで使ったワークツリー・ブランチを消すこと。形と文は `@shared/tasks/closing.ts`、画面は `tasks/ui/closing/`。受け入れ: `TSK-060`・`CODE-059`・`CODE-060`。
 
 ## 地図
 - `plan.ts`: 計画 `ClosingPlan`（何が残っているか）。消す所は worktrees の `removal`（形は `source.ts`。つながなければ、ワークツリーなしとして動く）
-- `leftoversModel.ts`: 残ったものを選ぶ決まり（材料は `leftovers.ts`）。細かい決まりは `docs/worktrees.md`
+- `leftoversModel.ts`: 残ったものを選ぶ決まり（材料は `leftovers.ts`）。`remoteChecks.ts`: GitHub 側の様子。細かい決まりは `docs/worktrees.md`
 - `run.ts`: 手順。`closingModel.ts`: 知らせの印・戻す先・使い方ごとの違い（`CLOSING_RULES`）・出し直す理由
 - `jobs.ts`: 途中のタスクと前回の結果（メモリだけ）
 
 ## 決まり
 - 使い方（完了にする・取消にする・知らせの［片付ける］）の違いは `CLOSING_RULES` の表に並べ、手順の中で状態を見て枝分かれさせない。
 - 順番: 途中にする → 印 `holdWorkplace` → 失うものを調べ直す → 再開を取り消す（取消は先に状態を移す） → 消す → しまう → 状態を移す → 印を外す。印を付けるチャットを集めてから付けるまで、待ちを挟まない。
-- 見せたもの（`ClosingPick` の `branch`・`folder`・`seen`）から変わっていれば、何も変えずに新しい計画を返す（`changed`）。数えられないものは 0 件とみなさず、消さない。一緒に消すブランチは、まとめて除いて数える（計画の取り直しにも `deleting` で渡す。渡さないと、出し直しを繰り返す）。
+- 見せたもの（`ClosingPick` の `branch`・`folder`・`seen`）から変わっていれば、何も変えずに新しい計画を返す（`changed`）。数えられないものは 0 件とみなさず、消さない。一緒に消すブランチと GitHub の答え（`counted`）は、計画の取り直しでも同じものを除いて数える（違うと、出し直しを繰り返す）。
 - 1 つ失敗しても残りは続け、できなかったことを返す（`partial`）。失敗があれば、しまわず、状態も移さない。作業中で残したチャット（`kept_chats`）は失敗と分けて返し、取消のほかでは済んだことにもしない。印はどう終わっても外す。
 - 途中のタスクは、状態・チャットのつながり・削除を `jobs.refuse` で断る。タスクを変える入口を足したら、そこでも呼ぶ。
 - 待っている再開（`runner.waitsToResume`）は、取消に着いたとき・完了にするときと［片付ける］の始め・使っていたワークツリーを消せたあとに `dropWaiting` で取り消す（指示は止めた送信待ちに残す）。残すと、消したワークツリーの作業を、あとから本体で始めてしまう。消せなかったときは、ほかのタスクの再開を残す。
@@ -21,4 +21,4 @@
 
 ## 変えるとき
 - 片付けられるものを足す: `ClosingItem`・`ClosingPick` に `kind` を足し、`plan.ts` で集め、`run.ts` で調べ直して消し、`ui/closing/closingModel.ts` で選ばせる。
-- テスト: `closingModel`・`run`（消す所は偽物。途中で起きる失敗）・`routes.cleanup`（チャットだけ）・筋書き `taskClosing`・`taskLeftovers`（本物のワークツリー）。
+- テスト: `closingModel`・`run`（消す所は偽物。途中で起きる失敗）・`routes.cleanup`（チャットだけ）・筋書き `taskClosing`・`taskLeftovers`・`taskRemoteBranches`（本物のワークツリー）。

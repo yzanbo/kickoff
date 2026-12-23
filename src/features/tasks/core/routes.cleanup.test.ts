@@ -20,7 +20,7 @@ function setupCleanup() {
   const notice = async () => (await detail()).task.closing;
   const patch = (body: TaskPatch) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body });
   const close = (body: Partial<ClosingBody>) =>
-    t.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: null, archive_chats: false, picks: [], window_id: null, ...body } });
+    t.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: null, archive_chats: false, picks: [], counted: { remotes: [], merged: [] }, window_id: null, ...body } });
   const cleanup = (archive: boolean) => close({ archive_chats: archive });
   const dismiss = () => t.api("DELETE /api/projects/:projectId/tasks/:number/cleanup-notice", { params });
   const link = async (chatId: number) => assert.equal((await t.api("POST /api/projects/:projectId/tasks/:number/chats", { params, body: { chat_id: chatId } })).status, 201);

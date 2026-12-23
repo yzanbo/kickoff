@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { WorktreePick } from "@shared/tasks/closing";
 import type { WorktreeLoss } from "@shared/worktrees/loss";
-import { branchReshowReason, closingBackOf, closingMarkOnMove, NO_CLOSING_MARK, showsClosing, showsMarkedNotice, worktreeReshowReason, type WorktreeNow } from "./closingModel";
+import { branchReshowReason, closingBackOf, closingMarkOnMove, NO_CLOSING_MARK, remoteReshowReason, showsClosing, showsMarkedNotice, type WorktreeNow, worktreeReshowReason } from "./closingModel";
 
 const NOW = "2026-12-01T00:00:00.000Z";
 
@@ -68,7 +68,7 @@ test("戻す先（完了確認）: 印によらず、完了・取消・完了確
 
 const n = (count: number) => ({ ok: true as const, count });
 const loss = (patch: Partial<WorktreeLoss> = {}): WorktreeLoss => ({ tip: "a", detached: false, changes: n(0), unpushed: n(0), only_here: n(0), has_remote: true, pushed: true, ...patch });
-const pick = (patch: Partial<WorktreePick> = {}): WorktreePick => ({ kind: "worktree", path: "/w/feat", branch: "feat", folder: "present", delete_branch: false, seen: loss(), down_volumes: false, drop_db_connections: false, close_terminals: false, ...patch });
+const pick = (patch: Partial<WorktreePick> = {}): WorktreePick => ({ kind: "worktree", path: "/w/feat", branch: "feat", folder: "present", delete_branch: false, delete_remote: null, seen: loss(), down_volumes: false, drop_db_connections: false, close_terminals: false, ...patch });
 
 test("出し直す理由（ワークツリー）: もうない・ブランチかフォルダの様子が変わった・ほかで使い始めた・ディスクが見えない・ロックされた・数えられない・失うものが増えた。変わっていなければ消してよい", () => {
   const now = (row: Partial<WorktreeNow["worktree"]> = {}, patch: Partial<WorktreeNow> = {}): WorktreeNow => ({
@@ -92,9 +92,15 @@ test("出し直す理由（ワークツリー）: もうない・ブランチか
 });
 
 test("出し直す理由（ブランチ）: もう残っていない・数えられない・先が変わって失うものが増えた", () => {
-  const branch = { kind: "branch", branch: "feat", seen: loss() } as const;
+  const branch = { kind: "branch", branch: "feat", delete_remote: null, seen: loss() } as const;
   assert.equal(branchReshowReason(branch, loss()), null);
   assert.match(branchReshowReason(branch, null) ?? "", /もう残っていないか、ほかで使われています/);
   assert.match(branchReshowReason(branch, loss({ only_here: { ok: false, reason: "だめ" } })) ?? "", /ブランチ「feat」に失うものがあるか調べられませんでした: だめ/);
   assert.match(branchReshowReason(branch, loss({ tip: "b", only_here: n(1) })) ?? "", /増えました/);
+});
+
+test("出し直す理由（GitHub 側だけのブランチ）: 手元に同じ名前のブランチができるなどして、残ったものとして選ばれなくなった", () => {
+  const remote = { kind: "remote_branch", request: { target: { remote: "origin", branch: "feat" }, seen_tip: "a" } } as const;
+  assert.equal(remoteReshowReason(remote, true), null);
+  assert.match(remoteReshowReason(remote, false) ?? "", /GitHub 側のブランチ「feat」は、いまは片付けられません/);
 });

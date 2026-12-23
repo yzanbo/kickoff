@@ -4,46 +4,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import type { BranchItem, ClosingBody, ClosingItem, ClosingOutcome, ClosingPick, ClosingPlan, WorktreeItem } from "@shared/tasks/closing";
-import { setup, until } from "@/app/core/testing/testServer";
+import type { BranchItem, ClosingItem, ClosingOutcome, ClosingPick, ClosingPlan, WorktreeItem } from "@shared/tasks/closing";
+import { setupLeftovers } from "@/app/core/testing/leftoverTasks";
+import { until } from "@/app/core/testing/testServer";
 import { chatOf, sendAndWait } from "@/features/chat/core/testing";
-import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
-
-/** Git のプロジェクトと、完了確認のタスク・ワークツリーのチャット・片付けの操作 */
-function setupLeftovers() {
-  const ctx = setup();
-  const projectId = ctx.project.id;
-  const repo = ctx.project.repo_path;
-  const { git } = gitRepo({ dir: repo, files: { "a.txt": "a\n" } });
-  const recorded = (number: number) =>
-    (ctx.k.db.prepare("SELECT b.name FROM task_branches b JOIN tasks t ON t.id = b.task_id WHERE t.number = ? ORDER BY b.id").all(number) as { name: string }[]).map((r) => r.name);
-  /** ワークツリーのチャットを始める */
-  const chatIn = async (branch: string) => {
-    const id = await sendAndWait(ctx, { projectId, text: "並行で", body: { new_worktree_branch: branch } });
-    return { id, wt: (await chatOf(ctx, id)).worktree_path! };
-  };
-  const link = async (number: number, chatId: number, relink = false) =>
-    assert.equal((await ctx.api("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId, number }, body: { chat_id: chatId, relink } })).status, 201);
-  /** 完了確認のタスク（番号は作った順）と、つないだチャット。ブランチが記録されるまで待つ */
-  const task = async (number: number, chats: { id: number }[], branches: string[]) => {
-    const params = { projectId, number };
-    assert.equal((await ctx.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: `片付け ${number}` } })).status, 201);
-    assert.equal((await ctx.api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: "done_checking", via: "menu" } })).status, 200);
-    for (const { id } of chats) await link(number, id);
-    await until(() => recorded(number).length >= branches.length);
-    assert.deepEqual(recorded(number).sort(), [...branches].sort());
-    return {
-      plan: async () => (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: {} })).body as ClosingPlan,
-      close: async (picks: ClosingPick[], body: Partial<ClosingBody> = {}) =>
-        (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: false, picks, window_id: null, ...body } })).body as ClosingOutcome,
-    };
-  };
-  /** チャットを本体へ移す（ワークツリーは残る） */
-  const leave = async (chatId: number) => assert.equal((await ctx.api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: null } })).status, 200);
-  const branches = () => git("for-each-ref", "--format=%(refname:short)", "refs/heads").trim().split("\n");
-  const trash = () => ctx.store.trash.list(projectId).map((t) => `${t.kind} ${t.label}`);
-  return { ...ctx, repo, git, chatIn, link, task, leave, branches, recorded, trash };
-}
+import { gitIn } from "@/foundation/core/testing/gitRepo";
 
 const worktreeOf = (plan: ClosingPlan): WorktreeItem => {
   const [item] = plan.items;
@@ -56,10 +21,11 @@ const branchOf = (plan: ClosingPlan): BranchItem => {
   return item;
 };
 /** 消すと選んだ形（ブランチも） */
-const pickOf = (i: ClosingItem, delete_branch = true): ClosingPick =>
-  i.kind === "branch"
-    ? { kind: "branch", branch: i.branch, seen: i.loss }
-    : { kind: "worktree", path: i.path, branch: i.branch, folder: i.folder, delete_branch, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false };
+const pickOf = (i: ClosingItem, delete_branch = true): ClosingPick => {
+  if (i.kind === "remote_branch") throw new Error(`手元のものでない: ${i.branch}`);
+  if (i.kind === "branch") return { kind: "branch", branch: i.branch, delete_remote: null, seen: i.loss };
+  return { kind: "worktree", path: i.path, branch: i.branch, folder: i.folder, delete_branch, delete_remote: null, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false };
+};
 const reasonOf = (outcome: ClosingOutcome): string => (outcome.kind === "changed" ? outcome.reason : `出し直していない: ${JSON.stringify(outcome)}`);
 
 test("チャットが本体へ移ったあとに残ったワークツリーも出し、ブランチごと消せる。終わっていないほかのタスクにも記録があれば、名前を添える", async () => {

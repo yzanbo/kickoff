@@ -4,12 +4,14 @@ import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeItem } from "@shared/tasks/closing";
 import type { WorktreeLoss } from "@shared/worktrees/loss";
+import type { RemoteBranchTarget, RemoteDeleteRequest, RemoteVerdict } from "@shared/worktrees/remoteBranch";
 import type { WorkplaceHold } from "@/features/chat/core/index";
 
-/** 一緒に消すブランチ（まとめて除いて数える） */
-interface AlsoDeleting {
+/** 失うコミットを数えるときに除くもの（一緒に消すブランチと、GitHub の答えから分かったもの = CountedWith） */
+export interface AlsoDeleting {
   branches: readonly string[];
   remotes: readonly string[];
+  merged: readonly string[];
 }
 
 /** ワークツリーとブランチを調べる・消す関数（worktrees の WorktreeRemoval。組み立てが両方を作ったときだけつなぐ = タスクだけのテストで Docker やターミナルを作らない） */
@@ -23,10 +25,16 @@ export interface TaskWorktreesSource {
   remove(
     project: Project,
     worktree: GitWorktree,
-    opts: { force: boolean; folder: FolderState; deleteBranch: boolean; downVolumes: boolean; dropDbConnections: boolean; closeTerminals: boolean; windowId: string | null; hold: WorkplaceHold },
+    opts: { force: boolean; folder: FolderState; deleteBranch: boolean; remote: RemoteDeleteRequest | null; downVolumes: boolean; dropDbConnections: boolean; closeTerminals: boolean; windowId: string | null; hold: WorkplaceHold },
   ): Promise<{ failedMoves: { chatId: number; reason: string }[] }>;
   /** ワークツリーのないブランチを消す（取り出している作業場所があれば投げる） */
   removeBranch(project: Project, branch: string): Promise<void>;
+  /** 手元のブランチに当たる GitHub 側の相手（いつも同じ名前。リモートがなければ null）と、名前の違う追いかけ先 */
+  remoteTargetOf(project: Project, branch: string): Promise<{ target: RemoteBranchTarget | null; crossed: string | null }>;
+  /** GitHub 側のブランチを消してよいかを確かめる（投げない） */
+  checkRemote(project: Project, target: RemoteBranchTarget): Promise<{ verdict: RemoteVerdict; merged_heads: string[] }>;
+  /** GitHub 側のブランチを消す後片付けを始める（済むのは待たない。始められなければ投げる） */
+  removeRemote(project: Project, request: RemoteDeleteRequest, windowId: string | null): Promise<void>;
 }
 
 /** ワークツリーのないブランチの、失うものを数える相手 */

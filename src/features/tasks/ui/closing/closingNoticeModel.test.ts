@@ -23,7 +23,7 @@ test("完了確認: 人の番の色で、［完了にする］を出し、× は
   assert.deepEqual([view?.undo?.label, view?.undo?.notes], ["完了にしない（実装後レビュー修正済みに戻す）", []]);
   assert.equal(viewOf("done_checking", { back: null })?.undo, null);
   assert.equal(viewOf("done_checking", { working: [{ id: 3, name: "実装" }] })?.blocked, "AI の作業が終わると、完了にできます");
-  const last: ClosingResult = { removed: [{ kind: "worktree", name: "feat", branch_deleted: false }], dropped: 0, archived: 0, kept_chats: [], failures: [] };
+  const last: ClosingResult = { removed: [{ kind: "worktree", name: "feat", branch_deleted: false }], remotes_started: [], dropped: 0, archived: 0, kept_chats: [], failures: [] };
   assert.deepEqual(viewOf("done_checking", { back: "implementing", last })?.undo?.notes, ["戻しても、AI の作業は自動では再開しません", "ワークツリーは片付け済みです"]);
 });
 
