@@ -30,7 +30,7 @@ export const CHAT_TITLE_MAX = 100;
 export type BoardColumn = "running" | "needs_input" | "unread" | "read" | "failed";
 
 /**
- * エージェント自身の状態（状態の分け方に合わせる）。
+ * エージェント自身の状態（状態の分け方に合わせる）。足すときに直す所は `docs/chat-lists.md`。
  * needs_input: 承認・回答待ち / failed: 失敗して、まだ手当てしていない（読んだあとも残る） / running: 作業中 / unread: 終わってまだ見ていない（未読）/ read: 見た（既読）
  */
 const AGENT_STATES = ["needs_input", "failed", "unread", "running", "read"] as const;

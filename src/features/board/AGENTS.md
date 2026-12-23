@@ -1,6 +1,6 @@
 # ボード（`features/board`）
 
-チャットのカンバン（プロジェクトのボード `KanbanBoard` と全プロジェクトのボード `AllProjectsKanban`。中身は共通の `KanbanView`）。まとまりは chatList の `bucketChats`、受け入れ: `docs/features/lst.md`。
+チャットのカンバン（プロジェクトのボード `KanbanBoard` と全プロジェクトのボード `AllProjectsKanban`。中身は共通の `KanbanView`）。まとまりは chatList の `bucketChats`、受け入れ: `docs/features/lst.md`、変え方: `docs/chat-lists.md`。
 
 ## 地図
 - `ui/BoardShell`・`BoardHeader`（ボードの操作の行。文言で「見出し」と呼ばない）・`KanbanBoard`・`KanbanBody`・`KanbanView`

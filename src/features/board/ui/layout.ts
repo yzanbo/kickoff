@@ -20,7 +20,7 @@ export type BoardLane = Exclude<(typeof VIEW_LANES)[number], "none">;
 
 /**
  * ボードの見え方（保存したビューにも入れる。保存の形 Record<string, unknown> に入れられるよう type で書く）。
- * 項目を足すときは、前に保存したビューにはないので、ないときの値（DEFAULT_BOARD_VIEW と同じ値）を読み方に書く
+ * 項目を足すときは、前に保存したビューにはないので、ないときの値（DEFAULT_BOARD_VIEW と同じ値）を読み方に書く。足すときに直す所は `docs/chat-lists.md`
  */
 export type BoardViewState = {
   view: (typeof VIEW_KINDS)[number];

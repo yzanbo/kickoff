@@ -1,0 +1,67 @@
+# チャットの一覧を変えるとき
+
+サイドバー・ボード・パネルのタブの列・状態ごとの一覧（見出しから開く一覧と ⇧⌘A）に、動きを足す・変えるときの手順。どこに何があるかと決まりは、各機能の `AGENTS.md`。触る所が変わったら、この文書も同じコミットで直す。
+
+## 考え方
+
+- 決めるのは純粋な関数、つなぐのは hook、描くのは部品。
+- 同じ処理は、両方から読めるいちばん下の機能に 1 つだけ置く。違い（見た目・受けられるもの・失敗を出す所）は引数に出し、共通の部品の中に「ボードなら」を書かない。
+- 引数を省いたら、安全な方に倒す（失敗はお知らせ・開く先はいつもの場所）。
+- 画面の設定は、コアに保存できてから変える（`writeSettingAfter`）。保存してある値は、読めなくても捨てない（`openViewList`）。
+
+## 変えたいことと触る所
+
+「忘れると」は、忘れたことを何が教えるか。「教えない」とあるものは、名前で探して全部を見る。型の検査は落ちた所で止まるので、通るまで流し直す。表の名前がコードから消えると文書の検査が教えるが、触る所が増えたことは教えない（増やした人が書き足す）。
+
+| 変えたいこと | 触る所 | 忘れると |
+|---|---|---|
+| グループの見出しの操作を足す | 取り決め `@shared/groups/contract.ts`・コアのルート・`groupsApi`。項目は `useGroupMenu`、動きは `useGroupActions`（`run` を通す） | サイドバー・ボードに直に書くと、検査 `list-shared-actions`。パネルのまとまり `TabClusterHead` は別のメニューなので、教えない |
+| グループの作り方を変える | `createGroup`。これを通らない所が 2 つ: レーンの `LaneGroupCreate`（失敗をその場に出す）・メニューの `askNewGroup`（作ったグループへ移す） | 教えない |
+| 見出しの右クリックに共通の項目を足す | `BulkSeenItem`・`ProjectBulkSeenItem` を置いている所すべて（サイドバーのプロジェクトとまとまり、ボードの列・No Chat Group の列・レーン） | 教えない |
+| まとめ方を足す（サイドバー・タブの列） | `chatListSettings` の `sections`・`CHAT_GROUPING_LABELS`・`GROUPING_META`・`chatListOptions`・`tabGrouping`。新しい分け方なら `BucketBy`・`levelHead`・`draftHead`。ここから後ろは要るものだけ: タブの列 `useTabClusters`・`groupedTabField`、チャットがなくても出す `seedHeads`・`KEEP_GROUPS`、見出しから始める `newChatPlaceOf`、色 `isHuedGrouping`、タブを落として移す `ChatTabStrip`・`clusterTabDrop` | `draftHead` までは型の検査。`useTabClusters` から後ろは教えない |
+| まとまりの種類を足す | `BucketKind`・`PAGE_VIEWS`・`INBOX_VIEWS`・並び `KIND_RANK`・`TAIL_RANK`・見出し `HeadTable`・空でも出す `KEEP_GROUPS`・見出しから始める `newChatPlaceOf`・色を付けない `PLAIN_KINDS` | `INBOX_VIEWS` までは型の検査。`KIND_RANK` から後ろは教えない |
+| ボードのレーンを足す | `VIEW_LANES`・名前 `BOARD_LANE_LABELS`・`BOARD_LANE_SHORT_LABELS`・印 `LANE_ICONS`。新しい分け方なら、上の「まとめ方」と同じ `BucketBy` から後ろも。選べるボード `LANES_OF`・題 `LaneTitle`・色 `laneGrouping`・`boardLayout` の `sameAsColumns` と `keepEmpty` | 名前・印・`BucketBy` は型の検査。`LANES_OF` から後ろは教えない（`layout.test.ts` に例を足す） |
+| ボードの列の分け方を足す | `VIEW_COLUMNS`・`boardLayout`・ボタン `ColumnToggle`・`toggleColumns`・`columnsOn`・`BoardColumnsToggle` | 教えない（`layout.test.ts` に例を足す） |
+| ボードの並び順を足す | `CHAT_SORT_KEYS`・`CHAT_SORT_LABELS`・`valueOf`・大きい順から始めるなら `DESC_FIRST` | 名前と `valueOf` は型の検査 |
+| カードの表示項目を足す | `CARD_FIELDS`・`CARD_FIELD_LABELS`・メニューの組 `SECTIONS`・`ChatCard`・初めに隠すなら `DEFAULT_CARD_HIDDEN`・テストの `STORED_JSON`（足した項目を隠したビューを 1 つ）と `STORED_READS` | 名前は型の検査、`SECTIONS` は `cardFields.test.ts`、`STORED_JSON` は `savedViews.test.ts`。カードに出す所は教えない。保存は隠した項目だけなので、足した項目は、いまのカードにも保存したビューにも出る |
+| サイドバーのビューの項目を足す | 持ち主の機能の `ui/storage.ts`・`VIEW_SETTINGS`・`VIEW_FIELDS`・`SIDEBAR_VIEW_EFFECTS`・初めのビューで決めるなら `src/features/sidebar/ui/initialViews.ts`。前に保存したビューの扱いは、下の節 | 表は型の検査。初めのビューに書かなければ、設定の初めの値で読む |
+| ボードのビューの項目を足す | `BoardViewState`・`DEFAULT_BOARD_VIEW`・読み方 `parseViewState`（省ける項目なら `parseLayout` も）・比べ方 `sameViewState`・初めのビュー `src/features/board/ui/initialViews.ts` | 初めの値は型の検査。読み方・ないときの値・比べ方は `savedViews.test.ts` |
+| 落とし先を足す | `SidebarDropTypes`・`SIDEBAR_DROP_RULES`（ボードは `BoardDropTypes`・`BOARD_DROP_RULES`）と、受ける部品の `useTargetProps`。受け手 `useDropReceiver` は触らない | 判断の表は型の検査。部品に付ける所は教えない |
+| 状態を足す | `AGENT_STATES`・`BoardColumn`・`agentStateOf`・`STATE_ORDER`・`STATE_STRENGTH`・`URGENCY_ORDER`・`COUNTED_COLUMNS`・見た目 `STATE_LOOKS`・`COLUMN_LOOKS`・スマホの色 `TONE_COLORS`。値を直に比べている所は、`src` と `mobile` を `needs_input`・`"unread"`・`"read"`・`"running"` で、CSS は `needs-input` で探す | 順と見た目の表は型の検査、`URGENCY_ORDER` は `urgency.test.ts`、スマホの色は `npm run mobile:typecheck`（フックは `mobile/` のファイルをコミットするときしか流さないので、手で流す）。`agentStateOf`・値を直に比べている所・CSS は教えない |
+| プロジェクトの並びの決まりを変える | 先頭に出すものを足すなら `projectRank`（並べる `projectSections` と、落とす先の `projectDropPlan` が読む）と、グループがないときの見出し `pinSections`。中の順を変えるなら `projectSections` | `pinSections` は教えない。`sidebarOrder` を読む所の並びも全部変わる（スマホ・メニューバー・録音の置き場所・ターミナル・会話の検索・プロジェクトを選ぶ一覧）。スマホの型は `npm run mobile:typecheck` を手で流す |
+| 手で並べ替えられる一覧を足す | `saveChatOrder` と同じ形の保存の関数（`writeSettingAfter` を通す）。並び順を選ぶ設定のない一覧なら、失敗を知らせるだけでよい | 検査 `reorder-through-save` に足すまで、教えない |
+| 一覧を出す所を足す | 分ける `bucketChats`・開閉 `useFold`・右クリック `ChatMenuItems` と `useDraftMenu`・見出し `useGroupActions`・`NewChatItem`・`OpenTaskItem`・落とし先 `useDropReceiver` と `useGroupTargets`・アーカイブ済み `splitArchived` | 検査 `list-shared-actions` の `files` に足すまで、教えない |
+
+## そろえていない所
+
+サイドバーとボードで動きが違うが、どちらに合わせるかを決めていない。直すときは、先に利用者に聞く。
+
+- 「既読をすべてアーカイブ」（ボードの `ArchiveAllButton`）は、共通の確かめ `confirmArchiveChats` を通らない。
+- いくつか選んでいるときに、選んでいないチャットを右クリックすると、ボードは選択を外し、サイドバーは外さない。
+- ボードのレーンの見出しの数だけ、アーカイブ済みも数える。
+
+## 保存したビュー
+
+利用者が名前を付けて保存したものなので、形を変えても読めるようにする。守りは `savedViews.test.ts`（ボード）と `viewFields.test.ts`（サイドバー）。テストに文字のまま書いた JSON とキーは書き換えず、`STORED_VALUES` の値は消さない（足すだけ）。落ちたら、読み方のほうを直す。
+
+- **項目を足す**: 前に保存したビューには、その項目がない。`STORED_JSON` に、その項目の入ったビューを 1 つ足す。`STORED_READS` には、前からあるビューにも、ないときに読む値を書く（書くまで落ちる）。あとで初めの値を変えて、前からあるビューが落ちたら、読み方に前の値を残し、初めのビュー（両方の `initialViews.ts`）には新しい値を書く。
+  - ボード: ないときの値を `parseViewState` に書く（`DEFAULT_BOARD_VIEW` と同じ値。ボードの種類で違うなら、`parseViewState` と `parseSavedViews` に種類を渡す）。書かないと、保存したビューが全部、画面から消え、いまの見え方も初めに戻る。知らない値のときは、初めの値にせず、ほかの項目と同じく `undefined` を返す（初めの値にすると、値の名前を変えたときに、読み替えの書き忘れに気づけない）。
+  - サイドバー（新しく作った設定）: 設定の初めの値で読むので、ほかに何もしなくてよい。
+  - サイドバー（前からある設定）: 初めの値で読むと、前のビューを選んだだけで、利用者が変えた設定が初めに戻る。`parseSidebarViewState` で、ない項目をキーごと入れない（`undefined` を入れると、当てたときにオフを書き込む）。`sameSidebarViewState` と `describeSidebarView` で、ないときを扱う（ボードの `cardHidden` と同じ形）。
+  - サイドバーで、ない項目を、いまの初めの値と違う形で読むようにしたら、「足りない項目は、その設定の初めの値で埋める」のテストから、その項目を外す。
+- **選べる値を足す**: `STORED_VALUES` にも足す。
+- **項目や選べる値の名前を変える**: 前の名前からの読み替えを、読み方に書く。テストは、`STORED_READS` を新しい名前に直す。`STORED_VALUES` は、項目の名前なら直し、値の名前なら新しい名前を足す（前の値は残す）。ほかのテストの見本に使っている名前も直す。
+- **項目や選べる値を消す**: 消した名前を、別の意味で使い回さない。
+  - ビューの項目とカードの表示項目は、読み替えが要らない（知らない名前は読まない）。`STORED_READS` と `STORED_VALUES` からも、その項目を消す。
+  - 選べる値は、残す値への読み替えを読み方に書き（書かないと、その値で保存したビューが画面から消える）、`STORED_READS` にその値があれば、残す値に直す（「初めの値と違う 〇〇 がない」で落ちたら、初めの値と違うビューを `STORED_JSON` と `STORED_READS` に 1 つ足す）。
+- **宣言の名前や持ち主を変える**: 保存のキーが変わり、前の値は起動したときに消える。`storedAs` で前のキーを残す。
+- 外側の形（`id`・`name`・`state`）は変えない。合わないものは、読む前に `src/foundation/ui/storage/namedViews.ts` が捨てる。
+- 読めないビューは、画面に出ないだけで保存に残る。読み方を直せば戻る。
+
+## 確かめ方
+
+一覧の動きを変えたら、通しの確かめを流す（流し方は `docs/features.md`。フックでは流れない）。
+
+- 並べ替え・行: `sidebar-drag`・`sidebar-row-order`・`sidebar-child-row-drop`・`board-card-order`・`project-reorder-pins`
+- 落とし先と印: `sidebar-drop-marks`・`sidebar-drop-one-of-two`・`board-drop-one-of-two`・`sidebar-to-board-drop`・`drop-marks-move`
+- 見え方・失敗のお知らせ: `board-view`・`group-failure-notice`

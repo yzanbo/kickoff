@@ -32,7 +32,7 @@ import { chatHead, draftHead, seedHeads } from "./bucketHeads";
 import { byActive } from "@/features/chat/ui";
 import { EMPTY_STATE_COUNTS, stateCounts, type ApprovalIndex, type StateCounts } from "@shared/chat/stateCounts";
 
-/** まとまりの分け方（1 階層。task = つないだタスク / taskState = つないだタスクの状態。まとまりは状態の大グループ） */
+/** まとまりの分け方（1 階層。task = つないだタスク / taskState = つないだタスクの状態。まとまりは状態の大グループ）。足すときに直す所は `docs/chat-lists.md` */
 export type BucketBy = "project" | "group" | "worktree" | "status" | "task" | "taskState";
 
 /**

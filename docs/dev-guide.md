@@ -25,6 +25,8 @@
 
 ## 2. CDP・画面・クリップボード・メモリ計測
 
+- 一覧の見た目と並びの比較は `node scripts/devtools/snap-all.mjs`（使い方は頭の説明）。
+
 ### localStorage の復元
 - 開発版の表示設定を CDP や画面操作で変えたら、元の値を控えて必ず戻す。
 - 戻すときは `localStorage.setItem(...); location.reload()` を同じ eval で実行し、再読込後に値が戻っているか確かめる（リロードなしだと画面の `useSetting` が上書きし直す）。
