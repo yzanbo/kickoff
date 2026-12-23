@@ -97,10 +97,10 @@ export interface SurfaceSpec<E = unknown> {
   /** 入れられる種類（新しいタブのボタン・空の欄のボタン・ドラッグで受け入れる種類もこれ） */
   accepts: readonly PanelKind[];
   /**
-   * Esc で閉じるか（ツールパネルはページの中で Esc を使うので、フッターはターミナルの中で使うので閉じない）。
-   * focused は、ピントが欄の中にあるときだけ閉じる（チャットの右の欄。外のチャットで押した Esc では閉じない）
+   * 閉じるキー（既定 Esc）で閉じるか。閉じるのは、ピントが欄の中にあるときだけ（チャットの右の欄。外のチャットで押した Esc では閉じない）。
+   * ツールパネルはページの中で Esc を使うので、フッターはターミナルの中で使うので閉じない
    */
-  closeOnEsc: boolean | "focused";
+  closeOnEsc: boolean;
   /** 見せている最後のタブを閉じたとき（close = 欄も閉じる / keep = 開いたまま / closeWindow = ウィンドウごと閉じる（ウィンドウの殻が閉じる）） */
   whenEmpty: "close" | "keep" | "closeWindow";
   /**

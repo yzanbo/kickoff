@@ -16,8 +16,6 @@ interface Props {
   /** "menu" に加えるクラス */
   className?: string;
   label?: string;
-  /** 閉じるキー（menuKeys.close。Esc）の扱い（useDismiss と同じ。既定は、重なったいちばん上のメニューだけ閉じる） */
-  escape?: "stop" | "pass";
   /** 開くボタンのセレクタ。押しても外側として閉じず、ボタンの側で開閉する（開いているときに押したら閉じる） */
   ignore?: string;
   onClose: () => void;
@@ -31,12 +29,12 @@ interface Props {
  * top layer に出すので、ポップオーバー・ダイアログの中から開いても上に出る。サイドバーの横スライド（transform）の中から開いても
  * 位置がずれず、文字の大きさなども開いた場所に影響されないよう、body の直下に出す（モーダルのダイアログの中から開いたときは、そのダイアログの直下。menuHost）
  */
-export function PopupMenu({ at, className, label, escape = "stop", ignore, onClose, children }: Props) {
+export function PopupMenu({ at, className, label, ignore, onClose, children }: Props) {
   useOverlayOpen(true);
   // 置く親は開いたときに 1 回だけ決める（開いている間にピントが動いても、置き場所を変えない）
   const [host] = useState(menuHost);
   const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, onClose, { escape, ignore, isCloseKey: (e) => matchKeyOf(e, menuKeys.close) });
+  useDismiss(ref, onClose, { ignore, isCloseKey: (e) => matchKeyOf(e, menuKeys.close) });
   useRovingList({ mode: "focus", ref, global: true, focusSelf: true, items: menuItems, moveKeys: menuKeys });
   useFloating(ref, () => at);
   return createPortal(

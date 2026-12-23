@@ -23,7 +23,7 @@ export function useDraftMenu(draft: PlacedDraft): {
     open,
     nameInput: renaming ? <DraftTitleInput draft={draft} onDone={() => setRenaming(false)} /> : null,
     menu: menu && (
-      <PopupMenu at={menu.at} label="下書きの操作" escape="pass" onClose={close}>
+      <PopupMenu at={menu.at} label="下書きの操作" onClose={close}>
         <DraftMenuItems draft={draft} onOpen={() => openDraft(draft)} onRename={() => setRenaming(true)} onClose={close} before={<DraftSplitItems draft={draft} />} />
       </PopupMenu>
     ),

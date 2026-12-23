@@ -10,13 +10,6 @@ const panelKeyOf = (target: EventTarget | null): string | undefined =>
  */
 export const focusedPanelKey = (): string | undefined => panelKeyOf(document.activeElement);
 
-/** ピントが、この欄の中にある入れ子の別の欄にあるか（そのときは、この欄はキーを受け取らない） */
-export function focusInNestedPanel(key: string): boolean {
-  const inner = document.activeElement instanceof Element ? document.activeElement.closest<HTMLElement>("[data-panel-key]") : null;
-  if (!inner || inner.dataset.panelKey === key) return false;
-  return inner.parentElement?.closest(`[data-panel-key="${CSS.escape(key)}"]`) != null;
-}
-
 /** 最後に押した・ピントが入った要素の欄（欄の外を押したら undefined） */
 let lastPanelKey: string | undefined;
 let watching = false;

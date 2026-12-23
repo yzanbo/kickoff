@@ -39,7 +39,7 @@ export function ChatMenu({
 }) {
   const child = chat.parent_chat_id !== null;
   return (
-    <PopupMenu at={at} escape="pass" ignore={ignore} onClose={onClose}>
+    <PopupMenu at={at} ignore={ignore} onClose={onClose}>
       <ChatMenuItems
         chat={chat}
         place={place}

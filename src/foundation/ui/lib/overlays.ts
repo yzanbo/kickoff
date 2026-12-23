@@ -10,3 +10,41 @@ export const overlayOpen = (): boolean => document.querySelector("dialog[open], 
 
 /** ポップオーバー（kit/Popover）の中で押したキーか（後ろの画面にも触れるので、開いているかではなく、押した所で見る） */
 export const inPopover = (target: EventTarget | null | undefined): boolean => (target as Element | null | undefined)?.closest?.("[role=dialog]") != null;
+
+/** 外側のクリックと閉じるキーで閉じる層（hooks/useDismiss を使うポップオーバー・メニューなど）の要素（開いたボタンなど、中とみなすものも） */
+export type Layer = () => (HTMLElement | null)[];
+
+/** いま開いている層（開いた順） */
+const layers: Layer[] = [];
+
+/** 層を、いちばん上に開いたものとして足す（閉じたら返り値を呼ぶ） */
+export function openLayer(layer: Layer): () => void {
+  layers.push(layer);
+  return () => void layers.splice(layers.indexOf(layer), 1);
+}
+
+/** 層が開いているか（window の捕捉で Esc を受ける物は、これを見て譲る。ふだんの段階なら、層が止めるので届かない） */
+export const layerOpen = (): boolean => layers.length > 0;
+
+/**
+ * いちばん上に開いている層か（閉じるキーは、これだけが受ける）。後から開いた層（この中から開いたメニューなど）か、この層を中に含まないダイアログ（上に出した ⌘K など）があれば、そちらが上。
+ * ダイアログの中から開いた層は、箱を body の直下に出していても、開いたボタンがダイアログの中にあるので、ダイアログより上
+ */
+export function isTopLayer(layer: Layer): boolean {
+  if (layers.at(-1) !== layer) return false;
+  const own = layer();
+  return [...document.querySelectorAll("dialog[open]")].every((dialog) => own.some((el) => dialog.contains(el)));
+}
+
+/** target が、layer より後に開いた層（その中から開いたメニューなど）の中にあるか */
+export const insideLaterLayer = (layer: Layer, target: Node): boolean => layers.slice(layers.indexOf(layer) + 1).some((later) => later().some((el) => el?.contains(target)));
+
+/**
+ * target を含む、いま開いている層の要素（ポップオーバー・メニューと、それを開いたボタンなど）。後から開いた層から順に。
+ * 開いたボタンにピントを置いたまま、開いた中身を相手にするキー（⌘R で取り直す。kit/refreshKey.ts）が読む
+ */
+export const layersHolding = (target: Node): HTMLElement[][] =>
+  layers
+    .map((layer) => layer().filter((el): el is HTMLElement => el !== null))
+    .filter((els) => els.some((el) => el.contains(target)))
+    .reverse();

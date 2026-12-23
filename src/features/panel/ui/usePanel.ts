@@ -57,7 +57,7 @@ const NO_SYNC: NonNullable<SurfaceSpec["sync"]> = { useSync: () => {} };
  * 状態は欄・画面ごとに店（panelStore）が覚え、変え方は純粋関数（panelState の panelReducer）。ここでは読む・そろえる・束ねるだけ。
  * タブは上下・左右のペインに分けて並べられる（配置は paneLayout の木。自分で開くタブはピントのあるペインに、
  * サイドバーと連動して自動で足すチャットのタブは一覧のペイン（homePane。分けた元のペイン）に入る）。
- * 表示は Panel（Esc・⌘\ も Panel の usePanelShortcuts）。大きさ（幅・高さ・最大化）は欄の殻（ChatsTab・useToolPanel・useBottomPanel）が持つ。
+ * 表示と閉じるキーは Panel。大きさ（幅・高さ・最大化）は欄の殻（ChatsTab・useToolPanel・useBottomPanel）が持つ。
  * surface は欄（決まりは欄の項目 SurfaceSpec。タブのまとめ方も欄ごとに覚える）、scope はどの画面の欄か（プロジェクト・全プロジェクト "all"・チャット。
  * 状態はこれで覚え、チャットのタブはこの範囲のサイドバーに出ているチャットにそろえる）
  */

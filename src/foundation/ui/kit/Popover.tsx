@@ -29,8 +29,6 @@ interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   refresh?: ComponentProps<typeof PopoverHeader>["refresh"];
   /** 読み上げの名前（aria-label） */
   label: string;
-  /** 閉じるキー（popoverKeys.close。Esc）の扱い（useDismiss と同じ。既定は、重なったいちばん上だけ閉じる。none は中のキー操作で閉じるとき） */
-  escape?: "stop" | "pass" | "none";
   /** 外側のクリックとして閉じない要素のセレクタ（中から開く確かめのダイアログなど） */
   ignore?: string;
   /** false の間は、外側のクリック・閉じるキーで閉じない（中で画像を全画面で見ている間など） */
@@ -57,7 +55,6 @@ export function Popover({
   refresh,
   label,
   className,
-  escape = "stop",
   ignore,
   dismissable = true,
   portal = false,
@@ -67,7 +64,7 @@ export function Popover({
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(onClose);
-  useDismiss([ref, anchor], onClose, { enabled: dismissable, escape, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
+  useDismiss([ref, anchor], onClose, { enabled: dismissable, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
   useOverlayOpen(true);
   useFloating(
     ref,

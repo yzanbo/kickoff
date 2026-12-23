@@ -1,7 +1,7 @@
 // ⌘R（いま見ているものを取り直す。殻の項目は app/renderer/commands.ts）で、ピントのある範囲の取り直すボタン（RefreshButton）を押す。
 // 範囲は、タブのページ・ツールパネルの画面・全の画面・別ウィンドウ（印 refreshScopeProps を持ち主が付ける）と、ダイアログ・ポップオーバー。
 // 範囲の中の入れ子の範囲（チャットの中の右の欄など）のボタンは押さない。どの範囲にもなければ何もしない（ほかの所を勝手に取り直さない）
-import { layersHolding } from "@/foundation/ui/hooks/useDismiss";
+import { layersHolding } from "@/foundation/ui/lib/overlays";
 import { nearestIndex } from "./refreshKeyModel";
 
 /** 取り直すボタンを探す範囲の印 */
