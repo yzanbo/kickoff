@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`、コマンドは `README.md`。
+書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`・`docs/task-asking.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 

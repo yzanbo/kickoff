@@ -4,7 +4,8 @@
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef as stateRef, workFinishOf, type FinishCounts, type FinishPart } from "@shared/tasks/flow";
 import { reviewFileName } from "@shared/tasks/names";
-import { IMPL_REVIEW_FOCUS, type TaskPromptKind } from "@shared/tasks/prompts";
+import { DESIGN_FINISHED_CHECK, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, SPEC_FILES } from "@shared/tasks/promptRules";
+import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, reviewFallbackBackOf, type ReviewSide } from "@shared/tasks/reviews";
 import { askMoveTo, fixButtonOf } from "@shared/tasks/startButtons";
 import { isStepWritingState } from "@shared/tasks/steps";
@@ -38,7 +39,7 @@ export function nextRef(state: TaskState): string {
  */
 function reviewingHint(side: ReviewSide, back: TaskState): string {
   const part = side === "impl" ? "。part でコード（code）と仕様（spec）に分ける" : "";
-  const focus = side === "impl" ? IMPL_REVIEW_FOCUS : "";
+  const focus = side === "impl" ? IMPL_REVIEW_FOCUS : REVIEW_WITH_DESIGN;
   const checking = reviewCheckingStateOf(side);
   const stop = back === checking ? "" : `やめるよう頼まれたら、入る前の${stateRef(back)}にします（レビューを中断して戻し、回は続きのために残る）。`;
   return [
@@ -114,11 +115,11 @@ export function nextStepHint(
     case "spec_reviewing":
       return reviewingHint("spec", t.review_back_state ?? reviewFallbackBackOf("spec"));
     case "spec_review_fixing":
-      return `- ${TASK_STATE_LABELS[t.state]}です。仕様側の指摘をタスクのフォルダの .md で直します（コードは触らない）。${FIX_RULE}${finishHint(t.state)}`;
+      return `- ${TASK_STATE_LABELS[t.state]}です。仕様側の指摘を、タスクの${SPEC_FILES}で直します（コードは触らない）。${FIX_WITH_DESIGN}${FIX_RULE}${finishHint(t.state)}`;
     case "impl_step_writing":
-      return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（実装 N）にステップを書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
+      return `- ${TASK_STATE_LABELS[t.state]}です。${FOLLOW_DESIGN}${DESIGN_FINISHED_CHECK}いまのリスト（実装 N）にステップを書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
     case "impl_review_fix_step_writing":
-      return `- ${TASK_STATE_LABELS[t.state]}です。☑ の付いた指摘を直すステップを、いまのリスト（直し N）に書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
+      return `- ${TASK_STATE_LABELS[t.state]}です。${FOLLOW_DESIGN}☑ の付いた指摘を直すステップを、いまのリスト（直し N）に書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
     case "spec_review_checking":
       return checkingHint(t.state, t.fix_scope_open_count, "impl_waiting");
     case "spec_review_fixed":
@@ -126,7 +127,7 @@ export function nextStepHint(
     case "impl_waiting":
       return `- ${TASK_STATE_LABELS[t.state]}のタスクです（実装を始めるかは利用者が決めます）。実装を頼まれたら edit_task の state で${askRef(t.state, "execute")}にして、ステップを書くところから始めてください。`;
     case "implementing":
-      return `- 作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
+      return `- ${FOLLOW_DESIGN}作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
     case "impl_review_waiting":
       return `- ${TASK_STATE_LABELS[t.state]}です（実装後レビューを頼むか、そのまま${TASK_STATE_LABELS.done_checking}へ進めるかは利用者が決めます）。実装後レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。${DONE_BY_USER}`;
     case "impl_reviewing":
@@ -134,7 +135,7 @@ export function nextStepHint(
     case "impl_review_checking":
       return checkingHint(t.state, t.fix_scope_open_count, "done_checking");
     case "impl_review_fixing":
-      return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（直し N）のステップに沿って直します（チェックの付いたステップは変えない。コードも .md も直してよい）。${FIX_RULE}直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（直し N）のステップに沿って直します（チェックの付いたステップは変えない。コードも仕様書も直してよい）。${FOLLOW_DESIGN}${FIX_RULE}直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
     case "impl_review_fixed":
       return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いたレビュー指摘を直し終えたところ。再レビューするか${TASK_STATE_LABELS.done_checking}へ進めるかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。${DONE_BY_USER}`;
     case "done_checking":

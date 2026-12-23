@@ -4,6 +4,7 @@
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
+import { DESIGN_FINISHED_CHECK, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, SPEC_FILES } from "@shared/tasks/promptRules";
 import { reviewingSideOf, reviewTitle } from "@shared/tasks/reviews";
 import { aiImplWorkplaceOf, IMPL_WORK_STATES, workplaceOfChat, type TaskWorkplace } from "@shared/tasks/workplace";
 import { AI_DONE_REFUSED, askRef, nextRef, stepWritingNext } from "./aiStateText";
@@ -20,22 +21,23 @@ const CLEANUP_BY_USER = "片付け（つないだチャットのアーカイブ�
  * 移す先の名前と id は表から引く（nextRef・askRef）
  */
 const AFTER_MOVE: Record<TaskState, string | null> = {
-  // 実装中は、ステップの進みに合わせた案内をタスクの文脈（aiStateText.ts の状態ごとの案内）で出すので、ここでは添えない
-  implementing: null,
+  // ステップの進みに合わせた案内はタスクの文脈（aiStateText.ts の状態ごとの案内）で出す。設計書の決まりは、「実装の続きをして」でステップ作成を通らずに
+  // 入ったときにも、その作業のあいだに届くよう、ここでも添える（文脈は送るたびに作るので、作業の途中では変わらない）
+  implementing: FOLLOW_DESIGN,
   impl_waiting: "実装を始めるかは利用者が決めます。",
   spec_review_fixed: "再レビューか実装へ進むかは利用者が決めます。",
   impl_review_waiting: `実装後レビューを頼むか、そのまま${TASK_STATE_LABELS.done_checking}へ進めるかは利用者が決めます。`,
   spec_reviewing:
-    `始めにレビューの観点を書き（edit_task の write_viewpoints）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し、終えたら${nextRef("spec_reviewing")}にしてください。`,
+    `始めにレビューの観点を書き（edit_task の write_viewpoints）、1 つ見たら check_step の viewpoint_id でチェックを入れます。${REVIEW_WITH_DESIGN}見つけた問題は edit_task の add_finding で登録し、終えたら${nextRef("spec_reviewing")}にしてください。`,
   impl_reviewing:
-    `始めにレビューの観点を書き（edit_task の write_viewpoints。part でコード（code）と仕様（spec）に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら${nextRef("impl_reviewing")}にしてください。`,
+    `始めにレビューの観点を書き（edit_task の write_viewpoints。part でコード（code）と仕様（spec）に分ける）、1 つ見たら check_step の viewpoint_id でチェックを入れます。${IMPL_REVIEW_FOCUS}見つけた問題は edit_task の add_finding で登録し（再指摘は update_finding で未対応に戻す）、終えたら${nextRef("impl_reviewing")}にしてください。`,
   spec_review_checking: "利用者がレビュー指摘を読み、☑ で直すものを選んで直すか、実装待ちにするかを決めます（指摘がなくても、自分では先へ進めない）。",
-  spec_review_fixing: "☑ の付いた仕様側の指摘だけを .md で直し（答えのない「人の判断が要る」指摘は先にチャットで聞いて answer_finding で書く）、1 件直すたびに update_finding（fixed）で修正済みにしてください。",
+  spec_review_fixing: `☑ の付いた仕様側の指摘だけを、${SPEC_FILES}で直し（答えのない「人の判断が要る」指摘は先にチャットで聞いて answer_finding で書く）、1 件直すたびに update_finding（fixed）で修正済みにしてください。${FIX_WITH_DESIGN}`,
   impl_review_checking: `利用者がレビュー指摘を読み、☑ で直すものを選んで直すか、見送るか、${TASK_STATE_LABELS.done_checking}へ進めるかを決めます（指摘がなくても、自分では先へ進めない）。`,
-  impl_review_fixing: "☑ の付いた指摘だけを直し（答えのない「人の判断が要る」指摘は先にチャットで聞いて answer_finding で書く）、1 件直すたびに update_finding（fixed）で修正済みにしてください。",
+  impl_review_fixing: `☑ の付いた指摘だけを直し（答えのない「人の判断が要る」指摘は先にチャットで聞いて answer_finding で書く）、1 件直すたびに update_finding（fixed）で修正済みにしてください。${FOLLOW_DESIGN}`,
   impl_review_fixed: `再レビュー（実装後レビューを頼む）か${TASK_STATE_LABELS.done_checking}かは利用者が決めます。`,
-  impl_step_writing: `いまのリスト（実装 N）にステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_step_writing")}`,
-  impl_review_fix_step_writing: `いまのリスト（直し N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_review_fix_step_writing")}`,
+  impl_step_writing: `${FOLLOW_DESIGN}${DESIGN_FINISHED_CHECK}いまのリスト（実装 N）にステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_step_writing")}`,
+  impl_review_fix_step_writing: `${FOLLOW_DESIGN}いまのリスト（直し N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_review_fix_step_writing")}`,
   spec_writing: `ステップ・チェック・直す指摘の ☑ はそのままです。利用者と仕様を考え、仕様レビューを頼まれたら${askRef("spec_writing", "spec_review")}に、${TASK_STATE_LABELS.impl_waiting}などほかの状態へもチャットで頼まれたら edit_task の state で聞かずに移してください。`,
   done_checking: `利用者が結果を確かめて、1 件の画面で完了にします（AI は完了にできない）。${CLEANUP_BY_USER}`,
   // 入るのは、完了のタスクで始めたレビューを中断したときだけ（片付けの知らせは出ない）

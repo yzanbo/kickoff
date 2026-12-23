@@ -6,7 +6,7 @@ import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { reviewSnapshot } from "./reviewSnapshot";
 
-test("仕様レビューの記録: タスクのフォルダの .md の中身で変わる（更新の時刻・レビューのファイル・控え・.md でないファイルでは変わらない）", async () => {
+test("仕様レビューの記録: タスクのフォルダの .md の中身と HTML の仕様書の中身で変わる（更新の時刻・レビューのファイル・控え・ほかの種類のファイルでは変わらない）", async () => {
   const taskDir = tempDir();
   fs.writeFileSync(path.join(taskDir, "仕様.md"), "a");
   fs.mkdirSync(path.join(taskDir, "資料"));
@@ -24,6 +24,16 @@ test("仕様レビューの記録: タスクのフォルダの .md の中身で�
   // 中の .md を直すと変わる（下のフォルダのものも）
   fs.writeFileSync(path.join(taskDir, "資料", "メモ.md"), "m2");
   assert.notEqual(await spec(), first);
+  // HTML の仕様書は直下のものだけ（ほかの HTML は画面案などで、仕様ではない）
+  const beforeHtml = await spec();
+  fs.writeFileSync(path.join(taskDir, "画面案.html"), "<p>");
+  fs.writeFileSync(path.join(taskDir, "資料", "前の名前 仕様書.html"), "<p>");
+  assert.equal(await spec(), beforeHtml);
+  fs.writeFileSync(path.join(taskDir, "前の名前 仕様書.html"), "<p>1");
+  const withHtml = await spec();
+  assert.notEqual(withHtml, beforeHtml);
+  fs.writeFileSync(path.join(taskDir, "前の名前 仕様書.html"), "<p>2");
+  assert.notEqual(await spec(), withHtml);
   // フォルダがなければ比べられない
   assert.equal(await reviewSnapshot({ side: "spec", taskDir: path.join(taskDir, "ない"), workDir: null }), null);
 });

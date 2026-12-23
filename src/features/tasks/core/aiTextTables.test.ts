@@ -5,6 +5,7 @@ import { test } from "vitest";
 import { z } from "zod";
 import { TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef } from "@shared/tasks/flow";
+import { DESIGN_FINISHED_CHECK, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN } from "@shared/tasks/promptRules";
 import { fixButtonOf, startButtonsOf } from "@shared/tasks/startButtons";
 import { makeTaskSummary, stateTextMismatches } from "@shared/tasks/testing";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -44,6 +45,22 @@ test("状態ごとの案内と移したあとの案内: 状態の名前と id �
       if (b.moveTo !== null) assert.ok(working.includes(taskStateRef(b.moveTo)), `${state} の案内に［${b.label}］の移す先がない: ${working}`);
     }
   }
+});
+
+test("決まりの文（promptRules.ts）は、チャットで頼まれたときにも届くよう、その作業の状態の案内と移したあとの案内の両方だけに入る", () => {
+  const rules: [string, TaskState[]][] = [
+    [IMPL_REVIEW_FOCUS, ["impl_reviewing"]],
+    [FOLLOW_DESIGN, ["impl_step_writing", "implementing", "impl_review_fix_step_writing", "impl_review_fixing"]],
+    [DESIGN_FINISHED_CHECK, ["impl_step_writing"]],
+    [REVIEW_WITH_DESIGN, ["spec_reviewing"]],
+    [FIX_WITH_DESIGN, ["spec_review_fixing"]],
+  ];
+  for (const [rule, states] of rules) {
+    assert.deepEqual(TASK_STATES.filter((state) => hintsOf(state)[0]!.includes(rule)), states, rule);
+    assert.deepEqual(TASK_STATES.filter((state) => afterMoveHint(state).includes(rule)), states, rule);
+  }
+  // 仕様を「フォルダの .md」とは呼ばない（仕様書が HTML のタスクがあるため）
+  for (const state of TASK_STATES) for (const text of [...hintsOf(state), afterMoveHint(state)]) assert.doesNotMatch(text, / \.md/, state);
 });
 
 test("ツールの使い方と説明: 状態の名前と id・「A → B」が表と合い、次へ移す組を全部並べる", () => {

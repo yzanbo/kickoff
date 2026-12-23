@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, type TaskState } from "@shared/chat/chatTask";
+import { FOLLOW_DESIGN } from "@shared/tasks/promptRules";
 import type { TaskDetail, TaskEvent } from "@shared/tasks/types";
 import { sendAndWait } from "@/features/chat/core/testing";
 import { setup, watchTools } from "@/app/core/testing/testServer";
@@ -147,7 +148,7 @@ test("edit_task: チェックのないステップは確定のあとも書く・
 
   await toWaiting(n);
   const move = (state: TaskState) => call("edit_task", { kind: "state", number: n, state });
-  assert.equal(await move("implementing"), "タスク 0001「設計」を実装中にしました。");
+  assert.equal(await move("implementing"), `タスク 0001「設計」を実装中にしました。${FOLLOW_DESIGN}`);
   assert.equal((await detail(n)).task.state, "implementing");
   assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "state", from: "impl_waiting", to: "implementing", reason: null }]);
   // 確定したあとも、チェックのないステップは直せる。位置を指定せずに足す行は、完了条件の行（実装中に入ったときに付けたいちばん下の行）の上に入る

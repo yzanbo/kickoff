@@ -4,7 +4,6 @@ import { TASK_STATES } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef } from "./flow";
 import {
   DEFAULT_TASK_PROMPTS,
-  IMPL_REVIEW_FOCUS,
   isTaskPromptKind,
   renderTaskPrompt,
   stalePromptWordsOf,
@@ -13,6 +12,7 @@ import {
   TASK_PROMPT_PLACEHOLDERS,
   taskPromptsOf,
 } from "./prompts";
+import { DESIGN_FINISHED_CHECK, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN } from "./promptRules";
 import { fixButtonOf, startButtonsOf } from "./startButtons";
 import { isStepWritingState } from "./steps";
 import { stateTextMismatches } from "./testing";
@@ -81,9 +81,17 @@ test("実装後レビュー修正中で終える頼み方（続ける・実装�
   for (const kind of ["continue", "review_fix"] as const) assert.ok(DEFAULT_TASK_PROMPTS[kind].includes(`ステップと ☑ の付いた指摘が全部済んだら`), kind);
 });
 
-test("実装後レビューの頼み方だけに、コードの部分と仕様の部分で見ることと、直す先の書き方を入れる", () => {
-  assert.ok(DEFAULT_TASK_PROMPTS.review.includes(IMPL_REVIEW_FOCUS));
-  for (const kind of TASK_PROMPT_KINDS.filter((k) => k !== "review")) assert.ok(!DEFAULT_TASK_PROMPTS[kind].includes(IMPL_REVIEW_FOCUS), kind);
+test("決まりの文（promptRules.ts）は、その作業の頼み方だけに入る", () => {
+  const kindsWith = (rule: string) => TASK_PROMPT_KINDS.filter((kind) => DEFAULT_TASK_PROMPTS[kind].includes(rule));
+  assert.deepEqual(kindsWith(IMPL_REVIEW_FOCUS), ["review"]);
+  assert.deepEqual(kindsWith(FOLLOW_DESIGN), ["execute", "continue", "review_fix"]);
+  assert.deepEqual(kindsWith(DESIGN_FINISHED_CHECK), ["execute"]);
+  assert.deepEqual(kindsWith(REVIEW_WITH_DESIGN), ["spec_review"]);
+  assert.deepEqual(kindsWith(FIX_WITH_DESIGN), ["spec_fix"]);
+});
+
+test("仕様は「仕様書」と呼び、フォルダの .md とは呼ばない（仕様書が HTML のタスクで、設計書を仕様と取り違えないため。進みを書く更新記録は .md）", () => {
+  for (const kind of TASK_PROMPT_KINDS) assert.doesNotMatch(DEFAULT_TASK_PROMPTS[kind].replaceAll("フォルダの .md の更新記録", ""), / \.md/, kind);
 });
 
 test("保存した文に既定を重ねる（変えたものは custom。並びは頼み方の種類の順）", () => {

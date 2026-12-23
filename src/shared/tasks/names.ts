@@ -90,6 +90,16 @@ export function taskFolderItself(notePath: string): string | null {
   return parts.length === 2 && parts[0] === TASK_ROOT && parts[1] !== CANDIDATE_FOLDER ? parts[1] : null;
 }
 
+/** 設計書の名前（タスクのフォルダの直下に置く） */
+export const DESIGN_FILE = "設計.md";
+/** 前の名前の設計書（探す順。前からあるタスクのファイルの名前は変えないので、読むときはこの名前も探す） */
+export const OLD_DESIGN_FILES = ["実装設計.md", "設計書.md", "設計と実装計画.md"] as const;
+
+/**
+ * HTML の仕様書の名前か（「名前 仕様書.html」。タスクの名前を変えてもこのファイルの名前は変わらないので、名前の部分は見ない）
+ */
+export const isHtmlSpecFile = (name: string): boolean => name.endsWith(" 仕様書.html");
+
 /** AI のレビューのファイルの名前の頭（側ごと。古い「レビュー N.md」は実装後レビューのファイルとして読む） */
 const REVIEW_FILE_HEADS: Record<ReviewSide, string> = { spec: "仕様レビュー", impl: "実装後レビュー" };
 
