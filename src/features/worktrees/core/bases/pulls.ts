@@ -6,7 +6,7 @@ import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeBaseRow, WorktreeBaseStore } from "@/features/worktrees/core/db/worktreeBases";
 import type { MergedPull } from "@/features/worktrees/core/schema";
 import type { WorktreeBaseRecords } from "./record";
-import { baseNameOf, baseTipsOf, readBranchTips } from "./refs";
+import { baseNameOf, baseTipsOf, readBranchTips, type LinkedRemote } from "./refs";
 
 /** PR を探す元のブランチ */
 export interface WatchedBase {
@@ -30,8 +30,8 @@ export interface WorktreeBasePullsDeps {
   records: Pick<WorktreeBaseRecords, "all">;
   /** プロジェクト（消したなら undefined） */
   projectOf(projectId: number): Project | undefined;
-  /** PR の連携先のリモートの名前（なければ null） */
-  linkedRemote(project: Project): Promise<string | null>;
+  /** PR の連携先のリモート（なければ null） */
+  linkedRemote(project: Project): Promise<LinkedRemote | null>;
   /** 覚えたので、一覧を取り直させる */
   changed(projectId: number): void;
 }

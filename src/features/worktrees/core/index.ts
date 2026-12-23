@@ -34,11 +34,13 @@ import { WorktreeService } from "./service";
 import { worktreeToolGroup, worktreeTurnParts } from "./tools";
 import { registerWorktreeTrash } from "./trash";
 import { externalPlacesOf } from "./trashCopy";
+import type { LinkedRemote } from "./bases/refs";
 
 export type { WorktreeEnvService } from "./env/service";
 export type { AiWorktreeFinish } from "./aiFinish";
 export type { MergeCheck } from "./inspect";
 export type { BasePull } from "./bases/pulls";
+export type { LinkedRemote };
 export type { RemoteBranchAnswer, RemoteBranchPort } from "./remoteBranches";
 export type { WorktreeCleanups } from "./cleanup";
 export type { WorktreeTerminalsPort } from "./remove";
@@ -80,7 +82,7 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onBeforeRemove" | "o
   /** 元のブランチの PR（探す元のブランチを渡し、github が見つけたマージ済みの PR を受けて覚える） */
   bases: Pick<WorktreeBasePulls, "watched" | "merged">;
   /** PR の連携先のリモートの名前を聞く関数（github が登録する。マージ先のいちばん新しいコミットを、そのリモートでも探す） */
-  useLinkedRemote(fn: (project: Project) => Promise<string | null>): void;
+  useLinkedRemote(fn: (project: Project) => Promise<LinkedRemote | null>): void;
   /** GitHub 側のブランチを消してよいかの確かめ（聞く関数は github が登録する。登録がなければ「確かめられない」） */
   remoteBranches: Pick<RemoteBranches, "provide" | "targetOf" | "check">;
   /** ワークツリーの DB から作った接続を引く関数（database が登録する。消す確認の「この接続も消す」） */
@@ -112,7 +114,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     const id = unwatchedProject(event);
     if (id !== null) headWatch.unwatch(id);
   });
-  let linkedRemoteOf: (project: Project) => Promise<string | null> = async () => null;
+  let linkedRemoteOf: (project: Project) => Promise<LinkedRemote | null> = async () => null;
   const linkedRemote = (project: Project) => linkedRemoteOf(project);
   const service = new WorktreeService({ store: { ...stores, chats }, envs, bases, baseStatuses: new WorktreeBaseStatuses({ records: bases, linkedRemote }), headWatch, changed, runner: deps.chat.runner, providers: deps.ai.providers });
   const create = service.create.bind(service);

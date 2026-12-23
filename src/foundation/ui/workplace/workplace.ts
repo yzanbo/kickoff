@@ -116,21 +116,23 @@ export interface ChatWorkplace {
  * チャットの作業場所とブランチ（ブランチの印・作業場所でまとめたときの見出し・ボードのレーンで共通）。
  * 色と種類は作業場所で決め、ブランチ名はいまのブランチを出す（本体のチャットは、chats.branch が違っても本体のいまのブランチ）。
  * 一覧にないとき（読み込む前・アプリの外で消された）は、チャットが最後に作業したブランチ（chats.branch）を仮に出す。
+ * outdated = 一覧を取り直せず、前に届いたもののまま（useOutdatedWorktrees）。そこにないだけでは、消えたとは言わない（作ったばかりのワークツリーかもしれない）。
  * ワークツリーを片付けて本体に戻ったチャット（finished_worktree_branch。次に送るまで）は、片付けたブランチを説明に添える
  */
-export function workplaceOf(chat: WorkplaceChat, list: GitWorktree[] | undefined): ChatWorkplace {
+export function workplaceOf(chat: WorkplaceChat, list: GitWorktree[] | undefined, outdated = false): ChatWorkplace {
   const path = chat.worktree_path;
   if (path) {
     const wt = list?.find((w) => w.path === path);
     if (wt && isUsableWorktree(wt)) return { key: path, kind: "worktree", name: branchName(wt), title: `ブランチ: ${branchName(wt)}\n作業場所: ワークツリー（${path}）` };
     // 一覧を読み込み終わって見つからない・フォルダが消えている・ブランチにプロジェクトのフォルダがない
-    if (wt || list) {
+    if (wt || (list && !outdated)) {
       const name = wt?.branch ?? (chat.branch || baseName(wt?.root ?? path));
       const why = wt?.folder_missing ? "に、プロジェクトのフォルダがありません。そのブランチにフォルダがない可能性があります" : "のフォルダが見つかりません。アプリの外で消された可能性があります";
       return { key: path, kind: "missing", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）${why}` };
     }
     const name = chat.branch || baseName(path);
-    return { key: path, kind: "worktree", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）` };
+    const unsure = list ? "\nワークツリーの一覧を取り直せないので、フォルダがあるかは確かめられていません" : "";
+    return { key: path, kind: "worktree", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）${unsure}` };
   }
   const main = list?.find((w) => w.main);
   const mainBranch = main ? branchName(main) : null;

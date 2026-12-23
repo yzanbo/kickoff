@@ -105,6 +105,8 @@ export interface BucketContext {
   groupsOf?: (projectId: number) => readonly ChatGroup[];
   /** そのプロジェクトのワークツリーの一覧（読み込み中は undefined）。作業場所で分けるとき */
   worktreesOf?: (projectId: number) => GitWorktree[] | undefined;
+  /** その一覧を取り直せず、前に届いたもののままか（省けば、いまのもの） */
+  worktreesOutdated?: (projectId: number) => boolean;
   /** そのプロジェクトのタスクの一覧（読み込み中・読めなければ undefined）。タスクで分けるとき（チャットのない、完了・取消のほかのタスクも出す） */
   tasksOf?: (projectId: number) => readonly BucketTask[] | undefined;
   /** プロジェクトの並び（と名前）。まとまりをこの順に並べ、プロジェクトで分けるときはまとまりの名前に使う */

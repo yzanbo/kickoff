@@ -55,3 +55,9 @@ export function useWorktreesOf(projectIds: readonly number[]): (projectId: numbe
   const get = useKeyedStores(worktreesStore, projectIds);
   return (projectId: number) => get(projectId).data;
 }
+
+/** いくつかのプロジェクトの、ワークツリーの一覧を取り直せていないか（出しているのは前に届いた一覧。workplaceOf の outdated）を引く関数 */
+export function useOutdatedWorktrees(projectIds: readonly number[]): (projectId: number) => boolean {
+  const get = useKeyedStores(worktreesStore, projectIds);
+  return (projectId: number) => get(projectId).error !== undefined;
+}

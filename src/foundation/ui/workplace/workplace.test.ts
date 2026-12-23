@@ -54,6 +54,16 @@ test("作業場所: 一覧を読み込むまでは、最後に作業したブラ
   assert.equal(workplaceOf({ worktree_path: null, branch: null }, []).name, "");
 });
 
+test("作業場所: 取り直せていない一覧にないだけなら、フォルダが見つからないとは言わない（記録があって消えているものは、フォルダなしのまま）", () => {
+  const fresh = workplaceOf({ worktree_path: "/repo-worktrees/new", branch: "feat/new" }, list, true);
+  assert.equal(fresh.kind, "worktree");
+  assert.equal(fresh.name, "feat/new");
+  assert.match(fresh.title, /確かめられていません/);
+  assert.equal(workplaceOf({ worktree_path: "/repo-worktrees/new", branch: "feat/new" }, list, false).kind, "missing");
+  assert.equal(workplaceOf({ worktree_path: "/repo-worktrees/gone", branch: null }, list, true).kind, "missing");
+  assert.doesNotMatch(workplaceOf({ worktree_path: "/repo-worktrees/feat-a", branch: null }, list, true).title, /確かめられていません/);
+});
+
 test("作業場所の並び: 本体 → ワークツリー（名前順）→ フォルダなし", () => {
   const places = [
     workplaceOf({ worktree_path: null, branch: "feat/done" }, list),

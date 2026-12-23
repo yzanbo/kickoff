@@ -4,6 +4,12 @@ import { baseRefName, isLocalRef, localRef } from "@shared/foundation/worktreeBa
 import { git } from "@/foundation/core/workplace/git";
 import { branchTrackingOf, listRemotes } from "@/foundation/core/workplace/reads";
 
+/** PR の連携先のリモート（sure = 利用者か gh が選んだ・ほかに候補がない。false なら、GitHub のものがほかになくて選んだだけ） */
+export interface LinkedRemote {
+  name: string;
+  sure: boolean;
+}
+
 /** リポジトリの全部のブランチの先（1 回で読み、ワークツリーの数だけ聞き直さない） */
 export interface BranchTips {
   /** ブランチの完全な名前 → 先のコミット */
@@ -13,7 +19,7 @@ export interface BranchTips {
   /** リモートの名前（origin・upstream・ほかは名前の順） */
   remotes: readonly string[];
   /** PR の連携先のリモート（origin・upstream のほかにリモートがあるときだけ調べる。なければ null） */
-  linked: string | null;
+  linked: LinkedRemote | null;
 }
 
 const PREFERRED = ["origin", "upstream"];
@@ -23,8 +29,8 @@ const inOrder = (remotes: Iterable<string>): string[] => [...remotes].sort((a, b
 
 const remoteRef = (remote: string, branch: string): string => `refs/remotes/${remote}/${branch}`;
 
-/** linkedRemote = PR の連携先のリモートの名前を聞く関数 */
-export async function readBranchTips(repo: string, linkedRemote: () => Promise<string | null>): Promise<BranchTips> {
+/** linkedRemote = PR の連携先のリモートを聞く関数 */
+export async function readBranchTips(repo: string, linkedRemote: () => Promise<LinkedRemote | null>): Promise<BranchTips> {
   const [lines, remotes] = await Promise.all([git(repo).lines(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/heads", "refs/remotes"]), listRemotes(repo)]);
   const tips = new Map<string, string>();
   const heads = new Map<string, string>();
@@ -41,9 +47,9 @@ export async function readBranchTips(repo: string, linkedRemote: () => Promise<s
   return { tips, heads, remotes: inOrder(remotes), linked };
 }
 
-/** 既定のブランチやマージ先を見るリモート（origin と upstream と、PR の連携先。どれもなければ、名前の順で最初の 1 つ。ほかの人の fork の古いブランチと比べないため） */
+/** 既定のブランチやマージ先を見るリモート（origin と upstream と、確かな PR の連携先。どれもなければ、名前の順で最初の 1 つ。ほかの人の fork の古いブランチと比べないため） */
 function mainRemotes({ remotes, linked }: BranchTips): string[] {
-  const found = remotes.filter((r) => PREFERRED.includes(r) || r === linked);
+  const found = remotes.filter((r) => PREFERRED.includes(r) || (linked?.sure === true && r === linked.name));
   return found.length > 0 ? found : remotes.slice(0, 1);
 }
 
@@ -51,6 +57,9 @@ const existing = ({ tips }: BranchTips, refs: readonly string[]): string[] => [.
 
 /** その名前のブランチの先（手元と、見るリモートのもの。GitHub でマージした直後は手元が古いので、両方見る） */
 export const tipsNamed = (branches: BranchTips, name: string): string[] => existing(branches, [localRef(name), ...mainRemotes(branches).map((r) => remoteRef(r, name))]);
+
+/** GitHub で確かめた PR のマージ先のブランチの先。その PR のあるリモートのものも、連携先として確かでなくても見る（マージはそこで起きている） */
+export const mergeTargetTips = (branches: BranchTips, name: string): string[] => [...new Set([...tipsNamed(branches, name), ...(branches.linked ? existing(branches, [remoteRef(branches.linked.name, name)]) : [])])];
 
 /** 既定のブランチの名前（いくつも当てはまるときに出す名前がぶれないよう、1 つに決める。見るリモートの HEAD → main → master → ほかのリモートの HEAD。なければ null） */
 export function defaultBranchOf(branches: BranchTips): string | null {
