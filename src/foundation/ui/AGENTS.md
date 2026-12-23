@@ -5,7 +5,7 @@
 ## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
 - `query/`: `useQuery`（1 つの部品だけが読む値）。`api/`: `client(contract)`（呼び手は各機能の `ui/api.ts`・`ui/api/`。束ねない）・`serverApi`（接続の状態）・SSE の接続 `useServerConnection`・`useServerEvent` / `onServerEvent`
-- `storage/`: `defineSettings(機能, {…})`（機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`draftText`
+- `storage/`: `defineSettings(機能, {…})`（機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`writeSettingAfter`・`draftText`
 - `navigation/`: ルーター `router`（`useRoute`）・開く `open`（部品は `openScope`）・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・`windowId`・`windowPlace`・ウィンドウ間 `windowBus`・頼み `windowRequests`・履歴 `navigationHistory`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・光る `reveal`・draw.io `drawio/`
