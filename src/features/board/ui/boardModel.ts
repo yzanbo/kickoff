@@ -210,3 +210,6 @@ function feedModel(feed: BoardModelInput<DraftTarget>["feed"]): FeedModel {
   });
   return { kind: "feed", active: rows.filter((r) => !r.chat.archived_at), archived: archivedRun("feed/archived", rows.filter((r) => r.chat.archived_at)) };
 }
+
+/** 出しているレーンのプロジェクト（プロジェクトの分からないレーンは除く） */
+export const laneProjectIds = (model: BoardModel): number[] => (model.kind === "kanban" ? (model.sections ?? []).flatMap((s) => s.lanes.flatMap((l) => l.bucket.projectId ?? [])) : []);

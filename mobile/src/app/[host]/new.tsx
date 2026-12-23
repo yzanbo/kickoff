@@ -28,10 +28,10 @@ export default function NewChatScreen() {
   const summary = useDraftSummary({ client: session?.client ?? null, summaryKey: summaryKeyOf(host, null), provider, unknownProvider: "作成先のプロジェクトを読めないので、要約に使う AI が分かりません", text, setText });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 作成先の選択肢（読めなくても、URL の作成先でそのまま始められる）
+  // 作成先の選択肢（読めなくても、URL の作成先でそのまま始められる。グループだけ読めなければ、グループなしの並びで出す）
   useEffect(() => {
     if (!session) return;
-    void Promise.all([session.client.api("GET /api/projects"), loadProjectGroups(session.client)])
+    void Promise.all([session.client.api("GET /api/projects"), loadProjectGroups(session.client).catch(() => EMPTY_GROUP_LAYOUT)])
       .then(([projects, groupLayout]) => setChoices({ projects, groupLayout }))
       .catch(() => {});
   }, [session]);

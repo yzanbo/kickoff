@@ -46,7 +46,7 @@ export interface SnippetInGroup {
 /**
  * プロジェクトのグループを消すときの、そのグループの定型文の扱い（送らなければ keep）。
  * keep: グループの代わりに、入っているプロジェクトを範囲に足して使い続ける。
- * delete: そのグループだけで使う定型文を消す。seen は確かめに出した定型文で、出していないものまで消すことになれば断る
+ * delete: そのグループだけで使う定型文を消す。seen は確かめで消すと見せた定型文で、見せていないものまで消すことになれば断る
  */
 export type SnippetGroupRemoval = { kind: "keep" } | { kind: "delete"; seen: number[] };
 

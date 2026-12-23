@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { groupSlots, slotLabel } from "@shared/projects/groups";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/projects/ui/storage";
 import { liveGroupFilter, type GroupFilterId } from "@/features/projects/ui/groupFilterModel";
 import { useProjectGroups } from "./store";
@@ -28,4 +30,13 @@ export function useProjectGroupFilter() {
     /** 絞り込みを外す（すべて） */
     clear: () => setStored([]),
   };
+}
+
+/** グループが 1 つもなくなったら、覚えた絞り込みを空にする（メインのウィンドウだけ。「No Project Group」が残ると、次にグループを作ったとき、そのグループが隠れて始まる） */
+export function useGroupFilterCleanup(): void {
+  const { layout, loaded } = useProjectGroups();
+  const none = loaded && layout.groups.length === 0;
+  useEffect(() => {
+    if (none && readSetting(storage.settings.groupFilter).length > 0) writeSetting(storage.settings.groupFilter, []);
+  }, [none]);
 }

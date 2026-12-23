@@ -43,11 +43,14 @@ export function requireProjectGroup(groups: ProjectGroupStore, id: number | null
   if (id != null && !groups.get(id)) throw new NotFound(PROJECT_GROUP_NOT_FOUND);
 }
 
+/** グループの一覧と位置を知らせる */
+const publishLayout = (ctx: ProjectGroupsCtx) => ctx.bus.publish({ type: "project_groups", layout: ctx.groups.layout() });
+
 /** まとめて書き、最後にグループの一覧と位置を 1 回だけ知らせる */
 function writeGroups<T>(ctx: ProjectGroupsCtx, fn: () => T): T {
   return writeAndNotify(ctx, () => {
     const result = fn();
-    ctx.bus.publish({ type: "project_groups", layout: ctx.groups.layout() });
+    publishLayout(ctx);
     return result;
   });
 }
@@ -60,8 +63,10 @@ function requireFreeName(ctx: ProjectGroupsCtx, name: string, except?: number): 
 /** 作る。projectId があれば、そのプロジェクトをすぐ入れる（入れられなければ、グループも作らない） */
 export function createProjectGroup(ctx: ProjectGroupsCtx, name: string, projectId?: number): ProjectGroup {
   requireFreeName(ctx, name);
-  return writeGroups(ctx, () => {
+  return writeAndNotify(ctx, () => {
     const group = ctx.groups.create(name);
+    // 入れるプロジェクトより先に知らせる（画面がまだ知らないグループの所属は、No Project Group として見せるため）
+    publishLayout(ctx);
     if (projectId !== undefined) ctx.moveProject(projectId, group.id);
     return group;
   });

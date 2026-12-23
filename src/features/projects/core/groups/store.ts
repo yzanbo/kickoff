@@ -24,7 +24,11 @@ export function createProjectGroupStore(db: DatabaseSync) {
     /** 作る（No Project Group を途中に置いていても、その後ろのいちばん最後） */
     create: (name: string): ProjectGroup => rows.insert({ name, position: Math.max(0, ungroupedPosition() ?? 0, ...rows.list().map((g) => g.position)) + 1 }),
     rename: (id: number, name: string): ProjectGroup => rows.update(id, { name }),
-    delete: (id: number): void => void rows.remove(id),
+    /** 消す。最後の 1 つなら、No Project Group の位置も「いつも最後」に戻す（残すと、次に作ったグループがその後ろに入る） */
+    delete(id: number): void {
+      rows.remove(id);
+      if (rows.list().length === 0) layoutRow.update(LAYOUT_ID, { ungrouped_position: null });
+    },
     /** 並びを書く（利用者が並べたので、画面が覚えていたタグの並び順はもう受け取らない） */
     writeLayout(layout: ProjectGroupLayout): void {
       for (const group of layout.groups) rows.update(group.id, { position: group.position });

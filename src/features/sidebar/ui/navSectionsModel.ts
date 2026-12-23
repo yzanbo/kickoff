@@ -1,8 +1,8 @@
 // サイドバーのプロジェクトの見出しと中身の木（純粋）。描く部品（ProjectList・WorkspaceDots）と、キーで行を移る並び（サイドバーの枠の pageIds）が
 // 同じ木を読む（別々に作ると、閉じたグループの中の行へキーで移ってしまう）
-import { slotLabel, splitByGroup, type GroupSlot, type ProjectGroupLayout } from "@shared/projects/groups";
+import { groupOf, slotLabel, splitByGroup, type GroupSlot, type ProjectGroupLayout } from "@shared/projects/groups";
 import type { GroupFilterId } from "@/features/projects/ui";
-import { isCommonProject } from "@shared/projects/kinds";
+import { isActiveUserProject, isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { foldRule, type FoldRule } from "@/foundation/ui/hooks/foldRule";
 
@@ -63,6 +63,15 @@ export const GROUP_FOLD_PLACE = "sidebarGroups";
 
 /** グループの見出しの開閉のキー（場所 GROUP_FOLD_PLACE の中） */
 export const groupFoldKey = (slot: GroupSlot): string => (slot ? `g${slot.id}` : "none");
+
+/**
+ * 開いたプロジェクトを見せるために開くグループの、開閉のキー（開かないなら null）。スライドには見出しがなく、移るたびに開くと縦並びに戻したときに
+ * 全部開いているので、縦並び（stack）のときだけ。グループの一覧が届く前（loaded が false）は所属が分からないので開かない
+ */
+export function groupToOpen(project: Project | undefined, { stack, loaded, layout }: { stack: boolean; loaded: boolean; layout: ProjectGroupLayout }): string | null {
+  if (!project || !stack || !loaded || layout.groups.length === 0 || !isActiveUserProject(project)) return null;
+  return groupFoldKey(groupOf(project, layout));
+}
 
 /** 見出しを見分けるキー（グループは開閉のキーと同じ） */
 export const sectionKey = (head: SectionHead | null): string => (head === null ? "all" : head.kind === "group" ? groupFoldKey(head.slot) : head.kind);

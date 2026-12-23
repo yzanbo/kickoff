@@ -3,24 +3,27 @@ import { useSyncExternalStore } from "react";
 import * as SecureStore from "expo-secure-store";
 import type { ProjectGroupLayout } from "@shared/projects/groups";
 import { createSignal } from "@shared/foundation/signal";
-import { parseClosedGroups, toggleClosedGroup, type ClosedGroups } from "../lib/closedGroups";
+import { mergeClosedGroups, parseClosedGroups, toggleClosedGroup, type ClosedGroups } from "../lib/closedGroups";
 
 /** 保管庫のキー（使えるのは英数字と . - _ だけ） */
 const closedKey = (hostId: string) => `kickoff.closedGroups.${hostId.replace(/[^A-Za-z0-9._-]/g, "_")}`;
 
 class ClosedBook {
   private data: ClosedGroups = [];
-  /** 読み終える前に変えたか（読んだ値で上書きしない） */
-  private touched = false;
+  /** 読み終える前に開閉したもの（読んだ値と合わせてから書く。読み終えたら null） */
+  private touched: (number | null)[] | null = [];
   private readonly changed = createSignal();
 
   constructor(private readonly hostId: string) {
     void SecureStore.getItemAsync(closedKey(hostId))
       .catch(() => null)
       .then((raw) => {
-        if (this.touched) return;
-        this.data = parseClosedGroups(raw);
+        const touched = this.touched;
+        if (!touched) return;
+        this.touched = null;
+        this.data = mergeClosedGroups(parseClosedGroups(raw), this.data, touched);
         this.changed.emit();
+        if (touched.length > 0) this.save();
       });
   }
 
@@ -29,14 +32,18 @@ class ClosedBook {
   subscribe = (listener: () => void) => this.changed.subscribe(listener);
 
   toggle = (id: number | null, layout: ProjectGroupLayout) => {
-    this.touched = true;
+    this.touched?.push(id);
     this.data = toggleClosedGroup(this.data, id, layout);
     this.changed.emit();
-    void SecureStore.setItemAsync(closedKey(this.hostId), JSON.stringify(this.data)).catch(() => undefined);
+    if (!this.touched) this.save();
   };
 
+  private save() {
+    void SecureStore.setItemAsync(closedKey(this.hostId), JSON.stringify(this.data)).catch(() => undefined);
+  }
+
   async clear() {
-    this.touched = true;
+    this.touched = null;
     this.data = [];
     this.changed.emit();
     await SecureStore.deleteItemAsync(closedKey(this.hostId)).catch(() => undefined);

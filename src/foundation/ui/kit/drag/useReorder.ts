@@ -33,7 +33,7 @@ export interface ReorderOptions<K> {
   type: string;
   /** 前後を決める向き（既定 x。itemProps・attrsFor で物ごとに替えられる） */
   axis?: Axis;
-  /** 前後の決め方（half = 落とす先の物の半分で（既定）/ order = 動かす向きで。グループ・プロジェクトの並べ替え） */
+  /** 前後の決め方（half = 落とす先の物の半分で（既定）/ order = 動かす向きで。グループの見出し・タブのまとまりの並べ替え） */
   sideBy?: "half" | "order";
   /** 並べ替えられる物か（ほかはつかめず、落とす先にもならない。省くとすべて） */
   can?: (key: K) => boolean;
@@ -51,7 +51,7 @@ type DropAt<K> = { key: K; side: DropSide };
 type DropHandlers = Partial<Record<"onDragOver" | "onDragLeave" | "onDrop", (e: DragEvent) => void>>;
 
 /**
- * ドラッグで並べ替える（ビューのタブ・タグ・グループ・プロジェクト・タブのまとまりなど）。落としても並びが変わらない所
+ * ドラッグで並べ替える（ビューのタブ・グループの見出し・タブのまとまりなど）。落としても並びが変わらない所
  * （自分の上・すぐ前の後ろ・すぐ後ろの前）には線を出さず落とせない。
  * 物に付けるのは itemProps（つかむ・落とす先の両方）か、つかむ所 handle と落とす先 dropProps（ほかの落とし先と同じ要素に重ねるときは over・leave・drop）。
  * 入る位置は物の data-drop（before / after。横に並ぶ物は data-drop-axis="x"）、動かしている物は data-drag-source、endProps を付けた物（入りきらない物を入れた ▾）は data-drop="end"

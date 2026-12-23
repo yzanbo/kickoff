@@ -28,17 +28,22 @@ export async function renameProjectGroup(group: ProjectGroup): Promise<void> {
   await projectGroupsApi("PATCH /api/project-groups/:groupId", { params: { groupId: group.id }, body: { name } }).catch(reportFailure("名前を変えられませんでした"));
 }
 
+/** 確かめを出している（聞くことを読んでいる間も）グループ */
+const asking = new Set<number>();
+
 /**
  * 確かめてからグループを消す（中のプロジェクトは No Project Group に戻る）。上の機能が聞くこと（定型文の扱い）を読めなければ、
- * 何が起きるかを見せられないので消さない
+ * 何が起きるかを見せられないので消さない。同じグループの確かめを出している間に、もう一度頼まれても重ねて聞かない
  */
 export async function deleteProjectGroup(group: ProjectGroup): Promise<void> {
+  if (asking.has(group.id)) return;
+  asking.add(group.id);
   const count = currentProjectsIndex().projects.filter((p) => p.group_id === group.id).length;
   try {
     const question = await deleteQuestionOf(group, count === 0);
     const kept = count === 0 ? "このグループにプロジェクトは入っていません。" : `中のプロジェクト（${count} 件）は消えず、${slotLabel(null)} に戻ります。`;
     const answer = await confirm({
-      title: `グループ「${group.name}」を削除しますか？`,
+      title: `プロジェクトのグループ「${group.name}」を削除しますか？`,
       message: question ? `${kept}\n${question.message}` : kept,
       select: question?.select,
       confirmLabel: "削除",
@@ -49,5 +54,7 @@ export async function deleteProjectGroup(group: ProjectGroup): Promise<void> {
     await projectGroupsApi("DELETE /api/project-groups/:groupId", { params: { groupId: group.id }, body: { choices } });
   } catch (e) {
     await reportFailure("グループを削除できませんでした")(e);
+  } finally {
+    asking.delete(group.id);
   }
 }

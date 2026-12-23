@@ -17,8 +17,8 @@ export function snippetGroupRemoval(snippets: Pick<SnippetStore, "inGroup" | "re
     run(group, { live, trashed }, value) {
       if (value?.kind === "delete") {
         const only = snippets.inGroup(group.id).filter((s) => !s.shared);
-        // 確かめを出している間に足された定型文を、見せないまま消さない
-        if (only.some((s) => !value.seen.includes(s.id))) throw new Conflict("このグループの定型文が増えました。もう一度確かめてから削除してください");
+        // 確かめを出している間に足された・ほかの範囲が外れてこのグループだけになった定型文を、消すと見せないまま消さない
+        if (only.some((s) => !value.seen.includes(s.id))) throw new Conflict("このグループの定型文が変わりました。もう一度確かめてから削除してください");
         for (const { id } of only) snippets.delete(id);
         snippets.replaceGroup(group.id, []);
         return;

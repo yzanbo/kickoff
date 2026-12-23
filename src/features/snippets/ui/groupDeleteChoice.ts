@@ -31,7 +31,8 @@ export const snippetGroupDeleteChoice: ProjectGroupDeleteChoice = {
         initial: KEEP,
       },
       message: `このグループで使う定型文が ${snippets.length} 件あります: ${namesOf(snippets)}${shared}`,
-      valueOf: (selected): SnippetGroupRemoval => (selected === DELETE ? { kind: "delete", seen: snippets.map((s) => s.id) } : { kind: "keep" }),
+      // ほかでも使うもの（消さないと見せたもの）は入れない。確かめを出している間に、このグループだけで使うものに変わったら、コアが断る
+      valueOf: (selected): SnippetGroupRemoval => (selected === DELETE ? { kind: "delete", seen: snippets.filter((s) => !s.shared).map((s) => s.id) } : { kind: "keep" }),
     };
   },
 };

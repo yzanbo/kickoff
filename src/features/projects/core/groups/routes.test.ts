@@ -56,7 +56,7 @@ test("プロジェクトのグループ: 作ってすぐプロジェクトを入
   const group = (await api("POST /api/project-groups", { body: { name: "仕事", project_id: a.id } })).body;
   // 入れたプロジェクトは全体の最後（そのグループの最後）に並ぶ
   assert.deepEqual(order(), [[b.id, null], [c.id, null], [a.id, group.id]]);
-  assert.deepEqual(events.map((e) => e.type), ["project", "project_groups"]);
+  assert.deepEqual(events.map((e) => e.type), ["project_groups", "project"]);
   events.length = 0;
   const common = store.projects.create({ name: "共通のノート", repo_path: tempDir(), provider: "claude", kind: "common" });
   events.length = 0;
@@ -64,6 +64,17 @@ test("プロジェクトのグループ: 作ってすぐプロジェクトを入
   assert.equal((await api("POST /api/project-groups", { body: { name: "だめ", project_id: common.id } })).status, 409);
   assert.deepEqual((await api("GET /api/project-groups")).body.groups.map((g) => g.name), ["仕事"]);
   assert.deepEqual(events, []);
+});
+
+test("プロジェクトのグループ: 全部消すと、No Project Group の位置も「いつも最後」に戻る", async () => {
+  const { api, group } = setupGroups();
+  const [work, home] = [await group("仕事"), await group("個人")];
+  await api("PUT /api/project-groups/order", { body: { order: [null, work, home] } });
+  const remove = (groupId: number) => api("DELETE /api/project-groups/:groupId", { params: { groupId }, body: { choices: {} } });
+  await remove(work);
+  assert.equal((await api("GET /api/project-groups")).body.ungrouped_position, 1);
+  await remove(home);
+  assert.deepEqual((await api("GET /api/project-groups")).body, { groups: [], ungrouped_position: null });
 });
 
 test("プロジェクトの所属: 変えると入れた先の最後に並び、同じグループなら動かない。共通は 409、ないグループは 404", async () => {

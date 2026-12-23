@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_GROUP_LAYOUT, type ProjectGroupLayout } from "@shared/projects/groups";
 import { makeProject, makeProjectGroup } from "@shared/projects/testing";
-import { dotBreaks, groupFoldKey, navSections, openPageIds, sectionFold, type NavSections } from "./navSectionsModel";
+import { dotBreaks, groupFoldKey, groupToOpen, navSections, openPageIds, sectionFold, type NavSections } from "./navSectionsModel";
 
 const layout: ProjectGroupLayout = { groups: [makeProjectGroup(1), makeProjectGroup(2)], ungrouped_position: null };
 const common = makeProject(1, { kind: "common" });
@@ -59,4 +59,16 @@ test("dotBreaks: グループの境に線を引き、固定の後ろには引か
 test("dotBreaks: グループが 1 つもなければ、固定したものの後ろだけに引く", () => {
   assert.deepEqual([...dotBreaks(navSections([common, a, b, c, old], isArchived, EMPTY_GROUP_LAYOUT, ALL))], [[12, null]]);
   assert.deepEqual([...dotBreaks(navSections([common, b, c, old], isArchived, EMPTY_GROUP_LAYOUT, ALL))], []);
+});
+
+test("groupToOpen: 縦並びで、開いたプロジェクトの入っているグループを開く。共通・しまったもの・一覧が届く前・グループのないときは開かない", () => {
+  const at = { stack: true, loaded: true, layout };
+  assert.equal(groupToOpen(b, at), "g1");
+  assert.equal(groupToOpen(c, at), "none");
+  assert.equal(groupToOpen(common, at), null);
+  assert.equal(groupToOpen(makeProject(9, { group_id: 1, archived_at: "2026-01-01T00:00:00.000Z" }), at), null);
+  assert.equal(groupToOpen(undefined, at), null);
+  assert.equal(groupToOpen(b, { ...at, stack: false }), null);
+  assert.equal(groupToOpen(b, { ...at, loaded: false }), null);
+  assert.equal(groupToOpen(b, { ...at, layout: EMPTY_GROUP_LAYOUT }), null);
 });

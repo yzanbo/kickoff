@@ -3,6 +3,7 @@ import type { Project } from "@shared/projects/types";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { CreateForm } from "./CreateForm";
+import { useProjectGroups } from "@/features/projects/ui/groups/store";
 import { ImportForm } from "./ImportForm";
 import type { NewProjectMode } from "./openNewProject";
 
@@ -25,7 +26,9 @@ export function NewProjectDialog({ defaultParentDir, initialName, initialMode = 
   const [mode, setMode] = useState<Mode>(initialMode);
   // グループは、作り方を切り替えても同じものを使う
   const [groupId, setGroupId] = useState<number | null>(initialGroupId ?? null);
-  const group = { value: groupId, onChange: setGroupId };
+  const { layout } = useProjectGroups();
+  // 選んだあとで消されたグループは、入れていないものにする（欄の見た目と送る値をそろえる。送ると 404 で作れない）
+  const group = { value: layout.groups.some((g) => g.id === groupId) ? groupId : null, onChange: setGroupId };
   // 入力の途中で閉じないよう、背景を押しても閉じない
   const { ref, close } = useModalDialog({ closeOnBackdrop: false });
 

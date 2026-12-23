@@ -19,13 +19,15 @@ const sections = projectSections(
   ],
   layout,
 );
-const onto = (moving: number, id: number, side: "before" | "after") => projectDropPlan(sections, moving, { kind: "project", id, side });
+/** hidden = 並びにはあるが、画面に出ていないもの */
+const onto = (moving: number, id: number, side: "before" | "after", hidden: number[] = []) => projectDropPlan(sections, moving, { kind: "project", id, side }, (p) => !hidden.includes(p));
+const intoSlot = (moving: number, groupId: number | null) => projectDropPlan(sections, moving, { kind: "slot", groupId }, () => true);
 
 test("projectDropPlan: 見出しへ落とすと所属だけを変え、いま入っているグループなら何も変えない", () => {
-  assert.deepEqual(projectDropPlan(sections, 13, { kind: "slot", groupId: 3 }), { kind: "into", groupId: 3 });
-  assert.deepEqual(projectDropPlan(sections, 13, { kind: "slot", groupId: null }), { kind: "into", groupId: null });
-  assert.equal(projectDropPlan(sections, 13, { kind: "slot", groupId: 1 }), null);
-  assert.equal(projectDropPlan(sections, 31, { kind: "slot", groupId: null }), null);
+  assert.deepEqual(intoSlot(13, 3), { kind: "into", groupId: 3 });
+  assert.deepEqual(intoSlot(13, null), { kind: "into", groupId: null });
+  assert.equal(intoSlot(13, 1), null);
+  assert.equal(intoSlot(31, null), null);
 });
 
 test("projectDropPlan: 同じグループの中の並べ替え（自分の上・いまの位置の前後は変わらない）", () => {
@@ -49,6 +51,11 @@ test("projectDropPlan: 固定の境をまたいだら自分の側の端に寄せ
   // 寄せた結果がいまの位置なら変わらない
   assert.equal(onto(13, 11, "before"), null);
   assert.equal(onto(12, 14, "after"), null);
+});
+
+test("projectDropPlan: 寄せた先の隣が隠れていれば、線は乗っている所へ向かって初めに見えているものに出す（入る位置は変えない）", () => {
+  assert.deepEqual(onto(22, 11, "before", [12]), { kind: "place", groupId: 1, ids: [11, 12, 22, 13, 14, 21, 31], line: { id: 11, side: "after" } });
+  assert.deepEqual(onto(21, 14, "after", [13]), { kind: "place", groupId: 1, ids: [11, 12, 21, 13, 14, 22, 31], line: { id: 14, side: "before" } });
 });
 
 test("projectDropPlan: 並びにないもの（アーカイブしたもの・消えたもの）は動かさず、落とす先にもならない", () => {

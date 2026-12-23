@@ -27,7 +27,7 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   const list = useProjectList(chats);
   const { layout, visible, ordered, archived } = list;
   const { layout: groupLayout } = useProjectGroups();
-  const drag = useProjectDrag();
+  const drag = useProjectDrag(ordered.map((p) => p.id));
   const slots = useSlotReorder();
   // 下の丸の右クリックメニュー（プロジェクトに対する操作）
   const projectMenu = useProjectMenu(projects);

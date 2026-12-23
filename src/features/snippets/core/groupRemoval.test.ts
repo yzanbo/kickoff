@@ -65,7 +65,7 @@ test("一緒に消す: このグループだけで使う定型文を消し、ほ
     { id: kept, name: "戻したら使う", shared: true },
   ]);
   events.length = 0;
-  assert.equal((await remove(work, { kind: "delete", seen: [only, shared, kept] })).status, 204);
+  assert.equal((await remove(work, { kind: "delete", seen: [only] })).status, 204);
   assert.deepEqual(await scopes(), { ほかでも: groupsScope(home), 戻したら使う: projectScope(b.id) });
   assert.ok(events.some((e) => e.type === "snippet_deleted" && e.id === only));
   assert.equal((await inGroup(work)).status, 404);
@@ -78,6 +78,27 @@ test("確かめに出していない定型文を消すことになれば 409。�
   events.length = 0;
   assert.equal((await remove(work, { kind: "delete", seen: [seen] })).status, 409);
   assert.deepEqual(await scopes(), { 見せた: groupsScope(work), あとから: groupsScope(work) });
+  assert.deepEqual(await groupIds(), [work, home]);
+  assert.deepEqual(store.projects.list().map((p) => [p.id, p.group_id]), [[a.id, work], [b.id, work]]);
+  assert.deepEqual(events, []);
+});
+
+test("消さないと見せた定型文が、確かめの間にこのグループだけのものになっていたら 409 で、消さない", async () => {
+  const { api, work, home, snippet, remove, scopes } = await setupGroups();
+  const only = await snippet("だけ", [work]);
+  const shared = await snippet("ほかでも", [work, home]);
+  await api("PATCH /api/snippets/:snippetId", { params: { snippetId: shared }, body: { scope: groupsScope(work) } });
+  assert.equal((await remove(work, { kind: "delete", seen: [only] })).status, 409);
+  assert.deepEqual(await scopes(), { だけ: groupsScope(work), ほかでも: groupsScope(work) });
+});
+
+test("範囲を付け替えたあとで失敗したら、範囲・所属・グループをどれも元に戻し、知らせない", async () => {
+  const { a, b, work, home, snippet, remove, scopes, groupIds, store, events } = await setupGroups();
+  await snippet("だけ", [work]);
+  store.db.exec("CREATE TRIGGER refuse_group_delete BEFORE DELETE ON project_groups BEGIN SELECT RAISE(ABORT, 'テスト用の失敗'); END");
+  events.length = 0;
+  assert.equal((await remove(work)).status, 500);
+  assert.deepEqual(await scopes(), { だけ: groupsScope(work) });
   assert.deepEqual(await groupIds(), [work, home]);
   assert.deepEqual(store.projects.list().map((p) => [p.id, p.group_id]), [[a.id, work], [b.id, work]]);
   assert.deepEqual(events, []);

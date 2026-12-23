@@ -61,3 +61,27 @@ test("移行 v49: 定型文の範囲のタグを同じ名前のグループに�
     db.close();
   }
 });
+
+test("移行 v49: 大文字と小文字だけが違うタグは別のグループにし、アーカイブ・ゴミ箱のプロジェクトも、使えていた範囲を保つ", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v47 = openDb(file, MIGRATIONS.slice(0, 47));
+  const at = "2026-01-01T00:00:00.000Z";
+  const project = (name: string, tags: string[], archived: string | null, trashed: string | null) =>
+    Number(v47.prepare("INSERT INTO projects (name, repo_path, provider, hue, tags, position, archived_at, trashed_at) VALUES (?, ?, 'claude', 0, ?, 1, ?, ?)").run(name, `/repo/${name}`, JSON.stringify(tags), archived, trashed).lastInsertRowid);
+  project("A", ["Web"], null, null);
+  const archived = project("しまった", ["web", "Web"], at, null);
+  const trashed = project("ゴミ箱", ["個人", "Web"], null, at);
+  v47.prepare("INSERT INTO snippets (id, all_projects, text, position) VALUES (1, 0, 'x', 0)").run();
+  v47.prepare("INSERT INTO snippet_scopes (snippet_id, tag) VALUES (1, 'Web')").run();
+  v47.close();
+
+  const db = openDb(file, MIGRATIONS.slice(0, 49));
+  try {
+    const names = (db.prepare("SELECT name FROM project_groups").all() as Row[]).map((r) => r.name);
+    assert.deepEqual(new Set(names), new Set(["Web", "web", "個人"]));
+    const rows = db.prepare("SELECT r.project_id, g.name AS group_name FROM snippet_scopes r LEFT JOIN project_groups g ON g.id = r.project_group_id ORDER BY r.rowid").all() as Row[];
+    assert.deepEqual(rows.map((r) => [r.project_id, r.group_name]), [[null, "Web"], [archived, null], [trashed, null]]);
+  } finally {
+    db.close();
+  }
+});

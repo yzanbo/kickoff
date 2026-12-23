@@ -5,6 +5,9 @@ import { useWorkspaceSwipe } from "./useWorkspaceSwipe";
 import { projectMoves } from "./commands";
 import type { NavView } from "./navLayoutModel";
 
+/** 閉じたグループが開ききるのを待つ時間。過ぎたら待つのをやめる（開かないまま残すと、あとで利用者が見出しを開いたときに一覧が動く） */
+const OPENING_MS = 1000;
+
 /**
  * 隣のプロジェクトへの切り替え（トラックパッドの 2 本指スワイプ・タッチのドラッグ・ショートカット）と、
  * 縦並びで選んだプロジェクトを見えるところまでスクロールすること。切り替えるのは go（位置で選ぶ）
@@ -28,13 +31,16 @@ export function useProjectMoves({ layout, ordered, index, current, go }: {
     // 閉じたグループの中（移ると同時に開く）: 中身はこのあと描かれ、開ききるまで高さが決まらないので、描いたあとと開ききったあとに合わせる
     const frame = requestAnimationFrame(scroll);
     const opened = () => {
-      if (scroll()) window.removeEventListener("transitionend", opened);
+      if (scroll()) stop();
     };
-    window.addEventListener("transitionend", opened);
-    return () => {
+    const timer = setTimeout(() => stop(), OPENING_MS);
+    const stop = () => {
       cancelAnimationFrame(frame);
+      clearTimeout(timer);
       window.removeEventListener("transitionend", opened);
     };
+    window.addEventListener("transitionend", opened);
+    return stop;
   }, [layout, current]);
 
   // トラックパッドの 2 本指スワイプ・タッチのドラッグで隣のプロジェクトへ（縦スライドは縦方向で受け取る）

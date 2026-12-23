@@ -14,9 +14,9 @@ import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
 import { UnsavedDraftNote } from "@/foundation/ui/kit/UnsavedDraftNote";
 import { snippetsKeys } from "./keys";
 import { storage } from "./storage";
-import { draftInForm, sameSnippetDraft, type SnippetDraft } from "./snippetDraft";
+import { draftInForm, editedDraft, type SnippetFields } from "./snippetDraft";
 import { SnippetScopeField } from "./SnippetScopeField";
-import type { ScopeProject } from "./snippetScopes";
+import { liveScope, type ScopeProject } from "./snippetScopes";
 
 /**
  * 定型文の編集欄（名前（省略できる）・本文・使う範囲）。保存するキー（snippets.save。既定 ⌘Enter）で保存、やめるキー（snippets.cancel。既定 Esc）でやめる。
@@ -50,14 +50,9 @@ export function SnippetForm({
   const [stored, setStored] = useSetting(setting);
   // 開いたときに書きかけが残っていたか（「保存していない書きかけ」を出す）
   const [restored, setRestored] = useState(() => readSetting(setting) !== null);
-  const base: SnippetDraft = { label: initial.label ?? "", text: initial.text, scope: initial.scope };
-  const current = draftInForm(stored, base, draftKey);
-  const { label, text, scope } = current;
-  // 書き始める前と同じに戻したら、書きかけは残さない
-  const write = (patch: Partial<SnippetDraft>) => {
-    const next = { ...current, ...patch };
-    setStored(sameSnippetDraft(next, base) ? null : next);
-  };
+  const base: SnippetFields = { label: initial.label ?? "", text: initial.text, scope: initial.scope };
+  const { label, text, scope } = draftInForm(stored, base, draftKey);
+  const write = (patch: Partial<SnippetFields>) => setStored(editedDraft(stored, patch, base, draftKey));
   const setLabel = (value: string) => write({ label: value });
   const setText = (value: string) => write({ text: value });
   const setScope = (value: SnippetScope) => write({ scope: value });
@@ -74,7 +69,7 @@ export function SnippetForm({
   useFieldMemory(setting.key, textRef);
   const action = useAction<"save">();
   const busy = action.busy !== null;
-  const scopeMissing = isScopeEmpty(normalizeScope(scope));
+  const scopeMissing = isScopeEmpty(normalizeScope(liveScope(scope, groups)));
   const canSave = text.trim() !== "" && !scopeMissing && !busy;
   // 保存できたら呼ぶ側が欄を閉じるので、実行中のままにする（失敗したら戻して押し直せる）
   const save = async () => {

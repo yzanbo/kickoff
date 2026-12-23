@@ -19,3 +19,9 @@ export function toggleClosedGroup(closed: ClosedGroups, id: number | null, layou
   const next = closed.includes(id) ? closed.filter((x) => x !== id) : [...closed, id];
   return next.filter((x) => x === null || layout.groups.some((g) => g.id === x));
 }
+
+/** 保管庫を読み終える前に開閉したとき（touched）の合わせ方: 開閉したものは画面のとおり（shown）、ほかは読んだ覚え（stored）のまま */
+export const mergeClosedGroups = (stored: ClosedGroups, shown: ClosedGroups, touched: ClosedGroups): ClosedGroups => [
+  ...stored.filter((id) => !touched.includes(id)),
+  ...shown.filter((id) => touched.includes(id)),
+];

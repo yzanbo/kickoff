@@ -23,10 +23,15 @@ test("グループを消す確かめ: 定型文の件数と名前を出し、初
 });
 
 test("グループを消す確かめ: 空のグループでは「使うプロジェクトなしで残す」。ほかでも使うものがあれば、消さないことを添える", async () => {
-  answer([{ id: 1, name: "確認", shared: true }]);
+  answer([
+    { id: 1, name: "確認", shared: true },
+    { id: 2, name: "だけ", shared: false },
+  ]);
   const question = await snippetGroupDeleteChoice.ask(group, true);
   assert.equal(question?.select.options[0].label, "使うプロジェクトなしで残す");
   assert.match(question?.message ?? "", /消さず、このグループだけを外します/);
+  // 消すと見せたものだけを送る
+  assert.deepEqual(question?.valueOf("delete"), { kind: "delete", seen: [2] });
 });
 
 test("グループを消す確かめ: 定型文がなければ聞かず、読めなければ投げる（グループは消さない）", async () => {

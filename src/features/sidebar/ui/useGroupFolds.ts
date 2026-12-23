@@ -1,12 +1,10 @@
-import { useEffect, useRef } from "react";
-import { groupOf } from "@shared/projects/groups";
-import { isActiveUserProject } from "@shared/projects/kinds";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { Project } from "@shared/projects/types";
 import { currentProjectsIndex, useProjectGroups } from "@/features/projects/ui";
 import { setFold, useFolds } from "@/foundation/ui/hooks/useFold";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { href, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
-import { GROUP_FOLD_PLACE, groupFoldKey, sectionFold, type NavSection, type NavSections } from "./navSectionsModel";
+import { href, reopened, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
+import { GROUP_FOLD_PLACE, groupToOpen, sectionFold, type NavSection, type NavSections } from "./navSectionsModel";
 
 /**
  * 縦並びのグループの見出しの開閉。覚える場所はプロジェクトから下と分ける（「すべて閉じる / 開く」はグループを変えない）。
@@ -27,24 +25,28 @@ export function useGroupFolds(nav: NavSections, forceOpen: boolean) {
 }
 
 /**
- * 閉じたグループの中のプロジェクトへ移ったら、そのグループを開いて見せる: 返す関数（利用者がサイドバーで選んだとき）と、開いている画面が変わったとき。
+ * 閉じたグループの中のプロジェクトへ移ったら、そのグループを開いて見せる: 返す関数（利用者がサイドバーで選んだとき）と、開いている画面が変わったとき・同じチャットを開き直したとき（URL は変わらず reopened で届く）。
  * 選んでいるプロジェクトが変わったことには結び付けない（起動・一覧が届いたときにも変わり、同じプロジェクトの別のチャットを開いたときは変わらないため）。
  * 初めの画面と、グループの一覧が届く前の移動では開かない。別ウィンドウの画面はメインのウィンドウの写しなので見ない。
- * スライドには見出しがなく、移るたびに開くと縦並びに戻したときに全部開いているので、縦並びのときだけ（enabled）
+ * どのグループを開くかは groupToOpen
  */
-export function useOpenGroupOnVisit(route: Route, enabled: boolean): (project: Project) => void {
+export function useOpenGroupOnVisit(route: Route, stack: boolean): (project: Project) => void {
   const { layout, loaded } = useProjectGroups();
-  const open = (project: Project) => {
-    if (enabled && loaded && layout.groups.length > 0 && isActiveUserProject(project)) setFold(GROUP_FOLD_PLACE, groupFoldKey(groupOf(project, layout)), true);
+  const open = (project: Project | undefined) => {
+    const key = groupToOpen(project, { stack, loaded, layout });
+    if (key !== null) setFold(GROUP_FOLD_PLACE, key, true);
+  };
+  const openAt = (at: Route) => {
+    if (!isPopoutWindow()) open(currentProjectsIndex().projectsById.get(routeProjectId(at) ?? 0));
   };
   const screen = href(route);
   const seen = useRef(screen);
   useEffect(() => {
     if (seen.current === screen) return;
     seen.current = screen;
-    if (isPopoutWindow()) return;
-    const project = currentProjectsIndex().projectsById.get(routeProjectId(route) ?? 0);
-    if (project) open(project);
+    openAt(route);
   });
+  const onReopen = useEffectEvent(openAt);
+  useEffect(() => reopened.subscribe((at) => onReopen(at)), []);
   return open;
 }

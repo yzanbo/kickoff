@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { allProjectsScope, projectScope } from "@shared/snippets/snippets";
-import { filterScopeChoices, scopeChoices, scopeLabel, toggleScopeChoice, usedProjectNames, type ScopeProject } from "./snippetScopes";
+import { filterScopeChoices, liveScope, scopeChoices, scopeLabel, toggleScopeChoice, usedProjectNames, type ScopeProject } from "./snippetScopes";
 
 const project = (id: number, name: string, patch: Partial<ScopeProject> = {}): ScopeProject => ({ id, name, kind: null, archived_at: null, group_id: null, ...patch });
 const groups = [
@@ -53,4 +53,8 @@ test("いま使うプロジェクト: 選んだプロジェクトとグループ
   assert.equal(usedProjectNames(allProjectsScope(), projects), null);
   assert.deepEqual(usedProjectNames({ all_projects: false, project_ids: [9], project_group_ids: [21] }, projects), ["共通", "web", "api"]);
   assert.deepEqual(usedProjectNames({ all_projects: false, project_ids: [3], project_group_ids: [22] }, projects), []);
+});
+
+test("選んだまま消されたグループは、選んでいるものに数えない（プロジェクトは、ゴミ箱のものと見分けられないので残す）", () => {
+  assert.deepEqual(liveScope({ all_projects: false, project_ids: [3, 77], project_group_ids: [21, 99] }, groups), { all_projects: false, project_ids: [3, 77], project_group_ids: [21] });
 });

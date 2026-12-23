@@ -20,6 +20,7 @@ import { useKanbanFilters, useWorktreeChoices } from "./useKanbanFilters";
 import { BoardShell } from "./BoardShell";
 import { useBoardCards, useCardMenu } from "./useBoardCards";
 import { boardRange } from "./boardStores";
+import { laneProjectIds } from "./boardModel";
 import { useShownBoard } from "./useShownBoard";
 import { SelectionBar, useChatSelectionState, useChatBuckets } from "@/features/chatList/ui";
 import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
@@ -98,8 +99,6 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const projectIds = useMemo(() => (allProjects ? new Set(projects.map((p) => p.id)) : undefined), [allProjects, projects]);
   const shown = useKanbanChats({ chats, filters: { ...filters, matches: filters.search.matches }, projectIds });
   const drafts = useMemo(() => (projectIds ? allDrafts.filter((d) => projectIds.has(d.projectId)) : allDrafts), [allDrafts, projectIds]);
-  // 全プロジェクトのボードのプロジェクトのレーンは、見出しのドラッグで並べ替え、グループを移す（サイドバーと同じ並び・同じ決まり）
-  const projectDrag = useProjectDrag();
   // 並び順（ボードの操作の行の「並び順」。列・まとまりの中もこの順）
   const { sort, setSort, compare } = useChatSort(projectIds ? [...projectIds] : projectId !== undefined ? [projectId] : []);
   // 状態の列（レーンに分けるときは、レーン（グループ・作業場所・プロジェクト・タスク）ごとに状態の列。レーンには、そのレーンに入る作成先の下書きも入る）。
@@ -119,6 +118,8 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const foldPlace = `board:${panelKey("kanban", projectId ?? "all")}`;
   // 描き分けのモデル（boardModel.ts）。部品はこの木を描くだけで、範囲の選択もこのモデルの並びで決める（画面を読まない）
   const model = useShownBoard({ place: foldPlace, kind, layout, projectId, buckets, drafts, feed: feed ? { items: feedData.items, chats: shown } : null, sort: compare });
+  // 全プロジェクトのボードのプロジェクトのレーンは、見出しのドラッグで並べ替え、グループを移す（サイドバーと同じ並び・同じ決まり）
+  const projectDrag = useProjectDrag(laneProjectIds(model));
   // ⌘ / Shift ＋クリックで選んだカード（サイドバーと同じ決まりで、まとめて操作する欄とメニューもサイドバーと同じ SelectionBar。範囲は描き分けのモデルの並び）
   const selection = useChatSelectionState(
     shown.map((c) => c.id),

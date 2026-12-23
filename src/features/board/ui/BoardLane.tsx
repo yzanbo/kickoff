@@ -21,7 +21,7 @@ export interface LaneOptions {
   drag: ProjectDrag | null;
   /** レーンの要素に付けるもの（カードのドロップ先にするなど） */
   laneProps?: (lane: ChatBucket<PlacedDraft>) => { className?: string } & Record<string, unknown>;
-  /** レーンの見出しの名前の右に置く操作（全プロジェクトのボードの「グループを作成」） */
+  /** レーンの見出しの名前の右に置く操作（全プロジェクトのボードの「チャットのグループを作成」） */
   actions?: (lane: ChatBucket<PlacedDraft>) => ReactNode;
   /** レーンの中身 */
   children: (lane: LaneModel<PlacedDraft>) => ReactNode;
@@ -65,7 +65,7 @@ export function BoardLane({
         open={open}
         onToggle={onToggle}
         onClick={(e) => {
-          // 見出しの空いているところ（名前の右・「グループを作成」の右など）を押しても開閉する。中のボタン・入力欄（作成の欄）はそちらの動き
+          // 見出しの空いているところ（名前の右・「チャットのグループを作成」の右など）を押しても開閉する。中のボタン・入力欄（作成の欄）はそちらの動き
           if (!(e.target as HTMLElement).closest("button, a, input, select, textarea, .lane-group-create")) onToggle();
         }}
         label={<LaneTitle lane={lane} showProject={showProject} />}

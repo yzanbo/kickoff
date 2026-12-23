@@ -72,7 +72,7 @@ export function KanbanBody({ model, showLaneProject, foldPlace, cards, laneDrag 
         showProject={showLaneProject}
         drag={laneDrag}
         {...(laneDrop ? { laneProps: laneDrop } : {})}
-        // 「グループを作成」はレーンの見出しのプロジェクト名の右に置く（全プロジェクトのボードのグループの列）
+        // 「チャットのグループを作成」はレーンの見出しのプロジェクト名の右に置く（全プロジェクトのボードのグループの列）
         actions={layout.byGroup && allProjects ? (lane) => lane.projectId !== undefined && <LaneGroupCreate projectId={lane.projectId} /> : undefined}
       >
         {(lane) => part(lane.part, lane.bucket)}

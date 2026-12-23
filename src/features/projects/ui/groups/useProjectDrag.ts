@@ -20,21 +20,22 @@ const sameOver = (a: ProjectDropOver | null, b: ProjectDropOver | null) =>
   a === b || (a?.kind === "project" && b?.kind === "project" ? a.id === b.id && a.side === b.side : a?.kind === "slot" && b?.kind === "slot" && a.groupId === b.groupId);
 
 /**
- * プロジェクトのドラッグ（サイドバーの縦並びのカードとスライドの丸で共通。行き先の決まりは projectDropPlan）。
+ * プロジェクトのドラッグ（サイドバーの縦並びのカード・スライドの丸・全プロジェクトのボードのレーンで共通。行き先の決まりは projectDropPlan）。
  * プロジェクトの間へ落とすと所属と並びを変えて手動の並びに切り替え、グループの見出しへ落とすと所属だけを変える。
  * 絞り込みで隠れたものも含む並び全体の中で動かす（隠れたものの位置を崩さない）。しまったもの・共通はつかめず、落とす先にもならない。
+ * グループの一覧が届くまでは、どれもつかめない（所属が分からず、並べ替えるとグループから外してしまうため）。shownIds は画面に出しているプロジェクト。
  * useReorder を使わないのは、乗っている物と線を出す物が違うことがあり（固定の境で寄せる）、落とす先に見出しもあるため
  */
-export function useProjectDrag() {
+export function useProjectDrag(shownIds: readonly number[]) {
   const { active } = useVisibleProjects();
-  const { layout } = useProjectGroups();
+  const { layout, loaded } = useProjectGroups();
   const [order, setOrder] = useSetting(storage.settings.listOrder);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<ProjectDropOver | null>(null);
   const ghost = useRef<DragGhost | null>(null);
   const sections = splitByGroup(active.filter(isUserProject), layout);
-  const can = (id: number) => sections.some((s) => s.projects.some((p) => p.id === id));
-  const planFor = (at: ProjectDropOver): ProjectDropPlan | null => (dragging === null ? null : projectDropPlan(sections, dragging, at));
+  const can = (id: number) => loaded && sections.some((s) => s.projects.some((p) => p.id === id));
+  const planFor = (at: ProjectDropOver): ProjectDropPlan | null => (dragging === null ? null : projectDropPlan(sections, dragging, at, (id) => shownIds.includes(id)));
   const plan = over && planFor(over);
 
   // 落とすと入るグループの名前を、つかんだ物の写しに添える（スライドの丸には見出しがなく、どのグループの所かが分からないため）

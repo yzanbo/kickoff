@@ -19,7 +19,8 @@ export function legacyGroupOrder(groups: readonly ProjectGroup[], tagOrder: read
 export const legacyGroupFilter = (groups: readonly ProjectGroup[], tagFilter: readonly string[]): GroupFilterId[] =>
   tagFilter.flatMap((tag) => (tag === UNTAGGED ? [null] : groups.filter((g) => g.name === tag).map((g) => g.id)));
 
-function handOver({ groups }: ProjectGroupLayout): void {
+/** 引き継ぐ（グループの一覧が届いたあと） */
+export function handOver({ groups }: ProjectGroupLayout): void {
   if (groups.length > 0) {
     // 受け取るのは 1 回だけ（済んだかはコアが並びと一緒に覚える）。届かなければ、次の起動でまた送る
     projectGroupsApi("POST /api/project-groups/legacy-order", { body: { order: legacyGroupOrder(groups, readSetting(storage.settings.tagOrder)) } }).catch(() => undefined);

@@ -54,6 +54,12 @@ export function scopeChoices(scope: SnippetScope, { projects, groups, here }: Sc
   ];
 }
 
+/** もうないグループを外した範囲（選んだまま消されたグループを、選んでいるものに数えないため。送る範囲からはコアが外す） */
+export const liveScope = (scope: SnippetScope, groups: readonly ProjectGroup[]): SnippetScope => ({
+  ...scope,
+  project_group_ids: scope.project_group_ids.filter((id) => groups.some((g) => g.id === id)),
+});
+
 /** 絞り込みの文字で一覧を絞る（大文字・小文字を区別しない。空ならそのまま） */
 export function filterScopeChoices(choices: readonly ScopeChoice[], query: string): ScopeChoice[] {
   const q = query.trim().toLowerCase();

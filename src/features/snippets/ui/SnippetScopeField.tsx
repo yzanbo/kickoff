@@ -6,7 +6,7 @@ import { isScopeEmpty } from "@shared/snippets/snippets";
 import { CheckField, Field } from "@/foundation/ui/kit/Field";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { filterScopeChoices, scopeChoices, toggleScopeChoice, usedProjectNames, type ScopeChoice, type ScopeProject } from "./snippetScopes";
+import { filterScopeChoices, liveScope, scopeChoices, toggleScopeChoice, usedProjectNames, type ScopeChoice, type ScopeProject } from "./snippetScopes";
 
 /** チェックの一覧に絞り込みの欄を出す数（これより多いとき） */
 const FILTER_FROM = 8;
@@ -39,7 +39,7 @@ export function SnippetScopeField({ scope, onChange, projects, groups, here }: {
   const setMode = (mode: ScopeMode) => {
     if (mode === "all") return onChange({ ...scope, all_projects: true });
     const picked = { ...scope, all_projects: false };
-    onChange(isScopeEmpty(picked) && here !== null ? { ...picked, project_ids: [here] } : picked);
+    onChange(isScopeEmpty(liveScope(picked, groups)) && here !== null ? { ...picked, project_ids: [here] } : picked);
   };
   const toggle = (choice: ScopeChoice, on: boolean) => onChange(toggleScopeChoice(scope, choice, on));
   return (
@@ -64,7 +64,7 @@ export function SnippetScopeField({ scope, onChange, projects, groups, here }: {
           <span className="field-help">
             いま使うプロジェクト: <span className="snippet-scope-used">{used && used.length > 0 ? used.join("・") : "なし"}</span>
           </span>
-          {isScopeEmpty(scope) && (
+          {isScopeEmpty(liveScope(scope, groups)) && (
             <span className="field-help snippet-scope-empty" role="alert">
               プロジェクトかグループを 1 つ以上選んでください
             </span>
