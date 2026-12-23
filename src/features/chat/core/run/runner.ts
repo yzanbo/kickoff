@@ -4,6 +4,7 @@ import { preparations } from "./preparations";
 import { restartResumes } from "./restartResumes";
 import { workChains } from "./workChains";
 import { waitingWork } from "./waitingWork";
+import { rechecks } from "./rechecks";
 import type { HoldTarget, WorkplaceHold } from "./workplaceHolds";
 import { withIdleChat, type IdleChat, type IdleChatOptions } from "./idle";
 import { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
@@ -169,6 +170,7 @@ export function createChatRunner(deps: RunnerDeps) {
     resolveRestartResumes: restart.resolveRestartResumes,
     ...workChains(shell),
     ...waitingWork(shell),
+    ...rechecks(shell),
     isBusy: (chatId: number) => shell.isBusy(chatId),
     occupiedBy: (chatId: number) => shell.occupiedBy(chatId),
     requireIdle: (chatId: number, action: string, own?: WorkplaceHold) => shell.requireIdle(chatId, action, own),
@@ -190,23 +192,6 @@ export function createChatRunner(deps: RunnerDeps) {
     reservedFolders: () => turnEnds.reservedFolders(),
     trustOf: (chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck => shell.trustOf(chat),
     continuation: (chatId: number, text: string, afterFinish: boolean) => void shell.dispatch(chatId, { type: "continuation", text, afterFinish }),
-
-    /**
-     * プロジェクトの信頼が変わった・作業場所を見直したとき（chatId を渡せばそのチャットだけ）: 信頼で止めていた送信待ちを見直す。
-     * 始められるようになったら回答待ちを外して送信待ちの次を送り、待たない理由（信頼していない・使わないにした）に変わったら回答待ちだけ外す。
-     * 送信待ちの見出しの「信頼で留めた」印も、いまの答えに合わせる（書き直し中などで送らないまま残っても、古い印を出さない）
-     */
-    recheckTrust(projectId: number, chatId?: number) {
-      for (const run of shell.runs.all()) {
-        if (chatId !== undefined && run.chatId !== chatId) continue;
-        if (run.outbox.later.length === 0 && !shell.trustAsks.has(run.chatId)) continue;
-        if (deps.store.chats.get(run.chatId)?.project_id !== projectId) continue;
-        const hold = shell.trustHoldOf(run.chatId);
-        if (!hold?.awaits) shell.trustAsks.withdraw(run.chatId);
-        if (run.outbox.later.length > 0 && run.run.gates.trust !== (hold !== null)) shell.dispatch(run.chatId, { type: "gates", patch: { trust: hold !== null } });
-        if (!hold && !run.busy) shell.dispatch(run.chatId, { type: "send_next" });
-      }
-    },
 
     /**
      * 止めて始めた作業場所の MCP を、作業中のチャットで起動する（利用者が使うに変えたとき）。作業していない・途中で起動できない AI なら何もしない
