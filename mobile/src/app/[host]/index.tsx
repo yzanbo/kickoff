@@ -1,4 +1,4 @@
-// 本体のチャット一覧（共通を先頭にプロジェクトごと。回答待ち → 作業中 → 未読 → 最後に動いた順）。押すとチャットへ。
+// 本体のチャット一覧（共通を先頭にプロジェクトごと。グループの見出しで区切り、押すと畳む。回答待ち → 作業中 → 未読 → 最後に動いた順）。押すとチャットへ。
 // いちばん上の「新しいチャット」は共通に作る（送る前に作成先を変えられる）。節ごとに新しいチャット・ターミナル。ワークツリーの PR の印を押すと片付けのボトムシート
 import { useMemo } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
@@ -7,9 +7,11 @@ import { isActiveUserProject, isCommonProject } from "@shared/projects/kinds";
 import { Pressable, SectionList, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ChatLabel } from "../../chat/ChatLabel";
+import { ProjectGroupHead } from "../../chat/ProjectGroupHead";
 import { PrNoticeMark } from "../../chat/PrNoticeMark";
 import { usePrNoticeSheet } from "../../chat/usePrNoticeSheet";
 import { chatSections, newChatTarget, prNoticeOf } from "../../lib/hostState";
+import { useClosedGroups } from "../../state/closedGroups";
 import { useHosts } from "../../state/hosts";
 import { useHostState } from "../../state/useHostState";
 import { ConnectionNotice } from "../../ui/ConnectionNotice";
@@ -26,8 +28,9 @@ export default function ChatListScreen() {
   const { session, connection, state, error } = useHostState(host);
   // ワークツリーの PR の印から開く片付けのボトムシート
   const prSheet = usePrNoticeSheet(host, session, state);
-  const sections = useMemo(() => chatSections(state).map((s) => ({ ...s, data: s.rows })), [state]);
-  const target = newChatTarget(state.projects);
+  const [closedGroups, toggleGroup] = useClosedGroups(host);
+  const sections = useMemo(() => chatSections(state, closedGroups).map((s) => ({ ...s, data: s.rows })), [state, closedGroups]);
+  const target = newChatTarget(state);
   const noUserProjects = connection.kind === "open" && sections.length > 0 && !state.projects.some(isActiveUserProject);
   const base = `/${encodeURIComponent(host)}`;
   return (
@@ -40,19 +43,24 @@ export default function ChatListScreen() {
         keyExtractor={(row) => String(row.chat.id)}
         contentContainerStyle={{ paddingBottom: 24 }}
         ListHeaderComponent={target !== null ? <Button primary label="新しいチャット" onPress={() => router.push(`${base}/new?project=${target}`)} style={{ marginHorizontal: 16, marginTop: 12 }} /> : undefined}
-        renderSectionHeader={({ section }) => (
-          <View style={[ui.row, { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 6, backgroundColor: colors.bg }]}>
-            <Text style={[ui.muted, { flex: 1, fontWeight: "600" }]}>{section.project.name}</Text>
-            <Pressable onPress={() => router.push(`${base}/new?project=${section.project.id}`)} hitSlop={10}>
-              <Text style={{ color: colors.accent }}>＋ 新しいチャット</Text>
-            </Pressable>
-            <Pressable onPress={() => router.push(`${base}/terminals?project=${section.project.id}`)} hitSlop={10}>
-              <Text style={{ color: colors.accent, marginLeft: 12 }}>ターミナル</Text>
-            </Pressable>
-          </View>
+        renderSectionHeader={({ section: { group, project } }) => (
+          <>
+            {group && <ProjectGroupHead head={group} onToggle={() => toggleGroup(group.id, state.groupLayout)} />}
+            {project && (
+              <View style={[ui.row, { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 6, backgroundColor: colors.bg }]}>
+                <Text style={[ui.muted, { flex: 1, fontWeight: "600" }]}>{project.name}</Text>
+                <Pressable onPress={() => router.push(`${base}/new?project=${project.id}`)} hitSlop={10}>
+                  <Text style={{ color: colors.accent }}>＋ 新しいチャット</Text>
+                </Pressable>
+                <Pressable onPress={() => router.push(`${base}/terminals?project=${project.id}`)} hitSlop={10}>
+                  <Text style={{ color: colors.accent, marginLeft: 12 }}>ターミナル</Text>
+                </Pressable>
+              </View>
+            )}
+          </>
         )}
         renderSectionFooter={({ section }) =>
-          isCommonProject(section.project) && section.rows.length === 0 ? <Text style={[ui.muted, { paddingHorizontal: 16, paddingVertical: 8 }]}>どのプロジェクトにも属さない相談・調べものはここで。始めたチャットは、ここに並びます。</Text> : null
+          section.project && isCommonProject(section.project) && section.rows.length === 0 ? <Text style={[ui.muted, { paddingHorizontal: 16, paddingVertical: 8 }]}>どのプロジェクトにも属さない相談・調べものはここで。始めたチャットは、ここに並びます。</Text> : null
         }
         renderItem={({ item }) => (
           <Pressable onPress={() => router.push(`${base}/chat/${item.chat.id}`)} style={({ pressed }) => [{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border }, pressed && { backgroundColor: colors.hover }]}>

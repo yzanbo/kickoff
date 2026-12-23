@@ -6,6 +6,7 @@ import * as SecureStore from "expo-secure-store";
 import { findGoneChats } from "@shared/chat/goneChats";
 import { HostRegistry, type HostRecord } from "../lib/hosts";
 import { HostSession, type SessionState } from "./hostSession";
+import { forgetClosedGroups } from "./closedGroups";
 import { draftBook, forgetHostDrafts } from "./drafts";
 import { forgetPrNoticesSeen } from "./prNoticeSeen";
 import { draftedChatIds, forgetChat, withQuestion } from "../lib/drafts";
@@ -45,6 +46,7 @@ export function HostsProvider({ children }: { children: ReactNode }) {
         // 外した本体の書きかけ・片付けのボトムシートを開いた覚えは残さない
         void forgetHostDrafts(id);
         void forgetPrNoticesSeen(id);
+        void forgetClosedGroups(id);
       }
     }
     for (const h of list) {

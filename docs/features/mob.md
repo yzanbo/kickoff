@@ -23,7 +23,7 @@
 |---|---|---|---|
 | MOB-014 | QR を読んで本体をつなぐ | mobile | M |
 | MOB-015 | いくつもの本体を切り替える | mobile | M |
-| MOB-016 | チャットの一覧（並びはボードと同じ急ぎの順・先頭は共通） | mobile | M |
+| MOB-016 | チャットの一覧（並びはボードと同じ急ぎの順・先頭は共通・プロジェクトのグループの見出しで畳む） | mobile | T:lib/hostState,lib/closedGroups,lib/hostApi,M |
 | MOB-017 | チャットを読む（子チャットのカード） | mobile | T:childCards |
 | MOB-018 | 送る・伝える・止める | mobile | M |
 | MOB-019 | 承認・質問に答える | mobile | M |
