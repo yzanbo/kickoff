@@ -1,9 +1,9 @@
 // 機能をまたぐ筋書き: AI の作業場所の移動の予約（workplaceMove）× ワークツリーの片付けの予約（worktrees）× 作業の終わりにすること・送信待ち（chat）。
-// 両方を予約したら先に片付け、本体へなら移すのは片付けで済み、続きは送るが送信待ちは止めたまま
+// 両方を予約したら先に片付け、本体へなら移すのは片付けで済み、続きは送るが送信待ちは止めたまま。片付けを予約した場所では、新しいチャットを始めさせない
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "vitest";
-import { setup, until } from "@/app/core/testing/testServer";
+import { errorOf, setup, until } from "@/app/core/testing/testServer";
 import { chatOf, isBusy, liveOf } from "@/features/chat/core/testing";
 import { allowCarry as allow, busyTurn, continuations, mainChat } from "@/features/workplaceMove/core/testing";
 
@@ -26,4 +26,32 @@ test("片付けの予約と重なれば先に片付ける。本体へなら移�
   assert.ok(provider.prompts.includes("本体で続ける"));
   assert.ok(!provider.prompts.includes("あとの指示"));
   assert.equal((await liveOf(ctx, chatId)).queue.paused, true);
+});
+
+test("片付けを予約したワークツリーでは、新しいチャットを始められない（タスクの［実行する］も。始めると、その作業の変更ごと片付けられるため）。ほかの場所では始められる", async () => {
+  const ctx = setup();
+  const { api, worktreeFinisher, provider } = ctx;
+  const params = { projectId: ctx.project.id };
+  const chatId = await mainChat(ctx);
+  const wt = ((await api("POST /api/projects/:projectId/git/worktrees", { params, body: { branch: "feat/done" } })).body as { path: string; main: boolean }[]).find((w) => !w.main)!.path;
+  await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: wt } });
+  const task = { params: { ...params, number: 1 } };
+  await api("POST /api/projects/:projectId/tasks", { params, body: { name: "続き" } });
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { ...task, body: { state: "impl_waiting", via: "menu" } })).status, 200);
+  const { release } = await busyTurn(ctx, chatId);
+  assert.match(await worktreeFinisher.finishFromChat(chatId, undefined), /予約しました/);
+
+  const sent = provider.prompts.length;
+  for (const res of [
+    await api("POST /api/projects/:projectId/chats", { params, body: { text: "続きを作って", worktree_path: wt } }),
+    await api("POST /api/projects/:projectId/tasks/:number/new-chat", { ...task, body: { text: "実行して", kind: "execute", worktree_path: wt } }),
+  ]) {
+    assert.deepEqual([res.status, errorOf(res)], [409, "このワークツリーは片付けを予約しているので、新しいチャットを始められません（ほかの作業場所を選んでください）"]);
+  }
+  assert.equal(provider.prompts.length, sent);
+  assert.equal((await api("GET /api/projects/:projectId/tasks/:number", task)).body.task.state, "impl_waiting");
+  assert.equal((await api("POST /api/projects/:projectId/chats", { params, body: { text: "本体で" } })).status, 201);
+
+  release();
+  await until(() => !fs.existsSync(wt));
 });
