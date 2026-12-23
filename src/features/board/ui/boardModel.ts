@@ -8,6 +8,7 @@ import type { Chat, FeedItem } from "@shared/chat/types";
 import { groupOf, groupSlots, type GroupSlot, type ProjectGroupLayout } from "@shared/projects/groups";
 import { isUserProject } from "@shared/projects/kinds";
 import { foldRule, type RememberedFold } from "@/foundation/ui/hooks/foldRule";
+import { splitArchived } from "@/foundation/ui/lib/splitArchived";
 import { opensByDefault, type ArchivedItems, type BucketBy, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
 import { orderGroupBuckets, ungroupedPosition } from "@/features/groups/ui";
 import type { BoardKind, BoardLayout } from "./layout";
@@ -111,9 +112,6 @@ export interface BoardModelInput<D extends DraftTarget> {
 }
 
 const NO_DRAFTS: readonly never[] = Object.freeze([]);
-
-/** アーカイブしていないものとアーカイブ済みに分ける（並びはそのまま） */
-const splitArchived = (chats: readonly Chat[]): [Chat[], Chat[]] => [chats.filter((c) => !c.archived_at), chats.filter((c) => c.archived_at)];
 
 /** いちばん下の閉じたまとまり「アーカイブ済み」（初めは閉じる。ArchivedFold と同じ。0 件なら描かない） */
 const archivedRun = <T>(key: string, items: readonly T[]): ArchivedItems<T> => ({ open: foldRule(key, false), items });

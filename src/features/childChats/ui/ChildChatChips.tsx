@@ -4,6 +4,7 @@ import { chatLabelText } from "@shared/chat/chatLabel";
 import { STATE_LOOKS, summarizeStates } from "@shared/chat/stateLooks";
 import type { AgentState, Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
+import { splitArchived } from "@/foundation/ui/lib/splitArchived";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { usePopover } from "@/foundation/ui/kit/Popover";
@@ -37,8 +38,7 @@ export function ChildChatsChip({ chatId }: { chatId: number }) {
   // 子チャットが新しくできたら、少しの間ピルを光らせる（開かない設定でも、作ったことと置き場所が分かる）
   const flashing = useNewChildFlash(children);
   if (!children?.length) return null;
-  const visible = children.filter((c) => !c.archived_at);
-  const hidden = children.filter((c) => c.archived_at);
+  const [visible, hidden] = splitArchived(children);
   // 見てほしい子チャットの数を、様子ごとに分けて添える（未読 → 失敗。回答待ちと一緒に「答えあり」とまとめて数えると、回答待ちも「答えあり」に見える）
   const states = descendantStates(chatId, (id) => childrenOf.get(id), stateOf, { depth: 1 });
   const { counts } = summarizeStates(states);

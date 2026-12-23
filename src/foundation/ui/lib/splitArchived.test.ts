@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { splitArchived } from "./ArchivedFold";
+import { splitArchived } from "./splitArchived";
 
 test("splitArchived: アーカイブしていないものと、アーカイブ済みに分ける（それぞれ元の順のまま）", () => {
   const items = [

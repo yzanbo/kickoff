@@ -1,7 +1,7 @@
 // サイドバーの親の行の下の子の行（純粋）: 開閉の決まりと、アーカイブ済みの子の分かれ方（描く ChildChatRows はこの結果を描くだけ）
 import type { Chat } from "@shared/chat/types";
 import { foldRule, type RememberedFold } from "@/foundation/ui/hooks/foldRule";
-import { activeOf, archivedOf } from "@/features/chatList/ui";
+import { splitArchived } from "@/foundation/ui/lib/splitArchived";
 
 export interface ChildRows<R> {
   /** 子の行の開閉（children:<親の ID>。初めは閉じる） */
@@ -31,13 +31,12 @@ export function childRowsOf<R>(parent: Chat, childrenOf: ReadonlyMap<number, rea
   const kids = childrenOf.get(parent.id);
   if (!kids?.length) return null;
   const parentArchived = parent.archived_at !== null;
-  const active = parentArchived ? kids : activeOf(kids);
+  const [active, archived] = parentArchived ? [kids, []] : splitArchived(kids);
   const onlyArchived = active.length === 0;
-  const archived = parentArchived || onlyArchived ? [] : archivedOf(kids);
   return {
     open: childFold(parent.id),
     rows: (onlyArchived ? kids : active).map(rowOf),
-    archived: { open: foldRule(`children:${parent.id}/archived`, false), rows: archived.map(rowOf) },
+    archived: { open: foldRule(`children:${parent.id}/archived`, false), rows: (onlyArchived ? [] : archived).map(rowOf) },
     onlyArchived,
     countArchived: parentArchived || onlyArchived,
   };
