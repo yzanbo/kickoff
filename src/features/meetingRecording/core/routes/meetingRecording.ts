@@ -27,6 +27,7 @@ export interface MeetingRecordingRouteDeps {
   setNames(row: RecordingRow, names: Record<string, string>): Promise<MeetingRecordingSpeakers>;
   rediarize(row: RecordingRow, counts: { mic: number | null; app: number | null }): MeetingRecordingSummary;
   retranscribe(row: RecordingRow): MeetingRecordingSummary;
+  seen(row: RecordingRow): void;
   openPrivacy(pane: PrivacyPane): void;
   summarize(row: RecordingRow): MeetingRecordingSummary;
   settled(body: NoteQuery & { fingerprint: string | null }): void;
@@ -51,6 +52,7 @@ export function meetingRecordingRoutes(d: MeetingRecordingRouteDeps) {
     "GET /api/meeting-recordings/:recordingId": { run: ({ recordingId }) => d.summarize(recordingId) },
     "POST /api/meeting-recordings/:recordingId/continuation": { run: ({ recordingId }) => d.session.recordContinuation(recordingId) },
     "POST /api/meeting-recordings/:recordingId/retranscribe": { run: ({ recordingId }) => d.retranscribe(recordingId) },
+    "POST /api/meeting-recordings/:recordingId/seen": { run: ({ recordingId }) => d.seen(recordingId) },
     "PUT /api/meeting-recordings/:recordingId/speakers": {
       body: z.object({ names: z.record(z.string().max(100), z.string().max(100)) }),
       run: ({ recordingId, body }) => d.setNames(recordingId, body.names),

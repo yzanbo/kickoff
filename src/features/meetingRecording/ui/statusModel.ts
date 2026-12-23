@@ -2,6 +2,7 @@
 import { placeKey } from "@shared/meetingRecording/places";
 import { FIRST_RECORDING_SOURCE, type MeetingRecordingPlace, type MeetingRecordingSource, type MeetingRecordingStatus, type MeetingRecordingSummary } from "@shared/meetingRecording/types";
 import { readNoteArea, type NoteArea } from "@shared/notes/areas";
+import { afterStopWork } from "@shared/meetingRecording/noteRecordings";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
 
 /** そのノートを書いた録音（いまの録音と、「続きを録る」の前の録音を古い順に） */
@@ -32,10 +33,14 @@ export function nextAudioOf(data: NoteRecordings | null | undefined, audio: stri
   return next?.ready ? next.path : null;
 }
 
-/** 録音の様子の知らせを状態に当てる: 録っていれば「いまの録音」にし、いまの録音が止まったら外す */
+/** 録音の様子の知らせを状態に当てる: 録っていれば「いまの録音」にし、止まったら外して、続きの間は「続きの途中の録音」に入れる（変わらなければ同じものを返す） */
 export function withRecording(status: MeetingRecordingStatus, recording: MeetingRecordingSummary): MeetingRecordingStatus {
-  if (recording.state === "recording") return { ...status, current: recording };
-  return status.current?.id === recording.id ? { ...status, current: null } : status;
+  const same = (r: MeetingRecordingSummary) => r.id === recording.id;
+  const current = recording.state === "recording" ? recording : status.current && same(status.current) ? null : status.current;
+  const working = afterStopWork(recording) !== null;
+  if (!working && current === status.current && !status.after_stop.some(same)) return status;
+  const others = status.after_stop.filter((r) => !same(r));
+  return { ...status, current, after_stop: working ? [...others, recording].sort((a, b) => a.id - b.id) : others };
 }
 
 /** ノートの欄（プロジェクトと置き場）の置き場所（共通のノートの欄は common、AI に見せないノートは hidden） */

@@ -7,6 +7,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import type { VoiceApi } from "@/features/voice/core/index";
+import type { Clock } from "@/foundation/core/clock";
 import type { Log } from "@/foundation/core/kernel";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { Diarize, ExtractAudio, MergeSegments } from "./helpers";
@@ -32,6 +33,7 @@ export interface AfterStopDeps {
   /** 会議の録音のフォルダ（区切りの置き場 <recorder_id>/ がある） */
   folder: string;
   log: Log;
+  clock: Pick<Clock, "iso">;
   /** 話者を付けている・遅れた文を書いている間（AI に書かせない・アプリの中の更新を待たせる）の出入り */
   busy(id: number, on: boolean): void;
 }
@@ -41,16 +43,22 @@ export function createAfterStop(d: AfterStopDeps) {
     d.publishRow(row);
     return row;
   };
+  /** 話者の分析を始めた時刻（録音の ID ごと。起動し直すと分析も初めからなので、表に残さない） */
+  const since = new Map<number, string>();
   const metasOf = (id: number) => d.store.ops.metas(id);
   const audioAbs = async (row: RecordingRow, name: string) => {
     const place = d.resolve(row.place);
     return path.join(await d.notes.areaFiles.dir(place.project, place.area), audioPathFor(row.note_path, name));
   };
 
-  /** 話者を分けて、ノートに差し込む（失敗しても文は残し、「話者を分け直す」を出せる様子にする） */
-  async function diarize(row: RecordingRow, counts: StoredSpeakers["counts"]): Promise<void> {
+  /**
+   * 話者を分けて、ノートに差し込む（失敗しても文は残し、「話者を分け直す」を出せる様子にする）。
+   * again = 人が頼んだ分け直し。頼んだ人はもう結果を見ているので、済んでも知らせない（失敗は、どちらでも知らせる）
+   */
+  async function diarize(row: RecordingRow, counts: StoredSpeakers["counts"], { again = false } = {}): Promise<void> {
     d.busy(row.id, true);
-    let current = changed(d.store.update(row.id, { state: "diarizing", error: null })) ?? row;
+    since.set(row.id, d.clock.iso());
+    let current = changed(d.store.update(row.id, { state: "diarizing", error: null, ...(again ? { result_seen: true } : {}) })) ?? row;
     try {
       const metas = metasOf(row.id);
       const audioPaths = new Map(await Promise.all(current.audio_files.map(async (f) => [f.name, await audioAbs(current, f.name)] as const)));
@@ -61,8 +69,9 @@ export function createAfterStop(d: AfterStopDeps) {
       current = changed(d.store.update(row.id, { state: "done", speakers: plan.speakers })) ?? current;
     } catch (e) {
       d.log.warn(`会議の録音 ${row.id} の話者を付けられませんでした`, e);
-      changed(d.store.update(row.id, { state: "no_speakers", error: `話者を付けられませんでした: ${errorMessage(e)}` }));
+      changed(d.store.update(row.id, { state: "no_speakers", result_seen: false, error: `話者を付けられませんでした: ${errorMessage(e)}` }));
     } finally {
+      since.delete(row.id);
       d.busy(row.id, false);
     }
   }
@@ -100,7 +109,7 @@ export function createAfterStop(d: AfterStopDeps) {
   async function retranscribe(row: RecordingRow): Promise<void> {
     const before = row.state;
     d.busy(row.id, true);
-    changed(d.store.update(row.id, { state: "processing" }));
+    changed(d.store.update(row.id, { state: "processing", result_seen: true }));
     let dir: string | null = null;
     try {
       dir = await fs.mkdtemp(path.join(os.tmpdir(), "kickoff-meeting-retry-"));
@@ -133,6 +142,8 @@ export function createAfterStop(d: AfterStopDeps) {
   return {
     diarize,
     retranscribe,
+    /** 話者の分析を始めた時刻（分析中でなければ null） */
+    diarizingSince: (row: Pick<RecordingRow, "id" | "state">): string | null => (row.state === "diarizing" ? (since.get(row.id) ?? null) : null),
     /** 止めたあとの続き（transcribed は残りの区切りを起こし終えるのを待つ） */
     async run(row: RecordingRow, state: Pick<RecorderState, "audio" | "elapsed_ms"> | null, transcribed: Promise<void>): Promise<void> {
       d.busy(row.id, true);
@@ -144,7 +155,7 @@ export function createAfterStop(d: AfterStopDeps) {
           current = await placeAudio(row, state);
         } catch (e) {
           d.log.warn(`会議の録音 ${row.id} の音声をノートの隣に置けませんでした`, e);
-          changed(d.store.update(row.id, { state: "no_speakers", error: `音声を置けませんでした: ${errorMessage(e)}` }));
+          changed(d.store.update(row.id, { state: "no_speakers", result_seen: false, error: `音声を置けませんでした: ${errorMessage(e)}` }));
           return;
         }
         await diarize(current, { mic: null, app: null });

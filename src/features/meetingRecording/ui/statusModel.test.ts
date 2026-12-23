@@ -4,11 +4,18 @@ import { makeRecordingSummary as recording } from "@shared/meetingRecording/test
 import { elapsedOf, lastSourceOf, nextAudioOf, noteOfPlace, placeOfSection, samePlace, withNoteRecording, withRecording } from "./statusModel";
 
 test("状態と置き場所: 録り始めた録音をいまの録音にし、止まったら外す。欄の置き場所は共通・AI に見せない・ふつうで分ける", () => {
-  const status = { available: true, can_recount: true, ready: true, reason: null, current: null };
+  const status = { available: true, can_recount: true, ready: true, reason: null, current: null, after_stop: [] };
   const started = withRecording(status, recording());
   assert.equal(started.current?.id, 1);
   assert.equal(withRecording(started, recording({ state: "processing" })).current, null);
   assert.equal(withRecording(started, recording({ id: 2, state: "done" })).current?.id, 1);
+  // 止めたあとの続きの間は「続きの途中の録音」に入り、済んだら外れる。関係のない録音の知らせでは、同じものを返す（画面を描き直させない）
+  const working = withRecording(started, recording({ state: "processing" }));
+  assert.deepEqual(working.after_stop.map((r) => r.id), [1]);
+  const both = withRecording(working, recording({ id: 2, state: "diarizing" }));
+  assert.deepEqual(withRecording(both, recording({ state: "diarizing" })).after_stop.map((r) => [r.id, r.state]), [[1, "diarizing"], [2, "diarizing"]]);
+  assert.deepEqual(withRecording(both, recording({ state: "done" })).after_stop.map((r) => r.id), [2]);
+  assert.equal(withRecording(working, recording({ id: 5, state: "done" })), working);
   assert.deepEqual(placeOfSection(3, "notes", false), { kind: "notes", project_id: 3 });
   assert.deepEqual(placeOfSection(9, "notes", true), { kind: "common" });
   assert.deepEqual(placeOfSection(3, "ai_hidden", false), { kind: "hidden", project_id: 3 });

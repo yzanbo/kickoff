@@ -153,7 +153,7 @@ export function createRecordingSession(d: RecordingSessionDeps) {
     async status(): Promise<MeetingRecordingStatus> {
       const reason = await d.voice.timedUnreadyReason(timedOptionsOf(k.settings.get()));
       const current = store.current();
-      return { available: d.host !== null, can_recount: d.canRecount, ready: reason === null, reason, current: current ? d.summarize(current) : null };
+      return { available: d.host !== null, can_recount: d.canRecount, ready: reason === null, reason, current: current ? d.summarize(current) : null, after_stop: store.unfinished().filter((r) => r.state !== "recording").map(d.summarize) };
     },
     /** 録り始める（録音は同時に 1 つ。準備が足りなければ録音のコマンドを起こさない） */
     start: async (req: MeetingRecordingStartRequest) => begun(await startNew(d, req, stopNow)),

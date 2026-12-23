@@ -46,3 +46,12 @@ export const MEETING_RECORDING_SCHEMA_V18 = `
 ALTER TABLE meeting_recordings ADD COLUMN recorder_id TEXT CHECK (recorder_id <> '');
 ALTER TABLE meeting_recordings ADD COLUMN error TEXT CHECK (error <> '');
 `;
+
+/**
+ * 会議の録音（v43）。result_seen は、済んだこと（話者を付けた・付けられなかった・途中で止まった）を知らせる上の行を、利用者が見終えたか。
+ * 前からある録音は見終えたことにし、ノートを開くたびに昔の録音を知らせない
+ */
+export const MEETING_RECORDING_SCHEMA_V43 = `
+ALTER TABLE meeting_recordings ADD COLUMN result_seen INTEGER NOT NULL DEFAULT 0 CHECK (result_seen IN (0, 1));
+UPDATE meeting_recordings SET result_seen = 1;
+`;

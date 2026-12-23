@@ -1,5 +1,6 @@
 // 会議の録音の店（meeting_recordings と meeting_recording_note_ops の表。SQL はここだけに書く）
 import type { DatabaseSync } from "node:sqlite";
+import { bit } from "@/foundation/core/db/common";
 import { NOW } from "@/foundation/core/db/db";
 import type { MeetingNoteOp } from "@shared/meetingRecording/noteOps";
 import type {
@@ -28,6 +29,7 @@ export interface RecordingRow {
   stop_reason: string | null;
   recorder_id: string | null;
   error: string | null;
+  result_seen: boolean;
   started_at: string;
   ended_at: string | null;
 }
@@ -95,6 +97,7 @@ interface Raw {
   stop_reason: string | null;
   recorder_id: string | null;
   error: string | null;
+  result_seen: number;
   started_at: string;
   ended_at: string | null;
 }
@@ -119,6 +122,7 @@ const toRow = (r: Raw): RecordingRow => ({
   stop_reason: r.stop_reason,
   recorder_id: r.recorder_id,
   error: r.error,
+  result_seen: r.result_seen === 1,
   started_at: r.started_at,
   ended_at: r.ended_at,
 });
@@ -126,10 +130,10 @@ const toRow = (r: Raw): RecordingRow => ({
 /** 録音の行の方法・言語・モデル（録り始めたときの値で、区切りを起こす・起こし直す） */
 export const timedOptionsOfRow = (row: Pick<RecordingRow, "method" | "language" | "model">) => ({ method: row.method, language: row.language, model: row.model });
 
-/** 画面に出す形に足すもの（録音中の問いと知らせはコアが録音のコマンドから受けて持ち、起こせていない区切りは操作の記録から数える） */
-export type SummaryExtra = Pick<MeetingRecordingSummary, "question" | "notices" | "untranscribed">;
+/** 画面に出す形に足すもの（録音中の問いと知らせはコアが録音のコマンドから受けて持ち、起こせていない区切りは操作の記録から数え、分析を始めた時刻は afterStop が持つ） */
+export type SummaryExtra = Pick<MeetingRecordingSummary, "question" | "notices" | "untranscribed" | "diarizing_since">;
 
-const NO_EXTRA: SummaryExtra = { question: null, notices: [], untranscribed: 0 };
+const NO_EXTRA: SummaryExtra = { question: null, notices: [], untranscribed: 0, diarizing_since: null };
 
 /** 画面に出す形（区間・ノート全体の経過は出さない） */
 export function summaryOf(row: RecordingRow, extra: SummaryExtra = NO_EXTRA): MeetingRecordingSummary {
@@ -148,7 +152,7 @@ export function untranscribedOf(metas: readonly AppendMeta[]): (UntranscribedSeg
   return [...last.values()].flatMap((m) => (m.failed && m.segment !== undefined ? [{ ...m.failed, audio: m.audio, segment: m.segment }] : []));
 }
 
-export type RecordingPatch = Partial<Pick<RecordingRow, "state" | "audio_files" | "speakers" | "stop_reason" | "recorder_id" | "error" | "ended_at" | "note_path">>;
+export type RecordingPatch = Partial<Pick<RecordingRow, "state" | "audio_files" | "speakers" | "stop_reason" | "recorder_id" | "error" | "ended_at" | "note_path" | "result_seen">>;
 
 /** 後からの書き込みの操作を残す長さ（書きかけがあっても消す。そのときの書きかけは、いまの conflict の扱いで選んでもらう） */
 const OP_KEEP_DAYS = 30;
@@ -156,7 +160,7 @@ const OP_KEEP_DAYS = 30;
 const WITHOUT_META = "COALESCE(json_type(op, '$.meta'), 'null') <> 'object'";
 
 export function createRecordingStore(db: DatabaseSync) {
-  const select = "SELECT id, project_id, place, note_path, state, method, language, model, source, audio_files, speakers, stop_reason, recorder_id, error, started_at, ended_at FROM meeting_recordings";
+  const select = "SELECT id, project_id, place, note_path, state, method, language, model, source, audio_files, speakers, stop_reason, recorder_id, error, result_seen, started_at, ended_at FROM meeting_recordings";
   const opsOf = (recordingId: number): StoredOp[] => {
     const rows = db.prepare("SELECT id, op, fingerprint FROM meeting_recording_note_ops WHERE recording_id = ? ORDER BY id").all(recordingId) as { id: number; op: string; fingerprint: string }[];
     return rows.map((r) => ({ id: r.id, fingerprint: r.fingerprint, ...(JSON.parse(r.op) as { op: MeetingNoteOp; base: string | null; meta: AppendMeta | null }) }));
@@ -204,10 +208,18 @@ export function createRecordingStore(db: DatabaseSync) {
       const values: (string | number | null)[] = [];
       for (const [key, value] of Object.entries(patch)) {
         sets.push(`${key} = ?`);
-        values.push(value === null || typeof value === "string" || typeof value === "number" ? value : JSON.stringify(value));
+        values.push(typeof value === "boolean" ? bit(value) : value === null || typeof value === "string" || typeof value === "number" ? value : JSON.stringify(value));
       }
       if (sets.length > 0) db.prepare(`UPDATE meeting_recordings SET ${sets.join(", ")}, updated_at = ${NOW} WHERE id = ?`).run(...values, id);
       return get(id);
+    },
+    /** そのノートの録音すべてを見終えたことにする（続きを録ったノートで、別の録音の知らせがあとから出ないように）。変わった録音を返す */
+    seeNote(place: MeetingRecordingPlace, notePath: string): RecordingRow[] {
+      const where = "place = ? AND project_id IS ? AND note_path = ? AND result_seen = 0";
+      const args = [place.kind, projectIdOf(place), notePath];
+      const ids = many(`WHERE ${where} ORDER BY id`, ...args).map((r) => r.id);
+      db.prepare(`UPDATE meeting_recordings SET result_seen = 1, updated_at = ${NOW} WHERE ${where}`).run(...args);
+      return ids.flatMap((id) => get(id) ?? []);
     },
     delete: (id: number) => void db.prepare("DELETE FROM meeting_recordings WHERE id = ?").run(id),
     ops: {

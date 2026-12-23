@@ -16,6 +16,8 @@ export function makeRecordingSummary(patch: Partial<MeetingRecordingSummary> = {
     question: null,
     notices: [],
     untranscribed: 0,
+    result_seen: false,
+    diarizing_since: null,
     started_at: "2026-12-13T01:00:00.000Z",
     ended_at: null,
     ...patch,

@@ -81,7 +81,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
   });
   /** 画面に出す形（録音中の問いと知らせ・起こせていない区切りの数を足す） */
   const summarize = (row: RecordingRow) =>
-    summaryOf(row, { ...(row.state === "recording" ? alerts.of(row.recorder_id) : { question: null, notices: [] }), untranscribed: untranscribedOf(store.ops.metas(row.id)).length });
+    summaryOf(row, { ...(row.state === "recording" ? alerts.of(row.recorder_id) : { question: null, notices: [] }), untranscribed: untranscribedOf(store.ops.metas(row.id)).length, diarizing_since: afterStop.diarizingSince(row) });
   /** 録音の様子を画面へ（SSE の meeting_recording。null は何もしない） */
   const publishRow = (row: RecordingRow | null) => {
     if (row) publish({ type: "meeting_recording", recording: summarize(row) });
@@ -106,6 +106,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     publishRow,
     folder,
     log: k.log,
+    clock: k.clock,
     busy: (id, on) => {
       const before = busy.size > 0;
       if (on) busy.add(id);
@@ -192,7 +193,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
         rediarize: (row, counts) => {
           // 分け直せるのは音声を置き終えた録音だけ（扱えなかった録音は音声がノートの隣にない）
           if (row.state !== "done" && row.state !== "no_speakers") throw new Conflict("録音中か、話者を付けている途中です");
-          void afterStop.diarize(row, counts);
+          void afterStop.diarize(row, counts, { again: true });
           return summarize(store.get(row.id) ?? row);
         },
         retranscribe: (row) => {
@@ -201,6 +202,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
           void afterStop.retranscribe(row).catch((e: unknown) => k.log.warn(`会議の録音 ${row.id} を起こし直せませんでした`, e));
           return summarize(store.get(row.id) ?? row);
         },
+        seen: (row) => store.seeNote(row.place, row.note_path).forEach(publishRow),
         openPrivacy: (pane) => {
           if (!env.host) throw new Conflict("この起動では会議の録音を使えません");
           env.host.openPrivacy(pane);
