@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
-import { dropCarry } from "./carry";
 import { dropCarryBackups, keepCarryBackup } from "./carryBackup";
+import { dropStash } from "./stashes";
 import { stashForCarry } from "./carryStash";
 
 test("控えは退避を消しても残り、決めた時刻より前に作ったものだけ消す（利用者の退避は触らない）", async () => {
@@ -17,7 +17,7 @@ test("控えは退避を消しても残り、決めた時刻より前に作っ�
   };
   const old = await carry("old\n");
   await keepCarryBackup(dir, old.sha, 1000);
-  await dropCarry(dir, old);
+  await dropStash(dir, old.sha);
   const fresh = await carry("fresh\n");
   await keepCarryBackup(dir, fresh.sha, 2000);
   const kept = () => git("for-each-ref", "--format=%(objectname)", "refs/kickoff/carry/").split("\n").filter(Boolean).sort();

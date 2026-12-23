@@ -36,8 +36,8 @@ async function gitAction(dir: string, action: () => Promise<void>) {
 const refName = z.string().trim().min(1).max(255);
 /** まとめて当てるコミット（履歴で選んだもの。当てる順に並べる） */
 const commitHashes = z.array(refName).min(1).max(1000);
-/** 退避の名前（"stash@{0}" の形だけ） */
-const stashRef = z.string().regex(/^stash@\{\d+\}$/);
+/** 退避のコミット（省かない番号だけ） */
+const stashHash = z.string().regex(/^[0-9a-f]{40,64}$/);
 
 /** ブランチ・タグの操作の本文（履歴の左の一覧・コミットのチップの右クリック） */
 const branchActionSchema = z.discriminatedUnion("action", [
@@ -59,9 +59,9 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_tag"), name: refName, remote: z.boolean() }),
   z.object({ action: z.literal("force_push"), branch: refName, expect: commitHash }),
   z.object({ action: z.literal("stash_save"), message: z.string().max(10_000).nullable(), include_untracked: z.boolean() }),
-  z.object({ action: z.literal("stash_pop"), ref: stashRef }),
-  z.object({ action: z.literal("stash_apply"), ref: stashRef }),
-  z.object({ action: z.literal("stash_drop"), ref: stashRef }),
+  z.object({ action: z.literal("stash_pop"), hash: stashHash }),
+  z.object({ action: z.literal("stash_apply"), hash: stashHash }),
+  z.object({ action: z.literal("stash_drop"), hash: stashHash }),
   z.object({ action: z.literal("cherry_pick"), hashes: commitHashes }),
   z.object({ action: z.literal("revert"), hashes: commitHashes }),
   z.object({ action: z.literal("reset"), to: refName, mode: z.enum(GIT_RESET_MODES) }),

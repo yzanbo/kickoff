@@ -5,9 +5,10 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { carryMissing, changesIn, diffNames, dropCarry, findStash, type CarriedChanges } from "./carry";
+import { carryMissing, changesIn, diffNames, findStash, type CarriedChanges } from "./carry";
 import { git, nulList, type Git } from "./git";
 import { headSha, repoTop, shaOf } from "./reads";
+import { dropStash } from "./stashes";
 
 /** 退避に入れた変更。left = 作業ツリーから外せず、元の場所にも残っている新しいファイル（書き込めないフォルダの中など。git stash は成功と答える。リポジトリの一番上からのパス） */
 export interface StashedChanges extends CarriedChanges {
@@ -57,7 +58,7 @@ async function notRemoved(dir: string, sha: string): Promise<string[]> {
 async function undoHalfStash(dir: string, carried: CarriedChanges, reason: string): Promise<void> {
   const left = await restoreHalfStashed(dir, carried).catch(() => null);
   if (left === null || left.length > 0) throw new HalfStashed(reason, carried, left ?? []);
-  await dropCarry(dir, carried).catch(() => {});
+  await dropStash(dir, carried.sha).catch(() => {});
 }
 
 /**

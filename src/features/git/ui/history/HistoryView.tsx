@@ -129,8 +129,8 @@ export function HistorySidebar({
   pickedKey: { value: string | null; set: (key: string) => void };
   onPick: (key: string, hash: string) => void;
   onRefMenu: (e: MouseEvent, target: RefTarget) => void;
-  /** 退避の行の右クリック（戻す・適用・削除。ref は "stash@{0}" の形） */
-  onStashMenu: (e: MouseEvent, ref: string) => void;
+  /** 退避の行の右クリック（戻す・適用・削除。hash = 退避のコミット） */
+  onStashMenu: (e: MouseEvent, hash: string) => void;
 }) {
   const [filter, setFilter] = useState("");
   const rows: RowPick = {
@@ -238,7 +238,7 @@ export function HistorySidebar({
         </RefSection>
         <RefSection title="退避（stash）" count={stashes.length}>
           {stashes.map((s) => (
-            <RefItem key={s.ref} icon={<Archive size={14} aria-hidden />} name={s.message} selected={rows.isPicked(`stash:${s.ref}`, s.hash)} onClick={() => rows.pick(`stash:${s.ref}`, s.hash)} onContextMenu={(e) => onStashMenu(e, s.ref)} />
+            <RefItem key={s.ref} icon={<Archive size={14} aria-hidden />} name={s.message} selected={rows.isPicked(`stash:${s.ref}`, s.hash)} onClick={() => rows.pick(`stash:${s.ref}`, s.hash)} onContextMenu={(e) => onStashMenu(e, s.hash)} />
           ))}
         </RefSection>
       </div>

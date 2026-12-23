@@ -217,11 +217,11 @@ export type GitBranchAction =
   | { action: "delete_tag"; name: string; remote: boolean }
   // 強制プッシュ（git push --force-with-lease。expect は確かめたときの追いかけ先の位置で、リモートがそこから動いていれば上書きせずに断る）
   | { action: "force_push"; branch: string; expect: string }
-  // 退避（stash）: 作業中の変更を退避する（include_untracked なら未追跡のファイルも）・戻す（pop は戻したら消す / apply は残す）・消す。ref は "stash@{0}" の形
+  // 退避（stash）: 作業中の変更を退避する（include_untracked なら未追跡のファイルも）・戻す（pop は戻したら消す / apply は残す）・消す。hash = 退避のコミット（位置の stash@{0} は、ほかの作業場所が退避を足すとずれ、違うものを指す）
   | { action: "stash_save"; message: string | null; include_untracked: boolean }
-  | { action: "stash_pop"; ref: string }
-  | { action: "stash_apply"; ref: string }
-  | { action: "stash_drop"; ref: string }
+  | { action: "stash_pop"; hash: string }
+  | { action: "stash_apply"; hash: string }
+  | { action: "stash_drop"; hash: string }
   // コミットの操作（履歴のコミットの右クリック）: hashes の変更だけをいまのブランチへ持ってくる・打ち消すコミットを作る（並びの順に当てる。マージのコミットは 1 つ目の親との差）・
   // いまのブランチを to へ動かす・ファイルを ref のときの中身にする（ref に無い・ref が null ならそのファイルを消す。パスは作業場所から見た形）・
   // いまのブランチの最新のコミット（hash。HEAD でなければ断る）のメッセージを書き直す（ステージしたものは入れない）

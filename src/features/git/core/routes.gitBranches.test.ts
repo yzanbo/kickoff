@@ -234,7 +234,8 @@ test("リベース: 衝突して止まったら、こちらの中身で解く・
 
 test("退避（stash）: 作業中の変更を退避する（未追跡も）・戻す（pop は消す / apply は残す）・消す。退避するものがなければ 400、ぶつかれば衝突したファイル", async () => {
   const { act, refs, status, dir } = branchSetup();
-  const stashes = async () => (await refs()).stashes.map((s: { ref: string; message: string }) => s.message);
+  const stashes = async () => (await refs()).stashes.map((s: { message: string }) => s.message);
+  const latest = async (): Promise<string> => (await refs()).stashes[0].hash;
 
   // 変更がなければ退避できない
   assert.equal((await act({ action: "stash_save", message: null, include_untracked: false })).status, 400);
@@ -255,24 +256,50 @@ test("退避（stash）: 作業中の変更を退避する（未追跡も）・�
   assert.equal((await stashes()).length, 2);
 
   // apply は戻しても残す、pop は戻したら消す
-  assert.equal((await act({ action: "stash_apply", ref: "stash@{0}" })).status, 200);
+  assert.equal((await act({ action: "stash_apply", hash: await latest() })).status, 200);
   assert.ok(fs.existsSync(path.join(dir, "new.txt")));
   assert.equal((await stashes()).length, 2);
-  assert.equal((await act({ action: "stash_drop", ref: "stash@{0}" })).status, 200);
+  assert.equal((await act({ action: "stash_drop", hash: await latest() })).status, 200);
   assert.equal((await stashes()).length, 1);
   fs.rmSync(path.join(dir, "new.txt"));
 
   // 作業中の変更とぶつかる退避を戻すと、衝突したファイルを返す（pop でも退避は残る）
   fs.writeFileSync(path.join(dir, "a.txt"), "three\n");
   gitIn(dir)("commit", "-q", "-am", "a を three に");
-  const popped = await act({ action: "stash_pop", ref: "stash@{0}" });
+  const popped = await act({ action: "stash_pop", hash: await latest() });
   assert.equal(popped.status, 200);
   assert.deepEqual(popped.body.conflicts, ["a.txt"]);
   assert.equal((await stashes()).length, 1);
   assert.ok((await status()).conflicts.some((f: { path: string }) => f.path === "a.txt"));
 
   // 名前の形が違えば 400
-  assert.equal((await act({ action: "stash_drop", ref: "--all" })).status, 400);
+  assert.equal((await act({ action: "stash_drop", hash: "--all" })).status, 400);
+});
+
+test("退避（stash）: 一覧を見たあとにほかの作業場所が退避を足しても、選んだものだけを戻す・消す。もう一覧になければ何もせず 400", async () => {
+  const { act, refs, dir, git } = branchSetup();
+  const save = (content: string, message: string) => {
+    fs.writeFileSync(path.join(dir, "a.txt"), content);
+    git("stash", "push", "-q", "-m", message);
+    return git("rev-parse", "stash@{0}").trim();
+  };
+  const left = async () => (await refs()).stashes.map((s: { message: string }) => s.message.replace("On main: ", ""));
+  const popped = save("pop\n", "戻す");
+  const dropped = save("drop\n", "消す");
+  save("other\n", "ほかのチャット");
+
+  assert.equal((await act({ action: "stash_drop", hash: dropped })).status, 200);
+  assert.deepEqual(await left(), ["ほかのチャット", "戻す"]);
+  assert.equal((await act({ action: "stash_pop", hash: popped })).status, 200);
+  assert.equal(fs.readFileSync(path.join(dir, "a.txt"), "utf8"), "pop\n");
+  assert.deepEqual(await left(), ["ほかのチャット"]);
+
+  git("restore", "a.txt");
+  for (const action of ["stash_pop", "stash_apply", "stash_drop"]) {
+    const res = await act({ action, hash: popped });
+    assert.deepEqual([res.status, res.body.error], [400, "この退避は、もう一覧にありません"]);
+  }
+  assert.equal(fs.readFileSync(path.join(dir, "a.txt"), "utf8"), "one\n");
 });
 
 test("追いかけ先: リモートと同じ形の名前の手元のブランチがあっても、リモートのほうを出し、早送り・プル・追跡の設定・チェックアウト・削除も取り違えない", async () => {

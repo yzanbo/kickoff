@@ -6,7 +6,8 @@ import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMov
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import { fileNames } from "@shared/foundation/fileNames";
-import { applyCarry, carryChanges, carryMissing, carryRefusal, dropCarry, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { applyCarry, carryChanges, carryMissing, carryRefusal, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { dropStash } from "@/foundation/core/workplace/stashes";
 import { applyCarryTo } from "@/foundation/core/workplace/carryApply";
 import { keepCarryBackup } from "@/foundation/core/workplace/carryBackup";
 import { HalfStashed, stashForCarry, type StashedChanges } from "@/foundation/core/workplace/carryStash";
@@ -134,7 +135,7 @@ export async function planUserWorkplaceMove(
         if (!carried) return;
         // そのまま入ったときも控える（入らなかった変更を見落としても、しばらくは取り戻せるように）
         await keepCarryBackup(project.repo_path, carried.sha, deps.now());
-        if (!keep) await dropCarry(fromDir, carried).catch(() => {});
+        if (!keep) await dropStash(fromDir, carried.sha).catch(() => {});
       },
       undo: rollback,
     },
@@ -153,7 +154,7 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
     // 元の場所から外せていなかった新しいファイルがあると、もうあるので失敗と返る。どれもその中身であるなら、戻せている
     if (!missing || files.length + unresolved.length > 0) return leftoverNote(carried.tag, files, unresolved);
   }
-  await dropCarry(dir, carried).catch(() => {});
+  await dropStash(dir, carried.sha).catch(() => {});
   return null;
 }
 

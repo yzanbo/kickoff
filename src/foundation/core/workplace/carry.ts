@@ -87,30 +87,6 @@ export async function applyCarry(dir: string, carried: CarriedChanges): Promise<
   await git(dir, { timeout: 120_000 }).run(["stash", "apply", "--index", carried.sha]);
 }
 
-/** 持っていき終えた stash の項目を消す（ほかの作業場所が stash を足していても、印で探し直して自分の項目だけを消す） */
-export async function dropCarry(dir: string, carried: CarriedChanges): Promise<void> {
-  for (let attempt = 0; attempt < DROP_ATTEMPTS; attempt++) {
-    const found = (await readStashes(dir)).find((s) => s.sha === carried.sha && s.message.endsWith(carried.tag));
-    if (!found || (await dropStashAt(dir, found.ref, carried.sha))) return;
-  }
-}
-
-/** 位置がずれ続けるときにあきらめるまでの回数（残った退避は害がないので、消せなくても失敗にしない） */
-const DROP_ATTEMPTS = 3;
-
-/**
- * 位置 ref（stash@{n}）の退避を消し、消えたのが sha のものかを返す。git は位置でしか消せず、一覧を読んでから消すまでの間に、
- * ほかの作業場所が退避を足す・消すと位置がずれる。違うものを消していたら、一覧に戻す（並びはいちばん上になる）
- */
-export async function dropStashAt(dir: string, ref: string, sha: string): Promise<boolean> {
-  const out = await git(dir).run(["stash", "drop", ref]);
-  const dropped = /\(([0-9a-f]{40,64})\)/.exec(out)?.[1];
-  if (dropped === undefined || dropped === sha) return true;
-  const message = await git(dir).text(["log", "-1", "--format=%s", dropped]);
-  await git(dir).run(["stash", "store", "-m", message, dropped]);
-  return false;
-}
-
 /**
  * 持っていく変更のうち、dir にいまその中身で入っていないファイル（リポジトリの一番上からのパス。消したはずなのに残っているものも）。
  * tracked = もとからあるファイルと git add 済みの新しいファイル / untracked = まだ git add していない新しいファイル
