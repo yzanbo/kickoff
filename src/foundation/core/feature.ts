@@ -71,6 +71,12 @@ export interface ServeHooks {
   mcp?: { handle(server: string, req: Request): Response | Promise<Response> };
 }
 
+/**
+ * 終わるときに裏の仕事を待つ上限（機能の lingering.settle）。メインは裏の仕事がある間だけ終了の上限を 5 秒から 30 秒に延ばすので、残りの止める手順（いつもの 5 秒）を
+ * その中に収める（メインの LINGERING_SHUTDOWN_MS と同じ前提）
+ */
+export const LINGERING_SETTLE_MS = 25_000;
+
 /** 終わるときに待つ裏の仕事の数（機能の lingering の合計） */
 export const lingeringCount = (features: readonly CoreFeature[]): number => features.reduce((sum, f) => sum + (f.lingering?.count() ?? 0), 0);
 

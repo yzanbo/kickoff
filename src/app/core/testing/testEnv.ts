@@ -79,7 +79,7 @@ export function testFakes(dataDir: string) {
     githubFake: { accounts: [{ login: "me", active: true, ok: true }, { login: "work", active: false, ok: true }] as GitHubAccount[] },
     // GitHub の画面: 連携先と GitHub の答えは偽物（graphql / rest / pages を差し替える。聞いたものは calls に残る）
     ghFake: {
-      target: { host: "github.com", repo: "o/r", headOwner: "o" } as GitHubTarget | null,
+      target: { host: "github.com", repo: "o/r" } as GitHubTarget | null,
       /** プロジェクトフォルダごとの連携先（書いたフォルダはこちら。ほかは target） */
       targets: {} as Record<string, GitHubTarget | null>,
       /** GitHub の remote の一覧（null なら本物の git remote -v を読む） */
@@ -261,9 +261,9 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
       },
       // CI の結果（GitHub の答えは ghFake の rest・pages・cli。作業場所は本物の git）
       ci: { remotes: async (repo) => f.ghFake.remotes ?? (await readGitHubRemotes(repo)).remotes },
-      // ワークツリーは本物の git。連携先は GitHub の o/r（手元のブランチも o にプッシュする）とみなす
+      // ワークツリーは本物の git。連携先は GitHub の o/r とみなす（手元のブランチの持ち主は、本物の git のプッシュ先から読む）
       prWatch: {
-        resolveTarget: async () => ({ host: "github.com", repo: "o/r", headOwner: "o" }),
+        resolveTarget: async () => ({ host: "github.com", repo: "o/r" }),
         listPullRequests: async () => {
           f.prFake.asked++;
           if (f.prFake.fail) throw new Error("gh が見つかりません");

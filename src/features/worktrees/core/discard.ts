@@ -8,9 +8,10 @@ import type { StoredTrashItem, TrashApi } from "@/features/trash/core/index";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { ratioProgress } from "@/foundation/core/files/copyTree";
 import { movePath } from "@/foundation/core/files/folderFiles";
+import { hasRef } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
-import { dropTrashRefs, saveBranchRef } from "@/features/git/core/index";
-import { BranchGoneError, deleteSavedBranch } from "./branchRemove";
+import { dropTrashRefs, saveBranchRef, trashRef } from "@/features/git/core/index";
+import { BranchGoneError, branchRemains, deleteSavedBranch } from "./branchRemove";
 
 /** 外付けのディスクのワークツリーを、すぐ済ませる手順で入れておく隠しフォルダの名前（ワークツリーの置き場 <名前>-worktrees/ の中） */
 export const EXTERNAL_TRASH_DIR = ".kickoff-trash";
@@ -55,7 +56,7 @@ export interface DiscardPlan {
 /**
  * フォルダと git の管理フォルダをゴミ箱の 1 件へ移し、ブランチの先を控えに入れ、頼まれたらブランチを消す。
  * 途中で失敗したら、移したものを元へ戻し、ゴミ箱の件と控えを取り消して投げる（何も変えない）。
- * ブランチが消えたあとの失敗だけは戻さず、件と控えを残して branchGone で返す（戻すと、ブランチも控えもなくなる）
+ * ブランチが消えたあとの失敗だけは戻さず、件と控えを残して branchGone で返す（戻すと、ブランチも控えもなくなる）。ほかが先に消していたときも、同じ理由で戻さずに済んだものとする
  */
 export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Promise<{ item: StoredTrashItem; branchGone: BranchGoneError | null }> {
   const admin = await adminDirOf(plan.root);
@@ -77,6 +78,9 @@ export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Pr
     return { item, branchGone: null };
   } catch (e) {
     if (e instanceof BranchGoneError) return { item, branchGone: e };
+    // ほかがブランチを先に消していた（コミットを指すのは、もう控えだけ）
+    const alreadyGone = plan.deleteBranch !== null && (await branchRemains(plan.repo, plan.deleteBranch)) === false;
+    if (alreadyGone && (await hasRef(plan.repo, trashRef(item.id, "branch")))) return { item, branchGone: null };
     // 戻せなければ、中身を失わないようゴミ箱の件（と控え）のまま残す
     if (await storedWorktree(trashBin, item).then((parts) => putBack(parts)).then(() => true, () => false)) {
       await dropTrashRefs(plan.repo, item.id);

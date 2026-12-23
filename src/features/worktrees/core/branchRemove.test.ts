@@ -72,3 +72,28 @@ test("discardWorktree: ブランチが消えたあとに控えを直せなけれ
   assert.ok((await ctx.trashBin.storedOf(item)).item);
   assert.equal(git("rev-parse", trashRef(item.id, "branch")).trim(), saved, "控えは残す");
 });
+
+test("discardWorktree: フォルダを移したあとで、ほかがブランチを先に消していたら、フォルダを戻さずに済んだものとし、控えを残す", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  git("worktree", "add", "-q", "-b", "feat", `${repo}-feat`);
+  const { root } = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === "feat")!;
+  gitIn(root)("commit", "-q", "--allow-empty", "-m", "ここだけ");
+  const saved = gitIn(root)("rev-parse", "HEAD").trim();
+  const { item, branchGone } = await discardWorktree(ctx.trashBin, {
+    repo,
+    root,
+    projectId: ctx.project.id,
+    byChatId: null,
+    label: "ワークツリー feat",
+    details: { branch: "feat", head: saved, has_branch_ref: true, has_changes_ref: false },
+    branchTip: saved,
+    deleteBranch: "feat",
+    withRepoLock: (run) => {
+      git("branch", "-D", "feat");
+      return run();
+    },
+  });
+  assert.deepEqual([branchGone, fs.existsSync(root)], [null, false]);
+  assert.equal(git("rev-parse", trashRef(item.id, "branch")).trim(), saved);
+});

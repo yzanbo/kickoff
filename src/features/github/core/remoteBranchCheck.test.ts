@@ -122,7 +122,7 @@ test("fork: 元のリポジトリへ出した PR も見る。元が見えなけ�
   assert.deepEqual(await verdict({ answer: { home: toParent } }), { kind: "open", prs: [20] });
   assert.equal((await verdict({ answer: { home: home({ isFork: true, parent: null }) } })).kind, "unknown");
 
-  const linked: GitHubTarget = { host: "github.com", repo: "team/app", headOwner: "me" };
+  const linked: GitHubTarget = { host: "github.com", repo: "team/app" };
   assert.deepEqual(await verdict({ linked, answer: { home: home(empty), linked: pulls("team/app", page(), page([pr(31)])) } }), { kind: "deletable", tip: TIP, pr: 31 });
   assert.deepEqual(asked.at(-1), { repo: "me/app", vars: { owner: "me", name: "app", branch: "feat", ref: "refs/heads/feat", linkedOwner: "team", linkedName: "app" } });
   assert.equal((await verdict({ linked, answer: { home: home(), linked: null } })).kind, "unknown");

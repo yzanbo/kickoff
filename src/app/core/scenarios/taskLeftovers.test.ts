@@ -198,6 +198,47 @@ test("別のリポジトリに替わったフォルダを本体として登録�
   assert.equal(t.git("worktree", "list", "--porcelain").includes(chat.wt), false);
 });
 
+test("ほかのワークツリーのフォルダが、消すワークツリーの中へのリンクに替わっていても、そこで作業中のチャットを見落とさない", async () => {
+  const t = setupLeftovers();
+  fs.mkdirSync(path.join(t.repo, "app"));
+  fs.writeFileSync(path.join(t.repo, "app", "a.txt"), "a\n");
+  t.git("add", "-A");
+  t.git("commit", "-q", "-m", "フォルダを足す");
+  const inner = t.store.projects.create({ name: "中のフォルダ", repo_path: path.join(t.repo, "app"), provider: "claude" });
+  const linked = await t.chatIn("feat/a-linked");
+  const chatId = await sendAndWait(t, { projectId: inner.id, text: "並行で", body: { new_worktree_branch: "feat/kept" } });
+  const place = (await chatOf(t, chatId)).worktree_path!;
+  fs.rmSync(linked.wt, { recursive: true });
+  fs.symlinkSync(place, linked.wt);
+  const release = t.provider.hold();
+  await t.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続き" } });
+  await until(() => isBusy(t, chatId));
+  const root = path.dirname(place);
+  const res = await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: root, force: true, delete_branch: true } });
+  release();
+  assert.deepEqual([res.status, fs.existsSync(root)], [409, true]);
+  await until(async () => !(await isBusy(t, chatId)));
+});
+
+test("別のリポジトリに替わったフォルダの記録を外しても、その中に作ったワークツリーのチャットは、作業中でも動かさない", async () => {
+  const t = setupLeftovers();
+  const { wt } = await t.chatIn("feat/replaced");
+  fs.rmSync(wt, { recursive: true });
+  gitRepo({ dir: wt, files: { "別のもの.txt": "b\n" } });
+  const nested = path.join(wt, ".worktrees", "x");
+  gitIn(wt)("worktree", "add", "-q", "-b", "x", nested);
+  const other = t.store.projects.create({ name: "替わったあとの本体", repo_path: wt, provider: "claude" });
+  const chatId = await sendAndWait(t, { projectId: other.id, text: "中で", body: { worktree_path: nested } });
+  const release = t.provider.hold();
+  await t.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続き" } });
+  await until(() => isBusy(t, chatId));
+  const res = await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: wt, force: true, delete_branch: true } });
+  release();
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  await until(async () => !(await isBusy(t, chatId)));
+  assert.deepEqual([(await chatOf(t, chatId)).worktree_path, fs.existsSync(nested)], [nested, true]);
+});
+
 test("消えたあとの手順が失敗しても、消せなかったとは伝えず、残りの手順を進めて、できなかったことを添える", async () => {
   const t = setupLeftovers();
   const chat = await t.chatIn("feat/after");
@@ -210,6 +251,23 @@ test("消えたあとの手順が失敗しても、消せなかったとは伝�
   assert.equal(res.status, 200);
   assert.equal(res.body.warning, "DB の接続の片付けができませんでした（接続を消せない）");
   assert.deepEqual([notified, fs.existsSync(chat.wt), t.branches(), (await chatOf(t, chat.id)).worktree_path], [true, false, ["main"], null]);
+});
+
+test("フォルダのない記録は外せたのにブランチを消せなければ、残りの手順を進めて、残ったブランチを知らせる", async () => {
+  const t = setupLeftovers();
+  const chat = await t.chatIn("feat/kept");
+  fs.rmSync(chat.wt, { recursive: true });
+  const cleaned: string[] = [];
+  t.assembled.apis.worktrees.onRemoved(({ path: folder }) => void cleaned.push(folder));
+  // 参照を書きかけの印があると、git はブランチを消せない
+  const lock = path.join(t.repo, ".git", "refs", "heads", "feat", "kept.lock");
+  t.assembled.apis.worktrees.onBeforeRemove(async () => fs.writeFileSync(lock, ""));
+  const res = await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: chat.wt, force: true, delete_branch: true } });
+  fs.rmSync(lock);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.match(res.body.warning ?? "", /^ブランチ「feat\/kept」を消せませんでした（/);
+  assert.deepEqual([cleaned, t.branches(), t.trash(), (await chatOf(t, chat.id)).worktree_path], [[chat.wt], ["feat/kept", "main"], [], null]);
+  assert.equal(t.git("for-each-ref", "refs/kickoff/trash").trim(), "");
 });
 
 test("フォルダのない記録もブランチも、ほかが先に消していたら、消えたものとして進め、ゴミ箱の控えを残す", async () => {

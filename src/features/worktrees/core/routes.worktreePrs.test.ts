@@ -9,7 +9,7 @@ import type { PrCleanupBody } from "@shared/worktrees/contract";
 import type { BusEvent } from "@shared/foundation/contract";
 import { setup, until } from "@/app/core/testing/testServer";
 import { breakTrashCopyOf } from "@/app/core/testing/unsavedTip";
-import { gitRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
+import { gitRepo as plainRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 
 const merged = (number: number, branch: string, state: "MERGED" | "CLOSED" | "OPEN" = "MERGED") => ({
@@ -20,6 +20,13 @@ const merged = (number: number, branch: string, state: "MERGED" | "CLOSED" | "OP
   branch,
   head_owner: "o",
 });
+
+/** GitHub の o/r に置くリポジトリ（PR の持ち主は、プッシュ先から決まる） */
+function gitRepo(opts: Parameters<typeof plainRepo>[0]) {
+  const repo = plainRepo(opts);
+  repo.git("remote", "add", "origin", "https://github.com/o/r.git");
+  return repo;
+}
 
 test("ワークツリーの PR の知らせ: ワークツリーがなければ GitHub に聞かない。マージ済みの PR は（前に開いているのを見ていなくても）知らせる", async () => {
   const { call, api, project, prFake, prWatch, bus } = setup({ features: ["worktrees", "github"] });
@@ -185,7 +192,7 @@ test("スマホで選んだ片付け: ディスクが外れているかもしれ
 test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウント・GitHub の remote・自動の連携先を返し、見張りをオフにすると知らせが消えて GitHub に聞かない", async () => {
   const { call, api, project, prFake, prWatch, store } = setup({ features: ["worktrees", "github"] });
   const dir = project.repo_path;
-  gitRepo({ dir, files: { "a.txt": "a\n" } });
+  plainRepo({ dir, files: { "a.txt": "a\n" } });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/me/r.git"], { cwd: dir });
   execFileSync("git", ["remote", "add", "upstream", "git@github.com:org/r.git"], { cwd: dir });
   execFileSync("git", ["remote", "add", "backup", "/tmp/elsewhere.git"], { cwd: dir });

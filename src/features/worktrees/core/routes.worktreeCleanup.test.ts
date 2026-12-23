@@ -188,6 +188,39 @@ test("終わるときは後片付けを上限まで待ち、打ち切ったら�
   assert.equal((await next.api("DELETE /api/worktree-cleanups/leftovers/:leftoverId", { params: { leftoverId: id } })).status, 404);
 });
 
+test("待ちを打ち切ったあとで、すぐ済ませる手順が後片付けを始めたら、その手順も残す", async () => {
+  const clock = manualClock();
+  const ctx = setup({ features: ["worktrees"], clock });
+  const release = ctx.worktreeCleanups.claim([folderKey("/tmp/p-worktrees/late")], { kind: "worktree", name: "late" });
+  const waiting = ctx.worktreeCleanups.settle(25_000);
+  await until(() => clock.pending > 0);
+  await clock.advance(25_000);
+  assert.equal(await waiting, false);
+  const step = heldStep("pull");
+  const id = ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: "/tmp/p-worktrees/late", branch: "late", windowId: null, byChatId: null, trashId: null, keys: [], steps: [step] });
+  release();
+  const left = async () => (await ctx.api("GET /api/worktree-cleanups")).body.leftovers.map((l) => [l.id, l.steps]);
+  assert.deepEqual(await left(), [[id, ["pull"]]]);
+  // プロセスが終わるまでに済んだら、残さない
+  step.finish();
+  await until(() => ctx.worktreeCleanups.count() === 0);
+  assert.deepEqual(await left(), []);
+});
+
+test("消す頼みは、GitHub 側のブランチも消すときも、受けたその場で途中のものに数える（終了がその直後でも待てる）", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const wt = await worktreeOf(ctx, "feat/now");
+  const tip = gitIn(wt.path)("rev-parse", "HEAD").trim();
+  const hold = ctx.runner.holdWorkplace({ roots: [wt.path], chatIds: [] });
+  const opts = { force: false, folder: "present", deleteBranch: false, downVolumes: false, dropDbConnections: false, closeTerminals: false, windowId: null } as const;
+  const removed = ctx.worktreeRemoval.remove(ctx.project, wt, { ...opts, seen: { branch: "feat/now", tip }, hold, remote: { target: { remote: "origin", branch: "feat/now" }, seen_tip: tip } });
+  assert.equal(ctx.worktreeCleanups.count(), 1);
+  await removed.finally(() => hold.release());
+  assert.equal(fs.existsSync(wt.path), false);
+  await until(() => ctx.worktreeCleanups.count() === 0);
+});
+
 test("終わるのを待つ間に画面などから始まった後片付けも、済むまで待つ", async () => {
   const ctx = setup({ features: ["worktrees"], clock: manualClock() });
   const [first, second] = [heldStep("pull"), heldStep("pull")];

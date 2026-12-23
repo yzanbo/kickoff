@@ -1,10 +1,12 @@
-// 連携先の GitHub のリポジトリの決め方（remote の URL の読み方・自動で選ぶ順・fork のときの head の持ち主。純粋な関数）
+// 連携先の GitHub のリポジトリの決め方（remote の URL の読み方・自動で選ぶ順・fork のときの head の持ち主）
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitHubRemote } from "@shared/git/types";
-import { autoGitHubRemote, parseGitHubRemotes, parseGitHubUrl, pickGitHubTarget } from "./target";
+import { autoGitHubRemote, parseGitHubRemotes, parseGitHubUrl, parsePushOwners, pickGitHubTarget, readHeadOwners, resolveBranchTarget } from "./target";
 import { githubHostEnv, parseGhAccounts } from "./account";
 import { repoArgs } from "./pulls";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 
 const gh = (repo: string) => ({ host: "github.com", repo });
 
@@ -37,8 +39,8 @@ test("gh・git に渡す環境変数: github.com は GH_TOKEN だけ、Enterpris
 });
 
 test("gh の --repo: github.com は「持ち主/名前」、Enterprise は「ホスト/持ち主/名前」。連携先がなければ渡さない", () => {
-  assert.deepEqual(repoArgs({ host: "github.com", repo: "o/r", headOwner: "o" }), ["--repo", "o/r"]);
-  assert.deepEqual(repoArgs({ host: "ghe.example.com", repo: "o/r", headOwner: "o" }), ["--repo", "ghe.example.com/o/r"]);
+  assert.deepEqual(repoArgs({ host: "github.com", repo: "o/r" }), ["--repo", "o/r"]);
+  assert.deepEqual(repoArgs({ host: "ghe.example.com", repo: "o/r" }), ["--repo", "ghe.example.com/o/r"]);
   assert.deepEqual(repoArgs(null), []);
 });
 
@@ -72,17 +74,44 @@ test("自動で選ぶ連携先: gh repo set-default → upstream → origin → 
   assert.equal(autoGitHubRemote([], null), null);
 });
 
-test("連携先: 選んだ remote（もうなければ自動）。head の持ち主は手元のブランチをプッシュする origin の持ち主", () => {
+test("連携先: 選んだ remote（もうなければ自動）", () => {
   const remotes = [remote("origin", "me/r"), remote("upstream", "org/r")];
-  // fork: 元のリポジトリに、自分の fork のブランチから PR を出す
-  assert.deepEqual(pickGitHubTarget(remotes, null, null), { host: "github.com", repo: "org/r", headOwner: "me" });
-  assert.deepEqual(pickGitHubTarget(remotes, null, "origin"), { host: "github.com", repo: "me/r", headOwner: "me" });
-  assert.deepEqual(pickGitHubTarget(remotes, null, "gone"), { host: "github.com", repo: "org/r", headOwner: "me" });
-  // origin がなければ、連携先の持ち主
-  assert.deepEqual(pickGitHubTarget([remote("upstream", "org/r")], null, null), { host: "github.com", repo: "org/r", headOwner: "org" });
+  assert.deepEqual(pickGitHubTarget(remotes, null, null), { host: "github.com", repo: "org/r" });
+  assert.deepEqual(pickGitHubTarget(remotes, null, "origin"), { host: "github.com", repo: "me/r" });
+  assert.deepEqual(pickGitHubTarget(remotes, null, "gone"), { host: "github.com", repo: "org/r" });
+  assert.deepEqual(pickGitHubTarget([remote("upstream", "org/r")], null, null), { host: "github.com", repo: "org/r" });
   // ホストは連携先の remote のもの
-  assert.deepEqual(pickGitHubTarget([remote("origin", "team/app", "ghe.example.com")], null, null), { host: "ghe.example.com", repo: "team/app", headOwner: "team" });
+  assert.deepEqual(pickGitHubTarget([remote("origin", "team/app", "ghe.example.com")], null, null), { host: "ghe.example.com", repo: "team/app" });
   assert.equal(pickGitHubTarget([], null, null), null);
+});
+
+test("プッシュ先の持ち主: プッシュする側の URL から読む。持ち主の違うプッシュ先が 2 つ以上あるリモートと、GitHub でないものは入れない", () => {
+  const out = [
+    "origin\thttps://github.com/org/r.git (fetch) [blob:none]",
+    "origin\tgit@github.com:me/r.git (push)",
+    "two\thttps://github.com/org/r.git (fetch)",
+    "two\thttps://github.com/org/r.git (push)",
+    "two\thttps://github.com/me/r.git (push)",
+    "two\thttps://github.com/org/r.git (push)",
+    "mirror\thttps://github.com/Org/r.git (push)",
+    "mirror\thttps://github.com/org/copy.git (push)",
+    "mirror\thttps://gitlab.com/x/r.git (push)",
+    "local\thttps://github.com/org/r.git (fetch)",
+    "local\t/Volumes/disk/r.git (push)",
+  ].join("\n");
+  assert.deepEqual([...parsePushOwners(out)], [["origin", "me"], ["mirror", "org"]]);
+});
+
+test("ブランチの連携先: 持ち主はプッシュ先で決め、決められなければ連携先の持ち主とみなさない。連携先がなければ null、Git が失敗したら投げる", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  assert.equal(await resolveBranchTarget(dir, null, "main"), null);
+  git("remote", "add", "origin", "https://github.com/org/r.git");
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), headOwner: "org" });
+  git("config", "remote.origin.pushurl", "git@github.com:me/r.git");
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), headOwner: "me" });
+  git("config", "remote.origin.pushurl", "/Volumes/disk/r.git");
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), headOwner: null });
+  await assert.rejects(readHeadOwners(tempDir(), ["main"]));
 });
 
 test("gh のアカウント: gh auth status --json hosts のそのホストの分（既定は github.com。有効なもの・使えるか）。読めなければ空", () => {

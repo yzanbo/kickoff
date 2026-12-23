@@ -1,4 +1,5 @@
 // ブランチの操作（branches.ts・forcePush.ts）とコミットの操作（commitActions.ts）が共に使う部品: 名前・追いかけ先の確かめ・途中の操作の確かめ・衝突で止まる操作の動かし方
+import { remoteOfRef } from "@shared/foundation/tracking";
 import type { GitBranchAction, GitLostCommits } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git, type Git } from "@/foundation/core/workplace/git";
@@ -35,8 +36,7 @@ export async function upstreamName(repo: string, branch: string): Promise<string
 
 /** "origin/feature/x" をリモートと、その中のブランチ名に分ける（リモートの一覧から長いものを先に当てる） */
 export async function splitRemoteBranch(repo: string, remoteBranch: string): Promise<{ remote: string; branch: string }> {
-  const remotes = await listRemotes(repo);
-  const remote = remotes.sort((a, b) => b.length - a.length).find((r) => remoteBranch.startsWith(`${r}/`));
+  const remote = remoteOfRef(remoteBranch, await listRemotes(repo));
   if (!remote) throw new Invalid(`リモートのブランチではありません: ${remoteBranch}`);
   return { remote, branch: remoteBranch.slice(remote.length + 1) };
 }

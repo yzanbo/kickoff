@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { finishedText, lossText, plannedText, remoteAnswerText, type FinishOutcome } from "./report";
 
-const base: FinishOutcome = { branch: "feat-x", changes: 0, merged: null, unmerged: 0, trashId: null, folderInTrash: false, docker: "none", remote: null, chats: 0, handover_failed: 0 };
+const base: FinishOutcome = { branch: "feat-x", branchKept: false, changes: 0, merged: null, unmerged: 0, trashId: null, folderInTrash: false, docker: "none", remote: null, chats: 0, handover_failed: 0 };
 
 test("lossText: 取り込んでいないコミットとコミットしていない変更（GitHub でマージ済みならコミットは数えない）", () => {
   assert.equal(lossText({ ...base, unmerged: 2, changes: 3 }), "取り込んでいないコミット 2 個・変更 3 ファイル");
@@ -43,6 +43,7 @@ test("finishedText: フォルダごとゴミ箱に入れたら、失うものが
 
 test("remoteAnswerText: 消さなかったときは、触っていないことと理由を書く。消すときは、消さない追いかけ先だけを添える", () => {
   assert.equal(remoteAnswerText({ kind: "not_asked" }), "GitHub 側のブランチには触っていません。");
+  assert.equal(remoteAnswerText({ kind: "branch_kept" }), "GitHub 側のブランチには触っていません（手元のブランチを消せなかったため）。");
   assert.equal(remoteAnswerText({ kind: "checked", verdict: { kind: "none" }, crossed: null }), "GitHub 側のブランチには触っていません（リモートが GitHub のものと分からないので、確かめられませんでした）。");
   assert.equal(remoteAnswerText({ kind: "checked", verdict: { kind: "not_merged" }, crossed: null }), "GitHub 側のブランチには触っていません（PR がマージされていないので、消せません）。");
   const deletable = { kind: "deletable", tip: "a", pr: 3 } as const;

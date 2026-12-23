@@ -5,7 +5,7 @@ import type { BranchTrashDetails } from "@shared/trash/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
-import { shaOf } from "@/foundation/core/workplace/reads";
+import { branchHeadOf, shaOf } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { dropTrashRefs, saveBranchRef, type GitApi } from "@/features/git/core/index";
 import type { WorktreeEvents } from "./events";
@@ -52,6 +52,9 @@ export async function deleteSavedBranch(repo: string, branch: string, saved: { t
   }
 }
 
+/** ブランチがまだあるか（読めなければ null）。消すのに失敗したあと、控えがまだ要るかを決める: ほかが先に消していれば、コミットを指すのは控えだけになる */
+export const branchRemains = (repo: string, branch: string): Promise<boolean | null> => branchHeadOf(repo, branch).then((head) => head !== null, () => null);
+
 type BranchTrashBin = Pick<TrashApi, "addRecord" | "items">;
 
 /** ブランチだけの件をゴミ箱に作り、先を控えに入れる（控えに入れられなければ、件も残さない）。件の ID を返す */
@@ -81,7 +84,7 @@ export interface BranchRemoveDeps {
 
 /**
  * ワークツリーのないブランチを消す（ゴミ箱の件の ID を返す）。seenTip = 確かめたときの先（違っていれば断る）。取り出している作業場所があれば断る（フォルダのない記録も。先に記録を片付ける）。
- * 消せずに残ったら控えも残さない。BranchGoneError のときだけは、ブランチがもうないので件と控えを残す
+ * 消せずに残ったら控えも残さない。ほかが先に消していたら、消えたものとして件と控えを残す（BranchGoneError のときと、残っているか読めないときも、投げるが残す）
  */
 export async function removeBranch(deps: BranchRemoveDeps, project: Project, branch: string, seenTip: string | null, byChatId: number | null): Promise<string> {
   const repo = project.repo_path;
@@ -100,8 +103,9 @@ export async function removeBranch(deps: BranchRemoveDeps, project: Project, bra
     try {
       await deleteSavedBranch(repo, branch, { trashId, tip });
     } catch (e) {
-      if (!(e instanceof BranchGoneError)) await dropBranchItem(deps.trashBin, repo, trashId);
-      throw e;
+      const remains = e instanceof BranchGoneError ? null : await branchRemains(repo, branch);
+      if (remains) await dropBranchItem(deps.trashBin, repo, trashId);
+      if (remains !== false) throw e;
     }
     return trashId;
   });

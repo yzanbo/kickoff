@@ -14,10 +14,10 @@ import type { RunningTerminalsPort, WorkplaceMoveApi } from "@/features/workplac
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { dropWorktreeRecord, missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
-import { gitCommonDir, hasRef } from "@/foundation/core/workplace/reads";
+import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { GitApi } from "@/features/git/core/index";
-import { BranchGoneError, deleteSavedBranch, dropBranchItem, saveBranchItem } from "./branchRemove";
+import { BranchGoneError, branchRemains, deleteSavedBranch, dropBranchItem, saveBranchItem } from "./branchRemove";
 import { folderKey, remoteBranchKey, type WorktreeCleanups } from "./cleanup";
 import { cleanupSteps, type CleanupStepDeps } from "./cleanupSteps";
 import { discardWorktree } from "./discard";
@@ -118,9 +118,9 @@ export class WorktreeRemover {
     return this.deps.cleanups.busy(folderKey(folder));
   }
 
-  /** 重なりを見る鍵（フォルダと、一緒に消す GitHub 側のブランチ） */
-  private async keysOf(project: Project, folder: string, remote: RemoteDeleteRequest | null): Promise<string[]> {
-    return [folderKey(folder), ...(remote ? [remoteBranchKey(await gitCommonDir(project.repo_path), remote.target)] : [])];
+  /** 重なりを見る鍵: 一緒に消す GitHub 側のブランチ */
+  private async remoteKeyOf(project: Project, remote: RemoteDeleteRequest): Promise<string> {
+    return remoteBranchKey(await gitCommonDir(project.repo_path), remote.target);
   }
 
   /** 消す前の確かめ（プロジェクトの頼みの包みの中で） */
@@ -136,14 +136,24 @@ export class WorktreeRemover {
    * 消えたあとの失敗は投げず、残りの手順を進めて warning で返す
    */
   async remove(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
-    const release = this.deps.cleanups.claim(await this.keysOf(project, folder, opts.remote), { kind: "worktree", name: path.basename(folder) });
+    const subject = { kind: "worktree", name: path.basename(folder) } as const;
+    // フォルダは、待ちを挟まずに覚える（呼ぶ側が進めてよいかを見たあと、覚えるまでに終了へ入ると、待つ仕事に数えられずに途中で切れる）
+    const releases = [this.deps.cleanups.claim([folderKey(folder)], subject)];
+    try {
+      if (opts.remote) releases.push(this.deps.cleanups.claim([await this.remoteKeyOf(project, opts.remote)], subject));
+      return await this.removeClaimed(project, folder, opts);
+    } finally {
+      for (const release of releases) release();
+    }
+  }
+
+  private async removeClaimed(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
     // 消している間は PR の知らせを「片付け中」にする（どの画面・端末にも。消せたら知らせは changed で消え、消せなければ戻る）
     const removing = (on: boolean) => this.deps.events.removing({ project_id: project.id, path: folder, removing: on });
     removing(true);
     try {
       return await this.deps.workplace.projectScopes.run(project, () => this.removeAs(project, folder, opts));
     } finally {
-      release();
       removing(false);
     }
   }
@@ -208,12 +218,14 @@ export class WorktreeRemover {
       for (const chat of moved) await this.deps.moveWorkplace(chat.id, { worktreePath: null, reason: "worktree_finished", backedUp: loseChanges, finishedBranch: facts.branch }).catch((e: unknown) => void failedMoves.push({ chatId: chat.id, reason: errorMessage(e) }));
       for (const place of places) store.chats.clearWorktree(place.projectId, place.path, facts.branch);
     };
-    const cleanupKeys = await this.keysOf(project, folder, remote);
+    const cleanupKeys = [folderKey(folder), ...(remote ? [await this.remoteKeyOf(project, remote)] : [])];
     // 消すと、ブランチの先と追いかけ先の設定も読めなくなる
     if (facts.branch !== null) await events.beforeRemove({ project, branch: facts.branch, chat_ids: moved.map((c) => c.id) });
     let trashId: string | null = null;
     // ブランチが消えたあとの失敗。片付けは最後まで進め、結果に入れて知らせる
     let branchGone: BranchGoneError | null = null;
+    // 記録は外せたが、ブランチが残った理由
+    let branchKept: string | null = null;
     let copyTrashId: string | null = null;
     if (facts.folder !== "present") {
       // フォルダがすでにない・別のものに替わった: git のその 1 件の記録だけを消す（コミットだけ控えの参照に入れる。いまあるフォルダには触らない）
@@ -235,15 +247,15 @@ export class WorktreeRemover {
         if (e instanceof BranchGoneError) branchGone = e;
         else {
           const left = await remains();
+          const branchLeft = facts.branch !== null && (await branchRemains(repo, facts.branch));
           // 控えが要らないのは、コミットを指すもの（ブランチか、外れたワークツリーの記録）が残っているときだけ。読めなければ残っていないとみなし、控えを残す
-          const pointed = facts.branch === null ? left === true : left !== null && (await hasRef(repo, `refs/heads/${facts.branch}`));
-          if (pointed && trashId) await dropBranchItem(trashBin, repo, trashId);
-          // 記録もブランチも、ほか（git worktree prune と git branch -D）が先に消していたなら、消えたものとして続ける
-          if (left !== false || !deletesBranch || pointed) {
-            // 記録は外せてブランチだけ消せなかったなら、チャットは本体へ戻す
-            if (left === false) await clearChats();
-            throw e;
+          if (trashId && (facts.branch === null ? left : branchLeft) === true) {
+            await dropBranchItem(trashBin, repo, trashId);
+            trashId = null;
           }
+          if (left !== false) throw e;
+          // 記録が外れていれば、ワークツリーはもう片付いている（ほかの git worktree prune と git branch -D が先に消したときも）。ブランチだけが残ったなら、残りの手順を進めて知らせる
+          if (deletesBranch && branchLeft !== false) branchKept = `ブランチ「${facts.branch}」を消せませんでした（${errorMessage(e)}）`;
         }
       }
     } else {
@@ -255,7 +267,9 @@ export class WorktreeRemover {
       if (awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
     }
     // ここから先の失敗を投げると「消せませんでした」と伝わり、残りの手順も飛ぶ。1 つずつ試し、できなかったことは結果に添える
-    const troubles: string[] = branchGone ? [branchGone.message] : [];
+    const troubles: string[] = [branchGone?.message, branchKept].filter((text) => typeof text === "string");
+    // 手元のブランチが残ったなら、GitHub 側にも触らない
+    const remoteToo = branchKept === null ? remote : null;
     const attempt = async <T>(what: string, run: () => T | Promise<T>): Promise<T | null> => {
       try {
         return await run();
@@ -275,9 +289,9 @@ export class WorktreeRemover {
     await attempt("DB の接続の片付け", () => events.removed({ project_id: project.id, path: folder, branch: facts.branch, drop_db_connections: opts.dropDbConnections }));
     // そのワークツリーの PR の知らせ・印を消す（GitHub には聞き直さない。github が受ける）
     await attempt("PR の知らせの更新", () => events.changed());
-    const steps = cleanupSteps(this.deps, { composeNames: opts.downVolumes ? composeNames : [], removeRemote: remote && (() => this.deps.remoteBranches.remove(project, remote)), pullDir: opts.pullMain ? repo : null, copyTrashId });
+    const steps = cleanupSteps(this.deps, { composeNames: opts.downVolumes ? composeNames : [], removeRemote: remoteToo && (() => this.deps.remoteBranches.remove(project, remoteToo)), pullDir: opts.pullMain ? repo : null, copyTrashId });
     const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, keys: cleanupKeys, steps });
-    const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: facts.folder === "present", docker, remote: remote && `${remote.target.remote}/${remote.target.branch}`, chats: moved.length, handover_failed: failedMoves.length };
+    const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: branchKept === null ? facts.unmerged : 0, branchKept: branchKept !== null, trashId, folderInTrash: facts.folder === "present", docker, remote: remoteToo && `${remoteToo.target.remote}/${remoteToo.target.branch}`, chats: moved.length, handover_failed: failedMoves.length };
     return { worktrees: worktrees ?? list.filter((w) => w !== target), outcome, text: finishedText(outcome), cleanupId, failedMoves, warning: troubles.length > 0 ? troubles.join("\n") : null };
   }
 }

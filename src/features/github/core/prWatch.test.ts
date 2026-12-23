@@ -1,6 +1,9 @@
 // ワークツリーの PR の知らせの組み立て（純粋な関数）と、見張るプロジェクトの選び方
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { testStore } from "@/app/core/testing/testStore";
 import { afterTest } from "@/foundation/core/testing/afterTest";
 import { manualClock } from "@/foundation/core/testing/manualClock";
@@ -39,6 +42,9 @@ test("知らせ: ブランチごとのいちばん新しい PR がマージ済�
   // 置くリモートの持ち主は、ブランチごとに違うことがある
   const mixed = noticesFor(7, worktrees, prs, { dismissed: new Set(), headOwnerOf: (branch) => (branch === "feat/d" ? "someone" : "me") });
   assert.deepEqual(mixed.map((n) => n.branch), ["feat/a", "feat/c", "feat/d"]);
+  // 持ち主を決められないブランチは、だれの PR か分からないので知らせない
+  const unknown = noticesFor(7, worktrees, prs, { dismissed: new Set(), headOwnerOf: (branch) => (branch === "feat/a" ? undefined : "me") });
+  assert.deepEqual(unknown.map((n) => n.branch), ["feat/c"]);
   assert.deepEqual(noticesFor(7, worktrees, [], { dismissed: new Set(), headOwnerOf: () => "me" }), []);
 });
 
@@ -62,4 +68,37 @@ test("見張るプロジェクト: しまったものと見えないプロジェ
   });
   await watch.checkAll();
   assert.deepEqual(asked, ["/repo/p"]);
+});
+
+test("持ち主: fork に置くブランチの PR を、ワークツリーを消したあとの作り直しでも同じ持ち主で見る。持ち主を読めなければ、前の知らせと、確認を閉じた覚えを残す", async () => {
+  const store = testStore();
+  afterTest(() => store.close());
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  git("remote", "add", "origin", "https://github.com/me/r.git");
+  git("remote", "add", "upstream", "https://github.com/org/r.git");
+  for (const name of ["feat/a", "feat/b"]) git("branch", name);
+  const project = store.projects.create({ name: "p", repo_path: dir, provider: "claude" });
+  let worktrees = [worktree("feat/a"), worktree("feat/b")];
+  let asked = 0;
+  const watch = new WorktreePrWatch({
+    store,
+    publish: () => {},
+    clock: manualClock(),
+    isGitRepo: async () => true,
+    resolveTarget: async () => ({ host: "github.com", repo: "org/r" }),
+    listWorktrees: async () => worktrees,
+    listPullRequests: async () => (asked++, [pr(1, "feat/a", "MERGED"), pr(2, "feat/b", "MERGED"), pr(3, "feat/b", "OPEN", "org")]),
+  });
+  const shown = () => watch.list().map((n) => [n.branch, n.pr.number, n.dismissed]);
+  await watch.checkAll();
+  watch.dismiss(project.id, 2);
+  assert.deepEqual(shown(), [["feat/a", 1, false], ["feat/b", 2, true]]);
+  worktrees = [worktree("feat/b")];
+  await watch.recomputeAll();
+  assert.deepEqual([shown(), asked], [[["feat/b", 2, true]], 1]);
+  // Git が読めなくなった
+  fs.renameSync(path.join(dir, ".git"), path.join(dir, "git-away"));
+  await watch.checkAll();
+  assert.deepEqual(shown(), [["feat/b", 2, true]]);
+  assert.ok(store.prNotices.dismissed(project.id).has(2));
 });

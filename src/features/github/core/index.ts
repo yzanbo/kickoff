@@ -12,13 +12,13 @@ import type { GitApi } from "@/features/git/core/index";
 import type { NotificationsApi } from "@/features/notifications/core/index";
 import type { PaletteApi } from "@/features/palette/core/index";
 import { CiService } from "./ci";
-import { mergedPullRequestOf, type MergedPullRequest } from "./pulls";
+import { askMergedPullRequest, type MergedPullRequest } from "./pulls";
 import { runAsGitHubAccount } from "./account";
 import { ghApi } from "./ghApi";
 import { createRemoteBranchCheck } from "./remoteBranchCheck";
 import { lookupGitHubItems } from "./itemLookup";
 import { githubEnvForGit, listGitHubAccounts } from "./gh";
-import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveBranchTarget, resolveGitHubTarget } from "./target";
+import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
 import { WorktreePrWatch } from "./prWatch";
 import { PrNoticeCleanup } from "./prCleanup";
 import { GitHubService } from "./service";
@@ -48,12 +48,6 @@ export interface GitHubEnv {
   mergedPr?: (project: Project, branch: string) => Promise<MergedPullRequest | null>;
   /** GitHub 側のブランチを消してよいかの材料（テストは偽物。省けば GitHub に聞く） */
   remoteBranch?: RemoteBranchPort["check"];
-}
-
-/** ブランチのマージ済みの PR を gh に聞く（GitHub の remote がない・聞けなければ null） */
-async function askMergedPr(project: Project, branch: string): Promise<MergedPullRequest | null> {
-  const target = await resolveBranchTarget(project.repo_path, project.github_remote, branch).catch(() => null);
-  return target ? mergedPullRequestOf(project.repo_path, target, branch).catch(() => null) : null;
 }
 
 export { createGitHubStores } from "./db/stores";
@@ -128,7 +122,7 @@ export function createGitHub(
   // スマホで選んだ片付け（コアが進め、結果はこの Mac の通知とスマホのプッシュで知らせる）
   const cleanup = new PrNoticeCleanup({ store, prWatch, worktrees: deps.worktrees, chat: deps.chat, announce: (notice) => deps.notifications.announce(notice) });
   // ワークツリーの後始末の「取り込み済みか」に、マージ済みの PR を足す（PR の最後のコミットが手元の先と同じか祖先なら取り込み済み）
-  deps.worktrees.mergeChecks.register({ mergedPull: env.mergedPr ?? askMergedPr });
+  deps.worktrees.mergeChecks.register({ mergedPull: env.mergedPr ?? askMergedPullRequest });
   // GitHub 側のブランチを消してよいかの材料（連携先・リモートの一覧は GitHub の画面と同じもの）
   const resolveTarget = env.service.resolveTarget ?? resolveGitHubTarget;
   const askRemoteBranch = createRemoteBranchCheck({

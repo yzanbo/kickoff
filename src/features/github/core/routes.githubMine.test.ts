@@ -27,7 +27,7 @@ function withProjects() {
   const make = (name: string, repo: string | null, account: string | null = null) => {
     const p = store.projects.create({ name, repo_path: `/repo/${name}`, provider: "claude" });
     if (account) store.projects.update(p.id, { github_account: account });
-    ghFake.targets[p.repo_path] = repo ? { host: "github.com", repo, headOwner: "o" } : null;
+    ghFake.targets[p.repo_path] = repo ? { host: "github.com", repo } : null;
     return p;
   };
   const a = make("a", "o/a");
@@ -37,7 +37,7 @@ function withProjects() {
   const archived = make("archived", "o/x");
   store.projects.update(archived.id, { archived_at: "2026-01-01T00:00:00.000Z" });
   const common = store.projects.create({ name: "共通", repo_path: "/repo/common", provider: "claude", kind: "common" });
-  ghFake.targets[common.repo_path] = { host: "github.com", repo: "o/common", headOwner: "o" };
+  ghFake.targets[common.repo_path] = { host: "github.com", repo: "o/common" };
   return { ...ctx, ids: [ctx.project.id, a.id, b.id, none.id, same.id, archived.id, common.id, 9999], a, b };
 }
 

@@ -1,7 +1,7 @@
 // 作業場所の共通の読み取り（参照・ブランチ・remote・退避・変更の数・追跡と無視）。手元だけの git で読む（remote には触らない）
 import os from "node:os";
 import { parseRemoteUrl } from "@shared/foundation/codeHost";
-import type { Tracking } from "@shared/foundation/tracking";
+import { remoteOfRef, type Tracking } from "@shared/foundation/tracking";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
 
@@ -67,8 +67,7 @@ export function isAncestor(repo: string, ancestor: string, of: string): Promise<
 export async function upstreamOf(repo: string, branch: string): Promise<{ remote: string; branch: string } | null> {
   const upstream = (await git(repo).maybe(["rev-parse", "--abbrev-ref", `${branch}@{upstream}`])).trim();
   if (!upstream) return null;
-  const remotes = await listRemotes(repo).catch((): string[] => []);
-  const remote = remotes.sort((a, b) => b.length - a.length).find((r) => upstream.startsWith(`${r}/`));
+  const remote = remoteOfRef(upstream, await listRemotes(repo).catch((): string[] => []));
   return remote ? { remote, branch: upstream.slice(remote.length + 1) } : null;
 }
 

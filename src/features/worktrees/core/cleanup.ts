@@ -6,13 +6,8 @@ import { WORKTREE_CLEANUP_STEP_LABELS, cleanupSubjectOf, cleanupSubjectText, typ
 import type { RemoteBranchTarget } from "@shared/worktrees/remoteBranch";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict } from "@/foundation/core/errors";
+import { LINGERING_SETTLE_MS } from "@/foundation/core/feature";
 import type { WorktreeStores } from "./db/stores";
-
-/**
- * 終わるときに後片付けを待つ上限。メインは後片付けがある間だけ終了の上限を 5 秒から 30 秒に延ばすので、残りの止める手順（いつもの 5 秒）をその中に収める
- * （メインの LINGERING_SHUTDOWN_MS と同じ前提）
- */
-export const CLEANUP_SETTLE_MS = 25_000;
 
 /** 割合 0〜1 を 1% 刻みに間引いて渡す（6 万ファイルを写すとファイルごとに呼ばれ、そのままでは知らせが多すぎる） */
 export function byPercent(report: (ratio: number) => void): (ratio: number) => void {
@@ -106,6 +101,8 @@ export class WorktreeCleanups {
   private readonly claims = new Set<Claim>();
   /** 打ち切って表に残した後片付け（そのあと済んだ手順は表から外す） */
   private readonly recorded = new Set<string>();
+  /** 終わるときの待ちを打ち切った（このあと始まる後片付けは、済む前にプロセスが終わる） */
+  private cutOff = false;
 
   constructor(private readonly deps: WorktreeCleanupDeps) {}
 
@@ -160,6 +157,7 @@ export class WorktreeCleanups {
       this.deps.finished();
     });
     this.jobs.set(info.id, { ...job, promise });
+    if (this.cutOff) this.leave(job);
     return info.id;
   }
 
@@ -193,6 +191,12 @@ export class WorktreeCleanups {
     return errors;
   }
 
+  /** 打ち切った後片付けとして表に残す（このあと済んだ手順は、済むたびに表から外す） */
+  private leave(job: Job): void {
+    this.recorded.add(job.info.id);
+    this.record(job);
+  }
+
   /** 済ませられなかった手順を表に残す（外付けから写す手順は次の起動で続きを写すので入れない。残りがなければ表から外す） */
   private record(job: Job): void {
     const steps = job.info.steps.filter((s) => !job.done.has(s) && s !== "trash_copy");
@@ -203,9 +207,9 @@ export class WorktreeCleanups {
   /**
    * 途中のもの（すぐ済ませる手順と、裏の後片付け）が終わるのを limitMs まで待つ（コアが終わる前）。待ち切れなければ、済ませられなかった手順を表に残して false。
    * すぐ済ませる手順の途中で終わると、フォルダは消えたのに、チャットがそこを指したまま残る
-   * （打ち切ったあとも手順は止めずに進め、プロセスが終わるまでに済んだ手順は表から外す）
+   * （打ち切ったあとも手順は止めずに進め、プロセスが終わるまでに済んだ手順は表から外す。すぐ済ませる手順の途中だったものが、そのあとで始めた後片付けも表に残す）
    */
-  async settle(limitMs = CLEANUP_SETTLE_MS): Promise<boolean> {
+  async settle(limitMs = LINGERING_SETTLE_MS): Promise<boolean> {
     if (this.count() === 0) return true;
     const stop = new AbortController();
     // 待つ間に、画面などから始まったもの・すぐ済ませる手順に続く後片付けも待つ
@@ -219,10 +223,8 @@ export class WorktreeCleanups {
     ]);
     stop.abort();
     if (finished) return true;
-    for (const job of this.jobs.values()) {
-      this.recorded.add(job.info.id);
-      this.record(job);
-    }
+    this.cutOff = true;
+    for (const job of this.jobs.values()) this.leave(job);
     return false;
   }
 }

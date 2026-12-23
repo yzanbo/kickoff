@@ -17,6 +17,8 @@ export class WorktreeUsers {
   /**
    * そのワークツリーの中にある、チャットの作業場所。同じリポジトリの中の別のフォルダを本体にしているプロジェクトも、同じワークツリーの中で作業していることがある
    * （ブランチが同じなら使い回す）ので、本体のフォルダがどれかの作業場所の中にあるプロジェクトをすべて見る。
+   * ただし、このワークツリーの中を本体にしているプロジェクトのものは除く: ふつうは消すのを断る（projectIn）ので見なくてよく、断らないのは別のものに替わったときだけで、
+   * そのプロジェクトのチャット（替わったあとのフォルダの中に作ったワークツリーなど）は、外す記録とは関係がない。
    * プロジェクトのフォルダからパスを組み立てて比べない: git は登録と違う綴り（大文字・小文字、濁点の持ち方）を返すので、作業場所と文字が合わない
    */
   placesIn(worktree: GitWorktree, list: GitWorktree[]): ChatPlace[] {
@@ -24,7 +26,8 @@ export class WorktreeUsers {
     const { chats, projects } = this.deps.store;
     return chats.worktreePlaces().filter((place) => {
       const project = holderOf(place.path) === worktree.root ? projects.get(place.projectId) : undefined;
-      return project !== undefined && holderOf(project.repo_path) !== null;
+      const home = project ? holderOf(project.repo_path) : null;
+      return home !== null && home !== worktree.root;
     });
   }
 

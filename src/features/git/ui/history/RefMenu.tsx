@@ -9,6 +9,7 @@ import { branchMenuItems } from "./branchMenuItems";
 import type { RefTarget } from "./refTarget";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { isDiverged } from "./forcePushModel";
+import { remoteNameIn } from "./refBadges";
 
 const Separator = () => <div className="menu-separator" role="separator" />;
 
@@ -97,7 +98,7 @@ function BranchItems({ name, refs, actions }: { name: string; refs: GitRefs | un
   // ほかの作業場所（ワークツリー・本体）で取り出しているブランチは、ここではチェックアウト・削除できない
   const elsewhere = !isCurrent && branch?.worktree ? `「${branch.worktree}」で取り出しています` : undefined;
   const upstream = branch?.upstream ?? null;
-  const remoteOfUpstream = upstream ? upstream.slice(0, upstream.indexOf("/")) : (actions.publishRemote ?? "リモート");
+  const remoteOfUpstream = upstream ? remoteNameIn(upstream, refs) : (actions.publishRemote ?? "リモート");
   const noUpstream = upstream ? undefined : "追いかけているリモートのブランチがありません（「追跡」で選べます）";
   const cannotFf = noUpstream ?? (branch && branch.behind === 0 ? "遅れていません" : branch && branch.ahead > 0 ? "分かれているので早送りできません（プルでマージしてください）" : undefined);
   const remoteBranches = refs?.remotes.flatMap((r) => r.branches.map((b) => b.name)) ?? [];
@@ -165,7 +166,7 @@ function BranchItems({ name, refs, actions }: { name: string; refs: GitRefs | un
 }
 
 function RemoteItems({ name, refs, actions }: { name: string; refs: GitRefs | undefined; actions: BranchActions }) {
-  const remote = refs?.remotes.find((r) => name.startsWith(`${r.name}/`))?.name ?? name.slice(0, name.indexOf("/"));
+  const remote = remoteNameIn(name, refs);
   return (
     <>
       <MenuItem onSelect={() => void actions.checkoutRemote(name, remote)}>チェックアウト…</MenuItem>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitRefs } from "@shared/git/types";
-import { refBadgesOf } from "./refBadges";
+import { refBadgesOf, remoteNameIn } from "./refBadges";
 
 const known: GitRefs = {
   branches: [
@@ -31,6 +31,12 @@ test("refBadgesOf: 手元のブランチは、同じコミットの追いかけ�
     refBadgesOf(["dev", "upstream/develop"], known)[0].remotes.map((r) => r.branch),
     ["upstream/develop"],
   );
+});
+
+test("リモートの名前: 名前に「/」が入るリモートは、一覧の長いものから当てる（チップをまとめるときも同じ）。一覧になければ「/」の前", () => {
+  const slashed: GitRefs = { ...known, remotes: [{ name: "team", github: true, branches: [] }, { name: "team/x", github: false, branches: [{ name: "team/x/feature/x", hash: "a" }] }] };
+  assert.deepEqual(["team/x/main", "team/main", "gone/main"].map((name) => remoteNameIn(name, slashed)), ["team/x", "team", "gone"]);
+  assert.deepEqual(refBadgesOf(["feature/x", "team/x/feature/x"], slashed).map((b) => b.remotes), [[{ name: "team/x", branch: "team/x/feature/x", github: false }]]);
 });
 
 test("refBadgesOf: 手元のブランチがないリモートのブランチは、それだけでチップにする。HEAD そのものはチップにしない", () => {

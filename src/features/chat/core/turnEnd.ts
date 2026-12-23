@@ -3,6 +3,9 @@
 // - 最後まで終わった作業でだけ行う予約（when: completed = 作業場所の移動）があれば、段階 settling（作業中のまま）でそこまでを行い、済んだら settled で続ける
 // - そのほか（when: any）は、作業していないに戻ってから行う。wait を返したものは、どれかのチャットが作業していないに戻るたびにもう一度試す
 import type { WorkplaceMoveReservation } from "@shared/chat/chatLive";
+import type { Clock } from "@/foundation/core/clock";
+import { Conflict } from "@/foundation/core/errors";
+import { LINGERING_SETTLE_MS } from "@/foundation/core/feature";
 import type { Log } from "@/foundation/core/kernel";
 import type { ChatRuns } from "@/features/chat/core/run/chatRuns";
 import type { RunEvent } from "@/features/chat/core/run/machine/types";
@@ -24,8 +27,9 @@ export interface TurnEndTask {
   /** 作業が終わったら、行う前に送信待ちを止める */
   pauseQueue: boolean;
   /** 行う（wait = まだ行えない。ほかのチャットが作業していないに戻ったらもう一度）。done = 先に行った同じチャットの予約の種類・
-   * current = いまも行ってよいか（予約し直した・取り消した・終了に入ったなら false。待ちを挟んだあと、戻せないことをする前に見る。false を受けたら行わずに返す） */
-  run(ctx: { done: readonly TurnEndKind[]; current(): boolean }): Promise<"done" | "wait">;
+   * current = いまも行ってよいか（予約し直した・取り消した・終了に入ったなら false。待ちを挟んだあと、戻せないことをする前に見る。false を受けたら行わずに返す）・
+   * commit = current と同じ答えを返し、よければ、このあとの取り消しを断る（取り消せる予約が、戻せないことをする直前に呼ぶ。呼ばないと、取り消したと答えたのに行ってしまう） */
+  run(ctx: { done: readonly TurnEndKind[]; current(): boolean; commit(): boolean }): Promise<"done" | "wait">;
   /** 行わなかったときのお知らせ（when が合わなかった） */
   skipped?(): string;
   /** 利用者が取り消したことを AI に伝える文 */
@@ -42,6 +46,7 @@ export interface TurnEndDeps {
   chatExists(chatId: number): boolean;
   /** チャットに残すお知らせ */
   notice(chatId: number, message: string): void;
+  clock: Pick<Clock, "sleep">;
   log?: Pick<Log, "warn">;
 }
 
@@ -51,6 +56,10 @@ export class TurnEndTasks {
   private readonly tasks = new Map<number, TurnEndTask[]>();
   /** 行っている途中のチャット（同じチャットの予約を並べて行わない） */
   private readonly running = new Set<number>();
+  /** 行っている途中の予約と、その済んだあとの続き（終わるときに待つ） */
+  private readonly working = new Set<Promise<void>>();
+  /** もう戻せないところまで進めた予約（取り消せない） */
+  private readonly committed = new WeakSet<TurnEndTask>();
   /** 段階 settling で、待つ予約が済むのを待っているチャット */
   private readonly settling = new Set<number>();
   /** 済んだ予約の種類（作業の終わりごと。あとの予約が先に何をしたかを見る） */
@@ -69,10 +78,11 @@ export class TurnEndTasks {
     if (!this.deps.runs.peek(chatId)?.busy) this.retry();
   }
 
-  /** 取り消す（取り消した予約。なければ null） */
+  /** 取り消す（取り消した予約。なければ null。もう戻せないところまで進めていれば 409） */
   cancel(chatId: number, kind: TurnEndKind): TurnEndTask | null {
     const list = this.tasks.get(chatId) ?? [];
     const task = list.find((t) => t.kind === kind) ?? null;
+    if (task && this.committed.has(task)) throw new Conflict("もう始めているので、取り消せません（済むまで待ってください）");
     if (task) this.remove(chatId, task);
     return task;
   }
@@ -100,7 +110,7 @@ export class TurnEndTasks {
   /** 段階 settling（最後まで終わった作業）: 最後まで終わった作業でだけ行う予約までを順に行い、済んだら settled で続ける */
   settle(chatId: number) {
     this.settling.add(chatId);
-    void this.runSettling(chatId);
+    this.track(this.runSettling(chatId));
   }
 
   /** 止めた・失敗した作業: 最後まで終わった作業でだけ行う予約は行わずに消し（notice ならお知らせ）、ほかは作業していないに戻ってから行う */
@@ -129,6 +139,28 @@ export class TurnEndTasks {
     this.stopped = true;
   }
 
+  /** 行っている途中の予約の数（待っているだけのものは数えない） */
+  count(): number {
+    return this.working.size;
+  }
+
+  /** 終了に入り、行っている途中の予約が済む（作業を終えたことにする）まで、上限まで待つ（途中で切れると、移し終えたチャットが作業中のまま残る・移しかけで終わる） */
+  async stopAndWait(limitMs = LINGERING_SETTLE_MS): Promise<void> {
+    this.stop();
+    if (this.count() === 0) return;
+    const over = new AbortController();
+    const all = async () => {
+      while (this.count() > 0) await Promise.allSettled([...this.working]);
+    };
+    await Promise.race([all(), this.deps.clock.sleep(limitMs, over.signal).catch(() => {})]);
+    over.abort();
+  }
+
+  private track(work: Promise<void>) {
+    this.working.add(work);
+    void work.finally(() => this.working.delete(work));
+  }
+
   /** どれかのチャットが作業していないに戻った・ワークツリーの後片付けが済んだ: 待っている予約をもう一度試す（出来事を回し終えてから） */
   retry() {
     if (this.retrying || this.stopped) return;
@@ -136,8 +168,8 @@ export class TurnEndTasks {
     queueMicrotask(() => {
       this.retrying = false;
       for (const chatId of [...this.tasks.keys()]) {
-        if (this.settling.has(chatId)) void this.runSettling(chatId);
-        else if (!this.deps.runs.peek(chatId)?.busy) void this.runRest(chatId);
+        if (this.settling.has(chatId)) this.track(this.runSettling(chatId));
+        else if (!this.deps.runs.peek(chatId)?.busy) this.track(this.runRest(chatId));
       }
     });
   }
@@ -177,13 +209,21 @@ export class TurnEndTasks {
         };
         let result: "done" | "wait" = "done";
         try {
-          result = await task.run({ done: this.done.get(chatId) ?? [], current });
+          const commit = () => {
+            const ok = current();
+            if (ok) this.committed.add(task);
+            return ok;
+          };
+          result = await task.run({ done: this.done.get(chatId) ?? [], current, commit });
         } catch (e) {
           this.deps.log?.warn("作業の終わりの予約が失敗しました", e);
         }
         // 行っている間に置き換わった・取り消されたなら、続けて新しいほうを見る（その間の retry は、行っている途中なので飛ばされている）
         if (!kept()) continue;
-        if (refused || result === "wait") return { all: false, any };
+        if (refused || result === "wait") {
+          this.committed.delete(task);
+          return { all: false, any };
+        }
         this.remove(chatId, task);
         any = true;
         this.done.set(chatId, [...(this.done.get(chatId) ?? []), task.kind]);
