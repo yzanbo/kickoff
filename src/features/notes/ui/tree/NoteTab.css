@@ -25,6 +25,37 @@
     align-items: center;
   }
 
+  /* 行の右の、会議の録音中（点滅する赤い丸）・止めたあとの続き（回る印）の印 */
+
+  .note-row-mark {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+  }
+
+  .note-row-mark[data-kind="live"]::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dot-failed);
+    content: "";
+    animation: pulse-dim 1.4s ease-in-out infinite;
+  }
+
+  .note-row-mark .spinner {
+    width: 10px;
+    height: 10px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .note-row-mark[data-kind="live"]::before,
+    .note-row-mark .spinner {
+      animation: none;
+    }
+  }
+
   /* 欄を縦に並べ、最後の欄（いまのプロジェクト）が下の空いている所まで伸びる（空いている所への右クリック・ドラッグもその欄が受ける） */
 
   .note-sections {

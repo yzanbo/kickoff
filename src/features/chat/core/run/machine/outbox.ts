@@ -53,11 +53,17 @@ export function heldByWorkplace(s: ChatRunState, env: Env): ChatRunState | null 
   return s.gates.workplace ? s : { ...s, gates: { ...s.gates, workplace: true } };
 }
 
-/** 送る準備に入る（始めたので、信頼・片付けで留めた印は外す） */
+/** ノートの準備を待つなら、留めた印（gates.note）を付けた状態を返す（始めてよければ null）。準備が済んだら、殻の recheckNote が見直す */
+function heldByNote(s: ChatRunState, env: Env): ChatRunState | null {
+  if (env.noteWait() === null) return null;
+  return s.gates.note ? s : { ...s, gates: { ...s.gates, note: true } };
+}
+
+/** 送る準備に入る（始めたので、信頼・片付け・ノートの準備で留めた印は外す） */
 const preparing = (s: ChatRunState): ChatRunState => ({
   ...s,
   phase: { kind: "preparing", why: "send", stopRequested: false },
-  gates: s.gates.trust || s.gates.workplace ? { ...s.gates, trust: false, workplace: false } : s.gates,
+  gates: s.gates.trust || s.gates.workplace || s.gates.note ? { ...s.gates, trust: false, workplace: false, note: false } : s.gates,
 });
 
 /**
@@ -129,7 +135,7 @@ export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatR
 /**
  * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
  * 聞いている間・書き直しを待つ間・止めている・先頭の上に線があるときは送らない（列が空なら、すべて送ったあとの線も外す）。
- * プロジェクトの信頼で始められない・作業場所の片付け中のときは、取り出さずに残す（消去の行も。順を変えない）。
+ * プロジェクトの信頼で始められない・作業場所の片付け中・ノートの準備を待つときは、取り出さずに残す（消去の行も。順を変えない）。
  * 圧縮の行は圧縮し（始められなければ理由を残して次へ）、消去の行はその場で消して次へ（会話がなければそのまま次へ）
  */
 export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
@@ -145,7 +151,7 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     if ((head && !providerHandoffAllows(env.providerHandoff, head)) || waitingEdit(s) || queuePaused(s)) return s;
     const taken = takeNext(s.outbox);
     const next = taken.item;
-    const held = next ? (heldByWorkplace(s, env) ?? heldByTrust(s, env, effects)) : null;
+    const held = next ? (heldByWorkplace(s, env) ?? heldByTrust(s, env, effects) ?? heldByNote(s, env)) : null;
     if (held) return held;
     s = taken.box === s.outbox ? s : { ...s, outbox: taken.box };
     if (!next) return s;

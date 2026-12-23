@@ -88,7 +88,7 @@ export class ChatRun {
       /** 出来事を渡す（殻の dispatch。プロバイダーの知らせ・予約した移動から） */
       dispatch?: (event: RunEvent) => void;
       /** 店から読む、チャットの状態（chats.status）と引き継ぎの門（ChatLive の status・provider_handoff） */
-      read?: { status(): ChatStatus; handoff(): ProviderHandoff | null };
+      read?: { status(): ChatStatus; handoff(): ProviderHandoff | null; noteWait(): string | null };
     },
   ) {
     this.marks = opts.marks;
@@ -184,6 +184,11 @@ export class ChatRun {
   /** AI の切り替えの引き継ぎの門（引き継ぎがなければ null） */
   handoff(): ProviderHandoff | null {
     return this.opts.read?.handoff() ?? null;
+  }
+
+  /** ノートの準備を待つなら「〇〇が終わったら」までの文（待たなければ null） */
+  noteWait(): string | null {
+    return this.opts.read?.noteWait() ?? null;
   }
 
   /** 書き直しの持ち時間の待ちを数え直す・止める（切れたら fire） */

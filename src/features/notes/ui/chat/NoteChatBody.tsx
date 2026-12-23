@@ -36,9 +36,10 @@ export function NoteChatHeadToggle({ chat }: { chat: NoteChatState }) {
 
 /**
  * 本文の入れ物（.note-body）。出すときは中身（children）の右か下にノートのチャットの欄を並べ、入れ物の下に欄を閉じている間の入力欄を置く
- * （中身は入れ物の直の子として並ぶので、横に並べるときは中身が自分で幅を取る。枠と Excel は .note-file-content で包む）
+ * （中身は入れ物の直の子として並ぶので、横に並べるときは中身が自分で幅を取る。枠と Excel は .note-file-content で包む）。
+ * sendWait = 送る指示を待たせる間の文（NoteAddonState.sendWait）
  */
-export function NoteChatBody({ chat, projectId, path, children }: { chat: NoteChatState; projectId: number; path: string; children: ReactNode }) {
+export function NoteChatBody({ chat, projectId, path, sendWait = null, children }: { chat: NoteChatState; projectId: number; path: string; sendWait?: string | null; children: ReactNode }) {
   const { shown, layout, body, pane, slot, handle, quickRef, beforeSend } = chat;
   // まだチャットがないノートの制限選択を、ノートのチャット欄と下の簡易入力欄で共有する（ノートを切り替えたら同期リセット）
   const provider = useProjects().projectsById.get(projectId)?.provider ?? "claude";
@@ -48,9 +49,9 @@ export function NoteChatBody({ chat, projectId, path, children }: { chat: NoteCh
     <>
       <div ref={body} className={cx("note-body", shown && "with-chat", shown && layout.bodyClassName)} style={shown ? layout.bodyStyle : undefined}>
         {children}
-        {shown && <NoteChatPane layout={layout} paneRef={pane} projectId={projectId} path={path} beforeSend={beforeSend} handleRef={handle} draftRestrictions={draftRestrictions} />}
+        {shown && <NoteChatPane layout={layout} paneRef={pane} projectId={projectId} path={path} beforeSend={beforeSend} handleRef={handle} sendWait={sendWait} draftRestrictions={draftRestrictions} />}
       </div>
-      {shown && <NoteQuickSlot layout={layout} slotRef={slot} quickRef={quickRef} projectId={projectId} path={path} beforeSend={beforeSend} draftRestrictions={draftRestrictions} />}
+      {shown && <NoteQuickSlot layout={layout} slotRef={slot} quickRef={quickRef} projectId={projectId} path={path} beforeSend={beforeSend} sendWait={sendWait} draftRestrictions={draftRestrictions} />}
     </>
   );
 }

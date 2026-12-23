@@ -100,8 +100,16 @@ export function createRecovery(d: RecoveryDeps, s: RecoverySession) {
     }
   }
 
+  /** 残した状態の区切り。録っている途中で落ちていれば、書きかけで状態に載っていない区切りもファイルから拾う */
+  async function segmentsOf(row: RecordingRow, state: RecorderState | null): Promise<RecorderSegment[]> {
+    if (!state || !row.recorder_id) return [];
+    const listed = state.segments ?? [];
+    return state.state === "recording" ? [...listed, ...(await unlistedSegments(path.join(d.folder, row.recorder_id), listed))] : listed;
+  }
+
   return {
     readState,
+    segmentsOf,
     giveUp,
     markIncompatible: () => void (incompatible = true),
     /**
@@ -116,9 +124,7 @@ export function createRecovery(d: RecoveryDeps, s: RecoverySession) {
       const read = wasIncompatible ? await waitIncompatibleStopped(row.recorder_id) : await readState(row.recorder_id);
       if (read.kind === "unreadable") return giveUp(row);
       const listed = read.kind === "state" ? read.state : null;
-      // 録っている途中で落ちたら、書きかけだった区切りもファイルから拾う
-      const lost = listed?.state === "recording" ? await unlistedSegments(path.join(d.folder, row.recorder_id), listed.segments ?? []) : [];
-      const state = listed ? { ...listed, segments: [...(listed.segments ?? []), ...lost] } : null;
+      const state = listed ? { ...listed, segments: await segmentsOf(row, listed) } : null;
       if (state) for (const segment of state.segments) s.enqueue(row, segment);
       if (wasIncompatible) return s.finish(row, { audio: state?.state === "stopped" ? state.audio : null, elapsed_ms: state?.elapsed_ms ?? 0, stop_reason: INCOMPATIBLE_STOP_REASON });
       if (state?.state === "stopped") return s.finish(row, state);

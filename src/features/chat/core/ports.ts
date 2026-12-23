@@ -111,6 +111,15 @@ export interface ChatTaskLinker {
 }
 
 /**
+ * ノートの準備を待つ（上の機能が chat.api.provideNoteGate で登録する。なければ待たない）。
+ * 待っている間にそのノートのチャットへ送った指示は、送信待ちに留める。準備が済んだら、登録した機能が runner.recheckNote で知らせる
+ */
+export interface ChatNoteGate {
+  /** 待つなら「〇〇が終わったら」までの文、待たなければ null。様子を配るたびに呼ばれるので DB を見るだけにし、投げない */
+  waitOf(chat: { project_id: number; note_path: string }): string | null;
+}
+
+/**
  * 印のある指示の送る直前の照らし合わせの答え（ok: false なら送らない。reason は新しく送った指示を断る 409 の文、
  * notice は送信待ちから外した行の知らせとしてチャットに残す文）
  */

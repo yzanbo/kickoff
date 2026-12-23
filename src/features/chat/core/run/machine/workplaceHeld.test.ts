@@ -8,7 +8,7 @@ import { initialRunState, noCompaction, waitsToResume } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent } from "./types";
 
 const NOW = "2026-12-23T00:00:00.000Z";
-const env: Env = { now: NOW, newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: true, trustHold: () => null, workplaceHeld: () => true };
+const env: Env = { now: NOW, newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: true, trustHold: () => null, workplaceHeld: () => true, noteWait: () => null };
 
 /** 出来事を順に渡す（held: 片付け中か）。最後の状態と、すべての命令 */
 function run(s: ChatRunState, events: RunEvent[], held: boolean): { s: ChatRunState; effects: Effect[] } {

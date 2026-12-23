@@ -153,13 +153,13 @@ export function createRecordingSession(d: RecordingSessionDeps) {
     async status(): Promise<MeetingRecordingStatus> {
       const reason = await d.voice.timedUnreadyReason(timedOptionsOf(k.settings.get()));
       const current = store.current();
-      return { available: d.host !== null, can_recount: d.canRecount, ready: reason === null, reason, current: current ? d.summarize(current) : null };
+      return { available: d.host !== null, can_recount: d.canRecount, ready: reason === null, reason, current: current ? d.summarize(current) : null, after_stop: store.unfinished().filter((r) => r.state !== "recording").map(d.summarize) };
     },
     /** 録り始める（録音は同時に 1 つ。準備が足りなければ録音のコマンドを起こさない） */
     start: async (req: MeetingRecordingStartRequest) => begun(await startNew(d, req, stopNow)),
     /** 「続きを録る」: 止まった録音と同じノートの続きに録る（話者を付け終えてから） */
     async recordContinuation(prev: RecordingRow): Promise<MeetingRecordingSummary> {
-      if (prev.state !== "done" && prev.state !== "no_speakers") throw new Conflict("音声をまとめて話者を付け終えてから、続きを録れます");
+      if (prev.state !== "done" && prev.state !== "no_speakers") throw new Conflict("音声の保存と話者の分析が終わってから、続きを録れます");
       const duration = prev.audio_files[0]?.duration_ms;
       if (duration === null || duration === undefined) throw new Conflict("音声をまとめ終えていません");
       return begun(await startContinuation(d, prev, duration));
@@ -182,14 +182,21 @@ export function createRecordingSession(d: RecordingSessionDeps) {
           if (!(await connect())) await recovery.recoverWithoutLink(false);
           continue;
         }
-        // 止めたあとの途中でコアが作り直された: 音声を置く所から続ける
+        // 止めたあとの途中でコアが作り直された: 残りの区切りを起こし、音声を置く所から続ける
         const read = row.recorder_id ? await recovery.readState(row.recorder_id) : ({ kind: "missing" } as const);
         if (read.kind === "unreadable") {
           await recovery.giveUp(row);
           continue;
         }
+        const state = read.kind === "state" ? read.state : null;
         finishing.add(row.id);
-        void d.afterStop.run(row, read.kind === "state" ? read.state : null, Promise.resolve()).finally(() => finishing.delete(row.id));
+        // 起こし終える前（processing）なら、音声を置くと区切りが消えるので先に起こす（起こし終えた区切りは started で飛ばす）。
+        // 分析まで進んでいれば起こし終えている（片付けの途中で消えた区切りを、起こせなかったことにしない）
+        if (row.state === "processing") for (const segment of await recovery.segmentsOf(row, state)) enqueue(row, segment);
+        void d.afterStop.run(row, state, transcribed(row.id)).finally(() => {
+          finishing.delete(row.id);
+          previousApp.delete(row.id);
+        });
       }
     },
     /**

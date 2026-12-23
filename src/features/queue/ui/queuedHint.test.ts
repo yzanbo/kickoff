@@ -47,3 +47,9 @@ test("送信待ちの案内: 起動したときの確かめを待っている間
   assert.equal(queuedHint(noStops, { busy: false, collapsed: true, held: true }), "決めるまで送りません");
   assert.equal(queuedHint(line0, { busy: false, collapsed: false, held: true }), "決めるまで送りません");
 });
+
+test("送信待ちの案内: ノートの準備を待つ間は、書き直しの途中でも待つ理由を伝える（保存しても送らないため）。確かめを待つ間は、そちらが先", () => {
+  const noteWait = "話者の分析が終わったら";
+  assert.equal(queuedHint(noStops, { busy: false, collapsed: true, readyForEdit: true, noteWait }), "話者の分析が終わったら送ります");
+  assert.equal(queuedHint(noStops, { busy: false, collapsed: false, held: true, noteWait }), "決めるまで送りません");
+});

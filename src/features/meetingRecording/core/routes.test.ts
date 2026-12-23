@@ -21,7 +21,7 @@ test("状態: macOS の音声認識は、会議の録音の言語で確かめる
   const { call, api, voiceFake } = setup({ features: ["meetingRecording", "settings"] });
   await call("PUT", "/api/settings", { meeting_recording_method: "macos", meeting_recording_language: "en" });
   const ok = (await api("GET /api/meeting-recording")).body;
-  assert.deepEqual(ok, { available: true, can_recount: true, ready: true, reason: null, current: null });
+  assert.deepEqual(ok, { available: true, can_recount: true, ready: true, reason: null, current: null, after_stop: [] });
   voiceFake.speech = { helper: true, available: true, locale: null, installed: false };
   const unsupported = (await api("GET /api/meeting-recording")).body;
   assert.equal(unsupported.ready, false);

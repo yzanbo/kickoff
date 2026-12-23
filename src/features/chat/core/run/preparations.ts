@@ -146,6 +146,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
     const project = store.projects.get(input.projectId);
     const provider = input.provider ?? project?.provider;
     if (project && provider && shell.trustOf({ project_id: project.id, worktree_path: input.worktreePath || null, provider }).hold) return startQueued(input);
+    if (shell.noteWaitOf({ project_id: input.projectId, note_path: input.notePath ?? null }) !== null) return startQueued(input);
     let made: number | null = null;
     const begin = (chatId: number) => {
       made = chatId;

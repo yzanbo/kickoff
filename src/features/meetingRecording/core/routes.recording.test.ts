@@ -45,14 +45,14 @@ const readNote = async (s: Setup, notePath: string) => (await s.api("GET /api/pr
 test("録り始める: 録音のノートを作り、メインに録音のコマンドを起こしてもらい、前回の置き場所と音を覚える。録音は同時に 1 つ", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const { recording } = await startRecording(s);
-  assert.match(recording.note_path, /^録音\/\d{4}-\d{2}-\d{2} \d{2}-\d{2}\.md$/);
+  assert.match(recording.note_path, /^録音\/(\d{4}-\d{2}-\d{2} \d{2}-\d{2})\/\1\.md$/);
   assert.equal(recording.state, "recording");
-  assert.deepEqual(recording.audio_files, [{ name: `${recording.note_path.slice(3, -3)}.m4a`, duration_ms: null }]);
+  assert.deepEqual(recording.audio_files, [{ name: `${path.posix.basename(recording.note_path, ".md")}.m4a`, duration_ms: null }]);
   const spawned = s.meetingRecordingFake.spawned[0];
   assert.deepEqual(spawned.source, { kind: "app", bundle_id: "us.zoom.xos", name: "zoom.us" });
   assert.equal(spawned.place, "p のノート");
   assert.equal(spawned.watch.length, 1);
-  assert.match((await readNote(s, recording.note_path)).content, /^# 会議の録音 .*\n\n## まとめ\n\n## 文字起こし\n\n$/);
+  assert.match((await readNote(s, recording.note_path)).content, /^# 会議の録音 .*\n\n## 文字起こし\n\n$/);
   const status = (await s.api("GET /api/meeting-recording")).body;
   assert.equal(status.available, true);
   assert.equal(status.current?.id, recording.id);
@@ -134,7 +134,7 @@ test("止めたあと: 音声をノートの隣に置き、側ごとに話者を
   assert.deepEqual(done.speakers?.labels, ["話者 1", "話者 2"]);
   // 音声はノートの隣へ動かし、区切りの置き場は消した
   const notes = (await s.api("GET /api/projects/:projectId/notes", { params: { projectId: s.project.id } })).body;
-  assert.ok(fs.existsSync(path.join(notes.dir, "録音", recording.audio_files[0].name)));
+  assert.ok(fs.existsSync(path.join(notes.dir, path.dirname(recording.note_path), recording.audio_files[0].name)));
   assert.equal(fs.existsSync(dir), false);
   assert.deepEqual(s.meetingRecordingFake.diarized.map((r) => [r.channel, r.speakers]), [[0, null], [1, null]]);
   assert.deepEqual(s.meetingRecordingFake.busy, [true, false]);
@@ -173,7 +173,7 @@ test("保存との重ね方: 開いたあとにコアが書き足していても
   sideTexts(s.voiceFake, [seg(0, 1000, "遅れて届いた文")], []);
   emitSegment(s, { id, dir }, 1, { mic: [[0, 1000]], app: null });
   await until(async () => (await readNote(s, recording.note_path)).content.includes("遅れて届いた文"));
-  const draft = opened.content.replace("## まとめ\n", "## まとめ\n\n- 利用者のメモ\n");
+  const draft = opened.content.replace("## 文字起こし\n", "- 利用者のメモ\n\n## 文字起こし\n");
   const saved = await s.api("PUT /api/projects/:projectId/note", { params: { projectId: s.project.id }, body: { path: recording.note_path, content: draft, base_hash: opened.hash } });
   assert.equal(saved.status, 200);
   const after: string = (await readNote(s, recording.note_path)).content;
@@ -230,7 +230,7 @@ test("閉じている間の書きかけ: 書きかけの元の指紋より後の
   const query = { project_id: s.project.id, area: "notes" as const, path: recording.note_path, fingerprint: opened.hash };
   const after = (await s.api("GET /api/meeting-recording/ops-after", { query })).body;
   assert.equal(after.to, (await readNote(s, recording.note_path)).hash);
-  const draft = opened.content.replace("## まとめ\n", "## まとめ\n\n- 利用者のメモ\n");
+  const draft = opened.content.replace("## 文字起こし\n", "- 利用者のメモ\n\n## 文字起こし\n");
   const rebased = applyNoteOps(draft, after.ops ?? []);
   assert.ok(rebased.includes("- 利用者のメモ") && rebased.includes("閉じている間の文"));
   assert.deepEqual((await s.api("GET /api/meeting-recording/ops-after", { query: { ...query, path: "ほか.md" } })).body, { ops: null, to: null });

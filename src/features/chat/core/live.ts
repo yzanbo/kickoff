@@ -62,6 +62,7 @@ export function queueStateOf(runtime: ChatRun): QueueState {
     waiting: head ? waitingOf(runtime, head) : null,
     reserved: head && !paused && stops[0] !== 0 ? queueActionOf(head) : null,
     sending: [...runtime.sending],
+    note_wait: runtime.noteWait(),
   };
 }
 
@@ -76,5 +77,6 @@ function waitingOf(runtime: ChatRun, head: QueueState["messages"][number]): Queu
   if (handoff && (handoff.state !== "ready" || isQueueAction(head))) return "handoff";
   if (s.gates.trust) return "trust";
   if (s.gates.workplace) return "workplace";
+  if (s.gates.note) return "note";
   return waitingEdit(s) ? "editing" : null;
 }

@@ -996,6 +996,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/meeting-recordings/:recordingId/seen",
+    "device": "none"
+  },
+  {
     "route": "POST /api/orphan-sessions/trash",
     "device": "none"
   },

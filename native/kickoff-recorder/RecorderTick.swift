@@ -80,6 +80,7 @@ extension Recorder {
       if right.contains(where: { $0 != 0 }) {
         tapHeardSound = true
         tapZeroSince = nil
+        withdrawSilentTapNotice()
       } else if tapZeroSince == nil {
         tapZeroSince = startSeconds
       }

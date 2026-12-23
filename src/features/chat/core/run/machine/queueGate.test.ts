@@ -20,6 +20,7 @@ const env: Env = {
   autoResumeOnReconnect: true,
   chatFailed: false,
   trustHold: () => null, workplaceHeld: () => false,
+  noteWait: () => null,
 };
 
 function run(s: ChatRunState, events: RunEvent[]): { s: ChatRunState; effects: Effect[] } {

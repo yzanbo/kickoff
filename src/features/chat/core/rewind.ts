@@ -49,6 +49,8 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
   // 写すのに AI の CLI を動かす AI は、プロジェクトの信頼の門を通るときだけ写す（通らなければ記録で引き継ぎ、送り直す指示は門が送信待ちに留める）
   const plan = copyPlanOf(provider, runner.trustOf(chat));
   const continuation = continuationAt(events, { end: index, can: plan.can, session: chat.session_id });
+  // 消すのは、巻き戻す前からあった送信待ちだけ（会話を写している間に送られた指示は、受け取ったと答えているので残す）
+  const queuedBefore = runner.queueState(chat.id).messages.map((m) => m.id);
 
   return runner.withIdleChat(
     chat.id,
@@ -66,7 +68,7 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
         throw e;
       }
       release();
-      runner.clearQueued(chat.id);
+      runner.removeQueued(chat.id, queuedBefore);
       store.events.deleteFrom(chat.id, target.id);
       deps.providerHandoff?.rewound(chat.id, target.id);
       for (const boundary of keptBoundaries(events, index)) store.events.add(chat.id, boundary);
@@ -84,7 +86,11 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
       });
       // 消した記録から聞いた子チャットは、このお知らせの下に置く（子チャットは消さない）
       store.chats.reanchorChildren(chat.id, target.id, notice.id);
-      return (await runner.message(chat.id, { text: input.text, options: input.options, attachments })).chat;
+      const sent = await runner.message(chat.id, { text: input.text, options: input.options, attachments }, { fromUser: true });
+      // すぐ始まらずに送信待ちへ入ったら、写している間に送られた指示より先に送る（書き直した発言の続きとして送られたものなので）
+      const rows = sent.queue.messages;
+      if (sent.result === "queued" && rows.length > 1) await runner.queue(chat.id, [{ op: "move", ids: [rows[rows.length - 1].id], to: "top" }]);
+      return sent.chat;
     },
     { check: false, conflict: "作業中のチャットは巻き戻しできません。終わってから（または中断してから）行ってください" },
   );

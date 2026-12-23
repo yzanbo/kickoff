@@ -66,6 +66,8 @@ export interface MeetingRecordingStatus {
   reason: string | null;
   /** いま録っている録音（なければ null。録音は同時に 1 つ） */
   current: MeetingRecordingSummary | null;
+  /** 止めたあとの続きの途中の録音（保存・話者の分析・文字の起こし直し。ノートの一覧の印が読む。current とは重ならない） */
+  after_stop: MeetingRecordingSummary[];
 }
 
 /**
@@ -112,6 +114,10 @@ export interface MeetingRecordingSummary {
   notices: { id: string; kind: string; detail: string | null }[];
   /** まだ起こせていない区切りの数（「起こし直す」を出す。0 なら出さない） */
   untranscribed: number;
+  /** 済んだことの知らせ（上の行）を見終えたか（false なら大きく出す） */
+  result_seen: boolean;
+  /** 話者の分析を始めた時刻（分析中だけ。まだ始めていなければ null） */
+  diarizing_since: string | null;
   started_at: string;
   ended_at: string | null;
 }

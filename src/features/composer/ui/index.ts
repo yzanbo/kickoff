@@ -21,5 +21,5 @@ export { createNewChatDraft, discardNewChatDraft, draftTitleOf, newChatComposerD
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const composerSettings = { compact: storage.settings.compact } as const;
-export { useQueueMode, type SendKeyLabels } from "./QueueModeToggle";
+export { noteWaitTexts, useQueueMode, type SendKeyLabels } from "./QueueModeToggle";
 export type { SendWhen } from "./composerKeys";

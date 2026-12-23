@@ -82,8 +82,9 @@ const compiled = (file, logEvent = () => {}) =>
 
 test("時間で進む表示: useNow は時刻を使い回さず、使う部品は時刻が変われば作り直す", () => {
   assert.doesNotMatch(compiled("src/foundation/ui/hooks/useNow.ts"), /react\/compiler-runtime/);
-  // 会議の録音の行（1 秒ごとの経過）を代表に見る
-  assert.match(compiled("src/features/meetingRecording/ui/notes/RecordingBanner.tsx"), /\$\[\d+\] !== now/);
+  assert.match(compiled("src/foundation/ui/kit/RelativeTime.tsx"), /\$\[\d+\] !== now/);
+  // 会議の録音の行（1 秒ごとの経過）は、時刻から決める中身を使い回さず、描くたびに決め直す（使い回しの if の中なら字下げが深くなる）
+  assert.match(compiled("src/features/meetingRecording/ui/notes/RecordingBanner.tsx"), /^ {2}\} = bannerOf\(recording, \{\n {4}now,$/m);
 });
 
 test("\"use no memo\" で外した関数も、許した一覧と同じ名前で記録する（知らせは中身の { の位置を指す）", () => {

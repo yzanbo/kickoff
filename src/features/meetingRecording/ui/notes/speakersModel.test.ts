@@ -1,24 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { MeetingRecordingSummary } from "@shared/meetingRecording/types";
+import { makeRecordingSummary } from "@shared/meetingRecording/testing";
 import { initialNames, namesToSave, readCount, recordingHeading, sampleOf } from "./speakersModel";
 
-const recording: MeetingRecordingSummary = {
-  id: 1,
+const recording = makeRecordingSummary({
   place: { kind: "notes", project_id: 1 },
   note_path: "録音/2026-12-13 10-00.md",
   state: "done",
   source: { kind: "all" },
   audio_files: [{ name: "2026-12-13 10-00.m4a", duration_ms: 60_000 }],
   speakers: { labels: ["話者 1", "話者 2"], names: { "話者 1": "山田" }, samples: { "話者 1": 1500 }, counts: { mic: null, app: null } },
-  stop_reason: null,
-  error: null,
-  question: null,
-  notices: [],
-  untranscribed: 0,
-  started_at: "2026-12-13T01:00:00.000Z",
   ended_at: "2026-12-13T01:01:00.000Z",
-};
+});
 
 test("initialNames・namesToSave: 付けた名前を欄に入れ、送るときは前後の空白を落とす", () => {
   assert.deepEqual(initialNames(recording), { "話者 1": "山田", "話者 2": "" });
