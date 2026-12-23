@@ -8,7 +8,7 @@ import { fileNames } from "@shared/foundation/fileNames";
 import { GIT_OPERATION_LABELS } from "@shared/foundation/gitOperation";
 import { git, nulList, type Git } from "./git";
 import { gitOperation } from "./operation";
-import { gitPrefix, readStashes, repoTop } from "./reads";
+import { foldsCase, gitPrefix, readStashes, repoTop } from "./reads";
 
 /** 持っていく途中の変更（stash の項目の ID と、見分ける印）。deleted = git add したあとに消した新しいファイル（消したことは退避に入らない。リポジトリの一番上からのパス） */
 export interface CarriedChanges {
@@ -34,7 +34,7 @@ export async function carryRefusal(dir: string): Promise<string | null> {
   if (intended.length > 0) return `中身をまだステージしていない新しいファイル（git add -N）があり、Git の退避が受け付けないので、コミットしていない変更を持っていけません: ${fileNames(intended)}。変更の画面でステージしてからやり直してください`;
   const recased = await caseRenames(top);
   if (recased.length > 0) return `大文字・小文字だけを変えた名前の変更があり、Git の退避が受け付けないので、コミットしていない変更を持っていけません: ${fileNames(recased)}。先にコミットするか、名前を戻してからやり直してください`;
-  const swapped = await swappedFiles(top);
+  const swapped = await swappedFiles(top, dir);
   if (swapped.length > 0) return `ファイルを同じ名前のフォルダに、またはフォルダをリンクに置き換えた変更があり、Git の退避では元のとおりに戻せないので、コミットしていない変更を持っていけません: ${fileNames(swapped)}。先にコミットするか、置き換えを戻してからやり直してください`;
   const kept = await keptFiles(top);
   if (kept.length > 0) return `Git の管理から外したのに、同じ名前のファイルが残っているもの（git rm --cached など）があり、Git の退避では元のとおりに戻せないので、コミットしていない変更を持っていけません: ${fileNames(kept)}。先にコミットするか、ステージを外してからやり直してください`;
@@ -49,9 +49,12 @@ export async function carryRefusal(dir: string): Promise<string | null> {
   return `プロジェクトのフォルダ（${prefix}）の外に、ステージした変更があるので、コミットしていない変更を持っていけません: ${fileNames(outside)}。ステージを外すか、コミットしてからやり直してください`;
 }
 
+/** 退避の操作に付ける設定。git stash は中で git apply を使うので、利用者の apply.whitespace が fix だと行末の空白が勝手に消え、error だとその行を変えただけで失敗する */
+export const STASH_CONFIG = ["-c", "apply.whitespace=nowarn"];
+
 /** ステージした、大文字・小文字だけの名前の変更（「前 → 後」。区別しないディスクでは、git stash が前の名前を書き戻せずに失敗する） */
 async function caseRenames(top: Git): Promise<string[]> {
-  if ((await top.maybe(["config", "--type=bool", "core.ignorecase"])).trim() !== "true") return [];
+  if (!(await foldsCase(await top.text(["rev-parse", "--show-toplevel"])))) return [];
   const [deleted, added] = await Promise.all([diffNames(top, "--cached", "--diff-filter=D"), diffNames(top, "--cached", "--diff-filter=A")]);
   const before = new Map(deleted.map((name) => [name.toLowerCase(), name]));
   return added.flatMap((name) => (before.has(name.toLowerCase()) ? [`${before.get(name.toLowerCase())} → ${name}`] : []));
@@ -59,11 +62,11 @@ async function caseRenames(top: Git): Promise<string[]> {
 
 /**
  * 消えたファイルのうち、同じ名前のフォルダになったもの（git add していないと、消したことが退避に入らず、戻すときにフォルダが消える）と、
- * 上のフォルダがリンクになったもの（リンクの先を見ることになるので、git stash が失敗する。ステージしていても同じ）
+ * 上のフォルダがリンクになったもの（リンクの先を見ることになるので、git stash が失敗する。ステージしていても同じ）。dir の外のステージしていない変更は、持っていかないので数えない
  */
-async function swappedFiles(top: Git): Promise<string[]> {
+async function swappedFiles(top: Git, dir: string): Promise<string[]> {
   const root = await top.text(["rev-parse", "--show-toplevel"]);
-  const [unstaged, staged] = await Promise.all([diffNames(top, "--diff-filter=D"), diffNames(top, "--cached", "--diff-filter=D")]);
+  const [unstaged, staged] = await Promise.all([diffNames(git(dir), "--diff-filter=D", "--", "."), diffNames(top, "--cached", "--diff-filter=D")]);
   const folders = await Promise.all(unstaged.map((file) => fs.lstat(path.join(root, file)).then((stat) => stat.isDirectory(), () => false)));
   const gone = [...new Set([...unstaged, ...staged])];
   const links = new Map<string, Promise<boolean>>();
@@ -109,8 +112,32 @@ export async function unresolvedFiles(dir: string): Promise<string[]> {
 
 /** 持っていった変更を、元の場所 dir に戻す（ステージしたかどうかも保つ。退避に入れるのは carryStash.ts、新しいワークツリーへ入れるのは carryApply.ts） */
 export async function applyCarry(dir: string, carried: CarriedChanges): Promise<void> {
-  await git(dir, { timeout: 120_000 }).run(["stash", "apply", "--index", carried.sha]);
+  const top = git((await repoTop(dir)) ?? dir, { timeout: 120_000 });
+  const others = await stagedByOthers(top);
+  try {
+    await top.run([...STASH_CONFIG, "stash", "apply", "--index", carried.sha]);
+  } catch (e) {
+    if (others) await restage(top, others).catch(() => {});
+    throw e;
+  }
   await dropRevived(dir, carried);
+}
+
+/** 待つ間にほかのチャットがステージしたもの（なければ null）。git stash apply --index は、失敗するとステージを最後のコミットへ戻してしまうので、先に控える */
+async function stagedByOthers(top: Git): Promise<{ tree: string; files: string[] } | null> {
+  const files = await diffNames(top, "--cached", "HEAD");
+  const tree = files.length > 0 ? (await top.maybe(["write-tree"])).trim() : "";
+  return tree === "" ? null : { tree, files };
+}
+
+/** 一度に git へ渡すファイルの数（引数の長さの上限に当たらない数） */
+const RESTAGE_FILES = 500;
+
+/** 控えたステージの中身を戻す。ぶつかったまま残ったファイルには、未解決の印があるので触らない */
+async function restage(top: Git, { tree, files }: { tree: string; files: string[] }): Promise<void> {
+  const unresolved = new Set(await diffNames(top, "--diff-filter=U"));
+  const rest = files.filter((file) => !unresolved.has(file));
+  for (let i = 0; i < rest.length; i += RESTAGE_FILES) await top.run(["--literal-pathspecs", "restore", `--source=${tree}`, "--staged", "--", ...rest.slice(i, i + RESTAGE_FILES)]);
 }
 
 /** git add したあとに消した新しいファイル（ステージにだけある） */

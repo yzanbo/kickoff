@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { limiter } from "@/foundation/core/system/limiter";
-import { diffNames, dropRevived, unresolvedFiles, untrackedMissing, type CarriedChanges } from "./carry";
+import { STASH_CONFIG, diffNames, dropRevived, unresolvedFiles, untrackedMissing, type CarriedChanges } from "./carry";
 import { git, type Git } from "./git";
 import { repoTop } from "./reads";
 
@@ -49,7 +49,7 @@ export async function applyCarryTo(dir: string, carried: Pick<CarriedChanges, "s
 async function applied(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<CarryOutcome> {
   const top = git((await repoTop(dir)) ?? dir, { timeout: 120_000 });
   // 前の直し方を自動で当てる設定（rerere）は切る: 直っているのに失敗と返り、見分けられない
-  const apply = (index: "--index" | "--no-index") => top.run(["-c", "rerere.enabled=false", "stash", "apply", index, sha]);
+  const apply = (index: "--index" | "--no-index") => top.run([...STASH_CONFIG, "-c", "rerere.enabled=false", "stash", "apply", index, sha]);
   const status = () => top.run(["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
   const before = await status();
   try {

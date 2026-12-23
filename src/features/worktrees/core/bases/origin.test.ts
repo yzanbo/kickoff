@@ -40,8 +40,23 @@ test("新しいブランチだけを頼まれたら、もうあるブランチ�
   git("branch", "feat/x", "base");
   for (const base of [branchBase("base"), null]) await assert.rejects(worktreeOriginOf(dir, "feat/x", { base, fromDir: dir, onlyNew: true, recorded: null }), /同じ名前のブランチ「feat\/x」がもうあります/);
   await assert.rejects(addWorktree(dir, "feat/x", { origin, onlyNew: true }), Conflict);
-  assert.equal((await addWorktree(dir, "feat/x", { origin })).how, "checked_out");
-  await assert.rejects(addWorktree(dir, "feat/x", { origin, onlyNew: true }), Conflict);
+});
+
+test("元を決めてから作るまでの間に、ブランチができた・消えたら、違う中身で作らずに断る", async () => {
+  const { dir, git } = repoWithBase();
+  const fresh = await worktreeOriginOf(dir, "feat/x", { base: branchBase("base"), fromDir: dir, recorded: null });
+  git("branch", "feat/x", "main");
+  await assert.rejects(addWorktree(dir, "feat/x", { origin: fresh }), /様子が変わった/);
+  const taken = await worktreeOriginOf(dir, "feat/x", { base: null, fromDir: dir, recorded: null });
+  git("branch", "-D", "feat/x");
+  await assert.rejects(addWorktree(dir, "feat/x", { origin: taken }), /様子が変わった/);
+  assert.equal(git("branch", "--list", "feat/x").toString(), "");
+});
+
+test("省いたときの元は、違う綴りで取り出していても（git switch Base）、実際のブランチの名前で返す", async () => {
+  const { dir, git, sha } = repoWithBase();
+  git("symbolic-ref", "HEAD", "refs/heads/Base");
+  assert.deepEqual((await worktreeOriginOf(dir, "feat/x", { base: null, fromDir: dir, recorded: null })).base, { sha: sha("refs/heads/base"), ref: "refs/heads/base" });
 });
 
 test("同じ名前のタグがあっても、ブランチのほうを元にする", async () => {

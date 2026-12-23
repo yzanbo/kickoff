@@ -4,7 +4,7 @@ import { z } from "zod";
 import { baseRefName, localRef, parseWorktreeBase, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
-import { branchMatcher, currentBranch, headSha } from "./reads";
+import { branchMatcher, currentBranch, headSha, realBranchName } from "./reads";
 import { branchesInUse } from "./worktrees";
 
 /** 本文で受ける元（形の決まりは parseWorktreeBase） */
@@ -16,12 +16,12 @@ export interface ResolvedBase {
   ref: string | null;
 }
 
-/** はじめの元: fromDir のいまのブランチ（外れていればそのコミット。フォルダがなければ本体 repo のもの）。まだコミットがなければ null */
+/** はじめの元: fromDir のいまのブランチ（綴りは実際の名前にそろえる。外れていればそのコミット。フォルダがなければ本体 repo のもの）。まだコミットがなければ null */
 export async function defaultBaseOf(repo: string, fromDir: string): Promise<WorktreeStart | null> {
   const dir = existsSync(fromDir) ? fromDir : repo;
   const [branch, sha] = await Promise.all([currentBranch(dir), headSha(dir)]);
   if (sha === null) return null;
-  return branch === null ? { kind: "commit", sha } : { kind: "branch", ref: localRef(branch) };
+  return branch === null ? { kind: "commit", sha } : { kind: "branch", ref: localRef(await realBranchName(dir, branch)) };
 }
 
 /**

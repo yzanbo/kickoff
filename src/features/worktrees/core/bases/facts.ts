@@ -10,7 +10,7 @@ import { ancestry } from "@/foundation/core/workplace/reads";
 import type { WorktreeBaseRow } from "@/features/worktrees/core/db/worktreeBases";
 import type { MergedBase } from "@/features/worktrees/core/schema";
 import type { WorktreeBaseRecords } from "./record";
-import { baseNameOf, baseTipsOf, defaultBranchOf, mergeTargetTips, readBranchTips, tipsNamed, type BranchTips, type LinkedRemote } from "./refs";
+import { baseNameOf, baseTipsOf, defaultBranchOf, isGoneFromRemotes, mergeTargetTips, readBranchTips, tipsNamed, type BranchTips, type LinkedRemote } from "./refs";
 import { baseVerdictOf } from "./status";
 
 /** 同時に流す git の数（ワークツリーの数だけ一度に起こさない） */
@@ -84,7 +84,7 @@ export class WorktreeBaseStatuses {
     if (defaultName !== null && (await this.allIn(repo, landed, inDefault)) === true) return { into: defaultName, into_state: "ready", tips: inDefault };
     const into = mergeTargetTips(branches, merged.into);
     if (into.length === 0) return { into: merged.into, into_state: "missing", tips: into };
-    return { into: merged.into, into_state: (await this.allIn(repo, landed, into)) === true ? "ready" : "behind", tips: into };
+    return { into: merged.into, into_state: (await this.allIn(repo, landed, into)) === true ? "ready" : isGoneFromRemotes(branches, merged.into) ? "removed" : "behind", tips: into };
   }
 
   /** commits が全部、targets のどれかに含まれているか（含まれないものがなく、調べられないものがあれば null） */

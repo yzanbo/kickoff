@@ -7,9 +7,10 @@ import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import { fileNames } from "@shared/foundation/fileNames";
 import { limiter } from "@/foundation/core/system/limiter";
-import { carryMissing, changesIn, deletedAfterAdd, diffNames, findStash, stageOnlyFiles, untrackedMissing, type CarriedChanges } from "./carry";
+import { carryMissing, changesIn, deletedAfterAdd, diffNames, findStash, STASH_CONFIG, stageOnlyFiles, untrackedMissing, type CarriedChanges } from "./carry";
+import { keepCarryBackup } from "./carryBackup";
 import { git, nulList, type Git } from "./git";
-import { headSha, repoTop, shaOf } from "./reads";
+import { gitPrefix, headSha, repoTop, shaOf } from "./reads";
 import { dropStash } from "./stashes";
 
 /** 退避に入れた変更。left = 作業ツリーから外せず、元の場所にも残っている新しいファイル（書き込めないフォルダの中など。git stash は成功と答える。リポジトリの一番上からのパス） */
@@ -38,29 +39,46 @@ export async function stashForCarry(dir: string, label = "Kickoff の控え"): P
   if (files.length === 0) return null;
   const tag = `kickoff-carry-${randomUUID()}`;
   const deleted = await deletedAfterAdd(dir);
+  // 一番上で動かす: dir の中が新しいファイルだけだと、git は空になった dir ごと消すので、dir では次の git を起こせない
+  const root = (await repoTop(dir)) ?? dir;
+  const prefix = await gitPrefix(dir);
+  const scope = prefix ? `:(top,literal)${prefix}` : ".";
+  const found = () => findStash(root, tag).catch(() => null);
   try {
-    await git(dir, { timeout: 120_000 }).run(["stash", "push", "--include-untracked", "-m", `${label} ${tag}`, "--", ".", ...nested.map((name) => `:(top,exclude,literal)${name}`)]);
+    await git(root, { timeout: 120_000 }).run([...STASH_CONFIG, "stash", "push", "--include-untracked", "-m", `${label} ${tag}`, "--", scope, ...nested.map((name) => `:(top,exclude,literal)${name}`)]);
   } catch (e) {
-    const made = await findStash(dir, tag);
+    await fs.mkdir(dir, { recursive: true });
+    const made = await found();
     if (made) await undoHalfStash(dir, { sha: made, tag, deleted }, errorMessage(e));
     throw e;
   }
-  const sha = await findStash(dir, tag);
+  await fs.mkdir(dir, { recursive: true });
+  const sha = await found();
   // 入れたのに見つからないときは、手で探せるように印を書く（変更は作業ツリーからもう外れている）
-  if (!sha) throw new Error(`持っていく変更を入れた退避「${tag}」が見つかりません`);
+  if (!sha) throw new Error(`持っていく変更を入れた退避「${tag}」が見つかりません。履歴の退避にあれば、「戻す」で元に戻せます`);
+  const carried = { sha, tag, deleted };
+  try {
+    return { ...carried, left: await settled(dir, carried, files) };
+  } catch (e) {
+    // 変更はもう作業ツリーから外れているので、どの失敗でも元に戻すか、退避の名前を伝える
+    await undoHalfStash(dir, carried, errorMessage(e));
+    throw e;
+  }
+}
+
+/** 退避に入れたあとの確かめ。元のとおりに戻せない退避なら投げ、戻せるなら、元の場所に残った新しいファイルを返す */
+async function settled(dir: string, { sha }: CarriedChanges, files: readonly string[]): Promise<string[]> {
   // コミットの中身のままでも「変更あり」と出るファイルが残っていると、退避は、入れるのも戻すのも「上書きになる」と断られる
   const stuck = await stillChanged(dir, files);
   if (stuck.length > 0) {
-    const reason = `最後のコミットの中身のままでも「変更あり」と出るファイルがあり、Git の退避では元のとおりに戻せないので、コミットしていない変更を持っていけません: ${fileNames(stuck)}。改行などの決まり（.gitattributes）に合わせて、先にコミットしてからやり直してください`;
-    await undoHalfStash(dir, { sha, tag, deleted }, reason);
-    throw new Error(reason);
+    throw new Error(`最後のコミットの中身のままでも「変更あり」と出るファイルがあり、Git の退避では元のとおりに戻せないので、コミットしていない変更を持っていけません: ${fileNames(stuck)}。改行などの決まり（.gitattributes）に合わせて、先にコミットしてからやり直してください`);
   }
-  return { sha, tag, deleted, left: await notRemoved(dir, sha) };
+  return notRemoved(dir, sha);
 }
 
 /** 退避に入れたのに、まだ変更ありと出るファイル（before = 入れる前に変更のあったファイル。待つ間にほかのチャットが書いたものは数えない） */
 async function stillChanged(dir: string, before: readonly string[]): Promise<string[]> {
-  const now = new Set(await diffNames(git(dir), "--", "."));
+  const now = new Set(await diffNames(git(dir), "HEAD", "--", "."));
   return before.filter((file) => now.has(file));
 }
 
@@ -77,6 +95,9 @@ async function notRemoved(dir: string, sha: string): Promise<string[]> {
 async function undoHalfStash(dir: string, carried: CarriedChanges, reason: string): Promise<void> {
   const left = await restoreStashed(dir, carried).catch(() => null);
   if (left === null || left.length > 0) throw new HalfStashed(reason, carried, left ?? []);
+  // 時間切れで止めた git stash の子が、戻したあとで変更を外すことがある。退避の一覧からは消しても、しばらくは戻せるようにする
+  const madeAt = Number(await git(dir).maybe(["show", "-s", "--format=%ct", carried.sha])) * 1000;
+  if (madeAt > 0) await keepCarryBackup(dir, carried.sha, madeAt).catch(() => {});
   await dropStash(dir, carried.sha).catch(() => {});
 }
 

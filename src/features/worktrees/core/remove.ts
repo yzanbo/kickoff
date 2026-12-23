@@ -26,7 +26,7 @@ import type { WorktreeEnvService } from "./env/service";
 import type { WorktreeEvents } from "./events";
 import { inspectWorktree, type MergeCheck } from "./inspect";
 import type { RemoteBranches } from "./remoteBranches";
-import { assertRemovable } from "./removeChecks";
+import { assertRemovable, assertSpelling } from "./removeChecks";
 import { finishedText, lossText, type FinishOutcome } from "./report";
 import { awaitingCopy } from "./trashCopy";
 import { WorktreeUsers } from "./users";
@@ -190,6 +190,7 @@ export class WorktreeRemover {
     const owner = facts.folder === "replaced" ? undefined : this.users.projectIn(target);
     if (owner) throw new Invalid(`プロジェクト「${owner.name}」のフォルダなので消せません`);
     if (opts.folder !== undefined && opts.folder !== facts.folder) throw new Invalid("ワークツリーのフォルダの様子が変わりました。もう一度確かめてください");
+    if (opts.deleteBranch && facts.branch !== null) await assertSpelling(repo, facts.branch);
     if (opts.seen && (opts.seen.branch !== facts.branch || (opts.seen.tip !== undefined && opts.seen.tip !== facts.tip))) {
       await events.changed().catch(() => {}); // 見せた PR の知らせが、切り替える前のブランチのまま残っていることがある
       throw new Invalid("確かめたあとで、ワークツリーのブランチかコミットが変わりました。もう一度確かめてください");

@@ -156,3 +156,14 @@ test("元のブランチをリベースしてからマージしても、残っ�
   t.git("branch", "-D", "base");
   assert.deepEqual(await t.base(), mergedTo("main", { pending: 2 }));
 });
+
+test("マージ先がリモートから消え、手元に古いものだけが残っていれば、「取ってきていません」でなく「もうない」", async () => {
+  const t = await setupMerged();
+  t.git("branch", "develop");
+  await t.found({ into: "develop", head_sha: t.sha("base"), merge_commit: "c".repeat(40) });
+  t.git("update-ref", "refs/remotes/origin/develop", "main");
+  t.git("update-ref", "refs/remotes/origin/main", "main");
+  assert.deepEqual(await t.base(), mergedTo("develop", { into_state: "behind", pending: null }));
+  t.git("update-ref", "-d", "refs/remotes/origin/develop");
+  assert.deepEqual(await t.base(), mergedTo("develop", { into_state: "removed", pending: null }));
+});

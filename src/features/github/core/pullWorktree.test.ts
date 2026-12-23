@@ -53,11 +53,13 @@ test("ワークツリー: 同じリポジトリの PR は元のブランチを�
   const { local, theirs, git } = setupRemote();
   const remotes = [remote("origin", "acme/app")];
 
+  // 同じ短い名前のタグがあっても、リモートのブランチから作る
+  git("tag", "origin/fix", "main");
   const same = await checkoutPullWorktree(local, { number: 1, head_ref: "fix", head_repo: "acme/app" }, remotes, "origin", remoteGit, creator(local));
   assert.equal(same.branch, "fix");
   assert.equal(same.main, false);
   assert.equal(fs.readFileSync(path.join(same.path, "a.txt"), "utf8"), "fixed\n");
-  assert.equal(git("rev-parse", "--abbrev-ref", "fix@{upstream}").trim(), "origin/fix");
+  assert.equal(git("rev-parse", "--symbolic-full-name", "fix@{upstream}").trim(), "refs/remotes/origin/fix");
 
   const fork = await checkoutPullWorktree(local, { number: 9, head_ref: "main", head_repo: "someone/app" }, remotes, "origin", remoteGit, creator(local));
   assert.equal(fork.branch, "pr-9");

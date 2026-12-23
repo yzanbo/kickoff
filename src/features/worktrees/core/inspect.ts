@@ -1,5 +1,4 @@
 // ワークツリーを消す前の確かめ: 画面の確認の材料（removalInfo。開いている内蔵ターミナルも。失うものの数え方は loss.ts）と、後始末の確かめ（inspectWorktree = コミットしていない変更・取り込み済みか・取り込んでいないコミット）
-import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
@@ -66,12 +65,6 @@ export async function mergeFactsOf(project: Project, branch: string, tip: string
     if (pr && (pr.head_sha === tip || (await isAncestor(repo, tip, pr.head_sha)))) return { merged: { via: "github", pr: pr.number }, unmerged };
   }
   return { merged: null, unmerged };
-}
-
-/** AI が指したワークツリー（フォルダ・一番上・ブランチの名前・フォルダの名前のどれか。空なら undefined） */
-export function findNamedWorktree(list: GitWorktree[], name: string | undefined): GitWorktree | undefined {
-  const key = name?.trim();
-  return key ? list.find((w) => [w.path, w.root, w.branch, path.basename(w.root)].includes(key)) : undefined;
 }
 
 /** ワークツリーの一覧の文（AI に選んでもらうため。本体は除く） */

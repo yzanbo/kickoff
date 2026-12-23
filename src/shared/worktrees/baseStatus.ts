@@ -4,8 +4,8 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 /** 元のブランチの様子: open = まだマージされていない・merged = マージ済み・gone = もうない（マージされたかは分からない） */
 export type WorktreeBaseState = "open" | "merged" | "gone";
 
-/** マージ先の様子: ready = 数を比べられる・behind = マージのコミットがまだ手元にない（最新を取ってきていない）・missing = マージ先のブランチが手元に 1 つもない */
-export type MergedIntoState = "ready" | "behind" | "missing";
+/** マージ先の様子: ready = 数を比べられる・behind = マージのコミットがまだ手元にない（最新を取ってきていない）・missing = マージ先のブランチが手元に 1 つもない・removed = リモートのマージ先が消え、手元には古いものだけがある（取ってくる相手がない） */
+export type MergedIntoState = "ready" | "behind" | "missing" | "removed";
 
 export interface WorktreeBaseStatus {
   /** 元のブランチの名前（「feat/a」「origin/main」） */
@@ -35,6 +35,7 @@ function detailOf({ state, into, into_state, pending }: WorktreeBaseStatus): str
   if (state === "open") return pendingText(pending);
   const merged = `${into} にマージ済み`;
   if (into_state === "missing") return `${merged}。${into} は手元にありません`;
+  if (into_state === "removed") return `${merged}。${into} は、リモートにもうありません`;
   // 0 件と同じ見え方にすると、取り込むものがないように見える
   if (into_state === "behind") return `${merged}。${into} の最新を、まだ取ってきていません`;
   const count = pendingText(pending);

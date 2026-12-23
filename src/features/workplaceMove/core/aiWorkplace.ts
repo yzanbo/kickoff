@@ -17,7 +17,7 @@ import { findBaseByName, resolveBase } from "@/foundation/core/workplace/bases";
 import { carryChanges, carryRefusal } from "@/foundation/core/workplace/carry";
 import { keepMoveBase } from "@/foundation/core/workplace/carryBackup";
 import { branchMatcher } from "@/foundation/core/workplace/reads";
-import { listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
+import { findNamedWorktree, listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
 import { newWorktreeLabel, type WorkplaceMovePlan } from "./reserve";
 import { busyChatsIn, CHILD_PROJECT_MOVE_REFUSAL, terminalLabel } from "./target";
 import { runningTerminals, workplaceMoveBlocked, type WorkplaceUserMoveDeps } from "./userMove";
@@ -170,7 +170,7 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
           const name = input.worktree?.trim();
           const list = await listWorktrees(project.repo_path);
           if (!name) throw new Error(`移す先のワークツリー（worktree: ブランチの名前かフォルダ）を渡してください。いまあるワークツリー: ${worktreeNames(list)}`);
-          const found = list.find((w) => [w.path, w.root, w.branch, path.basename(w.root)].includes(name));
+          const found = findNamedWorktree(list, name);
           if (!found) throw new Error(`ワークツリー「${name}」が見つかりません。いまあるワークツリー: ${worktreeNames(list)}`);
           if (!found.main) {
             if (found.prunable || !fs.existsSync(found.path)) throw new Error("移す先のワークツリーのフォルダが見つかりません");

@@ -91,6 +91,19 @@ export async function findWorktree(repo: string, folder: string): Promise<GitWor
   return (await listWorktrees(repo)).find((w) => w.path === folder);
 }
 
+/**
+ * AI が名前で指したワークツリー（空・見つからない・フォルダの名前が 2 つに当てはまるなら undefined）。フォルダ → ブランチの名前 → フォルダの名前の順に探す:
+ * 作ったあとで別のブランチに切り替えたワークツリーのフォルダの名前が、ほかのワークツリーのブランチの名前と同じことがある（AI に見せる一覧はブランチの名前）
+ */
+export function findNamedWorktree(list: readonly GitWorktree[], name: string | undefined): GitWorktree | undefined {
+  const key = name?.trim();
+  if (!key) return undefined;
+  const exact = list.find((w) => w.path === key || w.root === key) ?? list.find((w) => w.branch === key);
+  if (exact) return exact;
+  const named = list.filter((w) => path.basename(w.root) === key);
+  return named.length === 1 ? named[0] : undefined;
+}
+
 /** フォルダ dir を、いちばん深く含む作業場所（パスはどちらも realpath でそろえたもの。なければ undefined） */
 export function deepestWorkplace<T extends { path: string }>(dir: string, workplaces: readonly T[]): T | undefined {
   let best: T | undefined;
