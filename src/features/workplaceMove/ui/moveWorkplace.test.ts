@@ -14,6 +14,7 @@ installMemoryStorage();
 function makeCheck(patch: Partial<WorkplaceMoveCheck> = {}): WorkplaceMoveCheck {
   return {
     changes: [],
+    submodules: [],
     terminals: [],
     reserved: [],
     blocked: null,
@@ -89,6 +90,20 @@ test("移動確認: 「次回以降表示しない」が有効でも、新しい
 
   answerConfirm(null);
   assert.equal(await confirmWorkplaceMove({ kind: "new", branch: "feat/cancel", base: null }, makeCheck({ changes: ["a.ts"] }), makeChat(1)), null);
+});
+
+test("移動確認: サブモジュールの中の変更は、持っていけずに残ると書く。それだけなら、持っていくかを聞かない", async () => {
+  writeSetting(storage.settings.confirmMove, true);
+  const place = { kind: "new", branch: "feat/sub", base: null } as const;
+  const both = answerConfirm(true);
+  assert.deepEqual(await confirmWorkplaceMove(place, makeCheck({ changes: ["a.ts"], submodules: ["lib"] }), makeChat(1)), { carry: true });
+  assert.match(both[0]?.kind === "confirm" ? (both[0].message ?? "") : "", /1 ファイルあります[\s\S]*元の作業場所に残します: lib/);
+  const only = answerConfirm(false);
+  assert.deepEqual(await confirmWorkplaceMove(place, makeCheck({ submodules: ["lib"] }), makeChat(1)), { carry: false });
+  const req = only[0];
+  assert.ok(req?.kind === "confirm");
+  assert.match(req.message ?? "", /^サブモジュールの中の変更は持っていけないので、元の作業場所に残します: lib。/);
+  assert.equal(req.checks?.some((c) => c.label.includes("持っていく")), false);
 });
 
 test("移動確認: 既存ワークツリーへの変更残り・稼働中ターミナル・フォルダ欠損を本文に添え、実行中や環境整備チャットは移せない", async () => {

@@ -8,7 +8,7 @@ import { fileNames } from "@shared/foundation/fileNames";
 import { GIT_OPERATION_LABELS } from "@shared/foundation/gitOperation";
 import { git, nulList, type Git } from "./git";
 import { gitOperation } from "./operation";
-import { changedCount, gitPrefix, readStashes, repoTop } from "./reads";
+import { gitPrefix, readStashes, repoTop } from "./reads";
 
 /** 持っていく途中の変更（stash の項目の ID と、見分ける印） */
 export interface CarriedChanges {
@@ -22,7 +22,7 @@ export interface CarriedChanges {
  * git stash は範囲を「.」に絞っても、範囲の外でステージした変更まで退避に入れる。持っていく一覧に出ず、元の場所にも残って二重になるので断る
  */
 export async function carryRefusal(dir: string): Promise<string | null> {
-  if ((await changedCount(dir, { scope: "." })) === 0) return null;
+  if ((await carryChanges(dir)).files.length === 0) return null;
   const operation = await gitOperation(dir);
   if (operation) return `${GIT_OPERATION_LABELS[operation]}の途中なので、コミットしていない変更を持っていけません。変更の画面で「続ける」か「取りやめる」を押して終えてから、やり直してください`;
   const unresolved = await unresolvedFiles(dir);
@@ -34,6 +34,12 @@ export async function carryRefusal(dir: string): Promise<string | null> {
   if (outside.length === 0) return null;
   return `プロジェクトのフォルダ（${prefix}）の外に、ステージした変更があるので、コミットしていない変更を持っていけません: ${fileNames(outside)}。ステージを外すか、コミットしてからやり直してください`;
 }
+
+/**
+ * 差のあるファイル（リポジトリの一番上からのパス。top = 一番上で動かす git）。
+ * サブモジュールは比べない: 中の変更は退避に入らず元の場所に残り、移した先ではまだ取ってきていないので、入ったかを決められない
+ */
+export const diffNames = (top: Git, ...args: string[]): Promise<string[]> => top.nul(["diff", "--name-only", "--no-renames", "--no-relative", "--ignore-submodules=all", "-z", ...args]);
 
 /** 未解決（ぶつかったまま）のファイル（リポジトリ全体。一番上からのパス） */
 export async function unresolvedFiles(dir: string): Promise<string[]> {
@@ -58,14 +64,13 @@ export async function dropCarry(dir: string, carried: CarriedChanges): Promise<v
 export async function carryMissing(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<{ tracked: string[]; untracked: string[] }> {
   // git diff の名前はリポジトリの一番上から数えるので、そこで動かす
   const top = git((await repoTop(dir)) ?? dir);
-  const names = ["diff", "--name-only", "--no-renames", "--no-relative", "-z"];
-  const [carried, differs] = await Promise.all([top.nul([...names, `${sha}^1`, sha]), top.nul([...names, sha])]);
+  const [carried, differs] = await Promise.all([diffNames(top, `${sha}^1`, sha), diffNames(top, sha)]);
   const now = new Set(differs);
   return { tracked: carried.filter((file) => now.has(file)), untracked: await untrackedMissing(top, sha) };
 }
 
 /** 退避にある、まだ git add していなかった新しいファイル（3 つ目の親）のうち、作業ツリーの中身と違うもの。別の索引に読み込んで比べる（改行の変換やリンクを git に任せる） */
-async function untrackedMissing(top: Git, sha: string): Promise<string[]> {
+export async function untrackedMissing(top: Git, sha: string): Promise<string[]> {
   if (!(await top.ok(["rev-parse", "--verify", "-q", `${sha}^3`]))) return [];
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "kickoff-carry-"));
   try {
@@ -77,19 +82,27 @@ async function untrackedMissing(top: Git, sha: string): Promise<string[]> {
   }
 }
 
-/** 持っていくファイルの一覧（移す前の確かめに出す。dir の中から見たパス） */
-export async function carryFiles(dir: string): Promise<string[]> {
-  const parts = await git(dir).nul(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."]);
+/** git status の行（--porcelain=v2）の、パスより前にある欄の数（1 = ふつうの変更 / 2 = 名前の変更 / u = 未解決 / ? = まだ Git にない） */
+const STATUS_FIELDS: Record<string, number> = { "1": 8, "2": 9, u: 10, "?": 1 };
+
+/**
+ * dir の中のコミットしていない変更（移す前の確かめに出す。リポジトリの一番上からのパス）。files = 持っていくファイル /
+ * submodules = 変更のあるサブモジュール（git stash は中の変更も進んだコミットも退避に入れないので、元の場所に残る）
+ */
+export async function carryChanges(dir: string): Promise<{ files: string[]; submodules: string[] }> {
+  const parts = await git(dir).nul(["status", "--porcelain=v2", "-z", "--untracked-files=all", "--", "."]);
   const files: string[] = [];
+  const submodules: string[] = [];
   for (let i = 0; i < parts.length; i++) {
-    const entry = parts[i];
-    if (entry.length < 4) continue;
-    const code = entry.slice(0, 2);
-    files.push(entry.slice(3));
+    const fields = parts[i].split(" ");
+    const [kind, , sub = ""] = fields;
+    if (!(kind in STATUS_FIELDS)) continue;
+    const list = kind !== "?" && sub.startsWith("S") ? submodules : files;
+    list.push(fields.slice(STATUS_FIELDS[kind]).join(" "));
     // 名前の変更は元の名前が続くので読み飛ばす
-    if (code.includes("R") || code.includes("C")) i++;
+    if (kind === "2") i++;
   }
-  return files;
+  return { files, submodules };
 }
 
 /** 印の付いた退避の ID（なければ null） */

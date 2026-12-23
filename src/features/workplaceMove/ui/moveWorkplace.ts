@@ -3,7 +3,7 @@
 import type { Chat } from "@shared/chat/types";
 import { CHATS_SECTION_NAME } from "@shared/chat/settingsNames";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
-import { carryLines } from "@shared/workplaceMove/carryNotes";
+import { carryLines, submodulesNote } from "@shared/workplaceMove/carryNotes";
 import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { errorMessage } from "@shared/foundation/errors";
 import { workplaceMoveApi } from "./api";
@@ -63,6 +63,7 @@ export async function confirmWorkplaceMove(place: WorkplaceChoice, check: Workpl
         "持っていくと元の場所からは消えます。ほかのチャットの変更が混ざっていないか、一覧で確かめてください。",
         "元のブランチが同じ所を変えていると、ぶつかることがあります。そのときも移し、ぶつかったファイルを知らせるので、移した先で直してください。",
         fileList(check.changes),
+        ...(check.submodules.length > 0 ? [`${submodulesNote(check.submodules)}。`] : []),
         ...lines,
       ].join("\n\n"),
       confirmLabel: "移す",
@@ -70,7 +71,11 @@ export async function confirmWorkplaceMove(place: WorkplaceChoice, check: Workpl
     });
     return picked ? { carry: Boolean(picked.checked[0]) } : null;
   }
-  const changes = check.changes.length > 0 ? [`元の作業場所に、コミットしていない変更が ${check.changes.length} ファイル残ります（持っていけるのは新しいワークツリーへ移すときだけ）。`] : [];
+  // 新しいワークツリーでここへ来るのは、変更がサブモジュールの中だけのとき
+  const changes = [
+    ...(check.changes.length > 0 ? [`元の作業場所に、コミットしていない変更が ${check.changes.length} ファイル残ります（持っていけるのは新しいワークツリーへ移すときだけ）。`] : []),
+    ...(check.submodules.length > 0 ? [`${submodulesNote(check.submodules)}。`] : []),
+  ];
   const ok = await confirmUnlessSkipped(
     storage.settings.confirmMove,
     { title, message: [...changes, ...lines].join("\n\n"), confirmLabel: "移す" },

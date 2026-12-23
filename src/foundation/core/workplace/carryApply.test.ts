@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { addSubmodule, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { stashForCarry } from "./carryStash";
 import { applyCarryTo, carryOutcomeOf, hashFiles, openCarryFiles } from "./carryApply";
@@ -114,6 +114,44 @@ test("移した先に別の中身がある新しいファイルは「入らな�
   const same = await carriedTo((w) => (w("new.txt", "mine\n"), w("long.txt", long["long.txt"].replace("1", "theirs"))), (w) => (w("new.txt", "mine\n"), w("long.txt", long["long.txt"].replace("9", "mine"))), { files: long });
   assert.deepEqual(await same.apply(), { kind: "clean" });
   assert.equal(same.read("long.txt"), "theirs\n2\n3\n4\n5\n6\n7\n8\nmine\n");
+});
+
+test("同じ変更がもう入っているファイル・移した先で名前の変わったファイルを、入らなかったと取り違えない", async () => {
+  const long = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
+  const t = await carriedTo(
+    (w, git) => {
+      w("same.txt", long.replace("1", "theirs").replace("9", "mine"));
+      git("mv", "old.txt", "moved.txt");
+      w("new.txt", "theirs\n");
+    },
+    (w) => {
+      w("same.txt", long.replace("9", "mine"));
+      w("old.txt", long.replace("5", "mine"));
+      w("new.txt", "mine\n");
+    },
+    { files: { "same.txt": long, "old.txt": long.replace("1", "old") } },
+  );
+  assert.deepEqual(await t.apply(), { kind: "conflict", unresolved: [], blocked: ["new.txt"], unstaged: false });
+  assert.match(t.read("moved.txt"), /4\nmine\n6/);
+});
+
+test("サブモジュールに変更があっても、ほかの変更は入る", async () => {
+  const root = tempDir({ real: true });
+  const { dir, git } = gitRepo({ dir: path.join(root, "app"), files: BASE });
+  const sub = addSubmodule(dir, "sub");
+  const wt = path.join(root, "wt");
+  git("worktree", "add", "-q", "-b", "theirs", wt);
+  writer(wt)("new.txt", "theirs\n");
+  writer(sub.dir)("in.txt", "changed\n");
+  sub.git("commit", "-q", "-am", "sub");
+  git("add", "sub");
+  writer(dir)("text.txt", "1\n2\nmine\n");
+  writer(dir)("new.txt", "mine\n");
+  const carried = await stashForCarry(dir);
+  assert.ok(carried);
+  assert.deepEqual(await applyCarryTo(wt, carried), { kind: "conflict", unresolved: [], blocked: ["new.txt"], unstaged: false });
+  assert.equal(fs.readFileSync(path.join(wt, "text.txt"), "utf8"), "1\n2\nmine\n");
+  assert.equal(fs.readFileSync(path.join(sub.dir, "in.txt"), "utf8"), "changed\n");
 });
 
 test("新しいファイルの名前が移した先のフォルダと重なったとき、巻き添えで入らなかった新しいファイルも挙げる", async () => {

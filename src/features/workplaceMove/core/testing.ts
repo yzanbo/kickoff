@@ -45,8 +45,8 @@ export async function busyTurn(ctx: Ctx, chatId: number, text = "移って作っ
   await until(async () => watch.lastTools() !== before && watch.lastTools().length > 0 && (await isBusy(ctx, chatId)));
   const servers = watch.lastTools();
   const tools = {
-    move(args: Record<string, unknown>, askCarry: (request: { files: string[] }) => Promise<boolean>) {
-      watch.answer(async (input) => ((await askCarry(input as { files: string[] })) ? { action: "allow" } : { action: "deny" }));
+    move(args: Record<string, unknown>, askCarry: (request: { files: string[]; submodules: string[] }) => Promise<boolean>) {
+      watch.answer(async (input) => ((await askCarry(input as { files: string[]; submodules: string[] })) ? { action: "allow" } : { action: "deny" }));
       return watch.call("move_workplace", args, servers);
     },
     cancel: () => watch.call("cancel_workplace_move", {}, servers),

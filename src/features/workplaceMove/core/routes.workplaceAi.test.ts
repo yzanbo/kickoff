@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
-import { gitIn } from "@/foundation/core/testing/gitRepo";
+import { addSubmodule, gitIn } from "@/foundation/core/testing/gitRepo";
 import { allowCarry as allow, busyTurn, continuations, duringMove, mainChat } from "@/features/workplaceMove/core/testing";
 import { chatOf, eventsOf, isBusy, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
 
@@ -113,12 +113,17 @@ test("ツールの確かめ: 持っていくのは新しいワークツリーだ
   let asked: string[] | null = null;
   await tools.move({ to: "new_worktree", branch: "feat/clean", carry: true }, async (r) => ((asked = r.files), true));
   assert.equal(asked, null);
+  // サブモジュールの中の変更は持っていけないので、それだけなら聞かずに、残ることを返す
+  const sub = addSubmodule(project.repo_path, "sub");
+  fs.writeFileSync(path.join(sub.dir, "in.txt"), "changed\n");
+  assert.match(String(await tools.move({ to: "new_worktree", branch: "feat/clean", carry: true }, async (r) => ((asked = r.files), true))), /元の作業場所に残します: sub/);
+  assert.equal(asked, null);
   fs.writeFileSync(path.join(project.repo_path, "a.txt"), "changed\n");
   await assert.rejects(
-    tools.move({ to: "new_worktree", branch: "feat/carry", carry: true }, async (r) => ((asked = r.files), false)),
+    tools.move({ to: "new_worktree", branch: "feat/carry", carry: true }, async (r) => ((asked = [...r.files, ...r.submodules]), false)),
     /利用者が変更を持っていくのを断った/,
   );
-  assert.deepEqual(asked, ["a.txt"]);
+  assert.deepEqual(asked, ["a.txt", "sub"]);
   assert.equal((await liveOf(ctx, chatId)).workplace_move!.carry, false);
   release();
 });

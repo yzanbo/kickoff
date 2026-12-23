@@ -57,7 +57,7 @@ function workplaceTools(workplace: ReturnType<typeof createAiWorkplaceTools>) {
       },
       run: (args, turn) =>
         workplace.move(args, async (request) => {
-          const decision = await turn.ask({ toolName: AI_MOVE_WORKPLACE_TOOL, input: { ...args, files: request.files }, ...carryApprovalText(request), canRemember: false });
+          const decision = await turn.ask({ toolName: AI_MOVE_WORKPLACE_TOOL, input: { ...args, files: request.files, submodules: request.submodules }, ...carryApprovalText(request), canRemember: false });
           return decision.action === "allow" || decision.action === "allow_always";
         }, (card) => turn.ask(card)),
     }),

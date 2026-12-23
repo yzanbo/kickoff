@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { carryMissing, unresolvedFiles, type CarriedChanges } from "./carry";
+import { diffNames, unresolvedFiles, untrackedMissing, type CarriedChanges } from "./carry";
 import { git, type Git } from "./git";
 import { repoTop } from "./reads";
 
@@ -60,17 +60,31 @@ export async function applyCarryTo(dir: string, { sha }: Pick<CarriedChanges, "s
         failure = second;
       }
     }
-    const outcome = carryOutcomeOf({ ...(await carryFacts(dir, top, sha)), lostStage });
+    const facts = await carryFacts(dir, top, sha).catch(() => {
+      // 調べられなければ、入ったことにせず、元の失敗を伝える
+      throw failure;
+    });
+    const outcome = carryOutcomeOf({ ...facts, lostStage });
     if (!outcome) throw failure;
     return outcome;
   }
 }
 
 async function carryFacts(dir: string, top: Git, sha: string): Promise<Omit<CarryFacts, "lostStage">> {
-  const [unresolved, missing, changed] = await Promise.all([unresolvedFiles(dir), carryMissing(dir, { sha }), top.nul(["diff", "--name-only", "--no-renames", "--no-relative", "-z", "HEAD"])]);
-  // 元が違えば、入った変更でも中身は退避と違う（移した先の変更と合わさる）。変わっていれば入ったとみなす
-  const entered = new Set(changed);
-  return { unresolved, missing: missing.tracked.filter((file) => !entered.has(file)), blocked: missing.untracked };
+  const [unresolved, blocked] = await Promise.all([unresolvedFiles(dir), untrackedMissing(top, sha)]);
+  return { unresolved, missing: unresolved.length > 0 ? [] : await mergeMissing(top, sha), blocked };
+}
+
+/**
+ * 入るはずの中身になっていない、もとからあるファイル。元が違えば、入った変更でも中身は退避と違う（移した先の変更と合わさる・
+ * もう同じ変更が入っている・移した先で名前が変わっている）。退避と比べず、Git に作業ツリーの外で合わせさせた中身と比べる
+ */
+async function mergeMissing(top: Git, sha: string): Promise<string[]> {
+  // 1 行目が合わせた中身。ぶつかると終了コード 1
+  const [merged] = (await top.run(["merge-tree", "--write-tree", `--merge-base=${sha}^1`, "HEAD", sha], { okCodes: [1] })).split("\n");
+  const [changing, differs] = await Promise.all([diffNames(top, "HEAD", merged), diffNames(top, merged)]);
+  const now = new Set(differs);
+  return changing.filter((file) => now.has(file));
 }
 
 /** ファイルと、そのときの中身の印（ファイルがなければ null） */

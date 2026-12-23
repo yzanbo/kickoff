@@ -22,6 +22,9 @@ export function carryLines(carry: WorkplaceCarry): string[] {
   ];
 }
 
+/** 持っていけないサブモジュールのこと（移す前の確かめ・承認・移したあとの知らせのどれも同じ文） */
+export const submodulesNote = (submodules: readonly string[]): string => `サブモジュールの中の変更は持っていけないので、元の作業場所に残します: ${fileNames(submodules)}`;
+
 /** 控えのコミットからの取り出し方（AI に伝える） */
 function backupNote(sha: string, blocked: boolean): string {
   return [
@@ -31,9 +34,9 @@ function backupNote(sha: string, blocked: boolean): string {
   ].join("");
 }
 
-/** 直すものはないが、入れ直したのでステージが外れたことの知らせ（AI に 1 回だけ伝える） */
+/** 直すものはないが、入れ直したのでステージが外れたことの知らせ（AI に 1 回だけ伝える。git add した新しいファイルは、入れ直しても Git がステージに入れる） */
 export function carryUnstagedNote(carry: WorkplaceCarry): string {
-  return `持ってきた変更は全部入りましたが、ステージはすべて外れています（先に直すものはありません）。${backupNote(carry.backup, false)}`;
+  return `持ってきた変更は全部入りましたが、もとからあるファイルのステージは外れています（git add していた新しいファイルは、ステージに入ったままです。先に直すものはありません）。${backupNote(carry.backup, false)}`;
 }
 
 /** 頼まれた作業より先に直すことの知らせ（直し終えるまで、AI に送るたびに添える。files = まだ直っていないファイル） */

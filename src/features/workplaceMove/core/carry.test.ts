@@ -31,7 +31,7 @@ test("ステージが外れただけなら直すものはないので、移し�
   const carry = { unresolved: [], blocked: [], unstaged: true, backup: "abc" };
   const only = move(10, "/app", "/wt", carry);
   assert.equal(pendingCarryOf([only], [], "/wt"), null);
-  assert.match(workplaceMoveNote({ ...only.data, carried: true }), /ステージはすべて外れています[\s\S]*git show abc\^2:/);
+  assert.match(workplaceMoveNote({ ...only.data, carried: true }), /もとからあるファイルのステージは外れています（git add していた新しいファイルは、ステージに入ったまま[\s\S]*git show abc\^2:/);
 });
 
 test("退避の名前に、チャットと移した先を入れる（改行はつめる）", () => {

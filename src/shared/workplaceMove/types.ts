@@ -29,8 +29,10 @@ export interface WorkplaceMoved {
 
 /** 移す前の確かめの中身（GET /api/chats/:chatId/workplace） */
 export interface WorkplaceMoveCheck {
-  /** 元の作業場所のコミットしていない変更（プロジェクトのフォルダの中から見たパス。フォルダがなければ空） */
+  /** 元の作業場所のコミットしていない変更（リポジトリの一番上からのパス。フォルダがなければ空） */
   changes: string[];
+  /** 変更のあるサブモジュール（中の変更は持っていけず、元の作業場所に残る） */
+  submodules: string[];
   /** 元の作業場所で動いている内蔵ターミナル（止めずに残す） */
   terminals: RunningTerminal[];
   /** 片付けを予約したワークツリー（移す先にできない） */

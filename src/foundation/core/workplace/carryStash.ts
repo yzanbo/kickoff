@@ -5,9 +5,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { carryMissing, dropCarry, findStash, type CarriedChanges } from "./carry";
+import { carryChanges, carryMissing, diffNames, dropCarry, findStash, type CarriedChanges } from "./carry";
 import { git, type Git } from "./git";
-import { changedCount, repoTop } from "./reads";
+import { repoTop } from "./reads";
 
 /** 退避に入れるのに失敗し、作業ツリーも元に戻しきれなかった（変更は退避 carried にある。files = 戻らなかったファイル。調べられなければ空） */
 export class HalfStashed extends Error {
@@ -22,11 +22,11 @@ export class HalfStashed extends Error {
 
 /**
  * dir（プロジェクトのフォルダ。リポジトリの中のフォルダならその中だけ）のコミットしていない変更を stash に入れ、作業ツリーから外す。
- * 変更がなければ null。label = 退避の一覧に出す名前（ぶつかったときは控えとして残るため）。
+ * 持っていける変更がなければ（サブモジュールの中だけなら）null。label = 退避の一覧に出す名前（ぶつかったときは控えとして残るため）。
  * 途中で失敗したら作業ツリーを元に戻し、退避を消して投げる。戻しきれなければ、退避を残して HalfStashed を投げる
  */
 export async function stashForCarry(dir: string, label = "Kickoff の控え"): Promise<CarriedChanges | null> {
-  if ((await changedCount(dir, { scope: "." })) === 0) return null;
+  if ((await carryChanges(dir)).files.length === 0) return null;
   const tag = `kickoff-carry-${randomUUID()}`;
   try {
     await git(dir, { timeout: 120_000 }).run(["stash", "push", "--include-untracked", "-m", `${label} ${tag}`, "--", "."]);
@@ -58,8 +58,7 @@ async function restoreHalfStashed(dir: string, carried: Pick<CarriedChanges, "sh
   // 退避の 2 つ目の親は、入れたときのステージの中身そのもの
   await top.run(["read-tree", `${sha}^2`]);
   const { tracked, untracked } = await carryMissing(dir, carried);
-  const names = ["diff", "--name-only", "--no-renames", "--no-relative", "-z"];
-  const [rewritten, deleted] = await Promise.all([top.nul([...names, `${sha}^1`]), top.nul([...names, "--diff-filter=D", `${sha}^1`, sha])]);
+  const [rewritten, deleted] = await Promise.all([diffNames(top, `${sha}^1`), diffNames(top, "--diff-filter=D", `${sha}^1`, sha)]);
   // 外す途中で消したまま、コミットの中身を書く前に止まったファイルもある
   const gone = await absent(root, tracked);
   const untouched = tracked.filter((file) => gone.includes(file) || !rewritten.includes(file));

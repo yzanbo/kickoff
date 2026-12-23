@@ -9,11 +9,12 @@ import path from "node:path";
 import { AI_MOVE_WORKPLACE_TOOL, type AiWorkplaceTarget } from "@shared/workplaceMove/aiWorkplace";
 import type { Chat } from "@shared/chat/types";
 import { localRef, worktreeBaseLabel } from "@shared/foundation/worktreeBase";
+import { submodulesNote } from "@shared/workplaceMove/carryNotes";
 import { COMMON_PROJECT_LABEL, COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type ChatStoreDeps } from "@/features/chat/core/index";
 import { findBaseByName } from "@/foundation/core/workplace/bases";
-import { carryFiles, carryRefusal } from "@/foundation/core/workplace/carry";
+import { carryChanges, carryRefusal } from "@/foundation/core/workplace/carry";
 import { listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
 import type { WorkplaceMovePlan } from "./reserve";
 import { busyChatsIn, CHILD_PROJECT_MOVE_REFUSAL, terminalLabel } from "./target";
@@ -35,8 +36,15 @@ interface AiWorkplaceMoveInput {
   project?: string | number;
 }
 
+/** 持っていく変更（submodules = 中の変更を持っていけず、元の作業場所に残すサブモジュール） */
+interface CarryRequest {
+  label: string;
+  files: string[];
+  submodules: string[];
+}
+
 /** 持っていく変更の承認を聞く（許したら true） */
-type AskCarry = (request: { label: string; files: string[] }) => Promise<boolean>;
+type AskCarry = (request: CarryRequest) => Promise<boolean>;
 
 /** 作業場所を移す予約のツールの中身（できたら AI に返す文。できなければ理由の文で throw） */
 export interface AiWorkplaceTools {
@@ -114,6 +122,7 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
       if (baseName !== null && input.to !== "new_worktree") throw new Error("base_branch を渡せるのは、新しいワークツリー（to: new_worktree）へ移すときだけです");
 
       let plan: WorkplaceMovePlan;
+      let submodules: string[] = [];
       const continuation = input.continuation?.trim() || null;
       if (input.to === "new_worktree") {
         const branch = input.branch?.trim();
@@ -131,9 +140,10 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
           if (!fs.existsSync(dir)) throw new Error("いまの作業場所のフォルダがないので、変更は持っていけません");
           const refusal = await carryRefusal(dir);
           if (refusal) throw new Error(refusal);
-          const files = await carryFiles(dir);
-          if (files.length > 0) {
-            if (!(await askCarry({ label, files }))) throw new Error("利用者が変更を持っていくのを断ったので、予約しませんでした。持っていかずに移すか、利用者に聞いてください");
+          const changes = await carryChanges(dir);
+          submodules = changes.submodules;
+          if (changes.files.length > 0) {
+            if (!(await askCarry({ label, ...changes }))) throw new Error("利用者が変更を持っていくのを断ったので、予約しませんでした。持っていかずに移すか、利用者に聞いてください");
             carry = true;
           }
         }
@@ -169,6 +179,7 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
         finishing ? (plan.body.worktree_path === null && !plan.body.new_worktree_branch ? "片付けの予約があるので、先に片付けます（片付けると本体に戻るので、移すのはそれで済みます）。" : "片付けの予約があるので、先に片付けてから移します。") : null,
         input.to !== "new_worktree" ? null : baseName !== null ? "元のブランチの、移すときのいちばん新しいコミットから作ります。" : finishing ? "元のブランチ（base_branch）を省いたので、片付けのあと、本体のブランチから作ります。" : "元のブランチ（base_branch）を省いたので、移すときの、このチャットの作業場所のブランチから作ります。",
         plan.body.carry ? "コミットしていない変更は、新しいワークツリーへ持っていきます（元のブランチとぶつかったら、ぶつかったまま移し、直すファイルを知らせます）。" : input.to === "new_worktree" ? "コミットしていない変更は、元の作業場所に残ります。" : null,
+        submodules.length > 0 ? `${submodulesNote(submodules)}。` : null,
         running.length > 0 ? `元の作業場所で動いているターミナル（${running.map(terminalLabel).join("、")}）は止めずに残ります。` : null,
         busy > 0 ? `移す先では、ほかのチャット ${busy} 件が作業中です（同じファイルを書き換えるとぶつかることがあります）。` : null,
         "利用者は作業中の様子で予約を見て取り消せます。予約したら、結果を返答で伝えて作業を終えてください。",
@@ -183,7 +194,7 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
 }
 
 /** 承認カードの説明（持っていくファイルの一覧。多ければ先頭だけ） */
-export function carryApprovalText(request: { label: string; files: string[] }): { title: string; description: string } {
+export function carryApprovalText(request: CarryRequest): { title: string; description: string } {
   const shown = request.files.slice(0, CARRY_LIST_MAX);
   const rest = request.files.length - shown.length;
   return {
@@ -192,6 +203,7 @@ export function carryApprovalText(request: { label: string; files: string[] }): 
       `この作業が終わったら、このチャットを${request.label}へ移し、いまの作業場所のコミットしていない変更（${request.files.length} 件）を持っていきます（元の場所からはなくなります）。ほかのチャットの変更が混ざっていないか確かめてください。`,
       ...shown.map((f) => `- ${f}`),
       ...(rest > 0 ? [`ほか ${rest} 件`] : []),
+      ...(request.submodules.length > 0 ? [`${submodulesNote(request.submodules)}。`] : []),
     ].join("\n"),
   };
 }
