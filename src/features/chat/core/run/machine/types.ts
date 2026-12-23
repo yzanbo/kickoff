@@ -13,8 +13,8 @@ export type TurnKind = "message" | "pre_compact" | "compact" | "post_compact" | 
 export type TellGate = "opening" | "open" | "closed" | "never";
 
 /**
- * 作業の中の圧縮の様子。圧縮前指示から圧縮が終わるまで・作業中に手で頼んだ圧縮・圧縮中・圧縮したやり取りの途中は、
- * 同じ作業の中で重なることがある（手で圧縮する実行は待つ間と圧縮中と圧縮したあとが重なり、自動の圧縮が失敗すると待つ間と圧縮したあとが重なる）ので、
+ * 作業の中の圧縮の様子。圧縮前指示から圧縮が終わるまで・作業中に手で頼んだ圧縮・圧縮中は、
+ * 同じ作業の中で重なることがある（手で圧縮する実行・圧縮前指示のあとの自動の圧縮は、待つ間と圧縮中が重なる）ので、
  * 1 つの段階にせず並べて持つ
  */
 export interface Compaction {
@@ -24,8 +24,6 @@ export interface Compaction {
   afterTurn: boolean;
   /** 圧縮中（始めた時刻は終わるまで変えない） */
   running: { since: string; trigger: CompactTrigger } | null;
-  /** 圧縮したやり取りの途中（この間の「いま」は預かる） */
-  done: boolean;
 }
 
 /** AI の切り替えの引き継ぎの門（DB の写し。null = 引き継ぎなし。状態は @shared/chat/chatLive の HandoffState） */

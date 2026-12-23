@@ -17,13 +17,15 @@ export interface MessageState {
   durations: number[];
   /** 会話を圧縮している最中か（Claude Code の status の知らせ） */
   compacting: boolean;
+  /** 圧縮が成功した知らせ（status の null）を受け、要約の区切り（compact_boundary）が届くのを待っているか */
+  awaitingBoundary: boolean;
   /** 入力を書いている途中のメインエージェントのツールの呼び出し（ブロックの番号 → ツールの名前） */
   toolInputs: Map<number, string>;
   /** 動いたモデルをもう記録に付けたサブエージェント（起動した呼び出し ID） */
   subagentModels: Set<string>;
 }
 
-export const createMessageState = (): MessageState => ({ otherTasks: new Set(), starts: new Map(), durations: [], compacting: false, toolInputs: new Map(), subagentModels: new Set() });
+export const createMessageState = (): MessageState => ({ otherTasks: new Set(), starts: new Map(), durations: [], compacting: false, awaitingBoundary: false, toolInputs: new Map(), subagentModels: new Set() });
 
 /** 次の思考のかかった時間（終わりの知らせより先に中身が届いたら、まだ終わっていない最初の思考の始まりから数える） */
 function takeThinkingDuration(state: MessageState, now: number): number | undefined {
@@ -36,8 +38,16 @@ function takeThinkingDuration(state: MessageState, now: number): number | undefi
   return now - start;
 }
 
+/** 圧縮中を外す（区切りを待つのもやめる） */
+function endCompacting(state: MessageState, cb: ProviderCallbacks): void {
+  state.awaitingBoundary = false;
+  setCompacting(state, cb, false);
+}
+
 /** SDK のメッセージを Kickoff のイベントに変換する。init のときはセッション ID を返す */
 export function emitSdkMessage(msg: SDKMessage, cb: ProviderCallbacks, state: MessageState = createMessageState(), now = Date.now()): string | undefined {
+  // 区切りが届かないままメインの返答が始まったら、圧縮は済んでいる（圧縮中のまま「いま」を作業の終わりまで預からない）
+  if (state.awaitingBoundary && msg.type === "assistant" && msg.parent_tool_use_id === null) endCompacting(state, cb);
   switch (msg.type) {
     case "system":
       if (msg.subtype === "init") {
@@ -56,15 +66,21 @@ export function emitSdkMessage(msg: SDKMessage, cb: ProviderCallbacks, state: Me
           ...(post_tokens !== undefined ? { post_tokens } : {}),
           ...(duration_ms !== undefined ? { duration_ms } : {}),
         });
-        setCompacting(state, cb, false);
+        endCompacting(state, cb);
         return undefined;
       }
       // いまの段階（圧縮中・API に問い合わせ中）。圧縮の始まりと終わりを画面に知らせ、失敗したら理由を渡す（お知らせに残すかはコアが決める）。
       // 終わりは段階のなくなった知らせ（null）だけで見る。Claude Code は API に問い合わせを始めるたびに requesting を送り、長い圧縮の間にも挟まりうる。
-      // それで圧縮中を外すと、圧縮が続いているのに画面の圧縮中の表示（円・圧縮中の行）が消える（区切り compact_boundary と作業の終わりでも外れる）
+      // それで圧縮中を外すと、圧縮が続いているのに画面の圧縮中の表示（円・圧縮中の行）が消える（区切り compact_boundary と作業の終わりでも外れる）。
+      // 成功の null は区切りより先に届くので、区切りまで圧縮中のままにする（ここで外すと、預かった「いま」が要約の記録と圧縮後指示より先に伝わる）
       if (msg.subtype === "status") {
-        if (msg.status === "compacting") setCompacting(state, cb, true);
-        else if (msg.status === null) setCompacting(state, cb, false);
+        if (msg.status === "compacting") {
+          state.awaitingBoundary = false;
+          setCompacting(state, cb, true);
+        } else if (msg.status === null) {
+          if (state.compacting && msg.compact_result === "success") state.awaitingBoundary = true;
+          else endCompacting(state, cb);
+        }
         if (msg.compact_result === "failed") cb.compactFailed?.(msg.compact_error ?? null);
         return undefined;
       }

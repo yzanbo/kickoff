@@ -19,7 +19,7 @@ const pick = (live: ChatLive) => ({
   compacting: live.compacting?.trigger ?? null,
 });
 
-const idle: ReturnType<typeof pick> = { phase: "idle", preparing_for: null, compact_by: null, hold: null, compaction: { awaiting: false, after_turn: false, done: false }, input_closed: false, compacting: null };
+const idle: ReturnType<typeof pick> = { phase: "idle", preparing_for: null, compact_by: null, hold: null, compaction: { awaiting: false, after_turn: false }, input_closed: false, compacting: null };
 const env = { now: "2026-11-22T00:00:00.000Z", newId: () => "h1" };
 
 /** 作業中の段階を置く（指定のない欄はふつうの作業の始まり） */
@@ -30,7 +30,7 @@ const turn =
 const preparing = (why: PrepareReason) => (r: ChatRun) => r.commit({ ...r.run, phase: { kind: "preparing", why, stopRequested: false } });
 
 /** 圧縮の様子（書いた欄のほかは立っていない） */
-const compaction = (patch: Partial<ChatLive["compaction"]>): ChatLive["compaction"] => ({ awaiting: false, after_turn: false, done: false, ...patch });
+const compaction = (patch: Partial<ChatLive["compaction"]>): ChatLive["compaction"] => ({ awaiting: false, after_turn: false, ...patch });
 
 /** 段階 × 預かる理由: 作業中の状態を作り、段階・預かる理由・圧縮の様子・足す関数を比べる */
 const CASES: { name: string; arrange: (r: ChatRun) => void; want: Partial<ReturnType<typeof pick>> }[] = [
@@ -51,10 +51,10 @@ const CASES: { name: string; arrange: (r: ChatRun) => void; want: Partial<Return
   },
   {
     name: "圧縮中",
-    arrange: turn({ compaction: { ...noCompaction(), running: { since: env.now, trigger: "auto" }, done: true } }),
-    want: { phase: "compacting", hold: "compact", compaction: compaction({ done: true }), compacting: "auto" },
+    arrange: turn({ compaction: { ...noCompaction(), running: { since: env.now, trigger: "auto" } } }),
+    want: { phase: "compacting", hold: "compact", compacting: "auto" },
   },
-  { name: "圧縮したやり取りの途中", arrange: turn({ turn: "post_compact", compaction: compactionAtStart("post_compact") }), want: { phase: "compacted", hold: "exchange", compaction: compaction({ done: true }) } },
+  { name: "圧縮後指示の作業", arrange: turn({ turn: "post_compact", compaction: compactionAtStart("post_compact") }), want: { phase: "running" } },
   { name: "入力が閉じた", arrange: turn({ tell: "closed" }), want: { phase: "running", hold: "closed", input_closed: true } },
   {
     name: "預かった指示を書き直している",

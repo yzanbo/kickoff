@@ -5,7 +5,7 @@ import type { HoldReason } from "@shared/chat/chatLive";
 import type { QueuedMessage, WorkChain } from "@shared/chat/types";
 import type { ChatRunState, Compaction, ProviderHandoffGate, Phase, TurnKind, TurnPhase } from "./types";
 
-export const noCompaction = (): Compaction => ({ awaiting: false, afterTurn: false, running: null, done: false });
+export const noCompaction = (): Compaction => ({ awaiting: false, afterTurn: false, running: null });
 
 /** 作業していない状態（保存した出す箱を読み戻すときは restoreOutbox の形で。chain: 保存した一続きの作業） */
 export function initialRunState(saved: Outbox | null = null, chain: WorkChain | null = null): ChatRunState {
@@ -33,9 +33,9 @@ export const isSwitching = (p: Phase): boolean => p.kind === "preparing" && (p.w
 /** 圧縮中か、圧縮前指示を送ってから圧縮が終わるまでか */
 export const compactPhase = (c: Compaction): boolean => c.running !== null || c.awaiting;
 
-/** 作業を始めるときの圧縮の様子（手で圧縮する前の指示・手で圧縮する実行は待つ間、圧縮後指示の作業は圧縮したやり取りの途中） */
+/** 作業を始めるときの圧縮の様子（手で圧縮する前の指示・手で圧縮する実行は、圧縮が終わるのを待つ間） */
 export function compactionAtStart(turn: TurnKind): Compaction {
-  return { ...noCompaction(), awaiting: turn === "pre_compact" || turn === "compact", done: turn === "post_compact" };
+  return { ...noCompaction(), awaiting: turn === "pre_compact" || turn === "compact" };
 }
 
 /**
@@ -51,7 +51,7 @@ export function providerHandoffAllows(gate: ProviderHandoffGate, row?: QueuedMes
 /**
  * 「いま」を預かる理由（預からなければ null。預かる場面を足したらここに足す）:
  * 親の会話を写している（動かし始めたらその作業に伝える）/ 圧縮中か、圧縮前指示を送ってから圧縮が終わるまで（圧縮前指示の作業に混ざり、
- * 画面では圧縮より上に出て、要約したあとの会話に入ったかも分からないため）/ 圧縮したやり取りの途中（圧縮後指示のやり取りに混ざるため）/
+ * 画面では圧縮より上に出て、要約したあとの会話に入ったかも分からないため。圧縮が終わったら、圧縮後指示の次に伝える）/
  * いまの作業に足せなくなったあと（先に預かった指示より先に入らないように）/ 預かった指示を書き直している（その指示より先に入らないように）
  */
 export function holdOf(s: ChatRunState): HoldReason | null {
@@ -59,7 +59,6 @@ export function holdOf(s: ChatRunState): HoldReason | null {
   if (phase.kind === "preparing" && phase.why === "inherit") return "inherit";
   if (phase.kind === "turn") {
     if (compactPhase(phase.compaction)) return "compact";
-    if (phase.compaction.done) return "exchange";
     if (phase.tell === "closed") return "closed";
   }
   return s.outbox.now.some((m) => s.editing.now.includes(m.id)) ? "editing" : null;

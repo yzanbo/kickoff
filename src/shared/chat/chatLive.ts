@@ -5,7 +5,7 @@ import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { ProviderId } from "@shared/settings/types";
 
 /** 作業の段階（idle のほかは作業中。preparing = 送る準備・親の会話を写す・AI の切り替え・作業場所の移動、settling = 作業の終わりにすることを待つ） */
-export const WORK_PHASES = ["idle", "preparing", "running", "awaiting_compact", "compacting", "compacted", "settling"] as const;
+export const WORK_PHASES = ["idle", "preparing", "running", "awaiting_compact", "compacting", "settling"] as const;
 export type WorkPhase = (typeof WORK_PHASES)[number];
 
 /** 作業中か（段階が idle でない） */
@@ -17,8 +17,8 @@ export function isBusyPhase(phase: WorkPhase): boolean {
 const PREPARE_REASONS = ["send", "inherit", "switch_provider", "handoff_retry", "move_workplace"] as const;
 export type PrepareReason = (typeof PREPARE_REASONS)[number];
 
-/** 「いま」を預かる理由: 親の会話を写している / 圧縮の前と最中 / 圧縮したやり取りの途中 / 入力が閉じた / 預かった指示を書き直している */
-const HOLD_REASONS = ["inherit", "compact", "exchange", "closed", "editing"] as const;
+/** 「いま」を預かる理由: 親の会話を写している / 圧縮の前と最中 / 入力が閉じた / 預かった指示を書き直している */
+const HOLD_REASONS = ["inherit", "compact", "closed", "editing"] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
 
 /** AI の切り替えの引き継ぎの状態（送ってよい / 準備できていない / 送っている途中 / 受け取ったか分からない） */
@@ -110,8 +110,8 @@ export interface ChatLive {
   /** 「いま」を預かっている理由（預かっていなければ null） */
   hold: HoldReason | null;
   /**
-   * 出す箱の now の列（送った順）: 圧縮後指示と、圧縮前指示から圧縮のあとのやり取りが終わるまで・入力が閉じたあとに「いま」で送った指示（預かり）・移動の続き。
-   * 自分の指示はいまのやり取りに足さず、そのやり取りが終わってから送る（送信待ちより先。作業ごと送れない終わり方をしたら、送信待ちの先頭に入れる）
+   * 出す箱の now の列（送った順）: 圧縮後指示と、圧縮前指示から圧縮が終わるまで・入力が閉じたあとに「いま」で送った指示（預かり）・移動の続き。
+   * 圧縮が終わったら順にいまの作業へ伝え、伝えられなければ作業の終わりに送る（送信待ちより先。作業ごと送れない終わり方をしたら、送信待ちの先頭に入れる）
    */
   now: QueuedMessage[];
   /** 作業の終わりの予約（いまは AI が予約した作業場所の移動だけ） */
@@ -124,13 +124,11 @@ export interface ChatLive {
 
 /**
  * 作業の中の圧縮の様子。同じ作業の中で重なり、段階（phase）からは読めない:
- * awaiting = 圧縮前指示を送ってから圧縮が終わるまで（圧縮中も立つ）/ after_turn = 作業中に手で頼んだ圧縮の圧縮前指示を伝えた（この作業が最後まで終わったら圧縮する。画面は「いまの作業が終わったら圧縮します」）/
- * done = 圧縮したやり取りの途中（手で圧縮する実行の終わりまで段階が awaiting_compact のままでも立つ。この間の「いま」も預かる）
+ * awaiting = 圧縮前指示を送ってから圧縮が終わるまで（圧縮中も立つ）/ after_turn = 作業中に手で頼んだ圧縮の圧縮前指示を伝えた（この作業が最後まで終わったら圧縮する。画面は「いまの作業が終わったら圧縮します」）
  */
 export interface LiveCompaction {
   awaiting: boolean;
   after_turn: boolean;
-  done: boolean;
 }
 
 /** 送信待ちが空で、待っていない様子 */
@@ -155,7 +153,7 @@ export const EMPTY_CHAT_LIVE: ChatLive = {
   hold: null,
   now: [],
   turn_end: [],
-  compaction: { awaiting: false, after_turn: false, done: false },
+  compaction: { awaiting: false, after_turn: false },
   input_closed: false,
 };
 

@@ -96,14 +96,14 @@ export function startCompact(s: ChatRunState, env: Env, trigger: CompactTrigger 
 }
 
 /**
- * 預かりの頭を、いまの作業に足す（足している途中の行があれば、その結果を待つ）。書き直している行・圧縮中と圧縮前指示から圧縮が終わるまで・
- * 圧縮したやり取りの途中の自分の指示（圧縮後指示だけは足す）・足す関数がまだないか閉じたときは待つ（作業の終わりに新しい作業として送る）
+ * 預かりの頭を、いまの作業に足す（足している途中の行があれば、その結果を待つので、圧縮後指示を頭に置けば自分の指示はその次になる）。
+ * 書き直している行・圧縮中と圧縮前指示から圧縮が終わるまで・足す関数がまだないか閉じたときは待つ（作業の終わりに新しい作業として送る）
  */
 export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
   const p = s.phase;
   const head = s.outbox.now[0];
   if (p.kind !== "turn" || p.telling !== null || !head || s.editing.now.includes(head.id)) return s;
-  if (compactPhase(p.compaction) || (p.compaction.done && !head.post_compact) || p.tell !== "open") return s;
+  if (compactPhase(p.compaction) || p.tell !== "open") return s;
   effects.push({ do: "tell", turnId: p.id, item: head });
   return { ...s, phase: { ...p, telling: head.id } };
 }

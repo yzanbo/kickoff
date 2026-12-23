@@ -142,7 +142,27 @@ test("圧縮: status の知らせで圧縮の始まりと終わりを 1 回ず�
   emitSdkMessage(status("requesting"), cb, state);
   emitSdkMessage(status("compacting", { compact_output_chars: 1200 }), cb, state);
   emitSdkMessage(status(null, { compact_result: "success" }), cb, state);
+  // 成功しても区切りが届くまでは圧縮中のまま。区切りが来ないままメインの返答が始まったら終わり（サブエージェントの返答では終わらない）
+  const reply = (parent: string | null) => ({ type: "assistant", parent_tool_use_id: parent, message: { id: "a", model: "m", content: [] } }) as unknown as SDKMessage;
+  emitSdkMessage(reply("tool-1"), cb, state);
+  assert.equal(changes.at(-1), true);
+  emitSdkMessage(reply(null), cb, state);
   assert.deepEqual(changes, [true, false, true, false, true, false, true, false]);
   assert.deepEqual(failures, ["too long", null]);
   assert.deepEqual(events, [{ type: "compact", trigger: "auto", pre_tokens: 150_000, post_tokens: 20_000, duration_ms: 53_000 }]);
+});
+
+test("圧縮の知らせの順: Claude Code は成功の status を区切りより先に送るが、要約の記録を出してから圧縮中を外す（預かった「いま」が圧縮後指示より先に伝わらないように）", () => {
+  const order: string[] = [];
+  const { cb } = recorder();
+  cb.compacting = (active) => order.push(active ? "始まり" : "終わり");
+  cb.emit = (event) => order.push(event.type);
+  const state = createMessageState();
+  const system = (extra: object) => emitSdkMessage({ type: "system", ...extra } as unknown as SDKMessage, cb, state);
+  for (const trigger of ["auto", "manual"]) {
+    system({ subtype: "status", status: "compacting" });
+    system({ subtype: "status", status: null, compact_result: "success" });
+    system({ subtype: "compact_boundary", compact_metadata: { trigger, pre_tokens: 70_000, post_tokens: 2_000 } });
+  }
+  assert.deepEqual(order, ["始まり", "compact", "終わり", "始まり", "compact", "終わり"]);
 });

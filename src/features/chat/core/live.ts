@@ -33,18 +33,18 @@ export function liveOf(runtime: ChatRun): ChatLive {
     hold: holdOf(s),
     now: s.outbox.now,
     turn_end: move ? [{ kind: "workplace_move", label: move.label }] : [],
-    compaction: { awaiting: compaction.awaiting, after_turn: compaction.afterTurn, done: compaction.done },
+    compaction: { awaiting: compaction.awaiting, after_turn: compaction.afterTurn },
     input_closed: turn?.tell === "closed",
   };
 }
 
-/** 作業の段階（作業していない / 送る準備 / 圧縮中 / 圧縮前指示から圧縮が終わるまで / 圧縮したやり取りの途中 / ふつうの作業）。重なったら前のものを出す */
+/** 作業の段階（作業していない / 送る準備 / 圧縮中 / 圧縮前指示から圧縮が終わるまで / ふつうの作業）。重なったら前のものを出す */
 function phaseOf(s: ChatRunState): WorkPhase {
   const turn = turnOf(s);
   const { kind } = s.phase;
   if (!turn) return kind === "preparing" || kind === "settling" ? kind : "idle";
-  const { running, awaiting, done } = turn.compaction;
-  return running ? "compacting" : awaiting ? "awaiting_compact" : done ? "compacted" : "running";
+  const { running, awaiting } = turn.compaction;
+  return running ? "compacting" : awaiting ? "awaiting_compact" : "running";
 }
 
 /** 送信待ちの様子 */

@@ -10,9 +10,9 @@ export const isWaitingCompact = (live: Pick<ChatLive, "phase">): boolean => live
 
 /**
  * 作業中に預かった「いま」の指示をいつ送るか（圧縮を待つ間 = 圧縮のあと / いまの作業に足せなくなったあと = 作業の終わり /
- * 圧縮したやり取りの途中 = そのやり取りの終わり / ほか = 作業の終わり）。作業していなければ呼ぶ側が next
+ * ほか = いまの作業にすぐ伝える）。作業していなければ呼ぶ側が next
  */
-export function afterCompactUntilOf(live: Pick<ChatLive, "phase" | "input_closed" | "compaction">): AfterCompactUntil {
+export function afterCompactUntilOf(live: Pick<ChatLive, "phase" | "input_closed">): AfterCompactUntil {
   if (isWaitingCompact(live)) return "compact";
-  return live.input_closed ? "closed" : live.compaction.done ? "exchange" : "turn";
+  return live.input_closed ? "closed" : "turn";
 }
