@@ -160,9 +160,32 @@ test("送り先に手元にないコミットがあれば、何を取り込め�
   commit("feat");
   const refused = await push({ to: "same_name", seen_upstream: "origin/develop" });
   assert.equal(refused.status, 409);
-  assert.match(errorOf(refused), /「origin\/feat」に、手元にないコミットがあるので、プッシュできません.*「履歴」の強制プッシュ/);
+  assert.match(errorOf(refused), /「origin\/feat」に、手元にないコミットがあるので、プッシュできません/);
   assert.equal(remoteTip("feat"), others);
   assert.equal((await target()).target.kind, "crossed");
+});
+
+test("進んでいる断りに強制プッシュを案内するのは、同じ名前のブランチを追いかけているときだけ（ずれていると、強制プッシュは develop を上書きする）", async () => {
+  const { git, push, commit } = pushSetup();
+  git("switch", "-q", "-c", "feat", "main");
+  commit("feat");
+  await push();
+  commit("ほかの人");
+  git("push", "-q", "origin", "feat", "feat:develop");
+  git("reset", "-q", "--hard", "HEAD~1");
+  commit("feat-2");
+  const refused = async (destination?: PushDestination) => {
+    const res = await push(destination);
+    assert.equal(res.status, 409);
+    assert.match(errorOf(res), /手元にないコミットがあるので、プッシュできません/);
+    return errorOf(res).includes("強制プッシュ");
+  };
+  assert.equal(await refused(), true);
+  git("branch", "-q", "--unset-upstream");
+  assert.equal(await refused(), false);
+  git("branch", "-q", "--set-upstream-to=origin/develop");
+  assert.equal(await refused({ to: "same_name", seen_upstream: "origin/develop" }), false);
+  assert.equal(await refused({ to: "upstream", seen_upstream: "origin/develop" }), false);
 });
 
 test("プッシュの行き先を変える Git の設定や、同じ名前のタグがあっても、選んだ名前のブランチだけに入る", async () => {
@@ -212,6 +235,9 @@ test("まだコミットのないリポジトリでも、送り先を読めて�
   git("switch", "-q", "--orphan", "first");
   const params = { projectId: project.id };
   assert.deepEqual((await api("GET /api/projects/:projectId/git/push-target", { params, query: {} })).body, { branch: "first", target: { kind: "first" }, several_remotes: false, publish_remote: "origin" });
+  const refused = await api("POST /api/projects/:projectId/git/push", { params, body: {} });
+  assert.equal(refused.status, 400);
+  assert.match(errorOf(refused), /「first」には、プッシュするコミットがありません/);
   commitFile(dir, "b.txt", "b\n", "はじめ");
   assert.equal((await api("POST /api/projects/:projectId/git/push", { params, body: {} })).status, 200);
   assert.equal(gitIn(bare)("rev-parse", "refs/heads/first").trim(), git("rev-parse", "HEAD").trim());

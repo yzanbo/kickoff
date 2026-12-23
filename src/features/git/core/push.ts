@@ -5,7 +5,7 @@ import { acceptsDestination, NO_PUBLISH_REMOTE, PUSH_TARGET_REQUIRED, pushTarget
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git, isBehindRemote, literalUrl, type Git } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
-import { currentBranch, isAncestor, listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
+import { branchHeadOf, currentBranch, isAncestor, listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
 import { assertRefName, NETWORK_TIMEOUT } from "./actionKit";
 
 /** 送り先の指定（本文） */
@@ -33,14 +33,16 @@ async function publishRemote(repo: string): Promise<string> {
 
 /**
  * 手元の branch を to へ送る（track = 送ったあと to を追いかける）。両側を完全な名前で書く: 受ける側を省くと、利用者の設定（push.default・remote.<名前>.push）で
- * 名前の違うブランチに入り、短い名前だと同じ名前のタグと区別できない。送り先のほうが進んでいる断りは、どうすればよいかが git の文から分からないので言い直す
+ * 名前の違うブランチに入り、短い名前だと同じ名前のタグと区別できない。送り先のほうが進んでいる断りは、どうすればよいかが git の文から分からないので言い直す。
+ * 強制プッシュを案内するのは、同じ名前のブランチを追いかけているときだけ（強制プッシュは追いかけ先へ送るので、名前がずれていると develop などを上書きする）
  */
 async function send(net: Git, branch: string, to: Pick<Tracking, "remote" | "branch">, { track }: { track: boolean }): Promise<void> {
   try {
     await net.run(["push", "-q", ...(track ? ["-u"] : []), to.remote, `refs/heads/${branch}:refs/heads/${to.branch}`]);
   } catch (e) {
     const name = trackingName(to);
-    if (isBehindRemote(e)) throw new Conflict(`「${name}」に、手元にないコミットがあるので、プッシュできません。「${name}」を取り込んでから、もう一度プッシュしてください（プッシュ済みのコミットを修正したあとなら、「履歴」の強制プッシュを使ってください）`);
+    const force = !track && to.branch === branch ? "（プッシュ済みのコミットを修正したあとなら、「履歴」の強制プッシュを使ってください）" : "";
+    if (isBehindRemote(e)) throw new Conflict(`「${name}」に、手元にないコミットがあるので、プッシュできません。「${name}」を取り込んでから、もう一度プッシュしてください${force}`);
     throw e;
   }
 }
@@ -56,7 +58,9 @@ function targetRequired(branch: string, upstream: string | null): Conflict {
  * 追いかけ先の名前がずれていて、送り先の指定がないか、選んだときと追いかけ先が違えば、送らずに断る（印 PUSH_TARGET_REQUIRED）
  */
 export async function pushTo(repo: string, branch: string, net: Git, destination?: PushDestination): Promise<void> {
-  const tracking = await trackingOf(repo, branch);
+  const head = await branchHeadOf(repo, branch);
+  if (!head) throw new Invalid(`「${branch}」には、プッシュするコミットがありません（まだコミットしていないか、ブランチがもうありません）`);
+  const { tracking } = head;
   const target = pushTargetOf(branch, tracking);
   if (!acceptsDestination(target, destination)) throw targetRequired(branch, target.kind === "crossed" ? target.upstream : null);
   if (!tracking || target.kind === "first" || (target.kind === "crossed" && destination?.to === "same_name")) {
