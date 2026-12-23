@@ -44,14 +44,16 @@ export const recordingStamp = (at: Date) => `${at.getFullYear()}-${pad(at.getMon
 export const recordingTitle = (at: Date) => `会議の録音 ${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 
 /**
- * 新しい録音のノートの名前（録音/2026-12-13 10-00.md）。同じ分に 2 つ目を始めたら「-2」を付ける。.md と .m4a の両方の名前を見て空きを探す
- * （続きの音声「-続き2.m4a」と取り違えないよう、番号は名前の末尾に付ける）
+ * 新しい録音のノートの場所（録音/2026-12-13 10-00/2026-12-13 10-00.md）。1 回の録音ごとにフォルダを分け、音声・続き・まとめも同じフォルダに入れる。
+ * 空きはフォルダがあるかだけで見て（exists はフォルダにも効く）、同じ分に 2 つ目を始めたら、フォルダとノートの両方に「-2」を付ける。
+ * フォルダを使うのはここで名前を決めるときだけ（あとの名前の変更・移動・ゴミ箱は、ふつうのフォルダとして扱う）
  */
-export async function recordingNotePath(at: Date, exists: (file: string) => Promise<boolean>): Promise<string> {
-  const stem = `${RECORDING_NOTE_FOLDER}/${recordingStamp(at)}`;
+export async function recordingNotePath(at: Date, exists: (target: string) => Promise<boolean>): Promise<string> {
+  const stamp = recordingStamp(at);
   for (let n = 1; ; n++) {
-    const name = n === 1 ? stem : `${stem}-${n}`;
-    if (!(await exists(`${name}.md`)) && !(await exists(`${name}.m4a`))) return `${name}.md`;
+    const name = n === 1 ? stamp : `${stamp}-${n}`;
+    const folder = `${RECORDING_NOTE_FOLDER}/${name}`;
+    if (!(await exists(folder))) return `${folder}/${name}.md`;
   }
 }
 

@@ -17,7 +17,7 @@ test("時刻付きの行: 空白・かっこは符号にし、日本語はその
 test("後に足す: 文字起こしの所の最後の時刻付きの行のすぐ後に足し、利用者が末尾に書いた文はその下に残る", () => {
   let text = recordingNoteTemplate("会議の録音 2026-12-13 10:00");
   text = applyNoteOp(text, { kind: "append", segment: 1, lines: [line(1000, "おはようございます"), line(4000, "始めます")] });
-  assert.equal(text, `# 会議の録音 2026-12-13 10:00\n\n## まとめ\n\n## 文字起こし\n\n${line(1000, "おはようございます")}\n${line(4000, "始めます")}\n`);
+  assert.equal(text, `# 会議の録音 2026-12-13 10:00\n\n## 文字起こし\n\n${line(1000, "おはようございます")}\n${line(4000, "始めます")}\n`);
   text += "\n利用者のメモ\n";
   text = applyNoteOp(text, { kind: "append", segment: 2, lines: [line(31_000, "次の区切り")] });
   assert.match(text, /始めます.*\n\[0:00:31\].*次の区切り\n\n利用者のメモ\n$/s);
@@ -101,7 +101,7 @@ test("重ね方: 利用者の書きかけ（まとめ・直した文）に、ま
   ];
   // 利用者は 2 つ目の操作のあとの文を開き、まとめを書いて 1 行目を直した
   const seen = applyNoteOps(recordingNoteTemplate("題"), ops.slice(0, 2));
-  const draft = seen.replace("## まとめ\n", "## まとめ\n\n- 決まったこと\n").replace("おはよう", "おはようございます");
+  const draft = seen.replace("## 文字起こし\n", "- 決まったこと\n\n## 文字起こし\n").replace("おはよう", "おはようございます");
   const merged = applyNoteOps(draft, ops.slice(2));
   assert.ok(merged.includes("- 決まったこと"));
   assert.ok(merged.includes(line(1000, "おはようございます", "話者 1")));

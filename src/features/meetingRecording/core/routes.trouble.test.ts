@@ -56,7 +56,7 @@ test("続きを録る: 同じノートに同じ音で録り、音声は「-続�
   await stopWith(s, { ...first, recordingId: first.recording.id }, "sleep", 45_000);
   const res = await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params });
   assert.equal(res.status, 201, JSON.stringify(res.body));
-  const stem = first.recording.note_path.slice(3, -3);
+  const stem = path.posix.basename(first.recording.note_path, ".md");
   assert.equal(res.body.note_path, first.recording.note_path);
   assert.deepEqual(res.body.audio_files, [{ name: `${stem}-続き2.m4a`, duration_ms: null }]);
   assert.deepEqual(s.meetingRecordingFake.spawned.at(-1)!.source, { kind: "all" });

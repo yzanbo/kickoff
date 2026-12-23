@@ -1,6 +1,7 @@
 // API のテスト: 録音のノートを Kickoff の中で動かす・名前を変える・ゴミ箱に入れるとき（組の音声を一緒にし、本文のリンクと表を付け替える）と、
 // 録音中のプロジェクトの削除・ノートのフォルダの変更の断り（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -55,6 +56,38 @@ test("組の音声も一緒に動かす: 名前を変えれば音声の名前と
   assert.deepEqual(await filesOf(s), ["会議2/別 音声.m4a"]);
   assert.equal((await s.api("POST /api/trash/:itemId/restore", { params: { itemId: trashed.body.trash_id }, body: {} })).status, 200);
   assert.deepEqual(await filesOf(s), ["会議2/別 音声.m4a", "会議2/定例 音声.m4a", "会議2/定例.md"]);
+});
+
+test("録音ごとのフォルダ: 作ったあとはふつうのフォルダ。ノートの名前を変えると音声だけが付いてきて、フォルダとまとめはそのまま。フォルダの名前を変えても録音を見失わず、同じフォルダに続きを録れる", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const at = await doneRecording(s);
+  const params = { projectId: s.project.id };
+  const folder = path.posix.dirname(at.recording.note_path);
+  const summary = at.recording.note_path.replace(/\.md$/, "-まとめ.md");
+  assert.equal((await s.api("POST /api/projects/:projectId/notes", { params, body: { path: summary, content: "まとめ" } })).status, 201);
+  let moved = false;
+  await until(async () => (moved ||= (await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: at.recording.note_path, to: `${folder}/定例.md` } })).status === 200));
+  assert.deepEqual(await filesOf(s), [summary, `${folder}/定例.m4a`, `${folder}/定例.md`].sort());
+  assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: folder, to: "録音/定例会議" } })).status, 200);
+  assert.equal((await ofNote(s, "録音/定例会議/定例.md"))?.id, at.recording.id);
+  const next = await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params: { recordingId: at.recording.id } });
+  assert.equal(next.status, 201, JSON.stringify(next.body));
+  assert.equal(next.body.note_path, "録音/定例会議/定例.md");
+  assert.deepEqual(next.body.audio_files.map((f) => f.name), ["定例-続き2.m4a"]);
+});
+
+test("フォルダに分ける前の録音（録音の直下のノートと音声）: 続きを録る・名前を変えるが、同じ場所でそのまま使える", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const at = await doneRecording(s);
+  const params = { projectId: s.project.id };
+  const old = `録音/${path.posix.basename(at.recording.note_path)}`;
+  let moved = false;
+  await until(async () => (moved ||= (await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: at.recording.note_path, to: old } })).status === 200));
+  assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: old, to: "録音/定例.md" } })).status, 200);
+  assert.deepEqual(await filesOf(s), ["録音/定例.m4a", "録音/定例.md"]);
+  const next = await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params: { recordingId: at.recording.id } });
+  assert.equal(next.status, 201, JSON.stringify(next.body));
+  assert.equal(next.body.note_path, "録音/定例.md");
 });
 
 test("録音中・話者を付けている間は、そのプロジェクトの削除・ノートのフォルダの変更・ノートの親フォルダの設定の変更を断る。済めばできる", async () => {
