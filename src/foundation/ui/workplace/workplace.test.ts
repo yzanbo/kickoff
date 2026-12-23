@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeWorktree } from "@shared/foundation/testing/data";
-import { compareWorkplaces, countBusyAt, checkWorktree, goneWorktreeNotice, isGoneWorktree, sameWorkplace, workplaceKey, workplaceOf, workplacePath } from "./workplace";
+import { compareWorkplaces, countBusyAt, checkWorktree, goneWorktreeNotice, isGoneWorktree, pickerOptionsOf, sameWorkplace, workplaceKey, workplaceOf, workplacePath } from "./workplace";
 
 const list = [makeWorktree("/repo", { branch: "main", main: true }), makeWorktree("/repo-worktrees/feat-a", { branch: "feat/a" }), makeWorktree("/repo-worktrees/gone", { branch: "feat/gone", prunable: true })];
 
@@ -129,4 +129,15 @@ test("本体に戻した知らせ: 一覧に残っていれば理由とブラン
   // プロジェクトのフォルダがリポジトリの中のフォルダ（app）なら、その分を除いたワークツリーのフォルダ名
   const inner = [makeWorktree("/repo/app", { root: "/repo", branch: "main", main: true })];
   assert.equal(goneWorktreeNotice(inner, "/repo-worktrees/removed/app"), "ワークツリー（removed）が見つからないので、本体に戻しました");
+});
+
+test("作業場所を選ぶ欄: 本体と使えるワークツリーを並べ、見ているワークツリーが一覧にない間もその名前を足す", () => {
+  const usable = [
+    { path: null, name: "main" },
+    { path: "/repo-worktrees/feat-a", name: "feat/a" },
+  ];
+  assert.deepEqual(pickerOptionsOf(list, null), usable);
+  assert.deepEqual(pickerOptionsOf(list, "/repo-worktrees/feat-a"), usable);
+  // 足さないと、中身はそのワークツリーなのに、欄は先頭の「本体」を選んだように見える
+  assert.deepEqual(pickerOptionsOf(list, "/repo-worktrees/feat-new"), [...usable, { path: "/repo-worktrees/feat-new", name: "feat-new" }]);
 });

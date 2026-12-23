@@ -51,6 +51,15 @@ export function unlistedWorktreeName(list: readonly GitWorktree[] | undefined, w
   return baseName(inner && worktree.endsWith(inner) ? worktree.slice(0, -inner.length) : worktree);
 }
 
+/**
+ * 作業場所を選ぶ欄の選択肢（path が null なら本体）。選べるのは本体と、使えるワークツリーだけ（消えた・プロジェクトのフォルダがないものはコアが断る）。
+ * 見ているワークツリー（value）がその中にない間（作ったばかりで取り直す前・取り直せなかった）も、フォルダの名前で足す（ないままだと、ブラウザは先頭の「本体」を選んだように見せる）
+ */
+export function pickerOptionsOf(list: readonly GitWorktree[], value: string | null): { path: string | null; name: string }[] {
+  const options = list.filter((w) => w.main || isUsableWorktree(w)).map((w) => ({ path: w.main ? null : w.path, name: w.branch ?? baseName(w.root) }));
+  return value === null || options.some((o) => o.path === value) ? options : [...options, { path: value, name: unlistedWorktreeName(list, value) }];
+}
+
 /** もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で、なければフォルダ名で出す） */
 export function goneWorktreeNotice(list: readonly GitWorktree[] | undefined, worktree: string): string {
   const wt = list?.find((w) => w.path === worktree);
