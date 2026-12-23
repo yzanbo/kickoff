@@ -1,8 +1,9 @@
 // プッシュ（変更の画面・履歴のブランチの操作・PR を作る前）。送り先は追いかけ先から決め（@shared/git/pushTarget.ts）、名前がずれていれば、送り先を選ぶまで送らない
 import { z } from "zod";
-import { acceptsDestination, PUSH_TARGET_REQUIRED, pushTargetOf, type PushDestination, type PushTargetInfo } from "@shared/git/pushTarget";
+import { publishRemoteOf, trackingName } from "@shared/foundation/tracking";
+import { acceptsDestination, NO_PUBLISH_REMOTE, PUSH_TARGET_REQUIRED, pushTargetOf, type PushDestination, type PushTargetInfo } from "@shared/git/pushTarget";
 import { Conflict, Invalid } from "@/foundation/core/errors";
-import { git, literalUrl, type Git } from "@/foundation/core/workplace/git";
+import { git, isBehindRemote, literalUrl, type Git } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { currentBranch, isAncestor, listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
 import { assertRefName, NETWORK_TIMEOUT } from "./actionKit";
@@ -20,12 +21,24 @@ async function branchToPush(repo: string, branch: string | undefined): Promise<s
 export async function pushTargetInfo(repo: string, branch?: string): Promise<PushTargetInfo> {
   const name = await branchToPush(repo, branch);
   const [tracking, remotes] = await Promise.all([trackingOf(repo, name), listRemotes(repo)]);
-  return { branch: name, target: pushTargetOf(name, tracking), several_remotes: remotes.length > 1 };
+  return { branch: name, target: pushTargetOf(name, tracking), several_remotes: remotes.length > 1, publish_remote: publishRemoteOf(remotes) };
 }
 
-/** origin がなければ断る */
-async function assertOrigin(repo: string): Promise<void> {
-  if (!(await listRemotes(repo)).includes("origin")) throw new Invalid("プッシュ先のリモート（origin）がありません");
+/** 同じ名前のブランチを公開するリモート（決められなければ断る） */
+async function publishRemote(repo: string): Promise<string> {
+  const remote = publishRemoteOf(await listRemotes(repo));
+  if (remote === null) throw new Invalid(NO_PUBLISH_REMOTE);
+  return remote;
+}
+
+/** 送る（to は「origin/feat」の形の送り先）。送り先のほうが進んでいる断りは、何を取り込めばよいかが git の文から分からないので言い直す */
+async function send(net: Git, args: string[], to: string): Promise<void> {
+  try {
+    await net.run(["push", "-q", ...args]);
+  } catch (e) {
+    if (isBehindRemote(e)) throw new Conflict(`「${to}」に、手元にないコミットがあるので、プッシュできません。「${to}」を取り込んでから、もう一度プッシュしてください`);
+    throw e;
+  }
 }
 
 /** 送り先を選んでもらう断り（upstream は名前のずれた追いかけ先。ずれていなければ null） */
@@ -35,7 +48,7 @@ function targetRequired(branch: string, upstream: string | null): Conflict {
 }
 
 /**
- * branch を追いかけているリモートのブランチへプッシュする。追いかけていなければ origin に同じ名前で公開し、追いかけるようにする（VS Code の「ブランチの発行」と同じ）。
+ * branch を追いかけているリモートのブランチへプッシュする。追いかけていなければ同じ名前で公開し（リモートは publishRemoteOf）、追いかけるようにする（VS Code の「ブランチの発行」と同じ）。
  * 追いかけ先の名前がずれていて、送り先の指定がないか、選んだときと追いかけ先が違えば、送らずに断る（印 PUSH_TARGET_REQUIRED）
  */
 export async function pushTo(repo: string, branch: string, net: Git, destination?: PushDestination): Promise<void> {
@@ -43,11 +56,11 @@ export async function pushTo(repo: string, branch: string, net: Git, destination
   const target = pushTargetOf(branch, tracking);
   if (!acceptsDestination(target, destination)) throw targetRequired(branch, target.kind === "crossed" ? target.upstream : null);
   if (!tracking || target.kind === "first" || (target.kind === "crossed" && destination?.to === "same_name")) {
-    await assertOrigin(repo);
-    await net.run(["push", "-q", "-u", "origin", branch]);
+    const remote = await publishRemote(repo);
+    await send(net, ["-u", remote, branch], trackingName({ remote, branch }));
     return;
   }
-  await net.run(["push", "-q", tracking.remote, `${branch}:${tracking.branch}`]);
+  await send(net, [tracking.remote, `${branch}:${tracking.branch}`], trackingName(tracking));
 }
 
 /** プッシュする（branch を省けばいまのブランチ）。認証は利用者の git の設定（SSH・キーチェーン）に任せる */
@@ -55,10 +68,9 @@ export async function pushBranch(repo: string, remoteGit: RemoteGit, opts: { bra
   await pushTo(repo, await branchToPush(repo, opts.branch), remoteGit(repo, { timeout: NETWORK_TIMEOUT }), opts.destination);
 }
 
-/** origin の同じ名前のブランチに、手元のコミットが全部入っているか（リモートに聞く。プッシュの届く先の URL で見る） */
-async function publishedOnOrigin(repo: string, branch: string, net: Git): Promise<boolean> {
-  await assertOrigin(repo);
-  const [url = ""] = await git(repo).lines(["remote", "get-url", "--push", "origin"]);
+/** 公開するリモートの同じ名前のブランチに、手元のコミットが全部入っているか（リモートに聞く。プッシュの届く先の URL で見る） */
+async function published(repo: string, branch: string, net: Git): Promise<boolean> {
+  const [url = ""] = await git(repo).lines(["remote", "get-url", "--push", await publishRemote(repo)]);
   // 完全な名前で聞く（短い名前だと team/<名前> にも当たる）
   const remoteTip = (await net.text([...literalUrl(url), "ls-remote", url, `refs/heads/${branch}`])).split("\t")[0];
   return remoteTip !== "" && (await isAncestor(repo, `refs/heads/${branch}`, remoteTip));
@@ -79,11 +91,12 @@ export async function publishBranch(repo: string, remoteGit: RemoteGit, branch: 
   const net = remoteGit(repo, { timeout: NETWORK_TIMEOUT });
   const target = pushTargetOf(name, await trackingOf(repo, name));
   if (target.kind === "crossed") {
-    if (await publishedOnOrigin(repo, name, net)) return;
+    if (await published(repo, name, net)) return;
     if (destination?.to !== "same_name") throw targetRequired(name, target.upstream);
   } else if (target.kind === "same" && onlyAhead) {
-    const ahead = Number(await git(repo).text(["rev-list", "--count", `refs/remotes/${target.upstream}..refs/heads/${name}`]));
-    if (ahead === 0) return;
+    // 手元の記録の置き場所は取得の設定（remote.<名前>.fetch）で変わるので、git に聞く。記録がなければ届いているか分からないので送る（最新なら何も起きない）
+    const ahead = await git(repo).maybe(["rev-list", "--count", `${name}@{upstream}..refs/heads/${name}`]);
+    if (ahead.trim() === "0") return;
   }
   await pushTo(repo, name, net, destination);
 }

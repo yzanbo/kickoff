@@ -22,8 +22,8 @@ export type GitStatus =
       branch: string | null;
       /** 追いかけているリモートのブランチ（例: origin/main。まだない・リモートから消えた・手元のブランチを追いかけているなら null） */
       upstream: string | null;
-      /** プッシュ先のリモート（origin）があるか */
-      has_origin: boolean;
+      /** 同じ名前のブランチを公開するリモート（origin か、1 つだけのリモート。決められなければ null） */
+      publish_remote: string | null;
       ahead: number;
       behind: number;
       /** ステージされている変更 */

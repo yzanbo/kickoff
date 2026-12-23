@@ -36,6 +36,9 @@ export interface GitOptions {
 /** --force-with-lease の断りか（リモートが、確かめたときの位置から動いている） */
 export const isStaleLease = (e: unknown): boolean => /stale info/.test(errorMessage(e));
 
+/** ふつうのプッシュの断りか（送り先のブランチに、手元にないコミットがある） */
+export const isBehindRemote = (e: unknown): boolean => /\[rejected\].*\((?:non-fast-forward|fetch first)\)/.test(errorMessage(e));
+
 /**
  * 書き換え（url.<別>.insteadOf）を通したあとの URL（git remote get-url の答え）を、もう一度書き換えずに使うための引数（コマンドの前に置く）。
  * いちばん長く合う決まりが勝つので、URL の全体を自分自身に置き換える。-c は初めの「=」で名前と値を分けるので、「=」のある URL には付けられない

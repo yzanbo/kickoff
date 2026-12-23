@@ -115,8 +115,8 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
   const value = pr.data;
   return (
     <div className="worktree-bar">
-      {!status.has_origin ? (
-        <span className="muted">プッシュ先（origin）がないので、PR は作れません</span>
+      {!status.publish_remote ? (
+        <span className="muted">プッシュ先のリモートがないので、PR は作れません</span>
       ) : value ? (
         <>
           <span className="pr-chip tag" data-look="outline" data-pr-state={value.state.toLowerCase()} title={value.title}>
@@ -138,7 +138,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
           </button>
         )
       )}
-      {status.has_origin && <RefreshButton label="PR の状態を取り直す" busy={pr.loading} onClick={pr.reload} />}
+      {status.publish_remote && <RefreshButton label="PR の状態を取り直す" busy={pr.loading} onClick={pr.reload} />}
       {env?.app_url && (
         <button
           className="btn"

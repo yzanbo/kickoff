@@ -3,14 +3,14 @@
 import { trackingName, type Tracking } from "@shared/foundation/tracking";
 
 export type PushTarget =
-  /** 追いかけ先がない（リモートから消えて、設定だけが残っているときも）。origin の同じ名前へ送り、追いかけるようにする */
+  /** 追いかけ先がない（リモートから消えて、設定だけが残っているときも）。同じ名前のブランチへ送り、追いかけるようにする */
   | { kind: "first" }
   /** 追いかけ先の名前が手元と同じ */
   | { kind: "same"; upstream: string }
   /** 追いかけ先の名前が手元と違う（upstream は「origin/develop」、upstream_branch は「develop」） */
   | { kind: "crossed"; upstream: string; upstream_branch: string };
 
-/** 利用者が選んだ送り先（same_name = origin の同じ名前。追いかけ先も直る・upstream = いまの追いかけ先）。seen_upstream は選んだときに見ていた追いかけ先 */
+/** 利用者が選んだ送り先（same_name = 同じ名前のブランチ。追いかけ先も直る・upstream = いまの追いかけ先）。seen_upstream は選んだときに見ていた追いかけ先 */
 export interface PushDestination {
   to: "same_name" | "upstream";
   seen_upstream: string;
@@ -22,7 +22,12 @@ export interface PushTargetInfo {
   target: PushTarget;
   /** リモートが 2 つ以上ある（送り先の名前に、リモートの名前も添える） */
   several_remotes: boolean;
+  /** 同じ名前のブランチを公開するリモート（publishRemoteOf。決められなければ null） */
+  publish_remote: string | null;
 }
+
+/** 同じ名前のブランチを公開するリモートを決められないときの文（コアの断りと、画面の押せない理由で同じ） */
+export const NO_PUBLISH_REMOTE = "プッシュ先のリモートがありません（リモートが 2 つ以上あるときは、「origin」という名前のものへプッシュします）";
 
 /** 送り先を選んでいない・選んだときと追いかけ先が違うプッシュを断る印（409。画面が送り先を聞いて送り直す） */
 export const PUSH_TARGET_REQUIRED = "push_target_required";

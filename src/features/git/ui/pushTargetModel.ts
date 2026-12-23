@@ -1,5 +1,6 @@
 // プッシュの送り先の確かめの文と選択肢（純粋な関数。聞くのは pushTargetAsk.ts）
-import type { PushDestination, PushTargetInfo } from "@shared/git/pushTarget";
+import { trackingName } from "@shared/foundation/tracking";
+import { NO_PUBLISH_REMOTE, type PushDestination, type PushTargetInfo } from "@shared/git/pushTarget";
 import type { ChooseOptions } from "@/foundation/ui/kit/ask";
 
 /**
@@ -8,12 +9,20 @@ import type { ChooseOptions } from "@/foundation/ui/kit/ask";
  */
 export const pullsBeforeSync = (behind: number, destination: PushDestination | undefined): boolean => behind > 0 && destination?.to !== "same_name";
 
-/** 送り先を選ぶダイアログ（追いかけ先の名前がずれていなければ、聞かないので null）。sameNameOnly は PR を作る前（PR は同じ名前のブランチから作るので、いまの追いかけ先へ送っても作れない） */
-export function pushTargetQuestion({ branch, target, several_remotes }: PushTargetInfo, { sameNameOnly = false } = {}): ChooseOptions<PushDestination["to"]> | null {
+/** 送り先を選ぶダイアログ（追いかけ先の名前がずれていなければ、聞かないので null。PR の前で同じ名前のブランチへ送れないときも、理由はコアの断りで出すので null）。sameNameOnly は PR を作る前（PR は同じ名前のブランチから作るので、いまの追いかけ先へ送っても作れない） */
+export function pushTargetQuestion({ branch, target, several_remotes, publish_remote }: PushTargetInfo, { sameNameOnly = false } = {}): ChooseOptions<PushDestination["to"]> | null {
   if (target.kind !== "crossed") return null;
-  const sameName = several_remotes ? `origin/${branch}` : branch;
   const upstream = several_remotes ? target.upstream : target.upstream_branch;
   const reason = `プッシュ先が、名前の違う「${upstream}」になっています。`;
+  if (publish_remote === null) {
+    if (sameNameOnly) return null;
+    return {
+      title: `「${branch}」を「${upstream}」へプッシュしますか？`,
+      message: `${reason}「${branch}」の変更が「${upstream}」に直接入ります。\n\n同じ名前のブランチへは送れません。${NO_PUBLISH_REMOTE}。`,
+      choices: [{ value: "upstream", label: `${upstream} へプッシュ` }],
+    };
+  }
+  const sameName = several_remotes ? trackingName({ remote: publish_remote, branch }) : branch;
   const same = { value: "same_name" as const, label: `${sameName} へプッシュ`, primary: true };
   if (sameNameOnly) {
     return {

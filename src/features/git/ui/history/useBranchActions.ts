@@ -157,6 +157,8 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
   return {
     busy,
     current,
+    /** まだ公開していないブランチを公開するリモート（決められなければ null） */
+    publishRemote: status?.publish_remote ?? null,
     /** 作業中のチャットの注意（コミットのファイルを戻すときに添える。コミットしていない変更の扱いは、戻す確かめの本文に書く） */
     busyWarning,
     /** 操作を 1 つ送る（退避の操作 useStashActions も使う） */

@@ -1,6 +1,6 @@
 // 手元のブランチに当たる GitHub 側のブランチを消してよいかの決まり（画面の片付け・AI の後始末・消す直前の見直しで同じ）。
 // 消すと戻せないので、要ることを全部聞けて、マージ済みの PR に入った最後のコミットのままのときだけ「消せる」にする
-import { trackingName, type Tracking } from "@shared/foundation/tracking";
+import { publishRemoteOf, trackingName, type Tracking } from "@shared/foundation/tracking";
 
 /** 聞けた答えか、聞けなかった理由（聞けなかったことを「ない」と取り違えない） */
 export type Asked<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -56,11 +56,11 @@ export type RemoteVerdict =
 /**
  * 相手を決める（決められなければ null）。追いかけ先の名前が手元と違うブランチ（origin/develop から作った feat など）でも、相手は手元と同じ名前にし、
  * 追いかけ先は crossed（「origin/develop」）で返すだけにする。リモートの選び方はプッシュで同じ名前を選んだとき（pushTo）と同じで、
- * 追いかけ先の名前が同じならそのリモート、違うか、追いかけ先がなければ origin（origin がなければ追いかけ先のリモート）
+ * 追いかけ先の名前が同じならそのリモート、違うか、追いかけ先がなければ publishRemoteOf（決められなければ追いかけ先のリモート）
  */
 export function remoteTargetOf(branch: string, tracking: Tracking | null, remotes: readonly string[]): { target: RemoteBranchTarget | null; crossed: string | null } {
   if (tracking?.branch === branch) return { target: { remote: tracking.remote, branch }, crossed: null };
-  const remote = remotes.includes("origin") ? "origin" : (tracking?.remote ?? null);
+  const remote = publishRemoteOf(remotes) ?? tracking?.remote ?? null;
   return { target: remote === null ? null : { remote, branch }, crossed: tracking && trackingName(tracking) };
 }
 

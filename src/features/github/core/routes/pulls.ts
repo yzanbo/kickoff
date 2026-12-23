@@ -33,7 +33,7 @@ export function prRoutes({ store, git, projectParam }: { store: Pick<ChatStoreDe
       query: workdirQuery,
       run: async ({ projectId: project, workdir: dir }) => {
         const status = await git.status(dir);
-        if (!status.repo || !status.branch || !status.has_origin) return null;
+        if (!status.repo || !status.branch || !status.publish_remote) return null;
         return pullRequestFor(dir, status.branch, await resolveGitHubTarget(dir, project.github_remote));
       },
     },

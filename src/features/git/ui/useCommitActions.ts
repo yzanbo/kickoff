@@ -1,7 +1,6 @@
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 import type { GitStatus } from "@shared/git/types";
-import { errorMessage } from "@shared/foundation/errors";
 import type { ActionState } from "@/foundation/ui/hooks/useAction";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { askPushTarget, sendPush, type PushAnswer } from "./pushTargetAsk";
@@ -28,19 +27,12 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
   const { busy } = action;
   const changes = [...status.conflicts, ...status.unstaged];
   const canCommit = status.staged.length > 0 || changes.length > 0;
-  // プッシュするもの: 進んでいるコミット、またはまだ公開していないブランチ（origin があるとき）
-  const publish = !status.upstream && status.has_origin && status.branch !== null;
-  const canPush = status.has_origin && status.branch !== null;
+  // プッシュするもの: 進んでいるコミット、またはまだ公開していないブランチ（公開するリモートがあるとき）
+  const canPush = status.publish_remote !== null && status.branch !== null;
+  const publish = !status.upstream && canPush;
 
-  /** 送り先を聞く（やめた・読めなかったら null。読めなかった理由は欄に出す） */
-  const askTarget = async (): Promise<PushAnswer | null> => {
-    try {
-      return await askPushTarget({ load: git.pushTarget });
-    } catch (e) {
-      action.setError(errorMessage(e));
-      return null;
-    }
-  };
+  // 送り先は、実行中にしてから聞く（読む間にもう一度押されると、確かめが 2 つ出て 2 回送る）
+  const askTarget = () => askPushTarget({ load: git.pushTarget });
 
   const commit = async (mode: CommitMode = "commit") => {
     if (busy) return;
@@ -72,9 +64,9 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
     )
       return;
     const pushes = mode === "push" || mode === "sync";
-    const answer = pushes ? await askTarget() : {};
-    if (!answer) return;
     await action.run("commit", async () => {
+      const answer: PushAnswer | null = pushes ? await askTarget() : {};
+      if (!answer) return;
       if (stageAll) await git.act("stage", changes.map((f) => f.path));
       // 同期は、遅れている分を先に早送りで取り込んでからコミットする（コミットのあとでは早送りできないため）
       if (mode === "sync" && pullsBeforeSync(status.behind, answer.destination)) await git.pull();
@@ -86,8 +78,10 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
 
   const push = async () => {
     if (busy) return;
-    const answer = await askTarget();
-    if (answer) await action.run("push", () => sendPush(answer, { load: git.pushTarget }, git.push));
+    await action.run("push", async () => {
+      const answer = await askTarget();
+      if (answer) await sendPush(answer, { load: git.pushTarget }, git.push);
+    });
   };
 
   // リモートより遅れていれば、早送りで取り込む（GitHub でマージした PR を手元に入れるときなど）

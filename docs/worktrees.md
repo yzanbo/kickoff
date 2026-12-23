@@ -57,6 +57,8 @@
 - 追いかけ先の名前が手元と違うプッシュ・PR は、送り先の指定（`PushDestination`）がなければコアが断る（`PUSH_TARGET_REQUIRED`）。黙って `develop` などへ送らない。決まりは `src/shared/git/pushTarget.ts`、送るのは `src/features/git/core/push.ts` だけ。
 - 追いかけ先は土台の `trackingOf` で読む。`git status` の見出しは、リモートから消えたブランチでも名前を出し、手元のブランチの追跡とも見分けられない。
 - リモートから消えた追いかけ先と、手元のブランチの追跡は、追いかけ先なしと同じに扱う（聞かずに同じ名前のブランチへ送る）。
+- 同じ名前のブランチを公開するリモートは `publishRemoteOf`（`origin`、なければ 1 つだけのリモート。2 つ以上で `origin` がなければ断る）。GitHub 側の相手（`remoteTargetOf`）も同じ関数で決める。
+- 送り先に手元にないコミットがあれば、何を取り込めばよいかを添えて断る（`isBehindRemote`）。
 - 作るブランチは元のブランチを追いかけない（`--no-track`）。追いかけると、はじめのプッシュが元のブランチに入る。
 - PR は、GitHub の同じ名前のブランチが最新なら送らずに作る。比べる相手はプッシュ用の URL（取得用と違う設定がある。`git remote get-url` の答えは書き換え `insteadOf` を通したあとなので、`literalUrl` を付けて使う）。
 - 画面は送る直前に `git/push-target` を読んで聞く（覚えている状態では古い）。答えは見た追いかけ先と一緒に送り、断られたら 1 回だけ聞き直す（`sendPush`）。

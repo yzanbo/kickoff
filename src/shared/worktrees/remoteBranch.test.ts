@@ -55,7 +55,7 @@ test("remoteVerdict: 総当たりで、消せるのは全部を聞けて条件�
   assert.deepEqual(all.filter((f) => remoteVerdict(f).kind === "deletable"), [deletable, { ...deletable, tracked: false }]);
 });
 
-test("remoteTargetOf: 相手はいつも手元と同じ名前。リモートは、追いかけ先の名前が同じならそのリモート、違うかなければ origin", () => {
+test("remoteTargetOf: 相手はいつも手元と同じ名前。リモートは、追いかけ先の名前が同じならそのリモート、違うかなければ公開するリモート（origin か、1 つだけのもの）", () => {
   const tracking = (remote: string, branch: string, gone = false) => ({ remote, branch, gone });
   assert.deepEqual(remoteTargetOf("feat", tracking("fork", "feat"), ["origin", "fork"]), { target: { remote: "fork", branch: "feat" }, crossed: null });
   assert.deepEqual(remoteTargetOf("feat", tracking("fork", "feat", true), ["origin", "fork"]), { target: { remote: "fork", branch: "feat" }, crossed: null });
@@ -63,7 +63,9 @@ test("remoteTargetOf: 相手はいつも手元と同じ名前。リモートは�
   assert.deepEqual(remoteTargetOf("feat", tracking("upstream", "main"), ["origin", "upstream"]), { target: { remote: "origin", branch: "feat" }, crossed: "upstream/main" });
   assert.deepEqual(remoteTargetOf("feat", tracking("upstream", "main"), ["upstream"]), { target: { remote: "upstream", branch: "feat" }, crossed: "upstream/main" });
   assert.deepEqual(remoteTargetOf("feat", null, ["origin"]), { target: { remote: "origin", branch: "feat" }, crossed: null });
-  assert.deepEqual(remoteTargetOf("feat", null, ["fork"]), { target: null, crossed: null });
+  assert.deepEqual(remoteTargetOf("feat", null, ["github"]), { target: { remote: "github", branch: "feat" }, crossed: null });
+  assert.deepEqual(remoteTargetOf("feat", null, ["fork", "github"]), { target: null, crossed: null });
+  assert.deepEqual(remoteTargetOf("feat", null, []), { target: null, crossed: null });
 });
 
 test("verdictNotes: 名前の違う追いかけ先は消さないと添える。同じ名前のブランチがなければ、追いかけ先のことだけを書く", () => {

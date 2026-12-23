@@ -93,7 +93,7 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
   const remote = bareRemote();
   git("remote", "add", "origin", remote);
   st = (await api("POST /api/projects/:projectId/git/push", { params: { projectId: project.id }, body: {} })).body;
-  assert.equal(st.has_origin, true);
+  assert.equal(st.publish_remote, "origin");
   assert.equal(st.upstream, "origin/main");
   assert.equal(st.ahead, 0);
   assert.match(execFileSync("git", ["log", "--oneline", "-1"], { cwd: remote }).toString(), /b を直す/);

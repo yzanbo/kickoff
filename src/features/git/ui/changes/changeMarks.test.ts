@@ -7,7 +7,7 @@ test("ファイルは未ステージ・競合を優先し、フォルダには�
     repo: true,
     branch: "main",
     upstream: null,
-    has_origin: false,
+    publish_remote: null,
     ahead: 0,
     behind: 0,
     staged: [{ path: "src/a.ts", kind: "A" }],

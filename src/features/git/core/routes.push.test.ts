@@ -1,18 +1,21 @@
 // API のテスト: プッシュの送り先（追いかけ先の名前がずれたブランチを、黙って別のブランチへ送らない）
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { PUSH_TARGET_REQUIRED, type PushDestination } from "@shared/git/pushTarget";
-import { setup } from "@/app/core/testing/testServer";
+import { NO_PUBLISH_REMOTE, PUSH_TARGET_REQUIRED, type PushDestination } from "@shared/git/pushTarget";
+import { errorOf, setup } from "@/app/core/testing/testServer";
 import { bareRemote, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { git as plainGit } from "@/foundation/core/workplace/git";
+import type { RemoteGit } from "@/foundation/core/workplace/kit";
+import { publishBranch } from "./push";
 
-/** main と develop を origin にプッシュしたプロジェクト */
-function pushSetup() {
+/** main と develop をリモート（既定は origin）にプッシュしたプロジェクト */
+function pushSetup(remote = "origin") {
   const { api, project } = setup({ features: ["git"] });
   const { dir, git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
   const bare = bareRemote();
-  git("remote", "add", "origin", bare);
+  git("remote", "add", remote, bare);
   git("branch", "develop");
-  git("push", "-q", "-u", "origin", "main", "develop");
+  git("push", "-q", "-u", remote, "main", "develop");
   const params = { projectId: project.id };
   return {
     dir,
@@ -25,7 +28,7 @@ function pushSetup() {
     remoteTip: (branch: string) => gitIn(bare)("for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`).trim(),
     removeRemote: (branch: string) => {
       gitIn(bare)("branch", "-D", branch);
-      git("fetch", "-q", "--prune", "origin");
+      git("fetch", "-q", "--prune", remote);
     },
     commit: (name: string) => commitFile(dir, `${name}.txt`, "x\n", name),
     head: () => git("rev-parse", "HEAD").trim(),
@@ -38,7 +41,7 @@ test("新しいブランチ: リモートのブランチから作っても追い
   await act({ action: "create_branch", name: "later", from: "origin/develop", checkout: false });
   assert.deepEqual((await target("later")).target, { kind: "first" });
   await act({ action: "create_branch", name: "feat", from: "origin/develop", checkout: true });
-  assert.deepEqual(await target(), { branch: "feat", target: { kind: "first" }, several_remotes: false });
+  assert.deepEqual(await target(), { branch: "feat", target: { kind: "first" }, several_remotes: false, publish_remote: "origin" });
   commit("feat");
   assert.equal((await push()).status, 200);
   assert.equal(remoteTip("feat"), head());
@@ -113,6 +116,71 @@ test("追いかけ先がリモートから消えた・手元のブランチを�
   assert.equal(remoteTip("main"), main);
 });
 
+test("リモートが 1 つだけなら、origin でない名前でも、はじめのプッシュもずれを直すプッシュも通る", async () => {
+  const { git, push, status, target, commit, head, remoteTip } = pushSetup("github");
+  const develop = remoteTip("develop");
+  git("switch", "-q", "-c", "first", "--no-track", "main");
+  commit("first");
+  assert.equal((await push()).status, 200);
+  assert.equal(remoteTip("first"), head());
+  git("switch", "-q", "-c", "feat", "--track", "github/develop");
+  commit("feat");
+  assert.equal((await target()).publish_remote, "github");
+  assert.equal((await push({ to: "same_name", seen_upstream: "github/develop" })).status, 200);
+  assert.equal(remoteTip("feat"), head());
+  assert.equal(remoteTip("develop"), develop);
+  const st = await status();
+  assert.deepEqual(st.repo && [st.publish_remote, st.upstream], ["github", "github/feat"]);
+});
+
+test("リモートが 2 つ以上で origin がなければ、どこへも送らずに断る。追いかけ先が同じ名前なら、そこへ送る", async () => {
+  const { git, push, status, commit, head, remoteTip } = pushSetup("github");
+  git("remote", "add", "fork", bareRemote());
+  git("switch", "-q", "-c", "feat", "--no-track", "main");
+  commit("feat");
+  const st = await status();
+  assert.equal(st.repo && st.publish_remote, null);
+  const refused = await push();
+  assert.equal(refused.status, 400);
+  assert.ok(errorOf(refused).includes(NO_PUBLISH_REMOTE));
+  assert.equal(remoteTip("feat"), "");
+  git("switch", "-q", "main");
+  commit("main-2");
+  assert.equal((await push()).status, 200);
+  assert.equal(remoteTip("main"), head());
+});
+
+test("送り先に手元にないコミットがあれば、何を取り込めばよいかを添えて断り、何も変えない", async () => {
+  const { git, push, target, commit, remoteTip } = pushSetup();
+  git("switch", "-q", "-c", "feat", "main");
+  commit("ほかの人");
+  git("push", "-q", "origin", "feat");
+  const others = remoteTip("feat");
+  git("switch", "-q", "-C", "feat", "--track", "origin/develop");
+  commit("feat");
+  const refused = await push({ to: "same_name", seen_upstream: "origin/develop" });
+  assert.equal(refused.status, 409);
+  assert.match(errorOf(refused), /「origin\/feat」に、手元にないコミットがあるので、プッシュできません/);
+  assert.equal(remoteTip("feat"), others);
+  assert.equal((await target()).target.kind, "crossed");
+});
+
+test("PR の前: 取得したブランチの置き場所を変えた設定でも、進んでいるコミットを送り、最新なら送らない", async () => {
+  const { dir, git, commit, head, remoteTip } = pushSetup();
+  git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/mirror/*");
+  git("fetch", "-q", "origin");
+  commit("main-2");
+  let pushes = 0;
+  const net: RemoteGit = (cwd, opts) => {
+    const real = plainGit(cwd, opts);
+    return { ...real, run: (args, o) => ((pushes += args[0] === "push" ? 1 : 0), real.run(args, o)) };
+  };
+  await publishBranch(dir, net, "main", { onlyAhead: true });
+  assert.equal(remoteTip("main"), head());
+  await publishBranch(dir, net, "main", { onlyAhead: true });
+  assert.equal(pushes, 1);
+});
+
 test("まだコミットのないリポジトリでも、送り先を読めて、はじめのコミットのあとにプッシュできる", async () => {
   const { api, project } = setup({ features: ["git"] });
   const { dir, git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
@@ -120,7 +188,7 @@ test("まだコミットのないリポジトリでも、送り先を読めて�
   git("remote", "add", "origin", bare);
   git("switch", "-q", "--orphan", "first");
   const params = { projectId: project.id };
-  assert.deepEqual((await api("GET /api/projects/:projectId/git/push-target", { params, query: {} })).body, { branch: "first", target: { kind: "first" }, several_remotes: false });
+  assert.deepEqual((await api("GET /api/projects/:projectId/git/push-target", { params, query: {} })).body, { branch: "first", target: { kind: "first" }, several_remotes: false, publish_remote: "origin" });
   commitFile(dir, "b.txt", "b\n", "はじめ");
   assert.equal((await api("POST /api/projects/:projectId/git/push", { params, body: {} })).status, 200);
   assert.equal(gitIn(bare)("rev-parse", "refs/heads/first").trim(), git("rev-parse", "HEAD").trim());

@@ -128,7 +128,7 @@ export const BRANCH_ACTION_UI: { [K in BranchActionKind]: K extends PreparedBran
       return confirmed(
         confirm({
           title: `「${branch}」をプッシュ`,
-          message: upstream ? `「${upstream}」へプッシュします。` : "まだリモートにないので、origin に同じ名前で公開し、追いかけるようにします。",
+          message: upstream ? `「${upstream}」へプッシュします。` : `まだリモートにないので、${info.publish_remote ? `「${info.publish_remote}」に` : ""}同じ名前で公開し、追いかけるようにします。`,
           confirmLabel: "プッシュ",
         }),
         { action: "push", branch, ...(upstream ? { destination: { to: "upstream", seen_upstream: upstream } } : {}) },
