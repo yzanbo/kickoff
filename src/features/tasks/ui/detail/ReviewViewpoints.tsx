@@ -10,7 +10,7 @@ import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { AddDraftSaveNotice } from "./AddDraftSaveNotice";
 import { StepTextEditor } from "./StepTextEditor";
 import { viewpointRowFoldKey } from "./taskFoldKeys";
-import type { ViewpointGroupView } from "./taskReviewsModel";
+import type { ViewpointGroupView } from "./sections/reviewSectionModel";
 import { stepDisplayOf } from "./taskStepsModel";
 import { useReviewViewpoints, type ReviewViewpointsState } from "./useReviewViewpoints";
 

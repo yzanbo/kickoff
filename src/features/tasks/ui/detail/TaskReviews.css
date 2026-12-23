@@ -1,36 +1,9 @@
 /*
- * 1 件の画面のレビュー指摘の欄（features/tasks/detail/TaskReviews・TaskReviewRound・ReviewViewpoints・AddFindingForm・TaskReviewFixButton）:
- * 未対応件数・側ごとのレビュー完了回数（入りきらなければ省く）・［すべてチェック］と直すボタンの行・レビューごと（新しく始めた順）の部分の見出しと観点・
+ * 1 件の画面のレビューの欄（features/tasks/detail/sections/ReviewSection・DesignSection・TaskReviewRound・ReviewViewpoints・AddFindingForm・TaskReviewFixButton）:
+ * ［すべてチェック］と直すボタンの行・レビューごと（新しく始めた順）の部分の見出しと観点・
  * 足す欄・レビューのファイル。指摘の行は TaskFindingRow.css
  */
 @layer feature {
-  /* 1 行に収める（折り返すと見出しの行の高さを超え、下の進みのバーが文字に重なるため。側ごとの完了の回数は長くなるので、
-     未対応の件数を先に置き、入りきらない完了の回数を省く。全文は data-tip） */
-  .task-review-head-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-
-  .task-review-head-label > * {
-    flex: none;
-  }
-
-  .task-review-head-meta {
-    font-weight: normal;
-  }
-
-  .task-review-head-label > .task-review-head-done {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   .task-review-fix-bar {
     display: flex;
     flex-wrap: wrap;

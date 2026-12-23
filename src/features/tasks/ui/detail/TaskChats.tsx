@@ -16,6 +16,7 @@ import { openTaskChat, unlinkChatFromTask } from "@/features/tasks/ui/chatLinkAc
 import { taskChatSections, unlinkOf, type ChatTop } from "@/features/tasks/ui/taskChatModel";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { ChatLinkButton } from "./ChatLinkButton";
+import { useSectionFold } from "./sections/useSectionFold";
 
 interface RowActions {
   /** 描いている 1 件のタスクの番号 */
@@ -70,13 +71,13 @@ function TopRows({ top, open, onToggle, ...actions }: RowActions & { top: ChatTo
  * 並びは知らせ chat で直り、入った・出たは 1 件を取り直す（stores）
  */
 export function TaskChats({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
-  const fold = useFold("tasks", "detail:chats");
   const filesFold = useFold("tasks", "detail:chats:files", { defaultOpen: false });
   // 子チャットを開いている上のチャット（覚えない。ファイルの欄の開いたフォルダと同じ）
   const [opened, setOpened] = useState<readonly number[]>([]);
   const menu = useContextMenu<Chat>();
   const { projectId } = nav;
   const { task } = detail;
+  const fold = useSectionFold(projectId, task, "chats", false);
   const sections = taskChatSections(detail.chats);
   const actions: RowActions = { taskNumber: task.number, onUnlink: (chat) => void unlinkChatFromTask(projectId, task.number, chat), onMenu: menu.open };
   const toggle = (id: number) => setOpened((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));

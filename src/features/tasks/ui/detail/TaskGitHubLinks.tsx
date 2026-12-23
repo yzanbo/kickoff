@@ -3,7 +3,6 @@ import { useState } from "react";
 import { GitPullRequest, Plus } from "lucide-react";
 import { errorMessage } from "@shared/foundation/errors";
 import { TASK_REF_TARGET_MAX, type TaskDetail } from "@shared/tasks/types";
-import { useFold } from "@/foundation/ui/hooks/useFold";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -11,7 +10,8 @@ import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { useTaskGitHubStates } from "@/features/tasks/ui/useTaskGitHubStates";
-import { taskSectionFoldKey } from "./taskFoldKeys";
+import { DraftHold, DraftHoldArea } from "./sections/draftHold";
+import { useSectionFold } from "./sections/useSectionFold";
 import { TaskGitHubLinkRow } from "./TaskGitHubLinkRow";
 
 /**
@@ -22,7 +22,7 @@ export function TaskGitHubLinks({ nav, detail }: { nav: TaskNav; detail: TaskDet
   const { projectId } = nav;
   const { number } = detail.task;
   const links = detail.github_links;
-  const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "github"), { defaultOpen: true });
+  const fold = useSectionFold(projectId, detail.task, "github", false);
   const rowOf = useTaskGitHubStates(projectId, detail, fold.open);
   const [adding, setAdding] = useState(false);
   const [url, setUrl] = useState("");
@@ -71,6 +71,9 @@ export function TaskGitHubLinks({ nav, detail }: { nav: TaskNav; detail: TaskDet
         />
       }
     >
+      <DraftHoldArea hold={fold.hold}>
+        <DraftHold active={adding && url.trim() !== ""} />
+      </DraftHoldArea>
       {adding && (
         <form
           className="task-github-add"

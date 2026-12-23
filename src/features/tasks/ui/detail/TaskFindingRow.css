@@ -79,6 +79,12 @@
     text-decoration: line-through;
   }
 
+  /* いまはほかの回で数えている指摘 */
+  .task-finding-item[data-moved] .task-finding-title {
+    color: var(--muted);
+    text-decoration: none;
+  }
+
   /* 「仕様レビュー」のバッジ（実装後レビューの中の「仕様」の部分と見分ける。目立たせすぎない） */
   .task-finding-spec {
     flex: none;

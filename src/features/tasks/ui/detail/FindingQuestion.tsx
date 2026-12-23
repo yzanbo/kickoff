@@ -3,6 +3,7 @@ import { answerHeadOf, answerTextOf, skipOptionText } from "@shared/tasks/findin
 import { TASK_TEXT_MAX } from "@shared/tasks/types";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { answerFinding, type FindingTarget } from "./findingActions";
+import { useDraftHold } from "./sections/draftHold";
 
 /**
  * 指摘の問いと答え: AI の問い・選択肢（おすすめの印。最後にいつも「直さない」）・「そのほか」の欄と、答えたあとの答え（どこで答えたか）。
@@ -11,6 +12,7 @@ import { answerFinding, type FindingTarget } from "./findingActions";
 export function FindingQuestion({ t }: { t: FindingTarget }) {
   const f = t.finding;
   const [other, setOther] = useState("");
+  useDraftHold(other.trim() !== "");
   const answering = f.status === "open" && f.needs_human;
   if (!answering && f.answer === null) return null;
   const chosen = f.answer?.kind === "option" ? f.answer.option : null;

@@ -48,7 +48,7 @@ export function TaskReviewFixButton({ projectId, detail, button, selectedIds }: 
           <TaskStartFrame submitLabel={f.submitLabel} canSubmit={f.canSubmit} error={f.error} onSubmit={submit}>
             <p className="muted small">{fixButtonNoteOf(button.kind, selectedIds.length)}</p>
             <ul className="task-fix-list" aria-label="直す指摘">
-              {fixListOf(detail.findings, selectedIds).map((item) => (
+              {fixListOf(detail.task.state, detail.findings, selectedIds).map((item) => (
                 <li key={item.id}>
                   <span className="task-fix-list-title">{item.title}</span>
                   <span className="muted small">{item.where}</span>
