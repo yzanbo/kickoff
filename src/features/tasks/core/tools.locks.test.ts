@@ -155,7 +155,7 @@ test("設計中を指定し直す: 作業を頼まれたチャットと子孫な
   assert.equal(await workerNow(), outside.id);
 });
 
-test("共通のチャットから設計中を指定し直す: 状態を移すときと同じ承認を通し、断られたら替えず、待つ間にほかの状態へ移っていたら替えずに伝える", async () => {
+test("共通のチャットから設計中を指定し直す: 状態を移すときと同じ承認を通し、断られたら替えず、待つ間にほかの状態へ移っていたら替えずに伝える。替わったあとは聞かない", async () => {
   const { store, tools, projectId, detail, workerNow, patch, chatWithTools, create } = setupLockTools();
   await create();
   await patch({ state: "impl_waiting", via: "menu" });
@@ -184,4 +184,12 @@ test("共通のチャットから設計中を指定し直す: 状態を移すと
   tools.answer(() => ({ action: "allow" }));
   assert.match(await again(), /このチャットで続きを始めます/);
   assert.equal(await workerNow(), fromCommon.id);
+
+  // 作業を頼まれたチャットになったあとは、そのチャットも子孫も、承認を聞かずに同じ返事だけを返す（共通のチャットなので、書き込めば承認が出る）
+  const fromChild = await chatWithTools("共通の子", { projectId: common.id, parent: fromCommon.id });
+  const before = tools.asked.length;
+  tools.answer(() => ({ action: "deny", message: "聞かないはず" }));
+  assert.match(await again(), /は、もう設計中です。$/);
+  assert.match(await fromChild.call("edit_task", { kind: "state", number: 1, state: "design_writing", project: projectId }), /は、もう設計中です。$/);
+  assert.deepEqual([tools.asked.length, await workerNow()], [before, fromCommon.id]);
 });

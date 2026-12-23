@@ -21,13 +21,14 @@ async function setupDesign() {
     const res = await patch({ state, via });
     assert.equal(res.status, 200, errorOf(res));
   };
-  /** 新しいチャットで頼み、終わったらその作業の AI のツールで状態を移す関数を返す */
+  /** 新しいチャットで頼み、終わったらその作業の AI のツール（byAi）と、それで状態を移す関数を返す */
   const ask = async (kind: TaskPromptKind) => {
     const res = await t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params, body: { text: `${kind} を頼む`, kind } });
     assert.equal(res.status, 201, errorOf(res));
     await untilIdle(t, res.body.chat.id);
     const servers = tools.lastTools();
-    return { task: res.body.detail.task, chatId: res.body.chat.id, moveByAi: (state: TaskState) => tools.call("edit_task", { kind: "state", number: 1, state }, servers) };
+    const byAi = (name: string, args: Record<string, unknown>) => tools.call(name, { number: 1, ...args }, servers);
+    return { task: res.body.detail.task, chatId: res.body.chat.id, byAi, moveByAi: (state: TaskState) => byAi("edit_task", { kind: "state", state }) };
   };
   assert.equal((await t.api("POST /api/projects/:projectId/tasks", { params: { projectId: t.project.id }, body: { name: "設計" } })).status, 201);
   assert.equal((await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text: "作る" } })).status, 201);
@@ -61,28 +62,47 @@ test("人はメニューとドラッグで設計中へ入れず、設計確認�
   assert.match(errorOf(res), /設計確認のタスクには「設計を頼む」で頼めません/);
 });
 
-test("実装のあとで設計に戻っても、前のステップのチェックとレビューの回・指摘は残る", async () => {
-  const { detail, stateOf, move, ask } = await setupDesign();
+test("実装のあとで設計に戻り、もう一度［実行する］を押しても、前のステップのチェックとレビューの回・指摘は残り、新しいリスト（実装 2）を始める", async () => {
+  const { detail, stateOf, ask } = await setupDesign();
   const execute = await ask("execute");
   await execute.moveByAi("implementing");
+  await execute.byAi("check_step", { step_id: (await detail()).steps[0]!.id });
   await execute.moveByAi("impl_review_waiting");
   const review = await ask("review");
+  await review.byAi("edit_task", { kind: "write_viewpoints", viewpoints: [{ text: "不具合" }] });
+  await review.byAi("edit_task", { kind: "add_finding", title: "直す所", body: "内容" });
   await review.moveByAi("impl_review_checking");
   const before = await detail();
+  assert.deepEqual([before.steps[0]!.checked_by, before.reviews.length, before.findings.length], ["ai", 1, 1]);
 
   // チャットで頼まれた AI は、どの状態からでも設計中へ移せる
   await review.moveByAi("design_writing");
   await review.moveByAi("design_checking");
   const after = await detail();
   assert.equal(await stateOf(), "design_checking");
-  assert.deepEqual([after.steps, after.step_lists, after.reviews], [before.steps, before.step_lists, before.reviews]);
-  await move("impl_waiting");
-  assert.equal(await stateOf(), "impl_waiting");
+  assert.deepEqual([after.steps, after.step_lists, after.reviews, after.findings], [before.steps, before.step_lists, before.reviews, before.findings]);
+
+  await ask("execute");
+  const again = await detail();
+  assert.equal(again.task.state, "impl_step_writing");
+  assert.deepEqual([again.steps, again.reviews, again.findings], [before.steps, before.reviews, before.findings]);
+  assert.deepEqual(
+    again.step_lists.map((l) => [l.kind, l.number]),
+    [
+      ["impl", 1],
+      ["impl", 2],
+    ],
+  );
 });
 
-test("設計確認から始めた仕様の再レビューを中断すると設計確認へ、完了確認の［完了にしない］でも設計確認へ戻る", async () => {
+test("設計確認から始めた仕様の再レビューを中断すると設計確認へ、完了確認の［完了にしない］では、移す前の設計中・設計確認へ戻る", async () => {
   const { detail, stateOf, move, ask } = await setupDesign();
   const design = await ask("design");
+  await move("done_checking");
+  assert.equal((await detail()).task.closing?.back, "design_writing");
+  await move("design_writing", "undo");
+  assert.equal(await stateOf(), "design_writing");
+
   await design.moveByAi("design_checking");
   await design.moveByAi("spec_reviewing");
   assert.equal((await detail()).task.review_back_state, "design_checking");

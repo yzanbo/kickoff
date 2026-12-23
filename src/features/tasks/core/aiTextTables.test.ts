@@ -80,6 +80,8 @@ test("ツールの使い方と説明: 状態の名前と id・「A → B」が�
   // 設計は、設計のない状態からでもチャットで頼める（仕様・設計・実装待ちの案内にも、移す先を書く）
   const design = taskStateRef("design_writing");
   assert.match(all, /「設計して」「設計を直して」「設計を戻して」は、どの状態からでも設計中/);
+  // 短い「直して」「戻して」は、大グループが設計なら設計中へ
+  assert.match(all, /「直して」は大グループが仕様なら仕様レビュー修正中・設計なら設計中・ほかは実装後レビュー修正ステップ作成、「戻して」は大グループが設計なら設計中/);
   for (const state of ["spec_writing", "spec_review_checking", "spec_review_fixed", "design_checking", "impl_waiting"] as const) assert.ok(hintsOf(state).every((text) => text.includes(design)), state);
   // edit_task の state の説明は、全部の状態の id と名前
   const edit = tools.find((t) => t.name === "edit_task");
