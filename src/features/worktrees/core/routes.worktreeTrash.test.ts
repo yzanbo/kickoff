@@ -144,6 +144,29 @@ test("戻す先が埋まっている（元の場所・同じブランチを取�
   assert.match(worktreeList(repo), /feat\/full/);
 });
 
+test("消したブランチと同じ名前のブランチが別のコミットにあれば、何も変えずに 409 で断り、控えを残す。同じコミットなら戻す", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt } = await worktreeOf(ctx, "feat/again");
+  gitIn(wt.root)("commit", "-q", "--allow-empty", "-m", "ここだけ");
+  const lost = gitIn(wt.root)("rev-parse", "HEAD").trim();
+  assert.equal((await remove(ctx, wt.path, { delete_branch: true })).status, 200);
+  const [item] = await trashList(ctx);
+  git("branch", "feat/again", "main");
+  const taken = await restore(ctx, item.id);
+  assert.equal(taken.status, 409);
+  assert.match(errorOf(taken), /ブランチ「feat\/again」が、別のコミットにあります/);
+  assert.equal(fs.existsSync(wt.root), false);
+  assert.equal(git("rev-parse", `refs/kickoff/trash/${item.id}/branch`).trim(), lost, "控えを残す");
+  assert.equal(git("rev-parse", "feat/again").trim(), git("rev-parse", "main").trim(), "いまあるブランチは動かさない");
+  assert.equal((await trashList(ctx)).length, 1);
+
+  git("branch", "-f", "feat/again", lost);
+  assert.equal((await restore(ctx, item.id)).status, 200);
+  assert.equal(gitIn(wt.root)("rev-parse", "HEAD").trim(), lost);
+  assert.match(worktreeList(repo), /branch refs\/heads\/feat\/again/);
+});
+
 test("外付けのディスクの隠しフォルダにまだある件（覚え書きの place）は、そこから名前を変えて戻す", async () => {
   const ctx = setup({ features: ["worktrees"] });
   const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });

@@ -7,8 +7,7 @@ import type { RunningTerminal } from "@shared/workplaceMove/types";
 import { countOrZero } from "@shared/worktrees/loss";
 import { NotFound } from "@/foundation/core/errors";
 import { folderStateOf } from "@/foundation/core/workplace/folderState";
-import { git } from "@/foundation/core/workplace/git";
-import { changedCount, isAncestor } from "@/foundation/core/workplace/reads";
+import { changedCount, isAncestor, shaOf } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { countCommits, countOnlyHere, hasRemoteIn, leftoversIn, lossOf } from "./loss";
 import type { FinishFacts } from "./report";
@@ -35,7 +34,7 @@ export async function inspectWorktree(project: Project, worktree: GitWorktree, l
   const folder = await folderStateOf(repo, worktree.root);
   const changes = folder === "present" ? await changedCount(worktree.root).catch(() => null) : 0;
   const branch = worktree.branch;
-  const tip = (branch ? (await git(repo).maybe(["rev-parse", `refs/heads/${branch}`])).trim() : worktree.head) || null;
+  const tip = (branch ? await shaOf(repo, `refs/heads/${branch}`) : worktree.head) || null;
   if (branch === null) {
     const unmerged = tip ? await countOnlyHere(repo, tip, true, { branches: [], remotes: [] }).catch(() => null) : 0;
     return { folder, branch, changes, merged: null, unmerged, tip };

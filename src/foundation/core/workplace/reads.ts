@@ -47,6 +47,11 @@ export async function headSha(dir: string): Promise<string | null> {
   return (await git(dir).maybe(["rev-parse", "--verify", "-q", "HEAD"])).trim() || null;
 }
 
+/** 参照（「refs/heads/main」など）の指すコミット（なければ null） */
+export async function shaOf(dir: string, ref: string): Promise<string | null> {
+  return (await git(dir).maybe(["rev-parse", "--verify", "-q", ref])).trim() || null;
+}
+
 /** ancestor が of に含まれるか（どちらかがなければ false） */
 export function isAncestor(repo: string, ancestor: string, of: string): Promise<boolean> {
   return git(repo).ok(["merge-base", "--is-ancestor", ancestor, of]);

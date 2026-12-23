@@ -8,7 +8,7 @@ import type { WorktreeRestoreProgress } from "@shared/worktrees/cleanup";
 import type { StoredTrashItem, TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
-import { hasRef } from "@/foundation/core/workplace/reads";
+import { shaOf } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { dropTrashRefs, trashRef } from "@/features/git/core/index";
 import { byPercent, type WorktreeCleanups } from "./cleanup";
@@ -40,9 +40,18 @@ async function applySnapshot(root: string, snapshot: string): Promise<void> {
   await git(root).run(["reset", "-q"]);
 }
 
-/** 消したブランチを、控えのブランチの先（なければ消したときの HEAD）から作り直す。作ったら true（まだあれば何もしない = false） */
+/**
+ * 消したブランチを、控えのブランチの先（なければ消したときの HEAD）から作り直す。作ったら true（まだあれば何もしない = false）。
+ * 控えがあるのに、同じ名前のブランチが別のコミットにあれば断る（戻すと控えを消すので、控えのコミットがどこからもたどれなくなる。いまあるブランチも動かさない）
+ */
 async function recreateBranch(repo: string, item: StoredTrashItem, details: WorktreeTrashDetails & { branch: string }): Promise<boolean> {
-  if (await hasRef(repo, `refs/heads/${details.branch}`)) return false;
+  const now = await shaOf(repo, `refs/heads/${details.branch}`);
+  if (now !== null) {
+    if (details.has_branch_ref && now !== (await shaOf(repo, trashRef(item.id, "branch")))) {
+      throw new Conflict(`同じ名前のブランチ「${details.branch}」が、別のコミットにあります。そのブランチの名前を変えるか消してから、もう一度戻してください`);
+    }
+    return false;
+  }
   const from = details.has_branch_ref ? trashRef(item.id, "branch") : details.head;
   if (!from) throw new Invalid("ワークツリーのブランチの先が分からないので戻せません");
   await git(repo).run(["branch", details.branch, from]);

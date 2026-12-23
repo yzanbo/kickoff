@@ -5,7 +5,7 @@ import type { WorktreeRemovalInfo } from "@shared/git/types";
 import { countOrZero, type Counted, type WorktreeLoss } from "@shared/worktrees/loss";
 import { folderStateOf } from "@/foundation/core/workplace/folderState";
 import { git } from "@/foundation/core/workplace/git";
-import { changedCount, listRemotes } from "@/foundation/core/workplace/reads";
+import { changedCount, listRemotes, shaOf } from "@/foundation/core/workplace/reads";
 
 /** 一緒に消すもの（まとめて除いて数える。同じコミットを指すブランチを 2 つ消すと、互いに「相手にある」と数えて注意が出ないため） */
 export interface AlsoDeleting {
@@ -47,7 +47,7 @@ export async function lossOf(repo: string, worktree: GitWorktree, opts: { hasRem
   const also: AlsoDeleting = { branches: [...new Set([...(branch ? [branch] : []), ...(opts.also?.branches ?? [])])], remotes: opts.also?.remotes ?? [] };
   // ワークツリーは一番上ごと消えるので、変更は一番上から数える（フォルダがない・別のものなら、失う変更はない）
   const changes = await counted(async () => (worktree.main || (await folderStateOf(repo, worktree.root)) === "present" ? changedCount(worktree.root) : 0));
-  const tip = (branch ? (await git(repo).maybe(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).trim() : worktree.head) || null;
+  const tip = (branch ? await shaOf(repo, `refs/heads/${branch}`) : worktree.head) || null;
   const base = { tip, detached: branch === null, changes, has_remote: opts.hasRemote };
   if (tip === null) {
     const unknown: Counted = { ok: false, reason: "いまのコミットが分かりません" };
