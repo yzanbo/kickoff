@@ -4,7 +4,7 @@
 
 ## 地図
 - `@shared/groups/contract.ts`・`core/routes.ts`・`core/db/groups.ts`・`core/index.ts`（`requireGroupOf`）
-- `ui/groupDialogs.ts`（名前を聞く・作る `createGroup`・名前を変える `renameGroup`・確かめて消す `deleteGroup`。失敗の題もここ。出し方は `run` で受け、省けばお知らせ）・`splitAtUngrouped`・projects の登録先 `projectChatGroups`（`ui/projectsPort.ts`）。見出しの操作（`useGroupActions`）・並べ替えと落とし先（`useGroupTargets`）は chatList
+- `ui/groupDialogs.ts`（名前を聞く・作る `createGroup`・名前を変える `renameGroup`・確かめて消す `deleteGroup`。失敗の題もここ。作れなかったときはいつもお知らせで、あとの 2 つは出し方を `run` で受ける（省けばお知らせ））・`splitAtUngrouped`・projects の登録先 `projectChatGroups`（`ui/projectsPort.ts`）。見出しの操作（`useGroupActions`）・並べ替えと落とし先（`useGroupTargets`）は chatList
 
 ## 決まり
 - ほかの機能は `core/index.ts` だけを読む。チャットを入れるグループは同じプロジェクトのもの（`requireGroupOf`）。

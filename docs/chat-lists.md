@@ -11,7 +11,9 @@
 
 ## 変えたいことと触る所
 
-「忘れると」は、忘れたことを何が教えるか。「教えない」とあるものは、名前で探して全部を見る。型の検査は落ちた所で止まるので、通るまで流し直す。表の名前がコードから消えると文書の検査が教えるが、触る所が増えたことは教えない（増やした人が書き足す）。ビューが覚える値（並び順・まとめ方・レーン・列など）を足すときは、下の「保存したビュー」も見る。
+「忘れると」は、忘れたことを何が教えるか。「教えない」とあるものは、名前で探して全部を見る。型の検査は落ちた所で止まるので、通るまで流し直す。ビューが覚える値（並び順・まとめ方・レーン・列など）を足すときは、下の「保存したビュー」も見る。
+
+この表の名前とパスがコードから消えると、文書の検査が教える（`layout.test.ts` のようなファイル名だけのものと、`list-shared-actions` のような検査の名前は、教えない）。触る所が増えたことも、教えない（増やした人が書き足す）。
 
 | 変えたいこと | 触る所 | 忘れると |
 |---|---|---|
@@ -19,11 +21,11 @@
 | グループの作り方を変える | `createGroup`。これを通らない所が 2 つ: レーンの `LaneGroupCreate`（失敗をその場に出す）・メニューの `askNewGroup`（作ったグループへ移す） | 教えない |
 | 見出しの右クリックに共通の項目を足す | `BulkSeenItem`・`ProjectBulkSeenItem` を置いている所すべて（サイドバーのプロジェクトとまとまり、ボードの列・No Chat Group の列・レーン） | 教えない |
 | まとめ方を足す（サイドバー・タブの列） | `chatListSettings` の `sections`・`CHAT_GROUPING_LABELS`・`GROUPING_META`・`chatListOptions`・`tabGrouping`。新しい分け方なら `BucketBy`・`levelHead`・`draftHead`。ここから後ろは要るものだけ: 分ける元を読む `useBucketContext`、見出しの順 `compareWithin`、プロジェクトにまたがるなら `crossProject`、見出しと重なる項目を隠す `ChatRow`（`headShownField`）、タブの列 `useTabClusters`・`groupedTabField`、チャットがなくても出す `seedHeads`・`KEEP_GROUPS`、見出しから始める `newChatPlaceOf`、色 `isHuedGrouping`、タブを落として移す `ChatTabStrip`・`clusterTabDrop` | `draftHead` までは型の検査。`useBucketContext` から後ろは教えない |
-| まとまりの種類を足す | `BucketKind`・`PAGE_VIEWS`・`INBOX_VIEWS`・並び `KIND_RANK`・`TAIL_RANK`・同じ種類の中の順 `compareWithin`・見出し `HeadTable`・空でも出す `KEEP_GROUPS`・見出しから始める `newChatPlaceOf`・色を付けない `PLAIN_KINDS` | `INBOX_VIEWS` までは型の検査。`KIND_RANK` から後ろは教えない |
+| まとまりの種類を足す | `BucketKind`・`PAGE_VIEWS`・`INBOX_VIEWS`・並び `KIND_RANK`・`TAIL_RANK`・同じ種類の中の順 `compareWithin`・見出し `HeadTable`・空でも出す `KEEP_GROUPS`・見出しから始める `newChatPlaceOf`・色を付けない `PLAIN_KINDS`・初めの開閉 `opensByDefault`・No Chat Group と並べる順 `arrangeBuckets`・中の階層の分け方 `bucketLevel`・サイドバーで見出しの下に並べるか `isMainBucket` | `INBOX_VIEWS` までは型の検査。`KIND_RANK` から後ろは教えない |
 | ボードのレーンを足す | `VIEW_LANES`・名前 `BOARD_LANE_LABELS`・`BOARD_LANE_SHORT_LABELS`・印 `LANE_ICONS`。新しい分け方なら、上の「まとめ方」と同じ `BucketBy` から後ろも。選べるボード `LANES_OF`・題 `LaneTitle`・色 `laneGrouping`・`boardLayout` の `sameAsColumns` と `keepEmpty`。カードを落とせるレーンなら、`boardLayout` の `groupLanes`（`taskLanes`）・つかむ側 `KanbanBoard` の `laneDrop` と `drag`・受ける側 `KanbanBody` も | 名前・印・`BucketBy` は型の検査。`LANES_OF` から後ろは教えない（`layout.test.ts` に例を足す） |
 | ボードの列の分け方を足す | `VIEW_COLUMNS`・`boardLayout`。新しい分け方なら `BucketBy` から後ろ・空でも出す `keepColumns`・見出し `columnChip`・下書きを入れる列 `draftHomeOf` も。ボタン `ColumnToggle`・`toggleColumns`・`columnsOn`・`BoardColumnsToggle` | `BucketBy` は型の検査。ほかは教えない（`layout.test.ts` に例を足す） |
 | チャットの並び順を足す（サイドバー・タブの列） | `chatListSettings` の `order`・`ORDER_META`・並べ方 `chatListOptions` | `ORDER_META` は型の検査。`chatListOptions` は教えない（最近動いた順で並ぶ） |
-| プロジェクトの並び順を足す | `projectsSettings` の `listOrder`・`VIEW_FIELDS` の `projectOrder`・並べ方 `useVisibleProjects` | `projectOrder` は型の検査と `viewFields.test.ts`。`useVisibleProjects` は教えない（手動の順で並ぶ） |
+| プロジェクトの並び順を足す | `projectsSettings` の `listOrder`・`VIEW_FIELDS` の `projectOrder`（いまは 2 択で、押すたびに切り替わるボタン。3 つ目からは、選ぶメニューの題 `menu` を `head` に、項目の文 `label` を `meta` に足す）・並べ方 `useVisibleProjects` | `projectOrder` は型の検査と `viewFields.test.ts`。`menu` と `label` は教えない（3 つ目を選べない・項目の文が空になる）。`useVisibleProjects` も教えない（手動の順で並ぶ） |
 | 状態ごとの一覧のまとめ方を足す | `ACTIVE_CHATS_GROUPINGS`・`ACTIVE_CHATS_GROUPING_LABELS`・`BUCKET_BY`・見出し `ActiveChatSections` | 名前と `BUCKET_BY` は型の検査。見出しは教えない（見出しなしで並ぶ） |
 | ボードの並び順を足す | `CHAT_SORT_KEYS`・`CHAT_SORT_LABELS`・`valueOf`・大きい順から始めるなら `DESC_FIRST` | 名前と `valueOf` は型の検査 |
 | カードの表示項目を足す | `CARD_FIELDS`・`CARD_FIELD_LABELS`・メニューの組 `SECTIONS`・`ChatCard`・初めに隠すなら `DEFAULT_CARD_HIDDEN`・テストの `STORED_JSON`（足した項目を隠したビューを 1 つ）と `STORED_READS` | 名前は型の検査、`SECTIONS` は `cardFields.test.ts`、`STORED_JSON` は `savedViews.test.ts`。カードに出す所は教えない。保存は隠した項目だけなので、足した項目は、いまのカードにも保存したビューにも出る |
