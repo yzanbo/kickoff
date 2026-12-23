@@ -274,7 +274,8 @@ test("スキーマの守り: 同じフォルダの重複登録・ほかのプロ
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "x", status: "completed" });
   assert.throws(() => store.chats.setGroup(chat.id, otherGroup.id), /another project/);
   // プロジェクトを移すときはグループも外すので通る
-  assert.equal(store.chats.move(chat.id, other.id).project_id, other.id);
+  store.chats.write(chat.id, { project_id: other.id, group_id: null });
+  assert.equal(store.chats.get(chat.id)?.project_id, other.id);
   assert.throws(() => store.db.exec(`UPDATE projects SET tags = '{}' WHERE id = ${project.id}`), /CHECK constraint failed/);
   assert.throws(() => store.db.exec(`UPDATE chats SET worktree_path = '' WHERE id = ${chat.id}`), /CHECK constraint failed/);
 });

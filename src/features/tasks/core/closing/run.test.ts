@@ -51,7 +51,7 @@ async function closingTask(branches: string[]) {
   const ids: number[] = [];
   for (const w of list) {
     const id = chat(`${w.branch} のチャット`);
-    ctx.store.chats.setWorkplace(id, w.path, w.branch);
+    ctx.store.chats.write(id, { worktree_path: w.path, branch: w.branch });
     assert.equal((await ctx.api("POST /api/projects/:projectId/tasks/:number/chats", { params, body: { chat_id: id } })).status, 201);
     ids.push(id);
   }

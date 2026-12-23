@@ -14,6 +14,8 @@ import { moveTargetRefusal } from "@shared/projects/kinds";
 import { prepareTranscriptHandoff, replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps, type SessionCopyStores } from "@/features/chat/core/index";
 import { currentBranch } from "@/foundation/core/workplace/reads";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
+import { notifySafely } from "@/foundation/core/db/common";
+import { tx } from "@/foundation/core/db/tx";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { AgentProvider } from "@/features/ai/core/index";
 import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
@@ -112,36 +114,43 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
 
   // 移したあとの起点: 区切りの直前の、最後まで終わった作業の終わり（写したなら新しいセッションの同じ発言 ID）
   const point = resumePointBefore(store.events.list(chatId));
-  if (handoff) store.chats.update(chatId, { session_id: null, context_tokens: null, ...NO_CONTEXT_LIMITS });
-  // 会話は続いても、別のプロジェクトの設定で自動圧縮の枠が変わりうる（次の作業で読み直す）
-  else if (target.id !== chat.project_id) store.chats.update(chatId, NO_COMPACT_MEASURE);
-  if (target.id !== chat.project_id) {
-    // 別のプロジェクトへ: グループ・作業場所・ブランチは元のプロジェクトのものなので外す（作業場所は移った先の本体）。
-    // 上の機能が持つ元のプロジェクトのもの（タスクとのつながり）も、プロジェクトが変わったところで外させる
-    store.chats.move(chatId, target.id);
-    deps.projectMoved?.({ chat: store.chats.get(chatId)!, fromProjectId: chat.project_id, by: input.by ?? "user" });
-    if (input.worktreePath !== null) store.chats.setWorkplace(chatId, input.worktreePath, toBranch);
-  } else {
-    // 利用者・AI が移したら、移した先のいまのブランチを書く。片付け・フォルダの付け替えは、最後に作業したブランチを残す。
-    // 片付けたときは片付けたワークツリーのブランチを印に残す（チップは本体のまま、説明に添える。次に送るまで）。ほかの移し方では印を外す
-    const finished = input.reason === "worktree_finished" ? (input.finishedBranch ?? from.branch) : null;
-    store.chats.setWorkplace(chatId, input.worktreePath, isManual(input.reason) ? toBranch : undefined, finished);
-  }
-  store.events.add(chatId, {
-    type: "workplace_moved",
-    from,
-    to,
-    reason: input.reason,
-    ...(input.carried ? { carried: true as const } : {}),
-    ...(input.backedUp ? { backed_up: true as const } : {}),
-    ...(input.running?.length ? { running: input.running } : {}),
-    ...(input.busy ? { busy: input.busy } : {}),
-    ...(input.afterFinish ? { after_finish: true as const } : {}),
-    ...(point?.session_id && point.message_id ? { session_id: point.session_id, message_id: point.message_id } : {}),
-    ...(handoff ? { handoff_context: handoff.context, ...(handoff.created.length ? { handoff_attachments: handoff.created } : {}) } : {}),
+  const crossed = target.id !== chat.project_id;
+  // 片付けたときは片付けたワークツリーのブランチを印に残す（チップは本体のまま、説明に添える。次に送るまで）。ほかの移し方では印を外す
+  const finished = !crossed && input.reason === "worktree_finished" ? (input.finishedBranch ?? from.branch) : null;
+  // チャットの行と区切りは 1 つのトランザクションで書く（途中で失敗すると、消したワークツリーをチャットが指したままになる）
+  const eventId = tx(store.db, () => {
+    store.chats.write(chatId, {
+      // 会話は続いても、別のプロジェクトの設定で自動圧縮の枠が変わりうる（次の作業で読み直す）
+      ...(handoff ? { session_id: null, context_tokens: null, ...NO_CONTEXT_LIMITS } : crossed ? NO_COMPACT_MEASURE : {}),
+      // 別のプロジェクトへ: グループ・ブランチは元のプロジェクトのものなので外す
+      ...(crossed ? { project_id: target.id, group_id: null } : {}),
+      worktree_path: input.worktreePath,
+      branch: crossed ? (input.worktreePath === null ? null : toBranch) : isManual(input.reason) ? toBranch : undefined, // 片付け・フォルダの付け替えは、最後に作業したブランチを残す
+      finished_worktree_branch: finished,
+    });
+    return store.events.write(chatId, {
+      type: "workplace_moved",
+      from,
+      to,
+      reason: input.reason,
+      ...(input.carried ? { carried: true as const } : {}),
+      ...(input.backedUp ? { backed_up: true as const } : {}),
+      ...(input.running?.length ? { running: input.running } : {}),
+      ...(input.busy ? { busy: input.busy } : {}),
+      ...(input.afterFinish ? { after_finish: true as const } : {}),
+      ...(point?.session_id && point.message_id ? { session_id: point.session_id, message_id: point.message_id } : {}),
+      ...(handoff ? { handoff_context: handoff.context, ...(handoff.created.length ? { handoff_attachments: handoff.created } : {}) } : {}),
+    });
   });
-  deps.moved?.(chatId, from);
-  return store.chats.get(chatId)!;
+  // ここから先は、何が失敗しても移したことを取り消さない（取り消すと、チャットが指しているワークツリーを消してしまう）
+  const moved = store.chats.get(chatId)!;
+  const after = (fn: () => void) => notifySafely("workplace-move", fn);
+  after(() => store.chats.publish(moved));
+  // 上の機能が持つ元のプロジェクトのもの（タスクとのつながり）も、プロジェクトが変わったところで外させる
+  if (crossed) after(() => deps.projectMoved?.({ chat: moved, fromProjectId: chat.project_id, by: input.by ?? "user" }));
+  after(() => store.events.publish(chatId, store.events.get(eventId)!));
+  after(() => deps.moved?.(chatId, from));
+  return store.chats.get(chatId) ?? moved;
 }
 
 /**
@@ -220,7 +229,8 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
           const prepared = { ...input, ...(await steps?.before?.()) };
           steps?.confirm?.();
           const chat = await moveChatWorkplace(deps, chatId, prepared);
-          await steps?.after?.();
+          // 移し終えているので、片付けに失敗しても元へは戻さない
+          await steps?.after?.().catch((e: unknown) => console.warn("[workplace-move] 移したあとの片付けに失敗しました", e));
           return chat;
         },
         { check: input.reason === "user", forgetRecovery: true, next: () => (input.reason === "user" ? "deliver" : undefined) },

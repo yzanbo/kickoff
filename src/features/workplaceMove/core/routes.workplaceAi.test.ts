@@ -207,7 +207,7 @@ test("移す先にもういるときも、続きを送る直前の取り消し�
     const { tools, release } = await busyTurn(ctx, chatId);
     await tools.move({ to: "worktree", worktree: "feat/there", continuation: "続き" }, allow);
     // 作業が終わる前に、ほかの道で同じ所へ移っていた
-    ctx.store.chats.setWorkplace(chatId, wt.path, "feat/there");
+    ctx.store.chats.write(chatId, { worktree_path: wt.path, branch: "feat/there" });
     release();
     await until(async () => asked === 1 && !(await isBusy(ctx, chatId)) && (cancelled || (await continuations(ctx, chatId)).length === 1));
     assert.deepEqual(await continuations(ctx, chatId), cancelled ? [] : ["続き"]);

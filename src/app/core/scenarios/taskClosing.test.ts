@@ -184,7 +184,7 @@ test("ワークツリーは消せたが、チャットの会話を本体へ引�
   const { id, wt } = await chatIn("feat/lost");
   const t = await task(1, [id]);
   const plan = await t.plan();
-  vi.spyOn(ctx.store.chats, "setWorkplace").mockImplementationOnce(() => {
+  vi.spyOn(ctx.store.chats, "write").mockImplementationOnce(() => {
     throw new Error("書き込めません");
   });
   const { outcome } = await t.close({ archive_chats: true, picks: [pickOf(plan.items[0])] });

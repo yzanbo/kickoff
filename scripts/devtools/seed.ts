@@ -172,7 +172,7 @@ specs.forEach((spec, i) => {
   if (pinned) store.chats.setPinned(chat.id, true);
   if (error) store.chats.update(chat.id, { error });
   if (archived) store.chats.archive(chat.id, true, new Date(end + MINUTE));
-  if (input.worktree_path) store.chats.setWorkplace(chat.id, input.worktree_path, ALPHA_WORKTREE.branch);
+  if (input.worktree_path) store.chats.write(chat.id, { worktree_path: input.worktree_path, branch: ALPHA_WORKTREE.branch });
 });
 // 親ごとアーカイブした親と子（子を作ったあとで親をアーカイブする。子も親と一緒にアーカイブした印になる）
 for (const key of ARCHIVED_WITH_CHILDREN) store.chats.archive(chatIds[key] as number, true, new Date(now - 590 * MINUTE));

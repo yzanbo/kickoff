@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import { setup, until } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
@@ -234,4 +234,44 @@ test("プロジェクトのフォルダの外にステージした変更があ�
   assert.equal(git("branch", "--list", "feat/out").trim(), "");
   assert.equal(git("diff", "--cached", "--name-only").trim(), "other.txt");
   assert.equal(git("stash", "list").trim(), "");
+});
+
+test("移動の書き込みが途中で失敗したら、チャットは元の作業場所のまま（消したワークツリーを指さない）。変更も元へ戻す", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project, store } = ctx;
+  const chatId = await mainChat(ctx);
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "keep me\n");
+  const write = vi.spyOn(store.events, "write").mockImplementation(() => {
+    throw new Error("disk full");
+  });
+  onTestFinished(() => write.mockRestore());
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/fail", carry: true });
+  assert.notEqual(res.status, 200);
+  const chat = await chatOf(ctx, chatId);
+  assert.deepEqual([chat.worktree_path, chat.branch], [null, "main"]);
+  assert.equal(fs.readFileSync(path.join(project.repo_path, "a.txt"), "utf8"), "keep me\n");
+  assert.equal(gitIn(project.repo_path)("branch", "--list", "feat/fail").trim(), "");
+  write.mockRestore();
+  // 会話は写し終えているが、写した会話で元の場所の続きができる
+  await ctx.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続けて" } });
+  await untilIdle(ctx, chatId);
+  assert.equal(ctx.provider.resumes.at(-1), "moved-1");
+});
+
+test("移動を書き終えたあとの知らせが失敗しても、移したことを取り消さない（チャットの指すワークツリーを消さない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, store } = ctx;
+  const chatId = await mainChat(ctx);
+  const publish = vi.spyOn(store.events, "publish").mockImplementation(() => {
+    throw new Error("知らせ先の失敗");
+  });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => {
+    publish.mockRestore();
+    warn.mockRestore();
+  });
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/kept" });
+  assert.equal(res.status, 200);
+  assert.ok(fs.existsSync(res.body.worktree_path as string));
+  assert.equal((await boundaryOf(ctx, chatId))?.to.branch, "feat/kept");
 });

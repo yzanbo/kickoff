@@ -4,7 +4,7 @@ import { NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import type { Attachment, Chat, ChatOptions } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
-import type { Notify } from "@/foundation/core/db/common";
+import { notifySafely, type Notify } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
 import type { ChatStores, ChatStoreDeps } from "@/features/chat/core/index";
 import { handoffBlocksSwitch } from "./db/handoffs";
@@ -29,15 +29,6 @@ export interface ProviderSwitchInput {
   queueWasPaused: boolean;
   /** 替える先の AI の覚えた会話を続けずに捨てる（離れている間に作業場所を移し、その AI では元の作業フォルダのまま動くとき） */
   freshTarget?: boolean;
-}
-
-/** 保存したあとの知らせ（知らせ先の失敗で、保存済みの操作を失敗扱いにしない。再試行による二重切り替えを防ぐ） */
-function notifySafely(label: string, fn: () => void) {
-  try {
-    fn();
-  } catch (error) {
-    console.warn(`[${label}] 保存後の通知に失敗しました`, error);
-  }
 }
 
 export function createProviderSwitchStore(db: DatabaseSync, onChange: Notify, s: ProviderSwitchDeps) {
