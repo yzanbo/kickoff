@@ -45,7 +45,7 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
     "app:trash": "chat-session-cleanup@5 projects-trashed@10 chat-orphan-sessions@30 notes.commonTrash@35 trash-unassigned@40",
     "app:diagnostics": "diagnostics.record@0 diagnostics.alwaysRecorded@1 diagnostics.saveDir@2 diagnostics.recentRecords@3",
     "app:about": "updates.version@0 updates.autoCheck@1 updates.check@2",
-    "project:basic": "projects.name@0 projects.folder@1 projects.icon@2 projects.color@3 projects.tags@4 notes.noteDir@10",
+    "project:basic": "projects.name@0 projects.folder@1 projects.icon@2 projects.color@3 projects.group@4 notes.noteDir@10",
     "project:refs": "projects.addReference@5",
     "project:ai": "ai.project.provider@0 ai.project.defaults@1",
     "project:trust": "projectTrust.state@0 projectTrust.mcpServers@1 projectTrust.found@2",

@@ -8,22 +8,22 @@ import {
   ImagePlus,
   FolderOpen,
   FolderPlus,
+  Folders,
   Pin,
   Plus,
   Settings,
   SquarePen,
   SquareUser,
-  Tag,
   Trash2,
 } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { isCommonProject } from "@shared/projects/kinds";
-import { MAX_TAG_LENGTH, MAX_TAGS, validateTagAdd } from "@shared/projects/tags";
+import { groupOf, groupSlots, slotLabel } from "@shared/projects/groups";
 import type { Project } from "@shared/projects/types";
-import { alert, prompt } from "@/foundation/ui/kit/ask";
 import { changeProject, confirmArchiveProject, confirmRestoreProject } from "./projectOrder";
-import { useOrderedTags } from "./projectTagFilter";
+import { createProjectGroup } from "./groups/groupActions";
+import { useProjectGroups } from "./groups/store";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { openAppDialog } from "@/foundation/ui/shell/points";
 import { ProjectEditDialog } from "@/features/projects/ui/settings/ProjectEditDialog";
@@ -36,7 +36,7 @@ const ACTIVE_CHATS_LABEL = "作業中・待ちのチャットを一覧";
 
 /** 開いた場所によって使える操作（見出しのカードから開いたときだけ渡す） */
 export interface ProjectMenuExtras {
-  /** グループを作り始める（チャット一覧に名前の入力欄を出す） */
+  /** チャットのグループを作り始める（チャット一覧に名前の入力欄を出す） */
   onCreateGroup?: () => void;
   /** チャット一覧の開閉 */
   collapse?: { collapsed: boolean; toggle: () => void };
@@ -63,11 +63,11 @@ export function IconToggleItem({ icon }: { icon: IconToggle }) {
 
 /**
  * プロジェクトの右クリックメニュー（サイドバーの見出しのカード・下の丸）。プロジェクトに対する操作をすべて、まとまりに分けて並べる:
- * このプロジェクト（新しいチャット・グループを作成・作業中・待ちのチャットを一覧・Finder。カンバンは名前を押せば開く）/ 整理（固定・開閉・アーカイブ）/
- * タグ（使っているタグの付け外しと、新しいタグ）/ 編集・削除（プロジェクトの編集のダイアログ）。
+ * このプロジェクト（新しいチャット・チャットのグループを作成・作業中・待ちのチャットを一覧・Finder。カンバンは名前を押せば開く）/ 整理（固定・開閉・アーカイブ）/
+ * プロジェクトのグループ（1 つ選ぶ・新しいグループに入れる）/ 編集・削除（プロジェクトの編集のダイアログ）。
  * すべてのプロジェクトに効く設定（チャットの並べ方など）はここに入れず、一覧の上の見出しの行に置く。
  * 見出しのカードには、いつも使うもの（開閉・名前・状態ごとの数・＋）だけを常に出す。
- * 共通は並べ替え・固定・アーカイブ・タグ・名前の変更・削除の外なので、それらを出さず、Finder は「作業フォルダを Finder で表示」（CommonMenu）。
+ * 共通は並べ替え・固定・アーカイブ・グループ・名前の変更・削除の外なので、それらを出さず、Finder は「作業フォルダを Finder で表示」（CommonMenu）。
  * open に右クリックのイベントを渡し、element を描く（メニューと編集のダイアログ）
  */
 export function useProjectMenu(projects: Project[]) {
@@ -97,21 +97,6 @@ export function useProjectMenu(projects: Project[]) {
   };
 }
 
-/** 新しいタグの名前を聞いて付ける（やめたら何もしない。上限を超えるならお知らせ） */
-async function addNewTag(project: Project) {
-  if (project.tags.length >= MAX_TAGS) return alert("タグを足せません", `1 つのプロジェクトに付けられるタグは ${MAX_TAGS} 個までです。`);
-  const name = await prompt({
-    title: `「${project.name}」に新しいタグを付ける`,
-    label: "タグの名前",
-    placeholder: "例: 仕事・プライベート・クライアント A",
-    confirmLabel: "付ける",
-  }).then((r) => r?.value ?? null);
-  if (!name) return;
-  const added = validateTagAdd(project.tags, [name]);
-  if (!added.ok) return alert("タグを付けられません", added.reason === "too_long" ? `タグは ${MAX_TAG_LENGTH} 文字までです。` : `1 つのプロジェクトに付けられるタグは ${MAX_TAGS} 個までです。`);
-  changeProject(project.id, { tags: added.tags });
-}
-
 function ProjectMenu({
   at,
   project,
@@ -125,8 +110,8 @@ function ProjectMenu({
   onEdit: (section?: string) => void;
   onClose: () => void;
 }) {
-  // 使っているタグ（ほかのプロジェクトの分も。サイドバーのタグの行で並べた順。押すたびに付け外す）
-  const { tags } = useOrderedTags();
+  const { layout } = useProjectGroups();
+  const current = groupOf(project, layout);
   /** 押したらメニューを閉じてから行う */
   const item = (key: string, icon: ReactNode, label: string, run: () => void, opts: { danger?: boolean } = {}) => (
     <MenuItem key={key} danger={opts.danger} onSelect={run}>
@@ -139,7 +124,7 @@ function ProjectMenu({
     <PopupMenu at={at} label={`${project.name} のメニュー`} onClose={onClose}>
       <div className="menu-label">このプロジェクト</div>
       {item("new", <SquarePen size={14} />, "新しいチャット", () => openTarget({ kind: "newChat", projectId: project.id }))}
-      {extras?.onCreateGroup && item("group", <FolderPlus size={14} />, "グループを作成", extras.onCreateGroup)}
+      {extras?.onCreateGroup && item("group", <FolderPlus size={14} />, "チャットのグループを作成", extras.onCreateGroup)}
       {item("active", <Activity size={14} />, ACTIVE_CHATS_LABEL, () => openAppDialog("activeChats", { projectId: project.id }))}
       {extras?.read}
       {canOpenExternal() && item("finder", <FolderOpen size={14} />, "Finder で開く", () => void openExternal({ kind: "path", path: project.repo_path }))}
@@ -165,22 +150,17 @@ function ProjectMenu({
       )}
 
       <div className="menu-separator" role="separator" />
-      <div className="menu-label">タグ</div>
-      {tags.map((tag) => {
-        const on = project.tags.includes(tag);
+      <div className="menu-label">プロジェクトのグループ</div>
+      {groupSlots(layout).map((slot) => {
+        const on = slot === current;
         return (
-          <MenuItem
-            key={`tag:${tag}`}
-            role="menuitemcheckbox"
-            checked={on}
-            onSelect={() => changeProject(project.id, { tags: on ? project.tags.filter((t) => t !== tag) : [...project.tags, tag] })}
-          >
-            <Tag size={14} /> <span className="project-switch-item">{tag}</span>
+          <MenuItem key={`group:${slot?.id ?? "none"}`} role="menuitemradio" checked={on} onSelect={() => !on && changeProject(project.id, { group_id: slot?.id ?? null })}>
+            <Folders size={14} /> <span className="project-switch-item">{slotLabel(slot)}</span>
             {on && <Check size={14} aria-hidden />}
           </MenuItem>
         );
       })}
-      {item("new-tag", <Plus size={14} />, "新しいタグ…", () => void addNewTag(project))}
+      {item("new-group", <Plus size={14} />, "新しいグループ…", () => void createProjectGroup(project.id))}
 
       <div className="menu-separator" role="separator" />
       {item("edit", <Settings size={14} />, "編集…", () => onEdit())}
@@ -189,7 +169,7 @@ function ProjectMenu({
   );
 }
 
-/** 共通の右クリックメニュー: 新しいチャット・グループを作成・作業中・待ちのチャットを一覧・まとめて既読にする・作業フォルダを Finder で表示・チャット一覧の開閉だけ */
+/** 共通の右クリックメニュー: 新しいチャット・チャットのグループを作成・作業中・待ちのチャットを一覧・まとめて既読にする・作業フォルダを Finder で表示・チャット一覧の開閉だけ */
 function CommonMenu({
   at,
   project,
@@ -206,7 +186,7 @@ function CommonMenu({
   return (
     <PopupMenu at={at} label={`${project.name} のメニュー`} onClose={onClose}>
       {item("new", <SquarePen size={14} />, "新しいチャット", () => openTarget({ kind: "newChat", projectId: project.id }))}
-      {extras?.onCreateGroup && item("group", <FolderPlus size={14} />, "グループを作成", extras.onCreateGroup)}
+      {extras?.onCreateGroup && item("group", <FolderPlus size={14} />, "チャットのグループを作成", extras.onCreateGroup)}
       {item("active", <Activity size={14} />, ACTIVE_CHATS_LABEL, () => openAppDialog("activeChats", { projectId: project.id }))}
       {extras?.read}
       {/* 作業フォルダ（AI が動く .common-work）は共通の画面に出さないので、ここからだけ開ける */}

@@ -82,7 +82,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     ...dirs("sidebar", ["toggle", "nextProject", "prevProject", "nextProjectArrow", "prevProjectArrow", "nextProjectVertical", "prevProjectVertical", "projectN"]),
     ...dirs("sidebar", ["nextChat", "previousChat", "selectNextChat", "selectPreviousChat"]),
     "chatList.clearSelection",
-    ...dirs("projects", ["pickFirst", "addTag", "openTagSuggestions", "closeTagSuggestions"]),
+    ...dirs("projects", ["pickFirst"]),
   ],
   panel: [
     "projects.toggleToolPanel",

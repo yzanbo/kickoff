@@ -53,6 +53,7 @@ export { projectsApi } from "./api/projects";
 export { GitInitNotice } from "./GitInitNotice";
 export { ProjectChip } from "./ProjectChip";
 export { useProjectMenu } from "./ProjectMenu";
+export { useProjectGroupMenu } from "./ProjectGroupMenu";
 export { NoProjectsWelcome } from "./ProjectsEmpty";
 export { TagFilterNotice } from "./TagFilterNotice";
 export { saveCurrentProject, useSavedCurrentProject } from "./currentProject";

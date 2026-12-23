@@ -22,8 +22,8 @@ export function recentOrder(projects: Project[], layout: ProjectGroupLayout, cha
 /** しまった（アーカイブした）プロジェクト（名前順。しまえるのは利用者のプロジェクトだけで、共通はいつも先頭に出す） */
 export const archivedProjects = (projects: Project[]) => projects.filter((p) => p.archived_at && isUserProject(p)).sort((a, b) => a.name.localeCompare(b.name));
 
-/** 上に固定する・やめる、しまう・戻す、タグを付け外す、グループを変える（右クリックのメニュー・見出しのピン・戻すボタンで共通。失敗はお知らせのダイアログで出す） */
-export const changeProject = (id: number, patch: { pinned?: boolean; archived?: boolean; tags?: string[]; group_id?: number | null }) =>
+/** 上に固定する・やめる、しまう・戻す、グループを変える（右クリックのメニュー・見出しのピン・戻すボタンで共通。失敗はお知らせのダイアログで出す） */
+export const changeProject = (id: number, patch: { pinned?: boolean; archived?: boolean; group_id?: number | null }) =>
   void projectsApi.updateProject(id, patch).catch((e: unknown) => alert("変更できませんでした", errorMessage(e)));
 
 /** 確かめてから、プロジェクトをアーカイブから戻す（やめたら何もしない） */

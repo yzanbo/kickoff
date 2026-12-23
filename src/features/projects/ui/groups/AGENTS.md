@@ -4,7 +4,7 @@
 
 ## 地図
 - 型と並びの計算 `@shared/projects/groups.ts`・取り決め `@shared/projects/groupContract.ts`
-- 画面: 一覧の店 `store.ts`（`useProjectGroups`）・プロジェクトのドラッグ `useProjectDrag`（行き先 `projectDropPlan`）・見出しの並べ替え `useSlotReorder`・名前のバッジ `ProjectGroupChip`
+- 画面: 一覧の店 `store.ts`（`useProjectGroups`）・プロジェクトのドラッグ `useProjectDrag`（行き先 `projectDropPlan`）・見出しの並べ替え `useSlotReorder`・名前のバッジ `ProjectGroupChip`・作る / 名前を変える `groupActions`・欄 `ProjectGroupField`・見出しの右クリック `../ProjectGroupMenu`
 - コア: 表 `core/groups/schema.ts`・店 `store.ts`・手順 `service.ts`・ルート `routes.ts`
 
 ## 決まり

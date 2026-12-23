@@ -9,6 +9,7 @@ import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { NO_CHATS, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { cornerCounts, stateCounts } from "@shared/chat/stateCounts";
 import { NO_GROUPS } from "@/features/groups/ui";
+import { useProjectGroupMenu } from "@/features/projects/ui";
 import { ProjectListHead } from "./ProjectListHead";
 import type { ProjectNavController } from "./useProjectNav";
 import { WorkspaceDots } from "./WorkspaceDots";
@@ -47,6 +48,7 @@ export function ProjectList({
   selectionBar: ReactNode;
 }) {
   const { ordered, index, isArchived, sections, groupFolds, drag, slots, collapsedMap, allSearch, compact, compactProjects, projectMenu, pending } = nav;
+  const groupMenu = useProjectGroupMenu();
   const stack = nav.layout === "stack";
   const rail = nav.layout === "rail";
   // 丸の角の状態ごとの数は、子チャットも数える（見出しの数・要対応と同じ）
@@ -84,6 +86,7 @@ export function ProjectList({
               counts={stateCounts(section.projects.flatMap((p) => counted[p.id] ?? NO_CHATS), pending)}
               drag={drag}
               slots={slots}
+              onMenu={groupMenu.open}
             >
               {section.projects.map(card)}
             </ProjectSection>
@@ -95,6 +98,7 @@ export function ProjectList({
           {shape.searchEmpty && <p className="empty-note chat-search-empty search-all-empty">「{allSearch.keyword}」に一致するチャットはありません</p>}
         </div>
         {selectionBar}
+        {groupMenu.element}
         <div className="workspace-switcher stack">
           <button className="sidebar-new" onClick={onNewProject}>
             <Plus size={14} /> 新しいプロジェクト

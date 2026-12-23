@@ -13,20 +13,21 @@ import { useProjectGitState } from "@/features/projects/ui/projectGit";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { SettingsItems, SettingsMark } from "@/features/settings/ui";
 import { FolderOverlapNotice } from "@/features/projects/ui/OverlapNotice";
-import { TagEditor } from "./TagEditor";
+import { changeProject } from "@/features/projects/ui/projectOrder";
+import { ProjectGroupField } from "@/features/projects/ui/groups/ProjectGroupField";
 import { IconField } from "./icon/IconField";
 import { useEditedProject } from "./editedProject";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 import {
   PROJECT_COLOR_ITEM_NAME,
   PROJECT_FOLDER_ITEM_NAME,
+  PROJECT_GROUP_ITEM_NAME,
   PROJECT_ICON_ITEM_NAME,
   PROJECT_NAME_ITEM_NAME,
-  PROJECT_TAGS_ITEM_NAME,
 } from "@shared/projects/settingsNames";
 
 /**
- * 基本情報（名前・フォルダ・ほかの機能が足す欄（ノートのフォルダ）・アイコン・色・タグ）。名前は欄の外を押す・Enter で保存する
+ * 基本情報（名前・フォルダ・ほかの機能が足す欄（ノートのフォルダ）・アイコン・色・グループ）。名前は欄の外を押す・Enter で保存する
  */
 export function BasicInfo() {
   const project = useEditedProject();
@@ -53,8 +54,8 @@ export function BasicInfo() {
         <SettingsMark id={PROJECT_COLOR_ITEM_NAME.id}>
           <ColorField project={project} />
         </SettingsMark>
-        <SettingsMark id={PROJECT_TAGS_ITEM_NAME.id}>
-          <TagEditor project={project} />
+        <SettingsMark id={PROJECT_GROUP_ITEM_NAME.id}>
+          <ProjectGroupField value={project.group_id} onChange={(group_id) => changeProject(project.id, { group_id })} />
         </SettingsMark>
       </div>
     </section>

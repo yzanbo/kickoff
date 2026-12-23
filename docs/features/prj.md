@@ -17,7 +17,7 @@
 | PRJ-036 | 見出しの組は幅で 4 通りに縮む（名前＋チップ → 印＋数 → 組の印 → 合計 1 つ）。すべての組は右端 | chatList | M |
 | PRJ-009 | プロジェクトを固定・アーカイブする | projects | T:projectOrder |
 | PRJ-010 | プロジェクトの右クリックメニュー | projects | M |
-| PRJ-011 | タグを付け外し・名前変更・削除する | projects | M |
+| PRJ-011 | プロジェクトのグループを作る・名前を変える・入れる（見出しとプロジェクトの右クリック・設定・新しいプロジェクトの欄。同じ名前は作れない） | projects | T:projects/core/groups/routes,M |
 | PRJ-012 | タグでプロジェクトを絞り込む | sidebar | T:currentProjectModel,M |
 
 ## プロジェクトの設定

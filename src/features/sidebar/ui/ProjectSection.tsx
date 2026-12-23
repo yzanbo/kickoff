@@ -1,6 +1,6 @@
 import "./ProjectSection.css";
 import { Folders } from "lucide-react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { StateCounts } from "@shared/chat/stateCounts";
 import { slotLabel, type GroupSlot } from "@shared/projects/groups";
 import type { ProjectDrag, SlotReorder } from "@/features/projects/ui";
@@ -26,6 +26,8 @@ export function ProjectSection({
   counts: StateCounts;
   drag: ProjectDrag;
   slots: SlotReorder;
+  /** 見出しの右クリック */
+  onMenu: (e: MouseEvent, slot: GroupSlot) => void;
   children: ReactNode;
 }) {
   const { head } = section;
@@ -46,6 +48,7 @@ function GroupSection({
   counts,
   drag,
   slots,
+  onMenu,
   children,
 }: {
   slot: GroupSlot;
@@ -55,6 +58,7 @@ function GroupSection({
   counts: StateCounts;
   drag: ProjectDrag;
   slots: SlotReorder;
+  onMenu: (e: MouseEvent, slot: GroupSlot) => void;
   children: ReactNode;
 }) {
   const drop = drag.slotProps(slot?.id ?? null);
@@ -67,12 +71,13 @@ function GroupSection({
         onToggle={onToggle}
         label={slotLabel(slot)}
         count={count}
-        title="ドラッグでグループを並べ替える（プロジェクトを落とすと、このグループに入れる）"
+        title="ドラッグでグループを並べ替える（プロジェクトを落とすと、このグループに入れる・右クリックでメニュー）"
         actions={!open && <HeadCounts counts={counts} onOpen={onToggle} className="head-counts-closed" />}
         onClick={(e) => {
           // 名前・矢印・数のボタンの外を押しても開閉する
           if (!(e.target as HTMLElement).closest("button")) onToggle();
         }}
+        onContextMenu={(e) => onMenu(e, slot)}
         draggable
         {...slots.handle(slot)}
         {...drop}

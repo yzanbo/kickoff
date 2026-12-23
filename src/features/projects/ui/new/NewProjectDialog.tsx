@@ -12,6 +12,8 @@ interface Props {
   initialName?: string;
   /** 初めに開く作り方（省けば新しく作る） */
   initialMode?: NewProjectMode;
+  /** グループの欄の初めの値（省けば No Project Group） */
+  initialGroupId?: number;
   onClose: () => void;
   onCreated: (project: Project) => void;
 }
@@ -19,8 +21,11 @@ interface Props {
 type Mode = NewProjectMode;
 
 /** 新しいプロジェクト（新規作成 / 既存フォルダの取り込み。作り方を切り替えても、閉じるまでそれぞれの入力を残す） */
-export function NewProjectDialog({ defaultParentDir, initialName, initialMode = "create", onClose, onCreated }: Props) {
+export function NewProjectDialog({ defaultParentDir, initialName, initialMode = "create", initialGroupId, onClose, onCreated }: Props) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  // グループは、作り方を切り替えても同じものを使う
+  const [groupId, setGroupId] = useState<number | null>(initialGroupId ?? null);
+  const group = { value: groupId, onChange: setGroupId };
   // 入力の途中で閉じないよう、背景を押しても閉じない
   const { ref, close } = useModalDialog({ closeOnBackdrop: false });
 
@@ -39,10 +44,10 @@ export function NewProjectDialog({ defaultParentDir, initialName, initialMode = 
         />
         {/* 2 つの作り方は、どちらも置いたまま隠すだけにする（切り替えても、ダイアログを閉じるまで書いたものを残す） */}
         <div hidden={mode !== "create"}>
-          <CreateForm defaultParentDir={defaultParentDir} initialName={initialName} onCancel={close} onCreated={onCreated} />
+          <CreateForm defaultParentDir={defaultParentDir} initialName={initialName} group={group} onCancel={close} onCreated={onCreated} />
         </div>
         <div hidden={mode !== "import"}>
-          <ImportForm onCancel={close} onCreated={onCreated} />
+          <ImportForm group={group} onCancel={close} onCreated={onCreated} />
         </div>
       </div>
     </dialog>
@@ -50,6 +55,8 @@ export function NewProjectDialog({ defaultParentDir, initialName, initialMode = 
 }
 
 export interface FormProps {
+  /** 入れるグループ（null は No Project Group）と、その欄の変え方 */
+  group: { value: number | null; onChange: (groupId: number | null) => void };
   onCancel: () => void;
   onCreated: (project: Project) => void;
 }
