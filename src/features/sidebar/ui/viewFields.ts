@@ -21,6 +21,7 @@ import {
   ToggleRight,
   type LucideIcon,
 } from "lucide-react";
+import { parseNamedViews, type NamedView } from "@/foundation/ui/lib/namedViews";
 import { CHAT_GROUPINGS, CHAT_ORDERS, GROUPING_META, ORDER_META } from "@/features/chatList/ui";
 import { VIEW_KEYS, VIEW_SETTINGS, type SidebarView, type SidebarViewState, type ViewKey } from "./viewSettings";
 
@@ -212,12 +213,7 @@ export function parseSidebarViewState(value: unknown): SidebarViewState | undefi
 }
 
 /** 保存したビューの一覧を読む（見え方の合わないものは捨てる） */
-export function parseSidebarViews(list: readonly { id: string; name: string; state: unknown }[]): SidebarView[] {
-  return list.flatMap((v) => {
-    const state = parseSidebarViewState(v.state);
-    return state ? [{ id: v.id, name: v.name, state }] : [];
-  });
-}
+export const parseSidebarViews = (list: readonly NamedView[]): SidebarView[] => parseNamedViews(list, parseSidebarViewState);
 
 /** 同じ見え方か。選べない項目は比べない（要対応がオフどうしなら、出し方 × 並べ方は見え方が変わらないので） */
 export const sameSidebarViewState = (a: SidebarViewState, b: SidebarViewState) => VIEW_KEYS.every((k) => !fieldEnabled(k, a) || a[k] === b[k]);

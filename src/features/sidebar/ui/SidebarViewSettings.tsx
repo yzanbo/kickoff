@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Check, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { viewNameTaken } from "@/foundation/ui/lib/namedViews";
+import { viewNameRefusal } from "@/foundation/ui/lib/namedViews";
 import { confirmRemoveView } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
@@ -20,10 +20,7 @@ export function SidebarViewSettings() {
   const views = useSidebarViews();
   const [editing, setEditing] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const add = () => {
-    const view = views.save(newSidebarViewName(views.views));
-    setEditing(view.id);
-  };
+  const add = () => setEditing(views.save(newSidebarViewName(views.views)));
   const remove = async (view: SidebarView) => {
     if (await confirmRemoveView(view, SIDEBAR_REMOVE_NOTE)) views.remove(view.id);
   };
@@ -57,7 +54,7 @@ export function SidebarViewSettings() {
                         <InlineName
                           className="sidebar-view-name"
                           initial={view.name}
-                          validate={(name) => (viewNameTaken(views.views, name, view.id) ? `「${name}」というビューはもうあります` : null)}
+                          validate={(name) => viewNameRefusal(views.views, name, { exceptId: view.id })}
                           onSubmit={(name) => {
                             views.rename(view.id, name);
                             setRenaming(null);

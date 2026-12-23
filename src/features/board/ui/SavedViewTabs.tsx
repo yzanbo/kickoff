@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { NamedViewTabs } from "@/features/chatList/ui";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
-import { sameViewExistsText, viewNameTaken } from "@/foundation/ui/lib/namedViews";
+import { sameViewExistsText, viewNameRefusal } from "@/foundation/ui/lib/namedViews";
 import { sameViewState } from "./savedViews";
 import { useSavedViews } from "./useSavedViews";
 
@@ -43,7 +43,7 @@ export function SavedViewTabs() {
         <InlineName
           className="board-view-name"
           placeholder="ビューの名前"
-          validate={(name) => (viewNameTaken(saved.views, name) ? `「${name}」というビューはもうあります` : duplicate ? sameViewExistsText(duplicate.name) : null)}
+          validate={(name) => viewNameRefusal(saved.views, name, { same: duplicate })}
           onSubmit={(name) => {
             saved.save(name);
             setAdding(false);

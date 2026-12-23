@@ -1,6 +1,5 @@
-import { useMemo } from "react";
+import { useNamedViews } from "@/foundation/ui/hooks/useNamedViews";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { addView, moveView, removeView, renameView, replaceViewState } from "@/foundation/ui/lib/namedViews";
 import { storage } from "./storage";
 import { activeSidebarView, parseSidebarViews } from "./viewFields";
 import { applySidebarView, useSidebarViewState, type SidebarView, type SidebarViewState } from "./viewSettings";
@@ -11,8 +10,8 @@ import { applySidebarView, useSidebarViewState, type SidebarView, type SidebarVi
  * selected は最後に選んだビュー（⚙ のポップオーバーの「上書き」の先。いまの見え方に合うビューがあれば、そちらを選んでいるものとみなす）
  */
 export function useSidebarViews() {
-  const [stored, setStored] = useSetting(storage.settings.savedViews);
-  const views = useMemo(() => parseSidebarViews(stored), [stored]);
+  const list = useNamedViews(storage.settings.savedViews, parseSidebarViews);
+  const { views } = list;
   const [selectedId, setSelectedId] = useSetting(storage.settings.viewSelected);
   const current = useSidebarViewState();
   const active = activeSidebarView(views, current);
@@ -34,24 +33,23 @@ export function useSidebarViews() {
       applySidebarView(view.state);
       setSelectedId(view.id);
     },
-    /** いまの見え方に名前を付けて保存する（いちばん後ろに足し、選んでいるものにする）。足したビューを返す */
-    save: (name: string, state: SidebarViewState = current): SidebarView => {
-      const view = { id: crypto.randomUUID(), name, state };
-      setStored(addView(views, view));
-      setSelectedId(view.id);
-      return view;
+    /** いまの見え方に名前を付けて保存する（いちばん後ろに足し、選んでいるものにする）。足したビューの ID を返す */
+    save: (name: string): string => {
+      const id = list.save(name, current);
+      setSelectedId(id);
+      return id;
     },
-    rename: (id: string, name: string) => setStored(renameView(views, id, name)),
+    rename: list.rename,
     /** いまの見え方で上書きする */
-    overwrite: (id: string) => setStored(replaceViewState(views, id, current)),
+    overwrite: (id: string) => list.update(id, current),
     /** 中身を変える（設定の画面。そのビューを選んでいれば、いまの見え方にも当てる） */
     update: (id: string, state: SidebarViewState) => {
-      setStored(replaceViewState(views, id, state));
+      list.update(id, state);
       if (selected?.id === id) applySidebarView(state);
     },
-    remove: (id: string) => setStored(removeView(views, id)),
+    remove: list.remove,
     /** ビュー id を target の前・後ろへ動かす（ドラッグ・設定の画面の上下） */
-    move: (id: string, target: string, side: "before" | "after") => setStored(moveView(views, id, target, side)),
+    move: list.move,
   };
 }
 

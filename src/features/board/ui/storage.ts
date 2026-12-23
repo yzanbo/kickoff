@@ -16,7 +16,7 @@ export const storage = defineSettings("board", {
   layoutAll: json(parseLooseObject, null, (v) => v === null),
   layoutProject: json(parseLooseObject, null, (v) => v === null),
   /**
-   * 保存したボードのビュー（見え方の組に名前を付けたもの。features/board/savedViews.ts）。全プロジェクトのボードとプロジェクトのボードで別に覚える。
+   * 保存したボードのビュー（見え方の組に名前を付けたもの。形は layout.ts の BoardViewState）。全プロジェクトのボードとプロジェクトのボードで別に覚える。
    * 覚えていなければ初めのビュー（DEFAULT_ALL_PROJECTS_VIEWS・DEFAULT_PROJECT_VIEWS）。すべて消したら [] を覚え、初めのビューには戻さない
    */
   viewsAll: namedViews(DEFAULT_ALL_PROJECTS_VIEWS),

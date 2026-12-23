@@ -21,7 +21,7 @@
 | LST-012 | 要対応のチャットを上にまとめて出す | sidebar | T:navLayoutModel,E:sidebar-next-chat,M |
 | LST-107 | 30 日動いていないチャットを、残り 7 日から左上の「もうすぐ消えるチャット」に出す。アーカイブしていないチャットは確かめてから、アーカイブしたチャットは行が見えていた日を 7 日数えてからゴミ箱へ。固定・作業中・送信待ち・終わっていないタスクのチャットは対象外。「あと 30 日残す」で数え直す | chatExpiry | T:chatExpiry/core/plan,chatExpiry/core/routes,M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
-| LST-014 | 見え方を調整してビューに保存する | sidebar | M |
+| LST-014 | 見え方を調整してビューに保存する | sidebar | T:viewFields,namedViews,M |
 
 ## グループ・チャットの操作
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -60,7 +60,7 @@
 | LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:boardModel,projectDropPlan,M |
 | LST-039 | カードに出す項目を選ぶ | board | M |
 | LST-040 | 並び順を選ぶ | board | T:chatSort,urgency,M |
-| LST-041 | 見え方をビューに保存する | board | M |
+| LST-041 | 見え方をビューに保存する | board | T:savedViews,namedViews,M |
 | LST-042 | 名前・アーカイブ・作業場所で絞り込む | board | M |
 | LST-043 | 既読をまとめてアーカイブする | board | M |
 | LST-044 | カードを開く・名前を変える・右クリック | board | M |

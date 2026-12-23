@@ -2,7 +2,7 @@ import { ChevronDown, Pencil, Save, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { anchorPlacement } from "@/foundation/ui/lib/floating";
-import { viewNameTaken, type NamedView } from "@/foundation/ui/lib/namedViews";
+import { viewNameRefusal, type NamedView } from "@/foundation/ui/lib/namedViews";
 import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
@@ -85,7 +85,7 @@ export function NamedViewTabs<V extends NamedView>(p: Props<V>) {
       key={view.id}
       className={`${look}-name`}
       initial={view.name}
-      validate={(name) => (viewNameTaken(views, name, view.id) ? `「${name}」というビューはもうあります` : null)}
+      validate={(name) => viewNameRefusal(views, name, { exceptId: view.id })}
       onSubmit={(name) => {
         p.onRename(view.id, name);
         setRenaming(undefined);

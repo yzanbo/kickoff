@@ -1,4 +1,4 @@
-// ボードの保存したビューの初めの値（保存の宣言は storage.ts。形は savedViews.ts の BoardViewState）
+// ボードの保存したビューの初めの値（保存の宣言は storage.ts。形は layout.ts の BoardViewState）
 import type { StoredView } from "@/foundation/ui/storage";
 
 /** 初めからあるビュー 1 つ（並び順は初めの最後に動いた順、アーカイブは初めの未アーカイブ） */
@@ -10,7 +10,7 @@ const defaultView = (id: string, name: string, view: "board" | "list", columns: 
 
 /**
  * プロジェクトのボードに初めからある保存したビュー（並びは グループボード・状態ボード・グループリスト）。
- * 形は features/board/savedViews.ts の BoardViewState。並び順は初めの最後に動いた順、アーカイブは初めの未アーカイブ。
+ * 形は layout.ts の BoardViewState。並び順は初めの最後に動いた順、アーカイブは初めの未アーカイブ。
  * 表示項目は入れない（当てても表示項目を変えない）。名前を変えた・消したビューは覚えた一覧のほうを使う（すべて消しても [] で残し、ここに戻さない）
  */
 export const DEFAULT_PROJECT_VIEWS: readonly StoredView[] = [

@@ -9,7 +9,7 @@
 - `navigation/`: ルーター `router`（`useRoute`）・開く `open`（部品は `openScope`）・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・`windowId`・`windowPlace`・ウィンドウ間 `windowBus`・頼み `windowRequests`・履歴 `navigationHistory`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・光る `reveal`・draw.io `drawio/`
-- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useNow`・`useFieldMemory`・`useOpenRequest`・`usePendingRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
+- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useNow`・`useFieldMemory`・`useNamedViews`・`useOpenRequest`・`usePendingRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
 - `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（その `AGENTS.md`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`
 
 ## 決まり
@@ -34,4 +34,3 @@
 - 戻る・進むは画面単位の履歴（`useHashRoute` が描く前に積む。たどるときは `replace`）。動けない方向は無効にする。
 - ページの ⌘F は `kit/usePageFind`（要素は `position: relative`。エディタの検索に任せるなら `native`）。チャットの中の検索は捕捉で先に受ける。
 - 重いもの（Mermaid・図・色付け）は `useNearViewport` で手前から。色付けは Web Worker。
-- テスト: 隣の `*.test.ts`（偽の時計は `createFakeScheduler`）。
