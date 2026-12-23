@@ -1,0 +1,143 @@
+/* 「次にやること」の枠（features/tasks/detail/next/NextAction）: 流れる中身の先頭に置き、下へ流すと 1 行に縮めて上に残す（useCompact） */
+@layer feature {
+  /* 縮めるかを決める目印（枠の上のほう。大きさは useCompact が入れる） */
+  .task-next-mark {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    pointer-events: none;
+  }
+
+  /* 縮める前は、縮めた高さの分だけが残るまで上に隠れる */
+  .task-next {
+    position: sticky;
+    top: calc(-1 * var(--task-next-extra));
+    z-index: 1;
+    flex: none;
+    background: var(--bg);
+  }
+
+  /* 縮めた分だけ下を空ける（下の中身の位置を変えない） */
+  .task-next[data-compact] {
+    top: 0;
+    margin-bottom: var(--task-next-extra);
+  }
+
+  .task-next-box {
+    --notice-tone: var(--dot-needs-input);
+
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .task-next[data-tone="ai"] .task-next-box {
+    --notice-tone: var(--dot-running);
+  }
+
+  .task-next[data-tone="both"] .task-next-box {
+    --notice-tone: var(--chart-4);
+  }
+
+  .task-next-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 8px;
+    font-size: var(--fs-12);
+  }
+
+  .task-next-turn {
+    flex: none;
+    font-weight: 600;
+  }
+
+  .task-next-progress {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 長いステップの文は 3 行まで（全文は「実装」の欄にある） */
+  .task-next-text {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    font-size: var(--fs-13);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .task-next-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-size: var(--fs-12);
+  }
+
+  .task-next-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  /* 狭いツールパネルでは、長い名前（実装後レビュー指摘を直す（N 件））を枠の幅で省く */
+  .task-next-buttons > button:not(:has(> svg)) {
+    display: block;
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+  }
+
+  .task-next-to-top {
+    display: none;
+  }
+
+  /* 縮めた 1 行: 誰の番か・短い様子（進みがあれば進み）・ボタン 1 つ */
+  .task-next[data-compact] .task-next-box {
+    box-sizing: border-box;
+    flex-direction: row;
+    align-items: center;
+    height: 40px;
+    padding-block: 0;
+  }
+
+  .task-next[data-compact] .task-next-head {
+    display: contents;
+  }
+
+  .task-next[data-compact] .task-next-turn {
+    font-size: var(--fs-12);
+  }
+
+  .task-next[data-compact] :is(.task-next-text, .task-next-progress) {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--fs-12);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .task-next[data-compact] :is(.task-next-links, .task-next-bar, .task-closing-panel),
+  .task-next[data-compact] .task-next-head:has(.task-next-progress) + .task-next-text,
+  .task-next[data-compact] .task-next-buttons > button:not(.task-next-keep) {
+    display: none;
+  }
+
+  .task-next[data-compact] :is(.task-next-buttons, .task-next-to-top) {
+    display: flex;
+    flex: 0 1 auto;
+  }
+
+  /* 縮めた枠の下に、キーで移った先が隠れないように */
+  .task-detail-body:has(> .task-next) {
+    scroll-padding-top: 48px;
+  }
+}

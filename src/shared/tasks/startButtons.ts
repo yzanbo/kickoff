@@ -1,4 +1,4 @@
-// 1 件の画面の頼むボタン（状態ごとに見出しの横に並ぶボタンと、確認の状態の「レビュー指摘」の欄の直すボタン）: 名前・送る文の頼み方・押したときに移す先・
+// 1 件の画面の頼むボタン（「次にやること」の枠に出す、状態ごとの頼むボタンと、確認の状態の直すボタン）: 名前・送る文の頼み方・押したときに移す先・
 // ポップオーバーの見出し。コア（押したボタンがいまの状態にあるか・どこへ移すか）と画面（ボタン・ポップオーバー）で同じ表を読む
 import { TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "./prompts";
@@ -23,7 +23,7 @@ const EXECUTE = button("execute", "impl_step_writing", "タスクを実行する
 const ASK_REVIEW = button("review", "impl_reviewing", "実装後レビューを頼む");
 
 /**
- * 見出しの横に並ぶボタン（状態ごと。仕様レビュー修正済みは 3 つ）。ステップ作成の状態には出さない（AI がステップを書いて、自分で次へ進むため）。
+ * 頼むボタン（状態ごと。仕様レビュー修正済みは 3 つ）。ステップ作成の状態には出さない（AI がステップを書いて、自分で次へ進むため）。
  * レビュー確認の状態は直すボタン（FIX_BUTTONS）だけ、完了確認・完了・取消には出さない（完了確認のボタンは片付けの知らせにある）
  */
 const HEAD_BUTTONS: Record<TaskState, readonly StartButton[]> = {
@@ -71,7 +71,7 @@ const FIX_BUTTONS: Record<TaskState, StartButton | null> = {
   cancelled: null,
 };
 
-/** 見出しの横に並ぶボタン（ない状態は空） */
+/** 頼むボタン（ない状態は空） */
 export const startButtonsOf = (state: TaskState): readonly StartButton[] => HEAD_BUTTONS[state];
 
 /** 直すボタン（確認の状態でなければ null） */

@@ -15,7 +15,7 @@
     color: var(--muted);
   }
 
-  /* 入りきらない状態は次の行へ回して隠す（言葉の途中で切らない）。赤いものは外に置いて残す */
+  /* 入りきらない状態は次の行へ回して隠す（1 つも入らないほど狭ければ「…」で省く）。赤いものは外に置いて残す */
   .task-github-states {
     display: flex;
     flex-wrap: wrap;
@@ -29,7 +29,10 @@
 
   .task-github-mark {
     flex: none;
+    max-width: 100%;
+    overflow: hidden;
     line-height: 1.5;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 

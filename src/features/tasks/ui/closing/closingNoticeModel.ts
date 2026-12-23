@@ -7,8 +7,7 @@ import { lockChatOpenOf, type LockChatOpen } from "@/features/tasks/ui/taskState
 
 /** 知らせの見た目 */
 export interface ClosingNoticeView {
-  /** 地の色（review = 人の番と同じ黄・done = 完了の緑） */
-  tone: "review" | "done";
+  /** 知らせの題（完了確認では、枠が案内の文を出すので使わない） */
   title: string;
   /** 片付けたあとの状態（null = いまのまま） */
   to: ClosingBody["to"];
@@ -38,8 +37,7 @@ export function closingNoticeViewOf(task: Pick<TaskSummary, "state" | "closing">
   const to = checking ? "done" : null;
   const word = task.state === "cancelled" ? "取消" : "完了";
   return {
-    tone: checking ? "review" : "done",
-    title: checking ? "結果を確かめて、完了にしますか？" : `AI が${word}にしました。片付けますか？`,
+    title: `AI が${word}にしました。片付けますか？`,
     to,
     submitLabel: checking ? "完了にする" : "片付ける",
     // 完了確認で閉じると、次に何をすればよいか分からなくなる

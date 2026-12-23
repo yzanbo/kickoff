@@ -1,4 +1,5 @@
 import "./TaskReviewFixButton.css";
+import type { TaskState } from "@shared/chat/chatTask";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { NO_FIX_CHECKS } from "@shared/tasks/findings";
 import type { StartButton } from "@shared/tasks/startButtons";
@@ -7,6 +8,7 @@ import { Notice } from "@/foundation/ui/kit/Notice";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { StalePromptReset } from "@/features/tasks/ui/settings/StalePromptNote";
+import type { FrameHold } from "./next/frameHold";
 import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
 import { fixButtonNoteOf, fixListOf } from "./taskReviewsModel";
@@ -18,27 +20,56 @@ import { useTaskReviewFix, type TaskReviewFixState } from "./useTaskReviewFix";
  * 先頭の説明と直す指摘の一覧（どの回で出たか。古い回の ☑ も見えるように）→［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［修正先の作業場所］の枠（仕様側は出さない）→
  * 下に固定した始めるボタン
  */
-export function TaskReviewFixButton({ projectId, detail, button, selectedIds }: { projectId: number; detail: TaskDetail; button: StartButton; selectedIds: readonly number[] }) {
+export function TaskReviewFixButton({
+  projectId,
+  detail,
+  button,
+  state,
+  selectedIds,
+  className,
+  hold,
+}: {
+  projectId: number;
+  detail: TaskDetail;
+  button: StartButton;
+  /** 止めた枠の状態（頼んで状態が移っても、開いている間は直す指摘の一覧を変えない） */
+  state: TaskState;
+  selectedIds: readonly number[];
+  className: string;
+  hold: FrameHold;
+}) {
   const { anchor, ...pop } = usePopover();
   const f = useTaskReviewFix(projectId, detail, button, selectedIds);
   const close = () => {
+    if (f.starting) return;
     pop.close();
     f.closed();
+    hold.end();
   };
-  const submit = () => f.submit(close);
+  const submit = () =>
+    f.submit(() => {
+      pop.close();
+      f.closed();
+      hold.finish();
+    });
+  const toggle = () => {
+    if (pop.open) return close();
+    hold.start();
+    pop.setOpen(true);
+  };
 
   return (
     <>
       <button
         ref={anchor}
         type="button"
-        className="btn btn-primary"
-        data-size="xs"
+        className={className}
+        data-size="sm"
         disabled={selectedIds.length === 0}
         data-tip={selectedIds.length === 0 ? NO_FIX_CHECKS : undefined}
         aria-haspopup="dialog"
         aria-expanded={pop.open}
-        onClick={pop.toggle}
+        onClick={toggle}
       >
         {button.label}
         {selectedIds.length > 0 ? `（${selectedIds.length} 件）` : ""}
@@ -48,7 +79,7 @@ export function TaskReviewFixButton({ projectId, detail, button, selectedIds }: 
           <TaskStartFrame submitLabel={f.submitLabel} canSubmit={f.canSubmit} error={f.error} onSubmit={submit}>
             <p className="muted small">{fixButtonNoteOf(button.kind, selectedIds.length)}</p>
             <ul className="task-fix-list" aria-label="直す指摘">
-              {fixListOf(detail.task.state, detail.findings, selectedIds).map((item) => (
+              {fixListOf(state, detail.findings, selectedIds).map((item) => (
                 <li key={item.id}>
                   <span className="task-fix-list-title">{item.title}</span>
                   <span className="muted small">{item.where}</span>

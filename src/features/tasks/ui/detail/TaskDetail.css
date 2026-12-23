@@ -17,7 +17,9 @@
     gap: 6px;
   }
 
+  /* position は「次にやること」の枠の目印（.task-next-mark）の基準 */
   .task-detail-body {
+    position: relative;
     flex: 1 1 0;
     min-height: 0;
     overflow: auto;

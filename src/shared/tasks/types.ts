@@ -359,7 +359,7 @@ export const TASK_SEARCH_MAX = 200;
 export type NewTaskBody = { name: string; from_candidate?: never } | { from_candidate: string; name?: never };
 
 /**
- * 人が状態を移す道（移し方。状態を移す PATCH の via）: menu = 状態のメニュー・drag = 一覧のドラッグ・notice = 1 件の画面の知らせのボタン・
+ * 人が状態を移す道（移し方。状態を移す PATCH の via）: menu = 状態のメニュー・drag = 一覧のドラッグ・notice = 「次にやること」の枠と片付けの知らせのボタン・
  * undo = 元に戻すボタン（［完了にしない］・レビューを中断して戻すなど）・start = 頼むボタン（いまあるチャットへの［実行する］［続ける］。
  * 新しいチャット・レビュー・指摘の修正で頼むルートも start として扱う）。コアはこれで、AI の番（青）の状態へ入れるかを決める
  */

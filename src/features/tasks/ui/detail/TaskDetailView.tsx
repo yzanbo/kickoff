@@ -10,24 +10,22 @@ import { ClosingNotice } from "@/features/tasks/ui/closing/ClosingNotice";
 import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskOpenScope } from "@/features/tasks/ui/related/TaskOpenScope";
+import { NextAction } from "./next/NextAction";
 import { DesignSection } from "./sections/DesignSection";
 import { ReviewSection } from "./sections/ReviewSection";
 import { StepSection } from "./sections/StepSection";
 import { TaskChats } from "./TaskChats";
-import { TaskDesignFiles } from "./TaskDesignFiles";
 import { TaskFiles } from "./TaskFiles";
 import { TaskGitHubLinks } from "./TaskGitHubLinks";
 import { TaskHeader } from "./TaskHeader";
 import { TaskHistory } from "./TaskHistory";
-import { CancelReason, TaskNotices } from "./TaskNotices";
+import { CancelReason, FolderMissingNotice } from "./TaskNotices";
 import { TaskProposals } from "./TaskProposals";
 import { TaskRefs } from "./TaskRefs";
-import { TaskReviewFile } from "./TaskReviewFile";
-import { TaskStartButtons } from "./TaskStartButton";
 
 /**
- * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（状態ごと。startButtons.ts）・取消の理由・知らせ（片付けの知らせ・レビュー確認はレビューのファイル・設計確認は設計書と仕様書）・
- * AI の確かめ・資料（ファイル・参考資料・GitHub・チャット）・作業の欄（作業の順。sections/workSectionModel.ts）・記録（ツールパネルと別ウィンドウで同じ並び）。
+ * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・「次にやること」の枠（next/。完了確認の片付けも中に）・AI の確かめ・取消の理由・知らせ（フォルダが見つからない・片付け）・
+ * 資料（ファイル・参考資料・GitHub・チャット）・作業の欄（作業の順。sections/workSectionModel.ts）・記録（ツールパネルと別ウィンドウで同じ並び）。
  * 中で押したノート・コード・PR・CI・URL はタスク関連ウィンドウで開き、この画面は残す（TaskOpenScope。チャットとほかのタスクは本体）。
  * visible = 画面が見えているか（閉じたツールパネル・裏のタブの中では GitHub に聞かない）。読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
@@ -68,15 +66,13 @@ export function TaskDetailView({ nav, number, visible }: { nav: TaskNav; number:
     <TaskOpenScope projectId={nav.projectId} number={task.number} name={task.name}>
       <div className="task-detail">
         <TaskHeader nav={nav} task={task} />
-        <TaskStartButtons projectId={nav.projectId} detail={data} />
         <div className="task-detail-body">
+          <NextAction key={`${nav.projectId}:${task.number}`} projectId={nav.projectId} detail={data} counts={counts} />
+          <TaskProposals detail={data} />
           <ErrorText message={error} />
           <CancelReason projectId={nav.projectId} task={task} />
-          <TaskNotices projectId={nav.projectId} task={task} />
+          <FolderMissingNotice task={task} />
           <ClosingNotice projectId={nav.projectId} task={task} />
-          <TaskReviewFile projectId={nav.projectId} task={task} />
-          <TaskDesignFiles projectId={nav.projectId} task={task} />
-          <TaskProposals detail={data} />
           <TaskFiles projectId={nav.projectId} task={task} />
           <TaskRefs nav={nav} detail={data} />
           <TaskGitHubLinks nav={nav} detail={data} visible={visible} />

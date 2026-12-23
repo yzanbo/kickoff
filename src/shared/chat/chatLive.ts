@@ -31,7 +31,7 @@ export type ProviderHandoff = { state: HandoffState; provider: ProviderId };
 const TURN_END_KINDS = ["workplace_move"] as const;
 
 /** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 作業場所の片付け中 / ノートの準備） */
-const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace", "note"] as const;
+export const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace", "note"] as const;
 export type QueueWaitReason = (typeof QUEUE_WAIT_REASONS)[number];
 
 /**

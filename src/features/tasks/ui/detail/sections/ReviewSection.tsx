@@ -3,10 +3,9 @@ import { useState } from "react";
 import { FileText, Plus } from "lucide-react";
 import { taskPhaseOf } from "@shared/chat/chatTask";
 import type { SideCounts } from "@shared/tasks/findingHome";
-import { checkAllViewOf, checkedFixIdsOf, sideOfPhase, unansweredLabelOf } from "@shared/tasks/findings";
+import { checkAllViewOf, sideOfPhase, unansweredLabelOf } from "@shared/tasks/findings";
 import { taskFolderPath } from "@shared/tasks/names";
 import { REVIEW_SIDE_LABELS, type ReviewSide, type TaskReviewFinding } from "@shared/tasks/reviews";
-import { fixButtonOf } from "@shared/tasks/startButtons";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
@@ -18,7 +17,6 @@ import { taskReviewFiles } from "@/features/tasks/ui/fileTreeModel";
 import { AddFindingForm } from "@/features/tasks/ui/detail/AddFindingForm";
 import { checkAllFindings } from "@/features/tasks/ui/detail/findingActions";
 import { reviewSpecialFoldKey } from "@/features/tasks/ui/detail/taskFoldKeys";
-import { TaskReviewFixButton } from "@/features/tasks/ui/detail/TaskReviewFixButton";
 import { TaskReviewRound } from "@/features/tasks/ui/detail/TaskReviewRound";
 import { DraftHoldArea, useHeldFold } from "./draftHold";
 import { FindingList } from "./FindingList";
@@ -76,22 +74,16 @@ function ReviewFiles({ projectId, task, side, files }: { projectId: number; task
   );
 }
 
-/** 直す指摘を選ぶ行（［〇〇の未対応をすべてチェック］と、確認の状態の直すボタン）。直す範囲は両方の側にまたがるので、いま作業している側の欄にだけ出す */
+/** 直す指摘を選ぶ行（［〇〇の未対応をすべてチェック］。直すボタンは「次にやること」の枠）。直す範囲は両方の側にまたがるので、いま作業している側の欄にだけ出す */
 function FixBar({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
   const { task } = detail;
   const checkAll = checkAllViewOf(task.state, detail.findings);
-  const fixButton = fixButtonOf(task.state);
-  if (!checkAll && !fixButton) return null;
+  if (!checkAll) return null;
   return (
     <div className="task-review-fix-bar">
-      {checkAll ? (
-        <button type="button" className="btn" data-size="xs" onClick={() => void checkAllFindings(projectId, task.number, !checkAll.allChecked)}>
-          {checkAll.label}
-        </button>
-      ) : (
-        <span className="muted small">未対応の指摘はありません</span>
-      )}
-      {fixButton && <TaskReviewFixButton projectId={projectId} detail={detail} button={fixButton} selectedIds={checkedFixIdsOf(task.state, detail.findings)} />}
+      <button type="button" className="btn" data-size="xs" onClick={() => void checkAllFindings(projectId, task.number, !checkAll.allChecked)}>
+        {checkAll.label}
+      </button>
     </div>
   );
 }

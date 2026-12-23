@@ -66,8 +66,8 @@ function phaseGroupsOf(actions: readonly StateAction[]): StateMenuGroup[] {
 }
 
 /**
- * 人が状態を移せない理由（ロック中は作業中のチャットの知らせ。ロックしていなければ null）。状態のメニュー・一覧のドラッグ・1 件の画面の知らせのボタンで同じ文を出す。
- * 移す操作の一覧（stateActionsOf）はロックで空にしない（知らせのボタンも、その一覧から移す先を引いて押せないボタンを出すため）
+ * 人が状態を移せない理由（ロック中は作業中のチャットの知らせ。ロックしていなければ null）。状態のメニュー・一覧のドラッグ・「次にやること」の枠のボタンで同じ文を出す。
+ * 移す操作の一覧（stateActionsOf）はロックで空にしない（枠のボタンも、その一覧から移す先を引くため）
  */
 export const moveLockOf = (task: Pick<TaskSummary, "lock">): string | null => (task.lock === null ? null : lockMoveNotice(task.lock));
 
@@ -78,7 +78,7 @@ export interface LockChatOpen {
 }
 
 /**
- * ロックの知らせに添える「チャット「名前」を開く」（状態のメニュー・頼むボタンの行・片付けの知らせ）。知らせの名前は省いた文なので、子孫のチャット・
+ * ロックの知らせに添える「チャット「名前」を開く」（状態のメニュー・片付けの知らせ）。知らせの名前は省いた文なので、子孫のチャット・
  * つないでいないチャット・同じ名前の多いチャットは名前だけでは探せない。ID で開いて、止める・答える・送信待ちから消す所へすぐ行けるようにする
  */
 export const lockChatOpenOf = (lock: TaskLock): LockChatOpen => ({ chatId: lock.chat_id, label: `${lockChatLabel(lock)}を開く` });

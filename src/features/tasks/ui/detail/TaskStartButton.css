@@ -1,15 +1,5 @@
-/* 1 件の画面のボタン（features/tasks/detail/TaskStartButton）: 見出しの下の行の右端（状態のチップの下）と、ポップオーバーの中のブランチ名の欄・提案（BranchNameField）。ポップオーバーの組み立てと選ぶ行は TaskStartFrame.css、［∨］は DetailsToggle.css */
+/* 頼むボタン（features/tasks/detail/TaskStartButton）のポップオーバーの中の、ブランチ名の欄・提案（BranchNameField）。ポップオーバーの組み立てと選ぶ行は TaskStartFrame.css、［∨］は DetailsToggle.css */
 @layer feature {
-  /* 頼むボタン */
-  .task-start {
-    flex: none;
-    display: flex;
-    /* 仕様レビュー修正済みは 3 つ並ぶので、狭い幅では折り返す */
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
-  }
-
   /* ブランチの名前と提案操作行（「新しいワークツリー」の行の下に、ラジオの分だけ下げる） */
   .task-branch-block {
     display: flex;

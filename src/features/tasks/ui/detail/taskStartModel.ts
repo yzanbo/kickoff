@@ -1,4 +1,4 @@
-// 1 件の画面の頼むボタンの行（並びと見出しは @shared/tasks/startButtons）と押せない理由、ポップオーバーの計算: 頼む先のチャットと行の状態の文・
+// 1 件の画面の頼むボタンのポップオーバーの計算: 頼む先のチャットと行の状態の文・
 // 作業場所（実行したワークツリー）・ブランチの初めの名前・始めるボタンの名前・始める手順
 import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
@@ -7,37 +7,11 @@ import type { ProviderId } from "@shared/settings/types";
 import { folderName } from "@shared/chat/workplaceBoundaries";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { taskBranchBase, unusedBranch, type TaskBranchPrefixChoice } from "@shared/tasks/branches";
-import { lockAskNotice, type TaskLock } from "@shared/tasks/lock";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskReview } from "@shared/tasks/reviews";
-import { startButtonsOf, type StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import { byActive } from "@/features/chat/ui";
-import { lockChatOpenOf, type LockChatOpen } from "@/features/tasks/ui/taskStateModel";
-
-/** 頼むボタンの行（見出しの下の右端）に出すもの。lockChat = ロック中に頼むボタンの前に出す、ロックしているチャットを開くボタン */
-export interface StartRow {
-  buttons: readonly StartButton[];
-  lockChat: LockChatOpen | null;
-}
-
-/**
- * 頼むボタンの行の中身（どちらもなければ null で、行を出さない）。ロック中は、頼むボタンのない青の状態（ステップ作成）でも、ロックしているチャットを
- * 開くボタンだけの行を出す（状態のメニューを開かなくても、作業中のチャットへ行けるように）
- */
-export function startRowOf(state: TaskState, lock: TaskLock | null): StartRow | null {
-  const buttons = startButtonsOf(state);
-  if (buttons.length === 0 && lock === null) return null;
-  return { buttons, lockChat: lock === null ? null : lockChatOpenOf(lock) };
-}
-
-/**
- * 頼むボタンを押せない理由（ロック中は頼むときの知らせ。押せれば null）。ロックがあるのは AI の番（青）の状態だけなので、止まるのは［続ける］。
- * ポップオーバーを開いているあいだは押せなくしない（開いたあとにロックがかかっても、開いているポップオーバーと始めている流れをそのままにする。
- * 始めればコアが断り、フォームに理由が出る）
- */
-export const startLockOf = (lock: TaskLock | null, open: boolean): string | null => (lock === null || open ? null : lockAskNotice(lock));
 
 /** 頼む先（チャットの ID か、新しいチャット） */
 export type StartTarget = number | "new";

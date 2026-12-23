@@ -3,7 +3,6 @@ import { test } from "vitest";
 import { makeProviderStatus } from "@shared/ai/testing";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import type { TaskLock } from "@shared/tasks/lock";
 import { makeTaskDetail, makeTaskReview } from "@shared/tasks/testing";
 import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import {
@@ -15,8 +14,6 @@ import {
   reviewedWorkplaceOf,
   startButtonLabel,
   startChatsOf,
-  startLockOf,
-  startRowOf,
   startPlanOf,
   startTaskWorktreeOf,
   targetOf,
@@ -28,34 +25,6 @@ import {
 } from "./taskStartModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
-
-test("頼むボタンを押せない理由: ロック中は頼むときの知らせ（送信待ち・回答待ちも）。ポップオーバーを開いているあいだは押せなくしない", () => {
-  const lockOf = (kind: TaskLock["kind"]): TaskLock => ({ kind, chat_id: 7, chat_name: "実装", has_queue: false });
-  assert.deepEqual(
-    (["busy", "answer_waiting", "queued"] as const).map((kind) => startLockOf(lockOf(kind), false)),
-    [
-      "チャット「実装」で AI が作業中です。止めてから頼めます",
-      "チャット「実装」の AI が返事を待っています。答えると続きます",
-      "チャット「実装」の送信待ちに入っています。送信待ちから消すと頼めます",
-    ],
-  );
-  // 開いたあとにロックがかかっても、開いているポップオーバーと始めている流れはそのまま（始めればコアが断る）
-  assert.equal(startLockOf(lockOf("busy"), true), null);
-  assert.equal(startLockOf(null, false), null);
-});
-
-test("頼むボタンの行: ロック中は頼むボタンの前にロックしているチャットを開くボタン（頼むボタンのないステップ作成でも出す）。どちらもなければ行を出さない", () => {
-  const lock: TaskLock = { kind: "busy", chat_id: 7, chat_name: "実装", has_queue: false };
-  const open = { chatId: 7, label: "チャット「実装」を開く" };
-  assert.deepEqual(
-    startRowOf("implementing", null)?.buttons.map((b) => b.label),
-    ["続ける"],
-  );
-  assert.equal(startRowOf("implementing", null)?.lockChat, null);
-  assert.equal(startRowOf("implementing", lock)?.lockChat?.label, open.label);
-  assert.equal(startRowOf("impl_step_writing", null), null);
-  assert.deepEqual(startRowOf("impl_step_writing", lock), { buttons: [], lockChat: open });
-});
 
 test("頼む先: 直につないだ・アーカイブしていないチャットを最後に動いた順に並べ、既定はいちばん最近のもの（なければ新しいチャット）", () => {
   const older = makeChat(1, { task: makeChatTask(7), active_at: at(1) });
