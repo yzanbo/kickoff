@@ -23,8 +23,8 @@ export function carryLines(carry: WorkplaceCarry): string[] {
   ];
 }
 
-/** 持っていけないサブモジュールのこと（移す前の確かめ・承認・移したあとの知らせのどれも同じ文） */
-export const submodulesNote = (submodules: readonly string[]): string => `サブモジュールの中の変更は持っていけないので、元の作業場所に残します: ${fileNames(submodules)}`;
+/** 持っていけない、中の別のリポジトリ（サブモジュールと、git add していないもの）のこと（移す前の確かめ・承認・移したあとの知らせのどれも同じ文） */
+export const submodulesNote = (submodules: readonly string[]): string => `中の別の Git リポジトリ（サブモジュールなど）の変更は持っていけないので、元の作業場所に残します: ${fileNames(submodules)}`;
 
 /** 控えのコミットからの取り出し方（AI に伝える） */
 function backupNote(sha: string, blocked: boolean): string {

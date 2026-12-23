@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { carryChanges, carryMissing, diffNames, dropCarry, findStash, type CarriedChanges } from "./carry";
+import { carryMissing, changesIn, diffNames, dropCarry, findStash, type CarriedChanges } from "./carry";
 import { git, type Git } from "./git";
 import { headSha, repoTop, shaOf } from "./reads";
 
@@ -22,14 +22,15 @@ export class HalfStashed extends Error {
 
 /**
  * dir（プロジェクトのフォルダ。リポジトリの中のフォルダならその中だけ）のコミットしていない変更を stash に入れ、作業ツリーから外す。
- * 持っていける変更がなければ（サブモジュールの中だけなら）null。label = 退避の一覧に出す名前（ぶつかったときは控えとして残るため）。
+ * 持っていける変更がなければ（サブモジュール・別のリポジトリの中だけなら）null。label = 退避の一覧に出す名前（ぶつかったときは控えとして残るため）。
  * 途中で失敗したら作業ツリーを元に戻し、退避を消して投げる。戻しきれなければ、退避を残して HalfStashed を投げる
  */
 export async function stashForCarry(dir: string, label = "Kickoff の控え"): Promise<CarriedChanges | null> {
-  if ((await carryChanges(dir)).files.length === 0) return null;
+  const { files, nested } = await changesIn(dir);
+  if (files.length === 0) return null;
   const tag = `kickoff-carry-${randomUUID()}`;
   try {
-    await git(dir, { timeout: 120_000 }).run(["stash", "push", "--include-untracked", "-m", `${label} ${tag}`, "--", "."]);
+    await git(dir, { timeout: 120_000 }).run(["stash", "push", "--include-untracked", "-m", `${label} ${tag}`, "--", ".", ...nested.map((name) => `:(top,exclude,literal)${name}`)]);
   } catch (e) {
     const made = await findStash(dir, tag);
     if (made) await undoHalfStash(dir, { sha: made, tag }, errorMessage(e));

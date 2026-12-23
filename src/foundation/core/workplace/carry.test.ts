@@ -114,3 +114,23 @@ test("退避を消すまでの間に位置がずれ、ほかの退避を消し�
   await dropCarry(dir, carried);
   assert.equal(git("stash", "list", "--format=%H").trim(), other, "自分の退避だけが消える");
 });
+
+test("中にある別の Git リポジトリは、コミットがなくても退避に入れず元の場所に残し、名前を挙げる。それだけなら持っていくものはない", async () => {
+  const { dir, git } = gitRepo({ files: { "app/a.txt": "a\n" } });
+  const app = path.join(dir, "app");
+  const inner = gitRepo({ dir: path.join(app, "in[1]"), files: { "i.txt": "i\n" } });
+  gitRepo({ dir: path.join(app, "empty") });
+  fs.writeFileSync(path.join(app, "empty/i.txt"), "i\n");
+  assert.deepEqual(await carryChanges(app), { files: [], submodules: ["app/empty", "app/in[1]"] });
+  assert.equal(await stashForCarry(app), null);
+
+  fs.writeFileSync(path.join(app, "a.txt"), "a changed\n");
+  fs.writeFileSync(path.join(app, "new.txt"), "new\n");
+  const carried = await stashForCarry(app);
+  assert.ok(carried);
+  assert.equal(git("status", "--porcelain"), "?? app/empty/\n?? app/in[1]/\n");
+  assert.equal(git("ls-tree", "-r", "--name-only", `${carried.sha}^3`), "app/new.txt\n");
+  assert.equal(fs.readFileSync(path.join(inner.dir, "i.txt"), "utf8"), "i\n");
+  await applyCarry(app, carried);
+  assert.deepEqual(await carryMissing(app, carried), { tracked: [], untracked: [] });
+});

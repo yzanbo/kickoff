@@ -105,22 +105,31 @@ const STATUS_FIELDS: Record<string, number> = { "1": 8, "2": 9, u: 10, "?": 1 };
 
 /**
  * dir の中のコミットしていない変更（移す前の確かめに出す。リポジトリの一番上からのパス）。files = 持っていくファイル /
- * submodules = 変更のあるサブモジュール（git stash は中の変更も進んだコミットも退避に入れないので、元の場所に残る）
+ * submodules = 変更のあるサブモジュール（git stash は中の変更も進んだコミットも退避に入れないので、元の場所に残る）と、中の別のリポジトリ
  */
 export async function carryChanges(dir: string): Promise<{ files: string[]; submodules: string[] }> {
+  const { files, submodules, nested } = await changesIn(dir);
+  return { files, submodules: [...submodules, ...nested] };
+}
+
+/** carryChanges の中身。nested = 中にある別の Git リポジトリ（git add していない。退避に入れると、中身のない「指す先」だけになり、コミットがなければ退避が失敗する） */
+export async function changesIn(dir: string): Promise<{ files: string[]; submodules: string[]; nested: string[] }> {
   const parts = await git(dir).nul(["status", "--porcelain=v2", "-z", "--untracked-files=all", "--", "."]);
   const files: string[] = [];
   const submodules: string[] = [];
+  const nested: string[] = [];
   for (let i = 0; i < parts.length; i++) {
     const fields = parts[i].split(" ");
     const [kind, , sub = ""] = fields;
     if (!(kind in STATUS_FIELDS)) continue;
-    const list = kind !== "?" && sub.startsWith("S") ? submodules : files;
-    list.push(fields.slice(STATUS_FIELDS[kind]).join(" "));
+    const name = fields.slice(STATUS_FIELDS[kind]).join(" ");
+    // --untracked-files=all でもフォルダのまま出るのは、中が別のリポジトリのときだけ
+    if (kind === "?" && name.endsWith("/")) nested.push(name.slice(0, -1));
+    else (kind !== "?" && sub.startsWith("S") ? submodules : files).push(name);
     // 名前の変更は元の名前が続くので読み飛ばす
     if (kind === "2") i++;
   }
-  return { files, submodules };
+  return { files, submodules, nested };
 }
 
 /** 印の付いた退避の ID（なければ null） */
