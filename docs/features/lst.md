@@ -9,7 +9,7 @@
 | LST-002 | 作成先のチップ付きの新しいチャット | sidebar | M |
 | LST-003 | プロジェクトを縦並び・スライドで並べる | sidebar | E:sidebar-slide-back,M |
 | LST-004 | スワイプ・丸・キーでプロジェクトを切り替える | sidebar | M |
-| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える（グループの境をまたぐと所属も変わる） | sidebar | T:projectDropPlan,M |
+| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える（グループの境をまたぐと所属も変わる。失敗したら知らせて、元のまま） | sidebar | T:projectDropPlan,projectOrder,E:project-reorder-pins,M |
 | LST-108 | プロジェクトをグループの見出しごとに並べ、畳む・見出しを並べ替える（スライドは丸の間に線） | sidebar | T:navSectionsModel,projects/core/groups/routes,M |
 | LST-006 | プロジェクトのカードで開閉し状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,E:sidebar-common-only-fold,M |
 | LST-007 | チャットを名前と中身で探す | sidebar | E:sidebar-closed-current,M |
@@ -57,7 +57,7 @@
 | LST-036 | ボード・リスト・フィードを切り替える | board | E:board-view |
 | LST-037 | 列の分け方（状態・グループ）を選ぶ | board | M |
 | LST-038 | レーンに分ける | board | E:board-drop-one-of-two,M |
-| LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:boardModel,projectDropPlan,M |
+| LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:boardModel,projectDropPlan,E:project-reorder-pins,M |
 | LST-039 | カードに出す項目を選ぶ | board | M |
 | LST-040 | 並び順を選ぶ | board | T:chatSort,urgency,M |
 | LST-041 | 見え方をビューに保存する | board | T:savedViews,namedViews,M |
