@@ -1,8 +1,11 @@
-import { useEffect, useEffectEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { onEmbeddedPageFocus } from "@/foundation/ui/lib/embeddedPage";
+import { consumeKey } from "@/foundation/ui/lib/keys";
 import { insideLaterLayer, isTopLayer, openLayer, type Layer } from "@/foundation/ui/lib/overlays";
 
 interface DismissOptions {
+  /** 箱の外にあっても中とみなす要素（箱を開いたボタン。押しても外側のクリックにせず、ボタンの側で開閉する） */
+  anchor?: RefObject<HTMLElement | null>;
   /** false の間は何もしない（開いているときだけ有効にする） */
   enabled?: boolean;
   /** 外側の mousedown で閉じるか（既定は閉じる） */
@@ -33,25 +36,28 @@ function holdDragRegions(): () => void {
 }
 
 /**
- * ポップオーバー・メニューなどを、外側のクリックと閉じるキー（isCloseKey）で閉じる。
+ * ポップオーバー・メニューなどの箱（box）を、外側のクリックと閉じるキー（isCloseKey）で閉じる。返り値の onKeyDown は、箱の要素に付ける。
  * 閉じるキーは、いちばん上に開いているもの 1 つだけが受け（isTopLayer）、ほかの Esc（後ろのポップオーバー・右の欄・選んだものを外すキーなど）には伝えない（1 回で 2 つ閉じないように）。
- * ref の要素（いくつか渡せば、そのどれか。ポップオーバーと開いたボタンなど）の中のクリックでは閉じない
- * （ウィンドウのドラッグ領域のクリックでも閉じるよう、開いている間はドラッグ領域を止める）。
+ * 箱の中で押したキーは、中の欄が先に使い（名前の書き直しをやめる・検索語を消す）、使わなければ箱の onKeyDown が受ける。箱の外で押したキーは、後ろのものより先に window の捕捉で受ける。
+ * 箱と anchor の中のクリックでは閉じない（ウィンドウのドラッグ領域のクリックでも閉じるよう、開いている間はドラッグ領域を止める）。
  * 後から開いた層（ポップオーバーの中から開いたメニュー。body に出すので要素の上では外にある）の中のクリックも、外側とみなさない
  * （外側とみなすと、⚙ のポップオーバーの中のメニューの項目を押した時点でポップオーバーが閉じてメニューごと消え、選んだものが届かない）。
  * 埋め込みのページ（webview・iframe）の中を押したときも、外側のクリックとして閉じる（mousedown が届かないので、ピントがそこへ移ったことで見る）
  */
-export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObject<HTMLElement | null>[], onDismiss: () => void, options: DismissOptions) {
-  const { enabled = true, outside = true, ignore, isCloseKey } = options;
+export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => void, options: DismissOptions): { onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => void } {
+  const { anchor, enabled = true, outside = true, ignore, isCloseKey } = options;
   const dismiss = useEffectEvent(onDismiss);
   const closeKey = useEffectEvent(isCloseKey);
   // いま渡されている要素（ほかの層の知らせの中からも読む。描く中では呼ばない）
-  const currentElements = useEffectEvent(() => (Array.isArray(ref) ? ref : [ref as RefObject<HTMLElement | null>]).map((r) => r.current));
+  const currentElements = useEffectEvent(() => [box.current, anchor?.current ?? null]);
+  /** 開いている間の自分の層（閉じている・止めている間は null） */
+  const opened = useRef<Layer | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const elements: Layer = () => currentElements();
     const closeLayer = openLayer(elements);
+    opened.current = elements;
     const onDown = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       if (elements().some((el) => el?.contains(target))) return;
@@ -63,6 +69,8 @@ export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObje
     const outsideOf = (target: Node) => !elements().some((el) => el?.contains(target)) && !insideLaterLayer(elements, target);
     const onKey = (e: KeyboardEvent) => {
       if (!closeKey(e) || !isTopLayer(elements)) return;
+      // 箱の中で押したキーは、中の欄のあとに箱の onKeyDown が受ける
+      if (e.target instanceof Node && elements()[0]?.contains(e.target)) return;
       e.stopImmediatePropagation();
       // 開いている <dialog> の Esc（cancel）は伝えるのを止めても起きるので、既定の動きも止める
       // （大きく見た画像の右クリックのメニューを Esc で閉じると、画像のダイアログまで閉じてしまう）
@@ -77,10 +85,20 @@ export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObje
     window.addEventListener("keydown", onKey, true);
     return () => {
       closeLayer();
+      opened.current = null;
       window.removeEventListener("mousedown", onDown);
       offEmbedded?.();
       window.removeEventListener("keydown", onKey, true);
       release?.();
     };
   }, [enabled, outside, ignore]);
+
+  return {
+    onKeyDown: (e) => {
+      // 中の欄が使ったキーでは閉じない
+      if (e.defaultPrevented || !isCloseKey(e.nativeEvent) || !opened.current || !isTopLayer(opened.current)) return;
+      consumeKey(e);
+      onDismiss();
+    },
+  };
 }

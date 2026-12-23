@@ -1,16 +1,18 @@
-// 重ねて開いたものは、Esc 1 回につき、いちばん上の 1 つだけが閉じる（裏のポップオーバー・右の欄・選んだものは残る）。右の欄だけは、ピントが中にあるときに受ける。
+// 重ねて開いたものは、Esc 1 回につき、いちばん上の 1 つだけが閉じる（裏のポップオーバー・右の欄・選んだものは残る）。箱の中の欄は、箱より先に受ける。右の欄だけは、ピントが中にあるときに受ける。
 // Esc は本物のキーで押す（ダイアログを閉じるのはブラウザの動きなので、画面の中から送ったキーでは確かめられない）
 import assert from "node:assert/strict";
-import { inSidebar, openSidebar, until } from "../sidebarView.mjs";
+import { MENU_HELPER, inSidebar, openSidebar, until } from "../sidebarView.mjs";
 
 /** 開いているもの・選んでいるものの名前を、先に閉じるものから並べる（画面の中で使う文） */
 const SHOWN = `
   const LOOKS = [
-    ["ダイアログ", "dialog[open]"],
     ["メニュー", "[role=menu]"],
+    ["名前の欄", ".popover .inline-name"],
+    ["⌘K", "dialog.palette[open]"],
+    ["設定", "dialog.tabbed-dialog[open]"],
     ["ポップオーバー", ".popover"],
-    ["右の欄", ".agent-panel.open"],
     ["送信待ちの行", ".queued-row.selected"],
+    ["右の欄", ".agent-panel.open"],
     ["選んだチャット", ".workspaces a.chat-row.multi-selected"],
   ];
   const shown = () => LOOKS.filter(([, selector]) => document.querySelector(selector)).map(([name]) => name);
@@ -35,7 +37,8 @@ export default {
   title: "重ねて開いたもの・選んだものは、Esc 1 回につき 1 つだけ、上から順に閉じる",
   async setup(ctx) {
     const { projects, chats } = ctx.fixture;
-    await openSidebar(ctx, {}, [], `#/projects/${projects.alpha}/chats/${chats.queued}`);
+    // 初めからあるビューと違う見え方にする（同じだと「今のビューを新規保存」を押せない）
+    await openSidebar(ctx, { chatCompact: true }, [], `#/projects/${projects.alpha}/chats/${chats.queued}`);
     await ctx.waitFor(`document.querySelector(".queued-messages .queued-count")`, "送信待ちの見出しが出る");
   },
   async act(ctx) {
@@ -43,18 +46,31 @@ export default {
     const { state: out } = ctx;
     const pickChats = `for (const id of ${JSON.stringify([chats.task, chats.unread])}) { click(rowsOf(id)[0], { metaKey: true }); await frame(); }`;
     const twice = async () => [await escape(ctx), await escape(ctx)];
+    const thrice = async () => [...(await twice()), await escape(ctx)];
 
     await show(ctx, ["ポップオーバー"], OPEN_TUNER);
     await show(ctx, ["メニュー", "ポップオーバー"], `document.querySelector(".popover button[aria-haspopup=menu]").click();`);
     out.menu = await twice();
 
     await show(ctx, ["ポップオーバー"], OPEN_TUNER);
+    await show(ctx, ["名前の欄", "ポップオーバー"], `[...document.querySelectorAll(".popover button")].find((b) => b.textContent.includes("今のビューを新規保存")).click();`);
+    out.naming = await twice();
+
+    await show(ctx, ["ポップオーバー"], OPEN_TUNER);
     await ctx.press("k", { meta: true });
-    await show(ctx, ["ダイアログ", "ポップオーバー"]);
+    await show(ctx, ["⌘K", "ポップオーバー"]);
     out.palette = await twice();
+
+    await ctx.press(",", { meta: true });
+    await show(ctx, ["設定"]);
+    await ctx.press("k", { meta: true });
+    await show(ctx, ["⌘K", "設定"]);
+    await show(ctx, ["メニュー", "⌘K", "設定"], `${MENU_HELPER} await menuItem(document.querySelector("dialog.palette[open] [role=option]"), "");`);
+    out.dialogs = await thrice();
 
     await show(ctx, ["選んだチャット"], pickChats);
     await show(ctx, ["ポップオーバー", "選んだチャット"], OPEN_TUNER);
+    await show(ctx, ["ポップオーバー", "選んだチャット"], `document.querySelector(".popover button").focus();`);
     out.picked = await twice();
 
     await show(ctx, ["右の欄"], `document.querySelector("button[aria-label='右の欄を開く']").click();`);
@@ -73,8 +89,10 @@ export default {
   },
   async expect({ state: out }) {
     assert.deepEqual(out.menu, [["ポップオーバー"], []], "ポップオーバーの中から開いたメニューだけが閉じ、次の Esc でポップオーバーが閉じる");
+    assert.deepEqual(out.naming, [["ポップオーバー"], []], "ポップオーバーの中の名前の欄だけがやめになり、次の Esc でポップオーバーが閉じる");
     assert.deepEqual(out.palette, [["ポップオーバー"], []], "上に出した ⌘K だけが閉じ、裏のポップオーバーは次の Esc で閉じる");
-    assert.deepEqual(out.picked, [["選んだチャット"], []], "ポップオーバーだけが閉じ、選んだチャットは次の Esc で外れる");
+    assert.deepEqual(out.dialogs, [["⌘K", "設定"], ["設定"], []], "設定の上に出した ⌘K の、中のメニュー・⌘K・設定の順に 1 つずつ閉じる");
+    assert.deepEqual(out.picked, [["選んだチャット"], []], "ポップオーバーの中のボタンにピントがあっても、ポップオーバーだけが閉じ、選んだチャットは次の Esc で外れる");
     assert.deepEqual(out.side, [["選んだチャット"], []], "ピントが右の欄にあれば、欄だけが閉じ、選んだチャットは次の Esc で外れる");
     assert.deepEqual(out.outsideSide, ["右の欄"], "ピントが右の欄の外なら、選んだチャットだけが外れ、欄は残る");
     assert.deepEqual(out.queued, [["送信待ちの行"], []], "ポップオーバーだけが閉じ、選んだ送信待ちの行は次の Esc で外れる");

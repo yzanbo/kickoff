@@ -34,12 +34,12 @@ export function PopupMenu({ at, className, label, ignore, onClose, children }: P
   // 置く親は開いたときに 1 回だけ決める（開いている間にピントが動いても、置き場所を変えない）
   const [host] = useState(menuHost);
   const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, onClose, { ignore, isCloseKey: (e) => matchKeyOf(e, menuKeys.close) });
+  const { onKeyDown } = useDismiss(ref, onClose, { ignore, isCloseKey: (e) => matchKeyOf(e, menuKeys.close) });
   useRovingList({ mode: "focus", ref, global: true, focusSelf: true, items: menuItems, moveKeys: menuKeys });
   useFloating(ref, () => at);
   return createPortal(
     <MenuCloseContext.Provider value={onClose}>
-      <div ref={ref} popover="manual" className={cx("menu floating", className)} role="menu" aria-label={label}>
+      <div ref={ref} popover="manual" className={cx("menu floating", className)} role="menu" aria-label={label} onKeyDown={onKeyDown}>
         {children}
       </div>
     </MenuCloseContext.Provider>,

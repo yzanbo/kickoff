@@ -227,13 +227,13 @@ export function SelectionAttachBox({
   // スクロールしたら位置がずれるので消す
   useWindowEvent("scroll", () => !held && close(), true, true);
   // 足す先のボタンは小さなポップオーバーと同じキー（popoverKeys.close。既定は Esc）で消す
-  useDismiss(boxRef, close, { enabled: Boolean(shown) && !held, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
+  const { onKeyDown } = useDismiss(boxRef, close, { enabled: Boolean(shown) && !held, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
 
   if (!shown) return null;
   const extraNode = extra?.(shown.picked, { hold: setHeld, done: finish });
   const at = placeAbove(shown.picked.rect, BUTTON_WIDTH * (shown.targets.length + (extraNode ? 1 : 0)));
   return (
-    <SelectionBox ref={boxRef} at={at}>
+    <SelectionBox ref={boxRef} at={at} onKeyDown={onKeyDown}>
       {shown.targets.map((target) => (
         <SelectionTargetButton key={target.label} target={target} picked={shown.picked} controls={{ hold: setHeld, done: finish }} />
       ))}

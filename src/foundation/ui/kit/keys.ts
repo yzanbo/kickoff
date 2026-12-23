@@ -84,9 +84,9 @@ export const fieldKeys = {
   commit: localKey({ id: "field.commit", title: "決める", keys: ["Enter", "mod+Enter"], where: "名前の欄", required: true }),
   /** 複数行の決める欄で（Enter は改行。ピントを外しても決める） */
   commitMultiline: localKey({ id: "field.commitMultiline", title: "複数行の欄で決める", keys: "mod+Enter", where: "複数行の決める欄", required: true }),
-  /** 名前を変えている欄で（パネル・ダイアログを閉じるキーには渡さない） */
+  /** 名前を変えている欄で（ポップオーバー・パネル・ダイアログを閉じるキーには渡さない） */
   cancel: localKey({ id: "field.cancel", title: "やめる（元に戻す）", keys: "Escape", where: "名前の欄", required: true }),
-  /** 絞り込みの検索欄で、検索語があるとき（なければパネル・ダイアログを閉じるキーに渡す） */
+  /** 絞り込みの検索欄で、検索語があるとき（なければポップオーバー・パネル・ダイアログを閉じるキーに渡す） */
   clearSearch: localKey({ id: "field.clearSearch", title: "検索語を消す", keys: "Escape", where: "絞り込みの欄" }),
 };
 

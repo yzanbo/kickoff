@@ -58,13 +58,14 @@ export function Popover({
   ignore,
   dismissable = true,
   portal = false,
+  onKeyDown,
   onClose,
   children,
   ...rest
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(onClose);
-  useDismiss([ref, anchor], onClose, { enabled: dismissable, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
+  const dismiss = useDismiss(ref, onClose, { anchor, enabled: dismissable, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
   useOverlayOpen(true);
   useFloating(
     ref,
@@ -80,7 +81,18 @@ export function Popover({
     { track: true },
   );
   const box = (
-    <div ref={ref} popover="manual" role="dialog" aria-label={label} className={cx("popover floating", className)} {...rest}>
+    <div
+      ref={ref}
+      popover="manual"
+      role="dialog"
+      aria-label={label}
+      className={cx("popover floating", className)}
+      {...rest}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        dismiss.onKeyDown(e);
+      }}
+    >
       {title !== undefined && <PopoverHeader title={title} refresh={refresh} onClose={onClose} />}
       {children}
     </div>

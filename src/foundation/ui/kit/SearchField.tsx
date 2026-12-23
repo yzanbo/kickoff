@@ -7,7 +7,7 @@ import { consumeKey } from "@/foundation/ui/lib/keys";
 import { IconButton } from "./IconButton";
 import { fieldKeys } from "./keys";
 
-/** 一覧を名前で絞り込む検索欄（消すボタン付き）。検索語があるときの検索語を消すキー（fieldKeys.clearSearch。Esc）は、パネルを閉じる Esc より先に検索語を消す */
+/** 一覧を名前で絞り込む検索欄（消すボタン付き）。検索語があるときの検索語を消すキー（fieldKeys.clearSearch。Esc）は、欄を囲むものを閉じる Esc より先に検索語を消す */
 export function SearchField({
   value,
   onChange,
@@ -41,7 +41,7 @@ export function SearchField({
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (value && matchKeyOf(e, fieldKeys.clearSearch)) {
-            // 文を消すだけにする（同じ Esc で <dialog> まで閉じないように）
+            // 文を消すだけにする（同じ Esc で、欄を囲むポップオーバー・右の欄・<dialog> まで閉じないように）
             consumeKey(e, { immediate: true });
             onChange("");
           } else onKeyDown?.(e);

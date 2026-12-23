@@ -8,6 +8,6 @@ export const queueKeys = {
    * 書き直しを保存するキー（composer.saveEdit）と重なっても、こちらを先に見る
    */
   saveEditAndSendNow: localKey({ id: "queue.saveEditAndSendNow", title: "送信待ちの書き直しを保存して、いま送る", keys: "mod+Enter", where: "送信待ちの書き直し" }),
-  /** 送信待ちの行を選んでいるとき（ピントの場所によらない。メニュー・ダイアログが開いていれば、そちらを閉じるキーに任せる） */
+  /** 送信待ちの行を選んでいるとき（ピントの場所によらない。ダイアログ・ポップオーバー・メニューが開いていれば、そちらを閉じるキーに任せる） */
   clearSelection: localKey({ id: "queue.clearSelection", title: "送信待ちの行を選ぶのをやめる", keys: "Escape", where: "送信待ちの行", typing: false }),
 };

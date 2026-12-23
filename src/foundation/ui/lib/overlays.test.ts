@@ -9,7 +9,7 @@ function box(...inside: HTMLElement[]): HTMLElement {
   return el as unknown as HTMLElement;
 }
 
-/** テストの間だけ、渡したダイアログだけが開いている画面にする */
+/** テストの間だけ、渡したダイアログだけが開いている画面にする（層は開いたときにも、開いているダイアログを読む） */
 const showDialogs = (...dialogs: HTMLElement[]) => void vi.stubGlobal("document", { querySelectorAll: () => dialogs });
 
 test("dialogOpen・overlayOpen: ダイアログはどちらも、メニューは overlayOpen だけが見る", () => {
@@ -44,21 +44,27 @@ test("isTopLayer: いちばん上は、最後に開いた層だけ（閉じた�
   assert.deepEqual([isTopLayer(popover), layerOpen()], [false, false]);
 });
 
-test("isTopLayer: 上に出したダイアログ（⌘K など）は裏の層より上、ダイアログの中から開いた層はダイアログより上", () => {
-  const button = box();
-  // 箱は body の直下に出し、開いたボタンも中とみなす（まだ描いていない要素は null）
-  const popover: Layer = () => [box(), button, null];
+test("isTopLayer: 層のあとに開いたダイアログ（⌘K など）は層より上、層より先に開いていたダイアログは下（何枚あっても、並べて置いた順によらない）", () => {
+  const [settings, palette] = [box(), box()];
+  const popover: Layer = () => [box()];
+  showDialogs();
   onTestFinished(openLayer(popover));
-  showDialogs(box());
+  showDialogs(palette);
   assert.equal(isTopLayer(popover), false);
-  showDialogs(box(button));
+  showDialogs();
   assert.equal(isTopLayer(popover), true);
-  // 開いたボタンのあるダイアログの上に、もう 1 つダイアログが出た
-  showDialogs(box(button), box());
-  assert.equal(isTopLayer(popover), false);
+  // 設定の上に ⌘K を出し、⌘K の中からメニューを開いた（⌘K は、文書の中では設定の前にある）
+  const menu: Layer = () => [box()];
+  showDialogs(palette, settings);
+  onTestFinished(openLayer(menu));
+  assert.equal(isTopLayer(menu), true);
+  // メニューを開いたまま、もう 1 つダイアログが出た
+  showDialogs(palette, box(), settings);
+  assert.equal(isTopLayer(menu), false);
 });
 
 test("insideLaterLayer: 後から開いた層の中だけ（自分と、先に開いた層の中は含まない）", () => {
+  showDialogs();
   const [first, second, third] = [box(), box(), box()];
   const layers: Layer[] = [() => [first], () => [null, second], () => [third]];
   for (const layer of layers) onTestFinished(openLayer(layer));
@@ -68,6 +74,7 @@ test("insideLaterLayer: 後から開いた層の中だけ（自分と、先に�
 });
 
 test("layersHolding: 押した所を含む層の要素を、後から開いた層から順に返す（まだ描いていない要素は除く）", () => {
+  showDialogs();
   const item = box();
   const button = box(item);
   const popover = box(button);

@@ -18,8 +18,8 @@ export function useQueueSelection(queue: QueuedMessage[]) {
   useWindowEvent(
     "keydown",
     (e) => {
-      // ダイアログ・ポップオーバー・メニューが開いているときは、そちらを閉じるキーに任せる
-      if (!matchKeyOf(e, queueKeys.clearSelection) || dialogOpen() || layerOpen()) return;
+      // ダイアログ・ポップオーバー・メニューが開いているときは、そちらを閉じるキーに任せる。ほかが先に使ったキー（ほかのチャットの送信待ちの行を外したなど）でも外さない
+      if (e.defaultPrevented || !matchKeyOf(e, queueKeys.clearSelection) || dialogOpen() || layerOpen()) return;
       consumeKey(e);
       select.clear();
     },

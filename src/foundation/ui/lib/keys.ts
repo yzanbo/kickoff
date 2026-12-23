@@ -39,7 +39,7 @@ export function isComposing(e: KeyInput): boolean {
 
 /**
  * このキーをここで使い切る（既定の動きにも、パネルを閉じる Esc などのほかの受け手にも渡さない）。
- * immediate: React の知らせなら、元の知らせの同じ所の受け手（window で聞くパネルの Esc など）にも渡さない
+ * immediate: React の知らせなら、元の知らせを同じ所で聞くほかの受け手にも渡さない
  */
 export function consumeKey(
   e: { preventDefault(): void; stopPropagation(): void; nativeEvent?: { stopImmediatePropagation(): void } },

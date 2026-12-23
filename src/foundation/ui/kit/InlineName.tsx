@@ -89,7 +89,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
         // 日本語入力の変換確定の Enter では決定しない（matchKeyOf が合わせない）
         if (matchKeyOf(e, fieldKeys.commit)) finish(true);
         else if (matchKeyOf(e, fieldKeys.cancel)) {
-          // 取り消しだけにする（同じ Esc で右のパネル・設定などの <dialog> まで閉じないように）
+          // 取り消しだけにする（同じ Esc で、欄を囲むポップオーバー・右の欄・設定などの <dialog> まで閉じないように）
           consumeKey(e, { immediate: true });
           finish(false);
         }

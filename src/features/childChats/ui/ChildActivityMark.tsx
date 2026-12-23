@@ -2,7 +2,6 @@ import { MessagesSquare } from "lucide-react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { useChatStates, useChildChats } from "@/features/chat/ui";
 import { matchKeyOf } from "@/foundation/ui/commands";
-import { popoverKeys } from "@/foundation/ui/kit/keys";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import { childActivityOf } from "./childChats";
 import { TabChildChatsPopover } from "./TabChildChatsPopover";
@@ -62,13 +61,13 @@ export function ChildActivityMark({ chatId, moving, always }: { chatId: number; 
       </span>
       {popover.open && (
         // 一覧は body に出すが、React の上ではタブの名前のボタンの中にあるので、中のクリック・キーがタブを選ぶ・名前を変えるに届かないよう止める
-        // （閉じるキー popoverKeys.close は一覧を閉じる useDismiss が window で受けるので止めない）
+        // （閉じるキーは、内側の一覧（Popover）が先に受ける）
         <span
           className="tab-child-chats-scope"
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
-          onKeyDown={(e) => !matchKeyOf(e, popoverKeys.close) && e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           <TabChildChatsPopover chatId={chatId} anchor={popoverAnchor} onClose={popover.close} />
         </span>
