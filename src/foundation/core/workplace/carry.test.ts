@@ -149,3 +149,51 @@ test("Git の退避が受け付けない変更（git add -N・大文字と小文
   git("mv", "A.txt", "other.txt");
   assert.equal(await carryRefusal(dir), null, "ほかの名前への変更は持っていける");
 });
+
+test("Git の管理から外してファイルを残した変更は、持っていく前に断る（同じ名前のフォルダに置き換えたものは持っていける）", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n", "b.txt": "b\n" } });
+  git("rm", "-q", "--cached", "a.txt");
+  fs.writeFileSync(path.join(dir, "b.txt"), "b changed\n");
+  assert.match((await carryRefusal(dir)) ?? "", /管理から外した[^:]*: a\.txt。/);
+  // 無視していると、状態の一覧には出ない
+  fs.writeFileSync(path.join(dir, ".gitignore"), "a.txt\n");
+  assert.match((await carryRefusal(dir)) ?? "", /管理から外した[^:]*: a\.txt。/);
+
+  const swapped = gitRepo({ files: { "a.txt": "a\n" } });
+  swapped.git("rm", "-q", "a.txt");
+  fs.mkdirSync(path.join(swapped.dir, "a.txt"));
+  fs.writeFileSync(path.join(swapped.dir, "a.txt/in.txt"), "in\n");
+  assert.equal(await carryRefusal(swapped.dir), null);
+  const carried = await stashForCarry(swapped.dir);
+  assert.ok(carried);
+  await applyCarry(swapped.dir, carried);
+  assert.equal(fs.readFileSync(path.join(swapped.dir, "a.txt/in.txt"), "utf8"), "in\n");
+});
+
+test("フォルダを消して別の Git リポジトリに置き換えていたら、持っていく前に断る", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n", "in/i.txt": "i\n" } });
+  git("rm", "-q", "-r", "in");
+  gitRepo({ dir: path.join(dir, "in"), files: { "other.txt": "other\n" } });
+  fs.writeFileSync(path.join(dir, "a.txt"), "a changed\n");
+  assert.match((await carryRefusal(dir)) ?? "", /別の Git リポジトリに置き換わった[^:]*: in。/);
+});
+
+test("変更がステージの中だけにあれば（ファイルの中身はコミットと同じ・足してから消した）、持っていく前に断る。ほかの変更があれば持っていける", async () => {
+  const { dir, git } = gitRepo({ files: { "app/a.txt": "a\n", "b.txt": "b\n" } });
+  const app = path.join(dir, "app");
+  const file = path.join(app, "a.txt");
+  fs.writeFileSync(file, "staged\n");
+  git("add", "-A");
+  fs.writeFileSync(file, "a\n");
+  // 範囲の外の変更は退避に入らないので、数えない
+  fs.writeFileSync(path.join(dir, "b.txt"), "b changed\n");
+  assert.match((await carryRefusal(app)) ?? "", /ステージの中だけ[^:]*: app\/a\.txt。/);
+  gitRepo({ dir: path.join(app, "in"), files: { "i.txt": "i\n" } });
+  assert.match((await carryRefusal(app)) ?? "", /ステージの中だけ/, "中の別のリポジトリは持っていかない");
+  fs.writeFileSync(path.join(app, "new.txt"), "new\n");
+  assert.equal(await carryRefusal(app), null);
+  const carried = await stashForCarry(app);
+  assert.ok(carried);
+  await applyCarry(app, carried);
+  assert.equal(git("show", ":app/a.txt"), "staged\n");
+});

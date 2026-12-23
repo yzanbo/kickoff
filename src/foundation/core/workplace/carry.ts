@@ -22,7 +22,8 @@ export interface CarriedChanges {
  * git stash は範囲を「.」に絞っても、範囲の外でステージした変更まで退避に入れる。持っていく一覧に出ず、元の場所にも残って二重になるので断る
  */
 export async function carryRefusal(dir: string): Promise<string | null> {
-  if ((await carryChanges(dir)).files.length === 0) return null;
+  const { files, nested } = await changesIn(dir);
+  if (files.length === 0) return null;
   const operation = await gitOperation(dir);
   if (operation) return `${GIT_OPERATION_LABELS[operation]}の途中なので、コミットしていない変更を持っていけません。変更の画面で「続ける」か「取りやめる」を押して終えてから、やり直してください`;
   const unresolved = await unresolvedFiles(dir);
@@ -32,6 +33,11 @@ export async function carryRefusal(dir: string): Promise<string | null> {
   if (intended.length > 0) return `中身をまだステージしていない新しいファイル（git add -N）があり、Git の退避が受け付けないので、コミットしていない変更を持っていけません: ${fileNames(intended)}。変更の画面でステージしてからやり直してください`;
   const recased = await caseRenames(top);
   if (recased.length > 0) return `大文字・小文字だけを変えた名前の変更があり、Git の退避が受け付けないので、コミットしていない変更を持っていけません: ${fileNames(recased)}。先にコミットするか、名前を戻してからやり直してください`;
+  const kept = await keptFiles(top);
+  if (kept.length > 0) return `Git の管理から外したのに、同じ名前のファイルが残っているもの（git rm --cached など）があり、Git の退避では元のとおりに戻せないので、コミットしていない変更を持っていけません: ${fileNames(kept)}。先にコミットするか、ステージを外してからやり直してください`;
+  const replaced = nested.filter((folder) => files.some((file) => file.startsWith(`${folder}/`)));
+  if (replaced.length > 0) return `別の Git リポジトリに置き換わったフォルダの中に、コミットしていない変更があり、分けて退避できないので、持っていけません: ${fileNames(replaced)}。先にコミットするか、そのリポジトリをほかの場所へ移してからやり直してください`;
+  if (await onlyStaged(dir)) return `変更がステージの中だけにあり、ファイルの中身は最後のコミットと同じなので、Git の退避が受け付けず、コミットしていない変更を持っていけません: ${fileNames(files)}。ステージを外すか、コミットしてからやり直してください`;
   const prefix = await gitPrefix(dir);
   if (!prefix) return null;
   const staged = await git(dir).nul(["diff", "--cached", "--name-only", "--no-renames", "--no-relative", "-z"]);
@@ -46,6 +52,23 @@ async function caseRenames(top: Git): Promise<string[]> {
   const [deleted, added] = await Promise.all([diffNames(top, "--cached", "--diff-filter=D"), diffNames(top, "--cached", "--diff-filter=A")]);
   const before = new Map(deleted.map((name) => [name.toLowerCase(), name]));
   return added.flatMap((name) => (before.has(name.toLowerCase()) ? [`${before.get(name.toLowerCase())} → ${name}`] : []));
+}
+
+/** 索引から消したのに、作業ツリーに残っているファイル（git stash は「もとからあるファイル」と「新しいファイル」の両方に入れ、戻すときに「もうある」と失敗する） */
+async function keptFiles(top: Git): Promise<string[]> {
+  const root = await top.text(["rev-parse", "--show-toplevel"]);
+  const removed = await diffNames(top, "--cached", "--diff-filter=D");
+  // 同じ名前のフォルダに置き換わったものは、別のものとして戻せる
+  const found = await Promise.all(removed.map((file) => fs.lstat(path.join(root, file)).then((stat) => !stat.isDirectory(), () => false)));
+  return removed.filter((_, i) => found[i]);
+}
+
+/** dir の中の変更がステージにだけあり、作業ツリーは HEAD と同じか（git stash は作業ツリーの差から外す中身を作るので、差がないと失敗する） */
+async function onlyStaged(dir: string): Promise<boolean> {
+  const here = git(dir);
+  const [changed, created] = await Promise.all([diffNames(here, "HEAD", "--", "."), here.nul(["ls-files", "--others", "--exclude-standard", "-z", "--", "."])]);
+  // 「/」で終わるのは中の別のリポジトリ（退避に入れない）
+  return changed.length === 0 && created.every((name) => name.endsWith("/"));
 }
 
 /**
