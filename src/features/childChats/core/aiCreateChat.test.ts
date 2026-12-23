@@ -9,6 +9,8 @@ import type { Chat } from "@shared/chat/types";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import type { WorktreeBase } from "@shared/foundation/worktreeBase";
+import { resolveBase } from "@/foundation/core/workplace/bases";
 import { git } from "@/foundation/core/workplace/git";
 import { headSha } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, worktreePathFor } from "@/foundation/core/workplace/worktrees";
@@ -21,12 +23,12 @@ import { createInstructions } from "./tools";
 import { depthOf } from "@/features/chat/core/index";
 import { createChildChats } from "./index";
 
-/** ワークツリーを作る人（本物は worktrees が node_modules の複製・実行環境も整える。ここは同じ置き場所に fromDir のいまのコミットから作るだけ） */
+/** ワークツリーを作る人（本物は worktrees が node_modules の複製・実行環境も整える。ここは同じ置き場所に、渡した元（なければ fromDir のいまのコミット）から作るだけ） */
 const workplace = {
   creator: () => ({
-    createWorktree: async (target: { repoPath: string }, branch: string, { fromDir }: { fromDir: string }) => {
+    createWorktree: async (target: { repoPath: string }, branch: string, { base, fromDir }: { base: WorktreeBase | null; fromDir: string }) => {
       const folder = await worktreePathFor(target.repoPath, branch);
-      const sha = (await headSha(fromDir))!;
+      const sha = base && base.kind !== "checkout" ? (await resolveBase(target.repoPath, base)).sha : (await headSha(fromDir))!;
       await git(target.repoPath).run(["worktree", "add", "-b", branch, folder, sha]);
       forgetWorktrees(target.repoPath);
       return { folder, base: { sha, ref: null } };
@@ -247,6 +249,25 @@ test("チャットを作るツール: worktree_branch で、呼んだチャッ�
   assert.equal(git("rev-parse", "feat/a").trim(), head);
   // 同じフォルダにもう 1 つは作れない
   await assert.rejects(tools.createChat!.create({ relation: "child", text: "x", worktree_branch: "feat/a" }, approve), /同じ名前のブランチ/);
+});
+
+test("チャットを作るツール: base_branch の元から作り、承認と返事に元の名前を出す。省けば呼んだチャットの作業場所のブランチ。見つからなければ、聞く前に選べる名前を並べて断る", async () => {
+  const ctx = setup();
+  const { git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "1" } });
+  git("checkout", "-q", "-b", "base");
+  git("commit", "-q", "--allow-empty", "-m", "base");
+  git("checkout", "-q", "main");
+  const { tools } = await finishedTurn(ctx);
+  const { asked, approve } = approver({ action: "allow" });
+  const create = (input: object) => tools.createChat!.create({ relation: "child", text: "実装して", ...input }, approve);
+  await assert.rejects(create({ base_branch: "base" }), /worktree_branch と一緒に/);
+  await assert.rejects(create({ worktree_branch: "feat/a", base_branch: "bas" }), /「bas」が見つかりません。選べるブランチ（新しい順）: .*main/);
+  assert.equal(asked.length, 0);
+  assert.match(await create({ worktree_branch: "feat/a", base_branch: "base" }), /base のコミット/);
+  assert.equal(git("rev-parse", "feat/a"), git("rev-parse", "base"));
+  await create({ worktree_branch: "feat/b" });
+  assert.equal(git("rev-parse", "feat/b"), git("rev-parse", "main"));
+  assert.deepEqual(asked.map((a) => a.workplace), ["新しいワークツリー（ブランチ feat/a。元: base）", "新しいワークツリー（ブランチ feat/b。元: main）"]);
 });
 
 test("チャットを作るツール: Git でないプロジェクトではワークツリーを作れない", async () => {

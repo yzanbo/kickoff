@@ -161,8 +161,12 @@ export const EMPTY_CHAT_LIVE: ChatLive = {
 
 /** AI が予約した作業場所の移動の様子（ChatLive の workplace_move） */
 export interface WorkplaceMoveReservation {
-  /** 移す先の呼び名（「本体」「ワークツリー（feat/x）」「新しいワークツリー（feat/x）」） */
+  /** 移す先の呼び名（「本体」「ワークツリー（feat/x）」「新しいワークツリー（feat/x、元: main）」） */
   label: string;
+  /** 新しく作るワークツリーのブランチ（ほかへ移すなら null） */
+  new_branch: string | null;
+  /** その元に選んだブランチの完全な名前（選んでいなければ null = 移すときの作業場所のブランチ） */
+  base_ref: string | null;
   /** コミットしていない変更も持っていく（利用者が承認したもの） */
   carry: boolean;
   /** 移したあとに続きの指示を送るか */

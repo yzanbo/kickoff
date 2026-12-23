@@ -8,9 +8,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { AI_MOVE_WORKPLACE_TOOL, type AiWorkplaceTarget } from "@shared/workplaceMove/aiWorkplace";
 import type { Chat } from "@shared/chat/types";
+import { localRef, worktreeBaseLabel } from "@shared/foundation/worktreeBase";
 import { COMMON_PROJECT_LABEL, COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type ChatStoreDeps } from "@/features/chat/core/index";
+import { findBaseByName } from "@/foundation/core/workplace/bases";
 import { carryFiles, carryRefusal } from "@/foundation/core/workplace/carry";
 import { listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
 import type { WorkplaceMovePlan } from "./reserve";
@@ -23,6 +25,8 @@ interface AiWorkplaceMoveInput {
   worktree?: string;
   /** 新しいワークツリーのブランチの名前（to が new_worktree のとき） */
   branch?: string;
+  /** そのブランチの元（名前。省けば、移すときの作業場所のブランチ。to が new_worktree のとき） */
+  base_branch?: string;
   /** コミットしていない変更も持っていく（新しいワークツリーのときだけ） */
   carry?: boolean;
   /** 移したあとに送る続きの指示 */
@@ -66,7 +70,7 @@ async function reserveProjectMove(deps: AiWorkplaceDeps, chat: Chat, input: AiWo
   const { store } = deps;
   const target = moveTargetProject(store.projects, input.project);
   if (target.id === chat.project_id) throw new Error(`このチャットはもうプロジェクト「${target.name}」にあります（作業場所を変えるなら project を省いてください）`);
-  if (input.to !== "main" || input.worktree || input.branch || input.carry) throw new Error("ほかのプロジェクトへ移すときは to: main だけです（移った先の本体、共通なら共通の作業フォルダへ移ります。変更は持っていけず、作業したファイルは元のフォルダに残ります）");
+  if (input.to !== "main" || input.worktree || input.branch || input.base_branch || input.carry) throw new Error("ほかのプロジェクトへ移すときは to: main だけです（移った先の本体、共通なら共通の作業フォルダへ移ります。変更は持っていけず、作業したファイルは元のフォルダに残ります）");
   if (chat.note_path !== null) throw new Error("ノートのチャットは、ノートごと動かすと一緒に移ります（move_note）");
   if (chat.parent_chat_id !== null) throw new Error(CHILD_PROJECT_MOVE_REFUSAL);
   if (chat.untracked_only) throw new Error("実行環境を整えるチャットは、そのワークツリーのためのものなので移せません");
@@ -106,6 +110,9 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
       const reservedFolders = deps.reservations.reservedFolders();
       const dir = workdirOf(chat, project);
 
+      const baseName = input.base_branch?.trim() || null;
+      if (baseName !== null && input.to !== "new_worktree") throw new Error("base_branch を渡せるのは、新しいワークツリー（to: new_worktree）へ移すときだけです");
+
       let plan: WorkplaceMovePlan;
       const continuation = input.continuation?.trim() || null;
       if (input.to === "new_worktree") {
@@ -113,6 +120,11 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
         if (!branch) throw new Error("新しいワークツリーのブランチの名前（branch）を渡してください");
         const problem = await newWorktreeProblem(project.repo_path, branch);
         if (problem) throw new Error(problem);
+        const base = baseName === null ? null : await findBaseByName(project.repo_path, baseName);
+        // 移すより先に片付けるので、そのときには元のブランチがもうない（予約を置き換える前に断る）
+        if (base?.kind === "branch" && (await listWorktrees(project.repo_path)).some((w) => w.branch !== null && localRef(w.branch) === base.ref && reservedFolders.has(w.path)))
+          throw new Error(`元のブランチ「${worktreeBaseLabel(base)}」のワークツリーは片付けを予約していて、移す前にブランチごと消えます。ほかの元を選んでください`);
+        const label = `新しいワークツリー（${branch}${base ? `、元: ${worktreeBaseLabel(base)}` : ""}）`;
         let carry = false;
         if (input.carry) {
           if (finishing) throw new Error("このワークツリーは片付けを予約しているので、変更は持っていけません（片付けるときに控えに入ります。片付けの予約は取り消せません）。持っていかずに移してください");
@@ -121,11 +133,11 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
           if (refusal) throw new Error(refusal);
           const files = await carryFiles(dir);
           if (files.length > 0) {
-            if (!(await askCarry({ label: `新しいワークツリー（${branch}）`, files }))) throw new Error("利用者が変更を持っていくのを断ったので、予約しませんでした。持っていかずに移すか、利用者に聞いてください");
+            if (!(await askCarry({ label, files }))) throw new Error("利用者が変更を持っていくのを断ったので、予約しませんでした。持っていかずに移すか、利用者に聞いてください");
             carry = true;
           }
         }
-        plan = { body: { worktree_path: null, new_worktree_branch: branch, ...(carry ? { carry: true } : {}) }, label: `新しいワークツリー（${branch}）`, continuation };
+        plan = { body: { worktree_path: null, new_worktree_branch: branch, new_worktree_base: base, ...(carry ? { carry: true } : {}) }, label, continuation };
       } else {
         if (input.carry) throw new Error("コミットしていない変更を持っていけるのは、新しいワークツリーへ移すときだけです（いまある作業場所の変更とぶつかりうるため）");
         let worktreePath: string | null = null;
@@ -155,7 +167,8 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
       return [
         `${replaced ? "前の予約を置き換えて、" : ""}予約しました。この作業が最後まで終わったら、Kickoff がこのチャットを${plan.label}へ移し${continuation ? "、続きの指示を送ります" : "ます（続きの指示はないので、移すだけです）"}。止めた・失敗したときは移しません。`,
         finishing ? (plan.body.worktree_path === null && !plan.body.new_worktree_branch ? "片付けの予約があるので、先に片付けます（片付けると本体に戻るので、移すのはそれで済みます）。" : "片付けの予約があるので、先に片付けてから移します。") : null,
-        plan.body.carry ? "コミットしていない変更は、新しいワークツリーへ持っていきます。" : input.to === "new_worktree" ? "コミットしていない変更は、元の作業場所に残ります。" : null,
+        input.to !== "new_worktree" ? null : baseName !== null ? "元のブランチの、移すときのいちばん新しいコミットから作ります。" : finishing ? "元のブランチ（base_branch）を省いたので、片付けのあと、本体のブランチから作ります。" : "元のブランチ（base_branch）を省いたので、移すときの、このチャットの作業場所のブランチから作ります。",
+        plan.body.carry ? "コミットしていない変更は、新しいワークツリーへ持っていきます（元のブランチとぶつかったら、ぶつかったまま移し、直すファイルを知らせます）。" : input.to === "new_worktree" ? "コミットしていない変更は、元の作業場所に残ります。" : null,
         running.length > 0 ? `元の作業場所で動いているターミナル（${running.map(terminalLabel).join("、")}）は止めずに残ります。` : null,
         busy > 0 ? `移す先では、ほかのチャット ${busy} 件が作業中です（同じファイルを書き換えるとぶつかることがあります）。` : null,
         "利用者は作業中の様子で予約を見て取り消せます。予約したら、結果を返答で伝えて作業を終えてください。",

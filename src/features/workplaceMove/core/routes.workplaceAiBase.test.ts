@@ -1,0 +1,69 @@
+// AI が新しいワークツリーへ移す予約の、元のブランチ（base_branch）: 名前で選ぶ・移すときのいちばん新しいコミットから作る・見つからなければ断る
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import { setup } from "@/app/core/testing/testServer";
+import { gitIn } from "@/foundation/core/testing/gitRepo";
+import { chatOf, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
+import { allowCarry as allow, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
+
+/** 本体（main）で作業中のチャットと、1 つ先へ進んだ base ブランチ */
+async function busyChat() {
+  const ctx = setup({ features: ["workplaceMove", "worktrees"] });
+  const chatId = await mainChat(ctx);
+  const dir = ctx.project.repo_path;
+  const git = gitIn(dir);
+  const advance = (file: string) => {
+    git("checkout", "-q", "base");
+    fs.writeFileSync(path.join(dir, file), "base\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", file);
+    git("checkout", "-q", "main");
+  };
+  git("branch", "base");
+  advance("b.txt");
+  const { tools, release } = await busyTurn(ctx, chatId);
+  const finish = async () => {
+    release();
+    await untilIdle(ctx, chatId);
+    return (await chatOf(ctx, chatId)).worktree_path;
+  };
+  return { ctx, chatId, git, advance, tools, finish };
+}
+
+test("選んだ元の、移すときのいちばん新しいコミットから作る。元の名前を、予約の様子・承認・返事に出す", async () => {
+  const { ctx, chatId, git, advance, tools, finish } = await busyChat();
+  fs.writeFileSync(path.join(ctx.project.repo_path, "a.txt"), "mine\n");
+  const answer = await tools.move({ to: "new_worktree", branch: "feat/ai", base_branch: "base", carry: true }, allow);
+  assert.match(answer, /新しいワークツリー（feat\/ai、元: base）へ移します/);
+  assert.match(answer, /移すときのいちばん新しいコミットから作ります/);
+  assert.deepEqual((await liveOf(ctx, chatId)).workplace_move, { label: "新しいワークツリー（feat/ai、元: base）", new_branch: "feat/ai", base_ref: "refs/heads/base", carry: true, continuation: false });
+  // 予約のあとに進んだ分も入る（本体の書きかけは、いったん戻してから進める）
+  fs.writeFileSync(path.join(ctx.project.repo_path, "a.txt"), "a\n");
+  advance("c.txt");
+  fs.writeFileSync(path.join(ctx.project.repo_path, "a.txt"), "mine\n");
+  const wt = await finish();
+  assert.ok(wt);
+  assert.equal(git("rev-parse", "feat/ai"), git("rev-parse", "base"));
+  assert.deepEqual([fs.existsSync(path.join(wt, "c.txt")), fs.readFileSync(path.join(wt, "a.txt"), "utf8")], [true, "mine\n"]);
+});
+
+test("元を省けば、省いたまま予約し、移すときの作業場所のブランチから作る。見つからない名前・新しいワークツリーでない移動の元は、前の予約を残して断る", async () => {
+  const { ctx, chatId, git, tools, finish } = await busyChat();
+  assert.match(await tools.move({ to: "new_worktree", branch: "feat/plain" }, allow), /このチャットの作業場所のブランチから作ります/);
+  await assert.rejects(tools.move({ to: "new_worktree", branch: "feat/x", base_branch: "bas" }, allow), /「bas」が見つかりません。選べるブランチ（新しい順）: base、main/);
+  await assert.rejects(tools.move({ to: "main", base_branch: "base" }, allow), /新しいワークツリー（to: new_worktree）へ移すときだけ/);
+  assert.equal((await liveOf(ctx, chatId)).workplace_move?.new_branch, "feat/plain");
+  assert.ok(await finish());
+  assert.equal(git("rev-parse", "feat/plain"), git("rev-parse", "main"));
+});
+
+test("予約のあとで元のブランチがなくなったら、ほかの元で代わりに作らず、移さずに知らせる", async () => {
+  const { ctx, chatId, git, tools, finish } = await busyChat();
+  await tools.move({ to: "new_worktree", branch: "feat/lost", base_branch: "base", continuation: "続き" }, allow);
+  git("branch", "-D", "base");
+  assert.equal(await finish(), null);
+  assert.ok((await noticesOf(ctx, chatId)).some((m) => /元のブランチ「base」が見つかりません/.test(m)));
+  assert.equal(git("branch", "--list", "feat/lost").trim(), "");
+});

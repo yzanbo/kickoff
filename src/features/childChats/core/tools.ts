@@ -16,7 +16,7 @@ const WHEN_TO_CREATE = "使うのは、利用者がチャットの中で頼ん�
 /** チャットを作るツールの使い方（MCP の instructions として AI に渡す。2 つ目の行は createInstructions が足す） */
 const CREATE_INSTRUCTIONS = [
   "create_chat は、このプロジェクトに新しいチャットを作り、最初の依頼を送る。relation で作る場所を選ぶ: child = このチャットの子チャット（Kickoff の画面で、このチャットにぶら下がる）、sibling = このチャットと同じ親の子（兄弟チャット。子チャット・孫チャットからだけ）、root = 親のないチャット（サイドバーの一覧に並ぶふつうのチャット。group_id でグループに入れられる）。",
-  "worktree_branch を渡すと、その名前の新しいブランチのワークツリーを、このチャットの作業場所のいまのコミットから作り、作ったチャットはそこで動く（書き換える作業を並行して頼めるように）。このチャットのまだコミットしていない変更は入らない（要るなら先にコミットする）。省けば、child と sibling はこのチャットと同じ作業場所、root はプロジェクトの本体。",
+  "worktree_branch を渡すと、その名前の新しいブランチのワークツリーを作り、作ったチャットはそこで動く（書き換える作業を並行して頼めるように）。元は base_branch（手元かリモートのブランチの名前。「main」「origin/main」など）で、省けばこのチャットの作業場所のブランチ。利用者が元を言ったときだけ渡す。このチャットのまだコミットしていない変更は入らない（要るなら先にコミットする）。省けば、child と sibling はこのチャットと同じ作業場所、root はプロジェクトの本体。",
   "作ったチャットの答えはこのツールには返らない（作るだけ）。利用者がそのチャットを開いて見る。答えを待たずに、いまの作業を続ける。",
   "inherit は、このチャットの会話を引き継ぐか（既定は child が引き継ぐ、sibling・root は引き継がない）。引き継げるのは、いまの作業より前に終わったところまで。引き継がないときや、いまの作業で分かったこと・頼む理由は text に書く。",
   "provider は、利用者が別の AI（Codex・Copilot・Cursor など）で頼んだときだけ渡す。違う AI には会話を引き継げないので、経緯と頼む理由は text に書く。",
@@ -55,6 +55,7 @@ function createChatTool(createChat: AiCreateChatTools): AiToolDef {
       title: z.string().max(CHAT_TITLE_MAX).optional().describe("名前（省くと依頼の文から付ける）"),
       group_id: z.number().int().optional().describe("入れるグループの ID（root のときだけ。list_family_chats の groups から）"),
       worktree_branch: z.string().min(1).max(200).optional().describe("新しく作るワークツリーのブランチの名前（省くと、child・sibling はこのチャットと同じ作業場所、root は本体）"),
+      base_branch: z.string().min(1).max(200).optional().describe("worktree_branch の元のブランチの名前（手元かリモート。例: main・origin/main。省くと、このチャットの作業場所のブランチ）"),
       inherit: z.boolean().optional().describe("このチャットの会話を引き継ぐか（既定: child は true、sibling・root は false）"),
       provider: z.enum(PROVIDER_IDS).optional().describe("動かす AI（利用者が「Codex で」「Copilot の子チャットで」などと頼んだときだけ。省くとこのチャットと同じ AI。違う AI には会話を引き継げない）"),
       project: projectRefInput("チャットを作る"),

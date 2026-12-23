@@ -1,7 +1,7 @@
 // 新しいワークツリーのブランチの元を、作業場所から決める・コミットの番号に直す
 import { existsSync } from "node:fs";
 import { z } from "zod";
-import { localRef, parseWorktreeBase, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
+import { baseRefName, localRef, parseWorktreeBase, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
 import { currentBranch, headSha } from "./reads";
@@ -34,15 +34,30 @@ export async function resolveBase(repo: string, base: WorktreeStart): Promise<Re
   return { sha, ref: base.kind === "branch" ? base.ref : null };
 }
 
-/** 元に選べるもの（最後のコミットが新しい順。リモートの HEAD は、指す先のブランチが別に並ぶので外す）。画面が開くたびに読むので、追いかける先との差・退避は読まない */
-export async function readBaseChoices(repo: string, fromDir: string): Promise<WorktreeBaseChoices> {
-  const [lines, initial] = await Promise.all([
-    git(repo).lines(["for-each-ref", "--sort=-committerdate", "--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes"]),
-    defaultBaseOf(repo, fromDir),
-  ]);
-  const refs = lines.flatMap((line) => {
+/** 手元とリモートのブランチの完全な名前（最後のコミットが新しい順。リモートの HEAD は、指す先のブランチが別に並ぶので外す） */
+async function baseRefs(repo: string): Promise<string[]> {
+  const lines = await git(repo).lines(["for-each-ref", "--sort=-committerdate", "--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes"]);
+  return lines.flatMap((line) => {
     const [ref = "", symref = ""] = line.split("\0");
     return symref !== "" && ref.endsWith("/HEAD") ? [] : [ref];
   });
+}
+
+/** 元に選べるもの。画面が開くたびに読むので、追いかける先との差・退避は読まない */
+export async function readBaseChoices(repo: string, fromDir: string): Promise<WorktreeBaseChoices> {
+  const [refs, initial] = await Promise.all([baseRefs(repo), defaultBaseOf(repo, fromDir)]);
   return { refs, initial };
+}
+
+/** 名前が見つからないときに並べるブランチの数（多いリポジトリで、AI への返事を埋めない） */
+const NAMES_MAX = 20;
+
+/** AI が書いた名前（「main」「origin/main」）の元のブランチ。手元・リモートの順に探し、なければ選べる名前を並べて断る（近い名前で代わりにしない） */
+export async function findBaseByName(repo: string, name: string): Promise<WorktreeStart> {
+  const refs = await baseRefs(repo);
+  const ref = [localRef(name), `refs/remotes/${name}`].find((r) => refs.includes(r));
+  if (ref !== undefined) return { kind: "branch", ref };
+  const rest = refs.length - NAMES_MAX;
+  const names = refs.slice(0, NAMES_MAX).map(baseRefName).join("、") + (rest > 0 ? `、ほか ${rest} 件` : "");
+  throw new Invalid(`元のブランチ「${name}」が見つかりません。選べるブランチ（新しい順）: ${names || "（ありません）"}`);
 }

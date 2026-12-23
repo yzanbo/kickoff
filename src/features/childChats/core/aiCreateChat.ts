@@ -1,7 +1,7 @@
 // チャットの AI がチャットを作る（kickoff_chat の create_chat の中身。プロバイダーに依らない）。
 // 作る場所は relation で選ぶ: 自分の子（child）・自分の親の子（sibling）・親のないチャット（root）。どれも、このチャットと同じプロジェクト。
 // 共通のチャットだけは project でほかのプロジェクトに親のないチャットを作れる（ほかのプロジェクトへの書き込み。効く設定は @shared/chat/aiWritePolicy）。
-// worktree_branch を渡すと、新しいブランチのワークツリーを、作る側のチャットの作業場所のいまのコミットから作り、そこを作業場所にする。
+// worktree_branch を渡すと、新しいブランチのワークツリーを、base_branch（省けば作る側のチャットの作業場所のブランチ）から作り、そこを作業場所にする（aiChatWorktree.ts）。
 // 作って最初の依頼を送るだけで、作ったチャットの答えは待たない（答えは利用者がそのチャットで見て、要れば「親チャットに渡す」で渡す）
 import {
   AI_CREATE_CHAT_TOOL,
@@ -20,10 +20,9 @@ import { COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
-import { approveAiWrite, assertAiWriteAllowed, depthOf, projectForTool, type ChatStoreDeps, workdirOf } from "@/features/chat/core";
-import { changedCount, isGitWorkTree } from "@/foundation/core/workplace/reads";
+import { approveAiWrite, assertAiWriteAllowed, depthOf, projectForTool, type ChatStoreDeps } from "@/features/chat/core";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
-import { newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
+import { chatWorktreeText, madeWorktreeLines, makeChatWorktree, planChatWorktree, type MadeChatWorktree } from "./aiChatWorktree";
 import type { ChildChatInput } from "./children";
 
 /** 作ったチャットと、作る側の会話を引き継いだか（写し終えた・いま写している） */
@@ -42,7 +41,7 @@ export interface AiCreateChatRequest {
   group: string | null;
   /** 新しく作るワークツリーのブランチ（なければ null） */
   worktree_branch: string | null;
-  /** 作業場所の説明（「このチャットと同じ作業場所（本体）」「新しいワークツリー feat/a」など） */
+  /** 作業場所の説明（「このチャットと同じ作業場所（本体）」「新しいワークツリー（ブランチ feat/a。元: main）」など） */
   workplace: string;
   /** 動かす AI（このチャットと違う AI を頼まれたときだけ。同じなら null） */
   provider: ProviderId | null;
@@ -57,6 +56,8 @@ interface AiCreateChatInput {
   title?: string;
   group_id?: number;
   worktree_branch?: string;
+  /** そのブランチの元（名前。省けばこのチャットの作業場所のブランチ） */
+  base_branch?: string;
   inherit?: boolean;
   /** 動かす AI（利用者が頼んだときだけ。省けばこのチャットと同じ AI。違う AI には会話を引き継げない） */
   provider?: ProviderId;
@@ -88,13 +89,6 @@ export interface AiCreateChatDeps {
   chainOf: (chatId: number) => WorkChain | null;
 }
 
-/** 新しいワークツリーを作れるか確かめる（承認を聞く前。Git でない・名前に使えない・同じ名前があれば理由の文で throw） */
-async function assertNewWorktree(project: Project, branch: string) {
-  if (!(await isGitWorkTree(project.repo_path).catch(() => false))) throw new Error("このプロジェクトは Git で管理していないので、ワークツリーを作れません");
-  const problem = await newWorktreeProblem(project.repo_path, branch);
-  if (problem) throw new Error(problem);
-}
-
 /** 承認カードの見出しと説明（どこに何を作るか・名前・作業場所・引き継ぐか。「常に許可」の文は approveAiWrite が足す） */
 export function createChatApprovalText(request: AiCreateChatRequest): { title: string; description: string } {
   const label = AI_CHAT_RELATION_LABELS[request.relation];
@@ -105,21 +99,6 @@ export function createChatApprovalText(request: AiCreateChatRequest): { title: s
     title: request.title ? `${where}${label}「${request.title}」を作ろうとしています` : `${where}${label}を作ろうとしています`,
     description: `作業場所は${request.workplace}です。${ai}${place}${request.inherit ? "このチャットの会話を引き継いで" : "会話を引き継がずに"}、下の依頼を送ります。`,
   };
-}
-
-/** 作ったワークツリー（作業するフォルダ・元のコミット（まだコミットのないリポジトリなら null）・作る側のまだコミットしていない変更の数） */
-interface MadeWorktree {
-  path: string;
-  base: string | null;
-  uncommitted: number;
-}
-
-/** 作る側のチャットの作業場所のいまのコミットから、新しいブランチのワークツリーを作る（画面の「ワークツリーを作る」と同じ手順。ポートの範囲・組の名前・.env の写しも） */
-async function makeWorktree(deps: AiCreateChatDeps, project: Project, from: Chat, branch: string): Promise<MadeWorktree> {
-  const cwd = workdirOf(from, project);
-  const uncommitted = await changedCount(cwd).catch(() => 0);
-  const { folder, base } = await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: null, fromDir: cwd });
-  return { path: folder, base: base?.sha ?? null, uncommitted };
 }
 
 /**
@@ -180,12 +159,14 @@ export function createAiCreateChatTools(deps: AiCreateChatDeps, chatId: number):
         group = { id: found.id, name: found.name };
       }
       const branch = input.worktree_branch?.trim() || null;
-      if (branch) await assertNewWorktree(project, branch);
+      const baseName = input.base_branch?.trim() || null;
+      if (baseName !== null && branch === null) throw new Error("base_branch は、新しいワークツリーの元のブランチです。worktree_branch と一緒に渡してください");
+      const worktree = branch === null ? null : await planChatWorktree(project, self, branch, baseName);
       // 違う AI には会話を写せない（会話の記録は AI ごと）ので、引き継がない
       const otherAi = input.provider !== undefined && input.provider !== self.provider ? input.provider : null;
       const inherit = (input.inherit ?? relation === "child") && !otherAi;
-      const workplace = branch
-        ? `新しいワークツリー（ブランチ ${branch}。このチャットの作業場所のいまのコミットから作る）`
+      const workplace = worktree
+        ? chatWorktreeText(worktree)
         : relation === "root"
           ? rootWorkplace(place)
           : `このチャットと同じ作業場所（${place === "common" ? COMMON_WORKDIR_LABEL : self.worktree_path ? `ワークツリー ${self.branch ?? self.worktree_path}` : "本体"}）`;
@@ -194,12 +175,12 @@ export function createAiCreateChatTools(deps: AiCreateChatDeps, chatId: number):
       // 聞いている間に消えていないか確かめ直す
       const from = requireSelf();
       if (parentChatId !== null && !store.chats.get(parentChatId)) throw new Error("作る先の親チャットが見つかりません（消された可能性があります）");
-      let made: MadeWorktree | null = null;
-      if (branch) {
+      let made: MadeChatWorktree | null = null;
+      if (worktree) {
         try {
-          made = await makeWorktree(deps, project, from, branch);
+          made = await makeChatWorktree(deps.workplace, project, from, worktree);
         } catch (e) {
-          throw new Error(`ワークツリー（${branch}）を作れませんでした: ${errorMessage(e)}`);
+          throw new Error(`ワークツリー（${worktree.branch}）を作れませんでした: ${errorMessage(e)}`);
         }
       }
       const worktreePath = made ? made.path : relation === "root" ? null : from.worktree_path;
@@ -217,7 +198,7 @@ export function createAiCreateChatTools(deps: AiCreateChatDeps, chatId: number):
         ...(otherAi ? { provider: otherAi } : {}),
       });
       createdThisTurn++;
-      return resultText(chat, relation, inherit ? (inherited ? "inherited" : "failed") : "fresh", made && branch ? { ...made, branch } : null, place);
+      return resultText(chat, relation, inherit ? (inherited ? "inherited" : "failed") : "fresh", made, place);
     },
   };
 }
@@ -257,7 +238,7 @@ const INHERIT_TEXT = {
 } as const;
 
 /** 作ったことを AI に伝える文（どこに作ったか・ワークツリー・引き継いだか・答えは返らないこと・同じ依頼で作り直さないことも） */
-function resultText(chat: Chat, relation: AiChatRelation, inherit: keyof typeof INHERIT_TEXT, worktree: (MadeWorktree & { branch: string }) | null, place: RootPlace): string {
+function resultText(chat: Chat, relation: AiChatRelation, inherit: keyof typeof INHERIT_TEXT, worktree: MadeChatWorktree | null, place: RootPlace): string {
   const name = chat.title.trim() || "（名前は依頼の文から付きます）";
   const opens = "利用者が、このチャットの発言の下のチップから開きます";
   const root =
@@ -269,15 +250,7 @@ function resultText(chat: Chat, relation: AiChatRelation, inherit: keyof typeof 
   const where = { child: "", sibling: "（このチャットと同じ親の子）", root }[relation];
   return [
     `${AI_CHAT_RELATION_LABELS[relation]}「${name}」${where}を作り、依頼を送りました${createdChatMark(chat.id)}。`,
-    ...(worktree
-      ? [
-          `作業場所は新しいワークツリーです（ブランチ ${worktree.branch}・フォルダ ${worktree.path}${worktree.base ? `。このチャットの作業場所のいまのコミット ${worktree.base.slice(0, 7)} から作りました` : ""}）。`,
-          worktree.uncommitted > 0
-            ? `このチャットのまだコミットしていない変更（${worktree.uncommitted} ファイル）は、新しいワークツリーに入っていません（要るなら、先にコミットしてから作ってください）。`
-            : "このチャットのまだコミットしていない変更は、新しいワークツリーに入りません（いまはありません）。",
-          "本体への取り込み（マージ）は別に行います。ワークツリーは自分の判断で消さないでください（消すのは利用者に頼まれたときだけ。finish_worktree で）。",
-        ]
-      : []),
+    ...(worktree ? madeWorktreeLines(worktree) : []),
     INHERIT_TEXT[inherit],
     "作ったチャットの答えはこのツールには返りません。利用者がそのチャットを開いて見ます。答えを待たずに、いまの作業を続けてください。同じ依頼で何度も作らないでください。",
   ].join("\n");

@@ -12,7 +12,7 @@ import { planUserWorkplaceMove, runningTerminals, type WorkplaceUserMoveDeps } f
 /** AI が予約した移動（移す先・持っていくか・画面に出す呼び名・続きの指示） */
 export interface WorkplaceMovePlan {
   body: WorkplaceMoveBody;
-  /** 移す先の呼び名（「本体」「ワークツリー（feat/x）」「新しいワークツリー（feat/x）」） */
+  /** 移す先の呼び名（「本体」「ワークツリー（feat/x）」「新しいワークツリー（feat/x、元: main）」） */
   label: string;
   /** 移したあとに送る続きの指示（なければ移すだけ） */
   continuation: string | null;
@@ -29,13 +29,14 @@ export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "termi
 
 /** 予約する（前の予約は置き換える。置き換えたなら true。済んだら・取り消したら作業中の様子からも消える） */
 export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: WorkplaceMovePlan): boolean {
+  const { carry, new_worktree_branch: branch, new_worktree_base: base } = plan.body;
   const task: TurnEndTask = {
     kind: "move_workplace",
     order: 20,
     label: plan.label,
     when: "completed",
     pauseQueue: false,
-    shown: { label: plan.label, carry: Boolean(plan.body.carry), continuation: plan.continuation !== null },
+    shown: { label: plan.label, new_branch: branch ?? null, base_ref: base?.kind === "branch" ? base.ref : null, carry: Boolean(carry), continuation: plan.continuation !== null },
     run: ({ done, current, commit }) => runReservedMove(deps, chatId, plan, { afterFinish: done.includes("finish_worktree"), current, commit }),
     skipped: () => notMovedNotice(plan),
     cancelled: () => cancelledNote(plan),

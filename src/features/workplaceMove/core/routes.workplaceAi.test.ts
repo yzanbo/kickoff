@@ -17,7 +17,7 @@ test("予約は作業中の様子に出し、作業が終わったら新しい�
   const { tools, release } = await busyTurn(ctx, chatId);
   const answer = await tools.move({ to: "new_worktree", branch: "feat/ai", continuation: "feat/ai で a.txt を直す" }, allow);
   assert.match(answer, /予約しました。この作業が最後まで終わったら、Kickoff がこのチャットを新しいワークツリー（feat\/ai）へ移し、続きの指示を送ります/);
-  assert.deepEqual((await liveOf(ctx, chatId)).workplace_move, { label: "新しいワークツリー（feat/ai）", carry: false, continuation: true });
+  assert.deepEqual((await liveOf(ctx, chatId)).workplace_move, { label: "新しいワークツリー（feat/ai）", new_branch: "feat/ai", base_ref: null, carry: false, continuation: true });
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "利用者の次の指示", when: "later" } });
   release();
   await until(async () => (await continuations(ctx, chatId)).length === 1 && !(await isBusy(ctx, chatId)) && (await chatOf(ctx, chatId)).status === "completed" && provider.prompts.at(-1) === "利用者の次の指示");
