@@ -95,6 +95,7 @@
   /* チップ（押して付け替える）。「人の判断が要る」は人の答えを待つ色 */
   .task-finding-chip {
     flex: none;
+    border: none;
     font-size: var(--fs-11);
     --tag-color: var(--muted);
   }
