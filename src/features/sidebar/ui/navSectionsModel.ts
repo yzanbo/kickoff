@@ -1,6 +1,7 @@
 // サイドバーのプロジェクトの見出しと中身の木（純粋）。描く部品（ProjectList・WorkspaceDots）と、キーで行を移る並び（サイドバーの枠の pageIds）が
 // 同じ木を読む（別々に作ると、閉じたグループの中の行へキーで移ってしまう）
 import { slotLabel, splitByGroup, type GroupSlot, type ProjectGroupLayout } from "@shared/projects/groups";
+import type { GroupFilterId } from "@/features/projects/ui";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { foldRule, type FoldRule } from "@/foundation/ui/hooks/foldRule";
@@ -14,6 +15,14 @@ export interface NavSection {
   projects: Project[];
 }
 
+/** 出す見出しを絞る条件 */
+interface SectionFilter {
+  /** 中身のないグループの見出しを出さない（検索の間） */
+  hideEmpty: boolean;
+  /** 絞り込みで選んだグループ（null は No Project Group。選んでいないグループの見出しは出さない。空なら絞らない） */
+  selected: readonly GroupFilterId[];
+}
+
 /** 上から描く順（共通 → 見出しごと → アーカイブしたもの） */
 export interface NavSections {
   common: Project[];
@@ -22,21 +31,21 @@ export interface NavSections {
 }
 
 /**
- * 出している並び ordered を見出しごとに分ける（順は変えない）。hideEmpty（検索・絞り込みの間）なら、中身のないグループの見出しを出さない。
+ * 出している並び ordered を見出しごとに分ける（順は変えない）。中身のないグループの見出しを出すかは filter で決める。
  * グループが 1 つもなければ、固定したものがあるときだけ「固定」と「プロジェクト」に分ける
  */
-export function navSections(ordered: readonly Project[], isArchived: (id: number) => boolean, layout: ProjectGroupLayout, hideEmpty: boolean): NavSections {
+export function navSections(ordered: readonly Project[], isArchived: (id: number) => boolean, layout: ProjectGroupLayout, filter: SectionFilter): NavSections {
   const shown = ordered.filter((p) => !isCommonProject(p) && !isArchived(p.id));
   return {
     common: ordered.filter(isCommonProject),
-    sections: layout.groups.length > 0 ? groupSections(shown, layout, hideEmpty) : pinSections(shown),
+    sections: layout.groups.length > 0 ? groupSections(shown, layout, filter) : pinSections(shown),
     archived: ordered.filter((p) => isArchived(p.id)),
   };
 }
 
-const groupSections = (shown: readonly Project[], layout: ProjectGroupLayout, hideEmpty: boolean): NavSection[] =>
+const groupSections = (shown: readonly Project[], layout: ProjectGroupLayout, { hideEmpty, selected }: SectionFilter): NavSection[] =>
   splitByGroup(shown, layout)
-    .filter((s) => !hideEmpty || s.projects.length > 0)
+    .filter((s) => s.projects.length > 0 || (!hideEmpty && (selected.length === 0 || selected.includes(s.slot?.id ?? null))))
     .map(({ slot, projects }) => ({ head: { kind: "group", slot }, projects }));
 
 function pinSections(shown: Project[]): NavSection[] {

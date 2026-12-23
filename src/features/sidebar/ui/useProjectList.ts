@@ -9,7 +9,7 @@ import { VIEW_SETTINGS } from "./viewSettings";
 import { filtersByWaiting, type NavView } from "./navLayoutModel";
 
 /**
- * サイドバーに出すプロジェクトの並び（タグ・要対応だけ × プロジェクト別・縦並びの全体の検索・しまったものを出すかで絞った並び）と、
+ * サイドバーに出すプロジェクトの並び（グループ・要対応だけ × プロジェクト別・縦並びの全体の検索・しまったものを出すかで絞った並び）と、
  * その元が届いたか。選んでいるプロジェクトは、この並びから決める（useShownProject）
  */
 export function useProjectList(chats: Record<number, Chat[]>) {
@@ -18,9 +18,9 @@ export function useProjectList(chats: Record<number, Chat[]>) {
   const [layout] = useSetting(VIEW_SETTINGS.layout);
   // しまった（アーカイブした）プロジェクトは、下の行の切り替えで出したときだけ、いちばん下に並べる（並べ替えはできない）
   const [showArchived, setShowArchived] = useSetting(VIEW_SETTINGS.showArchivedProjects);
-  // サイドバーでの並び順（上に固定したもの → ドラッグで並べ替えた順 / 最近動いた順）と、タグでの絞り込み（見出しの「タグ」。
+  // サイドバーでの並び順（上に固定したもの → ドラッグで並べ替えた順 / 最近動いた順）と、グループでの絞り込み（見出しの「グループ」。
   // 合わないプロジェクトは、固定・しまったものも含めて出さない）
-  const { visible, archived, tagFilter, loaded: visibleLoaded } = useVisibleProjects();
+  const { visible, archived, groupFilter, loaded: visibleLoaded } = useVisibleProjects();
   // 要対応だけを出すときは、要対応のチャットか、送る前の新しいチャット（下書き）があるプロジェクトだけを並べる（チャットの一覧も開いて見せる）
   const [waitingOnly, setWaitingOnly] = useSetting(VIEW_SETTINGS.waitingOn);
   // オンのときの出し方 × 並べ方。プロジェクトとチャットを絞るのは「要対応だけ × プロジェクト別」のときだけ
@@ -29,7 +29,7 @@ export function useProjectList(chats: Record<number, Chat[]>) {
   const view: NavView = { layout, waitingOn: waitingOnly, waitingScope, waitingOrder };
   const filterByWaiting = filtersByWaiting(view);
   const drafts = useAllDrafts();
-  // 要対応の数（タグで絞り込んでいれば、出しているプロジェクトの分だけ。しまったプロジェクトは数えない。子チャットも数える）
+  // 要対応の数（グループで絞り込んでいれば、出しているプロジェクトの分だけ。しまったプロジェクトは数えない。子チャットも数える）
   const counted = useChatsWithChildrenByProject();
   const waitingCount = visible.reduce((n, p) => n + waitingChats(counted[p.id] ?? [], pending).length, 0);
   const hasWaiting = (p: Project) => waitingChats(counted[p.id] ?? [], pending).length > 0 || drafts.some((d) => d.projectId === p.id);
@@ -57,7 +57,7 @@ export function useProjectList(chats: Record<number, Chat[]>) {
     ordered,
     archived,
     isArchived,
-    tagFilter,
+    groupFilter,
     loaded,
     waitingCount,
     waitingOnly,

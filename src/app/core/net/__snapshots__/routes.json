@@ -1040,6 +1040,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/project-groups/legacy-order",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects",
     "device": "none"
   },

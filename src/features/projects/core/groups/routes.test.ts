@@ -114,3 +114,25 @@ test("新しいプロジェクト・取り込み: グループに入れて作る
   assert.equal((await api("POST /api/projects", { body: { name: "X", parent_dir: parent, folder_name: "x", group_id: 999 } })).status, 404);
   assert.equal(fs.existsSync(path.join(parent, "x")), false);
 });
+
+test("タグの並び順の引き継ぎ: 移行のあとの 1 回だけ当てて知らせ、受け取ったあと・利用者が並べたあとは何もしない", async () => {
+  const { api, store, group, events } = setupGroups();
+  const ids = [await group("仕事"), await group("個人"), await group("趣味")];
+  const pending = (on: number) => store.db.prepare("UPDATE project_group_layout SET tag_order_pending = ?").run(on);
+  const send = (order: number[]) => api("POST /api/project-groups/legacy-order", { body: { order } });
+  const names = async () => (await api("GET /api/project-groups")).body.groups.map((g) => g.name);
+  events.length = 0;
+  // タグのなかった DB では待っていない
+  assert.equal((await send([ids[2], ids[0], ids[1]])).status, 204);
+  assert.deepEqual([await names(), events], [["仕事", "個人", "趣味"], []]);
+  pending(1);
+  await send([ids[2], 999, ids[0]]);
+  assert.deepEqual([await names(), events.map((e) => e.type)], [["趣味", "仕事", "個人"], ["project_groups"]]);
+  await send(ids);
+  assert.deepEqual(await names(), ["趣味", "仕事", "個人"]);
+  // 先に利用者が並べたら、あとから届いた順は使わない
+  pending(1);
+  await api("PUT /api/project-groups/order", { body: { order: [ids[1], null, ids[0], ids[2]] } });
+  await send(ids);
+  assert.deepEqual(await names(), ["個人", "仕事", "趣味"]);
+});

@@ -6,7 +6,7 @@ import { NO_FRAME, projectFold, sidebarFrame } from "./sidebarFrameModel";
 import { BASE_ROW_DATA, pageTableOf, standardSidebarView } from "./testing";
 
 const view = (patch: Partial<NavView> = {}): NavView => ({ layout: "stack", waitingOn: false, waitingScope: "top", waitingOrder: "project", ...patch });
-const facts = (patch: Partial<NavFacts> = {}): NavFacts => ({ userProjects: true, tagActive: false, visibleUser: true, orderedUser: true, shownCount: 3, archivedCount: 1, searchKeyword: "", ...patch });
+const facts = (patch: Partial<NavFacts> = {}): NavFacts => ({ userProjects: true, groupActive: false, visibleUser: true, orderedUser: true, shownCount: 3, archivedCount: 1, searchKeyword: "", ...patch });
 const projects = (v: Partial<NavView> = {}, f: Partial<NavFacts> = {}) => {
   const shape = navLayout(view(v), facts(f));
   assert.equal(shape.kind, "projects");
@@ -48,26 +48,26 @@ test("共通だけ: 要対応の出し方・並べ方・プロジェクトの並
   assert.deepEqual(sidebarFrame({ kind: "commonOnly" }, "slide", { shown: [], common: null, table: null }).pageIds, []);
 });
 
-test("要対応だけ × 状態順: プロジェクトの一覧の代わりに要対応だけ（タグに合うものがなければ知らせだけ）", () => {
+test("要対応だけ × 状態順: プロジェクトの一覧の代わりに要対応だけ（グループに合うものがなければ知らせだけ）", () => {
   const only = { waitingOn: true, waitingScope: "only", waitingOrder: "status" } as const;
   for (const layout of LAYOUTS) {
     const shape = navLayout(view({ layout, ...only }), facts());
-    assert.deepEqual(shape, { kind: "inbox", tagEmpty: false });
+    assert.deepEqual(shape, { kind: "inbox", groupEmpty: false });
     assert.deepEqual(sidebarFrame(shape, layout, { shown: [1, 2], common: 1, table: 2 }), { ...NO_FRAME, layout, inbox: "list" });
   }
-  const tagEmpty = navLayout(view(only), facts({ tagActive: true, visibleUser: false, orderedUser: false }));
-  assert.deepEqual(tagEmpty, { kind: "inbox", tagEmpty: true });
-  assert.equal(sidebarFrame(tagEmpty, "stack", { shown: [], common: 1, table: null }).inbox, null);
+  const groupEmpty = navLayout(view(only), facts({ groupActive: true, visibleUser: false, orderedUser: false }));
+  assert.deepEqual(groupEmpty, { kind: "inbox", groupEmpty: true });
+  assert.equal(sidebarFrame(groupEmpty, "stack", { shown: [], common: 1, table: null }).inbox, null);
 });
 
-test("一覧の上の要対応: 「一覧の上に」のときだけ、並べ方のまま出す（タグに合うものがなければ出さない）", () => {
+test("一覧の上の要対応: 「一覧の上に」のときだけ、並べ方のまま出す（グループに合うものがなければ出さない）", () => {
   assert.equal(projects({ waitingOn: true, waitingScope: "top", waitingOrder: "status" }).topInbox, "status");
   assert.equal(projects({ waitingOn: true, waitingScope: "top", waitingOrder: "project" }).topInbox, "project");
   assert.equal(projects({ waitingOn: false, waitingScope: "top" }).topInbox, null);
   assert.equal(projects({ waitingOn: true, waitingScope: "project" }).topInbox, null);
-  assert.equal(projects({ waitingOn: true, waitingScope: "top" }, { tagActive: true, visibleUser: false, orderedUser: false }).topInbox, null);
-  // タグで絞っても、合うものがあれば出す（共通は数えない: 利用者のプロジェクトが visible か ordered にあるか）
-  assert.equal(projects({ waitingOn: true, waitingScope: "top" }, { tagActive: true, visibleUser: false, orderedUser: true }).topInbox, "project");
+  assert.equal(projects({ waitingOn: true, waitingScope: "top" }, { groupActive: true, visibleUser: false, orderedUser: false }).topInbox, null);
+  // グループで絞っても、合うものがあれば出す（共通は数えない: 利用者のプロジェクトが visible か ordered にあるか）
+  assert.equal(projects({ waitingOn: true, waitingScope: "top" }, { groupActive: true, visibleUser: false, orderedUser: true }).topInbox, "project");
 });
 
 test("しまったプロジェクトの見出しは縦並びだけで、要対応でプロジェクトを絞っている間は隠す", () => {
@@ -78,11 +78,11 @@ test("しまったプロジェクトの見出しは縦並びだけで、要対�
   assert.equal(projects({ layout: "stack", waitingOn: true, waitingScope: "top" }).archivedHead, true);
 });
 
-test("知らせ: タグに合うプロジェクトがないことを要対応より先に、要対応でプロジェクトを絞って 0 件なら要対応がないこと", () => {
+test("知らせ: グループに合うプロジェクトがないことを要対応より先に、要対応でプロジェクトを絞って 0 件なら要対応がないこと", () => {
   const byWaiting = { waitingOn: true, waitingScope: "only", waitingOrder: "project" } as const;
   assert.equal(projects(byWaiting, { shownCount: 0 }).notice, "waiting");
   assert.equal(projects(byWaiting, { shownCount: 2 }).notice, null);
-  assert.equal(projects(byWaiting, { shownCount: 0, tagActive: true, visibleUser: false, orderedUser: false }).notice, "tag");
+  assert.equal(projects(byWaiting, { shownCount: 0, groupActive: true, visibleUser: false, orderedUser: false }).notice, "group");
   assert.equal(projects({}, { shownCount: 0 }).notice, null);
   // 全体の検索に合うものがない知らせは縦並びだけ
   assert.equal(projects({ layout: "stack" }, { searchKeyword: "x", shownCount: 0 }).searchEmpty, true);

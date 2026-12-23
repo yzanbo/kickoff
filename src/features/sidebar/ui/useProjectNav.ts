@@ -43,16 +43,16 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
   // 出し分け（ProjectNav・ProjectList が描き分ける形）と、サイドバーの枠（キーの操作が行の表と一緒に読む。描いた直後に置く）
   const shape = navLayout(list.view, {
     userProjects: hasUserProjects(projects),
-    tagActive: list.tagFilter.active,
+    groupActive: list.groupFilter.active,
     visibleUser: hasUserProjects(visible),
     orderedUser: hasUserProjects(ordered),
     shownCount: ordered.length,
     archivedCount: archived.length,
     searchKeyword: list.allSearch.keyword,
   });
-  // 見出しと中のプロジェクトの木（検索・絞り込みの間は、中身のないグループの見出しを出さない）。枠には、縦並びで閉じたグループの中を入れない
+  // 見出しと中のプロジェクトの木（検索の間は、中身のないグループの見出しを出さない。絞り込みの間は、選んだグループの見出しだけを出す）。枠には、縦並びで閉じたグループの中を入れない
   const forceOpen = shape.kind === "projects" && shape.forceOpen;
-  const sections = navSections(ordered, list.isArchived, groupLayout, forceOpen || list.tagFilter.active);
+  const sections = navSections(ordered, list.isArchived, groupLayout, { hideEmpty: forceOpen, selected: list.groupFilter.selected });
   const groupFolds = useGroupFolds(sections, forceOpen);
   const pages = layout === "stack" ? openPageIds(sections, groupFolds.isOpen) : ordered.map((p) => p.id);
   const frame = sidebarFrame(shape, layout, { shown: pages, common: visible.find(isCommonProject)?.id ?? null, table: current?.id ?? null });
@@ -105,7 +105,7 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     swipe,
     waitingOnly: list.waitingOnly,
     setWaitingOnly: list.setWaitingOnly,
-    tagFilter: list.tagFilter,
+    groupFilter: list.groupFilter,
     showArchived: list.showArchived,
     setShowArchived: list.setShowArchived,
     searchAll: list.searchAll,

@@ -121,12 +121,12 @@ test("activeChatGroups: 既読にするボタンは未読のピルだけを選�
   assert.equal(activeChatGroups(base).unreadOnly, false);
 });
 
-test("activeChatsEmptyText: 空の理由に近い文（打った言葉 → 状態を絞った → プロジェクトを選んだ → タグで絞った）", () => {
-  const empty = { query: "", allStatesShown: true, total: 0, selected: "all" as const, tagFiltered: false };
+test("activeChatsEmptyText: 空の理由に近い文（打った言葉 → 状態を絞った → プロジェクトを選んだ → グループで絞った）", () => {
+  const empty = { query: "", allStatesShown: true, total: 0, selected: "all" as const, groupFiltered: false };
   assert.equal(activeChatsEmptyText({ ...empty, query: " x " }), "見つかりません");
   assert.equal(activeChatsEmptyText({ ...empty, allStatesShown: false }), "選んだ状態のチャットはありません（上の行で状態を足せます）");
   // 状態を絞っていても、ほかのプロジェクトにはある（total > 0）なら、プロジェクトの文
   assert.equal(activeChatsEmptyText({ ...empty, allStatesShown: false, total: 2, selected: 1 }), "このプロジェクトに作業中・待ちのチャットはありません");
-  assert.equal(activeChatsEmptyText({ ...empty, tagFiltered: true }), "タグで絞り込んだプロジェクトに、作業中・待ちのチャットはありません");
+  assert.equal(activeChatsEmptyText({ ...empty, groupFiltered: true }), "グループで絞り込んだプロジェクトに、作業中・待ちのチャットはありません");
   assert.equal(activeChatsEmptyText(empty), "作業中・待ちのチャットはありません");
 });

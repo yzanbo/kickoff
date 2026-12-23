@@ -16,4 +16,6 @@ export const projectGroupContract = {
   "DELETE /api/project-groups/:groupId": empty<{ choices: Record<string, unknown> }>(),
   /** 見出しを order の順に並べ直す（null は No Project Group。ちょうど 1 つ要る） */
   "PUT /api/project-groups/order": route<{ order: (number | null)[] }, ProjectGroupLayout>(),
+  /** 画面が覚えていたタグの並び順を当てる（移行のあとに 1 回だけ効く。受け取ったあと・利用者が並べたあとは何もしない） */
+  "POST /api/project-groups/legacy-order": empty<{ order: number[] }>(),
 } as const satisfies Contract;

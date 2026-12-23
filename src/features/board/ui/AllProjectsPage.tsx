@@ -1,4 +1,4 @@
-import { Tag } from "lucide-react";
+import { Folders } from "lucide-react";
 import { hasUserProjects } from "@shared/projects/kinds";
 import { StatusCard } from "@/foundation/ui/kit/StatusCard";
 import { AllProjectsKanban } from "./KanbanBoard";
@@ -6,7 +6,7 @@ import { GitHubStatusCard, useGitHubStatus, useProviders } from "@/features/ai/u
 import { AllProjectsStateScopes } from "@/features/chatList/ui";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { HoistableHeader } from "@/foundation/ui/shell/WindowHeaderContent";
-import { ProjectSwitcher, tagLabel, useVisibleProjects, TagFilterNotice, NoProjectsWelcome } from "@/features/projects/ui";
+import { ProjectSwitcher, useVisibleProjects, GroupFilterNotice, NoProjectsWelcome } from "@/features/projects/ui";
 
 /**
  * 全プロジェクト: 全プロジェクトのチャットのカンバン（見出しはプロジェクトの画面と同じ形。名前から各プロジェクトへ切り替えられる）。
@@ -16,8 +16,8 @@ export function AllProjectsPage() {
   const providers = useProviders();
   const github = useGitHubStatus();
   const claude = providers.data?.find((p) => p.id === "claude");
-  // しまった（アーカイブした）プロジェクトは、全プロジェクトの画面に出さない。サイドバーの「タグ」で絞り込んでいれば、合うものだけ
-  const { active: all, visible: shown, archived, tagFilter } = useVisibleProjects();
+  // しまった（アーカイブした）プロジェクトは、全プロジェクトの画面に出さない。サイドバーの「グループ」で絞り込んでいれば、合うものだけ
+  const { active: all, visible: shown, archived, groupFilter } = useVisibleProjects();
   const notReady = (!providers.loading && !claude?.logged_in) || (!github.loading && !github.data?.logged_in);
 
   return (
@@ -27,7 +27,7 @@ export function AllProjectsPage() {
           <h1>
             <ProjectSwitcher />
           </h1>
-          <TagFilterNotice filter={tagFilter} />
+          <GroupFilterNotice filter={groupFilter} />
           <div className="project-stats">
             {/* 状態の数の組は「すべて」だけ（範囲はサイドバーに出ているプロジェクト。子チャットも数える） */}
             <AllProjectsStateScopes />
@@ -42,19 +42,19 @@ export function AllProjectsPage() {
           </div>
         </section>
       )}
-      {/* 共通はタグによらずいつも出るので、案内は利用者のプロジェクトで決める（共通だけのときもプロジェクトの始め方を出す） */}
+      {/* 共通は絞り込みによらずいつも出るので、案内は利用者のプロジェクトで決める（共通だけのときもプロジェクトの始め方を出す） */}
       {!hasUserProjects(shown) && hasUserProjects(all) ? (
-        // タグで絞り込んで、合うプロジェクトがないとき
+        // グループで絞り込んで、合うプロジェクトがないとき
         <EmptyState
-          icon={Tag}
+          icon={Folders}
           title="合うプロジェクトがありません"
           actions={
-            <button type="button" className="btn" onClick={tagFilter.clear}>
+            <button type="button" className="btn" onClick={groupFilter.clear}>
               絞り込みを外す
             </button>
           }
         >
-          タグ「{tagFilter.selected.map(tagLabel).join("、")}」が付いたプロジェクトはありません。
+          グループ「{groupFilter.names.join("、")}」に入っているプロジェクトはありません。
         </EmptyState>
       ) : !hasUserProjects(shown) ? (
         <NoProjectsWelcome archived={archived.length} />

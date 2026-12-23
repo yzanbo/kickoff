@@ -19,6 +19,8 @@ export function createProjectGroupStore(db: DatabaseSync) {
     get: (id: number): ProjectGroup | undefined => rows.get(id),
     byName: (name: string): ProjectGroup | undefined => rows.one("name = ?", [name]),
     layout: (): ProjectGroupLayout => ({ groups: rows.list(), ungrouped_position: ungroupedPosition() }),
+    /** 画面が覚えていたタグの並び順を、まだ受け取っていないか */
+    tagOrderPending: (): boolean => layoutRow.get(LAYOUT_ID)?.tag_order_pending ?? false,
     /** 作る（No Project Group を途中に置いていても、その後ろのいちばん最後） */
     create: (name: string): ProjectGroup => rows.insert({ name, position: Math.max(0, ungroupedPosition() ?? 0, ...rows.list().map((g) => g.position)) + 1 }),
     rename: (id: number, name: string): ProjectGroup => rows.update(id, { name }),

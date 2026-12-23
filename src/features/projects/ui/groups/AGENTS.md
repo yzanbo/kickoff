@@ -4,7 +4,7 @@
 
 ## 地図
 - 型と並びの計算 `@shared/projects/groups.ts`・取り決め `@shared/projects/groupContract.ts`
-- 画面: 一覧の店 `store.ts`（`useProjectGroups`）・プロジェクトのドラッグ `useProjectDrag`（行き先 `projectDropPlan`）・見出しの並べ替え `useSlotReorder`・名前のバッジ `ProjectGroupChip`・作る / 名前を変える / 消す `groupActions`（消す確かめの選択の拡張点 `deleteChoices`）・欄 `ProjectGroupField`・見出しの右クリック `../ProjectGroupMenu`
+- 画面: 一覧の店 `store.ts`（`useProjectGroups`）・プロジェクトのドラッグ `useProjectDrag`（行き先 `projectDropPlan`）・見出しの並べ替え `useSlotReorder`・名前のバッジ `ProjectGroupChip`・作る / 名前を変える / 消す `groupActions`（消す確かめの選択の拡張点 `deleteChoices`）・欄 `ProjectGroupField`・見出しの右クリック `../ProjectGroupMenu`・絞り込み `useProjectGroupFilter`（計算は `../groupFilterModel`。印 `GroupFilterNotice`）
 - コア: 表 `core/groups/schema.ts`・店 `store.ts`・手順 `service.ts`・ルート `routes.ts`
 
 ## 決まり
@@ -15,4 +15,5 @@
 - 消すのは手順 `deleteProjectGroup` だけ: 上の機能の処理（`ProjectsApi.addGroupRemoval`）→ 中のプロジェクトを外す → 消す、を 1 つのトランザクションで行う。ゴミ箱のプロジェクトは外部キーで外し、知らせない（知らせると一覧に現れる）。画面は、聞くことを読めなければ消さない。
 - 新しいグループの番号は No Project Group の位置も数えて決める。消しても、残りの番号は振り直さない。
 - プロジェクトのドラッグは画面ごとに作らず `useProjectDrag` を使う（行き先・線の場所・写しに添えるグループの名前がそろう）。前後を決める見出しの行には `data-drop-row` を付ける。
+- 前のタグの並び順と絞り込みは、メインのウィンドウが起動のたびに引き継ぐ（画面 `legacyTags.ts`・コア `core/groups/legacyTags.ts`。並び順は `tag_order_pending` のときだけ効く）。
 - 閉じたグループを開いて見せるのは、利用者が選んだときと開いている画面が変わったときだけ（選んでいるプロジェクトの変化に結び付けると、起動や一覧の読み込みでも開く）。

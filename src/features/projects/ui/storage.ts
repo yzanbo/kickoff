@@ -1,6 +1,7 @@
 // projects の画面の保存（キーは kickoff:projects:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { choice, defineSettings, family, flag, list, number, single, text } from "@/foundation/ui/storage";
+import { choice, defineSettings, family, flag, json, list, number, single, text } from "@/foundation/ui/storage";
 import { PANE_BUTTON_ACTIONS } from "@shared/foundation/paneButton";
+import { parseGroupFilter, type GroupFilterId } from "./groupFilterModel";
 import { TOOL_PANEL_POSITIONS } from "./toolPanelPositions";
 
 export const storage = defineSettings("projects", {
@@ -8,9 +9,10 @@ export const storage = defineSettings("projects", {
   currentProject: single(number(0), { ids: true }),
   /** プロジェクトの並び順（manual = 手動 / recent = 最近動いた順。初めは最近動いた順） */
   listOrder: choice(["manual", "recent"], "recent"),
-  /** プロジェクトのタグでの絞り込み（選んだタグ。"" はタグのないプロジェクト。空なら絞り込まない。サイドバー・全プロジェクトの画面・⌘⇧A で共通） */
+  /** プロジェクトのグループでの絞り込み（選んだグループの ID。null は No Project Group。空なら絞り込まない。サイドバー・全プロジェクトの画面・⌘⇧A で共通） */
+  groupFilter: single(json<GroupFilterId[]>(parseGroupFilter, [], (v) => v.length === 0), { ids: true }),
+  /** タグでの絞り込みと、タグの並び順（グループへ引き継ぐために読むだけ。groups/legacyTags.ts） */
   tagFilter: list(),
-  // サイドバーのタグの行の並び（ドラッグで並べた順のタグの名前。並べていないタグは後ろに名前順。メニューのタグも同じ順）
   tagOrder: list(),
   /** 画面の見出しのプロジェクトの切り替えに、名前の前のアイコン（印）を出すか（切り替えの右クリックの「アイコンを表示」。全プロジェクトで共通） */
   switcherIcon: flag(true),

@@ -15,21 +15,26 @@ const isArchived = (id: number) => id === old.id;
 /** 見出しのキーと中の ID だけにする */
 const shape = (nav: NavSections) => nav.sections.map((s) => [s.head === null ? null : s.head.kind === "group" ? groupFoldKey(s.head.slot) : s.head.kind, s.projects.map((p) => p.id)]);
 
+/** 見出しを絞らない */
+const ALL = { hideEmpty: false, selected: [] };
+
 test("navSections: 共通とアーカイブしたものを外して、グループの見出しごとに分ける（空のグループも出す）", () => {
-  const nav = navSections([common, a, b, c, old], isArchived, layout, false);
+  const nav = navSections([common, a, b, c, old], isArchived, layout, ALL);
   assert.deepEqual(nav.common, [common]);
   assert.deepEqual(nav.archived, [old]);
   assert.deepEqual(shape(nav), [["g1", [11, 12]], ["g2", []], ["none", [31]]]);
 });
 
 test("navSections: 検索・絞り込みの間は、中身のない見出しを出さない", () => {
-  assert.deepEqual(shape(navSections([common, b], isArchived, layout, true)), [["g1", [12]]]);
+  assert.deepEqual(shape(navSections([common, b], isArchived, layout, { hideEmpty: true, selected: [] })), [["g1", [12]]]);
+  // 絞り込みの間は、選んだグループの見出しだけ（中身がなくても出す。落とす先になる）
+  assert.deepEqual(shape(navSections([common, b], isArchived, layout, { hideEmpty: false, selected: [1, null] })), [["g1", [12]], ["none", []]]);
 });
 
 test("navSections: グループが 1 つもなければ、固定したものがあるときだけ「固定」と「プロジェクト」に分ける", () => {
-  assert.deepEqual(shape(navSections([common, a, b, c], isArchived, EMPTY_GROUP_LAYOUT, false)), [["pinned", [11]], ["rest", [12, 31]]]);
-  assert.deepEqual(shape(navSections([a], isArchived, EMPTY_GROUP_LAYOUT, false)), [["pinned", [11]]]);
-  assert.deepEqual(shape(navSections([b, c], isArchived, EMPTY_GROUP_LAYOUT, false)), [[null, [12, 31]]]);
+  assert.deepEqual(shape(navSections([common, a, b, c], isArchived, EMPTY_GROUP_LAYOUT, ALL)), [["pinned", [11]], ["rest", [12, 31]]]);
+  assert.deepEqual(shape(navSections([a], isArchived, EMPTY_GROUP_LAYOUT, ALL)), [["pinned", [11]]]);
+  assert.deepEqual(shape(navSections([b, c], isArchived, EMPTY_GROUP_LAYOUT, ALL)), [[null, [12, 31]]]);
 });
 
 test("sectionFold: グループの見出しだけが閉じられ、No Project Group のキーは none", () => {
@@ -40,18 +45,18 @@ test("sectionFold: グループの見出しだけが閉じられ、No Project Gr
 });
 
 test("openPageIds: 閉じたグループの中を除き、描く順に並べる", () => {
-  const nav = navSections([common, a, b, c, old], isArchived, layout, false);
+  const nav = navSections([common, a, b, c, old], isArchived, layout, ALL);
   assert.deepEqual(openPageIds(nav, () => true), [1, 11, 12, 31, 8]);
   assert.deepEqual(openPageIds(nav, (s) => s.head?.kind !== "group" || s.head.slot?.id !== 1), [1, 31, 8]);
 });
 
 test("dotBreaks: グループの境に線を引き、固定の後ろには引かない（空のグループは飛ばす）", () => {
-  assert.deepEqual([...dotBreaks(navSections([common, a, b, c, old], isArchived, layout, false))], [[11, "PG1"], [31, "No Project Group"], [8, "アーカイブしたプロジェクト"]]);
+  assert.deepEqual([...dotBreaks(navSections([common, a, b, c, old], isArchived, layout, ALL))], [[11, "PG1"], [31, "No Project Group"], [8, "アーカイブしたプロジェクト"]]);
   // 列の先頭には引かない
-  assert.deepEqual([...dotBreaks(navSections([a, b, c], isArchived, layout, false))], [[31, "No Project Group"]]);
+  assert.deepEqual([...dotBreaks(navSections([a, b, c], isArchived, layout, ALL))], [[31, "No Project Group"]]);
 });
 
 test("dotBreaks: グループが 1 つもなければ、固定したものの後ろだけに引く", () => {
-  assert.deepEqual([...dotBreaks(navSections([common, a, b, c, old], isArchived, EMPTY_GROUP_LAYOUT, false))], [[12, null]]);
-  assert.deepEqual([...dotBreaks(navSections([common, b, c, old], isArchived, EMPTY_GROUP_LAYOUT, false))], []);
+  assert.deepEqual([...dotBreaks(navSections([common, a, b, c, old], isArchived, EMPTY_GROUP_LAYOUT, ALL))], [[12, null]]);
+  assert.deepEqual([...dotBreaks(navSections([common, b, c, old], isArchived, EMPTY_GROUP_LAYOUT, ALL))], []);
 });
