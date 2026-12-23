@@ -10,7 +10,7 @@ import { ownerOf, type GitHubTarget } from "./target";
 /** 連携先を gh に渡す引数（github.com でなければ「ホスト/持ち主/名前」。決まっていなければ、gh がフォルダの remote から決める。純粋な関数） */
 export const repoArgs = (target: GitHubTarget | null) => (target ? ["--repo", isDefaultGitHubHost(target.host) ? target.repo : `${target.host}/${target.repo}`] : []);
 
-/** ブランチを gh に渡す形（連携先が fork の元なら「持ち主:ブランチ」。手元のブランチは origin にあるため） */
+/** ブランチを gh に渡す形（連携先が fork の元なら「持ち主:ブランチ」。手元のブランチは自分の fork にあるため） */
 const headRef = (branch: string, target: GitHubTarget | null) => (target && ownerOf(target.repo).toLowerCase() !== target.headOwner.toLowerCase() ? `${target.headOwner}:${branch}` : branch);
 
 /** 作業場所で gh を実行する（host = 連携先のホスト。失敗は、よくある理由なら分かる文の Invalid。ほかは gh の説明のまま） */

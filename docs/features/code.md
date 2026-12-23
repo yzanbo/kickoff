@@ -39,7 +39,7 @@
 | CODE-018 | ステージ・取り消し・元に戻す | git | T:routes.git |
 | CODE-019 | コミットを作る | git | M |
 | CODE-020 | 修正・プッシュ・同期つきのコミット | git | M |
-| CODE-021 | プル・プッシュ・フェッチ | git | M |
+| CODE-021 | プル・プッシュ・フェッチ（追いかけ先の名前が違えば、送り先を選んでからプッシュ） | git | T:routes.push,pushTarget,pushTargetModel,M |
 | CODE-022 | マージの衝突を解く | git | M |
 | CODE-023 | 変更の別ウィンドウで全部の差分を並べて見る | git | M |
 | CODE-024 | ツールパネル・別ウィンドウのファイルで開いて直す | files | M |
@@ -55,7 +55,7 @@
 | CODE-031 | 履歴のボタンの行から Git を操作 | git | M |
 | CODE-032 | 開いた・ウィンドウに戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチのチェックアウト | git | M |
-| CODE-034 | ブランチ・タグを作る | git | M |
+| CODE-034 | ブランチ・タグを作る（元のブランチは追いかけない） | git | T:routes.push,M |
 | CODE-035 | マージ・リベース | git | T:routes.gitBranches |
 | CODE-036 | 追跡・改名・削除 | git | M |
 | CODE-037 | 変更の退避・戻す・適用 | git | M |
@@ -68,8 +68,10 @@
 | CODE-044 | 同じ作業場所の作業中を知らせる | chat | M |
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
-| CODE-047 | ワークツリーを消す（裏で後片付け） | worktrees | T:routes.worktreeTrash,routes.worktreeCleanup,removalToasts,leftoverNotice,M |
+| CODE-047 | ワークツリーを消す（裏で後片付け） | worktrees | T:routes.worktreeTrash,routes.worktreeCleanup,branchRemove,branchTrash,removalToasts,leftoverNotice,M |
 | CODE-048 | チャットの作業場所を途中で変える（本体⇄ワークツリー。続けられない AI は新しい会話に。確認は省ける） | workplaceMove | T:routes.workplace,moveWorkplace,M |
+| CODE-059 | タスクに残ったワークツリー（チャットが離れた・フォルダだけ消えた）とブランチを、完了確認と取消に出して片付ける。はじめは「残す」。記録との違い・ほかのタスクでも使っていることを添え、見せたあとで変わったら消さずに出し直す | tasks | T:leftoversModel,scenarios/taskLeftovers,closingModel,closing/run,M |
+| CODE-060 | 片付けで、PR がマージ済みの GitHub 側のブランチも選んで消せる（GitHub 側だけに残ったものも）。はじめは外れていて、消せないときは理由を出す。取り込み済みのコミットは、失うものに数えない | tasks | T:remoteChecksModel,scenarios/taskRemoteBranches,remoteBranch,loss,M |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |

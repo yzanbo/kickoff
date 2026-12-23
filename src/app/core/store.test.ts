@@ -195,6 +195,7 @@ test("ワークツリーのチャット: 作業場所で探し、片付けると
   const otherWt = mkChat(store, other.id, "d", { worktree_path: wt });
   assert.deepEqual(store.chats.inWorktree(project.id, wt).map((r) => r.id), [inWt.id, inWt2.id]);
   assert.deepEqual(store.chats.inWorktree(project.id, "/tmp/none"), []);
+  assert.deepEqual(store.chats.worktreePlaces(), [{ projectId: project.id, path: wt }, { projectId: other.id, path: wt }]);
 
   const before = store.chats.get(inWt.id)!.active_at;
   events.length = 0;
@@ -257,6 +258,7 @@ test("索引: チャットの一覧（プロジェクトごと）・作業場所
   };
   assert.match(plansOf(() => store.chats.list({ projectId: project.id }))[0], /^SEARCH chats USING INDEX idx_chats_project \(project_id=\? AND archived_at=\?\)$/);
   assert.match(plansOf(() => store.chats.inWorktree(project.id, "/tmp/demo-worktrees/a"))[0], /^SEARCH chats USING INDEX idx_chats_worktree \(project_id=\? AND worktree_path=\?\)$/);
+  assert.match(plansOf(() => store.chats.worktreePlaces())[0], /^SCAN chats USING COVERING INDEX idx_chats_worktree$/);
   const recover = plansOf(() => store.chats.recoverInterrupted("x"));
   assert.match(recover[0], /SEARCH chats USING (COVERING )?INDEX idx_chats_running \(status=\?\)/);
   assert.match(recover[1], /SEARCH chats USING (COVERING )?INDEX idx_chats_awaiting_resume/);

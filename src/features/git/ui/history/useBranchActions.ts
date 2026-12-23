@@ -39,6 +39,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     busyWarning,
     filesWarning: () => [...busyWarning(), ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : [])],
     mergePreview: (branch) => gitApi("GET /api/projects/:projectId/git/merge-preview", workdirInput(target, { branch })),
+    pushTarget: (branch) => gitApi("GET /api/projects/:projectId/git/push-target", workdirInput(target, { branch })),
     forcePushPreview: (branch, amend) => gitApi("GET /api/projects/:projectId/git/force-push-preview", workdirInput(target, { branch, amend })),
     resetPreview: (to) => gitApi("GET /api/projects/:projectId/git/reset-preview", workdirInput(target, { to })),
   };
@@ -156,6 +157,8 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
   return {
     busy,
     current,
+    /** まだ公開していないブランチを公開するリモート（決められなければ null） */
+    publishRemote: status?.publish_remote ?? null,
     /** 作業中のチャットの注意（コミットのファイルを戻すときに添える。コミットしていない変更の扱いは、戻す確かめの本文に書く） */
     busyWarning,
     /** 操作を 1 つ送る（退避の操作 useStashActions も使う） */

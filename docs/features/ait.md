@@ -22,7 +22,7 @@
 | AIT-011 | 定型文の欄を開く・ノートを動かす | snippets | T:snippets/tools,notes/tools |
 | AIT-012 | ターミナルの出力を読む | terminal | T:aiTerminal |
 | AIT-013 | 埋め込みブラウザを見る・操作する | browser | M |
-| AIT-014 | ワークツリーを後始末する | worktrees | M |
+| AIT-014 | ワークツリーを後始末する（GitHub 側のブランチは、頼まれて、PR がマージ済みと確かめられたときだけ） | worktrees | T:remoteBranch,remoteBranches,remoteBranchCheck,scenarios/worktreeFinish,M |
 | AIT-015 | OS の砂場の拒否ログを読む（限定の診断） | guard | T:sandboxDiagnostics |
 | AIT-016 | どの AI からもつなげる MCP サーバーで出す | 土台:core | M |
 | AIT-017 | ツールの呼び出しを文で見せる | chat | T:toolText |

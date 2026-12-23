@@ -524,6 +524,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/push-target",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/refs",
     "device": "none"
   },
@@ -633,6 +637,10 @@
   },
   {
     "route": "GET /api/projects/:projectId/tasks/:number/cleanup",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/tasks/:number/cleanup/remotes",
     "device": "none"
   },
   {

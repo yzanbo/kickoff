@@ -52,6 +52,34 @@ export function isInsideAnyLoose(dirs: readonly string[], target: string): boole
   return dirs.some((dir) => pathAndReal(dir).some((root) => targets.some((t) => isInside(root, t))));
 }
 
+/** フォルダの実体の番号（ない・読めなければ null） */
+function entryOf(p: string): string | null {
+  try {
+    const { dev, ino } = fs.statSync(p);
+    return `${dev}:${ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * パスを含む（そのものも）いちばん内側の dirs のフォルダを返す関数（どれにも入っていなければ null）。dirs の実体は、作るときに 1 回だけ読む。
+ * 大文字・小文字や Unicode の正規化を区別しないディスクでは、違う綴りでも同じフォルダを指すので、パスから上へたどって実体で比べる
+ */
+export function holderFinder(dirs: readonly string[]): (target: string) => string | null {
+  const known = dirs.map((dir) => ({ dir, real: realPathOrSelf(dir), entry: entryOf(dir) }));
+  return (target) => {
+    for (let current = realPathOrSelf(target); ; current = path.dirname(current)) {
+      const entry = entryOf(current);
+      // 実体のないもの（フォルダが消えている）は綴りで比べる
+      const same = known.filter((k) => k.real === current || (k.entry !== null && k.entry === entry));
+      // ほかの dirs へのリンクになったものは実体が同じなので、書いてあるとおりのものを先に選ぶ
+      if (same.length > 0) return (same.find((k) => isInside(k.dir, target)) ?? same[0]).dir;
+      if (path.dirname(current) === current) return null;
+    }
+  };
+}
+
 /** シンボリックリンクを解決した実体のパス（ない・読めない場所は、たどれる親から組み立てる） */
 export function realPathLoose(p: string): string {
   let current = path.resolve(p);

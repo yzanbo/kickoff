@@ -1,7 +1,7 @@
 // 強制プッシュ（履歴のボタンの行・ブランチの右クリック・メッセージを書き直すダイアログ）と、その前の見込み（リモートから消えるコミット）。表は branches.ts の BRANCH_ACTIONS に入れる
 import type { GitForcePushPreview } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
-import { git } from "@/foundation/core/workplace/git";
+import { git, isStaleLease } from "@/foundation/core/workplace/git";
 import { isAncestor } from "@/foundation/core/workplace/reads";
 import { assertRefName, DONE, readLost, splitRemoteBranch, upstreamName, type BranchActionRunner } from "./actionKit";
 import { assertCommitHash, parentsOf } from "./history";
@@ -35,8 +35,7 @@ export const forcePush: BranchActionRunner<"force_push"> = async (repo, a, net) 
   try {
     await net.run(["push", "-q", `--force-with-lease=refs/heads/${to}:${a.expect}`, remote, `refs/heads/${a.branch}:refs/heads/${to}`]);
   } catch (e) {
-    // リースが外れた（リモートが確かめたときの位置から動いている）
-    if (/stale info/.test(String((e as Error).message))) {
+    if (isStaleLease(e)) {
       throw new Invalid(`確かめたあとで、「${upstream}」にほかのプッシュが入っています。ほかの人のコミットを消さないよう、強制プッシュを取りやめました。フェッチして中身を確かめてから、やり直してください`);
     }
     throw e;

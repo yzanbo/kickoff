@@ -111,7 +111,7 @@ export function HistoryToolbar({ ops, projectName, worktreePicker }: { ops: Hist
         <ToolButton
           icon={ArrowUpFromLine}
           label="プッシュ"
-          tip={ops.upstream ? `「${ops.upstream}」へプッシュ` : "origin へ公開する"}
+          tip={ops.upstream ? `「${ops.upstream}」へプッシュ` : `「${ops.publishRemote ?? "リモート"}」へ公開する`}
           badge={ops.ahead}
           blocked={ops.pushBlocked}
           onClick={() => void ops.push()}

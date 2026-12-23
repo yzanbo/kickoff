@@ -14,6 +14,8 @@ import { removalChecks } from "./worktreeEnvText";
 
 /** すぐ済ませる手順で消せなかったときのダイアログの見出し */
 const REMOVE_FAILED = "ワークツリーを消せませんでした";
+/** 消えたが、確かめてほしいことがあるときのダイアログの見出し */
+const REMOVED_WITH_WARNING = "ワークツリーは消えました";
 
 export interface RemoveWorktreeOptions {
   /** コミットしていない変更がある・あるか分からないときも消す（知らせたうえで消すとき） */
@@ -44,6 +46,7 @@ export async function removeWorktreeInBackground(projectId: number, path: string
   worktreesStore.set(projectId, result.worktrees);
   worktreesStore.invalidate(projectId);
   handle.removed(result.cleanup_id);
+  if (result.warning !== null) void alert(REMOVED_WITH_WARNING, result.warning);
   return result.worktrees;
 }
 

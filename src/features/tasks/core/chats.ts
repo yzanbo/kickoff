@@ -22,6 +22,8 @@ export interface TaskChatDeps {
   upward(chat: Chat): Iterable<Chat>;
   /** プロジェクトを引く（ほかのプロジェクトへ移ったチャットの、元のプロジェクト） */
   project(id: number): Project | undefined;
+  /** タスクにつないだあと（子孫も一緒につながる。作業場所のブランチを記録する） */
+  linked(chatIds: readonly number[]): void;
   /** 子孫ごとアーカイブする（まだしまっていないものが作業中・片付け中なら Conflict。own = 片付けている自分の印。chat の archiveChatFamily） */
   archiveFamily(chat: Chat, own?: WorkplaceHold): void;
 }
@@ -116,6 +118,7 @@ export function createTaskChats(d: TaskChatDeps) {
     s.changed(project, task.number);
     republishFamily(chat.id);
     staleRelinks(project, except);
+    d.linked([chat, ...d.chats.descendants(chat.id)].map((c) => c.id));
   };
 
   /** チャットがつながるタスクの行とつながり方（つながっていなければ null） */

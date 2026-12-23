@@ -15,6 +15,9 @@ test("理由はふつう 1 行目だけ、コロンで終わる行は続く字�
   assert.equal(reasonLine(pull), "error: Your local changes to the following files would be overwritten by merge: src/util.ts");
   const many = "error: The following untracked working tree files would be overwritten by merge:\n\ta.ts\n\tb.ts\n\tc.ts\n\td.ts\n\te.ts\nAborting";
   assert.equal(reasonLine(many), "error: The following untracked working tree files would be overwritten by merge: a.ts、b.ts、c.ts ほか 2 件");
+  // プッシュの断りは、送り先の URL でなく断りの行を出す
+  assert.equal(reasonLine("To github.com:me/app.git\n ! [remote rejected] feat (protected branch hook declined)\nerror: failed to push some refs"), "! [remote rejected] feat (protected branch hook declined)");
+  assert.equal(reasonLine("To github.com:me/app.git"), "To github.com:me/app.git");
   // 続く行が字下げしていなければ 1 行目のまま
   assert.equal(reasonLine("次のことができませんでした:\nAborting"), "次のことができませんでした:");
 });

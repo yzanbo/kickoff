@@ -1,7 +1,7 @@
 import type { GitHubCreatedIssue, GitHubMergeBody, GitHubMergeResult, GitHubNewIssueBody, GitHubPullWorktree, GitHubReviewBody, GitHubStateBody, GitHubCheckoutPlace, GitHubConnection, GitHubIssueDetail, GitHubItemPage, GitHubLabel, GitHubListFilter, GitHubPullDetail, GitHubPullFiles, GitHubRepoMeta } from "@shared/github/types";
 import type { GitHubKind } from "@shared/chat/types";
 import type { ProjectGitHub } from "@shared/git/types";
-import { githubMineContract, githubPrContract } from "@shared/github/contract";
+import { githubMineContract, githubPrContract, type CreatePullRequestBody } from "@shared/github/contract";
 import { client } from "@/foundation/ui/api/client";
 import { request, withQuery } from "@/foundation/ui/api/http";
 import { workdirInput, type GitTarget } from "@/foundation/ui/api/workdir";
@@ -14,8 +14,8 @@ const mineApi = client(githubMineContract);
 export const githubApi = {
   /** 作業場所のブランチの PR（なければ null） */
   pullRequest: (target: GitTarget) => prApi("GET /api/projects/:projectId/git/pr", workdirInput(target)),
-  /** PR を作る（branch を省けばいまのブランチで、まだプッシュしていなければ先にプッシュする。branch があれば、そのブランチをプッシュしてから） */
-  createPullRequest: (target: GitTarget, branch?: string) => prApi("POST /api/projects/:projectId/git/pr", { ...workdirInput(target), body: branch ? { branch } : {} }),
+  /** PR を作る（取り決め CreatePullRequestBody。画面からは、送り先を聞く createPullRequestAsking（createPullRequest.ts）を使う） */
+  createPullRequest: (target: GitTarget, body: CreatePullRequestBody) => prApi("POST /api/projects/:projectId/git/pr", { ...workdirInput(target), body }),
   /** プロジェクトの GitHub の連携（設定の「GitHub」: gh に入っているアカウント・GitHub の remote・自動の連携先・いまの連携先） */
   projectGitHub: (projectId: number) => request<ProjectGitHub>("GET", `/api/projects/${projectId}/github`),
   /** 全 GitHub の「自分に関わるもの」（渡したプロジェクトの連携先の中だけ。並びはサイドバーの順で、同じリポジトリなら先のプロジェクトのもの） */

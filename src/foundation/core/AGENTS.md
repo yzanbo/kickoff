@@ -5,10 +5,10 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 ## API の一覧
 - `kernel.ts`（`Kernel`）・`bus.ts`（知らせ `Bus`。SSE で配る）・`errors.ts`（`Invalid` / `Forbidden` / `NotFound` / `Conflict`）・`clock.ts`（`Clock`）・`undo.ts`・`feature.ts`（`CoreFeature`）・`serve.ts`
 - `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・`inspectSchema`・フォルダの中の条件 `pathOrInside`・控えと入れ替えは `dbBackup` の文書。`settings/`: 設定と秘密の値
-- `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`・`drawioEditorPage.ts`（閉じた枠。Mermaid・draw.io）・`fileStream.ts`（ファイルを流す。Range に 206）
+- `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`・`drawioEditorPage.ts`（閉じた枠。Mermaid・draw.io）・`fileStream.ts`（流す。Range に 206）
 - `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）・先に答える `answerInTime`
 - `system/`: `runCommand`・`streamCommand`・`paths.ts`（`toApiPath`・字面と実体 `pathAndReal`・それで中か `isInsideAnyLoose`）・`appEnv.ts`・`stallWatch.ts`・`childProcesses.ts`・同時に流す数 `limiter.ts`。`platform/`: `HostPlatform`（macOS は `macos/`）
-- `workplace/`（git・ワークツリー・`carry.ts`。一覧の `prunable`・`folder_missing` は不可 = `isUsableWorktree`）・`files/`（`folderFiles`。別ディスクへも移す `movePath`）・`shell/shellWords.ts`・`watch/`（`Poller`・`Lease`・`DirWatcher`）・`host/`（メインとの RPC）
+- `workplace/`（git・ワークツリー・`carry.ts`・`folderState.ts`。一覧の `prunable`・`folder_missing` は不可 = `isUsableWorktree`）・`files/`（`folderFiles`。別ディスクへも `movePath`）・`shell/shellWords.ts`・`watch/`（`Poller`・`Lease`・`DirWatcher`）・`host/`（メインとの RPC）
 - `testing/`: `memoryDb`・`until`・`manualClock`・`tempDir`・`gitRepo`・`sse`・`testClient`・`quietShell`・`record`
 
 ## 決まり

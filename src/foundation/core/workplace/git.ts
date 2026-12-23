@@ -1,4 +1,5 @@
 // git を実行する関数（作業場所の git はここを通す）。手元だけの操作は git(cwd)、remote に触る操作は Kernel.workplace.git(cwd)（登録された環境変数を足す）
+import { errorMessage } from "@shared/foundation/errors";
 import { nonInteractiveEnv, runCommand } from "@/foundation/core/system/exec";
 
 export interface GitRunOptions {
@@ -31,6 +32,18 @@ export interface GitOptions {
   /** 足す環境変数の出どころ（Kernel.workplace.git が登録された分を渡す） */
   env?: () => Promise<NodeJS.ProcessEnv>;
 }
+
+/** --force-with-lease の断りか（リモートが、確かめたときの位置から動いている） */
+export const isStaleLease = (e: unknown): boolean => /stale info/.test(errorMessage(e));
+
+/** ふつうのプッシュの断りか（送り先のブランチに、手元にないコミットがある） */
+export const isBehindRemote = (e: unknown): boolean => /\[rejected\].*\((?:non-fast-forward|fetch first)\)/.test(errorMessage(e));
+
+/**
+ * 書き換え（url.<別>.insteadOf）を通したあとの URL（git remote get-url の答え）を、もう一度書き換えずに使うための引数（コマンドの前に置く）。
+ * いちばん長く合う決まりが勝つので、URL の全体を自分自身に置き換える。-c は初めの「=」で名前と値を分けるので、「=」のある URL には付けられない
+ */
+export const literalUrl = (url: string): string[] => (url.includes("=") ? [] : ["-c", `url.${url}.insteadOf=${url}`]);
 
 /** NUL 区切りの出力（-z）を配列にする */
 export const nulList = (out: string) => out.split("\0").filter(Boolean);

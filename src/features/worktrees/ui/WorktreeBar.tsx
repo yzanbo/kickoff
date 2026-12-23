@@ -1,5 +1,6 @@
 import "./WorktreeBar.css";
 import { ExternalLink, Globe, GitPullRequest, GitPullRequestArrow, Sparkles, Trash2, TriangleAlert, WandSparkles } from "lucide-react";
+import { NO_PUBLISH_REMOTE } from "@shared/git/pushTarget";
 import type { PullRequestInfo } from "@shared/git/types";
 import { PR_STATE_LABELS, prStateOf } from "@shared/git/prState";
 import { worktreesApi } from "@/features/worktrees/ui/api/worktrees";
@@ -60,7 +61,9 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
 
   const create = () =>
     action.run("create", async () => {
-      pr.setData(await pullRequestSource().create(target));
+      const made = await pullRequestSource().create(target);
+      if (!made) return;
+      pr.setData(made);
       void git.refresh();
     });
 
@@ -111,10 +114,11 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
 
   if (!status) return null;
   const value = pr.data;
+  const noHeadRemote = status.head_remote === null;
   return (
     <div className="worktree-bar">
-      {!status.has_origin ? (
-        <span className="muted">プッシュ先（origin）がないので、PR は作れません</span>
+      {noHeadRemote ? (
+        <span className="muted" title={NO_PUBLISH_REMOTE}>プッシュ先のリモートがないので、PR は作れません</span>
       ) : value ? (
         <>
           <span className="pr-chip tag" data-look="outline" data-pr-state={value.state.toLowerCase()} title={value.title}>
@@ -136,7 +140,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
           </button>
         )
       )}
-      {status.has_origin && <RefreshButton label="PR の状態を取り直す" busy={pr.loading} onClick={pr.reload} />}
+      {!noHeadRemote && <RefreshButton label="PR の状態を取り直す" busy={pr.loading} onClick={pr.reload} />}
       {env?.app_url && (
         <button
           className="btn"

@@ -1,4 +1,4 @@
-// ゴミ箱の種類 "worktree": 消したワークツリーをフォルダと git の管理フォルダごと元の場所へ戻す（前の形の件は控え refs/kickoff/trash/<id>/ から作り直す）・
+// ゴミ箱の種類 "worktree": 消したワークツリーをフォルダと git の管理フォルダごと元の場所へ戻す（途中の変更の控えのある前の形の件は、控え refs/kickoff/trash/<id>/ から作り直す。フォルダも変更の控えもない件は、ブランチだけを戻す）・
 // 3 日たったら控えを消す（置き場のフォルダはサービスが消す）
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -8,9 +8,10 @@ import type { WorktreeRestoreProgress } from "@shared/worktrees/cleanup";
 import type { StoredTrashItem, TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
-import { hasRef } from "@/foundation/core/workplace/reads";
+import { shaOf } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
-import { dropTrashRefs, trashRef } from "@/features/git/core/index";
+import { dropTrashRefs, trashRef, type GitApi } from "@/features/git/core/index";
+import { branchTaken, restoreBranchOnly, restorePlan, savedCommitOf } from "./branchTrash";
 import { byPercent, type WorktreeCleanups } from "./cleanup";
 import { putBack, storedWorktree } from "./discard";
 import type { WorktreeEvents } from "./events";
@@ -20,6 +21,8 @@ import { partialCopyOf } from "./trashCopy";
 interface WorktreeTrashDeps {
   projects: { get(id: number): Project | undefined };
   create: WorktreeService["create"];
+  /** ブランチを作り直すのを、自動のフェッチとぶつけない */
+  withRepoLock: GitApi["withRepoLock"];
   events: Pick<WorktreeEvents, "changed">;
   /** 外付けから Mac 内のゴミ箱へ写している途中か（写し終える前に戻す・消すと写しかけが残るので断る） */
   cleanups: Pick<WorktreeCleanups, "copying">;
@@ -40,11 +43,20 @@ async function applySnapshot(root: string, snapshot: string): Promise<void> {
   await git(root).run(["reset", "-q"]);
 }
 
-/** 消したブランチを、控えのブランチの先（なければ消したときの HEAD）から作り直す。作ったら true（まだあれば何もしない = false） */
+/**
+ * 消したブランチを、控えのブランチの先（なければ消したときの HEAD）から作り直す。作ったら true（まだあれば何もしない = false）。
+ * 控えがあるのに、同じ名前のブランチが別のコミットにあれば断る（戻すと控えを消すので、控えのコミットがどこからもたどれなくなる。いまあるブランチも動かさない）
+ */
 async function recreateBranch(repo: string, item: StoredTrashItem, details: WorktreeTrashDetails & { branch: string }): Promise<boolean> {
-  if (await hasRef(repo, `refs/heads/${details.branch}`)) return false;
-  const from = details.has_branch_ref ? trashRef(item.id, "branch") : details.head;
+  const now = await shaOf(repo, `refs/heads/${details.branch}`);
+  const saved = details.has_branch_ref ? await savedCommitOf(repo, item.id, details.head) : null;
+  const plan = restorePlan({ item: "worktree", branch: details.branch, saved, now, contains: false });
+  if (plan === "refuse") throw branchTaken(details.branch);
+  if (plan !== "create") return false;
+  const from = saved ?? details.head;
   if (!from) throw new Invalid("ワークツリーのブランチの先が分からないので戻せません");
+  // 全部 0 は、コミットのないブランチ（git worktree add --orphan）。作るブランチはなく、フォルダを戻せば元どおりになる
+  if (/^0+$/.test(from)) return false;
   await git(repo).run(["branch", details.branch, from]);
   return true;
 }
@@ -73,7 +85,7 @@ async function restoreFolder(trashBin: TrashApi, repo: string, item: StoredTrash
 
 /**
  * ゴミ箱に種類 "worktree" を登録する（戻す: フォルダごと入れた件は元の場所へ移す。前の形の件は、同じ名前のブランチ（なければ控えのブランチの先から作る）で
- * ワークツリーを作り直し、途中の変更を戻す）。中身は自分で戻す（ownsFiles。サービスの「別の名前で戻す」は git の管理フォルダとのつながりが切れるので使わない）
+ * ワークツリーを作り直し、途中の変更を戻す。変更の控えもなければブランチだけを戻す）。中身は自分で戻す（ownsFiles。サービスの「別の名前で戻す」は git の管理フォルダとのつながりが切れるので使わない）
  */
 export function registerWorktreeTrash(trashBin: TrashApi, deps: WorktreeTrashDeps): void {
   const projectOf = (projectId: number | null) => (projectId !== null ? deps.projects.get(projectId) : undefined);
@@ -99,10 +111,12 @@ export function registerWorktreeTrash(trashBin: TrashApi, deps: WorktreeTrashDep
         await deps.events.changed();
         return;
       }
+      // フォルダがなく、途中の変更の控えもない件は、戻せるのがブランチだけなので、種類 "branch" と同じに戻す
+      if (!details.has_changes_ref) return deps.withRepoLock(repo, "user", () => restoreBranchOnly(repo, item.id, details.branch, details.head));
       if (!details.branch) throw new Invalid(`ブランチのないワークツリーは、フォルダが残っていないので戻せません。コミットは、ゴミ箱にある間なら ${details.head ?? "控え"} から取り出せます`);
       await recreateBranch(repo, item, { ...details, branch: details.branch });
       const { worktree: made } = await deps.create(project, details.branch);
-      if (made && details.has_changes_ref) await applySnapshot(made.root, trashRef(item.id, "changes"));
+      if (made) await applySnapshot(made.root, trashRef(item.id, "changes"));
       await dropTrashRefs(repo, item.id);
       await deps.events.changed();
     },

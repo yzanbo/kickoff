@@ -38,6 +38,19 @@ test("消している間は、そのワークツリーを使い始められず�
   assert.equal((await chatOf(ctx, chatId)).worktree_path, null);
 });
 
+test("消している途中で終了に入ったら、チャットを本体へ戻し終えるまで待つ", async () => {
+  const ctx = setup();
+  const { chatId, wt } = await worktreeChat(ctx, "feat/closing");
+  const removing = remove(ctx, wt, true);
+  await until(() => ctx.runner.occupiedBy(chatId) === "held");
+  // メインは、この数を見て終了の上限を延ばす
+  assert.equal(ctx.assembled.lingeringWork(), 1);
+  // 終わるときに待つ裏の仕事（serve.ts の close と同じ呼び方）
+  await Promise.all(ctx.assembled.features.map((f) => f.lingering?.settle()));
+  assert.deepEqual([fs.existsSync(wt), (await chatOf(ctx, chatId)).worktree_path], [false, null]);
+  assert.equal((await removing).status, 200);
+});
+
 test("ブランチから外れたワークツリーを消すと、どのブランチにもないコミットを控えに入れる（ブランチにあるものだけなら入れない）", async () => {
   const ctx = setup();
   const { api, project, store } = ctx;

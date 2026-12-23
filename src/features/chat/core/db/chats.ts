@@ -272,6 +272,9 @@ export function createChatStore(
     },
     /** その作業場所（ワークツリー）を使っているチャット */
     inWorktree,
+    /** チャットが使っているワークツリーの作業場所（重ねない。ゴミ箱のチャットのものも = 片付けたら、一緒に本体へ付け替えるため） */
+    worktreePlaces: (): { projectId: number; path: string }[] =>
+      (db.prepare("SELECT DISTINCT project_id, worktree_path FROM chats WHERE worktree_path IS NOT NULL ORDER BY project_id, worktree_path").all() as { project_id: number; worktree_path: string }[]).map((r) => ({ projectId: r.project_id, path: r.worktree_path })),
     /**
      * ワークツリーを片付けたあと、そこで作業していたチャットの作業場所を本体に戻し、片付けた印に片付けたワークツリーのブランチを付ける
      * （分からなければ、チャットが最後に作業したブランチ。並び順は変えない）

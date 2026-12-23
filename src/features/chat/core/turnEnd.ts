@@ -23,8 +23,9 @@ export interface TurnEndTask {
   when: "completed" | "any";
   /** 作業が終わったら、行う前に送信待ちを止める */
   pauseQueue: boolean;
-  /** 行う（wait = まだ行えない。ほかのチャットが作業していないに戻ったらもう一度）。done = 先に行った同じチャットの予約の種類 */
-  run(ctx: { done: readonly TurnEndKind[] }): Promise<"done" | "wait">;
+  /** 行う（wait = まだ行えない。ほかのチャットが作業していないに戻ったらもう一度）。done = 先に行った同じチャットの予約の種類・
+   * current = いまも行ってよいか（予約し直した・取り消した・終了に入ったなら false。待ちを挟んだあと、戻せないことをする前に見る。false を受けたら行わずに返す） */
+  run(ctx: { done: readonly TurnEndKind[]; current(): boolean }): Promise<"done" | "wait">;
   /** 行わなかったときのお知らせ（when が合わなかった） */
   skipped?(): string;
   /** 利用者が取り消したことを AI に伝える文 */
@@ -55,6 +56,8 @@ export class TurnEndTasks {
   /** 済んだ予約の種類（作業の終わりごと。あとの予約が先に何をしたかを見る） */
   private readonly done = new Map<number, TurnEndKind[]>();
   private retrying = false;
+  /** 終了に入った（stop） */
+  private stopped = false;
 
   constructor(private readonly deps: TurnEndDeps) {}
 
@@ -117,9 +120,18 @@ export class TurnEndTasks {
     this.done.delete(chatId);
   }
 
-  /** どれかのチャットが作業していないに戻った: 待っている予約をもう一度試す（出来事を回し終えてから） */
+  /**
+   * 終了に入ったら、まだ始めていない予約を行わない（終わるのを待つ仕事を数えたあとに片付けを始めると、待たずに途中で切れる）。行っている途中のものには、current で伝わる。
+   * まだ移していないチャットは作業中のまま残す（進めると、送信待ちの指示が移す前の作業場所で動く。次の起動で再開を確かめる）。途中で移し終えたチャットは、
+   * 作業を終えたことにする（残すと、済んだ作業が次の起動で「途中で止まった」と出る）
+   */
+  stop() {
+    this.stopped = true;
+  }
+
+  /** どれかのチャットが作業していないに戻った・ワークツリーの後片付けが済んだ: 待っている予約をもう一度試す（出来事を回し終えてから） */
   retry() {
-    if (this.retrying) return;
+    if (this.retrying || this.stopped) return;
     this.retrying = true;
     queueMicrotask(() => {
       this.retrying = false;
@@ -142,26 +154,38 @@ export class TurnEndTasks {
     this.show(chatId);
   }
 
-  /** 予約を順に行う（wait が返ったらそこで止める。済んだら true） */
-  private async runInOrder(chatId: number, upTo: number): Promise<boolean> {
-    if (this.running.has(chatId)) return false;
+  /** 予約を順に行う（wait が返ったらそこで止める）。all = もう行うものがない・any = 1 つでも済ませた */
+  private async runInOrder(chatId: number, upTo: number): Promise<{ all: boolean; any: boolean }> {
+    if (this.running.has(chatId)) return { all: false, any: false };
     this.running.add(chatId);
+    let any = false;
     try {
       for (;;) {
         if (!this.deps.chatExists(chatId)) {
           this.forget(chatId);
-          return true;
+          return { all: true, any };
         }
         const task = (this.tasks.get(chatId) ?? []).find((t) => t.order <= upTo);
-        if (!task) return true;
+        if (!task) return { all: true, any };
+        if (this.stopped) return { all: false, any };
+        const kept = () => (this.tasks.get(chatId) ?? []).includes(task);
+        // 終了に入ったので行わないよう伝えた（済んだと答えても、行ってはいない）
+        let refused = false;
+        const current = () => {
+          if (this.stopped) refused = true;
+          return !this.stopped && kept();
+        };
         let result: "done" | "wait" = "done";
         try {
-          result = await task.run({ done: this.done.get(chatId) ?? [] });
+          result = await task.run({ done: this.done.get(chatId) ?? [], current });
         } catch (e) {
           this.deps.log?.warn("作業の終わりの予約が失敗しました", e);
         }
-        if (result === "wait") return false;
+        // 行っている間に置き換わった・取り消されたなら、続けて新しいほうを見る（その間の retry は、行っている途中なので飛ばされている）
+        if (!kept()) continue;
+        if (refused || result === "wait") return { all: false, any };
         this.remove(chatId, task);
+        any = true;
         this.done.set(chatId, [...(this.done.get(chatId) ?? []), task.kind]);
       }
     } finally {
@@ -171,15 +195,15 @@ export class TurnEndTasks {
 
   private async runSettling(chatId: number) {
     const last = Math.max(...(this.tasks.get(chatId) ?? []).filter((t) => t.when === "completed").map((t) => t.order), -Infinity);
-    if (!(await this.runInOrder(chatId, last))) return;
+    if (!(await this.runInOrder(chatId, last)).all) return;
     if (!this.settling.delete(chatId)) return;
-    if (this.deps.runs.peek(chatId)) this.deps.dispatch(chatId, { type: "settled" });
+    if (this.deps.runs.peek(chatId)) this.deps.dispatch(chatId, { type: "settled", closing: this.stopped });
     this.retry();
   }
 
   private async runRest(chatId: number) {
-    await this.runInOrder(chatId, Infinity);
-    // 行っている間に作業の終わりを迎えたチャットの予約を続ける
-    if (this.settling.size > 0) this.retry();
+    const { any } = await this.runInOrder(chatId, Infinity);
+    // 行っている間に作業の終わりを迎えていれば、その予約を続ける。ほかの待つ予約は、1 つでも済ませたときだけ試し直す（何も変わらないのに試し直すと、待つ予約どうしが休みなく呼び合う）
+    if (any || this.settling.has(chatId)) this.retry();
   }
 }

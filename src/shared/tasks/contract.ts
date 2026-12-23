@@ -2,7 +2,7 @@
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskBranchSettings } from "./branches";
-import type { ClosingBody, ClosingOutcome, ClosingPlan } from "./closing";
+import type { ClosingBody, ClosingOutcome, ClosingPlan, RemoteCheckResult } from "./closing";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type { CandidateFolderRef, CandidateFolderRenameBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
@@ -62,7 +62,9 @@ export const taskContract = {
    * 片付けの計画（つないだチャットの様子と、そのチャットがいま使っているワークツリー。git を呼ぶので、1 件の画面を開いたときに読む）。
    * deleting = 消すと選んでいるブランチ（空白でつなぐ。まとめて除いて、たどれなくなるコミットを数える）
    */
-  "GET /api/projects/:projectId/tasks/:number/cleanup": route<never, ClosingPlan, { deleting?: string }>(),
+  "GET /api/projects/:projectId/tasks/:number/cleanup": route<never, ClosingPlan, { deleting?: string; remotes?: string; merged?: string }>(),
+  /** 残っているブランチの、GitHub 側の様子（GitHub に聞くので時間がかかる。答えは覚えない） */
+  "GET /api/projects/:projectId/tasks/:number/cleanup/remotes": route<never, RemoteCheckResult[]>(),
   /**
    * 選んだものを片付ける（最後まで待って答える）。to = 片付けたあとの状態（null ならいまのままで、知らせを消す）。見せたときから失うものが増えた・ブランチが変わったなどなら、
    * 何も変えずに changed（新しい計画）。一部でもできなければ partial で、完了・知らせを消すまでは進めない（取消は、確かめのあと先に移す）。

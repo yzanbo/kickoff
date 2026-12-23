@@ -206,8 +206,8 @@ export type RunEvent =
   | { type: "compacted"; post: string | null; compactRun: boolean }
   | { type: "pre_compact_injected" }
   | { type: "turn_ended"; outcome: TurnOutcome }
-  /** 作業の終わりにすること（予約した作業場所の移動）が済んだ（続きは段階 settling の then） */
-  | { type: "settled" }
+  /** 作業の終わりにすること（予約した作業場所の移動）が済んだ（続きは段階 settling の then。closing = 終了に入ったので、続きを始めない） */
+  | { type: "settled"; closing: boolean }
   /** AI が予約した作業場所の移動のあとの続きの指示を置く（止めていれば送信待ちの頭） */
   | { type: "continuation"; text: string; afterFinish: boolean }
   /** 送信待ちの次を送る */

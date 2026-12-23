@@ -1,4 +1,4 @@
-// 作業ツリーの変更（差分・ステージ・コミット・プル・フェッチ。プッシュは branches.ts の pushBranch）
+// 作業ツリーの変更（差分・ステージ・コミット・プル・フェッチ。プッシュは push.ts）
 import type { GitDiff, GitOriginal } from "@shared/git/types";
 import { git, nulList } from "@/foundation/core/workplace/git";
 import { MAX_FILE_BYTES, workplaceFiles } from "@/foundation/core/files/folderFiles";

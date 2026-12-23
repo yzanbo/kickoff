@@ -22,6 +22,8 @@ import type { BranchPullRequest, MergedPullRequest } from "@/features/github/cor
 import type { GraphqlVars, RestResponse, WriteMethod } from "@/features/github/core/ghApi";
 import { readGitHubRemotes, type GitHubTarget } from "@/features/github/core/target";
 import { currentGitHubAccount } from "@/features/github/core/account";
+import type { RemoteBranchAnswer } from "@/features/worktrees/core/index";
+import { git } from "@/foundation/core/workplace/git";
 import type { PushResult } from "@/features/devices/core/push";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { FetchedImage } from "@/features/remoteImages/core/fetchImage";
@@ -70,8 +72,9 @@ export function testFakes(dataDir: string) {
     aiConfigFake: { homeDir: tempDir({ real: true }) },
     // Kickoff のゴミ箱の時計（trashClock.now で進める）
     trashClock: { now: Date.now() },
-    // ワークツリーの PR の見張り: PR の一覧は偽物（prFake.prs を返し、聞いた回数を覚える。失敗させるなら fail）。マージ済みの PR は prFake.merged のブランチ → PR
-    prFake: { prs: [] as BranchPullRequest[], asked: 0, fail: false, merged: {} as Record<string, MergedPullRequest> },
+    // ワークツリーの PR の見張り: PR の一覧は偽物（prFake.prs を返し、聞いた回数を覚える。失敗させるなら fail）。マージ済みの PR は prFake.merged のブランチ → PR。
+    // GitHub 側のブランチの確かめは、残っているかだけを本物のリモートに聞き、ほかは merged と remote（事実の上書き）から作る（onRemoteCheck は聞くたびに呼ぶ）
+    prFake: { prs: [] as BranchPullRequest[], asked: 0, fail: false, merged: {} as Record<string, MergedPullRequest>, remote: {} as Partial<RemoteBranchAnswer["facts"]>, onRemoteCheck: async (): Promise<void> => undefined },
     // gh に入っている GitHub のアカウント（設定の「GitHub」。gh を呼ばない）
     githubFake: { accounts: [{ login: "me", active: true, ok: true }, { login: "work", active: false, ok: true }] as GitHubAccount[] },
     // GitHub の画面: 連携先と GitHub の答えは偽物（graphql / rest / pages を差し替える。聞いたものは calls に残る）
@@ -269,6 +272,18 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
       },
       accounts: async () => f.githubFake.accounts,
       mergedPr: async (_project, branch) => f.prFake.merged[branch] ?? null,
+      remoteBranch: async (project, { remote, branch }) => {
+        await f.prFake.onRemoteCheck();
+        const ok = <T,>(value: T) => ({ ok: true as const, value });
+        const pr = f.prFake.merged[branch];
+        // 本物と同じく、消す命令の届くプッシュ用の URL を見る（取ってくる URL を GitHub にしたテストで、外へつながない）
+        const [url = remote] = await git(project.repo_path).lines(["remote", "get-url", "--push", remote]);
+        const rows = await git(project.repo_path).lines(["ls-remote", url, `refs/heads/${branch}`]);
+        return {
+          facts: { has_github: true, repo: ok({ host: "github.com", name: "o/r" }), tip: ok(rows[0]?.split("\t")[0] ?? null), default_branch: ok("main"), protected: ok(false), base_of: ok([]), open: ok([]), merged: ok(pr ? [{ number: pr.number, head: pr.head_sha }] : []), ...f.prFake.remote },
+          merged_heads: pr ? [pr.head_sha] : [],
+        };
+      },
     },
     // DB クライアントは同じプロセスのワーカーで動かす（中身は本物と同じ）
     database: { worker: inProcessWorker, exportRoot: tempDir(), cleanExports: false },

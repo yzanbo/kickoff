@@ -1,6 +1,7 @@
 // Git の取り決め（作業場所の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。ルートは src/features/git/core/routes/git.ts
 // 変える操作は、終わったあとの状態（GitStatus）を返す。作業場所のブランチの PR（GET・POST …/git/pr）は github の取り決め（@shared/github/contract.ts）
 import { route, type Contract, type WorkdirQuery } from "@shared/foundation/contract";
+import type { PushDestination, PushTargetInfo } from "./pushTarget";
 import type {
   GitBlame,
   GitBranchAction,
@@ -46,7 +47,10 @@ export const gitContract = {
   /** 変更を捨てる（元に戻す。未追跡のファイルは消す） */
   "POST /api/projects/:projectId/git/discard": route<PathsBody, GitStatus, WorkdirQuery>({ workdir: true }),
   "POST /api/projects/:projectId/git/commit": route<{ message: string; amend?: boolean }, GitStatus, WorkdirQuery>({ workdir: true }),
-  "POST /api/projects/:projectId/git/push": route<never, GitStatus, WorkdirQuery>({ workdir: true }),
+  /** プッシュの送り先（branch を省けばいまのブランチ。名前がずれていれば、送る前に利用者に聞く） */
+  "GET /api/projects/:projectId/git/push-target": route<never, PushTargetInfo, WorkdirQuery & { branch?: string }>({ workdir: true }),
+  /** いまのブランチをプッシュする（追いかけ先の名前がずれていて destination がなければ 409 の PUSH_TARGET_REQUIRED） */
+  "POST /api/projects/:projectId/git/push": route<{ destination?: PushDestination }, GitStatus, WorkdirQuery>({ workdir: true }),
   /** 履歴の左の一覧（ブランチ・リモート・タグ・退避） */
   "GET /api/projects/:projectId/git/refs": route<never, GitRefs, WorkdirQuery>({ workdir: true }),
   /** 履歴（新しい順に 200 ずつ。skip で続き。path を付ければそのファイルを変えたコミットだけ（名前を変える前もたどる）） */

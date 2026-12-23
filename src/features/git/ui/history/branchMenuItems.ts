@@ -10,7 +10,7 @@ export interface BranchMenuNotice {
 
 export interface BranchMenuItem {
   id: string;
-  /** 項目の文（remote は追いかけているリモート。なければ origin） */
+  /** 項目の文（remote は追いかけているリモート。なければ公開するリモート） */
   label: (branch: string, remote: string) => string;
   /** 実行中の名前（失敗の見出し「…できませんでした」にも） */
   busyLabel: string;

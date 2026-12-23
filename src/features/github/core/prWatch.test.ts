@@ -31,12 +31,15 @@ test("知らせ: ブランチごとのいちばん新しい PR がマージ済�
     // fork からの同じ名前のブランチの PR は、手元のブランチのものではない
     pr(6, "feat/d", "MERGED", "someone"),
   ];
-  const notices = noticesFor(7, worktrees, prs, { dismissed: new Set([5]), headOwner: "Me" });
+  const notices = noticesFor(7, worktrees, prs, { dismissed: new Set([5]), headOwnerOf: () => "Me" });
   assert.deepEqual(notices, [
     { project_id: 7, worktree: "/w/feat/a", branch: "feat/a", pr: { number: 2, title: "PR 2", url: "https://github.com/o/r/pull/2", state: "MERGED" }, dismissed: false, cleaning: false },
     { project_id: 7, worktree: "/w/feat/c", branch: "feat/c", pr: { number: 5, title: "PR 5", url: "https://github.com/o/r/pull/5", state: "CLOSED" }, dismissed: true, cleaning: false },
   ]);
-  assert.deepEqual(noticesFor(7, worktrees, [], { dismissed: new Set(), headOwner: "me" }), []);
+  // 置くリモートの持ち主は、ブランチごとに違うことがある
+  const mixed = noticesFor(7, worktrees, prs, { dismissed: new Set(), headOwnerOf: (branch) => (branch === "feat/d" ? "someone" : "me") });
+  assert.deepEqual(mixed.map((n) => n.branch), ["feat/a", "feat/c", "feat/d"]);
+  assert.deepEqual(noticesFor(7, worktrees, [], { dismissed: new Set(), headOwnerOf: () => "me" }), []);
 });
 
 test("見張るプロジェクト: しまったものと見えないプロジェクト（共通のノート）には聞かない", async () => {

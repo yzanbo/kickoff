@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { onTestFinished, test, vi } from "vitest";
-import { expandHome, isInside, isInsideAnyLoose, realPathLoose, relativeApiPath, toApiPath } from "./paths";
+import { expandHome, holderFinder, isInside, isInsideAnyLoose, realPathLoose, relativeApiPath, toApiPath } from "./paths";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
 test("isInside: 中（自身を含む）か外か。'..' で始まる名前のフォルダは外と見なさない", () => {
@@ -62,6 +62,30 @@ test("toApiPath: OS の区切りを「/」にする（macOS の「/」はその�
   assert.equal(toApiPath("a\\b.md", "/"), "a\\b.md");
   assert.equal(toApiPath("src\\a b\\c.ts", "\\"), "src/a b/c.ts");
   assert.equal(relativeApiPath("/r", "/r/x/y.md"), "x/y.md");
+});
+
+test("holderFinder: 入っているフォルダのうち、いちばん内側のもの。消えたフォルダは綴りで比べ、ほかへのリンクになったものは書いてあるとおりに選ぶ", () => {
+  const base = tempDir({ real: true });
+  const [repo, inner, gone] = [path.join(base, "repo"), path.join(base, "repo", "wt"), path.join(base, "gone")];
+  fs.mkdirSync(path.join(inner, "app"), { recursive: true });
+  const link = path.join(base, "link");
+  fs.symlinkSync(inner, link);
+  assert.equal(holderFinder([repo, inner])(path.join(inner, "app")), inner);
+  assert.equal(holderFinder([repo, inner])(path.join(link, "app")), inner);
+  assert.equal(holderFinder([repo])(repo), repo);
+  assert.equal(holderFinder([inner])(repo), null);
+  assert.equal(holderFinder([repo, gone])(path.join(gone, "app")), gone);
+  assert.deepEqual([inner, link].map(holderFinder([link, inner])), [inner, link]);
+});
+
+/** 大文字・小文字を区別しないディスクか（区別するディスクでは、綴りの違うパスは別のもの） */
+const ignoresCase = fs.existsSync(os.tmpdir().toUpperCase());
+
+test.skipIf(!ignoresCase)("holderFinder: 大文字・小文字だけが違う綴りも、同じフォルダとして比べる", () => {
+  const base = tempDir({ real: true });
+  const dir = path.join(base, "Site", "wt");
+  fs.mkdirSync(path.join(dir, "app"), { recursive: true });
+  assert.equal(holderFinder([dir])(path.join(base, "site", "WT", "app")), dir);
 });
 
 test("isInsideAnyLoose: どれかのフォルダの中か（そのものも）を、字面とリンクを解いた実体の両方で比べる", () => {

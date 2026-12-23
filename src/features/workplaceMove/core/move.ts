@@ -27,6 +27,8 @@ export interface WorkplaceMoveDeps {
   uploads: Pick<UploadStore, "save" | "resolve">;
   /** ほかのプロジェクトへ移し終えたとき（上の機能が登録したもの。元のプロジェクトのものとのつながりを外す） */
   projectMoved?: (moved: ProjectMoved) => void;
+  /** 作業場所を移し終えたとき（どの理由でも。from = 移る前の作業場所。上の機能が登録したもの） */
+  moved?: (chatId: number, from: WorkplaceRef) => void;
 }
 
 /** ほかのプロジェクトへ移したチャット（移したあと）と、元のプロジェクト・移したのが人か AI か */
@@ -136,6 +138,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
     ...(point?.session_id && point.message_id ? { session_id: point.session_id, message_id: point.message_id } : {}),
     ...(handoff ? { handoff_context: handoff.context, ...(handoff.created.length ? { handoff_attachments: handoff.created } : {}) } : {}),
   });
+  deps.moved?.(chatId, from);
   return store.chats.get(chatId)!;
 }
 

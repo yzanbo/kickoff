@@ -1,4 +1,4 @@
-// 前の版の控えを、いまの形（backupSchema.ts の TaskBackup）へ読み替える（版 2 は形が同じなので、版の数字だけを替える）。古い形の読み替えは、控えではここ 1 か所だけ。
+// 前の版の控えを、いまの形（backupSchema.ts の TaskBackup）へ読み替える（版 2・3 は、ブランチの記録がないだけなので空を足す）。古い形の読み替えは、控えではここ 1 か所だけ。
 // 版 1 には、前の 9 個の状態・回ごとのステップとレビューの観点・側のないレビューの記録の控えと、いまの形で版 1 と書いた控えが混ざる。
 // 読み替えの決まりは DB の移行（v25 のリスト・v26 のレビューの側・v29 の状態）と同じ（レビューの記録のない回の観点も、記録を足して残す）
 import { z } from "zod";
@@ -10,6 +10,7 @@ import { findingBackupSchema, pairMatches, restoredFindingOf, reviewBackupSchema
 import { backupActor, backupTime, githubLinkBackupSchema, refBackupSchema, TASK_BACKUP_VERSION, taskBackupSchema, type TaskBackup } from "./backupSchema";
 import { listsFromRounds, oneGoalPerList, stepListsProblem, type BackupStep } from "./backupSteps";
 import { deriveLegacyReviews, reviewsFromRounds, type LegacyReview, type RestoredReview } from "./db/reviewLegacy";
+import type { TaskBranchRecord } from "./db/taskBranches";
 import { partForSide } from "./reviewRoundModel";
 
 /** 状態（いまの状態と、前の Kickoff が書いた古い状態。古い状態は読むときにいまの状態へ割り当てる。legacyStates.ts） */
@@ -92,15 +93,15 @@ const legacyTaskBackupSchema = z
         : reviews.length > 0 && sided.length === reviews.length
           ? sided.map((r) => ({ ...r, viewpoints: r.viewpoints.map((v) => ({ ...v, part: partForSide(r.side, v.part) })) }))
           : reviewsFromRounds(reviews.map(({ side: _side, viewpoints: _viewpoints, ...r }): LegacyReview => r), points, legacy);
-    const read: TaskBackup = { ...b, version: TASK_BACKUP_VERSION, ...listed, reviews: restored, findings: findings.map(restoredFindingOf), state, history };
+    const read: TaskBackup = { ...b, version: TASK_BACKUP_VERSION, branches: [], ...listed, reviews: restored, findings: findings.map(restoredFindingOf), state, history };
     return pairMatches(b.impl_workplace_kind, b.impl_worktree_path) ? read : { ...read, impl_workplace_kind: null, impl_worktree_path: null };
   });
 
-/** 版 2 の控え（完了確認の状態がないだけ） */
-const taskBackupV2Schema = z
-  .looseObject({ version: z.literal(2) })
-  .transform((b) => ({ ...b, version: TASK_BACKUP_VERSION }))
+/** 版 2（完了確認の状態がない）と版 3 の控え。どちらもブランチの記録がないだけなので、空として読む */
+const withoutBranchesSchema = z
+  .looseObject({ version: z.literal([2, 3]) })
+  .transform((b) => ({ ...b, version: TASK_BACKUP_VERSION, branches: [] as TaskBranchRecord[] }))
   .pipe(taskBackupSchema);
 
 /** 前の版の控え（どちらも版の数字が合うものだけを読む） */
-export const olderTaskBackupSchema = z.union([legacyTaskBackupSchema, taskBackupV2Schema]);
+export const olderTaskBackupSchema = z.union([legacyTaskBackupSchema, withoutBranchesSchema]);

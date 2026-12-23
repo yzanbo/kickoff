@@ -1,14 +1,15 @@
 // ブランチ・タグの操作（履歴の左の一覧・コミットのチップの右クリック）と、途中で止まったマージ・リベースの扱い
 import type { GitBranchAction, GitConflictResolution, GitMergePreview, GitOperationAction } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
-import { git, type Git } from "@/foundation/core/workplace/git";
+import { git } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
-import { assertBranchName, currentBranch, hasRef, isAncestor, listRemotes, readStashes } from "@/foundation/core/workplace/reads";
+import { assertBranchName, currentBranch, hasRef, isAncestor, readStashes } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "./status";
 import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, runStoppable, splitRemoteBranch, upstreamName, type BranchActionRunner } from "./actionKit";
 import { COMMIT_ACTIONS } from "./commitActions";
 import { forcePush } from "./forcePush";
+import { pushTo } from "./push";
 
 /** 新しいブランチ名として使えるか（git の決まり。使えなければ理由を投げる） */
 async function assertNewBranchName(repo: string, name: string): Promise<void> {
@@ -64,7 +65,7 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
     return DONE;
   },
   push: async (repo, a, net) => {
-    await pushTo(repo, assertRefName(a.branch), net);
+    await pushTo(repo, assertRefName(a.branch), net, a.destination);
     return DONE;
   },
   force_push: forcePush,
@@ -80,7 +81,8 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
   },
   create_branch: async (repo, a) => {
     await assertNewBranchName(repo, a.name);
-    return local(repo, a.checkout ? ["switch", "-q", "-c", a.name, assertRefName(a.from)] : ["branch", a.name, assertRefName(a.from)]);
+    // リモートのブランチから作っても、それを追いかけない（追いかけると、プッシュした変更が元のブランチに入る）。はじめのプッシュで、同じ名前を追いかける
+    return local(repo, a.checkout ? ["switch", "-q", "--no-track", "-c", a.name, assertRefName(a.from)] : ["branch", "--no-track", a.name, assertRefName(a.from)]);
   },
   create_tag: async (repo, a, net) => {
     assertRefName(a.name);
@@ -143,28 +145,6 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
 export function runBranchAction(repo: string, a: GitBranchAction, remoteGit: RemoteGit): Promise<{ conflicts: string[] }> {
   const run = BRANCH_ACTIONS[a.action] as BranchActionRunner<GitBranchAction["action"]>;
   return run(repo, a, remoteGit(repo, { timeout: NETWORK_TIMEOUT }));
-}
-
-/** branch を追いかけているリモートのブランチへプッシュする。追いかけていなければ origin に同じ名前で公開する（VS Code の「ブランチの発行」と同じ） */
-async function pushTo(repo: string, branch: string, net: Git): Promise<void> {
-  const upstream = await upstreamName(repo, branch);
-  if (upstream) {
-    const { remote, branch: to } = await splitRemoteBranch(repo, upstream);
-    await net.run(["push", "-q", remote, `${branch}:${to}`]);
-    return;
-  }
-  if (!(await listRemotes(repo)).includes("origin")) throw new Invalid("プッシュ先のリモート（origin）がありません");
-  await net.run(["push", "-q", "-u", "origin", branch]);
-}
-
-/**
- * プッシュする（branch を省けばいまのブランチ。変更の画面のプッシュ・PR を作る前のプッシュ・履歴のブランチの操作で同じ）。
- * 認証は利用者の git の設定（SSH・キーチェーン）に任せる
- */
-export async function pushBranch(repo: string, remoteGit: RemoteGit, branch?: string): Promise<void> {
-  const name = branch ?? (await currentBranch(repo));
-  if (!name) throw new Invalid("プッシュするブランチがありません");
-  await pushTo(repo, assertRefName(name), remoteGit(repo, { timeout: NETWORK_TIMEOUT }));
 }
 
 /** 退避の数 */

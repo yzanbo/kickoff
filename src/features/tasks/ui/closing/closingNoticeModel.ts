@@ -57,7 +57,7 @@ export function closingNoticeViewOf(task: Pick<TaskSummary, "state" | "closing">
             openChat: back_lock === null || working.slice(0, WORKING_CHATS_MAX).some((c) => c.id === back_lock.chat_id) ? null : lockChatOpenOf(back_lock),
             notes: [
               ...(isAiTurnState(back) ? ["戻しても、AI の作業は自動では再開しません"] : []),
-              ...(last !== null && last.removed.length > 0 ? ["ワークツリーは片付け済みです"] : []),
+              ...(last !== null && last.removed.some((r) => r.kind === "worktree") ? ["ワークツリーは片付け済みです"] : []),
             ],
           },
     running: closing.running,

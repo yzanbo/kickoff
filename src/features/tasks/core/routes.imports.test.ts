@@ -126,13 +126,18 @@ test("古い控えから戻す: 古い状態の id はいまの状態へ割り�
 });
 
 test("消したタスク: フォルダはゴミ箱から戻せ、戻すと取り込み待ちに出て控えから戻せる。つないだチャットは消さず、戻しても戻らない", async () => {
-  const { api, projectId, root, board, detail, importFolders, chat, store } = setupImports();
+  const { api, k, projectId, root, board, detail, importFolders, chat, store } = setupImports();
   await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "消す" } });
   const params = { projectId, number: 1 };
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text: "調べる" } });
   const linked = chat("相談");
   await api("POST /api/projects/:projectId/tasks/:number/chats", { params, body: { chat_id: linked.id } });
+  // 控えをまだ書いていない記録も、消す前に書き終えるので一緒に戻る
+  const branches = () => k.db.prepare("SELECT name, tip, remote, remote_branch, remote_repo, recorded_at FROM task_branches").all();
+  k.db.exec("INSERT INTO task_branches (task_id, name, tip, remote, remote_branch, remote_repo, recorded_at) SELECT id, 'feat', 'abc', 'origin', 'feat', 'github.com/me/app', '2026-12-01T00:00:00.000Z' FROM tasks");
+  const recorded = branches();
   assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number", { params })).status, 204);
+  assert.deepEqual(branches(), []);
   assert.equal(fs.existsSync(path.join(root, "0001_消す")), false);
   assert.equal(store.chats.get(linked.id)?.title, "相談");
   assert.equal(store.chats.get(linked.id)?.task, null);
@@ -145,6 +150,7 @@ test("消したタスク: フォルダはゴミ箱から戻せ、戻すと取り
   assert.deepEqual((await board()).pending.map((p) => [p.folder, p.backup]), [["0001_消す", { state: "spec_writing", steps_total: 0, steps_checked: 0 }]]);
 
   assert.deepEqual(await importFolders("0001_消す"), { imported: [1], failed: [], kept_backups: [] });
+  assert.deepEqual([recorded.length, branches()], [1, recorded]);
   const back = await detail(1);
   assert.deepEqual([back.task.folder, back.task.state, back.steps.map((s) => s.text), back.chats.length], ["0001_消す", "spec_writing", ["調べる"], 0]);
   assert.equal((await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "次" } })).body.task.number, 2);
