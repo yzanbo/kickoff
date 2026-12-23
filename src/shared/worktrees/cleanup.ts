@@ -3,7 +3,7 @@
 import { baseName } from "@shared/foundation/path";
 
 /**
- * 後片付けの手順（並びが進める順）。docker = Kickoff が割り当てた組のコンテナとデータを消す / remote = 取り込み済みのリモートのブランチを消す（AI の後始末）/
+ * 後片付けの手順（並びが進める順）。docker = Kickoff が割り当てた組のコンテナとデータを消す / remote = GitHub 側のブランチを消す（頼まれたときだけ。PR がマージ済みかを、消す直前に確かめ直す）/
  * pull = 本体を最新にする（PR がマージされたあとの片付け）/ trash_copy = 外付けのディスクの隠しフォルダから Mac 内のゴミ箱へ写す
  */
 export const WORKTREE_CLEANUP_STEPS = ["docker", "remote", "pull", "trash_copy"] as const;
@@ -12,7 +12,7 @@ export type WorktreeCleanupStep = (typeof WORKTREE_CLEANUP_STEPS)[number];
 /** 手順の呼び名（トースト・失敗のダイアログ・次の起動の「できなかった」） */
 export const WORKTREE_CLEANUP_STEP_LABELS: Record<WorktreeCleanupStep, string> = {
   docker: "コンテナとデータを消す",
-  remote: "リモートのブランチを消す",
+  remote: "GitHub 側のブランチを消す",
   pull: "本体を最新にする",
   trash_copy: "ゴミ箱へ移す",
 };

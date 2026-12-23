@@ -11,6 +11,12 @@ export interface RemoteBranchTarget {
   branch: string;
 }
 
+/** 消してほしいという頼み（seen_tip は、画面か AI が確かめたときに見た先。消してよいと決まったわけではなく、消す直前にもう一度確かめる） */
+export interface RemoteDeleteRequest {
+  target: RemoteBranchTarget;
+  seen_tip: string;
+}
+
 /** GitHub とリポジトリに確かめた事実 */
 export interface RemoteBranchFacts {
   /** 確かめるブランチ（手元と同じ名前） */

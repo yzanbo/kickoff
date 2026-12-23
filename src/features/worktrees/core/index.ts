@@ -122,10 +122,11 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     trashBin: deps.trash,
     terminals,
     workplace: k.workplace,
+    remoteBranches,
     mergeChecks,
     events: worktreeEvents,
   });
-  const aiFinish = new AiWorktreeFinish({ store: { projects, chats, events }, runner: deps.chat.runner, remover });
+  const aiFinish = new AiWorktreeFinish({ store: { projects, chats, events }, runner: deps.chat.runner, remover, remoteBranches });
   // ゴミ箱から戻す: フォルダと git の管理フォルダを元の場所へ戻す（前の形の件は控えから作り直す）。3 日たったら控えの参照を消す
   registerWorktreeTrash(deps.trash, { projects, create, events: worktreeEvents, cleanups, withRepoLock: deps.git.withRepoLock, publish: (e) => k.bus.publish(e) });
   registerBranchTrash(deps.trash, { projects, withRepoLock: deps.git.withRepoLock });

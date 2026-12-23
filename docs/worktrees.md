@@ -28,6 +28,9 @@
 - 事実を聞くのは github の `remoteBranchCheck.ts` で、worktrees の `remoteBranches`（`provide`）に登録する。確かめる相手は、消す命令の届くプッシュ用の URL で決める（2 つ以上なら確かめられない）。PR は、そのリポジトリ・fork の元・プロジェクトの連携先で見て、ほかの fork の同じ名前は除く。
 - 一部だけの答え・続きのページ・20 秒の時間切れも「確かめられない」。「取り込み済みか」（`mergeChecks`）とは別の問いなので、答えを使い回さない。
 
+- 消す命令を流すのは `RemoteBranches.remove` だけ。消す直前に全部を聞き直し、確かめたときの先のままのときだけ消す（`--force-with-lease`）。頼み（`RemoteDeleteRequest`）だけでは消せない。
+- AI の `finish_worktree` は、`delete_remote` を付けたとき（利用者が GitHub 側も消してと頼んだとき）だけ GitHub 側を消す。確かめは消し始める前に、片付け中の印を付けずに待つ。待つ間に作業が始まったら予約のまま待ち、ブランチが替わったら GitHub 側は消さない。
+
 ## 裏の後片付け
 
 - Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。

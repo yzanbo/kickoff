@@ -24,7 +24,7 @@ export const restoreText = (label: string, progress: number) => `「${label}」�
 /** 失敗した手順ごとのダイアログの見出し（1 つだけ失敗したとき） */
 const FAILED_TITLES: Record<WorktreeCleanupStep, string> = {
   docker: "コンテナとデータを消せませんでした",
-  remote: "リモートのブランチを消せませんでした",
+  remote: "GitHub 側のブランチを消せませんでした",
   pull: "本体を最新にできませんでした",
   trash_copy: "ゴミ箱へ写せませんでした",
 };
@@ -32,7 +32,7 @@ const FAILED_TITLES: Record<WorktreeCleanupStep, string> = {
 /** 手順ごとの、あとから自分で済ませる方法（ダイアログの末尾） */
 const STEP_HINTS: Record<WorktreeCleanupStep, string> = {
   docker: "コンテナとデータは、Docker の画面から消せます。",
-  remote: "リモートのブランチは、GitHub から消せます。",
+  remote: "GitHub 側のブランチは、GitHub の画面から消せます。",
   pull: "本体を最新にするには、本体の手元の変更を片付けてから、本体のフォルダで git pull を流してください。",
   trash_copy: "フォルダは外付けのディスクに残したままです。ゴミ箱から戻せます。",
 };

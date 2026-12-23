@@ -33,7 +33,7 @@ test("後片付けの知らせの見せ方: 始まり・進み具合は回る印
 
 test("後片付けの失敗のダイアログ: 1 つなら手順ごとの見出し、いくつもならまとめた見出し。理由と、あとから済ませる方法を手順の順に", () => {
   assert.equal(cleanupFailure(subject, [{ step: "docker", message: "x" }]).title, "コンテナとデータを消せませんでした");
-  assert.equal(cleanupFailure(subject, [{ step: "remote", message: "x" }]).title, "リモートのブランチを消せませんでした");
+  assert.equal(cleanupFailure(subject, [{ step: "remote", message: "x" }]).title, "GitHub 側のブランチを消せませんでした");
   assert.equal(cleanupFailure(subject, [{ step: "trash_copy", message: "x" }]).title, "ゴミ箱へ写せませんでした");
   const both = cleanupFailure(subject, [
     { step: "pull", message: "手元に変更があります" },
@@ -62,8 +62,8 @@ test("前の終了で打ち切った後片付け: ワークツリーごとにで
     { id: "b", project_id: 1, path: "/r-worktrees/old", branch: null, steps: ["remote"], created_at: "2026-12-04T00:00:00Z" },
   ]);
   assert.equal(title, "前回の終了で、ワークツリーの後片付けが終わりませんでした");
-  assert.match(message, /ワークツリー「feat-x」\n・本体を最新にする\nワークツリー「old」\n・リモートのブランチを消す/);
-  assert.match(message, /リモートのブランチは、GitHub から消せます。\n本体を最新にするには、本体のフォルダで git pull を流してください。$/);
+  assert.match(message, /ワークツリー「feat-x」\n・本体を最新にする\nワークツリー「old」\n・GitHub 側のブランチを消す/);
+  assert.match(message, /GitHub 側のブランチは、GitHub の画面から消せます。\n本体を最新にするには、本体のフォルダで git pull を流してください。$/);
   // 打ち切りは時間切れなので、失敗のときの「手元の変更を片付けてから」は添えない
   assert.doesNotMatch(message, /手元の変更/);
 });

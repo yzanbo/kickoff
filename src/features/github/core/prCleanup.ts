@@ -94,7 +94,7 @@ export class PrNoticeCleanup {
           deleteBranch: body.worktree_action === "both",
           downVolumes: body.down_volumes,
           dropDbConnections: body.drop_db_connections,
-          deleteMergedRemote: false,
+          remote: null,
           closeTerminals: body.close_terminals,
           // マージされたなら本体を最新にする（Mac の片付けのダイアログと同じ）
           pullMain: notice.pr.state === "MERGED",

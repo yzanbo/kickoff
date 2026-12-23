@@ -1,12 +1,14 @@
-// GitHub 側のブランチを消してよいかを確かめる（事実を聞くのは、登録された受け手 = github。決まりは @shared/worktrees/remoteBranch）
+// GitHub 側のブランチを消してよいかを確かめ、消す（事実を聞くのは、登録された受け手 = github。決まりは @shared/worktrees/remoteBranch）。GitHub 側のブランチを消す命令を流すのはここだけ
 import { errorMessage } from "@shared/foundation/errors";
 import type { Project } from "@shared/projects/types";
-import { remoteTargetOf, remoteVerdict, type RemoteBranchFacts, type RemoteBranchTarget, type RemoteVerdict } from "@shared/worktrees/remoteBranch";
+import { remoteTargetOf, remoteVerdict, verdictNotes, type RemoteBranchFacts, type RemoteBranchTarget, type RemoteDeleteRequest, type RemoteVerdict } from "@shared/worktrees/remoteBranch";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { listRemotes, shaOf, trackingOf } from "@/foundation/core/workplace/reads";
 
 /** GitHub に聞き終えるまでの上限（ms）。過ぎたら、答えの来ていないものを「聞けなかった」にする */
 const CHECK_LIMIT_MS = 20_000;
+/** 消す命令の上限（ms） */
+const DELETE_TIMEOUT_MS = 60_000;
 
 /** 聞いた答え（branch・tracked は手元だけで分かるので、聞く側では決めない） */
 export interface RemoteBranchAnswer {
@@ -25,10 +27,16 @@ export interface RemoteBranchCheck {
   merged_heads: string[];
 }
 
+/** 消してよいと確かめたもの（作るのは remove の中の、聞き直して「消せる」だったときだけ。頼み = RemoteDeleteRequest のままでは消せない） */
+interface ConfirmedRemoteDelete {
+  target: RemoteBranchTarget;
+  tip: string;
+}
+
 export class RemoteBranches {
   private port: RemoteBranchPort | null = null;
 
-  constructor(private readonly deps: { workplace: Pick<WorkplaceKit, "projectScopes">; limitMs?: number }) {}
+  constructor(private readonly deps: { workplace: Pick<WorkplaceKit, "projectScopes" | "git">; limitMs?: number }) {}
 
   provide(port: RemoteBranchPort): void {
     this.port = port;
@@ -54,5 +62,21 @@ export class RemoteBranches {
     } catch (e) {
       return { verdict: { kind: "unknown", reason: errorMessage(e) }, merged_heads: [] };
     }
+  }
+
+  /** 頼まれた GitHub 側のブランチを消す（後片付けの手順）。確かめてから時間が経っているので全部を聞き直し、消せなくなっていたら理由を投げる。もうなければ何もしない */
+  async remove(project: Project, { target, seen_tip }: RemoteDeleteRequest): Promise<void> {
+    const { verdict } = await this.check(project, target);
+    if (verdict.kind === "deleted" || verdict.kind === "never_pushed") return;
+    if (verdict.kind !== "deletable") throw new Error(verdictNotes(verdict, null)[0] ?? "GitHub のリモートがありません");
+    if (verdict.tip !== seen_tip) throw new Error("確かめたあとで GitHub 側のコミットが変わったので、消しませんでした");
+    await this.deleteConfirmed(project, { target, tip: verdict.tip });
+  }
+
+  /** 先が確かめたときのままのときだけ消す（聞き直してから消すまでの間に足されたコミットを消さないよう、GitHub に比べてもらう） */
+  private async deleteConfirmed(project: Project, { target, tip }: ConfirmedRemoteDelete): Promise<void> {
+    const ref = `refs/heads/${target.branch}`;
+    const net = this.deps.workplace.git(project.repo_path, { timeout: DELETE_TIMEOUT_MS });
+    await this.deps.workplace.projectScopes.run(project, () => net.run(["push", `--force-with-lease=${ref}:${tip}`, target.remote, "--delete", ref]));
   }
 }

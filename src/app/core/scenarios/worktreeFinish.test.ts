@@ -129,10 +129,10 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   const main = await mainChat(ctx);
   const cleanups: (string | null)[] = [];
   onTestFinished(ctx.bus.subscribe((e) => void (e.type === "worktree_cleanup" && e.path === wt && cleanups.push(e.window_id))));
-  const text = await worktreeFinisher.finishFromChat(main, "feat/gh");
+  const text = await worktreeFinisher.finishFromChat(main, "feat/gh", true);
   assert.match(text, /取り込み済み（GitHub の PR #12）/);
-  // リモートのブランチは後片付けで裏で消す（AI の答えには結果を入れない）
-  assert.match(text, /リモートのブランチ（origin\/feat\/gh）も裏で消します/);
+  // GitHub 側のブランチは後片付けで裏で消す（AI の答えには結果を入れない）
+  assert.match(text, /GitHub 側のブランチ（origin\/feat\/gh）も裏で消します。/);
   await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/gh"]).toString().trim() === "");
   // 頼んだウィンドウはないので、後片付けの知らせは window_id: null（画面はメインのウィンドウに出す）
   await until(() => cleanups.length >= 2);
@@ -145,8 +145,10 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   gitIn(wt2)("push", "-q", "-u", "origin", "feat/more");
   prFake.merged["feat/more"] = { number: 13, url: "u", head_sha: gitIn(wt2)("rev-parse", "HEAD").trim() };
   gitIn(wt2)("commit", "-q", "--allow-empty", "-m", "2");
-  const more = await worktreeFinisher.finishFromChat(main, "feat/more");
+  gitIn(wt2)("push", "-q", "origin", "feat/more");
+  const more = await worktreeFinisher.finishFromChat(main, "feat/more", true);
   assert.match(more, /取り込んでいないコミット 2 個をゴミ箱に入れて消しました。\nフォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、3 日間は Kickoff のゴミ箱から戻せます。/);
+  assert.match(more, /GitHub 側のブランチには触っていません（PR #13 のマージのあとに足されたコミットがあるので、消せません）。$/);
   assert.notEqual(execFileSync("git", ["ls-remote", "--heads", remote, "feat/more"]).toString().trim(), "");
   const item = store.trash.list(project.id).find((i) => i.label.startsWith("ワークツリー feat/more"))!;
   assert.equal(item.kind, "worktree");
@@ -164,7 +166,7 @@ test("squash でマージ済みのブランチをリモートごと消し、git 
   const tip = gitIn(wt)("rev-parse", "HEAD").trim();
   gitIn(wt)("push", "-q", "-u", "origin", "feat/gc");
   prFake.merged["feat/gc"] = { number: 15, url: "u", head_sha: tip };
-  await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/gc");
+  await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/gc", true);
   await until(() => gitIn(remote)("branch", "--list", "feat/gc").trim() === "");
   await until(() => git("for-each-ref", "refs/remotes/origin/feat/gc").trim() === "");
   git("reflog", "expire", "--expire=now", "--all");
@@ -185,9 +187,102 @@ test("AI の後始末: リモートの名前に / があっても、追いかけ
   gitIn(wt)("commit", "-q", "--allow-empty", "-m", "s");
   gitIn(wt)("push", "-q", "-u", "my/fork", "feat/slash");
   prFake.merged["feat/slash"] = { number: 14, url: "u", head_sha: gitIn(wt)("rev-parse", "HEAD").trim() };
-  const text = await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/slash");
-  assert.match(text, /リモートのブランチ（my\/fork\/feat\/slash）も裏で消します/);
+  const text = await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/slash", true);
+  assert.match(text, /GitHub 側のブランチ（my\/fork\/feat\/slash）も裏で消します/);
   await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/slash"]).toString().trim() === "");
+});
+
+test("AI の後始末: 頼まれなければ、PR がマージ済みでも GitHub 側は残す。頼まれても、追いかけ先が develop の feat で消すのは feat だけ", async () => {
+  const ctx = setup();
+  const { project, prFake, worktreeFinisher } = ctx;
+  const { git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const remote = bareRemote();
+  const upstream = bareRemote();
+  git("remote", "add", "origin", remote);
+  git("remote", "add", "upstream", upstream);
+  for (const name of ["origin", "upstream"]) git("push", "-q", name, "main:develop");
+  git("fetch", "-q", "--all");
+  const main = await mainChat(ctx);
+  const heads = (dir: string) => gitIn(dir)("for-each-ref", "--format=%(refname:short)", "refs/heads").trim().split("\n");
+  /** 追いかけ先が tracking のまま、origin の同じ名前へプッシュして PR をマージしたワークツリー */
+  const merged = async (branch: string, tracking: string, number: number) => {
+    const { wt } = await worktreeChat(ctx, branch);
+    gitIn(wt)("commit", "-q", "--allow-empty", "-m", branch);
+    gitIn(wt)("push", "-q", "origin", branch);
+    git("branch", "-q", `--set-upstream-to=${tracking}`, branch);
+    prFake.merged[branch] = { number, url: "u", head_sha: gitIn(wt)("rev-parse", "HEAD").trim() };
+  };
+  await merged("feat/keep", "origin/develop", 1);
+  await merged("feat/crossed", "origin/develop", 2);
+  await merged("feat/other", "upstream/develop", 3);
+  // develop の PR もマージ済み（main へ）。それでも相手にしない
+  prFake.merged.develop = { number: 9, url: "u", head_sha: git("rev-parse", "main").trim() };
+
+  assert.match(await worktreeFinisher.finishFromChat(main, "feat/keep"), /GitHub 側のブランチには触っていません。$/);
+  for (const [branch, tracking] of [["feat/crossed", "origin/develop"], ["feat/other", "upstream/develop"]]) {
+    const text = await worktreeFinisher.finishFromChat(main, branch, true);
+    assert.ok(text.includes(`GitHub 側のブランチ（origin/${branch}）も裏で消します`), text);
+    assert.ok(text.includes(`「${tracking}」は消しません`), text);
+  }
+  await until(() => ctx.worktreeCleanups.count() === 0);
+  assert.deepEqual(heads(remote), ["develop", "feat/keep"]);
+  assert.deepEqual(heads(upstream), ["develop"]);
+});
+
+test("予約した後始末で GitHub に確かめている間に作業が始まったら、予約を残して待ち、終わってから消す。ブランチが替わっていたら GitHub 側は消さない", async () => {
+  const ctx = setup();
+  const { api, project, prFake, provider, runner, store, worktreeFinisher } = ctx;
+  const { git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const remote = bareRemote();
+  git("remote", "add", "origin", remote);
+  const { chatId, wt } = await worktreeChat(ctx, "feat/wait");
+  const second = await sendAndWait(ctx, { projectId: project.id, text: "同じワークツリーで", body: { worktree_path: wt } });
+  gitIn(wt)("commit", "-q", "--allow-empty", "-m", "w");
+  gitIn(wt)("push", "-q", "-u", "origin", "feat/wait");
+  prFake.merged["feat/wait"] = { number: 21, url: "u", head_sha: gitIn(wt)("rev-parse", "HEAD").trim() };
+  const release = provider.hold();
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "片付けて" } });
+  await until(() => isBusy(ctx, chatId));
+  // 予約を試した結果（wait = まだ片付けられないので、予約を残した）
+  const tried: string[] = [];
+  const reserve = runner.reserveAtTurnEnd.bind(runner);
+  runner.reserveAtTurnEnd = (id, task) =>
+    reserve(id, {
+      ...task,
+      run: async (done) => {
+        const result = await task.run(done);
+        tried.push(result);
+        return result;
+      },
+    });
+  let asked = 0;
+  let releaseSecond = () => {};
+  prFake.onRemoteCheck = async () => {
+    if (++asked > 1) return;
+    releaseSecond = provider.hold();
+    await api("POST /api/chats/:chatId/messages", { params: { chatId: second }, body: { text: "割り込む作業" } });
+    await until(() => isBusy(ctx, second));
+  };
+  assert.match(await worktreeFinisher.finishFromChat(chatId, undefined, true), /片付けるときに確かめ、PR がマージ済みで消してよいときだけ消します/);
+  release();
+  await until(() => tried.length > 0);
+  assert.deepEqual([tried, asked], [["wait"], 1]);
+  assert.equal(store.chats.get(chatId)?.worktree_path, wt, "割り込んだ作業が終わるまで消さない");
+  assert.ok(fs.existsSync(wt));
+  releaseSecond();
+  await until(() => store.chats.get(chatId)?.worktree_path === null);
+  assert.equal(asked, 2, "割り込んだ作業のあとで確かめ直す");
+  await until(() => gitIn(remote)("branch", "--list", "feat/wait").trim() === "");
+
+  const { wt: wt2 } = await worktreeChat(ctx, "feat/switch");
+  gitIn(wt2)("commit", "-q", "--allow-empty", "-m", "s");
+  gitIn(wt2)("push", "-q", "-u", "origin", "feat/switch");
+  prFake.merged["feat/switch"] = { number: 22, url: "u", head_sha: gitIn(wt2)("rev-parse", "HEAD").trim() };
+  prFake.onRemoteCheck = async () => void gitIn(wt2)("checkout", "-q", "-b", "feat/next");
+  const text = await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/switch", true);
+  assert.match(text, /確かめている間に、ワークツリーのブランチが替わりました/);
+  await until(() => ctx.worktreeCleanups.count() === 0);
+  assert.notEqual(gitIn(remote)("branch", "--list", "feat/switch").trim(), "");
 });
 
 test("ディスクが外れているかもしれないワークツリーは、画面・AI のどちらからも片付けられず、記録もブランチも残る（ロックが付いていても）", async () => {

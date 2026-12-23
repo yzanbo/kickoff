@@ -150,7 +150,7 @@ test("フォルダのない後片付け（GitHub 側のブランチだけ）は�
     "#1 busy GitHub 側のブランチ「feat-a」を消しています…",
     "#2 busy GitHub 側のブランチ「feat-b」を消しています…",
     "#1 close",
-    "dialog リモートのブランチを消せませんでした",
+    "dialog GitHub 側のブランチを消せませんでした",
     "#2 done GitHub 側のブランチ「feat-b」を片付けました",
   ]);
 
