@@ -5,7 +5,7 @@ import type { Chat } from "@shared/chat/types";
 import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
-import { carryFiles, carryMissing, applyCarry, dropCarry, stashForCarry, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { carryFiles, carryMissing, carryRefusal, fileNames, applyCarry, dropCarry, stashForCarry, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { findWorktree, newWorktreeProblem, removeWorktree, worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -82,6 +82,8 @@ export async function planUserWorkplaceMove(
 
   const problem = await newWorktreeProblem(project.repo_path, branch);
   if (problem) throw new Invalid(problem);
+  const refusal = body.carry ? await carryRefusal(fromDir) : null;
+  if (refusal) throw new Invalid(refusal);
   const worktreePath = await worktreePathFor(project.repo_path, branch);
   let carried: CarriedChanges | null = null;
   let created = false;
@@ -127,13 +129,9 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
   return null;
 }
 
-/** 文に並べるファイルの数の上限（残りは数だけ） */
-const LEFTOVER_LIST_MAX = 10;
-
 /** 元の場所へ戻せなかった変更の知らせ */
 function leftoverNote(tag: string, files: string[]): string {
-  const rest = files.length - LEFTOVER_LIST_MAX;
-  const names = files.length ? `戻らなかったファイル: ${files.slice(0, LEFTOVER_LIST_MAX).join("、")}${rest > 0 ? `（ほか ${rest} 件）` : ""}` : "";
+  const names = files.length ? `戻らなかったファイル: ${fileNames(files)}` : "";
   return `持っていこうとしたコミットしていない変更を、元の場所へ戻せませんでした。変更は消さずに、履歴の退避「${tag}」に残してあります。${names}`;
 }
 

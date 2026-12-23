@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
-import { applyCarry, carryMissing, stashForCarry } from "./carry";
+import { applyCarry, carryMissing, carryRefusal, stashForCarry } from "./carry";
 
 /** a.txt の書き換え・b.txt の削除・まだ git add していない new.txt を退避に入れたリポジトリ */
 async function carriedRepo() {
@@ -37,4 +37,19 @@ test("リポジトリの中のフォルダでも、パスは一番上から数�
   const carried = await stashForCarry(path.join(dir, "app"));
   assert.ok(carried);
   assert.deepEqual(await carryMissing(path.join(dir, "app"), carried), { tracked: ["app/a.txt"], untracked: ["app/new.txt"] });
+});
+
+test("プロジェクトのフォルダの外にステージした変更があると、名前を挙げて断る（外のステージしていない変更・中だけの変更・持っていくものがないときは断らない）", async () => {
+  const { dir, git } = gitRepo({ files: { "app/a.txt": "a\n", "other.txt": "o\n" } });
+  const app = path.join(dir, "app");
+  fs.writeFileSync(path.join(dir, "other.txt"), "o changed\n");
+  git("add", "other.txt");
+  assert.equal(await carryRefusal(app), null, "持っていくものがない");
+  fs.writeFileSync(path.join(app, "a.txt"), "a changed\n");
+  git("add", "app/a.txt");
+  assert.match((await carryRefusal(app)) ?? "", /プロジェクトのフォルダ（app）の外に、ステージした変更がある[^:]*: other\.txt。/);
+  git("reset", "-q", "other.txt");
+  assert.equal(await carryRefusal(app), null);
+  git("add", "other.txt");
+  assert.equal(await carryRefusal(dir), null, "一番上がプロジェクトなら外はない");
 });

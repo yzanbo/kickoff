@@ -11,7 +11,7 @@ import type { Chat } from "@shared/chat/types";
 import { COMMON_PROJECT_LABEL, COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type ChatStoreDeps } from "@/features/chat/core/index";
-import { carryFiles } from "@/foundation/core/workplace/carry";
+import { carryFiles, carryRefusal } from "@/foundation/core/workplace/carry";
 import { listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
 import type { WorkplaceMovePlan } from "./reserve";
 import { busyChatsIn, CHILD_PROJECT_MOVE_REFUSAL, terminalLabel } from "./target";
@@ -117,6 +117,8 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
         if (input.carry) {
           if (finishing) throw new Error("このワークツリーは片付けを予約しているので、変更は持っていけません（片付けるときに控えに入ります。片付けの予約は取り消せません）。持っていかずに移してください");
           if (!fs.existsSync(dir)) throw new Error("いまの作業場所のフォルダがないので、変更は持っていけません");
+          const refusal = await carryRefusal(dir);
+          if (refusal) throw new Error(refusal);
           const files = await carryFiles(dir);
           if (files.length > 0) {
             if (!(await askCarry({ label: `新しいワークツリー（${branch}）`, files }))) throw new Error("利用者が変更を持っていくのを断ったので、予約しませんでした。持っていかずに移すか、利用者に聞いてください");

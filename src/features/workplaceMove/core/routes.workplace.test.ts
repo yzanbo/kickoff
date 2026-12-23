@@ -218,3 +218,20 @@ test("作業場所を移しても会話を続けられない AI（Gemini）: 会
   await untilIdle(ctx, chatId);
   assert.doesNotMatch(provider.lastTurnContext ?? "", /会話記録です/, "新しい会話で終わったら添えない");
 });
+
+test("プロジェクトのフォルダの外にステージした変更があれば、持っていく前に断る（ワークツリーを作らず、変更も動かさない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, store } = ctx;
+  const { dir, git } = gitRepo({ files: { "app/a.txt": "a\n", "other.txt": "o\n" } });
+  const app = store.projects.create({ name: "app", repo_path: path.join(dir, "app"), provider: "claude" });
+  const chat = store.chats.create({ project_id: app.id, provider: "claude", title: "t", status: "completed" });
+  fs.writeFileSync(path.join(dir, "app/a.txt"), "a changed\n");
+  fs.writeFileSync(path.join(dir, "other.txt"), "o changed\n");
+  git("add", "other.txt");
+  const res = await call("POST", `/api/chats/${chat.id}/workplace`, { worktree_path: null, new_worktree_branch: "feat/out", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /other\.txt/);
+  assert.equal(git("branch", "--list", "feat/out").trim(), "");
+  assert.equal(git("diff", "--cached", "--name-only").trim(), "other.txt");
+  assert.equal(git("stash", "list").trim(), "");
+});

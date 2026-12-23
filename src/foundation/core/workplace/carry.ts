@@ -6,12 +6,35 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { git, nulList, type Git } from "./git";
-import { changedCount, readStashes, repoTop } from "./reads";
+import { changedCount, gitPrefix, readStashes, repoTop } from "./reads";
 
 /** 持っていく途中の変更（stash の項目の ID と、見分ける印） */
 export interface CarriedChanges {
   sha: string;
   tag: string;
+}
+
+/** 文に並べるファイルの数の上限（残りは数だけ） */
+const FILE_LIST_MAX = 10;
+
+/** 文に並べるファイルの名前（多ければ先頭だけと、残りの数） */
+export function fileNames(files: readonly string[]): string {
+  const rest = files.length - FILE_LIST_MAX;
+  return `${files.slice(0, FILE_LIST_MAX).join("、")}${rest > 0 ? `（ほか ${rest} 件）` : ""}`;
+}
+
+/**
+ * dir のコミットしていない変更を持っていけない理由（持っていける・変更がなければ null）。
+ * git stash は範囲を「.」に絞っても、範囲の外でステージした変更まで退避に入れる。持っていく一覧に出ず、元の場所にも残って二重になるので断る
+ */
+export async function carryRefusal(dir: string): Promise<string | null> {
+  if ((await changedCount(dir, { scope: "." })) === 0) return null;
+  const prefix = await gitPrefix(dir);
+  if (!prefix) return null;
+  const staged = await git(dir).nul(["diff", "--cached", "--name-only", "--no-renames", "--no-relative", "-z"]);
+  const outside = staged.filter((file) => !file.startsWith(`${prefix}/`));
+  if (outside.length === 0) return null;
+  return `プロジェクトのフォルダ（${prefix}）の外に、ステージした変更があるので、コミットしていない変更を持っていけません: ${fileNames(outside)}。ステージを外すか、コミットしてからやり直してください`;
 }
 
 /**
