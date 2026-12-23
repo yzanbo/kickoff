@@ -32,6 +32,13 @@ export const workplacePath = (place: WorkplaceChoice): string | null | undefined
 export const isGoneWorktree = (list: readonly GitWorktree[] | undefined, worktree: string | null): boolean =>
   Boolean(list && worktree && !list.some((w) => w.path === worktree && !w.main && isUsableWorktree(w)));
 
+/** 取り直した一覧（reload）でも、もうないワークツリーか。取り直せなかったときは、手元の一覧のとおり「ない」とする */
+export const isStillGone = (reload: () => Promise<readonly GitWorktree[]>, worktree: string): Promise<boolean> =>
+  reload().then(
+    (list) => isGoneWorktree(list, worktree),
+    () => true,
+  );
+
 /**
  * もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で出す）。
  * 一覧にないときはフォルダ名で出す（プロジェクトのフォルダがリポジトリの中のフォルダなら、worktree はその中の位置なので、本体と同じ分を除いたワークツリーのフォルダ）
