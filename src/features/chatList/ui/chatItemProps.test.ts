@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import type { KeyboardEvent, MouseEvent } from "react";
-import { onTestFinished, test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { setKeysOf } from "@/foundation/ui/commands";
 import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { chatCommands } from "@/features/chat/ui";
+import { loadKnownChats } from "@/features/chat/ui/testing";
 import { chatItemProps, type ChatItemOptions } from "./chatItemProps";
 
 installMemoryStorage();
@@ -86,4 +88,21 @@ test("chatItemProps: 利用者がキーを付けたチャットの操作（名�
   const other = key("F8", true, { ctrlKey: true });
   props.onKeyDown(other);
   assert.equal(other.defaultPrevented, false);
+});
+
+test("chatItemProps: アーカイブのキーは、選んでいれば選んだチャット全部（ピントのある行を選んでいなくても）、選んでいなければその行に効かせる", async () => {
+  setKeysOf([{ entry: chatCommands.archive, keys: ["ctrl+F6"] }]);
+  onTestFinished(() => setKeysOf([{ entry: chatCommands.archive, keys: null }]));
+  const chats = [makeChat(1, { title: "調べもの" }), makeChat(2), makeChat(3), makeChat(4, { archived_at: "2026-12-01T00:00:00Z" })];
+  await loadKnownChats(chats.slice(0, 3), chats.slice(3));
+  // 押して出た確かめの題（どれも、やめる）
+  const press = async (selected?: ReadonlySet<number>) => {
+    const asked = answerConfirm(null);
+    setup({ selected }).props.onKeyDown(key("F6", true, { ctrlKey: true }));
+    await vi.waitFor(() => assert.equal(asked.length, 1));
+    return asked.map((a) => a.title);
+  };
+  assert.deepEqual(await press(), ["チャット「調べもの」をアーカイブしますか？"]);
+  assert.deepEqual(await press(new Set()), ["チャット「調べもの」をアーカイブしますか？"]);
+  assert.deepEqual(await press(new Set([2, 3, 4])), ["2 件のチャットをアーカイブしますか？"]);
 });

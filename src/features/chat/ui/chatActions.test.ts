@@ -98,8 +98,21 @@ test("まとめて戻すのを断られたら、アーカイブから戻せな�
   assert.equal(asked[1]?.title, "1 件はアーカイブから戻せませんでした");
 });
 
+/** いま出ている知らせ（HTML。文とボタンを読む） */
+const toasts = () => renderToStaticMarkup(createElement(ToastHost));
+
+test("1 件を削除したら、直に渡しても・選んだ 1 件でも、名前と「元に戻す」の知らせを出す（断られたら出さない）", async () => {
+  answerAll();
+  assert.equal(await confirmDeleteChats(makeChat(31, { title: "直に渡した" })), true);
+  assert.match(toasts(), /「直に渡した」をゴミ箱に入れました.*元に戻す/s);
+  assert.equal(await confirmDeleteChats([makeChat(32, { title: "選んだ 1 件" })]), true);
+  assert.match(toasts(), /「選んだ 1 件」をゴミ箱に入れました.*元に戻す/s);
+  fake.busy.add(33);
+  assert.equal(await confirmDeleteChats([makeChat(33, { title: "断られた" })]), false);
+  assert.ok(!toasts().includes("断られた"), toasts());
+});
+
 test("まとめて削除は、ゴミ箱に入れられた件数だけを知らせる（1 件も入れられなければ出さない）", async () => {
-  const toasts = () => renderToStaticMarkup(createElement(ToastHost));
   answerAll();
   fake.busy.add(1).add(2).add(3);
   const chats = [1, 2, 3, 4, 5].map((id) => makeChat(id));
