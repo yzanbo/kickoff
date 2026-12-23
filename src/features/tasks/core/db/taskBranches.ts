@@ -31,6 +31,8 @@ export function createTaskBranchStore(db: DatabaseSync) {
       const row = rowOf(taskId, name);
       return row && toRecord(row);
     },
+    /** その名前のブランチの記録があるタスク（どのプロジェクトのものも）と、記録した先 */
+    named: (name: string): { task_id: number; tip: string | null }[] => branches.list("name = ?", [name]).map(({ task_id, tip }) => ({ task_id, tip })),
     /** 同じ名前の行があれば書き替え、なければ足す */
     put(taskId: number, record: TaskBranchRecord): void {
       tx(db, () => {

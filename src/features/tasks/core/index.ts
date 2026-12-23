@@ -24,6 +24,8 @@ import { createTaskChats } from "./chats";
 import { createTaskClosings, type TaskWorktreesSource } from "./closing/index";
 import { showsClosing } from "./closing/closingModel";
 import { createClosingJobs } from "./closing/jobs";
+import { createBranchRecorder, type RemovingWorktree } from "./branches/recorder";
+import { branchTurnPart } from "./branches/turnPart";
 import { createTaskStart } from "./start";
 import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
@@ -45,6 +47,8 @@ import { createTaskStoppedWork } from "./stoppedWork";
 /** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
 export interface TasksApi {
   onWorktreeRemoved(projectId: number): void;
+  /** ワークツリーを消す直前（使っていたブランチを記録する。投げず、3 秒より長くは待たせない） */
+  onBeforeWorktreeRemove(e: RemovingWorktree): Promise<void>;
   /** GitHub の紐づけの状態を聞く関数をつなぐ（github は tasks より下だが、組み立てが両方を作ったときだけつなぐ） */
   provideGitHub(source: TaskGitHubSource): void;
   /** ワークツリーを調べる・消す関数をつなぐ（片付けで使う。つながなければ、ワークツリーは「ない」として動く） */
@@ -63,8 +67,8 @@ export interface TasksDeps {
    * 作業中（runner）と回答待ち（approvals）はロックを決める
    */
   chat: Pick<ChatApi, "store" | "runner" | "approvals" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
-  /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
-  workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved">;
+  /** チャットをほかのプロジェクトへ移した（タスクとのつながりを外す）・作業場所を移した（ブランチを記録する） */
+  workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved" | "onMoved">;
   /** 作業の終わりの通知に添える行の登録先（AI が実装後レビュー待ち・実装後レビュー確認・実装後レビュー修正済みへ移したタスク） */
   notifications: Pick<NotificationsApi, "addTurnNote">;
   /** Kickoff の中を探して開く AI のツール（下の palette。「タスク」の画面の 1 件を番号で引くものを登録する） */
@@ -109,9 +113,14 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chats: store.chats,
     upward: (chat) => lineageUpward(store.chats, chat),
     project: projectOf,
+    linked: (chatIds) => chatIds.forEach((id) => void branches.recordChat(id)),
     archiveFamily: (chat, own) => archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why, own) }, chat),
   });
   deps.chat.provideTaskOf((chat) => chats.taskOf(chat));
+  // タスクのチャットが使ったワークツリーのブランチの記録（離れたあとも、残ったものを片付けられるように）
+  const branches = createBranchRecorder({ service, chats, chatOf: (id) => store.chats.get(id), projectOf, projects: () => deps.projects.store.list(), log: k.log });
+  deps.chat.addTurnContributor(branchTurnPart(branches));
+  deps.workplaceMove.onMoved(branches.recordMoved);
   // タスクの「＋」で始めた新しいチャット（チャットのルートの task_number）は、作る前にタスクを確かめ、最初の作業の前に人がつないだことにする
   deps.chat.provideTaskLinker({
     check: (project, number) => jobs.refuse(service.require(project, number).id),
@@ -121,7 +130,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   // 本体のフォルダを変えたら、記録した作業場所をチャットと同じ表で付け替える（ノートのフォルダも一緒に変わることがあるので、変えたあとのプロジェクトで控えを書く）
   const repoMoves = createTaskRepoMoves({ db: k.db, service });
   deps.projects.afterRepoMove((before, moves) => repoMoves(projectOf(before.id) ?? before, moves));
-  const structure = createTaskStructure({ service, notes, log: k.log, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
+  const structure = createTaskStructure({ service, notes, log: k.log, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish, recordBranches: branches.recordTask });
   // 作業を頼まれたチャットが入れ替わった・人と外の AI が青の状態から移したときの止まった作業の取り消し（人が移したら、前の作業を頼まれたチャットと取り消したチャットの次の実行に知らせを添える）
   const stoppedWork = createTaskStoppedWork({ db: k.db, chats: store.chats, runner, note: (chatId, taskId, text) => turnParts.noteMoved(chatId, taskId, text), log: k.log });
   const names = {
@@ -168,6 +177,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chats,
     importChats,
     chatOf: (id) => store.chats.get(id),
+    recordBranches: branches.recordTask,
     renameChat: (id, title) => void store.chats.update(id, { title }),
   });
   // GitHub の紐づけの状態（GitHub に聞いた PR・Issue の要約。覚えはメモリだけ）
@@ -244,10 +254,11 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         // 開いているタスク詳細に、実装した作業場所とレビュー先を取り直させる
         service.changed(project, null);
       },
+      onBeforeWorktreeRemove: branches.recordRemoving,
       provideGitHub: (source) => githubStates.provide(source),
       provideWorktrees: (source) => void (worktrees = source),
     },
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, closings })],
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, closings, branches })],
     aiTools: [
       taskToolGroup({
         store,
@@ -271,8 +282,10 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
           .carryOver(project)
           .then(() => service.refreshBackups(project))
           .catch((err: unknown) => k.log.warn("タスクの控えを書き直せませんでした", err));
+      void branches.catchUp();
     },
     stop: () => {
+      branches.stop();
       jobs.stop();
       stopFollowing();
       stopLockWatch();

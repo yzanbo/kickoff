@@ -67,15 +67,22 @@ export async function upstreamOf(repo: string, branch: string): Promise<{ remote
 }
 
 /**
- * ブランチの追いかけ先（なければ null。Git が失敗したら投げる）。upstreamOf（@{upstream}）と違い、リモートから消えて手元の記録がなくなったあとの設定も
- * gone: true で返す。手元のブランチを追いかけている（リモートが「.」）ときは、リモートに相手がいないので null
+ * 手元のブランチの先のコミットと追いかけ先（ブランチがなければ null。Git が失敗したら投げる）。追いかけ先は upstreamOf（@{upstream}）と違い、
+ * リモートから消えて手元の記録がなくなったあとの設定も gone: true で返す。手元のブランチを追いかけている（リモートが「.」）ときは、リモートに相手がいないので null
  */
-export async function trackingOf(repo: string, branch: string): Promise<Tracking | null> {
-  const [line = ""] = await git(repo).lines(["for-each-ref", "--format=%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream:track)", `refs/heads/${branch}`]);
-  const [remote = "", ref = "", track = ""] = line.split("\0");
-  if (!remote || remote === "." || !ref.startsWith("refs/heads/")) return null;
-  return { remote, branch: ref.slice("refs/heads/".length), gone: track === "[gone]" };
+export async function branchHeadOf(repo: string, branch: string): Promise<{ tip: string; tracking: Tracking | null } | null> {
+  const wanted = `refs/heads/${branch}`;
+  const lines = await git(repo).lines(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream:track)", wanted]);
+  // 「feat」で聞くと、feat がなければ「feat/x」も返る
+  const found = lines.map((line) => line.split("\0")).find(([name]) => name === wanted);
+  if (!found) return null;
+  const [, tip = "", remote = "", ref = "", track = ""] = found;
+  const tracked = remote !== "" && remote !== "." && ref.startsWith("refs/heads/");
+  return { tip, tracking: tracked ? { remote, branch: ref.slice("refs/heads/".length), gone: track === "[gone]" } : null };
 }
+
+/** ブランチの追いかけ先（なければ null。決まりは branchHeadOf） */
+export const trackingOf = async (repo: string, branch: string): Promise<Tracking | null> => (await branchHeadOf(repo, branch))?.tracking ?? null;
 
 /** 退避（stash）の一覧（新しい順。ref は "stash@{0}" の形） */
 export async function readStashes(repo: string): Promise<{ ref: string; sha: string; message: string }[]> {

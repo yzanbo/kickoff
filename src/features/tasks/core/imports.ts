@@ -15,6 +15,7 @@ import type { Log } from "@/foundation/core/kernel";
 import { keepUnreadableBackup, readTaskBackup, type TaskBackupRead } from "./backup";
 import type { TaskChats } from "./chats";
 import { moveTaskFolder } from "./folderRename";
+import type { TaskRow } from "./db/tasks";
 import type { ImportChats } from "./pending";
 import type { TaskNotes, TaskService } from "./service";
 
@@ -25,6 +26,8 @@ export interface TaskImportDeps {
   chats: Pick<TaskChats, "link" | "linkOf" | "changed">;
   importChats: ImportChats;
   chatOf(chatId: number): Chat | undefined;
+  /** タスクのチャットの作業場所のブランチを記録する（フォルダの中のノートのチャットは、つなぐ操作を通らない） */
+  recordBranches(project: Project, task: TaskRow): void;
   /** チャットの名前を変える（chat の店。知らせ chat も出る） */
   renameChat(chatId: number, title: string): void;
 }
@@ -146,6 +149,10 @@ export function createTaskImports(d: TaskImportDeps) {
           }
           // 控えはタスクごとに別のファイルなので一緒に書く
           await Promise.all(ids.map((id) => s.backupTask(project, id)));
+          for (const id of ids) {
+            const task = s.tasks.byId(id);
+            if (task) d.recordBranches(project, task);
+          }
           if (ids.length > 0) {
             move.owe();
             d.chats.changed(project, ids);

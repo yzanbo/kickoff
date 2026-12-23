@@ -9,6 +9,7 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
 import type { TaskChats } from "./chats";
+import type { BranchRecorder } from "./branches/recorder";
 import type { TaskClosings } from "./closing/index";
 import { closingBodySchema, closingPlanQuery } from "./closing/schemas";
 import type { TaskEdits } from "./edits";
@@ -72,6 +73,7 @@ export function taskRoutes(d: {
   imports: TaskImports;
   githubStates: TaskGitHubStatesApi;
   closings: TaskClosings;
+  branches: Pick<BranchRecorder, "recordWorktree">;
 }) {
   const { service: s, structure, edits, proposals, chats, start, imports, githubStates, closings } = d;
   return implement(taskContract, {
@@ -254,6 +256,8 @@ export function taskRoutes(d: {
       body: implWorkplaceSchema,
       run: async ({ projectId, number, body }) => {
         await edits.setImplWorkplace(projectId, number, body);
+        // 選んだワークツリーにチャットがまだいなくても、残ったものとして片付けられるように
+        if (body.kind === "worktree" && body.worktree_path) void d.branches.recordWorktree(projectId, s.require(projectId, number).id, body.worktree_path);
         return s.detail(projectId, number);
       },
     },

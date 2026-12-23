@@ -41,6 +41,8 @@ export interface TaskStructureDeps {
   /** タスクのチャットの ID（消す前に、知らせ直すチャットを覚える） */
   chatIdsOf(project: Project, task: TaskRow): number[];
   republishChats(chatIds: readonly number[]): void;
+  /** タスクのチャットの作業場所のブランチを記録する（つなぐ操作を通らずに、タスクのチャットが増えたとき） */
+  recordBranches(project: Project, task: TaskRow): void;
 }
 
 export type TaskStructure = ReturnType<typeof createTaskStructure>;
@@ -129,6 +131,8 @@ export function createTaskStructure(d: TaskStructureDeps) {
         s.records.events.fromCandidate(row.id, candidateEvents);
         s.records.events.add(row.id, actor, { kind: "created", from_candidate: fromRel });
         await s.afterTaskChange(project, row, { chats: true });
+        // 候補のノートのチャットは、.md を移した知らせ（noteMoved）の時点ではまだタスクの行がない
+        d.recordBranches(project, row);
         return row;
       });
     },
@@ -221,6 +225,9 @@ export function createTaskStructure(d: TaskStructureDeps) {
               .catch((err) => d.log.warn("タスクのフォルダの中の同じ名前のファイルを変えられませんでした", err));
         }
       }
+      // ノートのチャットは、タスクのフォルダに入るだけでつながる
+      const entered = isUnder(e.to, TASK_ROOT) && !isUnder(e.from, TASK_ROOT) ? s.tasks.list(project.id).find((t) => isUnder(e.to, taskFolderPath(t.folder))) : undefined;
+      if (entered) d.recordBranches(project, entered);
       const pointing = s.tasks.refs.moveNote(project.id, e.from, e.to);
       for (const taskId of pointing) void s.backupTask(project, taskId);
       // Kickoff が動かしている間の一覧の知らせは、claim で預かり、動かした操作が終わりに 1 回だけ出す

@@ -216,6 +216,8 @@ export class WorktreeRemover {
       for (const chat of moved) await this.deps.moveWorkplace(chat.id, { worktreePath: null, reason: "worktree_finished", backedUp: loseChanges, finishedBranch: facts.branch }).catch((e: unknown) => void failedMoves.push({ chatId: chat.id, reason: errorMessage(e) }));
       for (const u of users) store.chats.clearWorktree(u.projectId, u.path, facts.branch);
     };
+    // 消すと、ブランチの先と追いかけ先の設定も読めなくなる
+    if (facts.branch !== null) await events.beforeRemove({ project, branch: facts.branch, chat_ids: moved.map((c) => c.id) });
     let trashId: string | null = null;
     // ブランチが消えたあとの失敗。片付けは最後まで進め、終わりに投げて知らせる
     let branchGone: BranchGoneError | null = null;
