@@ -7,6 +7,7 @@ import { MENU_HELPER, inSidebar, openSidebar, until } from "../sidebarView.mjs";
 const SHOWN = `
   const LOOKS = [
     ["メニュー", "[role=menu]"],
+    ["選んだ文のボタン", ".selection-attach"],
     ["名前の欄", ".popover .inline-name"],
     ["⌘K", "dialog.palette[open]"],
     ["設定", "dialog.tabbed-dialog[open]"],
@@ -29,8 +30,39 @@ async function escape(ctx) {
   return ctx.eval(inSidebar(`${SHOWN} ${until(`shown().join() !== ${JSON.stringify(before)}`, "Esc で何かが閉じる")} await frame(); await frame(); return shown();`));
 }
 
+/** Esc を 1 回押しても何も閉じないはずのとき: 3 フレーム待ち、残っているものを返す */
+async function escapeNothing(ctx) {
+  await ctx.press("Escape");
+  return ctx.eval(inSidebar(`${SHOWN} await frame(); await frame(); await frame(); return shown();`));
+}
+
 /** サイドバーの ⚙ のポップオーバーを開く（画面の中で使う文） */
 const OPEN_TUNER = `document.querySelector("button.sidebar-view-icon[aria-label='見え方を調整']").click();`;
+
+/** 会話の初めの文を選ぶ（選び終えた知らせも送る。画面の中で使う文） */
+const PICK_TEXT = `
+  const texts = document.createTreeWalker(document.querySelector(".chat-page [data-quotable]"), NodeFilter.SHOW_TEXT);
+  while (texts.nextNode().textContent.trim() === "") {}
+  getSelection().selectAllChildren(texts.currentNode.parentElement);
+  texts.currentNode.parentElement.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+`;
+
+/** つないだチャットの見出しからタスクの 1 件を開き、頼むポップオーバーから始める（画面の中で使う文。コアへは送らずに待たせ、failStart() で断られたことにする） */
+const startTask = (chatId) => `
+  const send = window.fetch;
+  window.fetch = (url, init) =>
+    /\\/tasks\\//.test(String(url)) && (init?.method ?? "GET") !== "GET"
+      ? new Promise((resolve) => { window.failStart = () => { window.fetch = send; resolve(Response.json({ error: "断られました" }, { status: 409 })); }; })
+      : send(url, init);
+  rowsOf(${chatId})[0].click();
+  ${until(`document.querySelector(".chat-task-number-chip")`, "見出しにタスクの番号が出る")}
+  document.querySelector(".chat-task-number-chip").click();
+  ${until(`document.querySelector(".task-start button")`, "頼むボタンが出る")}
+  document.querySelector(".task-start button").click();
+  ${until(`document.querySelector(".task-start-pop button.btn-primary:not(:disabled)")`, "始めるボタンを押せる")}
+  document.querySelector(".task-start-pop button.btn-primary").click();
+  ${until(`window.failStart`, "始めるよう頼む")}
+`;
 
 export default {
   name: "esc-one-at-a-time",
@@ -86,6 +118,20 @@ export default {
     await show(ctx, ["送信待ちの行"], `for (const row of [...document.querySelectorAll(".queued-list .queued-row")].slice(0, 2)) { click(row.querySelector(".queued-text"), { metaKey: true }); await frame(); }`);
     await show(ctx, ["ポップオーバー", "送信待ちの行"], OPEN_TUNER);
     out.queued = await twice();
+
+    await show(ctx, ["選んだ文のボタン"], PICK_TEXT);
+    await show(ctx, ["メニュー", "選んだ文のボタン"], `${until(`document.querySelector(".selection-note")`, "「ノート ▾」が出る")} document.querySelector(".selection-note").click();`);
+    out.quote = [await escape(ctx)];
+    await show(ctx, ["選んだ文のボタン"], `document.querySelector(".selection-attach button").focus();`);
+    out.quote.push(await escape(ctx));
+
+    await show(ctx, ["ポップオーバー"], startTask(chats.task));
+    await show(ctx, ["ポップオーバー", "選んだチャット"], `${pickChats} rowsOf(${chats.task})[0].focus();`);
+    out.starting = await escapeNothing(ctx);
+    await ctx.press("k", { meta: true });
+    await show(ctx, ["⌘K", "ポップオーバー", "選んだチャット"]);
+    await show(ctx, ["⌘K", "ポップオーバー", "選んだチャット"], `window.failStart(); ${until(`document.querySelector(".task-start-pop").textContent.includes("断られました")`, "始められなかった理由が出る")}`);
+    out.failed = await thrice();
   },
   async expect({ state: out }) {
     assert.deepEqual(out.menu, [["ポップオーバー"], []], "ポップオーバーの中から開いたメニューだけが閉じ、次の Esc でポップオーバーが閉じる");
@@ -96,5 +142,8 @@ export default {
     assert.deepEqual(out.side, [["選んだチャット"], []], "ピントが右の欄にあれば、欄だけが閉じ、選んだチャットは次の Esc で外れる");
     assert.deepEqual(out.outsideSide, ["右の欄"], "ピントが右の欄の外なら、選んだチャットだけが外れ、欄は残る");
     assert.deepEqual(out.queued, [["送信待ちの行"], []], "ポップオーバーだけが閉じ、選んだ送信待ちの行は次の Esc で外れる");
+    assert.deepEqual(out.quote, [["選んだ文のボタン"], []], "選んだ文のボタンから開いたメニューだけが閉じ、ボタンは（ピントが中にあっても）次の Esc で消える");
+    assert.deepEqual(out.starting, ["ポップオーバー", "選んだチャット"], "始めている間は、ポップオーバーも、裏の選んだチャットもそのまま");
+    assert.deepEqual(out.failed, [["ポップオーバー", "選んだチャット"], ["選んだチャット"], []], "始められなかったあとも、始めている間に出した ⌘K のほうが先に閉じる");
   },
 };

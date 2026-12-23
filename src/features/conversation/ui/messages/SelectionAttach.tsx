@@ -227,7 +227,7 @@ export function SelectionAttachBox({
   // スクロールしたら位置がずれるので消す
   useWindowEvent("scroll", () => !held && close(), true, true);
   // 足す先のボタンは小さなポップオーバーと同じキー（popoverKeys.close。既定は Esc）で消す
-  const { onKeyDown } = useDismiss(boxRef, close, { enabled: Boolean(shown) && !held, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
+  const { onKeyDown } = useDismiss(boxRef, close, { enabled: Boolean(shown), held, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
 
   if (!shown) return null;
   const extraNode = extra?.(shown.picked, { hold: setHeld, done: finish });

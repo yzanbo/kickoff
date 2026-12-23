@@ -31,7 +31,7 @@ interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   label: string;
   /** 外側のクリックとして閉じない要素のセレクタ（中から開く確かめのダイアログなど） */
   ignore?: string;
-  /** false の間は、外側のクリック・閉じるキーで閉じない（中で画像を全画面で見ている間など） */
+  /** false の間は、外側のクリック・閉じるキーで閉じない（始めている間・中で画像を全画面で見ている間など。useDismiss の held） */
   dismissable?: boolean;
   /** body の直下に出す（開いた場所の文字の大きさ・折り返しなどを受け継がせないとき）。既定は開いた場所に置く */
   portal?: boolean;
@@ -65,7 +65,7 @@ export function Popover({
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(onClose);
-  const dismiss = useDismiss(ref, onClose, { anchor, enabled: dismissable, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
+  const dismiss = useDismiss(ref, onClose, { anchor, held: !dismissable, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
   useOverlayOpen(true);
   useFloating(
     ref,

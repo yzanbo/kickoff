@@ -8,6 +8,11 @@ interface DismissOptions {
   anchor?: RefObject<HTMLElement | null>;
   /** false の間は何もしない（開いているときだけ有効にする） */
   enabled?: boolean;
+  /**
+   * 開いたまま、閉じるのを止めている間か（始めている・中から開いた確かめに答えているなど）。外側のクリックでも閉じるキーでも閉じず、いちばん上で受けた閉じるキーは後ろのものにも渡さない。
+   * 重なりの順は保つ（enabled を false にして止めると、止め終えたときに、止めている間に出した ⌘K などの上とみなされ、裏のこちらが先に閉じる）
+   */
+  held?: boolean;
   /** 外側の mousedown で閉じるか（既定は閉じる） */
   outside?: boolean;
   /** このセレクタに当たる要素の mousedown では閉じない（開閉ボタン自体など。そちらで開閉する） */
@@ -45,60 +50,72 @@ function holdDragRegions(): () => void {
  * 埋め込みのページ（webview・iframe）の中を押したときも、外側のクリックとして閉じる（mousedown が届かないので、ピントがそこへ移ったことで見る）
  */
 export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => void, options: DismissOptions): { onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => void } {
-  const { anchor, enabled = true, outside = true, ignore, isCloseKey } = options;
-  const dismiss = useEffectEvent(onDismiss);
+  const { anchor, enabled = true, held = false, outside = true, ignore, isCloseKey } = options;
   const closeKey = useEffectEvent(isCloseKey);
+  /** 閉じる（止めている間は何もしない） */
+  const dismiss = useEffectEvent(() => {
+    if (!held) onDismiss();
+  });
   // いま渡されている要素（ほかの層の知らせの中からも読む。描く中では呼ばない）
   const currentElements = useEffectEvent(() => [box.current, anchor?.current ?? null]);
-  /** 開いている間の自分の層（閉じている・止めている間は null） */
+  /** 開いている間の自分の層（閉じている間は null） */
   const opened = useRef<Layer | null>(null);
 
+  // 重なりの順と閉じるキー（開いている間はずっと持つ。止める・ignore が変わるたびに足し直すと、間に開いたものと順が入れ替わる）
   useEffect(() => {
     if (!enabled) return;
-    const elements: Layer = () => currentElements();
-    const closeLayer = openLayer(elements);
-    opened.current = elements;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (elements().some((el) => el?.contains(target))) return;
-      if (ignore && target.closest?.(ignore)) return;
-      if (insideLaterLayer(elements, target)) return;
-      dismiss();
-    };
-    /** 外側の要素へ移ったか（中・後から開いた層の中なら閉じない） */
-    const outsideOf = (target: Node) => !elements().some((el) => el?.contains(target)) && !insideLaterLayer(elements, target);
+    const layer: Layer = () => currentElements();
+    const closeLayer = openLayer(layer);
+    opened.current = layer;
     const onKey = (e: KeyboardEvent) => {
-      if (!closeKey(e) || !isTopLayer(elements)) return;
+      if (!closeKey(e) || !isTopLayer(layer)) return;
       // 箱の中で押したキーは、中の欄のあとに箱の onKeyDown が受ける
-      if (e.target instanceof Node && elements()[0]?.contains(e.target)) return;
+      if (e.target instanceof Node && layer()[0]?.contains(e.target)) return;
       e.stopImmediatePropagation();
       // 開いている <dialog> の Esc（cancel）は伝えるのを止めても起きるので、既定の動きも止める
       // （大きく見た画像の右クリックのメニューを Esc で閉じると、画像のダイアログまで閉じてしまう）
       e.preventDefault();
       dismiss();
     };
-    if (outside) window.addEventListener("mousedown", onDown);
-    // 埋め込みのページの中を押した（mousedown は届かない）
-    const offEmbedded = outside ? onEmbeddedPageFocus((el) => outsideOf(el) && dismiss()) : undefined;
-    const release = outside ? holdDragRegions() : undefined;
     // 後ろのものより先に受け取るため、捕捉フェーズで聞く
     window.addEventListener("keydown", onKey, true);
     return () => {
       closeLayer();
       opened.current = null;
-      window.removeEventListener("mousedown", onDown);
-      offEmbedded?.();
       window.removeEventListener("keydown", onKey, true);
-      release?.();
     };
-  }, [enabled, outside, ignore]);
+  }, [enabled]);
+
+  const closesOutside = enabled && outside && !held;
+  useEffect(() => {
+    if (!closesOutside) return;
+    /** 外側か（箱・anchor と、後から開いた層の中は、外側とみなさない） */
+    const outsideOf = (target: Node) => {
+      const layer = opened.current;
+      return layer !== null && !layer().some((el) => el?.contains(target)) && !insideLaterLayer(layer, target);
+    };
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (ignore && target.closest?.(ignore)) return;
+      if (outsideOf(target)) dismiss();
+    };
+    window.addEventListener("mousedown", onDown);
+    // 埋め込みのページの中を押した（mousedown は届かない）
+    const offEmbedded = onEmbeddedPageFocus((el) => outsideOf(el) && dismiss());
+    const release = holdDragRegions();
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      offEmbedded();
+      release();
+    };
+  }, [closesOutside, ignore]);
 
   return {
     onKeyDown: (e) => {
       // 中の欄が使ったキーでは閉じない
       if (e.defaultPrevented || !isCloseKey(e.nativeEvent) || !opened.current || !isTopLayer(opened.current)) return;
       consumeKey(e);
-      onDismiss();
+      if (!held) onDismiss();
     },
   };
 }

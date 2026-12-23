@@ -24,4 +24,4 @@
 - ツールパネルの「AI に渡す」の「新しい子チャットで聞く」（`childChatHandOff`）はいちばん上の親のみ出す（子チャットだと親へ画面が移るため）。
 - 親のチップ 1 回押しは待つ（`useClickOrDouble`）。新しい子の明滅（`freshChildren`）は会話欄を隠す間出さない。
 - 親への依頼文は `@shared/chat/handoff` と `core/context.ts` の 1 行（変えたら両方）。
-- タブの印は `role="button"` の span、一覧は body に出す（中のクリック・キーをタブに届かせない。Esc は止めない）。
+- タブの印は `role="button"` の span、一覧は body に出す（中のクリック・キーをタブに届かせない。Esc は一覧が受ける）。
