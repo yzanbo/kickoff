@@ -2,8 +2,11 @@
 // git stash を使う: まだ Git にないファイルも持っていき（-u）、Git で無視しているものは持っていかず、ステージしたかどうかも保つ（apply --index）。
 // stash の一覧はリポジトリのすべての作業場所で共有なので、印（メッセージ）と中身の ID で自分の項目を見分け、位置（stash@{n}）を決め打ちしない
 import { randomUUID } from "node:crypto";
-import { git } from "./git";
-import { changedCount, readStashes } from "./reads";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { git, nulList, type Git } from "./git";
+import { changedCount, readStashes, repoTop } from "./reads";
 
 /** 持っていく途中の変更（stash の項目の ID と、見分ける印） */
 export interface CarriedChanges {
@@ -20,7 +23,8 @@ export async function stashForCarry(dir: string): Promise<CarriedChanges | null>
   const tag = `kickoff-carry-${randomUUID()}`;
   await git(dir, { timeout: 120_000 }).run(["stash", "push", "--include-untracked", "-m", tag, "--", "."]);
   const sha = await findStash(dir, tag);
-  if (!sha) throw new Error("持っていく変更を stash に入れられませんでした");
+  // 入れたのに見つからないときは、手で探せるように印を書く（変更は作業ツリーからもう外れている）
+  if (!sha) throw new Error(`持っていく変更を入れた退避「${tag}」が見つかりません`);
   return { sha, tag };
 }
 
@@ -33,6 +37,32 @@ export async function applyCarry(dir: string, carried: CarriedChanges): Promise<
 export async function dropCarry(dir: string, carried: CarriedChanges): Promise<void> {
   const found = (await readStashes(dir)).find((s) => s.sha === carried.sha && s.message.endsWith(carried.tag));
   if (found) await git(dir).run(["stash", "drop", found.ref]);
+}
+
+/**
+ * 持っていく変更のうち、dir にいまその中身で入っていないファイル（リポジトリの一番上からのパス。消したはずなのに残っているものも）。
+ * tracked = もとからあるファイルと git add 済みの新しいファイル / untracked = まだ git add していない新しいファイル
+ */
+export async function carryMissing(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<{ tracked: string[]; untracked: string[] }> {
+  // git diff の名前はリポジトリの一番上から数えるので、そこで動かす
+  const top = git((await repoTop(dir)) ?? dir);
+  const names = ["diff", "--name-only", "--no-renames", "--no-relative", "-z"];
+  const [carried, differs] = await Promise.all([top.nul([...names, `${sha}^1`, sha]), top.nul([...names, sha])]);
+  const now = new Set(differs);
+  return { tracked: carried.filter((file) => now.has(file)), untracked: await untrackedMissing(top, sha) };
+}
+
+/** 退避にある、まだ git add していなかった新しいファイル（3 つ目の親）のうち、作業ツリーの中身と違うもの。別の索引に読み込んで比べる（改行の変換やリンクを git に任せる） */
+async function untrackedMissing(top: Git, sha: string): Promise<string[]> {
+  if (!(await top.ok(["rev-parse", "--verify", "-q", `${sha}^3`]))) return [];
+  const work = await fs.mkdtemp(path.join(os.tmpdir(), "kickoff-carry-"));
+  try {
+    const env = { GIT_INDEX_FILE: path.join(work, "index") };
+    await top.run(["read-tree", `${sha}^3`], { env });
+    return nulList(await top.run(["diff", "--name-only", "--no-renames", "--no-relative", "-z"], { env }));
+  } finally {
+    await fs.rm(work, { recursive: true, force: true });
+  }
 }
 
 /** 持っていくファイルの一覧（移す前の確かめに出す。dir の中から見たパス） */

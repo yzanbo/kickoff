@@ -69,13 +69,14 @@ export interface WorkplaceMoveInput {
 
 /**
  * 移す前後の手順（利用者・AI が新しいワークツリーへ移すとき）: before = ワークツリーを作る・変更を持っていく（決まった作業場所などを返す）、
- * confirm = 用意のあと、会話を写し始める直前の最後の確かめ（投げれば移さない）、after = 移せたあとの片付け（持っていった変更の stash を消す）、undo = 移せなかったときに元へ戻す
+ * confirm = 用意のあと、会話を写し始める直前の最後の確かめ（投げれば移さない）、after = 移せたあとの片付け（持っていった変更の stash を消す）、
+ * undo = 移せなかったときに元へ戻す（before の途中で失敗したときも呼ぶ。どこまで進んだかは手順の側が覚える）。戻しきれなければ、利用者に伝える文を返す
  */
 export interface WorkplaceMoveSteps {
   before?: () => Promise<Partial<WorkplaceMoveInput>>;
   confirm?: () => void;
   after?: () => Promise<void>;
-  undo?: () => Promise<void>;
+  undo?: () => Promise<string | null>;
 }
 
 /** 利用者・AI が移すとき（写せなければ移さない）か、Kickoff が自動で変えるとき（作業場所はもうないので、写せなくても移す） */
@@ -202,7 +203,8 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
     // そのあと会話を写し始めるので、何も変えないうちに。呼ぶ所ごとに確かめると、呼ぶ所が増えたときに確かめ忘れが起こるため、ここ 1 か所で）
     refuseClosedProject(deps.store, chatId, input);
     // 片付け中のワークツリーへは移せない。これも withIdleChat より前に見る（同じ理由）。会話を写す間に、移す先を片付けられないようにも効く
-    return runner.enterWorkplace(input.worktreePath, () =>
+    let leftover: string | null = null;
+    const moving = runner.enterWorkplace(input.worktreePath, () =>
       // AI の予約は作業の終わりに移す（作業中として数えたまま呼ぶ）ので、確かめるのは利用者が移すときだけ
       runner.withIdleChat(
         chatId,
@@ -210,8 +212,12 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
         "作業場所の変更",
         async ({ undo }) => {
           // 移す前の用意（新しいワークツリーを作る・変更を持っていく）も作業中として数える間に行い、移せなければ元に戻す
+          undo.add(async () => {
+            leftover = (await steps?.undo?.()) ?? null;
+            // AI の予約を取り消したときはエラーが画面に出ないので、会話にも残す
+            if (leftover) deps.store.events.add(chatId, { type: "notice", message: leftover });
+          });
           const prepared = { ...input, ...(await steps?.before?.()) };
-          undo.add(() => steps?.undo?.());
           steps?.confirm?.();
           const chat = await moveChatWorkplace(deps, chatId, prepared);
           await steps?.after?.();
@@ -220,6 +226,10 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
         { check: input.reason === "user", forgetRecovery: true, next: () => (input.reason === "user" ? "deliver" : undefined) },
       ),
     );
+    return moving.catch((e: unknown) => {
+      if (leftover === null || input.reason !== "user") throw e;
+      throw new Invalid(`${errorMessage(e)}。${leftover}`);
+    });
   };
 }
 

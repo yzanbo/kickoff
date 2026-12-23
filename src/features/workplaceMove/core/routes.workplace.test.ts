@@ -102,6 +102,25 @@ test("会話を写せなければ移さない（G6）: 作ったワークツリ�
   assert.equal((await boundaryOf(ctx, chatId)), null);
 });
 
+test("移すのに失敗し、変更を元の場所へも戻せないとき（その間に同じファイルを書き換えられた）は、退避を残し、エラーと会話の両方で知らせる", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project, provider } = ctx;
+  const chatId = await mainChat(ctx);
+  const file = path.join(project.repo_path, "a.txt");
+  fs.writeFileSync(file, "mine\n");
+  provider.onCopy = () => fs.writeFileSync(file, "ほかのチャットの変更\n");
+  provider.copyError = "壊れています";
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/fail", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /会話を新しいセッションに写せなかった[\s\S]*元の場所へ戻せませんでした[\s\S]*退避「kickoff-carry-[^」]+」に残してあります。戻らなかったファイル: a\.txt/);
+  assert.equal(fs.readFileSync(file, "utf8"), "ほかのチャットの変更\n", "書き換えられたファイルは触らない");
+  const git = gitIn(project.repo_path);
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+  assert.equal(git("branch", "--list", "feat/fail").trim(), "", "ワークツリーとブランチは消す");
+  const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+  assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
+});
+
 test("移す前の会話が AI の側にもうなければ、記録を引き継いだ新しい会話で移す（本体があるか分からないときは移さない）", async () => {
   const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
   const { call, project, provider } = ctx;

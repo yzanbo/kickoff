@@ -5,7 +5,7 @@ import type { Chat } from "@shared/chat/types";
 import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
-import { carryFiles, applyCarry, dropCarry, stashForCarry, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { carryFiles, carryMissing, applyCarry, dropCarry, stashForCarry, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { findWorktree, newWorktreeProblem, removeWorktree, worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -85,11 +85,11 @@ export async function planUserWorkplaceMove(
   const worktreePath = await worktreePathFor(project.repo_path, branch);
   let carried: CarriedChanges | null = null;
   let created = false;
-  // 新しいワークツリーと持っていった変更を片付けて、元のまま（変更は元の場所）に戻す
-  const rollback = async () => {
-    if (carried) await applyCarry(fromDir, carried).catch(() => {});
+  // 持っていった変更を元の場所へ戻し、新しいワークツリーを消す。退避を消すのは戻せたときだけ（戻せなければ、変更があるのは退避だけになる）
+  const rollback = async (): Promise<string | null> => {
+    const leftover = carried ? await returnCarry(fromDir, carried) : null;
     if (created) await removeWorktree(project.repo_path, worktreePath, { force: true, deleteBranch: true }).catch(() => {});
-    if (carried) await dropCarry(fromDir, carried).catch(() => {});
+    return leftover;
   };
   return {
     input: { worktreePath, reason },
@@ -103,9 +103,6 @@ export async function planUserWorkplaceMove(
           carried = await stashForCarry(fromDir);
           if (carried) await applyCarry(worktreePath, carried);
         } catch (e) {
-          await rollback();
-          created = false;
-          carried = null;
           throw new Invalid(`コミットしていない変更を持っていけなかったので、作業場所を移しませんでした（${e instanceof Error ? e.message : String(e)}）`);
         }
         return carried ? { carried: true } : {};
@@ -116,5 +113,27 @@ export async function planUserWorkplaceMove(
       undo: rollback,
     },
   };
+}
+
+/** 持っていった変更を元の場所へ戻し、退避を消す。戻せなければ（ほかのチャットが同じファイルを書き換えたなど）退避を残し、利用者に伝える文を返す */
+async function returnCarry(dir: string, carried: CarriedChanges): Promise<string | null> {
+  try {
+    await applyCarry(dir, carried);
+  } catch {
+    const missing = await carryMissing(dir, carried).catch(() => null);
+    return leftoverNote(carried.tag, missing ? [...missing.tracked, ...missing.untracked] : []);
+  }
+  await dropCarry(dir, carried).catch(() => {});
+  return null;
+}
+
+/** 文に並べるファイルの数の上限（残りは数だけ） */
+const LEFTOVER_LIST_MAX = 10;
+
+/** 元の場所へ戻せなかった変更の知らせ */
+function leftoverNote(tag: string, files: string[]): string {
+  const rest = files.length - LEFTOVER_LIST_MAX;
+  const names = files.length ? `戻らなかったファイル: ${files.slice(0, LEFTOVER_LIST_MAX).join("、")}${rest > 0 ? `（ほか ${rest} 件）` : ""}` : "";
+  return `持っていこうとしたコミットしていない変更を、元の場所へ戻せませんでした。変更は消さずに、履歴の退避「${tag}」に残してあります。${names}`;
 }
 
