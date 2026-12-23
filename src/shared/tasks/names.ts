@@ -100,6 +100,15 @@ export const OLD_DESIGN_FILES = ["実装設計.md", "設計書.md", "設計と�
  */
 export const isHtmlSpecFile = (name: string): boolean => name.endsWith(" 仕様書.html");
 
+/** タスクのフォルダの直下の名前から設計書を選ぶ（いまの名前 → 前の名前の順。なければ null） */
+export const designFileOf = (names: readonly string[]): string | null => [DESIGN_FILE, ...OLD_DESIGN_FILES].find((name) => names.includes(name)) ?? null;
+
+/** タスクのフォルダの直下の名前から仕様書を選ぶ（「タスクの名前.md」→ HTML の仕様書（2 つ以上あれば名前の順の 1 つ目）。なければ null） */
+export function specFileOf(names: readonly string[], taskName: string): string | null {
+  const md = `${taskName}.md`;
+  return names.includes(md) ? md : (names.filter(isHtmlSpecFile).sort((a, b) => a.localeCompare(b))[0] ?? null);
+}
+
 /** AI のレビューのファイルの名前の頭（側ごと。古い「レビュー N.md」は実装後レビューのファイルとして読む） */
 const REVIEW_FILE_HEADS: Record<ReviewSide, string> = { spec: "仕様レビュー", impl: "実装後レビュー" };
 
