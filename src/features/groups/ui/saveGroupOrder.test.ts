@@ -1,10 +1,13 @@
-import { beforeEach, test, vi } from "vitest";
+import { beforeEach, onTestFinished, test, vi } from "vitest";
 import assert from "node:assert/strict";
-import { deferred } from "@shared/foundation/testing/async";
+import { deferred, settle } from "@shared/foundation/testing/async";
+import { makeGroup } from "@shared/groups/testing";
+import { publishServerEvent } from "@/foundation/ui/api/events";
 import { readSetting } from "@/foundation/ui/storage";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { saveGroupOrder } from "./saveGroupOrder";
 import { storage } from "./storage";
+import { groupsStore } from "./stores/groups";
 
 installMemoryStorage();
 
@@ -46,6 +49,20 @@ test("saveGroupOrder: 両方が変わる並べ替えは、並びを保存でき�
   answer.resolve(saved());
   await saving;
   assert.deepEqual(spot(1), []);
+});
+
+test("saveGroupOrder: 答えより先に、知らせで画面の並びがそろったら、そこで「No Chat Group」の位置も変える（並びだけが変わった画面を見せない）", async () => {
+  onTestFinished(() => groupsStore.drop(1));
+  groupsStore.set(1, [makeGroup(1), makeGroup(2), makeGroup(3)]);
+  answers = [deferred<Response>().promise];
+  const saving = saveGroupOrder(1, { ids: [2, 3, 1], spot: [2] });
+  // 知らせは、位置の変わったグループごとに 1 つずつ届く
+  for (const [id, position] of [[2, 1], [3, 2]] as const) publishServerEvent({ type: "group", group: makeGroup(id, { position }) });
+  await settle();
+  assert.equal(spot(1), null);
+  publishServerEvent({ type: "group", group: makeGroup(1, { position: 3 }) });
+  await saving;
+  assert.deepEqual(spot(1), [2]);
 });
 
 test("saveGroupOrder: 両方が変わる並べ替えに失敗したら、「No Chat Group」の位置を変えずに投げる", async () => {
