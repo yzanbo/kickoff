@@ -23,7 +23,7 @@
 - 手動の並びはプロジェクトに 1 本（`Chat.position`）。どの並び順でも落とすと見えている並びで保存し手動にする。
 - 並びは `chatListOptions` → `arrangeBuckets` の 1 か所。絞り込みと No Chat Group の位置はサイドバーの描く行だけに渡し、写す `useChatOrder`（並べ替え・下書きの置き場・chatPanel のタブの列）は No Chat Group が下。
 - タスク別（`task`）はタスクの一覧の並びでタスクなし（`untasked`）が下。閉じていないタスクは空でも作り、完了・取消は閉じる（`opensByDefault`）。一覧とつなぎ方は tasks が `chatTaskSources` に登録。
-- 右クリックと「…」はパネルのタブと同じ `ChatMenuItems` / `DraftMenuItems`（上の機能は `chatMenuActions`）。固定・アーカイブ・削除のボタンを行に並べない。
+- 右クリックと「…」はパネルのタブと同じ `ChatMenuItems`・`useDraftMenu`（上の機能は `chatMenuActions`）。固定・アーカイブ・削除のボタンを行に並べない。
 - 複数選択は画面ごとに 1 つ（サイドバー・ボード。消えたものは外す）。選ぶ・範囲・キーの操作は DOM を読まず画面のモデルの並び（サイドバーは見えている行の並びと行のキー、ボードは描き分けのモデルのカードの並び）で決め、DOM はピントのある行・要素が残るか・ピントを当てるのにだけ読む。
 
 ## 落とし穴

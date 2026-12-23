@@ -17,7 +17,7 @@
 - ボードはパネルを持たず、カードは「チャット」タブで開く（`useChatsTabLinks` の `BoardChats`。全プロジェクトのボードはそのプロジェクトへ移る）。
 - ボードごとの違いは `useBoardCards` の `classFor` などだけで渡す（カードを描く所を増やさない）。
 - 見え方は 1 つの設定 `BoardViewState`。全プロジェクトとプロジェクトのボードで別のキー。部品は `useBoard()` から読み、`allProjects` を props で渡さない。
-- ビューは見え方の組を覚え、当てるときに各設定へ書く（`apply`）。名前の検索・作業場所の絞り込みは入れない。タブは chatList の `NamedViewTabs`、操作は土台の `useNamedViews`。
+- ビューは見え方の組を覚え、当てるとその 1 つの設定に書く（`apply`）。名前の検索・作業場所の絞り込みは入れない。タブは chatList の `NamedViewTabs`、操作は土台の `useNamedViews`。
 - 初めのビューは `ui/initialViews.ts` の `DEFAULT_PROJECT_VIEWS` など。すべて消したら `[]` を覚えて戻さない。
 - 狭いときは `@container` と `useWrapCompact` で詰める（決め打ちの幅で切り替えない）。
 
