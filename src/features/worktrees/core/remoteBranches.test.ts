@@ -26,7 +26,7 @@ function world() {
   const branches = new RemoteBranches({ workplace: createWorkplaceKit(), limitMs: 5_000 });
   branches.provide({
     check: async () => {
-      const answer = { has_github: true, repo: ok({ host: "github.com", name: "o/r" }), tip: ok(tipOnRemote()), default_branch: ok("main"), base_of: ok([]), open: ok([]), merged: ok([{ number: 5, head: tip }]), ...facts };
+      const answer = { has_github: true, repo: ok({ host: "github.com", name: "o/r" }), tip: ok(tipOnRemote()), default_branch: ok("main"), protected: ok(false), base_of: ok([]), open: ok([]), merged: ok([{ number: 5, head: tip }]), ...facts };
       after();
       return { facts: answer, merged_heads: [tip] };
     },

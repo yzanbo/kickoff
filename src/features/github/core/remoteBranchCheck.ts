@@ -24,8 +24,14 @@ interface PullsOf {
   open: PullPage;
   merged: PullPage;
 }
+/** ブランチに付いている規則（保護がなければ、どの allowsDeletions も入れ物ごと null） */
+interface RefRules {
+  branchProtectionRule: { allowsDeletions: boolean } | null;
+  refUpdateRule: { allowsDeletions: boolean } | null;
+  rules: { pageInfo: { hasNextPage: boolean }; nodes: { type: string }[] } | null;
+}
 interface BranchAnswer {
-  home: (PullsOf & { isFork: boolean; parent: PullsOf | null; defaultBranchRef: { name: string } | null; base: { nodes: { number: number }[] } }) | null;
+  home: (PullsOf & { isFork: boolean; parent: PullsOf | null; defaultBranchRef: { name: string } | null; ref: RefRules | null; base: { nodes: { number: number }[] } }) | null;
   linked?: PullsOf | null;
 }
 
@@ -51,6 +57,14 @@ async function ask<T>(signal: AbortSignal, run: () => Promise<T>): Promise<Asked
 }
 
 const map = <T, U>(asked: Asked<T>, pick: (value: T) => Asked<U>): Asked<U> => (asked.ok ? pick(asked.value) : asked);
+
+/** 消すことを禁じる保護が付いているか（ブランチがなければ付いていない）。コミットの確かめだけの規則など、消すことに関わらないものは数えない */
+function deletionBlocked(ref: RefRules | null): Asked<boolean> {
+  if (!ref) return { ok: true, value: false };
+  const blocked = [ref.branchProtectionRule, ref.refUpdateRule].some((rule) => rule?.allowsDeletions === false) || Boolean(ref.rules?.nodes.some((rule) => rule.type === "DELETION"));
+  if (!blocked && ref.rules?.pageInfo.hasNextPage) return failed("ブランチの規則が多すぎて、全部は調べられません");
+  return { ok: true, value: blocked };
+}
 
 /** 出どころのリポジトリごとの PR を 1 つにまとめる（home から出したものだけ = ほかの fork からの同じ名前は除く）。続きのページがあれば、全部は見ていないので「聞けなかった」 */
 function pullsFrom(home: string, sources: PullsOf[], pick: "open" | "merged"): Asked<MergedPull[]> {
@@ -117,7 +131,7 @@ export function createRemoteBranchCheck(deps: RemoteBranchCheckDeps): RemoteBran
     const net = deps.remoteGit(repo);
     const [remotes, home] = await Promise.all([deps.remotes(repo), ask(signal, () => homeOf(repo, remote))]);
     if (!home.ok) {
-      return { facts: { has_github: remotes.length > 0, repo: home, tip: home, default_branch: home, base_of: home, open: home, merged: home }, merged_heads: [] };
+      return { facts: { has_github: remotes.length > 0, repo: home, tip: home, default_branch: home, protected: home, base_of: home, open: home, merged: home }, merged_heads: [] };
     }
     const { host, name, url } = home.value;
     const [tip, answer] = await Promise.all([
@@ -128,7 +142,7 @@ export function createRemoteBranchCheck(deps: RemoteBranchCheckDeps): RemoteBran
         const other = linked && linked.host === host && !sameName(linked.repo, name) ? linked.repo : null;
         const [owner = "", repoName = ""] = name.split("/");
         const [linkedOwner = "", linkedName = ""] = other?.split("/") ?? [];
-        return deps.apiOf(name, host).graphql<BranchAnswer>(remoteBranchQuery(other !== null), { owner, name: repoName, branch, ...(other ? { linkedOwner, linkedName } : {}) });
+        return deps.apiOf(name, host).graphql<BranchAnswer>(remoteBranchQuery(other !== null), { owner, name: repoName, branch, ref: `refs/heads/${branch}`, ...(other ? { linkedOwner, linkedName } : {}) });
       }),
     ]);
     const found = map(answer, ({ home: h }) => (h ? { ok: true, value: h } : failed("GitHub のリポジトリが見つからないか、このアカウントには見えません")));
@@ -143,6 +157,7 @@ export function createRemoteBranchCheck(deps: RemoteBranchCheckDeps): RemoteBran
         repo: { ok: true, value: { host, name } },
         tip,
         default_branch: map(found, (h) => ({ ok: true, value: h.defaultBranchRef?.name ?? null })),
+        protected: map(found, (h) => deletionBlocked(h.ref)),
         base_of: map(found, (h) => ({ ok: true, value: h.base.nodes.map((pr) => pr.number) })),
         open: map(open, (list) => ({ ok: true, value: list.map((pr) => pr.number) })),
         merged: map(merged, (list) => ({ ok: true, value: list.map(({ number, head }) => ({ number, head })) })),

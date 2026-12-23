@@ -280,7 +280,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
         const [url = remote] = await git(project.repo_path).lines(["remote", "get-url", "--push", remote]);
         const rows = await git(project.repo_path).lines(["ls-remote", url, `refs/heads/${branch}`]);
         return {
-          facts: { has_github: true, repo: ok({ host: "github.com", name: "o/r" }), tip: ok(rows[0]?.split("\t")[0] ?? null), default_branch: ok("main"), base_of: ok([]), open: ok([]), merged: ok(pr ? [{ number: pr.number, head: pr.head_sha }] : []), ...f.prFake.remote },
+          facts: { has_github: true, repo: ok({ host: "github.com", name: "o/r" }), tip: ok(rows[0]?.split("\t")[0] ?? null), default_branch: ok("main"), protected: ok(false), base_of: ok([]), open: ok([]), merged: ok(pr ? [{ number: pr.number, head: pr.head_sha }] : []), ...f.prFake.remote },
           merged_heads: pr ? [pr.head_sha] : [],
         };
       },

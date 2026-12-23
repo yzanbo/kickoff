@@ -56,17 +56,19 @@ export function itemSummaryQuery(repos: readonly (readonly number[])[]): string 
 
 /**
  * 手元のブランチに当たる GitHub 側のブランチを消してよいかの材料（消すブランチのあるリポジトリ home と、その fork の元。withLinked なら別の連携先も）。
+ * ref の保護は 3 か所で見る: branchProtectionRule は管理者にしか見えず、refUpdateRule は管理者でなくても見え、rules はルールセット。
  * PR の数はブランチの名前で絞ってから数えるので、ふつうは 1 ページに収まる（続きがあるかも読む）
  */
 export function remoteBranchQuery(withLinked: boolean): string {
   const page = (states: string) => `pullRequests(states: ${states}, headRefName: $branch, first: 100) { pageInfo { hasNextPage } nodes { number headRefOid headRepository { nameWithOwner } } }`;
   const pulls = `nameWithOwner open: ${page("OPEN")} merged: ${page("MERGED")}`;
-  return `query($owner: String!, $name: String!, $branch: String!${withLinked ? ", $linkedOwner: String!, $linkedName: String!" : ""}) {
+  return `query($owner: String!, $name: String!, $branch: String!, $ref: String!${withLinked ? ", $linkedOwner: String!, $linkedName: String!" : ""}) {
   home: repository(owner: $owner, name: $name) {
     ${pulls}
     isFork
     parent { ${pulls} }
     defaultBranchRef { name }
+    ref(qualifiedName: $ref) { branchProtectionRule { allowsDeletions } refUpdateRule { allowsDeletions } rules(first: 100) { pageInfo { hasNextPage } nodes { type } } }
     base: pullRequests(states: OPEN, baseRefName: $branch, first: 20) { nodes { number } }
   }${withLinked ? `
   linked: repository(owner: $linkedOwner, name: $linkedName) { ${pulls} }` : ""}

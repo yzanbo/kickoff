@@ -31,6 +31,8 @@ export interface RemoteBranchFacts {
   tracked: boolean;
   /** 既定のブランチ（決まっていなければ null） */
   default_branch: Asked<string | null>;
+  /** 消すことを禁じる保護（ブランチの保護かルールセット）が付いているか */
+  protected: Asked<boolean>;
   /** このブランチを取り込み先にしている、開いた PR の番号 */
   base_of: Asked<number[]>;
   /** このブランチから出した、開いた PR の番号 */
@@ -46,6 +48,7 @@ export type RemoteVerdict =
   | { kind: "never_pushed" }
   | { kind: "deleted" }
   | { kind: "default" }
+  | { kind: "protected" }
   | { kind: "base_of"; prs: number[] }
   | { kind: "open"; prs: number[] }
   | { kind: "added_after_merge"; pr: number }
@@ -79,6 +82,8 @@ export function remoteVerdict(f: RemoteBranchFacts): RemoteVerdict {
   if (!f.default_branch.ok) return unknown(f.default_branch);
   if (f.default_branch.value === null) return { kind: "unknown", reason: "既定のブランチが分かりません" };
   if (f.default_branch.value === f.branch) return { kind: "default" };
+  if (!f.protected.ok) return unknown(f.protected);
+  if (f.protected.value) return { kind: "protected" };
   if (!f.base_of.ok) return unknown(f.base_of);
   if (f.base_of.value.length > 0) return { kind: "base_of", prs: f.base_of.value };
   if (!f.open.ok) return unknown(f.open);
@@ -98,6 +103,7 @@ const VERDICT_TEXT: { [K in RemoteVerdict["kind"]]: (v: Extract<RemoteVerdict, {
   never_pushed: () => "GitHub にはプッシュしていません",
   deleted: () => "GitHub 側は削除済みです",
   default: () => "GitHub の既定のブランチなので、消せません",
+  protected: () => "GitHub で保護されているので、消せません",
   base_of: (v) => `開いている PR（${numbers(v.prs)}）の取り込み先なので、消せません`,
   open: (v) => `このブランチの PR（${numbers(v.prs)}）がまだ開いているので、消せません`,
   added_after_merge: (v) => `PR #${v.pr} のマージのあとに足されたコミットがあるので、消せません`,

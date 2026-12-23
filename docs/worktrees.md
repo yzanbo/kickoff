@@ -41,6 +41,7 @@
 - 消してよいかは `remoteVerdict`（`src/shared/worktrees/remoteBranch.ts`）だけが決める。要ることを 1 つでも聞けなければ消さない。消せるのは、GitHub 側の先が、マージ済みの PR に入った最後のコミットのままのときだけ。
 - 相手はいつも手元と同じ名前（`remoteTargetOf`）。名前の違う追いかけ先（`develop` など）は相手にせず、「消しません」と添える。
 - 事実を聞くのは github の `remoteBranchCheck.ts` で、worktrees の `remoteBranches`（`provide`）に登録する。確かめる相手は、消す命令の届くプッシュ用の URL で決める（2 つ以上なら確かめられない）。PR は、そのリポジトリ・fork の元・プロジェクトの連携先で見て、ほかの fork の同じ名前は除く。
+- 消すことを禁じる保護は、ブランチの保護（管理者にしか見えない `branchProtectionRule` と、だれにでも見える `refUpdateRule`）とルールセットの `DELETION` で見る。ほかの規則だけのブランチは消せる（REST の `protected` は、消せる規則だけでも真になるので使わない）。
 - 一部だけの答え・続きのページ・20 秒の時間切れも「確かめられない」。「取り込み済みか」（`mergeChecks`）とは別の問いなので、答えを使い回さない。
 
 - 消す命令を流すのは `RemoteBranches.remove` だけ。消す直前に全部を聞き直し、確かめたときの先のままのときだけ消す（`--force-with-lease`。手元のタグは送らない）。頼み（`RemoteDeleteRequest`）だけでは消せない。

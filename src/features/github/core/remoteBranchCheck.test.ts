@@ -14,7 +14,9 @@ const TIP = "a".repeat(40);
 const page = (nodes: unknown[] = [], hasNextPage = false) => ({ pageInfo: { hasNextPage }, nodes });
 const pr = (number: number, head = TIP, from: string | null = "me/app") => ({ number, headRefOid: head, headRepository: from && { nameWithOwner: from } });
 const pulls = (nameWithOwner: string, open: unknown = page(), merged: unknown = page()) => ({ nameWithOwner, open, merged });
-const home = (patch: object = {}) => ({ ...pulls("me/app", page(), page([pr(7)])), isFork: false, parent: null, defaultBranchRef: { name: "main" }, base: { nodes: [] }, ...patch });
+/** ブランチに付いている規則（既定は何も付いていない） */
+const rules = (patch: object = {}) => ({ branchProtectionRule: null, refUpdateRule: null, rules: page(), ...patch });
+const home = (patch: object = {}) => ({ ...pulls("me/app", page(), page([pr(7)])), isFork: false, parent: null, defaultBranchRef: { name: "main" }, ref: rules(), base: { nodes: [] }, ...patch });
 
 interface World {
   /** GitHub の答え（関数なら、呼ばれたときに決める） */
@@ -72,6 +74,20 @@ test("全部を聞けて、マージされたときのままなら消せる。�
   assert.deepEqual(await verdict({ tip: null, answer: { home: home({ merged: page() }) } }), { kind: "never_pushed" });
 });
 
+test("保護: 消すことを禁じる規則があれば消せない（ブランチの保護・管理者でない人に見える分・ルールセット）。ほかの規則だけなら消せる", async () => {
+  const { verdict } = world();
+  const withRules = (patch: object) => verdict({ answer: { home: home({ ref: rules(patch) }) } });
+  for (const patch of [{ branchProtectionRule: { allowsDeletions: false } }, { refUpdateRule: { allowsDeletions: false } }, { rules: page([{ type: "PULL_REQUEST" }, { type: "DELETION" }], true) }]) {
+    assert.deepEqual(await withRules(patch), { kind: "protected" }, JSON.stringify(patch));
+  }
+  const allowed = { branchProtectionRule: { allowsDeletions: true }, refUpdateRule: { allowsDeletions: true }, rules: page([{ type: "PULL_REQUEST" }]) };
+  assert.equal((await withRules(allowed)).kind, "deletable");
+  // 続きに「消せない」があるかもしれない
+  assert.equal((await withRules({ rules: page([{ type: "PULL_REQUEST" }], true) })).kind, "unknown");
+  // GitHub 側にもうなければ、規則もない
+  assert.equal((await verdict({ tip: null, answer: { home: home({ ref: null }) } })).kind, "deleted");
+});
+
 test("聞けなかったものを「ない」にしない: つながらない・一部だけの答え・見えないリポジトリ・続きのページ・時間切れ", async () => {
   const { verdict } = world();
   const unknown = async (w: World) => {
@@ -99,11 +115,11 @@ test("fork: 元のリポジトリへ出した PR も見る。元が見えなけ�
 
   const linked: GitHubTarget = { host: "github.com", repo: "team/app", headOwner: "me" };
   assert.deepEqual(await verdict({ linked, answer: { home: home(empty), linked: pulls("team/app", page(), page([pr(31)])) } }), { kind: "deletable", tip: TIP, pr: 31 });
-  assert.deepEqual(asked.at(-1), { repo: "me/app", vars: { owner: "me", name: "app", branch: "feat", linkedOwner: "team", linkedName: "app" } });
+  assert.deepEqual(asked.at(-1), { repo: "me/app", vars: { owner: "me", name: "app", branch: "feat", ref: "refs/heads/feat", linkedOwner: "team", linkedName: "app" } });
   assert.equal((await verdict({ linked, answer: { home: home(), linked: null } })).kind, "unknown");
   // 連携先が同じリポジトリなら、重ねて聞かない
   await verdict({ linked: { ...linked, repo: "Me/App" } });
-  assert.deepEqual(asked.at(-1)?.vars, { owner: "me", name: "app", branch: "feat" });
+  assert.deepEqual(asked.at(-1)?.vars, { owner: "me", name: "app", branch: "feat", ref: "refs/heads/feat" });
 });
 
 test("確かめる相手はプッシュ用の URL で決める。2 つ以上ある・GitHub でなければ確かめられない。GitHub を使っていなければ何も出さない", async () => {

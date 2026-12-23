@@ -14,6 +14,7 @@ const deletable: RemoteBranchFacts = {
   tip: ok("aaa"),
   tracked: true,
   default_branch: ok("main"),
+  protected: ok(false),
   base_of: ok([]),
   open: ok([]),
   merged: ok([{ number: 7, head: "aaa" }]),
@@ -28,6 +29,9 @@ test("remoteVerdict: 表の全部の行（上の行が先）", () => {
   assert.deepEqual(verdict({ tip: ok(null), tracked: true, merged: failed() }), { kind: "deleted" });
   assert.deepEqual(verdict({ tip: ok(null), tracked: false }), { kind: "deleted" });
   assert.deepEqual(verdict({ default_branch: ok("feat"), base_of: ok([3]) }), { kind: "default" });
+  assert.deepEqual(verdict({ default_branch: ok("feat"), protected: ok(true) }), { kind: "default" });
+  assert.deepEqual(verdict({ protected: ok(true), base_of: ok([3]) }), { kind: "protected" });
+  assert.deepEqual(verdict({ protected: failed("見えません") }), { kind: "unknown", reason: "見えません" });
   assert.deepEqual(verdict({ base_of: ok([3, 4]), open: ok([5]) }), { kind: "base_of", prs: [3, 4] });
   assert.deepEqual(verdict({ open: ok([5]) }), { kind: "open", prs: [5] });
   assert.deepEqual(verdict({ tip: ok("bbb"), merged: ok([{ number: 7, head: "aaa" }, { number: 9, head: "ccc" }]) }), { kind: "added_after_merge", pr: 9 });
@@ -44,13 +48,14 @@ test("remoteVerdict: 総当たりで、消せるのは全部を聞けて条件�
     tip: [ok("aaa"), ok("bbb"), ok(null), failed()],
     tracked: [true, false],
     default_branch: [ok("main"), ok("feat"), ok(null), failed()],
+    protected: [ok(false), ok(true), failed()],
     base_of: [ok([]), ok([1]), failed()],
     open: [ok([]), ok([2]), failed()],
     merged: [ok([{ number: 7, head: "aaa" }]), ok([]), failed()],
   };
   let all: RemoteBranchFacts[] = [deletable];
   for (const [key, values] of Object.entries(choices)) all = all.flatMap((f) => values.map((value) => ({ ...f, [key]: value })));
-  assert.equal(all.length, 2 * 2 * 4 * 2 * 4 * 3 * 3 * 3);
+  assert.equal(all.length, 2 * 2 * 4 * 2 * 4 * 3 * 3 * 3 * 3);
   // プッシュした印は、GitHub に残っているブランチの判定には使わない
   assert.deepEqual(all.filter((f) => remoteVerdict(f).kind === "deletable"), [deletable, { ...deletable, tracked: false }]);
 });
