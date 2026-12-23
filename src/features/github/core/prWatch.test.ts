@@ -21,6 +21,7 @@ const pr = (number: number, branch: string, state: BranchPullRequest["state"], o
   branch,
   head_owner: owner,
   is_cross: owner !== "o",
+  merge: null,
 });
 
 test("知らせ: ブランチごとのいちばん新しい PR がマージ済み・閉じたなら知らせ、開いていれば知らせない（本体・ブランチのないもの・fork からの同じ名前の PR は見ない）", () => {

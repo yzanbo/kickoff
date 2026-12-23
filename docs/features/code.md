@@ -76,6 +76,7 @@
 | CODE-062 | 新しいワークツリーの元のブランチを、手元とリモートのブランチから選ぶ。はじめは作る場面の作業場所のブランチで、もうあるブランチの名前なら取り出す。決めたあとに様子が変わったら、作らずに断る | worktrees | T:bases/origin,routes.worktreeBases,baseFieldModel,newWorktreeAsk,scenarios/worktreeBase,busyWorkplace,newChatDrafts,baseChoiceModel,M |
 | CODE-063 | AI が作るチャットと作業場所の移動でも、新しいワークツリーの元のブランチを名前で選べる。承認・予約の行・返事に元を出し、片付けるブランチを元にした予約は断る | workplaceMove | T:childChats/core/aiCreateChat,workplaceMove/core/routes.workplaceAiBase,scenarios/worktreeBaseReserve |
 | CODE-064 | 作業場所のチップの説明に、元のブランチと、まだ取り込んでいないコミットの数を出す。既定のブランチに入ったら「マージ済み」、消えていれば「もうありません」と出す | worktrees | T:worktrees/baseStatus,bases/status,routes.worktreeBaseStatus,M |
+| CODE-065 | 元のブランチの PR が GitHub でマージされたら（スカッシュ・マージ後にブランチを消したときも）、チップの説明に「マージ済み」と出す。送り先の最新を取ってきていない・手元にないときは、数の代わりにそう出す | github | T:github/core/basePulls,worktrees/core/routes.worktreeBaseMerged,bases/status |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |

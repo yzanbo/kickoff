@@ -13,6 +13,7 @@ import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { AiWorktreeFinish } from "./aiFinish";
 import { AllChangesCounter } from "./allChanges";
 import { WorktreeBaseStatuses } from "./bases/facts";
+import { WorktreeBasePulls } from "./bases/pulls";
 import { WorktreeBaseRecords } from "./bases/record";
 import { registerBranchTrash } from "./branchTrash";
 import { WorktreeCleanups } from "./cleanup";
@@ -36,6 +37,7 @@ import { externalPlacesOf } from "./trashCopy";
 export type { WorktreeEnvService } from "./env/service";
 export type { AiWorktreeFinish } from "./aiFinish";
 export type { MergeCheck } from "./inspect";
+export type { BasePull } from "./bases/pulls";
 export type { RemoteBranchAnswer, RemoteBranchPort } from "./remoteBranches";
 export type { WorktreeCleanups } from "./cleanup";
 export type { WorktreeTerminalsPort } from "./remove";
@@ -74,6 +76,8 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onBeforeRemove" | "o
   removal: WorktreeRemoval;
   /** 取り込み済みかの Git の外の見分けを足す（github がマージ済みの PR を登録する） */
   mergeChecks: { register(check: MergeCheck): () => void };
+  /** 元のブランチの PR（探す元のブランチを渡し、github が見つけたマージ済みの PR を受けて覚える） */
+  bases: Pick<WorktreeBasePulls, "watched" | "merged">;
   /** GitHub 側のブランチを消してよいかの確かめ（聞く関数は github が登録する。登録がなければ「確かめられない」） */
   remoteBranches: Pick<RemoteBranches, "provide" | "targetOf" | "check">;
   /** ワークツリーの DB から作った接続を引く関数（database が登録する。消す確認の「この接続も消す」） */
@@ -104,6 +108,12 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   });
   const service = new WorktreeService({ store: { ...stores, chats }, envs, bases, baseStatuses: new WorktreeBaseStatuses(bases), headWatch, runner: deps.chat.runner, providers: deps.ai.providers });
   const create = service.create.bind(service);
+  const basePulls = new WorktreeBasePulls({
+    store: stores.worktreeBases,
+    records: bases,
+    repoOf: (projectId) => projects.get(projectId)?.repo_path ?? null,
+    changed: (project_id) => k.bus.publish({ type: "worktrees_changed", project_id }),
+  });
   // 全変更の数（HEAD の見張りは画面の一覧と同じに合わせる）
   const counter = new AllChangesCounter({ list: (project) => service.places(project) });
   // 消す（消す前の確かめ・フォルダごとゴミ箱に 3 日・チャットを本体へ・実行環境を空ける）と、AI の後始末（ワークツリー自身のチャットからは予約）
@@ -171,6 +181,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
           return () => void mergeChecks.splice(mergeChecks.indexOf(check), 1);
         },
       },
+      bases: basePulls,
       remoteBranches,
       useDbConnections: (fn) => void (connectionsIn = fn),
       provideTerminals: (port) => void (terminalPort = port),

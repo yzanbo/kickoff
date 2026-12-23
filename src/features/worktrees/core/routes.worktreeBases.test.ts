@@ -53,7 +53,7 @@ test("選んだ元から作り、省けば本体のブランチから作る。�
   assert.equal(sha("feat/x"), sha("base"));
   const { created_at, ...x } = row("feat/x")!;
   assert.ok(created_at);
-  assert.deepEqual(x, { repo: x.repo, branch: "feat/x", project_id: project.id, base_ref: "refs/heads/base", base_sha: sha("base"), in_default: false });
+  assert.deepEqual(x, { repo: x.repo, branch: "feat/x", project_id: project.id, base_ref: "refs/heads/base", base_sha: sha("base"), in_default: false, merged: null });
   assert.equal((await create("feat/y")).status, 201);
   assert.equal(sha("feat/y"), sha("main"));
   assert.deepEqual([row("feat/y")?.base_ref, row("feat/y")?.in_default], ["refs/heads/main", true]);

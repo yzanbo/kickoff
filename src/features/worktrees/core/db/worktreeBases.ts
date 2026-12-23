@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { localRef } from "@shared/foundation/worktreeBase";
 import type { RowOf } from "@/foundation/core/db/table";
 import { tx } from "@/foundation/core/db/tx";
-import { worktreeBasesTable } from "@/features/worktrees/core/schema";
+import { worktreeBasesTable, type MergedBase } from "@/features/worktrees/core/schema";
 
 /** 新しいブランチの元の記録（1 つのブランチの行） */
 export type WorktreeBaseRow = RowOf<(typeof worktreeBasesTable)["columns"]>;
@@ -18,12 +18,15 @@ export function createWorktreeBaseStore(db: DatabaseSync) {
     /** そのリポジトリの全部のブランチの記録 */
     list: (repo: string): WorktreeBaseRow[] => rows.list("repo = ?", [repo]),
     /** 書く（同じ名前のブランチの前の記録は、見つけた PR も含めて置き換える = 名前を使い回した別のブランチ） */
-    put: (row: Omit<WorktreeBaseRow, "created_at">): void =>
+    put: (row: Omit<WorktreeBaseRow, "created_at" | "merged">): void =>
       tx(db, () => {
         remove(row.repo, row.branch);
         rows.insert(row);
       }),
     remove,
+    /** 見つけた PR を覚える（確かめている間に、名前が変わった・作り直した行には書かない）。書いたら true */
+    setMerged: ({ repo, branch, base_ref, created_at }: WorktreeBaseRow, merged: MergedBase): boolean =>
+      db.prepare(`UPDATE worktree_bases SET merged = ? WHERE ${AT} AND base_ref = ? AND created_at = ?`).run(JSON.stringify(merged), repo, branch, base_ref, created_at).changes > 0,
     /** ブランチの名前が変わった: 自分の記録と、それを元にしたブランチの記録の両方を書き直す（新しい名前の古い記録は、別のブランチのものなので先に消す） */
     rename: (repo: string, from: string, to: string): void => {
       if (from === to) return;

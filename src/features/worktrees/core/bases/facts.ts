@@ -1,12 +1,13 @@
 // ワークツリーの一覧に、元のブランチのいまの様子を付ける（マージ済みか・あと何件かは覚えず、そのつど手元の Git で調べる。通信はしない）
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { baseRefName } from "@shared/foundation/worktreeBase";
-import type { WorktreeBaseStatus } from "@shared/worktrees/baseStatus";
+import type { MergedIntoState, WorktreeBaseStatus } from "@shared/worktrees/baseStatus";
 import { limiter } from "@/foundation/core/system/limiter";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
 import { git } from "@/foundation/core/workplace/git";
 import { ancestry } from "@/foundation/core/workplace/reads";
 import type { WorktreeBaseRow } from "@/features/worktrees/core/db/worktreeBases";
+import type { MergedBase } from "@/features/worktrees/core/schema";
 import type { WorktreeBaseRecords } from "./record";
 import { baseNameOf, baseTipsOf, defaultBranchOf, readBranchTips, tipsNamed, type BranchTips } from "./refs";
 import { baseVerdictOf } from "./status";
@@ -52,9 +53,24 @@ export class WorktreeBaseStatuses {
       defaultName,
       inDefault: isDefault || row.in_default || defaultName === null ? null : await this.allIn(repo, tips, tipsNamed(branches, defaultName)),
       startedInDefault: row.in_default,
+      pull: isDefault || row.merged === null ? null : await this.pullOf(repo, branches, tips, row.merged, defaultName),
     });
-    const against = verdict.into === null ? tips : tipsNamed(branches, verdict.into);
+    const against = verdict.into === null ? tips : verdict.into_state === "ready" ? tipsNamed(branches, verdict.into) : [];
     return { name: baseRefName(row.base_ref), ...verdict, pending: await this.countMissing(repo, against, head) };
+  }
+
+  /**
+   * 覚えた PR の行き先（元のブランチが残っていて、いまの先が PR に入っていなければ null = マージのあとに進んだ）。
+   * 送り先がさらに既定のブランチに入っていれば、既定のブランチを行き先にする（取り込む相手はそちら）。送り先が手元で古ければ、数えても 0 件に見えるので behind にする
+   */
+  private async pullOf(repo: string, branches: BranchTips, tips: readonly string[], merged: MergedBase, defaultName: string | null): Promise<{ into: string; into_state: MergedIntoState } | null> {
+    const inside = await Promise.all(tips.map(async (tip) => merged.tips.includes(tip) || (await this.isIn(repo, tip, merged.head_sha)) === true));
+    if (inside.includes(false)) return null;
+    const landed = [merged.merge_commit ?? merged.head_sha];
+    if (defaultName !== null && (await this.allIn(repo, landed, tipsNamed(branches, defaultName))) === true) return { into: defaultName, into_state: "ready" };
+    const into = tipsNamed(branches, merged.into);
+    if (into.length === 0) return { into: merged.into, into_state: "missing" };
+    return { into: merged.into, into_state: (await this.allIn(repo, landed, into)) === true ? "ready" : "behind" };
   }
 
   /** commits が全部、targets のどれかに含まれているか（含まれないものがなく、調べられないものがあれば null） */

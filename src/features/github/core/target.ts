@@ -143,8 +143,8 @@ function repoOnLikelyHost(url: string): string | null {
   return parsed && looksLikeGitHubHost(parsed.host) ? `${parsed.owner}/${parsed.name}` : null;
 }
 
-/** 手元のブランチごとの、PR の head（同じ名前のブランチを置くリモートの、プッシュ先のリポジトリ。決められないものは入れない。Git が失敗したら投げる） */
-export async function readPrHeads(repo: string, target: GitHubTarget | null, branches: readonly string[]): Promise<Map<string, PrHead>> {
+/** ブランチの PR の head を引く関数（remote = そのブランチを置くリモート。省くか null なら、手元のブランチの追いかけ先から決める。決められなければ null。Git が失敗したら投げる） */
+export async function prHeadReader(repo: string, target: GitHubTarget | null): Promise<(branch: string, remote?: string | null) => Promise<PrHead | null>> {
   const [pushed, names] = await Promise.all([git(repo).run(["remote", "-v"]).then((out) => parsePushRepos(out, { trustAliases: target === null })), listRemotes(repo)]);
   // 連携先を読めなくても、リモートが 1 つだけなら、gh が選ぶのもプッシュ先もそれ
   const headIn = (to: string | undefined): PrHead | null => {
@@ -152,10 +152,18 @@ export async function readPrHeads(repo: string, target: GitHubTarget | null, bra
     if (to === undefined) return null;
     return target === null ? { owner: ownerOf(to) } : prHeadOf(target.repo, to);
   };
+  return async (branch, remote = null) => {
+    const name = remote ?? headRemoteOf(branch, await branchTrackingOf(repo, branch), names);
+    return name === null ? null : headIn(pushed.get(name));
+  };
+}
+
+/** 手元のブランチごとの、PR の head（同じ名前のブランチを置くリモートの、プッシュ先のリポジトリ。決められないものは入れない。Git が失敗したら投げる） */
+export async function readPrHeads(repo: string, target: GitHubTarget | null, branches: readonly string[]): Promise<Map<string, PrHead>> {
+  const headOf = await prHeadReader(repo, target);
   const heads = new Map<string, PrHead>();
   for (const branch of branches) {
-    const name = headRemoteOf(branch, await branchTrackingOf(repo, branch), names);
-    const head = name === null ? null : headIn(pushed.get(name));
+    const head = await headOf(branch);
     if (head !== null) heads.set(branch, head);
   }
   return heads;

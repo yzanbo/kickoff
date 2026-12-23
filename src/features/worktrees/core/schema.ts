@@ -123,6 +123,23 @@ CREATE TABLE worktree_bases (
 CREATE INDEX idx_worktree_bases_project ON worktree_bases(project_id);
 `;
 
+/** マージ済みの PR */
+export interface MergedPull {
+  number: number;
+  /** 送り先のブランチの名前 */
+  into: string;
+  /** PR の最後のコミット */
+  head_sha: string;
+  /** 送り先にできたマージのコミット（スカッシュ・リベースなら、その最後のコミット。分からなければ null） */
+  merge_commit: string | null;
+  merged_at: string;
+}
+
+/** 覚えた PR（tips = この PR に入っていると確かめた、元のブランチの先。PR のコミットが手元から消えても見分けられる） */
+export interface MergedBase extends MergedPull {
+  tips: string[];
+}
+
 /** 新しいブランチの元（リポジトリとブランチの組ごとに 1 行。行は rowid で引く） */
 export const worktreeBasesTable = table(
   "worktree_bases",
@@ -133,6 +150,7 @@ export const worktreeBasesTable = table(
     base_ref: col.text(),
     base_sha: col.text(),
     in_default: col.bool(),
+    merged: col.json<MergedBase>().nullable(),
     created_at: col.time(),
   },
   { key: "rowid" },
