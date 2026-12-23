@@ -2,8 +2,9 @@
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
 import { focusedPane, isHomePane, isTabVisible } from "@/features/panel/ui/layout/paneTree";
 import { requestWindowClose } from "@/foundation/ui/lib/desktopApp";
+import { overlayOpen } from "@/foundation/ui/lib/overlays";
 import { isTablessPopout } from "@/foundation/ui/navigation/popout";
-import { isWindowPanel, overlayOpen, tabKeysPanelKey } from "@/features/panel/ui/panelHost";
+import { isWindowPanel, tabKeysPanelKey } from "@/features/panel/ui/panelHost";
 import { parsePanelKey, type PanelSurface } from "@/features/panel/ui/surface";
 import type { TabBase } from "@/features/panel/ui/kind";
 import { closeTab, returnToHome } from "./actions";

@@ -3,6 +3,7 @@
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
+import { overlayOpen } from "@/foundation/ui/lib/overlays";
 import { panelKeys } from "./keys";
 import { focusedPanelKey, focusInNestedPanel } from "./panelHost";
 import type { PanelFrame } from "./PanelTools";
@@ -46,7 +47,7 @@ export function usePanelShortcuts(panel: PanelController, frame: PanelFrame | un
         key: panel.key,
         focusedKey: focusedPanelKey(),
         nestedFocus: focusInNestedPanel(panel.key),
-        dialogOpen: document.querySelector("dialog[open], [role=menu]") !== null,
+        dialogOpen: overlayOpen(),
       });
       if (close) panel.close();
     },

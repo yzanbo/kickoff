@@ -2,6 +2,7 @@ import type { QueuedMessage } from "@shared/chat/types";
 import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
+import { overlayOpen } from "@/foundation/ui/lib/overlays";
 import { queueKeys } from "./keys";
 
 /**
@@ -17,7 +18,7 @@ export function useQueueSelection(queue: QueuedMessage[]) {
     "keydown",
     (e) => {
       // メニュー・ダイアログが開いているときは、そちらを閉じるキーに任せる
-      if (!matchKeyOf(e, queueKeys.clearSelection) || document.querySelector("[role=menu], dialog[open]")) return;
+      if (!matchKeyOf(e, queueKeys.clearSelection) || overlayOpen()) return;
       e.stopPropagation();
       select.clear();
     },
