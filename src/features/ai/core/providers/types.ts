@@ -388,7 +388,8 @@ export interface ProviderCallbacks {
   background?(state: BackgroundState): void;
   /** 上限を超えたあとの支払いの様子を AI が知らせた（Claude は超過分で動いているか、Codex はクレジット。引かれ始めたかは使用状況の見張りが決める） */
   spending?(note: SpendingNote): void;
-  /** 会話を圧縮（要約）し始めた・終わった（手で圧縮したときも、上限に近づいて自動で圧縮されたときも。保存しない） */
+  /** 会話を圧縮（要約）し始めた・終わった（手で圧縮したときも、上限に近づいて自動で圧縮されたときも。保存しない）。
+   * 成功したら、要約の記録（emit の compact）を出してから終わりを知らせる（終わりで預かった「いま」を伝えるので、逆だと圧縮後指示より先に伝わる） */
   compacting?(active: boolean): void;
   /** 図のツール（show_visual・update_visual）の中身を書いている途中か（書き始めた・書き終えた。保存しない） */
   toolInputStreaming?(toolName: string, active: boolean): void;

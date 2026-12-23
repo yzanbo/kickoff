@@ -11,7 +11,7 @@ import { useChatSend } from "@/features/composer/ui";
 import type { TimelineScroll } from "@/features/conversation/ui/timeline/timelineScroll";
 import { setStopPressed, useScreenLive } from "@/features/conversation/ui/working/screenLive";
 
-/** コアが「いま」を預かる間の案内（圧縮前指示から圧縮のあとのやり取りが終わるまで） */
+/** コアが「いま」を預かる間の案内（圧縮前指示から圧縮が終わるまで） */
 const holdTextsOf = (hold: ReturnType<typeof compactHoldOf>) => (hold ? HOLD_TEXTS[hold] : null);
 
 export function useChatSending(chat: Chat, scroll: TimelineScroll, beforeSend?: () => Promise<void>) {
