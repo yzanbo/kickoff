@@ -13,8 +13,8 @@ export function GroupCreateToolButton({ projectId }: { projectId: number }) {
     if (name) await groupsApi.createGroup(projectId, name).catch(reportFailure("チャットのグループを作成できませんでした"));
   };
   return (
-    <button className="btn" data-size="sm" onClick={() => void create()}>
-      <FolderPlus size={13} /> <span className="btn-label">チャットのグループを作成</span>
+    <button className="btn" data-size="sm" aria-label="チャットのグループを作成" title="チャットのグループを作成" onClick={() => void create()}>
+      <FolderPlus size={13} aria-hidden /> <span className="btn-label">チャットのグループを作成</span>
     </button>
   );
 }
