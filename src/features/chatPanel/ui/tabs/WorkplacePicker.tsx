@@ -6,6 +6,7 @@ import { workplaceDecorLines } from "@/foundation/ui/workplace/workplaceDecor";
 import { workplaceHue } from "@/foundation/ui/workplace/workplaceHue";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { newWorktreeBaseNote, WORKPLACE_SHORT_LABELS, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
+import { placeChipOf } from "./newChatPlaceModel";
 
 const NEW = "__new__";
 
@@ -33,8 +34,7 @@ export function WorkplacePicker({ projectId, value, onChange }: { projectId: num
   const values = [...worktrees.map((w) => (w.main ? "" : w.path)), NEW];
   const labels: Record<string, string> = Object.fromEntries(worktrees.map((w) => [w.main ? "" : w.path, `${kindOf(w.main)}｜${worktreeLabel(w)}`]));
   labels[NEW] = value.kind === "new" ? `新しい WT｜${value.branch}` : "＋ 新しいワークツリー…";
-  const kind = value.kind === "new" ? "新しい WT" : kindOf(!listed || listed.main);
-  const name = value.kind === "new" ? value.branch : listed ? worktreeLabel(listed) : "";
+  const { kind, name } = placeChipOf(value, listed);
   // 新しいワークツリーは選んだ元、いまあるものはチャットの見出しのチップと同じ行（元のブランチの様子・実行環境）
   const newBase = value.kind === "new" ? newWorktreeBaseNote(value.base) : null;
   const notes = value.kind === "new" ? (newBase ? [newBase] : []) : workplaceDecorLines(projectId, current || null, list);
@@ -42,9 +42,9 @@ export function WorkplacePicker({ projectId, value, onChange }: { projectId: num
     <ChipPicker
       className="worktree-chip"
       hue={workplaceHue(projectId, { key: value.kind === "new" ? `new:${value.branch}` : current }, worktrees)}
-      kind={kind}
+      kind={kind === "new" ? "新しい WT" : kindOf(kind === "main")}
       name={name}
-      tip={[`作業場所: ${value.kind === "new" ? "新しいワークツリー" : listed && !listed.main ? "ワークツリー" : "本体"}${name ? `（ブランチ: ${name}）` : ""}`, ...notes, "押すと選び直せます"].join("\n")}
+      tip={[`作業場所: ${{ new: "新しいワークツリー", worktree: "ワークツリー", main: "本体" }[kind]}${listed || value.kind === "new" ? `（ブランチ: ${name}）` : ""}`, ...notes, "押すと選び直せます"].join("\n")}
       menuTitle="作業場所とブランチ"
       values={values}
       labels={labels}
