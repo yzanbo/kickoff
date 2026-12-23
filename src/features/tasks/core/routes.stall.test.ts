@@ -92,7 +92,11 @@ test("通信の切断は子チャットの待ちも出し、つながると消�
   await t.send(worker.id, "続き");
   await until(() => t.approvals.list({ chatId: worker.id }).length === 1);
   assert.deepEqual(await t.stall(), { kind: "resume", chat: { id: worker.id, name: "実装" }, wait: { kind: "asking" }, request_queued: false });
+  // ロックは前もあともなく、止まり方だけが変わる（ロックの変化に紛れず、出し直しを確かめる）
+  const only = t.watchTasks();
   t.runner.dropWaiting(worker.id);
+  await until(() => only.count > 0);
+  assert.deepEqual([(await t.stall())?.chat.id, (await t.detail()).task.lock], [child.id, null]);
 
   const seen = t.watchTasks();
   t.network.online = true;

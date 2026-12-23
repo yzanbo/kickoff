@@ -9,7 +9,7 @@ export interface StallChat {
 }
 
 /**
- * queue = いまの依頼が、作業を頼んだチャットの送信待ちに残っている（reason は列の頭が待っている理由。null = これから送る）、
+ * queue = いまの依頼が、作業を頼んだチャットの送信待ちに残っている（reason は列の頭が待っている理由。null = 理由がないのに残っている。送る準備の間に止めたときで、自動では送られない）、
  * resume = 止まった作業の再開を待っている（request_queued = いまの依頼も送信待ちに残っている。新しく頼むと、その依頼が外れる）
  */
 export type TaskStall =

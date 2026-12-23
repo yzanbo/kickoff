@@ -85,6 +85,10 @@ test("起動したときの確かめに答える: 送る（送信待ちの次）
   const queuedOnly: ChatRunState = { ...waiting, gates: { recovery: null, restart: { interrupted: false, queued: true }, trust: false, workplace: false, note: false } };
   assert.deepEqual(kinds(run(queuedOnly, [{ type: "answer_restart", action: "pause", agents: [] }]).effects), []);
   assert.deepEqual(run(waiting, [{ type: "forget_interrupted" }]).s.gates.restart, { interrupted: false, queued: true });
+  // 聞いていた送信待ちを消したら、送信待ちはもう聞かない（中断した作業は聞き続ける）
+  const clear: RunEvent = { type: "queue", commands: [{ op: "clear" }] };
+  assert.deepEqual([run(queuedOnly, [clear]).s.gates.restart, resumeWaitOf(run(queuedOnly, [clear]).s)], [null, null]);
+  assert.deepEqual(run(waiting, [clear]).s.gates.restart, { interrupted: true, queued: false });
 });
 
 test("失敗の扱い: 自動で再開する見込みがある間だけ「再開を待っている」（つながるのを待つ・枠の戻る時刻を調べる・待つ・再開の指示を送る）。人の手が要るなら失敗", () => {

@@ -8,7 +8,7 @@ const ASKING: ResumeWait = { kind: "asking" };
 const RECONNECT: ResumeWait = { kind: "reconnect" };
 const LIMIT: ResumeWait = { kind: "usage_limit", resets_at: "2026-12-01T00:00:00.000Z" };
 
-test("止まり方: 待ちがなければ null。いまの依頼が送信待ちに残っていれば、理由を添えて先に出す（これから送るところは理由が null）", () => {
+test("止まり方: 待ちがなければ null。いまの依頼が送信待ちに残っていれば、理由を添えて先に出す（送る準備の間に止めて残ったものは、理由が null）", () => {
   assert.equal(taskStallOf(chat(1), [chat(2)]), null);
   for (const reason of ["paused", "trust", "workplace", "note", "handoff", "editing", null] as const)
     assert.deepEqual(taskStallOf(chat(1, { request: { reason } }), [chat(2, { resume: ASKING })]), { kind: "queue", chat: { id: 1, name: "c1" }, reason }, String(reason));
