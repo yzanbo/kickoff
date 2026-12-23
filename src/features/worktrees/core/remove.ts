@@ -16,9 +16,8 @@ import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { dropWorktreeRecord, missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
-import { dropTrashRefs, saveBranchRef } from "@/features/git/core/index";
 import type { GitApi } from "@/features/git/core/index";
-import { BranchGoneError, deleteSavedBranch } from "./branchRemove";
+import { BranchGoneError, deleteSavedBranch, dropBranchItem, saveBranchItem } from "./branchRemove";
 import type { WorktreeCleanups } from "./cleanup";
 import { cleanupSteps, remoteBranchOf, type CleanupStepDeps } from "./cleanupSteps";
 import { discardWorktree } from "./discard";
@@ -133,24 +132,6 @@ export class WorktreeRemover {
     return this.deps.workplace.projectScopes.run(project, () => inspectWorktree(project, worktree, list, this.deps.mergeChecks));
   }
 
-  /** フォルダがないワークツリーの、コミットだけの控え（前の形のゴミ箱の件。戻すと控えから作り直す） */
-  private async saveBranchOnly(project: Project, tip: string, label: string, details: WorktreeTrashDetails, byChatId: number | null): Promise<string> {
-    const item = this.deps.trashBin.addRecord({ project_id: project.id, kind: "worktree", label, by_chat_id: byChatId, details: { ...details } });
-    try {
-      await saveBranchRef(project.repo_path, item.id, tip);
-    } catch (e) {
-      this.deps.trashBin.items.remove(item.id);
-      throw e;
-    }
-    return item.id;
-  }
-
-  /** 控えの記録を取り消す（消せなかったとき） */
-  private async dropRecord(repo: string, trashId: string): Promise<void> {
-    await dropTrashRefs(repo, trashId);
-    this.deps.trashBin.items.remove(trashId);
-  }
-
   /**
    * ワークツリーを消す（画面の API と AI の後始末で共通）。そこで作業中のチャットがあれば 409。フォルダと git の管理フォルダを Kickoff のゴミ箱の 1 件へ移して 3 日残す
    * （deleteBranch なら、取り込み済みでもブランチの先を控えの参照に入れる。フォルダがすでになければ git の記録だけを消す）。消えたら、そこで作業していたチャット
@@ -231,7 +212,9 @@ export class WorktreeRemover {
     let copyTrashId: string | null = null;
     if (facts.folder !== "present") {
       // フォルダがすでにない・別のものに替わった: git のその 1 件の記録だけを消す（コミットだけ控えの参照に入れる。いまあるフォルダには触らない）
-      trashId = savedTip ? await this.saveBranchOnly(project, savedTip, label, details, opts.byChatId) : null;
+      // 戻せるのはブランチだけなので、件はワークツリーでなくブランチとして残す（外れていたものは名前がないので、番号とフォルダの名前で見分ける）
+      const name = facts.branch ?? `${savedTip?.slice(0, 7)}（ワークツリー ${path.basename(target.root)}）`;
+      trashId = savedTip ? await saveBranchItem(trashBin, project, { label: `ブランチ ${name}${loss ? `（${loss}）` : ""}`, byChatId: opts.byChatId, details: { branch: facts.branch, tip: savedTip } }) : null;
       try {
         await this.deps.withRepoLock(repo, "user", async () => {
           await dropWorktreeRecord(repo, target.root);
@@ -244,7 +227,7 @@ export class WorktreeRemover {
           // 記録は消せてブランチだけ消せなかったなら、チャットは本体へ戻す。ブランチは残っているので控えは要らない。一覧も取れなければ、消えたか分からないので控えを残す
           const gone = await listWorktrees(repo, { fresh: true }).then((all) => !all.some((w) => w.path === folder), () => null);
           if (gone) await clearChats();
-          if (gone !== null && trashId) await this.dropRecord(repo, trashId);
+          if (gone !== null && trashId) await dropBranchItem(trashBin, repo, trashId);
           throw e;
         }
       }

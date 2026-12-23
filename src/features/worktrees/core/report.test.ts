@@ -20,7 +20,8 @@ test("finishedText: 取り込み済みで失うものがなければ、どこで
 test("finishedText: 失うものがあれば、ゴミ箱に入れたことと戻せることをはっきり書く。裏で続ける Docker・リモートと、チャットも", () => {
   const text = finishedText({ ...base, unmerged: 2, changes: 3, trashId: "t", docker: "removed", remote: "origin/feat-x", chats: 1 });
   // フォルダがすでになかったとき（入れたのは失うコミットの控えだけ）
-  assert.match(text, /取り込んでいないコミット 2 個・変更 3 ファイルをゴミ箱に入れて消しました。\n3 日間はゴミ箱から戻せます。/);
+  assert.match(text, /取り込んでいないコミット 2 個・変更 3 ファイルをゴミ箱に入れて消しました。\nブランチは、3 日間は Kickoff のゴミ箱から戻せます（フォルダは戻りません）。/);
+  assert.match(finishedText({ ...base, branch: null, unmerged: 2, trashId: "t" }), /\nコミットは、3 日間は Kickoff のゴミ箱から新しいブランチとして戻せます（フォルダは戻りません）。/);
   assert.match(text, /Docker のコンテナとデータ（ボリューム）も裏で消します（戻せません）/);
   assert.match(text, /リモートのブランチ（origin\/feat-x）も裏で消します/);
   assert.match(text, /チャット 1 件は、次から本体で動きます/);

@@ -1,9 +1,11 @@
 // ワークツリーを消すとフォルダごとゴミ箱へ: フォルダと git の管理フォルダを 1 件へ移す・途中で失敗したら元へ戻す
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { errorOf, setup } from "@/app/core/testing/testServer";
+import { trashRef } from "@/features/git/core/index";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 
 type Ctx = ReturnType<typeof setup>;
@@ -186,17 +188,25 @@ test("外付けのディスクの隠しフォルダにまだある件（覚え�
   assert.equal(fs.existsSync(path.join(hidden, item.id)), false);
 });
 
-test("前の形の件（フォルダを持たず控えの参照だけ）も、控えのブランチの先からワークツリーを作り直して戻す", async () => {
+test("前の形の件（フォルダを持たない）: 途中の変更の控えがあればワークツリーを作り直し、なければブランチだけを戻す", async () => {
   const ctx = setup({ features: ["worktrees"] });
   const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
-  git("branch", "feat/old");
-  git("commit", "-q", "--allow-empty", "-m", "本体だけ");
-  const head = git("rev-parse", "feat/old").trim();
-  git("branch", "-D", "feat/old");
-  const item = ctx.trashBin.addRecord({ project_id: ctx.project.id, kind: "worktree", label: "ワークツリー feat/old", by_chat_id: null, details: { branch: "feat/old", head, has_branch_ref: false, has_changes_ref: false } });
-  const res = await restore(ctx, item.id);
-  assert.deepEqual(res, { status: 200, body: { path: null, renamed: false, note: null } });
+  const head = git("commit-tree", "main^{tree}", "-p", "main", "-m", "消したブランチのコミット").trim();
+  const record = (branch: string, has_changes_ref: boolean) =>
+    ctx.trashBin.addRecord({ project_id: ctx.project.id, kind: "worktree", label: `ワークツリー ${branch}`, by_chat_id: null, details: { branch, head, has_branch_ref: false, has_changes_ref } });
+
+  const plain = await restore(ctx, record("feat/plain", false).id);
+  assert.deepEqual(plain, { status: 200, body: { path: null, renamed: false, note: "ブランチ「feat/plain」を作りました" } });
+  assert.equal(git("rev-parse", "feat/plain").trim(), head);
+  assert.doesNotMatch(worktreeList(repo), /feat\/plain/);
+
+  const changed = record("feat/changed", true);
+  const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo, input: "書きかけ\n" }).toString().trim();
+  const tree = execFileSync("git", ["mktree"], { cwd: repo, input: `100644 blob ${blob}\ta.txt\n` }).toString().trim();
+  git("update-ref", trashRef(changed.id, "changes"), git("commit-tree", tree, "-p", head, "-m", "途中の変更").trim());
+  assert.deepEqual(await restore(ctx, changed.id), { status: 200, body: { path: null, renamed: false, note: null } });
   const list = (await ctx.api("GET /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id } })).body;
-  assert.equal(list.find((w) => w.branch === "feat/old")?.head, head);
-  assert.match(worktreeList(repo), /feat\/old/);
+  const made = list.find((w) => w.branch === "feat/changed")!;
+  assert.equal(made.head, head);
+  assert.equal(fs.readFileSync(path.join(made.root, "a.txt"), "utf8"), "書きかけ\n");
 });

@@ -10,7 +10,8 @@ import { hasGitWorkplace } from "@/features/projects/core/index";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeStores } from "./db/stores";
 import { hasRemoteIn, lossOf, type AlsoDeleting } from "./loss";
-import type { FailedMove, WorktreeRemover, WorktreeTerminalsPort } from "./remove";
+import { removeBranch } from "./branchRemove";
+import type { FailedMove, WorktreeRemover, WorktreeRemoverDeps, WorktreeTerminalsPort } from "./remove";
 
 /** 消すときに、一緒に消すかを選べるもの */
 export interface RemovalExtras {
@@ -45,11 +46,14 @@ export interface WorktreeRemoval {
   extrasOf(worktree: GitWorktree): RemovalExtras;
   /** 消す（本体へ戻したが会話を引き継げなかったチャットを返す。消せなければ投げる） */
   remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[] }>;
+  /** ワークツリーのないブランチを、控えに入れて消す（取り出している作業場所があれば投げる。BranchGoneError なら、ブランチは消えている） */
+  removeBranch(project: Project, branch: string): Promise<void>;
 }
 
 export function createWorktreeRemoval(d: {
   remover: WorktreeRemover;
   stores: Pick<WorktreeStores, "worktreeEnvs">;
+  branches: Pick<WorktreeRemoverDeps, "trashBin" | "withRepoLock">;
   connectionsIn(folder: string): { id: number; name: string }[];
   terminals(): WorktreeTerminalsPort | null;
 }): WorktreeRemoval {
@@ -67,5 +71,6 @@ export function createWorktreeRemoval(d: {
       const { failedMoves } = await d.remover.remove(project, worktree.path, { ...opts, deleteMergedRemote: false, pullMain: false, byChatId: null });
       return { failedMoves };
     },
+    removeBranch: async (project, branch) => void (await removeBranch(d.branches, project, branch, null)),
   };
 }

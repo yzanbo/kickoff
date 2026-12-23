@@ -141,4 +141,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 41, sql: `${AI_SCHEMA_V41}${CHAT_SCHEMA_V41}` },
   // タスクの状態に「完了確認」を足した。表は変わらないが、この状態を知らない前の Kickoff が DB を開いて一覧を壊さないように、版だけを上げる
   { version: 42, sql: "" },
+  // ゴミ箱の種類に「ブランチ」を足した。この種類を知らない前の Kickoff は、戻すを押すと何も戻さずに件だけを消すので、版だけを上げて開かせない
+  { version: 43, sql: "" },
 ];

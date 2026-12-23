@@ -1,8 +1,13 @@
-// 控えに入れたブランチを消す（ワークツリーごと消すとき・フォルダのない記録を片付けるときに同じものを使う）
+// ブランチを控えに入れて消す（ワークツリーごと消すとき・フォルダのない記録を片付けるとき・ブランチだけを消すときに同じものを使う）
 import { errorMessage } from "@shared/foundation/errors";
-import { Invalid } from "@/foundation/core/errors";
+import type { Project } from "@shared/projects/types";
+import type { BranchTrashDetails } from "@shared/trash/types";
+import type { TrashApi } from "@/features/trash/core/index";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
-import { saveBranchRef } from "@/features/git/core/index";
+import { shaOf } from "@/foundation/core/workplace/reads";
+import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { dropTrashRefs, saveBranchRef, type GitApi } from "@/features/git/core/index";
 
 /**
  * ブランチが消えたあとの失敗（控えを、消えた先に合わせられなかった）。消える前の失敗と違い、フォルダや記録を元へ戻しても
@@ -40,4 +45,46 @@ export async function deleteSavedBranch(repo: string, branch: string, saved: { t
   } catch (e) {
     throw new BranchGoneError(branch, gone, errorMessage(e));
   }
+}
+
+type BranchTrashBin = Pick<TrashApi, "addRecord" | "items">;
+
+/** ブランチだけの件をゴミ箱に作り、先を控えに入れる（控えに入れられなければ、件も残さない）。件の ID を返す */
+export async function saveBranchItem(trashBin: BranchTrashBin, project: Project, item: { label: string; byChatId: number | null; details: BranchTrashDetails }): Promise<string> {
+  const { id } = trashBin.addRecord({ project_id: project.id, kind: "branch", label: item.label, by_chat_id: item.byChatId, details: { ...item.details } });
+  try {
+    await saveBranchRef(project.repo_path, id, item.details.tip);
+  } catch (e) {
+    trashBin.items.remove(id);
+    throw e;
+  }
+  return id;
+}
+
+/** 件と控えを取り消す（ブランチを消せずに残ったとき） */
+export async function dropBranchItem(trashBin: BranchTrashBin, repo: string, trashId: string): Promise<void> {
+  await dropTrashRefs(repo, trashId);
+  trashBin.items.remove(trashId);
+}
+
+/**
+ * ワークツリーのないブランチを消す（ゴミ箱の件の ID を返す）。取り出している作業場所があれば断る（フォルダのない記録も。先に記録を片付ける）。
+ * 消せずに残ったら控えも残さない。BranchGoneError のときだけは、ブランチがもうないので件と控えを残す
+ */
+export async function removeBranch(deps: { trashBin: BranchTrashBin; withRepoLock: GitApi["withRepoLock"] }, project: Project, branch: string, byChatId: number | null): Promise<string> {
+  const repo = project.repo_path;
+  return deps.withRepoLock(repo, "user", async () => {
+    const holder = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === branch);
+    if (holder) throw new Conflict(`ブランチ「${branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
+    const tip = await shaOf(repo, `refs/heads/${branch}`);
+    if (tip === null) throw new NotFound(`ブランチ「${branch}」が見つかりません`);
+    const trashId = await saveBranchItem(deps.trashBin, project, { label: `ブランチ ${branch}`, byChatId, details: { branch, tip } });
+    try {
+      await deleteSavedBranch(repo, branch, { trashId, tip });
+    } catch (e) {
+      if (!(e instanceof BranchGoneError)) await dropBranchItem(deps.trashBin, repo, trashId);
+      throw e;
+    }
+    return trashId;
+  });
 }

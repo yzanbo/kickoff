@@ -12,6 +12,7 @@ import type { ChatRunPort, TurnContributor, ChatStoreDeps } from "@/features/cha
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { AiWorktreeFinish } from "./aiFinish";
 import { AllChangesCounter } from "./allChanges";
+import { registerBranchTrash } from "./branchTrash";
 import { WorktreeCleanups } from "./cleanup";
 import { resumeTrashCopies } from "./cleanupSteps";
 import { baseOf } from "./create";
@@ -121,7 +122,8 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   });
   const aiFinish = new AiWorktreeFinish({ store: { projects, chats, events }, runner: deps.chat.runner, remover });
   // ゴミ箱から戻す: フォルダと git の管理フォルダを元の場所へ戻す（前の形の件は控えから作り直す）。3 日たったら控えの参照を消す
-  registerWorktreeTrash(deps.trash, { projects, create, events: worktreeEvents, cleanups, publish: (e) => k.bus.publish(e) });
+  registerWorktreeTrash(deps.trash, { projects, create, events: worktreeEvents, cleanups, withRepoLock: deps.git.withRepoLock, publish: (e) => k.bus.publish(e) });
+  registerBranchTrash(deps.trash, { projects, withRepoLock: deps.git.withRepoLock });
   // 控えに戻すと、外付けの隠しフォルダにあるワークツリーは覚え書きがなくなり、どこにも出なくなる（大きいので動かさず、場所を知らせる）
   deps.trash.repairSources.addOutside({
     dirs: () => externalPlacesOf([...projects.list(), ...projects.trashed()]),
@@ -149,7 +151,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       stores,
       cleanups,
       remove: (project, folder, opts) => remover.remove(project, folder, opts),
-      removal: createWorktreeRemoval({ remover, stores, connectionsIn: (folder) => connectionsIn(folder), terminals }),
+      removal: createWorktreeRemoval({ remover, stores, branches: { trashBin: deps.trash, withRepoLock: deps.git.withRepoLock }, connectionsIn: (folder) => connectionsIn(folder), terminals }),
       onRemoving: worktreeEvents.onRemoving,
       onRemoved: worktreeEvents.onRemoved,
       onChanged: worktreeEvents.onChanged,

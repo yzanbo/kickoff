@@ -63,7 +63,7 @@ export async function resetIntoTrash<R>(
  * 含んでいなければ（リセットしたまま）「x-restored」「x-restored-2」…の空いている名前（元のブランチは動かさない: リセットのあとに積んだコミットを消さないため）。
  * ブランチから外れていたなら「restored-<短い番号>」から
  */
-async function restoreBranchName(repo: string, branch: string | null, head: string): Promise<string | null> {
+export async function restoreBranchName(repo: string, branch: string | null, head: string): Promise<string | null> {
   if (branch && !(await hasRef(repo, `refs/heads/${branch}`))) return branch;
   if (branch && (await isAncestor(repo, head, `refs/heads/${branch}`))) return null;
   const base = branch ? `${branch}-restored` : `restored-${head.slice(0, 7)}`;

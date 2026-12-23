@@ -19,6 +19,7 @@ import { gitOpenToolGroup } from "./tools";
 
 export { gitRefs } from "./history";
 export { pushDestinationSchema } from "./push";
+export { restoreBranchName } from "./resetTrash";
 export { dropTrashRefs, saveBranchRef, trashRef } from "./trashRefs";
 
 /** 自動のフェッチの間を空ける時間（前の自動のフェッチからこれだけ経っていなければ飛ばす） */
