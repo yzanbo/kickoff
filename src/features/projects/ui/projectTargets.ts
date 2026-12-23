@@ -2,6 +2,7 @@
 import { isActiveUserProject, isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { sidebarOrder } from "@shared/projects/order";
+import type { ProjectGroupLayout } from "@shared/projects/groups";
 import type { ProjectsIndex } from "./stores/projects";
 
 /**
@@ -14,5 +15,5 @@ export const firstTargetOf = (projects: readonly Project[]): number | undefined 
  * URL にプロジェクトがないときの作成先: サイドバーで最後に選んだもの（共通も。もうないものは飛ばす）→ サイドバーの並びの firstTargetOf。
  * 一覧が届く前は覚えたものをそのまま返す（missing は届くまで false）
  */
-export const fallbackTargetOf = (current: number | undefined, { projects, missing }: Pick<ProjectsIndex, "projects" | "missing">): number | undefined =>
-  current !== undefined && !missing(current) ? current : firstTargetOf(sidebarOrder(projects));
+export const fallbackTargetOf = (current: number | undefined, { projects, missing }: Pick<ProjectsIndex, "projects" | "missing">, layout: ProjectGroupLayout): number | undefined =>
+  current !== undefined && !missing(current) ? current : firstTargetOf(sidebarOrder(projects, layout));

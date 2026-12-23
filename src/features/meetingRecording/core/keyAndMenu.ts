@@ -14,7 +14,7 @@ export interface KeyAndMenuDeps {
   host: MeetingRecordingHost | null;
   /** この Mac で録れるか（録れなければメニューバーに置き場所を送らない） */
   record: boolean;
-  projects: Pick<ProjectsApi, "store">;
+  projects: Pick<ProjectsApi, "store" | "groups">;
   notes: Pick<NotesApi, "commonProject">;
   resolve(place: MeetingRecordingPlace): ResolvedPlace;
   start(req: MeetingRecordingStartRequest): Promise<unknown>;
@@ -37,14 +37,14 @@ export function connectKeyAndMenu(d: KeyAndMenuDeps): () => void {
   let lastPlaces = "";
   const reportPlaces = () => {
     if (!host || !d.record) return;
-    const places = menuPlaces({ projects: d.projects.store.list(), common: d.notes.commonProject() !== null, last: k.settings.get().meeting_recording_last_place });
+    const places = menuPlaces({ projects: d.projects.store.list(), groups: d.projects.groups.layout(), common: d.notes.commonProject() !== null, last: k.settings.get().meeting_recording_last_place });
     const text = JSON.stringify(places);
     if (text === lastPlaces) return;
     lastPlaces = text;
     host.setPlaces(places);
   };
   k.bus.subscribe((e) => {
-    if (e.type === "project" || e.type === "project_deleted" || e.type === "settings") reportPlaces();
+    if (e.type === "project" || e.type === "project_deleted" || e.type === "project_groups" || e.type === "settings") reportPlaces();
   });
   return reportPlaces;
 }

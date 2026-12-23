@@ -3,6 +3,7 @@ import type { Approval } from "@shared/chat/approvalTypes";
 import type { Chat } from "@shared/chat/types";
 import type { WorktreePrNotice } from "@shared/git/types";
 import type { Project } from "@shared/projects/types";
+import { EMPTY_GROUP_LAYOUT } from "@shared/projects/groups";
 import { sidebarOrder } from "@shared/projects/order";
 import type { BusEvent } from "@shared/foundation/contract";
 import { agentStateOf, boardColumnOf } from "@shared/chat/state";
@@ -62,7 +63,7 @@ export interface ChatRow {
  */
 export function chatSections(state: Pick<HostState, "projects" | "chats" | "approvals">): { project: Project; rows: ChatRow[] }[] {
   const pending = new Set(state.approvals.map((a) => a.chat_id));
-  return sidebarOrder(state.projects).map((project) => ({
+  return sidebarOrder(state.projects, EMPTY_GROUP_LAYOUT).map((project) => ({
     project,
     rows: state.chats
       .filter((c) => c.project_id === project.id && c.archived_at === null && c.parent_chat_id === null && c.note_path === null)
@@ -72,7 +73,7 @@ export function chatSections(state: Pick<HostState, "projects" | "chats" | "appr
 }
 
 /** 一覧のいちばん上の「新しいチャット」の作成先: 共通（並びの先頭）。共通がなければ並びの先頭のプロジェクト、どれもなければ null（ボタンを出さない） */
-export const newChatTarget = (projects: readonly Project[]): number | null => sidebarOrder(projects)[0]?.id ?? null;
+export const newChatTarget = (projects: readonly Project[]): number | null => sidebarOrder(projects, EMPTY_GROUP_LAYOUT)[0]?.id ?? null;
 
 /** そのチャットの作業場所（ワークツリー）の PR の知らせ（本体のチャット・知らせがなければ null） */
 export function prNoticeOf(notices: readonly WorktreePrNotice[], chat: Pick<Chat, "project_id" | "worktree_path">): WorktreePrNotice | null {

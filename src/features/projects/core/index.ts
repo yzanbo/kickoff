@@ -1,6 +1,7 @@
 // プロジェクトの機能のコアの入口（ほかの機能はここだけを読む）
 import { firstAnswer } from "@shared/foundation/firstAnswer";
 import type { Occupied } from "@shared/foundation/workplaceHold";
+import type { ProjectGroupLayout } from "@shared/projects/groups";
 import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import { idParam, type Param } from "@/foundation/core/http/implement";
@@ -33,6 +34,8 @@ export interface ProjectsDeps {
 export interface ProjectsApi {
   /** プロジェクトの店（上の機能が読む） */
   store: ProjectStore;
+  /** プロジェクトのグループ（一覧と No Project Group の位置。並べる関数 sidebarOrder に渡す） */
+  groups: { layout(): ProjectGroupLayout };
   /** そのプロジェクト（なければ 404「プロジェクトが見つかりません」） */
   require(id: number): Project;
   /** ルートの :projectId の引き当て（なければ 404。ルートの全体を登録された包み k.workplace.projectScopes の中で流す） */
@@ -88,6 +91,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
     name: "projects",
     api: {
       store,
+      groups: { layout: groups.layout },
       require: (id) => requireProject({ projects: store }, id),
       param,
       addOccupiedCheck: (check) => void occupiedChecks.push(check),

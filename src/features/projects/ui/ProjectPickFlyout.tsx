@@ -5,6 +5,7 @@ import { SearchPickFlyout } from "@/foundation/ui/kit/MenuFlyout";
 import { isMoveTargetProject } from "@shared/projects/kinds";
 import { sidebarOrder } from "@shared/projects/order";
 import { useProjects } from "@/features/projects/ui/stores/projects";
+import { useProjectGroups } from "./groups/store";
 import { projectsKeys } from "./keys";
 
 /**
@@ -32,10 +33,11 @@ export function ProjectPickFlyout({
   onBack: () => void;
 }) {
   const { projects } = useProjects();
+  const { layout } = useProjectGroups();
   const [query, setQuery] = useState("");
 
   const words = query.trim().toLowerCase();
-  const shown = sidebarOrder(projects).filter((p) => isMoveTargetProject(p) && (!words || p.name.toLowerCase().includes(words)));
+  const shown = sidebarOrder(projects, layout).filter((p) => isMoveTargetProject(p) && (!words || p.name.toLowerCase().includes(words)));
   const pick = (project: Project) => (project.id === current ? onBack() : onPick(project));
 
   return (

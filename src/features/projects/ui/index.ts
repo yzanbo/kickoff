@@ -15,6 +15,7 @@ export { shownToolView } from "./toolPanel/toolView";
 export { toolViewContributions } from "./toolPanel/toolViewKeys";
 export { addProject, currentProjectsIndex, useProjects } from "./stores/projects";
 export { PROJECT_DRAG_TYPE } from "./groups/dragTypes";
+export { useProjectGroups } from "./groups/store";
 export { reorderableIds } from "./projectOrder";
 export { ProjectPickFlyout } from "./ProjectPickFlyout";
 export { InspectionList } from "./InspectionList";

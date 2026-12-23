@@ -5,7 +5,9 @@ import { approvalIndex, cornerColumnOf, countedColumnOf } from "@shared/chat/sta
 import type { Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { MenubarPrefs, MenubarProject, MenubarSnapshot } from "@shared/notifications/menubar";
-import { isActiveProject, isCommonProject } from "@shared/projects/kinds";
+import type { ProjectGroupLayout } from "@shared/projects/groups";
+import { isCommonProject } from "@shared/projects/kinds";
+import { sidebarOrder } from "@shared/projects/order";
 import type { Project } from "@shared/projects/types";
 import type { Bus } from "@/foundation/core/bus";
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
@@ -14,24 +16,24 @@ import type { Clock, TimerHandle } from "@/foundation/core/clock";
 export const MENUBAR_SETTLE_MS = 150;
 
 /** 材料が変わりうる知らせ（チャット・回答待ち・プロジェクト・設定。作業の始まり・終わりもチャットの状態の書き換えで chat が届く） */
-const WATCHED: ReadonlySet<BusEvent["type"]> = new Set(["chat", "chat_deleted", "approval", "approval_resolved", "project", "project_deleted", "settings"]);
+const WATCHED: ReadonlySet<BusEvent["type"]> = new Set(["chat", "chat_deleted", "approval", "approval_resolved", "project", "project_deleted", "project_groups", "settings"]);
 
 export interface MenubarInput {
   /** アーカイブしていないチャット（子チャット・ノートのチャットも） */
   chats: readonly Chat[];
   approvals: readonly Pick<Approval, "chat_id">[];
-  /** すべてのプロジェクト（サイドバーの並び） */
+  /** すべてのプロジェクト */
   projects: readonly Project[];
+  groups: ProjectGroupLayout;
   prefs: MenubarPrefs;
 }
 
 /**
  * 材料を作る（純粋）。数えるのは Dock と同じく、アーカイブしていないプロジェクト（共通も）のチャットで、
- * 見出しの状態は stateCounts と同じ決め方 countedColumnOf（失敗は手当てするまで失敗）、隅と右の数は cornerColumnOf（まだ読んでいない失敗は未読）。プロジェクトはサイドバーと同じく共通を先頭にする
+ * 見出しの状態は stateCounts と同じ決め方 countedColumnOf（失敗は手当てするまで失敗）、隅と右の数は cornerColumnOf（まだ読んでいない失敗は未読）。プロジェクトの並びはサイドバーと同じ（手動の並び）
  */
 export function menubarSnapshotOf(input: MenubarInput): MenubarSnapshot {
-  const live = input.projects.filter(isActiveProject);
-  const projects: MenubarProject[] = [...live.filter(isCommonProject), ...live.filter((p) => !isCommonProject(p))].map((p) => ({ id: p.id, name: p.name, common: isCommonProject(p) }));
+  const projects: MenubarProject[] = sidebarOrder(input.projects, input.groups).map((p) => ({ id: p.id, name: p.name, common: isCommonProject(p) }));
   const ids = new Set(projects.map((p) => p.id));
   const pending = approvalIndex(input.approvals);
   const chats = input.chats.flatMap((chat) => {

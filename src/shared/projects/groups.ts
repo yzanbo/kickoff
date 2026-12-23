@@ -1,4 +1,6 @@
 // プロジェクトのグループ（プロジェクトを自分でまとめる。チャットのグループ ChatGroup とは別のもの）と、その並び
+import { isActiveUserProject } from "./kinds";
+import type { Project } from "./types";
 
 /** プロジェクトのグループ（プロジェクトは 1 つのグループにだけ入る。所属は Project の group_id） */
 export interface ProjectGroup {
@@ -19,8 +21,11 @@ export interface ProjectGroupLayout {
 /** プロジェクトのグループの名前の長さの上限（文字） */
 export const PROJECT_GROUP_NAME_MAX = 60;
 
+/** グループが 1 つもないときの値（一覧が届く前にも使う） */
+export const EMPTY_GROUP_LAYOUT: ProjectGroupLayout = { groups: [], ungrouped_position: null };
+
 /** 見出し 1 つの場所（null は No Project Group） */
-type GroupSlot = ProjectGroup | null;
+export type GroupSlot = ProjectGroup | null;
 
 /** 見出しの順（No Project Group も 1 つの場所として並べる。グループが 1 つもなければ No Project Group だけ） */
 function groupSlots(layout: ProjectGroupLayout): GroupSlot[] {
@@ -44,4 +49,28 @@ export function applySlotOrder(layout: ProjectGroupLayout, order: readonly (numb
     groups: ids.flatMap((id, i) => (id === null ? [] : [{ ...byId.get(id)!, position: i + 1 }])),
     ungrouped_position: ungroupedLast ? null : ids.indexOf(null) + 1,
   };
+}
+
+/** プロジェクトのいまのグループの ID（もうないグループは、エラーにせず No Project Group = null として扱う） */
+const groupIdOf = (project: Pick<Project, "group_id">, layout: ProjectGroupLayout): number | null => layout.groups.find((g) => g.id === project.group_id)?.id ?? null;
+
+/** 見出し 1 つと、その中のプロジェクト */
+export interface ProjectSection {
+  slot: GroupSlot;
+  projects: Project[];
+}
+
+/** 並び projects を、順を変えずに見出しごとに分ける（見出しの順。プロジェクトのない見出しも空で残す） */
+const splitByGroup = (projects: readonly Project[], layout: ProjectGroupLayout): ProjectSection[] =>
+  groupSlots(layout).map((slot) => ({ slot, projects: projects.filter((p) => groupIdOf(p, layout) === (slot?.id ?? null)) }));
+
+/**
+ * 見出しごとの、アーカイブしていない利用者のプロジェクト（共通はどのグループにも入らないので出さない）。中の順は、固定 →（lastActive を渡せば
+ * 最近動いた順）→ 並べ替えた順 → ID。パソコンとスマホの並びはすべてここから作る
+ */
+export function projectSections(projects: readonly Project[], layout: ProjectGroupLayout, lastActive?: (p: Project) => string): ProjectSection[] {
+  const ordered = projects
+    .filter(isActiveUserProject)
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (lastActive ? lastActive(b).localeCompare(lastActive(a)) : 0) || a.position - b.position || a.id - b.id);
+  return splitByGroup(ordered, layout);
 }

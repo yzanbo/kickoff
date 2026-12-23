@@ -1,6 +1,7 @@
 // 新しいチャットの作成先を選び直すチップ（共通・各プロジェクト。並びと選択肢はパソコンのチップと同じ chatTargetChoices）
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { EMPTY_GROUP_LAYOUT } from "@shared/projects/groups";
 import { chatTargetChoices } from "@shared/projects/order";
 import type { Project } from "@shared/projects/types";
 import { colors, ui } from "../ui/theme";
@@ -14,7 +15,7 @@ interface Props {
 /** チップ（押すと下に選択肢を開く。選んだら閉じる）。一覧が届く前はチップだけ（選択肢がない） */
 export function ChatTargetPicker({ projects, value, onPick }: Props) {
   const [open, setOpen] = useState(false);
-  const { values, labels } = chatTargetChoices(projects, value);
+  const { values, labels } = chatTargetChoices(projects, EMPTY_GROUP_LAYOUT, value);
   return (
     <View style={{ gap: 6 }}>
       <View style={ui.row}>

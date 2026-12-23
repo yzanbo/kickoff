@@ -8,6 +8,7 @@ import { ProjectEditDialog } from "@/features/projects/ui/settings/ProjectEditDi
 import { hasUserProjects, isUserProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { sidebarOrder } from "@shared/projects/order";
+import { useProjectGroups } from "@/features/projects/ui/groups/store";
 import { archivedProjects } from "@/features/projects/ui/projectOrder";
 import { useProjectTone } from "@/features/projects/ui/projectColor";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -35,6 +36,7 @@ const ALL_PROJECTS = "全プロジェクト";
  */
 export function ProjectSwitcher({ project, tab = "board" }: { project?: { id: number; name: string }; tab?: ProjectViewId }) {
   const { projects, projectsById } = useProjects();
+  const { layout } = useProjectGroups();
   const menu = useContextMenu();
   const iconMenu = useIconMenu(project === undefined ? undefined : projectsById.get(project.id));
   const trashed = useTrashedProjects(menu.isOpen).data?.length ?? 0;
@@ -58,7 +60,7 @@ export function ProjectSwitcher({ project, tab = "board" }: { project?: { id: nu
       </>
     );
   }
-  const ordered = sidebarOrder(projects);
+  const ordered = sidebarOrder(projects, layout);
   const archived = archivedProjects(projects);
   return (
     <>

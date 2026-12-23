@@ -29,7 +29,7 @@ const COMMON_CHAT_TURN_KEY = "chat:common_chat";
 export const isCommonChatTurn = (projects: Pick<ProjectStore, "get">, turn: Pick<AiTurn, "projectId" | "perTurn">): boolean =>
   turn.perTurn(COMMON_CHAT_TURN_KEY, () => isCommonChatProject(projects, turn.projectId));
 
-/** 共通のチャットから指せる利用者のプロジェクト（アーカイブしていないもの。サイドバーの並び）。システムプロンプトで名前を伝えるのもこの範囲 */
+/** 共通のチャットから指せる利用者のプロジェクト（アーカイブしていないもの。店の一覧の順で、サイドバーの固定・グループは見ない）。システムプロンプトで名前を伝えるのもこの範囲 */
 export const userProjectsForCommonChat = (all: readonly Project[]): Project[] => all.filter(isActiveUserProject);
 
 /** 呼んだチャットから指せるプロジェクト（共通のチャット: 共通と userProjectsForCommonChat。ほか: 自分のプロジェクトだけ） */
