@@ -45,3 +45,13 @@ export async function dropWorktreeRecord(repo: string, root: string): Promise<vo
   if ((await stateWith(root, admin)) === "present") throw new Invalid(`ワークツリーのフォルダがあります: ${root}`);
   await fs.rm(admin, { recursive: true, force: true });
 }
+
+/**
+ * フォルダのあるディスク（/Volumes/<名前>）が見えなければ、その名前（見えていれば・外付けでなければ null）。
+ * 外れているだけのディスクの記録を外すと、つなぎ直したときに git のワークツリーとして使えなくなる
+ */
+export async function missingVolumeOf(folder: string): Promise<string | null> {
+  const name = /^\/Volumes\/([^/]+)/.exec(folder)?.[1];
+  if (name === undefined) return null;
+  return (await fs.lstat(path.join("/Volumes", name)).then(() => true, () => false)) ? null : name;
+}

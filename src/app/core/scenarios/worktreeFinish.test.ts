@@ -6,8 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { onTestFinished, test } from "vitest";
 import { TRASH_KEEP_MS } from "@shared/trash/types";
-import { setup, until } from "@/app/core/testing/testServer";
-import { gitIn, gitRepo, bareRemote } from "@/foundation/core/testing/gitRepo";
+import { errorOf, setup, until } from "@/app/core/testing/testServer";
+import { bareRemote, gitIn, gitRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
 import { chatOf, eventsOf, isBusy, liveOf, noticesOf, sendAndWait } from "@/features/chat/core/testing";
 
 type Ctx = ReturnType<typeof setup>;
@@ -166,6 +166,28 @@ test("AI の後始末: リモートの名前に / があっても、追いかけ
   const text = await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/slash");
   assert.match(text, /リモートのブランチ（my\/fork\/feat\/slash）も裏で消します/);
   await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/slash"]).toString().trim() === "");
+});
+
+test("ディスクが外れているかもしれないワークツリーは、画面・AI のどちらからも片付けられず、記録もブランチも残る（ロックが付いていても）", async () => {
+  const ctx = setup();
+  const { api, project, store, worktreeFinisher } = ctx;
+  const { dir: repo, git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt } = await worktreeChat(ctx, "feat/disk");
+  const main = await mainChat(ctx);
+  const gone = moveToMissingDisk(wt);
+  const refused = async () => {
+    const res = await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: gone, force: true, delete_branch: true } });
+    assert.equal(res.status, 400);
+    return errorOf(res);
+  };
+  assert.match(await refused(), /ディスク「kickoff-test-no-disk」が見えません/);
+  // AI に「作業中のチャットがある」とは伝えない
+  await assert.rejects(worktreeFinisher.finishFromChat(main, "feat/disk"), /ディスク「kickoff-test-no-disk」が見えません/);
+  git("worktree", "lock", gone);
+  assert.match(await refused(), /ディスク「kickoff-test-no-disk」が見えません/);
+  assert.match(gitIn(repo)("worktree", "list", "--porcelain"), /branch refs\/heads\/feat\/disk/);
+  assert.notEqual(git("branch", "--list", "feat/disk").trim(), "");
+  assert.deepEqual(store.trash.list(project.id), []);
 });
 
 test("AI の後始末（ワークツリー自身のチャットから）: 予約して作業の終わりに消し、送信待ちは止めておく。ほかのワークツリーのチャットからは消せない", async () => {

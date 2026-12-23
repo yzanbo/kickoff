@@ -13,6 +13,7 @@ import type { TrashApi } from "@/features/trash/core/index";
 import type { RunningTerminalsPort, WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
+import { missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { findWorktree, listWorktrees, removeWorktree } from "@/foundation/core/workplace/worktrees";
 import { dropTrashRefs, saveBranchRef } from "@/features/git/core/index";
@@ -190,6 +191,9 @@ export class WorktreeRemover {
     const folder = target.path;
     const users = this.usersOf(target, list);
     const facts = await inspectWorktree(project, target, list, this.deps.mergeChecks);
+    // 画面・AI・スマホ・タスクの片付けのどれもここを通る。Conflict にすると、AI には作業中のチャットがあると伝わるので Invalid
+    const volume = facts.folder === "missing" ? await missingVolumeOf(target.root) : null;
+    if (volume !== null) throw new Invalid(`ワークツリーのあるディスク「${volume}」が見えません。外れているかもしれないので、片付けられません（つなぎ直してから、もう一度試してください）`);
     // git worktree remove と同じ守り（変更ごと消すのは確かめてから force で頼まれたときだけ）
     if (target.locked) throw new Invalid("ロックされたワークツリーは消せません（git worktree unlock で外してから消してください）");
     if (!opts.force && facts.changes === null) throw new Invalid("ワークツリーにコミットしていない変更があるか調べられませんでした");

@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { dropWorktreeRecord, folderStateOf } from "./folderState";
+import { dropWorktreeRecord, folderStateOf, missingVolumeOf } from "./folderState";
 import { listWorktrees } from "./worktrees";
 
 /** main に 1 コミットのリポジトリと、ブランチごとのワークツリー（一覧の root で返す） */
@@ -51,6 +51,12 @@ test("folderStateOf: git の管理フォルダとの間が相対パスのワー�
   assert.equal(await folderStateOf(dir, root), "missing");
   await dropWorktreeRecord(dir, root);
   assert.ok(!git("worktree", "list").includes(path.basename(root)));
+});
+
+test("missingVolumeOf: /Volumes の下で、そのディスクが見えないときだけ名前を返す", async () => {
+  assert.equal(await missingVolumeOf("/Volumes/kickoff-test-no-disk/app-worktrees/a"), "kickoff-test-no-disk");
+  assert.equal(await missingVolumeOf(path.join(tempDir(), "ない")), null);
+  assert.equal(await missingVolumeOf("/Volumes"), null);
 });
 
 test("dropWorktreeRecord: フォルダのない記録が 2 つあっても 1 つだけ外し、同じ場所にあるフォルダには触らない。フォルダがあれば断る", async () => {

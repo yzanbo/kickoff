@@ -8,7 +8,8 @@ import type { ProjectGitHub, WorktreePrNotice } from "@shared/git/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
 import type { BusEvent } from "@shared/foundation/contract";
 import { setup, until } from "@/app/core/testing/testServer";
-import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { gitRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
+import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 
 const merged = (number: number, branch: string, state: "MERGED" | "CLOSED" | "OPEN" = "MERGED") => ({
   number,
@@ -145,6 +146,22 @@ test("スマホで選んだ片付け: 消せなければチャットはそのま
   assert.equal((await api("GET /api/chats/:chatId", { params: { chatId: chat.id } })).body.chat.archived_at, null);
   assert.equal(prWatch.list().length, 1);
   assert.equal(prWatch.list()[0].cleaning, false);
+});
+
+test("スマホで選んだ片付け: ディスクが外れているかもしれなければ、片付けずに理由を知らせる", async () => {
+  const { api, project, prFake, prWatch, notifyFake } = setup({ features: ["worktrees", "github", "notifications"] });
+  const { git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const worktrees = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/disk" } })).body;
+  // ロックの付いたワークツリーは、フォルダがなくても git が prunable を付けないので、知らせに出る
+  const gone = moveToMissingDisk(worktrees.find((w) => w.branch === "feat/disk")!.root);
+  git("worktree", "lock", gone);
+  forgetWorktrees(project.repo_path);
+  prFake.prs = [merged(23, "feat/disk", "CLOSED")];
+  await prWatch.checkAll();
+  assert.equal((await api("POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup", { params: { projectId: project.id, prNumber: 23 }, body: { ...CLEANUP, force: true } })).status, 202);
+  await until(() => notifyFake.notified.some((n) => n.kind === "pr_cleanup"));
+  assert.match(notifyFake.notified.find((n) => n.kind === "pr_cleanup")!.push.body, /^できませんでした: .*ディスク「kickoff-test-no-disk」が見えません/);
+  assert.match(git("worktree", "list", "--porcelain"), /branch refs\/heads\/feat\/disk/);
 });
 
 test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウント・GitHub の remote・自動の連携先を返し、見張りをオフにすると知らせが消えて GitHub に聞かない", async () => {
