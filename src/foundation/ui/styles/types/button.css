@@ -129,6 +129,13 @@
   background: color-mix(in srgb, var(--accent) 88%, black);
 }
 
+/* 中のキーの表示。基底（reset.css の kbd）の灰色の文字と枠は、アクセントの地の上では沈んで読めない */
+
+.btn-primary kbd {
+  border-color: color-mix(in srgb, var(--accent-text) 45%, transparent);
+  color: var(--accent-text);
+}
+
 .btn-danger {
   border-color: var(--ng);
   color: #fff;
