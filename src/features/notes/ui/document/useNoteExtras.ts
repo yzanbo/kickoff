@@ -68,5 +68,5 @@ export function useNoteExtras({ projectId, area, path, editor, doc }: Options) {
     setPlaying(null);
     editor.current?.markPlaying(null, false);
   };
-  return { lock: state.lock, playing, play, onTime, onEnded, stop };
+  return { lock: state.lock, sendWait: state.sendWait, playing, play, onTime, onEnded, stop };
 }

@@ -5,22 +5,25 @@ import { relayOf } from "@shared/chat/prompts";
 
 /**
  * 案内の分かれ道に使うもの（busy: 作業中・readyForEdit: 次に送る指示を書き直していて送信の準備ができている・
- * held: 入力欄の上の確かめで決めるまで送らない = 起動したときの確かめで送信待ちを聞いている・プロジェクトの信頼で留めている）
+ * held: 入力欄の上の確かめで決めるまで送らない = 起動したときの確かめで送信待ちを聞いている・プロジェクトの信頼で留めている・
+ * noteWait: ノートの準備を待って留めている間の、「〇〇が終わったら」までの文）
  */
 interface HintInput {
   busy: boolean;
   readyForEdit?: boolean;
   held?: boolean;
+  noteWait?: string | null;
 }
 
 /**
  * 送信待ちの見出しの短い案内（実行中はいつも 1 件なので数えない。件数は見出しだけに出し、ボタンでくり返さない）。
  * 畳んでいても、どこで止まるか（一時停止の位置）が分かるよう、短い文で出す
  */
-export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, collapsed, readyForEdit = false, held = false }: HintInput & { collapsed: boolean }): string {
+export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, collapsed, readyForEdit = false, held = false, noteWait = null }: HintInput & { collapsed: boolean }): string {
   const stopIndex = stops[0] ?? -1;
   // 詳しくは入力欄の上の確かめ（RestartResumeConfirm・TrustConfirm）に出すので、見出しは短く
   if (held) return "決めるまで送りません";
+  if (noteWait) return `${noteWait}送ります`;
   if (readyForEdit) return "次の指示の送信準備ができています。書き直しを保存すると送ります";
   if (paused) return collapsed ? "止めています" : busy ? "終わっても送らずに止めておきます" : "止めています。行の「すぐ送る」で 1 件ずつ送れます";
   // 作業が終わり、1 件目の上の一時停止の線で待っている（止めておくにはしない。線を消す・動かすと続きを送る）

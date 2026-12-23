@@ -105,7 +105,9 @@ export function QueuedMessages({
   const actions: QueueActions = { chatId, c, view, selection, edit, dnd, open: () => setCollapsed(false), ask };
   // 次に送る指示（1 件目）を書き直していて、作業は終わり、コアが書き直しが終わる（保存・やめる・一覧をたたむ）のを待っている = 送信の準備ができている。
   // 案内は見出しに 1 か所だけ出す（送れなかったなど、ほかの理由で止まっているとき・作業中は出さない）
-  const readyForEdit = !collapsed && messages.length > 0 && Boolean(edit.edits[messages[0].id]) && queue.waiting_edit && !busy && !view.paused;
+  // ノートの準備を待つ間は、書き直しを保存しても送らないので、待つ理由のほうを出す
+  const noteWait = queue.waiting === "note" ? queue.note_wait : null;
+  const readyForEdit = noteWait === null && !collapsed && messages.length > 0 && Boolean(edit.edits[messages[0].id]) && queue.waiting_edit && !busy && !view.paused;
 
   return (
     <QueueActionsContext.Provider value={actions}>
@@ -127,6 +129,7 @@ export function QueuedMessages({
           sending={sending.length}
           readyForEdit={readyForEdit}
           held={resume !== null || queue.waiting === "trust" || queue.waiting === "workplace"}
+          noteWait={noteWait}
         />
         {/* 増えてもチャット欄を押し上げすぎないよう、決めた高さ（初めは 5 件ほど）を超えたら中でスクロールする */}
         {!collapsed && (

@@ -19,3 +19,9 @@ test("queueModeTexts: キーのないものは、その部分を省く（どれ�
   assert.equal(queueModeTexts(false, false, "later", none).placeholder, "続けて指示する");
   assert.equal(queueModeTexts(false, false, "later", { ...none, newline: "⇧Enter" }).placeholder, "続けて指示する（⇧Enter で改行）");
 });
+
+test("queueModeTexts: ノートの準備を待つ間は、作業中か・送り方に関係なく、待つ理由と「あとで送る」", () => {
+  const texts = { placeholder: "話者の分析が終わったら、順に送ります", sendLabel: "あとで送る" };
+  assert.deepEqual(queueModeTexts(false, false, "now", keys, "話者の分析が終わったら"), texts);
+  assert.deepEqual(queueModeTexts(true, true, "now", keys, "話者の分析が終わったら"), texts);
+});

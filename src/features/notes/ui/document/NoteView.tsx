@@ -225,7 +225,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
         </DocumentConflictNotice>
       )}
       {(doc.saveError || doc.draftLost) && <ErrorText message={doc.saveError ?? doc.draftLost ?? ""} className="note-message" />}
-      <NoteChatBody chat={chat} projectId={projectId} path={path}>
+      <NoteChatBody chat={chat} projectId={projectId} path={path} sendWait={extras.sendWait}>
         {doc.goneDirty ? (
           // 捨てたら trashedNoteTabs.ts がタブを閉じる
           <DocumentGoneNotice text={() => doc.text() ?? ""} onDiscard={() => discardLeave(listLeave((e) => e.key === noteDocKey(projectId, area, path)))}>

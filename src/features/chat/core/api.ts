@@ -14,7 +14,7 @@ import type { Project } from "@shared/projects/types";
 import type { ApprovalCenter } from "./approvals";
 import type { StartNewChat } from "./newChat";
 import type { NoteChatLink } from "./notesLink";
-import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTaskLinker, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+import type { ChatAttachments, ChatDetachPort, ChatNoteGate, ChatQueueGate, ChatTaskLinker, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 import type { ChatRunner, RunnerDeps } from "./run/runner";
 import type { TurnContributor } from "./run/turn/contributor";
 import type { ProjectPurgeStep } from "./sessions/projectTrash";
@@ -88,6 +88,8 @@ export interface ChatApi {
   provideProviderSwitch(port: ProviderSwitchPort): void;
   /** プロジェクトの信頼の門を受ける（projectTrust が createProjectTrust の中で登録する。なければ、どのチャットも始めてよい） */
   provideTrustGate(gate: ChatTrustGate): void;
+  /** ノートの準備を待つかの答えを受ける（meetingRecording が createMeetingRecording の中で登録する。なければ待たない） */
+  provideNoteGate(gate: ChatNoteGate): void;
   /** 送信待ち行の送信直前照合ゲートを登録する（tasks が createTasks の中で登録する） */
   registerQueueGate(gate: ChatQueueGate): void;
   /** 実行に足すもの（環境変数・フォルダ・システムプロンプトの節・添える文脈・作業の終わりにすること）を登録する（上の機能が createX の中で呼ぶ。AI のツールは CoreFeature.aiTools） */

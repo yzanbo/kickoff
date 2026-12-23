@@ -33,6 +33,7 @@ export function useChatSending(chat: Chat, scroll: TimelineScroll, beforeSend?: 
     chatId: chat.id,
     busy,
     queued: live.queue.messages.length > 0,
+    noteWait: live.queue.note_wait,
     holdTexts: holdTextsOf(compactHoldOf(live)),
     options,
     // 中断は、裏で動いているサブエージェント・コマンドも止まることを確かめてから

@@ -17,7 +17,7 @@ function useNote(note: OpenNoteRef, onPatch: (patch: NotePatch) => void): NoteAd
     if (e.project_id !== note.projectId || e.area !== note.area || e.path !== note.path) return;
     onPatch({ edit: (text) => applyNoteOp(text, e.op), from: e.base, to: e.fingerprint });
   });
-  return { lock: lockOf(recordings?.recording), playBlock: playBlockOf(recordings?.recording), nextAudio: (audio) => nextAudioOf(recordings, audio) };
+  return { lock: lockOf(recordings?.recording), playBlock: playBlockOf(recordings?.recording), sendWait: null, nextAudio: (audio) => nextAudioOf(recordings, audio) };
 }
 
 /**

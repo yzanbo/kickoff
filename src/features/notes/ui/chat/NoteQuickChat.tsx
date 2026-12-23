@@ -47,6 +47,7 @@ export function NoteQuickChat({
   projectId,
   path,
   beforeSend,
+  sendWait,
   onOpenChat,
   onHide,
   chipsRef,
@@ -57,6 +58,8 @@ export function NoteQuickChat({
   projectId: number;
   path: string;
   beforeSend: () => Promise<void>;
+  /** 送る指示を待たせる間の「〇〇が終わったら」までの文（待たせなければ null） */
+  sendWait: string | null;
   onOpenChat: () => void;
   /** 非表示にする（この入力欄も隠し、ノートだけを広く見る。見出しの吹き出しでいつでも開ける） */
   onHide: () => void;
@@ -99,7 +102,7 @@ export function NoteQuickChat({
         </span>
       </div>
       {/* チャットができたら選択（モデルなど）をそのチャットのものから始め直す */}
-      <NoteQuickComposer key={chat?.id ?? "new"} projectId={projectId} path={path} chat={chat} beforeSend={beforeSend} queueRef={queueRef} queued={Boolean(chat) && queued} draftRestrictions={draftRestrictions} />
+      <NoteQuickComposer key={chat?.id ?? "new"} projectId={projectId} path={path} chat={chat} beforeSend={beforeSend} sendWait={sendWait} queueRef={queueRef} queued={Boolean(chat) && queued} draftRestrictions={draftRestrictions} />
     </div>
   );
 }
@@ -139,6 +142,7 @@ function NoteQuickComposer({
   path,
   chat,
   beforeSend,
+  sendWait,
   queueRef,
   queued,
   draftRestrictions,
@@ -147,6 +151,7 @@ function NoteQuickComposer({
   path: string;
   chat: Chat | undefined;
   beforeSend: () => Promise<void>;
+  sendWait: string | null;
   queueRef: (el: HTMLDivElement | null) => void;
   queued: boolean;
   draftRestrictions: DraftRestrictionsState;
@@ -173,6 +178,7 @@ function NoteQuickComposer({
     busy,
     // 送信待ちがあれば送信待ちに足す（チャット欄と同じ）。裏の作業・圧縮中の様子は読まない（会話の欄を開けば分かる）
     queued,
+    noteWait: sendWait,
     holdTexts: null,
     options,
     // 裏の作業の様子は読まないので、中断の前に聞かない（流れを持たないので、送っても付いていくものもない）
@@ -181,6 +187,8 @@ function NoteQuickComposer({
     beforeSend,
     from: handBackFromOf(chat?.id ?? 0),
   });
+  // 送り方の案内を出すか（出さなければ、ふだんの案内）
+  const guided = busy || queued || sendWait !== null;
   // ふだんの案内に添える送るキー・改行のキーは、チャット欄と同じ（キーのないものは省く）
   const hints = useSendKeyHints("送る");
   const ask = isTextNoteKind(noteFileKindOf(path)) ? PLACEHOLDER : FILE_PLACEHOLDER;
@@ -227,8 +235,8 @@ function NoteQuickComposer({
           options={options}
           restrictionControl={restrictionControl}
           barFitKey={existingRestrictions?.barFitKey ?? draftRestrictions.barFitKey}
-          // 作業中・止めている送信待ちがあるときは、送り方（いま / あとで）に合わせた案内と送信ボタンの説明（チャット欄と同じ）
-          placeholder={busy || queued ? send.placeholder : hints ? `${ask}。${hints}` : ask}
+          // 作業中・止めている送信待ちがある・ノートの準備を待つときは、送り方（いま / あとで）に合わせた案内と送信ボタンの説明（チャット欄と同じ）
+          placeholder={guided ? send.placeholder : hints ? `${ask}。${hints}` : ask}
           send={{
             busy,
             stopping,
@@ -238,7 +246,7 @@ function NoteQuickComposer({
             sendOther: trust.blocked ? undefined : chat ? (text) => send.sendOther(text, []) : (text) => start(text, []),
             blocked: trust.blocked,
             stop: chat ? send.stop : undefined,
-            label: busy || queued ? send.sendLabel : undefined,
+            label: guided ? send.sendLabel : undefined,
           }}
           draft={chat ? chatComposerDraft(chat.id) : undefined}
         />

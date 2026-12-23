@@ -1,5 +1,21 @@
-// 殻の受け手のうち、送信待ちを留めた理由（プロジェクトの信頼）が変わったときに、留めたチャットを見直して続きを送るもの
+// 殻の受け手のうち、送信待ちを留めた理由（プロジェクトの信頼・ノートの準備）が変わったときに、留めたチャットを見直して続きを送るもの
+import type { ChatRun } from "./chatRun";
 import type { RunShell } from "./shell";
+
+/**
+ * ノートの準備を待って留めたチャットを見直す: 待つ文が変わっていれば配り直し、もう待たないなら印を外して送信待ちの次を送る。
+ * 印のないチャットには送らせない（ほかの理由で止まっていた送信待ちを動かさないため）。作業中なら印を残す（残るのは AI の切り替えなどの準備の間だけで、
+ * その終わりに withIdleChat が見直す）。send: false なら印を外すだけ（準備の間に止めるよう頼まれた）
+ */
+export function recheckNoteHold(shell: RunShell, run: ChatRun, send = true) {
+  const chat = shell.deps.store.chats.get(run.chatId);
+  if (!chat || shell.shuttingDown) return;
+  const wait = shell.noteWaitOf(chat);
+  if (shell.runs.noteWaitUnsent(run.chatId, wait)) shell.runs.publish(run.chatId);
+  if ((wait !== null && send) || !run.run.gates.note || run.busy) return;
+  shell.dispatch(run.chatId, { type: "gates", patch: { note: false } });
+  if (send && !chat.archived_at) shell.dispatch(run.chatId, { type: "send_next" });
+}
 
 export function rechecks(shell: RunShell) {
   return {
@@ -17,6 +33,14 @@ export function rechecks(shell: RunShell) {
         if (!hold?.awaits) shell.trustAsks.withdraw(run.chatId);
         if (run.outbox.later.length > 0 && run.run.gates.trust !== (hold !== null)) shell.dispatch(run.chatId, { type: "gates", patch: { trust: hold !== null } });
         if (!hold && !run.busy) shell.dispatch(run.chatId, { type: "send_next" });
+      }
+    },
+
+    /** ノートの準備の様子が変わったとき（ノートの準備を待つかを答える機能が呼ぶ）: そのノートのチャットを見直す */
+    recheckNote(projectId: number, notePath: string) {
+      for (const run of shell.runs.all()) {
+        const chat = shell.deps.store.chats.get(run.chatId);
+        if (chat?.project_id === projectId && chat.note_path === notePath) recheckNoteHold(shell, run);
       }
     },
   };

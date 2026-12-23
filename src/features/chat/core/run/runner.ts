@@ -17,7 +17,7 @@ import type { ChatRemover } from "@/features/chat/core/tools/aiChatRemove";
 import { LateToolAnswers } from "@/features/chat/core/tools/lateTools";
 import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
 import type { ChatStoreDeps, SessionCopyStores } from "@/features/chat/core/stores";
-import type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, TrustCheck } from "@/features/chat/core/ports";
+import type { ChatAttachments, ChatDetachPort, ChatNoteGate, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, TrustCheck } from "@/features/chat/core/ports";
 import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
 import type { AgentProvider, ProjectMcpRef, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
 import type { TrashCommand } from "@/features/trash/core/index";
@@ -68,6 +68,8 @@ export interface RunnerDeps {
   detach?: ChatDetachPort;
   /** プロジェクトの信頼の門（projectTrust が chat.api.provideTrustGate で登録する。なければ、どのチャットも始めてよい） */
   trustGate?: ChatTrustGate;
+  /** ノートの準備を待つかの答え（chat.api.provideNoteGate で登録する。なければ待たない） */
+  noteGate?: ChatNoteGate;
   /** 上の機能が登録した、実行に足すもの（chat.api.addTurnContributor。登録の順に並べ、実行ごとに order の順に集める） */
   contributors?: TurnContributor[];
   /** つながったかの確かめ方と間隔（テストで差し替える） */
@@ -87,7 +89,7 @@ export interface RunnerDeps {
 }
 
 /** 殻を作ったあとで受ける登録先（上の機能が登録するもの・殻を使うもの） */
-export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover" | "trustGate">;
+export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover" | "trustGate" | "noteGate">;
 
 /** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort {

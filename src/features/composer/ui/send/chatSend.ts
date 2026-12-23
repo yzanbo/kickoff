@@ -10,6 +10,7 @@ import { createChatSend, type HandBackFrom } from "./createChatSend";
 
 /**
  * このチャットの送る関数（入力欄・定型文の「すぐ送る」・中断）と、案内・送信ボタンの説明。
+ * noteWait は、ノートの準備を待つ間の「〇〇が終わったら」までの文（待たなければ null。ほかの案内より先に出す）。
  * holdTexts は、コアが「いま」を預かる間（圧縮前指示から圧縮のあとのやり取りが終わるまで）の案内（「いま」を選んでいる作業中だけ出す。
  * 案内の文は、チャット欄のいまのキーから作る）
  */
@@ -17,6 +18,7 @@ export function useChatSend({
   chatId,
   busy,
   queued,
+  noteWait,
   holdTexts,
   options,
   confirmStop,
@@ -28,6 +30,7 @@ export function useChatSend({
   chatId: number;
   busy: boolean;
   queued: boolean;
+  noteWait: string | null;
   holdTexts: { placeholder: (keys: SendKeyLabels) => string; sendLabel?: string } | null;
   options: ChatOptionsState;
   confirmStop: () => Promise<boolean>;
@@ -44,7 +47,7 @@ export function useChatSend({
     newline: useCommandKeys(composerKeys.newline),
   };
   const texts =
-    busy && queueMode === "now" && holdTexts ? { placeholder: holdTexts.placeholder(keys), sendLabel: holdTexts.sendLabel } : queueModeTexts(busy, queued, queueMode, keys);
+    !noteWait && busy && queueMode === "now" && holdTexts ? { placeholder: holdTexts.placeholder(keys), sendLabel: holdTexts.sendLabel } : queueModeTexts(busy, queued, queueMode, keys, noteWait);
   const chatSend = createChatSend({
     busy,
     queued,

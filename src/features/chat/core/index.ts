@@ -177,6 +177,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       provideTaskLinker: (linker) => void (taskLinker = linker),
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       provideTrustGate: (gate) => runner.provide({ trustGate: gate }),
+      provideNoteGate: (gate) => runner.provide({ noteGate: gate }),
       registerQueueGate: (gate) => runner.registerQueueGate(gate),
       addTurnContributor: (c) => void contributors.push(c),
       onForget: (fn) => runner.onForget(fn),

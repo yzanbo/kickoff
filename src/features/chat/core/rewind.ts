@@ -84,7 +84,7 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
       });
       // 消した記録から聞いた子チャットは、このお知らせの下に置く（子チャットは消さない）
       store.chats.reanchorChildren(chat.id, target.id, notice.id);
-      return (await runner.message(chat.id, { text: input.text, options: input.options, attachments })).chat;
+      return (await runner.message(chat.id, { text: input.text, options: input.options, attachments }, { fromUser: true })).chat;
     },
     { check: false, conflict: "作業中のチャットは巻き戻しできません。終わってから（または中断してから）行ってください" },
   );

@@ -51,6 +51,7 @@
 | RUN-033 | 会話の圧縮・コンテキストの消去を挟む | chat | T:shared/chat/outbox |
 | RUN-034 | 新しいチャット・子チャットで聞く / 移す | queue | M |
 | RUN-035 | 再起動しても送信待ちを残す | chat | T:db/outbox |
+| RUN-072 | ノートの準備（会議の録音の話者の分析など）を待つ間に送った指示を、済むまで送信待ちに留めて順に送る。すぐ送るは待たない | chat | T:noteWait,rechecks,queuedHint,M |
 | RUN-036 | 起動時に前回の終了で止まったチャットの再開を確かめる | queue | M |
 
 ## 圧縮と消去

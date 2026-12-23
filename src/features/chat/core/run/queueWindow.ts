@@ -19,6 +19,8 @@ export interface InternalSendOptions {
   chain?: WorkChain;
   /** 作業場所の片付け中でも断らずに送信待ちに留め、片付けが終わったら送る（Kickoff が中から送るもの。断ると消える） */
   keepWhenHeld?: boolean;
+  /** 人が送った指示（ノートの準備を待つ間は送信待ちに留める）。外から付け外しできると待つ決まりを外せるので、HTTP の本文では受けない */
+  fromUser?: true;
 }
 
 export function queueWindow(shell: RunShell) {
@@ -41,6 +43,7 @@ export function queueWindow(shell: RunShell) {
       hold: body.hold ?? false,
       ...(internal.queueBehindExisting ? { queueBehindExisting: true } : {}),
       ...(internal.keepWhenHeld ? { keepWhenHeld: true } : {}),
+      ...(internal.fromUser ? { fromUser: true } : {}),
     });
     const reply = done.effects.find((e) => e.do === "reply");
     const result = await shell.answer(chatId, done);

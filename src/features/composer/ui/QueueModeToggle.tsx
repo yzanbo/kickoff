@@ -67,8 +67,12 @@ export function QueueModeToggle({ busy, value, onChange }: { busy: boolean; valu
 /** 「キー で〜」（キーがなければ「〜」だけにして、文がそのまま続くようにする） */
 const byKey = (key: string | null, action: string) => (key ? `${key} で${action}` : action);
 
-/** チャット欄の案内と送信ボタンの名前（作業中か・送信待ちがあるか・送り方で変える。キーの部分は、いまのキーから作る） */
-export function queueModeTexts(busy: boolean, queued: boolean, mode: SendWhen, keys: SendKeyLabels): { placeholder: string; sendLabel?: string } {
+/** ノートの準備を待つ間の案内と送信ボタンの名前（wait = 「〇〇が終わったら」までの文。送り方に関係なく送信待ちに入るので、キーごとの違いは書かない） */
+export const noteWaitTexts = (wait: string) => ({ placeholder: `${wait}、順に送ります`, sendLabel: "あとで送る" });
+
+/** チャット欄の案内と送信ボタンの名前（ノートの準備を待つか・作業中か・送信待ちがあるか・送り方で変える。キーの部分は、いまのキーから作る） */
+export function queueModeTexts(busy: boolean, queued: boolean, mode: SendWhen, keys: SendKeyLabels, noteWait: string | null = null): { placeholder: string; sendLabel?: string } {
+  if (noteWait) return noteWaitTexts(noteWait);
   const sendNow = byKey(keys.send, "いま送ります");
   const sendLater = byKey(keys.send, "あとで送ります");
   // もう一方の送り方のキー（括弧の中の補いの後ろに足す）
