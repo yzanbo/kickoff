@@ -540,6 +540,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/worktree-bases",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/worktrees",
     "device": "open"
   },

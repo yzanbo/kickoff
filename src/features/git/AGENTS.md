@@ -16,7 +16,7 @@
 - 取り込みとフォルダの変更は projects の `prepareImportedWorkspace`。登録済みかは実体のパスでも比べる（`projectAt`）。変えたらチャットは `workplaceMove.api.move` で移す。
 - GitHub のアカウントは `runAsGitHubAccount` の中で gh に渡す（github が `k.workplace.projectScopes` に登録。ルートで渡さず、有効なアカウントも替えない）。git は remote に触る操作（`k.workplace.git`）だけにトークンを足す。GitHub とみなすホストは `@shared/foundation/codeHost.ts` の `GITHUB_HOSTS` だけ。
 - 変更する操作はコアの `withRepoLock`（鍵は共通の .git）の中で。自動のフェッチを飛ばすかもコア（ぶつかると「cannot lock ref」）。
-- プッシュの送り先は `docs/push.md`。
+- プッシュの送り先は `docs/push.md`。名前を変えたら `onBranchRenamed`。
 - ファイルが入れ替わる操作は作業中のチャット・未コミットの変更の注意を添える。マージ・リベースは見込みを、強制プッシュ・リセットは消えるコミットを先に出す（強制プッシュは確かめた位置でリース、リセットで外れたらゴミ箱へ）。衝突したら「変更で解決する」か「取りやめる」を選ぶ。
 - 作者の印に外の画像を取らない。対話式のリベースは置かない（HEAD のメッセージだけ直す）。
 

@@ -68,6 +68,7 @@
 | 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
 | ワークツリーの実行環境 / 後片付け / 片付け中 | `WorktreeEnv`・`WorktreeCleanups` / `cleaning`・`holdWorkplace` | ポート番号など / 消したあと裏で進む手順 / 消している間 |
+| 元のブランチ | `WorktreeBase`・`WorktreeBaseRecords` | 新しいワークツリーのブランチを何から作るか・作ったか |
 | 変更の控え | `WorkplaceCarry`・`keepCarryBackup` | 持っていった変更がぶつかったときに残す退避 |
 | ポートの範囲 | `range_start`・`WORKTREE_RANGE_SIZE` | ワークツリーごとに割り当てる 100 個ずつのポート番号 |
 | PR の知らせ / ボトムシート | `WorktreePrNotice` / `PrCleanupSheet` | マージ・クローズ / スマホの片付け |

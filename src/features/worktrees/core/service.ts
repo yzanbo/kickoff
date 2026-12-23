@@ -13,6 +13,7 @@ import type { ResolvedBase } from "@/foundation/core/workplace/bases";
 import { assertBranchName } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { worktreeOriginOf } from "./bases/origin";
+import type { WorktreeBaseRecords } from "./bases/record";
 import { branchSuggestPrompt, parseBranchSuggestions } from "./branchSuggest";
 import { attachWorktreeHues } from "./colors";
 import { addWorktree } from "./create";
@@ -24,6 +25,7 @@ import type { HeadWatch } from "./headWatch";
 export interface WorktreeServiceDeps {
   store: Pick<WorktreeStores, "worktreeColors"> & Pick<ChatStoreDeps, "chats">;
   envs: WorktreeEnvService;
+  bases: WorktreeBaseRecords;
   headWatch: HeadWatch;
   runner: ChatRunPort;
   /** ブランチ名の案を聞く AI */
@@ -61,17 +63,19 @@ export class WorktreeService {
   /**
    * ワークツリーを作る（ブランチがあれば取り出し、同じブランチのものがあれば使い回す）。新しく作ったときだけ実行環境（ポートの範囲・組の名前）を整える。
    * 元（base）を番号に直すのも、食い違いを断るのもここだけ（bases/origin.ts）。省けば fromDir（省けば本体）のいまのブランチから作る。
-   * worktree は作った・使い回したワークツリー、base は新しいブランチを作った元（取り出しただけなら null）、list は色を付けていない一覧
+   * 何から作ったかは覚えておく（bases/record.ts）。worktree は作った・使い回したワークツリー、base は新しいブランチを作った元（取り出しただけなら null）、list は色を付けていない一覧
    */
   async create(project: Project, branch: string, { base = null, fromDir = project.repo_path }: { base?: WorktreeBase | null; fromDir?: string } = {}): Promise<CreatedWorktree> {
     await assertBranchName(branch);
-    const origin = await worktreeOriginOf(project.repo_path, branch, { base, fromDir });
-    const { list, how } = await addWorktree(project.repo_path, branch, {
+    const repo = project.repo_path;
+    const origin = await worktreeOriginOf(repo, branch, { base, fromDir, recorded: await this.deps.bases.of(repo, branch) });
+    const { list, how } = await addWorktree(repo, branch, {
       origin,
       onCreated: async (made) => {
         await this.deps.envs.prepare(project, made);
       },
     });
+    await this.deps.bases.made({ projectId: project.id, repo, branch, how, base: origin.base });
     return { worktree: list.find((w) => w.branch === branch && !w.main), created: how !== "reused", base: origin.base, list };
   }
 

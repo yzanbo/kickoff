@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { GitApi } from "@/features/git/core/index";
+import type { BranchRenamed, GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
 import { mergePreview, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
@@ -77,12 +77,14 @@ const hashParam: Param<string> = { parse: (raw) => raw };
  * 作業場所の Git（ソース管理の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。操作するフォルダは取り決めの workdir: true が ?worktree= から解く。
  * ファイルの一覧・中身は files の routes/files.ts、ワークツリーは worktrees の routes/worktrees.ts
  */
-export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, trash, commitSearch }: {
+export function gitRoutes({ remoteGit, projectParam, withRepoLock, branchRenamed, autoFetch, trash, commitSearch }: {
   remoteGit: RemoteGit;
   /** リセットで外れたコミットを入れる Kickoff のゴミ箱 */
   trash: Pick<TrashApi, "addRecord" | "items">;
   projectParam: Param<Project>;
   withRepoLock: GitApi["withRepoLock"];
+  /** 登録されたもの（GitApi.onBranchRenamed）を順に呼ぶ */
+  branchRenamed: BranchRenamed;
   autoFetch(dir: string, run: () => Promise<void>): Promise<void>;
   /** ⌘K のコミットの検索（作業場所ごとの記録を持つもの。コアに 1 つ） */
   commitSearch: CommitSearch;
@@ -172,6 +174,7 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, tr
       run: ({ workdir: dir, body, projectId: project }) => withRepoLock(dir, "user", async () => {
         const run = () => runBranchAction(dir, body, remoteGit);
         const { conflicts, trashed } = body.action === "reset" ? await resetIntoTrash(trash, project, dir, body.to, run) : { ...(await run()), trashed: null };
+        if (body.action === "rename_branch") await branchRenamed(dir, body.branch, body.name);
         return { status: await gitStatus(dir), conflicts, trashed };
       }),
     },

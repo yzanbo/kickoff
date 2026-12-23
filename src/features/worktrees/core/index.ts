@@ -12,6 +12,7 @@ import type { ChatRunPort, TurnContributor, ChatStoreDeps } from "@/features/cha
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { AiWorktreeFinish } from "./aiFinish";
 import { AllChangesCounter } from "./allChanges";
+import { WorktreeBaseRecords } from "./bases/record";
 import { registerBranchTrash } from "./branchTrash";
 import { WorktreeCleanups } from "./cleanup";
 import { resumeTrashCopies } from "./cleanupSteps";
@@ -45,8 +46,8 @@ export interface WorktreesDeps {
   projects: Pick<ProjectsApi, "param">;
   /** ブランチの名前の案を AI に聞く */
   ai: AiApi;
-  /** 後片付けで本体を最新にする・ブランチを消すのを自動のフェッチとぶつけない */
-  git: Pick<GitApi, "pull" | "withRepoLock">;
+  /** 後片付けで本体を最新にする・ブランチを消すのを自動のフェッチとぶつけない・ブランチの名前が変わったら元の記録も直す */
+  git: Pick<GitApi, "pull" | "withRepoLock" | "onBranchRenamed">;
   /** compose の関数と待っているソケット（実行環境・後始末） */
   docker: Pick<DockerApi, "compose" | "portProbe">;
   /** 作業中か・送信待ち・作業場所を移す・実行に足すもの（PORT）を登録する */
@@ -86,6 +87,9 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   const stores = createWorktreeStores(k.db);
   const { projects, chats, events } = deps.chat.store;
   const envs = new WorktreeEnvService(stores, deps.docker);
+  // 新しいブランチを何から作ったかの記録
+  const bases = new WorktreeBaseRecords(stores.worktreeBases);
+  deps.git.onBranchRenamed((dir, from, to) => bases.renamed(dir, from, to));
   // ブランチを替えた・ワークツリーを足した消したら、一覧の覚えを捨ててから知らせる（画面が取り直す）
   const headWatch = new HeadWatch((project_id) => {
     const project = projects.get(project_id);
@@ -97,7 +101,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     const id = unwatchedProject(event);
     if (id !== null) headWatch.unwatch(id);
   });
-  const service = new WorktreeService({ store: { ...stores, chats }, envs, headWatch, runner: deps.chat.runner, providers: deps.ai.providers });
+  const service = new WorktreeService({ store: { ...stores, chats }, envs, bases, headWatch, runner: deps.chat.runner, providers: deps.ai.providers });
   const create = service.create.bind(service);
   // 全変更の数（一覧は画面と同じ service.list = HEAD の見張りも合わせる）
   const counter = new AllChangesCounter({ list: (project) => service.list(project) });

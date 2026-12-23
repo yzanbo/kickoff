@@ -1,0 +1,59 @@
+// 新しいワークツリーのブランチの名前と元を聞くダイアログ（ワークツリーを作る入口で共通）
+import { errorMessage } from "@shared/foundation/errors";
+import type { WorktreeBase, WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
+import { alert, prompt } from "@/foundation/ui/kit/ask";
+import { baseFieldStateOf, baseOptionsOf, baseValueOf, chosenBase, type OnExistingBranch } from "./baseFieldModel";
+import { worktreeSource } from "./worktreesStore";
+
+/** 決めた新しいワークツリー（base が null なのは、まだコミットがなく元を選べないときだけ） */
+export interface NewWorktree {
+  branch: string;
+  base: WorktreeBase | null;
+}
+
+interface NewWorktreeAsk {
+  /** はじめの元にするブランチの作業場所（null は本体） */
+  from: string | null;
+  /** 初めに入れておくブランチの名前 */
+  initial?: string;
+  onExisting: OnExistingBranch;
+}
+
+/**
+ * ブランチの名前と、何から作るか（元）を聞く。やめた・元の一覧を読めなかったら null。
+ * 一覧は開く前に読む（開いてから届くと、選んだつもりの元が入れ替わる）。読めなければ、違う元で作らないように開かずに知らせる。
+ * やりたいことを書いて「AI で提案」を押すと、ブランチ名の案を AI に作ってもらえる
+ */
+export async function askNewWorktree(projectId: number, { from, initial, onExisting }: NewWorktreeAsk): Promise<NewWorktree | null> {
+  let choices: WorktreeBaseChoices;
+  try {
+    choices = await worktreeSource().bases(projectId, from);
+  } catch (e) {
+    await alert("元のブランチの一覧を読めませんでした", errorMessage(e));
+    return null;
+  }
+  const options = baseOptionsOf(choices);
+  const answer = await prompt({
+    title: "新しいワークツリーで始める",
+    initial,
+    message: "選んだ元から新しいブランチを作り、別のフォルダで作業します。ほかのチャットと並行して進めても、ファイルがぶつかりません（本体の node_modules も写すので、すぐ動かせます）。",
+    label: "ブランチの名前",
+    placeholder: "例: feature/login",
+    confirmLabel: "決める",
+    assist: {
+      label: "ワークツリーでやりたいこと（AI がブランチ名を提案します）",
+      placeholder: "例: ログイン画面を作り、セッションが切れたらログインに戻す",
+      buttonLabel: "AI で提案",
+      suggest: (summary) => worktreeSource().suggestBranches(projectId, summary),
+    },
+    ...(options.length > 0 && {
+      select: {
+        label: "元のブランチ",
+        options,
+        initial: choices.initial ? baseValueOf(choices.initial) : options[0].value,
+        stateFor: (name) => baseFieldStateOf(name, choices.refs, onExisting),
+      },
+    }),
+  });
+  return answer && { branch: answer.value, base: chosenBase(answer.value, choices.refs, answer.selected) };
+}

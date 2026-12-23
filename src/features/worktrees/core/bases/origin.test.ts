@@ -6,7 +6,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { addWorktree } from "@/features/worktrees/core/create";
-import { worktreeOriginOf } from "./origin";
+import { worktreeOriginOf, type OriginRequest } from "./origin";
 
 const branchBase = (name: string): WorktreeBase => ({ kind: "branch", ref: `refs/heads/${name}` });
 
@@ -22,8 +22,8 @@ function repoWithBase() {
 }
 
 /** 頼まれた元で、ワークツリーを作る（WorktreeService.create と同じ 2 つの手順） */
-async function make(repo: string, branch: string, base: WorktreeBase | null, fromDir = repo) {
-  return addWorktree(repo, branch, { origin: await worktreeOriginOf(repo, branch, { base, fromDir }) });
+async function make(repo: string, branch: string, base: WorktreeBase | null, recorded: OriginRequest["recorded"] = null) {
+  return addWorktree(repo, branch, { origin: await worktreeOriginOf(repo, branch, { base, fromDir: repo, recorded }) });
 }
 
 test("選んだ元のブランチから作り、元を追いかけない（利用者の設定が「いつも追いかける」でも）", async () => {
@@ -45,11 +45,11 @@ test("省いたら fromDir のいまのブランチから、ブランチから�
   const { dir, git, sha } = repoWithBase();
   const from = path.join(tempDir({ real: true }), "from");
   git("worktree", "add", "-q", from, "base");
-  assert.deepEqual((await worktreeOriginOf(dir, "feat/x", { base: null, fromDir: from })).base, { sha: sha("base"), ref: "refs/heads/base" });
+  assert.deepEqual((await worktreeOriginOf(dir, "feat/x", { base: null, fromDir: from, recorded: null })).base, { sha: sha("base"), ref: "refs/heads/base" });
   gitIn(from)("checkout", "-q", "--detach");
-  assert.deepEqual((await worktreeOriginOf(dir, "feat/x", { base: null, fromDir: from })).base, { sha: sha("base"), ref: null });
+  assert.deepEqual((await worktreeOriginOf(dir, "feat/x", { base: null, fromDir: from, recorded: null })).base, { sha: sha("base"), ref: null });
   // 作業するフォルダがもうなければ、本体のブランチ
-  assert.deepEqual((await worktreeOriginOf(dir, "feat/x", { base: null, fromDir: path.join(from, "no") })).base, { sha: sha("main"), ref: "refs/heads/main" });
+  assert.deepEqual((await worktreeOriginOf(dir, "feat/x", { base: null, fromDir: path.join(from, "no"), recorded: null })).base, { sha: sha("main"), ref: "refs/heads/main" });
 });
 
 test("省いたときと「もうあるブランチを取り出す」は、ブランチがあれば元を使わずに取り出す", async () => {
@@ -71,6 +71,21 @@ test("元から新しく作るはずが、同じ名前のブランチがもう�
   assert.equal((await make(dir, "feat/x", branchBase("base"))).how, "reused");
   git("branch", "other", "main");
   await assert.rejects(make(dir, "other", branchBase("base")), Conflict);
+});
+
+test("作ったあとに元が進んでいても、記録の元が同じでブランチが動いていなければ、送り直しとみなして使う", async () => {
+  const { dir, git, sha } = repoWithBase();
+  const recorded = { base_ref: "refs/heads/base", base_sha: sha("base") };
+  await make(dir, "feat/x", branchBase("base"));
+  git("checkout", "-q", "base");
+  git("commit", "-q", "--allow-empty", "-m", "base 2");
+  await assert.rejects(make(dir, "feat/x", branchBase("base")), Conflict);
+  assert.equal((await make(dir, "feat/x", branchBase("base"), recorded)).how, "reused");
+  assert.deepEqual((await worktreeOriginOf(dir, "feat/x", { base: branchBase("base"), fromDir: dir, recorded })).base, { sha: recorded.base_sha, ref: "refs/heads/base" });
+  // 記録と違う元を選んだ・ブランチがもう動いていれば、送り直しではない
+  await assert.rejects(make(dir, "feat/x", branchBase("main"), recorded), Conflict);
+  git("branch", "-f", "moved", "main");
+  await assert.rejects(make(dir, "moved", branchBase("base"), recorded), Conflict);
 });
 
 test("元が見つからなければ、ほかの元で作らずに断る", async () => {

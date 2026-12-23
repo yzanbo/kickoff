@@ -15,3 +15,17 @@ export function baseRefName(ref: string): string {
 export function worktreeBaseLabel(base: WorktreeStart): string {
   return base.kind === "branch" ? baseRefName(base.ref) : `いまのコミット（${base.sha.slice(0, 9)}）`;
 }
+
+/** 元に選べるもの: refs = 手元とリモートのブランチ（どれも完全な名前。最後のコミットが新しい順）、initial = その作業場所のはじめの元（まだコミットがなければ null） */
+export interface WorktreeBaseChoices {
+  refs: string[];
+  initial: WorktreeStart | null;
+}
+
+const LOCAL = "refs/heads/";
+
+/** 手元のブランチか（違えばリモートのブランチ） */
+export const isLocalRef = (ref: string): boolean => ref.startsWith(LOCAL);
+
+/** 手元のブランチの完全な名前 */
+export const localRef = (branch: string): string => `${LOCAL}${branch}`;

@@ -3,6 +3,7 @@
 // 表示している間は 30 秒ごと・ウィンドウに戻ったときにも取り直す（届くまでは前の一覧を出す）。
 // ワークツリーを作る・消す API はそのあとの一覧を返すので、それを set で入れる（作った・片付けたあとは invalidate ですぐ取り直す）
 import type { GitWorktree } from "@shared/foundation/workplace";
+import type { WorktreeBase, WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
 import { definePoint } from "@/foundation/ui/points";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
@@ -11,8 +12,10 @@ import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
 export interface WorktreeSource {
   /** 本体を含む一覧 */
   list(projectId: number): Promise<GitWorktree[]>;
-  /** ブランチをワークツリーとして取り出す（作ったあとの一覧が返る） */
-  add(projectId: number, branch: string): Promise<GitWorktree[]>;
+  /** ブランチのワークツリーを作る（base = 新しいブランチの元。作ったあとの一覧が返る） */
+  add(projectId: number, branch: string, base: WorktreeBase | null): Promise<GitWorktree[]>;
+  /** 元に選べるブランチと、作業場所 from（null は本体）のはじめの元 */
+  bases(projectId: number, from: string | null): Promise<WorktreeBaseChoices>;
   /** やりたいことの文から、新しいブランチ名の案を AI に作ってもらう */
   suggestBranches(projectId: number, summary: string): Promise<string[]>;
 }
@@ -20,7 +23,7 @@ export interface WorktreeSource {
 export const worktreeSources = definePoint<WorktreeSource>("worktreeSources");
 
 const missing = () => Promise.reject(new Error("ワークツリーの拡張点（worktreeSources）に登録がない"));
-const NO_SOURCE: WorktreeSource = { list: missing, add: missing, suggestBranches: missing };
+const NO_SOURCE: WorktreeSource = { list: missing, add: missing, bases: missing, suggestBranches: missing };
 
 /** 登録された API（登録がなければ、どれも失敗を返す API） */
 export const worktreeSource = (): WorktreeSource => worktreeSources.items()[0] ?? NO_SOURCE;

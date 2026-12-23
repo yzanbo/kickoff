@@ -99,3 +99,41 @@ export const worktreeCleanupLeftoversTable = table("worktree_cleanup_leftovers",
   steps: col.json<WorktreeCleanupStep[]>(),
   created_at: col.time(),
 }, { order: "created_at, id" });
+
+/**
+ * v48: 新しいブランチを何から作ったか。ブランチごとに 1 行で、元のブランチと、作ったときの元のコミットを覚える（マージ済みか・あと何件かは覚えず、そのつど Git で調べる）。
+ * repo は本体とワークツリーで共通の .git のフォルダ（リポジトリの中の別々のフォルダを別のプロジェクトにできるので、プロジェクトごとには分けない）。
+ * project_id は作ったプロジェクトで、プロジェクトを消したときに一緒に消すためだけに使う。
+ * in_default は、作ったときに元がもう既定のブランチに含まれていたか（含まれていたなら、いま含まれていても「マージした」とは言えない）。
+ * merged は、見つけたマージ済みの PR（いつもひとまとめに書き換える）。
+ * worktrees の表に列を足さないのは、あちらは実行環境を消すと色のない行が消えるため。ワークツリーを消しても、この行は残す（ゴミ箱から戻したときに使う）
+ */
+export const WORKTREES_SCHEMA_V48 = `
+CREATE TABLE worktree_bases (
+  repo TEXT NOT NULL CHECK (repo <> ''),
+  branch TEXT NOT NULL CHECK (branch <> ''),
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  base_ref TEXT NOT NULL CHECK (base_ref LIKE 'refs/%'),
+  base_sha TEXT NOT NULL CHECK (base_sha <> ''),
+  in_default INTEGER NOT NULL CHECK (in_default IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  merged TEXT CHECK (merged IS NULL OR (json_valid(merged) AND json_type(merged) = 'object')),
+  PRIMARY KEY (repo, branch)
+) STRICT;
+CREATE INDEX idx_worktree_bases_project ON worktree_bases(project_id);
+`;
+
+/** 新しいブランチの元（リポジトリとブランチの組ごとに 1 行。行は rowid で引く） */
+export const worktreeBasesTable = table(
+  "worktree_bases",
+  {
+    repo: col.text(),
+    branch: col.text(),
+    project_id: col.int(),
+    base_ref: col.text(),
+    base_sha: col.text(),
+    in_default: col.bool(),
+    created_at: col.time(),
+  },
+  { key: "rowid" },
+);

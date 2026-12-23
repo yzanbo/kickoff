@@ -19,6 +19,15 @@ export interface AskSelect {
   initial: string;
   /** 選んでいるものに合わせた実行のボタンの名前（確認だけ。「Safari で開く」など。省けば confirmLabel のまま） */
   confirmLabelOf?: (value: string) => string;
+  /** 入力した文字（前後の空白は除く）に合わせた、一覧の様子（入力のダイアログだけ。省けばいつも選べる） */
+  stateFor?: (input: string) => AskSelectState;
+}
+
+/** 入力に添えた一覧の様子: disabled = 選ばせない（選んだものは使わない）、note = 下に出す説明、blocked = この入力では決められない（決めるボタンも押せない） */
+export interface AskSelectState {
+  disabled: boolean;
+  note: string | null;
+  blocked: boolean;
 }
 
 export interface ConfirmOptions {

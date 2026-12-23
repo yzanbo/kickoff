@@ -7,7 +7,8 @@ import { removalInfo } from "@/features/worktrees/core/inspect";
 import type { WorktreeRemover, WorktreeTerminalsPort } from "@/features/worktrees/core/remove";
 import type { WorktreeService } from "@/features/worktrees/core/service";
 import { implement, type Param } from "@/foundation/core/http/implement";
-import { branchName, folderPath } from "@/foundation/core/http/zodParts";
+import { branchName, folderPath, workdirQuery } from "@/foundation/core/http/zodParts";
+import { readBaseChoices, worktreeBaseSchema } from "@/foundation/core/workplace/bases";
 
 /** ブランチ名の案を頼む本文（やりたいことの概要） */
 const branchSuggestSchema = z.object({ summary: z.string().trim().min(1).max(4000) }) satisfies z.ZodType<BranchSuggestBody>;
@@ -32,10 +33,12 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
     context: { projectId: projectParam },
     "GET /api/projects/:projectId/git/worktrees": { run: ({ projectId }) => service.list(projectId) },
     "POST /api/projects/:projectId/git/branch-suggestions": { body: branchSuggestSchema, run: ({ projectId, body }) => service.suggestBranches(projectId, body.summary) },
+    // 元に選べるブランチと、その作業場所のはじめの元（履歴の git/refs は、追いかける先との差や退避まで読むので使わない）
+    "GET /api/projects/:projectId/git/worktree-bases": { query: workdirQuery, run: ({ projectId, workdir }) => readBaseChoices(projectId.repo_path, workdir) },
     // 作ったら、ポートの範囲と組の名前を割り当てる（ワークツリーの実行環境）
     "POST /api/projects/:projectId/git/worktrees": {
-      body: z.object({ branch: branchName }),
-      run: async ({ projectId: project, body }) => service.present(project.id, (await service.create(project, body.branch)).list),
+      body: z.object({ branch: branchName, base: worktreeBaseSchema.nullable().default(null) }),
+      run: async ({ projectId: project, body }) => service.present(project.id, (await service.create(project, body.branch, { base: body.base })).list),
     },
     "POST /api/projects/:projectId/git/worktrees/env-setup": { body: z.object({ path: folderPath }), run: ({ projectId, body }) => service.startEnvSetup(projectId, body.path) },
     // 消す前の確かめ（コミットしていない変更・プッシュしていないコミット・開いている内蔵ターミナル）と、このワークツリーの DB から作った接続（消す確認の「この接続も消す」。名前だけ）

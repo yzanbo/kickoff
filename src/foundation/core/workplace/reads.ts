@@ -3,6 +3,7 @@ import os from "node:os";
 import { parseRemoteUrl } from "@shared/foundation/codeHost";
 import { OUTSIDE, type BranchTracking, type Tracking } from "@shared/foundation/tracking";
 import { Invalid } from "@/foundation/core/errors";
+import { CommandError } from "@/foundation/core/system/exec";
 import { git } from "./git";
 
 /** その参照（HEAD・refs/heads/<ブランチ> など）があるか。HEAD がなければ、まだコミットがない */
@@ -61,6 +62,16 @@ export const knownCommits = async (repo: string, shas: readonly string[]): Promi
 /** ancestor が of に含まれるか（どちらかがなければ false） */
 export function isAncestor(repo: string, ancestor: string, of: string): Promise<boolean> {
   return git(repo).ok(["merge-base", "--is-ancestor", ancestor, of]);
+}
+
+/** ancestor が of に含まれるか。どちらかがない・Git が失敗したら null（「含まない」と「調べられない」で、することが違うとき） */
+export async function ancestry(repo: string, ancestor: string, of: string): Promise<boolean | null> {
+  try {
+    await git(repo).run(["merge-base", "--is-ancestor", ancestor, of]);
+    return true;
+  } catch (e) {
+    return e instanceof CommandError && e.code === 1 ? false : null;
+  }
 }
 
 /** 2 つの URL が同じリポジトリを指すか（書き方の違い（https と SSH）は問わない。読めない形なら、文字が同じときだけ） */
