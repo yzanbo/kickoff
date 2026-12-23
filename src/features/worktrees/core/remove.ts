@@ -118,9 +118,9 @@ export class WorktreeRemover {
     return this.deps.cleanups.busy(folderKey(folder));
   }
 
-  /** 重なりを見る鍵（フォルダと、一緒に消す GitHub 側のブランチ） */
-  private async keysOf(project: Project, folder: string, remote: RemoteDeleteRequest | null): Promise<string[]> {
-    return [folderKey(folder), ...(remote ? [remoteBranchKey(await gitCommonDir(project.repo_path), remote.target)] : [])];
+  /** 重なりを見る鍵: 一緒に消す GitHub 側のブランチ */
+  private async remoteKeyOf(project: Project, remote: RemoteDeleteRequest): Promise<string> {
+    return remoteBranchKey(await gitCommonDir(project.repo_path), remote.target);
   }
 
   /** 消す前の確かめ（プロジェクトの頼みの包みの中で） */
@@ -136,14 +136,24 @@ export class WorktreeRemover {
    * 消えたあとの失敗は投げず、残りの手順を進めて warning で返す
    */
   async remove(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
-    const release = this.deps.cleanups.claim(await this.keysOf(project, folder, opts.remote), { kind: "worktree", name: path.basename(folder) });
+    const subject = { kind: "worktree", name: path.basename(folder) } as const;
+    // フォルダは、待ちを挟まずに覚える（呼ぶ側が進めてよいかを見たあと、覚えるまでに終了へ入ると、待つ仕事に数えられずに途中で切れる）
+    const releases = [this.deps.cleanups.claim([folderKey(folder)], subject)];
+    try {
+      if (opts.remote) releases.push(this.deps.cleanups.claim([await this.remoteKeyOf(project, opts.remote)], subject));
+      return await this.removeClaimed(project, folder, opts);
+    } finally {
+      for (const release of releases) release();
+    }
+  }
+
+  private async removeClaimed(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
     // 消している間は PR の知らせを「片付け中」にする（どの画面・端末にも。消せたら知らせは changed で消え、消せなければ戻る）
     const removing = (on: boolean) => this.deps.events.removing({ project_id: project.id, path: folder, removing: on });
     removing(true);
     try {
       return await this.deps.workplace.projectScopes.run(project, () => this.removeAs(project, folder, opts));
     } finally {
-      release();
       removing(false);
     }
   }
@@ -208,7 +218,7 @@ export class WorktreeRemover {
       for (const chat of moved) await this.deps.moveWorkplace(chat.id, { worktreePath: null, reason: "worktree_finished", backedUp: loseChanges, finishedBranch: facts.branch }).catch((e: unknown) => void failedMoves.push({ chatId: chat.id, reason: errorMessage(e) }));
       for (const place of places) store.chats.clearWorktree(place.projectId, place.path, facts.branch);
     };
-    const cleanupKeys = await this.keysOf(project, folder, remote);
+    const cleanupKeys = [folderKey(folder), ...(remote ? [await this.remoteKeyOf(project, remote)] : [])];
     // 消すと、ブランチの先と追いかけ先の設定も読めなくなる
     if (facts.branch !== null) await events.beforeRemove({ project, branch: facts.branch, chat_ids: moved.map((c) => c.id) });
     let trashId: string | null = null;

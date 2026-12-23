@@ -156,6 +156,44 @@ test("利用者が取り消したことは AI にも伝える: 作業中で足�
   assert.doesNotMatch(provider.lastTurnContext ?? "", /取り消しました/);
 });
 
+test("用意の間に取り消したら、作りかけのワークツリーを片付けて移さず、続きも送らない。移し始めたあとの取り消しは 409 で、移す", async () => {
+  for (const late of [false, true]) {
+    const ctx = setup({ features: ["workplaceMove", "worktrees"] });
+    const { api, runner } = ctx;
+    const chatId = await mainChat(ctx);
+    const statuses: Promise<number>[] = [];
+    const cancel = () => void statuses.push(api("DELETE /api/chats/:chatId/workplace-move", { params: { chatId } }).then((r) => r.status));
+    const reserve = runner.reserveAtTurnEnd.bind(runner);
+    // 会話を写し始める直前（ワークツリーはもう作ってある）と、その直後に取り消す
+    let made = false;
+    runner.reserveAtTurnEnd = (id, task) =>
+      reserve(id, {
+        ...task,
+        run: (c) =>
+          task.run({
+            ...c,
+            commit: () => {
+              made = gitIn(ctx.project.repo_path)("branch", "--list", "feat/mid").trim() !== "";
+              if (!late) runner.cancelWorkplaceMove(id);
+              const ok = c.commit();
+              if (late) cancel();
+              return ok;
+            },
+          }),
+      });
+    const { tools, release } = await busyTurn(ctx, chatId);
+    await tools.move({ to: "new_worktree", branch: "feat/mid", continuation: "続き" }, allow);
+    release();
+    await until(async () => !(await isBusy(ctx, chatId)) && (!late || (await continuations(ctx, chatId)).length === 1));
+    assert.equal(made, true);
+    assert.deepEqual(await Promise.all(statuses), late ? [409] : []);
+    assert.equal((await chatOf(ctx, chatId)).worktree_path !== null, late);
+    assert.equal(gitIn(ctx.project.repo_path)("branch", "--list", "feat/mid").trim() !== "", late);
+    assert.equal((await continuations(ctx, chatId)).length, late ? 1 : 0);
+    assert.ok(!(await noticesOf(ctx, chatId)).some((m) => m.includes("できませんでした")));
+  }
+});
+
 test("足せなかった取り消しの知らせは、次に伝えた発言の頭にも一度だけ添える", async () => {
   const ctx = setup({ features: ["workplaceMove", "worktrees"] });
   const { call, api, provider } = ctx;

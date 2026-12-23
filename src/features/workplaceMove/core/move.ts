@@ -69,10 +69,11 @@ export interface WorkplaceMoveInput {
 
 /**
  * 移す前後の手順（利用者・AI が新しいワークツリーへ移すとき）: before = ワークツリーを作る・変更を持っていく（決まった作業場所などを返す）、
- * after = 移せたあとの片付け（持っていった変更の stash を消す）、undo = 移せなかったときに元へ戻す
+ * confirm = 用意のあと、会話を写し始める直前の最後の確かめ（投げれば移さない）、after = 移せたあとの片付け（持っていった変更の stash を消す）、undo = 移せなかったときに元へ戻す
  */
 export interface WorkplaceMoveSteps {
   before?: () => Promise<Partial<WorkplaceMoveInput>>;
+  confirm?: () => void;
   after?: () => Promise<void>;
   undo?: () => Promise<void>;
 }
@@ -211,6 +212,7 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
           // 移す前の用意（新しいワークツリーを作る・変更を持っていく）も作業中として数える間に行い、移せなければ元に戻す
           const prepared = { ...input, ...(await steps?.before?.()) };
           undo.add(() => steps?.undo?.());
+          steps?.confirm?.();
           const chat = await moveChatWorkplace(deps, chatId, prepared);
           await steps?.after?.();
           return chat;

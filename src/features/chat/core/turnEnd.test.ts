@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { ScenarioProvider } from "@/features/chat/core/run/testing/scenarioProvider";
 import { setupCore, until } from "@/app/core/testing/testCore";
+import { LINGERING_SETTLE_MS } from "@/foundation/core/feature";
+import { manualClock } from "@/foundation/core/testing/manualClock";
 
 const at = (ms: number) => new Date(ms).toISOString();
 
@@ -107,9 +109,10 @@ test("作業の終わりの予約: 終了に入ったら、待っている予約
   runner.reserveAtTurnEnd(chat.id, { ...task, kind: "finish_worktree", order: 10, run: async ({ current }) => (ran.push("始めた"), await asked.promise, ran.push(`続ける ${current()}`), "done") });
   runner.reserveAtTurnEnd(chat.id, { ...task, kind: "archive_chat", order: 30, run: async () => (ran.push("次"), "done") });
   await until(() => ran.length === 1);
-  runner.stopTurnEnds();
+  assert.equal(runner.turnEndWork.count(), 1);
+  const settled = runner.turnEndWork.settle();
   asked.resolve();
-  await until(() => ran.length === 2);
+  await settled;
   runner.retryTurnEnds();
   for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
   assert.deepEqual(ran, ["始めた", "続ける false"]);
@@ -117,7 +120,7 @@ test("作業の終わりの予約: 終了に入ったら、待っている予約
 
 test("作業の終わりの予約: 移している途中で終了に入ったら、移し終えた作業は終え（送信待ちは送らずに残す）、移さなかった作業は作業中のまま残す", async () => {
   for (const moved of [true, false]) {
-    const { runner, provider, project } = setupCore(new ScenarioProvider());
+    const { store, runner, provider, project } = setupCore(new ScenarioProvider());
     const chat = await runner.start({ projectId: project.id, prompt: "1" });
     await until(() => provider.runs.length === 1);
     let started = false;
@@ -127,10 +130,51 @@ test("作業の終わりの予約: 移している途中で終了に入ったら
     await runner.message(chat.id, { text: "次", when: "later" });
     provider.end(provider.runs[0], "completed", { session: "s1", at });
     await until(() => started);
-    runner.stopTurnEnds();
+    let waited = false;
+    const settled = runner.turnEndWork.settle().then(() => (waited = true));
+    for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+    assert.equal(waited, false);
     copied.resolve();
-    for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
-    assert.deepEqual([runner.isBusy(chat.id), runner.hasTurnEnd(chat.id)], [!moved, !moved]);
+    await settled;
+    assert.deepEqual([runner.isBusy(chat.id), runner.hasTurnEnd(chat.id), runner.turnEndWork.count()], [!moved, !moved, 0]);
     assert.deepEqual([provider.runs.length, runner.queueState(chat.id).messages.map((m) => m.text)], [1, ["次"]]);
+    // 移し終えたチャットには、次に起動したときの再開の確かめを付けない
+    runner.shutdown();
+    assert.deepEqual(store.chats.recoverInterrupted("止まった"), moved ? [] : [chat.id]);
+  }
+});
+
+test("作業の終わりの予約: 終わるときは、行っている途中のものを上限まで待つ", async () => {
+  const clock = manualClock();
+  const { runner, provider, project } = setupCore(new ScenarioProvider(), { clock });
+  const chat = await runner.start({ projectId: project.id, prompt: "1" });
+  await until(() => provider.runs.length === 1);
+  runner.reserveAtTurnEnd(chat.id, { kind: "move_workplace", order: 20, label: "m", when: "completed", pauseQueue: false, run: () => new Promise(() => {}) });
+  provider.end(provider.runs[0], "completed", { session: "s1", at });
+  await until(() => runner.turnEndWork.count() === 1);
+  const settled = runner.turnEndWork.settle();
+  await clock.advance(LINGERING_SETTLE_MS);
+  await settled;
+  assert.equal(runner.turnEndWork.count(), 1);
+});
+
+test("作業の終わりの予約: 戻せないことを始めたら取り消しを断る。その前の取り消しは受けて、始めないように伝える", async () => {
+  for (const late of [true, false]) {
+    const { runner, provider, project } = setupCore(new ScenarioProvider());
+    const chat = await runner.start({ projectId: project.id, prompt: "1" });
+    await until(() => provider.runs.length === 1);
+    const [prepared, copied] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    const answers: boolean[] = [];
+    let started = false;
+    runner.reserveAtTurnEnd(chat.id, { kind: "move_workplace", order: 20, label: "m", when: "completed", pauseQueue: false, run: async ({ commit }) => ((started = true), await prepared.promise, answers.push(commit()), await copied.promise, "done") });
+    provider.end(provider.runs[0], "completed", { session: "s1", at });
+    await until(() => started);
+    if (!late) runner.cancelWorkplaceMove(chat.id);
+    prepared.resolve();
+    await until(() => answers.length === 1);
+    if (late) assert.throws(() => runner.cancelWorkplaceMove(chat.id), /もう始めているので、取り消せません/);
+    copied.resolve();
+    await until(() => !runner.isBusy(chat.id));
+    assert.deepEqual([answers, runner.hasTurnEnd(chat.id)], [[late], false]);
   }
 });

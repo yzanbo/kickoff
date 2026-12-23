@@ -147,6 +147,7 @@ export function createChatRunner(deps: RunnerDeps) {
     chatExists: (chatId) => deps.store.chats.get(chatId) !== undefined,
     notice: (chatId, message) => recordEvent(deps.store, shell.runs.get(chatId), { type: "notice", message }),
     log: deps.log,
+    clock: shell.deps.clock,
   });
   shell.onTurnEnded((chatId) => turnEnds.turnEnded(chatId));
   const prep = preparations(shell, turnEnds);
@@ -189,8 +190,8 @@ export function createChatRunner(deps: RunnerDeps) {
     hasTurnEnd: (chatId: number, kind?: TurnEndKind) => turnEnds.has(chatId, kind),
     /** 待っている予約を試し直す（ワークツリーの後片付けが済んだとき） */
     retryTurnEnds: () => turnEnds.retry(),
-    /** 終了に入った: まだ始めていない予約を行わない */
-    stopTurnEnds: () => turnEnds.stop(),
+    /** 終わるときに待つ、行っている途中の予約（settle = まだ始めていないものは行わない） */
+    turnEndWork: { count: () => turnEnds.count(), settle: () => turnEnds.stopAndWait() },
     /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にできない） */
     reservedFolders: () => turnEnds.reservedFolders(),
     trustOf: (chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck => shell.trustOf(chat),
