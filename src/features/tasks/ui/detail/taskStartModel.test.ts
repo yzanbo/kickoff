@@ -22,6 +22,8 @@ import {
   taskBranchName,
   taskWorktreeLabel,
   taskWorktreeOf,
+  type PlaceChoice,
+  type PlaceOption,
 } from "./taskStartModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
@@ -81,12 +83,14 @@ test("作業場所: 選ばせるのは「実行する」で Git の作業場所�
   assert.equal(placeChoiceOf("continue", true, main, null), null);
   assert.equal(placeChoiceOf("review", true, main, null), null);
   assert.equal(placeChoiceOf("execute", false, null, null), null);
-  const fresh = { kind: "new_worktree", initial: "new_worktree", blocked: null } as const;
+  const row = { note: null, blocked: null, worktreePath: null };
+  const current: PlaceOption = { ...row, place: "current", label: "いまのまま" };
+  const fresh: PlaceChoice = { options: [{ ...row, place: "new_worktree", label: "新しいワークツリー" }, current], initial: "new_worktree" };
   assert.deepEqual(placeChoiceOf("execute", true, null, null), fresh);
   assert.deepEqual(placeChoiceOf("execute", true, main, null), fresh);
   assert.deepEqual(placeChoiceOf("execute", true, inWorktree, null), { ...fresh, initial: "current" });
   const busy = placeChoiceOf("execute", true, main, "作業中は作業場所を変えられません");
-  assert.deepEqual(busy, { kind: "new_worktree", initial: "current", blocked: "作業中は作業場所を変えられません" });
+  assert.deepEqual(busy, { options: [{ ...fresh.options[0], blocked: "作業中は作業場所を変えられません" }, current], initial: "current" });
 
   assert.equal(placeOf("new_worktree", null), "current");
   assert.equal(placeOf("new_worktree", busy), "current");
@@ -119,8 +123,8 @@ test("ブランチの名前を聞く AI: 頼む先のチャットの AI、新し
 test("始める手順: 新しいチャット・いまあるチャット（新しいワークツリーへ移すならブランチ）。頼む文・ブランチが空なら始められない", () => {
   assert.deepEqual(startPlanOf("new", "current", "task/0001", "  調べて  "), { kind: "new_chat", text: "調べて", branch: null, worktreePath: null });
   assert.deepEqual(startPlanOf("new", "new_worktree", " task/0001 ", "実行して"), { kind: "new_chat", text: "実行して", branch: "task/0001", worktreePath: null });
-  assert.deepEqual(startPlanOf(3, "new_worktree", "task/0001", "実行して"), { kind: "existing", chatId: 3, text: "実行して", branch: "task/0001" });
-  assert.deepEqual(startPlanOf(3, "current", "", "続けて"), { kind: "existing", chatId: 3, text: "続けて", branch: null });
+  assert.deepEqual(startPlanOf(3, "new_worktree", "task/0001", "実行して"), { kind: "existing", chatId: 3, text: "実行して", branch: "task/0001", worktreePath: null });
+  assert.deepEqual(startPlanOf(3, "current", "", "続けて"), { kind: "existing", chatId: 3, text: "続けて", branch: null, worktreePath: null });
   assert.equal(startPlanOf(3, "current", "task/0001", "   "), null);
   assert.equal(startPlanOf("new", "new_worktree", "  ", "実行して"), null);
   assert.equal(startButtonLabel(false), "始める");
@@ -173,7 +177,13 @@ test("レビューの作業場所: review は impl_workplace で固定するた�
   const wt = worktree("/wt/run");
   assert.equal(placeChoiceOf("review", true, null, null, wt), null);
   const choice = placeChoiceOf("review_fix", true, null, null, wt);
-  assert.deepEqual(choice, { kind: "task_worktree", initial: "task_worktree", blocked: null, worktree: wt });
+  assert.deepEqual(choice, {
+    options: [
+      { place: "task_worktree", label: "実行したチャットのワークツリー", note: "run · task/0095", blocked: null, worktreePath: "/wt/run" },
+      { place: "current", label: "本体", note: "実行した変更が見えないことがあります", blocked: null, worktreePath: null },
+    ],
+    initial: "task_worktree",
+  });
   // いまあるチャット・実行したワークツリーがない（Git がないときも）なら選ばせない
   assert.equal(placeChoiceOf("review_fix", true, { worktree_path: null }, null, wt), null);
   assert.equal(placeChoiceOf("review_fix", false, null, null, null), null);

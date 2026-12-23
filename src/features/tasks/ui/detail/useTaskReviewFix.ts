@@ -61,7 +61,7 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
               { hasGitWorkplace, initialBranch },
               { ...(isSpec ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
             )
-          : chat !== null && (await startInChat(projectId, task, button, chat, body, null, { options: ai.optionsPatch }));
+          : chat !== null && (await startInChat(projectId, task, button, chat, body, { branch: null, worktreePath: null }, { options: ai.optionsPatch }));
       if (!ok) return;
       ai.reset();
       setEditedText(null);

@@ -55,11 +55,36 @@ export function targetOf(picked: StartTarget | null, chats: readonly Chat[]): St
   return chats[0]?.id ?? "new";
 }
 
-/**
- * 作業場所の選び方（initial = 既定）。new_worktree = 新しいワークツリーか、いまのまま（blocked = 新しいワークツリーを選べない理由）。
- * task_worktree = 実行したチャットのワークツリー（worktree）か本体
- */
-export type PlaceChoice = { kind: "new_worktree"; initial: StartPlace; blocked: string | null } | { kind: "task_worktree"; initial: StartPlace; blocked: null; worktree: GitWorktree };
+/** ［作業場所］の行 1 つ */
+export interface PlaceOption {
+  place: StartPlace;
+  label: string;
+  /** 名前の下に添える小さい文（なければ null） */
+  note: string | null;
+  /** 選べない理由（選べれば null） */
+  blocked: string | null;
+  /** いまあるワークツリーで始める行の、そのフォルダ（ほかは null） */
+  worktreePath: string | null;
+}
+
+/** 作業場所の選び方（options = 上から並べる行・initial = 既定。既定はいつも選べる行） */
+export interface PlaceChoice {
+  options: readonly PlaceOption[];
+  initial: StartPlace;
+}
+
+/** 新しいワークツリーの行（blocked = 選べない理由） */
+const newWorktreeOption = (blocked: string | null): PlaceOption => ({ place: "new_worktree", label: "新しいワークツリー", note: null, blocked, worktreePath: null });
+/** 作業場所を変えずに始める行（新しいチャットなら本体） */
+const currentOption = (label: string, note: string | null): PlaceOption => ({ place: "current", label, note, blocked: null, worktreePath: null });
+/** いまあるワークツリーで始める行 */
+const worktreeOption = (label: string, w: GitWorktree, blocked: string | null): PlaceOption => ({
+  place: "task_worktree",
+  label,
+  note: taskWorktreeLabel(w),
+  blocked,
+  worktreePath: w.path,
+});
 
 /**
  * このタスクを実行したチャットのワークツリー（直につないだチャットのうち、ワークツリーで動いていたいちばん最近のもの。アーカイブしたものも数える）。
@@ -133,18 +158,23 @@ export function placeChoiceOf(
 ): PlaceChoice | null {
   if (kind === "review") return null;
   if (kind === "review_fix") {
-    return chat === null && taskWorktree !== null ? { kind: "task_worktree", initial: "task_worktree", blocked: null, worktree: taskWorktree } : null;
+    if (chat !== null || taskWorktree === null) return null;
+    return {
+      options: [worktreeOption("実行したチャットのワークツリー", taskWorktree, null), currentOption("本体", "実行した変更が見えないことがあります")],
+      initial: "task_worktree",
+    };
   }
   if (kind !== "execute" || !hasGitWorkplace) return null;
-  if (moveBlock !== null) return { kind: "new_worktree", initial: "current", blocked: moveBlock };
-  return { kind: "new_worktree", initial: chat?.worktree_path ? "current" : "new_worktree", blocked: null };
+  return {
+    options: [newWorktreeOption(moveBlock), currentOption("いまのまま", null)],
+    initial: moveBlock !== null || chat?.worktree_path ? "current" : "new_worktree",
+  };
 }
 
-/** 作業場所（選ばせないなら、いまのまま。選べないもの・ほかの選び方のものを選んでいたら、いまのまま・既定） */
+/** 作業場所（選ばせないなら、いまのまま。選んでいない・選べない行や一覧にない行を選んでいたら、既定） */
 export function placeOf(picked: StartPlace | null, choice: PlaceChoice | null): StartPlace {
-  if (choice === null || choice.blocked !== null) return "current";
-  if (picked === null || picked === (choice.kind === "new_worktree" ? "task_worktree" : "new_worktree")) return choice.initial;
-  return picked;
+  if (choice === null) return "current";
+  return choice.options.find((o) => o.place === picked && o.blocked === null)?.place ?? choice.initial;
 }
 
 /** ブランチの初めの名前（task/0063 など指定の接頭辞付き。もうワークツリーが使っていれば -2・-3…） */
@@ -165,20 +195,20 @@ export function branchAskProviderOf(chat: Pick<Chat, "provider"> | null, project
 /** 始めるボタンの名前（頼む先のチャットが作業中なら、送信待ちに入れる） */
 export const startButtonLabel = (busy: boolean): string => (busy ? "送信待ちに入れる" : "始める");
 
-/**
- * 始める手順（branch = 新しいワークツリーのブランチ。worktreePath = 新しいチャットを動かす、いまあるワークツリーのフォルダ。どちらも null なら、いまのまま・本体）
- */
-export type StartPlan = { kind: "new_chat"; text: string; branch: string | null; worktreePath: string | null } | { kind: "existing"; chatId: number; text: string; branch: string | null };
+/** 始める前に移す・動かす作業場所（branch = 新しいワークツリーのブランチ・worktreePath = いまあるワークツリーのフォルダ。どちらも null なら、いまのまま・本体） */
+export interface StartAt {
+  branch: string | null;
+  worktreePath: string | null;
+}
 
-/**
- * 始める手順（頼む文が空・新しいワークツリーのブランチが空なら始められない = null。前後の空白は除く）。
- * 実行したワークツリーで動かすのは新しいチャットだけ（choice の worktree。いまあるチャットは選ばせないので来ない）
- */
+/** 始める手順 */
+export type StartPlan = ({ kind: "new_chat"; text: string } | { kind: "existing"; chatId: number; text: string }) & StartAt;
+
+/** 始める手順（頼む文が空・新しいワークツリーのブランチが空なら始められない = null。前後の空白は除く） */
 export function startPlanOf(target: StartTarget, place: StartPlace, branch: string, text: string, choice: PlaceChoice | null = null): StartPlan | null {
   const body = text.trim();
   const name = place === "new_worktree" ? branch.trim() : null;
   if (body === "" || name === "") return null;
-  if (target !== "new") return { kind: "existing", chatId: target, text: body, branch: name };
-  const worktreePath = place === "task_worktree" && choice?.kind === "task_worktree" ? choice.worktree.path : null;
-  return { kind: "new_chat", text: body, branch: name, worktreePath };
+  const at: StartAt = { branch: name, worktreePath: choice?.options.find((o) => o.place === place)?.worktreePath ?? null };
+  return target === "new" ? { kind: "new_chat", text: body, ...at } : { kind: "existing", chatId: target, text: body, ...at };
 }

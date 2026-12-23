@@ -116,7 +116,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
                 { hasGitWorkplace, initialBranch: branch.branch },
                 { ...(isReview || isSpec ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
               )
-            : chat !== null && (await startInChat(projectId, task, button, chat, body, plan.branch, { options: ai.optionsPatch }));
+            : chat !== null && (await startInChat(projectId, task, button, chat, body, { branch: plan.branch, worktreePath: plan.worktreePath }, { options: ai.optionsPatch }));
         if (!started) return;
         setPicked({ target: null, place: null });
         setReviewPlace(null);

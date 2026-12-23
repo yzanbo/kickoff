@@ -8,11 +8,13 @@ import type { FixTaskChatResult, ReviewTaskChatResult, StartTaskChatResult, Task
 import type { TaskWorkplace } from "@shared/tasks/workplace";
 import { confirm, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
+import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { addChat, chatTargetName, chatsApi, checkBusyWorkplace, openChat } from "@/features/chat/ui";
 import { moveChatWorkplace } from "@/features/workplaceMove/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
+import type { StartAt } from "./taskStartModel";
 
 export interface StartNewChatEffects {
   checkBusy(projectId: number, path: string | null, opts: { initialBranch: string }): Promise<"here" | { branch: string } | null>;
@@ -40,7 +42,7 @@ export async function startInNewChat(
   task: TaskSummary,
   kind: TaskPromptKind,
   text: string,
-  at: { branch: string | null; worktreePath: string | null },
+  at: StartAt,
   place: { hasGitWorkplace: boolean; initialBranch: string },
   opts: { checkBusy?: boolean; provider?: ProviderId; options?: TaskChatOptionsPatch; effects?: Partial<StartNewChatEffects> } = {},
 ): Promise<boolean> {
@@ -147,21 +149,21 @@ async function askInExistingChat(
 }
 
 export interface StartChatEffects {
-  moveWorkplace(chat: Chat, branch: string): Promise<boolean>;
+  moveWorkplace(chat: Chat, place: WorkplaceChoice): Promise<boolean>;
   applyDetail(projectId: number, detail: TaskDetail): void;
   showChat(chat: Chat): void;
   notifyQueued(chat: Chat): void;
 }
 
 const DEFAULT_START_EFFECTS: StartChatEffects = {
-  moveWorkplace: (chat, branch) => moveChatWorkplace(chat, { kind: "new", branch }),
+  moveWorkplace: moveChatWorkplace,
   applyDetail: putTaskDetail,
   showChat: openChat,
   notifyQueued: (chat) => showToast(`${chatTargetName(chat)}の送信待ちに入れました`),
 };
 
 /**
- * いまあるチャットに、押したボタン（button）で頼む。branch があれば先に新しいワークツリーへ移す（作業場所を移すいつもの確かめ。やめた・移せなかったら送らない）。
+ * いまあるチャットに、押したボタン（button）で頼む。at に作業場所があれば、先に新しいワークツリー・いまあるワークツリーへ移す（作業場所を移すいつもの確かめ。やめた・移せなかったら送らない）。
  * 直すボタンは fix-chat、実装後レビューは review-chat、ほかは start-chat で、コアがロックを確かめ、状態を移し、作業を頼まれたチャットを決めてから送る
  * （実行する・続けるは頼んだチャットの作業場所を実装の作業場所に記録する。送れたときだけ画面を書き換える）。作業中なら送信待ちに入れる
  */
@@ -171,13 +173,14 @@ export async function startInChat(
   button: Pick<StartButton, "kind">,
   chat: Chat,
   text: string,
-  branch: string | null,
+  at: StartAt,
   opts: { options?: TaskChatOptionsPatch; effects?: Partial<StartChatEffects> } = {},
 ): Promise<boolean> {
   const fx = { ...DEFAULT_START_EFFECTS, ...opts.effects };
   let targetChat = chat;
-  if (branch !== null) {
-    if (!(await fx.moveWorkplace(chat, branch))) return false;
+  const place: WorkplaceChoice | null = at.branch !== null ? { kind: "new", branch: at.branch } : at.worktreePath !== null ? { kind: "existing", path: at.worktreePath } : null;
+  if (place !== null) {
+    if (!(await fx.moveWorkplace(chat, place))) return false;
     // moveChatWorkplace は成否のみ返すため、移動後の最新 worktree_path を取得し直してから記録に使う
     targetChat = (await chatsApi.chatDetail(chat.id, { limit: 1 })).chat;
   }

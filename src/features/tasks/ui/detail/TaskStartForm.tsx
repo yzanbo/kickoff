@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { cx } from "@/foundation/ui/lib/cx";
 import { Notice } from "@/foundation/ui/kit/Notice";
@@ -6,7 +7,7 @@ import { StalePromptReset } from "@/features/tasks/ui/settings/StalePromptNote";
 import { BranchNameField } from "./BranchNameField";
 import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
-import { chatStateTextOf, taskWorktreeLabel } from "./taskStartModel";
+import { chatStateTextOf } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
 /**
@@ -106,41 +107,22 @@ function PlaceCard({ s }: { s: TaskStartState }) {
   if (choice === null) return null;
   return (
     <TaskStartCard>
-      {choice.kind === "task_worktree" ? (
-        <fieldset className="task-start-field">
-          <legend className="field-label">作業場所</legend>
-          <label className="check">
-            <input type="radio" name="task-start-place" checked={s.place === "task_worktree"} onChange={() => s.pickPlace("task_worktree")} />
-            <span className="task-start-choice">
-              実行したチャットのワークツリー
-              <span className="muted small">{taskWorktreeLabel(choice.worktree)}</span>
-            </span>
-          </label>
-          <label className="check">
-            <input type="radio" name="task-start-place" checked={s.place === "current"} onChange={() => s.pickPlace("current")} />
-            <span className="task-start-choice">
-              本体
-              <span className="muted small">実行した変更が見えないことがあります</span>
-            </span>
-          </label>
-        </fieldset>
-      ) : (
-        <fieldset className="task-start-field">
-          <legend className="field-label">作業場所</legend>
-          <label className="check">
-            <input type="radio" name="task-start-place" checked={s.place === "new_worktree"} disabled={choice.blocked !== null} onChange={() => s.pickPlace("new_worktree")} />
-            <span className="task-start-choice">
-              新しいワークツリー
-              {choice.blocked !== null && <span className="muted small">{choice.blocked}</span>}
-            </span>
-          </label>
-          {s.place === "new_worktree" && <BranchNameField b={s.branch} projectId={s.projectId} common={s.common} />}
-          <label className="check">
-            <input type="radio" name="task-start-place" checked={s.place === "current"} onChange={() => s.pickPlace("current")} />
-            <span>いまのまま</span>
-          </label>
-        </fieldset>
-      )}
+      <fieldset className="task-start-field">
+        <legend className="field-label">作業場所</legend>
+        {choice.options.map((o) => (
+          <Fragment key={o.place}>
+            <label className="check">
+              <input type="radio" name="task-start-place" checked={s.place === o.place} disabled={o.blocked !== null} onChange={() => s.pickPlace(o.place)} />
+              <span className="task-start-choice">
+                {o.label}
+                {o.note !== null && <span className="muted small">{o.note}</span>}
+                {o.blocked !== null && <span className="muted small">{o.blocked}</span>}
+              </span>
+            </label>
+            {o.place === "new_worktree" && s.place === "new_worktree" && <BranchNameField b={s.branch} projectId={s.projectId} common={s.common} />}
+          </Fragment>
+        ))}
+      </fieldset>
     </TaskStartCard>
   );
 }
