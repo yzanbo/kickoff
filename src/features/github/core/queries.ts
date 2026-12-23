@@ -68,7 +68,7 @@ export function remoteBranchQuery(withLinked: boolean): string {
     isFork
     parent { ${pulls} }
     defaultBranchRef { name }
-    ref(qualifiedName: $ref) { branchProtectionRule { allowsDeletions } refUpdateRule { allowsDeletions } rules(first: 100) { pageInfo { hasNextPage } nodes { type } } }
+    ref(qualifiedName: $ref) { branchProtectionRule { allowsDeletions lockBranch } refUpdateRule { allowsDeletions } rules(first: 100) { pageInfo { hasNextPage } nodes { type } } }
     base: pullRequests(states: OPEN, baseRefName: $branch, first: 20) { nodes { number } }
   }${withLinked ? `
   linked: repository(owner: $linkedOwner, name: $linkedName) { ${pulls} }` : ""}

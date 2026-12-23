@@ -74,16 +74,25 @@ test("全部を聞けて、マージされたときのままなら消せる。�
   assert.deepEqual(await verdict({ tip: null, answer: { home: home({ merged: page() }) } }), { kind: "never_pushed" });
 });
 
-test("保護: 消すことを禁じる規則があれば消せない（ブランチの保護・管理者でない人に見える分・ルールセット）。ほかの規則だけなら消せる", async () => {
+test("保護: 消すことを禁じる規則があれば消せない（ブランチの保護・管理者でない人に見える分・ルールセット・読むだけのロック）。ほかの規則だけなら消せる", async () => {
   const { verdict } = world();
   const withRules = (patch: object) => verdict({ answer: { home: home({ ref: rules(patch) }) } });
-  for (const patch of [{ branchProtectionRule: { allowsDeletions: false } }, { refUpdateRule: { allowsDeletions: false } }, { rules: page([{ type: "PULL_REQUEST" }, { type: "DELETION" }], true) }]) {
+  for (const patch of [
+    { branchProtectionRule: { allowsDeletions: false, lockBranch: false } },
+    { branchProtectionRule: { allowsDeletions: true, lockBranch: true } },
+    { refUpdateRule: { allowsDeletions: false } },
+    { rules: page([{ type: "PULL_REQUEST" }, { type: "DELETION" }], true) },
+    { rules: page([{ type: "LOCK_BRANCH" }]) },
+  ]) {
     assert.deepEqual(await withRules(patch), { kind: "protected" }, JSON.stringify(patch));
   }
-  const allowed = { branchProtectionRule: { allowsDeletions: true }, refUpdateRule: { allowsDeletions: true }, rules: page([{ type: "PULL_REQUEST" }]) };
+  const allowed = { branchProtectionRule: { allowsDeletions: true, lockBranch: false }, refUpdateRule: { allowsDeletions: true }, rules: page([{ type: "PULL_REQUEST" }]) };
   assert.equal((await withRules(allowed)).kind, "deletable");
   // 続きに「消せない」があるかもしれない
   assert.equal((await withRules({ rules: page([{ type: "PULL_REQUEST" }], true) })).kind, "unknown");
+  // ブランチがあるのに規則を読めなければ、付いていないとは決めない
+  assert.equal((await withRules({ rules: null })).kind, "unknown");
+  assert.equal((await verdict({ answer: { home: home({ ref: null }) } })).kind, "unknown");
   // GitHub 側にもうなければ、規則もない
   assert.equal((await verdict({ tip: null, answer: { home: home({ ref: null }) } })).kind, "deleted");
 });

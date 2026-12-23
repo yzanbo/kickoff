@@ -79,17 +79,16 @@ test("作業の終わりの予約: 待つ予約どうしは呼び合わない。
   };
   const [moving, idle] = [await start(1), await start(2)];
   const tries = { moving: 0, idle: 0 };
+  // 呼び合うと待ちを挟まずに続き、テストごと固まるので、この回数で打ち切る
+  const SPINNING = 50;
   let ready = false;
   const task = { label: "x", pauseQueue: false } as const;
   runner.reserveAtTurnEnd(moving, { ...task, kind: "move_workplace", order: 20, when: "completed", run: async () => (tries.moving++, ready ? "done" : "wait") });
-  runner.reserveAtTurnEnd(idle, { ...task, kind: "archive_chat", order: 30, when: "any", run: async () => (tries.idle++, "wait") });
+  runner.reserveAtTurnEnd(idle, { ...task, kind: "archive_chat", order: 30, when: "any", run: async () => (++tries.idle > SPINNING ? "done" : "wait") });
   for (const [i, run] of provider.runs.entries()) provider.end(run, "completed", { session: `s${i}`, at });
   await until(() => tries.moving > 0 && tries.idle > 0);
-  // 予約の試し直しは待ちを挟まずに続くので、少し回しても回数が増えなければ止まっている
-  for (let i = 0; i < 200; i++) await new Promise((done) => setImmediate(done));
-  const settled = { ...tries };
-  for (let i = 0; i < 200; i++) await new Promise((done) => setImmediate(done));
-  assert.deepEqual(tries, settled);
+  for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
+  assert.ok(tries.idle < 10 && tries.moving < 10, JSON.stringify(tries));
   ready = true;
   runner.reserveAtTurnEnd(idle, { ...task, kind: "finish_worktree", order: 10, when: "any", run: async () => "done" });
   await until(() => !runner.isBusy(moving));

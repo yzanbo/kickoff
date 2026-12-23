@@ -29,6 +29,11 @@ export interface PushTargetInfo {
 /** 同じ名前のブランチを公開するリモートを決められないときの文（コアの断りと、画面の押せない理由で同じ） */
 export const NO_PUBLISH_REMOTE = "プッシュ先のリモートがありません（リモートが 2 つ以上あるときは、「origin」という名前のものへプッシュします）";
 
+/** プッシュできない理由（送れれば null）。公開するリモートを決められなくても、追いかけ先があればそこへ送れる */
+export function pushBlockedBy({ publish_remote, upstream }: { publish_remote: string | null; upstream: string | null }): string | null {
+  return publish_remote !== null || upstream !== null ? null : NO_PUBLISH_REMOTE;
+}
+
 /** 送り先を選んでいない・選んだときと追いかけ先が違うプッシュを断る印（409。画面が送り先を聞いて送り直す） */
 export const PUSH_TARGET_REQUIRED = "push_target_required";
 

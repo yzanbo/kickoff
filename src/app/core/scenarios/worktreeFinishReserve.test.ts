@@ -64,12 +64,18 @@ test("終了に入ったら、後片付けが済んでも、重なって待っ�
   t.prFake.onRemoteCheck = () => (++asked === 1 ? go.promise : Promise.resolve());
   await t.worktreeRemoval.removeRemote(t.project, { target: { remote: "origin", branch: "feat/r" }, seen_tip: t.tip }, null);
   await until(() => asked === 1);
+  const tried: string[] = [];
+  let started = 0;
+  const reserve = t.runner.reserveAtTurnEnd.bind(t.runner);
+  t.runner.reserveAtTurnEnd = (id, task) => reserve(id, { ...task, run: async (ctx) => (started++, tried.push(await task.run(ctx)), tried.at(-1) as "done" | "wait") });
   await t.worktreeFinisher.finishFromChat(t.chatId, undefined, true);
+  await until(() => tried.length === 1);
   // 終わるときに待つ裏の仕事（serve.ts の close と同じ呼び方）
   const settled = Promise.all(t.assembled.features.map((f) => f.lingering?.settle()));
   go.resolve();
   await settled;
+  // 片付けの本体は git を動かすので、始まっていないことは、しばらく置いて予約が残っているかで見る
+  t.runner.retryTurnEnds();
   for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
-  assert.equal(t.worktreeCleanups.count(), 0);
-  assert.notEqual((await chatOf(t, t.chatId)).worktree_path, null);
+  assert.deepEqual([tried, started, t.runner.hasTurnEnd(t.chatId)], [["wait"], 1, true]);
 });

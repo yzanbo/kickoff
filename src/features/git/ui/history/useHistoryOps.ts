@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NO_PUBLISH_REMOTE } from "@shared/git/pushTarget";
+import { pushBlockedBy } from "@shared/git/pushTarget";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/git/ui/storage";
 import { useExternalTerminal } from "@/foundation/ui/external/externalApps";
@@ -72,7 +72,7 @@ export function useHistoryOps({
     /** プルできない理由（できれば null） */
     pullBlocked: noBranch ?? (upstream ? null : "追いかけているリモートのブランチがありません"),
     pull: () => current && branch.perform("pull", current),
-    pushBlocked: noBranch ?? (status?.publish_remote || upstream ? null : NO_PUBLISH_REMOTE),
+    pushBlocked: noBranch ?? pushBlockedBy({ publish_remote: status?.publish_remote ?? null, upstream }),
     push: () => current && branch.perform("push", current),
     /** 手元とリモートが分かれたときだけ出す強制プッシュ */
     forcePushShown: current !== null && isDiverged({ upstream, ahead: status?.ahead ?? 0, behind: status?.behind ?? 0 }),

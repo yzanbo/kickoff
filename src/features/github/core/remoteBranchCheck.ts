@@ -24,9 +24,9 @@ interface PullsOf {
   open: PullPage;
   merged: PullPage;
 }
-/** ブランチに付いている規則（保護がなければ、どの allowsDeletions も入れ物ごと null） */
+/** ブランチに付いている規則（保護がなければ branchProtectionRule と refUpdateRule は null。rules は規則がなくても空の一覧で、null は読めなかったとき） */
 interface RefRules {
-  branchProtectionRule: { allowsDeletions: boolean } | null;
+  branchProtectionRule: { allowsDeletions: boolean; lockBranch: boolean } | null;
   refUpdateRule: { allowsDeletions: boolean } | null;
   rules: { pageInfo: { hasNextPage: boolean }; nodes: { type: string }[] } | null;
 }
@@ -58,12 +58,21 @@ async function ask<T>(signal: AbortSignal, run: () => Promise<T>): Promise<Asked
 
 const map = <T, U>(asked: Asked<T>, pick: (value: T) => Asked<U>): Asked<U> => (asked.ok ? pick(asked.value) : asked);
 
-/** 消すことを禁じる保護が付いているか（ブランチがなければ付いていない）。コミットの確かめだけの規則など、消すことに関わらないものは数えない */
-function deletionBlocked(ref: RefRules | null): Asked<boolean> {
-  if (!ref) return { ok: true, value: false };
-  const blocked = [ref.branchProtectionRule, ref.refUpdateRule].some((rule) => rule?.allowsDeletions === false) || Boolean(ref.rules?.nodes.some((rule) => rule.type === "DELETION"));
-  if (!blocked && ref.rules?.pageInfo.hasNextPage) return failed("ブランチの規則が多すぎて、全部は調べられません");
-  return { ok: true, value: blocked };
+/** ルールセットのうち、消せなくなる規則（消すことを禁じる・読むだけにする） */
+const BLOCKING_RULES = ["DELETION", "LOCK_BRANCH"];
+
+/**
+ * 消すことを禁じる保護（読むだけのロックも）が付いているか。コミットの確かめだけの規則など、消すことに関わらないものは数えない。
+ * ブランチがあるのに規則を読めなければ、「付いていない」とせず確かめられないとする
+ */
+function deletionBlocked(ref: RefRules | null, tip: string | null): Asked<boolean> {
+  if (!ref) return tip === null ? { ok: true, value: false } : failed("ブランチの保護を読めませんでした");
+  const { branchProtectionRule: protection, refUpdateRule: update, rules } = ref;
+  const blocked = protection?.allowsDeletions === false || protection?.lockBranch === true || update?.allowsDeletions === false || Boolean(rules?.nodes.some((rule) => BLOCKING_RULES.includes(rule.type)));
+  if (blocked) return { ok: true, value: true };
+  if (!rules) return failed("ブランチの保護を読めませんでした");
+  if (rules.pageInfo.hasNextPage) return failed("ブランチの規則が多すぎて、全部は調べられません");
+  return { ok: true, value: false };
 }
 
 /** 出どころのリポジトリごとの PR を 1 つにまとめる（home から出したものだけ = ほかの fork からの同じ名前は除く）。続きのページがあれば、全部は見ていないので「聞けなかった」 */
@@ -157,7 +166,7 @@ export function createRemoteBranchCheck(deps: RemoteBranchCheckDeps): RemoteBran
         repo: { ok: true, value: { host, name } },
         tip,
         default_branch: map(found, (h) => ({ ok: true, value: h.defaultBranchRef?.name ?? null })),
-        protected: map(found, (h) => deletionBlocked(h.ref)),
+        protected: map(found, (h) => map(tip, (sha) => deletionBlocked(h.ref, sha))),
         base_of: map(found, (h) => ({ ok: true, value: h.base.nodes.map((pr) => pr.number) })),
         open: map(open, (list) => ({ ok: true, value: list.map((pr) => pr.number) })),
         merged: map(merged, (list) => ({ ok: true, value: list.map(({ number, head }) => ({ number, head })) })),

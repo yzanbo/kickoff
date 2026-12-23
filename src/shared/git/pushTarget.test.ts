@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { acceptsDestination, pushTargetOf, type PushDestination } from "./pushTarget";
+import { acceptsDestination, NO_PUBLISH_REMOTE, pushBlockedBy, pushTargetOf, type PushDestination } from "./pushTarget";
 
 const tracking = (remote: string, branch: string, gone = false) => ({ remote, branch, gone });
 
@@ -14,6 +14,12 @@ test("送り先: 追いかけ先がない・消えていれば first、名前が
   assert.equal(pushTargetOf("feat", tracking("origin", "team/feat")).kind, "crossed");
   // リモートから消えていれば、名前が違っていても first（送るのは同じ名前）
   assert.deepEqual(pushTargetOf("feat", tracking("origin", "develop", true)), { kind: "first" });
+});
+
+test("プッシュできない理由: 公開するリモートも追いかけ先もないときだけ", () => {
+  assert.equal(pushBlockedBy({ publish_remote: "origin", upstream: null }), null);
+  assert.equal(pushBlockedBy({ publish_remote: null, upstream: "fork/feat" }), null);
+  assert.equal(pushBlockedBy({ publish_remote: null, upstream: null }), NO_PUBLISH_REMOTE);
 });
 
 test("送ってよいか: 名前がずれていたら、見ていた追いかけ先が同じ指定だけを通す", () => {

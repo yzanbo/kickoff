@@ -1,6 +1,7 @@
 // 作業場所のブランチの PR のルート（取り決め @shared/github/contract.ts。gh を使う。履歴のブランチの「プッシュして PR を作る」もここ）
 import { z } from "zod";
 import { githubPrContract } from "@shared/github/contract";
+import { pushBlockedBy } from "@shared/git/pushTarget";
 import type { Project } from "@shared/projects/types";
 import { Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
@@ -33,7 +34,7 @@ export function prRoutes({ store, git, projectParam }: { store: Pick<ChatStoreDe
       query: workdirQuery,
       run: async ({ projectId: project, workdir: dir }) => {
         const status = await git.status(dir);
-        if (!status.repo || !status.branch || !status.publish_remote) return null;
+        if (!status.repo || !status.branch || pushBlockedBy(status) !== null) return null;
         return pullRequestFor(dir, status.branch, await resolveGitHubTarget(dir, project.github_remote));
       },
     },

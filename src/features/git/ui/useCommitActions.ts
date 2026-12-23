@@ -1,5 +1,6 @@
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
+import { pushBlockedBy } from "@shared/git/pushTarget";
 import type { GitStatus } from "@shared/git/types";
 import type { ActionState } from "@/foundation/ui/hooks/useAction";
 import { confirm } from "@/foundation/ui/kit/ask";
@@ -27,8 +28,8 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
   const { busy } = action;
   const changes = [...status.conflicts, ...status.unstaged];
   const canCommit = status.staged.length > 0 || changes.length > 0;
-  // プッシュするもの: 進んでいるコミット、またはまだ公開していないブランチ（公開するリモートがあるとき）
-  const canPush = status.publish_remote !== null && status.branch !== null;
+  // プッシュするもの: 進んでいるコミット、またはまだ公開していないブランチ
+  const canPush = status.branch !== null && pushBlockedBy(status) === null;
   const publish = !status.upstream && canPush;
 
   // 送り先は、実行中にしてから聞く（読む間にもう一度押されると、確かめが 2 つ出て 2 回送る）

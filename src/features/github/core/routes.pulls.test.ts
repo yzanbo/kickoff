@@ -37,6 +37,17 @@ test("ブランチの PR: origin がなければ null、あれば gh pr view の
   assert.deepEqual(calls(), ["pr view main --repo o/r --json number,url,title,state,isDraft"]);
 });
 
+test("ブランチの PR: リモートが 2 つ以上で origin がなくても、追いかけ先があれば読む", async () => {
+  ghWithPr();
+  const { api, project, git, bare } = prSetup();
+  git("remote", "rename", "origin", "hub");
+  git("remote", "add", "fork", bare);
+  const pr = async () => (await api("GET /api/projects/:projectId/git/pr", { params: { projectId: project.id } })).body;
+  assert.equal(await pr(), null);
+  git("push", "-q", "-u", "fork", "main");
+  assert.equal((await pr())?.number, 7);
+});
+
 test("PR を作る: branch を渡すとそのブランチをプッシュしてから gh pr create、結び付いた issue があれば Closes を足す", async () => {
   const calls = ghWithPr();
   const { call, base, store, project, bare, git } = prSetup();

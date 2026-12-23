@@ -1,10 +1,10 @@
 // 片付けの欄の、GitHub 側の答えを取りにいく hook。答えは店に覚えず、欄を開いたとき・項目が変わったとき・GitHub 側が変わりうるとき
-// （片付けたあと・裏で消し終えたとき）・もう一度確かめると押したときだけ聞く（通信に時間がかかるので、計画のようにウィンドウへ戻るたびには聞かない。古くても、消す直前にコアが確かめ直す）
+// （片付けたあと・裏で消し終えたとき・つなぎ直したとき）・もう一度確かめると押したときだけ聞く（通信に時間がかかるので、計画のようにウィンドウへ戻るたびには聞かない。古くても、消す直前にコアが確かめ直す）
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ClosingPlan } from "@shared/tasks/closing";
 import { tasksApi } from "@/features/tasks/ui/api";
-import { onServerEvent } from "@/foundation/ui/api/events";
+import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
 import { NO_CHECKS, changesRemote, remoteAskedOf, type RemoteChecks } from "./remoteChecksModel";
 
 const CHECKING: RemoteChecks = { ...NO_CHECKS, checking: true };
@@ -37,6 +37,8 @@ export function useRemoteChecks(projectId: number, number: number, plan: Closing
       }),
     [projectId, plan, recheck],
   );
+  // 切れていた間に裏で消し終えていても、その知らせは届いていない
+  useEffect(() => onServerOpen(recheck), [recheck]);
   if (asked === "") return { checks: NO_CHECKS, recheck };
   // 項目が変わる前・聞き直す前に聞いた答えは使わない
   return { checks: answer?.asked === asked ? answer.checks : CHECKING, recheck };
