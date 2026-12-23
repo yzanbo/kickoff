@@ -60,7 +60,7 @@ export function createLeftovers(d: LeftoverDeps) {
     /** 残っているもの（list = いまのワークツリー。Git の作業場所を持たないプロジェクトなら空で、何も残っていない） */
     async of(project: Project, task: TaskRow, source: TaskWorktreesSource, worktrees: GitWorktree[]): Promise<Leftover[]> {
       // ワークツリーを本体として登録したプロジェクトのフォルダは、git の本体と同じに扱う（消せないので出さない）
-      const list = worktrees.map((w) => (source.holdsProject(w) ? { ...w, main: true } : w));
+      const list = await Promise.all(worktrees.map(async (w) => (!w.main && (await source.holdsProject(project, w)) ? { ...w, main: true } : w)));
       const records = branches.list(task.id);
       const none: ReadonlySet<string> = new Set();
       if (records.length === 0 || list.length === 0) return leftoversOf({ records, worktrees: list, linkedPaths: linkedPaths(project, task), locals: none, hidden: none, foreign: none, remotes: new Map() });

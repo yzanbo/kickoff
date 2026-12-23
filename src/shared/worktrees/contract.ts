@@ -30,7 +30,7 @@ export interface WorktreeRemoveBody {
 export interface WorktreeRemoveResult {
   worktrees: GitWorktree[];
   cleanup_id: string | null;
-  /** 消えたが、ゴミ箱の控えを合わせられなかった文（なければ null） */
+  /** 消えたあとにできなかったこと（ゴミ箱の控えを合わせられなかった、など。なければ null） */
   warning: string | null;
 }
 

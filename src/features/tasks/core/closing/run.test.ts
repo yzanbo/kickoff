@@ -26,7 +26,7 @@ async function closingTask(branches: string[]) {
   let checking: (() => Promise<void>) | null = null;
   ctx.tasksApi.provideWorktrees({
     list: async () => list.filter((w) => !removed.includes(w.path)),
-    holdsProject: () => false,
+    holdsProject: async () => false,
     usersOf: (w) => ctx.store.chats.inWorktree(projectId, w.path),
     lossOf: async (_project, w) => {
       await checking?.();

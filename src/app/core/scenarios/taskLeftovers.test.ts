@@ -9,8 +9,8 @@ import { cleanupSubjectOf, cleanupSubjectText } from "@shared/worktrees/cleanup"
 import { setupLeftovers } from "@/app/core/testing/leftoverTasks";
 import { errorOf, until } from "@/app/core/testing/testServer";
 import { breakTrashCopyOf } from "@/app/core/testing/unsavedTip";
-import { chatOf, sendAndWait } from "@/features/chat/core/testing";
-import { gitIn } from "@/foundation/core/testing/gitRepo";
+import { chatOf, isBusy, sendAndWait } from "@/features/chat/core/testing";
+import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 
 const worktreeOf = (plan: ClosingPlan): WorktreeItem => {
   const [item] = plan.items;
@@ -159,6 +159,75 @@ test("本体として登録したワークツリーのプロジェクトのチ�
   assert.deepEqual(worktreeOf(await task.plan()).users, [chatId]);
   assert.equal((await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: used.wt, force: true, delete_branch: false } })).status, 200);
   assert.equal((await chatOf(t, chatId)).worktree_path, null);
+});
+
+test("プロジェクトに登録したフォルダの綴りが、git の返す綴りと違っても、そのチャットを使っているチャットに数える", async () => {
+  const t = setupLeftovers();
+  // 濁点の分かれた綴り（Finder で付けた名前はこの形になることがある）。git は、つながった綴りで返す
+  const name = "がめん".normalize("NFD");
+  fs.mkdirSync(path.join(t.repo, name));
+  fs.writeFileSync(path.join(t.repo, name, "a.txt"), "a\n");
+  t.git("add", "-A");
+  t.git("commit", "-q", "-m", "フォルダを足す");
+  const inner = t.store.projects.create({ name: "中のフォルダ", repo_path: path.join(t.repo, name), provider: "claude" });
+  const chatId = await sendAndWait(t, { projectId: inner.id, text: "並行で", body: { new_worktree_branch: "feat/spelling" } });
+  const root = gitIn((await chatOf(t, chatId)).worktree_path!)("rev-parse", "--show-toplevel").trim();
+  const remove = () => t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: root, force: true, delete_branch: true } });
+  const release = t.provider.hold();
+  await t.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続き" } });
+  await until(() => isBusy(t, chatId));
+  assert.deepEqual([(await remove()).status, fs.existsSync(root)], [409, true]);
+  release();
+  await until(async () => !(await isBusy(t, chatId)));
+  assert.equal((await remove()).status, 200);
+  assert.deepEqual([fs.existsSync(root), (await chatOf(t, chatId)).worktree_path], [false, null]);
+});
+
+test("別のリポジトリに替わったフォルダを本体として登録していても、古い記録だけを片付けられる。いまあるフォルダには触らない", async () => {
+  const t = setupLeftovers();
+  const chat = await t.chatIn("feat/replaced");
+  const task = await t.task(1, [chat], ["feat/replaced"]);
+  await t.leave(chat.id);
+  fs.rmSync(chat.wt, { recursive: true });
+  gitRepo({ dir: chat.wt, files: { "別のもの.txt": "b\n" } });
+  t.store.projects.create({ name: "替わったあとの本体", repo_path: chat.wt, provider: "claude" });
+  const item = worktreeOf(await task.plan());
+  assert.equal(item.folder, "replaced");
+  assert.equal((await task.close([pickOf(item)])).kind, "finished");
+  assert.deepEqual([fs.existsSync(path.join(chat.wt, "別のもの.txt")), t.branches()], [true, ["main"]]);
+  assert.equal(t.git("worktree", "list", "--porcelain").includes(chat.wt), false);
+});
+
+test("消えたあとの手順が失敗しても、消せなかったとは伝えず、残りの手順を進めて、できなかったことを添える", async () => {
+  const t = setupLeftovers();
+  const chat = await t.chatIn("feat/after");
+  t.assembled.apis.worktrees.onRemoved(() => {
+    throw new Error("接続を消せない");
+  });
+  let notified = false;
+  t.assembled.apis.worktrees.onChanged(async () => void (notified = true));
+  const res = await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: chat.wt, force: true, delete_branch: true } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.warning, "DB の接続の片付けができませんでした（接続を消せない）");
+  assert.deepEqual([notified, fs.existsSync(chat.wt), t.branches(), (await chatOf(t, chat.id)).worktree_path], [true, false, ["main"], null]);
+});
+
+test("フォルダのない記録もブランチも、ほかが先に消していたら、消えたものとして進め、ゴミ箱の控えを残す", async () => {
+  const t = setupLeftovers();
+  const chat = await t.chatIn("feat/both");
+  gitIn(chat.wt)("commit", "-q", "--allow-empty", "-m", "作業");
+  const tip = t.git("rev-parse", "feat/both").trim();
+  const task = await t.task(1, [chat], ["feat/both"]);
+  fs.rmSync(chat.wt, { recursive: true });
+  const pick = pickOf(worktreeOf(await task.plan()));
+  t.assembled.apis.worktrees.onBeforeRemove(async () => {
+    t.git("worktree", "prune", "--expire", "now");
+    t.git("branch", "-D", "feat/both");
+  });
+  assert.equal((await task.close([pick])).kind, "finished");
+  assert.deepEqual(t.trash(), ["branch ブランチ feat/both（取り込んでいないコミット 1 個）"]);
+  assert.equal(t.git("for-each-ref", "--format=%(objectname)", "refs/kickoff/trash").trim(), tip);
+  assert.equal((await chatOf(t, chat.id)).worktree_path, null);
 });
 
 test("フォルダのない記録を外す直前に、ほかが先に外していても続ける（ブランチは、頼んだときだけ消す）", async () => {

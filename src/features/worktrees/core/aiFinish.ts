@@ -51,7 +51,7 @@ export class AiWorktreeFinish {
       const facts = await remover.inspect(project, own, list);
       // 作業の終わりの予約（chat の入れ物。止めた・失敗した作業でも行い、行う前に送信待ちを止める = ワークツリーで動くつもりの指示が本体で勝手に動かないように）
       this.deps.runner.reserveAtTurnEnd(chatId, { kind: "finish_worktree", order: 10, label: "ワークツリーの片付け", when: "any", pauseQueue: true, folder: own.path, run: ({ current }) => this.runReserved(chatId, project.id, own.path, deleteRemote, current) });
-      const others = remover.usersOf(own, list).flatMap((u) => store.chats.inWorktree(u.projectId, u.path)).some((c) => c.id !== chatId && this.deps.runner.isBusy(c.id));
+      const others = remover.users.busyAmong(remover.users.chatsIn(own, list).filter((c) => c.id !== chatId));
       return [
         `予約しました。このチャットの作業が終わったら${others ? "（同じワークツリーで作業中のほかのチャットも終わるのを待ってから）" : ""}、Kickoff がこのワークツリーを片付けます。`,
         plannedText(facts),
@@ -102,7 +102,7 @@ export class AiWorktreeFinish {
     const list = await listWorktrees(project.repo_path, { fresh: true }).catch(() => null);
     const target = list?.find((w) => w.path === folder);
     if (list && !target) return { kind: "gone" };
-    if (list && target && (remover.removing(folder) || remover.busyIn(remover.usersOf(target, list), chatId))) return { kind: "wait" };
+    if (list && target && (remover.removing(folder) || remover.users.busyAmong(remover.users.chatsIn(target, list), chatId))) return { kind: "wait" };
     return { kind: "ready", branch: target?.branch ?? null };
   }
 

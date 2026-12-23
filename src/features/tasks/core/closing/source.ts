@@ -17,8 +17,8 @@ export interface AlsoDeleting {
 /** ワークツリーとブランチを調べる・消す関数（worktrees の WorktreeRemoval。組み立てが両方を作ったときだけつなぐ = タスクだけのテストで Docker やターミナルを作らない） */
 export interface TaskWorktreesSource {
   list(project: Project): Promise<GitWorktree[]>;
-  /** どれかのプロジェクトの本体のフォルダが、その中にあるか（消せない） */
-  holdsProject(worktree: GitWorktree): boolean;
+  /** どれかのプロジェクトの本体のフォルダが、その中にあるか（消せない。別のものに替わったフォルダなら、記録を外すだけなので false） */
+  holdsProject(project: Project, worktree: GitWorktree): Promise<boolean>;
   usersOf(worktree: GitWorktree, list: GitWorktree[]): Chat[];
   folderOf(project: Project, worktree: GitWorktree): Promise<Pick<WorktreeItem, "folder" | "missing_volume">>;
   /** 消すと失うもの（root が null なら、ワークツリーのないブランチ） */

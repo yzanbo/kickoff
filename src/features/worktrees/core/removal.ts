@@ -51,8 +51,8 @@ export interface PlannedRemovalOptions {
 export interface WorktreeRemoval {
   /** いまのワークツリー（本体も。Git の作業場所を持たないプロジェクトなら空） */
   list(project: Project): Promise<GitWorktree[]>;
-  /** どれかのプロジェクトの本体のフォルダが、その中にあるか（ワークツリーを本体として登録したもの。消せない） */
-  holdsProject(worktree: GitWorktree): boolean;
+  /** どれかのプロジェクトの本体のフォルダが、その中にあるか（ワークツリーを本体として登録したもの。消せない）。フォルダが別のものに替わっていれば、記録を外すだけなので false */
+  holdsProject(project: Project, worktree: GitWorktree): Promise<boolean>;
   /** そのワークツリーを使っているチャット（同じリポジトリのほかのプロジェクトのものも・アーカイブしたものも） */
   usersOf(worktree: GitWorktree, list: GitWorktree[]): Chat[];
   /** フォルダの様子と、フォルダのあるディスクが見えなければその名前（消すのを断るのと同じ見分け方） */
@@ -60,7 +60,7 @@ export interface WorktreeRemoval {
   /** 消すと失うもの（ワークツリーのないブランチも。also = 一緒に消すもの） */
   lossOf(project: Project, target: LossTarget, also: AlsoDeleting): Promise<WorktreeLoss>;
   extrasOf(worktree: GitWorktree): RemovalExtras;
-  /** 消す（消せなければ投げる。failedMoves = 本体へ戻したが会話を引き継げなかったチャット・warning = 消えたが、控えを合わせられなかった文） */
+  /** 消す（消せなければ投げる。failedMoves = 本体へ戻したが会話を引き継げなかったチャット・warning = 消えたあとにできなかったこと） */
   remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[]; warning: string | null }>;
   /** ワークツリーのないブランチを、控えに入れて消す（取り出している作業場所がある・先が seenTip から動いていれば投げる。warning は remove と同じ） */
   removeBranch(project: Project, branch: string, opts: { seenTip: string | null; windowId: string | null }): Promise<{ warning: string | null }>;
@@ -86,8 +86,8 @@ export function createWorktreeRemoval(d: {
   return {
     // 消すかを決めるので、覚えではなくいまの一覧を読む
     list: async (project) => ((await hasGitWorkplace(project)) ? listWorktrees(project.repo_path, { fresh: true }) : []),
-    holdsProject: (worktree) => d.remover.projectIn(worktree) !== undefined,
-    usersOf: (worktree, list) => d.remover.chatsOf(d.remover.usersOf(worktree, list)),
+    holdsProject: async (project, worktree) => d.remover.users.projectIn(worktree) !== undefined && (await shownFolderState(project.repo_path, worktree.root)) !== "replaced",
+    usersOf: (worktree, list) => d.remover.users.chatsIn(worktree, list),
     folderOf: async (project, worktree) => {
       const folder = await shownFolderState(project.repo_path, worktree.root);
       return { folder, missing_volume: folder !== "present" ? await missingVolumeOf(worktree.root) : null };

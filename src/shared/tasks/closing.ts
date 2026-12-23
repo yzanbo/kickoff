@@ -165,7 +165,7 @@ export interface ClosingBody {
   window_id: string | null;
 }
 
-/** できなかったこと（worktree・branch = 消せなかった・trash_copy = 消えたが、ゴミ箱の控えを合わせられなかった・remote_branch = 消し始められなかった（裏で失敗したものは、後片付けの知らせに出る）・move_chat = 本体へ戻したが会話を引き継げなかった・archive = しまえなかった・state = 状態を移せなかった） */
+/** できなかったこと（worktree・branch = 消せなかった・trash_copy = 消えたが、ゴミ箱の控えなど、そのあとの手順ができなかった・remote_branch = 消し始められなかった（裏で失敗したものは、後片付けの知らせに出る）・move_chat = 本体へ戻したが会話を引き継げなかった・archive = しまえなかった・state = 状態を移せなかった） */
 export interface ClosingFailure {
   kind: ClosingItem["kind"] | "trash_copy" | "move_chat" | "archive" | "state";
   /** 何が（ワークツリーのブランチかフォルダの名前・チャットの名前・移す先の状態の名前） */
