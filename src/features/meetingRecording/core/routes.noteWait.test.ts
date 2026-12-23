@@ -1,34 +1,10 @@
 // API のテスト: 止めたあとの続きが済むまで、録音のノートのチャットに送った指示を待たせる（済んでも失敗しても送る・録音中とほかのノートは待たせない）
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { test } from "vitest";
-import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import { eventsOf, liveOf } from "@/features/chat/core/testing";
 import { setup, until } from "@/app/core/testing/testServer";
-import { emitSegment, getRecording, startRecording, type Setup } from "@/features/meetingRecording/testing/recordingSteps";
+import { emitSegment, getRecording, noteChat, recordingToAnalyze, sentTexts, startRecording } from "@/features/meetingRecording/testing/recordingSteps";
 import { testRecorderState } from "./testing";
-
-const noteChat = async (s: Setup, notePath: string, text: string, projectId = s.project.id) => {
-  const made = await s.api("POST /api/projects/:projectId/note/chat", { params: { projectId }, body: { path: notePath, text } });
-  assert.equal(made.status, 201, JSON.stringify(made.body));
-  return made.body.id;
-};
-/** AI に渡った（記録に発言が残った）指示 */
-const sentTexts = async (s: Setup, chatId: number) => (await eventsOf(s, chatId)).flatMap((e) => (e.type === "user" ? [e.data.text] : []));
-
-/** 録り始める。stop で止めて話者の分析の途中で待たせ、finish で分析を済ませる */
-async function recordingToAnalyze(s: Setup, place?: MeetingRecordingPlace) {
-  let finish = () => {};
-  s.meetingRecordingFake.diarizeUntil = new Promise((resolve) => (finish = resolve));
-  const at = await startRecording(s, {}, place);
-  const stop = () => {
-    fs.writeFileSync(path.join(at.dir, "audio.m4a"), "m4a");
-    s.meetingRecordingFake.emit({ type: "stopped", state: testRecorderState({ id: at.id, dir: at.dir, state: "stopped", audio: "audio.m4a", elapsed_ms: 30_000 }) });
-    return until(async () => (await getRecording(s, at.recording.id)).state === "diarizing");
-  };
-  return { id: at.recording.id, note: at.recording.note_path, stop, finish: () => finish() };
-}
 
 test("分析の間に送った指示は送信待ちに入り、分析が済んだら送った順に始める。録音中の指示とほかのノートのチャットは待たない", async () => {
   const s = setup({ features: ["meetingRecording", "settings", "chat"] });

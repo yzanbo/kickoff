@@ -41,6 +41,8 @@ export function fakeMeetingRecording() {
     mergeUntil: null as Promise<void> | null,
     /** 区切りから書き出した音声（起こし直す。録音のコマンドの extract の偽物）: [音声, 頭の ms, 終わりの ms] */
     extracted: [] as [string, number, number][],
+    /** 区切りの書き出しをここまで待たせる（起こし直しの間の様子を確かめる。null なら待たせない） */
+    extractUntil: null as Promise<void> | null,
     /** 録る音に選べるアプリ（録音のコマンドの apps の偽物） */
     apps: [] as MeetingRecordingApp[],
     /** Darwin のリリース（既定は macOS 15。人数を入れて分け直せる） */
@@ -96,6 +98,7 @@ export function fakeMeetingRecording() {
         },
         extract: async (request) => {
           fake.extracted.push([request.audio, request.fromMs, request.toMs]);
+          await fake.extractUntil;
           const frames = Math.max(0, request.toMs - request.fromMs);
           await writeFile(request.out, testCaf({ sampleRate: 1000, frames, channels: 2, sample: () => 0 }));
         },
