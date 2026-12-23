@@ -121,6 +121,8 @@ export type ChatEventData =
       to: WorkplaceRef;
       reason: WorkplaceMoveReason;
       carried?: true;
+      /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら付けない） */
+      carry?: WorkplaceCarry;
       backed_up?: true;
       /** 元の作業場所で動いている内蔵ターミナル（止めずに残した。AI が移したとき） */
       running?: string[];
@@ -151,6 +153,23 @@ export interface WorkplaceRef {
   worktree_path: string | null;
   branch: string | null;
   dir: string;
+}
+
+/** 持っていった変更のうち直すファイル（リポジトリの一番上からのパスと、移した直後の中身の印。ファイルがなければ null） */
+interface CarriedFile {
+  path: string;
+  hash: string | null;
+}
+
+/**
+ * 持っていった変更が、そのままでは入らなかったとき。unresolved: 移した先の中身とぶつかったファイル / blocked: 移した先に別の中身があり、入らなかった新しいファイル /
+ * unstaged: ステージの状態が元どおりでない / backup: 控えのコミットの番号
+ */
+export interface WorkplaceCarry {
+  unresolved: CarriedFile[];
+  blocked: CarriedFile[];
+  unstaged: boolean;
+  backup: string;
 }
 
 /**

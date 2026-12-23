@@ -20,7 +20,7 @@ export interface WorkplaceMovePlan {
   projectId?: number;
 }
 
-export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace"> {
+export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now"> {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
   runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "continuation">;
   /** 作業場所を移す関数（move.ts の createMover） */
@@ -96,7 +96,7 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan:
       const target = body.new_worktree_branch ? undefined : body.worktree_path;
       const busy = busyChatsIn(store, isBusy, project.id, chatId, target);
       const running = runningTerminals(deps, dir, project.id).map(terminalLabel);
-      const { input, steps } = await planUserWorkplaceMove({ reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace }, chat, project, body, "ai");
+      const { input, steps } = await planUserWorkplaceMove({ reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace, now: deps.now }, chat, project, body, "ai");
       if (!current()) return "done";
       await deps.move(chatId, { ...input, ...(running.length ? { running } : {}), ...(busy ? { busy } : {}), ...(afterFinish ? { afterFinish: true } : {}) }, { ...steps, confirm });
     } else confirm();

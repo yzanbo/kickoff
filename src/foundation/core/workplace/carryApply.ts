@@ -1,0 +1,108 @@
+// 持っていく変更を、違う元から作ったワークツリーに入れる。ぶつかっても入れたままにし、どうなったかを見分ける。
+// git stash apply は、ぶつかったときもほかの失敗も終了コード 1 なので、入れたあとの作業ツリーを調べて決める
+import { createHash } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { carryMissing, unresolvedFiles, type CarriedChanges } from "./carry";
+import { git, type Git } from "./git";
+import { repoTop } from "./reads";
+
+/** 入れたあとの様子（パスはリポジトリの一番上から） */
+export type CarryOutcome =
+  /** そのまま入った */
+  | { kind: "clean" }
+  /** ステージなしで入れ直して入った（ステージが外れた） */
+  | { kind: "unstaged" }
+  /** 直すものが残った。unresolved = Git が未解決とした / blocked = 移した先の別の中身に阻まれて入らなかった新しいファイル / unstaged = ステージの状態が元どおりでない */
+  | { kind: "conflict"; unresolved: string[]; blocked: string[]; unstaged: boolean };
+
+/** 入れるのに失敗したあとに調べたこと */
+interface CarryFacts {
+  unresolved: string[];
+  /** 入らなかった、もとからあるファイル */
+  missing: string[];
+  /** 入らなかった新しいファイル */
+  blocked: string[];
+  /** ステージした変更があるのに、ステージなしで入れ直した */
+  lostStage: boolean;
+}
+
+/** 失敗したあとの様子を決める（ぶつかったのではない失敗なら null。変更が欠けたまま移したことにしない） */
+export function carryOutcomeOf({ unresolved, missing, blocked, lostStage }: CarryFacts): CarryOutcome | null {
+  // ぶつかると、Git はステージの状態を戻さずに終える（ぶつからなかった変更もステージ済みになる）
+  if (unresolved.length > 0) return { kind: "conflict", unresolved, blocked, unstaged: true };
+  if (missing.length > 0) return null;
+  if (blocked.length > 0) return { kind: "conflict", unresolved, blocked, unstaged: lostStage };
+  return { kind: lostStage ? "unstaged" : "clean" };
+}
+
+/** 持っていく変更を dir のリポジトリに入れる。ぶつかったら入れたままにして様子を返し、ほかの失敗なら投げる */
+export async function applyCarryTo(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<CarryOutcome> {
+  const top = git((await repoTop(dir)) ?? dir, { timeout: 120_000 });
+  // 前の直し方を自動で当てる設定（rerere）は切る: 直っているのに失敗と返り、見分けられない
+  const apply = (index: "--index" | "--no-index") => top.run(["-c", "rerere.enabled=false", "stash", "apply", index, sha]);
+  const status = () => top.run(["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
+  const before = await status();
+  try {
+    await apply("--index");
+    return { kind: "clean" };
+  } catch (first) {
+    let failure: unknown = first;
+    let lostStage = false;
+    // ステージした変更がぶつかると、何も入らずに終わる。何か入っていれば入れ直さない（二重に入る）
+    if ((await status()) === before) {
+      lostStage = !(await top.ok(["diff", "--quiet", `${sha}^1`, `${sha}^2`]));
+      try {
+        // 省くと、利用者の設定（stash.index）によっては --index 付きになる
+        await apply("--no-index");
+        return { kind: lostStage ? "unstaged" : "clean" };
+      } catch (second) {
+        failure = second;
+      }
+    }
+    const outcome = carryOutcomeOf({ ...(await carryFacts(dir, top, sha)), lostStage });
+    if (!outcome) throw failure;
+    return outcome;
+  }
+}
+
+async function carryFacts(dir: string, top: Git, sha: string): Promise<Omit<CarryFacts, "lostStage">> {
+  const [unresolved, missing, changed] = await Promise.all([unresolvedFiles(dir), carryMissing(dir, { sha }), top.nul(["diff", "--name-only", "--no-renames", "--no-relative", "-z", "HEAD"])]);
+  // 元が違えば、入った変更でも中身は退避と違う（移した先の変更と合わさる）。変わっていれば入ったとみなす
+  const entered = new Set(changed);
+  return { unresolved, missing: missing.tracked.filter((file) => !entered.has(file)), blocked: missing.untracked };
+}
+
+/** ファイルと、そのときの中身の印（ファイルがなければ null） */
+interface HashedFile {
+  path: string;
+  hash: string | null;
+}
+
+/** ファイル（リポジトリの一番上からのパス）の、いまの中身の印 */
+export async function hashFiles(dir: string, files: readonly string[]): Promise<HashedFile[]> {
+  const top = (await repoTop(dir)) ?? dir;
+  return Promise.all(files.map(async (file) => ({ path: file, hash: await contentHash(path.join(top, file)) })));
+}
+
+/** 中身の印（リンクは指す先の文字。ファイルでなければ "other"。なければ null） */
+async function contentHash(file: string): Promise<string | null> {
+  const stat = await fs.lstat(file).catch(() => null);
+  if (!stat) return null;
+  if (!stat.isFile() && !stat.isSymbolicLink()) return "other";
+  const content = stat.isSymbolicLink() ? await fs.readlink(file) : await fs.readFile(file);
+  return createHash("sha256").update(content).digest("hex");
+}
+
+/**
+ * まだ直っていないファイル。未解決のままか、中身が入れた直後と同じもの
+ * （巻き戻しでファイルが戻っても未解決の印は戻らず、入らなかった新しいファイルには初めから印が付かないので、中身も見る）
+ */
+export async function openCarryFiles(dir: string, carry: { unresolved: HashedFile[]; blocked: HashedFile[] }): Promise<{ unresolved: string[]; blocked: string[] }> {
+  const marked = new Set(await unresolvedFiles(dir));
+  const open = async (files: HashedFile[]) => {
+    const now = await hashFiles(dir, files.map((f) => f.path));
+    return files.filter((f, i) => marked.has(f.path) || now[i].hash === f.hash).map((f) => f.path);
+  };
+  return { unresolved: await open(carry.unresolved), blocked: await open(carry.blocked) };
+}

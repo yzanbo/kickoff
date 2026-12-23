@@ -3,6 +3,7 @@
 import type { Chat } from "@shared/chat/types";
 import { CHATS_SECTION_NAME } from "@shared/chat/settingsNames";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
+import { carryLines } from "@shared/workplaceMove/carryNotes";
 import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { errorMessage } from "@shared/foundation/errors";
 import { workplaceMoveApi } from "./api";
@@ -117,10 +118,10 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
       ...(place.kind === "new" ? { new_worktree_branch: place.branch } : {}),
       ...(carry ? { carry: true } : {}),
     };
-    await workplaceMoveApi("POST /api/chats/:chatId/workplace", { params: { chatId: chat.id }, body });
+    const { carry: carried } = await workplaceMoveApi("POST /api/chats/:chatId/workplace", { params: { chatId: chat.id }, body });
     // チャットはコアの知らせで画面に届く。新しいワークツリーを作ったら、一覧を取り直す（チップ・タブの作業場所の色）
     if (place.kind === "new") worktreesStore.invalidate(chat.project_id);
-    showToast(`作業場所を ${placeName(place, label)} に移しました`);
+    showToast([`作業場所を ${placeName(place, label)} に移しました`, ...(carried ? carryLines(carried) : [])].join("。"));
     return true;
   } catch (e) {
     await alert("作業場所を変えられませんでした", errorMessage(e));

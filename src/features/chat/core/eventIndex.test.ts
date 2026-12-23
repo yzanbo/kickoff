@@ -95,6 +95,7 @@ function eventCalls(store: Store): Record<keyof Store["events"], () => void> {
     pendingWorkplaceMove: () => e.pendingWorkplaceMove(chat),
     pendingHandoff: () => e.pendingHandoff(chat),
     pendingRestrictionChange: () => e.pendingRestrictionChange(chat),
+    finishedWorkIds: () => e.finishedWorkIds(chat, a),
     workplaceMoves: () => e.workplaceMoves(chat),
     uploadIdsIn: () => e.uploadIdsIn([chat, other]),
     uploadsInUse: () => e.uploadsInUse(["x"]),

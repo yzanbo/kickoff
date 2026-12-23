@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileNames } from "@shared/foundation/fileNames";
 import { git, nulList, type Git } from "./git";
 import { changedCount, gitPrefix, readStashes, repoTop } from "./reads";
 
@@ -14,21 +15,14 @@ export interface CarriedChanges {
   tag: string;
 }
 
-/** 文に並べるファイルの数の上限（残りは数だけ） */
-const FILE_LIST_MAX = 10;
-
-/** 文に並べるファイルの名前（多ければ先頭だけと、残りの数） */
-export function fileNames(files: readonly string[]): string {
-  const rest = files.length - FILE_LIST_MAX;
-  return `${files.slice(0, FILE_LIST_MAX).join("、")}${rest > 0 ? `（ほか ${rest} 件）` : ""}`;
-}
-
 /**
  * dir のコミットしていない変更を持っていけない理由（持っていける・変更がなければ null）。
  * git stash は範囲を「.」に絞っても、範囲の外でステージした変更まで退避に入れる。持っていく一覧に出ず、元の場所にも残って二重になるので断る
  */
 export async function carryRefusal(dir: string): Promise<string | null> {
   if ((await changedCount(dir, { scope: "." })) === 0) return null;
+  const unresolved = await unresolvedFiles(dir);
+  if (unresolved.length > 0) return `ぶつかったまま解決していないファイルがあるので、コミットしていない変更を持っていけません: ${fileNames(unresolved)}。中身を直し、変更の画面で解決済みにしてからやり直してください`;
   const prefix = await gitPrefix(dir);
   if (!prefix) return null;
   const staged = await git(dir).nul(["diff", "--cached", "--name-only", "--no-renames", "--no-relative", "-z"]);
@@ -37,21 +31,26 @@ export async function carryRefusal(dir: string): Promise<string | null> {
   return `プロジェクトのフォルダ（${prefix}）の外に、ステージした変更があるので、コミットしていない変更を持っていけません: ${fileNames(outside)}。ステージを外すか、コミットしてからやり直してください`;
 }
 
+/** 未解決（ぶつかったまま）のファイル（リポジトリ全体。一番上からのパス） */
+export async function unresolvedFiles(dir: string): Promise<string[]> {
+  return git((await repoTop(dir)) ?? dir).nul(["diff", "--name-only", "--diff-filter=U", "--no-relative", "-z"]);
+}
+
 /**
  * dir（プロジェクトのフォルダ。リポジトリの中のフォルダならその中だけ）のコミットしていない変更を stash に入れ、作業ツリーから外す。
- * 変更がなければ null
+ * 変更がなければ null。label = 退避の一覧に出す名前（ぶつかったときは控えとして残るため）
  */
-export async function stashForCarry(dir: string): Promise<CarriedChanges | null> {
+export async function stashForCarry(dir: string, label = "Kickoff の控え"): Promise<CarriedChanges | null> {
   if ((await changedCount(dir, { scope: "." })) === 0) return null;
   const tag = `kickoff-carry-${randomUUID()}`;
-  await git(dir, { timeout: 120_000 }).run(["stash", "push", "--include-untracked", "-m", tag, "--", "."]);
+  await git(dir, { timeout: 120_000 }).run(["stash", "push", "--include-untracked", "-m", `${label} ${tag}`, "--", "."]);
   const sha = await findStash(dir, tag);
   // 入れたのに見つからないときは、手で探せるように印を書く（変更は作業ツリーからもう外れている）
   if (!sha) throw new Error(`持っていく変更を入れた退避「${tag}」が見つかりません`);
   return { sha, tag };
 }
 
-/** 持っていく変更を dir に戻す（ステージしたかどうかも保つ）。新しいワークツリーへ入れるときも、失敗して元の場所へ戻すときも使う */
+/** 持っていった変更を、元の場所 dir に戻す（ステージしたかどうかも保つ。新しいワークツリーへ入れるのは carryApply.ts） */
 export async function applyCarry(dir: string, carried: CarriedChanges): Promise<void> {
   await git(dir, { timeout: 120_000 }).run(["stash", "apply", "--index", carried.sha]);
 }

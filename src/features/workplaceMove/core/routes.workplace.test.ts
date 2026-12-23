@@ -35,9 +35,9 @@ test("新しいワークツリーへ移す: いまのコミットから作り、
 
   const res = await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: null, new_worktree_branch: "feat/move", carry: true } });
   assert.equal(res.status, 200);
-  const wt = res.body.worktree_path as string;
+  const wt = res.body.chat.worktree_path as string;
   assert.ok(wt.endsWith("feat-move"));
-  assert.equal(res.body.branch, "feat/move");
+  assert.equal(res.body.chat.branch, "feat/move");
   // 持っていった変更は新しいワークツリーにあり、元の場所からは消える
   assert.equal(fs.readFileSync(path.join(wt, "a.txt"), "utf8"), "a changed\n");
   assert.equal(fs.readFileSync(path.join(wt, "new.txt"), "utf8"), "new\n");
@@ -61,12 +61,12 @@ test("いまあるワークツリー・本体へ移す: 変更は持っていか
   assert.equal((await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: null } })).status, 400);
   assert.equal((await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: wt, carry: true } })).status, 400);
   const moved = await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: wt } });
-  assert.equal(moved.body.worktree_path, wt);
+  assert.equal(moved.body.chat.worktree_path, wt);
   assert.equal(fs.readFileSync(path.join(project.repo_path, "a.txt"), "utf8"), "dirty\n");
   assert.equal((await boundaryOf(ctx, chatId))?.carried, undefined);
   // 本体へ戻す
   const back = await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: null } });
-  assert.equal(back.body.worktree_path, null);
+  assert.equal(back.body.chat.worktree_path, null);
   assert.equal((await eventsOf(ctx, chatId)).filter((e) => e.type === "workplace_moved").length, 2);
 
   // 作業中は 409
@@ -204,8 +204,8 @@ test("作業場所を移しても会話を続けられない AI（Gemini）: 会
   const wt = list.find((w) => !w.main)!.path;
   const moved = await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: wt } });
   assert.equal(moved.status, 200);
-  assert.equal(moved.body.session_id, null);
-  assert.deepEqual([moved.body.context_window, moved.body.context_auto_compact_window], [null, null], "前の会話の上限と実測は消す");
+  assert.equal(moved.body.chat.session_id, null);
+  assert.deepEqual([moved.body.chat.context_window, moved.body.chat.context_auto_compact_window], [null, null], "前の会話の上限と実測は消す");
   assert.equal(provider.copies.length, copies, "会話は写さない");
   assert.match((await boundaryOf(ctx, chatId))?.handoff_context ?? "", /前の作業場所での相談/);
 
@@ -272,6 +272,6 @@ test("移動を書き終えたあとの知らせが失敗しても、移した�
   });
   const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/kept" });
   assert.equal(res.status, 200);
-  assert.ok(fs.existsSync(res.body.worktree_path as string));
+  assert.ok(fs.existsSync(res.body.chat.worktree_path as string));
   assert.equal((await boundaryOf(ctx, chatId))?.to.branch, "feat/kept");
 });

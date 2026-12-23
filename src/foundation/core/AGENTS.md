@@ -8,7 +8,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`・`drawioEditorPage.ts`（閉じた枠。Mermaid・draw.io）・`fileStream.ts`（流す。Range に 206）
 - `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）・先に答える `answerInTime`
 - `system/`: `runCommand`・`streamCommand`・`paths.ts`（`toApiPath`・字面と実体 `pathAndReal`・それで中か `isInsideAnyLoose`）・`appEnv.ts`・`stallWatch.ts`・`childProcesses.ts`・同時に流す数 `limiter.ts`。`platform/`: `HostPlatform`（macOS は `macos/`）
-- `workplace/`（git・ワークツリー・`bases.ts`・`carry.ts`・`folderState.ts`。`prunable`・`folder_missing` は不可 = `isUsableWorktree`）・`files/`（`folderFiles`。別ディスクへも `movePath`）・`shell/shellWords.ts`・`watch/`（`Poller`・`Lease`・`DirWatcher`）・`host/`（RPC）
+- `workplace/`（git・ワークツリー・`bases.ts`・`carry*.ts`・`folderState.ts`。`prunable`・`folder_missing` は不可 = `isUsableWorktree`）・`files/`（`folderFiles`。別ディスクへも `movePath`）・`shell/shellWords.ts`・`watch/`（`Poller`・`Lease`・`DirWatcher`）・`host/`（RPC）
 - `testing/`: `memoryDb`・`until`・`manualClock`・`tempDir`・`gitRepo`・`sse`・`testClient`・`quietShell`・`record`
 
 ## 決まり

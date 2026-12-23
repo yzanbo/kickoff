@@ -1,4 +1,6 @@
 // 作業場所の移動の取り決めに出る形
+import type { WorkplaceCarry } from "@shared/chat/chatEvent";
+import type { Chat } from "@shared/chat/types";
 
 /** 作業場所で動いている内蔵ターミナル（名前とコマンド。移す前の確かめと、ワークツリーを消す前の確かめに出る） */
 export interface RunningTerminal {
@@ -14,6 +16,12 @@ export interface WorkplaceMoveBody {
   new_worktree_branch?: string;
   /** コミットしていない変更も持っていく（新しいワークツリーのときだけ） */
   carry?: boolean;
+}
+
+/** 移したあとのチャットと、持っていった変更の様子（そのまま入った・持っていかなかったなら null） */
+export interface WorkplaceMoved {
+  chat: Chat;
+  carry: WorkplaceCarry | null;
 }
 
 /** 移す前の確かめの中身（GET /api/chats/:chatId/workplace） */

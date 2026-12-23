@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AI_MOVE_WORKPLACE_TOOL, AI_WORKPLACE_TARGETS } from "@shared/workplaceMove/aiWorkplace";
 import { projectRefSchema, type TurnContributor, type ChatStoreDeps } from "@/features/chat/core/index";
 import { carryApprovalText, createAiWorkplaceTools, type AiWorkplaceDeps } from "./aiWorkplace";
+import { carryContext } from "./carry";
 import { workplaceMoveContext } from "./move";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 
@@ -25,14 +26,17 @@ export function workplaceToolGroup(deps: AiWorkplaceDeps): AiToolGroup {
 }
 
 /**
- * 移したあと最初の実行の指示に添える、移動の知らせ（まだ知らせていない区切りがあるときだけ。家系のあと・chat の添えるもの（一度だけ添える知らせ・
+ * 移したあと最初の実行の指示に添える、移動の知らせと、直し終えるまで添える、持っていった変更のぶつかりの知らせ（carry.ts）。移動の知らせは、まだ知らせていない区切りがあるときだけ（家系のあと・chat の添えるもの（一度だけ添える知らせ・
  * 記録で引き継ぐ文。移したので新しい会話にした AI の分も chat の pendingHandoff が渡す）の前）
  */
 export function workplaceMoveTurnParts(store: Pick<ChatStoreDeps, "events">): TurnContributor {
   return {
     name: "workplaceMove",
     order: 20,
-    contribute: ({ chat }) => ({ turnContext: workplaceMoveContext(store.events.pendingWorkplaceMove(chat.id)) }),
+    contribute: async ({ chat, cwd }) => {
+      const notes = [workplaceMoveContext(store.events.pendingWorkplaceMove(chat.id)), await carryContext(store, chat.id, cwd)].filter((note) => note !== null);
+      return { turnContext: notes.length > 0 ? notes.join("\n\n") : null };
+    },
   };
 }
 

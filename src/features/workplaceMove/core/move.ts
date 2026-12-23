@@ -4,7 +4,7 @@
 // 作業場所とブランチを書き替え、区切り workplace_moved を置く
 import { errorMessage } from "@shared/foundation/errors";
 import type { Actor } from "@shared/foundation/actors";
-import type { ChatEventDataOf, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
+import type { ChatEventDataOf, WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
 import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { providerCan } from "@shared/ai/providers";
@@ -50,6 +50,8 @@ export interface WorkplaceMoveInput {
   fromDir?: string;
   /** コミットしていない変更を持っていった */
   carried?: boolean;
+  /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら null） */
+  carry?: WorkplaceCarry | null;
   /** ワークツリーを片付けたとき、コミットしていない変更を控えに入れた */
   backedUp?: boolean;
   /** ワークツリーを片付けたとき、消す直前に確かめたそのワークツリーのブランチ（ブランチから外れていれば null で、チャットが最後に作業したブランチを使う） */
@@ -71,7 +73,7 @@ export interface WorkplaceMoveInput {
 
 /**
  * 移す前後の手順（利用者・AI が新しいワークツリーへ移すとき）: before = ワークツリーを作る・変更を持っていく（決まった作業場所などを返す）、
- * confirm = 用意のあと、会話を写し始める直前の最後の確かめ（投げれば移さない）、after = 移せたあとの片付け（持っていった変更の stash を消す）、
+ * confirm = 用意のあと、会話を写し始める直前の最後の確かめ（投げれば移さない）、after = 移せたあとの片付け（持っていった変更の退避を消す・控えとして残す）、
  * undo = 移せなかったときに元へ戻す（before の途中で失敗したときも呼ぶ。どこまで進んだかは手順の側が覚える）。戻しきれなければ、利用者に伝える文を返す
  */
 export interface WorkplaceMoveSteps {
@@ -134,6 +136,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
       to,
       reason: input.reason,
       ...(input.carried ? { carried: true as const } : {}),
+      ...(input.carry ? { carry: input.carry } : {}),
       ...(input.backedUp ? { backed_up: true as const } : {}),
       ...(input.running?.length ? { running: input.running } : {}),
       ...(input.busy ? { busy: input.busy } : {}),

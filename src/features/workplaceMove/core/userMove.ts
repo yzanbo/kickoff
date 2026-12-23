@@ -5,12 +5,16 @@ import type { Chat } from "@shared/chat/types";
 import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
-import { carryFiles, carryMissing, carryRefusal, fileNames, applyCarry, dropCarry, stashForCarry, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { fileNames } from "@shared/foundation/fileNames";
+import { carryFiles, carryMissing, carryRefusal, applyCarry, dropCarry, stashForCarry, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { applyCarryTo } from "@/foundation/core/workplace/carryApply";
+import { keepCarryBackup } from "@/foundation/core/workplace/carryBackup";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { findWorktree, newWorktreeProblem, removeWorktree, worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { workdirOf } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
+import { carryLabel, carryRecord } from "./carry";
 import type { WorkplaceMoveInput, WorkplaceMoveSteps } from "./move";
 import type { RunningTerminal, RunningTerminalsPort } from "./target";
 
@@ -21,6 +25,8 @@ export interface WorkplaceUserMoveDeps {
   terminals: () => RunningTerminalsPort | null;
   /** ワークツリーを作る人（作業場所の土台。worktrees が登録する） */
   workplace: Pick<WorkplaceKit, "creator">;
+  /** いまの時刻（控えを消す時を数える） */
+  now: () => number;
 }
 
 /** 共通のチャットを移せない理由（作業フォルダが Git のリポジトリの中にあっても、そのリポジトリのワークツリーは共通のものではない） */
@@ -87,6 +93,8 @@ export async function planUserWorkplaceMove(
   const worktreePath = await worktreePathFor(project.repo_path, branch);
   let carried: CarriedChanges | null = null;
   let created = false;
+  /** ぶつかった・ステージが外れたので、退避を控えとして残す */
+  let keep = false;
   // 持っていった変更を元の場所へ戻し、新しいワークツリーを消す。退避を消すのは戻せたときだけ（戻せなければ、変更があるのは退避だけになる）
   const rollback = async (): Promise<string | null> => {
     const leftover = carried ? await returnCarry(fromDir, carried) : null;
@@ -102,15 +110,20 @@ export async function planUserWorkplaceMove(
         created = true;
         if (!body.carry) return {};
         try {
-          carried = await stashForCarry(fromDir);
-          if (carried) await applyCarry(worktreePath, carried);
+          carried = await stashForCarry(fromDir, carryLabel(chat, branch));
+          if (!carried) return {};
+          // ぶつかっても移す（移した先で直す）。違う元を選べるので、同じ行がもう変わっていることがある
+          const carry = await carryRecord(worktreePath, await applyCarryTo(worktreePath, carried), carried.sha);
+          keep = carry !== null;
+          return { carried: true, carry };
         } catch (e) {
           throw new Invalid(`コミットしていない変更を持っていけなかったので、作業場所を移しませんでした（${e instanceof Error ? e.message : String(e)}）`);
         }
-        return carried ? { carried: true } : {};
       },
       after: async () => {
-        if (carried) await dropCarry(fromDir, carried).catch(() => {});
+        if (!carried) return;
+        if (keep) await keepCarryBackup(project.repo_path, carried.sha, deps.now());
+        else await dropCarry(fromDir, carried).catch(() => {});
       },
       undo: rollback,
     },

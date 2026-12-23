@@ -1,8 +1,12 @@
 // チャットの作業場所を変える機能のコアの入口（ほかの機能はここだけを読む）
+import fs from "node:fs";
 import type { WorkplaceRef } from "@shared/chat/chatEvent";
+import { TRASH_KEEP_MS } from "@shared/trash/types";
+import { dropCarryBackups } from "@/foundation/core/workplace/carryBackup";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { AiApi } from "@/features/ai/core/index";
+import type { TrashApi } from "@/features/trash/core/index";
 import type { UploadStore } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
@@ -23,6 +27,8 @@ export interface WorkplaceMoveDeps {
   projects: Pick<ProjectsApi, "afterRepoMove">;
   /** 作業場所を移しても会話を続けられない AI に、新しい会話で渡す会話の記録の長文を置く */
   uploads: UploadStore;
+  /** 持っていった変更の控えを、ゴミ箱と同じ日数で片付ける */
+  trash: Pick<TrashApi, "addSweepStep">;
 }
 
 export interface WorkplaceMoveApi {
@@ -57,6 +63,13 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   let running: RunningTerminalsPort | null = null;
   const terminals = () => running;
   const { workplace } = k;
+  const now = () => k.clock.now();
+  deps.trash.addSweepStep(async () => {
+    for (const project of store.projects.list()) {
+      // フォルダのない・Git でないプロジェクトに控えはない（1 つの失敗で、ほかのプロジェクトの片付けを止めない）
+      if (fs.existsSync(project.repo_path)) await dropCarryBackups(project.repo_path, now() - TRASH_KEEP_MS).catch(() => {});
+    }
+  });
   deps.chat.addTurnContributor(workplaceMoveTurnParts(store));
   // プロジェクトの本体のフォルダを変えたら、作業フォルダが変わるので、作業場所を移すのと同じく会話を新しいセッションに写して区切りを置く（本体のチャットも）
   deps.projects.afterRepoMove(async (project, moves) => {
@@ -71,7 +84,7 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   });
   // AI の移す予約と、片付けの予約の読み取り（作業の終わりの予約は chat の入れ物）
   const reservations: AiWorkplaceDeps["reservations"] = {
-    reserve: (chatId, plan) => reserveMove({ store, runner, terminals, workplace, move }, chatId, plan),
+    reserve: (chatId, plan) => reserveMove({ store, runner, terminals, workplace, now, move }, chatId, plan),
     cancel: (chatId) => runner.cancelTurnEnd(chatId, "move_workplace") !== null,
     finishing: (chatId) => runner.hasTurnEnd(chatId, "finish_worktree"),
     reservedFolders: () => runner.reservedFolders(),
@@ -80,6 +93,6 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
     name: "workplaceMove",
     api: { move, provideRunningTerminals: (port) => void (running = port), onProjectMoved: (fn) => void projectMoved.push(fn), onMoved: (fn) => void placeMoved.push(fn) },
     aiTools: [workplaceToolGroup({ store, reservations, isBusy: (chatId) => runner.isBusy(chatId), terminals })],
-    routes: [workplaceMoveRoutes({ store, runner, move, terminals, workplace, chatParam: deps.chat.chatParam })],
+    routes: [workplaceMoveRoutes({ store, runner, move, terminals, workplace, now, chatParam: deps.chat.chatParam })],
   };
 }

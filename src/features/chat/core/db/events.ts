@@ -126,6 +126,10 @@ interface Where {
   params: SQLInputValue[];
 }
 
+/** 最後まで終わった作業（表の別名は r。手元のコマンドと圧縮だけの実行は、AI に何も頼んでいないので数えない） */
+const FINISHED_WORK =
+  "r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1 AND json_extract(r.data, '$.compact') IS NOT 1";
+
 /** サブエージェントでない（式は覆う索引 idx_chat_events_meta と同じ書き方にする。違うと索引を使わずに全行の JSON を解く） */
 const MAIN_ONLY = "json_extract(data, '$.parent') IS NULL";
 
@@ -371,7 +375,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
           `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context, coalesce(json_extract(m.data, '$.through'), m.id) AS through FROM chat_events m
            WHERE m.chat_id = $chat AND ((m.type = 'workplace_moved' AND json_extract(m.data, '$.handoff_context') IS NOT NULL) OR m.type = 'transcript_handoff')
              AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
-               AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND json_extract(r.data, '$.local_command') IS NOT 1 AND json_extract(r.data, '$.compact') IS NOT 1)
+               AND ((${FINISHED_WORK})
                  OR r.type IN ('provider_switched', 'context_cleared')))
            ORDER BY m.id DESC LIMIT 1`,
         )
@@ -382,10 +386,13 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
     pendingRestrictionChange(chatId: number): boolean {
       const sql = `SELECT 1 FROM chat_events m WHERE m.chat_id = $chat AND m.type = 'notice' AND json_extract(m.data, '$.restrictions_changed') = 1
         AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
-          AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed' AND coalesce(json_extract(r.data, '$.compact'), 0) = 0 AND json_extract(r.data, '$.local_command') IS NOT 1)
+          AND ((${FINISHED_WORK})
             OR r.type IN ('provider_switched', 'context_cleared'))) ORDER BY m.id DESC LIMIT 1`;
       return db.prepare(sql).get({ chat: chatId }) !== undefined;
     },
+    /** afterId より新しい、最後まで終わった作業の記録の ID（古い順） */
+    finishedWorkIds: (chatId: number, afterId: number): number[] =>
+      (db.prepare(`SELECT r.id AS id FROM chat_events r WHERE r.chat_id = ? AND r.id > ? AND ${FINISHED_WORK} ORDER BY r.id`).all(chatId, afterId) as { id: number }[]).map((r) => r.id),
     /** 作業場所を移した区切り（古い順。ID と中身。区切りより前の発言の画像・ファイルを、そのときの作業場所から読むため） */
     workplaceMoves: (chatId: number) => list(chatId, { types: ["workplace_moved"] }).flatMap((e) => (e.type === "workplace_moved" ? [{ id: e.id, data: e.data }] : [])),
     /**

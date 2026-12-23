@@ -1,6 +1,6 @@
 # ワークツリーとブランチの決まり
 
-作業場所・ワークツリー・ブランチの、いくつもの機能にまたがる細かい決まりと語彙。地図は `src/features/worktrees/AGENTS.md`・`src/features/git/AGENTS.md`、プッシュと PR の相手は `docs/push.md`、受け入れは `docs/features/code.md`。
+作業場所・ワークツリー・ブランチの、いくつもの機能にまたがる細かい決まりと語彙。地図は `src/features/worktrees/AGENTS.md`・`src/features/git/AGENTS.md`、プッシュと PR の相手は `docs/push.md`、新しいワークツリーの元と変更の持ち出しは `docs/worktree-base.md`、受け入れは `docs/features/code.md`。
 
 ## フォルダのないワークツリー
 
@@ -68,6 +68,7 @@
 | 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
 | ワークツリーの実行環境 / 後片付け / 片付け中 | `WorktreeEnv`・`WorktreeCleanups` / `cleaning`・`holdWorkplace` | ポート番号など / 消したあと裏で進む手順 / 消している間 |
+| 変更の控え | `WorkplaceCarry`・`keepCarryBackup` | 持っていった変更がぶつかったときに残す退避 |
 | ポートの範囲 | `range_start`・`WORKTREE_RANGE_SIZE` | ワークツリーごとに割り当てる 100 個ずつのポート番号 |
 | PR の知らせ / ボトムシート | `WorktreePrNotice` / `PrCleanupSheet` | マージ・クローズ / スマホの片付け |
 | （フォルダの様子） | `FolderState`・`folderStateOf` | ワークツリーのフォルダがある・ない・別のものに替わった |

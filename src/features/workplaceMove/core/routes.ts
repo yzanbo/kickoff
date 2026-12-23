@@ -12,16 +12,16 @@ import type { createMover } from "./move";
 import { CHILD_PROJECT_MOVE_REFUSAL } from "./target";
 import { planUserWorkplaceMove, workplaceMoveCheck, type WorkplaceUserMoveDeps } from "./userMove";
 
-export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace"> {
-  store: Pick<ChatStoreDeps, "chats" | "projects">;
+export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now"> {
+  store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
   runner: Pick<ChatRunner, "requireIdle" | "reservedFolders" | "cancelWorkplaceMove">;
   move: ReturnType<typeof createMover>;
   chatParam: Param<Chat>;
 }
 
-export function workplaceMoveRoutes({ store, runner, move, terminals, workplace, chatParam }: WorkplaceMoveRouteDeps) {
+export function workplaceMoveRoutes({ store, runner, move, terminals, workplace, now, chatParam }: WorkplaceMoveRouteDeps) {
   // 作業場所を移す（画面の見出しのチップ・右クリックの「作業場所を変更」）。子チャットは移さない
-  const moveDeps = { reservedFolders: () => runner.reservedFolders(), terminals, workplace };
+  const moveDeps = { reservedFolders: () => runner.reservedFolders(), terminals, workplace, now };
   return implement(workplaceMoveContract, {
     context: { chatId: chatParam },
     // 別のプロジェクトへ移す（右クリックの「プロジェクトを移動」）。作業フォルダが変わるので、会話を新しいセッションに写して区切りを置く（子チャットもそれぞれ）
@@ -49,7 +49,8 @@ export function workplaceMoveRoutes({ store, runner, move, terminals, workplace,
       run: async ({ chatId: chat, body }) => {
         runner.requireIdle(chat.id, "作業場所の変更");
         const { input, steps } = await planUserWorkplaceMove(moveDeps, chat, requireProject(store, chat.project_id), body);
-        return move(chat.id, input, steps);
+        const moved = await move(chat.id, input, steps);
+        return { chat: moved, carry: store.events.workplaceMoves(chat.id).at(-1)?.data.carry ?? null };
       },
     },
     // AI が予約した作業場所の移動を取り消す（作業中の様子の予約の取り消し。スマホからも）
