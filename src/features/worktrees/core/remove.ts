@@ -13,7 +13,7 @@ import type { ComposeReader } from "@/features/docker/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { RunningTerminalsPort, WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
-import { isInside, realPathOrSelf } from "@/foundation/core/system/paths";
+import { innermostHolder } from "@/foundation/core/system/paths";
 import { dropWorktreeRecord, missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
@@ -79,8 +79,8 @@ export interface FinishResult {
   /** 裏で続ける後片付けの ID（なければ null） */
   cleanupId: string | null;
   failedMoves: FailedMove[];
-  /** 消えたあとで、ゴミ箱の控えを合わせられなかった（なければ null） */
-  branchGone: BranchGoneError | null;
+  /** 消えたが、ゴミ箱の控えを合わせられなかった文（戻し方も。なければ null）。消えてはいるので、失敗として扱わずに知らせる */
+  warning: string | null;
 }
 
 export interface WorktreeRemoverDeps {
@@ -111,22 +111,19 @@ export class WorktreeRemover {
 
   /**
    * そのワークツリーを作業場所にしているチャットの持ち主（プロジェクトと、そのプロジェクトから見た作業場所）。同じリポジトリの中の別のフォルダを本体にしている
-   * プロジェクトも、同じワークツリーの中で作業していることがある（ブランチが同じなら使い回す）ので、リポジトリの一番上（本体の root）の下にあるプロジェクトをすべて見る
+   * プロジェクトも、同じワークツリーの中で作業していることがある（ブランチが同じなら使い回す）ので、どれかの作業場所（本体か、本体として登録したワークツリー）の中にあるプロジェクトをすべて見る
    */
   usersOf(worktree: GitWorktree, list: GitWorktree[]) {
-    const top = list.find((w) => w.main)?.root;
-    if (!top) return [];
-    // 登録したパスがシンボリックリンクを含むこともある（/var → /private/var）ので、実体で比べる
-    return this.deps.store.projects.list()
-      .map((p) => ({ id: p.id, real: realPathOrSelf(p.repo_path) }))
-      .filter((p) => p.real === top || p.real.startsWith(`${top}/`))
-      .map((p) => ({ projectId: p.id, path: path.join(worktree.root, path.relative(top, p.real)) }));
+    const roots = list.map((w) => w.root);
+    return this.deps.store.projects.list().flatMap((p) => {
+      const holder = innermostHolder(roots, p.repo_path);
+      return holder ? [{ projectId: p.id, path: path.join(worktree.root, holder.rel) }] : [];
+    });
   }
 
   /** そのワークツリーの中を本体のフォルダにしているプロジェクト（git の本体でなくても、消すとプロジェクトごと使えなくなる） */
   projectIn(worktree: GitWorktree): Project | undefined {
-    const root = realPathOrSelf(worktree.root);
-    return this.deps.store.projects.list().find((p) => isInside(root, realPathOrSelf(p.repo_path)));
+    return this.deps.store.projects.list().find((p) => innermostHolder([worktree.root], p.repo_path) !== null);
   }
 
   /** そのワークツリーを作業場所にしているチャット（usersOf の持ち主の全部。アーカイブしたものも） */
@@ -158,16 +155,10 @@ export class WorktreeRemover {
    * ワークツリーを消す（画面の API と AI の後始末で共通）。そこで作業中のチャットがあれば 409。フォルダと git の管理フォルダを Kickoff のゴミ箱の 1 件へ移して 3 日残す
    * （deleteBranch なら、取り込み済みでもブランチの先を控えの参照に入れる。フォルダがすでになければ git の記録だけを消す）。消えたら、そこで作業していたチャット
    * （同じリポジトリのほかのプロジェクトのものも）を本体に戻してお知らせを残し、ポートの範囲を空けて、消した知らせを流す（DB の接続の結び付き・PR の知らせ）。
-   * ここまでで返し、Docker の組・リモートのブランチ・本体の pull・外付けから写すのは後片付けとして裏で続ける（cleanupId）。消している途中・後片付けの途中なら 409
+   * ここまでで返し、Docker の組・リモートのブランチ・本体の pull・外付けから写すのは後片付けとして裏で続ける（cleanupId）。消している途中・後片付けの途中なら 409。
+   * 消えたあとの失敗は投げずに warning で返す
    */
   async remove(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
-    const result = await this.removeKeeping(project, folder, opts);
-    if (result.branchGone) throw result.branchGone;
-    return result;
-  }
-
-  /** remove と同じ。消えたあとの失敗を投げずに結果に入れる（消えたものとして数える呼ぶ側のため） */
-  async removeKeeping(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
     const release = this.deps.cleanups.claim(await this.keysOf(project, folder, opts.remote), { kind: "worktree", name: path.basename(folder) });
     // 消している間は PR の知らせを「片付け中」にする（どの画面・端末にも。消せたら知らせは changed で消え、消せなければ戻る）
     const removing = (on: boolean) => this.deps.events.removing({ project_id: project.id, path: folder, removing: on });
@@ -250,23 +241,25 @@ export class WorktreeRemover {
       // 戻せるのはブランチだけなので、件はワークツリーでなくブランチとして残す（外れていたものは名前がないので、番号とフォルダの名前で見分ける）
       const name = facts.branch ?? `${savedTip?.slice(0, 7)}（ワークツリー ${path.basename(target.root)}）`;
       trashId = savedTip ? await saveBranchItem(trashBin, project, { label: `ブランチ ${name}${loss ? `（${loss}）` : ""}`, byChatId: opts.byChatId, details: { branch: facts.branch, tip: savedTip } }) : null;
+      /** 記録がまだあるか（一覧を取れなければ null） */
+      const remains = () => listWorktrees(repo, { fresh: true }).then((all) => all.some((w) => w.path === folder), () => null);
       try {
         await this.deps.withRepoLock(repo, "user", async () => {
-          await dropWorktreeRecord(repo, target.root);
+          // 確かめている間に、ほか（git worktree prune など）が先に記録を外していたら、外せたものとして続ける
+          await dropWorktreeRecord(repo, target.root).catch(async (e: unknown) => {
+            if ((await remains()) !== false) throw e;
+          });
           forgetWorktrees(repo);
           if (deletesBranch && trashId && savedTip) await deleteSavedBranch(repo, facts.branch!, { trashId, tip: savedTip });
         });
       } catch (e) {
         if (e instanceof BranchGoneError) branchGone = e;
         else {
-          // 記録は消せてブランチだけ消せなかったなら、チャットは本体へ戻す。ブランチは残っているので控えは要らない。一覧も取れなければ、消えたか分からないので控えを残す
-          const gone = await listWorktrees(repo, { fresh: true }).then((all) => !all.some((w) => w.path === folder), () => null);
-          // 外れていたものの記録がもうない（ほかの git worktree prune など）なら、済んだものとして進める。控えまで消すと、コミットを指すものがなくなる
-          if (!gone || facts.branch !== null) {
-            if (gone) await clearChats();
-            if (gone !== null && trashId) await dropBranchItem(trashBin, repo, trashId);
-            throw e;
-          }
+          // 記録は外せてブランチだけ消せなかったなら、チャットは本体へ戻す。ブランチは残っているので控えは要らない。一覧も取れなければ、消えたか分からないので控えを残す
+          const left = await remains();
+          if (left === false) await clearChats();
+          if (left !== null && trashId) await dropBranchItem(trashBin, repo, trashId);
+          throw e;
         }
       }
     } else {
@@ -291,6 +284,6 @@ export class WorktreeRemover {
     const steps = cleanupSteps(this.deps, { composeNames: opts.downVolumes ? composeNames : [], removeRemote: remote && (() => this.deps.remoteBranches.remove(project, remote)), pullDir: opts.pullMain ? repo : null, copyTrashId });
     const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, keys: await this.keysOf(project, folder, remote), steps });
     const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: facts.folder === "present", docker, remote: remote && `${remote.target.remote}/${remote.target.branch}`, chats: moved.length, handover_failed: failedMoves.length };
-    return { worktrees, outcome, text: finishedText(outcome), cleanupId, failedMoves, branchGone };
+    return { worktrees, outcome, text: finishedText(outcome), cleanupId, failedMoves, warning: branchGone?.message ?? null };
   }
 }

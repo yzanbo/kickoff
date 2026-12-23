@@ -15,6 +15,8 @@ import type { WorktreePrWatch } from "./prWatch";
 
 /** 知らせに出す理由の長さの上限（プッシュは外のサーバーを通るので短く。1 行に） */
 const REASON_MAX = 120;
+/** 片付いたあとの注意の長さの上限（ブランチの戻し方の番号まで入るように、理由より長く） */
+const WARNING_MAX = 300;
 
 /** 片付けの結果（知らせの文を作る材料） */
 export interface PrCleanupOutcome {
@@ -26,17 +28,20 @@ export interface PrCleanupOutcome {
   openChatId: number | null;
   /** できなかったこと（空なら済んだ） */
   failures: string[];
+  /** 片付いたが、確かめてほしいこと（なければ null） */
+  warning: string | null;
 }
 
 /**
  * 片付けの結果の知らせ（純粋な関数）。プッシュの文は PR の番号・チャットの名前・済んだか失敗と理由の 1 行だけ（会話の中身は載せない）。
  * この Mac の通知にはプロジェクトの名前を添える
  */
-export function prCleanupNotice({ notice, projectName, chatTitle, openChatId, failures }: PrCleanupOutcome): Notice {
+export function prCleanupNotice({ notice, projectName, chatTitle, openChatId, failures, warning }: PrCleanupOutcome): Notice {
   const name = chatTitle ?? notice.branch;
   const title = `PR #${notice.pr.number}「${name}」の片付け`;
-  const reason = failures.join(" / ").replace(/\s+/g, " ").slice(0, REASON_MAX);
-  const result = failures.length === 0 ? "片付けました" : `できませんでした: ${reason}`;
+  const oneLine = (text: string, max: number) => text.replace(/\s+/g, " ").slice(0, max);
+  const note = warning === null ? "" : `。${oneLine(warning, WARNING_MAX)}`;
+  const result = `${failures.length === 0 ? "片付けました" : `できませんでした: ${oneLine(failures.join(" / "), REASON_MAX)}`}${note}`;
   const target: NoticeTarget = openChatId !== null ? { kind: "chat", project_id: notice.project_id, chat_id: openChatId } : { kind: "project", project_id: notice.project_id };
   return { kind: "pr_cleanup", target, title: `${failures.length === 0 ? "✓" : "✕"} ${title}`, body: `${projectName} ・ ${result}`, push: { title, body: result } };
 }
@@ -87,6 +92,7 @@ export class PrNoticeCleanup {
     const first = chats.find((c) => c.id === roots[0]) ?? null;
     const failures: string[] = [];
     let cleanupId: string | null = null;
+    let warning: string | null = null;
     if (body.worktree_action !== "keep") {
       try {
         const result = await worktrees.remove(project, notice.worktree, {
@@ -101,7 +107,7 @@ export class PrNoticeCleanup {
           byChatId: null,
           windowId: null,
         });
-        cleanupId = result.cleanupId;
+        ({ cleanupId, warning } = result);
       } catch (e) {
         // 消せなければチャットもそのまま（知らせは残るので、印から開き直して選び直せる）
         failures.push(errorMessage(e));
@@ -128,6 +134,7 @@ export class PrNoticeCleanup {
         chatTitle: first && chatName(first, "ui"),
         openChatId: kept && kept.archived_at === null ? kept.id : null,
         failures,
+        warning,
       }),
     );
   }

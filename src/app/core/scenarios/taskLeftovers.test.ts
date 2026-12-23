@@ -8,6 +8,7 @@ import type { BranchItem, ClosingItem, ClosingOutcome, ClosingPick, ClosingPlan,
 import { cleanupSubjectOf, cleanupSubjectText } from "@shared/worktrees/cleanup";
 import { setupLeftovers } from "@/app/core/testing/leftoverTasks";
 import { errorOf, until } from "@/app/core/testing/testServer";
+import { breakTrashCopyOf } from "@/app/core/testing/unsavedTip";
 import { chatOf, sendAndWait } from "@/features/chat/core/testing";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
 
@@ -147,6 +148,33 @@ test("ワークツリーをプロジェクトの本体として登録してい�
   assert.deepEqual([fs.existsSync(chat.wt), t.branches()], [true, ["feat/home", "main"]]);
 });
 
+test("本体として登録したワークツリーのプロジェクトのチャットが、別のワークツリーを使っていれば、使っているチャットに数え、消したら本体へ戻す", async () => {
+  const t = setupLeftovers();
+  const [home, used] = [await t.chatIn("feat/base"), await t.chatIn("feat/used")];
+  const task = await t.task(1, [used], ["feat/used"]);
+  await t.leave(used.id);
+  assert.deepEqual(worktreeOf(await task.plan()).users, []);
+  const other = t.store.projects.create({ name: "ワークツリーが本体", repo_path: home.wt, provider: "claude" });
+  const chatId = await sendAndWait(t, { projectId: other.id, text: "別の所で", body: { worktree_path: used.wt } });
+  assert.deepEqual(worktreeOf(await task.plan()).users, [chatId]);
+  assert.equal((await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: used.wt, force: true, delete_branch: false } })).status, 200);
+  assert.equal((await chatOf(t, chatId)).worktree_path, null);
+});
+
+test("フォルダのない記録を外す直前に、ほかが先に外していても続ける（ブランチは、頼んだときだけ消す）", async () => {
+  for (const deleteBranch of [false, true]) {
+    const t = setupLeftovers();
+    const chat = await t.chatIn("feat/pruned");
+    const task = await t.task(1, [chat], ["feat/pruned"]);
+    fs.rmSync(chat.wt, { recursive: true });
+    const pick = pickOf(worktreeOf(await task.plan()), deleteBranch);
+    t.assembled.apis.worktrees.onBeforeRemove(async () => void t.git("worktree", "prune", "--expire", "now"));
+    assert.equal((await task.close([pick])).kind, "finished");
+    assert.deepEqual(t.branches(), deleteBranch ? ["main"] : ["feat/pruned", "main"]);
+    assert.equal((await chatOf(t, chat.id)).worktree_path, null);
+  }
+});
+
 test("確かめてから消すまでの間に、ブランチが切り替わった・先が動いたものは消さず、ほかは続ける", async () => {
   const t = setupLeftovers();
   const names = ["feat/first", "feat/switched", "feat/moved"];
@@ -178,11 +206,7 @@ test("消えたあとでゴミ箱の控えを合わせられなければ、消�
   await t.leave(chats[1]!.id);
   t.git("worktree", "remove", "--force", chats[1]!.wt);
   const picks = (await task.plan()).items.map((i) => pickOf(i));
-  // 控えに入れた直後に、そのブランチの先が進み、控えももう書けなくなる
-  const next = t.git("commit-tree", "main^{tree}", "-p", "main", "-m", "直前に足した").trim();
-  const hook = ["#!/bin/sh", '[ "$1" = committed ] || exit 0', "while read -r old new ref; do", '  case "$ref" in refs/kickoff/trash/*) ;; *) continue ;; esac', "  for b in feat/folder feat/alone; do", `    [ "$(git rev-parse -q --verify "refs/heads/$b")" = "$new" ] && git update-ref "refs/heads/$b" ${next} && : > "${t.repo}/.git/$ref.lock"`, "  done", "done", "exit 0"];
-  fs.mkdirSync(path.join(t.repo, ".git/hooks"), { recursive: true });
-  fs.writeFileSync(path.join(t.repo, ".git/hooks/reference-transaction"), hook.join("\n"), { mode: 0o755 });
+  const next = breakTrashCopyOf(t.repo, ["feat/folder", "feat/alone"]);
   const outcome = await task.close(picks);
   if (outcome.kind !== "partial") throw new Error(JSON.stringify(outcome));
   assert.deepEqual(outcome.result.removed.map((r) => [r.kind, r.name]), [["worktree", "feat/folder"], ["branch", "feat/alone"]]);

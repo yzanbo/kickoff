@@ -8,6 +8,7 @@ import type { ProjectGitHub, WorktreePrNotice } from "@shared/git/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
 import type { BusEvent } from "@shared/foundation/contract";
 import { setup, until } from "@/app/core/testing/testServer";
+import { breakTrashCopyOf } from "@/app/core/testing/unsavedTip";
 import { gitRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 
@@ -146,6 +147,23 @@ test("スマホで選んだ片付け: 消せなければチャットはそのま
   assert.equal((await api("GET /api/chats/:chatId", { params: { chatId: chat.id } })).body.chat.archived_at, null);
   assert.equal(prWatch.list().length, 1);
   assert.equal(prWatch.list()[0].cleaning, false);
+});
+
+test("スマホで選んだ片付け: 消えたあとで控えを合わせられなくても、チャットのアーカイブまで続け、戻し方を添えて知らせる", async () => {
+  const { api, project, prFake, prWatch, notifyFake } = setup({ features: ["worktrees", "github", "notifications"] });
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const worktrees = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/w" } })).body;
+  const folder = worktrees.find((w) => w.branch === "feat/w")!.path;
+  const chat = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "hi", worktree_path: folder } })).body;
+  await until(async () => (await api("GET /api/chats/:chatId", { params: { chatId: chat.id } })).body.chat.status === "completed");
+  prFake.prs = [merged(24, "feat/w", "CLOSED")];
+  await prWatch.checkAll();
+  const next = breakTrashCopyOf(project.repo_path, ["feat/w"]);
+  assert.equal((await api("POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup", { params: { projectId: project.id, prNumber: 24 }, body: CLEANUP })).status, 202);
+  await until(() => notifyFake.notified.some((n) => n.kind === "pr_cleanup"));
+  const { body } = notifyFake.notified.find((n) => n.kind === "pr_cleanup")!.push;
+  assert.ok(body.startsWith("片付けました。") && body.includes(`git branch feat/w ${next}`), body);
+  assert.notEqual((await api("GET /api/chats/:chatId", { params: { chatId: chat.id } })).body.chat.archived_at, null);
 });
 
 test("スマホで選んだ片付け: ディスクが外れているかもしれなければ、片付けずに理由を知らせる", async () => {

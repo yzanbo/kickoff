@@ -99,8 +99,8 @@ export function createWorktreeRemoval(d: {
       terminals: d.terminals()?.in(worktree.root, null) ?? [],
     }),
     remove: async (project, worktree, opts) => {
-      const { failedMoves, branchGone } = await d.remover.removeKeeping(project, worktree.path, { ...opts, pullMain: false, byChatId: null });
-      return { failedMoves, warning: branchGone?.message ?? null };
+      const { failedMoves, warning } = await d.remover.remove(project, worktree.path, { ...opts, pullMain: false, byChatId: null });
+      return { failedMoves, warning };
     },
     removeBranch: async (project, branch, { seenTip, windowId }) => {
       const gone = await removeBranch(d.branches, project, branch, seenTip, null).then(() => null, (e: unknown) => {

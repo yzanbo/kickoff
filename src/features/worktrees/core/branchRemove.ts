@@ -24,8 +24,10 @@ export class BranchGoneError extends Invalid {
     reason: string,
   ) {
     super(
-      `ブランチ「${branch}」は消えましたが、ゴミ箱の控えを合わせられませんでした（${reason}）。` +
-        (sha ? `消えた先のコミットは ${sha} です（git branch ${branch} ${sha} で戻せます）` : "ゴミ箱から戻すと、片付け始めたときのコミットに戻ります"),
+      // 知らせによっては長い文の後ろを切るので、戻し方を理由より先に書く
+      `ブランチ「${branch}」は消えましたが、ゴミ箱の控えを合わせられませんでした。` +
+        (sha ? `消えた先のコミットは ${sha} です（git branch ${branch} ${sha} で戻せます）。` : "ゴミ箱から戻すと、片付け始めたときのコミットに戻ります。") +
+        `理由: ${reason}`,
     );
   }
 }

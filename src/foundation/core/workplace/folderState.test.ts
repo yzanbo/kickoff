@@ -69,6 +69,18 @@ test.skipIf(!ignoresCase)("folderStateOf: 親フォルダの大文字・小文�
   await assert.rejects(dropWorktreeRecord(repo, root), /フォルダがあります/);
 });
 
+test("dropWorktreeRecord: 別のワークツリーへのリンクに替わった記録があっても、頼んだ場所の記録だけを外す", async () => {
+  const { dir, rootOf, branchesLeft } = await withWorktrees("a", "b");
+  const [a, b] = [rootOf("a"), rootOf("b")];
+  // a の場所が b へのリンクになった（実体で比べると、a と b の記録がどちらも b に見える）
+  fs.rmSync(a, { recursive: true });
+  fs.symlinkSync(b, a);
+  assert.equal(await folderStateOf(dir, b), "present");
+  assert.equal(await folderStateOf(dir, a), "replaced");
+  await dropWorktreeRecord(dir, a);
+  assert.deepEqual(await branchesLeft(), ["b"]);
+});
+
 test("folderStateOf: 読めないだけなら「ない」「別のもの」とせずに投げる（画面に出す様子は「ある」）", async () => {
   const { dir, rootOf, branchesLeft } = await withWorktrees("a");
   const root = rootOf("a");

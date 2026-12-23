@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { onTestFinished, test, vi } from "vitest";
-import { expandHome, isInside, isInsideAnyLoose, realPathLoose, relativeApiPath, toApiPath } from "./paths";
+import { expandHome, innermostHolder, isInside, isInsideAnyLoose, realPathLoose, relativeApiPath, toApiPath } from "./paths";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
 test("isInside: 中（自身を含む）か外か。'..' で始まる名前のフォルダは外と見なさない", () => {
@@ -62,6 +62,29 @@ test("toApiPath: OS の区切りを「/」にする（macOS の「/」はその�
   assert.equal(toApiPath("a\\b.md", "/"), "a\\b.md");
   assert.equal(toApiPath("src\\a b\\c.ts", "\\"), "src/a b/c.ts");
   assert.equal(relativeApiPath("/r", "/r/x/y.md"), "x/y.md");
+});
+
+test("innermostHolder: 入っているフォルダのうち、いちばん内側のものと、そこからの相対パス。消えたフォルダは綴りで比べる", () => {
+  const base = tempDir({ real: true });
+  const [repo, inner, gone] = [path.join(base, "repo"), path.join(base, "repo", "wt"), path.join(base, "gone")];
+  fs.mkdirSync(path.join(inner, "app"), { recursive: true });
+  const link = path.join(base, "link");
+  fs.symlinkSync(inner, link);
+  assert.deepEqual(innermostHolder([repo, inner], path.join(inner, "app")), { dir: inner, rel: "app" });
+  assert.deepEqual(innermostHolder([repo, inner], path.join(link, "app")), { dir: inner, rel: "app" });
+  assert.deepEqual(innermostHolder([repo], repo), { dir: repo, rel: "" });
+  assert.equal(innermostHolder([inner], repo), null);
+  assert.deepEqual(innermostHolder([repo, gone], path.join(gone, "app")), { dir: gone, rel: "app" });
+});
+
+/** 大文字・小文字を区別しないディスクか（区別するディスクでは、綴りの違うパスは別のもの） */
+const ignoresCase = fs.existsSync(os.tmpdir().toUpperCase());
+
+test.skipIf(!ignoresCase)("innermostHolder: 大文字・小文字だけが違う綴りも、同じフォルダとして比べる", () => {
+  const base = tempDir({ real: true });
+  const dir = path.join(base, "Site", "wt");
+  fs.mkdirSync(path.join(dir, "app"), { recursive: true });
+  assert.deepEqual(innermostHolder([dir], path.join(base, "site", "WT", "app")), { dir, rel: "app" });
 });
 
 test("isInsideAnyLoose: どれかのフォルダの中か（そのものも）を、字面とリンクを解いた実体の両方で比べる", () => {

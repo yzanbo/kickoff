@@ -85,9 +85,9 @@ export class AiWorktreeFinish {
 
   /** 消して、結果の文（GitHub 側をどうしたかも）を返す */
   private async removeWithRemote(project: Project, folder: string, chatId: number, { request, answer }: Awaited<ReturnType<AiWorktreeFinish["askRemote"]>>): Promise<string> {
-    const { text, outcome } = await this.deps.remover.remove(project, folder, { ...AI_FINISH, remote: request, byChatId: chatId });
+    const { text, outcome, warning } = await this.deps.remover.remove(project, folder, { ...AI_FINISH, remote: request, byChatId: chatId });
     const remote = remoteAnswerText(request && outcome.remote === null ? { kind: "branch_changed" } : answer);
-    return remote === null ? text : `${text}\n${remote}`;
+    return [text, warning, remote].filter((line) => line !== null).join("\n");
   }
 
   /**

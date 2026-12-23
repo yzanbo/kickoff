@@ -36,15 +36,18 @@ async function adminDirFor(repo: string, root: string): Promise<string | null> {
   const link = path.join(root, ".git");
   const want = realPathLoose(link);
   const wantEntry = await statOf(link);
+  let same: string | null = null;
   for (const name of (await unlessAbsent(fs.readdir(parent))) ?? []) {
     const admin = path.join(parent, name);
     // ほかのワークツリーのものを読めなくても、探しているものとは違うだけなので止めない
     const gitdir = (await fs.readFile(path.join(admin, "gitdir"), "utf8").catch(() => "")).trim();
     if (!gitdir) continue;
     const target = path.resolve(admin, gitdir);
-    if (realPathLoose(target) === want || sameEntry(await fs.stat(target).catch(() => null), wantEntry)) return admin;
+    // 書いてあるとおりの場所のものを先に選ぶ（別のワークツリーへのリンクになった記録も、実体では同じに見える）
+    if (target === path.resolve(link)) return admin;
+    if (realPathLoose(target) === want || sameEntry(await fs.stat(target).catch(() => null), wantEntry)) same ??= admin;
   }
-  return null;
+  return same;
 }
 
 /** フォルダの .git のファイルが、その管理フォルダを指しているか（本体・別のリポジトリの .git はフォルダなので読めず、違うと分かる） */

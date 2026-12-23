@@ -7,6 +7,7 @@ import path from "node:path";
 import { onTestFinished, test } from "vitest";
 import { TRASH_KEEP_MS } from "@shared/trash/types";
 import { errorOf, setup, until } from "@/app/core/testing/testServer";
+import { breakTrashCopyOf } from "@/app/core/testing/unsavedTip";
 import { bareRemote, gitIn, gitRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
 import { chatOf, eventsOf, isBusy, liveOf, noticesOf, sendAndWait } from "@/features/chat/core/testing";
 
@@ -112,6 +113,20 @@ test("AI の後始末（本体のチャットから）: ローカルで取り込
   assert.equal(fs.existsSync(wt), false);
   assert.equal(execFileSync("git", ["branch", "--list", "feat/m"], { cwd: repo }).toString().trim(), "");
   assert.deepEqual(store.trash.list(project.id).map((item) => item.label), ["ワークツリー feat/m"]);
+});
+
+test("AI の後始末: 消えたあとで控えを合わせられなくても、できなかったとは書かず、ブランチの戻し方を添える", async () => {
+  const ctx = setup();
+  const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { chatId, wt } = await worktreeChat(ctx, "feat/gone");
+  gitIn(wt)("commit", "-q", "--allow-empty", "-m", "1");
+  git("merge", "-q", "feat/gone");
+  const main = await mainChat(ctx);
+  const next = breakTrashCopyOf(repo, ["feat/gone"]);
+  const text = await ctx.worktreeFinisher.finishFromChat(main, "feat/gone");
+  assert.match(text, /ワークツリー（ブランチ feat\/gone）を片付けました。/);
+  assert.ok(text.includes(`git branch feat/gone ${next}`), text);
+  assert.deepEqual([fs.existsSync(wt), (await chatOf(ctx, chatId)).worktree_path], [false, null]);
 });
 
 test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら取り込み済みとし、リモートのブランチも消す。取り込んでいなければゴミ箱に入れたことをはっきり書く", async () => {

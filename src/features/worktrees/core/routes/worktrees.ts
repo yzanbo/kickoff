@@ -62,7 +62,7 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
         window_id: z.string().min(1).max(100).nullable().default(null),
       }),
       run: async ({ projectId: project, body }) => {
-        const { worktrees, cleanupId } = await remover.remove(project, body.path, {
+        const { worktrees, cleanupId, warning } = await remover.remove(project, body.path, {
           force: body.force,
           deleteBranch: body.delete_branch,
           downVolumes: body.down_volumes,
@@ -73,7 +73,7 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
           byChatId: null,
           windowId: body.window_id,
         });
-        return { worktrees: service.present(project.id, worktrees), cleanup_id: cleanupId };
+        return { worktrees: service.present(project.id, worktrees), cleanup_id: cleanupId, warning };
       },
     },
   });
