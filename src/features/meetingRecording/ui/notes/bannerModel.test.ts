@@ -67,8 +67,17 @@ test("分けられなかった: 音声が残っていれば分け直しを目立
   const lost = banner({ state: "no_speakers", error: "音声を置けませんでした: 空きがありません" }).main;
   assert.ok(lost.kind === "no_speakers");
   assert.deepEqual([lost.sub, lost.reason, kinds(lost.actions)], ["音声を置けませんでした: 空きがありません", null, ["summarize", "dismiss"]]);
+  assert.deepEqual(placed(banner({ state: "no_speakers", untranscribed: 1 }), "retranscribe"), [], "音声がなければ起こし直せない");
   const failed = banner({ state: "failed", error: "この録音の続きを扱えませんでした（音声は残しました）", stop_reason: "error" });
   assert.deepEqual([failed.main.kind, failed.main.kind === "failed" && failed.main.title, failed.alerts], ["failed", "この録音の続きを扱えませんでした（音声は残しました）", []]);
+});
+
+test("分け直せなかった: 前に分けた話者がいれば、残っていることを書いて「話者の名前」も出す。見終えたあとも人数を出す", () => {
+  const { main } = banner({ state: "no_speakers", audio_files: audio, speakers, error: "モデルを落とせません" });
+  assert.ok(main.kind === "no_speakers");
+  assert.deepEqual([main.title, main.sub, kinds(main.actions), strong(main)], ["話者を分け直せませんでした", "前に分けた話者と名前は残っています。まとめも作れます", ["name", "rediarize", "summarize", "dismiss"], ["rediarize"]]);
+  const seen = banner({ state: "no_speakers", audio_files: audio, speakers, result_seen: true }).main;
+  assert.deepEqual([seen.kind === "settled" && seen.title, kinds(seen.actions)], ["会議の録音・話者 2 人", ["name", "rediarize", "summarize"]]);
 });
 
 test("録音中の黄色の行: 問い・Mac の音・ディスクはいつも出し、マイクの切り替えは小さな文で新しい 2 つだけ", () => {

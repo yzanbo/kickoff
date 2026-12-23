@@ -139,11 +139,13 @@ function analyzingContent(r: MeetingRecordingSummary, stage: AnalyzingStage, inp
   };
 }
 
-/** 話者を分けられなかったとき（音声を置けなかったなら「残っています」と書かず、その理由を出す） */
+/** 話者を分けられなかったとき（音声を置けなかったなら「残っています」と書かず、その理由を出す。分け直しの失敗なら、前の話者と名前は消えていない） */
 function noSpeakersContent(r: MeetingRecordingSummary, canAsk: boolean, stopped: string | null): MainContent {
   const title = "話者を分けられませんでした";
   if (!audioKept(r)) return { kind: "no_speakers", title, sub: r.error ?? "音声を残せませんでした", reason: null, stopped };
-  return { kind: "no_speakers", title, sub: `文字起こしと音声は残っています${canAsk ? "。まとめも作れます" : ""}`, reason: r.error, stopped };
+  const again = speakerCount(r) > 0;
+  const kept = again ? "前に分けた話者と名前は残っています" : "文字起こしと音声は残っています";
+  return { kind: "no_speakers", title: again ? "話者を分け直せませんでした" : title, sub: `${kept}${canAsk ? "。まとめも作れます" : ""}`, reason: r.error, stopped };
 }
 
 function contentOf(r: MeetingRecordingSummary, input: BannerInput, stopped: string | null): MainContent {
@@ -159,7 +161,7 @@ function contentOf(r: MeetingRecordingSummary, input: BannerInput, stopped: stri
     case "failed":
       return { kind: "failed", title: r.error ?? "この録音の続きを扱えませんでした（音声は残しました）", stopped };
     case "no_speakers":
-      return r.result_seen ? settled("会議の録音・話者なし") : noSpeakersContent(r, input.canAsk, stopped);
+      return r.result_seen ? settled(speakers > 0 ? `会議の録音・話者 ${speakers} 人` : "会議の録音・話者なし") : noSpeakersContent(r, input.canAsk, stopped);
     case "done":
       if (speakers === 0) return settled("会議の録音");
       if (r.result_seen) return settled(`会議の録音・話者 ${speakers} 人`);
@@ -192,9 +194,10 @@ export function bannerOf(r: MeetingRecordingSummary, input: BannerInput): Banner
 
   const actions = [
     ...(content.kind === "recording" ? [action("stop", STOP_LABEL, true)] : []),
-    ...(r.state === "done" && speakerCount(r) > 0 ? [action("name", "話者の名前", content.kind === "ready")] : []),
+    ...(finished && speakerCount(r) > 0 ? [action("name", "話者の名前", content.kind === "ready")] : []),
     ...(r.state === "no_speakers" && kept ? [action("rediarize", "話者を分け直す", content.kind === "no_speakers")] : []),
-    ...(finished && r.untranscribed > 0 ? [action("retranscribe", `起こし直す（${r.untranscribed} か所）`)] : []),
+    // 起こし直しは、まとめた音声から切り出して行う
+    ...(finished && kept && r.untranscribed > 0 ? [action("retranscribe", `起こし直す（${r.untranscribed} か所）`)] : []),
     ...(showStopped ? [] : resume),
     ...(settled && showStopped ? [] : summarize),
     ...(content.kind === "ready" || content.kind === "no_speakers" ? [dismiss] : []),

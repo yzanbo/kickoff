@@ -198,6 +198,8 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
         },
         retranscribe: (row) => {
           if (row.state !== "done" && row.state !== "no_speakers") throw new Conflict("録音中か、話者の分析の途中です");
+          // 音声をノートの隣に置けなかった録音は、切り出す元がない
+          if (row.audio_files[0]?.duration_ms == null) throw new Conflict("この録音の音声が残っていないので、起こし直せません");
           if (untranscribedOf(store.ops.metas(row.id)).length === 0) throw new Conflict("起こし直す所がありません");
           void afterStop.retranscribe(row).catch((e: unknown) => k.log.warn(`会議の録音 ${row.id} を起こし直せませんでした`, e));
           return summarize(store.get(row.id) ?? row);

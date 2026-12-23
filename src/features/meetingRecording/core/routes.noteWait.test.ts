@@ -6,7 +6,7 @@ import { test } from "vitest";
 import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import { eventsOf, liveOf } from "@/features/chat/core/testing";
 import { setup, until } from "@/app/core/testing/testServer";
-import { getRecording, startRecording, type Setup } from "@/features/meetingRecording/testing/recordingSteps";
+import { emitSegment, getRecording, startRecording, type Setup } from "@/features/meetingRecording/testing/recordingSteps";
 import { testRecorderState } from "./testing";
 
 const noteChat = async (s: Setup, notePath: string, text: string, projectId = s.project.id) => {
@@ -72,6 +72,8 @@ test("音声をまとめている間も待ち、音声を置けなくても始�
   let finish = () => {};
   s.meetingRecordingFake.mergeUntil = new Promise((resolve) => (finish = resolve));
   const at = await startRecording(s);
+  emitSegment(s, at, 1, false);
+  await until(async () => (await getRecording(s, at.recording.id)).untranscribed === 1);
   // まとめずに止まり、まとめた音声のファイルもできない
   s.meetingRecordingFake.emit({ type: "stopped", state: testRecorderState({ id: at.id, dir: at.dir, state: "stopped", stop_reason: "sleep", elapsed_ms: 30_000 }) });
   await until(() => s.meetingRecordingFake.merged.length === 1);
@@ -82,6 +84,9 @@ test("音声をまとめている間も待ち、音声を置けなくても始�
   const failed = await getRecording(s, at.recording.id);
   assert.equal(failed.state, "no_speakers");
   assert.match(failed.error ?? "", /^音声を置けませんでした/);
+  // 起こせなかった所があっても、切り出す音声がないので起こし直せない
+  const again = await s.api("POST /api/meeting-recordings/:recordingId/retranscribe", { params: { recordingId: at.recording.id } });
+  assert.deepEqual([again.status, again.body], [409, { error: "この録音の音声が残っていないので、起こし直せません" }]);
 });
 
 test("共通のノートの録音でも、分析が済むまで待つ", async () => {
