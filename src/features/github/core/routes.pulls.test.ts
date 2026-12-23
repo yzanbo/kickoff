@@ -37,15 +37,25 @@ test("ブランチの PR: origin がなければ null、あれば gh pr view の
   assert.deepEqual(calls(), ["pr view main --repo o/r --json number,url,title,state,isDraft"]);
 });
 
-test("ブランチの PR: リモートが 2 つ以上で origin がなくても、追いかけ先があれば読む", async () => {
-  ghWithPr();
-  const { api, project, git, bare } = prSetup();
+test("ブランチの PR: リモートが 2 つ以上で origin がなくても、同じ名前を追いかけていれば、そのリモートの持ち主のブランチとして読む・作る。名前がずれていれば作らない", async () => {
+  const calls = ghWithPr();
+  const { api, call, base, project, git, bare } = prSetup();
   git("remote", "rename", "origin", "hub");
-  git("remote", "add", "fork", bare);
+  git("remote", "add", "fork", "https://github.com/me/r.git");
+  git("config", "remote.fork.pushurl", bare);
+  await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { github_remote: "hub" } });
   const pr = async () => (await api("GET /api/projects/:projectId/git/pr", { params: { projectId: project.id } })).body;
+  git("switch", "-q", "-c", "feat");
   assert.equal(await pr(), null);
-  git("push", "-q", "-u", "fork", "main");
+  git("push", "-q", "-u", "fork", "feat:develop");
+  assert.equal(await pr(), null);
+  assert.equal((await call("POST", base, {})).status, 400);
+  assert.deepEqual(calls(), []);
+  git("push", "-q", "-u", "fork", "feat");
   assert.equal((await pr())?.number, 7);
+  assert.equal((await call("POST", base, {})).status, 201);
+  const view = "pr view me:feat --repo o/r --json number,url,title,state,isDraft";
+  assert.deepEqual(calls(), [view, "pr create --repo o/r --fill --head me:feat", view]);
 });
 
 test("PR を作る: branch を渡すとそのブランチをプッシュしてから gh pr create、結び付いた issue があれば Closes を足す", async () => {

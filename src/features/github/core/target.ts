@@ -1,7 +1,9 @@
 // プロジェクトの連携先の GitHub のリポジトリ（git の remote から決める。fork なら元のリポジトリ（upstream）を先に選ぶ）
 import { GITHUB_HOSTS, isGitHubHost, parseRemoteUrl } from "@shared/foundation/codeHost";
+import { headRemoteOf } from "@shared/foundation/tracking";
 import type { GitHubRemote } from "@shared/git/types";
 import { git } from "@/foundation/core/workplace/git";
+import { listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
 
 /**
  * remote の URL から GitHub のホストと「持ち主/名前」を読む（hosts にないホストなら null。https・ssh://・git@ の形。純粋な関数）。
@@ -51,7 +53,7 @@ export async function readGitHubRemotes(repo: string): Promise<{ remotes: GitHub
   return { remotes, ghDefault: base ? base[1] : null };
 }
 
-/** gh に渡す連携先（host = GitHub のホスト。repo = 「持ち主/名前」。headOwner = 手元のブランチをプッシュする先（origin）の持ち主。fork からの PR の head に使う） */
+/** gh に渡す連携先（host = GitHub のホスト。repo = 「持ち主/名前」。headOwner = 手元のブランチを置くリモートの持ち主。fork からの PR の head に使う） */
 export interface GitHubTarget {
   host: string;
   repo: string;
@@ -60,7 +62,7 @@ export interface GitHubTarget {
 
 /**
  * 連携先を決める（chosen = プロジェクトで選んだ remote の名前。null・もうない remote なら自動）。GitHub の remote がなければ null。
- * 手元のブランチは origin にプッシュするので、head の持ち主は origin（なければ連携先）の持ち主
+ * head の持ち主は、ブランチが決まっていないときの見込み（ふつうは origin にプッシュするので、その持ち主。なければ連携先の持ち主）。ブランチが決まっていれば resolveBranchTarget を使う
  */
 export function pickGitHubTarget(remotes: GitHubRemote[], ghDefault: string | null, chosen: string | null): GitHubTarget | null {
   const target = remotes.find((r) => r.name === chosen) ?? autoGitHubRemote(remotes, ghDefault);
@@ -76,4 +78,24 @@ export const ownerOf = (repo: string) => repo.split("/")[0];
 export async function resolveGitHubTarget(repo: string, chosen: string | null): Promise<GitHubTarget | null> {
   const { remotes, ghDefault } = await readGitHubRemotes(repo);
   return pickGitHubTarget(remotes, ghDefault, chosen);
+}
+
+/** 手元のブランチごとの、PR の head の持ち主（同じ名前のブランチを置くリモートの持ち主。GitHub のリモートと分からないものは入れない） */
+export async function readHeadOwners(repo: string, branches: readonly string[]): Promise<Map<string, string>> {
+  const [{ remotes }, names] = await Promise.all([readGitHubRemotes(repo), listRemotes(repo)]);
+  const owners = new Map<string, string>();
+  for (const branch of branches) {
+    const name = headRemoteOf(branch, await trackingOf(repo, branch), names);
+    const remote = remotes.find((r) => r.name === name);
+    if (remote) owners.set(branch, ownerOf(remote.repo));
+  }
+  return owners;
+}
+
+/** 手元のブランチの PR を見る・作るときの連携先（head の持ち主を、そのブランチを置くリモートで決める。読めなければ連携先だけで決めたもの） */
+export async function resolveBranchTarget(repo: string, chosen: string | null, branch: string): Promise<GitHubTarget | null> {
+  const target = await resolveGitHubTarget(repo, chosen);
+  if (!target) return null;
+  const owners = await readHeadOwners(repo, [branch]).catch(() => null);
+  return { ...target, headOwner: owners?.get(branch) ?? target.headOwner };
 }

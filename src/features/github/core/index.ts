@@ -18,7 +18,7 @@ import { ghApi } from "./ghApi";
 import { createRemoteBranchCheck } from "./remoteBranchCheck";
 import { lookupGitHubItems } from "./itemLookup";
 import { githubEnvForGit, listGitHubAccounts } from "./gh";
-import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
+import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveBranchTarget, resolveGitHubTarget } from "./target";
 import { WorktreePrWatch } from "./prWatch";
 import { PrNoticeCleanup } from "./prCleanup";
 import { GitHubService } from "./service";
@@ -52,7 +52,7 @@ export interface GitHubEnv {
 
 /** ブランチのマージ済みの PR を gh に聞く（GitHub の remote がない・聞けなければ null） */
 async function askMergedPr(project: Project, branch: string): Promise<MergedPullRequest | null> {
-  const target = await resolveGitHubTarget(project.repo_path, project.github_remote).catch(() => null);
+  const target = await resolveBranchTarget(project.repo_path, project.github_remote, branch).catch(() => null);
   return target ? mergedPullRequestOf(project.repo_path, target, branch).catch(() => null) : null;
 }
 

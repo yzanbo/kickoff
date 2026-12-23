@@ -44,6 +44,7 @@ const status = (parts: Partial<Extract<GitStatus, { repo: true }>>): GitStatus =
   branch: "main",
   upstream: null,
   publish_remote: null,
+  head_remote: null,
   ahead: 0,
   behind: 0,
   staged: [],

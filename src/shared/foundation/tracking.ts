@@ -15,5 +15,11 @@ export interface Tracking {
  */
 export const publishRemoteOf = (remotes: readonly string[]): string | null => (remotes.includes("origin") ? "origin" : remotes.length === 1 ? remotes[0] : null);
 
+/**
+ * 手元のブランチと同じ名前のブランチを置くリモート（PR はそこから出す）。同じ名前を追いかけていればそのリモート（リモートから消えたあとも、出した PR を探すのに使う）、
+ * 追いかけていない・名前がずれていれば公開するリモート。決められなければ null
+ */
+export const headRemoteOf = (branch: string, tracking: Tracking | null, remotes: readonly string[]): string | null => (tracking?.branch === branch ? tracking.remote : publishRemoteOf(remotes));
+
 /** 「origin/main」の形の名前 */
 export const trackingName = (tracking: Pick<Tracking, "remote" | "branch">): string => `${tracking.remote}/${tracking.branch}`;

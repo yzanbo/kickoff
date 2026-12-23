@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { GitOperation, GitStatus } from "@shared/git/types";
-import { publishRemoteOf, trackingName } from "@shared/foundation/tracking";
+import { headRemoteOf, publishRemoteOf, trackingName } from "@shared/foundation/tracking";
 import { git } from "@/foundation/core/workplace/git";
 import { gitPrefix, listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
 import { statusIn } from "@/foundation/core/workplace/status";
@@ -35,5 +35,6 @@ export async function gitStatus(repo: string): Promise<GitStatus> {
   // 見出しの名前は、リモートから消えた追いかけ先でも入り、手元のブランチを追いかけているときと見分けられない。プッシュ（pushTo）と同じ読み方にそろえる
   const tracking = status.branch && status.upstream ? await trackingOf(repo, status.branch) : null;
   const upstream = tracking && !tracking.gone ? trackingName(tracking) : null;
-  return { repo: true, ...status, upstream, publish_remote: publishRemoteOf(remotes), operation };
+  const headRemote = status.branch ? headRemoteOf(status.branch, tracking, remotes) : null;
+  return { repo: true, ...status, upstream, publish_remote: publishRemoteOf(remotes), head_remote: headRemote, operation };
 }

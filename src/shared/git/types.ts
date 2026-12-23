@@ -24,6 +24,8 @@ export type GitStatus =
       upstream: string | null;
       /** 同じ名前のブランチを公開するリモート（origin か、1 つだけのリモート。決められなければ null） */
       publish_remote: string | null;
+      /** 同じ名前のブランチを置くリモート（PR を出す所。決められない・ブランチから外れているなら null） */
+      head_remote: string | null;
       ahead: number;
       behind: number;
       /** ステージされている変更 */

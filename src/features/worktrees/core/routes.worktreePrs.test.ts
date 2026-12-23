@@ -207,7 +207,8 @@ test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウ�
 
   // 見張り: マージ済みの PR を知らせたあと、オフにすると消え、聞き直さない
   await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/z" } });
-  prFake.prs = [merged(3, "feat/z")];
+  // 手元のブランチは origin（me の fork）に置くので、PR の元の持ち主も me
+  prFake.prs = [{ ...merged(3, "feat/z"), head_owner: "me" }];
   await prWatch.checkAll();
   assert.equal(prWatch.list().length, 1);
   assert.equal(((await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { pr_watch: false } })).body).pr_watch, false);
