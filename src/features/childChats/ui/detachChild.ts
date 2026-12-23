@@ -7,11 +7,15 @@ import { knownChat, chatTitle, ancestorsOf, eachChat, type BeforeChange } from "
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { closeTabsWhere } from "@/features/panel/ui";
 
-/** 外す先（parentId: null = 親のないチャット（groupId のグループへ。groupName は確かめの文に出す並べる先の名前。グループ名・「No Chat Group」）/ 先祖の ID = その子に上げる） */
+/**
+ * 外す先（parentId: null = 親のないチャット（groupId のグループへ。groupName は確かめの文に出す並べる先の名前。グループ名・「No Chat Group」）/ 先祖の ID = その子に上げる）。
+ * restore は、アーカイブ済みなら一緒に戻す（戻さないと、並べる先の一覧に出ない）
+ */
 export interface DetachTo {
   parentId: number | null;
   groupId?: number | null;
   groupName?: string;
+  restore?: boolean;
 }
 
 /** 上げられる先（自分の先祖のうち、いまの親を除いたもの。根 → 親の親の順。読み込んだ一覧でたどれたところまで） */
@@ -22,6 +26,13 @@ export function raiseTargets(chat: Chat): Chat[] {
 /** 作業中なら外せない理由（その下の孫などが作業中でも、外すのはこのチャットだけなので断らない） */
 export const detachBlockReason = (chat: Pick<Chat, "status">): string | null =>
   chat.status === "running" ? "作業中の子チャットは親から外せません。終わってから（または中断してから）行ってください" : null;
+
+/** 外したあとに置く所（確かめの文の初め。アーカイブ済みのまま外すものは、ふだんの一覧には並ばない） */
+function placeNote(chat: Chat, { parentId, groupName, restore }: DetachTo): string {
+  if (parentId !== null) return `「${chatTitle(knownChat(parentId)?.title ?? "")}」の子チャットにします。`;
+  if (chat.archived_at && !restore) return `親のないチャットに${groupName ? `して、「${groupName}」へ移し` : "し"}ます（アーカイブ済みのままです）。`;
+  return `${chat.archived_at ? "アーカイブから戻し、" : ""}親のないチャットにして、サイドバーの${groupName ? `「${groupName}」` : "一覧"}に並べます。`;
+}
 
 /**
  * 確かめてから子チャットを親から外す（作業中なら理由を知らせて外さない）。外したら、親のないチャットにしたときは右の欄のそのタブを閉じ、
@@ -36,14 +47,9 @@ export async function detachChild(chat: Chat, to: DetachTo, before?: BeforeChang
   }
   const parent = chat.parent_chat_id === null ? undefined : knownChat(chat.parent_chat_id);
   const parentName = parent ? `「${chatTitle(parent.title)}」` : "親チャット";
-  const raiseTo = to.parentId === null ? undefined : knownChat(to.parentId);
-  const where =
-    to.parentId === null
-      ? `親のないチャットにして、サイドバーの${to.groupName ? `「${to.groupName}」` : "一覧"}に並べます。`
-      : `「${chatTitle(raiseTo?.title ?? "")}」の子チャットにします。`;
   const ok = await confirm({
     title: `「${chatTitle(chat.title)}」を${parentName}から外しますか？`,
-    message: `${where}\n親の発言の下のチップは消え、${parentName}の下へは戻せません。会話はそのまま続けられ、この下の子チャット（孫など）も一緒についていきます。`,
+    message: `${placeNote(chat, to)}\n親の発言の下のチップは消え、${parentName}の下へは戻せません。会話はそのまま続けられ、この下の子チャット（孫など）も一緒についていきます。`,
     confirmLabel: to.parentId === null ? "親から外す" : "子にする",
   });
   if (!ok || (before && !(await before()))) return null;
@@ -55,7 +61,7 @@ export async function detachChild(chat: Chat, to: DetachTo, before?: BeforeChang
  * 失敗（作業中など）は投げる
  */
 export async function detachChildNow(chat: Pick<Chat, "id">, to: DetachTo): Promise<Chat> {
-  const body = { parent_chat_id: to.parentId, ...(to.parentId === null ? { group_id: to.groupId ?? null } : {}) };
+  const body = { parent_chat_id: to.parentId, ...(to.parentId === null ? { group_id: to.groupId ?? null } : {}), ...(to.restore ? { archived: false as const } : {}) };
   const detached = await childChatsApi("POST /api/chats/:chatId/detach", { params: { chatId: chat.id }, body });
   if (detached.parent_chat_id === null) reopenDetached(detached);
   return detached;

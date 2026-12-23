@@ -1,5 +1,6 @@
 import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, FILE_CHAT_NOTE } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
+import { ancestors } from "@shared/foundation/tree";
 import { topmostChats } from "@/features/chat/ui";
 
 // ドラッグで運んだチャット（1 件か、選んでいた複数）を落とし先がどう扱うかの判断（純粋。サイドバー・ボードの落とし先と下の欄の「移動」で共通）
@@ -142,7 +143,11 @@ export function planRestoreDrop<T extends DropChat>(dragged: readonly T[], proje
   return chats.length === 0 ? { kind: "ignore" } : { kind: "ok", plan: chats, note: null };
 }
 
-/** グループ（とグループなし）へ落としたときに扱うもの（move = グループを移す / restore = アーカイブから戻して入れる / detach = 親から外して入れる / foreign = ほかのプロジェクトから移して入れる） */
+/**
+ * グループ（とグループなし）へ落としたときに扱うもの（move = グループを移す / restore = アーカイブから戻して入れる / detach = 親から外して入れる /
+ * foreign = ほかのプロジェクトから移して入れる）。アーカイブ済みの子チャットは、外して戻すので restore と detach の両方にある。
+ * restore だけにある子チャットは、先祖についていくもの（戻すだけで、グループには入れない）
+ */
 export interface GroupDropPlan<T> {
   move: T[];
   restore: T[];
@@ -157,13 +162,14 @@ export interface GroupDropHandles {
   child: boolean;
 }
 
-/** 扱うものの数 */
-export const groupPlanSize = (plan: GroupDropPlan<unknown>): number => plan.move.length + plan.restore.length + plan.detach.length + plan.foreign.length;
+/** 扱うものの数（外して戻すものは 1 件） */
+export const groupPlanSize = (plan: GroupDropPlan<unknown>): number => new Set([...plan.move, ...plan.restore, ...plan.detach, ...plan.foreign]).size;
 
 /**
  * グループ（とグループなし。groupId は null）へ落としたとき（サイドバーのグループ・ボードのグループの列とレーン・下の欄の「移動」）。
  * グループへ移す・アーカイブから戻すのは作業中でもできるので、すべて扱う。先祖と一緒に運んだ子チャットは先祖についていくので除き、
- * 子チャットだけのものは親から外して入れる（作業中のものは外せないので除いて知らせる）。アーカイブ済みは戻して入れる（handles.archived がなければグループだけ移す）。
+ * 子チャットだけのものは親から外して入れる（作業中のものは外せないので除いて知らせる）。アーカイブ済みは戻して入れる（handles.archived がなければ、
+ * アーカイブ済みのままグループだけ移す）。戻すのは、先祖についていくものも（子チャットだけを先にしまっていたら、先祖を戻しても戻らない。planRestoreDrop と同じ）。
  * ほかのプロジェクトのチャットはそのプロジェクトへ移して入れる（planProjectMove と同じく除く）。もうそのグループにあるものは何もしない。
  * 知らないチャットしかない（ほかのウィンドウから運んだ）ときは、落とせるが何もしない
  */
@@ -183,13 +189,19 @@ export function planGroupDrop<T extends DropChat>(
   const top = topmostChats(dragged, lookup.parentOf);
   if (!handles.child && top.every((c) => c.parent_chat_id !== null)) return { kind: "pass" };
   const skips: Skip[] = [];
+  // 除いたもの（それについていくものも、アーカイブ済みのまま残す）
+  const left = new Set<number>();
   for (const c of top) {
-    if (c.parent_chat_id !== null) {
-      if (!handles.child) skips.push({ label: "子チャットの", reason: CHILD_NOT_HERE_REASON });
-      else if (!skippedBusy(lookup.detachReason(c), "作業中の子チャットの", skips)) plan.detach.push(c);
-    } else if (c.archived_at && handles.archived) plan.restore.push(c);
-    else if (c.group_id !== groupId) plan.move.push(c);
+    if (c.parent_chat_id === null) {
+      if (c.group_id !== groupId && !(c.archived_at && handles.archived)) plan.move.push(c);
+    } else if (!handles.child) {
+      skips.push({ label: "子チャットの", reason: CHILD_NOT_HERE_REASON });
+      left.add(c.id);
+    } else if (skippedBusy(lookup.detachReason(c), "作業中の子チャットの", skips)) left.add(c.id);
+    else plan.detach.push(c);
   }
+  const stays = (c: T) => [c.id, ...ancestors(c.id, (id) => lookup.parentOf(id) ?? undefined)].some((id) => left.has(id));
+  if (handles.archived) plan.restore = dragged.filter((c) => c.archived_at && !stays(c));
   return verdictOf(plan, groupPlanSize(plan) === 0, skips, MOVE_WORDS);
 }
 

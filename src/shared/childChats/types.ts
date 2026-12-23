@@ -42,9 +42,11 @@ export interface HandoffResult {
 
 /**
  * 子チャットを親から外す（POST /api/chats/:chatId/detach）。parent_chat_id: null なら親のないチャット（group_id のグループへ。省く・null ならグループなし）、
- * 自分の先祖（親の親より上）の ID ならその子にする（group_id は渡さない）
+ * 自分の先祖（親の親より上）の ID ならその子にする（group_id は渡さない）。
+ * archived: false なら、アーカイブ済みのものを一緒に戻す（省くと、アーカイブ済みのまま）
  */
 export interface ChatDetachBody {
   parent_chat_id: number | null;
   group_id?: number | null;
+  archived?: false;
 }

@@ -23,13 +23,16 @@ export const chatDropLookup: DropLookup<Chat> = {
   },
 };
 
+/** アーカイブする・戻すのと一緒に移すグループ（null = グループから外す・undefined = 変えない。子チャットは親の所に出るので変えない） */
+const groupWith = (chat: Chat, groupId: number | null | undefined) => (chat.parent_chat_id === null ? groupId : undefined);
+
 /** ドラッグで落としたアーカイブ済みのチャットを戻す（確かめてから。confirmArchiveChats）。groupId を渡すと、一緒にそのグループへ移す。やめた・戻せなかったら false */
 export const restoreDroppedChats = async (chats: readonly Chat[], groupId?: number | null, before?: BeforeChange): Promise<boolean> =>
-  chats.length > 0 && chats.every((c) => c.archived_at) && confirmArchiveChats(chats, { before, groupOf: () => groupId });
+  chats.length > 0 && chats.every((c) => c.archived_at) && confirmArchiveChats(chats, { before, groupOf: (c) => groupWith(c, groupId) });
 
 /**
  * ドラッグで落としたチャットをアーカイブする（planArchiveDrop の結果。確かめてから）。groupId を渡すと、一緒にそのグループへも移す
- * （グループの中の「アーカイブ済み」へ、ほかのグループのチャットを落としたとき。null = グループから外す。子チャットは親の所に出るので変えない）。
+ * （グループの中の「アーカイブ済み」へ、ほかのグループのチャットを落としたとき）。
  * もうアーカイブ済みのもの（regroup）は、確かめの答えのあとにグループだけを移す（アーカイブするものがなければ、聞かずに移す）
  */
 export async function archiveDroppedChats({ archive, regroup }: ArchivePlan<Chat>, groupId?: number | null): Promise<void> {
@@ -38,7 +41,7 @@ export async function archiveDroppedChats({ archive, regroup }: ArchivePlan<Chat
     return true;
   };
   if (archive.length === 0) await moveArchived();
-  else await confirmArchiveChats(archive, { before: moveArchived, groupOf: (c) => (c.parent_chat_id === null ? groupId : undefined) });
+  else await confirmArchiveChats(archive, { before: moveArchived, groupOf: (c) => groupWith(c, groupId) });
 }
 
 /**
@@ -55,7 +58,7 @@ export interface GroupDropTarget {
 
 /**
  * グループ（とグループなし）へ落としたチャットを扱う（planGroupDrop の結果）。ほかのプロジェクトのものは確かめてからそのプロジェクトへ移して入れ、
- * 同じプロジェクトのものは、1 件ならそれぞれの扱い（グループを移す・確かめて戻す・確かめて親から外す）、2 件以上なら確かめを 1 回にまとめる（confirmChatsToGroup）。
+ * 同じプロジェクトのものは、1 件ならそれぞれの扱い（グループを移す・確かめて戻す・確かめて親から外す（アーカイブ済みなら戻すのも））、2 件以上なら確かめを 1 回にまとめる（confirmChatsToGroup）。
  * 順番は、確かめる → before（false ならやめる）→ 変える: 先に外側を変えると、確かめでやめたときに外側だけが変わる。もう全部がそのグループにあっても before は呼ぶ。
  * 移したら true（まとめて移したうちの一部を断られ、知らせたときも）。確かめでやめた・1 件も移せずに知らせたら false。
  * 1 件のグループの移動の失敗と、移す先のプロジェクトがないときは投げる（呼ぶ側が知らせる）
@@ -68,17 +71,17 @@ export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, g
     return moveDroppedChatToProject(plan.foreign, project, { group: groupId === null ? undefined : { id: groupId, name: groupName }, before });
   }
   const total = groupPlanSize(plan);
-  if (total === 1 && plan.restore.length === 1) return restoreDroppedChats(plan.restore, groupId, before);
-  if (total === 1 && plan.detach.length === 1) return detachDroppedChat(plan.detach[0], { parentId: null, groupId, groupName }, before);
-  if (!(await confirmChatsToGroup({ count: total, restore: plan.restore.length, detach: plan.detach.length, groupName, skipped: note }))) return false;
-  if (before && !(await before())) return false;
   const restoring = new Set(plan.restore);
   const detaching = new Set(plan.detach);
-  const chats = [...plan.restore, ...plan.detach, ...plan.move];
+  if (total === 1 && detaching.size === 1) return detachDroppedChat(plan.detach[0], { parentId: null, groupId, groupName, restore: restoring.size === 1 }, before);
+  if (total === 1 && restoring.size === 1) return restoreDroppedChats(plan.restore, groupId, before);
+  if (!(await confirmChatsToGroup({ count: total, restore: plan.restore.length, detach: plan.detach.length, groupName, skipped: note }))) return false;
+  if (before && !(await before())) return false;
+  const chats = [...new Set([...plan.restore, ...plan.detach, ...plan.move])];
   // 戻す・親から外すのは、グループに入れるのと 1 回で頼む（断られたら、どちらも変わらない）
   const sent = await eachChat(chats.length === 1 ? chats[0] : chats, "移動できませんでした", async (chat) => {
-    if (detaching.has(chat)) return detachChildNow(chat, { parentId: null, groupId });
-    return restoring.has(chat) ? chatsApi.archiveChat(chat.id, false, groupId) : chatsApi.setChatGroup(chat.id, groupId);
+    if (detaching.has(chat)) return detachChildNow(chat, { parentId: null, groupId, restore: restoring.has(chat) });
+    return restoring.has(chat) ? chatsApi.archiveChat(chat.id, false, groupWith(chat, groupId)) : chatsApi.setChatGroup(chat.id, groupId);
   });
   return total === 0 || sent.length > 0;
 }

@@ -22,7 +22,7 @@ const reportDetach = (e: unknown) => void alert("親から外せませんでし�
  * ほかの置き場・ほかの親の下にも出るので、重ねた行にだけ線・枠を出す）。
  * 落とすと: 並べ替えは手動の並びを保存する（useManualChatReorder。最近順・状態順なら手動に切り替わる。選んでいた複数は元の並びのまま続けて置く）。
  * 子チャットは確かめてから親から外す（detachChild）: 先祖の行ならその子に上げ（選んでいた複数はまとめて。確かめは 1 回）、まとめないときの一覧の行の間なら
- * 親のないチャットにしてその位置へ置く
+ * 親のないチャットにしてその位置へ置く（アーカイブ済みなら一緒に戻す）
  */
 export function useChatRowReorder(projectId: number, chats: readonly Chat[], enabled: boolean) {
   const order = useChatOrder(chats, projectId, enabled);
@@ -39,7 +39,7 @@ export function useChatRowReorder(projectId: number, chats: readonly Chat[], ena
         if (plan.chats.length > 1) return void raiseChildren(plan.chats, chat.id, note).catch(reportDetach);
         return void detachChild(plan.chats[0], { parentId: chat.id }).catch(reportDetach);
       }
-      void detachChild(plan.chat, { parentId: null, groupId: null })
+      void detachChild(plan.chat, { parentId: null, groupId: null, restore: true })
         .then((detached) => detached && insert(projectId, detached.id, chat.id, plan.side))
         .catch(reportDetach);
     };
