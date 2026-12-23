@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { z } from "zod";
 import { TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef } from "@shared/tasks/flow";
-import { DESIGN_FINISHED_CHECK, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN } from "@shared/tasks/promptRules";
+import { DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN } from "@shared/tasks/promptRules";
 import { fixButtonOf, startButtonsOf } from "@shared/tasks/startButtons";
 import { makeTaskSummary, stateTextMismatches } from "@shared/tasks/testing";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -54,6 +54,7 @@ test("決まりの文（promptRules.ts）は、チャットで頼まれたとき
     [DESIGN_FINISHED_CHECK, ["impl_step_writing"]],
     [REVIEW_WITH_DESIGN, ["spec_reviewing"]],
     [FIX_WITH_DESIGN, ["spec_review_fixing"]],
+    [DESIGN_RULES, ["design_writing"]],
   ];
   for (const [rule, states] of rules) {
     assert.deepEqual(TASK_STATES.filter((state) => hintsOf(state)[0]!.includes(rule)), states, rule);
@@ -76,6 +77,10 @@ test("ツールの使い方と説明: 状態の名前と id・「A → B」が�
     const next = nextStateOf(state);
     if (next !== null) assert.ok(all.includes(`${TASK_STATE_LABELS[state]} → ${TASK_STATE_LABELS[next]}`), `${state} の次へ移す組がない`);
   }
+  // 設計は、設計のない状態からでもチャットで頼める（仕様・設計・実装待ちの案内にも、移す先を書く）
+  const design = taskStateRef("design_writing");
+  assert.match(all, /「設計して」「設計を直して」「設計を戻して」は、どの状態からでも設計中/);
+  for (const state of ["spec_writing", "spec_review_checking", "spec_review_fixed", "design_checking", "impl_waiting"] as const) assert.ok(hintsOf(state).every((text) => text.includes(design)), state);
   // edit_task の state の説明は、全部の状態の id と名前
   const edit = tools.find((t) => t.name === "edit_task");
   const state = edit?.input.state;

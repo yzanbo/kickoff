@@ -38,7 +38,7 @@ function setupLockTools() {
     };
   };
   const create = async () => assert.equal((await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "ロック" } })).status, 201);
-  return { ...t, projectId, detail, workerNow, patch, addStep, chatWithTools, keepBusy, create };
+  return { ...t, tools, projectId, detail, workerNow, patch, addStep, chatWithTools, keepBusy, create };
 }
 
 const REFUSED = /チャット「実装」で AI が作業中です（チャット ID \d+）。そのチャットとその子チャットの作業が終わるまで/;
@@ -124,4 +124,64 @@ test("レビューを中断して青の状態へ移しても頼まれたチャ�
   assert.equal(await workerNow(), null);
   await child.call("check_step", { number: 1, step_id: step });
   assert.equal(await workerNow(), child.id);
+});
+
+test("設計中を指定し直す: 作業を頼まれたチャットと子孫ならそのまま、外の AI ならロック中は断り、外れていればそのチャットに替わる。作業の書き込みのある状態の指定し直しでは替わらない", async () => {
+  const { detail, workerNow, patch, chatWithTools, keepBusy, create } = setupLockTools();
+  await create();
+  await patch({ state: "impl_waiting", via: "menu" });
+  const worker = await chatWithTools("設計");
+  const child = await chatWithTools("子", { parent: worker.id });
+  const outside = await chatWithTools("ほか");
+  const again = { kind: "state", number: 1, state: "design_writing" };
+
+  await worker.call("edit_task", again);
+  assert.deepEqual([(await detail()).task.state, await workerNow()], ["design_writing", worker.id]);
+  const events = (await detail()).events.length;
+  const finish = await keepBusy(worker.id);
+  assert.match(await child.call("edit_task", again), /は、もう設計中です。$/);
+  await assert.rejects(outside.call("edit_task", again), /チャット「設計」で AI が作業中です/);
+  await finish();
+  assert.equal(await workerNow(), worker.id);
+
+  assert.match(await outside.call("edit_task", again), /は、もう設計中です。このチャットで続きを始めます。$/);
+  assert.equal(await workerNow(), outside.id);
+  // 状態は移していないので、移した記録は増えない
+  assert.equal((await detail()).events.length, events);
+
+  // 実装中は、チェックなどの作業の書き込みで替わるので、指定し直しただけでは替えない
+  await outside.call("edit_task", { kind: "state", number: 1, state: "implementing" });
+  assert.match(await worker.call("edit_task", { kind: "state", number: 1, state: "implementing" }), /は、もう実装中です。$/);
+  assert.equal(await workerNow(), outside.id);
+});
+
+test("共通のチャットから設計中を指定し直す: 状態を移すときと同じ承認を通し、断られたら替えず、待つ間にほかの状態へ移っていたら替えずに伝える", async () => {
+  const { store, tools, projectId, detail, workerNow, patch, chatWithTools, create } = setupLockTools();
+  await create();
+  await patch({ state: "impl_waiting", via: "menu" });
+  const worker = await chatWithTools("設計");
+  await worker.call("edit_task", { kind: "state", number: 1, state: "design_writing" });
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  const fromCommon = await chatWithTools("共通", { projectId: common.id });
+  const again = () => fromCommon.call("edit_task", { kind: "state", number: 1, state: "design_writing", project: projectId });
+
+  const asked = tools.asked.length;
+  tools.answer(() => ({ action: "deny", message: "やめて" }));
+  await assert.rejects(again(), /利用者が断りました: やめて/);
+  assert.deepEqual([tools.asked.length, await workerNow()], [asked + 1, worker.id]);
+
+  // 承認を待つあいだに、人が実装中へ移した（青の状態でも、実装の作業は取らない）
+  tools.answer(async () => {
+    await patch({ state: "design_checking", via: "menu" });
+    await patch({ state: "implementing", via: "notice" });
+    return { action: "allow" };
+  });
+  assert.match(await again(), /承認を待つ間に、.*は実装中に移りました。始める前に利用者に確かめてください/);
+  assert.deepEqual([(await detail()).task.state, await workerNow()], ["implementing", null]);
+
+  await patch({ state: "impl_waiting", via: "menu" });
+  await worker.call("edit_task", { kind: "state", number: 1, state: "design_writing" });
+  tools.answer(() => ({ action: "allow" }));
+  assert.match(await again(), /このチャットで続きを始めます/);
+  assert.equal(await workerNow(), fromCommon.id);
 });

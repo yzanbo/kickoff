@@ -3,7 +3,7 @@
 // 作業を頼まれたチャットがほかのチャットに入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）。
 // 1 つのチャットが作業を頼まれるのは 1 つのタスクだけ（ほかのタスクの作業を頼まれたら、前のタスクからは外す。releaseWorkers）
 import type { Project } from "@shared/projects/types";
-import { isAiTurnState } from "@shared/chat/chatTask";
+import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
 import { lockAskNotice } from "@shared/tasks/lock";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
@@ -32,6 +32,9 @@ export interface AppliedWorker {
   row: TaskRow;
   released: TaskRow[];
 }
+
+/** 作業を頼まれたチャットにしようとした結果（claimed = そのチャットにした・kept = 替えなかった・left = その状態でなくなっていたので何もしなかった） */
+export type ClaimResult = "claimed" | "kept" | "left";
 
 export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork) {
   /**
@@ -85,21 +88,23 @@ export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, sto
 
   /**
    * AI が作業の書き込みをしたあと、その一続きの作業に印を付け、作業を頼まれたチャットを決める・入れ替える（青の状態だけ。workerOnWorkWrite）。
-   * 入れ替えたら、いまの依頼の番号も消し、前のチャットとその子孫の止まった作業を取り消す。作業を頼まれたチャットは控えに入れないので、変わったときだけ知らせる
+   * 入れ替えたら、いまの依頼の番号も消し、前のチャットとその子孫の止まった作業を取り消す。作業を頼まれたチャットは控えに入れないので、変わったときだけ知らせる。
+   * only は、その状態のときだけ決める指定（承認を待つあいだに人がほかの青の状態へ移していたら、その作業を取らないように）
    */
-  function claimWorker(project: Project, number: number, chatId: number): void {
+  function claimWorker(project: Project, number: number, chatId: number, only?: TaskState): ClaimResult {
     const claimed = tx(s.db, () => {
       const t = s.require(project, number);
-      if (!isAiTurnState(t.state)) return null;
+      if (!isAiTurnState(t.state) || (only !== undefined && t.state !== only)) return "left";
       stopped.mark(t.id, chatId);
       const underWorker = s.locks.underWorker(t, chatId);
       const next = applyWorker(t, workerOnWorkWrite(t.worker_chat_id, chatId, underWorker, s.locks.lockOf(t) !== null), { kind: "ai" }, clock.iso());
-      return next.row === t ? null : { cancel: cancelPlanOf(t, next.row, { actor: "ai", underWorker }), released: next.released };
+      return next.row === t ? "kept" : { cancel: cancelPlanOf(t, next.row, { actor: "ai", underWorker }), released: next.released };
     }, "immediate");
-    if (claimed === null) return;
+    if (typeof claimed === "string") return claimed;
     stopped.cancel(claimed.cancel);
     announce(claimed.released);
     s.changed(project, number);
+    return "claimed";
   }
 
   /**

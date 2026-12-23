@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { renderTaskPrompt } from "@shared/tasks/prompts";
-import { canStopAfterSteps, isSpecPromptKind, withStepStop, type StartButton } from "@shared/tasks/startButtons";
+import { canStopAfterSteps, isDocsPromptKind, withStepStop, type StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
@@ -26,23 +26,23 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
   const [editedText, setEditedText] = useState<string | null>(null);
   const [stop, setStop] = useState(false);
 
-  const isSpec = isSpecPromptKind(button.kind);
+  const isDocs = isDocsPromptKind(button.kind);
   const canStop = canStopAfterSteps(button);
   const chats = startChatsOf(detail.chats);
   const wpState = fixWorkplaceStateOf(detail.reviews, worktrees);
-  const target = isSpec ? targetOf(pickedTarget, chats) : fixTargetOf(pickedTarget, chats, wpState);
+  const target = isDocs ? targetOf(pickedTarget, chats) : fixTargetOf(pickedTarget, chats, wpState);
   const chat = target === "new" ? null : (chats.find((c) => c.id === target) ?? null);
   const busy = chat?.status === "running";
   const ai = useTaskChatAiOptions({ projectId, chat });
-  const chatNotice = isSpec || target === "new" ? null : fixChatWorkplaceNoticeOf(chat, wpState);
-  const selectedPlace = isSpec ? "main" : (pickedPlace ?? wpState.defaultPath);
+  const chatNotice = isDocs || target === "new" ? null : fixChatWorkplaceNoticeOf(chat, wpState);
+  const selectedPlace = isDocs ? "main" : (pickedPlace ?? wpState.defaultPath);
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
   const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
   const template = prompts.data?.find((p) => p.kind === button.kind)?.text;
   const text = editedText ?? (template === undefined ? "" : renderTaskPrompt(template, task));
   const stale = useStalePrompt(projectId, button.kind, text, () => setEditedText(null));
   // 作業場所を読み込んでいる間・選んでいない間は頼めない（仕様側は作業場所を使わないので待たない）
-  const placeReady = isSpec || (!wpState.loading && !(target === "new" && selectedPlace === null));
+  const placeReady = isDocs || (!wpState.loading && !(target === "new" && selectedPlace === null));
   const canSubmit = selectedIds.length > 0 && text.trim() !== "" && placeReady && action.busy === null;
 
   /** 頼む（頼んだら選んだものを既定に戻して done を呼ぶ。失敗は error に出し、開いたまま直せるようにする） */
@@ -59,7 +59,7 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
               body,
               { branch: null, worktreePath: selectedPlace && selectedPlace !== "main" ? selectedPlace : null },
               { hasGitWorkplace, initialBranch },
-              { ...(isSpec ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
+              { ...(isDocs ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
             )
           : chat !== null && (await startInChat(projectId, task, button, chat, body, { branch: null, worktreePath: null }, { options: ai.optionsPatch }));
       if (!ok) return;
@@ -73,7 +73,7 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
   };
 
   return {
-    isSpec,
+    isDocs,
     chats,
     wpState,
     target,

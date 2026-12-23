@@ -4,7 +4,7 @@
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef as stateRef, workFinishOf, type FinishCounts, type FinishPart } from "@shared/tasks/flow";
 import { reviewFileName } from "@shared/tasks/names";
-import { DESIGN_FINISHED_CHECK, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, SPEC_FILES } from "@shared/tasks/promptRules";
+import { DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, SPEC_FILES } from "@shared/tasks/promptRules";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, reviewFallbackBackOf, type ReviewSide } from "@shared/tasks/reviews";
 import { askMoveTo, fixButtonOf } from "@shared/tasks/startButtons";
@@ -94,8 +94,12 @@ function checkingHint(state: TaskState, scopeOpen: number, then: TaskState): str
   return `- ${TASK_STATE_LABELS[state]}です。直す範囲に未対応の指摘はありません（指摘なし）。自分では先へ進めず、チャットで頼まれたら edit_task の state で${stateRef(then)}にしてください。`;
 }
 
+/** 設計を頼まれたときに移す先（［設計を頼む］のない状態でもチャットで頼めるので、いつも実装待ちのボタンから引く） */
+const DESIGN_REF = askRef("impl_waiting", "design");
+const ASK_DESIGN = `設計を頼まれたら edit_task の state で${DESIGN_REF}にしてから始めてください。`;
+
 /** 仕様作成で、チャットで頼まれたときに移す先（仕様レビューと、実装待ちなどほかの状態。確かめは出さない） */
-const SPEC_WRITING_MOVES = `仕様レビューを頼まれたら edit_task の state で${askRef("spec_writing", "spec_review")}にしてから始め、${TASK_STATE_LABELS.impl_waiting}などほかの状態へも、チャットで頼まれたら聞かずに移してください（確かめは出さない）。`;
+const SPEC_WRITING_MOVES = `仕様レビューを頼まれたら edit_task の state で${askRef("spec_writing", "spec_review")}にしてから始め、${TASK_STATE_LABELS.impl_waiting}などほかの状態へも、チャットで頼まれたら聞かずに移してください（確かめは出さない）。${ASK_DESIGN}`;
 
 /** 状態ごとに、次にすることの 1 行 */
 export function nextStepHint(
@@ -121,11 +125,15 @@ export function nextStepHint(
     case "impl_review_fix_step_writing":
       return `- ${TASK_STATE_LABELS[t.state]}です。${FOLLOW_DESIGN}☑ の付いた指摘を直すステップを、いまのリスト（直し N）に書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
     case "spec_review_checking":
-      return checkingHint(t.state, t.fix_scope_open_count, "impl_waiting");
+      return `${checkingHint(t.state, t.fix_scope_open_count, "impl_waiting")}${ASK_DESIGN}`;
     case "spec_review_fixed":
-      return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いた仕様側の指摘を直し終えたところ。再レビューするか実装へ進むかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${askRef(t.state, "spec_review")}に、実装を頼まれたら${askRef(t.state, "execute")}にしてから始めてください。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いた仕様側の指摘を直し終えたところ。再レビューするか、設計か実装へ進むかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${askRef(t.state, "spec_review")}に、設計を頼まれたら${askRef(t.state, "design")}に、実装を頼まれたら${askRef(t.state, "execute")}にしてから始めてください。`;
+    case "design_writing":
+      return `- ${TASK_STATE_LABELS[t.state]}です。止まったあとの続きを頼まれたのなら、もう${TASK_STATE_LABELS[t.state]}でも、始める前に edit_task の state で${stateRef(t.state)}を指定してください（作業するチャットをこのチャットにするため）。\n\n${DESIGN_RULES}\n\n${finishHint(t.state)}`;
+    case "design_checking":
+      return `- ${TASK_STATE_LABELS[t.state]}です（利用者が設計書と、直した仕様書を読み、実行するか直すかを決めます）。設計を直す・変更を戻すよう頼まれたら、edit_task の state で${DESIGN_REF}にしてから直し、終えたら${stateRef(t.state)}に戻します。質問や相談に答えるだけなら、状態は移しません。実行を頼まれたら${askRef(t.state, "execute")}に、仕様の再レビューを頼まれたら${askRef("spec_review_fixed", "spec_review")}にしてから始めてください。`;
     case "impl_waiting":
-      return `- ${TASK_STATE_LABELS[t.state]}のタスクです（実装を始めるかは利用者が決めます）。実装を頼まれたら edit_task の state で${askRef(t.state, "execute")}にして、ステップを書くところから始めてください。`;
+      return `- ${TASK_STATE_LABELS[t.state]}のタスクです（設計を頼むか、実装を始めるかは利用者が決めます）。${ASK_DESIGN}実装を頼まれたら${askRef(t.state, "execute")}にして、ステップを書くところから始めてください。`;
     case "implementing":
       return `- ${FOLLOW_DESIGN}作業を終えたら（ステップに全部チェックを入れたら）、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
     case "impl_review_waiting":

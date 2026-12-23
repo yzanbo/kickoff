@@ -145,4 +145,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 43, sql: "" },
   { version: 44, sql: WORKTREES_SCHEMA_V44 },
   { version: 45, sql: TASKS_SCHEMA_V45 },
+  // タスクの状態に「設計中」「設計確認」と、頼み方に「設計を頼む」を足した。これらを知らない前の Kickoff に開かせないように、版だけを上げる
+  { version: 46, sql: "" },
 ];

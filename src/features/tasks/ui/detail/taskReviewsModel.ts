@@ -168,7 +168,7 @@ export function fixListOf(findings: readonly TaskReviewFinding[], ids: readonly 
   });
 }
 
-/** 直すボタンのポップオーバーの先頭の説明（直すのは ☑ の付いた指摘だけ。仕様側は .md だけを直し、実装後レビューの直しはステップを書いてから直す） */
+/** 直すボタンのポップオーバーの先頭の説明（直すのは ☑ の付いた指摘だけ。仕様側は仕様書だけを直し、実装後レビューの直しはステップを書いてから直す） */
 export const fixButtonNoteOf = (kind: TaskPromptKind, count: number): string =>
   kind === "spec_fix"
     ? `☑ の付いた仕様側の ${count} 件の指摘だけを、.md を直して修正します（コードは変えません）。`

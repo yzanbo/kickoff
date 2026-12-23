@@ -23,6 +23,8 @@ test("状態を移す操作: 全部の状態をいつも、流れの順に「〇
     ["move", "spec_review_checking", "仕様レビュー確認にする", null, false],
     ["move", "spec_review_fixing", "仕様レビュー修正中にする", AI, false],
     ["move", "spec_review_fixed", "仕様レビュー修正済みにする", null, false],
+    ["move", "design_writing", "設計中にする", AI, false],
+    ["move", "design_checking", "設計確認にする", null, false],
     ["move", "impl_waiting", "実装待ちにする", null, false],
     ["move", "impl_step_writing", "実装ステップ作成にする", AI, false],
     ["move", "implementing", "実装中にする", AI, false],
@@ -54,13 +56,14 @@ test("状態を移す操作: 全部の状態をいつも、流れの順に「〇
   assert.deepEqual(actions({ state: "impl_review_fixed", open_findings_count: 2 }).find((a) => a[1] === "done_checking"), ["move", "done_checking", "完了確認にする", null, false]);
 });
 
-test("状態のメニュー: 大グループの小見出し（仕様・実装・レビュー）で区切り、状態が 1 つの完了確認・完了・取消は見出しなしの 1 組。✓ はいまの状態だけ", () => {
+test("状態のメニュー: 大グループの小見出し（仕様・設計・実装・レビュー）で区切り、状態が 1 つの完了確認・完了・取消は見出しなしの 1 組。✓ はいまの状態だけ", () => {
   const menu = stateMenuOf(makeTaskSummary(1, { state: "impl_waiting" }));
   assert.ok(menu.kind === "actions");
   assert.deepEqual(
     menu.groups.map((g) => [g.label, g.actions.map((a) => a.to)]),
     [
       ["仕様", ["spec_writing", "spec_reviewing", "spec_review_checking", "spec_review_fixing", "spec_review_fixed"]],
+      ["設計", ["design_writing", "design_checking"]],
       ["実装", ["impl_waiting", "impl_step_writing", "implementing"]],
       ["レビュー", ["impl_review_waiting", "impl_reviewing", "impl_review_checking", "impl_review_fix_step_writing", "impl_review_fixing", "impl_review_fixed"]],
       [null, ["done_checking", "done", "cancelled"]],

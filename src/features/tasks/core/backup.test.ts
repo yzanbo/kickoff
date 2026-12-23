@@ -60,7 +60,7 @@ const folderWith = (text: string | null): string => {
 };
 const fileOf = (dir: string) => fs.readFileSync(path.join(dir, TASK_BACKUP_FILE), "utf8");
 
-test("版で読み方を選ぶ: いまの版はいまの形・版 1〜3 は読み替え・新しすぎる版は中を読まず、壊れた・形の違う控えは読めない", () => {
+test("版で読み方を選ぶ: いまの版はいまの形・版 1〜4 は読み替え・新しすぎる版は中を読まず、壊れた・形の違う控えは読めない", () => {
   assert.deepEqual(parseTaskBackup(JSON.stringify(currentJson())), { kind: "ok", backup: current(), version: TASK_BACKUP_VERSION });
   const legacy = parseTaskBackup(JSON.stringify(legacyJson()));
   assert.equal(legacy.kind, "ok");
@@ -71,6 +71,8 @@ test("版で読み方を選ぶ: いまの版はいまの形・版 1〜3 は読�
   // 版 2（完了確認の状態がない）と版 3 は、ブランチの記録がないだけ
   const { branches: _branches, ...withoutBranches } = currentJson();
   for (const version of [2, 3]) assert.deepEqual(parseTaskBackup(JSON.stringify({ ...withoutBranches, version })), { kind: "ok", backup: current(), version });
+  // 版 4（設計の状態がない）は、番号のほかはいまと同じ形
+  assert.deepEqual(parseTaskBackup(JSON.stringify({ ...currentJson(), version: 4 })), { kind: "ok", backup: current(), version: 4 });
   // いまの版なのに欄がない控えは、読めない（黙って空にすると、書き直したときに記録を失う）
   assert.deepEqual(parseTaskBackup(JSON.stringify(withoutBranches)), { kind: "unreadable" });
   // 新しすぎる控えは、中の形を見ずに分ける（頭の番号は、名前の変わったフォルダを見つけるのに使う）

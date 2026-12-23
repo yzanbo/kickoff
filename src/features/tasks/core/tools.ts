@@ -24,7 +24,7 @@ const STATE_FLOW = TASK_PHASES.map((phase) => TASK_STATES.filter((s) => taskPhas
 // 使い方の文の移す先は、表（次の状態・ボタンの移す先・レビューの確認の状態）から作る（文に写すと、流れを変えたときに古い移す先が残るため）
 const L = TASK_STATE_LABELS;
 /** チャットで頼まれたときに移す先（ボタンと同じ移す先）と、終えた作業の続きを頼まれたときに直に移す状態（［続ける］の「続ける」の頼み方がある状態） */
-const ASK_MOVES = `「実行して」「実装して」は${L[askMoveTo("impl_waiting", "execute")]}、「仕様レビューして」は${L[askMoveTo("spec_writing", "spec_review")]}、実装のあとの「レビューして」は${L[askMoveTo("impl_review_waiting", "review")]}、「直して」は大グループが仕様なら${L[askMoveTo("spec_review_checking", "spec_fix")]}・ほかは${L[askMoveTo("impl_review_checking", "review_fix")]}。終えた作業の続き（「実装の続きをして」）は${TASK_STATES.filter((s) => startButtonsOf(s).some((b) => b.kind === "continue"))
+const ASK_MOVES = `「設計して」「設計を直して」「設計を戻して」は、どの状態からでも${L[askMoveTo("impl_waiting", "design")]}、「実行して」「実装して」は${L[askMoveTo("impl_waiting", "execute")]}、「仕様レビューして」は${L[askMoveTo("spec_writing", "spec_review")]}、実装のあとの「レビューして」は${L[askMoveTo("impl_review_waiting", "review")]}、「直して」は大グループが仕様なら${L[askMoveTo("spec_review_checking", "spec_fix")]}・設計なら${L[askMoveTo("impl_waiting", "design")]}・ほかは${L[askMoveTo("impl_review_checking", "review_fix")]}、「戻して」は大グループが設計なら${L[askMoveTo("impl_waiting", "design")]}。終えた作業の続き（「実装の続きをして」）は${TASK_STATES.filter((s) => startButtonsOf(s).some((b) => b.kind === "continue"))
   .map((s) => L[s])
   .join("・")}へ直に移す`;
 /** ステップ作成で、書いたら進む先 */
@@ -38,7 +38,7 @@ const STEPS_WRITTEN_TO = TASK_STATES.filter(isStepWritingState)
 /** タスクのツールの使い方（MCP の instructions として AI に渡す） */
 const TASK_INSTRUCTIONS = [
   "list_tasks・read_task・edit_candidate・create_task・edit_task・check_step・link_chat・propose_task は、Kickoff のタスク（ツールパネルの「タスク」。番号付きのフォルダ（資料の置き場）と、状態・ステップ・参考資料の組。番号が ID で「63」「0063」と呼ばれる）とタスク候補（タスク化する前の思いつき）を扱う。どれも聞かずに使う（誰が変えたかは記録に残る）。",
-  `「63 を実行して」「仕様レビューして」「続けて」「レビューして」「直して」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。いまの状態の作業でなければ、確かめを出さずに edit_task の state で当たる状態へ聞かずに移してから始める（ボタンと同じ移す先: ${ASK_MOVES}）。`,
+  `「63 を実行して」「仕様レビューして」「設計して」「続けて」「レビューして」「直して」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。いまの状態の作業でなければ、確かめを出さずに edit_task の state で当たる状態へ聞かずに移してから始める（ボタンと同じ移す先: ${ASK_MOVES}）。${L.design_writing}の続きだけは、もう${L.design_writing}でも、始める前に state で${L.design_writing}を指定する（作業するチャットをこのチャットにするため）。`,
   "タスクを作る・名前を変える・取消の理由を直す・タスク候補をゴミ箱へ入れる・タスク候補のフォルダを作る / 名前を変える / 消すのは、頼まれたときだけ。自分で見つけたことは edit_candidate の add でタスク候補へ入れる。",
   "タスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でそのタスクに紐づける。ほかの PR・Issue の紐づけ（人が作ったものなど）と外す（remove_github）のは、頼まれたときだけ。番号だけ言われたら「#45」のまま url に渡す（Kickoff がプロジェクトの連携先のリポジトリで、PR か Issue かを引く）。",
   "ステップは「実装 N」「直し N」のリスト（実装ステップ作成・実装後レビュー修正ステップ作成に入ると、チェックのあるリストなら次のリストが作られる。いまのリストは、状態に入って最後に使い始めたもの）の行。完了条件は、行に付けた完了条件の印で決まる（1 つのリストに 1 つ。完了条件の行は edit_task の add_step に goal: true を付けて足すと、いちばん下に入って印が付く。付け替えは set_goal）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入る。チェックのないステップは、どのリストのものでも聞かずに直せる・消せる。チェックの付いたステップは直さない・消さない・チェックを外さない（誤りに気づいたら、チャットで利用者に伝える。直すのは利用者）。",

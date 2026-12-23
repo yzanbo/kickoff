@@ -4,6 +4,8 @@
   .task-start {
     flex: none;
     display: flex;
+    /* 仕様レビュー修正済みは 3 つ並ぶので、狭い幅では折り返す */
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 6px;
   }

@@ -37,6 +37,7 @@
   }
 
   .chat-task-tone[data-task-phase="spec"],
+  .chat-task-tone[data-task-phase="design"],
   .chat-task-tone[data-task-phase="impl"],
   .chat-task-tone[data-task-phase="review"] {
     --task-color: var(--text);

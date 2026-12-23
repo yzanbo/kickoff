@@ -12,15 +12,15 @@ import {
   TASK_PROMPT_PLACEHOLDERS,
   taskPromptsOf,
 } from "./prompts";
-import { DESIGN_FINISHED_CHECK, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN } from "./promptRules";
+import { DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN } from "./promptRules";
 import { fixButtonOf, startButtonsOf } from "./startButtons";
 import { isStepWritingState } from "./steps";
 import { stateTextMismatches } from "./testing";
 
-test("頼み方の種類は 6 つ（調べるはない）。名前は ⚙ の欄とボタンの名前", () => {
+test("頼み方の種類は 7 つ（調べるはない）。名前は ⚙ の欄とボタンの名前", () => {
   assert.deepEqual(
     TASK_PROMPT_KINDS.map((k) => TASK_PROMPT_KIND_LABELS[k]),
-    ["仕様レビュー開始", "仕様修正開始", "実行する", "続ける", "実装後レビューを頼む", "実装後レビュー指摘を直す"],
+    ["仕様レビュー開始", "仕様修正開始", "設計を頼む", "実行する", "続ける", "実装後レビューを頼む", "実装後レビュー指摘を直す"],
   );
   assert.equal(isTaskPromptKind("spec_review"), true);
   assert.equal(isTaskPromptKind("research"), false);
@@ -88,6 +88,7 @@ test("決まりの文（promptRules.ts）は、その作業の頼み方だけに
   assert.deepEqual(kindsWith(DESIGN_FINISHED_CHECK), ["execute"]);
   assert.deepEqual(kindsWith(REVIEW_WITH_DESIGN), ["spec_review"]);
   assert.deepEqual(kindsWith(FIX_WITH_DESIGN), ["spec_fix"]);
+  assert.deepEqual(kindsWith(DESIGN_RULES), ["design"]);
 });
 
 test("仕様は「仕様書」と呼び、フォルダの .md とは呼ばない（仕様書が HTML のタスクで、設計書を仕様と取り違えないため。進みを書く更新記録は .md）", () => {
@@ -101,13 +102,14 @@ test("保存した文に既定を重ねる（変えたものは custom。並び�
     [
       ["spec_review", false],
       ["spec_fix", false],
+      ["design", false],
       ["execute", true],
       ["continue", false],
       ["review", false],
       ["review_fix", false],
     ],
   );
-  assert.equal(prompts[2]?.text, "実行して {番号}");
+  assert.equal(prompts[3]?.text, "実行して {番号}");
   assert.equal(prompts[0]?.text, DEFAULT_TASK_PROMPTS.spec_review);
 });
 

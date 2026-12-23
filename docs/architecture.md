@@ -313,7 +313,7 @@ scripts/  docs/    道具と文書
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
 | 状態ごとの一覧 / そのまとめ方 | `ActiveChatsList` / `ActiveChatsGrouping` | 作業中・回答待ち・未読・失敗のチャットの一覧（⇧⌘A と見出しの組の下に置く）/ まとめない・プロジェクト別・タスク別 |
 | 組 / 範囲 / 状態のタブ | `StateScopeGroup` / `ActiveScope` / `StateTabs` | 見出しの範囲（このプロジェクト・すべて）ごとの状態の数のまとまり / 数えて並べるプロジェクト / 組の下の一覧で状態を 1 つ選ぶタブ |
-| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 頼むボタン・直すボタンで送る文のもと（6 種。⚙ で直す）/ そこから作り、直して送る文 |
+| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 頼むボタン・直すボタンで送る文のもと（7 種。⚙ で直す）/ そこから作り、直して送る文 |
 | 頼むチャットの AI / 新しいチャットの AI | `TaskChatAiField`・`useTaskChatAiOptions` | タスクを始めるポップオーバーで頼むチャットの AI・モデル・推論の深さ / 新しいチャットで始めるときの同じ欄 |
 | 一時的に開く / 押して畳んだ印 | `FoldMemo`・`foldShownOpen` | 灰色の行のある畳んだまとまりを、覚え（`ui:fold`）を変えずに開く / 押して畳んだ見出しは開かない。新しいチャットが見えたら作り直す |
 | 行の表 / 行のキー / 行の置き場 | `RowTable`・`pageRowTable` / `RowKey`・`data-row-key` / `RowPlace` | サイドバーの行と開閉を決める純粋な表（部品は描くだけ）/ 行を指す道筋（子は `list/12/34`）/ 一覧の上の要対応・プロジェクト内の要対応・一覧 |

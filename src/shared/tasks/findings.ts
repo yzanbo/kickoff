@@ -6,8 +6,8 @@ import { REVIEW_SIDE_LABELS, type FindingAnswer, type ReviewSide, type TaskRevie
 /** チップの名前（人が押して付け替えられるのでバッジではなくチップ） */
 export const findingChipLabel = (needsHuman: boolean): string => (needsHuman ? "人の判断が要る" : "AI に任せてよい");
 
-/** 大グループの側（仕様のあいだは仕様側、ほかは実装側） */
-const PHASE_SIDES: Record<TaskPhase, ReviewSide> = { spec: "spec", impl: "impl", review: "impl", done_checking: "impl", done: "impl", cancelled: "impl" };
+/** 大グループの側（仕様と、仕様書と設計書だけを書く設計のあいだは仕様側、ほかは実装側） */
+const PHASE_SIDES: Record<TaskPhase, ReviewSide> = { spec: "spec", design: "spec", impl: "impl", review: "impl", done_checking: "impl", done: "impl", cancelled: "impl" };
 
 /**
  * 大グループの側。どのレビューにも属さない指摘を足したときの側と、直す範囲を決める
@@ -103,6 +103,8 @@ const CHECKING_SIDES: Record<TaskState, ReviewSide | null> = {
   spec_review_checking: "spec",
   spec_review_fixing: null,
   spec_review_fixed: null,
+  design_writing: null,
+  design_checking: null,
   impl_waiting: null,
   impl_step_writing: null,
   implementing: null,

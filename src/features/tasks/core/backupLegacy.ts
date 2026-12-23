@@ -1,4 +1,4 @@
-// 前の版の控えを、いまの形（backupSchema.ts の TaskBackup）へ読み替える（版 2・3 は、ブランチの記録がないだけなので空を足す）。古い形の読み替えは、控えではここ 1 か所だけ。
+// 前の版の控えを、いまの形（backupSchema.ts の TaskBackup）へ読み替える（版 2・3 は、ブランチの記録がないだけなので空を足す。版 4 は、設計の状態がないだけなので番号だけを替える）。古い形の読み替えは、控えではここ 1 か所だけ。
 // 版 1 には、前の 9 個の状態・回ごとのステップとレビューの観点・側のないレビューの記録の控えと、いまの形で版 1 と書いた控えが混ざる。
 // 読み替えの決まりは DB の移行（v25 のリスト・v26 のレビューの側・v29 の状態）と同じ（レビューの記録のない回の観点も、記録を足して残す）
 import { z } from "zod";
@@ -103,5 +103,11 @@ const withoutBranchesSchema = z
   .transform((b) => ({ ...b, version: TASK_BACKUP_VERSION, branches: [] as TaskBranchRecord[] }))
   .pipe(taskBackupSchema);
 
-/** 前の版の控え（どちらも版の数字が合うものだけを読む） */
-export const olderTaskBackupSchema = z.union([legacyTaskBackupSchema, withoutBranchesSchema]);
+/** 版 4（設計の状態がない）の控え。形は同じ */
+const withoutDesignSchema = z
+  .looseObject({ version: z.literal(4) })
+  .transform((b) => ({ ...b, version: TASK_BACKUP_VERSION }))
+  .pipe(taskBackupSchema);
+
+/** 前の版の控え（どれも版の数字が合うものだけを読む） */
+export const olderTaskBackupSchema = z.union([legacyTaskBackupSchema, withoutBranchesSchema, withoutDesignSchema]);

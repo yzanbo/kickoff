@@ -21,9 +21,9 @@ import { isStepWritingState, workListOf } from "./steps";
 import { makeTaskSummary } from "./testing";
 import { TASK_MOVE_VIAS, type ProposalPayload } from "./types";
 
-test("人がメニュー・ドラッグで入れないのは AI の番（青）の 7 つと完了だけ。完了確認・取消を含め、ほかはどこへでも入れる", () => {
+test("人がメニュー・ドラッグで入れないのは AI の番（青）の 8 つと完了だけ。完了確認・取消を含め、ほかはどこへでも入れる", () => {
   const blocked = TASK_STATES.filter((to) => handMoveBlockReason(to) !== null);
-  assert.deepEqual(blocked, ["spec_reviewing", "spec_review_fixing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing", "done"]);
+  assert.deepEqual(blocked, ["spec_reviewing", "spec_review_fixing", "design_writing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing", "done"]);
   assert.equal(handMoveBlockReason("implementing"), AI_TURN_ENTRY_NOTE);
   assert.equal(handMoveBlockReason("done"), DONE_ENTRY_NOTE);
   assert.equal(handMoveBlockReason("done_checking"), null);
@@ -56,13 +56,14 @@ test("次へ（AI が作業を終えたときの移り先）は AI の番の状�
   assert.deepEqual(next, [
     "spec_reviewing→spec_review_checking",
     "spec_review_fixing→spec_review_fixed",
+    "design_writing→design_checking",
     "impl_step_writing→implementing",
     "implementing→impl_review_waiting",
     "impl_reviewing→impl_review_checking",
     "impl_review_fix_step_writing→impl_review_fixing",
     "impl_review_fixing→impl_review_fixed",
   ]);
-  for (const s of ["spec_writing", "impl_waiting", "impl_review_checking", "impl_review_fixed", "done_checking", "done", "cancelled"] as const) assert.equal(nextStateOf(s), null, s);
+  for (const s of ["spec_writing", "design_checking", "impl_waiting", "impl_review_checking", "impl_review_fixed", "done_checking", "done", "cancelled"] as const) assert.equal(nextStateOf(s), null, s);
 });
 
 test("ステップ作成から書き終えて進む先（次の状態）は、同じ種類のリストの作業中。ほかの移しは、ステップ作成からの続きにしない", () => {

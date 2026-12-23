@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { onTestFinished, test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
+import type { TaskState } from "@shared/chat/chatTask";
 import type { TaskLock } from "@shared/tasks/lock";
 import type { Log } from "@/foundation/core/kernel";
 import { manualClock } from "@/foundation/core/testing/manualClock";
@@ -54,9 +55,11 @@ function setupWorkers() {
       worker_chat_id: worker,
       worker_chat_at: worker === null ? null : clock.iso(),
     });
+  /** その状態のタスクにする（作業を頼まれたチャットはそのまま） */
+  const moveTo = (number: number, state: TaskState) => service.tasks.update(service.require(project, number).id, { state });
   const workerOf = (number: number) => service.require(project, number).worker_chat_id;
   const taskEvents = () => events.flatMap((e) => (e.type === "tasks" ? [e.number] : []));
-  return { project, edits, locks, cancels, chat, implementing, workerOf, taskEvents };
+  return { project, edits, locks, cancels, chat, implementing, moveTo, workerOf, taskEvents };
 }
 
 test("新しいチャットにする前にロックを見直す: 前のチャットが動き出していれば入れ替えずに断り、止まっていれば入れ替える", async () => {
@@ -87,4 +90,19 @@ test("ほかのタスクの作業を頼まれたら、前のタスクから外�
   assert.deepEqual([workerOf(2), workerOf(3)], [null, used.id]);
   // 取り消しを決めたのは、頼まれたタスクの前のチャットについてだけ（どちらも前は空なので、取り消すものはない）
   assert.ok(cancels.every((plan) => plan === null));
+});
+
+test("状態を指定して作業を頼まれたチャットにする（only）: その状態のときだけ替え、ほかの状態なら青でも何も書かず、知らせも取り消しもしない", () => {
+  const { project, edits, cancels, chat, implementing, moveTo, workerOf, taskEvents } = setupWorkers();
+  const before = chat("前");
+  const next = chat("次");
+  implementing(1, before.id);
+  assert.equal(edits.claimWorker(project, 1, next.id, "design_writing"), "left");
+  moveTo(1, "design_checking");
+  assert.equal(edits.claimWorker(project, 1, next.id, "design_writing"), "left");
+  assert.deepEqual([workerOf(1), taskEvents(), cancels], [before.id, [], []]);
+
+  moveTo(1, "design_writing");
+  assert.equal(edits.claimWorker(project, 1, next.id, "design_writing"), "claimed");
+  assert.deepEqual([workerOf(1), taskEvents()], [next.id, [1]]);
 });
