@@ -76,13 +76,32 @@ export function createAfterStop(d: AfterStopDeps) {
     }
   }
 
-  /** 音声をノートの隣に置き、区切りの置き場を消す（もう置いてあれば何もしない） */
+  /**
+   * 区切りの置き場を消す（2 時間で左右 1.4GB。ログだけは原因を追えるよう残す）。音声はもう置いてあるので、消せなくても続きは止めない。
+   * まとめた音声がまだ残っていれば消さない: 別のディスクへ写している途中で終わったのかもしれず、消すと完全な音声を失う
+   */
+  async function clearSegments(recorderId: string): Promise<void> {
+    const source = path.join(d.folder, recorderId);
+    try {
+      const names = await fs.readdir(source).catch(() => null);
+      if (!names || names.some((name) => name.endsWith(".m4a"))) return;
+      await keepRecorderLog(d.folder, recorderId);
+      await fs.rm(source, { recursive: true, force: true });
+    } catch (e) {
+      d.log.warn(`会議の録音の区切りの置き場 ${recorderId} を消せませんでした`, e);
+    }
+  }
+
+  /** 音声をノートの隣に置き、区切りの置き場を消す（もう置いてあれば、残った片付けだけをする） */
   async function placeAudio(row: RecordingRow, state: Pick<RecorderState, "audio" | "elapsed_ms"> | null): Promise<RecordingRow> {
     const file = row.audio_files[0];
     if (!file || !row.recorder_id) return row;
     const place = d.resolve(row.place);
     const target = audioPathFor(row.note_path, file.name);
-    if (await d.notes.areaFiles.exists(place.project, place.area, target)) return row;
+    if (await d.notes.areaFiles.exists(place.project, place.area, target)) {
+      await clearSegments(row.recorder_id);
+      return row;
+    }
     const source = path.join(d.folder, row.recorder_id);
     let audio = state?.audio ?? null;
     let duration = state?.elapsed_ms ?? null;
@@ -96,9 +115,7 @@ export function createAfterStop(d: AfterStopDeps) {
     // 長さは、置いたらすぐ残す（区切りを消している間に終わると、音声はあるのに長さが分からず、続きも録れず分け直しもできなくなる）。
     // 起こし直し（長さの分かる processing）と取り違えないよう、状態も一緒に進める
     const placed = d.store.update(row.id, { state: "diarizing", audio_files: [{ ...file, duration_ms: duration }, ...row.audio_files.slice(1)] }) ?? row;
-    // 区切り（2 時間で左右 1.4GB）は、音声をノートの隣に置き、文字にし終えてから消す（ログだけは原因を追えるよう残す）
-    await keepRecorderLog(d.folder, row.recorder_id);
-    await fs.rm(source, { recursive: true, force: true });
+    await clearSegments(row.recorder_id);
     return placed;
   }
 

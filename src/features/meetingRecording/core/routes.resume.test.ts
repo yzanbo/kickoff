@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import type { RecorderSegment, RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import { setup, until } from "@/app/core/testing/testServer";
-import { emitSegment, getRecording, readNote, startRecording, type Setup } from "@/features/meetingRecording/testing/recordingSteps";
+import { emitSegment, getRecording, readNote, startRecording, stopWith, type Setup } from "@/features/meetingRecording/testing/recordingSteps";
 import { testRecorderState } from "./testing";
 
 /** 2 つの区切りのうち 1 つ目だけを起こし、止めて「保存しています」になったところで終わった様子を作る（state は録音のコマンドが残した状態） */
@@ -38,4 +38,40 @@ test("録っている途中で落ちて保存の途中で終わった録音: 状
   s.startFeature("meetingRecording");
   await until(async () => (await getRecording(s, at.recordingId)).state === "done");
   assert.equal(await linesOf(s, at.note), 2);
+});
+
+test("音声を置いたあとの片付けに失敗しても、分析は続ける。残った区切りは、次に起動して続きを流すときに消す", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const at = await startRecording(s);
+  // 消せないもの（書き込めないフォルダの中のファイル）を置いて、片付けを失敗させる
+  const locked = path.join(at.dir, "locked");
+  fs.mkdirSync(locked);
+  fs.writeFileSync(path.join(locked, "a"), "a");
+  fs.chmodSync(locked, 0o500);
+  onTestFinished(() => {
+    if (fs.existsSync(locked)) fs.chmodSync(locked, 0o700);
+  });
+  const recordingId = at.recording.id;
+  await stopWith(s, { ...at, recordingId }, null);
+  const done = await getRecording(s, recordingId);
+  assert.deepEqual([done.state, done.error, done.audio_files[0].duration_ms], ["done", null, 30_000]);
+  assert.ok(fs.existsSync(locked));
+  fs.chmodSync(locked, 0o700);
+  s.k.db.prepare("UPDATE meeting_recordings SET state = 'diarizing' WHERE id = ?").run(recordingId);
+  s.startFeature("meetingRecording");
+  await until(async () => (await getRecording(s, recordingId)).state === "done");
+  assert.equal(fs.existsSync(at.dir), false);
+});
+
+test("ノートの隣に音声があっても、まとめた音声が置き場に残っていれば消さない（写している途中で終わったのかもしれない）", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const at = await startRecording(s);
+  const recordingId = at.recording.id;
+  await stopWith(s, { ...at, recordingId }, null);
+  fs.mkdirSync(at.dir);
+  fs.writeFileSync(path.join(at.dir, "audio.m4a"), "完全な音声");
+  s.k.db.prepare("UPDATE meeting_recordings SET state = 'processing' WHERE id = ?").run(recordingId);
+  s.startFeature("meetingRecording");
+  await until(async () => (await getRecording(s, recordingId)).state === "done");
+  assert.equal(fs.readFileSync(path.join(at.dir, "audio.m4a"), "utf8"), "完全な音声");
 });
