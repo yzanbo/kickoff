@@ -2,7 +2,6 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { groupsApi } from "@/features/groups/ui";
 import { dropChatsToGroup, targetMarkClass, useGroupTargets } from "@/features/chatList/ui";
-import { useProjects } from "@/features/projects/ui";
 import type { BoardDropTypes } from "./boardDrops";
 
 /** 落としたあとの操作を流す（失敗の出し方は呼ぶ側。列は列の上の文、レーンはお知らせ） */
@@ -25,7 +24,6 @@ export function useGroupDropTargets(
     before,
   }: { groups: readonly ChatGroup[]; ungroupedAt?: number; setUngroupedAt?: (at: number) => void; run: Run; before?: (chats: Chat[]) => Promise<boolean> },
 ) {
-  const { projectName } = useProjects();
   const columns = mode === "columns";
   const drop = useGroupTargets<BoardDropTypes>({
     projectId,
@@ -37,7 +35,7 @@ export function useGroupDropTargets(
     },
     on: {
       chats: (plan, groupId, note) =>
-        run(() => dropChatsToGroup(plan, { project: { id: projectId, name: projectName(projectId) }, groupId, groups, note }), "グループを移せませんでした"),
+        run(() => dropChatsToGroup(plan, { projectId, groupId, groups, note }), "グループを移せませんでした"),
     },
     // アーカイブ済みのカードは確かめて戻してから入れる。ほかのプロジェクトのチャットは列だけ
     handles: { archived: true, foreign: columns, child: false },

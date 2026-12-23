@@ -52,7 +52,7 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
       const v = planGroupDrop(picked, { projectId: picked[0].project_id, groupId, handles: { archived: false, foreign: false, child: true } }, chatDropLookup);
       if (v.kind === "blocked") return void alert("グループへ移せません", v.reason);
       if (v.kind !== "ok") return;
-      await dropChatsToGroup(v.plan, { groupId, groups: moveGroups ?? [], note: v.note }).catch(reportFailure("グループを移せませんでした"));
+      await dropChatsToGroup(v.plan, { projectId: picked[0].project_id, groupId, groups: moveGroups ?? [], note: v.note }).catch(reportFailure("グループを移せませんでした"));
       done();
     },
   };

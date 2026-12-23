@@ -160,12 +160,12 @@ export const markChatsSeen = (chats: Chat[]) =>
  */
 export async function confirmMoveChatToProject(
   target: Chat | readonly Chat[],
-  project: { id: number; name: string; kind?: ProjectKind | null },
+  project: { id: number; name: string; kind: ProjectKind | null },
   { group }: { group?: { id: number; name: string } } = {},
 ): Promise<boolean> {
   const chats = listOf(target);
   const one = chats.length === 1 ? chats[0] : null;
-  const common = isCommonProject({ kind: project.kind ?? null });
+  const common = isCommonProject(project);
   const lost = [chats.some((c) => c.group_id !== null) && "グループ", chats.some((c) => c.worktree_path) && "作業場所（ワークツリー）"].filter(Boolean).join("・");
   const children = chats.reduce((n, c) => n + knownDescendantCount(c.id), 0);
   const ok = await confirm({

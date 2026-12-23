@@ -49,7 +49,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
       // 運んだチャット（選んでいた複数も）: グループを移す・アーカイブ済みは確かめて戻して入れる・子チャットだけのものは確かめて親から外して入れる・
       // ほかのプロジェクトのものは確かめてからこのプロジェクトへ移して入れる（No Chat Group ならグループなし。確かめは 1 回）
       chats: (plan, groupId, note) =>
-        void dropChatsToGroup(plan, { project, groupId, groups, note }).catch(reportFailure("グループを移せませんでした")),
+        void dropChatsToGroup(plan, { projectId, groupId, groups, note }).catch(reportFailure("グループを移せませんでした")),
       // 送る前の新しいチャット（下書き）は、作成先のグループを変える（送ったときにそのグループに入る）
       draft: (draft, groupId) => setDraftGroup(draft, groupId ?? undefined, groups.find((g) => g.id === groupId)?.name),
     },

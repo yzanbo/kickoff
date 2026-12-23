@@ -1,7 +1,7 @@
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { moveTargetRefusal, type ProjectKind } from "@shared/projects/kinds";
+import { moveTargetRefusal } from "@shared/projects/kinds";
 import { errorMessage } from "@shared/foundation/errors";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { busyBlockReason, chatsApi, confirmArchiveChats, confirmChatsToGroup, eachChat, knownChat, moveDroppedChatToProject } from "@/features/chat/ui";
@@ -52,11 +52,11 @@ export async function archiveDroppedChats({ archive, regroup }: ArchivePlan<Chat
 }
 
 /**
- * 落とした先（project はほかのプロジェクトのチャットを移す先。ほかのプロジェクトのものを受けないとき（下の欄の「移動」）は省く。
- * groupId は null = グループなし・groups は確かめの文に出す名前を引くそのプロジェクトのグループ。note は除いたものの知らせ）
+ * 落とした先（ほかのプロジェクトのチャットは projectId のプロジェクトへ移す。名前と種類の写しは渡さず、使うときにいまの一覧から引く）。
+ * groupId は null = グループなし・groups は確かめの文に出す名前を引くそのプロジェクトのグループ。note は除いたものの知らせ
  */
 export interface GroupDropTarget {
-  project?: { id: number; name: string; kind?: ProjectKind | null };
+  projectId: number;
   groupId: number | null;
   groups: readonly ChatGroup[];
   note?: string | null;
@@ -65,11 +65,15 @@ export interface GroupDropTarget {
 /**
  * グループ（とグループなし）へ落としたチャットを扱う（planGroupDrop の結果）。ほかのプロジェクトのものは確かめてからそのプロジェクトへ移して入れ、
  * 同じプロジェクトのものは、1 件ならそれぞれの扱い（グループを移す・確かめて戻す・確かめて親から外す）、2 件以上なら確かめを 1 回にまとめる
- * （confirmChatsToGroup）。1 件のグループの移動の失敗は投げる（呼ぶ側が知らせる）
+ * （confirmChatsToGroup）。1 件のグループの移動の失敗と、移す先のプロジェクトがないときは投げる（呼ぶ側が知らせる）
  */
-export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { project, groupId, groups, note }: GroupDropTarget): Promise<void> {
+export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, groupId, groups, note }: GroupDropTarget): Promise<void> {
   const groupName = groupNameIn(groups, groupId) ?? NO_GROUP_LABEL;
-  if (plan.foreign.length > 0) return project && moveDroppedChatToProject(plan.foreign, project, groupId === null ? undefined : { id: groupId, name: groupName });
+  if (plan.foreign.length > 0) {
+    const project = currentProjectsIndex().projectsById.get(projectId);
+    if (!project) throw new Error("プロジェクトが見つかりません");
+    return moveDroppedChatToProject(plan.foreign, project, groupId === null ? undefined : { id: groupId, name: groupName });
+  }
   const total = groupPlanSize(plan);
   if (total === 0) return;
   if (total === 1) {
