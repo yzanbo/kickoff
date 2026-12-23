@@ -26,6 +26,8 @@ test("使っているブランチ（本体の main など）の取り出しと�
   const using = { refs, in_use: ["refs/heads/main"] };
   assert.deepEqual(baseFieldStateOf("main", using, "checkout"), { disabled: true, note: "本体などの作業場所で使っているブランチなので、取り出せません", blocked: true });
   assert.equal(baseFieldStateOf("task/0136", using, "checkout").blocked, false);
+  // git switch Main と打つと、作業場所の答えは「Main」になる
+  assert.equal(baseFieldStateOf("main", { refs, in_use: ["refs/heads/Main"] }, "checkout").blocked, true);
   assert.match(baseFieldStateOf("Main", using, "checkout").note ?? "", /「main」と大文字・小文字だけ違う/);
   assert.equal(baseFieldStateOf("Task/0137", using, "refuse").blocked, true);
   assert.equal(baseFieldStateOf("Origin/main", using, "checkout").blocked, false);

@@ -2,7 +2,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { worktreeBaseLabel } from "@shared/foundation/worktreeBase";
+import { branchKey, worktreeBaseLabel } from "@shared/foundation/worktreeBase";
 import { runCommand } from "@/foundation/core/system/exec";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
@@ -59,7 +59,7 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
   const existing = (await listWorktrees(repo, { fresh: true })).find((w) => w.root === target);
   if (existing && existing.branch === branch && !existing.prunable) return { list: await listWorktrees(repo), how: "reused" };
   if (await fs.stat(target).catch(() => null)) throw new Conflict(`フォルダがすでにあります: ${target}`);
-  const user = exists ? (await branchesInUse(repo)).get(branch) : undefined;
+  const user = exists ? (await branchesInUse(repo)).get(branchKey(branch)) : undefined;
   if (user) throw new Conflict(`ブランチ「${branch}」は${user.main ? "本体" : `ワークツリー（${user.root}）`}で使っているので、取り出せません。別の名前にしてください`);
   if (prefix) {
     const from = exists ? `refs/heads/${branch}` : (origin?.base?.sha ?? "HEAD");

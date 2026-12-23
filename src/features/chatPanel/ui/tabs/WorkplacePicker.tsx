@@ -34,7 +34,7 @@ export function WorkplacePicker({ projectId, value, onChange }: { projectId: num
   const values = [...worktrees.map((w) => (w.main ? "" : w.path)), NEW];
   const labels: Record<string, string> = Object.fromEntries(worktrees.map((w) => [w.main ? "" : w.path, `${kindOf(w.main)}｜${worktreeLabel(w)}`]));
   labels[NEW] = value.kind === "new" ? `新しい WT｜${value.branch}` : "＋ 新しいワークツリー…";
-  const { kind, name } = placeChipOf(value, listed);
+  const { kind, name } = placeChipOf(value, listed, worktrees);
   // 新しいワークツリーは選んだ元、いまあるものはチャットの見出しのチップと同じ行（元のブランチの様子・実行環境）
   const newBase = value.kind === "new" ? newWorktreeBaseNote(value.base) : null;
   const notes = value.kind === "new" ? (newBase ? [newBase] : []) : workplaceDecorLines(projectId, current || null, list);

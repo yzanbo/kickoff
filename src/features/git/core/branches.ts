@@ -1,12 +1,14 @@
 // ブランチ・タグの操作（履歴の左の一覧・コミットのチップの右クリック）と、途中で止まったマージ・リベースの扱い
 import type { GitBranchAction, GitConflictResolution, GitMergePreview, GitOperationAction } from "@shared/git/types";
 import { localRef } from "@shared/foundation/worktreeBase";
-import { Invalid } from "@/foundation/core/errors";
+import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
-import { assertBranchName, currentBranch, hasRef, isAncestor, readStashes } from "@/foundation/core/workplace/reads";
+import { assertBranchName, caseTwinProblem, currentBranch, hasRef, isAncestor, readStashes } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "@/foundation/core/workplace/operation";
+import { dropStash } from "@/foundation/core/workplace/stashes";
+import { branchHolder } from "@/foundation/core/workplace/worktrees";
 import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, requireTracked, runStoppable, splitRemoteBranch, type BranchActionRunner } from "./actionKit";
 import { COMMIT_ACTIONS } from "./commitActions";
 import { forcePush } from "./forcePush";
@@ -16,6 +18,8 @@ import { pushTo } from "./push";
 async function assertNewBranchName(repo: string, name: string): Promise<void> {
   assertRefName(name);
   await assertBranchName(name);
+  const twin = await caseTwinProblem(repo, name);
+  if (twin) throw new Invalid(twin);
   if (await hasRef(repo, `refs/heads/${name}`)) throw new Invalid(`同じ名前のブランチがあります: ${name}`);
 }
 
@@ -118,6 +122,8 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
     assertRefName(a.branch);
     // リモートのブランチも消すなら、手元を消す前に相手を決める（決められなければ、手元も消さずに断る）
     const tracked = a.remote ? await requireTracked(repo, a.branch) : null;
+    const holder = await branchHolder(repo, a.branch);
+    if (holder) throw new Invalid(`ブランチ「${a.branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
     await git(repo).run(["branch", a.force ? "-D" : "-d", a.branch]);
     if (tracked) await net.run(["push", "-q", tracked.to.remote, "--delete", `refs/heads/${tracked.to.branch}`]);
     return DONE;
@@ -144,10 +150,22 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
     if ((await stashCount(repo)) === before) throw new Invalid("退避する変更がありません");
     return DONE;
   },
-  // 戻した変更が作業中の変更とぶつかったら、衝突したファイルを返す（pop でも退避は消えずに残る）
-  stash_pop: (repo, a) => runStoppable(repo, ["stash", "pop", "-q", a.ref]),
-  stash_apply: (repo, a) => runStoppable(repo, ["stash", "apply", "-q", a.ref]),
-  stash_drop: (repo, a) => local(repo, ["stash", "drop", "-q", a.ref]),
+  // 戻した変更が作業中の変更とぶつかったら、衝突したファイルを返す（pop でも退避は消えずに残る）。git の stash pop は位置でしか指せないので、戻してから自分で消す
+  stash_pop: async (repo, a) => {
+    await requireStash(repo, a.hash);
+    const done = await runStoppable(repo, ["stash", "apply", "-q", a.hash]);
+    if (done.conflicts.length === 0) await dropStash(repo, a.hash);
+    return done;
+  },
+  stash_apply: async (repo, a) => {
+    await requireStash(repo, a.hash);
+    return runStoppable(repo, ["stash", "apply", "-q", a.hash]);
+  },
+  stash_drop: async (repo, a) => {
+    await requireStash(repo, a.hash);
+    if (!(await dropStash(repo, a.hash))) throw new Conflict("ほかの作業場所が退避を変えている最中なので、消せませんでした。もう一度やり直してください");
+    return DONE;
+  },
   ...COMMIT_ACTIONS,
 };
 
@@ -155,6 +173,11 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
 export function runBranchAction(repo: string, a: GitBranchAction, remoteGit: RemoteGit): Promise<{ conflicts: string[] }> {
   const run = BRANCH_ACTIONS[a.action] as BranchActionRunner<GitBranchAction["action"]>;
   return run(repo, a, remoteGit(repo, { timeout: NETWORK_TIMEOUT }));
+}
+
+/** 画面で選んだ退避が、まだ一覧にあるか（ほかの作業場所が、もう戻した・消したかもしれない） */
+async function requireStash(repo: string, hash: string): Promise<void> {
+  if (!(await readStashes(repo)).some((s) => s.sha === hash)) throw new Invalid("この退避は、もう一覧にありません");
 }
 
 /** 退避の数 */

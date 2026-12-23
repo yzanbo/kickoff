@@ -5,7 +5,8 @@ import type { ChatEventDataOf, WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef
 import type { ProviderId } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { folderName, workplaceLabel } from "@shared/chat/workplaceBoundaries";
-import { carryLines, carryUnstagedNote, submodulesNote } from "./carryNotes";
+import { fileNames } from "@shared/foundation/fileNames";
+import { carryLines, carryUnstagedNote, carryUntakenNote, submodulesNote } from "./carryNotes";
 
 type MoveData = ChatEventDataOf<"workplace_moved">;
 
@@ -47,7 +48,9 @@ export function workplaceMoveLine(data: MoveData): string {
 function situationNotes(data: MoveData): string[] {
   const notes: string[] = [];
   if (data.after_finish) notes.push("先にワークツリーを片付けてから移しました");
+  if (data.base_gone !== undefined) notes.push(`元のブランチ「${data.base_gone}」は消えていたので、予約したときの中身から作りました`);
   if (data.submodules_left?.length) notes.push(submodulesNote(data.submodules_left));
+  if (data.copies_left?.length) notes.push(`書き込めないフォルダにあるなどで外せず、元の作業場所にも同じものが残っている新しいファイル: ${fileNames(data.copies_left)}`);
   if (data.running?.length) notes.push(`元の作業場所で動いているもの（${data.running.join("、")}）は止めずに残しました`);
   if (data.busy) notes.push(`移した先では、ほかのチャット ${data.busy} 件が作業中です（同じファイルを書き換えるとぶつかることがあります）`);
   return notes;
@@ -64,8 +67,11 @@ const REASON_WORDS: Record<WorkplaceMoveReason, string> = {
 
 /** そのままでは入らなかった変更のこと。直すものがあるときの中身は、直し終えるまで添える知らせ（carryConflictNote）で伝える */
 function carriedState(carry: WorkplaceCarry): string {
-  if (carry.unresolved.length + carry.blocked.length === 0) return carryUnstagedNote(carry);
-  return "その一部は、移した先の中身とぶつかりました（まだ直っていないものがあれば、別の知らせで伝えます）。";
+  const conflicted = carry.unresolved.length + carry.blocked.length > 0;
+  return [
+    ...(conflicted ? ["その一部は、移した先の中身とぶつかりました（まだ直っていないものがあれば、別の知らせで伝えます）。"] : carry.unstaged ? [carryUnstagedNote(carry)] : []),
+    ...(carry.untaken?.length ? [carryUntakenNote(carry.untaken, carry.backup)] : []),
+  ].join("\n");
 }
 
 /** コミットしていない変更がどうなったか（AI への知らせ） */

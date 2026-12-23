@@ -1,10 +1,11 @@
 import "./WorktreePicker.css";
 import { GitBranch } from "lucide-react";
 import { useEffect } from "react";
-import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
+import type { GitWorktree } from "@shared/foundation/workplace";
 import { cx } from "@/foundation/ui/lib/cx";
 import { baseName } from "@/foundation/ui/lib/format";
 import { useWorktrees, worktreesStore } from "./worktreesStore";
+import { pickerOptionsOf } from "./workplace";
 import { useWorkplaceNotes } from "./workplaceDecor";
 
 /** ワークツリーの短い名前（ブランチ名。なければフォルダ名） */
@@ -27,20 +28,20 @@ export function WorktreePicker({
   version: number;
 }) {
   // プロジェクトで共通の一覧（変更の一覧を取り直したら、古くなっていれば取り直す）
-  // 選べるのは本体と、使えるワークツリーだけ（消えた・プロジェクトのフォルダがないものはコアが断る）
-  const worktrees = useWorktrees(projectId)?.filter((w) => w.main || isUsableWorktree(w));
+  const worktrees = useWorktrees(projectId);
+  const options = worktrees && pickerOptionsOf(worktrees, value ?? null);
   const noteOf = useWorkplaceNotes();
   useEffect(() => worktreesStore.ensure(projectId), [projectId, version]);
-  if (!worktrees || worktrees.length <= 1) return null;
+  if (!options || options.length <= 1) return null;
   return (
     <label className={cx("new-chat-group pill worktree-picker", value && "has-group")} title="作業場所（ワークツリー）を選ぶ">
       <GitBranch size={12} aria-hidden />
       <select className="pill-select" aria-label="作業場所" value={value ?? ""} onChange={(e) => onChange(e.target.value || undefined)}>
-        {worktrees.map((w) => {
-          const note = w.main ? null : noteOf(w.path);
+        {options.map(({ path, name }) => {
+          const note = path === null ? null : noteOf(path);
           return (
-            <option key={w.path} value={w.main ? "" : w.path}>
-              {w.main ? `本体（${worktreeLabel(w)}）` : worktreeLabel(w)}
+            <option key={path ?? ""} value={path ?? ""}>
+              {path === null ? `本体（${name}）` : name}
               {note ? `（${note}）` : ""}
             </option>
           );

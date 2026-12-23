@@ -22,7 +22,7 @@ export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "ter
 
 export function workplaceMoveRoutes({ store, runner, move, terminals, workplace, now, chatParam }: WorkplaceMoveRouteDeps) {
   // 作業場所を移す（画面の見出しのチップ・右クリックの「作業場所を変更」）。子チャットは移さない
-  const moveDeps = { reservedFolders: () => runner.reservedFolders(), terminals, workplace, now };
+  const moveDeps = { store, reservedFolders: () => runner.reservedFolders(), terminals, workplace, now };
   return implement(workplaceMoveContract, {
     context: { chatId: chatParam },
     // 別のプロジェクトへ移す（右クリックの「プロジェクトを移動」）。作業フォルダが変わるので、会話を新しいセッションに写して区切りを置く（子チャットもそれぞれ）

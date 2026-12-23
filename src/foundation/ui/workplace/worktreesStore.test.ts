@@ -16,4 +16,6 @@ test("作業場所があるか: 手元の一覧にあれば読み直さず、な
   assert.equal(list.mock.calls.length, 0);
   assert.equal(await aliveWorktree(1, made.path), made.path);
   assert.equal(await aliveWorktree(1, "/repo-worktrees/removed"), null);
+  list.mockRejectedValue(new Error("つながらない"));
+  assert.equal(await aliveWorktree(1, "/repo-worktrees/removed"), "/repo-worktrees/removed", "取り直せなければ、本体とは決めない");
 });

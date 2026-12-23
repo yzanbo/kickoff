@@ -8,15 +8,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { AI_MOVE_WORKPLACE_TOOL, type AiWorkplaceTarget } from "@shared/workplaceMove/aiWorkplace";
 import type { Chat } from "@shared/chat/types";
-import { localRef, worktreeBaseLabel } from "@shared/foundation/worktreeBase";
+import { localRef, sameBranch, worktreeBaseLabel, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { submodulesNote } from "@shared/workplaceMove/carryNotes";
 import { COMMON_PROJECT_LABEL, COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type ChatStoreDeps } from "@/features/chat/core/index";
-import { findBaseByName } from "@/foundation/core/workplace/bases";
+import { findBaseByName, resolveBase } from "@/foundation/core/workplace/bases";
 import { carryChanges, carryRefusal } from "@/foundation/core/workplace/carry";
 import { listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
-import type { WorkplaceMovePlan } from "./reserve";
+import { newWorktreeLabel, type WorkplaceMovePlan } from "./reserve";
 import { busyChatsIn, CHILD_PROJECT_MOVE_REFUSAL, terminalLabel } from "./target";
 import { runningTerminals, workplaceMoveBlocked, type WorkplaceUserMoveDeps } from "./userMove";
 
@@ -36,7 +36,7 @@ interface AiWorkplaceMoveInput {
   project?: string | number;
 }
 
-/** 持っていく変更（submodules = 中の変更を持っていけず、元の作業場所に残すサブモジュール） */
+/** 持っていく変更（submodules = 中の変更を持っていけず、元の作業場所に残す、サブモジュールと中の別のリポジトリ） */
 interface CarryRequest {
   label: string;
   files: string[];
@@ -101,6 +101,14 @@ async function reserveProjectMove(deps: AiWorkplaceDeps, chat: Chat, input: AiWo
   ].join("\n");
 }
 
+/** 選んだ元のいまのコミット。元がない・移すより先に片付ける（そのときには元のブランチがもうない）なら断る */
+async function usableBase(repo: string, base: WorktreeStart, reservedFolders: () => Set<string>): Promise<string> {
+  const [{ sha }, list] = await Promise.all([resolveBase(repo, base), listWorktrees(repo)]);
+  if (base.kind === "branch" && list.some((w) => w.branch !== null && sameBranch(localRef(w.branch), base.ref) && reservedFolders().has(w.path)))
+    throw new Error(`元のブランチ「${worktreeBaseLabel(base)}」のワークツリーは片付けを予約していて、移す前にブランチごと消えます。ほかの元を選んでください`);
+  return sha;
+}
+
 /** chatId のチャットの AI に渡す、作業場所を移す予約のツールの中身 */
 export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): AiWorkplaceTools {
   return {
@@ -130,10 +138,10 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
         const problem = await newWorktreeProblem(project.repo_path, branch);
         if (problem) throw new Error(problem);
         const base = baseName === null ? null : await findBaseByName(project.repo_path, baseName);
-        // 移すより先に片付けるので、そのときには元のブランチがもうない（予約を置き換える前に断る）
-        if (base?.kind === "branch" && (await listWorktrees(project.repo_path)).some((w) => w.branch !== null && localRef(w.branch) === base.ref && reservedFolders.has(w.path)))
-          throw new Error(`元のブランチ「${worktreeBaseLabel(base)}」のワークツリーは片付けを予約していて、移す前にブランチごと消えます。ほかの元を選んでください`);
-        const label = `新しいワークツリー（${branch}${base ? `、元: ${worktreeBaseLabel(base)}` : ""}）`;
+        const checkBase = async () => (base ? { baseSha: await usableBase(project.repo_path, base, () => deps.reservations.reservedFolders()) } : {});
+        // 承認を聞く前に断る
+        await checkBase();
+        const label = newWorktreeLabel(branch, base);
         let carry = false;
         if (input.carry) {
           if (finishing) throw new Error("このワークツリーは片付けを予約しているので、変更は持っていけません（片付けるときに控えに入ります。片付けの予約は取り消せません）。持っていかずに移してください");
@@ -147,7 +155,9 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
             carry = true;
           }
         }
-        plan = { body: { worktree_path: null, new_worktree_branch: branch, new_worktree_base: base, ...(carry ? { carry: true } : {}) }, label, continuation };
+        // 承認を待つ間に、元が消える・片付けが予約されることがある。確かめてから予約するまでは待ちを挟まない
+        const based = await checkBase();
+        plan = { body: { worktree_path: null, new_worktree_branch: branch, new_worktree_base: base, ...(carry ? { carry: true } : {}) }, ...based, label, continuation };
       } else {
         if (input.carry) throw new Error("コミットしていない変更を持っていけるのは、新しいワークツリーへ移すときだけです（いまある作業場所の変更とぶつかりうるため）");
         let worktreePath: string | null = null;

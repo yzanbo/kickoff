@@ -48,3 +48,26 @@ test("移動を先に予約: その元のブランチの片付けは断り、移
   assert.match(await t.finish(), /新しいワークツリー（feat\/next）は、元のブランチを選んでいないので、片付けのあと、本体のブランチから作ります/);
   assert.equal(await t.movedFromMain(), true);
 });
+
+test("予約の元のブランチの名前を履歴で変えたら、予約も作業中の様子も新しい名前になり、そのブランチから作って移る。ほかのブランチの名前なら変えない", async () => {
+  const ctx = setup();
+  const { api } = ctx;
+  const chatId = await mainChat(ctx);
+  const git = gitIn(ctx.project.repo_path);
+  git("branch", "base", git("commit-tree", "main^{tree}", "-p", "main", "-m", "base").trim());
+  git("branch", "other");
+  const { tools, release } = await busyTurn(ctx, chatId);
+  await tools.move({ to: "new_worktree", branch: "feat/next", base_branch: "base" }, allow);
+  const rename = (branch: string, name: string) => api("POST /api/projects/:projectId/git/branch-action", { params: { projectId: ctx.project.id }, body: { action: "rename_branch", branch, name } });
+  const shown = async () => (await liveOf(ctx, chatId)).workplace_move;
+  assert.equal((await rename("other", "other2")).status, 200);
+  assert.equal((await shown())?.base_ref, "refs/heads/base");
+  assert.equal((await rename("base", "renamed")).status, 200);
+  assert.deepEqual([(await shown())?.base_ref, (await shown())?.label], ["refs/heads/renamed", "新しいワークツリー（feat/next、元: renamed）"]);
+  // 新しい名前で守る（大文字・小文字の違いは問わない）
+  await assert.rejects(ctx.moveBases.assertFree(ctx.project.repo_path, ["refs/heads/Renamed"]), /ブランチ「renamed」を元に移る予約/);
+  release();
+  await untilIdle(ctx, chatId);
+  assert.ok((await chatOf(ctx, chatId)).worktree_path?.endsWith("feat-next"));
+  assert.equal(git("rev-parse", "feat/next"), git("rev-parse", "renamed"));
+});

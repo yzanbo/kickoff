@@ -52,10 +52,11 @@ const existing = ({ tips }: BranchTips, refs: readonly string[]): string[] => [.
 /** その名前のブランチの先（手元と、見るリモートのもの。GitHub でマージした直後は手元が古いので、両方見る） */
 export const tipsNamed = (branches: BranchTips, name: string): string[] => existing(branches, [localRef(name), ...mainRemotes(branches).map((r) => remoteRef(r, name))]);
 
-/** 既定のブランチの名前（いくつも当てはまるときに出す名前がぶれないよう、1 つに決める。リモートの HEAD → main → master。なければ null） */
+/** 既定のブランチの名前（いくつも当てはまるときに出す名前がぶれないよう、1 つに決める。見るリモートの HEAD → main → master → ほかのリモートの HEAD。なければ null） */
 export function defaultBranchOf(branches: BranchTips): string | null {
-  const [head] = inOrder(branches.heads.keys());
-  return branches.heads.get(head) ?? ["main", "master"].find((name) => tipsNamed(branches, name).length > 0) ?? null;
+  const { heads } = branches;
+  const headIn = (remotes: readonly string[]) => remotes.map((r) => heads.get(r)).find((name) => name !== undefined);
+  return headIn(mainRemotes(branches)) ?? ["main", "master"].find((name) => tipsNamed(branches, name).length > 0) ?? headIn(inOrder(heads.keys())) ?? null;
 }
 
 /** 元のブランチの名前を、リモートとブランチに分けたもの */

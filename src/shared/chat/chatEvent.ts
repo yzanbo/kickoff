@@ -123,8 +123,12 @@ export type ChatEventData =
       carried?: true;
       /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら付けない） */
       carry?: WorkplaceCarry;
-      /** 変更を持っていったとき、中の変更が元の作業場所に残ったサブモジュール */
+      /** 元に選んだブランチ（名前）が消えていたので、予約したときのコミットから作った */
+      base_gone?: string;
+      /** 変更を持っていったとき、元の作業場所に残った、中の別のリポジトリ（サブモジュールなど） */
       submodules_left?: string[];
+      /** 変更を持っていったとき、元の作業場所から外せず、両方にある新しいファイル */
+      copies_left?: string[];
       backed_up?: true;
       /** 元の作業場所で動いている内蔵ターミナル（止めずに残した。AI が移したとき） */
       running?: string[];
@@ -165,12 +169,13 @@ interface CarriedFile {
 
 /**
  * 持っていった変更が、そのままでは入らなかったとき。unresolved: 移した先の中身とぶつかったファイル / blocked: 移した先に別の中身があり、入らなかった新しいファイル /
- * unstaged: ステージの状態が元どおりでない / backup: 控えのコミットの番号
+ * unstaged: ステージの状態が元どおりでない / untaken: 移した先のマージの決まり（.gitattributes）のために入らず、移した先の中身のままのファイル（なければ付けない） / backup: 控えのコミットの番号
  */
 export interface WorkplaceCarry {
   unresolved: CarriedFile[];
   blocked: CarriedFile[];
   unstaged: boolean;
+  untaken?: string[];
   backup: string;
 }
 

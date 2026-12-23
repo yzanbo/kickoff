@@ -12,10 +12,10 @@ export function hasRef(repo: string, ref: string): Promise<boolean> {
   return git(repo).ok(["rev-parse", "--verify", "-q", ref]);
 }
 
-/** 同じブランチになってしまう名前なら、その理由（大文字・小文字だけ違うブランチがある。なければ null） */
-export async function caseTwinProblem(repo: string, branch: string): Promise<string | null> {
+/** 同じブランチになってしまう名前なら、その理由（大文字・小文字だけ違うブランチがある。なければ null）。advice = どうすればよいか */
+export async function caseTwinProblem(repo: string, branch: string, advice = "別の名前にしてください"): Promise<string | null> {
   const twin = caseTwinOf(branch, await git(repo).lines(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"]));
-  return twin === null ? null : `「${branch}」は、いまあるブランチ「${twin}」と大文字・小文字だけが違います。Mac では同じブランチになるので、別の名前にしてください`;
+  return twin === null ? null : `「${branch}」は、いまあるブランチ「${twin}」と大文字・小文字だけが違います。Mac では同じブランチになるので、${advice}`;
 }
 
 /** フォルダが Git で管理されているか（作業ツリーの中か。フォルダがない・Git でなければ false） */

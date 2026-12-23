@@ -102,7 +102,7 @@ test("移動確認: サブモジュールの中の変更は、持っていけず
   assert.deepEqual(await confirmWorkplaceMove(place, makeCheck({ submodules: ["lib"] }), makeChat(1)), { carry: false });
   const req = only[0];
   assert.ok(req?.kind === "confirm");
-  assert.match(req.message ?? "", /^サブモジュールの中の変更は持っていけないので、元の作業場所に残します: lib。/);
+  assert.match(req.message ?? "", /^中の別の Git リポジトリ（サブモジュールなど）の変更は持っていけないので、元の作業場所に残します: lib。/);
   assert.equal(req.checks?.some((c) => c.label.includes("持っていく")), false);
 });
 

@@ -99,6 +99,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   // 新しいブランチを何から作ったかの記録
   const bases = new WorktreeBaseRecords(stores.worktreeBases);
   deps.git.onBranchRenamed((dir, from, to) => bases.renamed(dir, from, to));
+  deps.git.onBranchRenamed((dir, from, to) => moveBases.renamed(dir, from, to));
   // ブランチを替えた・ワークツリーを足した消したら、一覧の覚えを捨ててから知らせる（画面が取り直す）
   const changed = (project_id: number) => k.bus.publish({ type: "worktrees_changed", project_id });
   const headWatch = new HeadWatch((project_id) => {

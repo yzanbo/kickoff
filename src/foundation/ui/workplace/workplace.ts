@@ -32,23 +32,38 @@ export const workplacePath = (place: WorkplaceChoice): string | null | undefined
 export const isGoneWorktree = (list: readonly GitWorktree[] | undefined, worktree: string | null): boolean =>
   Boolean(list && worktree && !list.some((w) => w.path === worktree && !w.main && isUsableWorktree(w)));
 
-/** 取り直した一覧（reload）でも、もうないワークツリーか。取り直せなかったときは、手元の一覧のとおり「ない」とする */
-export const isStillGone = (reload: () => Promise<readonly GitWorktree[]>, worktree: string): Promise<boolean> =>
+/** 手元の一覧にないワークツリーを、取り直した一覧（reload）で確かめた答え。unknown = 取り直せなかった（ないとは言えない。作ったばかりのものかもしれない） */
+export type WorktreeCheck = "listed" | "gone" | "unknown";
+
+export const checkWorktree = (reload: () => Promise<readonly GitWorktree[]>, worktree: string): Promise<WorktreeCheck> =>
   reload().then(
-    (list) => isGoneWorktree(list, worktree),
-    () => true,
+    (list) => (isGoneWorktree(list, worktree) ? "gone" : "listed"),
+    () => "unknown",
   );
 
 /**
- * もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で出す）。
- * 一覧にないときはフォルダ名で出す（プロジェクトのフォルダがリポジトリの中のフォルダなら、worktree はその中の位置なので、本体と同じ分を除いたワークツリーのフォルダ）
+ * 一覧にないワークツリーのフォルダの名前。プロジェクトのフォルダがリポジトリの中のフォルダなら、worktree はその中の位置なので、本体と同じ分を除いて
+ * ワークツリーのフォルダの名前にする（除かないと、どれも「web」のように中のフォルダの名前になる）
  */
-export function goneWorktreeNotice(list: readonly GitWorktree[] | undefined, worktree: string): string {
-  const wt = list?.find((w) => w.path === worktree);
+export function unlistedWorktreeName(list: readonly GitWorktree[] | undefined, worktree: string): string {
   const main = list?.find((w) => w.main);
   const inner = main && main.path !== main.root ? main.path.slice(main.root.length) : "";
-  const folder = inner && worktree.endsWith(inner) ? worktree.slice(0, -inner.length) : worktree;
-  const name = wt?.branch ?? baseName(wt?.root ?? folder);
+  return baseName(inner && worktree.endsWith(inner) ? worktree.slice(0, -inner.length) : worktree);
+}
+
+/**
+ * 作業場所を選ぶ欄の選択肢（path が null なら本体）。選べるのは本体と、使えるワークツリーだけ（消えた・プロジェクトのフォルダがないものはコアが断る）。
+ * 見ているワークツリー（value）がその中にない間（作ったばかりで取り直す前・取り直せなかった）も、フォルダの名前で足す（ないままだと、ブラウザは先頭の「本体」を選んだように見せる）
+ */
+export function pickerOptionsOf(list: readonly GitWorktree[], value: string | null): { path: string | null; name: string }[] {
+  const options = list.filter((w) => w.main || isUsableWorktree(w)).map((w) => ({ path: w.main ? null : w.path, name: w.branch ?? baseName(w.root) }));
+  return value === null || options.some((o) => o.path === value) ? options : [...options, { path: value, name: unlistedWorktreeName(list, value) }];
+}
+
+/** もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で、なければフォルダ名で出す） */
+export function goneWorktreeNotice(list: readonly GitWorktree[] | undefined, worktree: string): string {
+  const wt = list?.find((w) => w.path === worktree);
+  const name = wt?.branch ?? (wt ? baseName(wt.root) : unlistedWorktreeName(list, worktree));
   if (wt?.folder_missing) return `ワークツリー（${name}）にプロジェクトのフォルダがないので、本体に戻しました`;
   return `ワークツリー（${name}）が見つからないので、本体に戻しました`;
 }

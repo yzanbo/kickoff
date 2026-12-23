@@ -3,7 +3,7 @@ import type { GitHubRemote } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
-import { hasRef } from "@/foundation/core/workplace/reads";
+import { caseTwinProblem, hasRef } from "@/foundation/core/workplace/reads";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 
@@ -30,8 +30,24 @@ const sameRepo = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** PR の取り出し方を決める（元のブランチのリポジトリを remote に持っていればそのブランチ名、なければ pr-N。純粋な関数） */
 export function pullCheckoutOf(pr: PullHead, remotes: GitHubRemote[]): PullCheckout {
   const remote = pr.head_repo ? remotes.find((r) => sameRepo(r.repo, pr.head_repo!)) : undefined;
-  return remote ? { branch: pr.head_ref, remote: remote.name } : { branch: `pr-${pr.number}`, remote: null };
+  return remote ? { branch: pr.head_ref, remote: remote.name } : { branch: numberBranch(pr), remote: null };
 }
+
+const numberBranch = (pr: PullHead) => `pr-${pr.number}`;
+
+/**
+ * 手元で使えるブランチの名前にする。大文字・小文字だけ違うブランチが手元にあると、Mac では同じブランチになり、別のブランチを PR のものとして使ってしまうので、pr-N で取り出す
+ * （追いかけ先は元のブランチのまま）。PR の番号がない（CI の実行から来た）か、pr-N も使えなければ断る
+ */
+async function usableCheckout(repo: string, pr: PullHead, wanted: PullCheckout): Promise<PullCheckout> {
+  const twin = await caseTwinProblem(repo, wanted.branch, "手元のブランチの名前を変えてから、もう一度取り出してください");
+  if (!twin) return wanted;
+  const branch = numberBranch(pr);
+  if (pr.number === 0 || branch === wanted.branch || (await caseTwinProblem(repo, branch))) throw new Invalid(twin);
+  return { ...wanted, branch };
+}
+
+const holderOf = async (repo: string, branch: string) => (await listWorktrees(repo)).find((w) => w.branch === branch && !w.prunable);
 
 /**
  * PR のブランチのワークツリー（本体も含む）を返す。そのブランチを取り出している作業場所があればそれを、
@@ -39,26 +55,27 @@ export function pullCheckoutOf(pr: PullHead, remotes: GitHubRemote[]): PullCheck
  * targetRemote は連携先の remote の名前（refs/pull/N/head を取ってくる先）。取ってくるのは remoteGit（Kernel.workplace.git）。作るのは create（worktrees の WorktreesApi.create）
  */
 export async function checkoutPullWorktree(repo: string, pr: PullHead, remotes: GitHubRemote[], targetRemote: string, remoteGit: RemoteGit, create: (branch: string) => Promise<GitWorktree | undefined>): Promise<GitWorktree> {
-  const { branch } = pullCheckoutOf(pr, remotes);
-  const found = (await listWorktrees(repo)).find((w) => w.branch === branch && !w.prunable);
+  const wanted = pullCheckoutOf(pr, remotes);
+  const found = await holderOf(repo, wanted.branch);
   if (found) return found;
-  await ensurePullBranch(repo, pr, remotes, targetRemote, remoteGit);
-  const made = await create(branch);
-  if (!made) throw new Error(`ワークツリーを作れませんでした: ${branch}`);
+  const checkout = await usableCheckout(repo, pr, wanted);
+  const numbered = checkout.branch === wanted.branch ? undefined : await holderOf(repo, checkout.branch);
+  if (numbered) return numbered;
+  await ensurePullBranch(repo, pr, checkout, targetRemote, remoteGit);
+  const made = await create(checkout.branch);
+  if (!made) throw new Error(`ワークツリーを作れませんでした: ${checkout.branch}`);
   return made;
 }
 
-/** PR の手元のブランチを用意する（手元になければ取ってくる。あれば手元のものをそのまま使い、書き換えない）。ブランチの名前を返す */
-async function ensurePullBranch(repo: string, pr: PullHead, remotes: GitHubRemote[], targetRemote: string, remoteGit: RemoteGit): Promise<string> {
-  const { branch, remote } = pullCheckoutOf(pr, remotes);
-  if (await hasRef(repo, `refs/heads/${branch}`)) return branch;
+/** PR の手元のブランチを用意する（手元になければ取ってくる。あれば手元のものをそのまま使い、書き換えない） */
+async function ensurePullBranch(repo: string, pr: PullHead, { branch, remote }: PullCheckout, targetRemote: string, remoteGit: RemoteGit): Promise<void> {
+  if (await hasRef(repo, `refs/heads/${branch}`)) return;
   if (remote) {
     await remoteGit(repo).run(["fetch", remote, `+refs/heads/${pr.head_ref}:refs/remotes/${remote}/${pr.head_ref}`]);
     await git(repo).run(["branch", "--track", branch, `${remote}/${pr.head_ref}`]);
   } else {
     await remoteGit(repo).run(["fetch", targetRemote, `refs/pull/${pr.number}/head:refs/heads/${branch}`]);
   }
-  return branch;
 }
 
 /**
@@ -67,11 +84,14 @@ async function ensurePullBranch(repo: string, pr: PullHead, remotes: GitHubRemot
  * （ぶつかるなら git が断る。画面が前に確かめる）。取り出したブランチの名前を返す
  */
 export async function checkoutPullMain(repo: string, pr: PullHead, remotes: GitHubRemote[], targetRemote: string, remoteGit: RemoteGit): Promise<string> {
-  const { branch } = pullCheckoutOf(pr, remotes);
-  const holder = (await listWorktrees(repo)).find((w) => w.branch === branch && !w.prunable);
+  const wanted = pullCheckoutOf(pr, remotes);
+  const held = await holderOf(repo, wanted.branch);
+  const checkout = held ? wanted : await usableCheckout(repo, pr, wanted);
+  const { branch } = checkout;
+  const holder = held ?? (await holderOf(repo, branch));
   if (holder?.main) return branch;
   if (holder) throw new Invalid(`ブランチ ${branch} はワークツリー（${holder.path}）で取り出しているので、本体には取り出せません。そのワークツリーで作業してください`);
-  await ensurePullBranch(repo, pr, remotes, targetRemote, remoteGit);
+  await ensurePullBranch(repo, pr, checkout, targetRemote, remoteGit);
   await git(repo).run(["switch", "-q", branch]);
   return branch;
 }

@@ -241,7 +241,7 @@ export class WorktreeRemover {
             if ((await remains()) !== false) throw e;
           });
           forgetWorktrees(repo);
-          if (deletesBranch && trashId && savedTip) await deleteSavedBranch(repo, facts.branch!, { trashId, tip: savedTip });
+          if (deletesBranch && trashId && savedTip) await deleteSavedBranch(repo, facts.branch!, { trashId, tip: savedTip }, this.deps.moveBases);
         });
       } catch (e) {
         if (e instanceof BranchGoneError) branchGone = e;
@@ -261,7 +261,7 @@ export class WorktreeRemover {
     } else {
       // フォルダと git の管理フォルダをゴミ箱の 1 件へ移す（失敗したら元へ戻して投げる = 何も変えない）
       const deleteBranch = opts.deleteBranch ? facts.branch : null;
-      const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
+      const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, moveBases: this.deps.moveBases, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
       ({ branchGone, branchKept, unsaved } = left);
       trashId = item.id;
       if (awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;

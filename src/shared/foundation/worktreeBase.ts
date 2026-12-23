@@ -49,10 +49,15 @@ export const isLocalRef = (ref: string): boolean => ref.startsWith(LOCAL);
 /** 手元のブランチの完全な名前 */
 export const localRef = (branch: string): string => `${LOCAL}${branch}`;
 
+/** ブランチの名前（完全な名前でも）を比べるときの形。大文字・小文字だけ違う名前は、Mac では同じブランチになる（git switch Main と打つと、作業場所の答えも「Main」になる） */
+export const branchKey = (name: string): string => name.toLowerCase();
+
+export const sameBranch = (a: string, b: string): boolean => branchKey(a) === branchKey(b);
+
 /** まだ使っていない名前（使っていれば -2・-3…を付ける。大文字・小文字だけ違う名前も、使っているものとみなす） */
 export function unusedBranch(base: string, usedBranches: readonly (string | null)[]): string {
-  const used = new Set(usedBranches.map((name) => name?.toLowerCase()));
-  const isUsed = (name: string) => used.has(name.toLowerCase());
+  const used = new Set(usedBranches.map((name) => (name === null ? null : branchKey(name))));
+  const isUsed = (name: string) => used.has(branchKey(name));
   if (!isUsed(base)) return base;
   let n = 2;
   while (isUsed(`${base}-${n}`)) n++;
@@ -69,7 +74,7 @@ export function caseTwinOf(branch: string, branches: readonly string[]): string 
   for (let depth = 1; depth <= parts.length; depth++) {
     const prefix = parts.slice(0, depth).join("/");
     if (branches.some((name) => within(name, prefix))) continue;
-    return branches.find((name) => within(name.toLowerCase(), prefix.toLowerCase())) ?? null;
+    return branches.find((name) => within(branchKey(name), branchKey(prefix))) ?? null;
   }
   return null;
 }

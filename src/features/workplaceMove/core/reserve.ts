@@ -2,8 +2,10 @@
 // その作業が最後まで終わったら Kickoff が移し、続きの指示を送る。順番は「片付け → 移す → 予約した圧縮・消去 → 続き（＋移動の知らせ）→ 預かった『いま』→ 送信待ち」。
 // 予約は作業中の様子（ChatLive の workplace_move）に出し、画面・スマホ・AI から取り消せる。同じ作業で何度も頼んだら最後のものだけを残す
 import { errorMessage } from "@shared/foundation/errors";
+import { isLocalRef, worktreeBaseLabel, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { WorkplaceMoveBody } from "@shared/workplaceMove/types";
+import { hasRef } from "@/foundation/core/workplace/reads";
 import { descendantsOf, WorkplaceHeld, workdirOf, type ChatRunPort, type TurnEndTask, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { createMover } from "./move";
 import { busyChatsIn, terminalLabel } from "./target";
@@ -12,6 +14,8 @@ import { planUserWorkplaceMove, runningTerminals, type WorkplaceUserMoveDeps } f
 /** AI が予約した移動（移す先・持っていくか・画面に出す呼び名・続きの指示） */
 export interface WorkplaceMovePlan {
   body: WorkplaceMoveBody;
+  /** 予約したときの、元のブランチのコミット（元を選んでいなければない） */
+  baseSha?: string;
   /** 移す先の呼び名（「本体」「ワークツリー（feat/x）」「新しいワークツリー（feat/x、元: main）」） */
   label: string;
   /** 移したあとに送る続きの指示（なければ移すだけ） */
@@ -27,16 +31,43 @@ export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "termi
   move: ReturnType<typeof createMover>;
 }
 
+/** 新しいワークツリーの呼び名 */
+export const newWorktreeLabel = (branch: string, base: WorktreeStart | null): string => `新しいワークツリー（${branch}${base ? `、元: ${worktreeBaseLabel(base)}` : ""}）`;
+
+/** 元のブランチの名前だけを替えた予約 */
+function withBase(plan: WorkplaceMovePlan, ref: string): WorkplaceMovePlan {
+  const base = { kind: "branch", ref } as const;
+  return { ...plan, body: { ...plan.body, new_worktree_base: base }, label: newWorktreeLabel(plan.body.new_worktree_branch ?? "", base) };
+}
+
+/**
+ * 移すときの元。リモートのブランチは、プルリクエストのマージのあとに GitHub 側で消えると、フェッチで手元の控えも消える（止める所がない）。
+ * そのときは、予約したときのコミットから作り、消えた名前を gone で返す。手元のブランチは、Kickoff からは消せないようにしているので、なければ作る所が断る
+ */
+async function baseNow(repo: string, { body, baseSha }: WorkplaceMovePlan): Promise<{ body: WorkplaceMoveBody; gone: string | null }> {
+  const base = body.new_worktree_base;
+  if (base?.kind !== "branch" || isLocalRef(base.ref) || baseSha === undefined || (await hasRef(repo, base.ref))) return { body, gone: null };
+  return { body: { ...body, new_worktree_base: { kind: "commit", sha: baseSha } }, gone: worktreeBaseLabel(base) };
+}
+
 /** 予約する（前の予約は置き換える。置き換えたなら true。済んだら・取り消したら作業中の様子からも消える） */
-export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: WorkplaceMovePlan): boolean {
-  const { carry, new_worktree_branch: branch, new_worktree_base: base } = plan.body;
+export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, reserved: WorkplaceMovePlan): boolean {
+  let plan = reserved;
+  const shown = (): TurnEndTask["shown"] => {
+    const { carry, new_worktree_branch: branch, new_worktree_base: base } = plan.body;
+    return { label: plan.label, new_branch: branch ?? null, base_ref: base?.kind === "branch" ? base.ref : null, carry: Boolean(carry), continuation: plan.continuation !== null };
+  };
   const task: TurnEndTask = {
     kind: "move_workplace",
     order: 20,
     label: plan.label,
     when: "completed",
     pauseQueue: false,
-    shown: { label: plan.label, new_branch: branch ?? null, base_ref: base?.kind === "branch" ? base.ref : null, carry: Boolean(carry), continuation: plan.continuation !== null },
+    shown: shown(),
+    renameBase: (to) => {
+      plan = withBase(plan, to);
+      return { label: plan.label, shown: shown() };
+    },
     run: ({ done, current, commit }) => runReservedMove(deps, chatId, plan, { afterFinish: done.includes("finish_worktree"), current, commit }),
     skipped: () => notMovedNotice(plan),
     cancelled: () => cancelledNote(plan),
@@ -90,16 +121,17 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan:
       return "done";
     }
     // 移す先が本体で、片付けで本体に戻ったなら、移す予約は済んだものとする
-    const body: WorkplaceMoveBody = afterFinish ? { ...plan.body, carry: false } : plan.body;
+    const { body: based, gone } = await baseNow(project.repo_path, plan);
+    const body: WorkplaceMoveBody = afterFinish ? { ...based, carry: false } : based;
     const done = !body.new_worktree_branch && body.worktree_path === chat.worktree_path;
     if (!done) {
       const dir = workdirOf(chat, project);
       const target = body.new_worktree_branch ? undefined : body.worktree_path;
       const busy = busyChatsIn(store, isBusy, project.id, chatId, target);
       const running = runningTerminals(deps, dir, project.id).map(terminalLabel);
-      const { input, steps } = await planUserWorkplaceMove({ reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace, now: deps.now }, chat, project, body, "ai");
+      const { input, steps } = await planUserWorkplaceMove({ store, reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace, now: deps.now }, chat, project, body, "ai");
       if (!current()) return "done";
-      await deps.move(chatId, { ...input, ...(running.length ? { running } : {}), ...(busy ? { busy } : {}), ...(afterFinish ? { afterFinish: true } : {}) }, { ...steps, confirm });
+      await deps.move(chatId, { ...input, ...(running.length ? { running } : {}), ...(busy ? { busy } : {}), ...(afterFinish ? { afterFinish: true } : {}), ...(gone === null ? {} : { baseGone: gone }) }, { ...steps, confirm });
     } else confirm();
     // 移したあとの続きの指示を出す箱に置く（止めていて送らないときはお知らせを残す。@shared/chat/outbox の placeContinuation）
     if (plan.continuation !== null) runner.continuation(chatId, plan.continuation, afterFinish);

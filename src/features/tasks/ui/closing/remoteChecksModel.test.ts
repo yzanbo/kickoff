@@ -116,10 +116,12 @@ test("まとめて除くもの: 削除済みと、消すと選んだ GitHub 側�
   assert.deepEqual([countedOutOf(undefined, chosen, got), countedOutOf(plan(a, b), NO_SELECTION, CHECKING)], [NOTHING_COUNTED_OUT, NOTHING_COUNTED_OUT]);
 });
 
-test("確かめられなかったときだけ、もう一度確かめるボタンを添える（ほかの理由で消せないものは、聞き直しても変わらない）", () => {
+test("確かめられなかったときと、移る予約の元のときだけ、もう一度確かめるボタンを添える（ほかの理由で消せないものは、聞き直しても変わらない）", () => {
   const retryOf = (item: ClosingItem, c: RemoteChecks) => closingItemView(item, withChoice(NO_SELECTION, item, "both"), c).remote?.retry;
   for (const item of [worktree("feat"), branch("feat"), remoteOnly("feat")]) {
     assert.equal(retryOf(item, checks(answer(item, { kind: "unknown", reason: "時間内に答えがありませんでした" }))), true);
+    // 予約が済むか取り消されれば、消せるようになる
+    assert.equal(retryOf(item, checks(answer(item, { kind: "move_base", branch: "origin/feat", chat: "続き" }))), true);
     assert.equal(retryOf(item, { ...NO_CHECKS, error: "つながりません" }), true);
     for (const verdict of [deletable(), { kind: "protected" }, { kind: "not_merged" }] satisfies RemoteVerdict[]) assert.equal(retryOf(item, checks(answer(item, verdict))), false);
   }

@@ -5,8 +5,8 @@ import path from "node:path";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
-import { chatOf, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
-import { allowCarry as allow, busyTurn, duringMove, mainChat } from "@/features/workplaceMove/core/testing";
+import { chatOf, eventsOf, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
+import { allowCarry as allow, busyTurn, continuations, duringMove, mainChat } from "@/features/workplaceMove/core/testing";
 
 /** 本体（main）で作業中のチャットと、1 つ先へ進んだ base ブランチ */
 async function busyChat() {
@@ -115,4 +115,41 @@ test("用意の間に取り消し、持っていこうとした変更を元の�
   assert.equal(fs.readFileSync(file, "utf8"), "ほかのチャットの変更\n");
   assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
   assert.equal((await noticesOf(ctx, chatId)).filter((m) => /元の場所へ戻せませんでした[\s\S]*a\.txt/.test(m)).length, 1);
+});
+
+test("リモートのブランチを元に予約したあと、GitHub 側で消えていたら、予約したときのコミットから作って移り、そのことを区切りに残して続きの指示を送る", async () => {
+  const { ctx, chatId, git, tools, finish } = await busyChat();
+  git("update-ref", "refs/remotes/origin/x", "base");
+  const reserved = git("rev-parse", "base");
+  await tools.move({ to: "new_worktree", branch: "feat/gone", base_branch: "origin/x", continuation: "続き" }, allow);
+  // git fetch --prune が、手元の控えを消した
+  git("update-ref", "-d", "refs/remotes/origin/x");
+  const wt = await finish();
+  assert.ok(wt);
+  assert.equal(git("rev-parse", "feat/gone"), reserved);
+  const moved = (await eventsOf(ctx, chatId)).findLast((e) => e.type === "workplace_moved");
+  assert.equal(moved?.type === "workplace_moved" && moved.data.base_gone, "origin/x");
+  assert.deepEqual(await continuations(ctx, chatId), ["続き"]);
+});
+
+test("リモートのブランチが残っていれば、移すときのいちばん新しいコミットから作る（消えたとは書かない）", async () => {
+  const { ctx, chatId, git, tools, finish } = await busyChat();
+  git("update-ref", "refs/remotes/origin/x", "main");
+  await tools.move({ to: "new_worktree", branch: "feat/fresh", base_branch: "origin/x" }, allow);
+  git("update-ref", "refs/remotes/origin/x", "base");
+  assert.ok(await finish());
+  assert.equal(git("rev-parse", "feat/fresh"), git("rev-parse", "base"));
+  const moved = (await eventsOf(ctx, chatId)).findLast((e) => e.type === "workplace_moved");
+  assert.equal(moved?.type === "workplace_moved" && moved.data.base_gone, undefined);
+});
+
+test("変更を持っていく承認を待つ間に元のブランチが消えたら、予約せずに断る", async () => {
+  const { ctx, chatId, git, tools } = await busyChat();
+  fs.writeFileSync(path.join(ctx.project.repo_path, "a.txt"), "mine\n");
+  const answer = async () => {
+    git("branch", "-D", "base");
+    return true;
+  };
+  await assert.rejects(tools.move({ to: "new_worktree", branch: "feat/late", base_branch: "base", carry: true }, answer), /元のブランチ「base」が見つかりません/);
+  assert.equal((await liveOf(ctx, chatId)).workplace_move, null);
 });

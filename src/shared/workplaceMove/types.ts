@@ -31,7 +31,7 @@ export interface WorkplaceMoved {
 export interface WorkplaceMoveCheck {
   /** 元の作業場所のコミットしていない変更（リポジトリの一番上からのパス。フォルダがなければ空） */
   changes: string[];
-  /** 変更のあるサブモジュール（中の変更は持っていけず、元の作業場所に残る） */
+  /** 変更のあるサブモジュールと、中にある別のリポジトリ（中の変更は持っていけず、元の作業場所に残る） */
   submodules: string[];
   /** 元の作業場所で動いている内蔵ターミナル（止めずに残す） */
   terminals: RunningTerminal[];

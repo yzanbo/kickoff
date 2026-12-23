@@ -6,24 +6,24 @@ import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMov
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import { fileNames } from "@shared/foundation/fileNames";
-import { applyCarry, carryChanges, carryMissing, carryRefusal, dropCarry, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { applyCarry, carryChanges, carryMissing, carryRefusal, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { dropStash } from "@/foundation/core/workplace/stashes";
 import { applyCarryTo } from "@/foundation/core/workplace/carryApply";
 import { keepCarryBackup } from "@/foundation/core/workplace/carryBackup";
-import { HalfStashed, stashForCarry } from "@/foundation/core/workplace/carryStash";
+import { HalfStashed, stashForCarry, type StashedChanges } from "@/foundation/core/workplace/carryStash";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
-import { findWorktree, newWorktreeProblem, removeWorktree, worktreePathFor } from "@/foundation/core/workplace/worktrees";
+import { findWorktree, newWorktreeProblem, worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { workdirOf } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
 import { carryLabel, carryRecord } from "./carry";
+import { madeWorktree, type MadeWorktree, type MadeWorktreeDeps } from "./madeWorktree";
 import type { WorkplaceMoveInput, WorkplaceMoveSteps } from "./move";
-import type { RunningTerminal, RunningTerminalsPort } from "./target";
+import type { RunningTerminal } from "./target";
 
-export interface WorkplaceUserMoveDeps {
+export interface WorkplaceUserMoveDeps extends MadeWorktreeDeps {
   /** 片付けを予約したワークツリー（chat の作業の終わりの予約の reservedFolders） */
   reservedFolders: () => Set<string>;
-  /** 作業場所で動いている内蔵ターミナル（terminal が登録した関数。なければ見ない） */
-  terminals: () => RunningTerminalsPort | null;
   /** ワークツリーを作る人（作業場所の土台。worktrees が登録する） */
   workplace: Pick<WorkplaceKit, "creator">;
   /** いまの時刻（控えを消す時を数える） */
@@ -93,17 +93,17 @@ export async function planUserWorkplaceMove(
   const refusal = body.carry ? await carryRefusal(fromDir) : null;
   if (refusal) throw new Invalid(refusal);
   const worktreePath = await worktreePathFor(project.repo_path, branch);
-  let carried: CarriedChanges | null = null;
+  let carried: StashedChanges | null = null;
   /** 退避に入れる途中で失敗し、元の場所へ戻しきれなかった変更の知らせ */
   let stranded: string | null = null;
-  let created = false;
-  /** ぶつかった・ステージが外れたので、退避を控えとして残す */
+  let made: MadeWorktree | null = null;
+  /** そのままでは入らなかったので、退避も一覧に残す */
   let keep = false;
   // 持っていった変更を元の場所へ戻し、新しいワークツリーを消す。退避を消すのは戻せたときだけ（戻せなければ、変更があるのは退避だけになる）
   const rollback = async (): Promise<string | null> => {
     const leftover = carried ? await returnCarry(fromDir, carried) : stranded;
-    if (created) await removeWorktree(project.repo_path, worktreePath, { force: true, deleteBranch: true }).catch(() => {});
-    return leftover;
+    const kept = made ? await made.discard() : null;
+    return [leftover, kept].filter((note) => note !== null).join("。") || null;
   };
   return {
     input: { worktreePath, reason },
@@ -111,16 +111,21 @@ export async function planUserWorkplaceMove(
       before: async () => {
         await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: body.new_worktree_base ?? null, fromDir, onlyNew: true });
         // 新しく作ったときだけ来る（ほかが同じ名前で作ったものを、巻き戻しで消さない）
-        created = true;
+        made = madeWorktree(deps, project, worktreePath, branch);
+        await made.mark();
         if (!body.carry) return {};
         try {
+          // ワークツリーを作る間に、マージが始まった・範囲の外でステージされたこともある
+          const late = await carryRefusal(fromDir);
+          if (late) throw new Invalid(late);
           const { submodules } = await carryChanges(fromDir);
           carried = await stashForCarry(fromDir, carryLabel(chat, branch));
           if (!carried) return {};
           // ぶつかっても移す（移した先で直す）。違う元を選べるので、同じ行がもう変わっていることがある
-          const carry = await carryRecord(worktreePath, await applyCarryTo(worktreePath, carried), carried.sha);
+          const outcome = await applyCarryTo(worktreePath, carried).finally(() => made?.mark());
+          const carry = await carryRecord(worktreePath, outcome, carried.sha);
           keep = carry !== null;
-          return { carried: true, carry, submodulesLeft: submodules };
+          return { carried: true, carry, submodulesLeft: submodules, copiesLeft: carried.left };
         } catch (e) {
           if (e instanceof HalfStashed) stranded = leftoverNote(e.carried.tag, e.files);
           throw new Invalid(`コミットしていない変更を持っていけなかったので、作業場所を移しませんでした（${e instanceof Error ? e.message : String(e)}）`);
@@ -128,8 +133,9 @@ export async function planUserWorkplaceMove(
       },
       after: async () => {
         if (!carried) return;
-        if (keep) await keepCarryBackup(project.repo_path, carried.sha, deps.now());
-        else await dropCarry(fromDir, carried).catch(() => {});
+        // そのまま入ったときも控える（入らなかった変更を見落としても、しばらくは取り戻せるように）
+        await keepCarryBackup(project.repo_path, carried.sha, deps.now());
+        if (!keep) await dropStash(fromDir, carried.sha).catch(() => {});
       },
       undo: rollback,
     },
@@ -145,9 +151,10 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
     const unresolved = await unresolvedFiles(dir).catch((): string[] => []);
     const missing = await carryMissing(dir, carried).catch(() => null);
     const files = missing ? [...missing.tracked, ...missing.untracked].filter((file) => !unresolved.includes(file)) : [];
-    return leftoverNote(carried.tag, files, unresolved);
+    // 元の場所から外せていなかった新しいファイルがあると、もうあるので失敗と返る。どれもその中身であるなら、戻せている
+    if (!missing || files.length + unresolved.length > 0) return leftoverNote(carried.tag, files, unresolved);
   }
-  await dropCarry(dir, carried).catch(() => {});
+  await dropStash(dir, carried.sha).catch(() => {});
   return null;
 }
 

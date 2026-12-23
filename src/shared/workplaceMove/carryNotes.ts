@@ -17,13 +17,14 @@ export function carryLines(carry: WorkplaceCarry): string[] {
   return [
     ...(carry.unresolved.length ? [`持っていった変更が、移した先とぶつかっています: ${names(carry.unresolved)}`] : []),
     ...(carry.blocked.length ? [`移した先に同じ名前のファイルがあり、入らなかった新しいファイル: ${names(carry.blocked)}`] : []),
+    ...(carry.untaken?.length ? [`移した先のマージの決まり（.gitattributes）のために入らず、移した先の中身のままのファイル: ${fileNames(carry.untaken)}`] : []),
     ...(carry.unstaged ? ["ステージの状態は元どおりではありません"] : []),
     "持っていった変更の控えは、履歴の退避に残してあります",
   ];
 }
 
-/** 持っていけないサブモジュールのこと（移す前の確かめ・承認・移したあとの知らせのどれも同じ文） */
-export const submodulesNote = (submodules: readonly string[]): string => `サブモジュールの中の変更は持っていけないので、元の作業場所に残します: ${fileNames(submodules)}`;
+/** 持っていけない、中の別のリポジトリ（サブモジュールと、git add していないもの）のこと（移す前の確かめ・承認・移したあとの知らせのどれも同じ文） */
+export const submodulesNote = (submodules: readonly string[]): string => `中の別の Git リポジトリ（サブモジュールなど）の変更は持っていけないので、元の作業場所に残します: ${fileNames(submodules)}`;
 
 /** 控えのコミットからの取り出し方（AI に伝える） */
 function backupNote(sha: string, blocked: boolean): string {
@@ -34,9 +35,14 @@ function backupNote(sha: string, blocked: boolean): string {
   ].join("");
 }
 
+/** マージの決まりで入らなかった変更の知らせ（AI に 1 回だけ伝える。ぶつかったのではないので、先に直すものには数えない） */
+export function carryUntakenNote(untaken: readonly string[], backup: string): string {
+  return `次のファイルの変更は、移した先のマージの決まり（.gitattributes の merge）のために入らず、移した先の中身のままです: ${fileNames(untaken, AI_FILES_MAX)}。頼まれた作業に要るなら、控えから取り出して合わせてください。${backupNote(backup, false)}`;
+}
+
 /** 直すものはないが、入れ直したのでステージが外れたことの知らせ（AI に 1 回だけ伝える。git add した新しいファイルは、入れ直しても Git がステージに入れる） */
 export function carryUnstagedNote(carry: WorkplaceCarry): string {
-  return `持ってきた変更は全部入りましたが、もとからあるファイルのステージは外れています（git add していた新しいファイルは、ステージに入ったままです。先に直すものはありません）。${backupNote(carry.backup, false)}`;
+  return `持ってきた変更は${carry.untaken?.length ? "" : "全部"}入りましたが、もとからあるファイルのステージは外れています（git add していた新しいファイルは、ステージに入ったままです。先に直すものはありません）。${backupNote(carry.backup, false)}`;
 }
 
 /** 頼まれた作業より先に直すことの知らせ（直し終えるまで、AI に送るたびに添える。files = まだ直っていないファイル） */
