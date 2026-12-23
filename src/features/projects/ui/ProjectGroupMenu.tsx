@@ -1,13 +1,13 @@
-import { FolderPlus, Pencil, Plus } from "lucide-react";
+import { FolderPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
 import { slotLabel, type GroupSlot } from "@shared/projects/groups";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { createProjectGroup, renameProjectGroup } from "./groups/groupActions";
+import { createProjectGroup, deleteProjectGroup, renameProjectGroup } from "./groups/groupActions";
 import { openNewProject } from "./new/openNewProject";
 
 /**
- * プロジェクトのグループの見出しの右クリックのメニュー（No Project Group は名前を変えられないので、作る操作だけ）。
+ * プロジェクトのグループの見出しの右クリックのメニュー（No Project Group は名前の変更も削除もできないので、作る操作だけ）。
  * open に右クリックのイベントを渡し、element を描く
  */
 export function useProjectGroupMenu() {
@@ -30,6 +30,14 @@ export function useProjectGroupMenu() {
         <MenuItem onSelect={() => void createProjectGroup()}>
           <Plus size={14} /> 新しいグループ…
         </MenuItem>
+        {slot && (
+          <>
+            <div className="menu-separator" role="separator" />
+            <MenuItem danger onSelect={() => void deleteProjectGroup(slot)}>
+              <Trash2 size={14} /> 削除…
+            </MenuItem>
+          </>
+        )}
       </PopupMenu>
     ),
   };

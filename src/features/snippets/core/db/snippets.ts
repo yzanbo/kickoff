@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { NewSnippetBody, Snippet, SnippetPatch, SnippetScope } from "@shared/snippets/types";
+import type { NewSnippetBody, Snippet, SnippetInGroup, SnippetPatch, SnippetScope } from "@shared/snippets/types";
+import { snippetLabel } from "@shared/snippets/snippets";
 import type { Notify } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
 import { snippetsTable } from "@/features/snippets/core/schema";
@@ -8,26 +9,26 @@ export type SnippetStore = ReturnType<typeof createSnippetStore>;
 
 type SnippetDbRow = ReturnType<ReturnType<typeof snippetsTable.on>["list"]>[number];
 
-/** 範囲の表の行（プロジェクトかタグのどちらか 1 つ） */
+/** 範囲の表の行（プロジェクトかグループのどちらか 1 つ） */
 interface ScopeRow {
   snippet_id: number;
   project_id: number | null;
-  tag: string | null;
+  project_group_id: number | null;
 }
 
 /** 範囲の行を定型文ごとに束ねたもの（ゴミ箱のプロジェクトも含む） */
 interface StoredScope {
   project_ids: number[];
-  tags: string[];
+  project_group_ids: number[];
 }
 
 /** 範囲の行がない定型文の範囲（すべてのプロジェクトのもの） */
-const noStoredScope = (): StoredScope => ({ project_ids: [], tags: [] });
+const noStoredScope = (): StoredScope => ({ project_ids: [], project_group_ids: [] });
 
 /**
  * 定型文（snippets の表と範囲の snippet_scopes の表）。一覧は 1 つで、1 件ずつ使う範囲を持つ。
  * 並び順 position はすべての定型文で 1 つの並び（新しいものは最後）。
- * ゴミ箱のプロジェクトは範囲に出さず、範囲のプロジェクトがみなゴミ箱にある（タグもない）定型文は一覧から外す（戻すとまた出る。trashedProjects は projects の店から）。
+ * ゴミ箱のプロジェクトは範囲に出さず、範囲のプロジェクトがみなゴミ箱にある（グループも選んでいない）定型文は一覧から外す（戻すとまた出る。trashedProjects は projects の店から）。
  * 範囲を変えるときも、ゴミ箱のプロジェクトの行は残す（画面には見えていないので、送られた範囲に入っていなくても外さない）
  */
 export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedProjects: () => Set<number>) {
@@ -38,10 +39,11 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
     if (change.kind === "delete") onChange({ type: "snippet_deleted", id: Number(change.id) });
     else publish(change.row);
   });
-  const selectScopes = db.prepare("SELECT snippet_id, project_id, tag FROM snippet_scopes ORDER BY rowid");
-  const selectScopesOf = db.prepare("SELECT snippet_id, project_id, tag FROM snippet_scopes WHERE snippet_id = ? ORDER BY rowid");
+  const selectScopes = db.prepare("SELECT snippet_id, project_id, project_group_id FROM snippet_scopes ORDER BY rowid");
+  const selectScopesOf = db.prepare("SELECT snippet_id, project_id, project_group_id FROM snippet_scopes WHERE snippet_id = ? ORDER BY rowid");
   const deleteScopes = db.prepare("DELETE FROM snippet_scopes WHERE snippet_id = ?");
-  const insertScope = db.prepare("INSERT INTO snippet_scopes (snippet_id, project_id, tag) VALUES (?, ?, ?)");
+  const insertScope = db.prepare("INSERT INTO snippet_scopes (snippet_id, project_id, project_group_id) VALUES (?, ?, ?)");
+  const deleteGroupScopes = db.prepare("DELETE FROM snippet_scopes WHERE project_group_id = ?");
 
   const group = (list: ScopeRow[]): Map<number, StoredScope> => {
     const out = new Map<number, StoredScope>();
@@ -49,7 +51,7 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
       let s = out.get(r.snippet_id);
       if (!s) out.set(r.snippet_id, (s = noStoredScope()));
       if (r.project_id !== null) s.project_ids.push(r.project_id);
-      else if (r.tag !== null) s.tags.push(r.tag);
+      else if (r.project_group_id !== null) s.project_group_ids.push(r.project_group_id);
     }
     return out;
   };
@@ -59,15 +61,15 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
   const toSnippet = (row: SnippetDbRow, stored: StoredScope, trashed: Set<number>): Snippet | null => {
     const { all_projects, ...rest } = row;
     const project_ids = stored.project_ids.filter((id) => !trashed.has(id));
-    if (!all_projects && stored.tags.length === 0 && stored.project_ids.length > 0 && project_ids.length === 0) return null;
-    const scope: SnippetScope = { all_projects, project_ids: all_projects ? [] : project_ids, tags: all_projects ? [] : stored.tags };
+    if (!all_projects && stored.project_group_ids.length === 0 && stored.project_ids.length > 0 && project_ids.length === 0) return null;
+    const scope: SnippetScope = { all_projects, project_ids: all_projects ? [] : project_ids, project_group_ids: all_projects ? [] : stored.project_group_ids };
     return { ...rest, scope };
   };
   /** ゴミ箱を見ずに定型文にする（ゴミ箱のプロジェクトを除かないので、いつも定型文になる） */
   const toStoredSnippet = (row: SnippetDbRow): Snippet => {
     const { all_projects, ...rest } = row;
     const stored = scopesOf(row.id);
-    return { ...rest, scope: all_projects ? { all_projects, project_ids: [], tags: [] } : { all_projects, ...stored } };
+    return { ...rest, scope: all_projects ? { all_projects, project_ids: [], project_group_ids: [] } : { all_projects, ...stored } };
   };
   /** 一覧に出すものなら知らせる（出さないものは null） */
   const publish = (row: SnippetDbRow): Snippet | null => {
@@ -93,7 +95,7 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
     deleteScopes.run(id);
     if (scope.all_projects) return;
     for (const p of [...new Set([...scope.project_ids, ...keep])]) insertScope.run(id, p, null);
-    for (const t of scope.tags) insertScope.run(id, null, t);
+    for (const g of scope.project_group_ids) insertScope.run(id, null, g);
   };
 
   const get = (id: number): Snippet | undefined => {
@@ -129,6 +131,29 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
     },
     delete(id: number) {
       rows.remove(id);
+    },
+    /** そのプロジェクトのグループを範囲に選んでいる定型文（並び順） */
+    inGroup(groupId: number): SnippetInGroup[] {
+      const scopes = group(selectScopes.all() as unknown as ScopeRow[]);
+      return rows.list().flatMap((row) => {
+        const scope = scopes.get(row.id);
+        if (!scope?.project_group_ids.includes(groupId)) return [];
+        return [{ id: row.id, name: snippetLabel(row), shared: scope.project_ids.length + scope.project_group_ids.length > 1 }];
+      });
+    },
+    /**
+     * どの定型文の範囲からもグループを外し、代わりに projectIds を足す（もうあるものは足さない）。
+     * 残った範囲がゴミ箱のプロジェクトだけになった定型文は一覧から隠れるので、開いている画面からも外れるように消えたと知らせる
+     */
+    replaceGroup(groupId: number, projectIds: readonly number[]): void {
+      const changed = this.inGroup(groupId);
+      deleteGroupScopes.run(groupId);
+      for (const { id } of changed) {
+        const has = scopesOf(id).project_ids;
+        for (const p of projectIds) if (!has.includes(p)) insertScope.run(id, p, null);
+        const row = rows.get(id);
+        if (row && !publish(row)) onChange({ type: "snippet_deleted", id });
+      }
     },
   };
 }

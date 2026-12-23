@@ -5,7 +5,7 @@ import type { NewSnippetBody, Snippet } from "@shared/snippets/types";
 import { isCommonProject, projectOwnerLabel } from "@shared/projects/kinds";
 import { allProjectsScope, moveBy, projectScope, snippetLabel } from "@shared/snippets/snippets";
 import { useAllSnippets, useProjectSnippets } from "@/features/snippets/ui/store";
-import { useProjects } from "@/features/projects/ui";
+import { useProjectGroups, useProjects } from "@/features/projects/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
@@ -31,16 +31,17 @@ export type SnippetEditing = number | "new" | null;
 
 /**
  * 定型文の一覧と編集（設定の「定型文」・プロジェクトの設定の「定型文」・定型文の列の「定型文を管理」で同じ部品）。
- * 一覧は 1 つで、projectId を渡すとそのプロジェクト（共通も）で使うもの（すべてのプロジェクト・そこを選んだもの・そこのタグを選んだもの）を出す。
+ * 一覧は 1 つで、projectId を渡すとそのプロジェクト（共通も）で使うもの（すべてのプロジェクト・そこを選んだもの・そこの入っているグループを選んだもの）を出す。
  * null ならすべてを出す。範囲の欄はどちらも同じ（SnippetScopeField）。↑↓ の並べ替えは、見えている中で隣と入れ替える（見えないものの位置は変えない）
  */
 export function SnippetManager({ projectId, initialEditing = null }: { projectId: number | null; initialEditing?: SnippetEditing }) {
   const all = useAllSnippets();
   const shown = useProjectSnippets(projectId);
   const { projects } = useProjects();
+  const { groups } = useProjectGroups().layout;
   const [editing, setEditing] = useState<SnippetEditing>(initialEditing);
   const commonId = projects.find(isCommonProject)?.id ?? null;
-  const context = { projects, here: projectId };
+  const context = { projects, groups, here: projectId };
   const move = (id: number, delta: number) =>
     reorderShown(
       moveBy(
@@ -76,7 +77,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
         </button>
       </div>
       {editing === "new" && (
-        <SnippetForm draftKey={newSnippetDraftKey(projectId)} initial={blank} projects={projects} here={projectId} saveLabel="追加" onSave={(body) => save(null, body)} onCancel={() => setEditing(null)} />
+        <SnippetForm draftKey={newSnippetDraftKey(projectId)} initial={blank} projects={projects} groups={groups} here={projectId} saveLabel="追加" onSave={(body) => save(null, body)} onCancel={() => setEditing(null)} />
       )}
       {shown.length === 0 && editing !== "new" ? (
         <EmptyState
@@ -96,7 +97,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
           {shown.map((s, i) =>
             editing === s.id ? (
               <li key={s.id}>
-                <SnippetForm draftKey={String(s.id)} initial={s} projects={projects} here={projectId} saveLabel="保存" onSave={(body) => save(s, body)} onCancel={() => setEditing(null)} />
+                <SnippetForm draftKey={String(s.id)} initial={s} projects={projects} groups={groups} here={projectId} saveLabel="保存" onSave={(body) => save(s, body)} onCancel={() => setEditing(null)} />
               </li>
             ) : (
               <li key={s.id} className="manage-list-row" onDoubleClick={() => setEditing(s.id)}>

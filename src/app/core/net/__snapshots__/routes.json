@@ -32,6 +32,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/project-groups/:groupId",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId",
     "device": "none"
   },
@@ -689,6 +693,10 @@
   },
   {
     "route": "GET /api/snippets",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/snippets/in-group/:groupId",
     "device": "none"
   },
   {

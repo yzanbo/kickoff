@@ -280,7 +280,7 @@ scripts/  docs/    道具と文書
 | 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
 | ファイルの控え | `FileSnapshots`・`changed_elsewhere`・`skipped` | 巻き戻しで戻す作業場所（ほかで変わった・控えなかったファイル） |
 | 要約の案の欄 / 要約の指示 | `SummaryProposal` / `instruction` | 答えを直して入れる欄 / ▾ で足す一言 |
-| 定型文 / 定型文の列 | `Snippet`・`SnippetScope` / `SnippetRow` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ / チャット欄の枠の中のいちばん上のボタンの並び |
+| 定型文 / 定型文の列 | `Snippet`・`SnippetScope` / `SnippetRow` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・グループ / チャット欄の枠の中のいちばん上のボタンの並び |
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |

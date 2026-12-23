@@ -1,16 +1,37 @@
-// プロジェクトのグループの手順（作る・名前を変える・並べ替える）。HTTP を知らない（ルートは routes.ts）
+// プロジェクトのグループの手順（作る・名前を変える・並べ替える・消す）。HTTP を知らない（ルートは routes.ts）
 import type { DatabaseSync } from "node:sqlite";
 import { applySlotOrder, type ProjectGroup, type ProjectGroupLayout } from "@shared/projects/groups";
+import type { Project } from "@shared/projects/types";
 import type { Bus } from "@/foundation/core/bus";
 import { writeAndNotify } from "@/foundation/core/db/writeAndNotify";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
+import type { ProjectStore } from "@/features/projects/core/db/projects";
 import type { ProjectGroupStore } from "./store";
+
+/** 消すグループに入っているプロジェクト（並び順。live はアーカイブしたものも含み、trashed はゴミ箱のもの） */
+export interface GroupMembers {
+  live: number[];
+  trashed: number[];
+}
+
+/** グループを消す前にする上の機能の処理（snippets が登録: 定型文の範囲の付け替え） */
+export interface GroupRemovalStep<T> {
+  /** 画面から届く選択のキー */
+  key: string;
+  /** 届いた値を読む（形が違えば投げる = 400） */
+  parse(value: unknown): T;
+  /** グループを消すのと同じトランザクションの中で呼ぶ（同期だけ。投げればグループも消えない）。value は、届かなければ null */
+  run(group: ProjectGroup, members: GroupMembers, value: T | null): void;
+}
 
 /** 手順が使うもの */
 export interface ProjectGroupsCtx {
   db: DatabaseSync;
   bus: Bus;
   groups: ProjectGroupStore;
+  projects: Pick<ProjectStore, "list" | "trashed">;
+  /** 消す前にする処理（登録した順に流す） */
+  removals: readonly GroupRemovalStep<unknown>[];
   /** プロジェクトの所属だけを変える（プロジェクトの手順 moveProjectToGroup） */
   moveProject(projectId: number, groupId: number | null): void;
 }
@@ -58,5 +79,22 @@ export function reorderProjectGroups(ctx: ProjectGroupsCtx, order: readonly (num
   return writeGroups(ctx, () => {
     ctx.groups.writeLayout(next);
     return ctx.groups.layout();
+  });
+}
+
+/**
+ * 消す。登録された処理 → 中のプロジェクトを外す → グループを消す、を 1 つのトランザクションで行い、確定してから知らせる。
+ * ゴミ箱のプロジェクトは外部キーの決まり（SET NULL）で外れる（消したものとして見せているので、ここで変えて知らせると一覧に現れてしまう）
+ */
+export function deleteProjectGroup(ctx: ProjectGroupsCtx, group: ProjectGroup, choices: Record<string, unknown>): void {
+  const unknownKey = Object.keys(choices).find((key) => !ctx.removals.some((step) => step.key === key));
+  if (unknownKey !== undefined) throw new Invalid(`グループを消すときの選択「${unknownKey}」は使えません`);
+  const steps = ctx.removals.map((step) => ({ step, value: Object.hasOwn(choices, step.key) ? step.parse(choices[step.key]) : null }));
+  writeGroups(ctx, () => {
+    const idsIn = (projects: Project[]) => projects.filter((p) => p.group_id === group.id).map((p) => p.id);
+    const members: GroupMembers = { live: idsIn(ctx.projects.list()), trashed: idsIn(ctx.projects.trashed()) };
+    for (const { step, value } of steps) step.run(group, members, value);
+    for (const id of members.live) ctx.moveProject(id, null);
+    ctx.groups.delete(group.id);
   });
 }

@@ -12,6 +12,7 @@ import type { PaletteApi } from "@/features/palette/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { trashAiItems } from "./paletteItems";
 import { projectGroupRoutes } from "./groups/routes";
+import type { GroupRemovalStep } from "./groups/service";
 import { createProjectGroupStore } from "./groups/store";
 import { projectRoutes } from "./routes";
 import { changeOwnedProjectFolder, moveProjectToGroup, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
@@ -19,6 +20,7 @@ import { createProjectStore, type ProjectStore } from "./db/projects";
 import { createProjectIconStore } from "./db/projectIcons";
 
 export type { ProjectStore } from "./db/projects";
+export type { GroupRemovalStep } from "./groups/service";
 export { hasGitWorkplace } from "./gitWorkplace";
 export { compactPrompt } from "./schemas";
 
@@ -56,6 +58,8 @@ export interface ProjectsApi {
   onTrashed(fn: ProjectHooks["trashed"]): void;
   /** ゴミ箱に入れる確かめで聞いてよい選択を足す（notes が登録。選んだ値はゴミ箱の行に持ち、本当に消すときに登録した機能が読む） */
   addTrashChoice(choice: ProjectTrashChoice): void;
+  /** プロジェクトのグループを消す前にする処理を足す（snippets が登録: 定型文の範囲の付け替え） */
+  addGroupRemoval<T>(step: GroupRemovalStep<T>): void;
 }
 
 /** プロジェクト（AI の kickoff-trash で入れたものは、元の場所を含む本体のフォルダのプロジェクトのゴミ箱に出す） */
@@ -70,6 +74,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];
   const trashed: ProjectHooks["trashed"][] = [];
   const trashChoices: ProjectTrashChoice[] = [];
+  const removals: GroupRemovalStep<unknown>[] = [];
   const hooks: ProjectHooks = {
     occupiedBy: (projectId) => firstAnswer(occupiedChecks, (check) => check(projectId)),
     folderLock: (projectId) => firstAnswer(folderLocks, (check) => check(projectId)),
@@ -102,10 +107,11 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       afterRepoMove: (fn) => void repoMoved.push(fn),
       onTrashed: (fn) => void trashed.push(fn),
       addTrashChoice: (choice) => void trashChoices.push(choice),
+      addGroupRemoval: (step) => void removals.push(step),
     },
     routes: [
       projectRoutes(ctx, createProjectIconStore(k.db), param),
-      projectGroupRoutes({ db: k.db, bus: k.bus, groups, moveProject: (projectId, groupId) => moveProjectToGroup(ctx, projectId, groupId) }),
+      projectGroupRoutes({ db: k.db, bus: k.bus, groups, projects: store, removals, moveProject: (projectId, groupId) => moveProjectToGroup(ctx, projectId, groupId) }),
     ],
   };
 }

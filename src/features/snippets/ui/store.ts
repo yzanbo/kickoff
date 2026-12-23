@@ -28,11 +28,11 @@ export const snippetsStore = createStore<Snippet[]>({
 export const useAllSnippets = (): Snippet[] => useStore(snippetsStore).data ?? NO_SNIPPETS;
 
 /**
- * そのプロジェクトで使える定型文（すべてのプロジェクト・選んだプロジェクト・そのプロジェクトのタグのどれかに当たるもの）。
+ * そのプロジェクトで使える定型文（すべてのプロジェクト・選んだプロジェクト・そのプロジェクトの入っているグループのどれかに当たるもの）。
  * null（アプリの設定）ならすべて
  */
 export function useProjectSnippets(projectId: number | null): Snippet[] {
   const all = useAllSnippets();
   const { projectsById } = useProjects();
-  return projectId === null ? all : snippetsFor(all, { id: projectId, tags: projectsById.get(projectId)?.tags ?? [] });
+  return projectId === null ? all : snippetsFor(all, { id: projectId, group_id: projectsById.get(projectId)?.group_id ?? null });
 }

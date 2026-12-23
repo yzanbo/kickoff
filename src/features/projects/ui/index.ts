@@ -19,6 +19,7 @@ export { ProjectGroupChip } from "./groups/ProjectGroupChip";
 export { useProjectDrag, type ProjectDrag } from "./groups/useProjectDrag";
 export { useSlotReorder, type SlotReorder } from "./groups/useSlotReorder";
 export { useProjectGroups } from "./groups/store";
+export { projectGroupDeleteChoices, type ProjectGroupDeleteChoice } from "./groups/deleteChoices";
 export { reorderableIds } from "./projectOrder";
 export { ProjectPickFlyout } from "./ProjectPickFlyout";
 export { InspectionList } from "./InspectionList";

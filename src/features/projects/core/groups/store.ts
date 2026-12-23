@@ -22,6 +22,7 @@ export function createProjectGroupStore(db: DatabaseSync) {
     /** 作る（No Project Group を途中に置いていても、その後ろのいちばん最後） */
     create: (name: string): ProjectGroup => rows.insert({ name, position: Math.max(0, ungroupedPosition() ?? 0, ...rows.list().map((g) => g.position)) + 1 }),
     rename: (id: number, name: string): ProjectGroup => rows.update(id, { name }),
+    delete: (id: number): void => void rows.remove(id),
     /** 並びを書く（利用者が並べたので、画面が覚えていたタグの並び順はもう受け取らない） */
     writeLayout(layout: ProjectGroupLayout): void {
       for (const group of layout.groups) rows.update(group.id, { position: group.position });

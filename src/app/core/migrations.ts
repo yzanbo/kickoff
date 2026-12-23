@@ -25,7 +25,7 @@ import { PROJECT_GROUPS_SCHEMA_V44 } from "@/features/projects/core/groups/schem
 import { PROJECT_TRUST_SCHEMA_V11 } from "@/features/projectTrust/core/schema";
 import { PROVIDER_SWITCH_SCHEMA_V1 } from "@/features/providerSwitch/core/schema";
 import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/remoteImages/core/schema";
-import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
+import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V5, SNIPPETS_SCHEMA_V45 } from "@/features/snippets/core/schema";
 import { TASKS_SCHEMA_V10, TASKS_SCHEMA_V14, TASKS_SCHEMA_V15, TASKS_SCHEMA_V16, TASKS_SCHEMA_V21, TASKS_SCHEMA_V22, TASKS_SCHEMA_V23, TASKS_SCHEMA_V24, TASKS_SCHEMA_V25, TASKS_SCHEMA_V27, TASKS_SCHEMA_V28, TASKS_SCHEMA_V29, TASKS_SCHEMA_V30, TASKS_SCHEMA_V32, TASKS_SCHEMA_V34, TASKS_SCHEMA_V35, TASKS_SCHEMA_V36, TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
 import { TASKS_SCHEMA_V26 } from "@/features/tasks/core/reviewSidesSchema";
 import { TRASH_SCHEMA_V1, TRASH_SCHEMA_V39 } from "@/features/trash/core/schema";
@@ -144,4 +144,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 42, sql: "" },
   { version: 43, sql: MEETING_RECORDING_SCHEMA_V43 },
   { version: 44, sql: PROJECT_GROUPS_SCHEMA_V44 },
+  { version: 45, sql: SNIPPETS_SCHEMA_V45 },
 ];
