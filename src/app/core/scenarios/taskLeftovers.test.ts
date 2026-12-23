@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import type { BranchItem, ClosingItem, ClosingOutcome, ClosingPick, ClosingPlan, WorktreeItem } from "@shared/tasks/closing";
+import { cleanupSubjectOf, cleanupSubjectText } from "@shared/worktrees/cleanup";
 import { setupLeftovers } from "@/app/core/testing/leftoverTasks";
 import { errorOf, until } from "@/app/core/testing/testServer";
 import { chatOf, sendAndWait } from "@/features/chat/core/testing";
@@ -66,8 +67,12 @@ test("ワークツリーが先に消えて残ったブランチを出し、消�
   // 見せたあとで先が動いたら、消さずに出し直す
   t.git("branch", "-f", "feat/only", tip);
   assert.match(reasonOf(await task.close([pickOf(other)])), /ブランチ「feat\/only」を消すと失うものが増えました/);
-  assert.equal((await task.close([pickOf(branchOf(await task.plan()))])).kind, "finished");
+  const notices: string[] = [];
+  onTestFinished(t.bus.subscribe((e) => void (e.type === "worktree_cleanup" && notices.push(`${e.state} ${cleanupSubjectText(cleanupSubjectOf(e))} ${e.window_id}`))));
+  assert.equal((await task.close([pickOf(branchOf(await task.plan()))], { window_id: "main" })).kind, "finished");
   assert.deepEqual([t.branches(), t.trash()], [["main"], ["branch ブランチ feat/only（取り込んでいないコミット 1 個）"]]);
+  // 頼んだウィンドウが「ブランチ「…」を消しました」を出せるように、済んだことだけを知らせる
+  assert.deepEqual(notices, ["removed ブランチ「feat/only」 main"]);
 });
 
 test("フォルダだけ消えたワークツリーは、記録だけか、記録とブランチを片付けられる。ほかのフォルダのない記録には触らない", async () => {

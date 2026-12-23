@@ -12,7 +12,7 @@ export type Closing = ReturnType<typeof useClosing>;
 export function useClosing(projectId: number, number: number, to: ClosingBody["to"]) {
   const { data: base, error } = useClosingPlan(projectId, number, NOTHING_COUNTED_OUT);
   // GitHub 側の答えは待たない（届くまでも片付けられ、そのときは GitHub 側を消さない）
-  const checks = useRemoteChecks(projectId, number, base);
+  const { checks, recheck } = useRemoteChecks(projectId, number, base);
   const [selection, setSelection] = useState(NO_SELECTION);
   const [busy, setBusy] = useState(false);
   /** 見せたあとで変わったので、消さずに出し直した理由 */
@@ -26,6 +26,8 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
     to,
     plan,
     checks,
+    /** GitHub 側だけをもう一度確かめる */
+    recheck,
     /** 計画を調べられなかった理由（前に調べたものがあれば、それを出したままにする） */
     error: plan === undefined ? error : undefined,
     reload: () => reloadClosingPlan(projectId, number),
@@ -52,6 +54,8 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
         counted: { remotes: out.remotes, merged: out.merged },
       });
       if (outcome?.kind === "changed") putChangedPlan(projectId, number, out, outcome.plan);
+      // 計画は取り直されるので、GitHub 側もいまの様子にそろえる（一部だけ片付いたあとに、前の答えの行を残さない）
+      if (outcome !== null) recheck();
       setChanged(outcome?.kind === "changed" ? outcome.reason : null);
       return outcome;
     },

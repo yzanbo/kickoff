@@ -1,6 +1,7 @@
 // 片付けの欄の、GitHub 側の計算（純粋な関数）: 届いた答えを項目に当てる・消すチェックと添える文・失うコミットの数から除くもの。
 // 答えを取りにいくのは useRemoteChecks.ts、消してよいかの決まりと文は @shared/worktrees/remoteBranch
 import { closingKey, type ClosingItem, type ClosingPlan, type RemoteCheckResult } from "@shared/tasks/closing";
+import type { WorktreeCleanupEvent } from "@shared/worktrees/cleanup";
 import { verdictNotes, type RemoteDeleteRequest, type RemoteVerdict } from "@shared/worktrees/remoteBranch";
 
 /** GitHub に聞いた様子 */
@@ -17,6 +18,10 @@ export const NO_CHECKS: RemoteChecks = { checking: false, results: [], error: nu
 /** 聞き直すかの見分け（項目と、そのブランチ。どちらかが変わったら聞き直す。聞くものがなければ空） */
 export const remoteAskedOf = (plan: ClosingPlan | undefined): string =>
   (plan?.items ?? []).flatMap((item) => (item.branch === null ? [] : [`${closingKey(item)} ${item.branch}`])).join("\n");
+
+/** この後片付けの知らせで、計画に出ているブランチの GitHub 側が変わったか（消す手順のあるものが終わったとき。消せなくても、途中まで進んだかもしれない） */
+export const changesRemote = (projectId: number, plan: ClosingPlan | undefined, e: WorktreeCleanupEvent): boolean =>
+  (e.state === "done" || e.state === "failed") && e.project_id === projectId && e.steps.includes("remote") && Boolean(plan?.items.some((item) => item.branch !== null && item.branch === e.branch));
 
 /** その項目の答え（まだ届いていない・答えのブランチがいまと違えば null） */
 function resultOf(item: ClosingItem, checks: RemoteChecks): RemoteCheckResult | null {
@@ -51,6 +56,8 @@ export interface RemoteCheckView {
   checked: boolean;
   /** 添える文（消せない理由か、マージ済みの PR） */
   help: string;
+  /** 確かめられなかったので、もう一度確かめるボタンを添えるか */
+  retry: boolean;
 }
 
 /**
@@ -66,7 +73,7 @@ export function remoteViewOf(item: ClosingItem, checks: RemoteChecks, seenTip: s
   const notes = verdictNotes(verdict, crossed);
   if (NOTHING_THERE.includes(verdict.kind)) return { check: null, lines: notes };
   const tip = verdict.kind === "deletable" ? verdict.tip : null;
-  return { check: { tip, checked: tip !== null && tip === seenTip, help: notes.join("。") }, lines: [] };
+  return { check: { tip, checked: tip !== null && tip === seenTip, help: notes.join("。"), retry: verdict.kind === "unknown" }, lines: [] };
 }
 
 /** GitHub 側を消す頼み（選んでいない・選んだときと先が違う・消せないなら null） */

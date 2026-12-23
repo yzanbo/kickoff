@@ -1,5 +1,5 @@
 // ワークツリーの後片付け（消したあと裏で進める手順）の形。すぐ済ませる手順で消えたことにし、時間のかかるものだけをコアが裏で続ける。
-// GitHub 側のブランチだけを消すとき（手元にはもう何もない）も同じ形で進める
+// GitHub 側のブランチだけを消すとき（手元にはもう何もない）も同じ形で進める。手元のブランチだけを消したときは、済んだこと（removed）だけを知らせる
 import { baseName } from "@shared/foundation/path";
 
 /**
@@ -23,12 +23,12 @@ export interface WorktreeCleanupError {
   message: string;
 }
 
-/** 後片付け 1 件（消したワークツリーごと。GitHub 側のブランチだけを消すなら、そのブランチごと）。path と branch のどちらかは必ずある */
+/** 後片付け 1 件（消したワークツリーごと。フォルダのないブランチ・GitHub 側のブランチだけを消すなら、そのブランチごと）。path と branch のどちらかは必ずある */
 export interface WorktreeCleanupJob {
   /** 後片付けの ID（消す応答の cleanup_id と同じ） */
   id: string;
   project_id: number;
-  /** 消したワークツリーの作業するフォルダ（チャットの worktree_path と同じ。GitHub 側のブランチだけを消すなら null） */
+  /** 消したワークツリーの作業するフォルダ（チャットの worktree_path と同じ。ブランチだけを消すなら null） */
   path: string | null;
   branch: string | null;
   /** 消すのを頼んだウィンドウ（画面が消す頼みに付けた window_id。AI の後始末・付けなかったら null = メインのウィンドウに出す） */
@@ -39,15 +39,18 @@ export interface WorktreeCleanupJob {
 
 /** 片付けているもの（name はブランチ。ブランチのないワークツリーはフォルダの名前） */
 export interface CleanupSubject {
-  kind: "worktree" | "remote_branch";
+  kind: "worktree" | "branch" | "remote_branch";
   name: string;
 }
 
-export const cleanupSubjectOf = ({ path, branch }: Pick<WorktreeCleanupJob, "path" | "branch">): CleanupSubject =>
-  path === null ? { kind: "remote_branch", name: branch ?? "" } : { kind: "worktree", name: branch ?? baseName(path) };
+const SUBJECT_LABELS: Record<CleanupSubject["kind"], string> = { worktree: "ワークツリー", branch: "ブランチ", remote_branch: "GitHub 側のブランチ" };
+
+/** フォルダのないものは、GitHub 側を消す手順があれば GitHub 側のブランチ、なければ手元のブランチ（すぐ消えるので、手順がない） */
+export const cleanupSubjectOf = ({ path, branch, steps }: Pick<WorktreeCleanupJob, "path" | "branch" | "steps">): CleanupSubject =>
+  path !== null ? { kind: "worktree", name: branch ?? baseName(path) } : { kind: steps.includes("remote") ? "remote_branch" : "branch", name: branch ?? "" };
 
 /** 片付けているものの呼び方（トースト・ダイアログ・チャットのお知らせ・重ねた頼みの断りの頭で同じ） */
-export const cleanupSubjectText = ({ kind, name }: CleanupSubject): string => `${kind === "worktree" ? "ワークツリー" : "GitHub 側のブランチ"}「${name}」`;
+export const cleanupSubjectText = ({ kind, name }: CleanupSubject): string => `${SUBJECT_LABELS[kind]}「${name}」`;
 
 /**
  * 後片付けの知らせ（SSE worktree_cleanup）。started → progress（手順が変わる・写した割合が進むたび）→ done / failed（全部の手順を試してから。できなかった手順と理由）。

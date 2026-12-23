@@ -1,15 +1,20 @@
-// 片付けの欄の、GitHub 側の答えを取りにいく hook。答えは店に覚えず、欄を開いたときと、項目が変わったときだけ聞く（通信に時間がかかるので、計画のように
-// ウィンドウへ戻るたびには聞かない。古くても、消す直前にコアが確かめ直す）
-import { useEffect, useState } from "react";
+// 片付けの欄の、GitHub 側の答えを取りにいく hook。答えは店に覚えず、欄を開いたとき・項目が変わったとき・GitHub 側が変わりうるとき
+// （片付けたあと・裏で消し終えたとき）・もう一度確かめると押したときだけ聞く（通信に時間がかかるので、計画のようにウィンドウへ戻るたびには聞かない。古くても、消す直前にコアが確かめ直す）
+import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ClosingPlan } from "@shared/tasks/closing";
 import { tasksApi } from "@/features/tasks/ui/api";
-import { NO_CHECKS, remoteAskedOf, type RemoteChecks } from "./remoteChecksModel";
+import { onServerEvent } from "@/foundation/ui/api/events";
+import { NO_CHECKS, changesRemote, remoteAskedOf, type RemoteChecks } from "./remoteChecksModel";
 
 const CHECKING: RemoteChecks = { ...NO_CHECKS, checking: true };
 
-export function useRemoteChecks(projectId: number, number: number, plan: ClosingPlan | undefined): RemoteChecks {
-  const asked = remoteAskedOf(plan);
+export function useRemoteChecks(projectId: number, number: number, plan: ClosingPlan | undefined): { checks: RemoteChecks; recheck: () => void } {
+  const [round, setRound] = useState(0);
+  const recheck = useCallback(() => setRound((n) => n + 1), []);
+  const items = remoteAskedOf(plan);
+  // 前の回の答えと見分ける（聞き直している間は、前の答えで消すと選べないようにする）
+  const asked = items === "" ? "" : `${round}\n${items}`;
   const [answer, setAnswer] = useState<{ asked: string; checks: RemoteChecks } | null>(null);
   useEffect(() => {
     if (asked === "") return;
@@ -25,7 +30,14 @@ export function useRemoteChecks(projectId: number, number: number, plan: Closing
       current = false;
     };
   }, [projectId, number, asked]);
-  if (asked === "") return NO_CHECKS;
-  // 項目が変わる前に聞いた答えは使わない
-  return answer?.asked === asked ? answer.checks : CHECKING;
+  useEffect(
+    () =>
+      onServerEvent("worktree_cleanup", (e) => {
+        if (changesRemote(projectId, plan, e)) recheck();
+      }),
+    [projectId, plan, recheck],
+  );
+  if (asked === "") return { checks: NO_CHECKS, recheck };
+  // 項目が変わる前・聞き直す前に聞いた答えは使わない
+  return { checks: answer?.asked === asked ? answer.checks : CHECKING, recheck };
 }

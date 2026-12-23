@@ -43,6 +43,7 @@
 - 事実を聞くのは github の `remoteBranchCheck.ts` で、worktrees の `remoteBranches`（`provide`）に登録する。確かめる相手は、消す命令の届くプッシュ用の URL で決める（2 つ以上なら確かめられない）。PR は、そのリポジトリ・fork の元・プロジェクトの連携先で見て、ほかの fork の同じ名前は除く。
 - 消すことを禁じる保護は、ブランチの保護（管理者にしか見えない `branchProtectionRule` と、だれにでも見える `refUpdateRule`）とルールセットの `DELETION` で見る。ほかの規則だけのブランチは消せる（REST の `protected` は、消せる規則だけでも真になるので使わない）。
 - 一部だけの答え・続きのページ・20 秒の時間切れも「確かめられない」。「取り込み済みか」（`mergeChecks`）とは別の問いなので、答えを使い回さない。
+- 画面が聞くのは、片付けの欄を開いたとき・項目が変わったとき・片付けたあと・裏で GitHub 側を消し終えたとき・［もう一度確かめる］（確かめられなかった行だけに出す）。聞き直している間は、前の答えで消すと選べない。
 
 - 消す命令を流すのは `RemoteBranches.remove` だけ。消す直前に全部を聞き直し、確かめたときの先のままのときだけ消す（`--force-with-lease`。手元のタグは送らない）。頼み（`RemoteDeleteRequest`）だけでは消せない。
 - AI の `finish_worktree` は、`delete_remote` を付けたとき（利用者が GitHub 側も消してと頼んだとき）だけ GitHub 側を消す。確かめは消し始める前に、片付け中の印を付けずに待つ。待つ間に作業が始まったら予約のまま待ち、ブランチが替わったら GitHub 側は消さない。待つ間に予約し直したら、前の頼みでは消さない（`current`）。消さなかったときは、GitHub のリモートと分からないときも、理由を必ず答える。
@@ -50,7 +51,7 @@
 ## 裏の後片付け
 
 - Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。
-- フォルダのない後片付け（GitHub 側のブランチだけ）は `path` が `null`。呼び方は `cleanupSubjectText` の 1 か所で作る。同じフォルダか同じ GitHub 側のブランチを重ねて頼むと 409（`CleanupBusy`。ブランチはプロジェクトでなくリポジトリで見る）。後片付けが済むたびに、重なって待っている AI の片付けの予約を試し直す（`retryTurnEnds`）。
+- フォルダのない後片付けは `path` が `null`。手順に `remote` があれば GitHub 側のブランチ、なければ手元のブランチ（`removed` だけを知らせる）。呼び方は `cleanupSubjectText` の 1 か所で作る。同じフォルダか同じ GitHub 側のブランチを重ねて頼むと 409（`CleanupBusy`。ブランチはプロジェクトでなくリポジトリで見る）。後片付けが済むたびに、重なって待っている AI の片付けの予約を試し直す（`retryTurnEnds`）。
 - 終了時は後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った手順は `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動時に続ける（写し終えるまで `details.place` は隠しフォルダ。戻す・消すは 409）。
 
 ## プッシュ

@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { BranchItem, ClosingItem, ClosingPlan, RemoteBranchItem, RemoteCheckResult, WorktreeItem } from "@shared/tasks/closing";
 import { closingKey } from "@shared/tasks/closing";
+import type { WorktreeCleanupEvent, WorktreeCleanupJob } from "@shared/worktrees/cleanup";
 import type { RemoteVerdict } from "@shared/worktrees/remoteBranch";
 import { closingItemView, NO_SELECTION, withChoice, withRemote } from "./closingModel";
 import { closingPicksOf, countedOutOf, NOTHING_COUNTED_OUT } from "./closingPicksModel";
-import { NO_CHECKS, remoteAskedOf, seeksRemoteOnly, showsItem, type RemoteChecks } from "./remoteChecksModel";
+import { NO_CHECKS, changesRemote, remoteAskedOf, seeksRemoteOnly, showsItem, type RemoteChecks } from "./remoteChecksModel";
 
 const loss = { tip: "a", detached: false, changes: { ok: true, count: 0 }, unpushed: { ok: true, count: 0 }, only_here: { ok: true, count: 0 }, has_remote: true, pushed: true } as const;
 const branch = (name: string): BranchItem => ({ kind: "branch", branch: name, loss, drift: "same", also_in: [] });
@@ -46,7 +47,7 @@ test("「GitHub 側のブランチも消す」は、ブランチも消すと選�
   for (const s of [NO_SELECTION, withChoice(NO_SELECTION, item, "folder")]) assert.equal(closingItemView(item, s, got).remote, null);
   const both = withChoice(NO_SELECTION, item, "both");
   const view = closingItemView(item, both, got);
-  assert.deepEqual([view.remote, view.notes], [{ label: "GitHub 側のブランチも消す", tip: "a", checked: false, help: "PR #5 はマージ済みです" }, []]);
+  assert.deepEqual([view.remote, view.notes], [{ label: "GitHub 側のブランチも消す", tip: "a", checked: false, help: "PR #5 はマージ済みです", retry: false }, []]);
   assert.deepEqual(closingPicksOf(plan(item), both, got).map((p) => p.kind === "worktree" && p.delete_remote), [null]);
   const chosen = withRemote(both, item, "a");
   assert.match(closingItemView(item, chosen, got).notes.join(), /ゴミ箱から戻せるのは手元のブランチだけ/);
@@ -112,6 +113,23 @@ test("まとめて除くもの: 削除済みと、消すと選んだ GitHub 側�
   assert.deepEqual(countedOutOf(plan(b, a, gone), chosen, got), { deleting: ["a"], remotes: ["origin/a", "origin/b"], merged: ["h1", "h2"] });
   assert.deepEqual(countedOutOf(plan(gone), withRemote(NO_SELECTION, gone, "a"), got), NOTHING_COUNTED_OUT);
   assert.deepEqual([countedOutOf(undefined, chosen, got), countedOutOf(plan(a, b), NO_SELECTION, CHECKING)], [NOTHING_COUNTED_OUT, NOTHING_COUNTED_OUT]);
+});
+
+test("確かめられなかったときだけ、もう一度確かめるボタンを添える（ほかの理由で消せないものは、聞き直しても変わらない）", () => {
+  const retryOf = (item: ClosingItem, c: RemoteChecks) => closingItemView(item, withChoice(NO_SELECTION, item, "both"), c).remote?.retry;
+  for (const item of [worktree("feat"), branch("feat"), remoteOnly("feat")]) {
+    assert.equal(retryOf(item, checks(answer(item, { kind: "unknown", reason: "時間内に答えがありませんでした" }))), true);
+    assert.equal(retryOf(item, { ...NO_CHECKS, error: "つながりません" }), true);
+    for (const verdict of [deletable(), { kind: "protected" }, { kind: "not_merged" }] satisfies RemoteVerdict[]) assert.equal(retryOf(item, checks(answer(item, verdict))), false);
+  }
+});
+
+test("裏で GitHub 側を消し終えたら（失敗でも）聞き直す。途中・ほかのプロジェクト・計画にないブランチ・GitHub 側を触らない後片付けでは聞き直さない", () => {
+  const job = { id: "c1", project_id: 1, path: null, branch: "a", window_id: null, steps: ["remote"] } satisfies WorktreeCleanupJob;
+  const asks = (e: WorktreeCleanupEvent, p: ClosingPlan | undefined = plan(remoteOnly("a"))) => changesRemote(1, p, e);
+  assert.deepEqual([asks({ ...job, state: "done" }), asks({ ...job, state: "failed", errors: [] }), asks({ ...job, path: "/w/a", steps: ["remote", "pull"], state: "done" })], [true, true, true]);
+  assert.deepEqual([asks({ ...job, state: "started" }), asks({ ...job, project_id: 2, state: "done" }), asks({ ...job, branch: "b", state: "done" }), asks({ ...job, steps: ["pull"], state: "done" })], [false, false, false, false]);
+  assert.equal(changesRemote(1, undefined, { ...job, state: "done" }), false);
 });
 
 test("聞き直すのは、項目か、そのブランチが変わったとき。ブランチのないワークツリーだけなら聞かない", () => {

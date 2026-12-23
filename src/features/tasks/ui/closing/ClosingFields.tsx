@@ -22,7 +22,7 @@ export function ClosingFields({ closing, disabled }: { closing: Closing; disable
         <CheckField label="つないだチャットもアーカイブする" help={archiveHelpOf(plan)} checked={selection.archive} disabled={disabled} onChange={(archive) => setSelection((s) => ({ ...s, archive }))} />
       )}
       {plan.items.filter((item) => showsItem(item, checks)).map((item) => (
-        <ItemField key={closingKey(item)} item={item} selection={selection} checks={checks} disabled={disabled} change={setSelection} />
+        <ItemField key={closingKey(item)} item={item} selection={selection} checks={checks} recheck={closing.recheck} disabled={disabled} change={setSelection} />
       ))}
       {seeksRemoteOnly(plan, checks) && <Lines lines={["GitHub 側だけに残ったブランチがないか、確かめています"]} className="muted" />}
       {waiting !== null && <Lines lines={[waiting]} className="muted" />}
@@ -31,7 +31,7 @@ export function ClosingFields({ closing, disabled }: { closing: Closing; disable
 }
 
 /** 1 つの選び（消すほうを選ぶと、失うものと、一緒に消せるものを出す。GitHub 側だけのブランチは、消すかのチェックだけ） */
-function ItemField({ item, selection, checks, disabled, change }: { item: ClosingItem; selection: ClosingSelection; checks: RemoteChecks; disabled: boolean; change: (next: (s: ClosingSelection) => ClosingSelection) => void }) {
+function ItemField({ item, selection, checks, recheck, disabled, change }: { item: ClosingItem; selection: ClosingSelection; checks: RemoteChecks; recheck: () => void; disabled: boolean; change: (next: (s: ClosingSelection) => ClosingSelection) => void }) {
   const group = useId();
   const view = closingItemView(item, selection, checks);
   const { remote } = view;
@@ -55,6 +55,11 @@ function ItemField({ item, selection, checks, disabled, change }: { item: Closin
           ))}
           {remote !== null && (
             <CheckField label={remote.label} help={remote.help} checked={remote.checked} disabled={disabled || remote.tip === null} className={cx(remote.tip === null && "disabled")} onChange={(on) => change((s) => withRemote(s, item, on ? remote.tip : null))} />
+          )}
+          {remote?.retry && (
+            <button type="button" className="btn task-closing-retry" data-size="sm" disabled={disabled} onClick={recheck}>
+              もう一度確かめる
+            </button>
           )}
           <Lines lines={view.remoteLines} className="muted" />
         </div>

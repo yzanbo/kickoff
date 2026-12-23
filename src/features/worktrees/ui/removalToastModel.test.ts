@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cleanupSubjectOf, cleanupSubjectText, type CleanupSubject, type WorktreeCleanupEvent, type WorktreeCleanupJob } from "@shared/worktrees/cleanup";
+import { cleanupSubjectOf, cleanupSubjectText, type CleanupSubject, type WorktreeCleanupEvent, type WorktreeCleanupJob, type WorktreeCleanupStep } from "@shared/worktrees/cleanup";
 import { cleanupBusyText, cleanupFailure, cleanupView, leftoversDialog, restoreText, showsHere } from "./removalToastModel";
 
 const job: WorktreeCleanupJob = { id: "c1", project_id: 1, path: "/r-worktrees/feat-x", branch: "feat-x", window_id: null, steps: ["docker", "pull"] };
 
 const subject: CleanupSubject = { kind: "worktree", name: "feat-x" };
 
-test("呼び方: 名前はブランチ、ブランチのないワークツリーはフォルダの名前。フォルダがなければ GitHub 側のブランチ", () => {
-  const text = (path: string | null, branch: string | null) => cleanupSubjectText(cleanupSubjectOf({ path, branch }));
+test("呼び方: 名前はブランチ、ブランチのないワークツリーはフォルダの名前。フォルダがなければ、GitHub 側を消す手順があるかで分ける", () => {
+  const text = (path: string | null, branch: string | null, steps: WorktreeCleanupStep[] = []) => cleanupSubjectText(cleanupSubjectOf({ path, branch, steps }));
   assert.equal(text("/r-worktrees/x", "feat-x"), "ワークツリー「feat-x」");
   assert.equal(text("/r-worktrees/detached", null), "ワークツリー「detached」");
-  assert.equal(text(null, "feat-x"), "GitHub 側のブランチ「feat-x」");
+  assert.equal(text(null, "feat-x", ["remote"]), "GitHub 側のブランチ「feat-x」");
+  assert.equal(text(null, "feat-x"), "ブランチ「feat-x」");
 });
 
 test("後片付けの間の文: 外付けのディスクから写す手順だけ割合を出す（割合がまだなければ出さない）", () => {

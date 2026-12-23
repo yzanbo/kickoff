@@ -159,3 +159,10 @@ test("フォルダのない後片付け（GitHub 側のブランチだけ）は�
   await toasts.resync(async () => [{ ...job, ...remote("r4", "feat-d") }]);
   assert.match(log.at(-1)!, /^#3 done GitHub 側のブランチ「feat-c」の後片付けは終わりました/);
 });
+
+test("手元のブランチだけを消したときは、「ブランチ「…」を消しました」を 1 回ずつ出す", () => {
+  const { log, deps } = fakeDeps();
+  const toasts = createRemovalToasts(deps);
+  for (const [id, branch] of [["b1", "feat-a"], ["b2", "feat-b"]]) toasts.receive(ev({ state: "removed", id, path: null, branch, steps: [] }));
+  assert.deepEqual(log, ["notify ブランチ「feat-a」を消しました", "notify ブランチ「feat-b」を消しました"]);
+});
