@@ -168,7 +168,11 @@ export function createTaskStructure(d: TaskStructureDeps) {
         // 片付けの途中で消すと、結果の行き先がなくなる
         s.closing.refuse(row.id);
         const chatIds = d.chatIdsOf(project, row);
-        if (!summary.folder_missing) await notes.trash(project, taskFolderPath(row.folder));
+        if (!summary.folder_missing) {
+          // ゴミ箱から戻して取り込めるように、DB の行を消す前のいまの中身で控えを書き終えてから移す（待たずに移すと、書く先のフォルダがなくなる。書けなくても消すのは止めない）
+          await s.backupTask(project, row.id);
+          await notes.trash(project, taskFolderPath(row.folder));
+        }
         s.tasks.remove(row.id);
         s.deleted(project, number);
         d.republishChats(chatIds);

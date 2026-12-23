@@ -72,6 +72,7 @@ export function createTaskImports(d: TaskImportDeps) {
             // 古い形の控えは、読むときにいまの形へ読み替えてある（backupLegacy.ts）。回は、AI が実際にレビューを始めたときに始まる
             s.reviews.restore(row.id, state, backup.reviews, backup.findings);
             s.githubLinks.restore(row.id, backup.github_links);
+            s.branches.restore(row.id, backup.branches);
           }
           s.records.events.add(row.id, "user", { kind: "imported", from_backup: backup !== null });
           return row.id;

@@ -299,6 +299,7 @@ scripts/  docs/    道具と文書
 | タスクの GitHub 紐づけ | `TaskGitHubLink`・表 `task_github_links` | タスクに関連する複数の PR・Issue（ホスト・リポジトリ・種類・番号で重複防止） |
 | 紐づけの状態 / 最後に確認した状態 | `TaskGitHubLinkState`・`GitHubItemSummary` / `TASK_GITHUB_STALE` | GitHub に聞いた題名・状態・ブランチ（メモリだけ）/ いま聞けないときに出す前の答え |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
+| ブランチの記録 | `task_branches`・`TaskBranchRecord` | タスクのチャットが使ったワークツリーのブランチ。残ったものを片付けるため |
 | 読めない控え・新しすぎる控え | `BackupProblem`（`unreadable`・`too_new`）・`TASK_BACKUP_VERSION` | 取り込み待ちの行に出す。読めない控えは取り込むときに別の名前で残し、新しすぎる控え（新しい版）は上書きしない |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |

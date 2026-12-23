@@ -19,6 +19,7 @@ import { createLinkStore } from "./db/links";
 import { createTaskRecords } from "./db/records";
 import { createReviewStore } from "./db/reviews";
 import { createStepStore } from "./db/steps";
+import { createTaskBranchStore } from "./db/taskBranches";
 import { createTaskStore, type TaskRow } from "./db/tasks";
 import { backupNumberOf, readTaskBackup, refreshOutdatedBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackupRead } from "./backup";
 import { largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
@@ -80,6 +81,7 @@ function createServiceCore(deps: TaskServiceDeps) {
   const candidates = createCandidateStore(db, clock);
   const links = createLinkStore(db, clock);
   const branchSettings = createTaskBranchSettingsStore(db);
+  const branches = createTaskBranchStore(db);
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
   const serial = createSerial<number>();
   // 控えは同じものへの書き込みを順に流す（古い中身があとから書かれないように、前の終わりを待っていまの中身で書く）。書けなくても操作は止めず、残すだけ
@@ -110,6 +112,7 @@ function createServiceCore(deps: TaskServiceDeps) {
       viewpoints: reviews.viewpoints.listViewpoints(t.id),
       findings: reviews.listFindings(t.id),
       githubLinks: githubLinks.list(t.id),
+      branches: branches.list(t.id),
     });
 
   /** タスクの控えを書き直す（同じタスクへの書き込みは順に。書く時点の DB の中身で書く） */
@@ -208,6 +211,7 @@ function createServiceCore(deps: TaskServiceDeps) {
     candidates,
     links,
     branchSettings,
+    branches,
     locks: deps.locks,
     closing: deps.closing,
     chatsOf: deps.chatsOf,
