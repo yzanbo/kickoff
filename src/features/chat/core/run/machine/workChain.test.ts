@@ -9,7 +9,7 @@ import { step } from "./step";
 import { initialRunState, noCompaction } from "./state";
 import type { ChatRunState, Effect, Env, RunEvent } from "./types";
 
-const env: Env = { now: "2026-12-01T00:00:00.000Z", newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: true, trustHold: () => null, workplaceHeld: () => false };
+const env: Env = { now: "2026-12-01T00:00:00.000Z", newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: true, trustHold: () => null, workplaceHeld: () => false, noteWait: () => null };
 const OLD = { id: "old", started_at: "2026-11-30T00:00:00.000Z" };
 function run(s: ChatRunState, events: RunEvent[], e: Partial<Env> = {}): { s: ChatRunState; effects: Effect[] } {
   let seq = 0;
@@ -44,7 +44,7 @@ test("一続きの作業: 自動の再開は止まった作業のものを引き
 });
 
 test("一続きの作業: 起動したときの確かめで続けるは、保存しておいたものを引き継ぐ（送るは新しい指示）", () => {
-  const interrupted: ChatRunState = { ...initialRunState(null, OLD), gates: { recovery: null, restart: { interrupted: true, queued: false }, trust: false, workplace: false } };
+  const interrupted: ChatRunState = { ...initialRunState(null, OLD), gates: { recovery: null, restart: { interrupted: true, queued: false }, trust: false, workplace: false, note: false } };
   assert.deepEqual(starts(run(interrupted, [{ type: "answer_restart", action: "continue", agents: [] }]).effects), [{ turn: "message", chain: OLD, item: OLD }]);
   // 信頼で始められなければ、続ける指示を送信待ちのいちばん上に置いても引き継ぐ
   const held = run(interrupted, [{ type: "answer_restart", action: "continue", agents: [] }], { trustHold: () => ({ message: "信頼してください", awaits: true }) });

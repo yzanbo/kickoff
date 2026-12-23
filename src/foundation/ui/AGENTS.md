@@ -9,7 +9,7 @@
 - `navigation/`: ルーター `router`（`useRoute`）・開く `open`（部品は `openScope`）・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・`windowId`・`windowPlace`・ウィンドウ間 `windowBus`・頼み `windowRequests`・履歴 `navigationHistory`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・光る `reveal`・draw.io `drawio/`
-- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`・`usePendingRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
+- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useNow`・`useFieldMemory`・`useOpenRequest`・`usePendingRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
 - `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（その `AGENTS.md`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`
 
 ## 決まり
@@ -22,11 +22,11 @@
 - アーカイブする・戻すは、いつも確認ダイアログを出す。操作はいつも出すか右クリックに入れる。状態は出す・隠すでなく見た目で分ける。新しいチャットの入力欄に文をあらかじめ入れない。
 - キーは決め打ちせず `ui/keys.ts` に宣言する（判定と表示が同じ宣言を読む。`commands/AGENTS.md`）。
 - リンクは `external` の `openLink`（部品は `useLinkOpener`）を通す（外から来た文は確認・アプリの URL はそのまま。警告は毎回）。
-- 手書きの `useMemo`・`useCallback`・`memo` は書かない（残すなら `// 残す: 理由`）。
+- `useMemo`・`useCallback`・`memo` は書かない（残すなら `// 残す: 理由`）。
 
 ## 落とし穴
 - `public/boot.js` は保存の読み方・骨組みの色と高さを写す。変えたら `bootScript.test.ts` を通す。
-- React Compiler: 描く中で ref・外の値（`readSetting`・モジュールの変数）を読み書きしない。effect の依存を抑止コメントで減らさない（`useEffectEvent`）。hook の返す ref は分けて受ける。外すのは `"use no memo"`・理由・`react-compiler-skips.json` が揃うときだけ。
+- React Compiler: 描く中で ref・外の値（`readSetting`・モジュールの変数・`Date.now()`→`useNow`）を読み書きしない。effect の依存を抑止コメントで減らさない（`useEffectEvent`）。hook の返す ref は分けて受ける。外すのは `"use no memo"`・理由・`react-compiler-skips.json` が揃うとき。
 - 裏のタブは `Activity` の hidden で止める。隠すと effect が流れ直すので、外の値は `useSyncExternalStore` で読み、隠しても続ける仕事は殻に置く。
 - memo した部品・`Markdown` へ描くたびに新しい値を渡さない。店の値は中身が同じなら同じ参照を返す。速く変わる値（書いている途中の返答）は state に入れない。
 - 長い一覧は仮想スクロールか段階に分けて描き、行の DOM を読む前に `ensureAllRows()`。`content-visibility` で省いた行の中の位置を読まない。

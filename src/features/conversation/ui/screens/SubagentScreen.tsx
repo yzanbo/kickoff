@@ -5,7 +5,6 @@ import { Bot } from "lucide-react";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useFollowScroll } from "@/features/chat/ui";
-import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
 import { ClaudeMark } from "@/features/ai/ui";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { type ActivityNav, LineageTrail, type SubagentNav, TimelineBusyContext, useOptionalActivityNav, useOptionalSubagentNav } from "@/features/chat/ui";
@@ -80,8 +79,6 @@ interface ScreenNav {
 
 function ScreenView({ entry, view, nav }: { entry: SubagentEntry; view: SubagentsView; nav: ScreenNav }) {
   const running = entry.status === "running";
-  // 実行中は「最後の動き」の表示を進める
-  useTicker(running ? TICK_ACTIVITY : null);
   const steps = useSubagentScope(entry, view);
   const { scrollRef, contentRef, onScroll } = useFollowScroll(running);
   const renderScope = renderScopeOf(view.rel);

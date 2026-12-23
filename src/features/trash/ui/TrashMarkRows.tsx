@@ -4,6 +4,7 @@ import { Check, RotateCcw, Trash2 } from "lucide-react";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import type { TrashMark } from "@shared/trash/marks";
 import { ApiError } from "@/foundation/ui/api/http";
+import { useNow } from "@/foundation/ui/hooks/useNow";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { trashApi } from "./api";
@@ -34,13 +35,14 @@ function TrashMarkRow({ mark, active, rel }: { mark: TrashMark; active: boolean;
   const gone = !restored && query.error instanceof ApiError && query.error.status === 404;
   const failed = !restored && !gone && query.error ? errorText(query.error) : null;
   const item = restored ? undefined : query.data;
+  const now = useNow(item ? 60_000 : null);
   return (
     <li className="trash-mark">
       <Trash2 size={13} aria-hidden className="trash-mark-icon" />
       <span className="trash-mark-text">
         ゴミ箱に入れました: <span className="trash-mark-path">{rel(mark.origin)}</span>
       </span>
-      {item && <span className="trash-mark-note muted">{remainingText(item.expires_at)}</span>}
+      {item && <span className="trash-mark-note muted">{remainingText(item.expires_at, now)}</span>}
       {gone && <span className="trash-mark-note muted">{`もうゴミ箱にありません（戻したか、${TRASH_KEEP_DAYS} 日たって消えました）`}</span>}
       {failed && (
         <>

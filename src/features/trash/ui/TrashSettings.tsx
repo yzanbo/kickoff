@@ -4,7 +4,6 @@ import { TRASH_SECTION_NAME, UNASSIGNED_TRASH_ITEM_NAME } from "@shared/trash/se
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { SettingsItems } from "@/features/settings/ui";
 import { useUnassignedTrash } from "@/features/trash/ui/stores/trash";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
 import { EmptyTrashButton, TrashRow } from "./TrashRow";
 
 export function TrashSettings() {
@@ -14,7 +13,6 @@ export function TrashSettings() {
 /** どのプロジェクトにも出ないゴミ箱のもの（プロジェクトの外の会話記録など。あるときだけ出す） */
 export function UnassignedTrash() {
   const { data } = useUnassignedTrash();
-  useTicker(60_000);
   if (!data?.length) return null;
   return (
     <section className="section">

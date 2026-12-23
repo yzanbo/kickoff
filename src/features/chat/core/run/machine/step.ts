@@ -126,13 +126,14 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
 }
 
 /**
- * 状態をそろえる: 送信待ちが空になったら Kickoff が止めている印・信頼で留めた印は外す（片付けで留めた印は、預かりも空になったら）。足している途中の行が、もう足せない（頭でなくなった・書き直し中・圧縮が始まった・
+ * 状態をそろえる: 送信待ちが空になったら Kickoff が止めている印・信頼・ノートの準備で留めた印は外す（片付けで留めた印は、預かりも空になったら）。足している途中の行が、もう足せない（頭でなくなった・書き直し中・圧縮が始まった・
  * 圧縮したやり取りの途中の自分の指示・足す関数がなくなった）なら結果を待たない（殻は足さずにやめ、行は預かりに残る）
  */
 function normalize(s: ChatRunState): ChatRunState {
   const gate = s.gates.recovery;
   if (gate?.holds && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, recovery: { ...gate, holds: false } } };
   if (s.gates.trust && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, trust: false } };
+  if (s.gates.note && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, note: false } };
   if (s.gates.workplace && s.outbox.later.length === 0 && s.outbox.now.length === 0) s = { ...s, gates: { ...s.gates, workplace: false } };
   const p = s.phase;
   if (p.kind !== "turn" || p.telling === null) return s;

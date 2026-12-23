@@ -10,7 +10,7 @@ import { confirm } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { formatTokens } from "@/foundation/ui/lib/format";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
+import { TICK_ACTIVITY, useNow } from "@/foundation/ui/hooks/useNow";
 import { readSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
 import { ClaudeMark, RunSpecEffort } from "@/features/ai/ui";
@@ -40,8 +40,8 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
     else if (place === "side") nav.openSide(key);
     else nav.reveal(key);
   };
-  // 最後の動きの表示を進める（開いている間だけ）
-  useTicker(popover.open ? TICK_ACTIVITY : null);
+  // 動きのない数を進める（開いている間だけ。行の「最後の動き」は ActivityNote が進める）
+  const now = useNow(popover.open ? TICK_ACTIVITY : null);
   // アーカイブしたサブエージェント（チャットごとに覚える。一覧と件数から外す）
   const archivedSetting = storage.settings.archived(chat.id);
   const [archivedKeys, saveArchived] = useSetting(archivedSetting);
@@ -61,7 +61,7 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
   // 回答待ちの依頼（承認・質問）を出しているもの（いちばん先に見てほしい）
   const needsInput = count((st) => st.state === "needs_input");
   // 実行中なのに長く動きがないもの（ピルにも出して、開かなくても気づけるようにする）
-  const stalled = stalledAgents(visible).length;
+  const stalled = stalledAgents(visible, now).length;
   // 通信の切断で止まったものは、作業の失敗と分けて数える（「再開」で続きから戻せる）。親がもうやり直したものは既読なので数えない
   const failed = count((st) => st.state === "failed" && (st.detail === null || st.detail === "output_limit"));
   const network = count((st) => st.detail === "network");
@@ -183,7 +183,8 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
 
 /** 実行中のサブエージェントの動きの様子（しばらく静か: 最後の動き / 長く動きがない: 注意の色）。動いていれば何も出さない */
 export function ActivityNote({ entry }: { entry: SubagentEntry }) {
-  const activity = activityOf(entry.lastActivityAt);
+  const now = useNow(TICK_ACTIVITY);
+  const activity = activityOf(entry.lastActivityAt, now);
   const text = activityText(activity, entry.pendingTool);
   if (!text) return null;
   return <span className={activity.level === "stalled" ? "activity-stalled" : undefined}> · {text}</span>;

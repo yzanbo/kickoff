@@ -5,7 +5,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import { formatPairingCode } from "@shared/devices/pairing";
 import { devicesApi } from "@/features/devices/ui/api";
 import { errorText, useQuery } from "@/foundation/ui/query";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
+import { TICK_SECOND, useNow } from "@/foundation/ui/hooks/useNow";
 import { formatDayTime, relativeTime } from "@/foundation/ui/lib/time";
 import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { CommitInput } from "@/foundation/ui/kit/CommitInput";
@@ -74,7 +74,7 @@ interface PairingPanelProps {
 
 /** 番号と QR・確かめを待っている頼み */
 function PairingPanel({ state, qr, link, busy, onStart, onCancel, onApprove, onDeny }: PairingPanelProps) {
-  useTicker(1000);
+  const now = useNow(TICK_SECOND);
   if (state.request) {
     return (
       <div className="pairing-request card">
@@ -104,7 +104,7 @@ function PairingPanel({ state, qr, link, busy, onStart, onCancel, onApprove, onD
       </div>
     );
   }
-  const left = Math.max(0, Math.round((Date.parse(state.expires_at) - Date.now()) / 1000));
+  const left = Math.max(0, Math.round((Date.parse(state.expires_at) - now) / 1000));
   return (
     <div className="pairing-code card">
       {link ? qr ? <img className="pairing-qr" src={qr} alt="ペアリングの QR" /> : <div className="pairing-qr" aria-hidden /> : null}

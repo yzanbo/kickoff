@@ -10,4 +10,4 @@ export { openInDocsWindow } from "./docsWindow";
 export { movedNoteTab, noteTabOf } from "./notePanel";
 export { showNoteChat } from "./chat/showNoteChat";
 export { currentNoteAreas } from "./commonNotes";
-export { noteAddons, type NoteAddon, type NoteAddonState, type NoteBannerProps, type NotePatch, type NoteSectionToolProps, type OpenNoteRef } from "./noteAddons";
+export { noteAddons, type NoteAddon, type NoteAddonState, type NoteBannerProps, type NotePatch, type NoteRowMark, type NoteSectionToolProps, type OpenNoteRef } from "./noteAddons";

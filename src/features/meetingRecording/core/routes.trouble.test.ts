@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
 import { setup, until } from "@/app/core/testing/testServer";
 import { emitSegment, getRecording, ofNote, readNote, startRecording, stopWith } from "@/features/meetingRecording/testing/recordingSteps";
@@ -35,6 +35,21 @@ test("止め忘れ・会議の終わりの問いと知らせ: 上の行に出し
   assert.equal(s.meetingRecordingFake.notices.length, 3);
 });
 
+test("Mac の音が届いて録音のコマンドが知らせを取り下げたら、上の行から消す。ほかの知らせは残り、Mac の通知は出し直さない", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const { recording, id, dir } = await startRecording(s);
+  const mic = { id: "n1", kind: "mic_switched", at_ms: 1000, detail: "AirPods" };
+  const silent = { id: "n2", kind: "no_system_audio", at_ms: 5000, detail: null };
+  for (const notice of [mic, silent]) s.meetingRecordingFake.emit({ type: "notice", notice });
+  await until(async () => (await ofNote(s, recording.note_path))?.notices.length === 2);
+  await until(() => s.meetingRecordingFake.notices.length === 2);
+  s.meetingRecordingFake.emit({ type: "state", state: testRecorderState({ id, dir, notices: [mic] }) });
+  await until(async () => (await ofNote(s, recording.note_path))?.notices.length === 1);
+  const shown = await ofNote(s, recording.note_path);
+  assert.deepEqual([shown?.state, shown?.notices.map((n) => n.kind)], ["recording", ["mic_switched"]]);
+  assert.equal(s.meetingRecordingFake.notices.length, 2);
+});
+
 test("止まった理由（スリープ・ディスク・Mac の終了など）: 利用者が止めたのでなければ Mac の通知で知らせ、続きを録れることを添える。まとめずに止まった録音はまとめてから置く", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const { recording, id, dir } = await startRecording(s);
@@ -56,7 +71,7 @@ test("続きを録る: 同じノートに同じ音で録り、音声は「-続�
   await stopWith(s, { ...first, recordingId: first.recording.id }, "sleep", 45_000);
   const res = await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params });
   assert.equal(res.status, 201, JSON.stringify(res.body));
-  const stem = first.recording.note_path.slice(3, -3);
+  const stem = path.posix.basename(first.recording.note_path, ".md");
   assert.equal(res.body.note_path, first.recording.note_path);
   assert.deepEqual(res.body.audio_files, [{ name: `${stem}-続き2.m4a`, duration_ms: null }]);
   assert.deepEqual(s.meetingRecordingFake.spawned.at(-1)!.source, { kind: "all" });
@@ -142,6 +157,13 @@ test("起こし直す: 起こせなかった区切りの数を返し、まとめ
   await until(async () => (await readNote(s, at.recording.note_path)).includes("起こせませんでした"));
   await stopWith(s, { ...at, recordingId: at.recording.id }, "user");
   assert.equal((await getRecording(s, at.recording.id)).untranscribed, 1);
+  // 始めの用意（一時フォルダ）で失敗しても、元の状態に戻り、もう一度頼める
+  vi.stubEnv("TMPDIR", path.join(at.dir, "ない"));
+  assert.equal((await s.api("POST /api/meeting-recordings/:recordingId/retranscribe", { params: { recordingId: at.recording.id } })).status, 202);
+  await until(() => s.meetingRecordingFake.busy.at(-1) === false);
+  vi.unstubAllEnvs();
+  assert.equal((await getRecording(s, at.recording.id)).state, "done");
+  assert.equal(s.meetingRecordingFake.extracted.length, 0);
   const res = await s.api("POST /api/meeting-recordings/:recordingId/retranscribe", { params: { recordingId: at.recording.id } });
   assert.equal(res.status, 202);
   await until(async () => (await getRecording(s, at.recording.id)).untranscribed === 0 && (await getRecording(s, at.recording.id)).state === "done");

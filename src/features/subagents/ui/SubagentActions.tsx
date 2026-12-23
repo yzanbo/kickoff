@@ -4,6 +4,7 @@ import type { SubagentEntry } from "@shared/chat/subagents";
 import { providerCan } from "@shared/ai/providers";
 import type { ProviderId } from "@shared/settings/types";
 import { confirm } from "@/foundation/ui/kit/ask";
+import { TICK_ACTIVITY, useNow } from "@/foundation/ui/hooks/useNow";
 import { cx } from "@/foundation/ui/lib/cx";
 import { isSubagentHalted } from "@/features/subagents/ui/model/subagentList";
 import { HAND_OVER_NOW, resumeRequest, retryRequest } from "@shared/chat/prompts";
@@ -35,9 +36,11 @@ export function SubagentActions({
 }) {
   // 押してから返るまで押せない（すばやく 2 回押しても、メインエージェントに 1 回だけ頼む）
   const action = useActionButton();
+  // 実行中は、長く動きがなくなったかを見直す
+  const now = useNow(entry.status === "running" ? TICK_ACTIVITY : null);
   const canClaudeSubagent = providerCan(provider, "claude_code_tools");
   if (entry.status === "running") {
-    const stalled = busy && canClaudeSubagent && entry.agentId && activityOf(entry.lastActivityAt).level === "stalled";
+    const stalled = busy && canClaudeSubagent && entry.agentId && activityOf(entry.lastActivityAt, now).level === "stalled";
     return stalled ? <StopStalled chatId={chatId} entry={entry} agentId={entry.agentId!} className={className} /> : null;
   }
   // 報告を送ったのに、起動したエージェントに届かなかった: 次の指示に添えて渡すが、待たずにいま渡すこともできる（本文はコアが添える）

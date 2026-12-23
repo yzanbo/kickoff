@@ -85,6 +85,11 @@ export function rediarize(recordingId: number, counts: { mic: number | null; app
   return meetingRecordingApi("POST /api/meeting-recordings/:recordingId/diarize", { params: { recordingId: String(recordingId) }, body: { counts } });
 }
 
+/** 済んだ知らせ（上の行の緑・黄）を見終えたと残す。同じノートの録音すべてに付く（失敗は投げる: 閉じるときだけ知らせるため） */
+export async function markResultSeen(recordingId: number): Promise<void> {
+  await meetingRecordingApi("POST /api/meeting-recordings/:recordingId/seen", { params: { recordingId: String(recordingId) } });
+}
+
 /** 録音を止める（止めたことは録音の様子の知らせで届く） */
 export function stopRecording(): void {
   meetingRecordingApi("POST /api/meeting-recording/stop").catch((e: unknown) => alert("会議の録音を止められませんでした", errorMessage(e)));

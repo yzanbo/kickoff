@@ -3,12 +3,10 @@ import { TRASHED_PROJECTS_ITEM_NAME } from "@shared/projects/settingsNames";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { EmptyTrashButton, TrashRow, useTrashedProjects } from "@/features/trash/ui";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
 
 /** ゴミ箱のプロジェクト（プロジェクトの「ゴミ箱」の画面には出せないので、設定の「ゴミ箱と整理」から戻す） */
 export function TrashedProjects() {
   const { data, error } = useTrashedProjects();
-  useTicker(60_000);
   const items = data ?? [];
   return (
     <section className="section">

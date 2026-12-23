@@ -5,7 +5,7 @@ import { useLevelVar } from "@/features/voice/ui/capture/levelChannel";
 import { voiceKeys } from "@/features/voice/ui/keys";
 import { useCommandKeys, type KeyEntry } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
+import { useNow } from "@/foundation/ui/hooks/useNow";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { useDictationMenu } from "./DictationMenu";
@@ -13,8 +13,8 @@ import type { Dictation } from "./useDictation";
 
 /** 録音の経過時間（m:ss。録音している間だけ 0.5 秒ごとに描き直す） */
 function RecordingTime({ startedAt }: { startedAt: number }) {
-  useTicker(500);
-  const seconds = Math.floor((Date.now() - startedAt) / 1000);
+  const now = useNow(500);
+  const seconds = Math.floor((now - startedAt) / 1000);
   return (
     <span className="dictation-time" aria-live="off">
       {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}

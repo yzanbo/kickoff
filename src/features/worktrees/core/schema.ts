@@ -70,10 +70,10 @@ CREATE INDEX idx_worktree_cleanup_leftovers_project ON worktree_cleanup_leftover
 `;
 
 /**
- * v44: GitHub 側のブランチだけを消す後片付け（フォルダがない）も残せるように、path を NULL にできる形へ作り直して写す（列の NOT NULL はあとから外せない）。
+ * v45: GitHub 側のブランチだけを消す後片付け（フォルダがない）も残せるように、path を NULL にできる形へ作り直して写す（列の NOT NULL はあとから外せない）。
  * フォルダもブランチもない行は、何の後片付けか分からないので断る
  */
-export const WORKTREES_SCHEMA_V44 = `
+export const WORKTREES_SCHEMA_V45 = `
 CREATE TABLE worktree_cleanup_leftovers_v44 (
   id TEXT PRIMARY KEY CHECK (id <> ''),
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

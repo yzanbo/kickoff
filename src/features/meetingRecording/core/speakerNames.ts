@@ -21,7 +21,10 @@ export async function renameSpeakers(d: SpeakerNamesDeps, row: RecordingRow, nam
     const to = next[label] ?? label;
     if (from !== to) await d.writer.apply(row, { kind: "rename", audio: row.audio_files.map((f) => f.name), from, to });
   }
-  const updated = d.store.update(row.id, { speakers: { ...speakers, names: next } });
+  d.store.update(row.id, { speakers: { ...speakers, names: next } });
+  // 名前を付けたら、名前を付けるよう案内する知らせは要らない（この録音は下で配るので、ほかに変わった録音だけを配る）
+  for (const seen of d.store.seeNote(row.place, row.note_path)) if (seen.id !== row.id) d.publishRow(seen);
+  const updated = d.store.get(row.id);
   d.publishRow(updated);
   return summaryOf(updated ?? row).speakers!;
 }

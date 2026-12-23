@@ -5,6 +5,7 @@ import { Undo } from "@/foundation/core/undo";
 import type { PrepareReason } from "@shared/chat/chatLive";
 import { queuePaused } from "@/features/chat/core/run/machine/state";
 import type { ChatRun } from "./chatRun";
+import { recheckNoteHold } from "./rechecks";
 import type { RunShell } from "./shell";
 
 /** 用意する関数に渡すもの */
@@ -44,6 +45,7 @@ export async function withIdleChat<T>(shell: RunShell, chatId: number, why: Prep
   const undo = new Undo(shell.deps.log ?? console);
   let released = false;
   let ok = false;
+  let stopped = false;
   shell.dispatch(chatId, { type: "begin", why });
   if (opts.forgetRecovery) shell.dispatch(chatId, { type: "forget_recovery" });
   const h: IdleChat = {
@@ -70,10 +72,14 @@ export async function withIdleChat<T>(shell: RunShell, chatId: number, why: Prep
     throw e;
   } finally {
     if (!released) {
+      const { phase } = run.run;
+      stopped = phase.kind === "preparing" && phase.stopRequested;
       const next = opts.next?.(ok);
       shell.dispatch(chatId, { type: "prepared", ...(next ? { next } : {}) });
       // 失敗したとき、準備の間に増えた指示を意図せず元のまま送らない
       if (!ok && signature !== null && queueSignature(run) !== signature && run.outbox.later.length > 0) shell.dispatch(chatId, { type: "set_paused", paused: true });
     }
+    // 準備の間にノートの準備が済んでいても、ここまで見直せない（失敗すると、ほかに次を送る所がない）
+    if (run.run.gates.note && shell.runs.peek(chatId) === run) recheckNoteHold(shell, run, !stopped);
   }
 }

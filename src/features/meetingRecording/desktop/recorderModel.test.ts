@@ -49,6 +49,10 @@ test("様子: 経過は受けた時刻から足して描き、問いは同じ id
   // 知らせは出た順に足す（メニューバーが新しいほうから出す）
   const notice = { id: "n1", kind: "disk_low", at_ms: 30_000, detail: "20" };
   assert.deepEqual(sessionAfter(asked, { type: "notice", notice }, 23_000)?.notices, [notice]);
+  // 取り下げた知らせは、状態が丸ごと届いて消える（経過も受けた時刻から数え直す）
+  const noticed = sessionAfter(asked, { type: "notice", notice }, 23_000);
+  const withdrawn = sessionAfter(noticed, { type: "state", state: state({ notices: [], elapsed_ms: 23_000 }) }, 24_000);
+  assert.deepEqual([withdrawn?.notices, withdrawn?.elapsedMs, withdrawn?.elapsedAt], [[], 23_000, 24_000]);
   const finishing = sessionAfter(alive, { type: "finishing", reason: "user" }, 25_000)!;
   assert.deepEqual(finishing, { ...alive, phase: "finishing", elapsedMs: 24_000, elapsedAt: 25_000 });
   assert.equal(elapsedOf(finishing, 99_000), 24_000);

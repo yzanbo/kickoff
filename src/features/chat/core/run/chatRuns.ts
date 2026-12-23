@@ -5,7 +5,7 @@ import type { ProviderHandoffPort } from "@/features/chat/core/ports";
 import { marksFrom } from "@/features/chat/core/run/machine/marks";
 import type { RunEvent } from "@/features/chat/core/run/machine/types";
 import type { ChatLive } from "@shared/chat/chatLive";
-import type { ChatStatus } from "@shared/chat/types";
+import type { Chat, ChatStatus } from "@shared/chat/types";
 import { ChatRun, type ChatRunLookup } from "./chatRun";
 import { liveOf } from "@/features/chat/core/live";
 
@@ -18,6 +18,8 @@ export class ChatRuns implements ChatRunLookup {
   private readonly runtimes = new Map<number, ChatRun>();
   /** 最後に配った作業中の様子の status（変わった chat の知らせのあとに配り直す） */
   private readonly sentStatus = new Map<number, ChatStatus>();
+  /** 最後に配った、ノートの準備を待つ文（登録先の答えだけが変わったときは出来事が流れないので、違えば recheckNote が配り直す） */
+  private readonly sentNoteWait = new Map<number, string | null>();
 
   constructor(
     private readonly deps: {
@@ -29,6 +31,8 @@ export class ChatRuns implements ChatRunLookup {
       editTtlMs?: number;
       /** 書き直しの持ち時間の時計（省けば本物） */
       clock?: Pick<Clock, "setTimeout" | "clearTimeout">;
+      /** ノートの準備を待つ文（殻の noteWaitOf。なければ待たない） */
+      noteWaitOf?: (chat: Pick<Chat, "project_id" | "note_path">) => string | null;
       /** 出来事を渡す先（殻の dispatch） */
       dispatch?: (chatId: number, event: RunEvent) => void;
     },
@@ -69,6 +73,10 @@ export class ChatRuns implements ChatRunLookup {
             const blocked = pending.state === "ready" && pending.provider !== this.deps.store.chats.get(chatId)?.provider;
             return { state: blocked ? "blocked" : pending.state, provider: pending.provider };
           },
+          noteWait: () => {
+            const chat = this.deps.store.chats.get(chatId);
+            return chat ? (this.deps.noteWaitOf?.(chat) ?? null) : null;
+          },
         },
       });
       this.runtimes.set(chatId, runtime);
@@ -97,7 +105,13 @@ export class ChatRuns implements ChatRunLookup {
     if (!chat) return;
     const live = this.live(chatId);
     this.sentStatus.set(chatId, live.status);
+    this.sentNoteWait.set(chatId, live.queue.note_wait);
     this.deps.bus?.publish({ type: "chat_live", project_id: chat.project_id, chat_id: chatId, live });
+  }
+
+  /** 待つ文 wait を画面がまだ知らないか（1 度も配っていなければ、詳細で古い文を受け取っているかもしれないので知らないとみなす） */
+  noteWaitUnsent(chatId: number, wait: string | null): boolean {
+    return !this.sentNoteWait.has(chatId) || this.sentNoteWait.get(chatId) !== wait;
   }
 
   /** すべてのチャットの作業中の状態 */
@@ -115,5 +129,6 @@ export class ChatRuns implements ChatRunLookup {
     this.runtimes.get(chatId)?.dispose();
     this.runtimes.delete(chatId);
     this.sentStatus.delete(chatId);
+    this.sentNoteWait.delete(chatId);
   }
 }

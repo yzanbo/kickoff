@@ -2,7 +2,7 @@ import "./DiagnosticsIndicator.css";
 import { Activity } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { DiagnosticsState } from "@shared/foundation/ipc";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
+import { useNow } from "@/foundation/ui/hooks/useNow";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { DiagnosticsPath } from "./DiagnosticsPath";
@@ -28,10 +28,10 @@ export function DiagnosticsIndicator() {
 }
 
 function DiagnosticsMessage({ state }: { state: DiagnosticsState }) {
-  useTicker(state.state === "recording" ? 500 : null);
+  const now = useNow(state.state === "recording" ? 500 : null);
   switch (state.state) {
     case "recording": {
-      const left = Math.max(0, Math.ceil((state.endsAt - Date.now()) / 1000));
+      const left = Math.max(0, Math.ceil((state.endsAt - now) / 1000));
       return (
         <>
           <strong>性能を記録しています… あと {left} 秒</strong>

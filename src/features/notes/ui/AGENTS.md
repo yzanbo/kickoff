@@ -10,13 +10,13 @@
 | `allNotes/` | 全ノートの画面（枠は projects の `AllViewPage`） |
 | `tree/NoteSplit` | 一覧と開いたノートの枠 |
 | `tree/NoteSection`・`useNoteSection` | 欄 1 つ（木・見出し `NoteSectionTools`・メニュー） |
-| `tree/noteDrag`・`noteMoveModel`・`noteTransfer` | ドラッグ・落とせる所・欄の間で動かす |
+| `tree/noteDrag`・`noteMoveModel`・`noteTransfer` | ドラッグ・欄の間で動かす |
 | `links/NoteChipSection` | 入力欄の上の「ノート」 |
 | `commonNotes`・`aiHiddenNotes` | 共通のノート・AI に見せないノート |
 | `openNote`・`paletteNoteModel` | 開く受け手・⌘K の行 |
 | `tree/noteRowModel`・`hiddenFiles` | 行のアイコン・メニュー（隠しファイルは見るだけ。⇧⌘.） |
-| `noteTasks` | tasks に聞くもの（行の状態のバッジ・探し直し `useRelocatedNote`） |
-| `noteAddons` | 上の機能が足す欄の操作・上の行・見るだけ・後からの書き込み |
+| `noteTasks` | tasks に聞くもの（行のバッジ・探し直し） |
+| `noteAddons` | 上の機能が足す欄の操作・上の行・見るだけ・待つ文・後からの書き込み・行の印（出す行は `rowMarkModel`） |
 | `docsWindow`・`DocsWindowPage` | 資料のウィンドウ（tasks の候補のノート。プロジェクトごとに 1 つ・本体より前） |
 
 ## 決まり

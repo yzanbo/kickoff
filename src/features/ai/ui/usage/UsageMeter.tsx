@@ -2,7 +2,7 @@ import "./UsageMeter.css";
 import type { UsageWindow } from "@shared/ai/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatReset, resetInShort } from "@/foundation/ui/lib/time";
-import { useTicker } from "@/foundation/ui/hooks/useTicker";
+import { useNow } from "@/foundation/ui/hooks/useNow";
 import { usageLevel, usageWindowLabel } from "./usage";
 
 /** 使用率の段階（色。idle = 枠が始まっていない・数値がない） */
@@ -72,16 +72,16 @@ interface Props {
 /** 使用枠のメーター（使用率に応じて 通常 → 注意 → 上限間近 と色とラベルが変わる。名前の付け方は usageWindowLabel） */
 export function UsageMeter({ window: w, compact, inline, idleText, shortLabel }: Props) {
   // リセットまでの残り時間の表示を進める（時計で描き直すのは、この値を出すメーターだけ）
-  useTicker(60_000);
+  const now = useNow(60_000);
   const severity = severityOf(w.utilization);
   const fullLabel = usageWindowLabel(w, false);
   const displayLabel = inline ? (shortLabel ?? usageWindowLabel(w, true)) : fullLabel;
-  const reset = formatReset(w.resets_at);
+  const reset = formatReset(w.resets_at, now);
   const status = w.utilization !== null && w.utilization >= 100 ? "⛔ 上限に到達" : SEVERITY_LABELS[severity];
   const valueText = w.utilization === null ? "情報なし" : `${Math.round(w.utilization)}%`;
   // 使った量（"120 / 300 回" など）とリセットの時刻
   const detail = w.utilization === null ? idleText : [w.detail, reset].filter(Boolean).join(" ・ ") || undefined;
-  const resetShort = resetInShort(w.resets_at);
+  const resetShort = resetInShort(w.resets_at, now);
   const bar = <UsageBar percent={w.utilization} label={`${fullLabel}の使用率`} valueText={`${valueText}${status ? `、${status}` : ""}`} />;
 
   if (inline) {

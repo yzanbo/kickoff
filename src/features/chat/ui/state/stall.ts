@@ -2,7 +2,7 @@ import type { SubagentEntry } from "@shared/chat/subagents";
 
 /**
  * 作業中のチャット・サブエージェントが、本当に動いているかの目安（Claude Code に「いま動いているか」を問い合わせる手段はないので、
- * 最後に何かが届いた時刻で見る）。画面は useTicker で定期的に描き直し、この時間を過ぎたら「動きがありません」と知らせる
+ * 最後に何かが届いた時刻で見る）。画面は useNow で定期的に描き直し、この時間を過ぎたら「動きがありません」と知らせる
  */
 export const STALL_MS = 10 * 60_000;
 
@@ -10,7 +10,7 @@ export const STALL_MS = 10 * 60_000;
 const QUIET_MS = 60_000;
 
 /** 最後に動いてからの時間（ミリ秒。時刻がなければ 0） */
-function silentMs(lastAt: string | undefined, now = Date.now()): number {
+function silentMs(lastAt: string | undefined, now: number): number {
   return lastAt ? Math.max(0, now - new Date(lastAt).getTime()) : 0;
 }
 
@@ -27,7 +27,7 @@ export interface Activity {
   minutes: number;
 }
 
-export function activityOf(lastAt: string | undefined, now = Date.now()): Activity {
+export function activityOf(lastAt: string | undefined, now: number): Activity {
   const ms = silentMs(lastAt, now);
   const minutes = Math.floor(ms / 60_000);
   return { level: ms >= STALL_MS ? "stalled" : ms >= QUIET_MS ? "quiet" : "active", minutes };
@@ -41,6 +41,6 @@ export function activityText(activity: Activity, pendingTool?: string): string {
 }
 
 /** 実行中なのに長く動きがないサブエージェント */
-export function stalledAgents(entries: SubagentEntry[], now = Date.now()): SubagentEntry[] {
+export function stalledAgents(entries: SubagentEntry[], now: number): SubagentEntry[] {
   return entries.filter((s) => s.status === "running" && activityOf(s.lastActivityAt, now).level === "stalled");
 }

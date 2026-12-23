@@ -1,1 +1,3 @@
-{}
+{
+  "src/foundation/ui/hooks/useNow.ts:useNow": "描くたびに Date.now() を読み直して返す（最適化すると、入力のない計算として初めの時刻を使い回し、経過・残りの表示が止まる）"
+}
