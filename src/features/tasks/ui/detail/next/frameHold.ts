@@ -4,3 +4,12 @@ export interface FrameHold {
   end: () => void;
   finish: () => void;
 }
+
+/**
+ * マウスで押している途中なら、離して click が届いてから fn を呼ぶ（ほかは、すぐ呼ぶ）。ポップオーバーは外側を押し下げたときに閉じるので、
+ * そこで枠を放すと、枠が縮むか入れ替わって、押そうとしたボタンに click が届かない
+ */
+export function afterPress(fn: () => void): void {
+  if (document.querySelector(":active") === null) return fn();
+  window.addEventListener("mouseup", () => setTimeout(fn), { once: true, capture: true });
+}

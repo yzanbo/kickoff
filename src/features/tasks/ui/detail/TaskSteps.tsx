@@ -21,11 +21,14 @@ import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
  */
 function focusNeighborAfter(check: HTMLElement, moved: Promise<unknown>): void {
   const row = check.closest("li");
-  const neighbor = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>(".task-step-check");
-  const next = neighbor ?? check.closest(".task-step-list")?.querySelector<HTMLElement>("button");
+  const list = check.closest<HTMLElement>(".task-step-list");
+  // 続けて操作すると隣の行も描き直されるので、要素ではなく ID で覚え、移すときに探す
+  const id = ((row?.nextElementSibling ?? row?.previousElementSibling) as HTMLElement | null | undefined)?.dataset.stepId;
   void moved.then(() =>
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body) next?.focus();
+      if (document.activeElement !== document.body) return;
+      const next = id === undefined ? null : list?.querySelector<HTMLElement>(`[data-step-id="${id}"] .task-step-check`);
+      (next ?? list?.querySelector<HTMLElement>("button"))?.focus();
     }),
   );
 }
@@ -55,7 +58,7 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
   const display = stepDisplayOf(step);
   const fold = useFold("tasks", stepRowFoldKey(projectId, number, step.id), { defaultOpen: false });
   return (
-    <li className="task-step-item" data-checked={checked || undefined} {...(editing ? {} : s.drag.itemProps(step.id))}>
+    <li className="task-step-item" data-step-id={step.id} data-checked={checked || undefined} {...(editing ? {} : s.drag.itemProps(step.id))}>
       <div className="task-step" data-editing={editing || undefined}>
         <GripVertical className="task-step-grip muted" size={12} aria-hidden />
         <input

@@ -114,7 +114,8 @@ export function ReviewSection({ projectId, detail, side, counts }: { projectId: 
           iconSize={13}
           label={`${REVIEW_SIDE_LABELS[side]}の指摘を登録する`}
           onClick={() => {
-            setAdding(fold.open ? !adding : true);
+            // まだ何もない欄は、足す欄がいつも出ているので閉じない（閉じたことにすると、回が始まったときに書きかけごと消える）
+            setAdding(empty || !fold.open || !adding);
             if (!fold.open) fold.set(true);
           }}
         />

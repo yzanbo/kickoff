@@ -25,8 +25,9 @@ export function StepSection({ projectId, detail, kind, counts }: { projectId: nu
   const lists = hasUnlistedDraft ? [...view.lists, unlistedStepsView({ head: "リストを作る前の書きかけ" })] : view.lists;
   return (
     <WorkSection section={section} head={sectionHeadOf(section, task.state, view.facts, view.note)} fold={fold}>
-      {lists.map((list) => (
-        <StepList key={list.key} projectId={projectId} detail={detail} view={list} />
+      {/* 1 つ目は、リストができる前の空のリストと同じ部品のまま使う（作り直すと、初めのステップを足した欄からピントが外れるため） */}
+      {lists.map((list, i) => (
+        <StepList key={i === 0 ? "first" : list.key} projectId={projectId} detail={detail} view={list} />
       ))}
       {lists.length === 0 && <p className="task-detail-note muted small">指摘の修正を頼むと、AI がここにステップを書きます。</p>}
     </WorkSection>

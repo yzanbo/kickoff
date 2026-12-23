@@ -11,7 +11,7 @@ import { ClosingPanel } from "@/features/tasks/ui/closing/ClosingNotice";
 import { taskDesignFiles, taskReviewFile } from "@/features/tasks/ui/fileTreeModel";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { refreshTaskDetail } from "@/features/tasks/ui/stores";
-import type { FrameHold } from "./frameHold";
+import { afterPress, type FrameHold } from "./frameHold";
 import { checkingSideOf, nextActionOf, type NextActionInput, type NextActionView } from "./nextActionModel";
 import { NextActionButtons } from "./NextActionButtons";
 import { useCompact } from "./useCompact";
@@ -35,8 +35,8 @@ export function NextAction({ projectId, detail, counts }: { projectId: number; d
   const notes = useNoteList(projectId, !task.folder_missing).data;
   const [held, setHeld] = useState<Held | null>(null);
   const side = checkingSideOf(task.state);
-  // フォルダが見つからなければ、ファイルはないものとして出す（読めるのを待たない）
-  const entries = task.folder_missing ? [] : notes?.entries;
+  // フォルダが見つからなければ、ファイルがあるかには触れない（「まだありません」と言うと、AI が作っていないように読めるため）
+  const entries = task.folder_missing ? undefined : notes?.entries;
   const live: NextActionInput = {
     projectId,
     detail,
@@ -48,7 +48,8 @@ export function NextAction({ projectId, detail, counts }: { projectId: number; d
   if (view === null) return null;
   const holdFrom = (compact: boolean): FrameHold => ({
     start: () => setHeld({ input: live, compact, finishing: false }),
-    end: () => setHeld(null),
+    // 放すまでに別のポップオーバーを開いていれば、そちらで止めたままにする
+    end: () => afterPress(() => setHeld((now) => (now === held ? null : now))),
     // 移した状態と作業中の印が画面に届いてから放す（先に放すと、頼む前の文か「止まっています」が一瞬出る）
     finish: () => {
       setHeld({ input, compact, finishing: true });

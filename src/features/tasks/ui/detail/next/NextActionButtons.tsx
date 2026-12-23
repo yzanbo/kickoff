@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { checkedFixIdsOf } from "@shared/tasks/findings";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -5,6 +6,7 @@ import { TaskReviewFixButton } from "@/features/tasks/ui/detail/TaskReviewFixBut
 import { TaskStartButton } from "@/features/tasks/ui/detail/TaskStartButton";
 import { LockChatButton } from "@/features/tasks/ui/parts/LockChatButton";
 import { moveTaskState } from "@/features/tasks/ui/taskActions";
+import type { StateAction } from "@/features/tasks/ui/taskStateModel";
 import type { FrameHold } from "./frameHold";
 import { compactButtonAt, type NextButton } from "./nextActionModel";
 
@@ -17,6 +19,21 @@ interface ButtonsProps {
   /** 描いている材料のタスク（枠を止めている間は、開いたときのもの） */
   shown: TaskSummary;
   hold: FrameHold;
+}
+
+/** 状態を移すボタン（応答を待つ間に続けて押しても、2 回は移さない） */
+function MoveButton({ projectId, task, action, className }: { projectId: number; task: TaskSummary; action: StateAction; className: string }) {
+  const [moving, setMoving] = useState(false);
+  const move = () => {
+    if (moving) return;
+    setMoving(true);
+    void moveTaskState(projectId, task, action, "notice").finally(() => setMoving(false));
+  };
+  return (
+    <button type="button" className={className} data-size="sm" aria-busy={moving || undefined} onClick={move}>
+      {action.label}
+    </button>
+  );
 }
 
 /** 枠のボタン 1 つ（種類ごとに、いまある部品を出す） */
@@ -39,9 +56,7 @@ function ButtonOf({ projectId, detail, shown, hold, item, keep }: ButtonsProps &
       );
     case "move":
       return (
-        <button type="button" className={className} data-size="sm" onClick={() => void moveTaskState(projectId, shown, item.action, "notice")}>
-          {item.action.label}
-        </button>
+        <MoveButton projectId={projectId} task={shown} action={item.action} className={className} />
       );
     case "open_chat":
       return <LockChatButton projectId={projectId} task={shown} open={{ chatId: item.chatId, label: "チャットを開く" }} className={className} />;

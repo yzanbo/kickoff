@@ -19,8 +19,10 @@ export function FindingQuestion({ t }: { t: FindingTarget }) {
   const sendOther = () => {
     const text = other.trim();
     if (!text) return;
+    // 先に空にする（書きかけがあると、答えた行が閉じない）。保存できなければ、書いた文を戻す（その間に書き足していれば、そちらを残す）
+    setOther("");
     void answerFinding(t, { kind: "other", text }).then((ok) => {
-      if (ok) setOther("");
+      if (!ok) setOther((now) => now || text);
     });
   };
   return (
