@@ -7,7 +7,7 @@ import { runCommand } from "@/foundation/core/system/exec";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { assertBranchName, gitPrefix, hasRef, isIgnored } from "@/foundation/core/workplace/reads";
-import { forgetWorktrees, listWorktrees, repoTop, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
+import { branchesInUse, forgetWorktrees, listWorktrees, repoTop, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeOrigin } from "./bases/origin";
 
 /** 新しいワークツリーへ、本体から写すフォルダ（Git で無視していて、作り直すのに時間がかかるもの） */
@@ -58,6 +58,8 @@ export async function addWorktree(repo: string, branch: string, { origin, onCrea
   if (existing && existing.branch === branch && !existing.prunable) return { list: await listWorktrees(repo), how: "reused" };
   if (await fs.stat(target).catch(() => null)) throw new Conflict(`フォルダがすでにあります: ${target}`);
   const exists = await hasRef(repo, `refs/heads/${branch}`);
+  const user = exists ? (await branchesInUse(repo)).get(branch) : undefined;
+  if (user) throw new Conflict(`ブランチ「${branch}」は${user.main ? "本体" : `ワークツリー（${user.root}）`}で使っているので、取り出せません。別の名前にしてください`);
   if (prefix) {
     const from = exists ? `refs/heads/${branch}` : (origin?.base?.sha ?? "HEAD");
     const present = await git(repo).ok(["cat-file", "-e", `${from}:${prefix}`]);

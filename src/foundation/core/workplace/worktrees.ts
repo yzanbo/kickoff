@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { git } from "./git";
-import { gitPrefix, hasRef, isBranchName } from "./reads";
+import { caseTwinProblem, gitPrefix, hasRef, isBranchName } from "./reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { timed } from "@/foundation/core/system/stallWatch";
@@ -129,8 +129,15 @@ export const repoTop = async (repo: string) => fs.realpath(await git(repo).text(
 
 /** 新しいワークツリーを置く一番上のフォルダ（リポジトリの一番上の隣の <名前>-worktrees/<ブランチ名>。/ は - にする。作るのは worktrees の機能） */
 export async function worktreeRootFor(repo: string, branch: string): Promise<string> {
-  const root = await repoTop(repo);
-  return path.join(path.dirname(root), `${path.basename(root)}-worktrees`, branch.replace(/[\\/]+/g, "-"));
+  return rootIn(await repoTop(repo), branch);
+}
+
+const rootIn = (top: string, branch: string) => path.join(path.dirname(top), `${path.basename(top)}-worktrees`, branch.replace(/[\\/]+/g, "-"));
+
+/** 決まった置き場所（worktreeRootFor）でない作業場所が使っているブランチと、その作業場所（Git は 1 つのブランチを 2 か所で取り出せない） */
+export async function branchesInUse(repo: string, { fresh = false } = {}): Promise<Map<string, GitWorktree>> {
+  const [top, list] = await Promise.all([repoTop(repo), listWorktrees(repo, { fresh })]);
+  return new Map(list.flatMap((w) => (w.branch !== null && !w.prunable && w.root !== rootIn(top, w.branch) ? [[w.branch, w] as const] : [])));
 }
 
 /** 新しいワークツリーで作業するフォルダ（一番上は worktreeRootFor。プロジェクトのフォルダがリポジトリの中のフォルダなら、その中の同じ位置） */
@@ -141,11 +148,13 @@ export async function worktreePathFor(repo: string, branch: string): Promise<str
 
 /**
  * 新しいブランチでワークツリーを作れるかの確かめ（AI の create_chat が、承認を聞く前に断るため）。作れなければ理由の文、作れれば null。
- * 断るのは、名前に使えない文字・同じ名前のブランチがある・置き場所のフォルダがある（使い回さない。AI には新しいブランチだけを作らせる）
+ * 断るのは、名前に使えない文字・同じ名前（大文字・小文字だけ違うものも）のブランチがある・置き場所のフォルダがある（使い回さない。AI には新しいブランチだけを作らせる）
  */
 export async function newWorktreeProblem(repo: string, branch: string): Promise<string | null> {
   if (!(await isBranchName(branch))) return `ブランチの名前「${branch}」に使えない文字があります`;
   if (await hasRef(repo, `refs/heads/${branch}`)) return `同じ名前のブランチ「${branch}」がもうあります。別の名前にしてください`;
+  const twin = await caseTwinProblem(repo, branch);
+  if (twin) return twin;
   const target = await worktreeRootFor(repo, branch);
   if (await fs.stat(target).catch(() => null)) return `ワークツリーを置くフォルダがもうあります: ${target}`;
   return null;

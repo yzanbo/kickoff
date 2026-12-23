@@ -5,6 +5,7 @@ import { baseRefName, localRef, parseWorktreeBase, worktreeBaseLabel, type Workt
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
 import { currentBranch, headSha } from "./reads";
+import { branchesInUse } from "./worktrees";
 
 /** 本文で受ける元（形の決まりは parseWorktreeBase） */
 export const worktreeBaseSchema = z.custom<WorktreeBase>((value) => parseWorktreeBase(value) !== null, "元のブランチの指定が正しくありません");
@@ -45,8 +46,8 @@ async function baseRefs(repo: string): Promise<string[]> {
 
 /** 元に選べるもの。画面が開くたびに読むので、追いかける先との差・退避は読まない */
 export async function readBaseChoices(repo: string, fromDir: string): Promise<WorktreeBaseChoices> {
-  const [refs, initial] = await Promise.all([baseRefs(repo), defaultBaseOf(repo, fromDir)]);
-  return { refs, initial };
+  const [refs, initial, inUse] = await Promise.all([baseRefs(repo), defaultBaseOf(repo, fromDir), branchesInUse(repo)]);
+  return { refs, initial, in_use: [...inUse.keys()].map(localRef) };
 }
 
 /** 名前が見つからないときに並べるブランチの数（多いリポジトリで、AI への返事を埋めない） */

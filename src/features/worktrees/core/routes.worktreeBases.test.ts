@@ -41,8 +41,10 @@ test("元の一覧: 手元とリモートのブランチと、その作業場所
   const main = (await bases()).body;
   assert.deepEqual([...main.refs].sort(), ["refs/heads/base", "refs/heads/main", "refs/remotes/origin/base", "refs/remotes/origin/main"]);
   assert.deepEqual(main.initial, local("main"));
+  assert.deepEqual(main.in_use, ["refs/heads/main"], "本体が使っている");
   const made = (await create("feat/x", local("base"))).body.find((w) => w.branch === "feat/x")!;
   assert.deepEqual((await bases(made.path)).body.initial, local("feat/x"));
+  assert.deepEqual((await bases(made.path)).body.in_use, ["refs/heads/main"], "決まった置き場所のワークツリーは、そのまま使える");
   gitIn(made.path)("checkout", "-q", "--detach");
   assert.deepEqual((await bases(made.path)).body.initial, { kind: "commit", sha: sha("base") });
 });
@@ -67,6 +69,21 @@ test("いまの様子と食い違えば作らずに 409、元の形が違えば 
   assert.equal((await create("feat/x", local("nothing"))).status, 400);
   assert.equal((await create("feat/x", { kind: "branch", ref: "base" })).status, 400);
   assert.equal(git("branch", "--list", "feat/x", "gone").trim(), "");
+});
+
+test("大文字・小文字だけ違う名前と、本体が使っているブランチは、作らずに 409", async () => {
+  const { git, create, sha } = setupBases();
+  const before = sha("main");
+  for (const [name, base] of [["Main", local("main")], ["BASE", undefined], ["Main", { kind: "checkout" }]] as [string, WorktreeBase | undefined][]) {
+    const res = await create(name, base);
+    assert.equal(res.status, 409);
+    assert.match((res.body as unknown as { error: string }).error, /大文字・小文字だけが違います/);
+  }
+  const used = await create("main", { kind: "checkout" });
+  assert.equal(used.status, 409);
+  assert.match((used.body as unknown as { error: string }).error, /「main」は本体で使っている/);
+  assert.equal(git("worktree", "list").trim().split("\n").length, 1);
+  assert.equal(sha("main"), before);
 });
 
 test("同じ名前で作り直すと書き換え、コミットから作ると消す", async () => {

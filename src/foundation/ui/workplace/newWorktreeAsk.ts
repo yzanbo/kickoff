@@ -45,7 +45,7 @@ export async function askNewWorktree(projectId: number, { from, initial, onExist
         label: "元のブランチ",
         options,
         initial: choices.initial ? baseValueOf(choices.initial) : options[0].value,
-        stateFor: (name) => baseFieldStateOf(name, choices.refs, onExisting),
+        stateFor: (name) => baseFieldStateOf(name, choices, onExisting),
       },
     }),
   });

@@ -25,7 +25,7 @@ function answerWith(answer: (req: AskRequest) => void): AskRequest[] {
 }
 
 test("渡した作業場所のはじめの元を選んでおき、選んだ元を返す。もうあるブランチの名前なら「取り出す」を返す", async () => {
-  const bases = stubBases(async () => ({ refs: ["refs/heads/main", "refs/heads/base"], initial: { kind: "branch", ref: "refs/heads/main" } }));
+  const bases = stubBases(async () => ({ refs: ["refs/heads/main", "refs/heads/base"], initial: { kind: "branch", ref: "refs/heads/main" }, in_use: ["refs/heads/main"] }));
   let typed = "feat/x";
   const asked = answerWith((req) => req.kind === "prompt" && req.resolve(typed, [], "refs/heads/base"));
   assert.deepEqual(await askNewWorktree(1, { from: "/wt", onExisting: "refuse" }), { branch: "feat/x", base: { kind: "branch", ref: "refs/heads/base" } });
@@ -39,7 +39,7 @@ test("渡した作業場所のはじめの元を選んでおき、選んだ元�
 });
 
 test("やめたら null。まだコミットがなく選ぶものもなければ、元の欄を出さない", async () => {
-  stubBases(async () => ({ refs: [], initial: null }));
+  stubBases(async () => ({ refs: [], initial: null, in_use: [] }));
   const asked = answerWith((req) => req.kind === "prompt" && req.resolve(null, [], ""));
   assert.equal(await askNewWorktree(1, { from: null, onExisting: "checkout" }), null);
   assert.ok(asked[0]?.kind === "prompt" && asked[0].select === undefined);
