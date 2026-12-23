@@ -76,6 +76,12 @@ export interface CleanupPlan {
   steps: CleanupStepRun[];
 }
 
+/** すぐ済ませる手順の途中のもの（ended = 済んだ。失敗でも） */
+interface Claim {
+  keys: readonly string[];
+  ended: Promise<void>;
+}
+
 interface Job {
   info: WorktreeCleanupJob;
   byChatId: number | null;
@@ -97,8 +103,7 @@ export interface WorktreeCleanupDeps {
 
 export class WorktreeCleanups {
   private readonly jobs = new Map<string, Job & { promise: Promise<WorktreeCleanupError[]> }>();
-  /** すぐ済ませる手順の途中のもの（鍵） */
-  private readonly removing = new Set<string>();
+  private readonly claims = new Set<Claim>();
   /** 打ち切って表に残した後片付け（そのあと済んだ手順は表から外す） */
   private readonly recorded = new Set<string>();
 
@@ -106,15 +111,18 @@ export class WorktreeCleanups {
 
   /** それを消している途中・後片付けの途中か（key は folderKey・remoteBranchKey） */
   busy(key: string): boolean {
-    return this.removing.has(key) || [...this.jobs.values()].some((j) => j.keys.includes(key));
+    return [...this.claims, ...this.jobs.values()].some((c) => c.keys.includes(key));
   }
 
   /** すぐ済ませる手順を始める（重ねて消す頼みは 409 = CleanupBusy）。済んだら返した関数で外す（後片付けを始めたなら、そちらが途中のものとして覚え続ける） */
   claim(keys: readonly string[], subject: CleanupSubject): () => void {
     if (keys.some((key) => this.busy(key))) throw new CleanupBusy(`${cleanupSubjectText(subject)}は、いま片付けている途中です（済んでから、もう一度試してください）`);
-    for (const key of keys) this.removing.add(key);
+    let end = () => {};
+    const claim: Claim = { keys, ended: new Promise<void>((resolve) => (end = resolve)) };
+    this.claims.add(claim);
     return () => {
-      for (const key of keys) this.removing.delete(key);
+      this.claims.delete(claim);
+      end();
     };
   }
 
@@ -133,8 +141,9 @@ export class WorktreeCleanups {
     return [...this.jobs.values()].map((j) => j.info);
   }
 
+  /** 途中のものの数（すぐ済ませる手順と、裏の後片付け） */
   count(): number {
-    return this.jobs.size;
+    return this.claims.size + this.jobs.size;
   }
 
   /** 後片付けを裏で始め、ID を返す（手順がなければ始めずに、すぐ済ませる手順で済んだこと removed を知らせて null） */
@@ -192,15 +201,16 @@ export class WorktreeCleanups {
   }
 
   /**
-   * 動いている後片付けが終わるのを limitMs まで待つ（コアが終わる前）。待ち切れなければ、済ませられなかった手順を表に残して false
+   * 途中のもの（すぐ済ませる手順と、裏の後片付け）が終わるのを limitMs まで待つ（コアが終わる前）。待ち切れなければ、済ませられなかった手順を表に残して false。
+   * すぐ済ませる手順の途中で終わると、フォルダは消えたのに、チャットがそこを指したまま残る
    * （打ち切ったあとも手順は止めずに進め、プロセスが終わるまでに済んだ手順は表から外す）
    */
   async settle(limitMs = CLEANUP_SETTLE_MS): Promise<boolean> {
-    if (this.jobs.size === 0) return true;
+    if (this.count() === 0) return true;
     const stop = new AbortController();
-    // 待つ間に、画面などから始まったものも待つ
+    // 待つ間に、画面などから始まったもの・すぐ済ませる手順に続く後片付けも待つ
     const all = async () => {
-      while (this.jobs.size > 0) await Promise.allSettled([...this.jobs.values()].map((j) => j.promise));
+      while (this.count() > 0) await Promise.allSettled([...[...this.claims].map((c) => c.ended), ...[...this.jobs.values()].map((j) => j.promise)]);
       return true;
     };
     const finished = await Promise.race([

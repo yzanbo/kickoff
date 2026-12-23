@@ -97,7 +97,7 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       return ended.state;
     }
     case "settled":
-      return p.kind === "settling" ? afterTurn({ ...s, phase: { kind: "idle" } }, p.stopRequested ? { compact: null, send: false } : p.then, env, effects) : s;
+      return p.kind === "settling" ? afterTurn({ ...s, phase: { kind: "idle" } }, p.stopRequested || e.closing ? { compact: null, send: false } : p.then, env, effects) : s;
     case "continuation": {
       // AI が予約した移動のあとの続きなので、移動を予約した作業の一続きの作業を引き継ぐ
       const placed = placeContinuation(s.outbox, chained(newMessage(env, e.text, {}, [], { workplace_continuation: true }), s.chain), e.afterFinish);

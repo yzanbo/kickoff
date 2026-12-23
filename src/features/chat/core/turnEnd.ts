@@ -24,7 +24,7 @@ export interface TurnEndTask {
   /** 作業が終わったら、行う前に送信待ちを止める */
   pauseQueue: boolean;
   /** 行う（wait = まだ行えない。ほかのチャットが作業していないに戻ったらもう一度）。done = 先に行った同じチャットの予約の種類・
-   * current = 予約し直した・取り消したのでなければ true（待ちを挟んだあと、戻せないことをする前に見る） */
+   * current = いまも行ってよいか（予約し直した・取り消した・終了に入ったなら false。待ちを挟んだあと、戻せないことをする前に見る。false を受けたら行わずに返す） */
   run(ctx: { done: readonly TurnEndKind[]; current(): boolean }): Promise<"done" | "wait">;
   /** 行わなかったときのお知らせ（when が合わなかった） */
   skipped?(): string;
@@ -121,8 +121,9 @@ export class TurnEndTasks {
   }
 
   /**
-   * 終了に入ったら、まだ始めていない予約を行わない（終わるのを待つ仕事を数えたあとに片付けを始めると、待たずに途中で切れる）。行っている途中のものには、取り消されたと伝わる。
-   * 移動を待つチャットは作業中のまま残す（進めると、送信待ちの指示が移す前の作業場所で動く。次の起動で再開を確かめる）
+   * 終了に入ったら、まだ始めていない予約を行わない（終わるのを待つ仕事を数えたあとに片付けを始めると、待たずに途中で切れる）。行っている途中のものには、current で伝わる。
+   * まだ移していないチャットは作業中のまま残す（進めると、送信待ちの指示が移す前の作業場所で動く。次の起動で再開を確かめる）。途中で移し終えたチャットは、
+   * 作業を終えたことにする（残すと、済んだ作業が次の起動で「途中で止まった」と出る）
    */
   stop() {
     this.stopped = true;
@@ -167,7 +168,13 @@ export class TurnEndTasks {
         const task = (this.tasks.get(chatId) ?? []).find((t) => t.order <= upTo);
         if (!task) return { all: true, any };
         if (this.stopped) return { all: false, any };
-        const current = () => !this.stopped && (this.tasks.get(chatId) ?? []).includes(task);
+        const kept = () => (this.tasks.get(chatId) ?? []).includes(task);
+        // 終了に入ったので行わないよう伝えた（済んだと答えても、行ってはいない）
+        let refused = false;
+        const current = () => {
+          if (this.stopped) refused = true;
+          return !this.stopped && kept();
+        };
         let result: "done" | "wait" = "done";
         try {
           result = await task.run({ done: this.done.get(chatId) ?? [], current });
@@ -175,8 +182,8 @@ export class TurnEndTasks {
           this.deps.log?.warn("作業の終わりの予約が失敗しました", e);
         }
         // 行っている間に置き換わった・取り消されたなら、続けて新しいほうを見る（その間の retry は、行っている途中なので飛ばされている）
-        if (!current()) continue;
-        if (result === "wait") return { all: false, any };
+        if (!kept()) continue;
+        if (refused || result === "wait") return { all: false, any };
         this.remove(chatId, task);
         any = true;
         this.done.set(chatId, [...(this.done.get(chatId) ?? []), task.kind]);
@@ -190,7 +197,7 @@ export class TurnEndTasks {
     const last = Math.max(...(this.tasks.get(chatId) ?? []).filter((t) => t.when === "completed").map((t) => t.order), -Infinity);
     if (!(await this.runInOrder(chatId, last)).all) return;
     if (!this.settling.delete(chatId)) return;
-    if (this.deps.runs.peek(chatId)) this.deps.dispatch(chatId, { type: "settled" });
+    if (this.deps.runs.peek(chatId)) this.deps.dispatch(chatId, { type: "settled", closing: this.stopped });
     this.retry();
   }
 

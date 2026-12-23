@@ -114,3 +114,23 @@ test("作業の終わりの予約: 終了に入ったら、待っている予約
   for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
   assert.deepEqual(ran, ["始めた", "続ける false"]);
 });
+
+test("作業の終わりの予約: 移している途中で終了に入ったら、移し終えた作業は終え（送信待ちは送らずに残す）、移さなかった作業は作業中のまま残す", async () => {
+  for (const moved of [true, false]) {
+    const { runner, provider, project } = setupCore(new ScenarioProvider());
+    const chat = await runner.start({ projectId: project.id, prompt: "1" });
+    await until(() => provider.runs.length === 1);
+    let started = false;
+    const copied = Promise.withResolvers<void>();
+    // 戻せないことをする前に current を見る移動と、もう見たあとの移動
+    runner.reserveAtTurnEnd(chat.id, { kind: "move_workplace", order: 20, label: "m", when: "completed", pauseQueue: false, run: async ({ current }) => ((started = true), await copied.promise, moved || current(), "done") });
+    await runner.message(chat.id, { text: "次", when: "later" });
+    provider.end(provider.runs[0], "completed", { session: "s1", at });
+    await until(() => started);
+    runner.stopTurnEnds();
+    copied.resolve();
+    for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
+    assert.deepEqual([runner.isBusy(chat.id), runner.hasTurnEnd(chat.id)], [!moved, !moved]);
+    assert.deepEqual([provider.runs.length, runner.queueState(chat.id).messages.map((m) => m.text)], [1, ["次"]]);
+  }
+});
