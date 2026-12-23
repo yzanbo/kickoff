@@ -207,10 +207,11 @@ test("移せなかったとき、待つ間にほかのチャットが関係の�
 });
 
 for (const staged of [false, true]) {
-  test(`移せなかったとき、持っていった新しいファイルの上のフォルダと同じ名前のファイルを、ほかのチャットが作っていたら、消さずに退避を残して知らせる（${staged ? "ステージした" : "していない"}）`, async () => {
+  test(`移せなかったとき、持っていった新しいファイルの上のフォルダと同じ名前のファイルを、ほかのチャットが作っていたら、消さずに退避を残して知らせる（${staged ? "どちらもステージした" : "どちらもステージしていない"}）`, async () => {
     const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "m.txt": "m\n" });
     fs.mkdirSync(path.join(repo, "foo"));
     write("foo/x", "mine\n");
+    if (staged) git("add", "foo/x");
     ctx.provider.onCopy = () => {
       fs.rmSync(path.join(repo, "foo"), { recursive: true, force: true });
       write("foo", "ほか\n");
@@ -223,7 +224,7 @@ for (const staged of [false, true]) {
     assert.match(res.body.error, /戻らなかったファイル: foo\/x/);
     assert.equal(fs.readFileSync(path.join(repo, "foo"), "utf8"), "ほか\n");
     if (staged) assert.equal(git("show", ":foo"), "ほか\n");
-    assert.equal(git("show", "stash@{0}^3:foo/x"), "mine\n");
+    assert.equal(git("show", `stash@{0}${staged ? "" : "^3"}:foo/x`), "mine\n");
   });
 }
 
