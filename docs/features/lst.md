@@ -9,7 +9,8 @@
 | LST-002 | 作成先のチップ付きの新しいチャット | sidebar | M |
 | LST-003 | プロジェクトを縦並び・スライドで並べる | sidebar | E:sidebar-slide-back,M |
 | LST-004 | スワイプ・丸・キーでプロジェクトを切り替える | sidebar | M |
-| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える | sidebar | M |
+| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える（グループの境をまたぐと所属も変わる） | sidebar | T:projectDropPlan,M |
+| LST-108 | プロジェクトをグループの見出しごとに並べ、畳む・見出しを並べ替える（スライドは丸の間に線） | sidebar | T:navSectionsModel,projects/core/groups/routes,M |
 | LST-006 | プロジェクトのカードで開閉し状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,E:sidebar-common-only-fold,M |
 | LST-007 | チャットを名前と中身で探す | sidebar | E:sidebar-closed-current,M |
 | LST-008 | チャットのまとめ方と並び順を選ぶ | chatList | T:bucketOrderModel,pageBucketsModel,E:sidebar-child-row-drop,M |
@@ -25,15 +26,15 @@
 ## グループ・チャットの操作
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-015 | グループを作る・名前を変える・消す | groups | M |
-| LST-016 | グループと No Group を並べ替える | groups | T:groups/groups |
-| LST-017 | チャットをドラッグでグループへ移す（複数も） | groups | T:groups/groups,E:sidebar-drag,drop-marks-move,sidebar-to-board-drop |
-| LST-018 | グループを選んで新しいチャットを始める | groups | M |
+| LST-015 | チャットのグループを作る・名前を変える・消す | groups | M |
+| LST-016 | チャットのグループと No Chat Group を並べ替える | groups | T:groups/groups |
+| LST-017 | チャットをドラッグでチャットのグループへ移す（複数も） | groups | T:groups/groups,E:sidebar-drag,drop-marks-move,sidebar-to-board-drop |
+| LST-018 | チャットのグループを選んで新しいチャットを始める | groups | M |
 | LST-019 | 右クリックで同じ場所に新しいチャット | chat | M |
 | LST-020 | チャットの名前をその場で変える | chat | E:sidebar-rename-focus,sidebar-twice-marks,M |
 | LST-021 | チャットの名前を自動で付ける | chat | M |
 | LST-022 | 既読 / 未読（見出しでまとめて）・固定・セッション ID のコピー | chatList | T:bulkSeenModel,E:sidebar-read-focus,M |
-| LST-023 | グループを変える（新しいグループも） | chatList | M |
+| LST-023 | チャットのグループを変える（新しいグループも） | chatList | M |
 | LST-024 | チャットを別のプロジェクトへ移す（アーカイブしたプロジェクトへは移せない） | chat | T:routes.workplaceProject,dropPlan,E:sidebar-drop-marks,M |
 | LST-025 | アーカイブ・戻す・削除（確かめる・省ける。固定も外れ、固定を含むときは必ず確かめる） | chat | T:chatActions,routes.chatUpdate,routes.trashChats,M |
 | LST-026 | 右・下に分けて開く | chatList | M |
@@ -56,6 +57,7 @@
 | LST-036 | ボード・リスト・フィードを切り替える | board | E:board-view |
 | LST-037 | 列の分け方（状態・グループ）を選ぶ | board | M |
 | LST-038 | レーンに分ける | board | E:board-drop-one-of-two,M |
+| LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:boardModel,projectDropPlan,M |
 | LST-039 | カードに出す項目を選ぶ | board | M |
 | LST-040 | 並び順を選ぶ | board | M |
 | LST-041 | 見え方をビューに保存する | board | M |

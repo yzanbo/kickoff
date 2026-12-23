@@ -16,7 +16,7 @@
   border-radius: var(--radius-sm);
 }
 
-/* 「No Group」は自分で作ったグループより控えめに */
+/* 「No Chat Group」は自分で作ったグループより控えめに */
 
 .custom-group-name.ungrouped-name {
   font-weight: 400;

@@ -4,10 +4,9 @@ import { open } from "@/foundation/ui/navigation/open";
 import { panelKey } from "@/features/panel/ui";
 import { BoardColumnsToggle } from "./BoardColumnsToggle";
 import { BoardContext, useBoard, useBoardContextValue } from "./BoardContext";
-import { useProjectLaneReorder } from "./useProjectLaneReorder";
 import { BoardHeader } from "./BoardHeader";
 import { KanbanFilters } from "./KanbanFilters";
-import { LaneSelect } from "./BoardLanes";
+import { LaneSelect } from "./LaneSelect";
 import { KanbanBody } from "./KanbanBody";
 import { GroupCreateToolButton } from "./GroupCreateForm";
 import { SortMenuButton } from "./BoardSortTools";
@@ -21,11 +20,12 @@ import { useKanbanFilters, useWorktreeChoices } from "./useKanbanFilters";
 import { BoardShell } from "./BoardShell";
 import { useBoardCards, useCardMenu } from "./useBoardCards";
 import { boardRange } from "./boardStores";
+import { laneProjectIds } from "./boardModel";
 import { useShownBoard } from "./useShownBoard";
 import { SelectionBar, useChatSelectionState, useChatBuckets } from "@/features/chatList/ui";
 import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { useChatRename, useChats } from "@/features/chat/ui";
-import { useProjects, useVisibleProjects } from "@/features/projects/ui";
+import { useProjectDrag, useProjects, useVisibleProjects } from "@/features/projects/ui";
 import { useChatsTabLinks, useAllDrafts, type PlacedDraft } from "@/features/chatPanel/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 
@@ -77,7 +77,7 @@ function KanbanView(props: ViewProps) {
 function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps) {
   const { kind, view: state, patch, layout } = useBoard();
   const allProjects = kind === "all";
-  // 全プロジェクトのボードに出すプロジェクト: しまった（アーカイブした）ものを除いたサイドバーの並び。サイドバーの「タグ」で絞り込んでいれば、合うものだけ
+  // 全プロジェクトのボードに出すプロジェクト: しまった（アーカイブした）ものを除いたサイドバーの並び。サイドバーの「グループ」で絞り込んでいれば、合うものだけ
   // （使うのは全プロジェクトのボードだけ。名前の引き当てはどのボードでも全プロジェクトから）
   const { projectName } = useProjects();
   const { visible: projects } = useVisibleProjects();
@@ -95,12 +95,10 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const { chats, loaded, error: loadError } = useChats({ projectId, archived: filters.archive !== "active" });
   const worktreeChoices = useWorktreeChoices(chats);
 
-  // 絞り込んだチャットと下書き。全プロジェクトのボードでは、しまった（アーカイブした）・タグの絞り込みに合わないプロジェクトのものを出さない
+  // 絞り込んだチャットと下書き。全プロジェクトのボードでは、しまった（アーカイブした）・グループの絞り込みに合わないプロジェクトのものを出さない
   const projectIds = useMemo(() => (allProjects ? new Set(projects.map((p) => p.id)) : undefined), [allProjects, projects]);
   const shown = useKanbanChats({ chats, filters: { ...filters, matches: filters.search.matches }, projectIds });
   const drafts = useMemo(() => (projectIds ? allDrafts.filter((d) => projectIds.has(d.projectId)) : allDrafts), [allDrafts, projectIds]);
-  // 全プロジェクトのボードのプロジェクトのレーンは、見出しのドラッグで並べ替える（サイドバーと同じ並び）
-  const laneReorder = useProjectLaneReorder(allProjects);
   // 並び順（ボードの操作の行の「並び順」。列・まとまりの中もこの順）
   const { sort, setSort, compare } = useChatSort(projectIds ? [...projectIds] : projectId !== undefined ? [projectId] : []);
   // 状態の列（レーンに分けるときは、レーン（グループ・作業場所・プロジェクト・タスク）ごとに状態の列。レーンには、そのレーンに入る作成先の下書きも入る）。
@@ -120,6 +118,8 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const foldPlace = `board:${panelKey("kanban", projectId ?? "all")}`;
   // 描き分けのモデル（boardModel.ts）。部品はこの木を描くだけで、範囲の選択もこのモデルの並びで決める（画面を読まない）
   const model = useShownBoard({ place: foldPlace, kind, layout, projectId, buckets, drafts, feed: feed ? { items: feedData.items, chats: shown } : null, sort: compare });
+  // 全プロジェクトのボードのプロジェクトのレーンは、見出しのドラッグで並べ替え、グループを移す（サイドバーと同じ並び・同じ決まり）
+  const projectDrag = useProjectDrag(laneProjectIds(model));
   // ⌘ / Shift ＋クリックで選んだカード（サイドバーと同じ決まりで、まとめて操作する欄とメニューもサイドバーと同じ SelectionBar。範囲は描き分けのモデルの並び）
   const selection = useChatSelectionState(
     shown.map((c) => c.id),
@@ -210,7 +210,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
           showLaneProject={allProjects && projects.length > 1}
           foldPlace={foldPlace}
           cards={cards}
-          laneReorder={laneReorder}
+          laneDrag={allProjects ? projectDrag : null}
         />
       )}
       </RowBudgetScope>

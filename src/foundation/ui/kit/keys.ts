@@ -63,7 +63,7 @@ export const treeKeys = {
   collapse: localKey({ id: "tree.collapse", title: "閉じる・親の行へ", keys: "ArrowLeft", where: "ファイルなどの木", typing: false }),
 };
 
-/** 一覧の物（木の行・チャットの行・カード・タブ・タグ）にピントがあるとき。Finder と同じく、Enter は名前の変更で、開くのは押す・Space */
+/** 一覧の物（木の行・チャットの行・カード・タブ）にピントがあるとき。Finder と同じく、Enter は名前の変更で、開くのは押す・Space */
 export const itemKeys = {
   /** 名前を変えられない物（DB の木など）では開く（開くキーと合わせた判定は kit/list/itemKeyActions の opensItem） */
   rename: localKey({ id: "item.rename", title: "名前を変える", keys: "Enter", where: "一覧の行", typing: false }),

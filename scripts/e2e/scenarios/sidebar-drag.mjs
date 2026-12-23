@@ -7,11 +7,11 @@ export default {
   title: "サイドバーのチャットの行をグループへドラッグすると、そのグループに移る",
   async setup(ctx) {
     ctx.state.projectId = await openLongList(ctx);
-    // 動かすのは決まったデータの「送信待ちのあるチャット」（No Group）、落とす先はグループ「調べもの」
+    // 動かすのは決まったデータの「送信待ちのあるチャット」（No Chat Group）、落とす先はグループ「調べもの」
     ctx.state.chatId = ctx.fixture.chats.queued;
     ctx.state.groupId = ctx.fixture.groups.research;
     const { chat } = await ctx.api("GET", `/api/chats/${ctx.state.chatId}`);
-    assert.equal(chat.group_id, null, "動かす前は No Group");
+    assert.equal(chat.group_id, null, "動かす前は No Chat Group");
   },
   async act(ctx) {
     const { chatId } = ctx.state;

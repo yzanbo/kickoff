@@ -104,7 +104,7 @@ test("届く前は書かず、届いた時の最初の出すものは保存の�
   assert.deepEqual(w.writes(), []);
   w.set({ loaded: true });
   assert.deepEqual([w.shown(), w.writes()], [1, [1]]);
-  // 初めての起動でタグを絞っている
+  // 初めての起動でグループを絞っている
   const tagged = windows(null, main([common, beta]));
   tagged.set({ loaded: true });
   assert.deepEqual([tagged.shown(), tagged.writes()], [2, [2]]);
@@ -113,7 +113,7 @@ test("届く前は書かず、届いた時の最初の出すものは保存の�
   assert.deepEqual([onlyCommon.shown(), onlyCommon.writes()], [4, [4]]);
 });
 
-test("保存の値が隠れたら（タグ・要対応だけ・検索・しまったものを隠す・消した）、出している並びの先頭を書き、絞りを外してもそのまま", () => {
+test("保存の値が隠れたら（グループ・要対応だけ・検索・しまったものを隠す・消した）、出している並びの先頭を書き、絞りを外してもそのまま", () => {
   const w = windows(2, main(ALL, null, true));
   assert.deepEqual([w.shown(), w.writes()], [2, []]);
   w.set({ list: [common, alpha, delta] });
@@ -151,7 +151,7 @@ test("開いた画面のプロジェクト: 出せればそれを書き、隠れ
   const w = windows(2, main([common, alpha, beta], 2, true));
   w.set({ route: 5 });
   assert.deepEqual([w.shown(), w.writes()], [1, [1]]);
-  // 先頭を出しているときに隠れた画面（タグで隠した beta の画面）を開いても書かず、絞りを外しても beta へ戻らない
+  // 先頭を出しているときに隠れた画面（グループで隠した beta の画面）を開いても書かず、絞りを外しても beta へ戻らない
   w.set({ list: [common, alpha], route: 2 });
   assert.deepEqual([w.shown(), w.writes()], [1, [1]]);
   w.set({ list: [common, alpha, beta] });

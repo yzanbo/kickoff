@@ -13,7 +13,6 @@ import { useProjectNav } from "./useProjectNav";
 import { WaitingInbox } from "./WaitingInbox";
 import { WorkspacePage } from "./WorkspacePage";
 import { ProjectListHead } from "./ProjectListHead";
-import { tagLabel } from "@/features/projects/ui";
 import { useSidebarSelection } from "./sidebarSelection";
 
 interface Props {
@@ -29,11 +28,11 @@ interface Props {
  * プロジェクトごとのサイドバー。
  * 1 ページ = 1 プロジェクトのチャット一覧で、横スワイプ・下部のアイコン・ショートカットで切り替えるか、
  * 縦に並べる（ProjectList）。状態と操作は useProjectNav、描き分ける形（共通だけ・要対応だけ × 状態順・プロジェクトの一覧）は navLayoutModel。
- * タグで絞り込んで合うプロジェクトがないとき・要対応がないときは、その旨と戻すボタンを出す（waitingEmpty）
+ * グループで絞り込んで合うプロジェクトがないとき・要対応がないときは、その旨と戻すボタンを出す（waitingEmpty）
  */
 export function ProjectNav({ chats, selectable, groups, onNewProject }: Props) {
   const nav = useProjectNav(chats);
-  const { shape, archived, visible, setWaitingOnly, tagFilter, showArchived, setShowArchived } = nav;
+  const { shape, archived, visible, setWaitingOnly, groupFilter, showArchived, setShowArchived } = nav;
   // 複数選んだチャットをまとめて操作する欄（選んでいるときだけ、下の行の上に出す）。hooks は、下の早い return より前に呼ぶ
   const selection = useSidebarSelection();
 
@@ -66,11 +65,11 @@ export function ProjectNav({ chats, selectable, groups, onNewProject }: Props) {
     );
   }
 
-  /** タグで絞り込んで、合うプロジェクトがひとつもないときの知らせ（要対応より先に知らせる。出すかは shape が決める） */
-  const tagEmptyNotice = (
+  /** グループで絞り込んで、合うプロジェクトがひとつもないときの知らせ（要対応より先に知らせる。出すかは shape が決める） */
+  const groupEmptyNotice = (
     <div className="waiting-empty">
-      <p className="empty-note chat-search-empty">タグ「{tagFilter.selected.map(tagLabel).join("、")}」に合うプロジェクトはありません</p>
-      <button className="chat-row ghost" onClick={tagFilter.clear}>
+      <p className="empty-note chat-search-empty">グループ「{groupFilter.names.join("、")}」に合うプロジェクトはありません</p>
+      <button className="chat-row ghost" onClick={groupFilter.clear}>
         絞り込みを外す
       </button>
     </div>
@@ -83,7 +82,7 @@ export function ProjectNav({ chats, selectable, groups, onNewProject }: Props) {
     return (
       <div className={cx("workspaces", nav.compact && "compact")}>
         <ProjectListHead nav={nav} />
-        <div className="workspace-stack">{shape.tagEmpty ? tagEmptyNotice : <WaitingInbox variant="list" order="status" />}</div>
+        <div className="workspace-stack">{shape.groupEmpty ? groupEmptyNotice : <WaitingInbox variant="list" order="status" />}</div>
         {selectionBar}
       </div>
     );
@@ -97,10 +96,10 @@ export function ProjectNav({ chats, selectable, groups, onNewProject }: Props) {
   const archivedHead = shape.archivedHead && (
     <FoldHead look={FOLD_ROW} className="archived-projects-head" icon={Archive} open={showArchived} onToggle={toggleArchived} label="アーカイブしたプロジェクト" count={archived.length} />
   );
-  /** タグに合うプロジェクトがないとき・要対応でプロジェクトを絞っていてひとつもないときの知らせ */
+  /** グループに合うプロジェクトがないとき・要対応でプロジェクトを絞っていてひとつもないときの知らせ */
   const waitingEmpty =
-    shape.notice === "tag"
-      ? tagEmptyNotice
+    shape.notice === "group"
+      ? groupEmptyNotice
       : shape.notice === "waiting" && (
           <div className="waiting-empty">
             <p className="empty-note chat-search-empty">要対応のチャットはありません</p>

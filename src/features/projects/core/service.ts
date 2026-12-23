@@ -4,15 +4,19 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { WORKPLACE_HELD_NOTE, type Occupied } from "@shared/foundation/workplaceHold";
 import { isUserProject } from "@shared/projects/kinds";
-import type { ImportProjectBody, NewProjectBody, ProjectPatch, ProjectRepoPathBody, FolderInspection, Project } from "@shared/projects/types";
+import type { ImportProjectBody, NewProjectBody, ProjectOrderBody, ProjectPatch, ProjectRepoPathBody, FolderInspection, Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
-import { Conflict, Invalid } from "@/foundation/core/errors";
+import type { Bus } from "@/foundation/core/bus";
+import { writeAndNotify } from "@/foundation/core/db/writeAndNotify";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Kernel } from "@/foundation/core/kernel";
 import { expandHome, realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
 import { worktreeMoves } from "@/foundation/core/workplace/worktrees";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { ProjectStore } from "./db/projects";
+import { requireProjectGroup } from "./groups/service";
+import type { ProjectGroupStore } from "./groups/store";
 import { requireIconPatchUsable } from "./icon";
 import { trashedProjectAt, trashProject } from "./trash";
 import { createWorkspace, initGitRepo, inspectWorkspace, prepareImportedWorkspace, toFolderName } from "./workspace";
@@ -45,8 +49,10 @@ export type NoteFolderName = (base: string, projects: readonly Project[], except
 /** 手順が使うもの */
 export interface ProjectsCtx {
   db: DatabaseSync;
+  bus: Bus;
   settings: Kernel["settings"];
   projects: ProjectStore;
+  groups: ProjectGroupStore;
   trashBin: TrashApi;
   hooks: ProjectHooks;
   noteFolderName: NoteFolderName;
@@ -80,7 +86,7 @@ function requireUserProject(project: Project, refusal: string) {
 }
 
 /**
- * 共通でも変えられる項目（共通の設定に出す節の分: AI・参照資料・圧縮前／圧縮後指示）。名前・色・タグ・固定・ノートのフォルダ・アーカイブは
+ * 共通でも変えられる項目（共通の設定に出す節の分: AI・参照資料・圧縮前／圧縮後指示）。名前・色・グループ・固定・ノートのフォルダ・アーカイブは
  * 持ち主の機能（ノート）と一覧の決まり（いつも先頭）が決めるので断り、GitHub の項目は共通に Git がないので断る
  */
 const COMMON_PATCH_KEYS: ReadonlySet<string> = new Set([
@@ -96,7 +102,7 @@ const COMMON_PATCH_KEYS: ReadonlySet<string> = new Set([
 function requirePatchable(project: Project, input: ProjectPatch) {
   if (isUserProject(project)) return;
   const refused = Object.entries(input).some(([key, value]) => value !== undefined && !COMMON_PATCH_KEYS.has(key));
-  if (refused) throw new Conflict("Kickoff が用意したプロジェクトなので、名前・色・タグ・固定・フォルダ・アーカイブ・GitHub は変えられません（変えられるのは AI・参照資料・圧縮前／圧縮後指示だけ）");
+  if (refused) throw new Conflict("Kickoff が用意したプロジェクトなので、名前・色・グループ・固定・フォルダ・アーカイブ・GitHub は変えられません（変えられるのは AI・参照資料・圧縮前／圧縮後指示だけ）");
 }
 
 /**
@@ -125,14 +131,18 @@ function withNoteDir(ctx: ProjectsCtx, project: Project, input: { note_folder?: 
 /** 指定がなければ、設定の既定のプロバイダー */
 const providerOf = (ctx: ProjectsCtx, provider?: ProviderId) => provider ?? ctx.settings.get().default_provider;
 
+/** 作ったプロジェクトを入れるグループ。フォルダを作っている間に消えていたら入れない（フォルダはもうできているので、エラーにはしない） */
+const groupIfExists = (ctx: ProjectsCtx, groupId: number | null | undefined) => (groupId != null && ctx.groups.get(groupId) ? groupId : null);
+
 /** 新しいプロジェクト（フォルダを作り、作った親フォルダを次の既定にする） */
 export async function createProject(ctx: ProjectsCtx, input: DefaultedNewProject): Promise<Project> {
+  requireProjectGroup(ctx.groups, input.group_id);
   // 作る場所がほかのプロジェクトのフォルダなら断る（空のフォルダだと createWorkspace は通り、同じフォルダに 2 つ目のプロジェクトができていた）
   const folder = toFolderName(input.folder_name);
   const registered = folder ? projectAt(ctx, realPathLoose(path.join(path.resolve(expandHome(input.parent_dir)), folder))) : undefined;
   if (registered) throw new Conflict(`このフォルダは「${registered.name}」として登録済みです`);
   const repoPath = await createWorkspace({ parentDir: input.parent_dir, folderName: input.folder_name, name: input.name, idea: input.idea, initGit: input.init_git });
-  const project = withNoteDir(ctx, ctx.projects.create({ name: input.name, repo_path: repoPath, provider: providerOf(ctx, input.provider) }), input);
+  const project = withNoteDir(ctx, ctx.projects.create({ name: input.name, repo_path: repoPath, provider: providerOf(ctx, input.provider), group_id: groupIfExists(ctx, input.group_id) }), input);
   ctx.settings.update({ projects_dir: input.parent_dir });
   return project;
 }
@@ -145,10 +155,11 @@ export async function inspectFolder(ctx: ProjectsCtx, folder: string): Promise<F
 
 /** 既存のフォルダを取り込む */
 export async function importProject(ctx: ProjectsCtx, input: DefaultedImportProject): Promise<Project> {
+  requireProjectGroup(ctx.groups, input.group_id);
   const repoPath = await prepareImportedWorkspace(input.path, input.init_git);
   const existing = projectAt(ctx, repoPath);
   if (existing) throw new Conflict(`このフォルダは「${existing.name}」として登録済みです`);
-  return withNoteDir(ctx, ctx.projects.create({ name: input.name, repo_path: repoPath, provider: providerOf(ctx, input.provider) }), input);
+  return withNoteDir(ctx, ctx.projects.create({ name: input.name, repo_path: repoPath, provider: providerOf(ctx, input.provider), group_id: groupIfExists(ctx, input.group_id) }), input);
 }
 
 /** 書いた項目だけ変える（参照資料はパスを調べ、アーカイブは時刻にする）。変えた項目は上の機能に知らせる */
@@ -157,12 +168,19 @@ export function updateProject(ctx: ProjectsCtx, project: Project, input: Project
   requireIconPatchUsable(project, input);
   if (input.note_dir !== undefined && input.note_dir !== project.note_dir) requireNoFolderLock(ctx, project.id, "ノートのフォルダを変えられません");
   if (input.archived && project.archived_at === null) requireNoFolderLock(ctx, project.id, "プロジェクトをアーカイブできません");
+  requireProjectGroup(ctx.groups, input.group_id);
   const { reference_paths, archived, ...patch } = input;
-  const updated = ctx.projects.update(project.id, {
-    ...patch,
-    ...(reference_paths ? { reference_paths: resolveReferences(reference_paths) } : {}),
-    ...(archived === undefined ? {} : { archived_at: archived ? (project.archived_at ?? new Date().toISOString()) : null }),
-  });
+  const regrouped = input.group_id !== undefined && input.group_id !== project.group_id;
+  const restored = archived === false && project.archived_at !== null;
+  const updated = ctx.projects.update(
+    project.id,
+    {
+      ...patch,
+      ...(reference_paths ? { reference_paths: resolveReferences(reference_paths) } : {}),
+      ...(archived === undefined ? {} : { archived_at: archived ? (project.archived_at ?? new Date().toISOString()) : null }),
+    },
+    { toEnd: regrouped || restored },
+  );
   ctx.hooks.afterUpdate(project, Object.keys(input).filter((key) => input[key as keyof typeof input] !== undefined));
   return updated;
 }
@@ -233,13 +251,25 @@ export function trashProjectById(ctx: ProjectsCtx, project: Project, choices: Re
   return { trash_id: item.id };
 }
 
-/** サイドバーでの並び順を ids の順にする（見えないプロジェクトは並べさせない。書いていないものは後ろに続ける） */
-export function reorderProjects(ctx: ProjectsCtx, ids: number[]): Project[] {
+/** プロジェクトの所属だけを変える（入れた先のグループの最後に並ぶ。いまと同じグループなら何も変えない） */
+export function moveProjectToGroup(ctx: Pick<ProjectsCtx, "projects">, projectId: number, groupId: number | null): void {
+  const project = ctx.projects.get(projectId);
+  if (!project) throw new NotFound("プロジェクトが見つかりません");
+  requireUserProject(project, "グループに入れられません");
+  if (project.group_id !== groupId) ctx.projects.update(projectId, { group_id: groupId }, { toEnd: true });
+}
+
+/** サイドバーでの並び順を ids の順にする（見えないプロジェクトは並べさせない。書いていないものは後ろに続ける）。moved の所属は並びと一緒に書く（片方だけ済んで、違うグループの途中に残らないように） */
+export function reorderProjects(ctx: ProjectsCtx, { ids, moved }: ProjectOrderBody): Project[] {
   for (const id of ids) {
     const project = ctx.projects.get(id);
     if (project) requireUserProject(project, "並べ替えられません");
   }
-  return ctx.projects.reorder(ids);
+  requireProjectGroup(ctx.groups, moved?.group_id);
+  return writeAndNotify(ctx, () => {
+    if (moved) moveProjectToGroup(ctx, moved.id, moved.group_id);
+    return ctx.projects.reorder(ids);
+  });
 }
 
 /** 参照資料のパスを絶対パスにそろえ（~ はホームフォルダ）、フォルダかファイルかを調べる。見つからなければ 400 */

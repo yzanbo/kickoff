@@ -18,7 +18,7 @@ import { ActiveChatsList } from "./ActiveChatsList";
 import { ActiveChatsGroupingSwitch } from "./ActiveChatsGroupingSwitch";
 import { useActiveChatsList } from "./useActiveChatsList";
 import { useAllProjectChats } from "./allProjectChats";
-import { useProjects, useVisibleProjects, TagFilterNotice } from "@/features/projects/ui";
+import { useProjects, useVisibleProjects, GroupFilterNotice } from "@/features/projects/ui";
 
 /**
  * ⌘⇧A: 作業中・回答待ち・未読・失敗のチャットを、すべてのプロジェクトから並べる状態ごとの一覧（ActiveChatsList の置き方の 1 つ。⌘K と同じ形。
@@ -45,9 +45,9 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   onClose: () => void;
 }) {
   const { projectName } = useProjects();
-  // 出すプロジェクト: サイドバーと同じく、しまったものを除いた並び（サイドバーの「タグ」で絞り込んでいれば、合うものだけ）。
+  // 出すプロジェクト: サイドバーと同じく、しまったものを除いた並び（サイドバーの「グループ」で絞り込んでいれば、合うものだけ）。
   // アーカイブ済みのプロジェクトは、行の右端の切り替えで出したときだけ後ろに足す
-  const { visible, archived, tagFilter } = useVisibleProjects();
+  const { visible, archived, groupFilter } = useVisibleProjects();
   const { pending } = useChatStates();
   const [query, setQuery] = useState("");
   // 出せるプロジェクトのチャット（子チャットも入れる。開いている間も、状態の変化・削除に追いつく）
@@ -97,7 +97,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   // チャットの行の ↑↓ の位置（下書きの後ろ）
   const indexOf = new Map(items.flatMap((item, i) => (item.kind === "chat" ? [[item.chat.id, i] as const] : [])));
   const current = items[nav.index];
-  const empty = activeChatsEmptyText({ query, allStatesShown: shownStates.size === ACTIVE_STATES.length, total, selected, tagFiltered: tagFilter.active });
+  const empty = activeChatsEmptyText({ query, allStatesShown: shownStates.size === ACTIVE_STATES.length, total, selected, groupFiltered: groupFilter.active });
 
   return (
     <ActiveChatsList
@@ -120,7 +120,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
             label: "作業中・待ちのチャットを絞り込む",
             onKeyDown,
           }}
-          inputAfter={<TagFilterNotice filter={tagFilter} />}
+          inputAfter={<GroupFilterNotice filter={groupFilter} />}
           onClose={onClose}
           bars={
             <>

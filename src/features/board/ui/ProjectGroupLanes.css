@@ -1,0 +1,58 @@
+/* ==== 全プロジェクトのボードの、プロジェクトのグループの見出しと中のレーン（ProjectGroupLanes） ==== */
+@layer feature {
+  /* 中のレーンの間は、レーンの並び（.board-lanes）と同じ隙間 */
+
+  .board-project-group {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .board-project-group-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 6px 0 4px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .board-project-group-head:hover {
+    background: var(--fill-hover);
+  }
+
+  /* レーンを落とすと入る見出し（枠の色は、サイドバーのグループの見出しと同じ） */
+
+  .board-project-group-head[data-drop="into"] {
+    outline: 1px dashed var(--accent);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .board-project-group-name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: none;
+    font: inherit;
+    font-size: var(--fs-13);
+    font-weight: 600;
+    text-align: left;
+    color: var(--text);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .board-project-group-count {
+    font-size: var(--fs-12);
+    font-weight: 400;
+    color: var(--muted);
+  }
+}

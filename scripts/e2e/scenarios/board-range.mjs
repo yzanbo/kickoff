@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const LAYOUT = { sort: { key: "active", dir: "desc" } };
 
 /**
- * 形（layout: プロジェクトのボードの見え方・closeLane: 閉じるレーンの位置（グループのレーンは 調べもの・直しもの・No Group の順）・openArchived: アーカイブ済みの開閉を開く・
+ * 形（layout: プロジェクトのボードの見え方・closeLane: 閉じるレーンの位置（グループのレーンは 調べもの・直しもの・No Chat Group の順）・openArchived: アーカイブ済みの開閉を開く・
  * from / to: 起点と押す所（first = 描いた並びの先頭・last = 最後・lastArchived = 最後のアーカイブ済み）・passes: 範囲の中にあるはずのもの・skips: 範囲に入らないはずのもの）
  */
 const FORMS = [

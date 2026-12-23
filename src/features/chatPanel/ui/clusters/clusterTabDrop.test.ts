@@ -9,7 +9,7 @@ import { OTHER_CLUSTER } from "./tabClusters";
 import type { BucketHead } from "@/features/chatList/ui";
 
 const g5: BucketHead = { key: "p1/g5", kind: "group", label: "実装", projectId: 1, group: makeGroup(5, { name: "実装" }) };
-const none: BucketHead = { key: "p1/ungrouped", kind: "ungrouped", label: "No Group", projectId: 1 };
+const none: BucketHead = { key: "p1/ungrouped", kind: "ungrouped", label: "No Chat Group", projectId: 1 };
 const chatTab = (id: number): PanelTab => ({ key: `chat:${id}`, kind: "chat", id, projectId: 1 });
 
 test("clusterGroupOf: 自分で作ったグループはその ID、グループなしは null、ほかのまとまりは undefined", () => {

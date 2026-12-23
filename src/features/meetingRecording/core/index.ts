@@ -37,7 +37,7 @@ export interface MeetingRecordingDeps {
   notes: Pick<NotesApi, "areaFiles" | "commonProject" | "addWriteHold" | "addSaveMerge" | "addCompanions">;
   guard: Pick<GuardApi, "addProtectedPid" | "removeProtectedPid">;
   /** プロジェクトの引き当て・一覧（メニューバーの「会議の録音を始める」に並べる）と、録音中のノートのあるプロジェクトの削除・ノートのフォルダの変更を断る登録先 */
-  projects: Pick<ProjectsApi, "store" | "addFolderLock">;
+  projects: Pick<ProjectsApi, "store" | "groups" | "addFolderLock">;
   /** ノートの親フォルダ・共通のノートのフォルダの設定の変更を、録音中は断る */
   settings: Pick<SettingsApi, "onUpdate">;
   /** 止めたあとの続きが済むまで、ノートのチャットに送る指示を待たせる登録先と、済んだときの見直し */

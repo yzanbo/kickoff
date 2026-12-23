@@ -7,7 +7,7 @@ import type { ChatTask } from "./chatTask";
 /** 実行ごとに選べるオプション（チャット欄の選択）と、その一部（定義は値の一覧の隣 @shared/settings/types。設定・AI の画面も読む） */
 export type { ChatOptions, ChatOptionsPatch, RunOptionsPatch } from "@shared/settings/types";
 
-/** 名前が空のチャット（文字を書かずに添付だけで送ったときなど）の代わりの名前（画面・ノート・会話の書き出しで共通。New Chat・No Group とそろえて英語） */
+/** 名前が空のチャット（文字を書かずに添付だけで送ったときなど）の代わりの名前（画面・ノート・会話の書き出しで共通。New Chat・No Chat Group とそろえて英語） */
 export const UNTITLED_CHAT_TITLE = "Untitled Chat";
 
 /** 名前が空のチャットを、AI に返す文の中で呼ぶ名前（画面の名前とは分ける） */

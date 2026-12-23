@@ -19,7 +19,7 @@ import { unmaximizePanels } from "@/features/panel/ui";
 import { useToolPanel } from "@/features/projects/ui/toolPanel/useToolPanel";
 import { ToolBar } from "@/features/projects/ui/toolPanel/ToolBar";
 import { ProjectPage } from "@/features/projects/ui/page/ProjectPage";
-import { AllViewHost, useFallbackProject, useProjects, useExistingProject } from "@/features/projects/ui";
+import { AllViewHost, useFallbackProject, useProjectGroups, useProjects, useExistingProject } from "@/features/projects/ui";
 import { Sidebar, SidebarOpenButton } from "@/features/sidebar/ui/Sidebar";
 import { useSidebar } from "@/features/sidebar/ui/useSidebar";
 import { usePopoutHosts } from "@/features/sidebar/ui/popoutHosts";
@@ -43,6 +43,7 @@ export function App() {
   // サーバーとつなぎ、届いた知らせを各画面と店（stores/）に配る（ここで 1 回だけ）
   useServerConnection();
   const { projects } = useProjects();
+  const { layout } = useProjectGroups();
   const sidebar = useSidebar();
   // URL のプロジェクト（もうないとわかったものは、ないものとする）
   const projectId = useExistingProject(routeProjectId(route));
@@ -58,7 +59,7 @@ export function App() {
   const toolPanelHere = !sideHeld && toolPanel.open;
   const toolPanelMaximized = toolPanelHere && toolPanel.maximized;
   // 下のパネルのターミナル（プロジェクトごと。全プロジェクトの画面ではすべてのプロジェクトのものを出し、開くときにプロジェクトを選ぶ）
-  const bottomPanel = useBottomPanel(projectId ?? "all", terminalTargets(projects, projectId));
+  const bottomPanel = useBottomPanel(projectId ?? "all", terminalTargets(projects, layout, projectId));
   // 戻る・進むの行き先が、最大表示したパネルの裏に隠れないようにする
   const navigation = useNavigationHistory(routeHistory, () => {
     if (toolPanelMaximized) toolPanel.setMaximized(false);

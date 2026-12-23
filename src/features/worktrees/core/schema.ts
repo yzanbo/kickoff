@@ -101,14 +101,14 @@ export const worktreeCleanupLeftoversTable = table("worktree_cleanup_leftovers",
 }, { order: "created_at, id" });
 
 /**
- * v48: 新しいブランチを何から作ったか。ブランチごとに 1 行で、元のブランチと、作ったときの元のコミットを覚える（マージ済みか・あと何件かは覚えず、そのつど Git で調べる）。
+ * v51: 新しいブランチを何から作ったか。ブランチごとに 1 行で、元のブランチと、作ったときの元のコミットを覚える（マージ済みか・あと何件かは覚えず、そのつど Git で調べる）。
  * repo は本体とワークツリーで共通の .git のフォルダ（リポジトリの中の別々のフォルダを別のプロジェクトにできるので、プロジェクトごとには分けない）。
  * project_id は作ったプロジェクトで、プロジェクトを消したときに一緒に消すためだけに使う。
  * in_default は、作ったときに元がもう既定のブランチに含まれていたか（含まれていたなら、いま含まれていても「マージした」とは言えない）。
  * merged は、見つけたマージ済みの PR（いつもひとまとめに書き換える）。
  * worktrees の表に列を足さないのは、あちらは実行環境を消すと色のない行が消えるため。ワークツリーを消しても、この行は残す（ゴミ箱から戻したときに使う）
  */
-export const WORKTREES_SCHEMA_V48 = `
+export const WORKTREES_SCHEMA_V51 = `
 CREATE TABLE worktree_bases (
   repo TEXT NOT NULL CHECK (repo <> ''),
   branch TEXT NOT NULL CHECK (branch <> ''),

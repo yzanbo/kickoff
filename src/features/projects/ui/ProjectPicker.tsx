@@ -4,6 +4,7 @@ import { ChoiceMenu } from "@/foundation/ui/kit/ChoiceMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { ProjectChip } from "./ProjectChip";
 import { chatTargetChoices } from "@shared/projects/order";
+import { useProjectGroups } from "./groups/store";
 import { useProjects } from "./stores/projects";
 
 /**
@@ -12,6 +13,7 @@ import { useProjects } from "./stores/projects";
  */
 export function ProjectPicker({ value, onPick }: { value: number; onPick: (projectId: number) => void }) {
   const { projects, projectName } = useProjects();
+  const { layout } = useProjectGroups();
   const menu = useContextMenu();
   // 開いたチップをもう一度押したら閉じる（外側のクリックとして閉じたあとに開き直さない）
   const id = useId();
@@ -26,7 +28,7 @@ export function ProjectPicker({ value, onPick }: { value: number; onPick: (proje
           at={menu.menu.at}
           title="作成先"
           // 選択肢はメニューを開いている間だけ作る（チップは親が描き直すたびに描かれる）
-          {...chatTargetChoices(projects, value)}
+          {...chatTargetChoices(projects, layout, value)}
           value={String(value)}
           ignore={`[data-project-picker="${id}"]`}
           onPick={(next) => {

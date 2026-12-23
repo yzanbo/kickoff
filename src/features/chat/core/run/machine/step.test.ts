@@ -68,15 +68,24 @@ test("足すのと作業の終わりの行き違い（01 の 6.10 の 1）: 結�
   assert.deepEqual(kinds(run(telling.s, [{ type: "tell_result", id, ok: false }, ended]).effects).at(-1), "start:message:あ:held");
 });
 
-test("圧縮: 圧縮中・圧縮前指示から圧縮が終わるまでは預かり、足している途中の行も待たない。圧縮したら圧縮後指示を頭に置いて足し、そのやり取りの間の自分の指示は終わってから送る（S22・S23）", () => {
+test("圧縮: 圧縮中・圧縮前指示から圧縮が終わるまでは預かり、足している途中の行も待たない。圧縮したら圧縮後指示を頭に置いて足し、作業の終わりを待たずに自分の指示を送った順に足す（S22・S23）", () => {
   const telling = run(turn(), [now("あ"), { type: "compacting", active: true, at: env.now, trigger: "auto" }]);
   assert.deepEqual([(telling.s.phase as TurnPhase).telling, (telling.s.phase as TurnPhase).compaction.running], [null, { since: env.now, trigger: "auto" }]);
-  const compacted = run(telling.s, [now("い"), { type: "compacted", post: "読み直す", compactRun: false }, { type: "compacting", active: false, at: env.now, trigger: "auto" }]);
-  assert.deepEqual([kinds(compacted.effects), texts(compacted.s, "now")], [["reply:held", "tell:読み直す"], ["読み直す", "あ", "い"]]);
-  const post = compacted.s.outbox.now[0].id;
-  const exchange = run(compacted.s, [{ type: "tell_result", id: post, ok: true }, now("う")]);
-  assert.deepEqual([kinds(exchange.effects), texts(exchange.s, "now")], [["reply:held"], ["あ", "い", "う"]]);
-  assert.deepEqual(kinds(run(exchange.s, [ended]).effects).at(-1), "start:message:あ:held");
+  const over: RunEvent = { type: "compacting", active: false, at: env.now, trigger: "auto" };
+  // ID は run ごとに 1 から振り直すので、預かる行は 1 回の run で作る
+  const compacted = run(turn(), [{ type: "compacting", active: true, at: env.now, trigger: "auto" }, now("あ"), now("い"), { type: "compacted", post: "読み直す", compactRun: false }, over]);
+  assert.deepEqual([kinds(compacted.effects), texts(compacted.s, "now")], [["reply:held", "reply:held", "tell:読み直す"], ["読み直す", "あ", "い"]]);
+  const results = compacted.s.outbox.now.map((m): RunEvent => ({ type: "tell_result", id: m.id, ok: true }));
+  const exchange = run(compacted.s, [...results, now("う")]);
+  assert.deepEqual([kinds(exchange.effects), texts(exchange.s, "now")], [["tell:あ", "tell:い", "reply:pending", "tell:う"], ["う"]]);
+  // 圧縮後指示がない・圧縮に失敗した: 圧縮が終わったらすぐ足す
+  assert.deepEqual(kinds(run(telling.s, [{ type: "compacted", post: null, compactRun: false }, over]).effects), ["tell:あ"]);
+  assert.deepEqual(kinds(run(telling.s, [over]).effects), ["tell:あ"]);
+  // 手で圧縮する実行には足さない。終わったら圧縮後指示の作業を始め、足せるようになったらその作業に足す
+  const manual = run(turn({ turn: "compact", tell: "never", compaction: { ...noCompaction(), awaiting: true } }), [now("あ"), { type: "compacted", post: "読み直す", compactRun: true }, over, ended]);
+  assert.deepEqual([kinds(manual.effects), texts(manual.s, "now")], [["reply:held", "refresh_usage", "start:post_compact:読み直す:held"], ["あ"]]);
+  const after = run(manual.s, [{ type: "turn_started", turn: "post_compact", compactBy: null }, { type: "tell_ready", ready: true }]);
+  assert.deepEqual(kinds(after.effects), ["tell:あ"]);
   // 自動の圧縮の前に指示を足したら、圧縮が終わるまで預かる
   assert.deepEqual(kinds(run(turn(), [{ type: "pre_compact_injected" }, now("え")]).effects), ["reply:held"]);
 });

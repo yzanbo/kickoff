@@ -13,6 +13,7 @@ export function NewProjectAppDialog({ detail, onClose }: { detail: unknown; onCl
       defaultParentDir={projectsDir ?? "~/Documents"}
       initialName={request.name}
       initialMode={request.mode}
+      initialGroupId={request.groupId}
       onClose={onClose}
       onCreated={(project) => {
         onClose();

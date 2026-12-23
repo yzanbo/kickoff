@@ -14,7 +14,7 @@ const row = (text: string) => ({ ...newMessage(env, text, {}, []), id: text });
 /** 止まる作業の一続きの作業（再開の指示が引き継ぐ） */
 const CHAIN = { id: "c1", started_at: "2026-11-04T09:00:00.000Z" };
 /** 送信待ちに 1 件ある作業中の状態 */
-const working = (extra: Partial<ChatRunState> = {}): ChatRunState => ({ ...initialRunState(null, CHAIN), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, phase: { kind: "turn", id: "t", turn: "message", tell: "open", compaction: { awaiting: false, afterTurn: false, running: null, done: false }, stopRequested: false, telling: null, compactBy: null }, ...extra });
+const working = (extra: Partial<ChatRunState> = {}): ChatRunState => ({ ...initialRunState(null, CHAIN), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, phase: { kind: "turn", id: "t", turn: "message", tell: "open", compaction: { awaiting: false, afterTurn: false, running: null }, stopRequested: false, telling: null, compactBy: null }, ...extra });
 function run(s: ChatRunState, events: RunEvent[], e: Partial<Env> = {}): { s: ChatRunState; effects: Effect[] } {
   const effects: Effect[] = [];
   for (const event of events) {

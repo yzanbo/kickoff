@@ -1,0 +1,57 @@
+/* ==== サイドバーのグループで絞る行（GroupFilterRow） ==== */
+@layer feature {
+  /* 見出しの 2 行目: 名前「グループ」と、選んでいるグループを出すボタン（押すとメニュー）・絞り込みを外す × */
+
+  .group-filter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .group-filter-label {
+    flex: none;
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+
+  .group-filter-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 1px 8px;
+    font: inherit;
+    font-size: var(--fs-11);
+    cursor: pointer;
+  }
+
+  .group-filter-button:hover {
+    --pill-fg: var(--text);
+    --pill-bg: var(--fill-hover);
+  }
+
+  /* 絞り込んでいる間: アクセントの色で塗る（絞り込んでいることがひと目で分かる。文字はライトでも地に負けない --accent-fg） */
+
+  .group-filter-button.on {
+    --pill-border: var(--accent);
+    --pill-fg: var(--accent-fg);
+    --pill-bg: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .group-filter-names {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .group-filter-button svg {
+    flex: none;
+  }
+
+  /* メニューの項目のドラッグでの並べ替え（落とす先の線は項目の上か下に横に引く。形は ui/menu.css） */
+
+  .group-filter-menu button {
+    --drop-inset: 4px;
+  }
+}

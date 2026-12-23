@@ -11,7 +11,7 @@ import { useChatLayout } from "./chatLayout";
 
 /**
  * サイドバーと同じまとまりの並び: まとめ方・並び順（useChatLayout）から chatListOptions で分け、arrangeBuckets で並べ直す。
- * サイドバーの描く行（絞り込んだチャットと No Group の置き場所 place）と、写す所（useChatOrder。絞り込まないチャットで place なし）が、同じ決まりを
+ * サイドバーの描く行（絞り込んだチャットと No Chat Group の置き場所 place）と、写す所（useChatOrder。絞り込まないチャットで place なし）が、同じ決まりを
  * 入力だけ替えて呼ぶ。project がなければ全プロジェクトで、サイドバーのプロジェクトの並びで分ける。下書きの型（D）は呼び手が決める。
  * idle の間は一覧（グループ・作業場所・タスク）を読みに行かず、読んである一覧で分ける（useChatBuckets）
  */
@@ -31,7 +31,7 @@ export function useChatListBuckets<D extends DraftTarget = DraftTarget>(
     keepEmpty: o.keepEmpty,
     idle: o.idle,
   });
-  // No Group の置き場所は、値が変わったときだけ並べ直す（グループの ID の並びを描くたびに作って渡されても、同じなら前の並びを使う）
+  // No Chat Group の置き場所は、値が変わったときだけ並べ直す（グループの ID の並びを描くたびに作って渡されても、同じなら前の並びを使う）
   const placeKey = o.place ? JSON.stringify(o.place) : null;
   const place = useMemo(() => (placeKey === null ? undefined : (JSON.parse(placeKey) as UngroupedPlace)), [placeKey]);
   return useMemo(() => arrangeBuckets(buckets, place), [buckets, place]);
@@ -39,8 +39,8 @@ export function useChatListBuckets<D extends DraftTarget = DraftTarget>(
 
 /**
  * サイドバーの並びを写す所（パネルの一覧のペインのチャットのタブ・サイドバーの行の並べ替えで保存する並び・下書きの置き場）の並び。
- * サイドバーと同じまとまりの並び（useChatListBuckets）を、絞り込まないチャットで作り、No Group の置き場所は渡さない（No Group はいつもグループの
- * いちばん下。手動の並べ替えはプロジェクトのすべてのチャットの並びを保存するので、絞り込みにも No Group の位置にも左右されない並びにする）
+ * サイドバーと同じまとまりの並び（useChatListBuckets）を、絞り込まないチャットで作り、No Chat Group の置き場所は渡さない（No Chat Group はいつもグループの
+ * いちばん下。手動の並べ替えはプロジェクトのすべてのチャットの並びを保存するので、絞り込みにも No Chat Group の位置にも左右されない並びにする）
  */
 export function useChatOrder(chats: readonly Chat[], project: number | undefined, enabled: boolean): ChatListOrder {
   const buckets = useChatListBuckets(chats, { project, idle: !enabled });

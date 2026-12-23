@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { EMPTY_GROUP_LAYOUT, type ProjectGroupLayout } from "@shared/projects/groups";
 import type { Project } from "@shared/projects/types";
 import { ChatTargetPicker } from "../../chat/ChatTargetPicker";
 import { SummaryProposal, SummaryRow } from "../../chat/summary/DraftSummary";
 import { summaryKeyOf, useDraftSummary } from "../../chat/summary/useDraftSummary";
+import { loadProjectGroups } from "../../lib/hostApi";
 import { useHostSession } from "../../state/hosts";
 import { useHostDrafts } from "../../state/drafts";
 import { Button } from "../../ui/Button";
@@ -17,7 +19,7 @@ export default function NewChatScreen() {
   const router = useRouter();
   const { session } = useHostSession(host);
   const [target, setTarget] = useState(Number(project));
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [{ projects, groupLayout }, setChoices] = useState<{ projects: Project[]; groupLayout: ProjectGroupLayout }>({ projects: [], groupLayout: EMPTY_GROUP_LAYOUT });
   const [drafts, updateDrafts] = useHostDrafts(host);
   const text = drafts.newChat;
   const setText = (next: string) => updateDrafts((d) => ({ ...d, newChat: next }));
@@ -26,11 +28,11 @@ export default function NewChatScreen() {
   const summary = useDraftSummary({ client: session?.client ?? null, summaryKey: summaryKeyOf(host, null), provider, unknownProvider: "作成先のプロジェクトを読めないので、要約に使う AI が分かりません", text, setText });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 作成先の選択肢（読めなくても、URL の作成先でそのまま始められる）
+  // 作成先の選択肢（読めなくても、URL の作成先でそのまま始められる。グループだけ読めなければ、グループなしの並びで出す）
   useEffect(() => {
-    void session?.client
-      .api("GET /api/projects")
-      .then(setProjects)
+    if (!session) return;
+    void Promise.all([session.client.api("GET /api/projects"), loadProjectGroups(session.client).catch(() => EMPTY_GROUP_LAYOUT)])
+      .then(([projects, groupLayout]) => setChoices({ projects, groupLayout }))
       .catch(() => {});
   }, [session]);
   const start = async () => {
@@ -50,7 +52,7 @@ export default function NewChatScreen() {
   return (
     <View style={[ui.screen, ui.pad]}>
       <Stack.Screen options={{ title: "新しいチャット" }} />
-      <ChatTargetPicker projects={projects} value={target} onPick={setTarget} />
+      <ChatTargetPicker projects={projects} groupLayout={groupLayout} value={target} onPick={setTarget} />
       <SummaryProposal s={summary} />
       <TextInput style={[ui.input, { minHeight: 140, textAlignVertical: "top" }]} multiline autoFocus placeholder="最初の指示を書く" placeholderTextColor="#666" value={text} onChangeText={setText} onSelectionChange={summary.onSelectionChange} />
       <SummaryRow s={summary} />

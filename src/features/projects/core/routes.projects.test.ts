@@ -1,4 +1,4 @@
-// API のテスト: 設定・プロジェクト（作成・変更・フォルダの変更・並べ替え・管理から外す）、プロジェクトの固定・アーカイブ・タグ・色（共通の準備は testing/testServer.ts）
+// API のテスト: 設定・プロジェクト（作成・変更・フォルダの変更・並べ替え・管理から外す）、プロジェクトの固定・アーカイブ・色（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -146,24 +146,6 @@ test("プロジェクトを上に固定する・しまう（アーカイブ）�
   assert.equal(restored.pinned, false);
 });
 
-test("プロジェクトのタグ: 前後の空白と重複を除いて置き換える。長さ・数の上限を超えたら 400", async () => {
-  const { call, api, project, store } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
-  assert.deepEqual(project.tags, []);
-  const tagged = (await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { tags: [" 仕事 ", "クライアント A", "仕事"] } })).body;
-  assert.deepEqual(tagged.tags, ["仕事", "クライアント A"]);
-  assert.deepEqual((await api("GET /api/projects")).body[0].tags, ["仕事", "クライアント A"]);
-  // ほかの項目だけを変えても、タグはそのまま
-  assert.deepEqual((await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { name: "q" } })).body.tags, ["仕事", "クライアント A"]);
-  for (const tags of [["x".repeat(31)], ["  "], Array.from({ length: 21 }, (_, i) => `t${i}`), "仕事"]) {
-    assert.equal((await call("PATCH", `/api/projects/${project.id}`, { tags })).status, 400, JSON.stringify(tags));
-  }
-  // 重複を除いて 20 個なら受け付ける
-  const many = Array.from({ length: 20 }, (_, i) => `t${i}`);
-  assert.deepEqual((await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { tags: [...many, "t0"] } })).body.tags, many);
-  assert.deepEqual((await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { tags: [] } })).body.tags, []);
-  assert.deepEqual(store.projects.get(project.id)?.tags, []);
-});
-
 test("プロジェクトの色: 一覧の色だけに変えられる", async () => {
   const { api, project } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
   assert.ok(typeof project.hue === "number");
@@ -219,7 +201,7 @@ test("プロジェクトのフォルダを変える: 取り込みと同じ決ま
   assert.equal((await api("POST /api/projects/import", { body: { path: plain, name: "dup" } })).status, 409);
 });
 
-test("共通: 一覧の API には出すが、名前・色・タグ・アーカイブ・固定・ノートのフォルダ・GitHub の変更、フォルダの変更・git の管理・並べ替え・削除は 409 で断る（店からは変えられる）", async () => {
+test("共通: 一覧の API には出すが、名前・色・グループ・アーカイブ・固定・ノートのフォルダ・GitHub の変更、フォルダの変更・git の管理・並べ替え・削除は 409 で断る（店からは変えられる）", async () => {
   const { api, call, project, store } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
   const folder = tempDir();
   const common = store.projects.create({ name: "共通のノート", repo_path: folder, provider: "claude", kind: "common" });
@@ -235,7 +217,7 @@ test("共通: 一覧の API には出すが、名前・色・タグ・アーカ�
   );
   const params = { projectId: common.id };
   // 変えてよい項目と混ぜても、断る項目が 1 つでもあれば何も変えない
-  for (const body of [{ name: "別の名前" }, { archived: true }, { pinned: true }, { note_dir: tempDir() }, { hue: 135 }, { tags: ["x"] }, { github_remote: "a/b" }, { pr_watch: false }, { provider: "codex", name: "別の名前" }]) {
+  for (const body of [{ name: "別の名前" }, { archived: true }, { pinned: true }, { note_dir: tempDir() }, { hue: 135 }, { group_id: 1 }, { github_remote: "a/b" }, { pr_watch: false }, { provider: "codex", name: "別の名前" }]) {
     const refused = await call("PATCH", `/api/projects/${common.id}`, body);
     assert.equal(refused.status, 409, JSON.stringify(body));
     assert.match(refused.body.error, /Kickoff が用意したプロジェクトなので/);

@@ -12,7 +12,7 @@ import { HeadCounts } from "./HeadCounts";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 import { pressedLeftOfName } from "@/foundation/ui/kit/layout/FoldToggle";
-import { changeProject, confirmRestoreProject, ProjectMark, ProjectTags, useProjectMenu } from "@/features/projects/ui";
+import { changeProject, confirmRestoreProject, ProjectGroupChip, ProjectMark, useProjectMenu } from "@/features/projects/ui";
 import { GroupPickMenu } from "@/features/groups/ui";
 import { ProjectBulkSeenItem } from "@/features/chat/ui";
 import type { CountedColumn, StateCounts } from "@shared/chat/stateCounts";
@@ -22,7 +22,7 @@ import type { CountedColumn, StateCounts } from "@shared/chat/stateCounts";
  * 左の矢印（名前より左のどこでも）を押すと、選ばずに開閉だけする。カードのほかの部分（中のボタンを除く）を押すと、選んでいて開いていれば閉じ、それ以外は選び直して開く（サイドバー全体で同じ）。
  * 出すのは、いつも使うものだけ: チャット一覧の開閉（矢印）・名前（押すとカンバン）・固定（固定しているかは色と塗りで分かる）・状態ごとのチャット数・
  * 新しいチャット（＋）。
- * 名前の下の 2 行目に、チャット数とタグ（小さなチップ）を出す。
+ * 名前の下の 2 行目に、チャット数と、スライドのときだけグループの名前を出す（縦並びでは見出しで分かる）。
  * マウスを乗せたときだけ出す操作は作らない。ほかの操作（固定する・グループを作成など）は右クリックのメニュー、
  * すべてのプロジェクトに効く設定（チャットの並べ方など）は一覧の上の見出しの行に置く。
  * しまった（アーカイブした）プロジェクトは、ピンの代わりに戻すボタンを出す。共通は固定・並べ替え・アーカイブの外なので、ピンを出さない。
@@ -40,6 +40,7 @@ export function WorkspaceHead({
   onStateFilter,
   onCreateGroup,
   headDrag,
+  groupShown,
 }: {
   project: Project;
   groups: ChatGroup[];
@@ -55,6 +56,8 @@ export function WorkspaceHead({
   onCreateGroup: () => void;
   /** 縦並びのとき: 見出しのカードをつかんでプロジェクトを並べ替える */
   headDrag?: { onDragStart: (e: DragEvent) => void; onDragEnd: () => void };
+  /** スライドのとき: グループの名前を出す */
+  groupShown?: boolean;
 }) {
   // ＋を押したときの、作成先のグループを選ぶメニュー
   const pickMenu = useContextMenu();
@@ -78,6 +81,7 @@ export function WorkspaceHead({
       <div
         className={cx("workspace-head", active && "active", project.archived_at && "archived")}
         draggable={Boolean(headDrag)}
+        data-drop-row=""
         title={headDrag ? `ドラッグでプロジェクトを並べ替える（${menuHint}）` : menuHint}
         onContextMenu={(e) =>
           projectMenu.open(e, project, {
@@ -120,10 +124,10 @@ export function WorkspaceHead({
           {headIcon && <ProjectMark project={project} size="md" />}
           <span className="workspace-title-text">
             <span className="workspace-name">{project.name}</span>
-            {/* 2 行目: チャット数とタグ（カードを 1 行で表示のときは、行ごと出さない） */}
+            {/* 2 行目: グループの名前とチャット数（カードを 1 行で表示のときは、行ごと出さない）。狭いときに切れるのがチャット数になるよう、名前を先に置く */}
             <span className="workspace-sub">
+              {groupShown && <ProjectGroupChip project={project} />}
               {chatCount} チャット
-              <ProjectTags tags={project.tags} />
             </span>
           </span>
         </a>

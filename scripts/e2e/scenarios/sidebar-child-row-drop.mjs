@@ -1,13 +1,13 @@
 // 子でないチャットを、開いた親の子の行に重ねると、子の行は受けず、線は親の行（子の行を含む要素の上半分・下半分）に出て、落とすと親の前後に入る。
-// 形: No Group の「子チャットのある親チャット」の子を開き、すぐ前にある「送信待ちのあるチャット」を、子の行（親の要素の下半分）へ重ねて落とす
+// 形: No Chat Group の「子チャットのある親チャット」の子を開き、すぐ前にある「送信待ちのあるチャット」を、子の行（親の要素の下半分）へ重ねて落とす
 // （同じまとまりの親のないチャットで、親は並べ替えの範囲に入り、親の後ろへ入れると並びが変わる）。
 // 落とすと並び順が手動になり、プロジェクトの手動の並びを保存するので、cleanup で、まだ並べていないときと同じ並び（ID の大きい順）を保存し直す
 import assert from "node:assert/strict";
 import { DROP_NAMES, inSidebarDrag, openSidebar, until } from "../sidebarView.mjs";
 
-/** No Group のいちばん外の行のチャット ID（子の行を除く。固定も含む） */
+/** No Chat Group のいちばん外の行のチャット ID（子の行を除く。固定も含む） */
 const TOP_ROWS = `
-  const noGroup = () => [...document.querySelectorAll('.workspaces .workspace-page .custom-group')].find((g) => groupName(g) === "No Group");
+  const noGroup = () => [...document.querySelectorAll('.workspaces .workspace-page .custom-group')].find((g) => groupName(g) === "No Chat Group");
   const topRows = () => [...noGroup().querySelectorAll("li.chat-row-item")].filter((li) => !li.parentElement.closest("li.chat-row-item")).map((li) => Number(li.dataset.rowKey.split("/").pop()));
 `;
 

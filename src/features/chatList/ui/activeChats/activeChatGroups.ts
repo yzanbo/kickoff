@@ -61,7 +61,7 @@ export interface ActiveChatGroups<D extends ActiveDraft> {
 
 /**
  * 下書きと、選んだ状態のチャットのまとまり（アーカイブしたもの・既読は除く。まとめ方は activeChatsView）と、↑↓ で移る平らな並び。
- * プロジェクトの絞り込みの選択肢には、ほかの絞り込み（文字・タグ・アーカイブ済みのプロジェクト・状態）を通ったものの数を、
+ * プロジェクトの絞り込みの選択肢には、ほかの絞り込み（文字・グループ・アーカイブ済みのプロジェクト・状態）を通ったものの数を、
  * 状態の絞り込みの選択肢には、文字・プロジェクトの絞り込みを通ったものの数を添える
  */
 export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, projects, projectName, project, shownStates, pending, grouping }: ActiveChatsInput<D>): ActiveChatGroups<D> {
@@ -82,7 +82,7 @@ export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, 
   // プロジェクトごとの数と、選択肢（サイドバーの並び → アーカイブ済み。チャットのあるものと、選んでいるもの）
   const counts = new Map<number, number>();
   for (const id of [...baseChats.map((r) => r.project_id), ...baseDrafts.map((d) => d.projectId)]) counts.set(id, (counts.get(id) ?? 0) + 1);
-  // 選んでいたプロジェクトが隠れた（アーカイブ済みを隠した・タグで外れた）ら「すべて」に戻す
+  // 選んでいたプロジェクトが隠れた（アーカイブ済みを隠した・グループの絞り込みで外れた）ら「すべて」に戻す
   const selected: ProjectFilterValue = project !== "all" && inFilter(project) ? project : "all";
   const options: ProjectFilterOption[] = projects
     .filter((p) => (counts.get(p.id) ?? 0) > 0 || p.id === selected)
@@ -100,11 +100,11 @@ export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, 
   return { drafts: shownDrafts, sections: view.sections, items, total: baseChats.length + baseDrafts.length, options, selected, stateCounts, grouping: view.grouping, multiProject: view.multiProject, unreadOnly: onlyUnread(shownStates) };
 }
 
-/** 一覧に何もないときの文（打った言葉 → 状態を絞った → プロジェクトを選んだ → タグで絞った の順に、空の理由に近いものを出す） */
-export function activeChatsEmptyText({ query, allStatesShown, total, selected, tagFiltered }: { query: string; allStatesShown: boolean; total: number; selected: ProjectFilterValue; tagFiltered: boolean }): string {
+/** 一覧に何もないときの文（打った言葉 → 状態を絞った → プロジェクトを選んだ → グループで絞った の順に、空の理由に近いものを出す） */
+export function activeChatsEmptyText({ query, allStatesShown, total, selected, groupFiltered }: { query: string; allStatesShown: boolean; total: number; selected: ProjectFilterValue; groupFiltered: boolean }): string {
   if (query.trim()) return "見つかりません";
   if (!allStatesShown && total === 0) return "選んだ状態のチャットはありません（上の行で状態を足せます）";
   if (selected !== "all") return "このプロジェクトに作業中・待ちのチャットはありません";
-  if (tagFiltered) return "タグで絞り込んだプロジェクトに、作業中・待ちのチャットはありません";
+  if (groupFiltered) return "グループで絞り込んだプロジェクトに、作業中・待ちのチャットはありません";
   return "作業中・待ちのチャットはありません";
 }

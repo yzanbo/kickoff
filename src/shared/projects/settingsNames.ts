@@ -34,12 +34,13 @@ export const PROJECT_COLOR_ITEM_NAME = {
   label: "色",
   words: ["いろ", "iro", "color", "colour", "hue", "ぷろじぇくとのいろ"],
 } as const satisfies SettingsItemName;
-export const PROJECT_TAGS_ITEM_NAME = {
+/** グループの欄（「タグ」と呼ぶ人も多いので、その言葉でも見つかるようにする） */
+export const PROJECT_GROUP_ITEM_NAME = {
   scope: "project",
   section: "basic",
-  id: "projects.tags",
-  label: "タグ",
-  words: ["tagu", "tags", "tag", "label", "らべる", "ぶんるい"],
+  id: "projects.group",
+  label: "グループ",
+  words: ["ぐるーぷ", "gurupu", "group", "project group", "タグ", "たぐ", "tagu", "tags", "tag", "label", "らべる", "ぶんるい"],
 } as const satisfies SettingsItemName;
 export const ADD_REFERENCE_ITEM_NAME = {
   scope: "project",
@@ -62,7 +63,7 @@ export const PROJECT_SETTINGS_DRAWN_ITEMS: readonly SettingsItemName[] = [
   PROJECT_FOLDER_ITEM_NAME,
   PROJECT_ICON_ITEM_NAME,
   PROJECT_COLOR_ITEM_NAME,
-  PROJECT_TAGS_ITEM_NAME,
+  PROJECT_GROUP_ITEM_NAME,
   ADD_REFERENCE_ITEM_NAME,
   DELETE_PROJECT_ITEM_NAME,
 ];

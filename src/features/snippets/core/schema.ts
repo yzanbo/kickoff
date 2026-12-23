@@ -54,6 +54,38 @@ INSERT INTO snippet_scopes (snippet_id, project_id) SELECT id, project_id FROM s
 DROP TABLE snippets_v1;
 `;
 
+/**
+ * v49: 範囲のタグを、プロジェクトのグループに替える（CHECK が tag を使っていて列を入れ替えられないので、表を作り直す）。
+ * タグは同じ名前のグループに写す（なければ写さない）。先頭でないタグとして付いていたプロジェクトは、そのグループに入っていないので 1 つずつ足す
+ * （使えていたプロジェクトで使えるままにする）。
+ * グループを消すと行も消えるが、ふだんは消す前に範囲を付け替える（groupRemoval.ts）
+ */
+export const SNIPPETS_SCHEMA_V49 = `
+ALTER TABLE snippet_scopes RENAME TO snippet_scopes_v5;
+DROP INDEX idx_snippet_scopes_project;
+DROP INDEX idx_snippet_scopes_tag;
+DROP INDEX idx_snippet_scopes_project_id;
+CREATE TABLE snippet_scopes (
+  snippet_id INTEGER NOT NULL REFERENCES snippets(id) ON DELETE CASCADE,
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  project_group_id INTEGER REFERENCES project_groups(id) ON DELETE CASCADE,
+  CHECK ((project_id IS NULL) <> (project_group_id IS NULL))
+) STRICT;
+CREATE UNIQUE INDEX idx_snippet_scopes_project ON snippet_scopes(snippet_id, project_id) WHERE project_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_snippet_scopes_group ON snippet_scopes(snippet_id, project_group_id) WHERE project_group_id IS NOT NULL;
+CREATE INDEX idx_snippet_scopes_project_id ON snippet_scopes(project_id);
+CREATE INDEX idx_snippet_scopes_group_id ON snippet_scopes(project_group_id);
+INSERT INTO snippet_scopes (snippet_id, project_id)
+  SELECT snippet_id, project_id FROM snippet_scopes_v5 WHERE project_id IS NOT NULL ORDER BY rowid;
+INSERT INTO snippet_scopes (snippet_id, project_group_id)
+  SELECT s.snippet_id, g.id FROM snippet_scopes_v5 s JOIN project_groups g ON g.name = s.tag ORDER BY s.rowid;
+INSERT OR IGNORE INTO snippet_scopes (snippet_id, project_id)
+  SELECT s.snippet_id, p.id
+  FROM snippet_scopes_v5 s JOIN projects p JOIN json_each(p.tags) t ON t.value = s.tag
+  WHERE t.key > 0 ORDER BY s.rowid, p.position, p.id;
+DROP TABLE snippet_scopes_v5;
+`;
+
 /** snippets の表の列（範囲の行は snippet_scopes。並びはすべての定型文で 1 つ・0 始まり。変えるたびに updated_at を進める） */
 export const snippetsTable = table(
   "snippets",

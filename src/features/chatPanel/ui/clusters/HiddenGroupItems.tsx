@@ -16,7 +16,7 @@ function panelProjectIds(panel: PanelController): number[] {
 
 /**
  * タブの列の「表示」のメニューの、グループ別のときの項目: 「表示するグループ ▸」（自分で作ったグループを 1 つずつ隠す・出す。
- * 続けて切り替えられるよう、押してもメニューを閉じない）と「チャットのないグループを隠す」。No Group は隠せない
+ * 続けて切り替えられるよう、押してもメニューを閉じない）と「チャットのないグループを隠す」。No Chat Group は隠せない
  */
 export function HiddenGroupItems({ panel }: { panel: PanelController }) {
   const projectIds = panelProjectIds(panel);

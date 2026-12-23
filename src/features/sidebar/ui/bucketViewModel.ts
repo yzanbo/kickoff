@@ -35,7 +35,7 @@ export interface PageLayout {
   mainKey: string;
   /** 自分で作ったグループの見出しを出すか */
   showGroups: boolean;
-  /** 「No Group」の見出しを出すか */
+  /** 「No Chat Group」の見出しを出すか */
   ungroupedHead: boolean;
   /** 見出しの下の一覧の案内 */
   guides: EmptyGuides;

@@ -72,22 +72,20 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       return turn && (turn.tell === "opening" || turn.tell === "open") ? patchTurn({ tell: e.ready ? "open" : "opening" }) : s;
     case "tell_result": {
       if (!turn || turn.telling !== e.id) return s;
-      const item = s.outbox.now.find((m) => m.id === e.id);
       const now = e.ok || e.drop ? s.outbox.now.filter((m) => m.id !== e.id) : s.outbox.now;
-      // 圧縮後指示を足したら、そのやり取りが終わるまで自分の指示は足さない。足せなければ、この作業の間のこのあとの「いま」も預かる（先に預かった指示より先に入らないように）
-      const compaction = e.ok && item?.post_compact ? { ...turn.compaction, done: true } : turn.compaction;
+      // 足せなければ、この作業の間のこのあとの「いま」も預かる（先に預かった指示より先に入らないように）
       const tell = !e.ok && !e.drop && turn.tell === "open" ? "closed" : turn.tell;
-      return { ...s, outbox: { ...s.outbox, now }, phase: { ...turn, telling: null, compaction, tell } };
+      return { ...s, outbox: { ...s.outbox, now }, phase: { ...turn, telling: null, tell } };
     }
     case "compacting":
-      // 始めた時刻は、終わるまで変えない。圧縮が始まったら、この作業が終わるまで「いま」を預かる（圧縮後指示のやり取りに混ぜない）
-      return turn ? patchTurn({ compaction: { ...turn.compaction, running: e.active ? (turn.compaction.running ?? { since: e.at, trigger: e.trigger }) : null, ...(e.active ? { done: true } : {}) } }) : s;
+      // 始めた時刻は、終わるまで変えない。圧縮の間は「いま」を預かり、終わったら足す（記録の知らせ compacted が先に届くので、圧縮後指示が頭にある）
+      return turn ? patchTurn({ compaction: { ...turn.compaction, running: e.active ? (turn.compaction.running ?? { since: e.at, trigger: e.trigger }) : null } }) : s;
     case "compacted": {
       // 圧縮後指示は、預かった指示の先頭に置く（圧縮が終わったら、それらより先に伝える）。手で圧縮する実行は、実行の終わりまで待つ間のまま。
       // 圧縮した作業の続きなので、新しい作業として送るときも一続きの作業を引き継ぐ
       const now = e.post ? [chained({ ...newMessage(env, e.post, {}, []), post_compact: true as const }, s.chain), ...s.outbox.now] : s.outbox.now;
       const next: ChatRunState = { ...s, outbox: { ...s.outbox, now } };
-      return turn ? { ...next, phase: { ...turn, compaction: { ...turn.compaction, done: true, ...(e.compactRun ? {} : { awaiting: false }) } } } : next;
+      return turn && !e.compactRun ? { ...next, phase: { ...turn, compaction: { ...turn.compaction, awaiting: false } } } : next;
     }
     case "pre_compact_injected":
       return turn ? patchTurn({ compaction: { ...turn.compaction, awaiting: true } }) : s;
@@ -127,7 +125,7 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
 
 /**
  * 状態をそろえる: 送信待ちが空になったら Kickoff が止めている印・信頼・ノートの準備で留めた印は外す（片付けで留めた印は、預かりも空になったら）。足している途中の行が、もう足せない（頭でなくなった・書き直し中・圧縮が始まった・
- * 圧縮したやり取りの途中の自分の指示・足す関数がなくなった）なら結果を待たない（殻は足さずにやめ、行は預かりに残る）
+ * 足す関数がなくなった）なら結果を待たない（殻は足さずにやめ、行は預かりに残る）
  */
 function normalize(s: ChatRunState): ChatRunState {
   const gate = s.gates.recovery;
@@ -138,6 +136,6 @@ function normalize(s: ChatRunState): ChatRunState {
   const p = s.phase;
   if (p.kind !== "turn" || p.telling === null) return s;
   const head = s.outbox.now[0];
-  const tellable = head?.id === p.telling && !s.editing.now.includes(head.id) && !compactPhase(p.compaction) && !(p.compaction.done && !head.post_compact) && p.tell === "open";
+  const tellable = head?.id === p.telling && !s.editing.now.includes(head.id) && !compactPhase(p.compaction) && p.tell === "open";
   return tellable ? s : { ...s, phase: { ...p, telling: null } };
 }

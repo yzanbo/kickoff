@@ -13,11 +13,11 @@ const chat = (id: number, patch: Partial<Chat> = {}) => makeChat(id, { active_at
 const ctx = { pending: approvalIndex([]), groupsOf: (id: number) => (id === 1 ? [makeGroup(1, { position: 1 }), makeGroup(2, { position: 2 }), makeGroup(3, { position: 3 })] : []) };
 const keys = (list: readonly BucketHead[]) => list.map((b) => b.key);
 
-/** グループ A（1）・B（2）・C（3）と No Group に 1 つずつ（No Group は固定も） */
+/** グループ A（1）・B（2）・C（3）と No Chat Group に 1 つずつ（No Chat Group は固定も） */
 const chats = [chat(1, { group_id: 1 }), chat(2, { group_id: 2 }), chat(3, { group_id: 3 }), chat(4), chat(5, { pinned: true })];
 const byGroup = bucketChats(chats, { ...ctx, ...chatListOptions("group", "recent"), project: 1 });
 
-test("arrangeBuckets: No Group をすべてのグループの並びの中の位置に置く（0 = 先頭・グループの数 = いちばん下）", () => {
+test("arrangeBuckets: No Chat Group をすべてのグループの並びの中の位置に置く（0 = 先頭・グループの数 = いちばん下）", () => {
   const at = (n: number) => keys(arrangeBuckets(byGroup, { at: n, groupIds: [1, 2, 3] }));
   assert.deepEqual(at(0), ["p1/ungrouped", "p1/g1", "p1/g2", "p1/g3"]);
   assert.deepEqual(at(2), ["p1/g1", "p1/g2", "p1/ungrouped", "p1/g3"]);
@@ -25,7 +25,7 @@ test("arrangeBuckets: No Group をすべてのグループの並びの中の位�
 });
 
 test("arrangeBuckets: 位置を渡さない・グループで分けていない・グループがないときは、まとまり分けの並びの配列をそのまま返す", () => {
-  // 写す所（useChatOrder）は位置を渡さないので、No Group はいつもグループのいちばん下
+  // 写す所（useChatOrder）は位置を渡さないので、No Chat Group はいつもグループのいちばん下
   assert.equal(arrangeBuckets(byGroup), byGroup);
   assert.deepEqual(keys(byGroup), ["p1/g1", "p1/g2", "p1/g3", "p1/ungrouped"]);
   const none = bucketChats(chats, { ...ctx, ...chatListOptions("none", "recent"), project: 1 });
@@ -33,10 +33,10 @@ test("arrangeBuckets: 位置を渡さない・グループで分けていない�
   assert.equal(arrangeBuckets(byGroup, { at: 0, groupIds: [] }), byGroup);
 });
 
-test("arrangeBuckets: 絞り込みで前のグループが隠れても No Group は動かない（A・B・C で B のあと、C だけ残ると No Group → C）", () => {
+test("arrangeBuckets: 絞り込みで前のグループが隠れても No Chat Group は動かない（A・B・C で B のあと、C だけ残ると No Chat Group → C）", () => {
   const shown = bucketChats([chats[2], chats[3]], { ...ctx, ...chatListOptions("group", "recent"), project: 1 });
   assert.deepEqual(keys(arrangeBuckets(shown, { at: 2, groupIds: [1, 2, 3] })), ["p1/ungrouped", "p1/g3"]);
-  // A だけ残ると A → No Group
+  // A だけ残ると A → No Chat Group
   const onlyA = bucketChats([chats[0], chats[3]], { ...ctx, ...chatListOptions("group", "recent"), project: 1 });
   assert.deepEqual(keys(arrangeBuckets(onlyA, { at: 2, groupIds: [1, 2, 3] })), ["p1/g1", "p1/ungrouped"]);
 });

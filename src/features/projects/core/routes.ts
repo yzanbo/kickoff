@@ -4,7 +4,6 @@ import { projectContract } from "@shared/projects/contract";
 import type { Project } from "@shared/projects/types";
 import { PROVIDER_IDS } from "@shared/settings/types";
 import { PROJECT_HUES } from "@shared/foundation/hues";
-import { MAX_TAG_LENGTH, MAX_TAGS, normalizeTags } from "@shared/projects/tags";
 import { isIconText, PROJECT_ICON_KINDS } from "@shared/projects/icon";
 import { Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
@@ -15,15 +14,16 @@ import type { ProjectIconStore } from "./db/projectIcons";
 import { checkedIcon, iconInfo, removeProjectIcon, saveProjectIcon, storedIcon } from "./icon";
 import { changeProjectFolder, createProject, importProject, inspectFolder, reorderProjects, startProjectGit, trashProjectById, updateProject, type ProjectsCtx } from "./service";
 
-// 新しいプロジェクト・取り込むプロジェクトのノートのフォルダ（省けば初めてノートを使ったときにプロジェクト名から決める）
-const noteDirFields = {
+// 新しいプロジェクト・取り込むプロジェクトの、入れるグループ（省けば No Project Group）とノートのフォルダ（省けば初めてノートを使ったときにプロジェクト名から決める）
+const newProjectFields = {
+  group_id: z.number().int().nullable().optional(),
   note_folder: z.string().trim().min(1).max(200).optional(),
   note_dir: z.string().trim().min(1).max(1000).refine(isAbsoluteFolder, ABSOLUTE_FOLDER).optional(),
 };
 
 // 新しいプロジェクト（idea は README の「アイデア」に書くだけ）
 const newProjectSchema = z.object({
-  ...noteDirFields,
+  ...newProjectFields,
   name: projectName,
   idea: projectIdea.default(null),
   parent_dir: z.string().trim().min(1),
@@ -33,7 +33,7 @@ const newProjectSchema = z.object({
 });
 
 const importProjectSchema = z.object({
-  ...noteDirFields,
+  ...newProjectFields,
   path: z.string().trim().min(1),
   name: projectName,
   init_git: z.boolean().default(false),
@@ -53,12 +53,8 @@ const projectPatchSchema = z
     provider: z.enum(PROVIDER_IDS),
     // プロジェクトの色（色の一覧から選ぶ）
     hue: z.number().int().refine((h) => (PROJECT_HUES as readonly number[]).includes(h), "色は一覧から選んでください"),
-    // タグ（送った内容で置き換える。前後の空白・重複は除く）
-    tags: z
-      .array(z.string().trim().min(1).max(MAX_TAG_LENGTH))
-      .max(MAX_TAGS * 5)
-      .transform(normalizeTags)
-      .refine((tags) => tags.length <= MAX_TAGS, `タグは ${MAX_TAGS} 個までです`),
+    // 入れるグループ（null は No Project Group）
+    group_id: z.number().int().nullable(),
     // 上に固定する・しまう（アーカイブ）
     pinned: z.boolean(),
     archived: z.boolean(),
@@ -82,6 +78,9 @@ const projectPatchSchema = z
     icon_text: z.string().refine(isIconText, "アイコンの文字は、全角 1 文字か半角 2 文字までです").nullable(),
   })
   .partial();
+
+// 並べ替え（moved はグループを移して落としたプロジェクトと、入れる先）
+const orderBody = idsBody.extend({ moved: z.object({ id: z.number().int(), group_id: z.number().int().nullable() }).optional() });
 
 /** 切り抜きの範囲（元の画像の px。multipart では JSON の文字で届く） */
 const cropField = z
@@ -134,7 +133,7 @@ export function projectRoutes(ctx: ProjectsCtx, icons: ProjectIconStore, project
     },
     "GET /api/projects/:projectId/icon": { run: ({ projectId }) => iconInfo(icons, projectId) },
     "POST /api/projects/:projectId/git/init": { run: ({ projectId }) => startProjectGit(ctx, projectId) },
-    "PUT /api/projects/order": { body: idsBody, run: ({ body }) => reorderProjects(ctx, body.ids) },
+    "PUT /api/projects/order": { body: orderBody, run: ({ body }) => reorderProjects(ctx, body) },
     "DELETE /api/projects/:projectId": { query: trashChoicesQuery, run: ({ projectId, query }) => trashProjectById(ctx, projectId, query) },
   });
 }

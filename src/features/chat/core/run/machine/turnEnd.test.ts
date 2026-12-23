@@ -50,7 +50,7 @@ test("作業の終わり: 圧縮前指示の作業が最後まで終わって圧
   assert.deepEqual(end(ended({ turn: "pre_compact", compaction: { awaiting: true } }), completed).effects.at(-1), compact("manual"));
   assert.deepEqual(end(ended({ compaction: { awaiting: true, afterTurn: true } }), completed).effects.at(-1), compact("manual"));
   // 手で頼んだ前の指示の作業の中で自動の圧縮が済んだ（待つ間が外れた）: もう圧縮しない（S47・6 章 A5）。手で圧縮する実行そのものも続けて圧縮しない
-  assert.deepEqual(end(ended({ turn: "pre_compact", compaction: { done: true }, outbox: later("次") }), completed).effects.at(-1), sendNext("次"));
+  assert.deepEqual(end(ended({ turn: "pre_compact", compaction: {}, outbox: later("次") }), completed).effects.at(-1), sendNext("次"));
   assert.deepEqual(end(ended({ turn: "compact", compaction: { awaiting: true }, outbox: later("次") }), completed).effects.at(-1), sendNext("次"));
   const failed: TurnOutcome = { status: "failed", network: false };
   assert.deepEqual(end(ended({ compaction: { awaiting: true }, outbox: later("次") }), failed).effects, [...head(failed), sendNext("次")]);

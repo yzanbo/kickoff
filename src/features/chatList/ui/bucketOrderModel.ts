@@ -1,6 +1,6 @@
 // まとまりの並び（純粋）: チャットをまとまりに分ける決まり（chatListOptions）と、分けたまとまりを画面に並ぶ順に並べ直す決まり（arrangeBuckets）。
 // サイドバーの描く行（ページの行の表）と、サイドバーの並びを写す所（行の並べ替えで保存する並び・下書きの置き場・タブの列。useChatOrder）は、
-// どちらもこの決まりを、入れるチャット（絞り込むか）と No Group の置き場所だけを替えて使う（No Group の置き方 splitAtUngrouped を呼ぶのはここだけ）
+// どちらもこの決まりを、入れるチャット（絞り込むか）と No Chat Group の置き場所だけを替えて使う（No Chat Group の置き方 splitAtUngrouped を呼ぶのはここだけ）
 import { splitAtUngrouped } from "@/features/groups/ui";
 import { flattenBucketChats, type BucketBy, type BucketHead, type BucketOptions, type ChatBucket } from "./buckets";
 import type { ChatGrouping } from "./chatGrouping";
@@ -21,18 +21,18 @@ export function chatListOptions(grouping: ChatGrouping, order: ChatOrder): { by:
   };
 }
 
-/** No Group の置き場所（サイドバーの描く行だけが渡す。写す所は渡さないので、No Group はいつもグループのいちばん下） */
+/** No Chat Group の置き場所（サイドバーの描く行だけが渡す。写す所は渡さないので、No Chat Group はいつもグループのいちばん下） */
 export interface UngroupedPlace {
   /** グループの並びの中の位置（前にあるグループの数）。保存の値をそのまま渡さず、groups の ungroupedPosition で解いた値（-1 のままだといちばん上になる） */
   at: number;
-  /** プロジェクトのすべてのグループの ID（並び順。絞り込みで出していないグループも。位置をこの並びの中で数えるので、絞り込んでも No Group は動かない） */
+  /** プロジェクトのすべてのグループの ID（並び順。絞り込みで出していないグループも。位置をこの並びの中で数えるので、絞り込んでも No Chat Group は動かない） */
   groupIds: readonly number[];
 }
 
 /**
- * まとまり分けの結果（いちばん外の階層）を、画面に並ぶ順にする: 固定 → No Group より前のグループ → No Group → 後ろのグループ → アーカイブ済み。
- * place を省いたとき・グループで分けていない（No Group のまとまりがない）とき・プロジェクトにグループがないときは、まとまり分けの並びのまま
- * （No Group はグループのいちばん下）で、渡した配列をそのまま返す（描き直しのたびに並びが新しくならないように）
+ * まとまり分けの結果（いちばん外の階層）を、画面に並ぶ順にする: 固定 → No Chat Group より前のグループ → No Chat Group → 後ろのグループ → アーカイブ済み。
+ * place を省いたとき・グループで分けていない（No Chat Group のまとまりがない）とき・プロジェクトにグループがないときは、まとまり分けの並びのまま
+ * （No Chat Group はグループのいちばん下）で、渡した配列をそのまま返す（描き直しのたびに並びが新しくならないように）
  */
 export function arrangeBuckets<B extends BucketHead>(buckets: readonly B[], place?: UngroupedPlace): readonly B[] {
   const ungrouped = buckets.find((b) => b.kind === "ungrouped");

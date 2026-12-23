@@ -14,7 +14,7 @@ export const SIDEBAR_PREFIX = "sidebar~";
 /** 組の一覧（[{ name, state }]）を画面のページで作る式 */
 export const SIDEBAR_COMBOS_JS = `(async () => (await import(${JSON.stringify(rendererModule("src/features/sidebar/ui/testing.ts"))})).sidebarViewCombos())()`;
 
-/** 撮る前に置く下書き（作成先は alpha。No Group・グループ「調べもの」・固定。保存の値は composer の newChatDrafts と同じ形。e2e の並びを比べる本も置く） */
+/** 撮る前に置く下書き（作成先は alpha。No Chat Group・グループ「調べもの」・固定。保存の値は composer の newChatDrafts と同じ形。e2e の並びを比べる本も置く） */
 export const fixtureDrafts = (f) => [
   { key: "new-fixture-1", projectId: f.projects.alpha, text: "一覧の並びを直したい", title: "下書きのチャット" },
   { key: "new-fixture-2", projectId: f.projects.alpha, group: f.groups.research, text: "調べたいこと", title: "グループの下書き" },

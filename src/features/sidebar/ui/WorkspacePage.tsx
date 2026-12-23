@@ -23,10 +23,13 @@ import { useWorkspacePage, type WorkspacePageInput } from "./useWorkspacePage";
  */
 export const WorkspacePage = memo(function WorkspacePage({
   headDrag,
+  groupShown,
   ...input
 }: WorkspacePageInput & {
   /** 縦並びのとき: 見出しのカードをつかんでプロジェクトを並べ替える */
   headDrag?: { onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void };
+  /** スライドのとき: 見出しのカードにグループの名前を出す */
+  groupShown?: boolean;
 }) {
   const { project, groups, hidden, collapsed } = input;
   const page = useWorkspacePage(input);
@@ -69,6 +72,7 @@ export const WorkspacePage = memo(function WorkspacePage({
         onStateFilter={page.filterByState}
         onCreateGroup={page.creating.start}
         headDrag={headDrag}
+        groupShown={groupShown}
       />
       {/* チャット一覧（開閉で高さがなめらかに変わる） */}
       <Collapse open={!collapsed}>
@@ -83,7 +87,7 @@ export const WorkspacePage = memo(function WorkspacePage({
             <InlineName placeholder="グループ名（例: コードレビュー）" onSubmit={page.creating.submit} onCancel={page.creating.cancel} />
           </div>
         )}
-        {/* 要対応 → いちばん上の下書き → 固定 → グループと「No Group」→ アーカイブ済み（最初に描く行の上限は、この順に配る） */}
+        {/* 要対応 → いちばん上の下書き → 固定 → グループと「No Chat Group」→ アーカイブ済み（最初に描く行の上限は、この順に配る） */}
         <RowBudgetScope value={page.rowBudget}>
           <BucketTree
             buckets={list.table.buckets}

@@ -17,8 +17,8 @@
 | PRJ-036 | 見出しの組は幅で 4 通りに縮む（名前＋チップ → 印＋数 → 組の印 → 合計 1 つ）。すべての組は右端 | chatList | M |
 | PRJ-009 | プロジェクトを固定・アーカイブする | projects | T:projectOrder |
 | PRJ-010 | プロジェクトの右クリックメニュー | projects | M |
-| PRJ-011 | タグを付け外し・名前変更・削除する | projects | M |
-| PRJ-012 | タグでプロジェクトを絞り込む | sidebar | T:currentProjectModel,M |
+| PRJ-011 | プロジェクトのグループを作る・名前を変える・入れる・消す（見出しとプロジェクトの右クリック・設定・新しいプロジェクトの欄。同じ名前は作れない。消すときは、そのグループの定型文を使い続けるか消すかを選ぶ） | projects | T:projects/core/groups/routes,groupRemoval,groupDeleteChoice,M |
+| PRJ-012 | プロジェクトのグループで絞り込む（見出しのボタンのメニュー。グループの作成・名前の変更・削除・並べ替えもここから。前のタグの並び順と絞り込みを引き継ぐ） | projects,sidebar | T:groupFilterModel,legacyTags,navSectionsModel,currentProjectModel,M |
 
 ## プロジェクトの設定
 | ID | 機能 | 持ち主 | 確かめ方 |

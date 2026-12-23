@@ -30,13 +30,13 @@ export interface GroupHeadsInput {
   /** 右クリックの「◯ 件を既読にする」 */
   seen: (bucket: Bucket) => ReactNode;
   headMenu: (bucket: Bucket, lead?: ReactNode) => (e: MouseEvent) => void;
-  /** 見出しの下の一覧（No Group の見出しを出さないときは、この見た目で一覧に並べる） */
+  /** 見出しの下の一覧（No Chat Group の見出しを出さないときは、この見た目で一覧に並べる） */
   main: HeadLook;
 }
 
 /**
- * サイドバーの「グループ別」の見出し（自分で作ったグループ = 名前の変更・並べ替え・＋・… / No Group = グループの間への並べ替え・＋）の見た目の表
- * （No Group の見出しを出すかは行の表の view）
+ * サイドバーの「グループ別」の見出し（自分で作ったグループ = 名前の変更・並べ替え・＋・… / No Chat Group = グループの間への並べ替え・＋）の見た目の表
+ * （No Chat Group の見出しを出すかは行の表の view）
  */
 export function groupHeads({ projectId, sections, hueOf, count, closedCounts, seen, headMenu, main }: GroupHeadsInput): Pick<HeadTable, "group" | "ungrouped"> {
   return {

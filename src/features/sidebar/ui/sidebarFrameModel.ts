@@ -37,7 +37,7 @@ export function sidebarFrame(nav: NavLayout, layout: NavView["layout"], pages: F
       // 共通のページだけを縦に置き、覚えた開閉のまま（要対応の出し方によらず開いて見せない）
       return { pageIds: pages.common === null ? [] : [pages.common], layout: "stack", tablePage: null, inbox: null, forceOpenProjects: false };
     case "inbox":
-      return { pageIds: [], layout, tablePage: null, inbox: nav.tagEmpty ? null : "list", forceOpenProjects: false };
+      return { pageIds: [], layout, tablePage: null, inbox: nav.groupEmpty ? null : "list", forceOpenProjects: false };
     case "projects":
       return { pageIds: pages.shown, layout, tablePage: layout === "stack" ? null : pages.table, inbox: nav.topInbox === null ? null : "top", forceOpenProjects: nav.forceOpen };
   }

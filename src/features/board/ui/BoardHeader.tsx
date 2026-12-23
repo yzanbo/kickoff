@@ -18,7 +18,7 @@ interface Props {
   onQuery: (query: string) => void;
   /** 探す・絞り込むのまとまりで、検索欄の後ろに置くもの（アーカイブ・作業場所の表示） */
   filters?: ReactNode;
-  /** 整えるのまとまり（いちばん左）。ボードの形を変えるもの（グループを作成） */
+  /** 整えるのまとまり（いちばん左）。ボードの形を変えるもの（チャットのグループを作成） */
   organize?: ReactNode;
   /** 表示（feed は全プロジェクトのボードだけ。feed を渡したときだけ選択肢に出す） */
   view: BoardView;
@@ -35,7 +35,7 @@ interface Props {
 
 /**
  * ボード（全プロジェクトのカンバン・プロジェクトのカンバン）の見出し。道具を概念ごとにまとめて並べる:
- * 整える（グループを作成。いちばん左） / 表示（ボード・リスト） / 探す・絞り込む（検索・絞り込み・アーカイブの表示）
+ * 整える（チャットのグループを作成。いちばん左） / 表示（ボード・リスト） / 探す・絞り込む（検索・絞り込み・アーカイブの表示）
  */
 export function BoardHeader({ query, onQuery, filters, organize, view, onView, feed = false, viewOptions, columns, sortTools }: Props) {
   // 狭いときは、まずまとまりごと次の行へ折り返し（2 段までは文字のまま）、3 段目が要るときだけボタンの文字を隠してアイコンにする

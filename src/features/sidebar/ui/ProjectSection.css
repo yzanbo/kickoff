@@ -1,0 +1,68 @@
+/* ==== 縦並びの、プロジェクトのグループの見出しと中のプロジェクト（ProjectSection） ==== */
+@layer feature {
+  /* グループの並べ替え（入る位置の線。styles/state.css）: 線はグループの間の隙間に出す */
+
+  .project-group {
+    --drop-offset: -3px;
+    --drop-inset: 6px;
+
+    position: relative;
+    margin-top: 8px;
+  }
+
+  .project-group-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: var(--row-tight);
+    margin: 0 var(--gutter);
+    padding: 0 4px 0 2px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+
+  .project-group-head:hover {
+    background: var(--fill-hover);
+  }
+
+  /* プロジェクトを落とすと入る見出し（入る枠の色は、ほかの落とし先と同じ） */
+
+  .project-group-head[data-drop="into"],
+  .project-group-empty[data-drop="into"] {
+    outline: 1px dashed var(--accent);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .project-group-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    border: none;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .project-group-count {
+    flex: none;
+    font-size: var(--fs-11);
+  }
+
+  .project-group-empty {
+    margin: 2px var(--gutter) 6px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-12);
+  }
+}

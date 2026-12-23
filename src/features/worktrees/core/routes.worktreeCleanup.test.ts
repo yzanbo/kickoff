@@ -261,6 +261,8 @@ test("写し終えたのに覚え書きだけが「写す前」に戻ってい�
   await until(() => ctx.worktreeCleanups.count() === 0);
   resumeTrashCopies(ctx.trashBin, ctx.worktreeCleanups);
   await until(() => (ctx.trashBin.items.get(item.id)?.details as WorktreeTrashDetails).place === null);
+  // 覚え書きを外したあとも、隠しフォルダを片付け終えるまでは「移している途中」で戻せない
+  await until(() => ctx.worktreeCleanups.count() === 0);
   assert.equal((await ctx.api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
   assert.equal(fs.readFileSync(path.join(wt.root, "b.txt"), "utf8"), "b\n");
 });

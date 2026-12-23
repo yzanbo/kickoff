@@ -77,3 +77,18 @@ test("メニューバーの材料: 知らせをまとめてから作り直し、
   assert.equal(got.length, 2);
   assert.deepEqual(got[1].prefs, { counts: ["unread"], order: "project" });
 });
+
+test("メニューバーの材料: プロジェクトはサイドバーと同じく、グループの見出しの順・中は固定したものが先。グループを並べ替えると知らせる", async () => {
+  const { store, project, clock, menubar, api } = withMenubar();
+  const add = (name: string) => store.projects.create({ name, repo_path: `/tmp/kickoff-${name}`, provider: "claude" });
+  const [work, pinned] = [add("work"), add("pinned")];
+  store.projects.update(pinned.id, { pinned: true });
+  const group = (await api("POST /api/project-groups", { body: { name: "仕事", project_id: work.id } })).body;
+  const names = (s: MenubarSnapshot) => s.projects.map((p) => p.name);
+  assert.deepEqual(names(menubar.snapshot()), ["work", "pinned", project.name]);
+  const seen: string[][] = [];
+  menubar.onChange((s) => seen.push(names(s)));
+  await api("PUT /api/project-groups/order", { body: { order: [null, group.id] } });
+  clock.advance(MENUBAR_SETTLE_MS);
+  assert.deepEqual(seen, [["pinned", project.name, "work"]]);
+});

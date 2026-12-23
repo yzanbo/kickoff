@@ -33,7 +33,7 @@ function BucketMark({ bucket }: { bucket: Bucket }) {
   return <GitBranch size={13} className={cx(kind === "worktree" && "status-group-worktree", kind === "missing" && "status-group-gone")} />;
 }
 
-/** まとまり（グループ・No Group・作業場所）のいちばん下の「アーカイブ済み」の落とし先（落とすとアーカイブ。中の行をまとまりへ落とすと戻す） */
+/** まとまり（グループ・No Chat Group・作業場所）のいちばん下の「アーカイブ済み」の落とし先（落とすとアーカイブ。中の行をまとまりへ落とすと戻す） */
 function ArchiveDropFrame({ projectId, groupId, children }: { projectId: number; groupId: number | null | undefined; children: ReactNode }) {
   const drop = useBucketArchiveDrop(projectId, groupId);
   return (

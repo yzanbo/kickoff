@@ -96,7 +96,7 @@ test("bucketChats: グループはサイドバーの並び、もうないグル�
   assert.equal(list[0].kind, "group");
   assert.equal(list[0].label, "G4");
   assert.equal(list[2].kind, "ungrouped");
-  assert.equal(list[2].label, "No Group");
+  assert.equal(list[2].label, "No Chat Group");
 });
 
 test("bucketChats: 下書きは作成先のグループへ（もうないグループはグループなし）。keepEmpty ならチャットのないグループも出す", () => {
@@ -318,17 +318,17 @@ test("flattenBucketChats: 画面に並ぶ順の 1 列にする（固定 → ま�
   assert.deepEqual(flattenBucketChats(flat).map((c) => c.id), [4, 6, 5, 2, 1, 3]);
 });
 
-test("newChatPlaceOf: グループ・No Group・作業場所のまとまりだけ、そこで始める作成先を返す", () => {
+test("newChatPlaceOf: グループ・No Chat Group・作業場所のまとまりだけ、そこで始める作成先を返す", () => {
   const group = makeGroup(7, { project_id: 3 });
   const place = (kind: "main" | "worktree" | "missing", key = "") => ({ key, kind, name: "b", title: "" });
   assert.deepEqual(newChatPlaceOf({ key: "g", kind: "group", label: "G", projectId: 3, group }), { projectId: 3, group: 7 });
-  assert.deepEqual(newChatPlaceOf({ key: "u", kind: "ungrouped", label: "No Group", projectId: 3 }), { projectId: 3 });
+  assert.deepEqual(newChatPlaceOf({ key: "u", kind: "ungrouped", label: "No Chat Group", projectId: 3 }), { projectId: 3 });
   assert.deepEqual(newChatPlaceOf({ key: "m", kind: "worktree", label: "main", projectId: 3, place: place("main") }), { projectId: 3 });
   assert.deepEqual(newChatPlaceOf({ key: "w", kind: "worktree", label: "b", projectId: 3, place: place("worktree", "/wt/b") }), { projectId: 3, worktree: "/wt/b" });
   // フォルダが見つからない・場所の決まらないまとまり・プロジェクトの分からないまとまりでは始めない
   assert.equal(newChatPlaceOf({ key: "x", kind: "worktree", label: "b", projectId: 3, place: place("missing", "/wt/x") }), null);
   assert.equal(newChatPlaceOf({ key: "s", kind: "pinned", label: "固定", projectId: 3 }), null);
-  assert.equal(newChatPlaceOf({ key: "u", kind: "ungrouped", label: "No Group" }), null);
+  assert.equal(newChatPlaceOf({ key: "u", kind: "ungrouped", label: "No Chat Group" }), null);
   // プロジェクトを渡せば、まとまりにプロジェクトがなくてもそれを使う
-  assert.deepEqual(newChatPlaceOf({ key: "u", kind: "ungrouped", label: "No Group" }, 5), { projectId: 5 });
+  assert.deepEqual(newChatPlaceOf({ key: "u", kind: "ungrouped", label: "No Chat Group" }, 5), { projectId: 5 });
 });

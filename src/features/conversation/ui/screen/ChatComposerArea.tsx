@@ -71,8 +71,8 @@ export function ChatComposerArea({
   const sendSnippet = (text: string) => (trust.blocked ? Promise.resolve(appendToDraft(chat.id, text)) : send.sendOther(text, []));
   // 音声モードで読み上げる候補（メインエージェントの文章の返答）。起こした文は定型文の「すぐ送る」と同じ送り方で送る（入力欄の文は残す）
   const replies = voiceReplies.useFor(chat.id);
-  // 入力欄の送る関数: 作業中・止めている送信待ちがあるときは送り方（いま / あとで）で送る。圧縮前指示から圧縮のあとのやり取りが終わるまでも切り替えを出す
-  // （いま = チャット欄に預かり、やり取りが終わってから送る / あとで = 送信待ち）。会話の圧縮中は、右下をふだんの見た目にする（中断のボタンを出さない）
+  // 入力欄の送る関数: 作業中・止めている送信待ちがあるときは送り方（いま / あとで）で送る。圧縮前指示から圧縮が終わるまでも切り替えを出す
+  // （いま = チャット欄に預かり、圧縮が終わったら伝える / あとで = 送信待ち）。会話の圧縮中は、右下をふだんの見た目にする（中断のボタンを出さない）
   const composerSend: ComposerSend = {
     busy,
     stopping: live.stopping,

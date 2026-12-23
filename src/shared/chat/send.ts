@@ -47,7 +47,7 @@ export interface QueueMessageBody extends SendMessageBody {
 
 /**
  * 送った結果の種類（POST /api/chats/:chatId/messages の result）: told = いまのやり取りに足した / queued = 待ちの列に入れた / sent = すぐ送った /
- * held = 圧縮前指示から圧縮のあとのやり取りが終わるまでなので預かった（そのやり取りが終わったら送る。ChatLive の now）
+ * held = 圧縮前指示から圧縮が終わるまでなので預かった（圧縮が終わったら伝える。ChatLive の now）
  */
 export interface TellResult {
   result: "told" | "queued" | "sent" | "held";

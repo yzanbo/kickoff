@@ -66,6 +66,9 @@ CREATE TABLE project_icons (
 /** v19: 概要の列 description を消す（AI への指示は人が AGENTS.md に書く。画面の欄も消した） */
 export const PROJECTS_SCHEMA_V19 = "ALTER TABLE projects DROP COLUMN description;";
 
+/** v50: タグの列 tags を消す（v48 でグループに移した。定型文の範囲の移行 v49 も読むので、そのあとに消す） */
+export const PROJECTS_SCHEMA_V50 = "ALTER TABLE projects DROP COLUMN tags;";
+
 /** projects の表の列（行の型は Project。ゴミ箱に入れたもの = trashed_at がある行は既定で隠す。並びは 1 始まり） */
 export const projectsTable = table(
   "projects",
@@ -75,7 +78,7 @@ export const projectsTable = table(
     repo_path: col.text(),
     provider: col.text<ProviderId>(),
     hue: col.int(),
-    tags: col.json<string[]>(),
+    group_id: col.int().nullable(),
     reference_paths: col.json<ProjectReference[]>(),
     note_folder: col.text().nullable(),
     note_dir: col.text().nullable(),

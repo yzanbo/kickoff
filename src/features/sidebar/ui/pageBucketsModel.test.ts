@@ -33,11 +33,11 @@ const isSubsequence = (sub: readonly number[], seq: readonly number[]) => {
   return i === sub.length;
 };
 
-test("グループ別: No Group は覚えた位置（グループ 1 のあと）に、覚えていなければいちばん下に描く。写す並びはどちらもいちばん下", () => {
+test("グループ別: No Chat Group は覚えた位置（グループ 1 のあと）に、覚えていなければいちばん下に描く。写す並びはどちらもいちばん下", () => {
   const group = view({ grouping: "group", chatOrder: "manual" });
   assert.deepEqual(pageTableOf(group, BASE_ROW_DATA).table.buckets.map((b) => b.key), ["p1/g1", "p1/ungrouped", "p1/g2"]);
   assert.deepEqual(pageTableOf(group, { ...BASE_ROW_DATA, ungrouped: "unset" }).table.buckets.map((b) => b.key), ["p1/g1", "p1/g2", "p1/ungrouped"]);
-  // 写す並び（行の並べ替えで保存する並び・下書きの置き場・タブの列）: グループ 1 → グループ 2 → No Group。まとまりの中は固定 → ほか → アーカイブ済み
+  // 写す並び（行の並べ替えで保存する並び・下書きの置き場・タブの列）: グループ 1 → グループ 2 → No Chat Group。まとまりの中は固定 → ほか → アーカイブ済み
   const copy = copyOrderOf(group, BASE_ROW_DATA);
   assert.deepEqual(copy.ids, [1, 14, 2, 9, 6, 3, 10, 4, 12, 5]);
   assert.deepEqual(
@@ -56,7 +56,7 @@ test("グループ別: No Group は覚えた位置（グループ 1 のあと）
     ],
   );
   // 下書きの置き場は写す並びで決める: タブの列でチャット 5・12・6・1 の順に並ぶとき、下書きより前の 2 つは並べ替えると 1・6 で、
-  // No Group のチャットはないので、No Group の下書きはまとまりのいちばん上（描く並びなら 1・12 になり、12 の後ろに置いてしまう）
+  // No Chat Group のチャットはないので、No Chat Group の下書きはまとまりのいちばん上（描く並びなら 1・12 になり、12 の後ろに置いてしまう）
   const groupless = (id: number) => [4, 12, 5].includes(id);
   assert.equal(draftAnchor({ chatIds: [5, 12, 6, 1], before: 2 }, copy.index, groupless), null);
   assert.equal(draftAnchor({ chatIds: [5, 12, 6, 1], before: 3 }, copy.index, groupless), 12);
@@ -68,9 +68,9 @@ test("まとめない × 状態順: 写す並びは固定 → 状態の順 → �
   assert.deepEqual([copy.scope.get(4), copy.scope.get(6), copy.scope.get(3), copy.scope.get(9)], ["p1/pinned", "p1/status:needs_input", "p1/status:failed", "p1/archived"]);
 });
 
-test("絞り込みで No Group より前のグループが隠れても、No Group はすべてのグループの並びの中の位置に描く（A・B・C で B のあとに置き、C だけ残ると No Group → C）", () => {
+test("絞り込みで No Chat Group より前のグループが隠れても、No Chat Group はすべてのグループの並びの中の位置に描く（A・B・C で B のあとに置き、C だけ残ると No Chat Group → C）", () => {
   const groups = [makeGroup(1, { name: "A" }), makeGroup(2, { name: "B" }), makeGroup(3, { name: "C" })];
-  const chats: Chat[] = [makeChat(1, { group_id: 1 }), makeChat(2, { group_id: 2 }), makeChat(3, { group_id: 3, title: "残る" }), makeChat(4, { title: "残る No Group" })];
+  const chats: Chat[] = [makeChat(1, { group_id: 1 }), makeChat(2, { group_id: 2 }), makeChat(3, { group_id: 3, title: "残る" }), makeChat(4, { title: "残る No Chat Group" })];
   const keysFor = (keyword: string) => {
     const shown = pageChats(chats, [], { matches: (c) => c.title.includes(keyword), stateOf: () => "read", waitingOnly: false, stateFilter: null, showArchived: false });
     const filtering = keyword !== "";
@@ -98,11 +98,11 @@ test("絞り込みで No Group より前のグループが隠れても、No Grou
 
 // ── 不変条件: 並びに効く見え方のすべての組 × データの軸を 1 つずつ変えたもの ──
 
-test("不変条件 I5・I6: 写す並びは描く行と同じ分け方で、絞り込みと No Group の位置は描く行だけに効く", () => {
+test("不変条件 I5・I6: 写す並びは描く行と同じ分け方で、絞り込みと No Chat Group の位置は描く行だけに効く", () => {
   for (const combo of sidebarOrderCombos()) {
     for (const data of ROW_DATA_VARIANTS) {
       const name = `${combo.name} / ${JSON.stringify(data)}`;
-      // 写す並びは絞り込まず No Group の位置も受けないので、比べるのは描く行のうち写す並びにあるチャット（親の外に並べた子は除く）
+      // 写す並びは絞り込まず No Chat Group の位置も受けないので、比べるのは描く行のうち写す並びにあるチャット（親の外に並べた子は除く）
       const copy = copyOrderOf(combo.state, data);
       const inCopy = new Set(copy.ids);
       const drawnOf = (d: RowData) => {
@@ -111,11 +111,11 @@ test("不変条件 I5・I6: 写す並びは描く行と同じ分け方で、絞�
       };
       const drawn = drawnOf(data);
       const ids = drawn.rows.map((r) => r.id);
-      // No Group がいちばん下で絞り込んでいなければ、写す並びは描く行と同じ（タブの列の「サイドバーと同じ並び」）
+      // No Chat Group がいちばん下で絞り込んでいなければ、写す並びは描く行と同じ（タブの列の「サイドバーと同じ並び」）
       if (data.ungrouped === "unset" && !drawn.filtering) assert.deepEqual(ids, copy.ids, `I6 ${name}`);
       // I5 絞り込みは行を減らすだけで、並びを変えない
       if (data.filter !== "none") assert.ok(isSubsequence(ids, drawnOf({ ...data, filter: "none" }).rows.map((r) => r.id)), `I5 ${name}`);
-      // I6 No Group の位置を替えると、No Group のまとまりの行だけがまとめて動く
+      // I6 No Chat Group の位置を替えると、No Chat Group のまとまりの行だけがまとめて動く
       if (data.ungrouped === "between") {
         const unset = drawnOf({ ...data, ungrouped: "unset" }).rows;
         const part = (rows: readonly { id: number; top: string }[], groupless: boolean) => rows.filter((r) => r.top.endsWith("/ungrouped") === groupless).map((r) => r.id);

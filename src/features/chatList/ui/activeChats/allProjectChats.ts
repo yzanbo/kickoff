@@ -19,7 +19,7 @@ export function useAllProjects(): Project[] {
   return useMemo(() => (showArchived ? [...visible, ...archived] : visible), [visible, archived, showArchived]);
 }
 
-/** ⌘⇧A の一覧の「すべて」と同じプロジェクトのチャット（子チャットも。しまったプロジェクトは一覧の切り替えで出しているときだけ、タグで絞り込んでいれば合うものだけ） */
+/** ⌘⇧A の一覧の「すべて」と同じプロジェクトのチャット（子チャットも。しまったプロジェクトは一覧の切り替えで出しているときだけ、グループで絞り込んでいれば合うものだけ） */
 export function useAllProjectChats(): Chat[] {
   const chats = useChatsWithChildren();
   const projects = useAllProjects();

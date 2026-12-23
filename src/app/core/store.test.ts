@@ -276,7 +276,7 @@ test("スキーマの守り: 同じフォルダの重複登録・ほかのプロ
   // プロジェクトを移すときはグループも外すので通る
   store.chats.write(chat.id, { project_id: other.id, group_id: null });
   assert.equal(store.chats.get(chat.id)?.project_id, other.id);
-  assert.throws(() => store.db.exec(`UPDATE projects SET tags = '{}' WHERE id = ${project.id}`), /CHECK constraint failed/);
+  assert.throws(() => store.db.exec(`UPDATE projects SET reference_paths = '{}' WHERE id = ${project.id}`), /CHECK constraint failed/);
   assert.throws(() => store.db.exec(`UPDATE chats SET worktree_path = '' WHERE id = ${chat.id}`), /CHECK constraint failed/);
 });
 

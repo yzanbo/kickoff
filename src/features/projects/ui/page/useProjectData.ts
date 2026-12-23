@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Project } from "@shared/projects/types";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useProjectChatsLoad, useProjectGroupsLoad } from "@/features/projects/ui/projectChats";
+import { useProjectGroups } from "@/features/projects/ui/groups/store";
 
 /** プロジェクト画面に出すもの（中のチャット・グループは、画面の中身がそれぞれの店から読む） */
 export interface ProjectData {
@@ -15,6 +16,8 @@ export interface ProjectData {
  */
 export function useProjectData(id: number) {
   const { projectsById, error: projectsError } = useProjects();
+  // プロジェクトのグループは、読めなくても画面は出せる（サイドバーに見出しが出ないだけ）ので、待たずにエラーだけを出す
+  const { error: projectGroupsError } = useProjectGroups();
   const project = projectsById.get(id);
   const chats = useProjectChatsLoad(id);
   const groups = useProjectGroupsLoad(id);
@@ -27,6 +30,6 @@ export function useProjectData(id: number) {
   }, [current]);
   return {
     data: current ?? last,
-    error: projectsError ?? chats.error ?? groups.error,
+    error: projectsError ?? projectGroupsError ?? chats.error ?? groups.error,
   };
 }

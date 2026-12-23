@@ -1,6 +1,7 @@
 // プロジェクトの機能のコアの入口（ほかの機能はここだけを読む）
 import { firstAnswer } from "@shared/foundation/firstAnswer";
 import type { Occupied } from "@shared/foundation/workplaceHold";
+import type { ProjectGroupLayout } from "@shared/projects/groups";
 import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import { idParam, type Param } from "@/foundation/core/http/implement";
@@ -10,12 +11,16 @@ import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { PaletteApi } from "@/features/palette/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { trashAiItems } from "./paletteItems";
+import { projectGroupRoutes } from "./groups/routes";
+import type { GroupRemovalStep } from "./groups/service";
+import { createProjectGroupStore } from "./groups/store";
 import { projectRoutes } from "./routes";
-import { changeOwnedProjectFolder, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
+import { changeOwnedProjectFolder, moveProjectToGroup, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
 import { createProjectStore, type ProjectStore } from "./db/projects";
 import { createProjectIconStore } from "./db/projectIcons";
 
 export type { ProjectStore } from "./db/projects";
+export type { GroupRemovalStep } from "./groups/service";
 export { hasGitWorkplace } from "./gitWorkplace";
 export { compactPrompt } from "./schemas";
 
@@ -31,6 +36,8 @@ export interface ProjectsDeps {
 export interface ProjectsApi {
   /** プロジェクトの店（上の機能が読む） */
   store: ProjectStore;
+  /** プロジェクトのグループ（一覧と No Project Group の位置。並べる関数 sidebarOrder に渡す） */
+  groups: { layout(): ProjectGroupLayout };
   /** そのプロジェクト（なければ 404「プロジェクトが見つかりません」） */
   require(id: number): Project;
   /** ルートの :projectId の引き当て（なければ 404。ルートの全体を登録された包み k.workplace.projectScopes の中で流す） */
@@ -51,6 +58,8 @@ export interface ProjectsApi {
   onTrashed(fn: ProjectHooks["trashed"]): void;
   /** ゴミ箱に入れる確かめで聞いてよい選択を足す（notes が登録。選んだ値はゴミ箱の行に持ち、本当に消すときに登録した機能が読む） */
   addTrashChoice(choice: ProjectTrashChoice): void;
+  /** プロジェクトのグループを消す前にする処理を足す（snippets が登録: 定型文の範囲の付け替え） */
+  addGroupRemoval<T>(step: GroupRemovalStep<T>): void;
 }
 
 /** プロジェクト（AI の kickoff-trash で入れたものは、元の場所を含む本体のフォルダのプロジェクトのゴミ箱に出す） */
@@ -65,6 +74,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];
   const trashed: ProjectHooks["trashed"][] = [];
   const trashChoices: ProjectTrashChoice[] = [];
+  const removals: GroupRemovalStep<unknown>[] = [];
   const hooks: ProjectHooks = {
     occupiedBy: (projectId) => firstAnswer(occupiedChecks, (check) => check(projectId)),
     folderLock: (projectId) => firstAnswer(folderLocks, (check) => check(projectId)),
@@ -80,11 +90,13 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
     trashChoices,
   };
   const param: Param<Project> = { ...idParam((id) => store.get(id), "プロジェクトが見つかりません"), around: (project, run) => k.workplace.projectScopes.run(project, run) };
-  const ctx: ProjectsCtx = { db: k.db, settings: k.settings, projects: store, trashBin: deps.trash, hooks, noteFolderName: deps.noteFolderName };
+  const groups = createProjectGroupStore(k.db);
+  const ctx: ProjectsCtx = { db: k.db, bus: k.bus, groups, settings: k.settings, projects: store, trashBin: deps.trash, hooks, noteFolderName: deps.noteFolderName };
   return {
     name: "projects",
     api: {
       store,
+      groups: { layout: groups.layout },
       require: (id) => requireProject({ projects: store }, id),
       param,
       addOccupiedCheck: (check) => void occupiedChecks.push(check),
@@ -95,7 +107,11 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       afterRepoMove: (fn) => void repoMoved.push(fn),
       onTrashed: (fn) => void trashed.push(fn),
       addTrashChoice: (choice) => void trashChoices.push(choice),
+      addGroupRemoval: (step) => void removals.push(step),
     },
-    routes: [projectRoutes(ctx, createProjectIconStore(k.db), param)],
+    routes: [
+      projectRoutes(ctx, createProjectIconStore(k.db), param),
+      projectGroupRoutes({ db: k.db, bus: k.bus, groups, projects: store, removals, moveProject: (projectId, groupId) => moveProjectToGroup(ctx, projectId, groupId) }),
+    ],
   };
 }

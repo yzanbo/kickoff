@@ -7,7 +7,7 @@ import { useGroups } from "@/features/groups/ui";
 type Lane = ChatBucket<PlacedDraft>;
 
 /**
- * プロジェクトのボードのレーン: グループ（列は状態）で、カードを別のグループのレーンへドラッグして落とすと、そのグループへ移す（「No Group」のレーンならグループから外す）。
+ * プロジェクトのボードのレーン: グループ（列は状態）で、カードを別のグループのレーンへドラッグして落とすと、そのグループへ移す（「No Chat Group」のレーンならグループから外す）。
  * ドロップの決まりはグループの列と同じ useGroupDropTargets（ほかのプロジェクトのチャットは受けない）。
  * enabled でなければ何も付けない。laneProps は BoardLanes のレーンの要素に付ける（重ねている間は .drop-target）
  */
@@ -18,7 +18,7 @@ export function useGroupLaneDrop(projectId: number | undefined, enabled: boolean
     run: (task, failed) => void task().catch(reportFailure(failed)),
   });
   if (!enabled || projectId === undefined) return {};
-  /** レーンのグループ（グループのレーンはそのグループ、「No Group」のレーンは null。ほかのレーンは落とし先にしない） */
+  /** レーンのグループ（グループのレーンはそのグループ、「No Chat Group」のレーンは null。ほかのレーンは落とし先にしない） */
   const groupOf = (lane: Lane): number | null | undefined => (lane.kind === "group" ? lane.group?.id : lane.kind === "ungrouped" ? null : undefined);
   return {
     laneProps: (lane) => {

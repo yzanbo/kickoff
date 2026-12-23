@@ -118,7 +118,7 @@ export function callbacksFor(
     // 図のツールの中身は長いので、書き終えるまで画面に「図を描いています…」を出す（どれかを書いている間）
     toolInputStreaming: drawingTracker((drawingVisual) => runtime.setDisplay({ drawingVisual })),
     // 圧縮を始めた時刻は、終わるまで変えない（続けて始まったと知らされても、最初の時刻のまま。Claude Code は待っている間も 30 秒ごとに知らせ直す）
-    // 圧縮が始まったら、この作業が終わるまで「いま」を預かる（圧縮後指示のやり取りに混ぜない。作業の終わりで外れる）
+    // 圧縮の間は「いま」を預かり、終わったら伝える（AI は要約の記録 compact を先に出すので、圧縮後指示のあとになる）
     compacting: (active) => runtime.dispatch({ type: "compacting", active, at: (clock ?? systemClock).iso(), trigger: compactTrigger }),
     // 圧縮の直後のコンテキストの大きさは、作業の終わりを待たずにチャットへ書く（入力欄のメーターがすぐ縮む。作業の終わりには最後の応答の大きさで書き直す）
     context: (tokens) => {

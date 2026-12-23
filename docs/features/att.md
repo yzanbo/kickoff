@@ -16,5 +16,5 @@
 | ATT-009 | 渡し先を選ぶ | attachments | M |
 | ATT-010 | 定型文の列から定型文を入れる・すぐ送る | snippets | M |
 | ATT-011 | 一覧から探して使う（取りやめ: 定型文の列と管理のダイアログ） | snippets | M |
-| ATT-012 | 足す・直す・並べ替える・範囲を選ぶ | snippets | T:snippetScopes |
+| ATT-012 | 足す・直す・並べ替える・範囲を選ぶ（すべて・プロジェクトのグループ・プロジェクト。書きかけの間にグループが消えても、保存してある範囲を狭めない） | snippets | T:snippetScopes,snippetDraft,M |
 | ATT-013 | 定型文の列のピルをドラッグで並べ替える | snippets | M |
