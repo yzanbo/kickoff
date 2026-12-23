@@ -101,10 +101,16 @@ export function isPrFrom(head: PrHead, pr: { head_owner: string; is_cross: boole
   return head.fork === null ? !pr.is_cross : pr.is_cross && sameText(head.fork, pr.head_owner);
 }
 
-/** プロジェクトの連携先の remote の名前（GitHub の remote がなければ null） */
+/**
+ * プロジェクトの連携先の remote の名前（なければ null）。origin か upstream が GitHub でないときに、ほかの GitHub の remote を最後の手段で選んだだけなら null にする
+ * （ほかの人の fork や写しのことがあり、その古いブランチをマージ先として比べると、マージ済みかを取り違える）
+ */
 export async function linkedRemoteName(repo: string, chosen: string | null): Promise<string | null> {
-  const { remotes, ghDefault } = await readGitHubRemotes(repo);
-  return pickGitHubRemote(remotes, ghDefault, chosen)?.name ?? null;
+  const [{ remotes, ghDefault }, all] = await Promise.all([readGitHubRemotes(repo), listRemotes(repo)]);
+  const name = pickGitHubRemote(remotes, ghDefault, chosen)?.name ?? null;
+  const usual = ["origin", "upstream"];
+  if (name === null || name === chosen || name === ghDefault || usual.includes(name)) return name;
+  return all.some((r) => usual.includes(r)) ? null : name;
 }
 
 /** プロジェクトの連携先（git の remote を読んで決める） */

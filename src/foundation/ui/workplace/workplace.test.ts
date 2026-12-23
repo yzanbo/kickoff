@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeWorktree } from "@shared/foundation/testing/data";
-import { compareWorkplaces, countBusyAt, goneWorktreeNotice, isGoneWorktree, isStillGone, sameWorkplace, workplaceKey, workplaceOf, workplacePath } from "./workplace";
+import { compareWorkplaces, countBusyAt, checkWorktree, goneWorktreeNotice, isGoneWorktree, sameWorkplace, workplaceKey, workplaceOf, workplacePath } from "./workplace";
 
 const list = [makeWorktree("/repo", { branch: "main", main: true }), makeWorktree("/repo-worktrees/feat-a", { branch: "feat/a" }), makeWorktree("/repo-worktrees/gone", { branch: "feat/gone", prunable: true })];
 
@@ -104,12 +104,12 @@ test("見ている作業場所: 本体（null）と、一覧を読み込む前�
   assert.equal(isGoneWorktree(undefined, "/repo-worktrees/removed"), false);
 });
 
-test("見ている作業場所: 手元の一覧になくても、取り直した一覧にあれば「もうない」としない。取り直せなければ手元の一覧のとおりにする", async () => {
+test("見ている作業場所: 手元の一覧になくても、取り直した一覧にあれば「もうない」としない。取り直せなければ「確かめられない」", async () => {
   const made = "/repo-worktrees/just-made";
   assert.equal(isGoneWorktree(list, made), true);
-  assert.equal(await isStillGone(() => Promise.resolve([...list, makeWorktree(made)]), made), false);
-  assert.equal(await isStillGone(() => Promise.resolve(list), "/repo-worktrees/removed"), true);
-  assert.equal(await isStillGone(() => Promise.reject(new Error("つながらない")), "/repo-worktrees/removed"), true);
+  assert.equal(await checkWorktree(() => Promise.resolve([...list, makeWorktree(made)]), made), "listed");
+  assert.equal(await checkWorktree(() => Promise.resolve(list), "/repo-worktrees/removed"), "gone");
+  assert.equal(await checkWorktree(() => Promise.reject(new Error("つながらない")), "/repo-worktrees/removed"), "unknown");
 });
 
 test("作業場所: ブランチにプロジェクトのフォルダがないワークツリーはフォルダなしで、理由を説明に出す", () => {

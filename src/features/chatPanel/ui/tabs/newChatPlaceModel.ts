@@ -1,8 +1,7 @@
 // 新しいチャットの作業場所の計算（下書きに残す形・画面で選ぶ形・チャットを作る API に渡す形の行き来）
 import type { NewChatDraft } from "@/features/composer/ui";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { baseName } from "@/foundation/ui/lib/format";
-import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
+import { unlistedWorktreeName, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 
 /** 下書きに残した作業場所（どちらもなければ本体） */
@@ -25,10 +24,10 @@ export function startPlaceOf(place: WorkplaceChoice) {
 
 /**
  * チップに出す作業場所の種類と名前。選んだワークツリーが手元の一覧にない間（作ったばかりで取り直す前・なくなったかを確かめている間）も、
- * 送る先はそのワークツリーなので「本体」と出さず、フォルダの名前で出す
+ * 送る先はそのワークツリーなので「本体」と出さず、フォルダの名前で出す（list = 手元の一覧。本体の中の位置を知るのに使う）
  */
-export function placeChipOf(place: WorkplaceChoice, listed: Pick<GitWorktree, "main" | "branch" | "root"> | undefined): { kind: "main" | "worktree" | "new"; name: string } {
+export function placeChipOf(place: WorkplaceChoice, listed: Pick<GitWorktree, "main" | "branch" | "root"> | undefined, list: readonly GitWorktree[]): { kind: "main" | "worktree" | "new"; name: string } {
   if (place.kind === "new") return { kind: "new", name: place.branch };
-  const unlisted = place.kind === "existing" ? baseName(place.path) : "";
+  const unlisted = place.kind === "existing" ? unlistedWorktreeName(list, place.path) : "";
   return { kind: place.kind === "main" || listed?.main ? "main" : "worktree", name: listed ? worktreeLabel(listed) : unlisted };
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
+import { makeWorktree } from "@shared/foundation/testing/data";
 import { draftPlaceOf, placeChipOf, placeOfDraft, startPlaceOf } from "./newChatPlaceModel";
 
 const base: WorktreeBase = { kind: "branch", ref: "refs/heads/base" };
@@ -20,9 +21,13 @@ test("送るときに、新しいワークツリーの名前と元を渡す。�
 });
 
 test("選んだワークツリーが手元の一覧にない間も、チップは本体と出さずワークツリーと出す", () => {
-  assert.deepEqual(placeChipOf({ kind: "existing", path: "/repo-worktrees/feat-x" }, undefined), { kind: "worktree", name: "feat-x" });
-  assert.deepEqual(placeChipOf({ kind: "existing", path: "/wt" }, { main: false, branch: "feat/x", root: "/wt" }), { kind: "worktree", name: "feat/x" });
-  assert.deepEqual(placeChipOf({ kind: "main" }, { main: true, branch: "main", root: "/repo" }), { kind: "main", name: "main" });
-  assert.deepEqual(placeChipOf({ kind: "main" }, undefined), { kind: "main", name: "" });
-  assert.deepEqual(placeChipOf({ kind: "new", branch: "feat/y", base }, undefined), { kind: "new", name: "feat/y" });
+  const list = [makeWorktree("/repo", { main: true })];
+  assert.deepEqual(placeChipOf({ kind: "existing", path: "/repo-worktrees/feat-x" }, undefined, list), { kind: "worktree", name: "feat-x" });
+  // プロジェクトのフォルダがリポジトリの中（web）でも、中のフォルダの名前にしない
+  const inner = [makeWorktree("/repo/web", { root: "/repo", main: true })];
+  assert.deepEqual(placeChipOf({ kind: "existing", path: "/repo-worktrees/feat-x/web" }, undefined, inner), { kind: "worktree", name: "feat-x" });
+  assert.deepEqual(placeChipOf({ kind: "existing", path: "/wt" }, { main: false, branch: "feat/x", root: "/wt" }, list), { kind: "worktree", name: "feat/x" });
+  assert.deepEqual(placeChipOf({ kind: "main" }, { main: true, branch: "main", root: "/repo" }, list), { kind: "main", name: "main" });
+  assert.deepEqual(placeChipOf({ kind: "main" }, undefined, list), { kind: "main", name: "" });
+  assert.deepEqual(placeChipOf({ kind: "new", branch: "feat/y", base }, undefined, list), { kind: "new", name: "feat/y" });
 });

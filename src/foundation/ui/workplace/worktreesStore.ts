@@ -7,7 +7,7 @@ import type { WorktreeBase, WorktreeBaseChoices } from "@shared/foundation/workt
 import { definePoint } from "@/foundation/ui/points";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
-import { isGoneWorktree, isStillGone } from "./workplace";
+import { checkWorktree, isGoneWorktree } from "./workplace";
 
 /** ワークツリーを読む・作る API（ルートの持ち主の worktrees が 1 つだけ登録する。土台と worktrees より下の機能はこれを通す） */
 export interface WorktreeSource {
@@ -41,10 +41,10 @@ export const worktreesStore = createKeyedStore<number, GitWorktree[]>({
   dropOn: { project_deleted: (e) => e.id },
 });
 
-/** 作業場所 worktree（null = 本体）。もうないワークツリーなら null。手元の一覧にないだけでは決めず、取り直して確かめる（作ったばかりのものは、取り直すまで一覧にない） */
+/** 作業場所 worktree（null = 本体）。もうないワークツリーなら null。手元の一覧にないだけでは決めず、取り直して確かめる（作ったばかりのものは、取り直すまで一覧にない）。取り直せなければ、選んだまま返す */
 export async function aliveWorktree(projectId: number, worktree: string | null): Promise<string | null> {
   if (worktree === null || !isGoneWorktree(worktreesStore.get(projectId).data, worktree)) return worktree;
-  return (await isStillGone(() => worktreesStore.reload(projectId), worktree)) ? null : worktree;
+  return (await checkWorktree(() => worktreesStore.reload(projectId), worktree)) === "gone" ? null : worktree;
 }
 
 /** そのプロジェクトのワークツリーの一覧（読み込み中・読めなかったときは undefined） */
