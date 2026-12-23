@@ -9,7 +9,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import { storage } from "./storage";
 
 /** 並び（と、動かしたプロジェクトの所属）を手動の並びとして保存し、できたら並び順を「手動」にする（失敗は知らせる。投げない） */
-export const saveProjectOrder = (body: ProjectOrderBody): Promise<void> =>
+export const saveProjectOrder = (body: Required<ProjectOrderBody>): Promise<void> =>
   writeSettingAfter(storage.settings.listOrder, "manual", () => projectsApi.reorderProjects(body)).catch(reportFailure("プロジェクトを並べ替えられませんでした"));
 
 /**

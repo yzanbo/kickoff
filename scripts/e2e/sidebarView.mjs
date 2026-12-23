@@ -90,6 +90,17 @@ export const ANSWER_HELPER = `
   };
 `;
 
+/** 画面の中で使う、右クリックのメニューの補助（menuItem(el, text) は el を右クリックし、名前に text を含む項目が出るまで待って、その項目を返す） */
+export const MENU_HELPER = `
+  const menuItem = async (el, text) => {
+    const { left, top } = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: left + 10, clientY: top + 10 }));
+    const find = () => [...document.querySelectorAll("[role=menuitem]")].find((m) => m.textContent.includes(text));
+    ${until("find()", "右クリックのメニューに、押す項目が出る")}
+    return find();
+  };
+`;
+
 /** 画面の中で、条件が真になるまで待つ文（longList.mjs の until。5 秒で投げる） */
 export { until };
 

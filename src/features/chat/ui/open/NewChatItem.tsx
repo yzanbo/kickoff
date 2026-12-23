@@ -42,6 +42,12 @@ export function NewChatPlaceBadges({ place }: { place: ReturnType<typeof useNewC
   );
 }
 
+/** place のグループ・作業場所で新しいチャットを始める: 開き方 onNewChat があれば place を渡して任せ、なければ open でそのプロジェクトのチャットのパネルに開く */
+export function startChatAt(place: NewChatPlace, open: ReturnType<typeof useOpen>, onNewChat?: (place: NewChatPlace) => void): void {
+  if (onNewChat) onNewChat(place);
+  else open({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree });
+}
+
 /**
  * 右クリックのメニューの「新しいチャット」（チャット・下書き・パネルのタブの右クリック、グループ・No Chat Group・作業場所の見出しとタブのまとまりのチップの右クリックで共通。いちばん上に置く）。
  * どのグループ・作業場所で始めるかが分かるよう、項目の右にグループのバッジと作業場所のバッジを添える。
@@ -63,9 +69,8 @@ export function NewChatItem({
 }) {
   const info = useNewChatPlace(place, branch);
   const open = useOpen();
-  const start = () => (onNewChat ? onNewChat(place) : void open({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree }));
   return (
-    <MenuItem title={`${sameAs}グループ「${info.groupName}」・作業場所「${info.whereText}」で、新しいチャットを始める`} command="chat.new" onSelect={start}>
+    <MenuItem title={`${sameAs}グループ「${info.groupName}」・作業場所「${info.whereText}」で、新しいチャットを始める`} command="chat.new" onSelect={() => startChatAt(place, open, onNewChat)}>
       <SquarePen size={14} /> 新しいチャット
       <NewChatPlaceBadges place={info} />
     </MenuItem>

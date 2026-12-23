@@ -39,13 +39,32 @@ test("parseSidebarViewState: 合う形だけ読み、知らない値があれば
   assert.equal(parseSidebarViewState(null), undefined);
 });
 
-test("parseSidebarViewState: 足りない項目は、その設定の初めの値で埋める（ほかの項目は保存した値のまま）", () => {
+/**
+ * 項目がないビュー（その項目を足す前に保存したもの）の読み方。項目を足すと、ここに書くまで型の検査で落ちる。
+ * initial = 設定の初めの値で埋める（項目と一緒に作った設定。足す前の見え方が初めの値のもの）/
+ * absent = ないまま読む（前からある設定を、あとから項目にしたとき。埋めると、いま選んでいる値が、前からあるビューを当てるたびに初めの値へ戻る）
+ */
+const WHEN_MISSING: Record<ViewKey, "initial" | "absent"> = {
+  layout: "initial",
+  projectOrder: "initial",
+  projectCompact: "initial",
+  showArchivedProjects: "initial",
+  grouping: "initial",
+  chatOrder: "initial",
+  chatCompact: "initial",
+  showArchivedChats: "initial",
+  waitingOn: "initial",
+  waitingScope: "initial",
+  waitingOrder: "initial",
+};
+
+test("parseSidebarViewState: 足りない項目は、項目ごとの決まり（WHEN_MISSING）で読む（ほかの項目は保存した値のまま）", () => {
   const initial = Object.fromEntries(VIEW_KEYS.map((k) => [k, VIEW_SETTINGS[k].initial])) as SidebarViewState;
   // どの項目も、設定の初めの値と違う見え方
   const saved = Object.fromEntries(VIEW_KEYS.map((k) => [k, viewField(k).choices.find((v) => v !== initial[k])])) as SidebarViewState;
   for (const key of VIEW_KEYS) {
     const { [key]: _, ...missing } = saved;
-    assert.deepEqual(parseSidebarViewState(missing), { ...saved, [key]: initial[key] }, key);
+    assert.deepEqual(parseSidebarViewState(missing), WHEN_MISSING[key] === "absent" ? missing : { ...missing, [key]: initial[key] }, key);
   }
 });
 
@@ -94,6 +113,11 @@ test("初めのビュー: 標準・コンパクト・要対応の順で、どれ
 
 test("保存したビューのキーは変えない（変えると、前の値は起動したときに消える。宣言の名前や持ち主を変えるなら、storedAs で前のキーを残す）", () => {
   assert.equal(storage.settings.savedViews.key, "kickoff:sidebar:saved-views");
+});
+
+test("保存したビューは消えない所に置く（ids を付けると DB を作り直したとき、session にするとアプリを閉じたときに消える）", () => {
+  const { ids, area } = storage.settings.savedViews;
+  assert.deepEqual({ ids, area }, { ids: false, area: "local" });
 });
 
 /**

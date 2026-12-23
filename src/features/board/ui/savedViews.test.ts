@@ -12,8 +12,6 @@ const view = (id: string, state: Partial<BoardViewState> = {}): SavedView => ({ 
 
 test("parseViewState: 合う形だけ読み、合わない項目があれば読まない（そのビューは画面に出さず、保存には残す）", () => {
   assert.deepEqual(parseViewState(base), base);
-  const { columns: _, ...noColumns } = base;
-  assert.equal(parseViewState(noColumns), undefined);
   assert.equal(parseViewState({ ...base, view: "gallery" }), undefined);
   assert.equal(parseViewState({ ...base, sort: { key: "x", dir: "asc" } }), undefined);
   assert.deepEqual(
@@ -42,7 +40,6 @@ test("activeView: いまの見え方に合う、いちばん前のビュー", ()
 test("parseViewState: 表示項目（cardHidden）は知っている項目だけ読み、配列でなければそのビューを読まない", () => {
   assert.deepEqual(parseViewState({ ...base, cardHidden: ["model", "gone", 3, "cost"] })?.cardHidden, ["model", "cost"]);
   assert.equal(parseViewState({ ...base, cardHidden: "model" }), undefined);
-  assert.equal("cardHidden" in (parseViewState(base) ?? {}), false);
 });
 
 test("sameViewState: 表示項目は順によらず比べ、持たないビュー（初めからあるビュー）は比べない", () => {
@@ -86,6 +83,10 @@ test("全プロジェクトのボードの初めのビュー: プロジェクト
 test("保存したビューのキーは変えない（変えると、前の値は起動したときに消える。宣言の名前や持ち主を変えるなら、storedAs で前のキーを残す）", () => {
   assert.equal(storage.settings.viewsAll.key, "kickoff:board:views-all");
   assert.equal(storage.settings.viewsProject.key, "kickoff:board:views-project");
+});
+
+test("保存したビューは消えない所に置く（ids を付けると DB を作り直したとき、session にするとアプリを閉じたときに消える）", () => {
+  for (const { key, ids, area } of [storage.settings.viewsAll, storage.settings.viewsProject]) assert.deepEqual({ ids, area }, { ids: false, area: "local" }, key);
 });
 
 /**
@@ -152,6 +153,28 @@ test("見え方の項目は、どれも読み方（読むと元に戻る）と�
   const [a, b] = SAMPLES;
   for (const state of SAMPLES) assert.deepEqual(parseViewState(JSON.parse(JSON.stringify(state))), state);
   for (const key of Object.keys(a) as (keyof BoardLayoutState)[]) assert.equal(sameViewState(a, { ...a, [key]: b[key] }), false, key);
+});
+
+/**
+ * 項目がないビュー（その項目を足す前に保存したもの）の読み方。項目を足すと、ここに書くまで型の検査で落ちる。
+ * required = 読まない（初めからある項目。ないなら壊れた値）/ filled = DEFAULT_BOARD_VIEW と同じ値で埋める（あとから足した項目）/
+ * absent = ないまま読む（前からある設定を、あとから項目にしたとき。埋めると、いま選んでいる値が、前からあるビューを当てるたびに初めの値へ戻る）
+ */
+const WHEN_MISSING: Record<keyof BoardLayoutState, "required" | "filled" | "absent"> = {
+  view: "required",
+  lanes: "required",
+  columns: "required",
+  sort: "required",
+  archive: "required",
+  cardHidden: "absent",
+};
+
+test("parseViewState: 足りない項目は、項目ごとの決まり（WHEN_MISSING）で読む（ほかの項目は保存した値のまま）", () => {
+  for (const key of Object.keys(WHEN_MISSING) as (keyof BoardLayoutState)[]) {
+    const { [key]: _, ...missing } = SAMPLES[1];
+    const reads = { required: undefined, filled: { ...missing, [key]: DEFAULT_BOARD_VIEW.all[key] }, absent: missing };
+    assert.deepEqual(parseViewState(missing), reads[WHEN_MISSING[key]], key);
+  }
 });
 
 const bothWays = (keys: readonly string[]) => keys.flatMap((key) => [{ key, dir: "asc" }, { key, dir: "desc" }]);

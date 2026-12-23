@@ -1,6 +1,6 @@
 // プロジェクトの並べ替えを、サイドバー（縦並びのカード）と全プロジェクトのボード（レーン）の両方で見る。
-// 1. 実際に落とす: サイドバーで alpha を beta の後ろへ落とすと、コアの並びが変わり、並び順が「手動」になる。ボードで元へ戻す
-//    （保存の関数だけのテストでは、落とした所からのつなぎ忘れに気づけない）
+// 1. 実際に落とす: サイドバーでもボードでも、「最近動いた順」のときに alpha を beta の後ろへ落とすと、コアの並びが変わり、並び順が「手動」になる
+//    （保存の関数だけのテストでは、落とした所からのつなぎ忘れに気づけない。片方ずつ、始めの並びと並び順に戻してから落とす）
 // 2. 固定の境をまたいで運んでも並びが変わらないとき（alpha だけを固定して、beta と互いの所へ運ぶ。固定の境では自分の側の端に寄せるので、いまの位置に戻る）は、
 //    並べ替えの線が出ない。固定がなければ線が出ることを先に見る（つかみ方・重ね方が合っていないだけで線が出ないのを、通ったことにしない）
 import assert from "node:assert/strict";
@@ -47,17 +47,24 @@ const readLines = (projects) =>
     const both = async (place) => ({ down: await lineOn(place, "alpha", "beta", "after"), up: await lineOn(place, "beta", "alpha", "before") });
     return { sidebar: await both(places.sidebar), board: await both(places.board) };`);
 
-/** place（sidebar か board）で alpha を beta の前か後ろへ落とし、サイドバーもボードもその並びになって、並び順が「手動」になるまで待つ。落とす前の並び順を返す */
-const dropAlpha = (projects, place, side) =>
+/** サイドバーもボードも names の並びになったかを見る式（placesOf のあとに置く） */
+const allShow = (names) => `Object.values(places).every((place) => namesOf(place).join() === "${names}")`;
+
+/** place（sidebar か board）で alpha を beta の後ろへ落とし、サイドバーもボードもその並びになって、並び順が「手動」になるまで待つ。落とす前の並び順を返す */
+const dropAlpha = (projects, place) =>
   inSidebarDrag(`${STORAGE_IMPORTS} ${placesOf(projects)}
     const listOrder = () => s.readSetting(k.projects.listOrder);
     const before = listOrder();
-    await (await carry(places.${place}, "alpha", "beta", "${side}")).drop();
-    ${until(
-      `Object.values(places).every((p) => namesOf(p).join() === "${side === "after" ? "beta,alpha" : "alpha,beta"}") && listOrder() === "manual"`,
-      `${place} で落とした並びになり、並び順が手動になる`,
-    )}
+    await (await carry(places.${place}, "alpha", "beta", "after")).drop();
+    ${until(`${allShow("beta,alpha")} && listOrder() === "manual"`, `${place} で落とした並びになり、並び順が手動になる`)}
     return before;`);
+
+/** コアの並びと並び順を始めの形に戻し、サイドバーもボードも alpha・beta の並びになるまで待つ */
+const restoreOrder = async (ctx) => {
+  await ctx.api("PUT", "/api/projects/order", { ids: ctx.state.order });
+  await ctx.eval(`(async () => { ${STORAGE_IMPORTS} s.writeSetting(k.projects.listOrder, "recent"); return 1; })()`);
+  await ctx.waitFor(`(() => { ${placesOf(ctx.fixture.projects)} return ${allShow("alpha,beta")}; })()`, "サイドバーもボードも、始めの並びに戻る");
+};
 
 /** コアの並び（利用者のプロジェクトの ID を、並び順の position の順に） */
 const coreOrder = async (ctx) =>
@@ -89,10 +96,11 @@ export default {
     const { projects } = ctx.fixture;
     state.free = await ctx.eval(readLines(projects));
 
-    state.listOrder = await ctx.eval(dropAlpha(projects, "sidebar", "after"));
-    state.bySidebar = await coreOrder(ctx);
-    await ctx.eval(dropAlpha(projects, "board", "before"));
-    state.byBoard = await coreOrder(ctx);
+    state.dropped = {};
+    for (const place of ["sidebar", "board"]) {
+      state.dropped[place] = { listOrder: await ctx.eval(dropAlpha(projects, place)), core: await coreOrder(ctx) };
+      await restoreOrder(ctx);
+    }
 
     await ctx.api("PATCH", `/api/projects/${projects.alpha}`, { pinned: true });
     await ctx.waitFor(`document.querySelector(".workspaces .project-section-label.pinned")`, "alpha が固定の見出しの下に出る");
@@ -104,9 +112,9 @@ export default {
     assert.deepEqual(state.free, { sidebar: lines, board: lines }, "固定がなければ、サイドバーにもボードにも線が出る");
 
     const others = state.order.filter((id) => id !== alpha && id !== beta);
-    assert.equal(state.listOrder, "recent", "落とす前は「最近動いた順」");
-    assert.deepEqual(state.bySidebar, [beta, alpha, ...others], "サイドバーで alpha を beta の後ろへ落とすと、コアの並びが変わる");
-    assert.deepEqual(state.byBoard, [alpha, beta, ...others], "ボードで alpha を beta の前へ落とすと、コアの並びが変わる");
+    assert.deepEqual(state.order, [alpha, beta, ...others], "始めのコアの並びは、alpha が beta の前");
+    const dropped = { listOrder: "recent", core: [beta, alpha, ...others] };
+    assert.deepEqual(state.dropped, { sidebar: dropped, board: dropped }, "「最近動いた順」のときに alpha を beta の後ろへ落とすと、サイドバーからでもボードからでも、コアの並びが変わる");
 
     const none = { down: null, up: null };
     assert.deepEqual(state.pinned, { sidebar: none, board: none }, "alpha だけを固定すると、beta との境には、サイドバーにもボードにも線が出ない");
