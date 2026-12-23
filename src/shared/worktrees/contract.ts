@@ -24,6 +24,8 @@ export interface WorktreeRemoveBody {
   close_terminals?: boolean;
   pull_main?: boolean;
   window_id?: string | null;
+  /** 確認で見せたブランチ（ブランチから外れていたなら null）。消す直前に違っていれば断る。見せていなければ省く */
+  seen_branch?: string | null;
 }
 
 /** 消した結果（すぐ済ませる手順まで済んだあとの一覧と、裏で続ける後片付けの ID。後片付けがなければ null） */

@@ -36,8 +36,8 @@ export interface FinishOptions {
   force: boolean;
   /** 頼んだ人に見せたフォルダの様子（消す直前に違っていれば断る。見せていなければ省く） */
   folder?: FolderState;
-  /** 確かめたときのブランチと先（消す直前に違っていれば断る。確かめていなければ省く） */
-  seen?: { branch: string | null; tip: string | null };
+  /** 頼んだ人に見せたブランチと先（消す直前に違っていれば断る。先を見せていなければ tip を、どちらも見せていなければ seen を省く） */
+  seen?: { branch: string | null; tip?: string | null };
   /** 取り出していたブランチも消す（先は、取り込み済みでも控えに入れる） */
   deleteBranch: boolean;
   /** Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも消す */
@@ -187,7 +187,10 @@ export class WorktreeRemover {
     const owner = facts.folder === "replaced" ? undefined : this.users.projectIn(target);
     if (owner) throw new Invalid(`プロジェクト「${owner.name}」のフォルダなので消せません`);
     if (opts.folder !== undefined && opts.folder !== facts.folder) throw new Invalid("ワークツリーのフォルダの様子が変わりました。もう一度確かめてください");
-    if (opts.seen && (opts.seen.branch !== facts.branch || opts.seen.tip !== facts.tip)) throw new Invalid("確かめたあとで、ワークツリーのブランチかコミットが変わりました。もう一度確かめてください");
+    if (opts.seen && (opts.seen.branch !== facts.branch || (opts.seen.tip !== undefined && opts.seen.tip !== facts.tip))) {
+      await events.changed().catch(() => {}); // 見せた PR の知らせが、切り替える前のブランチのまま残っていることがある
+      throw new Invalid("確かめたあとで、ワークツリーのブランチかコミットが変わりました。もう一度確かめてください");
+    }
     // 画面・AI・スマホ・タスクの片付けのどれもここを通る。Conflict にすると、AI には作業中のチャットがあると伝わるので Invalid
     const volume = facts.folder !== "present" ? await missingVolumeOf(target.root) : null;
     if (volume !== null) throw new Invalid(`ワークツリーのあるディスク「${volume}」が見えません。外れているかもしれないので、片付けられません（つなぎ直してから、もう一度試してください）`);

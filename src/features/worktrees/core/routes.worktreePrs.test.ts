@@ -7,9 +7,9 @@ import path from "node:path";
 import type { ProjectGitHub, WorktreePrNotice } from "@shared/git/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
 import type { BusEvent } from "@shared/foundation/contract";
-import { setup, until } from "@/app/core/testing/testServer";
+import { errorOf, setup, until } from "@/app/core/testing/testServer";
 import { breakTrashCopyOf } from "@/app/core/testing/unsavedTip";
-import { gitRepo as plainRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
+import { gitIn, gitRepo as plainRepo, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 
 const merged = (number: number, branch: string, state: "MERGED" | "CLOSED" | "OPEN" = "MERGED") => ({
@@ -188,6 +188,34 @@ test("スマホで選んだ片付け: ディスクが外れているかもしれ
   await until(() => notifyFake.notified.some((n) => n.kind === "pr_cleanup"));
   assert.match(notifyFake.notified.find((n) => n.kind === "pr_cleanup")!.push.body, /^できませんでした: .*ディスク「kickoff-test-no-disk」が見えません/);
   assert.match(git("worktree", "list", "--porcelain"), /branch refs\/heads\/feat\/disk/);
+});
+
+test("PR の知らせを見せたあとで別のブランチに替わっていたら、Mac からもスマホからも、替わったあとのブランチを消さずに知らせを消す", async () => {
+  const { api, project, prFake, prWatch, notifyFake } = setup({ features: ["worktrees", "github", "notifications"] });
+  const { git } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const worktrees = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/done" } })).body;
+  const folder = worktrees.find((w) => w.branch === "feat/done")!.path;
+  prFake.prs = [merged(25, "feat/done")];
+  const noticeThenSwitch = async (next: string) => {
+    gitIn(folder)("switch", "-q", "feat/done");
+    forgetWorktrees(project.repo_path);
+    await prWatch.checkAll();
+    assert.equal(prWatch.list().length, 1);
+    gitIn(folder)("switch", "-q", "-c", next);
+  };
+
+  await noticeThenSwitch("next-mac");
+  const refused = await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: folder, force: true, delete_branch: true, seen_branch: "feat/done" } });
+  assert.equal(refused.status, 400);
+  assert.match(errorOf(refused), /ブランチかコミットが変わりました/);
+  assert.deepEqual(prWatch.list(), []);
+
+  await noticeThenSwitch("next-phone");
+  assert.equal((await api("POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup", { params: { projectId: project.id, prNumber: 25 }, body: { ...CLEANUP, force: true } })).status, 202);
+  await until(() => notifyFake.notified.some((n) => n.kind === "pr_cleanup"));
+  assert.match(notifyFake.notified.find((n) => n.kind === "pr_cleanup")!.push.body, /^できませんでした: .*ブランチかコミットが変わりました/);
+  assert.deepEqual(prWatch.list(), []);
+  assert.deepEqual(git("branch", "--format=%(refname:short)").trim().split("\n"), ["feat/done", "main", "next-mac", "next-phone"]);
 });
 
 test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウント・GitHub の remote・自動の連携先を返し、見張りをオフにすると知らせが消えて GitHub に聞かない", async () => {

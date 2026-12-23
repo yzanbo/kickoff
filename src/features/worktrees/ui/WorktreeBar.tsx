@@ -90,6 +90,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
     // 片付け = ブランチも消す「消す」（コミットしていない変更は、上で知らせたうえで消すので force で消す）。本体を最新にするのはコアの後片付けで、
     // 確認はすぐ閉じ、進み具合と失敗（本体を最新にできなかったなど）はトーストとダイアログが出す。消せたら作業場所を本体に戻す
     const removed = await removeWorktreeInBackground(projectId, worktree, label, {
+      seenBranch: branch,
       force: info !== null && removalNeedsForce(info),
       deleteBranch: true,
       ...read(answer.checked),

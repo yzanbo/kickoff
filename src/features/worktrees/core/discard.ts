@@ -3,6 +3,7 @@
 // （git worktree prune すると管理フォルダが消えて戻せないので prune しない）
 import fs from "node:fs/promises";
 import path from "node:path";
+import { errorMessage } from "@shared/foundation/errors";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { StoredTrashItem, TrashApi } from "@/features/trash/core/index";
 import { Invalid, NotFound } from "@/foundation/core/errors";
@@ -56,7 +57,8 @@ export interface DiscardPlan {
  * フォルダと git の管理フォルダをゴミ箱の 1 件へ移し、ブランチの先を控えに入れ、頼まれたらブランチを消す。
  * 途中で失敗したら、移したものを元へ戻し、ゴミ箱の件と控えを取り消して投げる（何も変えない）。
  * ブランチが消えたあとの失敗だけは戻さず、件と控えを残して branchGone で返す（戻すと、ブランチも控えもなくなる）。ほかが先に消していたときも、同じ理由で戻さずに済んだものとする。
- * 残っているか読めないときも戻さずに残し、消せなかったことを branchKept で返す（消えていたら、コミットを指すのは控えだけになる）
+ * 残っているか読めないときも戻さずに残し、消せなかったことを branchKept で返す（消えていたら、コミットを指すのは控えだけになる）。
+ * ブランチを消せず、フォルダも元へ戻せなかったときも branchKept で返す（ワークツリーはもうないので、残りの手順を進めてもらう）
  */
 export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Promise<{ item: StoredTrashItem; branchGone: BranchGoneError | null; branchKept: string | null }> {
   const admin = await adminDirOf(plan.root);
@@ -86,13 +88,16 @@ export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Pr
       if (remains !== true) return { item, branchGone: null, branchKept: remains === null ? branchKeptText(deleteBranch, e) : null };
     }
     // 戻せなければ、中身を失わないようゴミ箱の件（と控え）のまま残す
-    if (await storedWorktree(trashBin, item).then((parts) => putBack(parts)).then(() => true, () => false)) {
+    const restored = await storedWorktree(trashBin, item).then((parts) => putBack(parts)).then(() => true, () => false);
+    if (restored) {
       await dropTrashRefs(plan.repo, item.id);
       await fs.rm(path.join(trashBin.placeOf(item), item.id), { recursive: true, force: true });
       trashBin.items.remove(item.id);
     }
     forgetWorktrees(plan.repo);
-    throw e;
+    if (restored) throw e;
+    if (saved && deleteBranch) return { item, branchGone: null, branchKept: branchKeptText(deleteBranch, e) };
+    throw new Invalid(`${errorMessage(e)}（フォルダは元の場所へ戻せなかったので、Kickoff のゴミ箱に残しました）`);
   }
 }
 

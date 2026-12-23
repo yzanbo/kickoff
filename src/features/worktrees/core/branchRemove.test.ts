@@ -124,3 +124,32 @@ test("discardWorktree: ブランチが残っているか読めなければ、フ
   assert.match(branchKept ?? "", /^ブランチ「feat」を消せませんでした（/);
   assert.equal(git("rev-parse", trashRef(item.id, "branch")).trim(), head);
 });
+
+test("discardWorktree: ブランチを消せず、フォルダも元の場所へ戻せなければ、ゴミ箱に残したまま、消せなかったことを返す", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  git("worktree", "add", "-q", "-b", "feat", `${repo}-feat`);
+  const { root, head } = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === "feat")!;
+  const { item, branchGone, branchKept } = await discardWorktree(ctx.trashBin, {
+    repo,
+    root,
+    projectId: ctx.project.id,
+    byChatId: null,
+    label: "ワークツリー feat",
+    details: { branch: "feat", head, has_branch_ref: true, has_changes_ref: false },
+    branchTip: head,
+    deleteBranch: "feat",
+    withRepoLock: (run) => {
+      // 本体が取り出したので git が断り、元の場所には別のものができている
+      git("switch", "-q", "feat");
+      fs.mkdirSync(root);
+      fs.writeFileSync(path.join(root, "other.txt"), "別のもの\n");
+      return run();
+    },
+  });
+  assert.equal(branchGone, null);
+  assert.match(branchKept ?? "", /^ブランチ「feat」を消せませんでした（/);
+  assert.deepEqual(fs.readdirSync(root), ["other.txt"]);
+  assert.ok((await ctx.trashBin.storedOf(item)).item);
+  assert.equal(git("rev-parse", trashRef(item.id, "branch")).trim(), head);
+});
