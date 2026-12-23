@@ -192,12 +192,12 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
         setNames: (row, names) => renameSpeakers({ store, writer, publishRow }, row, names),
         rediarize: (row, counts) => {
           // 分け直せるのは音声を置き終えた録音だけ（扱えなかった録音は音声がノートの隣にない）
-          if (row.state !== "done" && row.state !== "no_speakers") throw new Conflict("録音中か、話者を付けている途中です");
+          if (row.state !== "done" && row.state !== "no_speakers") throw new Conflict("録音中か、話者の分析の途中です");
           void afterStop.diarize(row, counts, { again: true });
           return summarize(store.get(row.id) ?? row);
         },
         retranscribe: (row) => {
-          if (row.state !== "done" && row.state !== "no_speakers") throw new Conflict("録音中か、話者を付けている途中です");
+          if (row.state !== "done" && row.state !== "no_speakers") throw new Conflict("録音中か、話者の分析の途中です");
           if (untranscribedOf(store.ops.metas(row.id)).length === 0) throw new Conflict("起こし直す所がありません");
           void afterStop.retranscribe(row).catch((e: unknown) => k.log.warn(`会議の録音 ${row.id} を起こし直せませんでした`, e));
           return summarize(store.get(row.id) ?? row);

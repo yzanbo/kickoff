@@ -159,7 +159,7 @@ export function createRecordingSession(d: RecordingSessionDeps) {
     start: async (req: MeetingRecordingStartRequest) => begun(await startNew(d, req, stopNow)),
     /** 「続きを録る」: 止まった録音と同じノートの続きに録る（話者を付け終えてから） */
     async recordContinuation(prev: RecordingRow): Promise<MeetingRecordingSummary> {
-      if (prev.state !== "done" && prev.state !== "no_speakers") throw new Conflict("音声をまとめて話者を付け終えてから、続きを録れます");
+      if (prev.state !== "done" && prev.state !== "no_speakers") throw new Conflict("音声の保存と話者の分析が終わってから、続きを録れます");
       const duration = prev.audio_files[0]?.duration_ms;
       if (duration === null || duration === undefined) throw new Conflict("音声をまとめ終えていません");
       return begun(await startContinuation(d, prev, duration));

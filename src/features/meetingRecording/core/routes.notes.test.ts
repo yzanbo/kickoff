@@ -96,7 +96,7 @@ test("録音中・話者を付けている間は、そのプロジェクトの�
   const params = { projectId: s.project.id };
   const deleted = await s.api("DELETE /api/projects/:projectId", { params, query: {} });
   assert.equal(deleted.status, 409);
-  assert.match(JSON.stringify(deleted.body), /会議の録音中か、話者を付けている・文字を起こしている途中のノートがあるので、プロジェクトを削除できません/);
+  assert.match(JSON.stringify(deleted.body), /会議の録音中か、話者の分析・文字起こしの途中のノートがあるので、プロジェクトを削除できません/);
   const folder = tempDir();
   assert.equal((await s.api("PATCH /api/projects/:projectId", { params, body: { note_dir: folder } })).status, 409);
   assert.equal((await s.call("PUT", "/api/settings", { notes_dir: folder })).status, 409);

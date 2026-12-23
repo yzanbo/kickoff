@@ -13,9 +13,9 @@ import { projectIdOfPlace, type ResolvedPlace } from "./notePlace";
 import type { RecordingRow, RecordingStore } from "./store";
 
 /** AI に書かせない間・人が動かせない間の断りの文（読むのはかまわない） */
-const HELD_REASON = "このノートは会議の録音中か、話者を付けている・文字を起こしている途中なので、いまは書き換え・移動・削除ができません（読むのはかまいません）。済んでからにしてください";
+const HELD_REASON = "このノートは会議の録音中か、話者の分析・文字起こしの途中なので、いまは書き換え・移動・削除ができません（読むのはかまいません）。済んでからにしてください";
 /** プロジェクトの削除・ノートのフォルダの変更を断る理由（projects が「…ので、〇〇できません」と続ける） */
-const FOLDER_LOCK_REASON = "会議の録音中か、話者を付けている・文字を起こしている途中のノートがある";
+const FOLDER_LOCK_REASON = "会議の録音中か、話者の分析・文字起こしの途中のノートがある";
 /** ノートのフォルダの場所を変える設定（変えると、録音のノートの置き場所が変わる） */
 const FOLDER_SETTINGS = ["notes_dir", "common_notes_dir"] as const satisfies readonly (keyof SettingsPatch)[];
 

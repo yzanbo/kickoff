@@ -68,8 +68,8 @@ export function createAfterStop(d: AfterStopDeps) {
       for (const op of plan.ops) await d.writer.apply(current, op);
       current = changed(d.store.update(row.id, { state: "done", speakers: plan.speakers })) ?? current;
     } catch (e) {
-      d.log.warn(`会議の録音 ${row.id} の話者を付けられませんでした`, e);
-      changed(d.store.update(row.id, { state: "no_speakers", result_seen: false, error: `話者を付けられませんでした: ${errorMessage(e)}` }));
+      d.log.warn(`会議の録音 ${row.id} の話者を分けられませんでした`, e);
+      changed(d.store.update(row.id, { state: "no_speakers", result_seen: false, error: errorMessage(e) }));
     } finally {
       since.delete(row.id);
       d.busy(row.id, false);
