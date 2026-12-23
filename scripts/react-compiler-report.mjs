@@ -19,11 +19,22 @@ export function functionNameAt(lineText, column) {
   return assigned ? assigned[1] : null;
 }
 
+/**
+ * 関数の中身の始まり（{ の位置）から、同じ行の関数の名前を拾う（"use no memo" で外した知らせ CompileSkip は、関数の始まりではなく中身の位置を指すため）。
+ * 読めなければ null
+ */
+function functionNameBefore(lineText, column) {
+  const names = [...lineText.slice(0, column).matchAll(new RegExp(`(?:\\bfunction\\s*\\*?|\\b(?:const|let|var))\\s+(${NAME})`, "g"))];
+  return names.at(-1)?.[1] ?? null;
+}
+
 /** 知らせ 1 件を、報告の記録（ファイル・関数名・行・最適化したか・外した理由）に直す。報告に使わない知らせは null */
 export function recordOf(file, event, lineText) {
   if (!event.fnLoc) return null;
   const line = event.fnLoc.start.line;
-  const fn = (event.kind === "CompileSuccess" ? event.fnName : null) ?? functionNameAt(lineText ?? "", event.fnLoc.start.column) ?? `<無名>@${line}`;
+  const { column } = event.fnLoc.start;
+  const named = event.kind === "CompileSuccess" ? event.fnName : null;
+  const fn = named ?? functionNameAt(lineText ?? "", column) ?? (event.kind === "CompileSkip" ? functionNameBefore(lineText ?? "", column) : null) ?? `<無名>@${line}`;
   if (event.kind === "CompileSuccess") return { file, fn, line, compiled: true, reason: null, at: null };
   if (event.kind === "CompileError") {
     const loc = event.detail.primaryLocation?.() ?? event.detail.loc;
