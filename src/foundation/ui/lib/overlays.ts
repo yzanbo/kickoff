@@ -42,6 +42,12 @@ export const insideLayer = (layer: Layer, target: Node): boolean => layer().some
 export const insideLaterLayer = (layer: Layer, target: Node): boolean =>
   layers.slice(layers.findIndex((opened) => opened.layer === layer) + 1).some((later) => insideLayer(later.layer, target));
 
+/** target が、layer より上に出たもの（後から開いた層・ダイアログ）の中にあるか */
+export function insideAbove(layer: Layer, target: Node): boolean {
+  const under = layers.find((opened) => opened.layer === layer)?.under;
+  return insideLaterLayer(layer, target) || openDialogs().some((dialog) => !under?.has(dialog) && dialog.contains(target));
+}
+
 /** いちばん上に開いている層が、閉じるキーを受けるか（window の捕捉で Esc を受ける物は、これを見て譲る。ふだんの段階なら、層が止めるので届かない） */
 export function layerTakesKey(): boolean {
   const top = layers.at(-1);

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { onEmbeddedPageFocus } from "@/foundation/ui/lib/embeddedPage";
 import { consumeKey } from "@/foundation/ui/lib/keys";
-import { insideLaterLayer, insideLayer, isTopLayer, openLayer, type Layer } from "@/foundation/ui/lib/overlays";
+import { insideAbove, insideLaterLayer, insideLayer, isTopLayer, openLayer, type Layer } from "@/foundation/ui/lib/overlays";
 
 interface DismissOptions {
   /** 箱の外にあっても中とみなす要素（箱を開いたボタン。押しても外側のクリックにせず、ボタンの側で開閉する） */
@@ -43,7 +43,7 @@ function holdDragRegions(): () => void {
 
 /**
  * ポップオーバー・メニューなどの箱（box）を、外側のクリックと閉じるキー（isCloseKey）で閉じる。返り値の onKeyDown は、箱の要素に付ける。
- * 閉じるキーは、いちばん上に開いているもの 1 つだけが受け（isTopLayer）、ほかの Esc（後ろのポップオーバー・右の欄・選んだものを外すキーなど）には伝えない（1 回で 2 つ閉じないように）。
+ * 閉じるキーは、いちばん上に開いているもの 1 つだけが受け（isTopLayer）、ほかの Esc（後ろのポップオーバー・右の欄・選んだものを外すキーなど）には伝えない（1 回で 2 つ閉じないように。閉じるのを止めている間だけは、後ろへ渡すことがある。held）。
  * 箱の中で押したキーは、中の欄が先に使い（名前の書き直しをやめる・検索語を消す）、使わなければ箱の onKeyDown が受ける。箱の外で押したキーは、後ろのものより先に window の捕捉で受ける。
  * 箱と anchor の中のクリックでは閉じない（ウィンドウのドラッグ領域のクリックでも閉じるよう、開いている間はドラッグ領域を止める）。
  * 後から開いた層（ポップオーバーの中から開いたメニュー。body に出すので要素の上では外にある）の中のクリックも、外側とみなさない
@@ -71,7 +71,10 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
     let behind = false;
     const onTouch = (e: Event) => {
       // 上に出したダイアログ・メニューの中は数えない（閉じたら、その前に触っていた所に戻る）
-      if (e.target instanceof Node && isTopLayer(layer)) behind = !insideLayer(layer, e.target);
+      if (!(e.target instanceof Node) || insideAbove(layer, e.target)) return;
+      // 箱の中の、ピントを受けない所（説明の文・押せなくなったボタン）を押すと、箱を含む外側の枠にピントが入る。押した所のままにする
+      if (e.type === "focusin" && e.target.contains(layer()[0])) return;
+      behind = !insideLayer(layer, e.target);
     };
     const yieldsKey = () => isHeld() && behind;
     const closeLayer = openLayer(layer, yieldsKey);

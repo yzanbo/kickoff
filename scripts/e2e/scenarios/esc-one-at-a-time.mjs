@@ -1,5 +1,5 @@
 // 重ねて開いたものは、Esc 1 回につき、いちばん上の 1 つだけが閉じる（裏のポップオーバー・右の欄・選んだものは残る）。箱の中の欄は、箱より先に受ける。右の欄だけは、ピントが中にあるときに受ける。
-// Esc は本物のキーで押す（ダイアログを閉じるのはブラウザの動きなので、画面の中から送ったキーでは確かめられない）
+// Esc は本物のキーで押す（ダイアログを閉じるのはブラウザの動きなので、画面の中から送ったキーでは確かめられない）。始めている間の場面は、マウスも本物で押す（押した所と、ピントの動きで決まるため）
 import assert from "node:assert/strict";
 import { MENU_HELPER, inSidebar, openSidebar, until } from "../sidebarView.mjs";
 
@@ -40,16 +40,6 @@ async function escapeNothing(ctx) {
 /** サイドバーの ⚙ のポップオーバーを開く（画面の中で使う文） */
 const OPEN_TUNER = `document.querySelector("button.sidebar-view-icon[aria-label='見え方を調整']").click();`;
 
-/** 押した（送ったクリックでは、押した知らせ（pointerdown）は出ない。画面の中で使う文） */
-const PRESS = `const press = (el) => el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));`;
-
-/** 開いた送信待ちの一覧の、初めの 2 行を選ぶ（画面の中で使う文） */
-const PICK_QUEUED = `
-  ${PRESS}
-  ${until(`document.querySelectorAll(".queued-list .queued-row").length === 3`, "送信待ちの一覧が開く")}
-  for (const row of [...document.querySelectorAll(".queued-list .queued-row")].slice(0, 2)) { press(row); click(row.querySelector(".queued-text"), { metaKey: true }); await frame(); }
-`;
-
 /** 会話の初めの文を選ぶ（選び終えた知らせも送る。画面の中で使う文） */
 const PICK_TEXT = `
   const texts = document.createTreeWalker(document.querySelector(".chat-page [data-quotable]"), NodeFilter.SHOW_TEXT);
@@ -58,11 +48,8 @@ const PICK_TEXT = `
   texts.currentNode.parentElement.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
 `;
 
-/**
- * つないだチャットの見出しからタスクの 1 件を開き、頼むポップオーバーから始める（画面の中で使う文。コアへは送らずに待たせ、failStart() で断られたことにする）。
- * 始めるボタンには、マウスで押したときと同じくピントを置く（始めている間は押せなくなり、ピントがどこにもなくなる）
- */
-const startTask = (chatId) => `
+/** つないだチャットの見出しからタスクの 1 件を開く（画面の中で使う文）。始める頼みは、コアへ送らずに待たせ、failStart() で断られたことにする */
+const openTask = (chatId) => `
   const send = window.fetch;
   window.fetch = (url, init) =>
     /\\/tasks\\//.test(String(url)) && (init?.method ?? "GET") !== "GET"
@@ -72,12 +59,15 @@ const startTask = (chatId) => `
   ${until(`document.querySelector(".chat-task-number-chip")`, "見出しにタスクの番号が出る")}
   document.querySelector(".chat-task-number-chip").click();
   ${until(`document.querySelector(".task-start button")`, "頼むボタンが出る")}
-  document.querySelector(".task-start button").click();
-  ${until(`document.querySelector(".task-start-pop button.btn-primary:not(:disabled)")`, "始めるボタンを押せる")}
-  document.querySelector(".task-start-pop button.btn-primary").focus();
-  document.activeElement.click();
-  ${until(`window.failStart && document.activeElement === document.body`, "始めるよう頼み、ピントがどこにもなくなる")}
 `;
+
+/** サイドバーのそのチャットの行・頼むポップオーバーの見出しと始めるボタン（要素を返す式） */
+const rowOf = (chatId) => `document.querySelector(".workspaces a.chat-row[data-chat-id='${chatId}']")`;
+const START_TITLE = `document.querySelector(".task-start-pop .popover-title")`;
+const START_BUTTON = `document.querySelector(".task-start-pop button.btn-primary:not(:disabled)")`;
+/** 送信待ちの一覧が開いているか（決まったデータは 3 件）と、その n 番目の行（要素を返す式） */
+const QUEUE_OPEN = `document.querySelectorAll(".queued-list .queued-row").length === 3`;
+const queuedRowAt = (n) => `document.querySelectorAll(".queued-list .queued-row .queued-text")[${n}]`;
 
 export default {
   name: "esc-one-at-a-time",
@@ -129,7 +119,8 @@ export default {
     await show(ctx, [], `document.querySelector("button[aria-label='右の欄を閉じる']").click();`);
 
     await ctx.eval(`(document.querySelector(".queued-messages button[title^='送信待ちの一覧を開く']").click(), 1)`);
-    await show(ctx, ["送信待ちの行"], PICK_QUEUED);
+    await ctx.waitFor(QUEUE_OPEN, "送信待ちの一覧が開く");
+    await show(ctx, ["送信待ちの行"], `for (const row of [...document.querySelectorAll(".queued-list .queued-row")].slice(0, 2)) { click(row.querySelector(".queued-text"), { metaKey: true }); await frame(); }`);
     await show(ctx, ["ポップオーバー", "送信待ちの行"], OPEN_TUNER);
     out.queued = await twice();
 
@@ -139,20 +130,33 @@ export default {
     await show(ctx, ["選んだ文のボタン"], `document.querySelector(".selection-attach button").focus();`);
     out.quote.push(await escape(ctx));
 
-    await show(ctx, ["ポップオーバー"], startTask(chats.task));
-    await show(ctx, ["ポップオーバー", "選んだチャット"], pickChats);
+    await show(ctx, [], openTask(chats.task));
+    for (const id of [chats.task, chats.unread]) await ctx.click(rowOf(id), { meta: true });
+    await ctx.click(`document.querySelector(".task-start button")`);
+    await ctx.waitFor(START_BUTTON, "始めるボタンを押せる");
+    // 続けて 2 回押しても、後ろを触ったとは数えない（2 回目は、もう押せないボタンに当たる）
+    await ctx.click(START_BUTTON, { times: 2 });
+    await ctx.waitFor("window.failStart", "始めるよう頼む");
+    await show(ctx, ["ポップオーバー", "選んだチャット"]);
+    out.starting = [await escapeNothing(ctx)];
     await ctx.press("k", { meta: true });
     await show(ctx, ["⌘K", "ポップオーバー", "選んだチャット"]);
-    out.starting = [await escape(ctx), await escapeNothing(ctx)];
-    // 始めている間も、後ろの画面は触れる
-    await show(ctx, ["ポップオーバー", "選んだチャット"], `rowsOf(${chats.task})[0].focus();`);
+    out.starting.push(await escape(ctx), await escapeNothing(ctx));
+    await ctx.click(START_TITLE);
+    out.starting.push(await escapeNothing(ctx));
+    // 後ろの画面を触ったら、そこが受ける（選んだチャットの行・名前の欄・ピントを受けない送信待ちの行）
+    await ctx.click(rowOf(chats.unread2), { meta: true });
     out.behind = [await escape(ctx)];
+    await ctx.click(START_TITLE);
     await show(ctx, ["名前の書き直し", "ポップオーバー"], `${MENU_HELPER} (await menuItem(rowsOf(${chats.task})[0], "名前を変更")).click();`);
     out.behind.push(await escape(ctx));
-    await show(ctx, ["ポップオーバー", "送信待ちの行"], `rowsOf(${chats.queued})[0].click(); document.activeElement.blur(); ${PICK_QUEUED}`);
-    await show(ctx, ["ポップオーバー", "送信待ちの行"], `${PRESS} press(document.querySelector(".task-start-pop"));`);
+    await show(ctx, ["ポップオーバー"], `rowsOf(${chats.queued})[0].click();`);
+    await ctx.waitFor(QUEUE_OPEN, "送信待ちの一覧が出る");
+    await ctx.click(queuedRowAt(0), { meta: true });
+    await show(ctx, ["ポップオーバー", "送信待ちの行"]);
+    await ctx.click(START_TITLE);
     out.starting.push(await escapeNothing(ctx));
-    await show(ctx, ["ポップオーバー", "送信待ちの行"], `${PRESS} press(document.querySelector(".queued-row.selected"));`);
+    await ctx.click(queuedRowAt(1), { meta: true });
     out.behind.push(await escape(ctx));
     await show(ctx, ["ポップオーバー", "選んだチャット"], `${pickChats} rowsOf(${chats.task})[0].focus();`);
     await ctx.press("k", { meta: true });
@@ -172,8 +176,8 @@ export default {
     assert.deepEqual(out.quote, [["選んだ文のボタン"], []], "選んだ文のボタンから開いたメニューだけが閉じ、ボタンは（ピントが中にあっても）次の Esc で消える");
     assert.deepEqual(
       out.starting,
-      [["ポップオーバー", "選んだチャット"], ["ポップオーバー", "選んだチャット"], ["ポップオーバー", "送信待ちの行"]],
-      "始めている間は、上に出した ⌘K だけが閉じ、ポップオーバーも、後ろで選んだもの（チャット・送信待ちの行）もそのまま",
+      [...Array(4).fill(["ポップオーバー", "選んだチャット"]), ["ポップオーバー", "送信待ちの行"]],
+      "始めている間は、上に出した ⌘K だけが閉じ、ポップオーバーも、後ろで選んだものもそのまま（始めた直後・⌘K・そのあと・ポップオーバーの中を押したあと・後ろを触ってからまた中を押したあと）",
     );
     assert.deepEqual(out.behind, [["ポップオーバー"], ["ポップオーバー"], ["ポップオーバー"]], "始めている間も、後ろの画面（選んだチャットの行・名前の欄・送信待ちの行）を触っていれば、そこが受ける");
     assert.deepEqual(out.failed, [["ポップオーバー", "選んだチャット"], ["選んだチャット"], []], "始められなかったあとも、始めている間に出した ⌘K のほうが先に閉じる");

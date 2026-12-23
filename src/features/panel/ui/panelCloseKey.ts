@@ -25,7 +25,7 @@ export const closesPanel = (e: KeyInput & { defaultPrevented: boolean }, { closa
 /**
  * 欄の根（data-panel-key）の onKeyDown: ピントが中にあるとき、閉じるキーで欄を閉じる。
  * window でなく欄の根で聞くのは、ピントのある所から外へ順に受けるため（中の部品 → 欄 → 選んだチャットを外すキーなど、どこでも効くキー）。
- * 閉じたら外へは伝えない（1 回で 2 つ閉じないように）。開いているポップオーバー・メニューは先に受けて止めるので、ここには届かない
+ * 閉じたら外へは伝えない（1 回で 2 つ閉じないように）。開いているポップオーバー・メニューは先に受けて止めるので、ここには届かない（閉じるのを止めている間に、欄を触っていれば届く）
  */
 export function closePanelOnKey(e: KeyboardEvent<HTMLElement>, panel: PanelController, frame: PanelFrame | undefined): void {
   // 閉じるキーでなければ、画面を探さない

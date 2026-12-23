@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
 import { popoverTarget, stubOverlays } from "@/foundation/ui/testing/overlays";
-import { dialogOpen, inPopover, insideLaterLayer, insideLayer, isTopLayer, layersHolding, layerTakesKey, openLayer, overlayOpen, type Layer } from "./overlays";
+import { dialogOpen, inPopover, insideAbove, insideLaterLayer, insideLayer, isTopLayer, layersHolding, layerTakesKey, openLayer, overlayOpen, type Layer } from "./overlays";
 
 /** テストの要素（contains は、自分と中に入れた要素に当たる） */
 function box(...inside: HTMLElement[]): HTMLElement {
@@ -92,6 +92,19 @@ test("insideLaterLayer: 後から開いた層の中だけ（自分と、先に�
   const inside = (target: HTMLElement) => insideLaterLayer(layers[1], target);
   assert.deepEqual([inside(first), inside(second), inside(third)], [false, false, true]);
   assert.equal(insideLaterLayer(layers[0], second), true);
+});
+
+test("insideAbove: 後から開いた層と、後から開いたダイアログの中だけ（層を開いたときにもう開いていたダイアログの中は含まない）", () => {
+  const [inSettings, inPalette, inMenu, inPopoverBox] = [box(), box(), box(), box()];
+  const [settings, palette] = [box(inSettings), box(inPalette)];
+  const popover: Layer = () => [box(inPopoverBox)];
+  showDialogs(settings);
+  onTestFinished(openLayer(popover));
+  const above = () => [inSettings, inPopoverBox, inPalette, inMenu].map((target) => insideAbove(popover, target));
+  assert.deepEqual(above(), [false, false, false, false]);
+  showDialogs(palette, settings);
+  onTestFinished(openLayer(() => [box(inMenu)]));
+  assert.deepEqual(above(), [false, false, true, true]);
 });
 
 test("layersHolding: 押した所を含む層の要素を、後から開いた層から順に返す（まだ描いていない要素は除く）", () => {
