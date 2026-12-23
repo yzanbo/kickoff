@@ -2,6 +2,7 @@
 // 移す先の決め方（本体・いまあるワークツリー・新しいワークツリー）・変更を持っていく・移せないとき
 import fs from "node:fs";
 import type { Chat } from "@shared/chat/types";
+import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
@@ -60,14 +61,14 @@ export async function workplaceMoveCheck(deps: WorkplaceUserMoveDeps, chat: Chat
 
 /**
  * 画面から移すときの、移す先と移す前後の手順を決める（確かめは移す関数 move の前に済ませる）。
- * 新しいワークツリーは選んだ元から作り、元を省いたらこのチャットのいまの作業場所のブランチから作る。持っていくのは新しいワークツリーのときだけ
+ * 新しいワークツリーは選んだ元（base。作る直前に読む）から作り、元を省いたらこのチャットのいまの作業場所のブランチから作る。持っていくのは新しいワークツリーのときだけ
  */
 export async function planUserWorkplaceMove(
   deps: WorkplaceUserMoveDeps,
   chat: Chat,
   project: Project,
   body: WorkplaceMoveBody,
-  reason: "user" | "ai" = "user",
+  { reason = "user", base = () => body.new_worktree_base ?? null }: { reason?: "user" | "ai"; base?: () => WorktreeBase | null } = {},
 ): Promise<{ input: WorkplaceMoveInput; steps?: WorkplaceMoveSteps }> {
   // 共通にはワークツリーを作らせない（チャットを作るときの 409 と同じ扱い）
   if (isCommonProject(project)) throw new Conflict(COMMON_BLOCKED);
@@ -110,7 +111,7 @@ export async function planUserWorkplaceMove(
     input: { worktreePath, reason },
     steps: {
       before: async () => {
-        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: body.new_worktree_base ?? null, fromDir, onlyNew: true });
+        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: base(), fromDir, onlyNew: true });
         // 新しく作ったときだけ来る（ほかが同じ名前で作ったものを、巻き戻しで消さない）
         made = madeWorktree(deps, project, worktreePath, branch);
         await made.mark();

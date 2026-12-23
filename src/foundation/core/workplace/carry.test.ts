@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { addSubmodule, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { applyCarry, carryChanges, carryMissing, carryRefusal, dropRevived } from "./carry";
+import { beforeGit, failingGit } from "@/foundation/core/testing/failingGit";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { dropStash, dropStashAt } from "./stashes";
 import { stashForCarry } from "./carryStash";
@@ -243,4 +244,26 @@ test("git add したあとに消した新しいファイルは、元に戻して
   fs.writeFileSync(added, "ほか\n");
   await dropRevived(dir, carried);
   assert.equal(fs.readFileSync(added, "utf8"), "ほか\n");
+});
+
+test("退避を消す直前に、ほかの作業場所が上の退避を消して位置が一覧の外になっても、探し直して消す。ほかが先に消していれば済んだものとする", async () => {
+  const { dir, write, carried } = await carriedRepo();
+  const git = gitIn(dir);
+  write("keep.txt", "ほか\n");
+  git("stash", "push", "-q", "-m", "ほかのチャットの退避");
+  beforeGit("stash\\ drop*", `cd '${dir}' && git stash drop -q 'stash@{0}'`);
+  assert.equal(await dropStash(dir, carried.sha), true);
+  assert.equal(git("stash", "list"), "");
+
+  write("a.txt", "a changed\n");
+  const again = await stashForCarry(dir);
+  assert.ok(again);
+  beforeGit("stash\\ drop*", `cd '${dir}' && git stash drop -q 'stash@{0}'`);
+  assert.equal(await dropStash(dir, again.sha), true);
+});
+
+test("退避を消せない理由がほかにあれば、消したことにせず投げる", async () => {
+  const { dir, carried } = await carriedRepo();
+  failingGit("stash\\ drop*");
+  await assert.rejects(dropStash(dir, carried.sha), /テストで失敗させた/);
 });

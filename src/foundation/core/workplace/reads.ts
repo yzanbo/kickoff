@@ -2,7 +2,7 @@
 import os from "node:os";
 import { parseRemoteUrl } from "@shared/foundation/codeHost";
 import { OUTSIDE, type BranchTracking, type Tracking } from "@shared/foundation/tracking";
-import { caseTwinOf } from "@shared/foundation/worktreeBase";
+import { caseTwinOf, sameBranch } from "@shared/foundation/worktreeBase";
 import { Invalid } from "@/foundation/core/errors";
 import { CommandError } from "@/foundation/core/system/exec";
 import { git } from "./git";
@@ -12,10 +12,21 @@ export function hasRef(repo: string, ref: string): Promise<boolean> {
   return git(repo).ok(["rev-parse", "--verify", "-q", ref]);
 }
 
-/** 同じブランチになってしまう名前なら、その理由（大文字・小文字だけ違うブランチがある。なければ null）。advice = どうすればよいか */
-export async function caseTwinProblem(repo: string, branch: string, advice = "別の名前にしてください"): Promise<string | null> {
-  const twin = caseTwinOf(branch, await git(repo).lines(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"]));
+/** 同じブランチになってしまう名前なら、その理由（大文字・小文字だけ違うブランチがある。なければ null）。advice = どうすればよいか / renaming = 名前を変える元（なくなる名前なので比べない） */
+export async function caseTwinProblem(repo: string, branch: string, { advice = "別の名前にしてください", renaming }: { advice?: string; renaming?: string } = {}): Promise<string | null> {
+  const branches = await git(repo).lines(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"]);
+  const twin = caseTwinOf(branch, branches.filter((name) => name !== renaming));
   return twin === null ? null : `「${branch}」は、いまあるブランチ「${twin}」と大文字・小文字だけが違います。Mac では同じブランチになるので、${advice}`;
+}
+
+/**
+ * もうあるブランチの名前（完全な名前でも）が、同じブランチを指すかを決める関数。ブランチをファイルに置くリポジトリは、大文字・小文字を区別しないディスクだと、
+ * 綴りが違っても同じブランチになる。1 つの表（reftable）に置くリポジトリと、区別するディスクでは別のブランチなので、綴りのまま比べる
+ */
+export async function branchMatcher(repo: string): Promise<(a: string, b: string) => boolean> {
+  const lines = (await git(repo).maybe(["config", "--get-regexp", "^(core\\.ignorecase|extensions\\.refstorage)$"])).toLowerCase().split("\n");
+  const folds = lines.findLast((line) => line.startsWith("core.ignorecase ")) === "core.ignorecase true" && !lines.includes("extensions.refstorage reftable");
+  return folds ? sameBranch : (a, b) => a === b;
 }
 
 /** フォルダが Git で管理されているか（作業ツリーの中か。フォルダがない・Git でなければ false） */

@@ -43,8 +43,8 @@ export const deletedTipOf = (out: string): string | null => /\(was ([0-9a-f]{40,
  * 移る予約の元かは、呼ぶ側が先に確かめていても、消す直前にもう一度見る（フォルダを移す・控える間に予約できる）
  */
 export async function deleteSavedBranch(repo: string, branch: string, saved: { trashId: string; tip: string }, moveBases: Pick<MoveBases, "assertFree">): Promise<void> {
-  await moveBases.assertFree(repo, [localRef(branch)]);
   await assertNotHeld(repo, branch);
+  await moveBases.assertFree(repo, [localRef(branch)]);
   // 番号は省かずに出させる（省いた番号だと、控えの先と比べられない）
   const out = await git(repo).run(["-c", "core.abbrev=no", "branch", "-D", branch], { env: { LC_ALL: "C" } });
   const gone = deletedTipOf(out);

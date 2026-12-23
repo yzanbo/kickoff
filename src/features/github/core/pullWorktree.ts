@@ -3,7 +3,7 @@ import type { GitHubRemote } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
-import { caseTwinProblem, hasRef } from "@/foundation/core/workplace/reads";
+import { branchMatcher, caseTwinProblem, hasRef } from "@/foundation/core/workplace/reads";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 
@@ -40,14 +40,18 @@ const numberBranch = (pr: PullHead) => `pr-${pr.number}`;
  * （追いかけ先は元のブランチのまま）。PR の番号がない（CI の実行から来た）か、pr-N も使えなければ断る
  */
 async function usableCheckout(repo: string, pr: PullHead, wanted: PullCheckout): Promise<PullCheckout> {
-  const twin = await caseTwinProblem(repo, wanted.branch, "手元のブランチの名前を変えてから、もう一度取り出してください");
+  const twin = await caseTwinProblem(repo, wanted.branch, { advice: "手元のブランチの名前を変えてから、もう一度取り出してください" });
   if (!twin) return wanted;
   const branch = numberBranch(pr);
   if (pr.number === 0 || branch === wanted.branch || (await caseTwinProblem(repo, branch))) throw new Invalid(twin);
   return { ...wanted, branch };
 }
 
-const holderOf = async (repo: string, branch: string) => (await listWorktrees(repo)).find((w) => w.branch === branch && !w.prunable);
+/** 手元のブランチを取り出している作業場所（大文字・小文字の違う綴りで取り出していても。branch は手元で使える名前 = usableCheckout の答え） */
+async function holderOf(repo: string, branch: string): Promise<GitWorktree | undefined> {
+  const [list, same] = await Promise.all([listWorktrees(repo), branchMatcher(repo)]);
+  return list.find((w) => w.branch !== null && !w.prunable && same(w.branch, branch));
+}
 
 /**
  * PR のブランチのワークツリー（本体も含む）を返す。そのブランチを取り出している作業場所があればそれを、
@@ -55,12 +59,10 @@ const holderOf = async (repo: string, branch: string) => (await listWorktrees(re
  * targetRemote は連携先の remote の名前（refs/pull/N/head を取ってくる先）。取ってくるのは remoteGit（Kernel.workplace.git）。作るのは create（worktrees の WorktreesApi.create）
  */
 export async function checkoutPullWorktree(repo: string, pr: PullHead, remotes: GitHubRemote[], targetRemote: string, remoteGit: RemoteGit, create: (branch: string) => Promise<GitWorktree | undefined>): Promise<GitWorktree> {
-  const wanted = pullCheckoutOf(pr, remotes);
-  const found = await holderOf(repo, wanted.branch);
+  // 取り出している作業場所の綴りより先に、手元のブランチの名前で決める: 無関係の Fix を git switch fix と打って取り出していると、作業場所は「fix」と答える
+  const checkout = await usableCheckout(repo, pr, pullCheckoutOf(pr, remotes));
+  const found = await holderOf(repo, checkout.branch);
   if (found) return found;
-  const checkout = await usableCheckout(repo, pr, wanted);
-  const numbered = checkout.branch === wanted.branch ? undefined : await holderOf(repo, checkout.branch);
-  if (numbered) return numbered;
   await ensurePullBranch(repo, pr, checkout, targetRemote, remoteGit);
   const made = await create(checkout.branch);
   if (!made) throw new Error(`ワークツリーを作れませんでした: ${checkout.branch}`);
@@ -84,11 +86,9 @@ async function ensurePullBranch(repo: string, pr: PullHead, { branch, remote }: 
  * （ぶつかるなら git が断る。画面が前に確かめる）。取り出したブランチの名前を返す
  */
 export async function checkoutPullMain(repo: string, pr: PullHead, remotes: GitHubRemote[], targetRemote: string, remoteGit: RemoteGit): Promise<string> {
-  const wanted = pullCheckoutOf(pr, remotes);
-  const held = await holderOf(repo, wanted.branch);
-  const checkout = held ? wanted : await usableCheckout(repo, pr, wanted);
+  const checkout = await usableCheckout(repo, pr, pullCheckoutOf(pr, remotes));
   const { branch } = checkout;
-  const holder = held ?? (await holderOf(repo, branch));
+  const holder = await holderOf(repo, branch);
   if (holder?.main) return branch;
   if (holder) throw new Invalid(`ブランチ ${branch} はワークツリー（${holder.path}）で取り出しているので、本体には取り出せません。そのワークツリーで作業してください`);
   await ensurePullBranch(repo, pr, checkout, targetRemote, remoteGit);

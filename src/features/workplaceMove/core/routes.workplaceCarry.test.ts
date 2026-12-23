@@ -49,12 +49,21 @@ test("そのまま入ったときも控えを残す（退避の一覧には残�
   assert.equal(git("show", `${sha}:a.txt`), "mine\n");
 });
 
-const TOUCHED: [string, (ctx: Ctx, wt: string) => void][] = [
+/** 同じリポジトリの、ほかのプロジェクト */
+const otherProject = (ctx: Ctx, repo_path: string) => ctx.store.projects.create({ name: "別", repo_path, provider: "claude" });
+
+const TOUCHED: [string, (ctx: Ctx, wt: string) => unknown][] = [
   ["変更した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "a.txt"), "ほかの変更\n")],
   ["新しいファイルを足した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "other.txt"), "ほか\n")],
   ["無視しているファイルを足した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "secret.env"), "ほか\n")],
   ["同じコミットのほかのブランチに切り替えた", (_ctx, wt) => void gitIn(wt)("switch", "-q", "-c", "feat/keep")],
   ["コミットした", (_ctx, wt) => commitFile(wt, "other.txt", "ほか\n", "ほか")],
+  ["持っていった変更をさらに書き換えた", (_ctx, wt) => fs.writeFileSync(path.join(wt, "b.txt"), "もっと\n")],
+  ["持っていった変更をそのままコミットした", (_ctx, wt) => void gitIn(wt)("commit", "-q", "-am", "mine")],
+  ["別のプロジェクトのチャットの作業場所になった", (ctx, wt) => void ctx.store.chats.create({ project_id: otherProject(ctx, path.join(ctx.project.repo_path, "app")).id, provider: "claude", title: "ほか", status: "completed", worktree_path: wt })],
+  ["別のプロジェクトのフォルダになった", (ctx, wt) => void otherProject(ctx, wt)],
+  ["ターミナルを開いた", (ctx, wt) => ctx.call("POST", "/api/terminals", { key: "t1", cwd: wt, cols: 80, rows: 24, owner: "wc:1", start: null, meta: { project_id: ctx.project.id, title: "zsh" } })],
+  ["作ったブランチを元に、ほかのチャットが移る予約をした", (ctx) => void (ctx.moveBases.reservedBy = async (_repo, refs) => (refs.includes("refs/heads/feat/used") ? { chat: "ほか", ref: refs[0] } : null))],
   ["ほかのチャットの作業場所になった", (ctx, wt) => void ctx.store.chats.create({ project_id: ctx.project.id, provider: "claude", title: "ほか", status: "completed", worktree_path: wt })],
 ];
 
@@ -63,9 +72,9 @@ for (const [name, touch] of TOUCHED) {
     const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n", ".gitignore": "*.env\n" });
     write("b.txt", "mine\n");
     let wt = "";
-    ctx.provider.onCopy = () => {
+    ctx.provider.onCopy = async () => {
       wt = git("worktree", "list", "--porcelain").match(/^worktree (.*feat-used)$/m)?.[1] ?? "";
-      touch(ctx, wt);
+      await touch(ctx, wt);
     };
     ctx.provider.copyError = "壊れています";
     const res = await moveTo(ctx, chatId, "feat/used");

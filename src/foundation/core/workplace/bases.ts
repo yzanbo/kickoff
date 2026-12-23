@@ -4,7 +4,7 @@ import { z } from "zod";
 import { baseRefName, localRef, parseWorktreeBase, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
-import { currentBranch, headSha } from "./reads";
+import { branchMatcher, currentBranch, headSha } from "./reads";
 import { branchesInUse } from "./worktrees";
 
 /** 本文で受ける元（形の決まりは parseWorktreeBase） */
@@ -46,8 +46,10 @@ async function baseRefs(repo: string): Promise<string[]> {
 
 /** 元に選べるもの。画面が開くたびに読むので、追いかける先との差・退避は読まない */
 export async function readBaseChoices(repo: string, fromDir: string): Promise<WorktreeBaseChoices> {
-  const [refs, initial, inUse] = await Promise.all([baseRefs(repo), defaultBaseOf(repo, fromDir), branchesInUse(repo)]);
-  return { refs, initial, in_use: [...inUse.values()].flatMap(({ branch }) => (branch === null ? [] : [localRef(branch)])) };
+  const [refs, initial, inUse, same] = await Promise.all([baseRefs(repo), defaultBaseOf(repo, fromDir), branchesInUse(repo), branchMatcher(repo)]);
+  // 画面が綴りのまま比べられるよう、refs にある綴りでそろえる
+  const listed = (ref: string) => (refs.includes(ref) ? ref : (refs.find((other) => same(other, ref)) ?? ref));
+  return { refs, initial, in_use: inUse.map(({ branch }) => listed(localRef(branch))) };
 }
 
 /** 名前が見つからないときに並べるブランチの数（多いリポジトリで、AI への返事を埋めない） */

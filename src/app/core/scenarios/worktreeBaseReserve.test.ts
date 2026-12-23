@@ -2,9 +2,11 @@
 // 片付けるブランチを元にした組み合わせは、どちらを先に予約しても断る。元を省いていれば、片付けのあとの本体のブランチから作る
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
+import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import { chatOf, liveOf, untilIdle } from "@/features/chat/core/testing";
 import { allowCarry as allow, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
 
@@ -70,4 +72,28 @@ test("予約の元のブランチの名前を履歴で変えたら、予約も�
   await untilIdle(ctx, chatId);
   assert.ok((await chatOf(ctx, chatId)).worktree_path?.endsWith("feat-next"));
   assert.equal(git("rev-parse", "feat/next"), git("rev-parse", "renamed"));
+});
+
+test("変更を持っていく承認を待つ間に、元のブランチのワークツリーの片付けが予約されたら（綴りの大文字・小文字が違っていても）、予約せずに断る", async () => {
+  const ctx = setup();
+  const { api } = ctx;
+  const chatId = await mainChat(ctx);
+  const repo = ctx.project.repo_path;
+  const git = gitIn(repo);
+  git("config", "core.ignorecase", "true");
+  const wt = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch: "feat/base" } })).body.find((w) => !w.main)!.path;
+  gitIn(wt)("symbolic-ref", "HEAD", "refs/heads/feat/Base");
+  forgetWorktrees(repo);
+  fs.writeFileSync(path.join(repo, "a.txt"), "mine\n");
+  const { tools, release } = await busyTurn(ctx, chatId);
+  const reservedFolders = ctx.runner.reservedFolders.bind(ctx.runner);
+  const approve = async () => {
+    ctx.runner.reservedFolders = () => new Set([wt]);
+    return true;
+  };
+  await assert.rejects(tools.move({ to: "new_worktree", branch: "feat/next", base_branch: "feat/base", carry: true }, approve), /片付けを予約していて/);
+  ctx.runner.reservedFolders = reservedFolders;
+  assert.equal((await liveOf(ctx, chatId)).workplace_move, null);
+  release();
+  await untilIdle(ctx, chatId);
 });

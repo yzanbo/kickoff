@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { GitHubRemote } from "@shared/git/types";
-import { gitRepo, bareRemote, cloneOf } from "@/foundation/core/testing/gitRepo";
+import { gitIn, gitRepo, bareRemote, cloneOf } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { git } from "@/foundation/core/workplace/git";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
@@ -108,3 +108,27 @@ for (const [name, mine, theirs] of [["同じ名前", "Fix", "fix"], ["「/」の
     assert.equal(git("branch", "--show-current").trim(), "main");
   });
 }
+
+test("PR のブランチを違う綴り（git switch Fix）で取り出している作業場所があれば、それを返し、2 か所では取り出さない", async () => {
+  const { local, git } = setupRemote();
+  git("config", "core.ignorecase", "true");
+  git("branch", "--track", "fix", "origin/fix");
+  const wt = path.join(path.dirname(local), "typed");
+  git("worktree", "add", "-q", wt, "fix");
+  gitIn(wt)("symbolic-ref", "HEAD", "refs/heads/Fix");
+  forgetWorktrees(local);
+  const pr = { number: 1, head_ref: "fix", head_repo: "acme/app" };
+  const remotes = [remote("origin", "acme/app")];
+  assert.equal(path.basename((await checkoutPullWorktree(local, pr, remotes, "origin", remoteGit, creator(local))).root), "typed");
+  await assert.rejects(checkoutPullMain(local, pr, remotes, "origin", remoteGit), /ワークツリー.*本体には取り出せません/);
+});
+
+test("PR と関わりのない Fix を、本体が git switch fix と打って取り出していても、本体を PR の作業場所として返さない", async () => {
+  const { local, git } = setupRemote();
+  git("config", "core.ignorecase", "true");
+  git("branch", "Fix", "main");
+  git("symbolic-ref", "HEAD", "refs/heads/fix");
+  forgetWorktrees(local);
+  const made = await checkoutPullWorktree(local, { number: 1, head_ref: "fix", head_repo: "acme/app" }, [remote("origin", "acme/app")], "origin", remoteGit, creator(local));
+  assert.deepEqual([made.main, made.branch], [false, "pr-1"]);
+});

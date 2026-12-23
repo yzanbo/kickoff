@@ -3,9 +3,8 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { branchKey, sameBranch } from "@shared/foundation/worktreeBase";
 import { git } from "./git";
-import { caseTwinProblem, gitPrefix, hasRef, isBranchName } from "./reads";
+import { branchMatcher, caseTwinProblem, gitPrefix, hasRef, isBranchName } from "./reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { timed } from "@/foundation/core/system/stallWatch";
@@ -135,10 +134,10 @@ export async function worktreeRootFor(repo: string, branch: string): Promise<str
 
 const rootIn = (top: string, branch: string) => path.join(path.dirname(top), `${path.basename(top)}-worktrees`, branch.replace(/[\\/]+/g, "-"));
 
-/** 決まった置き場所（worktreeRootFor）でない作業場所が使っているブランチと、その作業場所（Git は 1 つのブランチを 2 か所で取り出せない）。鍵は branchKey */
-export async function branchesInUse(repo: string, { fresh = false } = {}): Promise<Map<string, GitWorktree>> {
+/** 決まった置き場所（worktreeRootFor）でない作業場所が使っているブランチと、その作業場所（Git は 1 つのブランチを 2 か所で取り出せない）。作業場所の答える綴りは、ブランチの名前と大文字・小文字が違うことがある（比べるのは branchMatcher） */
+export async function branchesInUse(repo: string, { fresh = false } = {}): Promise<{ branch: string; worktree: GitWorktree }[]> {
   const [top, list] = await Promise.all([repoTop(repo), listWorktrees(repo, { fresh })]);
-  return new Map(list.flatMap((w) => (w.branch !== null && !w.prunable && w.root !== rootIn(top, w.branch) ? [[branchKey(w.branch), w] as const] : [])));
+  return list.flatMap((w) => (w.branch !== null && !w.prunable && w.root !== rootIn(top, w.branch) ? [{ branch: w.branch, worktree: w }] : []));
 }
 
 /**
@@ -146,7 +145,17 @@ export async function branchesInUse(repo: string, { fresh = false } = {}): Promi
  * git switch Main と打った作業場所があると main を消せてしまい、そこはコミットのない状態になる。消す前にこれで見る
  */
 export async function branchHolder(repo: string, branch: string): Promise<GitWorktree | null> {
-  return (await listWorktrees(repo, { fresh: true })).find((w) => w.branch !== null && sameBranch(w.branch, branch)) ?? null;
+  const [list, same] = await Promise.all([listWorktrees(repo, { fresh: true }), branchMatcher(repo)]);
+  return list.find((w) => w.branch !== null && same(w.branch, branch)) ?? null;
+}
+
+/**
+ * ブランチを、違う綴り（大文字・小文字）で取り出している作業場所（なければ null）。git は綴りのまま比べるので、同じ綴りなら断る操作
+ * （2 か所で取り出す・取り出しているブランチの先を外から進める・名前を変えて合わせる）でも、違う綴りだと断らず、そこの作業ツリーを壊す
+ */
+export async function otherSpellingHolder(repo: string, branch: string): Promise<GitWorktree | null> {
+  const [list, same] = await Promise.all([listWorktrees(repo, { fresh: true }), branchMatcher(repo)]);
+  return list.find((w) => w.branch !== null && w.branch !== branch && !w.prunable && same(w.branch, branch)) ?? null;
 }
 
 /** 新しいワークツリーで作業するフォルダ（一番上は worktreeRootFor。プロジェクトのフォルダがリポジトリの中のフォルダなら、その中の同じ位置） */

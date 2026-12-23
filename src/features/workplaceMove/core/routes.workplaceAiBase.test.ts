@@ -153,3 +153,29 @@ test("変更を持っていく承認を待つ間に元のブランチが消え�
   await assert.rejects(tools.move({ to: "new_worktree", branch: "feat/late", base_branch: "base", carry: true }, answer), /元のブランチ「base」が見つかりません/);
   assert.equal((await liveOf(ctx, chatId)).workplace_move, null);
 });
+
+test("移す用意の間に、履歴で元のブランチの名前を変えても、新しい名前のブランチから作って移る", async () => {
+  const { ctx, chatId, git, tools, finish } = await busyChat();
+  let prepared = 0;
+  duringMove(ctx, {
+    checking: () => {
+      if (prepared++ > 0) return;
+      git("branch", "-m", "base", "renamed");
+      ctx.runner.renameReservedBase(chatId, "refs/heads/base", "refs/heads/renamed");
+    },
+  });
+  await tools.move({ to: "new_worktree", branch: "feat/renamed", base_branch: "base", continuation: "続き" }, allow);
+  assert.ok(await finish());
+  assert.equal(git("rev-parse", "feat/renamed"), git("rev-parse", "renamed"));
+  assert.deepEqual(await continuations(ctx, chatId), ["続き"]);
+});
+
+test("リモートのブランチを元に予約したら、そのコミットを専用の参照で指しておく（消えたあとの Git の掃除でなくならないように）。手元のブランチなら指さない", async () => {
+  const { git, tools } = await busyChat();
+  const kept = () => git("for-each-ref", "--format=%(objectname)", "refs/kickoff/move-base/");
+  await tools.move({ to: "new_worktree", branch: "feat/local", base_branch: "base" }, allow);
+  assert.equal(kept(), "");
+  git("update-ref", "refs/remotes/origin/x", "base");
+  await tools.move({ to: "new_worktree", branch: "feat/remote", base_branch: "origin/x" }, allow);
+  assert.equal(kept(), git("rev-parse", "base"));
+});
