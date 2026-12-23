@@ -35,6 +35,21 @@ test("止め忘れ・会議の終わりの問いと知らせ: 上の行に出し
   assert.equal(s.meetingRecordingFake.notices.length, 3);
 });
 
+test("Mac の音が届いて録音のコマンドが知らせを取り下げたら、上の行から消す。ほかの知らせは残り、Mac の通知は出し直さない", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const { recording, id, dir } = await startRecording(s);
+  const mic = { id: "n1", kind: "mic_switched", at_ms: 1000, detail: "AirPods" };
+  const silent = { id: "n2", kind: "no_system_audio", at_ms: 5000, detail: null };
+  for (const notice of [mic, silent]) s.meetingRecordingFake.emit({ type: "notice", notice });
+  await until(async () => (await ofNote(s, recording.note_path))?.notices.length === 2);
+  await until(() => s.meetingRecordingFake.notices.length === 2);
+  s.meetingRecordingFake.emit({ type: "state", state: testRecorderState({ id, dir, notices: [mic] }) });
+  await until(async () => (await ofNote(s, recording.note_path))?.notices.length === 1);
+  const shown = await ofNote(s, recording.note_path);
+  assert.deepEqual([shown?.state, shown?.notices.map((n) => n.kind)], ["recording", ["mic_switched"]]);
+  assert.equal(s.meetingRecordingFake.notices.length, 2);
+});
+
 test("止まった理由（スリープ・ディスク・Mac の終了など）: 利用者が止めたのでなければ Mac の通知で知らせ、続きを録れることを添える。まとめずに止まった録音はまとめてから置く", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const { recording, id, dir } = await startRecording(s);
