@@ -4,7 +4,8 @@ import { makeProviderStatus } from "@shared/ai/testing";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { TaskLock } from "@shared/tasks/lock";
-import { makeTaskReview } from "@shared/tasks/testing";
+import { makeTaskDetail, makeTaskReview } from "@shared/tasks/testing";
+import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import {
   branchAskProviderOf,
   chatStateTextOf,
@@ -207,7 +208,49 @@ test("reviewedWorkplaceOf: 最新完了レビューの作業場所（読み込�
 
   // review_fix で本体レビュー済みのときは、古い実行ワークツリーへ戻さず本体（null）を保つ
   const directWtChat = makeChat(10, { worktree_path: "/wt/a", task: makeChatTask(1, "direct") });
-  assert.equal(startTaskWorktreeOf("review_fix", [makeTaskReview(1, { workplace_kind: "main" })], [directWtChat], [wt]), null);
-  assert.equal(startTaskWorktreeOf("review_fix", [makeTaskReview(1, { workplace_kind: "worktree", worktree_path: "/wt/a" })], [directWtChat], [wt])?.path, "/wt/a");
-  assert.equal(startTaskWorktreeOf("review_fix", [makeTaskReview(1, { workplace_kind: null })], [directWtChat], [wt])?.path, "/wt/a");
+  const reviewed = (patch: Parameters<typeof makeTaskReview>[1]) => makeTaskDetail(1, { reviews: [makeTaskReview(1, patch)], chats: [directWtChat] });
+  assert.equal(startTaskWorktreeOf("review_fix", reviewed({ workplace_kind: "main" }), [wt]), null);
+  assert.equal(startTaskWorktreeOf("review_fix", reviewed({ workplace_kind: "worktree", worktree_path: "/wt/a" }), [wt])?.path, "/wt/a");
+  assert.equal(startTaskWorktreeOf("review_fix", reviewed({ workplace_kind: null }), [wt])?.path, "/wt/a");
+});
+
+test("前に実装したワークツリー: 実行するでは、記録した使えるワークツリーだけ（推した場所・本体・見つからないものは使わない）。画面の一覧を読む前でも分かる", () => {
+  const impl = { kind: "worktree", worktree_path: "/wt/a", branch: "task/0001-a", recorded: true } as const;
+  const of = (impl_workplace: ImplWorkplaceResolution) => startTaskWorktreeOf("execute", makeTaskDetail(1, { impl_workplace }), undefined);
+  assert.deepEqual(of(impl), { path: "/wt/a", branch: "task/0001-a" });
+  assert.equal(of({ ...impl, recorded: false }), null);
+  assert.equal(of({ kind: "main", recorded: true }), null);
+  assert.equal(of({ kind: "unavailable", reason: "missing_worktree", worktree_path: "/wt/a", recorded: true }), null);
+  // ほかの頼み方（仕様側・続ける）は作業場所を選ばせないので引かない
+  assert.equal(startTaskWorktreeOf("continue", makeTaskDetail(1, { impl_workplace: impl }), undefined), null);
+});
+
+test("［実行する］の作業場所: 前に実装したワークツリーを初めに選ぶ。もうそこにいるチャットはいまのまま、移せないチャットは理由を見せていまのままだけ", () => {
+  const impl = { path: "/wt/run", branch: "task/0095" };
+  const block = "作業中は作業場所を変えられません";
+  const summary = (chat: { worktree_path: string | null } | null, moveBlock: string | null) => {
+    const choice = placeChoiceOf("execute", true, chat, moveBlock, impl)!;
+    // 既定は、いつも選べる行
+    assert.equal(choice.options.find((o) => o.place === choice.initial)?.blocked, null);
+    return { initial: choice.initial, rows: choice.options.map((o) => `${o.place}${o.blocked === null ? "" : "（選べない）"}`) };
+  };
+  const all = { initial: "task_worktree", rows: ["task_worktree", "new_worktree", "current"] };
+  assert.deepEqual(summary(null, null), all);
+  assert.deepEqual(summary({ worktree_path: null }, null), all);
+  assert.deepEqual(summary({ worktree_path: "/wt/other" }, null), all);
+  assert.deepEqual(summary({ worktree_path: "/wt/run" }, null), { initial: "current", rows: ["new_worktree", "current"] });
+  assert.deepEqual(summary({ worktree_path: "/wt/run" }, block), { initial: "current", rows: ["new_worktree（選べない）", "current"] });
+  assert.deepEqual(summary({ worktree_path: null }, block), { initial: "current", rows: ["task_worktree（選べない）", "new_worktree（選べない）", "current"] });
+
+  const blocked = placeChoiceOf("execute", true, { worktree_path: null }, block, impl)!;
+  assert.deepEqual(blocked.options[0], { place: "task_worktree", label: "前に実装したワークツリー", note: "run · task/0095", blocked: block, worktreePath: "/wt/run" });
+  assert.equal(blocked.options[2]?.note, "前の実装がない場所で始まり、実装した作業場所の記録もそこに変わります");
+  // 移せるチャット・もうそこにいるチャットの「いまのまま」には、何も添えない
+  assert.equal(placeChoiceOf("execute", true, null, null, impl)?.options[2]?.note, null);
+  assert.equal(placeChoiceOf("execute", true, { worktree_path: "/wt/run" }, block, impl)?.options[1]?.note, null);
+
+  // 選べば、そのワークツリーのフォルダで始める（いまあるチャットは移してから）
+  const choice = placeChoiceOf("execute", true, { worktree_path: null }, null, impl);
+  assert.deepEqual(startPlanOf(3, "task_worktree", "", "実行して", choice), { kind: "existing", chatId: 3, text: "実行して", branch: null, worktreePath: "/wt/run" });
+  assert.deepEqual(startPlanOf("new", "task_worktree", "", "実行して", choice), { kind: "new_chat", text: "実行して", branch: null, worktreePath: "/wt/run" });
 });

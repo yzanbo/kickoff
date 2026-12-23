@@ -26,20 +26,20 @@
 | TSK-016 | 1 件の画面の「チャット」（直のものの下に子・ファイルのチャット・アーカイブを畳む。×・右クリックで外す） | tasks | T:taskChatModel,M |
 | TSK-017 | 一覧の行の左端につながるチャットの最も強い状態の点（重ねると状態ごとの数。ない行も幅を空ける） | tasks | T:chatDotModel,M |
 | TSK-018 | チャットをほかのプロジェクトへ移すと外して記録・タスクを消すとつながりだけ外れる | tasks | T:tasks/routes.chats |
-| TSK-019 | タスクのチャット名に番号と状態のバッジ（長い状態の名前はどこでも同じに末尾を「…」にし全文は乗せた文。狭いと名前・バッジ・番号の順に省く。通知・メニューバー・ウィンドウの題・AI の一覧・スマホも。全体・共通は前にプロジェクト名） | chat | T:chatLabel,chatTask,menubarModel,chatTabModel,M |
+| TSK-019 | タスクのチャット名に番号と状態のバッジ（長い状態名は末尾「…」・全文は乗せた文。狭いと名前・バッジ・番号の順に省く。通知・メニューバー・ウィンドウの題・AI の一覧・スマホも。全体・共通は前にプロジェクト名） | chat | T:chatLabel,chatTask,menubarModel,chatTabModel,M |
 | TSK-020 | 名前を変える欄は番号を前に固定し名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
 | TSK-023 | AI がタスク・タスク候補（フォルダも）を聞かずに読む・変える（チェック済みのステップは変えない・状態はどこへでも・つなぐのは自分のチャットだけ・つなぎ替えと候補の完了・取消は確かめ）・指示にタスクと確かめの結果を添える（済んだ指摘は題だけ。全文は read_task） | tasks | T:tasks/tools,tools.proposals,routes.candidateFolders,tasks/turnParts,aiText,aiTextTables |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ。前に出した状態・ステップの確かめは押せない「済み」） | tasks | T:proposalModel,routes.proposals,timeline,migrations.v34,M |
-| TSK-025 | 頼む・直すボタンは押すと（送信待ちでも）移す先へ移す。チャット（実装後レビューは実装場所が同じ直結と `inherited` 子孫。仕様側は直結だけ。自動の再開待ちも出す）・作業場所（実装場所が不明なら選んで記録）・AI（モデル・推論の深さ・ファストモード）・頼む文を選ぶ。ステップ作成へ移すものは「ステップを書いたら止まる」 | tasks | T:routes.start,routes.startButtons,routes.implWorkplace,startButtons,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,M |
+| TSK-025 | 頼む・直すボタンは押すと（送信待ちでも）移す先へ移す。チャット（実装後レビューは実装場所が同じ直結と `inherited` 子孫。仕様側は直結だけ。自動の再開待ちも出す）・作業場所（実装場所が不明なら選んで記録。実行するは、前に実装したワークツリーがあれば初めに選び、そこで作業中のチャットがあれば確かめる）・AI（モデル・推論の深さ・ファストモード）・頼む文を選ぶ。ステップ作成へ移すものは「ステップを書いたら止まる」 | tasks | T:routes.start,routes.startButtons,routes.implWorkplace,startButtons,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,busyWorkplace,M |
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 6 つの頼み方（送るボタンと移す先の説明はボタンの表から）・差し込み・既定復元。いまない状態の id・edit_task の種類があれば、欄と頼むボタンのポップオーバーで知らせて既定に戻せる） | tasks | T:tasks/prompts,startButtons,routes.start,routes.branchSuggest,migrations.v28,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketFoldModel,M |
 | TSK-028 | ボードの列「タスクの状態」（大グループの 5 列を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,taskBuckets,M |
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
-| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く・DB に入れるのは 1 つのトランザクションで、入れられなければフォルダの名前を戻す）。控えを読めない・新しすぎるときは行にそう出して先に確かめ、印の状態で取り込む（読めない控えは別の名前で残し、新しすぎる控えは書き直さない）。起動したときに前の版の控えを DB の中身で書き直す | tasks | T:importing,routes.imports,routes.backupVersions,backup,pendingModel,boardModel,M |
+| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く・DB に入れられなければフォルダ名を戻す）。控えを読めない・新しすぎるときは行に出して確かめ、印の状態で取り込む（読めない控えは別名で残し、新しすぎる控えは書き直さない）。起動時に前の版の控えを書き直す | tasks | T:importing,routes.imports,routes.backupVersions,backup,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 | TSK-035 | 仕様レビュー確認・実装後レビュー確認の 1 件の画面に、その側のいちばん新しい「仕様レビュー N.md」「実装後レビュー N.md」（古い「レビュー N.md」は実装後）を開く行 | tasks | T:fileTreeModel,tasks/names,M |
 | TSK-036 | AI が人の番・完了・取消へ移した作業の完了の通知に「タスク 0095 を実装後レビュー待ちにしました」、ステップ作成で書いて止めたら「…のステップを書きました」（Mac だけ） | tasks | T:turnNotes,tasks/tools,notifications/routes |
@@ -50,14 +50,14 @@
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていればつなぎ替えの確かめ。子チャットはつながない） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 新しいワークツリーの接頭辞 8 候補＋なし・AI編集可否・左 1 プッシュ実効値表示と［AI に考えてもらう］［∨］詳細（モデル一覧 4 AI でモデル・推論の深さ・指示、Cursor は既定、プロジェクト既定保存） | tasks | T:routes.start,routes.branchSuggest,branches,branchSuggestModel,taskStartModel,M |
 | TSK-043 | タスク候補のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前） | notes | T:docsWindowModel,M |
-| TSK-064 | 1 件の画面で押したノート・コード・PR・Issue・CI・URL（Kickoff のブラウザ）をタスク関連ウィンドウのタブで開く（タスクごとに 1 つ・本体より前・2 つ目からはずらす。左にファイル・参考資料・GitHub の一覧。中で押したリンク・足したノートも同じ所、チャットとほかのタスクは本体。⌘W はタブ、タブがなければウィンドウを閉じる。✕ とタスクを消したときは書きかけを確かめて閉じる。ほかで消えたら、書きかけが片付くまで残す。別ウィンドウを開けなければいつもの開き先） | tasks | T:taskItem,relatedModel,relatedWindow,openScope,tabKinds,fileTabs,windowPlacement,M |
-| TSK-065 | タスク関連ウィンドウのタブ（どの種類も）を、右クリック・ウィンドウの外へのドラッグで、それだけの別ウィンドウに出す（書きかけも移る）。同じものを押すと前に出す。「タスク関連ウィンドウに戻す」で戻る。中のページが開いた新しいタブはタスク関連ウィンドウへ | tasks | T:tabWindow,popOutTab,tabTransfer,windowRequests,popoutKinds,M |
+| TSK-064 | 1 件の画面で押したノート・コード・PR・Issue・CI・URL（Kickoff のブラウザ）をタスク関連ウィンドウのタブで開く（タスクごとに 1 つ・本体より前・2 つ目からずらす。左にファイル・参考資料・GitHub の一覧。中のリンク・足したノートも同じ所、チャットとほかのタスクは本体。⌘W はタブ、なければウィンドウを閉じる。✕ とタスクの削除は書きかけを確かめて閉じ、ほかで消えたら片付くまで残す。開けなければいつもの開き先） | tasks | T:taskItem,relatedModel,relatedWindow,openScope,tabKinds,fileTabs,windowPlacement,M |
+| TSK-065 | タスク関連ウィンドウのタブを、右クリック・外へのドラッグで別ウィンドウに出す（書きかけも移る）。同じものを押すと前に出す。「タスク関連ウィンドウに戻す」で戻る。中のページが開いた新しいタブはタスク関連ウィンドウへ | tasks | T:tabWindow,popOutTab,tabTransfer,windowRequests,popoutKinds,M |
 | TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ） | tasks | T:chatSelectionModel,taskFollowModel,M |
 | TSK-061 | ステップ・レビューの観点を足す欄の書きかけはタスクと欄ごとに残る。保存に失敗した文は同じウィンドウの欄に残し知らせを出す。成功した書き込みだけを消す。削除済みのタスクは別ウィンドウでも入力できず、タスク・プロジェクトを消すと保存値を片付ける。最初のリストができると空の欄へ移る | tasks | T:addDrafts,M |
-| TSK-062 | プロジェクトの画面の見出しの「タスク」のボタン（共通では出さない・⌘K はボタンが見えているときだけ・既定のキーなし）で、大グループごとのタスクの一覧を開く（行に状態の点・番号・名前・状態。完了・取消は開くたびに畳む。↑↓・Esc。更新で行が消えてもピントを保つ） | tasks | T:headerTasksModel,registry,M |
-| TSK-063 | 見出しのタスクの一覧の行で、タスクの 1 件の画面とチャット（作業を頼まれたチャット、なければ最後に動いた親のないチャット。アーカイブ・ノートのチャットは除く）の両方を開く。このウィンドウに開くなら最大表示を解く。ピントはパネル・右の欄に開いたチャットの入力欄、ほかはタスクの画面 | tasks | T:taskChatModel,headerTasksModel,resolveOpenPlace,focusWait,M |
+| TSK-062 | プロジェクトの画面の見出しの「タスク」のボタン（共通にはない・⌘K は見えているときだけ・既定のキーなし）で、大グループごとの一覧を開く（行に状態の点・番号・名前・状態。完了・取消は開くたびに畳む。↑↓・Esc。更新で行が消えてもピントを保つ） | tasks | T:headerTasksModel,registry,M |
+| TSK-063 | 見出しのタスクの一覧の行で、1 件の画面とチャット（作業を頼まれたもの、なければ最後に動いた親のないもの。アーカイブ・ノートは除く）を開く。このウィンドウに開くなら最大表示を解く。ピントはパネル・右の欄に開いたチャットの入力欄、ほかはタスクの画面 | tasks | T:taskChatModel,headerTasksModel,resolveOpenPlace,focusWait,M |
 | TSK-052 | いま見えているチャット（中央・右の欄の子チャット。アーカイブ済みも）のタスクの行を一覧で灰色にする（一覧と同じプロジェクトだけ・候補の行は付けない・ツールパネルとその別ウィンドウと画面だけの別ウィンドウ） | tasks | T:highlightModel,knownChatHooks,childChatsRelay,M |
-| TSK-053 | 灰色の行のある畳んだまとまり（大見出し・大グループの見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで開いたまま・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは開かない） | tasks | T:foldModel,M |
+| TSK-053 | 灰色の行のある畳んだまとまり（大見出し・大グループの見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは除く） | tasks | T:foldModel,M |
 | TSK-054 | 灰色の行が増えた・新しい選択・一覧が見えたとき、隠れていればそこまでスクロール（運ぶ間は待つ・閉じたツールパネルと画面だけの別ウィンドウは動かさない） | tasks | T:scrollModel,M |
 | TSK-045 | 「レビュー指摘」の欄にレビューごとの見出し（側・番号・状態・観点と指摘の数・☑ の数。直す範囲の ☑ がある回は初めから開く）・部分（コード・仕様）・観点（人は足す・直す・消す・チェック）・経緯・過去資料を出し、欄・回・リスト・行の開閉を独立保存 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,taskReviewsModel,taskStepsModel,migrations.v21,migrations.v26,M |
 | TSK-055 | 回は側（仕様・実装後）ごと。AI が始めたとき（送った・レビュー中へ移した・観点や指摘を書いた）に始め、中断した回は見ていたもの（.md と Git）が同じなら続き・変われば閉じて新しい回。レビュー中は「終えて確認にする」（回が始まるまで不可）と「中断して戻す」だけ（AI はほかへは中断して戻してから）。AI は ☐ の観点だけ書き直し、new_review で新しい回 | tasks | T:reviewRoundModel,reviewSnapshot,routes.reviewRounds,routes.states,routes.reviewQueue,routes.startButtons,tasks/tools,tasks/flow,taskStateModel,stateDropModel,M |
@@ -67,6 +67,6 @@
 | TSK-047 | 「GitHub」欄で PR・Issue を複数紐づけ・解除（URL 正規化・重複防止・連携先でいま聞けたものはアプリ内、他は保存 URL・控え復元） | tasks | T:tasks/githubLinks,routes.githubLinks,taskGitHubModel,migrations.v22,M |
 | TSK-050 | 「GitHub」欄の行に題名と、状態（GitHub と同じ名前・色）・PR のブランチ（元 → マージ先）を出す（欄が狭ければ状態・ブランチは次の行、リポジトリ名を省く。欄を開いた・ウィンドウに戻った・紐づけを変えたときに GitHub に聞く。聞けなければ最後に確認した状態か「状態を取れません」と理由） | tasks | T:githubStates,routes.githubLinks,taskGitHubModel,itemState,itemLookup,M |
 | TSK-051 | AI が `edit_task` の `add_github`（URL か連携先の「#番号」）・`remove_github` で紐づけ・外し（作った PR・Issue は聞かずに、ほかは頼まれたときだけ）、`read_task`（理由つき・10 秒まで待つ）と送るたびの文脈（2 秒まで・取れなければ「状態を取れません」だけ）に紐づけの ID と状態を出す | tasks | T:tools.github,aiGitHubText,githubStates,mcpTools,M |
-| TSK-048 | 実装場所の記録（DB・控え・古いタスクの補完）。実装側の頼むボタンとステップ作成を通った実装中・修正中への移しで上書きし、AI が直に入るときは確かめられる記録を残す（確かめられない記録はないのと同じ）。頼む先の行の［実装の作業場所をここにする］ | tasks | T:tasks/workplace,routes.start,routes.implWorkplace,routes.imports,tools.implWorkplace,migrations.v23 |
+| TSK-048 | 実装場所の記録（DB・控え・古いタスクの補完）。実装側の頼むボタンとステップ作成を通った実装中・修正中への移しで上書きし、AI が直に入るときは確かめられる記録を残す（確かめられない記録はないのと同じ）。AI に場所を伝え、チャットで頼まれて違う場所で始めるときは移るかを聞かせる。頼む先の行の［実装の作業場所をここにする］ | tasks | T:tasks/workplace,routes.start,routes.implWorkplace,routes.imports,tools.implWorkplace,migrations.v23 |
 | TSK-066 | チャットが使ったワークツリーのブランチをタスクに記録する（離れても残り、控えにも書く） | tasks | T:recordModel,branches/reads,taskBranches,backup,migrations.v45 |
 | TSK-049 | 頼むボタンの依頼にタスクの行 ID と番号の印（押すたびに新しい番号。人の移しとチャットの入れ替えで消す）を付け、送る直前に行 ID・番号か状態（実装後レビューは実装場所も）が合わない依頼（取り込み直す前の行・前の印も）は送信待ちから外して知らせる。送信待ちから消すと作業を頼まれたチャットを空にする（回は送るとき） | tasks | T:routes.requests,routes.reviewQueue,routes.queueGate,queueGate,start.inChat,queueOps,M |

@@ -23,6 +23,7 @@ import {
   startPlanOf,
   startTaskWorktreeOf,
   targetOf,
+  taskWorktreeLabel,
   type StartPlace,
   type StartTarget,
 } from "./taskStartModel";
@@ -65,11 +66,11 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
         : (chats.find((c) => c.id === target) ?? null);
   const busy = chat?.status === "running";
   const ai = useTaskChatAiOptions({ projectId, chat });
-  // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通）
-  const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
-  // 実装後レビュー修正中の［続ける］は、直しを始めたときと同じく、レビューした（なければ実行した）ワークツリーで新しいチャットを動かす
+  // 実行するは前に実装したワークツリー、実装後レビュー修正中の［続ける］は、直しを始めたときと同じく、レビューした（なければ実行した）ワークツリーを使う
   const placeKind = placeKindOf(state, kind);
-  const taskWorktree = isReview || isSpec ? null : startTaskWorktreeOf(placeKind, detail.reviews, detail.chats, worktrees);
+  const taskWorktree = isReview || isSpec ? null : startTaskWorktreeOf(placeKind, detail, worktrees);
+  // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通。一覧を読む前でも、使うワークツリーがあれば選ばせる）
+  const hasGitWorkplace = taskWorktree !== null || (worktrees?.length ?? 0) > 0;
   const placeChoice = isSpec ? null : placeChoiceOf(placeKind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
   const place = placeOf(picked.place, placeChoice);
   // ワークツリーが使っているブランチ（既定の名前と AI の案は、これと重ならない名前にする）
@@ -114,9 +115,12 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
                 body,
                 { branch: plan.branch, worktreePath: plan.worktreePath },
                 { hasGitWorkplace, initialBranch: branch.branch },
-                { ...(isReview || isSpec ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
+                { ...(isReview || isSpec ? { checkBusy: false } : {}), confirmWorktree: kind === "execute", provider: ai.provider, options: ai.optionsPatch },
               )
-            : chat !== null && (await startInChat(projectId, task, button, chat, body, { branch: plan.branch, worktreePath: plan.worktreePath }, { options: ai.optionsPatch }));
+            : chat !== null && (await startInChat(projectId, task, button, chat, body, { branch: plan.branch, worktreePath: plan.worktreePath }, {
+                options: ai.optionsPatch,
+                ...(taskWorktree === null ? {} : { worktreeLabel: taskWorktreeLabel(taskWorktree) }),
+              }));
         if (!started) return;
         setPicked({ target: null, place: null });
         setReviewPlace(null);

@@ -11,6 +11,8 @@ import { lockAskNotice, type TaskLock } from "@shared/tasks/lock";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskReview } from "@shared/tasks/reviews";
 import { startButtonsOf, type StartButton } from "@shared/tasks/startButtons";
+import type { TaskDetail } from "@shared/tasks/types";
+import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import { byActive } from "@/features/chat/ui";
 import { lockChatOpenOf, type LockChatOpen } from "@/features/tasks/ui/taskStateModel";
 
@@ -39,7 +41,7 @@ export const startLockOf = (lock: TaskLock | null, open: boolean): string | null
 
 /** 頼む先（チャットの ID か、新しいチャット） */
 export type StartTarget = number | "new";
-/** 作業場所（新しいワークツリーへ・実行したチャットのワークツリーで・いまのまま（新しいチャットなら本体）） */
+/** 作業場所（新しいワークツリーへ・前に実装した（直しなら実行した）ワークツリーで・いまのまま（新しいチャットなら本体）） */
 export type StartPlace = "new_worktree" | "task_worktree" | "current";
 
 /** 頼む先に選べるチャット（直につないだ・アーカイブしていないもの。最後に動いた順） */
@@ -77,8 +79,11 @@ export interface PlaceChoice {
 const newWorktreeOption = (blocked: string | null): PlaceOption => ({ place: "new_worktree", label: "新しいワークツリー", note: null, blocked, worktreePath: null });
 /** 作業場所を変えずに始める行（新しいチャットなら本体） */
 const currentOption = (label: string, note: string | null): PlaceOption => ({ place: "current", label, note, blocked: null, worktreePath: null });
+/** 頼むときに使う、いまあるワークツリー（フォルダとブランチ） */
+export type StartWorktree = Pick<GitWorktree, "path" | "branch">;
+
 /** いまあるワークツリーで始める行 */
-const worktreeOption = (label: string, w: GitWorktree, blocked: string | null): PlaceOption => ({
+const worktreeOption = (label: string, w: StartWorktree, blocked: string | null): PlaceOption => ({
   place: "task_worktree",
   label,
   note: taskWorktreeLabel(w),
@@ -124,28 +129,53 @@ export function reviewedWorkplaceOf(reviews: readonly TaskReview[], worktrees: r
  */
 export const placeKindOf = (state: TaskState, kind: TaskPromptKind): TaskPromptKind => (state === "impl_review_fixing" ? "review_fix" : kind);
 
-/** 頼むときに使う既存のワークツリー（review_fix で本体レビュー済みなら、古い実行ワークツリーへ戻さず本体にする） */
+/** 前に実装したワークツリー（記録があって、いまも使えるもの。つないだチャットから推した場所は、実装のある所とは限らないので使わない） */
+const implWorktreeOf = (impl: ImplWorkplaceResolution): StartWorktree | null =>
+  impl.kind === "worktree" && impl.recorded ? { path: impl.worktree_path, branch: impl.branch } : null;
+
+/**
+ * 頼むときに使う既存のワークツリー（なければ null）。実行するは前に実装したワークツリー（コアが確かめた記録なので、画面のワークツリーの一覧を待たない）、
+ * 直しはレビューした（なければ実行した）ワークツリー（本体でレビューしていれば、古い実行ワークツリーへ戻さず本体にする）
+ */
 export function startTaskWorktreeOf(
   kind: TaskPromptKind,
-  reviews: readonly TaskReview[],
-  chats: readonly Chat[],
+  { reviews, chats, impl_workplace }: Pick<TaskDetail, "reviews" | "chats" | "impl_workplace">,
   worktrees: readonly GitWorktree[] | undefined,
-): GitWorktree | null {
-  if (kind !== "review_fix") return taskWorktreeOf(chats, worktrees);
+): StartWorktree | null {
+  if (kind === "execute") return implWorktreeOf(impl_workplace);
+  if (kind !== "review_fix") return null;
   const reviewed = reviewedWorkplaceOf(reviews, worktrees);
   if (reviewed.kind === "worktree") return reviewed.worktree;
   if (reviewed.kind === "main") return null;
   return taskWorktreeOf(chats, worktrees);
 }
 
-/** 実行したワークツリーの呼び名（フォルダの名前とブランチ） */
-export const taskWorktreeLabel = (w: GitWorktree): string => (w.branch ? `${folderName(w.path)} · ${w.branch}` : folderName(w.path));
+/** ワークツリーの呼び名（フォルダの名前とブランチ） */
+export const taskWorktreeLabel = (w: StartWorktree): string => (w.branch ? `${folderName(w.path)} · ${w.branch}` : folderName(w.path));
+
+/**
+ * ［実行する］の作業場所。既定は、前に実装したワークツリー（impl）があればそこ（まだ取り込んでいない実装は、そこにしかないため）、なければ新しいワークツリー。
+ * 頼む先のチャットがもうそこにいれば（impl がなければ、どこかのワークツリーにいれば）いまのまま。移せないチャット（moveBlock。作業中など）は
+ * いまのままだけを選べ、ほかの行は理由と一緒に見せる。もうそこにいるかを先に見るのは、そこで作業中のチャットに「前の実装がない場所で始まる」と出さないため
+ */
+function executePlaceOf(chat: Pick<Chat, "worktree_path"> | null, moveBlock: string | null, impl: StartWorktree | null): PlaceChoice {
+  if (impl === null || chat?.worktree_path === impl.path) {
+    return {
+      options: [newWorktreeOption(moveBlock), currentOption("いまのまま", null)],
+      initial: moveBlock !== null || chat?.worktree_path ? "current" : "new_worktree",
+    };
+  }
+  const lost = moveBlock === null ? null : "前の実装がない場所で始まり、実装した作業場所の記録もそこに変わります";
+  return {
+    options: [worktreeOption("前に実装したワークツリー", impl, moveBlock), newWorktreeOption(moveBlock), currentOption("いまのまま", lost)],
+    initial: moveBlock === null ? "task_worktree" : "current",
+  };
+}
 
 /**
  * 作業場所の選び方（選ばせないなら null）。
- * - 実行する: Git の作業場所があるプロジェクトだけ。既定は新しいワークツリー。ただし頼む先のチャットがもうワークツリーにいれば、いまのまま。
- *   移せないチャット（moveBlock。作業中など）は、いまのままだけ
- * - レビュー: 新しいチャットで頼み、実行したチャットのワークツリー（taskWorktree）があるときだけ。既定はそこ（本体では実行した変更が見えない）。
+ * - 実行する: Git の作業場所があるプロジェクトだけ（executePlaceOf）
+ * - 直し: 新しいチャットで頼み、実行したチャットのワークツリー（taskWorktree）があるときだけ。既定はそこ（本体では実行した変更が見えない）。
  *   新しいワークツリーは選ばせない（本体のいまのコミットから作るので、やはり変更が見えない）。いまあるチャットは、そのチャットの作業場所のまま
  * - 仕様側（仕様レビュー開始・仕様修正開始）・続けるは、いまのまま（新しいチャットなら本体）
  */
@@ -154,7 +184,7 @@ export function placeChoiceOf(
   hasGitWorkplace: boolean,
   chat: Pick<Chat, "worktree_path"> | null,
   moveBlock: string | null,
-  taskWorktree: GitWorktree | null = null,
+  taskWorktree: StartWorktree | null = null,
 ): PlaceChoice | null {
   if (kind === "review") return null;
   if (kind === "review_fix") {
@@ -164,11 +194,7 @@ export function placeChoiceOf(
       initial: "task_worktree",
     };
   }
-  if (kind !== "execute" || !hasGitWorkplace) return null;
-  return {
-    options: [newWorktreeOption(moveBlock), currentOption("いまのまま", null)],
-    initial: moveBlock !== null || chat?.worktree_path ? "current" : "new_worktree",
-  };
+  return kind === "execute" && hasGitWorkplace ? executePlaceOf(chat, moveBlock, taskWorktree) : null;
 }
 
 /** 作業場所（選ばせないなら、いまのまま。選んでいない・選べない行や一覧にない行を選んでいたら、既定） */

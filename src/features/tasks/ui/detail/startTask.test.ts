@@ -225,3 +225,51 @@ test("setImplWorkplaceHere: 確かめてから PUT impl-workplace で記録を�
   assert.deepEqual(calls, [{ method: "PUT", url: "/api/projects/1/tasks/12/impl-workplace", body: { kind: "worktree", worktree_path: "/repo-wt-a" } }]);
   assert.deepEqual(applied, [112]);
 });
+
+test("前に実装したワークツリーで始める: いまあるチャットは移してから送り、やめたら送らない。新しいチャットは［実行する］のときだけ作業中のチャットを確かめる", async () => {
+  const task = makeTaskSummary(12, { state: "impl_waiting" });
+  const chat = makeChat(15);
+  const calls = stubFetch((url) =>
+    url.startsWith("/api/chats/15") ? Response.json({ chat, events: [], has_earlier: false, after_missing: false, approvals: [], live: { running: false }, streaming_text: null, streaming_length: 0 }) : Response.json({ result: "sent", chat, detail: makeTaskDetail(12) }),
+  );
+  const at = { branch: null, worktreePath: "/wt/run" };
+  const order: string[] = [];
+  let ok = false;
+  const effects = {
+    moveWorkplace: async (_chat: unknown, place: WorkplaceChoice, label: string | undefined) => {
+      order.push(`move:${place.kind === "existing" ? place.path : place.kind}:${label}`);
+      return ok;
+    },
+    confirmBusy: async (_projectId: number, path: string) => {
+      order.push(`busy:${path}`);
+      return ok;
+    },
+    checkBusy: async () => {
+      throw new Error("本体の確かめは出さない");
+    },
+    applyDetail: () => undefined,
+    invalidateWorktrees: () => undefined,
+    registerChat: () => undefined,
+    showChat: () => undefined,
+    notifyQueued: () => undefined,
+  };
+  const inChat = () => startInChat(1, task, { kind: "execute" }, chat, "実行して", at, { worktreeLabel: "run · task/0012", effects });
+  const inNew = (opts: { confirmWorktree?: boolean }) => startInNewChat(1, task, "execute", "実行して", at, { hasGitWorkplace: true, initialBranch: "task/0012" }, { ...opts, effects });
+
+  // やめたら、何も送らない
+  assert.equal(await inChat(), false);
+  assert.equal(await inNew({ confirmWorktree: true }), false);
+  assert.deepEqual(order, ["move:/wt/run:run · task/0012", "busy:/wt/run"]);
+  assert.equal(calls.length, 0);
+
+  ok = true;
+  assert.equal(await inChat(), true);
+  assert.equal(await inNew({ confirmWorktree: true }), true);
+  assert.deepEqual(calls.map((c) => c.url), ["/api/chats/15?limit=1", "/api/projects/1/tasks/12/start-chat", "/api/projects/1/tasks/12/new-chat"]);
+  assert.deepEqual(calls.at(-1)?.body, { text: "実行して", kind: "execute", worktree_path: "/wt/run" });
+
+  // 直し・続き（confirmWorktree なし）は聞かない
+  order.length = 0;
+  assert.equal(await inNew({}), true);
+  assert.deepEqual(order, []);
+});
