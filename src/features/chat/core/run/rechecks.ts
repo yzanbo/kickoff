@@ -8,8 +8,9 @@ import type { RunShell } from "./shell";
  * その終わりに withIdleChat が見直す）。send: false なら印を外すだけ（準備の間に止めるよう頼まれた）
  */
 export function recheckNoteHold(shell: RunShell, run: ChatRun, send = true) {
+  if (shell.shuttingDown) return;
   const chat = shell.deps.store.chats.get(run.chatId);
-  if (!chat || shell.shuttingDown) return;
+  if (!chat) return;
   const wait = shell.noteWaitOf(chat);
   if (shell.runs.noteWaitUnsent(run.chatId, wait)) shell.runs.publish(run.chatId);
   if ((wait !== null && send) || !run.run.gates.note || run.busy) return;
@@ -38,6 +39,7 @@ export function rechecks(shell: RunShell) {
 
     /** ノートの準備の様子が変わったとき（ノートの準備を待つかを答える機能が呼ぶ）: そのノートのチャットを見直す */
     recheckNote(projectId: number, notePath: string) {
+      if (shell.shuttingDown) return;
       for (const run of shell.runs.all()) {
         const chat = shell.deps.store.chats.get(run.chatId);
         if (chat?.project_id === projectId && chat.note_path === notePath) recheckNoteHold(shell, run);

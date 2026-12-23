@@ -34,6 +34,8 @@ export function fakeMeetingRecording() {
     diarized: [] as DiarizeRequest[],
     turns: { 0: [], 1: [] } as Record<number, DiarTurn[]>,
     diarizeError: null as string | null,
+    /** 話者分離をここまで待たせる（分析の間の様子を確かめる。null なら待たせない） */
+    diarizeUntil: null as Promise<void> | null,
     merged: [] as string[],
     /** 区切りから書き出した音声（起こし直す。録音のコマンドの extract の偽物）: [音声, 頭の ms, 終わりの ms] */
     extracted: [] as [string, number, number][],
@@ -79,6 +81,7 @@ export function fakeMeetingRecording() {
         },
         diarize: async (request) => {
           fake.diarized.push(request);
+          await fake.diarizeUntil;
           if (fake.diarizeError) throw new Error(fake.diarizeError);
           return fake.turns[request.channel] ?? [];
         },

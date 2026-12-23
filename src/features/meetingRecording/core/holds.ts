@@ -9,7 +9,7 @@ import type { NotesApi } from "@/features/notes/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { SettingsApi } from "@/features/settings/core/index";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
-import type { ResolvedPlace } from "./notePlace";
+import { projectIdOfPlace, type ResolvedPlace } from "./notePlace";
 import type { RecordingRow, RecordingStore } from "./store";
 
 /** AI に書かせない間・人が動かせない間の断りの文（読むのはかまわない） */
@@ -30,33 +30,34 @@ interface HoldDeps {
 export function createRecordingHolds(d: HoldDeps): { refresh(): Promise<void> } {
   // 書かせないノートと音声の絶対パス（録音の様子が変わるたびに引き直す）
   let held: string[] = [];
-  /** 引き直しの回数（重なった引き直しのうち、最後に始めたものだけを使う: 古い様子で上書きしないため） */
-  let round = 0;
+  /** 前の引き直しの終わり（重なったら順に並べる: 古い様子で上書きせず、待つ側が「その知らせまでの守りになった」と言えるように） */
+  let last: Promise<void> = Promise.resolve();
   // 守るパスそのものか、それを含むフォルダへの書き込み・移動を断る（isInside は同じパスにも当たる）
   d.notes.addWriteHold((target) => (held.some((p) => isInside(target, p)) ? HELD_REASON : null));
-  // プロジェクトの ID（共通のノートは共通のプロジェクト。プロジェクトの店の ID で比べる）
-  const projectIdOf = (row: RecordingRow) => (row.place.kind === "common" ? (d.notes.commonProject()?.id ?? null) : row.place.project_id);
-  d.projects.addFolderLock((projectId) => (d.store.unfinished().some((row) => projectIdOf(row) === projectId) ? FOLDER_LOCK_REASON : null));
+  d.projects.addFolderLock((projectId) => (d.store.unfinished().some((row) => projectIdOfPlace(row.place, d.notes.commonProject) === projectId) ? FOLDER_LOCK_REASON : null));
   d.settings.onUpdate({
     before(patch, current) {
       const moves = FOLDER_SETTINGS.some((key) => patch[key] !== undefined && patch[key] !== current[key]);
       if (moves && d.store.unfinished().length > 0) throw new Conflict(`${FOLDER_LOCK_REASON}ので、ノートのフォルダを変えられません。済んでから行ってください`);
     },
   });
-  return {
-    async refresh() {
-      const mine = ++round;
-      const paths: string[] = [];
-      for (const row of d.store.unfinished()) {
-        try {
-          const place = d.resolve(row.place);
-          const dir = await d.notes.areaFiles.dir(place.project, place.area);
-          paths.push(path.join(dir, row.note_path), ...row.audio_files.map((f) => path.join(dir, audioPathFor(row.note_path, f.name))));
-        } catch {
-          // 置き場所がなくなった（プロジェクトを消した）録音は守れない
-        }
+  const reload = async () => {
+    const paths: string[] = [];
+    for (const row of d.store.unfinished()) {
+      try {
+        const place = d.resolve(row.place);
+        const dir = await d.notes.areaFiles.dir(place.project, place.area);
+        paths.push(path.join(dir, row.note_path), ...row.audio_files.map((f) => path.join(dir, audioPathFor(row.note_path, f.name))));
+      } catch {
+        // 置き場所がなくなった（プロジェクトを消した）録音は守れない
       }
-      if (mine === round) held = paths;
+    }
+    held = paths;
+  };
+  return {
+    refresh() {
+      last = last.then(reload, reload);
+      return last;
     },
   };
 }

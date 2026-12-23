@@ -22,6 +22,9 @@ export function placeOfNote(project: Project, area: NoteArea): MeetingRecordingP
   return isCommonProject(project) ? { kind: "common" } : { kind: "notes", project_id: project.id };
 }
 
+/** 置き場所のプロジェクトの ID（共通のノートは共通のプロジェクト。共通のノートを使えなければ null） */
+export const projectIdOfPlace = (place: MeetingRecordingPlace, commonProject: () => Project | null): number | null => (place.kind === "common" ? (commonProject()?.id ?? null) : place.project_id);
+
 /** 置き場所をプロジェクトと欄にする（ない・アーカイブした・共通のノートを使えなければ投げる） */
 export function resolvePlace(place: MeetingRecordingPlace, d: { project(id: number): Project | undefined; commonProject(): Project | null }): ResolvedPlace {
   if (place.kind === "common") {

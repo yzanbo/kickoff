@@ -178,6 +178,9 @@ export function createRecordingStore(db: DatabaseSync) {
     /** そのノートの録音（新しい順） */
     ofNote: (place: MeetingRecordingPlace, notePath: string): RecordingRow[] =>
       many("WHERE place = ? AND project_id IS ? AND note_path = ? ORDER BY id DESC", place.kind, projectIdOf(place), notePath),
+    /** そのノートの済んでいない録音（新しい順。様子を配るたびに聞かれるので、済んだ録音の話者の区間を読まない） */
+    unfinishedOfNote: (place: MeetingRecordingPlace, notePath: string): RecordingRow[] =>
+      many("WHERE state IN ('recording', 'processing', 'diarizing') AND place = ? AND project_id IS ? AND note_path = ? ORDER BY id DESC", place.kind, projectIdOf(place), notePath),
     /** その置き場所の録音（動かしたノート・音声の付け替えで、パスの前の部分で探す） */
     inPlace: (place: MeetingRecordingPlace): RecordingRow[] => many("WHERE place = ? AND project_id IS ? ORDER BY id", place.kind, projectIdOf(place)),
     /** Kickoff の中でノートを動かした（置き場所・ノートのパス・音声の名前を付け替える） */

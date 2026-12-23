@@ -3,13 +3,13 @@ import { test } from "vitest";
 import { makeRecordingSummary as recording } from "@shared/meetingRecording/testing";
 import { bannerOf, lockOf, playBlockOf } from "./bannerModel";
 
-test("上の行: 録音中は経過と止める・止めたあとは話者を付けるまで AI でまとめるを押せない・済んだら話者の名前。AI に見せないノートは AI でまとめるを出さない", () => {
+test("上の行: 録音中は経過と止める・止めたあとは話者を付けている間も AI でまとめるを押せる（送った指示はコアが待たせる）・済んだら話者の名前。AI に見せないノートは AI でまとめるを出さない", () => {
   const now = Date.parse("2026-12-13T01:12:30.000Z");
   const rec = bannerOf(recording(), now, false, null);
   assert.equal(rec.text, "会議の録音中 0:12:30");
   assert.equal(rec.canStop, true);
   assert.deepEqual(rec.summarize, { blocked: "会議の録音を止めてから押せます" });
-  assert.deepEqual(bannerOf(recording({ state: "diarizing" }), now, false, null).summarize, { blocked: "話者を付けています" });
+  assert.deepEqual(bannerOf(recording({ state: "diarizing" }), now, false, null).summarize, { blocked: null });
   const done = bannerOf(recording({ state: "done", speakers: { labels: ["話者 1", "話者 2"], names: {}, samples: {}, counts: { mic: null, app: null } } }), now, false, null);
   assert.equal(done.text, "会議の録音・話者 2 人");
   assert.equal(done.canName, true);

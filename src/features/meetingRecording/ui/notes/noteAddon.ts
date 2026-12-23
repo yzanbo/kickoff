@@ -1,12 +1,13 @@
-// notes の登録先 noteAddons への会議の録音の実装: 欄の「会議の録音を始める」・録音のノートの上の行・書かせない間と鳴らせない間・
+// notes の登録先 noteAddons への会議の録音の実装: 欄の「会議の録音を始める」・録音のノートの上の行・書かせない間と鳴らせない間・送る指示を待たせる間・
 // 後からの書き込み（SSE の meeting_recording_note_op）を開いている編集へ渡す・書きかけを片付けたらコアへ知らせる（note-settled）・
 // 閉じている間の書きかけに、その間の後からの書き込みを当て直す（ops-after）・音声だけをゴミ箱に入れる前の確かめに、組のノートを答える（of-audio）
+import { noteWaitText } from "@shared/meetingRecording/noteRecordings";
 import { applyNoteOp, applyNoteOps } from "@shared/meetingRecording/noteOps";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import type { NoteAddon, NoteAddonState, NotePatch, OpenNoteRef } from "@/features/notes/ui";
 import { meetingRecordingApi } from "../api";
 import { knownNoteRecording, useNoteRecordings } from "../store";
-import { nextAudioOf } from "../statusModel";
+import { allRecordings, nextAudioOf } from "../statusModel";
 import { lockOf, playBlockOf } from "./bannerModel";
 import { RecordButton } from "./RecordButton";
 import { RecordingBanner } from "./RecordingBanner";
@@ -17,7 +18,7 @@ function useNote(note: OpenNoteRef, onPatch: (patch: NotePatch) => void): NoteAd
     if (e.project_id !== note.projectId || e.area !== note.area || e.path !== note.path) return;
     onPatch({ edit: (text) => applyNoteOp(text, e.op), from: e.base, to: e.fingerprint });
   });
-  return { lock: lockOf(recordings?.recording), playBlock: playBlockOf(recordings?.recording), sendWait: null, nextAudio: (audio) => nextAudioOf(recordings, audio) };
+  return { lock: lockOf(recordings?.recording), playBlock: playBlockOf(recordings?.recording), sendWait: note.area === "ai_hidden" || !recordings ? null : noteWaitText(allRecordings(recordings)), nextAudio: (audio) => nextAudioOf(recordings, audio) };
 }
 
 /**

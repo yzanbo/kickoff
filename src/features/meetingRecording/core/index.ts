@@ -2,11 +2,13 @@
 import os from "node:os";
 import path from "node:path";
 import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingApp } from "@shared/meetingRecording/types";
+import { noteWaitText } from "@shared/meetingRecording/noteRecordings";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
 import type { NoteArea } from "@shared/notes/areas";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { Conflict } from "@/foundation/core/errors";
+import type { ChatApi } from "@/features/chat/core/index";
 import type { VoiceApi } from "@/features/voice/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { GuardApi } from "@/features/guard/core/index";
@@ -18,7 +20,7 @@ import { createAfterStop } from "./afterStop";
 import { helperApps, helperDiarize, helperExtract, helperMerge, macSupport, type Diarize, type ExtractAudio, type MergeSegments } from "./helpers";
 import type { MeetingRecordingHost } from "./host";
 import { connectKeyAndMenu } from "./keyAndMenu";
-import { placeOfNote, resolvePlace } from "./notePlace";
+import { placeOfNote, projectIdOfPlace, resolvePlace } from "./notePlace";
 import { createNoteWriter } from "./noteWriter";
 import { socketRecorderConnect, type RecorderConnect } from "./recorderClient";
 import { createRecordingSession } from "./service";
@@ -38,6 +40,8 @@ export interface MeetingRecordingDeps {
   projects: Pick<ProjectsApi, "store" | "addFolderLock">;
   /** ノートの親フォルダ・共通のノートのフォルダの設定の変更を、録音中は断る */
   settings: Pick<SettingsApi, "onUpdate">;
+  /** 止めたあとの続きが済むまで、ノートのチャットに送る指示を待たせる登録先と、済んだときの見直し */
+  chat: Pick<ChatApi, "provideNoteGate"> & { runner: Pick<ChatApi["runner"], "recheckNote"> };
 }
 
 /** 本物とテストで違うもの（省けば本物） */
@@ -142,8 +146,23 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     noteCompanionSource({ store, notes: deps.notes, changed: publishRow, warn: (m, e) => k.log.warn(m, e) }),
   );
   deps.notes.addSaveMerge((e) => writer.merge(e));
+  // 止めたあとの続きが済むまで、ノートのチャットの指示を待たせる（待つかは毎回いまの録音から決め、写しを持たない。AI に見せないノートにはチャットがない）
+  deps.chat.provideNoteGate({
+    waitOf: ({ project_id, note_path }) => {
+      const place = placeOfQuery({ project_id, area: "notes" });
+      return place && noteWaitText(store.unfinishedOfNote(place, note_path));
+    },
+  });
+  const recheckChat = ({ place, note_path }: Pick<RecordingRow, "place" | "note_path">) => {
+    const projectId = place.kind === "hidden" ? null : projectIdOfPlace(place, deps.notes.commonProject);
+    if (projectId !== null) deps.chat.runner.recheckNote(projectId, note_path);
+  };
   k.bus.subscribe((e) => {
-    if (e.type === "meeting_recording") void refreshHeld();
+    if (e.type !== "meeting_recording") return;
+    // 守りを外し終えてから送る（始めた AI の書き込みが、済んだはずの録音の守りで断られないように）
+    void refreshHeld()
+      .catch((err: unknown) => k.log.warn("会議の録音の守りを引き直せませんでした", err))
+      .then(() => recheckChat(e.recording));
   });
 
   const listApps = env.listApps ?? helperApps(env.recorderHelper ?? null);

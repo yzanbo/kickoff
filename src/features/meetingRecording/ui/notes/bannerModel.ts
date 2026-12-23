@@ -68,7 +68,6 @@ export function bannerOf(r: MeetingRecordingSummary, now: number, hidden: boolea
     retry: settled ? r.untranscribed : 0,
     licenses: r.state === "diarizing",
   };
-  const busy = "話者を付けています";
   const summarize = (blocked: string | null) => (hidden ? ("hidden" as const) : { blocked });
   switch (r.state) {
     case "recording":
@@ -85,9 +84,9 @@ export function bannerOf(r: MeetingRecordingSummary, now: number, hidden: boolea
         summarize: summarize("会議の録音を止めてから押せます"),
       };
     case "processing":
-      return { ...base, tone: "busy", text: "会議の録音を保存しています（残りを文字にしています）", summarize: summarize(busy) };
+      return { ...base, tone: "busy", text: "会議の録音を保存しています（残りを文字にしています）", summarize: summarize(null) };
     case "diarizing":
-      return { ...base, tone: "busy", text: "話者を付けています（初めてのときは話者分離のモデルをダウンロードします）", summarize: summarize(busy) };
+      return { ...base, tone: "busy", text: "話者を付けています（初めてのときは話者分離のモデルをダウンロードします）", summarize: summarize(null) };
     case "done":
       return { ...base, tone: "done", text: `会議の録音${speakersText(r)}`, canName: (r.speakers?.labels.length ?? 0) > 0, summarize: summarize(null) };
     case "no_speakers":
