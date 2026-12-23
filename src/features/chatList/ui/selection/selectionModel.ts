@@ -1,17 +1,6 @@
 import type { Chat } from "@shared/chat/types";
-import { ancestors } from "@shared/foundation/tree";
 
-// 選んだチャットをまとめて操作するときの、扱う相手の決め方（純粋。SelectionBar・サイドバーの選べるチャット）
-
-/**
- * 選んだチャットのうち、先祖（親・親の親…）も選んでいないものだけ（並びはそのまま）。
- * アーカイブ・削除は子孫も一緒に扱うので、先祖と一緒に選んだ子チャットを別に送ると、消えたものを消そうとして断られる・先にしまった子が戻らなくなる。
- * parentOf はチャットの ID から親の ID（親のないチャット・分からなければ null。選んでいない途中の先祖もたどる）
- */
-export function topmostChats<T extends Pick<Chat, "id">>(chats: readonly T[], parentOf: (id: number) => number | null): T[] {
-  const picked = new Set(chats.map((c) => c.id));
-  return chats.filter((c) => !ancestors(c.id, (id) => parentOf(id) ?? undefined).some((id) => picked.has(id)));
-}
+// 選んだチャットをまとめて操作するときの、扱う相手の決め方（純粋。SelectionBar・サイドバーの選べるチャット）。先祖と一緒に選んだ子チャットを除くのは chat の topmostChats
 
 /**
  * 選んだものすべてをまとめてグループへ移せるか（同じプロジェクトのチャットだけ。子チャットはグループに入らないので、親を選んでいなければ

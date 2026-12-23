@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AgentState } from "@shared/chat/types";
 import { makeChat } from "@shared/chat/testing";
-import { ancestorsOf, descendantStates, rootChatOf } from "./descendants";
+import { ancestorsOf, descendantStates, rootChatOf, topmostChats } from "./descendants";
 
 const states = new Map<number, AgentState>([
   [2, "running"],
@@ -53,4 +53,26 @@ test("rootChatOf: 親をたどって、いちばん上のチャットを返す�
   assert.deepEqual(ids(1), []);
   assert.deepEqual(ids(4), []);
   assert.deepEqual(ids(5), [6]);
+});
+
+/** 1 ─ 2 ─ 3（孫）、1 ─ 4、5 は別の家系から、選んだもの（picked の順）を渡して残る ID */
+function topmostIds(picked: readonly number[]): number[] {
+  const parents = new Map<number, number | null>([
+    [1, null],
+    [2, 1],
+    [3, 2],
+    [4, 1],
+    [5, null],
+  ]);
+  return topmostChats(picked.map((id) => ({ id })), (id) => parents.get(id) ?? null).map((c) => c.id);
+}
+
+test("topmostChats: 先祖も選んでいる子孫は除く（間の先祖を選んでいなくても）", () => {
+  assert.deepEqual(topmostIds([1, 3, 4, 5]), [1, 5]);
+  assert.deepEqual(topmostIds([3, 2]), [2]);
+});
+
+test("topmostChats: 先祖を選んでいなければ子チャットも残す", () => {
+  assert.deepEqual(topmostIds([3, 4, 5]), [3, 4, 5]);
+  assert.deepEqual(topmostIds([]), []);
 });

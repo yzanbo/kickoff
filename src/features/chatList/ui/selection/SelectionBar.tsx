@@ -4,13 +4,13 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
 import { selectionClears } from "./selectionClears";
-import { canMarkSeen, chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "@/features/chat/ui";
+import { canMarkSeen, chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen, topmostChats } from "@/features/chat/ui";
 import { chatDropLookup, moveChatsToGroup } from "../dropActions";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import type { ChatSelection } from "./chatSelection";
-import { canMoveToGroup, topmostChats } from "./selectionModel";
+import { canMoveToGroup } from "./selectionModel";
 import { GroupPickMenu } from "@/features/groups/ui";
 
 /**

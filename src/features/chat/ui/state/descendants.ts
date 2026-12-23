@@ -1,4 +1,4 @@
-// チャットの家系をたどる（祖先・いちばん上の親・子孫の状態）。子孫の状態は、入力欄の上の子チャットのピル・タブの子チャットの印・サイドバーの「子チャット n」が同じ数え方を使う
+// チャットの家系をたどる（祖先・いちばん上の親・先祖と一緒に選んだ子チャットを除く・子孫の状態）。子孫の状態は、入力欄の上の子チャットのピル・タブの子チャットの印・サイドバーの「子チャット n」が同じ数え方を使う
 import type { AgentState, Chat } from "@shared/chat/types";
 import { ancestors, walkDown } from "@shared/foundation/tree";
 
@@ -10,6 +10,16 @@ export function ancestorsOf<T extends Pick<Chat, "id" | "parent_chat_id">>(chat:
 /** いちばん上の親（子チャットでないチャット）。親が読み込んだ一覧になければ、たどれたところまで（輪になっていても止まる） */
 export function rootChatOf<T extends Pick<Chat, "id" | "parent_chat_id">>(chat: T, lookup: (id: number) => T | undefined): T {
   return ancestorsOf(chat, lookup)[0] ?? chat;
+}
+
+/**
+ * 選んだチャットのうち、先祖（親・親の親…）も選んでいないものだけ（並びはそのまま）。
+ * アーカイブ・削除は子孫も一緒に扱うので、先祖と一緒に選んだ子チャットを別に送ると、消えたものを消そうとして断られる・先にしまった子が戻らなくなる。
+ * parentOf はチャットの ID から親の ID（親のないチャット・分からなければ null。選んでいない途中の先祖もたどる）
+ */
+export function topmostChats<T extends Pick<Chat, "id">>(chats: readonly T[], parentOf: (id: number) => number | null): T[] {
+  const picked = new Set(chats.map((c) => c.id));
+  return chats.filter((c) => !ancestors(c.id, (id) => parentOf(id) ?? undefined).some((id) => picked.has(id)));
 }
 
 /**

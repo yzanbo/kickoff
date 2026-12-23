@@ -1,6 +1,7 @@
 import type { Chat } from "@shared/chat/types";
 import { moveInList, type DropSide } from "@/foundation/ui/lib/moveInList";
-import { canMoveTogether, PASS, topmostChats, type ReceiverLookup, type TargetRule, type TargetVerdict } from "@/features/chatList/ui";
+import { topmostChats } from "@/features/chat/ui";
+import { canMoveTogether, PASS, type ReceiverLookup, type TargetRule, type TargetVerdict } from "@/features/chatList/ui";
 import { childRowsDrop } from "./childRowDrop";
 
 // サイドバーのチャットの行の落とし先の判断（純粋。手動の並べ替えと、子チャットを親から外す・上げる）
