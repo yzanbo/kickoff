@@ -13,7 +13,7 @@
 | LST-108 | プロジェクトをグループの見出しごとに並べ、畳む・見出しを並べ替える（スライドは丸の間に線） | sidebar | T:navSectionsModel,projects/core/groups/routes,M |
 | LST-006 | プロジェクトのカードで開閉し状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,E:sidebar-common-only-fold,M |
 | LST-007 | チャットを名前と中身で探す | sidebar | E:sidebar-closed-current,M |
-| LST-008 | チャットのまとめ方と並び順を選ぶ | chatList | T:bucketOrderModel,pageBucketsModel,E:sidebar-child-row-drop,M |
+| LST-008 | チャットのまとめ方と並び順を選ぶ（手での並べ替えに失敗したら知らせて、元のまま） | chatList | T:bucketOrderModel,pageBucketsModel,chatOrder,E:sidebar-child-row-drop,M |
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | E:sidebar-drop-one-of-two,sidebar-drop-marks,M |

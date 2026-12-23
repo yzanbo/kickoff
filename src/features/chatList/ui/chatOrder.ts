@@ -2,12 +2,15 @@ import { useCallback, useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import { chatsApi, addChats } from "@/features/chat/ui";
 import { useVisibleProjects } from "@/features/projects/ui";
+import { reportFailure } from "@/foundation/ui/kit/ask";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
+import { writeSettingAfter } from "@/foundation/ui/storage";
 import type { BucketOptions, ChatBucket, DraftTarget } from "./buckets";
 import { arrangeBuckets, chatListOptions, chatListOrder, type ChatListOrder, type UngroupedPlace } from "./bucketOrderModel";
 import { canMoveTogether, insertNear } from "./manualOrder";
 import { useChatBuckets } from "./useChatBuckets";
 import { useChatLayout } from "./chatLayout";
+import { storage } from "./storage";
 
 /**
  * サイドバーと同じまとまりの並び: まとめ方・並び順（useChatLayout）から chatListOptions で分け、arrangeBuckets で並べ直す。
@@ -48,13 +51,18 @@ export function useChatOrder(chats: readonly Chat[], project: number | undefined
 }
 
 /**
+ * 並び ids（プロジェクトの中の 1 つの並び）を手動の並びとして保存し、できたら並び順を「手動」にする（失敗は知らせる。投げない）。
+ * 応答のチャットはすぐ一覧に入れ、知らせを待たずにそろえる
+ */
+export const saveChatOrder = (projectId: number, ids: number[]): Promise<void> =>
+  writeSettingAfter(storage.settings.order, "manual", async () => addChats(await chatsApi.reorderChats(projectId, ids))).catch(reportFailure("チャットを並べ替えられませんでした"));
+
+/**
  * ドラッグでチャットを並べ替える（サイドバーの行・パネルの一覧のペインのチャットのタブ）。並べられるのは、同じ範囲
  * （同じグループ・作業場所・固定・アーカイブ済みの中。order.scope）のチャットどうしだけ。落とすと、いま見えているサイドバーの並びのまま
- * 動かしたものだけを動かし、その並び全体を手動の並びとして保存して（chatsApi.reorderChats。プロジェクトの中の 1 つの並び）、並び順を手動に切り替える
- * （最近順・状態順のときも。プロジェクトの並べ替えと同じ）。応答のチャットはすぐ一覧に入れ、知らせを待たずにそろえる
+ * 動かしたものだけを動かし、その並び全体を手動の並びとして保存する（saveChatOrder。最近順・状態順のときも手動に切り替わる。プロジェクトの並べ替えと同じ）
  */
 export function useManualChatReorder(order: ChatListOrder) {
-  const { order: current, setOrder } = useChatLayout();
   /** moved（選んでいた複数も）を target の側へ動かせるか（同じ範囲のチャットどうしか） */
   const canMove = useCallback((moved: number | readonly number[], target: number) => canMoveTogether(order.scope, [moved].flat(), target), [order]);
   /** moved（選んでいた複数なら、いまの並びの順のまま続けて）を target の前後へ動かす（同じ範囲のチャットどうしで、並びが変わるときだけ） */
@@ -62,21 +70,17 @@ export function useManualChatReorder(order: ChatListOrder) {
     (projectId: number, moved: number | readonly number[], target: number, side: "before" | "after") => {
       if (!canMove(moved, target)) return;
       const next = moveInList(order.ids, moved, target, side);
-      if (!next) return;
-      if (current !== "manual") setOrder("manual");
-      void chatsApi.reorderChats(projectId, next).then(addChats);
+      if (next) void saveChatOrder(projectId, next);
     },
-    [canMove, order, current, setOrder],
+    [canMove, order],
   );
   /** 一覧になかったチャット（親から外したばかりの子チャット）を target の前後へ入れて保存する（並び順は手動に切り替える） */
   const insert = useCallback(
     (projectId: number, moved: number, target: number, side: "before" | "after") => {
       const next = insertNear(order.ids, moved, target, side);
-      if (!next) return;
-      if (current !== "manual") setOrder("manual");
-      void chatsApi.reorderChats(projectId, next).then(addChats);
+      if (next) void saveChatOrder(projectId, next);
     },
-    [order, current, setOrder],
+    [order],
   );
   return { canMove, move, insert };
 }
