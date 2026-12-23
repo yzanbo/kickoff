@@ -59,7 +59,7 @@
 | LST-038 | レーンに分ける | board | E:board-drop-one-of-two,M |
 | LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:boardModel,projectDropPlan,M |
 | LST-039 | カードに出す項目を選ぶ | board | M |
-| LST-040 | 並び順を選ぶ | board | M |
+| LST-040 | 並び順を選ぶ | board | T:chatSort,urgency,M |
 | LST-041 | 見え方をビューに保存する | board | M |
 | LST-042 | 名前・アーカイブ・作業場所で絞り込む | board | M |
 | LST-043 | 既読をまとめてアーカイブする | board | M |
