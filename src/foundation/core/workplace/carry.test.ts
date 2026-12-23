@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { addSubmodule, commitFile, gitRepo } from "@/foundation/core/testing/gitRepo";
-import { applyCarry, carryChanges, carryMissing, carryRefusal } from "./carry";
+import { addSubmodule, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { applyCarry, carryChanges, carryMissing, carryRefusal, dropCarry, dropStashAt } from "./carry";
 import { stashForCarry } from "./carryStash";
 
 /** a.txt の書き換え・b.txt の削除・まだ git add していない new.txt を退避に入れたリポジトリ */
@@ -99,4 +99,18 @@ test("マージ・チェリーピックの途中なら、ぶつかりを解決�
     assert.equal(await carryRefusal(dir), null, "終えれば持っていける");
     git("restore", "a.txt");
   }
+});
+
+test("退避を消すまでの間に位置がずれ、ほかの退避を消してしまったら、名前と中身を元のまま一覧へ戻す", async () => {
+  const { dir, write, carried } = await carriedRepo();
+  const git = gitIn(dir);
+  write("keep.txt", "ほかのチャットの変更\n");
+  git("stash", "push", "-q", "-m", "ほかのチャットの退避");
+  const other = git("rev-parse", "stash@{0}").trim();
+  // 一覧を読んだときの位置（stash@{0}）には、もうほかの退避がある
+  assert.equal(await dropStashAt(dir, "stash@{0}", carried.sha), false);
+  assert.equal(git("rev-parse", "stash@{0}").trim(), other);
+  assert.match(git("stash", "list"), /^stash@\{0\}: On main: ほかのチャットの退避\n/);
+  await dropCarry(dir, carried);
+  assert.equal(git("stash", "list", "--format=%H").trim(), other, "自分の退避だけが消える");
 });
