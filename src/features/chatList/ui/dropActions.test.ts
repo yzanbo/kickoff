@@ -29,13 +29,13 @@ const foreign = makeChat(20, { project_id: 2 });
 
 /** 確かめてから扱うもの（1 件ずつと、まとめて）: 落とすもの・確かめの題・グループ 4 へ落としたときにコアに頼む変更 */
 const ASKED: [string, GroupDropPlan<Chat>, string, string[]][] = [
-  ["アーカイブ済みの 1 件", plan({ restore: [archived] }), "チャット「チャット6」をアーカイブから戻しますか？", ['PATCH /api/chats/6 {"archived":false}', 'PATCH /api/chats/6 {"group_id":4}']],
+  ["アーカイブ済みの 1 件", plan({ restore: [archived] }), "チャット「チャット6」をアーカイブから戻しますか？", ['PATCH /api/chats/6 {"archived":false,"group_id":4}']],
   ["子チャットの 1 件", plan({ detach: [child] }), "「チャット2」を親チャットから外しますか？", ['POST /api/chats/2/detach {"parent_chat_id":null,"group_id":4}']],
   [
     "アーカイブ済みを含む 2 件",
     plan({ restore: [archived], move: [makeChat(8)] }),
     "2 件のチャットを「G4」へ移しますか？",
-    ['PATCH /api/chats/6 {"archived":false}', 'PATCH /api/chats/6 {"group_id":4}', 'PATCH /api/chats/8 {"group_id":4}'],
+    ['PATCH /api/chats/6 {"archived":false,"group_id":4}', 'PATCH /api/chats/8 {"group_id":4}'],
   ],
   [
     "ほかのプロジェクトの 1 件",
@@ -109,15 +109,12 @@ test("dropChatsToGroup: もう全部がそのグループにあっても、befor
   assert.deepEqual(log, ["before（確かめ 0 回のあと）"]);
 });
 
-test("dropChatsToGroup: まとめて扱うと、戻す・外す・グループを移すをそれぞれに行う（もうそのグループのものは、戻すだけ）", async () => {
+test("dropChatsToGroup: まとめて扱うと、戻す・外す・グループを移すを、それぞれ 1 回で頼む（途中で断られて、戻っただけのチャットが残らない）", async () => {
   const { log, titles, target } = record();
-  const mine = makeChat(7, { archived_at: "2026-12-01T00:00:00Z", group_id: 4 });
-  assert.equal(await dropChatsToGroup(plan({ restore: [archived, mine], detach: [child], move: [makeChat(8)] }), target), true);
-  assert.deepEqual(titles(), ["4 件のチャットを「G4」へ移しますか？"]);
+  assert.equal(await dropChatsToGroup(plan({ restore: [archived], detach: [child], move: [makeChat(8)] }), target), true);
+  assert.deepEqual(titles(), ["3 件のチャットを「G4」へ移しますか？"]);
   assert.deepEqual(log.slice(1), [
-    'PATCH /api/chats/6 {"archived":false}',
-    'PATCH /api/chats/6 {"group_id":4}',
-    'PATCH /api/chats/7 {"archived":false}',
+    'PATCH /api/chats/6 {"archived":false,"group_id":4}',
     'POST /api/chats/2/detach {"parent_chat_id":null,"group_id":4}',
     'PATCH /api/chats/8 {"group_id":4}',
   ]);
@@ -148,8 +145,7 @@ test("dropChatsToGroup: 失敗は、1 件のグループの移動なら投げ、
 test("dropChatsToGroup: グループなしへ落としたら、戻す・外す・移すだけで、グループには入れない（ほかのグループにあったものは外す）", async () => {
   const mine = makeChat(7, { archived_at: "2026-12-01T00:00:00Z", group_id: 5 });
   for (const [dropped, changes] of [
-    [plan({ restore: [archived] }), ['PATCH /api/chats/6 {"archived":false}']],
-    [plan({ restore: [mine] }), ['PATCH /api/chats/7 {"archived":false}', 'PATCH /api/chats/7 {"group_id":null}']],
+    [plan({ restore: [mine] }), ['PATCH /api/chats/7 {"archived":false,"group_id":null}']],
     [plan({ detach: [child] }), ['POST /api/chats/2/detach {"parent_chat_id":null,"group_id":null}']],
     [plan({ foreign: [foreign] }), ['POST /api/chats/20/move {"project_id":1}']],
   ] as const) {
@@ -159,42 +155,41 @@ test("dropChatsToGroup: グループなしへ落としたら、戻す・外す�
   }
 });
 
-test("dropChatsToGroup: 戻した・移したあとに、グループへ入れるのだけ断られたら、グループのことだけを知らせる（先の操作は済んでいるので true）", async () => {
-  for (const [dropped, title] of [
-    [plan({ restore: [archived] }), "1 件はグループを移せませんでした"],
-    [plan({ foreign: [foreign] }), "1 件はグループ「G4」に入れられませんでした"],
-  ] as const) {
-    const { titles, target } = record({ refuse: /"group_id"/ });
-    assert.equal(await dropChatsToGroup(dropped, target), true);
-    assert.deepEqual(titles().slice(1), [title]);
-  }
+test("dropChatsToGroup: ほかのプロジェクトから移したあとに、グループへ入れるのだけ断られたら、グループのことだけを知らせる（プロジェクトは移っているので true）", async () => {
+  const { titles, target } = record({ refuse: /"group_id"/ });
+  assert.equal(await dropChatsToGroup(plan({ foreign: [foreign] }), target), true);
+  assert.deepEqual(titles().slice(1), ["1 件はグループ「G4」に入れられませんでした"]);
 });
 
-test("archiveDroppedChats: 確かめてアーカイブし、ほかのグループのものはグループも移す（やめたら何も変えず、もうアーカイブ済みなら聞かずに移すだけ）", async () => {
-  const chat = makeChat(8);
-  const both = record();
-  await archiveDroppedChats({ archive: [chat], regroup: [chat] }, 4);
-  assert.deepEqual(both.titles(), ["チャット「チャット8」をアーカイブしますか？"]);
-  assert.deepEqual(both.log, ['PATCH /api/chats/8 {"archived":true}', 'PATCH /api/chats/8 {"group_id":4}']);
+test("archiveDroppedChats: アーカイブとグループの移動は 1 回で頼み、もうアーカイブ済みのものは、確かめのあとにグループだけを移す（やめたら何も変えない）", async () => {
+  const dropped = { archive: [makeChat(8)], regroup: [archived] };
+  const { log, titles } = record();
+  await archiveDroppedChats(dropped, 4);
+  assert.deepEqual(titles(), ["チャット「チャット8」をアーカイブしますか？"]);
+  assert.deepEqual(log, ['PATCH /api/chats/6 {"group_id":4}', 'PATCH /api/chats/8 {"archived":true,"group_id":4}']);
   const cancelled = record({ answer: false });
-  await archiveDroppedChats({ archive: [chat], regroup: [chat] }, 4);
+  await archiveDroppedChats(dropped, 4);
   assert.deepEqual(cancelled.log, []);
+});
+
+test("archiveDroppedChats: アーカイブするものがなければ、聞かずにグループだけを移す。子チャットと、グループの外の「アーカイブ済み」へ落としたものは、グループを変えない", async () => {
   const already = record();
-  await archiveDroppedChats({ archive: [], regroup: [archived] }, null);
-  assert.deepEqual([already.titles(), already.log], [[], []], "もうグループなし");
   await archiveDroppedChats({ archive: [], regroup: [archived] }, 5);
   assert.deepEqual([already.titles(), already.log], [[], ['PATCH /api/chats/6 {"group_id":5}']]);
+  const { log } = record();
+  await archiveDroppedChats({ archive: [child], regroup: [] }, 4);
+  await archiveDroppedChats({ archive: [makeChat(8, { group_id: 5 })], regroup: [] });
+  assert.deepEqual(log, ['PATCH /api/chats/2 {"archived":true}', 'PATCH /api/chats/8 {"archived":true}']);
 });
 
-test("archiveDroppedChats: 断られたのがアーカイブならグループも移さず、グループだけならグループのことだけを知らせる", async () => {
-  const chat = makeChat(8);
-  const stay = record({ refuse: /"archived"/ });
-  await archiveDroppedChats({ archive: [chat], regroup: [chat] }, 4);
-  assert.deepEqual(stay.titles().slice(1), ["アーカイブできませんでした"]);
-  assert.equal(stay.log.length, 1);
-  const ungrouped = record({ refuse: /"group_id"/ });
-  await archiveDroppedChats({ archive: [chat], regroup: [chat] }, 4);
-  assert.deepEqual(ungrouped.titles().slice(1), ["1 件はグループを移せませんでした"]);
+test("archiveDroppedChats: アーカイブを断られたものはグループも変わらず、一緒に落としたアーカイブ済みのものは移る", async () => {
+  const { log, titles } = record({ refuse: /"archived"/ });
+  await archiveDroppedChats({ archive: [makeChat(8), makeChat(9)], regroup: [archived] }, 4);
+  assert.deepEqual(titles().slice(1), ["2 件はアーカイブできませんでした"]);
+  assert.deepEqual(log, ['PATCH /api/chats/6 {"group_id":4}', 'PATCH /api/chats/8 {"archived":true,"group_id":4}', 'PATCH /api/chats/9 {"archived":true,"group_id":4}']);
+  const one = record({ refuse: true });
+  await archiveDroppedChats({ archive: [makeChat(8)], regroup: [] }, 4);
+  assert.deepEqual(one.titles().slice(1), ["アーカイブできませんでした"]);
 });
 
 test("dropChatsToGroup: 確かめの文は、移す先が共通なら共通の作業フォルダ、ふつうのプロジェクトなら本体で行うと言う", async () => {

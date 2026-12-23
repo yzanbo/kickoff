@@ -4,8 +4,8 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
 import { selectionClears } from "./selectionClears";
-import { canMarkSeen, chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen, topmostChats } from "@/features/chat/ui";
-import { chatDropLookup, moveChatsToGroup } from "../dropActions";
+import { canMarkSeen, chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "@/features/chat/ui";
+import { moveChatsToGroup } from "../dropActions";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -16,7 +16,7 @@ import { GroupPickMenu } from "@/features/groups/ui";
 /**
  * サイドバーで複数選んだチャットを、まとめて操作する欄（選んでいるときだけ、一覧の下に出す）と、選んだ行の右クリックのメニュー。
  * アーカイブ（どれもアーカイブ済みなら戻す）・グループへ移す（同じプロジェクトのチャットだけのとき。moveChatsToGroup）・既読にする・削除。Esc で選ぶのをやめる。
- * chats は選べるチャット（サイドバーは子チャットも入れる）。アーカイブ・削除は子孫も一緒に扱うので、先祖と一緒に選んだ子チャットは送らない（topmostChats）
+ * chats は選べるチャット（サイドバーは子チャットも入れる。先祖と一緒に選んだ子チャットの扱いは、それぞれの操作が決める）
  */
 export function SelectionBar({ selection, chats, groups }: { selection: ChatSelection; chats: Record<number, Chat[]>; groups: Record<number, ChatGroup[]> }) {
   // 移動先のグループを選ぶメニュー（欄の「移動」はボタンの上に、右クリックのメニューの「グループへ移す」はそのメニューと同じ場所に開く）
@@ -40,12 +40,10 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
   const done = () => selection.clear();
   /** 操作が終わったら選ぶのをやめる。やめた・1 件もできなかったら、選んだまま残す（選び直さずに、もう一度操作できるように） */
   const settle = (ok: boolean) => ok && done();
-  const topmost = () => topmostChats(picked, chatDropLookup.parentOf);
   const actions = {
-    // 戻すときは選んだものをすべて送る（子チャットだけを先にしまっていたものは、親を戻しても戻らないため）
-    archive: () => void confirmArchiveChats(allArchived ? picked : topmost()).then(settle),
+    archive: () => void confirmArchiveChats(picked).then(settle),
     seen: () => void markChatsSeen(picked).then(settle),
-    remove: () => void confirmDeleteChats(topmost()).then(settle),
+    remove: () => void confirmDeleteChats(picked).then(settle),
     move: (groupId: number | null) => void moveChatsToGroup(picked, groupId, moveGroups ?? []).then(settle),
   };
   return (

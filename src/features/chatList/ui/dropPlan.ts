@@ -109,29 +109,25 @@ export function planProjectMove<T extends DropChat>(dragged: readonly T[], proje
   return verdictOf(chats, chats.length === 0, skips, MOVE_WORDS);
 }
 
-/** 「アーカイブ済み」へ落としたときに扱うもの（archive = アーカイブする / regroup = グループだけ移す） */
+/** 「アーカイブ済み」へ落としたときに扱うもの（archive = アーカイブする（グループが違えば、一緒に移す） / regroup = もうアーカイブ済みで、グループだけ移す） */
 export interface ArchivePlan<T> {
   archive: T[];
   regroup: T[];
 }
 
 /**
- * 「アーカイブ済み」へ落としたとき: アーカイブしていないものはアーカイブし（作業中（子孫も）のものは除いて知らせる）、もうアーカイブ済みのものはそのまま。
- * groupId（まとまりの中の「アーカイブ済み」のグループ。null = グループなし / undefined = 変えない）が違う親のないチャットはグループも移す。
- * 先祖と一緒に運んだ子チャットは先祖と一緒にしまうので除く。ほかのプロジェクトのチャットは pass（外側のプロジェクトのまとまりへ）
+ * 「アーカイブ済み」へ落としたとき: アーカイブしていないものはアーカイブする（作業中（子孫も）のものは除いて知らせる。先祖と一緒に運んだ子チャットは、
+ * 先祖と一緒にしまうので除く）。もうアーカイブ済みのものは、groupId（まとまりの中の「アーカイブ済み」のグループ。null = グループなし / undefined = 変えない）が
+ * 違う親のないチャットだけ、グループを移す。ほかのプロジェクトのチャットは pass（外側のプロジェクトのまとまりへ）
  */
 export function planArchiveDrop<T extends DropChat>(dragged: readonly T[], { projectId, groupId }: { projectId: number; groupId?: number | null }, lookup: DropLookup<T>): DropVerdict<ArchivePlan<T>> {
   const first = sameProjectOnly(dragged, projectId);
   if (first) return first;
   const plan: ArchivePlan<T> = { archive: [], regroup: [] };
   const skips: Skip[] = [];
-  for (const c of topmostChats(dragged, lookup.parentOf)) {
-    if (!c.archived_at) {
-      if (skippedBusy(lookup.busyReason(c, "アーカイブ"), "作業中の", skips)) continue;
-      plan.archive.push(c);
-    }
-    if (groupId !== undefined && c.parent_chat_id === null && c.group_id !== groupId) plan.regroup.push(c);
-  }
+  // 先祖を除くのは、アーカイブしていないものの中で見る（アーカイブ済みの親の下の、まだアーカイブしていない子は、自分でしまう）
+  for (const c of topmostChats(dragged.filter((c) => !c.archived_at), lookup.parentOf)) if (!skippedBusy(lookup.busyReason(c, "アーカイブ"), "作業中の", skips)) plan.archive.push(c);
+  if (groupId !== undefined) plan.regroup.push(...dragged.filter((c) => c.archived_at && c.parent_chat_id === null && c.group_id !== groupId));
   return verdictOf(plan, plan.archive.length + plan.regroup.length === 0, skips, ARCHIVE_WORDS, { kind: "ignore" });
 }
 

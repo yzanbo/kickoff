@@ -47,7 +47,7 @@ export { chatRecent } from "./open/chatRecent";
 export { aiOpenRecents } from "./open/aiOpenRecents";
 export { aiToolViewItems, defineAiToolViewItem } from "./open/aiToolViewItems";
 export { chatOpenPlace, childCardAttach, createdChildPlace, openAskChild, openChat, openChatById, type AskChildTarget, openCreatedChild, openInRootSide, resolveOpenPlace } from "./open/openChat";
-export { addChat, addChats, knownChat } from "./store/knownChats";
+export { addChat, addChats, knownChat, knownParentOf } from "./store/knownChats";
 export { appendBlock, quoteCode, quoteComment } from "./quote";
 export { chatDrafts, useDraftedChatIds, type ChatDraftOwner } from "./chatDrafts";
 export { chatTargetName, chatTitle, NEW_CHAT_TITLE } from "./chatTitle";

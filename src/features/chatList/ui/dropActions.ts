@@ -2,9 +2,9 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { moveTargetRefusal } from "@shared/projects/kinds";
-import { alert, reportFailure } from "@/foundation/ui/kit/ask";
+import { alert, okOrReport } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
-import { busyBlockReason, chatsApi, confirmArchiveChats, confirmChatsToGroup, eachChat, knownChat, moveDroppedChatToProject, type BeforeChange } from "@/features/chat/ui";
+import { busyBlockReason, chatsApi, confirmArchiveChats, confirmChatsToGroup, eachChat, knownChat, knownParentOf, moveDroppedChatToProject, type BeforeChange } from "@/features/chat/ui";
 import { detachBlockReason, detachChild, detachChildNow } from "@/features/childChats/ui";
 import { groupNameIn } from "@/features/groups/ui";
 import { currentProjectsIndex } from "@/features/projects/ui";
@@ -14,7 +14,7 @@ import { groupPlanSize, planGroupDrop, type ArchivePlan, type DropLookup, type G
 
 /** 判断に要る外の値（読み込んだ一覧・作業中かと移せる先の決まりはコアと同じ busyBlockReason・detachBlockReason・moveTargetRefusal） */
 export const chatDropLookup: DropLookup<Chat> = {
-  parentOf: (id) => knownChat(id)?.parent_chat_id ?? null,
+  parentOf: knownParentOf,
   busyReason: (chat, action) => busyBlockReason(chat.id, action),
   detachReason: (chat) => detachBlockReason(knownChat(chat.id) ?? chat),
   projectRefusal: (projectId) => {
@@ -23,40 +23,22 @@ export const chatDropLookup: DropLookup<Chat> = {
   },
 };
 
-/** 1 つだけなら直に、2 つ以上なら配列で渡す（confirmArchiveChats・eachChat は、1 件を直に渡すと失敗を投げ、配列なら最後にまとめて知らせる） */
-const oneOrAll = <T>(list: readonly T[]): T | readonly T[] => (list.length === 1 ? list[0] : list);
-
-/** ドラッグで落としたアーカイブ済みのチャットを戻す（確かめてから。confirmArchiveChats）。groupId を渡すと、そのグループへも移す。やめた・戻せなかったら false */
-export async function restoreDroppedChats(chats: readonly Chat[], groupId?: number | null, before?: BeforeChange): Promise<boolean> {
-  try {
-    if (chats.length === 0 || !chats.every((c) => c.archived_at) || !(await confirmArchiveChats(oneOrAll(chats), before))) return false;
-  } catch (e) {
-    void reportFailure("アーカイブから戻せませんでした")(e);
-    return false;
-  }
-  await regroupChats(chats, groupId);
-  return true;
-}
+/** ドラッグで落としたアーカイブ済みのチャットを戻す（確かめてから。confirmArchiveChats）。groupId を渡すと、一緒にそのグループへ移す。やめた・戻せなかったら false */
+export const restoreDroppedChats = async (chats: readonly Chat[], groupId?: number | null, before?: BeforeChange): Promise<boolean> =>
+  chats.length > 0 && chats.every((c) => c.archived_at) && confirmArchiveChats(chats, { before, groupOf: () => groupId });
 
 /**
- * ドラッグで落としたチャットをアーカイブする（planArchiveDrop の結果。確かめてから）。
- * groupId を渡すと、regroup のものをそのグループへも移す（グループの中の「アーカイブ済み」へ、ほかのグループのチャットを落としたとき。null = グループから外す）。
- * アーカイブするものがなければ（もうアーカイブ済み）、移すだけ
+ * ドラッグで落としたチャットをアーカイブする（planArchiveDrop の結果。確かめてから）。groupId を渡すと、一緒にそのグループへも移す
+ * （グループの中の「アーカイブ済み」へ、ほかのグループのチャットを落としたとき。null = グループから外す。子チャットは親の所に出るので変えない）。
+ * もうアーカイブ済みのもの（regroup）は、確かめの答えのあとにグループだけを移す（アーカイブするものがなければ、聞かずに移す）
  */
 export async function archiveDroppedChats({ archive, regroup }: ArchivePlan<Chat>, groupId?: number | null): Promise<void> {
-  try {
-    if (archive.length > 0 && !(await confirmArchiveChats(oneOrAll(archive)))) return;
-  } catch (e) {
-    return void reportFailure("アーカイブできませんでした")(e);
-  }
-  await regroupChats(regroup, groupId);
-}
-
-/** 戻した・アーカイブしたあとに、グループも移す（もうそのグループのもの・undefined ならそのまま）。先の操作は済んでいるので、断られたらグループのことだけを知らせる */
-async function regroupChats(chats: readonly Chat[], groupId: number | null | undefined): Promise<void> {
-  if (groupId === undefined) return;
-  const moving = chats.filter((c) => c.group_id !== groupId);
-  await eachChat(moving, "グループを移せませんでした", (c) => chatsApi.setChatGroup(c.id, groupId));
+  const moveArchived = async () => {
+    await eachChat(regroup, "グループを移せませんでした", (c) => chatsApi.setChatGroup(c.id, groupId ?? null));
+    return true;
+  };
+  if (archive.length === 0) await moveArchived();
+  else await confirmArchiveChats(archive, { before: moveArchived, groupOf: (c) => (c.parent_chat_id === null ? groupId : undefined) });
 }
 
 /**
@@ -92,10 +74,11 @@ export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, g
   if (before && !(await before())) return false;
   const restoring = new Set(plan.restore);
   const detaching = new Set(plan.detach);
-  const sent = await eachChat(oneOrAll([...plan.restore, ...plan.detach, ...plan.move]), "移動できませんでした", async (chat) => {
+  const chats = [...plan.restore, ...plan.detach, ...plan.move];
+  // 戻す・親から外すのは、グループに入れるのと 1 回で頼む（断られたら、どちらも変わらない）
+  const sent = await eachChat(chats.length === 1 ? chats[0] : chats, "移動できませんでした", async (chat) => {
     if (detaching.has(chat)) return detachChildNow(chat, { parentId: null, groupId });
-    if (restoring.has(chat)) await chatsApi.archiveChat(chat.id, false);
-    if (chat.group_id !== groupId) await chatsApi.setChatGroup(chat.id, groupId);
+    return restoring.has(chat) ? chatsApi.archiveChat(chat.id, false, groupId) : chatsApi.setChatGroup(chat.id, groupId);
   });
   return total === 0 || sent.length > 0;
 }
@@ -110,22 +93,10 @@ export async function moveChatsToGroup(chats: readonly Chat[], groupId: number |
   const v = planGroupDrop(chats, { projectId, groupId, handles: { archived: false, foreign: false, child: true } }, chatDropLookup);
   if (v.kind === "blocked") void alert("グループへ移せません", v.reason);
   if (v.kind !== "ok") return false;
-  try {
-    const moved = await dropChatsToGroup(v.plan, { projectId, groupId, groups, note: v.note });
-    if (moved && v.note) showToast(`${v.note}でした`);
-    return moved;
-  } catch (e) {
-    void reportFailure("グループを移せませんでした")(e);
-    return false;
-  }
+  const moved = await okOrReport("グループを移せませんでした", () => dropChatsToGroup(v.plan, { projectId, groupId, groups, note: v.note }));
+  if (moved && v.note) showToast(`${v.note}でした`);
+  return moved;
 }
 
 /** ドラッグで落とした子チャット 1 件を、確かめてから親から外す（detachChild）。やめた・外せなかったら false */
-async function detachDroppedChat(...args: Parameters<typeof detachChild>): Promise<boolean> {
-  try {
-    return (await detachChild(...args)) !== null;
-  } catch (e) {
-    void reportFailure("親から外せませんでした")(e);
-    return false;
-  }
-}
+const detachDroppedChat = (...args: Parameters<typeof detachChild>): Promise<boolean> => okOrReport("親から外せませんでした", async () => (await detachChild(...args)) !== null);

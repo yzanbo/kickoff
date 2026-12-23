@@ -6,14 +6,15 @@ import { failureRemains } from "@shared/chat/state";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
-import { confirm, reportFailure, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
+import { confirm, okOrReport, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped, type SkipCheck } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { descendantCountOf, pinnedCountOf } from "@/features/chat/ui/store/chatFamilies";
-import { knownChat, knownDescendantCount } from "@/features/chat/ui/store/knownChats";
+import { knownChat, knownDescendantCount, knownParentOf } from "@/features/chat/ui/store/knownChats";
 import { open } from "@/foundation/ui/navigation/open";
 import { parse } from "@/foundation/ui/navigation/router";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { showTrashedToast } from "@/features/trash/ui";
+import { topmostChats } from "./state/descendants";
 import { readHolds } from "./state/readHolds";
 import { storage } from "./storage";
 import type { Setting } from "@/foundation/ui/storage";
@@ -43,7 +44,8 @@ const confirmRemoval = (setting: Setting<boolean>, options: ConfirmOptions, skip
 /** 確かめの答えのあと・変える前に呼ぶもの（ほかの変更と 1 つにするとき。false なら、何も変えずにやめる） */
 export type BeforeChange = () => Promise<boolean>;
 
-/** アーカイブ・削除の確かめに渡すチャット（1 件を直に渡すか、配列でまとめて渡す） */
+/** 削除・アーカイブの確かめに渡すチャット */
+type DeleteTarget = Pick<Chat, "id" | "title">;
 type ChatTarget = Pick<Chat, "id" | "title" | "archived_at">;
 
 /**
@@ -64,41 +66,52 @@ const skipCheck = (label: string): SkipCheck => ({ label, backIn: "チャット"
 /** 1 件を直に渡したものも配列にする */
 const listOf = <T>(target: T | readonly T[]): readonly T[] => (Array.isArray(target) ? (target as readonly T[]) : [target as T]);
 
+/** アーカイブと一緒にすること。groupOf は、そのチャットを一緒に移すグループ（null = 外す・undefined = 変えない） */
+interface ArchiveExtras<T> {
+  before?: BeforeChange;
+  groupOf?: (chat: T) => number | null | undefined;
+}
+
 /**
- * 確かめてから、チャットをアーカイブする（どれもアーカイブ済みなら戻す。どちらも確かめる。やめた・1 件もできなかったら false）。1 件なら確かめの文に名前と子チャットの数を出す。
+ * 確かめてから、チャットをアーカイブする（どれもアーカイブ済みなら戻す。どちらも確かめる）。1 件なら確かめの文に名前と子チャットの数を出す。
+ * やめた・1 件もできなかったら false（できなかった理由はここで知らせ、投げない）。
+ * アーカイブするのは、まだアーカイブしていないもののうち、先祖を渡していないもの（子孫は一緒にしまうので、別に送ると、先祖を戻しても戻らなくなる）。
+ * 戻すのは渡したものすべて（子チャットだけを先にアーカイブしていたものは、親を戻しても戻らないため）。
  * アーカイブ・戻すはどこから押してもここを通して確かめる。どちらもダイアログの「次からは確かめない」で切れる（アーカイブは chat:confirm-archive・戻すは chat:confirm-restore）
  */
-export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarget[], before?: BeforeChange): Promise<boolean> {
+export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T[], { before, groupOf }: ArchiveExtras<T> = {}): Promise<boolean> {
   const chats = listOf(target);
-  const restore = chats.every((r) => r.archived_at);
-  const targets = restore ? chats : chats.filter((r) => !r.archived_at);
-  const one = targets.length === 1 && chats.length === 1 ? targets[0] : null;
-  const pinned = restore ? 0 : await pinnedCountOf(targets);
-  const pinNote = pinnedNote(targets, pinned);
-  const options: ConfirmOptions = one
-    ? one.archived_at
-      ? { title: `チャット「${chatTitle(one.title)}」をアーカイブから戻しますか？`, message: `一覧に、また出るようになります。${await childNote(one, "restore")}`, confirmLabel: "戻す" }
-      : {
-          title: `チャット「${chatTitle(one.title)}」をアーカイブしますか？`,
-          message: `一覧から隠れます。${archiveExpiryNote(pinNote)}${await childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
-          confirmLabel: "アーカイブ",
-        }
-    : restore
-      ? {
-          title: `${targets.length} 件のチャットをアーカイブから戻しますか？`,
-          message: "一覧に、また出るようになります。一緒にアーカイブした子チャットも戻ります（子チャットだけを先にアーカイブしていたものは、アーカイブしたままです）。",
-          confirmLabel: "戻す",
-        }
-      : {
-          title: `${targets.length} 件のチャットをアーカイブしますか？`,
-          message: `一覧から隠れます。${archiveExpiryNote(pinNote)}子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。`,
-          confirmLabel: "アーカイブ",
-        };
-  const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), pinned);
-  if (!ok || (before && !(await before()))) return false;
+  const restore = chats.every((c) => c.archived_at);
   const failed = restore ? "アーカイブから戻せませんでした" : "アーカイブできませんでした";
-  const sent = await eachChat(Array.isArray(target) ? targets : targets[0], failed, (r) => chatsApi.archiveChat(r.id, !restore));
-  return sent.length > 0;
+  return okOrReport(failed, async () => {
+    const targets = restore ? chats : topmostChats(chats.filter((c) => !c.archived_at), knownParentOf);
+    const one = targets.length === 1 ? targets[0] : null;
+    const pinned = restore ? 0 : await pinnedCountOf(targets);
+    const pinNote = pinnedNote(targets, pinned);
+    const options: ConfirmOptions = one
+      ? restore
+        ? { title: `チャット「${chatTitle(one.title)}」をアーカイブから戻しますか？`, message: `一覧に、また出るようになります。${await childNote(one, "restore")}`, confirmLabel: "戻す" }
+        : {
+            title: `チャット「${chatTitle(one.title)}」をアーカイブしますか？`,
+            message: `一覧から隠れます。${archiveExpiryNote(pinNote)}${await childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
+            confirmLabel: "アーカイブ",
+          }
+      : restore
+        ? {
+            title: `${targets.length} 件のチャットをアーカイブから戻しますか？`,
+            message: "一覧に、また出るようになります。一緒にアーカイブした子チャットも戻ります（子チャットだけを先にアーカイブしていたものは、アーカイブしたままです）。",
+            confirmLabel: "戻す",
+          }
+        : {
+            title: `${targets.length} 件のチャットをアーカイブしますか？`,
+            message: `一覧から隠れます。${archiveExpiryNote(pinNote)}子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。`,
+            confirmLabel: "アーカイブ",
+          };
+    const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), pinned);
+    if (!ok || (before && !(await before()))) return false;
+    const sent = await eachChat(one ?? targets, failed, (c) => chatsApi.archiveChat(c.id, !restore, groupOf?.(c)));
+    return sent.length > 0;
+  });
 }
 
 /** チャットをサイドバーのプロジェクトの上に固定する（固定していればやめる） */
@@ -114,37 +127,39 @@ export async function deleteChat(chatId: number, label?: string) {
 }
 
 /**
- * 確かめてから、チャットを削除する（やめた・1 件もできなかったら false）。1 件なら確かめの文に名前と子チャットの数を出す。
- * ダイアログの「次からは確かめない」で確かめを切れる（chat:confirm-delete。ゴミ箱から戻せ、「元に戻す」の知らせも出るため）。
- * 1 件を直に渡したら「元に戻す」の知らせ、配列で渡したら入れた件数を知らせる
+ * 確かめてから、チャットを削除する（やめた・1 件もできなかったら false。できなかった理由はここで知らせ、投げない）。先祖も渡したチャットは、先祖と一緒に消えるので送らない。
+ * 1 件なら確かめの文に名前と子チャットの数を出し、消したあとに「元に戻す」の知らせを出す（2 件以上は、入れた件数を知らせる）。
+ * ダイアログの「次からは確かめない」で確かめを切れる（chat:confirm-delete。ゴミ箱から戻せるため）
  */
-export async function confirmDeleteChats(target: Pick<Chat, "id" | "title"> | readonly Pick<Chat, "id" | "title">[]): Promise<boolean> {
-  const chats = listOf(target);
-  const one = chats.length === 1 ? chats[0] : null;
-  const pinned = await pinnedCountOf(chats);
-  const pinNote = pinnedNote(chats, pinned);
-  const ok = await confirmRemoval(
-    storage.settings.confirmDelete,
-    {
-      title: one ? `チャット「${chatTitle(one.title)}」を削除しますか？` : `${chats.length} 件のチャットを削除しますか？`,
-      message: one
-        ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${await childNote(one, "delete")}${deleteKeepNote(pinNote)}`
-        : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。${deleteKeepNote(pinNote)}作業中のチャットは削除できません。`,
-      confirmLabel: "削除",
-      danger: true,
-    },
-    skipCheck("次からは確かめずに削除する"),
-    pinned,
-  );
-  if (!ok) return false;
-  if (!Array.isArray(target)) {
-    const chat = target as Pick<Chat, "id" | "title">;
-    await deleteChat(chat.id, chatTitle(chat.title));
-    return true;
-  }
-  const sent = await eachChat(chats, "削除できませんでした", (r) => deleteChat(r.id));
-  if (sent.length > 0) showToast(`${sent.length} 件のチャットをゴミ箱に入れました（${TRASH_KEEP_DAYS} 日はプロジェクトの「ゴミ箱」から戻せます）`);
-  return sent.length > 0;
+export function confirmDeleteChats(target: DeleteTarget | readonly DeleteTarget[]): Promise<boolean> {
+  const failed = "削除できませんでした";
+  return okOrReport(failed, async () => {
+    const chats = topmostChats(listOf(target), knownParentOf);
+    const one = chats.length === 1 ? chats[0] : null;
+    const pinned = await pinnedCountOf(chats);
+    const pinNote = pinnedNote(chats, pinned);
+    const ok = await confirmRemoval(
+      storage.settings.confirmDelete,
+      {
+        title: one ? `チャット「${chatTitle(one.title)}」を削除しますか？` : `${chats.length} 件のチャットを削除しますか？`,
+        message: one
+          ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${await childNote(one, "delete")}${deleteKeepNote(pinNote)}`
+          : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。${deleteKeepNote(pinNote)}作業中のチャットは削除できません。`,
+        confirmLabel: "削除",
+        danger: true,
+      },
+      skipCheck("次からは確かめずに削除する"),
+      pinned,
+    );
+    if (!ok) return false;
+    if (one) {
+      await deleteChat(one.id, chatTitle(one.title));
+      return true;
+    }
+    const sent = await eachChat(chats, failed, (c) => deleteChat(c.id));
+    if (sent.length > 0) showToast(`${sent.length} 件のチャットをゴミ箱に入れました（${TRASH_KEEP_DAYS} 日はプロジェクトの「ゴミ箱」から戻せます）`);
+    return sent.length > 0;
+  });
 }
 
 /** まとめて既読にできるチャットか（未読の印がある・失敗が残っている） */
@@ -225,11 +240,5 @@ export async function confirmChatsToGroup({ count, restore, detach, groupName, s
 }
 
 /** confirmMoveChatToProject の、失敗をお知らせで出す形（ドラッグで落としたときなど、待つ人がいないとき。失敗も false） */
-export async function moveDroppedChatToProject(...args: Parameters<typeof confirmMoveChatToProject>): Promise<boolean> {
-  try {
-    return await confirmMoveChatToProject(...args);
-  } catch (e) {
-    void reportFailure("チャットを移せませんでした")(e);
-    return false;
-  }
-}
+export const moveDroppedChatToProject = (...args: Parameters<typeof confirmMoveChatToProject>): Promise<boolean> =>
+  okOrReport("チャットを移せませんでした", () => confirmMoveChatToProject(...args));

@@ -10,8 +10,8 @@ import { openTargets, type OpenTargetHandler } from "@/foundation/ui/navigation/
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
-import { activeChats } from "./store/knownChats";
 import { storage } from "./storage";
+import { loadKnownChats } from "./testing";
 import { confirmArchiveChats, confirmDeleteChats, confirmMoveChatToProject, markChatsSeen } from "./chatActions";
 
 installMemoryStorage();
@@ -152,11 +152,39 @@ test("まとめて既読は、全部断られたら false（既読にするも�
   assert.equal(await markChatsSeen(unread), true);
 });
 
-test("1 件を直に渡したときは、断りを知らせずに投げる（呼ぶ側が知らせる）", async () => {
+test("1 件を断られたら、理由をここで知らせて false（投げないので、呼ぶ側が受け忘れても、何も出ないまま終わらない）", async () => {
   const asked = answerAll();
   fake.busy.add(1);
-  await assert.rejects(confirmArchiveChats(makeChat(1, { archived_at: null })), /作業中です/);
-  assert.equal(asked.length, 1);
+  assert.equal(await confirmArchiveChats(makeChat(1, { archived_at: null })), false);
+  assert.equal(await confirmArchiveChats([makeChat(1, { archived_at: "2026-12-01T00:00:00Z" })]), false);
+  assert.equal(await confirmDeleteChats(makeChat(1)), false);
+  assert.deepEqual(
+    asked.flatMap((r) => (r.kind === "confirm" && r.hideCancel ? [[r.title, r.message]] : [])),
+    [["アーカイブできませんでした", "作業中です"], ["アーカイブから戻せませんでした", "作業中です"], ["削除できませんでした", "作業中です"]],
+  );
+});
+
+test("アーカイブ・削除は、先祖も渡した子チャットを送らない（別にアーカイブすると、親を戻しても戻らない）。確かめの文も、送るものの数と名前", async () => {
+  const asked = answerAll();
+  const [parent, child, other] = [makeChat(1, { title: "親" }), makeChat(2, { parent_chat_id: 1 }), makeChat(3)];
+  await loadKnownChats([parent, child, other]);
+  assert.equal(await confirmArchiveChats([parent, child, other]), true);
+  assert.equal(await confirmArchiveChats([child, parent]), true);
+  assert.equal(await confirmDeleteChats([child, parent]), true);
+  assert.deepEqual([fake.archived, fake.deleted], [[1, 3, 1], [1]]);
+  assert.deepEqual(asked.map((r) => r.title), ["2 件のチャットをアーカイブしますか？", "チャット「親」をアーカイブしますか？", "チャット「親」を削除しますか？"]);
+});
+
+test("戻すのは渡したものすべて（子だけを先にアーカイブしていたものは、親を戻しても戻らない）。アーカイブ済みの親と、まだの子なら、子をアーカイブする", async () => {
+  const asked = answerAll();
+  const old = { archived_at: "2026-12-01T00:00:00Z" };
+  const [parent, child, open] = [makeChat(1, old), makeChat(2, { ...old, parent_chat_id: 1 }), makeChat(3, { title: "まだの子", parent_chat_id: 1 })];
+  await loadKnownChats([open], [parent, child]);
+  assert.equal(await confirmArchiveChats([parent, child]), true);
+  assert.deepEqual(fake.archived, [1, 2]);
+  assert.equal(await confirmArchiveChats([parent, open]), true);
+  assert.deepEqual(fake.archived, [1, 2, 3]);
+  assert.deepEqual(asked.map((r) => r.title), ["2 件のチャットをアーカイブから戻しますか？", "チャット「まだの子」をアーカイブしますか？"]);
 });
 
 test("「次からは確かめない」をチェックしたら、次からは聞かずにアーカイブ・削除する", async () => {
@@ -217,11 +245,10 @@ test("固定したものを含むアーカイブ・削除は、「次からは�
   const pinned = makeChat(11, { title: "残すつもり", pinned: true, archived_at: null });
   const parent = makeChat(12, { title: "親", archived_at: null });
   const old = makeChat(20, { title: "祖父母", archived_at: null });
-  const active = [pinned, parent, makeChat(13, { parent_chat_id: 12, pinned: true, archived_at: null }), old, makeChat(22, { parent_chat_id: 21, pinned: true, archived_at: null })];
-  const archived = [makeChat(21, { parent_chat_id: 20, archived_at: "2026-12-01T00:00:00Z" })];
-  const all = vi.spyOn(chatsApi, "allChats").mockImplementation(async (query) => (query?.archived ? archived : active));
-  onTestFinished(() => all.mockRestore());
-  await activeChats.reload();
+  await loadKnownChats(
+    [pinned, parent, makeChat(13, { parent_chat_id: 12, pinned: true, archived_at: null }), old, makeChat(22, { parent_chat_id: 21, pinned: true, archived_at: null })],
+    [makeChat(21, { parent_chat_id: 20, archived_at: "2026-12-01T00:00:00Z" })],
+  );
   const messages = () => asked.map((r) => (r.kind === "confirm" ? String(r.message) : ""));
 
   assert.equal(await confirmArchiveChats(pinned), true);

@@ -5,7 +5,7 @@ import { makeChat } from "@shared/chat/testing";
 import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, FILE_CHAT_NOTE, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
 import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, planTaskDrop, skipBusy, type DropLookup } from "./dropPlan";
 
-// プロジェクト 1: 1（グループ 4）─ 2（子）─ 3（孫）、5（作業中）、6（アーカイブ済み・グループ 4）、7（作業中の子。親は 1）、8（子が作業中）─ 9（作業中の子）
+// プロジェクト 1: 1（グループ 4）─ 2（子）─ 3（孫）、5（作業中）、6（アーカイブ済み・グループ 4）─ 10（まだアーカイブしていない子）、7（作業中の子。親は 1）、8（子が作業中）─ 9（作業中の子）
 // プロジェクト 2: 20・21。プロジェクト 3 はアーカイブした（チャットを移せない先）
 const chats: Chat[] = [
   makeChat(1, { group_id: 4 }),
@@ -16,6 +16,7 @@ const chats: Chat[] = [
   makeChat(7, { parent_chat_id: 1, status: "running" }),
   makeChat(8),
   makeChat(9, { parent_chat_id: 8, status: "running" }),
+  makeChat(10, { parent_chat_id: 6 }),
   makeChat(20, { project_id: 2 }),
   makeChat(21, { project_id: 2, status: "running" }),
 ];
@@ -51,10 +52,12 @@ test("planProjectMove: 全部を除くなら落とせない（1 件ならその�
 
 test("planArchiveDrop: アーカイブしていないものをアーカイブし（作業中は除く）、もうアーカイブ済みのものはグループが違えば移すだけ", () => {
   assert.deepEqual(planArchiveDrop(pick(1, 5, 6), { projectId: 1 }, lookup), { kind: "ok", plan: { archive: pick(1), regroup: [] }, note: "作業中の 1 件はアーカイブしません" });
-  // まとまりの中の「アーカイブ済み」（グループなし）: 6 はグループだけ移す・子は先祖と一緒にしまう・子のグループは変えない
+  // まとまりの中の「アーカイブ済み」（グループなし）: 6 はグループだけ移す・子は先祖と一緒にしまう
   const plan = okPlan(planArchiveDrop(pick(1, 2, 6), { projectId: 1, groupId: null }, lookup));
-  assert.deepEqual({ archive: ids(plan.archive), regroup: ids(plan.regroup) }, { archive: [1], regroup: [1, 6] });
+  assert.deepEqual({ archive: ids(plan.archive), regroup: ids(plan.regroup) }, { archive: [1], regroup: [6] });
   assert.deepEqual(okPlan(planArchiveDrop(pick(7, 2), { projectId: 1, groupId: null }, lookup)).archive, pick(2));
+  // アーカイブ済みの親と一緒に運んだ、まだアーカイブしていない子は、親と一緒にはしまわれないのでアーカイブする
+  assert.deepEqual(okPlan(planArchiveDrop(pick(6, 10), { projectId: 1, groupId: 4 }, lookup)), { archive: pick(10), regroup: [] });
 });
 
 test("planArchiveDrop: 扱うものがなければ受けず、作業中だけなら落とせない。ほかのプロジェクトは外へ渡し、混ざれば落とせない", () => {

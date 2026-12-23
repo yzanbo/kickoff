@@ -2,7 +2,7 @@
 import { onTestFinished, vi } from "vitest";
 import type { Chat } from "@shared/chat/types";
 import { chatsApi } from "@/features/chat/ui/api/chats";
-import { activeChats, NO_CHATS } from "./store/knownChats";
+import { activeChats, archivedChats, NO_CHATS } from "./store/knownChats";
 
 export { digestOf, focusLater, prefaceOf, prependTail, rangeFromDetail, shrinkTail, withFocus, type LogRange } from "./store/chatLog";
 
@@ -12,4 +12,13 @@ export async function loadActiveChats(chats: Chat[]): Promise<void> {
   await activeChats.reload();
   all.mockRestore();
   onTestFinished(() => activeChats.update(() => NO_CHATS));
+}
+
+/** チャットの一覧を、アーカイブ済み（archived）も読んだことにする（親・子孫・固定をたどる確かめに。テストが終わったら空に戻す） */
+export async function loadKnownChats(active: Chat[], archived: Chat[] = []): Promise<void> {
+  await loadActiveChats(active);
+  const all = vi.spyOn(chatsApi, "allChats").mockResolvedValue(archived);
+  await archivedChats.reload();
+  all.mockRestore();
+  onTestFinished(() => archivedChats.update(() => NO_CHATS));
 }

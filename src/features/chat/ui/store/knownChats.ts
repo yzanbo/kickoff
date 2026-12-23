@@ -175,6 +175,9 @@ function inList(list: readonly Chat[] | undefined, id: number): Chat | undefined
  */
 export const knownChat = (id: number): Chat | undefined => seenChats.get(id) ?? inList(activeChats.get().data, id) ?? inList(archivedChats.get().data, id);
 
+/** 知っているチャットの親の ID（先祖をたどるとき。親のないチャット・知らないチャットは null） */
+export const knownParentOf = (id: number): number | null => knownChat(id)?.parent_chat_id ?? null;
+
 /** チャットの店に渡す知っているチャット（詳細の応答で入れ・引き・中身を捨てたら忘れる） */
 export const knownChatsForStore = { remember: seenChats.remember, get: knownChat, forget: seenChats.forget };
 

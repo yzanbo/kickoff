@@ -138,6 +138,16 @@ export function alert(title: string, message?: string): Promise<void> {
 /** 失敗をお知らせのダイアログで知らせる（操作の catch に渡す） */
 export const reportFailure = (title: string) => (e: unknown) => alert(title, errorMessage(e));
 
+/** できたかを返す操作を走らせ、失敗したらお知らせのダイアログを出して false にする（投げないので、呼ぶ側が受け忘れて、押しても何も出ないまま終わることがない） */
+export async function okOrReport(title: string, run: () => Promise<boolean>): Promise<boolean> {
+  try {
+    return await run();
+  } catch (e) {
+    void reportFailure(title)(e);
+    return false;
+  }
+}
+
 /** まとめて送るときの知らせ方（title は件数の後ろの見出し「〜できませんでした」・nameOf は行の頭の名前・skipped は送る前に断ったものの行） */
 export interface SendEachReport<T> {
   title: string;

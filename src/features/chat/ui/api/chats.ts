@@ -33,7 +33,8 @@ export const chatsApi = {
   // 名前・グループ・固定・アーカイブはどれも PATCH（プロジェクトと同じ形）
   renameChat: (chatId: number, title: string) => patchChat(chatId, { title }),
   pinChat: (chatId: number, pinned: boolean) => patchChat(chatId, { pinned }),
-  archiveChat: (chatId: number, archived = true) => patchChat(chatId, { archived }),
+  /** groupId を渡すと、一緒にグループも変える（null = 外す。コアは先に全部を確かめるので、断られたらどちらも変わらない） */
+  archiveChat: (chatId: number, archived = true, groupId?: number | null) => patchChat(chatId, { archived, group_id: groupId }),
   setChatGroup: (chatId: number, groupId: number | null) => patchChat(chatId, { group_id: groupId }),
   /** eventId: 一番下まで見た記録（それより新しい返答があれば、未読のまま） */
   markSeen: (chatId: number, eventId?: number) => request<Chat>("POST", `/api/chats/${chatId}/seen`, eventId === undefined ? undefined : { event_id: eventId }),

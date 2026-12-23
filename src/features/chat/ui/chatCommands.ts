@@ -76,7 +76,7 @@ export function runChatCommand(action: ChatCommandAction, chat: Chat, { bulk, re
   if (action === "archive") {
     const targets = (bulk ?? [chat]).filter((c) => !c.archived_at);
     if (targets.length === 0) return false;
-    void confirmArchiveChats(targets).catch(reportFailure("アーカイブできませんでした"));
+    void confirmArchiveChats(targets);
   } else if (action === "newChild") {
     if (chat.archived_at) return false;
     openAskChild({ parentId: chat.id, eventId: null, quote: "" });
