@@ -116,7 +116,7 @@ test("まとめて除くもの: 削除済みと、消すと選んだ GitHub 側�
   assert.deepEqual([countedOutOf(undefined, chosen, got), countedOutOf(plan(a, b), NO_SELECTION, CHECKING)], [NOTHING_COUNTED_OUT, NOTHING_COUNTED_OUT]);
 });
 
-test("確かめられなかったときだけ、もう一度確かめるボタンを添える（ほかの理由で消せないものは、聞き直しても変わらない）", () => {
+test("確かめられなかったときと、移る予約の元のときだけ、もう一度確かめるボタンを添える（ほかの理由で消せないものは、聞き直しても変わらない）", () => {
   const retryOf = (item: ClosingItem, c: RemoteChecks) => closingItemView(item, withChoice(NO_SELECTION, item, "both"), c).remote?.retry;
   for (const item of [worktree("feat"), branch("feat"), remoteOnly("feat")]) {
     assert.equal(retryOf(item, checks(answer(item, { kind: "unknown", reason: "時間内に答えがありませんでした" }))), true);

@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { addSubmodule, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { failingGit } from "@/foundation/core/testing/failingGit";
 import { stashForCarry } from "./carryStash";
 import { applyCarryTo, carryOutcomeOf, hashFiles, openCarryFiles } from "./carryApply";
 
@@ -173,6 +174,13 @@ test("新しいファイルの名前が移した先のフォルダと重なっ�
 test("プロジェクトがリポジトリの中のフォルダでも、パスは一番上から", async () => {
   const t = await carriedTo((w) => (w("app/a.txt", "theirs\n"), w("app/new.txt", "theirs\n")), (w) => (w("app/a.txt", "mine\n"), w("app/new.txt", "mine\n")), { files: { "app/a.txt": "a\n", "out.txt": "o\n" }, sub: "app" });
   assert.deepEqual(await t.apply(), { kind: "conflict", unresolved: ["app/a.txt"], blocked: ["app/new.txt"], unstaged: true });
+});
+
+test("ぶつかったのではなく、変更が入らないまま失敗したら、入ったことにせず投げる", async () => {
+  const t = await carriedTo((w) => w("other.txt", "theirs\n"), (w) => w("text.txt", "1\n2\nmine\n"));
+  failingGit("*stash*apply*");
+  await assert.rejects(t.apply(), /テストで失敗させた/);
+  assert.equal(t.read("text.txt"), BASE["text.txt"]);
 });
 
 test("ぶつかりも阻まれたファイルもないのに、入っていない変更があれば、ほかの失敗とする", () => {

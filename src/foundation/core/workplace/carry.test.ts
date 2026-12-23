@@ -84,14 +84,15 @@ test("サブモジュールの中の変更は、退避に入れず元の場所�
   assert.deepEqual(await carryMissing(dir, carried), { tracked: [], untracked: [] });
 });
 
-test("マージ・チェリーピックの途中なら、ぶつかりを解決済みにしたあとでも断る（途中の印だけが残って、次のコミットが中身のないマージになるため）", async () => {
+test("マージ・チェリーピック・リバート・リベースの途中なら、ぶつかりを解決済みにしたあとでも断る（途中の印だけが残って、次のコミットが中身のないマージになるため）", async () => {
   const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
   git("switch", "-q", "-c", "side");
   commitFile(dir, "a.txt", "side\n", "side");
   git("switch", "-q", "main");
   commitFile(dir, "a.txt", "main\n", "main");
-  for (const [operation, label] of [["merge", "マージ"], ["cherry-pick", "チェリーピック"]]) {
-    assert.throws(() => git(operation, "side"));
+  commitFile(dir, "a.txt", "main 2\n", "main 2");
+  for (const [operation, target, label] of [["merge", "side", "マージ"], ["cherry-pick", "side", "チェリーピック"], ["revert", "HEAD~1", "リバート"], ["rebase", "side", "リベース"]]) {
+    assert.throws(() => git(operation, target));
     fs.writeFileSync(path.join(dir, "a.txt"), "both\n");
     git("add", "a.txt");
     assert.match((await carryRefusal(dir)) ?? "", new RegExp(`^${label}の途中なので`));

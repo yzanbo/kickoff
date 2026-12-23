@@ -26,7 +26,9 @@ import { createChildChats } from "./index";
 /** ワークツリーを作る人（本物は worktrees が node_modules の複製・実行環境も整える。ここは同じ置き場所に、渡した元（なければ fromDir のいまのコミット）から作るだけ） */
 const workplace = {
   creator: () => ({
-    createWorktree: async (target: { repoPath: string }, branch: string, { base, fromDir }: { base: WorktreeBase | null; fromDir: string }) => {
+    createWorktree: async (target: { repoPath: string }, branch: string, { base, fromDir, onlyNew }: { base: WorktreeBase | null; fromDir: string; onlyNew: boolean }) => {
+      // 承認を待つ間にほかが同じ名前で作ったものを、自分のものとして使わない
+      assert.equal(onlyNew, true);
       const folder = await worktreePathFor(target.repoPath, branch);
       const sha = base && base.kind !== "checkout" ? (await resolveBase(target.repoPath, base)).sha : (await headSha(fromDir))!;
       await git(target.repoPath).run(["worktree", "add", "-b", branch, folder, sha]);

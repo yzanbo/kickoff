@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { branchKey } from "@shared/foundation/worktreeBase";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { branchesInUse, deepestWorkplace, forgetWorktrees, listWorktrees, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
+import { branchesInUse, deepestWorkplace, forgetWorktrees, listWorktrees, newWorktreeProblem, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
 
 test("deepestWorkplace: いちばん深い作業場所。末尾の / や似た名前のフォルダで間違えない", () => {
   const wps = [{ path: "/r/app" }, { path: "/r/app/.wt/feat" }, { path: "/r/app-2" }];
@@ -76,4 +76,13 @@ test("本体が使っているブランチは、作業場所の答えの大文�
   git("symbolic-ref", "HEAD", "refs/heads/Main");
   const inUse = await branchesInUse(dir);
   assert.equal(inUse.get(branchKey("main"))?.main, true);
+});
+
+test("新しいワークツリーの名前: もうあるブランチと、大文字・小文字だけ違う名前（「/」の前だけでも）は、理由を出して断る", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  git("branch", "feat/a");
+  assert.match((await newWorktreeProblem(dir, "main")) ?? "", /同じ名前のブランチ/);
+  assert.match((await newWorktreeProblem(dir, "Main")) ?? "", /「main」と大文字・小文字だけが違います/);
+  assert.match((await newWorktreeProblem(dir, "Feat/b")) ?? "", /「feat\/a」と大文字・小文字だけが違います/);
+  assert.equal(await newWorktreeProblem(dir, "feat/b"), null);
 });

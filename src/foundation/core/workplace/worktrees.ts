@@ -161,9 +161,10 @@ export async function worktreePathFor(repo: string, branch: string): Promise<str
  */
 export async function newWorktreeProblem(repo: string, branch: string): Promise<string | null> {
   if (!(await isBranchName(branch))) return `ブランチの名前「${branch}」に使えない文字があります`;
-  if (await hasRef(repo, `refs/heads/${branch}`)) return `同じ名前のブランチ「${branch}」がもうあります。別の名前にしてください`;
+  // 先に見る（区別しないディスクでは、下の確かめが「ある」と答え、どのブランチのことか伝わらない）
   const twin = await caseTwinProblem(repo, branch);
   if (twin) return twin;
+  if (await hasRef(repo, `refs/heads/${branch}`)) return `同じ名前のブランチ「${branch}」がもうあります。別の名前にしてください`;
   const target = await worktreeRootFor(repo, branch);
   if (await fs.stat(target).catch(() => null)) return `ワークツリーを置くフォルダがもうあります: ${target}`;
   return null;

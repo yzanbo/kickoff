@@ -4,28 +4,34 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "vitest";
 import { errorOf, setup } from "@/app/core/testing/testServer";
-import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import type { GitBranchAction } from "@shared/git/types";
+import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { allowCarry as allow, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
 import { sendAndWait } from "@/features/chat/core/testing";
 import { shaOf } from "@/foundation/core/workplace/reads";
 
-const HELD = /ブランチ「feat\/base」を元に移る予約をしています。予約が済むか、取り消すまで、このブランチは消せません/;
+const HELD = /ブランチ「(?:origin\/)?feat\/base」を元に移る予約をしています。予約が済むか、取り消すまで、このブランチは消せません/;
 
-/** feat/base のワークツリーと、それを元に移る予約をした作業中のチャット */
-async function held() {
+/** feat/base のワークツリーと、それ（remote ならリモートの同じ名前のもの）を元に移る予約をした作業中のチャット */
+async function held({ remote = false } = {}) {
   const ctx = setup();
   const params = { projectId: ctx.project.id };
   const mover = await mainChat(ctx);
   const other = await sendAndWait(ctx, { projectId: ctx.project.id, text: "片付ける側" });
   const wt = (await ctx.api("POST /api/projects/:projectId/git/worktrees", { params, body: { branch: "feat/base" } })).body.find((w) => !w.main)!.path;
+  const git = gitIn(ctx.project.repo_path);
+  if (remote) {
+    git("remote", "add", "origin", bareRemote(ctx.project.repo_path));
+    git("push", "-q", "-u", "origin", "feat/base");
+  }
   const { tools, release } = await busyTurn(ctx, mover);
-  await tools.move({ to: "new_worktree", branch: "feat/next", base_branch: "feat/base" }, allow);
+  await tools.move({ to: "new_worktree", branch: "feat/next", base_branch: remote ? "origin/feat/base" : "feat/base" }, allow);
   return {
     ...ctx, params, wt, other, release,
     cancel: () => ctx.runner.cancelWorkplaceMove(mover),
-    git: gitIn(ctx.project.repo_path),
+    git,
     remove: (delete_branch: boolean) => ctx.api("POST /api/projects/:projectId/git/worktrees/remove", { params, body: { path: wt, delete_branch } }),
-    history: (body: { action: "delete_branch"; branch: string; force: boolean; remote: boolean }) => ctx.api("POST /api/projects/:projectId/git/branch-action", { params, query: {}, body }),
+    history: (body: GitBranchAction) => ctx.api("POST /api/projects/:projectId/git/branch-action", { params, query: {}, body }),
   };
 }
 
@@ -57,6 +63,24 @@ test("ワークツリーだけなら消せる。残ったブランチは、履�
   assert.notEqual(t.git("branch", "--list", "feat/base").trim(), "");
   t.cancel();
   assert.equal((await t.history({ action: "delete_branch", branch: "feat/base", force: true, remote: false })).status, 200);
+  t.release();
+});
+
+test("リモートのブランチが元なら、履歴の「リモートのブランチの削除」も、手元と一緒に消す削除も、何も消さずに断る。手元だけなら消せる", async () => {
+  const t = await held({ remote: true });
+  assert.equal((await t.remove(false)).status, 200);
+  const refs = () => t.git("for-each-ref", "--format=%(refname)", "refs/heads/feat", "refs/remotes/origin/feat").trim().split("\n");
+  const all = ["refs/heads/feat/base", "refs/remotes/origin/feat/base"];
+  for (const body of [{ action: "delete_remote_branch", remote_branch: "origin/feat/base" }, { action: "delete_branch", branch: "feat/base", force: true, remote: true }] satisfies GitBranchAction[]) {
+    const res = await t.history(body);
+    assert.equal(res.status, 400);
+    assert.match(errorOf(res), HELD);
+    assert.deepEqual(refs(), all);
+  }
+  assert.equal((await t.history({ action: "delete_branch", branch: "feat/base", force: true, remote: false })).status, 200);
+  assert.deepEqual(refs(), all.slice(1));
+  t.cancel();
+  assert.equal((await t.history({ action: "delete_remote_branch", remote_branch: "origin/feat/base" })).status, 200);
   t.release();
 });
 
