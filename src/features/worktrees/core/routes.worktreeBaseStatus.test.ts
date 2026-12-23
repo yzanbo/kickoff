@@ -1,6 +1,6 @@
 // ワークツリーの一覧に付く、元のブランチの様子（手元の Git だけで分かるもの）
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { WorktreeBaseStatus } from "@shared/worktrees/baseStatus";
 import { setup } from "@/app/core/testing/testServer";
@@ -52,6 +52,14 @@ test("元が進んだ分を数え、既定のブランチに入ったらマー�
   assert.deepEqual(await statusOf("feat/x"), status({ state: "merged", into: "main", into_state: "ready" }));
   commit("base", "base 4");
   assert.deepEqual(await statusOf("feat/x"), status({ pending: 1 }), "マージのあとに元が進んだら、元の分に戻す");
+});
+
+test("Git で管理していないプロジェクトの一覧では、元の記録を読もうとしない（読めないという警告を残さない）", async () => {
+  const { api, project } = setup({ features: ["worktrees"] });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  assert.deepEqual((await api("GET /api/projects/:projectId/git/worktrees", { params: { projectId: project.id } })).body, []);
+  assert.deepEqual(warn.mock.calls, []);
 });
 
 test("元が既定のブランチならマージ済みと言わず、自分のコミットがまだない元も言わない", async () => {

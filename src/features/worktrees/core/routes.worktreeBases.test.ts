@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import { setup } from "@/app/core/testing/testServer";
 import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
@@ -59,6 +59,14 @@ test("選んだ元から作り、省けば本体のブランチから作る。�
   assert.equal((await create("feat/y")).status, 201);
   assert.equal(sha("feat/y"), sha("main"));
   assert.deepEqual([row("feat/y")?.base_ref, row("feat/y")?.in_default], ["refs/heads/main", true]);
+});
+
+test("元を覚えたあとにも、一覧が変わったことを知らせる（先に届いた知らせで取り直した一覧には、元の様子が付いていない）", async () => {
+  const { bus, create, row } = setupBases();
+  const recorded: boolean[] = [];
+  onTestFinished(bus.subscribe((e) => void (e.type === "worktrees_changed" && recorded.push(row("feat/x") !== undefined))));
+  await create("feat/x", local("base"));
+  assert.equal(recorded.at(-1), true);
 });
 
 test("いまの様子と食い違えば作らずに 409、元の形が違えば 400", async () => {

@@ -57,6 +57,8 @@ export class BasePulls {
     const url = (await this.deps.remotes(repo)).find((r) => same(r.host, target.host) && same(r.repo, target.repo))?.url;
     if (url === undefined) return;
     for (const { number, head_sha } of missing) {
+      // 同じ PR を、手元とリモートの 2 つの元が指すことがある。前の回で入ったものは、もう取りに行かない
+      if (await hasCommit(repo, head_sha)) continue;
       const key = `${repo}:${head_sha}`;
       const tries = this.tries.get(key) ?? 0;
       if (tries >= MAX_TRIES) continue;

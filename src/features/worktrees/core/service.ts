@@ -29,6 +29,8 @@ export interface WorktreeServiceDeps {
   bases: WorktreeBaseRecords;
   baseStatuses: Pick<WorktreeBaseStatuses, "attach">;
   headWatch: HeadWatch;
+  /** 一覧の中身が変わった（画面に取り直させる） */
+  changed(projectId: number): void;
   runner: ChatRunPort;
   /** ブランチ名の案を聞く AI */
   providers: AiApi["providers"];
@@ -51,7 +53,7 @@ export class WorktreeService {
    */
   async present(project: Project, list: GitWorktree[]): Promise<GitWorktree[]> {
     const dressed = attachWorktreeHues(this.deps.store, project.id, this.deps.envs.attach(project.id, list));
-    return this.deps.baseStatuses.attach(project.repo_path, dressed);
+    return this.deps.baseStatuses.attach(project, dressed);
   }
 
   /**
@@ -89,6 +91,8 @@ export class WorktreeService {
       },
     });
     await this.deps.bases.made({ projectId: project.id, repo, branch, how, base: origin.base });
+    // フォルダができた時点の見張りの知らせで取り直した一覧には、まだ元の記録がない
+    if (how !== "reused") this.deps.changed(project.id);
     return { worktree: list.find((w) => w.branch === branch && !w.main), created: how !== "reused", base: origin.base, list };
   }
 

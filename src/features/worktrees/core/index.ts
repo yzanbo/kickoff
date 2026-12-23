@@ -4,6 +4,7 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { AiApi } from "@/features/ai/core/index";
+import type { Project } from "@shared/projects/types";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { DockerApi } from "@/features/docker/core/index";
 import type { GitApi } from "@/features/git/core/index";
@@ -78,6 +79,8 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onBeforeRemove" | "o
   mergeChecks: { register(check: MergeCheck): () => void };
   /** 元のブランチの PR（探す元のブランチを渡し、github が見つけたマージ済みの PR を受けて覚える） */
   bases: Pick<WorktreeBasePulls, "watched" | "merged">;
+  /** PR の連携先のリモートの名前を聞く関数（github が登録する。マージ先のいちばん新しいコミットを、そのリモートでも探す） */
+  useLinkedRemote(fn: (project: Project) => Promise<string | null>): void;
   /** GitHub 側のブランチを消してよいかの確かめ（聞く関数は github が登録する。登録がなければ「確かめられない」） */
   remoteBranches: Pick<RemoteBranches, "provide" | "targetOf" | "check">;
   /** ワークツリーの DB から作った接続を引く関数（database が登録する。消す確認の「この接続も消す」） */
@@ -97,23 +100,27 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   const bases = new WorktreeBaseRecords(stores.worktreeBases);
   deps.git.onBranchRenamed((dir, from, to) => bases.renamed(dir, from, to));
   // ブランチを替えた・ワークツリーを足した消したら、一覧の覚えを捨ててから知らせる（画面が取り直す）
+  const changed = (project_id: number) => k.bus.publish({ type: "worktrees_changed", project_id });
   const headWatch = new HeadWatch((project_id) => {
     const project = projects.get(project_id);
     if (project) forgetWorktrees(project.repo_path);
-    k.bus.publish({ type: "worktrees_changed", project_id });
+    changed(project_id);
   });
   // 消した・アーカイブしたプロジェクトは見張りを外す
   const stopUnwatch = k.bus.subscribe((event) => {
     const id = unwatchedProject(event);
     if (id !== null) headWatch.unwatch(id);
   });
-  const service = new WorktreeService({ store: { ...stores, chats }, envs, bases, baseStatuses: new WorktreeBaseStatuses(bases), headWatch, runner: deps.chat.runner, providers: deps.ai.providers });
+  let linkedRemoteOf: (project: Project) => Promise<string | null> = async () => null;
+  const linkedRemote = (project: Project) => linkedRemoteOf(project);
+  const service = new WorktreeService({ store: { ...stores, chats }, envs, bases, baseStatuses: new WorktreeBaseStatuses({ records: bases, linkedRemote }), headWatch, changed, runner: deps.chat.runner, providers: deps.ai.providers });
   const create = service.create.bind(service);
   const basePulls = new WorktreeBasePulls({
     store: stores.worktreeBases,
     records: bases,
-    repoOf: (projectId) => projects.get(projectId)?.repo_path ?? null,
-    changed: (project_id) => k.bus.publish({ type: "worktrees_changed", project_id }),
+    projectOf: (projectId) => projects.get(projectId),
+    linkedRemote,
+    changed,
   });
   // 全変更の数（HEAD の見張りは画面の一覧と同じに合わせる）
   const counter = new AllChangesCounter({ list: (project) => service.places(project) });
@@ -184,6 +191,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
         },
       },
       bases: basePulls,
+      useLinkedRemote: (fn) => void (linkedRemoteOf = fn),
       remoteBranches,
       useDbConnections: (fn) => void (connectionsIn = fn),
       provideTerminals: (port) => void (terminalPort = port),

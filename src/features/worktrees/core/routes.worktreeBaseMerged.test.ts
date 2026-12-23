@@ -79,6 +79,18 @@ test("送り先が手元で古ければ「最新でない」、手元になけ�
   assert.deepEqual(await t.base(), mergedTo("main", { pending: 1 }));
 });
 
+test("origin とは別の名前のリモートが PR の連携先なら、そこのマージ先も見る。連携先でないリモートは見ない", async () => {
+  const t = await setupMerged();
+  t.git("remote", "add", "company", "https://github.com/company/r.git");
+  const merge_commit = t.commit("main", "squash");
+  t.git("update-ref", "refs/remotes/company/main", merge_commit);
+  t.git("reset", "-q", "--hard", "HEAD~1");
+  await t.found({ into: "main", head_sha: t.sha("base"), merge_commit });
+  assert.deepEqual(await t.base(), mergedTo("main", { into_state: "behind", pending: null }));
+  t.git("config", "remote.company.gh-resolved", "base");
+  assert.deepEqual(await t.base(), mergedTo("main", { pending: 1 }));
+});
+
 test("元のコミットも、いまの先も入っていない PR（同じ名前を使い回した別の PR）と、作る前にマージされた PR は使わない", async () => {
   const t = await setupMerged();
   const head_sha = t.commit("main", "別の作業");

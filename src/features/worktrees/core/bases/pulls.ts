@@ -1,5 +1,6 @@
 // 元のブランチのマージ済みの PR。見つけて渡すのは github で、ここは、それがこの元のマージかを手元の Git で確かめて覚える
 // （GitHub に聞けるのは見張りの間の新しい PR だけなので、一度確かめたら、あとで一覧から外れても・ブランチが消えても使えるように残す）
+import type { Project } from "@shared/projects/types";
 import { ancestry } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeBaseRow, WorktreeBaseStore } from "@/features/worktrees/core/db/worktreeBases";
@@ -27,8 +28,10 @@ export interface BasePull extends MergedPull {
 export interface WorktreeBasePullsDeps {
   store: Pick<WorktreeBaseStore, "setMerged">;
   records: Pick<WorktreeBaseRecords, "all">;
-  /** プロジェクトのフォルダ（消したプロジェクトなら null） */
-  repoOf(projectId: number): string | null;
+  /** プロジェクト（消したなら undefined） */
+  projectOf(projectId: number): Project | undefined;
+  /** PR の連携先のリモートの名前（なければ null） */
+  linkedRemote(project: Project): Promise<string | null>;
   /** 覚えたので、一覧を取り直させる */
   changed(projectId: number): void;
 }
@@ -44,9 +47,10 @@ export class WorktreeBasePulls {
 
   /** PR を探す元のブランチ（いまワークツリーがあるものだけ。既定のブランチは、マージされる側なので見ない） */
   async watched(projectId: number): Promise<WatchedBase[]> {
-    const { repo, rows } = await this.rowsIn(projectId);
-    if (repo === null || rows.length === 0) return [];
-    const branches = await readBranchTips(repo);
+    const project = this.deps.projectOf(projectId);
+    const rows = project ? await this.rowsIn(project.repo_path) : [];
+    if (!project || rows.length === 0) return [];
+    const branches = await readBranchTips(project.repo_path, () => this.deps.linkedRemote(project));
     const found = new Map<string, WatchedBase>();
     for (const row of rows) {
       const name = baseNameOf(branches, row.base_ref);
@@ -61,9 +65,11 @@ export class WorktreeBasePulls {
   /** 見つけたマージ済みの PR から、それぞれのワークツリーの元のマージだと確かめられた、いちばん新しいものを覚える（調べられなければ覚えない。次の見張りでまた渡される） */
   async merged(projectId: number, pulls: readonly BasePull[]): Promise<void> {
     if (pulls.length === 0) return;
-    const { repo, rows } = await this.rowsIn(projectId);
-    if (repo === null || rows.length === 0) return;
-    const branches = await readBranchTips(repo);
+    const project = this.deps.projectOf(projectId);
+    const rows = project ? await this.rowsIn(project.repo_path) : [];
+    if (!project || rows.length === 0) return;
+    const repo = project.repo_path;
+    const branches = await readBranchTips(repo, () => this.deps.linkedRemote(project));
     let changed = false;
     for (const row of rows) {
       const newer = pulls.filter((p) => p.ref === row.base_ref && isLater(p.merged_at, sinceOf(row))).sort((a, b) => (isLater(a.merged_at, b.merged_at) ? -1 : 1));
@@ -81,12 +87,10 @@ export class WorktreeBasePulls {
   }
 
   /** いまワークツリーがあるブランチの記録 */
-  private async rowsIn(projectId: number): Promise<{ repo: string | null; rows: WorktreeBaseRow[] }> {
-    const repo = this.deps.repoOf(projectId);
-    if (repo === null) return { repo, rows: [] };
+  private async rowsIn(repo: string): Promise<WorktreeBaseRow[]> {
     const all = await this.deps.records.all(repo);
-    if (all.size === 0) return { repo, rows: [] };
-    return { repo, rows: (await listWorktrees(repo)).flatMap((w) => (w.main || w.branch === null ? [] : (all.get(w.branch) ?? []))) };
+    if (all.size === 0) return [];
+    return (await listWorktrees(repo)).flatMap((w) => (w.main || w.branch === null ? [] : (all.get(w.branch) ?? [])));
   }
 }
 

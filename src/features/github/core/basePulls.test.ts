@@ -67,6 +67,12 @@ test("名前と持ち主が合い、ワークツリーを作ったあとにマ�
   ]);
 });
 
+test("手元とリモートの 2 つの元が同じ PR を指していても、取り寄せるのは 1 回", async () => {
+  const { head, given, seen, follow } = setupPulls([{ branch: "base" }, { branch: "base", remote: "origin" }]);
+  await follow([pr(7, "base", { head_sha: head })]);
+  assert.deepEqual([given[0]?.length, seen.fetches], [2, 1]);
+});
+
 test("渡すものがなければ、何も渡さず、取り寄せもしない", async () => {
   const { given, seen, follow } = setupPulls([{ branch: "base" }]);
   await follow([]);
