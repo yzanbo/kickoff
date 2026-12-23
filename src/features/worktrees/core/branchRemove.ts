@@ -8,7 +8,7 @@ import type { TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { branchHeadOf, shaOf } from "@/foundation/core/workplace/reads";
-import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { branchHolder, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { dropTrashRefs, saveBranchRef, type GitApi } from "@/features/git/core/index";
 import type { WorktreeEvents } from "./events";
 import { mergeFactsOf, type MergeCheck } from "./inspect";
@@ -44,6 +44,7 @@ export const deletedTipOf = (out: string): string | null => /\(was ([0-9a-f]{40,
  */
 export async function deleteSavedBranch(repo: string, branch: string, saved: { trashId: string; tip: string }, moveBases: Pick<MoveBases, "assertFree">): Promise<void> {
   await moveBases.assertFree(repo, [localRef(branch)]);
+  await assertNotHeld(repo, branch);
   // 番号は省かずに出させる（省いた番号だと、控えの先と比べられない）
   const out = await git(repo).run(["-c", "core.abbrev=no", "branch", "-D", branch], { env: { LC_ALL: "C" } });
   const gone = deletedTipOf(out);
@@ -54,6 +55,11 @@ export async function deleteSavedBranch(repo: string, branch: string, saved: { t
   } catch (e) {
     throw new BranchGoneError(branch, gone, errorMessage(e));
   }
+}
+
+async function assertNotHeld(repo: string, branch: string): Promise<void> {
+  const holder = await branchHolder(repo, branch);
+  if (holder) throw new Conflict(`ブランチ「${branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
 }
 
 /** ブランチを消せずに残した（残ったかもしれない）ことの知らせ */
@@ -100,8 +106,7 @@ export async function removeBranch(deps: BranchRemoveDeps, project: Project, bra
   // GitHub に聞くことがあるので、リポジトリの順番待ちの外で調べる（ゴミ箱の件の名前に使うだけ）
   const loss = lossText({ branch, changes: 0, ...(await mergeFactsOf(project, branch, await shaOf(repo, ref), await listWorktrees(repo, { fresh: true }), deps.mergeChecks)) });
   return deps.withRepoLock(repo, "user", async () => {
-    const holder = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === branch);
-    if (holder) throw new Conflict(`ブランチ「${branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
+    await assertNotHeld(repo, branch);
     const tip = await shaOf(repo, ref);
     if (tip === null) throw new NotFound(`ブランチ「${branch}」が見つかりません`);
     if (tip !== seenTip) throw new Conflict(`確かめたあとで、ブランチ「${branch}」のコミットが変わりました。もう一度確かめてください`);

@@ -376,3 +376,13 @@ test("大文字・小文字だけ違う名前のブランチは、作る・名�
   }
   assert.deepEqual(git("for-each-ref", "--format=%(refname:short)", "refs/heads").trim().split("\n"), ["feature/a", "main", "other"]);
 });
+
+test("取り出しているブランチは、作業場所の答えと大文字・小文字だけが違っていても消さない（git は区別して比べるので、消せてしまう）", async () => {
+  const { act, git } = branchSetup();
+  // git switch MAIN と打ったときと同じ
+  git("symbolic-ref", "HEAD", "refs/heads/MAIN");
+  const res = await act({ action: "delete_branch", branch: "main", force: true, remote: false });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /「main」を作業場所（.*）が取り出しているので消せません/);
+  assert.equal(git("for-each-ref", "--format=%(refname)", "refs/heads").trim(), "refs/heads/main");
+});

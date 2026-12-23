@@ -8,6 +8,7 @@ import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { assertBranchName, caseTwinProblem, currentBranch, hasRef, isAncestor, readStashes } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "@/foundation/core/workplace/operation";
 import { dropStash } from "@/foundation/core/workplace/stashes";
+import { branchHolder } from "@/foundation/core/workplace/worktrees";
 import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, requireTracked, runStoppable, splitRemoteBranch, type BranchActionRunner } from "./actionKit";
 import { COMMIT_ACTIONS } from "./commitActions";
 import { forcePush } from "./forcePush";
@@ -121,6 +122,8 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
     assertRefName(a.branch);
     // リモートのブランチも消すなら、手元を消す前に相手を決める（決められなければ、手元も消さずに断る）
     const tracked = a.remote ? await requireTracked(repo, a.branch) : null;
+    const holder = await branchHolder(repo, a.branch);
+    if (holder) throw new Invalid(`ブランチ「${a.branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
     await git(repo).run(["branch", a.force ? "-D" : "-d", a.branch]);
     if (tracked) await net.run(["push", "-q", tracked.to.remote, "--delete", `refs/heads/${tracked.to.branch}`]);
     return DONE;
