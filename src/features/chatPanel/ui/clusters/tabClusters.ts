@@ -2,6 +2,8 @@ import type { Chat } from "@shared/chat/types";
 import type { PanelTab } from "@/features/panel/ui";
 import type { NewChatDraft } from "@/features/composer/ui";
 import { sortBuckets, type BucketHead } from "@/features/chatList/ui";
+import { moveGroup, ungroupedPosition, type GroupMove, type SavedUngroupedSpot } from "@/features/groups/ui";
+import type { DropSide } from "@/foundation/ui/lib/moveInList";
 
 /** ブラウザなど、どのグループ・作業場所・タスクにも入らないタブのまとまり（いちばん後ろに置く） */
 export const OTHER_CLUSTER: BucketHead = { key: "other", kind: "other", label: "その他", title: "どのまとまりにも入らないタブ（ブラウザなど）" };
@@ -123,3 +125,11 @@ export function orderLikeSidebar(keys: string[], chatIdOf: (key: string) => numb
   let next = 0;
   return keys.map((k) => (chatIdOf(k) === null ? k : sorted[next++]));
 }
+
+/**
+ * 自分で作ったグループのチップ from を、to の前・後ろへ落としたときの、グループの並びと「No Chat Group」の位置（サイドバーの見出しを落としたときと同じ。変わらなければ null）。
+ * groupIds はそのプロジェクトの全部のグループ: 見えているチップだけの並びを保存すると、出していないグループ（隠したもの・チャットのないもの・分けたほかのペインのもの）が後ろへ回り、
+ * 「No Chat Group」をまたいだことも伝わらない（チップの列は「No Chat Group」をいつもいちばん下に出すので、サイドバーでの位置 saved から決める）
+ */
+export const moveClusterGroup = (groupIds: readonly number[], saved: SavedUngroupedSpot, from: number, to: number, side: DropSide): GroupMove | null =>
+  moveGroup(groupIds, ungroupedPosition(saved, groupIds, true), from, to, side);

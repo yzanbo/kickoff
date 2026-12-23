@@ -7,7 +7,7 @@ export const groupsSettings = { ungroupedAt: storage.settings.ungroupedAt } as c
 export { GroupPickFlyout } from "./GroupPickFlyout";
 export { askNewGroupName, confirmDeleteGroup, createGroup } from "./groupDialogs";
 export { NO_GROUPS, useGroupsOf } from "./stores/groups";
-export { groupSortKeys, moveGroup, orderGroupBuckets, splitAtUngrouped, UNGROUPED_SORT_ID, ungroupedPosition, type SavedUngroupedSpot } from "./groupOrder";
+export { groupSortKeys, moveGroup, orderGroupBuckets, splitAtUngrouped, UNGROUPED_SORT_ID, ungroupedPosition, type GroupMove, type SavedUngroupedSpot } from "./groupOrder";
 export { saveGroupOrder } from "./saveGroupOrder";
 export { groupsApi } from "./api/groups";
 export { GroupChip } from "./GroupChip";

@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
 import { browserTab, chatTab, newChatTab, terminalTab, type PanelTab } from "@/features/panel/ui";
-import { OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, orderLikeSidebar, paneIndexOf, shownClusters, visibleClusterTabs } from "./tabClusters";
+import { OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, moveClusterGroup, orderLikeSidebar, paneIndexOf, shownClusters, visibleClusterTabs } from "./tabClusters";
 import type { BucketHead } from "@/features/chatList/ui";
 
 const group = (id: number, position: number, hue = 0) => makeGroup(id, { position, hue });
@@ -142,4 +142,21 @@ test("まとまり: チャットはチャットの（分からなければ作成
   assert.equal(tabClusterOf(newChatTab("new:x"), resolve), OTHER_CLUSTER);
   assert.equal(of(terminalTab({ cwd: "/repo/a", label: "a", projectId: 3 })), "folder:3:/repo/a");
   assert.equal(tabClusterOf(browserTab(), resolve), OTHER_CLUSTER);
+});
+
+test("チップの並べ替え: 出していないグループ（ここでは 2）の位置は変わらない", () => {
+  // 見えているチップは 1・3・4
+  assert.deepEqual(moveClusterGroup([1, 2, 3, 4], null, 4, 3, "before"), { ids: [1, 2, 4, 3], spot: null });
+  assert.deepEqual(moveClusterGroup([1, 2, 3, 4], null, 1, 3, "after"), { ids: [2, 3, 1, 4], spot: null });
+});
+
+test("チップの並べ替え: サイドバーの「No Chat Group」をまたいだら、その位置も変わる（サイドバーの見出しを落としたときと同じ）", () => {
+  // サイドバーは 1・No Chat Group・2・3
+  assert.deepEqual(moveClusterGroup([1, 2, 3], [1], 3, 1, "before"), { ids: [3, 1, 2], spot: [3, 1] });
+  assert.deepEqual(moveClusterGroup([1, 2, 3], [1], 1, 2, "after"), { ids: [2, 1, 3], spot: [] });
+  assert.deepEqual(moveClusterGroup([1, 2, 3], [1], 3, 2, "before"), { ids: [1, 3, 2], spot: null });
+});
+
+test("チップの並べ替え: もうないグループの上なら、何も変えない", () => {
+  assert.equal(moveClusterGroup([1, 2], null, 1, 9, "after"), null);
 });
