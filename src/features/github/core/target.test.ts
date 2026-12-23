@@ -113,6 +113,8 @@ test("プッシュ先のリポジトリ: 443 番の SSH は github.com。SSH の
   assert.equal(pushed("git@github-work:org/r.git"), "org/r");
   assert.equal(pushed("git@github.com-work:Org/R.git"), "org/r");
   assert.equal(pushed("ssh://git@github-work/org/r.git"), "org/r");
+  assert.equal(pushed("git@work.github.com:org/r.git"), "org/r");
+  assert.equal(pushed("git@github.example.com:org/r.git"), null);
   assert.equal(pushed("git@github-work:me/r.git"), null);
   assert.equal(pushed("git@github-work:org/r.git", "/Volumes/disk/r.git"), null);
   assert.equal(pushed("git@gitlab.com:org/r.git"), null);
@@ -139,6 +141,11 @@ test("ブランチの連携先: head はプッシュ先で決め、決められ�
   assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: null, head: { fork: null } });
   git("remote", "add", "upstream", "gh-work:org/r.git");
   assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: null, head: { owner: "me" } });
+  // 「.」の入った別名も、名前から GitHub と分かれば持ち主を読む。ほかのサービスかもしれなければ決めない
+  for (const [url, head] of [["git@work.github.com:me/r.git", { owner: "me" }], ["git@github.work:me/r.git", { owner: "me" }], ["https://github.example.com/me/r.git", { owner: "me" }], ["git@gitlab.com:me/r.git", null], ["git@notgithub.com:me/r.git", null]] as const) {
+    git("remote", "set-url", "origin", url);
+    assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { target: null, head }, url);
+  }
   await assert.rejects(readPrHeads(tempDir(), gh("org/r"), ["main"]));
 });
 

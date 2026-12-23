@@ -64,6 +64,11 @@ test("branchTrackingOf: リモートの一覧にない場所（fork の URL・�
   git("config", "--add", "remote.narrow.fetch", "+refs/pull/*/head:refs/remotes/narrow/pull/*");
   assert.equal(await trackingIn("narrow", "refs/pull/9/head"), OUTSIDE);
   assert.deepEqual(await trackingIn("narrow", "refs/heads/feat.x"), { remote: "narrow", branch: "feat.x", gone: true });
+  // リモートと同じリポジトリの URL を直に追いかけている（git push -u <URL>）。2 つのリモートに当たれば決めない
+  for (const url of ["https://example.com/a/b.git", "git@example.com:A/b"]) assert.deepEqual(await trackingIn(url, "refs/heads/feat.x"), { remote: "narrow", branch: "feat.x", gone: true }, url);
+  assert.equal(await trackingIn("https://example.com/a/b.git", "refs/pull/9/head"), OUTSIDE);
+  git("remote", "add", "twin", "git@example.com:a/b.git");
+  assert.equal(await trackingIn("https://example.com/a/b.git", "refs/heads/feat.x"), OUTSIDE);
   assert.equal(await trackingIn(".", "refs/tags/v1"), null);
   assert.equal(await branchTrackingOf(dir, "main"), null);
 });

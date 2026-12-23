@@ -1,5 +1,5 @@
 // プロジェクトの連携先の GitHub のリポジトリ（git の remote から決める。fork なら元のリポジトリ（upstream）を先に選ぶ）
-import { GITHUB_HOSTS, isGitHubHost, isSshAliasHost, parseRemoteUrl } from "@shared/foundation/codeHost";
+import { GITHUB_HOSTS, isGitHubHost, isSshAliasHost, looksLikeGitHubHost, parseRemoteUrl } from "@shared/foundation/codeHost";
 import { headRemoteOf } from "@shared/foundation/tracking";
 import type { GitHubRemote } from "@shared/git/types";
 import { git } from "@/foundation/core/workplace/git";
@@ -108,7 +108,7 @@ export async function resolveGitHubTarget(repo: string, chosen: string | null): 
  * git remote -v の出力から、リモートごとのプッシュ先のリポジトリ（「持ち主/名前」）を読む（純粋な関数）。ブランチが実際に届くのはプッシュする側の URL
  * （remote.<名前>.pushurl や url.….pushInsteadOf で、取ってくる側と違うことがある）。SSH の別名のホストは、取ってくる側が GitHub で「持ち主/名前」が同じときだけ同じものとみなす。
  * 1 つのリモートに違うプッシュ先が 2 つ以上あれば、どちらの PR か決められないので入れない。
- * trustAliases は、連携先を読めない（取ってくる側も別名の）ときに、別名の URL の「持ち主/名前」をそのまま読む
+ * trustAliases は、連携先を読めない（取ってくる側も別名の）ときに、別名か、名前から GitHub と分かるホストの URL の「持ち主/名前」をそのまま読む
  */
 export function parsePushRepos(out: string, { trustAliases = false }: { trustAliases?: boolean } = {}): Map<string, string> {
   const fetched = new Map(parseGitHubRemotes(out).map((r) => [r.name, r.repo]));
@@ -117,7 +117,7 @@ export function parsePushRepos(out: string, { trustAliases = false }: { trustAli
     const m = /^(\S+)\t(\S+) \(push\)$/.exec(line.trim());
     if (!m) continue;
     const [, name, url] = m;
-    const repo = parseGitHubUrl(url)?.repo ?? (trustAliases ? repoOnAlias(url) : aliasedRepo(url, fetched.get(name)));
+    const repo = parseGitHubUrl(url)?.repo ?? (trustAliases ? (repoOnAlias(url) ?? repoOnLikelyHost(url)) : aliasedRepo(url, fetched.get(name)));
     if (repo === null) continue;
     const before = repos.get(name);
     repos.set(name, before === undefined || (before !== null && sameText(before, repo)) ? repo : null);
@@ -135,6 +135,12 @@ function aliasedRepo(url: string, fetched: string | undefined): string | null {
 function repoOnAlias(url: string): string | null {
   const parsed = parseRemoteUrl(url);
   return parsed && !/^https?:/i.test(url) && isSshAliasHost(parsed.host) ? `${parsed.owner}/${parsed.name}` : null;
+}
+
+/** 名前から GitHub と分かるホストの URL にある「持ち主/名前」（ほかのサービスかもしれなければ null） */
+function repoOnLikelyHost(url: string): string | null {
+  const parsed = parseRemoteUrl(url);
+  return parsed && looksLikeGitHubHost(parsed.host) ? `${parsed.owner}/${parsed.name}` : null;
 }
 
 /** 手元のブランチごとの、PR の head（同じ名前のブランチを置くリモートの、プッシュ先のリポジトリ。決められないものは入れない。Git が失敗したら投げる） */

@@ -9,6 +9,7 @@ import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { BranchGoneError, deleteSavedBranch, deletedTipOf } from "./branchRemove";
 import { discardWorktree } from "./discard";
+import { failingGit } from "@/foundation/core/testing/failingGit";
 
 /** main と、1 コミット進んだ feat のあるリポジトリ */
 function repoWithFeat() {
@@ -152,4 +153,28 @@ test("discardWorktree: ブランチを消せず、フォルダも元の場所へ
   assert.deepEqual(fs.readdirSync(root), ["other.txt"]);
   assert.ok((await ctx.trashBin.storedOf(item)).item);
   assert.equal(git("rev-parse", trashRef(item.id, "branch")).trim(), head);
+});
+
+test("discardWorktree: 控えを作れず、フォルダも元の場所へ戻せなければ、ブランチが残ったこと（外れたワークツリーなら、控えのないコミット）を返す", async () => {
+  for (const branch of ["feat", null]) {
+    const ctx = setup({ features: ["worktrees"] });
+    const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+    git("worktree", "add", "-q", ...(branch ? ["-b", branch] : ["--detach"]), `${repo}-feat`);
+    const { root, head } = (await listWorktrees(repo, { fresh: true })).find((w) => !w.main)!;
+    // フォルダを移したあと、控えを作る前に、元の場所に別のものができた
+    const putFolder: typeof ctx.trashBin.putFolder = async (...args) => {
+      const item = await ctx.trashBin.putFolder(...args);
+      fs.mkdirSync(root);
+      fs.writeFileSync(path.join(root, "other.txt"), "別のもの\n");
+      return item;
+    };
+    const repair = failingGit("update-ref*");
+    const plan = { repo, root, projectId: ctx.project.id, byChatId: null, label: "ワークツリー", details: { branch, head, has_branch_ref: true, has_changes_ref: false }, branchTip: head, deleteBranch: branch, withRepoLock: <T>(run: () => Promise<T>) => run() };
+    const { item, branchKept, unsaved } = await discardWorktree(Object.assign(Object.create(ctx.trashBin) as typeof ctx.trashBin, { putFolder }), plan);
+    repair();
+    assert.match(branchKept ?? "", branch ? /^ブランチ「feat」を消せませんでした（/ : /^$/);
+    assert.match(unsaved ?? "", branch ? /^$/ : new RegExp(`^コミット ${head.slice(0, 7)} の控えを作れませんでした（`));
+    assert.ok((await ctx.trashBin.storedOf(item)).item);
+    if (branch) assert.equal(git("rev-parse", branch).trim(), head);
+  }
 });

@@ -19,7 +19,7 @@ import type { WorkplaceBarProps } from "@/foundation/ui/workplace/workplaceDecor
 import { useWorktreeEnv } from "./envStore";
 import { appAddress, removalChecks } from "./worktreeEnvText";
 import { openPrNotice, useWorktreePrLookup } from "./prNoticeStore";
-import { prAvailabilityOf, prOfBranch, type PrAnswer } from "./worktreeBarModel";
+import { createdAnswer, prAvailabilityOf, prOfBranch, type PrAnswer } from "./worktreeBarModel";
 import { open } from "@/foundation/ui/navigation/open";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { addChat } from "@/features/chat/ui";
@@ -63,8 +63,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
     action.run("create", async () => {
       const made = await pullRequestSource().create(target);
       if (!made) return;
-      // 作っている間にブランチを切り替えていたら、替わったあとの答えを上書きしない（関数で渡すと、キーが替わっていれば何もしない）
-      pr.setData(() => ({ branch, pr: made }));
+      pr.setData(createdAnswer(branch, made));
       void git.refresh();
     });
 

@@ -227,8 +227,8 @@ export class WorktreeRemover {
     let trashId: string | null = null;
     // ブランチが消えたあとの失敗。片付けは最後まで進め、結果に入れて知らせる
     let branchGone: BranchGoneError | null = null;
-    // ワークツリーは片付いたが、ブランチが残った（残ったかもしれない）理由
-    let branchKept: string | null = null;
+    // ワークツリーは片付いたが、ブランチが残った（残ったかもしれない）理由と、ブランチから外れていてコミットの控えを作れなかった理由
+    let [branchKept, unsaved]: [string | null, string | null] = [null, null];
     let copyTrashId: string | null = null;
     if (facts.folder !== "present") {
       // フォルダがすでにない・別のものに替わった: git のその 1 件の記録だけを消す（コミットだけ控えの参照に入れる。いまあるフォルダには触らない）
@@ -265,12 +265,12 @@ export class WorktreeRemover {
       // フォルダと git の管理フォルダをゴミ箱の 1 件へ移す（失敗したら元へ戻して投げる = 何も変えない）
       const deleteBranch = opts.deleteBranch ? facts.branch : null;
       const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
-      ({ branchGone, branchKept } = left);
+      ({ branchGone, branchKept, unsaved } = left);
       trashId = item.id;
       if (awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
     }
     // ここから先の失敗を投げると「消せませんでした」と伝わり、残りの手順も飛ぶ。1 つずつ試し、できなかったことは結果に添える
-    const troubles: string[] = [branchGone?.message, branchKept].filter((text) => typeof text === "string");
+    const troubles: string[] = [branchGone?.message, branchKept, unsaved].filter((text) => typeof text === "string");
     // 手元のブランチが残ったなら、GitHub 側にも触らない
     const remoteToo = branchKept === null ? remote : null;
     const attempt = async <T>(what: string, run: () => T | Promise<T>): Promise<T | null> => {

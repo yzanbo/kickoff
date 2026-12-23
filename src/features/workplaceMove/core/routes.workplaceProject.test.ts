@@ -51,6 +51,28 @@ test("プロジェクトのチャットは、聞かずに共通へ移る予約�
   assert.equal(store.chats.get(child)?.project_id, common.id);
 });
 
+test("ほかのプロジェクトへ頼み直しても、送信待ちを先に送らず、新しいほうへ移ってから続ける", async () => {
+  const ctx = setup({ features: ["workplaceMove", "worktrees"] });
+  const { api, provider, runner, store } = ctx;
+  const chatId = await mainChat(ctx);
+  const common = commonOf(ctx);
+  const wt = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch: "feat/before" } })).body.find((w) => w.branch === "feat/before")!;
+  const { tools, release } = await busyTurn(ctx, chatId);
+  const { ask } = counter(false);
+  await tools.move({ to: "worktree", worktree: "feat/before" }, ask);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "利用者の次の指示", when: "later" } });
+  // 移す先が片付け中なので、作業の終わりで待つ
+  const hold = runner.holdWorkplace({ roots: [wt.root], chatIds: [] });
+  release();
+  await until(() => runner.live(chatId).phase === "settling" && runner.turnEndWork.count() === 0);
+  assert.match(await tools.move({ to: "main", project: "共通", continuation: "続き" }, ask), /前の予約を置き換えて、予約しました/);
+  await until(() => provider.prompts.at(-1) === "利用者の次の指示");
+  await untilIdle(ctx, chatId);
+  hold.release();
+  assert.equal(store.chats.get(chatId)?.project_id, common.id);
+  assert.ok(provider.prompts.includes("続き") && provider.prompts.indexOf("続き") < provider.prompts.indexOf("利用者の次の指示"));
+});
+
 test("ほかのプロジェクトへ移す直前の取り消しは受けて、子チャットも移さない。移し始めたあとは断り、アプリの終了でも待つ仕事に数える", async () => {
   for (const late of [false, true]) {
     const ctx = setup({ features: ["workplaceMove", "worktrees", "childChats"] });

@@ -80,14 +80,18 @@ function watchingFork(prs: BranchPullRequest[], branches: string[]) {
   git("remote", "add", "upstream", "https://github.com/org/r.git");
   for (const name of branches) git("branch", name);
   const project = store.projects.create({ name: "p", repo_path: dir, provider: "claude" });
-  const now = { worktrees: branches.map((b) => worktree(b)), asked: 0, answering: async () => {} };
+  const now = { worktrees: branches.map((b) => worktree(b)), asked: 0, answering: async () => {}, listing: async () => {} };
   const watch = new WorktreePrWatch({
     store,
     publish: () => {},
     clock: manualClock(),
     isGitRepo: async () => true,
     resolveTarget: async () => ({ host: "github.com", repo: "org/r" }),
-    listWorktrees: async () => now.worktrees,
+    listWorktrees: async () => {
+      const { worktrees } = now;
+      await now.listing();
+      return worktrees;
+    },
     listPullRequests: async () => (now.asked++, await now.answering(), prs),
   });
   const shown = () => watch.list().map((n) => [n.branch, n.pr.number, n.dismissed]);
@@ -172,4 +176,43 @@ test("作り直しでは、プッシュ先もいまのものを読む。ブラ�
   git("config", "remote.origin.pushurl", "https://github.com/someone/r.git");
   await watch.recomputeAll();
   assert.deepEqual([shown(), now.asked], [[], 1]);
+});
+
+test("知らせを作っている途中でブランチを戻したら、作り直す。先に始めた作り直しがあとで終わっても、その知らせは使わない", async () => {
+  const { project, now, watch, shown } = watchingFork([pr(1, "feat/a", "MERGED", "me"), pr(2, "feat/b", "MERGED", "me")], ["feat/a", "feat/b"]);
+  const on = (branch: string) => [worktree(branch, { path: "/w/x" })];
+  now.worktrees = on("feat/a");
+  await watch.checkAll();
+  // feat/b の一覧を読んだところで止める
+  const held = Promise.withResolvers<void>();
+  now.listing = () => held.promise;
+  now.worktrees = on("feat/b");
+  const slow = watch.recomputeAll();
+  now.listing = async () => {};
+  now.worktrees = on("feat/a");
+  await watch.branchesChanged(project.id);
+  assert.deepEqual(shown(), [["feat/a", 1, false]]);
+  held.resolve();
+  await slow;
+  assert.deepEqual(shown(), [["feat/a", 1, false]]);
+});
+
+test("リベースの間（ブランチから外れている）に見張りや作り直しが来ても、確認を閉じた覚えを残す。ワークツリーがなくなったら消す", async () => {
+  const { store, project, now, watch, shown } = watchingFork([pr(1, "feat/a", "MERGED", "me"), pr(2, "feat/b", "MERGED", "me")], ["feat/a", "feat/b"]);
+  const dismissed = () => [...store.prNotices.dismissed(project.id)];
+  const detached = worktree(null, { path: "/w/feat/a" });
+  await watch.checkAll();
+  watch.dismiss(project.id, 1);
+  for (const rest of [[worktree("feat/b")], []]) {
+    now.worktrees = [detached, ...rest];
+    await watch.checkAll();
+    await watch.recomputeAll();
+    assert.deepEqual([shown().length, dismissed()], [rest.length, [1]]);
+  }
+  now.worktrees = [worktree("feat/a")];
+  await watch.checkAll();
+  assert.deepEqual(shown(), [["feat/a", 1, true]]);
+  now.worktrees = [];
+  await watch.checkAll();
+  assert.deepEqual(dismissed(), []);
 });

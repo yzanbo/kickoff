@@ -58,9 +58,10 @@ export interface DiscardPlan {
  * 途中で失敗したら、移したものを元へ戻し、ゴミ箱の件と控えを取り消して投げる（何も変えない）。
  * ブランチが消えたあとの失敗だけは戻さず、件と控えを残して branchGone で返す（戻すと、ブランチも控えもなくなる）。ほかが先に消していたときも、同じ理由で戻さずに済んだものとする。
  * 残っているか読めないときも戻さずに残し、消せなかったことを branchKept で返す（消えていたら、コミットを指すのは控えだけになる）。
- * ブランチを消せず、フォルダも元へ戻せなかったときも branchKept で返す（ワークツリーはもうないので、残りの手順を進めてもらう）
+ * 控えに入れられない・ブランチを消せないうえに、フォルダも元へ戻せなかったときも投げない（ワークツリーはもうないので、残りの手順を進めてもらう）。
+ * ブランチが残ったことは branchKept で、ブランチから外れていてコミットの控えを作れなかったことは unsaved で返す
  */
-export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Promise<{ item: StoredTrashItem; branchGone: BranchGoneError | null; branchKept: string | null }> {
+export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Promise<{ item: StoredTrashItem; branchGone: BranchGoneError | null; branchKept: string | null; unsaved: string | null }> {
   const admin = await adminDirOf(plan.root);
   const place = await placeFor(plan.root, trashBin.dirOf("worktree"));
   const item = await trashBin.putFolder(plan.root, {
@@ -80,12 +81,12 @@ export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Pr
     await saveBranchRef(plan.repo, item.id, tip);
     saved = true;
     if (deleteBranch && tip) await plan.withRepoLock(() => deleteSavedBranch(plan.repo, deleteBranch, { trashId: item.id, tip }));
-    return { item, branchGone: null, branchKept: null };
+    return { item, branchGone: null, branchKept: null, unsaved: null };
   } catch (e) {
-    if (e instanceof BranchGoneError) return { item, branchGone: e, branchKept: null };
+    if (e instanceof BranchGoneError) return { item, branchGone: e, branchKept: null, unsaved: null };
     if (saved && deleteBranch) {
       const remains = await branchRemains(plan.repo, deleteBranch);
-      if (remains !== true) return { item, branchGone: null, branchKept: remains === null ? branchKeptText(deleteBranch, e) : null };
+      if (remains !== true) return { item, branchGone: null, branchKept: remains === null ? branchKeptText(deleteBranch, e) : null, unsaved: null };
     }
     // 戻せなければ、中身を失わないようゴミ箱の件（と控え）のまま残す
     const restored = await storedWorktree(trashBin, item).then((parts) => putBack(parts)).then(() => true, () => false);
@@ -96,8 +97,8 @@ export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Pr
     }
     forgetWorktrees(plan.repo);
     if (restored) throw e;
-    if (saved && deleteBranch) return { item, branchGone: null, branchKept: branchKeptText(deleteBranch, e) };
-    throw new Invalid(`${errorMessage(e)}（フォルダは元の場所へ戻せなかったので、Kickoff のゴミ箱に残しました）`);
+    if (deleteBranch) return { item, branchGone: null, branchKept: branchKeptText(deleteBranch, e), unsaved: null };
+    return { item, branchGone: null, branchKept: null, unsaved: `コミット ${tip?.slice(0, 7)} の控えを作れませんでした（${errorMessage(e)}）。Git の掃除で消えることがあるので、要るなら早めにゴミ箱から戻してください` };
   }
 }
 

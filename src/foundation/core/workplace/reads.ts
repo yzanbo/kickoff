@@ -63,9 +63,17 @@ export function isAncestor(repo: string, ancestor: string, of: string): Promise<
   return git(repo).ok(["merge-base", "--is-ancestor", ancestor, of]);
 }
 
+/** 2 つの URL が同じリポジトリを指すか（書き方の違い（https と SSH）は問わない。読めない形なら、文字が同じときだけ） */
+function sameRepo(a: string, b: string): boolean {
+  const [x, y] = [parseRemoteUrl(a), parseRemoteUrl(b)];
+  if (!x || !y) return a === b;
+  return [x.host, x.owner, x.name].join("/").toLowerCase() === [y.host, y.owner, y.name].join("/").toLowerCase();
+}
+
 /**
- * 設定にある追いかけ先（git が手元の記録に結び付けられず、for-each-ref が何も答えないとき）。リモートの取ってくる範囲の外なら gone: true、
- * リモートの一覧にない場所（URL）か、ブランチでないもの（refs/pull/…）なら OUTSIDE
+ * 設定にある追いかけ先（git が手元の記録に結び付けられず、for-each-ref が何も答えないとき）。リモートの取ってくる範囲の外か、
+ * リモートと同じリポジトリの URL を直に追いかけている（git push -u <URL>）なら gone: true、
+ * リモートの一覧にない場所（ほかの URL。当たるリモートが 2 つ以上でも決められない）か、ブランチでないもの（refs/pull/…）なら OUTSIDE
  */
 async function configuredTracking(repo: string, branch: string): Promise<BranchTracking> {
   const out = await git(repo).run(["config", "-z", "--get-regexp", "^(branch\\..*\\.(remote|merge)|remote\\..*\\.url)$"], { okCodes: [1] });
@@ -73,7 +81,9 @@ async function configuredTracking(repo: string, branch: string): Promise<BranchT
   const remote = config.get(`branch.${branch}.remote`);
   const ref = config.get(`branch.${branch}.merge`);
   if (remote === undefined || remote === "." || ref === undefined) return null;
-  return config.has(`remote.${remote}.url`) && ref.startsWith("refs/heads/") ? { remote, branch: ref.slice("refs/heads/".length), gone: true } : OUTSIDE;
+  const names = [...config].flatMap(([key, url]) => (key.startsWith("remote.") && sameRepo(url, remote) ? [key.slice("remote.".length, -".url".length)] : []));
+  const name = config.has(`remote.${remote}.url`) ? remote : names.length === 1 ? names[0] : null;
+  return name !== null && ref.startsWith("refs/heads/") ? { remote: name, branch: ref.slice("refs/heads/".length), gone: true } : OUTSIDE;
 }
 
 /**

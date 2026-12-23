@@ -35,4 +35,8 @@ test("マージ済みの PR: 手元のブランチのプッシュ先からのも
   assert.equal(await ask(), 2);
   git("config", "remote.fork.pushurl", "/Volumes/disk/r.git");
   assert.equal(await ask(), null);
+  // 連携先を読めない（SSH の別名だけ）ときは、gh の選ぶリポジトリの PR を、取り込み済みの証拠にしない
+  git("remote", "remove", "fork");
+  git("remote", "set-url", "origin", "gh-work:org/r.git");
+  assert.equal(await ask(), null);
 });

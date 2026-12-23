@@ -18,7 +18,8 @@ export function prAvailabilityOf(status: Status): PrAvailability {
   if (!readable && status.upstream !== null) {
     return { readable, blocked: { text: "同じ名前のブランチのプッシュ先を決められないので、PR は作れません", title: `いまのプッシュ先は、名前の違う「${status.upstream}」です。PR は同じ名前のブランチから作ります。${NO_PUBLISH_REMOTE}` } };
   }
-  const reason = readable ? pushBlockedBy(status) : NO_PUBLISH_REMOTE;
+  // ほかの人の PR を取り出したブランチは、置き場所が決まっていない（出した PR は聞けない）が、公開するリモートへプッシュすれば作れる
+  const reason = pushBlockedBy(status);
   return { readable, blocked: reason === null ? null : { text: "プッシュ先のリモートがないので、PR は作れません", title: reason } };
 }
 
@@ -27,6 +28,12 @@ export interface PrAnswer {
   branch: string | null;
   pr: PullRequestInfo | null;
 }
+
+/**
+ * 作った PR を、頼んだときのブランチの答えとして入れる（useQuery の setData に渡す）。値でなく関数なのは、作っている間にブランチを切り替えていたら
+ * （= キーが替わっていたら）何もしないため（値だと、替わったあとの答えを上書きし、行が読み込み中のまま止まる）
+ */
+export const createdAnswer = (branch: string | null, pr: PullRequestInfo) => (): PrAnswer => ({ branch, pr });
 
 /** いまのブランチの PR（null = まだない・undefined = 聞いている途中）。ワークツリーの中でブランチを切り替えたあと、新しい答えが届くまで前のブランチの PR を出さない（マージ済みなら［片付ける］が出て、切り替えた先のブランチを消してしまう） */
 export const prOfBranch = (answer: PrAnswer | undefined, branch: string | null): PullRequestInfo | null | undefined => (answer?.branch === branch ? answer.pr : undefined);

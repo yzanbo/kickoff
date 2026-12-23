@@ -83,7 +83,7 @@ export class WorktreePrWatch {
   private readonly notices = new Map<number, WorktreePrNotice[]>();
   /** プロジェクトごとに最後に取った PR の一覧と、そのときの連携先（作り直しに使う。手元のブランチのプッシュ先は変わるので、覚えずに毎回読む） */
   private readonly prs = new Map<number, { prs: BranchPullRequest[]; target: GitHubTarget }>();
-  /** プロジェクトごとに最後に作った知らせの、ワークツリーとブランチの組（workplacesOf） */
+  /** プロジェクトごとに最後に作った知らせの、ワークツリーとブランチの組（workplacesOf。作っている途中はない = その間の切り替えは、必ず作り直す） */
   private readonly shownFor = new Map<number, string>();
   /** プロジェクトごとの、GitHub に聞いた回・知らせを作った回（待つ間に次の回が始まっていたら、古いほうを捨てる） */
   private readonly rounds = { ask: new Map<number, number>(), build: new Map<number, number>() };
@@ -143,7 +143,7 @@ export class WorktreePrWatch {
   async branchesChanged(projectId: number): Promise<void> {
     const project = this.opts.store.projects.get(projectId);
     if (!project || !this.prs.has(projectId)) return;
-    const worktrees = await this.worktreesOf(project).catch(() => null);
+    const { worktrees } = await this.worktreesOf(project).catch(() => ({ worktrees: null }));
     if (worktrees !== null && workplacesOf(worktrees) !== this.shownFor.get(projectId)) await this.build(projectId, { forget: false }).catch(() => undefined);
   }
 
@@ -188,8 +188,10 @@ export class WorktreePrWatch {
     return () => rounds.get(projectId) === round;
   }
 
-  private async worktreesOf(project: Project): Promise<GitWorktree[]> {
-    return (await this.opts.listWorktrees(project.repo_path)).filter((w) => !w.main && w.branch && !w.prunable);
+  /** 知らせを出しうるワークツリーと、ブランチから外れたワークツリーがあるか（リベースの途中かもしれない） */
+  private async worktreesOf(project: Project): Promise<{ worktrees: GitWorktree[]; detached: boolean }> {
+    const all = (await this.opts.listWorktrees(project.repo_path)).filter((w) => !w.main && !w.prunable);
+    return { worktrees: all.filter((w) => w.branch), detached: all.some((w) => !w.branch) };
   }
 
   /** PR の一覧を取り直して、知らせを作る（見張らない設定・Git でない・ワークツリーがない・GitHub の remote がなければ、聞かずに知らせなしにする） */
@@ -197,27 +199,29 @@ export class WorktreePrWatch {
     const latest = this.begin("ask", project.id);
     const { id, repo_path: repo } = project;
     const watching = project.pr_watch && project.archived_at === null && (await (this.opts.isGitRepo ?? isGitWorkTree)(repo));
-    const none = watching && (await this.worktreesOf(project)).length === 0;
+    const places = watching ? await this.worktreesOf(project) : null;
+    const none = places !== null && places.worktrees.length === 0;
     const target = watching && !none ? await (this.opts.resolveTarget ?? resolveGitHubTarget)(repo, project.github_remote) : null;
     const prs = target && (await this.opts.listPullRequests(repo, target));
     // 待つ間に、設定を変えたなどで聞き直していれば、その答えに任せる
     if (!latest()) return;
     if (target && prs) this.prs.set(id, { prs, target });
     else this.prs.delete(id);
-    if (none) this.opts.store.prNotices.keepOnly(id, []);
+    if (none && !places.detached) this.opts.store.prNotices.keepOnly(id, []);
     await this.build(id, { forget: true });
   }
 
   /**
    * 覚えた PR の一覧と、いまの設定・ワークツリー・プッシュ先から知らせを作る（聞いている間に変わるので、どれもここで読み直す）。
-   * forget: 知らせのなくなった PR の、確認を閉じた覚えを消す
+   * forget: 知らせのなくなった PR の、確認を閉じた覚えを消す（ブランチから外れたワークツリーがある間は残す: リベースが終われば、同じ PR の知らせに戻る）
    */
   private async build(projectId: number, { forget }: { forget: boolean }): Promise<void> {
     const latest = this.begin("build", projectId);
     const { store } = this.opts;
+    this.shownFor.delete(projectId);
     const known = this.prs.get(projectId);
     const project = store.projects.get(projectId);
-    const worktrees = known && project ? await this.worktreesOf(project) : [];
+    const { worktrees, detached } = known && project ? await this.worktreesOf(project) : { worktrees: [], detached: false };
     const branches = worktrees.flatMap((w) => w.branch ?? []);
     const heads = known && project && branches.length > 0 ? await readPrHeads(project.repo_path, known.target, branches).catch(() => null) : new Map<string, PrHead>();
     if (!latest()) return;
@@ -229,7 +233,7 @@ export class WorktreePrWatch {
       return this.set(projectId, (this.notices.get(projectId) ?? []).filter((n) => places.has(workplacesOf([{ path: n.worktree, branch: n.branch }]))));
     }
     const notices = noticesFor(projectId, worktrees, known.prs, { dismissed: store.prNotices.dismissed(projectId), headOf: (branch) => heads.get(branch) });
-    if (forget) store.prNotices.keepOnly(projectId, notices.map((n) => n.pr.number));
+    if (forget && !detached) store.prNotices.keepOnly(projectId, notices.map((n) => n.pr.number));
     this.set(projectId, notices);
   }
 

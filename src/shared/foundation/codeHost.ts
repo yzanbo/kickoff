@@ -20,8 +20,11 @@ export const isGitHubHost = (host: string, hosts: readonly string[] = GITHUB_HOS
 /** SSH を 443 番で受けるホスト（ssh://git@ssh.github.com:443/…）は、github.com そのもの */
 const SSH_OVER_HTTPS_HOST = "ssh.github.com";
 
-/** ~/.ssh/config で付けた別名と見てよいホストか（「.」のない名前か「github.com-…」。どこへつながるかは分からない。純粋な関数） */
-export const isSshAliasHost = (host: string) => !host.includes(".") || host.startsWith(`${GITHUB_DEFAULT_HOST}-`);
+/** ~/.ssh/config で付けた別名と見てよいホストか（「.」のない名前か「github.com-…」「….github.com」。どこへつながるかは分からない。純粋な関数） */
+export const isSshAliasHost = (host: string) => !host.includes(".") || host.startsWith(`${GITHUB_DEFAULT_HOST}-`) || host.endsWith(`.${GITHUB_DEFAULT_HOST}`);
+
+/** 名前に「github」の区切りがあるホストか（「github.work」のような別名か、GitHub Enterprise。どこへつながるかは分からない。純粋な関数） */
+export const looksLikeGitHubHost = (host: string) => normalizeGitHubHost(host).split(/[.-]/).includes("github");
 
 /**
  * git の remote の URL を、ホストと「持ち主」「名前」に分ける（https・ssh://・git@ の形。git@ は、ユーザー名を省いたものと、コロンのあとに「/」があるものも。読めなければ null。純粋な関数）。

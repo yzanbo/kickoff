@@ -248,3 +248,27 @@ test("作業の終わりの予約: 待っている移動を置き換えたら、
   await until(() => provider.runs.length === 2);
   assert.deepEqual([ran, runner.hasTurnEnd(chat.id)], [["前", "後 true・送信 1"], false]);
 });
+
+test("作業の終わりの予約: 作業していない間に始めた片付けの途中で次の作業が終わり、終了に入ってから移動を取り消しても、作業を終える", async () => {
+  const { store, runner, provider, project } = setupCore(new ScenarioProvider());
+  const chat = await runner.start({ projectId: project.id, prompt: "1" });
+  await until(() => provider.runs.length === 1);
+  provider.end(provider.runs[0], "completed", { session: "s1", at });
+  await until(() => !runner.isBusy(chat.id));
+  const asked = Promise.withResolvers<void>();
+  let tried = 0;
+  runner.reserveAtTurnEnd(chat.id, { kind: "finish_worktree", order: 10, label: "f", when: "any", pauseQueue: false, run: async () => (++tried === 1 && (await asked.promise), "wait") });
+  await until(() => tried === 1);
+  await runner.message(chat.id, { text: "2" });
+  await until(() => provider.runs.length === 2);
+  runner.reserveAtTurnEnd(chat.id, { kind: "move_workplace", order: 20, label: "m", when: "completed", pauseQueue: false, run: async () => "done" });
+  provider.end(provider.runs[1], "completed", { session: "s1", at });
+  await until(() => runner.live(chat.id).phase === "settling");
+  const settled = runner.turnEndWork.settle();
+  runner.cancelWorkplaceMove(chat.id);
+  asked.resolve();
+  await settled;
+  assert.equal(runner.isBusy(chat.id), false);
+  runner.shutdown();
+  assert.deepEqual(store.chats.recoverInterrupted("止まった"), []);
+});
