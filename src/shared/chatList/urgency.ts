@@ -1,7 +1,7 @@
 import { inStateOrder, STATE_ORDER } from "@shared/chat/stateOrder";
 import type { BoardColumn } from "@shared/chat/types";
 
-// チャットの急ぐ順（ボードの列・状態ごとの一覧の状態の絞り込み・スマホの一覧が同じ表を読む）
+// チャットの急ぐ順（ボードの列と並び順「状態」・状態ごとの一覧の状態の絞り込み・スマホの一覧が同じ表を読む）
 
 /** 急ぐ順 = ボードの列の順（作業中 → 回答待ち → 未読 → 既読 → 失敗。全体の並び STATE_ORDER から引く）。スマホもこれに合わせる */
 export const URGENCY_ORDER = inStateOrder<BoardColumn>(["running", "needs_input", "unread", "read", "failed"]);
