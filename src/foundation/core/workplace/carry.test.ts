@@ -130,10 +130,12 @@ test("中にある別の Git リポジトリは、コミットがなくても退
 
   fs.writeFileSync(path.join(app, "a.txt"), "a changed\n");
   fs.writeFileSync(path.join(app, "new.txt"), "new\n");
+  // 除く「in[1]」を型と読むと当たる名前。これは持っていく
+  fs.writeFileSync(path.join(app, "in1"), "new\n");
   const carried = await stashForCarry(app);
   assert.ok(carried);
   assert.equal(git("status", "--porcelain"), "?? app/empty/\n?? app/in[1]/\n");
-  assert.equal(git("ls-tree", "-r", "--name-only", `${carried.sha}^3`), "app/new.txt\n");
+  assert.equal(git("ls-tree", "-r", "--name-only", `${carried.sha}^3`), "app/in1\napp/new.txt\n");
   assert.equal(fs.readFileSync(path.join(inner.dir, "i.txt"), "utf8"), "i\n");
   await applyCarry(app, carried);
   assert.deepEqual(await carryMissing(app, carried), { tracked: [], untracked: [] });

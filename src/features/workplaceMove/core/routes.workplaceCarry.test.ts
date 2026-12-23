@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { onTestFinished, test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
+import { failingGit } from "@/foundation/core/testing/failingGit";
 import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { chatOf, eventsOf } from "@/features/chat/core/testing";
@@ -60,6 +61,7 @@ const TOUCHED: [string, (ctx: Ctx, wt: string) => unknown][] = [
   ["コミットした", (_ctx, wt) => commitFile(wt, "other.txt", "ほか\n", "ほか")],
   ["持っていった変更をさらに書き換えた", (_ctx, wt) => fs.writeFileSync(path.join(wt, "b.txt"), "もっと\n")],
   ["持っていった変更をそのままコミットした", (_ctx, wt) => void gitIn(wt)("commit", "-q", "-am", "mine")],
+  ["様子を読めなくなった", (_ctx, wt) => fs.writeFileSync(path.join(wt, ".git"), "こわれた\n")],
   ["別のプロジェクトのチャットの作業場所になった", (ctx, wt) => void ctx.store.chats.create({ project_id: otherProject(ctx, path.join(ctx.project.repo_path, "app")).id, provider: "claude", title: "ほか", status: "completed", worktree_path: wt })],
   ["別のプロジェクトのフォルダになった", (ctx, wt) => void otherProject(ctx, wt)],
   ["ターミナルを開いた", (ctx, wt) => ctx.call("POST", "/api/terminals", { key: "t1", cwd: wt, cols: 80, rows: 24, owner: "wc:1", start: null, meta: { project_id: ctx.project.id, title: "zsh" } })],
@@ -117,6 +119,19 @@ test("外せなかった新しいファイルがあるまま移せなかった�
   assert.equal(res.status, 400);
   assert.doesNotMatch(res.body.error, /戻せませんでした/);
   assert.deepEqual([fs.readFileSync(path.join(repo, "a.txt"), "utf8"), git("stash", "list")], ["mine\n", ""]);
+});
+
+test("移せず、元の場所へ戻せたかも調べられなければ、退避を消さずに残して知らせる", async () => {
+  const { ctx, chatId, git, write } = await movable({ "a.txt": "a\n" });
+  write("a.txt", "mine\n");
+  let pass = () => {};
+  ctx.provider.onCopy = () => void (pass = failingGit("*stash*apply*", "*restore*", "*diff*"));
+  ctx.provider.copyError = "壊れています";
+  const res = await moveTo(ctx, chatId, "feat/unsure");
+  pass();
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /元の場所へ戻せませんでした/);
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
 });
 
 test("ステージの状態を戻せないとき、ステージだけにあった中身が入らなかったファイルを挙げ、全部入ったとは伝えない", async () => {
