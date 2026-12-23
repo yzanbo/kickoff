@@ -29,7 +29,7 @@ export function ToolViewContent({ project, def, frame, windowed, visible }: { pr
   const followRequest = useEffectEvent(() => {
     const step = followRequestStep(def.followsWorkplace ? request : undefined, following, followed.current);
     followed.current = step.followed;
-    if (step.act === "switch") setWorktree(request?.worktree);
+    if (step.act === "switch" || step.act === "stay") setWorktree(request?.worktree);
     if (step.act === "drop") takeToolViewOpenRequest(projectId, def.id);
   });
   useEffect(() => {

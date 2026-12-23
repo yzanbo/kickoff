@@ -4,8 +4,9 @@ import { Conflict } from "@/foundation/core/errors";
 import { defaultBaseOf, resolveBase, type ResolvedBase } from "@/foundation/core/workplace/bases";
 import { caseTwinProblem, shaOf } from "@/foundation/core/workplace/reads";
 
-/** 作り方: base = 新しく作るブランチの元（もうあるブランチを取り出すとき・まだコミットがないときは null）、start = その元の呼び名のもと */
+/** 作り方: takes = もうあるブランチを使う（false なら新しく作る）、base = 新しく作るブランチの元（もうあるブランチを取り出すとき・まだコミットがないときは null）、start = その元の呼び名のもと */
 export interface WorktreeOrigin {
+  takes: boolean;
   base: ResolvedBase | null;
   start: WorktreeStart | null;
 }
@@ -18,10 +19,13 @@ export interface OriginRequest {
   recorded: { base_ref: string; base_sha: string } | null;
 }
 
+/** 作り方を決めてから作るまでの間に、ブランチが消えた・できた（黙って進めると、頼まれた元と違う中身になる） */
+export const originChanged = (branch: string) => `作る間にブランチ「${branch}」の様子が変わったので、ワークツリーを作れませんでした。もう一度やり直してください`;
+
 /** 新しいブランチだけを頼まれたのに、同じ名前のブランチがある（確かめたあとで、ほかが作った） */
 export const branchTaken = (branch: string) => `同じ名前のブランチ「${branch}」がもうあります。別の名前にしてください`;
 
-const TAKE_OUT: WorktreeOrigin = { base: null, start: null };
+const TAKE_OUT: WorktreeOrigin = { takes: true, base: null, start: null };
 
 /**
  * 頼まれたことと、いまのブランチの有無が食い違えば作らずに断る（決めてから作るまでに、同じ名前のブランチができた・消えたとき。
@@ -41,10 +45,10 @@ export async function worktreeOriginOf(repo: string, branch: string, { base, fro
   if (base === null) {
     if (tip !== null) return TAKE_OUT;
     const start = await defaultBaseOf(repo, fromDir);
-    return start ? { base: await resolveBase(repo, start), start } : TAKE_OUT;
+    return start ? { takes: false, base: await resolveBase(repo, start), start } : { takes: false, base: null, start: null };
   }
-  if (tip !== null && base.kind === "branch" && recorded?.base_ref === base.ref && recorded.base_sha === tip) return { base: { sha: tip, ref: base.ref }, start: base };
+  if (tip !== null && base.kind === "branch" && recorded?.base_ref === base.ref && recorded.base_sha === tip) return { takes: true, base: { sha: tip, ref: base.ref }, start: base };
   const resolved = await resolveBase(repo, base);
   if (tip !== null && tip !== resolved.sha) throw new Conflict(`同じ名前のブランチ「${branch}」がもうあります。選んだ元からは作れないので、名前か元を選び直してください`);
-  return { base: resolved, start: base };
+  return { takes: tip !== null, base: resolved, start: base };
 }

@@ -5,7 +5,7 @@ import path from "node:path";
 import { onTestFinished, test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { failingGit } from "@/foundation/core/testing/failingGit";
-import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
+import { addSubmodule, commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { chatOf, eventsOf } from "@/features/chat/core/testing";
 import { mainChat } from "@/features/workplaceMove/core/testing";
@@ -182,4 +182,88 @@ test("移せなかったとき、待つ間にほかのチャットがステー�
   assert.equal((await moveTo(ctx, chatId, "feat/back")).status, 400);
   assert.equal(git("show", ":c.txt"), "ほか\n");
   assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+});
+
+test("移せなかったとき、待つ間にほかのチャットが関係のないファイルをステージしていても、それを残したまま、持っていった変更を全部戻す", async () => {
+  const { ctx, chatId, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n", "m.txt": "m\n" });
+  write("a.txt", "staged\n");
+  write("add.txt", "add\n");
+  git("add", "-A");
+  git("rm", "-q", "b.txt");
+  write("a.txt", "mine\n");
+  write("new.txt", "new\n");
+  const before = git("status", "--porcelain");
+  ctx.provider.onCopy = () => {
+    write("m.txt", "ほか\n");
+    git("add", "m.txt");
+  };
+  ctx.provider.copyError = "壊れています";
+  const res = await moveTo(ctx, chatId, "feat/back");
+  assert.equal(res.status, 400);
+  assert.doesNotMatch(res.body.error, /戻せませんでした/);
+  git("reset", "-q", "m.txt");
+  git("checkout", "-q", "m.txt");
+  assert.deepEqual([git("status", "--porcelain"), git("show", ":a.txt"), git("stash", "list")], [before, "staged\n", ""]);
+});
+
+for (const staged of [false, true]) {
+  test(`移せなかったとき、持っていった新しいファイルの上のフォルダと同じ名前のファイルを、ほかのチャットが作っていたら、消さずに退避を残して知らせる（${staged ? "どちらもステージした" : "どちらもステージしていない"}）`, async () => {
+    const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "m.txt": "m\n" });
+    fs.mkdirSync(path.join(repo, "foo"));
+    write("foo/x", "mine\n");
+    if (staged) git("add", "foo/x");
+    ctx.provider.onCopy = () => {
+      fs.rmSync(path.join(repo, "foo"), { recursive: true, force: true });
+      write("foo", "ほか\n");
+      write("m.txt", "ほか\n");
+      if (staged) git("add", "-A");
+    };
+    ctx.provider.copyError = "壊れています";
+    const res = await moveTo(ctx, chatId, "feat/back");
+    assert.equal(res.status, 400);
+    assert.match(res.body.error, /戻らなかったファイル: foo\/x/);
+    assert.equal(fs.readFileSync(path.join(repo, "foo"), "utf8"), "ほか\n");
+    if (staged) assert.equal(git("show", ":foo"), "ほか\n");
+    assert.equal(git("show", `stash@{0}${staged ? "" : "^3"}:foo/x`), "mine\n");
+  });
+}
+
+test("移せなかったとき、ほかのチャットのステージを残して戻しても、ステージしたサブモジュールの指す先が外れない", async () => {
+  const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "m.txt": "m\n" });
+  const sub = addSubmodule(repo, "lib");
+  commitFile(sub.dir, "in.txt", "進めた\n", "sub");
+  git("add", "lib");
+  write("a.txt", "mine\n");
+  const before = git("status", "--porcelain");
+  assert.match(before, /^M {2}lib$/m);
+  ctx.provider.onCopy = () => {
+    write("m.txt", "ほか\n");
+    git("add", "m.txt");
+  };
+  ctx.provider.copyError = "壊れています";
+  assert.equal((await moveTo(ctx, chatId, "feat/back")).status, 400);
+  git("reset", "-q", "m.txt");
+  git("checkout", "-q", "m.txt");
+  assert.equal(git("status", "--porcelain"), before);
+});
+
+test("移せなかったとき、ほかのチャットが 1 つのファイルを書き換えていても、指す先を変えたフォルダへのリンクは元の場所へ戻す", async () => {
+  const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n" });
+  for (const folder of ["one", "two"]) {
+    fs.mkdirSync(path.join(repo, folder));
+    commitFile(repo, `${folder}/in.txt`, "in\n", folder);
+  }
+  const link = path.join(repo, "link");
+  fs.symlinkSync("one", link);
+  git("add", "link");
+  git("commit", "-q", "-m", "link");
+  fs.unlinkSync(link);
+  fs.symlinkSync("two", link);
+  write("a.txt", "mine\n");
+  ctx.provider.onCopy = () => write("a.txt", "ほか\n");
+  ctx.provider.copyError = "壊れています";
+  const res = await moveTo(ctx, chatId, "feat/back");
+  assert.match(res.body.error, /戻らなかったファイル: a\.txt/);
+  assert.doesNotMatch(res.body.error, /link/);
+  assert.equal(fs.readlinkSync(link), "two");
 });

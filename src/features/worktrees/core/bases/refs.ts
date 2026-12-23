@@ -61,6 +61,19 @@ export const tipsNamed = (branches: BranchTips, name: string): string[] => exist
 /** GitHub で確かめた PR のマージ先のブランチの先。その PR のあるリモートのものも、連携先として確かでなくても見る（マージはそこで起きている） */
 export const mergeTargetTips = (branches: BranchTips, name: string): string[] => [...new Set([...tipsNamed(branches, name), ...(branches.linked ? existing(branches, [remoteRef(branches.linked.name, name)]) : [])])];
 
+/** マージ先のブランチが、見るリモートのどれからも消えているか。まだ取ってきていないリモートか、全部のブランチは取ってこない設定（--single-branch で写したなど）のリモートがあれば、消えたとは言えない */
+export async function isGoneFromRemotes(repo: string, branches: BranchTips, name: string): Promise<boolean> {
+  const looked = [...new Set([...mainRemotes(branches), ...(branches.linked ? [branches.linked.name] : [])])];
+  const gone = await Promise.all(
+    looked.map(async (remote) => {
+      if (branches.tips.has(remoteRef(remote, name)) || ![...branches.tips.keys()].some((ref) => ref.startsWith(remoteRef(remote, "")))) return false;
+      const fetches = await git(repo).maybe(["config", "--get-all", `remote.${remote}.fetch`]);
+      return fetches.includes(`refs/heads/*:${remoteRef(remote, "*")}`);
+    }),
+  );
+  return gone.length > 0 && !gone.includes(false);
+}
+
 /** 既定のブランチの名前（いくつも当てはまるときに出す名前がぶれないよう、1 つに決める。見るリモートの HEAD → main → master → ほかのリモートの HEAD。なければ null） */
 export function defaultBranchOf(branches: BranchTips): string | null {
   const { heads } = branches;

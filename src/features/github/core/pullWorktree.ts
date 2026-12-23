@@ -74,7 +74,7 @@ async function ensurePullBranch(repo: string, pr: PullHead, { branch, remote }: 
   if (await hasRef(repo, `refs/heads/${branch}`)) return;
   if (remote) {
     await remoteGit(repo).run(["fetch", remote, `+refs/heads/${pr.head_ref}:refs/remotes/${remote}/${pr.head_ref}`]);
-    await git(repo).run(["branch", "--track", branch, `${remote}/${pr.head_ref}`]);
+    await git(repo).run(["branch", "--track", branch, `refs/remotes/${remote}/${pr.head_ref}`]);
   } else {
     await remoteGit(repo).run(["fetch", targetRemote, `refs/pull/${pr.number}/head:refs/heads/${branch}`]);
   }

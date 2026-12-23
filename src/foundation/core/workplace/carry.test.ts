@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { addSubmodule, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
-import { applyCarry, carryChanges, carryMissing, carryRefusal, dropRevived } from "./carry";
+import { applyCarry, carryChanges, carryMissing, carryRefusal, dropRevived, pathsOverlap } from "./carry";
 import { beforeGit, failingGit } from "@/foundation/core/testing/failingGit";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { dropStash, dropStashAt } from "./stashes";
@@ -268,4 +268,41 @@ test("退避を消せない理由がほかにあれば、消したことにせ�
   const { dir, carried } = await carriedRepo();
   failingGit("stash\\ drop*");
   await assert.rejects(dropStash(dir, carried.sha), /テストで失敗させた/);
+});
+
+test("元の場所へ戻せなくても、その間にほかのチャットがステージした中身（直した・足して消した・消した）を捨てない", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n", "k.txt": "k\n" } });
+  const at = (name: string) => path.join(dir, name);
+  // ステージした変更も持っていくと、git は戻すときにステージを作り直す
+  fs.writeFileSync(at("k.txt"), "mine\n");
+  git("add", "k.txt");
+  fs.writeFileSync(at("a.txt"), "mine\n");
+  const carried = await stashForCarry(dir);
+  assert.ok(carried);
+  fs.writeFileSync(at("b.txt"), "staged\n");
+  fs.writeFileSync(at("add.txt"), "add\n");
+  git("add", "-A");
+  git("rm", "-q", "--cached", "c.txt");
+  fs.writeFileSync(at("b.txt"), "after\n");
+  fs.rmSync(at("add.txt"));
+  fs.writeFileSync(at("a.txt"), "ほか\n");
+  const state = () => [git("status", "--porcelain"), git("show", ":b.txt"), git("show", ":add.txt")];
+  const before = state();
+  await assert.rejects(applyCarry(dir, carried));
+  assert.deepEqual(state(), before);
+});
+
+test("プロジェクトのフォルダの外にある、ステージしていない置き換えは、持っていかないので断らない", async () => {
+  const { dir } = gitRepo({ files: { "app/a.txt": "a\n", lib: "lib\n" } });
+  fs.rmSync(path.join(dir, "lib"));
+  fs.mkdirSync(path.join(dir, "lib"));
+  fs.writeFileSync(path.join(dir, "lib/in"), "in\n");
+  fs.writeFileSync(path.join(dir, "app/a.txt"), "a changed\n");
+  assert.equal(await carryRefusal(path.join(dir, "app")), null);
+  assert.match((await carryRefusal(dir)) ?? "", /置き換えた変更があり[^:]*: lib。/);
+});
+
+test("pathsOverlap: 同じファイルと、片方がもう片方の上のフォルダになるものだけを重なりとする", () => {
+  assert.deepEqual([pathsOverlap(["a", "b/c"], ["b/c"]), pathsOverlap(["foo"], ["foo/x"]), pathsOverlap(["foo/x/y"], ["foo/x"])], [true, true, true]);
+  assert.deepEqual([pathsOverlap(["foo/a"], ["foo/b"]), pathsOverlap(["foo"], ["foo2/x"]), pathsOverlap([], ["a"])], [false, false, false]);
 });

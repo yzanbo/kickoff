@@ -6,6 +6,7 @@ import path from "node:path";
 import { onTestFinished, test, vi } from "vitest";
 import { commitFile, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { applyCarry } from "./carry";
 import { HalfStashed, stashForCarry } from "./carryStash";
 
 /** ロックした locked.txt の変更と、ほかのいろいろな変更のある作業場所（ロックしたファイルは外せないので、退避が途中で失敗する） */
@@ -180,4 +181,36 @@ test("元の場所にも残っていると挙げるのは、同じ中身のも�
   fs.writeFileSync(path.join(dir, "link/in.txt"), "mine\n");
   const carried = await stashForCarry(dir);
   assert.deepEqual(carried?.left, []);
+});
+
+test("リポジトリの中のフォルダに新しいファイルしかなく、退避がフォルダごと消しても、フォルダを残して続ける。消したあとで失敗したら元に戻す", async () => {
+  const { dir, git } = gitRepo({ files: { "other.txt": "o\n" } });
+  const app = path.join(dir, "app");
+  fs.mkdirSync(app);
+  fs.writeFileSync(path.join(app, "new.txt"), "new\n");
+  const carried = await stashForCarry(app);
+  assert.deepEqual([carried?.left, fs.readdirSync(app)], [[], []]);
+  git("stash", "pop", "-q");
+
+  afterStashPush(dir, "code=1");
+  await assert.rejects(stashForCarry(app), (e: Error) => !(e instanceof HalfStashed));
+  assert.equal(fs.readFileSync(path.join(app, "new.txt"), "utf8"), "new\n");
+  assert.equal(git("stash", "list"), "");
+  assert.match(git("for-each-ref", "refs/kickoff/carry"), /refs\/kickoff\/carry\//, "消した退避も、しばらくは戻せる");
+});
+
+test("行末の空白を直す・断る設定（apply.whitespace）でも、ステージした分も含めて、空白を変えずに入れて戻せる", async () => {
+  for (const setting of ["fix", "error"]) {
+    const { dir, git } = gitRepo({ files: { "a.txt": "1\n2\n3\n" } });
+    git("config", "apply.whitespace", setting);
+    const file = path.join(dir, "a.txt");
+    fs.writeFileSync(file, "1  \n2\n3\n");
+    git("add", "a.txt");
+    fs.writeFileSync(file, "1  \n2\n3\t \n");
+    const carried = await stashForCarry(dir);
+    assert.ok(carried, setting);
+    assert.equal(git("status", "--porcelain"), "", setting);
+    await applyCarry(dir, carried);
+    assert.deepEqual([fs.readFileSync(file, "utf8"), git("show", ":a.txt")], ["1  \n2\n3\t \n", "1  \n2\n3\n"], setting);
+  }
 });

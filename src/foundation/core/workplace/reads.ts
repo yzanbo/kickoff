@@ -1,5 +1,7 @@
 // 作業場所の共通の読み取り（参照・ブランチ・remote・退避・変更の数・追跡と無視）。手元だけの git で読む（remote には触らない）
+import fs from "node:fs/promises";
 import os from "node:os";
+import path from "node:path";
 import { parseRemoteUrl } from "@shared/foundation/codeHost";
 import { OUTSIDE, type BranchTracking, type Tracking } from "@shared/foundation/tracking";
 import { caseTwinOf, sameBranch } from "@shared/foundation/worktreeBase";
@@ -24,9 +26,24 @@ export async function caseTwinProblem(repo: string, branch: string, { advice = "
  * 綴りが違っても同じブランチになる。1 つの表（reftable）に置くリポジトリと、区別するディスクでは別のブランチなので、綴りのまま比べる
  */
 export async function branchMatcher(repo: string): Promise<(a: string, b: string) => boolean> {
-  const lines = (await git(repo).maybe(["config", "--get-regexp", "^(core\\.ignorecase|extensions\\.refstorage)$"])).toLowerCase().split("\n");
-  const folds = lines.findLast((line) => line.startsWith("core.ignorecase ")) === "core.ignorecase true" && !lines.includes("extensions.refstorage reftable");
-  return folds ? sameBranch : (a, b) => a === b;
+  const [folds, storage] = await Promise.all([foldsCase(repo), git(repo).maybe(["config", "extensions.refstorage"])]);
+  return folds && storage.trim().toLowerCase() !== "reftable" ? sameBranch : (a, b) => a === b;
+}
+
+/** リポジトリのあるディスクが、名前の大文字・小文字を区別しないか。設定の core.ignorecase は見ない（手で false にしている利用者がいて、取り出しているブランチを別のものとみなすと、消してしまう） */
+export async function foldsCase(repo: string): Promise<boolean> {
+  const common = await git(repo).text(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  const stat = (name: string) => fs.stat(path.join(common, name)).catch(() => null);
+  const [head, other] = await Promise.all([stat("HEAD"), stat("head")]);
+  return head !== null && other !== null && head.ino === other.ino && head.dev === other.dev;
+}
+
+/** ブランチの、実際の名前の綴り。作業場所は、git switch Main と打った綴りのまま答える（当てはまるブランチがなければ、渡された名前のまま） */
+export async function realBranchName(repo: string, branch: string): Promise<string> {
+  const names = await git(repo).lines(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"]);
+  if (names.includes(branch)) return branch;
+  const same = await branchMatcher(repo);
+  return names.find((name) => same(name, branch)) ?? branch;
 }
 
 /** フォルダが Git で管理されているか（作業ツリーの中か。フォルダがない・Git でなければ false） */

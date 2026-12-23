@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { setup } from "@/app/core/testing/testServer";
+import { errorOf, setup } from "@/app/core/testing/testServer";
 import { saveBranchRef, trashRef } from "@/features/git/core/index";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
@@ -203,4 +203,20 @@ test("フォルダを移してからブランチを消すまでの間に、そ�
   assert.deepEqual(asked, [["refs/heads/feat"]]);
   assert.ok(fs.existsSync(path.join(root, "a.txt")));
   assert.deepEqual([git("rev-parse", "feat").trim(), ctx.trashBin.items.list(ctx.project.id)], [head, []]);
+});
+
+test("違う綴り（git switch Feat）で取り出したワークツリーは、ブランチごと消す前に、直し方を出して断る。ブランチを残すなら消せる", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const wt = `${dir}-feat`;
+  git("worktree", "add", "-q", "-b", "feat", wt);
+  gitIn(wt)("symbolic-ref", "HEAD", "refs/heads/Feat");
+  const { path: listed } = (await listWorktrees(dir, { fresh: true })).find((w) => !w.main)!;
+  const remove = (delete_branch: boolean) => ctx.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: ctx.project.id }, body: { path: listed, force: true, delete_branch } });
+  const refused = await remove(true);
+  assert.deepEqual([refused.status, fs.existsSync(wt)], [400, true]);
+  assert.match(errorOf(refused), /「feat」を「Feat」という綴りで[\s\S]*git switch feat /);
+  assert.equal((await remove(false)).status, 200);
+  assert.ok(!fs.existsSync(wt));
+  assert.match(git("branch", "--list", "feat"), /feat/);
 });

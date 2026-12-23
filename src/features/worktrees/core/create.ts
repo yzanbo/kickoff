@@ -8,7 +8,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { assertBranchName, branchMatcher, gitPrefix, hasRef, isIgnored } from "@/foundation/core/workplace/reads";
 import { branchesInUse, forgetWorktrees, listWorktrees, repoTop, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
-import { branchTaken, type WorktreeOrigin } from "./bases/origin";
+import { branchTaken, originChanged, type WorktreeOrigin } from "./bases/origin";
 
 /** 新しいワークツリーへ、本体から写すフォルダ（Git で無視していて、作り直すのに時間がかかるもの） */
 const CARRY_DIRS = ["node_modules"];
@@ -56,6 +56,7 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
   const [target, prefix] = await Promise.all([worktreeRootFor(repo, branch), gitPrefix(repo)]);
   const exists = await hasRef(repo, `refs/heads/${branch}`);
   if (onlyNew && exists) throw new Conflict(branchTaken(branch));
+  if (origin && origin.takes !== exists) throw new Conflict(originChanged(branch));
   const existing = (await listWorktrees(repo, { fresh: true })).find((w) => w.root === target);
   if (existing && existing.branch === branch && !existing.prunable) return { list: await listWorktrees(repo), how: "reused" };
   if (await fs.stat(target).catch(() => null)) throw new Conflict(`フォルダがすでにあります: ${target}`);

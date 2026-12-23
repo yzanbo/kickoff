@@ -41,16 +41,22 @@ export function useToolPanelWorktree(projectId: number): [string | undefined, (w
   useEffect(() => {
     if (state !== stored) states.set(projectId, state);
   }, [state, stored, projectId]);
-  return [state.worktree, (worktree) => setState(projectId, { ...state, worktree })];
+  // 開いたばかりのウィンドウでは、頼みで切り替えたあとにチャットの一覧が届く。届いたチャットに付いていくと、頼んだものが見えなくなる
+  const follow = route.name === "chat" && !chat ? awaitedFollow(route.chatId) : state.follow;
+  return [state.worktree, (worktree) => setState(projectId, { follow, worktree })];
 }
+
+/** 一覧がまだ届いていないチャットを開いている間に、作業場所を選んだ印 */
+export const awaitedFollow = (chatId: number): string => `${chatId}:?`;
 
 /**
  * 真ん中に開いているチャットに付いていった後の状態（変わらなければ同じ物を返す）。チャットがこのプロジェクトのものでなければ付いていかない。
- * 同じチャット・同じ作業場所なら、中で選び直した作業場所を残す
+ * 同じチャット・同じ作業場所なら、中で選び直した作業場所を残す。そのチャットの一覧が届く前に選んだもの（awaitedFollow）も残す
  */
 export function followWorktree(state: Followed, chat: { id: number; project_id: number; worktree_path: string | null } | undefined, projectId: number): Followed {
   if (!chat || chat.project_id !== projectId) return state;
   const worktree = chat.worktree_path ?? undefined;
   const follow = `${chat.id}:${worktree ?? ""}`;
+  if (state.follow === awaitedFollow(chat.id)) return { follow, worktree: state.worktree };
   return follow === state.follow ? state : { follow, worktree };
 }

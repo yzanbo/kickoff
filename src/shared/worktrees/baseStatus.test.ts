@@ -15,6 +15,7 @@ test("元のブランチの行: 様子と、まだ取り込んでいないコミ
     [merged({ pending: 5 }), "元のブランチ: feat/a（main にマージ済み。main に、まだ取り込んでいないコミットが 5 件）"],
     [merged({ pending: null }), "元のブランチ: feat/a（main にマージ済み。取り込んでいないコミットの数は、調べられませんでした）"],
     [merged({ into_state: "behind", pending: null }), "元のブランチ: feat/a（main にマージ済み。main の最新を、まだ取ってきていません）"],
+    [merged({ into_state: "removed", pending: null }), "元のブランチ: feat/a（main にマージ済み。main は、リモートにもうありません）"],
     [merged({ into: "feat/0", into_state: "missing", pending: null }), "元のブランチ: feat/a（feat/0 にマージ済み。feat/0 は手元にありません）"],
   ];
   for (const [status, line] of cases) assert.deepEqual(worktreeBaseLines({ base: status }), [line]);

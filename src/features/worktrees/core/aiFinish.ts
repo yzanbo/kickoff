@@ -6,11 +6,12 @@ import { localRef } from "@shared/foundation/worktreeBase";
 import type { Project } from "@shared/projects/types";
 import type { RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
 import { isGitWorkTree } from "@/foundation/core/workplace/reads";
-import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { findNamedWorktree, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { CleanupBusy } from "./cleanup";
-import { findNamedWorktree, worktreeNames } from "./inspect";
+import { worktreeNames } from "./inspect";
 import type { FinishOptions, WorktreeRemover } from "./remove";
 import type { RemoteBranches } from "./remoteBranches";
+import { assertSpelling } from "./removeChecks";
 import { plannedText, remoteAnswerText, type RemoteAnswer } from "./report";
 
 /**
@@ -56,6 +57,7 @@ export class AiWorktreeFinish {
         throw new Error(`このワークツリーのブランチ「${own.branch}」は、予約した移動（${move.label}へ）の元なので、片付けると移せなくなります。片付けるなら、先に移動の予約を取り消すか、ほかの元で予約し直してください`);
       // ほかのチャットが元に予約していれば、片付ける時になって断られるので、予約も受けない
       if (own.branch !== null) await this.deps.moveBases.assertFree(project.repo_path, [localRef(own.branch)]);
+      if (own.branch !== null) await assertSpelling(project.repo_path, own.branch);
       const facts = await remover.inspect(project, own, list);
       // 作業の終わりの予約（chat の入れ物。止めた・失敗した作業でも行い、行う前に送信待ちを止める = ワークツリーで動くつもりの指示が本体で勝手に動かないように）
       this.deps.runner.reserveAtTurnEnd(chatId, { kind: "finish_worktree", order: 10, label: "ワークツリーの片付け", when: "any", pauseQueue: true, folder: own.path, run: ({ current }) => this.runReserved(chatId, project.id, own.path, deleteRemote, current) });

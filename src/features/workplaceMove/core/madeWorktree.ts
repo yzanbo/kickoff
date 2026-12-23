@@ -41,8 +41,10 @@ export function madeWorktree({ store, terminals, moveBases }: MadeWorktreeDeps, 
     mark: async () => void (made = await workStateOf(folder)),
     discard: async () => {
       if (!(await untouched().catch(() => false))) return `移すために作ったワークツリー（${branch}）は、そのあとで使われているか、中身が変わっているので、消さずに残しました。要らなければ片付けてください`;
-      await removeWorktree(project.repo_path, folder, { force: true, deleteBranch: true }).catch(() => {});
-      return null;
+      return removeWorktree(project.repo_path, folder, { force: true, deleteBranch: true }).then(
+        () => null,
+        () => `移すために作ったワークツリー（${branch}）を消せなかったので、残っているかもしれません。要らなければ片付けてください`,
+      );
     },
   };
 }
