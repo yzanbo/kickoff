@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import type { MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import { eventsOf, liveOf } from "@/features/chat/core/testing";
 import { setup, until } from "@/app/core/testing/testServer";
 import { getRecording, startRecording, type Setup } from "@/features/meetingRecording/testing/recordingSteps";
 import { testRecorderState } from "./testing";
 
-const noteChat = async (s: Setup, notePath: string, text: string) => {
-  const made = await s.api("POST /api/projects/:projectId/note/chat", { params: { projectId: s.project.id }, body: { path: notePath, text } });
+const noteChat = async (s: Setup, notePath: string, text: string, projectId = s.project.id) => {
+  const made = await s.api("POST /api/projects/:projectId/note/chat", { params: { projectId }, body: { path: notePath, text } });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   return made.body.id;
 };
@@ -17,10 +18,10 @@ const noteChat = async (s: Setup, notePath: string, text: string) => {
 const sentTexts = async (s: Setup, chatId: number) => (await eventsOf(s, chatId)).flatMap((e) => (e.type === "user" ? [e.data.text] : []));
 
 /** 録り始める。stop で止めて話者の分析の途中で待たせ、finish で分析を済ませる */
-async function recordingToAnalyze(s: Setup) {
+async function recordingToAnalyze(s: Setup, place?: MeetingRecordingPlace) {
   let finish = () => {};
   s.meetingRecordingFake.diarizeUntil = new Promise((resolve) => (finish = resolve));
-  const at = await startRecording(s);
+  const at = await startRecording(s, {}, place);
   const stop = () => {
     fs.writeFileSync(path.join(at.dir, "audio.m4a"), "m4a");
     s.meetingRecordingFake.emit({ type: "stopped", state: testRecorderState({ id: at.id, dir: at.dir, state: "stopped", audio: "audio.m4a", elapsed_ms: 30_000 }) });
@@ -51,14 +52,46 @@ test("分析の間に送った指示は送信待ちに入り、分析が済ん�
   assert.deepEqual([after.waiting, after.note_wait], [null, null]);
 });
 
-test("分析の間に作ったノートのチャットの最初の指示も待ち、分析に失敗しても始める", async () => {
+test("分析の間に作ったノートのチャットの最初の指示も待ち、分析に失敗しても始める。先に頼んで見終えていても、失敗は知らせ直す", async () => {
   const s = setup({ features: ["meetingRecording", "settings", "chat"] });
   s.meetingRecordingFake.diarizeError = "モデルを読めません";
   const at = await recordingToAnalyze(s);
   await at.stop();
   const chatId = await noteChat(s, at.note, "まとめて");
   assert.deepEqual([(await liveOf(s, chatId)).queue.waiting, await sentTexts(s, chatId)], ["note", []]);
+  // 画面は「AI でまとめる」を押したときに見終えたことにする
+  assert.equal((await s.api("POST /api/meeting-recordings/:recordingId/seen", { params: { recordingId: at.id } })).status, 204);
   at.finish();
   await until(async () => (await sentTexts(s, chatId)).length === 1 && (await liveOf(s, chatId)).phase === "idle");
-  assert.equal((await getRecording(s, at.id)).state, "no_speakers");
+  const failed = await getRecording(s, at.id);
+  assert.deepEqual([failed.state, failed.result_seen], ["no_speakers", false]);
+});
+
+test("音声をまとめている間も待ち、音声を置けなくても始める", async () => {
+  const s = setup({ features: ["meetingRecording", "settings", "chat"] });
+  let finish = () => {};
+  s.meetingRecordingFake.mergeUntil = new Promise((resolve) => (finish = resolve));
+  const at = await startRecording(s);
+  // まとめずに止まり、まとめた音声のファイルもできない
+  s.meetingRecordingFake.emit({ type: "stopped", state: testRecorderState({ id: at.id, dir: at.dir, state: "stopped", stop_reason: "sleep", elapsed_ms: 30_000 }) });
+  await until(() => s.meetingRecordingFake.merged.length === 1);
+  const chatId = await noteChat(s, at.recording.note_path, "まとめて");
+  assert.deepEqual([(await liveOf(s, chatId)).queue.waiting, await sentTexts(s, chatId)], ["note", []]);
+  finish();
+  await until(async () => (await sentTexts(s, chatId)).length === 1 && (await liveOf(s, chatId)).phase === "idle");
+  const failed = await getRecording(s, at.recording.id);
+  assert.equal(failed.state, "no_speakers");
+  assert.match(failed.error ?? "", /^音声を置けませんでした/);
+});
+
+test("共通のノートの録音でも、分析が済むまで待つ", async () => {
+  const s = setup({ features: ["meetingRecording", "settings", "chat", "notes"] });
+  await s.notes.syncCommon();
+  const common = s.store.projects.list().find((p) => p.kind === "common")!;
+  const at = await recordingToAnalyze(s, { kind: "common" });
+  await at.stop();
+  const chatId = await noteChat(s, at.note, "まとめて", common.id);
+  assert.deepEqual([(await liveOf(s, chatId)).queue.waiting, await sentTexts(s, chatId)], ["note", []]);
+  at.finish();
+  await until(async () => (await sentTexts(s, chatId)).length === 1 && (await liveOf(s, chatId)).phase === "idle");
 });

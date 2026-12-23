@@ -3,17 +3,17 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
+import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import type { RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import { type setup, until } from "@/app/core/testing/testServer";
 import { testCaf, testRecorderState } from "@/features/meetingRecording/core/testing";
 
 export type Setup = ReturnType<typeof setup>;
 
-/** 録り始めて、録音のコマンドとつながった様子にする（方法は準備の要らない macOS の音声認識） */
-export async function startRecording(s: Setup, state: Partial<RecorderState> = {}) {
+/** 録り始めて、録音のコマンドとつながった様子にする（方法は準備の要らない macOS の音声認識。place を省けばテストのプロジェクトのノート） */
+export async function startRecording(s: Setup, state: Partial<RecorderState> = {}, place: MeetingRecordingPlace = { kind: "notes", project_id: s.project.id }) {
   await s.call("PUT", "/api/settings", { meeting_recording_method: "macos" });
-  const res = await s.api("POST /api/meeting-recording/start", { body: { place: { kind: "notes", project_id: s.project.id }, source: { kind: "all" } } });
+  const res = await s.api("POST /api/meeting-recording/start", { body: { place, source: { kind: "all" } } });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   const id = s.meetingRecordingFake.spawned.at(-1)!.id;
   const dir = path.join(s.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, id);

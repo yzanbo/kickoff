@@ -21,6 +21,8 @@ test("leadRecording: 録音中 → 続きの途中 → いちばん新しい", (
 
 test("noteWaitText: 続きの途中が 1 つでもあれば待つ。すべて起こし直しのときだけ、起こし直しの文", () => {
   assert.equal(noteWaitText([rec("recording"), rec("done", 1)]), null);
+  assert.equal(noteWaitText([rec("failed"), rec("no_speakers", 1)]), null);
+  assert.equal(noteWaitText([rec("recording"), rec("diarizing", 1)]), "話者の分析が終わったら");
   assert.equal(noteWaitText([rec("done", 1), rec("processing")]), "話者の分析が終わったら");
   assert.equal(noteWaitText([rec("processing", 1), rec("diarizing", 1)]), "話者の分析が終わったら");
   assert.equal(noteWaitText([rec("processing", 1), rec("done", 1)]), "文字の起こし直しが終わったら");

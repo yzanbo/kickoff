@@ -37,6 +37,8 @@ export function fakeMeetingRecording() {
     /** 話者分離をここまで待たせる（分析の間の様子を確かめる。null なら待たせない） */
     diarizeUntil: null as Promise<void> | null,
     merged: [] as string[],
+    /** 区切りをまとめるのをここまで待たせる（音声を置く前の様子を確かめる。null なら待たせない） */
+    mergeUntil: null as Promise<void> | null,
     /** 区切りから書き出した音声（起こし直す。録音のコマンドの extract の偽物）: [音声, 頭の ms, 終わりの ms] */
     extracted: [] as [string, number, number][],
     /** 録る音に選べるアプリ（録音のコマンドの apps の偽物） */
@@ -89,6 +91,7 @@ export function fakeMeetingRecording() {
         darwinRelease: fake.darwinRelease,
         merge: async (folder) => {
           fake.merged.push(folder);
+          await fake.mergeUntil;
           return { audio: "audio.m4a", duration_ms: 0 };
         },
         extract: async (request) => {
