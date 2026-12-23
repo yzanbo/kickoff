@@ -1,6 +1,6 @@
 /*
  * 1 件の画面のレビューの欄（features/tasks/detail/sections/ReviewSection・DesignSection・TaskReviewRound・ReviewViewpoints・AddFindingForm・TaskReviewFixButton）:
- * ［すべてチェック］と直すボタンの行・レビューごと（新しく始めた順）の部分の見出しと観点・
+ * ［すべてチェック］の行・レビューごと（新しく始めた順）の部分の見出しと観点・
  * 足す欄・レビューのファイル。指摘の行は TaskFindingRow.css
  */
 @layer feature {
@@ -47,9 +47,7 @@
     --tag-color: var(--accent);
   }
 
-  .task-review-group + .task-review-group,
-  .task-review-group + .task-review-part-head,
-  .task-review-part + .task-review-part-head {
+  .task-review-group + .task-review-group {
     margin-top: 6px;
   }
 

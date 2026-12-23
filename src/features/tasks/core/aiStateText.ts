@@ -59,7 +59,7 @@ function finishHint(state: TaskState): string {
 
 /**
  * 作業の書き込み（check_step のステップ・update_finding の指摘）のあとに添える文（その状態の作業の済み具合で touched を見るときだけ。ほかは空）。
- * 全部済んだら（workFinishOf。1 件の画面の知らせと同じ決まり）次へ移すよう案内し、済んでいなければ書き込んだもののほかに残っているものを添える
+ * 全部済んだら（workFinishOf。「次にやること」の枠と同じ決まり）次へ移すよう案内し、済んでいなければ書き込んだもののほかに残っているものを添える
  * （実装後レビュー修正中に、ステップだけ・☑ だけが済んだところで次へ移さないため）
  */
 export function workWriteHint(t: FinishCounts, touched: FinishPart): string {
@@ -108,7 +108,7 @@ export function nextStepHint(
     "state" | "review_completed_count" | "review_back_state" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done" | "fix_scope_open_count"
   >,
 ): string {
-  // 作業が全部済んだら、どの状態でも次へ移すよう案内する（1 件の画面の知らせと同じ決まり）
+  // 作業が全部済んだら、どの状態でも次へ移すよう案内する（「次にやること」の枠と同じ決まり）
   const finished = workFinishOf(t)?.finished ?? null;
   if (finished !== null) return `- ${finished.text}。${finishHint(t.state)}`;
   switch (t.state) {

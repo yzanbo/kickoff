@@ -10,8 +10,8 @@ export const findingChipLabel = (needsHuman: boolean): string => (needsHuman ? "
 const PHASE_SIDES: Record<TaskPhase, ReviewSide> = { spec: "spec", design: "spec", impl: "impl", review: "impl", done_checking: "impl", done: "impl", cancelled: "impl" };
 
 /**
- * 大グループの側。どのレビューにも属さない指摘を足したときの側と、直す範囲を決める
- * （実装中に仕様の問題に気づいたら、仕様作成へ戻して仕様レビューから進めるのが素直なので、足すときに側を選ぶ切り替えは置かない）
+ * 大グループの側。直す範囲と、側を指さずに足した指摘の側を決める
+ * （人が 1 件の画面で足すときは、＋を押した欄の側になる。`NewFindingBody` の `side`）
  */
 export const sideOfPhase = (phase: TaskPhase): ReviewSide => PHASE_SIDES[phase];
 

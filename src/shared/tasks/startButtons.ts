@@ -24,7 +24,7 @@ const ASK_REVIEW = button("review", "impl_reviewing", "実装後レビューを�
 
 /**
  * 頼むボタン（状態ごと。仕様レビュー修正済みは 3 つ）。ステップ作成の状態には出さない（AI がステップを書いて、自分で次へ進むため）。
- * レビュー確認の状態は直すボタン（FIX_BUTTONS）だけ、完了確認・完了・取消には出さない（完了確認のボタンは片付けの知らせにある）
+ * レビュー確認の状態は直すボタン（FIX_BUTTONS）だけ、完了確認・完了・取消には出さない（完了確認のボタンは「次にやること」の枠の中の片付けにある）
  */
 const HEAD_BUTTONS: Record<TaskState, readonly StartButton[]> = {
   spec_writing: [button("spec_review", "spec_reviewing", "仕様レビューを始める")],

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { completedReviewCountOf, findingsInReview, isOpenReview, openReviewOf, reviewingSideOf, reviewTitle, standaloneFindings, viewpointsOf } from "./reviews";
+import { completedReviewCountOf, findingsInReview, isOpenReview, openReviewOf, reviewingSideOf, reviewTitle, viewpointsOf } from "./reviews";
 import { makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint } from "./testing";
 
 test("completedReviewCountOf: 側ごとに完了したレビューの回だけを数え、進行中・中断中・閉じた回は含めない", () => {
@@ -25,7 +25,7 @@ test("側の決まり: レビュー中の側・まだ終えていない回・名
   assert.deepEqual(viewpointsOf(points, 3).map((v) => v.id), [1, 3]);
 });
 
-test("findingsInReview / standaloneFindings: 初回報告と再指摘の両方で回に紐づけ、紐づかない手動登録を分ける", () => {
+test("findingsInReview: 初回報告と再指摘の両方で回に紐づけ、紐づかない手動登録は入れない", () => {
   const f1 = makeTaskReviewFinding(1, "再指摘された問題", {
     entries: [
       { id: 1, review_id: 1, review_side: "impl", review_number: 1, kind: "reported", note: null, actor: "ai", created_at: "2026-12-01T00:00:00Z" },
@@ -45,5 +45,4 @@ test("findingsInReview / standaloneFindings: 初回報告と再指摘の両方�
   });
   assert.deepEqual(findingsInReview([f1, f2, manual], 1).map((f) => f.id), [1]);
   assert.deepEqual(findingsInReview([f1, f2, manual], 2).map((f) => f.id), [1, 2]);
-  assert.deepEqual(standaloneFindings([f1, f2, manual]).map((f) => f.id), [3]);
 });

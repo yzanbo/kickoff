@@ -139,7 +139,7 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です.*update_finding.*実装後レビュー修正済み（impl_review_fixed）/);
   // 「そのほか」の答えが直さない意味なら、note を付けずに見送る（その答えの文が理由になり、画面では「見送り理由（そのほかの答え）」と出る）
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /「そのほか」の答えが直さない意味なら、note を付けずに update_finding の wont_fix/);
-  // 実装後レビュー修正中が全部済んだのは、「修正 N」のステップと ☑ の付いた指摘の両方が済んだときだけ（1 件の画面の知らせと同じ決まり）
+  // 実装後レビュー修正中が全部済んだのは、「修正 N」のステップと ☑ の付いた指摘の両方が済んだときだけ（「次にやること」の枠と同じ決まり）
   assert.match(
     contextOf({ state: "impl_review_fixing", steps_checked: 2, fix_selected_total: 2, fix_selected_done: 2 }),
     /- ☑ の付いた指摘とステップが全部済みました。作業を終えたら、edit_task の state で実装後レビュー修正済み（impl_review_fixed）/,

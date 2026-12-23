@@ -198,11 +198,6 @@ export function findingsInReview(findings: readonly TaskReviewFinding[], reviewI
   return findings.filter((f) => f.entries.some((e) => e.review_id === reviewId && (e.kind === "reported" || e.kind === "reopened")));
 }
 
-/** どのレビューにも紐づかない指摘（回が始まる前やレビューの外で人が足したものなど） */
-export function standaloneFindings(findings: readonly TaskReviewFinding[]): TaskReviewFinding[] {
-  return findings.filter((f) => !f.entries.some((e) => e.review_id !== null && (e.kind === "reported" || e.kind === "reopened")));
-}
-
 /** レビュー指摘を新しく登録する本文（部分は実装側の指摘だけで、省けばコード。side は人が足した欄の側で、省けばいまの状態で決める） */
 export interface NewFindingBody {
   title: string;

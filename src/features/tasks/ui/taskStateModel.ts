@@ -66,8 +66,8 @@ function phaseGroupsOf(actions: readonly StateAction[]): StateMenuGroup[] {
 }
 
 /**
- * 人が状態を移せない理由（ロック中は作業中のチャットの知らせ。ロックしていなければ null）。状態のメニュー・一覧のドラッグ・「次にやること」の枠のボタンで同じ文を出す。
- * 移す操作の一覧（stateActionsOf）はロックで空にしない（枠のボタンも、その一覧から移す先を引くため）
+ * 人が状態を移せない理由（ロック中は作業中のチャットの知らせ。ロックしていなければ null）。状態のメニューと一覧のドラッグで同じ文を出す。
+ * 移す操作の一覧（stateActionsOf）はロックで空にしない（「次にやること」の枠のボタンも、その一覧から移す先を引くため。枠はロック中、移すボタンそのものを出さない）
  */
 export const moveLockOf = (task: Pick<TaskSummary, "lock">): string | null => (task.lock === null ? null : lockMoveNotice(task.lock));
 
