@@ -21,7 +21,6 @@ import type { Project } from "@shared/projects/types";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, assertAiWriteAllowed, depthOf, projectForTool, type ChatStoreDeps, workdirOf } from "@/features/chat/core";
-import { git } from "@/foundation/core/workplace/git";
 import { changedCount, isGitWorkTree } from "@/foundation/core/workplace/reads";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
@@ -108,20 +107,19 @@ export function createChatApprovalText(request: AiCreateChatRequest): { title: s
   };
 }
 
-/** 作ったワークツリー（作業するフォルダ・元のコミット・作る側のまだコミットしていない変更の数） */
+/** 作ったワークツリー（作業するフォルダ・元のコミット（まだコミットのないリポジトリなら null）・作る側のまだコミットしていない変更の数） */
 interface MadeWorktree {
   path: string;
-  base: string;
+  base: string | null;
   uncommitted: number;
 }
 
 /** 作る側のチャットの作業場所のいまのコミットから、新しいブランチのワークツリーを作る（画面の「ワークツリーを作る」と同じ手順。ポートの範囲・組の名前・.env の写しも） */
 async function makeWorktree(deps: AiCreateChatDeps, project: Project, from: Chat, branch: string): Promise<MadeWorktree> {
   const cwd = workdirOf(from, project);
-  const base = await git(cwd).text(["rev-parse", "HEAD"]);
   const uncommitted = await changedCount(cwd).catch(() => 0);
-  const { folder } = await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, cwd);
-  return { path: folder, base, uncommitted };
+  const { folder, base } = await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: null, fromDir: cwd });
+  return { path: folder, base: base?.sha ?? null, uncommitted };
 }
 
 /**
@@ -273,7 +271,7 @@ function resultText(chat: Chat, relation: AiChatRelation, inherit: keyof typeof 
     `${AI_CHAT_RELATION_LABELS[relation]}「${name}」${where}を作り、依頼を送りました${createdChatMark(chat.id)}。`,
     ...(worktree
       ? [
-          `作業場所は新しいワークツリーです（ブランチ ${worktree.branch}・フォルダ ${worktree.path}。このチャットの作業場所のいまのコミット ${worktree.base.slice(0, 7)} から作りました）。`,
+          `作業場所は新しいワークツリーです（ブランチ ${worktree.branch}・フォルダ ${worktree.path}${worktree.base ? `。このチャットの作業場所のいまのコミット ${worktree.base.slice(0, 7)} から作りました` : ""}）。`,
           worktree.uncommitted > 0
             ? `このチャットのまだコミットしていない変更（${worktree.uncommitted} ファイル）は、新しいワークツリーに入っていません（要るなら、先にコミットしてから作ってください）。`
             : "このチャットのまだコミットしていない変更は、新しいワークツリーに入りません（いまはありません）。",

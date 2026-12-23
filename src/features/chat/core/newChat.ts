@@ -57,7 +57,7 @@ export function newChatStarter(d: {
           }
         : beforeRun;
     const startIn = (folder: string) => d.runner.start({ ...input, projectId: project.id, worktreePath: folder, beforeRun: linkFirst });
-    if (newWorktreeBranch) return startIn((await d.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, newWorktreeBranch, project.repo_path)).folder);
+    if (newWorktreeBranch) return startIn((await d.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, newWorktreeBranch, { base: null, fromDir: project.repo_path })).folder);
     // いまあるワークツリーは、あるかを確かめるより先に「使い始めている」と登録する（確かめたあとで消されたフォルダで始めないように）
     return d.runner.enterWorkplace(worktreePath, async () => {
       const folder = await existingWorktree(project.repo_path, worktreePath);

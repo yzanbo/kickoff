@@ -1,6 +1,7 @@
 // ワークツリーの手続き（一覧・作る・ブランチ名の案・［AI で整える］）。ルート・作業場所の土台の「作る人」・PR の取り出し・ゴミ箱から戻すは、ここを通って作る
 import type { BranchSuggestions } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
+import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeEnvSetupResult } from "@shared/worktrees/envTypes";
 import { gitRefs } from "@/features/git/core/index";
@@ -8,7 +9,10 @@ import { canAsk, type AiApi } from "@/features/ai/core/index";
 import { requireFree, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
+import type { ResolvedBase } from "@/foundation/core/workplace/bases";
+import { assertBranchName } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { worktreeOriginOf } from "./bases/origin";
 import { branchSuggestPrompt, parseBranchSuggestions } from "./branchSuggest";
 import { attachWorktreeHues } from "./colors";
 import { addWorktree } from "./create";
@@ -24,6 +28,14 @@ export interface WorktreeServiceDeps {
   runner: ChatRunPort;
   /** ブランチ名の案を聞く AI */
   providers: AiApi["providers"];
+}
+
+/** 作ったワークツリー（create の答え） */
+export interface CreatedWorktree {
+  worktree: GitWorktree | undefined;
+  created: boolean;
+  base: ResolvedBase | null;
+  list: GitWorktree[];
 }
 
 export class WorktreeService {
@@ -48,20 +60,19 @@ export class WorktreeService {
 
   /**
    * ワークツリーを作る（ブランチがあれば取り出し、同じブランチのものがあれば使い回す）。新しく作ったときだけ実行環境（ポートの範囲・組の名前）を整える。
-   * base は新しいブランチの元のコミット（省けば本体の HEAD）。worktree は作った・使い回したワークツリー（list は色を付けていない一覧）
+   * 元（base）を番号に直すのも、食い違いを断るのもここだけ（bases/origin.ts）。省けば fromDir（省けば本体）のいまのブランチから作る。
+   * worktree は作った・使い回したワークツリー、base は新しいブランチを作った元（取り出しただけなら null）、list は色を付けていない一覧
    */
-  async create(project: Project, branch: string, opts: { base?: string } = {}): Promise<{ worktree: GitWorktree | undefined; created: boolean; list: GitWorktree[] }> {
-    let created = false;
-    const list = await addWorktree(
-      project.repo_path,
-      branch,
-      async (made) => {
-        created = true;
+  async create(project: Project, branch: string, { base = null, fromDir = project.repo_path }: { base?: WorktreeBase | null; fromDir?: string } = {}): Promise<CreatedWorktree> {
+    await assertBranchName(branch);
+    const origin = await worktreeOriginOf(project.repo_path, branch, { base, fromDir });
+    const { list, how } = await addWorktree(project.repo_path, branch, {
+      origin,
+      onCreated: async (made) => {
         await this.deps.envs.prepare(project, made);
       },
-      opts.base,
-    );
-    return { worktree: list.find((w) => w.branch === branch && !w.main), created, list };
+    });
+    return { worktree: list.find((w) => w.branch === branch && !w.main), created: how !== "reused", base: origin.base, list };
   }
 
   /** やりたいことの概要から、ブランチ名の案を AI に出してもらう（軽いモデルで 1 回だけ。いまあるブランチと同じ名前は除く。案が作れなければ 400） */

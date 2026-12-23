@@ -15,7 +15,6 @@ import { AllChangesCounter } from "./allChanges";
 import { registerBranchTrash } from "./branchTrash";
 import { WorktreeCleanups } from "./cleanup";
 import { resumeTrashCopies } from "./cleanupSteps";
-import { baseOf } from "./create";
 import { createWorktreeStores, type WorktreeStores } from "./db/stores";
 import { WorktreeEnvService } from "./env/service";
 import { createWorktreeEvents, type WorktreeEvents } from "./events";
@@ -136,12 +135,12 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   });
   // ワークツリーを作る人（新しいチャット・AI の create_chat・作業場所の移動が、作業場所の土台から呼ぶ。作ったら実行環境を整える）
   k.workplace.provideCreator({
-    createWorktree: async (target, branch, fromDir) => {
+    createWorktree: async (target, branch, origin) => {
       const project = projects.get(target.projectId);
       if (!project) throw new NotFound("プロジェクトが見つかりません");
-      const { worktree } = await create(project, branch, { base: await baseOf(fromDir) });
+      const { worktree, base } = await create(project, branch, origin);
       if (!worktree) throw new Conflict(`ワークツリー（${branch}）を作れませんでした`);
-      return { folder: worktree.path };
+      return { folder: worktree.path, base };
     },
   });
   // 作業場所がポートの範囲を持つワークツリーなら、AI に PORT を渡す

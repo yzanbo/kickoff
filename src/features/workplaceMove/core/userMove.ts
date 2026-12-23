@@ -97,8 +97,8 @@ export async function planUserWorkplaceMove(
     input: { worktreePath, reason },
     steps: {
       before: async () => {
-        // いまの作業場所のいまのコミットから（その作業場所でのコミットも入る）。フォルダがなければ本体の HEAD から
-        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, fromDir);
+        // いまの作業場所のいまのブランチから（その作業場所でのコミットも入る）。フォルダがなければ本体のブランチから
+        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: null, fromDir });
         created = true;
         if (!body.carry) return {};
         try {
