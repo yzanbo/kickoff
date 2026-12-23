@@ -43,8 +43,11 @@ export function openSidebarViews(list: SidebarViewList, current: SidebarViewStat
       return id;
     },
     rename: list.rename,
-    /** いまの見え方で上書きする */
-    overwrite: (id: string) => list.update(id, current),
+    /** いまの見え方で上書きし、選んでいるものにする（ほかのビューを上書きしたあと、⚙ で続けて変えても、次の上書きの先が前に選んだビューに戻らないように） */
+    overwrite: (id: string) => {
+      list.update(id, current);
+      remember(id);
+    },
     /**
      * 中身を変える（設定の画面。そのビューを選んでいれば、いまの見え方にも当てる）。
      * 選んだことも覚え直す: 見え方だけから選んでいるとみなしたビューは、変えた中身が最後に選んだビューと同じになると、そちらを選んでいることになり、続きの変更が当たらなくなる

@@ -15,7 +15,7 @@ const { savedViews, viewSelected } = storage.settings;
 /** 画面を描いたとき（useSidebarViews と同じく、いまの設定を読んで作る） */
 const render = () => openSidebarViews(openStoredViews(savedViews, readSetting(savedViews), parseSidebarViews), readSidebarView(), readSetting(viewSelected));
 
-/** いまの見え方から 1 か所だけ変えた見え方（どれも互いに違う） */
+/** wide と、そこから 1 か所だけ変えた見え方（どれも互いに違う） */
 const wide = (): SidebarViewState => ({ ...readSidebarView(), layout: "stack", projectCompact: false, chatCompact: false });
 const compact = (): SidebarViewState => ({ ...wide(), chatCompact: true });
 const tight = (): SidebarViewState => ({ ...wide(), projectCompact: true });
@@ -68,4 +68,14 @@ test("⚙ で変えた見え方がどのビューにも合わなければ、上�
   render().overwrite(a.id);
   assert.equal(render().active?.id, "a");
   assert.deepEqual(render().views[0]?.state, tight());
+});
+
+test("ほかのビューを上書きしたら、⚙ で続けて変えても、次の上書きの先はそのビュー（前に選んだビューに戻らない）", () => {
+  const { b } = start();
+  render().set({ projectCompact: true });
+  render().overwrite(b.id);
+  assert.equal(render().active?.id, "b");
+  render().set({ chatCompact: true });
+  assert.deepEqual([render().active, render().selected?.id], [undefined, "b"]);
+  assert.deepEqual(render().views[0]?.state, wide());
 });
