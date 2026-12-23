@@ -4,7 +4,7 @@
 
 ## 地図
 
-- `@shared/tasks/`: `names`・`flow`・`steps`・`reviews`・`findings`・`githubLinks`・`search`・`prompts`・`promptRules`・`relocate`・`importing`・`branches`・`workplace`・`lock`・`stall`・`requests`（状態 `@shared/chat/chatTask`）
+- `@shared/tasks/`: `names`・`flow`・`steps`・`reviews`・`findings`・`findingHome`・`githubLinks`・`search`・`prompts`・`promptRules`・`relocate`・`importing`・`branches`・`workplace`・`lock`・`stall`・`requests`（状態 `@shared/chat/chatTask`）
 - `core/service.ts`・`summaries.ts`: 芯（店・`sync`・控え・通知・`serial`。一覧・1 件は `serviceViews.ts`）
 - `core/structure.ts`・`candidateFolders.ts`: フォルダ作成・改名・削除・候補追従
 - `core/edits.ts`・`stateEdits.ts`（部品 `stateMoves.ts`・頼むボタン `startMoves.ts`）・`githubLinkEdits.ts`・`proposals.ts`・`chats.ts`: 状態・GitHub・確かめ

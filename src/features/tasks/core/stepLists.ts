@@ -32,3 +32,16 @@ export function enterStepList(s: TaskService, t: TaskRow, to: TaskState, e: { fr
 export function currentListFor(s: TaskService, t: TaskRow, now: string): TaskStepList {
   return currentStepList(s.steps.lists.list(t.id)) ?? s.steps.lists.create(t.id, "impl", null, now);
 }
+
+/**
+ * 実装のリストを指定して足す先（最後に使った実装のリスト。なければ作る）。ほかのリストがあるのに作るときは、使い始めた時刻をどのリストより前にする
+ * （いまのリストは最後に使い始めたもので決まるので、人が「実装」の欄に 1 行足しただけで、作業中の修正のリストから替わらないように。
+ * タスクを作った時刻は、控えから戻したタスクではリストより新しいので使えない）
+ */
+export function implListFor(s: TaskService, t: TaskRow, now: string): TaskStepList {
+  const lists = s.steps.lists.list(t.id);
+  const impl = currentStepList(lists.filter((l) => l.kind === "impl"));
+  if (impl) return impl;
+  const oldest = Math.min(...lists.map((l) => Date.parse(l.used_at)));
+  return s.steps.lists.create(t.id, "impl", null, now, lists.length > 0 ? new Date(oldest - 1).toISOString() : now);
+}

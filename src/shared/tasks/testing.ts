@@ -143,6 +143,7 @@ export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}):
     reviews: [],
     viewpoints: [],
     findings: [],
+    fix_target_ids: [],
     github_links: [],
     refs: [],
     chats: [],

@@ -38,6 +38,11 @@ export function createFixRecordStore(db: DatabaseSync) {
   const current = (taskId: number, side: ReviewSide): FixRecordFacts | undefined =>
     currentFixRecordOf(records.list("task_id = ? AND side = ?", [taskId, side]), side, completedAtOf(taskId, side));
   const targetsOf = (recordId: number): Set<number> => new Set((selectTargetsOf.all(recordId) as { finding_id: number }[]).map((r) => r.finding_id));
+  /** 件数の要約で数える対象（状態の大グループの側の、いまの修正の記録。なければ null） */
+  const countedTargetsOf = (taskId: number, state: TaskState): Set<number> | null => {
+    const record = current(taskId, countSideOf(state));
+    return record ? targetsOf(record.id) : null;
+  };
 
   return {
     /** その側のいまの修正の記録（なければ undefined） */
@@ -56,10 +61,10 @@ export function createFixRecordStore(db: DatabaseSync) {
       }
     },
     /** 件数の要約（状態の大グループの側の、いまの修正の記録で数える） */
-    countsOf(taskId: number, state: TaskState): FindingCounts {
-      const record = current(taskId, countSideOf(state));
-      return findingCountsOf(state, (selectFactsOf.all(taskId) as FactRow[]).map(factOf), record ? targetsOf(record.id) : null);
-    },
+    countsOf: (taskId: number, state: TaskState): FindingCounts =>
+      findingCountsOf(state, (selectFactsOf.all(taskId) as FactRow[]).map(factOf), countedTargetsOf(taskId, state)),
+    /** 件数の要約で数える対象の指摘の ID（記録がなければ空） */
+    targetIdsOf: (taskId: number, state: TaskState): number[] => [...(countedTargetsOf(taskId, state) ?? [])],
     /** プロジェクトのタスクごとの件数の要約（指摘のないタスクは入らない。states はタスクの ID ごとの状態） */
     countsIn(projectId: number, states: ReadonlyMap<number, TaskState>): Map<number, FindingCounts> {
       const facts = new Map<number, ReturnType<typeof factOf>[]>();

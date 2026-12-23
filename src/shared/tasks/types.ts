@@ -331,6 +331,8 @@ export interface TaskDetail {
   viewpoints: TaskReviewViewpoint[];
   /** レビュー指摘（ID の順。各指摘に報告・修正・見送り・再指摘の経緯を持つ） */
   findings: TaskReviewFinding[];
+  /** いまの修正の記録の対象の指摘の ID（記録がなければ空。欄ごとの修正の進み（findingHome.ts の sideCountsOf）に使う） */
+  fix_target_ids: number[];
   /** 紐づけた GitHub の PR・Issue */
   github_links: TaskGitHubLink[];
   refs: TaskRefView[];
@@ -378,13 +380,15 @@ export interface TaskPatch {
 /**
  * ステップを足す。足すリストは after のステップのリスト（list_id も渡すなら同じリスト）、なければ list_id、どちらもなければいまのリスト（リストがなければ「実装 1」を作る）。
  * 場所は after の後ろ（null ならリストの先頭）。省けば、そのリストの完了条件の行の上（印の行がなければいちばん下）。
- * goal なら完了条件の行として、いちばん下に足す（前の行の印は外れる）
+ * goal なら完了条件の行として、いちばん下に足す（前の行の印は外れる）。list_kind は after・list_id の代わりで、最後に使った実装のリストに足す
+ * （なければ作る。いまのリストが修正のリストでも替えない）
  */
 export interface NewStepBody {
   text: string;
   after?: number | null;
   list_id?: number;
   goal?: boolean;
+  list_kind?: "impl";
 }
 
 /** ステップを変える（goal はその行へ完了条件の印を付け替える。並びは変えない） */

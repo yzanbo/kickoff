@@ -143,9 +143,13 @@ export interface FindingCounts {
 export const EMPTY_FINDING_COUNTS: FindingCounts = { open: 0, total: 0, scopeOpen: 0, fixTotal: 0, fixDone: 0 };
 
 /**
- * 件数の要約（targets = いまの修正の記録の対象の指摘の ID。記録がなければ null）。対象のうち ☑ が外れた未対応は数えない
+ * 修正の進みに数える指摘か（targets = いまの修正の記録の対象の指摘の ID）。対象のうち ☑ が外れた未対応は数えない
  * （直し終える前に人や AI が ☑ を外したものは除く。直し終えたものは ☑ が自動で外れても数える。進みが止まったままにならないように）
  */
+export const countsInFix = (f: Pick<TaskReviewFinding, "id" | "status" | "selected_for_fix">, targets: ReadonlySet<number> | null): boolean =>
+  targets !== null && targets.has(f.id) && (f.status !== "open" || f.selected_for_fix);
+
+/** 件数の要約（targets = いまの修正の記録の対象の指摘の ID。記録がなければ null）。欄ごとの数は findingHome.ts の sideCountsOf */
 export function findingCountsOf(
   state: TaskState,
   findings: readonly Pick<TaskReviewFinding, "id" | "side" | "status" | "selected_for_fix">[],
@@ -157,7 +161,7 @@ export function findingCountsOf(
     const done = f.status !== "open";
     if (!done) counts.open++;
     if (!done && inFixScope(scope, f)) counts.scopeOpen++;
-    if (targets?.has(f.id) && (done || f.selected_for_fix)) {
+    if (countsInFix(f, targets)) {
       counts.fixTotal++;
       if (done) counts.fixDone++;
     }
