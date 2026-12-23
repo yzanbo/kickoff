@@ -38,7 +38,7 @@
 | LST-024 | チャットを別のプロジェクトへ移す（アーカイブしたプロジェクトへは移せない） | chat | T:routes.workplaceProject,dropPlan,chatActions,E:sidebar-drop-marks,M |
 | LST-025 | アーカイブ・戻す・削除（確かめる・省ける。固定も外れ、固定を含むときは必ず確かめる） | chat | T:chatActions,routes.chatUpdate,routes.trashChats,M |
 | LST-026 | 右・下に分けて開く | chatList | E:pane-split,M |
-| LST-027 | いくつも選んでまとめて操作する（やめた・1 件もできなかったら、選んだまま残る） | chatList | T:rowOrderModel,boardModel,E:selection-bar,sidebar-range,sidebar-row-order,sidebar-twice-range,sidebar-range-redraw,board-range,board-card-order |
+| LST-027 | いくつも選んでまとめて操作する（やめた・1 件もできなかったら、選んだまま残る） | chatList | T:rowOrderModel,board/ui/boardModel,E:selection-bar,sidebar-range,sidebar-row-order,sidebar-twice-range,sidebar-range-redraw,board-range,board-card-order |
 
 ## 状態と未読・下書き
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -57,7 +57,7 @@
 | LST-036 | ボード・リスト・フィードを切り替える | board | E:board-view |
 | LST-037 | 列の分け方（状態・グループ）を選ぶ | board | M |
 | LST-038 | レーンに分ける | board | E:board-drop-one-of-two,M |
-| LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:boardModel,projectDropPlan,E:project-reorder-pins,M |
+| LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:board/ui/boardModel,projectDropPlan,E:project-reorder-pins,M |
 | LST-039 | カードに出す項目を選ぶ | board | M |
 | LST-040 | 並び順を選ぶ | board | T:chatSort,urgency,M |
 | LST-041 | 見え方をビューに保存する | board | T:savedViews,namedViews,useNamedViews,M |
