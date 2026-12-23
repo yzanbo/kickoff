@@ -18,20 +18,23 @@ const button = (kind: TaskPromptKind, moveTo: TaskState | null, title: string, l
 const keepOn = (kind: TaskPromptKind, title: string): StartButton => button(kind, null, title, "続ける");
 
 // 名前が同じボタンは、どの状態に出ても同じ動きにする（同じ頼み方・同じ移す先）
+const ASK_DESIGN = button("design", "design_writing", "設計を頼む");
 const EXECUTE = button("execute", "impl_step_writing", "タスクを実行する");
 const ASK_REVIEW = button("review", "impl_reviewing", "実装後レビューを頼む");
 
 /**
- * 見出しの横に並ぶボタン（状態ごと。仕様レビュー修正済みは 2 つ）。ステップ作成の状態には出さない（AI がステップを書いて、自分で次へ進むため）。
- * 確認の状態は直すボタン（FIX_BUTTONS）だけ、完了確認・完了・取消には出さない（完了確認のボタンは片付けの知らせにある）
+ * 見出しの横に並ぶボタン（状態ごと。仕様レビュー修正済みは 3 つ）。ステップ作成の状態には出さない（AI がステップを書いて、自分で次へ進むため）。
+ * レビュー確認の状態は直すボタン（FIX_BUTTONS）だけ、完了確認・完了・取消には出さない（完了確認のボタンは片付けの知らせにある）
  */
 const HEAD_BUTTONS: Record<TaskState, readonly StartButton[]> = {
   spec_writing: [button("spec_review", "spec_reviewing", "仕様レビューを始める")],
   spec_reviewing: [keepOn("spec_review", "仕様レビューを続ける")],
   spec_review_checking: [],
   spec_review_fixing: [keepOn("spec_fix", "仕様の修正を続ける")],
-  spec_review_fixed: [button("spec_review", "spec_reviewing", "仕様を再レビューする", "再レビュー"), EXECUTE],
-  impl_waiting: [EXECUTE],
+  spec_review_fixed: [button("spec_review", "spec_reviewing", "仕様を再レビューする", "再レビュー"), ASK_DESIGN, EXECUTE],
+  design_writing: [keepOn("design", "設計を続ける")],
+  design_checking: [EXECUTE],
+  impl_waiting: [ASK_DESIGN, EXECUTE],
   impl_step_writing: [],
   implementing: [keepOn("continue", "実装を続ける")],
   impl_review_waiting: [ASK_REVIEW],
@@ -52,6 +55,8 @@ const FIX_BUTTONS: Record<TaskState, StartButton | null> = {
   spec_review_checking: button("spec_fix", "spec_review_fixing", "仕様の修正を始める"),
   spec_review_fixing: null,
   spec_review_fixed: null,
+  design_writing: null,
+  design_checking: null,
   impl_waiting: null,
   impl_step_writing: null,
   implementing: null,
@@ -126,12 +131,12 @@ export function promptKindUsageText(kind: TaskPromptKind): string {
 /** その頼み方が、その状態の直すボタンか（直すボタンは ☑ が 0 件なら断り、移してからチャットを始める） */
 export const isFixButton = (state: TaskState, kind: TaskPromptKind): boolean => fixButtonOf(state)?.kind === kind;
 
-/** 仕様側の頼み方（.md だけを読み書きするので、作業場所を選ばず、新しいチャットは本体で始める。頼む先に子・孫のチャットも並べない） */
-export const isSpecPromptKind = (kind: TaskPromptKind): boolean => kind === "spec_review" || kind === "spec_fix";
+/** 文書だけを読み書きする頼み方（仕様側と設計。仕様書と設計書しか書かないので、作業場所を選ばず、新しいチャットは本体で始める。頼む先に子・孫のチャットも並べない） */
+export const isDocsPromptKind = (kind: TaskPromptKind): boolean => kind === "spec_review" || kind === "spec_fix" || kind === "design";
 
 /**
  * 頼んだチャットの作業場所を、実装の作業場所として記録する頼み方（実行する・実装後レビュー指摘を直すと、実装中・実装後レビュー修正中の［続ける］）。
- * 仕様側は .md だけを読み書きし、実装後レビューは実装した作業場所のチャットで頼むので書き換えない
+ * 仕様側と設計は文書だけを読み書きし、実装後レビューは実装した作業場所のチャットで頼むので書き換えない
  */
 export const recordsImplWorkplace = (kind: TaskPromptKind): boolean => kind === "execute" || kind === "review_fix" || kind === "continue";
 

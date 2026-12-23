@@ -1,7 +1,7 @@
 // 1 件の画面の「ファイル」の木（タスクのフォルダの中身。ノートの一覧から作り、並びはファイルの木と同じ = フォルダが先・名前の順）
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { NoteEntry } from "@shared/notes/types";
-import { reviewFilesOf, taskFolderPath } from "@shared/tasks/names";
+import { designFileOf, reviewFilesOf, specFileOf, taskFolderPath } from "@shared/tasks/names";
 import { REVIEW_SIDES, type ReviewSide } from "@shared/tasks/reviews";
 import { buildTree, type TreeNode } from "@/foundation/ui/kit/list/treeModel";
 
@@ -46,4 +46,10 @@ export function taskReviewFile(entries: readonly NoteEntry[], folder: string, si
 export function taskReviewFiles(entries: readonly NoteEntry[], folder: string): string[] {
   const names = topFileNames(entries, folder);
   return REVIEW_SIDES.flatMap((side) => reviewFilesOf(names, side));
+}
+
+/** タスクのフォルダの直下の設計書と仕様書の名前（設計確認の画面の行。なければ null） */
+export function taskDesignFiles(entries: readonly NoteEntry[], folder: string, taskName: string): { design: string | null; spec: string | null } {
+  const names = topFileNames(entries, folder);
+  return { design: designFileOf(names), spec: specFileOf(names, taskName) };
 }

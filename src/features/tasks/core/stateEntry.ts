@@ -53,6 +53,8 @@ const ON_ENTER: Record<TaskState, OnEnter | null> = {
   spec_writing: null,
   spec_reviewing: null,
   spec_review_fixed: null,
+  design_writing: null,
+  design_checking: null,
   impl_waiting: null,
   impl_review_waiting: null,
   impl_reviewing: null,

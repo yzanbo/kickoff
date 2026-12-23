@@ -2,7 +2,7 @@
 // チャットの取り決めは上の機能の取り決めを読めないため。@shared/tasks もここから読む）
 
 /**
- * タスクの状態（流れの順。大グループ TASK_PHASES の順に、仕様 5 つ・実装 3 つ・レビュー 6 つ・完了確認・完了・取消）。
+ * タスクの状態（流れの順。大グループ TASK_PHASES の順に、仕様 5 つ・設計 2 つ・実装 3 つ・レビュー 6 つ・完了確認・完了・取消）。
  * どの状態からどの状態へも移せる（決まりは @shared/tasks/flow）。タスクの一覧の状態のまとまり・ボードの列・タスク別の見出しもこの順に並べる
  */
 export const TASK_STATES = [
@@ -11,6 +11,8 @@ export const TASK_STATES = [
   "spec_review_checking",
   "spec_review_fixing",
   "spec_review_fixed",
+  "design_writing",
+  "design_checking",
   "impl_waiting",
   "impl_step_writing",
   "implementing",
@@ -25,13 +27,15 @@ export const TASK_STATES = [
   "cancelled",
 ] as const;
 export type TaskState = (typeof TASK_STATES)[number];
-/** 状態の名前（「レビュー確認」は人が指摘を読んで直すものを選ぶ状態、「完了確認」は人が結果を確かめて完了にする状態。コードの checking は、ステップの「確定」と分けるため） */
+/** 状態の名前（「レビュー確認」は人が指摘を読んで直すものを選ぶ状態、「設計確認」は人が設計書を読んで実行するかを決める状態、「完了確認」は人が結果を確かめて完了にする状態。コードの checking は、ステップの「確定」と分けるため） */
 export const TASK_STATE_LABELS: Record<TaskState, string> = {
   spec_writing: "仕様作成",
   spec_reviewing: "仕様レビュー中",
   spec_review_checking: "仕様レビュー確認",
   spec_review_fixing: "仕様レビュー修正中",
   spec_review_fixed: "仕様レビュー修正済み",
+  design_writing: "設計中",
+  design_checking: "設計確認",
   impl_waiting: "実装待ち",
   impl_step_writing: "実装ステップ作成",
   implementing: "実装中",
@@ -62,16 +66,18 @@ export const shortTaskStateLabel = (label: string): string => (label.length > ST
  * 状態の大グループ（タスクの一覧の見出し・ボードの列・状態のメニューの小見出しと、直す指摘の範囲の分け方）。
  * コードの名前を phase にするのは、チャットの「グループ」（group）とぶつからないため
  */
-export const TASK_PHASES = ["spec", "impl", "review", "done_checking", "done", "cancelled"] as const;
+export const TASK_PHASES = ["spec", "design", "impl", "review", "done_checking", "done", "cancelled"] as const;
 export type TaskPhase = (typeof TASK_PHASES)[number];
 /** 大グループの名前（「レビュー」は実装後レビューの大グループ。中の状態の名前で実装のレビューだと分かる） */
-export const TASK_PHASE_LABELS: Record<TaskPhase, string> = { spec: "仕様", impl: "実装", review: "レビュー", done_checking: "完了確認", done: "完了", cancelled: "取消" };
+export const TASK_PHASE_LABELS: Record<TaskPhase, string> = { spec: "仕様", design: "設計", impl: "実装", review: "レビュー", done_checking: "完了確認", done: "完了", cancelled: "取消" };
 const STATE_PHASES: Record<TaskState, TaskPhase> = {
   spec_writing: "spec",
   spec_reviewing: "spec",
   spec_review_checking: "spec",
   spec_review_fixing: "spec",
   spec_review_fixed: "spec",
+  design_writing: "design",
+  design_checking: "design",
   impl_waiting: "impl",
   impl_step_writing: "impl",
   implementing: "impl",
@@ -104,6 +110,8 @@ const STATE_TURNS: Record<TaskState, TaskTurn> = {
   spec_review_checking: "human",
   spec_review_fixing: "ai",
   spec_review_fixed: "human",
+  design_writing: "ai",
+  design_checking: "human",
   impl_waiting: "human",
   impl_step_writing: "ai",
   implementing: "ai",

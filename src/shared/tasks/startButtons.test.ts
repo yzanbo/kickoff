@@ -7,7 +7,7 @@ import {
   canStopAfterSteps,
   fixButtonOf,
   isFixButton,
-  isSpecPromptKind,
+  isDocsPromptKind,
   promptKindUsageText,
   recordsImplWorkplace,
   startButtonOf,
@@ -25,15 +25,17 @@ const allOf = (s: TaskState): StartButton[] => {
 
 const row = (b: { label: string; kind: string; moveTo: string | null }) => `${b.label}:${b.kind}→${b.moveTo ?? "移さない"}`;
 
-test("状態ごとの見出しのボタン: 名前・送る文の頼み方・押したときに移す先（仕様レビュー修正済みは 2 つ。ステップ作成・確認・完了・取消には出さない）", () => {
+test("状態ごとの見出しのボタン: 名前・送る文の頼み方・押したときに移す先（仕様レビュー修正済みは 3 つ・実装待ちは 2 つ。ステップ作成・確認・完了・取消には出さない）", () => {
   const table = Object.fromEntries(TASK_STATES.map((s) => [s, startButtonsOf(s).map(row)]));
   assert.deepEqual(table, {
     spec_writing: ["仕様レビュー開始:spec_review→spec_reviewing"],
     spec_reviewing: ["続ける:spec_review→移さない"],
     spec_review_checking: [],
     spec_review_fixing: ["続ける:spec_fix→移さない"],
-    spec_review_fixed: ["再レビュー:spec_review→spec_reviewing", "実行する:execute→impl_step_writing"],
-    impl_waiting: ["実行する:execute→impl_step_writing"],
+    spec_review_fixed: ["再レビュー:spec_review→spec_reviewing", "設計を頼む:design→design_writing", "実行する:execute→impl_step_writing"],
+    design_writing: ["続ける:design→移さない"],
+    design_checking: ["実行する:execute→impl_step_writing"],
+    impl_waiting: ["設計を頼む:design→design_writing", "実行する:execute→impl_step_writing"],
     impl_step_writing: [],
     implementing: ["続ける:continue→移さない"],
     impl_review_waiting: ["実装後レビューを頼む:review→impl_reviewing"],
@@ -75,6 +77,7 @@ test("押したボタンは状態と頼み方で 1 つに決まる（同じ状�
   assert.equal(startButtonOf("spec_review_fixed", "execute")?.moveTo, "impl_step_writing");
   assert.equal(startButtonOf("impl_review_checking", "review_fix")?.moveTo, "impl_review_fix_step_writing");
   assert.equal(startButtonOf("impl_review_fixing", "review_fix"), null);
+  assert.equal(startButtonOf("design_checking", "design"), null);
   assert.equal(startButtonOf("impl_waiting", "review"), null);
   assert.equal(startButtonOf("done", "continue"), null);
 });
@@ -87,7 +90,11 @@ test("ポップオーバーの見出しはボタンごと", () => {
     "spec_review_checking:仕様の修正を始める",
     "spec_review_fixing:仕様の修正を続ける",
     "spec_review_fixed:仕様を再レビューする",
+    "spec_review_fixed:設計を頼む",
     "spec_review_fixed:タスクを実行する",
+    "design_writing:設計を続ける",
+    "design_checking:タスクを実行する",
+    "impl_waiting:設計を頼む",
     "impl_waiting:タスクを実行する",
     "implementing:実装を続ける",
     "impl_review_waiting:実装後レビューを頼む",
@@ -100,13 +107,13 @@ test("ポップオーバーの見出しはボタンごと", () => {
 
 test("「ステップを書いたら止まる」は、移す先がステップ作成のボタンだけ。オンなら頼む文の最後に止まる文を 1 つ足す", () => {
   const stops = TASK_STATES.flatMap((s) => allOf(s).flatMap((b) => (canStopAfterSteps(b) ? [`${s}:${b.label}`] : [])));
-  assert.deepEqual(stops, ["spec_review_fixed:実行する", "impl_waiting:実行する", "impl_review_checking:実装後レビュー指摘を直す"]);
+  assert.deepEqual(stops, ["spec_review_fixed:実行する", "design_checking:実行する", "impl_waiting:実行する", "impl_review_checking:実装後レビュー指摘を直す"]);
   assert.equal(withStepStop("実行してください。\n", true), `実行してください。\n\n${STEP_STOP_TEXT}`);
   assert.equal(withStepStop("実行してください。\n", false), "実行してください。\n");
 });
 
-test("仕様側の頼み方と、頼んだチャットの作業場所を実装の作業場所に記録する頼み方", () => {
-  assert.deepEqual(TASK_PROMPT_KINDS.filter(isSpecPromptKind), ["spec_review", "spec_fix"]);
+test("文書だけを読み書きする頼み方（仕様側と設計）と、頼んだチャットの作業場所を実装の作業場所に記録する頼み方", () => {
+  assert.deepEqual(TASK_PROMPT_KINDS.filter(isDocsPromptKind), ["spec_review", "spec_fix", "design"]);
   assert.deepEqual(TASK_PROMPT_KINDS.filter(recordsImplWorkplace), ["execute", "continue", "review_fix"]);
 });
 
@@ -116,7 +123,8 @@ test("頼み方を送るボタンの説明: どの状態のどのボタンで送
     [
       "仕様作成のタスクの［仕様レビュー開始］・仕様レビュー修正済みのタスクの［再レビュー］と、仕様レビュー中のタスクの［続ける］で送る文です（押すとタスクは仕様レビュー中に移ります）。",
       "仕様レビュー確認で ☑ を付けた指摘の［仕様修正開始］と、仕様レビュー修正中のタスクの［続ける］で送る文です（押すとタスクは仕様レビュー修正中に移ります）。",
-      "仕様レビュー修正済み・実装待ちのタスクの［実行する］で送る文です（押すとタスクは実装ステップ作成に移ります）。",
+      "仕様レビュー修正済み・実装待ちのタスクの［設計を頼む］と、設計中のタスクの［続ける］で送る文です（押すとタスクは設計中に移ります）。",
+      "仕様レビュー修正済み・設計確認・実装待ちのタスクの［実行する］で送る文です（押すとタスクは実装ステップ作成に移ります）。",
       "実装中・実装後レビュー修正中のタスクの［続ける］で送る文です。",
       "実装後レビュー待ち・実装後レビュー修正済みのタスクの［実装後レビューを頼む］と、実装後レビュー中のタスクの［続ける］で送る文です（押すとタスクは実装後レビュー中に移ります）。",
       "実装後レビュー確認で ☑ を付けた指摘の［実装後レビュー指摘を直す］で送る文です（押すとタスクは実装後レビュー修正ステップ作成に移ります）。",

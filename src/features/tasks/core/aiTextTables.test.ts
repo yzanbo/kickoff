@@ -5,6 +5,7 @@ import { test } from "vitest";
 import { z } from "zod";
 import { TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef } from "@shared/tasks/flow";
+import { DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN } from "@shared/tasks/promptRules";
 import { fixButtonOf, startButtonsOf } from "@shared/tasks/startButtons";
 import { makeTaskSummary, stateTextMismatches } from "@shared/tasks/testing";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -46,6 +47,23 @@ test("状態ごとの案内と移したあとの案内: 状態の名前と id �
   }
 });
 
+test("決まりの文（promptRules.ts）は、チャットで頼まれたときにも届くよう、その作業の状態の案内と移したあとの案内の両方だけに入る", () => {
+  const rules: [string, TaskState[]][] = [
+    [IMPL_REVIEW_FOCUS, ["impl_reviewing"]],
+    [FOLLOW_DESIGN, ["impl_step_writing", "implementing", "impl_review_fix_step_writing", "impl_review_fixing"]],
+    [DESIGN_FINISHED_CHECK, ["impl_step_writing"]],
+    [REVIEW_WITH_DESIGN, ["spec_reviewing"]],
+    [FIX_WITH_DESIGN, ["spec_review_fixing"]],
+    [DESIGN_RULES, ["design_writing"]],
+  ];
+  for (const [rule, states] of rules) {
+    assert.deepEqual(TASK_STATES.filter((state) => hintsOf(state)[0]!.includes(rule)), states, rule);
+    assert.deepEqual(TASK_STATES.filter((state) => afterMoveHint(state).includes(rule)), states, rule);
+  }
+  // 仕様を「フォルダの .md」とは呼ばない（仕様書が HTML のタスクがあるため）
+  for (const state of TASK_STATES) for (const text of [...hintsOf(state), afterMoveHint(state)]) assert.doesNotMatch(text, / \.md/, state);
+});
+
 test("ツールの使い方と説明: 状態の名前と id・「A → B」が表と合い、次へ移す組を全部並べる", () => {
   const deps = new Proxy({ store: { projects: { get: () => undefined } } } as Record<string, unknown>, { get: (target, key) => (typeof key === "string" && key in target ? target[key] : unused(String(key))) });
   const group = taskToolGroup(deps as unknown as TaskToolDeps);
@@ -59,6 +77,12 @@ test("ツールの使い方と説明: 状態の名前と id・「A → B」が�
     const next = nextStateOf(state);
     if (next !== null) assert.ok(all.includes(`${TASK_STATE_LABELS[state]} → ${TASK_STATE_LABELS[next]}`), `${state} の次へ移す組がない`);
   }
+  // 設計は、設計のない状態からでもチャットで頼める（仕様・設計・実装待ちの案内にも、移す先を書く）
+  const design = taskStateRef("design_writing");
+  assert.match(all, /「設計して」「設計を直して」「設計を戻して」は、どの状態からでも設計中/);
+  // 短い「直して」「戻して」は、大グループが設計なら設計中へ
+  assert.match(all, /「直して」は大グループが仕様なら仕様レビュー修正中・設計なら設計中・ほかは実装後レビュー修正ステップ作成、「戻して」は大グループが設計なら設計中/);
+  for (const state of ["spec_writing", "spec_review_checking", "spec_review_fixed", "design_checking", "impl_waiting"] as const) assert.ok(hintsOf(state).every((text) => text.includes(design)), state);
   // edit_task の state の説明は、全部の状態の id と名前
   const edit = tools.find((t) => t.name === "edit_task");
   const state = edit?.input.state;

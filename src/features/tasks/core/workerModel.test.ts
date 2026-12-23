@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isAiTurnState, TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_EDIT_KINDS } from "@shared/tasks/tools";
-import { editWriteOf, isWorkWrite, requestAfter, workerOnMove, workerOnWorkWrite, type AiTaskWrite, type WorkerChange } from "./workerModel";
+import { claimsByMove, editWriteOf, isWorkWrite, requestAfter, workerOnMove, workerOnWorkWrite, type AiTaskWrite, type WorkerChange } from "./workerModel";
 
 const set = (chatId: number): WorkerChange => ({ kind: "set", chatId });
 const KEEP: WorkerChange = { kind: "keep" };
@@ -61,12 +61,10 @@ test("作業の書き込み: 青の状態ごとに、その作業に当たる書
   );
 });
 
-test("作業の書き込みがある状態は、AI の番（青）の状態とちょうど同じ（青の状態を足したら、作業の組も書く）", () => {
+test("AI の番（青）の状態は、作業の書き込みがあるか、同じ状態の指定で作業を頼まれたチャットを決めるか（claimsByMove。設計中）のどちらか片方。ほかの状態はどちらでもない", () => {
   const writes: AiTaskWrite[] = [...TASK_EDIT_KINDS, "check_step", "check_viewpoint", "fix_finding", "reopen_finding"];
-  assert.deepEqual(
-    TASK_STATES.filter((s) => writes.some((w) => isWorkWrite(s, w))),
-    TASK_STATES.filter((s) => isAiTurnState(s)),
-  );
+  for (const s of TASK_STATES) assert.equal(Number(writes.some((w) => isWorkWrite(s, w))) + Number(claimsByMove(s)), isAiTurnState(s) ? 1 : 0, s);
+  assert.deepEqual(TASK_STATES.filter(claimsByMove), ["design_writing"]);
 });
 
 test("指摘の更新は、修正済みにする・未対応に戻す（再指摘）を分け、ほかの行き先は update_finding のまま（作業の書き込みにしない）", () => {

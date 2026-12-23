@@ -49,13 +49,15 @@ test("fixEntryCheckOf: 範囲の ☑ があればそのまま、0 件なら範�
   assert.deepEqual(fixEntryCheckOf("spec_review_fixing", [impl, { ...spec, status: "wont_fix" }]), { kind: "refuse", reason: NO_FINDINGS_TO_FIX });
 });
 
-test("checkAllViewOf: 範囲の未対応をまとめて付ける（仕様の大グループは名前に仕様レビュー）。全部付いていれば外すボタン、未対応がなければ出さない", () => {
+test("checkAllViewOf: 範囲の未対応をまとめて付ける（仕様と設計の大グループは名前に仕様レビュー）。全部付いていれば外すボタン、未対応がなければ出さない", () => {
   const spec = makeTaskReviewFinding(1, "仕様側", { side: "spec", part: null });
   const impl = makeTaskReviewFinding(2, "実装側");
   assert.deepEqual(checkAllViewOf("spec_review_checking", [spec, impl]), { label: "仕様レビューの未対応をすべてチェック（1）", count: 1, allChecked: false });
   assert.deepEqual(checkAllViewOf("impl_review_checking", [spec, impl]), { label: "未対応をすべてチェック（2）", count: 2, allChecked: false });
   // 仕様の大グループでは、実装側の ☑ が外れていても範囲の外なので見ない
   assert.deepEqual(checkAllViewOf("spec_review_checking", [{ ...spec, selected_for_fix: true }, impl]), { label: "チェックをすべて外す", count: 1, allChecked: true });
+  // 設計も仕様側（設計のあいだに書くのは仕様書と設計書だけ）
+  assert.deepEqual(checkAllViewOf("design_checking", [spec, impl]), checkAllViewOf("spec_review_checking", [spec, impl]));
   assert.equal(checkAllViewOf("impl_review_checking", [{ ...impl, status: "fixed" }]), null);
 });
 

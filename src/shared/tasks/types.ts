@@ -73,7 +73,7 @@ export interface TaskSummary {
   cancel_reason: string | null;
   /**
    * 進みに数えるもの（steps.ts の progressKindOf。レビュー中はその側のまだ終えていないレビューの観点・仕様レビュー修正中は修正の記録の対象の指摘（修正済みか見送り / 全部）・
-   * ほかはいまのリスト）の数。仕様作成・仕様レビュー確認・仕様レビュー修正済み・実装待ちは数えず 0
+   * ほかはいまのリスト）の数。仕様作成・仕様レビュー確認・仕様レビュー修正済み・設計の 2 つ・実装待ちは数えず 0
    */
   steps_total: number;
   steps_checked: number;

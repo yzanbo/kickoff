@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { NoteEntry } from "@shared/notes/types";
-import { taskFileTree, taskReviewFile, taskReviewFiles, type TaskFileNode } from "./fileTreeModel";
+import { taskDesignFiles, taskFileTree, taskReviewFile, taskReviewFiles, type TaskFileNode } from "./fileTreeModel";
 
 const entry = (path: string, dir = false): NoteEntry => ({ path, dir, modified_at: "2026-12-01T00:00:00Z" });
 
@@ -44,4 +44,16 @@ test("レビューのファイル: タスクのフォルダの直下で、その
   assert.deepEqual(taskReviewFiles(entries, "0063_一覧"), ["仕様レビュー.md", "実装後レビュー 3.md", "レビュー 2.md", "レビュー.md"]);
   assert.equal(taskReviewFile(entries, "0065_なし", "impl"), null);
   assert.deepEqual(taskReviewFiles(entries, "0065_なし"), []);
+});
+
+test("設計書と仕様書: タスクのフォルダの直下だけから選ぶ（中のフォルダ・ほかのタスク・フォルダは見ない）", () => {
+  const entries = [
+    entry("タスク/0063_一覧/一覧.md"),
+    entry("タスク/0063_一覧/設計.md", true),
+    entry("タスク/0063_一覧/古い/設計書.md"),
+    entry("タスク/0064_ほか/設計.md"),
+    entry("タスク/0064_ほか/ほか.md"),
+  ];
+  assert.deepEqual(taskDesignFiles(entries, "0063_一覧", "一覧"), { design: null, spec: "一覧.md" });
+  assert.deepEqual(taskDesignFiles(entries, "0064_ほか", "ほか"), { design: "設計.md", spec: "ほか.md" });
 });

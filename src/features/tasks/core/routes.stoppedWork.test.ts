@@ -310,3 +310,20 @@ test("外の AI: ほかのチャットの AI の作業の書き込みで作業�
   await a.send(other, "また続き");
   assert.ok(!provider.lastTurnContext?.includes("止まっているあいだに"));
 });
+
+test("設計中: 作業の書き込みがなくても、ほかのチャットの AI が設計中を指定し直して続きを始めると、前のチャットの自動の再開を取り消す（2 つのチャットが同じ設計書を書かないように）", async () => {
+  const t = setup({ features: ["tasks", "queue"] });
+  const a = taskApi(t);
+  await waiting(t, a);
+  const [worker, other] = [a.chat("設計"), a.chat("ほか")];
+  t.network.online = false;
+  t.provider.networkFailures = 1;
+  await a.startChat({ chat_id: worker, text: "設計して", kind: "design" });
+  await until(() => t.runner.live(worker).reconnect !== null);
+  assert.deepEqual([(await a.detail()).task.state, (await a.detail()).task.worker_chat_id], ["design_writing", worker]);
+
+  const call = await sendWithTools(t, a, other, "続きを設計して");
+  await call("edit_task", { kind: "state", number: 1, state: "design_writing" });
+  assert.equal((await a.detail()).task.worker_chat_id, other);
+  assert.deepEqual([t.runner.stoppedWork(worker), t.runner.live(worker).reconnect], [null, null]);
+});

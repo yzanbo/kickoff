@@ -196,7 +196,7 @@ export function createChatRunner(deps: RunnerDeps) {
     retryTurnEnds: () => turnEnds.retry(),
     /** 終わるときに待つ、行っている途中の予約（settle = まだ始めていないものは行わない） */
     turnEndWork: { count: () => turnEnds.count(), settle: () => turnEnds.stopAndWait() },
-    /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にできない） */
+    /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にも、新しいチャットを始める場所にもできない） */
     reservedFolders: () => turnEnds.reservedFolders(),
     trustOf: (chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck => shell.trustOf(chat),
     continuation: (chatId: number, text: string, afterFinish: boolean) => void shell.dispatch(chatId, { type: "continuation", text, afterFinish }),

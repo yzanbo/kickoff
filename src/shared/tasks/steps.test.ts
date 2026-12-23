@@ -24,7 +24,7 @@ const steps = [
   makeTaskStep(4, "直し 1 の行 b", { list_id: 2, is_goal: true }),
 ];
 
-test("進みに数えるもの: レビュー中は観点・仕様レビュー修正中は直す指摘・ステップを使う状態と人の番の実装後レビュー・完了・取消はいまのリスト。仕様の検討と実装待ちは出さない", () => {
+test("進みに数えるもの: レビュー中は観点・仕様レビュー修正中は直す指摘・ステップを使う状態と人の番の実装後レビュー・完了・取消はいまのリスト。仕様の検討・設計・実装待ちは出さない", () => {
   assert.deepEqual(
     TASK_STATES.map((state) => [state, progressKindOf(state)]),
     [
@@ -33,6 +33,8 @@ test("進みに数えるもの: レビュー中は観点・仕様レビュー修
       ["spec_review_checking", null],
       ["spec_review_fixing", "fix_targets"],
       ["spec_review_fixed", null],
+      ["design_writing", null],
+      ["design_checking", null],
       ["impl_waiting", null],
       ["impl_step_writing", "list"],
       ["implementing", "list"],

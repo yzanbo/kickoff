@@ -54,7 +54,7 @@ test("タスク別 × 状態順・アーカイブ済み: 中の階層のキー�
   assert.deepEqual(list[1].archived?.chats.map((c) => c.id), [4]);
 });
 
-test("タスクの状態: 大グループの 5 列を流れの順に並べ、タスクなしは最後。細かい状態はまとめ、プロジェクトにまたがって分ける", () => {
+test("タスクの状態: 大グループの列を流れの順に並べ、タスクなしは最後。細かい状態はまとめ、プロジェクトにまたがって分ける", () => {
   const reviewChecking = task(90, "impl_review_checking");
   const specFixing = task(91, "spec_review_fixing");
   // 出てきた順（タスクなし → 完了 → 実装 → 仕様 → 取消 → …）でなく、大グループの流れの順に並ぶ
@@ -89,7 +89,7 @@ test("タスクの状態: keepEmpty なら、チャットのない大グルー�
   const keepEmpty = (h: { kind: string }) => h.kind === "taskPhase";
   assert.deepEqual(
     bucketChats([], { pending, by: "taskState", keepEmpty }).map((b) => b.key),
-    ["phase:spec", "phase:impl", "phase:review", "phase:done_checking", "phase:done", "phase:cancelled", "phase:none"],
+    ["phase:spec", "phase:design", "phase:impl", "phase:review", "phase:done_checking", "phase:done", "phase:cancelled", "phase:none"],
   );
   // プロジェクトの中で分けるときは、プロジェクトの下のキー。下書きは入れない
   const inProject = bucketChats([chat(1, implementing)], { pending, by: "taskState", project: 1, drafts: [{ projectId: 1 }] });

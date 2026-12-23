@@ -76,7 +76,7 @@ export { useKnownChat, useKnownChats } from "./store/knownChatHooks";
 export type { ChipsPortal } from "./screen/chipsPortal";
 export { useChatsLinkedTo } from "./store/linkedChats";
 export { useProjectChatsWithNoteChats } from "./store/projectChats";
-export { checkBusyWorkplace } from "./workplace/busyWorkplace";
+export { checkBusyWorkplace, confirmBusyWorkplace } from "./workplace/busyWorkplace";
 export { LineageTrail } from "./parts/LineageTrail";
 export { ChatReadToggleItem, ReadToggleItem } from "./parts/ReadToggleItem";
 export { BulkSeenItem, ProjectBulkSeenItem, markTargetsSeen, useListedSeenPlan } from "./parts/BulkSeenItem";

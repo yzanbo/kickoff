@@ -1,11 +1,11 @@
 // レビューで見ていたものの記録（中断した回を続けるか新しい回にするかを、次に始めるときに比べて決めるため）。
-// 仕様レビューはタスクのフォルダの .md、実装後レビューはそれと作業場所の Git の記録（HEAD と、まだコミットしていない変更）。
+// 仕様レビューはタスクのフォルダの .md と HTML の仕様書、実装後レビューはそれと作業場所の Git の記録（HEAD と、まだコミットしていない変更）。
 // AI がまとめるレビューのファイルと、タスクを変えるたびに書き直す控え（.kickoff-task.json）は除く（☑ を付けただけで新しい回にしないため）。
 // 更新の時刻ではなく中身のハッシュで比べる（同じ中身を書き戻しただけのファイルを、変わったとみなさないため）
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { reviewFileOf, TASK_BACKUP_FILE } from "@shared/tasks/names";
+import { isHtmlSpecFile, reviewFileOf, TASK_BACKUP_FILE } from "@shared/tasks/names";
 import type { ReviewSide } from "@shared/tasks/reviews";
 import { headSha } from "@/foundation/core/workplace/reads";
 import { workplaceStatus, type FileChange } from "@/foundation/core/workplace/status";
@@ -13,15 +13,19 @@ import { workplaceStatus, type FileChange } from "@/foundation/core/workplace/st
 const sha = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex");
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** フォルダの中の .md（「.」で始まる名前とその中、直下のレビューのファイルは除く）の、相対パスと中身のハッシュ（パスの順） */
-async function mdHashes(dir: string): Promise<string[][]> {
+/** レビューで見る文書か（.md と、直下の HTML の仕様書。直下のレビューのファイルは除く） */
+const isReviewedDoc = (name: string, atTop: boolean): boolean =>
+  name.toLowerCase().endsWith(".md") ? !(atTop && reviewFileOf(name) !== null) : atTop && isHtmlSpecFile(name);
+
+/** フォルダの中のレビューで見る文書（「.」で始まる名前とその中は除く）の、相対パスと中身のハッシュ（パスの順） */
+async function docHashes(dir: string): Promise<string[][]> {
   const out: string[][] = [];
   const walk = async (rel: string): Promise<void> => {
     for (const e of await fs.readdir(path.join(dir, rel), { withFileTypes: true })) {
       if (e.name.startsWith(".")) continue;
       const child = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) await walk(child);
-      else if (e.isFile() && e.name.toLowerCase().endsWith(".md") && !(rel === "" && reviewFileOf(e.name) !== null)) out.push([child, sha(await fs.readFile(path.join(dir, child)))]);
+      else if (e.isFile() && isReviewedDoc(e.name, rel === "")) out.push([child, sha(await fs.readFile(path.join(dir, child)))]);
     }
   };
   await walk("");
@@ -64,7 +68,7 @@ async function gitRecord(dir: string): Promise<{ head: string | null; changes: s
  */
 export async function reviewSnapshot(input: { side: ReviewSide; taskDir: string; workDir: string | null }): Promise<string | null> {
   try {
-    const md = await mdHashes(input.taskDir);
+    const md = await docHashes(input.taskDir);
     if (input.side === "spec") return sha(JSON.stringify({ md }));
     if (input.workDir === null) return null;
     const git = await gitRecord(input.workDir);

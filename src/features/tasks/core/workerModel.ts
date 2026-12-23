@@ -96,13 +96,18 @@ const WRITE_WORKS: Record<AiTaskWrite, WorkKind | null> = {
   state: null,
 };
 
-/** 状態ごとの作業の組（AI の番（青）の状態だけ。ほかは null）。状態を足したら、ここに書かないと型の誤りになる */
-const STATE_WORKS: Record<TaskState, WorkKind | null> = {
+/**
+ * 状態ごとの作業の組（AI の番（青）の状態だけ。ほかは null）。"move" は、ファイルを書くだけでタスクの作業の書き込みがない状態で、代わりに
+ * AI がもうその状態のタスクに同じ状態を指定したときに、作業を頼まれたチャットを決める（claimsByMove）。状態を足したら、ここに書かないと型の誤りになる
+ */
+const STATE_WORKS: Record<TaskState, WorkKind | "move" | null> = {
   spec_writing: null,
   spec_reviewing: "review",
   spec_review_checking: null,
   spec_review_fixing: "fix",
   spec_review_fixed: null,
+  design_writing: "move",
+  design_checking: null,
   impl_waiting: null,
   impl_step_writing: "steps",
   implementing: "fix",
@@ -119,3 +124,6 @@ const STATE_WORKS: Record<TaskState, WorkKind | null> = {
 
 /** いまの状態の作業に当たる AI の書き込みか（作業を頼まれたチャットを決める・入れ替える・ロック中に断るもの。ほかの書き込みは、相談の中の書き込みとして何もしない） */
 export const isWorkWrite = (state: TaskState, write: AiTaskWrite): boolean => STATE_WORKS[state] !== null && STATE_WORKS[state] === WRITE_WORKS[write];
+
+/** 作業の書き込みがなく、AI が同じ状態を指定し直したときに、作業を頼まれたチャットを決める状態か（止まったあとの続きを、文でほかのチャットに頼んだときのため） */
+export const claimsByMove = (state: TaskState): boolean => STATE_WORKS[state] === "move";

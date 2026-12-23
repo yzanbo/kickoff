@@ -4,6 +4,7 @@ import { makeChat } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import {
   aiImplWorkplaceOf,
+  implElsewhereOf,
   IMPL_WORK_STATES,
   implWorkplacePatch,
   inferLegacyImplWorkplace,
@@ -163,4 +164,30 @@ test("aiImplWorkplaceOf: ステップ作成を通って作業中へ入れば上�
   assert.equal(aiImplWorkplaceOf({ from: "impl_review_checking", to: "impl_reviewing" }, wtChat, gone), null);
   assert.equal(aiImplWorkplaceOf({ from: "implementing", to: "implementing" }, wtChat, null), null);
   assert.equal(aiImplWorkplaceOf({ from: "impl_step_writing", to: "implementing" }, null, null), null);
+});
+
+test("implElsewhereOf: 実装を始める・続ける状態へ入るとき、記録したワークツリーがチャットの場所と違うときだけ、そのフォルダを返す", () => {
+  const mainChat = { kind: "main", worktree_path: null } as const;
+  const wtChat = { kind: "worktree", worktree_path: "/wt-impl" } as const;
+  const impl = { kind: "worktree", worktree_path: "/wt-impl", branch: null, recorded: true } as const;
+  const start = { from: "impl_waiting", to: "impl_step_writing" } as const;
+  const direct = { from: "impl_review_waiting", to: "implementing" } as const;
+
+  for (const move of [start, direct]) {
+    assert.equal(implElsewhereOf(move, mainChat, impl), "/wt-impl", move.to);
+    assert.equal(implElsewhereOf(move, { kind: "worktree", worktree_path: "/wt-other" }, impl), "/wt-impl", move.to);
+    // もうそこにいる・記録が本体・見つからない・記録なし・推した場所・ほかのプロジェクトのチャット（null）
+    assert.equal(implElsewhereOf(move, wtChat, impl), null, move.to);
+    assert.equal(implElsewhereOf(move, wtChat, { kind: "main", recorded: true }), null, move.to);
+    assert.equal(implElsewhereOf(move, mainChat, { kind: "unavailable", reason: "missing_worktree", worktree_path: "/wt-impl", recorded: true }), null, move.to);
+    assert.equal(implElsewhereOf(move, mainChat, null), null, move.to);
+    assert.equal(implElsewhereOf(move, mainChat, { ...impl, recorded: false }), null, move.to);
+    assert.equal(implElsewhereOf(move, null, impl), null, move.to);
+  }
+  // ステップを書いてから進んだ・直しの状態・実装でない状態・同じ状態
+  assert.equal(implElsewhereOf({ from: "impl_step_writing", to: "implementing" }, mainChat, impl), null);
+  assert.equal(implElsewhereOf({ from: "impl_review_checking", to: "impl_review_fix_step_writing" }, mainChat, impl), null);
+  assert.equal(implElsewhereOf({ from: "impl_review_checking", to: "impl_review_fixing" }, mainChat, impl), null);
+  assert.equal(implElsewhereOf({ from: "implementing", to: "impl_review_waiting" }, mainChat, impl), null);
+  assert.equal(implElsewhereOf({ from: "implementing", to: "implementing" }, mainChat, impl), null);
 });
