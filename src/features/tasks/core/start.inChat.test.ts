@@ -92,7 +92,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
 test("fixInChat: 送るのに失敗したら、実装後レビュー確認・記録・実装の作業場所・控えへ戻す（☑ は付けたまま）", async () => {
   let t: Awaited<ReturnType<typeof setupInChat>> | null = null;
   t = await setupInChat("impl_review_checking", true, async () => {
-    // 送る瞬間は、直しのステップ作成に移り、頼んだチャットの作業場所を実装の作業場所に記録してある
+    // 送る瞬間は、修正ステップ作成に移り、頼んだチャットの作業場所を実装の作業場所に記録してある
     const row = t!.service.require(t!.project, 1);
     assert.deepEqual([row.state, row.impl_workplace_kind, row.impl_worktree_path], ["impl_review_fix_step_writing", "worktree", "/tmp/wt-1"]);
     throw new Conflict("送信に失敗しました");

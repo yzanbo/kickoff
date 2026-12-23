@@ -71,7 +71,7 @@ export function workWriteHint(t: FinishCounts, touched: FinishPart): string {
 }
 
 /**
- * ステップ作成の状態で、書けたら自分で次へ進める文（ステップの確かめを待たずに実装・直しまで進めるため。止まるのは人がはっきり頼んだときだけで、
+ * ステップ作成の状態で、書けたら自分で次へ進める文（ステップの確かめを待たずに実装・修正まで進めるため。止まるのは人がはっきり頼んだときだけで、
  * 続けるときは人がチャットで「進めて」と言う）。ステップ作成でない状態は空
  */
 export function stepWritingNext(state: TaskState): string {
@@ -85,7 +85,7 @@ const FIX_RULE =
 
 /**
  * 確認の状態の 1 行（直す範囲に未対応がなければ「指摘なし」のバッジが出ている。AI は先へ進めず、利用者が進めるのを待つ）。
- * チャットで直すよう頼まれたときは、直すボタンと同じ状態へ移す（実装後レビューは修正ステップ作成を通り、新しい「直し N」と作業場所の記録をボタンとそろえる）
+ * チャットで直すよう頼まれたときは、直すボタンと同じ状態へ移す（実装後レビューは修正ステップ作成を通り、新しい「修正 N」と作業場所の記録をボタンとそろえる）
  */
 function checkingHint(state: TaskState, scopeOpen: number, then: TaskState): string {
   const fixTo = fixButtonOf(state)?.moveTo ?? null;
@@ -123,7 +123,7 @@ export function nextStepHint(
     case "impl_step_writing":
       return `- ${TASK_STATE_LABELS[t.state]}です。${FOLLOW_DESIGN}${DESIGN_FINISHED_CHECK}いまのリスト（実装 N）にステップを書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
     case "impl_review_fix_step_writing":
-      return `- ${TASK_STATE_LABELS[t.state]}です。${FOLLOW_DESIGN}☑ の付いた指摘を直すステップを、いまのリスト（直し N）に書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
+      return `- ${TASK_STATE_LABELS[t.state]}です。${FOLLOW_DESIGN}☑ の付いた指摘を直すステップを、いまのリスト（修正 N）に書き、完了条件の行には印を付けてください（edit_task の add_step に goal: true）。${stepWritingNext(t.state)}`;
     case "spec_review_checking":
       return `${checkingHint(t.state, t.fix_scope_open_count, "impl_waiting")}${ASK_DESIGN}`;
     case "spec_review_fixed":
@@ -143,7 +143,7 @@ export function nextStepHint(
     case "impl_review_checking":
       return checkingHint(t.state, t.fix_scope_open_count, "done_checking");
     case "impl_review_fixing":
-      return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（直し N）のステップに沿って直します（チェックの付いたステップは変えない。コードも仕様書も直してよい）。${FOLLOW_DESIGN}${FIX_RULE}直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
+      return `- ${TASK_STATE_LABELS[t.state]}です。いまのリスト（修正 N）のステップに沿って直します（チェックの付いたステップは変えない。コードも仕様書も直してよい）。${FOLLOW_DESIGN}${FIX_RULE}修正 N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら、edit_task の state で${nextRef(t.state)}にしてください（聞かずに移す）。`;
     case "impl_review_fixed":
       return `- ${TASK_STATE_LABELS[t.state]}です（☑ の付いたレビュー指摘を直し終えたところ。再レビューするか${TASK_STATE_LABELS.done_checking}へ進めるかは利用者が決めます）。再レビューを頼まれたら edit_task の state で${askRef(t.state, "review")}にしてから始めてください。${DONE_BY_USER}`;
     case "done_checking":

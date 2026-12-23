@@ -73,7 +73,7 @@ test("完了確認へは制限しない（未対応の指摘があっても・�
   await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { projectId, number: n, findingId: f2.id }, body: { selected_for_fix: false } });
   assert.deepEqual((await detail(n)).findings.map((f) => f.selected_for_fix), [true, false]);
 
-  // ☑ の付いた指摘 1 だけを直す（チェック済みステップは変わらない）。進みは、いまの「直し 1」のステップで数える（直す指摘の進みは fix_selected_*）
+  // ☑ の付いた指摘 1 だけを直す（チェック済みステップは変わらない）。進みは、いまの「修正 1」のステップで数える（直す指摘の進みは fix_selected_*）
   assert.equal((await patch(n, { state: "impl_review_fixing", via: "start" })).status, 200);
   const fixing = await detail(n);
   assert.equal(fixing.steps.find((s) => s.id === stepId)?.checked_at !== null, true);

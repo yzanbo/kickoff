@@ -80,14 +80,14 @@ const ON_ENTER: Record<TaskState, OnEnter | null> = {
     enterFixing(s, t, "spec_review_fixing", e);
     return {};
   },
-  // ☑ と修正の記録は仕様レビュー修正中と同じ（範囲は両方の側）。そのあと直しのリストを作る（前の「直し N」にチェックがあれば次の番号。
+  // ☑ と修正の記録は仕様レビュー修正中と同じ（範囲は両方の側）。そのあと修正のリストを作る（前の「修正 N」にチェックがあれば次の番号。
   // なければ使い回す。どちらでも直す指摘の数を数えるので、☑ を付けたあとに決める）。［実装後レビュー指摘を直す］で頼んだら、実装の作業場所を記録する
   impl_review_fix_step_writing: (s, t, e) => {
     enterFixing(s, t, "impl_review_fix_step_writing", e);
     enterStepList(s, t, "impl_review_fix_step_writing", e);
     return { patch: implPatch(e) };
   },
-  // ☑ と修正の記録は仕様レビュー修正中と同じ（修正ステップ作成から進んだときは ☑ を変えない）。「直し N」の続き（直接入ったときは、
+  // ☑ と修正の記録は仕様レビュー修正中と同じ（修正ステップ作成から進んだときは ☑ を変えない）。「修正 N」の続き（直接入ったときは、
   // 終えた実装後レビューのあとのもの）で確定し、完了条件の印がなければいちばん下に付け、実装の作業場所を記録する。リストは ☑ を付けたあとに決める
   impl_review_fixing: (s, t, e) => {
     enterFixing(s, t, "impl_review_fixing", e);

@@ -149,14 +149,14 @@ export const isStepsWrittenMove = (from: TaskState, to: TaskState): boolean => w
 /** 作業の済み具合を決める数（要約の数。steps_* は状態で決まる進みで、実装中・実装後レビュー修正中はいまのリストのステップ） */
 export type FinishCounts = Pick<TaskSummary, "state" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done">;
 
-/** 作業の済み具合で見るもの（steps = いまのリスト（実装 N・直し N）のステップ・fixes = ☑ の付いた指摘（修正の記録の対象）） */
+/** 作業の済み具合で見るもの（steps = いまのリスト（実装 N・修正 N）のステップ・fixes = ☑ の付いた指摘（修正の記録の対象）） */
 export type FinishPart = "steps" | "fixes";
 
 const FINISH_PART_NAMES: Record<FinishPart, string> = { steps: "ステップ", fixes: "☑ の付いた指摘" };
 
 /**
  * 状態ごとに、作業が全部済んだかを見るもの（決まりのない状態は null）。実装中は「実装 N」のステップ、仕様レビュー修正中は ☑ の付いた指摘（ステップがないため）、
- * 実装後レビュー修正中は ☑ の付いた指摘と「直し N」のステップの両方（片方だけで決めると、完了条件などの確かめのステップを飛ばすか、
+ * 実装後レビュー修正中は ☑ の付いた指摘と「修正 N」のステップの両方（片方だけで決めると、完了条件などの確かめのステップを飛ばすか、
  * 修正済みにし忘れた指摘を残したまま次へ進むため。並びは文の並びで、「☑ の付いた指摘とステップ」）
  */
 const FINISH_PARTS: Record<TaskState, readonly FinishPart[] | null> = {

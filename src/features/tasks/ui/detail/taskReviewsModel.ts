@@ -172,7 +172,7 @@ export function fixListOf(findings: readonly TaskReviewFinding[], ids: readonly 
 export const fixButtonNoteOf = (kind: TaskPromptKind, count: number): string =>
   kind === "spec_fix"
     ? `☑ の付いた仕様側の ${count} 件の指摘だけを、仕様書（設計書があれば、食い違う所も）を直して修正します（コードは変えません）。`
-    : `☑ の付いた ${count} 件の指摘から直しのステップを書いて、修正します。`;
+    : `☑ の付いた ${count} 件の指摘から修正ステップを書いて、修正します。`;
 
 /** 修正の状態の進み（直す指摘のうち修正済み・見送りの数。修正の記録で数えるので、直し終えて ☑ が外れたものも分母に残る。ほかの状態は null） */
 export const fixProgressLabelOf = (task: Pick<TaskSummary, "state" | "fix_selected_total" | "fix_selected_done">): string | null =>

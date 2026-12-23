@@ -178,9 +178,9 @@ test("fixProgressLabelOf: 修正の状態では直す指摘の進みを出す（
   assert.equal(fixProgressLabelOf({ state: "impl_review_checking", ...progress }), null);
 });
 
-test("fixButtonNoteOf: 直すボタンのポップオーバーの説明（仕様修正開始は仕様書と設計書だけを直す・実装後レビュー指摘を直すは直しのステップを書いてから）", () => {
+test("fixButtonNoteOf: 直すボタンのポップオーバーの説明（仕様修正開始は仕様書と設計書だけを直す・実装後レビュー指摘を直すは修正ステップを書いてから）", () => {
   assert.equal(fixButtonNoteOf("spec_fix", 2), "☑ の付いた仕様側の 2 件の指摘だけを、仕様書（設計書があれば、食い違う所も）を直して修正します（コードは変えません）。");
-  assert.equal(fixButtonNoteOf("review_fix", 3), "☑ の付いた 3 件の指摘から直しのステップを書いて、修正します。");
+  assert.equal(fixButtonNoteOf("review_fix", 3), "☑ の付いた 3 件の指摘から修正ステップを書いて、修正します。");
 });
 
 test("fixWorkplaceStateOf: レビュー時の作業場所が使えるなら既定にし、読み込み中は誤警告を出さず、使えない・不明なときは利用者に選択を促す", () => {

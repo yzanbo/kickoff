@@ -5,7 +5,7 @@ import { editedStepText, moveGoalTo, reorderInList, stepDisplayOf, stepEditorRow
 
 const checked = { checked_at: "2026-12-01T00:00:00Z", checked_by: "ai" as const };
 
-test("リストは作った順に並べ、いまのリスト（最後に使い始めたもの）だけを開く。見出しは名前と進み、直しは指摘の数も", () => {
+test("リストは作った順に並べ、いまのリスト（最後に使い始めたもの）だけを開く。見出しは名前と進み、修正は指摘の数も", () => {
   const view = stepsViewOf(
     makeTaskDetail(1, {
       task: makeTaskSummary(1, { state: "impl_review_fixing" }),
@@ -22,12 +22,12 @@ test("リストは作った順に並べ、いまのリスト（最後に使い�
     view.lists.map((l) => [l.key, l.head, l.current, l.defaultOpen, l.target, l.steps.map((s) => s.id)]),
     [
       ["list-1", "実装 1　2/2", false, false, "list:1", [1, 2]],
-      ["list-2", "直し 1（指摘 3 件）　1/2", true, true, "list:2", [3, 4]],
+      ["list-2", "修正 1（指摘 3 件）　1/2", true, true, "list:2", [3, 4]],
     ],
   );
   // 欄の見出しの進みは、いまのリストの数。見出しには、どのリストの進みかが分かるよう、いまのリストの名前を続ける（直す指摘の数は付けない）
   assert.deepEqual(view.progress, { checked: 1, total: 2 });
-  assert.equal(view.head, "ステップ　直し 1　1/2");
+  assert.equal(view.head, "ステップ　修正 1　1/2");
 });
 
 test("まだリストがなければ、足すと「実装 1」ができる空のリストを開いて出す（レビューの観点はステップの欄に出さない）", () => {

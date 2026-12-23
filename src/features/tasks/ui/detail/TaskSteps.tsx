@@ -132,7 +132,7 @@ function StepList({ projectId, detail, view }: { projectId: number; detail: Task
 }
 
 /**
- * 「ステップ」の欄: リスト（実装 N・直し N）を作った順に並べ、欄・リスト・各行の開閉を独立して保存する。見出しはいまのリストの名前と進み。
+ * 「ステップ」の欄: リスト（実装 N・修正 N）を作った順に並べ、欄・リスト・各行の開閉を独立して保存する。見出しはいまのリストの名前と進み。
  * 実装中は見出しの下に進みのバーを出す（レビューの観点の進みと、修正中の直す指摘の進みはレビュー指摘欄に出す）
  */
 export function TaskSteps({ projectId, detail }: { projectId: number; detail: TaskDetail }) {

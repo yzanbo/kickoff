@@ -19,7 +19,7 @@ export type { TaskState } from "@shared/chat/chatTask";
 /** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
 export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 
-/** ステップ（やる順の区切り。実装 N・直し N のリストの行。完了条件は行に付けた印で決まる。レビューの観点はレビューの中に持つ） */
+/** ステップ（やる順の区切り。実装 N・修正 N のリストの行。完了条件は行に付けた印で決まる。レビューの観点はレビューの中に持つ） */
 export interface TaskStep {
   id: number;
   text: string;
@@ -319,7 +319,7 @@ export interface TaskEvent {
 /** 1 件の画面（GET /api/projects/:projectId/tasks/:number） */
 export interface TaskDetail {
   task: TaskSummary;
-  /** ステップのリスト（実装 N・直し N。作った順。いまのリストは並びの最後とは限らず、最後に使い始めたもの（currentStepList）） */
+  /** ステップのリスト（実装 N・修正 N。作った順。いまのリストは並びの最後とは限らず、最後に使い始めたもの（currentStepList）） */
   step_lists: TaskStepList[];
   steps: TaskStep[];
   /** レビューの記録（両側。始めた順） */

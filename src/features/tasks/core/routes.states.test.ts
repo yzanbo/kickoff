@@ -120,7 +120,7 @@ test("移しても消さない: 中断して戻しても回（中断中）とそ
     assert.equal((await move(n, state, via)).status, 200, state);
     assert.deepEqual(await selected(), [true], state);
   }
-  // 実装後レビュー修正中に入ったときに作って確定した「直し 1」も、「実装 1」の確定の時刻も残る
+  // 実装後レビュー修正中に入ったときに作って確定した「修正 1」も、「実装 1」の確定の時刻も残る
   const lists = (await detail(n)).step_lists;
   assert.deepEqual(
     lists.map((l) => [l.kind, l.number, l.confirmed_at !== null]),

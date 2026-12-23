@@ -79,7 +79,7 @@ export function createFindingStore(db: DatabaseSync, clock: Pick<Clock, "iso">) 
       return findings.list("task_id = ?", [taskId]).map((f) => hydrateFinding(f, refs, byFinding.get(f.id) ?? []));
     },
     getFinding,
-    /** ☑ の付いた指摘の数（どれも未対応。直しのリストの「直す指摘の数」） */
+    /** ☑ の付いた指摘の数（どれも未対応。修正のリストの「直す指摘の数」） */
     checkedCount: (taskId: number): number => (selectCheckedCount.get(taskId) as { n: number }).n,
     addFinding(taskId: number, input: NewFinding): TaskReviewFinding {
       return tx(db, () => {

@@ -7,7 +7,7 @@ const tip = (patch: Parameters<typeof makeTaskSummary>[1]) => progressTipOf(make
 
 test("進みの乗せた文: 数えているもの（リストの名前・レビューの側の観点・直す指摘）と数と、数の意味を言う", () => {
   assert.equal(tip({ state: "implementing", steps_checked: 3, steps_total: 5, steps_list: { kind: "impl", number: 2 } }), "実装 2 のステップ 3/5（チェック済み / 全部）");
-  assert.equal(tip({ state: "impl_review_fixed", steps_checked: 2, steps_total: 2, steps_list: { kind: "fix", number: 1 } }), "直し 1 のステップ 2/2（チェック済み / 全部）");
+  assert.equal(tip({ state: "impl_review_fixed", steps_checked: 2, steps_total: 2, steps_list: { kind: "fix", number: 1 } }), "修正 1 のステップ 2/2（チェック済み / 全部）");
   assert.equal(tip({ state: "spec_reviewing", steps_checked: 1, steps_total: 4 }), "仕様レビューの観点 1/4（確認済み / 全部）");
   assert.equal(tip({ state: "impl_reviewing", steps_checked: 0, steps_total: 3 }), "実装後レビューの観点 0/3（確認済み / 全部）");
   assert.equal(tip({ state: "spec_review_fixing", steps_checked: 1, steps_total: 3 }), "直す指摘 1/3（修正済みか見送り / 全部）");

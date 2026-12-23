@@ -1,4 +1,4 @@
-// 1 件の画面のステップの欄の計算: リスト（実装 N・直し N）を作った順に並べ、いまのリストを示す・見出しの進み・各行のタイトルと詳細・並べ替え。
+// 1 件の画面のステップの欄の計算: リスト（実装 N・修正 N）を作った順に並べ、いまのリストを示す・見出しの進み・各行のタイトルと詳細・並べ替え。
 // レビューの観点は「レビュー指摘」の欄（レビューごと）に出す
 import { stepProgress } from "@shared/tasks/flow";
 import { countSteps, currentStepList, stepListName, stepListTitle, stepsOfList, type StepListKind, type TaskStepList } from "@shared/tasks/steps";
@@ -9,7 +9,7 @@ import { listDraftTarget, type StepDraftTarget } from "./addDrafts";
 export interface StepListView {
   /** 開閉・ドラッグ・描き分けの鍵（リストは「list-ID」・まだリストがなければ「new」） */
   key: string;
-  /** 見出し（「実装 2　3/5」「直し 1（指摘 3 件）　1/2」。ステップがなければ数を付けない） */
+  /** 見出し（「実装 2　3/5」「修正 1（指摘 3 件）　1/2」。ステップがなければ数を付けない） */
   head: string;
   steps: TaskStep[];
   /** いまのリスト（初めは開いて色で示す。ほかは閉じておく） */
@@ -33,7 +33,7 @@ const GOAL_NOTE = "終えたと言える行を完了条件にします（行に�
 /** リストの種類ごとの、空のときの説明と足す欄の文（完了条件は位置ではなく、行に付けたもので決まる） */
 const LIST_TEXTS: Record<StepListKind, StepListTexts> = {
   impl: { empty: `やる順に区切りを書きます。${GOAL_NOTE}`, add: "＋ 実装ステップを足す（Enter）", addLabel: "実装ステップを足す" },
-  fix: { empty: `直す指摘を、やる順の区切りにして書きます。${GOAL_NOTE}`, add: "＋ 直しのステップを足す（Enter）", addLabel: "直しのステップを足す" },
+  fix: { empty: `直す指摘を、やる順の区切りにして書きます。${GOAL_NOTE}`, add: "＋ 修正ステップを足す（Enter）", addLabel: "修正ステップを足す" },
 };
 
 export interface StepsView {
@@ -41,7 +41,7 @@ export interface StepsView {
   lists: StepListView[];
   /** 欄の見出しの進み（いまのリスト） */
   progress: { checked: number; total: number };
-  /** 欄の見出し（ステップがあれば、どのリストの進みかが分かるよう、いまのリストの名前と進みを続ける。「ステップ　直し 2　1/2」） */
+  /** 欄の見出し（ステップがあれば、どのリストの進みかが分かるよう、いまのリストの名前と進みを続ける。「ステップ　修正 2　1/2」） */
   head: string;
 }
 

@@ -25,7 +25,7 @@ export function stepOf(d: TaskToolDeps, row: TaskRow, label: string, stepId: num
   return step;
 }
 
-/** ステップの入っているリストの呼び名（かぎかっこ付きの「実装 2」「直し 1」） */
+/** ステップの入っているリストの呼び名（かぎかっこ付きの「実装 2」「修正 1」） */
 function placeOf(d: TaskToolDeps, row: TaskRow, step: TaskStep): string {
   const list = d.service.steps.lists.get(row.id, step.list_id);
   return list ? `「${stepListName(list)}」` : "リスト";

@@ -79,7 +79,7 @@ export function TaskReviews({ projectId, detail }: { projectId: number; detail: 
           />
         }
       />
-      {/* 進み（修正中は直す指摘（実装後レビュー修正中の要約の進みは「直し N」のステップなので、修正の記録の対象の数で描く）、レビュー中はその側のいまの回の観点） */}
+      {/* 進み（修正中は直す指摘（実装後レビュー修正中の要約の進みは「修正 N」のステップなので、修正の記録の対象の数で描く）、レビュー中はその側のいまの回の観点） */}
       {(task.state === "impl_review_fixing" || task.state === "spec_review_fixing") && (
         <StepProgressBar task={{ state: task.state, steps_checked: task.fix_selected_done, steps_total: task.fix_selected_total }} label="直す指摘の進み" className="task-steps-bar" />
       )}

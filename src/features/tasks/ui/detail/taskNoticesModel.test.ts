@@ -17,7 +17,7 @@ test("レビュー確認の知らせ: 直す範囲の未対応だけを数える
   assert.equal(reviewCheckNoticeText("impl", makeTaskSummary(1, { state: "impl_review_checking", fix_scope_open_count: 0 })), "レビュー結果を確認し、問題がなければ完了確認へ進めてください。");
 });
 
-test("全部済んだ知らせ: 実装中は「実装 N」のステップ、実装後レビュー修正中は「直し N」のステップと ☑ の付いた指摘の両方が済んだら、次の人の番の状態へ移すかを聞く", () => {
+test("全部済んだ知らせ: 実装中は「実装 N」のステップ、実装後レビュー修正中は「修正 N」のステップと ☑ の付いた指摘の両方が済んだら、次の人の番の状態へ移すかを聞く", () => {
   assert.deepEqual(finishedNoticeOf(makeTaskSummary(1, { state: "implementing", steps_total: 2, steps_checked: 2 })), {
     to: "impl_review_waiting",
     text: "ステップが全部済みました。実装後レビュー待ちにしますか？",

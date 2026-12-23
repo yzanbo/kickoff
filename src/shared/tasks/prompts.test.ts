@@ -121,3 +121,8 @@ test("いまない言葉（stalePromptWordsOf）: 前の状態の id と、edit_
   assert.deepEqual(stalePromptWordsOf("edit_task の write_viewpoints・edit_task の state で実装後レビュー修正中（impl_review_fixing）、impl_reviewing・spec_reviewing"), []);
   for (const kind of TASK_PROMPT_KINDS) assert.deepEqual(stalePromptWordsOf(DEFAULT_TASK_PROMPTS[kind]), [], kind);
 });
+
+test("いまない言葉: ステップのリストの前の名前「直し N」も拾う。直すことを表す文と、ほかの動詞に続く「直し」は拾わない", () => {
+  assert.deepEqual(stalePromptWordsOf("いまのリスト（「直し N」）に書きます。いまの直し 2 の続きも、直し N のとおりに"), ["直し N", "直し 2"]);
+  assert.deepEqual(stalePromptWordsOf("指摘を直してください。見直し 2 回・取り直し 3 回・やり直し 1 回・書き直し 2 回。直し方 2 つ。修正 N"), []);
+});

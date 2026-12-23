@@ -9,7 +9,7 @@ const taskPrefix = (projectId: number, number: number) => `t:${projectId}:${numb
 /** 欄（ステップ・レビュー指摘・GitHub）の開閉キー */
 export const taskSectionFoldKey = (projectId: number, number: number, section: TaskDetailSection): string => `${taskPrefix(projectId, number)}:sec:${section}`;
 
-/** ステップのリスト（実装 N・直し N はリストの ID。taskStepsModel.ts の StepListView の key）の開閉キー */
+/** ステップのリスト（実装 N・修正 N はリストの ID。taskStepsModel.ts の StepListView の key）の開閉キー */
 export const stepListFoldKey = (projectId: number, number: number, listKey: string): string => `${taskPrefix(projectId, number)}:steps:${listKey}`;
 
 /** ステップ 1 行の開閉キー（安定 ID で保持するため並べ替えで変わらない） */

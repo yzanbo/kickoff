@@ -4,7 +4,7 @@
 
 ## コア
 
-- 状態は `edit_task` の `state` でどこへでも聞かずに移す（取消も。完了だけは人が完了確認から。終えたら `nextStateOf` の先へ）。実装・直しへ入ると同プロのチャットの作業場所を記録（`aiImplWorkplaceOf`。直なら確かめられる記録は残す）。
+- 状態は `edit_task` の `state` でどこへでも聞かずに移す（取消も。完了だけは人が完了確認から。終えたら `nextStateOf` の先へ）。実装・修正へ入ると同プロのチャットの作業場所を記録（`aiImplWorkplaceOf`。直なら確かめられる記録は残す）。
 - ロック中の外の AI（`underWorker` でない）の移し・作業の書き込み（`isWorkWrite`）は `aiLockRefusal` で断り、外れていれば `claimWorker` で入れ替える。
 - 片付け（知らせの印・手順・途中の断り・再開の取り消し）は `src/features/tasks/core/closing/AGENTS.md`。
 - AI への文（使い方・状態ごとの案内・移したあとの案内・ツールの説明・頼み方の既定の文）と ⚙ の頼み方の説明は、状態の名前と id・移す先を表（`TASK_STATE_LABELS`・`nextStateOf`・`taskStateRef`・ボタンの `askMoveTo`・`promptKindUsageText`）から作る。手で書く文は `stateTextMismatches` で照らす（`aiTextTables`・`prompts` のテスト）。
@@ -14,7 +14,7 @@
 - 止まった作業（`stoppedWork.ts`）: 青で作業を頼まれたチャットが替わる・人か外の AI が青から移すと、前のチャットと子孫の分を消す（`chatsToCancel`）。残すのは頼まれる前に始まり、印（AI が青へ移した・作業の書き込み。`db/workChains.ts`）のない一続きの作業だけ（AI が作った子・孫は作った側に従う）。人が移したら次の実行に一度 `movedWhileStoppedNote`（`chatsToNote`）。
 - 指摘は `edit_task` の `add_finding`（チップと問い。AI に任せてよいなら ☑）・`update_finding`・`answer_finding`（「直さない」はすぐ見送り）・`select_findings`（範囲の ☑ だけ）。☑ は未対応だけ（戻すときは `reopenEffectOf`）。修正の状態へ入ると `enterFixing` が ☑（0 件なら付け、付けられなければ断る）と修正の記録をそろえる。
 - AI が変えられる指摘の状態の組は `AI_FINDING_MOVES` の 1 つの表（ツールの説明もここから）。見送りは頼まれたときだけ、見送り → 修正済みは人だけ（AI は未対応へ戻して答えを受けてから直す）。
-- `listOnEnter`: ステップ作成ではその種類の最新にチェックがなければ使い、あれば次を作る。実装中・修正中では続きを確定し、印がなければ最下行へ（修正中へ直に入ると、終えたレビュー後の直し）。選んだリストがいまのリスト（`used_at`）。
+- `listOnEnter`: ステップ作成ではその種類の最新にチェックがなければ使い、あれば次を作る。実装中・修正中では続きを確定し、印がなければ最下行へ（修正中へ直に入ると、終えたレビュー後の修正）。選んだリストがいまのリスト（`used_at`）。
 - 足す行は印の上へ（`add_step` の `goal` は最下行に印を付け、`set_goal` は印だけ移す）。AI は ☑ の行を直す・消す・外すを断る（`aiStepBlock`。人はいつでも）。観点も同じ（`aiViewpointBlock`。`write_viewpoints` は ☐ だけ書き直す）。
 - 回は AI が始めたときに始める（`onStart`・レビュー中へ移す（実装後は呼んだチャットの作業場所を記録）・書き込みの `ensure`）。中断中の回は見ていたもの（`reviewSnapshot`）が同じなら続き、違えば閉じて新しい回（`beginPlanOf`。進行中は比べない）。抜けるのは確認へ終えるか中断して戻すだけ（人 `reviewExitBlockReason`・AI `reviewLeaveOf`。AI はほかへは中断して戻してから、人の undo は確認へ戻しても中断）。
 - 頼むボタンは押すと（送信待ちでも）移し（`startButtons`）、タスクの行 ID と依頼の番号（`request_number`・戻さない `last_request_number`）を印に入れ、送る直前に行 ID・番号か状態がずれたら保留せず外して知らせる。番号は人の移しと `worker_chat_id` の入れ替えで消え、いまの依頼を人が消すと両方を空にする。レビューは頼む前と送る直前に実装場所を照らす。
@@ -44,7 +44,7 @@
 | 片付けの知らせ | `TaskClosing`・`cleanup_notice_at`・`ClosingNotice` | 完了確認と、AI が取消にしたときに出す。［完了にする］か［片付ける］・［〇〇にしない］（前の状態へ）・×（完了確認にはない） |
 | 片付け / 計画 / 選んだもの | `TaskClosings` / `ClosingPlan` / `ClosingPick` | チャットのアーカイブとワークツリー・ブランチを消すこと / 何が残っているか / 消すもの |
 | 止まった作業 / その取り消し | `stoppedWork`・`forgetStoppedWork` / `chatsToCancel`・表 `task_work_chains` | 通信・使用枠の待ち・確かめのカード・起動時の確かめで止まった作業 / 青で作業を頼まれたチャットが替わる・人か外の AI が青から移すと、前のチャットと子孫の分を消す（頼まれる前に始まり印のない一続きの作業は残す） |
-| ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と直しのステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト |
+| ステップ / リスト（実装 N・修正 N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と修正のステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト |
 | 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印 / 実装中・修正中へ入ったときにする |
 | レビューの回 / 側 / 回の状態 | `TaskReview`・表 `task_reviews` / `ReviewSide` / `ReviewStatus` | 1 回の記録（終えると指摘数を固定）/ 仕様レビュー・実装後レビュー（番号は側ごと）/ 進行中・中断中・中断して閉じた・完了 |
 | 見ていたもの / 観点 / 部分 | `snapshot` / `TaskReviewViewpoint`・表 `task_review_viewpoints` / `ReviewPart` | 中断した回を続けるか閉じるかを比べる文書（.md と HTML の仕様書）と Git / レビューごとに見るもの / 実装後レビューのコード・仕様 |
