@@ -11,33 +11,50 @@ import { FindingQuestion } from "./FindingQuestion";
 import { DraftHoldArea, useHeldFold } from "./sections/draftHold";
 import { findingRowFoldKey } from "./taskFoldKeys";
 
-/** 開いたときの中身: 詳しい中身・根拠・部分（実装側）・問いと答え・直した中身（見送り理由はどこで決めたかを添える）・経緯・状態を変えるボタン（readOnly なら答える欄とボタンを出さない） */
+/**
+ * 開いたときの中身: 詳しい中身・問いと答え・直した中身（見送り理由はどこで決めたかを添える）・根拠と部分（実装側）と経緯の表・状態を変えるボタン（右下）。
+ * readOnly なら答える欄とボタンを出さない
+ */
 function FindingDetails({ t, readOnly }: { t: FindingTarget; readOnly: boolean }) {
   const f = t.finding;
   return (
     <div className="task-finding-details small">
       {f.body && <p className="task-finding-body">{f.body}</p>}
-      {f.evidence && <p className="task-finding-meta muted">根拠: {f.evidence}</p>}
-      {f.part !== null && <p className="task-finding-meta muted">部分: {REVIEW_PART_LABELS[f.part]}</p>}
       {!readOnly && <FindingQuestion t={t} />}
       {f.resolution && (
         <p className="task-finding-meta">
           {resolutionHeadOf(f)}: {f.resolution}
         </p>
       )}
-      {f.entries.length > 0 && (
-        <ul className="task-finding-history muted">
-          {f.entries.map((entry) => (
-            <li key={entry.id} data-tip={formatFullDateTime(entry.created_at)}>
-              <span>
-                {entry.review_side !== null && entry.review_number !== null ? `${reviewTitle(entry.review_side, entry.review_number)}で` : ""}
-                {FINDING_ENTRY_KIND_LABELS[entry.kind]}
-                （{ACTOR_LABELS[entry.actor]}・{formatDayTime(entry.created_at)}）
-              </span>
-              {entry.note && <span>: {entry.note}</span>}
-            </li>
-          ))}
-        </ul>
+      {(f.evidence || f.part !== null || f.entries.length > 0) && (
+        <dl className="task-finding-facts muted">
+          {f.evidence && (
+            <>
+              <dt>根拠</dt>
+              <dd>{f.evidence}</dd>
+            </>
+          )}
+          {f.part !== null && (
+            <>
+              <dt>部分</dt>
+              <dd>{REVIEW_PART_LABELS[f.part]}</dd>
+            </>
+          )}
+          {f.entries.length > 0 && (
+            <>
+              <dt>経緯</dt>
+              <dd>
+                {f.entries.map((entry) => (
+                  <p key={entry.id} data-tip={formatFullDateTime(entry.created_at)}>
+                    {entry.review_side !== null && entry.review_number !== null ? `${reviewTitle(entry.review_side, entry.review_number)}で` : ""}
+                    {FINDING_ENTRY_KIND_LABELS[entry.kind]}
+                    （{ACTOR_LABELS[entry.actor]}・{formatDayTime(entry.created_at)}）{entry.note && `: ${entry.note}`}
+                  </p>
+                ))}
+              </dd>
+            </>
+          )}
+        </dl>
       )}
       {!readOnly && (
         <div className="task-finding-actions">
@@ -63,7 +80,7 @@ function FindingDetails({ t, readOnly }: { t: FindingTarget; readOnly: boolean }
 
 /**
  * レビュー指摘 1 行: ☑（未対応だけ。人はどの状態でも付け外しできる）・開閉・タイトル・「仕様レビュー」のバッジ（実装後レビューの欄の中の、仕様側の指摘）・チップ（未対応だけ。押すと
- * 付け替える。☑ はそのまま）・状態のバッジ。閉じていてもタイトルと状態が見える。まだ答えていない「人の判断が要る」指摘は、答える欄が見えるよう初めは開く。
+ * 付け替える。☑ はそのまま）・状態のバッジ。閉じていてもタイトルと状態が見える。まだ答えていない「人の判断が要る」指摘は、バッジを「答えが要る」にし、答える欄が見えるよう初めは開く。
  * もう一度挙がってほかの所で数えている指摘（movedTo）は、行き先だけを添えて薄く残す（☑ と答えは、いま数えている所の 1 か所で付ける）
  */
 export function TaskFindingRow({
@@ -129,7 +146,7 @@ export function TaskFindingRow({
             <span className="muted small">{movedTo}</span>
           ) : (
             <span className="task-finding-badge small" data-status={finding.status}>
-              {FINDING_STATUS_LABELS[finding.status]}
+              {isUnanswered(finding) ? "答えが要る" : FINDING_STATUS_LABELS[finding.status]}
             </span>
           )}
         </span>

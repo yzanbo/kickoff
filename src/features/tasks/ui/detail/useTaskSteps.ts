@@ -6,7 +6,7 @@ import { moveInList } from "@/foundation/ui/lib/moveInList";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail, reloadTaskDetail, updateTaskDetail } from "@/features/tasks/ui/stores";
 import { stepDraftBody, useAddDraft } from "./addDrafts";
-import { moveGoalTo, reorderInList, type StepListView } from "./taskStepsModel";
+import { moveGoalTo, reorderInList, splitDoneSteps, type StepEditing, type StepListView } from "./taskStepsModel";
 
 const failed = reportFailure("ステップを変えられませんでした");
 
@@ -22,9 +22,10 @@ export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepLi
     reloadTaskDetail(projectId, number);
     void failed(e);
   };
-  const [editing, setEditing] = useState<number | null>(null);
+  const [editing, setEditing] = useState<StepEditing | null>(null);
   const { target } = view;
   const { draft, setDraft, saving, saveFailed, submit } = useAddDraft(projectId, number, target);
+  // 済んだステップを畳んでいても、リストの全部の ID で並べ替える（コアは渡した ID を先頭に寄せるので、見えている行だけを送ると順が変わる）
   const ids = view.steps.map((s) => s.id);
 
   const reorder = (next: number[]) => {
@@ -45,8 +46,10 @@ export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepLi
   const stepParams = (step: TaskStep) => ({ ...params, stepId: step.id });
 
   return {
-    editing,
-    setEditing,
+    editing: editing?.id ?? null,
+    /** その行の文を直し始める（null = やめる） */
+    edit: (step: TaskStep | null) => setEditing(step && { id: step.id, done: step.checked_at !== null }),
+    ...splitDoneSteps(view.steps, editing),
     draft,
     setDraft,
     saving,

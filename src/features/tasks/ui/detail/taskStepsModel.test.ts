@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeTaskStep } from "@shared/tasks/testing";
-import { editedStepText, moveGoalTo, reorderInList, stepDisplayOf, stepEditorRows } from "./taskStepsModel";
+import { moveInList } from "@/foundation/ui/lib/moveInList";
+import { editedStepText, moveGoalTo, reorderInList, splitDoneSteps, stepDisplayOf, stepEditorRows } from "./taskStepsModel";
 
 const checked = { checked_at: "2026-12-01T00:00:00Z", checked_by: "ai" as const };
 
@@ -37,6 +38,36 @@ test("1 つのリストの並べ替えは、ほかのリストのステップの
     reorderInList(steps, [3, 1]).map((s) => s.id),
     [3, 2, 1, 4],
   );
+});
+
+test("済んだステップと残りに分ける。文を直している行は、チェックが変わっても直し始めた側に置く", () => {
+  const steps = [makeTaskStep(1, "a", checked), makeTaskStep(2, "b"), makeTaskStep(3, "c", checked), makeTaskStep(4, "d")];
+  const split = (editing: Parameters<typeof splitDoneSteps>[1]) => {
+    const { done, left } = splitDoneSteps(steps, editing);
+    return [done.map((s) => s.id), left.map((s) => s.id)];
+  };
+  assert.deepEqual(split(null), [
+    [1, 3],
+    [2, 4],
+  ]);
+  assert.deepEqual(split({ id: 3, done: false }), [[1], [2, 3, 4]]);
+  assert.deepEqual(split({ id: 4, done: true }), [[1, 3, 4], [2]]);
+});
+
+test("済んだステップを畳んだまま残りを並べ替えても、済んだ行の順は変わらない", () => {
+  const steps = [makeTaskStep(1, "a", checked), makeTaskStep(2, "b"), makeTaskStep(3, "c", checked), makeTaskStep(4, "d")];
+  const next = moveInList(
+    steps.map((s) => s.id),
+    4,
+    2,
+    "before",
+  );
+  assert.deepEqual(next, [1, 4, 2, 3]);
+  const { done, left } = splitDoneSteps(reorderInList(steps, next ?? []), null);
+  assert.deepEqual([done.map((s) => s.id), left.map((s) => s.id)], [
+    [1, 3],
+    [4, 2],
+  ]);
 });
 
 test("stepEditorRows: 1 行は 1・複数行は改行に応じて増え上限 6 行に丸める", () => {

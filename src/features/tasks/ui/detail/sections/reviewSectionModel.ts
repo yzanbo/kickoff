@@ -69,12 +69,14 @@ const STATUS_NOTES: Record<ReviewStatus, string> = { in_progress: "（進行中�
 export const reviewRoundTitle = (review: Pick<TaskReview, "side" | "review_number" | "status">): string =>
   `${reviewTitle(review.side, review.review_number)}${STATUS_NOTES[review.status]}`;
 
-const checkedCountOf = (viewpoints: readonly Pick<TaskReviewViewpoint, "checked_at">[]): number => viewpoints.filter((v) => v.checked_at !== null).length;
+/** 観点の進み（「2/4」） */
+export const viewpointProgressOf = (viewpoints: readonly Pick<TaskReviewViewpoint, "checked_at">[]): string =>
+  `${viewpoints.filter((v) => v.checked_at !== null).length}/${viewpoints.length}`;
 
 /** レビューの数（「観点 2/4・指摘 0 件」。完了した回の指摘は終えたときに固めた件数で、記録がなければ「指摘数の記録なし」） */
 export function reviewRoundCountLabel(review: Pick<TaskReview, "status" | "finding_count">, viewpoints: readonly Pick<TaskReviewViewpoint, "checked_at">[], findings: number): string {
   const count = review.status === "completed" ? review.finding_count : findings;
-  return `観点 ${checkedCountOf(viewpoints)}/${viewpoints.length}・${count === null ? "指摘数の記録なし" : `指摘 ${count} 件`}`;
+  return `観点 ${viewpointProgressOf(viewpoints)}・${count === null ? "指摘数の記録なし" : `指摘 ${count} 件`}`;
 }
 
 /** 実装後レビューの回の中で並べる部分（部分のない指摘は、仕様レビューで挙がったものがもう一度挙がったので「仕様」） */
@@ -113,13 +115,19 @@ function roundFindingsOf(review: TaskReview, detail: Pick<TaskDetail, "reviews" 
   return [...rows.filter((r) => r.movedTo === null), ...rows.filter((r) => r.movedTo !== null)];
 }
 
+/** 残りの指摘と、済んだ指摘（修正済み・見送り。1 行に畳む）に分ける（並びは変えない） */
+export const splitDoneFindings = (findings: readonly RoundFinding[]): { left: RoundFinding[]; done: RoundFinding[] } => ({
+  left: findings.filter((f) => f.finding.status === "open"),
+  done: findings.filter((f) => f.finding.status !== "open"),
+});
+
 /** 欄の見出しの右の文: 修正中はその欄の直す指摘の進み、レビュー中は観点の進み、ほかは未対応の数（残っていれば黄色） */
 function noteOf(side: ReviewSide, state: TaskState, counts: SideCounts, viewpoints: readonly TaskReviewViewpoint[] | null): SectionNote {
   if (fixingSideOf(state) !== null && counts.fixTotal > 0) return { text: `対応済み ${counts.fixDone}/${counts.fixTotal}`, tone: "plain" };
   const left = `未対応 ${counts.open}`;
   const tone = counts.open > 0 ? "warn" : "plain";
   if (reviewingSideOf(state) !== side || viewpoints === null) return { text: left, tone };
-  const progress = `観点 ${checkedCountOf(viewpoints)}/${viewpoints.length}`;
+  const progress = `観点 ${viewpointProgressOf(viewpoints)}`;
   return { text: counts.open > 0 ? `${progress}・${left}` : progress, tone };
 }
 

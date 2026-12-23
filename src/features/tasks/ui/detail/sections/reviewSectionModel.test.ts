@@ -4,7 +4,7 @@ import { sideCountsOf } from "@shared/tasks/findingHome";
 import type { ReviewSide, TaskReviewFinding, TaskReviewFindingEntry } from "@shared/tasks/reviews";
 import { makeTaskDetail, makeTaskReview, makeTaskReviewFinding, makeTaskReviewViewpoint, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
-import { checkedLabelOf, reviewRoundCountLabel, reviewRoundTitle, reviewSectionViewOf } from "./reviewSectionModel";
+import { checkedLabelOf, reviewRoundCountLabel, reviewRoundTitle, reviewSectionViewOf, splitDoneFindings } from "./reviewSectionModel";
 
 const checked = { checked_at: "2026-12-01T00:00:00Z", checked_by: "ai" as const };
 /** 回で挙がった経緯（回は「側・記録の ID・番号」で。null = 手動登録） */
@@ -116,6 +116,15 @@ test("☑ の数と、直す範囲の ☑ がある回を開く: 未対応の �
   const opens = (state: TaskSummary["state"]) => viewOf(detailOf({ state }, { reviews, findings }), "impl").rounds.map((r) => r.defaultOpen);
   assert.deepEqual(opens("impl_review_checking"), [true, true]);
   assert.deepEqual(opens("spec_review_checking"), [true, false]);
+});
+
+test("splitDoneFindings: 残り（ほかへ移った未対応も）と、済んだ指摘（修正済み・見送り）に、並びを変えずに分ける", () => {
+  const row = (id: number, status: TaskReviewFinding["status"], movedTo: string | null = null) => ({ finding: makeTaskReviewFinding(id, "a", { status }), movedTo });
+  const { left, done } = splitDoneFindings([row(1, "fixed"), row(2, "open"), row(3, "wont_fix"), row(4, "open", "2 回目へ"), row(5, "fixed", "2 回目へ")]);
+  assert.deepEqual([left.map((f) => f.finding.id), done.map((f) => f.finding.id)], [
+    [2, 4],
+    [1, 3, 5],
+  ]);
 });
 
 test("見出しの右の文: 修正中はその欄の直す指摘の進み、レビュー中は観点の進み、ほかは未対応の数（残っていれば黄色）", () => {

@@ -1,6 +1,6 @@
 /*
  * 1 件の画面の欄（features/tasks/detail/sections/WorkSection と、資料の欄・記録）: 作業の欄の見出しは薄い背景と太字、いまの作業の欄は色付きの背景。
- * 資料の欄と記録には背景を付けない。件数と進みは右端にそろえる。階層の線は、欄が重なっても目立たないよう薄くする（この画面の中だけ）
+ * 資料の欄と記録には背景を付けない。件数と進みは右端にそろえる。行の間に薄い区切り線を入れ、階層の線は、欄が重なっても目立たないよう薄くする（この画面の中だけ）
  */
 @layer feature {
   .task-section-head {
@@ -65,6 +65,11 @@
     order: 1;
     padding-right: 4px;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* 行の間の薄い区切り線 */
+  :is(.task-step-item, .task-finding-item, .task-chat, .task-ref, .task-github-row, .task-event) + :is(.task-step-item, .task-finding-item, .task-chat, .task-ref, .task-github-row, .task-event) {
+    border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   }
 
   .task-detail-body .collapse.indent > .collapse-inner {

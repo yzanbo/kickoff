@@ -79,13 +79,25 @@ export function stepDisplayOf(step: Pick<TaskStep, "text" | "checked_at">): Step
   return { title, body: rest || null, hasDetails: rest !== "" || step.checked_at !== null };
 }
 
-/** 1 つのリストの並べ替えを、タスクの全部のステップに当てる（ids のステップの場所に ids の順で入れ直し、ほかのリストの場所は変えない） */
+/** 1 つのリストの並べ替えを、タスクの全部のステップに当てる（ids には、畳んで見えない済んだステップも含める。ids のステップの場所に ids の順で入れ直し、ほかのリストの場所は変えない） */
 export function reorderInList(steps: readonly TaskStep[], ids: readonly number[]): TaskStep[] {
   const byId = new Map(steps.map((s) => [s.id, s]));
   const moved = ids.flatMap((id) => byId.get(id) ?? []);
   const inList = new Set(moved.map((s) => s.id));
   let next = 0;
   return steps.map((s) => (inList.has(s.id) ? (moved.at(next++) ?? s) : s));
+}
+
+/** 文を直している行（done = 直し始めたときに済んでいたか） */
+export interface StepEditing {
+  id: number;
+  done: boolean;
+}
+
+/** 済んだステップ（1 行に畳む）と残りに分ける。文を直している行は、チェックが変わっても直し終えるまで元の側に置く（移ると、直しかけの欄が作り直されて文が消えるため） */
+export function splitDoneSteps(steps: readonly TaskStep[], editing: StepEditing | null): { done: TaskStep[]; left: TaskStep[] } {
+  const isDone = (s: TaskStep) => (s.id === editing?.id ? editing.done : s.checked_at !== null);
+  return { done: steps.filter(isDone), left: steps.filter((s) => !isDone(s)) };
 }
 
 /** 完了条件の印をその行へ移す（同じリストの前の印は外す。応答を待たずに見せるため） */

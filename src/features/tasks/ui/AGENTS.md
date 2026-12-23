@@ -11,7 +11,7 @@
 - `detail/TaskStartButton.tsx`・`TaskStartFrame.tsx`・`reviewTargetModel.ts`: 頼むボタン（`useTaskStart`・`startTask.ts`。移して送るのはコアの `start-chat` など）・枠・レビュー先候補
 - `detail/BranchNameField.tsx`・`BranchSuggestPanel.tsx`・`useBranchSuggest.ts`・`branchSuggestModel.ts`: 接頭辞（8 候補＋「なし」と AI 編集可否）・1 プッシュ実効設定・［∨］詳細
 - `detail/TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`・`DetailsToggle.tsx`: 頼むチャットの AI
-- `detail/sections/`: 作業の欄（見出し `WorkSection`）。状態ごとの印・開く欄は `workSectionModel.ts` の表、開閉は `sectionFoldModel.ts`
+- `detail/sections/`: 作業の欄（見出し `WorkSection`・済んだものを畳む `DoneFold`）。状態ごとの印・開く欄は `workSectionModel.ts` の表、開閉は `sectionFoldModel.ts`
 - `detail/TaskSteps.tsx`・`StepTextEditor.tsx`: ステップのリスト（`useTaskSteps`・`addDrafts.ts`・`taskStepsModel.ts`）
 - `detail/TaskReviewRound.tsx`・`ReviewViewpoints.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビューの回・指摘・直す
 - `detail/TaskNotices.tsx`・`taskNoticesModel.ts`・`TaskReviewFile.tsx`・`TaskDesignFiles.tsx`: 知らせ（全部済んだ・レビュー確認・設計確認）

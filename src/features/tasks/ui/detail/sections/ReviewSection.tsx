@@ -17,11 +17,11 @@ import { useNoteList } from "@/features/notes/ui";
 import { taskReviewFiles } from "@/features/tasks/ui/fileTreeModel";
 import { AddFindingForm } from "@/features/tasks/ui/detail/AddFindingForm";
 import { checkAllFindings } from "@/features/tasks/ui/detail/findingActions";
-import { TaskFindingRow } from "@/features/tasks/ui/detail/TaskFindingRow";
 import { reviewSpecialFoldKey } from "@/features/tasks/ui/detail/taskFoldKeys";
 import { TaskReviewFixButton } from "@/features/tasks/ui/detail/TaskReviewFixButton";
 import { TaskReviewRound } from "@/features/tasks/ui/detail/TaskReviewRound";
 import { DraftHoldArea, useHeldFold } from "./draftHold";
+import { FindingList } from "./FindingList";
 import { checkedLabelOf, reviewSectionViewOf } from "./reviewSectionModel";
 import { useSectionFold } from "./useSectionFold";
 import { WorkSection } from "./WorkSection";
@@ -50,11 +50,7 @@ function ManualFindings({ projectId, number, side, findings }: { projectId: numb
       onToggle={fold.toggle}
     >
       <DraftHoldArea hold={fold.hold}>
-        <ul className="task-findings">
-          {findings.map((f) => (
-            <TaskFindingRow key={f.id} projectId={projectId} number={number} scope="manual" side={side} finding={f} />
-          ))}
-        </ul>
+        <FindingList projectId={projectId} number={number} side={side} scope="manual" listKey={`manual-${side}`} findings={findings.map((finding) => ({ finding, movedTo: null }))} />
       </DraftHoldArea>
     </FoldSection>
   );

@@ -19,6 +19,10 @@ export const viewpointRowFoldKey = (projectId: number, number: number, viewpoint
 /** 手動登録の指摘・レビューのファイルの開閉キー（仕様レビューと実装後レビューの欄に 1 つずつ） */
 export const reviewSpecialFoldKey = (projectId: number, number: number, side: ReviewSide, kind: "manual" | "legacy-files"): string => `${taskPrefix(projectId, number)}:rev:${side}:${kind}`;
 
+/** 1 行に畳んだまとまり（済んだ指摘・済んだステップ・観点）の開閉キー（listKey = 並べている所。回の部分・手動登録・リスト） */
+export const doneFoldKey = (projectId: number, number: number, kind: "findings" | "steps" | "viewpoints", listKey: string): string =>
+  `${taskPrefix(projectId, number)}:done:${kind}:${listKey}`;
+
 /** レビュー指摘 1 行の開閉キー（scope ごとに独立させ、同じ指摘が複数回に出ても開閉が干渉しない） */
 export const findingRowFoldKey = (projectId: number, number: number, scope: string, findingId: number): string =>
   `${taskPrefix(projectId, number)}:finding:${scope}:${findingId}`;

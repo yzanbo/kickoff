@@ -8,9 +8,10 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { AddDraftSaveNotice } from "./AddDraftSaveNotice";
+import { DoneFold } from "./sections/DoneFold";
 import { DraftHoldArea, useHeldFold } from "./sections/draftHold";
 import { StepTextEditor } from "./StepTextEditor";
-import { stepListFoldKey, stepRowFoldKey } from "./taskFoldKeys";
+import { doneFoldKey, stepListFoldKey, stepRowFoldKey } from "./taskFoldKeys";
 import { stepDisplayOf, type StepListView } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
 
@@ -63,9 +64,9 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
           <span className="task-step-toggle-spacer" aria-hidden />
         )}
         {editing ? (
-          <StepTextEditor className="task-step-field" initial={step.text} maxLength={TASK_TEXT_MAX} onSubmit={(text) => s.saveText(step, text)} onCancel={() => s.setEditing(null)} />
+          <StepTextEditor className="task-step-field" initial={step.text} maxLength={TASK_TEXT_MAX} onSubmit={(text) => s.saveText(step, text)} onCancel={() => s.edit(null)} />
         ) : (
-          <button type="button" className="task-step-text" data-tip="押して直す" onClick={() => s.setEditing(step.id)}>
+          <button type="button" className="task-step-text" data-tip="押して直す" onClick={() => s.edit(step)}>
             <span className="task-step-label">{display.title}</span>
             {step.is_goal && <span className="task-step-goal muted small">完了条件</span>}
           </button>
@@ -87,7 +88,7 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
   );
 }
 
-/** 1 つのリスト（独立して開閉を保存する。いまのリストは色で示し、前のリストも開けば同じように直せる） */
+/** 1 つのリスト: 済んだステップ（1 行に畳む）→ 残り → 足す欄（独立して開閉を保存する。いまのリストは色で示し、前のリストも開けば同じように直せる） */
 export function StepList({ projectId, detail, view }: { projectId: number; detail: TaskDetail; view: StepListView }) {
   const { number } = detail.task;
   const fold = useHeldFold(useFold("tasks", stepListFoldKey(projectId, number, view.key), { defaultOpen: view.defaultOpen }));
@@ -97,17 +98,23 @@ export function StepList({ projectId, detail, view }: { projectId: number; detai
       {view.head}
     </span>
   );
+  const rows = (steps: readonly TaskStep[]) => (
+    <ol className="task-steps">
+      {steps.map((step) => (
+        <StepRow key={step.id} projectId={projectId} number={number} s={s} step={step} />
+      ))}
+    </ol>
+  );
   return (
     <FoldSection look={FOLD_ROW} wrapClassName="task-step-list" label={label} open={fold.open} onToggle={fold.toggle}>
       <DraftHoldArea hold={fold.hold}>
         {view.steps.length === 0 && <p className="task-detail-note muted small">{view.texts.empty}</p>}
-        {view.steps.length > 0 && (
-          <ol className="task-steps">
-            {view.steps.map((step) => (
-              <StepRow key={step.id} projectId={projectId} number={number} s={s} step={step} />
-            ))}
-          </ol>
+        {s.done.length > 0 && (
+          <DoneFold label="済んだステップ" note={String(s.done.length)} foldKey={doneFoldKey(projectId, number, "steps", view.key)}>
+            {rows(s.done)}
+          </DoneFold>
         )}
+        {s.left.length > 0 && rows(s.left)}
         <input
           type="text"
           className="task-step-add"
