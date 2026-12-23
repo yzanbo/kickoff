@@ -8,7 +8,7 @@ import { choose } from "@/foundation/ui/kit/ask";
 import { panelKey } from "@/features/panel/ui";
 import type { DraftTask } from "@/features/composer/ui";
 import { openDraft, openNewChat } from "@/features/chatPanel/ui/drafts/panelDrafts";
-import { askNewWorktreeBranch } from "@/foundation/ui/workplace/WorkplacePicker";
+import { askNewWorktree } from "@/foundation/ui/workplace/newWorktreeAsk";
 import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 
 /** 作業場所を選ぶ（新しいワークツリー / 本体 / いまあるワークツリー）。やめたら null。branch は新しいワークツリーの名前の案 */
@@ -25,8 +25,8 @@ export async function chooseWorkplace(projectId: number, branch: string): Promis
   }).then((r) => r?.value ?? null);
   if (picked === "main") return { kind: "main" };
   if (picked === "new") {
-    const name = await askNewWorktreeBranch(projectId, branch);
-    return name ? { kind: "new", branch: name } : null;
+    const made = await askNewWorktree(projectId, { from: null, initial: branch, onExisting: "checkout" });
+    return made && { kind: "new", ...made };
   }
   if (picked !== "existing") return null;
   const path = await choose({
@@ -50,9 +50,13 @@ export function openSeededChat(projectId: number, place: WorkplaceChoice, seed: 
   const panel = panelKey("kanban", projectId);
   const target = { projectId, ...(place.kind === "existing" ? { worktree: place.path } : {}) };
   // 文のない新しいチャット（タスクの「＋」）は、送信待ちから始めたときの案内（seed）を出さず、つなぐタスクだけを中身に入れる
+  const fields = {
+    ...(seed.task ? { task: seed.task } : {}),
+    ...(place.kind === "new" ? { newWorktree: { branch: place.branch, base: place.base } } : {}),
+  };
   const key =
-    seed.task && seed.text === "" && !seed.link && place.kind !== "new"
-      ? openNewChat(panel, target, undefined, { task: seed.task })
+    seed.task && seed.text === "" && !seed.link
+      ? openNewChat(panel, target, undefined, fields)
       : openNewChat(
           panel,
           target,
@@ -60,9 +64,8 @@ export function openSeededChat(projectId: number, place: WorkplaceChoice, seed: 
             text: seed.text,
             attachments: seed.attachments ?? [],
             ...(seed.link ? { github: seed.link } : {}),
-            ...(place.kind === "new" ? { newWorktreeBranch: place.branch } : {}),
           },
-          seed.task ? { task: seed.task } : {},
+          fields,
         );
   openDraft({ panel, key });
 }

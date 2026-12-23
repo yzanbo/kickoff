@@ -8,6 +8,7 @@ import { FINDING_STATUSES, REVIEW_PARTS } from "@shared/tasks/reviews";
 import { CANDIDATE_STATES, TASK_MOVE_VIAS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
+import { worktreeBaseSchema } from "@/foundation/core/workplace/bases";
 import { messageText } from "@/features/chat/core/index";
 
 /** 名前・タイトル（ファイル名に使えない文字はコアが置き換える） */
@@ -105,6 +106,7 @@ export const newTaskChatSchema = z
     text: messageText.min(1, "頼む文を書いてください"),
     kind: z.enum(TASK_PROMPT_KINDS),
     new_worktree_branch: branchName.optional(),
+    new_worktree_base: worktreeBaseSchema.nullable().optional(),
     worktree_path: folderPath.optional(),
     provider: z.enum(PROVIDER_IDS).optional(),
     options: taskChatOptionsSchema.optional(),

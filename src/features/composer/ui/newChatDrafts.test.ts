@@ -61,3 +61,22 @@ test("残した下書きを読む: 形の違う値・キーやプロジェクト
   ]);
   local.removeItem(storage.settings.newChatDrafts.key);
 });
+
+test("残した下書きの新しいワークツリー: 決めた元ごと戻し、形の合わないものは捨てる。前の形（seed のブランチの名前だけ）は、元を決めていないものとして読む", () => {
+  const base = { kind: "branch", ref: "refs/heads/task/0136" };
+  const read = (rest: object) => {
+    local.setItem(storage.settings.newChatDrafts.key, JSON.stringify([{ key: "new:w", projectId: 1, ...rest }]));
+    const [draft] = readNewChatDrafts();
+    return { worktree: draft?.worktree, newWorktree: draft?.newWorktree, seed: draft?.seed };
+  };
+  const none = { worktree: undefined, newWorktree: undefined, seed: undefined };
+  assert.deepEqual(read({ newWorktree: { branch: "feat/a", base } }), { ...none, newWorktree: { branch: "feat/a", base } });
+  assert.deepEqual(read({ newWorktree: { branch: "feat/a", base: null } }), { ...none, newWorktree: { branch: "feat/a", base: null } });
+  // 元の形が壊れていれば、違う元で始めないように、選んだことごと捨てる
+  for (const broken of [{ branch: "feat/a", base: { kind: "branch", ref: "task/0136" } }, { branch: "feat/a" }, { branch: "", base }, "feat/a"]) assert.deepEqual(read({ newWorktree: broken }), none);
+  const seed = { text: "続き", attachments: [] };
+  assert.deepEqual(read({ seed: { ...seed, newWorktreeBranch: "feat/old" } }), { ...none, seed, newWorktree: { branch: "feat/old", base: null } });
+  // いまあるワークツリーと両方あれば、いまあるほうを使う
+  assert.deepEqual(read({ worktree: "/wt", newWorktree: { branch: "feat/a", base } }), { ...none, worktree: "/wt" });
+  local.removeItem(storage.settings.newChatDrafts.key);
+});

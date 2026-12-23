@@ -84,7 +84,7 @@ test("作業場所の見分け: 本体は空の worktree、同じプロジェク
 test("選んだ作業場所のフォルダ: 本体は null、新しいワークツリーはまだないので undefined", () => {
   assert.equal(workplacePath({ kind: "main" }), null);
   assert.equal(workplacePath({ kind: "existing", path: "/a" }), "/a");
-  assert.equal(workplacePath({ kind: "new", branch: "feat/b" }), undefined);
+  assert.equal(workplacePath({ kind: "new", branch: "feat/b", base: null }), undefined);
 });
 
 test("見ている作業場所: 一覧にない・フォルダが消えた・本体のパスのワークツリーは、もうないものに数える", () => {

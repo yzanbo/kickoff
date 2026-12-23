@@ -6,6 +6,21 @@ export type WorktreeStart = { kind: "branch"; ref: string } | { kind: "commit"; 
 /** 頼む形: 元から新しく作るか、もうあるブランチをそのまま取り出す（checkout。元は使わない） */
 export type WorktreeBase = WorktreeStart | { kind: "checkout" };
 
+/** 新しく作るワークツリー（base が null なら、はじめの元に任せる = 前の形の下書き・元を選べないとき） */
+export interface NewWorktree {
+  branch: string;
+  base: WorktreeBase | null;
+}
+
+/** 受け取った・残しておいた値を元の形にする（合わなければ null）。ブランチは完全な名前だけを受ける（短い名前では、同じ名前のタグと取り違える） */
+export function parseWorktreeBase(value: unknown): WorktreeBase | null {
+  const { kind, ref, sha } = (value ?? {}) as Partial<Record<"kind" | "ref" | "sha", unknown>>;
+  if (kind === "checkout") return { kind };
+  if (kind === "branch" && typeof ref === "string" && ref.length <= 400 && /^refs[/](heads|remotes)[/]./.test(ref)) return { kind, ref };
+  if (kind === "commit" && typeof sha === "string" && /^[0-9a-f]{40,64}$/.test(sha)) return { kind, sha };
+  return null;
+}
+
 /** 元のブランチの、画面と文に出す名前（「main」「origin/main」） */
 export function baseRefName(ref: string): string {
   return ref.replace(/^refs\/(heads|remotes)\//, "");

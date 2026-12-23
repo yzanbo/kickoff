@@ -1,17 +1,13 @@
 // 新しいワークツリーのブランチの元を、作業場所から決める・コミットの番号に直す
 import { existsSync } from "node:fs";
 import { z } from "zod";
-import { localRef, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
+import { localRef, parseWorktreeBase, worktreeBaseLabel, type WorktreeBase, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
 import { currentBranch, headSha } from "./reads";
 
-/** 頼まれた元（本文の形）。ブランチは完全な名前だけを受ける（短い名前では、同じ名前のタグと取り違える） */
-export const worktreeBaseSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("branch"), ref: z.string().max(400).regex(/^refs[/](heads|remotes)[/]./, "元のブランチの指定が正しくありません") }),
-  z.object({ kind: z.literal("commit"), sha: z.string().regex(/^[0-9a-f]{40,64}$/, "元のコミットの指定が正しくありません") }),
-  z.object({ kind: z.literal("checkout") }),
-]) satisfies z.ZodType<WorktreeBase>;
+/** 本文で受ける元（形の決まりは parseWorktreeBase） */
+export const worktreeBaseSchema = z.custom<WorktreeBase>((value) => parseWorktreeBase(value) !== null, "元のブランチの指定が正しくありません");
 
 /** 番号に直した元（ref = 元のブランチの完全な名前。ブランチから外れていれば null） */
 export interface ResolvedBase {

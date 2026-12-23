@@ -56,12 +56,12 @@ export async function confirmWorkplaceMove(place: WorkplaceChoice, check: Workpl
   const title = `作業場所を ${placeName(place, label)} に移しますか`;
   const lines = checkLines(check, chat);
   if (place.kind === "new" && check.changes.length > 0) {
-    // 新しいワークツリーはいまのコミットから作るので、変更を持っていっても衝突しない
     const picked = await confirm({
       title,
       message: [
         `元の作業場所にコミットしていない変更が ${check.changes.length} ファイルあります。`,
         "持っていくと元の場所からは消えます。ほかのチャットの変更が混ざっていないか、一覧で確かめてください。",
+        "元のブランチが同じ所を変えていると、ぶつかることがあります。そのときも移し、ぶつかったファイルを知らせるので、移した先で直してください。",
         fileList(check.changes),
         ...lines,
       ].join("\n\n"),
@@ -90,9 +90,9 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
     if (!(await confirmBusyWorkplace(chat.project_id, place.path, { except: chat.id }))) return false;
   } else if (place.kind !== "new") {
     // 移す先で、ほかのチャットが作業中なら新しいチャットと同じ設定に従う
-    const choice = await checkBusyWorkplace(chat.project_id, place.kind === "main" ? null : place.path, { except: chat.id });
+    const choice = await checkBusyWorkplace(chat.project_id, place.kind === "main" ? null : place.path, { except: chat.id, onExisting: "refuse" });
     if (!choice) return false;
-    if (choice !== "here") place = { kind: "new", branch: choice.branch };
+    if (choice !== "here") place = { kind: "new", ...choice };
   }
   let check: WorkplaceMoveCheck;
   try {
@@ -115,7 +115,7 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
   try {
     const body = {
       worktree_path: place.kind === "existing" ? place.path : null,
-      ...(place.kind === "new" ? { new_worktree_branch: place.branch } : {}),
+      ...(place.kind === "new" ? { new_worktree_branch: place.branch, new_worktree_base: place.base } : {}),
       ...(carry ? { carry: true } : {}),
     };
     const { carry: carried } = await workplaceMoveApi("POST /api/chats/:chatId/workplace", { params: { chatId: chat.id }, body });

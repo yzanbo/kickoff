@@ -83,7 +83,7 @@ test("startInChat: ［実行する］は新しいワークツリーへ移した�
     },
   });
   assert.equal(ok, true);
-  assert.deepEqual(moved, [{ kind: "new", branch: "task/0012-a" }]);
+  assert.deepEqual(moved, [{ kind: "new", branch: "task/0012-a", base: null }]);
   assert.deepEqual(
     calls.map((c) => `${c.method ?? "GET"}:${c.url}`),
     ["GET:/api/chats/15?limit=1", "POST:/api/projects/1/tasks/12/start-chat"],

@@ -24,7 +24,7 @@ function makeCheck(patch: Partial<WorkplaceMoveCheck> = {}): WorkplaceMoveCheck 
 
 test("移動確認: 既定はダイアログと「次回以降表示しない」を出し、チェックせずに実行すれば設定はそのまま", async () => {
   const asked = answerConfirm(false);
-  const res = await confirmWorkplaceMove({ kind: "new", branch: "task/0118" }, makeCheck(), makeChat(1, { provider: "gemini" }));
+  const res = await confirmWorkplaceMove({ kind: "new", branch: "task/0118", base: null }, makeCheck(), makeChat(1, { provider: "gemini" }));
   assert.deepEqual(res, { carry: false });
   assert.equal(asked.length, 1);
   const req = asked[0];
@@ -51,7 +51,7 @@ test("移動確認: キャンセルなら null で、チェックしていても
 
 test("移動確認: 「次回以降表示しない」にチェックして実行すると以後は確認せず、設定を戻せば再び確認する", async () => {
   answerConfirm(true);
-  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/a" }, makeCheck(), makeChat(1)), { carry: false });
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/a", base: null }, makeCheck(), makeChat(1)), { carry: false });
   assert.equal(readSetting(storage.settings.confirmMove), false);
 
   const skipped = answerConfirm(null);
@@ -70,7 +70,7 @@ test("移動確認: 「次回以降表示しない」が有効でも、新しい
   const files = Array.from({ length: 13 }, (_, i) => `file-${i + 1}.ts`);
 
   const askedCarry = answerConfirm(true);
-  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/carry" }, makeCheck({ changes: files }), makeChat(1)), { carry: true });
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/carry", base: null }, makeCheck({ changes: files }), makeChat(1)), { carry: true });
   assert.equal(askedCarry.length, 1);
   const req = askedCarry[0];
   assert.equal(req?.kind, "confirm");
@@ -85,10 +85,10 @@ test("移動確認: 「次回以降表示しない」が有効でも、新しい
   assert.equal(readSetting(storage.settings.confirmMove), false);
 
   answerConfirm(false);
-  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/keep" }, makeCheck({ changes: ["a.ts"] }), makeChat(1)), { carry: false });
+  assert.deepEqual(await confirmWorkplaceMove({ kind: "new", branch: "feat/keep", base: null }, makeCheck({ changes: ["a.ts"] }), makeChat(1)), { carry: false });
 
   answerConfirm(null);
-  assert.equal(await confirmWorkplaceMove({ kind: "new", branch: "feat/cancel" }, makeCheck({ changes: ["a.ts"] }), makeChat(1)), null);
+  assert.equal(await confirmWorkplaceMove({ kind: "new", branch: "feat/cancel", base: null }, makeCheck({ changes: ["a.ts"] }), makeChat(1)), null);
 });
 
 test("移動確認: 既存ワークツリーへの変更残り・稼働中ターミナル・フォルダ欠損を本文に添え、実行中や環境整備チャットは移せない", async () => {
@@ -139,4 +139,22 @@ test("行き先を変えない指定（keepPlace）: 移す先でほかのチャ
   assert.equal(await move(), true);
   assert.deepEqual(asked.map((r) => r.title), ["この作業場所では、ほかのチャットが作業中です", "作業場所を ワークツリー（repo-wt · task/0137） に移しますか"]);
   assert.deepEqual(calls.at(-1), { method: "POST", body: { worktree_path: "/repo-wt" } });
+});
+
+test("新しいワークツリーへ移す: 選んだ元を一緒に送る。変更を持っていけるときの確かめには、ぶつかることがあると書く", async () => {
+  const chat = makeChat(2);
+  await loadActiveChats([chat]);
+  const bodies: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (typeof init?.body === "string") bodies.push(JSON.parse(init.body));
+      return Response.json(init?.method === "POST" ? { chat, carry: null } : makeCheck({ changes: ["a.ts"] }));
+    }),
+  );
+  const asked = answerConfirm(true);
+  const base = { kind: "branch", ref: "refs/heads/task/0136" } as const;
+  assert.equal(await moveChatWorkplace(chat, { kind: "new", branch: "task/0137", base }), true);
+  assert.match(asked[0]?.message ?? "", /ぶつかることがあります/);
+  assert.deepEqual(bodies, [{ worktree_path: null, new_worktree_branch: "task/0137", new_worktree_base: base, carry: true }]);
 });

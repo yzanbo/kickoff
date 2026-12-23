@@ -1,4 +1,5 @@
 import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
+import { worktreeBaseLabel, type NewWorktree, type WorktreeBase } from "@shared/foundation/worktreeBase";
 import { baseName } from "@/foundation/ui/lib/format";
 
 /** どこで作業するか（プロジェクトと、ワークツリーのフォルダ。null = 本体）。画面の中の形で、API には query の worktree で渡す */
@@ -13,7 +14,13 @@ export const workplaceKey = (ref: WorkplaceRef): string => `${ref.projectId}:${r
 export const sameWorkplace = (a: WorkplaceRef, b: WorkplaceRef): boolean => a.projectId === b.projectId && a.worktree === b.worktree;
 
 /** 作業場所を選ぶ部品の答え（本体・いまあるワークツリー・新しく作るワークツリー） */
-export type WorkplaceChoice = { kind: "main" } | { kind: "existing"; path: string } | { kind: "new"; branch: string };
+export type WorkplaceChoice = { kind: "main" } | { kind: "existing"; path: string } | ({ kind: "new" } & NewWorktree);
+
+/** 新しく作るワークツリーの元の説明（決めていなければ null） */
+export function newWorktreeBaseNote(base: WorktreeBase | null): string | null {
+  if (base === null) return null;
+  return base.kind === "checkout" ? "もうあるブランチを取り出します" : `元のブランチ: ${worktreeBaseLabel(base)}`;
+}
 
 /** 選んだ作業場所のフォルダ（チャットの worktree_path と同じ形。null = 本体、undefined = 新しく作るワークツリーで、まだない） */
 export const workplacePath = (place: WorkplaceChoice): string | null | undefined => (place.kind === "existing" ? place.path : place.kind === "main" ? null : undefined);

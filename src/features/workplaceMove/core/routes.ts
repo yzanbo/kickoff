@@ -7,6 +7,7 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { requireProject } from "@/foundation/core/http/lookups";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { branchName } from "@/foundation/core/http/zodParts";
+import { worktreeBaseSchema } from "@/foundation/core/workplace/bases";
 import { descendantsOf, type ChatRunner, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { createMover } from "./move";
 import { CHILD_PROJECT_MOVE_REFUSAL } from "./target";
@@ -45,7 +46,7 @@ export function workplaceMoveRoutes({ store, runner, move, terminals, workplace,
     // 移す前の確かめの中身（元の場所に残る変更・そこで動いているターミナル・移す先にできないワークツリー）
     "GET /api/chats/:chatId/workplace": { run: ({ chatId: chat }) => workplaceMoveCheck(moveDeps, chat, requireProject(store, chat.project_id)) },
     "POST /api/chats/:chatId/workplace": {
-      body: z.object({ worktree_path: z.string().min(1).nullable(), new_worktree_branch: branchName.optional(), carry: z.boolean().optional() }),
+      body: z.object({ worktree_path: z.string().min(1).nullable(), new_worktree_branch: branchName.optional(), new_worktree_base: worktreeBaseSchema.nullable().optional(), carry: z.boolean().optional() }),
       run: async ({ chatId: chat, body }) => {
         runner.requireIdle(chat.id, "作業場所の変更");
         const { input, steps } = await planUserWorkplaceMove(moveDeps, chat, requireProject(store, chat.project_id), body);

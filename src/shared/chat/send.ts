@@ -3,6 +3,7 @@ import type { HandoffFrom, HandoffVia } from "./chatEvent";
 import type { QueueState } from "./chatLive";
 import type { QueueCommand } from "./queueCommand";
 import type { Chat, FirstMessageBody, GitHubLink, MessageBody } from "./types";
+import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { ProviderId } from "@shared/settings/types";
 
 /**
@@ -15,6 +16,8 @@ export interface NewChatBody extends FirstMessageBody {
   group_id?: number;
   worktree_path?: string;
   new_worktree_branch?: string;
+  /** そのブランチの元（new_worktree_branch と一緒に。省けば、ブランチがあれば取り出し、なければ本体のいまのブランチから作る） */
+  new_worktree_base?: WorktreeBase | null;
   /** 結び付ける GitHub の issue・PR（issue から始めた・レビューコメントで直すチャット） */
   github?: GitHubLink;
   /** 動かす AI（省けばプロジェクトの AI。作ったあとは変えない） */

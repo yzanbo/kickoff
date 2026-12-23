@@ -1,15 +1,9 @@
 // 新しいワークツリーのブランチの名前と元を聞くダイアログ（ワークツリーを作る入口で共通）
 import { errorMessage } from "@shared/foundation/errors";
-import type { WorktreeBase, WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
+import type { NewWorktree, WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
 import { alert, prompt } from "@/foundation/ui/kit/ask";
 import { baseFieldStateOf, baseOptionsOf, baseValueOf, chosenBase, type OnExistingBranch } from "./baseFieldModel";
 import { worktreeSource } from "./worktreesStore";
-
-/** 決めた新しいワークツリー（base が null なのは、まだコミットがなく元を選べないときだけ） */
-export interface NewWorktree {
-  branch: string;
-  base: WorktreeBase | null;
-}
 
 interface NewWorktreeAsk {
   /** はじめの元にするブランチの作業場所（null は本体） */
@@ -20,7 +14,7 @@ interface NewWorktreeAsk {
 }
 
 /**
- * ブランチの名前と、何から作るか（元）を聞く。やめた・元の一覧を読めなかったら null。
+ * ブランチの名前と、何から作るか（元）を聞く。やめた・元の一覧を読めなかったら null（答えの base が null なのは、まだコミットがなく元を選べないときだけ）。
  * 一覧は開く前に読む（開いてから届くと、選んだつもりの元が入れ替わる）。読めなければ、違う元で作らないように開かずに知らせる。
  * やりたいことを書いて「AI で提案」を押すと、ブランチ名の案を AI に作ってもらえる
  */

@@ -57,7 +57,7 @@ export async function workplaceMoveCheck(deps: WorkplaceUserMoveDeps, chat: Chat
 
 /**
  * 画面から移すときの、移す先と移す前後の手順を決める（確かめは移す関数 move の前に済ませる）。
- * 新しいワークツリーは、このチャットのいまの作業場所のいまのコミットから作る。持っていくのは新しいワークツリーのときだけ
+ * 新しいワークツリーは選んだ元から作り、元を省いたらこのチャットのいまの作業場所のブランチから作る。持っていくのは新しいワークツリーのときだけ
  */
 export async function planUserWorkplaceMove(
   deps: WorkplaceUserMoveDeps,
@@ -105,8 +105,7 @@ export async function planUserWorkplaceMove(
     input: { worktreePath, reason },
     steps: {
       before: async () => {
-        // いまの作業場所のいまのブランチから（その作業場所でのコミットも入る）。フォルダがなければ本体のブランチから
-        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: null, fromDir });
+        await deps.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, branch, { base: body.new_worktree_base ?? null, fromDir });
         created = true;
         if (!body.carry) return {};
         try {
