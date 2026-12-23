@@ -118,7 +118,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
   return (
     <div className="worktree-bar">
       {pushBlocked !== null ? (
-        <span className="muted">PR は作れません。{pushBlocked}</span>
+        <span className="muted" title={pushBlocked}>プッシュ先のリモートがないので、PR は作れません</span>
       ) : value ? (
         <>
           <span className="pr-chip tag" data-look="outline" data-pr-state={value.state.toLowerCase()} title={value.title}>
