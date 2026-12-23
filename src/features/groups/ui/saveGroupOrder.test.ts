@@ -76,6 +76,29 @@ test("saveGroupOrder: 答えより先に、知らせで画面の並びがそろ�
   assert.deepEqual(spot(1), [2]);
 });
 
+test("saveGroupOrder: 終わったら、画面の並びの知らせを聞くのをやめる（保存できても、失敗しても）", async () => {
+  onTestFinished(() => void vi.restoreAllMocks());
+  const subscribe = groupsStore.subscribe;
+  let listening = 0;
+  vi.spyOn(groupsStore, "subscribe").mockImplementation((key, listener) => {
+    const stop = subscribe(key, listener);
+    listening++;
+    return () => {
+      listening--;
+      stop();
+    };
+  });
+  const answer = deferred<Response>();
+  answers = [answer.promise, Promise.resolve(refusal())];
+  const saving = save(1, { ids: [2, 1], spot: null });
+  assert.equal(listening, 1);
+  answer.resolve(saved());
+  await saving;
+  assert.equal(listening, 0);
+  await assert.rejects(save(1, { ids: [1, 2], spot: null }));
+  assert.equal(listening, 0);
+});
+
 test("saveGroupOrder: 両方が変わる並べ替えに失敗したら、「No Chat Group」の位置を変えずに投げる", async () => {
   answers = [Promise.resolve(refusal())];
   await assert.rejects(save(1, { ids: [2, 3, 1], spot: [] }), { message: "保存できない" });

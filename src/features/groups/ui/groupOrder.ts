@@ -20,15 +20,16 @@ export const parseUngroupedSpot = (value: unknown): SavedUngroupedSpot | undefin
 export const spotAt = (groupIds: readonly number[], at: number): UngroupedSpot => (at > 0 && at >= groupIds.length ? "last" : groupIds.slice(0, at));
 
 /**
- * グループの並びの中の「No Chat Group」の位置（前にあるグループの数）。覚えた位置（saved）があれば、前にあるグループのすぐ後ろか、いちばん下。
+ * グループの並びの中の「No Chat Group」の位置（前にあるグループの数）。覚えた位置（saved）があれば、覚えたグループのうち、いまもあるものの数か、いちばん下。
+ * どこに並んでいるかは見ない: 先の並べ替えが画面に映る前に「No Chat Group」を動かしたときや、DB を控えに戻したあとのように、覚えたグループと並びが合わなくても、
+ * 並べ替えだけで前にある数が変わらないように（並びから探すと、覚えていないグループが前に来ただけで、いちばん上へ飛ぶ）。
  * 覚えていなければ、ボードは先頭・リストとサイドバーはいちばん下（list。スイムレーンと同じ）。
  * 覚える位置はボード・リスト・サイドバーで共通（groupsSettings.ungroupedAt）
  */
 export function ungroupedPosition(saved: SavedUngroupedSpot, groupIds: readonly number[], list: boolean): number {
   if (saved === null) return list ? groupIds.length : 0;
   if (typeof saved === "number") return Math.min(saved, groupIds.length);
-  const at = saved === "last" ? -1 : groupIds.findIndex((id) => !saved.includes(id));
-  return at < 0 ? groupIds.length : at;
+  return saved === "last" ? groupIds.length : groupIds.filter((id) => saved.includes(id)).length;
 }
 
 /** まとまり（自分で作ったグループ → グループなしの順）を、「No Chat Group」を at の位置に入れた並びにする（グループどうしの順は変えない） */

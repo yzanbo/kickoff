@@ -44,6 +44,18 @@ test("覚えた位置: 作ったグループ（並びの最後に入る）は、
   assert.deepEqual(shown([1, 2, 9], spotAt([1, 2], 0)), [UNGROUPED_SORT_ID, 1, 2, 9]);
 });
 
+test("覚えた位置: 先の並べ替えが画面に映る前に「No Chat Group」を動かしても、いちばん上へ飛ばない", () => {
+  // 1・No・2・3 で、3 を 1 の前へ運び、それが映る前に No を 2 の後ろへ運んだ（覚えるのは、そのとき見えていた 1・2 の後ろ）
+  assert.deepEqual(shown([3, 1, 2], spotAt([1, 2, 3], 2)), [3, 1, UNGROUPED_SORT_ID, 2]);
+});
+
+test("spotAt: いちばん下は「いつもいちばん下」。グループがまだなければ、いちばん上", () => {
+  assert.equal(spotAt([1, 2], 2), "last");
+  assert.deepEqual(spotAt([1, 2], 1), [1]);
+  // 前の形で 0（いちばん上）と覚えたプロジェクトに、あとからグループを作っても、上のまま
+  assert.deepEqual(shown([1], spotAt([], 0)), [UNGROUPED_SORT_ID, 1]);
+});
+
 test("parseUngroupedSpot: ID の並び・いちばん下・前の形の数を読む。ほかは覚えていないとみなす", () => {
   for (const value of [[], [3, 1], "last", 0, 2]) assert.deepEqual(parseUngroupedSpot(value), value);
   for (const value of [-1, 1.5, "first", ["a"], [1, null], { at: 1 }, true]) assert.equal(parseUngroupedSpot(value), undefined);
@@ -113,7 +125,10 @@ test("moveGroup: 並びが変わらない所・並びにない ID なら null", 
 test("moveGroup: 保存した並びと位置から決め直しても、落とした所の並びになる（どこからどこへ動かしても）", () => {
   const ids = [1, 2, 3];
   let moved = 0;
-  for (let at = 0; at <= ids.length; at++) {
+  // 並びと合わないもの（3 だけ・3 と 1 など。DB を控えに戻したあと）も入れる
+  const spots: SavedUngroupedSpot[] = [[], [1], [3], [1, 2], [3, 1], [2, 3], "last"];
+  for (const saved of spots) {
+    const at = ungroupedPosition(saved, ids, true);
     const keys = groupSortKeys(ids, at);
     for (const from of keys)
       for (const to of keys)
@@ -121,7 +136,7 @@ test("moveGroup: 保存した並びと位置から決め直しても、落とし
           const move = moveGroup(ids, at, from, to, side);
           if (!move) continue;
           moved++;
-          assert.deepEqual(shown(move.ids ?? ids, move.spot ?? spotAt(ids, at)), moveInList(keys, from, to, side), `前に ${at} 個のとき ${from} を ${to} の ${side} へ`);
+          assert.deepEqual(shown(move.ids ?? ids, move.spot ?? saved), moveInList(keys, from, to, side), `${JSON.stringify(saved)} のとき ${from} を ${to} の ${side} へ`);
         }
   }
   assert.ok(moved > 50, `動かした組: ${moved}`);
