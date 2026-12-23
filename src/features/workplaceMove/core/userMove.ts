@@ -9,7 +9,7 @@ import { fileNames } from "@shared/foundation/fileNames";
 import { applyCarry, carryChanges, carryMissing, carryRefusal, dropCarry, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import { applyCarryTo } from "@/foundation/core/workplace/carryApply";
 import { keepCarryBackup } from "@/foundation/core/workplace/carryBackup";
-import { HalfStashed, stashForCarry } from "@/foundation/core/workplace/carryStash";
+import { HalfStashed, stashForCarry, type StashedChanges } from "@/foundation/core/workplace/carryStash";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { findWorktree, newWorktreeProblem, worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -92,7 +92,7 @@ export async function planUserWorkplaceMove(
   const refusal = body.carry ? await carryRefusal(fromDir) : null;
   if (refusal) throw new Invalid(refusal);
   const worktreePath = await worktreePathFor(project.repo_path, branch);
-  let carried: CarriedChanges | null = null;
+  let carried: StashedChanges | null = null;
   /** 退避に入れる途中で失敗し、元の場所へ戻しきれなかった変更の知らせ */
   let stranded: string | null = null;
   let made: MadeWorktree | null = null;
@@ -124,7 +124,7 @@ export async function planUserWorkplaceMove(
           const outcome = await applyCarryTo(worktreePath, carried).finally(() => made?.mark());
           const carry = await carryRecord(worktreePath, outcome, carried.sha);
           keep = carry !== null;
-          return { carried: true, carry, submodulesLeft: submodules };
+          return { carried: true, carry, submodulesLeft: submodules, copiesLeft: carried.left };
         } catch (e) {
           if (e instanceof HalfStashed) stranded = leftoverNote(e.carried.tag, e.files);
           throw new Invalid(`コミットしていない変更を持っていけなかったので、作業場所を移しませんでした（${e instanceof Error ? e.message : String(e)}）`);
@@ -150,7 +150,8 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
     const unresolved = await unresolvedFiles(dir).catch((): string[] => []);
     const missing = await carryMissing(dir, carried).catch(() => null);
     const files = missing ? [...missing.tracked, ...missing.untracked].filter((file) => !unresolved.includes(file)) : [];
-    return leftoverNote(carried.tag, files, unresolved);
+    // 元の場所から外せていなかった新しいファイルがあると、もうあるので失敗と返る。どれもその中身であるなら、戻せている
+    if (!missing || files.length + unresolved.length > 0) return leftoverNote(carried.tag, files, unresolved);
   }
   await dropCarry(dir, carried).catch(() => {});
   return null;

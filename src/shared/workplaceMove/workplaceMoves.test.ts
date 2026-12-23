@@ -71,3 +71,8 @@ test("マージの決まりで入らなかった変更は、会話の 1 行と A
   assert.doesNotMatch(note, /ステージは外れて/);
   assert.match(workplaceMoveNote({ ...data, carry: { ...carry, unstaged: true } }), /持ってきた変更は入りましたが[\s\S]*lock\.txt/);
 });
+
+test("元の場所から外せなかった新しいファイルは、会話の 1 行と AI への知らせに、両方にあることを書く", () => {
+  const data = { from: main, to: wtA, reason: "user" as const, carried: true as const, copies_left: ["ro/new.txt"] };
+  for (const text of [workplaceMoveLine(data), workplaceMoveNote(data)]) assert.match(text, /元の作業場所にも同じものが残っている新しいファイル: ro\/new\.txt/);
+});

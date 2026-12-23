@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
 import { chatOf, eventsOf } from "@/features/chat/core/testing";
@@ -76,3 +76,33 @@ for (const [name, touch] of TOUCHED) {
     assert.equal(notices.filter((m) => m.includes("消さずに残しました")).length, 1);
   });
 }
+
+/** 書き込めないフォルダの中に新しいファイルがある（git stash は成功と答えるが、外せずに元の場所にも残る） */
+async function unwritable() {
+  const t = await movable({ "a.txt": "a\n", "ro/t.txt": "t\n" });
+  t.write("a.txt", "mine\n");
+  t.write("ro/new.txt", "new\n");
+  const folder = path.join(t.repo, "ro");
+  fs.chmodSync(folder, 0o555);
+  onTestFinished(() => fs.chmodSync(folder, 0o755));
+  return t;
+}
+
+test("元の場所から外せなかった新しいファイルは、両方にあることを区切りに残す", async () => {
+  const { ctx, chatId, repo } = await unwritable();
+  const res = await moveTo(ctx, chatId, "feat/copies");
+  assert.equal(res.status, 200);
+  assert.equal(fs.readFileSync(path.join(res.body.chat.worktree_path, "ro/new.txt"), "utf8"), "new\n");
+  assert.ok(fs.existsSync(path.join(repo, "ro/new.txt")));
+  const moved = (await eventsOf(ctx, chatId)).findLast((e) => e.type === "workplace_moved");
+  assert.deepEqual(moved?.type === "workplace_moved" && moved.data.copies_left, ["ro/new.txt"]);
+});
+
+test("外せなかった新しいファイルがあるまま移せなかったとき、中身がそろっていれば戻せたものとし、退避を消す", async () => {
+  const { ctx, chatId, repo, git } = await unwritable();
+  ctx.provider.copyError = "壊れています";
+  const res = await moveTo(ctx, chatId, "feat/copies");
+  assert.equal(res.status, 400);
+  assert.doesNotMatch(res.body.error, /戻せませんでした/);
+  assert.deepEqual([fs.readFileSync(path.join(repo, "a.txt"), "utf8"), git("stash", "list")], ["mine\n", ""]);
+});

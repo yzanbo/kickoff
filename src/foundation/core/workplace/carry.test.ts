@@ -134,3 +134,18 @@ test("中にある別の Git リポジトリは、コミットがなくても退
   await applyCarry(app, carried);
   assert.deepEqual(await carryMissing(app, carried), { tracked: [], untracked: [] });
 });
+
+test("Git の退避が受け付けない変更（git add -N・大文字と小文字だけの改名）は、名前を挙げて持っていく前に断る", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n", "b.txt": "b\n" } });
+  // 名前の大文字・小文字を区別しないディスクのとおりに動かす
+  git("config", "core.ignorecase", "true");
+  fs.writeFileSync(path.join(dir, "new.txt"), "new\n");
+  git("add", "-N", "new.txt");
+  assert.match((await carryRefusal(dir)) ?? "", /git add -N[^:]*: new\.txt。/);
+  git("add", "new.txt");
+  assert.equal(await carryRefusal(dir), null);
+  git("mv", "a.txt", "A.txt");
+  assert.match((await carryRefusal(dir)) ?? "", /大文字・小文字だけ[^:]*: a\.txt → A\.txt。/);
+  git("mv", "A.txt", "other.txt");
+  assert.equal(await carryRefusal(dir), null, "ほかの名前への変更は持っていける");
+});

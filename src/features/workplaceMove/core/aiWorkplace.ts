@@ -36,7 +36,7 @@ interface AiWorkplaceMoveInput {
   project?: string | number;
 }
 
-/** 持っていく変更（submodules = 中の変更を持っていけず、元の作業場所に残すサブモジュール） */
+/** 持っていく変更（submodules = 中の変更を持っていけず、元の作業場所に残す、サブモジュールと中の別のリポジトリ） */
 interface CarryRequest {
   label: string;
   files: string[];

@@ -27,12 +27,25 @@ export async function carryRefusal(dir: string): Promise<string | null> {
   if (operation) return `${GIT_OPERATION_LABELS[operation]}の途中なので、コミットしていない変更を持っていけません。変更の画面で「続ける」か「取りやめる」を押して終えてから、やり直してください`;
   const unresolved = await unresolvedFiles(dir);
   if (unresolved.length > 0) return `ぶつかったまま解決していないファイルがあるので、コミットしていない変更を持っていけません: ${fileNames(unresolved)}。中身を直し、変更の画面で解決済みにしてからやり直してください`;
+  const top = git((await repoTop(dir)) ?? dir);
+  const intended = await diffNames(top, "--diff-filter=A");
+  if (intended.length > 0) return `中身をまだステージしていない新しいファイル（git add -N）があり、Git の退避が受け付けないので、コミットしていない変更を持っていけません: ${fileNames(intended)}。変更の画面でステージしてからやり直してください`;
+  const recased = await caseRenames(top);
+  if (recased.length > 0) return `大文字・小文字だけを変えた名前の変更があり、Git の退避が受け付けないので、コミットしていない変更を持っていけません: ${fileNames(recased)}。先にコミットするか、名前を戻してからやり直してください`;
   const prefix = await gitPrefix(dir);
   if (!prefix) return null;
   const staged = await git(dir).nul(["diff", "--cached", "--name-only", "--no-renames", "--no-relative", "-z"]);
   const outside = staged.filter((file) => !file.startsWith(`${prefix}/`));
   if (outside.length === 0) return null;
   return `プロジェクトのフォルダ（${prefix}）の外に、ステージした変更があるので、コミットしていない変更を持っていけません: ${fileNames(outside)}。ステージを外すか、コミットしてからやり直してください`;
+}
+
+/** ステージした、大文字・小文字だけの名前の変更（「前 → 後」。区別しないディスクでは、git stash が前の名前を書き戻せずに失敗する） */
+async function caseRenames(top: Git): Promise<string[]> {
+  if ((await top.maybe(["config", "--type=bool", "core.ignorecase"])).trim() !== "true") return [];
+  const [deleted, added] = await Promise.all([diffNames(top, "--cached", "--diff-filter=D"), diffNames(top, "--cached", "--diff-filter=A")]);
+  const before = new Map(deleted.map((name) => [name.toLowerCase(), name]));
+  return added.flatMap((name) => (before.has(name.toLowerCase()) ? [`${before.get(name.toLowerCase())} → ${name}`] : []));
 }
 
 /**
