@@ -165,12 +165,13 @@ interface CarriedFile {
 
 /**
  * 持っていった変更が、そのままでは入らなかったとき。unresolved: 移した先の中身とぶつかったファイル / blocked: 移した先に別の中身があり、入らなかった新しいファイル /
- * unstaged: ステージの状態が元どおりでない / backup: 控えのコミットの番号
+ * unstaged: ステージの状態が元どおりでない / untaken: 移した先のマージの決まり（.gitattributes）のために入らず、移した先の中身のままのファイル（なければ付けない） / backup: 控えのコミットの番号
  */
 export interface WorkplaceCarry {
   unresolved: CarriedFile[];
   blocked: CarriedFile[];
   unstaged: boolean;
+  untaken?: string[];
   backup: string;
 }
 

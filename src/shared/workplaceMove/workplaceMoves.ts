@@ -5,7 +5,7 @@ import type { ChatEventDataOf, WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef
 import type { ProviderId } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { folderName, workplaceLabel } from "@shared/chat/workplaceBoundaries";
-import { carryLines, carryUnstagedNote, submodulesNote } from "./carryNotes";
+import { carryLines, carryUnstagedNote, carryUntakenNote, submodulesNote } from "./carryNotes";
 
 type MoveData = ChatEventDataOf<"workplace_moved">;
 
@@ -64,8 +64,11 @@ const REASON_WORDS: Record<WorkplaceMoveReason, string> = {
 
 /** そのままでは入らなかった変更のこと。直すものがあるときの中身は、直し終えるまで添える知らせ（carryConflictNote）で伝える */
 function carriedState(carry: WorkplaceCarry): string {
-  if (carry.unresolved.length + carry.blocked.length === 0) return carryUnstagedNote(carry);
-  return "その一部は、移した先の中身とぶつかりました（まだ直っていないものがあれば、別の知らせで伝えます）。";
+  const conflicted = carry.unresolved.length + carry.blocked.length > 0;
+  return [
+    ...(conflicted ? ["その一部は、移した先の中身とぶつかりました（まだ直っていないものがあれば、別の知らせで伝えます）。"] : carry.unstaged ? [carryUnstagedNote(carry)] : []),
+    ...(carry.untaken?.length ? [carryUntakenNote(carry.untaken, carry.backup)] : []),
+  ].join("\n");
 }
 
 /** コミットしていない変更がどうなったか（AI への知らせ） */

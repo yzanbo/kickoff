@@ -1,0 +1,78 @@
+// 画面からチャットの作業場所を移す API のうち、持っていった変更の控えと、移せなかったときに作ったワークツリーを消してよいかの確かめ
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import { setup } from "@/app/core/testing/testServer";
+import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
+import { chatOf, eventsOf } from "@/features/chat/core/testing";
+import { mainChat } from "@/features/workplaceMove/core/testing";
+
+type Ctx = ReturnType<typeof setup>;
+
+async function movable(files: Record<string, string>) {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const chatId = await mainChat(ctx, files);
+  const { repo_path: repo } = ctx.project;
+  return { ctx, chatId, repo, git: gitIn(repo), write: (name: string, text: string) => fs.writeFileSync(path.join(repo, name), text) };
+}
+
+/** 変更を持って新しいワークツリーへ移す */
+const moveTo = (ctx: Ctx, chatId: number, branch: string, base?: string) =>
+  ctx.call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: branch, carry: true, ...(base ? { new_worktree_base: { kind: "branch", ref: base } } : {}) });
+
+const backups = (git: ReturnType<typeof gitIn>) => git("for-each-ref", "--format=%(objectname)", "refs/kickoff/carry/").split("\n").filter(Boolean);
+
+test("移した先のマージの決まり（merge=ours）で変更が入らなかったら、そのファイルを会話と返事に挙げ、退避を一覧に残す", async () => {
+  const { ctx, chatId, repo, git, write } = await movable({ ".gitattributes": "lock.txt merge=ours\n", "lock.txt": "1\n2\n3\n4\n5\n", "a.txt": "a\n" });
+  git("config", "merge.ours.driver", "true");
+  git("switch", "-q", "-c", "theirs");
+  commitFile(repo, "lock.txt", "theirs\n2\n3\n4\n5\n", "theirs");
+  git("switch", "-q", "main");
+  write("lock.txt", "1\n2\n3\n4\nmine\n");
+  write("a.txt", "mine\n");
+  const res = await moveTo(ctx, chatId, "feat/ours", "refs/heads/theirs");
+  assert.equal(res.status, 200);
+  assert.deepEqual([res.body.carry.untaken, res.body.carry.unresolved, res.body.carry.unstaged], [["lock.txt"], [], false]);
+  assert.equal(fs.readFileSync(path.join(res.body.chat.worktree_path, "a.txt"), "utf8"), "mine\n");
+  assert.equal(git("show", "stash@{0}:lock.txt"), "1\n2\n3\n4\nmine\n");
+  assert.deepEqual(backups(git), [res.body.carry.backup]);
+});
+
+test("そのまま入ったときも控えを残す（退避の一覧には残さない）", async () => {
+  const { ctx, chatId, git, write } = await movable({ "a.txt": "a\n" });
+  write("a.txt", "mine\n");
+  const res = await moveTo(ctx, chatId, "feat/clean");
+  assert.deepEqual([res.status, res.body.carry, git("stash", "list")], [200, null, ""]);
+  const [sha] = backups(git);
+  assert.equal(git("show", `${sha}:a.txt`), "mine\n");
+});
+
+const TOUCHED: [string, (ctx: Ctx, wt: string) => void][] = [
+  ["変更した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "a.txt"), "ほかの変更\n")],
+  ["新しいファイルを足した", (_ctx, wt) => fs.writeFileSync(path.join(wt, "other.txt"), "ほか\n")],
+  ["コミットした", (_ctx, wt) => commitFile(wt, "other.txt", "ほか\n", "ほか")],
+  ["ほかのチャットの作業場所になった", (ctx, wt) => void ctx.store.chats.create({ project_id: ctx.project.id, provider: "claude", title: "ほか", status: "completed", worktree_path: wt })],
+];
+
+for (const [name, touch] of TOUCHED) {
+  test(`移せなかったとき、作ったワークツリーをその間にほかの人が使っていたら（${name}）、消さずに残して知らせる。持っていった変更は元の場所へ戻す`, async () => {
+    const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n" });
+    write("b.txt", "mine\n");
+    let wt = "";
+    ctx.provider.onCopy = () => {
+      wt = git("worktree", "list", "--porcelain").match(/^worktree (.*feat-used)$/m)?.[1] ?? "";
+      touch(ctx, wt);
+    };
+    ctx.provider.copyError = "壊れています";
+    const res = await moveTo(ctx, chatId, "feat/used");
+    assert.equal(res.status, 400);
+    assert.match(res.body.error, /会話を新しいセッションに写せなかった[\s\S]*移すために作ったワークツリー（feat\/used）は[\s\S]*消さずに残しました/);
+    assert.ok(fs.existsSync(wt));
+    assert.match(git("branch", "--list", "feat/used"), /feat\/used/);
+    assert.equal(fs.readFileSync(path.join(repo, "b.txt"), "utf8"), "mine\n");
+    assert.equal((await chatOf(ctx, chatId)).worktree_path, null);
+    const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+    assert.equal(notices.filter((m) => m.includes("消さずに残しました")).length, 1);
+  });
+}

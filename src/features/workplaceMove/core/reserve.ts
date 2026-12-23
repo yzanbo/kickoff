@@ -97,7 +97,7 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan:
       const target = body.new_worktree_branch ? undefined : body.worktree_path;
       const busy = busyChatsIn(store, isBusy, project.id, chatId, target);
       const running = runningTerminals(deps, dir, project.id).map(terminalLabel);
-      const { input, steps } = await planUserWorkplaceMove({ reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace, now: deps.now }, chat, project, body, "ai");
+      const { input, steps } = await planUserWorkplaceMove({ store, reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace, now: deps.now }, chat, project, body, "ai");
       if (!current()) return "done";
       await deps.move(chatId, { ...input, ...(running.length ? { running } : {}), ...(busy ? { busy } : {}), ...(afterFinish ? { afterFinish: true } : {}) }, { ...steps, confirm });
     } else confirm();

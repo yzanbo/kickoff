@@ -3,6 +3,7 @@ import type { ChatEventDataOf, WorkplaceCarry } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import { carryConflictNote } from "@shared/workplaceMove/carryNotes";
 import { hashFiles, openCarryFiles, type CarryOutcome } from "@/foundation/core/workplace/carryApply";
+import { untakenFiles } from "@/foundation/core/workplace/carryUntaken";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 
@@ -17,9 +18,12 @@ export function carryLabel(chat: Pick<Chat, "id" | "title">, branch: string): st
 
 /** 区切りに残す記録（そのまま入ったなら null）。backup = 控えのコミット */
 export async function carryRecord(dir: string, outcome: CarryOutcome, backup: string): Promise<WorkplaceCarry | null> {
-  if (outcome.kind === "clean") return null;
-  if (outcome.kind === "unstaged") return { unresolved: [], blocked: [], unstaged: true, backup };
-  return { unresolved: await hashFiles(dir, outcome.unresolved), blocked: await hashFiles(dir, outcome.blocked), unstaged: outcome.unstaged, backup };
+  // 調べられなくても、控えは残すので移すのは止めない
+  const untaken = await untakenFiles(dir, { sha: backup }).catch((): string[] => []);
+  if (outcome.kind === "clean" && untaken.length === 0) return null;
+  const left = { ...(untaken.length ? { untaken } : {}), backup };
+  if (outcome.kind !== "conflict") return { unresolved: [], blocked: [], unstaged: outcome.kind === "unstaged", ...left };
+  return { unresolved: await hashFiles(dir, outcome.unresolved), blocked: await hashFiles(dir, outcome.blocked), unstaged: outcome.unstaged, ...left };
 }
 
 /** 作業場所を移した区切り（記録の ID と中身） */

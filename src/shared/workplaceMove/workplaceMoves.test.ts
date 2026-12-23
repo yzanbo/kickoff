@@ -61,3 +61,13 @@ test("移したあとの会話の文: 移しても会話を続けられる AI �
   assert.equal(movedConversationNote("codex"), "会話はそのまま続きます");
   assert.equal(movedConversationNote("gemini"), "新しい会話にして、これまでの会話の記録を引き継ぎます");
 });
+
+test("マージの決まりで入らなかった変更は、会話の 1 行と AI への知らせに挙げる（ステージが外れていなければ、そのことは書かない）", () => {
+  const carry = { unresolved: [], blocked: [], unstaged: false, untaken: ["lock.txt"], backup: "abc" };
+  const data = { from: main, to: wtA, reason: "user" as const, carried: true as const, carry };
+  assert.match(workplaceMoveLine(data), /マージの決まり（\.gitattributes）のために入らず、移した先の中身のままのファイル: lock\.txt/);
+  const note = workplaceMoveNote(data);
+  assert.match(note, /入らず、移した先の中身のままです: lock\.txt。[\s\S]*git show abc:/);
+  assert.doesNotMatch(note, /ステージは外れて/);
+  assert.match(workplaceMoveNote({ ...data, carry: { ...carry, unstaged: true } }), /持ってきた変更は入りましたが[\s\S]*lock\.txt/);
+});
