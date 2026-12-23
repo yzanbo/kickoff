@@ -212,7 +212,7 @@ export default {
     {
       name: "core-clock",
       files: ["src/foundation/core/**", "src/features/chat/core/**"],
-      allow: ["src/foundation/core/clock.ts", "src/foundation/core/testing/manualClock.ts"],
+      allow: ["src/foundation/core/clock.ts"],
       forbid: [{ call: "setTimeout" }, { call: "setInterval" }, { member: "Date.now" }, { new: "Date", args: 0 }],
       message: "setTimeout・setInterval・Date.now()・new Date() を直に書かない（Clock を受けて clock.setTimeout・clock.now()・clock.iso() に）",
     },

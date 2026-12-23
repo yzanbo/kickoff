@@ -115,6 +115,9 @@ function levelHead(chat: Chat, by: BucketBy | undefined, ctx: BucketContext, col
       return chat.task ? taskHead(chat.project_id, chat.task, parent) : untaskedHead(chat.project_id, parent);
     case "taskState":
       return taskPhaseHead(chat.task ? taskPhaseOf(chat.task.state) : null, scope, parent);
+    // 分け方を足して書き忘れると、ここが型の検査で落ちる（黙って undefined を返すと、チャットが一覧から消える）
+    default:
+      return by satisfies never;
   }
 }
 
@@ -158,6 +161,9 @@ export function draftHead(target: DraftTarget, by: BucketBy | undefined, ctx: Bu
     case "status":
     case "taskState":
       return undefined;
+    // 分け方を足して書き忘れると、ここが型の検査で落ちる（黙って undefined を返すと、下書きが一覧から消える）
+    default:
+      return by satisfies never;
   }
 }
 

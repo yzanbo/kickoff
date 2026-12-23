@@ -95,6 +95,9 @@ function valueOf(chat: Chat, key: ChatSortKey, ctx: ChatSortContext): SortValue 
       return chat.active_at;
     case "created":
       return chat.created_at;
+    // 並び順を足して値を書き忘れると、ここが型の検査で落ちる
+    default:
+      return key satisfies never;
   }
 }
 
