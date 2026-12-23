@@ -55,6 +55,8 @@ export const NOTHING_TO_FIX: Record<ReviewSide, string> = {
 };
 /** 指摘の登録もレビューの回もなく、レビューのファイルだけがあるときの文（指摘がファイルの中にだけあるかもしれないので、「ありません」と言い切らない） */
 export const ONLY_REVIEW_FILE = "レビューのファイルを読み、問題がなければ進めます。";
+/** 指摘の登録もレビューの回もなく、ファイルの一覧をまだ読めていないときの文 */
+export const NO_FINDINGS_YET = "登録された指摘は、まだありません。";
 
 /** AI の番で、いつもの作業中ではない様子（openFirst = 「チャットを開く」を塗りつぶす・keepOn = 「続ける」も出せる） */
 export interface WaitingLook {
@@ -83,19 +85,20 @@ export const LOCK_LOOKS: Record<TaskLockKind, WaitingLook | null> = {
   queued: waiting(TURN_LABEL, (chat) => `前の作業が終わると、自動で始まります。（${chat}の送信待ち）`),
 };
 
-/** これから送る・再開の指示を送っている（短い間だけ） */
-export const STARTING_LOOK = waiting(TURN_LABEL, () => "まもなく始まります。");
+/** 再開の指示を送っている（短い間だけ） */
+const STARTING_LOOK = waiting(TURN_LABEL, () => "まもなく始まります。");
 const PLACE_LOOK = waiting(TURN_LABEL, () => "作業場所の片付けが終わると、自動で始まります。");
-const QUEUE_OTHER = stuck(QUEUE_STUCK_LABEL, () => "チャットを開いて、送信待ちを確かめてください。");
+/** 送信待ちに残ったまま、自動では送られない */
+export const QUEUE_STUCK = stuck(QUEUE_STUCK_LABEL, () => "チャットを開いて、送信待ちを確かめてください。");
 
 /** いまの依頼が送信待ちに残ったまま動かない理由ごと。「続ける」は出さない（新しい依頼になり、残っていた依頼が外れるため） */
 export const QUEUE_LOOKS: Record<QueueWaitReason, WaitingLook> = {
-  busy: QUEUE_OTHER,
+  busy: QUEUE_STUCK,
   paused: stuck(QUEUE_STUCK_LABEL, () => "送信待ちを止めてあります。チャットで再開すると始まります。"),
-  recovery: QUEUE_OTHER,
-  handoff: QUEUE_OTHER,
-  editing: QUEUE_OTHER,
-  hold: QUEUE_OTHER,
+  recovery: QUEUE_STUCK,
+  handoff: QUEUE_STUCK,
+  editing: QUEUE_STUCK,
+  hold: QUEUE_STUCK,
   trust: stuck(QUEUE_STUCK_LABEL, () => "プロジェクトを信頼すると始まります。"),
   workplace: PLACE_LOOK,
   note: waiting(TURN_LABEL, () => "ノートの準備が終わると、自動で始まります。"),

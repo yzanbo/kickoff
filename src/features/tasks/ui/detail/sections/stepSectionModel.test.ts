@@ -28,14 +28,14 @@ test("種類ごとにリストを作った順に並べ、その種類で最後�
     ],
   );
   // 進みと残りは、最後に使ったリストだけ（前のリストの残りは数えない）
-  assert.deepEqual([impl.note.text, impl.facts, impl.latest], ["1/1", { filled: true, finished: true, left: 0 }, "list:2"]);
+  assert.deepEqual([impl.note?.text, impl.facts, impl.latest], ["1/1", { filled: true, finished: true, left: 0 }, "list:2"]);
 
   const fix = stepSectionViewOf(detail, "fix");
   assert.deepEqual(
     fix.lists.map((l) => [l.head, l.current, l.defaultOpen]),
     [["修正 1（指摘 3 件）　1/2", true, true]],
   );
-  assert.deepEqual([fix.note.text, fix.facts], ["1/2", { filled: true, finished: true, left: 1 }]);
+  assert.deepEqual([fix.note?.text, fix.facts], ["1/2", { filled: true, finished: true, left: 1 }]);
 });
 
 test("実装のリストがまだなければ、足すと「実装 1」ができる空のリストを開いて出す（修正のリストだけがあっても出し、いまのリストとは示さない）。修正は何も出さない", () => {
@@ -50,7 +50,7 @@ test("実装のリストがまだなければ、足すと「実装 1」ができ
     stepSectionViewOf(onlyFix, "impl").lists.map((l) => [l.key, l.current]),
     [["new", false]],
   );
-  assert.deepEqual(stepSectionViewOf(makeTaskDetail(1), "fix"), { lists: [], latest: null, facts: { filled: false, finished: false, left: 0 }, note: { text: "0/0", tone: "plain" } });
+  assert.deepEqual(stepSectionViewOf(makeTaskDetail(1), "fix"), { lists: [], latest: null, facts: { filled: false, finished: false, left: 0 }, note: null });
 });
 
 test("リストはあってもステップがなければ、中身がない（見出しは「まだありません」になる）", () => {

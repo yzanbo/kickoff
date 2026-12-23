@@ -25,11 +25,13 @@ function lastRoundOf(entries: readonly EntryFacts[], side?: ReviewSide): { side:
 /**
  * 指摘を数える欄。最後に挙がった回で数え、どの回でも挙がっていなければ、その側の「手動登録の指摘」。
  * 仕様側の指摘が実装後レビューで再び挙がり、そのあとタスクが仕様か設計へ戻ったら、仕様レビューで数える
- * （そこで直すのは仕様側の指摘だけなので、直す指摘がいまの作業の欄にないことにならないように）
+ * （そこで直すのは仕様側の指摘だけなので、直す指摘がいまの作業の欄にないことにならないように）。逆に、実装側の指摘は、仕様レビューの間に
+ * 未対応へ戻して仕様レビューの回が付いても、実装後レビューで数える（仕様の修正では直さないため）
  */
 export function findingHomeOf(f: HomeFacts, state: TaskState): FindingHome {
   const last = lastRoundOf(f.entries);
   if (last === null) return { side: f.side, reviewId: null };
+  if (last.side === "spec" && f.side === "impl") return lastRoundOf(f.entries, "impl") ?? { side: "impl", reviewId: null };
   if (last.side === "impl" && f.side === "spec" && sideOfPhase(taskPhaseOf(state)) === "spec") return lastRoundOf(f.entries, "spec") ?? { side: "spec", reviewId: null };
   return last;
 }

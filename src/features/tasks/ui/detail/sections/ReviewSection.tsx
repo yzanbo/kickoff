@@ -129,7 +129,7 @@ export function ReviewSection({ projectId, detail, side, counts }: { projectId: 
         <p className="task-detail-note muted small">{REVIEW_SIDE_LABELS[side]}の回は、まだ始まっていません（AI がレビューを始めると、ここに回が出ます）。</p>
       )}
       {view.rounds.map((round) => (
-        <TaskReviewRound key={round.review.id} projectId={projectId} number={task.number} round={round} />
+        <TaskReviewRound key={round.review.id} projectId={projectId} task={task} round={round} />
       ))}
       {view.standalone.length > 0 && <ManualFindings projectId={projectId} number={task.number} side={side} findings={view.standalone} />}
       {files !== null && files.length > 0 && <ReviewFiles projectId={projectId} task={task} side={side} files={files} />}

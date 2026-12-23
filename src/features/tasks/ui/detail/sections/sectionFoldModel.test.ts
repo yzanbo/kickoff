@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { keepsOpen, sectionOpenOf, withSectionOpen } from "./sectionFoldModel";
+import { keepsOpen, keptDefaultOf, sectionOpenOf, withSectionOpen } from "./sectionFoldModel";
 
 const FIRST = "2026-12-01T00:00:00Z";
 const SECOND = "2026-12-02T00:00:00Z";
@@ -21,6 +21,13 @@ test("資料の欄と記録: 状態が変わっても、自分で開け閉めし
   assert.equal(sectionOpenOf(folds, SECOND, "chats", false), true);
   assert.equal(sectionOpenOf(folds, SECOND, "files", true), true);
   assert.deepEqual(withSectionOpen(folds, SECOND, "files", false), { at: SECOND, work: {}, rest: { chats: true, files: false } });
+});
+
+test("初めの値: 同じ状態のあいだは、開く側へだけ変わる（最後の 1 件を操作しても閉じない）。状態が変わったら新しい値にする", () => {
+  const opened = keptDefaultOf({ at: FIRST, open: false }, FIRST, true);
+  assert.deepEqual(opened, { at: FIRST, open: true });
+  assert.equal(keptDefaultOf(opened, FIRST, false), opened);
+  assert.deepEqual(keptDefaultOf(opened, SECOND, false), { at: SECOND, open: false });
 });
 
 test("初めの値が変わって閉じるときは、書きかけがあれば開いたままにする", () => {

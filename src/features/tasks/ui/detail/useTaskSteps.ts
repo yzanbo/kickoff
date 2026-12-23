@@ -55,7 +55,7 @@ export function useTaskSteps(projectId: number, detail: TaskDetail, view: StepLi
     saving,
     saveFailed,
     drag,
-    toggle: (step: TaskStep, checked: boolean) => void tasksApi("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams(step), body: { checked } }).then(put, failed),
+    toggle: (step: TaskStep, checked: boolean) => tasksApi("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams(step), body: { checked } }).then(put, failed),
     saveText: (step: TaskStep, text: string) => {
       setEditing(null);
       void tasksApi("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams(step), body: { text } }).then(put, failed);

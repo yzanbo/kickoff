@@ -6,7 +6,8 @@ import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { SideCounts } from "@shared/tasks/findingHome";
 import type { TaskLock, TaskLockKind } from "@shared/tasks/lock";
 import type { TaskStall } from "@shared/tasks/stall";
-import { makeTaskDetail, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
+import type { ReviewSide } from "@shared/tasks/reviews";
+import { makeTaskDetail, makeTaskReview, makeTaskStep, makeTaskStepList, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { compactButtonAt, nextActionOf, type NextActionFiles, type NextActionView, type NextButton } from "./nextActionModel";
@@ -18,14 +19,16 @@ const CHAT = { id: 7, name: "実装" };
 interface Extra {
   detail?: Partial<TaskDetail>;
   specOpen?: number;
+  /** 実装後レビューの欄で数える指摘の数 */
+  implTotal?: number;
   files?: NextActionFiles | null;
 }
 
-const look = (state: TaskState, task: Partial<TaskSummary> = {}, { detail, specOpen = 0, files = NO_FILES }: Extra = {}): NextActionView | null =>
+const look = (state: TaskState, task: Partial<TaskSummary> = {}, { detail, specOpen = 0, implTotal = 0, files = NO_FILES }: Extra = {}): NextActionView | null =>
   nextActionOf({
     projectId: 1,
     detail: makeTaskDetail(1, { task: makeTaskSummary(1, { state, ...task }), ...detail }),
-    counts: { spec: { ...NO_COUNTS, open: specOpen }, impl: NO_COUNTS },
+    counts: { spec: { ...NO_COUNTS, open: specOpen, total: specOpen }, impl: { ...NO_COUNTS, total: implTotal } },
     files,
   });
 
@@ -37,7 +40,8 @@ function lineOf(v: NextActionView | null): string {
   return [v.tone, v.label, v.text, ...(v.progress === null ? [] : [v.progress]), buttons].join(" | ");
 }
 
-const lockOf = (kind: TaskLockKind): TaskLock => ({ kind, chat_id: CHAT.id, chat_name: CHAT.name, has_queue: false });
+const done = (side: ReviewSide) => makeTaskReview(1, { side, status: "completed" });
+const lockOf = (kind: TaskLockKind): TaskLock => ({ kind, chat_id: CHAT.id, chat_name: CHAT.name, has_queue: kind === "queued" });
 const resume = (wait: ResumeWait, request_queued = false): TaskStall => ({ kind: "resume", chat: CHAT, wait, request_queued });
 
 test("人の番: 状態ごとの文とボタン（塗りつぶしは右端に 1 つ。次へ進める先がほかにもあれば左に並べる）", () => {
@@ -73,10 +77,10 @@ test("レビュー確認: 直す範囲に未対応があれば直すボタン（
   assert.deepEqual(impl?.links, ["実装後レビュー 2.md"]);
   // 仕様レビュー確認で実装側だけが残っていても、直す範囲は仕様側だけなので 0 件
   assert.equal(
-    lineOf(look("spec_review_checking", { open_findings_count: 3, total_findings_count: 3 }, { files })),
+    lineOf(look("spec_review_checking", { open_findings_count: 3 }, { files, detail: { reviews: [done("spec")] } })),
     "human | あなたの番 | 直す指摘はありません。実装へ進めます。 | **実装待ちにする**",
   );
-  assert.equal(lineOf(look("impl_review_checking", { review_completed_count: 1 })), "human | あなたの番 | 直す指摘はありません。完了確認へ進めます。 | **完了確認にする**");
+  assert.equal(lineOf(look("impl_review_checking", {}, { implTotal: 1 })), "human | あなたの番 | 直す指摘はありません。完了確認へ進めます。 | **完了確認にする**");
 });
 
 test("レビュー確認: 記録がなくファイルだけなら言い切らず、何もなければ進むボタンを目立たせない（一覧を読み終わるまでは「まだありません」を出さない）", () => {
@@ -88,7 +92,9 @@ test("レビュー確認: 記録がなくファイルだけなら言い切らず
     lineOf(look("spec_review_checking")),
     "human | あなたの番 | レビューのファイル（仕様レビュー.md）も指摘も、まだありません。 | 実装待ちにする",
   );
-  assert.equal(look("spec_review_checking", {}, { files: null })?.text, "直す指摘はありません。実装へ進めます。");
+  // 跡はその側のものだけを見る（仕様レビューの記録があっても、実装後レビューをしたとは言わない）
+  assert.equal(look("impl_review_checking", { review_completed_count: 1 }, { detail: { reviews: [done("spec")] }, specOpen: 1 })?.text, "レビューのファイル（実装後レビュー.md）も指摘も、まだありません。");
+  assert.equal(lineOf(look("spec_review_checking", {}, { files: null })), "human | あなたの番 | 登録された指摘は、まだありません。 | 実装待ちにする");
 });
 
 test("設計確認: 設計書と仕様書を開くリンク。設計書がまだなければそう伝える（一覧を読み終わるまでは出さない）", () => {
@@ -102,7 +108,7 @@ test("設計確認: 設計書と仕様書を開くリンク。設計書がまだ
 test("AI の作業中: いまのステップか状態の文と進み。ボタンは作業中のチャットを開くだけ（「続ける」は出さない）", () => {
   const lock = lockOf("busy");
   const list = makeTaskStepList(1);
-  const steps = [makeTaskStep(1, "準備", { checked_at: "2026-12-01T00:00:00Z" }), makeTaskStep(2, "欄に分ける"), makeTaskStep(3, "確かめる")];
+  const steps = [makeTaskStep(1, "準備", { checked_at: "2026-12-01T00:00:00Z" }), makeTaskStep(2, "欄に分ける\n詳しい手順は枠に出さない"), makeTaskStep(3, "確かめる")];
   const lines = [
     look("spec_reviewing", { lock, steps_checked: 2, steps_total: 4 }),
     look("spec_review_fixing", { lock, fix_selected_done: 1, fix_selected_total: 3, steps_checked: 1, steps_total: 3 }),
@@ -129,6 +135,8 @@ test("AI の番で作業していないとき: 答え待ち・送信待ち・再
   const stall = (s: TaskStall) => lineOf(look("implementing", {}, { detail: { stall: s } }));
   assert.equal(lineOf(look("implementing", { lock: lockOf("answer_waiting") })), "human | AI が返事を待っています | チャット「実装」の質問に答えると、続きます。 | **チャット 7**");
   assert.equal(lineOf(look("implementing", { lock: lockOf("queued") })), "ai | 順番待ち | 前の作業が終わると、自動で始まります。（チャット「実装」の送信待ち） | チャット 7");
+  // 作業中のチャットの送信待ちを止めてあれば、前の作業が終わっても始まらない
+  assert.equal(look("implementing", { lock: { ...lockOf("queued"), has_queue: false } })?.label, "送信待ちが止まっています");
   assert.deepEqual(
     ([{ kind: "asking" }, { kind: "reconnect" }, { kind: "usage_limit", resets_at: null }, { kind: "usage_limit", resets_at: at }, { kind: "workplace" }, { kind: "resuming" }] as const).map((w) => stall(resume(w))),
     [
@@ -142,7 +150,7 @@ test("AI の番で作業していないとき: 答え待ち・送信待ち・再
   );
   // いまの依頼も送信待ちに残っていれば、「続ける」を出さない（その依頼が外れるため）
   assert.equal(stall(resume({ kind: "reconnect" }, true)), "ai | 自動で再開します | 通信が戻ると、自動で続きます。 | チャット 7");
-  assert.equal(stall({ kind: "queue", chat: CHAT, reason: null }), "ai | 順番待ち | まもなく始まります。 | チャット 7");
+  assert.equal(stall({ kind: "queue", chat: CHAT, reason: null }), "human | 送信待ちが止まっています | チャットを開いて、送信待ちを確かめてください。 | **チャット 7**");
   assert.equal(stall({ kind: "queue", chat: CHAT, reason: "paused" }), "human | 送信待ちが止まっています | 送信待ちを止めてあります。チャットで再開すると始まります。 | **チャット 7**");
   assert.equal(stall({ kind: "queue", chat: CHAT, reason: "note" }), "ai | 順番待ち | ノートの準備が終わると、自動で始まります。 | チャット 7");
   // どの理由でも「続ける」は出さない

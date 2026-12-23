@@ -25,17 +25,20 @@ export function useCompact() {
     });
   }, []);
 
+  const extra = Math.max(0, full - COMPACT_HEIGHT);
+  // 目印の高さが変わったら見張り直す（下へ流した所で枠が出ると、初めは高さがなく、あとから付いても「見えていない」のままで知らせが来ないため）
   useEffect(() => {
     const el = mark.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([entry]) => {
+    if (!el || extra === 0) return;
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries.at(-1);
       // 隠れたタブの中では大きさがなくなり、いつも「見えていない」になる。前の答えのままにする
       if (entry === undefined || frame.current?.getClientRects().length === 0) return;
       setPassed(!entry.isIntersecting && entry.boundingClientRect.height > 0);
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [extra]);
 
-  return { frame, mark, passed, extra: Math.max(0, full - COMPACT_HEIGHT) };
+  return { frame, mark, passed, extra };
 }

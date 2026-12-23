@@ -109,7 +109,8 @@ export function TaskList({ nav, ...place }: { nav: TaskNav } & TaskListPlace) {
   const s = useTaskList(nav, place);
   const bodyRef = useRef<HTMLDivElement>(null);
   const tabs = useTabs({ keys: LIST_TABS, value: s.tab, onChange: s.setTab, label: "タスクの一覧" });
-  const active = place.visible && !place.windowed && (s.searching || s.tab === "tasks");
+  // 検索を始めただけでは動かさない（候補のタブから探したときに、当たりの先頭が見えなくなるため）
+  const active = place.visible && !place.windowed && s.tab === "tasks";
   useHighlightScroll({ bodyRef, active, highlighted: [...s.highlighted], chats: s.visibleChats, visibleIds: s.visibleIds, projectId: s.projectId });
   return (
     <div className="tasks-list">

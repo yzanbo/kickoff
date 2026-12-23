@@ -126,7 +126,7 @@ function noteOf(side: ReviewSide, state: TaskState, counts: SideCounts, viewpoin
   if (fixingSideOf(state) !== null && counts.fixTotal > 0) return { text: `対応済み ${counts.fixDone}/${counts.fixTotal}`, tone: "plain" };
   const left = `未対応 ${counts.open}`;
   const tone = counts.open > 0 ? "warn" : "plain";
-  if (reviewingSideOf(state) !== side || viewpoints === null) return { text: left, tone };
+  if (reviewingSideOf(state) !== side || viewpoints === null || viewpoints.length === 0) return { text: left, tone };
   const progress = `観点 ${viewpointProgressOf(viewpoints)}`;
   return { text: counts.open > 0 ? `${progress}・${left}` : progress, tone };
 }

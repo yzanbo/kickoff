@@ -38,6 +38,9 @@ test("仕様側の指摘が実装後レビューで再び挙がったら実装�
   assert.deepEqual(findingHomeOf(finding(2, "spec", [entry("reported", null), entry("reopened", ["impl", 5])]), "spec_writing"), { side: "spec", reviewId: null });
   // 実装側の指摘は、仕様へ戻っても実装後レビューのまま（仕様の修正では直さない）
   assert.deepEqual(findingHomeOf(finding(3, "impl", [entry("reported", ["impl", 5])]), "spec_review_checking"), { side: "impl", reviewId: 5 });
+  // 仕様レビューの間に未対応へ戻して、仕様レビューの回が付いても同じ
+  assert.deepEqual(findingHomeOf(finding(4, "impl", [entry("reported", ["impl", 5]), entry("reopened", ["spec", 6])]), "spec_review_checking"), { side: "impl", reviewId: 5 });
+  assert.deepEqual(findingHomeOf(finding(5, "impl", [entry("reported", null), entry("reopened", ["spec", 6])]), "spec_review_checking"), { side: "impl", reviewId: null });
 });
 
 test("欄ごとの数は、どの状態でも、両側を足すとタスク全体の件数と同じ。修正の進みは、対象のうち ☑ の未対応と直し終えたもの", () => {

@@ -14,27 +14,34 @@ export interface FindingTarget {
   finding: TaskReviewFinding;
 }
 
-const patchFinding = (t: FindingTarget, body: FindingPatch): Promise<void> =>
+/** 変えられたか（失敗は知らせて false。欄に書いた文を消してよいかを、呼ぶ側が決められるように） */
+const patchFinding = (t: FindingTarget, body: FindingPatch): Promise<boolean> =>
   tasksApi("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { projectId: t.projectId, number: t.number, findingId: t.finding.id }, body }).then(
-    (d) => putTaskDetail(t.projectId, d),
-    failed,
+    (d) => {
+      putTaskDetail(t.projectId, d);
+      return true;
+    },
+    (e: unknown) => {
+      void failed(e);
+      return false;
+    },
   );
 
 /** ☑ を付け外しする（未対応の指摘だけ。人はどの状態でも付け外しできる） */
-export const setFindingChecked = (t: FindingTarget, checked: boolean): Promise<void> => patchFinding(t, { selected_for_fix: checked });
+export const setFindingChecked = (t: FindingTarget, checked: boolean): Promise<boolean> => patchFinding(t, { selected_for_fix: checked });
 
 /** チップを付け替える（AI に任せてよい ↔ 人の判断が要る。☑ はそのまま） */
-export const toggleFindingChip = (t: FindingTarget): Promise<void> => patchFinding(t, { needs_human: !t.finding.needs_human });
+export const toggleFindingChip = (t: FindingTarget): Promise<boolean> => patchFinding(t, { needs_human: !t.finding.needs_human });
 
 /**
  * 答える（選択肢・「そのほか」は ☑ が付き、「直さない」はすぐ見送り）。「直さない」に AI の理由がなければ、選んだ人に「見送りの理由」を書いてもらう
- * （見送りには理由が要るため）
+ * （見送りには理由が要るため）。返すのは、答えられたか
  */
-export async function answerFinding(t: FindingTarget, body: FindingAnswerBody): Promise<void> {
+export async function answerFinding(t: FindingTarget, body: FindingAnswerBody): Promise<boolean> {
   if (body.kind !== "skip" || t.finding.skip_reason !== null) return patchFinding(t, { answer: body });
   const reason = await prompt({ title: "見送りの理由", label: t.finding.title, initial: "", maxLength: TASK_TEXT_MAX, confirmLabel: FINDING_STATUS_LABELS.wont_fix });
   const note = reason?.value.trim();
-  if (note) await patchFinding(t, { answer: body, note });
+  return note ? patchFinding(t, { answer: body, note }) : false;
 }
 
 /** 状態を変えるときの欄の見出しと説明（見送りは理由が要る。未対応に戻すと ☑ が付き、答えは消えて経緯に残る） */

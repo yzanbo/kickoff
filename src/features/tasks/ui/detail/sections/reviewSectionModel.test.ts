@@ -143,6 +143,8 @@ test("見出しの右の文: 修正中はその欄の直す指摘の進み、レ
   assert.deepEqual(note("impl_reviewing", "impl"), { text: "観点 1/2・未対応 1", tone: "warn" });
   assert.deepEqual(note("impl_reviewing", "impl", { findings: [] }), { text: "観点 1/2", tone: "plain" });
   assert.deepEqual(note("impl_review_checking", "impl", { findings: [] }), { text: "未対応 0", tone: "plain" });
+  // 観点がまだ書かれていなければ「観点 0/0」とは出さない
+  assert.deepEqual(note("impl_reviewing", "impl", { viewpoints: [] }), { text: "未対応 1", tone: "warn" });
 });
 
 test("中身の様子: 終えた回があれば済みと言える。回も指摘もなければファイルの有無で決め、読めていなければ分からない", () => {

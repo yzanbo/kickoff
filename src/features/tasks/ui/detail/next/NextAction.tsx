@@ -20,6 +20,8 @@ import { useCompact } from "./useCompact";
 interface Held {
   input: NextActionInput;
   compact: boolean;
+  /** 頼み終えて、移した状態が届くのを待っている（前のボタンが残っているので、押せなくする） */
+  finishing: boolean;
 }
 
 /**
@@ -33,7 +35,8 @@ export function NextAction({ projectId, detail, counts }: { projectId: number; d
   const notes = useNoteList(projectId, !task.folder_missing).data;
   const [held, setHeld] = useState<Held | null>(null);
   const side = checkingSideOf(task.state);
-  const entries = task.folder_missing ? undefined : notes?.entries;
+  // フォルダが見つからなければ、ファイルはないものとして出す（読めるのを待たない）
+  const entries = task.folder_missing ? [] : notes?.entries;
   const live: NextActionInput = {
     projectId,
     detail,
@@ -44,12 +47,15 @@ export function NextAction({ projectId, detail, counts }: { projectId: number; d
   const view = nextActionOf(input);
   if (view === null) return null;
   const holdFrom = (compact: boolean): FrameHold => ({
-    start: () => setHeld({ input: live, compact }),
+    start: () => setHeld({ input: live, compact, finishing: false }),
     end: () => setHeld(null),
-    // 移した状態と作業中の印が画面に届いてから放す（先に放すと、頼む前の文か「止まっています」が一瞬出る）。その間に別のポップオーバーを開いたら、そちらの分は放さない
-    finish: () => void refreshTaskDetail(projectId, task.number).then(() => setHeld((h) => (h === held ? null : h))),
+    // 移した状態と作業中の印が画面に届いてから放す（先に放すと、頼む前の文か「止まっています」が一瞬出る）
+    finish: () => {
+      setHeld({ input, compact, finishing: true });
+      void refreshTaskDetail(projectId, task.number).then(() => setHeld(null));
+    },
   });
-  return <Frame projectId={projectId} detail={detail} shown={input.detail.task} view={view} heldCompact={held?.compact ?? null} holdFrom={holdFrom} />;
+  return <Frame projectId={projectId} detail={detail} shown={input.detail.task} view={view} held={held} holdFrom={holdFrom} />;
 }
 
 /** 枠の見た目（shown = 描いている材料のタスク。止めている間は、いまの detail と違うことがある） */
@@ -58,19 +64,19 @@ function Frame({
   detail,
   shown,
   view,
-  heldCompact,
+  held,
   holdFrom,
 }: {
   projectId: number;
   detail: TaskDetail;
   shown: TaskDetail["task"];
   view: NextActionView;
-  heldCompact: boolean | null;
+  held: Held | null;
   holdFrom: (compact: boolean) => FrameHold;
 }) {
   const open = useOpen();
   const { frame, mark, passed, extra } = useCompact();
-  const compact = heldCompact ?? passed;
+  const compact = held?.compact ?? passed;
   const toTop = () => frame.current?.parentElement?.scrollTo({ top: 0 });
   return (
     <>
@@ -82,6 +88,7 @@ function Frame({
         aria-label="次にやること"
         data-tone={view.tone}
         data-compact={compact ? "" : undefined}
+        inert={held?.finishing}
         style={{ "--task-next-extra": `${extra}px` } as CSSProperties}
       >
         <Notice look="boxed" className="task-next-box">
@@ -89,7 +96,8 @@ function Frame({
             <span className="task-next-turn">{view.label}</span>
             {view.progress !== null && <span className="task-next-progress">{view.progress}</span>}
           </div>
-          <p className="task-next-text">{view.text}</p>
+          {/* 番が変わった・全部済んだことを、読み上げでも伝える */}
+          <p className="task-next-text" role="status">{view.text}</p>
           {view.progress !== null && <StepProgressBar className="task-next-bar" task={shown} />}
           {view.links.length > 0 && (
             <div className="task-next-links">

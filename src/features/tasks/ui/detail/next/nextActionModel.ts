@@ -3,22 +3,24 @@ import { isAiTurnState, taskTurnOf, type TaskState } from "@shared/chat/chatTask
 import type { SideCounts } from "@shared/tasks/findingHome";
 import { lockChatLabel } from "@shared/tasks/lock";
 import { DESIGN_FILE, reviewFileName } from "@shared/tasks/names";
-import type { ReviewSide } from "@shared/tasks/reviews";
+import { completedReviewCountOf, type ReviewSide } from "@shared/tasks/reviews";
 import { fixButtonOf, startButtonsOf, type StartButton } from "@shared/tasks/startButtons";
 import { currentStepList, isStepWritingState, progressCountsList, progressKindOf, stepsOfList } from "@shared/tasks/steps";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { WORK_SECTION_LABELS } from "@/features/tasks/ui/detail/sections/workSectionModel";
 import { finishedNoticeOf } from "@/features/tasks/ui/detail/taskNoticesModel";
+import { stepDisplayOf } from "@/features/tasks/ui/detail/taskStepsModel";
 import { taskChatToOpen } from "@/features/tasks/ui/taskChatModel";
 import { stateActionsOf, type StateAction } from "@/features/tasks/ui/taskStateModel";
 import {
   LOCK_LOOKS,
   NEXT_ACTIONS,
+  NO_FINDINGS_YET,
   NOTHING_TO_FIX,
   ONLY_REVIEW_FILE,
   QUEUE_LOOKS,
+  QUEUE_STUCK,
   resumeLookOf,
-  STARTING_LOOK,
   STOPPED_LABEL,
   STOPPED_TEXTS,
   WORKING_LABEL,
@@ -38,7 +40,7 @@ export interface NextActionFiles {
 /** 枠を決める材料。ポップオーバーを開いている間は、これを丸ごと止める（状態だけを止めると、ロックや止まり方が先に届いてボタンが入れ替わり、書いた文が消えるため） */
 export interface NextActionInput {
   projectId: number;
-  detail: Pick<TaskDetail, "task" | "stall" | "step_lists" | "steps" | "chats">;
+  detail: Pick<TaskDetail, "task" | "stall" | "step_lists" | "steps" | "chats" | "reviews">;
   counts: Record<ReviewSide, SideCounts>;
   /** まだ読めていなければ null（リンクも「まだありません」も出さない） */
   files: NextActionFiles | null;
@@ -92,12 +94,13 @@ function progressOf(task: TaskSummary): string | null {
   return [...steps, ...fixes].join("・") || null;
 }
 
-/** いま進めているステップの文（いまの作業のリストの、上から初めの未チェック。なければ null） */
+/** いま進めているステップの名前（いまの作業のリストの、上から初めの未チェックの 1 行目。なければ null） */
 function currentStepText({ task, step_lists, steps }: NextActionInput["detail"]): string | null {
   if (isStepWritingState(task.state) || progressKindOf(task.state) !== "list") return null;
   const list = currentStepList(step_lists);
   if (list === null || !progressCountsList(task.state, list.kind)) return null;
-  return stepsOfList(steps, list.id).find((s) => s.checked_at === null)?.text ?? null;
+  const step = stepsOfList(steps, list.id).find((s) => s.checked_at === null);
+  return step === undefined ? null : stepDisplayOf(step).title;
 }
 
 const viewOf = (tone: NextActionTone, label: string, text: string, patch: Partial<NextActionView> = {}): NextActionView => ({
@@ -125,11 +128,13 @@ function aiView({ projectId, detail }: NextActionInput, base: NextActionBase): N
   const progress = progressOf(task);
   const keepOn = startButtonsOf(task.state);
   if (lock !== null) {
-    const look = LOCK_LOOKS[lock.kind];
+    // 前の作業が終わっても送られない（送信待ちを止めた）なら、「自動で始まります」と言わない
+    const look = lock.kind === "queued" && !lock.has_queue ? QUEUE_LOOKS.paused : LOCK_LOOKS[lock.kind];
     if (look !== null) return waitingView(look, { id: lock.chat_id, name: lock.chat_name }, progress, []);
     return viewOf("ai", WORKING_LABEL, currentStepText(detail) ?? base.text, { progress, buttons: [openChat(lock.chat_id, false)] });
   }
-  if (stall?.kind === "queue") return waitingView(stall.reason === null ? STARTING_LOOK : QUEUE_LOOKS[stall.reason], stall.chat, progress, []);
+  // 待つ理由がないのに残っている依頼は、送る準備の間に止められたもの（自動では送られない）
+  if (stall?.kind === "queue") return waitingView(stall.reason === null ? QUEUE_STUCK : QUEUE_LOOKS[stall.reason], stall.chat, progress, []);
   // いまの依頼も送信待ちに残っていれば、「続ける」はその依頼を外してしまうので出さない
   if (stall?.kind === "resume") return waitingView(resumeLookOf(stall.wait), stall.chat, progress, stall.request_queued ? [] : keepOn);
   const finished = finishedNoticeOf(task);
@@ -144,7 +149,7 @@ function aiView({ projectId, detail }: NextActionInput, base: NextActionBase): N
 }
 
 /** レビュー確認: 直す範囲に未対応があれば直すボタン、なければ次へ進むボタン */
-function checkingView({ detail: { task }, counts, files }: NextActionInput, base: NextActionBase, side: ReviewSide): NextActionView {
+function checkingView({ detail: { task, reviews }, counts, files }: NextActionInput, base: NextActionBase, side: ReviewSide): NextActionView {
   const file = files?.review ?? null;
   const links = file === null ? [] : [file];
   const open = task.fix_scope_open_count;
@@ -155,11 +160,13 @@ function checkingView({ detail: { task }, counts, files }: NextActionInput, base
     const progress = `未対応 ${open} 件${left > 0 ? `（うち仕様レビューの残り ${left} 件）` : ""}`;
     return viewOf("human", HUMAN_LABEL, base.text, { progress, links, buttons: [{ kind: "fix", button: fix, primary: true }] });
   }
-  const recorded = task.total_findings_count > 0 || task.review_completed_count > 0;
-  // レビューした跡が何もなければ、進むボタンを目立たせない（ファイルの一覧を読み終わるまでは、跡があるものとして出す）
-  const none = !recorded && files !== null && file === null;
-  const text = none ? `レビューのファイル（${reviewFileName(side, 1)}）も指摘も、まだありません。` : !recorded && file !== null ? ONLY_REVIEW_FILE : NOTHING_TO_FIX[side];
-  return viewOf("human", HUMAN_LABEL, text, { links, buttons: moveTo(task, base.move, !none) });
+  // 跡は、この側のものだけを見る（仕様レビューの記録があっても、実装後レビューをしたことにはならない）
+  const recorded = counts[side].total > 0 || completedReviewCountOf(reviews, side) > 0;
+  if (recorded) return viewOf("human", HUMAN_LABEL, NOTHING_TO_FIX[side], { links, buttons: moveTo(task, base.move, true) });
+  if (file !== null) return viewOf("human", HUMAN_LABEL, ONLY_REVIEW_FILE, { links, buttons: moveTo(task, base.move, true) });
+  // レビューした跡がなければ、進むボタンを目立たせない。ファイルの一覧を読めていなければ、ファイルがあるかには触れない
+  const text = files === null ? NO_FINDINGS_YET : `レビューのファイル（${reviewFileName(side, 1)}）も指摘も、まだありません。`;
+  return viewOf("human", HUMAN_LABEL, text, { buttons: moveTo(task, base.move, false) });
 }
 
 /** 人の番（仕様作成は、人と AI） */

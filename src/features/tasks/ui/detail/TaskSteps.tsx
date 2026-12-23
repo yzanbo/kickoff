@@ -15,6 +15,21 @@ import { doneFoldKey, stepListFoldKey, stepRowFoldKey } from "./taskFoldKeys";
 import { stepDisplayOf, type StepListView } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
 
+/**
+ * チェックした行は「済んだステップ」へ移って描き直され、ピントが外れるので、隣の行のチェック（なければリストの見出し）へ移す（キーボードで続けて操作できるように）。
+ * 移す先は、動く前の並びから決める
+ */
+function focusNeighborAfter(check: HTMLElement, moved: Promise<unknown>): void {
+  const row = check.closest("li");
+  const neighbor = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>(".task-step-check");
+  const next = neighbor ?? check.closest(".task-step-list")?.querySelector<HTMLElement>("button");
+  void moved.then(() =>
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) next?.focus();
+    }),
+  );
+}
+
 /** 行の詳細（複数行の 2 行目以降と、チェックした人・時刻） */
 function StepDetails({ step, body }: { step: TaskStep; body: string | null }) {
   const by = step.checked_at ? ACTOR_LABELS[step.checked_by ?? "user"] : null;
@@ -48,7 +63,7 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
           className="task-step-check"
           checked={checked}
           aria-label={checked ? `「${display.title}」のチェックを外す` : `「${display.title}」をチェックする`}
-          onChange={(e) => s.toggle(step, e.target.checked)}
+          onChange={(e) => focusNeighborAfter(e.currentTarget, s.toggle(step, e.target.checked))}
         />
         {display.hasDetails ? (
           <button

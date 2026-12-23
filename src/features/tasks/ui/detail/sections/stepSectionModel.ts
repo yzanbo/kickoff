@@ -11,7 +11,8 @@ export interface StepSectionView {
   /** その種類で最後に使ったリスト（リストを作る前の書きかけの移し先。なければ null） */
   latest: Extract<StepDraftTarget, `list:${number}`> | null;
   facts: SectionFacts;
-  note: SectionNote;
+  /** 進み（やり直しで作ったリストがまだ空の間は、前のリストがあっても null） */
+  note: SectionNote | null;
 }
 
 /** その種類の欄の中身。初めは、その種類で最後に使ったリストだけを開く。実装のリストがまだなければ、足すと「実装 1」ができる空のリストを出す */
@@ -26,6 +27,6 @@ export function stepSectionViewOf(detail: Pick<TaskDetail, "step_lists" | "steps
     lists,
     latest: latest === null ? null : `list:${latest.id}`,
     facts: { filled: lists.some((l) => l.steps.length > 0), finished: total > 0, left: total - checked },
-    note: { text: `${checked}/${total}`, tone: "plain" },
+    note: total === 0 ? null : { text: `${checked}/${total}`, tone: "plain" },
   };
 }

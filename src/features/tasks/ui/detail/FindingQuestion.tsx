@@ -19,7 +19,9 @@ export function FindingQuestion({ t }: { t: FindingTarget }) {
   const sendOther = () => {
     const text = other.trim();
     if (!text) return;
-    void answerFinding(t, { kind: "other", text }).then(() => setOther(""));
+    void answerFinding(t, { kind: "other", text }).then((ok) => {
+      if (ok) setOther("");
+    });
   };
   return (
     <div className="task-finding-question" data-answering={answering || undefined}>

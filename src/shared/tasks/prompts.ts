@@ -112,13 +112,13 @@ export function renderTaskPrompt(template: string, task: TaskPromptValues): stri
  * 頼み方の文にある、いまの Kickoff にない言葉（前の状態の id・「edit_task の 〇〇」の知らない種類・ステップのリストの前の名前。文に出た順・重なりなし）。保存した文は移行で
  * 書き換えないので、前の Kickoff で直した文が古い指示のまま送られ、AI が近い状態を推測して進めないよう、⚙ の欄と頼むボタンのポップオーバーで知らせる。
  * 言葉は英数字と _ の切れ目で切り出す（impl_reviewing の中の reviewing を拾わないため）。ステップのリストの前の名前「直し N」も拾う
- * （「見直し 2 回」「取り直し 2 回」のように、ほかの動詞に続く「直し」は拾わない）
+ * （「見直し 2 回」「手直し 2 件」のような、ほかの言葉に続く「直し」と数えた数は拾わない）
  */
 export function stalePromptWordsOf(text: string): string[] {
   const words = new Set<string>();
   const legacy: readonly string[] = LEGACY_TASK_STATES;
   const kinds: readonly string[] = TASK_EDIT_KINDS;
-  for (const m of text.matchAll(/edit_task\s*の\s*([A-Za-z0-9_]+)|(?<![見りしきけ])直し\s(?:N(?![A-Za-z0-9_])|\d+)|[A-Za-z0-9_]+/g)) {
+  for (const m of text.matchAll(/edit_task\s*の\s*([A-Za-z0-9_]+)|(?<![見りしきけみ手を])直し[ \u3000](?:N(?![A-Za-z0-9_])|\d+(?![\d件回つ]| [件回つ]))|[A-Za-z0-9_]+/g)) {
     const kind = m[1];
     if (m[0].startsWith("直し")) words.add(m[0]);
     else if (kind !== undefined) {

@@ -22,5 +22,20 @@ export function withSectionOpen(folds: SectionFolds | null, at: string, section:
   return isWork(section) ? { at, work: { ...work, [section]: open }, rest } : { at, work, rest: { ...rest, [section]: open } };
 }
 
+/** 欄や回の初めの値（at = いまの状態になった時刻） */
+export interface KeptDefault {
+  at: string;
+  open: boolean;
+}
+
+/**
+ * 初めの値を、同じ状態のあいだは「開く」から「閉じる」へ変えない。残りの指摘・☑ があるときに開く欄と回は、その最後の 1 件を操作した途端に閉じて、
+ * 元に戻す所まで隠れるため。変わらなければ prev をそのまま返す
+ */
+export function keptDefaultOf(prev: KeptDefault, at: string, open: boolean): KeptDefault {
+  if (prev.at !== at) return { at, open };
+  return open && !prev.open ? { at, open } : prev;
+}
+
 /** 初めの値が変わって閉じるとき（自分で押したのではない）に、開いたままにするか。中に書きかけがあれば、閉じると消えるので残す */
 export const keepsOpen = (now: boolean, hasDraft: boolean): boolean => !now && hasDraft;
