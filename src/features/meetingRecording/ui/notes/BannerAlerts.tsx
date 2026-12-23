@@ -7,12 +7,14 @@ import type { BannerAlert } from "./bannerModel";
 export function BannerAlerts({ alerts, run }: { alerts: BannerAlert[]; run: RunBannerAction }) {
   return alerts.map((a) => (
     <Notice key={a.id} look="full" className="meeting-recording-banner" data-tone="warn" role="status">
-      <span className="meeting-recording-banner-mark" aria-hidden>
-        <TriangleAlert size={15} />
-      </span>
-      <div className="meeting-recording-banner-body">
-        <div className="meeting-recording-banner-title">{a.title}</div>
-        {a.sub && <div className="meeting-recording-banner-sub">{a.sub}</div>}
+      <div className="meeting-recording-banner-lead">
+        <span className="meeting-recording-banner-mark" aria-hidden>
+          <TriangleAlert size={15} />
+        </span>
+        <div className="meeting-recording-banner-body">
+          <div className="meeting-recording-banner-title">{a.title}</div>
+          {a.sub && <div className="meeting-recording-banner-sub">{a.sub}</div>}
+        </div>
       </div>
       <BannerButtons actions={a.actions} run={run} />
     </Notice>

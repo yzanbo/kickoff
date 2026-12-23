@@ -62,10 +62,17 @@
     animation: pulse-dim 1.4s ease-in-out infinite;
   }
 
-  /* 文は 200px までは縮め、それより狭ければボタンが次の行へ回る */
+  /* 印と文の組。200px までは縮め、それより狭ければボタンが次の行へ回る（組にしないと、狭いときに印だけが 1 行を取る） */
+
+  .meeting-recording-banner-lead {
+    display: flex;
+    flex: 1 1 200px;
+    gap: 10px;
+    min-width: 0;
+  }
 
   .meeting-recording-banner-body {
-    flex: 1 1 200px;
+    flex: 1;
     min-width: 0;
   }
 

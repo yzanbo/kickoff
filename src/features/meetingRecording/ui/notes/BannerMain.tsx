@@ -111,16 +111,18 @@ export function BannerMain({ main, run }: { main: BannerMainModel; run: RunBanne
   const stopped = "stopped" in main ? main.stopped : null;
   return (
     <Notice look="full" className="meeting-recording-banner" data-tone={TONES[main.kind]}>
-      <Mark kind={main.kind} />
-      <div className="meeting-recording-banner-body">
-        <div className="meeting-recording-banner-head">
-          <span className="meeting-recording-banner-title" role="status">
-            {titleOf(main)}
-          </span>
-          {clock && <Clock>{clock}</Clock>}
-          {stopped && <span className="meeting-recording-banner-sub">（{stopped}）</span>}
+      <div className="meeting-recording-banner-lead">
+        <Mark kind={main.kind} />
+        <div className="meeting-recording-banner-body">
+          <div className="meeting-recording-banner-head">
+            <span className="meeting-recording-banner-title" role="status">
+              {titleOf(main)}
+            </span>
+            {clock && <Clock>{clock}</Clock>}
+            {stopped && <span className="meeting-recording-banner-sub">（{stopped}）</span>}
+          </div>
+          <Detail main={main} />
         </div>
-        <Detail main={main} />
       </div>
       <BannerButtons actions={main.actions} run={run} />
     </Notice>
