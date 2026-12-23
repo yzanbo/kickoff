@@ -10,7 +10,7 @@ import { isUserProject } from "@shared/projects/kinds";
 import { foldRule, type RememberedFold } from "@/foundation/ui/hooks/foldRule";
 import { splitArchived } from "@/foundation/ui/lib/splitArchived";
 import { opensByDefault, type ArchivedItems, type BucketBy, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
-import { orderGroupBuckets, ungroupedPosition } from "@/features/groups/ui";
+import { orderGroupBuckets, ungroupedPosition, type SavedUngroupedSpot } from "@/features/groups/ui";
 import type { BoardKind, BoardLayout } from "./layout";
 
 /** フィードの 1 枚（チャットと、その最新の返答） */
@@ -103,10 +103,10 @@ export interface BoardModelInput<D extends DraftTarget> {
   feed: { items: readonly FeedItem[]; chats: readonly Chat[] } | null;
   /** グループの列のまとまり分け（チャットのないグループも出す） */
   groupBuckets: (chats: readonly Chat[], options: GroupBucketOptions<D>) => ChatBucket<D>[];
-  /** プロジェクトのグループの数 */
-  groupCount: (projectId: number) => number;
-  /** プロジェクトの覚えた「No Chat Group」の位置（groups の ungroupedAt の保存の値。-1 は覚えていない） */
-  savedUngroupedAt: (projectId: number) => number;
+  /** プロジェクトのすべてのグループの ID（並び順） */
+  groupIds: (projectId: number) => readonly number[];
+  /** プロジェクトの覚えた「No Chat Group」の位置（groups の ungroupedAt の保存の値） */
+  savedUngroupedAt: (projectId: number) => SavedUngroupedSpot;
   /** プロジェクトのグループの並び（全プロジェクトのボードのレーンに見出しを付ける） */
   projectGroups: ProjectGroupLayout;
 }
@@ -190,7 +190,7 @@ function partOf<D extends DraftTarget>(
 function groupsPart<D extends DraftTarget>(input: BoardModelInput<D>, projectId: number, chats: readonly Chat[], drafts: readonly D[]): BoardPart<D> {
   const { byState, view } = input.layout;
   const buckets = input.groupBuckets(chats, { by: byState ? ["group", "status"] : "group", project: projectId, drafts, keepEmpty: true });
-  const ungroupedAt = ungroupedPosition(input.savedUngroupedAt(projectId), input.groupCount(projectId), view !== "board");
+  const ungroupedAt = ungroupedPosition(input.savedUngroupedAt(projectId), input.groupIds(projectId), view !== "board");
   const columns = orderGroupBuckets(buckets, ungroupedAt).map((bucket) => {
     const [active, archived] = splitArchived(bucket.chats);
     const parts = byState && bucket.children ? bucket.children.map((part) => ({ bucket: part, chats: splitArchived(part.chats)[0] })).filter((part) => part.chats.length > 0) : null;

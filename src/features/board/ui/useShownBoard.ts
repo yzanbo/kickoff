@@ -3,7 +3,7 @@ import type { Chat, FeedItem } from "@shared/chat/types";
 import { readSetting, subscribeFamily, type SettingFamily } from "@/foundation/ui/storage";
 import { bucketChats, useBucketContext, type ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { groupsSettings } from "@/features/groups/ui";
+import { groupsSettings, type SavedUngroupedSpot } from "@/features/groups/ui";
 import { useProjectGroups } from "@/features/projects/ui";
 import { buildBoardModel, type BoardModel } from "./boardModel";
 import { boardModels } from "./boardStores";
@@ -13,12 +13,12 @@ const NO_IDS: readonly number[] = Object.freeze([]);
 
 const subscribeUngroupedAt = (listener: () => void) => subscribeFamily(groupsSettings.ungroupedAt as SettingFamily<unknown>, listener);
 
-/** 覚えた「No Chat Group」の位置を引く関数（-1 は覚えていない）。projectIds のどれかの位置が変わったときだけ描き直す */
-function useSavedUngroupedAt(projectIds: readonly number[]): (projectId: number) => number {
+/** 覚えた「No Chat Group」の位置を引く関数。projectIds のどれかの位置が変わったときだけ描き直す */
+function useSavedUngroupedAt(projectIds: readonly number[]): (projectId: number) => SavedUngroupedSpot {
   const snapshot = useSyncExternalStore(subscribeUngroupedAt, () => JSON.stringify(projectIds.map((id) => [id, readSetting(groupsSettings.ungroupedAt(id))])));
   // 描画で読む値を購読した snapshot から作る（useFolds と同じ。保存先を直に読むだけでは、React Compiler が使い回すため）
-  const values = new Map<number, number>(JSON.parse(snapshot));
-  return (projectId) => values.get(projectId) ?? -1;
+  const values = new Map<number, SavedUngroupedSpot>(JSON.parse(snapshot));
+  return (projectId) => values.get(projectId) ?? null;
 }
 
 interface Options {
@@ -54,7 +54,7 @@ export function useShownBoard({ place, kind, layout, projectId, buckets, drafts,
     drafts,
     feed,
     groupBuckets: (chats, options) => bucketChats(chats, { ...ctx, ...options, sort }),
-    groupCount: (id) => ctx.groupsOf?.(id).length ?? 0,
+    groupIds: (id) => ctx.groupsOf?.(id).map((g) => g.id) ?? NO_IDS,
     savedUngroupedAt,
     projectGroups,
   });

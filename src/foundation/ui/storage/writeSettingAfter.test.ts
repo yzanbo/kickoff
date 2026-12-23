@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { deferred, settle } from "@shared/foundation/testing/async";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { choice, defineSetting, readSetting, writeSetting } from "./settings";
+import { choice, defineSetting, list, readSetting, writeSetting } from "./settings";
 import { writeSettingAfter } from "./writeSettingAfter";
 
 installMemoryStorage();
 
 // このファイルだけの宣言（純粋なので、どこにも登録されない）
 const ORDER = defineSetting("kickoff:t-write-after", choice(["recent", "manual", "name"], "recent"));
+const IDS = defineSetting("kickoff:t-write-after-list", list());
 
 /** 答えを呼ぶ側が決める保存 */
 function heldSave() {
@@ -120,4 +121,22 @@ test("writeSettingAfter: 2 回の間に利用者が選び直した値は、前�
   two.fail();
   await assert.rejects(second);
   assert.equal(readSetting(ORDER), "name");
+});
+
+test("writeSettingAfter: 配列の値も、中身が同じなら同じ値とみなす（待つ間に変えて戻した値は、上書きしてよい）", async () => {
+  writeSetting(IDS, ["a"]);
+  const one = heldSave();
+  const saving = writeSettingAfter(IDS, ["b"], one.save);
+  writeSetting(IDS, ["c"]);
+  writeSetting(IDS, ["a"]);
+  one.ok();
+  await saving;
+  assert.deepEqual(readSetting(IDS), ["b"]);
+});
+
+test("writeSettingAfter: 前の保存で変わったあとに利用者が選び直していても、次の保存で変わる（手動になった → 最近動いた順に戻した → また並べ替えた）", async () => {
+  await writeSettingAfter(ORDER, "manual", () => Promise.resolve());
+  writeSetting(ORDER, "recent");
+  await writeSettingAfter(ORDER, "manual", () => Promise.resolve());
+  assert.equal(readSetting(ORDER), "manual");
 });

@@ -9,7 +9,8 @@
 ## 決まり
 - ほかの機能は `core/index.ts` だけを読む。チャットを入れるグループは同じプロジェクトのもの（`requireGroupOf`）。
 - 子チャットはグループに入らない（HTTP と AI のツールで同じ確かめ）。
-- 「No Chat Group」の位置は全プロジェクトのボードと同じ設定（`ungroupedAt`）。読むのは sidebar・board でも、値を解く `ungroupedPosition`（-1 = 覚えていない）があるので groups が持つ（決まりは chatList の `AGENTS.md`）。サイドバーの並びで置くのは chatList の `arrangeBuckets` だけ（`splitAtUngrouped` を呼ぶ。タブの列は写さない）。
+- 「No Chat Group」の位置は全プロジェクトのボードと同じ設定（`ungroupedAt`）。読むのは sidebar・board でも、値を解く `ungroupedPosition` があるので groups が持つ（決まりは chatList の `AGENTS.md`）。サイドバーの並びで置くのは chatList の `arrangeBuckets` だけ（`splitAtUngrouped` を呼ぶ。タブの列は写さない）。
+- その位置は、前にあるグループの ID で覚える（`spotAt`。`"last"` = いつもいちばん下・`null` = 覚えていない）。数で覚えると、グループを消す・作るたびに位置がずれる。
 - `useGroupMenu` の「◯ 件を既読にする」（chat の `BulkSeenItem`）は、開く側が右クリック・「…」で `read` に渡す（中のチャットを知っているのは開く場所）。
 - サイドバーとボードは、作る・名前の変更・削除・並べ替えを `createGroup`・`useGroupActions`・`useGroupTargets` に任せ、`groupsApi` を直に呼ばない（検査 `list-shared-actions`）。並べ替えの保存は `saveGroupOrder` だけ（検査 `reorder-through-save`）。
 

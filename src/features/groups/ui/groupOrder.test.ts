@@ -1,17 +1,52 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { groupSortKeys, moveGroup, orderGroupBuckets, splitAtUngrouped, UNGROUPED_SORT_ID, ungroupedPosition } from "./groupOrder";
+import { groupSortKeys, moveGroup, orderGroupBuckets, parseUngroupedSpot, splitAtUngrouped, spotAt, UNGROUPED_SORT_ID, ungroupedPosition, type SavedUngroupedSpot } from "./groupOrder";
+import { moveInList } from "@/foundation/ui/lib/moveInList";
 
 test("ungroupedPosition: 覚えていなければボードは先頭・リストはいちばん下", () => {
-  assert.equal(ungroupedPosition(-1, 3, false), 0);
-  assert.equal(ungroupedPosition(-1, 3, true), 3);
+  assert.equal(ungroupedPosition(null, [1, 2, 3], false), 0);
+  assert.equal(ungroupedPosition(null, [1, 2, 3], true), 3);
 });
 
-test("ungroupedPosition: 覚えた位置はボードとリストで同じ。グループが減ったらいちばん下に寄せる", () => {
-  assert.equal(ungroupedPosition(1, 3, false), 1);
-  assert.equal(ungroupedPosition(1, 3, true), 1);
-  assert.equal(ungroupedPosition(5, 2, false), 2);
-  assert.equal(ungroupedPosition(0, 0, true), 0);
+test("ungroupedPosition: 覚えた位置はボードとリストで同じ", () => {
+  for (const list of [false, true]) {
+    assert.equal(ungroupedPosition([], [1, 2, 3], list), 0);
+    assert.equal(ungroupedPosition([1], [1, 2, 3], list), 1);
+    assert.equal(ungroupedPosition("last", [1, 2, 3], list), 3);
+    assert.equal(ungroupedPosition("last", [], list), 0);
+  }
+});
+
+test("ungroupedPosition: 前の形（前にあるグループの数）は、その位置のまま読む。グループの数より後ろならいちばん下", () => {
+  assert.equal(ungroupedPosition(1, [1, 2, 3], false), 1);
+  assert.equal(ungroupedPosition(5, [1, 2], true), 2);
+});
+
+/** グループの並びと、覚えた位置から決まる、画面の並び（「No Chat Group」は UNGROUPED_SORT_ID） */
+const shown = (ids: readonly number[], saved: SavedUngroupedSpot) => groupSortKeys(ids, ungroupedPosition(saved, ids, true));
+
+test("覚えた位置: どのグループを消しても、残りのグループと「No Chat Group」の前後は変わらない", () => {
+  const ids = [1, 2, 3, 4];
+  for (let at = 0; at <= ids.length; at++) {
+    const saved = spotAt(ids, at);
+    for (const gone of ids)
+      assert.deepEqual(
+        shown(ids.filter((id) => id !== gone), saved),
+        groupSortKeys(ids, at).filter((id) => id !== gone),
+        `前に ${at} 個のとき ${gone} を消す`,
+      );
+  }
+});
+
+test("覚えた位置: 作ったグループ（並びの最後に入る）は、「No Chat Group」がいちばん下ならその上、ほかは下に入る", () => {
+  assert.deepEqual(shown([1, 2, 9], spotAt([1, 2], 2)), [1, 2, 9, UNGROUPED_SORT_ID]);
+  assert.deepEqual(shown([1, 2, 9], spotAt([1, 2], 1)), [1, UNGROUPED_SORT_ID, 2, 9]);
+  assert.deepEqual(shown([1, 2, 9], spotAt([1, 2], 0)), [UNGROUPED_SORT_ID, 1, 2, 9]);
+});
+
+test("parseUngroupedSpot: ID の並び・いちばん下・前の形の数を読む。ほかは覚えていないとみなす", () => {
+  for (const value of [[], [3, 1], "last", 0, 2]) assert.deepEqual(parseUngroupedSpot(value), value);
+  for (const value of [-1, 1.5, "first", ["a"], [1, null], { at: 1 }, true]) assert.equal(parseUngroupedSpot(value), undefined);
 });
 
 test("orderGroupBuckets: グループなしを指定の位置に入れ、グループの順は変えない", () => {
@@ -45,31 +80,49 @@ test("groupSortKeys: 「No Chat Group」をその位置に入れる（範囲の�
   assert.deepEqual(groupSortKeys([1, 2], 0), [UNGROUPED_SORT_ID, 1, 2]);
   assert.deepEqual(groupSortKeys([1, 2], 1), [1, UNGROUPED_SORT_ID, 2]);
   assert.deepEqual(groupSortKeys([1, 2], 9), [1, 2, UNGROUPED_SORT_ID]);
+  assert.deepEqual(groupSortKeys([1, 2], -1), [UNGROUPED_SORT_ID, 1, 2]);
   assert.deepEqual(groupSortKeys([], 0), [UNGROUPED_SORT_ID]);
 });
 
 test("moveGroup: グループどうしを入れ替えると、「No Chat Group」の位置は変わらない", () => {
-  assert.deepEqual(moveGroup([1, 2, 3], 3, 1, 2, "after"), { ids: [2, 1, 3], ungroupedAt: null });
-  assert.deepEqual(moveGroup([1, 2, 3], 0, 3, 1, "before"), { ids: [3, 1, 2], ungroupedAt: null });
+  assert.deepEqual(moveGroup([1, 2, 3], 3, 1, 2, "after"), { ids: [2, 1, 3], spot: null });
+  assert.deepEqual(moveGroup([1, 2, 3], 0, 3, 1, "before"), { ids: [3, 1, 2], spot: null });
 });
 
 test("moveGroup: 「No Chat Group」を動かすと、グループの並びは変わらない", () => {
-  assert.deepEqual(moveGroup([1, 2, 3], 3, UNGROUPED_SORT_ID, 1, "before"), { ids: null, ungroupedAt: 0 });
-  assert.deepEqual(moveGroup([1, 2, 3], 0, UNGROUPED_SORT_ID, 2, "after"), { ids: null, ungroupedAt: 2 });
+  assert.deepEqual(moveGroup([1, 2, 3], 3, UNGROUPED_SORT_ID, 1, "before"), { ids: null, spot: [] });
+  assert.deepEqual(moveGroup([1, 2, 3], 0, UNGROUPED_SORT_ID, 2, "after"), { ids: null, spot: [1, 2] });
 });
 
 test("moveGroup: グループが「No Chat Group」だけをまたいだら、変わるのは「No Chat Group」の位置だけ", () => {
-  assert.deepEqual(moveGroup([1, 2], 1, 1, UNGROUPED_SORT_ID, "after"), { ids: null, ungroupedAt: 0 });
-  assert.deepEqual(moveGroup([1, 2], 1, 2, UNGROUPED_SORT_ID, "before"), { ids: null, ungroupedAt: 2 });
+  assert.deepEqual(moveGroup([1, 2], 1, 1, UNGROUPED_SORT_ID, "after"), { ids: null, spot: [] });
+  assert.deepEqual(moveGroup([1, 2], 1, 2, UNGROUPED_SORT_ID, "before"), { ids: null, spot: "last" });
 });
 
 test("moveGroup: ほかのグループと「No Chat Group」の両方をまたいだら、どちらも変わる", () => {
-  assert.deepEqual(moveGroup([1, 2, 3], 1, 1, 3, "after"), { ids: [2, 3, 1], ungroupedAt: 0 });
-  assert.deepEqual(moveGroup([1, 2, 3], 2, 3, 1, "before"), { ids: [3, 1, 2], ungroupedAt: 3 });
+  assert.deepEqual(moveGroup([1, 2, 3], 1, 1, 3, "after"), { ids: [2, 3, 1], spot: [] });
+  assert.deepEqual(moveGroup([1, 2, 3], 2, 3, 1, "before"), { ids: [3, 1, 2], spot: "last" });
 });
 
 test("moveGroup: 並びが変わらない所・並びにない ID なら null", () => {
   assert.equal(moveGroup([1, 2], 1, 1, 1, "after"), null);
   assert.equal(moveGroup([1, 2], 1, 1, UNGROUPED_SORT_ID, "before"), null);
   assert.equal(moveGroup([1, 2], 2, 9, 1, "before"), null);
+});
+
+test("moveGroup: 保存した並びと位置から決め直しても、落とした所の並びになる（どこからどこへ動かしても）", () => {
+  const ids = [1, 2, 3];
+  let moved = 0;
+  for (let at = 0; at <= ids.length; at++) {
+    const keys = groupSortKeys(ids, at);
+    for (const from of keys)
+      for (const to of keys)
+        for (const side of ["before", "after"] as const) {
+          const move = moveGroup(ids, at, from, to, side);
+          if (!move) continue;
+          moved++;
+          assert.deepEqual(shown(move.ids ?? ids, move.spot ?? spotAt(ids, at)), moveInList(keys, from, to, side), `前に ${at} 個のとき ${from} を ${to} の ${side} へ`);
+        }
+  }
+  assert.ok(moved > 50, `動かした組: ${moved}`);
 });

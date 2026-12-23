@@ -2,13 +2,33 @@
 import { moveInList, type DropSide } from "@/foundation/ui/lib/moveInList";
 
 /**
- * グループの並びの中の「No Chat Group」の位置（前にあるグループの数）。覚えた位置（saved。-1 なら覚えていない）があればそれを、
- * グループの数より後ろならいちばん下にする。覚えていなければ、ボードは先頭・リストとサイドバーはいちばん下（list。スイムレーンと同じ）。
+ * 覚える「No Chat Group」の位置: 前にあるグループの ID（[] はいちばん上）か、"last" = いつもいちばん下（あとから作ったグループも、その上に入る）。
+ * 前にあるグループの「数」で覚えると、上のグループを消したときや、いちばん下に置いてグループを作ったときに、動かしていないグループが「No Chat Group」をまたぐ
+ */
+type UngroupedSpot = readonly number[] | "last";
+
+/** 覚えてある値。null は覚えていない、数は前の形（前にあるグループの数。グループの一覧を読んだときに settleUngroupedSpot が ID に直す） */
+export type SavedUngroupedSpot = UngroupedSpot | number | null;
+
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** 保存した値を読む（読めなければ undefined = 覚えていない） */
+export const parseUngroupedSpot = (value: unknown): SavedUngroupedSpot | undefined =>
+  value === "last" || isCount(value) || (Array.isArray(value) && value.every(isCount)) ? value : undefined;
+
+/** 前に at 個のグループがある位置を、覚える形にする */
+export const spotAt = (groupIds: readonly number[], at: number): UngroupedSpot => (at > 0 && at >= groupIds.length ? "last" : groupIds.slice(0, at));
+
+/**
+ * グループの並びの中の「No Chat Group」の位置（前にあるグループの数）。覚えた位置（saved）があれば、前にあるグループのすぐ後ろか、いちばん下。
+ * 覚えていなければ、ボードは先頭・リストとサイドバーはいちばん下（list。スイムレーンと同じ）。
  * 覚える位置はボード・リスト・サイドバーで共通（groupsSettings.ungroupedAt）
  */
-export function ungroupedPosition(saved: number, groupCount: number, list: boolean): number {
-  if (saved < 0) return list ? groupCount : 0;
-  return Math.min(saved, groupCount);
+export function ungroupedPosition(saved: SavedUngroupedSpot, groupIds: readonly number[], list: boolean): number {
+  if (saved === null) return list ? groupIds.length : 0;
+  if (typeof saved === "number") return Math.min(saved, groupIds.length);
+  const at = saved === "last" ? -1 : groupIds.findIndex((id) => !saved.includes(id));
+  return at < 0 ? groupIds.length : at;
 }
 
 /** まとまり（自分で作ったグループ → グループなしの順）を、「No Chat Group」を at の位置に入れた並びにする（グループどうしの順は変えない） */
@@ -40,8 +60,8 @@ export const UNGROUPED_SORT_ID = 0;
 export interface GroupMove {
   /** グループの並び（「No Chat Group」は入れない） */
   ids: number[] | null;
-  /** 「No Chat Group」の位置（前にあるグループの数） */
-  ungroupedAt: number | null;
+  /** 覚える「No Chat Group」の位置 */
+  spot: UngroupedSpot | null;
 }
 
 /** 「No Chat Group」を入れた、並べ替えの並び（ID は UNGROUPED_SORT_ID。ungroupedAt は前にあるグループの数） */
@@ -56,5 +76,5 @@ export function moveGroup(groupIds: readonly number[], ungroupedAt: number, from
   if (!next) return null;
   const ids = next.filter((id) => id !== UNGROUPED_SORT_ID);
   const at = next.indexOf(UNGROUPED_SORT_ID);
-  return { ids: ids.some((id, i) => id !== groupIds[i]) ? ids : null, ungroupedAt: at === ungroupedAt ? null : at };
+  return { ids: ids.some((id, i) => id !== groupIds[i]) ? ids : null, spot: at === ungroupedAt ? null : spotAt(ids, at) };
 }

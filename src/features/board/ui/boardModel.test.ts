@@ -72,7 +72,7 @@ test("レーン: 閉じたレーンのカードは範囲に入らない（完了
 test("グループの列: No Chat Group は覚えた位置、覚えていなければボードは先頭・リストはいちばん下。レーンのグループは位置を見ず No Chat Group がいちばん下", () => {
   const board = (data: BoardData) => columnKeys(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }, data));
   assert.deepEqual(board(BASE_BOARD_DATA), ["p1/ungrouped", "p1/g4", "p1/g5"]);
-  assert.deepEqual(board({ ...BASE_BOARD_DATA, ungroupedAt: { 1: 1 } }), ["p1/g4", "p1/ungrouped", "p1/g5"]);
+  assert.deepEqual(board({ ...BASE_BOARD_DATA, ungroupedAt: { 1: [4] } }), ["p1/g4", "p1/ungrouped", "p1/g5"]);
   // 全プロジェクトのボードのリスト（プロジェクトのレーンの中のグループの列）
   const list = (data: BoardData) => {
     const model = boardModelOf("all", { view: "list", lanes: "project", columns: "groups" }, data);
@@ -82,13 +82,13 @@ test("グループの列: No Chat Group は覚えた位置、覚えていなけ�
     ["p1/g4", "p1/g5", "p1/ungrouped"],
     ["p2/g7", "p2/ungrouped"],
   ]);
-  assert.deepEqual(list({ ...BASE_BOARD_DATA, ungroupedAt: { 1: 0 } }), [
+  assert.deepEqual(list({ ...BASE_BOARD_DATA, ungroupedAt: { 1: [] } }), [
     ["p1/ungrouped", "p1/g4", "p1/g5"],
     ["p2/g7", "p2/ungrouped"],
   ]);
   // レーン: グループ（snap-all の No Chat Group を覚えた組）。ボードとリストのどちらも、覚えた位置によらず No Chat Group がいちばん下
   for (const { name, state } of BOARD_SNAP_UNGROUPED) {
-    const model = boardModelOf("project", state, { ...BASE_BOARD_DATA, ungroupedAt: { 1: 0 } });
+    const model = boardModelOf("project", state, { ...BASE_BOARD_DATA, ungroupedAt: { 1: [] } });
     assert.deepEqual(
       lanesOf(model).map((l) => l.bucket.key),
       ["p1/g4", "p1/g5", "p1/ungrouped"],
@@ -165,7 +165,7 @@ test("プロジェクトのグループ: プロジェクトのレーンだけを
 });
 
 test("不変条件 B1・B2: どの描き分けでも、カードは 1 つずつ違い、範囲の並びは描くカードの並びの部分列で、閉じたものの中は入らない", () => {
-  const data: BoardData[] = [BASE_BOARD_DATA, { archive: "active", ungroupedAt: {} }, { archive: "archived", ungroupedAt: {} }, { archive: "all", ungroupedAt: { 1: 1, 2: 0 } }, GROUPED];
+  const data: BoardData[] = [BASE_BOARD_DATA, { archive: "active", ungroupedAt: {} }, { archive: "archived", ungroupedAt: {} }, { archive: "all", ungroupedAt: { 1: [4], 2: [] } }, GROUPED];
   let checked = 0;
   for (const kind of ["project", "all"] as BoardKind[]) {
     for (const { name, state } of boardLayoutCombos(kind)) {

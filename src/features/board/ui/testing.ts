@@ -10,6 +10,7 @@ import type { Project } from "@shared/projects/types";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { bucketChats, type BucketContext } from "@/features/chatList/ui/testing";
+import type { SavedUngroupedSpot } from "@/features/groups/ui";
 import { archiveMatches } from "./archiveFilter";
 import { buildBoardModel, type BoardModel } from "./boardModel";
 import { boardLayout, DEFAULT_BOARD_VIEW, VIEW_COLUMNS, VIEW_KINDS, VIEW_LANES, type BoardKind, type BoardViewState } from "./layout";
@@ -104,7 +105,7 @@ const FEED_ITEMS: readonly FeedItem[] = [feedItem(4, 50), feedItem(2, 40), feedI
 /** モデルを作るときのデータの軸（アーカイブの絞り込みと、覚えた No Chat Group の位置（プロジェクト → 位置。なければ覚えていない）） */
 export interface BoardData {
   archive: BoardViewState["archive"];
-  ungroupedAt: Readonly<Record<number, number>>;
+  ungroupedAt: Readonly<Record<number, SavedUngroupedSpot>>;
   /** プロジェクトのグループの並びと、全プロジェクトのボードに出すプロジェクト（省くと、グループなしのプロジェクト 1・2） */
   projectGroups?: { layout: ProjectGroupLayout; projects: Project[] };
 }
@@ -127,8 +128,8 @@ export function boardModelOf(kind: BoardKind, state: BoardComboState, data: Boar
     drafts,
     feed: layout.feed ? { items: FEED_ITEMS, chats } : null,
     groupBuckets: (list, options) => bucketChats(list, { ...CONTEXT, ...options }),
-    groupCount: (id) => CONTEXT.groupsOf?.(id).length ?? 0,
-    savedUngroupedAt: (id) => data.ungroupedAt[id] ?? -1,
+    groupIds: (id) => CONTEXT.groupsOf?.(id).map((g) => g.id) ?? [],
+    savedUngroupedAt: (id) => data.ungroupedAt[id] ?? null,
     projectGroups: data.projectGroups?.layout ?? EMPTY_GROUP_LAYOUT,
   });
 }
