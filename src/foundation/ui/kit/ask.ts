@@ -145,15 +145,21 @@ export interface SendEachReport<T> {
   skipped?: readonly string[];
 }
 
-/** 1 件ずつ送り、断られたもの（送る前に断ったものも）を最後にまとめて知らせる（途中で断られても残りは続ける。並べるのは 5 件まで） */
-export async function sendEach<T>(items: readonly T[], { title, nameOf, skipped = [] }: SendEachReport<T>, send: (item: T) => Promise<unknown>): Promise<void> {
+/**
+ * 1 件ずつ送り、断られたもの（送る前に断ったものも）を最後にまとめて知らせる（途中で断られても残りは続ける。並べるのは 5 件まで）。
+ * 送れたものを返す（空なら 1 件もできていない。呼ぶ側は、できたこととして続きに進まない）
+ */
+export async function sendEach<T>(items: readonly T[], { title, nameOf, skipped = [] }: SendEachReport<T>, send: (item: T) => Promise<unknown>): Promise<T[]> {
+  const sent: T[] = [];
   const failures = [...skipped];
   for (const item of items) {
     try {
       await send(item);
+      sent.push(item);
     } catch (e) {
       failures.push(`${nameOf(item)}: ${errorMessage(e)}`);
     }
   }
   if (failures.length > 0) await alert(`${failures.length} 件は${title}`, failures.slice(0, 5).join("\n"));
+  return sent;
 }

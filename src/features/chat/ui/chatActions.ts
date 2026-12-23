@@ -47,14 +47,14 @@ export type BeforeChange = () => Promise<boolean>;
 type ChatTarget = Pick<Chat, "id" | "title" | "archived_at">;
 
 /**
- * 1 件ずつ送り、断られたもの（作業中など）は最後にまとめて知らせる。1 件を直に渡したときは失敗をそのまま投げる（呼ぶ側が知らせる）
+ * 1 件ずつ送り、断られたもの（作業中など）は最後にまとめて知らせて、送れたものを返す。1 件を直に渡したときは失敗をそのまま投げる（呼ぶ側が知らせる）
  */
-export async function eachChat<T extends Pick<Chat, "title">>(target: T | readonly T[], action: string, fn: (chat: T) => Promise<unknown>) {
+export async function eachChat<T extends Pick<Chat, "title">>(target: T | readonly T[], action: string, fn: (chat: T) => Promise<unknown>): Promise<readonly T[]> {
   if (!Array.isArray(target)) {
     await fn(target as T);
-    return;
+    return [target as T];
   }
-  await sendEach(target as readonly T[], { title: `${action}できませんでした`, nameOf: (chat) => `「${chatTitle(chat.title)}」` }, fn);
+  return sendEach(target as readonly T[], { title: `${action}できませんでした`, nameOf: (chat) => `「${chatTitle(chat.title)}」` }, fn);
 }
 
 /** 「次からは確かめない」のチェック（どれも設定の「チャット」で戻す） */
@@ -64,7 +64,7 @@ const skipCheck = (label: string): SkipCheck => ({ label, backIn: "チャット"
 const listOf = <T>(target: T | readonly T[]): readonly T[] => (Array.isArray(target) ? (target as readonly T[]) : [target as T]);
 
 /**
- * 確かめてから、チャットをアーカイブする（どれもアーカイブ済みなら戻す。どちらも確かめる。やめたら false）。1 件なら確かめの文に名前と子チャットの数を出す。
+ * 確かめてから、チャットをアーカイブする（どれもアーカイブ済みなら戻す。どちらも確かめる。やめた・1 件もできなかったら false）。1 件なら確かめの文に名前と子チャットの数を出す。
  * アーカイブ・戻すはどこから押してもここを通して確かめる。どちらもダイアログの「次からは確かめない」で切れる（アーカイブは chat:confirm-archive・戻すは chat:confirm-restore）
  */
 export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarget[], before?: BeforeChange): Promise<boolean> {
@@ -95,8 +95,8 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
         };
   const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), pinned);
   if (!ok || (before && !(await before()))) return false;
-  await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
-  return true;
+  const sent = await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
+  return sent.length > 0;
 }
 
 /** チャットをサイドバーのプロジェクトの上に固定する（固定していればやめる） */
@@ -112,7 +112,7 @@ export async function deleteChat(chatId: number, label?: string) {
 }
 
 /**
- * 確かめてから、チャットを削除する（やめたら false）。1 件なら確かめの文に名前と子チャットの数を出す。
+ * 確かめてから、チャットを削除する（やめた・1 件もできなかったら false）。1 件なら確かめの文に名前と子チャットの数を出す。
  * ダイアログの「次からは確かめない」で確かめを切れる（chat:confirm-delete。ゴミ箱から戻せ、「元に戻す」の知らせも出るため）。
  * 1 件を直に渡したら「元に戻す」の知らせ、配列で渡したら入れた件数を知らせる
  */
@@ -140,20 +140,23 @@ export async function confirmDeleteChats(target: Pick<Chat, "id" | "title"> | re
     await deleteChat(chat.id, chatTitle(chat.title));
     return true;
   }
-  await eachChat(chats, "削除", (r) => deleteChat(r.id));
+  const sent = await eachChat(chats, "削除", (r) => deleteChat(r.id));
   showToast(`${chats.length} 件のチャットをゴミ箱に入れました（${TRASH_KEEP_DAYS} 日はプロジェクトの「ゴミ箱」から戻せます）`);
-  return true;
+  return sent.length > 0;
 }
 
 /** まとめて既読にできるチャットか（未読の印がある・失敗が残っている） */
 export const canMarkSeen = (chat: Chat): boolean => chat.unread || failureRemains(chat);
 
-/** まとめて既読にする（未読の印と、残っている失敗を消す。どちらもないものはそのまま。手で未読にした覚えも外す） */
-export const markChatsSeen = (chats: Chat[]) =>
-  eachChat(chats.filter(canMarkSeen), "既読に", (r) => {
+/** まとめて既読にする（未読の印と、残っている失敗を消す。どちらもないものはそのまま。手で未読にした覚えも外す）。全部断られたら false */
+export async function markChatsSeen(chats: Chat[]): Promise<boolean> {
+  const unseen = chats.filter(canMarkSeen);
+  const sent = await eachChat(unseen, "既読に", (r) => {
     readHolds.release(r.id);
     return chatsApi.markSeen(r.id);
   });
+  return unseen.length === 0 || sent.length > 0;
+}
 
 /**
  * 確かめてから、チャットを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」・サイドバーのプロジェクトへのドラッグで共通。やめたら false）。

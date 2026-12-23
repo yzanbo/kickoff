@@ -2,14 +2,15 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { moveTargetRefusal } from "@shared/projects/kinds";
-import { reportFailure } from "@/foundation/ui/kit/ask";
+import { alert, reportFailure } from "@/foundation/ui/kit/ask";
+import { showToast } from "@/foundation/ui/kit/toast";
 import { busyBlockReason, chatsApi, confirmArchiveChats, confirmChatsToGroup, eachChat, knownChat, moveDroppedChatToProject, type BeforeChange } from "@/features/chat/ui";
 import { detachBlockReason, detachChild, detachChildNow } from "@/features/childChats/ui";
 import { groupNameIn } from "@/features/groups/ui";
 import { currentProjectsIndex } from "@/features/projects/ui";
-import { groupPlanSize, type ArchivePlan, type DropLookup, type GroupDropPlan } from "./dropPlan";
+import { groupPlanSize, planGroupDrop, type ArchivePlan, type DropLookup, type GroupDropPlan } from "./dropPlan";
 
-// 落としたチャットを扱う（dropPlan.ts の判断のあと。1 件なら名前を出す 1 件の確かめ、2 件以上なら確かめを 1 回にまとめる）
+// 落とした・まとめて選んだチャットを扱う（dropPlan.ts の判断のあと。1 件なら名前を出す 1 件の確かめ、2 件以上なら確かめを 1 回にまとめる）
 
 /** 判断に要る外の値（読み込んだ一覧・作業中かと移せる先の決まりはコアと同じ busyBlockReason・detachBlockReason・moveTargetRefusal） */
 export const chatDropLookup: DropLookup<Chat> = {
@@ -68,7 +69,7 @@ export interface GroupDropTarget {
  * グループ（とグループなし）へ落としたチャットを扱う（planGroupDrop の結果）。ほかのプロジェクトのものは確かめてからそのプロジェクトへ移して入れ、
  * 同じプロジェクトのものは、1 件ならそれぞれの扱い（グループを移す・確かめて戻す・確かめて親から外す）、2 件以上なら確かめを 1 回にまとめる（confirmChatsToGroup）。
  * 順番は、確かめる → before（false ならやめる）→ 変える: 先に外側を変えると、確かめでやめたときに外側だけが変わる。もう全部がそのグループにあっても before は呼ぶ。
- * 移したら true（まとめて移したうちの一部を断られ、知らせたときも）。確かめでやめた・失敗を知らせたら false。
+ * 移したら true（まとめて移したうちの一部を断られ、知らせたときも）。確かめでやめた・1 件も移せずに知らせたら false。
  * 1 件のグループの移動の失敗と、移す先のプロジェクトがないときは投げる（呼ぶ側が知らせる）
  */
 export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, groupId, groups, note, before }: GroupDropTarget): Promise<boolean> {
@@ -85,12 +86,32 @@ export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, g
   if (before && !(await before())) return false;
   const restoring = new Set(plan.restore);
   const detaching = new Set(plan.detach);
-  await eachChat(oneOrAll([...plan.restore, ...plan.detach, ...plan.move]), "移動", async (chat) => {
+  const sent = await eachChat(oneOrAll([...plan.restore, ...plan.detach, ...plan.move]), "移動", async (chat) => {
     if (detaching.has(chat)) return detachChildNow(chat, { parentId: null, groupId });
     if (restoring.has(chat)) await chatsApi.archiveChat(chat.id, false);
     if (chat.group_id !== groupId) await chatsApi.setChatGroup(chat.id, groupId);
   });
-  return true;
+  return total === 0 || sent.length > 0;
+}
+
+/**
+ * 選んだチャット（どれも同じプロジェクト）を、まとめてグループ（null = グループから外す）へ移す（下の欄の「移動」と、選んだ行の右クリック）。
+ * 扱いは、ドラッグで落としたときと同じ（planGroupDrop → dropChatsToGroup。アーカイブ済みは戻さず、グループだけ移す）。除いたもの（作業中で親から外せない子チャット）は、
+ * 運んでいる間のカーソルの横の知らせがないので、移したあとに知らせる。やめた・1 件も移せなかったら false（失敗は知らせる）
+ */
+export async function moveChatsToGroup(chats: readonly Chat[], groupId: number | null, groups: readonly ChatGroup[]): Promise<boolean> {
+  const projectId = chats[0].project_id;
+  const v = planGroupDrop(chats, { projectId, groupId, handles: { archived: false, foreign: false, child: true } }, chatDropLookup);
+  if (v.kind === "blocked") void alert("グループへ移せません", v.reason);
+  if (v.kind !== "ok") return false;
+  try {
+    const moved = await dropChatsToGroup(v.plan, { projectId, groupId, groups, note: v.note });
+    if (moved && v.note) showToast(`${v.note}でした`);
+    return moved;
+  } catch (e) {
+    void reportFailure("グループを移せませんでした")(e);
+    return false;
+  }
 }
 
 /** ドラッグで落とした子チャット 1 件を、確かめてから親から外す（detachChild）。やめた・外せなかったら false */

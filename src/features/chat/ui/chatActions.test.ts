@@ -7,7 +7,7 @@ import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { activeChats } from "./store/knownChats";
 import { storage } from "./storage";
-import { confirmArchiveChats, confirmDeleteChats } from "./chatActions";
+import { confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "./chatActions";
 
 installMemoryStorage();
 
@@ -75,6 +75,27 @@ test("まとめては 1 件ずつ送り、断られたものを最後に 1 回�
   assert.ok(told.kind === "confirm" && told.hideCancel);
   assert.equal(told.title, "2 件はアーカイブできませんでした");
   assert.equal(told.message, "「チャット1」: 作業中です\n「チャット3」: 作業中です");
+});
+
+test("まとめては、1 件もできなかったら false（やめたときと同じ。選んだまま残せるように）", async () => {
+  const asked = answerAll();
+  const chats = [1, 2].map((id) => makeChat(id, { title: `チャット${id}`, archived_at: null }));
+  fake.busy.add(1).add(2);
+  assert.equal(await confirmArchiveChats(chats), false);
+  assert.equal(await confirmDeleteChats(chats), false);
+  assert.deepEqual(asked.filter((r) => r.kind === "confirm" && r.hideCancel).map((r) => r.title), ["2 件はアーカイブできませんでした", "2 件は削除できませんでした"]);
+});
+
+test("まとめて既読は、全部断られたら false（既読にするものがもうなければ、送らずに true）", async () => {
+  const asked = answerAll();
+  const seen = vi.spyOn(chatsApi, "markSeen").mockRejectedValue(new Error("通信できません"));
+  onTestFinished(() => seen.mockRestore());
+  const unread = [makeChat(1, { unread: true }), makeChat(2, { unread: true }), makeChat(3)];
+  assert.equal(await markChatsSeen(unread), false);
+  assert.deepEqual(asked.map((r) => r.title), ["2 件は既読にできませんでした"]);
+  assert.equal(await markChatsSeen([makeChat(3)]), true);
+  seen.mockResolvedValueOnce(makeChat(1));
+  assert.equal(await markChatsSeen(unread), true);
 });
 
 test("1 件を直に渡したときは、断りを知らせずに投げる（呼ぶ側が知らせる）", async () => {

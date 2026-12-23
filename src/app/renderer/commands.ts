@@ -10,14 +10,15 @@ import { dialogKeys, documentKeys, editorKeys, fieldKeys, findKeys, imageKeys, i
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
 import { pressFocusedRefresh } from "@/foundation/ui/kit/refreshKey";
 import { showToast } from "@/foundation/ui/kit/toast";
+import { dialogOpen, inPopover } from "@/foundation/ui/lib/overlays";
 import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { appMenuKeys, macKeys } from "@/foundation/ui/shell/appMenuKeys";
 
 /** ⌘[ / ⌘] が呼ぶ、いまの履歴の 1 歩（App が useNavigationHistory の step を置く。動けなければ false） */
 export const historySteps = commandHandler<[step: -1 | 1]>();
 
-/** ⌘[ ⌘] は開いているダイアログの操作を奪わない（エディタの中は字下げのキー。kit/keys の editorKeys） */
-const outsideDialogs = ({ event }: CommandContext): boolean => !(event?.target as HTMLElement | null)?.closest?.("[role=dialog], [aria-modal=true]");
+/** ⌘[ ⌘] は、開いているダイアログ・ポップオーバーの後ろの画面を替えない（エディタの中は字下げのキー。kit/keys の editorKeys） */
+const outsideDialogs = ({ event }: CommandContext): boolean => !dialogOpen() && !inPopover(event?.target);
 
 export const appCommands = [
   commands.item({
