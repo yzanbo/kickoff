@@ -6,9 +6,8 @@ import { failureRemains } from "@shared/chat/state";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
-import { alert, confirm, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
+import { confirm, reportFailure, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped, type SkipCheck } from "@/foundation/ui/kit/confirmUnlessSkipped";
-import { errorMessage } from "@shared/foundation/errors";
 import { descendantCountOf, pinnedCountOf } from "@/features/chat/ui/store/chatFamilies";
 import { knownChat, knownDescendantCount } from "@/features/chat/ui/store/knownChats";
 import { open } from "@/foundation/ui/navigation/open";
@@ -41,6 +40,9 @@ function pinnedNote(chats: readonly Pick<Chat, "id">[], count: number): string {
 const confirmRemoval = (setting: Setting<boolean>, options: ConfirmOptions, skip: SkipCheck, pinned: number): Promise<boolean> =>
   pinned > 0 ? confirm(options).then((answer) => answer !== null) : confirmUnlessSkipped(setting, options, skip);
 
+/** 確かめの答えのあと・変える前に呼ぶもの（ほかの変更と 1 つにするとき。false なら、何も変えずにやめる） */
+export type BeforeChange = () => Promise<boolean>;
+
 /** アーカイブ・削除の確かめに渡すチャット（1 件を直に渡すか、配列でまとめて渡す） */
 type ChatTarget = Pick<Chat, "id" | "title" | "archived_at">;
 
@@ -65,7 +67,7 @@ const listOf = <T>(target: T | readonly T[]): readonly T[] => (Array.isArray(tar
  * 確かめてから、チャットをアーカイブする（どれもアーカイブ済みなら戻す。どちらも確かめる。やめたら false）。1 件なら確かめの文に名前と子チャットの数を出す。
  * アーカイブ・戻すはどこから押してもここを通して確かめる。どちらもダイアログの「次からは確かめない」で切れる（アーカイブは chat:confirm-archive・戻すは chat:confirm-restore）
  */
-export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarget[]): Promise<boolean> {
+export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarget[], before?: BeforeChange): Promise<boolean> {
   const chats = listOf(target);
   const restore = chats.every((r) => r.archived_at);
   const targets = restore ? chats : chats.filter((r) => !r.archived_at);
@@ -92,8 +94,9 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
           confirmLabel: "アーカイブ",
         };
   const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), pinned);
-  if (ok) await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
-  return ok;
+  if (!ok || (before && !(await before()))) return false;
+  await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
+  return true;
 }
 
 /** チャットをサイドバーのプロジェクトの上に固定する（固定していればやめる） */
@@ -161,7 +164,7 @@ export const markChatsSeen = (chats: Chat[]) =>
 export async function confirmMoveChatToProject(
   target: Chat | readonly Chat[],
   project: { id: number; name: string; kind: ProjectKind | null },
-  { group }: { group?: { id: number; name: string } } = {},
+  { group, before }: { group?: { id: number; name: string }; before?: BeforeChange } = {},
 ): Promise<boolean> {
   const chats = listOf(target);
   const one = chats.length === 1 ? chats[0] : null;
@@ -180,7 +183,7 @@ export async function confirmMoveChatToProject(
     ].join(""),
     confirmLabel: "移動する",
   });
-  if (!ok) return false;
+  if (!ok || (before && !(await before()))) return false;
   // 開いているかは移す前に見る（移した知らせが応答より先に届くと、元のパネルがタブを閉じて隣のチャットに移り、開いていたことが分からなくなる）
   const route = parse(window.location.hash);
   const shown = route.name === "chat" ? chats.find((c) => c.id === route.chatId) : undefined;
@@ -212,6 +215,12 @@ export async function confirmChatsToGroup({ count, restore, detach, groupName, s
   return Boolean(await confirm(options));
 }
 
-/** confirmMoveChatToProject の、失敗をお知らせで出す形（ドラッグで落としたときなど、待つ人がいないとき） */
-export const moveDroppedChatToProject = (chat: Chat | readonly Chat[], project: Parameters<typeof confirmMoveChatToProject>[1], group?: { id: number; name: string }) =>
-  void confirmMoveChatToProject(chat, project, { group }).catch((e: unknown) => alert("チャットを移せませんでした", errorMessage(e)));
+/** confirmMoveChatToProject の、失敗をお知らせで出す形（ドラッグで落としたときなど、待つ人がいないとき。失敗も false） */
+export async function moveDroppedChatToProject(...args: Parameters<typeof confirmMoveChatToProject>): Promise<boolean> {
+  try {
+    return await confirmMoveChatToProject(...args);
+  } catch (e) {
+    void reportFailure("チャットを移せませんでした")(e);
+    return false;
+  }
+}

@@ -3,7 +3,7 @@
 import type { Chat } from "@shared/chat/types";
 import { childChatsApi } from "./api";
 import { open } from "@/foundation/ui/navigation/open";
-import { knownChat, chatTitle, ancestorsOf, eachChat } from "@/features/chat/ui";
+import { knownChat, chatTitle, ancestorsOf, eachChat, type BeforeChange } from "@/features/chat/ui";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { closeTabsWhere } from "@/features/panel/ui";
 
@@ -28,7 +28,7 @@ export const detachBlockReason = (chat: Pick<Chat, "status">): string | null =>
  * そのタブを見ていたなら親のないチャットとしてチャットのパネルで開き直す（別ウィンドウはそのまま。先祖の子に上げたときは同じ右の欄なので残す）。
  * 外したら外したあとのチャット、やめた・外せなければ null。失敗は投げる（呼ぶ側が知らせる）
  */
-export async function detachChild(chat: Chat, to: DetachTo): Promise<Chat | null> {
+export async function detachChild(chat: Chat, to: DetachTo, before?: BeforeChange): Promise<Chat | null> {
   const blocked = detachBlockReason(knownChat(chat.id) ?? chat);
   if (blocked) {
     await alert("親から外せません", blocked);
@@ -46,7 +46,7 @@ export async function detachChild(chat: Chat, to: DetachTo): Promise<Chat | null
     message: `${where}\n親の発言の下のチップは消え、${parentName}の下へは戻せません。会話はそのまま続けられ、この下の子チャット（孫など）も一緒についていきます。`,
     confirmLabel: to.parentId === null ? "親から外す" : "子にする",
   });
-  if (!ok) return null;
+  if (!ok || (before && !(await before()))) return null;
   return detachChildNow(chat, to);
 }
 

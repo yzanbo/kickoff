@@ -5,6 +5,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { GroupSections } from "./GroupSections";
 import { useGroupBoard } from "./useGroupBoard";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
+import type { BeforeChange } from "@/features/chat/ui";
 import { useGroups } from "@/features/groups/ui";
 import type { BoardPart } from "./boardModel";
 
@@ -29,8 +30,8 @@ export function ProjectGroupColumns({
   foldPlace: string;
   /** カード（ボード）・行（リスト）の描き方 */
   render: (chat: Chat) => ReactNode;
-  /** グループを移す前に流すもの（プロジェクトのボードのタスクのレーンの中: レーンのタスクにつなぐ。false ならグループも移さない） */
-  beforeMove?: (chats: Chat[]) => Promise<boolean>;
+  /** 運んだチャットから、グループを移す前に呼ぶものを作る（プロジェクトのボードのタスクのレーンの中: レーンのタスクにつなぐ。useGroupTargets の before） */
+  beforeMove?: (chats: readonly Chat[]) => BeforeChange | null;
 }) {
   const groups = useGroups(part.projectId);
   // グループの名前の変更・削除・並べ替え・ドロップの状態と操作（No Chat Group の位置はモデルのもの）

@@ -1,0 +1,154 @@
+import { test, vi } from "vitest";
+import assert from "node:assert/strict";
+import type { Chat } from "@shared/chat/types";
+import { makeChat } from "@shared/chat/testing";
+import { makeGroup } from "@shared/groups/testing";
+import { COMMON_WORKDIR_LABEL } from "@shared/projects/kinds";
+import { makeProject } from "@shared/projects/testing";
+import { configureRouter } from "@/foundation/ui/navigation/router";
+import { answerConfirm } from "@/foundation/ui/testing/askHost";
+import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { defineSurface } from "@/features/panel/ui";
+import { useTestPanelStore } from "@/features/panel/ui/testing";
+import { loadProjects } from "@/features/projects/ui/testing";
+import { dropChatsToGroup } from "./dropActions";
+import type { GroupDropPlan } from "./dropPlan";
+
+installMemoryStorage();
+configureRouter({ projectViews: ["board"], defaultView: "board", allViews: ["projects"], defaultAllView: "projects" });
+
+const GROUPS = [makeGroup(4), makeGroup(5)];
+const plan = (patch: Partial<GroupDropPlan<Chat>>): GroupDropPlan<Chat> => ({ move: [], restore: [], detach: [], foreign: [], ...patch });
+
+const archived = makeChat(6, { archived_at: "2026-12-01T00:00:00Z" });
+const child = makeChat(2, { parent_chat_id: 1 });
+const foreign = makeChat(20, { project_id: 2 });
+
+/** 確かめてから扱うもの（1 件ずつと、まとめて） */
+const ASKED: [string, GroupDropPlan<Chat>][] = [
+  ["アーカイブ済みの 1 件", plan({ restore: [archived] })],
+  ["子チャットの 1 件", plan({ detach: [child] })],
+  ["アーカイブ済みを含む 2 件", plan({ restore: [archived], move: [makeChat(8)] })],
+  ["ほかのプロジェクトの 1 件", plan({ foreign: [foreign] })],
+];
+
+/** 起きたことを順に残す（before と、コアに頼んだ変更）。通信だけを差し替え、一覧の読み込みには空で答える */
+function record({ answer = true, before = true, refuse = false }: { answer?: boolean; before?: boolean; refuse?: boolean } = {}) {
+  const log: string[] = [];
+  loadProjects([makeProject(1), makeProject(2)]);
+  // 親から外した・移したあとの後始末が読むもの（右の欄のタブと、いま開いている画面。どちらも、そのチャットは開いていない）
+  useTestPanelStore({ surfaces: [defineSurface({ id: "agents", label: "右の欄", accepts: ["subagent", "file"], closeOnEsc: false, whenEmpty: "close" })] });
+  vi.stubGlobal("window", { location: { hash: "" } });
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if ((init?.method ?? "GET") === "GET") return Promise.resolve(Response.json([]));
+    log.push(`${init?.method} ${url} ${String(init?.body)}`);
+    return Promise.resolve(refuse ? Response.json({ error: "断る" }, { status: 409 }) : Response.json(makeChat(99)));
+  });
+  const asked = answerConfirm(answer ? false : null);
+  return {
+    log,
+    titles: () => asked.map((a) => a.title),
+    message: () => (asked[0]?.kind === "confirm" ? (asked[0].message ?? "") : ""),
+    target: {
+      projectId: 1,
+      groupId: 4,
+      groups: GROUPS,
+      before: () => {
+        log.push(`before（確かめ ${asked.length} 回のあと）`);
+        return Promise.resolve(before);
+      },
+    },
+  };
+}
+
+for (const [name, dropped] of ASKED) {
+  test(`dropChatsToGroup: ${name}は、確かめでやめたら、before も呼ばずに何も変えない`, async () => {
+    const { log, titles, target } = record({ answer: false });
+    assert.equal(await dropChatsToGroup(dropped, target), false);
+    assert.equal(titles().length, 1);
+    assert.deepEqual(log, []);
+  });
+
+  test(`dropChatsToGroup: ${name}は、確かめのあとの before が false なら、何も変えない`, async () => {
+    const { log, target } = record({ before: false });
+    assert.equal(await dropChatsToGroup(dropped, target), false);
+    assert.deepEqual(log, ["before（確かめ 1 回のあと）"]);
+  });
+
+  test(`dropChatsToGroup: ${name}は、確かめて before を呼んだあとで変える`, async () => {
+    const { log, target } = record();
+    assert.equal(await dropChatsToGroup(dropped, target), true);
+    assert.equal(log[0], "before（確かめ 1 回のあと）");
+    assert.ok(log.length > 1);
+  });
+}
+
+test("dropChatsToGroup: グループを移すだけなら聞かずに、before のあとで移す", async () => {
+  const { log, titles, target } = record();
+  assert.equal(await dropChatsToGroup(plan({ move: [makeChat(8)] }), target), true);
+  assert.deepEqual(titles(), []);
+  assert.deepEqual(log, ["before（確かめ 0 回のあと）", 'PATCH /api/chats/8 {"group_id":4}']);
+});
+
+test("dropChatsToGroup: もう全部がそのグループにあっても、before は呼ぶ（同じグループの列でも、ほかのタスクのレーンならつなぐ）", async () => {
+  const { log, target } = record();
+  assert.equal(await dropChatsToGroup(plan({}), target), true);
+  assert.deepEqual(log, ["before（確かめ 0 回のあと）"]);
+});
+
+test("dropChatsToGroup: まとめて扱うと、戻す・外す・グループを移すをそれぞれに行う（もうそのグループのものは、戻すだけ）", async () => {
+  const { log, titles, target } = record();
+  const mine = makeChat(7, { archived_at: "2026-12-01T00:00:00Z", group_id: 4 });
+  assert.equal(await dropChatsToGroup(plan({ restore: [archived, mine], detach: [child], move: [makeChat(8)] }), target), true);
+  assert.deepEqual(titles(), ["4 件のチャットを「G4」へ移しますか？"]);
+  assert.deepEqual(log.slice(1), [
+    'PATCH /api/chats/6 {"archived":false}',
+    'PATCH /api/chats/6 {"group_id":4}',
+    'PATCH /api/chats/7 {"archived":false}',
+    'POST /api/chats/2/detach {"parent_chat_id":null,"group_id":4}',
+    'PATCH /api/chats/8 {"group_id":4}',
+  ]);
+});
+
+test("dropChatsToGroup: 失敗は、1 件のグループの移動なら投げ、確かめてから扱う 1 件なら知らせて false、まとめてなら知らせて true", async () => {
+  const one = record({ refuse: true });
+  await assert.rejects(dropChatsToGroup(plan({ move: [makeChat(8)] }), one.target), { message: "断る" });
+  assert.deepEqual(one.titles(), []);
+  for (const [dropped, title] of [
+    [plan({ restore: [archived] }), "アーカイブから戻せませんでした"],
+    [plan({ detach: [child] }), "親から外せませんでした"],
+    [plan({ foreign: [foreign] }), "チャットを移せませんでした"],
+  ] as const) {
+    const { titles, target } = record({ refuse: true });
+    assert.equal(await dropChatsToGroup(dropped, target), false);
+    assert.equal(titles()[1], title);
+  }
+  const many = record({ refuse: true });
+  assert.equal(await dropChatsToGroup(plan({ move: [makeChat(8), makeChat(9)] }), many.target), true);
+  assert.deepEqual(many.titles(), ["2 件は移動できませんでした"]);
+});
+
+test("dropChatsToGroup: ほかのプロジェクトのチャットは、そのプロジェクトへ移してグループに入れる（グループなしなら、移すだけ）", async () => {
+  const grouped = record();
+  assert.equal(await dropChatsToGroup(plan({ foreign: [foreign] }), grouped.target), true);
+  assert.deepEqual(grouped.titles(), ["チャット「チャット20」を「プロジェクト1」へ移しますか？"]);
+  assert.deepEqual(grouped.log.slice(1), ['POST /api/chats/20/move {"project_id":1}', 'PATCH /api/chats/20 {"group_id":4}']);
+  const free = record();
+  assert.equal(await dropChatsToGroup(plan({ foreign: [foreign] }), { ...free.target, groupId: null }), true);
+  assert.deepEqual(free.log.slice(1), ['POST /api/chats/20/move {"project_id":1}']);
+});
+
+test("dropChatsToGroup: 確かめの文は、移す先が共通なら共通の作業フォルダ、ふつうのプロジェクトなら本体で行うと言う", async () => {
+  for (const [kind, words] of [["common", COMMON_WORKDIR_LABEL], [null, "移した先のプロジェクトフォルダ（本体）"]] as const) {
+    const { message, target } = record({ answer: false });
+    loadProjects([makeProject(1, { kind })]);
+    await dropChatsToGroup(plan({ foreign: [foreign] }), target);
+    assert.ok(message().startsWith(`これからの作業は、${words}で行います。`), message());
+  }
+});
+
+test("dropChatsToGroup: 移す先のプロジェクトが一覧になければ、何も聞かずに投げる", async () => {
+  const { log, titles, target } = record();
+  await assert.rejects(dropChatsToGroup(plan({ foreign: [foreign] }), { ...target, projectId: 7 }), { message: "プロジェクトが見つかりません" });
+  assert.deepEqual([log, titles()], [[], []]);
+});

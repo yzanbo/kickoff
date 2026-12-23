@@ -13,7 +13,7 @@
 
 - 描き分け（プロジェクトのグループの見出し・レーン・列・開閉のキー・No Chat Group の位置）は純粋な `boardLayout` と `buildBoardModel` が決め、部品は描くだけ。範囲の選択はモデルの並び（`boardRange`）。
 - 状態の列は AI の状態（`boardColumnOf`）かタスクの大グループ（`taskPhase`）で決め、落としても変わらない。並びは `URGENCY_ORDER`（失敗は既読の後）と流れの順（下書きはタスクなしの頭）。
-- 落とす所は根の受け手が表 `boardDrops.ts` で決める。グループの列・レーンは `useGroupDropTargets`（アーカイブ済みは確かめて戻してから）、タスクのレーンは `useTaskLaneDrop`（つなぐ・外す。中のグループの列はつないでから移す）。
+- 落とす所は根の受け手が表 `boardDrops.ts` で決める。グループの列・レーンは `useGroupDropTargets`（アーカイブ済みは確かめて戻してから）、タスクのレーンは `useTaskLaneDrop`（つなぐ・外す。中の列は、聞いてからつないで移す）。
 - ボードはパネルを持たず、カードは「チャット」タブで開く（`useChatsTabLinks` の `BoardChats`。全プロジェクトのボードはそのプロジェクトへ移る）。
 - ボードごとの違いは `useBoardCards` の `classFor` などだけで渡す（カードを描く所を増やさない）。
 - 見え方は 1 つの設定 `BoardViewState`。全プロジェクトとプロジェクトのボードで別のキー。部品は `useBoard()` から読み、`allProjects` を props で渡さない。

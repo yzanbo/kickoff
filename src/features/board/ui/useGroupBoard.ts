@@ -1,6 +1,6 @@
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
-import { useChats } from "@/features/chat/ui";
+import { useChats, type BeforeChange } from "@/features/chat/ui";
 import { useGroupActions } from "@/features/chatList/ui";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useGroupDropTargets } from "./useGroupDropTargets";
@@ -12,7 +12,7 @@ export type GroupBoardState = ReturnType<typeof useGroupBoard>;
  * 列へのドロップ（チャットを移す・ほかのプロジェクトのチャットは確かめてから移す・列を並べ替える）、失敗の文。絞り込み・検索・表示は全プロジェクトのボードのもの。
  * 「No Chat Group」もグループと同じく見出しのドラッグで並べ替え、位置をプロジェクトごとに覚える（groupsSettings.ungroupedAt。ボードとリスト・サイドバーで共通）。
  * ungroupedAt: いまの No Chat Group の位置（ボードのモデルが覚えた値から決めたもの。前にあるグループの数）。
- * beforeMove: グループを移す前に流すもの（タスクのレーンの中の列は、レーンのタスクにつなぐ。false ならグループも移さない）
+ * beforeMove: 運んだチャットから、グループを移す前に呼ぶものを作る（タスクのレーンの中の列は、レーンのタスクにつなぐ。useGroupTargets の before）
  */
 export function useGroupBoard({
   projectId,
@@ -23,7 +23,7 @@ export function useGroupBoard({
   projectId: number;
   groups: ChatGroup[];
   ungroupedAt: number;
-  beforeMove?: (chats: Chat[]) => Promise<boolean>;
+  beforeMove?: (chats: readonly Chat[]) => BeforeChange | null;
 }) {
   const { error, guard } = useAction();
   // 失敗は、お知らせでなく最後の列の隣に理由の文だけを出す（ProjectGroupColumns）

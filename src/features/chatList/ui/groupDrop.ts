@@ -3,6 +3,7 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
+import type { BeforeChange } from "@/features/chat/ui";
 import { groupSortKeys, moveGroup, saveGroupOrder, UNGROUPED_SORT_ID } from "@/features/groups/ui";
 import { dropChatsToGroup } from "./dropActions";
 import type { GroupDropHandles } from "./dropPlan";
@@ -23,8 +24,9 @@ interface GroupTarget {
  * 運んだチャット（選んでいた複数も）の扱いは判断の表の groupRule（planGroupDrop。handles はこの落とし先が受けるもの）で決め、落としたらそのグループへ移す
  * （dropChatsToGroup）。送る前の新しいチャット（下書き。同じプロジェクトのものだけ）は onDraft を渡したときだけ受ける。
  * グループの見出しと「No Chat Group」の見出しは、ドラッグでその位置へ並べ替えて保存する（上から下へは相手の後ろ・下から上へは前。saveGroupOrder）。
- * before を渡すと、グループを移すチャットはまず before に渡し、true のときだけ移す（外側の落とし先の変更と 1 つにする: ボードのタスクのレーンの中のグループの列は、
- * レーンのタスクにつないでから移し、つなぎ替えをやめたらどちらも変えない）。run は失敗の出し方（移す・並べ替え・before のどれも。省けばお知らせのダイアログ）。
+ * before は外側の落とし先の変更と 1 つにするとき（ボードのタスクのレーンの中のグループの列）: 運んだチャットから、確かめのあと・移す前に呼ぶもの
+ * （レーンのタスクにつなぐ。dropChatsToGroup の before）を作る。null（外側に落とせない）なら、何も聞かずにやめる。
+ * run は失敗の出し方（移す・並べ替え・before のどれも。省けばお知らせのダイアログ）。
  * dropProps(groupId) を落とし先の要素に、markOf(groupId) で印を読む（hook の持ち主が描く）。T は画面の種類の表（kinds はその表のグループの形の種類だけ）
  */
 export function useGroupTargets<T extends DropTypes<T>>({
@@ -44,7 +46,7 @@ export function useGroupTargets<T extends DropTypes<T>>({
   onDraft?: (draft: DraftRef, groupId: number | null) => void;
   run?: RunGroupAction;
   handles: GroupDropHandles;
-  before?: (chats: Chat[]) => Promise<boolean>;
+  before?: (chats: readonly Chat[]) => BeforeChange | null;
   /** 画面の種類の表の、グループと No Chat Group の種類の名前（ボードは No Chat Group もグループと同じ種類） */
   kinds: { group: KindsOf<T, GroupTarget>; ungrouped: KindsOf<T, GroupTarget> };
 }) {
@@ -66,10 +68,9 @@ export function useGroupTargets<T extends DropTypes<T>>({
     (groupId: number | null): TargetRun<GroupTargetPlan> =>
     (plan, note, dragged) => {
       if (plan.kind === "draft") return void (plan.draft && onDraft?.(plan.draft, groupId));
-      run(async () => {
-        if (before && !(await before([...(dragged.kind === "chats" ? dragged.chats : [])]))) return;
-        await dropChatsToGroup(plan.plan, { projectId, groupId, groups, note });
-      }, "グループを移せませんでした");
+      const outer = before?.(dragged.kind === "chats" ? dragged.chats : []);
+      if (outer === null) return;
+      run(() => dropChatsToGroup(plan.plan, { projectId, groupId, groups, note, before: outer }), "グループを移せませんでした");
     };
   return {
     reorder,
