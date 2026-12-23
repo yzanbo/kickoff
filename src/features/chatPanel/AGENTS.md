@@ -7,7 +7,7 @@
 - `ui/chatSurfaces.ts`: 欄の決まり（並べ方 `ChatTabStrip`・ボタン `ChatPanelAdds`・「表示」 `ChatViewMenu`）・`startNewChat`・別ウィンドウの ⌘N `newChatInWindow`
 - `ui/state/linkedTabs.ts`: サイドバーとの連動（`useLinkedTabs`・`linkedChatsExt`）・`usePanelChats`
 - `ui/clusters/`: タブのまとまり（`useTabGrouping`・`useTabClusters`・`clusterTabs`）
-- `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）
+- `ui/drafts/`: 送る前の新しいチャットのタブ `panelDrafts.ts`・行とカードのメニュー `useDraftMenu`
 - `ui/shownChat.ts`: キー・⌘K で見ているチャット（ピントのある画面・欄の見ているタブ）に効く操作の相手（右の欄の開閉。chat へは `shownChatSources`）
 - `ui/openTargets.ts`: 開く先 `chatWindow`（⌘K の ⌘Enter）
 
@@ -26,4 +26,3 @@
 - 表示だけ消したタブは `dismissed` に覚えて出し直さず、一覧にないのに開いたチャットは `extra` で残す。アーカイブ・削除のあとは覚えない。
 - 表示中のタブは URL にするが、URL がもうほかのプロジェクトの画面なら書かない（`board/shownTabUrl.ts`。移る途中に元の欄のタブを閉じても書かない）。初めて描いたときは変えない。
 - チップの並べ替えとタブをまとまりへ落とすのは同じ枠なので `joinDropHandlers` でつなぐ。
-- テスト: `ui/**/*.test.ts`。

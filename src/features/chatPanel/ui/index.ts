@@ -19,5 +19,5 @@ export { chatSideAdds, type ChatSideAdd, type ChatSideAddProps } from "./chatSid
 export { useDraftSide } from "./agents/draftSide";
 export { openSeededChat } from "./openSeededChat";
 export { useChatsTabLinks } from "./board/boardChats";
-export { DraftMenuItems, DraftSplitItems, DraftTitleInput } from "./drafts/DraftMenuItems";
+export { useDraftMenu } from "./drafts/useDraftMenu";
 export { draftTitleOf, hasDraftAttachments, openDraft, setDraftGroup, useAllDrafts } from "./drafts/panelDrafts";

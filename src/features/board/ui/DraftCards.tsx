@@ -1,10 +1,7 @@
 import { SquarePen } from "lucide-react";
-import { useState } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
-import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useProjects, ProjectChip } from "@/features/projects/ui";
-import { openDraft, type PlacedDraft, DraftMenuItems, DraftSplitItems, DraftTitleInput } from "@/features/chatPanel/ui";
+import { openDraft, useDraftMenu, type PlacedDraft } from "@/features/chatPanel/ui";
 import { NEW_CHAT_TITLE } from "@/features/chat/ui";
 
 /**
@@ -18,7 +15,7 @@ export function DraftCards({ drafts, showProject = false }: { drafts: readonly P
 
 /**
  * 下書きのカード。名前（付けていなければ、書いている途中の文があれば「書きかけ」）と、書いている途中の文の初めの数行を出す。
- * 押すとそのタブを表示し、右クリックはチャットのカードと同じ並びの DraftMenuItems（名前の変更はカードの名前を入力欄にする）
+ * 押すとそのタブを表示し、右クリックはチャットのカードと同じ並びのメニュー（useDraftMenu。名前の変更はカードの名前を入力欄にする）
  */
 function DraftCard({
   draft,
@@ -29,19 +26,18 @@ function DraftCard({
   project?: { id: number; name: string };
 }) {
   const written = draft.text.trim();
-  const menu = useContextMenu();
-  const [renaming, setRenaming] = useState(false);
+  const { open, nameInput, menu } = useDraftMenu(draft);
   const title = draft.title ?? (written ? "書きかけ" : NEW_CHAT_TITLE);
   const head = (
     <span className="draft-card-head">
       <SquarePen size={13} aria-hidden />
-      {renaming ? <DraftTitleInput draft={draft} onDone={() => setRenaming(false)} /> : title}
+      {nameInput ?? title}
       {project && <ProjectChip id={project.id} name={project.name} />}
     </span>
   );
   return (
     <>
-      {renaming ? (
+      {nameInput ? (
         // 名前を変えている間は押しても開かない（入力欄の文字を選べるように）
         <div className={cx("draft-card", draft.showing && "selected")}>
           {head}
@@ -53,17 +49,13 @@ function DraftCard({
           className={cx("draft-card", draft.showing && "selected")}
           title={project ? `プロジェクト「${project.name}」で入力中の新しいチャット（押すと開きます。右クリックで名前の変更・削除など）` : "右側で入力中の新しいチャット（右クリックで名前の変更・削除など）"}
           onClick={() => openDraft(draft)}
-          onContextMenu={menu.open}
+          onContextMenu={open}
         >
           {head}
           {written && <span className="draft-card-text">{written}</span>}
         </button>
       )}
-      {menu.menu && (
-        <PopupMenu at={menu.menu.at} label="下書きの操作" escape="pass" onClose={menu.close}>
-          <DraftMenuItems draft={draft} onOpen={() => openDraft(draft)} onRename={() => setRenaming(true)} onClose={menu.close} before={<DraftSplitItems draft={draft} />} />
-        </PopupMenu>
-      )}
+      {menu}
     </>
   );
 }
