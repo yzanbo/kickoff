@@ -103,24 +103,27 @@ test("見せたあとで変わっていたら、何も消さずに出し直す: 
   assert.deepEqual([fs.existsSync(chat.wt), t.branches()], [true, ["feat/back", "main"]]);
 });
 
-test("出さない: 本体が取り出している・既定のブランチ・リベースの途中・別のリポジトリで記録したブランチ", async () => {
+test("出さない: 本体が取り出している・既定のブランチ・リベース（一緒に動かすブランチも）と bisect の途中・別のリポジトリで記録したブランチ", async () => {
   const t = setupLeftovers();
-  const names = ["feat/main", "develop", "feat/rebasing", "feat/foreign"];
+  const names = ["feat/main", "develop", "feat/rebasing", "feat/foreign", "feat/stacked", "feat/bisecting"];
   const chats: { id: number; wt: string }[] = [];
   for (const name of names) chats.push(await t.chatIn(name));
   const task = await t.task(1, chats, names);
   for (const { id } of chats) await t.leave(id);
-  const rebasing = chats[2]!.wt;
-  for (const { wt } of chats) if (wt !== rebasing) t.git("worktree", "remove", "--force", wt);
-  assert.equal((await task.plan()).items.length, 4);
+  const [rebasing, bisecting] = [chats[2]!.wt, chats[5]!.wt];
+  for (const { wt } of chats) if (wt !== rebasing && wt !== bisecting) t.git("worktree", "remove", "--force", wt);
+  assert.equal((await task.plan()).items.length, names.length);
   t.git("checkout", "-q", "feat/main");
   // リモートの既定のブランチ（origin/HEAD が指すもの）
   t.git("update-ref", "refs/remotes/origin/develop", "main");
   t.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop");
   t.k.db.prepare("UPDATE task_branches SET tip = ? WHERE name = 'feat/foreign'").run("1".repeat(40));
-  // 1 つ目のコミットで止まるリベース
-  gitIn(rebasing)("commit", "-q", "--allow-empty", "-m", "途中");
-  assert.throws(() => gitIn(rebasing)("rebase", "-q", "--exec", "false", "HEAD~1"));
+  // 1 つ目のコミットで止まる、重ねたブランチも一緒に動かすリベース
+  for (const message of ["1", "2"]) gitIn(rebasing)("commit", "-q", "--allow-empty", "-m", message);
+  t.git("branch", "-f", "feat/stacked", "feat/rebasing~1");
+  assert.throws(() => gitIn(rebasing)("rebase", "-q", "--update-refs", "--exec", "false", "HEAD~2"));
+  for (const message of ["1", "2", "3"]) gitIn(bisecting)("commit", "-q", "--allow-empty", "-m", message);
+  gitIn(bisecting)("bisect", "start", "HEAD", "HEAD~3");
   assert.deepEqual((await task.plan()).items, []);
 });
 
@@ -137,4 +140,61 @@ test("ワークツリーをプロジェクトの本体として登録してい�
   const res = await t.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: t.project.id }, body: { path: chat.wt, force: true, delete_branch: true } });
   assert.deepEqual([res.status, errorOf(res)], [400, "プロジェクト「もう 1 つの本体」のフォルダなので消せません"]);
   assert.deepEqual([fs.existsSync(chat.wt), t.branches()], [true, ["feat/home", "main"]]);
+});
+
+test("確かめてから消すまでの間に、ブランチが切り替わった・先が動いたものは消さず、ほかは続ける", async () => {
+  const t = setupLeftovers();
+  const names = ["feat/first", "feat/switched", "feat/moved"];
+  const chats: { id: number; wt: string }[] = [];
+  for (const name of names) chats.push(await t.chatIn(name));
+  const [, switched, moved] = chats;
+  const task = await t.task(1, chats, names);
+  await t.leave(moved!.id);
+  t.git("worktree", "remove", "--force", moved!.wt);
+  // 1 つ目を消す直前に、残りの 2 つを外で変える
+  t.assembled.apis.worktrees.onBeforeRemove(async ({ branch }) => {
+    if (branch !== "feat/first") return;
+    gitIn(switched!.wt)("switch", "-q", "-c", "feat/unseen");
+    t.git("branch", "-f", "feat/moved", t.git("commit-tree", "main^{tree}", "-p", "main", "-m", "外で足した").trim());
+  });
+  const outcome = await task.close((await task.plan()).items.map((i) => pickOf(i)));
+  if (outcome.kind !== "partial") throw new Error(JSON.stringify(outcome));
+  assert.deepEqual(outcome.result.removed.map((r) => r.name), ["feat/first"]);
+  assert.deepEqual(outcome.result.failures.map((f) => [f.kind, f.name]), [["worktree", "feat/switched"], ["branch", "feat/moved"]]);
+  for (const { reason } of outcome.result.failures) assert.match(reason, /確かめたあとで、.*変わりました/);
+  assert.deepEqual([fs.existsSync(switched!.wt), t.branches()], [true, ["feat/moved", "feat/switched", "feat/unseen", "main"]]);
+});
+
+test("消えたあとでゴミ箱の控えを合わせられなければ、消えたものに数え、戻し方を伝える", async () => {
+  const t = setupLeftovers();
+  const chats = [await t.chatIn("feat/folder"), await t.chatIn("feat/alone")];
+  for (const { wt } of chats) gitIn(wt)("commit", "-q", "--allow-empty", "-m", wt);
+  const task = await t.task(1, chats, ["feat/folder", "feat/alone"]);
+  await t.leave(chats[1]!.id);
+  t.git("worktree", "remove", "--force", chats[1]!.wt);
+  const picks = (await task.plan()).items.map((i) => pickOf(i));
+  // 控えに入れた直後に、そのブランチの先が進み、控えももう書けなくなる
+  const next = t.git("commit-tree", "main^{tree}", "-p", "main", "-m", "直前に足した").trim();
+  const hook = ["#!/bin/sh", '[ "$1" = committed ] || exit 0', "while read -r old new ref; do", '  case "$ref" in refs/kickoff/trash/*) ;; *) continue ;; esac', "  for b in feat/folder feat/alone; do", `    [ "$(git rev-parse -q --verify "refs/heads/$b")" = "$new" ] && git update-ref "refs/heads/$b" ${next} && : > "${t.repo}/.git/$ref.lock"`, "  done", "done", "exit 0"];
+  fs.mkdirSync(path.join(t.repo, ".git/hooks"), { recursive: true });
+  fs.writeFileSync(path.join(t.repo, ".git/hooks/reference-transaction"), hook.join("\n"), { mode: 0o755 });
+  const outcome = await task.close(picks);
+  if (outcome.kind !== "partial") throw new Error(JSON.stringify(outcome));
+  assert.deepEqual(outcome.result.removed.map((r) => [r.kind, r.name]), [["worktree", "feat/folder"], ["branch", "feat/alone"]]);
+  assert.deepEqual(outcome.result.failures.map((f) => [f.kind, f.name]), [["trash_copy", "feat/folder"], ["trash_copy", "feat/alone"]]);
+  for (const { name, reason } of outcome.result.failures) assert.ok(reason.includes(`git branch ${name} ${next}`), reason);
+  assert.deepEqual([t.branches(), t.trash().length], [["main"], 2]);
+});
+
+test("ワークツリーのないブランチを消す直前にも、最後の先を記録する", async () => {
+  const t = setupLeftovers();
+  const chat = await t.chatIn("feat/last");
+  gitIn(chat.wt)("commit", "-q", "--allow-empty", "-m", "1");
+  const task = await t.task(1, [chat], ["feat/last"]);
+  await t.leave(chat.id);
+  t.git("worktree", "remove", "--force", chat.wt);
+  const last = t.git("commit-tree", "main^{tree}", "-p", "feat/last", "-m", "2").trim();
+  t.git("branch", "-f", "feat/last", last);
+  assert.equal((await task.close([pickOf(branchOf(await task.plan()))])).kind, "finished");
+  assert.deepEqual({ ...t.k.db.prepare("SELECT tip FROM task_branches").get() }, { tip: last });
 });

@@ -30,10 +30,11 @@ const REASON_DETAIL_LINES = 3;
 
 /**
  * できなかった理由の 1 行（ダイアログ・お知らせに出す）。ふつうは 1 行目だけだが、git の「Your local changes to the following files would be overwritten by merge:」の
- * ようにコロンで終わる行は、続く字下げした行（ファイル名）を REASON_DETAIL_LINES まで「、」でつないで添える（1 行目だけでは何が問題か分からないため）
+ * ようにコロンで終わる行は、続く字下げした行（ファイル名）を REASON_DETAIL_LINES まで「、」でつないで添える（1 行目だけでは何が問題か分からないため）。
+ * プッシュの断りは、1 行目が送り先（To <URL>）なので除く
  */
 export function reasonLine(message: string): string {
-  const [first = "", ...rest] = message.split("\n");
+  const [first = "", ...rest] = message.replace(/^To \S+\n\s*(?=\S)/, "").split("\n");
   if (!/[:：]\s*$/.test(first)) return first;
   const details: string[] = [];
   for (const line of rest) {
@@ -90,6 +91,8 @@ export interface WorktreeCleanupDeps {
   clock: Pick<Clock, "sleep">;
   /** できなかった手順を、頼んだチャットのお知らせに残す（AI の答えには後片付けの結果が入らないため） */
   notice(chatId: number, message: string): void;
+  /** 後片付けが 1 つ済んだ（重なって待っている AI の片付けの予約を試し直すため） */
+  finished(): void;
 }
 
 export class WorktreeCleanups {
@@ -143,7 +146,10 @@ export class WorktreeCleanups {
     }
     const job = { info, byChatId: plan.byChatId, trashId: plan.trashId, keys: plan.keys, done: new Set<WorktreeCleanupStep>() };
     this.publish({ ...info, state: "started" });
-    const promise = this.run(job, plan.steps).finally(() => this.jobs.delete(info.id));
+    const promise = this.run(job, plan.steps).finally(() => {
+      this.jobs.delete(info.id);
+      this.deps.finished();
+    });
     this.jobs.set(info.id, { ...job, promise });
     return info.id;
   }

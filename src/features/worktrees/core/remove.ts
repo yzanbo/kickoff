@@ -37,6 +37,8 @@ export interface FinishOptions {
   force: boolean;
   /** 頼んだ人に見せたフォルダの様子（消す直前に違っていれば断る。見せていなければ省く） */
   folder?: FolderState;
+  /** 確かめたときのブランチと先（消す直前に違っていれば断る。確かめていなければ省く） */
+  seen?: { branch: string | null; tip: string | null };
   /** 取り出していたブランチも消す（先は、取り込み済みでも控えに入れる） */
   deleteBranch: boolean;
   /** Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも消す */
@@ -77,6 +79,8 @@ export interface FinishResult {
   /** 裏で続ける後片付けの ID（なければ null） */
   cleanupId: string | null;
   failedMoves: FailedMove[];
+  /** 消えたあとで、ゴミ箱の控えを合わせられなかった（なければ null） */
+  branchGone: BranchGoneError | null;
 }
 
 export interface WorktreeRemoverDeps {
@@ -157,6 +161,13 @@ export class WorktreeRemover {
    * ここまでで返し、Docker の組・リモートのブランチ・本体の pull・外付けから写すのは後片付けとして裏で続ける（cleanupId）。消している途中・後片付けの途中なら 409
    */
   async remove(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
+    const result = await this.removeKeeping(project, folder, opts);
+    if (result.branchGone) throw result.branchGone;
+    return result;
+  }
+
+  /** remove と同じ。消えたあとの失敗を投げずに結果に入れる（消えたものとして数える呼ぶ側のため） */
+  async removeKeeping(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
     const release = this.deps.cleanups.claim(await this.keysOf(project, folder, opts.remote), { kind: "worktree", name: path.basename(folder) });
     // 消している間は PR の知らせを「片付け中」にする（どの画面・端末にも。消せたら知らせは changed で消え、消せなければ戻る）
     const removing = (on: boolean) => this.deps.events.removing({ project_id: project.id, path: folder, removing: on });
@@ -197,6 +208,7 @@ export class WorktreeRemover {
     const users = this.usersOf(target, list);
     const facts = await inspectWorktree(project, target, list, this.deps.mergeChecks);
     if (opts.folder !== undefined && opts.folder !== facts.folder) throw new Invalid("ワークツリーのフォルダの様子が変わりました。もう一度確かめてください");
+    if (opts.seen && (opts.seen.branch !== facts.branch || opts.seen.tip !== facts.tip)) throw new Invalid("確かめたあとで、ワークツリーのブランチかコミットが変わりました。もう一度確かめてください");
     // 画面・AI・スマホ・タスクの片付けのどれもここを通る。Conflict にすると、AI には作業中のチャットがあると伝わるので Invalid
     const volume = facts.folder !== "present" ? await missingVolumeOf(target.root) : null;
     if (volume !== null) throw new Invalid(`ワークツリーのあるディスク「${volume}」が見えません。外れているかもしれないので、片付けられません（つなぎ直してから、もう一度試してください）`);
@@ -230,7 +242,7 @@ export class WorktreeRemover {
     // 消すと、ブランチの先と追いかけ先の設定も読めなくなる
     if (facts.branch !== null) await events.beforeRemove({ project, branch: facts.branch, chat_ids: moved.map((c) => c.id) });
     let trashId: string | null = null;
-    // ブランチが消えたあとの失敗。片付けは最後まで進め、終わりに投げて知らせる
+    // ブランチが消えたあとの失敗。片付けは最後まで進め、結果に入れて知らせる
     let branchGone: BranchGoneError | null = null;
     let copyTrashId: string | null = null;
     if (facts.folder !== "present") {
@@ -249,9 +261,12 @@ export class WorktreeRemover {
         else {
           // 記録は消せてブランチだけ消せなかったなら、チャットは本体へ戻す。ブランチは残っているので控えは要らない。一覧も取れなければ、消えたか分からないので控えを残す
           const gone = await listWorktrees(repo, { fresh: true }).then((all) => !all.some((w) => w.path === folder), () => null);
-          if (gone) await clearChats();
-          if (gone !== null && trashId) await dropBranchItem(trashBin, repo, trashId);
-          throw e;
+          // 外れていたものの記録がもうない（ほかの git worktree prune など）なら、済んだものとして進める。控えまで消すと、コミットを指すものがなくなる
+          if (!gone || facts.branch !== null) {
+            if (gone) await clearChats();
+            if (gone !== null && trashId) await dropBranchItem(trashBin, repo, trashId);
+            throw e;
+          }
         }
       }
     } else {
@@ -275,8 +290,7 @@ export class WorktreeRemover {
     await events.changed();
     const steps = cleanupSteps(this.deps, { composeNames: opts.downVolumes ? composeNames : [], removeRemote: remote && (() => this.deps.remoteBranches.remove(project, remote)), pullDir: opts.pullMain ? repo : null, copyTrashId });
     const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, keys: await this.keysOf(project, folder, remote), steps });
-    if (branchGone) throw branchGone;
     const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: facts.folder === "present", docker, remote: remote && `${remote.target.remote}/${remote.target.branch}`, chats: moved.length, handover_failed: failedMoves.length };
-    return { worktrees, outcome, text: finishedText(outcome), cleanupId, failedMoves };
+    return { worktrees, outcome, text: finishedText(outcome), cleanupId, failedMoves, branchGone };
   }
 }

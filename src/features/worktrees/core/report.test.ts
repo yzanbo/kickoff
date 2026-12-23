@@ -43,7 +43,7 @@ test("finishedText: フォルダごとゴミ箱に入れたら、失うものが
 
 test("remoteAnswerText: 消さなかったときは、触っていないことと理由を書く。消すときは、消さない追いかけ先だけを添える", () => {
   assert.equal(remoteAnswerText({ kind: "not_asked" }), "GitHub 側のブランチには触っていません。");
-  assert.equal(remoteAnswerText({ kind: "checked", verdict: { kind: "none" }, crossed: null }), "GitHub 側のブランチには触っていません。");
+  assert.equal(remoteAnswerText({ kind: "checked", verdict: { kind: "none" }, crossed: null }), "GitHub 側のブランチには触っていません（リモートが GitHub のものと分からないので、確かめられませんでした）。");
   assert.equal(remoteAnswerText({ kind: "checked", verdict: { kind: "not_merged" }, crossed: null }), "GitHub 側のブランチには触っていません（PR がマージされていないので、消せません）。");
   const deletable = { kind: "deletable", tip: "a", pr: 3 } as const;
   assert.equal(remoteAnswerText({ kind: "checked", verdict: deletable, crossed: null }), null);

@@ -5,7 +5,7 @@ import type { GitHubRemote } from "@shared/git/types";
 import type { Project } from "@shared/projects/types";
 import type { Asked, RemoteBranchTarget } from "@shared/worktrees/remoteBranch";
 import type { RemoteBranchAnswer, RemoteBranchPort } from "@/features/worktrees/core/index";
-import { git } from "@/foundation/core/workplace/git";
+import { git, literalUrl } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { shaOf } from "@/foundation/core/workplace/reads";
 import type { GitHubApi } from "./ghApi";
@@ -91,7 +91,7 @@ async function homeOf(repo: string, remote: string): Promise<BranchHome> {
 /** ブランチの先（なければ null。つながらなければ投げる）。完全な名前で聞き、末尾だけが同じ参照（refs/x/refs/heads/feat）を除く */
 async function tipAt(net: ReturnType<RemoteGit>, url: string, branch: string): Promise<string | null> {
   const ref = `refs/heads/${branch}`;
-  const row = (await net.lines(["ls-remote", url, ref])).map((line) => line.split("\t")).find(([, name]) => name === ref);
+  const row = (await net.lines([...literalUrl(url), "ls-remote", url, ref])).map((line) => line.split("\t")).find(([, name]) => name === ref);
   return row?.[0] ?? null;
 }
 
@@ -105,7 +105,7 @@ async function headsHere(repo: string, net: ReturnType<RemoteGit>, urlOf: (name:
   for (const pr of newest) {
     const url = urlOf(pr.repo);
     if (!url || signal.aborted || (await here(pr))) continue;
-    await ask(signal, () => net.run(["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--no-auto-maintenance", url, `refs/pull/${pr.number}/head`]));
+    await ask(signal, () => net.run([...literalUrl(url), "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--no-auto-maintenance", url, `refs/pull/${pr.number}/head`]));
   }
   const found = await Promise.all(merged.map(here));
   return [...new Set(merged.filter((_, i) => found[i]).map((pr) => pr.head))];

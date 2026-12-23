@@ -64,7 +64,7 @@ function world() {
 test("全部を聞けて、マージされたときのままなら消せる。同じ名前の別の参照・ほかの fork の PR・消えた fork の PR は数えない", async () => {
   const { verdict, network } = world();
   assert.deepEqual(await verdict(), { kind: "deletable", tip: TIP, pr: 7 });
-  assert.deepEqual(network[0], ["ls-remote", "git@github.com:me/app.git", "refs/heads/feat"]);
+  assert.deepEqual(network[0].slice(-3), ["ls-remote", "git@github.com:me/app.git", "refs/heads/feat"]);
   const others = home({ open: page([pr(8, TIP, "other/app"), pr(9, TIP, null)]), merged: page([pr(6, TIP, "other/app")]) });
   assert.deepEqual(await verdict({ answer: { home: others } }), { kind: "not_merged" });
   assert.deepEqual(await verdict({ answer: { home: home({ open: page([pr(8)]) }) } }), { kind: "open", prs: [8] });
@@ -110,7 +110,7 @@ test("確かめる相手はプッシュ用の URL で決める。2 つ以上あ�
   const { git, verdict, asked, network } = world();
   git("remote", "set-url", "--push", "origin", "https://github.com/work/app.git");
   await verdict({ answer: { home: home({ nameWithOwner: "work/app" }) } });
-  assert.deepEqual([asked.at(-1)?.vars.owner, network.at(-1)?.[1]], ["work", "https://github.com/work/app.git"]);
+  assert.deepEqual([asked.at(-1)?.vars.owner, network.at(-1)?.at(-2)], ["work", "https://github.com/work/app.git"]);
   git("remote", "set-url", "--add", "--push", "origin", "git@github.com:me/app.git");
   const before = asked.length;
   const two = await verdict();
@@ -130,7 +130,7 @@ test("merged_heads: 手元で読めるコミットだけを返し、なければ
   const { facts, merged_heads } = await check({ answer: { home: home({ merged: page([pr(7), pr(5, here)]) }) } });
   assert.deepEqual(merged_heads, [here]);
   assert.ok(facts.merged.ok && facts.merged.value.length === 2);
-  const fetches = network.filter(([command]) => command === "fetch");
+  const fetches = network.filter((args) => args.includes("fetch"));
   assert.equal(fetches.length, 1);
   assert.deepEqual(fetches[0].slice(-2), ["git@github.com:me/app.git", "refs/pull/7/head"]);
   assert.ok(fetches[0].includes("--no-write-fetch-head"));

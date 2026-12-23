@@ -13,11 +13,11 @@ import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeStores } from "./db/stores";
 import { hasRemoteIn, lossOf, type AlsoDeleting, type LossTarget } from "./loss";
-import { removeBranch } from "./branchRemove";
+import { BranchGoneError, removeBranch, type BranchRemoveDeps } from "./branchRemove";
 import { remoteBranchKey, type WorktreeCleanups } from "./cleanup";
 import { cleanupSteps, type CleanupStepDeps } from "./cleanupSteps";
 import type { RemoteBranches } from "./remoteBranches";
-import type { FailedMove, WorktreeRemover, WorktreeRemoverDeps, WorktreeTerminalsPort } from "./remove";
+import type { FailedMove, WorktreeRemover, WorktreeTerminalsPort } from "./remove";
 
 /** 消すときに、一緒に消すかを選べるもの */
 export interface RemovalExtras {
@@ -34,6 +34,8 @@ export interface PlannedRemovalOptions {
   force: boolean;
   /** 見せたときのフォルダの様子（消す直前に違っていれば断る。記録だけを片付けるつもりが、戻ってきたフォルダごと消えるのを防ぐ） */
   folder: FolderState;
+  /** 確かめたときのブランチと先（消す直前に違っていれば断る） */
+  seen: { branch: string | null; tip: string | null };
   deleteBranch: boolean;
   /** GitHub 側のブランチも裏で消す頼み（消さないなら null） */
   remote: RemoteDeleteRequest | null;
@@ -58,10 +60,10 @@ export interface WorktreeRemoval {
   /** 消すと失うもの（ワークツリーのないブランチも。also = 一緒に消すもの） */
   lossOf(project: Project, target: LossTarget, also: AlsoDeleting): Promise<WorktreeLoss>;
   extrasOf(worktree: GitWorktree): RemovalExtras;
-  /** 消す（本体へ戻したが会話を引き継げなかったチャットを返す。消せなければ投げる） */
-  remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[] }>;
-  /** ワークツリーのないブランチを、控えに入れて消す（取り出している作業場所があれば投げる。BranchGoneError なら、ブランチは消えている） */
-  removeBranch(project: Project, branch: string): Promise<void>;
+  /** 消す（消せなければ投げる。failedMoves = 本体へ戻したが会話を引き継げなかったチャット・warning = 消えたが、控えを合わせられなかった文） */
+  remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[]; warning: string | null }>;
+  /** ワークツリーのないブランチを、控えに入れて消す（取り出している作業場所がある・先が seenTip から動いていれば投げる。warning は remove と同じ） */
+  removeBranch(project: Project, branch: string, opts: { seenTip: string | null; windowId: string | null }): Promise<{ warning: string | null }>;
   /** 手元のブランチに当たる GitHub 側の相手（なければ null）と、名前の違う追いかけ先 */
   remoteTargetOf: RemoteBranches["targetOf"];
   /** GitHub 側のブランチを消してよいかを GitHub に聞く（投げない） */
@@ -73,7 +75,7 @@ export interface WorktreeRemoval {
 export function createWorktreeRemoval(d: {
   remover: WorktreeRemover;
   stores: Pick<WorktreeStores, "worktreeEnvs">;
-  branches: Pick<WorktreeRemoverDeps, "trashBin" | "withRepoLock" | "mergeChecks">;
+  branches: BranchRemoveDeps;
   connectionsIn(folder: string): { id: number; name: string }[];
   terminals(): WorktreeTerminalsPort | null;
   remoteBranches: RemoteBranches;
@@ -97,10 +99,18 @@ export function createWorktreeRemoval(d: {
       terminals: d.terminals()?.in(worktree.root, null) ?? [],
     }),
     remove: async (project, worktree, opts) => {
-      const { failedMoves } = await d.remover.remove(project, worktree.path, { ...opts, pullMain: false, byChatId: null });
-      return { failedMoves };
+      const { failedMoves, branchGone } = await d.remover.removeKeeping(project, worktree.path, { ...opts, pullMain: false, byChatId: null });
+      return { failedMoves, warning: branchGone?.message ?? null };
     },
-    removeBranch: async (project, branch) => void (await removeBranch(d.branches, project, branch, null)),
+    removeBranch: async (project, branch, { seenTip, windowId }) => {
+      const gone = await removeBranch(d.branches, project, branch, seenTip, null).then(() => null, (e: unknown) => {
+        if (e instanceof BranchGoneError) return e;
+        throw e;
+      });
+      // 裏で続けることはないので、ワークツリーを消したときと同じ「消しました」の知らせだけを出す
+      d.cleanups.start({ projectId: project.id, path: null, branch, windowId, byChatId: null, trashId: null, keys: [], steps: [] });
+      return { warning: gone?.message ?? null };
+    },
     remoteTargetOf: (project, branch) => d.remoteBranches.targetOf(project, branch),
     checkRemote: (project, target) => d.remoteBranches.check(project, target),
     removeRemote: async (project, request, windowId) => {

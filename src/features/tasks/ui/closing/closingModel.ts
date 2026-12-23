@@ -14,11 +14,12 @@ export type ClosingChoice = "keep" | "folder" | "both";
 /** 一緒に消せるもの（送る形の項目の名前） */
 export type ExtraKey = "down_volumes" | "drop_db_connections" | "close_terminals";
 
-/** 1 つの選び（folder = 選んだときのフォルダの様子。ワークツリーでなければ null。extras は触ったものだけを持つ。はじめはどれも入っている。
+/** 1 つの選び（folder・branch = 選んだときのフォルダの様子とブランチ。ワークツリーでなければ null。extras は触ったものだけを持つ。はじめはどれも入っている。
  * remote_tip = GitHub 側も消すと選んだときに見た、そこの先のコミット。選んでいなければ null） */
 export interface ItemSelection {
   choice: ClosingChoice;
   folder: WorktreeItem["folder"] | null;
+  branch: string | null;
   extras: Partial<Record<ExtraKey, boolean>>;
   remote_tip: string | null;
 }
@@ -34,22 +35,23 @@ export const NO_SELECTION: ClosingSelection = { archive: false, items: {} };
 /** 手元にあるもの */
 export type LocalItem = WorktreeItem | BranchItem;
 
-const folderIn = (item: ClosingItem) => (item.kind === "worktree" ? item.folder : null);
-const selectionOf = (s: ClosingSelection, item: ClosingItem): ItemSelection => s.items[closingKey(item)] ?? { choice: "keep", folder: folderIn(item), extras: {}, remote_tip: null };
+const lookOf = (item: ClosingItem): Pick<ItemSelection, "folder" | "branch"> => (item.kind === "worktree" ? { folder: item.folder, branch: item.branch } : { folder: null, branch: null });
+const selectionOf = (s: ClosingSelection, item: ClosingItem): ItemSelection => s.items[closingKey(item)] ?? { choice: "keep", ...lookOf(item), extras: {}, remote_tip: null };
 
 /**
- * いまの選択肢で読んだ選び。選んだあとでブランチから外れると「ブランチも消す」は選択肢からなくなるので、「残す」と読む
- * （どれにも印のない見た目のまま消さないため。見た目・送る形・押せない理由は、どれもこれで読む）。フォルダの様子が変わったときも「残す」と読む
- * （「記録だけ片付ける」を選んだあとでフォルダが戻ると、同じ選びがフォルダごと消すことになるため）
+ * いまの様子で読んだ選び。選んだあとでフォルダの様子かブランチが変わったら「残す」と読む（「記録だけ片付ける」を選んだあとでフォルダが戻ると、
+ * 同じ選びがフォルダごと消すことになり、ブランチが替わると、見ていないブランチを消すことになるため）。選択肢にない選びも「残す」と読む
+ * （どれにも印のない見た目のまま消さないため。見た目・送る形・押せない理由は、どれもこれで読む）
  */
 export const effectiveOf = (s: ClosingSelection, item: ClosingItem): ItemSelection => {
   const selected = selectionOf(s, item);
-  return selected.folder === folderIn(item) && choicesOf(item).some(([value]) => value === selected.choice) ? selected : { ...selected, choice: "keep" };
+  const look = lookOf(item);
+  return selected.folder === look.folder && selected.branch === look.branch && choicesOf(item).some(([value]) => value === selected.choice) ? selected : { ...selected, choice: "keep" };
 };
 
 const withItem = (s: ClosingSelection, item: ClosingItem, patch: Partial<ItemSelection>): ClosingSelection => ({ ...s, items: { ...s.items, [closingKey(item)]: { ...selectionOf(s, item), ...patch } } });
 
-export const withChoice = (s: ClosingSelection, item: ClosingItem, choice: ClosingChoice): ClosingSelection => withItem(s, item, { choice, folder: folderIn(item), remote_tip: null });
+export const withChoice = (s: ClosingSelection, item: ClosingItem, choice: ClosingChoice): ClosingSelection => withItem(s, item, { choice, ...lookOf(item), remote_tip: null });
 
 /** GitHub 側も消すか（tip = 見せた先のコミット。消さないなら null） */
 export const withRemote = (s: ClosingSelection, item: ClosingItem, tip: string | null): ClosingSelection => withItem(s, item, { remote_tip: tip });
@@ -202,6 +204,8 @@ export function closingResultLines(result: ClosingResult): { failed: string[]; k
     failed: result.failures.map(({ kind, name, reason }) => {
       if (kind === "worktree") return `ワークツリー「${name}」を消せませんでした: ${reason}`;
       if (kind === "branch") return `ブランチ「${name}」を消せませんでした: ${reason}`;
+      // 理由の文に、消えたことと戻し方が書いてある
+      if (kind === "trash_copy") return reason;
       if (kind === "remote_branch") return `GitHub 側のブランチ「${name}」を消し始められませんでした: ${reason}`;
       if (kind === "move_chat") return `チャット「${name}」は本体へ移しましたが、会話を引き継げませんでした: ${reason}`;
       if (kind === "archive") return `チャット「${name}」をアーカイブできませんでした: ${reason}`;

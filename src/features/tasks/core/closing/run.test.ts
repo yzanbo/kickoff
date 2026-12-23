@@ -33,7 +33,7 @@ async function closingTask(branches: string[]) {
       return { tip: w.head, detached: false, changes: { ok: true, count: 0 }, unpushed: { ok: true, count: 0 }, only_here: { ok: true, count: 0 }, has_remote: false, pushed: false };
     },
     folderOf: async () => ({ folder: "present", missing_volume: null }),
-    removeBranch: async () => {},
+    removeBranch: async () => ({ warning: null }),
     remoteTargetOf: async () => ({ target: null, crossed: null }),
     checkRemote: async () => ({ verdict: { kind: "none" }, merged_heads: [] }),
     removeRemote: async () => {},
@@ -41,7 +41,7 @@ async function closingTask(branches: string[]) {
     remove: async (_project, w) => {
       if (removed.length === 0) await during();
       removed.push(w.path);
-      return { failedMoves: [] };
+      return { failedMoves: [], warning: null };
     },
   });
   const chat = (title: string, parent?: number) =>

@@ -17,11 +17,11 @@ export interface WorktreeRemoving {
   removing: boolean;
 }
 
-/** ワークツリーを消す直前（断る確かめをすべて通ったあと。ブランチから外れているものでは知らせない） */
+/** ワークツリーか、ワークツリーのないブランチを消す直前（断る確かめをすべて通ったあと。ブランチから外れているものでは知らせない） */
 export interface WorktreeBeforeRemove {
   project: Project;
   branch: string;
-  /** そのワークツリーを使っているチャット */
+  /** そのワークツリーを使っているチャット（ワークツリーのないブランチなら空） */
   chat_ids: number[];
 }
 

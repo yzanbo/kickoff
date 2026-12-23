@@ -36,8 +36,8 @@ export type ClosingDone = { kind: "finished"; kept_chats: string[] } | { kind: "
 /** 消すと選んだもの（worktree = いまの一覧の行。もうなければ null） */
 type Target = { kind: "worktree"; pick: WorktreePick; worktree: GitWorktree | null } | { kind: "branch"; pick: BranchPick } | { kind: "remote_branch"; pick: RemoteBranchPick };
 
-/** 調べ直して、消してよいと決まったもの（users = そこを使っていたチャット。消したあとは本体へ移るので、先に覚える） */
-type Removable = { kind: "worktree"; pick: WorktreePick; worktree: GitWorktree; loss: WorktreeLoss; users: number[] } | Exclude<Target, { kind: "worktree" }>;
+/** 調べ直して、消してよいと決まったもの（tip = 調べ直したときの先。消す直前に動いていれば消さない・users = そこを使っていたチャット。消したあとは本体へ移るので、先に覚える） */
+type Removable = { kind: "worktree"; pick: WorktreePick; worktree: GitWorktree; loss: WorktreeLoss; users: number[] } | { kind: "branch"; pick: BranchPick; tip: string | null } | Extract<Target, { kind: "remote_branch" }>;
 
 /** 消す順番（フォルダのない記録が残っていると、git はそのブランチを消すのを断るので、ブランチはそのあと） */
 const removalOrder = (r: Target): number => {
@@ -81,9 +81,10 @@ export function createClosingRun(d: ClosingRunDeps) {
       }
       if (target.kind === "branch") {
         const { pick } = target;
-        const reason = branchReshowReason(pick, source && remains.has(closingKey(pick)) ? await source.lossOf(project, branchTarget(pick.branch), also) : null);
-        if (reason !== null) return reason;
-        out.push(target);
+        const loss = source && remains.has(closingKey(pick)) ? await source.lossOf(project, branchTarget(pick.branch), also) : null;
+        const reason = branchReshowReason(pick, loss);
+        if (reason !== null || loss === null) return reason ?? "";
+        out.push({ kind: "branch", pick, tip: loss.tip });
         continue;
       }
       const { pick, worktree } = target;
@@ -101,9 +102,10 @@ export function createClosingRun(d: ClosingRunDeps) {
     const remote = deleteBranch ? remoteWith(r.worktree.branch, r.pick.delete_remote) : null;
     let removed = false;
     try {
-      const { failedMoves } = await source.remove(project, r.worktree, {
+      const { failedMoves, warning } = await source.remove(project, r.worktree, {
         force: countOrZero(r.loss.changes) > 0,
         folder: r.pick.folder,
+        seen: { branch: r.worktree.branch, tip: r.loss.tip },
         deleteBranch,
         remote,
         downVolumes: r.pick.down_volumes,
@@ -115,6 +117,7 @@ export function createClosingRun(d: ClosingRunDeps) {
       removed = true;
       result.removed.push({ kind: "worktree", name, branch_deleted: deleteBranch });
       if (remote) result.remotes_started.push(remote.target.branch);
+      if (warning !== null) result.failures.push({ kind: "trash_copy", name, reason: warning });
       for (const m of failedMoves) {
         const chat = d.chatStore.get(m.chatId);
         result.failures.push({ kind: "move_chat", name: chat ? chatName(chat, "ui") : `チャット ${m.chatId}`, reason: m.reason });
@@ -134,8 +137,9 @@ export function createClosingRun(d: ClosingRunDeps) {
     try {
       if (r.kind === "worktree") return await removeWorktree(project, source, r, name, hold, windowId, result);
       if (r.kind === "branch") {
-        await source.removeBranch(project, name);
+        const { warning } = await source.removeBranch(project, name, { seenTip: r.tip, windowId });
         result.removed.push({ kind: "branch", name, branch_deleted: true });
+        if (warning !== null) result.failures.push({ kind: "trash_copy", name, reason: warning });
       }
       const remote = r.kind === "branch" ? remoteWith(name, r.pick.delete_remote) : r.pick.request;
       if (remote === null) return;

@@ -55,6 +55,8 @@ async function recreateBranch(repo: string, item: StoredTrashItem, details: Work
   if (plan !== "create") return false;
   const from = saved ?? details.head;
   if (!from) throw new Invalid("ワークツリーのブランチの先が分からないので戻せません");
+  // 全部 0 は、コミットのないブランチ（git worktree add --orphan）。作るブランチはなく、フォルダを戻せば元どおりになる
+  if (/^0+$/.test(from)) return false;
   await git(repo).run(["branch", details.branch, from]);
   return true;
 }

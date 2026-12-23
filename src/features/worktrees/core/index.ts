@@ -109,7 +109,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   let terminalPort: WorktreeTerminalsPort | null = null;
   const terminals = () => terminalPort;
   const remoteBranches = new RemoteBranches({ workplace: k.workplace });
-  const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), leftovers: stores.cleanupLeftovers, clock: k.clock, notice: (chatId, message) => void events.add(chatId, { type: "notice", message }) });
+  const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), leftovers: stores.cleanupLeftovers, clock: k.clock, notice: (chatId, message) => void events.add(chatId, { type: "notice", message }), finished: () => deps.chat.runner.retryTurnEnds() });
   const steps = { envs, pull: deps.git.pull, trashBin: deps.trash };
   const remover = new WorktreeRemover({
     ...steps,
@@ -156,7 +156,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       stores,
       cleanups,
       remove: (project, folder, opts) => remover.remove(project, folder, opts),
-      removal: createWorktreeRemoval({ remover, stores, branches: { trashBin: deps.trash, withRepoLock: deps.git.withRepoLock, mergeChecks }, connectionsIn: (folder) => connectionsIn(folder), terminals, remoteBranches, cleanups, steps }),
+      removal: createWorktreeRemoval({ remover, stores, branches: { trashBin: deps.trash, withRepoLock: deps.git.withRepoLock, mergeChecks, events: worktreeEvents }, connectionsIn: (folder) => connectionsIn(folder), terminals, remoteBranches, cleanups, steps }),
       onBeforeRemove: worktreeEvents.onBeforeRemove,
       onRemoving: worktreeEvents.onRemoving,
       onRemoved: worktreeEvents.onRemoved,

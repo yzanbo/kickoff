@@ -59,12 +59,21 @@ test("消す直前に確かめ直して、消せなくなっていたら理由�
   assert.equal(w.tipOnRemote(), w.tip);
 });
 
-test("確かめ直してから消すまでの間にコミットが足されたら、リモートが断って残る", async () => {
+test("確かめ直してから消すまでの間にコミットが足されたら、リモートが断って残り、理由を分かる文で伝える", async () => {
   const w = world();
   const added = w.commit("ほかの人のコミット");
   w.beforeDelete(() => void w.git("push", "-q", "--force", w.remote, `${added}:refs/heads/feat`));
-  await assert.rejects(w.branches.remove(w.project, w.request));
+  await assert.rejects(w.branches.remove(w.project, w.request), /確かめたあとで GitHub 側のコミットが変わった/);
   assert.equal(w.tipOnRemote(), added);
+});
+
+test("タグを一緒に送る設定（push.followTags）でも、手元だけのタグは送らない", async () => {
+  const w = world();
+  w.git("config", "push.followTags", "true");
+  w.git("tag", "-a", "v1", "-m", "手元だけ", "main");
+  await w.branches.remove(w.project, w.request);
+  assert.equal(w.tipOnRemote(), null);
+  assert.equal(gitIn(w.remote)("tag").trim(), "");
 });
 
 test("聞く関数がない・聞くのに失敗したら「確かめられない」。プッシュした印は、手元の記録と追いかけ先の設定から見る", async () => {

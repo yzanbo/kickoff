@@ -68,12 +68,12 @@ test("送る形: 残すものは送らない。見せたもの（ブランチ・
   assert.deepEqual(closingPicksOf(plan(item({ path: "/w/other" })), BOTH, NO_CHECKS), []);
 });
 
-test("「ブランチも消す」を選んだあとでブランチから外れたら、「残す」と読む（印・送る形・渡すブランチ・確かめの文）。「ワークツリーだけ」は残る。ブランチへ戻れば、前の選びに戻る", () => {
+test("選んだあとでブランチから外れた・別のブランチに替わったら、「残す」と読む（印・送る形・渡すブランチ・確かめの文）。ブランチへ戻れば、前の選びに戻る", () => {
   const detached = item({ branch: null, loss: loss({ detached: true, only_here: n(1) }) });
   const view = closingItemView(detached, BOTH, NO_CHECKS);
   assert.deepEqual([view.choice, view.notes, view.extras], ["keep", [], []]);
   assert.deepEqual([closingPicksOf(plan(detached), BOTH, NO_CHECKS), commitsWarningOf(plan(detached), BOTH), selectionBlockOf(plan({ ...detached, locked: true }), BOTH)], [[], null, null]);
-  assert.deepEqual([closingItemView(detached, FOLDER, NO_CHECKS).choice, closingPicksOf(plan(detached), FOLDER, NO_CHECKS).map((p) => p.kind === "worktree" && p.delete_branch)], ["folder", [false]]);
+  for (const changed of [detached, item({ branch: "other" })]) for (const selected of [FOLDER, BOTH]) assert.equal(closingItemView(changed, selected, NO_CHECKS).choice, "keep");
   assert.equal(closingItemView(item(), BOTH, NO_CHECKS).choice, "both");
 });
 
@@ -128,8 +128,8 @@ test("失うものを調べられなければ、その消し方では片付け�
   const only = plan(item({ loss: loss({ only_here: n(2) }) }));
   assert.equal(commitsWarningOf(only, FOLDER), null);
   assert.match(commitsWarningOf(only, BOTH) ?? "", /3 日を過ぎると戻せません。\n\n・feat: 2 件/);
-  const detached = plan(item({ branch: null, loss: loss({ detached: true, only_here: n(1) }) }));
-  assert.match(commitsWarningOf(detached, FOLDER) ?? "", /・feat: 1 件/);
+  const off = item({ branch: null, loss: loss({ detached: true, only_here: n(1) }) });
+  assert.match(commitsWarningOf(plan(off), withChoice(NO_SELECTION, off, "folder")) ?? "", /・feat: 1 件/);
   assert.equal(commitsWarningOf(plan(item()), BOTH), null);
 });
 

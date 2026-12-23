@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { acceptsDestination, PUSH_TARGET_REQUIRED, pushTargetOf, type PushDestination, type PushTargetInfo } from "@shared/git/pushTarget";
 import { Conflict, Invalid } from "@/foundation/core/errors";
-import { git, type Git } from "@/foundation/core/workplace/git";
+import { git, literalUrl, type Git } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { currentBranch, isAncestor, listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
 import { assertRefName, NETWORK_TIMEOUT } from "./actionKit";
@@ -60,7 +60,7 @@ async function publishedOnOrigin(repo: string, branch: string, net: Git): Promis
   await assertOrigin(repo);
   const [url = ""] = await git(repo).lines(["remote", "get-url", "--push", "origin"]);
   // 完全な名前で聞く（短い名前だと team/<名前> にも当たる）
-  const remoteTip = (await net.text(["ls-remote", url, `refs/heads/${branch}`])).split("\t")[0];
+  const remoteTip = (await net.text([...literalUrl(url), "ls-remote", url, `refs/heads/${branch}`])).split("\t")[0];
   return remoteTip !== "" && (await isAncestor(repo, `refs/heads/${branch}`, remoteTip));
 }
 

@@ -2,6 +2,7 @@
 import { errorMessage } from "@shared/foundation/errors";
 import type { Project } from "@shared/projects/types";
 import { remoteTargetOf, remoteVerdict, verdictNotes, type RemoteBranchFacts, type RemoteBranchTarget, type RemoteDeleteRequest, type RemoteVerdict } from "@shared/worktrees/remoteBranch";
+import { isStaleLease } from "@/foundation/core/workplace/git";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { listRemotes, shaOf, trackingOf } from "@/foundation/core/workplace/reads";
 
@@ -9,6 +10,7 @@ import { listRemotes, shaOf, trackingOf } from "@/foundation/core/workplace/read
 const CHECK_LIMIT_MS = 20_000;
 /** 消す命令の上限（ms） */
 const DELETE_TIMEOUT_MS = 60_000;
+const MOVED = "確かめたあとで GitHub 側のコミットが変わったので、消しませんでした";
 
 /** 聞いた答え（branch・tracked は手元だけで分かるので、聞く側では決めない） */
 export interface RemoteBranchAnswer {
@@ -69,14 +71,18 @@ export class RemoteBranches {
     const { verdict } = await this.check(project, target);
     if (verdict.kind === "deleted" || verdict.kind === "never_pushed") return;
     if (verdict.kind !== "deletable") throw new Error(verdictNotes(verdict, null)[0] ?? "GitHub のリモートがありません");
-    if (verdict.tip !== seen_tip) throw new Error("確かめたあとで GitHub 側のコミットが変わったので、消しませんでした");
+    if (verdict.tip !== seen_tip) throw new Error(MOVED);
     await this.deleteConfirmed(project, { target, tip: verdict.tip });
   }
 
-  /** 先が確かめたときのままのときだけ消す（聞き直してから消すまでの間に足されたコミットを消さないよう、GitHub に比べてもらう） */
+  /** 先が確かめたときのままのときだけ消す（聞き直してから消すまでの間に足されたコミットを消さないよう、GitHub に比べてもらう）。push.followTags の設定があっても、手元のタグを一緒に送らない */
   private async deleteConfirmed(project: Project, { target, tip }: ConfirmedRemoteDelete): Promise<void> {
     const ref = `refs/heads/${target.branch}`;
     const net = this.deps.workplace.git(project.repo_path, { timeout: DELETE_TIMEOUT_MS });
-    await this.deps.workplace.projectScopes.run(project, () => net.run(["push", `--force-with-lease=${ref}:${tip}`, target.remote, "--delete", ref]));
+    try {
+      await this.deps.workplace.projectScopes.run(project, () => net.run(["push", "--no-follow-tags", `--force-with-lease=${ref}:${tip}`, target.remote, "--delete", ref]));
+    } catch (e) {
+      throw isStaleLease(e) ? new Error(MOVED) : e;
+    }
   }
 }

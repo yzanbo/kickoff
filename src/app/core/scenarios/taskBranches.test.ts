@@ -141,10 +141,21 @@ test("候補をタスクにした・ノートをタスクのフォルダに入�
   // タスクのフォルダの外へ出しても残る
   assert.equal((await t.api("POST /api/projects/:projectId/notes/move", { params: { projectId: t.projectId }, body: { from: "タスク/0001_候補から/メモ.md", to: "メモ.md" } })).status, 200);
   assert.deepEqual(t.names(), ["1:feat/candidate", "1:feat/note"]);
+  // タスクのフォルダどうしで動かしたら、移った先のタスクにも記録する。フォルダの名前を変えただけなら、記録は増えない
+  const move = async (from: string, to: string) => assert.equal((await t.api("POST /api/projects/:projectId/notes/move", { params: { projectId: t.projectId }, body: { from, to } })).status, 200);
+  await t.task({ name: "移った先" });
+  await noteChat("タスク/0001_候補から/続き.md", "feat/across");
+  await move("タスク/0001_候補から/続き.md", "タスク/0002_移った先/続き.md");
+  await t.recorded("1:feat/candidate", "1:feat/note", "2:feat/across");
+  t.k.db.exec("DELETE FROM task_branches WHERE name = 'feat/across'");
+  await move("タスク/0002_移った先/続き.md", "メモ 2.md");
+  await move("メモ 2.md", "タスク/タスク候補/続き.md");
+  await move("タスク/タスク候補/続き.md", "タスク/0002_移った先/続き.md");
+  await t.recorded("1:feat/candidate", "1:feat/note", "2:feat/across");
 
   await noteChat("タスク/0005_取り込む/取り込む.md", "feat/imported");
   assert.deepEqual((await t.api("POST /api/projects/:projectId/task-imports", { params: { projectId: t.projectId }, body: { folders: ["0005_取り込む"] } })).body.imported, [5]);
-  await t.recorded("1:feat/candidate", "1:feat/note", "5:feat/imported");
+  await t.recorded("1:feat/candidate", "1:feat/note", "2:feat/across", "5:feat/imported");
 });
 
 test("作業場所を移すと、移る前（最後の作業のあとに切り替えたものも）と移った先の両方を記録し、本体・ほかのプロジェクトへ移しても残る", async () => {

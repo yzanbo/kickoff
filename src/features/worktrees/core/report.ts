@@ -87,7 +87,8 @@ export function remoteAnswerText(answer: RemoteAnswer): string | null {
     case "branch_changed":
       return `${kept}（確かめている間に、ワークツリーのブランチが替わりました）。`;
     case "checked": {
-      const notes = verdictNotes(answer.verdict, answer.crossed);
+      // 画面は GitHub を使っていなければ行ごと出さないが、AI には頼まれたことをしなかった理由を返す
+      const notes = answer.verdict.kind === "none" ? ["リモートが GitHub のものと分からないので、確かめられませんでした"] : verdictNotes(answer.verdict, answer.crossed);
       if (answer.verdict.kind === "deletable") return notes.length > 1 ? `${notes[1]}。` : null;
       return `${kept}${notes.length > 0 ? `（${notes.join("。")}）` : ""}。`;
     }

@@ -50,7 +50,7 @@ export class AiWorktreeFinish {
       if (named && named.path !== own.path) throw new Error("ほかのワークツリーのチャットからは消せません。消せるのは、このチャットのワークツリーだけです（本体のチャットからなら、どのワークツリーでも消せます）");
       const facts = await remover.inspect(project, own, list);
       // 作業の終わりの予約（chat の入れ物。止めた・失敗した作業でも行い、行う前に送信待ちを止める = ワークツリーで動くつもりの指示が本体で勝手に動かないように）
-      this.deps.runner.reserveAtTurnEnd(chatId, { kind: "finish_worktree", order: 10, label: "ワークツリーの片付け", when: "any", pauseQueue: true, folder: own.path, run: () => this.runReserved(chatId, project.id, own.path, deleteRemote) });
+      this.deps.runner.reserveAtTurnEnd(chatId, { kind: "finish_worktree", order: 10, label: "ワークツリーの片付け", when: "any", pauseQueue: true, folder: own.path, run: ({ current }) => this.runReserved(chatId, project.id, own.path, deleteRemote, current) });
       const others = remover.usersOf(own, list).flatMap((u) => store.chats.inWorktree(u.projectId, u.path)).some((c) => c.id !== chatId && this.deps.runner.isBusy(c.id));
       return [
         `予約しました。このチャットの作業が終わったら${others ? "（同じワークツリーで作業中のほかのチャットも終わるのを待ってから）" : ""}、Kickoff がこのワークツリーを片付けます。`,
@@ -106,8 +106,8 @@ export class AiWorktreeFinish {
     return { kind: "ready", branch: target?.branch ?? null };
   }
 
-  /** 予約した後始末: 進めてよくなったら消し、結果を頼んだチャットのお知らせに残す（まだなら wait） */
-  private async runReserved(chatId: number, projectId: number, folder: string, deleteRemote: boolean): Promise<"done" | "wait"> {
+  /** 予約した後始末: 進めてよくなったら消し、結果を頼んだチャットのお知らせに残す（まだなら wait）。current = この予約がまだ生きているか */
+  private async runReserved(chatId: number, projectId: number, folder: string, deleteRemote: boolean, current: () => boolean): Promise<"done" | "wait"> {
     const { store } = this.deps;
     const chat = store.chats.get(chatId);
     const project = store.projects.get(projectId);
@@ -128,6 +128,8 @@ export class AiWorktreeFinish {
         if (ready.kind === "wait") return "wait";
         if (ready.kind === "gone") return alreadyGone();
       }
+      // 待つ間に予約し直した・取り消したなら、前の頼みのままでは消さない（予約し直した分は、このあとに行う）
+      if (!current()) return "done";
       const text = await this.removeWithRemote(project, folder, chatId, remote);
       // 予約したチャットが、待つ間によそへ作業場所を移していても予約は残す。そのことを結果に添える
       return notice(chat.worktree_path !== folder ? `${text}\n（このチャットは予約のあとで作業場所を移していたので、移した先のまま続きます）` : text);

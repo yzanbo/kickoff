@@ -8,6 +8,7 @@ import { git } from "@/foundation/core/workplace/git";
 import { shaOf } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { dropTrashRefs, saveBranchRef, type GitApi } from "@/features/git/core/index";
+import type { WorktreeEvents } from "./events";
 import { mergeFactsOf, type MergeCheck } from "./inspect";
 import { lossText } from "./report";
 
@@ -69,11 +70,18 @@ export async function dropBranchItem(trashBin: BranchTrashBin, repo: string, tra
   trashBin.items.remove(trashId);
 }
 
+export interface BranchRemoveDeps {
+  trashBin: BranchTrashBin;
+  withRepoLock: GitApi["withRepoLock"];
+  mergeChecks: readonly MergeCheck[];
+  events: Pick<WorktreeEvents, "beforeRemove">;
+}
+
 /**
- * ワークツリーのないブランチを消す（ゴミ箱の件の ID を返す）。取り出している作業場所があれば断る（フォルダのない記録も。先に記録を片付ける）。
+ * ワークツリーのないブランチを消す（ゴミ箱の件の ID を返す）。seenTip = 確かめたときの先（違っていれば断る）。取り出している作業場所があれば断る（フォルダのない記録も。先に記録を片付ける）。
  * 消せずに残ったら控えも残さない。BranchGoneError のときだけは、ブランチがもうないので件と控えを残す
  */
-export async function removeBranch(deps: { trashBin: BranchTrashBin; withRepoLock: GitApi["withRepoLock"]; mergeChecks: readonly MergeCheck[] }, project: Project, branch: string, byChatId: number | null): Promise<string> {
+export async function removeBranch(deps: BranchRemoveDeps, project: Project, branch: string, seenTip: string | null, byChatId: number | null): Promise<string> {
   const repo = project.repo_path;
   const ref = `refs/heads/${branch}`;
   // GitHub に聞くことがあるので、リポジトリの順番待ちの外で調べる（ゴミ箱の件の名前に使うだけ）
@@ -83,6 +91,9 @@ export async function removeBranch(deps: { trashBin: BranchTrashBin; withRepoLoc
     if (holder) throw new Conflict(`ブランチ「${branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
     const tip = await shaOf(repo, ref);
     if (tip === null) throw new NotFound(`ブランチ「${branch}」が見つかりません`);
+    if (tip !== seenTip) throw new Conflict(`確かめたあとで、ブランチ「${branch}」のコミットが変わりました。もう一度確かめてください`);
+    // 消すと、追いかけ先の設定も読めなくなる
+    await deps.events.beforeRemove({ project, branch, chat_ids: [] });
     const trashId = await saveBranchItem(deps.trashBin, project, { label: `ブランチ ${branch}${loss ? `（${loss}）` : ""}`, byChatId, details: { branch, tip } });
     try {
       await deleteSavedBranch(repo, branch, { trashId, tip });

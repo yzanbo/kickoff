@@ -23,14 +23,17 @@ const HEADS = "refs/heads/";
 
 const localBranches = async (repo: string): Promise<Set<string>> => new Set((await git(repo).lines(["for-each-ref", "--format=%(refname)", HEADS])).map((ref) => ref.slice(HEADS.length)));
 
-/** どこかの作業場所でリベースの途中のブランチ（一覧では「外れている」と出るが、git は使用中として消すのを断る） */
-async function rebasingBranches(repo: string): Promise<string[]> {
+/** どこかの作業場所でリベース・bisect の途中のブランチ（一覧では「外れている」と出るが、git は使用中として消すのを断る） */
+async function occupiedBranches(repo: string): Promise<string[]> {
   const common = await gitCommonDir(repo);
   const worktrees = path.join(common, "worktrees");
   const admins = [common, ...(await fs.readdir(worktrees).catch((): string[] => [])).map((name) => path.join(worktrees, name))];
-  const files = admins.flatMap((dir) => ["rebase-merge", "rebase-apply"].map((state) => path.join(dir, state, "head-name")));
-  const heads = await Promise.all(files.map((file) => fs.readFile(file, "utf8").catch(() => "")));
-  return heads.flatMap((head) => (head.startsWith(HEADS) ? [head.trim().slice(HEADS.length)] : []));
+  const read = async (names: string[]): Promise<string[]> =>
+    (await Promise.all(admins.flatMap((dir) => names.map((name) => fs.readFile(path.join(dir, name), "utf8").catch(() => ""))))).flatMap((text) => text.split("\n")).filter(Boolean);
+  // update-refs は、rebase --update-refs で一緒に動かすブランチと、その前後のコミットが 1 行ずつ並ぶ
+  const [rebasing, bisecting] = await Promise.all([read(["rebase-merge/head-name", "rebase-apply/head-name", "rebase-merge/update-refs"]), read(["BISECT_START"])]);
+  // BISECT_START は refs/heads/ のない名前（外れた所から始めたら、コミットの番号）
+  return [...rebasing.flatMap((ref) => (ref.startsWith(HEADS) ? [ref.slice(HEADS.length)] : [])), ...bisecting];
 }
 
 export type Leftovers = ReturnType<typeof createLeftovers>;
@@ -63,9 +66,9 @@ export function createLeftovers(d: LeftoverDeps) {
       if (records.length === 0 || list.length === 0) return leftoversOf({ records, worktrees: list, linkedPaths: linkedPaths(project, task), locals: none, hidden: none, foreign: none, remotes: new Map() });
       const repo = project.repo_path;
       const tips = records.flatMap((r) => r.tip ?? []);
-      const [locals, defaults, rebasing, known, remotes] = await Promise.all([localBranches(repo), defaultBranchNames(repo), rebasingBranches(repo), knownCommits(repo, tips), readRemotes(repo)]);
+      const [locals, defaults, occupied, known, remotes] = await Promise.all([localBranches(repo), defaultBranchNames(repo), occupiedBranches(repo), knownCommits(repo, tips), readRemotes(repo)]);
       // チャットの様子は、git を待ったあとのいまのものにする
-      const hidden = new Set([...defaults, ...rebasing, ...usedByOthers(task, source, list)]);
+      const hidden = new Set([...defaults, ...occupied, ...usedByOthers(task, source, list)]);
       const foreign = new Set(records.flatMap((r) => (r.tip !== null && !known.has(r.tip) ? [r.name] : [])));
       return leftoversOf({ records, worktrees: list, linkedPaths: linkedPaths(project, task), locals, hidden, foreign, remotes: new Map(remotes.map((r) => [r.name, gitHubRepoKey(r.url)])) });
     },

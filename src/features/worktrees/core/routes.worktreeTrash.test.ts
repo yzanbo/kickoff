@@ -225,3 +225,37 @@ test("ワークツリーだけを消した件は、残したブランチが進�
   assert.equal(fs.readFileSync(path.join(wt.root, "a.txt"), "utf8"), "書きかけ\n");
   assert.match(worktreeList(repo), /branch refs\/heads\/feat\/on/);
 });
+
+test("コミットのないブランチのワークツリーも、フォルダごと元どおりに戻る", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  git("worktree", "add", "-q", "--orphan", "-b", "fresh", `${repo}-orphan`);
+  const root = fs.realpathSync(`${repo}-orphan`);
+  fs.writeFileSync(path.join(root, "new.txt"), "書きかけ\n");
+  assert.equal((await remove(ctx, root, { force: true, delete_branch: true })).status, 200);
+  assert.equal(fs.existsSync(root), false);
+  const [item] = await trashList(ctx);
+  const res = await restore(ctx, item.id);
+  assert.equal(res.status, 200, errorOf(res));
+  assert.equal(fs.readFileSync(path.join(root, "new.txt"), "utf8"), "書きかけ\n");
+  assert.equal(gitIn(root)("symbolic-ref", "HEAD").trim(), "refs/heads/fresh");
+});
+
+test("ブランチから外れた、フォルダのない記録を片付ける間に、ほかから記録が消えても、控えを残す", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt } = await worktreeOf(ctx, "feat/off");
+  gitIn(wt.root)("switch", "-q", "--detach");
+  gitIn(wt.root)("commit", "-q", "--allow-empty", "-m", "ここだけ");
+  const lost = gitIn(wt.root)("rev-parse", "HEAD").trim();
+  fs.rmSync(wt.root, { recursive: true });
+  const add = ctx.trashBin.addRecord.bind(ctx.trashBin);
+  ctx.trashBin.addRecord = (item) => {
+    git("worktree", "prune", "--expire=now");
+    return add(item);
+  };
+  const res = await remove(ctx, wt.path);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const [item] = await trashList(ctx);
+  assert.equal(git("rev-parse", trashRef(item.id, "branch")).trim(), lost);
+});

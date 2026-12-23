@@ -6,6 +6,7 @@ import { test } from "vitest";
 import { errorOf, setup } from "@/app/core/testing/testServer";
 import { trashRef } from "@/features/git/core/index";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { shaOf as tipOf } from "@/foundation/core/workplace/reads";
 import { restorePlan, type RestoreFacts } from "./branchTrash";
 
 type Ctx = ReturnType<typeof setup>;
@@ -41,11 +42,13 @@ function projectWithFeat() {
   return { ctx, repo, git, commitOn, tip, shaOf };
 }
 const restore = (ctx: Ctx, itemId: string) => ctx.api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} });
-const removal = (ctx: Ctx) => ctx.worktreeRemoval;
+/** 見せた先（省けば、いまの先）のブランチだけを消す */
+const removeBranch = async (ctx: Ctx, branch: string, seenTip: string | null = null) =>
+  ctx.worktreeRemoval.removeBranch(ctx.project, branch, { seenTip: seenTip ?? (await tipOf(ctx.project.repo_path, `refs/heads/${branch}`)), windowId: null });
 
 test("ブランチだけを消すとゴミ箱に 1 件入り、git の掃除のあとでも同じコミットに戻せる。ワークツリーは作らない", async () => {
   const { ctx, git, tip, shaOf } = projectWithFeat();
-  await removal(ctx).removeBranch(ctx.project, "feat");
+  await removeBranch(ctx, "feat");
   assert.equal(shaOf("refs/heads/feat"), "");
   const [item] = ctx.trashBin.items.list(ctx.project.id);
   assert.deepEqual([item.kind, item.label, item.details], ["branch", "ブランチ feat（取り込んでいないコミット 1 個）", { branch: "feat", tip }]);
@@ -60,11 +63,11 @@ test("ブランチだけを消すとゴミ箱に 1 件入り、git の掃除の�
 
 test("同じブランチを 2 回消した件は、片方を戻したあと、もう片方を戻してもブランチを動かさない。含まないコミットの件は断って控えを残す", async () => {
   const { ctx, git, commitOn, tip, shaOf } = projectWithFeat();
-  await removal(ctx).removeBranch(ctx.project, "feat");
+  await removeBranch(ctx, "feat");
   const older = ctx.trashBin.items.list(ctx.project.id)[0].id;
   const next = commitOn(tip, "feat の 2");
   git("branch", "feat", next);
-  await removal(ctx).removeBranch(ctx.project, "feat");
+  await removeBranch(ctx, "feat");
   const newer = ctx.trashBin.items.list(ctx.project.id).find((i) => i.id !== older)!.id;
 
   assert.equal((await restore(ctx, newer)).status, 200);
@@ -73,7 +76,7 @@ test("同じブランチを 2 回消した件は、片方を戻したあと、�
   assert.match(JSON.stringify(again.body), /もう戻っています/);
   assert.equal(shaOf("refs/heads/feat"), next);
 
-  await removal(ctx).removeBranch(ctx.project, "feat");
+  await removeBranch(ctx, "feat");
   const [kept] = ctx.trashBin.items.list(ctx.project.id);
   git("branch", "feat", "main");
   const refused = await restore(ctx, kept.id);
@@ -86,11 +89,13 @@ test("同じブランチを 2 回消した件は、片方を戻したあと、�
 
 test("取り出している作業場所があるブランチ・ないブランチは消さず、ゴミ箱にも残さない。消す途中で断られたら控えを取り消す", async () => {
   const { ctx, repo, git, tip, shaOf } = projectWithFeat();
-  await assert.rejects(removal(ctx).removeBranch(ctx.project, "main"), /取り出しているので消せません/);
-  await assert.rejects(removal(ctx).removeBranch(ctx.project, "nothing"), /見つかりません/);
+  await assert.rejects(removeBranch(ctx, "main"), /取り出しているので消せません/);
+  await assert.rejects(removeBranch(ctx, "nothing"), /見つかりません/);
   // 参照を書きかけの印があると、git はブランチを消せない
   fs.writeFileSync(path.join(repo, ".git", "refs", "heads", "feat.lock"), "");
-  await assert.rejects(removal(ctx).removeBranch(ctx.project, "feat"));
+  await assert.rejects(removeBranch(ctx, "feat"));
+  fs.rmSync(path.join(repo, ".git", "refs", "heads", "feat.lock"));
+  await assert.rejects(removeBranch(ctx, "feat", shaOf("refs/heads/main")), /確かめたあとで、ブランチ「feat」のコミットが変わりました/);
   assert.equal(shaOf("refs/heads/feat"), tip);
   assert.deepEqual(ctx.trashBin.items.list(ctx.project.id), []);
   assert.equal(git("for-each-ref", "refs/kickoff/trash").trim(), "");

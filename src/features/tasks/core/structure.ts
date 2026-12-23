@@ -225,8 +225,8 @@ export function createTaskStructure(d: TaskStructureDeps) {
               .catch((err) => d.log.warn("タスクのフォルダの中の同じ名前のファイルを変えられませんでした", err));
         }
       }
-      // ノートのチャットは、タスクのフォルダに入るだけでつながる
-      const entered = isUnder(e.to, TASK_ROOT) && !isUnder(e.from, TASK_ROOT) ? s.tasks.list(project.id).find((t) => isUnder(e.to, taskFolderPath(t.folder))) : undefined;
+      // ノートのチャットは、タスクのフォルダに入るだけでつながる（候補・ほかのタスクのフォルダからも）。タスクのフォルダそのものの名前を変えたときは、つながりは変わらない
+      const entered = !task && isUnder(e.to, TASK_ROOT) ? s.tasks.list(project.id).find((t) => isUnder(e.to, taskFolderPath(t.folder)) && !isUnder(e.from, taskFolderPath(t.folder))) : undefined;
       if (entered) d.recordBranches(project, entered);
       const pointing = s.tasks.refs.moveNote(project.id, e.from, e.to);
       for (const taskId of pointing) void s.backupTask(project, taskId);

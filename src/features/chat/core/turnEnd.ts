@@ -23,8 +23,9 @@ export interface TurnEndTask {
   when: "completed" | "any";
   /** 作業が終わったら、行う前に送信待ちを止める */
   pauseQueue: boolean;
-  /** 行う（wait = まだ行えない。ほかのチャットが作業していないに戻ったらもう一度）。done = 先に行った同じチャットの予約の種類 */
-  run(ctx: { done: readonly TurnEndKind[] }): Promise<"done" | "wait">;
+  /** 行う（wait = まだ行えない。ほかのチャットが作業していないに戻ったらもう一度）。done = 先に行った同じチャットの予約の種類・
+   * current = 予約し直した・取り消したのでなければ true（待ちを挟んだあと、戻せないことをする前に見る） */
+  run(ctx: { done: readonly TurnEndKind[]; current(): boolean }): Promise<"done" | "wait">;
   /** 行わなかったときのお知らせ（when が合わなかった） */
   skipped?(): string;
   /** 利用者が取り消したことを AI に伝える文 */
@@ -117,7 +118,7 @@ export class TurnEndTasks {
     this.done.delete(chatId);
   }
 
-  /** どれかのチャットが作業していないに戻った: 待っている予約をもう一度試す（出来事を回し終えてから） */
+  /** どれかのチャットが作業していないに戻った・ワークツリーの後片付けが済んだ: 待っている予約をもう一度試す（出来事を回し終えてから） */
   retry() {
     if (this.retrying) return;
     this.retrying = true;
@@ -154,12 +155,15 @@ export class TurnEndTasks {
         }
         const task = (this.tasks.get(chatId) ?? []).find((t) => t.order <= upTo);
         if (!task) return true;
+        const current = () => (this.tasks.get(chatId) ?? []).includes(task);
         let result: "done" | "wait" = "done";
         try {
-          result = await task.run({ done: this.done.get(chatId) ?? [] });
+          result = await task.run({ done: this.done.get(chatId) ?? [], current });
         } catch (e) {
           this.deps.log?.warn("作業の終わりの予約が失敗しました", e);
         }
+        // 行っている間に置き換わった・取り消されたなら、続けて新しいほうを見る（その間の retry は、行っている途中なので飛ばされている）
+        if (!current()) continue;
         if (result === "wait") return false;
         this.remove(chatId, task);
         this.done.set(chatId, [...(this.done.get(chatId) ?? []), task.kind]);
