@@ -55,8 +55,20 @@ test("元を省けば、省いたまま予約し、移すときの作業場所�
   await assert.rejects(tools.move({ to: "new_worktree", branch: "feat/x", base_branch: "bas" }, allow), /「bas」が見つかりません。選べるブランチ（新しい順）: base、main/);
   await assert.rejects(tools.move({ to: "main", base_branch: "base" }, allow), /新しいワークツリー（to: new_worktree）へ移すときだけ/);
   assert.equal((await liveOf(ctx, chatId)).workplace_move?.new_branch, "feat/plain");
+  // 予約のあとのコミットも入る
+  const before = git("rev-parse", "main");
+  git("commit", "-q", "--allow-empty", "-m", "予約のあと");
   assert.ok(await finish());
+  assert.notEqual(git("rev-parse", "main"), before);
   assert.equal(git("rev-parse", "feat/plain"), git("rev-parse", "main"));
+});
+
+test("ブランチから外れた作業場所で元を省けば、そのコミットから作る", async () => {
+  const { git, tools, finish } = await busyChat();
+  git("checkout", "-q", "--detach", "base");
+  await tools.move({ to: "new_worktree", branch: "feat/detached" }, allow);
+  assert.ok(await finish());
+  assert.equal(git("rev-parse", "feat/detached"), git("rev-parse", "base"));
 });
 
 test("予約のあとで元のブランチがなくなったら、ほかの元で代わりに作らず、移さずに知らせる", async () => {

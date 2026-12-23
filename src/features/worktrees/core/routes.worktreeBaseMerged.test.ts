@@ -1,8 +1,11 @@
 // 元のブランチの PR がマージされたとき、ワークツリーの一覧に付く様子（PR の一覧は偽物・Git は本物）
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "vitest";
 import type { WorktreeBaseStatus } from "@shared/worktrees/baseStatus";
 import { setup } from "@/app/core/testing/testServer";
+import { testFakes, type TestFakes } from "@/app/core/testing/testEnv";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 
@@ -10,8 +13,8 @@ const status = (patch: Partial<WorktreeBaseStatus>): WorktreeBaseStatus => ({ na
 const mergedTo = (into: string, patch: Partial<WorktreeBaseStatus> = {}) => status({ state: "merged", into, into_state: "ready", ...patch });
 
 /** main と、そこから 1 コミット進んだ base と、base から作った feat/x のワークツリー（GitHub の o/r に置く） */
-async function setupMerged() {
-  const ctx = setup({ features: ["worktrees", "github"] });
+async function setupMerged(opts: { fakes?: TestFakes; dbFile?: string } = {}) {
+  const ctx = setup({ features: ["worktrees", "github"], ...opts });
   const { dir } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
   const git = gitIn(dir);
   git("remote", "add", "origin", "https://github.com/o/r.git");
@@ -28,6 +31,7 @@ async function setupMerged() {
   commit("base", "base 1");
   await ctx.api("POST /api/projects/:projectId/git/worktrees", { params, body: { branch: "feat/x", base: { kind: "branch", ref: "refs/heads/base" } } });
   return {
+    ctx,
     git,
     sha,
     commit,
@@ -89,6 +93,37 @@ test("origin とは別の名前のリモートが PR の連携先なら、そこ
   assert.deepEqual(await t.base(), mergedTo("main", { into_state: "behind", pending: null }));
   t.git("config", "remote.company.gh-resolved", "base");
   assert.deepEqual(await t.base(), mergedTo("main", { pending: 1 }));
+});
+
+test("同じ PR でも、フェッチする前は「最新でない」、したあとは数を出す（手元の main が古くても、origin/main にあれば数える）", async () => {
+  const t = await setupMerged();
+  const merge_commit = t.commit("main", "squash");
+  t.git("reset", "-q", "--hard", "HEAD~1");
+  await t.found({ into: "main", head_sha: t.sha("base"), merge_commit });
+  assert.deepEqual(await t.base(), mergedTo("main", { into_state: "behind", pending: null }));
+  t.git("update-ref", "refs/remotes/origin/main", merge_commit);
+  assert.deepEqual(await t.base(), mergedTo("main", { pending: 1 }));
+});
+
+test("見つけたマージは、GitHub につながらなくなっても・見張りを切っても・起動し直しても覚えている", async () => {
+  const fakes = testFakes(tempDir());
+  const dbFile = path.join(tempDir(), "kickoff.db");
+  const t = await setupMerged({ fakes, dbFile });
+  const { project } = t.ctx;
+  await t.found({ into: "main", head_sha: t.sha("base"), merge_commit: t.commit("main", "squash") });
+  const merged = mergedTo("main", { pending: 1 });
+  fakes.prFake.fail = true;
+  await t.checkAll();
+  assert.deepEqual(await t.base(), merged);
+  fakes.prFake.fail = false;
+  t.forgetPulls();
+  await t.ctx.api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { pr_watch: false } });
+  await t.checkAll();
+  assert.deepEqual(await t.base(), merged);
+  const next = setup({ features: ["worktrees", "github"], fakes, dbFile });
+  forgetWorktrees(project.repo_path);
+  const list = (await next.api("GET /api/projects/:projectId/git/worktrees", { params: { projectId: project.id } })).body;
+  assert.deepEqual(list.find((w) => w.branch === "feat/x")?.base, merged);
 });
 
 test("元のコミットも、いまの先も入っていない PR（同じ名前を使い回した別の PR）と、作る前にマージされた PR は使わない", async () => {

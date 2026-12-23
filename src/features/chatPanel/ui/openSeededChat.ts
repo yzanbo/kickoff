@@ -3,7 +3,7 @@ import type { Attachment, GitHubLink } from "@shared/chat/types";
 import { isUsableWorktree } from "@shared/foundation/workplace";
 import { worktreeSource } from "@/foundation/ui/workplace/worktreesStore";
 import { parsePopout } from "@/foundation/ui/navigation/popout";
-import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow, type WindowMessageMap } from "@/foundation/ui/navigation/windowBus";
 import { choose } from "@/foundation/ui/kit/ask";
 import { panelKey } from "@/features/panel/ui";
 import type { DraftTask } from "@/features/composer/ui";
@@ -36,15 +36,33 @@ export async function chooseWorkplace(projectId: number, branch: string): Promis
   return path ? { kind: "existing", path } : null;
 }
 
+/** 新しいチャットに初めから入れておくもの */
+interface ChatSeed {
+  text: string;
+  attachments?: Attachment[];
+  link?: GitHubLink | null;
+  task?: DraftTask | null;
+}
+
+/** メインのウィンドウに頼む中身（受けた側は、この place と中身で openSeededChat を呼ぶ） */
+export const seededChatMessage = (projectId: number, place: WorkplaceChoice, seed: ChatSeed): WindowMessageMap["openSeededChat"] => ({
+  projectId,
+  place,
+  text: seed.text,
+  attachments: seed.attachments ?? [],
+  link: seed.link ?? null,
+  task: seed.task ?? null,
+});
+
 /**
  * 文と添付を入れた新しいチャットのタブを、プロジェクトのチャットのパネルに開く（画面に出ていなければ、その画面へ移る）。
  * link は作るチャットに結び付ける issue・PR（text が空なら入力欄は空のまま。チェックアウトのあとの「ここで新しいチャット」）。
  * task は送ったらつなぐタスク（タスクの「＋」。文も作業場所も選ばずに、入力欄が空のタブを開く）。
  * 別ウィンドウ（DB クライアントなど）の中からは、メインのウィンドウに頼む
  */
-export function openSeededChat(projectId: number, place: WorkplaceChoice, seed: { text: string; attachments?: Attachment[]; link?: GitHubLink | null; task?: DraftTask | null }) {
+export function openSeededChat(projectId: number, place: WorkplaceChoice, seed: ChatSeed) {
   if (parsePopout(location.hash)) {
-    postToMainWindow("openSeededChat", { projectId, place, text: seed.text, attachments: seed.attachments ?? [], link: seed.link ?? null, task: seed.task ?? null });
+    postToMainWindow("openSeededChat", seededChatMessage(projectId, place, seed));
     return;
   }
   const panel = panelKey("kanban", projectId);

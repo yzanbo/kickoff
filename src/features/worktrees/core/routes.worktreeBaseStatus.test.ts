@@ -117,3 +117,26 @@ test("手元とリモートの同じブランチを合わせて数え、ほか�
   git("branch", "-D", "base");
   assert.deepEqual(await statusOf("feat/x"), status({ pending: 1 }), "手元を消したら、origin の同じ名前のものを見る");
 });
+
+test("手元の main が古くても、origin/main にだけ入っていれば「マージ済み」とし、origin/main の分を数える", async () => {
+  const { dir, git, create, statusOf } = setupStatus();
+  git("remote", "add", "origin", bareRemote(dir));
+  git("fetch", "-q", "origin");
+  git("remote", "set-head", "origin", "main");
+  await create("feat/x", ref("heads/base"));
+  git("merge", "-q", "--no-ff", "-m", "merge", "base");
+  git("push", "-q", "origin", "main");
+  git("reset", "-q", "--hard", "HEAD~1");
+  assert.deepEqual(await statusOf("feat/x"), status({ state: "merged", into: "main", into_state: "ready", pending: 1 }));
+});
+
+test("ワークツリーの中で別のブランチに切り替えたら、前のブランチの元は出さない。戻せば、また出す", async () => {
+  const { create, list, statusOf } = setupStatus();
+  const made = (await create("feat/x", ref("heads/base"))).find((w) => w.branch === "feat/x")!;
+  const inWt = gitIn(made.path);
+  inWt("checkout", "-q", "-b", "other");
+  const switched = (await list()).find((w) => w.path === made.path);
+  assert.deepEqual([switched?.branch, switched?.base], ["other", undefined]);
+  inWt("checkout", "-q", "feat/x");
+  assert.deepEqual(await statusOf("feat/x"), status({}));
+});

@@ -69,8 +69,16 @@ test("ステージした変更がぶつかると何も入らないので、ス�
     git("add", "text.txt");
     w("new.txt", "new\n");
   });
-  t.git("config", "stash.index", "true");
+  // 同じぶつかりを前に直した覚えを作る（当てると、直って見えるのに失敗と返る）
   t.git("config", "rerere.enabled", "true");
+  t.git("config", "rerere.autoupdate", "true");
+  assert.throws(() => t.inWt("stash", "apply", t.carried.sha));
+  writer(t.wt)("text.txt", "1\nboth\n3\n");
+  t.inWt("add", "text.txt");
+  t.inWt("rerere");
+  t.inWt("reset", "-q", "--hard");
+  t.inWt("clean", "-fdq");
+  t.git("config", "stash.index", "true");
   assert.deepEqual(await t.apply(), { kind: "conflict", unresolved: ["text.txt"], blocked: [], unstaged: true });
   assert.equal(t.read("new.txt"), "new\n");
 });
@@ -182,6 +190,12 @@ test("直ったか: 未解決の印が消え、中身も入れた直後と違え
   t.inWt("add", "text.txt");
   assert.deepEqual((await openCarryFiles(t.wt, carry)).unresolved, ["text.txt"], "印の消えた中身のまま");
   t.inWt("reset", "-q", "text.txt");
+  // 中身だけ直して、まだ git add していない
+  const fresh = await carriedTo((w) => w("text.txt", "1\ntheirs\n3\n"), (w) => w("text.txt", "1\nmine\n3\n"));
+  await fresh.apply();
+  const marked = { unresolved: await hashFiles(fresh.wt, ["text.txt"]), blocked: [] };
+  writer(fresh.wt)("text.txt", "1\nboth\n3\n");
+  assert.deepEqual((await openCarryFiles(fresh.wt, marked)).unresolved, ["text.txt"], "未解決の印が残っている");
   writer(t.wt)("text.txt", "1\nboth\n3\n");
   fs.rmSync(path.join(t.wt, "new.txt"));
   assert.deepEqual(await openCarryFiles(t.wt, carry), { unresolved: [], blocked: [] });
