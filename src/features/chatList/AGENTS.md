@@ -9,7 +9,7 @@
 | `ui/buckets.ts`・`useChatBuckets.ts` | 分ける `bucketChats`・並び `sortBuckets`（純粋）・画面の hook |
 | `ui/bucketHeads.ts`・`bucketHues.ts` | まとまりのキーと見出し・色 |
 | `ui/chatLayout.ts`・`chatGrouping.ts`・`bucketOrderModel.ts`・`chatOrder.ts`・`manualOrder.ts` | まとめ方と並び順（`useChatLayout`）・手動の並び。要対応・太字は `@shared/chat/state.ts` |
-| `ui/selection/`・`NamedViewTabs.tsx` | 複数選択・ビューのタブ（サイドバー・ボード） |
+| `ui/selection/`・`NamedViewTabs.tsx`・`useGroupActions.ts` | 複数選択・ビューのタブ・グループの操作 |
 | `ui/State*` | 角の数・タブのまとまりのチャットの一覧・バッジ |
 | `ui/chatItemProps.ts` | 行とカードの同じ操作（行と木の部品は sidebar） |
 | `ui/activeChats/` | 状態ごとの一覧（`activeChatsView`）・⇧⌘A（`activeChatGroups`。下書きは chatPanel）・見出しの組 |
@@ -32,4 +32,3 @@
 - 色は出ているまとまりでなく、なりうるもの全部から決める（`projectBucketHues`）。
 - `useFolds` の開閉は購読した snapshot から読む（直に読むと React Compiler が描画を使い回す）。
 - ドラッグは `drag.ts`（選んだ行をつかめば選んだ全部）。落とし先は登録して印を読むだけで、受け手 `useDropReceiver` が判断の表で決める。判断は純粋な `dropPlan.ts`（作業中・親を選ばない子は除いて知らせ、全部がそうか混ざる・移せない先は落とせない）、落としたら `dropActions.ts`（確かめ 1 回）。
-- テスト: `ui/**/*.test.ts`。

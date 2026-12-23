@@ -23,20 +23,21 @@ import { BulkSeenItem, NewChatItem } from "@/features/chat/ui";
  */
 export function GroupColumnHead({ group, count, chats, board, onNewChat }: { group: ChatGroup | null; count: number; chats: readonly Chat[]; board: GroupBoardState; onNewChat: () => void }) {
   if (!group) return <UngroupedColumnHead count={count} chats={chats} board={board} onNewChat={onNewChat} />;
-  const renaming = board.renaming === group.id;
+  const { actions } = board;
+  const renaming = actions.isRenaming(group);
   const seen = <BulkSeenItem chats={chats} />;
   return (
     <header
       className="column-head group-column-head"
       draggable={!renaming}
       title="ドラッグでグループを並べ替える（右クリックでメニュー）"
-      onContextMenu={(e) => board.groupMenu.openFor(group, e, seen)}
+      onContextMenu={(e) => actions.menu.openFor(group, e, seen)}
       {...board.reorder.handle(group.id)}
     >
       {renaming ? (
         <>
           <Folder size={13} className="muted" aria-hidden />
-          <InlineName initial={group.name} onSubmit={(name) => board.renameGroup(group, name)} onCancel={() => board.setRenaming(undefined)} />
+          <InlineName initial={group.name} onSubmit={(name) => actions.rename(group, name)} onCancel={actions.endRename} />
         </>
       ) : (
         <ToneChip
@@ -45,14 +46,14 @@ export function GroupColumnHead({ group, count, chats, board, onNewChat }: { gro
           icon={<Folder size={13} aria-hidden />}
           label={group.name}
           count={count}
-          onLabelDoubleClick={() => board.setRenaming(group.id)}
+          onLabelDoubleClick={() => actions.startRename(group)}
         />
       )}
       {/* 名前の編集中は、ほかの操作を隠す */}
       {!renaming && (
         <>
           <IconButton icon={SquarePen} label={`${group.name} に新しいチャット`} title={`「${group.name}」に新しいチャット`} className="group-add-chat" onClick={onNewChat} />
-          {board.groupMenu.button(group, seen)}
+          {actions.menu.button(group, seen)}
         </>
       )}
     </header>

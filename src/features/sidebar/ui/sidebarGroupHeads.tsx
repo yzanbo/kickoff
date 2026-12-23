@@ -2,10 +2,8 @@ import "./sidebarGroupHeads.css";
 import { Folder, SquarePen } from "lucide-react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { groupsApi } from "@/features/groups/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
-import { reportFailure } from "@/foundation/ui/kit/ask";
 import { FOLD_ROW } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
@@ -63,14 +61,7 @@ export function groupHeads({ projectId, sections, hueOf, count, closedCounts, se
           icon: Folder,
           // 名前の編集中は、ほかの操作を隠す（押し直して編集が始まり直さないように）
           name: s.renaming ? (
-            <InlineName
-              initial={group.name}
-              onSubmit={(name) => {
-                s.onRenameEnd();
-                void groupsApi.renameGroup(group.id, name).catch(reportFailure("チャットのグループの名前を変更できませんでした"));
-              }}
-              onCancel={s.onRenameEnd}
-            />
+            <InlineName initial={group.name} onSubmit={s.onRename} onCancel={s.onRenameEnd} />
           ) : (
             <button
               type="button"

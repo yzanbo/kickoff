@@ -31,6 +31,7 @@ export { CHAT_GROUPINGS, headShownField, type HeadShownField } from "./chatGroup
 export { confirmRemoveView, NamedViewTabs } from "./NamedViewTabs";
 export { CHAT_DRAG, GROUP_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, type DraftRef } from "./drag";
 export { useGroupTargets } from "./groupDrop";
+export { useGroupActions } from "./useGroupActions";
 export { archiveDroppedChats, chatDropLookup, dropChatsToGroup, restoreDroppedChats } from "./dropActions";
 export { planTaskDrop, skipBusy, type TaskDropPlan } from "./dropPlan";
 export { markAt, PASS, type ReceiverLookup, type TargetRule, type TargetRules, type TargetVerdict } from "./dropTargetModel";

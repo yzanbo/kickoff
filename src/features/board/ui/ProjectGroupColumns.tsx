@@ -47,7 +47,7 @@ export function ProjectGroupColumns({
       />
       {/* 操作の失敗とグループの「…」メニュー */}
       <ErrorText message={board.error} />
-      {board.groupMenu.menu}
+      {board.actions.menu.menu}
     </>
   );
 }

@@ -1,11 +1,10 @@
-import { createElement, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import type { DragEvent, MouseEvent, ReactNode } from "react";
 import type { ChatGroup } from "@shared/groups/types";
 import type { Project } from "@shared/projects/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
-import { NewChatItem } from "@/features/chat/ui";
 import { cx } from "@/foundation/ui/lib/cx";
-import { confirmDeleteGroup, groupsSettings, UNGROUPED_SORT_ID, ungroupedPosition, groupsApi, useGroupMenu } from "@/features/groups/ui";
-import { dropChatsToGroup, targetMarkClass, useGroupTargets } from "@/features/chatList/ui";
+import { groupsSettings, UNGROUPED_SORT_ID, ungroupedPosition, groupsApi } from "@/features/groups/ui";
+import { dropChatsToGroup, targetMarkClass, useGroupActions, useGroupTargets } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { setDraftGroup } from "@/features/chatPanel/ui";
 import type { SidebarDropTypes } from "./sidebarDrops";
@@ -15,6 +14,8 @@ export interface GroupSectionProps {
   menu: { openFor: (group: ChatGroup, e: MouseEvent, read?: ReactNode) => void; button: (group: ChatGroup, read?: ReactNode) => ReactNode };
   renaming: boolean;
   onRenameStart: () => void;
+  /** 変えた名前を保存する（入力欄も閉じる） */
+  onRename: (name: string) => void;
   onRenameEnd: () => void;
   /** ドロップ先・並べ替えの見た目（チャットと下書きを受け取る） */
   dropClass?: string;
@@ -31,18 +32,8 @@ export interface GroupSectionProps {
  */
 export function useGroupSections({ project, groups, menuExtra }: { project: Project; groups: ChatGroup[]; menuExtra?: ReactNode }) {
   const projectId = project.id;
-  const [renaming, setRenaming] = useState<number>();
-  const removeGroup = async (group: ChatGroup) => {
-    if (await confirmDeleteGroup(group)) await groupsApi.deleteGroup(group.id).catch(reportFailure("チャットのグループを削除できませんでした"));
-  };
-  // グループの「…」メニュー（右クリックでも開く）
-  const menu = useGroupMenu({
-    // チャットの右クリックと同じく、どこで始めるか（グループのバッジと作業場所のバッジ「本体」）を項目の右に添える
-    lead: (g) => createElement(NewChatItem, { place: { projectId: g.project_id, group: g.id }, sameAs: "" }),
-    onRename: (g) => setRenaming(g.id),
-    onDelete: (g) => void removeGroup(g),
-    extra: menuExtra,
-  });
+  // グループの「…」メニュー（右クリックでも開く）と名前の変更（ボードのグループの列と同じ。失敗はお知らせで出す）
+  const actions = useGroupActions({ extra: menuExtra });
   const [savedUngroupedAt, setUngroupedAt] = useSetting(groupsSettings.ungroupedAt(projectId));
   const ungroupedAt = ungroupedPosition(savedUngroupedAt, groups.length, true);
   // グループの並びは DB、「No Chat Group」の位置は画面に覚える（変わった方だけ書く）
@@ -67,10 +58,11 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
   });
   return {
     sectionProps: (group: ChatGroup): GroupSectionProps => ({
-      menu,
-      renaming: renaming === group.id,
-      onRenameStart: () => setRenaming(group.id),
-      onRenameEnd: () => setRenaming(undefined),
+      menu: actions.menu,
+      renaming: actions.isRenaming(group),
+      onRenameStart: () => actions.startRename(group),
+      onRename: (name) => actions.rename(group, name),
+      onRenameEnd: actions.endRename,
       dropClass: targetMarkClass(markOf(group.id)),
       dropProps: { ...dropProps(group.id), ...reorder.attrsFor(group.id) },
       dragProps: reorder.handle(group.id),
@@ -84,6 +76,6 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
       dragProps: reorder.handle(UNGROUPED_SORT_ID),
     },
     /** 開いているメニュー（プロジェクトの要素の中に描く） */
-    menuElement: menu.menu,
+    menuElement: actions.menu.menu,
   };
 }

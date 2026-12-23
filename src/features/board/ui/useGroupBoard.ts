@@ -1,9 +1,9 @@
-import { createElement, useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
-import { NewChatItem, useChats } from "@/features/chat/ui";
+import { useChats } from "@/features/chat/ui";
+import { useGroupActions } from "@/features/chatList/ui";
 import { useAction } from "@/foundation/ui/hooks/useAction";
-import { confirmDeleteGroup, groupsSettings, groupsApi, useGroupMenu } from "@/features/groups/ui";
+import { groupsSettings } from "@/features/groups/ui";
 import { writeSetting } from "@/foundation/ui/storage";
 import { useGroupDropTargets } from "./useGroupDropTargets";
 
@@ -27,21 +27,14 @@ export function useGroupBoard({
   ungroupedAt: number;
   beforeMove?: (chats: Chat[]) => Promise<boolean>;
 }) {
-  const [renaming, setRenaming] = useState<number>();
   const { error, guard } = useAction();
+  // 失敗は、お知らせでなく最後の列の隣に理由の文だけを出す（ProjectGroupColumns）
+  const run = (action: () => Promise<unknown>) => void guard(action);
   // チャットの一覧を読み込めなかった理由（操作の失敗がなければ出す）
   const { error: loadError } = useChats({ projectId });
 
-  const removeGroup = async (group: ChatGroup) => {
-    if (await confirmDeleteGroup(group)) void guard(() => groupsApi.deleteGroup(group.id));
-  };
-  // グループの「…」メニュー（右クリックでも開く）
-  const groupMenu = useGroupMenu({
-    // チャットの右クリックと同じく、どこで始めるか（グループのバッジと作業場所のバッジ「本体」）を項目の右に添える
-    lead: (g) => createElement(NewChatItem, { place: { projectId: g.project_id, group: g.id }, sameAs: "" }),
-    onRename: (g) => setRenaming(g.id),
-    onDelete: (g) => void removeGroup(g),
-  });
+  // グループの「…」メニュー（右クリックでも開く）と名前の変更（サイドバーの見出しと同じ）
+  const actions = useGroupActions({ run });
   // No Chat Group を並べ替えたら、その位置を覚える（ボードのモデルが読み直す）
   const setUngroupedAt = (at: number) => writeSetting(groupsSettings.ungroupedAt(projectId), at);
   // 列をドロップ先にする。チャットはその列のグループへ、グループ・「No Chat Group」の列はその位置へ並べ替える
@@ -49,25 +42,19 @@ export function useGroupBoard({
     groups,
     ungroupedAt,
     setUngroupedAt,
-    run: (task) => void guard(task),
+    run,
     before: beforeMove,
   });
 
   return {
     projectId,
-    renaming,
-    setRenaming,
+    actions,
     /** 操作の失敗（なければチャットの一覧を読み込めなかった理由） */
     error: error ?? loadError,
-    groupMenu,
     reorder,
     dropProps,
     dropClass,
     /** グループの並びの中の「No Chat Group」の位置（前にあるグループの数） */
     ungroupedAt,
-    renameGroup: (group: ChatGroup, name: string) => {
-      setRenaming(undefined);
-      void guard(() => groupsApi.renameGroup(group.id, name));
-    },
   };
 }
