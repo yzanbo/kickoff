@@ -10,7 +10,7 @@ import { activeView, parseSavedViews, sameViewState, type SavedView } from "./sa
 const base: BoardViewState = { view: "board", lanes: "project", columns: "state", sort: { key: "active", dir: "desc" }, archive: "all" };
 const view = (id: string, state: Partial<BoardViewState> = {}): SavedView => ({ id, name: `v${id}`, state: { ...base, ...state } });
 
-test("parseViewState: 合う形だけ読み、合わない項目があれば捨てる", () => {
+test("parseViewState: 合う形だけ読み、合わない項目があれば読まない（そのビューは画面に出さず、保存には残す）", () => {
   assert.deepEqual(parseViewState(base), base);
   const { columns: _, ...noColumns } = base;
   assert.equal(parseViewState(noColumns), undefined);
@@ -39,7 +39,7 @@ test("activeView: いまの見え方に合う、いちばん前のビュー", ()
   assert.equal(activeView(views, { ...base, view: "feed" }), undefined);
 });
 
-test("parseViewState: 表示項目（cardHidden）は知っている項目だけ読み、配列でなければそのビューを捨てる", () => {
+test("parseViewState: 表示項目（cardHidden）は知っている項目だけ読み、配列でなければそのビューを読まない", () => {
   assert.deepEqual(parseViewState({ ...base, cardHidden: ["model", "gone", 3, "cost"] })?.cardHidden, ["model", "cost"]);
   assert.equal(parseViewState({ ...base, cardHidden: "model" }), undefined);
   assert.equal("cardHidden" in (parseViewState(base) ?? {}), false);

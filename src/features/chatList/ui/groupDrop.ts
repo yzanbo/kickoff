@@ -4,14 +4,13 @@ import type { ChatGroup } from "@shared/groups/types";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import type { BeforeChange } from "@/features/chat/ui";
-import { groupSortKeys, moveGroup, saveGroupOrder, UNGROUPED_SORT_ID } from "@/features/groups/ui";
+import { groupSortKeys, moveGroup, runWithAlert, saveGroupOrder, UNGROUPED_SORT_ID, type RunGroupAction } from "@/features/groups/ui";
 import { dropChatsToGroup } from "./dropActions";
 import type { GroupDropHandles } from "./dropPlan";
 import type { GroupTargetContext, GroupTargetPlan } from "./dropRuleModel";
 import type { DropTypes, KindsOf } from "./dropTargetModel";
 import { useTargetMarks, useTargetProps, type TargetRun } from "./useDropReceiver";
 import { GROUP_DRAG_TYPE, type DraftRef } from "./drag";
-import { runWithAlert, type RunGroupAction } from "./useGroupActions";
 
 /** グループの落とし先の判断に要る値と計画（画面の種類の表で、グループと No Chat Group の種類がこの形） */
 interface GroupTarget {
@@ -59,7 +58,7 @@ export function useGroupTargets<T extends DropTypes<T>>({
     onStart: ensureAllRows,
     onMove: (from, to, side) => {
       const move = ungroupedAt === null ? null : moveGroup(groupIds, ungroupedAt, from, to, side);
-      if (move) run(() => saveGroupOrder(projectId, move), "チャットのグループを並べ替えられませんでした");
+      if (move) saveGroupOrder(projectId, move, run);
     },
   });
   const targets = useTargetProps<Record<KindsOf<T, GroupTarget>, GroupTarget>>();

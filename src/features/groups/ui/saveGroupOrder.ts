@@ -1,5 +1,6 @@
 import { readSetting, writeSettingAfter } from "@/foundation/ui/storage";
 import { groupsApi } from "./api/groups";
+import { runWithAlert, type RunGroupAction } from "./groupDialogs";
 import type { GroupMove } from "./groupOrder";
 import { storage } from "./storage";
 import { groupsStore } from "./stores/groups";
@@ -26,11 +27,13 @@ async function reorderGroups(projectId: number, ids: number[]): Promise<void> {
 /**
  * グループの並べ替えを保存する（グループの並びは DB、「No Chat Group」の位置は画面に覚える。位置は、並びを保存できてから書く。writeSettingAfter）。
  * 「No Chat Group」の位置が変わらないときも、落としたときの値を渡す（前の並べ替えの答えがあとから位置を変えても、この並べ替えで見えていた位置になるように）。
- * 失敗は投げる（ボードの列はその場に理由を、ほかはお知らせを出すので、呼ぶ側が知らせる）
+ * 失敗は run で知らせる（省けばお知らせのダイアログ。ボードの列は、その場に理由を出す）。投げない
  */
-export function saveGroupOrder(projectId: number, { ids, spot }: GroupMove): Promise<void> {
+export function saveGroupOrder(projectId: number, { ids, spot }: GroupMove, run: RunGroupAction = runWithAlert): void {
   const at = storage.settings.ungroupedAt(projectId);
-  return writeSettingAfter(at, spot ?? readSetting(at), async () => {
-    if (ids) await reorderGroups(projectId, ids);
-  });
+  const save = () =>
+    writeSettingAfter(at, spot ?? readSetting(at), async () => {
+      if (ids) await reorderGroups(projectId, ids);
+    });
+  run(save, "チャットのグループを並べ替えられませんでした");
 }

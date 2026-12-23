@@ -44,7 +44,5 @@ export function useGroupBoard({
     reorder,
     dropProps,
     dropClass,
-    /** グループの並びの中の「No Chat Group」の位置（前にあるグループの数） */
-    ungroupedAt,
   };
 }

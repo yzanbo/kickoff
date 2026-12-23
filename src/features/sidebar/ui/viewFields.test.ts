@@ -32,7 +32,7 @@ const base: SidebarViewState = {
 };
 const view = (id: string, state: Partial<SidebarViewState> = {}): SidebarView => ({ id, name: `v${id}`, state: { ...base, ...state } });
 
-test("parseSidebarViewState: 合う形だけ読み、知らない値があれば捨てる", () => {
+test("parseSidebarViewState: 合う形だけ読み、知らない値があれば読まない（そのビューは画面に出さず、保存には残す）", () => {
   assert.deepEqual(parseSidebarViewState({ ...base, extra: 1 }), base);
   assert.equal(parseSidebarViewState({ ...base, layout: "grid" }), undefined);
   assert.equal(parseSidebarViewState({ ...base, chatCompact: "1" }), undefined);

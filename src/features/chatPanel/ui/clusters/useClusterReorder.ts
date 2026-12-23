@@ -1,6 +1,5 @@
 import type { DragEvent } from "react";
 import { groupsSettings, saveGroupOrder, useGroupsOf } from "@/features/groups/ui";
-import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { readSetting } from "@/foundation/ui/storage";
@@ -32,7 +31,7 @@ export function useClusterReorder(clusters: TabCluster[] | null) {
       if (projectId === undefined) return;
       const groupIds = groupsOf(projectId).map((g) => g.id);
       const move = moveClusterGroup(groupIds, readSetting(groupsSettings.ungroupedAt(projectId)), from, to, side);
-      if (move) void saveGroupOrder(projectId, move).catch(reportFailure("チャットのグループを並べ替えられませんでした"));
+      if (move) saveGroupOrder(projectId, move);
     },
   });
   return {

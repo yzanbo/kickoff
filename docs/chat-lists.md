@@ -15,7 +15,7 @@
 
 | 変えたいこと | 触る所 | 忘れると |
 |---|---|---|
-| グループの見出しの操作を足す | 取り決め `@shared/groups/contract.ts`・コアのルート・`groupsApi`。項目は `useGroupMenu`、動きは `useGroupActions`（`run` を通す） | サイドバー・ボードに直に書くと、検査 `list-shared-actions`。パネルのまとまり `TabClusterHead` は別のメニューなので、教えない |
+| グループの見出しの操作を足す | 取り決め `@shared/groups/contract.ts`・コアのルート・`groupsApi`。動きと失敗の題は `renameGroup`・`deleteGroup` と同じ所（失敗の出し方 `run` を受ける）。項目は `useGroupMenu`、つなぐのは `useGroupActions` と、パネルのまとまり `TabClusterHead` | サイドバー・ボードに直に書くと、検査 `list-shared-actions`。`TabClusterHead` は別のメニューなので、教えない |
 | グループの作り方を変える | `createGroup`。これを通らない所が 2 つ: レーンの `LaneGroupCreate`（失敗をその場に出す）・メニューの `askNewGroup`（作ったグループへ移す） | 教えない |
 | 見出しの右クリックに共通の項目を足す | `BulkSeenItem`・`ProjectBulkSeenItem` を置いている所すべて（サイドバーのプロジェクトとまとまり、ボードの列・No Chat Group の列・レーン） | 教えない |
 | まとめ方を足す（サイドバー・タブの列） | `chatListSettings` の `sections`・`CHAT_GROUPING_LABELS`・`GROUPING_META`・`chatListOptions`・`tabGrouping`。新しい分け方なら `BucketBy`・`levelHead`・`draftHead`。ここから後ろは要るものだけ: タブの列 `useTabClusters`・`groupedTabField`、チャットがなくても出す `seedHeads`・`KEEP_GROUPS`、見出しから始める `newChatPlaceOf`、色 `isHuedGrouping`、タブを落として移す `ChatTabStrip`・`clusterTabDrop` | `draftHead` までは型の検査。`useTabClusters` から後ろは教えない |

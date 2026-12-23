@@ -41,7 +41,7 @@ export function chatItemProps(chat: Chat, { open, rename, menu, pick, selected, 
       // 読み上げの名前も、カードに見える名前と同じくタスクの番号と状態を添える
       "aria-label": `チャット「${chatLabelText(chat, "ui")}」を開く${as.dragHint ? `（${as.dragHint}）` : ""}`,
     }),
-    // 画面の並び（Shift ＋クリックの範囲）を読む印
+    // 確かめ用のスクリプト（scripts/e2e・scripts/perf）が、行とカードを数え、並びを読む印（画面の部品は DOM でなくモデルの並びを読む）
     "data-chat-id": chat.id,
     // 乗せて少し待ったら先読みする（chat の hoverPrefetch）
     "data-prefetch-chat": chat.id,

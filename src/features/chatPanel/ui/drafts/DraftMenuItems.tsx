@@ -91,13 +91,12 @@ export function DraftMenuItems({
 }
 
 /** 下書きの名前をその場で変える入力欄（サイドバーの行・ボードのカード。チャットの ChatTitleInput と同じ形。決めたら onDone） */
-export function DraftTitleInput({ draft, className, onDone }: { draft: PlacedDraft; className?: string; onDone: () => void }) {
+export function DraftTitleInput({ draft, onDone }: { draft: PlacedDraft; onDone: () => void }) {
   return (
     <InlineName
       initial={draft.title ?? ""}
       placeholder={NEW_CHAT_TITLE}
       maxLength={CHAT_TITLE_MAX}
-      className={className}
       onSubmit={(title) => {
         onDone();
         setDraftTitle(draft, title);

@@ -39,7 +39,6 @@ export function tabClusterOf(tab: PanelTab, resolve: ClusterResolver): BucketHea
   return OTHER_CLUSTER;
 }
 
-/** タブのまとまり（見出しは bucketChats と同じ形・同じキー。サイドバーの見出し・ボードのレーンと同じまとまり） */
 /**
  * まとまりのチップの名前を省略するときの 1 文字（「まとまりの名前を省略」。グループはグループ名・本体は「本」・ワークツリーはブランチ名・タスクはタスクの名前（番号でなく）の頭。
  * いくつかのプロジェクトが並ぶときにチップの名前の前に添えるプロジェクト名は使わない）。サロゲートペア（絵文字など）は切らない
@@ -49,6 +48,7 @@ export function clusterInitial(head: BucketHead): string {
   return Array.from(name.trim())[0] ?? "";
 }
 
+/** タブのまとまり（見出しは bucketChats と同じ形・同じキー。サイドバーの見出し・ボードのレーンと同じまとまり） */
 export interface TabCluster extends BucketHead {
   /** まとまりの中のタブのキー（ペインの並びのまま） */
   tabs: string[];

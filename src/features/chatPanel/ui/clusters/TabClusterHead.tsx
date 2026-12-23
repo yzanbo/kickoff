@@ -2,8 +2,7 @@ import "./TabClusterHead.css";
 import type { ReactNode } from "react";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import type { Chat } from "@shared/chat/types";
-import { reportFailure } from "@/foundation/ui/kit/ask";
-import { askNewGroupName, confirmDeleteGroup, createGroup, groupsApi } from "@/features/groups/ui";
+import { askNewGroupName, createGroup, deleteGroup } from "@/features/groups/ui";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -99,10 +98,6 @@ export function TabClusterHead({
   };
   // 自分で作ったグループのチップ（グループ別のとき）
   const group = cluster.group;
-  const deleteGroup = async () => {
-    if (!group) return;
-    if (await confirmDeleteGroup({ name: group.name })) await groupsApi.deleteGroup(group.id).catch(reportFailure("チャットのグループを削除できませんでした"));
-  };
   const counts = chats ? cornerCounts(chats, pending) : undefined;
   const countTitle = chats ? `チャット ${count} 件（サイドバーの見出しと同じ数）` : `タブ ${count} 個`;
   const summary = counts ? cornerCountsSummary(counts) : "";
@@ -180,7 +175,7 @@ export function TabClusterHead({
           {group && (
             <>
               <div className="menu-separator" role="separator" />
-              <MenuItem danger onSelect={() => void deleteGroup()} title={`グループを消します（中のチャットは消えず、「${NO_GROUP_LABEL}」に戻ります）`}>
+              <MenuItem danger onSelect={() => void deleteGroup(group)} title={`グループを消します（中のチャットは消えず、「${NO_GROUP_LABEL}」に戻ります）`}>
                 「{group.name}」を削除…
               </MenuItem>
             </>
