@@ -100,7 +100,7 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
   // 履歴: 新しい順。ブランチの印。コミットの詳細と、そのコミットでのファイルの差分
   const log = (await call("GET", `/api/projects/${project.id}/git/log`)).body;
   assert.deepEqual(log.commits.map((c: { subject: string }) => c.subject), ["b を直す", "init"]);
-  assert.ok(log.commits[0].refs.includes("HEAD -> main"));
+  assert.ok(log.commits[0].refs.includes("HEAD -> refs/heads/main"));
   assert.deepEqual(log.commits[1].parents, []);
   assert.equal(log.more, false);
   assert.equal((await gitLog(repo, 0, 1)).more, true); // API は 200 ずつ（取り決めに数の指定はない）

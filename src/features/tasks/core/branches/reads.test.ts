@@ -25,6 +25,9 @@ test("readBranch: 先・追いかけ先・リポジトリを読む。ない・Gi
   assert.deepEqual(await readBranch(dir, "feat"), { name: "feat", tip, tracking: { remote: "fork", branch: "develop" }, repo });
   git("config", "branch.feat.merge", "refs/heads/feat");
   assert.equal((await readBranch(dir, "feat")).repo, "github.com/other/app");
+  // ほかの人の fork の URL を追いかけている（gh pr checkout）: URL は記録せず、origin のものともみなさない
+  git("config", "branch.feat.remote", "https://x-token:secret@github.com/you/app.git");
+  assert.deepEqual(await readBranch(dir, "feat"), { name: "feat", tip, tracking: null, repo: null });
   const nameOnly = (name: string) => ({ name, tip: null, tracking: null, repo: null });
   assert.deepEqual(await readBranch(dir, "gone"), nameOnly("gone"));
   // 「deep」はないが「deep/x」はあるとき、別のブランチを読まない

@@ -1,6 +1,7 @@
 // API のテスト: 録音のノートを Kickoff の中で動かす・名前を変える・ゴミ箱に入れるとき（組の音声を一緒にし、本文のリンクと表を付け替える）と、
 // 録音中のプロジェクトの削除・ノートのフォルダの変更の断り（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -57,19 +58,56 @@ test("組の音声も一緒に動かす: 名前を変えれば音声の名前と
   assert.deepEqual(await filesOf(s), ["会議2/別 音声.m4a", "会議2/定例 音声.m4a", "会議2/定例.md"]);
 });
 
-test("録音中・話者を付けている間は、そのプロジェクトの削除・ノートのフォルダの変更・ノートの親フォルダの設定の変更を断る。済めばできる", async () => {
+test("録音ごとのフォルダ: 作ったあとはふつうのフォルダ。ノートの名前を変えると音声だけが付いてきて、フォルダとまとめはそのまま。フォルダの名前を変えても録音を見失わず、同じフォルダに続きを録れる", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const at = await doneRecording(s);
+  const params = { projectId: s.project.id };
+  const folder = path.posix.dirname(at.recording.note_path);
+  const summary = at.recording.note_path.replace(/\.md$/, "-まとめ.md");
+  assert.equal((await s.api("POST /api/projects/:projectId/notes", { params, body: { path: summary, content: "まとめ" } })).status, 201);
+  let moved = false;
+  await until(async () => (moved ||= (await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: at.recording.note_path, to: `${folder}/定例.md` } })).status === 200));
+  assert.deepEqual(await filesOf(s), [summary, `${folder}/定例.m4a`, `${folder}/定例.md`].sort());
+  assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: folder, to: "録音/定例会議" } })).status, 200);
+  assert.equal((await ofNote(s, "録音/定例会議/定例.md"))?.id, at.recording.id);
+  const next = await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params: { recordingId: at.recording.id } });
+  assert.equal(next.status, 201, JSON.stringify(next.body));
+  assert.equal(next.body.note_path, "録音/定例会議/定例.md");
+  assert.deepEqual(next.body.audio_files.map((f) => f.name), ["定例-続き2.m4a"]);
+});
+
+test("フォルダに分ける前の録音（録音の直下のノートと音声）: 続きを録る・名前を変えるが、同じ場所でそのまま使える", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  const at = await doneRecording(s);
+  const params = { projectId: s.project.id };
+  const old = `録音/${path.posix.basename(at.recording.note_path)}`;
+  let moved = false;
+  await until(async () => (moved ||= (await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: at.recording.note_path, to: old } })).status === 200));
+  assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: old, to: "録音/定例.md" } })).status, 200);
+  assert.deepEqual(await filesOf(s), ["録音/定例.m4a", "録音/定例.md"]);
+  const next = await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params: { recordingId: at.recording.id } });
+  assert.equal(next.status, 201, JSON.stringify(next.body));
+  assert.equal(next.body.note_path, "録音/定例.md");
+});
+
+test("録音中・話者を付けている間は、そのプロジェクトの削除・アーカイブ・ノートのフォルダの変更・ノートの親フォルダの設定の変更を断る。済めばできる", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const at = await startRecording(s);
   const params = { projectId: s.project.id };
   const deleted = await s.api("DELETE /api/projects/:projectId", { params, query: {} });
   assert.equal(deleted.status, 409);
-  assert.match(JSON.stringify(deleted.body), /会議の録音中か、話者を付けている・文字を起こしている途中のノートがあるので、プロジェクトを削除できません/);
+  assert.match(JSON.stringify(deleted.body), /会議の録音中か、話者の分析・文字起こしの途中のノートがあるので、プロジェクトを削除できません/);
   const folder = tempDir();
   assert.equal((await s.api("PATCH /api/projects/:projectId", { params, body: { note_dir: folder } })).status, 409);
   assert.equal((await s.call("PUT", "/api/settings", { notes_dir: folder })).status, 409);
-  // ほかの項目は変えられる
+  const archived = await s.api("PATCH /api/projects/:projectId", { params, body: { archived: true } });
+  assert.equal(archived.status, 409);
+  assert.match(JSON.stringify(archived.body), /途中のノートがあるので、プロジェクトをアーカイブできません。済んでから行ってください/);
+  // ほかの項目は変えられる・アーカイブから戻すのは断らない
+  assert.equal((await s.api("PATCH /api/projects/:projectId", { params, body: { archived: false } })).status, 200);
   assert.equal((await s.api("PATCH /api/projects/:projectId", { params, body: { pinned: true } })).status, 200);
   await stopWith(s, { ...at, recordingId: at.recording.id }, null);
   assert.equal((await s.api("PATCH /api/projects/:projectId", { params, body: { note_dir: folder } })).status, 200);
+  assert.equal((await s.api("PATCH /api/projects/:projectId", { params, body: { archived: true } })).status, 200);
   assert.equal((await s.api("DELETE /api/projects/:projectId", { params, query: {} })).status, 200);
 });

@@ -43,7 +43,7 @@ export interface AiWorkplaceTools {
 export interface AiWorkplaceDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "settings">;
   /** 移す予約と、片付けの予約（このチャットの片付けを予約しているか・片付けるフォルダ） */
-  reservations: { reserve(chatId: number, plan: WorkplaceMovePlan): void; cancel(chatId: number): boolean; finishing(chatId: number): boolean; reservedFolders(): Set<string> };
+  reservations: { reserve(chatId: number, plan: WorkplaceMovePlan): boolean; cancel(chatId: number): boolean; finishing(chatId: number): boolean; reservedFolders(): Set<string> };
   isBusy: (chatId: number) => boolean;
   terminals: WorkplaceUserMoveDeps["terminals"];
 }
@@ -81,8 +81,7 @@ async function reserveProjectMove(deps: AiWorkplaceDeps, chat: Chat, input: AiWo
       description: `共通のチャットの AI が、この作業が終わったら、このチャット（と子チャット）を${label}へ移そうとしています。移った先ではそのプロジェクトの本体で動きます。`,
     });
   }
-  const replaced = deps.reservations.cancel(chat.id);
-  deps.reservations.reserve(chat.id, { body: { worktree_path: null }, projectId: target.id, label, continuation });
+  const replaced = deps.reservations.reserve(chat.id, { body: { worktree_path: null }, projectId: target.id, label, continuation });
   return [
     `${replaced ? "前の予約を置き換えて、" : ""}予約しました。この作業が最後まで終わったら、Kickoff がこのチャット（子チャットも）を${label}へ移し${continuation ? "、続きの指示を送ります" : "ます（続きの指示はないので、移すだけです）"}。止めた・失敗したときは移しません。`,
     `移った先の作業フォルダは${isCommonProject(target) ? COMMON_WORKDIR_LABEL : "そのプロジェクトの本体"}です。作業したファイルは元のフォルダに残り、グループ・ワークツリーは外れます。`,
@@ -147,8 +146,7 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
         plan = { body: { worktree_path: worktreePath }, label, continuation };
       }
 
-      const replaced = deps.reservations.cancel(chatId);
-      deps.reservations.reserve(chatId, plan);
+      const replaced = deps.reservations.reserve(chatId, plan);
       const running = runningTerminals(deps, dir, project.id);
       const target = plan.body.new_worktree_branch ? undefined : plan.body.worktree_path;
       const busy = busyChatsIn(store, deps.isBusy, project.id, chatId, target);

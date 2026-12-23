@@ -44,6 +44,8 @@ export const meetingRecordingContract = {
   "POST /api/meeting-recordings/:recordingId/continuation": route<never, MeetingRecordingSummary>({ status: 201 }),
   /** 起こせなかった区切りを起こし直す（その区切りの行だけを置き換える。音声をまとめ終えていなければ 409。済んだことは SSE の meeting_recording で届く） */
   "POST /api/meeting-recordings/:recordingId/retranscribe": route<never, MeetingRecordingSummary>({ status: 202 }),
+  /** 済んだことの知らせ（上の行）を見終えた（そのノートの録音すべて。続きを録ったノートで、別の録音の知らせがあとから出ないように） */
+  "POST /api/meeting-recordings/:recordingId/seen": empty(),
   /**
    * 閉じている間の書きかけ（元の指紋 fingerprint）に当て直す後からの書き込み: その指紋より後の操作と、当てたあとのファイルの指紋 to
    * （録音のノートでない・指紋のつながりが分からなければ ops は null）。画面はノートを開いて書きかけを戻したときに読む

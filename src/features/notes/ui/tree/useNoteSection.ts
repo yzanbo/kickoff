@@ -25,6 +25,7 @@ import type { NoteMoveTarget } from "./NoteListMenu";
 import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
 import { hiddenRowCount, hiddenRowForcedOpen } from "./noteHiddenRowModel";
 import type { NoteRenaming } from "./NoteTree";
+import { useNoteRowMarks } from "@/features/notes/ui/noteAddons";
 import { useNoteTasks } from "@/features/notes/ui/noteTasks";
 
 /** 欄の開閉の覚え方（hooks/useFold の場所とキー。defaultOpen: 覚えていないときに開いているか） */
@@ -112,6 +113,8 @@ export function useNoteSection(props: NoteSectionProps) {
   const dirs = openableFolders(tree);
   // 行の右のタスクの状態のバッジ（AI に見せないノートの欄には出さない）
   const { badgeOf } = useNoteTasks(projectId, area, entries);
+  // 会議の録音中などの印（登録先が欄ごとに答える）
+  const marks = useNoteRowMarks({ projectId, area });
   const found = searching ? filterNotes(entries ?? [], query) : null;
   // 行の件数のバッジ（探している間は当てはまる数）
   const count = asRow ? hiddenRowCount(entries, query) : null;
@@ -242,5 +245,5 @@ export function useNoteSection(props: NoteSectionProps) {
   useEffect(() => {
     if (props.newNoteRequest) takeNewNoteRequest();
   }, [props.newNoteRequest]);
-  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
+  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, marks, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }

@@ -6,7 +6,7 @@ import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
 import { notesApi } from "@/features/notes/ui/api";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { appendDraft, appendToDraft, Composer, focusDraft, useSendKeyHints, type ComposerDraft } from "@/features/composer/ui";
+import { appendDraft, appendToDraft, Composer, focusDraft, noteWaitTexts, useSendKeyHints, type ComposerDraft } from "@/features/composer/ui";
 import { forgetNoteChatStartDraft, noteChatStartDraft } from "./noteChatStartDraft";
 import { ChatProviderContext, useChatOptions } from "@/features/ai/ui";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -36,6 +36,7 @@ export function NoteChat({
   path,
   visible,
   beforeSend,
+  sendWait,
   handleRef,
   place,
   onPlaceChange,
@@ -49,6 +50,8 @@ export function NoteChat({
   visible: boolean;
   /** 送る前にすること（書きかけのノートを保存する。保存できなければ SendCancelled を投げて送らない） */
   beforeSend: () => Promise<void>;
+  /** 送る指示を待たせる間の「〇〇が終わったら」までの文（待たせなければ null。チャットがあれば、チャットの様子から同じ文を読む） */
+  sendWait: string | null;
   handleRef: MutableRefObject<NoteChatHandle | null>;
   place: NoteChatPlace;
   onPlaceChange: (place: NoteChatPlace) => void;
@@ -102,6 +105,7 @@ export function NoteChat({
             projectId={projectId}
             textual={isTextNoteKind(noteFileKindOf(path))}
             draft={startDraft}
+            sendWait={sendWait}
             draftRestrictions={draftRestrictions}
             onStart={async (text, attachments, options) => {
               await beforeSend();
@@ -159,12 +163,14 @@ function NoteChatStart({
   projectId,
   textual,
   draft,
+  sendWait,
   draftRestrictions,
   onStart,
 }: {
   projectId: number;
   textual: boolean;
   draft: ComposerDraft;
+  sendWait: string | null;
   draftRestrictions: DraftRestrictionsState;
   onStart: (text: string, attachments: Attachment[], options: ChatOptions) => Promise<void>;
 }) {
@@ -176,6 +182,7 @@ function NoteChatStart({
   const [wide] = useWideText();
   // 案内に添える送るキー・改行のキーは、チャット欄と同じ（キーのないものは省く）
   const hints = useSendKeyHints("送る");
+  const wait = sendWait === null ? null : noteWaitTexts(sendWait);
   const ask = textual
     ? "ノートについて話す（例: 機能案を一緒に考えて / 優先度順に並べて反映して）"
     : "ファイルについて話す（例: 要約して / 大事な点を新しいノートにまとめて）";
@@ -216,8 +223,8 @@ function NoteChatStart({
             restrictionControl={<ChatRestrictionsControl {...restrictionPopover.controlProps} />}
             barFitKey={draftRestrictions.barFitKey}
             draft={draft}
-            placeholder={hints ? `${ask}。${hints}` : ask}
-            send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: trust.blocked ? undefined : (text) => onStart(text, [], options.options), blocked: trust.blocked }}
+            placeholder={wait?.placeholder ?? (hints ? `${ask}。${hints}` : ask)}
+            send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: trust.blocked ? undefined : (text) => onStart(text, [], options.options), blocked: trust.blocked, label: wait?.sendLabel }}
           />
         </ChatProviderContext.Provider>
       </div>

@@ -39,7 +39,7 @@ export interface ProjectsApi {
   addOccupiedCheck(check: ProjectHooks["occupiedBy"]): void;
   /** 触れないチャットがあるか（作業中・作業場所の片付け中。登録された確かめが初めに返した理由） */
   occupiedBy(projectId: number): Occupied | null;
-  /** ノートのフォルダごと変わる・消える操作（ゴミ箱に入れる・ノートのフォルダを変える）を断る理由を足す（meetingRecording が登録。理由の文を返すと 409） */
+  /** ノートのフォルダごと変わる・消える・しまう操作（ゴミ箱に入れる・ノートのフォルダを変える・アーカイブする）を断る理由を足す（meetingRecording が登録。理由の文を返すと 409） */
   addFolderLock(check: ProjectHooks["folderLock"]): void;
   /** 見えないプロジェクトのフォルダ（本体とノートのフォルダ）を変える（持ち主の機能だけ。作業中なら 409。チャットはフォルダを変えたときと同じく移す） */
   changeOwnedFolder(project: Project, folders: { repo_path: string; note_dir: string | null }): Promise<Project>;

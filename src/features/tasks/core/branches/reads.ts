@@ -5,7 +5,7 @@ import type { BranchDrift } from "@shared/tasks/closing";
 import { remoteTargetOf } from "@shared/worktrees/remoteBranch";
 import { isDirectory } from "@/foundation/core/system/paths";
 import { git } from "@/foundation/core/workplace/git";
-import { branchHeadOf, currentBranch, gitCommonDir, isAncestor, readRemotes } from "@/foundation/core/workplace/reads";
+import { branchHeadOf, currentBranch, gitCommonDir, isAncestor, namedTracking, readRemotes } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { driftOf, type BranchReading } from "./recordModel";
 
@@ -23,7 +23,8 @@ export async function readBranch(repo: string, name: string): Promise<BranchRead
     if (!head) return nameOnly;
     const { target } = remoteTargetOf(name, head.tracking, remotes.map((r) => r.name));
     const url = remotes.find((r) => r.name === target?.remote)?.url;
-    return { name, tip: head.tip, tracking: head.tracking && { remote: head.tracking.remote, branch: head.tracking.branch }, repo: url === undefined ? null : gitHubRepoKey(url) };
+    const tracking = namedTracking(head.tracking);
+    return { name, tip: head.tip, tracking: tracking && { remote: tracking.remote, branch: tracking.branch }, repo: url === undefined ? null : gitHubRepoKey(url) };
   } catch {
     return nameOnly;
   }

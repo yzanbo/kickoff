@@ -1,6 +1,7 @@
 // GitHub 側のブランチを消してよいかの決まり: 表の全部の行と、事実の組み合わせの総当たり（消せるのは、全部を聞けて、マージされたときのままのときだけ）
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { OUTSIDE } from "@shared/foundation/tracking";
 import { remoteTargetOf, remoteVerdict, verdictNotes, type Asked, type RemoteBranchFacts } from "./remoteBranch";
 
 const ok = <T,>(value: T): Asked<T> => ({ ok: true, value });
@@ -71,6 +72,8 @@ test("remoteTargetOf: 相手はいつも手元と同じ名前。リモートは�
   assert.deepEqual(remoteTargetOf("feat", null, ["github"]), { target: { remote: "github", branch: "feat" }, crossed: null });
   assert.deepEqual(remoteTargetOf("feat", null, ["fork", "github"]), { target: null, crossed: null });
   assert.deepEqual(remoteTargetOf("feat", null, []), { target: null, crossed: null });
+  // ほかの人の PR を取り出したブランチは、origin に同じ名前のブランチがあっても相手がない
+  assert.deepEqual(remoteTargetOf("feat", OUTSIDE, ["origin"]), { target: null, crossed: null });
 });
 
 test("verdictNotes: 名前の違う追いかけ先は消さないと添える。同じ名前のブランチがなければ、追いかけ先のことだけを書く", () => {

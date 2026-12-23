@@ -20,8 +20,8 @@ test("PR の本文に Closes を足す: 終わりに 1 行ずつ・番号の順�
   assert.equal(withClosingRefs("本文", []), null);
 });
 
-test("マージ済みの PR: 手元のブランチのプッシュ先の持ち主のものだけを、いちばん新しい 1 つ。持ち主を決められなければ、ほかの人の同じ名前の PR を取り込み済みとみなさない", async () => {
-  const row = (number: number, login: string) => ({ number, url: `u${number}`, headRefOid: `sha${number}`, headRefName: "feat", headRepositoryOwner: { login } });
+test("マージ済みの PR: 手元のブランチのプッシュ先からのものだけを、いちばん新しい 1 つ。プッシュ先を決められなければ、ほかの人の同じ名前の PR を取り込み済みとみなさない", async () => {
+  const row = (number: number, login: string) => ({ number, url: `u${number}`, headRefOid: `sha${number}`, headRefName: "feat", headRepositoryOwner: { login }, isCrossRepository: login !== "org" });
   fakeGh([['"pr list "*', JSON.stringify([row(1, "me"), row(2, "Me"), row(3, "org")])]]);
   const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
   git("remote", "add", "origin", "https://github.com/org/r.git");
@@ -34,5 +34,9 @@ test("マージ済みの PR: 手元のブランチのプッシュ先の持ち主
   git("config", "branch.feat.merge", "refs/heads/feat");
   assert.equal(await ask(), 2);
   git("config", "remote.fork.pushurl", "/Volumes/disk/r.git");
+  assert.equal(await ask(), null);
+  // 連携先を読めない（SSH の別名だけ）ときは、gh の選ぶリポジトリの PR を、取り込み済みの証拠にしない
+  git("remote", "remove", "fork");
+  git("remote", "set-url", "origin", "gh-work:org/r.git");
   assert.equal(await ask(), null);
 });

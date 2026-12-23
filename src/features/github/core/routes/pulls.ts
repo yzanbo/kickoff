@@ -53,8 +53,8 @@ export function prRoutes({ store, git, projectParam }: { store: Pick<ChatStoreDe
           branch = status.branch;
         }
         // 送ったあとに決める（はじめてのプッシュで、追いかけ先が決まる）
-        const target = await resolveBranchTarget(dir, project.github_remote, branch);
-        return createPullRequest(dir, branch, target, closingIssues(store, project, dir, target));
+        const to = await resolveBranchTarget(dir, project.github_remote, branch);
+        return createPullRequest(dir, branch, to, closingIssues(store, project, dir, to.target));
       },
     },
   });

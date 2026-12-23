@@ -13,7 +13,7 @@ export function initialRunState(saved: Outbox | null = null, chain: WorkChain | 
     phase: { kind: "idle" },
     outbox: saved ? restoreOutbox(saved) : EMPTY_OUTBOX,
     editing: { now: [], later: [] },
-    gates: { recovery: null, restart: null, trust: false, workplace: false },
+    gates: { recovery: null, restart: null, trust: false, workplace: false, note: false },
     chain,
   };
 }

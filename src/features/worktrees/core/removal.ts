@@ -60,8 +60,8 @@ export interface WorktreeRemoval {
   /** 消すと失うもの（ワークツリーのないブランチも。also = 一緒に消すもの） */
   lossOf(project: Project, target: LossTarget, also: AlsoDeleting): Promise<WorktreeLoss>;
   extrasOf(worktree: GitWorktree): RemovalExtras;
-  /** 消す（消せなければ投げる。failedMoves = 本体へ戻したが会話を引き継げなかったチャット・warning = 消えたあとにできなかったこと） */
-  remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[]; warning: string | null }>;
+  /** 消す（消せなければ投げる。failedMoves = 本体へ戻したが会話を引き継げなかったチャット・branchDeleted = 手元のブランチも消えた・remoteStarted = GitHub 側を消し始めた・warning = 消えたあとにできなかったこと） */
+  remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[]; branchDeleted: boolean; remoteStarted: boolean; warning: string | null }>;
   /** ワークツリーのないブランチを、控えに入れて消す（取り出している作業場所がある・先が seenTip から動いていれば投げる。warning は remove と同じ） */
   removeBranch(project: Project, branch: string, opts: { seenTip: string | null; windowId: string | null }): Promise<{ warning: string | null }>;
   /** 手元のブランチに当たる GitHub 側の相手（なければ null）と、名前の違う追いかけ先 */
@@ -99,8 +99,8 @@ export function createWorktreeRemoval(d: {
       terminals: d.terminals()?.in(worktree.root, null) ?? [],
     }),
     remove: async (project, worktree, opts) => {
-      const { failedMoves, warning } = await d.remover.remove(project, worktree.path, { ...opts, pullMain: false, byChatId: null });
-      return { failedMoves, warning };
+      const { failedMoves, outcome, warning } = await d.remover.remove(project, worktree.path, { ...opts, pullMain: false, byChatId: null });
+      return { failedMoves, branchDeleted: opts.deleteBranch && outcome.branch !== null && !outcome.branchKept, remoteStarted: outcome.remote !== null, warning };
     },
     removeBranch: async (project, branch, { seenTip, windowId }) => {
       const gone = await removeBranch(d.branches, project, branch, seenTip, null).then(() => null, (e: unknown) => {

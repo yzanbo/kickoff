@@ -1,86 +1,61 @@
-// 録音のノートの見出しの下の行（notes の登録先 noteAddons の Banner）: 録音の様子（経過・保存中・話者を付けている・済んだ）と、
-// 止める・話者の名前・話者を分け直す・AI でまとめる。録音のノートでなければ何も描かない
+// 録音のノートの見出しの下の行（notes の登録先 noteAddons の Banner）: いまの様子の行（BannerMain）と、気づいてほしい状態の黄色の行（BannerAlerts）。
+// 何を出すかは bannerModel、ここは押したときの動きだけ。録音のノートでなければ何も描かない
 import "./RecordingBanner.css";
 import { errorMessage } from "@shared/foundation/errors";
+import { afterStopWork, leadRecording } from "@shared/meetingRecording/noteRecordings";
 import { TICK_SECOND, useNow } from "@/foundation/ui/hooks/useNow";
 import { alert } from "@/foundation/ui/kit/ask";
-import { Notice } from "@/foundation/ui/kit/Notice";
+import { useNoteQueue } from "@/features/chat/ui";
+import { answerContinue, markResultSeen, openPrivacy, recordContinuation, rediarize, retranscribe, stopRecording } from "@/features/meetingRecording/ui/recordingActions";
+import { allRecordings } from "@/features/meetingRecording/ui/statusModel";
+import { useMeetingRecordingStatus, useNoteRecordings } from "@/features/meetingRecording/ui/store";
 import type { NoteBannerProps } from "@/features/notes/ui";
-import { openLicenses } from "../LicensesDialog";
-import { answerContinue, openPrivacy, recordContinuation, rediarize, retranscribe, stopRecording } from "../recordingActions";
-import { useMeetingRecordingStatus, useNoteRecordings } from "../store";
-import { allRecordings } from "../statusModel";
+import { BannerAlerts } from "./BannerAlerts";
+import type { RunBannerAction } from "./BannerButtons";
+import { BannerMain } from "./BannerMain";
 import { bannerOf, SUMMARY_REQUEST } from "./bannerModel";
 import { openSpeakerNames } from "./SpeakerNamesDialog";
 
 export function RecordingBanner({ projectId, area, path, askChat, play }: NoteBannerProps) {
   const recordings = useNoteRecordings(projectId, area, path);
-  const recording = recordings?.recording;
+  const all = recordings ? allRecordings(recordings) : [];
+  const recording = leadRecording([...all].reverse());
   const status = useMeetingRecordingStatus().data;
-  const canRecount = status?.can_recount ?? false;
-  const now = useNow(recording?.state === "recording" ? TICK_SECOND : null);
-  if (!recordings || !recording) return null;
-  const banner = bannerOf(recording, now, area === "ai_hidden", status?.current ?? null);
-  // 人数は任せて分け直す（人数を入れて分け直すのは話者の名前の欄）
-  const rediarizeAll = () => rediarize(recording.id, { mic: null, app: null }).catch((e: unknown) => alert("話者を分け直せませんでした", errorMessage(e)));
-  const summarize = banner.summarize;
+  const working = recording !== null && afterStopWork(recording) !== null;
+  const queue = useNoteQueue(projectId, path, working && askChat !== null);
+  const now = useNow(recording?.state === "recording" || recording?.diarizing_since ? TICK_SECOND : null);
+  if (!recording) return null;
+  const { main, alerts } = bannerOf(recording, { now, canAsk: askChat !== null, current: status?.current ?? null, queue });
+
+  const run: RunBannerAction = (kind) => {
+    switch (kind) {
+      case "stop":
+        return stopRecording();
+      case "keep":
+        return answerContinue();
+      case "privacy":
+        return openPrivacy("system_audio");
+      case "name":
+        return openSpeakerNames(all, { play, canRecount: status?.can_recount ?? false });
+      case "retranscribe":
+        return retranscribe(recording.id);
+      case "resume":
+        return void recordContinuation(recording.id);
+      case "rediarize":
+        // 人数は任せて分け直す（人数を入れて分け直すのは話者の名前の欄）
+        return void rediarize(recording.id, { mic: null, app: null }).catch((e: unknown) => alert("話者を分け直せませんでした", errorMessage(e)));
+      case "summarize":
+        askChat?.(SUMMARY_REQUEST);
+        // 見終えたことを残せなくても、済んだ知らせがもう一度出るだけなので止めない
+        return void markResultSeen(recording.id).catch(() => {});
+      case "dismiss":
+        return void markResultSeen(recording.id).catch((e: unknown) => alert("知らせを閉じられませんでした", errorMessage(e)));
+    }
+  };
   return (
-    <Notice look="full" className="meeting-recording-banner" data-tone={banner.tone} role="status">
-      <span className="meeting-recording-banner-text">
-        {banner.text}
-        {banner.stopped && <span className="muted">（{banner.stopped}）</span>}
-        {banner.question && <span className="meeting-recording-banner-alert">{banner.question}</span>}
-        {banner.notices.map((n) => (
-          <span key={n.id} className="meeting-recording-banner-alert">
-            {n.text}
-            {n.privacy && (
-              <button type="button" className="link-button" onClick={() => openPrivacy("system_audio")}>
-                Mac の音の許可を開く
-              </button>
-            )}
-          </span>
-        ))}
-      </span>
-      {banner.licenses && (
-        <button type="button" className="link-button" onClick={openLicenses}>
-          ライセンス
-        </button>
-      )}
-      {banner.question && (
-        <button type="button" className="btn" data-size="sm" onClick={answerContinue}>
-          会議の録音を続ける
-        </button>
-      )}
-      {banner.canStop && (
-        <button type="button" className="btn" data-size="sm" onClick={stopRecording}>
-          会議の録音を止める
-        </button>
-      )}
-      {banner.canName && (
-        <button type="button" className="btn" data-size="sm" onClick={() => openSpeakerNames(allRecordings(recordings), { play, canRecount })}>
-          話者の名前
-        </button>
-      )}
-      {banner.retry > 0 && (
-        <button type="button" className="btn" data-size="sm" onClick={() => retranscribe(recording.id)}>
-          起こし直す（{banner.retry} か所）
-        </button>
-      )}
-      {banner.canContinue && (
-        <button type="button" className="btn" data-size="sm" onClick={() => void recordContinuation(recording.id)}>
-          続きを録る
-        </button>
-      )}
-      {banner.canRediarize && (
-        <button type="button" className="btn" data-size="sm" onClick={() => void rediarizeAll()}>
-          話者を分け直す
-        </button>
-      )}
-      {summarize !== "hidden" && askChat && (
-        <button type="button" className="btn" data-size="sm" disabled={summarize.blocked !== null} data-tip={summarize.blocked ?? undefined} onClick={() => askChat(SUMMARY_REQUEST)}>
-          AI でまとめる
-        </button>
-      )}
-    </Notice>
+    <>
+      <BannerMain main={main} run={run} />
+      <BannerAlerts alerts={alerts} run={run} />
+    </>
   );
 }

@@ -13,6 +13,7 @@ export function NoteChatPane({
   projectId,
   path,
   beforeSend,
+  sendWait,
   handleRef,
   draftRestrictions,
 }: {
@@ -21,6 +22,7 @@ export function NoteChatPane({
   projectId: number;
   path: string;
   beforeSend: () => Promise<void>;
+  sendWait: string | null;
   handleRef: MutableRefObject<NoteChatHandle | null>;
   draftRestrictions: DraftRestrictionsState;
 }) {
@@ -40,6 +42,7 @@ export function NoteChatPane({
           path={path}
           visible={chatOpen}
           beforeSend={beforeSend}
+          sendWait={sendWait}
           handleRef={handleRef}
           place={place}
           onPlaceChange={layout.setPlace}
@@ -72,6 +75,7 @@ export function NoteQuickSlot({
   projectId,
   path,
   beforeSend,
+  sendWait,
   draftRestrictions,
 }: {
   layout: NoteChatLayout;
@@ -80,6 +84,7 @@ export function NoteQuickSlot({
   projectId: number;
   path: string;
   beforeSend: () => Promise<void>;
+  sendWait: string | null;
   draftRestrictions: DraftRestrictionsState;
 }) {
   const { quickFolded } = layout;
@@ -91,6 +96,7 @@ export function NoteQuickSlot({
             projectId={projectId}
             path={path}
             beforeSend={beforeSend}
+            sendWait={sendWait}
             onOpenChat={() => layout.setChatOpen(true)}
             onHide={() => layout.setQuickHidden(true)}
             chipsRef={layout.setChipsHost}

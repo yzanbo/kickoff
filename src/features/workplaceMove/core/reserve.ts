@@ -27,8 +27,8 @@ export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "termi
   move: ReturnType<typeof createMover>;
 }
 
-/** 予約する（前の予約は置き換える。済んだら・取り消したら作業中の様子からも消える） */
-export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: WorkplaceMovePlan): void {
+/** 予約する（前の予約は置き換える。置き換えたなら true。済んだら・取り消したら作業中の様子からも消える） */
+export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: WorkplaceMovePlan): boolean {
   const task: TurnEndTask = {
     kind: "move_workplace",
     order: 20,
@@ -40,7 +40,7 @@ export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: Wo
     skipped: () => notMovedNotice(plan),
     cancelled: () => cancelledNote(plan),
   };
-  deps.runner.reserveAtTurnEnd(chatId, task);
+  return deps.runner.reserveAtTurnEnd(chatId, task);
 }
 
 /**

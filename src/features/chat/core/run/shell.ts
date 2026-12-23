@@ -57,7 +57,7 @@ export class RunShell {
     readonly deps: ShellDeps,
     readonly hooks: ShellHooks,
   ) {
-    this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, dispatch: (chatId, event) => this.dispatch(chatId, event) });
+    this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, noteWaitOf: (chat) => this.noteWaitOf(chat), dispatch: (chatId, event) => this.dispatch(chatId, event) });
     this.trustAsks = new TrustAsks({ store: deps.store, approvals: deps.approvals });
     this.holds = new WorkplaceHolds({
       working: (chatId) => this.isBusy(chatId) || this.runs.peek(chatId)?.run.gates.recovery?.step.at === "resuming",
@@ -145,11 +145,17 @@ export class RunShell {
     return chat ? this.trustOf(chat).hold : null;
   }
 
+  /** ノートの準備を待つなら「〇〇が終わったら」までの文（ノートのチャットでない・登録がなければ null） */
+  noteWaitOf({ project_id, note_path }: Pick<Chat, "project_id" | "note_path">): string | null {
+    return note_path === null ? null : (this.deps.noteGate?.waitOf({ project_id, note_path }) ?? null);
+  }
+
   /** step に渡す読むだけの入力（時刻と ID・会話があるか・引き継ぎの門・圧縮前指示・信頼の門） */
   private envOf(chatId: number, run: ChatRun): Env {
     const { store } = this.deps;
     // 信頼の門は作業場所の設定ファイルを読むので、始める直前に初めて呼ばれたときだけ読み、同じ出来事の中では覚えた答えを使う
     let hold: TrustHold | null | undefined;
+    let noteWait: string | null | undefined;
     const chat = store.chats.get(chatId);
     const pending = this.deps.providerHandoff?.pending(chatId);
     const switched = pending ? store.events.get(pending.eventId) : undefined;
@@ -167,6 +173,7 @@ export class RunShell {
       chatFailed: (run.endStatus ?? chat?.status) === "failed",
       trustHold: () => (hold === undefined ? (hold = this.trustHoldOf(chatId)) : hold),
       workplaceHeld: () => this.holds.heldChat(chatId),
+      noteWait: () => (noteWait === undefined ? (noteWait = chat ? this.noteWaitOf(chat) : null) : noteWait),
     };
   }
 

@@ -106,6 +106,8 @@ export class PrNoticeCleanup {
           pullMain: notice.pr.state === "MERGED",
           byChatId: null,
           windowId: null,
+          // 知らせを見せたあとで、ワークツリーが別のブランチに替わっていることがある
+          seen: { branch: notice.branch },
         });
         ({ cleanupId, warning } = result);
       } catch (e) {

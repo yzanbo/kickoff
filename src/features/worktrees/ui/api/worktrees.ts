@@ -19,7 +19,7 @@ export const worktreesApi = {
   removeWorktree: (
     projectId: number,
     path: string,
-    { force = false, deleteBranch = false, downVolumes = false, dropDbConnections = false, closeTerminals = true, pullMain = false, windowId = null as string | null } = {},
+    { force = false, deleteBranch = false, downVolumes = false, dropDbConnections = false, closeTerminals = true, pullMain = false, windowId = null as string | null, seenBranch = undefined as string | null | undefined } = {},
   ) =>
     request<WorktreeRemoveResult>("POST", `/api/projects/${projectId}/git/worktrees/remove`, {
       path,
@@ -30,6 +30,7 @@ export const worktreesApi = {
       close_terminals: closeTerminals,
       pull_main: pullMain,
       window_id: windowId,
+      seen_branch: seenBranch,
     }),
   /** 動いている後片付けと、前の終了で打ち切ってできなかった後片付け（コアの routes/cleanups.ts） */
   worktreeCleanups: () => request<WorktreeCleanupStatus>("GET", "/api/worktree-cleanups"),

@@ -19,6 +19,8 @@ export interface InternalSendOptions {
   chain?: WorkChain;
   /** 作業場所の片付け中でも断らずに送信待ちに留め、片付けが終わったら送る（Kickoff が中から送るもの。断ると消える） */
   keepWhenHeld?: boolean;
+  /** 人が送った指示（ノートの準備を待つ間は送信待ちに留める）。外から付け外しできると待つ決まりを外せるので、HTTP の本文では受けない */
+  fromUser?: true;
 }
 
 export function queueWindow(shell: RunShell) {
@@ -41,6 +43,7 @@ export function queueWindow(shell: RunShell) {
       hold: body.hold ?? false,
       ...(internal.queueBehindExisting ? { queueBehindExisting: true } : {}),
       ...(internal.keepWhenHeld ? { keepWhenHeld: true } : {}),
+      ...(internal.fromUser ? { fromUser: true } : {}),
     });
     const reply = done.effects.find((e) => e.do === "reply");
     const result = await shell.answer(chatId, done);
@@ -73,11 +76,10 @@ export function queueWindow(shell: RunShell) {
     /** 送信待ちの様子（チャットの詳細・SSE の chat_live・送信待ちを変える API の応答で同じ形） */
     queueState: (chatId: number) => queueStateOf(shell.runs.get(chatId)),
 
-    /** 待ちの指示をすべて消す（消した数を返す） */
-    clearQueued(chatId: number): number {
-      const count = boxOf(chatId).later.length;
-      shell.run(chatId, { type: "queue", commands: [{ op: "clear" }] });
-      return count;
+    /** 送信待ちのうち、渡した行だけを消す（もうない行は飛ばす） */
+    removeQueued(chatId: number, ids: readonly string[]): void {
+      const left = boxOf(chatId).later.filter((m) => ids.includes(m.id)).map((m) => m.id);
+      if (left.length > 0) shell.run(chatId, { type: "queue", commands: [{ op: "remove", ids: left }] });
     },
 
     /**

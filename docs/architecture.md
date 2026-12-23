@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`・`docs/task-asking.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`、コマンドは `README.md`。
+書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`・`docs/task-asking.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`、プッシュと PR の相手の決まりは `docs/push.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
@@ -199,10 +199,11 @@ scripts/  docs/    道具と文書
 | 実行の決まり | `step`・`RunEvent`・`Effect` | 出来事から状態と命令を決める |
 | 実行の殻 | `ChatRunner`・`ChatRun` | 命令を実行する |
 | 送信待ち / 預かり | `Outbox`・`QueuedMessage`・`chat_outbox` | あとで送る / いまの作業のあと先に送る |
-| 送信待ちの操作 | `QueueCommand`・`applyQueueCommand` | 並べ替え・消す・止めるを 1 つの関数で |
+| 送信待ちの操作 | `QueueCommand`・`applyQueueCommand` | 並べ替え・消す・止める |
+| ノートの準備待ち | `ChatNoteGate`・`note_wait` | 済むまで送らない |
 | 照らし合わせ | `ChatQueueGate`・`registerQueueGate`・`QueuedMessage.gate` | 送る直前に行の印を確かめ、合わなければ外して知らせる |
 | 預かる理由 | `HoldReason`・`holdOf` | 自動で送らない理由（門） |
-| 起動時の再開の確かめ | `RestartResume`・`RestartResumeConfirm`・`resume_pending` | 途中で止まったチャットを続けるか聞く（ダイアログと入力欄の上） |
+| 起動時の再開の確かめ | `RestartResume`・`RestartResumeConfirm`・`resume_pending` | 続けるか聞く |
 | 一続きの作業 | `WorkChain`・`work_chain_id`・`creator_chain_id` | あるターンと、自動の再開・確かめのカード・起動時の確かめで続けたターン。AI が作った子チャットは作った一続きの作業を持つ |
 | 実行に足すもの | `TurnContributor`・`addTurnContributor` | 上の機能が 1 回の実行に足す |
 | 作業の終わりの予約 | `reserveAtTurnEnd`・`TurnEndTask` | 自分を含む操作を終わりに行う |

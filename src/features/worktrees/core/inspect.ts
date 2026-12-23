@@ -1,13 +1,14 @@
 // ワークツリーを消す前の確かめ: 画面の確認の材料（removalInfo。開いている内蔵ターミナルも。失うものの数え方は loss.ts）と、後始末の確かめ（inspectWorktree = コミットしていない変更・取り込み済みか・取り込んでいないコミット）
 import path from "node:path";
+import { errorMessage } from "@shared/foundation/errors";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import { countOrZero } from "@shared/worktrees/loss";
-import { NotFound } from "@/foundation/core/errors";
+import { Invalid, NotFound } from "@/foundation/core/errors";
 import { folderStateOf, shownFolderState } from "@/foundation/core/workplace/folderState";
-import { changedCount, isAncestor, shaOf } from "@/foundation/core/workplace/reads";
+import { branchHeadOf, changedCount, isAncestor } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { countCommits, countOnlyHere, hasRemoteIn, leftoversIn, lossOf } from "./loss";
 import type { FinishFacts } from "./report";
@@ -34,13 +35,20 @@ export async function inspectWorktree(project: Project, worktree: GitWorktree, l
   const folder = await folderStateOf(repo, worktree.root);
   const changes = folder === "present" ? await changedCount(worktree.root).catch(() => null) : 0;
   const branch = worktree.branch;
-  const tip = (branch ? await shaOf(repo, `refs/heads/${branch}`) : worktree.head) || null;
+  const tip = branch === null ? worktree.head || null : await tipOf(repo, branch);
   if (branch === null) {
     const unmerged = tip ? await countOnlyHere(repo, tip, true, { branches: [], remotes: [] }).catch(() => null) : 0;
     return { folder, branch, changes, merged: null, unmerged, tip };
   }
   return { folder, branch, changes, tip, ...(await mergeFactsOf(project, branch, tip, list, mergeChecks)) };
 }
+
+/** ブランチの先（ブランチがまだなければ null）。読めないときに「ない」とみなすと、ブランチを消さずに「消した」と伝え、控えも作らないので断る */
+const tipOf = (repo: string, branch: string): Promise<string | null> =>
+  branchHeadOf(repo, branch).then(
+    (head) => head?.tip ?? null,
+    (e: unknown) => Promise.reject(new Invalid(`ブランチ「${branch}」を読めないので、片付けられません（${errorMessage(e)}）`)),
+  );
 
 /** ブランチが取り込み済みかと、取り込んでいないコミットの数（tip = ブランチの先。ワークツリーのないブランチにも使う） */
 export async function mergeFactsOf(project: Project, branch: string, tip: string | null, list: GitWorktree[], mergeChecks: readonly MergeCheck[]): Promise<Pick<FinishFacts, "merged" | "unmerged">> {

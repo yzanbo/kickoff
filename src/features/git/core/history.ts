@@ -5,7 +5,7 @@ import { diffPathArgs, readBlob, toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { isGitHubHost } from "@shared/foundation/codeHost";
-import { remoteOfRef } from "@shared/foundation/tracking";
+import { shownRemoteOf } from "@shared/foundation/tracking";
 import { gitPrefix, hasRef, listRemotes, readRemotes, readStashes } from "@/foundation/core/workplace/reads";
 import { kindOf, parseAheadBehind } from "@/foundation/core/workplace/status";
 import { Invalid } from "@/foundation/core/errors";
@@ -13,6 +13,9 @@ import { timed } from "@/foundation/core/system/stallWatch";
 
 /** 履歴の区切り（コミットの間は RS、項目の間は NUL） */
 const LOG_FORMAT = "%H%x00%P%x00%an%x00%ae%x00%aI%x00%D%x00%s%x1e";
+
+/** %D を完全な名前で出す（短い名前では、手元の origin/x とリモートの origin/x を見分けられない） */
+const DECORATE = "--decorate=full";
 const HASH_RE = /^[0-9a-f]{4,64}$/i;
 
 /** コミットの番号の形か確かめる（オプション・範囲の指定と取り違えない） */
@@ -58,8 +61,8 @@ export async function gitLog(repo: string, skip = 0, limit = LOG_PAGE_SIZE, file
   // 「--」で参照とパスを分ける（作業場所に HEAD という名前のファイルがあっても、参照として読む）
   // --follow は出したコミットで名前の変更を見つけて追うので、--skip で飛ばすと名前を変えたところより前が抜ける。ファイルの履歴は頭から読んで切る
   const commits = file
-    ? readFollowLog(await git(repo).run(["log", ...LOG_REVISIONS, "--topo-order", "-n", String(skip + limit + 1), "--follow", "--relative", "--name-only", "-z", `--format=%x1e${LOG_FORMAT.replace("%x1e", "")}%x00`, "--", file])).slice(skip)
-    : readLog(await git(repo).run(["log", ...LOG_REVISIONS, "--topo-order", `--skip=${skip}`, "-n", String(limit + 1), `--format=${LOG_FORMAT}`, ...await logScope(repo)]));
+    ? readFollowLog(await git(repo).run(["log", DECORATE, ...LOG_REVISIONS, "--topo-order", "-n", String(skip + limit + 1), "--follow", "--relative", "--name-only", "-z", `--format=%x1e${LOG_FORMAT.replace("%x1e", "")}%x00`, "--", file])).slice(skip)
+    : readLog(await git(repo).run(["log", DECORATE, ...LOG_REVISIONS, "--topo-order", `--skip=${skip}`, "-n", String(limit + 1), `--format=${LOG_FORMAT}`, ...await logScope(repo)]));
   return { commits: commits.slice(0, limit), more: commits.length > limit };
 }
 
@@ -116,7 +119,7 @@ export function parseNameStatus(out: string): GitFileChange[] {
 /** コミットの詳細（マージは 1 つ目の親との差、最初のコミットは空との差）。ファイルはプロジェクトのフォルダの中だけを、そのフォルダから見たパスで（--relative） */
 export async function gitCommitDetail(repo: string, hash: string): Promise<GitCommitDetail> {
   assertCommitHash(hash);
-  const head = await git(repo).run(["show", "-s", `--format=${LOG_FORMAT.replace("%x1e", "")}%x00%cn%x00%cI%x00%B`, hash]);
+  const head = await git(repo).run(["show", "-s", DECORATE, `--format=${LOG_FORMAT.replace("%x1e", "")}%x00%cn%x00%cI%x00%B`, hash]);
   const [hashFull, parents, author, email, date, refs, subject, committer, committedAt, ...body] = head.split("\0");
   const commit = parseCommit([hashFull, parents, author, email, date, refs, subject].join("\0"));
   const parent = commit.parents[0];
@@ -200,7 +203,7 @@ export async function gitRefs(repo: string): Promise<GitRefs> {
   const [out, github, names] = await Promise.all([
     git(repo).run([
       "for-each-ref",
-      "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream:short)%00%(upstream:track)%00%(HEAD)%00%(worktreepath)",
+      "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream)%00%(upstream:track)%00%(HEAD)%00%(worktreepath)",
       "refs/heads",
       "refs/remotes",
       "refs/tags",
@@ -214,19 +217,20 @@ export async function gitRefs(repo: string): Promise<GitRefs> {
     // 注釈つきのタグは、指しているコミットを使う
     const hash = peeled || object;
     if (ref.startsWith("refs/heads/")) {
+      // 短くした名前（upstream:short）は使わない: 手元に「origin/main」という名前のブランチがあると「remotes/origin/main」になり、手元のブランチの追跡とも見分けられない
+      const tracked = upstream.startsWith("refs/remotes/") && track !== "[gone]";
       refs.branches.push({
         name: ref.slice(11),
         hash,
         current: head === "*",
-        upstream: upstream || null,
-        ...parseAheadBehind(track),
+        upstream: tracked ? upstream.slice(13) : null,
+        ...parseAheadBehind(tracked ? track : ""),
         worktree: worktree || null,
       });
     } else if (ref.startsWith("refs/remotes/")) {
       const name = ref.slice(13);
       if (name.endsWith("/HEAD")) continue;
-      // リモートを消したあとに残った記録は一覧に当たらないので、「/」の前をリモートとみなす
-      const remote = remoteOfRef(name, names) ?? name.slice(0, name.indexOf("/"));
+      const remote = shownRemoteOf(name, names);
       let group = refs.remotes.find((r) => r.name === remote);
       if (!group) refs.remotes.push((group = { name: remote, github: github.has(remote), branches: [] }));
       group.branches.push({ name, hash });

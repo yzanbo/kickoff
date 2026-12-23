@@ -56,7 +56,7 @@
 | CODE-032 | 開いた・ウィンドウに戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチのチェックアウト | git | M |
 | CODE-034 | ブランチ・タグを作る（元のブランチは追いかけない） | git | T:routes.push,M |
-| CODE-035 | マージ・リベース | git | T:routes.gitBranches |
+| CODE-035 | マージ・リベース | git | T:routes.gitBranches,routes.gitSameNames |
 | CODE-036 | 追跡・改名・削除 | git | M |
 | CODE-037 | 変更の退避・戻す・適用 | git | M |
 | CODE-038 | コミット・ファイルの右クリック（複数選ぶ・最新のメッセージを直す・リセットで外れたらゴミ箱へ）・強制プッシュ | git | T:routes.gitCommits,routes.gitRewrite,routes.gitReset,commitMenuModel,commitSelectionModel |

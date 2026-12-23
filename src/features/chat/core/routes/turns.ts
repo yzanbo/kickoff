@@ -25,7 +25,7 @@ export function turnRoutes({ store, runner, providers, attachments, providerHand
     "POST /api/chats/:chatId/messages": {
       body: sendBodySchema,
       run: async ({ chatId: chat, body, caller }) => {
-        const { id: _queued, ...sent } = await runner.message(chat.id, body);
+        const { id: _queued, ...sent } = await runner.message(chat.id, body, { fromUser: true });
         userSent(caller, chat.id, body.user_view);
         return body.when ? sent : sent.chat;
       },

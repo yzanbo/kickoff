@@ -103,6 +103,8 @@ export interface Gates {
    * （ほかの理由で前から止まっていた送信待ちを、片付けのあとで勝手に送らない）
    */
   workplace: boolean;
+  /** ノートの準備を待つので、始めようとした作業を留めた。準備が済んだときに見直すのは、これの付いたチャットだけ（理由は workplace と同じ） */
+  note: boolean;
 }
 
 /**
@@ -160,6 +162,8 @@ export interface Env {
   trustHold: () => TrustHold | null;
   /** 作業場所の片付け中の印が付いているか（workplaceHolds.ts）。付いている間は新しい作業を始めず、指示は順番も変えずに留める */
   workplaceHeld: () => boolean;
+  /** ノートの準備を待つなら「〇〇が終わったら」までの文（待たなければ null）。人が送った指示と、送信待ちから出すものだけを留める */
+  noteWait: () => string | null;
 }
 
 /** 送る指示 */
@@ -175,8 +179,8 @@ export interface NewSend {
 
 /** 出来事（利用者・API・プロバイダー・殻から。1 件ずつ step に渡す） */
 export type RunEvent =
-  /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる。queueBehindExisting なら空きチャットでも待ち行列があれば末尾へ積む。keepWhenHeld なら作業場所の片付け中でも断らずに送信待ちに留める = Kickoff が中から送るもの） */
-  | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean; queueBehindExisting?: boolean; keepWhenHeld?: boolean }
+  /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる。queueBehindExisting なら空きチャットでも待ち行列があれば末尾へ積む。keepWhenHeld なら作業場所の片付け中でも断らずに送信待ちに留める = Kickoff が中から送るもの。fromUser = 人が送ったもので、ノートの準備を待つ間は送信待ちに留める） */
+  | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean; queueBehindExisting?: boolean; keepWhenHeld?: boolean; fromUser?: true }
   /** 送信待ちから出して送る準備をしていた行を、止めるよう頼まれたので送らずに先頭へ戻す（線の位置も合わせる）。作業していないに戻る */
   | { type: "queue_restore_head"; item: QueuedMessage }
   /** 列を変える（命令を順に applyQueueCommand。now の行は預かりの書き直し・取り消し。1 つでも断られたら、どれも変えない） */

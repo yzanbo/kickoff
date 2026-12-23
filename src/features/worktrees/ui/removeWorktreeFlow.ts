@@ -18,6 +18,8 @@ const REMOVE_FAILED = "ワークツリーを消せませんでした";
 const REMOVED_WITH_WARNING = "ワークツリーは消えました";
 
 export interface RemoveWorktreeOptions {
+  /** 確認で見せたブランチ（ブランチから外れていたなら null）。替わっていればコアが断る */
+  seenBranch: string | null;
   /** コミットしていない変更がある・あるか分からないときも消す（知らせたうえで消すとき） */
   force: boolean;
   deleteBranch: boolean;
@@ -94,5 +96,5 @@ export async function confirmRemoveWorktree(projectId: number, worktree: Pick<Gi
     if (!ok) return null;
   }
   // コミットしていない変更（あるか分からないときも）は、上で知らせたうえで消すので force で消す
-  return removeWorktreeInBackground(projectId, worktree.path, label, { force: removalNeedsForce(info), deleteBranch, ...read(picked.checked), pullMain: false });
+  return removeWorktreeInBackground(projectId, worktree.path, label, { seenBranch: info.branch, force: removalNeedsForce(info), deleteBranch, ...read(picked.checked), pullMain: false });
 }

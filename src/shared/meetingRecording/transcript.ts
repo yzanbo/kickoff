@@ -3,8 +3,7 @@
 // 行は時刻のリンクの「音声のファイル＋秒」で見分ける（話者の差し込み・行の置き換えが、利用者が直した文の中から同じ行を探すため）
 import { joinPath, parentPath } from "@shared/foundation/path";
 
-/** 録音のノートの見出し（「AI でまとめる」の結果を入れる所と、起こした文の所。起こし直すときは文字起こしの所だけを置き換える） */
-const SUMMARY_HEADING = "## まとめ";
+/** 録音のノートの、起こした文を入れる所の見出し（起こし直すときは、この所だけを置き換える） */
 export const TRANSCRIPT_HEADING = "## 文字起こし";
 
 /** 録音のノートを入れるフォルダ（ノートのフォルダから） */
@@ -79,7 +78,7 @@ export const RESTARTED_PREFIX = "（会議の録音のコマンドが止まっ�
 export const restartedLine = (atClockMs: number, lostMs: number) =>
   `${RESTARTED_PREFIX}。${formatClock(atClockMs)} のあと約 ${Math.max(1, Math.round(lostMs / 1000))} 秒は録れていません）`;
 
-/** 録音のノートの初めの中身（題・まとめ・文字起こしの見出し。文字起こしの見出しの下に後から足していく） */
+/** 録音のノートの初めの中身（題と文字起こしの見出し。見出しの下に後から足していく。まとめは「AI でまとめる」で別のファイルに書く） */
 export function recordingNoteTemplate(title: string): string {
-  return `# ${title}\n\n${SUMMARY_HEADING}\n\n${TRANSCRIPT_HEADING}\n\n`;
+  return `# ${title}\n\n${TRANSCRIPT_HEADING}\n\n`;
 }

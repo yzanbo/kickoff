@@ -5,7 +5,7 @@ import { acceptsDestination, NO_PUBLISH_REMOTE, PUSH_TARGET_REQUIRED, pushTarget
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git, isBehindRemote, literalUrl, type Git } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
-import { branchHeadOf, currentBranch, isAncestor, listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
+import { branchHeadOf, currentBranch, isAncestor, listRemotes, namedTracking, trackingOf } from "@/foundation/core/workplace/reads";
 import { assertRefName, NETWORK_TIMEOUT } from "./actionKit";
 
 /** 送り先の指定（本文） */
@@ -60,7 +60,7 @@ function targetRequired(branch: string, upstream: string | null): Conflict {
 export async function pushTo(repo: string, branch: string, net: Git, destination?: PushDestination): Promise<void> {
   const head = await branchHeadOf(repo, branch);
   if (!head) throw new Invalid(`「${branch}」には、プッシュするコミットがありません（まだコミットしていないか、ブランチがもうありません）`);
-  const { tracking } = head;
+  const tracking = namedTracking(head.tracking);
   const target = pushTargetOf(branch, tracking);
   if (!acceptsDestination(target, destination)) throw targetRequired(branch, target.kind === "crossed" ? target.upstream : null);
   if (!tracking || target.kind === "first" || (target.kind === "crossed" && destination?.to === "same_name")) {

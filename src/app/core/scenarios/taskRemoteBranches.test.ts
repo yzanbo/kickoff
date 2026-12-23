@@ -1,6 +1,8 @@
 // 機能をまたぐ筋書き: タスクの片付けで GitHub 側のブランチも消す（tasks の計画と手順 × worktrees の確かめと後片付け × github の答え）。
 // GitHub の答えは偽物、ブランチが実際に消えるかは一時の手元のリモートで見る
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import type { BranchItem, ClosingItem, ClosingOutcome, ClosingPlan, RemoteCheckResult, WorktreeItem } from "@shared/tasks/closing";
 import type { RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
@@ -128,4 +130,44 @@ test("GitHub 側をもう片付けている途中なら、手元だけを消し�
   await t.settled();
   assert.deepEqual([t.branches(), t.heads()], [["main"], ["develop", "main"]]);
   assert.deepEqual(kinds((await task.plan()).items), ["remote_branch feat/busy"]);
+});
+
+test("ワークツリーは片付いたのに手元のブランチを消せなければ、ブランチを消したとも、GitHub 側を消し始めたとも答えない（GitHub 側は残る）", async () => {
+  const t = setupRemotes();
+  const chat = await t.merged("feat/stuck", 5);
+  const task = await t.task(1, [chat], ["feat/stuck"]);
+  const request = requestOf((await task.remotes())[0]!);
+  fs.rmSync(chat.wt, { recursive: true });
+  const pick = pickOf(local(await task.plan()), request);
+  // ほかの Git がブランチを書き換えている途中のまま
+  fs.writeFileSync(path.join(t.project.repo_path, ".git", "refs", "heads", "feat", "stuck.lock"), "");
+  const result = partial(await task.close([pick]));
+  assert.deepEqual([result.removed.map((r) => [r.kind, r.branch_deleted]), result.remotes_started], [[["worktree", false]], []]);
+  assert.match(result.failures[0]!.reason, /ブランチ「feat\/stuck」を消せませんでした/);
+  await t.settled();
+  assert.deepEqual([t.branches(), t.heads()], [["feat/stuck", "main"], ["develop", "feat/stuck", "main"]]);
+});
+
+test("手元のブランチを消したところでアプリを終えるなら、GitHub 側は消し始めずに残す", async () => {
+  const t = setupRemotes();
+  const chat = await t.merged("feat/quit", 5);
+  const task = await t.task(1, [chat], ["feat/quit"]);
+  await t.leave(chat.id);
+  t.git("worktree", "remove", "--force", chat.wt);
+  const request = requestOf((await task.remotes())[0]!);
+  const pick = pickOf(local(await task.plan()), request);
+  let stopping: Promise<unknown> | null = null;
+  t.tasksApi.provideWorktrees({
+    ...t.worktreeRemoval,
+    removeBranch: async (...args) => {
+      const done = await t.worktreeRemoval.removeBranch(...args);
+      stopping = Promise.all(t.assembled.features.map((f) => f.lingering?.settle()));
+      return done;
+    },
+  });
+  const result = partial(await task.close([pick]));
+  await stopping;
+  assert.deepEqual([result.removed.map((r) => r.name), result.remotes_started], [["feat/quit"], []]);
+  assert.deepEqual(result.failures, [{ kind: "remote_branch", name: "feat/quit", reason: "アプリを終えるので、消さずに残しました" }]);
+  assert.deepEqual([t.branches(), t.heads()], [["main"], ["develop", "feat/quit", "main"]]);
 });

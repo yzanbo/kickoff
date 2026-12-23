@@ -2,22 +2,10 @@
 import type { GitForcePushPreview } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git, isStaleLease } from "@/foundation/core/workplace/git";
-import { isAncestor, trackingOf } from "@/foundation/core/workplace/reads";
-import { trackingName, type Tracking } from "@shared/foundation/tracking";
-import { assertRefName, DONE, readLost, type BranchActionRunner } from "./actionKit";
+import { isAncestor } from "@/foundation/core/workplace/reads";
+import { trackingName } from "@shared/foundation/tracking";
+import { DONE, readLost, requireTracked, trackedRefOf, type BranchActionRunner } from "./actionKit";
 import { assertCommitHash, parentsOf } from "./history";
-
-/**
- * 上書きする追いかけ先と、その手元の記録（refs/remotes/…。フェッチの設定によっては、リモートの名前と違う所に置かれる）。
- * リモートから消えた・手元に記録がないなら、上書きする中身を確かめられないので、追いかけ先がないのと同じ null。
- * 短くした名前（rev-parse --abbrev-ref）は使わない: 手元に「origin/main」という名前のブランチがあると「remotes/origin/main」になる
- */
-async function overwritten(repo: string, branch: string): Promise<{ to: Tracking; ref: string } | null> {
-  const to = await trackingOf(repo, assertRefName(branch));
-  if (!to || to.gone) return null;
-  const ref = (await git(repo).maybe(["rev-parse", "--symbolic-full-name", `${branch}@{upstream}`])).trim();
-  return ref.startsWith("refs/remotes/") ? { to, ref } : null;
-}
 
 /**
  * 強制プッシュの前の見込み。消えるのは、追いかけ先からたどれて、プッシュする先頭からも、ほかのリモートのブランチからもたどれないコミット
@@ -25,7 +13,7 @@ async function overwritten(repo: string, branch: string): Promise<{ to: Tracking
  * amend なら、最新のコミットを書き直したあとの先頭（親は同じ）としてプッシュする見込み
  */
 export async function forcePushPreview(repo: string, branch: string, amend: boolean): Promise<GitForcePushPreview> {
-  const target = await overwritten(repo, branch);
+  const target = await trackedRefOf(repo, branch);
   if (!target) return { upstream: null, upstream_hash: null, pushed: false, lost: 0, lost_commits: [] };
   const [tip, upstreamHash] = await Promise.all([git(repo).text(["rev-parse", `refs/heads/${branch}`]), git(repo).text(["rev-parse", target.ref])]);
   const keep = amend ? await parentsOf(repo, tip) : [tip];
@@ -40,8 +28,7 @@ export async function forcePushPreview(repo: string, branch: string, amend: bool
  */
 export const forcePush: BranchActionRunner<"force_push"> = async (repo, a, net) => {
   assertCommitHash(a.expect);
-  const target = await overwritten(repo, a.branch);
-  if (!target) throw new Invalid(`${a.branch} は追いかけているリモートのブランチがありません`);
+  const target = await requireTracked(repo, a.branch);
   const { remote, branch: to } = target.to;
   try {
     await net.run(["push", "-q", `--force-with-lease=refs/heads/${to}:${a.expect}`, remote, `refs/heads/${a.branch}:refs/heads/${to}`]);

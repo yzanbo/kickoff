@@ -17,16 +17,27 @@ export const normalizeGitHubHost = (host: string) => host.trim().toLowerCase();
 /** GitHub として扱うホストか（hosts の既定は GITHUB_HOSTS。純粋な関数） */
 export const isGitHubHost = (host: string, hosts: readonly string[] = GITHUB_HOSTS) => hosts.some((h) => normalizeGitHubHost(h) === normalizeGitHubHost(host));
 
+/** SSH を 443 番で受けるホスト（ssh://git@ssh.github.com:443/…）は、github.com そのもの */
+const SSH_OVER_HTTPS_HOST = "ssh.github.com";
+
+/** ~/.ssh/config で付けた別名と見てよいホストか（「.」のない名前か「github.com-…」「….github.com」。どこへつながるかは分からない。純粋な関数） */
+export const isSshAliasHost = (host: string) => !host.includes(".") || host.startsWith(`${GITHUB_DEFAULT_HOST}-`) || host.endsWith(`.${GITHUB_DEFAULT_HOST}`);
+
+/** 名前に「github」の区切りがあるホストか（「github.work」のような別名か、GitHub Enterprise。どこへつながるかは分からない。純粋な関数） */
+export const looksLikeGitHubHost = (host: string) => normalizeGitHubHost(host).split(/[.-]/).includes("github");
+
 /**
- * git の remote の URL を、ホストと「持ち主」「名前」に分ける（https・ssh://・git@ の形。読めなければ null。純粋な関数）。
- * ホストは小文字にそろえる
+ * git の remote の URL を、ホストと「持ち主」「名前」に分ける（https・ssh://・git@ の形。git@ は、ユーザー名を省いたものと、コロンのあとに「/」があるものも。読めなければ null。純粋な関数）。
+ * ホストは小文字にそろえ、ssh.github.com は github.com にする
  */
 export function parseRemoteUrl(url: string): { host: string; owner: string; name: string } | null {
   const m =
     /^https?:\/\/(?:[^@/]+@)?([^/:@\s]+)(?::\d+)?\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url.trim()) ??
     /^ssh:\/\/(?:[^@/]+@)?([^/:@\s]+)(?::\d+)?\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url.trim()) ??
-    /^[^@/:\s]+@([^/:@\s]+):([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url.trim());
-  return m ? { host: normalizeGitHubHost(m[1]), owner: m[2], name: m[3] } : null;
+    /^(?:[^@/:\s]+@)?([^/:@\s]+):(?!\/\/)\/?([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(url.trim());
+  if (!m) return null;
+  const host = normalizeGitHubHost(m[1]);
+  return { host: host === SSH_OVER_HTTPS_HOST ? GITHUB_DEFAULT_HOST : host, owner: m[2], name: m[3] };
 }
 
 /** github.com か（Enterprise でない。純粋な関数） */

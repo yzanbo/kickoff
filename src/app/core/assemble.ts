@@ -169,7 +169,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const turnEndNotices = slot("notifications", () => chat().api.runner.onTurnEnded((chatId, outcome) => notifications().api.turnEnded(chatId, outcome.status)));
   const ports = slot("ports", () => createPorts(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api }, { selfPid: env.hostPid, ...env.ports }));
   const meetingRecording = slot("meetingRecording", () =>
-    createMeetingRecording(k, { voice: voice().api, notes: notes().api, guard: guard().api, projects: projects().api, settings: settings().api }, env.meetingRecording),
+    createMeetingRecording(k, { voice: voice().api, notes: notes().api, guard: guard().api, projects: projects().api, settings: settings().api, chat: chat().api }, env.meetingRecording),
   );
   const dbBackup = slot("dbBackup", () => createDbBackup(k, env.dbBackup));
   /** 並べる順（始める順・止める順の元） */

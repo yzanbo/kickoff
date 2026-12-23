@@ -30,8 +30,8 @@ export type ProviderHandoff = { state: HandoffState; provider: ProviderId };
 /** 作業の終わりの予約の種類（いまは AI が予約した作業場所の移動だけ） */
 const TURN_END_KINDS = ["workplace_move"] as const;
 
-/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 作業場所の片付け中） */
-const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace"] as const;
+/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 作業場所の片付け中 / ノートの準備） */
+const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace", "note"] as const;
 
 /** 通信が切れて止まったチャットの、つながったら自動で再開するのを待っている状態（保存しない） */
 export interface ReconnectState {
@@ -60,6 +60,8 @@ export interface QueueState {
   reserved: QueueAction | null;
   /** 送信待ちから取り出して送っている途中の指示（発言を記録するまで。画面は送信待ちの下に「送信中…」で出す） */
   sending: QueuedMessage[];
+  /** ノートの準備を待つ間に送る指示は送信待ちに留める: 「〇〇が終わったら」までの文（待たなければ null。送信待ちが空でも、作業中でも入れる） */
+  note_wait: string | null;
 }
 
 /** 会話を圧縮（要約）している最中の様子 */
@@ -132,7 +134,7 @@ export interface LiveCompaction {
 }
 
 /** 送信待ちが空で、待っていない様子 */
-export const EMPTY_QUEUE_STATE: QueueState = { messages: [], paused: false, stops: [], waiting_edit: false, now: [], waiting: null, reserved: null, sending: [] };
+export const EMPTY_QUEUE_STATE: QueueState = { messages: [], paused: false, stops: [], waiting_edit: false, now: [], waiting: null, reserved: null, sending: [], note_wait: null };
 
 /** 何も起きていない作業中の様子（画面の既定・テストの元。status はまだ知らない間の completed） */
 export const EMPTY_CHAT_LIVE: ChatLive = {

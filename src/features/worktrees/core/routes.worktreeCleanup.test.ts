@@ -207,6 +207,18 @@ test("待ちを打ち切ったあとで、すぐ済ませる手順が後片付�
   assert.deepEqual(await left(), []);
 });
 
+test("待つものがなくて待ちが済んだあとで始まった後片付けも、済むまでは残す", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  assert.equal(await ctx.worktreeCleanups.settle(25_000), true);
+  const step = heldStep("pull");
+  const id = ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: null, branch: "late", windowId: null, byChatId: null, trashId: null, keys: [], steps: [step] });
+  const left = async () => (await ctx.api("GET /api/worktree-cleanups")).body.leftovers.map((l) => [l.id, l.steps]);
+  assert.deepEqual(await left(), [[id, ["pull"]]]);
+  step.finish();
+  await until(() => ctx.worktreeCleanups.count() === 0);
+  assert.deepEqual(await left(), []);
+});
+
 test("消す頼みは、GitHub 側のブランチも消すときも、受けたその場で途中のものに数える（終了がその直後でも待てる）", async () => {
   const ctx = setup({ features: ["worktrees"] });
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });

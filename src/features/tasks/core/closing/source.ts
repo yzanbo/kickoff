@@ -24,11 +24,12 @@ export interface TaskWorktreesSource {
   /** 消すと失うもの（root が null なら、ワークツリーのないブランチ） */
   lossOf(project: Project, target: Pick<GitWorktree, "branch" | "head"> & { root: string | null }, also: AlsoDeleting): Promise<WorktreeLoss>;
   extrasOf(worktree: GitWorktree): WorktreeItem["extras"];
+  /** 消す（branchDeleted = 手元のブランチも消えた・remoteStarted = GitHub 側を消し始めた。頼んでも、手元のブランチを消せなければどちらも false になる） */
   remove(
     project: Project,
     worktree: GitWorktree,
     opts: { force: boolean; folder: FolderState; seen: { branch: string | null; tip: string | null }; deleteBranch: boolean; remote: RemoteDeleteRequest | null; downVolumes: boolean; dropDbConnections: boolean; closeTerminals: boolean; windowId: string | null; hold: WorkplaceHold },
-  ): Promise<{ failedMoves: { chatId: number; reason: string }[]; warning: string | null }>;
+  ): Promise<{ failedMoves: { chatId: number; reason: string }[]; branchDeleted: boolean; remoteStarted: boolean; warning: string | null }>;
   /** ワークツリーのないブランチを消す（取り出している作業場所がある・先が seenTip から動いていれば投げる）。warning = 消えたが、ゴミ箱の控えを合わせられなかった文 */
   removeBranch(project: Project, branch: string, opts: { seenTip: string | null; windowId: string | null }): Promise<{ warning: string | null }>;
   /** 手元のブランチに当たる GitHub 側の相手（いつも同じ名前。リモートがなければ null）と、名前の違う追いかけ先 */

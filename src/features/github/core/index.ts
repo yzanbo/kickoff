@@ -117,6 +117,8 @@ export function createGitHub(
   });
   // ワークツリーを消した・戻したら、その PR の知らせ・印を作り直す（GitHub には聞き直さない）
   deps.worktrees.onChanged(() => prWatch.recomputeAll());
+  // ワークツリーの中でブランチを切り替えたときも（ターミナルからでも）
+  const stopFollowing = bus.subscribe((e) => void (e.type === "worktrees_changed" && prWatch.branchesChanged(e.project_id)));
   // 消している間は、その知らせを「片付け中」にする
   deps.worktrees.onRemoving((e) => prWatch.setCleaning(e.project_id, e.path, e.removing));
   // スマホで選んだ片付け（コアが進め、結果はこの Mac の通知とスマホのプッシュで知らせる）
@@ -167,6 +169,9 @@ export function createGitHub(
       },
     ],
     start: () => prWatch.start(),
-    stop: () => prWatch.stop(),
+    stop: () => {
+      stopFollowing();
+      prWatch.stop();
+    },
   };
 }

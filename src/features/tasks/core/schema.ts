@@ -418,11 +418,11 @@ CREATE INDEX idx_task_review_finding_entries_task ON task_review_finding_entries
 `;
 
 /**
- * v45: タスクで使ったワークツリーのブランチの記録（チャットが離れたあとも、残ったものを片付けられるように）。タスクと名前で 1 行。
+ * v46: タスクで使ったワークツリーのブランチの記録（チャットが離れたあとも、残ったものを片付けられるように）。タスクと名前で 1 行。
  * tip は記録したときの先のコミット、remote・remote_branch は追いかけ先、remote_repo はそのときのリポジトリ（ホスト/持ち主/名前）。どれも読めなければ NULL。
  * 残っているか・消したかは持たない（Git と GitHub を見れば分かり、持つとずれる）。リモートの URL もそのまま持たない（トークンが入っていることがあり、控えのファイルにも書くため）
  */
-export const TASKS_SCHEMA_V45 = `
+export const TASKS_SCHEMA_V46 = `
 CREATE TABLE task_branches (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,

@@ -46,8 +46,8 @@ export function useCommitMenuActions({
   const github = useProjectGitHub(projectId);
   const status = git.status?.repo ? git.status : undefined;
   const state: CommitMenuState = { current: branch.current, operation: status?.operation ?? null, refs: log.refs };
-  /** コミットを相手にした表の操作（相手の見せ方は短い番号） */
-  const performOn = (kind: PreparedBranchAction) => (hash: string) => void branch.perform(kind, hash, shortHash(hash));
+  /** コミットを相手にした表の操作 */
+  const performOn = (kind: PreparedBranchAction) => (hash: string) => void branch.performOnCommit(kind, hash);
 
   return {
     state,

@@ -274,3 +274,61 @@ test("退避（stash）: 作業中の変更を退避する（未追跡も）・�
   // 名前の形が違えば 400
   assert.equal((await act({ action: "stash_drop", ref: "--all" })).status, 400);
 });
+
+test("追いかけ先: リモートと同じ形の名前の手元のブランチがあっても、リモートのほうを出し、早送り・プル・追跡の設定・チェックアウト・削除も取り違えない", async () => {
+  const { act, refs, git, dir } = branchSetup();
+  const remote = bareRemote();
+  git("remote", "add", "origin", remote);
+  git("push", "-q", "-u", "origin", "main");
+  git("push", "-q", "origin", "main:topic", "main:side");
+  const old = git("rev-parse", "main").trim();
+  for (const name of ["origin/main", "origin/topic", "origin/side"]) git("branch", "--no-track", name);
+  const upstreamOf = async (name: string) => (await refs()).branches.find((b: { name: string }) => b.name === name).upstream;
+  assert.equal(await upstreamOf("main"), "origin/main");
+
+  const other = cloneOf(remote);
+  commitFile(other.dir, "c.txt", "sea\n", "c を足す");
+  other.git("push", "-q", "origin", "main", "main:topic");
+  git("fetch", "-q");
+  const next = git("rev-parse", "refs/remotes/origin/main").trim();
+  assert.equal((await act({ action: "fast_forward", branch: "main" })).status, 200);
+  assert.equal(git("rev-parse", "HEAD").trim(), next);
+
+  // リモートのほうから取り出し、追いかける
+  assert.equal((await act({ action: "checkout_remote", remote_branch: "origin/topic", name: "topic" })).status, 200);
+  assert.deepEqual([git("rev-parse", "HEAD").trim(), await upstreamOf("topic")], [next, "origin/topic"]);
+  assert.equal((await act({ action: "create_branch", name: "side", from: old, checkout: false })).status, 200);
+  assert.equal((await act({ action: "set_upstream", branch: "side", upstream: "origin/side" })).status, 200);
+  assert.equal(await upstreamOf("side"), "origin/side");
+  // いまのブランチでないもののプル
+  other.git("push", "-q", "origin", "main:side");
+  assert.equal((await act({ action: "pull", branch: "side" })).status, 200);
+  assert.equal(git("rev-parse", "side").trim(), next);
+
+  // リモートのブランチも消す（手元の同じ形の名前のブランチと、同じ名前のタグは残る）
+  git("push", "-q", "origin", "main:refs/tags/side");
+  assert.equal((await act({ action: "delete_branch", branch: "side", force: true, remote: true })).status, 200);
+  assert.deepEqual(gitIn(remote)("for-each-ref", "--format=%(refname)").trim().split("\n"), ["refs/heads/main", "refs/heads/topic", "refs/tags/side"]);
+  assert.ok(git("branch", "--list", "origin/side").trim());
+  assert.ok(!gitIn(dir)("branch", "--list", "side").trim());
+});
+
+test("追いかけ先: 手元のブランチの追跡と、リモートから消えたものは「なし」と同じ。リモートも消す頼みは、相手を決められなければ手元も消さずに断る", async () => {
+  const { act, refs, git, commit } = branchSetup();
+  const remote = bareRemote();
+  git("remote", "add", "origin", remote);
+  git("push", "-q", "origin", "main", "main:gone");
+  git("branch", "-q", "--track", "gone", "refs/remotes/origin/gone");
+  git("push", "-q", "origin", "--delete", "gone");
+  git("branch", "-q", "--track", "local", "main");
+  commit("b.txt", "bee\n", "b を足す");
+  const shown = (await refs()).branches.map((b: { name: string; upstream: string | null; ahead: number; behind: number }) => [b.name, b.upstream, b.ahead, b.behind]);
+  assert.deepEqual(shown, [["gone", null, 0, 0], ["local", null, 0, 0], ["main", null, 0, 0]]);
+  for (const branch of ["gone", "local"]) {
+    for (const action of ["pull", "fast_forward"]) assert.equal((await act({ action, branch })).status, 400, `${action} ${branch}`);
+    const refused = await act({ action: "delete_branch", branch, force: true, remote: true });
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /追いかけているリモートのブランチがありません/);
+  }
+  assert.equal((await refs()).branches.length, 3);
+});

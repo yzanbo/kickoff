@@ -169,6 +169,17 @@ final class Recorder {
     save()
   }
 
+  /// Mac の音が届いたので、許可がない見込みの知らせ（detail なし）を取り下げる。あきらめてマイクだけにした知らせ（no_callbacks）は、相手の声が
+  /// 戻らないので残す。状態を丸ごと送り、メインとコアに知らせの一覧を入れ替えてもらう（取り下げの type を足すと、取り決めの番号を上げることになるため）
+  func withdrawSilentTapNotice() {
+    // 止め始めたあとは、すぐに終わりの状態を送るので何もしない
+    guard state.state == "recording", state.notices.contains(where: { $0.kind == "no_system_audio" && $0.detail == nil }) else { return }
+    state.notices.removeAll { $0.kind == "no_system_audio" && $0.detail == nil }
+    log("Mac の音が届いたので、知らせを取り下げた")
+    save()
+    server.broadcast(["type": "state", "state": stateJson()])
+  }
+
   // MARK: - 止める
 
   /// 録れなくなったので、理由を状態に残して保存して止める

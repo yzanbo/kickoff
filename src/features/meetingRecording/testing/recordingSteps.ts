@@ -3,17 +3,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
+import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingPlace } from "@shared/meetingRecording/types";
 import type { RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import { type setup, until } from "@/app/core/testing/testServer";
+import { eventsOf } from "@/features/chat/core/testing";
 import { testCaf, testRecorderState } from "@/features/meetingRecording/core/testing";
 
 export type Setup = ReturnType<typeof setup>;
 
-/** 録り始めて、録音のコマンドとつながった様子にする（方法は準備の要らない macOS の音声認識） */
-export async function startRecording(s: Setup, state: Partial<RecorderState> = {}) {
+/** 録り始めて、録音のコマンドとつながった様子にする（方法は準備の要らない macOS の音声認識。place を省けばテストのプロジェクトのノート） */
+export async function startRecording(s: Setup, state: Partial<RecorderState> = {}, place: MeetingRecordingPlace = { kind: "notes", project_id: s.project.id }) {
   await s.call("PUT", "/api/settings", { meeting_recording_method: "macos" });
-  const res = await s.api("POST /api/meeting-recording/start", { body: { place: { kind: "notes", project_id: s.project.id }, source: { kind: "all" } } });
+  const res = await s.api("POST /api/meeting-recording/start", { body: { place, source: { kind: "all" } } });
   assert.equal(res.status, 201, JSON.stringify(res.body));
   const id = s.meetingRecordingFake.spawned.at(-1)!.id;
   const dir = path.join(s.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, id);
@@ -42,4 +43,26 @@ export async function stopWith(s: Setup, at: { id: string; dir: string; recordin
   fs.writeFileSync(path.join(at.dir, "audio.m4a"), "m4a");
   s.meetingRecordingFake.emit({ type: "stopped", state: testRecorderState({ id: at.id, dir: at.dir, state: "stopped", stop_reason: reason, audio: "audio.m4a", elapsed_ms: elapsedMs }) });
   await until(async () => ["done", "no_speakers"].includes((await getRecording(s, at.recordingId)).state));
+}
+
+/** そのノートのチャットを作り、最初の指示を送る */
+export const noteChat = async (s: Setup, notePath: string, text: string, projectId = s.project.id) => {
+  const made = await s.api("POST /api/projects/:projectId/note/chat", { params: { projectId }, body: { path: notePath, text } });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  return made.body.id;
+};
+/** AI に渡った（記録に発言が残った）指示 */
+export const sentTexts = async (s: Setup, chatId: number) => (await eventsOf(s, chatId)).flatMap((e) => (e.type === "user" ? [e.data.text] : []));
+
+/** 録り始める。stop で止めて話者の分析の途中で待たせ、finish で分析を済ませる */
+export async function recordingToAnalyze(s: Setup, place?: MeetingRecordingPlace) {
+  let finish = () => {};
+  s.meetingRecordingFake.diarizeUntil = new Promise((resolve) => (finish = resolve));
+  const at = await startRecording(s, {}, place);
+  const stop = () => {
+    fs.writeFileSync(path.join(at.dir, "audio.m4a"), "m4a");
+    s.meetingRecordingFake.emit({ type: "stopped", state: testRecorderState({ id: at.id, dir: at.dir, state: "stopped", audio: "audio.m4a", elapsed_ms: 30_000 }) });
+    return until(async () => (await getRecording(s, at.recording.id)).state === "diarizing");
+  };
+  return { id: at.recording.id, note: at.recording.note_path, stop, finish: () => finish() };
 }

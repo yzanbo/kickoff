@@ -1,40 +1,144 @@
-/* ==== 録音のノートの上の行（RecordingBanner）: 文と操作を 1 行に並べ、色は録音の様子ごと（知らせの型の --notice-tone） ==== */
+/* ==== 録音のノートの上の行（RecordingBanner）: 印・文・ボタンを並べ、狭ければボタンを次の行へ。色は様子ごと（知らせの型の --notice-tone） ==== */
 @layer feature {
   .meeting-recording-banner {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    padding: 6px var(--gutter);
-    font-size: var(--fs-12);
+    gap: 8px 10px;
+    padding: 10px var(--gutter);
+    font-size: var(--fs-13);
   }
 
   .meeting-recording-banner[data-tone="recording"] {
     --notice-tone: var(--dot-failed);
+    --notice-tint: 16%;
   }
 
   .meeting-recording-banner[data-tone="busy"] {
     --notice-tone: var(--dot-running);
+    --notice-tint: 14%;
   }
 
-  .meeting-recording-banner[data-tone="done"] {
+  .meeting-recording-banner[data-tone="ready"] {
     --notice-tone: var(--dot-unread);
+    --notice-tint: 14%;
   }
 
   .meeting-recording-banner[data-tone="warn"] {
     --notice-tone: var(--dot-needs-input);
+    --notice-tint: 16%;
   }
 
-  .meeting-recording-banner-text {
+  /* 見終えたあと: 地の色を付けず、低くする */
+
+  .meeting-recording-banner[data-tone="settled"] {
+    --notice-tint: 0%;
+
+    padding-block: 5px;
+    font-size: var(--fs-12);
+  }
+
+  .meeting-recording-banner-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+  }
+
+  .meeting-recording-banner[data-tone="ready"] .meeting-recording-banner-mark {
+    color: var(--state-unread);
+  }
+
+  .meeting-recording-banner[data-tone="warn"] .meeting-recording-banner-mark {
+    color: var(--state-needs-input);
+  }
+
+  .meeting-recording-live-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--dot-failed);
+    animation: pulse-dim 1.4s ease-in-out infinite;
+  }
+
+  /* 印と文の組。200px までは縮め、それより狭ければボタンが次の行へ回る（組にしないと、狭いときに印だけが 1 行を取る） */
+
+  .meeting-recording-banner-lead {
+    display: flex;
+    flex: 1 1 200px;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .meeting-recording-banner-body {
     flex: 1;
     min-width: 0;
   }
 
-  /* 問いと知らせは文の下に 1 つずつ（止める・続けるのボタンは右に並ぶ） */
-  .meeting-recording-banner-alert {
+  .meeting-recording-banner-head {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 2px;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+
+  .meeting-recording-banner-title {
+    font-weight: 600;
+  }
+
+  .meeting-recording-banner[data-tone="settled"] .meeting-recording-banner-title {
+    font-weight: inherit;
+    color: var(--muted);
+  }
+
+  .meeting-recording-banner-clock {
+    font-size: var(--fs-15);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .meeting-recording-banner-sub {
+    font-size: var(--fs-12);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .meeting-recording-banner-stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    margin: 2px 0;
+    padding: 0;
+    font-size: var(--fs-12);
+    color: var(--muted);
+    list-style: none;
+  }
+
+  .meeting-recording-banner-stages li:not(:last-child)::after {
+    margin-left: 6px;
+    content: "→";
+  }
+
+  .meeting-recording-banner-stages li[data-step="done"] {
+    color: var(--text);
+  }
+
+  .meeting-recording-banner-stages li[data-step="now"] {
+    font-weight: 600;
+    color: var(--state-running);
+  }
+
+  .meeting-recording-banner-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .meeting-recording-live-dot,
+    .meeting-recording-banner-mark .spinner {
+      animation: none;
+    }
   }
 }

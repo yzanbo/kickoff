@@ -35,6 +35,9 @@ export interface BranchActionContext {
 /** 表の prepare で送るものを作れる操作（ほかは呼ぶ側が確かめて送る） */
 export type PreparedBranchAction = Exclude<BranchActionKind, "checkout_remote" | "set_upstream" | "delete_branch" | "stash_save" | "stash_pop" | "stash_apply" | "stash_drop" | "restore_files" | "reword">;
 
+/** 相手をコミットとして使う操作（取り込む・作る元・ブランチから外れて見る）。ブランチ・タグを渡すなら完全な名前で（refTarget.ts の fullRefOf） */
+export type PointAction = Extract<PreparedBranchAction, "merge" | "rebase" | "create_branch" | "create_tag" | "checkout_detached">;
+
 interface BranchActionUi<K extends BranchActionKind> {
   label: string;
   /** 衝突して止まったときの操作（途中の操作の名前がないときに使う） */
@@ -92,10 +95,10 @@ export const BRANCH_ACTION_UI: { [K in BranchActionKind]: K extends PreparedBran
   checkout_remote: { label: "チェックアウト" },
   checkout_detached: {
     label: "チェックアウト",
-    prepare: (ctx, ref) =>
+    prepare: (ctx, ref, label) =>
       confirmed(
         confirm({
-          title: `「${ref}」をチェックアウト`,
+          title: `「${label}」をチェックアウト`,
           message: ["ブランチから外れた状態（detached HEAD）になります。ここでコミットするなら、先に新しいブランチを作ってください。", ...ctx.filesWarning()].join("\n\n"),
           confirmLabel: "チェックアウト",
         }),
