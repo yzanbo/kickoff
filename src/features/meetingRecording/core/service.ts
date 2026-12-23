@@ -182,14 +182,21 @@ export function createRecordingSession(d: RecordingSessionDeps) {
           if (!(await connect())) await recovery.recoverWithoutLink(false);
           continue;
         }
-        // 止めたあとの途中でコアが作り直された: 音声を置く所から続ける
+        // 止めたあとの途中でコアが作り直された: 残りの区切りを起こし、音声を置く所から続ける
         const read = row.recorder_id ? await recovery.readState(row.recorder_id) : ({ kind: "missing" } as const);
         if (read.kind === "unreadable") {
           await recovery.giveUp(row);
           continue;
         }
+        const state = read.kind === "state" ? read.state : null;
         finishing.add(row.id);
-        void d.afterStop.run(row, read.kind === "state" ? read.state : null, Promise.resolve()).finally(() => finishing.delete(row.id));
+        // 起こし終える前（processing）なら、音声を置くと区切りが消えるので先に起こす（起こし終えた区切りは started で飛ばす）。
+        // 分析まで進んでいれば起こし終えている（片付けの途中で消えた区切りを、起こせなかったことにしない）
+        if (row.state === "processing") for (const segment of await recovery.segmentsOf(row, state)) enqueue(row, segment);
+        void d.afterStop.run(row, state, transcribed(row.id)).finally(() => {
+          finishing.delete(row.id);
+          previousApp.delete(row.id);
+        });
       }
     },
     /**
