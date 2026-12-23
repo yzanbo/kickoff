@@ -1,6 +1,6 @@
 // プッシュ（変更の画面・履歴のブランチの操作・PR を作る前）。送り先は追いかけ先から決め（@shared/git/pushTarget.ts）、名前がずれていれば、送り先を選ぶまで送らない
 import { z } from "zod";
-import { publishRemoteOf, trackingName } from "@shared/foundation/tracking";
+import { publishRemoteOf, trackingName, type Tracking } from "@shared/foundation/tracking";
 import { acceptsDestination, NO_PUBLISH_REMOTE, PUSH_TARGET_REQUIRED, pushTargetOf, type PushDestination, type PushTargetInfo } from "@shared/git/pushTarget";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git, isBehindRemote, literalUrl, type Git } from "@/foundation/core/workplace/git";
@@ -31,12 +31,16 @@ async function publishRemote(repo: string): Promise<string> {
   return remote;
 }
 
-/** 送る（to は「origin/feat」の形の送り先）。送り先のほうが進んでいる断りは、何を取り込めばよいかが git の文から分からないので言い直す */
-async function send(net: Git, args: string[], to: string): Promise<void> {
+/**
+ * 手元の branch を to へ送る（track = 送ったあと to を追いかける）。両側を完全な名前で書く: 受ける側を省くと、利用者の設定（push.default・remote.<名前>.push）で
+ * 名前の違うブランチに入り、短い名前だと同じ名前のタグと区別できない。送り先のほうが進んでいる断りは、どうすればよいかが git の文から分からないので言い直す
+ */
+async function send(net: Git, branch: string, to: Pick<Tracking, "remote" | "branch">, { track }: { track: boolean }): Promise<void> {
   try {
-    await net.run(["push", "-q", ...args]);
+    await net.run(["push", "-q", ...(track ? ["-u"] : []), to.remote, `refs/heads/${branch}:refs/heads/${to.branch}`]);
   } catch (e) {
-    if (isBehindRemote(e)) throw new Conflict(`「${to}」に、手元にないコミットがあるので、プッシュできません。「${to}」を取り込んでから、もう一度プッシュしてください`);
+    const name = trackingName(to);
+    if (isBehindRemote(e)) throw new Conflict(`「${name}」に、手元にないコミットがあるので、プッシュできません。「${name}」を取り込んでから、もう一度プッシュしてください（プッシュ済みのコミットを修正したあとなら、「履歴」の強制プッシュを使ってください）`);
     throw e;
   }
 }
@@ -56,11 +60,10 @@ export async function pushTo(repo: string, branch: string, net: Git, destination
   const target = pushTargetOf(branch, tracking);
   if (!acceptsDestination(target, destination)) throw targetRequired(branch, target.kind === "crossed" ? target.upstream : null);
   if (!tracking || target.kind === "first" || (target.kind === "crossed" && destination?.to === "same_name")) {
-    const remote = await publishRemote(repo);
-    await send(net, ["-u", remote, branch], trackingName({ remote, branch }));
+    await send(net, branch, { remote: await publishRemote(repo), branch }, { track: true });
     return;
   }
-  await send(net, [tracking.remote, `${branch}:${tracking.branch}`], trackingName(tracking));
+  await send(net, branch, tracking, { track: false });
 }
 
 /** プッシュする（branch を省けばいまのブランチ）。認証は利用者の git の設定（SSH・キーチェーン）に任せる */

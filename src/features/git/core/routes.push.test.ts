@@ -160,9 +160,32 @@ test("送り先に手元にないコミットがあれば、何を取り込め�
   commit("feat");
   const refused = await push({ to: "same_name", seen_upstream: "origin/develop" });
   assert.equal(refused.status, 409);
-  assert.match(errorOf(refused), /「origin\/feat」に、手元にないコミットがあるので、プッシュできません/);
+  assert.match(errorOf(refused), /「origin\/feat」に、手元にないコミットがあるので、プッシュできません.*「履歴」の強制プッシュ/);
   assert.equal(remoteTip("feat"), others);
   assert.equal((await target()).target.kind, "crossed");
+});
+
+test("プッシュの行き先を変える Git の設定や、同じ名前のタグがあっても、選んだ名前のブランチだけに入る", async () => {
+  const { dir, git, push, target, commit, head, remoteTip } = pushSetup();
+  const [main, develop] = [remoteTip("main"), remoteTip("develop")];
+  git("config", "push.default", "upstream");
+  git("config", "remote.origin.push", "refs/heads/*:refs/heads/me/*");
+  git("switch", "-q", "-c", "feat", "--track", "origin/develop");
+  commit("feat");
+  git("tag", "feat", "main");
+  assert.equal((await push({ to: "same_name", seen_upstream: "origin/develop" })).status, 200);
+  assert.equal(remoteTip("feat"), head());
+  assert.deepEqual((await target()).target, { kind: "same", upstream: "origin/feat" });
+  // 手元の main を追いかけているブランチ（聞かずに送る）と、PR の前のプッシュ
+  git("switch", "-q", "-c", "local", "--track", "main");
+  commit("local");
+  assert.equal((await push()).status, 200);
+  assert.equal(remoteTip("local"), head());
+  git("switch", "-q", "-c", "pr", "--track", "origin/develop");
+  commit("pr");
+  await publishBranch(dir, plainGit, "pr", { onlyAhead: true, destination: { to: "same_name", seen_upstream: "origin/develop" } });
+  assert.equal(remoteTip("pr"), head());
+  assert.deepEqual([remoteTip("main"), remoteTip("develop"), remoteTip("me/feat")], [main, develop, ""]);
 });
 
 test("PR の前: 取得したブランチの置き場所を変えた設定でも、進んでいるコミットを送り、最新なら送らない", async () => {
