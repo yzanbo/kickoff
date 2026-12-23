@@ -101,6 +101,20 @@ test("取り出している作業場所があるブランチ・ないブラン�
   assert.equal(git("for-each-ref", "refs/kickoff/trash").trim(), "");
 });
 
+test("控えに入れたあとで、ほかがブランチを先に消していたら、消えたものとして、件と控えを残す", async () => {
+  const { ctx, git, tip, shaOf } = projectWithFeat();
+  const add = ctx.trashBin.addRecord.bind(ctx.trashBin);
+  ctx.trashBin.addRecord = (item) => {
+    git("branch", "-D", "feat");
+    return add(item);
+  };
+  assert.deepEqual(await removeBranch(ctx, "feat"), { warning: null });
+  const [item] = ctx.trashBin.items.list(ctx.project.id);
+  assert.equal(shaOf(trashRef(item.id, "branch")), tip);
+  assert.equal((await restore(ctx, item.id)).status, 200);
+  assert.equal(shaOf("refs/heads/feat"), tip);
+});
+
 test("フォルダのないワークツリーを片付けた件は、ブランチだけが戻る。ブランチから外れていたら、新しい名前のブランチで戻る", async () => {
   const { ctx, repo, git, commitOn, tip, shaOf } = projectWithFeat();
   const lost = commitOn("main", "外れたコミット");

@@ -52,10 +52,10 @@ export function isInsideAnyLoose(dirs: readonly string[], target: string): boole
   return dirs.some((dir) => pathAndReal(dir).some((root) => targets.some((t) => isInside(root, t))));
 }
 
-/** フォルダの実体の番号（ない・読めなければ null） */
-function entryOf(p: string): string | null {
+/** 実体の番号（ない・読めなければ null） */
+function entryOf(p: string, read: (p: string) => fs.Stats): string | null {
   try {
-    const { dev, ino } = fs.statSync(p);
+    const { dev, ino } = read(p);
     return `${dev}:${ino}`;
   } catch {
     return null;
@@ -64,19 +64,24 @@ function entryOf(p: string): string | null {
 
 /**
  * パスを含む（そのものも）いちばん内側の dirs のフォルダを返す関数（どれにも入っていなければ null）。dirs の実体は、作るときに 1 回だけ読む。
- * 大文字・小文字や Unicode の正規化を区別しないディスクでは、違う綴りでも同じフォルダを指すので、パスから上へたどって実体で比べる
+ * 大文字・小文字や Unicode の正規化を区別しないディスクでは、違う綴りでも同じフォルダを指すので、パスから上へたどって実体で比べる。
+ * 初めはリンクの先をたどらずに比べる: dirs のどれかが、ほかの dirs の中へのリンクに替わっていると、先をたどって比べたのでは、その中のものを替わったほうのものと取り違える
  */
 export function holderFinder(dirs: readonly string[]): (target: string) => string | null {
-  const known = dirs.map((dir) => ({ dir, real: realPathOrSelf(dir), entry: entryOf(dir) }));
-  return (target) => {
-    for (let current = realPathOrSelf(target); ; current = path.dirname(current)) {
-      const entry = entryOf(current);
-      // 実体のないもの（フォルダが消えている）は綴りで比べる
-      const same = known.filter((k) => k.real === current || (k.entry !== null && k.entry === entry));
-      // ほかの dirs へのリンクになったものは実体が同じなので、書いてあるとおりのものを先に選ぶ
-      if (same.length > 0) return (same.find((k) => isInside(k.dir, target)) ?? same[0]).dir;
+  const known = dirs.map((dir) => ({ dir, own: entryOf(dir, fs.lstatSync), real: realPathOrSelf(dir), end: entryOf(dir, fs.statSync) }));
+  const climb = (from: string, read: (p: string) => fs.Stats, holds: (k: (typeof known)[number], current: string, entry: string | null) => boolean): string | null => {
+    for (let current = path.resolve(from); ; current = path.dirname(current)) {
+      const entry = entryOf(current, read);
+      const found = known.find((k) => holds(k, current, entry));
+      if (found) return found.dir;
       if (path.dirname(current) === current) return null;
     }
+  };
+  // 実体のないもの（フォルダが消えている）は綴りで比べる
+  const asWritten = (from: string) => climb(from, fs.lstatSync, (k, current, entry) => k.dir === current || (k.own !== null && k.own === entry));
+  return (target) => {
+    const real = realPathOrSelf(target);
+    return asWritten(target) ?? asWritten(real) ?? climb(real, fs.statSync, (k, current, entry) => k.real === current || (k.end !== null && k.end === entry));
   };
 }
 

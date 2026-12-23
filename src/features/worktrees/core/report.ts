@@ -17,6 +17,8 @@ export interface FinishFacts {
 
 /** 後始末でしたこと */
 export interface FinishOutcome extends FinishFacts {
+  /** ワークツリーは片付いたが、手元のブランチを消せずに残った（理由は warning） */
+  branchKept: boolean;
   /** ゴミ箱の件の ID（フォルダごと入れた件。フォルダがすでになく、控えに入れるものもなければ null） */
   trashId: string | null;
   /** フォルダごとゴミ箱に入れたか（フォルダがすでになかったら false = 入れたのは、ブランチ（外れていたら失うコミット）の控えだけ） */
@@ -71,8 +73,8 @@ export function finishedText(o: FinishOutcome): string {
   return lines.join("\n");
 }
 
-/** AI の後始末で、GitHub 側のブランチをどうしたか（later = 予約なので、片付けるときに確かめる・no_target = 相手がない・branch_changed = 確かめている間にブランチが替わった） */
-export type RemoteAnswer = { kind: "not_asked" } | { kind: "later" } | { kind: "no_target" } | { kind: "branch_changed" } | { kind: "checked"; verdict: RemoteVerdict; crossed: string | null };
+/** AI の後始末で、GitHub 側のブランチをどうしたか（later = 予約なので、片付けるときに確かめる・no_target = 相手がない・branch_changed = 確かめている間にブランチが替わった・branch_kept = 手元のブランチを消せなかった） */
+export type RemoteAnswer = { kind: "not_asked" } | { kind: "later" } | { kind: "no_target" } | { kind: "branch_changed" } | { kind: "branch_kept" } | { kind: "checked"; verdict: RemoteVerdict; crossed: string | null };
 
 /** GitHub 側のブランチをどうしたかの文（AI の答えとお知らせ。消すことは finishedText に書くので、ここでは消さない追いかけ先だけを添える。添えるものがなければ null） */
 export function remoteAnswerText(answer: RemoteAnswer): string | null {
@@ -86,6 +88,8 @@ export function remoteAnswerText(answer: RemoteAnswer): string | null {
       return `${kept}（当たるブランチがありません）。`;
     case "branch_changed":
       return `${kept}（確かめている間に、ワークツリーのブランチが替わりました）。`;
+    case "branch_kept":
+      return `${kept}（手元のブランチを消せなかったため）。`;
     case "checked": {
       // 画面は GitHub を使っていなければ行ごと出さないが、AI には頼まれたことをしなかった理由を返す
       const notes = answer.verdict.kind === "none" ? ["リモートが GitHub のものと分からないので、確かめられませんでした"] : verdictNotes(answer.verdict, answer.crossed);

@@ -78,6 +78,22 @@ test("holderFinder: 入っているフォルダのうち、いちばん内側の
   assert.deepEqual([inner, link].map(holderFinder([link, inner])), [inner, link]);
 });
 
+test("holderFinder: ほかの dirs の中へのリンクに替わったものがあっても、その中のものは、もとの入れ物のものとする", () => {
+  const base = tempDir({ real: true });
+  const [kept, replaced, alias] = ["kept", "replaced", "alias"].map((name) => path.join(base, name));
+  const sub = path.join(kept, "sub");
+  fs.mkdirSync(path.join(sub, "app"), { recursive: true });
+  fs.symlinkSync(sub, replaced);
+  fs.symlinkSync(sub, alias);
+  for (const dirs of [[kept, replaced], [replaced, kept]]) {
+    const holderOf = holderFinder(dirs);
+    assert.deepEqual([sub, path.join(sub, "app"), alias, path.join(alias, "app")].map(holderOf), [kept, kept, kept, kept]);
+    assert.deepEqual([replaced, path.join(replaced, "app")].map(holderOf), [replaced, replaced]);
+  }
+  // 含むものがリンクだけなら、その先で比べる
+  assert.equal(holderFinder([replaced])(sub), replaced);
+});
+
 /** 大文字・小文字を区別しないディスクか（区別するディスクでは、綴りの違うパスは別のもの） */
 const ignoresCase = fs.existsSync(os.tmpdir().toUpperCase());
 
