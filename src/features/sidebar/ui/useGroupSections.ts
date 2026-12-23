@@ -3,7 +3,6 @@ import type { ChatGroup } from "@shared/groups/types";
 import type { Project } from "@shared/projects/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { NewChatItem } from "@/features/chat/ui";
-import { open } from "@/foundation/ui/navigation/open";
 import { cx } from "@/foundation/ui/lib/cx";
 import { confirmDeleteGroup, groupsSettings, UNGROUPED_SORT_ID, ungroupedPosition, groupsApi, useGroupMenu } from "@/features/groups/ui";
 import { dropChatsToGroup, targetMarkClass, useGroupTargets } from "@/features/chatList/ui";
@@ -39,7 +38,7 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
   // グループの「…」メニュー（右クリックでも開く）
   const menu = useGroupMenu({
     // チャットの右クリックと同じく、どこで始めるか（グループのバッジと作業場所のバッジ「本体」）を項目の右に添える
-    lead: (g) => createElement(NewChatItem, { place: { projectId: g.project_id, group: g.id }, sameAs: "", onSelect: () => open({ kind: "newChat", projectId, groupId: g.id }) }),
+    lead: (g) => createElement(NewChatItem, { place: { projectId: g.project_id, group: g.id }, sameAs: "" }),
     onRename: (g) => setRenaming(g.id),
     onDelete: (g) => void removeGroup(g),
     extra: menuExtra,

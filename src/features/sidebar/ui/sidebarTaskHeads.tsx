@@ -1,11 +1,9 @@
 import { ClipboardList } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { open as openTarget } from "@/foundation/ui/navigation/open";
-import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { TaskStateBadge } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { taskDropTargetOf, useTaskTargets, type ChatBucket } from "@/features/chatList/ui";
+import { OpenTaskItem, taskDropTargetOf, useTaskTargets, type ChatBucket } from "@/features/chatList/ui";
 import { FOLD_SECTION } from "./foldLooks";
 import type { HeadContext, HeadLook, HeadTable } from "./BucketTree";
 import type { SidebarDropTypes } from "./sidebarDrops";
@@ -56,12 +54,7 @@ export function taskHeads({ projectId, count, closedCounts, headMenu }: TaskHead
         </>
       );
       // 右クリックのいちばん上は、ツールパネルのタスクでその 1 件を開く
-      const openItem = (
-        <MenuItem key="open" onSelect={() => openTarget({ kind: "task", projectId, number: task.number })}>
-          <ClipboardList size={14} /> タスクを開く
-        </MenuItem>
-      );
-      return spec(bucket, fold, label, openItem);
+      return spec(bucket, fold, label, <OpenTaskItem key="open" projectId={projectId} number={task.number} />);
     },
     untasked: (bucket, fold) => spec(bucket, fold, <span className="status-group-label">{bucket.label}</span>),
   };

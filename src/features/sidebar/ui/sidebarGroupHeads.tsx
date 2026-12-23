@@ -117,7 +117,7 @@ export function groupHeads({ projectId, sections, hueOf, count, closedCounts, se
           style: hued.style,
           draggable: true,
           title: "ドラッグでグループの間へ並べ替える",
-          onContextMenu: headMenu(bucket, <NewChatItem key="new" place={{ projectId }} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId })} />),
+          onContextMenu: headMenu(bucket, <NewChatItem key="new" place={{ projectId }} sameAs="" />),
           ...sections.ungrouped.dragProps,
           label: NO_GROUP_LABEL,
           count: count(bucket),

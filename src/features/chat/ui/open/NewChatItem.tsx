@@ -2,6 +2,7 @@ import "./NewChatItem.css";
 import { SquarePen } from "lucide-react";
 import type { CSSProperties } from "react";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
+import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { useChatWorkplace } from "@/foundation/ui/workplace/useWorkplace";
 import { WORKPLACE_KIND_LABELS, WORKPLACE_SHORT_LABELS } from "@/foundation/ui/workplace/workplace";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
@@ -46,22 +47,25 @@ export function NewChatPlaceBadges({ place }: { place: ReturnType<typeof useNewC
  * どのグループ・作業場所で始めるかが分かるよう、項目の右にグループのバッジと作業場所のバッジを添える。
  * branch: 乗せたときの説明に出すブランチ（チャットが最後にいたブランチ。分からなければ作業場所から）。
  * sameAs: 乗せたときの説明の頭（チャットの右クリックは「このチャットと同じ」。見出しの右クリックは空にして、そのグループ・作業場所とだけ言う）。
+ * onNewChat: 開き方。省くと、見せている place をそのプロジェクトのチャットのパネルで開く（渡すのは、右クリックしたペインに開くパネルのタブとまとまりのチップだけ）。
  * キーは新しいチャットの項目（chatPanel が一覧に入れる。chat はそれを読まないので id で書く）
  */
 export function NewChatItem({
   place,
   branch = null,
   sameAs = "このチャットと同じ",
-  onSelect,
+  onNewChat,
 }: {
   place: NewChatPlace;
   branch?: string | null;
   sameAs?: string;
-  onSelect: () => void;
+  onNewChat?: (place: NewChatPlace) => void;
 }) {
   const info = useNewChatPlace(place, branch);
+  const open = useOpen();
+  const start = () => (onNewChat ? onNewChat(place) : void open({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree }));
   return (
-    <MenuItem title={`${sameAs}グループ「${info.groupName}」・作業場所「${info.whereText}」で、新しいチャットを始める`} command="chat.new" onSelect={onSelect}>
+    <MenuItem title={`${sameAs}グループ「${info.groupName}」・作業場所「${info.whereText}」で、新しいチャットを始める`} command="chat.new" onSelect={start}>
       <SquarePen size={14} /> 新しいチャット
       <NewChatPlaceBadges place={info} />
     </MenuItem>

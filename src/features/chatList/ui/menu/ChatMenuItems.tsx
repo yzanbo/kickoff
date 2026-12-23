@@ -4,7 +4,6 @@ import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { itemKeys } from "@/foundation/ui/kit/keys";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
-import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { chatCommands, confirmArchiveChats, confirmDeleteChats, confirmMoveChatToProject, NewChatItem, openAskChild, ReadToggleItem, togglePinChat, type NewChatPlace, chatsApi } from "@/features/chat/ui";
 import { openNewProject } from "@/features/projects/ui";
 import { DetachSubmenu } from "@/features/childChats/ui";
@@ -12,9 +11,6 @@ import { manageImageHosts } from "@/features/remoteImages/ui";
 import { WorkplaceMoveItem } from "@/features/workplaceMove/ui";
 import { chatMenuActions, preloadChatMenuActions, type ChatMenuPlace } from "./chatMenuActions";
 import { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "./MoveItems";
-
-/** 新しいチャットの既定の開き方（そのプロジェクトのチャットのパネルで、同じグループ・作業場所） */
-const openNewChatAt = (place: NewChatPlace) => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree });
 
 /**
  * チャットの右クリックのメニューの項目（サイドバーの行・ボードのカード・パネルのチャットのタブで共通。どこで右クリックしても同じ並びにする）:
@@ -29,7 +25,7 @@ export function ChatMenuItems({
   chat,
   place: where,
   onOpen,
-  onNewChat = openNewChatAt,
+  onNewChat,
   onRename,
   onClose,
   onError,
@@ -68,7 +64,7 @@ export function ChatMenuItems({
   const canChild = !chat.archived_at;
   return (
     <div className="menu-items">
-      {canNew && <NewChatItem place={place} branch={chat.branch} onSelect={() => onNewChat(place)} />}
+      {canNew && <NewChatItem place={place} branch={chat.branch} onNewChat={onNewChat} />}
       {/* このチャットの子チャットを始める（発言の右クリックと同じく、右の欄の新しい子チャットのタブを開く。引用はなし。アーカイブしたチャットからは始めない） */}
       {canChild && (
         <MenuItem

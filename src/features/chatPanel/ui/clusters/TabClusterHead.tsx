@@ -148,7 +148,7 @@ export function TabClusterHead({
         <PopupMenu at={menu.menu.at} label={`「${cluster.label}」の操作`} onClose={menu.close}>
           {newChatPlace && (
             <>
-              <NewChatItem place={newChatPlace} branch={cluster.place?.name ?? null} sameAs="" onSelect={() => onNewChat?.(newChatPlace)} />
+              <NewChatItem place={newChatPlace} branch={cluster.place?.name ?? null} sameAs="" onNewChat={onNewChat} />
               {(onToggleCollapsed && cluster.tabs.length > 0) || canCreateGroup || cluster.group || menuExtra ? <div className="menu-separator" role="separator" /> : null}
             </>
           )}

@@ -4,6 +4,7 @@ import { storage } from "./storage";
 export { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "./menu/MoveItems";
 export { ChatMenuItems } from "./menu/ChatMenuItems";
 export { ChatMenu } from "./menu/ChatMenu";
+export { OpenTaskItem } from "./menu/OpenTaskItem";
 export { chatMenuActions, preloadChatMenuActions, type ChatMenuActionProps } from "./menu/chatMenuActions";
 export { BucketColorItem } from "./BucketColorItem";
 export type { DraftTabSpot } from "./manualOrder";

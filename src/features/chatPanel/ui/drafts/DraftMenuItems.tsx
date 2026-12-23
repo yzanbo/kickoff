@@ -1,6 +1,5 @@
 import { Columns2, PanelRight, Pencil, Pin, Rows2, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
@@ -9,9 +8,6 @@ import { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "@/features/chat
 import { discardDraft, moveDraftToProject, openDraftSplit, setDraftGroup, setDraftTitle, togglePinDraft, type PlacedDraft } from "./panelDrafts";
 import { CHAT_TITLE_MAX } from "@shared/chat/types";
 import { NewChatItem, type NewChatPlace, NEW_CHAT_TITLE } from "@/features/chat/ui";
-
-/** 新しいチャットの既定の開き方（そのプロジェクトのチャットのパネルで、同じグループ・作業場所） */
-const openNewChatAt = (place: NewChatPlace) => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree });
 
 /**
  * 送る前の新しいチャット（下書き）の右クリックのメニューの項目（サイドバーの行・ボードのカード・パネルのタブで共通）。
@@ -22,7 +18,7 @@ const openNewChatAt = (place: NewChatPlace) => openTarget({ kind: "newChat", pro
 export function DraftMenuItems({
   draft,
   onOpen,
-  onNewChat = openNewChatAt,
+  onNewChat,
   onRename,
   onClose,
   before,
@@ -52,7 +48,7 @@ export function DraftMenuItems({
   const written = draft.text.trim() !== "";
   return (
     <div className="menu-items">
-      <NewChatItem place={place} onSelect={() => onNewChat(place)} />
+      <NewChatItem place={place} onNewChat={onNewChat} />
       <div className="menu-separator" role="separator" />
       {onOpen && (
         <MenuItem onSelect={onOpen}>

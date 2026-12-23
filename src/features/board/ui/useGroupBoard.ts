@@ -2,7 +2,6 @@ import { createElement, useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { NewChatItem, useChats } from "@/features/chat/ui";
-import { open } from "@/foundation/ui/navigation/open";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { confirmDeleteGroup, groupsSettings, groupsApi, useGroupMenu } from "@/features/groups/ui";
 import { writeSetting } from "@/foundation/ui/storage";
@@ -39,7 +38,7 @@ export function useGroupBoard({
   // グループの「…」メニュー（右クリックでも開く）
   const groupMenu = useGroupMenu({
     // チャットの右クリックと同じく、どこで始めるか（グループのバッジと作業場所のバッジ「本体」）を項目の右に添える
-    lead: (g) => createElement(NewChatItem, { place: { projectId: g.project_id, group: g.id }, sameAs: "", onSelect: () => open({ kind: "newChat", projectId, groupId: g.id }) }),
+    lead: (g) => createElement(NewChatItem, { place: { projectId: g.project_id, group: g.id }, sameAs: "" }),
     onRename: (g) => setRenaming(g.id),
     onDelete: (g) => void removeGroup(g),
   });

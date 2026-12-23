@@ -78,7 +78,7 @@ function UngroupedColumnHead({ count, chats, board, onNewChat }: { count: number
       <IconButton icon={SquarePen} label={`${NO_GROUP_LABEL} で新しいチャット`} title="新しいチャット" onClick={onNewChat} />
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label={`「${NO_GROUP_LABEL}」の操作`} onClose={menu.close}>
-          {menuGroups([[<NewChatItem key="new" place={{ projectId: board.projectId }} sameAs="" onSelect={onNewChat} />], [<BulkSeenItem key="seen" chats={chats} />]])}
+          {menuGroups([[<NewChatItem key="new" place={{ projectId: board.projectId }} sameAs="" />], [<BulkSeenItem key="seen" chats={chats} />]])}
         </PopupMenu>
       )}
     </header>
