@@ -14,7 +14,7 @@ import {
   VIEW_FIELDS,
   viewField,
 } from "./viewFields";
-import { VIEW_KEYS, type SidebarView, type SidebarViewState } from "./viewSettings";
+import { VIEW_KEYS, VIEW_SETTINGS, type SidebarView, type SidebarViewState, type ViewKey } from "./viewSettings";
 
 const base: SidebarViewState = {
   layout: "stack",
@@ -31,13 +31,21 @@ const base: SidebarViewState = {
 };
 const view = (id: string, state: Partial<SidebarViewState> = {}): SidebarView => ({ id, name: `v${id}`, state: { ...base, ...state } });
 
-test("parseSidebarViewState: 合う形だけ読み、知らない値・足りない項目があれば捨てる", () => {
+test("parseSidebarViewState: 合う形だけ読み、知らない値があれば捨てる", () => {
   assert.deepEqual(parseSidebarViewState({ ...base, extra: 1 }), base);
   assert.equal(parseSidebarViewState({ ...base, layout: "grid" }), undefined);
   assert.equal(parseSidebarViewState({ ...base, chatCompact: "1" }), undefined);
-  const { waitingOrder: _, ...missing } = base;
-  assert.equal(parseSidebarViewState(missing), undefined);
   assert.equal(parseSidebarViewState(null), undefined);
+});
+
+test("parseSidebarViewState: 足りない項目は、その設定の初めの値で埋める（ほかの項目は保存した値のまま）", () => {
+  const initial = Object.fromEntries(VIEW_KEYS.map((k) => [k, VIEW_SETTINGS[k].initial])) as SidebarViewState;
+  // どの項目も、設定の初めの値と違う見え方
+  const saved = Object.fromEntries(VIEW_KEYS.map((k) => [k, viewField(k).choices.find((v) => v !== initial[k])])) as SidebarViewState;
+  for (const key of VIEW_KEYS) {
+    const { [key]: _, ...missing } = saved;
+    assert.deepEqual(parseSidebarViewState(missing), { ...saved, [key]: initial[key] }, key);
+  }
 });
 
 test("sameSidebarViewState: 要対応がオフどうしなら、出し方 × 並べ方は比べない", () => {
@@ -72,14 +80,115 @@ test("初めのビュー: 標準・コンパクト・要対応の順で、どれ
   assert.equal(sameSidebarViewState(standard.state, waiting.state), false);
 });
 
-test("保存したビュー: 前に保存した形（11 個のキーを文字で書いた JSON）をそのまま読み、初めのビューも捨てない", () => {
-  // VIEW_KEYS・SidebarViewState から作らない（キーの名前か値の形を変えると、parseSidebarViewState が保存したビューを捨てるので、ここで落ちるように）
-  const saved = JSON.parse(
-    '{"id":"v1","name":"自分のビュー","state":{"layout":"slide","projectOrder":"manual","projectCompact":true,"showArchivedProjects":true,"grouping":"task","chatOrder":"status","chatCompact":false,"showArchivedChats":true,"waitingOn":true,"waitingScope":"only","waitingOrder":"status"}}',
-  ) as { id: string; name: string; state: unknown };
-  assert.deepEqual(parseSidebarViews([saved]), [saved]);
+// ── 保存したビューの形を守る（利用者が名前を付けて保存したものなので、項目や選べる値を変えたあとも読めるように） ──
+
+test("保存したビューのキーは変えない（変えると、前の値は起動したときに消える。宣言の名前や持ち主を変えるなら、storedAs で前のキーを残す）", () => {
+  assert.equal(storage.settings.savedViews.key, "kickoff:sidebar:saved-views");
+});
+
+/**
+ * 保存してある形（文字のまま。書き換えない。落ちたら、読み方 parseSidebarViewState のほうを直す）。2 つ目は、要対応がオフのビュー。
+ * 3 つ目は、要対応の出し方と並べ方（waitingScope・waitingOrder）が 1 つの項目 waitingView だった形のビュー（waitingView は読まない）。
+ * 項目を足したら、その項目の入ったビューを 1 つ足す（設定の初めの値と違う値で）
+ */
+const STORED_JSON =
+  '[{"id":"v1","name":"自分のビュー","state":{"layout":"slide","projectOrder":"manual","projectCompact":true,"showArchivedProjects":true,"grouping":"task","chatOrder":"status","chatCompact":false,"showArchivedChats":true,"waitingOn":true,"waitingScope":"only","waitingOrder":"status"}},' +
+  '{"id":"v2","name":"要対応がオフのビュー","state":{"layout":"stack","projectOrder":"recent","projectCompact":false,"showArchivedProjects":false,"grouping":"none","chatOrder":"recent","chatCompact":true,"showArchivedChats":false,"waitingOn":false,"waitingScope":"top","waitingOrder":"project"}},' +
+  '{"id":"v3","name":"要対応の出し方を持たないビュー","state":{"layout":"rail","projectOrder":"manual","projectCompact":true,"showArchivedProjects":false,"grouping":"worktree","chatOrder":"manual","chatCompact":false,"showArchivedChats":true,"waitingOn":true,"waitingView":"filter"}}]';
+/**
+ * 上の JSON から読めるはずの値（項目や値の名前を変えたら、JSON でなくここを直す）。項目を足したら、前からあるビューにも、ないときに読む値を書く
+ * （3 つ目の waitingScope・waitingOrder もそう。設定の初めの値で読む）。
+ * あとで設定の初めの値を変えてここが落ちたら、読み方に前の値を残す（前からあるビューの見え方が、黙って変わらないように）
+ */
+const STORED_READS: readonly SidebarView[] = [
+  {
+    id: "v1",
+    name: "自分のビュー",
+    state: {
+      layout: "slide",
+      projectOrder: "manual",
+      projectCompact: true,
+      showArchivedProjects: true,
+      grouping: "task",
+      chatOrder: "status",
+      chatCompact: false,
+      showArchivedChats: true,
+      waitingOn: true,
+      waitingScope: "only",
+      waitingOrder: "status",
+    },
+  },
+  {
+    id: "v2",
+    name: "要対応がオフのビュー",
+    state: {
+      layout: "stack",
+      projectOrder: "recent",
+      projectCompact: false,
+      showArchivedProjects: false,
+      grouping: "none",
+      chatOrder: "recent",
+      chatCompact: true,
+      showArchivedChats: false,
+      waitingOn: false,
+      waitingScope: "top",
+      waitingOrder: "project",
+    },
+  },
+  {
+    id: "v3",
+    name: "要対応の出し方を持たないビュー",
+    state: {
+      layout: "rail",
+      projectOrder: "manual",
+      projectCompact: true,
+      showArchivedProjects: false,
+      grouping: "worktree",
+      chatOrder: "manual",
+      chatCompact: false,
+      showArchivedChats: true,
+      waitingOn: true,
+      waitingScope: "top",
+      waitingOrder: "project",
+    },
+  },
+];
+
+test("保存したビュー: 保存してある形が、どれも読めるはずの値で読める。初めのビューも捨てない", () => {
+  assert.deepEqual(parseSidebarViews(storage.settings.savedViews.decode(STORED_JSON) ?? []), STORED_READS);
+  // 当てたあとの見え方は、どの項目も値を持つ。ない項目を比べ方で扱わないと、当てても選んでいるビューにならない
+  const initialState = Object.fromEntries(VIEW_KEYS.map((k) => [k, VIEW_SETTINGS[k].initial])) as SidebarViewState;
+  for (const { name, state } of STORED_READS) assert.ok(sameSidebarViewState(state, { ...initialState, ...state }), `${name} は、当てたあとも選んでいるビューにならない（ない項目を、比べ方で扱う）`);
   const initial = storage.settings.savedViews.initial;
   assert.equal(parseSidebarViews(initial).length, initial.length);
+});
+
+test("保存したビュー: どの項目も、設定の初めの値と違う値が、保存してある形のどれかに入っている（初めの値だけだと、名前を変えて読めなくなっても、初めの値で埋まって気づけない）", () => {
+  const read = parseSidebarViews(storage.settings.savedViews.decode(STORED_JSON) ?? []);
+  for (const key of VIEW_KEYS) {
+    const found = read.some(({ state }) => state[key] !== undefined && state[key] !== VIEW_SETTINGS[key].initial);
+    assert.ok(found, `初めの値と違う ${key} がない（足した項目なら、STORED_JSON に、その項目の入ったビューを 1 つ足し、STORED_READS にも書く。名前を変えたなら、読み方に読み替えを書く）`);
+  }
+});
+
+/** いままでに保存できた値（文字のまま。選べる値を足したら、ここにも足す。消した・名前を変えた値も残し、読み方に読み替えを書く） */
+const STORED_VALUES: Record<ViewKey, readonly (string | boolean)[]> = {
+  layout: ["stack", "slide", "rail"],
+  projectOrder: ["manual", "recent"],
+  projectCompact: [true, false],
+  showArchivedProjects: [true, false],
+  grouping: ["none", "group", "worktree", "task"],
+  chatOrder: ["recent", "status", "manual"],
+  chatCompact: [true, false],
+  showArchivedChats: [true, false],
+  waitingOn: [true, false],
+  waitingScope: ["only", "top", "project"],
+  waitingOrder: ["project", "status"],
+};
+
+test("保存したビュー: いままでに保存できた値はどれも読め、いま選べる値はどれもその一覧にある", () => {
+  for (const [key, values] of Object.entries(STORED_VALUES)) for (const value of values) assert.ok(parseSidebarViewState({ ...base, [key]: value }), `読めない（読み方に、読み替えを書く）: ${key} ${value}`);
+  for (const key of VIEW_KEYS) for (const value of viewField(key).choices) assert.ok(STORED_VALUES[key].includes(value), `STORED_VALUES に足す: ${key} ${value}`);
 });
 
 test("patchOf: プロジェクト内の上にするときは並べ方をプロジェクト別に戻す（ほかの出し方はそのまま）", () => {
