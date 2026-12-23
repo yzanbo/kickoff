@@ -14,6 +14,9 @@ export interface AlsoDeleting {
   remotes: readonly string[];
 }
 
+/** 数える相手（ワークツリーか、ワークツリーのないブランチ。root が null なら、失う変更はない） */
+export type LossTarget = Pick<GitWorktree, "branch" | "head"> & { root: string | null; main?: boolean };
+
 const NONE: Counted = { ok: true, count: 0 };
 
 async function counted(read: () => Promise<number>): Promise<Counted> {
@@ -39,15 +42,15 @@ export const countOnlyHere = (repo: string, tip: string, detached: boolean, also
   countCommits(repo, [tip, "--not", ...also.branches.map((b) => `--exclude=${b}`), "--branches", ...(detached ? ["--tags"] : []), ...also.remotes.map((r) => `--exclude=${r}`), "--remotes"]);
 
 /**
- * ワークツリーを消すと失うもの。このワークツリーのブランチは、消すかを選ぶ前でも除いて数える（ブランチも消すと、いくつ失うかを出すため）。
+ * 消すと失うもの。相手のブランチは、消すかを選ぶ前でも除いて数える（ブランチも消すと、いくつ失うかを出すため）。
  * git は 1 つずつ流す（全変更が同時に流す数を絞るため）
  */
-export async function lossOf(repo: string, worktree: GitWorktree, opts: { hasRemote: boolean; also?: AlsoDeleting }): Promise<WorktreeLoss> {
-  const { branch } = worktree;
+export async function lossOf(repo: string, target: LossTarget, opts: { hasRemote: boolean; also?: AlsoDeleting }): Promise<WorktreeLoss> {
+  const { branch, root } = target;
   const also: AlsoDeleting = { branches: [...new Set([...(branch ? [branch] : []), ...(opts.also?.branches ?? [])])], remotes: opts.also?.remotes ?? [] };
   // ワークツリーは一番上ごと消えるので、変更は一番上から数える（フォルダがない・別のものなら、失う変更はない）
-  const changes = await counted(async () => (worktree.main || (await folderStateOf(repo, worktree.root)) === "present" ? changedCount(worktree.root) : 0));
-  const tip = (branch ? await shaOf(repo, `refs/heads/${branch}`) : worktree.head) || null;
+  const changes = await counted(async () => (root !== null && (target.main || (await folderStateOf(repo, root)) === "present") ? changedCount(root) : 0));
+  const tip = (branch ? await shaOf(repo, `refs/heads/${branch}`) : target.head) || null;
   const base = { tip, detached: branch === null, changes, has_remote: opts.hasRemote };
   if (tip === null) {
     const unknown: Counted = { ok: false, reason: "いまのコミットが分かりません" };

@@ -70,6 +70,7 @@
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す（裏で後片付け） | worktrees | T:routes.worktreeTrash,routes.worktreeCleanup,branchRemove,branchTrash,removalToasts,leftoverNotice,M |
 | CODE-048 | チャットの作業場所を途中で変える（本体⇄ワークツリー。続けられない AI は新しい会話に。確認は省ける） | workplaceMove | T:routes.workplace,moveWorkplace,M |
+| CODE-059 | タスクに残ったワークツリー（チャットが離れた・フォルダだけ消えた）とブランチを、完了確認と取消に出して片付ける。はじめは「残す」。記録との違い・ほかのタスクでも使っていることを添え、見せたあとで変わったら消さずに出し直す | tasks | T:leftoversModel,scenarios/taskLeftovers,closingModel,closing/run,M |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |

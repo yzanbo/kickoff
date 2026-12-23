@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { ClosingItem, ClosingPlan } from "@shared/tasks/closing";
+import type { BranchItem, ClosingItem, ClosingPlan, WorktreeItem } from "@shared/tasks/closing";
 import type { Counted, WorktreeLoss } from "@shared/worktrees/loss";
 import { archiveHelpOf, changesUsers, changesWorking, closingItemView, closingPicksOf, closingResultLines, commitsWarningOf, deletingBranchesOf, NO_SELECTION, selectionBlockOf, waitingNoteOf, withChoice, withExtra } from "./closingModel";
 
 const n = (count: number): Counted => ({ ok: true, count });
 const loss = (patch: Partial<WorktreeLoss> = {}): WorktreeLoss => ({ tip: "a", detached: false, changes: n(0), unpushed: n(0), only_here: n(0), has_remote: true, pushed: true, ...patch });
-const item = (patch: Partial<ClosingItem> = {}): ClosingItem => ({
+const item = (patch: Partial<WorktreeItem> = {}): WorktreeItem => ({
   kind: "worktree",
   path: "/w/feat",
   branch: "feat",
+  folder: "present",
+  missing_volume: null,
+  used_before: false,
+  drift: "same",
+  also_in: [],
   locked: false,
   working: false,
   users: [1],
@@ -18,19 +23,20 @@ const item = (patch: Partial<ClosingItem> = {}): ClosingItem => ({
   extras: { compose_names: [], db_connections: [], terminals: [] },
   ...patch,
 });
+const left = (patch: Partial<BranchItem> = {}): BranchItem => ({ kind: "branch", branch: "old", loss: loss(), drift: "same", also_in: [], ...patch });
 const plan = (...items: ClosingItem[]): ClosingPlan => ({ chats: 1, pinned: 0, working: [], waiting: 0, items });
-const FOLDER = withChoice(NO_SELECTION, "/w/feat", "folder");
-const BOTH = withChoice(NO_SELECTION, "/w/feat", "both");
+const FOLDER = withChoice(NO_SELECTION, item(), "folder");
+const BOTH = withChoice(NO_SELECTION, item(), "both");
 
 test("選択肢: はじめは「残す」。ブランチがあれば 3 択、外れていれば 2 択。ロック・作業中なら消すほうを選べず、理由を出す", () => {
   const view = closingItemView(item(), NO_SELECTION);
-  assert.deepEqual([view.name, view.choice, view.options.map((o) => o.label)], ["feat", "keep", ["残す", "ワークツリーだけ消す", "ワークツリーとブランチを消す"]]);
+  assert.deepEqual([view.title, view.choice, view.options.map((o) => o.label), view.about], ["ワークツリー「feat」", "keep", ["残す", "ワークツリーだけ消す", "ワークツリーとブランチを消す"], []]);
   const detached = closingItemView(item({ branch: null, loss: loss({ detached: true }) }), NO_SELECTION);
   assert.deepEqual(detached.options.map((o) => o.label), ["残す", "ワークツリーを消す"]);
-  for (const patch of [{ locked: true }, { working: true }]) {
+  for (const patch of [{ locked: true }, { working: true }, { missing_volume: "USB" }]) {
     const stuck = closingItemView(item(patch), BOTH);
     assert.deepEqual(stuck.options.map((o) => o.disabled), [false, true, true]);
-    assert.match(stuck.locked ?? "", /消せません/);
+    assert.match(stuck.about.join(), /(消せ|片付けられ)ません/);
     assert.match(selectionBlockOf(plan(item(patch)), BOTH) ?? "", /「残す」を選んでください/);
     assert.equal(selectionBlockOf(plan(item(patch)), NO_SELECTION), null);
   }
@@ -53,9 +59,9 @@ test("注意と、一緒に消せるものは、消すほうを選んだとき�
 test("送る形: 残すものは送らない。見せたもの（ブランチ・失うもの）を添え、外したチェックだけを消さない。ターミナルは、見せていなければ閉じる", () => {
   const used = item({ extras: { compose_names: ["app-feat"], db_connections: [], terminals: [{ title: "dev", command: null }] } });
   assert.deepEqual(closingPicksOf(plan(used), NO_SELECTION), []);
-  const [pick] = closingPicksOf(plan(used), withExtra(BOTH, "/w/feat", "down_volumes", false));
-  assert.deepEqual(pick, { kind: "worktree", path: "/w/feat", branch: "feat", delete_branch: true, seen: used.loss, down_volumes: false, drop_db_connections: false, close_terminals: true });
-  assert.equal(closingPicksOf(plan(item()), FOLDER)[0]?.close_terminals, true);
+  const [pick] = closingPicksOf(plan(used), withExtra(BOTH, used, "down_volumes", false));
+  assert.deepEqual(pick, { kind: "worktree", path: "/w/feat", branch: "feat", folder: "present", delete_branch: true, seen: used.loss, down_volumes: false, drop_db_connections: false, close_terminals: true });
+  assert.deepEqual(closingPicksOf(plan(item()), FOLDER).map((p) => p.kind === "worktree" && p.close_terminals), [true]);
   // もうないフォルダの選びは捨てる
   assert.deepEqual(closingPicksOf(plan(item({ path: "/w/other" })), BOTH), []);
 });
@@ -65,15 +71,42 @@ test("「ブランチも消す」を選んだあとでブランチから外れ�
   const view = closingItemView(detached, BOTH);
   assert.deepEqual([view.choice, view.notes, view.extras], ["keep", [], []]);
   assert.deepEqual([closingPicksOf(plan(detached), BOTH), commitsWarningOf(plan(detached), BOTH), selectionBlockOf(plan({ ...detached, locked: true }), BOTH)], [[], null, null]);
-  assert.deepEqual([closingItemView(detached, FOLDER).choice, closingPicksOf(plan(detached), FOLDER).map((p) => p.delete_branch)], ["folder", [false]]);
+  assert.deepEqual([closingItemView(detached, FOLDER).choice, closingPicksOf(plan(detached), FOLDER).map((p) => p.kind === "worktree" && p.delete_branch)], ["folder", [false]]);
   assert.equal(closingItemView(item(), BOTH).choice, "both");
 });
 
-test("まとめて数え直すブランチは、ワークツリーが 2 つ以上あるときに、ブランチも消すと選んだもの（名前の順）", () => {
+test("フォルダのないワークツリー: 片付けるのは記録で、直し方を添える。選んだあとでフォルダの様子が変わったら「残す」と読む", () => {
+  const gone = item({ folder: "missing", used_before: true });
+  const view = closingItemView(gone, NO_SELECTION);
+  assert.deepEqual(view.options.map((o) => o.label), ["残す", "記録だけ片付ける", "記録とブランチを消す"]);
+  assert.deepEqual(closingItemView(item({ folder: "missing", branch: null }), NO_SELECTION).options.map((o) => o.label), ["残す", "記録だけ片付ける"]);
+  assert.match(view.about.join("\n"), /このタスクで使っていました\nフォルダが見つかりません。.*git worktree repair/);
+  assert.match(closingItemView(item({ folder: "replaced" }), NO_SELECTION).about.join(), /別のフォルダがあります/);
+  const record = withChoice(NO_SELECTION, gone, "folder");
+  assert.deepEqual(closingPicksOf(plan(gone), record).map((p) => p.kind === "worktree" && p.folder), ["missing"]);
+  // フォルダが戻った: 同じ選びのままだと、フォルダごと消えてしまう
+  const back = item();
+  assert.deepEqual([closingItemView(back, record).choice, closingPicksOf(plan(back), record)], ["keep", []]);
+});
+
+test("残ったブランチ: 「残す / 消す」で選ぶ。記録との違いとほかのタスクを添え、消すなら 3 日の注意を出して、名前と見せたものだけを送る", () => {
+  const branch = left({ drift: "added", also_in: [{ number: 140, name: "別の作業", project: null }], loss: loss({ only_here: n(1) }) });
+  const view = closingItemView(branch, NO_SELECTION);
+  assert.deepEqual([view.title, view.path, view.choice, view.options.map((o) => o.label), view.notes], ["ブランチ「old」", null, "keep", ["残す", "消す"], []]);
+  assert.deepEqual(view.about, ["このタスクで使ったブランチが、手元に残っています", "最後の作業のあとに、コミットが足されています", "ほかのタスク（0140 別の作業）でも使っています"]);
+  assert.match(closingItemView(left({ drift: "other" }), NO_SELECTION).about.join(), /別の作業に使われているかもしれません/);
+  const removing = withChoice(NO_SELECTION, branch, "both");
+  assert.match(closingItemView(branch, removing).notes.join("\n"), /3 日を過ぎると戻せません/);
+  assert.deepEqual(closingPicksOf(plan(item(), branch), removing), [{ kind: "branch", branch: "old", seen: branch.loss }]);
+  assert.deepEqual(deletingBranchesOf(plan(item(), branch), removing), ["old"]);
+  assert.match(commitsWarningOf(plan(branch), removing) ?? "", /・old: 1 件/);
+});
+
+test("まとめて数え直すブランチは、残っているものが 2 つ以上あるときに、ブランチも消すと選んだもの（名前の順）", () => {
   const [a, b] = [item({ path: "/w/a", branch: "a" }), item({ path: "/w/b", branch: "b" })];
-  const both = withChoice(withChoice(NO_SELECTION, "/w/b", "both"), "/w/a", "both");
+  const both = withChoice(withChoice(NO_SELECTION, b, "both"), a, "both");
   assert.deepEqual(deletingBranchesOf(plan(b, a), both), ["a", "b"]);
-  assert.deepEqual(deletingBranchesOf(plan(b, a), withChoice(both, "/w/a", "folder")), ["b"]);
+  assert.deepEqual(deletingBranchesOf(plan(b, a), withChoice(both, a, "folder")), ["b"]);
   assert.deepEqual([deletingBranchesOf(plan(a), both), deletingBranchesOf(undefined, both)], [[], []]);
 });
 
@@ -105,16 +138,16 @@ test("アーカイブの添え書き・再開待ちの注意・結果の文", ()
   assert.equal(waitingNoteOf(2, "cancelled"), "再開を待っているチャットが 2 件あります。取消にすると、再開を取り消します。");
   assert.deepEqual(
     closingResultLines({
-      removed: [{ name: "a", branch_deleted: true }, { name: "b", branch_deleted: false }],
+      removed: [{ kind: "worktree", name: "a", branch_deleted: true }, { kind: "worktree", name: "b", branch_deleted: false }, { kind: "branch", name: "old", branch_deleted: true }],
       dropped: 1,
       archived: 0,
       kept_chats: ["調べもの", "レビュー"],
-      failures: [{ kind: "worktree", name: "c", reason: "だめ" }, { kind: "state", name: "完了", reason: "作業中" }],
+      failures: [{ kind: "worktree", name: "c", reason: "だめ" }, { kind: "branch", name: "d", reason: "使用中" }, { kind: "state", name: "完了", reason: "作業中" }],
     }),
     {
-      failed: ["ワークツリー「c」を消せませんでした: だめ", "「完了」に移せませんでした: 作業中"],
+      failed: ["ワークツリー「c」を消せませんでした: だめ", "ブランチ「d」を消せませんでした: 使用中", "「完了」に移せませんでした: 作業中"],
       kept: ["作業中なので、アーカイブせずに残しました: 調べもの・レビュー"],
-      done: ["消しました: a（ブランチも）・b", "1 件の再開を取り消しました（指示は、止めた送信待ちに残っています）"],
+      done: ["消しました: a（ブランチも）・b・ブランチ old", "1 件の再開を取り消しました（指示は、止めた送信待ちに残っています）"],
     },
   );
 });

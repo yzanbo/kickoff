@@ -4,7 +4,7 @@
 import path from "node:path";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
-import type { GitWorktree } from "@shared/foundation/workplace";
+import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
@@ -35,6 +35,8 @@ import { awaitingCopy } from "./trashCopy";
 export interface FinishOptions {
   /** コミットしていない変更がある・あるか分からないときも消す（変更はフォルダごとゴミ箱へ移る） */
   force: boolean;
+  /** 頼んだ人に見せたフォルダの様子（消す直前に違っていれば断る。見せていなければ省く） */
+  folder?: FolderState;
   /** 取り出していたブランチも消す（先は、取り込み済みでも控えに入れる） */
   deleteBranch: boolean;
   /** Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも消す */
@@ -186,6 +188,7 @@ export class WorktreeRemover {
     const folder = target.path;
     const users = this.usersOf(target, list);
     const facts = await inspectWorktree(project, target, list, this.deps.mergeChecks);
+    if (opts.folder !== undefined && opts.folder !== facts.folder) throw new Invalid("ワークツリーのフォルダの様子が変わりました。もう一度確かめてください");
     // 画面・AI・スマホ・タスクの片付けのどれもここを通る。Conflict にすると、AI には作業中のチャットがあると伝わるので Invalid
     const volume = facts.folder === "missing" ? await missingVolumeOf(target.root) : null;
     if (volume !== null) throw new Invalid(`ワークツリーのあるディスク「${volume}」が見えません。外れているかもしれないので、片付けられません（つなぎ直してから、もう一度試してください）`);

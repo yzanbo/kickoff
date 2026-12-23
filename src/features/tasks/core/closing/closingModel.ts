@@ -1,7 +1,7 @@
 // 片付けの純粋な決まり: 知らせの印・知らせを出すか・［完了にしない］で戻す先・使い方ごとの違い・見せたときから変わったか。
 // 印を書くのは状態を移す 1 か所（stateMoves の moveInTx）、手順は run.ts
 import { isAiTurnState, isClosedState, type TaskState } from "@shared/chat/chatTask";
-import { worktreeNameOf, type ClosingBody, type ClosingPick, type ClosingResult } from "@shared/tasks/closing";
+import { worktreeNameOf, type BranchPick, type ClosingBody, type ClosingResult, type WorktreeItem, type WorktreePick } from "@shared/tasks/closing";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import { isStepWritingState } from "@shared/tasks/steps";
 import type { Actor } from "@shared/tasks/types";
@@ -89,13 +89,32 @@ export const CLOSING_RULES: Record<NonNullable<ClosingBody["to"]> | "stay", Clos
 
 export const emptyResult = (): ClosingResult => ({ removed: [], dropped: 0, archived: 0, kept_chats: [], failures: [] });
 
-/** 見せたときから変わったので、消さずに出し直す理由（消してよければ null。now = いまの一覧の行と、調べ直した失うもの。もうなければ null） */
-export function reshowReasonOf(pick: ClosingPick, now: { worktree: Pick<GitWorktree, "branch" | "path" | "locked">; loss: WorktreeLoss } | null): string | null {
-  if (now === null) return `ワークツリー「${worktreeNameOf(pick)}」は、もうありません`;
-  const name = worktreeNameOf(now.worktree);
-  if (now.worktree.branch !== pick.branch) return `ワークツリー「${worktreeNameOf(pick)}」のブランチが変わりました`;
-  if (now.worktree.locked) return `ワークツリー「${name}」はロックされているので消せません`;
-  const unknown = lossUnknown(now.loss, pick.delete_branch);
-  if (unknown !== null) return `ワークツリー「${name}」に失うものがあるか調べられませんでした: ${unknown}`;
-  return lossGrew(pick.seen, now.loss, pick.delete_branch) ? `ワークツリー「${name}」を消すと失うものが増えました` : null;
+/** 調べ直したワークツリー（remains = いまも、このタスクに残っているものとして選ばれるか） */
+export interface WorktreeNow extends Pick<WorktreeItem, "folder" | "missing_volume"> {
+  worktree: Pick<GitWorktree, "branch" | "path" | "locked">;
+  loss: WorktreeLoss;
+  remains: boolean;
 }
+
+/** 失うものが分からない・増えた理由（どちらでもなければ null） */
+function lossReason(subject: string, seen: WorktreeLoss, now: WorktreeLoss, deleteBranch: boolean): string | null {
+  const unknown = lossUnknown(now, deleteBranch);
+  if (unknown !== null) return `${subject}に失うものがあるか調べられませんでした: ${unknown}`;
+  return lossGrew(seen, now, deleteBranch) ? `${subject}を消すと失うものが増えました` : null;
+}
+
+/** ワークツリーが見せたときから変わったので、消さずに出し直す理由（消してよければ null。now = もうなければ null） */
+export function worktreeReshowReason(pick: WorktreePick, now: WorktreeNow | null): string | null {
+  const subject = `ワークツリー「${worktreeNameOf(pick)}」`;
+  if (now === null) return `${subject}は、もうありません`;
+  if (now.worktree.branch !== pick.branch) return `${subject}のブランチが変わりました`;
+  if (now.folder !== pick.folder) return `${subject}のフォルダの様子が変わりました`;
+  if (!now.remains) return `${subject}は、いまは片付けられません（ほかのタスクのチャットが使い始めたなど）`;
+  if (now.missing_volume !== null) return `${subject}のあるディスク「${now.missing_volume}」が見えません`;
+  if (now.worktree.locked) return `${subject}はロックされているので消せません`;
+  return lossReason(subject, pick.seen, now.loss, pick.delete_branch);
+}
+
+/** ブランチが見せたときから変わったので、消さずに出し直す理由（now = 残っているものとして選ばれなければ null） */
+export const branchReshowReason = (pick: BranchPick, now: WorktreeLoss | null): string | null =>
+  now === null ? `ブランチ「${pick.branch}」は、もう残っていないか、ほかで使われています` : lossReason(`ブランチ「${pick.branch}」`, pick.seen, now, true);

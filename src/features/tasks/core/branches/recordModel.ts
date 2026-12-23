@@ -1,4 +1,5 @@
 // ブランチの記録の書き替えの決まり（純粋な関数）。読めなかったもの・消えた設定で、前に分かっていたことを消さない
+import type { BranchDrift } from "@shared/tasks/closing";
 import type { TaskBranchRecord } from "@/features/tasks/core/db/taskBranches";
 
 /** Git から読んだブランチのいまの様子 */
@@ -30,12 +31,6 @@ export function nextRecord(before: TaskBranchRecord | undefined, read: BranchRea
   const same = before && before.tip === next.tip && before.remote === next.remote && before.remote_branch === next.remote_branch && before.remote_repo === next.remote_repo;
   return same ? null : next;
 }
-
-/**
- * 記録した先と、いまの先の違い。added = 記録した先の子孫で、記録した先がまだ取り込まれていない（続きの作業）。
- * other = 履歴が分かれているか、記録した先がもう取り込まれている（同じ名前で始めた別の作業かもしれない）。unknown = 記録か先を読めない
- */
-export type BranchDrift = "same" | "added" | "other" | "unknown";
 
 /** 違いを決める（facts は、2 つの先が違うときだけ聞く。null = 記録した先のコミットが見つからない） */
 export function driftOf(recorded: string | null, now: string | null, facts: { descends: boolean; merged: boolean } | null): BranchDrift {

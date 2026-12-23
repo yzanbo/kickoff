@@ -1,13 +1,13 @@
 import "./ClosingFields.css";
 import { useId } from "react";
-import type { ClosingResult } from "@shared/tasks/closing";
+import { closingKey, type ClosingItem, type ClosingResult } from "@shared/tasks/closing";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { cx } from "@/foundation/ui/lib/cx";
-import { archiveHelpOf, closingItemView, closingResultLines, waitingNoteOf, withChoice, withExtra, type ClosingItemView, type ClosingSelection } from "./closingModel";
+import { archiveHelpOf, closingItemView, closingResultLines, waitingNoteOf, withChoice, withExtra, type ClosingSelection } from "./closingModel";
 import type { Closing } from "./useClosing";
 
-/** 片付けの選び（チャットのアーカイブと、ワークツリーごとの残す/消す）。残っているものがなければ何も出さない */
+/** 片付けの選び（チャットのアーカイブと、ワークツリー・ブランチごとの残す/消す）。残っているものがなければ何も出さない */
 export function ClosingFields({ closing, disabled }: { closing: Closing; disabled: boolean }) {
   const { plan, selection, setSelection, changed } = closing;
   if (plan === undefined) {
@@ -21,34 +21,34 @@ export function ClosingFields({ closing, disabled }: { closing: Closing; disable
         <CheckField label="つないだチャットもアーカイブする" help={archiveHelpOf(plan)} checked={selection.archive} disabled={disabled} onChange={(archive) => setSelection((s) => ({ ...s, archive }))} />
       )}
       {plan.items.map((item) => (
-        <WorktreeField key={item.path} view={closingItemView(item, selection)} disabled={disabled} change={setSelection} />
+        <ItemField key={closingKey(item)} item={item} selection={selection} disabled={disabled} change={setSelection} />
       ))}
       {waiting !== null && <Lines lines={[waiting]} className="muted" />}
     </div>
   );
 }
 
-/** ワークツリー 1 つの選び（消すほうを選ぶと、失うものと、一緒に消せるものを出す） */
-function WorktreeField({ view, disabled, change }: { view: ClosingItemView; disabled: boolean; change: (next: (s: ClosingSelection) => ClosingSelection) => void }) {
+/** ワークツリーかブランチ 1 つの選び（消すほうを選ぶと、失うものと、一緒に消せるものを出す） */
+function ItemField({ item, selection, disabled, change }: { item: ClosingItem; selection: ClosingSelection; disabled: boolean; change: (next: (s: ClosingSelection) => ClosingSelection) => void }) {
   const group = useId();
-  const { path } = view;
+  const view = closingItemView(item, selection);
   return (
     <fieldset className="task-closing-item" disabled={disabled}>
-      <legend className="field-label" title={path}>
-        ワークツリー「{view.name}」
+      <legend className="field-label" title={view.path ?? undefined}>
+        {view.title}
       </legend>
+      <Lines lines={view.about} className="muted" />
       {view.options.map((o) => (
         <label key={o.value} className={cx("check", o.disabled && "disabled")}>
-          <input type="radio" name={group} disabled={o.disabled} checked={view.choice === o.value} onChange={() => change((s) => withChoice(s, path, o.value))} />
+          <input type="radio" name={group} disabled={o.disabled} checked={view.choice === o.value} onChange={() => change((s) => withChoice(s, item, o.value))} />
           <span>{o.label}</span>
         </label>
       ))}
-      {view.locked !== null && <Lines lines={[view.locked]} className="muted" />}
       {(view.notes.length > 0 || view.extras.length > 0) && (
         <div className="task-closing-more">
           <Lines lines={view.notes} className="warn-text" />
           {view.extras.map((c) => (
-            <CheckField key={c.key} label={c.label} help={c.help} checked={c.checked} disabled={disabled} onChange={(on) => change((s) => withExtra(s, path, c.key, on))} />
+            <CheckField key={c.key} label={c.label} help={c.help} checked={c.checked} disabled={disabled} onChange={(on) => change((s) => withExtra(s, item, c.key, on))} />
           ))}
         </div>
       )}

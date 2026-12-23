@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
-import type { ClosingPick } from "@shared/tasks/closing";
+import type { WorktreePick } from "@shared/tasks/closing";
 import type { WorktreeLoss } from "@shared/worktrees/loss";
-import { closingBackOf, closingMarkOnMove, NO_CLOSING_MARK, reshowReasonOf, showsClosing, showsMarkedNotice } from "./closingModel";
+import { branchReshowReason, closingBackOf, closingMarkOnMove, NO_CLOSING_MARK, showsClosing, showsMarkedNotice, worktreeReshowReason, type WorktreeNow } from "./closingModel";
 
 const NOW = "2026-12-01T00:00:00.000Z";
 
@@ -68,14 +68,33 @@ test("戻す先（完了確認）: 印によらず、完了・取消・完了確
 
 const n = (count: number) => ({ ok: true as const, count });
 const loss = (patch: Partial<WorktreeLoss> = {}): WorktreeLoss => ({ tip: "a", detached: false, changes: n(0), unpushed: n(0), only_here: n(0), has_remote: true, pushed: true, ...patch });
-const pick = (patch: Partial<ClosingPick> = {}): ClosingPick => ({ kind: "worktree", path: "/w/feat", branch: "feat", delete_branch: false, seen: loss(), down_volumes: false, drop_db_connections: false, close_terminals: false, ...patch });
+const pick = (patch: Partial<WorktreePick> = {}): WorktreePick => ({ kind: "worktree", path: "/w/feat", branch: "feat", folder: "present", delete_branch: false, seen: loss(), down_volumes: false, drop_db_connections: false, close_terminals: false, ...patch });
 
-test("出し直す理由: もうない・ブランチが変わった・ロックされた・数えられない・失うものが増えた。変わっていなければ消してよい", () => {
-  const now = (patch: Partial<{ branch: string | null; locked: boolean }>, l = loss()) => ({ worktree: { path: "/w/feat", branch: "feat", locked: false, ...patch }, loss: l });
-  assert.equal(reshowReasonOf(pick(), now({})), null);
-  assert.match(reshowReasonOf(pick(), null) ?? "", /もうありません/);
-  assert.match(reshowReasonOf(pick(), now({ branch: "other" })) ?? "", /ブランチが変わりました/);
-  assert.match(reshowReasonOf(pick(), now({ locked: true })) ?? "", /ロック/);
-  assert.match(reshowReasonOf(pick(), now({}, loss({ changes: { ok: false, reason: "だめ" } }))) ?? "", /調べられませんでした: だめ/);
-  assert.match(reshowReasonOf(pick(), now({}, loss({ changes: n(1) }))) ?? "", /増えました/);
+test("出し直す理由（ワークツリー）: もうない・ブランチかフォルダの様子が変わった・ほかで使い始めた・ディスクが見えない・ロックされた・数えられない・失うものが増えた。変わっていなければ消してよい", () => {
+  const now = (row: Partial<WorktreeNow["worktree"]> = {}, patch: Partial<WorktreeNow> = {}): WorktreeNow => ({
+    worktree: { path: "/w/feat", branch: "feat", locked: false, ...row },
+    folder: "present",
+    missing_volume: null,
+    remains: true,
+    loss: loss(),
+    ...patch,
+  });
+  const reason = (at: WorktreeNow | null) => worktreeReshowReason(pick(), at) ?? "";
+  assert.equal(worktreeReshowReason(pick(), now()), null);
+  assert.match(reason(null), /もうありません/);
+  assert.match(reason(now({ branch: "other" })), /ブランチが変わりました/);
+  assert.match(reason(now({}, { folder: "missing" })), /フォルダの様子が変わりました/);
+  assert.match(reason(now({}, { remains: false })), /いまは片付けられません/);
+  assert.match(reason(now({}, { missing_volume: "USB" })), /「USB」が見えません/);
+  assert.match(reason(now({ locked: true })), /ロック/);
+  assert.match(reason(now({}, { loss: loss({ changes: { ok: false, reason: "だめ" } }) })), /調べられませんでした: だめ/);
+  assert.match(reason(now({}, { loss: loss({ changes: n(1) }) })), /増えました/);
+});
+
+test("出し直す理由（ブランチ）: もう残っていない・数えられない・先が変わって失うものが増えた", () => {
+  const branch = { kind: "branch", branch: "feat", seen: loss() } as const;
+  assert.equal(branchReshowReason(branch, loss()), null);
+  assert.match(branchReshowReason(branch, null) ?? "", /もう残っていないか、ほかで使われています/);
+  assert.match(branchReshowReason(branch, loss({ only_here: { ok: false, reason: "だめ" } })) ?? "", /ブランチ「feat」に失うものがあるか調べられませんでした: だめ/);
+  assert.match(branchReshowReason(branch, loss({ tip: "b", only_here: n(1) })) ?? "", /増えました/);
 });

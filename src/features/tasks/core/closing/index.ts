@@ -5,10 +5,10 @@ import { NO_CLOSING_MARK, showsMarkedNotice } from "./closingModel";
 import { createClosingPlans, type ClosingPlanDeps } from "./plan";
 import { createClosingRun, type ClosingRunDeps } from "./run";
 
-export type { TaskWorktreesSource } from "./plan";
+export type { TaskWorktreesSource } from "./source";
 export type TaskClosings = ReturnType<typeof createTaskClosings>;
 
-export function createTaskClosings(d: Omit<ClosingRunDeps, "plans" | "chats" | "runner"> & Pick<ClosingPlanDeps, "projectName"> & { chats: ClosingRunDeps["chats"] & ClosingPlanDeps["chats"]; runner: ClosingRunDeps["runner"] & ClosingPlanDeps["runner"] }) {
+export function createTaskClosings(d: Omit<ClosingRunDeps, "plans" | "chats" | "runner"> & Pick<ClosingPlanDeps, "projectOf"> & { chats: ClosingRunDeps["chats"] & ClosingPlanDeps["chats"]; runner: ClosingRunDeps["runner"] & ClosingPlanDeps["runner"] }) {
   const s = d.service;
   const plans = createClosingPlans(d);
   const run = createClosingRun({ ...d, plans });

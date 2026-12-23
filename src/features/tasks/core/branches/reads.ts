@@ -1,11 +1,12 @@
 // ブランチの記録のために Git を読む（通信しない。どれも本体のリポジトリから読むので、ワークツリーのフォルダがなくても読める）
 import { isGitHubHost, parseRemoteUrl } from "@shared/foundation/codeHost";
+import type { BranchDrift } from "@shared/tasks/closing";
 import { remoteTargetOf } from "@shared/worktrees/remoteBranch";
 import { isDirectory } from "@/foundation/core/system/paths";
 import { git } from "@/foundation/core/workplace/git";
 import { branchHeadOf, currentBranch, gitCommonDir, isAncestor, readRemotes } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
-import { driftOf, type BranchDrift, type BranchReading } from "./recordModel";
+import { driftOf, type BranchReading } from "./recordModel";
 
 /** GitHub のリポジトリを比べる名前（「ホスト/持ち主/名前」の小文字。GitHub でなければ null）。URL はトークンが入っていることがあるので、そのまま記録しない */
 export function gitHubRepoKey(url: string): string | null {
@@ -43,7 +44,7 @@ export async function sameRepo(a: string, b: string): Promise<boolean> {
 }
 
 /** 既定のブランチとみなす名前（リモートの HEAD が指すものと、main・master。HEAD の記録がないリポジトリもあるので、名前でも見る） */
-async function defaultBranchNames(repo: string): Promise<Set<string>> {
+export async function defaultBranchNames(repo: string): Promise<Set<string>> {
   const names = new Set(["main", "master"]);
   for (const line of await git(repo).lines(["for-each-ref", "--format=%(refname)%00%(symref)", "refs/remotes/*/HEAD"])) {
     const [ref = "", target = ""] = line.split("\0");

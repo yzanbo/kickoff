@@ -6,6 +6,7 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 import { CLOSING_RUNNING_NOTE, type ClosingBody, type ClosingOutcome, type ClosingPlan } from "@shared/tasks/closing";
 import type { TaskDetail } from "@shared/tasks/types";
 import { isBusy, sendAndWait, untilIdle } from "@/features/chat/core/testing";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer";
 
 const worktreeOf = (branch: string): GitWorktree => ({ path: `/w/${branch}`, root: `/w/${branch}`, branch, head: "a", main: false, locked: false, prunable: false, folder_missing: false });
@@ -18,6 +19,7 @@ async function closingTask(branches: string[]) {
   const ctx = setup({ features: ["tasks"] });
   const projectId = ctx.project.id;
   const params = { projectId, number: 1 };
+  gitRepo({ dir: ctx.project.repo_path });
   const list = branches.map(worktreeOf);
   const removed: string[] = [];
   let during: () => Promise<void> = async () => {};
@@ -29,6 +31,8 @@ async function closingTask(branches: string[]) {
       await checking?.();
       return { tip: w.head, detached: false, changes: { ok: true, count: 0 }, unpushed: { ok: true, count: 0 }, only_here: { ok: true, count: 0 }, has_remote: false, pushed: false };
     },
+    folderOf: async () => ({ folder: "present", missing_volume: null }),
+    removeBranch: async () => {},
     extrasOf: () => ({ compose_names: [], db_connections: [], terminals: [] }),
     remove: async (_project, w) => {
       if (removed.length === 0) await during();
@@ -52,7 +56,7 @@ async function closingTask(branches: string[]) {
   const running = async () => (await ctx.api("DELETE /api/projects/:projectId/tasks/:number/cleanup-notice", { params })).status === 409;
   const close = async (body: Partial<ClosingBody> = {}) => {
     const plan = (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: {} })).body as ClosingPlan;
-    const picks = plan.items.map((i) => ({ kind: i.kind, path: i.path, branch: i.branch, delete_branch: true, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false }));
+    const picks = plan.items.flatMap((i) => i.kind === "branch" ? [] : ({ kind: i.kind, path: i.path, branch: i.branch, folder: i.folder, delete_branch: true, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false }));
     return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, window_id: null, ...body } })).body as ClosingOutcome;
   };
   const archived = (id: number) => ctx.store.chats.get(id)?.archived_at !== null;
