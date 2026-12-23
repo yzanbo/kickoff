@@ -49,7 +49,7 @@ export const LANES_OF: Record<BoardKind, readonly BoardLane[]> = { all: ["projec
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
 
-/** 保存した見え方を読む（合わない項目があれば undefined。そのビューは捨てる） */
+/** 保存した見え方を読む（合わない項目があれば undefined。そのビューは画面に出さない。保存には残る） */
 export function parseViewState(value: unknown): BoardViewState | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const v = value as Record<string, unknown>;

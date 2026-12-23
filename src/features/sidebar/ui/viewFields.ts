@@ -204,7 +204,7 @@ export const patchOf = (key: ViewKey, value: Value): Partial<SidebarViewState> =
 
 const isValue = (key: ViewKey, value: unknown) => viewField(key).choices.includes(value as Value);
 
-/** 保存した見え方を読む（知らない値の項目があれば undefined。そのビューは捨てる）。ない項目（あとから足した項目）は、その設定の初めの値で埋める */
+/** 保存した見え方を読む（知らない値の項目があれば undefined。そのビューは画面に出さない。保存には残る）。ない項目（あとから足した項目）は、その設定の初めの値で埋める */
 export function parseSidebarViewState(value: unknown): SidebarViewState | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const v = value as Record<string, unknown>;
@@ -212,7 +212,7 @@ export function parseSidebarViewState(value: unknown): SidebarViewState | undefi
   return VIEW_KEYS.every((k) => isValue(k, state[k])) ? (state as SidebarViewState) : undefined;
 }
 
-/** 保存したビューの一覧を読む（見え方の合わないものは捨てる） */
+/** 保存したビューの一覧を読む（見え方の合わないものは画面に出さない。保存には残る） */
 export const parseSidebarViews = (list: readonly NamedView[]): SidebarView[] => parseNamedViews(list, parseSidebarViewState);
 
 /** 同じ見え方か。選べない項目は比べない（要対応がオフどうしなら、出し方 × 並べ方は見え方が変わらないので） */

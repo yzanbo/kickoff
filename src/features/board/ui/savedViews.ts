@@ -8,7 +8,7 @@ import { parseViewState, type BoardViewState } from "./layout";
 /** 保存したビュー 1 つ（名前を付けた見え方。一覧の操作は土台の useNamedViews） */
 export type SavedView = NamedView<BoardViewState>;
 
-/** 保存したビューの一覧を読む（見え方の合わないものは捨てる） */
+/** 保存したビューの一覧を読む（見え方の合わないものは画面に出さない。保存には残る） */
 export const parseSavedViews = (list: readonly NamedView[]): SavedView[] => parseNamedViews(list, parseViewState);
 
 /**
