@@ -5,8 +5,8 @@
 import type { WorkplaceMoveReservation } from "@shared/chat/chatLive";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict } from "@/foundation/core/errors";
-import { LINGERING_SETTLE_MS } from "@/foundation/core/feature";
 import type { Log } from "@/foundation/core/kernel";
+import { settleWork } from "@/foundation/core/lingering";
 import type { ChatRuns } from "@/features/chat/core/run/chatRuns";
 import type { RunEvent } from "@/features/chat/core/run/machine/types";
 
@@ -145,15 +145,9 @@ export class TurnEndTasks {
   }
 
   /** 終了に入り、行っている途中の予約が済む（作業を終えたことにする）まで、上限まで待つ（途中で切れると、移し終えたチャットが作業中のまま残る・移しかけで終わる） */
-  async stopAndWait(limitMs = LINGERING_SETTLE_MS): Promise<void> {
+  async stopAndWait(limitMs?: number): Promise<void> {
     this.stop();
-    if (this.count() === 0) return;
-    const over = new AbortController();
-    const all = async () => {
-      while (this.count() > 0) await Promise.allSettled([...this.working]);
-    };
-    await Promise.race([all(), this.deps.clock.sleep(limitMs, over.signal).catch(() => {})]);
-    over.abort();
+    await settleWork(this.deps.clock, { count: () => this.count(), pending: () => this.working }, limitMs);
   }
 
   private track(work: Promise<void>) {

@@ -89,7 +89,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   // 芯とチャットのつながりは互いを使う（芯は 1 件の画面と知らせ直しにタスクのチャットを、つながりは芯の店を）。どちらも呼ぶのは作り終えたあと
   // ロック（作業を頼まれたチャットかその子孫が作業中か）。要約・状態の変更・頼むボタン・AI のツールは service.locks で読む
   const locks = createTaskLocks({ chats: store.chats, runner, approvals: deps.chat.approvals });
-  const jobs = createClosingJobs((t) => k.bus.publish({ type: "tasks", project_id: t.project_id, number: t.number }));
+  const jobs = createClosingJobs((t) => k.bus.publish({ type: "tasks", project_id: t.project_id, number: t.number }), k.clock);
   const workplace = createTaskWorkplaceResolver({
     directChatIdsOf: (taskId) => service.links.directChatIdsOf(taskId),
     chatOf: (id) => store.chats.get(id),
@@ -274,6 +274,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       }),
     ],
     afterRestore: (ctx) => keepTaskBackups(service, [...deps.projects.store.list(), ...deps.projects.store.trashed()], ctx),
+    // 途中で終えると、消えたのに状態も結果も残らない片付けを待つ
+    lingering: jobs.lingering,
     // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）。
     // 引き継いだら、DB にあるタスクの前の版の控えを、いまの版に書き直す（前の版の読み替えに頼る控えを残さない）
     start: () => {
@@ -286,7 +288,6 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     },
     stop: () => {
       branches.stop();
-      jobs.stop();
       stopFollowing();
       stopLockWatch();
       for (const t of timers.values()) k.clock.clearTimeout(t);

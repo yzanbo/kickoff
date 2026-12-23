@@ -1,9 +1,9 @@
 # コアの土台（`src/foundation/core`）
 
-Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・AI の操作ツール）の、機能に依らない土台。組み立てと起動は `src/app/core/`、機能のコアは `src/features/<機能>/core/`。
+Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・AI のツール）の機能に依らない土台。組み立てと起動は `app/core/`、機能のコアは `features/<機能>/core/`。
 
 ## API の一覧
-- `kernel.ts`（`Kernel`）・`bus.ts`（知らせ `Bus`。SSE で配る）・`errors.ts`（`Invalid` / `Forbidden` / `NotFound` / `Conflict`）・`clock.ts`（`Clock`）・`undo.ts`・`feature.ts`（`CoreFeature`）・`serve.ts`
+- `kernel.ts`（`Kernel`）・`bus.ts`（知らせ。SSE で配る）・`errors.ts`（`Invalid` / `Forbidden` / `NotFound` / `Conflict`）・`clock.ts`（`Clock`）・`undo.ts`・`feature.ts`（`CoreFeature`）・`lingering.ts`（`settleWork`）・`serve.ts`
 - `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・`inspectSchema`・フォルダの中の条件 `pathOrInside`・控えと入れ替えは `dbBackup` の文書。`settings/`: 設定と秘密の値
 - `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`・`drawioEditorPage.ts`（閉じた枠。Mermaid・draw.io）・`fileStream.ts`（流す。Range に 206）
 - `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）・先に答える `answerInTime`

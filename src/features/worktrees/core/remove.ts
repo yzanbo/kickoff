@@ -17,7 +17,7 @@ import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { GitApi } from "@/features/git/core/index";
-import { BranchGoneError, branchRemains, deleteSavedBranch, dropBranchItem, saveBranchItem } from "./branchRemove";
+import { BranchGoneError, branchKeptText, branchRemains, deleteSavedBranch, dropBranchItem, saveBranchItem } from "./branchRemove";
 import { folderKey, remoteBranchKey, type WorktreeCleanups } from "./cleanup";
 import { cleanupSteps, type CleanupStepDeps } from "./cleanupSteps";
 import { discardWorktree } from "./discard";
@@ -224,7 +224,7 @@ export class WorktreeRemover {
     let trashId: string | null = null;
     // ブランチが消えたあとの失敗。片付けは最後まで進め、結果に入れて知らせる
     let branchGone: BranchGoneError | null = null;
-    // 記録は外せたが、ブランチが残った理由
+    // ワークツリーは片付いたが、ブランチが残った（残ったかもしれない）理由
     let branchKept: string | null = null;
     let copyTrashId: string | null = null;
     if (facts.folder !== "present") {
@@ -255,14 +255,14 @@ export class WorktreeRemover {
           }
           if (left !== false) throw e;
           // 記録が外れていれば、ワークツリーはもう片付いている（ほかの git worktree prune と git branch -D が先に消したときも）。ブランチだけが残ったなら、残りの手順を進めて知らせる
-          if (deletesBranch && branchLeft !== false) branchKept = `ブランチ「${facts.branch}」を消せませんでした（${errorMessage(e)}）`;
+          if (deletesBranch && branchLeft !== false) branchKept = branchKeptText(facts.branch!, e);
         }
       }
     } else {
       // フォルダと git の管理フォルダをゴミ箱の 1 件へ移す（失敗したら元へ戻して投げる = 何も変えない）
       const deleteBranch = opts.deleteBranch ? facts.branch : null;
-      const { item, branchGone: failed } = await discardWorktree(trashBin, { repo, root: target.root, projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
-      branchGone = failed;
+      const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
+      ({ branchGone, branchKept } = left);
       trashId = item.id;
       if (awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
     }

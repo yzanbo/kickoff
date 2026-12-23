@@ -6,7 +6,7 @@ import { WORKTREE_CLEANUP_STEP_LABELS, cleanupSubjectOf, cleanupSubjectText, typ
 import type { RemoteBranchTarget } from "@shared/worktrees/remoteBranch";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict } from "@/foundation/core/errors";
-import { LINGERING_SETTLE_MS } from "@/foundation/core/feature";
+import { settleWork } from "@/foundation/core/lingering";
 import type { WorktreeStores } from "./db/stores";
 
 /** 割合 0〜1 を 1% 刻みに間引いて渡す（6 万ファイルを写すとファイルごとに呼ばれ、そのままでは知らせが多すぎる） */
@@ -101,8 +101,8 @@ export class WorktreeCleanups {
   private readonly claims = new Set<Claim>();
   /** 打ち切って表に残した後片付け（そのあと済んだ手順は表から外す） */
   private readonly recorded = new Set<string>();
-  /** 終わるときの待ちを打ち切った（このあと始まる後片付けは、済む前にプロセスが終わる） */
-  private cutOff = false;
+  /** 終わるときの待ちが済んだ（打ち切っても、待つものがなくても。このあと始まる後片付けは、もう待たないので、済む前にプロセスが終わることがある） */
+  private waited = false;
 
   constructor(private readonly deps: WorktreeCleanupDeps) {}
 
@@ -157,7 +157,7 @@ export class WorktreeCleanups {
       this.deps.finished();
     });
     this.jobs.set(info.id, { ...job, promise });
-    if (this.cutOff) this.leave(job);
+    if (this.waited) this.leave(job);
     return info.id;
   }
 
@@ -209,22 +209,12 @@ export class WorktreeCleanups {
    * すぐ済ませる手順の途中で終わると、フォルダは消えたのに、チャットがそこを指したまま残る
    * （打ち切ったあとも手順は止めずに進め、プロセスが終わるまでに済んだ手順は表から外す。すぐ済ませる手順の途中だったものが、そのあとで始めた後片付けも表に残す）
    */
-  async settle(limitMs = LINGERING_SETTLE_MS): Promise<boolean> {
-    if (this.count() === 0) return true;
-    const stop = new AbortController();
+  async settle(limitMs?: number): Promise<boolean> {
     // 待つ間に、画面などから始まったもの・すぐ済ませる手順に続く後片付けも待つ
-    const all = async () => {
-      while (this.count() > 0) await Promise.allSettled([...[...this.claims].map((c) => c.ended), ...[...this.jobs.values()].map((j) => j.promise)]);
-      return true;
-    };
-    const finished = await Promise.race([
-      all(),
-      this.deps.clock.sleep(limitMs, stop.signal).then(() => false, () => true),
-    ]);
-    stop.abort();
-    if (finished) return true;
-    this.cutOff = true;
-    for (const job of this.jobs.values()) this.leave(job);
-    return false;
+    const pending = () => [...[...this.claims].map((c) => c.ended), ...[...this.jobs.values()].map((j) => j.promise)];
+    const finished = await settleWork(this.deps.clock, { count: () => this.count(), pending }, limitMs);
+    this.waited = true;
+    if (!finished) for (const job of this.jobs.values()) this.leave(job);
+    return finished;
   }
 }

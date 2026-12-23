@@ -52,6 +52,9 @@ export async function deleteSavedBranch(repo: string, branch: string, saved: { t
   }
 }
 
+/** ブランチを消せずに残した（残ったかもしれない）ことの知らせ */
+export const branchKeptText = (branch: string, e: unknown): string => `ブランチ「${branch}」を消せませんでした（${errorMessage(e)}）`;
+
 /** ブランチがまだあるか（読めなければ null）。消すのに失敗したあと、控えがまだ要るかを決める: ほかが先に消していれば、コミットを指すのは控えだけになる */
 export const branchRemains = (repo: string, branch: string): Promise<boolean | null> => branchHeadOf(repo, branch).then((head) => head !== null, () => null);
 

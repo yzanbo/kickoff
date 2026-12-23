@@ -38,10 +38,10 @@ async function closingTask(branches: string[]) {
     checkRemote: async () => ({ verdict: { kind: "none" }, merged_heads: [] }),
     removeRemote: async () => {},
     extrasOf: () => ({ compose_names: [], db_connections: [], terminals: [] }),
-    remove: async (_project, w) => {
+    remove: async (_project, w, opts) => {
       if (removed.length === 0) await during();
       removed.push(w.path);
-      return { failedMoves: [], warning: null };
+      return { failedMoves: [], branchDeleted: opts.deleteBranch, remoteStarted: opts.remote !== null, warning: null };
     },
   });
   const chat = (title: string, parent?: number) =>
@@ -64,7 +64,7 @@ async function closingTask(branches: string[]) {
     return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome;
   };
   const archived = (id: number) => ctx.store.chats.get(id)?.archived_at !== null;
-  return { ...ctx, stopApp: ctx.close, params, ids, removed, chat, state, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
+  return { ...ctx, params, ids, removed, chat, state, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
 }
 
 /** 一部ができなかった片付けの結果 */
@@ -115,8 +115,18 @@ test("取消へ移す前の、失うものを調べ直している間は、頼�
 
 test("アプリを終えるところなら、消している 1 つは終えて、次のワークツリーへは進まない（完了確認のまま残す）", async () => {
   const t = await closingTask(["a", "b"]);
-  t.during(() => t.stopApp());
+  let waited = false;
+  let stopping: Promise<void> | null = null;
+  const seen: [number, boolean][] = [];
+  t.during(async () => {
+    // コアは、機能を止める前に裏の仕事を待つ（途中で止めると、消えたのに状態も結果も残らない）
+    stopping = Promise.all(t.assembled.features.map((f) => f.lingering?.settle())).then(() => void (waited = true));
+    await t.state();
+    seen.push([t.assembled.lingeringWork(), waited]);
+  });
   const result = partial(await t.close());
+  await stopping;
+  assert.deepEqual([seen, t.assembled.lingeringWork(), waited], [[[1, false]], 0, true]);
   assert.deepEqual([t.removed, result.removed.map((r) => r.name)], [["/w/a"], ["a"]]);
   assert.deepEqual(result.failures, [{ kind: "worktree", name: "b", reason: "アプリを終えるので、消さずに残しました" }]);
   assert.deepEqual([await t.state(), t.archived(t.ids[0])], ["done_checking", false]);

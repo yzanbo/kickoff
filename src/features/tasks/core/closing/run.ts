@@ -102,7 +102,7 @@ export function createClosingRun(d: ClosingRunDeps) {
     const remote = deleteBranch ? remoteWith(r.worktree.branch, r.pick.delete_remote) : null;
     let removed = false;
     try {
-      const { failedMoves, warning } = await source.remove(project, r.worktree, {
+      const { failedMoves, branchDeleted, remoteStarted, warning } = await source.remove(project, r.worktree, {
         force: countOrZero(r.loss.changes) > 0,
         folder: r.pick.folder,
         seen: { branch: r.worktree.branch, tip: r.loss.tip },
@@ -115,8 +115,8 @@ export function createClosingRun(d: ClosingRunDeps) {
         hold,
       });
       removed = true;
-      result.removed.push({ kind: "worktree", name, branch_deleted: deleteBranch });
-      if (remote) result.remotes_started.push(remote.target.branch);
+      result.removed.push({ kind: "worktree", name, branch_deleted: branchDeleted });
+      if (remote && remoteStarted) result.remotes_started.push(remote.target.branch);
       if (warning !== null) result.failures.push({ kind: "trash_copy", name, reason: warning });
       for (const m of failedMoves) {
         const chat = d.chatStore.get(m.chatId);
@@ -145,6 +145,7 @@ export function createClosingRun(d: ClosingRunDeps) {
       if (remote === null) return;
       // ここからの失敗は、手元のブランチでなく GitHub 側のもの
       kind = "remote_branch";
+      if (s.closing.stopping()) throw new Error(STOPPED);
       await source.removeRemote(project, remote, windowId);
       result.remotes_started.push(name);
     } catch (err) {
