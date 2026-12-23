@@ -26,7 +26,7 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   const active = pane.active;
   const strip = useTabStrip(panel, pane, home, active);
   const { clusters, display } = strip;
-  // グループ別のとき、チャットのタブをほかのグループのまとまり（No Group も）に落とすと、そのグループへ移す。タスク別のときは、そのタスクにつなぐ（タスクなしなら外す）
+  // グループ別のとき、チャットのタブをほかのグループのまとまり（No Chat Group も）に落とすと、そのグループへ移す。タスク別のときは、そのタスクにつなぐ（タスクなしなら外す）
   const tabDrop = useClusterTabDrop(panel, dragging, strip.grouping === "group" || strip.grouping === "task");
   // タブに添えるグループ名（タブのプロジェクトごとに 1 回だけ読む）
   const groupsOf = useGroupsOf(panel.tabs.flatMap((t) => kindOf(t).projectOf(t) ?? []));

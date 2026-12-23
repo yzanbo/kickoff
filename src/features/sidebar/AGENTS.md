@@ -3,7 +3,7 @@
 上に新しいチャット・「全」の行・検索、下にプロジェクトごとの一覧と設定。まとめ方・並び・行の操作は chatList、プロジェクトの印・メニューは projects の `AGENTS.md`。受け入れ: `docs/features/lst.md`。
 
 ## 地図（`ui/`）
-- 殻と出し分け: `Sidebar`・`ProjectNav`・`ProjectList`（`navLayoutModel`）・上の行 `NavRows`・ビュー（11 項目の入口 `viewSettings`・表 `viewFields`）
+- 殻と出し分け: `Sidebar`・`ProjectNav`・`ProjectList`（`navLayoutModel`・`navSectionsModel`）・上の行 `NavRows`・ビュー（11 項目の入口 `viewSettings`・表 `viewFields`）
 - プロジェクト: `useProjectNav`（役目ごとの `useProject*` を組む）
 - まとまりと行: 行の表 `rowTableModel` などを `useWorkspaceRows` が作り、`WorkspacePage`・`BucketTree`（見出し `*Heads.tsx`）・`ChatRow`・`ChildChatRows` が描く。要対応 `WaitingInbox`
 - 落とし先: 表 `sidebarDrops`・`rowDropModel`・`useWorkspaceDrops`・`projectChatDrop`
@@ -18,7 +18,7 @@
 - 選び始めは開いているものも入れ、選んでいる間は選んだ行だけを選択の地にする。子・孫も選べる。
 - 閉じたまとまりの見出し（要対応・アーカイブ済みを除く）は中の状態ごとの数を `HeadCounts` で出す。
 - 新しいチャット・「全」の行・検索は右クリックと設定の「表示」で切り替える（ビュー外。`allViewsShown` は既定との差だけ保存。すべて隠すと区切り線と余白も消す）。
-- 乗せたときだけ出す操作は作らない（まず右クリックの `useProjectMenu` に足す）。並べ替えは `useReorder`（要対応ではしない）、落とすと手動の並びにする。
+- 乗せたときだけ出す操作は作らない（まず右クリックの `useProjectMenu` に足す）。要対応では並べ替えない。プロジェクトは `useProjectDrag`。
 - 見出しのカードの印は「アイコンを表示」（`headIcon`。全プロジェクトで 1 つ）のとおり（名前が切れても隠さない）。丸の列はいつも出す（`ProjectIcon`）。
 - 言い方: 「〜順」は並べる順、「〜別」は見出しに分ける。
 - 共通の枠は並べ方によらず先頭（丸の列も）。行は空でも出し（`CommonChatsEmpty`）、ピン・並べ替えは出さない（落とせば共通へ移す）。プロジェクトがないときも出す。

@@ -1,5 +1,6 @@
 // 会議の録音の置き場所の呼び名（コアがメニューバーに渡す名前と、⌘K の行の右で同じ）と、メニューバーの入れ子のメニューの並び
 import { isActiveUserProject } from "@shared/projects/kinds";
+import type { ProjectGroupLayout } from "@shared/projects/groups";
 import { sidebarOrder } from "@shared/projects/order";
 import type { Project } from "@shared/projects/types";
 import type { MeetingRecordingMenuPlace, MeetingRecordingPlace } from "./types";
@@ -20,10 +21,10 @@ export const placeKey = (place: MeetingRecordingPlace): string => (place.kind ==
  * メニューバーの「会議の録音を始める」に並べる置き場所: 共通のノート（使えるときだけ）とアーカイブしていないプロジェクトのノートをサイドバーの順に並べ、
  * 前回の置き場所がその中にあれば先頭へ出す（前回がなければ共通のノートが先頭）。AI に見せない欄は出さない（そこはノートの欄から始める）
  */
-export function menuPlaces(input: { projects: readonly Project[]; common: boolean; last: MeetingRecordingPlace | null }): MeetingRecordingMenuPlace[] {
+export function menuPlaces(input: { projects: readonly Project[]; groups: ProjectGroupLayout; common: boolean; last: MeetingRecordingPlace | null }): MeetingRecordingMenuPlace[] {
   const places: MeetingRecordingPlace[] = [
     ...(input.common ? [{ kind: "common" } as const] : []),
-    ...sidebarOrder(input.projects.filter(isActiveUserProject)).map((p) => ({ kind: "notes", project_id: p.id }) as const),
+    ...sidebarOrder(input.projects.filter(isActiveUserProject), input.groups).map((p) => ({ kind: "notes", project_id: p.id }) as const),
   ];
   const names = new Map(input.projects.map((p) => [p.id, p.name]));
   const entries = places.map((place) => ({ key: placeKey(place), label: placeLabel(place, place.kind === "common" ? "" : (names.get(place.project_id) ?? "")), place }));

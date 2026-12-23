@@ -102,15 +102,15 @@ test("入れ子: ほかのプロジェクトのチャットをグループへ落
   assert.deepEqual(d.kind === "taken" && [d.target.id, d.marks, d.keeps], ["group", [{ id: "group", mark: "ok" }], true]);
 });
 
-test("入れ子: No Group の中の「アーカイブ済み」は、このウィンドウのチャットならアーカイブ（グループも外す）。ほかのウィンドウからは No Group が受ける", () => {
+test("入れ子: No Chat Group の中の「アーカイブ済み」は、このウィンドウのチャットならアーカイブ（グループも外す）。ほかのウィンドウからは No Chat Group が受ける", () => {
   const path = [ref("bucketArchive", { projectId: 1, groupId: null }), ref("ungrouped"), ref("projectPage")];
   const mine = resolveDrop(path, variants.same, SIDEBAR_DROP_RULES, lookup);
   assert.equal(mine.kind === "taken" && mine.target.id, "bucketArchive");
   assert.deepEqual(mine.kind === "taken" && mine.verdict.kind === "ok" && mine.verdict.plan, { archive: [chatOf(1)], regroup: [chatOf(1)] });
-  // dragover: 中身が読めないので No Group が受け（印は No Group）、外のページへも渡す
+  // dragover: 中身が読めないので No Chat Group が受け（印は No Chat Group）、外のページへも渡す
   const over = resolveDrop(path, variants.otherWindowOver, SIDEBAR_DROP_RULES, lookup);
   assert.deepEqual(over.kind === "taken" && [over.target.id, over.marks, over.keeps], ["ungrouped", [{ id: "ungrouped", mark: "ok" }], false]);
-  // 落としたとき: 読めた中身を No Group へ移す（印と同じ落とし先）
+  // 落としたとき: 読めた中身を No Chat Group へ移す（印と同じ落とし先）
   const drop = resolveDrop(path, variants.otherWindowDrop, SIDEBAR_DROP_RULES, lookup);
   assert.equal(drop.kind === "taken" && drop.target.id, "ungrouped");
   assert.deepEqual(drop.kind === "taken" && drop.verdict.kind === "ok" && drop.verdict.plan, { kind: "chats", plan: { move: [chatOf(1)], restore: [], detach: [], foreign: [] } });

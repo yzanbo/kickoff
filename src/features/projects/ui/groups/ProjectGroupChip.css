@@ -1,0 +1,16 @@
+/* ==== プロジェクトのグループの名前のバッジ（サイドバーのスライドのカード・プロジェクトの切り替えのメニュー） ==== */
+@layer feature {
+  .project-group-chip {
+    --tag-border: var(--border-strong);
+    --tag-bg: var(--bg-elev);
+
+    display: inline-block;
+    overflow: hidden;
+    max-width: 100%;
+    font-size: var(--fs-10);
+    line-height: 16px;
+    vertical-align: middle;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

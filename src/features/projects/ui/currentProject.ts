@@ -3,6 +3,7 @@ import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
 import { isCommonProjectIn } from "@shared/projects/kinds";
 import { currentProjects, currentProjectsIndex, useProjects, useProjectsValue } from "@/features/projects/ui/stores/projects";
+import { currentGroupLayout, useProjectGroups } from "./groups/store";
 import { fallbackTargetOf } from "./projectTargets";
 
 /** サイドバーで最後に選んでいたプロジェクト（⌘N の新しいチャットの作成先にも使う。まだなければ undefined） */
@@ -21,7 +22,7 @@ export function useSavedCurrentProject(): number | undefined {
  * ⌘N・全プロジェクトのボードの「新規」の作成先と、全プロジェクトの画面のツールパネルの持ち主（サイドバーで選び直すと描き直す）
  */
 export function useFallbackProject(): number | undefined {
-  return fallbackTargetOf(useSavedCurrentProject(), useProjects());
+  return fallbackTargetOf(useSavedCurrentProject(), useProjects(), useProjectGroups().layout);
 }
 
 /**
@@ -31,7 +32,7 @@ export function useFallbackProject(): number | undefined {
 export function projectInView(routeProjectId: number | null): number | undefined {
   const index = currentProjectsIndex();
   if (routeProjectId !== null && !index.missing(routeProjectId)) return routeProjectId;
-  return fallbackTargetOf(loadCurrentProject(), index);
+  return fallbackTargetOf(loadCurrentProject(), index, currentGroupLayout());
 }
 
 export function saveCurrentProject(id: number) {

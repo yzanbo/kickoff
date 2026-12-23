@@ -11,7 +11,7 @@ type Run = (task: () => Promise<unknown>, failed: string) => void;
 /**
  * ボードのグループの落とし先（全プロジェクトのボードのグループの列 columns・プロジェクトのボードのレーン lanes で同じ）。
  * チャット（選んでいた複数も。サイドバーと同じ planGroupDrop の決まり）はそのグループへ移し（アーカイブ済みは確かめて戻してから）、グループの見出しはその位置へ並べ替える（グループの並びは DB）。
- * 列だけ: 「No Group」も並べ替え（位置 ungroupedAt は画面に覚える。変わった方だけ書く）、ほかのプロジェクトのチャット（サイドバーから）は確かめてからこのプロジェクトへ移して落とした列のグループへ入れる（作業中なら落とせない）。
+ * 列だけ: 「No Chat Group」も並べ替え（位置 ungroupedAt は画面に覚える。変わった方だけ書く）、ほかのプロジェクトのチャット（サイドバーから）は確かめてからこのプロジェクトへ移して落とした列のグループへ入れる（作業中なら落とせない）。
  * ボードのカードは親のないチャットなので、子チャットは受けない
  */
 export function useGroupDropTargets(
@@ -43,7 +43,7 @@ export function useGroupDropTargets(
     handles: { archived: true, foreign: columns, child: false },
     // タスクのレーンの中の列: レーンのタスクにつないでから移す（useGroupTargets の before）
     before,
-    // 「No Group」の列・レーンも、ボードの判断の表ではグループと同じ種類
+    // 「No Chat Group」の列・レーンも、ボードの判断の表ではグループと同じ種類
     kinds: { group: "group", ungrouped: "group" },
   });
   return {

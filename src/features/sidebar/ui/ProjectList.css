@@ -93,11 +93,10 @@
     text-overflow: ellipsis;
   }
 
-  /* プロジェクトのタグ（ProjectTags）: チャット数の後ろに 1 行で並べる（折り返さず、はみ出した分は .workspace-sub で省略） */
+  /* グループの名前（ProjectGroupChip。スライドだけ）: チャット数の前に 1 行で並べる（はみ出した分は .workspace-sub で省略） */
 
-  .workspace-sub .project-tags {
-    flex-wrap: nowrap;
-    margin-left: 6px;
+  .workspace-sub .project-group-chip {
+    margin-right: 6px;
   }
 
   /* プロジェクトの開閉の矢印（ほかの開閉の矢印と同じ灰色。カードを押しても開閉するので、ボタンらしい背景は付けない） */
@@ -241,7 +240,8 @@
 
   .workspaces.rail .workspace-dots-divider {
     width: 18px;
-    height: 1px;
-    margin: 2px 0;
+    height: 9px;
+    margin: -2px 0;
+    padding: 4px 0;
   }
 }

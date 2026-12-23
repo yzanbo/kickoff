@@ -9,13 +9,13 @@ import { useChats } from "@/features/chat/ui";
 /**
  * サイドバーに出ているチャット（パネルのチャットのタブをこれにそろえる）。アーカイブ済みは、タブの列の
  * 「アーカイブ済みのチャットを表示」（storage.settings.showArchived。サイドバーの設定とは別で、初めは隠す）を入れているときだけ含める。
- * 全プロジェクトでは、サイドバーと同じく、しまったプロジェクトとタグの絞り込みに合わないプロジェクトのチャットを除く。
+ * 全プロジェクトでは、サイドバーと同じく、しまったプロジェクトとグループの絞り込みに合わないプロジェクトのチャットを除く。
  * loaded: 一覧が届いたか（タブをそろえるのは届いてから。届いたあとはサーバーの知らせで直るので、いつも今の一覧）。
  * enabled でなければ読まない（チャットを隠している欄。空のまま loaded にもしない）
  */
 export function useLinkedChats(scope: PanelScope, enabled = true): { chats: Chat[]; loaded: boolean } {
   const [showArchived] = useSetting(storage.settings.showArchived);
-  // 全プロジェクトのときに出すプロジェクト（サイドバーと同じ: しまったものを除き、タグの絞り込みに合うもの）
+  // 全プロジェクトのときに出すプロジェクト（サイドバーと同じ: しまったものを除き、グループの絞り込みに合うもの）
   const { visible } = useVisibleProjects();
   const list = useChats({ projectId: typeof scope === "number" ? scope : undefined, archived: showArchived, enabled: enabled && (typeof scope === "number" || scope === "all") });
   const chats = useMemo(() => {

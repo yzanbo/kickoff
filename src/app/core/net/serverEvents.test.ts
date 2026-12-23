@@ -10,6 +10,7 @@ import { ALL_EVENT_TABLES } from "@/app/shared/contracts";
 const SSE_TYPES = {
   project: true,
   project_deleted: true,
+  project_groups: true,
   chat: true,
   ai_notice: true,
   chat_deleted: true,

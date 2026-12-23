@@ -121,7 +121,7 @@ export function NamedViewTabs<V extends NamedView>(p: Props<V>) {
               onClick={() => p.onApply(view)}
               onContextMenu={(e) => menu.open(e, view)}
               onDoubleClick={() => setRenaming(view.id)}
-              // ピントがあるときの名前を変えるキーで名前を変える（チャットの行・タグと同じ。押すのは Space）
+              // ピントがあるときの名前を変えるキーで名前を変える（チャットの行と同じ。押すのは Space）
               onKeyDown={(e) => {
                 if (!matchKeyOf(e, itemKeys.rename)) return;
                 e.preventDefault();

@@ -4,7 +4,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import type { SearchHit } from "@shared/chat/types";
 import { chatTitle, chatsApi } from "@/features/chat/ui";
 import { sidebarOrder } from "@shared/projects/order";
-import { ProjectMarkedName, useProjects } from "@/features/projects/ui";
+import { ProjectMarkedName, useProjectGroups, useProjects } from "@/features/projects/ui";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { PaletteDialog, paletteFilterKey, usePaletteDialog, usePaletteFilterLabel } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
@@ -28,7 +28,8 @@ interface Props {
 export function SearchPanel({ chatId, projectId, onClose }: Props) {
   // 範囲の選択肢: このチャット → いまのプロジェクト（名前で出し、「このプロジェクト」は小さく添える）→ すべて → ほかのプロジェクト（サイドバーの並び。しまったものは出さない）
   const { projects, projectName } = useProjects();
-  const others = sidebarOrder(projects).filter((p) => p.id !== projectId);
+  const { layout } = useProjectGroups();
+  const others = sidebarOrder(projects, layout).filter((p) => p.id !== projectId);
   const scopes: SearchScope[] = [...(chatId ? ["chat" as const] : []), ...(projectId ? [projectId] : []), "all", ...others.map((p) => p.id)];
   const [scope, setScope] = useState<SearchScope>(scopes[0]);
   /** 入力欄の絞り込みのキー（paletteFilterKeys。既定は Tab / ⇧Tab）で範囲を順に切り替える（端では反対の端へ。⌘⇧A のプロジェクトの絞り込みと同じ） */

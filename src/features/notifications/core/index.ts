@@ -2,7 +2,7 @@
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { ChatApi, ChatStoreDeps } from "@/features/chat/core/index";
-import type { ProjectStore } from "@/features/projects/core/index";
+import type { ProjectsApi, ProjectStore } from "@/features/projects/core/index";
 import type { ChatStatus } from "@shared/chat/types";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import { NotificationCenter, type DesktopNotify, type NoticeSink, type TurnNote } from "./center";
@@ -20,6 +20,7 @@ export interface NotificationsDeps {
   /** 回答待ちの依頼（メニューバーの回答待ちの数。chat はあとに作るので引く関数） */
   approvals: () => Pick<ChatApi["approvals"], "list">;
   projects: ProjectStore;
+  projectGroups: ProjectsApi["groups"];
 }
 
 export interface NotificationsApi {
@@ -52,7 +53,7 @@ export function createNotifications(k: Kernel, deps: NotificationsDeps, env: Not
     clock: k.clock,
     read: () => {
       const settings = k.settings.get();
-      return { chats: deps.chatStore().chats.list(), approvals: deps.approvals().list(), projects: deps.projects.list(), prefs: { counts: settings.menubar_counts, order: settings.menubar_order } };
+      return { chats: deps.chatStore().chats.list(), approvals: deps.approvals().list(), projects: deps.projects.list(), groups: deps.projectGroups.layout(), prefs: { counts: settings.menubar_counts, order: settings.menubar_order } };
     },
   });
   const aiTools = [notifyToolGroup({ store: deps.chatStore, publish: (e) => k.bus.publish(e) })];

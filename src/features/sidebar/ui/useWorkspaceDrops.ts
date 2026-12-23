@@ -8,7 +8,7 @@ import type { SidebarDropTypes } from "./sidebarDrops";
  * - archiveFoot・archiveRow: いちばん下の「アーカイブ済み」・その代わりの「アーカイブ済みへ」の行へ落とすとアーカイブ（アーカイブしていないチャットだけ。作業中は除く）
  * - restoreDrop: 見出しの下の一覧（グループの見出しを出していないとき）へアーカイブ済みのチャットを落とすと戻す（どちらも確かめてから）
  * - projectDrop: ほかのプロジェクトのチャットを、このプロジェクトのまとまり（見出しのカード・一覧のどこでも）へ落とすと、確かめてから移す
- *   （グループ・No Group へ落とせば、そのグループにも入れる。useGroupSections）
+ *   （グループ・No Chat Group へ落とせば、そのグループにも入れる。useGroupSections）
  * 印はこの hook の持ち主（プロジェクトのページ）が描く
  */
 export function useWorkspaceDrops(project: Project) {
@@ -25,7 +25,7 @@ export function useWorkspaceDrops(project: Project) {
 }
 
 /**
- * まとまり（グループ・No Group・作業場所）のいちばん下の「アーカイブ済み」の落とし先: アーカイブしていないチャットを落とすと、確かめてから
+ * まとまり（グループ・No Chat Group・作業場所）のいちばん下の「アーカイブ済み」の落とし先: アーカイブしていないチャットを落とすと、確かめてから
  * アーカイブする（groupId があればそのグループへも移す。ほかのグループのアーカイブ済みは移すだけ）。印は枠の部品が描く
  */
 export function useBucketArchiveDrop(projectId: number, groupId: number | null | undefined) {

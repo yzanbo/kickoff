@@ -3,10 +3,9 @@ import { isCommonProject } from "@shared/projects/kinds";
 import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import type { Project } from "@shared/projects/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import type { ProjectReorder } from "./useProjectReorder";
 import { useProjectChatDrops } from "./projectChatDrop";
 import { useCommandKeyList } from "@/foundation/ui/commands";
-import { ProjectIcon, projectTone } from "@/features/projects/ui";
+import { ProjectIcon, projectTone, type ProjectDrag } from "@/features/projects/ui";
 import type { CornerCounts } from "@shared/chat/stateCounts";
 import { StateCornerCounts, cornerCountsSummary, targetMarkClass } from "@/features/chatList/ui";
 
@@ -17,24 +16,27 @@ import { StateCornerCounts, cornerCountsSummary, targetMarkClass } from "@/featu
  */
 export function WorkspaceDots({
   projects,
+  breaks,
   index,
   countsOf,
   isArchived,
-  reorder,
+  drag,
   axis,
   onGo,
   onMenu,
   onNewProject,
 }: {
   projects: Project[];
+  /** 手前に区切りの線を引く丸と、線の後ろのまとまりの名前（navSectionsModel の dotBreaks） */
+  breaks: ReadonlyMap<number, string | null>;
   /** 選んでいるプロジェクトの位置 */
   index: number;
   /** プロジェクトごとの、隅に出す作業中・回答待ち・未読のチャット数（cornerCounts） */
   countsOf: (id: number) => CornerCounts;
   /** しまった（アーカイブした）プロジェクトか（薄く出す） */
   isArchived: (id: number) => boolean;
-  /** ドラッグでの並べ替え（最近動いた順・しまったものは並べ替えない） */
-  reorder: ProjectReorder;
+  /** ドラッグでの並べ替え（しまったもの・共通は並べ替えない） */
+  drag: ProjectDrag;
   /** 丸の並ぶ向き（横スライドは x・縦スライドは y。入る位置の線の向き） */
   axis: "x" | "y";
   onGo: (index: number) => void;
@@ -47,7 +49,6 @@ export function WorkspaceDots({
   const dotKeys = useCommandKeyList("sidebar.projectN");
   // ほかのプロジェクトのチャットを丸へ落とすと、確かめてからそのプロジェクトへ移す（並べ替えのドラッグとは種類で分かれる。チャットはサイドバーの受け手が受ける）
   const chatDrop = useProjectChatDrops((id) => projects.find((p) => p.id === id));
-  const dropProps = (id: number) => ({ ...reorder.dropProps(id), ...chatDrop.propsFor(id) });
   useEffect(() => {
     dotsRef.current?.querySelector(".workspace-dot.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [index]);
@@ -68,24 +69,24 @@ export function WorkspaceDots({
         const tone = projectTone(p);
         const draggable = !isArchived(p.id) && !common;
         const summary = cornerCountsSummary(counts);
-        // 固定したプロジェクトの丸と残りの丸の間に区切りを入れる（共通の後ろには入れない。先頭に固定なのは並べ替えから外して守る）
-        const divider = i > 0 && !isCommonProject(projects[i - 1]) && projects[i - 1].pinned && !p.pinned;
+        // グループの境（グループがなければ固定の後ろ）の線。指を置くと、線の後ろのまとまりの名前が出る
+        const divider = breaks.get(p.id);
         const hints = common ? "チャットを落とすと共通へ移す・右クリックでメニュー" : `${draggable ? "ドラッグで並べ替え・" : ""}チャットを落とすとこのプロジェクトへ移す・右クリックで固定・アーカイブ`;
         return (
           <Fragment key={p.id}>
-          {divider && <span className="workspace-dots-divider" role="separator" aria-hidden />}
+          {divider !== undefined && <span className="workspace-dots-divider" role="separator" aria-label={divider ?? undefined} title={divider ?? undefined} />}
           <button
             role="tab"
             aria-selected={i === index}
             className={cx("workspace-dot", i === index && "active", p.pinned && "pinned", common && "common", tone.className, isArchived(p.id) && "archived", targetMarkClass(chatDrop.markOf(p.id), { ok: "chat-drop-over", blocked: "chat-drop-blocked" }))}
             style={tone.style}
-            {...reorder.attrsFor(p.id, axis)}
             title={`${p.name}${summary ? `（${summary}）` : ""}${p.pinned ? "（固定）" : ""}${isArchived(p.id) ? "（アーカイブ済み）" : ""}${dotKeys[i] ? `（${dotKeys[i]}）` : ""}（${hints}）`}
             onClick={() => onGo(i)}
             onContextMenu={(e) => onMenu(e, p)}
             draggable={draggable}
-            {...reorder.handle(p.id)}
-            {...dropProps(p.id)}
+            {...drag.handle(p.id)}
+            {...drag.projectProps(p.id, axis)}
+            {...chatDrop.propsFor(p.id)}
           >
             {common ? <MessageCircle size={14} aria-hidden /> : <ProjectIcon project={p} />}
             {/* 状態ごとの件数（色はカンバンの列と同じ）: 左上 = 作業中、右上 = 回答待ち、左下 = 未読 */}

@@ -7,6 +7,8 @@ export interface NewProjectRequest {
   after?: NewProjectAfter;
   /** 初めに開く作り方（新しく作る / 既存のフォルダを取り込む。省けば新しく作る） */
   mode?: NewProjectMode;
+  /** グループの欄の初めの値（省けば No Project Group） */
+  groupId?: number;
 }
 
 /**

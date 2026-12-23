@@ -4,7 +4,9 @@ import { crossed, distinctCombos, eachOneChanged, namedCombo, type Combo, type V
 import type { Chat, FeedItem } from "@shared/chat/types";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
+import { EMPTY_GROUP_LAYOUT, type ProjectGroupLayout } from "@shared/projects/groups";
 import { makeProject } from "@shared/projects/testing";
+import type { Project } from "@shared/projects/types";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { bucketChats, type BucketContext } from "@/features/chatList/ui/testing";
@@ -34,8 +36,8 @@ export function boardLayoutCombos(kind: BoardKind): Combo<BoardComboState>[] {
 }
 
 /**
- * snap-all の組: 初めの見え方から 1 項目ずつ変えた組と、No Group の位置の効く組（全プロジェクトのボードのリスト × 列: グループ。
- * プロジェクトのボードのリストでは、列: グループは状態の列で出る）。No Group を覚えた組は boardSnapUngrouped
+ * snap-all の組: 初めの見え方から 1 項目ずつ変えた組と、No Chat Group の位置の効く組（全プロジェクトのボードのリスト × 列: グループ。
+ * プロジェクトのボードのリストでは、列: グループは状態の列で出る）。No Chat Group を覚えた組は boardSnapUngrouped
  */
 export function boardSnapCombos(kind: BoardKind): Combo<BoardComboState>[] {
   const base = boardBase(kind);
@@ -44,8 +46,8 @@ export function boardSnapCombos(kind: BoardKind): Combo<BoardComboState>[] {
 }
 
 /**
- * No Group を覚えた組（プロジェクトのボードのレーン: グループ。ボードの表示は列を状態にする（列: グループのままだと、プロジェクトのボードではレーンに分かれない）。
- * リストはグループの列のまま（リストでは状態の列で出る））。レーンのグループは覚えた位置を見ず、No Group はいつもいちばん下
+ * No Chat Group を覚えた組（プロジェクトのボードのレーン: グループ。ボードの表示は列を状態にする（列: グループのままだと、プロジェクトのボードではレーンに分かれない）。
+ * リストはグループの列のまま（リストでは状態の列で出る））。レーンのグループは覚えた位置を見ず、No Chat Group はいつもいちばん下
  */
 export const BOARD_SNAP_UNGROUPED: readonly Combo<BoardComboState>[] = [
   namedCombo(BOARD_VALUES, boardBase("project"), { lanes: "group", columns: "state" }),
@@ -99,10 +101,12 @@ const CONTEXT: BucketContext = {
 const feedItem = (chatId: number, minute: number): FeedItem => ({ chat_id: chatId, event_id: chatId * 10, text: `返答${chatId}`, created_at: `2026-11-03T00:${String(minute).padStart(2, "0")}:00Z` });
 const FEED_ITEMS: readonly FeedItem[] = [feedItem(4, 50), feedItem(2, 40), feedItem(20, 30), feedItem(1, 20), feedItem(21, 10), feedItem(8, 5)];
 
-/** モデルを作るときのデータの軸（アーカイブの絞り込みと、覚えた No Group の位置（プロジェクト → 位置。なければ覚えていない）） */
+/** モデルを作るときのデータの軸（アーカイブの絞り込みと、覚えた No Chat Group の位置（プロジェクト → 位置。なければ覚えていない）） */
 export interface BoardData {
   archive: BoardViewState["archive"];
   ungroupedAt: Readonly<Record<number, number>>;
+  /** プロジェクトのグループの並びと、全プロジェクトのボードに出すプロジェクト（省くと、グループなしのプロジェクト 1・2） */
+  projectGroups?: { layout: ProjectGroupLayout; projects: Project[] };
 }
 
 export const BASE_BOARD_DATA: BoardData = { archive: "all", ungroupedAt: {} };
@@ -113,7 +117,7 @@ export function boardModelOf(kind: BoardKind, state: BoardComboState, data: Boar
   const projectId = kind === "project" ? 1 : undefined;
   const chats = boardChats().filter((c) => archiveMatches(c, data.archive) && (projectId === undefined || c.project_id === projectId));
   const drafts = BOARD_DRAFTS.filter((d) => projectId === undefined || d.projectId === projectId);
-  const projects = kind === "all" ? [makeProject(1), makeProject(2)] : undefined;
+  const projects = kind === "all" ? (data.projectGroups?.projects ?? [makeProject(1), makeProject(2)]) : undefined;
   const buckets = bucketChats(chats, { ...CONTEXT, by: layout.bucketBy, project: projectId, projects, drafts, keepEmpty: layout.keepEmpty });
   return buildBoardModel({
     kind,
@@ -125,5 +129,6 @@ export function boardModelOf(kind: BoardKind, state: BoardComboState, data: Boar
     groupBuckets: (list, options) => bucketChats(list, { ...CONTEXT, ...options }),
     groupCount: (id) => CONTEXT.groupsOf?.(id).length ?? 0,
     savedUngroupedAt: (id) => data.ungroupedAt[id] ?? -1,
+    projectGroups: data.projectGroups?.layout ?? EMPTY_GROUP_LAYOUT,
   });
 }

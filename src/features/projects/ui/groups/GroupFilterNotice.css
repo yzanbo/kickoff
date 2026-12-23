@@ -1,8 +1,8 @@
-/* ==== タグで絞っている知らせ（TagFilterNotice） ==== */
+/* ==== グループで絞っている知らせ（GroupFilterNotice） ==== */
 @layer feature {
-  /* 全プロジェクトの画面・⌘⇧A の、タグで絞り込んでいる印（押すと外す） */
+  /* 全プロジェクトの画面・⌘⇧A の、グループで絞り込んでいる印（押すと外す） */
 
-  .tag-filter-notice {
+  .group-filter-notice {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -17,13 +17,13 @@
     -webkit-app-region: no-drag;
   }
 
-  .tag-filter-notice-text {
+  .group-filter-notice-text {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .tag-filter-notice .icon-button {
+  .group-filter-notice .icon-button {
     color: inherit;
   }
 }

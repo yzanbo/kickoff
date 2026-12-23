@@ -69,6 +69,24 @@
     background: var(--accent);
   }
 
+  /* 写しの下に添える文（入る先の名前）。写しと一緒に薄くなるので、地と文字の差を大きくして読めるようにする */
+
+  .drag-ghost-note {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    max-width: 240px;
+    overflow: hidden;
+    padding: 2px 8px;
+    border-radius: var(--radius);
+    font-size: var(--fs-12);
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--accent-text);
+    background: var(--accent);
+  }
+
   /*
    * 落とせない落とし先（作業中のチャットをほかのプロジェクト・「アーカイブ済み」へ重ねたときなど）: 赤い点線の枠と、
    * カーソルの横の理由の表示（ui/DropHint.tsx。ドラッグの絵より上に出す）

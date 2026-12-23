@@ -1,4 +1,4 @@
-/* ==== サイドバーの自分で作ったグループと No Group の見出し（並べ替え・＋・…。sidebarGroupHeads.tsx） ==== */
+/* ==== サイドバーの自分で作ったグループと No Chat Group の見出し（並べ替え・＋・…。sidebarGroupHeads.tsx） ==== */
 @layer feature {
   /* グループの並べ替え（動かしているグループは薄く、入る位置に線。styles/state.css）: 線はグループの間の隙間に出す */
 
@@ -23,7 +23,7 @@
     flex: none;
   }
 
-  /* 「No Group」には「…」がないので、同じ幅（アイコンボタンの幅）を空けて＋の位置をそろえる */
+  /* 「No Chat Group」には「…」がないので、同じ幅（アイコンボタンの幅）を空けて＋の位置をそろえる */
 
   .group-menu-spacer {
     flex: none;

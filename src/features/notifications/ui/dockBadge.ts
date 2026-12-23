@@ -12,7 +12,7 @@ import { setStateBadges } from "./native";
 /**
  * Dock のアイコンに出す数: アーカイブしていないプロジェクト（共通も）のチャット（子チャットも）を、
  * 作業中・回答待ち・未読に分けた数（隅の数え方 cornerCounts。まだ読んでいない失敗は未読に数え、読んだあとに残った失敗は出さない）。
- * タグの絞り込み・しまったプロジェクトの見せ方には左右されない（画面の外でも見落とさないため。純粋な関数）
+ * グループの絞り込み・しまったプロジェクトの見せ方には左右されない（画面の外でも見落とさないため。純粋な関数）
  */
 export function dockBadgeCounts(chats: readonly Chat[], projects: readonly Project[], pending: ApprovalIndex): CornerCounts {
   const live = new Set(projects.filter(isActiveProject).map((p) => p.id));

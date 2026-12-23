@@ -28,13 +28,13 @@ export interface SidebarDropTypes {
   archiveFoot: { context: ArchiveTargetContext; plan: ArchivePlan<Chat> };
   /** アーカイブ済みのまとまりがないときの「アーカイブ済みへ」の行 */
   archiveRow: { context: ArchiveTargetContext; plan: ArchivePlan<Chat> };
-  /** まとまり（グループ・No Group・作業場所）の中の「アーカイブ済み」 */
+  /** まとまり（グループ・No Chat Group・作業場所）の中の「アーカイブ済み」 */
   bucketArchive: { context: ArchiveTargetContext; plan: ArchivePlan<Chat> };
   /** 見出しの下の一覧（グループの見出しを出していないとき。アーカイブ済みを戻す） */
   restoreList: { context: ProjectTargetContext; plan: Chat[] };
   /** グループ（下書きも） */
   group: { context: GroupTargetContext; plan: GroupTargetPlan };
-  /** No Group（下書きも） */
+  /** No Chat Group（下書きも） */
   ungrouped: { context: GroupTargetContext; plan: GroupTargetPlan };
   /** タスクのまとまり（タスク・タスクなし） */
   taskBucket: { context: TaskDropTarget; plan: TaskDropPlan<Chat> };

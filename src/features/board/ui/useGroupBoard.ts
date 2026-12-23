@@ -13,8 +13,8 @@ export type GroupBoardState = ReturnType<typeof useGroupBoard>;
 /**
  * グループの列（全プロジェクトのボードの列: グループ。ProjectGroupColumns）の状態と操作: そのグループに新しいチャットを作る・グループの名前を変える・削除する（「…」メニュー）、
  * 列へのドロップ（チャットを移す・ほかのプロジェクトのチャットは確かめてから移す・列を並べ替える）、失敗の文。絞り込み・検索・表示は全プロジェクトのボードのもの。
- * 「No Group」もグループと同じく見出しのドラッグで並べ替え、位置をプロジェクトごとに覚える（groupsSettings.ungroupedAt。ボードとリスト・サイドバーで共通）。
- * ungroupedAt: いまの No Group の位置（ボードのモデルが覚えた値から決めたもの。前にあるグループの数）。
+ * 「No Chat Group」もグループと同じく見出しのドラッグで並べ替え、位置をプロジェクトごとに覚える（groupsSettings.ungroupedAt。ボードとリスト・サイドバーで共通）。
+ * ungroupedAt: いまの No Chat Group の位置（ボードのモデルが覚えた値から決めたもの。前にあるグループの数）。
  * beforeMove: グループを移す前に流すもの（タスクのレーンの中の列は、レーンのタスクにつなぐ。false ならグループも移さない）
  */
 export function useGroupBoard({
@@ -43,9 +43,9 @@ export function useGroupBoard({
     onRename: (g) => setRenaming(g.id),
     onDelete: (g) => void removeGroup(g),
   });
-  // No Group を並べ替えたら、その位置を覚える（ボードのモデルが読み直す）
+  // No Chat Group を並べ替えたら、その位置を覚える（ボードのモデルが読み直す）
   const setUngroupedAt = (at: number) => writeSetting(groupsSettings.ungroupedAt(projectId), at);
-  // 列をドロップ先にする。チャットはその列のグループへ、グループ・「No Group」の列はその位置へ並べ替える
+  // 列をドロップ先にする。チャットはその列のグループへ、グループ・「No Chat Group」の列はその位置へ並べ替える
   const { reorder, dropProps, dropClass } = useGroupDropTargets(projectId, "columns", {
     groups,
     ungroupedAt,
@@ -64,7 +64,7 @@ export function useGroupBoard({
     reorder,
     dropProps,
     dropClass,
-    /** グループの並びの中の「No Group」の位置（前にあるグループの数） */
+    /** グループの並びの中の「No Chat Group」の位置（前にあるグループの数） */
     ungroupedAt,
     renameGroup: (group: ChatGroup, name: string) => {
       setRenaming(undefined);

@@ -65,14 +65,16 @@
     border-top: 1px solid var(--border);
   }
 
-  /* 横スライドの丸の列で、固定したプロジェクトと残りの間の区切り */
+  /* スライドの丸の列の、グループの境（グループがなければ固定の後ろ）の区切り。線は 1px のまま、指を置いて名前を出せるよう両側に 4px ずつ受ける所を広げる */
 
   .workspace-dots-divider {
     align-self: center;
-    width: 1px;
+    box-sizing: border-box;
+    width: 9px;
     height: 18px;
-    margin: 0 2px;
-    background: var(--border-strong);
+    margin: 0 -2px;
+    padding: 0 4px;
+    background: var(--border-strong) content-box;
   }
 
   /* チャットの「固定」のまとまり: ピンをプロジェクトの色で塗って、ほかのまとまりより目立たせる（「まとまりを色付きで表示」のときは、まとまりの色で塗る） */

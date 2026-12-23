@@ -31,7 +31,7 @@ test("最初に描く行の上限を上から並ぶ順に配り、閉じてい�
   assert.deepEqual(allocateRows(buckets.map((b, i) => (open[i] ? b.chats.length : 0)), 3), [2, 0, 1]);
 });
 
-test("No Group: グループの見出しを出していれば覚えた開閉で包み（見出しは出すときだけ）、出していなければ見出しの下の一覧", () => {
+test("No Chat Group: グループの見出しを出していれば覚えた開閉で包み（見出しは出すときだけ）、出していなければ見出しの下の一覧", () => {
   const ungrouped = bucket("p1/ungrouped", "ungrouped");
   assert.deepEqual(pageBucketView(ungrouped, null, PAGE), { head: "fold", open: { kind: "fold", key: "p1/ungrouped", defaultOpen: true }, main: false, splitPinned: true, empty: PAGE.guides, whileDragging: false });
   assert.equal(pageBucketView(ungrouped, null, { ...PAGE, ungroupedHead: false }).head, "none");

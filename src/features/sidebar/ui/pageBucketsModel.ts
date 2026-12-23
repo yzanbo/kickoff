@@ -1,5 +1,5 @@
-// サイドバーの 1 プロジェクトのページのまとまり（純粋）: 出すチャットの絞り込みと、上から並ぶまとまりの組み立て・「No Group」の見出し・
-// 見出しの下の一覧の空のときの案内。分けて並べ直す（No Group をグループの並びの中の位置に置く）のは chatList（useWorkspaceRows が useChatListBuckets で呼ぶ）。
+// サイドバーの 1 プロジェクトのページのまとまり（純粋）: 出すチャットの絞り込みと、上から並ぶまとまりの組み立て・「No Chat Group」の見出し・
+// 見出しの下の一覧の空のときの案内。分けて並べ直す（No Chat Group をグループの並びの中の位置に置く）のは chatList（useWorkspaceRows が useChatListBuckets で呼ぶ）。
 // ここは、その並びにサイドバーだけの並べ直し（要対応・いちばん上の下書き・見出しの下の一覧）を足す
 import { boardColumnOf, needsAttention } from "@shared/chat/state";
 import { EMPTY_STATE_COUNTS, type CountedColumn } from "@shared/chat/stateCounts";
@@ -86,7 +86,7 @@ const KEEP_UNGROUPED = (head: BucketHead) => head.kind === "ungrouped";
 
 /**
  * 空でも作るまとまり（bucketChats の keepEmpty）: チャットのないグループ・まだ閉じていないタスクも落とし先として出す（グループなし・タスクなしは、
- * 出すかを見出しの決まりで決めるので、いつも作っておく）。絞り込み中は「No Group」だけ
+ * 出すかを見出しの決まりで決めるので、いつも作っておく）。絞り込み中は「No Chat Group」だけ
  */
 export const keepEmptyBucket = (filtering: boolean) => (filtering ? KEEP_UNGROUPED : KEEP_GROUPS);
 
@@ -107,11 +107,11 @@ export function draftSlots(buckets: readonly Bucket[], nested: boolean, topDraft
 
 export interface PageBucketsInput {
   projectId: number;
-  /** 並べ直したまとまりの並び（chatList の useChatListBuckets。固定 → グループと No Group（覚えた位置）→ アーカイブ済み） */
+  /** 並べ直したまとまりの並び（chatList の useChatListBuckets。固定 → グループと No Chat Group（覚えた位置）→ アーカイブ済み） */
   buckets: readonly Bucket[];
   mainRows: readonly Chat[];
   grouping: ChatGrouping;
-  /** プロジェクトにグループがあるか（絞り込みで出していなくても。No Group の見出しを出すかに使う） */
+  /** プロジェクトにグループがあるか（絞り込みで出していなくても。No Chat Group の見出しを出すかに使う） */
   hasGroups: boolean;
   /** プロジェクト内の要対応（状態順。出さないときは空） */
   waitingTop: readonly Chat[];
@@ -128,13 +128,13 @@ export interface PageBucketsInput {
 }
 
 export interface PageBuckets {
-  /** 上から並ぶまとまり: 要対応 → いちばん上の下書き → 固定 → No Group より前のグループ → 見出しの下の一覧 → 後ろのグループ → アーカイブ済み */
+  /** 上から並ぶまとまり: 要対応 → いちばん上の下書き → 固定 → No Chat Group より前のグループ → 見出しの下の一覧 → 後ろのグループ → アーカイブ済み */
   buckets: Bucket[];
   layout: PageLayout & { grouping: ChatGrouping };
 }
 
 /**
- * 上から並ぶまとまり（グループと「No Group」は並べ直した並びのまま。アーカイブ済みは、グループ別・作業場所別ならまとまりごとの archived、
+ * 上から並ぶまとまり（グループと「No Chat Group」は並べ直した並びのまま。アーカイブ済みは、グループ別・作業場所別ならまとまりごとの archived、
  * まとめないときはいちばん下）。下書きはまとまりの drafts（手動の並びでチャットの行の後ろに置くものは draftsAfter に入れて、ここからは除く）
  */
 export function pageBuckets(o: PageBucketsInput): PageBuckets {
@@ -151,8 +151,8 @@ export function pageBuckets(o: PageBucketsInput): PageBuckets {
   // 見出しの下の一覧: グループ別ならグループなしのまとまり、まとめないなら all、作業場所別・状態順なら見出しのまとまりを中の階層に持つ all
   const mainBucket: Bucket =
     ungrouped ?? (main[0]?.kind === "all" ? main[0] : { key: projectKey(projectId), kind: "all", label: "", chats: [...o.mainRows], drafts: [], counts: ZERO, children: main.map(withUnplaced) });
-  // 固定とアーカイブ済みの間: グループは並べ直した位置のまま、見出しの下の一覧に並べるまとまり（グループ別なら No Group、ほかはすべて）は
-  // mainBucket 1 つにまとめて、その最初の位置に置く（グループ別では No Group のまとまりはいつもある（keepEmptyBucket）。ないときはグループの後ろ）
+  // 固定とアーカイブ済みの間: グループは並べ直した位置のまま、見出しの下の一覧に並べるまとまり（グループ別なら No Chat Group、ほかはすべて）は
+  // mainBucket 1 つにまとめて、その最初の位置に置く（グループ別では No Chat Group のまとまりはいつもある（keepEmptyBucket）。ないときはグループの後ろ）
   const firstMain = main[0];
   const middle = buckets.flatMap((b) => (b.kind === "group" ? [withUnplaced(b)] : b === firstMain ? [mainBucket] : []));
   if (firstMain === undefined) middle.push(mainBucket);
@@ -181,7 +181,7 @@ export function pageBuckets(o: PageBucketsInput): PageBuckets {
   };
 }
 
-/** 見出しの下の一覧の空のときの案内（下書きは手動の並びで行の後ろに置いたものも数える。closed = 「No Group」を閉じているとき） */
+/** 見出しの下の一覧の空のときの案内（下書きは手動の並びで行の後ろに置いたものも数える。closed = 「No Chat Group」を閉じているとき） */
 function mainGuides(o: PageBucketsInput, main: readonly Bucket[], pinned: Bucket | undefined): EmptyGuides {
   const mainDraftCount = main.reduce((count, b) => count + b.drafts.length, 0);
   const nothing = mainDraftCount === 0 && !main.some((b) => b.archived);

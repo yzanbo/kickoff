@@ -1,6 +1,12 @@
 // プロジェクトのテストのデータ（テストからだけ使う）
+import type { ProjectGroup } from "@shared/projects/groups";
 import type { Project } from "@shared/projects/types";
 import { TEST_TIME } from "@shared/foundation/testing/data";
+
+/** プロジェクトのグループ（名前は「PG<id>」、並び順は id） */
+export function makeProjectGroup(id: number, patch: Partial<ProjectGroup> = {}): ProjectGroup {
+  return { id, name: `PG${id}`, position: id, created_at: TEST_TIME, ...patch };
+}
 
 /** プロジェクト（名前は「プロジェクト<id>」、並び順は id） */
 export function makeProject(id: number, patch: Partial<Project> = {}): Project {
@@ -14,7 +20,7 @@ export function makeProject(id: number, patch: Partial<Project> = {}): Project {
     pinned: false,
     archived_at: null,
     hue: 0,
-    tags: [],
+    group_id: null,
     note_folder: null,
     note_dir: null,
     pre_compact_prompt: null,

@@ -35,9 +35,8 @@ export const DRAFT_DRAG = dragKind<DraggedDraft>("application/x-kickoff-draft", 
   },
 });
 
-/** 並べ替えのドラッグの種類（グループ・タブのまとまりのチップ / プロジェクト） */
+/** 並べ替えのドラッグの種類（チャットのグループ・タブのまとまりのチップ） */
 export const GROUP_DRAG_TYPE = "application/x-kickoff-group";
-export const PROJECT_DRAG_TYPE = "application/x-kickoff-project";
 
 /** 一覧の行のドラッグの絵を出し、次の回にまだ描いていない一覧の行もすべて描く（落とす先は並んだ行・カードの位置で決める）。count はまとめて運ぶ数 */
 const startRowDrag = (e: DragEvent, after?: () => void, count = 1) => startDragGhost(e, { count, after: () => (ensureAllRows(), after?.()) });

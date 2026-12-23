@@ -1,6 +1,6 @@
 // projects が拡張点に出すもの（app/renderer/registry.ts が入れる）: プロジェクトの画面の行き先・ゴミ箱の画面・
 // プロジェクトの設定の節（基本情報・参照資料・削除）と、節が自分で描く項目・ツールパネルの別ウィンドウ・⌥⌘B・⌘K のプロジェクトと画面と設定（見せた設定の節を最近開いたものへ）・
-// その場所だけで効くキー（移動先のプロジェクトの欄・タグの欄）
+// その場所だけで効くキー（移動先のプロジェクトの欄）
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { settingsItems, settingsSections, settingsWatchers } from "@/features/settings/ui";

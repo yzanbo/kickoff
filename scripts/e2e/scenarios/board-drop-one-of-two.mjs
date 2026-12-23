@@ -25,7 +25,7 @@ export default {
     const unread = (await ctx.api("GET", `/api/chats/${chats.unread}`)).chat;
     assert.equal(unread.task ?? null, null, "運ぶ「未読のチャット」は、はじめはタスクにつながっていない");
     const queued = (await ctx.api("GET", `/api/chats/${chats.queued}`)).chat;
-    assert.equal(queued.group_id, null, "運ぶ「送信待ちのあるチャット」は、はじめは No Group");
+    assert.equal(queued.group_id, null, "運ぶ「送信待ちのあるチャット」は、はじめは No Chat Group");
     assert.equal(queued.task ?? null, null, "運ぶ「送信待ちのあるチャット」は、はじめはタスクにつながっていない");
   },
   async act(ctx) {

@@ -5,10 +5,13 @@ import { approvalContract, chatContract, chatQueueContract, chatTurnContract } f
 import { childChatContract } from "@shared/childChats/contract";
 import { devicesContract } from "@shared/devices/contract";
 import { createClient, urlOf, type SendRequest } from "@shared/foundation/contract";
+import { DEVICE_FORBIDDEN } from "@shared/foundation/api/deviceRefusals";
 import { API_VERSION_HEADER } from "@shared/foundation/api/version";
 import { serverContract } from "@shared/foundation/serverContract";
 import { notificationsContract } from "@shared/notifications/contract";
 import { projectContract } from "@shared/projects/contract";
+import { projectGroupContract } from "@shared/projects/groupContract";
+import { EMPTY_GROUP_LAYOUT, type ProjectGroupLayout } from "@shared/projects/groups";
 import { projectTrustContract } from "@shared/projectTrust/contract";
 import { terminalContract } from "@shared/terminal/contract";
 import { workplaceMoveContract } from "@shared/workplaceMove/contract";
@@ -36,7 +39,7 @@ export interface HostAccess {
 export const authHeaders = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}`, [API_VERSION_HEADER]: String(APP_API_VERSION) });
 
 /** スマホが呼ぶ API の取り決め（端末に開いた API だけを使う。開いていないものは本体が断る） */
-const HOST_CONTRACT = { ...serverContract, ...aiAskContract, ...projectContract, ...chatContract, ...approvalContract, ...chatTurnContract, ...chatQueueContract, ...workplaceMoveContract, ...childChatContract, ...terminalContract, ...devicesContract, ...notificationsContract, ...projectTrustContract, ...worktreesContract, ...worktreePrsContract };
+const HOST_CONTRACT = { ...serverContract, ...aiAskContract, ...projectContract, ...projectGroupContract, ...chatContract, ...approvalContract, ...chatTurnContract, ...chatQueueContract, ...workplaceMoveContract, ...childChatContract, ...terminalContract, ...devicesContract, ...notificationsContract, ...projectTrustContract, ...worktreesContract, ...worktreePrsContract };
 
 /** 本体の呼び手（api は取り決めのキーで呼ぶ。ターミナルの WebSocket は URL だけ作り、見出しはつなぐときに authHeaders で付ける） */
 export function createHostApi(access: HostAccess, fetchFn: typeof fetch = fetch) {
@@ -59,3 +62,16 @@ export function createHostApi(access: HostAccess, fetchFn: typeof fetch = fetch)
 }
 
 export type HostApi = ReturnType<typeof createHostApi>;
+
+/**
+ * プロジェクトのグループの一覧。グループのない（更新していない）本体は 404 か「端末に開いていない」の 403 を返すので、グループなしとみなす。
+ * ほかの失敗は投げる（スマホ連携がオフのときの 403 を、グループなしと取り違えない）
+ */
+export async function loadProjectGroups(client: Pick<HostApi, "api">): Promise<ProjectGroupLayout> {
+  try {
+    return await client.api("GET /api/project-groups");
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || (e.status === 403 && e.code === DEVICE_FORBIDDEN))) return EMPTY_GROUP_LAYOUT;
+    throw e;
+  }
+}

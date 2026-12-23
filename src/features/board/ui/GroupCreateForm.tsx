@@ -6,21 +6,21 @@ import { askNewGroupName, groupsApi } from "@/features/groups/ui";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 
-/** プロジェクトのボードの操作の行の「整える」の「グループを作成」（名前を聞くダイアログで作る） */
+/** プロジェクトのボードの操作の行の「整える」の「チャットのグループを作成」（名前を聞くダイアログで作る） */
 export function GroupCreateToolButton({ projectId }: { projectId: number }) {
   const create = async () => {
     const name = await askNewGroupName();
-    if (name) await groupsApi.createGroup(projectId, name).catch(reportFailure("グループを作成できませんでした"));
+    if (name) await groupsApi.createGroup(projectId, name).catch(reportFailure("チャットのグループを作成できませんでした"));
   };
   return (
-    <button className="btn" data-size="sm" onClick={() => void create()}>
-      <FolderPlus size={13} /> <span className="btn-label">グループを作成</span>
+    <button className="btn" data-size="sm" aria-label="チャットのグループを作成" title="チャットのグループを作成" onClick={() => void create()}>
+      <FolderPlus size={13} aria-hidden /> <span className="btn-label">チャットのグループを作成</span>
     </button>
   );
 }
 
 /**
- * 全プロジェクトのボード（列: グループ。ボード・リストとも）の、プロジェクトのレーンの見出しの「グループを作成」（プロジェクト名の右）。
+ * 全プロジェクトのボード（列: グループ。ボード・リストとも）の、プロジェクトのレーンの見出しの「チャットのグループを作成」（プロジェクト名の右）。
  * 押すとその場で名前の入力欄になり、決めるとそのプロジェクトにグループを作る（レーンの中のいちばん下・いちばん右に置くと、グループの多いプロジェクトで探しにくいため）
  */
 export function LaneGroupCreate({ projectId }: { projectId: number }) {
@@ -42,7 +42,7 @@ export function LaneGroupCreate({ projectId }: { projectId: number }) {
         </>
       ) : (
         <button type="button" className="lane-group-add" onClick={() => setCreating(true)}>
-          <FolderPlus size={13} /> グループを作成
+          <FolderPlus size={13} /> チャットのグループを作成
         </button>
       )}
       <ErrorText message={error} />

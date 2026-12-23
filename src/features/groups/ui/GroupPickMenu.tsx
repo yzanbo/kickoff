@@ -7,7 +7,7 @@ import { NO_GROUP_LABEL } from "@shared/groups/labels";
 
 /**
  * グループを選ぶメニュー（新しいチャットの作成先・まとめて選んだチャットの移動先）。
- * group が undefined なら「No Group」
+ * group が undefined なら「No Chat Group」
  */
 export function GroupPickMenu({
   at,

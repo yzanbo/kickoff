@@ -9,26 +9,27 @@ import { ListSections, StateColumns } from "./StateColumn";
 import { useGroupLaneDrop } from "./useGroupLaneDrop";
 import { linkBeforeGroupMove, useTaskLaneDrop } from "./useTaskLaneDrop";
 import type { useBoardCards } from "./useBoardCards";
-import type { useProjectLaneReorder } from "./useProjectLaneReorder";
 import type { BoardPart, KanbanModel } from "./boardModel";
 import { taskDropTargetOf, type ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
+import type { ProjectDrag } from "@/features/projects/ui";
 
 interface Props {
-  /** 描き分けのモデル（boardModel.ts。レーン → 中身 → 列 → カード） */
+  /** 描き分けのモデル（boardModel.ts。プロジェクトのグループ → レーン → 中身 → 列 → カード） */
   model: KanbanModel<PlacedDraft>;
   /** 作業場所のレーンにプロジェクト名を添える（いくつかのプロジェクトが並ぶ全プロジェクトのボード） */
   showLaneProject: boolean;
   foldPlace: string;
   cards: ReturnType<typeof useBoardCards>;
-  laneReorder: ReturnType<typeof useProjectLaneReorder>;
+  /** プロジェクトのレーンのドラッグ（全プロジェクトのボードだけ） */
+  laneDrag: ProjectDrag | null;
 }
 
 /**
  * カンバン（プロジェクト・全プロジェクトで共通）の中身。描き分けはモデルが決め（レーンに分けるか・中身はグループの列 / 分けない並び / 状態の列 / リスト）、
  * ここはその木を描くだけ。表示（ボード / リスト）は中の部品が受ける
  */
-export function KanbanBody({ model, showLaneProject, foldPlace, cards, laneReorder }: Props) {
+export function KanbanBody({ model, showLaneProject, foldPlace, cards, laneDrag }: Props) {
   const { kind, projectId, layout } = useBoard();
   // レーンを落とし先にする（プロジェクトのボードのグループのレーン・タスクのレーン）。ボードの受け手（BoardShell）の中で作り、印を読む
   const groupLaneDrop = useGroupLaneDrop(projectId, layout.groupLanes);
@@ -62,16 +63,16 @@ export function KanbanBody({ model, showLaneProject, foldPlace, cards, laneReord
     }
   };
 
-  if (model.lanes) {
+  if (model.sections) {
     return (
       <BoardLanes
-        lanes={model.lanes}
+        sections={model.sections}
         list={list}
         foldPlace={foldPlace}
         showProject={showLaneProject}
-        {...laneReorder}
+        drag={laneDrag}
         {...(laneDrop ? { laneProps: laneDrop } : {})}
-        // 「グループを作成」はレーンの見出しのプロジェクト名の右に置く（全プロジェクトのボードのグループの列）
+        // 「チャットのグループを作成」はレーンの見出しのプロジェクト名の右に置く（全プロジェクトのボードのグループの列）
         actions={layout.byGroup && allProjects ? (lane) => lane.projectId !== undefined && <LaneGroupCreate projectId={lane.projectId} /> : undefined}
       >
         {(lane) => part(lane.part, lane.bucket)}

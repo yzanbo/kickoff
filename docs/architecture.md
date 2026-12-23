@@ -219,7 +219,7 @@ scripts/  docs/    道具と文書
 | 権限モード | `PermissionMode` | |
 | 圧縮前指示 / 圧縮後指示 | `pre_compact_prompt`・`post_compact_prompt` | 圧縮の前後に AI に送る |
 | コンテキストの消去 | `context_cleared` | 会話を AI に引き継がない区切り |
-| グループ | `ChatGroup`・表 `chat_groups` | |
+| グループ | `ChatGroup` / `ProjectGroup` | チャットの / プロジェクトの（外は No Chat Group / No Project Group） |
 | フィード | `FeedItem` | 全プロジェクトの画面のチャットごとの返答 |
 | チャットの状態 | `chatStateOf`・`STATE_STRENGTH` | 印・色・文の決まりは 1 つの表 |
 | 急ぎの順 | `URGENCY_ORDER`・`STATE_ORDER` | ボード・スマホの順。失敗は既読の後 |
@@ -278,7 +278,7 @@ scripts/  docs/    道具と文書
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
 | ファイルの控え | `FileSnapshots`・`changed_elsewhere`・`skipped` | 巻き戻しで戻す作業場所（ほかで変わった・控えなかったファイル） |
 | 要約の案の欄 / 要約の指示 | `SummaryProposal` / `instruction` | 答えを直して入れる欄 / ▾ で足す一言 |
-| 定型文 / 定型文の列 | `Snippet`・`SnippetScope` / `SnippetRow` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ / チャット欄の枠の中のいちばん上のボタンの並び |
+| 定型文 / 定型文の列 | `Snippet`・`SnippetScope` / `SnippetRow` | 範囲はすべてか、選んだプロジェクト・グループ / チャット欄の枠のいちばん上のボタンの並び |
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |

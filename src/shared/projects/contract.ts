@@ -1,7 +1,7 @@
 // プロジェクトの取り決め（ルートは src/features/projects/core/routes.ts）。GitHub の連携の様子（GET /api/projects/:projectId/github）は github の機能のルート
 import { blob, empty, form, route, type Contract } from "@shared/foundation/contract";
 import type { ProjectIconInfo } from "./icon";
-import type { ImportProjectBody, NewProjectBody, ProjectPatch, ProjectRepoPathBody } from "@shared/projects/types";
+import type { ImportProjectBody, NewProjectBody, ProjectOrderBody, ProjectPatch, ProjectRepoPathBody } from "@shared/projects/types";
 import type { FolderInspection, Project } from "./types";
 
 export const projectContract = {
@@ -32,8 +32,8 @@ export const projectContract = {
   "GET /api/projects/:projectId/icon": route<never, ProjectIconInfo>(),
   /** git の管理を始める（もう管理している・作業中のチャットがあれば 409） */
   "POST /api/projects/:projectId/git/init": empty(),
-  /** ids の順に並べ直す（並べたあとの一覧） */
-  "PUT /api/projects/order": route<{ ids: number[] }, Project[]>(),
+  /** ids の順に並べ直す（並べたあとの一覧）。moved を書けば、そのプロジェクトの所属も一緒に変える */
+  "PUT /api/projects/order": route<ProjectOrderBody, Project[]>(),
   /**
    * Kickoff のゴミ箱へ入れる（作業中のチャットがあれば 409。入れたゴミ箱の ID）。クエリは上の機能が確かめの中で聞いた選択
    * （キーと値は聞いた機能が登録したものだけ。違えば 400。省けばその機能の初めの値）

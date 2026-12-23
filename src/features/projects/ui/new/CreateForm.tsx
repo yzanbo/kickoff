@@ -12,6 +12,7 @@ import { FolderOverlapNotice } from "@/features/projects/ui/OverlapNotice";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { FolderField } from "./FolderField";
 import { noteDirBody, NoteDirField } from "./NoteDirField";
+import { ProjectGroupField } from "@/features/projects/ui/groups/ProjectGroupField";
 import type { FormProps } from "./NewProjectDialog";
 
 /** 英数字だけのフォルダ名を名前から作る（日本語だけの名前なら空になるので手入力してもらう） */
@@ -25,7 +26,7 @@ function suggestFolderName(name: string): string {
     .replace(/^[-.]+|[-.]+$/g, "");
 }
 
-export function CreateForm({ defaultParentDir, initialName = "", onCancel, onCreated }: FormProps & { defaultParentDir: string; initialName?: string }) {
+export function CreateForm({ defaultParentDir, initialName = "", group, onCancel, onCreated }: FormProps & { defaultParentDir: string; initialName?: string }) {
   const [name, setName] = useState(initialName);
   const [idea, setIdea] = useState("");
   const [parentDir, setParentDir] = useState(defaultParentDir);
@@ -58,7 +59,7 @@ export function CreateForm({ defaultParentDir, initialName = "", onCancel, onCre
 
   const create = (e: FormEvent) => {
     e.preventDefault();
-    void run("submit", async () => onCreated(await projectsApi.createProject({ name, idea, parent_dir: parentDir, folder_name: folderName, init_git: initGit, ...noteDirBody(folderName, noteDir) })), { keepBusy: true });
+    void run("submit", async () => onCreated(await projectsApi.createProject({ name, idea, parent_dir: parentDir, folder_name: folderName, init_git: initGit, group_id: group.value, ...noteDirBody(folderName, noteDir) })), { keepBusy: true });
   };
 
   const fullPath = `${parentDir.replace(/\/+$/, "")}/${folderName || "…"}`;
@@ -100,6 +101,8 @@ export function CreateForm({ defaultParentDir, initialName = "", onCancel, onCre
       </Field>
 
       <NoteDirField base={folderName} custom={noteDir} onCustom={setNoteDir} />
+
+      <ProjectGroupField {...group} />
 
       <GitInitField
         on={gitChoice.on}

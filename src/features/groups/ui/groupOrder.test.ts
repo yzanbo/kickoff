@@ -37,6 +37,6 @@ test("splitAtUngrouped: すべてのグループの並びの中の位置で、�
   assert.deepEqual(ids(splitAtUngrouped(all, (g) => g, all, 2)), [[1, 2], [3, 4]]);
   assert.deepEqual(ids(splitAtUngrouped(all, (g) => g, all, 0)), [[], [1, 2, 3, 4]]);
   assert.deepEqual(ids(splitAtUngrouped(all, (g) => g, all, 4)), [[1, 2, 3, 4], []]);
-  // 絞り込みで 2 を出していなくても、3 は「No Group」（位置 2）の後ろのまま
+  // 絞り込みで 2 を出していなくても、3 は「No Chat Group」（位置 2）の後ろのまま
   assert.deepEqual(ids(splitAtUngrouped([1, 3], (g) => g, all, 2)), [[1], [3]]);
 });

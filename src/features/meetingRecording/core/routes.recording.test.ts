@@ -8,6 +8,7 @@ import { applyNoteOps } from "@shared/meetingRecording/noteOps";
 import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
 import type { TimedSegment } from "@/features/voice/core/index";
 import { errorOf, setup, until } from "@/app/core/testing/testServer";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { testCaf, testRecorderState } from "./testing";
 
 type Setup = ReturnType<typeof setup>;
@@ -218,6 +219,19 @@ test("メニューバーの置き場所: プロジェクトの名前を付けて
   await until(() => s.meetingRecordingFake.spawned.length === 1);
   assert.deepEqual(s.meetingRecordingFake.spawned[0].source, { kind: "all" });
   await until(() => s.meetingRecordingFake.places.at(-1)![0]?.key === key);
+});
+
+test("メニューバーの置き場所: プロジェクトのグループを並べ替えたら、サイドバーと同じ順で送り直す", async () => {
+  const s = setup({ features: ["meetingRecording", "settings"] });
+  await useMacSpeech(s);
+  await until(() => s.meetingRecordingFake.places.length > 0);
+  const other = s.store.projects.create({ name: "B", repo_path: tempDir(), provider: "claude" });
+  const group = async (name: string, projectId: number) => (await s.api("POST /api/project-groups", { body: { name, project_id: projectId } })).body.id;
+  const ids = [await group("仕事", s.project.id), await group("個人", other.id)];
+  const sent = () => s.meetingRecordingFake.places.at(-1)!.flatMap((p) => (p.key.startsWith("notes:") ? [p.key] : []));
+  assert.deepEqual(sent(), [`notes:${s.project.id}`, `notes:${other.id}`]);
+  await s.api("PUT /api/project-groups/order", { body: { order: [ids[1], ids[0], null] } });
+  assert.deepEqual(sent(), [`notes:${other.id}`, `notes:${s.project.id}`]);
 });
 
 test("閉じている間の書きかけ: 書きかけの元の指紋より後の操作と、当てたあとの指紋を返す（録音のノートでなければ null）", async () => {

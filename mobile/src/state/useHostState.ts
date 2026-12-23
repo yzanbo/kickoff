@@ -1,5 +1,6 @@
-// 1 つの本体の一覧の様子（プロジェクト・チャット・回答待ち・PR の知らせ）。つながるたびに読み直し、知らせで直す
+// 1 つの本体の一覧の様子（プロジェクトとそのグループ・チャット・回答待ち・PR の知らせ）。つながるたびに読み直し、知らせで直す
 import { useEffect, useState } from "react";
+import { loadProjectGroups } from "../lib/hostApi";
 import { applyHostEvent, emptyHostState, type HostState } from "../lib/hostState";
 import { useHostSession } from "./hosts";
 
@@ -12,13 +13,14 @@ export function useHostState(hostId: string) {
     if (!session) return;
     const load = async () => {
       try {
-        const [projects, chats, approvals, prNotices] = await Promise.all([
+        const [projects, groupLayout, chats, approvals, prNotices] = await Promise.all([
           session.client.api("GET /api/projects"),
+          loadProjectGroups(session.client),
           session.client.api("GET /api/chats"),
           session.client.api("GET /api/approvals"),
           session.client.api("GET /api/worktree-prs"),
         ]);
-        setState({ projects, chats, approvals, prNotices });
+        setState({ projects, groupLayout, chats, approvals, prNotices });
         setError(null);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));

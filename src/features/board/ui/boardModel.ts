@@ -1,10 +1,12 @@
-// ボードのモデル（純粋）: 見え方（layout.ts の boardLayout）と分けたまとまりから、描く形の木（レーン → 中身（グループの列・分けない並び・
+// ボードのモデル（純粋）: 見え方（layout.ts の boardLayout）と分けたまとまりから、描く形の木（プロジェクトのグループ → レーン → 中身（グループの列・分けない並び・
 // 状態の列・リスト）→ 列 → カード）を作る。部品はこの木を描くだけにし、範囲の並び（boardRangeModel.ts）も同じ木から作る
 // （並びだけを部品と別に作ると、部品を直したときにずれるため）。
-// 開閉の覚えのキー: レーンはレーンのまとまりのキー（覚えていなければ opensByDefault）、アーカイブ済み（初めは閉じる）は
+// 開閉の覚えのキー: プロジェクトのグループの見出しは projectGroup:<ID>（No Project Group は none）、レーンはレーンのまとまりのキー（覚えていなければ opensByDefault）、アーカイブ済み（初めは閉じる）は
 // `${レーン}/archived`・flat/archived・archived（レーンに分けないリスト）・feed/archived・`${状態の列}/archived`・`${グループの列}/archived` の 6 通り。
 // まとまりのキーの形（chatList の buckets.ts）は決め打ちしない
 import type { Chat, FeedItem } from "@shared/chat/types";
+import { groupOf, groupSlots, type GroupSlot, type ProjectGroupLayout } from "@shared/projects/groups";
+import { isUserProject } from "@shared/projects/kinds";
 import { foldRule, type RememberedFold } from "@/foundation/ui/hooks/foldRule";
 import { opensByDefault, type ArchivedItems, type BucketBy, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
 import { orderGroupBuckets, ungroupedPosition } from "@/features/groups/ui";
@@ -56,11 +58,17 @@ export interface LaneModel<D extends DraftTarget> {
   part: BoardPart<D> | null;
 }
 
-/** カンバン（ボード・リスト）: レーンに分けるなら lanes、分けないなら whole */
+/** レーンの区分 1 つ。head はプロジェクトのグループの見出し（全プロジェクトのボードのプロジェクトのレーンだけ。null なら見出しを出さない） */
+export interface LaneSection<D extends DraftTarget> {
+  head: { slot: GroupSlot; open: RememberedFold } | null;
+  lanes: readonly LaneModel<D>[];
+}
+
+/** カンバン（ボード・リスト）: レーンに分けるなら sections、分けないなら whole */
 export interface KanbanModel<D extends DraftTarget> {
   kind: "kanban";
   list: boolean;
-  lanes: readonly LaneModel<D>[] | null;
+  sections: readonly LaneSection<D>[] | null;
   whole: BoardPart<D> | null;
 }
 
@@ -96,8 +104,10 @@ export interface BoardModelInput<D extends DraftTarget> {
   groupBuckets: (chats: readonly Chat[], options: GroupBucketOptions<D>) => ChatBucket<D>[];
   /** プロジェクトのグループの数 */
   groupCount: (projectId: number) => number;
-  /** プロジェクトの覚えた「No Group」の位置（groups の ungroupedAt の保存の値。-1 は覚えていない） */
+  /** プロジェクトの覚えた「No Chat Group」の位置（groups の ungroupedAt の保存の値。-1 は覚えていない） */
   savedUngroupedAt: (projectId: number) => number;
+  /** プロジェクトのグループの並び（全プロジェクトのボードのレーンに見出しを付ける） */
+  projectGroups: ProjectGroupLayout;
 }
 
 const NO_DRAFTS: readonly never[] = Object.freeze([]);
@@ -126,10 +136,27 @@ export function buildBoardModel<D extends DraftTarget>(input: BoardModelInput<D>
       open: foldRule(lane.key, opensByDefault(lane)),
       part: partOf(input, { chats: lane.chats, columns: lane.children ?? [], drafts: lane.drafts, archivedKey: `${lane.key}/archived`, projectId: all ? lane.projectId : input.projectId }),
     }));
-    return { kind: "kanban", list, lanes, whole: null };
+    return { kind: "kanban", list, sections: all ? groupSections(lanes, input.projectGroups) : [{ head: null, lanes }], whole: null };
   }
   const whole = partOf(input, { chats: input.buckets[0]?.chats ?? [], columns: input.buckets, drafts: input.drafts, archivedKey: layout.flat ? "flat/archived" : "archived", projectId: input.projectId });
-  return { kind: "kanban", list, lanes: null, whole };
+  return { kind: "kanban", list, sections: null, whole };
+}
+
+/**
+ * プロジェクトのレーンを、グループの見出しごとに分ける（レーンのないグループの見出しは出さない）。共通のレーンは見出しの外の先頭。
+ * グループが 1 つもないときと、プロジェクトのレーンでないときは、見出しのない区分 1 つ
+ */
+function groupSections<D extends DraftTarget>(lanes: readonly LaneModel<D>[], groups: ProjectGroupLayout): LaneSection<D>[] {
+  if (groups.groups.length === 0 || lanes.some((l) => l.bucket.kind !== "project")) return [{ head: null, lanes }];
+  const inGroups = ({ bucket }: LaneModel<D>) => bucket.project !== undefined && isUserProject(bucket.project);
+  const all: LaneSection<D>[] = [
+    { head: null, lanes: lanes.filter((l) => !inGroups(l)) },
+    ...groupSlots(groups).map((slot) => ({
+      head: { slot, open: foldRule(`projectGroup:${slot?.id ?? "none"}`, true) },
+      lanes: lanes.filter((l) => inGroups(l) && groupOf(l.bucket.project!, groups) === slot),
+    })),
+  ];
+  return all.filter((s) => s.lanes.length > 0);
 }
 
 /** 1 つのまとまり（レーンの中か、レーンに分けない全体）の中身。columns は状態の列（レーンの中ならレーンの子） */
@@ -159,7 +186,7 @@ function partOf<D extends DraftTarget>(
 }
 
 /**
- * グループの列: そのプロジェクトのグループ（チャットのないものも）→ No Group を、覚えた位置（覚えていなければ、ボードは先頭・リストはいちばん下）に並べる。
+ * グループの列: そのプロジェクトのグループ（チャットのないものも）→ No Chat Group を、覚えた位置（覚えていなければ、ボードは先頭・リストはいちばん下）に並べる。
  * グループ×状態なら、中を状態でも分ける
  */
 function groupsPart<D extends DraftTarget>(input: BoardModelInput<D>, projectId: number, chats: readonly Chat[], drafts: readonly D[]): BoardPart<D> {
@@ -183,3 +210,6 @@ function feedModel(feed: BoardModelInput<DraftTarget>["feed"]): FeedModel {
   });
   return { kind: "feed", active: rows.filter((r) => !r.chat.archived_at), archived: archivedRun("feed/archived", rows.filter((r) => r.chat.archived_at)) };
 }
+
+/** 出しているレーンのプロジェクト（プロジェクトの分からないレーンは除く） */
+export const laneProjectIds = (model: BoardModel): number[] => (model.kind === "kanban" ? (model.sections ?? []).flatMap((s) => s.lanes.flatMap((l) => l.bucket.projectId ?? [])) : []);

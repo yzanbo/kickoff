@@ -3,6 +3,7 @@ import { serverContract } from "@shared/foundation/serverContract";
 import { shortcutsContract } from "@shared/settings/contract";
 import { trashContract, orphanSessionsContract, sessionCleanupContract } from "@shared/trash/contract";
 import { projectContract } from "@shared/projects/contract";
+import { projectGroupContract } from "@shared/projects/groupContract";
 import { groupContract } from "@shared/groups/contract";
 import { aiAskContract, aiDefaultsContract, usageContract } from "@shared/ai/contract";
 import { chatContract, approvalContract, chatTurnContract, chatQueueContract } from "@shared/chat/contract";
@@ -40,6 +41,7 @@ export const ALL_CONTRACTS = {
   ...orphanSessionsContract,
   ...sessionCleanupContract,
   ...projectContract,
+  ...projectGroupContract,
   ...groupContract,
   ...aiDefaultsContract,
   ...usageContract,

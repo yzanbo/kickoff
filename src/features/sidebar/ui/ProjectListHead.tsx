@@ -6,7 +6,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Popover } from "@/foundation/ui/kit/Popover";
 import { createCell, useCell } from "@/foundation/ui/store/cell";
 import { SidebarViewTuner } from "./SidebarViewTuner";
-import { TagFilterRow } from "./TagFilterRow";
+import { GroupFilterRow } from "./GroupFilterRow";
 import type { ProjectNavController } from "./useProjectNav";
 import { useSidebarViews } from "./useSidebarViews";
 import { sameSidebarViewState, SIDEBAR_REMOVE_NOTE } from "./viewFields";
@@ -24,7 +24,7 @@ const VIEW_DRAG_TYPE = "application/x-kickoff-sidebar-view";
  * プロジェクト一覧の上の見出し（縦の幅を取らないよう、ビューのタブ 1 行）。
  * 左からビューのタブ（押すとその見え方を当てる。入らない分は ▾ のメニューに。右クリックで名前の変更・上書き・削除、ドラッグで並べ替え（▾ のメニューの中・タブの行との間も））、
  * すべて閉じる / 開く、⚙（いまの 3 行をポップオーバーで出して細かく変える・ビューに残す）。要対応の数は出さない（数は一覧の「要対応」の見出しと ⚙ のポップオーバーの「要対応」の行にある）。
- * その下に、タグがあるときだけタグの絞り込みの行（その場の絞り込みなのでビューに入れない）
+ * その下に、プロジェクトのグループの絞り込みの行（その場の絞り込みなのでビューに入れない）
  */
 export function ProjectListHead({ nav }: { nav: ProjectNavController }) {
   const { fold } = nav;
@@ -91,8 +91,7 @@ export function ProjectListHead({ nav }: { nav: ProjectNavController }) {
           <SidebarViewTuner views={views} archivedCount={nav.archived.length} waitingCount={nav.waitingCount} />
         </Popover>
       )}
-      {/* タグがあるときだけ、タグでの絞り込みの行（押すたびに付け外し） */}
-      <TagFilterRow />
+      <GroupFilterRow />
     </div>
   );
 }

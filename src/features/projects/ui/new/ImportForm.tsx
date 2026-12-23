@@ -11,9 +11,10 @@ import { InspectionPanel } from "./InspectionPanel";
 import { noteDirBody, NoteDirField } from "./NoteDirField";
 import { gitInitChoice, gitManagedNote } from "@/features/projects/ui/gitInitChoice";
 import { GitInitField } from "@/features/projects/ui/GitInitField";
+import { ProjectGroupField } from "@/features/projects/ui/groups/ProjectGroupField";
 import type { FormProps } from "./NewProjectDialog";
 
-export function ImportForm({ onCancel, onCreated }: FormProps) {
+export function ImportForm({ group, onCancel, onCreated }: FormProps) {
   const [folder, setFolder] = useState("");
   const [name, setName] = useState("");
   const [nameEdited, setNameEdited] = useState(false);
@@ -44,7 +45,7 @@ export function ImportForm({ onCancel, onCreated }: FormProps) {
   const importProject = (e: FormEvent) => {
     e.preventDefault();
     if (!inspection) return;
-    void run("submit", async () => onCreated(await projectsApi.importProject({ path: inspection.path, name, init_git: initGit, ...noteDirBody(noteBase, noteDir) })), { keepBusy: true });
+    void run("submit", async () => onCreated(await projectsApi.importProject({ path: inspection.path, name, init_git: initGit, group_id: group.value, ...noteDirBody(noteBase, noteDir) })), { keepBusy: true });
   };
 
   return (
@@ -78,6 +79,8 @@ export function ImportForm({ onCancel, onCreated }: FormProps) {
       </Field>
 
       {inspection && !blocked && <NoteDirField base={noteBase} custom={noteDir} onCustom={setNoteDir} />}
+
+      <ProjectGroupField {...group} />
 
       {/* 点検の失敗はいまのフォルダのものだけ（フォルダを直したら消える）。送るときの失敗と同じ所に出す */}
       <ErrorText message={error ?? (inspected.error ? errorMessage(inspected.error) : undefined)} />

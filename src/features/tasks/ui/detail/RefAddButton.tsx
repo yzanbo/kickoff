@@ -8,7 +8,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
-import { useProjects } from "@/features/projects/ui";
+import { useProjectGroups, useProjects } from "@/features/projects/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { REF_TARGET_HINTS, taskTargetInput } from "@/features/tasks/ui/refModel";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
@@ -25,7 +25,8 @@ export function RefAddButton({ projectId, number }: { projectId: number; number:
   const [memo, setMemo] = useState("");
   const [taskProject, setTaskProject] = useState(projectId);
   const { projects } = useProjects();
-  const choices = chatTargetChoices(projects, projectId);
+  const { layout } = useProjectGroups();
+  const choices = chatTargetChoices(projects, layout, projectId);
   const { run, busy, error } = useAction();
   const submit = () =>
     void run("add", async () => {

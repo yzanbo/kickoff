@@ -1,7 +1,7 @@
 // チャットを運んで落とし先から落とし先へ重ね替えると、印はいまの dragover で受けた落とし先にだけ出て、前に重ねた落とし先の印は残らない。
 // 形: サイドバーで運んでいる行そのもの（グループが受ける）から同じグループのほかの行へ（行の線だけ）・ほかのプロジェクトのチャットをページからグループへ
 // （グループだけ。グループは外へ渡さない）・ボードのタスクのレーンの中のグループの列（列の上では列とレーンの両方、レーンの見出しではレーンだけ）。
-// ほかのウィンドウから運んだチャットを、No Group の中の「アーカイブ済み」へ落とすと、印の出ている No Group が受けてグループを移し、アーカイブしない
+// ほかのウィンドウから運んだチャットを、No Chat Group の中の「アーカイブ済み」へ落とすと、印の出ている No Chat Group が受けてグループを移し、アーカイブしない
 import assert from "node:assert/strict";
 import { inSidebarDrag, openSidebar } from "../sidebarView.mjs";
 
@@ -66,7 +66,7 @@ export default {
         await d.end();
         return { onPage, onGroup, left: marked() };`),
     );
-    // ほかのウィンドウから運んだチャット（このウィンドウでは dragstart がなく、中身は落としたときにだけ読める）を、No Group の中の「アーカイブ済み」へ落とす
+    // ほかのウィンドウから運んだチャット（このウィンドウでは dragstart がなく、中身は落としたときにだけ読める）を、No Chat Group の中の「アーカイブ済み」へ落とす
     ctx.state.otherWindow = await ctx.eval(
       inSidebarDrag(`${DESCRIBE}
         const section = pageRow(${chats.queued}).closest(".custom-group");
@@ -126,10 +126,10 @@ export default {
     assert.equal(foreign.onGroup.length, 1, `グループに重ねると、印は 1 つ（${foreign.onGroup.join(" ")}）`);
     assert.match(foreign.onGroup[0], /^group:/, "印はグループの枠だけ（ページの枠は残らない）");
     assert.deepEqual(foreign.left, [], "やめたら印は残らない");
-    assert.equal(otherWindow.accepted, true, "ほかのウィンドウから運んだチャットは、No Group が受ける");
-    assert.ok(otherWindow.onNoGroup, `印は No Group の枠だけ（${otherWindow.onNested.join(" ")}）`);
+    assert.equal(otherWindow.accepted, true, "ほかのウィンドウから運んだチャットは、No Chat Group が受ける");
+    assert.ok(otherWindow.onNoGroup, `印は No Chat Group の枠だけ（${otherWindow.onNested.join(" ")}）`);
     assert.equal(otherWindow.asked, null, `落としてもアーカイブの確かめは出ない（${otherWindow.asked}）`);
-    assert.equal(movedTo, null, "落としたチャットは、印の出ている No Group へ移る");
+    assert.equal(movedTo, null, "落としたチャットは、印の出ている No Chat Group へ移る");
     assert.deepEqual(board.onColumn, [`column:${board.column}`, "lane"], "レーンの中の列の上では、列とレーンの両方");
     assert.deepEqual(board.onHead, ["lane"], "レーンの見出しでは、レーンだけ（列の枠は残らない）");
     assert.deepEqual(board.back, [`column:${board.column}`, "lane"], "列へ戻ると、また両方");
