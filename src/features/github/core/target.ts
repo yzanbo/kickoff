@@ -1,5 +1,5 @@
 // プロジェクトの連携先の GitHub のリポジトリ（git の remote から決める。fork なら元のリポジトリ（upstream）を先に選ぶ）
-import { GITHUB_HOSTS, isGitHubHost, parseRemoteUrl } from "@shared/foundation/codeHost";
+import { GITHUB_HOSTS, isGitHubHost, isSshAliasHost, parseRemoteUrl } from "@shared/foundation/codeHost";
 import { headRemoteOf } from "@shared/foundation/tracking";
 import type { GitHubRemote } from "@shared/git/types";
 import { git } from "@/foundation/core/workplace/git";
@@ -59,9 +59,14 @@ export interface GitHubTarget {
   repo: string;
 }
 
-/** 手元のブランチの PR を見る・作るときの連携先（headOwner = そのブランチのプッシュ先の持ち主。fork からの PR の head に使う。GitHub のリポジトリと決められなければ null） */
+/** 手元のブランチの PR の head があるリポジトリ（fork = fork の持ち主。null なら連携先そのもの） */
+export interface PrHead {
+  fork: string | null;
+}
+
+/** 手元のブランチの PR を見る・作るときの連携先（head = そのブランチのプッシュ先。GitHub のどのリポジトリか決められなければ null） */
 export interface BranchTarget extends GitHubTarget {
-  headOwner: string | null;
+  head: PrHead | null;
 }
 
 /** 連携先を決める（chosen = プロジェクトで選んだ remote の名前。null・もうない remote なら自動）。GitHub の remote がなければ null */
@@ -70,8 +75,20 @@ export function pickGitHubTarget(remotes: GitHubRemote[], ghDefault: string | nu
   return target ? { host: target.host, repo: target.repo } : null;
 }
 
-/** 「持ち主/名前」の持ち主 */
-export const ownerOf = (repo: string) => repo.split("/")[0];
+const ownerOf = (repo: string) => repo.split("/")[0];
+const sameText = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * プッシュ先のリポジトリ（「持ち主/名前」）を、連携先から見た head にする（純粋な関数）。持ち主が同じで名前が違えば null: gh には「持ち主:ブランチ」でしか渡せず、
+ * 連携先の同じ名前のブランチと区別できない
+ */
+export function prHeadOf(target: string, pushed: string): PrHead | null {
+  if (sameText(target, pushed)) return { fork: null };
+  return sameText(ownerOf(target), ownerOf(pushed)) ? null : { fork: ownerOf(pushed) };
+}
+
+/** その PR が手元のブランチのものか（ブランチの名前は呼ぶ側が見る。fork は 1 人に 1 つなので、名前でなく持ち主で比べる = GitHub で名前を変えたあとも見つかる。純粋な関数） */
+export const isPrFrom = (head: PrHead, pr: { head_owner: string; is_cross: boolean }) => (head.fork === null ? !pr.is_cross : pr.is_cross && sameText(head.fork, pr.head_owner));
 
 /** プロジェクトの連携先（git の remote を読んで決める） */
 export async function resolveGitHubTarget(repo: string, chosen: string | null): Promise<GitHubTarget | null> {
@@ -80,36 +97,47 @@ export async function resolveGitHubTarget(repo: string, chosen: string | null): 
 }
 
 /**
- * git remote -v の出力から、リモートごとのプッシュ先の持ち主を読む（純粋な関数）。ブランチが実際に届くのはプッシュする側の URL（remote.<名前>.pushurl で、取ってくる側と違うことがある）。
- * 1 つのリモートに持ち主の違うプッシュ先が 2 つ以上あれば、どちらの PR か決められないので入れない
+ * git remote -v の出力から、リモートごとのプッシュ先のリポジトリ（「持ち主/名前」）を読む（純粋な関数）。ブランチが実際に届くのはプッシュする側の URL
+ * （remote.<名前>.pushurl や url.….pushInsteadOf で、取ってくる側と違うことがある）。SSH の別名のホストは、取ってくる側が GitHub で「持ち主/名前」が同じときだけ同じものとみなす。
+ * 1 つのリモートに違うプッシュ先が 2 つ以上あれば、どちらの PR か決められないので入れない
  */
-export function parsePushOwners(out: string): Map<string, string> {
-  const owners = new Map<string, string | null>();
+export function parsePushRepos(out: string): Map<string, string> {
+  const fetched = new Map(parseGitHubRemotes(out).map((r) => [r.name, r.repo]));
+  const repos = new Map<string, string | null>();
   for (const line of out.split("\n")) {
     const m = /^(\S+)\t(\S+) \(push\)$/.exec(line.trim());
-    const parsed = m && parseGitHubUrl(m[2]);
-    if (!parsed) continue;
-    const owner = ownerOf(parsed.repo);
-    const before = owners.get(m[1]);
-    owners.set(m[1], before === undefined || before?.toLowerCase() === owner.toLowerCase() ? owner : null);
+    if (!m) continue;
+    const [, name, url] = m;
+    const repo = parseGitHubUrl(url)?.repo ?? aliasedRepo(url, fetched.get(name));
+    if (repo === null) continue;
+    const before = repos.get(name);
+    repos.set(name, before === undefined || (before !== null && sameText(before, repo)) ? repo : null);
   }
-  return new Map([...owners].filter((entry): entry is [string, string] => entry[1] !== null));
+  return new Map([...repos].filter((entry): entry is [string, string] => entry[1] !== null));
 }
 
-/** 手元のブランチごとの、PR の head の持ち主（同じ名前のブランチを置くリモートの、プッシュ先の持ち主。決められないものは入れない。Git が失敗したら投げる） */
-export async function readHeadOwners(repo: string, branches: readonly string[]): Promise<Map<string, string>> {
-  const [remotes, names] = await Promise.all([git(repo).run(["remote", "-v"]).then(parsePushOwners), listRemotes(repo)]);
-  const owners = new Map<string, string>();
+/** SSH の別名のホストの URL が指すリポジトリ（fetched = 同じリモートの取ってくる側。食い違えば null） */
+function aliasedRepo(url: string, fetched: string | undefined): string | null {
+  const parsed = parseRemoteUrl(url);
+  if (!parsed || fetched === undefined || /^https?:/i.test(url) || !isSshAliasHost(parsed.host)) return null;
+  return sameText(`${parsed.owner}/${parsed.name}`, fetched) ? fetched : null;
+}
+
+/** 手元のブランチごとの、PR の head（同じ名前のブランチを置くリモートの、プッシュ先のリポジトリ。決められないものは入れない。Git が失敗したら投げる） */
+export async function readPrHeads(repo: string, target: GitHubTarget, branches: readonly string[]): Promise<Map<string, PrHead>> {
+  const [pushed, names] = await Promise.all([git(repo).run(["remote", "-v"]).then(parsePushRepos), listRemotes(repo)]);
+  const heads = new Map<string, PrHead>();
   for (const branch of branches) {
     const name = headRemoteOf(branch, await trackingOf(repo, branch), names);
-    const owner = name === null ? undefined : remotes.get(name);
-    if (owner !== undefined) owners.set(branch, owner);
+    const to = name === null ? undefined : pushed.get(name);
+    const head = to === undefined ? null : prHeadOf(target.repo, to);
+    if (head !== null) heads.set(branch, head);
   }
-  return owners;
+  return heads;
 }
 
-/** 手元のブランチの PR を見る・作るときの連携先（持ち主を決められないときに連携先の持ち主とみなすと、ほかの人の同じ名前のブランチの PR を取り違えるので、null のまま返す） */
+/** 手元のブランチの PR を見る・作るときの連携先（プッシュ先を決められないときに連携先とみなすと、ほかの人の同じ名前のブランチの PR を取り違えるので、head は null のまま返す） */
 export async function resolveBranchTarget(repo: string, chosen: string | null, branch: string): Promise<BranchTarget | null> {
   const target = await resolveGitHubTarget(repo, chosen);
-  return target && { ...target, headOwner: (await readHeadOwners(repo, [branch])).get(branch) ?? null };
+  return target && { ...target, head: (await readPrHeads(repo, target, [branch])).get(branch) ?? null };
 }

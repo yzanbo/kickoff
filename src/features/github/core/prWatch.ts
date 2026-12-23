@@ -9,7 +9,7 @@ import type { ChatStoreDeps } from "@/features/chat/core/index";
 import type { GitHubStores } from "./db/stores";
 import type { BranchPullRequest } from "./pulls";
 import { runAsGitHubAccount } from "./account";
-import { readHeadOwners, resolveGitHubTarget, type GitHubTarget } from "./target";
+import { isPrFrom, readPrHeads, resolveGitHubTarget, type GitHubTarget, type PrHead } from "./target";
 import { isGitWorkTree } from "@/foundation/core/workplace/reads";
 import type { Clock } from "@/foundation/core/clock";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
@@ -21,21 +21,21 @@ const REFRESH_MIN_MS = 30_000;
 
 /**
  * ワークツリーと PR の一覧から知らせを作る（純粋な関数）。本体・ブランチのないワークツリーは見ない。
- * ブランチごとにいちばん新しい PR（番号の大きいもの。手元のブランチを置くリモートの持ち主 headOwnerOf のものだけ。ほかの fork からの同じ名前の PR は除く。持ち主を決められなければ見ない）が、
+ * ブランチごとにいちばん新しい PR（番号の大きいもの。手元のブランチのプッシュ先 headOf からのものだけ。ほかの fork からの同じ名前の PR は除く。決められなければ見ない）が、
  * マージ済み・閉じたなら知らせる（開いていれば何もしない）
  */
 export function noticesFor(
   projectId: number,
   worktrees: GitWorktree[],
   prs: BranchPullRequest[],
-  opts: { dismissed: Set<number>; headOwnerOf: (branch: string) => string | undefined },
+  opts: { dismissed: Set<number>; headOf: (branch: string) => PrHead | undefined },
 ): WorktreePrNotice[] {
   const notices: WorktreePrNotice[] = [];
   for (const w of worktrees) {
     if (w.main || !w.branch) continue;
-    const owner = opts.headOwnerOf(w.branch)?.toLowerCase();
-    if (owner === undefined) continue;
-    const own = (p: BranchPullRequest) => p.branch === w.branch && p.head_owner.toLowerCase() === owner;
+    const head = opts.headOf(w.branch);
+    if (head === undefined) continue;
+    const own = (p: BranchPullRequest) => p.branch === w.branch && isPrFrom(head, p);
     const latest = prs.filter(own).sort((a, b) => b.number - a.number)[0];
     if (!latest || latest.state === "OPEN") continue;
     notices.push({
@@ -78,8 +78,8 @@ interface WatchOptions {
 export class WorktreePrWatch {
   private readonly opts: WatchOptions;
   private readonly notices = new Map<number, WorktreePrNotice[]>();
-  /** プロジェクトごとに最後に取った PR の一覧と、手元のブランチを置くリモートの持ち主（ワークツリーを消したときの作り直しに使う） */
-  private readonly prs = new Map<number, { prs: BranchPullRequest[]; owners: Map<string, string> }>();
+  /** プロジェクトごとに最後に取った PR の一覧と、そのときの連携先・手元のブランチのプッシュ先（ワークツリーを消した・戻したときの作り直しに使う） */
+  private readonly prs = new Map<number, { prs: BranchPullRequest[]; target: GitHubTarget; heads: Map<string, PrHead> }>();
   /** 消している途中のワークツリー（`プロジェクト:フォルダ`。知らせの cleaning。作り直しても付け直す） */
   private readonly cleaning = new Set<string>();
   /** 5 分ごと（始めたらすぐ 1 回）。ウィンドウに戻ったときの取り直しは 30 秒以内ならまとめる */
@@ -122,10 +122,10 @@ export class WorktreePrWatch {
     for (const project of projects) await this.check(project, true).catch(() => undefined);
   }
 
-  /** ワークツリーを消したあと: GitHub に聞き直さず、覚えた PR の一覧で、いまのワークツリーから知らせを作り直す（すべてのプロジェクト） */
+  /** ワークツリーを消した・戻したあと: GitHub に聞き直さず、覚えた PR の一覧で、いまのワークツリーから知らせを作り直す（すべてのプロジェクト） */
   async recomputeAll(): Promise<void> {
     for (const project of this.opts.store.projects.list()) {
-      if (this.notices.has(project.id)) await this.check(project, false).catch(() => undefined);
+      if (this.prs.has(project.id)) await this.check(project, false).catch(() => undefined);
     }
   }
 
@@ -170,10 +170,12 @@ export class WorktreePrWatch {
     if (!(await (this.opts.isGitRepo ?? isGitWorkTree)(repo))) return this.set(projectId, []);
     const worktrees = (await this.opts.listWorktrees(repo)).filter((w) => !w.main && w.branch && !w.prunable);
     if (worktrees.length === 0) {
-      this.prs.delete(projectId);
+      // 消したあとの作り直しなら、覚えた一覧は残す（ゴミ箱から戻したら、聞き直さずに知らせを出す）
+      if (ask) this.prs.delete(projectId);
       this.opts.store.prNotices.keepOnly(projectId, []);
       return this.set(projectId, []);
     }
+    const branches = worktrees.flatMap((w) => w.branch ?? []);
     let known = this.prs.get(projectId);
     if (ask || !known) {
       const target = await (this.opts.resolveTarget ?? resolveGitHubTarget)(repo, project.github_remote);
@@ -182,13 +184,18 @@ export class WorktreePrWatch {
         return this.set(projectId, []);
       }
       // 読めなければ投げて、前の知らせのままにする（空とみなすと、知らせも、確認を閉じた覚えも消える）
-      const owners = await readHeadOwners(repo, worktrees.flatMap((w) => w.branch ?? []));
-      known = { prs: await this.opts.listPullRequests(repo, target), owners };
+      const heads = await readPrHeads(repo, target, branches);
+      known = { prs: await this.opts.listPullRequests(repo, target), target, heads };
       this.prs.set(projectId, known);
+    } else {
+      // 前に聞いたあとで増えたワークツリー（ゴミ箱から戻したものなど）のプッシュ先を足す。読めなければ、次に聞くまで知らせない
+      const { heads, target } = known;
+      const added = branches.filter((branch) => !heads.has(branch));
+      if (added.length > 0) for (const [branch, head] of await readPrHeads(repo, target, added).catch(() => new Map<string, PrHead>())) heads.set(branch, head);
     }
     const { store } = this.opts;
-    const { prs, owners } = known;
-    const notices = noticesFor(projectId, worktrees, prs, { dismissed: store.prNotices.dismissed(projectId), headOwnerOf: (branch) => owners.get(branch) });
+    const { prs, heads } = known;
+    const notices = noticesFor(projectId, worktrees, prs, { dismissed: store.prNotices.dismissed(projectId), headOf: (branch) => heads.get(branch) });
     // 片付けて知らせがなくなった PR は、閉じた覚えも消す
     store.prNotices.keepOnly(
       projectId,

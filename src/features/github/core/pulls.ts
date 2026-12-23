@@ -6,16 +6,16 @@ import { isDefaultGitHubHost } from "@shared/foundation/codeHost";
 import { Invalid } from "@/foundation/core/errors";
 import { knownGhFailure, runGh } from "./gh";
 import type { Project } from "@shared/projects/types";
-import { ownerOf, resolveBranchTarget, type BranchTarget, type GitHubTarget } from "./target";
+import { isPrFrom, resolveBranchTarget, type BranchTarget, type GitHubTarget } from "./target";
 
 /** 連携先を gh に渡す引数（github.com でなければ「ホスト/持ち主/名前」。決まっていなければ、gh がフォルダの remote から決める。純粋な関数） */
 export const repoArgs = (target: GitHubTarget | null) => (target ? ["--repo", isDefaultGitHubHost(target.host) ? target.repo : `${target.host}/${target.repo}`] : []);
 
-/** ブランチを gh に渡す形（連携先が fork の元なら「持ち主:ブランチ」。手元のブランチは自分の fork にあるため）。プッシュ先の持ち主を決められなければ null */
+/** ブランチを gh に渡す形（連携先が fork の元なら「持ち主:ブランチ」。手元のブランチは自分の fork にあるため）。プッシュ先を決められなければ null */
 function headRef(branch: string, target: BranchTarget | null): string | null {
   if (!target) return branch;
-  if (target.headOwner === null) return null;
-  return ownerOf(target.repo).toLowerCase() === target.headOwner.toLowerCase() ? branch : `${target.headOwner}:${branch}`;
+  if (target.head === null) return null;
+  return target.head.fork === null ? branch : `${target.head.fork}:${branch}`;
 }
 
 /** 作業場所で gh を実行する（host = 連携先のホスト。失敗は、よくある理由なら分かる文の Invalid。ほかは gh の説明のまま） */
@@ -57,8 +57,10 @@ export interface BranchPullRequest {
   state: PullRequestInfo["state"];
   /** PR の元のブランチ（head） */
   branch: string;
-  /** PR の元のブランチがあるリポジトリの持ち主（手元のブランチのプッシュ先の持ち主と同じものだけが、手元のブランチの PR） */
+  /** PR の元のブランチがあるリポジトリの持ち主（消えた fork なら空） */
   head_owner: string;
+  /** fork からの PR か（手元のブランチの PR かは isPrFrom で見分ける） */
+  is_cross: boolean;
 }
 
 /** 見張りで見る PR の数（新しい順。手元のワークツリーのブランチの PR は、ふつうこの中に入る） */
@@ -66,9 +68,9 @@ const PR_LIST_LIMIT = 100;
 
 /** リポジトリの PR を、状態によらず新しい順に取る（gh pr list を 1 回。失敗は gh の説明で投げる） */
 export async function listPullRequests(cwd: string, target: GitHubTarget): Promise<BranchPullRequest[]> {
-  const out = await gh(cwd, ["pr", "list", ...repoArgs(target), "--state", "all", "--limit", String(PR_LIST_LIMIT), "--json", "number,title,url,state,headRefName,headRepositoryOwner"], target?.host);
-  const rows = JSON.parse(out) as { number: number; title: string; url: string; state: PullRequestInfo["state"]; headRefName: string; headRepositoryOwner?: { login?: string } | null }[];
-  return rows.map((r) => ({ number: r.number, title: r.title, url: r.url, state: r.state, branch: r.headRefName, head_owner: r.headRepositoryOwner?.login ?? "" }));
+  const out = await gh(cwd, ["pr", "list", ...repoArgs(target), "--state", "all", "--limit", String(PR_LIST_LIMIT), "--json", "number,title,url,state,headRefName,headRepositoryOwner,isCrossRepository"], target?.host);
+  const rows = JSON.parse(out) as { number: number; title: string; url: string; state: PullRequestInfo["state"]; headRefName: string; headRepositoryOwner?: { login?: string } | null; isCrossRepository: boolean }[];
+  return rows.map((r) => ({ number: r.number, title: r.title, url: r.url, state: r.state, branch: r.headRefName, head_owner: r.headRepositoryOwner?.login ?? "", is_cross: r.isCrossRepository }));
 }
 
 /** マージ済みの PR（番号・URL・PR に入った最後のコミット） */
@@ -79,15 +81,15 @@ export interface MergedPullRequest {
 }
 
 /**
- * ブランチのマージ済みの PR（いちばん新しいもの。手元のブランチのプッシュ先の持ち主のものだけ = ほかの fork からの同じ名前は除く。PR の見張りと同じ見方）。
+ * ブランチのマージ済みの PR（いちばん新しいもの。手元のブランチのプッシュ先からのものだけ = ほかの fork からの同じ名前は除く。PR の見張りと同じ見方）。
  * なければ null（ワークツリーの後始末が、GitHub で取り込んだかを見分ける）
  */
 async function mergedPullRequestOf(cwd: string, target: BranchTarget, branch: string): Promise<MergedPullRequest | null> {
-  const owner = target.headOwner?.toLowerCase();
-  if (owner === undefined) return null;
-  const out = await gh(cwd, ["pr", "list", ...repoArgs(target), "--state", "merged", "--head", branch, "--limit", "20", "--json", "number,url,headRefOid,headRefName,headRepositoryOwner"], target.host);
-  const rows = JSON.parse(out) as { number: number; url: string; headRefOid: string; headRefName: string; headRepositoryOwner?: { login?: string } | null }[];
-  const own = rows.filter((r) => r.headRefName === branch && (r.headRepositoryOwner?.login ?? "").toLowerCase() === owner).sort((a, b) => b.number - a.number)[0];
+  const { head } = target;
+  if (head === null) return null;
+  const out = await gh(cwd, ["pr", "list", ...repoArgs(target), "--state", "merged", "--head", branch, "--limit", "20", "--json", "number,url,headRefOid,headRefName,headRepositoryOwner,isCrossRepository"], target.host);
+  const rows = JSON.parse(out) as { number: number; url: string; headRefOid: string; headRefName: string; headRepositoryOwner?: { login?: string } | null; isCrossRepository: boolean }[];
+  const own = rows.filter((r) => r.headRefName === branch && isPrFrom(head, { head_owner: r.headRepositoryOwner?.login ?? "", is_cross: r.isCrossRepository })).sort((a, b) => b.number - a.number)[0];
   return own ? { number: own.number, url: own.url, head_sha: own.headRefOid } : null;
 }
 

@@ -19,6 +19,7 @@ const merged = (number: number, branch: string, state: "MERGED" | "CLOSED" | "OP
   state,
   branch,
   head_owner: "o",
+  is_cross: false,
 });
 
 /** GitHub の o/r に置くリポジトリ（PR の持ち主は、プッシュ先から決まる） */
@@ -214,8 +215,8 @@ test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウ�
 
   // 見張り: マージ済みの PR を知らせたあと、オフにすると消え、聞き直さない
   await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/z" } });
-  // 手元のブランチは origin（me の fork）に置くので、PR の元の持ち主も me
-  prFake.prs = [{ ...merged(3, "feat/z"), head_owner: "me" }];
+  // 手元のブランチは origin（me の fork）に置くので、PR も me の fork から
+  prFake.prs = [{ ...merged(3, "feat/z"), head_owner: "me", is_cross: true }];
   await prWatch.checkAll();
   assert.equal(prWatch.list().length, 1);
   assert.equal(((await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { pr_watch: false } })).body).pr_watch, false);

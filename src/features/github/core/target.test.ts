@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitHubRemote } from "@shared/git/types";
-import { autoGitHubRemote, parseGitHubRemotes, parseGitHubUrl, parsePushOwners, pickGitHubTarget, readHeadOwners, resolveBranchTarget } from "./target";
+import { autoGitHubRemote, parseGitHubRemotes, parseGitHubUrl, parsePushRepos, pickGitHubTarget, prHeadOf, readPrHeads, resolveBranchTarget } from "./target";
 import { githubHostEnv, parseGhAccounts } from "./account";
 import { repoArgs } from "./pulls";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
@@ -85,7 +85,7 @@ test("連携先: 選んだ remote（もうなければ自動）", () => {
   assert.equal(pickGitHubTarget([], null, null), null);
 });
 
-test("プッシュ先の持ち主: プッシュする側の URL から読む。持ち主の違うプッシュ先が 2 つ以上あるリモートと、GitHub でないものは入れない", () => {
+test("プッシュ先のリポジトリ: プッシュする側の URL から読む。違うプッシュ先が 2 つ以上あるリモートと、GitHub でないものは入れない", () => {
   const out = [
     "origin\thttps://github.com/org/r.git (fetch) [blob:none]",
     "origin\tgit@github.com:me/r.git (push)",
@@ -94,24 +94,43 @@ test("プッシュ先の持ち主: プッシュする側の URL から読む。�
     "two\thttps://github.com/me/r.git (push)",
     "two\thttps://github.com/org/r.git (push)",
     "mirror\thttps://github.com/Org/r.git (push)",
-    "mirror\thttps://github.com/org/copy.git (push)",
+    "names\thttps://github.com/org/r.git (push)",
+    "names\thttps://github.com/org/copy.git (push)",
     "mirror\thttps://gitlab.com/x/r.git (push)",
     "local\thttps://github.com/org/r.git (fetch)",
     "local\t/Volumes/disk/r.git (push)",
   ].join("\n");
-  assert.deepEqual([...parsePushOwners(out)], [["origin", "me"], ["mirror", "org"]]);
+  assert.deepEqual([...parsePushRepos(out)], [["origin", "me/r"], ["mirror", "Org/r"]]);
 });
 
-test("ブランチの連携先: 持ち主はプッシュ先で決め、決められなければ連携先の持ち主とみなさない。連携先がなければ null、Git が失敗したら投げる", async () => {
+test("プッシュ先のリポジトリ: 443 番の SSH は github.com。SSH の別名のホストは、取ってくる側と同じリポジトリのときだけ同じものとみなし、ほかのサービスの写しは取り違えない", () => {
+  const pushed = (push: string, fetch = "https://github.com/org/r.git") => parsePushRepos(`origin\t${fetch} (fetch)\norigin\t${push} (push)`).get("origin") ?? null;
+  assert.equal(pushed("ssh://git@ssh.github.com:443/me/r.git"), "me/r");
+  assert.equal(pushed("git@github-work:org/r.git"), "org/r");
+  assert.equal(pushed("git@github.com-work:Org/R.git"), "org/r");
+  assert.equal(pushed("ssh://git@github-work/org/r.git"), "org/r");
+  assert.equal(pushed("git@github-work:me/r.git"), null);
+  assert.equal(pushed("git@github-work:org/r.git", "/Volumes/disk/r.git"), null);
+  assert.equal(pushed("git@gitlab.com:org/r.git"), null);
+  assert.equal(pushed("https://intranet/org/r.git"), null);
+});
+
+test("PR の head: 連携先そのものか、fork の持ち主。持ち主が同じで名前の違うリポジトリは、gh に渡し分けられないので決めない", () => {
+  assert.deepEqual(prHeadOf("org/r", "Org/R"), { fork: null });
+  assert.deepEqual(prHeadOf("org/r", "me/renamed"), { fork: "me" });
+  assert.equal(prHeadOf("org/r", "org/r-fork"), null);
+});
+
+test("ブランチの連携先: head はプッシュ先で決め、決められなければ連携先とみなさない。連携先がなければ null、Git が失敗したら投げる", async () => {
   const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
   assert.equal(await resolveBranchTarget(dir, null, "main"), null);
   git("remote", "add", "origin", "https://github.com/org/r.git");
-  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), headOwner: "org" });
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), head: { fork: null } });
   git("config", "remote.origin.pushurl", "git@github.com:me/r.git");
-  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), headOwner: "me" });
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), head: { fork: "me" } });
   git("config", "remote.origin.pushurl", "/Volumes/disk/r.git");
-  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), headOwner: null });
-  await assert.rejects(readHeadOwners(tempDir(), ["main"]));
+  assert.deepEqual(await resolveBranchTarget(dir, null, "main"), { ...gh("org/r"), head: null });
+  await assert.rejects(readPrHeads(tempDir(), gh("org/r"), ["main"]));
 });
 
 test("gh のアカウント: gh auth status --json hosts のそのホストの分（既定は github.com。有効なもの・使えるか）。読めなければ空", () => {
