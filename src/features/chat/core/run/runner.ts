@@ -189,6 +189,8 @@ export function createChatRunner(deps: RunnerDeps) {
     hasTurnEnd: (chatId: number, kind?: TurnEndKind) => turnEnds.has(chatId, kind),
     /** 待っている予約を試し直す（ワークツリーの後片付けが済んだとき） */
     retryTurnEnds: () => turnEnds.retry(),
+    /** 終了に入った: まだ始めていない予約を行わない */
+    stopTurnEnds: () => turnEnds.stop(),
     /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にできない） */
     reservedFolders: () => turnEnds.reservedFolders(),
     trustOf: (chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck => shell.trustOf(chat),
@@ -282,6 +284,7 @@ export function createChatRunner(deps: RunnerDeps) {
      */
     shutdown() {
       shell.shuttingDown = true;
+      turnEnds.stop();
       const stopped = shell.runs.all().filter((r) => r.busy).map((r) => r.chatId);
       deps.store.chats.setResumePending([...new Set([...stopped, ...shell.recovery.waitingToResume()])], true);
       shell.recovery.shutdown();

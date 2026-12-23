@@ -69,3 +69,49 @@ test("作業の終わりの予約: 行っている間に予約し直したら、
   assert.deepEqual(ran, ["前 true", "前 false", "後 "]);
   assert.equal(runner.hasTurnEnd(chat.id), false);
 });
+
+test("作業の終わりの予約: 待つ予約どうしは呼び合わない。1 つでも済んだら、ほかの待つ予約を試し直す", async () => {
+  const { runner, provider, project } = setupCore(new ScenarioProvider());
+  const start = async (n: number) => {
+    const chat = await runner.start({ projectId: project.id, prompt: `${n}` });
+    await until(() => provider.runs.length === n);
+    return chat.id;
+  };
+  const [moving, idle] = [await start(1), await start(2)];
+  const tries = { moving: 0, idle: 0 };
+  let ready = false;
+  const task = { label: "x", pauseQueue: false } as const;
+  runner.reserveAtTurnEnd(moving, { ...task, kind: "move_workplace", order: 20, when: "completed", run: async () => (tries.moving++, ready ? "done" : "wait") });
+  runner.reserveAtTurnEnd(idle, { ...task, kind: "archive_chat", order: 30, when: "any", run: async () => (tries.idle++, "wait") });
+  for (const [i, run] of provider.runs.entries()) provider.end(run, "completed", { session: `s${i}`, at });
+  await until(() => tries.moving > 0 && tries.idle > 0);
+  // 予約の試し直しは待ちを挟まずに続くので、少し回しても回数が増えなければ止まっている
+  for (let i = 0; i < 200; i++) await new Promise((done) => setImmediate(done));
+  const settled = { ...tries };
+  for (let i = 0; i < 200; i++) await new Promise((done) => setImmediate(done));
+  assert.deepEqual(tries, settled);
+  ready = true;
+  runner.reserveAtTurnEnd(idle, { ...task, kind: "finish_worktree", order: 10, when: "any", run: async () => "done" });
+  await until(() => !runner.isBusy(moving));
+  assert.equal(runner.hasTurnEnd(moving), false);
+});
+
+test("作業の終わりの予約: 終了に入ったら、待っている予約も新しい予約も始めない。行っている途中のものには、取り消されたと伝わる", async () => {
+  const { runner, provider, project } = setupCore(new ScenarioProvider());
+  const chat = await runner.start({ projectId: project.id, prompt: "1" });
+  await until(() => provider.runs.length === 1);
+  provider.end(provider.runs[0], "completed", { session: "s1", at });
+  await until(() => !runner.isBusy(chat.id));
+  const ran: string[] = [];
+  const asked = Promise.withResolvers<void>();
+  const task = { label: "x", when: "any", pauseQueue: false } as const;
+  runner.reserveAtTurnEnd(chat.id, { ...task, kind: "finish_worktree", order: 10, run: async ({ current }) => (ran.push("始めた"), await asked.promise, ran.push(`続ける ${current()}`), "done") });
+  runner.reserveAtTurnEnd(chat.id, { ...task, kind: "archive_chat", order: 30, run: async () => (ran.push("次"), "done") });
+  await until(() => ran.length === 1);
+  runner.stopTurnEnds();
+  asked.resolve();
+  await until(() => ran.length === 2);
+  runner.retryTurnEnds();
+  for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
+  assert.deepEqual(ran, ["始めた", "続ける false"]);
+});

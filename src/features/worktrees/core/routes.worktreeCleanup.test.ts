@@ -188,6 +188,22 @@ test("終わるときは後片付けを上限まで待ち、打ち切ったら�
   assert.equal((await next.api("DELETE /api/worktree-cleanups/leftovers/:leftoverId", { params: { leftoverId: id } })).status, 404);
 });
 
+test("終わるのを待つ間に画面などから始まった後片付けも、済むまで待つ", async () => {
+  const ctx = setup({ features: ["worktrees"], clock: manualClock() });
+  const [first, second] = [heldStep("pull"), heldStep("pull")];
+  const plan = { projectId: ctx.project.id, path: "/tmp/p-worktrees/a", branch: "a", windowId: null, byChatId: null, trashId: null, keys: [] };
+  ctx.worktreeCleanups.start({ ...plan, steps: [first] });
+  let finished = false;
+  const settled = ctx.worktreeCleanups.settle(25_000).finally(() => (finished = true));
+  ctx.worktreeCleanups.start({ ...plan, steps: [second] });
+  first.finish();
+  await until(() => ctx.worktreeCleanups.count() === 1);
+  for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+  assert.equal(finished, false);
+  second.finish();
+  assert.equal(await settled, true);
+});
+
 test("写し終えたのに覚え書きだけが「写す前」に戻っていても（DB を控えに戻したとき）、ただ 1 つ残った中身を消さない", async () => {
   const ctx = setup({ features: ["worktrees"] });
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });

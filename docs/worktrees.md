@@ -55,7 +55,8 @@
 
 - Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。
 - フォルダのない後片付けは `path` が `null`。手順に `remote` があれば GitHub 側のブランチ、なければ手元のブランチ（`removed` だけを知らせる）。呼び方は `cleanupSubjectText` の 1 か所で作る。同じフォルダか同じ GitHub 側のブランチを重ねて頼むと 409（`CleanupBusy`。ブランチはプロジェクトでなくリポジトリで見る）。後片付けが済むたびに、重なって待っている AI の片付けの予約を試し直す（`retryTurnEnds`）。
-- 終了時は後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った手順は `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動時に続ける（写し終えるまで `details.place` は隠しフォルダ。戻す・消すは 409）。
+- 終了に入ったら、待っている予約は始めない（`stopTurnEnds`）。待つ仕事を数えたあとに片付けを始めると、途中で切れる。待つ予約の試し直しは、何かが済んだときだけ（待つ予約どうしが休みなく呼び合わないように）。
+- 終了時は後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`。待つ間に画面から始まったものも）、打ち切った手順は `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動時に続ける（写し終えるまで `details.place` は隠しフォルダ。戻す・消すは 409）。
 
 ## プッシュ
 

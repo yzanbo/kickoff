@@ -196,11 +196,15 @@ export class WorktreeCleanups {
    * （打ち切ったあとも手順は止めずに進め、プロセスが終わるまでに済んだ手順は表から外す）
    */
   async settle(limitMs = CLEANUP_SETTLE_MS): Promise<boolean> {
-    const running = [...this.jobs.values()];
-    if (running.length === 0) return true;
+    if (this.jobs.size === 0) return true;
     const stop = new AbortController();
+    // 待つ間に、画面などから始まったものも待つ
+    const all = async () => {
+      while (this.jobs.size > 0) await Promise.allSettled([...this.jobs.values()].map((j) => j.promise));
+      return true;
+    };
     const finished = await Promise.race([
-      Promise.allSettled(running.map((j) => j.promise)).then(() => true),
+      all(),
       this.deps.clock.sleep(limitMs, stop.signal).then(() => false, () => true),
     ]);
     stop.abort();

@@ -56,3 +56,20 @@ test("GitHub 側の同じブランチを片付けている途中なら待ち、�
   await t.finished();
   assert.deepEqual([tried.at(-1), t.onRemote()], ["done", false]);
 });
+
+test("終了に入ったら、後片付けが済んでも、重なって待っていた片付けの予約を始めない", async () => {
+  const t = await mergedChat();
+  const go = Promise.withResolvers<void>();
+  let asked = 0;
+  t.prFake.onRemoteCheck = () => (++asked === 1 ? go.promise : Promise.resolve());
+  await t.worktreeRemoval.removeRemote(t.project, { target: { remote: "origin", branch: "feat/r" }, seen_tip: t.tip }, null);
+  await until(() => asked === 1);
+  await t.worktreeFinisher.finishFromChat(t.chatId, undefined, true);
+  // 終わるときに待つ裏の仕事（serve.ts の close と同じ呼び方）
+  const settled = Promise.all(t.assembled.features.map((f) => f.lingering?.settle()));
+  go.resolve();
+  await settled;
+  for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
+  assert.equal(t.worktreeCleanups.count(), 0);
+  assert.notEqual((await chatOf(t, t.chatId)).worktree_path, null);
+});

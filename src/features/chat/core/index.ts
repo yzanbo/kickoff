@@ -288,10 +288,10 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       orphanSessionRoutes(routeDeps),
       sessionCleanupRoutes({ store, disposer: deps.ai.sessions, now: () => k.clock.now() }),
     ],
-    stop: () => {
-      // エージェント → 削除の予約（流れ続けている外部コマンドは、このあと土台が聞かずに止める）
-      runner.shutdown();
-    },
+    // 待つ仕事はないが、ほかの機能の裏の仕事（ワークツリーの後片付け）を待つ間に、作業の終わりの予約が新しい片付けを始めないようにする
+    lingering: { count: () => 0, settle: async () => runner.stopTurnEnds() },
+    // エージェント → 削除の予約（流れ続けている外部コマンドは、このあと土台が聞かずに止める）
+    stop: () => runner.shutdown(),
   };
 }
 
