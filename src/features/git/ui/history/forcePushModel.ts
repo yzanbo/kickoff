@@ -1,6 +1,7 @@
 // 強制プッシュ（履歴のボタンの行・ブランチの右クリック・メッセージを書き直すダイアログ）の計算: 出すか・反映する先の言い方・確かめの文
 import type { GitLostCommits, GitRefs } from "@shared/git/types";
 import { commitListText } from "./commitSelectionModel";
+import { remoteNameIn } from "./refBadges";
 
 /** 手元とリモートが分かれたか（手元にもリモートにも相手にないコミットがある）。分かれたときだけ「強制プッシュ…」を出す */
 export function isDiverged(branch: { upstream: string | null; ahead: number; behind: number } | undefined): boolean {
@@ -9,8 +10,8 @@ export function isDiverged(branch: { upstream: string | null; ahead: number; beh
 
 /** メッセージを書き直すダイアログの「反映する」のチェックの文（連携先が GitHub なら「GitHub」、ほかはプッシュの項目と同じくリモートの名前を「」で） */
 export function reflectLabel(upstream: string, refs: GitRefs | undefined): string {
-  const remote = refs?.remotes.filter((r) => upstream.startsWith(`${r.name}/`)).sort((a, b) => b.name.length - a.name.length)[0];
-  const where = remote?.github ? "GitHub " : `「${remote?.name ?? upstream.slice(0, upstream.indexOf("/"))}」`;
+  const name = remoteNameIn(upstream, refs);
+  const where = refs?.remotes.find((r) => r.name === name)?.github ? "GitHub " : `「${name}」`;
   return `${where}にも反映する（強制プッシュ）`;
 }
 

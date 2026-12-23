@@ -6,8 +6,8 @@ import { definePoint } from "@/foundation/ui/points";
 export interface WorktreePullRequestSource {
   /** 作業場所のブランチの PR（なければ null） */
   get(target: GitTarget): Promise<PullRequestInfo | null>;
-  /** 作業場所のブランチの PR を作る */
-  create(target: GitTarget): Promise<PullRequestInfo>;
+  /** 作業場所のブランチの PR を作る（プッシュの送り先を聞かれてやめたら null） */
+  create(target: GitTarget): Promise<PullRequestInfo | null>;
 }
 
 export const worktreePullRequests = definePoint<WorktreePullRequestSource>("worktreePullRequests");

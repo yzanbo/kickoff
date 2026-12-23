@@ -11,7 +11,7 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - `stepLists.ts`・`stepListModel.ts`・`stepEdits.ts`・`db/steps.ts`: ステップのリストと完了条件
 - `reviewEdits.ts`・`reviewRoundModel.ts`・`reviewSnapshot.ts`・`viewpointEdits.ts`・`aiTaskReviews.ts`: レビューの回と観点
 - `findingEdits.ts`・`findingModel.ts`・`fixTargets.ts`・`db/fixRecords.ts`: 指摘のチップ・答え・☑・AI が変えられる状態の組（`AI_FINDING_MOVES`）と修正の記録
-- `closing/`: 片付け（`closing/AGENTS.md`）
+- `closing/`: 片付け（`closing/AGENTS.md`）・`branches/`: 使ったブランチの記録（`branches/AGENTS.md`）
 - `afterRestore.ts`: DB を控えに戻したあと、DB より新しいタスクの控えを別の名前で写して残す（ゴミ箱の直しより先）
 
 ## 決まり

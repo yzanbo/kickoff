@@ -1,9 +1,10 @@
 // 強制プッシュ（履歴のボタンの行・ブランチの右クリック・メッセージを書き直すダイアログ）と、その前の見込み（リモートから消えるコミット）。表は branches.ts の BRANCH_ACTIONS に入れる
 import type { GitForcePushPreview } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
-import { git } from "@/foundation/core/workplace/git";
+import { git, isStaleLease } from "@/foundation/core/workplace/git";
 import { isAncestor } from "@/foundation/core/workplace/reads";
-import { assertRefName, DONE, readLost, splitRemoteBranch, upstreamName, type BranchActionRunner } from "./actionKit";
+import { trackingName } from "@shared/foundation/tracking";
+import { DONE, readLost, requireTracked, trackedRefOf, type BranchActionRunner } from "./actionKit";
 import { assertCommitHash, parentsOf } from "./history";
 
 /**
@@ -12,14 +13,13 @@ import { assertCommitHash, parentsOf } from "./history";
  * amend なら、最新のコミットを書き直したあとの先頭（親は同じ）としてプッシュする見込み
  */
 export async function forcePushPreview(repo: string, branch: string, amend: boolean): Promise<GitForcePushPreview> {
-  assertRefName(branch);
-  const upstream = await upstreamName(repo, branch);
-  if (!upstream) return { upstream: null, upstream_hash: null, pushed: false, lost: 0, lost_commits: [] };
-  const [tip, upstreamHash] = await Promise.all([git(repo).text(["rev-parse", `refs/heads/${branch}`]), git(repo).text(["rev-parse", `${branch}@{upstream}`])]);
+  const target = await trackedRefOf(repo, branch);
+  if (!target) return { upstream: null, upstream_hash: null, pushed: false, lost: 0, lost_commits: [] };
+  const [tip, upstreamHash] = await Promise.all([git(repo).text(["rev-parse", `refs/heads/${branch}`]), git(repo).text(["rev-parse", target.ref])]);
   const keep = amend ? await parentsOf(repo, tip) : [tip];
-  const range = [upstreamHash, "--not", ...keep, `--exclude=${upstream}`, "--exclude=*/HEAD", "--remotes", "--"];
+  const range = [upstreamHash, "--not", ...keep, `--exclude=${target.ref.slice("refs/remotes/".length)}`, "--exclude=*/HEAD", "--remotes", "--"];
   const [lost, pushed] = await Promise.all([readLost(repo, range), isAncestor(repo, tip, upstreamHash)]);
-  return { upstream, upstream_hash: upstreamHash, pushed, ...lost };
+  return { upstream: trackingName(target.to), upstream_hash: upstreamHash, pushed, ...lost };
 }
 
 /**
@@ -27,17 +27,14 @@ export async function forcePushPreview(repo: string, branch: string, amend: bool
  * 裏の自動のフェッチで追いかけ先が動いても、確かめたあとに入ったほかの人のコミットを黙って上書きしないため
  */
 export const forcePush: BranchActionRunner<"force_push"> = async (repo, a, net) => {
-  assertRefName(a.branch);
   assertCommitHash(a.expect);
-  const upstream = await upstreamName(repo, a.branch);
-  if (!upstream) throw new Invalid(`${a.branch} は追いかけているリモートのブランチがありません`);
-  const { remote, branch: to } = await splitRemoteBranch(repo, upstream);
+  const target = await requireTracked(repo, a.branch);
+  const { remote, branch: to } = target.to;
   try {
     await net.run(["push", "-q", `--force-with-lease=refs/heads/${to}:${a.expect}`, remote, `refs/heads/${a.branch}:refs/heads/${to}`]);
   } catch (e) {
-    // リースが外れた（リモートが確かめたときの位置から動いている）
-    if (/stale info/.test(String((e as Error).message))) {
-      throw new Invalid(`確かめたあとで、「${upstream}」にほかのプッシュが入っています。ほかの人のコミットを消さないよう、強制プッシュを取りやめました。フェッチして中身を確かめてから、やり直してください`);
+    if (isStaleLease(e)) {
+      throw new Invalid(`確かめたあとで、「${trackingName(target.to)}」にほかのプッシュが入っています。ほかの人のコミットを消さないよう、強制プッシュを取りやめました。フェッチして中身を確かめてから、やり直してください`);
     }
     throw e;
   }

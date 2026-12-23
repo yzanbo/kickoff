@@ -2,24 +2,32 @@
 import { useState } from "react";
 import type { ClosingBody, ClosingOutcome } from "@shared/tasks/closing";
 import { confirm } from "@/foundation/ui/kit/ask";
-import { closingPicksOf, commitsWarningOf, deletingBranchesOf, NO_SELECTION, selectionBlockOf } from "./closingModel";
+import { NO_SELECTION } from "./closingModel";
+import { closingPicksOf, commitsWarningOf, countedOutOf, NOTHING_COUNTED_OUT, selectionBlockOf } from "./closingPicksModel";
 import { closeTask, putChangedPlan, reloadClosingPlan, useClosingPlan } from "./closingStore";
+import { useRemoteChecks } from "./useRemoteChecks";
 
 export type Closing = ReturnType<typeof useClosing>;
 
 export function useClosing(projectId: number, number: number, to: ClosingBody["to"]) {
-  const { data: base, error } = useClosingPlan(projectId, number, []);
+  const { data: base, error } = useClosingPlan(projectId, number, NOTHING_COUNTED_OUT);
+  // GitHub 側の答えは待たない（届くまでも片付けられ、そのときは GitHub 側を消さない）
+  const { checks, recheck } = useRemoteChecks(projectId, number, base);
   const [selection, setSelection] = useState(NO_SELECTION);
   const [busy, setBusy] = useState(false);
   /** 見せたあとで変わったので、消さずに出し直した理由 */
   const [changed, setChanged] = useState<string | null>(null);
-  // 2 つ以上のブランチを消すと選んだら、まとめて数え直した計画を使う（届くまでは選ぶ前の計画を出し、押せなくする）
-  const counted = useClosingPlan(projectId, number, deletingBranchesOf(base, selection));
+  // 2 つ以上のブランチを消すと選んだか、GitHub の答えが届いたら、まとめて数え直した計画を使う（届くまでは選ぶ前の計画を出し、押せなくする）
+  const out = countedOutOf(base, selection, checks);
+  const counted = useClosingPlan(projectId, number, out);
   const plan = counted.data ?? base;
   const recounting = counted.data === undefined && counted.error === undefined;
   return {
     to,
     plan,
+    checks,
+    /** GitHub 側だけをもう一度確かめる */
+    recheck,
     /** 計画を調べられなかった理由（前に調べたものがあれば、それを出したままにする） */
     error: plan === undefined ? error : undefined,
     reload: () => reloadClosingPlan(projectId, number),
@@ -42,9 +50,12 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
         to,
         ...(cancel_reason === undefined ? {} : { cancel_reason }),
         archive_chats: selection.archive,
-        picks: plan === undefined ? [] : closingPicksOf(plan, selection),
+        picks: plan === undefined ? [] : closingPicksOf(plan, selection, checks),
+        counted: { remotes: out.remotes, merged: out.merged },
       });
-      if (outcome?.kind === "changed") putChangedPlan(projectId, number, deletingBranchesOf(outcome.plan, selection), outcome.plan);
+      if (outcome?.kind === "changed") putChangedPlan(projectId, number, out, outcome.plan);
+      // 計画は取り直されるので、GitHub 側もいまの様子にそろえる（一部だけ片付いたあとに、前の答えの行を残さない）
+      if (outcome !== null) recheck();
       setChanged(outcome?.kind === "changed" ? outcome.reason : null);
       return outcome;
     },

@@ -1,5 +1,6 @@
 // ブランチ・タグ・退避・コミットの操作の画面の表: 実行中の名前（失敗の見出しにも）・衝突したときの操作・送る前の確かめと入力
 import type { GitBranchAction, GitForcePushPreview, GitMergePreview, GitOperation, GitRefs, GitResetPreview } from "@shared/git/types";
+import type { PushTargetInfo } from "@shared/git/pushTarget";
 import { errorMessage } from "@shared/foundation/errors";
 import { alert, confirm, prompt } from "@/foundation/ui/kit/ask";
 import { COMMIT_ACTION_UI } from "./commitActionUi";
@@ -23,6 +24,8 @@ export interface BranchActionContext {
   filesWarning: () => string[];
   /** マージ・リベースの見込み（失敗は投げる） */
   mergePreview: (branch: string) => Promise<GitMergePreview>;
+  /** プッシュの送り先（失敗は投げる） */
+  pushTarget: (branch: string) => Promise<PushTargetInfo>;
   /** 強制プッシュの見込み（amend なら最新のコミットを書き直してからとして数える。失敗は投げる） */
   forcePushPreview: (branch: string, amend: boolean) => Promise<GitForcePushPreview>;
   /** リセットの見込み（どのブランチからもたどれなくなるコミット。失敗は投げる） */
@@ -31,6 +34,9 @@ export interface BranchActionContext {
 
 /** 表の prepare で送るものを作れる操作（ほかは呼ぶ側が確かめて送る） */
 export type PreparedBranchAction = Exclude<BranchActionKind, "checkout_remote" | "set_upstream" | "delete_branch" | "stash_save" | "stash_pop" | "stash_apply" | "stash_drop" | "restore_files" | "reword">;
+
+/** 相手をコミットとして使う操作（取り込む・作る元・ブランチから外れて見る）。ブランチ・タグを渡すなら完全な名前で（refTarget.ts の fullRefOf） */
+export type PointAction = Extract<PreparedBranchAction, "merge" | "rebase" | "create_branch" | "create_tag" | "checkout_detached">;
 
 interface BranchActionUi<K extends BranchActionKind> {
   label: string;
@@ -89,10 +95,10 @@ export const BRANCH_ACTION_UI: { [K in BranchActionKind]: K extends PreparedBran
   checkout_remote: { label: "チェックアウト" },
   checkout_detached: {
     label: "チェックアウト",
-    prepare: (ctx, ref) =>
+    prepare: (ctx, ref, label) =>
       confirmed(
         confirm({
-          title: `「${ref}」をチェックアウト`,
+          title: `「${label}」をチェックアウト`,
           message: ["ブランチから外れた状態（detached HEAD）になります。ここでコミットするなら、先に新しいブランチを作ってください。", ...ctx.filesWarning()].join("\n\n"),
           confirmLabel: "チェックアウト",
         }),
@@ -112,15 +118,23 @@ export const BRANCH_ACTION_UI: { [K in BranchActionKind]: K extends PreparedBran
   },
   push: {
     label: "プッシュ",
-    prepare: (ctx, branch) => {
-      const upstream = ctx.refs?.branches.find((b) => b.name === branch)?.upstream;
+    prepare: async (ctx, branch) => {
+      let info;
+      try {
+        info = await ctx.pushTarget(branch);
+      } catch (e) {
+        await alert("プッシュ先を調べられませんでした", errorMessage(e));
+        return null;
+      }
+      // 確かめに出した送り先を一緒に送り、押すまでに変わっていたらコアに断ってもらう
+      const upstream = info.target.kind === "first" ? null : info.target.upstream;
       return confirmed(
         confirm({
           title: `「${branch}」をプッシュ`,
-          message: upstream ? `「${upstream}」へプッシュします。` : "まだリモートにないので、origin に同じ名前で公開し、追いかけるようにします。",
+          message: upstream ? `「${upstream}」へプッシュします。` : `まだリモートにないので、${info.publish_remote ? `「${info.publish_remote}」に` : ""}同じ名前で公開し、追いかけるようにします。`,
           confirmLabel: "プッシュ",
         }),
-        { action: "push", branch },
+        { action: "push", branch, ...(upstream ? { destination: { to: "upstream", seen_upstream: upstream } } : {}) },
       );
     },
   },

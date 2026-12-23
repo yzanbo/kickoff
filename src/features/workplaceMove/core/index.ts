@@ -1,4 +1,5 @@
 // チャットの作業場所を変える機能のコアの入口（ほかの機能はここだけを読む）
+import type { WorkplaceRef } from "@shared/chat/chatEvent";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { AiApi } from "@/features/ai/core/index";
@@ -31,12 +32,15 @@ export interface WorkplaceMoveApi {
   provideRunningTerminals(port: RunningTerminalsPort): void;
   /** チャットをほかのプロジェクトへ移したときを聞く（子チャットもそれぞれ。tasks が createTasks の中で登録し、タスクとのつながりを外す） */
   onProjectMoved(fn: (moved: ProjectMoved) => void): void;
+  /** チャットの作業場所を移したときを聞く（どの理由でも。from = 移る前の作業場所。tasks が、離れたワークツリーのブランチを覚える） */
+  onMoved(fn: (chatId: number, from: WorkplaceRef) => void): void;
 }
 
 /** 作業場所の移動: 移す関数・ルート（別のプロジェクトへ・作業場所・予約の取り消し）・AI が作業場所を移す予約のツール（move_workplace・cancel_workplace_move）と、移したあと最初の実行に添える知らせ */
 export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFeature<WorkplaceMoveApi> {
   const { store, runner, sessionTrash } = deps.chat;
   const projectMoved: ((moved: ProjectMoved) => void)[] = [];
+  const placeMoved: ((chatId: number, from: WorkplaceRef) => void)[] = [];
   const move = createMover({
     store,
     providers: deps.ai.providers,
@@ -45,6 +49,9 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
     uploads: deps.uploads,
     projectMoved: (moved) => {
       for (const fn of projectMoved) fn(moved);
+    },
+    moved: (chatId, from) => {
+      for (const fn of placeMoved) fn(chatId, from);
     },
   });
   let running: RunningTerminalsPort | null = null;
@@ -71,7 +78,7 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   };
   return {
     name: "workplaceMove",
-    api: { move, provideRunningTerminals: (port) => void (running = port), onProjectMoved: (fn) => void projectMoved.push(fn) },
+    api: { move, provideRunningTerminals: (port) => void (running = port), onProjectMoved: (fn) => void projectMoved.push(fn), onMoved: (fn) => void placeMoved.push(fn) },
     aiTools: [workplaceToolGroup({ store, reservations, isBusy: (chatId) => runner.isBusy(chatId), terminals })],
     routes: [workplaceMoveRoutes({ store, runner, move, terminals, workplace, chatParam: deps.chat.chatParam })],
   };

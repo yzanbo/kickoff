@@ -1,8 +1,9 @@
 // ブランチの操作（branches.ts・forcePush.ts）とコミットの操作（commitActions.ts）が共に使う部品: 名前・追いかけ先の確かめ・途中の操作の確かめ・衝突で止まる操作の動かし方
+import { remoteOfRef, type Tracking } from "@shared/foundation/tracking";
 import type { GitBranchAction, GitLostCommits } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git, type Git } from "@/foundation/core/workplace/git";
-import { listRemotes } from "@/foundation/core/workplace/reads";
+import { listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "./status";
 
 /** ネットワークを使う操作（プッシュ・プル・フェッチ）の待ち時間 */
@@ -28,15 +29,28 @@ export async function runStoppable(repo: string, args: string[], run: Git = git(
   return { conflicts: await conflictedFiles(repo) };
 }
 
-/** ブランチの追いかけているリモートのブランチ（"origin/main" の形。なければ null） */
-export async function upstreamName(repo: string, branch: string): Promise<string | null> {
-  return (await git(repo).maybe(["rev-parse", "--abbrev-ref", `${branch}@{upstream}`])).trim() || null;
+/**
+ * ブランチの追いかけ先と、その手元の記録（refs/remotes/…。フェッチの設定によっては、リモートの名前と違う所に置かれる）。
+ * リモートから消えた・手元に記録がないなら、中身を確かめられないので、追いかけ先がないのと同じ null。
+ * 短くした名前（rev-parse --abbrev-ref）は使わない: 手元に「origin/main」という名前のブランチがあると「remotes/origin/main」になる
+ */
+export async function trackedRefOf(repo: string, branch: string): Promise<{ to: Tracking; ref: string } | null> {
+  const to = await trackingOf(repo, assertRefName(branch));
+  if (!to || to.gone) return null;
+  const ref = (await git(repo).maybe(["rev-parse", "--symbolic-full-name", `${branch}@{upstream}`])).trim();
+  return ref.startsWith("refs/remotes/") ? { to, ref } : null;
+}
+
+/** 追いかけ先と手元の記録（なければ断る） */
+export async function requireTracked(repo: string, branch: string): Promise<{ to: Tracking; ref: string }> {
+  const tracked = await trackedRefOf(repo, branch);
+  if (!tracked) throw new Invalid(`${branch} は追いかけているリモートのブランチがありません`);
+  return tracked;
 }
 
 /** "origin/feature/x" をリモートと、その中のブランチ名に分ける（リモートの一覧から長いものを先に当てる） */
 export async function splitRemoteBranch(repo: string, remoteBranch: string): Promise<{ remote: string; branch: string }> {
-  const remotes = await listRemotes(repo);
-  const remote = remotes.sort((a, b) => b.length - a.length).find((r) => remoteBranch.startsWith(`${r}/`));
+  const remote = remoteOfRef(remoteBranch, await listRemotes(repo));
   if (!remote) throw new Invalid(`リモートのブランチではありません: ${remoteBranch}`);
   return { remote, branch: remoteBranch.slice(remote.length + 1) };
 }

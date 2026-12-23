@@ -47,6 +47,12 @@ test("replaceData: 関数はいまのキーの値があるときだけ当て、�
   assert.deepEqual(replaceData(EMPTY_QUERY as QueryState<number[]>, "a", [3]).data, [3]);
 });
 
+test("replaceData: キーが替わったあとに前のキーの分を関数で入れても、いまのキーの答えと読み込みの終わりを変えない", () => {
+  const next = settled("b", [2]);
+  assert.deepEqual(view(replaceData(next, "a", () => [1]), "b", true), view(next, "b", true));
+  assert.equal(view(replaceData(next, "a", () => [1]), "b", true).loading, false);
+});
+
 test("errorText: 失敗の文（失敗していなければ undefined）", () => {
   assert.equal(errorText(new Error("読めません")), "読めません");
   assert.equal(errorText(undefined), undefined);

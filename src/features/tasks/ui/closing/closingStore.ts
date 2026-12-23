@@ -9,18 +9,19 @@ import { useKeyedStore } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
 import { changesUsers, changesWorking } from "./closingModel";
+import { NOTHING_COUNTED_OUT, type CountedOut } from "./closingPicksModel";
 
-/** 計画の key（消すと選んだブランチごとに分ける = 取り直しても、まとめて数えた数のまま。ブランチの名前に : と空白は入らない） */
-const keyOf = (projectId: number, number: number, deleting: readonly string[]): string => `${projectId}:${number}:${deleting.join(" ")}`;
-const paramsOf = (key: string): { projectId: number; number: number; deleting: string } => {
-  const [projectId, number, deleting] = key.split(":");
-  return { projectId: Number(projectId), number: Number(number), deleting: deleting ?? "" };
+/** 計画の key（まとめて除いて数えたものごとに分ける = 取り直しても、数え方が変わらない。リモートとブランチの名前に : と空白は入らない） */
+const keyOf = (projectId: number, number: number, { deleting, remotes, merged }: CountedOut): string => [projectId, number, ...[deleting, remotes, merged].map((names) => names.join(" "))].join(":");
+const paramsOf = (key: string) => {
+  const [projectId, number, deleting, remotes, merged] = key.split(":");
+  return { projectId: Number(projectId), number: Number(number), query: { deleting, remotes, merged } };
 };
 
 const planStore = createKeyedStore<string, ClosingPlan>({
   load: (key) => {
-    const { deleting, ...params } = paramsOf(key);
-    return tasksApi("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: { deleting } });
+    const { query, ...params } = paramsOf(key);
+    return tasksApi("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query });
   },
   // 開くたびに調べ直す（ワークツリーの中の変更は、知らせが来ない）
   maxAge: 0,
@@ -41,18 +42,18 @@ function planIn(key: string, test: (plan: ClosingPlan) => boolean): boolean {
   return plan !== undefined && test(plan);
 }
 
-/** 計画（deleting = 消すと選んだブランチ。調べている間・調べられなかったときは data がない） */
-export const useClosingPlan = (projectId: number, number: number, deleting: readonly string[]) => useKeyedStore(planStore, keyOf(projectId, number, deleting));
+/** 計画（out = まとめて除いて数えるもの。調べている間・調べられなかったときは data がない） */
+export const useClosingPlan = (projectId: number, number: number, out: CountedOut) => useKeyedStore(planStore, keyOf(projectId, number, out));
 
 /** もう一度調べる（失敗は店の error に出る） */
-export const reloadClosingPlan = (projectId: number, number: number): void => void planStore.reload(keyOf(projectId, number, [])).catch(() => undefined);
+export const reloadClosingPlan = (projectId: number, number: number): void => void planStore.reload(keyOf(projectId, number, NOTHING_COUNTED_OUT)).catch(() => undefined);
 
-/** 出し直しで届いた計画を入れる（deleting = この計画で、消すと選んでいるブランチ）。選ぶ前の計画も中身が古いので入れ替え、数は取り直す */
-export function putChangedPlan(projectId: number, number: number, deleting: readonly string[], plan: ClosingPlan): void {
-  const base = keyOf(projectId, number, []);
+/** 出し直しで届いた計画を入れる（out = この計画を数えたときに除いたもの）。選ぶ前の計画も中身が古いので入れ替え、数は取り直す */
+export function putChangedPlan(projectId: number, number: number, out: CountedOut, plan: ClosingPlan): void {
+  const [base, key] = [NOTHING_COUNTED_OUT, out].map((o) => keyOf(projectId, number, o));
   planStore.set(base, plan);
-  planStore.set(keyOf(projectId, number, deleting), plan);
-  if (deleting.length > 0) planStore.invalidate(base);
+  planStore.set(key, plan);
+  if (key !== base) planStore.invalidate(base);
 }
 
 /** 片付けを頼む（最後まで待つ）。1 件の画面に応答を入れて返す（出し直しの計画は putChangedPlan で入れる）。断られたら理由をお知らせで出し、null */

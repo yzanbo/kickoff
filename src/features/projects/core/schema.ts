@@ -66,8 +66,8 @@ CREATE TABLE project_icons (
 /** v19: 概要の列 description を消す（AI への指示は人が AGENTS.md に書く。画面の欄も消した） */
 export const PROJECTS_SCHEMA_V19 = "ALTER TABLE projects DROP COLUMN description;";
 
-/** v46: タグの列 tags を消す（v44 でグループに移した。定型文の範囲の移行 v45 も読むので、そのあとに消す） */
-export const PROJECTS_SCHEMA_V46 = "ALTER TABLE projects DROP COLUMN tags;";
+/** v49: タグの列 tags を消す（v47 でグループに移した。定型文の範囲の移行 v48 も読むので、そのあとに消す） */
+export const PROJECTS_SCHEMA_V49 = "ALTER TABLE projects DROP COLUMN tags;";
 
 /** projects の表の列（行の型は Project。ゴミ箱に入れたもの = trashed_at がある行は既定で隠す。並びは 1 始まり） */
 export const projectsTable = table(

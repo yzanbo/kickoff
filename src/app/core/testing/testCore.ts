@@ -130,6 +130,7 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
     worktreeEnvs: ["worktrees", () => apis.worktrees.envs],
     worktreeFinisher: ["worktrees", () => apis.worktrees.aiFinish],
     worktreeCleanups: ["worktrees", () => apis.worktrees.cleanups],
+    worktreeRemoval: ["worktrees", () => apis.worktrees.removal],
     prWatch: ["github", () => apis.github.prWatch],
     notes: ["notes", () => apis.notes],
     workplaceMover: ["workplaceMove", () => apis.workplaceMove.move],

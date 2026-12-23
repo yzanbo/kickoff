@@ -2,8 +2,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { GitOperation, GitStatus } from "@shared/git/types";
+import { headRemoteOf, publishRemoteOf, trackingName } from "@shared/foundation/tracking";
 import { git } from "@/foundation/core/workplace/git";
-import { gitPrefix, listRemotes } from "@/foundation/core/workplace/reads";
+import { gitPrefix, listRemotes, branchTrackingOf, namedTracking } from "@/foundation/core/workplace/reads";
 import { statusIn } from "@/foundation/core/workplace/status";
 
 /** 途中の操作と、それがあるときにできる印のファイル（.git の中。ワークツリーなら、そのワークツリーの分） */
@@ -31,5 +32,10 @@ export async function gitStatus(repo: string): Promise<GitStatus> {
   const prefix = await gitPrefix(repo);
   if (prefix === null) return { repo: false };
   const [status, remotes, operation] = await Promise.all([statusIn(repo, prefix), listRemotes(repo), gitOperation(repo)]);
-  return { repo: true, ...status, has_origin: remotes.includes("origin"), operation };
+  // 見出しの名前は、リモートから消えた追いかけ先でも入り、手元のブランチを追いかけているときと見分けられない。プッシュ（pushTo）と同じ読み方にそろえる
+  const tracking = status.branch ? await branchTrackingOf(repo, status.branch) : null;
+  const named = namedTracking(tracking);
+  const upstream = named && !named.gone ? trackingName(named) : null;
+  const headRemote = status.branch ? headRemoteOf(status.branch, tracking, remotes) : null;
+  return { repo: true, ...status, upstream, publish_remote: publishRemoteOf(remotes), head_remote: headRemote, operation };
 }

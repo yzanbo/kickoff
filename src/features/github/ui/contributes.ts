@@ -17,6 +17,7 @@ import { githubHosts, prNoticeDecor } from "./appHosts";
 import { branchMenuItems, projectGitHubSources } from "@/features/git/ui";
 import { worktreePullRequests } from "@/features/worktrees/ui";
 import { githubApi } from "./api/github";
+import { createPullRequestAsking } from "./createPullRequest";
 import { pushPrItem } from "./pushPrItem";
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { githubDescriber } from "./viewDescriber";
@@ -55,7 +56,7 @@ export const contributes = [
   branchMenuItems.item(pushPrItem),
   // 履歴のコミットの「GitHub で開く」の連携先と、ワークツリーの行の PR（読む・作る）
   projectGitHubSources.item({ projectGitHub: githubApi.projectGitHub }),
-  worktreePullRequests.item({ get: githubApi.pullRequest, create: (target) => githubApi.createPullRequest(target) }),
+  worktreePullRequests.item({ get: githubApi.pullRequest, create: (target) => createPullRequestAsking(target) }),
   // AI の get_user_view に返す、開いている issue・PR
   viewDescribers.item(githubDescriber),
   // AI の get_user_view に返す、全 GitHub で見ている種類と右に開いているもの

@@ -75,6 +75,7 @@ test("取り込みの途中で DB が断ったら: タスクを残さず、印�
     reviews: [],
     findings: [],
     github_links: [],
+    branches: [],
     refs: [{ kind: "url", target: "https://example.com", memo: "" }],
     history: [],
   };

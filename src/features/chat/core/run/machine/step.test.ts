@@ -159,6 +159,12 @@ test("準備の間・作業の終わりにすることの間に止めると、�
   assert.deepEqual([kinds(moved.effects), moved.s.phase, texts(moved.s, "now"), texts(moved.s, "later")], [[], { kind: "idle" }, ["いま"], ["次"]]);
   // 作業の終わりにすること（予約した移動）の間に止めた: 済んだら預かりは送信待ちの頭へ置き、何も送らない
   const settling: ChatRunState = { ...preparing("send"), phase: { kind: "settling", then: { compact: null, send: true }, stopRequested: false } };
-  const settled = run(settling, [{ type: "cancel" }, { type: "settled" }]);
+  const settled = run(settling, [{ type: "cancel" }, { type: "settled", closing: false }]);
   assert.deepEqual([kinds(settled.effects), settled.s.phase, texts(settled.s, "now"), texts(settled.s, "later")], [[], { kind: "idle" }, [], ["いま", "次"]]);
+  // 終了に入ってから済んだときも同じ（始めても途中で切れる）
+  assert.deepEqual(run(settling, [{ type: "settled", closing: true }]).s, settled.s);
+  // 片付けで止めた送信待ちに、移したあとの続きが入るなら、送らなかったことを残す（止めてある送信待ちは、次に起動したときに聞かない）
+  const continued: ChatRunState = { ...settling, outbox: { ...EMPTY_OUTBOX, paused: true, now: [{ ...row("続き"), workplace_continuation: true }], later: [row("次")] } };
+  const closed = run(continued, [{ type: "settled", closing: true }]);
+  assert.deepEqual([kinds(closed.effects), texts(closed.s, "later")], [["record"], ["続き", "次"]]);
 });

@@ -2,12 +2,12 @@ import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
 
 /**
- * v44: プロジェクトのグループ。それまでのタグは、先頭のタグをグループにする（1 つのプロジェクトは 1 つのグループにだけ入る）。
+ * v47: プロジェクトのグループ。それまでのタグは、先頭のタグをグループにする（1 つのプロジェクトは 1 つのグループにだけ入る）。
  * ID は使い回さない（画面に残った開閉・絞り込みが、あとから作った別のグループに当たらないように）。
  * project_group_layout は 1 行だけの表: ungrouped_position は No Project Group の位置（project_groups.position と同じ番号の並び。NULL = いつも最後）、
  * tag_order_pending は画面が覚えていたタグの並び順をまだ受け取っていないか。設定の表に置かないのは、並びと同じトランザクションで書き、同じ知らせで届けるため
  */
-export const PROJECT_GROUPS_SCHEMA_V44 = `
+export const PROJECT_GROUPS_SCHEMA_V47 = `
 CREATE TABLE project_groups (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL CHECK (name <> ''),

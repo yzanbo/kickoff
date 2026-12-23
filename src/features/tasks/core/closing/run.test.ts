@@ -6,6 +6,7 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 import { CLOSING_RUNNING_NOTE, type ClosingBody, type ClosingOutcome, type ClosingPlan } from "@shared/tasks/closing";
 import type { TaskDetail } from "@shared/tasks/types";
 import { isBusy, sendAndWait, untilIdle } from "@/features/chat/core/testing";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer";
 
 const worktreeOf = (branch: string): GitWorktree => ({ path: `/w/${branch}`, root: `/w/${branch}`, branch, head: "a", main: false, locked: false, prunable: false, folder_missing: false });
@@ -18,22 +19,29 @@ async function closingTask(branches: string[]) {
   const ctx = setup({ features: ["tasks"] });
   const projectId = ctx.project.id;
   const params = { projectId, number: 1 };
+  gitRepo({ dir: ctx.project.repo_path });
   const list = branches.map(worktreeOf);
   const removed: string[] = [];
   let during: () => Promise<void> = async () => {};
   let checking: (() => Promise<void>) | null = null;
   ctx.tasksApi.provideWorktrees({
     list: async () => list.filter((w) => !removed.includes(w.path)),
+    holdsProject: async () => false,
     usersOf: (w) => ctx.store.chats.inWorktree(projectId, w.path),
     lossOf: async (_project, w) => {
       await checking?.();
       return { tip: w.head, detached: false, changes: { ok: true, count: 0 }, unpushed: { ok: true, count: 0 }, only_here: { ok: true, count: 0 }, has_remote: false, pushed: false };
     },
+    folderOf: async () => ({ folder: "present", missing_volume: null }),
+    removeBranch: async () => ({ warning: null }),
+    remoteTargetOf: async () => ({ target: null, crossed: null }),
+    checkRemote: async () => ({ verdict: { kind: "none" }, merged_heads: [] }),
+    removeRemote: async () => {},
     extrasOf: () => ({ compose_names: [], db_connections: [], terminals: [] }),
-    remove: async (_project, w) => {
+    remove: async (_project, w, opts) => {
       if (removed.length === 0) await during();
       removed.push(w.path);
-      return { failedMoves: [] };
+      return { failedMoves: [], branchDeleted: opts.deleteBranch, remoteStarted: opts.remote !== null, warning: null };
     },
   });
   const chat = (title: string, parent?: number) =>
@@ -52,11 +60,11 @@ async function closingTask(branches: string[]) {
   const running = async () => (await ctx.api("DELETE /api/projects/:projectId/tasks/:number/cleanup-notice", { params })).status === 409;
   const close = async (body: Partial<ClosingBody> = {}) => {
     const plan = (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: {} })).body as ClosingPlan;
-    const picks = plan.items.map((i) => ({ kind: i.kind, path: i.path, branch: i.branch, delete_branch: true, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false }));
-    return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, window_id: null, ...body } })).body as ClosingOutcome;
+    const picks = plan.items.flatMap((i) => i.kind !== "worktree" ? [] : ({ kind: i.kind, path: i.path, branch: i.branch, folder: i.folder, delete_branch: true, delete_remote: null, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false }));
+    return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome;
   };
   const archived = (id: number) => ctx.store.chats.get(id)?.archived_at !== null;
-  return { ...ctx, stopApp: ctx.close, params, ids, removed, chat, state, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
+  return { ...ctx, params, ids, removed, chat, state, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
 }
 
 /** 一部ができなかった片付けの結果 */
@@ -107,8 +115,18 @@ test("取消へ移す前の、失うものを調べ直している間は、頼�
 
 test("アプリを終えるところなら、消している 1 つは終えて、次のワークツリーへは進まない（完了確認のまま残す）", async () => {
   const t = await closingTask(["a", "b"]);
-  t.during(() => t.stopApp());
+  let waited = false;
+  let stopping: Promise<void> | null = null;
+  const seen: [number, boolean][] = [];
+  t.during(async () => {
+    // コアは、機能を止める前に裏の仕事を待つ（途中で止めると、消えたのに状態も結果も残らない）
+    stopping = Promise.all(t.assembled.features.map((f) => f.lingering?.settle())).then(() => void (waited = true));
+    await t.state();
+    seen.push([t.assembled.lingeringWork(), waited]);
+  });
   const result = partial(await t.close());
+  await stopping;
+  assert.deepEqual([seen, t.assembled.lingeringWork(), waited], [[[1, false]], 0, true]);
   assert.deepEqual([t.removed, result.removed.map((r) => r.name)], [["/w/a"], ["a"]]);
   assert.deepEqual(result.failures, [{ kind: "worktree", name: "b", reason: "アプリを終えるので、消さずに残しました" }]);
   assert.deepEqual([await t.state(), t.archived(t.ids[0])], ["done_checking", false]);

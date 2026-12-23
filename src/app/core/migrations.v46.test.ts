@@ -1,25 +1,31 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "vitest";
-import { DB_FILE, USER_VERSION_BASE, openDb } from "@/foundation/core/db/db";
+import { DB_FILE, openDb } from "@/foundation/core/db/db";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { MIGRATIONS } from "./migrations";
 
-type Row = Record<string, unknown>;
-
-test("移行 v46: v43 の DB から続けて流すと、タグをグループと定型文の範囲に移したあとで列を消し、ほかの項目は変えない", () => {
+test("移行 v46: いまあるタスクを変えずに、ブランチの記録の表を足す（タスクと名前で 1 行・追いかけ先は 2 つそろうかどちらもない・タスクを消すと消える）", () => {
   const file = path.join(tempDir(), DB_FILE);
-  const v43 = openDb(file, MIGRATIONS.slice(0, 43));
-  v43.prepare("INSERT INTO projects (name, repo_path, provider, hue, tags, position, pinned) VALUES ('A', '/repo/A', 'claude', 200, '[\"仕事\",\"急ぎ\"]', 1, 1)").run();
-  v43.close();
+  const v45 = openDb(file, MIGRATIONS.slice(0, 45));
+  const project = Number(v45.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  const task = Number(v45.prepare("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, 1, '0001_a', 'done') RETURNING id").get(project)!.id);
+  const before = v45.prepare("SELECT * FROM tasks").all();
+  v45.close();
 
   const db = openDb(file, MIGRATIONS.slice(0, 46));
   try {
-    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 46);
-    assert.ok(!(db.prepare("PRAGMA table_info(projects)").all() as Row[]).some((c) => c.name === "tags"));
-    const project = db.prepare("SELECT p.name, p.repo_path, p.hue, p.pinned, g.name AS group_name FROM projects p JOIN project_groups g ON g.id = p.group_id").get() as Row;
-    assert.deepEqual({ ...project }, { name: "A", repo_path: "/repo/A", hue: 200, pinned: 1, group_name: "仕事" });
-    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+    assert.deepEqual(db.prepare("SELECT * FROM tasks").all(), before);
+    assert.deepEqual(db.prepare("SELECT * FROM task_branches").all(), []);
+    const put = (name: string, remote: string | null, remoteBranch: string | null) =>
+      db.prepare("INSERT INTO task_branches (task_id, name, remote, remote_branch, recorded_at) VALUES (?, ?, ?, ?, '2026-12-01T00:00:00.000Z')").run(task, name, remote, remoteBranch);
+    put("feat", "origin", "feat");
+    put("local", null, null);
+    assert.throws(() => put("feat", null, null), /UNIQUE constraint failed/);
+    assert.throws(() => put("half", "origin", null), /CHECK constraint failed/);
+    assert.throws(() => put("", null, null), /CHECK constraint failed/);
+    db.prepare("DELETE FROM tasks WHERE id = ?").run(task);
+    assert.deepEqual(db.prepare("SELECT * FROM task_branches").all(), []);
   } finally {
     db.close();
   }

@@ -108,9 +108,10 @@ export interface ChatRunPort {
   /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts。作業場所の移動が使う） */
   withIdleChat<T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions): Promise<T>;
   /** 作業の終わりに行う予約（turnEnd.ts） */
-  reserveAtTurnEnd(chatId: number, task: TurnEndTask): void;
+  reserveAtTurnEnd(chatId: number, task: TurnEndTask): boolean;
   cancelTurnEnd(chatId: number, kind: TurnEndKind): TurnEndTask | null;
   hasTurnEnd(chatId: number, kind?: TurnEndKind): boolean;
+  retryTurnEnds(): void;
   reservedFolders(): Set<string>;
   /** その作業場所とチャットの AI を動かしてよいか（プロジェクトの信頼の門。AI の CLI を動かして会話を写す前に、continuation.ts の copyPlanOf へ渡す） */
   trustOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck;
@@ -149,6 +150,7 @@ export function createChatRunner(deps: RunnerDeps) {
     chatExists: (chatId) => deps.store.chats.get(chatId) !== undefined,
     notice: (chatId, message) => recordEvent(deps.store, shell.runs.get(chatId), { type: "notice", message }),
     log: deps.log,
+    clock: shell.deps.clock,
   });
   shell.onTurnEnded((chatId) => turnEnds.turnEnded(chatId));
   const prep = preparations(shell, turnEnds);
@@ -190,6 +192,10 @@ export function createChatRunner(deps: RunnerDeps) {
     reserveAtTurnEnd: (chatId: number, task: TurnEndTask) => turnEnds.reserve(chatId, task),
     cancelTurnEnd: (chatId: number, kind: TurnEndKind): TurnEndTask | null => turnEnds.cancel(chatId, kind),
     hasTurnEnd: (chatId: number, kind?: TurnEndKind) => turnEnds.has(chatId, kind),
+    /** 待っている予約を試し直す（ワークツリーの後片付けが済んだとき） */
+    retryTurnEnds: () => turnEnds.retry(),
+    /** 終わるときに待つ、行っている途中の予約（settle = まだ始めていないものは行わない） */
+    turnEndWork: { count: () => turnEnds.count(), settle: () => turnEnds.stopAndWait() },
     /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にできない） */
     reservedFolders: () => turnEnds.reservedFolders(),
     trustOf: (chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck => shell.trustOf(chat),
@@ -266,6 +272,7 @@ export function createChatRunner(deps: RunnerDeps) {
      */
     shutdown() {
       shell.shuttingDown = true;
+      turnEnds.stop();
       const stopped = shell.runs.all().filter((r) => r.busy).map((r) => r.chatId);
       deps.store.chats.setResumePending([...new Set([...stopped, ...shell.recovery.waitingToResume()])], true);
       shell.recovery.shutdown();

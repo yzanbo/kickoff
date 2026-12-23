@@ -2,6 +2,7 @@
 // GitHub の画面・CI・PR の知らせのルートはまだ取り決めの外（P8-2h〜P8-2j で乗せる）
 import { route, type Contract, type WorkdirQuery } from "@shared/foundation/contract";
 import type { GitHubKind } from "@shared/chat/types";
+import type { PushDestination } from "@shared/git/pushTarget";
 import type { PullRequestInfo } from "@shared/git/types";
 import type { CiRunPage, CiRunSet, CiSeenRuns } from "./ciTypes";
 import type { CiFailingPage, GitHubItemList, GitHubItemPage, GitHubMinePage, GitHubSeenItems } from "./types";
@@ -9,6 +10,8 @@ import type { CiFailingPage, GitHubItemList, GitHubItemPage, GitHubMinePage, Git
 /** PR を作る本文（branch があれば、そのブランチをプッシュしてから PR にする。省けばいまのブランチで、まだプッシュしていなければ先にプッシュする） */
 export interface CreatePullRequestBody {
   branch?: string;
+  /** 追いかけ先の名前がずれているときの送り先（PR は同じ名前のブランチから作るので same_name だけ。要るのに省けば 409 の PUSH_TARGET_REQUIRED） */
+  destination?: PushDestination;
 }
 
 export const githubPrContract = {

@@ -29,6 +29,7 @@ const currentJson = (patch: Record<string, unknown> = {}) => ({
   reviews: [],
   findings: [],
   github_links: [],
+  branches: [],
   refs: [],
   history: [{ from: "impl_step_writing", to: "implementing", reason: null, actor: "user", at: T1 }],
   ...patch,
@@ -59,15 +60,19 @@ const folderWith = (text: string | null): string => {
 };
 const fileOf = (dir: string) => fs.readFileSync(path.join(dir, TASK_BACKUP_FILE), "utf8");
 
-test("版で読み方を選ぶ: いまの版はいまの形・版 1 と 2 は読み替え・新しすぎる版は中を読まず、壊れた・形の違う控えは読めない", () => {
+test("版で読み方を選ぶ: いまの版はいまの形・版 1〜3 は読み替え・新しすぎる版は中を読まず、壊れた・形の違う控えは読めない", () => {
   assert.deepEqual(parseTaskBackup(JSON.stringify(currentJson())), { kind: "ok", backup: current(), version: TASK_BACKUP_VERSION });
   const legacy = parseTaskBackup(JSON.stringify(legacyJson()));
   assert.equal(legacy.kind, "ok");
   assert.equal(legacy.kind === "ok" && legacy.version, 1);
   // 古い状態の id は、いまの状態へ読み替える
   assert.equal(legacy.kind === "ok" && legacy.backup.state, "implementing");
-  // 版 2 は、完了確認の状態がないだけ
-  assert.deepEqual(parseTaskBackup(JSON.stringify(currentJson({ version: 2 }))), { kind: "ok", backup: current(), version: 2 });
+  assert.deepEqual(legacy.kind === "ok" && legacy.backup.branches, []);
+  // 版 2（完了確認の状態がない）と版 3 は、ブランチの記録がないだけ
+  const { branches: _branches, ...withoutBranches } = currentJson();
+  for (const version of [2, 3]) assert.deepEqual(parseTaskBackup(JSON.stringify({ ...withoutBranches, version })), { kind: "ok", backup: current(), version });
+  // いまの版なのに欄がない控えは、読めない（黙って空にすると、書き直したときに記録を失う）
+  assert.deepEqual(parseTaskBackup(JSON.stringify(withoutBranches)), { kind: "unreadable" });
   // 新しすぎる控えは、中の形を見ずに分ける（頭の番号は、名前の変わったフォルダを見つけるのに使う）
   assert.deepEqual(parseTaskBackup(JSON.stringify({ ...currentJson(), version: TASK_BACKUP_VERSION + 1, state: "まだない状態" })), {
     kind: "too_new",
@@ -78,6 +83,11 @@ test("版で読み方を選ぶ: いまの版はいまの形・版 1 と 2 は読
   assert.deepEqual(parseTaskBackup(JSON.stringify({ kind: "ほかのもの", version: 1 })), { kind: "unreadable" });
   // いまの版なのに知らない状態の id がある（版を上げずに形を変えた）控えは、読めない（「ない」とは分ける）
   assert.deepEqual(parseTaskBackup(JSON.stringify(currentJson({ state: "まだない状態" }))), { kind: "unreadable" });
+});
+
+test("ブランチの記録: そのまま読む。追いかけ先のリモートとブランチの片方しかないものは、追いかけ先だけを未記録として読む（DB の制約に合わないので）", () => {
+  const branch = { name: "feat", tip: "a".repeat(40), remote: "origin", remote_branch: "feat", remote_repo: "github.com/me/app", recorded_at: T1 };
+  assert.deepEqual(current({ branches: [branch, { ...branch, name: "half", remote_branch: null }] }).branches, [branch, { ...branch, name: "half", remote: null, remote_branch: null }]);
 });
 
 test("版 1 の読み替え: レビューの記録が空の配列でも、観点のある回には記録を足す（移行と同じ読み方。観点を捨てない）", () => {

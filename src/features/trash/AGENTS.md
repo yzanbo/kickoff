@@ -11,7 +11,7 @@ Kickoff のゴミ箱（消したものを 3 日は戻せる。OS のゴミ箱と
 | `core/command.ts`・`core/inbox.ts` | AI の kickoff-trash（自分で置き場に書き、`importInbox` が取り込む） |
 | `ui/` | 画面（地図は `ui/AGENTS.md`） |
 
-種類を登録するのは `@/features/chat/core/sessions/`（`chatTrashKinds`・`projectTrashKind`・`sessionTrashKind`）・`@/features/worktrees/core/trash.ts`（中身も自分で戻す `ownsFiles`）・git（`core/resetTrash.ts`）・notes（`ai_hidden_note`。置き場は `_ai-hidden/.trash`）。取り決めは `@shared/trash/contract.ts`（持ち主のない会話記録は chat が受ける）。
+種類を登録するのは `@/features/chat/core/sessions/`（`chatTrashKinds`・`projectTrashKind`・`sessionTrashKind`）・worktrees（`core/trash.ts` は中身も戻す `ownsFiles`・`core/branchTrash.ts`）・git（`core/resetTrash.ts`）・notes（`ai_hidden_note`。置き場は `_ai-hidden/.trash`）。取り決めは `@shared/trash/contract.ts`（持ち主のない会話記録は chat が受ける）。
 
 AI の kickoff-trash で入れたものの元の場所の引き当て `addOriginResolver` は projects（本体）とノート、取り込んだあと `addImportHook` はノートが登録する（`createTrash`）。
 

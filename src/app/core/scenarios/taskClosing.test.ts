@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test, vi } from "vitest";
-import { CLOSING_RUNNING_NOTE, type ClosingBody, type ClosingItem, type ClosingOutcome, type ClosingPick, type ClosingPlan } from "@shared/tasks/closing";
+import { CLOSING_RUNNING_NOTE, type ClosingBody, type ClosingItem, type ClosingOutcome, type ClosingPlan, type WorktreeItem, type WorktreePick } from "@shared/tasks/closing";
 import type { TaskDetail, TaskPatch } from "@shared/tasks/types";
 import { setup, until } from "@/app/core/testing/testServer";
 import { chatOf, sendAndWait } from "@/features/chat/core/testing";
@@ -12,17 +12,28 @@ import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 
 type Ctx = ReturnType<typeof setup>;
 
-const pickOf = (item: ClosingItem, patch: Partial<ClosingPick> = {}): ClosingPick => ({
-  kind: "worktree",
-  path: item.path,
-  branch: item.branch,
-  delete_branch: true,
-  seen: item.loss,
-  down_volumes: false,
-  drop_db_connections: false,
-  close_terminals: false,
-  ...patch,
-});
+/** ワークツリーの項目（ほかの種類なら投げる） */
+function worktreeItem(item: ClosingItem | undefined): WorktreeItem {
+  if (item?.kind !== "worktree") throw new Error(`ワークツリーでない: ${JSON.stringify(item)}`);
+  return item;
+}
+
+const pickOf = (given: ClosingItem, patch: Partial<WorktreePick> = {}): WorktreePick => {
+  const item = worktreeItem(given);
+  return {
+    kind: "worktree",
+    path: item.path,
+    branch: item.branch,
+    folder: item.folder,
+    delete_branch: true,
+    delete_remote: null,
+    seen: item.loss,
+    down_volumes: false,
+    drop_db_connections: false,
+    close_terminals: false,
+    ...patch,
+  };
+};
 
 /** 完了確認のタスクを作り、片付けの操作を返す関数（番号は作った順） */
 async function tasksIn(ctx: Ctx) {
@@ -41,7 +52,7 @@ async function tasksIn(ctx: Ctx) {
       plan: async (deleting?: string) => (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: { deleting } })).body as ClosingPlan,
       state: async () => ((await ctx.api("GET /api/projects/:projectId/tasks/:number", { params })).body as TaskDetail).task.state,
       close: async (body: Partial<ClosingBody>) => {
-        const res = await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: false, picks: [], window_id: null, ...body } });
+        const res = await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: false, picks: [], counted: { remotes: [], merged: [] }, window_id: null, ...body } });
         return { status: res.status, body: res.body as unknown, outcome: res.body as ClosingOutcome };
       },
     };
@@ -79,7 +90,7 @@ test("見せたあとで変更が増えた・ブランチが変わった・消�
   const { task, chatIn } = await tasksIn(ctx);
   const [a, b] = [await chatIn("feat/a"), await chatIn("feat/b")];
   const t = await task(1, [a.id, b.id]);
-  const close = async (plan: ClosingPlan) => (await t.close({ archive_chats: true, picks: plan.items.map((i) => pickOf(i)) })).outcome;
+  const close = async (plan: ClosingPlan) => (await t.close({ archive_chats: true, picks: plan.items.filter((i) => i.kind === "worktree").map((i) => pickOf(i)) })).outcome;
   const changed = async (outcome: ClosingOutcome, reason: RegExp) => {
     assert.equal(outcome.kind, "changed", JSON.stringify(outcome));
     if (outcome.kind !== "changed") throw new Error("出し直していない");
@@ -90,12 +101,13 @@ test("見せたあとで変更が増えた・ブランチが変わった・消�
   const first = await t.plan();
   fs.writeFileSync(path.join(b.wt, "new.txt"), "書きかけ\n");
   const second = await changed(await close(first), /「feat\/b」を消すと失うものが増えました/);
-  assert.deepEqual(second.items.find((i) => i.branch === "feat/b")!.loss.changes, { ok: true, count: 1 });
+  assert.deepEqual(worktreeItem(second.items.find((i) => i.branch === "feat/b")).loss.changes, { ok: true, count: 1 });
   gitIn(b.wt)("checkout", "-q", "-b", "feat/other");
   const third = await changed(await close(second), /ブランチが変わりました/);
   gitIn(ctx.project.repo_path)("worktree", "remove", "--force", b.wt);
   const fourth = await changed(await close(third), /もうありません/);
-  assert.deepEqual(fourth.items.map((i) => i.branch), ["feat/a"]);
+  // ワークツリーは消えても、このタスクで使った feat/b は手元に残っている
+  assert.deepEqual(fourth.items.map((i) => `${i.kind} ${i.branch}`), ["worktree feat/a", "branch feat/b"]);
   assert.equal((await close(fourth)).kind, "finished");
 });
 
@@ -108,10 +120,10 @@ test("同じコミットを指すブランチを 2 つ一緒に消すときは�
   const t = await task(1, [a.id, b.id]);
   const plan = await t.plan();
   // 1 つずつなら、もう片方に残る
-  assert.deepEqual(plan.items.map((i) => i.loss.only_here), [{ ok: true, count: 0 }, { ok: true, count: 0 }]);
+  assert.deepEqual(plan.items.map((i) => worktreeItem(i).loss.only_here), [{ ok: true, count: 0 }, { ok: true, count: 0 }]);
   const again = (await t.close({ picks: plan.items.map((i) => pickOf(i)) })).outcome;
   if (again.kind !== "changed") throw new Error(`出し直していない: ${JSON.stringify(again)}`);
-  assert.deepEqual(again.plan.items.map((i) => i.loss.only_here), [{ ok: true, count: 1 }, { ok: true, count: 1 }]);
+  assert.deepEqual(again.plan.items.map((i) => worktreeItem(i).loss.only_here), [{ ok: true, count: 1 }, { ok: true, count: 1 }]);
   assert.ok(branches().includes("feat/a") && branches().includes("feat/b"));
   // 見せ直した数のまま取り直し、それを選べば消せる
   const reloaded = await t.plan("feat/a feat/b");
@@ -151,14 +163,14 @@ test("ブランチから外れたワークツリー: コミットを数えられ
   gitIn(wt)("checkout", "-q", "--detach");
   gitIn(wt)("commit", "-q", "--allow-empty", "-m", "どのブランチにもない");
   const seen = await t.plan();
-  assert.deepEqual([seen.items[0].branch, seen.items[0].loss.only_here], [null, { ok: true, count: 1 }]);
+  assert.deepEqual([seen.items[0].branch, worktreeItem(seen.items[0]).loss.only_here], [null, { ok: true, count: 1 }]);
   // ないコミットを指すタグがあると、数える git rev-list だけが失敗する
   const broken = path.join(repo, ".git/refs/tags/broken");
   fs.writeFileSync(broken, `${"1".repeat(40)}\n`);
   const refused = (await t.close({ picks: [pickOf(seen.items[0], { delete_branch: false })] })).outcome;
   if (refused.kind !== "changed") throw new Error(`出し直していない: ${JSON.stringify(refused)}`);
   assert.match(refused.reason, /調べられませんでした/);
-  assert.deepEqual([refused.plan.items[0].loss.only_here.ok, fs.existsSync(wt), await t.state()], [false, true, "done_checking"]);
+  assert.deepEqual([worktreeItem(refused.plan.items[0]).loss.only_here.ok, fs.existsSync(wt), await t.state()], [false, true, "done_checking"]);
   gitIn(repo)("update-ref", "--no-deref", "-d", "refs/tags/broken");
   const again = await t.plan();
   assert.equal((await t.close({ picks: [pickOf(again.items[0], { delete_branch: false })] })).outcome.kind, "finished");
@@ -191,8 +203,8 @@ test("片付けている間は、そのタスクの状態・チャットのつ�
   const [t1, t2] = [await task(1, [id]), await task(2, [other])];
   await queue(ctx, other);
   const plan = await t1.plan();
-  assert.deepEqual(plan.items[0].users, [id, other]);
-  assert.deepEqual(plan.items[0].others, { tasks: [{ number: 2, name: "片付け 2", project: null }], chats: 1, waiting: 1 });
+  assert.deepEqual(worktreeItem(plan.items[0]).users, [id, other]);
+  assert.deepEqual(worktreeItem(plan.items[0]).others, { tasks: [{ number: 2, name: "片付け 2", project: null }], chats: 1, waiting: 1 });
   const plan2 = await t2.plan();
   const closing = t1.close({ picks: [pickOf(plan.items[0])] });
   await until(() => ctx.runner.occupiedBy(other) === "held");

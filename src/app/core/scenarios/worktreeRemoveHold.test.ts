@@ -6,6 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 import { chatOf, isBusy, noticesOf, sendAndWait } from "@/features/chat/core/testing";
+import { failingGit } from "@/foundation/core/testing/failingGit";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 
 type Ctx = ReturnType<typeof setup>;
@@ -36,6 +37,19 @@ test("消している間は、そのワークツリーを使い始められず�
   assert.ok((await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "本体で続き" } })).status < 300);
   await until(async () => !(await isBusy(ctx, chatId)));
   assert.equal((await chatOf(ctx, chatId)).worktree_path, null);
+});
+
+test("消している途中で終了に入ったら、チャットを本体へ戻し終えるまで待つ", async () => {
+  const ctx = setup();
+  const { chatId, wt } = await worktreeChat(ctx, "feat/closing");
+  const removing = remove(ctx, wt, true);
+  await until(() => ctx.runner.occupiedBy(chatId) === "held");
+  // メインは、この数を見て終了の上限を延ばす
+  assert.equal(ctx.assembled.lingeringWork(), 1);
+  // 終わるときに待つ裏の仕事（serve.ts の close と同じ呼び方）
+  await Promise.all(ctx.assembled.features.map((f) => f.lingering?.settle()));
+  assert.deepEqual([fs.existsSync(wt), (await chatOf(ctx, chatId)).worktree_path], [false, null]);
+  assert.equal((await removing).status, 200);
 });
 
 test("ブランチから外れたワークツリーを消すと、どのブランチにもないコミットを控えに入れる（ブランチにあるものだけなら入れない）", async () => {
@@ -135,4 +149,19 @@ test("予約した後始末: ほかの片付けの途中なら待ち、もう片
   await until(() => !runner.hasTurnEnd(chatId, "finish_worktree"));
   assert.match((await noticesOf(ctx, chatId)).at(-1) ?? "", /もう片付いています/);
   assert.equal(runner.hasTurnEnd(chatId, "finish_worktree"), false);
+});
+
+test.each([{ folder: "ある" }, { folder: "ない" }])("ブランチの先を読めなければ、ブランチも消す片付けは断り、何も変えない（フォルダが$folder）", async ({ folder }) => {
+  const ctx = setup();
+  const { chatId, wt } = await worktreeChat(ctx, "feat/unread");
+  const repo = gitIn(ctx.project.repo_path);
+  if (folder === "ない") fs.rmSync(wt, { recursive: true });
+  const other = await sendAndWait(ctx, { projectId: ctx.project.id, text: "本体で" });
+  const repair = failingGit("rev-parse*refs/heads/feat/unread*", "for-each-ref*refs/heads/feat/unread*");
+  await assert.rejects(ctx.worktreeFinisher.finishFromChat(other, "feat/unread"), /ブランチ「feat\/unread」を読めないので、片付けられません/);
+  repair();
+  assert.deepEqual([refs(ctx.project.repo_path), (await chatOf(ctx, chatId)).worktree_path], ["", wt]);
+  assert.match(repo("worktree", "list", "--porcelain"), /branch refs\/heads\/feat\/unread/);
+  await ctx.worktreeFinisher.finishFromChat(other, "feat/unread");
+  assert.equal(repo("branch", "--list", "feat/unread").trim(), "");
 });

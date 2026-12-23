@@ -7,6 +7,29 @@ import { eventsOf, isBusy, sendAndWait } from "@/features/chat/core/testing";
 
 type Ctx = ReturnType<typeof createTestCore>;
 
+/** 予約した移動の途中に割り込む（checking = いまも行ってよいかを見る直前・committing = 戻せないことをする直前・committed = その直後） */
+export function duringMove({ runner }: Ctx, steps: { checking?(chatId: number): void; committing?(chatId: number): void; committed?(chatId: number): void }) {
+  const reserve = runner.reserveAtTurnEnd.bind(runner);
+  runner.reserveAtTurnEnd = (id, task) =>
+    reserve(id, {
+      ...task,
+      run: (c) =>
+        task.run({
+          ...c,
+          current: () => {
+            steps.checking?.(id);
+            return c.current();
+          },
+          commit: () => {
+            steps.committing?.(id);
+            const ok = c.commit();
+            steps.committed?.(id);
+            return ok;
+          },
+        }),
+    });
+}
+
 /** 本体に Git の最初のコミット（files）を作り、本体で 1 回話したチャットを返す */
 export function mainChat(ctx: Ctx, files: Record<string, string> = { "a.txt": "a\n" }) {
   gitRepo({ dir: ctx.project.repo_path, files });

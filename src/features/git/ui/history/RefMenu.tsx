@@ -6,9 +6,10 @@ import { MenuFlyout, useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import type { BranchActions } from "./useBranchActions";
 import { branchMenuItems } from "./branchMenuItems";
-import type { RefTarget } from "./refTarget";
+import { fullRefOf, type RefTarget } from "./refTarget";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { isDiverged } from "./forcePushModel";
+import { remoteNameIn } from "./refBadges";
 
 const Separator = () => <div className="menu-separator" role="separator" />;
 
@@ -37,11 +38,11 @@ export function RefMenu({
     <PopupMenu at={at} label={`${target.name} のメニュー`} onClose={onClose}>
       {worktree && <WorktreeItems {...worktree} />}
       {target.kind === "branch" ? (
-        <BranchItems name={target.name} refs={refs} actions={actions} />
+        <BranchItems target={target} refs={refs} actions={actions} />
       ) : target.kind === "remote" ? (
-        <RemoteItems name={target.name} refs={refs} actions={actions} />
+        <RemoteItems target={target} refs={refs} actions={actions} />
       ) : (
-        <TagItems name={target.name} actions={actions} />
+        <TagItems target={target} actions={actions} />
       )}
     </PopupMenu>
   );
@@ -75,29 +76,31 @@ function WorktreeItems({ tree, viewing, onShow, onRemove }: { tree: GitWorktree;
 }
 
 /** マージ・リベースの 2 項目（いまのブランチへ取り込む。いまのブランチそのもの・ブランチから外れているときは押せない） */
-function MergeItems({ name, actions, self }: { name: string; actions: BranchActions; self: boolean }) {
+function MergeItems({ target, actions, self }: { target: RefTarget; actions: BranchActions; self: boolean }) {
   const { current } = actions;
+  const { name } = target;
   const reason = !current ? "ブランチから外れています（ブランチをチェックアウトしてから）" : self ? "いまのブランチです" : undefined;
   return (
     <>
-      <MenuItem disabled={Boolean(reason)} title={reason} onSelect={() => void actions.perform("merge", name)}>
+      <MenuItem disabled={Boolean(reason)} title={reason} onSelect={() => void actions.perform("merge", fullRefOf(target), name)}>
         {current ? `「${current}」に「${name}」をマージ…` : "マージ…"}
       </MenuItem>
-      <MenuItem disabled={Boolean(reason)} title={reason} onSelect={() => void actions.perform("rebase", name)}>
+      <MenuItem disabled={Boolean(reason)} title={reason} onSelect={() => void actions.perform("rebase", fullRefOf(target), name)}>
         {current ? `「${current}」を「${name}」の上にリベース…` : "リベース…"}
       </MenuItem>
     </>
   );
 }
 
-function BranchItems({ name, refs, actions }: { name: string; refs: GitRefs | undefined; actions: BranchActions }) {
+function BranchItems({ target, refs, actions }: { target: RefTarget; refs: GitRefs | undefined; actions: BranchActions }) {
+  const { name } = target;
   const branch = refs?.branches.find((b) => b.name === name);
   const tracking = useSubmenu();
   const isCurrent = Boolean(branch?.current);
   // ほかの作業場所（ワークツリー・本体）で取り出しているブランチは、ここではチェックアウト・削除できない
   const elsewhere = !isCurrent && branch?.worktree ? `「${branch.worktree}」で取り出しています` : undefined;
   const upstream = branch?.upstream ?? null;
-  const remoteOfUpstream = upstream ? upstream.slice(0, upstream.indexOf("/")) : "origin";
+  const remoteOfUpstream = upstream ? remoteNameIn(upstream, refs) : (actions.publishRemote ?? "リモート");
   const noUpstream = upstream ? undefined : "追いかけているリモートのブランチがありません（「追跡」で選べます）";
   const cannotFf = noUpstream ?? (branch && branch.behind === 0 ? "遅れていません" : branch && branch.ahead > 0 ? "分かれているので早送りできません（プルでマージしてください）" : undefined);
   const remoteBranches = refs?.remotes.flatMap((r) => r.branches.map((b) => b.name)) ?? [];
@@ -128,10 +131,10 @@ function BranchItems({ name, refs, actions }: { name: string; refs: GitRefs | un
         </MenuItem>
       ))}
       <Separator />
-      <MergeItems name={name} actions={actions} self={isCurrent} />
+      <MergeItems target={target} actions={actions} self={isCurrent} />
       <Separator />
-      <MenuItem onSelect={() => void actions.perform("create_branch", name)}>新しいブランチ…</MenuItem>
-      <MenuItem onSelect={() => void actions.perform("create_tag", name)}>新しいタグ…</MenuItem>
+      <MenuItem onSelect={() => void actions.perform("create_branch", fullRefOf(target), name)}>新しいブランチ…</MenuItem>
+      <MenuItem onSelect={() => void actions.perform("create_tag", fullRefOf(target), name)}>新しいタグ…</MenuItem>
       <Separator />
       <button {...tracking.trigger} disabled={remoteBranches.length === 0 && !upstream} title={remoteBranches.length === 0 && !upstream ? "リモートのブランチがありません" : undefined}>
         <span className="project-switch-item">追跡</span>
@@ -164,16 +167,17 @@ function BranchItems({ name, refs, actions }: { name: string; refs: GitRefs | un
   );
 }
 
-function RemoteItems({ name, refs, actions }: { name: string; refs: GitRefs | undefined; actions: BranchActions }) {
-  const remote = refs?.remotes.find((r) => name.startsWith(`${r.name}/`))?.name ?? name.slice(0, name.indexOf("/"));
+function RemoteItems({ target, refs, actions }: { target: RefTarget; refs: GitRefs | undefined; actions: BranchActions }) {
+  const { name } = target;
+  const remote = remoteNameIn(name, refs);
   return (
     <>
       <MenuItem onSelect={() => void actions.checkoutRemote(name, remote)}>チェックアウト…</MenuItem>
       <Separator />
-      <MergeItems name={name} actions={actions} self={false} />
+      <MergeItems target={target} actions={actions} self={false} />
       <Separator />
-      <MenuItem onSelect={() => void actions.perform("create_branch", name)}>新しいブランチ…</MenuItem>
-      <MenuItem onSelect={() => void actions.perform("create_tag", name)}>新しいタグ…</MenuItem>
+      <MenuItem onSelect={() => void actions.perform("create_branch", fullRefOf(target), name)}>新しいブランチ…</MenuItem>
+      <MenuItem onSelect={() => void actions.perform("create_tag", fullRefOf(target), name)}>新しいタグ…</MenuItem>
       <Separator />
       <MenuItem danger onSelect={() => void actions.perform("delete_remote_branch", name)}>
         リモートのブランチを削除…
@@ -184,14 +188,15 @@ function RemoteItems({ name, refs, actions }: { name: string; refs: GitRefs | un
   );
 }
 
-function TagItems({ name, actions }: { name: string; actions: BranchActions }) {
+function TagItems({ target, actions }: { target: RefTarget; actions: BranchActions }) {
+  const { name } = target;
   return (
     <>
-      <MenuItem onSelect={() => void actions.perform("checkout_detached", name)}>チェックアウト（ブランチから外れる）…</MenuItem>
+      <MenuItem onSelect={() => void actions.perform("checkout_detached", fullRefOf(target), name)}>チェックアウト（ブランチから外れる）…</MenuItem>
       <Separator />
-      <MergeItems name={name} actions={actions} self={false} />
+      <MergeItems target={target} actions={actions} self={false} />
       <Separator />
-      <MenuItem onSelect={() => void actions.perform("create_branch", name)}>新しいブランチ…</MenuItem>
+      <MenuItem onSelect={() => void actions.perform("create_branch", fullRefOf(target), name)}>新しいブランチ…</MenuItem>
       <MenuItem onSelect={() => void actions.perform("push_tag", name)}>「origin」へプッシュ…</MenuItem>
       <MenuItem danger onSelect={() => void actions.perform("delete_tag", name)}>
         削除…

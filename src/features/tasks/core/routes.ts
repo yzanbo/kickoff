@@ -9,8 +9,9 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
 import type { TaskChats } from "./chats";
+import type { BranchRecorder } from "./branches/recorder";
 import type { TaskClosings } from "./closing/index";
-import { closingBodySchema, closingPlanQuery } from "./closing/schemas";
+import { alsoInQuery, closingBodySchema, closingPlanQuery } from "./closing/schemas";
 import type { TaskEdits } from "./edits";
 import { GITHUB_WAIT_READ_MS, type TaskGitHubStatesApi } from "./githubStates";
 import type { TaskImports } from "./imports";
@@ -72,6 +73,7 @@ export function taskRoutes(d: {
   imports: TaskImports;
   githubStates: TaskGitHubStatesApi;
   closings: TaskClosings;
+  branches: Pick<BranchRecorder, "recordWorktree">;
 }) {
   const { service: s, structure, edits, proposals, chats, start, imports, githubStates, closings } = d;
   return implement(taskContract, {
@@ -110,7 +112,8 @@ export function taskRoutes(d: {
         return s.detail(projectId, number);
       },
     },
-    "GET /api/projects/:projectId/tasks/:number/cleanup": { query: closingPlanQuery, run: ({ projectId, number, query }) => closings.planOf(projectId, number, query.deleting?.split(" ") ?? []) },
+    "GET /api/projects/:projectId/tasks/:number/cleanup": { query: closingPlanQuery, run: ({ projectId, number, query }) => closings.planOf(projectId, number, alsoInQuery(query)) },
+    "GET /api/projects/:projectId/tasks/:number/cleanup/remotes": { run: ({ projectId, number }) => closings.remotesOf(projectId, number) },
     "POST /api/projects/:projectId/tasks/:number/cleanup": {
       body: closingBodySchema,
       run: ({ projectId, number, body }) => closings.close(projectId, number, body),
@@ -254,6 +257,8 @@ export function taskRoutes(d: {
       body: implWorkplaceSchema,
       run: async ({ projectId, number, body }) => {
         await edits.setImplWorkplace(projectId, number, body);
+        // 選んだワークツリーにチャットがまだいなくても、残ったものとして片付けられるように
+        if (body.kind === "worktree" && body.worktree_path) void d.branches.recordWorktree(projectId, s.require(projectId, number).id, body.worktree_path);
         return s.detail(projectId, number);
       },
     },
