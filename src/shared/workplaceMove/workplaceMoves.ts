@@ -6,7 +6,7 @@ import type { ProviderId } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { folderName, workplaceLabel } from "@shared/chat/workplaceBoundaries";
 import { fileNames } from "@shared/foundation/fileNames";
-import { carryLines, carryUnstagedNote, carryUntakenNote, submodulesNote } from "./carryNotes";
+import { carryLines, carryStageOnlyNote, carryUnstagedNote, carryUntakenNote, submodulesNote } from "./carryNotes";
 
 type MoveData = ChatEventDataOf<"workplace_moved">;
 
@@ -71,6 +71,7 @@ function carriedState(carry: WorkplaceCarry): string {
   return [
     ...(conflicted ? ["その一部は、移した先の中身とぶつかりました（まだ直っていないものがあれば、別の知らせで伝えます）。"] : carry.unstaged ? [carryUnstagedNote(carry)] : []),
     ...(carry.untaken?.length ? [carryUntakenNote(carry.untaken, carry.backup)] : []),
+    ...(carry.stage_only?.length ? [carryStageOnlyNote(carry.stage_only, carry.backup)] : []),
   ].join("\n");
 }
 

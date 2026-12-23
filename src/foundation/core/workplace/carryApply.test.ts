@@ -107,6 +107,22 @@ test("入れ直してぶつからなければ、ステージが外れたこと�
   assert.equal(t.inWt("status", "--porcelain"), " M other.txt\n");
 });
 
+test("git add したあとに消した新しいファイルは、移した先でも消えたまま。移した先にもともとある同じ中身のファイルは消さない", async () => {
+  const mine = (w: Write, git: Git) => {
+    w("add.txt", "add\n");
+    git("add", "add.txt");
+    w("other.txt", "mine\n");
+  };
+  const removed = (dir: string) => fs.rmSync(path.join(dir, "add.txt"));
+  const t = await carriedTo(() => {}, (w, git) => (mine(w, git), removed(git("rev-parse", "--show-toplevel").trim())));
+  assert.deepEqual(await t.apply(), { kind: "clean" });
+  assert.equal(t.inWt("status", "--porcelain"), "AD add.txt\n M other.txt\n");
+  const there = await carriedTo((w) => w("add.txt", "add\n"), (w, git) => (mine(w, git), removed(git("rev-parse", "--show-toplevel").trim())));
+  await there.apply();
+  assert.equal(there.read("add.txt"), "add\n");
+  assert.equal(there.read("other.txt"), "mine\n");
+});
+
 test("移した先に別の中身がある新しいファイルは「入らなかった」として挙げ、ほかの変更とステージの状態は保つ。同じ中身ならぶつかりにしない", async () => {
   const mine = (w: Write, git: Git) => {
     w("text.txt", "1\n2\nmine\n");

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { addSubmodule, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
-import { applyCarry, carryChanges, carryMissing, carryRefusal } from "./carry";
+import { applyCarry, carryChanges, carryMissing, carryRefusal, dropRevived } from "./carry";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { dropStash, dropStashAt } from "./stashes";
 import { stashForCarry } from "./carryStash";
 
@@ -198,4 +199,48 @@ test("変更がステージの中だけにあれば（ファイルの中身は�
   assert.ok(carried);
   await applyCarry(app, carried);
   assert.equal(git("show", ":app/a.txt"), "staged\n");
+});
+
+test("ファイルをフォルダに、フォルダをリンクに置き換えた変更は、元のとおりに戻せないので、持っていく前に断る（全部ステージしたフォルダへの置き換えは持っていける）", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n", "docs/in/r.md": "r\n", "b.txt": "b\n" } });
+  const at = (name: string) => path.join(dir, name);
+  fs.writeFileSync(at("b.txt"), "b changed\n");
+  fs.rmSync(at("a.txt"));
+  fs.mkdirSync(at("a.txt"));
+  fs.writeFileSync(at("a.txt/in"), "in\n");
+  assert.match((await carryRefusal(dir)) ?? "", /置き換えた変更があり[^:]*: a\.txt。/);
+  git("add", "-A");
+  assert.equal(await carryRefusal(dir), null);
+  const carried = await stashForCarry(dir);
+  assert.ok(carried);
+  await applyCarry(dir, carried);
+  assert.equal(fs.readFileSync(at("a.txt/in"), "utf8"), "in\n");
+
+  // リンクの先に同じ名前のファイルがあっても、残っているのではない
+  const outside = tempDir();
+  fs.mkdirSync(path.join(outside, "in"));
+  fs.writeFileSync(path.join(outside, "in/r.md"), "ほか\n");
+  fs.rmSync(at("docs"), { recursive: true });
+  fs.symlinkSync(outside, at("docs"));
+  assert.match((await carryRefusal(dir)) ?? "", /置き換えた変更があり[^:]*: docs\/in\/r\.md。/);
+  git("add", "-A");
+  assert.match((await carryRefusal(dir)) ?? "", /置き換えた変更があり[^:]*: docs\/in\/r\.md。/);
+});
+
+test("git add したあとに消した新しいファイルは、元に戻しても消えたまま（ステージには残る）。ほかの中身が書かれていたら消さない", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  const added = path.join(dir, "add.txt");
+  fs.writeFileSync(added, "add\n");
+  git("add", "add.txt");
+  fs.rmSync(added);
+  fs.writeFileSync(path.join(dir, "a.txt"), "a changed\n");
+  const before = git("status", "--porcelain");
+  const carried = await stashForCarry(dir);
+  assert.ok(carried);
+  await applyCarry(dir, carried);
+  assert.equal(git("status", "--porcelain"), before);
+  assert.equal(git("show", ":add.txt"), "add\n");
+  fs.writeFileSync(added, "ほか\n");
+  await dropRevived(dir, carried);
+  assert.equal(fs.readFileSync(added, "utf8"), "ほか\n");
 });

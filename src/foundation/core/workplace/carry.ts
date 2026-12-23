@@ -10,10 +10,11 @@ import { git, nulList, type Git } from "./git";
 import { gitOperation } from "./operation";
 import { gitPrefix, readStashes, repoTop } from "./reads";
 
-/** 持っていく途中の変更（stash の項目の ID と、見分ける印） */
+/** 持っていく途中の変更（stash の項目の ID と、見分ける印）。deleted = git add したあとに消した新しいファイル（消したことは退避に入らない。リポジトリの一番上からのパス） */
 export interface CarriedChanges {
   sha: string;
   tag: string;
+  deleted: string[];
 }
 
 /**
@@ -33,6 +34,8 @@ export async function carryRefusal(dir: string): Promise<string | null> {
   if (intended.length > 0) return `中身をまだステージしていない新しいファイル（git add -N）があり、Git の退避が受け付けないので、コミットしていない変更を持っていけません: ${fileNames(intended)}。変更の画面でステージしてからやり直してください`;
   const recased = await caseRenames(top);
   if (recased.length > 0) return `大文字・小文字だけを変えた名前の変更があり、Git の退避が受け付けないので、コミットしていない変更を持っていけません: ${fileNames(recased)}。先にコミットするか、名前を戻してからやり直してください`;
+  const swapped = await swappedFiles(top);
+  if (swapped.length > 0) return `ファイルを同じ名前のフォルダに、またはフォルダをリンクに置き換えた変更があり、Git の退避では元のとおりに戻せないので、コミットしていない変更を持っていけません: ${fileNames(swapped)}。先にコミットするか、置き換えを戻してからやり直してください`;
   const kept = await keptFiles(top);
   if (kept.length > 0) return `Git の管理から外したのに、同じ名前のファイルが残っているもの（git rm --cached など）があり、Git の退避では元のとおりに戻せないので、コミットしていない変更を持っていけません: ${fileNames(kept)}。先にコミットするか、ステージを外してからやり直してください`;
   const replaced = nested.filter((folder) => files.some((file) => file.startsWith(`${folder}/`)));
@@ -52,6 +55,28 @@ async function caseRenames(top: Git): Promise<string[]> {
   const [deleted, added] = await Promise.all([diffNames(top, "--cached", "--diff-filter=D"), diffNames(top, "--cached", "--diff-filter=A")]);
   const before = new Map(deleted.map((name) => [name.toLowerCase(), name]));
   return added.flatMap((name) => (before.has(name.toLowerCase()) ? [`${before.get(name.toLowerCase())} → ${name}`] : []));
+}
+
+/**
+ * 消えたファイルのうち、同じ名前のフォルダになったもの（git add していないと、消したことが退避に入らず、戻すときにフォルダが消える）と、
+ * 上のフォルダがリンクになったもの（リンクの先を見ることになるので、git stash が失敗する。ステージしていても同じ）
+ */
+async function swappedFiles(top: Git): Promise<string[]> {
+  const root = await top.text(["rev-parse", "--show-toplevel"]);
+  const [unstaged, staged] = await Promise.all([diffNames(top, "--diff-filter=D"), diffNames(top, "--cached", "--diff-filter=D")]);
+  const folders = await Promise.all(unstaged.map((file) => fs.lstat(path.join(root, file)).then((stat) => stat.isDirectory(), () => false)));
+  const gone = [...new Set([...unstaged, ...staged])];
+  const links = new Map<string, Promise<boolean>>();
+  const underLink = async (file: string): Promise<boolean> => {
+    const parent = path.posix.dirname(file);
+    if (parent === ".") return false;
+    const found = links.get(parent) ?? fs.lstat(path.join(root, parent)).then((stat) => stat.isSymbolicLink(), () => false).then((link) => link || underLink(parent));
+    links.set(parent, found);
+    return found;
+  };
+  const linked = await Promise.all(gone.map(underLink));
+  const swapped = new Set([...unstaged.filter((_, i) => folders[i]), ...gone.filter((_, i) => linked[i])]);
+  return gone.filter((file) => swapped.has(file));
 }
 
 /** 索引から消したのに、作業ツリーに残っているファイル（git stash は「もとからあるファイル」と「新しいファイル」の両方に入れ、戻すときに「もうある」と失敗する） */
@@ -85,17 +110,46 @@ export async function unresolvedFiles(dir: string): Promise<string[]> {
 /** 持っていった変更を、元の場所 dir に戻す（ステージしたかどうかも保つ。退避に入れるのは carryStash.ts、新しいワークツリーへ入れるのは carryApply.ts） */
 export async function applyCarry(dir: string, carried: CarriedChanges): Promise<void> {
   await git(dir, { timeout: 120_000 }).run(["stash", "apply", "--index", carried.sha]);
+  await dropRevived(dir, carried);
+}
+
+/** git add したあとに消した新しいファイル（ステージにだけある） */
+export async function deletedAfterAdd(dir: string): Promise<string[]> {
+  const top = git((await repoTop(dir)) ?? dir);
+  const [added, gone] = await Promise.all([diffNames(top, "--cached", "--diff-filter=A", "HEAD"), diffNames(top, "--diff-filter=D")]);
+  const absent = new Set(gone);
+  return added.filter((file) => absent.has(file));
+}
+
+/** deleted のファイルは、退避を入れると作業ツリーに現れる。消してあった元のとおりにする（中身はステージに残る） */
+export async function dropRevived(dir: string, { deleted }: Pick<CarriedChanges, "deleted">): Promise<void> {
+  if (deleted.length === 0) return;
+  const root = (await repoTop(dir)) ?? dir;
+  const top = git(root);
+  // 移した先にもともとあるファイルと、ほかの誰かが書いた違う中身は消さない
+  const [added, rewritten] = await Promise.all([diffNames(top, "--cached", "--diff-filter=A", "HEAD"), diffNames(top)]);
+  const [fresh, other] = [new Set(added), new Set(rewritten)];
+  for (const file of deleted) if (fresh.has(file) && !other.has(file)) await fs.rm(path.join(root, file), { force: true });
+}
+
+/** ステージしたときの中身が、作業ツリーの中身とも元のコミットとも違うファイル（ステージなしで入れると、その中身はどこにも入らない） */
+export async function stageOnlyFiles(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<string[]> {
+  const top = git((await repoTop(dir)) ?? dir);
+  const [staged, differs] = await Promise.all([diffNames(top, `${sha}^1`, `${sha}^2`), diffNames(top, `${sha}^2`, sha)]);
+  const later = new Set(differs);
+  return staged.filter((file) => later.has(file));
 }
 
 /**
  * 持っていく変更のうち、dir にいまその中身で入っていないファイル（リポジトリの一番上からのパス。消したはずなのに残っているものも）。
  * tracked = もとからあるファイルと git add 済みの新しいファイル / untracked = まだ git add していない新しいファイル
  */
-export async function carryMissing(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<{ tracked: string[]; untracked: string[] }> {
+export async function carryMissing(dir: string, { sha, deleted }: Pick<CarriedChanges, "sha" | "deleted">): Promise<{ tracked: string[]; untracked: string[] }> {
   // git diff の名前はリポジトリの一番上から数えるので、そこで動かす
   const top = git((await repoTop(dir)) ?? dir);
   const [carried, differs] = await Promise.all([diffNames(top, `${sha}^1`, sha), diffNames(top, sha)]);
-  const now = new Set(differs);
+  // deleted は、退避にはあっても、入れたあとは作業ツリーにないのが元のとおり
+  const now = new Set(differs.filter((file) => !deleted.includes(file)));
   return { tracked: carried.filter((file) => now.has(file)), untracked: await untrackedMissing(top, sha) };
 }
 

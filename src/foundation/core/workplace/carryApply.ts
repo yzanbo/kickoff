@@ -1,9 +1,12 @@
 // 持っていく変更を、違う元から作ったワークツリーに入れる。ぶつかっても入れたままにし、どうなったかを見分ける。
 // git stash apply は、ぶつかったときもほかの失敗も終了コード 1 なので、入れたあとの作業ツリーを調べて決める
 import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { diffNames, unresolvedFiles, untrackedMissing, type CarriedChanges } from "./carry";
+import { pipeline } from "node:stream/promises";
+import { limiter } from "@/foundation/core/system/limiter";
+import { diffNames, dropRevived, unresolvedFiles, untrackedMissing, type CarriedChanges } from "./carry";
 import { git, type Git } from "./git";
 import { repoTop } from "./reads";
 
@@ -37,7 +40,13 @@ export function carryOutcomeOf({ unresolved, missing, blocked, lostStage }: Carr
 }
 
 /** 持っていく変更を dir のリポジトリに入れる。ぶつかったら入れたままにして様子を返し、ほかの失敗なら投げる */
-export async function applyCarryTo(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<CarryOutcome> {
+export async function applyCarryTo(dir: string, carried: Pick<CarriedChanges, "sha" | "deleted">): Promise<CarryOutcome> {
+  const outcome = await applied(dir, carried);
+  await dropRevived(dir, carried);
+  return outcome;
+}
+
+async function applied(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<CarryOutcome> {
   const top = git((await repoTop(dir)) ?? dir, { timeout: 120_000 });
   // 前の直し方を自動で当てる設定（rerere）は切る: 直っているのに失敗と返り、見分けられない
   const apply = (index: "--index" | "--no-index") => top.run(["-c", "rerere.enabled=false", "stash", "apply", index, sha]);
@@ -93,10 +102,14 @@ interface HashedFile {
   hash: string | null;
 }
 
+/** 中身を同時に読むファイルの数（変更したファイルは何万個にもなりうる） */
+const HASH_READS = 16;
+
 /** ファイル（リポジトリの一番上からのパス）の、いまの中身の印 */
 export async function hashFiles(dir: string, files: readonly string[]): Promise<HashedFile[]> {
   const top = (await repoTop(dir)) ?? dir;
-  return Promise.all(files.map(async (file) => ({ path: file, hash: await contentHash(path.join(top, file)) })));
+  const limited = limiter(HASH_READS);
+  return Promise.all(files.map((file) => limited(async () => ({ path: file, hash: await contentHash(path.join(top, file)) }))));
 }
 
 /** 中身の印（リンクは指す先の文字。ファイルでなければ "other"。なければ null） */
@@ -104,8 +117,11 @@ async function contentHash(file: string): Promise<string | null> {
   const stat = await fs.lstat(file).catch(() => null);
   if (!stat) return null;
   if (!stat.isFile() && !stat.isSymbolicLink()) return "other";
-  const content = stat.isSymbolicLink() ? await fs.readlink(file) : await fs.readFile(file);
-  return createHash("sha256").update(content).digest("hex");
+  const hash = createHash("sha256");
+  // 大きなファイルもあるので、丸ごとメモリに載せずに少しずつ読む
+  if (stat.isSymbolicLink()) hash.update(await fs.readlink(file));
+  else await pipeline(createReadStream(file), hash);
+  return hash.digest("hex");
 }
 
 /**

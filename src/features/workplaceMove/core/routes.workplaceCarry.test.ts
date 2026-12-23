@@ -5,6 +5,7 @@ import path from "node:path";
 import { onTestFinished, test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
+import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { chatOf, eventsOf } from "@/features/chat/core/testing";
 import { mainChat } from "@/features/workplaceMove/core/testing";
 
@@ -107,4 +108,54 @@ test("外せなかった新しいファイルがあるまま移せなかった�
   assert.equal(res.status, 400);
   assert.doesNotMatch(res.body.error, /戻せませんでした/);
   assert.deepEqual([fs.readFileSync(path.join(repo, "a.txt"), "utf8"), git("stash", "list")], ["mine\n", ""]);
+});
+
+test("ステージの状態を戻せないとき、ステージだけにあった中身が入らなかったファイルを挙げ、全部入ったとは伝えない", async () => {
+  const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "1\n2\n3\n", "b.txt": "b\n" });
+  git("switch", "-q", "-c", "theirs");
+  commitFile(repo, "a.txt", "1\ntheirs\n3\n", "theirs");
+  git("switch", "-q", "main");
+  write("a.txt", "1\nstaged\n3\n");
+  git("add", "a.txt");
+  write("a.txt", "1\n2\n3\n");
+  write("b.txt", "mine\n");
+  const res = await moveTo(ctx, chatId, "feat/stage", "refs/heads/theirs");
+  assert.equal(res.status, 200);
+  assert.deepEqual([res.body.carry.stage_only, res.body.carry.unstaged, res.body.carry.unresolved], [["a.txt"], true, []]);
+  assert.equal(git("show", `${res.body.carry.backup}^2:a.txt`), "1\nstaged\n3\n");
+  const moved = (await eventsOf(ctx, chatId)).findLast((e) => e.type === "workplace_moved");
+  assert.ok(moved?.type === "workplace_moved");
+  const note = workplaceMoveNote(moved.data);
+  assert.doesNotMatch(note, /全部入りました/);
+  assert.match(note, /その中身は入っていません: a\.txt。/);
+});
+
+test("移せなかったとき、待つ間にほかのチャットが書き換えたファイルがあっても、ほかの変更は（ステージの状態ごと）元の場所へ戻す", async () => {
+  const { ctx, chatId, repo, git, write } = await movable({ "a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n" });
+  write("a.txt", "mine\n");
+  write("b.txt", "mine\n");
+  git("add", "b.txt");
+  ctx.provider.onCopy = () => write("a.txt", "ほか\n");
+  ctx.provider.copyError = "壊れています";
+  const res = await moveTo(ctx, chatId, "feat/back");
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /戻らなかったファイル: a\.txt/);
+  assert.equal(fs.readFileSync(path.join(repo, "a.txt"), "utf8"), "ほか\n");
+  assert.equal(git("status", "--porcelain"), " M a.txt\nM  b.txt\n");
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+});
+
+test("移せなかったとき、待つ間にほかのチャットがステージした中身があれば、戻すために捨てない", async () => {
+  const { ctx, chatId, git, write } = await movable({ "a.txt": "a\n", "c.txt": "c\n" });
+  write("a.txt", "mine\n");
+  ctx.provider.onCopy = () => {
+    write("a.txt", "ほか\n");
+    write("c.txt", "ほか\n");
+    git("add", "c.txt");
+    write("c.txt", "c\n");
+  };
+  ctx.provider.copyError = "壊れています";
+  assert.equal((await moveTo(ctx, chatId, "feat/back")).status, 400);
+  assert.equal(git("show", ":c.txt"), "ほか\n");
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
 });
