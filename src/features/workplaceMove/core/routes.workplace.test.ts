@@ -329,3 +329,23 @@ test("移動を書き終えたあとの知らせが失敗しても、移した�
   assert.ok(fs.existsSync(res.body.chat.worktree_path as string));
   assert.equal((await boundaryOf(ctx, chatId))?.to.branch, "feat/kept");
 });
+
+test("ワークツリーを作る間に元の場所でマージが始まったら、変更を持っていかずに断り、作ったワークツリーを消す（マージの相手の中身を失わない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const git = gitIn(project.repo_path);
+  git("switch", "-q", "-c", "side");
+  commitFile(project.repo_path, "side.txt", "side\n", "side");
+  git("switch", "-q", "main");
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "mine\n");
+  // git worktree add が、作り終えるときに走らせる
+  const hook = path.join(project.repo_path, ".git/hooks/post-checkout");
+  fs.writeFileSync(hook, `#!/bin/sh\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\ncd '${project.repo_path}' && git merge -q --no-ff --no-commit side\nexit 0\n`, { mode: 0o755 });
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/late", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /移しませんでした（マージの途中なので/);
+  assert.equal(fs.readFileSync(path.join(project.repo_path, "a.txt"), "utf8"), "mine\n");
+  assert.equal(git("rev-parse", "MERGE_HEAD"), git("rev-parse", "side"));
+  assert.deepEqual([git("stash", "list"), git("branch", "--list", "feat/late")], ["", ""]);
+});

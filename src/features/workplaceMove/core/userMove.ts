@@ -114,6 +114,9 @@ export async function planUserWorkplaceMove(
         created = true;
         if (!body.carry) return {};
         try {
+          // ワークツリーを作る間に、マージが始まった・範囲の外でステージされたこともある
+          const late = await carryRefusal(fromDir);
+          if (late) throw new Invalid(late);
           const { submodules } = await carryChanges(fromDir);
           carried = await stashForCarry(fromDir, carryLabel(chat, branch));
           if (!carried) return {};
