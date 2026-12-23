@@ -27,12 +27,22 @@ const archived = makeChat(6, { archived_at: "2026-12-01T00:00:00Z" });
 const child = makeChat(2, { parent_chat_id: 1 });
 const foreign = makeChat(20, { project_id: 2 });
 
-/** 確かめてから扱うもの（1 件ずつと、まとめて） */
-const ASKED: [string, GroupDropPlan<Chat>][] = [
-  ["アーカイブ済みの 1 件", plan({ restore: [archived] })],
-  ["子チャットの 1 件", plan({ detach: [child] })],
-  ["アーカイブ済みを含む 2 件", plan({ restore: [archived], move: [makeChat(8)] })],
-  ["ほかのプロジェクトの 1 件", plan({ foreign: [foreign] })],
+/** 確かめてから扱うもの（1 件ずつと、まとめて）: 落とすもの・確かめの題・グループ 4 へ落としたときにコアに頼む変更 */
+const ASKED: [string, GroupDropPlan<Chat>, string, string[]][] = [
+  ["アーカイブ済みの 1 件", plan({ restore: [archived] }), "チャット「チャット6」をアーカイブから戻しますか？", ['PATCH /api/chats/6 {"archived":false}', 'PATCH /api/chats/6 {"group_id":4}']],
+  ["子チャットの 1 件", plan({ detach: [child] }), "「チャット2」を親チャットから外しますか？", ['POST /api/chats/2/detach {"parent_chat_id":null,"group_id":4}']],
+  [
+    "アーカイブ済みを含む 2 件",
+    plan({ restore: [archived], move: [makeChat(8)] }),
+    "2 件のチャットを「G4」へ移しますか？",
+    ['PATCH /api/chats/6 {"archived":false}', 'PATCH /api/chats/6 {"group_id":4}', 'PATCH /api/chats/8 {"group_id":4}'],
+  ],
+  [
+    "ほかのプロジェクトの 1 件",
+    plan({ foreign: [foreign] }),
+    "チャット「チャット20」を「プロジェクト1」へ移しますか？",
+    ['POST /api/chats/20/move {"project_id":1}', 'PATCH /api/chats/20 {"group_id":4}'],
+  ],
 ];
 
 /** 起きたことを順に残す（before と、コアに頼んだ変更）。通信だけを差し替え、一覧の読み込みには空で答える。refuse は断るもの（true なら全部・正規表現なら、残す 1 行に合うものだけ） */
@@ -66,12 +76,11 @@ function record({ answer = true, before = true, refuse = false }: { answer?: boo
   };
 }
 
-for (const [name, dropped] of ASKED) {
+for (const [name, dropped, title, changes] of ASKED) {
   test(`dropChatsToGroup: ${name}は、確かめでやめたら、before も呼ばずに何も変えない`, async () => {
     const { log, titles, target } = record({ answer: false });
     assert.equal(await dropChatsToGroup(dropped, target), false);
-    assert.equal(titles().length, 1);
-    assert.deepEqual(log, []);
+    assert.deepEqual([titles(), log], [[title], []]);
   });
 
   test(`dropChatsToGroup: ${name}は、確かめのあとの before が false なら、何も変えない`, async () => {
@@ -83,8 +92,7 @@ for (const [name, dropped] of ASKED) {
   test(`dropChatsToGroup: ${name}は、確かめて before を呼んだあとで変える`, async () => {
     const { log, target } = record();
     assert.equal(await dropChatsToGroup(dropped, target), true);
-    assert.equal(log[0], "before（確かめ 1 回のあと）");
-    assert.ok(log.length > 1);
+    assert.deepEqual(log, ["before（確かめ 1 回のあと）", ...changes]);
   });
 }
 
@@ -137,14 +145,18 @@ test("dropChatsToGroup: 失敗は、1 件のグループの移動なら投げ、
   assert.deepEqual(part.titles(), ["1 件は移動できませんでした"]);
 });
 
-test("dropChatsToGroup: ほかのプロジェクトのチャットは、そのプロジェクトへ移してグループに入れる（グループなしなら、移すだけ）", async () => {
-  const grouped = record();
-  assert.equal(await dropChatsToGroup(plan({ foreign: [foreign] }), grouped.target), true);
-  assert.deepEqual(grouped.titles(), ["チャット「チャット20」を「プロジェクト1」へ移しますか？"]);
-  assert.deepEqual(grouped.log.slice(1), ['POST /api/chats/20/move {"project_id":1}', 'PATCH /api/chats/20 {"group_id":4}']);
-  const free = record();
-  assert.equal(await dropChatsToGroup(plan({ foreign: [foreign] }), { ...free.target, groupId: null }), true);
-  assert.deepEqual(free.log.slice(1), ['POST /api/chats/20/move {"project_id":1}']);
+test("dropChatsToGroup: グループなしへ落としたら、戻す・外す・移すだけで、グループには入れない（ほかのグループにあったものは外す）", async () => {
+  const mine = makeChat(7, { archived_at: "2026-12-01T00:00:00Z", group_id: 5 });
+  for (const [dropped, changes] of [
+    [plan({ restore: [archived] }), ['PATCH /api/chats/6 {"archived":false}']],
+    [plan({ restore: [mine] }), ['PATCH /api/chats/7 {"archived":false}', 'PATCH /api/chats/7 {"group_id":null}']],
+    [plan({ detach: [child] }), ['POST /api/chats/2/detach {"parent_chat_id":null,"group_id":null}']],
+    [plan({ foreign: [foreign] }), ['POST /api/chats/20/move {"project_id":1}']],
+  ] as const) {
+    const { log, target } = record();
+    assert.equal(await dropChatsToGroup(dropped, { ...target, groupId: null }), true);
+    assert.deepEqual(log.slice(1), changes);
+  }
 });
 
 test("dropChatsToGroup: 戻した・移したあとに、グループへ入れるのだけ断られたら、グループのことだけを知らせる（先の操作は済んでいるので true）", async () => {

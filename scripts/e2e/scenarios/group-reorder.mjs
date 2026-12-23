@@ -94,7 +94,11 @@ export default {
   },
   async cleanup(ctx) {
     const { projects, groups } = ctx.fixture;
-    if (ctx.state.added) await ctx.api("DELETE", `/api/groups/${ctx.state.added}`);
-    await ctx.api("PUT", `/api/projects/${projects.alpha}/groups/order`, { ids: [groups.research, groups.fixes] });
+    try {
+      if (ctx.state.added) await ctx.api("DELETE", `/api/groups/${ctx.state.added}`);
+    } finally {
+      // 足したグループを消せなくても、並びは戻す（残すと、あとに流す筋書きまで落ちる）
+      await ctx.api("PUT", `/api/projects/${projects.alpha}/groups/order`, { ids: [groups.research, groups.fixes] });
+    }
   },
 };

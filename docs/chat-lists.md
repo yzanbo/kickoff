@@ -67,4 +67,4 @@
 
 - 並べ替え・行: `sidebar-drag`・`sidebar-row-order`・`sidebar-child-row-drop`・`board-card-order`・`group-reorder`・`project-reorder-pins`
 - 落とし先と印: `sidebar-drop-marks`・`sidebar-drop-one-of-two`・`board-drop-one-of-two`・`sidebar-to-board-drop`・`drop-marks-move`
-- 選択の欄・見え方・新しいチャット・ペイン・失敗のお知らせ: `selection-bar`・`board-view`・`new-chat-place`・`pane-split`・`group-failure-notice`
+- 選択の欄・見え方・新しいチャット・ペイン・失敗のお知らせ: `selection-bar`・`sidebar-view-settings`・`board-view`・`new-chat-place`・`pane-split`・`group-failure-notice`
