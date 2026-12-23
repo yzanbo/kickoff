@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
 import { setup, until } from "@/app/core/testing/testServer";
 import { emitSegment, getRecording, ofNote, readNote, startRecording, stopWith } from "@/features/meetingRecording/testing/recordingSteps";
@@ -142,6 +142,13 @@ test("起こし直す: 起こせなかった区切りの数を返し、まとめ
   await until(async () => (await readNote(s, at.recording.note_path)).includes("起こせませんでした"));
   await stopWith(s, { ...at, recordingId: at.recording.id }, "user");
   assert.equal((await getRecording(s, at.recording.id)).untranscribed, 1);
+  // 始めの用意（一時フォルダ）で失敗しても、元の状態に戻り、もう一度頼める
+  vi.stubEnv("TMPDIR", path.join(at.dir, "ない"));
+  assert.equal((await s.api("POST /api/meeting-recordings/:recordingId/retranscribe", { params: { recordingId: at.recording.id } })).status, 202);
+  await until(() => s.meetingRecordingFake.busy.at(-1) === false);
+  vi.unstubAllEnvs();
+  assert.equal((await getRecording(s, at.recording.id)).state, "done");
+  assert.equal(s.meetingRecordingFake.extracted.length, 0);
   const res = await s.api("POST /api/meeting-recordings/:recordingId/retranscribe", { params: { recordingId: at.recording.id } });
   assert.equal(res.status, 202);
   await until(async () => (await getRecording(s, at.recording.id)).untranscribed === 0 && (await getRecording(s, at.recording.id)).state === "done");

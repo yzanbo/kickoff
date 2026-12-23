@@ -84,10 +84,13 @@ export function createAfterStop(d: AfterStopDeps) {
       duration = merged.duration_ms;
     }
     await d.notes.areaFiles.place(place.project, place.area, target, path.join(source, audio));
+    // 長さは、置いたらすぐ残す（区切りを消している間に終わると、音声はあるのに長さが分からず、続きも録れず分け直しもできなくなる）。
+    // 起こし直し（長さの分かる processing）と取り違えないよう、状態も一緒に進める
+    const placed = d.store.update(row.id, { state: "diarizing", audio_files: [{ ...file, duration_ms: duration }, ...row.audio_files.slice(1)] }) ?? row;
     // 区切り（2 時間で左右 1.4GB）は、音声をノートの隣に置き、文字にし終えてから消す（ログだけは原因を追えるよう残す）
     await keepRecorderLog(d.folder, row.recorder_id);
     await fs.rm(source, { recursive: true, force: true });
-    return d.store.update(row.id, { audio_files: [{ ...file, duration_ms: duration }, ...row.audio_files.slice(1)] }) ?? row;
+    return placed;
   }
 
   /**
@@ -98,8 +101,9 @@ export function createAfterStop(d: AfterStopDeps) {
     const before = row.state;
     d.busy(row.id, true);
     changed(d.store.update(row.id, { state: "processing" }));
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "kickoff-meeting-retry-"));
+    let dir: string | null = null;
     try {
+      dir = await fs.mkdtemp(path.join(os.tmpdir(), "kickoff-meeting-retry-"));
       const offset = row.audio_files[0]?.offset_ms ?? 0;
       for (const p of untranscribedOf(metasOf(row.id))) {
         const file = `seg-${p.segment}.caf`;
@@ -119,7 +123,8 @@ export function createAfterStop(d: AfterStopDeps) {
         d.store.update(row.id, { speakers: plan.speakers });
       }
     } finally {
-      await fs.rm(dir, { recursive: true, force: true });
+      // 片付けに失敗しても、状態は必ず元に戻す（戻らないと、ノートを書き換えられないまま残る）
+      if (dir) await fs.rm(dir, { recursive: true, force: true }).catch((e: unknown) => d.log.warn("起こし直しの一時フォルダを消せませんでした", e));
       changed(d.store.update(row.id, { state: before }));
       d.busy(row.id, false);
     }
