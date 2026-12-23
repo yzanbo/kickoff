@@ -24,5 +24,8 @@ export const headRemoteOf = (branch: string, tracking: Tracking | null, remotes:
 /** 「origin/main」の形の名前のリモート（リモートの名前にも「/」が入ることがあるので、一覧の長いものから当てる）。どれにも当たらなければ null */
 export const remoteOfRef = (name: string, remotes: readonly string[]): string | null => remotes.filter((r) => name.startsWith(`${r}/`)).sort((a, b) => b.length - a.length)[0] ?? null;
 
+/** 画面で見せるリモートの名前（リモートを消したあとに残った記録は一覧に当たらないので、「/」の前。「/」がなければそのまま） */
+export const shownRemoteOf = (name: string, remotes: readonly string[]): string => remoteOfRef(name, remotes) ?? name.split("/")[0];
+
 /** 「origin/main」の形の名前 */
 export const trackingName = (tracking: Pick<Tracking, "remote" | "branch">): string => `${tracking.remote}/${tracking.branch}`;

@@ -127,6 +127,23 @@ test("強制プッシュ: 追いかけ先と同じ形の名前の手元のブラ
   assert.equal((await act({ action: "force_push", branch: "main", expect: head() })).status, 400);
 });
 
+test("強制プッシュ: 取ってきたブランチを、リモートの名前と違う所に記録する設定でも、消えるコミットを数えて、追いかけ先へ送る", async () => {
+  const { act, preview, dir, git, head } = rewriteSetup();
+  const remote = withRemote(dir);
+  commitFile(dir, "b.txt", "bee\n", "b を足す");
+  git("push", "-q");
+  git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/zz/*");
+  git("update-ref", "-d", "refs/remotes/origin/main");
+  git("fetch", "-q");
+  const pushed = head();
+  git("reset", "-q", "--hard", "HEAD~1");
+  commitFile(dir, "c.txt", "sea\n", "c を足す");
+  const seen = await preview("main");
+  assert.deepEqual([seen.upstream, seen.upstream_hash, seen.lost], ["origin/main", pushed, 1]);
+  assert.equal((await act({ action: "force_push", branch: "main", expect: seen.upstream_hash })).status, 200);
+  assert.equal(gitIn(remote)("rev-parse", "main").trim(), head());
+});
+
 test("強制プッシュ: 確かめたあとにほかの人がプッシュしていたら上書きせずに断る", async () => {
   const { act, preview, dir, head } = rewriteSetup();
   const remote = withRemote(dir);

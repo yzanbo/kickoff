@@ -61,7 +61,7 @@
 ## プッシュ
 
 - 追いかけ先の名前が手元と違うプッシュ・PR は、送り先の指定（`PushDestination`）がなければコアが断る（`PUSH_TARGET_REQUIRED`）。黙って `develop` などへ送らない。決まりは `src/shared/git/pushTarget.ts`、送るのは `src/features/git/core/push.ts` だけ。
-- 追いかけ先は土台の `trackingOf` で読む（`git status` の見出しは、リモートから消えたものも、手元のブランチの追跡も見分けられない）。その 2 つは追いかけ先なしと同じに扱い、聞かずに同じ名前のブランチへ送る。
+- 追いかけ先は土台の `trackingOf` で読む（`git status` の見出しは、リモートから消えたものも、手元のブランチの追跡も見分けられない）。その 2 つは追いかけ先なしと同じに扱い、同じ名前のブランチへ送る。「履歴」も同じで（`trackedRefOf`）、短い名前では git に渡さない。
 - 同じ名前のブランチを公開するリモートは `publishRemoteOf`（`origin`、なければ 1 つだけのリモート。2 つ以上で `origin` がなければ断る）。GitHub 側の相手（`remoteTargetOf`）も同じ関数で決める。
 - 送る側も受ける側も `refs/heads/…` の完全な名前で書く。短い名前だと、利用者の設定（`push.default`・`remote.<名前>.push`）で行き先が変わり、同じ名前のタグがあると送れない。
 - プッシュできるのは、公開するリモートか追いかけ先のどちらかがあるとき（`pushBlockedBy`）。PR は、同じ名前のブランチを置くリモート（`headRemoteOf`）があるときに、そのプッシュ用の URL のリポジトリから作る（`readPrHeads`）。決められなければ推し量らない（ほかの人の PR と取り違える）。

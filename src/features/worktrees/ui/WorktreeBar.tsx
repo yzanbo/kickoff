@@ -1,6 +1,5 @@
 import "./WorktreeBar.css";
 import { ExternalLink, Globe, GitPullRequest, GitPullRequestArrow, Sparkles, Trash2, TriangleAlert, WandSparkles } from "lucide-react";
-import type { PullRequestInfo } from "@shared/git/types";
 import { PR_STATE_LABELS, prStateOf } from "@shared/git/prState";
 import { worktreesApi } from "@/features/worktrees/ui/api/worktrees";
 import { pullRequestSource } from "./pullRequests";
@@ -20,7 +19,7 @@ import type { WorkplaceBarProps } from "@/foundation/ui/workplace/workplaceDecor
 import { useWorktreeEnv } from "./envStore";
 import { appAddress, removalChecks } from "./worktreeEnvText";
 import { openPrNotice, useWorktreePrLookup } from "./prNoticeStore";
-import { prAvailabilityOf } from "./worktreeBarModel";
+import { prAvailabilityOf, prOfBranch, type PrAnswer } from "./worktreeBarModel";
 import { open } from "@/foundation/ui/navigation/open";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { addChat } from "@/features/chat/ui";
@@ -43,15 +42,16 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
   const label = status?.branch ?? baseName(worktree);
 
   // PR の状態は GitHub に聞くので、開いたとき・ウィンドウに戻ったとき・押したときだけ取り直す（null は PR がまだない）
-  const pr = useQuery<PullRequestInfo | null>(
-    ["WorktreeBar.pr", projectId, worktree],
+  const branch = status?.branch ?? null;
+  const pr = useQuery<PrAnswer>(
+    ["WorktreeBar.pr", projectId, worktree, branch],
     () =>
-      pullRequestSource().get(target).catch((e: unknown) => {
+      pullRequestSource().get(target).then((found) => ({ branch, pr: found })).catch((e: unknown) => {
         // 途中で失敗しても、ワークツリーは消えていることがあるので、一覧を取り直す
         worktreesStore.invalidate(projectId);
         throw e;
       }),
-    { keepPrevious: true },
+    { keepPrevious: true, enabled: status !== undefined },
   );
   useWindowEvent("focus", pr.reload);
   // PR を作る・［AI で整える］の実行中と失敗（PR の状態を取り直している間も押せなくする。届いた状態で作った PR を上書きしないため）。
@@ -63,7 +63,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
     action.run("create", async () => {
       const made = await pullRequestSource().create(target);
       if (!made) return;
-      pr.setData(made);
+      pr.setData({ branch, pr: made });
       void git.refresh();
     });
 
@@ -113,7 +113,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
   };
 
   if (!status) return null;
-  const value = pr.data;
+  const value = prOfBranch(pr.data, branch);
   const { readable, blocked } = prAvailabilityOf(status);
   return (
     <div className="worktree-bar">

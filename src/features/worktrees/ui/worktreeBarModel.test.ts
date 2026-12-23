@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { NO_PUBLISH_REMOTE } from "@shared/git/pushTarget";
-import { prAvailabilityOf } from "./worktreeBarModel";
+import { prAvailabilityOf, prOfBranch } from "./worktreeBarModel";
 
 const status = { branch: "feat", upstream: "origin/feat", publish_remote: "origin", head_remote: "origin" };
 
@@ -27,4 +27,13 @@ test("追いかけ先がリモートから消え、ほかにプッシュ先を�
     readable: true,
     blocked: { text: "プッシュ先のリモートがないので、PR は作れません", title: NO_PUBLISH_REMOTE },
   });
+});
+
+test("ブランチを切り替えたら、新しい答えが届くまで前のブランチの PR を出さない（まだないとも言わない）", () => {
+  const pr = { number: 5, title: "feat", url: "u", state: "MERGED" as const, is_draft: false };
+  assert.equal(prOfBranch({ branch: "feat", pr }, "feat"), pr);
+  assert.equal(prOfBranch({ branch: "feat", pr: null }, "feat"), null);
+  assert.equal(prOfBranch({ branch: "feat", pr }, "next"), undefined);
+  assert.equal(prOfBranch({ branch: "feat", pr }, null), undefined);
+  assert.equal(prOfBranch(undefined, "feat"), undefined);
 });

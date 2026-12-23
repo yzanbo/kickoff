@@ -1,7 +1,7 @@
 // 作業場所の共通の読み取り（参照・ブランチ・remote・退避・変更の数・追跡と無視）。手元だけの git で読む（remote には触らない）
 import os from "node:os";
 import { parseRemoteUrl } from "@shared/foundation/codeHost";
-import { remoteOfRef, type Tracking } from "@shared/foundation/tracking";
+import type { Tracking } from "@shared/foundation/tracking";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "./git";
 
@@ -63,16 +63,8 @@ export function isAncestor(repo: string, ancestor: string, of: string): Promise<
   return git(repo).ok(["merge-base", "--is-ancestor", ancestor, of]);
 }
 
-/** ブランチの追いかけている先（remote とその中のブランチ名。remote の名前に「/」があっても、remote の一覧の長いものから当てて割る）。なければ null */
-export async function upstreamOf(repo: string, branch: string): Promise<{ remote: string; branch: string } | null> {
-  const upstream = (await git(repo).maybe(["rev-parse", "--abbrev-ref", `${branch}@{upstream}`])).trim();
-  if (!upstream) return null;
-  const remote = remoteOfRef(upstream, await listRemotes(repo).catch((): string[] => []));
-  return remote ? { remote, branch: upstream.slice(remote.length + 1) } : null;
-}
-
 /**
- * 手元のブランチの先のコミットと追いかけ先（ブランチがなければ null。Git が失敗したら投げる）。追いかけ先は upstreamOf（@{upstream}）と違い、
+ * 手元のブランチの先のコミットと追いかけ先（ブランチがなければ null。Git が失敗したら投げる）。追いかけ先は @{upstream} と違い、
  * リモートから消えて手元の記録がなくなったあとの設定も gone: true で返す。手元のブランチを追いかけている（リモートが「.」）ときは、リモートに相手がいないので null
  */
 export async function branchHeadOf(repo: string, branch: string): Promise<{ tip: string; tracking: Tracking | null } | null> {

@@ -6,17 +6,17 @@ import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { assertBranchName, changedCount, currentBranch, gitCommonDir, gitPrefix, hasRef, headSha, isAncestor, isGitWorkTree, isIgnored, isTracked, readRemotes, readStashes, repoTop, trackingOf, upstreamOf } from "./reads";
+import { assertBranchName, changedCount, currentBranch, gitCommonDir, gitPrefix, hasRef, headSha, isAncestor, isGitWorkTree, isIgnored, isTracked, readRemotes, readStashes, repoTop, trackingOf } from "./reads";
 
-test("upstreamOf: 名前に「/」を含む remote でも、remote の一覧で割る（追いかけていなければ null）", async () => {
+test("trackingOf・readRemotes: 名前に「/」を含む remote と、その中のブランチに分ける（追いかけていなければ null）", async () => {
   const origin = gitRepo({ files: { "a.txt": "a\n" } });
   const { dir, git } = gitRepo({ dir: tempDir() });
   git("remote", "add", "team/origin", origin.dir);
   git("fetch", "-q", "team/origin");
   git("switch", "-q", "-c", "feat/x", "--track", "team/origin/main");
-  assert.deepEqual(await upstreamOf(dir, "feat/x"), { remote: "team/origin", branch: "main" });
+  assert.deepEqual(await trackingOf(dir, "feat/x"), { remote: "team/origin", branch: "main", gone: false });
   git("switch", "-q", "-c", "local");
-  assert.equal(await upstreamOf(dir, "local"), null);
+  assert.equal(await trackingOf(dir, "local"), null);
   assert.deepEqual(await readRemotes(dir), [{ name: "team/origin", url: origin.dir, host: null }]);
   // URL からホストを読む（部分クローンの絞り方の付いた行も）
   git("remote", "add", "gh", "git@GitHub.com:me/app.git");
@@ -45,7 +45,6 @@ test("trackingOf: リモートから消えたあとの設定は gone で返し�
   origin.git("branch", "-D", "feat");
   git("fetch", "-q", "--prune", "team/origin");
   assert.deepEqual(await trackingOf(dir, "feat"), { remote: "team/origin", branch: "feat", gone: true });
-  assert.equal(await upstreamOf(dir, "feat"), null);
   await assert.rejects(trackingOf(tempDir(), "feat"));
 });
 

@@ -5,7 +5,7 @@ import { diffPathArgs, readBlob, toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { isGitHubHost } from "@shared/foundation/codeHost";
-import { remoteOfRef } from "@shared/foundation/tracking";
+import { shownRemoteOf } from "@shared/foundation/tracking";
 import { gitPrefix, hasRef, listRemotes, readRemotes, readStashes } from "@/foundation/core/workplace/reads";
 import { kindOf, parseAheadBehind } from "@/foundation/core/workplace/status";
 import { Invalid } from "@/foundation/core/errors";
@@ -200,7 +200,7 @@ export async function gitRefs(repo: string): Promise<GitRefs> {
   const [out, github, names] = await Promise.all([
     git(repo).run([
       "for-each-ref",
-      "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream:short)%00%(upstream:track)%00%(HEAD)%00%(worktreepath)",
+      "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream)%00%(upstream:track)%00%(HEAD)%00%(worktreepath)",
       "refs/heads",
       "refs/remotes",
       "refs/tags",
@@ -214,19 +214,20 @@ export async function gitRefs(repo: string): Promise<GitRefs> {
     // 注釈つきのタグは、指しているコミットを使う
     const hash = peeled || object;
     if (ref.startsWith("refs/heads/")) {
+      // 短くした名前（upstream:short）は使わない: 手元に「origin/main」という名前のブランチがあると「remotes/origin/main」になり、手元のブランチの追跡とも見分けられない
+      const tracked = upstream.startsWith("refs/remotes/") && track !== "[gone]";
       refs.branches.push({
         name: ref.slice(11),
         hash,
         current: head === "*",
-        upstream: upstream || null,
-        ...parseAheadBehind(track),
+        upstream: tracked ? upstream.slice(13) : null,
+        ...parseAheadBehind(tracked ? track : ""),
         worktree: worktree || null,
       });
     } else if (ref.startsWith("refs/remotes/")) {
       const name = ref.slice(13);
       if (name.endsWith("/HEAD")) continue;
-      // リモートを消したあとに残った記録は一覧に当たらないので、「/」の前をリモートとみなす
-      const remote = remoteOfRef(name, names) ?? name.slice(0, name.indexOf("/"));
+      const remote = shownRemoteOf(name, names);
       let group = refs.remotes.find((r) => r.name === remote);
       if (!group) refs.remotes.push((group = { name: remote, github: github.has(remote), branches: [] }));
       group.branches.push({ name, hash });

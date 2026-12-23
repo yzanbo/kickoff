@@ -1,4 +1,4 @@
-import { remoteOfRef } from "@shared/foundation/tracking";
+import { shownRemoteOf } from "@shared/foundation/tracking";
 import type { GitRefs } from "@shared/git/types";
 import { refTargetOf, type RefTarget } from "./refTarget";
 
@@ -22,8 +22,8 @@ export interface RefBadge {
   remotes: BadgeRemote[];
 }
 
-/** リモートのブランチ "origin/main" の remote の名前（一覧になければ「/」の前） */
-export const remoteNameIn = (name: string, known: GitRefs | undefined): string => remoteOfRef(name, known?.remotes.map((r) => r.name) ?? []) ?? name.slice(0, name.indexOf("/"));
+/** リモートのブランチ "origin/main" の remote の名前 */
+export const remoteNameIn = (name: string, known: GitRefs | undefined): string => shownRemoteOf(name, known?.remotes.map((r) => r.name) ?? []);
 
 function remoteOf(branch: string, known: GitRefs | undefined): BadgeRemote {
   const name = remoteNameIn(branch, known);
