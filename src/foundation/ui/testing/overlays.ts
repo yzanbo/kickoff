@@ -6,7 +6,8 @@ type OpenOverlay = "dialog[open]" | "[role=menu]";
 
 /** テストの間だけ、書いたものだけが開いている画面にする（何も書かなければ、どれも開いていない。vi.stubGlobal なので、テストが終われば戻る） */
 export function stubOverlays(...open: OpenOverlay[]): void {
-  vi.stubGlobal("document", { querySelector: (selector: string) => open.find((o) => selector.split(", ").includes(o)) ?? null });
+  const querySelectorAll = (selector: string) => open.filter((o) => selector.split(", ").includes(o));
+  vi.stubGlobal("document", { querySelectorAll, querySelector: (selector: string) => querySelectorAll(selector)[0] ?? null });
 }
 
 /** 押した所の要素（inside: ポップオーバーの中か） */
