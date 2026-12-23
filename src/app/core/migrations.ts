@@ -20,12 +20,12 @@ import { DEVICES_SCHEMA_V1, DEVICES_SCHEMA_V13 } from "@/features/devices/core/s
 import { GITHUB_SCHEMA_V1 } from "@/features/github/core/schema";
 import { MEETING_RECORDING_SCHEMA_V17, MEETING_RECORDING_SCHEMA_V18, MEETING_RECORDING_SCHEMA_V43 } from "@/features/meetingRecording/core/schema";
 import { GROUPS_SCHEMA_V1 } from "@/features/groups/core/schema";
-import { PROJECTS_SCHEMA_V1, PROJECTS_SCHEMA_V19, PROJECTS_SCHEMA_V2, PROJECTS_SCHEMA_V4, PROJECTS_SCHEMA_V49 } from "@/features/projects/core/schema";
-import { PROJECT_GROUPS_SCHEMA_V47 } from "@/features/projects/core/groups/schema";
+import { PROJECTS_SCHEMA_V1, PROJECTS_SCHEMA_V19, PROJECTS_SCHEMA_V2, PROJECTS_SCHEMA_V4, PROJECTS_SCHEMA_V50 } from "@/features/projects/core/schema";
+import { PROJECT_GROUPS_SCHEMA_V48 } from "@/features/projects/core/groups/schema";
 import { PROJECT_TRUST_SCHEMA_V11 } from "@/features/projectTrust/core/schema";
 import { PROVIDER_SWITCH_SCHEMA_V1 } from "@/features/providerSwitch/core/schema";
 import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/remoteImages/core/schema";
-import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V48, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
+import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V49, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
 import { TASKS_SCHEMA_V10, TASKS_SCHEMA_V14, TASKS_SCHEMA_V15, TASKS_SCHEMA_V16, TASKS_SCHEMA_V21, TASKS_SCHEMA_V22, TASKS_SCHEMA_V23, TASKS_SCHEMA_V24, TASKS_SCHEMA_V25, TASKS_SCHEMA_V27, TASKS_SCHEMA_V28, TASKS_SCHEMA_V29, TASKS_SCHEMA_V30, TASKS_SCHEMA_V32, TASKS_SCHEMA_V34, TASKS_SCHEMA_V35, TASKS_SCHEMA_V36, TASKS_SCHEMA_V46, TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
 import { TASKS_SCHEMA_V26 } from "@/features/tasks/core/reviewSidesSchema";
 import { TRASH_SCHEMA_V1, TRASH_SCHEMA_V39 } from "@/features/trash/core/schema";
@@ -147,7 +147,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 44, sql: "" },
   { version: 45, sql: WORKTREES_SCHEMA_V45 },
   { version: 46, sql: TASKS_SCHEMA_V46 },
-  { version: 47, sql: PROJECT_GROUPS_SCHEMA_V47 },
-  { version: 48, sql: SNIPPETS_SCHEMA_V48 },
-  { version: 49, sql: PROJECTS_SCHEMA_V49 },
+  // タスクの状態に「設計中」「設計確認」と、頼み方に「設計を頼む」を足した。これらを知らない前の Kickoff に開かせないように、版だけを上げる
+  { version: 47, sql: "" },
+  { version: 48, sql: PROJECT_GROUPS_SCHEMA_V48 },
+  { version: 49, sql: SNIPPETS_SCHEMA_V49 },
+  { version: 50, sql: PROJECTS_SCHEMA_V50 },
 ];

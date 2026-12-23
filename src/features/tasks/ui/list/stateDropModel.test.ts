@@ -22,6 +22,8 @@ test("stateDropOf: 仕様作成からは、AI の番（青）のほかへ落と�
     spec_review_checking: "ok:move",
     spec_review_fixing: "blocked",
     spec_review_fixed: "ok:move",
+    design_writing: "blocked",
+    design_checking: "ok:move",
     impl_waiting: "ok:move",
     impl_step_writing: "blocked",
     implementing: "blocked",
@@ -48,7 +50,7 @@ test("stateDropOf: ステップがなくても仕様作成から実装待ちへ�
 
 test("stateDropOf: AI の番（青）の見出しは、どこから運んでも薄くするだけ（理由の文は出さない）。完了・取消からも人の番へは戻せる", () => {
   const blocked = (state: TaskState) => Object.entries(drops(state)).flatMap(([to, v]) => (v === "blocked" ? [to] : []));
-  const ai = ["spec_reviewing", "spec_review_fixing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing"];
+  const ai = ["spec_reviewing", "spec_review_fixing", "design_writing", "impl_step_writing", "implementing", "impl_reviewing", "impl_review_fix_step_writing", "impl_review_fixing"];
   assert.deepEqual(blocked("implementing"), ai.filter((s) => s !== "implementing"));
   assert.deepEqual(blocked("done"), ai);
   assert.deepEqual(blocked("cancelled"), ai);
@@ -92,6 +94,7 @@ test("phaseGroupsFor: 運んでいる間だけ、全部の大グループと中�
     shown.map((p) => [p.phase, p.states.map((g) => g.state)]),
     [
       ["spec", ["spec_writing", "spec_reviewing", "spec_review_checking", "spec_review_fixing", "spec_review_fixed"]],
+      ["design", ["design_writing", "design_checking"]],
       ["impl", ["impl_waiting", "impl_step_writing", "implementing"]],
       ["review", ["impl_review_waiting", "impl_reviewing", "impl_review_checking", "impl_review_fix_step_writing", "impl_review_fixing", "impl_review_fixed"]],
       ["done_checking", ["done_checking"]],

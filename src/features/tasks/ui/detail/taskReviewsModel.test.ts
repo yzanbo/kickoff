@@ -178,8 +178,8 @@ test("fixProgressLabelOf: 修正の状態では直す指摘の進みを出す（
   assert.equal(fixProgressLabelOf({ state: "impl_review_checking", ...progress }), null);
 });
 
-test("fixButtonNoteOf: 直すボタンのポップオーバーの説明（仕様修正開始は .md だけを直す・実装後レビュー指摘を直すは直しのステップを書いてから）", () => {
-  assert.equal(fixButtonNoteOf("spec_fix", 2), "☑ の付いた仕様側の 2 件の指摘だけを、.md を直して修正します（コードは変えません）。");
+test("fixButtonNoteOf: 直すボタンのポップオーバーの説明（仕様修正開始は仕様書と設計書だけを直す・実装後レビュー指摘を直すは直しのステップを書いてから）", () => {
+  assert.equal(fixButtonNoteOf("spec_fix", 2), "☑ の付いた仕様側の 2 件の指摘だけを、仕様書（設計書があれば、食い違う所も）を直して修正します（コードは変えません）。");
   assert.equal(fixButtonNoteOf("review_fix", 3), "☑ の付いた 3 件の指摘から直しのステップを書いて、修正します。");
 });
 

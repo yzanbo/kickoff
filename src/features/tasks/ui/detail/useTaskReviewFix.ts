@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { renderTaskPrompt } from "@shared/tasks/prompts";
-import { canStopAfterSteps, isSpecPromptKind, withStepStop, type StartButton } from "@shared/tasks/startButtons";
+import { canStopAfterSteps, isDocsPromptKind, withStepStop, type StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
@@ -13,7 +13,7 @@ import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 
 /**
  * 確認の状態の直すボタン（button。［仕様修正開始］・［実装後レビュー指摘を直す］）のポップオーバーの状態と、頼む操作。直すのは直す範囲の ☑ の付いた指摘（selectedIds の数を見せる）。
- * ［実装後レビュー指摘を直す］はレビュー時の作業場所を既定にし、使えない・不明な場合は利用者が修正先を選んでから頼む。［仕様修正開始］は .md だけを直すので、
+ * ［実装後レビュー指摘を直す］はレビュー時の作業場所を既定にし、使えない・不明な場合は利用者が修正先を選んでから頼む。［仕様修正開始］は仕様書と設計書だけを直すので、
  * 作業場所を選ばず、新しいチャットは本体で始める。選んだもの（頼む先・作業場所・頼む文・ステップを書いたら止まる）はポップオーバーを閉じても覚え、頼んだら既定に戻す
  */
 export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: StartButton, selectedIds: readonly number[]) {
@@ -26,23 +26,23 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
   const [editedText, setEditedText] = useState<string | null>(null);
   const [stop, setStop] = useState(false);
 
-  const isSpec = isSpecPromptKind(button.kind);
+  const isDocs = isDocsPromptKind(button.kind);
   const canStop = canStopAfterSteps(button);
   const chats = startChatsOf(detail.chats);
   const wpState = fixWorkplaceStateOf(detail.reviews, worktrees);
-  const target = isSpec ? targetOf(pickedTarget, chats) : fixTargetOf(pickedTarget, chats, wpState);
+  const target = isDocs ? targetOf(pickedTarget, chats) : fixTargetOf(pickedTarget, chats, wpState);
   const chat = target === "new" ? null : (chats.find((c) => c.id === target) ?? null);
   const busy = chat?.status === "running";
   const ai = useTaskChatAiOptions({ projectId, chat });
-  const chatNotice = isSpec || target === "new" ? null : fixChatWorkplaceNoticeOf(chat, wpState);
-  const selectedPlace = isSpec ? "main" : (pickedPlace ?? wpState.defaultPath);
+  const chatNotice = isDocs || target === "new" ? null : fixChatWorkplaceNoticeOf(chat, wpState);
+  const selectedPlace = isDocs ? "main" : (pickedPlace ?? wpState.defaultPath);
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
   const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
   const template = prompts.data?.find((p) => p.kind === button.kind)?.text;
   const text = editedText ?? (template === undefined ? "" : renderTaskPrompt(template, task));
   const stale = useStalePrompt(projectId, button.kind, text, () => setEditedText(null));
   // 作業場所を読み込んでいる間・選んでいない間は頼めない（仕様側は作業場所を使わないので待たない）
-  const placeReady = isSpec || (!wpState.loading && !(target === "new" && selectedPlace === null));
+  const placeReady = isDocs || (!wpState.loading && !(target === "new" && selectedPlace === null));
   const canSubmit = selectedIds.length > 0 && text.trim() !== "" && placeReady && action.busy === null;
 
   /** 頼む（頼んだら選んだものを既定に戻して done を呼ぶ。失敗は error に出し、開いたまま直せるようにする） */
@@ -59,9 +59,9 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
               body,
               { branch: null, worktreePath: selectedPlace && selectedPlace !== "main" ? selectedPlace : null },
               { hasGitWorkplace, initialBranch },
-              { ...(isSpec ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
+              { ...(isDocs ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
             )
-          : chat !== null && (await startInChat(projectId, task, button, chat, body, null, { options: ai.optionsPatch }));
+          : chat !== null && (await startInChat(projectId, task, button, chat, body, { branch: null, worktreePath: null }, { options: ai.optionsPatch }));
       if (!ok) return;
       ai.reset();
       setEditedText(null);
@@ -73,7 +73,7 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
   };
 
   return {
-    isSpec,
+    isDocs,
     chats,
     wpState,
     target,

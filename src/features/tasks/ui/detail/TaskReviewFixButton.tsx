@@ -62,7 +62,7 @@ export function TaskReviewFixButton({ projectId, detail, button, selectedIds }: 
               <StalePromptReset stale={f.stale} />
               {f.canStop && <StepStopField checked={f.stop} onChange={f.setStop} />}
             </TaskStartCard>
-            {!f.isSpec && <FixPlaceCard f={f} />}
+            {!f.isDocs && <FixPlaceCard f={f} />}
           </TaskStartFrame>
         </Popover>
       )}

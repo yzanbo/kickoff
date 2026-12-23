@@ -31,6 +31,7 @@ const taskPrompt = (kind: TaskPromptKind, words: readonly string[]): SettingsIte
 export const TASK_PROMPT_ITEM_NAMES = {
   spec_review: taskPrompt("spec_review", ["しようれびゅーかいしのたのみかた", "しようれびゅー", "さいれびゅー", "shiyou", "spec review", "prompt"]),
   spec_fix: taskPrompt("spec_fix", ["しようしゅうせいかいしのたのみかた", "しようしゅうせい", "shiyou", "spec fix", "findings", "prompt"]),
+  design: taskPrompt("design", ["せっけいをたのむのたのみかた", "せっけい", "sekkei", "design", "prompt"]),
   execute: taskPrompt("execute", ["じっこうするのたのみかた", "じっこう", "jikkou", "execute", "run", "prompt"]),
   continue: taskPrompt("continue", ["つづけるのたのみかた", "つづける", "tsuzukeru", "continue", "resume", "prompt"]),
   review: taskPrompt("review", ["じっそうごれびゅーをたのむのたのみかた", "じっそうごれびゅー", "れびゅー", "rebyuu", "review", "code review", "prompt"]),

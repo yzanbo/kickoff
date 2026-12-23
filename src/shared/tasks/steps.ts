@@ -39,6 +39,8 @@ const WORK_LISTS: Record<TaskState, WorkList | null> = {
   spec_review_checking: null,
   spec_review_fixing: null,
   spec_review_fixed: null,
+  design_writing: null,
+  design_checking: null,
   impl_waiting: null,
   impl_step_writing: { kind: "impl", stage: "writing" },
   implementing: { kind: "impl", stage: "working" },
@@ -67,7 +69,7 @@ export type ProgressKind = "viewpoints" | "fix_targets" | "list";
 
 /**
  * 状態ごとの、一覧の行の進み（null = 出さない・bar = 進みのバーも出す）。AI が進めている作業を数え、人の番では直前の作業の結果（最後のリスト）を見せる。
- * 仕様作成・仕様レビュー確認・仕様レビュー修正済み・実装待ちは次のリストを書く前なので、やり直しで前の「実装 N」が残っていても出さない。
+ * 仕様作成・仕様レビュー確認・仕様レビュー修正済み・設計の 2 つ・実装待ちは次のリストを書く前なので、やり直しで前の「実装 N」が残っていても出さない。
  * バーは作業を進めている状態だけ（ステップ作成は書いている途中で、待ち・確認・完了は動かないので、割合の意味がないため）
  */
 const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean } | null> = {
@@ -76,6 +78,8 @@ const PROGRESS: Record<TaskState, { kind: ProgressKind; bar: boolean } | null> =
   spec_review_checking: null,
   spec_review_fixing: { kind: "fix_targets", bar: true },
   spec_review_fixed: null,
+  design_writing: null,
+  design_checking: null,
   impl_waiting: null,
   impl_step_writing: { kind: "list", bar: false },
   implementing: { kind: "list", bar: true },

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { TaskState } from "@shared/chat/chatTask";
 import { renderTaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
-import { canStopAfterSteps, isSpecPromptKind, withStepStop, type StartButton } from "@shared/tasks/startButtons";
+import { canStopAfterSteps, isDocsPromptKind, withStepStop, type StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
@@ -23,6 +23,7 @@ import {
   startPlanOf,
   startTaskWorktreeOf,
   targetOf,
+  taskWorktreeLabel,
   type StartPlace,
   type StartTarget,
 } from "./taskStartModel";
@@ -50,8 +51,8 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
 
   // 実装後レビューは、実装した作業場所のチャット（子・孫も）だけに頼める。ほかは直につないだチャットと新しいチャット
   const isReview = kind === "review";
-  // 仕様側は .md だけを読み書きするので、作業場所を選ばず、新しいチャットは本体で、作業中のチャットの確かめもしない
-  const isSpec = isSpecPromptKind(kind);
+  // 仕様側と設計は文書だけを読み書きするので、作業場所を選ばず、新しいチャットは本体で、作業中のチャットの確かめもしない
+  const isDocs = isDocsPromptKind(kind);
   const canStop = canStopAfterSteps(button);
   const chats = isReview ? [] : startChatsOf(detail.chats);
   const reviewCandidates = isReview ? reviewChatCandidatesOf(detail.chats, task.number, detail.impl_workplace, worktrees) : [];
@@ -65,12 +66,12 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
         : (chats.find((c) => c.id === target) ?? null);
   const busy = chat?.status === "running";
   const ai = useTaskChatAiOptions({ projectId, chat });
-  // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通）
-  const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
-  // 実装後レビュー修正中の［続ける］は、直しを始めたときと同じく、レビューした（なければ実行した）ワークツリーで新しいチャットを動かす
+  // 実行するは前に実装したワークツリー、実装後レビュー修正中の［続ける］は、直しを始めたときと同じく、レビューした（なければ実行した）ワークツリーを使う
   const placeKind = placeKindOf(state, kind);
-  const taskWorktree = isReview || isSpec ? null : startTaskWorktreeOf(placeKind, detail.reviews, detail.chats, worktrees);
-  const placeChoice = isSpec ? null : placeChoiceOf(placeKind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
+  const taskWorktree = isReview || isDocs ? null : startTaskWorktreeOf(placeKind, detail, worktrees);
+  // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通。一覧を読む前でも、使うワークツリーがあれば選ばせる）
+  const hasGitWorkplace = taskWorktree !== null || (worktrees?.length ?? 0) > 0;
+  const placeChoice = isDocs ? null : placeChoiceOf(placeKind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
   const place = placeOf(picked.place, placeChoice);
   // ワークツリーが使っているブランチ（既定の名前と AI の案は、これと重ならない名前にする）
   const usedBranches = worktrees?.map((w) => w.branch) ?? [];
@@ -114,9 +115,12 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
                 body,
                 { branch: plan.branch, worktreePath: plan.worktreePath },
                 { hasGitWorkplace, initialBranch: branch.branch },
-                { ...(isReview || isSpec ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
+                { ...(isReview || isDocs ? { checkBusy: false } : {}), confirmWorktree: kind === "execute", provider: ai.provider, options: ai.optionsPatch },
               )
-            : chat !== null && (await startInChat(projectId, task, button, chat, body, plan.branch, { options: ai.optionsPatch }));
+            : chat !== null && (await startInChat(projectId, task, button, chat, body, { branch: plan.branch, worktreePath: plan.worktreePath }, {
+                options: ai.optionsPatch,
+                ...(taskWorktree === null ? {} : { worktreeLabel: taskWorktreeLabel(taskWorktree) }),
+              }));
         if (!started) return;
         setPicked({ target: null, place: null });
         setReviewPlace(null);

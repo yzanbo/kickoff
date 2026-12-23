@@ -34,7 +34,7 @@ export type StartNewChat = (project: Project, input: NewChatInput, caller?: Call
  */
 export function newChatStarter(d: {
   store: Pick<ChatStoreDeps, "groups">;
-  runner: Pick<ChatRunner, "start" | "enterWorkplace">;
+  runner: Pick<ChatRunner, "start" | "enterWorkplace" | "reservedFolders">;
   workplace: Pick<WorkplaceKit, "creator">;
   /** タスクにつなぐ関数（tasks が登録する。なければ null） */
   taskLinker: () => ChatTaskLinker | null;
@@ -59,7 +59,12 @@ export function newChatStarter(d: {
     const startIn = (folder: string) => d.runner.start({ ...input, projectId: project.id, worktreePath: folder, beforeRun: linkFirst });
     if (newWorktreeBranch) return startIn((await d.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, newWorktreeBranch, project.repo_path)).folder);
     // いまあるワークツリーは、あるかを確かめるより先に「使い始めている」と登録する（確かめたあとで消されたフォルダで始めないように）
-    return d.runner.enterWorkplace(worktreePath, async () => startIn(await existingWorktree(project.repo_path, worktreePath)));
+    return d.runner.enterWorkplace(worktreePath, async () => {
+      const folder = await existingWorktree(project.repo_path, worktreePath);
+      // 片付けは、そこで作業中のチャットが終わるのを待ってから行うので、ここで始めると、その作業の変更ごと消える（移す先にできないのと同じ）
+      if (d.runner.reservedFolders().has(folder)) throw new Conflict("このワークツリーは片付けを予約しているので、新しいチャットを始められません（ほかの作業場所を選んでください）");
+      return startIn(folder);
+    });
   };
 }
 

@@ -7,56 +7,46 @@ import { MIGRATIONS } from "./migrations";
 
 type Row = Record<string, unknown>;
 
-test("移行 v48: 定型文の範囲のタグを同じ名前のグループにし、先頭でないタグとして付いていたプロジェクトは 1 つずつ足す", () => {
+test("移行 v48: 先頭のタグをプロジェクトのグループにする。アーカイブ・ゴミ箱のプロジェクトにも所属を付け、タグのないものは入れない", () => {
   const file = path.join(tempDir(), DB_FILE);
-  const v46 = openDb(file, MIGRATIONS.slice(0, 46));
-  const project = (name: string, tags: string[], position: number) =>
-    Number(v46.prepare("INSERT INTO projects (name, repo_path, provider, hue, tags, position) VALUES (?, ?, 'claude', 0, ?, ?)").run(name, `/repo/${name}`, JSON.stringify(tags), position).lastInsertRowid);
-  const a = project("A", ["仕事", "急ぎ"], 1);
-  const b = project("B", ["仕事"], 2);
-  const c = project("C", ["急ぎ", "仕事"], 3);
-  const d = project("D", ["個人", "旧"], 4);
-  const scope = v46.prepare("INSERT INTO snippet_scopes (snippet_id, project_id, tag) VALUES (?, ?, ?)");
-  const snippet = (label: string, projects: number[], tags: string[], all = 0) => {
-    const id = Number(v46.prepare("INSERT INTO snippets (all_projects, label, text, position) VALUES (?, ?, 'x', 0)").run(all, label).lastInsertRowid);
-    for (const p of projects) scope.run(id, p, null);
-    for (const t of tags) scope.run(id, null, t);
-  };
-  snippet("すべて", [], [], 1);
-  snippet("仕事", [b], ["仕事"]);
-  snippet("急ぎ", [a], ["急ぎ"]);
-  // どのプロジェクトの先頭でもないタグ（グループはできない）
-  snippet("旧", [], ["旧"]);
-  // どのプロジェクトにも付いていないタグ
-  snippet("ない", [], ["付いていない"]);
-  v46.close();
+  const v47 = openDb(file, MIGRATIONS.slice(0, 47));
+  const add = v47.prepare("INSERT INTO projects (name, repo_path, provider, hue, tags, position, archived_at, trashed_at) VALUES (?, ?, 'claude', 0, ?, ?, ?, ?)");
+  const project = (name: string, tags: string[], position: number, at: { archived?: string; trashed?: string } = {}) => add.run(name, `/repo/${name}`, JSON.stringify(tags), position, at.archived ?? null, at.trashed ?? null);
+  project("A", ["仕事", "急ぎ"], 1);
+  project("B", ["仕事"], 2);
+  project("なし", [], 3);
+  project("しまった", ["個人"], 4, { archived: "2026-01-01T00:00:00.000Z" });
+  project("ゴミ箱", ["旧案件"], 5, { trashed: "2026-01-01T00:00:00.000Z" });
+  v47.close();
 
   const db = openDb(file, MIGRATIONS.slice(0, 48));
   try {
     assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 48);
-    const rows = db.prepare("SELECT s.label, r.project_id, g.name AS group_name FROM snippets s LEFT JOIN snippet_scopes r ON r.snippet_id = s.id LEFT JOIN project_groups g ON g.id = r.project_group_id ORDER BY s.id, r.rowid").all() as Row[];
-    assert.deepEqual(rows.map((r) => [r.label, r.project_id, r.group_name]), [
-      ["すべて", null, null],
-      ["仕事", b, null],
-      ["仕事", null, "仕事"],
-      ["仕事", c, null],
-      // A はもう範囲にあるので重ねない
-      ["急ぎ", a, null],
-      ["急ぎ", null, "急ぎ"],
-      ["旧", d, null],
-      // 使うプロジェクトなしで残る
-      ["ない", null, null],
-    ]);
+    const groups = db.prepare("SELECT name, position FROM project_groups ORDER BY position").all() as Row[];
+    assert.deepEqual(groups.map((g) => g.position), [1, 2, 3]);
+    // 先頭でないタグ「急ぎ」はグループにしない
+    assert.deepEqual(new Set(groups.map((g) => g.name)), new Set(["仕事", "個人", "旧案件"]));
+    const members = db.prepare("SELECT p.name, g.name AS group_name FROM projects p LEFT JOIN project_groups g ON g.id = p.group_id ORDER BY p.id").all() as Row[];
+    assert.deepEqual(members.map((m) => [m.name, m.group_name]), [["A", "仕事"], ["B", "仕事"], ["なし", null], ["しまった", "個人"], ["ゴミ箱", "旧案件"]]);
+    // 画面が覚えていたタグの並び順は、まだ受け取っていない
+    assert.deepEqual((db.prepare("SELECT id, ungrouped_position, tag_order_pending FROM project_group_layout").all() as Row[]).map((r) => ({ ...r })), [{ id: 1, ungrouped_position: null, tag_order_pending: 1 }]);
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
-    // 1 行にプロジェクトかグループのどちらか 1 つ。同じグループは 2 回持たない
-    const group = Number((db.prepare("SELECT id FROM project_groups WHERE name = '仕事'").get() as Row).id);
-    const insert = db.prepare("INSERT INTO snippet_scopes (snippet_id, project_id, project_group_id) VALUES (2, ?, ?)");
-    assert.throws(() => insert.run(a, group), /CHECK constraint failed/);
-    assert.throws(() => insert.run(null, null), /CHECK constraint failed/);
-    assert.throws(() => insert.run(null, group), /UNIQUE constraint failed/);
-    // グループを消すと、その行だけが消える
-    db.prepare("DELETE FROM project_groups WHERE id = ?").run(group);
-    assert.deepEqual((db.prepare("SELECT project_id, project_group_id FROM snippet_scopes WHERE snippet_id = 2 ORDER BY rowid").all() as Row[]).map((r) => [r.project_id, r.project_group_id]), [[b, null], [c, null]]);
+    // 同じ名前は入らず、グループを消すとプロジェクトは No Project Group に戻る。消したグループの ID は使い回さない
+    assert.throws(() => db.prepare("INSERT INTO project_groups (name, position) VALUES ('仕事', 9)").run(), /UNIQUE constraint failed/);
+    const last = Number((db.prepare("SELECT max(id) AS id FROM project_groups").get() as Row).id);
+    db.prepare("DELETE FROM project_groups").run();
+    assert.equal((db.prepare("SELECT count(*) AS n FROM projects WHERE group_id IS NOT NULL").get() as Row).n, 0);
+    assert.equal(Number(db.prepare("INSERT INTO project_groups (name, position) VALUES ('新しい', 1)").run().lastInsertRowid), last + 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("移行 v48: タグが 1 つもなければグループは作らず、タグの並び順も待たない", () => {
+  const db = openDb(path.join(tempDir(), DB_FILE), MIGRATIONS.slice(0, 48));
+  try {
+    assert.equal((db.prepare("SELECT count(*) AS n FROM project_groups").get() as Row).n, 0);
+    assert.equal((db.prepare("SELECT tag_order_pending FROM project_group_layout").get() as Row).tag_order_pending, 0);
   } finally {
     db.close();
   }

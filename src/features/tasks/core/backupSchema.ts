@@ -11,8 +11,8 @@ import { oneGoalPerList, stepListsProblem } from "./backupSteps";
 import type { RestoredReview } from "./db/reviewLegacy";
 import { partForSide } from "./reviewRoundModel";
 
-/** いまの控えの版（形か、状態などの値の種類を変えたら上げる。1 は版を分ける前の控えで、いろいろな形がある。2 は完了確認の状態がないだけで、形は 3 と同じ。3 はブランチの記録がない） */
-export const TASK_BACKUP_VERSION = 4;
+/** いまの控えの版（形か、状態などの値の種類を変えたら上げる。1 は版を分ける前の控えで、いろいろな形がある。2 は完了確認の状態がないだけで、形は 3 と同じ。3 はブランチの記録がない。4 は設計の状態がないだけで、形は 5 と同じ） */
+export const TASK_BACKUP_VERSION = 5;
 
 export const backupActor = z.enum(ACTORS);
 export const backupTime = z.string().max(40);

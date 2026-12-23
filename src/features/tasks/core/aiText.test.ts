@@ -49,6 +49,15 @@ test("確かめ: 対象と種類と印（印から ID を読める）。押し�
   );
 });
 
+test("実装した作業場所の行: フォルダの行のすぐ下に、ワークツリー（ブランチの名前）・本体・見つからないを出す。記録がなければ出さない", () => {
+  const lineOf = (implWorkplace: AiTaskView["implWorkplace"]) => taskBodyLines(running({ implWorkplace }))[2];
+  assert.equal(lineOf({ kind: "worktree", worktree_path: "/wt/a", branch: "task/0063-a", recorded: true }), "- 実装した作業場所: `/wt/a`（ブランチ task/0063-a）");
+  assert.equal(lineOf({ kind: "worktree", worktree_path: "/wt/a", branch: null, recorded: true }), "- 実装した作業場所: `/wt/a`");
+  assert.equal(lineOf({ kind: "main", recorded: true }), "- 実装した作業場所: 本体");
+  assert.equal(lineOf({ kind: "unavailable", reason: "missing_worktree", worktree_path: "/wt/a", recorded: true }), "- 実装した作業場所: 見つかりません（`/wt/a`）");
+  for (const none of [undefined, { kind: "main", recorded: false } as const]) assert.ok(!taskBodyLines(running({ implWorkplace: none })).some((l) => l.includes("実装した作業場所")));
+});
+
 test("タスクの中身: 状態・取消の理由・フォルダ・いまのリストのステップ（ID とチェックした人と完了条件）・前のリストの要約・参考資料", () => {
   assert.deepEqual(taskBodyLines(running()), [
     "- 状態: 実装中",
@@ -105,15 +114,18 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "spec_writing", review_completed_count: 1 }), /の指摘をもとに、利用者と仕様を考えてください。仕様レビューを頼まれたら.*仕様レビュー中（spec_reviewing）/);
   assert.doesNotMatch(contextOf({ state: "spec_writing" }), /confirm_steps/);
   // 「実装して」はボタンと同じくステップ作成を通る（直に実装中へ入ると、新しい「実装 N」を作らず作業場所の記録も残すため）
-  assert.match(contextOf({ state: "impl_waiting" }), /実装待ちのタスクです（実装を始めるかは利用者が決めます）。実装を頼まれたら edit_task の state で実装ステップ作成（impl_step_writing）/);
+  assert.match(contextOf({ state: "impl_waiting" }), /実装待ちのタスクです（設計を頼むか、実装を始めるかは利用者が決めます）。設計を頼まれたら edit_task の state で設計中（design_writing）にしてから始めてください。実装を頼まれたら実装ステップ作成（impl_step_writing）/);
   assert.doesNotMatch(contextOf({ state: "impl_waiting" }), /implementing/);
-  assert.match(contextOf({ state: "spec_review_fixed" }), /再レビューを頼まれたら edit_task の state で仕様レビュー中（spec_reviewing）に、実装を頼まれたら実装ステップ作成（impl_step_writing）/);
+  assert.match(contextOf({ state: "spec_review_fixed" }), /再レビューを頼まれたら edit_task の state で仕様レビュー中（spec_reviewing）に、設計を頼まれたら設計中（design_writing）に、実装を頼まれたら実装ステップ作成（impl_step_writing）/);
+  // 設計中は、続きを頼まれたチャットが同じ状態を指定し直してから始める。設計確認は、直す・戻すなら設計中へ（質問に答えるだけなら移さない）
+  assert.match(contextOf({ state: "design_writing" }), /もう設計中でも、始める前に edit_task の state で設計中（design_writing）を指定してください.*長期運用を考慮して設計.*設計確認（design_checking）/s);
+  assert.match(contextOf({ state: "design_checking" }), /設計を直す・変更を戻すよう頼まれたら、edit_task の state で設計中（design_writing）.*質問や相談に答えるだけなら、状態は移しません。実行を頼まれたら実装ステップ作成（impl_step_writing）に、仕様の再レビューを頼まれたら仕様レビュー中（spec_reviewing）に/);
   assert.match(contextOf({ state: "impl_review_waiting" }), /実装後レビュー待ちです.*実装後レビュー中（impl_reviewing）/);
   assert.match(contextOf({ state: "impl_reviewing" }), /write_viewpoints。part で.*viewpoint_id.*add_finding.*new_review.*`実装後レビュー\.md`.*`実装後レビュー 2\.md`.*実装後レビュー確認（impl_review_checking）/);
   // 実装後レビューは、コードの部分と仕様の部分で見ることと、直す先を指摘に書くことを添える（仕様レビューには添えない）
   assert.match(
     contextOf({ state: "impl_reviewing" }),
-    /コードの部分では不具合・テスト・書き方の決まりなどを、仕様の部分では実装が \.md どおりかと、\.md そのものに抜けや誤りがないかの両方.*どちらを直すか.*決めかねるものは「人の判断が要る」/,
+    /コードの部分では不具合・テスト・書き方の決まりなどを、仕様の部分では実装が仕様書どおりかと、仕様書そのものに抜けや誤りがないかの両方.*どちらを直すか.*決めかねるものは「人の判断が要る」/,
   );
   assert.doesNotMatch(contextOf({ state: "spec_reviewing" }), /コードの部分では/);
   // やめるよう頼まれたときの移す先は、入る前の状態（分からなければ流れの 1 つ前）。確認から入り直したレビューは、確認へ移すと終えるので添えない
@@ -139,7 +151,7 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   // ステップ作成は、書けたら聞かずに次へ進める（止まるのは頼まれたときだけで、そのときは確かめを頼み、「進めて」で移す）
   assert.match(
     contextOf({ state: "impl_step_writing" }),
-    /実装ステップ作成です。いまのリスト（実装 N）.*add_step に goal: true.*書けたら、聞かずに edit_task の state で実装中（implementing）にして、そのまま進めてください（止まるよう頼まれたときだけ.*「ステップを書いたので確かめてください」.*「進めて」と言われたら移す）/,
+    /実装ステップ作成です。設計書（.*進めてよいか聞きます。.*いまのリスト（実装 N）.*add_step に goal: true.*書けたら、聞かずに edit_task の state で実装中（implementing）にして、そのまま進めてください（止まるよう頼まれたときだけ.*「ステップを書いたので確かめてください」.*「進めて」と言われたら移す）/,
   );
   assert.match(contextOf({ state: "impl_review_fix_step_writing" }), /いまのリスト（直し N）.*書けたら、聞かずに edit_task の state で実装後レビュー修正中（impl_review_fixing）にして、そのまま進めて/);
   assert.match(contextOf({ state: "spec_review_checking", fix_scope_open_count: 1 }), /仕様レビュー確認です（利用者がレビュー指摘を読み.*直すよう頼まれたら edit_task の state で仕様レビュー修正中（spec_review_fixing）/);

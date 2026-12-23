@@ -7,7 +7,7 @@ import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { errorMessage } from "@shared/foundation/errors";
 import { workplaceMoveApi } from "./api";
 import { storage } from "./storage";
-import { checkBusyWorkplace } from "@/features/chat/ui";
+import { checkBusyWorkplace, confirmBusyWorkplace } from "@/features/chat/ui";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
@@ -80,12 +80,15 @@ export async function confirmWorkplaceMove(place: WorkplaceChoice, check: Workpl
 
 /**
  * 作業場所を移す（やめた・移せなかったら何もしない。移せなかった理由はダイアログで出す）。label はいまあるワークツリーの呼び名（確かめの見出し）。
+ * keepPlace はいまあるワークツリーへ移すときの、行き先を変えない指定（そこでほかのチャットが作業中でも、新しいワークツリーには替えない）。
  * 移せたかを返す（移してから続けて送る呼び手（tasks の頼むボタン）が、やめた・移せなかったときに送らないため）
  */
-export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, label?: string): Promise<boolean> {
+export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, label?: string, { keepPlace = false }: { keepPlace?: boolean } = {}): Promise<boolean> {
   let place = target;
-  // 移す先で、ほかのチャットが作業中なら新しいチャットと同じ設定に従う
-  if (place.kind !== "new") {
+  if (place.kind === "existing" && keepPlace) {
+    if (!(await confirmBusyWorkplace(chat.project_id, place.path, { except: chat.id }))) return false;
+  } else if (place.kind !== "new") {
+    // 移す先で、ほかのチャットが作業中なら新しいチャットと同じ設定に従う
     const choice = await checkBusyWorkplace(chat.project_id, place.kind === "main" ? null : place.path, { except: chat.id });
     if (!choice) return false;
     if (choice !== "here") place = { kind: "new", branch: choice.branch };

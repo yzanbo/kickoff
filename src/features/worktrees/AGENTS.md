@@ -17,7 +17,7 @@
 - 色は `GitWorktree.hue`、一覧は `worktreesStore`。
 
 ## 落とし穴
-- 片付けを予約したワークツリーは移す先にできない（`reservedFolders`）。Git でないフォルダの一覧は空で返す（失敗だと取り直し続ける）。
+- 片付けを予約したワークツリーは移す先にも、新しいチャットの場所にもできない（`reservedFolders`）。Git でないフォルダの一覧は空で返す（失敗だと取り直し続ける）。
 - `prepare` の順は `.env` を写す → 範囲 → compose の番号 → `.env` の区切りと上書きファイル → 接続先の書き換え。失敗しても作成は続ける。AI と内蔵ターミナルに `PORT`（`envFor`）。
 - ［AI で整える］は `untrackedOnly` のチャット（guard の AGENTS.md）。
 - 開発版で同時に動かせるワークツリーは 1 つ。

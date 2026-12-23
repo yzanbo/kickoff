@@ -1,6 +1,6 @@
 # タスクの流れの決まり
 
-タスク（`src/features/tasks`）の状態・ステップ・レビュー・指摘・ロック・頼むボタンの細かい決まりと語彙。地図は `src/features/tasks/AGENTS.md`・`src/features/tasks/core/AGENTS.md`・`src/features/tasks/ui/AGENTS.md`、受け入れは `docs/features/tsk.md`。
+タスク（`src/features/tasks`）の状態・ステップ・レビュー・指摘・ロック・頼むボタンの細かい決まりと語彙。地図は `src/features/tasks/AGENTS.md`・`src/features/tasks/core/AGENTS.md`・`src/features/tasks/ui/AGENTS.md`、AI に頼むときの決まり（頼む先・ポップオーバー・AI への決まりの文）は `docs/task-asking.md`、受け入れは `docs/features/tsk.md`。
 
 ## コア
 
@@ -27,23 +27,18 @@
 - 1 件の画面で押したものはタスク関連ウィンドウで開く（`ui/related/AGENTS.md`）。
 - 片付けの選びは知らせと取消のダイアログで同じ部品（`ui/closing/`）。計画は開くたびに調べ、選びは項目ごとに残す。注意と消せるものは消すほうを選んだときだけ出し、たどれなくなるコミットがあれば確かめ直す。
 - ロック中（`lock`）は状態のメニューを知らせの文と「チャット「名前」を開く」だけにし、ドラッグ・知らせのボタン・［続ける］も止める（文は `@shared/tasks/lock`）。開くボタンは頼むボタンの行（青の状態でも）と片付けの知らせにも出し、ID で開く（`lockChatOpenOf`・`openLockChat`）。
-- 頼む先: 実装後レビューは直結とその子孫で実装場所が同じもの（違えば［実装の作業場所をここにする］、不明なら新規で作業場所を選び記録）、仕様側は直結だけ。初期は `byActive` 最上位（なければ新規）。`checkBusyWorkplace` なし。
-- 頼み方の文にいまない言葉（前の状態の id・知らない `edit_task` の種類。`stalePromptWordsOf`）があれば、⚙ の欄（保存した文）とポップオーバー（送る文）で知らせる。ポップオーバーの［既定に戻す］は ⚙ の文も戻す（保存した文は移行で書き換えないため）。
 - 回の見出しに「☑ N 件」（`checkedLabelOf`）を出し、直す範囲の ☑ がある回は初めから開く。直すボタンのポップオーバーに直す指摘の題と最後に出た回（`fixListOf`）を並べる（古い回で付けた ☑ が、見えないまま直しに入らないように）。
-- ポップオーバー（直すボタンも）はチャット枠（候補・AI・頼む文。Enter で開始）→作業場所枠（なければ省く）→下固定ボタン。止まるチェックは `canStopAfterSteps`。
-- `TaskChatAiField` は権限モード除外、表記「推論の深さ」、ファストモードは `providerCan`＋対応モデル統一で、`toTaskChatOptionsPatch` は `effectiveFastMode` を必ず送る。初めは 1 行に畳み・変えた値に色。開閉と値は開始まで残す。
-- ブランチ左端選択は今回限り、［∨］で 1 回設定・プロジェクト既定を変え、待機中の入力や設定変更時は古い応答を破棄する。［∨］の欄は ai の `AskPickFields`・`useAskPick`、指示の欄は変換中の Enter で提案しない。
 
 ## 語彙
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
 | 足す欄の書きかけ | `useAddDraft`・`addDraft` | ステップ・観点を足す欄の文。タスクと欄ごとに保存 |
-| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 17 個を流れの順に 6 つ（仕様 5・実装 3・レビュー 6・完了確認・完了・取消）へ分ける。どこへでも移せる（例外はロック・メニューとドラッグで青へ・レビュー中の抜け方・完了） |
+| タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 19 個を流れの順に 7 つ（仕様 5・設計 2・実装 3・レビュー 6・完了確認・完了・取消）へ分ける。どこへでも移せる（例外はロック・メニューとドラッグで青へ・レビュー中の抜け方・完了） |
 | 完了確認 | `done_checking`・`doneEntryBlockReason` | 人が結果を確かめ、片付けを選んで完了にする状態（黄）。完了へはここからだけ |
 | 誰の番 / 次へ | `taskTurnOf`・`isAiTurnState` / `nextStateOf`・`workFinishOf` | 色: 紫 = 仕様作成・黄 = 人・青 = AI（〜中・〜ステップ作成）・緑 = 完了・灰 = 取消 / AI が作業を終えたときの移り先と、作業が全部済んだか（実装中はステップ・仕様レビュー修正中は ☑・実装後レビュー修正中は両方。1 件の画面の知らせと AI への案内が同じものを引く） |
 | 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState` | 人が移す道: メニュー（menu）・ドラッグ（drag）・知らせ（notice）・元に戻す（undo）・頼むボタン（start）/ 状態ごとに 1 つ（どの移し方でも同じ）。移しても消さない |
-| 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove`・`releaseWorkers` | 頼むボタンの先・青へ移した・作業を書き込んだ AI のチャット（そのチャットと子孫では替えない）。青でない状態へ移る・いまの依頼を消すと空。1 つのチャットが作業を頼まれるのは 1 つのタスクだけで、ほかのタスクの作業を頼まれる・そのチャットか親をほかのタスクにつなぐ・つながりを外す・ほかのプロジェクトへ移すと、前のタスクから外す（止まった作業は取り消さない） |
+| 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove`・`releaseWorkers` | 頼むボタンの先・青へ移した・作業を書き込んだ・設計中を指定し直した AI のチャット（そのチャットと子孫では替えない）。青でない状態へ移る・いまの依頼を消すと空。1 つのチャットが作業を頼まれるのは 1 つのタスクだけで、ほかのタスクの作業を頼まれる・そのチャットか親をほかのタスクにつなぐ・つながりを外す・ほかのプロジェクトへ移すと、前のタスクから外す（止まった作業は取り消さない） |
 | 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
 | ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・ほかの AI の作業の書き込みを断る |
 | 片付けの知らせ | `TaskClosing`・`cleanup_notice_at`・`ClosingNotice` | 完了確認と、AI が取消にしたときに出す。［完了にする］か［片付ける］・［〇〇にしない］（前の状態へ）・×（完了確認にはない） |
@@ -52,13 +47,13 @@
 | ステップ / リスト（実装 N・直し N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と直しのステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト |
 | 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印 / 実装中・修正中へ入ったときにする |
 | レビューの回 / 側 / 回の状態 | `TaskReview`・表 `task_reviews` / `ReviewSide` / `ReviewStatus` | 1 回の記録（終えると指摘数を固定）/ 仕様レビュー・実装後レビュー（番号は側ごと）/ 進行中・中断中・中断して閉じた・完了 |
-| 見ていたもの / 観点 / 部分 | `snapshot` / `TaskReviewViewpoint`・表 `task_review_viewpoints` / `ReviewPart` | 中断した回を続けるか閉じるかを比べる .md と Git / レビューごとに見るもの / 実装後レビューのコード・仕様 |
+| 見ていたもの / 観点 / 部分 | `snapshot` / `TaskReviewViewpoint`・表 `task_review_viewpoints` / `ReviewPart` | 中断した回を続けるか閉じるかを比べる文書（.md と HTML の仕様書）と Git / レビューごとに見るもの / 実装後レビューのコード・仕様 |
 | 終えて確認にする / 中断して戻す | `reviewExitActionsOf`・`reviewLeaveOf` | レビュー中から抜ける 2 つだけ（AI はほかへ移すと中断して戻してから） |
 | レビュー指摘 | `TaskReviewFinding`・表 `task_review_findings` | 未対応・修正済み・見送りと再指摘の経緯。側（`side`）と、実装側は部分（`part`）を持つ |
 | チップ / 問いと選択肢 / 答え | `needs_human` / `question`・`FindingOption`（「直さない」の理由は `skip_reason`）/ `FindingAnswer` | AI に任せてよい・人の判断が要る / 人の判断が要る指摘に AI が添える / 選択肢・そのほか・直さない（すぐ見送り） |
-| ☑（直す指摘）/ 直す範囲 | `selected_for_fix` / `fixScopeOf` | 未対応だけに付く。直すのは ☑ だけ / 大グループが仕様なら仕様側、ほかは両方の側 |
+| ☑（直す指摘）/ 直す範囲 | `selected_for_fix` / `fixScopeOf` | 未対応だけに付く。直すのは ☑ だけ / 大グループが仕様か設計なら仕様側、ほかは両方の側 |
 | 修正の記録 / 「指摘なし」のバッジ | 表 `task_fix_records` / `noFindingsLabelOf` | 修正を始めるたびに側ごとに作り（元に戻す・ステップ作成から修正中へは続ける）、進みの分母と分子を数える / 確認の状態で直す範囲の未対応が 0 件 |
 | 実装した作業場所 / レビュー先 | `impl_workplace_kind`・`ImplWorkplaceResolution` / `reviewChatCandidatesOf`・`setImplWorkplaceHere` | 実装した本体かワークツリー / 頼むチャット（実装した作業場所だけ。違えば［実装の作業場所をここにする］） |
-| 進み / 進みのバー | `progressKindOf` / `StepProgressBar` | 一覧の行で状態ごとに数えるもの（観点・直す指摘・いまのリスト。仕様作成・仕様レビュー確認と修正済み・実装待ちは出さない）/ レビュー中・修正中・実装中だけ |
-| 頼むボタン / 直すボタン | `startButtonsOf` / `fixButtonOf` | 状態ごとの名前・頼み方・押すと移す先（送信待ちでも）: 仕様レビュー開始・続ける・再レビュー・実行する・実装後レビューを頼む / 確認の状態の仕様修正開始・実装後レビュー指摘を直す |
+| 進み / 進みのバー | `progressKindOf` / `StepProgressBar` | 一覧の行で状態ごとに数えるもの（観点・直す指摘・いまのリスト。仕様作成・仕様レビュー確認と修正済み・設計の 2 つ・実装待ちは出さない）/ レビュー中・修正中・実装中だけ |
+| 頼むボタン / 直すボタン | `startButtonsOf` / `fixButtonOf` | 状態ごとの名前・頼み方・押すと移す先（送信待ちでも）: 仕様レビュー開始・続ける・再レビュー・設計を頼む・実行する・実装後レビューを頼む / 確認の状態の仕様修正開始・実装後レビュー指摘を直す |
 | ステップを書いたら止まる / 自動の再開待ち | `STEP_STOP_TEXT` / `chatStateTextOf` | ステップ作成へ移すボタンのチェック（文末に 1 文を足す）/ 頼む先の行で自動の再開を待つチャットに出す |

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import { candidateItemName, candidateRelOf, isCandidateFile, parseTaskFolder, reviewFileName, reviewFileOf, reviewFilesOf, safeTaskName, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
+import { candidateItemName, candidateRelOf, designFileOf, isCandidateFile, parseTaskFolder, reviewFileName, reviewFileOf, reviewFilesOf, safeTaskName, specFileOf, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
 
 test("番号は 4 桁にそろえ、4 桁を超えたらそのまま。フォルダの名前は番号と名前を「_」でつなぐ", () => {
   assert.equal(formatTaskNumber(63), "0063");
@@ -69,4 +69,14 @@ test("レビューのファイル: 側ごとに 1 回目は番号なし・2 回�
   assert.deepEqual(reviewFilesOf(names, "impl"), ["実装後レビュー 3.md", "実装後レビュー 2.md", "レビュー 2.md", "レビュー.md"]);
   assert.deepEqual(reviewFilesOf(names, "spec"), ["仕様レビュー.md"]);
   assert.deepEqual(reviewFilesOf([], "impl"), []);
+});
+
+test("設計書: いまの名前 → 前の名前の順に選ぶ。仕様書: 「タスクの名前.md」 → HTML の仕様書（名前を変える前の名前でも見つける）。どちらもなければ null", () => {
+  assert.equal(designFileOf(["設計書.md", "実装設計.md", "設計.md"]), "設計.md");
+  assert.equal(designFileOf(["設計と実装計画.md", "設計書.md", "実装設計.md"]), "実装設計.md");
+  assert.equal(designFileOf(["仕様.md", "設計の下書き.md"]), null);
+  assert.equal(specFileOf(["設計.md", "一覧 仕様書.html", "一覧.md"], "一覧"), "一覧.md");
+  assert.equal(specFileOf(["設計.md", "前の名前 仕様書.html"], "一覧"), "前の名前 仕様書.html");
+  assert.equal(specFileOf(["b 仕様書.html", "a 仕様書.html"], "一覧"), "a 仕様書.html");
+  assert.equal(specFileOf(["設計.md", "仕様書.html", "画面.html"], "一覧"), null);
 });

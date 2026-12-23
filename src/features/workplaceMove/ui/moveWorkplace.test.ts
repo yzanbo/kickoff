@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { confirmWorkplaceMove, workplaceMoveBlock } from "./moveWorkplace";
+import { loadActiveChats } from "@/features/chat/ui/testing";
+import { confirmWorkplaceMove, moveChatWorkplace, workplaceMoveBlock } from "./moveWorkplace";
 import { storage } from "./storage";
 
 installMemoryStorage();
@@ -114,4 +115,28 @@ test("移動確認: 既存ワークツリーへの変更残り・稼働中ター
   assert.equal(workplaceMoveBlock(makeChat(1)), null);
   assert.match(workplaceMoveBlock(makeChat(1, { status: "running" })) ?? "", /作業中は作業場所を変えられません/);
   assert.match(workplaceMoveBlock(makeChat(1, { untracked_only: true })) ?? "", /実行環境を整えるチャット/);
+});
+
+test("行き先を変えない指定（keepPlace）: 移す先でほかのチャットが作業中なら［このまま送る］だけを聞き、やめたら移さない。送るなら、選んだワークツリーへ移す", async () => {
+  const chat = makeChat(2);
+  await loadActiveChats([makeChat(1, { worktree_path: "/repo-wt", status: "running" }), chat]);
+  const calls: { method: string; body: unknown }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      calls.push({ method: init?.method ?? "GET", body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
+      return Response.json(init?.method === "POST" ? chat : makeCheck());
+    }),
+  );
+  const move = () => moveChatWorkplace(chat, { kind: "existing", path: "/repo-wt" }, "repo-wt · task/0137", { keepPlace: true });
+
+  const cancelled = answerConfirm(null);
+  assert.equal(await move(), false);
+  assert.deepEqual(cancelled.map((r) => r.kind === "confirm" && r.confirmLabel), ["このまま送る"]);
+  assert.deepEqual(calls, []);
+
+  const asked = answerConfirm(false);
+  assert.equal(await move(), true);
+  assert.deepEqual(asked.map((r) => r.title), ["この作業場所では、ほかのチャットが作業中です", "作業場所を ワークツリー（repo-wt · task/0137） に移しますか"]);
+  assert.deepEqual(calls.at(-1), { method: "POST", body: { worktree_path: "/repo-wt" } });
 });

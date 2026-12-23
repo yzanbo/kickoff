@@ -1,5 +1,5 @@
 -- application_id: 1263092555
--- user_version: 349
+-- user_version: 350
 CREATE INDEX idx_candidate_events_path ON candidate_events(project_id, path, id);
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
 CREATE INDEX idx_chat_events_session ON chat_events(json_extract(data, '$.session_id')) WHERE type IN ('init', 'result', 'workplace_moved');

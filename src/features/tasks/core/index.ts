@@ -183,7 +183,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   // GitHub の紐づけの状態（GitHub に聞いた PR・Issue の要約。覚えはメモリだけ）
   const githubStates = createTaskGitHubStates(k.clock);
   // AI に渡すタスクの中身（指示に添える文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
-  const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats, projects: store.projects, github: githubStates });
+  const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats, projects: store.projects, github: githubStates, implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: false }) });
   // AI の画面を開くツールに、「タスク」の画面の 1 件を番号で引くものを渡す
   deps.palette.addAiItems(taskAiItems({ service, views }));
   const turnParts = createTaskTurnParts({ service, chats, views, projectName: (id) => projectOf(id)?.name ?? null, log: k.log });

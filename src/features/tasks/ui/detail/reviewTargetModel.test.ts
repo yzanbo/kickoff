@@ -166,7 +166,7 @@ test("reviewPlaceOf & reviewPlanOf: 確かめられないときは選んだ作�
     plan: { kind: "new_chat", text: "見てください", branch: null, worktreePath: "/wt/impl" },
     record: null,
   });
-  assert.deepEqual(reviewPlanOf(7, "見てください", impl, null), { plan: { kind: "existing", chatId: 7, text: "見てください", branch: null }, record: null });
+  assert.deepEqual(reviewPlanOf(7, "見てください", impl, null), { plan: { kind: "existing", chatId: 7, text: "見てください", branch: null, worktreePath: null }, record: null });
   assert.equal(reviewPlanOf("new", "  ", impl, null), null);
 
   const pick = reviewNewChatWorkplaceOf({ kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false }, [worktree("/wt/a", "feat/a")]);

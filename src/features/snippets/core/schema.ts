@@ -55,12 +55,12 @@ DROP TABLE snippets_v1;
 `;
 
 /**
- * v48: 範囲のタグを、プロジェクトのグループに替える（CHECK が tag を使っていて列を入れ替えられないので、表を作り直す）。
+ * v49: 範囲のタグを、プロジェクトのグループに替える（CHECK が tag を使っていて列を入れ替えられないので、表を作り直す）。
  * タグは同じ名前のグループに写す（なければ写さない）。先頭でないタグとして付いていたプロジェクトは、そのグループに入っていないので 1 つずつ足す
  * （使えていたプロジェクトで使えるままにする）。
  * グループを消すと行も消えるが、ふだんは消す前に範囲を付け替える（groupRemoval.ts）
  */
-export const SNIPPETS_SCHEMA_V48 = `
+export const SNIPPETS_SCHEMA_V49 = `
 ALTER TABLE snippet_scopes RENAME TO snippet_scopes_v5;
 DROP INDEX idx_snippet_scopes_project;
 DROP INDEX idx_snippet_scopes_tag;
