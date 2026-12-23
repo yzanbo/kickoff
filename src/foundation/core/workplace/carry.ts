@@ -105,6 +105,9 @@ async function onlyStaged(dir: string): Promise<boolean> {
  */
 export const diffNames = (top: Git, ...args: string[]): Promise<string[]> => top.nul(["diff", "--name-only", "--no-renames", "--no-relative", "--ignore-submodules=all", "-z", ...args]);
 
+/** いまのステージの中身が、指したコミットと違うファイル。索引を作り直すときに使うので、diffNames と違ってサブモジュールの指す先も入れる */
+export const stagedNames = (top: Git, ...args: string[]): Promise<string[]> => diffNames(top, "--ignore-submodules=none", "--cached", ...args);
+
 /** 未解決（ぶつかったまま）のファイル（リポジトリ全体。一番上からのパス） */
 export async function unresolvedFiles(dir: string): Promise<string[]> {
   return git((await repoTop(dir)) ?? dir).nul(["diff", "--name-only", "--diff-filter=U", "--no-relative", "-z"]);
@@ -125,7 +128,7 @@ export async function applyCarry(dir: string, carried: CarriedChanges): Promise<
 
 /** 待つ間にほかのチャットがステージしたもの（なければ null）。git stash apply --index は、失敗するとステージを最後のコミットへ戻してしまうので、先に控える */
 async function stagedByOthers(top: Git): Promise<{ tree: string; files: string[] } | null> {
-  const files = await diffNames(top, "--cached", "HEAD");
+  const files = await stagedNames(top, "HEAD");
   const tree = files.length > 0 ? (await top.maybe(["write-tree"])).trim() : "";
   return tree === "" ? null : { tree, files };
 }
@@ -144,10 +147,20 @@ export async function stageFrom(top: Git, tree: string, files: readonly string[]
   for (let i = 0; i < files.length; i += RESTAGE_FILES) await top.run(["--literal-pathspecs", "restore", `--source=${tree}`, "--staged", "--", ...files.slice(i, i + RESTAGE_FILES)]);
 }
 
+/** 同じファイルか、片方がもう片方の上のフォルダになるものがあるか（ステージには、同じ名前のファイルとフォルダを一緒に入れられない） */
+export function pathsOverlap(a: readonly string[], b: readonly string[]): boolean {
+  const covers = (files: readonly string[]) => new Set(files.flatMap((file) => file.split("/").map((_, i, parts) => parts.slice(0, i + 1).join("/"))));
+  const [aboveA, aboveB] = [covers(a), covers(b)];
+  return a.some((file) => aboveB.has(file)) || b.some((file) => aboveA.has(file));
+}
+
+/** 退避に入れたときにステージしてあったファイル（サブモジュールの指す先も） */
+export const stagedIn = (top: Git, sha: string): Promise<string[]> => diffNames(top, "--ignore-submodules=none", `${sha}^1`, `${sha}^2`);
+
 /** 退避にあるファイルの全部（ステージだけにあったもの・まだ git add していない新しいものも。リポジトリの一番上からのパス） */
 export async function carriedFiles(dir: string, { sha }: Pick<CarriedChanges, "sha">): Promise<string[]> {
   const top = git((await repoTop(dir)) ?? dir);
-  const [work, staged, untracked] = await Promise.all([diffNames(top, `${sha}^1`, sha), diffNames(top, `${sha}^1`, `${sha}^2`), top.maybe(["ls-tree", "-r", "--name-only", "-z", `${sha}^3`])]);
+  const [work, staged, untracked] = await Promise.all([diffNames(top, `${sha}^1`, sha), stagedIn(top, sha), top.maybe(["ls-tree", "-r", "--name-only", "-z", `${sha}^3`])]);
   return [...new Set([...work, ...staged, ...nulList(untracked)])];
 }
 

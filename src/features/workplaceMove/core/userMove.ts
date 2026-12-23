@@ -7,7 +7,7 @@ import type { WorkplaceMoveBody, WorkplaceMoveCheck } from "@shared/workplaceMov
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import { fileNames } from "@shared/foundation/fileNames";
-import { applyCarry, carriedFiles, carryChanges, carryMissing, carryRefusal, diffNames, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
+import { pathsOverlap, applyCarry, carriedFiles, carryChanges, carryMissing, carryRefusal, stagedNames, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import { dropStash } from "@/foundation/core/workplace/stashes";
 import { applyCarryTo } from "@/foundation/core/workplace/carryApply";
 import { keepCarryBackup } from "@/foundation/core/workplace/carryBackup";
@@ -166,9 +166,9 @@ async function returnCarry(dir: string, carried: CarriedChanges): Promise<string
  * ほかの誰かが、持っていったのと同じファイルをステージしていれば、その中身を捨てることになるので触らない
  */
 async function restoreRest(dir: string, carried: CarriedChanges): Promise<void> {
-  const staged = await diffNames(git(dir), "--cached", "HEAD");
-  const ours = new Set(staged.length > 0 ? await carriedFiles(dir, carried) : []);
-  if (!staged.some((file) => ours.has(file))) await restoreStashed(dir, carried, { keepStaged: staged.length > 0 });
+  const staged = await stagedNames(git(dir), "HEAD");
+  const ours = staged.length > 0 ? await carriedFiles(dir, carried) : [];
+  if (!pathsOverlap(staged, ours)) await restoreStashed(dir, carried, { keepStaged: staged.length > 0 });
 }
 
 /** 元の場所へ戻せなかった変更の知らせ */

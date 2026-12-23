@@ -7,7 +7,7 @@ import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import { fileNames } from "@shared/foundation/fileNames";
 import { limiter } from "@/foundation/core/system/limiter";
-import { carryMissing, changesIn, deletedAfterAdd, diffNames, findStash, STASH_CONFIG, stageFrom, stageOnlyFiles, untrackedMissing, type CarriedChanges } from "./carry";
+import { carryMissing, changesIn, deletedAfterAdd, diffNames, findStash, STASH_CONFIG, stageFrom, stagedIn, stageOnlyFiles, untrackedMissing, type CarriedChanges } from "./carry";
 import { keepCarryBackup } from "./carryBackup";
 import { git, nulList, type Git } from "./git";
 import { gitPrefix, headSha, repoTop, shaOf } from "./reads";
@@ -117,7 +117,7 @@ export async function restoreStashed(dir: string, carried: Pick<CarriedChanges, 
   }
   // 退避の 2 つ目の親は、入れたときのステージの中身そのもの。ただの read-tree だと、索引の印（一部だけ取り出す設定の範囲外・skip-worktree・assume-unchanged）が
   // 外れ、-m だと、外しかけの変更が残っているので断られる。--reset も、-u を付けなければ作業ツリーは変えない
-  if (keepStaged) await stageFrom(top, `${sha}^2`, await diffNames(top, `${sha}^1`, `${sha}^2`));
+  if (keepStaged) await stageFrom(top, `${sha}^2`, await stagedIn(top, sha));
   else await top.run(["read-tree", "--reset", `${sha}^2`]);
   const { tracked, untracked } = await carryMissing(dir, carried);
   const [rewritten, deleted] = await Promise.all([diffNames(top, `${sha}^1`), diffNames(top, "--diff-filter=D", `${sha}^1`, sha)]);
@@ -126,13 +126,14 @@ export async function restoreStashed(dir: string, carried: Pick<CarriedChanges, 
   // 「変更あり」と出ても、中身がコミットのままなら、誰も書き換えていない（改行の決まりをあとから変えたファイルなど）
   const asCommitted = await sameAs(top, `${sha}^1`, tracked.filter((file) => rewritten.includes(file) && !gone.includes(file)), ["--no-filters"]);
   const untouched = tracked.filter((file) => gone.includes(file) || asCommitted.has(file) || !rewritten.includes(file));
-  await restoreFiles(top, sha, untouched.filter((file) => !deleted.includes(file)));
   // git add した削除は、いま索引にないので、作業ツリーに残っていても違いに出てこない
   const outOfIndex = deleted.filter((file) => !tracked.includes(file));
   const already = await absent(root, outOfIndex);
   const revived = await sameAs(top, `${sha}^1`, outOfIndex.filter((file) => !already.includes(file)));
   for (const file of [...untouched.filter((f) => deleted.includes(f)), ...revived]) await fs.rm(path.join(root, file), { force: true });
-  await restoreFiles(top, `${sha}^3`, await absent(root, untracked));
+  // 消すほうを先に済ませる（同じ名前のファイルとフォルダを入れ替えた変更では、消したあとでないと書けない）
+  await restoreFiles(top, sha, await writable(root, untouched.filter((file) => !deleted.includes(file))));
+  await restoreFiles(top, `${sha}^3`, await writable(root, await absent(root, untracked)));
   return leftOf(dir, carried);
 }
 
@@ -172,6 +173,25 @@ async function restoreFiles(top: Git, source: string, files: readonly string[]):
   } finally {
     await fs.rm(work, { recursive: true, force: true });
   }
+}
+
+/** 書いても、ほかのチャットのものを消さないファイル。git restore は、上のフォルダと同じ名前のファイルや、同じ名前のフォルダがあると、中身ごと消して書く */
+async function writable(root: string, files: readonly string[]): Promise<string[]> {
+  const free = await Promise.all(
+    files.map(async (file) => {
+      const parts = file.split("/");
+      for (let i = 1; i < parts.length; i++) {
+        const above = await fs.lstat(path.join(root, ...parts.slice(0, i))).catch(() => null);
+        if (above === null) return true;
+        if (!above.isDirectory()) return false;
+      }
+      const at = path.join(root, file);
+      // フォルダを指すリンクは、リンクだけが書き換わる
+      if (!(await fs.lstat(at).then((stat) => stat.isDirectory(), () => false))) return true;
+      return (await fs.readdir(at, { recursive: true, withFileTypes: true })).every((entry) => entry.isDirectory());
+    }),
+  );
+  return files.filter((_, i) => free[i]);
 }
 
 async function absent(root: string, files: readonly string[]): Promise<string[]> {

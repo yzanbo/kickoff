@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { addSubmodule, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
-import { applyCarry, carryChanges, carryMissing, carryRefusal, dropRevived } from "./carry";
+import { applyCarry, carryChanges, carryMissing, carryRefusal, dropRevived, pathsOverlap } from "./carry";
 import { beforeGit, failingGit } from "@/foundation/core/testing/failingGit";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { dropStash, dropStashAt } from "./stashes";
@@ -300,4 +300,9 @@ test("プロジェクトのフォルダの外にある、ステージしてい�
   fs.writeFileSync(path.join(dir, "app/a.txt"), "a changed\n");
   assert.equal(await carryRefusal(path.join(dir, "app")), null);
   assert.match((await carryRefusal(dir)) ?? "", /置き換えた変更があり[^:]*: lib。/);
+});
+
+test("pathsOverlap: 同じファイルと、片方がもう片方の上のフォルダになるものだけを重なりとする", () => {
+  assert.deepEqual([pathsOverlap(["a", "b/c"], ["b/c"]), pathsOverlap(["foo"], ["foo/x"]), pathsOverlap(["foo/x/y"], ["foo/x"])], [true, true, true]);
+  assert.deepEqual([pathsOverlap(["foo/a"], ["foo/b"]), pathsOverlap(["foo"], ["foo2/x"]), pathsOverlap([], ["a"])], [false, false, false]);
 });
