@@ -25,7 +25,7 @@ export function useProjectLaneReorder(enabled: boolean) {
     sideBy: "order",
     onStart: ensureAllRows,
     onMove: (from, to, side) => {
-      void projectsApi.reorderProjects(moveInList(ids, from, to, side) ?? ids);
+      void projectsApi.reorderProjects({ ids: moveInList(ids, from, to, side) ?? ids });
       if (order !== "manual") setOrder("manual");
     },
   });

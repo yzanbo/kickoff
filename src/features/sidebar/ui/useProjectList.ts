@@ -19,8 +19,8 @@ export function useProjectList(chats: Record<number, Chat[]>) {
   // しまった（アーカイブした）プロジェクトは、下の行の切り替えで出したときだけ、いちばん下に並べる（並べ替えはできない）
   const [showArchived, setShowArchived] = useSetting(VIEW_SETTINGS.showArchivedProjects);
   // サイドバーでの並び順（上に固定したもの → ドラッグで並べ替えた順 / 最近動いた順）と、タグでの絞り込み（見出しの「タグ」。
-  // 合わないプロジェクトは、固定・しまったものも含めて出さない）。sorted は絞り込む前のしまっていないもの
-  const { active: sorted, visible, archived, tagFilter, loaded: visibleLoaded } = useVisibleProjects();
+  // 合わないプロジェクトは、固定・しまったものも含めて出さない）
+  const { visible, archived, tagFilter, loaded: visibleLoaded } = useVisibleProjects();
   // 要対応だけを出すときは、要対応のチャットか、送る前の新しいチャット（下書き）があるプロジェクトだけを並べる（チャットの一覧も開いて見せる）
   const [waitingOnly, setWaitingOnly] = useSetting(VIEW_SETTINGS.waitingOn);
   // オンのときの出し方 × 並べ方。プロジェクトとチャットを絞るのは「要対応だけ × プロジェクト別」のときだけ
@@ -52,8 +52,6 @@ export function useProjectList(chats: Record<number, Chat[]>) {
     layout,
     /** 出し分け（navLayoutModel）が読む見え方 */
     view,
-    /** タグで絞り込む前のしまっていないもの（並べ替えは、隠れたものを含むこの並びの中で動かす） */
-    sorted,
     /** しまったものを除いた並び / 絞り込みも通した並び（画面に出す順） */
     visible,
     ordered,

@@ -27,8 +27,14 @@ export const EMPTY_GROUP_LAYOUT: ProjectGroupLayout = { groups: [], ungrouped_po
 /** 見出し 1 つの場所（null は No Project Group） */
 export type GroupSlot = ProjectGroup | null;
 
+/** グループに入れていないプロジェクトの見出しの名前（チャットのほうの No Group と言い分ける） */
+const NO_PROJECT_GROUP_LABEL = "No Project Group";
+
+/** 見出しの名前 */
+export const slotLabel = (slot: GroupSlot): string => slot?.name ?? NO_PROJECT_GROUP_LABEL;
+
 /** 見出しの順（No Project Group も 1 つの場所として並べる。グループが 1 つもなければ No Project Group だけ） */
-function groupSlots(layout: ProjectGroupLayout): GroupSlot[] {
+export function groupSlots(layout: ProjectGroupLayout): GroupSlot[] {
   const at = (slot: GroupSlot) => (slot ? slot.position : (layout.ungrouped_position ?? Number.POSITIVE_INFINITY));
   return [...layout.groups, null].sort((a, b) => at(a) - at(b) || (a?.id ?? 0) - (b?.id ?? 0));
 }
@@ -51,8 +57,8 @@ export function applySlotOrder(layout: ProjectGroupLayout, order: readonly (numb
   };
 }
 
-/** プロジェクトのいまのグループの ID（もうないグループは、エラーにせず No Project Group = null として扱う） */
-const groupIdOf = (project: Pick<Project, "group_id">, layout: ProjectGroupLayout): number | null => layout.groups.find((g) => g.id === project.group_id)?.id ?? null;
+/** プロジェクトのいまのグループ（もうないグループは、エラーにせず No Project Group = null として扱う） */
+export const groupOf = (project: Pick<Project, "group_id">, layout: ProjectGroupLayout): GroupSlot => layout.groups.find((g) => g.id === project.group_id) ?? null;
 
 /** 見出し 1 つと、その中のプロジェクト */
 export interface ProjectSection {
@@ -61,8 +67,8 @@ export interface ProjectSection {
 }
 
 /** 並び projects を、順を変えずに見出しごとに分ける（見出しの順。プロジェクトのない見出しも空で残す） */
-const splitByGroup = (projects: readonly Project[], layout: ProjectGroupLayout): ProjectSection[] =>
-  groupSlots(layout).map((slot) => ({ slot, projects: projects.filter((p) => groupIdOf(p, layout) === (slot?.id ?? null)) }));
+export const splitByGroup = (projects: readonly Project[], layout: ProjectGroupLayout): ProjectSection[] =>
+  groupSlots(layout).map((slot) => ({ slot, projects: projects.filter((p) => groupOf(p, layout) === slot) }));
 
 /**
  * 見出しごとの、アーカイブしていない利用者のプロジェクト（共通はどのグループにも入らないので出さない）。中の順は、固定 →（lastActive を渡せば

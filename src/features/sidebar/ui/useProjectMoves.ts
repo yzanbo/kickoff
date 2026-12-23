@@ -19,7 +19,22 @@ export function useProjectMoves({ layout, ordered, index, current, go }: {
   // 縦並びでは、選んだプロジェクト（ショートカット・開いた画面）が見えるところまでスクロールする
   useEffect(() => {
     if (layout !== "stack" || !current) return;
-    document.querySelector(`.workspace-stack [data-project-id="${current.id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const scroll = () => {
+      const page = document.querySelector(`.workspace-stack [data-project-id="${current.id}"]`);
+      page?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return page !== null;
+    };
+    if (scroll()) return;
+    // 閉じたグループの中（移ると同時に開く）: 中身はこのあと描かれ、開ききるまで高さが決まらないので、描いたあとと開ききったあとに合わせる
+    const frame = requestAnimationFrame(scroll);
+    const opened = () => {
+      if (scroll()) window.removeEventListener("transitionend", opened);
+    };
+    window.addEventListener("transitionend", opened);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("transitionend", opened);
+    };
   }, [layout, current]);
 
   // トラックパッドの 2 本指スワイプ・タッチのドラッグで隣のプロジェクトへ（縦スライドは縦方向で受け取る）

@@ -23,10 +23,13 @@ import { useWorkspacePage, type WorkspacePageInput } from "./useWorkspacePage";
  */
 export const WorkspacePage = memo(function WorkspacePage({
   headDrag,
+  groupShown,
   ...input
 }: WorkspacePageInput & {
   /** 縦並びのとき: 見出しのカードをつかんでプロジェクトを並べ替える */
   headDrag?: { onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void };
+  /** スライドのとき: 見出しのカードにグループの名前を出す */
+  groupShown?: boolean;
 }) {
   const { project, groups, hidden, collapsed } = input;
   const page = useWorkspacePage(input);
@@ -69,6 +72,7 @@ export const WorkspacePage = memo(function WorkspacePage({
         onStateFilter={page.filterByState}
         onCreateGroup={page.creating.start}
         headDrag={headDrag}
+        groupShown={groupShown}
       />
       {/* チャット一覧（開閉で高さがなめらかに変わる） */}
       <Collapse open={!collapsed}>

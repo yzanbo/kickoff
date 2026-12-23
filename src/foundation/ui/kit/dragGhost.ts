@@ -43,15 +43,21 @@ interface DragGhostOptions {
   after?: () => void;
 }
 
+/** 出している写し */
+export interface DragGhost {
+  /** 写しの下に短い文を添える（落とすと入る先の名前など、落とした先の見た目だけでは分からないこと。null で消す） */
+  note(text: string | null): void;
+}
+
 /**
  * ドラッグの絵（dragstart から呼ぶ。アプリのどのドラッグもこれを使う）: つかんだ物をそのまま写して半透明にし、つかんだところがカーソルの下にあるまま、
  * カーソルに素直に付いて動かす。ブラウザの既定の絵は文字・アイコンが濃いまま写り、透け方も決められず、下の「入る位置の線」・落とし先の枠が見えにくい
  * （送信待ちで作った見せ方を、アプリ全体にそろえた）。既定の絵は透明にして、写しを画面のいちばん上に重ね、ドラッグの間は dragover に合わせて動かす。
  * 動かしている物は、ドラッグの間だけ薄くする
  */
-export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after }: DragGhostOptions = {}): void {
+export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after }: DragGhostOptions = {}): DragGhost {
   const el = source ?? e.currentTarget;
-  if (!(el instanceof HTMLElement)) return;
+  if (!(el instanceof HTMLElement)) return { note: () => {} };
   e.dataTransfer.setDragImage(blankImage(), 0, 0);
   const rect = el.getBoundingClientRect();
   // つかんだ位置（物の左上から）。ドラッグの間、この点がカーソルの下に来るように写しを置く
@@ -109,6 +115,16 @@ export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after
     if (ghost.isConnected) el.setAttribute(SOURCE_ATTR, "");
     after?.();
   }, 0);
+
+  const note = document.createElement("span");
+  note.className = "drag-ghost-note";
+  return {
+    note: (text) => {
+      if (text === null) return note.remove();
+      note.textContent = text;
+      ghost.appendChild(note);
+    },
+  };
 }
 
 /**

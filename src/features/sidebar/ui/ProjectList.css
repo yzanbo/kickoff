@@ -93,10 +93,9 @@
     text-overflow: ellipsis;
   }
 
-  /* プロジェクトのタグ（ProjectTags）: チャット数の後ろに 1 行で並べる（折り返さず、はみ出した分は .workspace-sub で省略） */
+  /* グループの名前（ProjectGroupChip。スライドだけ）: チャット数の後ろに 1 行で並べる（はみ出した分は .workspace-sub で省略） */
 
-  .workspace-sub .project-tags {
-    flex-wrap: nowrap;
+  .workspace-sub .project-group-chip {
     margin-left: 6px;
   }
 
@@ -241,7 +240,8 @@
 
   .workspaces.rail .workspace-dots-divider {
     width: 18px;
-    height: 1px;
-    margin: 2px 0;
+    height: 9px;
+    margin: -2px 0;
+    padding: 4px 0;
   }
 }

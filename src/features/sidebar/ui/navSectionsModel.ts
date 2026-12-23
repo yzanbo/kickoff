@@ -1,0 +1,85 @@
+// サイドバーのプロジェクトの見出しと中身の木（純粋）。描く部品（ProjectList・WorkspaceDots）と、キーで行を移る並び（サイドバーの枠の pageIds）が
+// 同じ木を読む（別々に作ると、閉じたグループの中の行へキーで移ってしまう）
+import { slotLabel, splitByGroup, type GroupSlot, type ProjectGroupLayout } from "@shared/projects/groups";
+import { isCommonProject } from "@shared/projects/kinds";
+import type { Project } from "@shared/projects/types";
+import { foldRule, type FoldRule } from "@/foundation/ui/hooks/foldRule";
+
+/** 見出し: グループ（slot が null なら No Project Group）か、グループが 1 つもないときの「固定」と「プロジェクト」 */
+export type SectionHead = { kind: "group"; slot: GroupSlot } | { kind: "pinned" } | { kind: "rest" };
+
+/** 見出し 1 つと中のプロジェクト（head が null なら見出しを出さない） */
+export interface NavSection {
+  head: SectionHead | null;
+  projects: Project[];
+}
+
+/** 上から描く順（共通 → 見出しごと → アーカイブしたもの） */
+export interface NavSections {
+  common: Project[];
+  sections: NavSection[];
+  archived: Project[];
+}
+
+/**
+ * 出している並び ordered を見出しごとに分ける（順は変えない）。hideEmpty（検索・絞り込みの間）なら、中身のないグループの見出しを出さない。
+ * グループが 1 つもなければ、固定したものがあるときだけ「固定」と「プロジェクト」に分ける
+ */
+export function navSections(ordered: readonly Project[], isArchived: (id: number) => boolean, layout: ProjectGroupLayout, hideEmpty: boolean): NavSections {
+  const shown = ordered.filter((p) => !isCommonProject(p) && !isArchived(p.id));
+  return {
+    common: ordered.filter(isCommonProject),
+    sections: layout.groups.length > 0 ? groupSections(shown, layout, hideEmpty) : pinSections(shown),
+    archived: ordered.filter((p) => isArchived(p.id)),
+  };
+}
+
+const groupSections = (shown: readonly Project[], layout: ProjectGroupLayout, hideEmpty: boolean): NavSection[] =>
+  splitByGroup(shown, layout)
+    .filter((s) => !hideEmpty || s.projects.length > 0)
+    .map(({ slot, projects }) => ({ head: { kind: "group", slot }, projects }));
+
+function pinSections(shown: Project[]): NavSection[] {
+  const pinned = shown.filter((p) => p.pinned);
+  if (pinned.length === 0) return [{ head: null, projects: shown }];
+  const all: NavSection[] = [
+    { head: { kind: "pinned" }, projects: pinned },
+    { head: { kind: "rest" }, projects: shown.filter((p) => !p.pinned) },
+  ];
+  return all.filter((s) => s.projects.length > 0);
+}
+
+/** グループの開閉を覚える場所（プロジェクトから下の "sidebar" と分ける。「すべて閉じる / 開く」はグループを変えない） */
+export const GROUP_FOLD_PLACE = "sidebarGroups";
+
+/** グループの見出しの開閉のキー（場所 GROUP_FOLD_PLACE の中） */
+export const groupFoldKey = (slot: GroupSlot): string => (slot ? `g${slot.id}` : "none");
+
+/** 見出しを見分けるキー（グループは開閉のキーと同じ） */
+export const sectionKey = (head: SectionHead | null): string => (head === null ? "all" : head.kind === "group" ? groupFoldKey(head.slot) : head.kind);
+
+/** 見出しの開閉の決まり（初めは開く。グループでない見出しは閉じられない） */
+export const sectionFold = (head: SectionHead | null): FoldRule => (head?.kind === "group" ? foldRule(groupFoldKey(head.slot), true) : { kind: "always" });
+
+/** 縦並びで見えているプロジェクトの ID（閉じたグループの中を除く。上から描く順） */
+export const openPageIds = (nav: NavSections, isOpen: (section: NavSection) => boolean): number[] =>
+  [...nav.common, ...nav.sections.filter(isOpen).flatMap((s) => s.projects), ...nav.archived].map((p) => p.id);
+
+/**
+ * スライドの丸の列で、手前に区切りの線を引く丸（プロジェクトの ID → 線に指を置くと出す、線の後ろのまとまりの名前。null は名前なし）。
+ * グループがあればグループの境だけ、なければ固定したものの後ろだけに引く（列の先頭には引かない）
+ */
+export function dotBreaks({ common, sections, archived }: NavSections): ReadonlyMap<number, string | null> {
+  const breaks = new Map<number, string | null>();
+  const parts: { first: Project | undefined; name: string | null; line: boolean }[] = [
+    ...sections.map((s, i) => ({ first: s.projects.at(0), name: s.head?.kind === "group" ? slotLabel(s.head.slot) : null, line: s.head?.kind === "group" || sections[i - 1]?.head?.kind === "pinned" })),
+    { first: archived.at(0), name: "アーカイブしたプロジェクト", line: sections.at(-1)?.head?.kind === "group" },
+  ];
+  let before = common.length > 0;
+  for (const { first, name, line } of parts) {
+    if (!first) continue;
+    if (line && before) breaks.set(first.id, name);
+    before = true;
+  }
+  return breaks;
+}

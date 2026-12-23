@@ -9,7 +9,8 @@
 | LST-002 | 作成先のチップ付きの新しいチャット | sidebar | M |
 | LST-003 | プロジェクトを縦並び・スライドで並べる | sidebar | E:sidebar-slide-back,M |
 | LST-004 | スワイプ・丸・キーでプロジェクトを切り替える | sidebar | M |
-| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える | sidebar | M |
+| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える（グループの境をまたぐと所属も変わる） | sidebar | T:projectDropPlan,M |
+| LST-108 | プロジェクトをグループの見出しごとに並べ、畳む・見出しを並べ替える（スライドは丸の間に線） | sidebar | T:navSectionsModel,projects/core/groups/routes,M |
 | LST-006 | プロジェクトのカードで開閉し状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,E:sidebar-common-only-fold,M |
 | LST-007 | チャットを名前と中身で探す | sidebar | E:sidebar-closed-current,M |
 | LST-008 | チャットのまとめ方と並び順を選ぶ | chatList | T:bucketOrderModel,pageBucketsModel,E:sidebar-child-row-drop,M |

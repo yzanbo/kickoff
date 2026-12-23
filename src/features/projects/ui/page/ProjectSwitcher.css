@@ -36,11 +36,11 @@
   }
 
   /*
-   * 切り替えのメニュー: プロジェクトの行は名前の右にタグのチップを 1 行で出す（ProjectTags）。タグは 20 個 × 30 文字まで付くので、
-   * メニューの幅に上限を付け、足りないときはタグの側を先に縮めてチップごとに「…」で省く（名前を残すため）
+   * 切り替えのメニュー: プロジェクトの行は名前の右にグループの名前を出す（ProjectGroupChip）。グループの名前は 60 文字まで付くので、
+   * メニューの幅に上限を付け、足りないときはグループの側を先に縮めて「…」で省く（プロジェクトの名前を残すため）
    */
 
-  /* 列を minmax(0, 1fr) にする（既定の auto では、行がタグを含めた最小の幅より狭くなれず、横にはみ出してスクロールが出る） */
+  /* 列を minmax(0, 1fr) にする（既定の auto では、行がグループの名前を含めた最小の幅より狭くなれず、横にはみ出してスクロールが出る） */
   .project-switch-menu {
     grid-template-columns: minmax(0, 1fr);
     max-width: min(440px, calc(100vw - 16px));
@@ -51,18 +51,8 @@
     flex: 1 1 auto;
   }
 
-  .project-switch-tags {
+  .project-switch-group {
     flex: 0 4 auto;
-    flex-wrap: nowrap;
     max-width: 55%;
-    overflow: hidden;
-  }
-
-  /*
-   * チップは中身の幅より狭くなれないのが既定なので、縮めて名前を「…」で省く。2〜3 文字のタグは省かずに済むよう、中身の幅と 4em の
-   * 小さいほうは残す（4em だけだと短いタグが広がる）。それでも入らない分は端で切る
-   */
-  .project-switch-tags .project-tag {
-    min-width: calc-size(max-content, min(size, 4em));
   }
 }

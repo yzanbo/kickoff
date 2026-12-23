@@ -4,7 +4,7 @@
 
 ## 地図
 - 型と並びの計算 `@shared/projects/groups.ts`・取り決め `@shared/projects/groupContract.ts`
-- 画面: 一覧の店 `store.ts`（`useProjectGroups`）
+- 画面: 一覧の店 `store.ts`（`useProjectGroups`）・プロジェクトのドラッグ `useProjectDrag`（行き先 `projectDropPlan`）・見出しの並べ替え `useSlotReorder`・名前のバッジ `ProjectGroupChip`
 - コア: 表 `core/groups/schema.ts`・店 `store.ts`・手順 `service.ts`・ルート `routes.ts`
 
 ## 決まり
@@ -13,3 +13,5 @@
 - 所属だけを変える・アーカイブから戻すと、`position` を全体の最後にする（グループと固定で分けて並べるので、そのグループの最後になる）。位置を選んで落としたときは `PUT /api/projects/order` の `moved` で、所属と並びを一緒に書く。
 - 並びを決める関数は `sidebarOrder` と `projectSections` の 2 つだけ（後者を平らにしたものが前者）。`layout` は省けない引数にして、渡し忘れを型の検査で見つける。
 - 新しいグループの番号は No Project Group の位置も数えて決める。消しても、残りの番号は振り直さない。
+- プロジェクトのドラッグは画面ごとに作らず `useProjectDrag` を使う（行き先・線の場所・写しに添えるグループの名前がそろう）。前後を決める見出しの行には `data-drop-row` を付ける。
+- 閉じたグループを開いて見せるのは、利用者が選んだときと開いている画面が変わったときだけ（選んでいるプロジェクトの変化に結び付けると、起動や一覧の読み込みでも開く）。
