@@ -13,7 +13,7 @@ import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 
 /**
  * 確認の状態の直すボタン（button。［仕様修正開始］・［実装後レビュー指摘を直す］）のポップオーバーの状態と、頼む操作。直すのは直す範囲の ☑ の付いた指摘（selectedIds の数を見せる）。
- * ［実装後レビュー指摘を直す］はレビュー時の作業場所を既定にし、使えない・不明な場合は利用者が修正先を選んでから頼む。［仕様修正開始］は .md だけを直すので、
+ * ［実装後レビュー指摘を直す］はレビュー時の作業場所を既定にし、使えない・不明な場合は利用者が修正先を選んでから頼む。［仕様修正開始］は仕様書と設計書だけを直すので、
  * 作業場所を選ばず、新しいチャットは本体で始める。選んだもの（頼む先・作業場所・頼む文・ステップを書いたら止まる）はポップオーバーを閉じても覚え、頼んだら既定に戻す
  */
 export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: StartButton, selectedIds: readonly number[]) {

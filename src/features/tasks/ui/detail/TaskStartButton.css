@@ -1,6 +1,6 @@
 /* 1 件の画面のボタン（features/tasks/detail/TaskStartButton）: 見出しの下の行の右端（状態のチップの下）と、ポップオーバーの中のブランチ名の欄・提案（BranchNameField）。ポップオーバーの組み立てと選ぶ行は TaskStartFrame.css、［∨］は DetailsToggle.css */
 @layer feature {
-  /* 頼むボタン（仕様レビュー修正済みは 2 つ並ぶ） */
+  /* 頼むボタン */
   .task-start {
     flex: none;
     display: flex;

@@ -10,7 +10,7 @@ import { startLockOf, startRowOf } from "./taskStartModel";
 import { useTaskStart } from "./useTaskStart";
 
 /**
- * 1 件の画面の頼むボタン（見出しの下の行の右端。状態ごとの並びは @shared/tasks/startButtons。仕様レビュー修正済みは［再レビュー］［実行する］の 2 つ。
+ * 1 件の画面の頼むボタン（見出しの下の行の右端。状態ごとの並びは @shared/tasks/startButtons。仕様レビュー修正済みは［再レビュー］［設計を頼む］［実行する］の 3 つ。
  * ロック中は前にロックしているチャットを開くボタン。どちらもない状態には何も出さない。startRowOf）。始めている間は、始めたときの状態で並べる
  * （ボタンの移す先へ移した知らせでボタンが入れ替わり、始めているポップオーバーが閉じる前に消えないように）
  */

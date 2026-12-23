@@ -11,7 +11,7 @@ type RecordRow = { id: number; task_id: number; side: ReviewSide; created_at: st
 
 const factOf = (r: FactRow) => ({ id: r.id, side: r.side, status: r.status, selected_for_fix: r.selected_for_fix === 1 });
 
-/** 要約に使う記録の側（仕様の大グループのあいだは仕様側、ほかは実装側。直す範囲と同じ決め方） */
+/** 要約に使う記録の側（仕様と設計の大グループのあいだは仕様側、ほかは実装側。直す範囲と同じ決め方） */
 const countSideOf = (state: TaskState): ReviewSide => sideOfPhase(taskPhaseOf(state));
 
 export function createFixRecordStore(db: DatabaseSync) {

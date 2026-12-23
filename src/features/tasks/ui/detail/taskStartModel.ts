@@ -177,7 +177,7 @@ function executePlaceOf(chat: Pick<Chat, "worktree_path"> | null, moveBlock: str
  * - 実行する: Git の作業場所があるプロジェクトだけ（executePlaceOf）
  * - 直し: 新しいチャットで頼み、実行したチャットのワークツリー（taskWorktree）があるときだけ。既定はそこ（本体では実行した変更が見えない）。
  *   新しいワークツリーは選ばせない（本体のいまのコミットから作るので、やはり変更が見えない）。いまあるチャットは、そのチャットの作業場所のまま
- * - 仕様側（仕様レビュー開始・仕様修正開始）・続けるは、いまのまま（新しいチャットなら本体）
+ * - 仕様側（仕様レビュー開始・仕様修正開始）・設計を頼む・続けるは、いまのまま（新しいチャットなら本体）
  */
 export function placeChoiceOf(
   kind: TaskPromptKind,

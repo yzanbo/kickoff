@@ -42,7 +42,7 @@ export function TaskStateChip({ state, className, children, ...rest }: { state: 
 
 /**
  * タスクの大グループのまとまりのバッジ（ボードのタスクの状態の列の見出し。名前と数を ToneChip に入れる）。phase が null はタスクなしの列。
- * 色は .css の data-task-phase で決める（仕様・実装・レビューは誰の番の違う状態が混ざるので、誰の番の色を付けない）
+ * 色は .css の data-task-phase で決める（仕様・設計・実装・レビューは誰の番の違う状態が混ざるので、誰の番の色を付けない）
  */
 export function TaskPhaseTone({ phase, count }: { phase: TaskPhase | null; count?: number }) {
   return (

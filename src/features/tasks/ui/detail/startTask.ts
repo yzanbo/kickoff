@@ -51,7 +51,7 @@ export async function startInNewChat(
 ): Promise<boolean> {
   const fx = { ...DEFAULT_NEW_CHAT_EFFECTS, ...opts.effects };
   let target = at.branch;
-  // 本体で始めるときは通常は作業中確認を出すが、実装後レビューと仕様側（.md だけを読み書きする）はそのまま本体で始める
+  // 本体で始めるときは通常は作業中確認を出すが、実装後レビューと、仕様側・設計（文書だけを読み書きする）はそのまま本体で始める
   if (target === null && at.worktreePath === null && place.hasGitWorkplace && opts.checkBusy !== false) {
     const choice = await fx.checkBusy(projectId, null, { initialBranch: place.initialBranch });
     if (!choice) return false;
