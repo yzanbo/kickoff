@@ -14,7 +14,6 @@
   "mobile/src/chat/usePrNoticeSheet.tsx": "保存（設定・下書きなど）",
   "mobile/src/chat/useReadState.ts": "読み込みの答え",
   "mobile/src/chat/useTaskWaitsSheet.tsx": "タイマーか描く順番",
-  "mobile/src/state/drafts.ts": "0117 でなくす",
   "mobile/src/state/hosts.tsx": "ほかのウィンドウかメインプロセス",
   "mobile/src/state/useHostState.ts": "読み込みの答え",
   "src/app/renderer/App.tsx": "React の外の店か登録表",
