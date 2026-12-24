@@ -30,10 +30,10 @@ const pick = (ids) =>
 /** いまの様子（開いているダイアログの題と、選んでいるチャット） */
 const state = inSidebar(`${MOVE} return { dialog: dialogTitle(), selected: selected() };`);
 
-/** Esc を 1 回だけ押し、押したあとの様子を返す */
+/** Esc を 1 回だけ押し、押したあとの様子を返す（確かめが閉じるまで待ち、その Esc で選んだものまで外れないかを、もう 2 フレーム見る） */
 async function escape(ctx) {
   await ctx.press("Escape");
-  await ctx.eval(inSidebar("await frame(); await frame(); return 1;"));
+  await ctx.eval(inSidebar(`${MOVE} ${until("dialogTitle() === null", "Esc で確かめが閉じる")} await frame(); await frame(); return 1;`));
   return ctx.eval(state);
 }
 
@@ -56,7 +56,7 @@ export default {
     const ask = inSidebar(`${MOVE} await moveTo(${JSON.stringify(GROUP)}); ${until("dialogTitle()", "確かめが出る")} return dialogTitle();`);
     out.asked = await ctx.eval(ask);
     out.afterEscape = await escape(ctx);
-    if (out.afterEscape.dialog === null) await ctx.eval(ask);
+    await ctx.eval(ask);
     await ctx.eval(inSidebar(`${ANSWER_HELPER} return answer("キャンセル");`));
     out.afterCancel = await ctx.eval(state);
 
@@ -78,7 +78,6 @@ export default {
         }`),
     );
     out.afterRefused = await escape(ctx);
-    if (out.afterRefused.dialog !== null) await ctx.eval(inSidebar(`${ANSWER_HELPER} return answer("OK");`));
 
     await ctx.eval(pick(plain));
     out.afterMove = await ctx.eval(

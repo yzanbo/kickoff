@@ -60,26 +60,32 @@ function makeContext(page, fixture, scripts) {
   };
 }
 
-/** 1 本を流す。通れば null、落ちれば理由 */
+/** 1 本を流す。通れば null、落ちれば理由（後片付けも落ちたら、そのあとに添える。後片付けの失敗で、確かめが落ちた理由を隠さない） */
 async function runOne(page, fixture, scenario) {
   const scripts = [];
   const ctx = makeContext(page, fixture, scripts);
-  try {
-    await withSavedStorage(page, async () => {
-      try {
+  const reasons = [];
+  /** 落ちたら理由を控えて続ける */
+  const attempt = async (label, run) => {
+    try {
+      await run();
+    } catch (e) {
+      reasons.push(`${label}${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  await attempt("保存を戻せない: ", () =>
+    withSavedStorage(page, async () => {
+      await attempt("", async () => {
         await scenario.setup(ctx);
         await scenario.act(ctx);
         await scenario.expect(ctx);
-      } finally {
-        // 戻す読み込み直しに差し替えを持ち込まない
-        for (const identifier of scripts) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }).catch(() => {});
-        await scenario.cleanup?.(ctx);
-      }
-    });
-    return null;
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e);
-  }
+      });
+      // 戻す読み込み直しに差し替えを持ち込まない
+      for (const identifier of scripts) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }).catch(() => {});
+      await attempt("後片付け: ", () => scenario.cleanup?.(ctx));
+    }),
+  );
+  return reasons.length ? reasons.join("\n") : null;
 }
 
 const names = process.argv.slice(2).filter((a) => !a.startsWith("--"));

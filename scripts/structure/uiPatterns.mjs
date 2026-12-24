@@ -48,9 +48,9 @@ export const UI_PATTERNS = [
     codeOnly: true,
     // 読むだけ
     allow: ["src/features/board/ui/useFeed.ts"],
-    // 失敗の種類を見分ける ApiError は読んでよい
-    forbid: [{ text: "Api", except: ["ApiError"] }, { text: '"/api/' }, { text: "`/api/" }],
-    message: "サイドバーとボードから、コアの API を直に呼ばない（グループは createGroup・useGroupActions・useGroupTargets、プロジェクトの並べ替えは useProjectDrag。読むだけなら、理由を書いて allow へ）",
+    // 失敗の種類を見分ける ApiError と、読み込む場所（@/foundation/ui/api/…）は書いてよい。パスは、囲む引用符・前に付くメソッドによらず見る。確かめずに親から外す detachChildNow も止める
+    forbid: [{ text: "Api", except: ["ApiError"] }, { text: "/api/", except: ["/ui/api/"] }, { text: "detachChildNow" }],
+    message: "サイドバーとボードから、コアの API を直に呼ばない（グループは createGroup・useGroupActions・useGroupTargets、親から外すのは detachToList・raiseChildren、プロジェクトの並べ替えは useProjectDrag。読むだけなら、理由を書いて allow へ）",
   },
   // 並べ替えの保存は、失敗を知らせ、保存できてから画面の設定を変える関数だけが呼ぶ
   {

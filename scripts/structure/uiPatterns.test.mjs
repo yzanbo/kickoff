@@ -12,13 +12,16 @@ function stopsBy(name) {
   return (file, source) => checkPatterns(new Map([[file, source]]), { layers, patterns: [rule] }).length > 0;
 }
 
-test("list-shared-actions: サイドバーとボードから、コアの API を名前で呼んでも、パスを直に書いても止まる", () => {
+test("list-shared-actions: サイドバーとボードから、コアの API を名前で呼んでも、パスを直に書いても（引用符・メソッドの書き方によらず）、確かめずに親から外しても止まる", () => {
   const stops = stopsBy("list-shared-actions");
   for (const source of [
     'import { groupsApi } from "@/features/groups/ui";',
     "void chatsApi.setChatGroup(chat.id, groupId);",
     'request("PUT", "/api/projects/order", { ids });',
     'request("DELETE", `/api/groups/${groupId}`);',
+    "request('DELETE', '/api/groups/1');",
+    'request("PATCH /api/groups/:id", { params, body });',
+    'import { detachChildNow } from "@/features/childChats/ui";',
   ]) {
     for (const file of ["src/features/sidebar/ui/useGroupSections.ts", "src/features/board/ui/ProjectGroupColumns.tsx"]) assert.ok(stops(file, source), `${file}: ${source}`);
   }
@@ -28,6 +31,7 @@ test("list-shared-actions: 共通の操作を使う・失敗の種類を見分�
   const stops = stopsBy("list-shared-actions");
   assert.ok(!stops("src/features/sidebar/ui/useGroupSections.ts", "saveGroupOrder(projectId, move);"));
   assert.ok(!stops("src/features/board/ui/ProjectGroupColumns.tsx", "if (e instanceof ApiError) return e.message;"));
+  assert.ok(!stops("src/features/board/ui/useFeed.ts", 'import { useServerEvent } from "@/foundation/ui/api/events";'));
   assert.ok(!stops("src/features/board/ui/AGENTS.md", "グループは `groupsApi` でなく `createGroup` を通す"));
   assert.ok(!stops("src/features/chatPanel/ui/clusters/TabClusterHead.tsx", "void groupsApi.createGroup(projectId, body);"));
 });
