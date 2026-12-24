@@ -5,6 +5,7 @@ import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { Dragged, ReceiverLookup } from "./dropTargetModel";
 
 export { bucketChats, type BucketContext } from "./buckets";
+export { draftTaskPhase } from "./bucketHeads";
 export { arrangeBuckets, chatListOrder } from "./bucketOrderModel";
 export { overHandling, resolveDrop, type Dragged, type DropTargetRef, type TargetVerdict } from "./dropTargetModel";
 

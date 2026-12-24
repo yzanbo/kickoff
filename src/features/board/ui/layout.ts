@@ -129,6 +129,8 @@ export function boardLayout(state: BoardViewState, kind: BoardKind) {
     /** グループの列の中を状態で小分けにする */
     byState: byGroup && state.columns === "groupsState",
     flat,
+    /** 列をつないだタスクの状態で分ける */
+    taskColumns,
     groupLanes,
     taskLanes,
     bucketBy,

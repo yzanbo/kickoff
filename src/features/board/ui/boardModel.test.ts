@@ -156,13 +156,16 @@ test("グループ×状態: グループの列の中を状態の順に分け、�
   assert.deepEqual(boardRangeOrder(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }), DEFAULTS), [8, 5, 4, 7, 1, 3]);
 });
 
-test("タスクの状態の列: 下書きはタスクなしの列の頭に入り、下書きの列は出さない", () => {
-  const model = boardModelOf("project", { view: "board", lanes: "none", columns: "taskState" });
+test("タスクの状態の列: 下書きは、送るとつなぐタスクの状態の列の頭に入る（つながないもの・もうないタスクのものはタスクなし）。下書きの列は出さない", () => {
+  const moreDrafts = { d4: { task: { number: 1, name: "タスク1" } }, d5: { task: { number: 99, name: "消したタスク" } } };
+  const model = boardModelOf("project", { view: "board", lanes: "none", columns: "taskState" }, { ...BASE_BOARD_DATA, moreDrafts });
   assert.ok(model.kind === "kanban" && model.whole?.kind === "columns");
   assert.equal(model.whole.draftColumn, null);
+  // タスク 1 は実装中（チャット 3 と同じ列）
+  const home = model.whole.columns.find((c) => c.active.some((chat) => chat.id === 3))?.bucket.key;
   assert.deepEqual(
     model.whole.columns.filter((c) => c.drafts.length > 0).map((c) => [c.bucket.key, c.drafts.map((d) => d.key)]),
-    [["p1/phase:none", ["d1", "d2"]]],
+    [[home, ["d4"]], ["p1/phase:none", ["d1", "d2", "d5"]]],
   );
   assert.deepEqual(boardRangeOrder(model, DEFAULTS), [3, 5, 8, 7, 4, 1]);
 });

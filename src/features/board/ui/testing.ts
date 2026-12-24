@@ -9,7 +9,7 @@ import { makeProject } from "@shared/projects/testing";
 import type { Project } from "@shared/projects/types";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { bucketChats, type BucketContext } from "@/features/chatList/ui/testing";
+import { bucketChats, draftTaskPhase, type BucketContext } from "@/features/chatList/ui/testing";
 import type { SavedUngroupedSpot } from "@/features/groups/ui";
 import { archiveMatches } from "./archiveFilter";
 import { buildBoardModel, type BoardModel } from "./boardModel";
@@ -112,6 +112,8 @@ export interface BoardData {
   projectGroups?: { layout: ProjectGroupLayout; projects: Project[] };
   /** 決まったチャットに足すチャット（フォルダの見つからない作業場所のチャットなど） */
   more?: readonly Chat[];
+  /** 決まった下書きに足す下書き（プロジェクト 1。タスクにつなぐものなど） */
+  moreDrafts?: Readonly<Record<string, Partial<PlacedDraft>>>;
 }
 
 export const BASE_BOARD_DATA: BoardData = { archive: "all", ungroupedAt: {} };
@@ -121,7 +123,8 @@ export function boardModelOf(kind: BoardKind, state: BoardComboState, data: Boar
   const layout = boardLayout({ ...DEFAULT_BOARD_VIEW[kind], ...state, archive: data.archive }, kind);
   const projectId = kind === "project" ? 1 : undefined;
   const chats = [...boardChats(), ...(data.more ?? [])].filter((c) => archiveMatches(c, data.archive) && (projectId === undefined || c.project_id === projectId) && (!data.allGrouped || c.group_id !== null));
-  const drafts = BOARD_DRAFTS.filter((d) => (projectId === undefined || d.projectId === projectId) && (!data.allGrouped || d.group !== undefined));
+  const moreDrafts = Object.entries(data.moreDrafts ?? {}).map(([key, patch]) => draft(key, 1, patch));
+  const drafts = [...BOARD_DRAFTS, ...moreDrafts].filter((d) => (projectId === undefined || d.projectId === projectId) && (!data.allGrouped || d.group !== undefined));
   const projects = kind === "all" ? (data.projectGroups?.projects ?? [makeProject(1), makeProject(2)]) : undefined;
   const buckets = bucketChats(chats, { ...CONTEXT, by: layout.bucketBy, project: projectId, projects, drafts, keepEmpty: layout.keepEmpty });
   return buildBoardModel({
@@ -130,6 +133,7 @@ export function boardModelOf(kind: BoardKind, state: BoardComboState, data: Boar
     projectId,
     buckets,
     drafts,
+    draftPhase: (d) => draftTaskPhase(d, CONTEXT),
     feed: layout.feed ? { items: FEED_ITEMS, chats } : null,
     groupBuckets: (list, options) => bucketChats(list, { ...CONTEXT, ...options }),
     groupIds: (id) => CONTEXT.groupsOf?.(id).map((g) => g.id) ?? [],

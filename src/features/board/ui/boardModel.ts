@@ -4,6 +4,7 @@
 // 開閉の覚えのキー: プロジェクトのグループの見出しは projectGroup:<ID>（No Project Group は none）、レーンはレーンのまとまりのキー（覚えていなければ opensByDefault）、アーカイブ済み（初めは閉じる）は
 // `${レーン}/archived`・flat/archived・archived（レーンに分けないリスト）・feed/archived・`${状態の列}/archived`・`${グループの列}/archived` の 6 通り。
 // まとまりのキーの形（chatList の buckets.ts）は決め打ちしない
+import type { TaskPhase } from "@shared/chat/chatTask";
 import type { Chat, FeedItem } from "@shared/chat/types";
 import { groupOf, groupSlots, type GroupSlot, type ProjectGroupLayout } from "@shared/projects/groups";
 import { isUserProject } from "@shared/projects/kinds";
@@ -20,7 +21,7 @@ export interface FeedRow {
   item: FeedItem;
 }
 
-/** 状態の列 1 本（ボードの列・リストのまとまり）。drafts は列の頭の下書き（タスクの状態の列のタスクなしだけ）、archived はリストでは null（いちばん下にまとめる） */
+/** 状態の列 1 本（ボードの列・リストのまとまり）。drafts は列の頭の下書き（タスクの状態の列だけ）、archived はリストでは null（いちばん下にまとめる） */
 export interface StateColumnModel<D extends DraftTarget> {
   bucket: ChatBucket<D>;
   drafts: readonly D[];
@@ -45,7 +46,7 @@ export interface ListArchived<D extends DraftTarget> {
 
 /**
  * レーンの中身（レーンに分けないときはボード全体）: グループの列（全プロジェクトのボードはプロジェクトのレーンの中）・分けない並び・
- * 状態の列（ボード）・状態のまとまり（リスト）。draftColumn はいちばん左の「下書き」の列に出す下書き（タスクなしの列の頭に入れるときは null）。
+ * 状態の列（ボード）・状態のまとまり（リスト）。draftColumn はいちばん左の「下書き」の列に出す下書き（タスクの状態の列では、列の頭に入れるので null）。
  * newChat はグループの列で新しいチャットを始める所（newChatOf。グループは列ごとに足す。始められないレーンの中では null）
  */
 export type BoardPart<D extends DraftTarget> =
@@ -105,6 +106,8 @@ export interface BoardModelInput<D extends DraftTarget> {
   buckets: readonly ChatBucket<D>[];
   /** ボードの下書き（全プロジェクトのボードは出しているプロジェクトの分） */
   drafts: readonly D[];
+  /** 下書きを送るとつなぐタスクの大グループ（タスクの状態の列で、どの列の頭に入れるか。null はタスクなしの列） */
+  draftPhase: (draft: D) => TaskPhase | null;
   /** フィードの返答（返答の新しい順）と、絞り込んだチャット（layout.feed のときだけ読む） */
   feed: { items: readonly FeedItem[]; chats: readonly Chat[] } | null;
   /** グループの列のまとまり分け（チャットのないグループも出す） */
@@ -121,11 +124,6 @@ const NO_DRAFTS: readonly never[] = Object.freeze([]);
 
 /** いちばん下の閉じたまとまり「アーカイブ済み」（初めは閉じる。ArchivedFold と同じ。0 件なら描かない） */
 const archivedRun = <T>(key: string, items: readonly T[]): ArchivedItems<T> => ({ open: foldRule(key, false), items });
-
-/**
- * 下書きを入れる列のキー: タスクの状態の列ではタスクなしの列（下書きはタスクにつながらない）。状態の列では null（いちばん左に「下書き」の列を足す）
- */
-const draftHomeOf = <D extends DraftTarget>(columns: readonly ChatBucket<D>[]): string | null => columns.find((c) => c.kind === "taskPhase" && c.taskPhase === null)?.key ?? null;
 
 /** ボードのモデルを作る（同じ入力なら同じ木） */
 export function buildBoardModel<D extends DraftTarget>(input: BoardModelInput<D>): BoardModel<D> {
@@ -177,11 +175,11 @@ function partOf<D extends DraftTarget>(
     return { kind: "flat", drafts: at.drafts, active, archived: archivedRun(at.archivedKey, archived) };
   }
   const list = layout.view === "list";
-  const home = draftHomeOf(at.columns);
-  const draftColumn = home === null ? at.drafts : null;
+  // 下書きはまだ状態を持たないので、状態の列ではいちばん左に「下書き」の列を足す。タスクの状態の列では、送ると入る列の頭に入れる
+  const draftColumn = at.columns.some((c) => c.kind === "taskPhase") ? null : at.drafts;
   const columns = at.columns.map((bucket) => {
     const [active, archived] = splitArchived(bucket.chats);
-    return { bucket, drafts: bucket.key === home ? at.drafts : NO_DRAFTS, active, archived: list ? null : archivedRun(`${bucket.key}/archived`, archived) };
+    return { bucket, drafts: bucket.kind === "taskPhase" ? at.drafts.filter((d) => input.draftPhase(d) === bucket.taskPhase) : NO_DRAFTS, active, archived: list ? null : archivedRun(`${bucket.key}/archived`, archived) };
   });
   if (!list) return { kind: "columns", draftColumn, columns };
   // リスト: 下書き → 状態ごと → いちばん下にアーカイブ済み（中を状態ごとに分ける）

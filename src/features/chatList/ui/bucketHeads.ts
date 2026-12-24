@@ -159,7 +159,15 @@ function draftTask({ projectId, task }: DraftTarget, ctx: BucketContext): HeadTa
   return list ? list.find((t) => t.number === task.number) : { number: task.number, name: task.name, state: null };
 }
 
-/** 下書きが入るまとまり（状態・タスクの状態で分けるときは入れない = undefined） */
+/**
+ * 下書きを送るとつなぐタスクの大グループ（ボードのタスクの状態の列で、下書きの入る列）。つながないもの・一覧がまだ届かず状態の分からないものは null（タスクなしの列）
+ */
+export function draftTaskPhase(target: DraftTarget, ctx: BucketContext): TaskPhase | null {
+  const state = draftTask(target, ctx)?.state ?? null;
+  return state === null ? null : taskPhaseOf(state);
+}
+
+/** 下書きが入るまとまり（状態・タスクの状態で分けるときは入れない = undefined。タスクの状態の列には、ボードが draftTaskPhase で入れる） */
 export function draftHead(target: DraftTarget, by: BucketBy | undefined, ctx: BucketContext, project?: number): BucketHead | undefined {
   switch (by) {
     case undefined:
