@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_PHASES } from "@shared/chat/chatTask";
 import { makeCandidateItem, makePendingFolder, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
-import { allCandidates, boardView, candidateCount, candidatesInFolder, isEmptyView, phaseOpenByDefault, phaseTaskCount, taskCount, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { allCandidates, boardView, candidateCount, candidatesInFolder, isEmptyView, phaseOpenByDefault, phaseTaskCount, taskCount, withCandidateItem, withMovedCandidates, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
 
 const board = makeTaskBoard({
   tasks: [
@@ -167,4 +167,33 @@ test("一覧の値を直す: 候補はパスで置き換え、新しい候補は
   assert.deepEqual(removed.candidates.map((i) => i.path), ["直下.md", "案/b.md", "やめた.md"]);
   assert.deepEqual(removed.candidate_headings, board.candidate_headings);
   assert.equal(withoutCandidateItem(board, "ない.md"), board);
+});
+
+const movedBoard = makeTaskBoard({
+  candidates: ["画面/a.md", "画面/奥/b.md", "画面案/c.md", "d.md"].map((p) => makeCandidateItem(p)),
+  candidate_headings: ["画面", "画面/奥", "画面案"],
+});
+
+test("動いた候補・フォルダ: パス・名前・フォルダを付け替え、名前の頭が同じだけのフォルダは変えない。2 回当てても・関係なくても同じ値", () => {
+  const renamed = withMovedCandidates(movedBoard, "画面", "見た目");
+  assert.deepEqual(renamed.candidates.map((i) => [i.path, i.heading]), [["見た目/a.md", "見た目"], ["見た目/奥/b.md", "見た目/奥"], ["画面案/c.md", "画面案"], ["d.md", null]]);
+  assert.deepEqual(renamed.candidate_headings, ["見た目", "見た目/奥", "画面案"]);
+  assert.equal(withMovedCandidates(renamed, "画面", "見た目"), renamed);
+  const file = withMovedCandidates(movedBoard, "d.md", "新/中/e.md");
+  assert.deepEqual([file.candidates[3]?.name, file.candidates[3]?.heading], ["e", "新/中"]);
+  assert.deepEqual(file.candidate_headings, ["画面", "画面/奥", "画面案", "新", "新/中"]);
+  assert.equal(withMovedCandidates(movedBoard, "ない.md", "x.md"), movedBoard);
+  assert.equal(withMovedCandidates(movedBoard, "", "x"), movedBoard);
+});
+
+test("動いた候補: 行き先がもう一覧にあれば、前のパスの行（同じ仮の名前であとから作ったもの）を動かさない", () => {
+  const again = withCandidateItem(withMovedCandidates(movedBoard, "d.md", "e.md"), makeCandidateItem("d.md"));
+  assert.equal(withMovedCandidates(again, "d.md", "e.md"), again);
+});
+
+test("動いた候補・フォルダ: タスク候補からなくなったもの（中のものも）と、.md でなくなったものは外す", () => {
+  const gone = withMovedCandidates(movedBoard, "画面", null);
+  assert.deepEqual([gone.candidates.map((i) => i.path), gone.candidate_headings], [["画面案/c.md", "d.md"], ["画面案"]]);
+  assert.equal(withMovedCandidates(gone, "画面", null), gone);
+  assert.deepEqual(withMovedCandidates(movedBoard, "d.md", "d.txt").candidates.map((i) => i.path), ["画面/a.md", "画面/奥/b.md", "画面案/c.md"]);
 });

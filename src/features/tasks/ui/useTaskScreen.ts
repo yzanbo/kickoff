@@ -8,6 +8,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { openInDocsWindow } from "@/features/notes/ui";
 import { tasksApi } from "./api";
 import { boardView } from "./boardModel";
+import { useFoundCandidates } from "./useFoundCandidates";
 import { importPendingFolders, trashPendingFolder } from "./list/pendingActions";
 import { needsImportConfirm } from "./list/pendingModel";
 import { listTabMarksOf } from "./list/taskTabsModel";
@@ -74,7 +75,8 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
     board.data,
   );
   const searching = screen === "search";
-  const hits: TaskSearchResult | null = searching ? (search.results[0] ?? null) : null;
+  const found = useFoundCandidates(projectId, search.results[0] ?? null);
+  const hits: TaskSearchResult | null = searching ? found.hits : null;
   // 初めての検索の結果が届くまでは出さない（全部を出してから絞ると行が跳ねる）
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const { visible: visibleIds, chats: visibleChats, highlighted } = useTaskHighlight(projectId);

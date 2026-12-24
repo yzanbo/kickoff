@@ -1,7 +1,9 @@
 // タスクの一覧のまとまりの開閉の計算。覚えている開閉（ui:fold）に、目立たせる行のあるまとまりの一時的な開きと、押して畳んだ印を重ねる。
 // 一時的な開きと印の覚え（FoldMemo）はウィンドウごとに 1 つ（./foldMemo.ts）で、新しいチャットが見えたときだけ作り直す
 import { hasStateHeads, taskPhaseOf, type TaskPhase } from "@shared/chat/chatTask";
+import { isUnder, remapPrefix } from "@shared/foundation/path";
 import type { TaskState, TaskSummary } from "@shared/tasks/types";
+import type { CandidateMove } from "@/features/tasks/ui/candidateMoveModel";
 
 /** まとまりの開閉の覚え（ui:fold の place "tasks" の中のキー。プロジェクトごとに覚える） */
 export const foldKey = {
@@ -12,6 +14,14 @@ export const foldKey = {
   /** 状態の小見出し（小見出しを出す大グループの状態だけ。完了・取消は大グループの見出しのキー） */
   state: (projectId: number, state: TaskState) => `${projectId}:state:${state}`,
 };
+
+/** フォルダが動いたあとの覚えのキー（中のフォルダも。関係なければ同じキー・なくなったら null）。候補 1 件の動きでは、どのキーも変わらない */
+export function movedFoldKey(key: string, { projectId, from, to, toProjectId }: CandidateMove): string | null {
+  const head = foldKey.heading(projectId, "");
+  const heading = key.startsWith(head) ? key.slice(head.length) : null;
+  if (heading === null || !isUnder(heading, from)) return key;
+  return to === null ? null : foldKey.heading(toProjectId, remapPrefix(heading, from, to));
+}
 
 /** 一時的な開きと押して畳んだ印の覚え（キーは foldKey。プロジェクトを含むので、ほかのプロジェクトの一覧には効かない） */
 export interface FoldMemo {

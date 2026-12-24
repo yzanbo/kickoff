@@ -1,6 +1,7 @@
 // ツールパネルのタスクの一覧のまとめ方（取り込み待ち・タスクの大グループと状態ごと・タスク候補）と検索での絞り込み、操作の応答で一覧の値を直す関数
 import { compareTasks, statesOfPhase, TASK_PHASES, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
-import { ancestorsOf, buildPathTree, type PathTreeNode } from "@shared/foundation/path";
+import { ancestorsOf, buildPathTree, isUnder, parentPath, remapPrefix, type PathTreeNode } from "@shared/foundation/path";
+import { candidateItemName, isCandidateFile } from "@shared/tasks/names";
 import { matchesWords, taskNumberTexts } from "@shared/tasks/search";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 
@@ -138,6 +139,25 @@ export function withCandidateItem(board: TaskBoard, item: CandidateItem): TaskBo
   const at = board.candidates.findIndex((i) => i.path === item.path);
   const candidates = at < 0 ? [...board.candidates, item] : board.candidates.map((i, k) => (k === at ? item : i));
   return { ...board, exists: true, candidates, candidate_headings: item.heading === null ? board.candidate_headings : withHeading(board.candidate_headings, item.heading) };
+}
+
+/**
+ * 候補 1 件かフォルダ（中のものごと）が from から to へ動いた一覧にする（to が null なら外す）。関係なければ同じ値。読み込み中の応答と、操作の応答・知らせの両方で
+ * 重ねて当てられるので、2 回当てても同じ結果にする: 行き先がもう一覧にあれば、付け替えは済んでいる（前のパスの行が残っていれば、同じ仮の名前であとから作ったもの）
+ */
+export function withMovedCandidates(board: TaskBoard, from: string, to: string | null): TaskBoard {
+  const { candidates, candidate_headings: headings } = board;
+  if (from === "" || !(candidates.some((i) => isUnder(i.path, from)) || headings.some((h) => isUnder(h, from)))) return board;
+  if (to === null) return { ...board, candidates: candidates.filter((i) => !isUnder(i.path, from)), candidate_headings: headings.filter((h) => !isUnder(h, from)) };
+  if (candidates.some((i) => i.path === to) || headings.includes(to)) return board;
+  const moved = candidates.map((i) => {
+    const path = remapPrefix(i.path, from, to);
+    return path === i.path ? i : { ...i, path, heading: parentPath(path), name: candidateItemName(path) };
+  });
+  const parent = parentPath(to);
+  const renamed = headings.map((h) => remapPrefix(h, from, to));
+  // .md でなくなったものは候補でない（ノートの一覧で拡張子を変えたとき）
+  return { ...board, candidates: moved.filter((i) => isCandidateFile(i.path)), candidate_headings: parent === null ? renamed : withHeading(renamed, parent) };
 }
 
 /** タスク化した・ゴミ箱に入れた候補を一覧から外す（見出しは残す） */

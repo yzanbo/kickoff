@@ -10,7 +10,8 @@ import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
 import { useKeyedStore, useKeyedStores, useStore } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "./api";
-import { withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { withCandidateItem, withMovedCandidates, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { candidateMoveOf, moveTargetIn } from "./candidateMoveModel";
 import { allowProjectDrafts, allowTaskDrafts, forgetProjectDrafts, forgetTaskDrafts, taskDraftRemoval, taskDraftsAllowed } from "./detail/addDrafts";
 import { refsPointToTask } from "./refModel";
 import { chatMembershipChanged, withChatUpdate, withoutChat } from "./taskChatModel";
@@ -22,6 +23,14 @@ const boardStore = createKeyedStore<number, TaskBoard>({
   load: (projectId) => tasksApi("GET /api/projects/:projectId/tasks", { params: { projectId } }),
   maxAge: MAX_AGE_MS,
   refreshOnFocus: true,
+  // 動いた・ゴミ箱に入った候補は、取り直しを待たずに直す（フォルダの開閉の覚えは同じ知らせで付け替わるので（list/candidateFoldFollow）、
+  // 一覧だけ前のパスのままだと、閉じてあったフォルダが取り直すまで開いて見える）
+  reduce: {
+    notes: (board, e, projectId) => {
+      const move = candidateMoveOf(e);
+      return move?.projectId === projectId ? withMovedCandidates(board, move.from, moveTargetIn(move, projectId)) : board;
+    },
+  },
   // 外での変更も、コアが「タスク/」の中のノートの知らせを受けて読み直し、tasks を出す
   reloadOn: { tasks: (e, projectId) => e.project_id === projectId },
   dropOn: { project_deleted: (e) => e.id },

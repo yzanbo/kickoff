@@ -69,6 +69,22 @@ export function useFolds(place: string, keys: readonly string[]) {
 export const setFold = (place: string, key: string, open: boolean) => writeSetting(uiStorage.settings.fold(foldId(place, key)), open);
 
 /**
+ * その場所で覚えている開閉のキーを付け替える（キーに入れた名前が変わったとき）。map はキーを受けて、新しいキー・同じキー（変えない）・null（覚えを消す）を返す。
+ * 先にすべて読んで前のキーを消してから書く（付け替えの前と後のキーが重なっても、書いたばかりのものを消さないように）
+ */
+export function remapFolds(place: string, map: (key: string) => string | null): void {
+  const prefix = `${place}:`;
+  const changes = storedIds(uiStorage.settings.fold).flatMap((id) => {
+    if (!id.startsWith(prefix)) return [];
+    const key = id.slice(prefix.length);
+    const next = map(key);
+    return next === key ? [] : [{ key, next, open: read(place, key) }];
+  });
+  for (const { key } of changes) writeSetting(uiStorage.settings.fold(foldId(place, key)), undefined);
+  for (const { next, open } of changes) if (next !== null) writeSetting(uiStorage.settings.fold(foldId(place, next)), open);
+}
+
+/**
  * 場所の「すべて閉じる / 開く」（サイドバーの見出しの行）: その場所で覚えているまとまり（描いていないもの・閉じたプロジェクトの中も）をそろえ、
  * 描いているまとまり（useFold・useFolds の keys）にも知らせる
  */
