@@ -17,9 +17,9 @@ declare module "@/foundation/ui/navigation/popout" {
     /**
      * チャットのパネルのチャット（いちばん上の親）・送る前の新しいチャットのタブ（panel は移す元の欄、key はタブのキー。chatId がなければ新しいチャットで、
      * 中身（書きかけの文・添付など）は composer の新しいチャットの下書き（同じキー）にあり、どのウィンドウからも読める）。開いた別ウィンドウはタブの列を持ち、ほかのチャットのタブもドラッグで足せる
-     * （@/features/panel/ui/popout/tabWindow.ts）
+     * （@/features/panel/ui/popout/tabWindow.ts）。again: 1 は、始まりのタブが同じ、別のウィンドウ（ブラウザの別ウィンドウの again と同じ）
      */
-    chats: { panel: string; key: string; chatId?: number; projectId: number };
+    chats: { panel: string; key: string; chatId?: number; projectId: number; again?: number };
   }
 }
 
@@ -58,7 +58,7 @@ export const chatPopout: PopoutKind<"chat"> = {
 
 export const chatsPopout: PopoutKind<"chats"> = {
   kind: "chats",
-  fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" } },
+  fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" }, again: "number?" },
   label: "チャット",
   tabs: true,
   Page: ChatsTabWindowPage,

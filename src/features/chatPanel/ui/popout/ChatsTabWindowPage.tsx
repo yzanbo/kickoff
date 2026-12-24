@@ -17,7 +17,7 @@ const firstTab = (route: ChatsRoute): PanelTab => (route.chatId !== undefined ? 
 /** チャットの別ウィンドウ（タブの列を持ち、ほかのチャットのタブもドラッグで足せる。欄 cwin） */
 export function ChatsTabWindowPage({ route }: { route: ChatsRoute }) {
   // このウィンドウのチャットを、メインのウィンドウのチャットのパネルに出し直させない（タブは中の PopoutTabWindow が先に開く）
-  useEffect(() => announceWindowChats(), []);
+  useEffect(() => announceWindowChats(route), [route]);
   const panel = tabWindowPanel(route, "cwin");
   // ⌘N・⌘T（新しいチャット）は、このウィンドウの新しいタブ
   useCommandHandler(newChatInWindow, () => openNewChatInWindow(panel, route.projectId));

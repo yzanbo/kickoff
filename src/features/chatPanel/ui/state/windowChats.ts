@@ -1,6 +1,8 @@
-// チャットの別ウィンドウにあるチャットを、メインのウィンドウのチャットのパネルに出し直さない（不具合の候補 11-2）。
-// 別ウィンドウは開いたとき・メインのウィンドウが起動し直したとき（mainWindowReady）に自分のチャットのタブを知らせ、メインのウィンドウは表示だけ消したことにする
-import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+// チャットの別ウィンドウにあるチャットを、メインのウィンドウのチャットのパネルに出し直さない。
+// 別ウィンドウは、開いたとき・送ってチャットができたとき・メインのウィンドウが起動し直したとき（mainWindowReady）に自分のチャットのタブを知らせ、
+// メインのウィンドウは表示だけ消したことにする（どのプロジェクトの画面を出していても受ける。出していないパネルの分も覚える）
+import { onPopoutReopened, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { windowBus, type WindowBus } from "@/foundation/ui/navigation/windowBus";
 import { allPanels, chatKey, closeTab, parsePanelKey, syncPanel } from "@/features/panel/ui";
 import { chatsPanel } from "@/features/chat/ui";
 import type { LinkInput } from "./linkedTabs";
@@ -25,14 +27,28 @@ function windowChats(): HeldChat[] {
   );
 }
 
-/** チャットの別ウィンドウ: いまのチャットのタブをメインのウィンドウに知らせ、メインのウィンドウが起動し直したら知らせ直す。やめるときは返り値を呼ぶ */
-export function announceWindowChats(): () => void {
-  const post = () => {
+/** チャットの別ウィンドウ: このチャットは、このウィンドウにある */
+export const announceWindowChat = (projectId: number, chatId: number, bus: WindowBus = windowBus): void =>
+  bus.post("chatWindowTabs", { chats: [{ panel: chatsPanel(projectId), chatId }] });
+
+/**
+ * チャットの別ウィンドウ: いまのチャットのタブをメインのウィンドウに知らせ、メインのウィンドウが起動し直したら知らせ直す。やめるときは返り値を呼ぶ。
+ * もう開いているときにまた開かれたら、渡されたチャットだけを知らせる（⌘K の ⌘Enter は、メインのウィンドウのタブを閉じずに開く。
+ * 全部を知らせ直すと、利用者がメインのウィンドウでも開いたチャットまで閉じる）
+ */
+export function announceWindowChats(route: Extract<PopoutRoute, { kind: "chats" }>, bus: WindowBus = windowBus): () => void {
+  const announce = () => {
     const chats = windowChats();
-    if (chats.length > 0) postWindowMessage("chatWindowTabs", { chats });
+    if (chats.length > 0) bus.post("chatWindowTabs", { chats });
   };
-  post();
-  return onWindowMessage("mainWindowReady", post);
+  announce();
+  const offs = [
+    bus.on("mainWindowReady", announce),
+    onPopoutReopened(route, ({ projectId, chatId }) => chatId !== undefined && announceWindowChat(projectId, chatId, bus), bus),
+  ];
+  return () => {
+    for (const off of offs) off();
+  };
 }
 
 /** メインのウィンドウ: 別ウィンドウにあるチャットは、チャットのパネルにタブがあれば後始末なしで閉じ、連動で足し直さないよう表示だけ消したことにする */

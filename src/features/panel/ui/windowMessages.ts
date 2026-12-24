@@ -14,8 +14,11 @@ declare module "@/foundation/ui/navigation/windowBus" {
     sidePanels: { panels: [string, PanelState][] };
     /** メインのウィンドウから、ツールパネルの別ウィンドウにブラウザのタブを開くよう頼む（ターミナルの ⌘ クリック・ポート・Docker などの「ブラウザで開く」） */
     sideOpenBrowser: { panel: string; url: string };
-    /** タブ（ブラウザ・チャット）をほかのウィンドウへドラッグで移した（元の欄はそのタブを後始末なしで閉じる。layout/tabTransfer.ts） */
-    tabMovedOut: { panel: string; key: string; dismiss: boolean };
+    /**
+     * タブ（ブラウザ・チャット）をほかのウィンドウへドラッグで移した（元の欄はそのタブを後始末なしで閉じる。tabs/tabTransfer.ts）。
+     * window は元のウィンドウの ID（始まりのタブが同じ別ウィンドウは、欄の名前も同じなので、欄だけでは宛先が決まらない）
+     */
+    tabMovedOut: { window: string; panel: string; key: string; dismiss: boolean };
     /** ツールパネルの別ウィンドウから戻すツールパネルの状態（open: メインのウィンドウのツールパネルを開くか。戻し終えたら docked） */
     returnSidePanels: { panels: [string, PanelState][]; open: boolean };
   }

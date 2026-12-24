@@ -3,9 +3,10 @@
 // 種類は持ち主の機能が ui/popoutKinds.ts で PopoutParamsMap に足し、URL の項目の表を popoutKinds に入れる */
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
+import { createSignal } from "@/foundation/ui/store";
 import { fitWindowTitle } from "@shared/foundation/ipc";
 import { realTimers, type Timers } from "@shared/foundation/time";
-import { onWindowMessage, postWindowMessage, type WindowMessageMap } from "./windowBus";
+import { onWindowMessage, postWindowMessage, windowBus, type WindowBus, type WindowMessageMap } from "./windowBus";
 
 /** 機能が足していく別ウィンドウの種類の表（declare module "@/foundation/ui/navigation/popout" で足す。値は URL に載せる項目） */
 export interface PopoutParamsMap {}
@@ -92,8 +93,8 @@ declare module "./windowBus" {
     dockPopout: { route: PopoutRoute };
     /** dockPopout で開き直し終えた（key は popoutKey。別ウィンドウはこれを待ってから閉じる。ターミナルの持ち主をメインのウィンドウに移してから閉じるため） */
     docked: { key: string };
-    /** もう開いている別ウィンドウの「変更」を、そのファイルの位置へ移す（key は popoutKey） */
-    popoutFocus: { key: string; focus: string };
+    /** 別ウィンドウで開いた行き先（もう開いていたウィンドウは、前に出されるだけで URL は変わらないので、渡された分をこれで受ける = onPopoutReopened） */
+    popoutOpened: { route: PopoutRoute };
   }
 }
 
@@ -214,9 +215,12 @@ export function popoutKey(route: PopoutRoute): string {
   return popoutPath(ignores.length > 0 ? ({ ...route, ...Object.fromEntries(ignores.map((name) => [name, undefined])) } as PopoutRoute) : route);
 }
 
+/** このウィンドウで開いた行き先（知らせは送ったウィンドウには届かないので、行き先がこのウィンドウ自身のときはここで渡す） */
+const openedHere = createSignal<PopoutRoute>();
+
 /**
  * 別ウィンドウで開く（同じものがもう開いていれば前に出す）。title はウィンドウの名前、at は新しく開くときに置く画面の位置（タブをウィンドウの外へドラッグして離した所）。
- * 変更の移るファイルは、新しく開くときは URL で、もう開いていたときは知らせ（popoutFocus）で渡す。
+ * 行き先は、新しく開くときは URL で、もう開いていたときは知らせ（popoutOpened）で渡す（変更の移るファイル・タブの列のあるウィンドウに移すタブ）。
  * 返り値は開けたか（開いた・前に出したら true。デスクトップアプリでない・開けなかったら false。タブを移すときは、開けてから元のタブを閉じる）
  */
 export async function openPopout(route: PopoutRoute, title: string, at: { x: number; y: number } | null = null): Promise<boolean> {
@@ -228,8 +232,21 @@ export async function openPopout(route: PopoutRoute, title: string, at: { x: num
     console.error("別ウィンドウを開けなかった", e);
     return false;
   }
-  if (route.kind === "changes" && route.focus) postWindowMessage("popoutFocus", { key: popoutKey(route), focus: route.focus });
+  postWindowMessage("popoutOpened", { route });
+  openedHere.emit(route);
   return true;
+}
+
+/** 別ウィンドウ: 開いたまま、同じ行き先でもう一度開かれたら（このウィンドウの中からも）、渡された行き先で opened を呼ぶ。やめるときは返り値を呼ぶ */
+export function onPopoutReopened<R extends PopoutRoute>(route: R, opened: (route: R) => void, bus: WindowBus = windowBus): () => void {
+  const key = popoutKey(route);
+  const receive = (to: PopoutRoute) => {
+    if (popoutKey(to) === key) opened(to as R);
+  };
+  const offs = [bus.on("popoutOpened", (m) => receive(m.route)), openedHere.subscribe(receive)];
+  return () => {
+    for (const off of offs) off();
+  };
 }
 
 /** 種類の項目（なければ undefined） */

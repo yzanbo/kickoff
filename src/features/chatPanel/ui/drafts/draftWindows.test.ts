@@ -22,7 +22,7 @@ const WINDOW_PANEL = "cwin:win-7-x";
 /** チャットの別ウィンドウの種類（本物の宣言は ui/popoutKinds.ts） */
 const chatsKind: PopoutKind<"chats"> = {
   kind: "chats",
-  fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" } },
+  fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" }, again: "number?" },
   label: "",
   Page: () => null,
 };

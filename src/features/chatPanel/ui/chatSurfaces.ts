@@ -2,11 +2,10 @@
 // タブの並べ方は ChatTabStrip（まとまり・タブに出す項目）、「表示」のメニューは ChatViewMenu、新しいタブのボタン・タブがないときの案内は欄ごとの Adds・EmptyHint
 import { PanelRightClose } from "lucide-react";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
-import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
-import { chatsPanel } from "@/features/chat/ui";
-import { chatKey, defineSurface, panelKeys } from "@/features/panel/ui";
+import { defineSurface, panelKeys } from "@/features/panel/ui";
 import { linkedChatsExt } from "./state/linkedTabs";
 import { useLinkedTabs } from "./state/useLinkedChats";
+import { announceWindowChat } from "./state/windowChats";
 import { AgentPanelAdds, AgentPanelEmpty } from "./agents/AgentPanelAdds";
 import { ChatPanelAdds, ChatPanelEmpty } from "./ChatPanelAdds";
 import { ChatTabStrip } from "./ChatTabStrip";
@@ -66,8 +65,8 @@ const chatWindowSurface = defineSurface({
   Strip: ChatTabStrip,
   ViewMenu: ChatViewMenu,
   EmptyHint: ChatPanelEmpty,
-  // このウィンドウで送ってできたチャットは、メインのウィンドウのチャットのパネルには出さない（サイドバーとの連動で足されたら、表示だけ消してもらう）
-  onChatCreated: (chat) => postWindowMessage("tabMovedOut", { panel: chatsPanel(chat.project_id), key: chatKey(chat.id), dismiss: true }),
+  // このウィンドウで送ってできたチャットは、メインのウィンドウのチャットのパネルには出さない（サイドバーとの連動で足さないよう、このウィンドウにあると知らせる）
+  onChatCreated: (chat) => announceWindowChat(chat.project_id, chat.id),
 });
 
 export const CHAT_SURFACES = [chatsSurface, chatSideSurface, chatWindowSurface];

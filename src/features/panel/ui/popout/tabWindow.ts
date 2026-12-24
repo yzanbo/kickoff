@@ -1,11 +1,11 @@
 // タブの列のある別ウィンドウ（ブラウザ・チャット）の殻（Chrome のウィンドウと同じく、タブの列を持ち、ほかのタブを足せる）。
 // ツールパネルのブラウザのタブ・チャットのパネルのチャット（いちばん上の親）のタブを右クリック・ウィンドウの外へのドラッグで移すと開き、移したタブ 1 つから始まる。
 // タブはこのウィンドウの欄（ブラウザ = window:<…>・チャット = cwin:<…>。欄 win / cwin）に持ち、ウィンドウの外へドラッグしたタブはさらに別のウィンドウへ、
-// 元の欄・ほかのウィンドウのタブの列に落とせばそこへ移る（features/panel/layout/tabTransfer.ts）。
+// 元の欄・ほかのウィンドウのタブの列に落とせばそこへ移る（tabs/tabTransfer.ts）。
 // 最後のタブを閉じた・移したら、ウィンドウごと閉じる。読み込み直しても同じタブを開き直す（sessionStorage はウィンドウごと）
-import { popoutKey, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { onPopoutReopened, popoutKey, type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { closeSelf, closeWhenDocked } from "@/foundation/ui/navigation/popoutDock";
-import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow, type WindowBus } from "@/foundation/ui/navigation/windowBus";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/panel/ui/storage";
 import type { TransferredTab } from "@/features/panel/ui/kind";
@@ -59,6 +59,13 @@ export function startTabWindow(route: TabWindowRoute, { surface, first }: TabWin
     had = now.length > 0;
   });
 }
+
+/**
+ * もう開いているときに同じ行き先でまた開かれたら、渡されたタブを開く（もうあれば見せる）。やめるときは返り値を呼ぶ。
+ * 始まりのタブを閉じた・ほかへ移したあとも、そのタブを別ウィンドウで開くとこのウィンドウが前に出る。移した側はタブを閉じるので、ここで開かないとどこにも出なくなる
+ */
+export const takeReopenedTabs = (route: TabWindowRoute, { surface, first }: TabWindowSpec, bus?: WindowBus): (() => void) =>
+  onPopoutReopened(route, (opened) => openTab(tabWindowPanel(route, surface), first(opened)), bus);
 
 /**
  * 「ツールパネルに戻す」「チャットのパネルに戻す」: このウィンドウのタブをすべてメインのウィンドウで開き直し（ブラウザはいまのページで。行き先は種類の popout）、

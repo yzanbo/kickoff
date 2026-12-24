@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { onTestFinished, test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
 import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
-import { parsePopout, popoutKey, popoutKinds, popoutPath, publishFollow, type PopoutKind } from "./popout";
+import { onPopoutReopened, openPopout, parsePopout, popoutKey, popoutKinds, popoutPath, publishFollow, type PopoutKind, type PopoutRoute } from "./popout";
 import type { WindowMessageMap } from "./windowBus";
 
 // 項目の読み書きを確かめるための表（本物の表は持ち主の機能の ui/popoutKinds.ts。名前と中身は使わない）
@@ -11,7 +12,7 @@ const note: PopoutKind<"note"> = { kind: "note", fields: { projectId: { kind: "n
 const changes: PopoutKind<"changes"> = { kind: "changes", fields: { chatId: "number", projectId: "number", worktree: "string?", noDock: "number?", focus: "string?" }, keyIgnores: ["focus"], ...look };
 const browser: PopoutKind<"browser"> = {
   kind: "browser",
-  fields: { panel: "string", key: "string", projectId: "number|null", title: { kind: "text", fallback: "" }, url: "text" },
+  fields: { panel: "string", key: "string", projectId: "number|null", title: { kind: "text", fallback: "" }, url: "text", again: "number?" },
   ...look,
 };
 const terminal: PopoutKind<"terminal"> = {
@@ -48,6 +49,25 @@ test("popoutKey: keyIgnores の項目を外して見分ける", () => {
   install();
   assert.equal(popoutKey({ kind: "changes", chatId: 3, projectId: 1, focus: "a.ts" }), "/popout/changes?chatId=3&projectId=1");
   assert.equal(popoutKey({ kind: "note", projectId: 2, path: "a.md" }), "/popout/note?project=2&path=a.md");
+});
+
+test("onPopoutReopened: 同じ行き先でまた開かれたら、ほかのウィンドウからでも、このウィンドウの中からでも、渡された行き先を受ける（ほかの行き先・やめたあとは受けない）", async () => {
+  install();
+  vi.stubGlobal("window", { kickoff: { windows: { openPopout: async () => {} } } });
+  const windows = fakeWindows();
+  const other = windows.join();
+  const at = (chatId: number, focus: string): PopoutRoute => ({ kind: "changes", chatId, projectId: 1, focus });
+  const got: (string | undefined)[] = [];
+  const stop = onPopoutReopened<Extract<PopoutRoute, { kind: "changes" }>>({ kind: "changes", chatId: 3, projectId: 1 }, (r) => got.push(r.focus), windows.join());
+  onTestFinished(stop);
+  other.post("popoutOpened", { route: at(3, "ほかのウィンドウから.ts") });
+  other.post("popoutOpened", { route: at(4, "ほかの行き先.ts") });
+  await openPopout(at(3, "このウィンドウから.ts"), "変更");
+  assert.deepEqual(got, ["ほかのウィンドウから.ts", "このウィンドウから.ts"]);
+  stop();
+  other.post("popoutOpened", { route: at(3, "やめたあと.ts") });
+  await openPopout(at(3, "やめたあと.ts"), "変更");
+  assert.equal(got.length, 2);
 });
 
 test("publishFollow: いまの写しを送り、元が変わったらまとめて送り直す。やめたら送らない", () => {

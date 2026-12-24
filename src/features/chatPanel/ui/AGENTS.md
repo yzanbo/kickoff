@@ -6,6 +6,7 @@
 - `panelFollow.ts`: サイドバーの別ウィンドウへ写す（下書きのタブの欄と位置・右の欄で見えている子チャット。種類の follow）
 - `childChatsRelay.ts`: 右の欄で見えている子チャットを、ツールパネルの別ウィンドウ・画面だけの別ウィンドウへ送る・受ける（送るのは sidebar の `popoutHosts.ts` から `publishVisibleChildChats`。受けるのは殻の `chatPanel.visibleChildChats`）
 - `visibleChildChats.ts`: 右の欄で見えている子チャット `useVisibleChildChats`（サイドバーの子チャットの行）・中央のチャットの ID を渡して読む `useVisibleChildChatsOf`（`RouteContext` の外の殻からも読める。タスクの一覧の灰色の行と開閉の覚え）。別ウィンドウでは写し・届いた並びを読む（`visibleChildIdsOf`）
+- `state/windowChats.ts`: チャットの別ウィンドウにあるチャットは、メインのウィンドウのチャットのパネルに出さない（別ウィンドウが知らせ、出していないプロジェクトのパネルの分も覚えさせる）
 - `drafts/draftWindows.ts`: 下書きのタブがどのウィンドウにあるか。チャットの別ウィンドウ（`cwin`）が自分の下書きを知らせ、どの別ウィンドウにもないものはメインのウィンドウにあるとみなす（別ウィンドウの ⇧⌘A は自分のものとメインのもの。メインのものは `openDraft` がメインのウィンドウに頼む）
 
 ## 落とし穴
