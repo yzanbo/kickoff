@@ -1,4 +1,4 @@
-// PostgreSQL の偽物（つなぐ所までと、届いた文を覚えるだけ。文には答えない）。つないでいる途中・止める接続の失敗など、
+// PostgreSQL の偽物（つなぐ所までと、届いた文を覚えるだけ。文には finish で失敗を返すまで答えない）。つないでいる途中・止める接続の失敗など、
 // 本物のサーバーでは時間を決められない場面を確かめる
 import net, { type AddressInfo } from "node:net";
 import { onTestFinished } from "vitest";
@@ -11,12 +11,19 @@ function reply(type: string, body: Buffer): Buffer {
   return Buffer.concat([Buffer.from(type), length, body]);
 }
 
-/** つなぎ終えた返事: 認証できた・止めるときの番号（pid 7）・文を受けられる */
-const READY = Buffer.concat([reply("R", Buffer.alloc(4)), reply("K", Buffer.from([0, 0, 0, 7, 0, 0, 0, 0])), reply("Z", Buffer.from("I"))]);
+/** 次の文を受けられる（トランザクションの外） */
+const IDLE = reply("Z", Buffer.from("I"));
 
-/** 届いた文（Query・Parse）を取り出す（残りは次に届く分とつなぐ） */
-function takeStatements(data: Buffer): { statements: string[]; rest: Buffer } {
+/** つなぎ終えた返事: 認証できた・止めるときの番号（pid 7）・文を受けられる */
+const READY = Buffer.concat([reply("R", Buffer.alloc(4)), reply("K", Buffer.from([0, 0, 0, 7, 0, 0, 0, 0])), IDLE]);
+
+/** 文が失敗で終わった返事 */
+const FAILED = reply("E", Buffer.from("SERROR\0C57014\0M止めた文\0\0"));
+
+/** 届いた文（Query・Parse）と、区切り（Sync）が届いたかを取り出す（残りは次に届く分とつなぐ） */
+function takeMessages(data: Buffer): { statements: string[]; synced: boolean; rest: Buffer } {
   const statements: string[] = [];
+  let synced = false;
   let at = 0;
   while (data.length - at >= 5) {
     const end = at + 1 + data.readInt32BE(at + 1);
@@ -26,9 +33,10 @@ function takeStatements(data: Buffer): { statements: string[]; rest: Buffer } {
     // Parse は文の名前が先に来る
     if (type === "Q") statements.push(texts[0]!);
     if (type === "P") statements.push(texts[1]!);
+    if (type === "S" || type === "Q") synced = true;
     at = end;
   }
-  return { statements, rest: data.subarray(at) };
+  return { statements, synced, rest: data.subarray(at) };
 }
 
 /** 127.0.0.1 で待ち受ける。hold なら、release を呼ぶまで、つなぎ終えた返事をしない */
@@ -37,6 +45,8 @@ export async function fakePostgres({ hold = false } = {}) {
   const statements: string[] = [];
   const sockets = new Set<net.Socket>();
   const held: net.Socket[] = [];
+  /** 答えを待っている文の接続（届いた順）。synced は、区切りが届いていて、答えたら次の文を受けられると返すか */
+  const running: { socket: net.Socket; synced: boolean }[] = [];
   const server = net.createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -50,9 +60,14 @@ export async function fakePostgres({ hold = false } = {}) {
         else socket.write(READY);
         return;
       }
-      const taken = takeStatements(Buffer.concat([rest, data]));
+      const taken = takeMessages(Buffer.concat([rest, data]));
       rest = taken.rest;
       statements.push(...taken.statements);
+      running.push(...taken.statements.map(() => ({ socket, synced: false })));
+      if (!taken.synced) return;
+      const waiting = running.find((q) => q.socket === socket);
+      if (waiting) waiting.synced = true;
+      else socket.write(IDLE);
     });
   });
   const listen = (port: number) => new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
@@ -73,6 +88,11 @@ export async function fakePostgres({ hold = false } = {}) {
     waiting: () => held.length,
     release: () => {
       for (const s of held.splice(0)) s.write(READY);
+    },
+    /** 答えを待っている、いちばん古い文を終わらせる（失敗を返す） */
+    finish: () => {
+      const { socket, synced } = running.shift()!;
+      socket.write(synced ? Buffer.concat([FAILED, IDLE]) : FAILED);
     },
     /** 新しい接続を断る（つながっている接続はそのまま） */
     refuse: () => void server.close(),

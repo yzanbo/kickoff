@@ -66,6 +66,7 @@ interface Pending {
   resolve: (value: unknown) => void;
   reject: (e: Error) => void;
   engine: DbEngine | null;
+  signal: AbortSignal | null;
 }
 
 /** プロセスグループごと止める（ワーカーが起動した ssh・シェル。もう終わっていれば何もしない） */
@@ -184,7 +185,7 @@ export class DbWorkerClient {
     const id = this.nextId++;
     this.clock.clearTimeout(this.idleTimer);
     const promise = new Promise<unknown>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject, engine: opts.engine ?? null });
+      this.pending.set(id, { resolve, reject, engine: opts.engine ?? null, signal: opts.signal ?? null });
     });
     channel.send({ id, method, params });
     opts.signal?.addEventListener("abort", () => this.cancel(id), { once: true });
@@ -207,6 +208,11 @@ export class DbWorkerClient {
     const state = (result as { in_transaction?: boolean } | null)?.in_transaction;
     if (state === true) this.inTransaction.add(session);
     else if (state === false) this.inTransaction.delete(session);
+  }
+
+  /** もう止めた signal の頼みが、まだ流れていれば、もう一度止める（ワーカーが DB に止めるよう頼むのに失敗すると、流れたまま残る） */
+  cancelAgain(signal: AbortSignal) {
+    for (const [id, p] of this.pending) if (p.signal === signal) this.cancel(id);
   }
 
   /** 流している頼みを止める（SQLite は文を流している間ワーカーが受け取れないので、ワーカーごと止めて起動し直す） */

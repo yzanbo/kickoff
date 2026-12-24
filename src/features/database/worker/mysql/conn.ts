@@ -173,8 +173,10 @@ class MysqlConn implements DbConn {
 
   async cancel() {
     const side = await connect({ ...this.options, database: undefined });
+    // 受ける相手がないと、止めている途中に切れただけでワーカーごと落ちる
+    side.on("error", () => {});
     try {
-      await new Promise<void>((resolve, reject) => side.query(`KILL QUERY ${Number(this.conn.threadId)}`, (err) => (err ? reject(err) : resolve())));
+      await new Promise<void>((resolve, reject) => side.query({ sql: `KILL QUERY ${Number(this.conn.threadId)}`, timeout: CONNECT_TIMEOUT_MS }, (err) => (err ? reject(err) : resolve())));
     } finally {
       side.destroy();
     }

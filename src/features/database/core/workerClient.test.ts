@@ -161,3 +161,21 @@ test("DB ワーカー: もう止めた signal の頼みは送らずに失敗す�
   assert.equal(started, 0);
   assert.deepEqual(sent, []);
 });
+
+test("DB ワーカー: 止める頼みが効かずに流れたままなら、もう一度止める。終わった頼みには送らない", async () => {
+  const sent: unknown[] = [];
+  let listener: Parameters<WorkerChannel["onMessage"]>[0] = () => {};
+  const channel: WorkerChannel = { send: (m) => sent.push(m), onMessage: (fn) => (listener = fn), onExit: () => {}, kill: () => {} };
+  const client = new DbWorkerClient(() => channel);
+  const controller = new AbortController();
+  const slow = client.request("query", { session: "s", target: sqliteTarget(), sql: "select pg_sleep(20)", max_rows: 1 }, { signal: controller.signal, engine: "postgres" });
+  sent.length = 0;
+  controller.abort();
+  client.cancelAgain(controller.signal);
+  assert.deepEqual(sent, [{ cancel: 1 }, { cancel: 1 }]);
+  listener({ id: 1, ok: false, error: "止めた文" });
+  await assert.rejects(slow, /止めた文/);
+  client.cancelAgain(controller.signal);
+  assert.equal(sent.length, 2);
+  client.stop();
+});

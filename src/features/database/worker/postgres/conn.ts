@@ -190,7 +190,9 @@ class PostgresConn implements DbConn {
   async cancel() {
     const pid = (this.client as unknown as { processID?: number }).processID;
     if (!pid) return;
-    const side = new pg.Client({ ...this.config, application_name: `${APPLICATION_NAME} (cancel)` });
+    const side = new pg.Client({ ...this.config, application_name: `${APPLICATION_NAME} (cancel)`, query_timeout: CONNECT_TIMEOUT_MS });
+    // 受ける相手がないと、止めている途中に切れただけでワーカーごと落ちる
+    side.on("error", () => {});
     try {
       await side.connect();
       await side.query("SELECT pg_cancel_backend($1)", [pid]);

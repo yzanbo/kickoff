@@ -96,9 +96,11 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
     /** SQL の履歴（新しい順） */
     history: (connection: DbConnection, limit: number) => store.dbQueryHistory.list(connection.id, limit),
 
-    /** SQL のタブで流している文を止める（流していなければ何もしない） */
+    /** SQL のタブで流している文を止める（流していなければ何もしない。前に頼んで止まらなかったら、もう一度頼む） */
     cancel(connection: DbConnection, session: string) {
-      running.get(sqlSession(connection, session))?.abort();
+      const controller = running.get(sqlSession(connection, session));
+      if (controller?.signal.aborted) client.cancelAgain(controller.signal);
+      else controller?.abort();
     },
 
     commit: (connection: DbConnection, session: string) => runWorker(() => client.request("commit", { session: sqlSession(connection, session) })),

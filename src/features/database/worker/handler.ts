@@ -84,6 +84,8 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
   /** 受けてまだ終わっていない頼みの id と、順番・つなぐのを待つ間に止めた頼みの id（流さない） */
   const pending = new Set<number>();
   const cancelled = new Set<number>();
+  /** 止めるよう DB に頼んでいる途中の接続（済んだら解ける。失敗しても投げない） */
+  const cancelling = new Map<DbDriver, Promise<void>>();
 
   /** 名前の接続を返す（なければ開く。つなぐ先が変わっていれば、トランザクションの途中でなければ開き直す） */
   const sessionOf = async (name: string, target: DbTarget): Promise<DbDriver> => {
@@ -131,6 +133,8 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
       };
       orStopped();
       const driver = await sessionOf(name, target);
+      // 前の文を止める頼みが、入れ違いに終わった文のあとに届くと、この文が止まる
+      await cancelling.get(driver);
       // つなぐのを待つ間に止めた（つないだあとに流すと、止めたはずの文が書き込む）
       orStopped();
       running.set(id, driver);
@@ -224,8 +228,17 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     /** 流している頼みを止める（DB に止めるよう頼む。止められない種類は何もしない）。順番・つなぐのを待っている頼みは流さない */
     async cancel(id: number) {
       const driver = running.get(id);
-      if (driver) await driver.cancel();
-      else if (pending.has(id)) cancelled.add(id);
+      if (!driver) {
+        if (pending.has(id)) cancelled.add(id);
+        return;
+      }
+      // 止めている途中に重ねて頼まれても、頼みは 1 つ
+      if (cancelling.has(driver)) return;
+      // 止めるための接続に失敗したら、文は流れたまま（もう一度止められる）。投げるとワーカーごと落ち、ほかのタブのコミットしていない変更も消える
+      const done = driver.cancel().catch(() => {});
+      cancelling.set(driver, done);
+      await done;
+      cancelling.delete(driver);
     },
     closeAll,
   };
