@@ -43,6 +43,14 @@ export function renderSteps(render: () => ReactNode, steps: readonly Step[], wra
 /** 要素そのものにピントがあるときのキーの知らせ（既定の動きを止めたかは defaultPrevented） */
 export function keyPress<E extends HTMLElement>(key: string): KeyboardEvent<E> {
   const target = {};
-  const e = { ...keyInput(key), target, currentTarget: target, preventDefault: () => void (e.defaultPrevented = true) };
+  let stopped = false;
+  const e = {
+    ...keyInput(key),
+    target,
+    currentTarget: target,
+    preventDefault: () => void (e.defaultPrevented = true),
+    stopPropagation: () => void (stopped = true),
+    isPropagationStopped: () => stopped,
+  };
   return e as unknown as KeyboardEvent<E>;
 }
