@@ -280,3 +280,13 @@ test("固定したものを含むアーカイブ・削除は、「次からは�
   assert.equal(await confirmArchiveChats(old), true);
   assert.match(messages()[4], /固定したチャット 1 件も含みます（固定は外れます）。.*子チャット 1 件（孫も）も一緒にアーカイブします。/s);
 });
+
+test("always なら、アーカイブの確かめを切っていても、「次からは確かめない」を添えずに聞く", async () => {
+  const asked = answerAll();
+  writeSetting(storage.settings.confirmArchive, false);
+  const chats = [makeChat(1), makeChat(2)];
+  assert.equal(await confirmArchiveChats(chats), true);
+  assert.equal(asked.length, 0);
+  assert.equal(await confirmArchiveChats(chats, { always: true }), true);
+  assert.deepEqual(asked.map((r) => [r.title, r.kind === "confirm" && r.checks]), [["2 件のチャットをアーカイブしますか？", undefined]]);
+});

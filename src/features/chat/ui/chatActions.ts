@@ -37,9 +37,9 @@ function pinnedNote(chats: readonly Pick<Chat, "id">[], count: number): string {
   return count === 1 && chats.length === 1 && knownChat(chats[0].id)?.pinned ? "固定も外れます。" : pinnedIncludedNote(count);
 }
 
-/** 確かめる（「次からは確かめない」にしていても、固定したものを含むときは聞く。ずっと残すつもりの印を、気づかないうちに外さないため） */
-const confirmRemoval = (setting: Setting<boolean>, options: ConfirmOptions, skip: SkipCheck, pinned: number): Promise<boolean> =>
-  pinned > 0 ? confirm(options).then((answer) => answer !== null) : confirmUnlessSkipped(setting, options, skip);
+/** 確かめる。always なら、「次からは確かめない」にしていても聞く（チェックも添えない）: 固定したものを含むとき（ずっと残すつもりの印を、気づかないうちに外さないため）など */
+const confirmRemoval = (setting: Setting<boolean>, options: ConfirmOptions, skip: SkipCheck, always: boolean): Promise<boolean> =>
+  always ? confirm(options).then((answer) => answer !== null) : confirmUnlessSkipped(setting, options, skip);
 
 /** 確かめの答えのあと・変える前に呼ぶもの（ほかの変更と 1 つにするとき。false なら、何も変えずにやめる） */
 export type BeforeChange = () => Promise<boolean>;
@@ -66,10 +66,14 @@ const skipCheck = (label: string): SkipCheck => ({ label, backIn: "チャット"
 /** 1 件を直に渡したものも配列にする */
 const listOf = <T>(target: T | readonly T[]): readonly T[] => (Array.isArray(target) ? (target as readonly T[]) : [target as T]);
 
-/** アーカイブと一緒にすること。groupOf は、そのチャットを一緒に移すグループ（null = 外す・undefined = 変えない） */
+/**
+ * アーカイブと一緒にすること・確かめ方。groupOf は、そのチャットを一緒に移すグループ（null = 外す・undefined = 変えない）。
+ * always は、確かめを切っていても聞くか（1 件ずつ選んでいないものが、1 回押すだけでまとめて動く所）
+ */
 interface ArchiveExtras<T> {
   before?: BeforeChange;
   groupOf?: (chat: T) => number | null | undefined;
+  always?: boolean;
 }
 
 /**
@@ -79,7 +83,7 @@ interface ArchiveExtras<T> {
  * 戻すのは渡したものすべて（子チャットだけを先にアーカイブしていたものは、親を戻しても戻らないため）。
  * アーカイブ・戻すはどこから押してもここを通して確かめる。どちらもダイアログの「次からは確かめない」で切れる（アーカイブは chat:confirm-archive・戻すは chat:confirm-restore）
  */
-export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T[], { before, groupOf }: ArchiveExtras<T> = {}): Promise<boolean> {
+export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T[], { before, groupOf, always = false }: ArchiveExtras<T> = {}): Promise<boolean> {
   const chats = listOf(target);
   const restore = chats.every((c) => c.archived_at);
   const failed = restore ? "アーカイブから戻せませんでした" : "アーカイブできませんでした";
@@ -107,7 +111,7 @@ export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T
             message: `一覧から隠れます。${archiveExpiryNote(pinNote)}子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。`,
             confirmLabel: "アーカイブ",
           };
-    const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), pinned);
+    const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), always || pinned > 0);
     if (!ok || (before && !(await before()))) return false;
     const sent = await eachChat(one ?? targets, failed, (c) => chatsApi.archiveChat(c.id, !restore, groupOf?.(c)));
     return sent.length > 0;
@@ -149,7 +153,7 @@ export function confirmDeleteChats(target: DeleteTarget | readonly DeleteTarget[
         danger: true,
       },
       skipCheck("次からは確かめずに削除する"),
-      pinned,
+      pinned > 0,
     );
     if (!ok) return false;
     if (one) {
