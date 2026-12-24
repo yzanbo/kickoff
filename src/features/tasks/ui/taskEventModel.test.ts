@@ -77,3 +77,12 @@ test("候補の名前・見出しの変え方: 見出しから見出しへ・両
   // 拡張子の大文字・小文字だけ変えたときなど
   assert.equal(candidateMoveText("a.MD", "a.md"), "動かした");
 });
+
+test("記録の文: 片付けは、済んだこと・できなかったこと・残したチャットを 1 行に並べる（途中の言い方をしない）", () => {
+  const result = { removed: [{ kind: "worktree" as const, name: "a", branch_deleted: true }], remotes_started: ["a"], dropped: 2, archived: 1, kept_chats: ["調べもの"], failures: [{ kind: "branch" as const, name: "b", reason: "使用中" }] };
+  assert.equal(
+    eventText({ kind: "closing", to: "done", result }),
+    "完了の片付け: 消しました: a（ブランチも）。GitHub 側のブランチを消し始めました: a。チャットを 1 件アーカイブしました。2 件の再開を取り消しました。ブランチ「b」を消せませんでした: 使用中。作業中なので、アーカイブせずに残しました: 調べもの",
+  );
+  assert.equal(eventText({ kind: "closing", to: "cancelled", result: { removed: [], remotes_started: [], dropped: 1, archived: 0, kept_chats: [], failures: [] } }), "取消の片付け: 1 件の再開を取り消しました");
+});

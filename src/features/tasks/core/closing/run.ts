@@ -6,7 +6,7 @@ import { chatName } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
-import { CLOSING_NOT_SHOWN, closingWaitNote, closingKey, type BranchPick, type ClosingBody, type ClosingPlan, type ClosingResult, type RemoteBranchPick, type WorktreePick, worktreeNameOf } from "@shared/tasks/closing";
+import { CLOSING_NOT_SHOWN, closingWaitNote, closingKey, hasClosingContent, type BranchPick, type ClosingBody, type ClosingPlan, type ClosingResult, type RemoteBranchPick, type WorktreePick, worktreeNameOf } from "@shared/tasks/closing";
 import { doneEntryBlockReason } from "@shared/tasks/flow";
 import { countOrZero, type WorktreeLoss } from "@shared/worktrees/loss";
 import type { RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
@@ -209,6 +209,16 @@ export function createClosingRun(d: ClosingRunDeps) {
     return { kind: "finished", kept_chats: result.kept_chats };
   };
 
+  /** 結果をタスクの記録に残す。書けなくても投げない（片付けは済んでいて、投げると終わりの処理が飛び、タスクがずっと片付け中になる） */
+  const record = (t: TaskRow, to: ClosingBody["to"], result: ClosingResult): void => {
+    if (!hasClosingContent(result)) return;
+    try {
+      s.records.events.add(t.id, "user", { kind: "closing", to: to ?? (t.state === "cancelled" ? "cancelled" : "done"), result });
+    } catch (err) {
+      s.log.warn("片付けの結果をタスクの記録に残せませんでした", err);
+    }
+  };
+
   return async (project: Project, number: number, body: ClosingBody): Promise<ClosingDone> => {
     const t = s.require(project, number);
     if (body.to === null && !showsMarkedNotice(t)) throw new Conflict(CLOSING_NOT_SHOWN);
@@ -224,7 +234,10 @@ export function createClosingRun(d: ClosingRunDeps) {
       return done;
     } finally {
       (hold as WorkplaceHold | null)?.release();
-      s.closing.end(s.tasks.byId(t.id) ?? t, kept);
+      const now = s.tasks.byId(t.id) ?? t;
+      // end の知らせで画面が取り直すので、その前に書く
+      record(now, body.to, result);
+      s.closing.end(now, kept);
     }
   };
 }

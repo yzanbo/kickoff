@@ -14,7 +14,8 @@ import type {
   ReviewWorkplaceKind,
 } from "@shared/tasks/reviews";
 import type { StepListKind } from "@shared/tasks/steps";
-import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
+import type { TaskEventDetail } from "@shared/tasks/history";
+import type { Actor, CandidateEventDetail, CandidateState, ProposalPayload, ProposalStatus, TaskRefKind } from "@shared/tasks/types";
 import type { TaskWorkplaceKind } from "@shared/tasks/workplace";
 import type { TaskState } from "@shared/chat/chatTask";
 

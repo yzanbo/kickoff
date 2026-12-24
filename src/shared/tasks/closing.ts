@@ -177,7 +177,7 @@ export interface ClosingFailure {
   reason: string;
 }
 
-/** 片付けの結果 */
+/** 片付けの結果（タスクの記録にもこの形のまま残す。TaskEventDetail の closing） */
 export interface ClosingResult {
   removed: { kind: "worktree" | "branch"; name: string; branch_deleted: boolean }[];
   /** 裏で消し始めた GitHub 側のブランチ（済んだかは、後片付けの知らせに出る） */
@@ -189,6 +189,10 @@ export interface ClosingResult {
   kept_chats: string[];
   failures: ClosingFailure[];
 }
+
+/** 結果に中身があるか（何も消さず・しまわず・取り消さず、できなかったこともなければ、記録に残さない） */
+export const hasClosingContent = (r: ClosingResult): boolean =>
+  r.dropped > 0 || r.archived > 0 || [r.removed, r.remotes_started, r.kept_chats, r.failures].some((list) => list.length > 0);
 
 export type ClosingOutcome =
   /** 全部済んだ（kept_chats = 作業中なので残したチャットの名前。取消のときだけ残りうる） */

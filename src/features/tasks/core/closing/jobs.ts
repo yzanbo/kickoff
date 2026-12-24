@@ -1,4 +1,4 @@
-// 片付けている途中のタスクと、前回の結果（メモリだけ。アプリを終えたら消え、次に開いたときに残っているものを調べ直す）。
+// 片付けている途中のタスクと、前回の結果（知らせに出す分で、メモリだけ。アプリを終えたら消え、次に開いたときに残っているものを調べ直す。あとで見返す分はタスクの記録にある）。
 // 片付けている間は、そのタスクの状態・チャットのつながり・削除を断る（refuse を呼ぶのは stateEdits・structure・chats・startMoves）
 import { CLOSING_RUNNING_NOTE, type ClosingResult } from "@shared/tasks/closing";
 import type { Clock } from "@/foundation/core/clock";
@@ -56,12 +56,17 @@ export function createClosingJobs(changed: (t: JobTask) => void, clock: Pick<Clo
       changed(t);
       job?.finish();
     },
-    /** 状態を移したことで取り消した再開を数える（片付けの中なら、その結果に足す） */
-    dropped(t: JobTask, count: number): void {
-      if (count === 0) return;
+    /** 状態を移したことで取り消した再開を数える（片付けの中なら、その結果に足す）。片付けの外の結果になったら返す（記録に残すのは呼ぶ側。片付けの中のものは、片付けの記録に入る） */
+    dropped(t: JobTask, count: number): ClosingResult | null {
+      if (count === 0) return null;
       const now = running.get(t.id);
-      if (now) now.result.dropped += count;
-      else kept.set(t.id, { state: stateOf(t), result: { ...emptyResult(), dropped: count } });
+      if (now) {
+        now.result.dropped += count;
+        return null;
+      }
+      const result = { ...emptyResult(), dropped: count };
+      kept.set(t.id, { state: stateOf(t), result });
+      return result;
     },
     isRunning: (taskId: number): boolean => running.has(taskId),
     /** 前回の結果（途中・状態が変わったあとは null） */
