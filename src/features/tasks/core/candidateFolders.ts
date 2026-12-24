@@ -2,7 +2,7 @@
 // どれもノートの操作の道なので、中のタスク候補の状態・記録・確かめ・ノートのチャットは noteMoved・noteTrashed が付いていかせる
 import fs from "node:fs/promises";
 import path from "node:path";
-import { joinPath, parentPath } from "@shared/foundation/path";
+import { isSameFileName, joinPath, parentPath } from "@shared/foundation/path";
 import type { Actor } from "@shared/foundation/actors";
 import type { Project } from "@shared/projects/types";
 import { candidateNotePath, safeTaskName } from "@shared/tasks/names";
@@ -10,27 +10,38 @@ import { Invalid, NotFound } from "@/foundation/core/errors";
 import { createNumbered } from "./candidateNumbering";
 import type { TaskNotes, TaskService } from "./service";
 
-/** 見出しを「/」で区切った名前（空の名前は除く） */
-const headingParts = (heading: string): string[] => heading.split("/").filter((p) => safeTaskName(p) !== null);
+/** 見出しを「/」で区切った名前（続いた「/」と端の「/」の空だけを除く。空白だけの名前は Finder で付けられるので除かない。除くと、親のフォルダを指すことになる） */
+const headingParts = (heading: string): string[] => heading.split("/").filter((p) => p !== "");
+
+const missing = (heading: string) => new NotFound(`タスク候補のフォルダ「${heading}」はありません`);
 
 export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
-  /** タスク候補の中のフォルダか（リンクはたどらない。置き場の読み方 scanTaskRoot もリンクを見出しにしない） */
-  const isFolder = async (project: Project, rel: string): Promise<boolean> =>
-    (await fs.lstat(path.join(s.candidateDirOf(project), rel)).catch(() => null))?.isDirectory() ?? false;
+  /**
+   * 親 parent（null は直下）の中の、その名前のフォルダの、ディスクに書いてある名前（なければ null。リンクはたどらない。置き場の読み方 scanTaskRoot もリンクを見出しにしない）。
+   * macOS は大文字・小文字や濁点の分け方だけが違う名前でも同じフォルダを開くが、候補があるか（candidateExists）と DB のパスは文字のまま比べるので、渡された文字は使わない
+   */
+  const folderNameIn = async (project: Project, parent: string | null, name: string): Promise<string | null> => {
+    const dir = path.join(s.candidateDirOf(project), parent ?? "");
+    if (!(await fs.lstat(path.join(dir, name)).catch(() => null))?.isDirectory()) return null;
+    const names = await fs.readdir(dir);
+    return names.includes(name) ? name : (names.find((n) => isSameFileName(n, name)) ?? name);
+  };
 
   /**
    * 渡された見出し（タスク候補の中のフォルダ）を、いまあるフォルダの名前に合わせて引く（名前が 1 つもなければ rel は null）。上から 1 つずつ、渡された名前のフォルダが
-   * あればそのまま使い、なければ使える形にそろえる。Finder で付けた名前（全角の空白・長い名前など）はそろえると変わるので、いつもそろえると、一覧に見えているのと別のフォルダを指す。
-   * 頭が「.」の名前はいつもそろえる（隠しフォルダと、外を指す「..」を使わない）
+   * あればそれを使い、なければ使える形にそろえる。Finder で付けた名前（全角の空白・長い名前など）はそろえると変わるので、いつもそろえると、一覧に見えているのと別のフォルダを指す。
+   * 頭が「.」の名前はいつもそろえる（隠しフォルダと、外を指す「..」を使わない）。使える形にできない名前（空白だけ）のフォルダがなければ 404
    */
   const resolve = async (project: Project, heading: string): Promise<{ rel: string | null; exists: boolean }> => {
     let rel: string | null = null;
     let exists = true;
     for (const part of headingParts(heading)) {
-      const asIs: string = joinPath(rel, part);
-      const found: boolean = exists && !part.startsWith(".") && (await isFolder(project, asIs));
-      rel = found ? asIs : joinPath(rel, safeTaskName(part) ?? part);
-      exists = found || (exists && (await isFolder(project, rel)));
+      const safe = safeTaskName(part);
+      let found: string | null = exists && !part.startsWith(".") ? await folderNameIn(project, rel, part) : null;
+      if (found === null && safe === null) throw missing(heading);
+      if (found === null && exists && safe !== null) found = await folderNameIn(project, rel, safe);
+      exists = found !== null;
+      rel = joinPath(rel, found ?? safe ?? part);
     }
     return { rel, exists: exists && rel !== null };
   };
@@ -38,7 +49,7 @@ export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
   /** いまあるフォルダ（なければ 404） */
   const existing = async (project: Project, heading: string): Promise<string> => {
     const { rel, exists } = await resolve(project, heading);
-    if (rel === null || !exists) throw new NotFound(`タスク候補のフォルダ「${heading}」はありません`);
+    if (rel === null || !exists) throw missing(heading);
     return rel;
   };
 

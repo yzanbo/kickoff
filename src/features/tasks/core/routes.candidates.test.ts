@@ -179,8 +179,9 @@ test("numbered で入れると、同じ名前があれば番号を付ける（�
   const pathOf = async (heading?: string) => ((await make(heading)).body as CandidateItem).path;
   assert.equal(await pathOf(), "無題のタスク候補.md");
   await api("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: "無題のタスク候補.md", state: "done" } });
-  // 同時に 2 つ頼まれても、別の番号になる
-  assert.deepEqual((await Promise.all([pathOf(), pathOf()])).sort(), ["無題のタスク候補-2.md", "無題のタスク候補-3.md"]);
+  // 一度にいくつ頼まれても、別の番号になる。重なったときの作り直し（candidateNumbering.ts）の回数より多く頼み、1 つずつ行う（s.serial）ことも見る
+  const all = await Promise.all(Array.from({ length: 12 }, () => pathOf()));
+  assert.deepEqual(new Set(all), new Set(Array.from({ length: 12 }, (_, i) => `無題のタスク候補-${i + 2}.md`)));
 
   await add("案", "設計");
   assert.equal(await pathOf("設計"), "設計/無題のタスク候補.md");

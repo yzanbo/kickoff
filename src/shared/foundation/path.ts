@@ -56,6 +56,12 @@ export function remapPrefix(rel: string, from: string, to: string): string {
   return rel.startsWith(`${from}/`) ? `${to}${rel.slice(from.length)}` : rel;
 }
 
+/** macOS が同じ名前とみなすか（大文字・小文字と、濁点を合わせた形（NFC）・分けた形（NFD）の違いを見ない。パスどうしでもよい） */
+export function isSameFileName(a: string, b: string): boolean {
+  const plain = (name: string) => name.normalize("NFC").toLowerCase();
+  return plain(a) === plain(b);
+}
+
 /**
  * path と同じ名前のファイル・フォルダが、同じフォルダにもうあるか（作る・名前を変える前の確かめ。拡張子まで比べるので、拡張子が違えば別の名前。
  * 大文字・小文字の違いは同じ名前とみなす（macOS のファイル名）。except は名前を変える元（大文字・小文字だけ変えるのは許す））

@@ -106,6 +106,19 @@ test("動かす: 途中のフォルダも作る・その中へは動かさない
   await assert.rejects(files.move("none.md", "z.md"), /ファイルが見つかりません: none.md/);
 });
 
+test("名前の変更・動かす: 濁点を分けた名前を、同じ見た目の合わせた名前にできる（自分自身とは重ならない）", async () => {
+  const { root, files } = setup();
+  const [split, joined] = ["デザイン".normalize("NFD"), "デザイン".normalize("NFC")];
+  const names = () => fs.readdirSync(path.join(root, "sub"));
+  fs.mkdirSync(path.join(root, "sub", split));
+  await files.move(`sub/${split}`, `sub/${joined}`);
+  assert.deepEqual(names(), [joined]);
+  await files.rename(`sub/${joined}`, split);
+  assert.deepEqual(names(), [split]);
+  fs.mkdirSync(path.join(root, "sub", "別"));
+  await assert.rejects(files.move("sub/別", `sub/${joined}`), /行き先に同じ名前の/);
+});
+
 test("動かす: 行き先の途中のフォルダのリンクが外を指せば断る（外へ動かさない）", async () => {
   const { root, outside, files } = setup();
   fs.symlinkSync(outside, path.join(root, "out"));

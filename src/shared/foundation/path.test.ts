@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { ancestorsOf, baseName, buildPathTree, compareNames, compareTreeItems, expandHomeWith, extensionOf, isUnder, joinPath, numberedName, parentPath, pathTaken, remapPrefix, splitExtension, topLevelPaths } from "./path";
+import { ancestorsOf, baseName, buildPathTree, compareNames, compareTreeItems, expandHomeWith, extensionOf, isSameFileName, isUnder, joinPath, numberedName, parentPath, pathTaken, remapPrefix, splitExtension, topLevelPaths } from "./path";
 
 test("親・名前・つなぐ・中か・親をたどる", () => {
   assert.equal(parentPath("a/b/c.md"), "a/b");
@@ -83,6 +83,11 @@ test("numberedName: 拡張子の前に番号を付け、重ならない名前に
   assert.equal(numberedName("dir", () => false), "dir 2");
   assert.equal(numberedName(".env", () => false), ".env 2");
   assert.equal(numberedName("a.tar.gz", () => false), "a.tar 2.gz");
+});
+
+test("isSameFileName: 大文字・小文字と、濁点の分け方の違いだけなら同じ名前", () => {
+  assert.ok(isSameFileName("デザインA".normalize("NFD"), "デザインa"));
+  assert.ok(!isSameFileName("テザイン", "デザイン"));
 });
 
 test("pathTaken: 同じフォルダの同じ名前（拡張子まで。大文字・小文字は区別しない）だけを重なりとみなす", () => {

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
-import { baseName, isUnder } from "@shared/foundation/path";
+import { baseName, isSameFileName, isUnder } from "@shared/foundation/path";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { isInside, relativeApiPath } from "@/foundation/core/system/paths";
 import { copyTree, type CopyProgress } from "./copyTree";
@@ -63,6 +63,17 @@ const notFound = (rel: string) => (e: unknown) => {
 };
 
 const lstatOrNull = (abs: string) => fs.lstat(abs).catch(() => null);
+
+/**
+ * 名前を変える先 to に、動かす元 from とは別のものがあるか。大文字・小文字や濁点の分け方だけを変えるときは、macOS では to でも from 自身が見つかるので、同じ実体なら別のものとしない
+ * （実体だけで比べないのは、名前の違うハードリンクも同じ実体になるため）
+ */
+async function takenByOther(from: string, to: string): Promise<boolean> {
+  const there = await lstatOrNull(to);
+  if (!there) return false;
+  const self = isSameFileName(from, to) ? await lstatOrNull(from) : null;
+  return self?.ino !== there.ino || self.dev !== there.dev;
+}
 
 /** 移す（同じディスクなら名前の変更、別のディスクなら写してから消す。onProgress を渡すと、写すときに写した量を知らせる） */
 export async function movePath(from: string, to: string, opts: { onProgress?: CopyProgress } = {}): Promise<void> {
@@ -169,8 +180,7 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
       await fs.lstat(from).catch(notFound(rel));
       const to = path.join(path.dirname(from), trimmed);
       if (to === from) return rel;
-      // 大文字・小文字だけを変えるとき（macOS では同じファイルとみなされる）は、同じものがあるとは言わない
-      if ((await lstatOrNull(to)) && to.toLowerCase() !== from.toLowerCase()) throw new Conflict(`「${trimmed}」はもうあります`);
+      if (await takenByOther(from, to)) throw new Conflict(`「${trimmed}」はもうあります`);
       await fs.rename(from, to);
       return relativeApiPath(await realRoot(), to);
     },
@@ -181,8 +191,7 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
       const top = await realRoot();
       const [fromRel, toRel] = [relativeApiPath(top, source), relativeApiPath(top, target)];
       if (toRel !== fromRel && isUnder(toRel, fromRel)) throw new Invalid("フォルダを、その中へは動かせません");
-      // 大文字・小文字だけを変えるときは、同じファイルを指すので行き先があっても動かす
-      if (source.toLowerCase() !== target.toLowerCase() && (await lstatOrNull(target))) throw new Conflict(`行き先に同じ名前の「${baseName(to)}」があります`);
+      if (await takenByOther(source, target)) throw new Conflict(`行き先に同じ名前の「${baseName(to)}」があります`);
       await assertParentsInside(target);
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.rename(source, target);

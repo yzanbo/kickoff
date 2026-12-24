@@ -96,6 +96,43 @@ test("Finder で付けた、使える形にそろえると変わる名前のフ�
   assert.deepEqual((await board()).candidate_headings, ["短い", spaced, `${spaced}/奥 の-案`].sort((a, b) => a.localeCompare(b, "ja")));
 });
 
+test("空白だけの名前のフォルダは、親のフォルダに読み替えない（名前の変更・ゴミ箱はそのフォルダだけ。なければ 404 で、何も作らない）", async () => {
+  const { addFolder, renameFolder, add, board, candidateDir, chatWithTools } = setupFolders();
+  const blank = "\u3000";
+  await add("案", "画面");
+  for (const res of [await renameFolder(`画面/${blank}`, "x"), await addFolder(`画面/${blank}/中`), await addFolder(`画面/${blank}/中`, true)]) assert.equal(res.status, 404);
+  const call = await chatWithTools();
+  await assert.rejects(call("edit_candidate", { kind: "trash_folder", heading: `画面/${blank}` }), /はありません/);
+  await assert.rejects(call("edit_candidate", { kind: "add", title: "候補", heading: `画面/${blank}` }), /はありません/);
+
+  fs.mkdirSync(path.join(candidateDir, "画面", blank));
+  assert.equal((await addFolder(`画面/${blank}/中`)).status, 400);
+  await call("edit_candidate", { kind: "trash_folder", heading: `画面/${blank}` });
+  assert.deepEqual(fs.readdirSync(path.join(candidateDir, "画面")), ["案.md"]);
+  fs.mkdirSync(path.join(candidateDir, "画面", blank));
+  assert.deepEqual((await renameFolder(`画面/${blank}`, "奥")).body, { heading: "画面/奥" });
+  assert.deepEqual((await board()).candidate_headings, ["画面", "画面/奥"]);
+});
+
+test("大文字・小文字や濁点の分け方だけが違う名前で指しても、ディスクの名前のフォルダに入れ、記録と状態が付く", async () => {
+  const { api, projectId, addFolder, add, board, candidateDir, chatWithTools } = setupFolders();
+  const design = "デザイン".normalize("NFD");
+  fs.mkdirSync(path.join(candidateDir, design, "UI"), { recursive: true });
+  const call = await chatWithTools();
+  await call("edit_candidate", { kind: "add", title: "AI の候補", heading: "デザイン/ui" });
+  assert.equal((await add("人の候補", "デザイン")).path, `${design}/人の候補.md`);
+  assert.deepEqual((await addFolder("デザイン/ui/中")).body, { heading: `${design}/UI/中` });
+
+  await add("済み");
+  assert.equal((await api("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: "済み.md", state: "done" } })).status, 200);
+  await call("edit_candidate", { kind: "move", path: "済み.md", heading: "デザイン/ui" });
+  const { candidates, candidate_headings } = await board();
+  const of = (rel: string) => candidates.find((i) => i.path === `${design}/${rel}`);
+  assert.equal(of("UI/AI の候補.md")?.added_by, "ai");
+  assert.equal(of("UI/済み.md")?.state, "done");
+  assert.deepEqual(candidate_headings, [design, `${design}/UI`, `${design}/UI/中`]);
+});
+
 test("隠しフォルダと外は指さない（頭の「.」は外してそろえる）", async () => {
   const { add, renameFolder, candidateDir } = setupFolders();
   fs.mkdirSync(path.join(candidateDir, ".隠し"), { recursive: true });
@@ -105,14 +142,15 @@ test("隠しフォルダと外は指さない（頭の「.」は外してそろ�
   assert.equal((await renameFolder("../外", "x")).status, 404);
 });
 
-test("numbered で作ると、同じ名前があれば番号を付ける（濁点を分けた名前とも比べる・同時に 2 つでも別の番号）。ない親の中には作らずに断る", async () => {
+test("numbered で作ると、同じ名前があれば番号を付ける（濁点を分けた名前とも比べる・一度にいくつ頼んでも別の番号）。ない親の中には作らずに断る", async () => {
   const { addFolder, candidateDir } = setupFolders();
   const make = async (heading: string) => (await addFolder(heading, true)).body;
   fs.mkdirSync(path.join(candidateDir, "ダミー".normalize("NFD")), { recursive: true });
   assert.deepEqual(await make("ダミー"), { heading: "ダミー-2" });
   assert.deepEqual(await make("設計"), { heading: "設計" });
-  const both = await Promise.all([make("設計/名称未設定フォルダ"), make("設計/名称未設定フォルダ")]);
-  assert.deepEqual(both.map((b) => (b as { heading: string }).heading).sort(), ["設計/名称未設定フォルダ", "設計/名称未設定フォルダ-2"]);
+  // 重なったときの作り直し（candidateNumbering.ts）の回数より多く頼み、読んでから作るまでを 1 つずつ行う（s.serial）ことも見る
+  const all = await Promise.all(Array.from({ length: 12 }, () => make("設計/名称未設定フォルダ")));
+  assert.deepEqual(new Set(all.map((b) => (b as { heading: string }).heading)), new Set(["設計/名称未設定フォルダ", ...Array.from({ length: 11 }, (_, i) => `設計/名称未設定フォルダ-${i + 2}`)]));
   assert.equal((await addFolder("前の名前/名称未設定フォルダ", true)).status, 404);
   assert.equal(fs.existsSync(path.join(candidateDir, "前の名前")), false);
 });
