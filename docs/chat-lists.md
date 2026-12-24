@@ -36,7 +36,7 @@
 | 状態を足す | `AGENT_STATES`・`BoardColumn`・`agentStateOf`・`STATE_ORDER`・`STATE_STRENGTH`・`URGENCY_ORDER`・`COUNTED_COLUMNS`・見た目 `STATE_LOOKS`・`COLUMN_LOOKS`・スマホの色 `TONE_COLORS`。値を直に比べている所は、`src` と `mobile` を `needs_input`・`"unread"`・`"read"`・`"running"` で、CSS は `needs-input` で探す | 順と見た目の表は型の検査、`URGENCY_ORDER` は `urgency.test.ts`、スマホの色は `npm run mobile:typecheck`（フックは `mobile/` のファイルをコミットするときしか流さないので、手で流す）。`agentStateOf`・値を直に比べている所・CSS は教えない |
 | プロジェクトの並びの決まりを変える | 先頭に出すものを足すなら `projectRank`（並べる `projectSections` と、落とす先の `projectDropPlan` が読む）と、グループがないときの見出し `pinSections`・見出しの文 `ProjectSection`・スライドの丸の間の線 `dotBreaks`。中の順を変えるなら `projectSections` | `pinSections`・`ProjectSection`・`dotBreaks` は教えない。`sidebarOrder` を読む所の並びも全部変わる（スマホ・メニューバー・録音の置き場所・ターミナル・会話の検索・プロジェクトを選ぶ一覧）。スマホの型は `npm run mobile:typecheck` を手で流す |
 | 手で並べ替えられる一覧を足す | `saveChatOrder` と同じ形の保存の関数（`writeSettingAfter` を通す）。並び順を選ぶ設定のない一覧なら、失敗を知らせるだけでよい | 検査 `reorder-through-save` に足すまで、教えない |
-| 一覧を出す所を足す | 分ける `bucketChats`・開閉 `useFold`・行の操作 `chatItemProps`（下書きは `itemProps`）・複数選択 `useChatSelectionState` と `SelectionBar`・右クリック `ChatMenuItems` と `useDraftMenu`・見出し `useGroupActions`・`NewChatItem`・`OpenTaskItem`・落とし先 `useDropReceiver` と `useGroupTargets`・アーカイブ済み `splitArchived` | 検査 `list-shared-actions` の `files` に足すまで、教えない |
+| 一覧を出す所を足す | 分ける `bucketChats`・開閉 `useFold`・行の操作 `chatItemProps`（下書きは `itemProps`）・複数選択 `useChatSelectionState` と `SelectionBar`・右クリック `ChatMenuItems` と `useDraftMenu`・見出し `useGroupActions`・`NewChatItem`・`OpenTaskItem`・落とし先 `useDropReceiver` と `useGroupTargets`・アーカイブ済み `splitArchived`・タスクの作業の進み `ChatProgress`（`docs/task-progress.md`） | 検査 `list-shared-actions` の `files` に足すまで、教えない |
 
 ## 保存したビュー
 

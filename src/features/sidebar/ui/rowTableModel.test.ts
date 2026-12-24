@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { isFoldOpen } from "@/foundation/ui/hooks/foldRule";
-import type { RowBucket, RowEntry, RowTable } from "./rowTableModel";
+import type { Chat } from "@shared/chat/types";
+import { makeChat, makeChatTask } from "@shared/chat/testing";
+import { bucketChats } from "@/features/chatList/ui";
+import type { PlacedDraft } from "@/features/chatPanel/ui";
+import { inboxRowTable } from "./inboxRowsModel";
+import { pageRowTable, type RowBucket, type RowEntry, type RowTable } from "./rowTableModel";
 import { BASE_ROW_DATA, ROW_DATA_VARIANTS, inboxTableOf, pageTableOf, sidebarOrderCombos, standardSidebarView, type RowData } from "./testing";
 import type { SidebarViewState } from "./viewSettings";
 
@@ -181,6 +186,61 @@ test("一覧の上の要対応: 一覧の上にまとめると waiting:top で�
   const seven = allRows(top).find((r) => r.row.key === "inbox/7")?.row;
   assert.deepEqual([seven?.project?.id, seven?.childMark, seven?.children, seven?.drop], [1, true, null, null]);
   assert.equal(allRows(inboxTableOf("project", "top", BASE_ROW_DATA)).every((r) => r.row.project === null), true);
+});
+
+// ── 進みを塗る行（親 R = 1 → 子 C = 2 → 孫 G = 3。G が作業を頼まれたチャット） ──
+
+const WORKER = 3;
+const working = (depth: number, worker = WORKER) => makeChatTask(1, "direct", { state: "implementing", progress: { checked: 6, total: 9, name: "実装 1 のステップ", worker_chat_id: worker, depth } });
+const family = (archivedKids = false) => {
+  const archived_at = archivedKids ? "2026-11-02T00:00:00Z" : null;
+  return [makeChat(1, { task: working(2) }), makeChat(2, { parent_chat_id: 1, task: working(1), archived_at }), makeChat(3, { parent_chat_id: 2, task: working(0), archived_at })];
+};
+/** direct = 一覧に直に並ぶチャットの ID。hidden = 親の行の下に出さないチャット（アーカイブ済みを隠しているとき） */
+function progressTable(chats: readonly Chat[], direct: readonly number[], { hidden = [], waiting = [] }: { hidden?: readonly number[]; waiting?: readonly number[] } = {}): RowTable {
+  const childrenOf = new Map<number, Chat[]>();
+  for (const c of chats) if (c.parent_chat_id !== null && !hidden.includes(c.id)) childrenOf.set(c.parent_chat_id, [...(childrenOf.get(c.parent_chat_id) ?? []), c]);
+  const pick = (ids: readonly number[]) => chats.filter((c) => ids.includes(c.id));
+  const main = bucketChats<PlacedDraft>(pick(direct), { by: [], project: 1, pending: new Set() });
+  const buckets = [...(waiting.length > 0 ? main.map((b) => ({ ...b, key: "waiting:in:1", kind: "waiting" as const, chats: pick(waiting) })) : []), ...main];
+  return pageRowTable(buckets, { projectId: 1, layout: { ...page({ grouping: "none" }).page.layout, grouping: "none" }, forceOpen: false, childMark: false, draftsAfter: new Map(), childrenOf, reorderScope: new Map() });
+}
+/** 塗る所（並びは見ないので名前の順。行はキー、閉じているときに塗る開閉の行は「キー の子」「キー のアーカイブ済み」） */
+const filled = (table: RowTable) =>
+  allRows(table).flatMap(({ row }) => [...(row.progress ? [row.key as string] : []), ...(row.children?.progress ? [`${row.key} の子`] : []), ...(row.children?.archived.progress ? [`${row.key} のアーカイブ済み`] : [])]).sort();
+
+test("進み: 頼まれたチャットの行と、閉じている間に代わりに出す開閉の行（外から順に）に塗り、親の行には塗らない", () => {
+  assert.deepEqual(filled(progressTable(family(), [1])), ["list/1 の子", "list/1/2 の子", "list/1/2/3"]);
+});
+
+test("進み: 子の行を出していない（アーカイブ済みを隠した）ときは、出ているいちばん近い先祖の行に塗る", () => {
+  assert.deepEqual(filled(progressTable(family(true), [1], { hidden: [2, 3] })), ["list/1"]);
+  assert.deepEqual(filled(progressTable(family(), [1], { hidden: [3] })), ["list/1 の子", "list/1/2"]);
+});
+
+test("進み: 親の外にも子が並ぶときは、いちばん近い行の側だけが代わりを出し、頼まれたチャットの行はどこに出ても塗る", () => {
+  // 状態で絞って R と C だけが並ぶ: R の下の開閉の行には塗らない
+  assert.deepEqual(filled(progressTable(family(), [1, 2])), ["list/1/2/3", "list/2 の子", "list/2/3"]);
+  assert.deepEqual(filled(progressTable(family(), [1, 3])), ["list/1/2/3", "list/3"]);
+});
+
+test("進み: アーカイブ済みに分けた子の中なら、開閉の行と「アーカイブ済み」の見出しの両方が受け持つ", () => {
+  const [r, c, g] = family();
+  const chats = [r!, c!, { ...g!, archived_at: "2026-11-02T00:00:00Z" }, makeChat(4, { parent_chat_id: 2 })];
+  assert.deepEqual(filled(progressTable(chats, [1])), ["list/1 の子", "list/1/2 のアーカイブ済み", "list/1/2 の子", "list/1/2/3"]);
+});
+
+test("進み: 要対応の置き場と一覧は別々に決め、頼まれたチャットの違うタスクどうしは影響しない", () => {
+  assert.deepEqual(filled(progressTable(family(), [1], { waiting: [3] })), ["list/1 の子", "list/1/2 の子", "list/1/2/3", "waiting/3"]);
+  const other = [makeChat(11, { task: working(1, 12) }), makeChat(12, { parent_chat_id: 11, task: working(0, 12) }), makeChat(13, { task: working(0, 13) })];
+  assert.deepEqual(filled(progressTable(other, [11, 13])), ["list/11 の子", "list/11/12", "list/13"]);
+});
+
+test("進み: 一覧の上の要対応の欄は、並んでいるうちでいちばん近い行だけに塗る", () => {
+  const top = (ids: readonly number[]) => filled(inboxRowTable(bucketChats<PlacedDraft>(family().filter((c) => ids.includes(c.id)), { by: [], pending: new Set() }), "top", null));
+  assert.deepEqual(top([1, 2]), ["inbox/2"]);
+  assert.deepEqual(top([1, 2, 3]), ["inbox/3"]);
+  assert.deepEqual(top([1]), ["inbox/1"]);
 });
 
 // ── 不変条件: 並びに効く見え方のすべての組 × データの軸を 1 つずつ変えたもの ──

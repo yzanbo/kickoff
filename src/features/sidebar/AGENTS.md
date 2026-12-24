@@ -1,11 +1,11 @@
 # 左のサイドバー（`features/sidebar`）
 
-上に新しいチャット・「全」の行・検索、下にプロジェクトごとの一覧と設定。まとめ方・並び・行の操作は chatList、プロジェクトの印・メニューは projects の `AGENTS.md`。受け入れ: `docs/features/lst.md`、変え方: `docs/chat-lists.md`。
+上に新しいチャット・「全」の行・検索、下にプロジェクトごとの一覧と設定。まとめ方・並び・行の操作は chatList、プロジェクトの印・メニューは projects の `AGENTS.md`。受け入れ: `docs/features/lst.md`・`docs/chat-lists.md`。
 
 ## 地図（`ui/`）
 - 殻と出し分け: `Sidebar`・`ProjectNav`・`ProjectList`（`navLayoutModel`・`navSectionsModel`）・上の行 `NavRows`・ビュー（11 項目の入口 `viewSettings`・表 `viewFields`）
 - プロジェクト: `useProjectNav`（役目ごとの `useProject*` を組む）
-- まとまりと行: 行の表 `rowTableModel` などを `useWorkspaceRows` が作り、`WorkspacePage`・`BucketTree`（見出し `*Heads.tsx`）・`ChatRow`（完了待ち `docs/task-waits.md`）・`ChildChatRows` が描く。要対応 `WaitingInbox`
+- まとまりと行: 行の表 `rowTableModel` などを `useWorkspaceRows` が作り、`WorkspacePage`・`BucketTree`（見出し `*Heads.tsx`）・`ChatRow`（`docs/task-waits.md`・`docs/task-progress.md`）・`ChildChatRows` が描く。要対応 `WaitingInbox`
 - 落とし先: 表 `sidebarDrops`・`rowDropModel`・`useWorkspaceDrops`・`projectChatDrop`
 - キーの操作: 店 `sidebarStores`・並び `rowOrderModel`・ピント `rowFocus`・メニュー `SidebarRowMenu`
 

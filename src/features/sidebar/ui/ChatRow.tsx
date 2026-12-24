@@ -3,6 +3,7 @@ import { Ellipsis } from "lucide-react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { ReactNode } from "react";
 import { chatLabelText } from "@shared/chat/chatLabel";
+import { progressText } from "@shared/chat/chatProgress";
 import { busyWithUnread, showsBold } from "@shared/chat/state";
 import type { AgentState } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -14,10 +15,11 @@ import { href } from "@/foundation/ui/navigation/router";
 import { chatItemProps } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
+import { ROW_PROGRESS_HOST } from "@/foundation/ui/kit/RowProgress";
 import { useRenameFocus } from "@/foundation/ui/kit/useRenameFocus";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import type { RowReorderProps } from "./useChatRowReorder";
-import { ChatLabel, ChatTitleInput, StatusSlot, TaskWaitMark, chatTitleEditor } from "@/features/chat/ui";
+import { ChatLabel, ChatProgress, ChatTitleInput, StatusSlot, TaskWaitMark, chatTitleEditor } from "@/features/chat/ui";
 import { useCell } from "@/foundation/ui/store/cell";
 import { GroupChip } from "@/features/groups/ui";
 import { ProjectMark } from "@/features/projects/ui";
@@ -53,7 +55,7 @@ export function ChatRow({
 }) {
   // 見出しと同じことを言うので出さない項目（グループ・作業場所は 2 行目のチップ、タスクは名前の番号と状態）・子のバッジ（「子」「孫」）・
   // プロジェクトをまたぐ一覧（要対応のまとまり）でどのプロジェクトのチャットかの印は、行の表が決める
-  const { chat, hide, childMark, project } = row;
+  const { chat, hide, childMark, project, progress } = row;
   // hooks は、下の早い return（名前の変更中）より前に呼ぶ
   const selection = useSidebarSelection();
   // 並べ替えの線・子にする枠（この行の分だけを読む。落とし先でない行は読まない）
@@ -79,8 +81,9 @@ export function ChatRow({
     const editor = chatTitleEditor(chat, () => renamingRow.set((key) => (key === row.key ? null : key)));
     return (
       <li className="chat-row-item" data-row-key={row.key}>
-        <div className={chatRowClass({ pinned, active, renaming: true })}>
+        <div className={cx(chatRowClass({ pinned, active, renaming: true }), progress && ROW_PROGRESS_HOST)}>
           <ChatRowFace mark={mark} editor={<ChatTitleInput chat={chat} editor={editor} />} />
+          <ChatProgress progress={progress} />
         </div>
         {after}
       </li>
@@ -94,10 +97,10 @@ export function ChatRow({
     <li className="chat-row-item" data-row-key={row.key} {...dragAttrs(drop)} ref={reorder?.ref}>
       <a
         ref={link}
-        className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, chat.unread) })}
+        className={cx(chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, chat.unread) }), progress && ROW_PROGRESS_HOST)}
         aria-selected={picking ? selected : undefined}
         href={href({ name: "chat", projectId: chat.project_id, chatId: chat.id })}
-        title={`${chatLabelText(chat, "ui")}（${project ? `${project.name}・` : ""}${STATE_LOOKS[state].label}${busyUnread ? "・未読あり" : ""}）`}
+        title={`${chatLabelText(chat, "ui")}（${project ? `${project.name}・` : ""}${STATE_LOOKS[state].label}${busyUnread ? "・未読あり" : ""}）${progress ? `\n${progressText(progress)}` : ""}`}
         // 押すと開く・⌘ / Shift で選ぶ（開かない）・ダブルクリックか Enter で名前の変更・Space で開く・ドラッグでグループへ（chatList の chatItemProps）
         {...chatItemProps(chat, {
           open,
@@ -132,6 +135,7 @@ export function ChatRow({
             </span>
           }
         />
+        <ChatProgress progress={progress} />
       </a>
       {/* 乗せたとき・メニューを開いている間だけ出す「…」（時刻の上に重ねる）。行の中のリンクと分けて置く */}
       <span className={cx("chat-row-actions", menuOpen && "open")}>

@@ -1,11 +1,13 @@
 import type { MouseEvent } from "react";
 import type { Chat } from "@shared/chat/types";
+import type { ChatTaskProgress } from "@shared/chat/chatProgress";
 import { taskTitle } from "@shared/chat/chatTask";
 import { cx } from "@/foundation/ui/lib/cx";
 import { relativeTime } from "@/foundation/ui/lib/time";
+import { ROW_PROGRESS_HOST } from "@/foundation/ui/kit/RowProgress";
 import { TagButton } from "@/foundation/ui/kit/Tag";
 import type { OptionProps } from "@/foundation/ui/kit/list/useRovingList";
-import { ChatLabel, ChatStateMark, TaskWaitMark } from "@/features/chat/ui";
+import { ChatLabel, ChatProgress, ChatStateMark, TaskWaitMark } from "@/features/chat/ui";
 import { ChildDepthMark } from "@/features/childChats/ui";
 import { useProjects } from "@/features/projects/ui";
 import { PaletteChatChips, PaletteProjectMark } from "@/features/chatList/ui/PaletteChatParts";
@@ -21,6 +23,16 @@ export interface ActiveChatRowLook {
   inTask: boolean;
 }
 
+interface ActiveChatRowProps {
+  chat: Chat;
+  list: ActiveChatsListState;
+  look: ActiveChatRowLook;
+  /** 行の背景に塗る進み（一覧の中で、作業を頼まれたチャットにいちばん近い行だけ） */
+  progress: ChatTaskProgress | null;
+  option?: OptionProps;
+  active?: boolean;
+}
+
 /**
  * 状態ごとの一覧の 1 行（どの置き方・まとめ方でも同じ中身）: 状態の印・子チャットの深さ・名前・完了待ちの砂時計・グループと作業場所のチップ・タスクのチップ・
  * プロジェクト名・最近動いた時刻。行のどこを押してもチャットを開く。
@@ -28,7 +40,7 @@ export interface ActiveChatRowLook {
  * タスクのチップはマウスで押すもの（キーボードではチャットを開いてからタスクへ行く）なので、↑↓ でたどらない（tabIndex -1）。
  * option を渡すと li role="option"（⌘⇧A の listbox の中）、渡さなければ div
  */
-export function ActiveChatRow({ chat, list, look, option, active = false }: { chat: Chat; list: ActiveChatsListState; look: ActiveChatRowLook; option?: OptionProps; active?: boolean }) {
+export function ActiveChatRow({ chat, list, look, progress, option, active = false }: ActiveChatRowProps) {
   const { projectName } = useProjects();
   const time = relativeTime(chat.active_at, { style: "short" });
   const task = look.showTask ? chat.task : null;
@@ -59,9 +71,10 @@ export function ActiveChatRow({ chat, list, look, option, active = false }: { ch
         {look.showProject && <PaletteProjectMark projectId={chat.project_id} />}
         <span className="palette-hint-text">{look.showProject ? `${projectName(chat.project_id)} · ${time}` : time}</span>
       </span>
+      <ChatProgress progress={progress} />
     </>
   );
-  const className = cx("palette-item active-chat-row", active && "active", look.inTask && "active-chat-in-task");
+  const className = cx("palette-item active-chat-row", active && "active", look.inTask && "active-chat-in-task", progress && ROW_PROGRESS_HOST);
   if (option) {
     return (
       <li role="option" className={className} {...option} onClick={() => list.openRow(chat)}>

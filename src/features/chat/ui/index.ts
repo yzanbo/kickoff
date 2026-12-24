@@ -100,6 +100,7 @@ export { workingFor } from "./currentWork";
 export { useChatActivity } from "./currentWorkStore";
 export { ChatTitleInput } from "./ChatTitleInput";
 export { ChatLabel, ChatTaskChips, TaskNumberChip } from "./parts/ChatLabel";
+export { ChatProgress, rowProgressOf } from "./parts/ChatProgress";
 export { TaskPhaseTone, TaskStateBadge, TaskStateChip } from "./parts/ChatTaskState";
 export { TaskWaitMark } from "./parts/TaskWaitMark";
 export { useWaitsShort } from "./parts/useWaitsShort";
