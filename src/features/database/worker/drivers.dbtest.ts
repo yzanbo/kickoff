@@ -346,5 +346,36 @@ for (const c of CASES) {
       await new Promise((r) => setTimeout(r, 300)); // test-rules-ignore: 本物の DB サーバーが接続を切り終えたことを外から知る API がない（db の組だけ）
       assert.equal(Number((await sql("SELECT 3", "drop")).rows[0][0]), 3);
     });
+
+    test("トランザクションの途中で DB が接続を切ったら、コミットは失敗にする（変更は消えている）", async () => {
+      await sql("DROP TABLE IF EXISTS lost_t", "setup");
+      await sql("CREATE TABLE lost_t (id integer PRIMARY KEY)", "setup");
+      await sql("BEGIN", "lost");
+      await sql("INSERT INTO lost_t VALUES (1)", "lost");
+      await sql(c.terminate, "lost").catch(() => {});
+      await new Promise((r) => setTimeout(r, 300)); // test-rules-ignore: 本物の DB サーバーが接続を切り終えたことを外から知る API がない（db の組だけ）
+      await assert.rejects(call("commit", { session: "lost" }), /取り消されました/);
+      assert.equal(Number((await sql("SELECT count(*) FROM lost_t", "lost")).rows[0][0]), 0);
+    });
+
+    test("つないでいる途中に止めた文は流れない。続けて何度も止めても、次の文は止まらない", async () => {
+      await sql("DROP TABLE IF EXISTS stop_t", "setup");
+      await sql("CREATE TABLE stop_t (id integer PRIMARY KEY)", "setup");
+      const id = nextId++;
+      const insert = handler.handle({ id, method: "query", params: { session: "connecting", target: target(), sql: "INSERT INTO stop_t VALUES (1)", max_rows: 10 } });
+      await new Promise((r) => setImmediate(r));
+      await handler.cancel(id);
+      assert.equal((await insert).ok, false);
+      assert.equal(Number((await sql("SELECT count(*) FROM stop_t", "connecting")).rows[0][0]), 0);
+      for (let i = 0; i < 5; i++) {
+        const slow = nextId++;
+        const running = handler.handle({ id: slow, method: "query", params: { session: "connecting", target: target(), sql: c.sleep, max_rows: 10 } });
+        await new Promise((r) => setTimeout(r, 200)); // test-rules-ignore: 本物の DB サーバーで文が流れ始めたことを外から知る API がない（db の組だけ）
+        void handler.cancel(slow);
+        void handler.cancel(slow);
+        await running;
+        assert.equal(Number((await sql(`SELECT ${i}`, "connecting")).rows[0][0]), i);
+      }
+    });
   });
 }

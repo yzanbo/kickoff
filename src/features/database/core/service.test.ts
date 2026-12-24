@@ -67,3 +67,21 @@ test("SQL のタブ: 文を止めて DB ワーカーごと止まったら、ほ�
   await assert.rejects(databases.commit(connection, "変更中"), /取り消されました/);
   assert.deepEqual((await sql("変更中", "select count(*) from t")).rows, [[0]]);
 });
+
+test("SQL のタブ: ［止める］をもう一度押したら、流れたままの文をもう一度止める", async () => {
+  const core = setup({ features: ["database"] });
+  const { store, project } = core;
+  const cancelled: number[] = [];
+  let sent = 0;
+  // 文に答えず、止める頼みも効かないワーカー
+  const client = new DbWorkerClient(() => ({ send: (m) => void ("cancel" in m ? cancelled.push(m.cancel) : (sent = m.id)), onMessage: () => {}, onExit: () => {}, kill: () => {} }));
+  const databases = databaseServiceOf(core, { client });
+  const connection = store.dbConnections.create(project.id, sqliteBody({ engine: "postgres", host: "127.0.0.1", file_path: null }));
+  const slow = databases.sql({ connection, project, workdir: null }, { session: "tab1", sql: "select pg_sleep(20)", write: false });
+  await until(() => sent > 0);
+  databases.cancel(connection, "tab1");
+  databases.cancel(connection, "tab1");
+  assert.deepEqual(cancelled, [sent, sent]);
+  client.stop();
+  await assert.rejects(slow);
+});

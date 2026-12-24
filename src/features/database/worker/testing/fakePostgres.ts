@@ -11,11 +11,11 @@ function reply(type: string, body: Buffer): Buffer {
   return Buffer.concat([Buffer.from(type), length, body]);
 }
 
-/** 次の文を受けられる（トランザクションの外） */
-const IDLE = reply("Z", Buffer.from("I"));
+/** 次の文を受けられる（I = トランザクションの外・T = 途中） */
+const ready = (status: "I" | "T") => reply("Z", Buffer.from(status));
 
-/** つなぎ終えた返事: 認証できた・止めるときの番号（pid 7）・文を受けられる */
-const READY = Buffer.concat([reply("R", Buffer.alloc(4)), reply("K", Buffer.from([0, 0, 0, 7, 0, 0, 0, 0])), IDLE]);
+/** つなぎ終えた返事: 認証できた・止めるときの番号（pid 7） */
+const CONNECTED = Buffer.concat([reply("R", Buffer.alloc(4)), reply("K", Buffer.from([0, 0, 0, 7, 0, 0, 0, 0]))]);
 
 /** 文が失敗で終わった返事 */
 const FAILED = reply("E", Buffer.from("SERROR\0C57014\0M止めた文\0\0"));
@@ -39,8 +39,10 @@ function takeMessages(data: Buffer): { statements: string[]; synced: boolean; re
   return { statements, synced, rest: data.subarray(at) };
 }
 
-/** 127.0.0.1 で待ち受ける。hold なら、release を呼ぶまで、つなぎ終えた返事をしない */
-export async function fakePostgres({ hold = false } = {}) {
+/** 127.0.0.1 で待ち受ける。hold なら、release を呼ぶまで、つなぎ終えた返事をしない。status は、いつもトランザクションの途中と返すか */
+export async function fakePostgres({ hold = false, status = "I" as "I" | "T" } = {}) {
+  const idle = ready(status);
+  const connected = Buffer.concat([CONNECTED, idle]);
   /** 届いた文（すべての接続の分） */
   const statements: string[] = [];
   const sockets = new Set<net.Socket>();
@@ -57,7 +59,7 @@ export async function fakePostgres({ hold = false } = {}) {
       if (!started) {
         started = true;
         if (hold) held.push(socket);
-        else socket.write(READY);
+        else socket.write(connected);
         return;
       }
       const taken = takeMessages(Buffer.concat([rest, data]));
@@ -67,7 +69,7 @@ export async function fakePostgres({ hold = false } = {}) {
       if (!taken.synced) return;
       const waiting = running.find((q) => q.socket === socket);
       if (waiting) waiting.synced = true;
-      else socket.write(IDLE);
+      else socket.write(idle);
     });
   });
   const listen = (port: number) => new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
@@ -87,12 +89,12 @@ export async function fakePostgres({ hold = false } = {}) {
     /** つなぎに来て、返事を待っている接続の数 */
     waiting: () => held.length,
     release: () => {
-      for (const s of held.splice(0)) s.write(READY);
+      for (const s of held.splice(0)) s.write(connected);
     },
     /** 答えを待っている、いちばん古い文を終わらせる（失敗を返す） */
     finish: () => {
       const { socket, synced } = running.shift()!;
-      socket.write(synced ? Buffer.concat([FAILED, IDLE]) : FAILED);
+      socket.write(synced ? Buffer.concat([FAILED, idle]) : FAILED);
     },
     /** 新しい接続を断る（つながっている接続はそのまま） */
     refuse: () => void server.close(),

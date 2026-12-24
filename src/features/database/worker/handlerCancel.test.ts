@@ -68,7 +68,7 @@ test("DB ワーカー: 止める頼みが DB に届き終わるまで、同じ�
 });
 
 test("DB ワーカー: DB との接続が切れたら、コミットは失敗にし（変更は消えている）、取り消しは済んだことにする", async (t) => {
-  const db = await fakePostgres();
+  const db = await fakePostgres({ status: "T" });
   const handler = createWorkerHandler();
   t.onTestFinished(() => handler.closeAll());
   const finish = (id: number, method: "commit" | "rollback") => handler.handle({ id, method, params: { session: "s" } });
@@ -84,4 +84,28 @@ test("DB ワーカー: DB との接続が切れたら、コミットは失敗に
   assert.match(commit.error, /コミットしていない変更は、取り消されました/);
   await lose(2);
   assert.deepEqual(await finish(11, "rollback"), { id: 11, ok: true, result: { in_transaction: false } });
+});
+
+test("DB ワーカー: 止める頼みが DB に届き終わるまで、コミットも流さない（遅れて届くと、コミットが止まる）", async (t) => {
+  const db = await fakePostgres({ hold: true, status: "T" });
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const update = handler.handle(query(1, db.target, "update t set a = 1"));
+  await until(() => db.waiting() === 1);
+  db.release();
+  await until(() => db.statements.length === 1);
+  const cancel = handler.cancel(1);
+  await until(() => db.waiting() === 1);
+  db.finish();
+  await update;
+  const commit = handler.handle({ id: 2, method: "commit", params: { session: "s" } });
+  db.release();
+  await until(() => db.statements.length === 2);
+  assert.equal(db.statements[1], "SELECT pg_cancel_backend($1)");
+  db.finish();
+  await cancel;
+  await until(() => db.statements.length === 3);
+  assert.equal(db.statements[2], "COMMIT");
+  db.hangUp();
+  assert.equal((await commit).ok, false);
 });

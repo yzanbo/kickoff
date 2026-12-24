@@ -104,10 +104,16 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     emit({ event: "session", name, open: true });
     return driver;
   };
-  const existing = (name: string) => {
+  /** コミット・取り消しに使う、つながっている接続（なければ null。切れていれば閉じる） */
+  const existing = async (name: string) => {
     const open = sessions.get(name);
-    if (open) open.usedAt = now();
-    return open?.driver ?? null;
+    if (!open) return null;
+    open.usedAt = now();
+    // 前の文を止める頼みが遅れて届くと、コミットが止まる
+    await cancelling.get(open.driver);
+    if (open.driver.alive()) return open.driver;
+    await dropSession(name);
+    return null;
   };
 
   /** 接続ごとの頼みの列（前の頼みが終わってから次を流す） */
@@ -157,23 +163,17 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     apply: (p, id) => use(id, p.session, p.target, (d) => applyStatements(d, p.statements)),
     commit: ({ session }) =>
       serial(session, async () => {
-        const driver = existing(session);
+        const driver = await existing(session);
         // 何もせずに済んだと返すと、消えた変更をコミットできたように見える
-        if (!driver?.alive()) {
-          await dropSession(session);
-          throw new Error("DB との接続が閉じていたので、コミットできません。コミットしていない変更は、取り消されました");
-        }
+        if (!driver) throw new Error("DB との接続が閉じていたので、コミットできません。コミットしていない変更は、取り消されました");
         await driver.commit();
         return { in_transaction: driver.inTransaction() };
       }),
     rollback: ({ session }) =>
       serial(session, async () => {
-        const driver = existing(session);
+        const driver = await existing(session);
         // 閉じた・切れた接続の変更は、DB の側でもう取り消されている
-        if (!driver?.alive()) {
-          await dropSession(session);
-          return { in_transaction: false };
-        }
+        if (!driver) return { in_transaction: false };
         await driver.rollback();
         return { in_transaction: driver.inTransaction() };
       }),
