@@ -30,6 +30,17 @@ export const isBusy = (s: ChatRunState): boolean => s.phase.kind !== "idle";
 /** AI の交代の準備中か（送信待ちを取り出さない・「いま」を送らせない） */
 export const isSwitching = (p: Phase): boolean => p.kind === "preparing" && (p.why === "switch_provider" || p.why === "handoff_retry");
 
+/**
+ * アプリを終えると途中で止まる作業があるか（起動したときの再開の確かめの印を付けるチャット）。作業場所の移動と AI の切り替えは、作業していないことを確かめてから
+ * 作業中に数えているだけなので含めない（プロジェクトのフォルダを変える間は全部のチャットを数えるので、含めると、作業していなかったチャットまで続きを始める）。
+ * その間に預かった指示があれば含める（送信待ちと違って、印がないと、起動したあとに聞く所がない）
+ */
+export function stopsMidWork({ phase, outbox }: ChatRunState): boolean {
+  if (phase.kind === "idle") return false;
+  const onlyCounted = phase.kind === "preparing" && (phase.why === "move_workplace" || phase.why === "switch_provider");
+  return !onlyCounted || outbox.now.length > 0;
+}
+
 /** 圧縮中か、圧縮前指示を送ってから圧縮が終わるまでか */
 export const compactPhase = (c: Compaction): boolean => c.running !== null || c.awaiting;
 

@@ -157,6 +157,21 @@ test("起動したときの再開の確かめ: アプリを終えるときに作
   assert.deepEqual(store.chats.recoverInterrupted("中断しました"), [later.id]);
 });
 
+test("起動したときの再開の確かめ: 作業場所を移しているだけ・AI を切り替えているだけのチャットには、アプリを終えるときに印を付けない。その間に預かった指示があれば付ける", async () => {
+  const { store, runner, project, provider } = setup(async () => ({ status: "completed", sessionId: "s1" }));
+  const make = (title: string) => store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed", model: null }).id;
+  const [moving, told, switching] = ["移している", "移している間に送った", "切り替えている"].map(make);
+  await runner.withIdleChats([moving, told], "move_workplace", "移動", () =>
+    runner.withIdleChat(switching, "switch_provider", "AI の切り替え", async () => {
+      assert.equal((await runner.message(told, { text: "途中で送った", when: "now" })).result, "held");
+      assert.deepEqual(runner.busyChats().map((c) => c.id), [moving, told, switching]);
+      runner.shutdown();
+    }),
+  );
+  assert.equal(provider.calls.length, 0);
+  assert.deepEqual(store.chats.recoverInterrupted("中断しました"), [told]);
+});
+
 test("起動したときの再開の確かめ: 自分で送ったら作業を続けるかは聞かない（印も外す）。落ちて作業中のまま残ったチャットも聞く", async () => {
   const { store, project, approvals, providers, usage } = setup(async () => ({ status: "completed", sessionId: "s1" }));
   const crashed = store.chats.create({ project_id: project.id, provider: "claude", title: "落ちた", status: "running", model: null });

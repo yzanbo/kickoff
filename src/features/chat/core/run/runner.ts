@@ -8,6 +8,7 @@ import { rechecks } from "./rechecks";
 import type { HoldTarget, WorkplaceHold } from "./workplaceHolds";
 import { withIdleChat, withIdleChats, type IdleChat, type IdleChatOptions } from "./idle";
 import { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
+import { stopsMidWork } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import { TurnEndTasks, type TurnEndKind, type TurnEndTask } from "@/features/chat/core/turnEnd";
 import { recordEvent } from "./record";
@@ -274,14 +275,14 @@ export function createChatRunner(deps: RunnerDeps) {
     stats: (): { running: number } => ({ running: shell.runs.running().length }),
 
     /**
-     * アプリ終了時: 実行中のエージェントをすべて止める。止める前に、作業中（送る準備・親の会話を写している途中も）と、
+     * アプリ終了時: 実行中のエージェントをすべて止める。止める前に、作業の途中のもの（送る準備・親の会話を写している途中も。作業場所を移しているだけのものは除く）と、
      * 通信の切断でつながるのを待っていた・作業場所の片付けが終わったら再開するチャットに起動したときの再開の確かめの印を付ける（止めると中断で終わり、作業中のまま残らないため。
      * 使用枠の上限を待っていたものは付けない = 戻る時刻が分かれば、そのとき聞く）
      */
     shutdown() {
       shell.shuttingDown = true;
       turnEnds.stop();
-      const stopped = shell.runs.all().filter((r) => r.busy).map((r) => r.chatId);
+      const stopped = shell.runs.all().filter((r) => stopsMidWork(r.run)).map((r) => r.chatId);
       deps.store.chats.setResumePending([...new Set([...stopped, ...shell.recovery.waitingToResume()])], true);
       shell.recovery.shutdown();
       lateTools.stopAll();
