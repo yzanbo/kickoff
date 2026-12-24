@@ -4,6 +4,7 @@ import type { ChatTask, TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { approvalIndex } from "@shared/chat/stateCounts";
 import { makeChat } from "@shared/chat/testing";
+import { opensByDefault } from "./bucketFoldModel";
 import { chatHead, draftHead } from "./bucketHeads";
 import { bucketChats, newChatPlaceOf, type BucketTask, type ChatBucket } from "./buckets";
 
@@ -21,7 +22,7 @@ const doneOld = task(10, "done", "2026-11-01T00:00:00Z");
 const doneNew = task(20, "done", "2026-12-05T00:00:00Z");
 const cancelled = task(30, "cancelled");
 
-test("タスク別: タスクの一覧と同じ並び（流れの順。完了は新しい順）で、タスクなしはいちばん下。下書きはタスクなし", () => {
+test("タスク別: タスクの一覧と同じ並び（流れの順。完了は新しい順）で、タスクなしはいちばん下。タスクにつながない下書きはタスクなし", () => {
   const chats = [chat(1, null), chat(2, doneOld), chat(3, implWaiting), chat(4, cancelled), chat(5, implementing), chat(6, doneNew), chat(7, implWaiting)];
   const list = bucketChats(chats, { pending, by: "task", project: 1, drafts: [{ projectId: 1 }] });
   assert.deepEqual(shape(list), [["p1/t:63", [7, 3]], ["p1/t:70", [5]], ["p1/t:20", [6]], ["p1/t:10", [2]], ["p1/t:30", [4]], ["p1/t:none", [1]]]);
@@ -43,6 +44,30 @@ test("タスク別: keepEmpty なら、チャットのないタスクとタス�
     bucketChats([chat(1, implWaiting)], { pending, by: "task", project: 1, tasksOf: () => undefined, keepEmpty: true }).map((b) => b.key),
     ["p1/t:63", "p1/t:none"],
   );
+});
+
+test("タスク別: タスクから始めた下書きは、チャットのないタスクでも、そのタスクのまとまりに入れる（名前と状態は一覧の、いまのもの）", () => {
+  const drafts = [{ projectId: 1, task: { number: 63, name: "t63" } }, { projectId: 1, task: { number: 80, name: "始めたときの名前" } }, { projectId: 1, task: { number: 20, name: "t20" } }, { projectId: 1 }];
+  const list = bucketChats([chat(1, implWaiting), chat(2, null)], { pending, by: "task", project: 1, tasksOf: () => [specWriting, implWaiting, implementing, doneNew], drafts });
+  assert.deepEqual(
+    list.map((b) => [b.key, b.chats.map((c) => c.id), b.drafts.map((d) => drafts.indexOf(d))]),
+    [["p1/t:80", [], [1]], ["p1/t:63", [1], [0]], ["p1/t:20", [], [2]], ["p1/t:none", [2], [3]]],
+  );
+  assert.equal(list[0].label, "0080 t80");
+  // 完了・取消のタスクのまとまりは、チャットのあるときと同じく初めは閉じる
+  assert.deepEqual(list.map(opensByDefault), [true, true, false, true]);
+});
+
+test("タスク別: タスクから始めた下書きは、一覧が届くまでも覚えた番号と名前のまとまりに入れ、一覧にもうない（消した）タスクのものはタスクなし", () => {
+  const drafts = [{ projectId: 1, task: { number: 5, name: "始めたタスク" } }];
+  const withList = (tasks: BucketTask[] | undefined) => bucketChats([chat(1, doneOld), chat(2, null)], { pending, by: "task", project: 1, tasksOf: () => tasks, drafts });
+  const places = (list: ChatBucket[]) => list.map((b) => [b.key, b.drafts.length]);
+  const loading = withList(undefined);
+  // 状態はまだ分からないので、状態の分かるタスクの後ろに置き、開いておく
+  assert.deepEqual(places(loading), [["p1/t:10", 0], ["p1/t:5", 1], ["p1/t:none", 0]]);
+  assert.deepEqual([loading[1].label, loading[1].title, loading[1].task, opensByDefault(loading[1])], ["0005 始めたタスク", "タスク: 0005 始めたタスク", { number: 5, name: "始めたタスク", state: null }, true]);
+  assert.deepEqual(places(withList([task(5, "implementing"), doneOld])), [["p1/t:5", 1], ["p1/t:10", 0], ["p1/t:none", 0]]);
+  assert.deepEqual(places(withList([doneOld])), [["p1/t:10", 0], ["p1/t:none", 1]]);
 });
 
 test("タスク別 × 状態順・アーカイブ済み: 中の階層のキーは親につなぎ、アーカイブ済みはタスクごと", () => {

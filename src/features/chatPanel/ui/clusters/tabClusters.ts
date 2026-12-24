@@ -1,7 +1,6 @@
 import type { Chat } from "@shared/chat/types";
 import type { PanelTab } from "@/features/panel/ui";
-import type { NewChatDraft } from "@/features/composer/ui";
-import { chatHead, chatListOptions, groupHeads, sortBuckets, type BucketContext, type BucketHead, type ChatGrouping } from "@/features/chatList/ui";
+import { chatHead, chatListOptions, groupHeads, sortBuckets, type BucketContext, type BucketHead, type ChatGrouping, type DraftTarget } from "@/features/chatList/ui";
 import { moveGroup, ungroupedPosition, type GroupMove, type SavedUngroupedSpot } from "@/features/groups/ui";
 import type { DropSide } from "@/foundation/ui/lib/moveInList";
 
@@ -22,9 +21,9 @@ export interface ClusterResolver {
   /** チャットが入るまとまり（サイドバー・ボードと同じ決め方） */
   ofChat: (chat: Chat) => BucketHead;
   /** 送る前の新しいチャットの下書き（作成先を読む。なければ undefined） */
-  draftOf: (key: string) => Pick<NewChatDraft, "projectId" | "group" | "worktree"> | undefined;
-  /** 作成先（プロジェクト・グループ）のまとまり（チャットがまだ分からないタブ・新しいチャット） */
-  ofTarget: (projectId: number, group?: number, worktree?: string) => BucketHead;
+  draftOf: (key: string) => DraftTarget | undefined;
+  /** 作成先のまとまり（チャットがまだ分からないタブ・新しいチャット） */
+  ofTarget: (target: DraftTarget) => BucketHead;
   /** フォルダ（本体・ワークツリー）のまとまり（ターミナル。グループ別では「その他」） */
   ofFolder: (projectId: number, cwd: string) => BucketHead;
 }
@@ -36,11 +35,11 @@ export interface ClusterResolver {
 export function tabClusterOf(tab: PanelTab, resolve: ClusterResolver): BucketHead {
   if (tab.kind === "chat") {
     const chat = resolve.chatById(tab.id);
-    return chat ? resolve.ofChat(chat) : resolve.ofTarget(tab.projectId);
+    return chat ? resolve.ofChat(chat) : resolve.ofTarget({ projectId: tab.projectId });
   }
   if (tab.kind === "new") {
     const draft = resolve.draftOf(tab.key);
-    return draft ? resolve.ofTarget(draft.projectId, draft.group, draft.worktree) : OTHER_CLUSTER;
+    return draft ? resolve.ofTarget(draft) : OTHER_CLUSTER;
   }
   if (tab.kind === "terminal") return resolve.ofFolder(tab.projectId, tab.cwd);
   return OTHER_CLUSTER;

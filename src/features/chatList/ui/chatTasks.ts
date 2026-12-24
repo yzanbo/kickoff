@@ -8,7 +8,7 @@ import type { TaskDropPlan } from "./dropPlan";
 /** チャットを落としたタスクのまとまり（task が null はタスクなし = 外す） */
 export interface TaskDropTarget {
   projectId: number;
-  task: BucketTask | null;
+  task: Pick<BucketTask, "number" | "name"> | null;
 }
 
 /** まとまりのつなぐ先（タスクのまとまりはそのタスク、タスクなしは外す = task が null）。ほかのまとまり・プロジェクトのないまとまりは落とし先にしない（undefined） */

@@ -25,7 +25,7 @@ export function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>
         <span className="board-lane-label" title={lane.title}>
           {lane.label}
         </span>
-        {task && <TaskStateBadge state={task.state} />}
+        {task?.state && <TaskStateBadge state={task.state} />}
       </>
     );
   if (place) {

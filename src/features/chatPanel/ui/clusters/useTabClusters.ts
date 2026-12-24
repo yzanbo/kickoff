@@ -19,7 +19,7 @@ const ARCHIVED_TITLE = "アーカイブ済みのチャット（サイドバー�
  * タブがどのまとまりに入るか（grouping が none なら使わない）。どのタブがどのまとまりに入るかは tabClusterOf で決め、
  * まとまりはサイドバー・ボードと同じ bucketChats の決め方（chatCluster / draftHead / workplaceHead）・同じキー: グループ別はチャット・サブエージェントのグループ、
  * 新しいチャットは作成先のグループ（もうないグループのものはグループなし）。作業場所別はチャット・サブエージェントの作業場所（ブランチ。workplaceOf）、
- * 新しいチャットは始める作業場所（選んだワークツリー。なければ本体）、ターミナルは開いたフォルダ（本体・ワークツリー）。タスク別はチャットにつないだタスク（新しいチャットはタスクなし）。
+ * 新しいチャットは始める作業場所（選んだワークツリー。なければ本体）、ターミナルは開いたフォルダ（本体・ワークツリー）。タスク別はチャットにつないだタスク、新しいチャットは送るとつなぐタスク（なければタスクなし）。
  * ブラウザ（グループ別・タスク別ではターミナルも）は「その他」。
  * いくつかのプロジェクトのタブが並ぶとき（全プロジェクトのボード）は、名前の前にプロジェクト名を添える。
  * 固定したチャットは属するまとまりに入れ、アーカイブ済みは「アーカイブ済み」（後ろ）に抜き出す（chatCluster。
@@ -45,8 +45,10 @@ export function useTabClusters(
   const drafts = useNewChatDrafts();
   const projectIds = [...new Set(panel.tabs.flatMap((t) => kindOf(t).projectOf(t) ?? []))];
   const by = grouping === "none" ? "worktree" : grouping;
-  // 自分で作ったグループ（サイドバーと同じ並び）・ワークツリーの一覧（作業場所別のとき）。タスク別はチャットに添えたタスクで分けるので、一覧は読まない
-  const ctx = useBucketContext(grouping === "none" || grouping === "task" ? [] : by, projectIds);
+  // 自分で作ったグループ（サイドバーと同じ並び）・ワークツリーの一覧（作業場所別のとき）。タスク別のチャットは添えたタスクで分けるので、
+  // タスクの一覧は、タスクにつなぐ新しいチャットのあるプロジェクトの分だけを読む（いまの名前と状態・消したタスクかどうかは、下書きは知らない）
+  const listIds = grouping === "task" ? projectIds.filter((id) => drafts.some((d) => d.projectId === id && d.task !== undefined)) : projectIds;
+  const ctx = useBucketContext(grouping === "none" ? [] : by, listIds);
   const many = projectIds.length > 1;
 
   /** チップに出す形: 本体は「本体 · main」（チップが小さいので 1 つの名前にする）、アーカイブ済みはサイドバーと同じものだと添え、いくつかのプロジェクトならプロジェクト名を前に */
@@ -61,7 +63,7 @@ export function useTabClusters(
     chatById: knownChat,
     draftOf: (key) => drafts.find((d) => d.key === key),
     ofChat: clusterOfChat,
-    ofTarget: (projectId, group, worktree) => present(draftHead({ projectId, group, worktree }, by, ctx) ?? OTHER_CLUSTER),
+    ofTarget: (target) => present(draftHead(target, by, ctx) ?? OTHER_CLUSTER),
     // ターミナルの開いたフォルダが、そのプロジェクトの本体かワークツリーか（グループ別・タスク別では「その他」）
     ofFolder: (projectId, cwd) =>
       by !== "worktree" ? OTHER_CLUSTER : present(workplaceHead(projectId, { worktree_path: projectsById.get(projectId)?.repo_path === cwd ? null : cwd, branch: null }, ctx)),

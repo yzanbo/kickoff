@@ -7,7 +7,7 @@ import type { BoardColumn, Chat } from "@shared/chat/types";
 import { URGENCY_ORDER } from "@shared/chatList/urgency";
 import { workplaceOf } from "@/foundation/ui/workplace/workplace";
 import { workplaceHue } from "@/foundation/ui/workplace/workplaceHue";
-import type { BucketBy, BucketContext, BucketHead, BucketOptions, BucketTask, DraftTarget } from "./buckets";
+import type { BucketBy, BucketContext, BucketHead, BucketOptions, DraftTarget, HeadTask } from "./buckets";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { chatStateOf } from "@shared/chat/stateCounts";
 
@@ -56,9 +56,12 @@ export function workplaceHead(projectId: number, chat: Pick<Chat, "worktree_path
 }
 
 /** タスクのまとまり（見出しは番号と名前。チャットに添えたタスクのつながり方は、チャットごとに違うので持たない） */
-function taskHead(projectId: number, { number, name, state, state_changed_at }: BucketTask, parent?: string): BucketHead {
+function taskHead(projectId: number, task: HeadTask, parent?: string): BucketHead {
+  const { number, name } = task;
   const label = taskTitle({ number, name });
-  return { key: keyAt(`t:${number}`, projectId, parent), kind: "task", label, title: `タスク: ${label}（${TASK_STATE_LABELS[state]}）`, projectId, task: { number, name, state, state_changed_at } };
+  const head = { key: keyAt(`t:${number}`, projectId, parent), kind: "task" as const, label, projectId };
+  if (task.state === null) return { ...head, title: `タスク: ${label}`, task: { number, name, state: null } };
+  return { ...head, title: `タスク: ${label}（${TASK_STATE_LABELS[task.state]}）`, task: { number, name, state: task.state, state_changed_at: task.state_changed_at } };
 }
 
 const untaskedHead = (projectId: number, parent?: string): BucketHead => ({
@@ -145,7 +148,18 @@ export function chatHead(
   return levelHead(chat, by, ctx, columns, project, parent);
 }
 
-/** 下書きが入るまとまり（状態・タスクの状態で分けるときは入れない = undefined。タスクで分けるときはタスクなし） */
+/**
+ * 下書きを送るとつなぐタスク（なければ undefined）。下書きが覚えているのは番号と始めたときの名前だけなので、名前と状態は一覧の、いまのものを使う。
+ * 一覧にもうないタスクは、消すとチャットからも外れるのと同じく、ないものとする。一覧がまだ届いていない・読めない間は、チャットが一覧を待たずに
+ * つながったタスクのまとまりに並ぶのと同じく、覚えた番号と名前で決める
+ */
+function draftTask({ projectId, task }: DraftTarget, ctx: BucketContext): HeadTask | undefined {
+  if (!task) return undefined;
+  const list = ctx.tasksOf?.(projectId);
+  return list ? list.find((t) => t.number === task.number) : { number: task.number, name: task.name, state: null };
+}
+
+/** 下書きが入るまとまり（状態・タスクの状態で分けるときは入れない = undefined） */
 export function draftHead(target: DraftTarget, by: BucketBy | undefined, ctx: BucketContext, project?: number): BucketHead | undefined {
   switch (by) {
     case undefined:
@@ -156,8 +170,10 @@ export function draftHead(target: DraftTarget, by: BucketBy | undefined, ctx: Bu
       return groupHead(target.projectId, target.group, ctx);
     case "worktree":
       return workplaceHead(target.projectId, target.worktree ? { worktree_path: target.worktree, branch: null } : MAIN_PLACE, ctx);
-    case "task":
-      return untaskedHead(target.projectId);
+    case "task": {
+      const task = draftTask(target, ctx);
+      return task ? taskHead(target.projectId, task) : untaskedHead(target.projectId);
+    }
     case "status":
     case "taskState":
       return undefined;

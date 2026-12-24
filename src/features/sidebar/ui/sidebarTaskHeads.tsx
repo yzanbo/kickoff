@@ -50,7 +50,7 @@ export function taskHeads({ projectId, count, closedCounts, headMenu }: TaskHead
         <>
           <ClipboardList size={13} aria-hidden />
           <span className="status-group-label">{bucket.label}</span>
-          <TaskStateBadge state={task.state} />
+          {task.state && <TaskStateBadge state={task.state} />}
         </>
       );
       // 右クリックのいちばん上は、ツールパネルのタスクでその 1 件を開く

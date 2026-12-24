@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ChatTask } from "@shared/chat/chatTask";
 import { approvalIndex } from "@shared/chat/stateCounts";
-import { makeChat } from "@shared/chat/testing";
+import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { TEST_TIME } from "@shared/foundation/testing/data";
 import { makeGroup } from "@shared/groups/testing";
 import { browserTab, chatTab, newChatTab, terminalTab, type PanelTab } from "@/features/panel/ui";
@@ -192,7 +192,7 @@ test("まとまり: チャットはチャットの（分からなければ作成
     chatById: (id) => (id === 1 ? makeChat(1) : undefined),
     draftOf: (key) => drafts[key],
     ofChat: (c) => tabHead(`chat:${c.id}`),
-    ofTarget: (projectId, group, worktree) => tabHead(`target:${projectId}:${group ?? ""}${worktree ? `:${worktree}` : ""}`),
+    ofTarget: ({ projectId, group, worktree }) => tabHead(`target:${projectId}:${group ?? ""}${worktree ? `:${worktree}` : ""}`),
     ofFolder: (projectId, cwd) => tabHead(`folder:${projectId}:${cwd}`),
   };
   const drafts: Record<string, { projectId: number; group?: number; worktree?: string }> = { "new:g": { projectId: 2, group: 4 }, "new:w": { projectId: 2, worktree: "/repo/a-wt" } };
@@ -206,6 +206,28 @@ test("まとまり: チャットはチャットの（分からなければ作成
   assert.equal(tabClusterOf(newChatTab("new:x"), resolve), OTHER_CLUSTER);
   assert.equal(of(terminalTab({ cwd: "/repo/a", label: "a", projectId: 3 })), "folder:3:/repo/a");
   assert.equal(tabClusterOf(browserTab(), resolve), OTHER_CLUSTER);
+});
+
+test("タスク別のタブ: タスクから始めた新しいチャットは、そのタスクのチャットと同じまとまりに入り、ほかの新しいチャットはタスクなし", () => {
+  const task = makeChatTask(63, "direct");
+  const ctx = { pending: approvalIndex([]), tasksOf: () => [task] };
+  const drafts: Record<string, { projectId: number; task?: { number: number; name: string } }> = { "new:t": { projectId: 1, task: { number: 63, name: task.name } }, "new:x": { projectId: 1 } };
+  const resolve: ClusterResolver = {
+    chatById: (id) => makeChat(id, { task }),
+    draftOf: (key) => drafts[key],
+    ofChat: (c) => chatCluster(c, "task", ctx),
+    ofTarget: (target) => draftHead(target, "task", ctx)!,
+    ofFolder: () => OTHER_CLUSTER,
+  };
+  const tabs = [newChatTab("new:x"), chatTab(makeChat(1)), newChatTab("new:t")];
+  const clusters = clusterTabs(tabs.map((t) => t.key), (key) => tabClusterOf(tabs.find((t) => t.key === key)!, resolve));
+  assert.deepEqual(
+    clusters.map((c) => [c.key, c.tabs]),
+    [
+      ["p1/t:63", [tabs[1].key, "new:t"]],
+      ["p1/t:none", ["new:x"]],
+    ],
+  );
 });
 
 test("チップの並べ替え: 出していないグループ（ここでは 2）の位置は変わらない", () => {

@@ -67,7 +67,7 @@ function SectionHead({ section, showProject, listbox }: { section: ChatBucket; s
   return (
     <Head className="palette-project-head active-chat-task-head" role={role} title={section.title}>
       <span className="palette-label">{section.label}</span>
-      {section.task && <TaskStateBadge state={section.task.state} />}
+      {section.task?.state && <TaskStateBadge state={section.task.state} />}
       <span className="palette-project-head-counts">
         {showProject && section.projectId !== undefined && (
           <>
