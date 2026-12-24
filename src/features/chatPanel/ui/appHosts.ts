@@ -12,7 +12,7 @@ import { projectInView, useProjects } from "@/features/projects/ui";
 import { useVisibleChildChatsReceiver } from "./childChatsRelay";
 import { ActiveChatsDialog } from "./drafts/ActiveChatsDialog";
 import { watchDraftGroups } from "./drafts/draftGroups";
-import { discardDraft, forgetDraftsOfMissingProjects, moveDraftToProject, openDraft, openDraftSplit, setDraftGroup, setDraftTitle, togglePinDraft } from "./drafts/panelDrafts";
+import { forgetDraftsOfMissingProjects, moveDraftToProject, openDraft, openDraftSplit } from "./drafts/panelDrafts";
 import { openSeededChat } from "./openSeededChat";
 import type { PanelOp } from "./windowMessages";
 
@@ -26,15 +26,11 @@ function startNewChat() {
   open({ kind: "newChat", projectId: target });
 }
 
-/** サイドバーの別ウィンドウから頼まれた、このウィンドウのパネルを変える操作 */
+/** サイドバーの別ウィンドウから頼まれた、このウィンドウのパネルで開く操作 */
 function runPanelOp(o: PanelOp) {
   if (o.op === "openDraft") openDraft(o.draft);
   else if (o.op === "openDraftSplit") openDraftSplit(o.draft, o.dir);
-  else if (o.op === "setDraftTitle") setDraftTitle(o.draft, o.title);
   else if (o.op === "moveDraftToProject") moveDraftToProject(o.draft, o.projectId);
-  else if (o.op === "setDraftGroup") setDraftGroup(o.draft, o.group, o.groupName);
-  else if (o.op === "togglePinDraft") togglePinDraft({ ...o.draft, pinned: o.pinned });
-  else if (o.op === "discardDraft") discardDraft(o.draft);
   else openChatTab(o.chat, { split: o.dir });
 }
 

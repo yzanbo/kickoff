@@ -157,7 +157,7 @@ export function useDraftTabSpots(drafts: readonly DraftRef[], on: boolean): read
  * 別ウィンドウの ⌘⇧A で、メインのウィンドウにあるもの（draftPlacesInMain）を選んだら、メインのウィンドウに頼む（受けた側は、いまタブのある欄で開く）
  */
 export function openDraft(draft: DraftRef) {
-  if (forwardPanelOp({ op: "openDraft", draft: refOf(draft) }, { focusMain: true })) return;
+  if (forwardPanelOp({ op: "openDraft", draft: refOf(draft) })) return;
   const at = (places: readonly DraftTabPlace[]) => places.find((p) => p.key === draft.key);
   const here = at(draftTabPlaces());
   if (!here && at(draftPlacesInMain())) return postToMainWindow("panelOp", { op: "openDraft", draft: refOf(draft) });
@@ -169,15 +169,16 @@ export function openDraft(draft: DraftRef) {
  * タブの右クリックは、そのタブのペインを分ける）
  */
 export function openDraftSplit(draft: DraftRef, dir: SplitDir) {
-  if (forwardPanelOp({ op: "openDraftSplit", draft: refOf(draft), dir }, { focusMain: true })) return;
+  if (forwardPanelOp({ op: "openDraftSplit", draft: refOf(draft), dir })) return;
   openDraft(draft);
   const pane = paneOfTab(panelStateOf(draft.panel).layout, draft.key);
   if (pane) splitPane(draft.panel, pane.id, dir, "after", draft.key);
 }
 
+// 下書きの名前・グループ・固定・消すのは、どのウィンドウでもその場で変える（中身の店は、どのウィンドウからも同じ。メインのウィンドウに頼むと、閉じているときに何も起きない）
+
 /** 下書きに名前を付ける（空なら外して、付ける前の表示名（書き始めの行か New Chat）に戻す） */
 export function setDraftTitle(draft: DraftRef, title: string) {
-  if (forwardPanelOp({ op: "setDraftTitle", draft: refOf(draft), title })) return;
   patchNewChatDraft(draft.key, { title: title.trim() || undefined });
 }
 
@@ -187,7 +188,7 @@ export function setDraftTitle(draft: DraftRef, title: string) {
  * チャットの別ウィンドウは、プロジェクトの違うチャットも並べるので、いまの欄のまま（移す先のパネルはこのウィンドウになく、そこに開くとどこにも出ない）
  */
 export function moveDraftToProject(draft: DraftRef, projectId: number) {
-  if (forwardPanelOp({ op: "moveDraftToProject", draft: refOf(draft), projectId }, { focusMain: true })) return;
+  if (forwardPanelOp({ op: "moveDraftToProject", draft: refOf(draft), projectId })) return;
   const from = newChatDraft(draft.key);
   if (!from || from.projectId === projectId) return;
   const key = newTabKey("new");
@@ -207,19 +208,16 @@ export function moveDraftToProject(draft: DraftRef, projectId: number) {
 
 /** 下書きの作成先のグループを変える（サイドバーでグループへドラッグしたとき。undefined ならグループなし） */
 export function setDraftGroup(draft: DraftRef, group: number | undefined, groupName: string | undefined) {
-  if (forwardPanelOp({ op: "setDraftGroup", draft: refOf(draft), group, groupName })) return;
   patchNewChatDraft(draft.key, { group, groupName });
 }
 
 /** 下書きの固定を付け外しする（サイドバーの「固定」に出す。外したら pinned を残さない） */
 export function togglePinDraft(draft: DraftRef & Pick<PlacedDraft, "pinned">) {
-  if (forwardPanelOp({ op: "togglePinDraft", draft: refOf(draft), pinned: draft.pinned })) return;
   patchNewChatDraft(draft.key, { pinned: draft.pinned ? undefined : true });
 }
 
-/** 下書きを消す（タブを閉じる。閉じたタブの後始末で下書きも消えるが、タブがなくても消す） */
+/** 下書きを消す（このウィンドウのタブを閉じる。閉じたタブの後始末で下書きも消えるが、タブがなくても消す。ほかのウィンドウのタブは、店から消えたらそのウィンドウが閉じる = draftWindows.ts） */
 export function discardDraft(draft: DraftRef) {
-  if (forwardPanelOp({ op: "discardDraft", draft: refOf(draft) })) return;
   dispatchPanel(draft.panel, { type: "close", keys: [draft.key], dismiss: false });
   discardNewChatDraft(draft.key);
 }
