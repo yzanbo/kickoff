@@ -13,11 +13,13 @@ import { storage } from "@/features/chatPanel/ui/storage";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { NewChatItem, type NewChatPlace, useChatStates } from "@/features/chat/ui";
 import { cornerCounts } from "@shared/chat/stateCounts";
-import { StateCornerCounts, cornerCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf } from "@/features/chatList/ui";
+import { StateCornerCounts, cornerCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf, useChatFamilies, withCountedDescendants } from "@/features/chatList/ui";
 
 /**
- * タブのまとまりの頭（まとまりの色の名前のチップと、中のタブの数）。チップの角に、そのまとまり（グループ・作業場所）のチャットの状態ごとの数を重ね、
- * チップを押すと、まとまりのチャットを状態ごと（作業中 → 回答待ち → 未読）にまとめた一覧を開く（画面の見出しの状態ごとの数と同じ一覧。行でそのチャットのタブを開く）。
+ * タブのまとまりの頭（まとまりの色の名前のチップと、中のタブの数）。チップの角に、そのまとまり（グループ・作業場所）のチャットの状態ごとの数を重ね
+ * （サイドバーの閉じた見出しと同じく、子チャット（孫も）も親のまとまりに数える）、
+ * チップを押すと、まとまりのチャットを状態ごと（作業中 → 回答待ち → 未読）にまとめた一覧を開く（行でそのチャットのタブを開く）。
+ * 角に数えた子チャットも一覧に並べる（数を見て開いたのに、どのチャットのことか分からないままにしない）。
  * runs が undefined の「その他」（ブラウザなど）は押せないチップ。まとまりはプロジェクトごとなので、一覧の行にプロジェクト名は出さない。
  * まとめないときも、タブの列の左端に「チャット」のチップ（all）として置き、パネルのチャット全体の状態ごとの数と一覧を出す（タブの数は出さない）。
  * チップの右クリック（プロジェクトの分かるまとまりだけ）: いちばん上に、そのまとまり（グループ・No Chat Group・本体・ワークツリー）で始める「新しいチャット」
@@ -76,6 +78,9 @@ export function TabClusterHead({
   const count = givenCount ?? cluster.tabs.length;
   const tabCount = givenTabCount ?? cluster.tabs.length;
   const { pending } = useChatStates();
+  // 角の数と一覧は、同じチャット（まとまりのチャットと、数える状態の子孫）から作る
+  const families = useChatFamilies();
+  const members = chats && withCountedDescendants(chats, families, pending);
   // チップを押すと開く、まとまりのチャットの一覧（チップの下に出す。タブの列に切り取られないよう top layer に出る）
   const { anchor: popoverAnchor, ...popover } = usePopover<HTMLSpanElement>();
   // チップの右クリックのメニュー（プロジェクトの分かるまとまりだけ。「その他」「チャット」のチップでは出さない）
@@ -98,7 +103,7 @@ export function TabClusterHead({
   };
   // 自分で作ったグループのチップ（グループ別のとき）
   const group = cluster.group;
-  const counts = chats ? cornerCounts(chats, pending) : undefined;
+  const counts = members && cornerCounts(members, pending);
   const countTitle = chats ? `チャット ${count} 件（サイドバーの見出しと同じ数）` : `タブ ${count} 個`;
   const summary = counts ? cornerCountsSummary(counts) : "";
   const title = summary ? `${cluster.title ?? cluster.label}（${summary}）` : cluster.title;
@@ -182,12 +187,12 @@ export function TabClusterHead({
           )}
         </PopupMenu>
       )}
-      {popover.open && chats && (
+      {popover.open && members && (
         <StateChatsPopover
           title={popoverTitle}
           anchor={popoverAnchor}
           // まとまりのチャットをすべて（既読・アーカイブ済みも）状態ごとに並べる
-          sections={chatsByState(chats, pending)}
+          sections={chatsByState(members, pending)}
           emptyText="チャットはありません"
           onOpen={onOpen}
           onClose={popover.close}

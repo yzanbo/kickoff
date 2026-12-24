@@ -1,11 +1,13 @@
 import "./ChatTabStrip.css";
 import type { CSSProperties } from "react";
+import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { PANEL_TAB_GROUP_COLORS } from "@/foundation/ui/storage/storageKeys";
+import { openChat } from "@/features/chat/ui";
 import { BucketColorItem, isHuedGrouping } from "@/features/chatList/ui";
 import { useGroupsOf } from "@/features/groups/ui";
-import { chatTab, kindOf, openTab, panelSettings, type StripProps, type TabGroupLookup, type TabLook } from "@/features/panel/ui";
+import { chatKey, chatTab, kindOf, openTab, panelSettings, type StripProps, type TabGroupLookup, type TabLook } from "@/features/panel/ui";
 import { ClusterShortItem } from "./clusters/ClusterShortItem";
 import { HiddenGroupItems } from "./clusters/HiddenGroupItems";
 import { TabClusterHead } from "./clusters/TabClusterHead";
@@ -40,12 +42,14 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   // タスクのまとまりの中のタブは、名前に番号と状態を重ねない（まとまりのチップに出ている。タブは自分のタスクのまとまりに入るので、アーカイブ済みなどほかのまとまりでだけ出す）
   const taskLook: TabLook = { ...look, show: (field) => field !== TASK_LABEL_FIELD && look.show(field) };
   const tab = (key: string, i: number, l: TabLook = look) => renderTab(key, i, display.length, l);
+  // チップの一覧の行を押したとき: この欄のタブで開く。タブで開いていない子チャット（親のまとまりに数えたもの）は、サイドバーの子の行と同じ開き方
+  const openListed = (chat: Chat) => (chat.parent_chat_id !== null && !panel.tabs.some((t) => t.key === chatKey(chat.id)) ? openChat(chat) : openTab(panel.key, chatTab(chat)));
   // まとめないときは、タブの列の左端（横にスクロールしても動かない位置）に「チャット」のチップ
   const lead = !clusters && strip.showChat && home && strip.allChats.length > 0 && (
     <TabClusterHead
       cluster={{ key: "all", kind: "all", label: "チャット", title: "このパネルのチャット", tabs: strip.known }}
       chats={strip.allChats}
-      onOpen={(chat) => openTab(panel.key, chatTab(chat))}
+      onOpen={openListed}
       all
       popoverTitle="状態ごとのチャット"
     />
@@ -69,7 +73,7 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
               <TabClusterHead
                 cluster={c}
                 chats={strip.clusterChats(c)}
-                onOpen={(chat) => openTab(panel.key, chatTab(chat))}
+                onOpen={openListed}
                 collapsed={collapsed}
                 onToggleCollapsed={c.tabs.length > 0 ? () => strip.toggleCollapsed(c) : undefined}
                 dragProps={strip.reorder.handle(c)}

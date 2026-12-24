@@ -1,8 +1,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { makeChat } from "@shared/chat/testing";
-import { approvalIndex } from "@shared/chat/stateCounts";
-import { familyCounts, familyIndex } from "./familyCounts";
+import { approvalIndex, cornerCounts } from "@shared/chat/stateCounts";
+import { familyCounts, familyIndex, withCountedDescendants } from "./familyCounts";
 
 const none = approvalIndex([]);
 
@@ -42,6 +42,29 @@ test("ほかのまとまりのチャットの子は数えない", () => {
   const childOfB = makeChat(3, { parent_chat_id: 2, status: "running" });
   const index = familyIndex([a, b, childOfB]);
   assert.deepEqual(familyCounts([a], index, none), { running: 0, needs_input: 0, unread: 0, failed: 0 });
+});
+
+test("withCountedDescendants: まとまりのチップの角の数に、作業中・回答待ち・未読の子と孫も入る", () => {
+  const parent = makeChat(1);
+  const running = makeChat(2, { parent_chat_id: 1, status: "running" });
+  const waiting = makeChat(3, { parent_chat_id: 1, status: "running" });
+  const grandchild = makeChat(4, { parent_chat_id: 2, unread: true });
+  const pending = approvalIndex([{ chat_id: 3 }]);
+  const listed = withCountedDescendants([parent], familyIndex([parent, running, waiting, grandchild]), pending);
+  assert.deepEqual(cornerCounts(listed, pending), { running: 1, needs_input: 1, unread: 1 });
+  assert.deepEqual(listed.map((c) => c.id).sort(), [1, 2, 3, 4], "数えた子は、チップを押すと出る一覧にも並ぶ");
+});
+
+test("withCountedDescendants: 渡したチャットは既読・アーカイブ済みも残し、既読の子は足さない。同じまとまりに並ぶ子は 1 回だけ", () => {
+  const parent = makeChat(1);
+  const readChild = makeChat(2, { parent_chat_id: 1 });
+  const listedChild = makeChat(3, { parent_chat_id: 1, unread: true });
+  const archived = makeChat(4, { unread: true, archived_at: "2026-01-01T00:00:00.000Z" });
+  const listed = withCountedDescendants([parent, listedChild, archived], familyIndex([parent, readChild, listedChild]), none);
+  assert.deepEqual(
+    listed.map((c) => c.id),
+    [1, 3, 4],
+  );
 });
 
 test("親を巡る壊れたデータでも止まる", () => {

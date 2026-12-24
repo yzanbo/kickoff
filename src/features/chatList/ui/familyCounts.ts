@@ -1,6 +1,6 @@
-// 閉じたまとまりの見出しに出す、子チャット（孫・ひ孫も）まで入れた状態ごとの数
+// 子チャット（孫・ひ孫も）まで入れた状態ごとの数（サイドバーの閉じた見出し・タブの列のまとまりのチップ）
 import type { Chat } from "@shared/chat/types";
-import { stateCounts, type ApprovalIndex, type StateCounts } from "@shared/chat/stateCounts";
+import { countedColumnOf, stateCounts, type ApprovalIndex, type StateCounts } from "@shared/chat/stateCounts";
 
 /** チャットの ID → そのチャットと子孫（数える一覧にあるものだけ） */
 export type FamilyIndex = ReadonlyMap<number, readonly Chat[]>;
@@ -25,12 +25,18 @@ export function familyIndex(chats: readonly Chat[]): FamilyIndex {
 }
 
 /**
- * まとまりのチャットと、その子孫の状態ごとの数（stateCounts で数える）。
- * 要対応のように子チャットが親と同じまとまりに並ぶこともあるので、同じチャットは 1 回だけ数える。
- * 一覧にないチャット（アーカイブ済み）は数えない
+ * まとまりのチャットに、その子孫のうち数える状態（countedColumnOf）のものを足す。タブの列のまとまりのチップの角の数と、押すと出る一覧を同じチャットから作るため、
+ * 数ではなくチャットで返す。既読の子孫は足さない（サイドバーでも親の行の下に畳んであり、一覧に並べると親のチャットが埋もれる）。
+ * 要対応のように子チャットが親と同じまとまりに並ぶこともあるので、同じチャットは 1 回だけ入れる
  */
-export function familyCounts(chats: readonly Chat[], index: FamilyIndex, pending: ApprovalIndex): StateCounts {
-  const members = new Map<number, Chat>();
-  for (const chat of chats) for (const member of index.get(chat.id) ?? []) members.set(member.id, member);
-  return stateCounts([...members.values()], pending);
+export function withCountedDescendants(chats: readonly Chat[], index: FamilyIndex, pending: ApprovalIndex): Chat[] {
+  const members = new Map(chats.map((c) => [c.id, c]));
+  for (const chat of chats) {
+    for (const member of index.get(chat.id) ?? []) if (!members.has(member.id) && countedColumnOf(member, pending) !== null) members.set(member.id, member);
+  }
+  return [...members.values()];
 }
+
+/** まとまりのチャットと、その子孫の状態ごとの数（stateCounts で数える。アーカイブ済みは数えない） */
+export const familyCounts = (chats: readonly Chat[], index: FamilyIndex, pending: ApprovalIndex): StateCounts =>
+  stateCounts(withCountedDescendants(chats, index, pending), pending);
