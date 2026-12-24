@@ -24,8 +24,12 @@ const pinnedScope = (key: string) => `${key}/pinned`;
  */
 export function bucketScopes(buckets: readonly ChatBucket[]): Map<number, string> {
   const scopes = new Map<number, string>();
+  // まとめないときの「固定」は、残り（all）と同じ一覧の固定なので、グループの中の固定と同じ形にする（mixesPinned が同じ一覧と分かるように）
+  const flatOf = (b: ChatBucket) => buckets.find((all) => all.kind === "all" && all.projectId === b.projectId);
   for (const b of buckets) {
-    for (const c of b.chats) scopes.set(c.id, c.pinned && !c.archived_at && b.kind !== "pinned" ? pinnedScope(b.key) : b.key);
+    const list = b.kind === "pinned" ? flatOf(b) : b;
+    const pinned = list ? pinnedScope(list.key) : b.key;
+    for (const c of b.chats) scopes.set(c.id, c.pinned && !c.archived_at ? pinned : b.key);
     for (const c of b.archived?.chats ?? []) scopes.set(c.id, b.archived!.key);
   }
   return scopes;
