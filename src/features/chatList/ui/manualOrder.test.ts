@@ -94,4 +94,9 @@ test("mixesPinned: 同じまとまりのものだけで、固定したものと�
   assert.equal(mixesPinned(scope, [1, 3], 4), true);
   for (const [moved, target] of [[[1], 2], [[3], 2], [[3, 4], 2], [[1, 3, 6], 2], [[1, 3, 5], 2], [[1, 9], 2], [[1, 3], 1], [[1, 3], 9]] as const)
     assert.equal(mixesPinned(scope, moved, target), false, `${moved} → ${target}`);
+  // まとめないとき（固定は「固定」のまとまりに出る）も同じ
+  const flat = bucketScopes(bucketChats(chats, { pending: approvalIndex([]), by: [], project: 1, pinned: true, archived: "tail" }));
+  assert.equal(mixesPinned(flat, [1, 3], 2), true);
+  assert.equal(mixesPinned(flat, [1, 3], 4), true);
+  for (const [moved, target] of [[[1], 2], [[3], 2], [[3, 4], 2], [[1, 3, 5], 2]] as const) assert.equal(mixesPinned(flat, moved, target), false, `まとめない: ${moved} → ${target}`);
 });
