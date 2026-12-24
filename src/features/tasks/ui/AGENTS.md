@@ -1,6 +1,6 @@
 # タスクの画面（`features/tasks/ui`）
 
-受け入れ: `docs/features/tsk.md`。
+受け入れ: `docs/features/tsk.md`、タスク候補は `docs/features/cand.md`。
 
 ## 地図
 - `TasksViewPage.tsx`: いつも出すタブの下に、一覧 `list/` か 1 件 `detail/`。何を見せるかは `taskScreenModel.ts`、状態と操作は `useTaskScreen.ts`（一覧だけのものは `list/useTaskList.ts`）、覚えは `taskPlace.ts`

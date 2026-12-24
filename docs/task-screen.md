@@ -1,6 +1,6 @@
 # タスクの画面の決まり
 
-タスクの画面（`src/features/tasks/ui`）の、タブ・1 件の画面の欄の並び・「作業の流れ」の印・知らせの細かい決まり。地図は `src/features/tasks/ui/AGENTS.md` と `src/features/tasks/ui/detail/AGENTS.md`、状態・レビュー・指摘・ロックの決まりと語彙は `docs/tasks.md`、AI への頼み方は `docs/task-asking.md`、受け入れは `docs/features/tsk.md`。
+タスクの画面（`src/features/tasks/ui`）の、タブ・1 件の画面の欄の並び・「作業の流れ」の印・知らせの細かい決まり。地図は `src/features/tasks/ui/AGENTS.md` と `src/features/tasks/ui/detail/AGENTS.md`、状態・レビュー・指摘・ロックの決まりと語彙は `docs/tasks.md`、AI への頼み方は `docs/task-asking.md`、受け入れは `docs/features/tsk.md`、タスク候補は `docs/features/cand.md`。
 
 ## タブ
 

@@ -1,0 +1,10 @@
+# CAND タスク候補
+
+受け入れの一覧のうち、この頭の分。列・確かめ方の書き方と前提は `docs/features.md`。決まりは `docs/tasks.md` と `docs/task-screen.md`。
+
+## 一覧の操作
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| CAND-001 | タブの行とフォルダの行の「＋」と右クリックで、候補を入れる・フォルダを作る | tasks | T:tasks/routes,routes.candidateFolders,M |
+| CAND-002 | フォルダの名前を変える・消す（中の候補ごとゴミ箱） | tasks | T:routes.candidateFolders,M |
+| CAND-003 | 候補を完了・取消にする、候補に戻す、ゴミ箱に入れる | tasks | T:tasks/routes,boardModel,M |
