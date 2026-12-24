@@ -82,7 +82,8 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
     const closeLayer = openLayer(layer, yieldsKey);
     opened.current = layer;
     const onKey = (e: KeyboardEvent) => {
-      if (!closeKey(e) || !isTopLayer(layer) || yieldsKey()) return;
+      // 殻が先に使ったキー（2 つ続けるキーの待ちをやめる Esc）では閉じない
+      if (e.defaultPrevented || !closeKey(e) || !isTopLayer(layer) || yieldsKey()) return;
       // 箱の中で押したキーは、中の欄のあとに箱の onKeyDown が受ける
       if (e.target instanceof Node && layer()[0]?.contains(e.target)) return;
       e.stopImmediatePropagation();

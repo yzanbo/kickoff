@@ -110,7 +110,8 @@ function useFocusList(o: FocusOptions | null): FocusList {
     next.focus();
     o.onMove?.(next);
   };
-  useWindowEvent("keydown", move, Boolean(o?.global), true);
+  // 殻が先に使ったキー（2 つ続けるキーの 2 つ目を待っている間のキー）では動かない
+  useWindowEvent("keydown", (e) => !e.defaultPrevented && move(e), Boolean(o?.global), true);
   return { onKeyDown: move };
 }
 
