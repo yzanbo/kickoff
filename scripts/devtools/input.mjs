@@ -24,7 +24,8 @@ const PRESS = "__kickoffPress";
  * 押す場所を測る式（真ん中の場所を返す。ほかの物に隠れていれば null）。開いた直後の欄は、あとから届いた中身に押されて動くので、続く 3 フレームで
  * 動かなくなるまで待つ（動き続けるものは 60 フレームであきらめる。秒で数えると、Mac が重いときに数フレームしか見ないうちにあきらめる）。
  * それでも、測ってから押すまでに動くことがあるので、押した瞬間にその要素の上にいるかを見て、いなければ、押したことを画面に伝えない。
- * window[PRESS]() は見るのをやめ、外したかを返す
+ * window[PRESS]() は見るのをやめ、"hit"（当たった）・"missed"（外した）・"unseen"（押したことが画面に届いていない）のどれかを返す。
+ * 埋め込みのページの中を押したことはこの画面には届かないので、届かなくても当たったことにする
  */
 const aim = (element) => `(async () => {
   const find = () => ${element};
@@ -33,7 +34,8 @@ const aim = (element) => `(async () => {
     el.scrollIntoView({ block: "nearest", inline: "nearest" });
     const { x, y, width, height } = el.getBoundingClientRect();
     const at = { x: x + width / 2, y: y + height / 2 };
-    return { at, open: el.contains(document.elementFromPoint(at.x, at.y)) };
+    const top = document.elementFromPoint(at.x, at.y);
+    return { at, open: el.contains(top), embedded: ["IFRAME", "WEBVIEW"].includes(top?.tagName) };
   };
   let now = place();
   for (let still = 0, frames = 0; still < 3 && frames < 60; frames += 1) {
@@ -43,11 +45,11 @@ const aim = (element) => `(async () => {
     now = next;
   }
   if (!now.open) return null;
-  let missed = null;
+  let result = null;
   const types = ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick"];
   const watch = (e) => {
-    if (missed === null && e.type === "pointerdown") missed = !find()?.contains(e.target);
-    if (missed) {
+    if (result === null && e.type === "pointerdown") result = find()?.contains(e.target) ? "hit" : "missed";
+    if (result === "missed") {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
@@ -55,13 +57,14 @@ const aim = (element) => `(async () => {
   for (const type of types) window.addEventListener(type, watch, true);
   window.${PRESS} = () => {
     for (const type of types) window.removeEventListener(type, watch, true);
-    return missed === true;
+    return result ?? (now.embedded ? "hit" : "unseen");
   };
   return now.at;
 })()`;
 
 /**
  * 画面の要素（element は、要素を返す式）の真ん中を、マウスの左ボタンで押す。押す瞬間に場所がずれて外したら、測り直して押す。
+ * 押したことが画面に届いていなければ断る（押せたことにして進むと、あとの待ちで落ち、どこで外れたか分からない）。
  * times は続けて押す回数（2 ならダブルクリック）。修飾キーは press と同じ。el.click() と違い、押した知らせ（pointerdown）が出て、ピントも利用者が押したときと同じに動く。
  * 押したあとは、マウスをウィンドウの外へ戻す（出てきたものに乗った扱いにしないように）
  */
@@ -76,9 +79,10 @@ export async function click(page, element, { times = 1, ...mods } = {}) {
       await mouse("mouseReleased", { button: "left", clickCount });
     }
     // 押して画面を読み込み直したときは、見る関数ごとなくなっている（押せている）
-    const missed = await page.evaluate(`window.${PRESS}?.() ?? false`);
+    const result = await page.evaluate(`window.${PRESS}?.() ?? "hit"`);
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
-    if (!missed) return;
+    if (result === "hit") return;
+    if (result === "unseen") throw new Error(`押したことが画面に届いていません: ${element}`);
   }
   throw new Error(`押す所が動き続けて、${MAX_TRIES} 回とも外しました: ${element}`);
 }
