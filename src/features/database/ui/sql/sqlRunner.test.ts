@@ -6,7 +6,7 @@ import { createSerial } from "@shared/foundation/serial";
 import { settle } from "@shared/foundation/testing/async";
 import { createSqlRunner, type SqlPort, type SqlTarget } from "./sqlRunner";
 
-const target: SqlTarget = { projectId: 1, connectionId: 1, place: "a", worktree: null, tabKey: "q", engine: "postgres" };
+const target: SqlTarget = { projectId: 1, connectionId: 1, place: "a", connectionPlace: "a", worktree: null, tabKey: "q", engine: "postgres" };
 const UPDATE = "update t set a = 1";
 const statements = (...sqls: string[]): SqlStatement[] => sqls.map((text) => ({ text, start: 0, end: text.length }));
 const rows = (n: number, truncated = false): DbQueryResult => ({ columns: [{ name: "n", type: "int" }], rows: [[n]], truncated, affected: null, duration_ms: 1, in_transaction: false });

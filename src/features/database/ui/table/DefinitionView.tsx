@@ -1,10 +1,10 @@
 import type { DbConnection } from "@shared/database/types";
+import { runPlaceOf, tableConnectionOf } from "@shared/database/runPlace";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
-import { tablePlaceOf } from "@/features/database/ui/state/runPlace";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { objectPathLabel } from "@/features/database/ui/dbFormat";
 import { DbDdlBlock, DbInfoTable, DbViewHead } from "./DbDetailParts";
@@ -13,7 +13,7 @@ import { DbDdlBlock, DbInfoTable, DbViewHead } from "./DbDetailParts";
 export function DefinitionView({ tab, connection }: { tab: DbTableTab & { object: "function" | "enum" }; connection: DbConnection }) {
   const client = useDbClient();
   const worktree = client.worktreeOf(connection.id);
-  const def = useQuery(["DefinitionView.def", tablePlaceOf(connection, tab.path, worktree), tab.key, worktree], () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/definition", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, kind: tab.object, name: tab.name } }), { keepPrevious: true });
+  const def = useQuery(["DefinitionView.def", runPlaceOf(tableConnectionOf(connection, tab.path), worktree), tab.key, worktree], () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/definition", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, kind: tab.object, name: tab.name } }), { keepPrevious: true });
   const label = objectPathLabel(tab.path, tab.name);
   const d = def.data;
   const rows: [string, string][] = d

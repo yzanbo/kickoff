@@ -15,6 +15,8 @@ export interface SqlTarget {
   connectionId: number;
   /** 流す先の印（runPlaceOf。同じ接続でも、つなぎ先を編集すると替わる） */
   place: string;
+  /** つなぎ先の印（connectionPlaceOf。頼みに添え、いまの接続と違えばコアが流さない） */
+  connectionPlace: string;
   worktree: string | null;
   tabKey: string;
   engine: DbEngine;

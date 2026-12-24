@@ -1,6 +1,7 @@
 // SQL のタブの流れ（sqlRunner.ts）を部品につなぐ: 流す・さらに読む・止める・コミット / 取り消す・使っていない間の扱い
 import { useEffect, useEffectEvent, useState } from "react";
 import type { SqlStatement } from "@shared/database/sqlStatements";
+import { connectionPlaceOf, runPlaceOf } from "@shared/database/runPlace";
 import { errorMessage } from "@shared/foundation/errors";
 import { createSerial } from "@shared/foundation/serial";
 import type { DbConnection } from "@shared/database/types";
@@ -12,7 +13,6 @@ import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { estimateRowsBytes, useResultBudget } from "@/features/database/ui/state/resultBudget";
 import { connectionCuts, isSqlClosed, isSqlPending, refreshSqlPending, setSqlPending } from "@/features/database/ui/state/sqlSessions";
 import type { useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
-import { runPlaceOf } from "@/features/database/ui/state/runPlace";
 import { createSqlRunner, type SqlPort, type SqlTarget } from "./sqlRunner";
 import { useIdleFinish } from "./useSqlTabLife";
 
@@ -21,7 +21,7 @@ const sessionOf = (t: SqlTarget) => dbSession(t.projectId, t.connectionId, t.tab
 const sqlPort: SqlPort = {
   serial: createSerial(),
   send: async (t, body) => {
-    const result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/sql", { ...dbAt(t.projectId, t.connectionId, t.worktree), body: { session: t.tabKey, ...body } });
+    const result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/sql", { ...dbAt(t.projectId, t.connectionId, t.worktree), body: { session: t.tabKey, place: t.connectionPlace, ...body } });
     setSqlPending(t.tabKey, result.in_transaction);
     return result;
   },
@@ -37,7 +37,7 @@ export function useSqlRun({ tab, connection, worktree, active, pending, write }:
   const client = useDbClient();
   const [{ runs, shown, busy, restoring }, runner] = useController(() => createSqlRunner(sqlPort), []);
   const [finishing, setFinishing] = useState(false);
-  const target: SqlTarget = { projectId: client.projectId, connectionId: connection.id, place: runPlaceOf(connection, worktree), worktree, tabKey: tab.key, engine: connection.engine };
+  const target: SqlTarget = { projectId: client.projectId, connectionId: connection.id, place: runPlaceOf(connection, worktree), connectionPlace: connectionPlaceOf(connection), worktree, tabKey: tab.key, engine: connection.engine };
 
   // 開いたときに、DB 側の接続がトランザクションの途中かを読み直す（画面を読み込み直しても印を戻す）
   const readPending = useEffectEvent(() => void sqlPort.refreshPending(target));

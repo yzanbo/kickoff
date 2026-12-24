@@ -141,6 +141,8 @@ export interface DbEditsBody {
   edits: DbRowEdit[];
   /** 読み取り専用の接続で「書き込む」の間（読み取り専用でない接続は false でよい） */
   write: boolean;
+  /** 変更を書いた表のつなぎ先の印（connectionPlaceOf に tableConnectionOf の接続を渡したもの。違っていたら保存しない。省けば確かめない） */
+  place?: string;
 }
 
 /** 保存の結果（変更ごとに変えた行の数） */
@@ -165,4 +167,6 @@ export interface DbSqlBody {
   offset?: number;
   /** 画面では、トランザクションの途中か（もう終わっていたら流さない。流すと、その文だけがコミットされる。省けば確かめない） */
   in_transaction?: boolean;
+  /** 画面が思っているつなぎ先の印（connectionPlaceOf。流している間に編集されて違っていたら流さない。省けば確かめない） */
+  place?: string;
 }

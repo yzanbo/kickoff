@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { DbConnection } from "@shared/database/types";
-import { runPlaceOf, tablePlaceOf } from "./runPlace";
+import { runPlaceOf, tableConnectionOf } from "./runPlace";
+import type { DbConnection } from "./types";
 
 const server = { id: 1, engine: "postgres", host: "db", port: 5432, database: "app", username: "u", file_path: null, ssh: null, prep: null } as const;
 const place = (patch: Partial<DbConnection> = {}, worktree: string | null = null) => runPlaceOf({ ...server, ...patch }, worktree);
@@ -26,8 +26,8 @@ test("runPlaceOf: SQLite はファイルと作業場所で替わる（ワーク�
   assert.notEqual(place({ ...file, file_path: "b.db" }), place(file));
 });
 
-test("tablePlaceOf: タブが DB の名前を持てば、接続の既定の DB だけを替えても替わらない。つなぐサーバーを替えれば替わる", () => {
-  const at = (patch: Partial<DbConnection>, database: string | null) => tablePlaceOf({ ...server, ...patch }, { database, schema: "public" }, null);
+test("tableConnectionOf: タブが DB の名前を持てば、接続の既定の DB だけを替えても替わらない。つなぐサーバーを替えれば替わる", () => {
+  const at = (patch: Partial<DbConnection>, database: string | null) => runPlaceOf(tableConnectionOf({ ...server, ...patch }, { database, schema: "public" }), null);
   assert.equal(at({ database: "other" }, "app"), at({}, "app"));
   assert.notEqual(at({ database: "other" }, null), at({}, null));
   assert.notEqual(at({ host: "db2" }, "app"), at({}, "app"));

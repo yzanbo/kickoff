@@ -42,7 +42,7 @@
 | DB-028 | SQL を書いて流す（標準入出力を使う `COPY` は流さず、理由を出す。書きかけは、打った直後に画面を切り替えても残り、タブを閉じたら消える） | database | T:sqlDrafts,dbTabClose,M |
 | DB-029 | 文ごとの結果とメッセージを見る（裏で捨てた結果は、戻ると流し直す。途中で流した文は、いまの 1 文を待ってから送り、止めない。コミットしていない間は待つ） | database | T:sqlRunner,sqlRuns,sqlResultLabels,M |
 | DB-030 | トランザクションをコミット・取り消す（変更が消えていた・DB が取り消したコミットは失敗にする。切断やデッドロックでトランザクションが終わったら知らせ、次の文を流さない。DB ワーカーが止まって消えたら知らせる） | database | T:database/service,handlerCancel,handlerTransaction,workerClient,sqlSessions,sqlRunner,M |
-| DB-031 | 流す接続を替える（替えた・つなぎ先を編集したあとは、前の結果に「さらに読む」を出さず、流し直しもしない） | database | T:runPlace,sqlRuns,sqlRunner,M |
+| DB-031 | 流す接続を替える（替えた・つなぎ先を編集したあとは、前の結果に「さらに読む」を出さず、流し直しもしない。「すべて流す」の途中に編集したら、残りの文は流さない） | database | T:runPlace,sqlRuns,sqlRunner,routes.dbSql,M |
 | DB-032 | SQL の履歴から入れ直す | database | M |
 | DB-065 | SQL の中を探す・置き換える（⌘F） | database | M |
 | DB-033 | AI に SQL を書いてもらう | database | T:sqlAssist,routes.databases |

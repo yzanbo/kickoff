@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { editStatements } from "@shared/database/dbEdit";
 import { isReadOnlyStatement } from "@shared/database/sqlStatements";
+import { connectionPlaceOf, tableConnectionOf } from "@shared/database/runPlace";
 import { sessionName } from "@shared/database/session";
 import { DB_DIALECTS } from "@shared/database/dialect";
 import { DB_SQL_MAX_ROWS, type DbConnection, type DbEngine } from "@shared/database/types";
@@ -13,6 +14,11 @@ import { assertSingleStatement, recordHistory, runWorker, type DbServiceParts } 
 import type { DbScope } from "./scope";
 
 const sqlSession = (connection: DbConnection, session: string) => sessionName({ kind: "sql", connectionId: connection.id, key: session });
+
+/** 画面が思っているつなぎ先と違えば断る（「すべて流す」の途中・画面に編集が届く前。流すと、別の DB に書き込む） */
+function assertSamePlace(connection: DbConnection, place: string | undefined, what: string) {
+  if (place !== undefined && place !== connectionPlaceOf(connection)) throw new Invalid(`接続のつなぎ先が替わったので、${what}ませんでした`);
+}
 
 /** 流している文（SQL のタブの文・行の保存） */
 interface RunningSql {
@@ -55,6 +61,7 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
       const { connection } = scope;
       const { write } = body;
       const offset = body.offset ?? 0;
+      assertSamePlace(connection, body.place, "流し");
       // 「さらに読む」は同じ文を流し直すので、書く文では断る（もう一度書き込んでしまう）
       if (offset > 0 && !isReadOnlyStatement(body.sql, connection.engine)) throw new Invalid("続きを読めるのは読み取りの文だけです");
       assertSingleStatement(body.sql, connection.engine, { orNone: true });
@@ -99,6 +106,7 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
     async applyEdits(scope: DbScope, body: DbEditsBody): Promise<DbEditsResult> {
       const { connection } = scope;
       if (connection.read_only && !body.write) throw new Invalid("読み取り専用の接続なので保存できません（テーブルのタブの「書き込む」を押してから保存してください）");
+      assertSamePlace(tableConnectionOf(connection, body.path), body.place, "保存し");
       const statements = editStatements(connection.engine, body.path, body.table, body.edits);
       if (statements.length === 0) return { affected: [], duration_ms: 0 };
       const session = sessionName({ kind: "edit", connectionId: connection.id, key: randomUUID() });
