@@ -1,6 +1,7 @@
 // 時間を測るテストの上限を、いまのマシンの遅さに合わせて伸ばす（テストからだけ使う）。
 // ほかのチャットの作業や同時に流れるほかのテストでマシンが混むと、入力の長さに比例する時間で終わる処理でも決め打ちの上限を超えて落ちるため。
 // 時間のテストが見張るのは入力の長さに比例しない遅さ（長くすると 10 倍を超えて遅くなる）なので、混み具合の分だけ伸ばしても見逃さない。
+import assert from "node:assert/strict";
 
 /** 混んでいないマシン（Apple Silicon）で referenceWork にかかる時間（ms）。これより速いマシンでも上限は縮めない（遅さは 1 より小さくしない） */
 const REFERENCE_MS = 9;
@@ -34,4 +35,29 @@ export function timeLimitMs(baseMs: number): number {
     return performance.now() - start;
   });
   return baseMs * slowdownOf(samples, REFERENCE_MS);
+}
+
+/** run にかかった時間（ms） */
+export function timeOf(run: () => void): number {
+  const start = performance.now();
+  run();
+  return performance.now() - start;
+}
+
+/** 上限を超えたときに、測り直す回数も入れた、測る回数 */
+const TRIES = 3;
+
+/**
+ * measure（かかった時間（ms）を返す）が、いまの遅さの分だけ伸ばした上限（baseMs は混んでいないときの上限）より短いかを確かめる。
+ * 遅さを測ったあとに急に混むこともあるので、超えたら上限から測り直し、どの回も超えたときだけ落とす（入力の長さに比例しない遅さなら、測り直しても超える）
+ */
+export function assertWithin(baseMs: number, label: string, measure: () => number, limitOf = timeLimitMs): void {
+  const over: string[] = [];
+  while (over.length < TRIES) {
+    const maxMs = limitOf(baseMs);
+    const took = measure();
+    if (took < maxMs) return;
+    over.push(`${took.toFixed(0)}ms（上限 ${maxMs.toFixed(0)}ms）`);
+  }
+  assert.fail(`${label}: ${over.join("・")}`);
 }

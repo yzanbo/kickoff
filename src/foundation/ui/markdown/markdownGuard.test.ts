@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { timeLimitMs } from "@/foundation/ui/testing/timeLimit";
+import { assertWithin, timeOf } from "@/foundation/ui/testing/timeLimit";
 import { isRiskyMarkdownBlock } from "./markdownGuard";
 import { createPipeline, pipelineOf, renderBlock } from "./markdownProcessor";
 
@@ -54,11 +54,7 @@ test("isRiskyMarkdownBlock: 組まない ` で囲んだように見せた強調�
     for (const close of ["``", "\\`"]) {
       const text = "`" + body + close;
       assert.equal(isRiskyMarkdownBlock(text), true, close);
-      const maxMs = timeLimitMs(500);
-      const start = performance.now();
-      renderToStaticMarkup(renderBlock(pipeline, text, {}).element);
-      const elapsed = performance.now() - start;
-      assert.ok(elapsed < maxMs, `${body.slice(0, 4)} ${close}: ${elapsed.toFixed(0)}ms（上限 ${maxMs.toFixed(0)}ms）`);
+      assertWithin(500, `${body.slice(0, 4)} ${close}`, () => timeOf(() => void renderToStaticMarkup(renderBlock(pipeline, text, {}).element)));
     }
   }
 });
