@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { handSidePanelsOut, ownSidePanelsAgain, panelKey, setPanelOpen, takeSidePanelsBack } from "@/features/panel/ui";
 import { holdChatsElsewhere, publishVisibleChildChats } from "@/features/chatPanel/ui";
+import { useChatsLoaded } from "@/features/chat/ui";
+import { receiveMainRequests } from "@/foundation/ui/navigation/mainWindow";
 import { popoutKey, popoutPath } from "@/foundation/ui/navigation/popout";
 import { publishFollow } from "@/foundation/ui/navigation/popoutFollow";
 import { onPopoutClosed } from "@/foundation/ui/navigation/popoutDock";
@@ -75,6 +77,12 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
       offClosed?.();
     };
   }, []);
+  // 別ウィンドウからの頼みは、チャットの一覧が届いてから受け始める（開いたばかりだと、子チャットを開く頼みなどが相手のチャットを引けずに終わる）。
+  // 上の effect が受け手を付けたあとに流れるよう、ここに置く
+  const chatsLoaded = useChatsLoaded();
+  useEffect(() => {
+    if (chatsLoaded) return receiveMainRequests();
+  }, [chatsLoaded]);
   useEffect(() => {
     if (sidebar > 0) return publishFollow("sidebar");
   }, [sidebar]);

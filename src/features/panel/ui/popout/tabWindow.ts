@@ -5,7 +5,8 @@
 // 最後のタブを閉じた・移したら、ウィンドウごと閉じる。読み込み直しても同じタブを開き直す（sessionStorage はウィンドウごと）
 import { onPopoutReopened, popoutKey, type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { closeSelf, closeWhenDocked } from "@/foundation/ui/navigation/popoutDock";
-import { postToMainWindow, type WindowBus } from "@/foundation/ui/navigation/windowBus";
+import { askMainWindow } from "@/foundation/ui/navigation/mainWindow";
+import type { WindowBus } from "@/foundation/ui/navigation/windowBus";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/panel/ui/storage";
 import type { TransferredTab } from "@/features/panel/ui/kind";
@@ -75,6 +76,6 @@ export function returnTabWindow(route: TabWindowRoute, surface: TabWindowSpec["s
   const routes = panelStateOf(tabWindowPanel(route, surface)).tabs.flatMap((t) => kindOf(t).popout?.(t, route.panel)?.route ?? []);
   const last = routes.at(-1);
   if (!last) return closeSelf();
-  closeWhenDocked(popoutKey(last));
-  for (const r of routes) postToMainWindow("dockPopout", { route: r });
+  const taken = routes.map((r) => askMainWindow("dockPopout", { route: r }));
+  closeWhenDocked(popoutKey(last), taken.at(-1) ?? null);
 }

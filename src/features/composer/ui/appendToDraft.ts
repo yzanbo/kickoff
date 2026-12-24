@@ -2,7 +2,8 @@
 // ⌘K を開いたときのキャレットの位置に入れる（⌘K の定型文）
 import type { Attachment } from "@shared/chat/types";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { postToMainWindow, windowBus, type WindowBus } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
+import { windowBus, type WindowBus } from "@/foundation/ui/navigation/windowBus";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { chatTargetName, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
 import { appendDraft, chatComposerDraft } from "./composerDraft";

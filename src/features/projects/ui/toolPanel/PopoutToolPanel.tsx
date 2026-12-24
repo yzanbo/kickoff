@@ -3,7 +3,8 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { popoutKey } from "@/foundation/ui/navigation/popout";
 import { closeWhenDocked } from "@/foundation/ui/navigation/popoutDock";
 import { RouteContext, routeProjectId } from "@/foundation/ui/navigation/router";
-import { onWindowMessage, postToMainWindow, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { askMainWindow } from "@/foundation/ui/navigation/mainWindow";
+import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { adoptSidePanels, allPanels, browserTab, isSidePanel, openTab, ownSidePanelsOnly, panelKey, setPanelOpen } from "@/features/panel/ui";
 import { ToolPanelBody } from "./ToolPanel";
@@ -38,9 +39,20 @@ let holding = false;
  */
 export function returnToolPanelWindow(open: boolean) {
   const panels = [...allPanels()].filter(([key]) => isSidePanel(key));
-  closeWhenDocked(popoutKey({ kind: "side" }));
-  holding = false;
-  (open ? postToMainWindow : postWindowMessage)("returnSidePanels", { panels, open });
+  const key = popoutKey({ kind: "side" });
+  if (!open) {
+    // ✕ は、メインのウィンドウが閉じていれば開き直さない（開いていれば受け取る）
+    closeWhenDocked(key, null);
+    holding = false;
+    postWindowMessage("returnSidePanels", { panels, open });
+    return;
+  }
+  const taken = askMainWindow("returnSidePanels", { panels, open });
+  closeWhenDocked(key, taken);
+  // 受け取られるまではこのウィンドウが持つ（閉じていたメインのウィンドウが開いたときに、保存の古い写しをこちらに渡して、いまのタブを消さないように）
+  void taken.then((ok) => {
+    if (ok) holding = false;
+  });
 }
 
 /**

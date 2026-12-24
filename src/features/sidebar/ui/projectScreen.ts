@@ -4,7 +4,8 @@
 import { useEffect } from "react";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { href, navigate, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
-import { onWindowMessage, postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
+import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
 

@@ -1,5 +1,6 @@
 // 別ウィンドウへの頼みの受け渡し（そのウィンドウのタブで開くなど）。開いたばかりのウィンドウは、受け始める前に送った知らせを落とすので、
 // 頼んだウィンドウは「受け取った」が返るまで頼みを持ち、ウィンドウが「受け取れる」と知らせたら送り直す。宛先は文字で、意味は使う側が決める
+import { realTimers, type Timers } from "@shared/foundation/time";
 import { windowBus, type WindowBus, type WindowMessageMap } from "./windowBus";
 
 declare module "./windowBus" {
@@ -23,9 +24,13 @@ export interface WindowRequests<Body> {
   receive(to: string, open: (body: Body) => boolean | void): () => void;
 }
 
-/** 頼みの種類 1 つ分を作る（name は種類の見分け） */
-export function createWindowRequests<Body>(name: string, bus: WindowBus = windowBus): WindowRequests<Body> {
-  const pending = new Map<string, { request: WindowMessageMap["windowRequest"]; onTaken(ok: boolean): void }>();
+/** 頼みの種類 1 つ分を作る（name は種類の見分け。keepMs は、受け取られない頼みを持っておく上限。過ぎたものは送り直さずに外す。省けば、外すまで持つ） */
+export function createWindowRequests<Body>(
+  name: string,
+  bus: WindowBus = windowBus,
+  { keepMs = Infinity, now = realTimers.now }: { keepMs?: number; now?: Timers["now"] } = {},
+): WindowRequests<Body> {
+  const pending = new Map<string, { request: WindowMessageMap["windowRequest"]; until: number; onTaken(ok: boolean): void }>();
   let listening = false;
   const finish = (id: string, ok: boolean) => {
     const taken = pending.get(id);
@@ -38,7 +43,11 @@ export function createWindowRequests<Body>(name: string, bus: WindowBus = window
     listening = true;
     bus.on("windowRequestReady", (m) => {
       if (m.name !== name) return;
-      for (const { request } of pending.values()) if (request.to === m.to) bus.post("windowRequest", request);
+      for (const { request, until } of [...pending.values()]) {
+        if (request.to !== m.to) continue;
+        if (now() > until) finish(request.id, false);
+        else bus.post("windowRequest", request);
+      }
     });
     bus.on("windowRequestTaken", (m) => finish(m.id, m.ok));
   };
@@ -46,7 +55,7 @@ export function createWindowRequests<Body>(name: string, bus: WindowBus = window
     send(to, body) {
       listen();
       const request = { name, to, id: crypto.randomUUID(), body };
-      const taken = new Promise<boolean>((resolve) => pending.set(request.id, { request, onTaken: resolve }));
+      const taken = new Promise<boolean>((resolve) => pending.set(request.id, { request, until: now() + keepMs, onTaken: resolve }));
       // もう開いているウィンドウはこれで受け取る。新しく開くウィンドウは受け損ねるので、ready で送り直す
       bus.post("windowRequest", request);
       return { settle: () => finish(request.id, false), taken };

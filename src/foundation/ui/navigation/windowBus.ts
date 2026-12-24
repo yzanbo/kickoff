@@ -3,11 +3,8 @@
 import { createSignal, type Signal } from "@/foundation/ui/store";
 
 /** 機能が足していく知らせの表（キーが種類、値が中身。中身はウィンドウをまたげる値だけ） */
-export interface WindowMessageMap {
-  /** メインのウィンドウに重ねて開いているものを閉じて、画面を見せる（受けるのは popoutNavigation.ts の receiveForwarded） */
-  revealPage: null;
-}
-type WindowMessageType = keyof WindowMessageMap & string;
+export interface WindowMessageMap {}
+export type WindowMessageType = keyof WindowMessageMap & string;
 
 /** 知らせを運ぶ channel（BroadcastChannel と同じ形。テストは偽物を渡す） */
 interface WindowChannel {
@@ -22,6 +19,10 @@ export function createWindowBus(channel: WindowChannel | undefined) {
   return {
     post<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
       channel?.postMessage({ type, payload });
+    },
+    /** このウィンドウの受け手に配る（送らない。返事を返す頼み（mainWindow.ts）の中身を、知らせとして届いたのと同じに扱うとき） */
+    deliver<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
+      signals.get(type)?.emit(payload);
     },
     on<K extends WindowMessageType>(type: K, handler: (payload: WindowMessageMap[K]) => void): () => void {
       let signal = signals.get(type);
@@ -41,16 +42,6 @@ export const windowBus: WindowBus = createWindowBus(typeof window === "undefined
 /** ほかのウィンドウに知らせる（自分のウィンドウには届かない） */
 export function postWindowMessage<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
   windowBus.post(type, payload);
-}
-
-/**
- * メインのウィンドウに知らせて、前に出す（別ウィンドウから、メインの会話・チャット欄・ファイルの画面を動かすとき）。
- * 替わった画面が、メインで開いたままの設定などの後ろに隠れないように、先に閉じてもらう（keepsPage: 画面を替えずに、上に重ねて開く頼み。閉じない）
- */
-export function postToMainWindow<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K], { keepsPage = false }: { keepsPage?: boolean } = {}): void {
-  if (!keepsPage) windowBus.post("revealPage", null);
-  windowBus.post(type, payload);
-  void window.kickoff?.windows.focusMain();
 }
 
 /** ほかのウィンドウからのその種類の知らせを受け取る（やめるときは返り値を呼ぶ） */

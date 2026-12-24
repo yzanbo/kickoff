@@ -67,6 +67,7 @@ export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
   return {
     openPopout: (e, route, key, title, at) => openPopout(appUrl, route, key, title, at, BrowserWindow.fromWebContents(e.sender)),
     focusMain: () => void showMainWindow(),
+    openMain: () => void (mainWindow() ?? showMainWindow()),
     listPopouts: () => openRoutes(),
     captureRegion: (e, rect) => captureThumbnail(e.sender, rect),
     setAlwaysOnTop: (e, on) => {

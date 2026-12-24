@@ -63,6 +63,7 @@ export const foundationArgs = {
       z.object({ x: z.number().finite().min(0), y: z.number().finite().min(0), width: z.number().finite().positive().max(20_000), height: z.number().finite().positive().max(20_000) }),
     ]),
     focusMain: none,
+    openMain: none,
     closeSelf: none,
     requestClose: none,
     setAlwaysOnTop: z.tuple([z.boolean()]),

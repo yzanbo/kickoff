@@ -8,7 +8,7 @@ import { useFollowScroll } from "@/features/chat/ui";
 import { ClaudeMark } from "@/features/ai/ui";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { type ActivityNav, LineageTrail, type SubagentNav, TimelineBusyContext, useOptionalActivityNav, useOptionalSubagentNav } from "@/features/chat/ui";
-import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToChatScreens } from "@/foundation/ui/navigation/mainWindow";
 import { createActivityNav } from "@/features/conversation/ui/activity/createActivityNav";
 import { createSubagentNav, openSubagentWindow } from "@/features/conversation/ui/screen/createSubagentNav";
 import { renderScopeOf } from "@/features/conversation/ui/timeline/Timeline";
@@ -25,13 +25,13 @@ import { PopOutTabButton } from "@/features/panel/ui";
  * 会話のその場所へ移る・動きで強調するは、メインのウィンドウに知らせる（チャット欄に足すのは appendToDraft がメインに頼む）（カードの開閉・「伝える」の欄はこのウィンドウの中で）
  */
 export function windowSubagentNav(chatId: number): { subagents: SubagentNav; activity: ActivityNav } {
-  const reveal = (eventId: number | undefined, agent: string | null) => postToMainWindow("reveal", { chatId, eventId, agent });
+  const reveal = (eventId: number | undefined, agent: string | null) => postToChatScreens("reveal", { chatId, eventId, agent });
   const open = (key: string) => openSubagentWindow(chatId, key);
   const subagents = createSubagentNav({ chatId, canOpenSide: false, release: () => {}, reveal: (key, inside) => reveal(inside, key) });
   const activity = createActivityNav({ beforeShow: () => {}, revealInConversation: reveal });
   return {
     subagents: { ...subagents, open, openSide: open, openWindow: open },
-    activity: { ...activity, focus: (key) => postToMainWindow("showActivity", { chatId, agent: key }) },
+    activity: { ...activity, focus: (key) => postToChatScreens("showActivity", { chatId, agent: key }) },
   };
 }
 

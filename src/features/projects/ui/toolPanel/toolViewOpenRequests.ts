@@ -2,12 +2,14 @@
 // 頼みは画面ごとに持ち、中身の部品が受け取って開いたら片付ける（同じ頼みで開き直さない）。別ウィンドウへは知らせで届ける（./toolViewDelivery.ts）
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
 import { navigate, parse, routeProjectId } from "@/foundation/ui/navigation/router";
 import { focusWindow } from "@/foundation/ui/navigation/openPopouts";
 import { isPopoutWindow, parsePopout } from "@/foundation/ui/navigation/popout";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
-import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { currentWindowPlace } from "@/foundation/ui/navigation/windowPlace";
+import { revealPage } from "@/foundation/ui/lib/overlays";
 import { writeSetting } from "@/foundation/ui/storage";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { sidePanelsHandedOut } from "@/features/panel/ui";
@@ -103,7 +105,7 @@ export function openToolView(projectId: number, view: ToolView, request: ToolVie
   }
   const { toWindow, focus } = options;
   if (popout) {
-    postWindowMessage("toolViewShow", { projectId, view, request, ...(toWindow ? { toWindow } : {}), ...(focus ? { focus } : {}) });
+    postToMainWindow("toolViewShow", { projectId, view, request, ...(toWindow ? { toWindow } : {}), ...(focus ? { focus } : {}) }, { show: "receiver" });
     return false;
   }
   return openInMainWindow(projectId, view, request, options);
@@ -123,7 +125,9 @@ function openInMainWindow(projectId: number, view: ToolView, request: ToolViewOp
 
 /** メインのウィンドウ: 別ウィンドウから頼まれた画面を開き、このウィンドウの欄に開いたら前に出す（ツールパネルの別ウィンドウに開いたら、そちらが前に出る） */
 function showRequested({ projectId, view, request, toWindow, focus }: { projectId: number; view: ToolView; request: ToolViewOpenRequest | null; toWindow?: boolean; focus?: boolean }): void {
-  if (openInMainWindow(projectId, view, request, { toWindow, focus })) focusWindow(MAIN_WINDOW_ID);
+  if (!openInMainWindow(projectId, view, request, { toWindow, focus })) return;
+  revealPage();
+  focusWindow(MAIN_WINDOW_ID);
 }
 
 /** ツールパネルへの頼みの受け手（メインのウィンドウはほかの別ウィンドウからの頼み。別ウィンドウへの頼みの受け手と送り直しは toolViewDelivery） */

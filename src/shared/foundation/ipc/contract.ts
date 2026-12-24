@@ -71,6 +71,8 @@ export const FOUNDATION_IPC = {
     openPopout: invoke<[route: string, key: string, title: string, at: { x: number; y: number } | null], boolean>(),
     /** メインのウィンドウを前に出す（別ウィンドウから、メインの会話のその場所へ移る・チャット欄に入れるとき） */
     focusMain: invoke<[]>(),
+    /** メインのウィンドウが閉じていれば開く（開いていれば何もしない。どのウィンドウに見せて前に出すかを、メインのウィンドウの画面が決める頼みのとき） */
+    openMain: invoke<[]>(),
     /** 呼んだ別ウィンドウを、閉じ方を聞かずに閉じる（子チャットのウィンドウの最小化・閉じ方を選んだあと・右の欄に戻すとき） */
     closeSelf: invoke<[]>(),
     /** 呼んだ別ウィンドウを、✕ を押したのと同じに閉じる（タブのない別ウィンドウの ⌘W。閉じ方を聞く種類は onCloseRequested で聞く。メインのウィンドウは閉じない） */

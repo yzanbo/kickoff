@@ -6,14 +6,14 @@
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
 - `query/`: `useQuery`（1 つの部品だけが読む値）。`api/`: `client(contract)`（呼び手は各機能の `ui/api.ts`・`ui/api/`。束ねない）・`serverApi`（接続の状態）・SSE の `useServerConnection`・`useServerEvent` / `onServerEvent`
 - `storage/`: `defineSettings(機能, {…})`（機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`writeSettingAfter`・`draftText`
-- `navigation/`: ルーター `router`（`useRoute`）・`open`（部品は `openScope`）・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・`windowId`・`windowPlace`・`windowBus`・`windowRequests`・`navigationHistory`
+- `navigation/`: ルーター `router`（`useRoute`）・`open`（部品は `openScope`）・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・`windowId`・`windowPlace`・`windowBus`・`windowRequests`・`mainWindow`・`navigationHistory`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・`reveal`・`drawio/`
 - `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useNow`・`useFieldMemory`・`useNamedViews`・`useOpenRequest`・`usePendingRequest`・`useModalDialog`・`useRenderFrame`（`kit/RenderFrameView`）
 - `lib/`（`keys`・`overlays`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`AGENTS.md`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`
 
 ## 決まり
-- 土台は機能・`app` を読まない。機能のものが要るときは拡張点か引数で受ける。
+- 土台は機能・`app` を読まない。機能のものは拡張点か引数で受ける。
 - サーバーのデータは店に集め、自動更新は `refreshAfterMaxAge`（props で 3 階層以上中継しない）。応答の値は `set` / `update` で反映し、失敗は `ApiError` のまま返す。
 - 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。名前や持ち主を変えたら `storedAs`（移したら `前の機能:名前`）でキーを残す。形を変えたら読む側も直す。
 - window のイベントは `useWindowEvent`、大きさは `useSizeObserver`、時刻は `lib/time.ts`（`toLocaleTimeString` を直に呼ばない）、例外の文は `errorMessage`。
