@@ -1,6 +1,6 @@
 // つないだ本体の一覧と、本体ごとのつながり（HostSession）をアプリ全体で 1 つずつ持つ。
 // 表に出ている間だけつなぎ、裏に回したら止める（裏の知らせはプッシュに頼る）
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { findGoneChats } from "@shared/chat/goneChats";
@@ -91,15 +91,14 @@ export function useHosts(): HostsValue {
   return value;
 }
 
+/** つながりがない（一覧を読む前・外した本体）ときの様子（読むたびに同じ物を返す。作り直すと、React が変わったとみなして描き直しが止まらない） */
+const STOPPED: SessionState = { kind: "stopped" };
+const NEVER_CHANGES = () => () => {};
+
 /** その本体のつながりと、つながりの様子（変わったら描き直す） */
 export function useHostSession(hostId: string): { session: HostSession | null; state: SessionState } {
   const { session: get, hosts } = useHosts();
   const session = useMemo(() => get(hostId), [get, hostId, hosts]);
-  const [state, setState] = useState<SessionState>(session?.state ?? { kind: "stopped" });
-  useEffect(() => {
-    if (!session) return;
-    setState(session.state);
-    return session.onState(setState);
-  }, [session]);
+  const state = useSyncExternalStore(session?.onState ?? NEVER_CHANGES, () => session?.state ?? STOPPED);
   return { session, state };
 }

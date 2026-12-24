@@ -18,16 +18,15 @@ export function useTaskWaitsSheet(task: ChatTask | null) {
   const focused = useIsFocused();
   // 描かないだけにすると、相手が作業に戻ったとき・この画面に戻ったときにひとりでに開き直す
   const gone = opened && (waits.length === 0 || !focused);
-  useEffect(() => {
-    if (gone) setOpened(false);
-  }, [gone]);
+  if (gone) setOpened(false);
   const shown = opened && !gone;
   // ほかのシートをひとりでに開くのを待たせるか。このシートを出している間と、後ろの画面にいる間（前の画面をふさぎ、見ないまま「開いた」と覚えるため）。
   // 終わってからも、シートが引っ込み終わるまで待たせる（画面を開いた・戻った直後も、前にいた画面のシートが引っ込む途中かもしれない）
   const blocks = shown || !focused;
   const [covers, setCovers] = useState(true);
+  if (blocks && !covers) setCovers(true);
   useEffect(() => {
-    if (blocks) return setCovers(true);
+    if (blocks) return;
     const timer = setTimeout(() => setCovers(false), SHEET_AWAY_MS);
     return () => clearTimeout(timer);
   }, [blocks]);

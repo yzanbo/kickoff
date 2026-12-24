@@ -114,13 +114,13 @@ export function useDraftSummary({
     setUndo({ before: current, after: next });
   };
 
-  // 「元に戻す」は少しの間だけ出し、その間に書き換えたら消す（書いた分を前の文で消さない）
+  // 「元に戻す」は少しの間だけ出し、その間に書き換えたら消す（書いた分を前の文で消さない。隠すだけだと、同じ文に打ち直したときにまた出る）
+  if (undo && text !== undo.after) setUndo(null);
   useEffect(() => {
     if (!undo) return;
-    if (text !== undo.after) return setUndo(null);
     const timer = setTimeout(() => setUndo(null), UNDO_NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [undo, text]);
+  }, [undo]);
 
   // 失敗の文は、次に打ったら消す
   const lastText = useRef(text);

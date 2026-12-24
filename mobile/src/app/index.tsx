@@ -1,5 +1,4 @@
 // 本体の一覧（Mac・Windows の Kickoff）。押すとその本体のチャット一覧へ。本体をつなぐ（QR を読む）・外す
-import { useEffect, useState } from "react";
 import { Alert, FlatList, Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import type { HostRecord } from "../lib/hosts";
@@ -47,14 +46,12 @@ export default function HostsScreen() {
 
 function HostRow({ host, onOpen, onRemove }: { host: HostRecord; onOpen: () => void; onRemove: () => void }) {
   const { state, session } = useHostSession(host.host_id);
-  const [name, setName] = useState(host.name);
-  useEffect(() => setName(host.name), [host.name]);
   const status = sessionStateText(state);
   return (
     <Pressable onPress={onOpen} onLongPress={onRemove} style={({ pressed }) => [ui.card, pressed && { backgroundColor: colors.hover }]}>
       <View style={ui.row}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: state.kind === "open" ? colors.ok : state.kind === "connecting" ? colors.warn : colors.ng }} />
-        <Text style={ui.title}>{name}</Text>
+        <Text style={ui.title}>{host.name}</Text>
       </View>
       <Text style={ui.muted}>{host.url}</Text>
       {status && <Text style={ui.muted}>{status}</Text>}

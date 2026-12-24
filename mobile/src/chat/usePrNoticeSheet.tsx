@@ -4,8 +4,7 @@
 // covered: 同じ画面でほかのシート（完了待ち）を出しているか、後ろの画面にいるか。その間はひとりでに開かず、終わってから開く
 import { useEffect, useState } from "react";
 import type { WorktreePrNotice } from "@shared/git/types";
-import { prNoticeKey } from "@shared/worktrees/prNotice";
-import { prNoticeSeenKey, shouldAutoOpen } from "../lib/prCleanup";
+import { nextOpenedNotice, openedNoticeOf, prNoticeSeenKey } from "../lib/prCleanup";
 import type { HostState } from "../lib/hostState";
 import type { HostSession } from "../state/hostSession";
 import { usePrNoticesSeen } from "../state/prNoticeSeen";
@@ -14,26 +13,18 @@ import { PrCleanupSheet } from "./PrCleanupSheet";
 export function usePrNoticeSheet(hostId: string, session: HostSession | null, state: HostState, auto: WorktreePrNotice | null = null, covered = false) {
   const [opened, setOpened] = useState<WorktreePrNotice | null>(null);
   const [seen, addSeen] = usePrNoticesSeen(hostId);
-  const current = opened && state.prNotices.find((n) => prNoticeKey(n) === prNoticeKey(opened));
-  // 片付いた・片付け中になったら閉じる（片付けに失敗して印が戻っても、ひとりでには開き直さない）
-  const gone = opened !== null && (!current || current.cleaning);
+  const next = nextOpenedNotice(opened, { notices: state.prNotices, auto, seen, covered });
+  if (next !== opened) setOpened(next);
+  // 開いた覚えに足す（片付けに失敗して印が戻っても、ひとりでには開き直さない）
   useEffect(() => {
-    if (gone) setOpened(null);
-  }, [gone]);
+    if (opened) addSeen(prNoticeSeenKey(opened));
+  }, [opened, addSeen]);
   const open = (notice: WorktreePrNotice) => {
-    if (notice.cleaning) return;
-    addSeen(prNoticeSeenKey(notice));
-    setOpened(notice);
+    if (!notice.cleaning) setOpened(notice);
   };
-  // 開いた覚えを読み終えてから決める（読む前に開くと、前に「あとで」としたものまで開き直す）
-  const autoOpen = seen !== null && opened === null && shouldAutoOpen(auto, seen, covered) ? auto : null;
-  useEffect(() => {
-    if (!autoOpen) return;
-    addSeen(prNoticeSeenKey(autoOpen));
-    setOpened(autoOpen);
-  }, [autoOpen, addSeen]);
+  const current = openedNoticeOf(state.prNotices, opened);
   const sheet =
-    current && !current.cleaning ? (
+    current ? (
       <PrCleanupSheet session={session} notice={current} projectName={state.projects.find((p) => p.id === current.project_id)?.name ?? "プロジェクト"} chats={state.chats} onClose={() => setOpened(null)} />
     ) : null;
   return { open, sheet };
