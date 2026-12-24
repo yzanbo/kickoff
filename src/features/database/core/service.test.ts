@@ -85,3 +85,35 @@ test("SQL のタブ: ［止める］をもう一度押したら、流れたま�
   client.stop();
   await assert.rejects(slow);
 });
+
+test("SQL のタブ: 切る・閉じる・消すと、つなぐ先を用意している途中の文は送らず、流している文は止める。SQLite に送った文は止めない（ワーカーごと止まり、ほかの変更も消える）", async () => {
+  const core = setup({ features: ["database"] });
+  const { store, project } = core;
+  const seen: string[] = [];
+  const client = new DbWorkerClient(() => ({ send: (m) => void seen.push("cancel" in m ? "止める" : m.method), onMessage: () => {}, onExit: () => {}, kill: () => void seen.push("ワーカーを止める") }));
+  const databases = databaseServiceOf(core, { client });
+  const server = () => store.dbConnections.create(project.id, sqliteBody({ engine: "postgres", host: "127.0.0.1", file_path: null }));
+  type Connection = ReturnType<typeof server>;
+  const ways: ((c: Connection) => unknown)[] = [(c) => databases.closeSession(c, "tab1"), (c) => databases.disconnect(c, false), (c) => databases.removeConnection(c.id)];
+  const update = (connection: Connection) => databases.sql({ connection, project, workdir: null }, { session: "tab1", sql: "update t set a = 1", write: false }).catch((e: Error) => e.message);
+  for (const close of ways) {
+    const early = server();
+    const waiting = update(early);
+    void Promise.resolve(close(early)).catch(() => {});
+    assert.equal(await waiting, "止めました");
+    assert.ok(!seen.includes("query"));
+    const late = server();
+    void update(late);
+    await until(() => seen.includes("query"));
+    void Promise.resolve(close(late)).catch(() => {});
+    assert.ok(seen.includes("止める"));
+    seen.length = 0;
+  }
+  new DatabaseSync(path.join(project.repo_path, "app.db")).close();
+  const file = store.dbConnections.create(project.id, sqliteBody());
+  void update(file);
+  await until(() => seen.includes("query"));
+  void databases.closeSession(file, "tab1").catch(() => {});
+  assert.deepEqual(seen, ["query", "close"]);
+  client.stop();
+});

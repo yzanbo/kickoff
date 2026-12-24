@@ -5,7 +5,7 @@ import { editStatements } from "@shared/database/dbEdit";
 import { isReadOnlyStatement } from "@shared/database/sqlStatements";
 import { sessionName } from "@shared/database/session";
 import { DB_DIALECTS } from "@shared/database/dialect";
-import { DB_SQL_MAX_ROWS, type DbConnection } from "@shared/database/types";
+import { DB_SQL_MAX_ROWS, type DbConnection, type DbEngine } from "@shared/database/types";
 import type { DbDisconnectResult, DbEditsBody, DbEditsResult, DbSqlBody } from "@shared/database/api";
 import { errorMessage } from "@shared/foundation/errors";
 import { Invalid } from "@/foundation/core/errors";
@@ -14,12 +14,32 @@ import type { DbScope } from "./scope";
 
 const sqlSession = (connection: DbConnection, session: string) => sessionName({ kind: "sql", connectionId: connection.id, key: session });
 
+/** SQL のタブで流している文 */
+interface RunningSql {
+  controller: AbortController;
+  engine: DbEngine;
+  /** ワーカーに送ったか（false = つなぐ先を用意している） */
+  sent: boolean;
+}
+
 export function createSqlTabs({ store, client, targets }: DbServiceParts) {
-  /** SQL のタブごとの、流している文を止める関数 */
-  const running = new Map<string, AbortController>();
+  /** SQL のタブごとの、流している文 */
+  const running = new Map<string, RunningSql>();
+
+  /**
+   * 閉じる接続（名前が当たるもの）の、流している文を止める。ワーカーごと止める種類（SQLite）に送った文は止めない: ほかの接続の
+   * コミットしていない変更も消える。まだ流し始めていなければ、閉じる頼みを受けたワーカーが流さない（worker/handler.ts の closeWhere）
+   */
+  const abortClosing = (matches: (session: string) => boolean) => {
+    for (const [session, run] of running) {
+      if (matches(session) && !(run.sent && DB_DIALECTS[run.engine].cancel === "kill_worker")) run.controller.abort();
+    }
+  };
 
   /** 消した接続のワーカーの接続（木・SQL のタブ・AI）をすべて閉じる（SSH トンネルも残さない） */
   const forgetConnection = async (id: number) => {
+    const sql = sessionName({ kind: "sql", connectionId: id, key: "" });
+    abortClosing((session) => session.startsWith(sql));
     if (!client.running) return;
     await client.request("closeMatching", { prefixes: (["shared", "sql", "ai"] as const).map((kind) => sessionName({ kind, connectionId: id, key: "" })), cleanup_for: id });
   };
@@ -42,10 +62,11 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
         throw new Invalid("読み取り専用の接続なので、書き込む文は流せません（書くときは SQL のタブの「書き込む」を押してください）");
       }
       const session = sqlSession(connection, body.session);
-      running.get(session)?.abort();
+      running.get(session)?.controller.abort();
       // つなぐ先を用意する（パスワードを読むなど）前に覚える。用意の間に「止める」が届いても、文を流さない
       const controller = new AbortController();
-      running.set(session, controller);
+      const run: RunningSql = { controller, engine: connection.engine, sent: false };
+      running.set(session, run);
       const started = Date.now();
       // 「さらに読む」は履歴に残さない
       const record = (outcome: Parameters<typeof recordHistory>[5]) => offset === 0 && recordHistory(store, connection, body.sql, "user", null, outcome);
@@ -53,6 +74,7 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
       try {
         const target = await targets.target(scope, { write });
         prepared = true;
+        run.sent = true;
         const result = await runWorker(() =>
           client.request("query", { session, target, sql: body.sql, max_rows: DB_SQL_MAX_ROWS, skip: offset }, { signal: controller.signal, engine: target.engine }),
         );
@@ -63,7 +85,7 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
         if (prepared) record({ duration_ms: Date.now() - started, error: controller.signal.aborted ? "止めました" : errorMessage(e) });
         throw e;
       } finally {
-        if (running.get(session) === controller) running.delete(session);
+        if (running.get(session) === run) running.delete(session);
       }
     },
 
@@ -98,7 +120,7 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
 
     /** SQL のタブで流している文を止める（流していなければ何もしない。前に頼んで止まらなかったら、もう一度頼む） */
     cancel(connection: DbConnection, session: string) {
-      const controller = running.get(sqlSession(connection, session));
+      const controller = running.get(sqlSession(connection, session))?.controller;
       if (controller?.signal.aborted) client.cancelAgain(controller.signal);
       else controller?.abort();
     },
@@ -109,8 +131,10 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
 
     /** SQL のタブを閉じる（途中のトランザクションは取り消す） */
     async closeSession(connection: DbConnection, session: string) {
+      const name = sqlSession(connection, session);
+      abortClosing((s) => s === name);
       if (!client.running) return;
-      await runWorker(() => client.request("close", { session: sqlSession(connection, session) }));
+      await runWorker(() => client.request("close", { session: name }));
     },
 
     /** トランザクションの途中か（SQL のタブを閉じる・切るときの確かめ） */
@@ -124,14 +148,14 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
       const prefix = sqlSession(connection, "");
       const pending = client.transactionsOf(prefix).map((s) => s.slice(prefix.length));
       if (pending.length > 0 && !force) return { disconnected: false, pending_sessions: pending };
-      for (const session of pending) running.get(sqlSession(connection, session))?.abort();
+      for (const session of pending) running.get(sqlSession(connection, session))?.controller.abort();
       await forgetConnection(connection.id);
       return { disconnected: true, pending_sessions: pending };
     },
 
     /** 流している文をすべて止める（止めるとき） */
     abortAll() {
-      for (const c of running.values()) c.abort();
+      for (const run of running.values()) run.controller.abort();
     },
   };
 }

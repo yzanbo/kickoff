@@ -109,3 +109,28 @@ test("DB ワーカー: 止める頼みが DB に届き終わるまで、コミ�
   db.hangUp();
   assert.equal((await commit).ok, false);
 });
+
+test("DB ワーカー: DB につないでいる途中に閉じたら（接続を切る・タブを閉じる）、つながっても文を流さず、接続も残さない。待っていた文も流さない", async (t) => {
+  for (const how of ["close", "closeMatching"] as const) {
+    const db = await fakePostgres({ hold: true });
+    const opened: string[] = [];
+    const handler = createWorkerHandler((e) => e.event === "session" && opened.push(`${e.name}:${e.open}`));
+    t.onTestFinished(() => handler.closeAll());
+    const update = handler.handle(query(1, db.target, "update t set a = 1"));
+    const next = handler.handle(query(2, db.target, "update t set a = 2"));
+    await until(() => db.waiting() === 1);
+    await handler.handle(how === "close" ? { id: 3, method: how, params: { session: "s" } } : { id: 3, method: how, params: { prefixes: ["s"] } });
+    db.release();
+    const answers = await Promise.race([Promise.all([update, next]), until(() => db.statements.length > 0 || db.waiting() > 0).then(() => null)]);
+    assert.ok(answers, `${how}: 閉じたあとに流れた`);
+    for (const a of answers) assert.match(a.ok ? "" : a.error, /接続を切ったので/);
+    assert.deepEqual([db.statements, opened], [[], []]);
+    // 閉じたあとに頼んだ文は、つなぎ直して流れる
+    const again = handler.handle(query(4, db.target, "select 1"));
+    await until(() => db.waiting() === 1);
+    db.release();
+    await until(() => db.statements.length === 1);
+    db.finish();
+    await again;
+  }
+});

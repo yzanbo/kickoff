@@ -87,8 +87,18 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
   /** 止めるよう DB に頼んでいる途中の接続（済んだら解ける。失敗しても投げない） */
   const cancelling = new Map<DbDriver, Promise<void>>();
 
-  /** 名前の接続を返す（なければ開く。つなぐ先が変わっていれば、トランザクションの途中でなければ開き直す） */
-  const sessionOf = async (name: string, target: DbTarget): Promise<DbDriver> => {
+  /** 接続を使う頼みのうち、順番・つなぐのを待っているもの（id → 接続の名前と、待つ間に閉じたか） */
+  const waiting = new Map<number, { name: string; closed: boolean }>();
+  /** 当たる名前の接続をすべて閉じ、閉じた数を返す。待っている頼みも流さない（つながったあとに流すと、切ったはずの接続で書き込む） */
+  const closeWhere = async (matches: (name: string) => boolean) => {
+    for (const w of waiting.values()) if (matches(w.name)) w.closed = true;
+    const names = [...sessions.keys()].filter(matches);
+    for (const name of names) await dropSession(name);
+    return names.length;
+  };
+
+  /** 名前の接続を返す（なければ開く。つなぐ先が変わっていれば、トランザクションの途中でなければ開き直す）。check は、つながったあとに使ってよいかを見て、だめなら投げる */
+  const sessionOf = async (name: string, target: DbTarget, check: () => void): Promise<DbDriver> => {
     const fingerprint = JSON.stringify(target);
     const open = sessions.get(name);
     if (open && open.fingerprint === fingerprint && open.driver.alive()) {
@@ -100,6 +110,13 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
       await dropSession(name);
     }
     const { driver, tunnel } = await openVia(target, tunnels, prep);
+    try {
+      check();
+    } catch (e) {
+      await driver.close().catch(() => {});
+      if (tunnel) tunnels.release(tunnel);
+      throw e;
+    }
     sessions.set(name, { driver, tunnel, fingerprint, usedAt: now() });
     emit({ event: "session", name, open: true });
     return driver;
@@ -132,20 +149,28 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     return next;
   };
   /** 接続を使う頼み（流している間は止められるよう覚える） */
-  const use = <T>(id: number, name: string, target: DbTarget, fn: (d: DbDriver) => Promise<T>) =>
-    serial(name, async () => {
-      const orStopped = () => {
-        if (cancelled.delete(id)) throw new Error("止めました");
-      };
+  const use = <T>(id: number, name: string, target: DbTarget, fn: (d: DbDriver) => Promise<T>) => {
+    const wait = { name, closed: false };
+    waiting.set(id, wait);
+    const orClosed = () => {
+      if (wait.closed) throw new Error("接続を切ったので、流しませんでした");
+    };
+    const orStopped = () => {
+      orClosed();
+      if (cancelled.delete(id)) throw new Error("止めました");
+    };
+    return serial(name, async () => {
       orStopped();
-      const driver = await sessionOf(name, target);
+      const driver = await sessionOf(name, target, orClosed);
       // 前の文を止める頼みが、入れ違いに終わった文のあとに届くと、この文が止まる
       await cancelling.get(driver);
       // つなぐのを待つ間に止めた（つないだあとに流すと、止めたはずの文が書き込む）
       orStopped();
+      waiting.delete(id);
       running.set(id, driver);
       return fn(driver);
     });
+  };
 
   const handlers: Handlers = {
     test: async ({ target }) => ({ server_version: await testTarget(target, tunnels, prep) }),
@@ -178,12 +203,11 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
         return { in_transaction: driver.inTransaction() };
       }),
     // 閉じるのは待たない（流している文ごと閉じる）
-    close: async ({ session }) => ({ closed: await dropSession(session) }),
+    close: async ({ session }) => ({ closed: (await closeWhere((name) => name === session)) > 0 }),
     closeMatching: async ({ prefixes, cleanup_for }) => {
-      const names = [...sessions.keys()].filter((name) => prefixes.some((p) => name.startsWith(p)));
-      for (const name of names) await dropSession(name);
+      const closed = await closeWhere((name) => prefixes.some((p) => name.startsWith(p)));
       if (cleanup_for !== undefined) await prep.cleanup(cleanup_for);
-      return { closed: names.length };
+      return { closed };
     },
     prepare: async (p) => prep.prepare(p),
     prepState: async ({ connection_id }) => prep.state(connection_id),
@@ -198,7 +222,7 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
 
   /** すべての接続とトンネルを閉じ、準備した接続の後片付けを流す */
   async function closeAll() {
-    for (const name of [...sessions.keys()]) await dropSession(name);
+    await closeWhere(() => true);
     tunnels.closeAll();
     await prep.cleanupAll();
   }
@@ -232,6 +256,7 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
       } finally {
         running.delete(req.id);
         pending.delete(req.id);
+        waiting.delete(req.id);
         cancelled.delete(req.id);
       }
     },
