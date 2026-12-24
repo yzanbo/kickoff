@@ -4,10 +4,12 @@ import { candidateNotePath } from "@shared/tasks/names";
 import { queryWords } from "@shared/tasks/search";
 import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { openInDocsWindow } from "@/features/notes/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { boardView } from "@/features/tasks/ui/boardModel";
+import { storage } from "@/features/tasks/ui/storage";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
 import { addCandidateItem, candidateToTask } from "@/features/tasks/ui/taskActions";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
@@ -15,6 +17,7 @@ import { useTaskChatStates } from "@/features/tasks/ui/useTaskChatStates";
 import { foldKey } from "./foldModel";
 import { importPendingFolders, trashPendingFolder } from "./pendingActions";
 import { needsImportConfirm } from "./pendingModel";
+import { listTabMarksOf } from "./taskTabsModel";
 import { useTaskFolds } from "./useTaskFolds";
 import { useTaskHighlight } from "./useTaskHighlight";
 
@@ -23,7 +26,7 @@ export type ListMenuTarget =
   | { kind: "task"; task: TaskSummary }
   | { kind: "candidate"; item: CandidateItem }
   | { kind: "pending"; folder: PendingFolder }
-  /** 「タスク候補」の大見出しの行 */
+  /** 「タスク候補」のタブと、検索の間の見出しの行 */
   | { kind: "candidates" }
   /** タスク候補の中のフォルダの行（heading はタスク候補のフォルダからの相対） */
   | { kind: "folder"; heading: string };
@@ -43,7 +46,7 @@ export interface TaskListPlace {
 
 /**
  * タスクの一覧の状態と操作: 一覧の店・検索（空でなければコアで探し、届くまで前の絞り込みのまま）・まとまりの開閉（検索の間は開いて見せ、目立たせる行のまとまりは一時的に開く。./useTaskFolds.ts）・
- * 右クリック・タスク候補とフォルダの行の「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、タスク候補はそのノート）・行の点（つながるチャットの状態。チャットの一覧の店から）
+ * 「タスク」「タスク候補」のタブ・右クリック・タスク候補とフォルダの行の「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、タスク候補はそのノート）・行の点（つながるチャットの状態。チャットの一覧の店から）
  */
 export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
   const { projectId } = nav;
@@ -62,13 +65,23 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const headings = board.data?.candidate_headings ?? [];
   const keys = [
-    ...[foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.tasks(projectId), foldKey.closed(projectId)],
+    ...[foldKey.pending(projectId), foldKey.closed(projectId)],
     ...headings.map((h) => foldKey.heading(projectId, h)),
     ...TASK_PHASES.map((p) => foldKey.phase(projectId, p)),
     ...TASK_STATES.filter((s) => hasStateHeads(taskPhaseOf(s))).map((s) => foldKey.state(projectId, s)),
   ];
   const { visible, chats: visibleChats, highlighted } = useTaskHighlight(projectId);
   const folds = useTaskFolds({ projectId, keys, searching, windowed, tasks: board.data?.tasks ?? NO_TASKS, visible, highlighted });
+  // 見ていたタブは覚える（チャットに合わせて自動では替えない。見ていないほうに見てほしいものがあれば、タブに印を出す）
+  const [tab, setTab] = useSetting(windowed ? storage.settings.windowListTab(projectId) : storage.settings.panelListTab(projectId));
+  const tabMarks = listTabMarksOf({
+    tab,
+    windowed,
+    taskNumbers: (board.data?.tasks ?? NO_TASKS).map((t) => t.number),
+    highlighted,
+    pending: board.data?.pending.length ?? 0,
+    proposals: (board.data?.candidates ?? []).reduce((n, i) => n + i.pending_proposals, 0),
+  });
   const menu = useContextMenu<ListMenuTarget>();
   const { chatStates } = useTaskChatStates(projectId);
 
@@ -79,6 +92,10 @@ export function useTaskList(nav: TaskNav, { windowed }: TaskListPlace) {
     query,
     setQuery,
     searching,
+    tab,
+    setTab,
+    /** 見ていないタブの印 */
+    tabMarks,
     /** 検索の結果を待っている（初めての検索で、まだ何も出していない） */
     waiting: searching && hits === null && search.loading,
     view,

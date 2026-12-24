@@ -27,25 +27,25 @@ test("rebuildFoldMemo: A → B → A は戻った A でも作り直し、ボー�
   assert.equal(rebuildFoldMemo(board, [2]), opened);
 });
 
-test("highlightFoldKeys: 目立たせるタスクのある大グループの見出しと、その下の状態の小見出しと「タスク」の大見出し（完了・取消は大グループの見出しだけ。文字の順。なければ空）", () => {
+test("highlightFoldKeys: 目立たせるタスクのある大グループの見出しと、その下の状態の小見出し（完了・取消は大グループの見出しだけ。文字の順。なければ空）", () => {
   const tasks = [
     { number: 1, state: "implementing" as const },
     { number: 2, state: "done" as const },
     { number: 3, state: "implementing" as const },
     { number: 4, state: "spec_writing" as const },
   ];
-  assert.deepEqual(highlightFoldKeys(tasks, new Set([3, 2, 1]), 7), [foldKey.tasks(7), foldKey.phase(7, "done"), foldKey.phase(7, "impl"), foldKey.state(7, "implementing")]);
-  assert.deepEqual(highlightFoldKeys(tasks, new Set([4]), 7), [foldKey.tasks(7), foldKey.phase(7, "spec"), foldKey.state(7, "spec_writing")]);
+  assert.deepEqual(highlightFoldKeys(tasks, new Set([3, 2, 1]), 7), [foldKey.phase(7, "done"), foldKey.phase(7, "impl"), foldKey.state(7, "implementing")]);
+  assert.deepEqual(highlightFoldKeys(tasks, new Set([4]), 7), [foldKey.phase(7, "spec"), foldKey.state(7, "spec_writing")]);
   // 一覧にない番号（ほかのプロジェクトの番号など）・目立たせるものがない
   assert.deepEqual(highlightFoldKeys(tasks, new Set([99]), 7), []);
   assert.deepEqual(highlightFoldKeys(tasks, new Set(), 7), []);
 });
 
 test("addOpened: 足すものがなければ同じ覚えを返す（cell に同じ値を入れて描き直さない）", () => {
-  const memo = memoOf({ seen: [2], opened: ["1:tasks"] });
-  assert.equal(addOpened(memo, ["1:tasks"]), memo);
+  const memo = memoOf({ seen: [2], opened: ["1:phase:impl"] });
+  assert.equal(addOpened(memo, ["1:phase:impl"]), memo);
   assert.equal(addOpened(memo, []), memo);
-  assert.deepEqual(addOpened(memo, ["1:tasks", "1:state:done"]).opened, ["1:tasks", "1:state:done"]);
+  assert.deepEqual(addOpened(memo, ["1:phase:impl", "1:state:done"]).opened, ["1:phase:impl", "1:state:done"]);
 });
 
 test("pressFold: 開いて見えていた見出しを押したら印を付け、畳んで見えていた見出しを押したら外す（変わらなければ同じ覚え）", () => {

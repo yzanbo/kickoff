@@ -53,7 +53,7 @@ export function createStartMoves(
    * DB だけを原子的に書き、送れたら finishStartMove で控えと知らせを出し（青の状態の［続ける］でほかのチャットを選んだら、cancel で前のチャットとその子孫の
    * 止まった作業も取り消す。送れなければ取り消さない）、送れなければ rollbackStartMove で戻す。
    * いまの状態にそのボタンがなければ断り、ロック中も断る。直すボタンは、直す範囲の ☑ が 0 件なら移さずに断る（直すのは ☑ の付いた指摘だけ。
-   * チャットで頼まれたときの自動の ☑ は、入るときの決まりのまま）。入ったときに起きることは setState と同じ。implWorkplace は実装・直しの状態で記録する
+   * チャットで頼まれたときの自動の ☑ は、入るときの決まりのまま）。入ったときに起きることは setState と同じ。implWorkplace は実装・修正の状態で記録する
    */
   function startMove(
     project: Project,

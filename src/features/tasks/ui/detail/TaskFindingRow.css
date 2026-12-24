@@ -1,6 +1,6 @@
 /*
  * レビュー指摘の行（features/tasks/detail/TaskFindingRow・FindingQuestion）: ☑・開閉・タイトル・「仕様レビュー」のバッジ・チップ・状態のバッジと、
- * 開いたときの中身（問いと選択肢・「そのほか」の欄・答え・直した中身・経緯・状態を変えるボタン）
+ * 開いたときの中身（問いと選択肢・「そのほか」の欄・答え・直した中身・根拠と経緯の表・状態を変えるボタン）
  */
 @layer feature {
   .task-findings {
@@ -79,6 +79,12 @@
     text-decoration: line-through;
   }
 
+  /* いまはほかの回で数えている指摘 */
+  .task-finding-item[data-moved] .task-finding-title {
+    color: var(--muted);
+    text-decoration: none;
+  }
+
   /* 「仕様レビュー」のバッジ（実装後レビューの中の「仕様」の部分と見分ける。目立たせすぎない） */
   .task-finding-spec {
     flex: none;
@@ -89,6 +95,7 @@
   /* チップ（押して付け替える）。「人の判断が要る」は人の答えを待つ色 */
   .task-finding-chip {
     flex: none;
+    border: none;
     font-size: var(--fs-11);
     --tag-color: var(--muted);
   }
@@ -140,15 +147,27 @@
     gap: 6px;
   }
 
-  .task-finding-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+  /* 答える欄のあるあいだは、問い・選択肢・「そのほか」を 1 つの枠で囲む（人の答えを待つ色） */
+  .task-finding-question[data-answering] {
+    padding: 8px;
+    border: 1px solid color-mix(in srgb, var(--state-needs-input) 35%, transparent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--state-needs-input) 9%, transparent);
   }
 
-  /* 選択肢の文は長いことがあるので折り返す。選んだものは色の枠で見せる */
+  .task-finding-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* 選択肢は縦に 1 行ずつ。文は長いことがあるので折り返し、「おすすめ」は右端に出す。選んだものは色の枠で見せる */
   .task-finding-option {
-    max-width: 100%;
+    justify-content: space-between;
+    width: 100%;
+    height: auto;
+    min-height: var(--row-tight);
+    padding-block: 3px;
     white-space: normal;
     text-align: start;
   }
@@ -173,14 +192,25 @@
     min-width: 0;
   }
 
-  .task-finding-history {
+  /* 根拠・部分・経緯の表 */
+  .task-finding-facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 3px 10px;
     margin: 0;
-    padding-left: 16px;
+  }
+
+  .task-finding-facts > dd,
+  .task-finding-facts p {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .task-finding-actions {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
   }
 }

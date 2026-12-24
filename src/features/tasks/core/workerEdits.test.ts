@@ -43,7 +43,7 @@ function setupWorkers() {
     chatsChanged: () => undefined,
     importChats: () => new Map(),
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
-    locks: { lockOf: () => locks.now, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false },
+    locks: { lockOf: () => locks.now, stallOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false },
     closing: createClosingJobs(() => undefined, clock),
   });
   const cancels: (StoppedWorkPlan | null)[] = [];

@@ -1,12 +1,12 @@
-// ステップのリスト（実装 N・直し N）の決まり。リストの名前・いまのリスト・進みの数え方を、
+// ステップのリスト（実装 N・修正 N）の決まり。リストの名前・いまのリスト・進みの数え方を、
 // コア（一覧の数・AI の文）・画面（ステップの欄）で同じにする
 import type { TaskState } from "@shared/chat/chatTask";
 import { REVIEW_SIDE_LABELS, reviewingSideOf } from "./reviews";
 
-/** ステップのリストの種類（impl = 実装 N・fix = 直し N。実装ステップ作成・実装後レビュー修正ステップ作成に入るたびに作る） */
+/** ステップのリストの種類（impl = 実装 N・fix = 修正 N。実装ステップ作成・実装後レビュー修正ステップ作成に入るたびに作る） */
 export const STEP_LIST_KINDS = ["impl", "fix"] as const;
 export type StepListKind = (typeof STEP_LIST_KINDS)[number];
-export const STEP_LIST_KIND_LABELS: Record<StepListKind, string> = { impl: "実装", fix: "直し" };
+export const STEP_LIST_KIND_LABELS: Record<StepListKind, string> = { impl: "実装", fix: "修正" };
 
 /** ステップのリスト（作った順に並べる。いまのリストは、最後に使い始めたもの = used_at がいちばん新しいもの） */
 export interface TaskStepList {
@@ -14,7 +14,7 @@ export interface TaskStepList {
   kind: StepListKind;
   /** 種類ごとの番号（1 から） */
   number: number;
-  /** 直しのリストの、直す指摘（☑ の付いた指摘。どれも未対応）の数。作った・使い回したときに数える（実装のリストは null） */
+  /** 修正のリストの、直す指摘（☑ の付いた指摘。どれも未対応）の数。作った・使い回したときに数える（実装のリストは null） */
   finding_count: number | null;
   created_at: string;
   /** いまのリストにした時刻（作ったときと、状態に入ってこのリストを選んだとき（使い回しも）に進める） */
@@ -30,7 +30,7 @@ export interface WorkList {
 }
 
 /**
- * 状態ごとの作業のリスト（実装・直しのステップ作成と作業中だけ。ほかは null。仕様の側の状態にはリストを作らない）。状態に入ったときに作る・使うリスト
+ * 状態ごとの作業のリスト（実装・修正のステップ作成と作業中だけ。ほかは null。仕様の側の状態にはリストを作らない）。状態に入ったときに作る・使うリスト
  * （stepListModel.ts の listOnEnter）・進みに数えるリスト・実装の作業場所を記録する状態は、どれもここから引く。ステップ作成から進む先は次の状態（flow.ts）
  */
 const WORK_LISTS: Record<TaskState, WorkList | null> = {
@@ -99,7 +99,7 @@ export const progressKindOf = (state: TaskState): ProgressKind | null => PROGRES
 
 /**
  * いまのリストを、その状態の進みに数えるか。AI が進めている作業のリストの種類が決まっている状態（作業のリストを持つ状態）では、いまのリストが違う種類なら
- * 数えない（古い Kickoff から移した修正中のタスクには直しのリストがなく、いまのリストが済んだ「実装 N」になる。それを数えると、直す前から全部済んだように
+ * 数えない（古い Kickoff から移した修正中のタスクには修正のリストがなく、いまのリストが済んだ「実装 N」になる。それを数えると、直す前から全部済んだように
  * 見えるため）。人の番は直前の作業の結果なので、どちらでも数える
  */
 export const progressCountsList = (state: TaskState, kind: StepListKind): boolean => {
@@ -131,16 +131,16 @@ export function progressNameOf(state: TaskState, list: Pick<TaskStepList, "kind"
   }
 }
 
-/** リストの名前（「実装 2」「直し 1」） */
+/** リストの名前（「実装 2」「修正 1」） */
 export const stepListName = (list: Pick<TaskStepList, "kind" | "number">): string => `${STEP_LIST_KIND_LABELS[list.kind]} ${list.number}`;
 
-/** リストの名前と、直しのリストなら直す指摘の数（「直し 1（指摘 3 件）」） */
+/** リストの名前と、修正のリストなら直す指摘の数（「修正 1（指摘 3 件）」） */
 export const stepListTitle = (list: Pick<TaskStepList, "kind" | "number" | "finding_count">): string =>
   list.kind === "fix" && list.finding_count !== null ? `${stepListName(list)}（指摘 ${list.finding_count} 件）` : stepListName(list);
 
 /**
- * いまのリスト（最後に使い始めたもの。実装でも直しでも。リストがなければ null）。同じ時刻なら後に作ったもの
- * （作った順の新しさで決めると、直しのあとに前の実装のリストの続きをするとき、足す先・開くリスト・進みが直しのリストのままになるため）
+ * いまのリスト（最後に使い始めたもの。実装でも修正でも。リストがなければ null）。同じ時刻なら後に作ったもの
+ * （作った順の新しさで決めると、修正のあとに前の実装のリストの続きをするとき、足す先・開くリスト・進みが修正のリストのままになるため）
  */
 export const currentStepList = <L extends Pick<TaskStepList, "id" | "used_at">>(lists: readonly L[]): L | null =>
   lists.reduce<L | null>((cur, list) => (cur === null || list.used_at > cur.used_at || (list.used_at === cur.used_at && list.id > cur.id) ? list : cur), null);
@@ -154,7 +154,7 @@ export const countSteps = (steps: readonly { checked_at: string | null }[]): { c
   total: steps.length,
 });
 
-/** リストの要約（「実装 1（3/3）」「直し 1（指摘 2 件・1/2）」。前のリストをたたんで見せる AI の文） */
+/** リストの要約（「実装 1（3/3）」「修正 1（指摘 2 件・1/2）」。前のリストをたたんで見せる AI の文） */
 export function stepListSummary(list: Pick<TaskStepList, "kind" | "number" | "finding_count">, steps: readonly { checked_at: string | null }[]): string {
   const { checked, total } = countSteps(steps);
   const findings = list.kind === "fix" && list.finding_count !== null ? `指摘 ${list.finding_count} 件・` : "";

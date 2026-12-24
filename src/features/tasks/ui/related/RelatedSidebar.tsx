@@ -103,7 +103,7 @@ function RefRow({ projectId, item, task }: { projectId: number; item: TaskRefVie
 
 function GitHubSection({ projectId, detail }: SectionProps) {
   const fold = useFold("tasks", "related:github");
-  const rowOf = useTaskGitHubStates(projectId, detail, fold.open);
+  const { rowOf } = useTaskGitHubStates(projectId, detail, fold.open);
   const links = detail.github_links;
   return (
     <FoldSection look={FOLD_ROW} icon={GitPullRequest} label="GitHub PR・Issue" count={links.length} open={fold.open} onToggle={fold.toggle}>
@@ -111,9 +111,10 @@ function GitHubSection({ projectId, detail }: SectionProps) {
         <p className="task-detail-note muted small">紐づけた PR・Issue はありません。タスクの画面で足せます。</p>
       ) : (
         <ul className="task-related-rows">
-          {links.map((link) => (
-            <GitHubRow key={link.id} projectId={projectId} link={link} {...rowOf(link)} />
-          ))}
+          {links.map((link) => {
+            const { view, inKickoff } = rowOf(link);
+            return <GitHubRow key={link.id} projectId={projectId} link={link} view={view} inKickoff={inKickoff} />;
+          })}
         </ul>
       )}
     </FoldSection>

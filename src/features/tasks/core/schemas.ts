@@ -4,7 +4,7 @@ import { EFFORT_LEVELS, PROVIDER_IDS } from "@shared/settings/types";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_BRANCH_PREFIXES, type TaskBranchSettings } from "@shared/tasks/branches";
 import { TASK_PROMPT_KINDS } from "@shared/tasks/prompts";
-import { FINDING_STATUSES, REVIEW_PARTS } from "@shared/tasks/reviews";
+import { FINDING_STATUSES, REVIEW_PARTS, REVIEW_SIDES } from "@shared/tasks/reviews";
 import { CANDIDATE_STATES, TASK_MOVE_VIAS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
@@ -35,6 +35,7 @@ export const newFindingSchema = z.object({
   body: text.optional(),
   evidence: z.string().max(TASK_REF_TARGET_MAX).nullable().optional(),
   part: z.enum(REVIEW_PARTS).optional(),
+  side: z.enum(REVIEW_SIDES).optional(),
 });
 const findingAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("option"), option: z.number().int().nonnegative() }),
@@ -55,6 +56,7 @@ export const newStepSchema = z.object({
   after: z.number().int().positive().nullable().optional(),
   list_id: z.number().int().positive().optional(),
   goal: z.boolean().optional(),
+  list_kind: z.literal("impl").optional(),
 });
 export const stepPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional(), goal: z.literal(true).optional() });
 export const newViewpointSchema = z.object({ text, part: z.enum(REVIEW_PARTS).optional(), after: z.number().int().positive().nullable().optional() });

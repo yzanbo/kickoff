@@ -4,6 +4,7 @@ import { matchKeyOf } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { consumeKey } from "@/foundation/ui/lib/keys";
+import { useDraftHold } from "./sections/draftHold";
 import { editedStepText, stepEditorRows } from "./taskStepsModel";
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
  */
 export function StepTextEditor({ initial, maxLength, className, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState(initial);
+  useDraftHold(value !== initial);
   const ref = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
   const opener = useRef<Element | null>(null);

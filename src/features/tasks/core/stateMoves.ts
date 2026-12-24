@@ -26,7 +26,7 @@ export function createStateMoves(s: TaskService) {
     throw new Conflict(actor === "ai" ? aiLockRefusal(lock) : notice(lock));
   };
 
-  /** 実装・直しの状態なら、実装の作業場所を記録した行（同じなら書かない） */
+  /** 実装・修正の状態なら、実装の作業場所を記録した行（同じなら書かない） */
   const recordInTx = (t: TaskRow, workplace: TaskWorkplace | null | undefined): TaskRow => {
     if (!workplace || !IMPL_WORK_STATES.includes(t.state)) return t;
     const patch = implWorkplacePatch(workplace);

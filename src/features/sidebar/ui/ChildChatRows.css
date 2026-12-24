@@ -29,39 +29,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 子孫の様子（行の先頭と同じ状態の印 StatusSlot と数。作業中 → 回答待ち → 未読 → 失敗の順） */
-
-  .chat-children-states {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: 2px;
-  }
-
-  .chat-children-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 1px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* 印は開閉の行の文字（11px）に合わせて小さく（状態のバッジの印 .tone-chip .status-slot と同じ考え方） */
-
-  .chat-children-state .status-slot {
-    width: 12px;
-    height: 14px;
-  }
-
-  .chat-children-state .status-slot svg {
-    width: 11px;
-    height: 11px;
-  }
-
-  .chat-children-state .status-ring {
-    width: 9px;
-    height: 9px;
-  }
-
   /* 子がすべてアーカイブ済みなら、開閉の行もアーカイブしたチャットの行と同じく薄くする */
 
   .chat-children-toggle.archived {

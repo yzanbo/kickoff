@@ -1,4 +1,4 @@
-// API のテスト: ステップのリスト（実装 N・直し N）。足す先と位置・完了条件・状態に入ったときにリストを作る / 使い回す / 確定する・
+// API のテスト: ステップのリスト（実装 N・修正 N）。足す先と位置・完了条件・状態に入ったときにリストを作る / 使い回す / 確定する・
 // いまのリスト（最後に使い始めたもの）・進みの数え方（レビュー中は観点）・控えの往復（リストを持つ前の控えの読み替えも）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -104,7 +104,7 @@ test("並べ替えは同じリストの中だけ（ほかのリストの行を�
   assert.deepEqual(progressOf((await move("impl_review_checking")).body.task), [1, 1, { kind: "impl", number: 2 }]);
 });
 
-test("状態に入ると、リストを作る・使い回す・確定する（移し方によらない）。チェックがあれば次の番号、修正中に直接入ると終えたレビューのあとの直しの続き", async () => {
+test("状態に入ると、リストを作る・使い回す・確定する（移し方によらない）。チェックがあれば次の番号、修正中に直接入ると終えたレビューのあとの修正の続き", async () => {
   const { api, params, clock, create, detail, step, check, move, finding, select, beginReview, listsOf, rows } = setupLists();
   await create("リスト");
   const a = await step("a");
@@ -125,7 +125,7 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   assert.deepEqual(rows(await detail()), ["impl 1:a", "impl 1:b*", "impl 2:c*"]);
   await check(c);
 
-  // 実装後レビューで指摘を 2 つ足し、1 つに ☑ を付けて修正中へ入ると「直し 1」を作って確定し、直す指摘の数を入れる
+  // 実装後レビューで指摘を 2 つ足し、1 つに ☑ を付けて修正中へ入ると「修正 1」を作って確定し、直す指摘の数を入れる
   await move("impl_review_waiting");
   await move("impl_reviewing", "start");
   await beginReview();
@@ -139,12 +139,12 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   const fixed = await step("直す");
   await check(fixed);
   await api("PATCH /api/projects/:projectId/tasks/:number/findings/:findingId", { params: { ...params, findingId: f1 }, body: { status: "fixed" } });
-  // 終えたレビューのあとに作った直しのリストがあれば、修正中に直接入っても、その続き（行があれば完了条件を付ける）
+  // 終えたレビューのあとに作った修正のリストがあれば、修正中に直接入っても、その続き（行があれば完了条件を付ける）
   await move("impl_review_fixed");
   await move("impl_review_fixing", "notice");
   assert.deepEqual(listsOf(await detail()), ["impl 1 確定", "impl 2 確定", "fix 1 確定 指摘 1"]);
   assert.equal(rows(await detail()).at(-1), "fix 1:直す*");
-  // 再レビューを終えたあとに直接入ると、前のレビューのための「直し 1」に混ぜず「直し 2」を作る
+  // 再レビューを終えたあとに直接入ると、前のレビューのための「修正 1」に混ぜず「修正 2」を作る
   await move("impl_review_fixed");
   await move("impl_reviewing", "start");
   await beginReview();
@@ -154,14 +154,14 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   await select(f2);
   await move("impl_review_fixing", "start");
   assert.equal(listsOf(await detail()).at(-1), "fix 2 確定 指摘 1");
-  // 修正ステップ作成へ入っても、チェックのない「直し 2」はそのまま使う。チェックが付けば「直し 3」を作る
+  // 修正ステップ作成へ入っても、チェックのない「修正 2」はそのまま使う。チェックが付けば「修正 3」を作る
   await move("impl_review_fix_step_writing", "start");
   assert.equal((await detail()).step_lists.length, 4);
   await check(await step("名前を直す"));
   await move("impl_review_checking");
   await move("impl_review_fix_step_writing", "start");
   assert.deepEqual(listsOf(await detail()).slice(3), ["fix 2 確定 指摘 1", "fix 3 指摘 1"]);
-  // 修正ステップ作成から修正中へ入ると、いちばん新しい直しのリストで作業する
+  // 修正ステップ作成から修正中へ入ると、いちばん新しい修正のリストで作業する
   await step("確かめる");
   await move("impl_review_fixing", "start");
   assert.deepEqual(listsOf(await detail()).at(-1), "fix 3 確定 指摘 1");
@@ -172,7 +172,7 @@ test("状態に入ると、リストを作る・使い回す・確定する（�
   assert.equal((await detail()).step_lists.length, 5);
 });
 
-test("いまのリストは最後に使い始めたもの: 直し 1 のあとに AI が実装中へ直に入ると実装 1 の続きになり、位置のない add_step は実装 1 の完了条件の上へ。開くリスト・進みも実装 1", async () => {
+test("いまのリストは最後に使い始めたもの: 修正 1 のあとに AI が実装中へ直に入ると実装 1 の続きになり、位置のない add_step は実装 1 の完了条件の上へ。開くリスト・進みも実装 1", async () => {
   const t = setupLists();
   const { clock, projectId, create, detail, step, check, move, finding, select, beginReview, listsOf, rows } = t;
   await create("続き");
@@ -203,7 +203,7 @@ test("いまのリストは最後に使い始めたもの: 直し 1 のあとに
   assert.deepEqual([d.task.state, d.task.steps_checked, d.task.steps_total], ["implementing", 1, 2]);
 });
 
-test("ステップ作成（［実行する］の道）は、後に直しのリストがあっても、チェックのない実装のリストを使い回して、いまのリストにする", async () => {
+test("ステップ作成（［実行する］の道）は、後に修正のリストがあっても、チェックのない実装のリストを使い回して、いまのリストにする", async () => {
   const { clock, create, detail, step, move, finding, select, beginReview, listsOf, rows } = setupLists();
   await create("やり直し");
   await step("作る");
@@ -268,7 +268,7 @@ test("控えの往復: リスト（いまのリストにした時刻も）とス
     state_changed_at: "2026-11-04T00:00:00.000Z",
     cancel_reason: null,
     step_lists: [
-      // 直し 1 のあとに実装 1 の続きを始めた（いまのリストにした時刻が直し 1 より後）
+      // 修正 1 のあとに実装 1 の続きを始めた（いまのリストにした時刻が修正 1 より後）
       { kind: "impl", number: 1, finding_count: null, created_at: at, used_at: "2026-11-04T00:00:00.000Z", confirmed_at: at },
       { kind: "fix", number: 1, finding_count: 2, created_at: "2026-11-02T00:00:00.000Z", confirmed_at: "2026-11-03T00:00:00.000Z" },
     ],
@@ -355,7 +355,7 @@ test("リストを持つ前の控え（回ごと）は、移行と同じ決ま�
   assert.deepEqual(listsOf(await detailOf(2)), ["impl 1"]);
 });
 
-test("直しのリストのない古い修正中（控え）は、いまのリストの実装 N を修正中の進みに数えない（取り込み待ちの行も取り込んだ後も 0。全部済んだ知らせを出さないため）", async () => {
+test("修正のリストのない古い修正中（控え）は、いまのリストの実装 N を修正中の進みに数えない（取り込み待ちの行も取り込んだ後も 0。全部済んだ知らせを出さないため）", async () => {
   const { api, projectId, root, board, detail } = setupLists();
   const at = "2026-11-02T00:00:00.000Z";
   const backup = { kind: "kickoff-task", version: 1, number: 1, name: "直している", state: "review_fixing", state_changed_at: at, cancel_reason: null, refs: [], history: [] };

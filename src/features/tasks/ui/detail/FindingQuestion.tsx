@@ -3,24 +3,30 @@ import { answerHeadOf, answerTextOf, skipOptionText } from "@shared/tasks/findin
 import { TASK_TEXT_MAX } from "@shared/tasks/types";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { answerFinding, type FindingTarget } from "./findingActions";
+import { useDraftHold } from "./sections/draftHold";
 
 /**
  * 指摘の問いと答え: AI の問い・選択肢（おすすめの印。最後にいつも「直さない」）・「そのほか」の欄と、答えたあとの答え（どこで答えたか）。
- * 答える欄は、未対応の「人の判断が要る」指摘にだけ出す（答え直してもよい）。問いのない「人の判断が要る」指摘は、直す前に AI がチャットで聞く
+ * 選択肢は縦に並べ、おすすめの印は右端に出す。答える欄は、未対応の「人の判断が要る」指摘にだけ出す（答え直してもよい）。問いのない「人の判断が要る」指摘は、直す前に AI がチャットで聞く
  */
 export function FindingQuestion({ t }: { t: FindingTarget }) {
   const f = t.finding;
   const [other, setOther] = useState("");
+  useDraftHold(other.trim() !== "");
   const answering = f.status === "open" && f.needs_human;
   if (!answering && f.answer === null) return null;
   const chosen = f.answer?.kind === "option" ? f.answer.option : null;
   const sendOther = () => {
     const text = other.trim();
     if (!text) return;
-    void answerFinding(t, { kind: "other", text }).then(() => setOther(""));
+    // 先に空にする（書きかけがあると、答えた行が閉じない）。保存できなければ、書いた文を戻す（その間に書き足していれば、そちらを残す）
+    setOther("");
+    void answerFinding(t, { kind: "other", text }).then((ok) => {
+      if (!ok) setOther((now) => now || text);
+    });
   };
   return (
-    <div className="task-finding-question">
+    <div className="task-finding-question" data-answering={answering || undefined}>
       {f.question !== null ? (
         <p className="task-finding-body">問い: {f.question}</p>
       ) : (
@@ -50,7 +56,7 @@ export function FindingQuestion({ t }: { t: FindingTarget }) {
               </button>
             ))}
             <button type="button" className="btn task-finding-option" data-size="xs" onClick={() => void answerFinding(t, { kind: "skip" })}>
-              {skipOptionText(f.skip_reason)}
+              <span>{skipOptionText(f.skip_reason)}</span>
             </button>
           </div>
           <form

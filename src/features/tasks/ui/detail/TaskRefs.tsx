@@ -3,7 +3,6 @@ import type { MouseEvent } from "react";
 import { Bookmark, X } from "lucide-react";
 import { TASK_REF_KIND_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskRefView } from "@shared/tasks/types";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
-import { useFold } from "@/foundation/ui/hooks/useFold";
 import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -16,6 +15,7 @@ import { putTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { REF_ICONS, useRefTaskNames, useRefView, type RefTaskName } from "@/features/tasks/ui/useRefViews";
 import { RefAddButton } from "./RefAddButton";
+import { useSectionFold } from "./sections/useSectionFold";
 import { useRefDrop } from "./useRefDrop";
 
 const failed = reportFailure("参考資料を変えられませんでした");
@@ -58,7 +58,7 @@ function RefRow({ nav, number, item, task }: { nav: TaskNav; number: number; ite
 
 /** 「参考資料」の欄（フォルダの外のもの: ノート・ほかのタスク・ファイル・URL・チャット。「＋」か、欄へ落として足す） */
 export function TaskRefs({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
-  const fold = useFold("tasks", "detail:refs");
+  const fold = useSectionFold(nav.projectId, detail.task, "refs", false);
   // ほかのタスクの名前（消したタスクは見つからないと出す。一覧が届くまでは undefined = 分からない）
   const taskNameOf = useRefTaskNames(nav.projectId);
   const { number } = detail.task;

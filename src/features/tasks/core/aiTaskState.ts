@@ -1,6 +1,6 @@
 // タスクの AI ツールによる状態変更（edit_task の kind: state）。どの状態へも聞かずに移せる（flow.ts。完了だけは、レビューを中断して戻るときしか入れない）。レビュー中から移すときは、確認へなら回を終え、
 // ほかへなら中断して入る前の状態へ戻してから移す（stateEdits.ts）。レビュー中へ移したときは、AI が実際にレビューを始めるので回を始める。
-// 作業場所を記録するのは同じプロジェクトのチャットからだけで、実装・直しの状態へ入るとき（aiImplWorkplaceOf）とレビューの回
+// 作業場所を記録するのは同じプロジェクトのチャットからだけで、実装・修正の状態へ入るとき（aiImplWorkplaceOf）とレビューの回
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -41,7 +41,7 @@ const AFTER_MOVE: Record<TaskState, string | null> = {
   impl_review_fixing: `☑ の付いた指摘だけを直し（答えのない「人の判断が要る」指摘は先にチャットで聞いて answer_finding で書く）、1 件直すたびに update_finding（fixed）で修正済みにしてください。${FOLLOW_DESIGN}`,
   impl_review_fixed: `再レビュー（実装後レビューを頼む）か${TASK_STATE_LABELS.done_checking}かは利用者が決めます。`,
   impl_step_writing: `${FOLLOW_DESIGN}${DESIGN_FINISHED_CHECK}いまのリスト（実装 N）にステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_step_writing")}`,
-  impl_review_fix_step_writing: `${FOLLOW_DESIGN}いまのリスト（直し N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_review_fix_step_writing")}`,
+  impl_review_fix_step_writing: `${FOLLOW_DESIGN}いまのリスト（修正 N）に、☑ の付いた指摘を直すステップを書いてください（完了条件の行は add_step の goal: true）。${stepWritingNext("impl_review_fix_step_writing")}`,
   spec_writing: `ステップ・チェック・直す指摘の ☑ はそのままです。利用者と仕様を考え、仕様レビューを頼まれたら${askRef("spec_writing", "spec_review")}に、設計を頼まれたら${askRef("impl_waiting", "design")}に、${TASK_STATE_LABELS.impl_waiting}などほかの状態へもチャットで頼まれたら edit_task の state で聞かずに移してください。`,
   done_checking: `利用者が結果を確かめて、1 件の画面で完了にします（AI は完了にできない）。${CLEANUP_BY_USER}`,
   // 入るのは、完了のタスクで始めたレビューを中断したときだけ（片付けの知らせは出ない）
@@ -60,7 +60,7 @@ const elsewhereHint = (to: TaskState, elsewhere: string | null): string =>
 
 /**
  * AI が to へ移すときの実装の作業場所: record = 記録するもの（しなければ undefined。決まりは aiImplWorkplaceOf）・elsewhere = 前の実装のある、
- * このチャットと違うワークツリー（implElsewhereOf）。いまの記録を確かめるのは、記録があって実装・直しの状態へ入るときだけ
+ * このチャットと違うワークツリー（implElsewhereOf）。いまの記録を確かめるのは、記録があって実装・修正の状態へ入るときだけ
  * （ワークツリーの一覧を読むので、要らないときは読まない）
  */
 async function implWorkplaceOnMove(

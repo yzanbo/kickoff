@@ -21,7 +21,7 @@ const newest = (lists: readonly ListFacts[]): ListFacts | undefined => lists.red
  * 選んだリストは、作っても使い回しても、いまのリストになる（stepLists.ts が used_at を進める）。
  * - ステップ作成（実装・修正）: その種類のいちばん新しいリストにチェックがなければ使い回し、あれば次の番号を作る（そのリストで作業を進めたので）
  * - 実装中: いちばん新しい実装のリストの続き（なければ作る）。直接入るのは、たいてい続きをしたいときなので、空のリストを増やさない
- * - 修正中: 修正ステップ作成から来たら、いちばん新しい直しのリスト。ほかから来たら、その完了のあとに作った直しのリストの続き（なければ作る。
+ * - 修正中: 修正ステップ作成から来たら、いちばん新しい修正のリスト。ほかから来たら、その完了のあとに作った修正のリストの続き（なければ作る。
  *   前のレビューのための済んだリストに、新しい直しを混ぜないため）
  */
 export function listOnEnter(to: TaskState, from: TaskState, lists: readonly ListFacts[], reviewCompletedAt: string | null): ListOnEnter | null {

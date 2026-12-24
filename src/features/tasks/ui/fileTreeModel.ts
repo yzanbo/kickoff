@@ -2,7 +2,7 @@
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { NoteEntry } from "@shared/notes/types";
 import { designFileOf, reviewFilesOf, specFileOf, taskFolderPath } from "@shared/tasks/names";
-import { REVIEW_SIDES, type ReviewSide } from "@shared/tasks/reviews";
+import type { ReviewSide } from "@shared/tasks/reviews";
 import { buildTree, type TreeNode } from "@/foundation/ui/kit/list/treeModel";
 
 /** 木の 1 つ（key はタスクのフォルダからの相対パス。フォルダは中がなくても children を持つ） */
@@ -42,10 +42,14 @@ export function taskReviewFile(entries: readonly NoteEntry[], folder: string, si
   return reviewFilesOf(topFileNames(entries, folder), side)[0] ?? null;
 }
 
-/** タスクのフォルダの直下にあるレビューのファイル（仕様レビュー N.md・実装後レビュー N.md と古い レビュー N.md）の名前（側ごとに番号の大きい順。仕様レビューが先） */
-export function taskReviewFiles(entries: readonly NoteEntry[], folder: string): string[] {
-  const names = topFileNames(entries, folder);
-  return REVIEW_SIDES.flatMap((side) => reviewFilesOf(names, side));
+/** タスクのフォルダの直下にある、その側のレビューのファイル（仕様レビュー N.md か、実装後レビュー N.md と古い レビュー N.md）の名前（番号の大きい順） */
+export const taskReviewFiles = (entries: readonly NoteEntry[], folder: string, side: ReviewSide): string[] => reviewFilesOf(topFileNames(entries, folder), side);
+
+/** タスクのフォルダの直下の設計書の名前と、最後に変えた時刻（「設計」の欄。なければ null） */
+export function taskDesignEntry(entries: readonly NoteEntry[], folder: string): { name: string; modified_at: string } | null {
+  const name = designFileOf(topFileNames(entries, folder));
+  const entry = name === null ? undefined : entries.find((e) => e.path === taskFolderPath(folder, name));
+  return name === null || entry === undefined ? null : { name, modified_at: entry.modified_at };
 }
 
 /** タスクのフォルダの直下の設計書と仕様書の名前（設計確認の画面の行。なければ null） */

@@ -34,6 +34,11 @@ const pr = (number: number, extra: Record<string, unknown> = {}) => ({
   headRefName: "feat/x",
   baseRefName: "main",
   headRepositoryOwner: { login: "o" },
+  reviewDecision: null,
+  mergeable: "MERGEABLE",
+  mergedAt: null,
+  latestOpinionatedReviews: { nodes: [] },
+  commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
   ...extra,
 });
 const issue = (number: number, extra: Record<string, unknown> = {}) => ({ __typename: "Issue", number, title: `Issue ${number}`, state: "CLOSED", url: `https://github.com/o/r/issues/${number}`, stateReason: "NOT_PLANNED", ...extra });
@@ -46,9 +51,14 @@ const prSummary = (number: number, extra: Partial<GitHubItemSummary> = {}): GitH
   state_reason: null,
   url: `https://github.com/o/r/pull/${number}`,
   is_draft: false,
+  review_decision: null,
+  checks: null,
   head_ref: "feat/x",
   base_ref: "main",
   head_owner: "o",
+  merge_conflict: false,
+  approvals: 0,
+  merged_at: null,
   ...extra,
 });
 
@@ -65,7 +75,7 @@ test("同じホストは 1 回にまとめ（リポジトリは大文字・小�
   assert.match(query, /r0: repository\(owner: \$owner0, name: \$name0\)/);
   assert.equal(query.match(/n2: issueOrPullRequest\(number: 2\)/g)?.length, 1);
 
-  const closedIssue = { kind: "issue", number: 2, title: "Issue 2", state: "closed", state_reason: "not_planned", url: "https://github.com/o/r/issues/2", is_draft: false, head_ref: null, base_ref: null, head_owner: null } satisfies GitHubItemSummary;
+  const closedIssue = { kind: "issue", number: 2, title: "Issue 2", state: "closed", state_reason: "not_planned", url: "https://github.com/o/r/issues/2", is_draft: false, review_decision: null, checks: null, head_ref: null, base_ref: null, head_owner: null, merge_conflict: null, approvals: null, merged_at: null } satisfies GitHubItemSummary;
   assert.deepEqual(got, [
     { status: "found", item: closedIssue },
     { status: "found", item: prSummary(7, { is_draft: true, head_owner: "fork" }) },

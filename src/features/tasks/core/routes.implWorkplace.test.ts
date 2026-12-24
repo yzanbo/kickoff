@@ -40,7 +40,7 @@ test("実装の作業場所を書き換える: どの状態でも記録して知
   const n = await create("書き換え");
   const wt = await addWorktree("task/0001-impl");
 
-  // 仕様作成でも書き換える（頼むボタンの記録は実装・直しの状態だけ）
+  // 仕様作成でも書き換える（頼むボタンの記録は実装・修正の状態だけ）
   const before = notices(n);
   const main = await setImpl(n, { kind: "main", worktree_path: null });
   assert.equal(main.status, 200);

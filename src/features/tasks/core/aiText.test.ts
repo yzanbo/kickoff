@@ -76,7 +76,7 @@ test("タスクの中身: 状態・取消の理由・フォルダ・いまのリ
     refs: [],
   });
   assert.deepEqual(taskBodyLines(fixing).slice(2, 5), [
-    "- いまのリスト「直し 1（指摘 2 件）」（[x] はチェック済み。完了条件の行がまだありません（add_step の goal: true か set_goal で付ける））:",
+    "- いまのリスト「修正 1（指摘 2 件）」（[x] はチェック済み。完了条件の行がまだありません（add_step の goal: true か set_goal で付ける））:",
     "  - [ ] ID 3: 直す",
     "- 前のリスト: 実装 1（2/2）",
   ]);
@@ -139,12 +139,12 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です.*update_finding.*実装後レビュー修正済み（impl_review_fixed）/);
   // 「そのほか」の答えが直さない意味なら、note を付けずに見送る（その答えの文が理由になり、画面では「見送り理由（そのほかの答え）」と出る）
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 1 }), /「そのほか」の答えが直さない意味なら、note を付けずに update_finding の wont_fix/);
-  // 実装後レビュー修正中が全部済んだのは、「直し N」のステップと ☑ の付いた指摘の両方が済んだときだけ（1 件の画面の知らせと同じ決まり）
+  // 実装後レビュー修正中が全部済んだのは、「修正 N」のステップと ☑ の付いた指摘の両方が済んだときだけ（「次にやること」の枠と同じ決まり）
   assert.match(
     contextOf({ state: "impl_review_fixing", steps_checked: 2, fix_selected_total: 2, fix_selected_done: 2 }),
     /- ☑ の付いた指摘とステップが全部済みました。作業を終えたら、edit_task の state で実装後レビュー修正済み（impl_review_fixed）/,
   );
-  assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /実装後レビュー修正中です。.*直し N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら/);
+  assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /実装後レビュー修正中です。.*修正 N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら/);
   assert.match(contextOf({ state: "impl_review_fixing", steps_checked: 2, fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です。/);
   assert.match(contextOf({ state: "impl_review_fixed" }), /実装後レビュー修正済みです.*再レビューを頼まれたら.*実装後レビュー中（impl_reviewing）/);
   assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。始めにレビューの観点を書き（edit_task の write_viewpoints。書くと.*`仕様レビュー\.md`.*仕様レビュー確認（spec_review_checking）.*入る前の仕様作成（spec_writing）/);
@@ -153,7 +153,7 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
     contextOf({ state: "impl_step_writing" }),
     /実装ステップ作成です。設計書（.*進めてよいか聞きます。.*いまのリスト（実装 N）.*add_step に goal: true.*書けたら、聞かずに edit_task の state で実装中（implementing）にして、そのまま進めてください（止まるよう頼まれたときだけ.*「ステップを書いたので確かめてください」.*「進めて」と言われたら移す）/,
   );
-  assert.match(contextOf({ state: "impl_review_fix_step_writing" }), /いまのリスト（直し N）.*書けたら、聞かずに edit_task の state で実装後レビュー修正中（impl_review_fixing）にして、そのまま進めて/);
+  assert.match(contextOf({ state: "impl_review_fix_step_writing" }), /いまのリスト（修正 N）.*書けたら、聞かずに edit_task の state で実装後レビュー修正中（impl_review_fixing）にして、そのまま進めて/);
   assert.match(contextOf({ state: "spec_review_checking", fix_scope_open_count: 1 }), /仕様レビュー確認です（利用者がレビュー指摘を読み.*直すよう頼まれたら edit_task の state で仕様レビュー修正中（spec_review_fixing）/);
   assert.match(contextOf({ state: "spec_review_checking" }), /指摘なし.*実装待ち（impl_waiting）/);
   assert.match(contextOf({ state: "spec_review_fixing", fix_selected_total: 1 }), /仕様レビュー修正中です。.*コードは触らない.*answer_finding.*仕様レビュー修正済み（spec_review_fixed）/);

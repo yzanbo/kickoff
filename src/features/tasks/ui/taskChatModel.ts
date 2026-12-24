@@ -1,6 +1,8 @@
 // タスクとチャットのつながりの画面の計算: 1 件の画面の「チャット」の欄の分け方・チャットの知らせの当て方・🔗 と右クリックで選ぶもの・外すの出し方
 import { compareTasks, isClosedState } from "@shared/chat/chatTask";
-import { chatName, type Chat } from "@shared/chat/types";
+import { COUNTED_COLUMNS, type CountedColumn } from "@shared/chat/stateCounts";
+import { STATE_LOOKS, summarizeStates } from "@shared/chat/stateLooks";
+import { chatName, type AgentState, type Chat } from "@shared/chat/types";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { splitArchived } from "@/foundation/ui/lib/splitArchived";
@@ -80,6 +82,27 @@ export function taskChatSections(chats: readonly Chat[]): TaskChatSections {
     archived,
     count: live.length,
   };
+}
+
+/** まとまりの中のチャット全部（上に並ぶチャットと、その下の子チャット） */
+export const chatsOfTops = (tops: readonly ChatTop[]): Chat[] => tops.flatMap((top) => [top.chat, ...top.children]);
+
+/** 畳んだ「チャット」の欄の見出しに出す中の様子: 状態ごとの印と文（marks）か、薄い文字の 1 文（text） */
+export type ChatsHeadNote = { marks: { state: CountedColumn; text: string }[] } | { text: string };
+
+/**
+ * 畳んだ見出しの様子（states = アーカイブしていないチャットの状態）。「作業中 2・回答待ち 1」のように数え、1 件だけなら数を付けない。
+ * 急ぐものがなければ「すべて既読」（1 件なら「既読」）、アーカイブしていないチャットがなければ「アーカイブ済みのみ」か「まだありません」
+ */
+export function chatsHeadNoteOf(states: readonly AgentState[], archived: number): ChatsHeadNote {
+  if (states.length === 0) return { text: archived > 0 ? "アーカイブ済みのみ" : "まだありません" };
+  const { counts } = summarizeStates(states);
+  const marks = COUNTED_COLUMNS.filter((state) => counts[state] > 0).map((state) => ({
+    state,
+    text: states.length === 1 ? STATE_LOOKS[state].label : `${STATE_LOOKS[state].label} ${counts[state]}`,
+  }));
+  if (marks.length > 0) return { marks };
+  return { text: states.length === 1 ? STATE_LOOKS.read.label : "すべて既読" };
 }
 
 /**

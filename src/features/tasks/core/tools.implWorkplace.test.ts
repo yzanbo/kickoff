@@ -1,4 +1,4 @@
-// AI のツール: edit_task の state で実装・直しの状態へ入るときの実装の作業場所の記録（決まりは aiImplWorkplaceOf）。ステップ作成を通れば AI のチャットの
+// AI のツール: edit_task の state で実装・修正の状態へ入るときの実装の作業場所の記録（決まりは aiImplWorkplaceOf）。ステップ作成を通れば AI のチャットの
 // 作業場所で上書きし、直接入れば記録を残し、記録がない・確かめられないなら記録する。作業の書き込み（check_step）では書き換えない。
 // 共通のチャットからは記録しないのは tools.proposals.test.ts、人が書き換えるのは routes.implWorkplace.test.ts
 import assert from "node:assert/strict";

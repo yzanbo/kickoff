@@ -76,9 +76,14 @@ export function makeGitHubItemSummary(number: number, patch: Partial<GitHubItemS
     state_reason: null,
     url: `https://github.com/owner/repo/pull/${number}`,
     is_draft: false,
+    review_decision: null,
+    checks: null,
     head_ref: "feat/x",
     base_ref: "main",
     head_owner: "owner",
+    merge_conflict: false,
+    approvals: 0,
+    merged_at: null,
     ...patch,
   };
 }

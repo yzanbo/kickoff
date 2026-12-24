@@ -146,7 +146,7 @@ test("aiImplWorkplaceOf: ステップ作成を通って作業中へ入れば上�
   assert.deepEqual(aiImplWorkplaceOf({ from: "impl_step_writing", to: "implementing" }, wtChat, kept), wtChat);
   assert.deepEqual(aiImplWorkplaceOf({ from: "impl_review_fix_step_writing", to: "impl_review_fixing" }, mainChat, kept), mainChat);
 
-  // ほかの状態から直接入った（「実装中に戻して」など。実装・直しの 4 つ）は、確かめられる記録があれば書き換えない
+  // ほかの状態から直接入った（「実装中に戻して」など。実装・修正の 4 つ）は、確かめられる記録があれば書き換えない
   for (const to of IMPL_WORK_STATES) {
     const from = to === "implementing" ? "impl_review_checking" : "impl_review_waiting";
     assert.equal(aiImplWorkplaceOf({ from, to }, mainChat, kept), null, to);
@@ -155,11 +155,11 @@ test("aiImplWorkplaceOf: ステップ作成を通って作業中へ入れば上�
     assert.deepEqual(aiImplWorkplaceOf({ from, to }, wtChat, null), wtChat, to);
     assert.deepEqual(aiImplWorkplaceOf({ from, to }, mainChat, gone), mainChat, to);
   }
-  // 直しのステップ作成から実装中へ・実装ステップ作成から修正中へは、ステップ作成を通ったことにしない
+  // 修正ステップ作成から実装中へ・実装ステップ作成から修正中へは、ステップ作成を通ったことにしない
   assert.equal(aiImplWorkplaceOf({ from: "impl_review_fix_step_writing", to: "implementing" }, wtChat, kept), null);
   assert.equal(aiImplWorkplaceOf({ from: "impl_step_writing", to: "impl_review_fixing" }, wtChat, kept), null);
 
-  // 実装・直しの状態でない・同じ状態・ほかのプロジェクトのチャット（null）は記録しない
+  // 実装・修正の状態でない・同じ状態・ほかのプロジェクトのチャット（null）は記録しない
   assert.equal(aiImplWorkplaceOf({ from: "implementing", to: "impl_review_waiting" }, wtChat, null), null);
   assert.equal(aiImplWorkplaceOf({ from: "impl_review_checking", to: "impl_reviewing" }, wtChat, gone), null);
   assert.equal(aiImplWorkplaceOf({ from: "implementing", to: "implementing" }, wtChat, null), null);
@@ -184,7 +184,7 @@ test("implElsewhereOf: 実装を始める・続ける状態へ入るとき、記
     assert.equal(implElsewhereOf(move, mainChat, { ...impl, recorded: false }), null, move.to);
     assert.equal(implElsewhereOf(move, null, impl), null, move.to);
   }
-  // ステップを書いてから進んだ・直しの状態・実装でない状態・同じ状態
+  // ステップを書いてから進んだ・修正の状態・実装でない状態・同じ状態
   assert.equal(implElsewhereOf({ from: "impl_step_writing", to: "implementing" }, mainChat, impl), null);
   assert.equal(implElsewhereOf({ from: "impl_review_checking", to: "impl_review_fix_step_writing" }, mainChat, impl), null);
   assert.equal(implElsewhereOf({ from: "impl_review_checking", to: "impl_review_fixing" }, mainChat, impl), null);

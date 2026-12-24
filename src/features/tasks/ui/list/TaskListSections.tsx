@@ -1,10 +1,9 @@
-import { BellDot, ClipboardList, FileText, Folder, FolderX, Lightbulb, Plus } from "lucide-react";
+import { BellDot, FileText, Folder, FolderX } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatTaskNumber, hasStateHeads, TASK_PHASE_LABELS } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
 import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
 import { FOLD_ROW, FoldSection, type FoldLook } from "@/foundation/ui/kit/FoldHead";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatDayTime } from "@/foundation/ui/lib/time";
@@ -19,16 +18,16 @@ import { usePendingProposals } from "@/features/tasks/ui/stores";
 import { startTaskDrag } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { candidateRowTip } from "./candidateRowModel";
+import { PHASE_ICONS } from "./phaseIcons";
+import { AddCandidateButton } from "./TaskListTabs";
 import { progressTipOf } from "./taskRowModel";
 import { phaseGroupsFor } from "./stateDropModel";
 import { useStateDrop, type StateDrops, type StateDropTarget } from "./useStateDrop";
 import { foldKey } from "./foldModel";
 import type { TaskListState } from "./useTaskList";
 
-/** 「タスク候補」「タスク」の大見出し（中の状態・フォルダの小見出し FOLD_ROW より強く。文字の色と太さはグループの見出しの型） */
-const FOLD_BIG: FoldLook = { wrap: "row-section", head: "custom-group-head tasks-big-head", name: "custom-group-name", count: "custom-group-count", iconSize: 13 };
-/** 大グループの見出し（大見出しより細く、状態の小見出し FOLD_ROW より強く。グループの見出しの型のまま） */
-const FOLD_PHASE: FoldLook = { wrap: "row-section", head: "custom-group-head", name: "custom-group-name", count: "custom-group-count", iconSize: 12 };
+/** 大グループ・フォルダ・取り込み待ちの見出し（薄い背景と太字。状態の小見出し FOLD_ROW より強い） */
+export const FOLD_GROUP: FoldLook = { wrap: "row-section", head: "custom-group-head tasks-group-head", name: "custom-group-name", count: "custom-group-count", iconSize: 13 };
 
 /** 押されていない確かめの印（AI が出した確かめがまだ押されていない。右に置き、左端のチャットの「回答待ち」の点と同じ色でも形を分けるため点付きのベル） */
 function PendingMark({ count }: { count: number }) {
@@ -41,7 +40,7 @@ function PendingMark({ count }: { count: number }) {
 }
 
 /**
- * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「指摘なし」のバッジ・進み・押されていない確かめのベル。
+ * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「指摘なし」のバッジ・押されていない確かめのベル・進み。
  * 進みとバーは状態で決まるもの（progressKindOf・progressRatioOf）を数え、乗せた文で何を数えているかを言う）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
  * 運んでほかのタスクの参考資料の欄・状態の小見出しへ落とせる
  */
@@ -72,12 +71,12 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
         {reason && <span className="task-row-reason muted">{reason}</span>}
       </span>
       <NoFindingsBadge task={task} />
+      <PendingMark count={task.pending_proposals} />
       {progress && (
         <span className="task-row-progress muted" data-tip={progressTipOf(task) ?? undefined}>
           {progress}
         </span>
       )}
-      <PendingMark count={task.pending_proposals} />
       <StepProgressBar task={task} className="task-row-bar" />
     </button>
   );
@@ -118,40 +117,22 @@ function CandidateRow({ s, item, proposals }: { s: TaskListState; item: Candidat
   );
 }
 
-/** 見出しの行の右端の「＋」（heading のフォルダに入れる。null はタスク候補の直下） */
-function AddCandidateButton({ s, heading }: { s: TaskListState; heading: string | null }) {
-  const label = heading === null ? "タスク候補を入れる" : `「${heading}」にタスク候補を入れる`;
-  return <IconButton icon={Plus} size="sm" iconSize={13} label={label} title={`${label}（思いついたことを、まずここに書いておけます）`} onClick={() => void s.add(heading)} />;
-}
-
-/**
- * 「タスク候補」の大見出し（直下の候補 → フォルダごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。大見出しとフォルダの行は右端に「＋」と右クリック（空でも出す）。押されていない確かめのある候補があるときだけ、まだ押されていない確かめを読む */
-export function CandidateSection({ s, candidates }: { s: TaskListState; candidates: CandidateView }) {
+/** 候補の一覧（直下の候補 → フォルダごと（畳める・右端に「＋」と右クリック。空でも出す）→ 済んだ候補・やめた候補（はじめ畳む））。押されていない確かめのある候補があるときだけ、まだ押されていない確かめを読む */
+export function CandidateList({ s, candidates }: { s: TaskListState; candidates: CandidateView }) {
   const { projectId } = s;
-  const count = candidates.loose.length + candidates.headings.reduce((n, h) => n + h.items.length, 0);
   const all = [...candidates.loose, ...candidates.headings.flatMap((h) => h.items), ...candidates.closed];
   const pending = proposalsByCandidate(usePendingProposals(projectId, candidateHasPending(all)).data ?? []);
   const row = (item: CandidateItem) => <CandidateRow key={item.path} s={s} item={item} proposals={pending.get(item.path)} />;
-  const candidateKey = foldKey.candidates(projectId);
   const closedKey = foldKey.closed(projectId);
   return (
-    <FoldSection
-      look={FOLD_BIG}
-      icon={Lightbulb}
-      label="タスク候補"
-      count={count}
-      open={s.isOpen(candidateKey)}
-      onToggle={() => s.toggle(candidateKey)}
-      actions={<AddCandidateButton s={s} heading={null} />}
-      onContextMenu={(e) => s.menu.open(e, { kind: "candidates" })}
-    >
+    <>
       {candidates.loose.map(row)}
       {candidates.headings.map(({ heading, items }) => {
         const key = foldKey.heading(projectId, heading);
         return (
           <FoldSection
             key={heading}
-            look={FOLD_ROW}
+            look={FOLD_GROUP}
             icon={Folder}
             label={heading}
             count={items.length}
@@ -165,11 +146,18 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
         );
       })}
       {candidates.closed.length > 0 && (
-        <FoldSection look={FOLD_ROW} label="済んだ候補・やめた候補" count={candidates.closed.length} open={s.isOpen(closedKey, false)} onToggle={() => s.toggle(closedKey, false)}>
+        <FoldSection
+          look={FOLD_GROUP}
+          wrapClassName="tasks-group-closed"
+          label="済んだ候補・やめた候補"
+          count={candidates.closed.length}
+          open={s.isOpen(closedKey, false)}
+          onToggle={() => s.toggle(closedKey, false)}
+        >
           {candidates.closed.map(row)}
         </FoldSection>
       )}
-    </FoldSection>
+    </>
   );
 }
 
@@ -201,7 +189,7 @@ function DropLabel({ label, reason }: { label: ReactNode; reason: string | null 
 }
 
 /**
- * 大グループのまとまり（件数・畳める。完了・取消ははじめ畳む）。中に状態の小見出しを並べる。状態が 1 つの完了・取消は小見出しを出さずに行を直に並べ、
+ * 大グループのまとまり（アイコン・件数・畳める。完了・取消は見出しを薄くし、はじめ畳む）。中に状態の小見出しを並べる。状態が 1 つの完了・取消は小見出しを出さずに行を直に並べ、
  * 見出しと中の行のどこへ落としてもその状態へ移す。小見出しを出す大グループは、運んでいる間は開いて見せる（落とす先の小見出しを隠さない。覚えは変えない）
  */
 function PhaseSection({ s, phase, drop }: { s: TaskListState; phase: PhaseGroupView; drop: StateDrops }) {
@@ -212,7 +200,9 @@ function PhaseSection({ s, phase, drop }: { s: TaskListState; phase: PhaseGroupV
   const target = !heads && only ? drop.targetOf(only.state) : null;
   const section = (
     <FoldSection
-      look={FOLD_PHASE}
+      look={FOLD_GROUP}
+      wrapClassName={defaultOpen ? undefined : "tasks-group-closed"}
+      icon={PHASE_ICONS[phase.phase]}
       label={<DropLabel label={TASK_PHASE_LABELS[phase.phase]} reason={target?.reason ?? null} />}
       count={phaseTaskCount(phase)}
       open={(heads && drop.dragging) || s.isOpen(key, defaultOpen)}
@@ -226,18 +216,8 @@ function PhaseSection({ s, phase, drop }: { s: TaskListState; phase: PhaseGroupV
   return target ? <div {...target.props}>{section}</div> : section;
 }
 
-/**
- * 「タスク」の大見出し（下に大グループの見出しを流れの順に、その下に状態の小見出し。タスクの行を運んでいる間は、落とす先にするため
- * 全部の大グループと状態の見出しを出す）
- */
-export function TaskSection({ s, phases }: { s: TaskListState; phases: readonly PhaseGroupView[] }) {
-  const key = foldKey.tasks(s.projectId);
+/** タスクの一覧（大グループの見出しを流れの順に、その下に状態の小見出し。タスクの行を運んでいる間は、落とす先にするため全部の大グループと状態の見出しを出す） */
+export function PhaseList({ s, phases }: { s: TaskListState; phases: readonly PhaseGroupView[] }) {
   const drop = useStateDrop(s);
-  return (
-    <FoldSection look={FOLD_BIG} icon={ClipboardList} label="タスク" count={phases.reduce((n, p) => n + phaseTaskCount(p), 0)} open={s.isOpen(key)} onToggle={() => s.toggle(key)}>
-      {phaseGroupsFor(phases, drop.dragging).map((phase) => (
-        <PhaseSection key={phase.phase} s={s} phase={phase} drop={drop} />
-      ))}
-    </FoldSection>
-  );
+  return phaseGroupsFor(phases, drop.dragging).map((phase) => <PhaseSection key={phase.phase} s={s} phase={phase} drop={drop} />);
 }

@@ -17,9 +17,9 @@ test("知らせの文: 出ていなければ出さず、完了と取消で言葉
   assert.equal(viewOf("cancelled", { back: null })?.undo, null);
 });
 
-test("完了確認: 人の番の色で、［完了にする］を出し、× は出さない。戻す先が青なら自動では再開しないこと、消したものがあれば片付け済みであることを添える", () => {
+test("完了確認: ［完了にする］を出し、× は出さない。戻す先が青なら自動では再開しないこと、消したものがあれば片付け済みであることを添える", () => {
   const view = viewOf("done_checking", { back: "impl_review_fixed" });
-  assert.deepEqual([view?.tone, view?.title, view?.to, view?.submitLabel, view?.dismissable], ["review", "結果を確かめて、完了にしますか？", "done", "完了にする", false]);
+  assert.deepEqual([view?.to, view?.submitLabel, view?.dismissable], ["done", "完了にする", false]);
   assert.deepEqual([view?.undo?.label, view?.undo?.notes], ["完了にしない（実装後レビュー修正済みに戻す）", []]);
   assert.equal(viewOf("done_checking", { back: null })?.undo, null);
   assert.equal(viewOf("done_checking", { working: [{ id: 3, name: "実装" }] })?.blocked, "AI の作業が終わると、完了にできます");

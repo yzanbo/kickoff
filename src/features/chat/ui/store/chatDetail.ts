@@ -31,6 +31,7 @@ function keepUnchanged(prev: ChatLive, next: ChatLive): ChatLive {
     background: keep(prev.background, next.background),
     retry: keep(prev.retry, next.retry),
     reconnect: keep(prev.reconnect, next.reconnect),
+    resume_wait: keep(prev.resume_wait, next.resume_wait),
     compacting: next.compacting,
     stopping: next.stopping,
     drawing_visual: next.drawing_visual,

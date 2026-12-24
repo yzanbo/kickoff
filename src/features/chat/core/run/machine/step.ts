@@ -2,7 +2,7 @@
 // 利用者・API の出来事は requests.ts、作業の終わりは turnEnd.ts、出す箱から次に出すものは outbox.ts
 import { newMessage, placeContinuation, setPaused } from "@shared/chat/outbox";
 import { recoveryStep } from "./recovery";
-import { deliverNext, pumpLater, pumpNow } from "./outbox";
+import { answerRestartQueue, deliverNext, pumpLater, pumpNow } from "./outbox";
 import { clearOf, compactOf, editingOf, preCompactToldOf, queueOf, queueSendOf, sendOf } from "./requests";
 import { chained, compactionAtStart, compactPhase } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
@@ -130,6 +130,8 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
 function normalize(s: ChatRunState): ChatRunState {
   const gate = s.gates.recovery;
   if (gate?.holds && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, recovery: { ...gate, holds: false } } };
+  // 起動したときの確かめで聞く送信待ちがなくなった（聞き続けると、答える所のないまま「返事を待っています」と出続ける）
+  if (s.gates.restart?.queued && s.outbox.later.length === 0) s = answerRestartQueue(s);
   if (s.gates.trust && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, trust: false } };
   if (s.gates.note && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, note: false } };
   if (s.gates.workplace && s.outbox.later.length === 0 && s.outbox.now.length === 0) s = { ...s, gates: { ...s.gates, workplace: false } };

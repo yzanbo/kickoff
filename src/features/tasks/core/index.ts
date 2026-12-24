@@ -22,7 +22,6 @@ import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
 import { createTaskClosings, type TaskWorktreesSource } from "./closing/index";
-import { showsClosing } from "./closing/closingModel";
 import { createClosingJobs } from "./closing/jobs";
 import { createBranchRecorder, type RemovingWorktree } from "./branches/recorder";
 import { branchTurnPart } from "./branches/turnPart";
@@ -40,6 +39,7 @@ import { createTurnNotes } from "./turnNotes";
 import { createTaskWorkplaceResolver } from "./workplace";
 import { createTaskRepoMoves } from "./repoMoves";
 import { createTaskGitHubStates, type TaskGitHubSource } from "./githubStates";
+import { createTaskGlance } from "./glance";
 import { createTaskLocks } from "./locks";
 import { watchTaskLocks } from "./lockWatch";
 import { createTaskStoppedWork } from "./stoppedWork";
@@ -230,18 +230,12 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       }, RESYNC_MS),
     );
   });
-  // 作業中・回答待ち・送信待ちが変わってロックか片付けの知らせ（戻す先のロック・つないだチャットの作業中）が変わったタスクの要約を送り直す
+  // 作業中・回答待ち・送信待ち・再開の待ちが変わって、ロック・止まり方・片付けの知らせのどれかが変わったタスクの要約を送り直す
   const stopLockWatch = watchTaskLocks({
     subscribe: (fn) => k.bus.subscribe(fn),
     publish: (e) => k.bus.publish(e),
     watchedRows: () => service.tasks.watched(),
-    glanceOf: (row) => {
-      const project = projectOf(row.project_id);
-      const [lock, closing] = [locks.lockOf(row), project ? service.closingOf(project, row) : null];
-      // 見たチャット: ロックは作業を頼まれたチャットと子孫、片付けの知らせは移した AI のチャットと子孫（戻す先のロック）・つないだチャット（作業中・再開を待っている）
-      const noticeChats = !showsClosing(row) ? [] : [...locks.familyOf(row.cleanup_notice_chat_id), ...(project ? chats.chatIdsOf(project, row) : [])];
-      return { glance: lock === null && closing === null ? null : { lock, closing }, chats: [...locks.familyOf(row.worker_chat_id), ...noticeChats] };
-    },
+    glanceOf: createTaskGlance({ locks, service, chats, projectOf }),
     log: k.log,
   });
   return {
