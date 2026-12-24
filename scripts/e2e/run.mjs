@@ -9,9 +9,10 @@
 // コミットのフックには入れない（遅く、画面の動きで揺れうるため）。ステップごとに手で流す
 import fs from "node:fs";
 import path from "node:path";
-import { api, cdpPort, click, connectPage, press, rendererModule, resetPage, withSavedStorage } from "../devtools/cdp.mjs";
+import { api, cdpPort, connectPage, rendererModule, resetPage, withSavedStorage } from "../devtools/cdp.mjs";
 import { fixedClockSource } from "../devtools/clock.mjs";
 import { FIXTURE, readFixture } from "../devtools/fixture.mjs";
+import { click, press } from "../devtools/input.mjs";
 
 const SCENARIOS_DIR = path.join(import.meta.dirname, "scenarios");
 
