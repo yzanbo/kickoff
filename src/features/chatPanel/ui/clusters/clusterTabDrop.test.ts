@@ -100,6 +100,16 @@ test("clusterTabDrop: チャットのタブをタスクに落とすとつなぎ�
   assert.equal(dropDraft(t63, untasked, { projectId: 1 }), null);
 });
 
+test("clusterTabDrop: アーカイブ済みのタブは、もうつながっているタスク（タスクなしも）へ落とすと、サイドバーと同じく戻すだけ。ほかのタスクへはつながない", () => {
+  const archived = makeChat(3, { task: makeChatTask(63), archived_at: TEST_TIME });
+  assert.deepEqual(dropChat(t63, archivedCluster, archived), { kind: "restore", chat: archived });
+  assert.equal(dropChat(t70, archivedCluster, archived), null);
+  const free = makeChat(3, { archived_at: TEST_TIME });
+  assert.deepEqual(dropChat(untasked, archivedCluster, free), { kind: "restore", chat: free });
+  // ほかのプロジェクトのタスク
+  assert.equal(dropChat(t63, archivedCluster, makeChat(3, { project_id: 2, archived_at: TEST_TIME })), null);
+});
+
 /** コアに頼んだ変更（一覧の読み込みには空で答える） */
 function recordChanges(): string[] {
   const sent: string[] = [];
