@@ -50,4 +50,10 @@ test("［完了にする］の前: 完了待ち → 消えるコミットの順�
   assert.equal(await confirmClosing(free, null), true);
   assert.equal(await confirmClosing(null, null), true);
   assert.deepEqual(none, []);
+  // 取消・待ちが済んでいるときも、消えるコミットは確かめる
+  for (const waiter of [null, free]) {
+    const commits = answering(false);
+    assert.equal(await confirmClosing(waiter, "・a: 1 件"), false);
+    assert.deepEqual(commits, [COMMITS]);
+  }
 });

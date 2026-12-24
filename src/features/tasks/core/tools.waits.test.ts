@@ -115,8 +115,19 @@ test("add_waits の承認: 足す相手と理由を直す相手を分けて聞�
   assert.deepEqual(await waits(1), [[3, "人が付けた"]]);
 
   // 変えるものがなければ聞かない
-  assert.match(await add({ number: 3 }), /もう 0003 の完了待ちが付いています/);
+  assert.match(await add({ number: 3 }, { number: 3 }), /もう 0003 の完了待ちが付いています/);
   assert.equal(titles.length, 1);
+
+  // 聞いている間に人が理由を書き直したら（AI と同じ文でも）、変えずにそう答える
+  for (const written of ["人が書き直した", "AI の理由"]) {
+    tools.answer(async () => {
+      await save({ reasons: [{ id: (await detail(1)).task.waits[0]!.id, reason: written }] });
+      return { action: "allow" };
+    });
+    await save({ reasons: [{ id: (await detail(1)).task.waits[0]!.id, reason: "前の理由" }] });
+    assert.match(await add({ number: 3, reason: "AI の理由" }), /^タスク .*の 0003 の完了待ちは、ほかで変えられたので変えていません/);
+    assert.deepEqual(await waits(1), [[3, written]]);
+  }
 });
 
 test("見え方: 一覧の行と read_task は相手の状態まで出す。文脈は「まだ・完了・取消」と理由だけなので、相手の状態が動くだけでは添え直さない", async () => {

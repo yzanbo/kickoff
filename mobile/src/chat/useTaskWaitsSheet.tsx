@@ -1,6 +1,7 @@
 // 完了待ちのシート（会話の見出しの印から開く。枠の形は片付けのシート PrCleanupSheet と同じ）。相手ごとに番号・名前・状態と理由を見せるだけで、
 // 付け外しはパソコンの画面かチャットで行う。開いている間もチャットの今のタスクから描き、済んでいない相手がいなくなったら閉じる
-import { useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import type { ChatTask } from "@shared/chat/chatTask";
 import { openWaitsOf, waitText, waitsLabel, type ChatTaskWait } from "@shared/chat/chatWaits";
@@ -18,9 +19,11 @@ export function useTaskWaitsSheet(task: ChatTask | null) {
   useEffect(() => {
     if (gone) setOpened(false);
   }, [gone]);
+  // 通知などでほかの画面が上に積まれたら閉じる（この画面は残るので、閉じないとシートが次の画面をふさぐ）
+  useFocusEffect(useCallback(() => () => setOpened(false), []));
   const shown = opened && waits.length > 0;
-  // 画面をふさいでいるか（引っ込み終わるまで。ほかのシートをひとりでに開くのを待たせる）
-  const [covers, setCovers] = useState(false);
+  // 画面をふさいでいるか（引っ込み終わるまで。ほかのシートをひとりでに開くのを待たせる）。画面を開いた直後も、前の画面のシートが引っ込む途中かもしれないので待たせる
+  const [covers, setCovers] = useState(true);
   useEffect(() => {
     if (shown) return setCovers(true);
     const timer = setTimeout(() => setCovers(false), SHEET_AWAY_MS);

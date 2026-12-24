@@ -13,6 +13,7 @@ import { openDialog } from "@/foundation/ui/kit/openDialog";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { TaskStateBadge } from "@/features/chat/ui";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
+import { useLostWaits } from "./lostWaits";
 import { saveTaskWaits } from "./waitActions";
 import { initialForm, isUnchanged, openedWaitsOf, repickBlock, toggled, waitCandidatesOf, waitEdgesOf, waitsBodyOf, waitsNowOf, withoutGone, type WaitCandidate, type WaitsForm } from "./waitsDialogModel";
 
@@ -133,7 +134,8 @@ function TaskWaitsDialog({ projectId, task, removed, onClose }: { projectId: num
   const ref = useRef<HTMLDialogElement>(null);
   const tasks = board.data?.tasks ?? [];
   const now = waitsNowOf(tasks, task.number, opened);
-  const { kept, lost } = openedWaitsOf(opened, now);
+  const gone = useLostWaits(opened.map((w) => w.id), now, board);
+  const { kept, lost } = openedWaitsOf(opened, gone);
   const form = board.data ? withoutGone(written, tasks, now) : written;
   const closed = isClosedState(tasks.find((t) => t.number === task.number)?.state ?? task.state);
   const edges = waitEdgesOf(tasks);

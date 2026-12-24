@@ -65,8 +65,10 @@ test("開いている間にほかで変わった待ち: 外された待ちは送
   // 0002 は残り、0003 は外され、0004 は外して付け直され、0005 が付いた
   const now = [wait(1, 2, { reason: "AI の理由" }), wait(8, 4), wait(9, 5, { reason: "AI の理由" })];
   const tasks = [makeTaskSummary(1, { waits: now }), ...[2, 3, 4, 5].map((n) => makeTaskSummary(n))];
-  const { kept, lost } = openedWaitsOf(opened, now);
+  const { kept, lost } = openedWaitsOf(opened, [2, 3]);
   assert.deepEqual([kept.map((w) => w.id), lost.map((w) => w.id)], [[1], [2, 3]]);
+  // もうないと確かめるまでは、付いているものとして外す差分に入れる
+  assert.deepEqual(waitsBodyOf(openedWaitsOf(opened, []).kept, initialForm([2]), false).remove, [2]);
   // 比べる元は開いたときのまま（触っていない理由は送らない）
   assert.deepEqual(waitsBodyOf(kept, { ...initialForm([2]), reasons: { 3: "外された待ちの理由" } }, false), { add: [], remove: [], reasons: [] });
   const candidates = waitCandidatesOf(tasks, 1, kept, "").shown;

@@ -7,9 +7,9 @@ import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { itemKeys } from "@/foundation/ui/kit/keys";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
-import { useOverflowCompact, useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
+import { useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
 import type { TabGroupBadge } from "@/features/panel/ui/kind";
-import { nameRoomSteps, tagsRoomNeeded, type TextRoom } from "./panelTabModel";
+import { nameRoomSteps, tagsRoomNeeded, tagsRoomSteps, type ShortClass, type TextRoom } from "./panelTabModel";
 
 /**
  * パネルのタブ 1 つ（右のパネル・下のパネルで共通）。タブのどこを押しても表示し（名前のボタンの押せる範囲を CSS でタブ全体に広げる）、× で閉じる。
@@ -17,12 +17,12 @@ import { nameRoomSteps, tagsRoomNeeded, type TextRoom } from "./panelTabModel";
  * editor がある間は名前の代わりに入力欄を出す（チャットのタブ）。
  * pinHue があればいちばん左にピンを出す（ピン留めしたチャット。サイドバーの「固定」と同じく、まっすぐのピンをそのプロジェクトの色で塗る）。extra は右のパネルで足す属性（ドラッグ・右クリックのメニュー）、className はドラッグで落とす位置の印など。
  * after は名前のすぐ後ろ（子チャットの動きの印）。twoLine なら、状態のバッジ・残す印・グループと作業場所のバッジを名前の下の行に置く（「表示」のメニューの「タブに出す項目」の「2 行で表示」）。
- * 作業場所のバッジ（tag）は、入る幅があるときだけ「本体 | main」「WT | ブランチ」、入らなければ「本体」・ブランチ名だけ（省く）にする（useOverflowCompact。
+ * 作業場所のバッジ（tag）は、入る幅があるときだけ「本体 | main」「WT | ブランチ」、入らなければ「本体」・ブランチ名だけ（省く）にする（
  * 2 行のタブはバッジの行、1 行のタブは名前ごと見るので、名前を省くことになるならブランチ名を隠す。名前のボタンは flex: 1 なので max-content の幅を測れず、
  * 省かれた幅で見る = neededWidth）。
  * 名前に添えたもの（番号 prefix・状態のバッジ marks・残す印 keptMarks・1 行のときのグループと作業場所のバッジ）は名前より先には縮めず、名前に NAME_KEEP_PX を残せないタブでだけ、
  * nameRoomSteps の順に外す（useOverflowLevel。名前のボタンで測る。ボタンの幅はタブの幅で決まり中身によらないので、外しても行ったり来たりしない）。
- * 2 行のタブの下の行に状態のバッジ・残す印があって入りきらないときは、グループと作業場所のバッジを先に外す（tagsRoomNeeded）
+ * 2 行のタブの下の行に状態のバッジ・残す印があって入りきらないときは、グループと作業場所のバッジを先に外す（tagsRoomSteps・tagsRoomNeeded）
  */
 export function PanelTab({
   active,
@@ -109,24 +109,16 @@ export function PanelTab({
       {keptMarks && <span className="panel-tab-marks kept">{keptMarks}</span>}
     </>
   );
-  // 作業場所のバッジのブランチ名が入るか（2 行ならバッジの行、1 行なら名前のボタンの中で見る）
-  const { ref: measureRef, compact: placeShort } = useOverflowCompact<HTMLElement>(`${prefix ?? ""}|${label}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}`, { measure: neededWidth });
-  // 名前が細りすぎるなら、添えたものを順に外して名前に回す（ブランチ名を省くと名前の幅が変わるので、そのときも測り直す）
+  // 中身が変わったら測り直すキー（editor = 名前を変え終わると名前のボタンが作り直されるので、新しいボタンを見張り直す）
+  const roomKey = `${prefix ?? ""}|${label}|${marksKey ?? ""}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}|${Boolean(editor)}`;
+  // 名前の行。添えたものが何もなければ測らない
   const decorated = Boolean(prefix || (!lines && (marks || keptMarks || groupBadge || tag)));
-  const roomKey = `${prefix ?? ""}|${label}|${marksKey ?? ""}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}|${placeShort}`;
-  const steps = nameRoomSteps(lines);
-  const { ref: roomRef, level: roomLevel } = useOverflowLevel<HTMLElement>(steps.length, roomKey, { measure: nameRoomNeeded });
-  // 2 行の下の行。状態のバッジ・残す印がなければ、グループと作業場所のバッジを外す理由がない（省いて出す）
-  const { ref: tagsRef, compact: tagsShort } = useOverflowCompact<HTMLElement>(roomKey, { measure: tagsNeeded });
-  const setTagsEl = (el: HTMLSpanElement | null) => {
-    tagsRef.current = marks || keptMarks ? el : null;
-    if (tag) measureRef.current = el;
-  };
-  // 名前のボタンは、名前の幅のほかに、1 行のときは作業場所のバッジも測る
-  const setLabelEl = (el: HTMLButtonElement | null) => {
-    roomRef.current = decorated ? el : null;
-    if (!lines && tag) measureRef.current = el;
-  };
+  const nameSteps = nameRoomSteps(lines, Boolean(tag));
+  const { ref: nameRef, level: nameLevel } = useOverflowLevel<HTMLElement>(nameSteps.length, roomKey, { measure: (el, level) => (nameSteps[level] === "place-short" ? neededWidth(el) : nameRoomNeeded(el)) });
+  // 2 行の下の行
+  const tagsSteps = lines ? tagsRoomSteps(Boolean(tag), Boolean(marks || keptMarks)) : [];
+  const { ref: tagsRef, level: tagsLevel } = useOverflowLevel<HTMLElement>(tagsSteps.length, roomKey, { measure: (el, level) => (tagsSteps[level] === "place-short" ? neededWidth(el) : tagsNeeded(el)) });
+  const shorts: readonly ShortClass[] = [...(decorated ? nameSteps.slice(0, nameLevel) : []), ...tagsSteps.slice(0, tagsLevel)];
   const renameKey = useCommandKeys(itemKeys.rename);
   return (
     <div
@@ -135,9 +127,7 @@ export function PanelTab({
         active && "active",
         dirty && "dirty",
         twoLine && "two-line",
-        placeShort && "place-short",
-        ...(decorated ? steps.slice(0, roomLevel) : []),
-        lines && tagsShort && "tags-short",
+        ...shorts,
         badge && `panel-tab-typed tab-kind-${badge.kind}`,
         className,
       )}
@@ -154,7 +144,9 @@ export function PanelTab({
         </span>
       ) : (
         <button
-          ref={setLabelEl}
+          ref={(el) => {
+            nameRef.current = decorated ? el : null;
+          }}
           className="panel-tab-label"
           onClick={onSelect}
           onDoubleClick={onRename}
@@ -181,7 +173,7 @@ export function PanelTab({
                 <span className="panel-tab-name">{label}</span>
                 {after}
               </span>
-              <span ref={setTagsEl} className="panel-tab-line panel-tab-tags">
+              <span ref={tagsRef} className="panel-tab-line panel-tab-tags">
                 {marksBox}
                 {groupBadge}
                 {tag}

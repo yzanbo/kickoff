@@ -150,6 +150,24 @@ test("待つ側のレビューを中断して移すとき: 通るだけの完了
   assert.equal(await ended(3), false);
 });
 
+test("完了・取消から始めた仕様レビューを中断して実装を始めたら、「✓」は消える（通った完了からでなく、仕様レビュー中から始めたと見る）", async () => {
+  const t = await setupEnded("完了から", "取消から", "相手");
+  const { wait, finish, move, ended, detail } = t;
+  const tools = watchTools(t, t.mcpTools);
+  await sendAndWait(t, { projectId: t.project.id, text: "頼む" });
+  const toAi = (number: number, state: TaskState) => tools.call("edit_task", { kind: "state", number, state }, tools.lastTools());
+  for (const number of [1, 2]) await wait(number, 3);
+  await finish(1);
+  await move(2, "cancelled");
+  for (const number of [1, 2]) await toAi(number, "spec_reviewing");
+  assert.equal((await finish(3)).length, 2);
+  assert.deepEqual([await ended(1), await ended(2)], [true, true]);
+  await toAi(1, "impl_step_writing");
+  await toAi(2, "implementing");
+  assert.deepEqual([(await detail(1)).task.state, (await detail(2)).task.state], ["impl_step_writing", "implementing"]);
+  assert.deepEqual([await ended(1), await ended(2)], [false, false]);
+});
+
 test("待つ側が取消なら知らせない。待たれていないタスクの完了では何も返さない", async () => {
   const { wait, move, finish } = await setupEnded("待つ側", "相手", "ほか");
   await wait(1, 2);

@@ -1,13 +1,20 @@
 // タブ 1 つの計算（純粋）: 名前や下の行が細いときに、添えたものを外す順と、外すかを決める幅
 
-/** 外したものの印（タブに付けるクラス。隠すのは PanelTabMarks.css） */
-type ShortClass = "marks-short" | "tags-short" | "kept-short" | "prefix-short";
+/** 省いた・外したものの印（タブに付けるクラス。place-short は作業場所のバッジのブランチ名など = PanelTab.css。ほかは丸ごと外す = PanelTabMarks.css） */
+export type ShortClass = "place-short" | "marks-short" | "tags-short" | "kept-short" | "prefix-short";
 
 /**
- * 名前が細りすぎるときに外す順。名前を押すものだけを数える: 1 行なら、状態のバッジ・グループと作業場所のバッジ・残す印・番号。
- * 2 行（lines）なら、名前の行で外せるのは番号だけ（ほかは下の行。下の行が細いときは tagsRoomNeeded で測る）
+ * 名前の行で外す順。名前を押すものだけを数える: 1 行なら、作業場所のバッジのブランチ名（place = 作業場所のバッジがある）・状態のバッジ・グループと作業場所のバッジ・残す印・番号。
+ * 2 行（lines）なら、名前の行で外せるのは番号だけ（ほかは下の行 = tagsRoomSteps）
  */
-export const nameRoomSteps = (lines: boolean): readonly ShortClass[] => (lines ? ["prefix-short"] : ["marks-short", "tags-short", "kept-short", "prefix-short"]);
+export const nameRoomSteps = (lines: boolean, place: boolean): readonly ShortClass[] =>
+  lines ? ["prefix-short"] : [...(place ? (["place-short"] as const) : []), "marks-short", "tags-short", "kept-short", "prefix-short"];
+
+/**
+ * 2 行のタブの下の行で外す順: 作業場所のバッジのブランチ名、グループと作業場所のバッジ（marks = 状態のバッジか残す印がある。なければ、外して空ける相手がいないので省いて出す）。
+ * ブランチ名とバッジを別々に測ると、外して見えないバッジを「入る」と測ってしまうので、1 つの順にする
+ */
+export const tagsRoomSteps = (place: boolean, marks: boolean): readonly ShortClass[] => [...(place ? (["place-short"] as const) : []), ...(marks ? (["tags-short"] as const) : [])];
 
 /** 下の行で、省いたグループ・作業場所のバッジに残したい幅（px。3 文字ほど。これより細いと何のバッジか読めない） */
 const TAG_KEEP_PX = 34;

@@ -7,6 +7,7 @@ import { TaskNumberChip, useActionButton, useKnownChat } from "@/features/chat/u
 import type { ToolRowProps } from "@/features/conversation/ui";
 import { useProjects } from "@/features/projects/ui";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
+import { useLostWaits } from "./lostWaits";
 import { removeTaskWaits } from "./waitActions";
 import { waitsCardStateOf } from "./waitsCardModel";
 
@@ -25,7 +26,9 @@ function AddedRow({ added, chatId }: { added: AddedWaits; chatId: number }) {
   const chat = useKnownChat(chatId);
   const { projectName } = useProjects();
   const action = useActionButton();
-  const state = waitsCardStateOf(added, waiter);
+  const now = waiter.data?.task.waits ?? [];
+  const lost = useLostWaits(added.waits.map((w) => w.id), now, waiter);
+  const state = waitsCardStateOf(added, now, lost);
   const project = chat && chat.project_id !== projectId ? projectName(projectId) : "";
   return (
     <p className="task-tool-note">

@@ -50,10 +50,12 @@ export interface WaitCandidate {
 /** 待つ側に、いま付いている待ち（一覧に待つ側がなければ、開いたときのまま） */
 export const waitsNowOf = (tasks: readonly TaskSummary[], waiter: number, opened: readonly TaskWait[]): readonly TaskWait[] => tasks.find((t) => t.number === waiter)?.waits ?? opened;
 
-/** 開いたときの待ちを、いまも付いているものと、ほかで外されたものに分ける（外して付け直した待ちは ID が違うので、外されたほう） */
-export function openedWaitsOf(opened: readonly TaskWait[], now: readonly TaskWait[]): { kept: TaskWait[]; lost: TaskWait[] } {
-  const isKept = (w: TaskWait) => now.some((n) => n.id === w.id);
-  return { kept: opened.filter(isKept), lost: opened.filter((w) => !isKept(w)) };
+/**
+ * 開いたときの待ちを、いまも付いているものと、ほかで外されたもの（gone = もうないと確かめた ID。useLostWaits）に分ける。外して付け直した待ちは ID が違うので、外されたほう。
+ * 確かめるまでは付いているものとして扱う（一覧の読み直しが遅れている間に、付いている待ちを外す差分から落とさないため。もうない待ちを外すのは、コアが断らない）
+ */
+export function openedWaitsOf(opened: readonly TaskWait[], gone: readonly number[]): { kept: TaskWait[]; lost: TaskWait[] } {
+  return { kept: opened.filter((w) => !gone.includes(w.id)), lost: opened.filter((w) => gone.includes(w.id)) };
 }
 
 /**

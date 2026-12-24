@@ -13,7 +13,8 @@ export interface WaitToolInput {
   wait_numbers?: number[];
 }
 
-const numbersOf = (list: readonly { number: number }[]): string => list.map((w) => formatTaskNumber(w.number)).join("・");
+/** 番号の並び（AI が同じ番号を 2 回渡しても 1 つにする） */
+const numbersOf = (list: readonly { number: number }[]): string => [...new Set(list.map((w) => formatTaskNumber(w.number)))].join("・");
 
 type Approve = (what: string) => Promise<void>;
 
@@ -22,7 +23,7 @@ export const runWaitTool = (d: TaskToolDeps, project: Project, row: TaskRow, lab
 
 /**
  * 足す。もう付いている相手は理由だけを直す。どちらになるかは承認を聞く前に決め、その分だけを頼む
- * （聞いている間に人が付けた相手の理由を書き換えない・人が外した待ちを付け直さない）
+ * （聞いている間に人が付けた相手・書き直した理由を書き換えない・人が外した待ちを付け直さない）
  */
 async function addWaits(d: TaskToolDeps, project: Project, row: TaskRow, label: string, input: WaitToolInput, approve: Approve): Promise<string> {
   const listed = need(input.waits, "waits", input.kind).map((w) => ({ number: w.number, reason: w.reason ?? null }));
@@ -38,7 +39,7 @@ async function addWaits(d: TaskToolDeps, project: Project, row: TaskRow, label: 
   // 読み直しから保存までに await を挟まない（間にほかの保存が入らない）
   const now = d.service.waits.list(row.id);
   const add = plan.added.filter((w) => !now.some((n) => n.number === w.number));
-  const fix = plan.reasons.filter((r) => now.some((n) => n.id === r.id));
+  const fix = plan.reasons.filter((r) => now.some((n) => n.id === r.id && n.reason === before.find((b) => b.id === r.id)?.reason));
   const { added, reasons } = await d.edits.waits.apply(project, row.number, { add, remove: [], reasons: fix }, "ai");
   const skipped = [...plan.added.filter((w) => !add.includes(w)), ...before.filter((w) => isIn(plan.reasons)(w) && !isIn(fix)(w))];
   // 前から付いていた相手は、チャットの［外す］で外れないよう、新しく付いた相手と分けて伝え、印にも入れない
@@ -57,7 +58,7 @@ async function removeWaits(d: TaskToolDeps, project: Project, row: TaskRow, labe
   if (unknown.length > 0) throw new Error(`${label}に ${unknown.map(formatTaskNumber).join("・")} の完了待ちは付いていません（どれも外していません。read_task で確かめてください）`);
   const body: TaskWaitsBody = { add: [], remove: waits.filter((w) => numbers.includes(w.number)).map((w) => w.id), reasons: [] };
   d.edits.waits.prepare(project, row.number, body);
-  const asked = numbers.map(formatTaskNumber).join("・");
+  const asked = numbersOf(numbers.map((number) => ({ number })));
   await approve(`完了待ちから ${asked} を外す`);
   const { removed } = await d.edits.waits.apply(project, row.number, body, "ai");
   // 承認を聞いている間に、人が外して付け直した待ちは残る（別の待ちなので外さない）。外したと伝えないよう、実際に外れた分だけを書く
