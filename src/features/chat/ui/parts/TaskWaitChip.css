@@ -10,6 +10,8 @@
     flex: none;
     align-items: center;
     gap: 3px;
+    /* 文を隠して砂時計だけになっても、状態のチップと同じ高さにする */
+    min-height: 1lh;
     border: none;
     font-family: inherit;
     font-size: var(--fs-11);

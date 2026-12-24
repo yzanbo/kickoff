@@ -5,6 +5,8 @@
     flex: none;
     align-items: center;
     gap: 3px;
+    /* 砂時計だけのときも 1 行分の高さにする（上をそろえて並べる所で、横の状態のバッジより上に寄るため） */
+    min-height: 1lh;
     font-size: var(--fs-11);
     font-weight: normal;
     line-height: 18px;

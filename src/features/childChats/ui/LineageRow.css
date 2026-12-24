@@ -129,6 +129,20 @@
     }
   }
 
+  /* 完了待ちの砂時計が付いた行は、その幅の分だけ早く詰める（そのままだと、右のボタンがはみ出す） */
+
+  @container lineage-row (max-width: 600px) {
+    .lineage-row-label:is(.waits-short > *) {
+      display: none;
+    }
+  }
+
+  @container lineage-row (max-width: 500px) {
+    .child-chat-hand-back:is(.waits-short *) .handoff-main-text {
+      display: none;
+    }
+  }
+
   @container lineage-row (max-width: 440px) {
     .lineage-row-label {
       display: none;
