@@ -20,6 +20,8 @@ interface Props {
   selectFrom?: number;
   /** 書いた名前を使えないときの理由（使えるなら null）。理由があれば欄の下に出し、決めるキー・✓ では決めない（フォーカスを外すと取り消し） */
   validate?: (name: string) => string | null;
+  /** 空にして決められるか（onSubmit に空を渡す。名前を外すと、ほかの呼び名に戻るもの）。既定は、空ならやめたのと同じ */
+  allowEmpty?: boolean;
   /** 横に決定・取り消しのボタンを出すか（既定は出す。狭い木の行は出さず、決めるキー（Enter）・ピントを外すで決め、やめるキー（Esc）でやめる。Finder と同じ） */
   buttons?: boolean;
   onSubmit: (name: string) => void;
@@ -31,9 +33,9 @@ interface Props {
  * 横の ✓ / ✕ でも決定・取り消しできる（押しても入力欄からフォーカスが外れないようにして、二重に動かない）。
  * validate があれば書くたびに確かめ、使えない名前なら理由を欄の下に出して決めさせない（同じ名前のビューなど）
  */
-export function InlineName({ initial = "", placeholder, className, maxLength = 60, prefix, suffix, selectFrom = 0, validate, buttons = true, onSubmit, onCancel }: Props) {
+export function InlineName({ initial = "", placeholder, className, maxLength = 60, prefix, suffix, selectFrom = 0, validate, allowEmpty = false, buttons = true, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState(initial);
-  // 元の名前のまま・空は決めても何も変えない（取り消しと同じ）ので確かめない
+  // 元の名前のまま・空は、新しい名前ではないので確かめない
   const trimmed = value.trim();
   const error = validate && trimmed && trimmed !== initial ? validate(trimmed) : null;
   const ref = useRef<HTMLInputElement>(null);
@@ -67,7 +69,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
     if (submit && error) return;
     done.current = true;
     const name = value.trim();
-    if (submit && name && name !== initial && !error) onSubmit(name);
+    if (submit && (name || allowEmpty) && name !== initial && !error) onSubmit(name);
     else onCancel();
   };
 

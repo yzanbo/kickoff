@@ -161,7 +161,7 @@ export function openDraftSplit(draft: DraftRef, dir: SplitDir) {
   if (pane) splitPane(draft.panel, pane.id, dir, "after", draft.key);
 }
 
-/** 下書きに名前を付ける（空なら外して「New Chat」に戻す） */
+/** 下書きに名前を付ける（空なら外して、付ける前の表示名（書き始めの行か New Chat）に戻す） */
 export function setDraftTitle(draft: DraftRef, title: string) {
   if (forwardPanelOp({ op: "setDraftTitle", draft: refOf(draft), title })) return;
   patchNewChatDraft(draft.key, { title: title.trim() || undefined });

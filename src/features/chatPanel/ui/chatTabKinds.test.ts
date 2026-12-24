@@ -4,8 +4,9 @@ import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { answerChoices } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { loadKnownChats } from "@/features/chat/ui/testing";
-import { chatTab, childTab } from "@/features/panel/ui";
-import { chatTabKind, childTabKind } from "./chatTabKinds";
+import { createNewChatDraft, discardNewChatDraft } from "@/features/composer/ui";
+import { chatTab, childTab, newChatTab } from "@/features/panel/ui";
+import { chatTabKind, childTabKind, newChatTabKind } from "./chatTabKinds";
 
 installMemoryStorage();
 
@@ -27,4 +28,15 @@ test("まだ届いていないチャット・子チャットは、タブに覚�
   assert.equal(chatTabKind.rename?.initial(chat), "開いたときの名前");
   assert.equal(childTabKind.rename?.initial(child), "開いたときの子の名前");
   assert.equal(chatTabKind.rename?.initial(chatTab({ id: 3, project_id: 1 })), "");
+});
+
+test("新しいチャットのタブの名前: 空にして決められ、決めると付けた名前を外して書き始めの行に戻す。チャット・子チャットの名前は空にできない", () => {
+  const tab = newChatTab("new-1");
+  createNewChatDraft(tab.key, { projectId: 1 }, undefined, { text: "ログイン画面を作って", title: "ログイン" });
+  assert.deepEqual([newChatTabKind.label(tab), newChatTabKind.rename?.initial(tab)], ["ログイン", "ログイン"]);
+  assert.equal(newChatTabKind.rename?.allowEmpty, true);
+  newChatTabKind.rename?.submit(tab, "", "kanban:1");
+  assert.equal(newChatTabKind.label(tab), "ログイン画面を作って");
+  assert.deepEqual([chatTabKind.rename?.allowEmpty, childTabKind.rename?.allowEmpty], [undefined, undefined]);
+  discardNewChatDraft(tab.key);
 });

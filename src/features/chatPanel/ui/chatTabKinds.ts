@@ -77,8 +77,8 @@ export const newChatTabKind = defineTabKind<TabOf<"new">>({
   },
   // 閉じたときに書きかけを捨てるので、開き直しても空になる（新しいチャットは ⌘N で作る）
   restore: () => null,
-  // 送ったらその名前のチャットになる
-  rename: { initial: (t) => newChatDraft(t.key)?.title ?? "", max: CHAT_TITLE_MAX, submit: (t, name, panel) => setDraftTitle({ panel, key: t.key }, name) },
+  // 送ったらその名前のチャットになる。空にして決めると、付けた名前を外す
+  rename: { initial: (t) => newChatDraft(t.key)?.title ?? "", max: CHAT_TITLE_MAX, allowEmpty: true, submit: (t, name, panel) => setDraftTitle({ panel, key: t.key }, name) },
   Menu: NewChatTabMenu,
   Face: NewChatTabFace,
   // ほかのウィンドウへ移す（書きかけの文・添付は下書きの店にあるので、キーだけ渡す。チャットを出す欄が受ける）

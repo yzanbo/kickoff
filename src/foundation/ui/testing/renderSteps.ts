@@ -1,11 +1,11 @@
 // DOM のない所で部品を描き、中の要素を押した・書いたあとの HTML を見る（押すと自分の state で描き替わる部品。名前の欄に替わるかなど）
 import assert from "node:assert/strict";
-import { Children, createElement, isValidElement, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { Children, createElement, isValidElement, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { keyInput } from "./keyInput";
 
-/** 押す・書く要素 */
-type Target = "button" | "input";
+/** 押す・書く要素と、中を描かずに props だけを見る部品 */
+type Target = "button" | "input" | ComponentType<any>;
 
 /** 木の中の、はじめの type の要素の props（中の部品は描かないので、木に直に書いた要素だけ） */
 function propsOf<T extends Target>(node: ReactNode, type: T): ComponentProps<T> | null {
@@ -30,7 +30,7 @@ export function renderSteps(render: () => ReactNode, steps: readonly Step[], wra
     const tree = render();
     left.shift()?.((type) => {
       const props = propsOf(tree, type);
-      assert.ok(props, `<${type}> がありません`);
+      assert.ok(props, `<${typeof type === "string" ? type : type.name}> がありません`);
       return props;
     });
     return tree;

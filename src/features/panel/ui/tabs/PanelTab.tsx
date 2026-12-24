@@ -86,8 +86,8 @@ export function PanelTab({
   pinHue?: number | null;
   /** 名前のダブルクリックで名前を変え始める */
   onRename?: () => void;
-  /** 名前を変えている途中なら、入力欄の初めの値・上限・決定・取り消し */
-  editor?: { initial: string; maxLength: number; onSubmit: (name: string) => void; onCancel: () => void };
+  /** 名前を変えている途中なら、入力欄の初めの値・上限・空にできるか・決定・取り消し */
+  editor?: { initial: string; maxLength: number; allowEmpty?: boolean; onSubmit: (name: string) => void; onCancel: () => void };
 }) {
   const pin = pinHue !== null && <Pin size={12} className="panel-tab-pin" style={{ "--hue": `${pinHue}` } as CSSProperties} aria-label="ピン留め" />;
   const groupBadge = group && (
@@ -136,7 +136,7 @@ export function PanelTab({
           {pin}
           {lead ?? <Icon size={12} className={iconClass} aria-hidden />}
           {prefixText}
-          <InlineName initial={editor.initial} maxLength={editor.maxLength} className="panel-tab-input" onSubmit={editor.onSubmit} onCancel={editor.onCancel} />
+          <InlineName initial={editor.initial} maxLength={editor.maxLength} allowEmpty={editor.allowEmpty} className="panel-tab-input" onSubmit={editor.onSubmit} onCancel={editor.onCancel} />
         </span>
       ) : (
         <button

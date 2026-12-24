@@ -90,13 +90,14 @@ export function DraftMenuItems({
   );
 }
 
-/** 下書きの名前をその場で変える入力欄（サイドバーの行・ボードのカード。チャットの ChatTitleInput と同じ形。決めたら onDone） */
+/** 下書きの名前をその場で変える入力欄（サイドバーの行・ボードのカード。チャットの ChatTitleInput と同じ形。空にして決めると、付けた名前を外す。決めたら onDone） */
 export function DraftTitleInput({ draft, onDone }: { draft: PlacedDraft; onDone: () => void }) {
   return (
     <InlineName
       initial={draft.title ?? ""}
       placeholder={NEW_CHAT_TITLE}
       maxLength={CHAT_TITLE_MAX}
+      allowEmpty
       onSubmit={(title) => {
         onDone();
         setDraftTitle(draft, title);
