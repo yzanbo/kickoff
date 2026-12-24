@@ -90,7 +90,7 @@
 | LST-061 | 右の欄のタブ（子チャット・サブエージェント・ノート）を別ウィンドウで開いて右の欄に戻し、ファイル・変更の別ウィンドウをツールパネルに戻す | app | M |
 | LST-062 | 別ウィンドウから元のチャットへ足す | 土台:ui | M |
 | LST-063 | タブを外へドラッグして別ウィンドウで開く | panel | T:tabDragOut |
-| LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く。チャットのパネルから、そのチャットで開いたウィンドウがもうあれば、そこのタブで開く。閉じたウィンドウの書きかけは、チャットのパネルに戻る | panel | T:tabTransfer,tabWindow,windowChats,draftWindows,popout |
+| LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く。チャットのパネルから、そのチャットで開いたウィンドウがもうあれば、そこのタブで開く。「戻す」と全部のタブが、閉じると書きかけだけが、チャットのパネルに戻る | panel | T:tabTransfer,tabWindow,windowChats,draftWindows,popout,popoutKinds |
 | LST-065 | ブラウザ・ターミナルのタブを別ウィンドウで開く（開いた別ウィンドウの中から、またタブを外へ出せる） | panel | T:popOutTab,M |
 | LST-066 | 左のサイドバーを別ウィンドウで開く | 土台:ui | T:popoutNavigation,currentProjectModel |
 | LST-067 | ⌘K でプロジェクト・チャット・ノートへ移る | palette | E:palette-open |
