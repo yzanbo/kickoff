@@ -2,7 +2,8 @@
 // ⌘K を開いたときのキャレットの位置に入れる（⌘K の定型文）
 import type { Attachment } from "@shared/chat/types";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { onWindowMessage, postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
+import { windowBus, type WindowBus } from "@/foundation/ui/navigation/windowBus";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { chatTargetName, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
 import { appendDraft, chatComposerDraft } from "./composerDraft";
@@ -50,7 +51,11 @@ export function caretInserter(chatId: number): (text: string) => void {
   };
 }
 
-/** 別ウィンドウから頼まれた足し込みを受け始める（起動したときに 1 回） */
-export function startComposerDrafts() {
-  onWindowMessage("appendToDraft", ({ chatId, text, attachments }) => appendToDraft(chatId, text, attachments));
+/**
+ * 別ウィンドウから頼まれた足し込みを受け始める（起動したときに 1 回）。受けるのはメインのウィンドウだけ:
+ * 頼みはどのウィンドウにも届くので、別ウィンドウも受けると、そのチャットの画面を持たない別ウィンドウがまたメインに頼み、別ウィンドウどうしで頼み合って止まらなくなる
+ */
+export function startComposerDrafts(bus: WindowBus = windowBus): void {
+  if (isPopoutWindow()) return;
+  bus.on("appendToDraft", ({ chatId, text, attachments }) => appendToDraft(chatId, text, attachments));
 }

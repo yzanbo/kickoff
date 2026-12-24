@@ -20,7 +20,8 @@ import { workdirOf } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
 import { carryLabel, carryRecord } from "./carry";
 import { madeWorktree, type MadeWorktree, type MadeWorktreeDeps } from "./madeWorktree";
-import type { WorkplaceMoveInput, WorkplaceMoveSteps } from "./move";
+import type { WorkplaceMoveSteps } from "./move";
+import type { WorkplaceMoveInput } from "./moveChats";
 import type { RunningTerminal } from "./target";
 
 export interface WorkplaceUserMoveDeps extends MadeWorktreeDeps {

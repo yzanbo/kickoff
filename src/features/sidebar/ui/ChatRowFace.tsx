@@ -16,11 +16,11 @@ export function ChatRowFace({ mark, editor, lead, title, after, pinned = false, 
   /** 名前の前（プロジェクトの印・子チャットの深さのバッジ） */
   lead?: ReactNode;
   title?: ReactNode;
-  /** 名前の後ろ（添付の印） */
+  /** 名前の後ろ（添付の印・1 行で出すときの完了待ちの印） */
   after?: ReactNode;
   pinned?: boolean;
   time?: ReactNode;
-  /** 2 行目（グループと作業場所のチップ。1 行で出すときは CSS で隠す） */
+  /** 2 行目（完了待ちの文と、グループ・作業場所のチップ。1 行で出すときは CSS で隠す） */
   meta?: ReactNode;
 }) {
   return (
@@ -48,7 +48,7 @@ export function ChatRowFace({ mark, editor, lead, title, after, pinned = false, 
   );
 }
 
-/** 行の時刻（最後に動いた時刻。作業中は経過時間「作業中 3分」で、乗せるといまの作業） */
+/** 行の時刻（最後に動いた時刻。作業中は経過時間「7h4m」で、乗せるといまの作業） */
 export function ChatRowTime({ chat, state }: { chat: Chat; state: AgentState }) {
   if (state === "running") return <RunningTime chat={chat} />;
   return (

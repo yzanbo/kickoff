@@ -196,68 +196,6 @@ export async function withSavedStorage(page, fn) {
   }
 }
 
-/** キーの名前から CDP の code と仮想キーの番号（押すキーを足すときはここに） */
-const KEYS = {
-  ",": ["Comma", 188],
-  Enter: ["Enter", 13],
-  Escape: ["Escape", 27],
-  ArrowDown: ["ArrowDown", 40],
-  ArrowUp: ["ArrowUp", 38],
-  Tab: ["Tab", 9],
-  Backspace: ["Backspace", 8],
-};
-
-/** 修飾キー（{ meta, shift, alt, ctrl }）を CDP の番号に */
-const modifierBits = ({ meta = false, shift = false, alt = false, ctrl = false }) => (alt ? 1 : 0) | (ctrl ? 2 : 0) | (meta ? 4 : 0) | (shift ? 8 : 0);
-
-/**
- * 画面の要素（element は、要素を返す式）の真ん中を、マウスの左ボタンで押す（CDP の Input.dispatchMouseEvent。ウィンドウを前に出さない）。
- * times は続けて押す回数（2 ならダブルクリック）。修飾キーは press と同じ。el.click() と違い、押した知らせ（pointerdown）が出て、ピントも利用者が押したときと同じに動く。
- * 押したあとは、マウスをウィンドウの外へ戻す（出てきたものに乗った扱いにしないように）
- */
-export async function click(page, element, { times = 1, ...mods } = {}) {
-  // 開いた直後の欄は、あとから届いた中身に押されて場所が変わる。測ってから押すまでに動くと空振りするので、続く 3 フレームで動かなくなるまで待つ
-  // （動き続けるものは 1 秒であきらめ、そのときの場所を押す）
-  const at = await page.evaluate(`(async () => {
-    const place = () => {
-      const el = ${element};
-      el.scrollIntoView({ block: "nearest", inline: "nearest" });
-      const { x, y, width, height } = el.getBoundingClientRect();
-      const at = { x: x + width / 2, y: y + height / 2 };
-      return { at, open: el.contains(document.elementFromPoint(at.x, at.y)) };
-    };
-    const t0 = performance.now();
-    let now = place();
-    for (let still = 0; still < 3 && performance.now() - t0 < 1000; ) {
-      await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 50); });
-      const next = place();
-      still = next.at.x === now.at.x && next.at.y === now.at.y ? still + 1 : 0;
-      now = next;
-    }
-    return now.open ? now.at : null;
-  })()`);
-  if (!at) throw new Error(`押す所が、ほかの物に隠れています: ${element}`);
-  const mouse = (type, event) => page.send("Input.dispatchMouseEvent", { type, ...at, modifiers: modifierBits(mods), ...event });
-  await mouse("mouseMoved", { button: "none" });
-  for (let clickCount = 1; clickCount <= times; clickCount += 1) {
-    await mouse("mousePressed", { button: "left", clickCount });
-    await mouse("mouseReleased", { button: "left", clickCount });
-  }
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
-}
-
-/**
- * 画面にキーを押す（CDP の Input.dispatchKeyEvent。ウィンドウを前に出さない）。key は 1 文字か KEYS の名前。
- * 修飾キーは { meta, shift, alt, ctrl }。修飾キーなしの 1 文字は文字として入る
- */
-export async function press(page, key, mods = {}) {
-  const modifiers = modifierBits(mods);
-  const [code, keyCode] = KEYS[key] ?? (/^[a-z]$/i.test(key) ? [`Key${key.toUpperCase()}`, key.toUpperCase().charCodeAt(0)] : /^[0-9]$/.test(key) ? [`Digit${key}`, key.charCodeAt(0)] : ["", 0]);
-  const text = key.length === 1 && !mods.meta && !mods.ctrl ? key : undefined;
-  await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code, modifiers, windowsVirtualKeyCode: keyCode, text });
-  await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers, windowsVirtualKeyCode: keyCode });
-}
-
 /** Performance.getMetrics の値を名前で引けるようにする（ScriptDuration・LayoutDuration・RecalcStyleDuration は秒） */
 export async function metrics(page) {
   const { metrics: list } = await page.send("Performance.getMetrics");

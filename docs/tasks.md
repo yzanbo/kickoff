@@ -4,7 +4,7 @@
 
 ## コア
 
-- 状態は `edit_task` の `state` でどこへでも聞かずに移す（取消も。完了だけは人が完了確認から。終えたら `nextStateOf` の先へ）。実装・修正へ入ると同プロのチャットの作業場所を記録（`aiImplWorkplaceOf`。直なら確かめられる記録は残す）。
+- 状態は `edit_task` の `state` でどこへでも聞かずに移す（取消も。完了だけは人が完了確認から。終えたら `nextStateOf` の先へ。完了待ちのタスクの実装だけは、始める前に 1 回聞く = `docs/task-waits.md`）。実装・修正へ入ると同プロのチャットの作業場所を記録（`aiImplWorkplaceOf`。直なら確かめられる記録は残す）。
 - ロック中の外の AI（`underWorker` でない）の移し・作業の書き込み（`isWorkWrite`）は `aiLockRefusal` で断り、外れていれば `claimWorker` で入れ替える。
 - 片付け（知らせの印・手順・途中の断り・再開の取り消し）は `src/features/tasks/core/closing/AGENTS.md`。
 - AI への文（使い方・状態ごとの案内・移したあとの案内・ツールの説明・頼み方の既定の文）と ⚙ の頼み方の説明は、状態の名前と id・移す先を表（`TASK_STATE_LABELS`・`nextStateOf`・`taskStateRef`・ボタンの `askMoveTo`・`promptKindUsageText`）から作る。手で書く文は `stateTextMismatches` で照らす（`aiTextTables`・`prompts` のテスト）。
@@ -38,10 +38,12 @@
 | 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove`・`releaseWorkers` | 頼むボタンの先・青へ移した・作業を書き込んだ・設計中を指定し直した AI のチャット（そのチャットと子孫では替えない）。青でない状態へ移る・いまの依頼を消すと空。1 つのチャットが作業を頼まれるのは 1 つのタスクだけで、ほかのタスクの作業を頼まれる・そのチャットか親をほかのタスクにつなぐ・つながりを外す・ほかのプロジェクトへ移すと、前のタスクから外す（止まった作業は取り消さない） |
 | 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
 | 止まり方 | `TaskStall`・`taskStallOf` | AI の番で作業していないあいだの、待つ理由（送信待ち・続けるかの確かめ・通信・使用枠）。ロック中はない |
+| 完了待ち / 相手 / 「✓ 待ちが終わりました」 | `TaskWait`・表 `task_waits`・`openWaitsOf` / `TaskWait.number` / `waits_ended_at`・`showsWaitsEnded` | ほかのタスクの完了を待つ印。状態とは別で、付けても状態は変わらない / 待たれているタスク / 最後の相手が完了した知らせ（`docs/task-waits.md`） |
 | ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・ほかの AI の作業の書き込みを断る |
-| 「次にやること」の枠 | `NextAction`・`nextActionOf` | 題名の下に、誰の番か・すること・進み・ボタン（塗りつぶしは 1 つまで） |
+| 「次にやること」の枠 | `NextAction`・`nextActionOf` | 題名の下に、見出し（何の作業か・すること）・バッジ・文・進み・ボタン（塗りつぶしは 1 つまで） |
+| 操作待ち / 回答待ち（枠のバッジ） | `OPERATION_BADGE` / `STATE_LOOKS.needs_input` | 作業が一区切りつき、人が次へ進める操作を待つ / 作業の途中で、AI が人の答えを待つ（ボードの列と同じ言葉） |
 | 片付けの知らせ | `TaskClosing`・`cleanup_notice_at`・`ClosingNotice` | 完了確認の枠の中と、AI が取消にしたときに出す。［完了にする］か［片付ける］・［〇〇にしない］・×（完了確認にはない） |
-| 片付け / 計画 / 選んだもの | `TaskClosings` / `ClosingPlan` / `ClosingPick` | チャットのアーカイブとワークツリー・ブランチを消すこと / 何が残っているか / 消すもの |
+| 片付け / 計画 / 選んだもの | `TaskClosings` / `ClosingPlan` / `ClosingPick` | チャットのアーカイブか削除と、ワークツリー・ブランチを消すこと / 何が残っているか / 消すもの |
 | 止まった作業 / その取り消し | `stoppedWork`・`forgetStoppedWork` / `chatsToCancel`・表 `task_work_chains` | 通信・使用枠の待ち・確かめのカード・起動時の確かめで止まった作業 / 青で作業を頼まれたチャットが替わる・人か外の AI が青から移すと、前のチャットと子孫の分を消す（頼まれる前に始まり印のない一続きの作業は残す） |
 | ステップ / リスト（実装 N・修正 N）/ いまのリスト | `TaskStep` / `TaskStepList`・表 `task_step_lists` / `currentStepList`・`used_at` | 実装と修正のステップ（AI の ToDo とは別）/ 作った順に並べる。ステップ作成・実装中・修正中へ入ると作る・使う / 最後に使い始めたリスト |
 | 完了条件 / 確定 | `is_goal` / `confirmed_at` | リストに 1 つの行の印 / 実装中・修正中へ入ったときにする |

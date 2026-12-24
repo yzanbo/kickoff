@@ -8,6 +8,7 @@ import { databaseView } from "@/features/database/ui/client/projectViews";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { dbUnlockHost } from "@/features/database/ui/connection/appHosts";
 import { chatDbCleanupHost } from "@/features/database/ui/state/chatSurfaceCleanup";
+import { lostTransactionsHost } from "@/features/database/ui/state/lostTransactionsHost";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { dockerDbHost, dockerDbTarget } from "@/features/database/ui/client/dockerDbTarget";
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
@@ -33,6 +34,7 @@ export const contributes = [
   }),
   appHosts.item(dbUnlockHost),
   appHosts.item(chatDbCleanupHost),
+  appHosts.item(lostTransactionsHost),
   appHosts.item(dockerDbHost),
   // Docker の画面の「DB で開く」
   openTargets.item(dockerDbTarget),

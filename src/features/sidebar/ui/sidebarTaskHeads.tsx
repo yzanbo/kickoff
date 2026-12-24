@@ -1,7 +1,7 @@
 import { ClipboardList } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { TaskStateBadge } from "@/features/chat/ui";
+import { TaskStateBadge, TaskWaitMark } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { OpenTaskItem, taskDropTargetOf, useTaskTargets, type ChatBucket } from "@/features/chatList/ui";
 import { FOLD_SECTION } from "./foldLooks";
@@ -34,7 +34,7 @@ function TaskDropFrame({ bucket, children }: { bucket: Bucket; children: ReactNo
 }
 
 /**
- * サイドバーの「タスク別」の見出し（タスク = 番号・名前・状態のバッジ / タスクなし。新しいチャットは置かない）の見た目の表
+ * サイドバーの「タスク別」の見出し（タスク = 番号・名前・状態のバッジ・完了待ちの印 / タスクなし。新しいチャットは置かない）の見た目の表
  * （空の「タスクなし」をドラッグの間だけ出すのは行の表の view）
  */
 export function taskHeads({ projectId, count, closedCounts, headMenu }: TaskHeadsInput): Pick<HeadTable, "task" | "untasked"> {
@@ -51,6 +51,7 @@ export function taskHeads({ projectId, count, closedCounts, headMenu }: TaskHead
           <ClipboardList size={13} aria-hidden />
           <span className="status-group-label">{bucket.label}</span>
           {task.state && <TaskStateBadge state={task.state} />}
+          <TaskWaitMark task={task} look="icon" />
         </>
       );
       // 右クリックのいちばん上は、ツールパネルのタスクでその 1 件を開く

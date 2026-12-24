@@ -68,7 +68,7 @@ function droppedRefs(e: DragEvent): DroppedRefs | null {
 export function useRefDrop(projectId: number, number: number, refs: readonly TaskRef[]) {
   const [over, setOver] = useState<{ blocked: string | null } | null>(null);
   // 中の物が stopPropagation した・重ねたままやめたときも、ドラッグが終われば印を消す
-  useDragEnd(() => setOver(null), over !== null);
+  useDragEnd(() => setOver(null));
   const { projectsById } = useProjects();
   const own = { projectId, number };
 

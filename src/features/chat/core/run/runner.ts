@@ -5,9 +5,11 @@ import { restartResumes } from "./restartResumes";
 import { workChains } from "./workChains";
 import { waitingWork } from "./waitingWork";
 import { rechecks } from "./rechecks";
-import type { HoldTarget, WorkplaceHold } from "./workplaceHolds";
-import { withIdleChat, withIdleChats, type IdleChat, type IdleChatOptions } from "./idle";
+import type { HoldTarget } from "./workplaceHolds";
+import type { WorkplaceHold } from "@/features/chat/core/holdMark";
+import { withIdleChat, withIdleChats, type IdleChat, type IdleChatOptions, type IdleChatsOptions } from "./idle";
 import { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
+import { stopsMidWork } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import { TurnEndTasks, type TurnEndKind, type TurnEndTask } from "@/features/chat/core/turnEnd";
 import { recordEvent } from "./record";
@@ -108,7 +110,7 @@ export interface ChatRunPort {
   /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts。作業場所の移動が使う） */
   withIdleChat<T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions): Promise<T>;
   /** いくつかのチャットを、まとめて作業中に数えている間に行う（子孫ごとほかのプロジェクトへ移すとき。1 件でも作業中なら、何もせずに 409） */
-  withIdleChats<T>(chatIds: readonly number[], why: PrepareReason, action: string, fn: () => Promise<T>, opts?: Pick<IdleChatOptions, "check">): Promise<T>;
+  withIdleChats<T>(chatIds: readonly number[], why: PrepareReason, action: string, fn: () => Promise<T>, opts?: IdleChatsOptions): Promise<T>;
   /** 作業の終わりに行う予約（turnEnd.ts） */
   reserveAtTurnEnd(chatId: number, task: TurnEndTask): boolean;
   cancelTurnEnd(chatId: number, kind: TurnEndKind): TurnEndTask | null;
@@ -168,7 +170,7 @@ export function createChatRunner(deps: RunnerDeps) {
   shell.recovery = new ChatRecovery({ store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text, chain) => window.message(chatId, { text, resume_workflows: "stopped" }, chain ? { chain } : {}), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
   // 前回、AI が指示を受け取る途中でアプリが終了した場合、自動再送せず確認を待つ。
   deps.providerHandoff?.onBoot();
-  // 再起動しても送信待ちの列は残す（読み戻した列は止めておく）。作業の途中で止まった・自動で送るまま残ったチャットは、利用者に聞く
+  // 再起動しても送信待ちの列は残す。作業の途中で止まった・自動で送るまま残ったチャットは、利用者に聞くまで続けない・送らない
   restart.askOnBoot(deps.interrupted ?? []);
 
   const runner = {
@@ -186,7 +188,7 @@ export function createChatRunner(deps: RunnerDeps) {
     enterWorkplace: <T>(folder: string | null | undefined, fn: () => Promise<T>) => shell.holds.whileEntering(folder, fn),
     /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts） */
     withIdleChat: <T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions) => withIdleChat(shell, chatId, why, action, fn, opts),
-    withIdleChats: <T>(chatIds: readonly number[], why: PrepareReason, action: string, fn: () => Promise<T>, opts?: Pick<IdleChatOptions, "check">) => withIdleChats(shell, chatIds, why, action, fn, opts),
+    withIdleChats: <T>(chatIds: readonly number[], why: PrepareReason, action: string, fn: () => Promise<T>, opts?: IdleChatsOptions) => withIdleChats(shell, chatIds, why, action, fn, opts),
     /** 作業中の様子（チャットの詳細の live。SSE の chat_live と同じ形） */
     live: (chatId: number): ChatLive => shell.runs.live(chatId),
     /** 移り変わる状態（読むだけ。筋書きのテストが送る準備・足している途中かを見る） */
@@ -274,14 +276,14 @@ export function createChatRunner(deps: RunnerDeps) {
     stats: (): { running: number } => ({ running: shell.runs.running().length }),
 
     /**
-     * アプリ終了時: 実行中のエージェントをすべて止める。止める前に、作業中（送る準備・親の会話を写している途中も）と、
+     * アプリ終了時: 実行中のエージェントをすべて止める。止める前に、作業の途中のもの（送る準備・親の会話を写している途中も。作業場所を移しているだけのものは除く）と、
      * 通信の切断でつながるのを待っていた・作業場所の片付けが終わったら再開するチャットに起動したときの再開の確かめの印を付ける（止めると中断で終わり、作業中のまま残らないため。
      * 使用枠の上限を待っていたものは付けない = 戻る時刻が分かれば、そのとき聞く）
      */
     shutdown() {
       shell.shuttingDown = true;
       turnEnds.stop();
-      const stopped = shell.runs.all().filter((r) => r.busy).map((r) => r.chatId);
+      const stopped = shell.runs.all().filter((r) => stopsMidWork(r.run)).map((r) => r.chatId);
       deps.store.chats.setResumePending([...new Set([...stopped, ...shell.recovery.waitingToResume()])], true);
       shell.recovery.shutdown();
       lateTools.stopAll();

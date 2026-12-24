@@ -11,11 +11,12 @@
 | RUN-004 | / でコマンド・@ でファイルの候補 | composer | M |
 | RUN-005 | もう一度送る（同じ文と添付） | conversation | M |
 | RUN-006 | 新しいチャットで作成先を選んで始める | chatPanel | M |
+| RUN-073 | 送ってからチャットができるまでに、タブを別ウィンドウへ移しても、そのウィンドウを閉じても、書きかけのあるウィンドウのタブができたチャットに替わる。ほかの画面・タブへ移っていたら、できたチャットへ引き戻さない | chatPanel | T:draftSent,draftWindows,routes.chats,M |
 | RUN-007 | 選んだ文を新しいチャットで聞く | conversation | M |
 | RUN-008 | モデル・推論の深さを選び、実際の値を出す | ai | M |
 | RUN-009 | 権限モード・ファストモード（`providerCan`＋対応モデルのみ）を選び、外部更新へ開いたタブも追従する | ai | T:chatOptionsRules,models,M |
 | RUN-067 | ultracode と規模を Claude Code へ渡し、効いていなければ作業の始めに知らせる | ai | T:ultracode |
-| RUN-073 | 「推論の深さ」のメニューの下で ultracode と規模を選び、使えなければ押せない形で理由を出す（オンのままならオフにはできる）。作業中の行・動かし方のバッジには、効かせるときだけ出す | ai | T:ultracodeModel,runSpec,executionSettings,M |
+| RUN-074 | 「推論の深さ」のメニューの下で ultracode と規模を選び、使えなければ押せない形で理由を出す（オンのままならオフにはできる）。作業中の行・動かし方のバッジには、効かせるときだけ出す | ai | T:ultracodeModel,runSpec,executionSettings,M |
 | RUN-066 | 計画の承認がない AI（Gemini）は計画モードの終わりに計画の文書と「この計画で進める」 | conversation | T:planReady |
 | RUN-010 | チャットごとに AI を選ぶ | ai | T:providerChoice |
 | RUN-011 | 途中で AI（Gemini も）を替えて会話を続ける（全会話を記録で渡す。確認は省ける） | providerSwitch | T:core/providerSwitch,ProviderSwitchChip |
@@ -52,7 +53,7 @@
 | RUN-031 | 一時停止の印を挟む | chat | T:shared/chat/outbox,E:queue-list |
 | RUN-033 | 会話の圧縮・コンテキストの消去を挟む | chat | T:shared/chat/outbox |
 | RUN-034 | 新しいチャット・子チャットで聞く / 移す | queue | M |
-| RUN-035 | 再起動しても送信待ちを残す | chat | T:db/outbox |
+| RUN-035 | 再起動しても送信待ちを残し、続けるかを聞いてから送る。預かったまま残った指示（作業場所を移している間に送った・落ちた）も、送信待ちの頭に並べて聞く（送信待ちを止めていても聞き、止めていた分は線の下で待つ） | chat | T:db/outbox,runner.resume |
 | RUN-072 | ノートの準備（会議の録音の話者の分析など）を待つ間に送った指示を、済むまで送信待ちに留めて順に送る。すぐ送るは待たない | chat | T:noteWait,rechecks,queuedHint,M |
 | RUN-036 | 起動時に前回の終了で止まったチャットの再開を確かめる | queue | M |
 

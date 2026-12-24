@@ -134,7 +134,7 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
     worktreeRemoval: ["worktrees", () => apis.worktrees.removal],
     prWatch: ["github", () => apis.github.prWatch],
     notes: ["notes", () => apis.notes],
-    workplaceMover: ["workplaceMove", () => apis.workplaceMove.move],
+    workplaceMover: ["workplaceMove", () => apis.workplaceMove],
     tasksApi: ["tasks", () => apis.tasks],
     terminals: ["terminal", () => assembled.terminals],
     notifications: ["notifications", () => apis.notifications],

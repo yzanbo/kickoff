@@ -80,6 +80,11 @@ export interface DbRowsBody {
   filter?: DbRowFilter;
 }
 
+/** 書き出す行を全体のまま読む（POST …/db-connections/:cid/full-rows。頭から limit 行まで。長い文字も全体で、バイナリは大きさと頭のまま） */
+export interface DbFullRowsBody extends Omit<DbRowsBody, "offset"> {
+  limit: number;
+}
+
 /** 接続を切った結果（POST …/db-connections/:cid/disconnect。本文 { force }）。コミットしていない SQL のタブがあって force でなければ切らない */
 export interface DbDisconnectResult {
   disconnected: boolean;
@@ -136,6 +141,8 @@ export interface DbEditsBody {
   edits: DbRowEdit[];
   /** 読み取り専用の接続で「書き込む」の間（読み取り専用でない接続は false でよい） */
   write: boolean;
+  /** 変更を書いた表のつなぎ先の印（connectionPlaceOf に tableConnectionOf の接続を渡したもの。違っていたら保存しない。省けば確かめない） */
+  place?: string;
 }
 
 /** 保存の結果（変更ごとに変えた行の数） */
@@ -158,4 +165,8 @@ export interface DbSqlBody {
   write: boolean;
   /** 「さらに読む」: 頭のこの行数を飛ばして続きを読む（読み取りの文だけ。流し直すので履歴には残さない。省けば 0） */
   offset?: number;
+  /** 画面では、トランザクションの途中か（もう終わっていたら流さない。流すと、その文だけがコミットされる。省けば確かめない） */
+  in_transaction?: boolean;
+  /** 画面が思っているつなぎ先の印（connectionPlaceOf。流している間に編集されて違っていたら流さない。省けば確かめない） */
+  place?: string;
 }

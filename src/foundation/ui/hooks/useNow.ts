@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 export const TICK_SECOND = 1000;
 /** 動きの目安（「動きがありません」・最後の動きからの時間）を見直す間隔 */
 export const TICK_ACTIVITY = 15_000;
-/** 分の単位の表示（「5分前」「作業中 3分」）を見直す間隔 */
+/** 分の単位の表示（「5分前」「3m」）を見直す間隔 */
 export const TICK_RELATIVE = 30_000;
 
 /**

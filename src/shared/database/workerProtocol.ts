@@ -42,8 +42,14 @@ export interface DbTargetCommands {
   vars: DbPrepVars;
 }
 
+/** ここまでに送った頼みが届き終わったかを聞く（コアは同じつなぎで WorkerPong を返す。順に届くので、先に送った頼みは返事より先に着く） */
+export interface PingEvent {
+  event: "ping";
+  id: number;
+}
+
 /** ワーカーからの知らせ */
-export type WorkerEvent = PrepRunEvent | ChildProcessEvent | SessionEvent;
+export type WorkerEvent = PrepRunEvent | ChildProcessEvent | SessionEvent | PingEvent;
 
 /** ワーカーの中の接続（セッション）を開いた・閉じた（コアが接続ごとに数えて、つないでいるかを画面に知らせる） */
 export interface SessionEvent {
@@ -83,6 +89,13 @@ interface PrepRunEvent {
   ok: boolean;
 }
 
+/**
+ * 値をどこまで返すか。head: 長い文字は頭だけ（表・SQL の結果）、text: 長い文字は全体で、画像の中身は付けない（書き出し）、
+ * all: 長い文字も、縮小表示できる大きさの画像の中身も（行の詳細）
+ */
+const DB_VALUE_DETAILS = ["head", "text", "all"] as const;
+export type DbValueDetail = (typeof DB_VALUE_DETAILS)[number];
+
 /** 接続を使う頼みの共通の項目（session: ワーカーの中の接続の名前。同じ名前なら同じ接続を使い回す） */
 interface Session {
   session: string;
@@ -100,8 +113,8 @@ export interface WorkerMethods {
   definition: { params: Session & { path: DbObjectPath; kind: "function" | "enum"; name: string }; result: DbDefinition };
   /** ER 図（names: 描くテーブル・ビュー。null なら DB_ER_AUTO_MAX 以下のときだけすべて） */
   er: { params: Session & { path: DbObjectPath; names: string[] | null }; result: DbErSchema };
-  /** テーブルの行（長い文字は頭だけ。full なら全体 = 行の詳細で残りを取る） */
-  rows: { params: Session & { path: DbObjectPath; name: string; sort: DbSort[]; offset: number; limit: number; filter: DbRowFilter; full?: boolean }; result: DbQueryResult };
+  /** テーブルの行（detail を省けば head） */
+  rows: { params: Session & { path: DbObjectPath; name: string; sort: DbSort[]; offset: number; limit: number; filter: DbRowFilter; detail?: DbValueDetail }; result: DbQueryResult };
   count: { params: Session & { path: DbObjectPath; name: string; filter: DbRowFilter }; result: { count: number } };
   outline: { params: Session & { path: DbObjectPath }; result: DbOutlineTable[] };
   /** 1 つの文を流し、頭の skip 行（省けば 0）を飛ばして max_rows 行まで */
@@ -137,7 +150,8 @@ export interface WorkerRequest<M extends WorkerMethod = WorkerMethod> {
 /** 失敗の印（いまは初めての SSH のサーバーだけ。コアが 409 と同じ印にして、画面が鍵を確かめさせる） */
 export type DbWorkerCode = typeof DB_SSH_UNKNOWN_HOST;
 
-export type WorkerResponse = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string; code?: DbWorkerCode };
+/** in_transaction: 接続を使う頼みの失敗のあとも、トランザクションの途中か（省けば分からない = 前のまま） */
+export type WorkerResponse = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string; code?: DbWorkerCode; in_transaction?: boolean };
 
 /** 印の付いたワーカーの失敗（ワーカーが投げ、答えの code で運び、コアの呼び手がまた投げる） */
 export class DbWorkerError extends Error {
@@ -152,3 +166,11 @@ export class DbWorkerError extends Error {
 export interface WorkerCancel {
   cancel: number;
 }
+
+/** PingEvent への返事 */
+export interface WorkerPong {
+  pong: number;
+}
+
+/** コアからワーカーへ送るもの */
+export type WorkerMessage = WorkerRequest | WorkerCancel | WorkerPong;

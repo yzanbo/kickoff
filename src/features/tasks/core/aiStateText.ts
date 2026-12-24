@@ -2,14 +2,16 @@
 // edit_task の state に渡す値が分かるよう、状態の名前に id を添える。状態の名前・作業を終えたときの移す先・チャットで頼まれて移す先は、
 // 表（TASK_STATE_LABELS・nextStateOf・同じことをするボタンの移す先 startButtons.ts）から引く（文に写すと、流れを変えたときに古いまま残るため）
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { openWaitsOf } from "@shared/chat/chatWaits";
 import { nextStateOf, taskStateRef as stateRef, workFinishOf, type FinishCounts, type FinishPart } from "@shared/tasks/flow";
 import { REVIEW_DIRS } from "@shared/tasks/names";
-import { DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, reviewFileRule, SPEC_FILES } from "@shared/tasks/promptRules";
+import { askBeforeStart, DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, reviewFileRule, SPEC_FILES, WAITS_ASK_EXCEPTION, WAITS_WHEN } from "@shared/tasks/promptRules";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, reviewFallbackBackOf, type ReviewSide } from "@shared/tasks/reviews";
 import { askMoveTo, fixButtonOf } from "@shared/tasks/startButtons";
 import { isStepWritingState } from "@shared/tasks/steps";
 import type { TaskSummary } from "@shared/tasks/types";
+import { isBeforeImpl, startWaitsQuestion } from "@shared/tasks/waits";
 
 /** チャットで頼まれたときに移す先の名前と id（その状態の、同じことをするボタンの移す先） */
 export const askRef = (state: TaskState, kind: TaskPromptKind): string => stateRef(askMoveTo(state, kind));
@@ -95,13 +97,20 @@ const ASK_DESIGN = `設計を頼まれたら edit_task の state で${DESIGN_REF
 /** 仕様作成で、チャットで頼まれたときに移す先（仕様レビューと、実装待ちなどほかの状態。確かめは出さない） */
 const SPEC_WRITING_MOVES = `仕様レビューを頼まれたら edit_task の state で${askRef("spec_writing", "spec_review")}にしてから始め、${TASK_STATE_LABELS.impl_waiting}などほかの状態へも、チャットで頼まれたら聞かずに移してください（確かめは出さない）。${ASK_DESIGN}`;
 
+/** 案内に使うタスクの中身 */
+type HintTask = Pick<
+  TaskSummary,
+  "state" | "review_completed_count" | "review_back_state" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done" | "fix_scope_open_count"
+>;
+
+/** 次にすることの 1 行。実装を始める前で、済んでいない完了待ちがあれば、始める前に聞く決まりを終わりに足す */
+export function nextStepHint(t: HintTask & Pick<TaskSummary, "waits">): string {
+  const question = isBeforeImpl(t.state) ? startWaitsQuestion(openWaitsOf(t), "chat") : null;
+  return `${stateHint(t)}${question === null ? "" : askBeforeStart(question)}`;
+}
+
 /** 状態ごとに、次にすることの 1 行 */
-export function nextStepHint(
-  t: Pick<
-    TaskSummary,
-    "state" | "review_completed_count" | "review_back_state" | "steps_total" | "steps_checked" | "fix_selected_total" | "fix_selected_done" | "fix_scope_open_count"
-  >,
-): string {
+function stateHint(t: HintTask): string {
   // 作業が全部済んだら、どの状態でも次へ移すよう案内する（「次にやること」の枠と同じ決まり）
   const finished = workFinishOf(t)?.finished ?? null;
   if (finished !== null) return `- ${finished.text}。${finishHint(t.state)}`;
@@ -153,6 +162,7 @@ export function nextStepHint(
 export const USAGE_LINES = [
   "- ステップを 1 つ終えたら（レビューの観点は 1 つ見たら viewpoint_id で）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。チェックの付いた観点も、ステップと同じく直さない・消さない・チェックを外さないでください。",
   "- チェックのないステップは、どのリストのものでも edit_task で聞かずに直す・消す（edit_step・remove_step）。チェックの付いたステップは直さない・消さない・チェックを外さないでください（誤りに気づいたら、チャットで利用者に伝える）。位置を指定せずに足す行は、いまのリストの完了条件の行の上に入ります（完了条件の行は add_step の goal: true で足し、付け替えは set_goal）。",
-  `- 状態は edit_task の state で、どの状態へも聞かずに移せます（チャットで頼まれたら、確かめを出さずに当たる状態へ移す。実装待ち・完了確認・取消・取消から戻すも。取消は reason に理由を添えられます）。${DONE_BY_USER}`,
+  `- 状態は edit_task の state で、どの状態へも聞かずに移せます（${WAITS_ASK_EXCEPTION}。チャットで頼まれたら、確かめを出さずに当たる状態へ移す。実装待ち・完了確認・取消・取消から戻すも。取消は reason に理由を添えられます）。${DONE_BY_USER}`,
   "- このタスクの作業で PR・Issue を作ったら、聞かずに edit_task の add_github でこのタスクに紐づけてください。ほかの PR・Issue の紐づけと外す（remove_github）のは、頼まれたときだけです。",
+  `- ${WAITS_WHEN}。`,
 ];

@@ -1,0 +1,55 @@
+/* 完了待ちのダイアログ（features/tasks/waits/TaskWaitsDialog）: いま待っている相手と、候補の一覧。多くてもダイアログの中で流す */
+@layer feature {
+  .task-waits-list {
+    max-height: min(36vh, 300px);
+    margin: 0;
+    padding: 4px 0;
+    overflow: auto;
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .task-waits-row {
+    padding: 4px 8px;
+    font-size: var(--fs-13);
+  }
+
+  .task-waits-row[data-disabled] {
+    color: var(--muted);
+  }
+
+  .task-waits-number {
+    flex: none;
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+    line-height: inherit;
+  }
+
+  .task-waits-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .task-waits-note {
+    display: block;
+    padding: 2px 8px 4px;
+  }
+
+  .task-waits-opened + .task-waits-opened {
+    border-top: 1px solid var(--border);
+  }
+
+  /* 理由の欄と文は、チェックの右にそろえる */
+  .task-waits-opened > .task-waits-note {
+    padding-left: 30px;
+  }
+
+  .task-waits-opened > .task-waits-reason {
+    width: calc(100% - 38px);
+    margin: 0 8px 6px 30px;
+    padding: 4px 8px;
+    font-size: var(--fs-12);
+  }
+}

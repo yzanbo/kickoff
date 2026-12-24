@@ -2,8 +2,8 @@
 // 保存はどれも saveGroupOrder（グループの並びはコア、「No Chat Group」の位置は画面の設定）。関数のテストだけでは、運んだものと相手の取り違えや、
 // 出していないグループの渡し忘れに気づけない
 import assert from "node:assert/strict";
-import { rendererModule, STORAGE_IMPORTS } from "../../devtools/cdp.mjs";
-import { CHAT_PANEL } from "../chatPanelView.mjs";
+import { STORAGE_IMPORTS } from "../../devtools/cdp.mjs";
+import { CHAT_PANEL, clusterTabs } from "../chatPanelView.mjs";
 import { inSidebarDrag, openSidebar } from "../sidebarView.mjs";
 
 /** alpha のグループ（決まったデータの 2 つと、この本が足す 1 つ）と「No Chat Group」の名前 */
@@ -72,12 +72,8 @@ export default {
     state.moved = [];
     for (const move of MOVES) {
       if (move.place === "chips") {
-        await ctx.eval(`(async () => { ${STORAGE_IMPORTS}
-          const { settings } = (await import(${JSON.stringify(rendererModule("src/features/chatPanel/ui/storage.ts"))})).storage;
-          s.writeSetting(settings.tabGrouping("kanban"), "group");
-          s.writeSetting(settings.hiddenGroups, ["${state.added}"]);
-          location.hash = "#/projects/${alpha}/chats/${fixture.chats.long}";
-          return 1; })()`);
+        await clusterTabs(ctx, "group", [state.added]);
+        await ctx.eval(`(location.hash = "#/projects/${alpha}/chats/${fixture.chats.long}", 1)`);
         await waitNames(ctx, "chips", [B, A]);
       }
       const shown = await ctx.eval(carry(alpha, move));

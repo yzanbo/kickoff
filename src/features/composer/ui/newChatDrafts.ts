@@ -61,6 +61,10 @@ export function discardNewChatDraft(key: string): void {
   draftGone(newChatDraftId(key));
 }
 
+/** 何も入れていない下書きか（文・添付・付けた名前・固定・つなぐタスクと issue・PR・新しく作るワークツリーがない。閉じても失うものがない） */
+export const isBlankDraft = (d: NewChatDraft): boolean =>
+  d.text.trim() === "" && !d.attachments?.length && !d.title && !d.pinned && !d.task && !d.seed?.github && !d.newWorktree;
+
 /** 本文の空でない最初の行（前後の空白を除く）と、その後ろに続く文（どの行も空なら null） */
 function firstLineOf(text: string): { line: string; rest: string } | null {
   const lines = text.split(/\r\n|\r|\n/);

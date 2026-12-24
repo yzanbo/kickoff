@@ -32,7 +32,7 @@ export function useTaskItems(enabled: boolean): PaletteRows {
         icon: <Icon size={15} />,
         recent: taskRecentRef(row.projectId, row.number),
         exactFirst: row.exactFirst,
-        ...viewRowOpeners(project, tasksView.id, taskRequest(row.number)),
+        ...viewRowOpeners(project, tasksView.id, taskRequest(row.number, "user")),
       },
     ];
   });

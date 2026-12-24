@@ -223,6 +223,30 @@ test("プロジェクトのフォルダを変えている途中に、まだ順�
   assert.equal(provider.lastCwd, fs.realpathSync(dir));
 });
 
+test("プロジェクトのフォルダを変えている途中に、まだ順の来ていないノートのチャットのノートを消しても、途中で止まらずに全部のチャットを移す", async () => {
+  const { api, project, store, runner, provider } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove", "notes", "trash"] });
+  const params = { projectId: project.id };
+  await api("POST /api/projects/:projectId/notes", { params, body: { path: "案.md", content: "# 案" } });
+  const ids: number[] = [];
+  // 移す順がどちらからでも、ノートのチャットは 1 件目にならない
+  for (const send of [
+    () => api("POST /api/projects/:projectId/chats", { params, body: { text: "1" } }),
+    () => api("POST /api/projects/:projectId/note/chat", { params, body: { path: "案.md", text: "2" } }),
+    () => api("POST /api/projects/:projectId/chats", { params, body: { text: "3" } }),
+  ]) {
+    ids.push((await send()).body.id);
+    await until(() => provider.prompts.length === ids.length && !runner.isBusy(ids[ids.length - 1]));
+  }
+  provider.onCopy = async () => {
+    provider.onCopy = null;
+    assert.equal((await api("DELETE /api/projects/:projectId/note", { params, query: { path: "案.md" } })).status, 200);
+  };
+  const { dir } = gitRepo({ files: { "a.txt": "a" } });
+  assert.equal((await api("PUT /api/projects/:projectId/repo-path", { params, body: { path: dir } })).status, 200);
+  const movedTo = (chatId: number) => store.events.list(chatId).flatMap((e) => (e.type === "workplace_moved" ? [e.data.to.dir] : []));
+  assert.deepEqual(ids.map(movedTo), ids.map(() => [fs.realpathSync(dir)]));
+});
+
 test("共通: 一覧の API には出すが、名前・色・グループ・アーカイブ・固定・ノートのフォルダ・GitHub の変更、フォルダの変更・git の管理・並べ替え・削除は 409 で断る（店からは変えられる）", async () => {
   const { api, call, project, store } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
   const folder = tempDir();

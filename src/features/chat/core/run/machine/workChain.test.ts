@@ -68,7 +68,7 @@ test("一続きの作業: 圧縮後指示・続けての圧縮・予約した移
 
 test("一続きの作業: 送れない終わり方で預かりを送信待ちへ置いても、引き継ぐものと、再開を頼んだワークフローは残す", () => {
   const item: QueuedMessage = { id: "a", text: "続き", options: {}, attachments: [], created_at: env.now, workplace_continuation: true, work_chain: OLD };
-  const parked = parkNow({ ...EMPTY_OUTBOX, now: [item, { ...item, id: "b", text: "いま", workplace_continuation: undefined, work_chain: undefined, resume_workflows: ["w1"] }] }, env);
+  const parked = parkNow({ ...EMPTY_OUTBOX, now: [item, { ...item, id: "b", text: "いま", workplace_continuation: undefined, work_chain: undefined, resume_workflows: ["w1"] }] });
   assert.deepEqual(parked.later.map((m) => [m.text, m.work_chain ?? null]), [["続き", OLD], ["いま", null]]);
   assert.deepEqual(parked.later.map((m) => m.resume_workflows), [undefined, ["w1"]]);
 });

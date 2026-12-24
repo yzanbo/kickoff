@@ -72,6 +72,16 @@ test("チャットのパネルの欄の連動: 利用者が閉じたチャット
   assert.deepEqual(ids(again.tabs), ["chat:2"]);
 });
 
+test("別ウィンドウで送ったばかりのチャット: 知らされてから一覧に入るまでに、ほかの変更でそろえ直しても忘れず、一覧に入ってもタブを足さない（一覧から外れたら忘れる）", () => {
+  const before = linkedChatsExt.sync!([], NO_LINKS, [makeChat(1)]);
+  const held = linkedChatsExt.sync!(before.tabs, before.ext, { held: [3] });
+  const changed = linkedChatsExt.sync!(held.tabs, held.ext, [makeChat(1), makeChat(2)]);
+  const joined = linkedChatsExt.sync!(changed.tabs, changed.ext, [makeChat(1), makeChat(2), makeChat(3)]);
+  assert.deepEqual(ids(joined.tabs), ["chat:1", "chat:2"]);
+  const gone = linkedChatsExt.sync!(joined.tabs, joined.ext, [makeChat(1), makeChat(2)]);
+  assert.deepEqual(gone.ext.dismissed, []);
+});
+
 test("別ウィンドウにあるチャット: 知らされたら表示だけ消したことにし、あとで一覧が届いても足さない（メインのウィンドウを読み込み直したとき）", () => {
   const held = linkedChatsExt.sync!([], NO_LINKS, { held: [2] });
   assert.deepEqual(held.ext.dismissed, [2]);

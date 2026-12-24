@@ -5,32 +5,20 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { DataGrid } from "@/features/database/ui/table/DataGrid";
 import { durationLabel } from "@/features/database/ui/dbFormat";
 import { runOutcome } from "./sqlResultLabels";
+import type { StatementRun } from "./sqlRuns";
 import { RowsExport } from "@/features/database/ui/table/RowsExport";
-
-/** 1 つの文を流した結果（失敗したら error。止めたら stopped） */
-export interface StatementRun {
-  sql: string;
-  /** 流したときに書き込む間だったか（「さらに読む」も同じ様子で流す） */
-  write: boolean;
-  result?: DbQueryResult;
-  error?: string;
-  stopped?: boolean;
-  /** 「さらに読む」の失敗 */
-  moreError?: string;
-  /** 裏のタブの結果が多すぎて捨てた（読み取りの文は戻ったら流し直す） */
-  evicted?: boolean;
-  /** 前の文が失敗した・止めたので流していない */
-  skipped?: boolean;
-}
 
 export function RunResult({
   run,
+  evictedNote,
   env,
   canMore,
   loadingMore,
   onMore,
 }: {
   run: StatementRun;
+  /** 捨てた結果の代わりに出す文（sqlResultLabels.ts の evictedNote） */
+  evictedNote: string;
   /** 結果の情報の行の環境の一文（sqlResultLabels.ts の envSentence） */
   env: string;
   canMore: boolean;
@@ -46,7 +34,7 @@ export function RunResult({
       </div>
     );
   }
-  if (run.evicted) return <p className="db-sql-note small muted">ほかのタブの結果と合わせて多くなったので、この結果は捨てました。読み取りの文は、このタブに戻ると流し直します（書く文は流し直しません）。</p>;
+  if (run.evicted) return <p className="db-sql-note small muted">{evictedNote}</p>;
   if (run.error) {
     return (
       <div className="db-sql-error">
@@ -88,7 +76,7 @@ export function RunResult({
 function ResultExport({ result }: { result: DbQueryResult }) {
   return (
     <span className="db-sql-result-tools">
-      <RowsExport fileName="sql-result" count={result.rows.length} columns={result.columns} rows={async () => result.rows} />
+      <RowsExport fileName="sql-result" count={result.rows.length} read={async () => result} />
     </span>
   );
 }

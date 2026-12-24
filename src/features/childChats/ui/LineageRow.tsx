@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { childDepthLabel } from "@shared/childChats/childDepth";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
-import { chatTitle, ChatLabel, ChatStateMark, ChatTaskChips, ancestorsOf, LineageTrail, ChatTitleInput, useChatRename, type ChatTitleEditor, knownChat, useChatsValue, useKnownChat, chatRenameRequests } from "@/features/chat/ui";
+import { chatTitle, ChatLabel, ChatStateMark, ChatTaskChips, useWaitsShort, ancestorsOf, LineageTrail, ChatTitleInput, useChatRename, type ChatTitleEditor, knownChat, useChatsValue, useKnownChat, chatRenameRequests } from "@/features/chat/ui";
 import { useCommandHandler } from "@/foundation/ui/commands";
+import { cx } from "@/foundation/ui/lib/cx";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { alert } from "@/foundation/ui/kit/ask";
@@ -19,7 +20,7 @@ import { PopOutTabButton } from "@/features/panel/ui";
 /** 系譜を出す数（これより深ければ、根と親の間を「…」にまとめる） */
 const MAX_CRUMBS = 2;
 
-/** 送る前の新しい子チャット（まだタスクにつながっていない）の、番号と状態のチップを出さない印 */
+/** 送る前の新しい子チャット（まだタスクにつながっていない）の、タスクのチップを出さない印 */
 const NO_TASK = { project_id: 0, task: null };
 
 /** 親の会話で聞いた位置（押したときに見せる子。送る前の新しい子チャットは ID がないので、親の画面を見せるだけ） */
@@ -111,9 +112,12 @@ function LineageRowFrame({
     const below: Below | undefined = belowId !== null ? knownChat(belowId) : (self ?? { id: -1, parent_chat_id: ownerId, parent_event_id: null });
     if (below) revealInParent(below);
   };
+  // 行に入らなければ、まず完了待ちの文を砂時計だけにする
+  const { ref, waitsClass } = useWaitsShort<HTMLDivElement>(self, `${ancestorKey}|${Boolean(handBack)}|${Boolean(extra)}`);
   return (
     <div
-      className="lineage-row"
+      ref={ref}
+      className={cx("lineage-row", waitsClass)}
       onContextMenu={
         self && self.parent_chat_id !== null
           ? (e) => {
@@ -161,7 +165,7 @@ function LineageRowFrame({
           <ChatTitleInput chat={self} editor={selfEditor} className="child-chat-title-input" />
         </span>
       ) : (
-        // タスクにつながる子チャットは、名前の前後に番号と状態のチップ（押すとツールパネルのタスクでそのタスクを開く）
+        // タスクにつながる子チャットは、名前の前後に番号と状態・完了待ちのチップ（押すとツールパネルのタスクでそのタスクを開く）
         <ChatTaskChips chat={self ?? NO_TASK}>
           <span
             className="lineage-row-title"

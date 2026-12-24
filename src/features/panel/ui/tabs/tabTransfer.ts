@@ -2,15 +2,17 @@
 // タブの列に落とすと戻り、元の欄のタブを別ウィンドウのタブの列に落とすとそこへ移る。webview はウィンドウをまたげないので、ブラウザは移した先でいまのページを開き直す。
 // 落とした側がタブを開き、元の欄（ほかのウィンドウなら知らせ tabMovedOut で）は後始末なしで閉じる（チャットはサイドバーとの連動で足し直されないよう、表示だけ消したことにする）
 import { useEffect } from "react";
-import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { windowBus, type WindowBus } from "@/foundation/ui/navigation/windowBus";
+import { thisWindowId } from "@/foundation/ui/navigation/windowId";
 import { panelTabs, type AnyTabKind, type TransferredTab } from "@/features/panel/ui/kind";
 import { closeTab, openTab } from "@/features/panel/ui/state/actions";
-import { kindOf, panelStateOf, peekPanel, subscribePanels, surfaceSpecOf } from "@/features/panel/ui/state/panelStore";
+import { kindOf, peekPanel, surfaceSpecOf } from "@/features/panel/ui/state/panelStore";
 import type { PanelKind } from "@/features/panel/ui/surface";
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
 
-/** 渡すもの（どの欄のどのタブか） */
+/** 渡すもの（どのウィンドウの、どの欄の、どのタブか。window はウィンドウの ID） */
 interface MovingTab {
+  window: string;
   panel: string;
   tab: PanelTab;
 }
@@ -27,7 +29,7 @@ const crossesWindows = (panel: string): boolean => surfaceSpecOf(panel)?.dragAcr
 /** ドラッグを始めたタブを、ほかのウィンドウでも受け取れるよう dataTransfer に入れる（移せない種類は入れない） */
 export function writeMovingTab(data: DataTransfer, panel: string, tab: PanelTab): void {
   const transfer = kindOf(tab).transfer;
-  if (transfer && crossesWindows(panel)) data.setData(movingMimeOf(tab.kind), JSON.stringify({ panel, tab: transfer.save(tab) }));
+  if (transfer && crossesWindows(panel)) data.setData(movingMimeOf(tab.kind), JSON.stringify({ window: thisWindowId(), panel, tab: transfer.save(tab) }));
 }
 
 /** この欄（出す種類）で受け取れる、移しているタブの型（なければ null） */
@@ -50,52 +52,36 @@ export function parseMovingTab(raw: string): MovingTab | null {
   try {
     const v: unknown = JSON.parse(raw);
     if (typeof v !== "object" || v === null) return null;
-    const { panel, tab } = v as { panel?: unknown; tab?: unknown };
+    const { window: from, panel, tab } = v as { window?: unknown; panel?: unknown; tab?: unknown };
     const loaded = loadTransferredTab(tab);
-    return typeof panel === "string" && loaded ? { panel, tab: loaded } : null;
+    return typeof from === "string" && typeof panel === "string" && loaded ? { window: from, panel, tab: loaded } : null;
   } catch {
     return null;
   }
 }
 
-/** 元の欄から閉じる（後始末なし。種類によっては表示だけ消したことにする） */
-const closeMoved = (panel: string, key: string, dismiss: boolean) => closeTab(panel, key, { dismiss, keep: true });
+/** 元の欄から閉じる（後始末なし。種類によっては表示だけ消したことにする）。もうなければ何もしない */
+function closeMoved(panel: string, key: string, dismiss: boolean): void {
+  if (peekPanel(panel)?.tabs.some((t) => t.key === key)) closeTab(panel, key, { dismiss, keep: true });
+}
 
 /**
  * 落とされたタブをこの欄に開き、元の欄から閉じる（このウィンドウの欄ならここで、ほかのウィンドウなら知らせて）。開いたタブのキーを返す
  */
-export function takeMovingTab(panel: string, moving: MovingTab): string {
+export function takeMovingTab(panel: string, moving: MovingTab, bus: WindowBus = windowBus): string {
   const { tab } = moving;
   openTab(panel, tab);
-  // 元の欄がこのウィンドウにあるかは読むだけで見る（ほかのウィンドウの欄を、このウィンドウの店に作らない）
   const dismiss = kindOf(tab).transfer?.dismiss === true;
-  if (moving.panel !== panel && peekPanel(moving.panel)?.tabs.some((t) => t.key === tab.key)) closeMoved(moving.panel, tab.key, dismiss);
-  else postWindowMessage("tabMovedOut", { panel: moving.panel, key: tab.key, dismiss });
+  if (moving.window !== thisWindowId()) bus.post("tabMovedOut", { window: moving.window, panel: moving.panel, key: tab.key, dismiss });
+  else if (moving.panel !== panel) closeMoved(moving.panel, tab.key, dismiss);
   return tab.key;
 }
 
-/**
- * ほかのウィンドウへドラッグで移したタブを、この欄から閉じる（後始末はしない）。まだタブがなければ、足されたときに閉じる
- * （チャットの別ウィンドウで送ってできたチャットは、サーバーの知らせでこの欄のサイドバーとの連動からも足されるので、足された時点で表示だけ消す）
- */
-export function useMovedOutTabs(panel: string): void {
-  useEffect(() => {
-    const waiting = new Map<string, boolean>();
-    const closeIfPresent = (key: string, dismiss: boolean) => {
-      if (!panelStateOf(panel).tabs.some((t) => t.key === key)) return false;
-      closeMoved(panel, key, dismiss);
-      return true;
-    };
-    const offMessages = onWindowMessage("tabMovedOut", (m) => {
-      if (m.panel !== panel) return;
-      if (!closeIfPresent(m.key, m.dismiss)) waiting.set(m.key, m.dismiss);
-    });
-    const offPanels = subscribePanels(() => {
-      for (const [key, dismiss] of waiting) if (closeIfPresent(key, dismiss)) waiting.delete(key);
-    });
-    return () => {
-      offMessages();
-      offPanels();
-    };
-  }, [panel]);
-}
+/** このウィンドウ（here は ID）のこの欄から、ほかのウィンドウへ移したタブを、知らせが届いたら閉じる（後始末はしない）。やめるときは返り値を呼ぶ */
+export const closeMovedOutTabs = (panel: string, bus: WindowBus = windowBus, here = thisWindowId()): (() => void) =>
+  bus.on("tabMovedOut", (m) => {
+    if (m.window === here && m.panel === panel) closeMoved(panel, m.key, m.dismiss);
+  });
+
+/** タブの列: ほかのウィンドウへ移したタブを閉じる（closeMovedOutTabs） */
+export const useMovedOutTabs = (panel: string): void => useEffect(() => closeMovedOutTabs(panel), [panel]);

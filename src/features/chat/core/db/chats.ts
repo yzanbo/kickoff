@@ -5,6 +5,7 @@ import type { AppSettings } from "@shared/foundation/contract/settings";
 import { isWorkflowSize } from "@shared/settings/types";
 import { bit, updateRow, type Notify } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
+import { Conflict } from "@/foundation/core/errors";
 import { chatsTable } from "@/features/chat/core/schema";
 import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat } from "./types";
 import { createChatArchive } from "./chatArchive";
@@ -100,6 +101,9 @@ export function createChatStore(
         .map(toChat);
     },
     create(input: NewChat): Chat {
+      // 親の会話を写す間に、親がほかのプロジェクトへ移った・消されたことがある（子だけを元のプロジェクトに作らない）
+      const parentId = input.parent_chat_id ?? null;
+      if (parentId !== null && get(parentId)?.project_id !== input.project_id) throw new Conflict("親のチャットがほかのプロジェクトへ移ったか、消されたので、子チャットを作れません");
       const defaults = settings();
       const { lastInsertRowid } = db
         .prepare(
@@ -117,7 +121,7 @@ export function createChatStore(
           bit(input.fast_mode ?? false),
           input.group_id ?? null,
           input.worktree_path ?? null,
-          input.parent_chat_id ?? null,
+          parentId,
           input.parent_event_id ?? null,
           input.note_path ?? null,
           bit(input.untracked_only ?? false),
@@ -152,9 +156,15 @@ export function createChatStore(
     },
     /**
      * 知らせずに項目（と、担当の AI・プロジェクト・グループ・手動の並び・作業場所）を変える（AI の切り替え・作業場所の移動で、ほかの表と 1 つのトランザクションに書く。
-     * 知らせは呼ぶ側。動いた時刻は進めず = 並び順は変えず、セッションも覚えない）
+     * 知らせは呼ぶ側。動いた時刻は進めず = 並び順は変えず、セッションも覚えない）。
+     * プロジェクトを替えたら、ゴミ箱にある子を親から外す: 子は元のプロジェクトのゴミ箱に残り、つないだままだと、移した先で親を完全に消したときに一緒に消える
+     * （ゴミ箱の子は、一緒に移す子孫の一覧に出ないので、呼ぶ側では気づけない）
      */
-    write: (id: number, patch: ChatPatch & Partial<Pick<Chat, PlaceColumn>>): void => updateRow(db, "chats", id, rows.toRow(patch), [...CHAT_COLUMNS, ...PLACE_COLUMNS]),
+    write(id: number, patch: ChatPatch & Partial<Pick<Chat, PlaceColumn>>): void {
+      updateRow(db, "chats", id, rows.toRow(patch), [...CHAT_COLUMNS, ...PLACE_COLUMNS]);
+      if (patch.project_id === undefined) return;
+      db.prepare("UPDATE chats SET parent_chat_id = NULL, parent_event_id = NULL, archived_with_parent = 0 WHERE parent_chat_id = ? AND trashed_at IS NOT NULL").run(id);
+    },
     /** GitHub の issue・PR を結び付ける・外す（null）。最後に動いた時刻は進めない（並び順を変えない） */
     setGitHub(id: number, link: GitHubLink | null): Chat {
       db.prepare("UPDATE chats SET github_repo = ?, github_number = ?, github_kind = ? WHERE id = ?").run(link?.repo ?? null, link?.number ?? null, link?.kind ?? null, id);

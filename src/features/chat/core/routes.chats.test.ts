@@ -159,6 +159,17 @@ test("新しいチャットの名前: 送る前に付けた名前（前後の空
   assert.equal((await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "x", title: "あ".repeat(101) } })).status, 400);
 });
 
+test("新しいチャット: 下書きのキーを添えて送ると、できたチャットをキーと一緒に知らせる。添えないとき・作れなかったときは知らせない", async () => {
+  const { api, bus, project, runner } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
+  const told: [string, number][] = [];
+  bus.subscribe((e) => e.type === "draft_sent" && told.push([e.draft_key, e.chat.id]));
+  const send = (body: { text: string; draft_key?: string; group_id?: number }) => api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body });
+  const made = [await send({ text: "下書きから", draft_key: "new:a" }), await send({ text: "下書きなし" })];
+  assert.equal((await send({ text: "ないグループ", draft_key: "new:b", group_id: 999 })).status, 404);
+  assert.deepEqual(told, [["new:a", made[0].body.id]]);
+  for (const { body } of made) await until(() => !runner.isBusy(body.id));
+});
+
 test("作業中のチャットはアーカイブ・削除できない（409）。断るときはほかの項目も変えない", async () => {
   const { api, project, runner, provider, store } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
   const release = provider.hold();

@@ -24,17 +24,21 @@ export interface PromptAssistOptions {
  */
 export function PromptAssist({
   assist,
+  text,
+  onText,
   value,
   onPick,
   textRef,
 }: {
   assist: PromptAssistOptions;
+  /** 書いた文（ダイアログが持つ。書きかけがあるかを、入力欄と合わせて見るため） */
+  text: string;
+  onText: (text: string) => void;
   /** いまの入力欄の値（選んでいる案を目立たせる・空なら案を入れる） */
   value: string;
   onPick: (value: string) => void;
   textRef?: RefObject<HTMLTextAreaElement | null>;
 }) {
-  const [text, setText] = useState("");
   const [options, setOptions] = useState<string[]>([]);
   // 作っている間は押せない（ボタン・キーとも）
   const action = useAction<"suggest">();
@@ -59,7 +63,7 @@ export function PromptAssist({
           value={text}
           placeholder={assist.placeholder}
           maxLength={4000}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => onText(e.target.value)}
           onKeyDown={(e) => {
             if (!matchKeyOf(e, dialogKeys.suggest)) return;
             e.preventDefault();

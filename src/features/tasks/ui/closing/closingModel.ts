@@ -1,5 +1,6 @@
-// 片付けの選び（チャットのアーカイブ・ワークツリーとブランチごとの残す/消す）の計算: 選択肢・注意・結果の文。
+// 片付けの選び（チャットの扱い・ワークツリーとブランチごとの残す/消す）の計算: 選択肢・注意・結果の文。
 // 部品は ClosingFields.tsx、送る形は closingPicksModel.ts、選びを持って送るのは useClosing.ts、GitHub 側は remoteChecksModel.ts。何が残っているか（計画）はコアの tasks/core/closing/plan.ts
+import type { ChatCleanupAction } from "@shared/chat/chatCleanup";
 import { formatTaskNumber, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { movingFromNote } from "@shared/chat/chatLive";
 import { ARCHIVED_EXPIRY_NOTE } from "@shared/chat/expiry";
@@ -27,11 +28,11 @@ export interface ItemSelection {
 
 /** 選び（items は closingKey ごと。計画を取り直しても、同じものの選びは残る） */
 export interface ClosingSelection {
-  archive: boolean;
+  chats: ChatCleanupAction;
   items: Readonly<Record<string, ItemSelection>>;
 }
 
-export const NO_SELECTION: ClosingSelection = { archive: false, items: {} };
+export const NO_SELECTION: ClosingSelection = { chats: "keep", items: {} };
 
 /** 手元にあるもの */
 export type LocalItem = WorktreeItem | BranchItem;
@@ -192,16 +193,20 @@ export const changesUsers = (plan: ClosingPlan, chat: { id: number; worktree_pat
 /** 計画に出ているワークツリーの「作業中」が、このチャットの作業の始まり・終わりで変わりうるか */
 export const changesWorking = (plan: ClosingPlan, chatId: number, busy: boolean): boolean => plan.items.some((i) => i.kind === "worktree" && i.users.includes(chatId) && i.working !== busy);
 
-/** 「つないだチャットもアーカイブする」の添え書き（アーカイブはコアが作業中のチャットを除いて行う） */
-export const archiveHelpOf = ({ chats, pinned }: Pick<ClosingPlan, "chats" | "pinned">): string =>
-  `タスクのチャット ${chats} 件（作業中のものはアーカイブしません）。${pinned > 0 ? pinnedIncludedNote(pinned) : ""}${ARCHIVED_EXPIRY_NOTE}`;
+/** チャットの扱いの添え書き（作業中のものを残すのはコア。pinned = 固定しているものの数） */
+export function chatCleanupHelpOf(action: ChatCleanupAction, pinned: number): string {
+  if (action === "keep") return "チャットは一覧に残ります。";
+  const note = `作業中のものは残します。${pinnedIncludedNote(pinned)}`;
+  if (action === "archive") return `一覧から隠れます。${note}${ARCHIVED_EXPIRY_NOTE}`;
+  return `子チャット（アーカイブ済みも）と一緒に、すぐゴミ箱に入ります。${TRASH_KEEP_DAYS} 日以内なら戻せます。${note}`;
+}
 
 /** 再開を待っているチャットの注意（to = 片付けたあとの状態。null = いまのまま） */
 export const waitingNoteOf = (waiting: number, to: ClosingBody["to"]): string | null =>
   waiting === 0 ? null : `再開を待っているチャットが ${waiting} 件あります。${to === null ? "片付ける" : `${TASK_STATE_LABELS[to]}にする`}と、再開を取り消します。`;
 
-/** 作業中なのでアーカイブせずに残したチャットの行 */
-export const keptChatsLines = (names: readonly string[]): string[] => (names.length === 0 ? [] : [`作業中なので、アーカイブせずに残しました: ${names.join("・")}`]);
+/** 作業中なので、アーカイブも削除もせずに残したチャットの行 */
+export const keptChatsLines = (names: readonly string[]): string[] => (names.length === 0 ? [] : [`作業中なので、そのまま残しました: ${names.join("・")}`]);
 
 /** できなかったことの 1 行 */
 export function closingFailureLine({ kind, name, reason }: ClosingFailure): string {
@@ -212,25 +217,30 @@ export function closingFailureLine({ kind, name, reason }: ClosingFailure): stri
   if (kind === "remote_branch") return `GitHub 側のブランチ「${name}」を消し始められませんでした: ${reason}`;
   if (kind === "move_chat") return `チャット「${name}」は本体へ移しましたが、会話を引き継げませんでした: ${reason}`;
   if (kind === "archive") return `チャット「${name}」をアーカイブできませんでした: ${reason}`;
+  if (kind === "trash_chat") return `チャット「${name}」を削除できませんでした: ${reason}`;
   return `「${name}」に移せませんでした: ${reason}`;
 }
 
-/** 消したワークツリーとブランチ・しまったチャットの行（なければ空） */
+/** 消したワークツリーとブランチ・アーカイブか削除したチャットの行（なければ空） */
 export const removedLines = (removed: ClosingResult["removed"]): string[] =>
   removed.length === 0 ? [] : [`消しました: ${removed.map((r) => (r.kind === "branch" ? `ブランチ ${r.name}` : r.branch_deleted ? `${r.name}（ブランチも）` : r.name)).join("・")}`];
-export const archivedLines = (count: number): string[] => (count === 0 ? [] : [`チャットを ${count} 件アーカイブしました`]);
+export const cleanedChatsLines = ({ archived, trashed = 0 }: Pick<ClosingResult, "archived" | "trashed">): string[] => [
+  ...(archived > 0 ? [`チャットを ${archived} 件アーカイブしました`] : []),
+  ...(trashed > 0 ? [`チャットを ${trashed} 件削除しました`] : []),
+];
 
 /** 前回の結果の文（failed = できなかったことの行・kept = 残したチャットの行・done = 済んだことの行） */
 export function closingResultLines(result: ClosingResult): { failed: string[]; kept: string[]; done: string[] } {
-  const { removed, remotes_started, dropped, archived } = result;
+  const { removed, remotes_started, dropped } = result;
   return {
     failed: result.failures.map(closingFailureLine),
     kept: keptChatsLines(result.kept_chats),
     done: [
       ...removedLines(removed),
       ...(remotes_started.length > 0 ? [`GitHub 側のブランチは、裏で消しています: ${remotes_started.join("・")}`] : []),
-      ...archivedLines(archived),
-      ...(dropped > 0 ? [`${dropped} 件の再開を取り消しました（指示は、止めた送信待ちに残っています）`] : []),
+      ...cleanedChatsLines(result),
+      // 削除したチャットの指示は一緒にゴミ箱へ入るので、残っているとは言わない
+      ...(dropped > 0 ? [`${dropped} 件の再開を取り消しました${result.trashed ? "" : "（指示は、止めた送信待ちに残っています）"}`] : []),
     ],
   };
 }

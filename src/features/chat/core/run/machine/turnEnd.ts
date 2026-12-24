@@ -43,6 +43,6 @@ export function afterTurn(s: ChatRunState, then: AfterTurn, env: Env, effects: E
     const held = heldByWorkplace(s, env) ?? heldByTrust(s, env, effects);
     return held ? { ...held, outbox: reserveCompactAfter(held.outbox, then.compact, env) } : startCompact(s, env, then.compact, effects);
   }
-  if (s.outbox.now.length > 0) return then.send ? deliverNow(s, env, effects) : { ...s, outbox: parkNow(s.outbox, env) };
+  if (s.outbox.now.length > 0) return then.send ? deliverNow(s, env, effects) : { ...s, outbox: parkNow(s.outbox) };
   return then.send ? pumpLater(s, env, effects) : s;
 }

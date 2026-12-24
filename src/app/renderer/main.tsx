@@ -33,11 +33,11 @@ void prepareStorage(STORAGE_GROUPS)
     // 拡張点に全部の機能の項目を入れる（別ウィンドウの種類の解析と、App が読む保存の読み戻しより前。機能のモジュールは片付けのあとに読む）
     const { installRegistry } = await import("./registry");
     installRegistry();
-    // パネルの店を、入れたタブの種類と欄から 1 つ作る（ツールパネルのブラウザを保存から戻す）。下書きのタブを戻し、消したチャット・プロジェクトのタブを片付け始める
+    // パネルの店を、入れたタブの種類と欄から 1 つ作る（ツールパネルのブラウザを保存から戻す）。下書きのタブを戻してほかのウィンドウとそろえ、消したチャット・プロジェクトのタブを片付け始める
     const { createPanelStore, installPanelStore, panelSurfaces, panelTabs, startPanelServerEvents } = await import("@/features/panel/ui");
     installPanelStore(createPanelStore({ kinds: panelTabs.items(), surfaces: panelSurfaces.items() }));
-    const { restoreDraftTabs } = await import("@/features/chatPanel/ui");
-    restoreDraftTabs();
+    const { startDraftWindows } = await import("@/features/chatPanel/ui");
+    startDraftWindows();
     startPanelServerEvents();
     // チャットの店にサーバーの知らせを当て始める（部品の hook より先に受ける。別ウィンドウも同じ）
     const { startChatStore } = await import("@/features/chat/ui/store/useChatStore");
@@ -47,7 +47,7 @@ void prepareStorage(STORAGE_GROUPS)
     startApprovals();
     const { startCurrentWork } = await import("@/features/chat/ui/currentWorkStore");
     startCurrentWork();
-    // 別ウィンドウから頼まれた下書きへの足し込みと、消したチャットの下書きの片付けを受ける
+    // 別ウィンドウから頼まれた、下書きへの足し込みを受ける（受けるのはメインのウィンドウだけ）
     const { loadComposerSlots, startComposerDrafts } = await import("@/features/composer/ui");
     startComposerDrafts();
     // 入力欄の差し込み（定型文の列・メーター・ピル・音声）を最初の描画の前に読み終える（描くときに待たない）

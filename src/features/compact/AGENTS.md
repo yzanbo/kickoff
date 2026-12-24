@@ -24,5 +24,5 @@
 ## 落とし穴
 
 - 配る順は 圧縮後指示 → 預かった「いま」→ 送信待ち（`@/features/chat/core/run/machine/outbox.ts` の `pumpNow`・`deliverNow`）。プロバイダーは `compact` を出してから圧縮中を外す。
-- 通信の切断・使用枠の上限・アプリの終了で終わったら、圧縮後指示だけ預かりに残し（`parkNow`）、ほかは送信待ちの先頭へ。
+- 通信の切断・使用枠の上限・アプリの終了と起動では、圧縮後指示だけ預かりに残し、ほかは行のまま送信待ちの線より上へ（`parkNow`）。
 - テスト: `core/prompts.snapshot.test.ts`・`ui/*.test.ts`。

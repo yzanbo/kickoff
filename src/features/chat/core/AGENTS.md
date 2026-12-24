@@ -29,8 +29,8 @@
 ## 落とし穴
 - `chat_delta` 先配布（`streaming_text`＋`offset` で重複除去）、失敗は未読の失敗＋`error` 記録。
 - `ChatLive` は詳細・SSE 同形（`status` 変更時は `chat` 直後も）。
-- 終了時は作業中に `resume_pending` を付け即閉じ。起動時 `endInterruptedTurns` が抜けた `result` を足し未読失敗か `recoverInterrupted` へ。
+- 終了時は途中の作業（`stopsMidWork`）に `resume_pending` を付け即閉じ。起動時 `endInterruptedTurns` が `result` を補い未読失敗か `recoverInterrupted`へ。
 - `active_at` 更新と `failure_handling` 消去は `status` 変更時のみ。ゴミ箱は読み取り外（`sessionUse` は数える）。
 - ターン頭は `result` 直後（`user` 不可）。消失時は `after_missing`。枠回復は時計で見る。
-- MCP 検証失敗は `host.ts` の `onInvalidInput` で通知し、`visual.parent` は `tool_result` 時に `setParent` で確定する。
+- MCP 検証失敗は `onInvalidInput` で通知し、`visual.parent` は `tool_result` 時に `setParent` で確定する。
 - `db/eventReferences.ts` の種類は部分索引と同じ並び順（違うと全件読み）。

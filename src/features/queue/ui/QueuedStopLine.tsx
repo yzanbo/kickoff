@@ -49,10 +49,9 @@ export function QueuedStopLine({
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setData("text/plain", "ここで一時停止");
-            startDragGhost(e, { source: e.currentTarget.closest(".queued-stop-line") });
+            startDragGhost(e, { source: e.currentTarget.closest(".queued-stop-line"), done: dnd.end });
             dnd.startStop(at, nth);
           }}
-          onDragEnd={dnd.end}
         >
           <GripVertical size={13} aria-hidden />
         </span>

@@ -32,7 +32,7 @@
 | カードの表示項目を足す | `CARD_FIELDS`・`CARD_FIELD_LABELS`・メニューの組 `SECTIONS`・`ChatCard`・初めに隠すなら `DEFAULT_CARD_HIDDEN`・テストの `STORED_JSON`（足した項目を隠したビューを 1 つ）と `STORED_READS` | 名前は型の検査、`SECTIONS` は `cardFields.test.ts`、`STORED_JSON` は `savedViews.test.ts`。カードに出す所は教えない。保存は隠した項目だけなので、足した項目は、いまのカードにも保存したビューにも出る |
 | サイドバーのビューの項目を足す | 持ち主の機能の `ui/storage.ts`・`VIEW_SETTINGS`・`VIEW_FIELDS`・`SIDEBAR_VIEW_EFFECTS`・初めのビューで決めるなら `src/features/sidebar/ui/initialViews.ts`。前に保存したビューの扱いは、下の節 | 表は型の検査。初めのビューに書かなければ、設定の初めの値で読む |
 | ボードのビューの項目を足す | `BoardViewState`・`DEFAULT_BOARD_VIEW`・読み方 `parseViewState`（省ける項目なら `parseLayout` も）・比べ方 `sameViewState`（画面に出る形で比べる。画面に出ないときがある項目は、そこで外す）・初めのビュー `src/features/board/ui/initialViews.ts` | 初めの値は型の検査。読み方・ないときの値・比べ方は `savedViews.test.ts` |
-| 落とし先を足す | `SidebarDropTypes`・`SIDEBAR_DROP_RULES`（ボードは `BoardDropTypes`・`BOARD_DROP_RULES`）と、受ける部品の `useTargetProps`。ボードのカードは、つかむ側 `KanbanBoard` の `drag` も。ほかのウィンドウからも受けるなら、表の `otherWindow` に、落とせなかったときの見出し `refused` を書き、動き（`TargetRun`）で、除いたものの知らせ `unseen` を出す。受け手 `useDropReceiver` は触らない | 判断の表は型の検査。部品に付ける所・つかむ側・`unseen` の出し忘れは教えない |
+| 落とし先を足す | `SidebarDropTypes`・`SIDEBAR_DROP_RULES`（ボードは `BoardDropTypes`・`BOARD_DROP_RULES`）と、受ける部品の `useTargetProps`。ボードのカードは、つかむ側 `KanbanBoard` の `drag` も。ほかのウィンドウからも受けるなら、表の `otherWindow` に、落とせなかったときの見出し `refused` を書き、動き（`TargetRun`）で、除いたものの知らせ `unseen` を出す。運んでいる間だけ出す落とし先は、受けるときだけ出す（`useChatDragging` が来た所を返す）。受け手 `useDropReceiver` は触らない | 判断の表は型の検査。部品に付ける所・つかむ側・`unseen` の出し忘れは教えない |
 | 状態を足す | `AGENT_STATES`・`BoardColumn`・`agentStateOf`・`STATE_ORDER`・`STATE_STRENGTH`・`URGENCY_ORDER`・`COUNTED_COLUMNS`・見た目 `STATE_LOOKS`・`COLUMN_LOOKS`・スマホの色 `TONE_COLORS`。値を直に比べている所は、`src` と `mobile` を `needs_input`・`"unread"`・`"read"`・`"running"` で、CSS は `needs-input` で探す | 順と見た目の表は型の検査、`URGENCY_ORDER` は `urgency.test.ts`、スマホの色は `npm run mobile:typecheck`（フックは `mobile/` のファイルをコミットするときしか流さないので、手で流す）。`agentStateOf`・値を直に比べている所・CSS は教えない |
 | プロジェクトの並びの決まりを変える | 先頭に出すものを足すなら `projectRank`（並べる `projectSections` と、落とす先の `projectDropPlan` が読む）と、グループがないときの見出し `pinSections`・見出しの文 `ProjectSection`・スライドの丸の間の線 `dotBreaks`。中の順を変えるなら `projectSections` | `pinSections`・`ProjectSection`・`dotBreaks` は教えない。`sidebarOrder` を読む所の並びも全部変わる（スマホ・メニューバー・録音の置き場所・ターミナル・会話の検索・プロジェクトを選ぶ一覧）。スマホの型は `npm run mobile:typecheck` を手で流す |
 | 手で並べ替えられる一覧を足す | `saveChatOrder` と同じ形の保存の関数（`writeSettingAfter` を通す）。並び順を選ぶ設定のない一覧なら、失敗を知らせるだけでよい | 検査 `reorder-through-save` に足すまで、教えない |
@@ -61,5 +61,5 @@
 一覧の動きを変えたら、通しの確かめを流す（流し方は `docs/features.md`。フックでは流れない）。
 
 - 並べ替え・行: `sidebar-drag`・`sidebar-row-order`・`sidebar-child-row-drop`・`board-card-order`・`group-reorder`・`project-reorder-pins`
-- 落とし先と印: `sidebar-drop-marks`・`sidebar-drop-one-of-two`・`board-drop-one-of-two`・`sidebar-to-board-drop`・`drop-marks-move`・`sidebar-archived-child-drop`
-- 選択の欄・Esc・見え方・新しいチャット・ペイン・失敗のお知らせ: `selection-bar`・`esc-one-at-a-time`・`sidebar-view-settings`・`board-view`・`new-chat-place`・`pane-split`・`group-failure-notice`
+- 落とし先と印: `sidebar-drop-marks`・`sidebar-drop-one-of-two`・`board-drop-one-of-two`・`sidebar-to-board-drop`・`drop-marks-move`・`sidebar-archived-child-drop`・`tab-drop-clusters`・`other-window-drop`・`drag-source-moves`
+- 選択の欄・Esc・見え方・絞り込み・新しいチャット・ペイン・失敗のお知らせ: `selection-bar`・`esc-one-at-a-time`・`sidebar-view-settings`・`board-view`・`board-own-filters`・`new-chat-place`・`pane-split`・`group-failure-notice`

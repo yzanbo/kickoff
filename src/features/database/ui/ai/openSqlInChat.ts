@@ -3,7 +3,7 @@
 import type { Chat } from "@shared/chat/types";
 import type { DbConnection } from "@shared/database/types";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
 import { openNewSqlTab } from "@/features/database/ui/dbClientTabs";
 import { dbSurfaceKey } from "@/features/database/ui/state/surface";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";

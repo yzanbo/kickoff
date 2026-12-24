@@ -83,4 +83,10 @@ test("起動したときの確かめで続ける: 続ける指示を送信待ち
   assert.equal(answered.s.outbox.later.length, 2);
   assert.equal(answered.s.outbox.later[1]?.text, "次");
   assert.equal(answered.s.gates.restart, null);
+  // 送信待ちを止めていても・すぐあとに線があっても、続ける指示はその上（信頼したら送る）
+  const cases: [Partial<ChatRunState["outbox"]>, number[]][] = [[{ stops: [1] }, [2]], [{ paused: true }, [1]]];
+  for (const [patch, stops] of cases) {
+    const { outbox } = run({ ...waiting, outbox: { ...waiting.outbox, ...patch } }, [{ type: "answer_restart", action: "continue", agents: [], workflows: [] }]).s;
+    assert.deepEqual([outbox.later.length, outbox.later[1]?.text, outbox.paused, outbox.stops], [2, "次", false, stops]);
+  }
 });

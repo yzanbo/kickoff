@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeRecordingSummary } from "@shared/meetingRecording/testing";
-import { initialNames, namesToSave, readCount, recordingHeading, sampleOf } from "./speakersModel";
+import { initialNames, namesToSave, readCount, recordingHeading, sampleOf, speakersWritten } from "./speakersModel";
 
 const recording = makeRecordingSummary({
   place: { kind: "notes", project_id: 1 },
@@ -16,6 +16,15 @@ const recording = makeRecordingSummary({
 test("initialNames・namesToSave: 付けた名前を欄に入れ、送るときは前後の空白を落とす", () => {
   assert.deepEqual(initialNames(recording), { "話者 1": "山田", "話者 2": "" });
   assert.deepEqual(namesToSave(["話者 1", "話者 2"], { "話者 1": " 山田 ", "話者 2": "" }), { "話者 1": "山田", "話者 2": "" });
+});
+
+test("speakersWritten: 名前か人数を書き替えたときだけ、書きかけがある（戻したら、ないとみなす）", () => {
+  const none = { mic: "", app: "" };
+  const opened = { [recording.id]: initialNames(recording) };
+  assert.equal(speakersWritten([recording], opened, none), false);
+  assert.equal(speakersWritten([recording], { [recording.id]: { "話者 1": "山田", "話者 2": "佐藤" } }, none), true);
+  assert.equal(speakersWritten([recording], { [recording.id]: { "話者 1": "", "話者 2": "" } }, none), true);
+  assert.equal(speakersWritten([recording], opened, { mic: "3", app: "" }), true);
 });
 
 test("readCount: 空は任せる・1〜20 の整数だけを受ける", () => {

@@ -17,11 +17,11 @@ const firstTab = (route: ChatsRoute): PanelTab => (route.chatId !== undefined ? 
 /** チャットの別ウィンドウ（タブの列を持ち、ほかのチャットのタブもドラッグで足せる。欄 cwin） */
 export function ChatsTabWindowPage({ route }: { route: ChatsRoute }) {
   // このウィンドウのチャットを、メインのウィンドウのチャットのパネルに出し直させない（タブは中の PopoutTabWindow が先に開く）
-  useEffect(() => announceWindowChats(), []);
-  // ⌘N・⌘T（新しいチャット）は、このウィンドウの新しいタブ
-  useCommandHandler(newChatInWindow, () => openNewChatInWindow(tabWindowPanel(route, "cwin"), route.projectId));
-  // このウィンドウの ⌘K は、ピントのあるペインで前に出ているタブのプロジェクトと作業場所のものを探す
+  useEffect(() => announceWindowChats(route), [route]);
   const panel = tabWindowPanel(route, "cwin");
+  // ⌘N・⌘T（新しいチャット）は、このウィンドウの新しいタブ
+  useCommandHandler(newChatInWindow, () => openNewChatInWindow(panel, route.projectId));
+  // このウィンドウの ⌘K は、ピントのあるペインで前に出ているタブのプロジェクトと作業場所のものを探す
   const tab = useSyncExternalStore(subscribePanels, () => focusedTabOf(panelStateOf(panel)));
   const chat = useKnownChat(tab?.kind === "chat" ? tab.id : 0);
   const draft = useNewChatDraft(tab?.kind === "new" ? tab.key : "");

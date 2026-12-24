@@ -15,6 +15,7 @@ import type { TaskPromptKind } from "./prompts";
 import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
 import type { TaskStall } from "./stall";
 import type { TaskStepList } from "./steps";
+import type { TaskWait } from "./waits";
 import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
 
 export type { TaskState } from "@shared/chat/chatTask";
@@ -106,6 +107,10 @@ export interface TaskSummary {
   lock: TaskLock | null;
   /** 片付けの知らせ（AI が完了・取消にしたあと、人が片付ける・閉じる・状態を移すまで。出ていなければ null。closing.ts） */
   closing: TaskClosing | null;
+  /** 完了を待っている相手（完了した相手も入る。番号の順。済んでいないものは openWaitsOf） */
+  waits: TaskWait[];
+  /** 「✓ 待ちが終わりました」を出すか（待っていた相手が全部完了してから、人がこのタスクを開くまで） */
+  waits_ended: boolean;
 }
 
 /** タスク候補の状態（open = タスク候補にある。完了・取消にしても .md は動かさない） */
@@ -184,12 +189,21 @@ export interface TaskImportBody {
   folders: string[];
 }
 
+/** 控えにあったのに入れなかった完了待ち（target = 相手の番号・reason = 書いてあった理由・why = 入れなかったわけ） */
+export interface DroppedWait {
+  target: number;
+  reason: string | null;
+  why: string;
+}
+
 /** 取り込んだ結果（取り込んだタスクの番号と、取り込めなかったフォルダとその理由） */
 export interface TaskImportResult {
   imported: number[];
   failed: { folder: string; error: string }[];
   /** 読めない控えを、別の名前で残したもの（folder は取り込んだあとのフォルダの名前・file は残した名前） */
   kept_backups: { folder: string; file: string }[];
+  /** 控えにあったのに入れなかった完了待ち（number は待つ側。タスクは取り込む） */
+  dropped_waits: ({ number: number } & DroppedWait)[];
 }
 
 /** ツールパネルの一覧（GET /api/projects/:projectId/tasks） */

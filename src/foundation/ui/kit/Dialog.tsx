@@ -26,6 +26,7 @@ export function Dialog({
   className?: string;
   /** 幅（px。省けば 420px。狭いウィンドウでは左右に 16px ずつ空けて縮む） */
   size?: number;
+  /** 外側（背景）を押したとき・画面を替えるときに閉じるか（文を書く欄があるなら、書きかけの間は false にする） */
   closeOnBackdrop?: boolean;
   /** 開いた直後にダイアログそのものにピントを置く（最初のボタンに枠が出ないように） */
   focusSelf?: boolean;

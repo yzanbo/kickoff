@@ -11,7 +11,7 @@ import { branchName } from "@/foundation/core/http/zodParts";
 import { worktreeBaseSchema } from "@/foundation/core/workplace/bases";
 import { descendantsOf, updateChat, type ChatRunner, type ChatStoreDeps } from "@/features/chat/core/index";
 import { requireGroupOf } from "@/features/groups/core/index";
-import type { createMover } from "./move";
+import type { WorkplaceMover } from "./move";
 import { CHILD_PROJECT_MOVE_REFUSAL } from "./target";
 import { planUserWorkplaceMove, workplaceMoveCheck, type WorkplaceUserMoveDeps } from "./userMove";
 
@@ -23,12 +23,12 @@ const projectMoveSchema = z.object({
 
 export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "groups">;
-  runner: Pick<ChatRunner, "requireIdle" | "withIdleChats" | "reservedFolders" | "cancelWorkplaceMove">;
-  move: ReturnType<typeof createMover>;
+  runner: Pick<ChatRunner, "requireIdle" | "reservedFolders" | "cancelWorkplaceMove">;
+  mover: WorkplaceMover;
   chatParam: Param<Chat>;
 }
 
-export function workplaceMoveRoutes({ store, runner, move, terminals, workplace, now, moveBases, chatParam }: WorkplaceMoveRouteDeps) {
+export function workplaceMoveRoutes({ store, runner, mover, terminals, workplace, now, moveBases, chatParam }: WorkplaceMoveRouteDeps) {
   // 作業場所を移す（画面の見出しのチップ・右クリックの「作業場所を変更」）。子チャットは移さない
   const moveDeps = { store, reservedFolders: () => runner.reservedFolders(), terminals, workplace, now, moveBases };
   return implement(workplaceMoveContract, {
@@ -47,14 +47,13 @@ export function workplaceMoveRoutes({ store, runner, move, terminals, workplace,
         // 子チャットだけは移さない（親を置いたまま、ほかのプロジェクトの親のないチャットになるため）。移すのはいちばん上の親チャットから
         if (chat.parent_chat_id !== null) throw new Invalid(CHILD_PROJECT_MOVE_REFUSAL);
         if (body.group_id != null) requireGroupOf(store.groups, body.group_id, target.id);
-        // 子チャット（子・孫…）も一緒に移す。1 件ずつ会話を写すので、済むまで全員を作業中に数える（まだ順の来ていないチャットが始めた作業を、途中で移さないため）
+        // 子チャット（子・孫…）も一緒に移す
         const family = descendantsOf(store.chats, chat.id);
-        const to = { worktreePath: null, projectId: target.id, reason: "project_moved" } as const;
-        return runner.withIdleChats([chat, ...family].map((c) => c.id), "move_workplace", "移動", async () => {
-          for (const c of family) await move(c.id, to);
-          const moved = await move(chat.id, { ...to, groupId: body.group_id });
-          return body.archived === false && moved.archived_at !== null ? store.chats.archive(chat.id, false) : moved;
+        const moved = await mover.moveToProject([chat, ...family].map((c) => c.id), target.id, {
+          groupId: body.group_id,
+          along: () => void (body.archived === false && chat.archived_at !== null && store.chats.archive(chat.id, false)),
         });
+        return moved[0];
       },
     },
     // 移す前の確かめの中身（元の場所に残る変更・そこで動いているターミナル・移す先にできないワークツリー）
@@ -64,7 +63,7 @@ export function workplaceMoveRoutes({ store, runner, move, terminals, workplace,
       run: async ({ chatId: chat, body }) => {
         runner.requireIdle(chat.id, "作業場所の変更");
         const { input, steps } = await planUserWorkplaceMove(moveDeps, chat, requireProject(store, chat.project_id), body);
-        const moved = await move(chat.id, input, steps);
+        const moved = await mover.move(chat.id, input, steps);
         return { chat: moved, carry: store.events.workplaceMoves(chat.id).at(-1)?.data.carry ?? null };
       },
     },

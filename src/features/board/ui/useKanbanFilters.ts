@@ -9,7 +9,10 @@ import { useOutdatedWorktrees, useWorktreesOf } from "@/foundation/ui/workplace/
 import { useChatSearch } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
 
-/** いま見ているボードで選んだ値（まだ選んでいなければ undefined）と、変える関数。ボードを移ると、そのボードの値になる */
+/**
+ * いま見ているボードで選んだ値（まだ選んでいなければ undefined）と、変える関数。プロジェクトのボードどうしを移ると、そのボードの値になる。
+ * 覚えておくものではなく、ボードの画面を離れる（チャットを開く・全プロジェクトへ移る）と消える
+ */
 function useBoardPick(): [string | undefined, (value: string) => void] {
   const { projectId } = useBoard();
   const [picks, setPicks] = useState<BoardPicks>({});

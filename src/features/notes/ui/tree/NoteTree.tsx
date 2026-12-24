@@ -10,7 +10,7 @@ import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { TreeView, type TreeRenaming } from "@/foundation/ui/kit/list/TreeView";
 import { useTree } from "@/foundation/ui/kit/list/useTree";
 import { TaskStateBadge } from "@/features/chat/ui";
-import { isDraggingNote, useNoteRowDrag } from "./noteDrag";
+import { useDraggedNotes, useNoteRowDrag } from "./noteDrag";
 import { noteTitle } from "@/features/notes/ui/notePaths";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import { noteIconName } from "./noteRowModel";
@@ -98,6 +98,7 @@ export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected,
   const rowMarks = rowMarksOf(marks, (path) => open.has(path));
   // 行のドラッグ（落とす先の印・閉じたフォルダに重ねて待つと開く。入力欄の上の「ノート」の木と共通）
   const { rowProps: dragProps } = useNoteRowDrag({ section, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget, onImport, dragPaths });
+  const dragged = useDraggedNotes(section);
   const tree = useTree<string, NoteRow>({
     roots,
     open: { isOpen: (path) => open.has(path), set: (path, next) => !byPath.get(path)?.ignored && open.has(path) !== next && onToggle(path) },
@@ -139,7 +140,7 @@ export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected,
         ...dragProps(note),
         title: note.ignored && note.dir ? `${key}\n隠しフォルダの中は表示しません（Finder で表示して見てください）` : key,
         className: rowClass(key, note.ignored, dropTarget),
-        "data-drag-source": isDraggingNote(section, key) || undefined,
+        "data-drag-source": dragged.includes(key) ? "" : undefined,
         onDoubleClick: note.ignored ? undefined : () => onStartRename(note),
         onContextMenu: (e) => {
           e.stopPropagation();

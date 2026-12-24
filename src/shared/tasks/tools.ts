@@ -27,7 +27,7 @@ const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "t
  * タスクの変え方（edit_task の kind。edit_step・remove_step はチェックのないステップだけ（どのリストのものでも）。set_goal は完了条件の印を付け替える。
  * write_viewpoints はいまのレビューのまだ見ていない観点（☐）を丸ごと書き直す（☑ は残す）。add_viewpoint・edit_viewpoint・remove_viewpoint は観点を 1 つずつ
  * （直す・消すのは ☐ だけ）。new_review はいまのレビューを閉じて新しい回を始める。answer_finding はチャットで受けた答えを指摘に書き、select_findings は直す範囲の
- * ☑ を選んだ指摘だけに付け直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。
+ * ☑ を選んだ指摘だけに付け直す。add_github・remove_github は GitHub の PR・Issue の紐づけ。add_waits・remove_waits はほかのタスクの完了待ち（まとめて渡す）。
  * state は状態を移す（どの状態へも聞かずに移せる。レビュー中からは、確認へは終えて、ほかへは中断してから移す。flow.ts））
  */
 export const TASK_EDIT_KINDS = [
@@ -48,6 +48,8 @@ export const TASK_EDIT_KINDS = [
   "remove_ref",
   "add_github",
   "remove_github",
+  "add_waits",
+  "remove_waits",
   "rename",
   "cancel_reason",
   "state",
@@ -71,6 +73,8 @@ const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   remove_ref: "参考資料を外す",
   add_github: "GitHub の PR・Issue を紐づける",
   remove_github: "GitHub の紐づけを外す",
+  add_waits: "完了待ちを付ける",
+  remove_waits: "完了待ちを外す",
   rename: "名前を変える",
   cancel_reason: "取消の理由を直す",
   state: "状態を移す",
@@ -86,6 +90,25 @@ export const proposalMark = (id: number) => `（確かめ ID: ${id}）`;
 export function proposalIdOf(result: string): number | null {
   const m = /（確かめ ID: (\d+)）/.exec(result);
   return m ? Number(m[1]) : null;
+}
+
+/** AI が新しく付けた完了待ち（待ちの ID は、人があとから付け直した待ちを古い行から外さないため。相手の番号は、待ちが外れたあとも行に出すため） */
+export interface AddedWaits {
+  projectId: number;
+  /** 待つ側のタスクの番号 */
+  number: number;
+  waits: { id: number; number: number }[];
+}
+
+/** ツールの結果に書く、新しく付けた完了待ちの印（チャットの［外す］の行が、結果から待ちを引くために読む） */
+export const waitsMark = ({ projectId, number, waits }: AddedWaits): string => `（完了待ちの印: ${projectId}/${number}/${waits.map((w) => `${w.id}:${w.number}`).join(",")}）`;
+
+/** ツールの結果から、新しく付けた完了待ちを読む（付けていない・印がなければ null） */
+export function waitsMarkOf(result: string): AddedWaits | null {
+  const m = /（完了待ちの印: (\d+)\/(\d+)\/(\d+:\d+(?:,\d+:\d+)*)）/.exec(result);
+  if (!m) return null;
+  const waits = m[3]!.split(",").map((pair) => pair.split(":").map(Number));
+  return { projectId: Number(m[1]), number: Number(m[2]), waits: waits.map(([id, number]) => ({ id: id!, number: number! })) };
 }
 
 const str = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
@@ -113,9 +136,30 @@ const stateLabelOf = (value: unknown): string => {
   return state === null ? "" : TASK_STATE_LABELS[state];
 };
 
-/** edit_task の行（「0063 状態を移す → 実装後レビュー待ち」「0063 レビュー指摘を更新する → 修正済み」） */
+/** 完了待ちの相手の番号（add_waits は相手と理由の組・remove_waits は番号の並び） */
+const waitNumbersOf = (input: Record<string, unknown>): string => {
+  const list: unknown[] = input.kind === "add_waits" ? (Array.isArray(input.waits) ? input.waits.map((w: { number?: unknown } | null) => w?.number) : []) : Array.isArray(input.wait_numbers) ? input.wait_numbers : [];
+  return list.flatMap((n) => (typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? [taskNumberLabel(n, null)] : [])).join("・");
+};
+
+/** edit_task の行の、行き先（状態・指摘の状態・完了待ちの相手。ほかの種類は空） */
+function editTargetOf(input: Record<string, unknown>): string {
+  switch (input.kind) {
+    case "state":
+      return stateLabelOf(input.state);
+    case "update_finding":
+      return labelOf(FINDING_STATUS_LABELS, input.finding_status);
+    case "add_waits":
+    case "remove_waits":
+      return waitNumbersOf(input);
+    default:
+      return "";
+  }
+}
+
+/** edit_task の行（「0063 状態を移す → 実装後レビュー待ち」「0063 レビュー指摘を更新する → 修正済み」「0145 完了待ちを付ける → 0126・0143」） */
 function describeEditTask(input: Record<string, unknown>): string {
-  const to = input.kind === "state" ? stateLabelOf(input.state) : input.kind === "update_finding" ? labelOf(FINDING_STATUS_LABELS, input.finding_status) : "";
+  const to = editTargetOf(input);
   return joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind), to && `→ ${to}`);
 }
 

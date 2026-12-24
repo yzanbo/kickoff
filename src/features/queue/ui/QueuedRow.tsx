@@ -87,10 +87,9 @@ export function QueuedRow({
               e.dataTransfer.effectAllowed = "move";
               e.dataTransfer.setData("text/plain", m.text);
               // 動かしている間は、この行の半透明の写しがカーソルに付いて動く（まとめて動かすときは「n 件」を添える）
-              startDragGhost(e, { source: e.currentTarget.closest(".queued-row"), count: selected ? Math.max(1, selectedCount) : 1 });
+              startDragGhost(e, { source: e.currentTarget.closest(".queued-row"), count: selected ? Math.max(1, selectedCount) : 1, done: dnd.end });
               dnd.startMessage(m.id, selected && selectedCount > 1 ? selection.selected : undefined);
             }}
-            onDragEnd={dnd.end}
           >
             <GripVertical size={13} aria-hidden />
           </span>

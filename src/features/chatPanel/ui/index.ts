@@ -10,7 +10,8 @@ declare module "@/foundation/ui/shell/points" {
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatPanelSettings = { projectBrowserSession: storage.settings.projectBrowserSession } as const;
-export { restoreDraftTabs, useDraftTabSpots, type PlacedDraft } from "./drafts/panelDrafts";
+export { startDraftWindows } from "./drafts/draftWindows";
+export { useDraftTabSpots, type PlacedDraft } from "./drafts/panelDrafts";
 export { useVisibleChildChats, useVisibleChildChatsOf } from "./visibleChildChats";
 export { publishVisibleChildChats } from "./childChatsRelay";
 export { panelFollow, useDraftPlacesArrived } from "./panelFollow";

@@ -6,7 +6,7 @@ import { baseName } from "@shared/foundation/path";
 import type { OpenScope } from "@/foundation/ui/navigation/openScope";
 import { navigate, parse, routeProjectId } from "@/foundation/ui/navigation/router";
 import { setFold } from "@/foundation/ui/hooks/useFold";
-import { postToMainWindow, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
 import { storage } from "./storage";
 import { readSetting } from "@/foundation/ui/storage";
 import { chatSidePanel, knownChat, openInRootSide } from "@/features/chat/ui";
@@ -70,7 +70,7 @@ function viewing(): "allNotes" | "project" | "none" {
 export function showNote(projectId: number, path: string, { line, replace, area = "notes" }: { line?: number; replace?: boolean; area?: NoteArea } = {}): boolean {
   // 別ウィンドウ（⌘K など）からは、メインのウィンドウに頼む（見せる所はメインのウィンドウの画面で決まる。前に出すかは受け手が決める）
   if (parsePopout(location.hash)) {
-    postWindowMessage("showNote", { projectId, area, path, ...(line ? { line } : {}) });
+    postToMainWindow("showNote", { projectId, area, path, ...(line ? { line } : {}) }, { show: "receiver" });
     return false;
   }
   const hidden = isCommonProjectId(projectId);

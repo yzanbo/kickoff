@@ -28,9 +28,9 @@ export function AllDbSectionFrame({ t, section }: { t: AllDbPageState; section: 
       owner={projectId}
       actions={
         <>
-          <IconButton icon={Plus} iconSize={13} label={section.common ? "共通の接続を足す" : CONNECTION_ADD_LABELS.add} onClick={() => t.startDialog({ kind: "add", projectId })} />
-          {!section.common && <IconButton icon={FolderInput} iconSize={13} label={CONNECTION_ADD_LABELS.import} onClick={() => t.startDialog({ kind: "import", projectId })} />}
-          <IconButton icon={Copy} iconSize={13} label={CONNECTION_ADD_LABELS.copy} onClick={() => t.startDialog({ kind: "copy", projectId })} />
+          <IconButton icon={Plus} iconSize={13} label={section.common ? "共通の接続を足す" : CONNECTION_ADD_LABELS.add} onClick={() => t.add(projectId)} />
+          {!section.common && <IconButton icon={FolderInput} iconSize={13} label={CONNECTION_ADD_LABELS.import} onClick={() => t.importFrom(projectId)} />}
+          <IconButton icon={Copy} iconSize={13} label={CONNECTION_ADD_LABELS.copy} onClick={() => t.copy(projectId)} />
         </>
       }
     >

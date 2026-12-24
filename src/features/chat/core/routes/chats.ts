@@ -91,7 +91,7 @@ const todoResolutionSchema = z.object({
  * チャット（エージェントとの会話）の資源: 一覧・始める・詳細・変更（名前・グループ・固定・アーカイブ）・既読・削除・検索（取り決めは @shared/chat/contract.ts の chatContract）。
  * 送る・伝える・止める・巻き戻しは routes/turns.ts（別のプロジェクト・作業場所への移動は workplaceMove、分岐は childChats）。変えたら、変えたあとのチャットを返す
  */
-export function chatRoutes({ store, streamingText, runner, approvals, startNewChat, trashBin, userSent, chatParam, projectParam, fileSnapshots }: ChatRouteDeps) {
+export function chatRoutes({ store, bus, streamingText, runner, approvals, startNewChat, trashBin, userSent, chatParam, projectParam, fileSnapshots }: ChatRouteDeps) {
   return implement(chatContract, {
     context: { chatId: chatParam, projectId: projectParam },
     // プロジェクトのチャット（絞り込みは全プロジェクトの一覧と同じ）
@@ -126,6 +126,8 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
           caller,
         );
         userSent(caller, created.id, input.user_view);
+        // 答えは送った画面にしか届かない。作る間（新しいワークツリーなら数秒）に、その画面が閉じた・下書きのタブをほかのウィンドウへ移したときのために知らせる
+        if (input.draft_key) bus.publish({ type: "draft_sent", draft_key: input.draft_key, chat: created });
         return created;
       },
     },

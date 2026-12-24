@@ -3,9 +3,9 @@ import { onTestFinished, test, vi } from "vitest";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
-import { dispatchPanel, panelStateOf } from "@/features/panel/ui";
+import { closeTab, dispatchPanel, focusedTabOf, newChatTab, openTab, panelStateOf } from "@/features/panel/ui";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
-import { discardDraft, draftOfPanelTab, openDraft, openNewChat, placedDrafts, restoreDraftTabs, setDraftGroup } from "./panelDrafts";
+import { discardDraft, draftOfPanelTab, moveDraftToProject, openDraft, openNewChat, placedDrafts, setDraftGroup } from "./panelDrafts";
 
 installMemoryStorage();
 
@@ -52,15 +52,44 @@ test("下書き: 続けて 2 回開いても、作成先も初めの中身も同
   for (const key of [first, second, third]) discardDraft({ panel, key });
 });
 
-test("下書き: 起動したら、残した下書きを作成先のプロジェクトのチャットのパネルの閉じたタブとして戻す", () => {
-  useChatPanelTestStore();
-  const a = openNewChat("cwin:9:x", { projectId: 9 });
-  // 店を作り直す（再起動）
-  useChatPanelTestStore();
-  restoreDraftTabs();
-  assert.deepEqual(keys("kanban:9"), [a]);
-  assert.equal(panelStateOf("kanban:9").open, false);
-  discardDraft({ panel: "kanban:9", key: a });
+test("下書きを別のプロジェクトへ移すと、移す先のパネルで開き直し、文・名前・固定は残してグループは外し、元の下書きとタブは消す", () => {
+  const store = useChatPanelTestStore();
+  // 移す先の画面が出ている（移る操作はしない）
+  onTestFinished(store.mount("kanban:8"));
+  const key = openNewChat("kanban:7", { projectId: 7, group: 3 }, undefined, { text: "書きかけ", title: "名前", pinned: true });
+  moveDraftToProject({ panel: "kanban:7", key }, 8);
+  assert.deepEqual(keys("kanban:7"), []);
+  const [moved] = keys("kanban:8");
+  assert.deepEqual(draftOf(moved), { key: moved, projectId: 8, text: "書きかけ", attachments: undefined, title: "名前", pinned: true, panel: "", showing: false });
+  assert.equal(draftOf(key), undefined);
+  discardDraft({ panel: "kanban:8", key: moved });
+});
+
+test("チャットの別ウィンドウの下書きは、別のプロジェクトへ移しても、そのウィンドウの同じ位置のタブで前に出す（移す先のパネルは、そのウィンドウにない）", () => {
+  const store = useChatPanelTestStore();
+  const panel = "cwin:win-7-x";
+  store.setOwnership((key) => key === panel);
+  const first = openNewChat(panel, { projectId: 7 }, undefined, { text: "大事な文" });
+  const second = openNewChat(panel, { projectId: 7 }, undefined, { text: "2 つ目" });
+  moveDraftToProject({ panel, key: first }, 8);
+  const [moved, rest] = keys(panel);
+  assert.equal(rest, second);
+  assert.deepEqual([draftOf(moved)?.projectId, draftOf(moved)?.text], [8, "大事な文"]);
+  assert.equal(focusedTabOf(panelStateOf(panel))?.key, moved);
+  assert.equal(draftOf(first), undefined);
+  assert.deepEqual(keys("kanban:8"), []);
+  for (const key of [moved, second]) discardDraft({ panel, key });
+});
+
+test("下書きを開く: 頼まれた欄にもうなければ、いまタブのある欄で表示する（頼んだウィンドウは、置き場所を知らないか古いことがある）", () => {
+  const store = useChatPanelTestStore();
+  onTestFinished(store.mount("kanban:8"));
+  const key = openNewChat("kanban:7", { projectId: 7 });
+  openTab("kanban:8", newChatTab(key));
+  closeTab("kanban:7", key, { keep: true });
+  openNewChat("kanban:8", { projectId: 8 });
+  openDraft({ panel: "kanban:7", key });
+  assert.equal(focusedTabOf(panelStateOf("kanban:8"))?.key, key);
 });
 
 test("写しの店（サイドバーの別ウィンドウ）: 下書きの操作はパネルを変えない", () => {

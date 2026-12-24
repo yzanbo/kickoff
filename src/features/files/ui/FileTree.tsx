@@ -52,7 +52,7 @@ interface Props {
   /** 新しいファイル・フォルダの名前の欄（その中のいちばん上に出す。ファイルの画面だけ） */
   create?: FileCreate;
   /** 行をドラッグできるようにする（ファイルは右のファイルのタブの欄へ落として開く・分ける。paths は運ぶもの = 選んだ行をつかめば選んだものすべて。ファイルの画面だけ） */
-  fileDrag?: (node: TreeNode, paths: () => readonly string[]) => { draggable: true; onDragStart: (e: DragEvent<HTMLElement>) => void; onDragEnd: () => void };
+  fileDrag?: (node: TreeNode, paths: () => readonly string[]) => { draggable: true; onDragStart: (e: DragEvent<HTMLElement>) => void };
   /** 開いたフォルダの行を、中身を流している間だけ上に貼り付ける（ファイルの画面の木。VS Code の Sticky Scroll） */
   sticky?: boolean;
   /** 木の名前（読み上げ） */

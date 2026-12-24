@@ -11,7 +11,7 @@ import { clusterInitial, type TabCluster } from "./tabClusters";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/chatPanel/ui/storage";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { NewChatItem, type NewChatPlace, useChatStates } from "@/features/chat/ui";
+import { NewChatItem, type NewChatPlace, TaskWaitMark, useChatStates } from "@/features/chat/ui";
 import { cornerCounts } from "@shared/chat/stateCounts";
 import { StateCornerCounts, cornerCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf, useChatFamilies, withCountedDescendants } from "@/features/chatList/ui";
 
@@ -30,6 +30,7 @@ import { StateCornerCounts, cornerCountsSummary, StateChatsPopover, chatsByState
  * チップは左右 2 つに区切った 1 つの丸いチップ: 左 = 名前（押すと一覧）、右 = タブを畳む・開く（onToggleCollapsed。ブラウザのタブのグループを畳むのと同じ。右クリックにも同じ項目）。
  * 右側は、開いているときは「‹」（チップへ畳む向き）、畳んでいるときは「3」（まとまりのタブの数 tabCount。表示中のタブを残しているかに関係なく同じ形。
  * 「+3」（隠れているタブの数）だと、表示中のタブを残しているときに「ほかにもある」と読めるため）。
+ * タスクのまとまりは、名前の右に完了待ちの砂時計も出す（中のタブには出さないので、名前を省いているときも残す）。
  * count はサイドバーの見出しと同じ数え方のチャットの数（表示だけ消したタブは数えない。送る前の新しいチャット（下書き）は数える。チップの説明に出す）
  */
 export function TabClusterHead({
@@ -58,7 +59,7 @@ export function TabClusterHead({
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   /** チップをつかんでグループの並びを入れ替える（自分で作ったグループだけ。useClusterReorder の handle） */
-  dragProps?: { draggable: boolean; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void };
+  dragProps?: { draggable: boolean; onDragStart: (e: React.DragEvent) => void };
   /** チップの説明に出す数（サイドバーの見出しと同じ、まとまりのチャットの数） */
   count?: number;
   /** まとまりのタブの数（畳んだときにチップの右側に出す。表示中のタブも数える） */
@@ -110,7 +111,12 @@ export function TabClusterHead({
   // 「まとまりの名前を省略」のときは頭の 1 文字だけ（名前は乗せたときの説明に出る。まとめないときの「チャット」のチップは省かない）
   const [shortSetting] = useSetting(storage.settings.clusterShort);
   const short = shortSetting && !all;
-  const nameText = <span className="panel-tab-cluster-text">{short ? clusterInitial(cluster) : cluster.label}</span>;
+  const nameText = (
+    <>
+      <span className="panel-tab-cluster-text">{short ? clusterInitial(cluster) : cluster.label}</span>
+      <TaskWaitMark task={cluster.task} look="icon" className="panel-tab-cluster-wait" />
+    </>
+  );
   return (
     <span ref={popoverAnchor} className={cx("panel-tab-cluster", all && "all", dragProps && "draggable")} onContextMenu={openMenu} {...dragProps}>
       {/* 1 つの丸いチップを左右に区切る: 左 = 名前（押すと一覧）・右 = 畳む / 開く。角の状態ごとの数はチップ全体の角に重ねる */}

@@ -1,6 +1,7 @@
 // サイドバーのまとまりの出し方（純粋）: 見出しの形・開閉の決まり・固定を分けるか・空のときの案内・ドラッグの間だけ出すか。
 // 描く部品（BucketTree）はこの結果を描くだけで、見出しの表（*Heads.tsx）は見出しの見た目だけを返す
 import { ALWAYS_OPEN, foldRule, type FoldRule } from "@/foundation/ui/hooks/foldRule";
+import type { DragFrom } from "@/foundation/ui/kit/drag/dragKind";
 import { opensByDefault, type BucketKind, type ChatBucket } from "@/features/chatList/ui";
 
 /**
@@ -28,12 +29,15 @@ export interface BucketView {
   splitPinned: boolean;
   /** 中身の代わりの案内（null = 案内のないまとまり） */
   empty: EmptyGuides | null;
-  /** まとまりごと、チャットをドラッグしている間だけ出す（空の「タスクなし」。タスクから外す落とし先として） */
+  /** まとまりごと、このウィンドウのチャットをドラッグしている間だけ出す（空の「タスクなし」。タスクから外す落とし先として） */
   whileDragging: boolean;
 }
 
-/** 見出しを描くか（dragging: チャットをドラッグしているか） */
-export const showsHead = (view: BucketView, dragging: boolean): boolean => view.head === "fold" || (view.head === "dragging" && dragging);
+/** 見出しを描くか（from は運んでいるチャットが来た所。運んでいなければ null。グループの落とし先は、ほかのウィンドウから運んだものも受ける） */
+export const showsHead = (view: BucketView, from: DragFrom | null): boolean => view.head === "fold" || (view.head === "dragging" && from !== null);
+
+/** まとまりを描くか（タスクの落とし先は、このウィンドウで運んでいるものだけを受ける） */
+export const showsBucket = (view: BucketView, from: DragFrom | null): boolean => !view.whileDragging || from === "local";
 
 /** ページのまとまりの出し方を決めるのに要る、ページの組み立ての結果（pageBucketsModel） */
 export interface PageLayout {

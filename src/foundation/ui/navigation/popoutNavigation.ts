@@ -5,7 +5,8 @@ import { revealPage } from "@/foundation/ui/lib/overlays";
 import { open } from "./open";
 import { parsePopout, popoutPath, type PopoutRoute } from "./popout";
 import { navigate, parse } from "./router";
-import { onWindowMessage, postToMainWindow } from "./windowBus";
+import { postToMainWindow } from "./mainWindow";
+import { onWindowMessage } from "./windowBus";
 
 declare module "./windowBus" {
   interface WindowMessageMap {

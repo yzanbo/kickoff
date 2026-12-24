@@ -1,5 +1,5 @@
 // ほかのプロジェクトへ移す確かめの文（純粋関数）。コアの移す処理（POST /api/chats/:chatId/move）と同じ前提に立つ: 子チャット（孫も）は
-// アーカイブ済みも一緒に移り、移したチャットはどれも、グループ・作業場所（moveChatWorkplace）とタスク（projectMoved）から外れる
+// アーカイブ済みも一緒に移り、移したチャットはどれも、グループ・作業場所（コアの moveChats）とタスク（projectMoved）から外れる
 import type { Chat } from "@shared/chat/types";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
 

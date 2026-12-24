@@ -19,6 +19,8 @@ export const absolutePath = z.string().refine((p) => path.isAbsolute(p), { messa
 /** 絶対パスか、ホームフォルダの印（HOME_FOLDER。共通のターミナルの開く場所。受けた側が展開する） */
 const absoluteOrHome = z.string().refine((p) => p === HOME_FOLDER || path.isAbsolute(p), { message: "絶対パスではありません" });
 export const positiveInt = z.number().int().positive();
+/** 別ウィンドウの行き先・同じウィンドウかの見分け（どちらも "/popout/…" で始まる URL のハッシュ） */
+const popoutPath = z.string().startsWith("/popout/").max(4000);
 const terminalId = z.enum(EXTERNAL_TERMINALS.map((t) => t.id));
 /** 外部のブラウザ（EXTERNAL_BROWSERS の id か、既定のブラウザ default） */
 const browserId = z.enum(EXTERNAL_BROWSER_SETTINGS);
@@ -56,11 +58,12 @@ export const foundationArgs = {
     pickReferences: none,
   },
   windows: {
-    openPopout: z.tuple([z.string().startsWith("/popout/").max(4000), z.string().max(WINDOW_TITLE_MAX), z.object({ x: z.number().finite(), y: z.number().finite() }).nullable()]),
+    openPopout: z.tuple([popoutPath, popoutPath, z.string().max(WINDOW_TITLE_MAX), z.object({ x: z.number().finite(), y: z.number().finite() }).nullable()]),
     captureRegion: z.tuple([
       z.object({ x: z.number().finite().min(0), y: z.number().finite().min(0), width: z.number().finite().positive().max(20_000), height: z.number().finite().positive().max(20_000) }),
     ]),
     focusMain: none,
+    openMain: none,
     closeSelf: none,
     requestClose: none,
     setAlwaysOnTop: z.tuple([z.boolean()]),
@@ -72,7 +75,7 @@ export const foundationArgs = {
   leave: {
     reply: z.tuple([positiveInt, z.discriminatedUnion("state", [z.object({ state: z.literal("working") }), z.object({ state: z.literal("waiting") }), z.object({ state: z.literal("done"), result: leaveResult })])]),
     dirtyFile: z.tuple([z.string().max(5000), z.array(z.string().max(4000)).max(20_000)]),
-    prepare: z.tuple([z.object({ windows: z.array(z.string().startsWith("/popout/").max(4000)).max(20), under: z.array(z.string().min(1).max(5000)).max(20) }), z.string().max(300)]),
+    prepare: z.tuple([z.object({ windows: z.array(popoutPath).max(20), under: z.array(z.string().min(1).max(5000)).max(20) }), z.string().max(300)]),
     finish: z.tuple([positiveInt, z.enum(LEAVE_FINISHES)]),
   },
   externalApps: {

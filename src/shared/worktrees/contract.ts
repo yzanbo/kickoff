@@ -1,13 +1,14 @@
 // ワークツリーの取り決め（一覧・ブランチ名の案・作る・［AI で整える］・消す前の確かめ・消す）。ルートは src/features/worktrees/core/routes/worktrees.ts
 // 作る・消すと、そのあとの一覧（実行環境と作業場所の色つき）を返す。PR の知らせ（worktreePrsContract）のルートは github の core/routes/worktreePrs.ts。
 // 全変更の数（allChangesContract）は src/features/worktrees/core/routes/allChanges.ts、後片付け（worktreeCleanupsContract）は routes/cleanups.ts
+import type { ChatCleanupAction } from "@shared/chat/chatCleanup";
 import { empty, route, type Contract, type WorkdirQuery } from "@shared/foundation/contract";
 import type { BranchSuggestBody, BranchSuggestions, WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { WorktreeBase, WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
 import type { WorktreeCleanupStatus } from "./cleanup";
 import type { WorktreeEnvSetupBody, WorktreeEnvSetupResult } from "./envTypes";
-import type { PrChatAction, PrWorktreeAction } from "./prNotice";
+import type { PrWorktreeAction } from "./prNotice";
 import type { AllChanges } from "./types";
 
 /**
@@ -66,7 +67,7 @@ export const worktreesContract = {
  */
 export interface PrCleanupBody {
   worktree_action: PrWorktreeAction;
-  chat_action: PrChatAction;
+  chat_action: ChatCleanupAction;
   force: boolean;
   down_volumes: boolean;
   drop_db_connections: boolean;

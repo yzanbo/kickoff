@@ -11,6 +11,8 @@
 
   /* 縮める前は、縮めた高さの分だけが残るまで上に隠れる */
   .task-next {
+    --task-next-tone: var(--dot-needs-input);
+
     position: sticky;
     top: calc(-1 * var(--task-next-extra));
     z-index: 1;
@@ -24,8 +26,16 @@
     margin-bottom: var(--task-next-extra);
   }
 
+  .task-next[data-tone="ai"] {
+    --task-next-tone: var(--dot-running);
+  }
+
+  .task-next[data-tone="both"] {
+    --task-next-tone: var(--chart-4);
+  }
+
   .task-next-box {
-    --notice-tone: var(--dot-needs-input);
+    --notice-tone: var(--task-next-tone);
 
     display: flex;
     flex-direction: column;
@@ -33,29 +43,41 @@
     padding: 8px 10px;
   }
 
-  .task-next[data-tone="ai"] .task-next-box {
-    --notice-tone: var(--dot-running);
+  .task-next-status {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 
-  .task-next[data-tone="both"] .task-next-box {
-    --notice-tone: var(--chart-4);
-  }
-
+  /* 狭ければ、見出しは省かずに折り返し、バッジと進みを次の行へ回す */
   .task-next-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 2px 8px;
-    font-size: var(--fs-12);
+    gap: 4px 8px;
   }
 
-  .task-next-turn {
-    flex: none;
+  .task-next-title {
+    min-width: 0;
+    font-size: var(--fs-14);
     font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .task-next-badge {
+    --tag-color: var(--task-next-tone);
+    --tag-fg: var(--text);
+
+    flex: none;
+    font-size: var(--fs-11);
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
   }
 
   .task-next-progress {
+    margin-left: auto;
+    font-size: var(--fs-12);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -98,7 +120,7 @@
     display: none;
   }
 
-  /* 縮めた 1 行: 誰の番か・短い様子（進みがあれば進み）・ボタン 1 つ */
+  /* 縮めた 1 行: 見出し・バッジ・進み（なければ文）・ボタン 1 つ。狭ければ、進みと文から先に省く */
   .task-next[data-compact] .task-next-box {
     box-sizing: border-box;
     flex-direction: row;
@@ -107,18 +129,24 @@
     padding-block: 0;
   }
 
-  .task-next[data-compact] .task-next-head {
+  .task-next[data-compact] :is(.task-next-status, .task-next-head) {
     display: contents;
   }
 
-  .task-next[data-compact] .task-next-turn {
+  /* 2 文字の作業の名前（設計・実装）は、長いボタンと並んでも省かない */
+  .task-next[data-compact] .task-next-title {
+    min-width: 2em;
+    overflow: hidden;
     font-size: var(--fs-12);
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .task-next[data-compact] :is(.task-next-text, .task-next-progress) {
     display: block;
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
+    margin-left: 0;
     overflow: hidden;
     font-size: var(--fs-12);
     white-space: nowrap;
@@ -134,6 +162,12 @@
   .task-next[data-compact] :is(.task-next-buttons, .task-next-to-top) {
     display: flex;
     flex: 0 1 auto;
+    margin-left: auto;
+  }
+
+  /* 絵の付いたボタン（「チャットを開く」）は名前を省けないので縮めない（縮めると左のバッジに重なる） */
+  .task-next[data-compact] .task-next-buttons:has(> .task-next-keep > svg) {
+    flex: none;
   }
 
   /* 縮めた枠の下に、キーで移った先が隠れないように */

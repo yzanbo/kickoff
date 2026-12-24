@@ -6,6 +6,7 @@ import { TagButton } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
 import { open } from "@/foundation/ui/navigation/open";
 import { TaskStateBadge, TaskStateChip } from "./ChatTaskState";
+import { TaskWaitChip } from "./TaskWaitChip";
 
 /** タスクの番号（名前の前に薄く。名前の文の先頭に置けば、名前を省略しても切れずに残る。中身は chatLabelParts の task.number） */
 function TaskNumber({ number }: { number: string }) {
@@ -65,10 +66,10 @@ export function TaskNumberChip({ projectId, number, project = null, className }:
 }
 
 /**
- * 見出しの名前の前後に置くタスクの番号と状態（どちらもチップで、押すとツールパネルのタスクでそのタスクを開く）。children は名前の部品。
+ * 見出しの名前の前後に置くタスクの番号と状態・完了待ち（どれもチップで、押すとツールパネルのタスクでそのタスクを開く）。children は名前の部品。
  * タスクのないチャットは children だけ（見出しの並べ方は使う側の行のまま）
  */
-export function ChatTaskChips({ chat, children }: { chat: { project_id: number; task: Pick<ChatTask, "number" | "state"> | null }; children: ReactNode }) {
+export function ChatTaskChips({ chat, children }: { chat: { project_id: number; task: Pick<ChatTask, "number" | "state" | "waits"> | null }; children: ReactNode }) {
   const task = chat.task;
   if (!task) return children;
   return (
@@ -76,6 +77,7 @@ export function ChatTaskChips({ chat, children }: { chat: { project_id: number; 
       <TaskNumberChip projectId={chat.project_id} number={task.number} />
       {children}
       <TaskStateChip state={task.state} {...taskOpener(chat.project_id, task.number, taskNumberLabel(task.number, null))} />
+      <TaskWaitChip projectId={chat.project_id} task={task} />
     </>
   );
 }

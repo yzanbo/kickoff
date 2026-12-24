@@ -5,7 +5,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { TagButton } from "@/foundation/ui/kit/Tag";
 import type { OptionProps } from "@/foundation/ui/kit/list/useRovingList";
-import { ChatLabel, ChatStateMark } from "@/features/chat/ui";
+import { ChatLabel, ChatStateMark, TaskWaitMark } from "@/features/chat/ui";
 import { ChildDepthMark } from "@/features/childChats/ui";
 import { useProjects } from "@/features/projects/ui";
 import { PaletteChatChips, PaletteProjectMark } from "@/features/chatList/ui/PaletteChatParts";
@@ -15,14 +15,14 @@ import type { ActiveChatsListState } from "./useActiveChatsList";
 export interface ActiveChatRowLook {
   /** 行にプロジェクト名を出す（まとめないで、いくつかのプロジェクトが混ざるとき） */
   showProject: boolean;
-  /** タスクのチップを出す（タスク別では枠の見出しに出ているので出さない） */
+  /** タスクのチップと完了待ちの砂時計を出す（タスク別では枠の見出しに出ているので出さない） */
   showTask: boolean;
   /** タスクの枠の中の行（枠の見た目のクラスを付ける） */
   inTask: boolean;
 }
 
 /**
- * 状態ごとの一覧の 1 行（どの置き方・まとめ方でも同じ中身）: 状態の印・子チャットの深さ・名前・グループと作業場所のチップ・タスクのチップ・
+ * 状態ごとの一覧の 1 行（どの置き方・まとめ方でも同じ中身）: 状態の印・子チャットの深さ・名前・完了待ちの砂時計・グループと作業場所のチップ・タスクのチップ・
  * プロジェクト名・最近動いた時刻。行のどこを押してもチャットを開く。
  * 「チャットを開く」ボタン（印・名前・チップ。キーボードでたどる所）とタスクのチップのボタンは並べ、入れ子にしない。
  * タスクのチップはマウスで押すもの（キーボードではチャットを開いてからタスクへ行く）なので、↑↓ でたどらない（tabIndex -1）。
@@ -47,6 +47,7 @@ export function ActiveChatRow({ chat, list, look, option, active = false }: { ch
         <span className="palette-label">
           <ChatLabel chat={chat} withTask={false} />
         </span>
+        <TaskWaitMark task={task} look="icon" />
         <PaletteChatChips chat={chat} />
       </button>
       {task && (

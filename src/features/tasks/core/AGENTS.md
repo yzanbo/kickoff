@@ -4,14 +4,15 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 
 ## 地図
 - `tools.ts`: ツールの組（order 65）と使い方の文（共通のチャットには足す）。名前・種類・表示の文は `@shared/tasks/tools.ts`
-- `aiTaskBase.ts`: `toolTarget`・`approveTaskWrite`・つながりの文。中身は `aiTaskReads.ts`・`aiTaskWrites.ts`（`aiTaskSteps.ts`・`aiTaskRefs.ts`）・`aiTaskFindings.ts`・`aiTaskGitHub.ts`・`aiTaskProposals.ts`
-- `aiView.ts`: AI に見せる形。文は純粋な `aiText.ts`・`aiReviewText.ts`・`aiGitHubText.ts`
+- `aiTaskBase.ts`: `toolTarget`・`approveTaskWrite`・つながりの文。中身は `aiTaskReads.ts`・`aiTaskWrites.ts`（`aiTaskSteps.ts`・`aiTaskRefs.ts`）・`aiTaskFindings.ts`・`aiTaskGitHub.ts`・`aiTaskWaits.ts`・`aiTaskProposals.ts`
+- `aiView.ts`: AI に見せる形。文は純粋な `aiText.ts`・`aiReviewText.ts`・`aiGitHubText.ts`・`aiWaitText.ts`
 - `turnParts.ts`: 指示に添える文脈（order 65）。`turnNotes.ts`: 終わりの通知に添える行（`addTurnNote`）
 - `githubStates.ts`: GitHub 紐づけの状態（github の `lookupItems` に聞く。組み立てが両方を作ったときだけ `provideGitHub` でつなぐ）
 - `stepLists.ts`・`stepListModel.ts`・`stepEdits.ts`・`db/steps.ts`: ステップのリストと完了条件
 - `reviewEdits.ts`・`reviewRoundModel.ts`・`reviewSnapshot.ts`・`viewpointEdits.ts`・`aiTaskReviews.ts`: レビューの回と観点
 - `findingEdits.ts`・`findingModel.ts`・`fixTargets.ts`・`db/fixRecords.ts`: 指摘のチップ・答え・☑・AI が変えられる状態の組（`AI_FINDING_MOVES`）と修正の記録
 - `locks.ts`・`lockModel.ts`・`stallModel.ts`・`glance.ts`・`lockWatch.ts`: ロックと止まり方、その変わりの見張り
+- `waitEdits.ts`・`waitModel.ts`・`waitRoutes.ts`・`db/waits.ts`: 完了待ち（`docs/task-waits.md`）
 - `closing/`: 片付け（`closing/AGENTS.md`）・`branches/`: 使ったブランチの記録（`branches/AGENTS.md`）
 - `afterRestore.ts`: DB を控えに戻したあと、DB より新しいタスクの控えを別の名前で写して残す（ゴミ箱の直しより先）
 

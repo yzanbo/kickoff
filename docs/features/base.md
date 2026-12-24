@@ -9,6 +9,7 @@
 | BASE-002 | 片付けてから終える | 土台:desktop | M |
 | BASE-003 | 作業中のチャットがあれば終える前に確かめる | 土台:desktop | T:quitConfirm |
 | BASE-063 | ⌘Q・本体を閉じる・更新・控えに戻す前に、保存していない書きかけを全部のウィンドウで確かめる（控えに残るノートは ⌘Q では聞かない） | 土台:desktop | T:leaveSession,leaveCalls,leaveRequests,closeGuard,quitConfirm,M |
+| BASE-064 | 別ウィンドウから本体に頼んだこと（下書き・チャット・ノート・ツールパネルの画面を開く、右の欄などに戻す）は、本体を閉じていても、開いて準備ができてから届く（届くまで、戻す別ウィンドウは中身を持ったまま閉じない） | 土台:ui | T:mainWindow,windowRequests,popoutDock,M |
 | BASE-004 | コアを別のプロセスで動かし落ちたら作り直す | 土台:desktop | M |
 | BASE-005 | 起動直後に地の色と骨組みをすぐ描く | 道具 | M |
 | BASE-006 | 起動の記録を残す | 土台:desktop | M |
@@ -18,7 +19,7 @@
 | BASE-010 | ⇧⌘S で書きかけをすべて保存する | app | M |
 | BASE-011 | DB を作り直したら ID 付きの表示の設定を捨てる | 土台:ui | T:prepareStorage |
 | BASE-012 | チャットを完全に消すと、使っていた AI の会話も消す（ほかのチャット・もう片方の Kickoff が使うものは残す） | chat | T:sessionTrash,sessionCleanup |
-| BASE-013 | 消したものを 3 日残し、元に戻す・待たずに完全に消す（親のチャットを完全に消すと、先にゴミ箱に入れた子も消える） | trash | T:routes.trash,routes.trashChats |
+| BASE-013 | 消したものを 3 日残し、元に戻す・待たずに完全に消す（親のチャットを完全に消すと、先にゴミ箱に入れた子も消える。親をほかのプロジェクトへ移すと、ゴミ箱の子は親から外れて元のプロジェクトに残る） | trash | T:routes.trash,routes.trashChats,moveToProject |
 | BASE-014 | ツールパネルの「ゴミ箱」で見て戻す | trash | E:trash-restore |
 | BASE-015 | 消した直後の知らせから元に戻す | trash | M |
 | BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,routes.trash |

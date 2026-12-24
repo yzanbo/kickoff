@@ -80,6 +80,11 @@
     text-overflow: ellipsis;
   }
 
+  /* 完了待ちの文は、名前が読めるように行の半分まで */
+  .header-tasks-waits {
+    max-width: 50%;
+  }
+
   .header-tasks-note {
     margin: 0;
     padding: 6px;

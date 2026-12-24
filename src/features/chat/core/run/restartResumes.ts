@@ -45,18 +45,17 @@ export function restartResumes(shell: RunShell) {
   return {
     /**
      * 起動したとき: 前回の終了で作業の途中で止まったチャット（interrupted）と、自動で送るまま送信待ちが残ったチャット（先頭の上に線がなく、作業していない）は、
-     * 起動しただけでは続けず・送らず、利用者に聞く門を立てる
+     * 起動しただけでは続けず・送らず、利用者に聞く門を立てる。預かったまま残った指示は、先に送信待ちへ移す（中身を見せて一緒に聞くため）
      */
     askOnBoot(interrupted: number[]) {
       const stopped = new Set(interrupted);
+      const saved = store.outbox.list().map((s) => s.chatId);
+      for (const chatId of saved) shell.dispatch(chatId, { type: "park_now" });
       const queued = new Set(
-        store.outbox
-          .list()
-          .map((saved) => saved.chatId)
-          .filter((chatId) => {
-            const { outbox } = shell.runs.get(chatId).run;
-            return outbox.later.length > 0 && !outbox.paused && outbox.stops[0] !== 0 && !shell.isBusy(chatId);
-          }),
+        saved.filter((chatId) => {
+          const { outbox } = shell.runs.get(chatId).run;
+          return outbox.later.length > 0 && !outbox.paused && outbox.stops[0] !== 0 && !shell.isBusy(chatId);
+        }),
       );
       for (const chatId of new Set([...stopped, ...queued])) shell.dispatch(chatId, { type: "gates", patch: { restart: { interrupted: stopped.has(chatId), queued: queued.has(chatId) } } });
     },

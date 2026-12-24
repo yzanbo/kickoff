@@ -106,6 +106,7 @@ const EVENTS: Record<RunEvent["type"], RunEvent[]> = {
   recovery_resumed: [{ type: "recovery_resumed" }],
   forget_interrupted: [{ type: "forget_interrupted" }],
   answer_restart: (["send", "continue", "pause"] as const).map((action): RunEvent => ({ type: "answer_restart", action, agents: [], workflows: [] })),
+  park_now: [{ type: "park_now" }],
   gates: [{ type: "gates", patch: { restart: null } }],
   set_paused: [{ type: "set_paused", paused: false }],
 };
@@ -207,6 +208,9 @@ test("待っている再開をやめる: 数えるものは全部やめて数え
     assert.deepEqual(kinds(run(s, [{ type: "workplace_released" }, { type: "online" }, { type: "clock", now: Date.parse(NOW) }], false).effects), [], name);
   }
   assert.deepEqual(run(STATES.作業の終わり, [{ type: "drop_waiting" }], false).s, STATES.作業の終わり);
+  // 前から止めていた送信待ちに預かりを足しても、まとめて止めるだけ（線を足すと、自動で送るに戻したときに預かりのあとでもう一度止まる）
+  const { outbox } = run({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, now: [row("い")], later: [row("次")], paused: true } }, [{ type: "drop_waiting" }], false).s;
+  assert.deepEqual([outbox.later.map((m) => m.text), outbox.paused, outbox.stops], [["い", "次"], true, []]);
   // 聞いていた確かめは取り下げ、起動したときの印も外す
   assert.deepEqual(kinds(run(STATES.再開するか聞いている, [{ type: "drop_waiting" }], false).effects), ["withdraw_ask"]);
   assert.deepEqual(kinds(run(STATES.起動したときの確かめ, [{ type: "drop_waiting" }], false).effects), ["resume_pending"]);

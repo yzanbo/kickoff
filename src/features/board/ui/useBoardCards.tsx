@@ -53,9 +53,8 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
         // 選んでいるカードをつかめば、選んだものすべてを運ぶ。薄く出す（data-drag-source）のは、ドラッグの絵を写したあと
         start: (e: DragEvent) => {
           const ids = draggedIds(chat.id, selection?.ids);
-          startChatDrag(e, ids, () => setDragChats(ids));
+          startChatDrag(e, ids, { after: () => setDragChats(ids), done: () => setDragChats([]) });
         },
-        end: () => setDragChats([]),
       },
       editing: Boolean(rename.editorFor(chat)),
     }),

@@ -117,6 +117,7 @@ export const newChatSchema = z
     github: githubLinkSchema.optional(),
     provider: z.enum(PROVIDER_IDS).optional(),
     task_number: z.number().int().positive().optional(),
+    draft_key: z.string().min(1).max(200).optional(),
   })
   .refine(hasContent, CONTENT_REQUIRED);
 

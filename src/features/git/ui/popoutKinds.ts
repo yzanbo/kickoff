@@ -15,6 +15,7 @@ export const changesPopout: PopoutKind<"changes"> = {
   // 移るファイルはいちばん後ろ（同じウィンドウかは focus を除いて見る）
   fields: { chatId: { kind: "number", param: "chat" }, projectId: { kind: "number", param: "project" }, worktree: "string?", noDock: "number?", focus: "string?" },
   keyIgnores: ["focus"],
+  takesReopened: true,
   label: "変更",
   Page: ChangesPopoutPage,
   dockLabel: () => ({ label: "ツールパネルに戻す", tip: "メインのウィンドウのツールパネルの変更で開き直して、このウィンドウを閉じる" }),

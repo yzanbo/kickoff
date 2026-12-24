@@ -1,17 +1,18 @@
-// 全 DB の画面の状態と操作（欄の並び・開いている接続・接続を作る・写す・取り込むダイアログ・行の右クリック・2 欄の出し方。欄の中は AllDbSections、右は AllDbDetail。描くのは AllDbPage）
+// 全 DB の画面の状態と操作（欄の並び・開いている接続・接続を足す・写す・取り込む・行の右クリック・2 欄の出し方。欄の中は AllDbSections、右は AllDbDetail。描くのは AllDbPage）
 import { useState } from "react";
 import type { DbConnection } from "@shared/database/types";
 import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useAllViewProjects, useAllViewSelection } from "@/features/projects/ui";
 import { storage } from "@/features/database/ui/storage";
+import { openConnectionDialog, openCopyConnectionDialog, openImportConnectionDialog } from "@/features/database/ui/connection/connectionDialogs";
+import type { DbPrepTarget } from "@/features/database/ui/state/dbClientContext";
 import { requestDbClient } from "@/features/database/ui/state/dbClientRequests";
 import { dbSurfaceKey } from "@/features/database/ui/state/surface";
 import { allDbSelectedText, parseAllDbSelected, type AllDbSelection } from "@/features/database/ui/state/allDbSelection";
 import { confirmLeaveAllDb } from "@/features/database/ui/state/allDbLeave";
 import { allDbSections } from "./allDbModel";
 import { allDbMenuActions } from "./allDbMenu";
-import type { AllDbDialog } from "./AllDbDialogs";
 
 /** 右の DB クライアントに要る幅（DB クライアントの中にも選んだ接続の木があるので広め） */
 const DETAIL_MIN_WIDTH = 560;
@@ -24,8 +25,8 @@ export function useAllDbPage() {
   // しまった・消したプロジェクトのものは開かない
   const [selected, select] = useAllViewSelection(storage.settings.allSelected, { parse: parseAllDbSelected, format: allDbSelectedText }, (s) => byId.has(s.projectId));
   const layout = useListDetail({ width: storage.settings.allListWidth, hidden: storage.settings.allListHidden, min: 220, keep: DETAIL_MIN_WIDTH, detailMin: DETAIL_MIN_WIDTH, hasSelection: !!selected });
-  /** 開いているダイアログ（閉じていれば null） */
-  const [dialog, setDialog] = useState<AllDbDialog | null>(null);
+  /** 開いている準備のコマンドのダイアログ（閉じていれば null） */
+  const [prep, setPrep] = useState<{ projectId: number; target: DbPrepTarget } | null>(null);
   /** 行の右クリックの接続のメニュー（持ち主と接続） */
   const menu = useContextMenu<{ projectId: number; connection: DbConnection }>();
 
@@ -53,6 +54,10 @@ export function useAllDbPage() {
     if (await confirmLeaveAllDb("一覧へ戻ります。")) select(null);
   };
 
+  /** 作った・写した・取り込んだ接続は、すぐ右に開く */
+  const onCreated = (c: DbConnection) => void open({ projectId: c.project_id, connectionId: c.id });
+  const add = (projectId: number) => openConnectionDialog({ projectId, connection: null, worktree: null, onSaved: onCreated });
+
   return {
     common,
     projects,
@@ -63,20 +68,19 @@ export function useAllDbPage() {
     open,
     follow,
     close,
-    dialog,
-    /** ダイアログを開く（見出しの 足す・写す・取り込む） */
-    startDialog: (next: AllDbDialog) => setDialog(next),
-    /** ダイアログを閉じる（そのダイアログが開いたままのときだけ。閉じる知らせより先に次のダイアログに替わっても消さない） */
-    endDialog: (closing: AllDbDialog) => setDialog((current) => (current === closing ? null : current)),
-    /** 作った・写した・取り込んだ接続をすぐ開く */
-    onCreated: (c: DbConnection) => void open({ projectId: c.project_id, connectionId: c.id }),
+    prep,
+    closePrep: () => setPrep(null),
+    /** 接続を足す・写す・取り込む（欄の見出し。共通には取り込まない） */
+    add,
+    copy: (projectId: number) => openCopyConnectionDialog({ projectId, onCopied: onCreated }),
+    importFrom: (projectId: number) => openImportConnectionDialog({ projectId, onImported: onCreated }),
     menu,
-    /** 行の右クリックのメニューの開く先（タブは右の DB クライアントに、編集・準備のダイアログはこの画面に開く） */
+    /** 行の右クリックのメニューの開く先（タブは右の DB クライアントに開く。編集・準備のダイアログは、右のプロジェクトを替えずに開く） */
     menuActions: (projectId: number) =>
       allDbMenuActions(projectId, {
         open,
-        edit: (owner, connection) => setDialog(connection ? { kind: "edit", projectId: owner, connection } : { kind: "add", projectId: owner }),
-        prep: (owner, target) => setDialog({ kind: "prep", projectId: owner, target }),
+        edit: (owner, connection) => (connection ? openConnectionDialog({ projectId: owner, connection, worktree: null }) : add(owner)),
+        prep: (owner, target) => setPrep({ projectId: owner, target }),
       }),
     layout,
   };

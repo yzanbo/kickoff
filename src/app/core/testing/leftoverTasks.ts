@@ -33,7 +33,7 @@ export function setupLeftovers() {
       /** GitHub 側の様子 */
       remotes: async () => (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup/remotes", { params })).body as RemoteCheckResult[],
       close: async (picks: ClosingPick[], body: Partial<ClosingBody> = {}) =>
-        (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: false, picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome,
+        (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", chat_action: "keep", picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome,
     };
   };
   /** チャットを本体へ移す（ワークツリーは残る） */

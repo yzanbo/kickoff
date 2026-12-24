@@ -15,7 +15,8 @@ test("起動したときの再開の確かめ: 止めておくか・線は保ち
   const row = (id: string, text: string) => ({ id, text, options: {}, attachments: [], created_at: "2026-11-07T00:00:00.000Z" });
   const [sendChat, continueChat, pauseChat, pausedChat, stoppedChat] = ["送る", "続ける", "止める", "止めていた", "線で待つ"].map(make);
   store.outbox.save(sendChat.id, { now: [], later: [row("s1", "送る 1"), row("s2", "送る 2")], paused: false, stops: [1] });
-  store.outbox.save(continueChat.id, { now: [], later: [row("c1", "続けてから 1")], paused: false, stops: [] });
+  // 落ちたときに預かっていた指示は、送信待ちの頭に並べて一緒に聞く
+  store.outbox.save(continueChat.id, { now: [row("n1", "預かっていた 1")], later: [row("c1", "続けてから 1")], paused: false, stops: [] });
   store.outbox.save(pauseChat.id, { now: [], later: [row("p1", "止める 1")], paused: false, stops: [] });
   store.outbox.save(pausedChat.id, { now: [], later: [row("q1", "止めていた 1")], paused: true, stops: [] });
   store.outbox.save(stoppedChat.id, { now: [], later: [row("t1", "線で待つ 1")], paused: false, stops: [0] });
@@ -32,7 +33,7 @@ test("起動したときの再開の確かめ: 止めておくか・線は保ち
     restarted.restartResumes().map((r) => [r.chat_id, r.messages.length, r.messages[0].text, r.interrupted, r.queued]),
     [
       [sendChat.id, 2, "送る 1", false, true],
-      [continueChat.id, 1, "続けてから 1", true, true],
+      [continueChat.id, 2, "預かっていた 1", true, true],
       [pauseChat.id, 1, "止める 1", false, true],
     ],
   );
@@ -53,7 +54,7 @@ test("起動したときの再開の確かめ: 止めておくか・線は保ち
   assert.ok(prompts.includes("送る 1"));
   assert.ok(!prompts.includes("送る 2"));
   const resumeAt = prompts.findIndex((p) => p.includes("アプリの終了で止まったところから"));
-  assert.ok(resumeAt >= 0 && prompts.indexOf("続けてから 1") > resumeAt);
+  assert.ok(resumeAt >= 0 && prompts.indexOf("預かっていた 1") > resumeAt && prompts.indexOf("続けてから 1") > prompts.indexOf("預かっていた 1"));
   // 止めておく: 止めています にして送らない
   assert.equal(restarted.live(pauseChat.id).queue.paused, true);
   assert.ok(!prompts.includes("止める 1"));
@@ -178,6 +179,61 @@ test("起動したときの再開の確かめ: 作業中に伝えた発言より
   // 止まった作業の終わりの記録があるとき
   store.events.add(chat.id, { type: "result", status: "cancelled" });
   assert.deepEqual(agentIds(), ["early", "late"]);
+});
+
+test("起動したときの再開の確かめ: 作業場所を移しているだけ・AI を切り替えているだけのチャットは、終えても作業の途中で止まったことにしない。その間に預かった指示は、始めずに残し、送信待ちとして聞いてから 1 回だけ送る", async () => {
+  const { store, runner, project, provider, approvals, providers, usage } = setup(async () => ({ status: "completed", sessionId: "s1" }));
+  const make = (title: string) => store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed", model: null }).id;
+  const [moving, told, switching] = ["移している", "移している間に送った", "切り替えている"].map(make);
+  await runner.withIdleChats([moving, told], "move_workplace", "移動", () =>
+    runner.withIdleChat(switching, "switch_provider", "AI の切り替え", async () => {
+      assert.equal((await runner.message(told, { text: "途中で送った", when: "now" })).result, "held");
+      assert.deepEqual(runner.busyChats().map((c) => c.id), [moving, told, switching]);
+      runner.shutdown();
+    }),
+  );
+  // 終える前に移し終えても、そこから作業を始めない
+  await settle();
+  assert.equal(provider.calls.length, 0);
+  const interrupted = store.chats.recoverInterrupted("中断しました");
+  assert.deepEqual(interrupted, []);
+  const restarted = createChatRunner({ store, approvals, providers, usage, interrupted });
+  assert.deepEqual(
+    restarted.restartResumes().map((r) => [r.chat_id, r.interrupted, r.queued, r.messages.map((m) => m.text)]),
+    [[told, false, true, ["途中で送った"]]],
+  );
+  await restarted.resolveRestartResumes([{ chatId: told, action: "send" }]);
+  await until(() => provider.calls.length === 1 && !restarted.isBusy(told));
+  assert.deepEqual([provider.calls.map((c) => c.prompt), restarted.live(told).queue.messages], [["途中で送った"], []]);
+});
+
+test("起動したときの再開の確かめ: 送信待ちを止めていた・線を置いていたチャットでも、預かっていた指示は聞いて先に送り、前からの送信待ちは線で待つ。開いたままの書き直しの欄からも続けられる", async () => {
+  const { store, provider, project, approvals, providers, usage } = setup(async () => ({ status: "completed", sessionId: "s1" }));
+  const row = (id: string, text: string) => ({ id, text, options: {}, attachments: [], created_at: "2026-11-07T00:00:00.000Z" });
+  /** 終えたときの箱を残したチャット（running: 落ちて、作業中のまま残った） */
+  const left = (title: string, status: "running" | "completed", box: { paused: boolean; stops: number[] }) => {
+    const chat = store.chats.create({ project_id: project.id, provider: "claude", title, status, model: null });
+    store.outbox.save(chat.id, { now: [row(`${title}-n`, `${title}いま`)], later: [row(`${title}-l`, `${title}次`)], ...box });
+    return chat.id;
+  };
+  const ids = [left("止めた", "completed", { paused: true, stops: [] }), left("上に線", "completed", { paused: false, stops: [0] }), left("あとに線", "completed", { paused: false, stops: [1] }), left("落ちた", "running", { paused: true, stops: [] })];
+  const restarted = createChatRunner({ store, approvals, providers, usage, interrupted: store.chats.recoverInterrupted("中断しました") });
+  assert.deepEqual(
+    restarted.restartResumes().map((r) => [r.messages.map((m) => m.text), r.stops, r.interrupted, r.queued]),
+    [
+      [["止めたいま", "止めた次"], [1], false, true],
+      [["上に線いま", "上に線次"], [1], false, true],
+      [["あとに線いま", "あとに線次"], [2], false, true],
+      [["落ちたいま", "落ちた次"], [1], true, true],
+    ],
+  );
+  // 終える前から開いていた書き直しの欄: 同じ行のまま保存できる
+  restarted.editing(ids[0], "now", ["止めた-n"]);
+  await restarted.queue(ids[0], [{ op: "edit", id: "止めた-n", text: "直した" }]);
+  await restarted.resolveRestartResumes(ids.map((chatId) => ({ chatId, action: "send" })));
+  await until(() => ids.every((id) => !restarted.isBusy(id)) && provider.calls.length === 5);
+  assert.deepEqual(provider.calls.map((c) => c.prompt).sort(), ["あとに線いま", "あとに線次", "上に線いま", "直した", "落ちたいま"]);
+  assert.deepEqual(ids.map((id) => restarted.live(id).queue).map((q) => [q.messages.map((m) => m.text), q.stops]), [[["止めた次"], [0]], [["上に線次"], [0]], [[], []], [["落ちた次"], [0]]]);
 });
 
 test("起動したときの再開の確かめ: 自分で送ったら作業を続けるかは聞かない（印も外す）。落ちて作業中のまま残ったチャットも聞く", async () => {

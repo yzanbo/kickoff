@@ -1,5 +1,6 @@
 // 片付けの本文の形（zod）。取り決め（@shared/tasks/closing.ts）と同じ形かは、ルートの implement が型で確かめる
 import { z } from "zod";
+import { CHAT_CLEANUP_ACTIONS } from "@shared/chat/chatCleanup";
 import { CLOSING_STATES } from "@shared/tasks/closing";
 import { TASK_TEXT_MAX } from "@shared/tasks/types";
 import { branchName, folderPath } from "@/foundation/core/http/zodParts";
@@ -45,7 +46,7 @@ const remoteBranchPick = z.object({ kind: z.literal("remote_branch"), request: r
 export const closingBodySchema = z.object({
   to: z.enum(CLOSING_STATES).nullable(),
   cancel_reason: z.string().max(TASK_TEXT_MAX).nullable().optional(),
-  archive_chats: z.boolean(),
+  chat_action: z.enum(CHAT_CLEANUP_ACTIONS),
   picks: z.array(z.discriminatedUnion("kind", [worktreePick, branchPick, remoteBranchPick])).max(PICKS_MAX),
   counted: z.object({ remotes: z.array(branchName).max(PICKS_MAX * 2), merged: z.array(commitSha).max(PICKS_MAX * 2) }),
   window_id: z.string().min(1).max(100).nullable(),

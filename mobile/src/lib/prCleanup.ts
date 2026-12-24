@@ -1,9 +1,10 @@
 // 片付けのボトムシート（ワークツリーの PR の知らせ）の決め方（純粋な関数）。選ぶものと注意・片付けられない条件はパソコンと同じ @shared/worktrees/prNotice。
 // ここは、スマホだけのもの（この端末で一度開いた覚え・頼む本文・片付ける前のもう 1 回の確かめの文）
+import type { ChatCleanupAction } from "@shared/chat/chatCleanup";
 import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
 import { removalNeedsForce } from "@shared/worktrees/removal";
-import { prNoticeRisks, type PrChatAction, type PrWorktreeAction } from "@shared/worktrees/prNotice";
+import { prNoticeRisks, type PrWorktreeAction } from "@shared/worktrees/prNotice";
 
 /** この端末で覚える知らせの数（古いものから捨てる。保管庫の 1 つの値を小さく保つ） */
 export const SEEN_MAX = 40;
@@ -13,10 +14,11 @@ export const prNoticeSeenKey = (n: Pick<WorktreePrNotice, "project_id" | "pr">) 
 
 /**
  * そのワークツリーのチャットを開いたとき、片付けのボトムシートをひとりでに開くか: この端末でまだ開いていない（「あとで」も含む）・片付け中でない知らせ。
- * パソコンで閉じた覚え（dismissed）とは別に数える（スマホでは初めて開いたときに 1 回だけ出す）
+ * パソコンで閉じた覚え（dismissed）とは別に数える（スマホでは初めて開いたときに 1 回だけ出す）。
+ * covered = ほかのシートを出している間と、後ろの画面にいる間は開かない（シートは同時に 2 つ出せず、見ないまま「開いた」と覚えてしまうため）。終わったあとで開く
  */
-export const shouldAutoOpen = (notice: WorktreePrNotice | null, seen: readonly string[]): notice is WorktreePrNotice =>
-  notice !== null && !notice.cleaning && !seen.includes(prNoticeSeenKey(notice));
+export const shouldAutoOpen = (notice: WorktreePrNotice | null, seen: readonly string[], covered = false): notice is WorktreePrNotice =>
+  notice !== null && !covered && !notice.cleaning && !seen.includes(prNoticeSeenKey(notice));
 
 /** 開いた覚えを足す（新しいものを後ろに。上限を超えたら古いものから捨てる。もうあれば同じものを返す） */
 export function withSeen(seen: readonly string[], key: string): readonly string[] {
@@ -38,7 +40,7 @@ export function parseSeen(raw: string | null): readonly string[] {
 /** ボトムシートで選んだもの（チェックは、出したときだけ効く） */
 export interface PrCleanupChoice {
   worktreeAction: PrWorktreeAction;
-  chatAction: PrChatAction;
+  chatAction: ChatCleanupAction;
   downVolumes: boolean;
   dropConnections: boolean;
   closeTerminals: boolean;

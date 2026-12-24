@@ -1,17 +1,20 @@
 // AI に渡すタスクの文（指示に添えるタスクの文脈・確かめの結果と、AI のツールの結果）。純粋な関数で、場所の引き当てと
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
+import { openWaitsOf } from "@shared/chat/chatWaits";
 import { standingContextGone, standingContextHead } from "@shared/chat/prompts";
 import type { TaskGitHubLink, TaskGitHubLinkState } from "@shared/tasks/githubLinks";
 import { stepProgress } from "@shared/tasks/flow";
 import { reviewingSideOf, type TaskReview, type TaskReviewFinding, type TaskReviewViewpoint } from "@shared/tasks/reviews";
 import { currentStepList, stepListSummary, stepListTitle, stepsOfList, type TaskStepList } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
+import { rowWaitTexts } from "@shared/tasks/waits";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import { githubLinkLines } from "./aiGitHubText";
 import { reviewLines } from "./aiReviewText";
 import { nextStepHint, USAGE_LINES } from "./aiStateText";
+import { waitLines } from "./aiWaitText";
 
 /** AI に見せるタスクの中身（場所は引き当て済み。AI に見せないノートの場所を指す参考資料は除いてある） */
 export interface AiTaskView {
@@ -87,6 +90,7 @@ export function taskListLine(t: TaskSummary): string {
     t.open_findings_count > 0 && `未対応指摘 ${t.open_findings_count}`,
     t.pending_proposals > 0 && `押されていない確かめ ${t.pending_proposals}`,
     t.folder_missing && "フォルダが見つからない",
+    ...rowWaitTexts(openWaitsOf(t)),
   ].filter(Boolean);
   const reason = t.state === "cancelled" && t.cancel_reason ? ` 取消の理由: ${oneLine(t.cancel_reason)}` : "";
   return `- ${taskTitle(t)}［${marks.join("・")}］${reason}`;
@@ -171,12 +175,13 @@ function implWorkplaceLines(impl: ImplWorkplaceResolution | undefined): string[]
 
 /**
  * タスクの中身の行（文脈と read_task で同じ形。確かめは呼ぶ側が足す）。read_task だけが、GitHub の聞けない理由と済んだ指摘の全文を出す
- * （文脈は済んだ指摘を 1 行にする。aiReviewText.ts）
+ * （文脈は済んだ指摘を 1 行にする。aiReviewText.ts。完了待ちの相手も、文脈は粗く出す。aiWaitText.ts）
  */
 export function taskBodyLines(v: AiTaskView, use: "context" | "read" = "context"): string[] {
   const t = v.summary;
   const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}`];
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
+  lines.push(...waitLines(t, use));
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   lines.push(...implWorkplaceLines(v.implWorkplace), ...stepLines(v));
   lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? [], v.viewpoints ?? [], use === "read" ? "full" : "brief"));

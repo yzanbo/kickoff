@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskIndexEntry } from "@shared/tasks/types";
-import { paletteTaskRows, taskRequest } from "./taskPaletteModel";
+import { aiTaskRequest, paletteTaskRows, taskRequest, taskRequestMove } from "./taskPaletteModel";
 
 const entry = (project_id: number, number: number, name: string, state: TaskIndexEntry["state"] = "spec_writing"): TaskIndexEntry => ({ project_id, number, name, state });
 
@@ -41,6 +41,11 @@ test("paletteTaskRows: このウィンドウのプロジェクトのタスクを
   );
 });
 
-test("taskRequest: 「タスク」の画面でその番号の 1 件を開く頼み", () => {
-  assert.deepEqual(taskRequest(63), { kind: "task", number: 63 });
+test("「タスク」の画面で開く頼み: 利用者なら開き、AI なら見せるだけ（「✓」を消すのは利用者が開いたときだけ）。知らせの「開く」がいくつもあれば一覧", () => {
+  assert.deepEqual(taskRequest(63, "user"), { kind: "task", number: 63, by: "user" });
+  assert.deepEqual(aiTaskRequest({ number: 63 }), { kind: "task", number: 63, by: "ai" });
+  assert.deepEqual(taskRequestMove(taskRequest(63, "user")), { to: "open", number: 63 });
+  assert.deepEqual(taskRequestMove(aiTaskRequest({ number: 63 })), { to: "reveal", number: 63 });
+  assert.deepEqual(taskRequestMove({ kind: "taskList" }), { to: "list" });
+  assert.equal(taskRequestMove({ kind: "workplace" }), null, "ほかの画面への頼みは受けない");
 });

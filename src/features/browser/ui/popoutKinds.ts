@@ -7,17 +7,19 @@ declare module "@/foundation/ui/navigation/popout" {
   interface PopoutParamsMap {
     /**
      * パネルのブラウザのタブ（panel は移す元の欄 = 戻す先。key はタブのキー。ページは url で開き直す）。
-     * projectId はどのプロジェクトの欄か（AI の操作に使う。プロジェクトの欄でなければ null）
+     * projectId はどのプロジェクトの欄か（AI の操作に使う。プロジェクトの欄でなければ null）。
+     * again: 1 は、始まりのタブが同じ、別のウィンドウ（ウィンドウの中から始まりのタブをまた外へ出したとき。panel の tabs/popOutTab.ts の apartFrom）
      */
-    browser: { panel: string; key: string; url: string; title: string; projectId: number | null };
+    browser: { panel: string; key: string; url: string; title: string; projectId: number | null; again?: number };
   }
 }
 
 export const browserPopout: PopoutKind<"browser"> = {
   kind: "browser",
-  fields: { panel: "string", key: "string", projectId: { kind: "number|null", param: "project" }, title: { kind: "text", fallback: "" }, url: "text" },
+  fields: { panel: "string", key: "string", projectId: { kind: "number|null", param: "project" }, title: { kind: "text", fallback: "" }, url: "text", again: "number?" },
   label: "ブラウザ",
   tabs: true,
+  takesReopened: true,
   Page: BrowserTabWindowPage,
   // ⌘F はページの中の検索
   find: false,

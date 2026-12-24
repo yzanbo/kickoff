@@ -30,6 +30,7 @@ const currentJson = (patch: Record<string, unknown> = {}) => ({
   findings: [],
   github_links: [],
   branches: [],
+  waits: [{ number: 2, reason: "同じ画面", created_at: T1 }],
   refs: [],
   history: [{ from: "impl_step_writing", to: "implementing", reason: null, actor: "user", at: T1 }],
   ...patch,
@@ -60,21 +61,21 @@ const folderWith = (text: string | null): string => {
 };
 const fileOf = (dir: string) => fs.readFileSync(path.join(dir, TASK_BACKUP_FILE), "utf8");
 
-test("版で読み方を選ぶ: いまの版はいまの形・版 1〜4 は読み替え・新しすぎる版は中を読まず、壊れた・形の違う控えは読めない", () => {
+test("版で読み方を選ぶ: いまの版はいまの形・版 1〜5 は読み替え・新しすぎる版は中を読まず、壊れた・形の違う控えは読めない", () => {
   assert.deepEqual(parseTaskBackup(JSON.stringify(currentJson())), { kind: "ok", backup: current(), version: TASK_BACKUP_VERSION });
   const legacy = parseTaskBackup(JSON.stringify(legacyJson()));
   assert.equal(legacy.kind, "ok");
   assert.equal(legacy.kind === "ok" && legacy.version, 1);
   // 古い状態の id は、いまの状態へ読み替える
   assert.equal(legacy.kind === "ok" && legacy.backup.state, "implementing");
-  assert.deepEqual(legacy.kind === "ok" && legacy.backup.branches, []);
-  // 版 2（完了確認の状態がない）と版 3 は、ブランチの記録がないだけ
-  const { branches: _branches, ...withoutBranches } = currentJson();
-  for (const version of [2, 3]) assert.deepEqual(parseTaskBackup(JSON.stringify({ ...withoutBranches, version })), { kind: "ok", backup: current(), version });
-  // 版 4（設計の状態がない）は、番号のほかはいまと同じ形
-  assert.deepEqual(parseTaskBackup(JSON.stringify({ ...currentJson(), version: 4 })), { kind: "ok", backup: current(), version: 4 });
+  assert.deepEqual(legacy.kind === "ok" && [legacy.backup.branches, legacy.backup.waits], [[], []]);
+  // 版 4（設計の状態がない）と版 5 は完了待ちがないだけ、版 2（完了確認の状態がない）と版 3 はブランチの記録もない
+  const { waits: _waits, ...withoutWaits } = currentJson();
+  const { branches: _branches, ...withoutBranches } = withoutWaits;
+  for (const version of [2, 3]) assert.deepEqual(parseTaskBackup(JSON.stringify({ ...withoutBranches, version })), { kind: "ok", backup: current({ waits: [] }), version });
+  for (const version of [4, 5]) assert.deepEqual(parseTaskBackup(JSON.stringify({ ...withoutWaits, version })), { kind: "ok", backup: current({ waits: [] }), version });
   // いまの版なのに欄がない控えは、読めない（黙って空にすると、書き直したときに記録を失う）
-  assert.deepEqual(parseTaskBackup(JSON.stringify(withoutBranches)), { kind: "unreadable" });
+  assert.deepEqual(parseTaskBackup(JSON.stringify(withoutWaits)), { kind: "unreadable" });
   // 新しすぎる控えは、中の形を見ずに分ける（頭の番号は、名前の変わったフォルダを見つけるのに使う）
   assert.deepEqual(parseTaskBackup(JSON.stringify({ ...currentJson(), version: TASK_BACKUP_VERSION + 1, state: "まだない状態" })), {
     kind: "too_new",

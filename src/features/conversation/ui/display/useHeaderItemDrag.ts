@@ -46,7 +46,7 @@ export function useHeaderItemDrag() {
         e.dataTransfer.setData(ITEM_DRAG_TYPE, item);
         e.dataTransfer.effectAllowed = "move";
         // 半透明の写しがカーソルに付いて動く（メニューの中に置く）。動かしている印の state は次の回
-        startDragGhost(e, { after: () => setDragging(item) });
+        startDragGhost(e, { after: () => setDragging(item), done: end });
       },
       onDragOver: (e: DragEvent<HTMLButtonElement>) => {
         if (!e.dataTransfer.types.includes(ITEM_DRAG_TYPE)) return;
@@ -67,7 +67,6 @@ export function useHeaderItemDrag() {
         }
         end();
       },
-      onDragEnd: end,
     }),
   };
 }

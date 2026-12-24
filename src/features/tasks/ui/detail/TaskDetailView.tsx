@@ -66,7 +66,7 @@ export function TaskDetailView({ nav, number, visible }: { nav: TaskNav; number:
       <div className="task-detail">
         <TaskHeader nav={nav} task={task} />
         <div className="task-detail-body">
-          <NextAction key={`${nav.projectId}:${task.number}`} projectId={nav.projectId} detail={data} counts={counts} />
+          <NextAction key={`${nav.projectId}:${task.number}`} nav={nav} detail={data} counts={counts} />
           <TaskProposals detail={data} />
           <ErrorText message={error} />
           <CancelReason projectId={nav.projectId} task={task} />

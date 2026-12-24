@@ -27,7 +27,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   ...input
 }: WorkspacePageInput & {
   /** 縦並びのとき: 見出しのカードをつかんでプロジェクトを並べ替える */
-  headDrag?: { onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void };
+  headDrag?: { onDragStart: (e: React.DragEvent) => void };
   /** スライドのとき: 見出しのカードにグループの名前を出す */
   groupShown?: boolean;
 }) {
@@ -100,8 +100,9 @@ export const WorkspacePage = memo(function WorkspacePage({
             dragging={page.chatDragging}
           />
         </RowBudgetScope>
-        {/* アーカイブ済みのまとまりがない（まだない・隠している）ときも、チャットをドラッグしている間だけ同じ場所に落とし先を出す */}
-        {!list.table.buckets.some((b) => b.bucket.kind === "archived") && page.chatDragging && (
+        {/* アーカイブ済みのまとまりがない（まだない・隠している）ときも、チャットをドラッグしている間だけ同じ場所に落とし先を出す
+            （ほかのウィンドウから運んだものは受けないので、このウィンドウで運んでいるときだけ） */}
+        {!list.table.buckets.some((b) => b.bucket.kind === "archived") && page.chatDragging === "local" && (
           <div className={cx("chat-row ghost archive-drop", targetMarkClass(drops.archiveRow.mark))} {...drops.archiveRow.props}>
             <Archive size={13} aria-hidden /> アーカイブ済みへ（落とすとアーカイブ）
           </div>

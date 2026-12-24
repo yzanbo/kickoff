@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DbColumnInfo, DbValue } from "@shared/database/types";
-import { columnKeysOf, detailText, exportRows, foreignKeysByColumn, hasLongValue, linkFilters, rowKeyFilters, valueFilter } from "./dbRowTools";
+import { columnKeysOf, detailText, exportRows, foreignKeysByColumn, hasLongValue, linkFilters, replaceRow, rowKeyFilters, valueFilter } from "./dbRowTools";
 
 const cols: DbColumnInfo[] = [
   { name: "id", type: "integer" },
@@ -64,6 +64,22 @@ test("頭だけの長い文字: 絞れない・行の詳細は頭と「…」・
   assert.equal(rowKeyFilters(cols, [3, null, long], ["note"]), null);
   assert.equal(rowKeyFilters(cols, [3, null, long], null), null);
   assert.equal(rowKeyFilters(cols, [3, null, long], ["nope"]), null);
+});
+
+test("exportRows: JSON のバイナリに、縮小表示の中身（行の詳細で読んだ分）を書かない", () => {
+  const image: DbValue = { binary: true, bytes: 8, head: "89504e47", data_url: "data:image/png;base64,iVBORw==" };
+  assert.deepEqual(JSON.parse(exportRows([{ name: "image", type: "blob" }], [[image]], "json")), [{ image: { binary: true, bytes: 8, head: "89504e47" } }]);
+});
+
+test("replaceRow: いまの一覧の中の、読み直した行だけを差し替える（もうなければ、同じ一覧のまま）", () => {
+  const [a, b, c]: DbValue[][] = [[1, "a"], [2, "b"], [3, "c"]];
+  const full: DbValue[] = [2, "b の全体"];
+  const other: DbValue[] = [1, "ほかの読み直しが先に差し替えた行"];
+  const rows = [other, b, c];
+  assert.deepEqual(replaceRow(rows, b, full), [other, full, c]);
+  // キーの値が同じでも、取り直した新しい行は古い値で戻さない
+  const reloaded: DbValue[][] = [a, [2, "保存した新しい値"]];
+  assert.equal(replaceRow(reloaded, b, full), reloaded);
 });
 
 test("columnKeysOf: 主キーの列と、外部キーの列ごとの参照先（複数の列の外部キーは対応する列を）", () => {

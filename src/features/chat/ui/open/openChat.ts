@@ -4,7 +4,7 @@ import { chatLabelText } from "@shared/chat/chatLabel";
 import type { Attachment, Chat } from "@shared/chat/types";
 import { canPopout, isPopoutWindow, openPopout } from "@/foundation/ui/navigation/popout";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
-import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
 import { storage } from "@/features/chat/ui/storage";
 import { readSetting } from "@/foundation/ui/storage";
 import { chatsApi } from "@/features/chat/ui/api/chats";

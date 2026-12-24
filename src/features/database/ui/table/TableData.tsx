@@ -5,7 +5,7 @@ import { isFileDb } from "@shared/database/connectionShape";
 import { previewRowsSql } from "@shared/database/dbFilter";
 import { DB_DIALECTS } from "@shared/database/dialect";
 import { errorMessage } from "@shared/foundation/errors";
-import { DB_EDITS_MAX, DB_TABLE_PAGE_ROWS, type DbConnection, type DbFilter, type DbObjectPath, type DbRowFilter, type DbTableDetail } from "@shared/database/types";
+import { DB_EDITS_MAX, DB_TABLE_PAGE_ROWS, type DbConnection, type DbFilter, type DbObjectPath, type DbRowFilter, type DbTableDetail, type DbValue } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -120,12 +120,6 @@ export function TableData({
   /** 絞り込みに条件を足す（WHERE の文で絞っていたら、条件に切り替える） */
   const addFilter = (f: DbFilter) => onFilter({ filters: [...(tab.filter?.where ? [] : (tab.filter?.filters ?? [])), f], where: null });
   const openLink = (link: RowLink) => client.openTable(connection, linkPath(connection, tab.path, link.schema), link.table, "table", { filters: link.filters, where: null });
-  // 書き出す・コピーする前に、頭だけの長い文字の残りを読む
-  const exportRowsOf = async () => {
-    if (!result) return [];
-    const long = result.rows.flatMap((r, i) => (hasLongValue(r) ? [i] : []));
-    return long.length > 0 ? ((await data.fill(long, keyColumns)) ?? result.rows) : result.rows;
-  };
   const sql = previewRowsSql(tab.name, data.filter, data.sort, connection.engine, DB_TABLE_PAGE_ROWS);
   const shown = result?.rows.length ?? 0;
   const filtered = Boolean(tab.filter);
@@ -134,10 +128,11 @@ export function TableData({
   // 画像のバイナリは、行の詳細を開いているときに中身を読んで縮小表示する
   const pickedRead = pickedRow !== null && result && pickedRow < result.rows.length ? result.rows[pickedRow] : undefined;
   const needFill = Boolean(pickedRead && ((hasLongValue(pickedRead) && (showDetail || writable)) || (hasUnreadImage(pickedRead) && showDetail)));
-  const fillRow = useEffectEvent((row: number) => void data.fill([row], keyColumns));
+  const fillRow = useEffectEvent((row: DbValue[]) => void data.fillRow(row, keyColumns));
+  // 行の番号でなく行そのものを見る（読んでいる間に表を取り直したら、新しい行の残りを読む）
   useEffect(() => {
-    if (needFill && pickedRow !== null) fillRow(pickedRow);
-  }, [needFill, pickedRow]);
+    if (needFill && pickedRead) fillRow(pickedRead);
+  }, [needFill, pickedRead]);
 
   return (
     <div className="db-table-data">
@@ -197,7 +192,7 @@ export function TableData({
         <button type="button" className={cx("btn", showDetail && "active")} data-size="sm" aria-pressed={showDetail} onClick={() => setShowDetail((v) => !v)} data-tip="選んだセルの行を右に縦に並べる">
           <PanelRight size={12} aria-hidden /> 行の詳細
         </button>
-        <RowsExport fileName={tab.name} count={shown} columns={result?.columns ?? []} rows={exportRowsOf} />
+        <RowsExport fileName={tab.name} count={shown} disabled={data.loading || data.exporting} read={data.readForExport} />
       </div>
       {menu.menu && result && display && (
         <TableCellMenu

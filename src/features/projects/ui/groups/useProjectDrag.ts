@@ -80,9 +80,8 @@ export function useProjectDrag(shownIds: readonly number[]) {
             onDragStart: (e: DragEvent) => {
               e.dataTransfer.setData(PROJECT_DRAG_TYPE, String(id));
               e.dataTransfer.effectAllowed = "move";
-              ghost.current = startDragGhost(e, { after: () => (ensureAllRows(), setDragging(id)) });
+              ghost.current = startDragGhost(e, { after: () => (ensureAllRows(), setDragging(id)), done: end });
             },
-            onDragEnd: end,
           }
         : undefined,
     /** プロジェクトの物に付ける（入る位置の線・薄く・落とす先。along は物の並ぶ向き） */

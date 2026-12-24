@@ -8,12 +8,12 @@ import type { Placement } from "@/foundation/ui/lib/floating";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { ProjectMark, ProjectMarkedName, useProjects } from "@/features/projects/ui";
 import { OpenTaskItem, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
-import { BulkSeenItem, NewChatItem, TaskStateBadge } from "@/features/chat/ui";
+import { BulkSeenItem, NewChatItem, TaskStateBadge, TaskWaitMark } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 
 /**
  * レーンの見出しの印と名前（グループ・プロジェクト・作業場所・タスク。作業場所は見出しをサイドバーと同じ workplaceOf で出し、種類を添える。
- * タスクは番号と名前に状態のバッジを添える）
+ * タスクは番号と名前に状態のバッジと完了待ちの砂時計を添える）
  */
 export function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>; showProject: boolean }) {
   const { projectName } = useProjects();
@@ -26,6 +26,7 @@ export function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>
           {lane.label}
         </span>
         {task?.state && <TaskStateBadge state={task.state} />}
+        <TaskWaitMark task={task} look="icon" />
       </>
     );
   if (place) {

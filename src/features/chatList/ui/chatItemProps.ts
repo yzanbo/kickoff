@@ -49,7 +49,7 @@ export interface ChatItemOptions extends ItemActions {
   /** 選んでいるチャット（サイドバー・ボード）。アーカイブするキーは、選んでいれば選んだチャット全部に効かせる（既読と未読の ⌘⇧U と同じ） */
   selected?: ReadonlySet<number>;
   /** ドラッグで移せるときだけ（ボードの状態の列は AI の状態で決まるので動かさない） */
-  drag?: { start(e: DragEvent): void; end?(): void };
+  drag?: { start(e: DragEvent): void };
   /** 名前をその場で変えている途中（ドラッグしない） */
   editing?: boolean;
   /**
@@ -94,7 +94,6 @@ export function chatItemProps(chat: Chat, { open, rename, menu, pick, selected, 
     "data-prefetch-chat": chat.id,
     draggable: Boolean(drag) && !editing,
     onDragStart: drag?.start,
-    onDragEnd: drag?.end,
     onContextMenu: (e: MouseEvent) => {
       e.preventDefault();
       menu({ x: e.clientX, y: e.clientY });

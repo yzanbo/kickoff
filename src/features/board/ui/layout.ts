@@ -131,6 +131,8 @@ export function boardLayout(state: BoardViewState, kind: BoardKind) {
     flat,
     /** 列をつないだタスクの状態で分ける */
     taskColumns,
+    /** アーカイブ済みだけに絞っている（レーンの見出しの数に、アーカイブ済みを数える） */
+    archivedOnly: state.archive === "archived",
     groupLanes,
     taskLanes,
     bucketBy,

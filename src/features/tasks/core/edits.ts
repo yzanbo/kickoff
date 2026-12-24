@@ -18,6 +18,7 @@ import { createStateEdits } from "./stateEdits";
 import { createStepEdits } from "./stepEdits";
 import type { TaskStoppedWork } from "./stoppedWork";
 import { createViewpointEdits } from "./viewpointEdits";
+import { createWaitEdits } from "./waitEdits";
 
 export type TaskEdits = ReturnType<typeof createTaskEdits>;
 
@@ -83,6 +84,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
   const reviews = createReviewEdits(s, clock);
   const findings = createFindingEdits(s, reviews, clock);
   const githubLinks = createGitHubLinkEdits(s);
+  const waits = createWaitEdits(s);
   /** タスク候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
   const staleCandidateProposals = (project: Project, rel: string, except?: number): void => {
     const candidate = { state: s.candidates.get(project.id, rel)?.state ?? ("open" as const) };
@@ -113,6 +115,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
 
   return {
     setState: states.setState,
+    closeDone: states.closeDone,
     checkMove: states.checkMove,
     checkAsk: states.checkAsk,
     recordImplWorkplace: states.recordImplWorkplace,
@@ -128,6 +131,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     viewpoints: createViewpointEdits(s),
     findings,
     githubLinks,
+    waits,
     /** 取消の理由を直す（取消でなくても、次に取消にするときの下書きになる） */
     async setCancelReason(project: Project, number: number, reason: string, actor: Actor): Promise<TaskRow> {
       const t = s.require(project, number);

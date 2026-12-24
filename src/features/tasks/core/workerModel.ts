@@ -91,6 +91,8 @@ const WRITE_WORKS: Record<AiTaskWrite, WorkKind | null> = {
   remove_ref: null,
   add_github: null,
   remove_github: null,
+  add_waits: null,
+  remove_waits: null,
   rename: null,
   cancel_reason: null,
   state: null,

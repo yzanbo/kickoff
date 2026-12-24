@@ -268,10 +268,10 @@ CREATE TABLE session_cleanup_health (
 `;
 
 /**
- * v52: ultracode をオンにしたかと、ワークフローの規模の目安（NULL = 指定しない）。規模の一覧は Claude Code の都合で増えるので CHECK にせず、
+ * v53: ultracode をオンにしたかと、ワークフローの規模の目安（NULL = 指定しない）。規模の一覧は Claude Code の都合で増えるので CHECK にせず、
  * 読むときに一覧にない値を NULL とみなす
  */
-export const CHAT_SCHEMA_V52 = `
+export const CHAT_SCHEMA_V53 = `
 ALTER TABLE chats ADD COLUMN ultracode INTEGER NOT NULL DEFAULT 0 CHECK (ultracode IN (0, 1));
 ALTER TABLE chats ADD COLUMN workflow_size TEXT;
 `;

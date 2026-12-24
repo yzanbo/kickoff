@@ -5,12 +5,15 @@ import { taskFolderPath } from "@shared/tasks/names";
 import type { ReviewSide } from "@shared/tasks/reviews";
 import type { TaskDetail } from "@shared/tasks/types";
 import { Notice } from "@/foundation/ui/kit/Notice";
+import { Tag } from "@/foundation/ui/kit/Tag";
 import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { useNoteList } from "@/features/notes/ui";
 import { ClosingPanel } from "@/features/tasks/ui/closing/ClosingNotice";
 import { taskDesignFiles, taskReviewFile } from "@/features/tasks/ui/fileTreeModel";
 import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { refreshTaskDetail } from "@/features/tasks/ui/stores";
+import type { TaskNav } from "@/features/tasks/ui/taskNav";
+import { NextWaits } from "@/features/tasks/ui/waits/NextWaits";
 import { afterPress, type FrameHold } from "./frameHold";
 import { checkingSideOf, nextActionOf, type NextActionInput, type NextActionView } from "./nextActionModel";
 import { NextActionButtons } from "./NextActionButtons";
@@ -25,12 +28,13 @@ interface Held {
 }
 
 /**
- * 「次にやること」の枠（題名のすぐ下。誰の番か・することの文・進み・次へ進めるボタンを 1 か所に。中身は nextActionModel.ts）。完了・取消では出さない。
+ * 「次にやること」の枠（題名のすぐ下。何の作業か・いまの様子・文・進み・次へ進めるボタンを 1 か所に。中身は nextActionModel.ts）。完了・取消では出さない。
  * 下へ流すと 1 行に縮んで上に残る（useCompact）。縮めても部品は同じまま残し、CSS で隠す（作り直すと、片付けの選びと書きかけの頼む文が消えるため）。
  * 頼むポップオーバーを開いている間と、頼む操作が終わるまでは、文・色・ボタン・縮み方を開いたときのまま止める（開いたボタンが入れ替わるか隠れると、
  * ポップオーバーが閉じるため）
  */
-export function NextAction({ projectId, detail, counts }: { projectId: number; detail: TaskDetail; counts: Record<ReviewSide, SideCounts> }) {
+export function NextAction({ nav, detail, counts }: { nav: TaskNav; detail: TaskDetail; counts: Record<ReviewSide, SideCounts> }) {
+  const { projectId } = nav;
   const { task } = detail;
   const notes = useNoteList(projectId, !task.folder_missing).data;
   const [held, setHeld] = useState<Held | null>(null);
@@ -56,25 +60,26 @@ export function NextAction({ projectId, detail, counts }: { projectId: number; d
       void refreshTaskDetail(projectId, task.number).then(() => setHeld(null));
     },
   });
-  return <Frame projectId={projectId} detail={detail} shown={input.detail.task} view={view} held={held} holdFrom={holdFrom} />;
+  return <Frame nav={nav} detail={detail} shown={input.detail.task} view={view} held={held} holdFrom={holdFrom} />;
 }
 
 /** 枠の見た目（shown = 描いている材料のタスク。止めている間は、いまの detail と違うことがある） */
 function Frame({
-  projectId,
+  nav,
   detail,
   shown,
   view,
   held,
   holdFrom,
 }: {
-  projectId: number;
+  nav: TaskNav;
   detail: TaskDetail;
   shown: TaskDetail["task"];
   view: NextActionView;
   held: Held | null;
   holdFrom: (compact: boolean) => FrameHold;
 }) {
+  const { projectId } = nav;
   const open = useOpen();
   const { frame, mark, passed, extra } = useCompact();
   const compact = held?.compact ?? passed;
@@ -93,13 +98,22 @@ function Frame({
         style={{ "--task-next-extra": `${extra}px` } as CSSProperties}
       >
         <Notice look="boxed" className="task-next-box">
-          <div className="task-next-head">
-            <span className="task-next-turn">{view.label}</span>
-            {view.progress !== null && <span className="task-next-progress">{view.progress}</span>}
+          {/* 作業や番が変わった・全部済んだことを、読み上げでも伝える（文のない枠もあるので、見出しから。進みの数だけが変わったときは読まない） */}
+          <div className="task-next-status" role="status">
+            <div className="task-next-head">
+              <strong className="task-next-title">{view.title}</strong>
+              <Tag className="task-next-badge">{view.badge}</Tag>
+              {view.progress !== null && (
+                <span className="task-next-progress" aria-live="off">
+                  {view.progress}
+                </span>
+              )}
+            </div>
+            {view.text !== null && <p className="task-next-text">{view.text}</p>}
           </div>
-          {/* 番が変わった・全部済んだことを、読み上げでも伝える */}
-          <p className="task-next-text" role="status">{view.text}</p>
           {view.progress !== null && <StepProgressBar className="task-next-bar" task={shown} />}
+          {/* 番やロックと関わりなく出すので、枠の文とボタンの計算（nextActionOf）には混ぜない。止めている間も、いまの待ちを出す */}
+          <NextWaits nav={nav} task={detail.task} />
           {view.links.length > 0 && (
             <div className="task-next-links">
               {view.links.map(({ label, path }) => (

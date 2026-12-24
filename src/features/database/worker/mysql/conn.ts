@@ -56,18 +56,27 @@ class MysqlConn implements DbConn {
   /** 最後に届いたサーバーの様子（OK の応答のたびに更新する） */
   private status = 0;
   private lost = false;
+  /** 行を流れてくるまま受けている文の失敗のさせ方（mysql2 は、コールバックのない文には切れたことを知らせず、接続にだけ知らせる） */
+  private readonly inflight = new Set<(e: Error) => void>();
 
   constructor(
     private readonly conn: Connection,
     private readonly options: ConnectionOptions,
   ) {
     // DB が接続を切った。ワーカーを落とさず、次の頼みでつなぎ直す
-    conn.on("error", () => {
+    const drop = (e: Error) => {
       this.lost = true;
-    });
-    conn.on("end", () => {
-      this.lost = true;
-    });
+      for (const fail of this.inflight) fail(e);
+      this.inflight.clear();
+    };
+    conn.on("error", drop);
+    conn.on("end", () => drop(new Error("DB との接続が切れました")));
+  }
+
+  /** コールバックで届いた失敗を返す（mysql2 は、コールバックのある文に切れたことを知らせると、接続には知らせない。ここで覚えないと、死んだ接続を使い続ける） */
+  private failed(e: Error & { fatal?: boolean }): Error {
+    if (e.fatal) this.lost = true;
+    return e;
   }
 
   /** 行を返さない文の答え（当たった行の数とサーバーの様子） */
@@ -84,7 +93,7 @@ class MysqlConn implements DbConn {
   all(sql: string, values: unknown[] = []): Promise<DbRow[]> {
     return new Promise((resolve, reject) => {
       this.conn.query({ sql, values }, (err, result) => {
-        if (err) return reject(err);
+        if (err) return reject(this.failed(err));
         if (!Array.isArray(result)) this.header(result);
         resolve(Array.isArray(result) ? (result as DbRow[]) : []);
       });
@@ -97,7 +106,7 @@ class MysqlConn implements DbConn {
     if (max === undefined) {
       return new Promise((resolve, reject) =>
         this.conn.query({ sql, values: params, rowsAsArray: true }, (err, result, fields) => {
-          if (err) return reject(err);
+          if (err) return reject(this.failed(err));
           if (!Array.isArray(result)) return resolve({ columns: [], rows: [], more: false, affected: this.header(result) });
           resolve({ columns: mysqlColumns(fields as FieldPacket[] | undefined), rows: result as unknown[][], more: false, affected: null });
         }),
@@ -112,7 +121,15 @@ class MysqlConn implements DbConn {
       let killing: Promise<void> = Promise.resolve(); // 上限に届いたら KILL QUERY で続きを止める（止め終わってから返す。先に返すと、遅れて届いた KILL が次の文を止める）
       let affected: number | null = null;
       let settled = false;
+      const fail = (e: Error) => {
+        this.inflight.delete(fail);
+        if (settled) return;
+        settled = true;
+        reject(e);
+      };
+      this.inflight.add(fail);
       const finish = () => {
+        this.inflight.delete(fail);
         if (settled) return;
         settled = true;
         void killing.then(() => resolve({ columns, rows, more, affected }));
@@ -132,10 +149,8 @@ class MysqlConn implements DbConn {
         }
       });
       q.on("error", (err: Error & { errno?: number }) => {
-        if (more && err.errno === QUERY_INTERRUPTED) return finish();
-        if (settled) return;
-        settled = true;
-        reject(err);
+        if (more && err.errno === QUERY_INTERRUPTED) finish();
+        else fail(err);
       });
       q.on("end", finish);
     });
@@ -146,6 +161,11 @@ class MysqlConn implements DbConn {
     return new Promise((resolve, reject) => {
       let affected: number | null = null;
       let named = false;
+      const fail = (e: Error) => {
+        this.inflight.delete(fail);
+        reject(e);
+      };
+      this.inflight.add(fail);
       const q = this.conn.query({ sql, rowsAsArray: true });
       q.on("fields", (fields: FieldPacket[] | undefined) => {
         if (named) return;
@@ -156,8 +176,9 @@ class MysqlConn implements DbConn {
         if (Array.isArray(row)) return onRow(row);
         affected = this.header(row);
       });
-      q.on("error", reject);
+      q.on("error", fail);
       q.on("end", () => {
+        this.inflight.delete(fail);
         if (!named) onColumns([]);
         resolve({ affected });
       });
@@ -167,14 +188,16 @@ class MysqlConn implements DbConn {
   /** 値を params で渡して流し、当たった行の数（mysql2 は FOUND_ROWS なので、同じ値への更新も数える） */
   execute(sql: string, params: DbEditParam[]): Promise<number> {
     return new Promise((resolve, reject) => {
-      this.conn.query({ sql, values: params }, (err, result) => (err ? reject(err) : resolve(this.header(result) ?? 0)));
+      this.conn.query({ sql, values: params }, (err, result) => (err ? reject(this.failed(err)) : resolve(this.header(result) ?? 0)));
     });
   }
 
   async cancel() {
     const side = await connect({ ...this.options, database: undefined });
+    // 受ける相手がないと、止めている途中に切れただけでワーカーごと落ちる
+    side.on("error", () => {});
     try {
-      await new Promise<void>((resolve, reject) => side.query(`KILL QUERY ${Number(this.conn.threadId)}`, (err) => (err ? reject(err) : resolve())));
+      await new Promise<void>((resolve, reject) => side.query({ sql: `KILL QUERY ${Number(this.conn.threadId)}`, timeout: CONNECT_TIMEOUT_MS }, (err) => (err ? reject(err) : resolve())));
     } finally {
       side.destroy();
     }
@@ -182,6 +205,11 @@ class MysqlConn implements DbConn {
 
   inTransaction() {
     return (this.status & IN_TRANS) !== 0;
+  }
+
+  /** 失敗の答えはサーバーの様子を運ばない。デッドロックはトランザクションごと取り消されるので、何もしない文の答えで見直す */
+  async syncTransaction() {
+    if (this.inTransaction()) await this.all("DO 0");
   }
 
   async commit() {

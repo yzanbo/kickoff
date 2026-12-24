@@ -28,6 +28,8 @@ export interface NewChatBody extends FirstMessageBody {
   sandbox_enabled?: boolean;
   /** このチャットの編集先の制限（ローカル Mac 専用。省けばアプリの既定） */
   edit_scope_enabled?: boolean;
+  /** 送る前の下書きのキー（Mac の画面だけが添える。チャットができたら draft_sent で知らせ、いまその下書きのタブのあるウィンドウがチャットのタブに替える） */
+  draft_key?: string;
 }
 
 /** 続きを送る・止めずに伝える指示（POST /api/chats/:chatId/messages） */

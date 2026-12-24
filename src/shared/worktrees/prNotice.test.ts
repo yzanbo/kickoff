@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import { makeWorktreePrNotice } from "@shared/git/testing";
-import { defaultWorktreeAction, effectivePrChatAction, isPrNoticeChat, prNoticeBlocked, prNoticeBranchHeld, prNoticeKey, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
+import { defaultWorktreeAction, isPrNoticeChat, prNoticeBlocked, prNoticeBranchHeld, prNoticeKey, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
 
 const notice = (state: "MERGED" | "CLOSED") => makeWorktreePrNotice(12, { pr: { number: 12, title: "t", url: "u", state } });
 const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, detached_commits: 0, changes_unknown: false, commits_unknown: false, pushed: true, has_remote: true, moving_from: null, db_connections: [], terminals: [], ...patch });
@@ -58,9 +58,7 @@ test("PR の知らせ: 注意は消すものに合わせて出す（残すなら
   assert.deepEqual(prNoticeWarnings(info(), 0, 2, "worktree", "archive"), ["固定したチャット 2 件も含みます（固定は外れます）。"]);
 });
 
-test("PR の知らせ: チャットがなければチャットの扱いはそのまま。作業中のチャットがあれば、何かを片付ける選び方はできない", () => {
-  assert.equal(effectivePrChatAction(0, "delete"), "keep");
-  assert.equal(effectivePrChatAction(2, "delete"), "delete");
+test("PR の知らせ: 作業中のチャットがあれば、何かを片付ける選び方はできない", () => {
   assert.equal(prNoticeDoesNothing("keep", "keep"), true);
   assert.equal(prNoticeBlocked(1, "keep", "keep"), false);
   assert.equal(prNoticeBlocked(1, "worktree", "keep"), true);

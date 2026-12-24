@@ -61,7 +61,7 @@ function taskHead(projectId: number, task: HeadTask, parent?: string): BucketHea
   const label = taskTitle({ number, name });
   const head = { key: keyAt(`t:${number}`, projectId, parent), kind: "task" as const, label, projectId };
   if (task.state === null) return { ...head, title: `タスク: ${label}`, task: { number, name, state: null } };
-  return { ...head, title: `タスク: ${label}（${TASK_STATE_LABELS[task.state]}）`, task: { number, name, state: task.state, state_changed_at: task.state_changed_at } };
+  return { ...head, title: `タスク: ${label}（${TASK_STATE_LABELS[task.state]}）`, task: { number, name, state: task.state, state_changed_at: task.state_changed_at, ...(task.waits && { waits: task.waits }) } };
 }
 
 const untaskedHead = (projectId: number, parent?: string): BucketHead => ({

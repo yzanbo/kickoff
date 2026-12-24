@@ -8,7 +8,7 @@ import { WorkplacePicker } from "./WorkplacePicker";
 import { draftPlaceOf, placeOfDraft, startPlaceOf } from "./newChatPlaceModel";
 import { newWorktreeBaseNote, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { checkBusyWorkplace, useChats, chatsApi, BusyNeighborsNotice, ChatRestrictionsControl, RestrictionNotice, useBusyNeighbors, useDraftRestrictions, useDraftRestrictionsPopover } from "@/features/chat/ui";
-import { appendDraft, claimVoiceHandoff, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
+import { appendDraft, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
 import { AgentSplit } from "@/features/chatPanel/ui/agents/AgentSplit";
@@ -131,11 +131,10 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
       task_number: task?.number,
       ...restrictions.payload,
       ...startPlaceOf(target),
+      draft_key: draftKey,
     });
     // 新しいワークツリーを作ったときは、ブランチの一覧をすぐ取り直す
     if (target.kind === "new") worktreesStore.invalidate(projectId);
-    // 音声モードの間に送ったなら、できたチャットのチャット欄で音声モードを続ける（このタブはそのチャットに置き換わる）
-    claimVoiceHandoff(chat.id);
     onCreated(chat);
   };
 

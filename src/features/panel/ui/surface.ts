@@ -136,8 +136,8 @@ export interface SurfaceSpec<E = unknown> {
   ViewMenu?: ComponentType<{ panel: PanelController; tabMenu?: boolean }>;
   /** タブがないときの案内（なければ emptyHint の文。hint は emptyHint） */
   EmptyHint?: ComponentType<{ panel: PanelController; pane: PaneLeaf; hint: string | undefined }>;
-  /** 新しいチャットのタブを送ってチャットができたとき（タブはできたチャットのタブに置き換えたあと） */
-  onChatCreated?(chat: { id: number; project_id: number }): void;
+  /** 新しいチャットのタブを送ってチャットができたとき（タブはできたチャットのタブに置き換えたあと）。watched は、置き換えるまでそのタブを見ていたか（できるまでの間に、ほかのタブ・ほかの画面へ移っていれば false） */
+  onChatCreated?(chat: { id: number; project_id: number }, watched: boolean): void;
   /** false: タブの種類のバッジ（「ノート」「サブ」「子」）を付けない（1 つの種類しか並ばない欄） */
   kindBadges?: false;
   /** タブを外に出す（別ウィンドウで開く）ときの、この欄だけの道（あれば種類の popout より先に使う。欄からタブを閉じるのも持ち主がする。at は離した所） */

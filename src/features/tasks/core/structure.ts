@@ -180,6 +180,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
         s.tasks.remove(row.id);
         s.deleted(project, number);
         d.republishChats(chatIds);
+        s.announceWaiters(project, [number]);
       });
     },
 

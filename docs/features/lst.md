@@ -13,7 +13,7 @@
 | LST-108 | プロジェクトをグループの見出しごとに並べ、畳む・見出しを並べ替える（スライドは丸の間に線） | sidebar | T:navSectionsModel,projects/core/groups/routes,M |
 | LST-006 | プロジェクトのカードで開閉し状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,E:sidebar-common-only-fold,M |
 | LST-007 | チャットを名前と中身で探す | sidebar | E:sidebar-closed-current,M |
-| LST-008 | チャットのまとめ方と並び順を選ぶ（手での並べ替えに失敗したら知らせて、元のまま） | chatList | T:bucketOrderModel,pageBucketsModel,chatOrder,E:sidebar-child-row-drop,M |
+| LST-008 | チャットのまとめ方と並び順を選ぶ（手での並べ替えに失敗したら知らせて、元のまま） | chatList | T:bucketOrderModel,pageBucketsModel,chatOrder,E:sidebar-child-row-drop,sidebar-drop-marks,M |
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | E:sidebar-drop-one-of-two,sidebar-drop-marks,M |
@@ -28,14 +28,14 @@
 |---|---|---|---|
 | LST-015 | チャットのグループを作る・名前を変える・消す（失敗は知らせる） | groups | T:groupDialogs,useGroupActions,useGroupCreate,sidebarGroupHeads,E:group-failure-notice,M |
 | LST-016 | チャットのグループと No Chat Group を並べ替える（失敗したら知らせて、元のまま） | groups | T:groups/groups,groupOrder,saveGroupOrder,settleUngroupedSpot,groupDrop,tabClusters,E:group-reorder |
-| LST-017 | チャットをドラッグでチャットのグループへ移す（複数も。ほかのウィンドウからも運べ、落とせなければ理由を知らせる。ボードのタスクのレーンの中なら、つなげたものだけ移す） | groups | T:groups/groups,groupDrop,dropActions,dropTargetModel,useDropReceiver,useTaskLaneDrop,E:sidebar-drag,drop-marks-move,sidebar-to-board-drop |
+| LST-017 | チャットをドラッグでチャットのグループへ移す（複数も。空の No Chat Group は運ぶ間だけ出る。ほかのウィンドウからも運べ、落とせなければ理由を知らせる。ボードのタスクのレーンの中なら、つなげたものだけ移す） | groups | T:groups/groups,groupDrop,dropActions,dropTargetModel,useDropReceiver,useTaskLaneDrop,E:sidebar-drag,drop-marks-move,sidebar-to-board-drop,tab-drop-clusters,other-window-drop,drag-source-moves |
 | LST-018 | チャットのグループを選んで新しいチャットを始める（ボードのレーンの中なら、その作業場所・タスクで） | groups | T:NewChatItem,useGroupActions,GroupColumnHead,openTargets,E:new-chat-place,M |
 | LST-019 | 右クリックで同じ場所に新しいチャット | chat | T:NewChatItem,E:new-chat-place,M |
 | LST-020 | チャットの名前をその場で変える | chat | E:sidebar-rename-focus,sidebar-twice-marks,M |
 | LST-021 | チャットの名前を自動で付ける | chat | M |
 | LST-022 | 既読 / 未読（見出しでまとめて）・固定・セッション ID のコピー | chatList | T:bulkSeenModel,readToggle,E:sidebar-read-focus,M |
 | LST-023 | チャットのグループを変える（新しいグループも） | chatList | M |
-| LST-024 | チャットを別のプロジェクトへ移す（子チャットごと。グループへ落とせば、そのグループに入れる。アーカイブしたプロジェクトへは移せない） | chat | T:routes.workplaceProject,dropPlan,chatActions,moveProjectModel,E:sidebar-drop-marks,M |
+| LST-024 | チャットを別のプロジェクトへ移す（子チャットごと。全員が移るか、1 件も移らないか。グループへ落とせば、そのグループに入れる。アーカイブしたプロジェクトへは移せない） | chat | T:routes.workplaceProject,moveToProject,dropPlan,chatActions,moveProjectModel,E:sidebar-drop-marks,M |
 | LST-025 | アーカイブ・戻す・削除（確かめる・省ける。固定も外れ、固定を含むときは必ず確かめる） | chat | T:chatActions,routes.chatUpdate,routes.trashChats,M |
 | LST-026 | 右・下に分けて開く | chatList | E:pane-split,M |
 | LST-027 | いくつも選んでまとめて操作する（済んだものだけが選択から外れる。やめた・断られたものは、選んだまま残る） | chatList | T:rowOrderModel,board/ui/boardModel,selectionActions,E:selection-bar,sidebar-range,sidebar-row-order,sidebar-twice-range,sidebar-range-redraw,board-range,board-card-order |
@@ -46,7 +46,7 @@
 | LST-028 | 作業中・回答待ち・未読・失敗の印（失敗は手当てまで残す） | chat | T:state,stateOrder,M |
 | LST-029 | いまの作業を短い文で出す | chat | M |
 | LST-030 | 返答・完了・失敗で未読にする | chat | M |
-| LST-032 | 送る前のチャットを下書きとして並べる | chatPanel | T:useDraftSelected,taskBuckets,DraftCards,M |
+| LST-032 | 送る前のチャットを下書きとして並べる（別ウィンドウの ⇧⌘A には、そのウィンドウのものとメインのウィンドウのもの） | chatPanel | T:useDraftSelected,taskBuckets,DraftCards,draftWindows,M |
 | LST-033 | 下書きの名前・固定・グループ・プロジェクトを変える（名前は空にすると外れ、グループは消えると外れる） | chatPanel | T:draftGroups,DraftMenuItems,DraftRows,M |
 
 ## ボード
@@ -61,7 +61,7 @@
 | LST-039 | カードに出す項目を選ぶ | board | M |
 | LST-040 | 並び順を選ぶ | board | T:chatSort,urgency,M |
 | LST-041 | 見え方をビューに保存する | board | T:savedViews,namedViews,useNamedViews,useSavedViews,M |
-| LST-042 | 名前・アーカイブ・作業場所で絞り込む | board | T:worktreeFilter,M |
+| LST-042 | 名前・アーカイブ・作業場所で絞り込む（名前と作業場所はボードごと） | board | T:worktreeFilter,boardPicks,E:board-own-filters,M |
 | LST-043 | 既読をまとめてアーカイブする（いつも確かめ、断られたものを知らせる） | board | T:ArchiveAllButton,M |
 | LST-044 | カードを開く・名前を変える・右クリック | board | T:selectionModel,M |
 
@@ -90,8 +90,8 @@
 | LST-061 | 右の欄のタブ（子チャット・サブエージェント・ノート）を別ウィンドウで開いて右の欄に戻し、ファイル・変更の別ウィンドウをツールパネルに戻す | app | M |
 | LST-062 | 別ウィンドウから元のチャットへ足す | 土台:ui | M |
 | LST-063 | タブを外へドラッグして別ウィンドウで開く | panel | T:tabDragOut |
-| LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く | panel | T:tabTransfer |
-| LST-065 | ブラウザ・ターミナルのタブを別ウィンドウで開く | panel | M |
+| LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く。チャットのパネルから、そのチャットで開いたウィンドウがもうあれば、そこのタブで開く。「戻す」と全部のタブが、閉じると書きかけだけが、チャットのパネルに戻る | panel | T:tabTransfer,tabWindow,windowChats,draftWindows,popout,popoutKinds |
+| LST-065 | ブラウザ・ターミナルのタブを別ウィンドウで開く（開いた別ウィンドウの中から、またタブを外へ出せる） | panel | T:popOutTab,M |
 | LST-066 | 左のサイドバーを別ウィンドウで開く | 土台:ui | T:popoutNavigation,currentProjectModel |
 | LST-067 | ⌘K でプロジェクト・チャット・ノートへ移る | palette | E:palette-open |
 | LST-068 | ⌘K でチャット・ノートの文言を探す | palette | M |
@@ -122,10 +122,10 @@
 | LST-072 | ⌘F・⇧⌘F・⌘L で探す・ピントを移す | app | E:board-find |
 | LST-073 | ドラッグ中に欄の端でスクロールする | 土台:ui | M |
 | LST-110 | 重ねて開いたもの（⌘K などのダイアログ・メニュー・ポップオーバーと、その中の名前・検索語の欄）・右の欄（ピントが中にあるとき）・選んだものは、Esc 1 回につき 1 つだけ、内側・上から順に閉じる（始めている間のポップオーバーは閉じず、後ろの画面を触っていればそこが受ける） | 土台:ui | T:overlays,panelCloseKey,useQueueSelection,E:esc-one-at-a-time |
-| LST-111 | ダイアログを開いたまま画面が替わる（チャットのタブ・プロジェクト・ツールパネル・下のパネルを隠す）と、そのダイアログも引っ込んで後ろの画面に触れ、戻ると書きかけのまま出る（メニュー・ポップオーバーは閉じる。残って ⌘W・Esc を横取りしない）。中に開いたダイアログを閉じても、外側は開いたまま（ポップオーバーから開いた確かめを押しても、ポップオーバーは残る。ポートの「止める」の結果が見える） | 土台:ui | T:overlays,M |
-| LST-112 | 重ねて開いたものの中で押したキーは、それを描いた欄に効かない（画像を大きく見て Esc を押しても、作業中の AI が止まらず、書き直しの欄が閉じず、質問のカードの答えが替わらない。⌘S など ⌘ の付いたその場所のキーは、ポップオーバーの中からでも効く） | 土台:ui | T:matchKeyOf,M |
-| LST-113 | ダイアログを開いている間は、後ろの画面を動かすキー（⌘N・⌘1〜9・⌘[・⌘F・⌃Tab など。アプリのメニューも）が効かない。上に重ねて開くもの（⌘K・⇧⌘A・設定）・⌘R・すべて保存は効く。画像を大きく見ている上に ⌘K を重ねたら、← → と ⌘+ は画像に効かない | 土台:ui | T:runCommands,keySequences,overlays,registry,M |
-| LST-114 | ⌘K・⇧⌘A・全文検索・DB のテーブル・列を探すで選ぶ、Mac の通知・メニューバー・別ウィンドウから本体の画面を開くと、上に重ねて開いているもの（設定・大きく見た画像・ポップオーバー）が閉じて、替わった画面が見える（書きかけを持つダイアログと、その下は残す。別ウィンドウで開く・設定など上に重ねて開くものでは、どれも閉じない） | 土台:ui | T:overlays,rowModel,M |
+| LST-111 | ダイアログを開いたまま画面が隠れる（チャット・DB のタブを替える・ツールパネル・下のパネルを閉じる）と、そのダイアログも引っ込んで後ろの画面に触れ、戻ると書きかけのまま出てピントも元の欄に戻る（メニュー・ポップオーバーは閉じる。残って ⌘W・Esc を横取りしない）。DB の接続・新しい issue などの入力は、ほかのプロジェクトへ移っても開いたまま残る。中に開いたダイアログを閉じても、外側は開いたまま（ポップオーバーから開いた確かめを押しても、ポップオーバーは残る。ポートの「止める」の結果が見える） | 土台:ui | T:overlays,openDialog,E:dialog-hidden-page,popover-confirm,M |
+| LST-112 | 重ねて開いたものの中で押したキーは、それを描いた欄に効かない（画像を大きく見て Esc を押しても、作業中の AI が止まらず、書き直しの欄が閉じず、質問のカードの答えが替わらない。⌘S など ⌘ の付いたその場所のキーは、ポップオーバーの中からでも効く） | 土台:ui | T:matchKeyOf,E:image-viewer-keys,M |
+| LST-113 | ダイアログを開いている間は、後ろの画面を動かすキー（⌘N・⌘1〜9・⌘[・⌘F・⌃Tab など。アプリのメニューも）が効かない。上に重ねて開くもの（⌘K・⇧⌘A・設定）・⌘R・すべて保存は効く。画像を大きく見ている上に ⌘K を重ねたら、← → と ⌘+ は画像に効かない | 土台:ui | T:runCommands,keySequences,overlays,registry,E:dialog-background-keys,image-viewer-keys,M |
+| LST-114 | ⌘K・⇧⌘A・全文検索・DB のテーブル・列を探すで選ぶ、Mac の通知・メニューバー・別ウィンドウから本体の画面を開くと、上に重ねて開いているもの（設定・大きく見た画像・ポップオーバー）が閉じて、替わった画面が見える（書きかけを持つダイアログと、その下は残す。文を入力するダイアログ（コミットのメッセージ・取消の理由・話者の名前など）は、書いてあれば残し、書いていなければ閉じる。別ウィンドウで開く・設定など上に重ねて開くものでは、どれも閉じない） | 土台:ui | T:overlays,rowModel,E:dialog-background-keys,M |
 
 ## ツールパネル
 | ID | 機能 | 持ち主 | 確かめ方 |

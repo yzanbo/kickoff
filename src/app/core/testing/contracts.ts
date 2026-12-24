@@ -25,7 +25,7 @@ import { allDockerContract, dockerContract } from "@shared/docker/contract";
 import { allChangesContract, worktreeCleanupsContract, worktreePrsContract, worktreesContract } from "@shared/worktrees/contract";
 import { githubMineContract, githubPrContract } from "@shared/github/contract";
 import { notesContract } from "@shared/notes/contract";
-import { taskContract } from "@shared/tasks/contract";
+import { taskContract, taskWaitsContract } from "@shared/tasks/contract";
 import { databaseContract } from "@shared/database/contract";
 import { terminalContract } from "@shared/terminal/contract";
 import { portsContract } from "@shared/ports/contract";
@@ -75,6 +75,7 @@ export const ALL_CONTRACTS = {
   ...githubMineContract,
   ...notesContract,
   ...taskContract,
+  ...taskWaitsContract,
   ...databaseContract,
   ...terminalContract,
   ...portsContract,

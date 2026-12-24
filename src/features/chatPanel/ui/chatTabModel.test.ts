@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { agentTabKey, chatTab, childTab, subagentTab } from "@/features/panel/ui";
-import { chatTabLabel, chatTabName, chatTabWorkplace, childTabLabel, reopenChatTab, subagentTabRules } from "./chatTabModel";
+import { chatTabLabel, chatTabName, chatTabWorkplace, childTabLabel, reopenChatTab, subagentTabRules, tabTaskMarks } from "./chatTabModel";
 
 test("名前: チャットは知っているチャットの最新の名前 → タブが覚えた名前 → 「チャット」", () => {
   const t = chatTab({ id: 1, project_id: 1, title: "前の名前" });
@@ -26,6 +26,15 @@ test("名前そのもの: 番号と状態を添えず、知っているチャッ
   assert.equal(chatTabName(t, makeChat(1, { title: "" })), "");
   assert.equal(chatTabName(t, undefined), "前の名前");
   assert.equal(chatTabName(chatTab({ id: 2, project_id: 1 }), undefined), "");
+});
+
+test("タスクの印: 測り直すキーは、状態が変わったとき・砂時計が付いた外れたときに変わる", () => {
+  const wait = { number: 126, name: "a", state: "implementing" as const, reason: null };
+  const plain = tabTaskMarks(makeChatTask(145));
+  const waiting = tabTaskMarks({ ...makeChatTask(145), waits: [wait] });
+  assert.deepEqual([plain.waiting, waiting.waiting], ["", "0126 の完了待ち"]);
+  assert.equal(new Set([plain.key, waiting.key, tabTaskMarks({ ...makeChatTask(145), state: "implementing" }).key]).size, 3);
+  assert.equal(tabTaskMarks({ ...makeChatTask(145), waits: [{ ...wait, state: "done" }] }).key, plain.key);
 });
 
 test("サブエージェントのタブ: 同じサブエージェントは 1 つのタブ、名前は開いたときの名前、そのチャットを消したら閉じる", () => {

@@ -118,6 +118,25 @@ test("文を付けずに開く子チャット: 親の会話が AI の側にも�
   assert.equal(events.some((e) => e.type === "conversation_copied"), false);
 });
 
+test("子チャット: 親の会話を写す間に、親がほかのプロジェクトへ移ったら、子だけを元のプロジェクトに作らずに断る。もう一度頼めば、移した先に作る", async () => {
+  const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
+  const { api, call, provider, store } = ctx;
+  const parentId = await finishedChat(ctx);
+  const other = store.projects.create({ name: "別", repo_path: tempDir(), provider: "claude" });
+  const open = () => call("POST", `/api/chats/${parentId}/children`, { text: "", inherit: true });
+  const release = provider.holdFork();
+  const opening = open();
+  await until(() => provider.forks.length === 1);
+  assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId: parentId }, body: { project_id: other.id } })).status, 200);
+  release();
+  const refused = await opening;
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /親のチャットがほかのプロジェクトへ移ったか、消されたので、子チャットを作れません/);
+  assert.deepEqual(store.chats.descendants(parentId), []);
+  const made = await open();
+  assert.deepEqual([made.status, made.body.project_id], [201, other.id]);
+});
+
 test("子チャット: 親の会話を写して始めた子の最初の発言を巻き戻すと、写した時点までの親の会話を記録で引き継ぐ（最初からにしない）", async () => {
   const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
   const { api, provider, store } = ctx;

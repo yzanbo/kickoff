@@ -48,7 +48,7 @@
 |---|---|---|---|
 | PRJ-022 | 一覧（サイドバー・全プロジェクト・⇧⌘A・Dock）の先頭に共通を出す | projects | T:order,dockBadge |
 | PRJ-023 | 共通の画面のタブ・メニュー・設定を使えるものに絞る | projects | T:projectViews,routes.projects |
-| PRJ-024 | 作成先のチップで選び直す・共通とプロジェクトの間で移す | chatPanel | T:projectTargets,routes.workplace |
+| PRJ-024 | 作成先のチップで選び直す・共通とプロジェクトの間で移す（送る前の新しいチャットは文ごと移り、チャットの別ウィンドウではそのウィンドウに残る） | chatPanel | T:projectTargets,routes.workplace,panelDrafts |
 | PRJ-025 | AI はノートを頼まれたときだけ使い、全プロジェクトを読む | chat | T:chat/prompts.snapshot,aiChatRead |
 | PRJ-026 | ほかのプロジェクトへ書くなら設定に従って聞く（フォルダは不可） | chat | T:aiWritePolicy,writeScope |
 | PRJ-027 | ターミナルをホームフォルダで開く | terminal | T:folder |
