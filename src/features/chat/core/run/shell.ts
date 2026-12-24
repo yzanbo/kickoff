@@ -100,6 +100,8 @@ export class RunShell {
           this.deps.store.chats.update(chatId, { status: run.endStatus, failure_handling: failureHandlingAtEnd(run.endStatus, state.gates.recovery) });
           run.endStatus = null;
         } else if (back || (idle && awaitsResume(prev.gates.recovery) !== awaitsResume(state.gates.recovery))) this.deps.store.chats.setAwaitingResume(chatId, awaitsResume(state.gates.recovery));
+        // 続けて次の準備に入る: 結果を先に書いておく（準備の間に落ちたとき、起動時に「作業中のまま」= 中断と数えないように。知らせるのは作業していないに戻ったとき）
+        if (run.endStatus !== null && state.phase.kind === "preparing" && prev.phase.kind !== "preparing") this.deps.store.chats.noteEnded(chatId, run.endStatus);
         this.trace(chatId, e, prev, state, effects);
         const started: Promise<void>[] = [];
         for (const effect of effects) this.runEffect(chatId, run, effect, started);

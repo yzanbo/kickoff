@@ -65,7 +65,7 @@ const preparing = (s: ChatRunState): ChatRunState => ({
  */
 export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[], fresh = false): ChatRunState {
   effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from, ...(fresh ? { fresh: true as const } : {}), ...(item.work_chain ? { chain: item.work_chain } : {}) });
-  return preparing(s);
+  return { ...preparing(s), sending: from === "user" ? null : { item, from } };
 }
 
 /**

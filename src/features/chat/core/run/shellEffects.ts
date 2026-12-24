@@ -13,7 +13,6 @@ export function executeShellEffect(shell: RunShell, chatId: number, run: ChatRun
   if (effect.do === "start_turn") {
     // 始められた = もう信頼の答えを待っていない
     shell.trustAsks.withdraw(chatId);
-    if (effect.from === "queue" && effect.item) run.startSending(effect.item);
     const start = startTurn(shell, chatId, run, effect);
     start.catch(() => {});
     started.push(start);

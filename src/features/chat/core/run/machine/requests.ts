@@ -209,8 +209,9 @@ function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[])
   s = { ...s, outbox: takeLater(s.outbox, id)!.box };
   if (action === "compact") return compactOf(s, env, effects);
   if (action === "clear") return isBusy(s) ? reserveAction(s, "clear", env) : pumpLater(clearIdle(s, env, effects), { ...env, hasSession: false }, effects);
-  if (isGatedMessage(found)) return sendIdle(s, found, env, effects);
-  return sendNow(s, found, env, effects);
+  const next = isGatedMessage(found) ? sendIdle(s, found, env, effects) : sendNow(s, found, env, effects);
+  // すぐ始めたなら、発言を記録するまで保存した箱に残す
+  return !isBusy(s) && isBusy(next) ? { ...next, sending: { item: found, from: "picked" } } : next;
 }
 
 /**

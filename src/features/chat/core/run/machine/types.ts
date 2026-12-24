@@ -118,10 +118,21 @@ export interface TrustHold {
   awaits: boolean;
 }
 
-/** 1 つのチャットの実行の状態（保存するのは出す箱と一続きの作業だけ） */
+/**
+ * 出す箱から取り出して、発言を記録するまで送っている途中の行（from: 送信待ちの順が来た・預かり・送信待ちの［すぐ送る］）。
+ * 保存する箱には元の列の先頭に戻して書く（machine/sending.ts の savedBoxOf）
+ */
+export interface SendingRow {
+  item: QueuedMessage;
+  from: "queue" | "held" | "picked";
+}
+
+/** 1 つのチャットの実行の状態（保存するのは出す箱・送っている途中の行・一続きの作業だけ） */
 export interface ChatRunState {
   phase: Phase;
   outbox: Outbox;
+  /** 送っている途中の行（なければ null。箱に入れずに新しく送った指示は入らない） */
+  sending: SendingRow | null;
   /** 画面で書き直している行（書き直しを始めた列ごと。預かりの行は、送信待ちへ移っても now に数えたまま。送る順が来ても、書き直しが終わるまでその行から後ろは送らない） */
   editing: Record<Lane, string[]>;
   gates: Gates;
@@ -183,7 +194,9 @@ export interface NewSend {
 export type RunEvent =
   /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる。queueBehindExisting なら空きチャットでも待ち行列があれば末尾へ積む。keepWhenHeld なら作業場所の片付け中でも断らずに送信待ちに留める = Kickoff が中から送るもの。fromUser = 人が送ったもので、ノートの準備を待つ間は送信待ちに留める） */
   | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean; queueBehindExisting?: boolean; keepWhenHeld?: boolean; fromUser?: true }
-  /** 送信待ちから出して送る準備をしていた行を、止めるよう頼まれたので送らずに先頭へ戻す（線の位置も合わせる）。作業していないに戻る */
+  /** 送っている途中の行の発言を記録した・送れずに外した（保存する箱からも消える） */
+  | { type: "sending_done" }
+  /** 送る準備をしていた行を、止めるよう頼まれたので送らずに、取り出した列の先頭へ戻す（線の位置も合わせる）。作業していないに戻る */
   | { type: "queue_restore_head"; item: QueuedMessage }
   /** 列を変える（命令を順に applyQueueCommand。now の行は預かりの書き直し・取り消し。1 つでも断られたら、どれも変えない） */
   | { type: "queue"; commands: QueueCommand[] }

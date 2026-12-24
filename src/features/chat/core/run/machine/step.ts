@@ -3,6 +3,7 @@
 import { newMessage, placeContinuation, setPaused } from "@shared/chat/outbox";
 import { recoveryStep } from "./recovery";
 import { answerRestartQueue, deliverNext, parkNow, pumpLater, pumpNow } from "./outbox";
+import { putBack } from "./sending";
 import { clearOf, compactOf, editingOf, preCompactToldOf, queueOf, queueSendOf, sendOf } from "./requests";
 import { chained, compactionAtStart, compactPhase } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
@@ -105,12 +106,11 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
     }
     case "send_next":
       return pumpLater(s, env, effects);
+    case "sending_done":
+      return s.sending ? { ...s, sending: null } : s;
     case "queue_restore_head": {
       const idle: ChatRunState = p.kind === "idle" ? s : { ...s, phase: { kind: "idle" } };
-      const already = idle.outbox.later.some((m) => m.id === e.item.id);
-      const later = already ? idle.outbox.later : [e.item, ...idle.outbox.later];
-      const stops = already ? idle.outbox.stops : idle.outbox.stops.map((k) => k + 1);
-      return { ...idle, outbox: { ...idle.outbox, later, stops } };
+      return { ...idle, sending: null, outbox: putBack(idle.outbox, s.sending ?? { item: e.item, from: "queue" }) };
     }
     case "park_now": {
       const outbox = parkNow(s.outbox);

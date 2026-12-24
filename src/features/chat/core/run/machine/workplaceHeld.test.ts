@@ -59,6 +59,7 @@ const EVENTS: Record<RunEvent["type"], RunEvent[]> = {
     { type: "send", when, message: msg("中から"), keepWhenHeld: true },
     { type: "send", when, message: msg("置く"), hold: true },
   ]),
+  sending_done: [{ type: "sending_done" }],
   queue_restore_head: [{ type: "queue_restore_head", item: row("戻す") }],
   queue: [
     { type: "queue", commands: [{ op: "set_paused", paused: false }] },
