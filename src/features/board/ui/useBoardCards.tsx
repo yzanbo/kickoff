@@ -13,6 +13,10 @@ import { ChatProgress, useChatStates, type useChatRename } from "@/features/chat
 /** カードの右クリックメニュー（どこに・どのチャットの） */
 export const useCardMenu = () => useContextMenu<Chat>();
 
+/** カードに乗せたときの説明（押すと何が起きるか・進み。どちらもなければ付けない）。hook の中に書くと React Compiler が式を扱えず、hook ごと最適化から外れる */
+const cardTitle = (open: string | undefined, progress: ChatTaskProgress | null) =>
+  [open, progress && progressText(progress)].filter(Boolean).join("\n") || undefined;
+
 interface Options {
   rename: ReturnType<typeof useChatRename>;
   menu: ReturnType<typeof useCardMenu>;
@@ -61,7 +65,7 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
       },
       editing: Boolean(rename.editorFor(chat)),
     }),
-    title: [openTitle?.(chat), progress && progressText(progress)].filter(Boolean).join("\n") || undefined,
+    title: cardTitle(openTitle?.(chat), progress),
     style: style?.(chat),
     "data-drag-source": dragChats.includes(chat.id) ? "" : undefined,
   });
