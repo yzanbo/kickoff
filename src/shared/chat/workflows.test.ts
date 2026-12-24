@@ -114,3 +114,14 @@ test("まとめた［再開］の出し方: 1 件でも押せれば押せる。�
   const stateOf = (taskIds: string[], asked: string[] = []) => resumeStateOfAll(taskIds, { runs, chat: CHAT, asked: new Set(asked), wait: null });
   assert.deepEqual([stateOf(["w1", "w2"], ["w1"]), stateOf(["w1", "済み"], ["w1"]), stateOf(["済み"]), stateOf(["ない"])], ["ready", "asked", "hidden", "hidden"]);
 });
+
+test("まとめて再開するもの: 終わりの記録が続いていれば 1 つの作業と数え、再開を頼んだまま失敗したものも含める", () => {
+  const names = (events: Parameters<typeof workflowsToResume>[0]) => workflowsToResume(events, CHAT).map((r) => r.task_id);
+  const add = eventSequence();
+  const cut = [add("workflow", runOf("w1")), add("result", { status: "cancelled" })];
+  assert.deepEqual(names([...cut, add("error", { message: "後始末の失敗", turn_end: true })]), ["w1"]);
+
+  const failed = add("error", { message: "AI に届く前の失敗", turn_end: true });
+  assert.deepEqual(names([...cut, add("user", { text: "再開", resume_workflows: ["w1"] }), { ...failed, id: failed.id + 10 }]), ["w1"]);
+  assert.deepEqual(names([...cut, add("user", { text: "別の作業" }), { ...failed, id: failed.id + 10 }]), [], "頼んでいなければ、前の作業のものは選ばない");
+});

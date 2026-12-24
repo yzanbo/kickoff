@@ -108,3 +108,13 @@ test("これだけを止めたあとに作業を中断し、同じ停止がも�
   assert.equal(row().status, "stopped");
   assert.deepEqual(events().map((e) => e.type), ["workflow", "workflow_end"]);
 });
+
+test("再開の ID が終わりの知らせより後に届いても、行に残す（すぐ終わるワークフロー）。終わりの印は増やさない", () => {
+  const { recorder, row, events } = setup();
+  recorder.note(runOf());
+  recorder.note(runOf({ status: "failed" }));
+  recorder.note(runOf({ status: "failed", run_id: "wf_a", script: "workflows/a.js" }));
+  recorder.close();
+  assert.deepEqual([row().status, row().run_id, row().script], ["failed", "wf_a", "workflows/a.js"]);
+  assert.deepEqual(events().map((e) => e.type), ["workflow", "workflow_end"]);
+});

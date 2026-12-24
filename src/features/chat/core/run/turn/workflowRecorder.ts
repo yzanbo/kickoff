@@ -62,8 +62,9 @@ export function createWorkflowRecorder({ chatId, store, clock, signal, add }: Wo
         if (run.status !== "running") add({ type: "workflow_end", task_id: run.task_id });
         return;
       }
-      // 終わりを書いたあとの知らせは受けない（1 件だけ止めたあとに作業を中断すると、同じ停止がもう一度届き、上の読み替えで「途中で止まった」に戻る）
-      if (held.written.status !== "running") return;
+      // 終わりを書いたあとは、終わり方を変えない（1 件だけ止めたあとに作業を中断すると、同じ停止がもう一度届き、上の読み替えで「途中で止まった」に戻る）。
+      // すぐ終わるワークフローでは、再開の ID が終わりより後に届きうるので、ほかの値は受ける
+      if (held.written.status !== "running") return write(held, { ...run, status: held.written.status });
       const ended = run.status !== "running";
       // 終わりと、再開するときの ID は待たずに書く（ID を書く前にアプリが終わると、続きから再開できない）
       if (ended || run.run_id !== held.written.run_id || clock.now() - held.writtenAt >= WRITE_EVERY_MS) write(held, run);

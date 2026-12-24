@@ -34,6 +34,13 @@
     padding: 2px 8px;
     text-align: center;
     white-space: nowrap;
+    color: var(--muted);
+  }
+
+  .ultracode-size .segmented button.active,
+  .ultracode-size .segmented button.active:hover {
+    color: var(--text);
+    background: var(--fill-selected);
   }
 
   .ultracode-size-head,

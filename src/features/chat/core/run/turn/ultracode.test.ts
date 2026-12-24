@@ -39,6 +39,10 @@ test("モデルの一覧が返らなければ、上限まで待って対応は�
   await clock.advance(10_000);
   assert.deepEqual(await slow, { size: "small", support: "unknown" });
 
+  const quick = providerWith([model("opus", ["xhigh"])]).provider;
+  assert.deepEqual(await turnUltracode(chat, "opus", quick, { clock, signal: new AbortController().signal }), { size: "small", support: "supported" });
+  assert.equal(clock.pending, 0, "先に届いたら、待つタイマーを残さない");
+
   const abort = new AbortController();
   const cancelled = turnUltracode(chat, "opus", provider, { clock, signal: abort.signal });
   abort.abort();

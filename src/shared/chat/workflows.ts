@@ -52,17 +52,21 @@ const waitsToContinue = (e: ChatEvent | undefined): boolean => e?.type === "resu
  * - 最後の作業が最後まで終わっていれば、何も選ばない（一部の失敗を勝手に再開しない）
  * - その前の作業も通信の切断か使用枠の上限で終わっていれば、そこで止まったものも含める（続けて切れても漏れないように）
  * - 1 件だけ止めたもの（stopped）は、やめたつもりのものなので含めない
- * events は workflow・result・error の記録（古い順。ほかの種類が混ざってもよい）
+ * - その作業で再開を頼んだのに、再開しないまま終わったものも含める（AI に届く前に失敗しても、頼み直したときに漏れないように）
+ * events は user・workflow・result・error の記録（古い順。ほかの種類が混ざってもよい）
  */
 export function workflowsToResume(events: readonly ChatEvent[], chat: Pick<Chat, "provider" | "session_id">): WorkflowRunData[] {
-  const ends = events.filter(endsTurn);
+  const marks = events.filter((e) => e.type === "user" || e.type === "workflow" || endsTurn(e));
+  // 終わりの記録が続くのは、同じ作業（結果を書いたあとの後始末が失敗した・そのあとアプリが落ちた）なので、最後の 1 つで数える
+  const ends = marks.filter((e, i) => endsTurn(e) && !(marks[i + 1] && endsTurn(marks[i + 1])));
   const last = ends.pop();
   if (!last || (last.type === "result" && last.data.status === "completed")) return [];
   while (waitsToContinue(ends.at(-1))) ends.pop();
   const since = ends.at(-1)?.id ?? 0;
   const rows = events.filter((e) => e.type === "workflow");
   const runs = rows.map((e) => e.data);
-  return rows.filter((e) => e.id > since && e.data.status !== "stopped" && resumable(e.data, runs, chat)).map((e) => e.data);
+  const asked = new Set(events.flatMap((e) => (e.type === "user" && e.id > since ? (e.data.resume_workflows ?? []) : [])));
+  return rows.filter((e) => (asked.has(e.data.task_id) || (e.id > since && e.data.status !== "stopped")) && resumable(e.data, runs, chat)).map((e) => e.data);
 }
 
 /** ［再開］の出し方（hidden = 出さない / ready = 押せる / asked = もう頼んで、結果を待っている） */
