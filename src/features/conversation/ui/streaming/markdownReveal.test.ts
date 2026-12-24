@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import { pipelineOf, renderBlock } from "@/foundation/ui/markdown/markdownProcessor";
 import { createBlockScanner } from "@/foundation/ui/markdown/streaming/markdownBlocks";
 import { markdownRemarkPlugins } from "@/foundation/ui/markdown/syntax/markdownPlugins";
-import { timeLimitMs } from "@/foundation/ui/testing/timeLimit";
+import { assertWithin, timeOf } from "@/foundation/ui/testing/timeLimit";
 import { createMarkdownRevealLimit, cutText, MAX_SCAN, revealCut } from "./markdownReveal";
 import { MAX_BLOCK_HOLD, MAX_INLINE_HOLD } from "./markdownRevealInline";
 
@@ -215,11 +215,12 @@ test("HTML のタグ: 1 文字ずつ伸ばしても、描いた HTML に書き�
 test("HTML のタグ: 悪い形の 20KB を 200 字ずつ伸ばしても、止める所の判定の合計は短い", () => {
   for (const unit of ["<!--", "<!-- --!> ", '<a href="', "<b>x", "<details op", "</b"]) {
     const text = unit.repeat(Math.ceil(20_000 / unit.length));
-    const limit = createMarkdownRevealLimit();
-    const maxMs = timeLimitMs(300);
-    const start = performance.now();
-    for (let shown = 200; shown <= text.length; shown += 200) limit(text, shown);
-    const total = performance.now() - start;
-    assert.ok(total < maxMs, `${JSON.stringify(unit)}: ${total.toFixed(0)}ms（上限 ${maxMs.toFixed(0)}ms）`);
+    // 判定は前の結果を覚えるので、測るたびに作り直す
+    assertWithin(300, JSON.stringify(unit), () => {
+      const limit = createMarkdownRevealLimit();
+      return timeOf(() => {
+        for (let shown = 200; shown <= text.length; shown += 200) limit(text, shown);
+      });
+    });
   }
 });

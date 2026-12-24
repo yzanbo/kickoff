@@ -7,7 +7,7 @@ import { linkTargetOf } from "@shared/foundation/linkTarget";
 import { Markdown } from "@/foundation/ui/markdown/Markdown";
 import { VFile } from "vfile";
 import { markdownToHast, pipelineOf } from "@/foundation/ui/markdown/markdownProcessor";
-import { timeLimitMs } from "@/foundation/ui/testing/timeLimit";
+import { assertWithin, timeOf } from "@/foundation/ui/testing/timeLimit";
 import { tokenizeHtml } from "./htmlTokens";
 import { applyMarkdownHtml } from "./htmlVerify";
 
@@ -275,9 +275,7 @@ test("攻撃の例: 上限（タグ 2,000 個・入れ子の深さ 32・字下�
 function htmlStepTime(text: string): number {
   const file = new VFile(text);
   const hast = pipeline.toHast.runSync(pipeline.toHast.parse(file), file);
-  const start = performance.now();
-  applyMarkdownHtml(hast);
-  return performance.now() - start;
+  return timeOf(() => applyMarkdownHtml(hast));
 }
 
 /** 読み取りを悪くする形（コメント・--!>・閉じない引用符・閉じないタグ・CDATA・<? の並び） */
@@ -287,13 +285,8 @@ test("攻撃の例: 悪い形の 100KB・300KB でも、HTML の読み取りは�
   for (const unit of SLOW_UNITS) {
     for (const size of [100_000, 300_000]) {
       const text = unit.repeat(Math.ceil(size / unit.length));
-      const maxMs = timeLimitMs(300);
-      const start = performance.now();
-      tokenizeHtml(text);
-      const tokenize = performance.now() - start;
-      assert.ok(tokenize < maxMs, `${JSON.stringify(unit)} ${size} 字の読み取り: ${tokenize.toFixed(0)}ms（上限 ${maxMs.toFixed(0)}ms）`);
-      const step = htmlStepTime(text);
-      assert.ok(step < maxMs, `${JSON.stringify(unit)} ${size} 字の要素にする工程: ${step.toFixed(0)}ms（上限 ${maxMs.toFixed(0)}ms）`);
+      assertWithin(300, `${JSON.stringify(unit)} ${size} 字の読み取り`, () => timeOf(() => tokenizeHtml(text)));
+      assertWithin(300, `${JSON.stringify(unit)} ${size} 字の要素にする工程`, () => htmlStepTime(text));
     }
   }
 });
@@ -301,9 +294,10 @@ test("攻撃の例: 悪い形の 100KB・300KB でも、HTML の読み取りは�
 test("攻撃の例: 書きかけの返答（20KB を 200 字ずつ伸ばす）でも、HTML の読み取りの合計は短い", () => {
   for (const unit of SLOW_UNITS) {
     const text = unit.repeat(Math.ceil(20_000 / unit.length));
-    const maxMs = timeLimitMs(300);
-    let total = 0;
-    for (let length = 200; length <= text.length; length += 200) total += htmlStepTime(text.slice(0, length));
-    assert.ok(total < maxMs, `${JSON.stringify(unit)}: ${total.toFixed(0)}ms（上限 ${maxMs.toFixed(0)}ms）`);
+    assertWithin(300, JSON.stringify(unit), () => {
+      let total = 0;
+      for (let length = 200; length <= text.length; length += 200) total += htmlStepTime(text.slice(0, length));
+      return total;
+    });
   }
 });
