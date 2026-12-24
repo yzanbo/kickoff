@@ -1,10 +1,9 @@
 // 出す箱から次に出すものを決める（純粋）: 預かりの頭をいまの作業に足す・作業の終わりに預かりの頭を送る・送信待ちの頭を送る・送れない終わり方なら置いておく。
 // 行の出し入れそのものは @shared/chat/outbox
-import { addLater, moveOne, newMessage, reserve, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
-import { marksOf } from "@shared/chat/handoff";
+import { addTop, reserve, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { QueuedMessage } from "@shared/chat/types";
-import { chained, compactPhase, providerHandoffAllows, isBusy, queuePaused, waitingEdit } from "./state";
+import { compactPhase, providerHandoffAllows, isBusy, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env } from "./types";
 
 /** まだ会話がないので行えないとき */
@@ -14,19 +13,13 @@ export const NO_SESSION = {
 } as const;
 
 /**
- * 作業が送れない終わり方（通信の切断・使用枠の上限・アプリの終了）をしたときに、預かりを置いておく: 自分の指示は送信待ちの頭へ
- * （前からの送信待ちより先・送った順・印と引き継ぐ一続きの作業も。新しい行として足す）。圧縮後指示は送信待ちに入れずに預かりに残し、次に送った作業にそのまま伝える
+ * 作業が送れない終わり方（通信の切断・使用枠の上限・アプリの終了）をしたとき・起動したときに、預かりを置いておく: 自分の指示は、送った順のまま送信待ちのいちばん上へ
+ * （「いま」は止めていても・線があっても送るものなので、線より上に。止めていたら、移した行のあとの線に置き換える）。行はそのまま移す（画面で書き直している途中でも、
+ * 同じ行として続けられるように）。圧縮後指示は送信待ちに入れずに預かりに残し、次に送った作業にそのまま伝える。移すものがなければ同じ箱
  */
-export function parkNow(box: Outbox, env: OutboxEnv): Outbox {
-  let next: Outbox = { ...box, now: box.now.filter((m) => m.post_compact) };
-  box.now
-    .filter((m) => !m.post_compact)
-    .forEach((m, i) => {
-      const item = chained(newMessage(env, m.text, m.options, m.attachments, marksOf(m)), m.work_chain ?? null);
-      const added = addLater(next, item);
-      next = moveOne(added, item.id, i) ?? added;
-    });
-  return next;
+export function parkNow(box: Outbox): Outbox {
+  const own = box.now.filter((m) => !m.post_compact);
+  return own.length === 0 ? box : addTop({ ...box, now: box.now.filter((m) => m.post_compact) }, own);
 }
 
 /** 引き継ぎで選択を戻す行の選択を戻す（AI を切り替えた記録の queued_ids） */
@@ -119,7 +112,7 @@ export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRu
   const cleaning = heldByWorkplace(s, env);
   if (cleaning) return cleaning;
   const held = heldByTrust(s, env, effects);
-  if (held) return { ...held, outbox: parkNow(held.outbox, env) };
+  if (held) return { ...held, outbox: parkNow(held.outbox) };
   return startItem({ ...s, outbox: { ...s.outbox, now: s.outbox.now.slice(1) } }, head, "held", effects);
 }
 

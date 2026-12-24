@@ -82,7 +82,7 @@ export function queuePaused(s: ChatRunState): boolean {
 /** 送信待ちの次の指示を画面で書き直しているので、送らずに書き直しが終わるのを待っている（作業は終わり、送る準備ができている） */
 export function waitingEdit(s: ChatRunState): boolean {
   const head = s.outbox.later[0];
-  return !isBusy(s) && !s.gates.restart?.queued && head !== undefined && !queuePaused(s) && s.editing.later.includes(head.id);
+  return !isBusy(s) && !s.gates.restart?.queued && head !== undefined && !queuePaused(s) && [...s.editing.now, ...s.editing.later].includes(head.id);
 }
 
 /**

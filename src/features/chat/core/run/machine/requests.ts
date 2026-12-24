@@ -146,22 +146,25 @@ export function queueOf(s: ChatRunState, cmd: QueueCommand, env: Env, effects: E
     return stopOpened && !queuePaused(s) && !isBusy(s) ? pumpLater(s, env, effects) : s;
   }
   if (cmd.op === "set_paused") return !outbox.paused && !isBusy(s) ? pumpLater(s, env, effects) : s;
-  if (cmd.op === "edit" && before.now.some((m) => m.id === cmd.id)) return editingOf(s, "now", [], env, effects);
+  if (cmd.op === "edit" && (before.now.some((m) => m.id === cmd.id) || s.editing.now.includes(cmd.id))) return editingOf(s, "now", [], env, effects);
   return s;
 }
 
-/** 画面で書き直している行を丸ごと置き換える（空なら外す。その列にない行・圧縮後指示は数えない）。外れて送る順が来ていれば送る */
+/**
+ * 画面で書き直している行を丸ごと置き換える（空なら外す。その列にない行・圧縮後指示は数えない。預かりの吹き出しから書き直している行は、
+ * 送信待ちのいちばん上へ移っても = parkNow、同じ行として数え続ける）。外れて送る順が来ていれば送る
+ */
 export function editingOf(s: ChatRunState, lane: Lane, ids: string[], env: Env, effects: Effect[]): ChatRunState {
-  const editing = ids.filter((id) => s.outbox[lane].some((m) => m.id === id && !m.post_compact));
+  const rows = lane === "now" ? [...s.outbox.now, ...s.outbox.later] : s.outbox.later;
+  const editing = ids.filter((id) => rows.some((m) => m.id === id && !m.post_compact));
   const wasWaiting = waitingEdit(s);
   s = { ...s, editing: { ...s.editing, [lane]: editing } };
   effects.push({ do: "edit_timer", lane, on: editing.length > 0 });
-  if (lane === "later") return wasWaiting && !isBusy(s) ? pumpLater(s, env, effects) : s;
   // 預かり: 作業していなければ 1 件目から新しい作業として送る（作業していないのに残っている圧縮後指示は、次に送る指示と一緒に伝えるので送らない）。
   // 作業中なら、いまの作業に足せるものを足す（step の終わりの pumpNow）
   const head = s.outbox.now[0];
-  if (!head || isBusy(s) || head.post_compact || s.outbox.now.some((m) => editing.includes(m.id))) return s;
-  return deliverNow(s, env, effects);
+  if (lane === "now" && head && !head.post_compact) return isBusy(s) || s.outbox.now.some((m) => editing.includes(m.id)) ? s : deliverNow(s, env, effects);
+  return wasWaiting && !isBusy(s) ? pumpLater(s, env, effects) : s;
 }
 
 /** すぐ送る（1 件・まとめて・順に）。引き継ぎを確かめるまで・AI の交代の準備中・作業場所の片付け中は 409 */

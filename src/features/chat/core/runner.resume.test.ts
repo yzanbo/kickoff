@@ -184,6 +184,35 @@ test("起動したときの再開の確かめ: 作業場所を移しているだ
   assert.deepEqual([provider.calls.map((c) => c.prompt), restarted.live(told).queue.messages], [["途中で送った"], []]);
 });
 
+test("起動したときの再開の確かめ: 送信待ちを止めていた・線を置いていたチャットでも、預かっていた指示は聞いて先に送り、前からの送信待ちは線で待つ。開いたままの書き直しの欄からも続けられる", async () => {
+  const { store, provider, project, approvals, providers, usage } = setup(async () => ({ status: "completed", sessionId: "s1" }));
+  const row = (id: string, text: string) => ({ id, text, options: {}, attachments: [], created_at: "2026-11-07T00:00:00.000Z" });
+  /** 終えたときの箱を残したチャット（running: 落ちて、作業中のまま残った） */
+  const left = (title: string, status: "running" | "completed", box: { paused: boolean; stops: number[] }) => {
+    const chat = store.chats.create({ project_id: project.id, provider: "claude", title, status, model: null });
+    store.outbox.save(chat.id, { now: [row(`${title}-n`, `${title}いま`)], later: [row(`${title}-l`, `${title}次`)], ...box });
+    return chat.id;
+  };
+  const ids = [left("止めた", "completed", { paused: true, stops: [] }), left("上に線", "completed", { paused: false, stops: [0] }), left("あとに線", "completed", { paused: false, stops: [1] }), left("落ちた", "running", { paused: true, stops: [] })];
+  const restarted = createChatRunner({ store, approvals, providers, usage, interrupted: store.chats.recoverInterrupted("中断しました") });
+  assert.deepEqual(
+    restarted.restartResumes().map((r) => [r.messages.map((m) => m.text), r.stops, r.interrupted, r.queued]),
+    [
+      [["止めたいま", "止めた次"], [1], false, true],
+      [["上に線いま", "上に線次"], [1], false, true],
+      [["あとに線いま", "あとに線次"], [2], false, true],
+      [["落ちたいま", "落ちた次"], [1], true, true],
+    ],
+  );
+  // 終える前から開いていた書き直しの欄: 同じ行のまま保存できる
+  restarted.editing(ids[0], "now", ["止めた-n"]);
+  await restarted.queue(ids[0], [{ op: "edit", id: "止めた-n", text: "直した" }]);
+  await restarted.resolveRestartResumes(ids.map((chatId) => ({ chatId, action: "send" })));
+  await until(() => ids.every((id) => !restarted.isBusy(id)) && provider.calls.length === 5);
+  assert.deepEqual(provider.calls.map((c) => c.prompt).sort(), ["あとに線いま", "あとに線次", "上に線いま", "直した", "落ちたいま"]);
+  assert.deepEqual(ids.map((id) => restarted.live(id).queue).map((q) => [q.messages.map((m) => m.text), q.stops]), [[["止めた次"], [0]], [["上に線次"], [0]], [[], []], [["落ちた次"], [0]]]);
+});
+
 test("起動したときの再開の確かめ: 自分で送ったら作業を続けるかは聞かない（印も外す）。落ちて作業中のまま残ったチャットも聞く", async () => {
   const { store, project, approvals, providers, usage } = setup(async () => ({ status: "completed", sessionId: "s1" }));
   const crashed = store.chats.create({ project_id: project.id, provider: "claude", title: "落ちた", status: "running", model: null });

@@ -118,7 +118,7 @@ export interface TrustHold {
 export interface ChatRunState {
   phase: Phase;
   outbox: Outbox;
-  /** 画面で書き直している行（列ごと。送る順が来ても、書き直しが終わるまでその行から後ろは送らない） */
+  /** 画面で書き直している行（書き直しを始めた列ごと。預かりの行は、送信待ちへ移っても now に数えたまま。送る順が来ても、書き直しが終わるまでその行から後ろは送らない） */
   editing: Record<Lane, string[]>;
   gates: Gates;
   /** いま・最後に動かした作業の一続きの作業（まだ動かしていなければ null）。止まった作業を続けるときに引き継ぐ */

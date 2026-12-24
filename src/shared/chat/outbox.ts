@@ -69,6 +69,22 @@ export function addLater(box: Outbox, message: QueuedMessage): Outbox {
   return setLater(box, [...box.later, message]);
 }
 
+/** いちばん上（1 件目の上の線よりも上） */
+const TOP: QueueSlot = { at: 0, belowStop: false };
+
+/** いちばん上に置く行だけは送れるように、止めているなら、止めるのを 1 件目の上の線に置き換える（もう線があれば、その線で止まるので足さない） */
+const stopBelowTop = (box: Outbox): Outbox => (box.paused ? { ...box, paused: false, stops: box.stops[0] === 0 ? box.stops : normalizeStops([0, ...box.stops], box.later.length) } : box);
+
+/**
+ * 行を、並びのまま送信待ちのいちばん上（1 件目の上の線よりも上）に足す（足す行がなければ同じ箱）。止めていても・線があっても先に送るものを置く。
+ * 止めているときは、止めるのを 1 件目の上の線に置き換える（足した行だけは送り、そのあとで止まる）
+ */
+export function addTop(box: Outbox, messages: QueuedMessage[]): Outbox {
+  if (messages.length === 0) return box;
+  const next = stopBelowTop(box);
+  return moveTo({ ...next, later: [...next.later, ...messages] }, messages.map((m) => m.id), TOP);
+}
+
 /** 線の位置をまとめて置き換える（ドラッグで動かした・× で外した。列の長さに収める） */
 export function setStops(box: Outbox, stops: number[]): Outbox {
   return { ...box, stops: normalizeStops(stops, box.later.length) };
@@ -126,11 +142,8 @@ export function reserve(box: Outbox, action: QueueAction, env: OutboxEnv): Outbo
   const head = box.later[0];
   const same = head !== undefined && queueActionOf(head) === action;
   if (same && !box.paused && box.stops[0] !== 0) return box;
-  let next = box;
-  // 1 件目の上にもう線があれば、その線で止まるので足さない
-  if (box.paused) next = { ...box, paused: false, stops: box.stops[0] === 0 ? box.stops : normalizeStops([0, ...box.stops], box.later.length) };
   // いちばん上がもう同じ行なら、足さずにその行を線の上へ出す
-  return same ? moveTo(next, [head.id], { at: 0, belowStop: false }) : insert(next, actionItem(env, action), { at: 0, belowStop: false });
+  return same ? moveTo(stopBelowTop(box), [head.id], TOP) : addTop(box, [actionItem(env, action)]);
 }
 
 /**
@@ -140,9 +153,7 @@ export function reserve(box: Outbox, action: QueueAction, env: OutboxEnv): Outbo
 export function reserveRow(box: Outbox, id: string): Outbox | null {
   if (!box.later.some((m) => m.id === id)) return null;
   if (box.later[0]?.id === id && !box.paused && box.stops[0] !== 0) return box;
-  let next = box;
-  if (box.paused) next = { ...box, paused: false, stops: box.stops[0] === 0 ? box.stops : normalizeStops([0, ...box.stops], box.later.length) };
-  return moveTo(next, [id], { at: 0, belowStop: false });
+  return moveTo(stopBelowTop(box), [id], TOP);
 }
 
 /**

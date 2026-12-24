@@ -76,8 +76,10 @@ test("作業の終わり: 預かりは送信待ちより先に送り（1 件目�
   const sent = end(ended({ outbox: held }), completed);
   assert.deepEqual(sent.effects.at(-1), { do: "start_turn", turn: "post_compact", item: row("後", { post_compact: true }), from: "held" });
   assert.deepEqual(sent.state.outbox.now.map((m) => m.text), ["A", "B"]);
-  // 置き方: 自分の指示は送信待ちの頭へ（前からの送信待ちより先・送った順）、圧縮後指示は預かりに残して次の作業に伝える
-  let n = 0;
-  const parked = end(ended({ outbox: held }), network, { newId: () => `p${++n}` }).state.outbox;
-  assert.deepEqual([parked.now.map((m) => m.text), parked.later.map((m) => [m.id, m.text])], [["後"], [["p1", "A"], ["p2", "B"], ["前から", "前から"]]]);
+  // 置き方: 自分の指示は同じ行のまま送信待ちの頭へ（前からの送信待ちより先・送った順）、圧縮後指示は預かりに残して次の作業に伝える
+  const parked = end(ended({ outbox: held }), network).state.outbox;
+  assert.deepEqual([parked.now.map((m) => m.id), parked.later], [["後"], [row("A"), row("B"), row("前から")]]);
+  // 送信待ちを自分で止めていても、「いま」で送ったものは次の作業のあとに送る（止めるのは、移した行のあとの線に置き換える）
+  const paused = end(ended({ outbox: { ...held, paused: true } }), network).state.outbox;
+  assert.deepEqual([paused.later.map((m) => m.id), paused.paused, paused.stops], [["A", "B", "前から"], false, [2]]);
 });
