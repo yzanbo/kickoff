@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildGraph, expandLayers, isCodeFile, matchesAny } from "./structure/parse.mjs";
 import { checkFileSizes, checkImports, checkNativeAccess, checkPlacement, checkPublicApi, findSiblingCycles, findSingleUse } from "./structure/checks.mjs";
+import { checkEffects } from "./structure/effects.mjs";
 import { checkCssClasses, checkPatterns, checkSqlTables } from "./structure/content.mjs";
 
 export { buildGraph, expandLayers, globToRegExp, matchesAny, parseImports, resolveSpecifier } from "./structure/parse.mjs";
@@ -16,7 +17,7 @@ export { checkFileSizes, checkImports, checkNativeAccess, checkPlacement, checkP
 export { checkCssClasses, checkPatterns, checkSqlTables, countForbidden, cssSelectorsIn, firstCssClass, sqlTablesIn } from "./structure/content.mjs";
 
 /** 違反の種類（数を出す並び順） */
-export const KINDS = ["import", "public", "cycle", "size", "native", "sql", "css", "pattern", "placement"];
+export const KINDS = ["import", "public", "cycle", "size", "native", "sql", "css", "pattern", "effect", "placement"];
 
 /** 行の数（エディタの行の数。最後の改行のあとは数えない） */
 export function countLines(text) {
@@ -50,6 +51,7 @@ function collect({ sources, files, config }) {
     ...checkSqlTables(sources, config),
     ...checkCssClasses(sources, config),
     ...checkPatterns(sources, config),
+    ...checkEffects(sources, config),
     ...checkPlacement([...files].sort(), config),
   ];
   return { violations, singleUse: findSingleUse(graph, config) };
@@ -63,6 +65,7 @@ function wantedGlobs(config) {
     ...(config.nativeAccess?.files ?? []),
     ...(config.sqlTables?.files ?? []),
     ...(config.cssClasses?.files ?? []),
+    ...(config.effects ? [...config.effects.files, config.effects.allowFile] : []),
     ...(config.patterns ?? []).flatMap((rule) => expandLayers(rule.files, config.layers ?? {})),
   ];
 }
