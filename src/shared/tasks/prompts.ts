@@ -110,9 +110,9 @@ export function renderTaskPrompt(template: string, task: TaskPromptValues): stri
 
 /**
  * 設計書とレビューのファイルの前の名前（いまはフォルダに分けたので、この名前で書いても画面は探さない）。/ のすぐ後ろ（いまの「設計/設計.md」や、
- * ほかのファイルを指す「docs/設計.md」）と、ほかの言葉に続くもの（「基本設計.md」）は拾わない
+ * ほかのファイルを指す「docs/設計.md」）と、ほかの言葉に続くもの（「基本設計.md」）は拾わない。タスクのフォルダの直下を指す「{フォルダ}/設計.md」は拾う
  */
-const OLD_FILE_NAMES = "(?<![/\\p{Script=Han}\\p{Script=Katakana}ーA-Za-z0-9_-])(?:設計|実装設計|設計書|設計と実装計画|(?:仕様|実装後)?レビュー(?: (?:N|\\d+))?)\\.md";
+const OLD_FILE_NAMES = "(?:(?<=\\{フォルダ\\}/)|(?<![/\\p{Script=Han}\\p{Script=Katakana}ーA-Za-z0-9_-]))(?:設計|実装設計|設計書|設計と実装計画|(?:仕様|実装後)?レビュー(?: (?:N|\\d+))?)\\.md";
 /** 「edit_task の 〇〇」（1 つ目の括弧）・ステップのリストの前の名前「直し N」・英数字と _ の言葉 */
 const EDIT_KIND = "edit_task\\s*の\\s*([A-Za-z0-9_]+)";
 const OLD_LIST_NAME = "(?<![見りしきけみ手を])直し[ \\u3000](?:N(?![A-Za-z0-9_])|\\d+(?![\\d件回つ]| [件回つ]))";

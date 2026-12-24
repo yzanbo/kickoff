@@ -36,6 +36,12 @@ test("ノートの一覧がまだ届かない間は、ファイルを「ない�
   assert.deepEqual([flow.spec.file, flow.spec.head.mark, flow.design.head.mark, flow.progress], [undefined, null, null, null]);
 });
 
+test("仕様書は HTML でもよい。設計のフォルダに図だけがあって設計書がなければ、ファイルは出すが「飛ばした」とする", () => {
+  const flow = flowOf(detailOf({ state: "implementing" }), ["タスク1 仕様書.html", "設計/図.svg"]);
+  assert.deepEqual([flow.spec.file?.path, flow.spec.head.mark], ["タスク1 仕様書.html", "done"]);
+  assert.deepEqual([flow.design.files?.map((f) => f.path), flow.design.written, flow.design.head.mark, flow.design.head.note], [["設計/図.svg"], false, "skipped", null]);
+});
+
 test("「完了」「取消」は、いまその状態のときだけ日時と片付けの文を持つ", () => {
   const detail = detailOf({ state: "done", state_changed_at: AT });
   const flow = flowOf(detail, []);

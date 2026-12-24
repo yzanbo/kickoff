@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isHtmlSpecFile, isTaskReviewPath, REVIEW_DIRS, TASK_BACKUP_FILE } from "@shared/tasks/names";
+import { isHtmlSpecFile, isReviewDir, isTaskReviewPath, TASK_BACKUP_FILE } from "@shared/tasks/names";
 import type { ReviewSide } from "@shared/tasks/reviews";
 import { headSha } from "@/foundation/core/workplace/reads";
 import { workplaceStatus, type FileChange } from "@/foundation/core/workplace/status";
@@ -18,8 +18,6 @@ const isOldReviewFile = (name: string): boolean => /^(仕様|実装後)?レビ�
 /** レビューで見る文書か（.md と、直下の HTML の仕様書） */
 const isReviewedDoc = (name: string, atTop: boolean): boolean =>
   name.toLowerCase().endsWith(".md") ? !(atTop && isOldReviewFile(name)) : atTop && isHtmlSpecFile(name);
-/** 見ないフォルダ（タスクのフォルダからの相対。AI がまとめるレビューのファイルの置き場） */
-const SKIPPED_DIRS: readonly string[] = Object.values(REVIEW_DIRS);
 
 /** フォルダの中のレビューで見る文書（「.」で始まる名前とその中は除く）の、相対パスと中身のハッシュ（パスの順） */
 async function docHashes(dir: string): Promise<string[][]> {
@@ -29,7 +27,8 @@ async function docHashes(dir: string): Promise<string[][]> {
       if (e.name.startsWith(".")) continue;
       const child = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) {
-        if (!SKIPPED_DIRS.includes(child)) await walk(child);
+        // 直下のレビューのフォルダは、AI がまとめるレビューのファイルの置き場なので見ない
+        if (rel !== "" || !isReviewDir(e.name)) await walk(child);
       } else if (e.isFile() && isReviewedDoc(e.name, rel === "")) out.push([child, sha(await fs.readFile(path.join(dir, child)))]);
     }
   };

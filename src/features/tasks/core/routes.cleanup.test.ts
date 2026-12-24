@@ -228,7 +228,7 @@ test("知らせの出ているタスクは、戻す先のロック・つない�
 });
 
 test("取消に着いたら、つないだチャットの待っている再開をやめる（指示は止めた送信待ちに残す・作業中のチャットは除く）。AI が取消にしたら、知らせに件数を出し、ほかの状態へ移すと消える", async () => {
-  const { runner, detail, notice, patch, link, chat, aiChat, implementing } = setupCleanup();
+  const { store, runner, detail, notice, patch, link, chat, aiChat, implementing } = setupCleanup();
   await implementing();
   const ai = await aiChat("実装");
   await link(ai.id);
@@ -254,6 +254,14 @@ test("取消に着いたら、つないだチャットの待っている再開�
   assert.equal(runner.waitsToResume(child), false);
   // 取り消した再開は、移した人の記録に残る
   assert.deepEqual(closings(await detail()), [["ai", "cancelled", 0, 1, []], ["user", "cancelled", 0, 1, []]]);
+
+  // 記録を書けなくても、取消への移しは済む
+  assert.equal((await patch({ state: "impl_review_waiting", via: "menu" })).status, 200);
+  await runner.queue(child, [{ op: "clear" }, { op: "set_paused", paused: false }]);
+  await queue();
+  store.db.exec("CREATE TRIGGER refuse_closing BEFORE INSERT ON task_events WHEN NEW.kind = 'closing' BEGIN SELECT RAISE(ABORT, '書けない'); END");
+  assert.equal((await patch({ state: "cancelled", via: "menu" })).status, 200);
+  assert.deepEqual([(await detail()).task.state, runner.waitsToResume(child), closings(await detail()).length], ["cancelled", false, 2]);
 });
 
 test("［片付ける］は、アーカイブを選ばなくても、残っている再開をやめる（移した AI のチャットは作業中なので、取消に着いたときの取り消しから除かれている）", async () => {

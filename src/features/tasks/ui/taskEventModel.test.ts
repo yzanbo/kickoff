@@ -85,4 +85,6 @@ test("記録の文: 片付けは、済んだこと・できなかったこと・
     "完了の片付け: 消しました: a（ブランチも）。GitHub 側のブランチを消し始めました: a。チャットを 1 件アーカイブしました。2 件の再開を取り消しました。ブランチ「b」を消せませんでした: 使用中。作業中なので、アーカイブせずに残しました: 調べもの",
   );
   assert.equal(eventText({ kind: "closing", to: "cancelled", result: { removed: [], remotes_started: [], dropped: 1, archived: 0, kept_chats: [], failures: [] } }), "取消の片付け: 1 件の再開を取り消しました");
+  // 前にできなかったことの残りがなくなっただけの片付け
+  assert.equal(eventText({ kind: "closing", to: "done", result: { removed: [], remotes_started: [], dropped: 0, archived: 0, kept_chats: [], failures: [] } }), "完了の片付け: 新しく片付けたものはありません");
 });

@@ -1,5 +1,5 @@
 import "./WorkSection.css";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { FOLD_ROW, FoldHead, type FoldLook } from "@/foundation/ui/kit/FoldHead";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -15,6 +15,7 @@ const LOOK: FoldLook = { ...FOLD_ROW, head: cx(FOLD_ROW.head, "task-section-head
  */
 export function WorkSection({ section, head, fold, actions, children }: { section: FlowSection; head: SectionHead; fold: HeldFold | null; actions?: ReactNode; children?: ReactNode }) {
   const { note } = head;
+  const markId = useId();
   const right = (
     <>
       {actions}
@@ -26,7 +27,7 @@ export function WorkSection({ section, head, fold, actions, children }: { sectio
     </>
   );
   return (
-    <FlowItem section={section} head={head}>
+    <FlowItem section={section} head={head} markId={markId}>
       {fold === null ? (
         <div className="task-section-head task-section-flat">
           <span className="task-section-name">{WORK_SECTION_LABELS[section]}</span>
@@ -34,7 +35,7 @@ export function WorkSection({ section, head, fold, actions, children }: { sectio
         </div>
       ) : (
         <>
-          <FoldHead look={LOOK} label={WORK_SECTION_LABELS[section]} open={fold.open} onToggle={fold.toggle} actions={right} />
+          <FoldHead look={LOOK} label={WORK_SECTION_LABELS[section]} open={fold.open} onToggle={fold.toggle} describedBy={head.mark ? markId : undefined} actions={right} />
           <Collapse open={fold.open} indent>
             <DraftHoldArea hold={fold.hold}>{children}</DraftHoldArea>
           </Collapse>

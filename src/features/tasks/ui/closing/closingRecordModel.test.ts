@@ -37,6 +37,13 @@ test("やり直した片付け: 済んだことは全部の分を合わせ、で
   });
 });
 
+test("できなかったことが手で片付いたあとの空の片付けが最後なら、完了でも取消でも「できなかった」を出さない", () => {
+  const done = eventsOf(moved("implementing", "done_checking"), closed("done", { archived: 1, failures: [failed("branch", "b")] }), moved("done_checking", "done"), closed("done", {}));
+  assert.deepEqual(outcomeOf(done, "done", NOW), { at: "2026-12-01T02:00:00Z", done: ["チャットを 1 件アーカイブしました"], left: [] });
+  const cancelled = eventsOf(moved("implementing", "cancelled"), closed("cancelled", { kept_chats: ["調べる"], failures: [failed("branch", "b")] }), closed("cancelled", {}));
+  assert.deepEqual(outcomeOf(cancelled, "cancelled", NOW), { at: NOW, done: [], left: [] });
+});
+
 test("前の回の片付けは出さない: 完了から戻してもう一度完了確認に入ると、それより後ろだけを見る", () => {
   const events = eventsOf(moved("implementing", "done_checking"), moved("done_checking", "done"), closed("done", { archived: 3 }), moved("done", "implementing"), moved("implementing", "done_checking"), moved("done_checking", "done"));
   assert.deepEqual(outcomeOf(events, "done", NOW), { at: "2026-12-01T05:00:00Z", done: [], left: [] });

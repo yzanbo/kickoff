@@ -18,7 +18,7 @@
 - 待っている再開（`runner.waitsToResume`）は、取消に着いたとき・完了にするときと［片付ける］の始め・使っていたワークツリーを消せたあとに `dropWaiting` で取り消す（指示は止めた送信待ちに残す）。残すと、消した場所の作業を、あとから本体で始めてしまう。消せなかったときは、ほかのタスクの再開を残す。
 - 完了へ入れるのは、完了確認からの片付けの最後だけ（`doneEntryBlockReason`。前に確かめた完了へ戻す「取消の undo」と「レビューの中断」は通す）。AI は頼まれても完了確認で止まる。道は `DoneEntry` に足す。
 - 知らせは、完了確認なら印がなくても出し（人が移したものも完了にできるように）、完了・取消は印のある間だけ（`showsClosing`。完了の印は前の Kickoff のもの）。印（時刻とそのチャット）は `moveInTx` が移すたびに決め直す（`closingMarkOnMove`）。
-- 人の undo は、レビュー中からと、知らせの戻す先へだけ（`refuseUndo`。青へはそのチャットの家系の作業中は断る）。完了確認の戻す先は `doneCheckBackOf`。
+- 人の undo は、レビュー中からと、知らせの戻す先へだけ（`refuseUndo`。青へはそのチャットか子孫の作業中は断る）。完了確認の戻す先は `doneCheckBackOf`。
 
 ## 変えるとき
 - 片付けられるものを足す: `ClosingItem`・`ClosingPick` に `kind` を足し、`plan.ts` で集め、`run.ts` で調べ直して消し、`ui/closing/closingModel.ts` で選ばせる。

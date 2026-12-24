@@ -39,12 +39,19 @@
 
   .task-section-flat > .task-section-name {
     flex: 1;
-    min-width: 0;
+  }
+
+  /* 欄の名前（短い）は縮めず、右の文（仕様書の名前は長いことがある）のほうを省く */
+  .task-section-head > .task-section-name {
+    min-width: max-content;
   }
 
   .task-section-note {
-    flex: none;
+    min-width: 0;
     padding-right: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--fs-11);
     font-variant-numeric: tabular-nums;
     color: var(--muted);

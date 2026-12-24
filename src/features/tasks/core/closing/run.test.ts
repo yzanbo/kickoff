@@ -206,6 +206,34 @@ test("片付けは済んだのに完了へ移せなければ、済んだこと�
   assert.deepEqual((await t.records()).map((r) => r.result), [result]);
 });
 
+test("前の片付けでできなかったことが手で片付いたら、何も片付けずに完了にしても、残りがなくなったことを記録する（2 回目からは書かない）", async () => {
+  const t = await closingTask(["a"]);
+  let release = () => {};
+  t.during(async () => {
+    release = t.runner.holdWorkplace({ roots: [], chatIds: [t.chat("子", t.ids[0])] }).release;
+  });
+  partial(await t.close());
+  release();
+  assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
+  assert.deepEqual(
+    (await t.records()).map(({ result }) => [result.removed.length, result.failures.length]),
+    [
+      [1, 1],
+      [0, 0],
+    ],
+  );
+  assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: t.params, body: { state: "done_checking", via: "menu" } })).status, 200);
+  assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
+  assert.equal((await t.records()).length, 2);
+});
+
+test("片付けが途中のエラーで止まっても、それまでに済んだことが記録に残り、片付け中のまま残らない", async () => {
+  const t = await closingTask(["a"]);
+  t.store.db.exec("CREATE TRIGGER refuse_mark BEFORE UPDATE OF archived_at ON chats BEGIN SELECT RAISE(ABORT, 'しまえない'); END");
+  await t.close();
+  assert.deepEqual([(await t.records()).map((r) => r.result.removed.length), await t.running(), await t.state()], [[1], false, "done_checking"]);
+});
+
 test("片付けの記録を書けなくても、片付けは最後まで済み、途中のまま残らない", async () => {
   const t = await closingTask(["a"]);
   t.store.db.exec("CREATE TRIGGER refuse_closing BEFORE INSERT ON task_events WHEN NEW.kind = 'closing' BEGIN SELECT RAISE(ABORT, '書けない'); END");

@@ -108,12 +108,22 @@ export function specFileOf(names: readonly string[], taskName: string): string |
   return names.includes(md) ? md : (names.filter(isHtmlSpecFile).sort((a, b) => a.localeCompare(b))[0] ?? null);
 }
 
-/** パスの一覧のうち、フォルダ dir の中のもの（dir からの相対。中のフォルダのものも） */
-const inDir = (paths: readonly string[], dir: string): string[] => paths.filter((p) => p.startsWith(`${dir}/`)).map((p) => p.slice(dir.length + 1));
+/**
+ * 同じ名前か。Finder や macOS の API で作ったフォルダは濁点を分けた形（NFD）になり、AI が NFC の名前で書いたファイルもその中に入るので、NFC にそろえて比べる。
+ * 開くときに使うので、返すパスはディスクの名前のままにする
+ */
+const sameName = (a: string, b: string): boolean => a.normalize("NFC") === b.normalize("NFC");
+
+/** パスの一覧のうち、フォルダ dir の中のもの（path はそのまま、name は dir からの相対。中のフォルダのものも） */
+const inDir = (paths: readonly string[], dir: string): { path: string; name: string }[] =>
+  paths.flatMap((path) => {
+    const at = path.indexOf("/");
+    return at > 0 && sameName(path.slice(0, at), dir) ? [{ path, name: path.slice(at + 1) }] : [];
+  });
 
 /** 設計のファイル（paths も返り値も、タスクのフォルダからの相対。設計書を先頭に、残りは名前の順） */
 export function designFilesOf(paths: readonly string[]): string[] {
-  const files = inDir(paths, DESIGN_DIR).map((name) => `${DESIGN_DIR}/${name}`);
+  const files = inDir(paths, DESIGN_DIR).map(({ path }) => path);
   return files.sort((a, b) => Number(b === DESIGN_FILE) - Number(a === DESIGN_FILE) || a.localeCompare(b));
 }
 
@@ -122,21 +132,23 @@ export const reviewFilePath = (side: ReviewSide, n: number): string => `${REVIEW
 
 /** レビューのフォルダの中の名前から、レビューの回の番号（「仕様レビュー 2 回目.md」の形でなければ null） */
 export function reviewRoundOf(name: string, side: ReviewSide): number | null {
-  const m = /^(.+) ([1-9]\d*) 回目\.md$/.exec(name);
+  const m = /^(.+) ([1-9]\d*) 回目\.md$/.exec(name.normalize("NFC"));
   return m !== null && m[1] === REVIEW_DIRS[side] ? Number(m[2]) : null;
 }
 
 /** その側のレビューのファイル（paths も返り値も、タスクのフォルダからの相対。回の番号の大きい順。番号のないもの（添えた画像など）はその後ろに名前の順） */
 export function reviewFilesOf(paths: readonly string[], side: ReviewSide): string[] {
   return inDir(paths, REVIEW_DIRS[side])
-    .map((name) => ({ name, round: reviewRoundOf(name, side) ?? 0 }))
+    .map(({ path, name }) => ({ path, name, round: reviewRoundOf(name, side) ?? 0 }))
     .sort((a, b) => b.round - a.round || a.name.localeCompare(b.name))
-    .map(({ name }) => `${REVIEW_DIRS[side]}/${name}`);
+    .map(({ path }) => path);
 }
+
+/** AI のレビューのファイルを置くフォルダの名前か */
+export const isReviewDir = (name: string): boolean => Object.values(REVIEW_DIRS).some((dir) => sameName(name, dir));
 
 /** どこかのタスクのレビューのフォルダの中か（path はノートのフォルダか、それを含む作業場所からの相対） */
 export function isTaskReviewPath(path: string): boolean {
   const parts = path.split("/");
-  const dirs = Object.values(REVIEW_DIRS);
-  return parts.some((part, i) => part === TASK_ROOT && i + 3 < parts.length && parseTaskFolder(parts[i + 1] ?? "") !== null && dirs.includes(parts[i + 2] ?? ""));
+  return parts.some((part, i) => part === TASK_ROOT && i + 3 < parts.length && parseTaskFolder(parts[i + 1] ?? "") !== null && isReviewDir(parts[i + 2] ?? ""));
 }

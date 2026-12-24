@@ -23,6 +23,13 @@ test("仕様レビューの記録: タスクのフォルダの .md の中身と 
     fs.writeFileSync(path.join(taskDir, dir, `${dir} 1 回目.md`), "指摘");
     fs.writeFileSync(path.join(taskDir, dir, "メモ.md"), "指摘のメモ");
   }
+  // Finder などで作った、濁点を分けた名前（NFD）のフォルダも除く
+  const nfd = path.join(taskDir, "..", `${path.basename(taskDir)}-nfd`);
+  fs.mkdirSync(path.join(nfd, "仕様レビュー".normalize("NFD")), { recursive: true });
+  fs.writeFileSync(path.join(nfd, "仕様.md"), "a");
+  const before = await reviewSnapshot({ side: "spec", taskDir: nfd, workDir: null });
+  fs.writeFileSync(path.join(nfd, "仕様レビュー", "メモ.md"), "指摘のメモ");
+  assert.equal(await reviewSnapshot({ side: "spec", taskDir: nfd, workDir: null }), before);
   fs.writeFileSync(path.join(taskDir, ".kickoff-task.json"), "{}");
   fs.writeFileSync(path.join(taskDir, "図.drawio"), "<mxfile/>");
   assert.equal(await spec(), first);

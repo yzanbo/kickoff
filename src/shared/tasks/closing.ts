@@ -190,7 +190,7 @@ export interface ClosingResult {
   failures: ClosingFailure[];
 }
 
-/** 結果に中身があるか（何も消さず・しまわず・取り消さず、できなかったこともなければ、記録に残さない） */
+/** 結果に中身があるか（何も消さず・しまわず・取り消さず、できなかったこともなければ偽） */
 export const hasClosingContent = (r: ClosingResult): boolean =>
   r.dropped > 0 || r.archived > 0 || [r.removed, r.remotes_started, r.kept_chats, r.failures].some((list) => list.length > 0);
 

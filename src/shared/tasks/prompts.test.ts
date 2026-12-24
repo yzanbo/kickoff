@@ -113,6 +113,11 @@ test("保存した文に既定を重ねる（変えたものは custom。並び�
   assert.equal(prompts[0]?.text, DEFAULT_TASK_PROMPTS.spec_review);
 });
 
+test("いまない言葉: 差し込みでタスクのフォルダの直下を指す、前の名前の設計書とレビューのファイルも拾う（いまの場所とほかのフォルダは拾わない）", () => {
+  assert.deepEqual(stalePromptWordsOf("{フォルダ}/設計.md と {フォルダ}/仕様レビュー.md を読む"), ["設計.md", "仕様レビュー.md"]);
+  assert.deepEqual(stalePromptWordsOf("{フォルダ}/設計/設計.md と docs/設計.md を読む"), []);
+});
+
 test("いまない言葉（stalePromptWordsOf）: 前の状態の id と、edit_task の知らない種類を文に出た順で拾う。いまの id・種類と、いまの id の中の一部は拾わない", () => {
   // 前の Kickoff の既定の文にあった書き方
   const old =

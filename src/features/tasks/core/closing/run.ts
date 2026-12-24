@@ -209,10 +209,20 @@ export function createClosingRun(d: ClosingRunDeps) {
     return { kind: "finished", kept_chats: result.kept_chats };
   };
 
-  /** 結果をタスクの記録に残す。書けなくても投げない（片付けは済んでいて、投げると終わりの処理が飛び、タスクがずっと片付け中になる） */
-  const record = (t: TaskRow, to: ClosingBody["to"], result: ClosingResult): void => {
-    if (!hasClosingContent(result)) return;
+  /** 最後に記録した片付けで、できなかったこと・残したチャットがあったか */
+  const hadLeft = (taskId: number): boolean => {
+    const last = s.records.events.list(taskId).flatMap(({ detail: d }) => (d.kind === "closing" ? [d.result] : [])).at(-1);
+    return last !== undefined && last.failures.length + last.kept_chats.length > 0;
+  };
+
+  /**
+   * 結果をタスクの記録に残す。中身がなければ残さないが、前の片付けでできなかったことがあれば、済んだこと（finished）を空の結果で残す
+   * （残さないと、手で片付けたあとも「消せませんでした」が最後の結果として出続ける）。
+   * 書けなくても投げない（片付けは済んでいて、投げると終わりの処理が飛び、タスクがずっと片付け中になる）
+   */
+  const record = (t: TaskRow, to: ClosingBody["to"], result: ClosingResult, finished: boolean): void => {
     try {
+      if (!hasClosingContent(result) && !(finished && hadLeft(t.id))) return;
       s.records.events.add(t.id, "user", { kind: "closing", to: to ?? (t.state === "cancelled" ? "cancelled" : "done"), result });
     } catch (err) {
       s.log.warn("片付けの結果をタスクの記録に残せませんでした", err);
@@ -236,7 +246,7 @@ export function createClosingRun(d: ClosingRunDeps) {
       (hold as WorkplaceHold | null)?.release();
       const now = s.tasks.byId(t.id) ?? t;
       // end の知らせで画面が取り直すので、その前に書く
-      record(now, body.to, result);
+      record(now, body.to, result, kept === null);
       s.closing.end(now, kept);
     }
   };

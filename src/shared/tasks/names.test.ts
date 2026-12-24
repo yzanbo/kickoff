@@ -68,6 +68,11 @@ test("レビューのファイル: 側ごとのフォルダの中だけを、回
   assert.deepEqual(reviewFilesOf(paths, "spec"), [reviewFilePath("spec", 10), reviewFilePath("spec", 2), "仕様レビュー/a/図.png", "仕様レビュー/b.png"]);
   assert.deepEqual(reviewFilesOf(paths, "impl"), [reviewFilePath("impl", 3)]);
   assert.deepEqual(reviewFilesOf([], "impl"), []);
+  // Finder などで作った、濁点を分けた名前（NFD）のフォルダも見つけ、開けるように元の名前のまま返す
+  const nfd = [reviewFilePath("spec", 1), reviewFilePath("spec", 2)].map((p) => p.normalize("NFD"));
+  assert.notEqual(nfd[0], reviewFilePath("spec", 1));
+  assert.deepEqual(reviewFilesOf(nfd, "spec"), [nfd[1], nfd[0]]);
+  assert.equal(isTaskReviewPath(`タスク/0063_a/${nfd[0]}`), true);
 });
 
 test("レビューのフォルダの中か: ノートのフォルダからでも、それを含む作業場所からでも見分ける（設計のフォルダ・タスクでないフォルダ・フォルダそのものは違う）", () => {

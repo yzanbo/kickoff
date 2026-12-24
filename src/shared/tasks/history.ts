@@ -14,7 +14,7 @@ export type TaskEventDetail =
   | { kind: "renamed"; from: string; to: string }
   | { kind: "cancel_reason"; reason: string }
   /**
-   * 片付け（to = どの片付けか。中身があるときだけ書く。hasClosingContent）。result はこの形のまま保存して読み返すので、ClosingResult の項目は
+   * 片付け（to = どの片付けか。中身があるときと、前にできなかったことの残りがなくなったときだけ書く）。result はこの形のまま保存して読み返すので、ClosingResult の項目は
    * 消さず・意味を変えず、足した項目は前の記録にはないものとして読む
    */
   | { kind: "closing"; to: "done" | "cancelled"; result: ClosingResult }
