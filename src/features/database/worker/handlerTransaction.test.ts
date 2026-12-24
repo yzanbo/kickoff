@@ -131,11 +131,11 @@ test("DB ワーカー: 流し終えたあとの自動のコミットが失敗し
   assert.equal(!answer.ok && answer.in_transaction, false);
 });
 
-test("DB ワーカー: 書いて流した ROLLBACK は、取り消せたので失敗にしない", async (t) => {
+test("DB ワーカー: 書いて流した ROLLBACK は、取り消せたので失敗にしない（入れ子のコメントのあとでも）", async (t) => {
   const db = await fakePostgres({ status: "T" });
   const handler = createWorkerHandler();
   t.onTestFinished(() => handler.closeAll());
-  const rollback = handler.handle(query(1, db.target, "rollback"));
+  const rollback = handler.handle(query(1, db.target, "/* a /* b */ c */ rollback"));
   await until(() => db.statements.length === 1);
   db.complete("ROLLBACK");
   assert.equal((await rollback).ok, true);

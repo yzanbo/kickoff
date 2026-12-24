@@ -3,6 +3,7 @@ import type { EventEmitter } from "node:events";
 import pg from "pg";
 import Cursor from "pg-cursor";
 import type { DbEditParam } from "@shared/database/dbEdit";
+import { tokenize } from "@shared/database/sqlTokens";
 import { DB_DEFAULT_PORTS } from "@shared/database/types";
 import type { DbTarget } from "@shared/database/workerProtocol";
 import type { DbConn, DbFetched, DbRow } from "@/features/database/worker/conn";
@@ -36,7 +37,7 @@ function pgError(e: unknown): Error {
  */
 function assertNotRolledBack(sql: string, command: string | null) {
   if (command !== "ROLLBACK") return;
-  const first = /^(?:\s|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(\w+)/.exec(sql)?.[1]?.toUpperCase();
+  const first = tokenize(sql, "postgres").find((t) => t.kind === "word")?.text.toUpperCase();
   if (first !== "ROLLBACK" && first !== "ABORT") throw new Error("前の文が失敗していたので、コミットできませんでした。変更はすべて取り消されました");
 }
 
