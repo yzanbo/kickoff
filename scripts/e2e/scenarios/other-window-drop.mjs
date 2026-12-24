@@ -1,6 +1,7 @@
 // ほかのウィンドウから運んだチャットは、落とすまで何か分からない。だから、グループに重ねると受ける印を出し、落としたときに、入れられるものはグループへ移し、
 // 入れられないもの（子チャットだけを、ほかのプロジェクトのグループへ）は理由を知らせて何も移さない。
-// グループから外す落とし先（空の「No Chat Group」の見出し）は、このウィンドウの行と同じく、運んでいる間だけ出す
+// 運んでいる間だけ出す落とし先は、受けるものだけを出す: グループから外す「No Chat Group」の見出しは、このウィンドウの行と同じく出し、
+// 「アーカイブ済みへ」は、このウィンドウの行のときだけ。描き直しが追いつく前に離しても、出したまま残さない
 import assert from "node:assert/strict";
 import { DIALOGS, visible } from "../overlayView.mjs";
 import { chatUntil, DROP_NAMES, inSidebarDrag, openSidebar } from "../sidebarView.mjs";
@@ -19,13 +20,17 @@ const dropOnGroup = (chatId, projectId, name) =>
     await d.drop(group);
     return { accepted, marks };`);
 
-/** 全部のチャットがグループに入っているプロジェクトで、運んでいる間の空の「No Chat Group」の見出しを見てから、ほかのウィンドウから運んだ chatId をそこへ落とす */
+/**
+ * 全部のチャットがグループに入っていて、アーカイブ済みのないプロジェクトで、運んでいる間だけ出る落とし先（none = 空の「No Chat Group」の見出し・
+ * archive = 「アーカイブ済みへ」の行）を見てから、ほかのウィンドウから運んだ chatId を「No Chat Group」へ落とす
+ */
 const carryOutOfGroup = (chatId, projectId) =>
   inSidebarDrag(`${DROP_NAMES}
-    const named = (name) => [...document.querySelectorAll('.workspaces .workspace-page[data-project-id="${projectId}"] .custom-group')].find((el) => groupName(el) === name);
+    const page = () => document.querySelector('.workspaces .workspace-page[data-project-id="${projectId}"]');
+    const named = (name) => [...page().querySelectorAll(".custom-group")].find((el) => groupName(el) === name);
     const own = () => named(${JSON.stringify(OWN)});
     const none = () => named(${JSON.stringify(NONE)});
-    const shown = () => none() !== undefined;
+    const shown = () => [none() && "none", page().querySelector(".archive-drop.ghost") && "archive"].filter(Boolean);
     const row = drag(rowsOf(${chatId})[0]);
     const mine = { grabbed: shown() };
     await frame();
@@ -36,12 +41,21 @@ const carryOutOfGroup = (chatId, projectId) =>
     mine.outside = shown();
     await row.end();
     mine.ended = shown();
+    const flick = drag(rowsOf(${chatId})[0]);
+    const flicked = flick.over(own());
+    await flick.end();
+    await flicked;
+    mine.flicked = shown();
     const other = dragFromOtherWindow([${chatId}]);
     const theirs = { before: shown() };
     await other.over(own());
     theirs.over = shown();
     await other.leave();
     theirs.outside = shown();
+    const crossing = other.over(own());
+    await other.leave();
+    await crossing;
+    theirs.crossed = shown();
     await other.over(own());
     const accepted = await other.over(none());
     const marks = marked();
@@ -80,10 +94,14 @@ export default {
     assert.deepEqual(state.child, { project_id: projects.alpha, group_id: null, parent_chat_id: chats.parent }, "子チャットは、元のまま");
     assert.deepEqual(
       state.out.mine,
-      { grabbed: false, held: false, over: true, outside: true, ended: false },
-      "このウィンドウの行は、つかんだだけでは見た目を変えず、重ね始めてから落とすかやめるまで（外へ出しても）、空の見出しを出す",
+      { grabbed: [], held: [], over: ["none", "archive"], outside: ["none", "archive"], ended: [], flicked: [] },
+      "このウィンドウの行は、つかんだだけでは見た目を変えず、重ね始めてから落とすかやめるまで（外へ出しても）、落とし先を出す。すぐに離しても残さない",
     );
-    assert.deepEqual(state.out.theirs, { before: false, over: true, outside: false }, "ほかのウィンドウから運んだものは、このウィンドウの上にある間だけ、空の見出しを出す");
+    assert.deepEqual(
+      state.out.theirs,
+      { before: [], over: ["none"], outside: [], crossed: [] },
+      "ほかのウィンドウから運んだものは、このウィンドウの上にある間だけ、受ける落とし先（空の見出し）だけを出す。すばやく通り過ぎても残さない",
+    );
     assert.deepEqual([state.out.accepted, state.out.marks], [true, [`p${projects.beta}/group:${NONE}`]], "空の見出しに重ねると、そこだけが光って受ける");
   },
   async cleanup(ctx) {

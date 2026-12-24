@@ -74,26 +74,33 @@ export function projectPathsOf(value: unknown): ProjectPaths | undefined {
 }
 
 /**
- * ドラッグが終わったら onEnd を呼ぶ（active の間だけ見る）: 落とした（drop）・やめた（dragend）・ウィンドウを離れた（blur。Esc でやめて dragend が来ないことがある）。
+ * ドラッグが終わったら onEnd を呼ぶ: 落とした（drop）・やめた（dragend）・ウィンドウを離れた（blur。Esc でやめて dragend が来ないことがある）。
  * 落とし先の枠（重ねている印）は、その落とし先が dragleave・drop を受けたときしか消えないと、中の物（行の並べ替えなど）が stopPropagation した・
- * 重ねたままやめたときに残るので、これで必ず消す
+ * 重ねたままやめたときに残るので、これで必ず消す。
+ * 運んでいない間もいつも聞く: dragover のあとの描き直しは後回しにされるので、運んでいると描いてから聞き始めると、すぐに離したときの終わりを聞き逃して残る
  */
-export function useDragEnd(onEnd: () => void, active: boolean) {
-  useWindowEvent("dragend", onEnd, active, true);
-  useWindowEvent("drop", onEnd, active, true);
-  useWindowEvent("blur", onEnd, active);
+export function useDragEnd(onEnd: () => void) {
+  useWindowEvent("dragend", onEnd, true, true);
+  useWindowEvent("drop", onEnd, true, true);
+  useWindowEvent("blur", onEnd);
 }
 
-/** いまこの種類の物をドラッグしているか（ドラッグの間だけ出す落とし先に使う。ほかのウィンドウから運んできた物は、このウィンドウの上にある間） */
-export function useDragging(kind: DragKind<unknown>): boolean {
-  const [dragging, setDragging] = useState(false);
+/** 運んでいる物が来た所（local = このウィンドウで始めた / otherWindow = ほかのウィンドウから運んできた。落とし先には、ほかのウィンドウの物を受けないものがある） */
+export type DragFrom = "local" | "otherWindow";
+
+/**
+ * いま運んでいるこの種類の物が来た所（ドラッグの間だけ出す落とし先に使う。運んでいなければ null。ほかのウィンドウから運んできた物は、このウィンドウの上にある間だけ）
+ */
+export function useDragging(kind: DragKind<unknown>): DragFrom | null {
+  const [from, setFrom] = useState<DragFrom | null>(null);
   // 始まりは dragstart でなく、重ねたときの dragover で見る: dragstart の中で描き直すと、ドラッグが取り消されることがある（dragGhost.ts の after と同じ）。
   // ほかのウィンドウから運んできた物は、dragstart がこのウィンドウに届かない。中の物が stopPropagation しても届くよう capture で受ける
-  useWindowEvent("dragover", (e) => e.dataTransfer?.types.includes(kind.type) && setDragging(true), !dragging, true);
-  // ほかのウィンドウから運んできた物は dragend も届かないので、ウィンドウの外へ出たら（relatedTarget がない）消す。このウィンドウで始めた物は、外へ出しても続いているので残す
-  useWindowEvent("dragleave", (e) => e.relatedTarget === null && kind.current() === undefined && setDragging(false), dragging, true);
+  useWindowEvent("dragover", (e) => e.dataTransfer?.types.includes(kind.type) && setFrom(kind.current() === undefined ? "otherWindow" : "local"), from === null, true);
+  // ほかのウィンドウから運んできた物は dragend も届かないので、ウィンドウの外へ出たら（relatedTarget がない）消す（useDragEnd と同じく、いつも聞く）。
+  // このウィンドウで始めた物は、外へ出しても続いているので残す
+  useWindowEvent("dragleave", (e) => e.relatedTarget === null && kind.current() === undefined && setFrom(null), true, true);
   // 消すのは落とし先の処理のあと（drop は window の capture で先に受けるので、その場で消すと描き直しが先に済み、ドラッグの間だけ出す落とし先が
   // drop を受ける前に消えて、落としても何も起きない。上の current と同じ）
-  useDragEnd(() => setTimeout(() => setDragging(false)), dragging);
-  return dragging;
+  useDragEnd(() => setTimeout(() => setFrom(null)));
+  return from;
 }

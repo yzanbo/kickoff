@@ -23,7 +23,6 @@ export function startTaskDrag(e: DragEvent, value: TaskDragData) {
  * いま運んでいるタスク。消すのは落とし先の処理のあと（すぐ消すと、ドラッグの間だけ出す見出しが drop を受ける前に消えて、落としても何も起きない。kit の useDragging と同じ）
  */
 export function useDraggingTask(): TaskDragData | null {
-  const value = useCell(dragging);
-  useDragEnd(() => setTimeout(() => dragging.set(null)), value !== null);
-  return value;
+  useDragEnd(() => setTimeout(() => dragging.set(null)));
+  return useCell(dragging);
 }

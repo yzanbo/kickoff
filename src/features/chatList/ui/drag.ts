@@ -1,7 +1,7 @@
 import type { DragEvent } from "react";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
-import { dragKind, useDragging } from "@/foundation/ui/kit/drag/dragKind";
+import { dragKind, useDragging, type DragFrom } from "@/foundation/ui/kit/drag/dragKind";
 import type { Chat } from "@shared/chat/types";
 import { knownChat } from "@/features/chat/ui";
 import { parseDraggedIds } from "./selection/selectionModel";
@@ -59,8 +59,8 @@ export function startDraftDrag(e: DragEvent, draft: DraggedDraft) {
   startRowDrag(e);
 }
 
-/** いまチャットをドラッグしているか（ドラッグの間だけ出す落とし先。アーカイブ済みのまとまりがないときの「アーカイブ済み」など） */
-export const useChatDragging = (): boolean => useDragging(CHAT_DRAG);
+/** いま運んでいるチャットが来た所（運んでいなければ null。ドラッグの間だけ出す落とし先。アーカイブ済みのまとまりがないときの「アーカイブ済み」など） */
+export const useChatDragging = (): DragFrom | null => useDragging(CHAT_DRAG);
 
 /** 運んでいる ID のうち、読み込んだ一覧で分かるチャット */
 export const draggedChats = (ids: readonly number[]): Chat[] => ids.map(knownChat).filter((c) => c !== undefined);
