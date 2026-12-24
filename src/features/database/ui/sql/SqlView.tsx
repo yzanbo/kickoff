@@ -2,7 +2,7 @@ import "./SqlView.css";
 import type { SQLNamespace } from "@codemirror/lang-sql";
 import { Play, PlayCircle, Square } from "lucide-react";
 import { useMemo, useRef } from "react";
-import { isReadOnlyStatement, splitStatements, statementAt, type SqlStatement } from "@shared/database/sqlStatements";
+import { splitStatements, statementAt, type SqlStatement } from "@shared/database/sqlStatements";
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { useQuery } from "@/foundation/ui/query";
@@ -19,6 +19,7 @@ import { DbWriteNotice } from "@/features/database/ui/write/DbWriteNotice";
 import { SqlEditor, type SqlEditorHandle } from "./SqlEditor";
 import { RunMessages, RunResult } from "./SqlRunResult";
 import { envSentence, evictedNote, runTabLabel } from "./sqlResultLabels";
+import { canReadMore } from "./sqlRuns";
 import { useSqlRun } from "./useSqlRun";
 import { SqlHistoryButton } from "./SqlHistory";
 import { sqlDrafts } from "@/features/database/ui/state/sqlDrafts";
@@ -169,7 +170,7 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
             run={current}
             evictedNote={evictedNote(current, { connectionId: connection.id, pending })}
             env={envSentence(connection)}
-            canMore={!running && isReadOnlyStatement(current.sql, connection.engine)}
+            canMore={!running && canReadMore(current, { engine: connection.engine, connectionId: connection.id })}
             loadingMore={busy === "more"}
             onMore={() => more(shown)}
           />

@@ -218,6 +218,16 @@ test("コミットしていない変更がある間は流し直さず、コミ�
   assert.deepEqual(t.sent, ["select 1"]);
 });
 
+test("流す接続を替えたら、前の接続の結果に「さらに読む」の行を足さない", async () => {
+  const t = open();
+  void t.runner.execute(target, statements("select 1"), false);
+  await settle();
+  await t.answer(rows(1, true));
+  void t.runner.more({ ...target, connectionId: 2 }, 0);
+  await settle();
+  assert.deepEqual([t.sent, t.runner.get().busy, t.view()], [["select 1"], null, ["1"]]);
+});
+
 test("流し直しの途中・流している途中に接続を切ったら、続けて流し直さない", async () => {
   const t = await restoring();
   t.db.cuts++;

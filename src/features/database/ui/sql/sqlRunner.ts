@@ -7,7 +7,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { Serial } from "@shared/foundation/serial";
 import { createCell } from "@/foundation/ui/store";
 import { skipRest } from "./skipRest";
-import { canRestore, evictRuns, replaceRun, type StatementRun } from "./sqlRuns";
+import { canReadMore, canRestore, evictRuns, replaceRun, type StatementRun } from "./sqlRuns";
 
 /** 流す先（接続と作業場所はタブの途中で替わるので、操作のたびに受け取る） */
 export interface SqlTarget {
@@ -158,11 +158,11 @@ export function createSqlRunner(port: SqlPort) {
       endUserOp(op);
     },
 
-    /** 「さらに読む」: 同じ文を流し直し、読んだ行の数だけ飛ばして続きを足す（読み取りの文だけ） */
+    /** 「さらに読む」: 同じ文を流し直し、読んだ行の数だけ飛ばして続きを足す（同じ接続で流した、読み取りの文だけ） */
     async more(target: SqlTarget, index: number) {
       const { runs, busy } = state.get();
       const run = runs[index];
-      if (!run?.result || busy) return;
+      if (!run?.result || busy || !canReadMore(run, target)) return;
       const op = begin(target);
       userOp = op;
       patch({ busy: "more" });
