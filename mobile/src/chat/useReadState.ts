@@ -1,7 +1,7 @@
 // チャットの未読・既読（パソコンと同じ設定「既読にするタイミング」に従う）。作業が終わったら見ていても未読のまま残し、既読にするのは利用者が見たとき・押したときだけ。
 // 一番下まで見たら既読: 一番下が見えている間にスクロールし終えた・触ったとき（開いただけ・届いただけ・アプリに戻っただけでは既読にしない）。
 // ボタンで既読: 一番下まで来たら既読ボタンを出す（既読なら既読の表示）。どちらも返信を送ると本体が未読を消す
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Alert, AppState, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useFocusEffect } from "expo-router";
 import type { ChatEvent } from "@shared/chat/chatEvent";
@@ -11,6 +11,7 @@ import { chatSettings } from "@shared/chat/settings";
 import { agentStateOf } from "@shared/chat/state";
 import type { Chat } from "@shared/chat/types";
 import type { HostSession } from "../state/hostSession";
+import { useHostQuery } from "../state/useHostQuery";
 
 /** 一番下と見なす余白（逆さの一覧なので、上からのずれ = 一番下からの距離） */
 const BOTTOM_SLACK = 80;
@@ -19,7 +20,7 @@ const DEFAULT_TIMING = chatSettings.read_timing.default;
 
 export function useReadState(session: HostSession | null, chat: Chat | null, events: ChatEvent[], hasApproval: boolean) {
   const chatId = chat?.id ?? null;
-  const [timing, setTiming] = useState<ReadTiming>(DEFAULT_TIMING);
+  const { data: timing } = useHostQuery<ReadTiming>(session, chatId === null ? null : "readTiming", (client) => client.api("GET /api/chat-settings").then((s) => s.read_timing, () => DEFAULT_TIMING), { initial: DEFAULT_TIMING, when: "now", deps: [chatId] });
   const [atBottom, setAtBottom] = useState(true);
   // 見たと送った「新しい結果」の id と、この画面で手で未読にした覚え（同じ画面にいる間は既読に戻さない）
   const sentUpTo = useRef(0);
@@ -28,15 +29,6 @@ export function useReadState(session: HostSession | null, chat: Chat | null, eve
   const dragging = useRef(false);
   const latest = useRef({ session, chat, events, timing, atBottom });
   latest.current = { session, chat, events, timing, atBottom };
-
-  // 設定は開くたびに読む（古い本体にはないので、なければ一番下まで見たら既読）
-  useEffect(() => {
-    if (!session || chatId === null) return;
-    void session.client
-      .api("GET /api/chat-settings")
-      .then((s) => setTiming(s.read_timing))
-      .catch(() => setTiming(DEFAULT_TIMING));
-  }, [session, chatId]);
 
   /** 一番下が見えていて、まだ見たと送っていない結果があれば既読にする（確かめるときにいまの値を読む） */
   const check = useCallback(() => {
