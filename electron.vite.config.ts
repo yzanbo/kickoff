@@ -8,6 +8,7 @@ import { APP_ENVS } from "./src/foundation/core/system/appEnv";
 import { nativeHelpers } from "./scripts/native-helpers";
 import { unhashedAssets } from "./src/foundation/core/http/rendererCache";
 import { reactCompilerReport } from "./scripts/react-compiler-report.mjs";
+import { devServerConnections } from "./scripts/dev-server-connections.mjs";
 import { devTransformCache } from "./scripts/dev-transform-cache.mjs";
 import { readBuildStamp } from "./scripts/build-stamp.mjs";
 
@@ -90,7 +91,7 @@ export default defineConfig({
   renderer: {
     root: resolve("src/app/renderer"),
     resolve: { alias: rendererAlias },
-    plugins: [react(), reactCompiler, compilerReport.plugin, hashedAssetsOnly()],
+    plugins: [react(), reactCompiler, compilerReport.plugin, hashedAssetsOnly(), devServerConnections()],
     // 入口の index.html は electron-vite の既定の場所にないので書く
     build: { outDir: resolve("out/renderer"), rolldownOptions: { input: { index: resolve("src/app/renderer/index.html") } } },
     // Worker（コードの色付け・Monaco）を ES モジュールで作る（色付けの言語の定義を使うときだけ読む別のファイルに分けるため。iife では 1 つに入り約 3MB になる）
