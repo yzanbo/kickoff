@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { beforeEach, onTestFinished, test, vi } from "vitest";
+import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
+import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import type { OpenPopout } from "@/foundation/ui/navigation/openPopouts";
+import { popoutKinds, popoutPath, type PopoutKind } from "@/foundation/ui/navigation/popout";
+import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
+import { createNewChatDraft, discardNewChatDraft, newChatDraft } from "@/features/composer/ui";
+import { allPanels, chatTab, closeTab, focusedTabOf, newChatTab, openTab, panelStateOf, setPanelOpen } from "@/features/panel/ui";
+import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
+import { startDraftWindows } from "./draftWindows";
+import { openDraft, placedDrafts } from "./panelDrafts";
+
+installMemoryStorage();
+beforeEach(() => useTestContributions([popoutKinds.item(chatsKind)]));
+
+const PANEL = "kanban:7";
+/** チャットの別ウィンドウの欄 */
+const WINDOW_PANEL = "cwin:win-7-x";
+
+/** チャットの別ウィンドウの種類（本物の宣言は ui/popoutKinds.ts） */
+const chatsKind: PopoutKind<"chats"> = {
+  kind: "chats",
+  fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" } },
+  label: "",
+  Page: () => null,
+};
+
+const keys = (panel: string) => panelStateOf(panel).tabs.map((t) => t.key);
+const draft = (key: string, text = "", projectId = 7) => void createNewChatDraft(key, { projectId }, undefined, { text });
+/** 下書き key のタブから始まったチャットの別ウィンドウ */
+const popoutOf = (key: string): OpenPopout => {
+  const route = { kind: "chats", panel: PANEL, key, projectId: 7 } as const;
+  return { id: popoutPath(route), route };
+};
+
+/** here のウィンドウでそろえ始める（other はほかのウィンドウ、show は開いている別ウィンドウの一覧を変える、told はこのウィンドウが知らせた下書き） */
+function start(here = MAIN_WINDOW_ID) {
+  useChatPanelTestStore();
+  const windows = fakeWindows();
+  const own = windows.join();
+  let open: readonly OpenPopout[] = [];
+  let changed = () => {};
+  const popouts = {
+    open: () => open,
+    subscribe: (listener: () => void) => {
+      changed = listener;
+      return () => void (changed = () => {});
+    },
+  };
+  onTestFinished(startDraftWindows({ here, bus: own, popouts }));
+  return {
+    own,
+    other: windows.join(),
+    show: (...next: OpenPopout[]) => {
+      open = next;
+      changed();
+    },
+    told: () => own.sent.flatMap((m) => (m.type === "windowDrafts" ? [(m.payload as { keys: string[] }).keys] : [])),
+  };
+}
+
+test("起動: 残した下書きを、作成先のプロジェクトのチャットのパネルの閉じたタブとして戻し、別ウィンドウに聞く", () => {
+  draft("new:a", "書きかけ");
+  draft("new:b", "", 8);
+  draft("new:c");
+  const { own } = start();
+  assert.deepEqual([keys(PANEL), keys("kanban:8")], [["new:a", "new:c"], ["new:b"]]);
+  assert.equal(panelStateOf(PANEL).open, false);
+  assert.deepEqual(own.sent, [{ type: "windowDraftsWanted", payload: null }]);
+});
+
+test.each(["一覧", "知らせ"])("起動: 別ウィンドウにある下書きのタブは外し、下書きは残す（先に届くのが%sでも同じ）", (first) => {
+  draft("new:a", "別ウィンドウ");
+  draft("new:b", "メイン");
+  const { other, show } = start();
+  const w = popoutOf("new:a");
+  const tell = () => other.post("windowDrafts", { window: w.id, keys: ["new:a"] });
+  const steps = [() => show(w), tell];
+  for (const step of first === "一覧" ? steps : steps.reverse()) step();
+  assert.deepEqual(keys(PANEL), ["new:b"]);
+  assert.equal(newChatDraft("new:a")?.text, "別ウィンドウ");
+  // 利用者がこのウィンドウへ戻したタブは、行き違いに届いた知らせでは外さない
+  openTab(PANEL, newChatTab("new:a"));
+  tell();
+  assert.deepEqual(keys(PANEL), ["new:b", "new:a"]);
+});
+
+test("起動: 行き先のタブでも、別ウィンドウが知らせるまでは外さない（メインのウィンドウへ移したあとかもしれない）", () => {
+  draft("new:a", "メインに戻したもの");
+  const { other, show } = start();
+  const w = popoutOf("new:a");
+  show(w);
+  other.post("windowDrafts", { window: w.id, keys: [] });
+  assert.deepEqual(keys(PANEL), ["new:a"]);
+});
+
+test("別ウィンドウが閉じたら、そこにあった書きかけを裏のタブで戻し、何も入れていないものは消す（見ているタブ・欄の開閉・ほかのウィンドウの下書きは変えない）", () => {
+  const { other, show } = start();
+  openTab(PANEL, chatTab({ id: 5, project_id: 7 }));
+  setPanelOpen(PANEL, false);
+  draft("new:a", "書きかけ");
+  draft("new:blank");
+  draft("new:far", "もう 1 つのウィンドウ");
+  draft("new:opening");
+  const [closing, far, opening] = [popoutOf("chat:9"), popoutOf("new:far"), popoutOf("new:opening")];
+  show(closing, far, opening);
+  other.post("windowDrafts", { window: closing.id, keys: ["new:a", "new:blank"] });
+  other.post("windowDrafts", { window: far.id, keys: ["new:far"] });
+  assert.deepEqual(keys(PANEL), ["chat:5"]);
+  show(far, opening);
+  assert.deepEqual(keys(PANEL), ["chat:5", "new:a"]);
+  assert.equal(focusedTabOf(panelStateOf(PANEL))?.key, "chat:5");
+  assert.equal(panelStateOf(PANEL).open, false);
+  assert.equal(newChatDraft("new:blank"), undefined);
+  // 開いたばかりでまだ知らせていないウィンドウの、行き先のタブも残す
+  assert.deepEqual([newChatDraft("new:far")?.text, newChatDraft("new:opening")?.text], ["もう 1 つのウィンドウ", ""]);
+  // 閉じる直前に送った・消した知らせが遅れて届いたら、戻したタブを空のまま残さない
+  discardNewChatDraft("new:a");
+  assert.deepEqual(keys(PANEL), ["chat:5"]);
+});
+
+test("ほかのウィンドウが消した下書きのタブだけを閉じる（残っている下書きとチャットのタブはそのまま）", () => {
+  start(popoutOf("new:a").id);
+  draft("new:a", "移したもの");
+  draft("new:b", "残すもの");
+  for (const tab of [newChatTab("new:a"), newChatTab("new:b"), chatTab({ id: 5, project_id: 7 })]) openTab(WINDOW_PANEL, tab);
+  discardNewChatDraft("new:a");
+  assert.deepEqual(keys(WINDOW_PANEL), ["new:b", "chat:5"]);
+});
+
+test("チャットの別ウィンドウ: 自分の下書きを、変わったとき・聞かれたときに知らせる（タブがない間は知らせない）", () => {
+  draft("new:a");
+  const { other, told } = start(popoutOf("new:a").id);
+  other.post("windowDraftsWanted", null);
+  assert.deepEqual(told(), []);
+  openTab(WINDOW_PANEL, newChatTab("new:a"));
+  openTab(WINDOW_PANEL, chatTab({ id: 5, project_id: 7 }));
+  assert.deepEqual(told(), [["new:a"]]);
+  other.post("windowDraftsWanted", null);
+  assert.deepEqual(told(), [["new:a"], ["new:a"]]);
+  closeTab(WINDOW_PANEL, "new:a");
+  assert.deepEqual(told().at(-1), []);
+  closeTab(WINDOW_PANEL, "chat:5");
+  assert.equal(told().length, 3);
+});
+
+test("別ウィンドウの ⇧⌘A: 自分の下書きとメインのウィンドウにあるものを 1 回ずつ並べ（ほかの別ウィンドウのものは出さない）、メインのものはメインのウィンドウに開いてもらう", () => {
+  const [w, far] = [popoutOf("new:a"), popoutOf("new:far")];
+  let asked = 0;
+  vi.stubGlobal("window", { kickoff: { windows: { focusMain: async () => void asked++ } } });
+  vi.stubGlobal("location", { hash: `#${w.id}` });
+  for (const key of ["new:main", "new:far", "new:a"]) draft(key, "書きかけ");
+  const { show } = start(w.id);
+  openTab(WINDOW_PANEL, newChatTab("new:a"));
+  show(w, far);
+  const [own, main] = placedDrafts();
+  assert.deepEqual(placedDrafts().map((d) => [d.key, d.panel, d.showing]), [["new:a", WINDOW_PANEL, true], ["new:main", PANEL, false]]);
+  openDraft(own);
+  assert.equal(asked, 0);
+  openDraft(main);
+  assert.equal(asked, 1);
+  // メインのウィンドウの欄を、このウィンドウの店に作らない
+  assert.deepEqual([...allPanels().keys()], [WINDOW_PANEL]);
+  // ほかの別ウィンドウが閉じたら、そこにあったものはメインのウィンドウが引き取る
+  show(w);
+  assert.deepEqual(placedDrafts().map((d) => d.key), ["new:a", "new:main", "new:far"]);
+});

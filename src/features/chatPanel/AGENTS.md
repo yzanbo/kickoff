@@ -1,6 +1,6 @@
 # チャットのパネル（`features/chatPanel`）
 
-チャットのタブの種類と、チャットを並べる欄（チャットのパネル `kanban`・右の欄 `agents`・別ウィンドウ `cwin`）。入れ物は `src/features/panel/AGENTS.md`。受け入れの一覧: `docs/features/lst.md`。別ウィンドウへの写しは `ui/AGENTS.md`。
+チャットのタブの種類と、チャットを並べる欄（チャットのパネル `kanban`・右の欄 `agents`・別ウィンドウ `cwin`）。入れ物は `src/features/panel/AGENTS.md`。受け入れの一覧: `docs/features/lst.md`。別ウィンドウとのやり取りは `ui/AGENTS.md`。
 
 ## 地図
 - `ui/chatTabKinds.ts`: チャット・新しいチャット・サブエージェント・子チャット・新しい子チャット（中身 `chatTabPages`・見た目 `chatTabFaces`・右クリック `chatTabMenus`）
@@ -18,7 +18,7 @@
 - 送った新しいチャットのタブは同じ位置で置き換える（`replaceWithChat`）。右の欄の中身は `moveDraftSidePanel` で移す。
 - まとまりはサイドバー・ボードと同じ決め方・キー・色・順。空のチップは一覧のペインのグループだけ（No Chat Group はドラッグの間）。落とすとサイドバーと同じに移す・つなぐ（並べ替えは自分のまとまりの中だけ）。
 - タブの項目は隠したものだけを覚え、まとまりのチップに出る項目はタブに出さない（サイドバーの行と同じ `headShownField`）。
-- 下書きの中身は composer の店（`newChatDrafts.ts`）。タブは同じキーで指し、閉じたら種類の `dispose` が下書きと右の欄を捨てる（`cwin` は、下書きが消えたタブも閉じる）。
+- 下書きの中身は composer の店（`newChatDrafts.ts`）。タブは同じキーで指し、閉じたら種類の `dispose` が下書きと右の欄を捨てる（下書きが消えたタブも閉じる）。
 - 新しいチャットの作成先をチップ `ProjectPicker`（いつも出す）で選び直すと、右クリックと同じ `moveDraftToProject` で移す先のパネル（`cwin` は同じ位置）に開き直す（文・添付・名前・固定だけ残る）。共通では作業場所のチップ・確かめを出さない。
 
 ## 落とし穴

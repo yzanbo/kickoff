@@ -5,7 +5,6 @@ import { useDeclareWindowPlace } from "@/foundation/ui/navigation/windowPlace";
 import { useKnownChat } from "@/features/chat/ui";
 import { useNewChatDraft } from "@/features/composer/ui";
 import { focusedTabOf, panelStateOf, PopoutTabWindow, subscribePanels, tabWindowPanel, type PanelTab } from "@/features/panel/ui";
-import { closeTabsOfGoneDrafts } from "@/features/chatPanel/ui/drafts/panelDrafts";
 import { announceWindowChats } from "@/features/chatPanel/ui/state/windowChats";
 import { newChatInWindow, openNewChatInWindow } from "./newChatInWindow";
 import { shownTabPlace } from "./windowPlaceModel";
@@ -20,8 +19,6 @@ export function ChatsTabWindowPage({ route }: { route: ChatsRoute }) {
   // このウィンドウのチャットを、メインのウィンドウのチャットのパネルに出し直させない（タブは中の PopoutTabWindow が先に開く）
   useEffect(() => announceWindowChats(), []);
   const panel = tabWindowPanel(route, "cwin");
-  // 本体のウィンドウが消した下書き（新しく作ったプロジェクトへ移した・プロジェクトを消した）のタブを、空のまま残さない
-  useEffect(() => closeTabsOfGoneDrafts(panel), [panel]);
   // ⌘N・⌘T（新しいチャット）は、このウィンドウの新しいタブ
   useCommandHandler(newChatInWindow, () => openNewChatInWindow(panel, route.projectId));
   // このウィンドウの ⌘K は、ピントのあるペインで前に出ているタブのプロジェクトと作業場所のものを探す

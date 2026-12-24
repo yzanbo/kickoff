@@ -2,7 +2,7 @@
 // タブの列に落とすと戻り、元の欄のタブを別ウィンドウのタブの列に落とすとそこへ移る。webview はウィンドウをまたげないので、ブラウザは移した先でいまのページを開き直す。
 // 落とした側がタブを開き、元の欄（ほかのウィンドウなら知らせ tabMovedOut で）は後始末なしで閉じる（チャットはサイドバーとの連動で足し直されないよう、表示だけ消したことにする）
 import { useEffect } from "react";
-import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { postWindowMessage, windowBus, type WindowBus } from "@/foundation/ui/navigation/windowBus";
 import { panelTabs, type AnyTabKind, type TransferredTab } from "@/features/panel/ui/kind";
 import { closeTab, openTab } from "@/features/panel/ui/state/actions";
 import { kindOf, panelStateOf, peekPanel, subscribePanels, surfaceSpecOf } from "@/features/panel/ui/state/panelStore";
@@ -75,27 +75,28 @@ export function takeMovingTab(panel: string, moving: MovingTab): string {
 }
 
 /**
- * ほかのウィンドウへドラッグで移したタブを、この欄から閉じる（後始末はしない）。まだタブがなければ、足されたときに閉じる
- * （チャットの別ウィンドウで送ってできたチャットは、サーバーの知らせでこの欄のサイドバーとの連動からも足されるので、足された時点で表示だけ消す）
+ * ほかのウィンドウへ移したタブを、知らせが届いたらこの欄から閉じる（後始末はしない）。やめるときは返り値を呼ぶ。
+ * チャットは、まだタブがなければ足されたときに閉じる（チャットの別ウィンドウで送ってできたチャットは、サーバーの知らせでこの欄のサイドバーとの連動からも
+ * 足されるので、足された時点で表示だけ消す）。ほかのタブは待たない（連動では足されないので、待つと、あとで利用者がこの欄に戻したタブを閉じてしまう）
  */
-export function useMovedOutTabs(panel: string): void {
-  useEffect(() => {
-    const waiting = new Map<string, boolean>();
-    const closeIfPresent = (key: string, dismiss: boolean) => {
-      if (!panelStateOf(panel).tabs.some((t) => t.key === key)) return false;
-      closeMoved(panel, key, dismiss);
-      return true;
-    };
-    const offMessages = onWindowMessage("tabMovedOut", (m) => {
-      if (m.panel !== panel) return;
-      if (!closeIfPresent(m.key, m.dismiss)) waiting.set(m.key, m.dismiss);
-    });
-    const offPanels = subscribePanels(() => {
-      for (const [key, dismiss] of waiting) if (closeIfPresent(key, dismiss)) waiting.delete(key);
-    });
-    return () => {
-      offMessages();
-      offPanels();
-    };
-  }, [panel]);
+export function closeMovedOutTabs(panel: string, bus: WindowBus = windowBus): () => void {
+  const waiting = new Set<string>();
+  const closeIfPresent = (key: string, dismiss: boolean) => {
+    if (!panelStateOf(panel).tabs.some((t) => t.key === key)) return false;
+    closeMoved(panel, key, dismiss);
+    return true;
+  };
+  const offMessages = bus.on("tabMovedOut", (m) => {
+    if (m.panel === panel && !closeIfPresent(m.key, m.dismiss) && m.dismiss) waiting.add(m.key);
+  });
+  const offPanels = subscribePanels(() => {
+    for (const key of waiting) if (closeIfPresent(key, true)) waiting.delete(key);
+  });
+  return () => {
+    offMessages();
+    offPanels();
+  };
 }
+
+/** タブの列: ほかのウィンドウへ移したタブを閉じる（closeMovedOutTabs） */
+export const useMovedOutTabs = (panel: string): void => useEffect(() => closeMovedOutTabs(panel), [panel]);

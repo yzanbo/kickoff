@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { createNewChatDraft, discardNewChatDraft, draftBodyOf, draftTitleOf, newChatComposerDraft, newChatDraft, patchNewChatDraft, readNewChatDrafts } from "./newChatDrafts";
+import { createNewChatDraft, discardNewChatDraft, draftBodyOf, draftTitleOf, isBlankDraft, newChatComposerDraft, newChatDraft, patchNewChatDraft, readNewChatDrafts, type NewChatDraft } from "./newChatDrafts";
 import { storage } from "./storage";
 
 const { local } = installMemoryStorage();
@@ -21,6 +21,21 @@ test("表示名の下に添える文は、表示名に出した最初の行を�
   assert.equal(draftBodyOf({ title: "付けた名前", text: " はじめの行\n次の行 " }), "はじめの行\n次の行");
   // 付けた名前が最初の行と同じでも、2 回は出さない
   assert.equal(draftBodyOf({ title: "はじめの行", text: "はじめの行\n次の行" }), "次の行");
+});
+
+test("何も入れていない下書き: 作成先（グループ・作業場所）だけなら空。文・添付・名前・固定・つなぐもの・新しいワークツリーのどれかがあれば空ではない", () => {
+  const blank = { key: "new:e", projectId: 1, text: " \n" };
+  assert.equal(isBlankDraft({ ...blank, group: 2, groupName: "調べもの", worktree: "/wt", attachments: [], seed: { text: "消した文", attachments: [] } }), true);
+  const filled: Partial<NewChatDraft>[] = [
+    { text: "書きかけ" },
+    { attachments: [{ kind: "file", id: "a", name: "a.txt", mime: "text/plain", size: 1 }] },
+    { title: "名前" },
+    { pinned: true },
+    { task: { number: 1, name: "タスク" } },
+    { seed: { text: "", attachments: [], github: { kind: "issue", repo: "o/r", number: 1 } } },
+    { newWorktree: { branch: "feature/x", base: null } },
+  ];
+  assert.deepEqual(filled.map((fields) => isBlankDraft({ ...blank, ...fields })), filled.map(() => false));
 });
 
 test("下書きの店: 作る・変える・消す。seed の文と添付は初めの中身になり、変わらなければ書かない", () => {

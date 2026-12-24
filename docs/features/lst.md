@@ -46,7 +46,7 @@
 | LST-028 | 作業中・回答待ち・未読・失敗の印（失敗は手当てまで残す） | chat | T:state,stateOrder,M |
 | LST-029 | いまの作業を短い文で出す | chat | M |
 | LST-030 | 返答・完了・失敗で未読にする | chat | M |
-| LST-032 | 送る前のチャットを下書きとして並べる | chatPanel | T:useDraftSelected,taskBuckets,DraftCards,M |
+| LST-032 | 送る前のチャットを下書きとして並べる（別ウィンドウの ⇧⌘A には、そのウィンドウのものとメインのウィンドウのもの） | chatPanel | T:useDraftSelected,taskBuckets,DraftCards,draftWindows,M |
 | LST-033 | 下書きの名前・固定・グループ・プロジェクトを変える（名前は空にすると外れ、グループは消えると外れる） | chatPanel | T:draftGroups,DraftMenuItems,DraftRows,M |
 
 ## ボード
@@ -90,7 +90,7 @@
 | LST-061 | 右の欄のタブ（子チャット・サブエージェント・ノート）を別ウィンドウで開いて右の欄に戻し、ファイル・変更の別ウィンドウをツールパネルに戻す | app | M |
 | LST-062 | 別ウィンドウから元のチャットへ足す | 土台:ui | M |
 | LST-063 | タブを外へドラッグして別ウィンドウで開く | panel | T:tabDragOut |
-| LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く | panel | T:tabTransfer |
+| LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く。閉じたウィンドウの書きかけは、チャットのパネルに戻る | panel | T:tabTransfer,draftWindows |
 | LST-065 | ブラウザ・ターミナルのタブを別ウィンドウで開く | panel | M |
 | LST-066 | 左のサイドバーを別ウィンドウで開く | 土台:ui | T:popoutNavigation,currentProjectModel |
 | LST-067 | ⌘K でプロジェクト・チャット・ノートへ移る | palette | E:palette-open |

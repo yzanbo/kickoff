@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
 import { panelTabs, type TransferredTab } from "@/features/panel/ui/kind";
+import { openTab } from "@/features/panel/ui/state/actions";
 import { allPanels, panelStateOf } from "@/features/panel/ui/state/panelStore";
 import { defineSurface } from "@/features/panel/ui/surface";
 import { testTabKind, useTestPanelStore } from "@/features/panel/ui/testing";
-import { movingMimeFor, movingMimeOf, parseMovingTab, takeMovingTab } from "./tabTransfer";
+import { closeMovedOutTabs, movingMimeFor, movingMimeOf, parseMovingTab, takeMovingTab } from "./tabTransfer";
 
 // 移せる種類（本物はブラウザ = browser、チャット・新しいチャット = chatPanel が transfer を持つ。ここでは受け渡しの仕組みだけを確かめる）
 const kinds = [
@@ -56,6 +58,29 @@ test("ほかのウィンドウの欄から落とされたタブ: この欄に開
   takeMovingTab("kanban:31", { panel: "cwin:win-31-chat:7", tab: { kind: "chat", key: "chat:7", id: 7, projectId: 31 } });
   assert.deepEqual(panelStateOf("kanban:31").tabs.map((t) => t.key), ["chat:7"]);
   assert.deepEqual([...allPanels().keys()], ["kanban:31"]);
+});
+
+test("ほかのウィンドウへ移したタブを閉じる: チャットは、まだなければ連動で足されたときに 1 回だけ閉じる。ほかのタブは待たない（あとで戻したタブを閉じない）", () => {
+  install();
+  const panel = "kanban:41";
+  const windows = fakeWindows();
+  const other = windows.join();
+  onTestFinished(closeMovedOutTabs(panel, windows.join()));
+  const keys = () => panelStateOf(panel).tabs.map((t) => t.key);
+  const open = (id: number) => openTab(panel, { kind: "chat", key: `chat:${id}`, id, projectId: 41 });
+  open(1);
+  open(2);
+  other.post("tabMovedOut", { panel, key: "chat:1", dismiss: true });
+  other.post("tabMovedOut", { panel: "kanban:42", key: "chat:2", dismiss: true });
+  assert.deepEqual(keys(), ["chat:2"]);
+  other.post("tabMovedOut", { panel, key: "chat:3", dismiss: true });
+  open(3);
+  assert.deepEqual(keys(), ["chat:2"]);
+  open(3);
+  assert.deepEqual(keys(), ["chat:2", "chat:3"]);
+  other.post("tabMovedOut", { panel, key: "new:a", dismiss: false });
+  openTab(panel, { kind: "new", key: "new:a" });
+  assert.deepEqual(keys(), ["chat:2", "chat:3", "new:a"]);
 });
 
 test("受け取れるタブの型: ドラッグでやり取りしない欄は、出す種類でも受け取らない", () => {

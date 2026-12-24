@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
+import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { defineNewProjectAfter } from "@/features/projects/ui";
 import type { DraftRef, DraftTabSpot } from "@/features/chatList/ui";
 import {
@@ -11,9 +12,7 @@ import {
   panelStateOf,
   panelsVersion,
   paneOfTab,
-  peekPanel,
   replaceTab,
-  restorePanelTabs,
   showPanelTab,
   splitPane,
   type PanelTab,
@@ -36,11 +35,12 @@ import {
   type NewChatDraft,
   type NewChatDraftTarget,
 } from "@/features/composer/ui";
-import { draftTabPlaces, draftTabSpot, followedPanels, subscribeFollowedPanels, type PanelFollowSnapshot } from "@/features/chatPanel/ui/panelFollow";
+import { draftTabPlaces, draftTabSpot, followedPanels, subscribeFollowedPanels, type DraftTabPlace, type PanelFollowSnapshot } from "@/features/chatPanel/ui/panelFollow";
+import { draftPlacesInMain, draftsElsewhere, subscribeDraftsElsewhere } from "./draftWindows";
 
 /**
  * 開いている送る前の新しいチャット（composer の店の下書きと、そのタブのある欄・その欄で表示しているか）。
- * サイドバー・ボードの「下書き」の列・⌘⇧A で共通の形。このウィンドウの欄にタブがある下書きだけ
+ * サイドバー・ボードの「下書き」の列・⌘⇧A で共通の形。このウィンドウの欄にタブがある下書き（別ウィンドウの ⌘⇧A では、メインのウィンドウにあるものも）
  */
 export interface PlacedDraft extends NewChatDraft {
   /** タブのある欄（surface.ts の panelKey） */
@@ -69,34 +69,33 @@ export function draftGroupOf(key: string, groupOf: TabGroupLookup): TabGroupBadg
   return groupOf(draft.projectId, draft.group) ?? (draft.groupName ? { name: draft.groupName, hue: null } : undefined);
 }
 
-let snapshot: { drafts: readonly NewChatDraft[]; version: number | PanelFollowSnapshot; list: PlacedDraft[] } | undefined;
+let snapshot: { drafts: readonly NewChatDraft[]; version: number | PanelFollowSnapshot; away: ReadonlySet<string>; list: PlacedDraft[] } | undefined;
 
 /**
  * いまの下書きと置き場所（並びは欄・タブの並び。下書きの店もタブの置き場所も変わるまでは同じ配列を返す。下書きを使う部品を、ほかのパネルの操作のたびに描き直さない）。
- * サイドバーの別ウィンドウでは、置き場所はメインのウィンドウからの写し
+ * サイドバーの別ウィンドウでは、置き場所はメインのウィンドウからの写し。ほかの別ウィンドウでは、メインのウィンドウにあるものを後ろに並べる（draftWindows.ts）
  */
 export function placedDrafts(): PlacedDraft[] {
   const drafts = readNewChatDrafts();
   const followed = followedPanels();
   const version = followed ?? panelsVersion();
-  if (snapshot?.drafts === drafts && snapshot.version === version) return snapshot.list;
+  const away = draftsElsewhere();
+  if (snapshot?.drafts === drafts && snapshot.version === version && snapshot.away === away) return snapshot.list;
   const byKey = new Map(drafts.map((d) => [d.key, d]));
-  const list = (followed?.drafts ?? draftTabPlaces()).flatMap((place) => {
+  const list = (followed?.drafts ?? [...draftTabPlaces(), ...draftPlacesInMain()]).flatMap((place) => {
     const draft = byKey.get(place.key);
     return draft ? [{ ...draft, panel: place.panel, showing: place.showing, pinned: draft.pinned === true }] : [];
   });
   const prev = snapshot?.drafts === drafts ? snapshot.list : undefined;
   const same = prev !== undefined && prev.length === list.length && prev.every((d, i) => d.key === list[i].key && d.panel === list[i].panel && d.showing === list[i].showing);
-  snapshot = { drafts, version, list: same ? prev : list };
+  snapshot = { drafts, version, away, list: same ? prev : list };
   return snapshot.list;
 }
 
 const subscribeDrafts = (listener: () => void) => {
-  const offPanels = subscribeFollowedPanels(listener);
-  const offDrafts = subscribeNewChatDrafts(listener);
+  const offs = [subscribeFollowedPanels(listener), subscribeNewChatDrafts(listener), subscribeDraftsElsewhere(listener)];
   return () => {
-    offPanels();
-    offDrafts();
+    for (const off of offs) off();
   };
 };
 
@@ -140,16 +139,6 @@ export function openNewChat(panel: string, target: NewChatDraftTarget, seed?: Ne
   return key;
 }
 
-/** 前回残した下書きを、作成先のプロジェクトのチャットのパネルの閉じたタブとして戻す（起動したとき 1 回。チャットの別ウィンドウにあったものも） */
-export function restoreDraftTabs(): void {
-  const byPanel = new Map<string, PanelTab[]>();
-  for (const d of readNewChatDrafts()) {
-    const panel = chatsPanel(d.projectId);
-    byPanel.set(panel, [...(byPanel.get(panel) ?? []), newChatTab(d.key)]);
-  }
-  for (const [panel, tabs] of byPanel) restorePanelTabs(panel, tabs);
-}
-
 /**
  * 下書きのタブの、その欄の一覧のペインでの位置（draftTabSpot。サイドバーの手動の並びで下書きの行を置く）。
  * タブの列が変わったときだけ新しい配列にする（位置は文字にして比べる）。on でなければ読まず空
@@ -163,10 +152,16 @@ export function useDraftTabSpots(drafts: readonly DraftRef[], on: boolean): read
   return useMemo(() => (sig === "" ? [] : (JSON.parse(sig) as (DraftTabSpot | null)[])), [sig]);
 }
 
-/** 下書きを開く。その欄が画面になければ、その画面（ボード・チャット欄ならそのプロジェクト）へ移ってから開く */
+/**
+ * 下書きを開く。その欄が画面になければ、その画面（ボード・チャット欄ならそのプロジェクト）へ移ってから開く。
+ * 別ウィンドウの ⌘⇧A で、メインのウィンドウにあるもの（draftPlacesInMain）を選んだら、メインのウィンドウに頼む（受けた側は、いまタブのある欄で開く）
+ */
 export function openDraft(draft: DraftRef) {
   if (forwardPanelOp({ op: "openDraft", draft: refOf(draft) }, { focusMain: true })) return;
-  showPanelTab(draft.panel, draft.key);
+  const at = (places: readonly DraftTabPlace[]) => places.find((p) => p.key === draft.key);
+  const here = at(draftTabPlaces());
+  if (!here && at(draftPlacesInMain())) return postToMainWindow("panelOp", { op: "openDraft", draft: refOf(draft) });
+  showPanelTab(here?.panel ?? draft.panel, draft.key);
 }
 
 /**
@@ -238,16 +233,6 @@ export function forgetDraftsOfMissingProjects(projectIds: ReadonlySet<number>) {
   const placed = new Map(placedDrafts().map((d) => [d.key, d.panel]));
   for (const d of readNewChatDrafts()) if (!projectIds.has(d.projectId)) discardDraft({ panel: placed.get(d.key) ?? chatsPanel(d.projectId), key: d.key });
 }
-
-/**
- * チャットの別ウィンドウ: 下書きが店から消えたら、それを指すタブを閉じる（やめるときは返り値を呼ぶ）。店はほかのウィンドウと同じ値なので、
- * 本体のウィンドウが消したとき（新しく作ったプロジェクトへ移した・プロジェクトを消した）、そのままでは中身のないタブだけが残る
- */
-export const closeTabsOfGoneDrafts = (panel: string): (() => void) =>
-  subscribeNewChatDrafts(() => {
-    const gone = (peekPanel(panel)?.tabs ?? []).filter((t) => t.kind === "new" && !newChatDraft(t.key));
-    if (gone.length > 0) dispatchPanel(panel, { type: "close", keys: gone.map((t) => t.key), dismiss: false });
-  });
 
 declare module "@/features/projects/ui/new/openNewProject" {
   interface NewProjectAfterMap {

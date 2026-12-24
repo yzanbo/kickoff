@@ -73,14 +73,28 @@ export interface OpenPopout {
   route: PopoutRoute;
 }
 
-/** 開いている別ウィンドウ（読めない行き先は除く。開いた・閉じたら描き直す。⌘K が、ほかのウィンドウにあるものを探すとき） */
-export function useOpenPopouts(): readonly OpenPopout[] {
-  useEffect(watchPopouts, []);
-  const routes = useCell(openRoutes);
-  return [...routes].flatMap((id) => {
+const parsed = (routes: ReadonlySet<string>): readonly OpenPopout[] =>
+  [...routes].flatMap((id) => {
     const route = parsePopout(id);
     return route ? [{ id, route }] : [];
   });
+
+/** 開いている別ウィンドウ（読めない行き先は除く。いまの一覧を読むだけ。変わったら知りたいときは subscribeOpenPopouts） */
+export function openPopouts(): readonly OpenPopout[] {
+  watchPopouts();
+  return parsed(openRoutes.get());
+}
+
+/** 別ウィンドウが開いた・閉じたら listener を呼ぶ。やめるときは返り値を呼ぶ */
+export function subscribeOpenPopouts(listener: () => void): () => void {
+  watchPopouts();
+  return openRoutes.subscribe(listener);
+}
+
+/** 開いている別ウィンドウ（読めない行き先は除く。開いた・閉じたら描き直す。⌘K が、ほかのウィンドウにあるものを探すとき） */
+export function useOpenPopouts(): readonly OpenPopout[] {
+  useEffect(watchPopouts, []);
+  return parsed(useCell(openRoutes));
 }
 
 /**
