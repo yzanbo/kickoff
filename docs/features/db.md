@@ -7,7 +7,7 @@
 |---|---|---|---|
 | DB-001 | 接続を登録して試す | database | M |
 | DB-002 | 共通の接続も写す・複製・消す | database | M |
-| DB-003 | 接続する・切る | database | T:routes.databases |
+| DB-003 | 接続する・切る（つないでいる途中に切る・タブを閉じる・接続を消すと、待っている文は流れない） | database | T:routes.databases,handlerCancel,database/service |
 | DB-004 | プロジェクトから接続を取り込む | database | T:routes.databases |
 | DB-005 | ワークツリーの SQLite を開く | database | T:routes.databases |
 | DB-006 | 接続の並びを変える（一部） | database | M |
@@ -41,8 +41,8 @@
 | DB-027 | CSV を取り込んで行を足す | database | M |
 | DB-028 | SQL を書いて流す（書きかけは、打った直後に画面を切り替えても残り、タブを閉じたら消える） | database | T:sqlDrafts,dbTabClose,M |
 | DB-029 | 文ごとの結果とメッセージを見る（裏で捨てた結果は、戻ると流し直す。途中で流した文は、いまの 1 文を待ってから送り、止めない。コミットしていない間は待つ） | database | T:sqlRunner,sqlRuns,sqlResultLabels,M |
-| DB-030 | トランザクションをコミット・取り消す（接続が切れて変更が消えていたら、コミットは失敗にする。DB ワーカーが止まって消えたら知らせる） | database | T:database/service,handlerCancel,workerClient,sqlSessions,M |
-| DB-031 | 流す接続を替える | database | M |
+| DB-030 | トランザクションをコミット・取り消す（変更が消えていた・DB が取り消したコミットは失敗にする。切断やデッドロックでトランザクションが終わったら知らせ、次の文を流さない。DB ワーカーが止まって消えたら知らせる） | database | T:database/service,handlerCancel,handlerTransaction,workerClient,sqlSessions,sqlRunner,M |
+| DB-031 | 流す接続を替える（替えた・つなぎ先を編集したあとは、前の結果に「さらに読む」を出さず、流し直しもしない） | database | T:runPlace,sqlRuns,sqlRunner,M |
 | DB-032 | SQL の履歴から入れ直す | database | M |
 | DB-065 | SQL の中を探す・置き換える（⌘F） | database | M |
 | DB-033 | AI に SQL を書いてもらう | database | T:sqlAssist,routes.databases |

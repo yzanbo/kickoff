@@ -6,5 +6,5 @@ import type { StatementRun } from "./sqlRuns";
 export function skipRest(statements: readonly SqlStatement[], done: readonly StatementRun[]): StatementRun[] {
   const last = done.at(-1);
   if (!last) return [];
-  return [...done, ...statements.slice(done.length).map((s): StatementRun => ({ sql: s.text, write: last.write, connectionId: last.connectionId, skipped: true }))];
+  return [...done, ...statements.slice(done.length).map((s): StatementRun => ({ sql: s.text, write: last.write, place: last.place, skipped: true }))];
 }

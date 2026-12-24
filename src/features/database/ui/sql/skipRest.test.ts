@@ -6,20 +6,20 @@ import { skipRest } from "./skipRest";
 const statements: SqlStatement[] = ["select 1", "select 2", "select 3"].map((text, i) => ({ text, start: i * 10, end: i * 10 + 8 }));
 
 test("skipRest: 流さなかった残りの文を、流したときの様子で「流していません」にする", () => {
-  assert.deepEqual(skipRest(statements, [{ sql: "select 1", write: true, connectionId: 1, error: "x" }]), [
-    { sql: "select 1", write: true, connectionId: 1, error: "x" },
-    { sql: "select 2", write: true, connectionId: 1, skipped: true },
-    { sql: "select 3", write: true, connectionId: 1, skipped: true },
+  assert.deepEqual(skipRest(statements, [{ sql: "select 1", write: true, place: "a", error: "x" }]), [
+    { sql: "select 1", write: true, place: "a", error: "x" },
+    { sql: "select 2", write: true, place: "a", skipped: true },
+    { sql: "select 3", write: true, place: "a", skipped: true },
   ]);
-  assert.deepEqual(skipRest(statements, [{ sql: "select 1", write: false, connectionId: 1 }, { sql: "select 2", write: false, connectionId: 1, stopped: true }]), [
-    { sql: "select 1", write: false, connectionId: 1 },
-    { sql: "select 2", write: false, connectionId: 1, stopped: true },
-    { sql: "select 3", write: false, connectionId: 1, skipped: true },
+  assert.deepEqual(skipRest(statements, [{ sql: "select 1", write: false, place: "a" }, { sql: "select 2", write: false, place: "a", stopped: true }]), [
+    { sql: "select 1", write: false, place: "a" },
+    { sql: "select 2", write: false, place: "a", stopped: true },
+    { sql: "select 3", write: false, place: "a", skipped: true },
   ]);
 });
 
 test("skipRest: 1 つも流していない・残りがなければ足さない", () => {
   assert.deepEqual(skipRest(statements, []), []);
-  const last = [...statements.slice(0, 2).map((s) => ({ sql: s.text, write: false, connectionId: 1 })), { sql: "select 3", write: false, connectionId: 1, error: "x" }];
+  const last = [...statements.slice(0, 2).map((s) => ({ sql: s.text, write: false, place: "a" })), { sql: "select 3", write: false, place: "a", error: "x" }];
   assert.deepEqual(skipRest(statements, last), last);
 });

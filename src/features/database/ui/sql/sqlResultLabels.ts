@@ -20,11 +20,11 @@ export function runOutcome(run: StatementRun, short = false): string {
   return short ? what : `${what} · ${durationLabel(r.duration_ms)}`;
 }
 
-/** 捨てた結果の代わりに出す文（いつ流し直すか。connectionId・pending は、いまのタブの接続とコミットしていないか） */
-export function evictedNote(run: StatementRun, now: { connectionId: number; pending: boolean }): string {
+/** 捨てた結果の代わりに出す文（いつ流し直すか。place・pending は、いまの流す先とコミットしていないか） */
+export function evictedNote(run: StatementRun, now: { place: string; pending: boolean }): string {
   const next =
-    run.connectionId !== now.connectionId
-      ? "流す接続を替えたので、流し直しません。"
+    run.place !== now.place
+      ? "流す接続かつなぎ先が替わったので、流し直しません。"
       : now.pending
         ? "コミットか取り消しのあとに流し直します（書く文は流し直しません）。"
         : "読み取りの文は、このタブに戻ると流し直します（書く文は流し直しません）。";

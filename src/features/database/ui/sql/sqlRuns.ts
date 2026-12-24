@@ -7,8 +7,8 @@ export interface StatementRun {
   sql: string;
   /** 流したときに書き込む間だったか（「さらに読む」も同じ様子で流す） */
   write: boolean;
-  /** 流した接続（替えたあとに、前の接続の文を新しい接続で流さない） */
-  connectionId: number;
+  /** 流した先（runPlaceOf。接続を替えた・つなぎ先を編集したあとに、前の DB の文を新しい DB で流さない） */
+  place: string;
   result?: DbQueryResult;
   error?: string;
   stopped?: boolean;
@@ -21,16 +21,22 @@ export interface StatementRun {
 }
 
 /** 行のある結果を「捨てた」にする（行を返さない文の結果は小さいので残す） */
-export const evictRuns = (runs: StatementRun[]): StatementRun[] => runs.map((r) => (r.result && r.result.columns.length > 0 ? { sql: r.sql, write: r.write, connectionId: r.connectionId, evicted: true } : r));
+export const evictRuns = (runs: StatementRun[]): StatementRun[] => runs.map((r) => (r.result && r.result.columns.length > 0 ? { sql: r.sql, write: r.write, place: r.place, evicted: true } : r));
 
-/** いまの接続で、もう一度流してよい文か（同じ接続で流した読み取りの文だけ。書く文は、もう一度書き込んでしまう） */
-const canRunAgain = (run: StatementRun, on: { engine: DbEngine; connectionId: number }): boolean => run.connectionId === on.connectionId && isReadOnlyStatement(run.sql, on.engine);
+/** いまの流す先 */
+interface RunsOn {
+  engine: DbEngine;
+  place: string;
+}
+
+/** いまの流す先で、もう一度流してよい文か（同じ DB で流した読み取りの文だけ。書く文は、もう一度書き込んでしまう） */
+const canRunAgain = (run: StatementRun, on: RunsOn): boolean => run.place === on.place && isReadOnlyStatement(run.sql, on.engine);
 
 /** 流し直す文か（捨てた結果だけ） */
-export const canRestore = (run: StatementRun, on: { engine: DbEngine; connectionId: number }): boolean => run.evicted === true && canRunAgain(run, on);
+export const canRestore = (run: StatementRun, on: RunsOn): boolean => run.evicted === true && canRunAgain(run, on);
 
-/** 「さらに読む」ができる文か（同じ文を流し直して続きを足すので、替えた接続では別の DB の行が混ざる） */
-export const canReadMore = (run: StatementRun, on: { engine: DbEngine; connectionId: number }): boolean => run.result !== undefined && canRunAgain(run, on);
+/** 「さらに読む」ができる文か（同じ文を流し直して続きを足すので、替わった先では別の DB の行が混ざる） */
+export const canReadMore = (run: StatementRun, on: RunsOn): boolean => run.result !== undefined && canRunAgain(run, on);
 
 /** 一覧の中の、from と同じ物だけを to に替える（なければ同じ一覧のまま） */
 export const replaceRun = (runs: StatementRun[], from: StatementRun, to: StatementRun): StatementRun[] => (runs.includes(from) ? runs.map((r) => (r === from ? to : r)) : runs);

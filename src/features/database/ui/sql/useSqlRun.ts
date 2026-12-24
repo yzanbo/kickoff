@@ -12,6 +12,7 @@ import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { estimateRowsBytes, useResultBudget } from "@/features/database/ui/state/resultBudget";
 import { connectionCuts, isSqlClosed, isSqlPending, refreshSqlPending, setSqlPending } from "@/features/database/ui/state/sqlSessions";
 import type { useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
+import { runPlaceOf } from "./runPlace";
 import { createSqlRunner, type SqlPort, type SqlTarget } from "./sqlRunner";
 import { useIdleFinish } from "./useSqlTabLife";
 
@@ -36,7 +37,7 @@ export function useSqlRun({ tab, connection, worktree, active, pending, write }:
   const client = useDbClient();
   const [{ runs, shown, busy, restoring }, runner] = useController(() => createSqlRunner(sqlPort), []);
   const [finishing, setFinishing] = useState(false);
-  const target: SqlTarget = { projectId: client.projectId, connectionId: connection.id, worktree, tabKey: tab.key, engine: connection.engine };
+  const target: SqlTarget = { projectId: client.projectId, connectionId: connection.id, place: runPlaceOf(connection, worktree), worktree, tabKey: tab.key, engine: connection.engine };
 
   // 開いたときに、DB 側の接続がトランザクションの途中かを読み直す（画面を読み込み直しても印を戻す）
   const readPending = useEffectEvent(() => void sqlPort.refreshPending(target));
@@ -87,7 +88,7 @@ export function useSqlRun({ tab, connection, worktree, active, pending, write }:
   useResultBudget(`${client.surfaceKey}:${tab.key}`, busy ? 0 : bytes, active, runner.evict);
   // コミットしていない印が変わっても知らせない（接続を切ったときも印が下り、切った接続をすぐつなぎ直してしまう）
   const watch = useEffectEvent(() => runner.watch(active ? target : null));
-  useEffect(() => watch(), [runner, active, client.projectId, connection.id, worktree, tab.key]);
+  useEffect(() => watch(), [runner, active, client.projectId, target.place, worktree, tab.key]);
 
-  return { runs, shown, setShown: runner.show, busy, restoring, finishing, activity, execute, more, stop: () => runner.stop(target), finish };
+  return { runs, place: target.place, shown, setShown: runner.show, busy, restoring, finishing, activity, execute, more, stop: () => runner.stop(target), finish };
 }

@@ -6,7 +6,7 @@ import { createSerial } from "@shared/foundation/serial";
 import { settle } from "@shared/foundation/testing/async";
 import { createSqlRunner, type SqlPort, type SqlTarget } from "./sqlRunner";
 
-const target: SqlTarget = { projectId: 1, connectionId: 1, worktree: null, tabKey: "q", engine: "postgres" };
+const target: SqlTarget = { projectId: 1, connectionId: 1, place: "a", worktree: null, tabKey: "q", engine: "postgres" };
 const UPDATE = "update t set a = 1";
 const statements = (...sqls: string[]): SqlStatement[] => sqls.map((text) => ({ text, start: 0, end: text.length }));
 const rows = (n: number, truncated = false): DbQueryResult => ({ columns: [{ name: "n", type: "int" }], rows: [[n]], truncated, affected: null, duration_ms: 1, in_transaction: false });
@@ -234,14 +234,17 @@ test("コミットしていない変更がある間は流し直さず、コミ�
   assert.deepEqual(t.sent, ["select 1"]);
 });
 
-test("流す接続を替えたら、前の接続の結果に「さらに読む」の行を足さない", async () => {
+test("流す接続かつなぎ先が替わったら、前の DB の結果に「さらに読む」の行を足さない", async () => {
   const t = open();
   void t.runner.execute(target, statements("select 1"), false);
   await settle();
   await t.answer(rows(1, true));
-  void t.runner.more({ ...target, connectionId: 2 }, 0);
-  await settle();
-  assert.deepEqual([t.sent, t.runner.get().busy, t.view()], [["select 1"], null, ["1"]]);
+  // 接続を替えた・同じ接続のつなぎ先を編集した
+  for (const other of [{ connectionId: 2, place: "b" }, { place: "b" }]) {
+    void t.runner.more({ ...target, ...other }, 0);
+    await settle();
+    assert.deepEqual([t.sent, t.runner.get().busy, t.view()], [["select 1"], null, ["1"]]);
+  }
 });
 
 test("流し直しの途中・流している途中に接続を切ったら、続けて流し直さない", async () => {
@@ -320,9 +323,9 @@ test("部品を作り直しても、前の部品が送った文が終わるま�
   assert.deepEqual(next.get().runs.map((r) => r.sql), [UPDATE]);
 });
 
-test("流す接続を替えたら、前の接続で流して捨てた文は流し直さない", async () => {
+test("流す接続かつなぎ先が替わったら、前の DB で流して捨てた文は流し直さない", async () => {
   const t = await evicted("select 1");
-  t.runner.watch({ ...target, connectionId: 2 });
+  t.runner.watch({ ...target, place: "b" });
   await settle();
   assert.deepEqual(t.sent, []);
   assert.deepEqual(t.view(), ["捨てた"]);

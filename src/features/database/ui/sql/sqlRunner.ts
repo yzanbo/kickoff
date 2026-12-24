@@ -13,6 +13,8 @@ import { canReadMore, canRestore, evictRuns, replaceRun, type StatementRun } fro
 export interface SqlTarget {
   projectId: number;
   connectionId: number;
+  /** 流す先の印（runPlaceOf。同じ接続でも、つなぎ先を編集すると替わる） */
+  place: string;
   worktree: string | null;
   tabKey: string;
   engine: DbEngine;
@@ -89,7 +91,7 @@ export function createSqlRunner(port: SqlPort) {
     const op = begin(target);
     restoring = true;
     patch({ restoring: true });
-    const { sql, write, connectionId } = run;
+    const { sql, write, place } = run;
     let next: StatementRun = run;
     try {
       const result = await lane(
@@ -98,9 +100,9 @@ export function createSqlRunner(port: SqlPort) {
         () => port.send(target, { sql, write, in_transaction: false }),
         () => mayRestore(target),
       );
-      if (result) next = { sql, write, connectionId, result };
+      if (result) next = { sql, write, place, result };
     } catch (e) {
-      next = { sql, write, connectionId, ...(op.stopped ? { stopped: true } : { error: errorMessage(e) }) };
+      next = { sql, write, place, ...(op.stopped ? { stopped: true } : { error: errorMessage(e) }) };
     }
     restoring = false;
     // 流し直している間に一覧が替わっていたら、答えは捨てる
@@ -137,7 +139,7 @@ export function createSqlRunner(port: SqlPort) {
       /** 前の文のあとが、トランザクションの途中だったか（消えた知らせが先に届くと印は下りるが、残りの文を外で流さない） */
       let inTransaction: boolean | null = null;
       for (const { text: sql } of statements) {
-        const run: StatementRun = { sql, write, connectionId: target.connectionId };
+        const run: StatementRun = { sql, write, place: target.place };
         try {
           const result = await lane(
             target,
@@ -167,7 +169,7 @@ export function createSqlRunner(port: SqlPort) {
       endUserOp(op);
     },
 
-    /** 「さらに読む」: 同じ文を流し直し、読んだ行の数だけ飛ばして続きを足す（同じ接続で流した、読み取りの文だけ） */
+    /** 「さらに読む」: 同じ文を流し直し、読んだ行の数だけ飛ばして続きを足す（同じ DB で流した、読み取りの文だけ） */
     async more(target: SqlTarget, index: number) {
       const { runs, busy } = state.get();
       const run = runs[index];

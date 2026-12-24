@@ -39,7 +39,7 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
   const initial = useMemo(() => sqlDrafts.read(client.surfaceKey, tab.key), [client.surfaceKey, tab.key]);
   const pending = useSqlPending(tab.key);
   const write = useSqlWrite(connection, pending);
-  const { runs, shown, setShown, busy, restoring, finishing, activity, execute, more, stop, finish } = useSqlRun({ tab, connection, worktree, active, pending, write });
+  const { runs, place, shown, setShown, busy, restoring, finishing, activity, execute, more, stop, finish } = useSqlRun({ tab, connection, worktree, active, pending, write });
   const running = busy === "run";
   const { paneRef: heightPaneRef, ...height } = useDragSize<HTMLDivElement>({ setting: storage.settings.sqlEditorHeight, axis: "y", unit: "%", min: 15, max: 85 });
 
@@ -168,9 +168,9 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
         {current && (
           <RunResult
             run={current}
-            evictedNote={evictedNote(current, { connectionId: connection.id, pending })}
+            evictedNote={evictedNote(current, { place, pending })}
             env={envSentence(connection)}
-            canMore={!running && canReadMore(current, { engine: connection.engine, connectionId: connection.id })}
+            canMore={!running && canReadMore(current, { engine: connection.engine, place })}
             loadingMore={busy === "more"}
             onMore={() => more(shown)}
           />
