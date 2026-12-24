@@ -23,6 +23,7 @@ function setupLink(opts: { busy?: (chatId: number) => boolean; failAddAt?: numbe
     store,
     publish: (e) => void published.push(e),
     runner: {
+      isBusy: (chatId) => opts.busy?.(chatId) ?? false,
       requireIdle: (chatId) => {
         if (opts.busy?.(chatId)) throw new Conflict("作業中");
       },
@@ -68,4 +69,12 @@ test("ゴミ箱へ: 入れられれば、子孫ごとゴミ箱の行に入れ、
   const kept = setupLink();
   kept.link.unlink(kept.project.id, "設計", "keep");
   assert.deepEqual([kept.store.chats.get(kept.older.id)?.note_path, kept.store.chats.get(kept.newer.id)?.note_path, kept.store.trash.list(kept.project.id)], [null, null, []]);
+});
+
+test("ノートと一緒にゴミ箱へ: 子孫ごと同じ行に入れ、作業中に数えているもの（子だけでも。状態の列が変わらない、作業場所を移している途中も）は、そのまま残す", () => {
+  const { store, link, project, older, child, newer, forgotten } = setupLink({ busy: (chatId) => chatId === child.id });
+  const { id } = store.trash.add({ id: "note", project_id: project.id, kind: "file", label: "設計", trashed_at: "2026-12-01T00:00:00Z" });
+  link.trashed(project.id, "設計", id);
+  assert.deepEqual([older, child, newer].map((c) => store.chats.get(c.id) !== undefined), [true, true, false]);
+  assert.deepEqual(forgotten, [newer.id]);
 });
