@@ -82,7 +82,7 @@ test("GitHub 紐づけ: タスクの控えに保存され、取り込みで復�
   fs.mkdirSync(copyDir, { recursive: true });
   fs.writeFileSync(path.join(copyDir, ".kickoff-task.json"), JSON.stringify({ ...backup, number: 50, name: "取り込み先" }));
   const imported = await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: ["0050_取り込み先"] } });
-  assert.deepEqual(imported.body, { imported: [50], failed: [], kept_backups: [] });
+  assert.deepEqual(imported.body, { imported: [50], failed: [], kept_backups: [], dropped_waits: [] });
 
   const restored = await detail(50);
   assert.deepEqual(
@@ -106,7 +106,7 @@ test("GitHub 紐づけ: タスクの控えに保存され、取り込みで復�
   const copyUpperDir = path.join(root, "0051_大文字ホスト");
   fs.mkdirSync(copyUpperDir, { recursive: true });
   fs.writeFileSync(path.join(copyUpperDir, ".kickoff-task.json"), JSON.stringify(upperBackup));
-  assert.deepEqual(await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: ["0051_大文字ホスト"] } }).then((r) => r.body), { imported: [51], failed: [], kept_backups: [] });
+  assert.deepEqual(await api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders: ["0051_大文字ホスト"] } }).then((r) => r.body), { imported: [51], failed: [], kept_backups: [], dropped_waits: [] });
   assert.deepEqual(
     (await detail(51)).github_links.map((l) => [l.host, l.repo, l.kind, l.number]),
     [["github.com", "Org/App", "pr", 10]],

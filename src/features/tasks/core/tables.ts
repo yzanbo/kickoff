@@ -41,6 +41,8 @@ export const tasksTable = table(
     /** 片付けの知らせを出した時刻（AI が完了・取消にしたとき。出していない = null）と、完了・取消にした AI のチャット（消したら null。どちらも控えには入れない） */
     cleanup_notice_at: col.time().nullable(),
     cleanup_notice_chat_id: col.int().nullable(),
+    /** 完了待ちが終わった時刻（「✓」を消したら null。出すかは相手のいまの状態も見て決める = waitModel.ts。控えには入れない） */
+    waits_ended_at: col.time().nullable(),
     created_at: col.time(),
     updated_at: col.time(),
   },

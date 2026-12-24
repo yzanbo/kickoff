@@ -12,6 +12,7 @@ import { closingMarkOnMove } from "./closing/closingModel";
 import { aiLockRefusal } from "./lockModel";
 import type { TaskService } from "./service";
 import { enterState, type StateEntry } from "./stateEntry";
+import { waitsMarkOnMove } from "./waitModel";
 
 export type TaskStateMoves = ReturnType<typeof createStateMoves>;
 
@@ -35,11 +36,11 @@ export function createStateMoves(s: TaskService) {
 
   /**
    * 状態を移す。入ったときに起きること（stateEntry）を当て、状態の記録を残し、合わなくなった確かめを「済んでいます」にする。
-   * 片付けの知らせの印は、AI が完了確認・取消へ入ったら付け、ほかの移しでは消す。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
+   * 片付けの知らせの印は、AI が完了確認・取消へ入ったら付け、ほかの移しでは消す。完了待ちの「✓」は、完了・取消になったか実装を新しく始めたら消す。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
    */
   function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">) {
     const entered = enterState(s, t, to, { ...e, from: t.state });
-    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch, ...closingMarkOnMove(to, e) });
+    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch, ...closingMarkOnMove(to, e), ...waitsMarkOnMove(t.state, to, e.via) });
     const moved = s.records.events.add(t.id, e.actor, { kind: "state", from: t.state, to, reason: e.reason });
     staleProposals(row);
     return { row, eventIds: [moved] };

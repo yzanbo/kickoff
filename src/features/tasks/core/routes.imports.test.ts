@@ -33,7 +33,7 @@ test("印から取り込む: 印を状態にし、フォルダと中の同じ名
   assert.deepEqual((await board()).tasks, []);
 
   const result = await importFolders("0083_【仕様済】移したもの", "0043_【取消】古い案");
-  assert.deepEqual(result, { imported: [83, 43], failed: [], kept_backups: [] });
+  assert.deepEqual(result, { imported: [83, 43], failed: [], kept_backups: [], dropped_waits: [] });
   assert.deepEqual(fs.readdirSync(path.join(root, "0083_移したもの")).filter((f) => !f.startsWith(".")).sort(), ["メモ.md", "移したもの.md"]);
   assert.equal(fs.existsSync(path.join(root, "0083_【仕様済】移したもの")), false);
   // 印からはステップのリストを作らない（ステップを書くと「実装 1」ができ、実装中に入ったときに確定する）
@@ -69,7 +69,7 @@ test("控えから戻す: 状態・理由・ステップとチェック・参考
   folder("0006_【済】控えあり", { ".kickoff-task.json": JSON.stringify(backup) });
   assert.deepEqual((await board()).pending.map((p) => [p.number, p.mark, p.backup]), [[6, "done", { state: "implementing", steps_total: 2, steps_checked: 1 }]]);
 
-  assert.deepEqual(await importFolders("0006_【済】控えあり"), { imported: [6], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0006_【済】控えあり"), { imported: [6], failed: [], kept_backups: [], dropped_waits: [] });
   const d = await detail(6);
   assert.deepEqual([d.task.folder, d.task.state, d.task.state_changed_at, d.task.cancel_reason], ["0006_控えあり", "implementing", "2026-11-02T00:00:00.000Z", "前に書いた理由"]);
   // リストを持つ前の控えは、確定の時刻をいまのリストの確定にし、いちばん下の行を完了条件にする
@@ -112,7 +112,7 @@ test("古い控えから戻す: 古い状態の id はいまの状態へ割り�
   folder("0007_古い控え", { ".kickoff-task.json": JSON.stringify(backup) });
   assert.deepEqual((await board()).pending.map((p) => p.backup?.state), ["impl_review_fixed"]);
 
-  assert.deepEqual(await importFolders("0007_古い控え"), { imported: [7], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0007_古い控え"), { imported: [7], failed: [], kept_backups: [], dropped_waits: [] });
   const d = await detail(7);
   assert.equal(d.task.state, "impl_review_fixed");
   assert.deepEqual(
@@ -150,7 +150,7 @@ test("消したタスク: フォルダはゴミ箱から戻せ、戻すと取り
   // 控えの進みは一覧の行と同じ決まり（仕様作成は出さないので 0）
   assert.deepEqual((await board()).pending.map((p) => [p.folder, p.backup]), [["0001_消す", { state: "spec_writing", steps_total: 0, steps_checked: 0 }]]);
 
-  assert.deepEqual(await importFolders("0001_消す"), { imported: [1], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0001_消す"), { imported: [1], failed: [], kept_backups: [], dropped_waits: [] });
   assert.deepEqual([recorded.length, branches()], [1, recorded]);
   const back = await detail(1);
   assert.deepEqual([back.task.folder, back.task.state, back.steps.map((s) => s.text), back.chats.length], ["0001_消す", "spec_writing", ["調べる"], 0]);
@@ -232,7 +232,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     ],
   };
   folder("0070_旧控え", { ".kickoff-task.json": JSON.stringify(legacyBackup) });
-  assert.deepEqual(await importFolders("0070_旧控え"), { imported: [70], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0070_旧控え"), { imported: [70], failed: [], kept_backups: [], dropped_waits: [] });
   const d70 = await detail(70);
   assert.equal(d70.task.state, "impl_review_checking");
   assert.equal(d70.task.review_completed_count, 2);
@@ -257,7 +257,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     [undefined, [false], [["impl", 0], ["impl", 1]]],
   );
   folder("0071_再取り込み", { ".kickoff-task.json": JSON.stringify({ ...rewritten, number: 71, name: "再取り込み" }) });
-  assert.deepEqual(await importFolders("0071_再取り込み"), { imported: [71], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0071_再取り込み"), { imported: [71], failed: [], kept_backups: [], dropped_waits: [] });
   const d71 = await detail(71);
   assert.equal(d71.task.review_completed_count, 2);
   assert.equal(d71.reviews.length, 2);
@@ -325,7 +325,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     ],
   };
   folder("0072_新控え", { ".kickoff-task.json": JSON.stringify(richBackup) });
-  assert.deepEqual(await importFolders("0072_新控え"), { imported: [72], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0072_新控え"), { imported: [72], failed: [], kept_backups: [], dropped_waits: [] });
   const d72 = await detail(72);
   assert.equal(d72.task.state, "impl_review_fixed");
   assert.equal(d72.task.review_completed_count, 2);
@@ -355,7 +355,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     reviews: [{ ...richBackup.reviews[0], workplace_kind: "worktree", worktree_path: null }],
   };
   folder("0073_不正作業場所控え", { ".kickoff-task.json": JSON.stringify(invalidWpBackup) });
-  assert.deepEqual(await importFolders("0073_不正作業場所控え"), { imported: [73], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0073_不正作業場所控え"), { imported: [73], failed: [], kept_backups: [], dropped_waits: [] });
   const d73 = await detail(73);
   assert.equal(d73.task.state, "impl_review_fixed");
   assert.deepEqual(
@@ -374,7 +374,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
     impl_worktree_path: "/repo-wt-74",
   };
   folder("0074_実装作業場所復元", { ".kickoff-task.json": JSON.stringify(implBackup) });
-  assert.deepEqual(await importFolders("0074_実装作業場所復元"), { imported: [74], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0074_実装作業場所復元"), { imported: [74], failed: [], kept_backups: [], dropped_waits: [] });
   const d74 = await detail(74);
   assert.deepEqual(d74.impl_workplace, { kind: "unavailable", reason: "missing_worktree", worktree_path: "/repo-wt-74", recorded: true });
   const saved74 = JSON.parse(fs.readFileSync(path.join(root, "0074_実装作業場所復元", ".kickoff-task.json"), "utf8"));
@@ -382,7 +382,7 @@ test("旧控えと新控えの取り込み: 完了回数が重複せず、レビ
 
   const invalidImplBackup = { ...implBackup, number: 75, name: "不正実装作業場所", impl_worktree_path: null };
   folder("0075_不正実装作業場所", { ".kickoff-task.json": JSON.stringify(invalidImplBackup) });
-  assert.deepEqual(await importFolders("0075_不正実装作業場所"), { imported: [75], failed: [], kept_backups: [] });
+  assert.deepEqual(await importFolders("0075_不正実装作業場所"), { imported: [75], failed: [], kept_backups: [], dropped_waits: [] });
   const d75 = await detail(75);
   assert.equal(d75.task.state, "implementing");
   assert.equal(d75.steps.length, 1);

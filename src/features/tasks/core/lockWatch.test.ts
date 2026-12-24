@@ -24,6 +24,7 @@ const rowOf = (id: number, patch: Partial<TaskRow> = {}): TaskRow => ({
   request_number: null,
   cleanup_notice_at: null,
   cleanup_notice_chat_id: null,
+  waits_ended_at: null,
   created_at: AT,
   updated_at: AT,
   ...patch,

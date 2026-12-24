@@ -65,7 +65,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     },
     update: (
       id: number,
-      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at" | "worker_chat_id" | "worker_chat_at" | "last_request_number" | "request_number" | "cleanup_notice_at" | "cleanup_notice_chat_id">>,
+      patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "impl_workplace_kind" | "impl_worktree_path" | "state_changed_at" | "worker_chat_id" | "worker_chat_at" | "last_request_number" | "request_number" | "cleanup_notice_at" | "cleanup_notice_chat_id" | "waits_ended_at">>,
     ): TaskRow => tasks.update(id, patch),
     /** 作業を頼まれたチャットか片付けの知らせのある全プロジェクトのタスク（ロックと片付けの知らせの作業中を求め直す。青の状態・完了確認と、AI が完了・取消にしたまま人が片付けていないタスクだけ） */
     watched: (): TaskRow[] => tasks.list("worker_chat_id IS NOT NULL OR cleanup_notice_at IS NOT NULL OR state = 'done_checking'"),

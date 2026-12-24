@@ -6,6 +6,7 @@ import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import type { Actor } from "@shared/tasks/types";
+import type { TaskWait } from "@shared/tasks/waits";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
@@ -31,7 +32,14 @@ export interface TaskChatDeps {
 export type TaskChats = ReturnType<typeof createTaskChats>;
 
 /** チャットに添えるタスクの形（chat の Chat の task） */
-const chatTaskOf = (t: TaskRow, link: TaskLink): ChatTask => ({ number: t.number, name: taskNameOf(t.folder), state: t.state, state_changed_at: t.state_changed_at, link });
+const chatTaskOf = (t: TaskRow, link: TaskLink, waits: readonly TaskWait[]): ChatTask => ({
+  number: t.number,
+  name: taskNameOf(t.folder),
+  state: t.state,
+  state_changed_at: t.state_changed_at,
+  link,
+  waits: waits.map(({ number, name, state, reason }) => ({ number, name, state, reason })),
+});
 
 export function createTaskChats(d: TaskChatDeps) {
   const s = d.service;
@@ -65,10 +73,11 @@ export function createTaskChats(d: TaskChatDeps) {
       if (!top) continue;
       for (const c of [top, ...d.chats.descendants(top.id)]) if (!found.has(c.id)) found.set(c.id, c);
     }
+    const waits = s.waits.list(task.id);
     return [...found.values()].filter((c) => {
       const now = c.project_id === project.id ? resolve(c) : null;
       if (now?.task_id !== task.id) return false;
-      c.task = chatTaskOf(task, now.link);
+      c.task = chatTaskOf(task, now.link, waits);
       return true;
     });
   };
@@ -139,7 +148,7 @@ export function createTaskChats(d: TaskChatDeps) {
     /** チャットに添えるタスク（chat の provideTaskOf に渡す） */
     taskOf(chat: Chat): ChatTask | null {
       const found = linkOf(chat);
-      return found && chatTaskOf(found.task, found.link);
+      return found && chatTaskOf(found.task, found.link, s.waits.list(found.task.id));
     },
     linkOf,
     /** 直結・file 由来を含めたつながり解決（送信前チェックの file 除外判定用） */

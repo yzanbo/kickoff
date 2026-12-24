@@ -11,8 +11,8 @@ import { oneGoalPerList, stepListsProblem } from "./backupSteps";
 import type { RestoredReview } from "./db/reviewLegacy";
 import { partForSide } from "./reviewRoundModel";
 
-/** いまの控えの版（形か、状態などの値の種類を変えたら上げる。1 は版を分ける前の控えで、いろいろな形がある。2 は完了確認の状態がないだけで、形は 3 と同じ。3 はブランチの記録がない。4 は設計の状態がないだけで、形は 5 と同じ） */
-export const TASK_BACKUP_VERSION = 5;
+/** いまの控えの版（形か、状態などの値の種類を変えたら上げる。1 は版を分ける前の控えで、いろいろな形がある。2 は完了確認の状態がないだけで、形は 3 と同じ。3 はブランチの記録がない。4 は設計の状態がないだけで、形は 5 と同じ。5 は完了待ちがない） */
+export const TASK_BACKUP_VERSION = 6;
 
 export const backupActor = z.enum(ACTORS);
 export const backupTime = z.string().max(40);
@@ -86,6 +86,8 @@ export const taskBackupSchema = z
     github_links: z.array(githubLinkBackupSchema),
     branches: z.array(branchBackupSchema),
     refs: z.array(refBackupSchema),
+    // 入れられない待ち（自分・重なり・待ち合い）と長い理由は、取り込むときに 1 つずつ見る（待ちのために、タスクごと読めない控えにしない）
+    waits: z.array(z.object({ number: z.number().int().positive(), reason: z.string().nullable(), created_at: backupTime })),
     history: z.array(z.object({ from: z.enum(TASK_STATES), to: z.enum(TASK_STATES), reason: z.string().nullable(), actor: backupActor, at: backupTime })),
   })
   .transform(({ reviews, findings, steps, ...b }, ctx) => {

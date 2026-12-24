@@ -6,7 +6,7 @@ import { chatName } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
-import { CLOSING_NOT_SHOWN, closingWaitNote, closingKey, hasClosingContent, isLastingFailure, type BranchPick, type ClosingBody, type ClosingPlan, type ClosingResult, type RemoteBranchPick, type WorktreePick, worktreeNameOf } from "@shared/tasks/closing";
+import { CLOSING_NOT_SHOWN, closingWaitNote, closingKey, hasClosingContent, isLastingFailure, type BranchPick, type ClosingBody, type ClosingPlan, type ClosingResult, type EndedWait, type RemoteBranchPick, type WorktreePick, worktreeNameOf } from "@shared/tasks/closing";
 import { doneEntryBlockReason } from "@shared/tasks/flow";
 import { closingResultsOf } from "@shared/tasks/history";
 import { countOrZero, type WorktreeLoss } from "@shared/worktrees/loss";
@@ -26,14 +26,14 @@ export interface ClosingRunDeps {
   service: TaskService;
   chats: Pick<TaskChats, "chatsOf" | "archiveChats">;
   chatStore: Pick<ChatStoreDeps["chats"], "get">;
-  edits: Pick<TaskEdits, "setState">;
+  edits: Pick<TaskEdits, "setState" | "closeDone">;
   runner: Pick<ChatRunner, "isBusy" | "holdWorkplace" | "dropWaiting">;
   plans: ClosingPlans;
   worktrees(): TaskWorktreesSource | null;
 }
 
 /** 片付けた答え（1 件の画面の中身はルートが足す） */
-export type ClosingDone = { kind: "finished"; kept_chats: string[] } | { kind: "changed"; plan: ClosingPlan; reason: string } | { kind: "partial"; result: ClosingResult };
+export type ClosingDone = { kind: "finished"; kept_chats: string[]; ended_waits: EndedWait[] } | { kind: "changed"; plan: ClosingPlan; reason: string } | { kind: "partial"; result: ClosingResult };
 
 /** 消すと選んだもの（worktree = いまの一覧の行。もうなければ null） */
 type Target = { kind: "worktree"; pick: WorktreePick; worktree: GitWorktree | null } | { kind: "branch"; pick: BranchPick } | { kind: "remote_branch"; pick: RemoteBranchPick };
@@ -198,16 +198,18 @@ export function createClosingRun(d: ClosingRunDeps) {
       result.failures.push(...archived.refused.map((r) => ({ kind: "archive" as const, ...r })));
     }
     if (result.failures.length > 0 || (rule.waitsForWorking && result.kept_chats.length > 0)) return { kind: "partial", result };
-    if (body.to !== null && !rule.movesFirst) {
+    let endedWaits: EndedWait[] = [];
+    // 先に移すのは取消だけなので（CLOSING_RULES の movesFirst）、ここで移すのは完了だけ
+    if (body.to === "done") {
       try {
-        await d.edits.setState(project, number, body.to, "user", { via: "menu", closing: true });
+        endedWaits = await d.edits.closeDone(project, number);
       } catch (err) {
         result.failures.push({ kind: "state", name: TASK_STATE_LABELS[body.to], reason: errorMessage(err) });
         return { kind: "partial", result };
       }
     }
     if (body.to === null) s.tasks.update(t.id, NO_CLOSING_MARK);
-    return { kind: "finished", kept_chats: result.kept_chats };
+    return { kind: "finished", kept_chats: result.kept_chats, ended_waits: endedWaits };
   };
 
   /** いまの回の前の片付けに、残り（消せなかったもの・残したチャット）があったか。やり直しても変わらない注意と、このあと移せた状態は数えない */

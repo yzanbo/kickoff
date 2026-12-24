@@ -27,6 +27,8 @@ export interface StartMoveUndo {
   prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null };
   /** 頼む前の作業を頼まれたチャットと、そのチャットになった時刻・いまの依頼の番号（出した番号は戻さない） */
   prevWorker: { id: number | null; at: string | null; request: number | null };
+  /** 移す前の「✓ 待ちが終わりました」の時刻と、そのときの待ち（送れるまでに待ちが変わっていたら、「✓」は戻さない） */
+  prevWaits: { endedAt: string | null; ids: number[] };
   eventIds: number[];
 }
 
@@ -40,6 +42,8 @@ export function createStartMoves(
   moves: TaskStateMoves,
   workers: ReturnType<typeof createWorkerEdits>,
 ) {
+  const waitIdsOf = (t: TaskRow): number[] => s.waits.list(t.id).map((w) => w.id);
+
   /** 頼むボタンで頼めるかを、チャットを作る前に確かめる（ロック中の［続ける］を断る。startMove も同じ決まりで断る） */
   function checkAsk(project: Project, number: number): void {
     const t = s.require(project, number);
@@ -81,7 +85,7 @@ export function createStartMoves(
         const issued = workers.issueRequest(moved.row);
         const request = issued.last_request_number;
         const { row, released } = workers.applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now);
-        const undo = { ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number }, eventIds: moved.eventIds };
+        const undo = { ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number }, prevWaits: { endedAt: t.waits_ended_at, ids: waitIdsOf(t) }, eventIds: moved.eventIds };
         return { row, request, undo, cancel: cancelPlanOf(t, row, { actor: "user" }), released };
       },
       "immediate",
@@ -109,6 +113,8 @@ export function createStartMoves(
         const t = s.require(project, number);
         if (t.state !== undo.to) return t;
         s.records.events.removeByIds(t.id, undo.eventIds);
+        const { endedAt, ids } = undo.prevWaits;
+        const keepsWaits = endedAt !== null && t.waits_ended_at === null && waitIdsOf(t).join() === ids.join();
         return s.tasks.update(t.id, {
           state: undo.from,
           state_changed_at: undo.prevChangedAt,
@@ -117,6 +123,7 @@ export function createStartMoves(
           worker_chat_id: undo.prevWorker.id,
           worker_chat_at: undo.prevWorker.at,
           request_number: undo.prevWorker.request,
+          ...(keepsWaits ? { waits_ended_at: endedAt } : {}),
         });
       },
       "immediate",

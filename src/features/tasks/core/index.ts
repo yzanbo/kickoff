@@ -43,6 +43,7 @@ import { createTaskGlance } from "./glance";
 import { createTaskLocks } from "./locks";
 import { watchTaskLocks } from "./lockWatch";
 import { createTaskStoppedWork } from "./stoppedWork";
+import { taskWaitRoutes } from "./waitRoutes";
 
 /** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
 export interface TasksApi {
@@ -252,7 +253,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       provideGitHub: (source) => githubStates.provide(source),
       provideWorktrees: (source) => void (worktrees = source),
     },
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, closings, branches })],
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, closings, branches }), taskWaitRoutes({ projectParam: deps.projects.param, service, edits })],
     aiTools: [
       taskToolGroup({
         store,

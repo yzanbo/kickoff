@@ -162,3 +162,24 @@ test("startInChat: 送るのに失敗したら、移す前の状態・実装の�
   // 直すボタン・実装後レビューは、それぞれのルートで頼む（400）
   await assert.rejects(start.startInChat(project, 1, { chat_id: chat.id, text: "レビューして", kind: "review" }), /fix-chat、実装後レビューは review-chat/);
 });
+
+test("送るのに失敗したら、実装を始めて消えた「✓ 待ちが終わりました」も戻す。送っている間に待ちが変わっていたら戻さない", async () => {
+  const rolledBack = async (changed: boolean) => {
+    let t: Awaited<ReturnType<typeof setupInChat>> | null = null;
+    t = await setupInChat("impl_waiting", false, async () => {
+      const { service, task } = t!;
+      assert.equal(service.tasks.byId(task.id)?.waits_ended_at, null);
+      if (changed) service.waits.add(task.id, 3, null);
+      throw new Conflict("送信に失敗しました");
+    });
+    const { service, project, task, chat, start } = t;
+    for (const number of [2, 3]) service.tasks.insert({ project_id: project.id, number, folder: `000${number}_相手`, state: "done", impl_workplace_kind: null, impl_worktree_path: null });
+    service.waits.add(task.id, 2, null);
+    service.tasks.update(task.id, { waits_ended_at: "2026-12-01T00:00:00.000Z" });
+    await assert.rejects(start.startInChat(project, 1, { chat_id: chat.id, text: "実行して", kind: "execute" }), /送信に失敗しました/);
+    const row = service.require(project, 1);
+    return [row.state, row.waits_ended_at];
+  };
+  assert.deepEqual(await rolledBack(false), ["impl_waiting", "2026-12-01T00:00:00.000Z"]);
+  assert.deepEqual(await rolledBack(true), ["impl_waiting", null]);
+});

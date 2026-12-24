@@ -33,6 +33,7 @@ import type {
   TaskProposal,
   TaskSearchResult,
 } from "./types";
+import type { TaskWaitsBody } from "./waits";
 import type { TaskWorkplace } from "./workplace";
 
 /** 確かめを押すときの中身（cancel_reason はタスク候補の取消の理由で、省けば確かめの下書き。空なら断る） */
@@ -172,4 +173,12 @@ export const taskContract = {
   "POST /api/projects/:projectId/task-proposals/:proposalId/accept": route<ProposalAnswer, TaskProposal>(),
   /** 確かめを［しない］で閉じる（記録に残す） */
   "POST /api/projects/:projectId/task-proposals/:proposalId/reject": route<never, TaskProposal>(),
+} as const satisfies Contract;
+
+/** 完了待ちの取り決め（ルートは src/features/tasks/core/waitRoutes.ts。処理のファイルを分けるため、上とは別の組にする） */
+export const taskWaitsContract = {
+  /** 完了待ちを付ける・外す・理由を直す（差分。1 つでも断ったら全部変えない）。待つ側の状態は変わらない */
+  "POST /api/projects/:projectId/tasks/:number/waits": route<TaskWaitsBody, TaskDetail>(),
+  /** 「✓ 待ちが終わりました」を消す（人が自分でそのタスクを開いたとき。出ていなければ何もしない） */
+  "DELETE /api/projects/:projectId/tasks/:number/waits-ended": empty<never>(),
 } as const satisfies Contract;
