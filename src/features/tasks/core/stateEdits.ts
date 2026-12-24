@@ -5,7 +5,7 @@
 // 青の状態から人か外の AI が移した・作業を頼まれたチャットが入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）
 import type { Project } from "@shared/projects/types";
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
-import type { ClosingResult } from "@shared/tasks/closing";
+import type { ClosingResult, EndedWait } from "@shared/tasks/closing";
 import { doneEntryBlockReason, moveBlockReason, reviewExitBlockReason, undoBlockReason, type DoneEntry } from "@shared/tasks/flow";
 import { lockMoveNotice } from "@shared/tasks/lock";
 import { reviewFallbackBackOf, reviewingSideOf } from "@shared/tasks/reviews";
@@ -23,6 +23,7 @@ import { createStartMoves } from "./startMoves";
 import { createStateMoves } from "./stateMoves";
 import type { TaskStoppedWork } from "./stoppedWork";
 import { cancelPlanOf, type StoppedWorkPlan } from "./stoppedWorkModel";
+import { endWaits } from "./waitEdits";
 import { createWorkerEdits } from "./workerEdits";
 import { workerOnMove, type RequestCause, type WorkerMover } from "./workerModel";
 
@@ -129,7 +130,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
    * レビュー開始・完了・直す指摘の ☑ と修正の記録・ステップのリストは同じ IMMEDIATE トランザクションで記録し、
    * 既に同じ状態なら冪等に何もしない（同時操作や完了の再試行でレビュー回数を二重に増やさない）
    */
-  async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: SetStateOptions = {}): Promise<TaskRow> {
+  async function move(project: Project, number: number, to: TaskState, actor: Actor, opts: SetStateOptions): Promise<{ row: TaskRow; endedWaits: EndedWait[] }> {
     // いまの状態によらない決まりなので、もうその状態にいても断る（移し方を取り違えた呼び出しを、何もせずに通さないため）
     const blocked = actor === "user" && opts.via !== undefined && !opts.closing ? moveBlockReason(to, opts.via) : null;
     if (blocked !== null) throw new Invalid(blocked);
@@ -140,7 +141,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
         if (!opts.closing) s.closing.refuse(t.id);
         if (t.state === to) {
           const recorded = moves.recordInTx(t, opts.implWorkplace);
-          return { row: recorded, changed: false, notify: recorded !== t, cancel: null, released: [] };
+          return { row: recorded, changed: false, notify: recorded !== t, cancel: null, released: [], endedWaits: [] };
         }
         refuseLocked(t, actor, opts.chatId, lockMoveNotice);
         if (actor === "user") refuseUndo(t, to, opts.via);
@@ -152,10 +153,12 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
         const mover = moverOf(t, actor, opts);
         // 作業を頼まれたチャットと止まった作業の取り消しは、レビューを中断してから移すときも移す前の状態から見る（1 回の移し）。
         // AI がこのタスクの青の状態へ移した一続きの作業には印を付ける
-        const settle = (row: TaskRow): { row: TaskRow; changed: boolean; notify: boolean; cancel: StoppedWorkPlan | null; released: TaskRow[] } => {
+        const settle = (row: TaskRow): { row: TaskRow; changed: boolean; notify: boolean; cancel: StoppedWorkPlan | null; released: TaskRow[]; endedWaits: EndedWait[] } => {
           if (mover.actor === "ai" && isAiTurnState(to)) stopped.mark(t.id, mover.chatId);
           const next = applyWorker(row, workerOnMove(t.state, to, mover), causeOf(actor, opts), entry.now);
-          return { row: next.row, changed: true, notify: true, cancel: cancelPlanOf(t, next.row, mover), released: next.released };
+          // 待っているタスクに「✓」を付けるのは、人が［完了にする］を押したときだけ（取消を元に戻す・レビューの中断で完了に戻ったのは、新しい完了ではない）
+          const endedWaits = opts.closing && next.row.state === "done" ? endWaits(s, next.row, entry.now) : [];
+          return { row: next.row, changed: true, notify: true, cancel: cancelPlanOf(t, next.row, mover), released: next.released, endedWaits };
         };
         if (leave?.kind !== "interrupt") return settle(moveInTx(t, to, entry).row);
         // 中断して入る前の状態へ戻してから移す（状態の履歴に 2 行。行き先が戻る先なら 1 行）。回は中断中にして、次に始めるときに見ていたものを比べる。
@@ -163,8 +166,8 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
         const side = reviewingSideOf(t.state);
         const open = side === null ? undefined : s.reviews.startedReview(t.id, side);
         if (open) s.reviews.setStatus(open.id, "interrupted");
-        const back = moveInTx(t, leave.back, { ...entry, reason: null, via: "undo" }).row;
-        return settle(leave.then === null ? back : moveInTx(back, leave.then, entry).row);
+        const back = moveInTx(t, leave.back, { ...entry, reason: null, via: "undo" }, leave.then === null ? null : "passing").row;
+        return settle(leave.then === null ? back : moveInTx(back, leave.then, entry, t.state).row);
       },
       "immediate",
     );
@@ -173,12 +176,19 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     if (result.changed && result.row.state === "cancelled") recordDropped(result.row, actor, s.closing.dropped(result.row, stopped.dropWaiting(s.chatsOf(project, result.row).map((c) => c.id))));
     announce(result.released);
     if (result.notify) await s.afterTaskChange(project, result.row, { chats: result.changed });
-    return result.row;
+    return { row: result.row, endedWaits: result.endedWaits };
   }
+
+  /** 状態を変える（決まりは move） */
+  const setState = async (project: Project, number: number, to: TaskState, actor: Actor, opts: SetStateOptions = {}): Promise<TaskRow> => (await move(project, number, to, actor, opts)).row;
+
+  /** 片付けの最後に完了へ移し、この完了で待ちが終わったほかのタスクを返す（［完了にする］だけが通る道） */
+  const closeDone = async (project: Project, number: number): Promise<EndedWait[]> => (await move(project, number, "done", "user", { via: "menu", closing: true })).endedWaits;
 
   const { reserveRequest, setWorker, claimWorker, releaseRequest } = workers;
   return {
     setState,
+    closeDone,
     checkMove,
     ...createStartMoves(s, clock, stopped, moves, workers),
     ...createImplWorkplaceEdits(s, moves),

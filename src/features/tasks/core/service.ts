@@ -21,6 +21,7 @@ import { createReviewStore } from "./db/reviews";
 import { createStepStore } from "./db/steps";
 import { createTaskBranchStore } from "./db/taskBranches";
 import { createTaskStore, type TaskRow } from "./db/tasks";
+import { createWaitStore } from "./db/waits";
 import { backupNumberOf, readTaskBackup, refreshOutdatedBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackupRead } from "./backup";
 import { largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
 import { carryOverLegacyCandidates } from "./candidateCarryOver";
@@ -82,6 +83,7 @@ function createServiceCore(deps: TaskServiceDeps) {
   const links = createLinkStore(db, clock);
   const branchSettings = createTaskBranchSettingsStore(db);
   const branches = createTaskBranchStore(db);
+  const waits = createWaitStore(db, clock);
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
   const serial = createSerial<number>();
   // 控えは同じものへの書き込みを順に流す（古い中身があとから書かれないように、前の終わりを待っていまの中身で書く）。書けなくても操作は止めず、残すだけ
@@ -113,6 +115,7 @@ function createServiceCore(deps: TaskServiceDeps) {
       findings: reviews.listFindings(t.id),
       githubLinks: githubLinks.list(t.id),
       branches: branches.list(t.id),
+      waits: waits.list(t.id),
     });
 
   /** タスクの控えを書き直す（同じタスクへの書き込みは順に。書く時点の DB の中身で書く） */
@@ -145,11 +148,23 @@ function createServiceCore(deps: TaskServiceDeps) {
       await writeCandidateBackup(candidateDirOf(project), { kind: "kickoff-candidate", version: 1, items, events });
     });
 
-  /** タスクを変えたあと（控え・知らせ。名前・状態が変わったならタスクのチャットの表示も） */
+  /**
+   * タスクの名前・状態・あるかないかが変わったあと、その完了を待っているタスクとそのチャットを知らせ直す（待つ側の行は変わらないので、控えは書き直さない）。
+   * 相手の変わる道を足したら、afterTaskChange の chats を通すか、ここを呼ぶ
+   */
+  const announceWaiters = (project: Project, numbers: readonly number[]): void => {
+    const waiters = waits.waitersOf(project.id, numbers);
+    for (const w of waiters) changed(project, w.number);
+    if (waiters.length > 0) deps.chatsChanged(project, waiters.map((w) => w.id));
+  };
+
+  /** タスクを変えたあと（控え・知らせ。名前・状態が変わったなら、タスクのチャットの表示と、完了を待っているタスクも） */
   const afterTaskChange = async (project: Project, t: TaskRow, opts: { chats?: boolean } = {}): Promise<void> => {
     await backupTask(project, t.id);
     changed(project, t.number);
-    if (opts.chats) deps.chatsChanged(project, [t.id]);
+    if (!opts.chats) return;
+    deps.chatsChanged(project, [t.id]);
+    announceWaiters(project, [t.number]);
   };
 
   // 前の呼び名の置き場の引き継ぎ（プロジェクトごとに 1 回。同時に読み直しても 1 つの引き継ぎを待つ。できなければ次の読み直しでもう一度）
@@ -197,6 +212,7 @@ function createServiceCore(deps: TaskServiceDeps) {
     for (const id of renamed.keys()) await backupTask(project, id);
     changed(project, null);
     deps.chatsChanged(project, [...renamed.keys()], before);
+    announceWaiters(project, moves.map(({ t }) => t.number));
     return { scan, resolution, backups, backupNumbers, tasks: known.map((t) => renamed.get(t.id) ?? t) };
   };
 
@@ -213,6 +229,7 @@ function createServiceCore(deps: TaskServiceDeps) {
     links,
     branchSettings,
     branches,
+    waits,
     locks: deps.locks,
     closing: deps.closing,
     chatsOf: deps.chatsOf,
@@ -231,6 +248,7 @@ function createServiceCore(deps: TaskServiceDeps) {
     refreshBackups,
     backupCandidate,
     afterTaskChange,
+    announceWaiters,
     /** 次に付ける番号（覚えた次の番号と、置き場のフォルダ・控えのいちばん大きい番号の次の、大きいほう） */
     async nextNumber(project: Project): Promise<number> {
       const { scan, backupNumbers } = await sync(project);

@@ -1,5 +1,5 @@
 // chatExpiry が「全」の画面の表（allViews）に出す画面: もうすぐ消えるチャット（URL は #/expiring。左のサイドバーの行は、件数のあるときだけ自分で出す）
-import { Hourglass } from "lucide-react";
+import { ClockFading } from "lucide-react";
 import { CHAT_EXPIRY_LABEL } from "@shared/chat/expiry";
 import { lazyPart } from "@/foundation/ui/points";
 import type { AllViewDef } from "@/features/projects/ui";
@@ -11,7 +11,7 @@ export const expiryView: AllViewDef = {
   label: CHAT_EXPIRY_LABEL,
   reading: ["もうすぐきえるちゃっと", "mousugukieruchatto"],
   words: ["期限", "きげん", "kigen", "削除", "さくじょ", "sakujo", "expiring"],
-  icon: Hourglass,
+  icon: ClockFading,
   order: 70,
   defaultShown: false,
   desktopOnly: true,

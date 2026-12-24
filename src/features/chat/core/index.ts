@@ -38,7 +38,8 @@ import { awaitingSessionIds } from "@/features/trash/core/index";
 import type { SessionHolders } from "./sessions/sessionUse";
 
 export type { ChatRunner, ChatRunPort } from "./run/runner";
-export { requireFree, WorkplaceHeld, type WorkplaceHold } from "./run/workplaceHolds";
+export { requireFree, WorkplaceHeld } from "./run/workplaceHolds";
+export type { WorkplaceHold } from "./holdMark";
 export type { StartNewChat } from "./newChat";
 export type { MoveBases } from "./moveBases";
 export type { TurnEndTask } from "./turnEnd";
@@ -58,7 +59,7 @@ export { continuationAt, copyExactly, copyPlanOf, keptBoundaries, prepareContinu
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type CopiedSession, type SessionTrash } from "./sessionSwitch";
 export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateCheck, TrustCheck } from "./ports";
-export { archiveChatFamily, updateChat } from "./update";
+export { updateChat } from "./update";
 export type { ChatStoreDeps, ChatStores, SessionCopyStores } from "./stores";
 export { attachmentSourceSchema, CONTENT_REQUIRED, firstMessageShape, hasContent, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
 export { assertCreateRestrictions } from "./restrictions";

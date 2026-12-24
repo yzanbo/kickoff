@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "vitest";
 import { DB_SQL_MAX_ROWS, type DbConnection, type DbQueryHistoryEntry, type DbQueryResult } from "@shared/database/types";
+import { connectionPlaceOf, tableConnectionOf } from "@shared/database/runPlace";
 import type { BusEvent } from "@shared/foundation/contract";
 import { setup } from "@/app/core/testing/testServer";
 import { until } from "@/app/core/testing/testCore";
@@ -54,6 +55,24 @@ test("SQL のタブ: 文を流す・トランザクションの途中の印・�
   const failed = await sql("select * from nope");
   assert.equal(failed.status, 400);
   assert.match(failed.body.error, /no such table/);
+});
+
+test("SQL のタブ: 画面はトランザクションの途中のつもりなのに、もう終わっていたら、文を流さない（流すと、その文だけがコミットされる）", async () => {
+  const { call, project } = setup({ features: ["database"] });
+  makeSqlite(project.repo_path);
+  const conn = (await call("POST", `/api/projects/${project.id}/db-connections`, sqliteBody())).body as DbConnection;
+  const base = `/api/projects/${project.id}/db-connections/${conn.id}`;
+  const sql = (text: string, in_transaction: boolean) => call("POST", `${base}/sql`, { session: "tab1", sql: text, write: false, in_transaction });
+  await sql("begin", false);
+  assert.equal((await sql("delete from users where id = 1", true)).status, 200);
+  assert.equal((await call("POST", `${base}/disconnect`, { force: true })).body.disconnected, true);
+  const refused = await sql("delete from users where id = 2", true);
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /コミットしていない変更は残っていません/);
+  assert.deepEqual((await sql("select count(*) from users", false)).body.rows, [[3]]);
+  // 流していない文は、履歴に残さない
+  const history = (await call("GET", `${base}/history`)).body as DbQueryHistoryEntry[];
+  assert.ok(!history.some((h) => h.sql === "delete from users where id = 2"));
 });
 
 test("SQL のタブ: 「さらに読む」は読み取りの文を流し直して頭を飛ばし、続きの 1000 行を返す（書く文は断る・履歴に残さない）", async () => {
@@ -255,3 +274,25 @@ test("DB の接続: テーブルの行の変更をまとめて保存する（1 �
   assert.equal((await call("POST", url, { path, table: "users", write: true, edits: [] })).status, 400);
 });
 
+
+test("SQL のタブ・行の保存: 画面が思っているつなぎ先と、いまの接続が違えば流さない（「すべて流す」の途中の編集で、残りが別の DB に書き込む）", async () => {
+  const { call, project } = setup({ features: ["database"] });
+  makeSqlite(project.repo_path, "a.db");
+  makeSqlite(project.repo_path, "b.db");
+  const before = (await call("POST", `/api/projects/${project.id}/db-connections`, sqliteBody({ file_path: "a.db" }))).body as DbConnection;
+  const base = `/api/projects/${project.id}/db-connections/${before.id}`;
+  const place = connectionPlaceOf(before);
+  const path = { database: "main", schema: null };
+  const insert = (id: number) => call("POST", `${base}/sql`, { session: "tab1", sql: `insert into posts (id) values (${id})`, write: false, place });
+  const save = (at: string) => call("POST", `${base}/edits`, { path, table: "posts", edits: [{ kind: "insert", values: { id: "109" } }], write: false, place: at });
+  assert.equal((await insert(101)).status, 200);
+  const after = (await call("PATCH", base, { file_path: "b.db" })).body as DbConnection;
+  const refused = await insert(102);
+  assert.equal(refused.status, 400);
+  assert.match(JSON.stringify(refused.body), /つなぎ先が替わったので、流しませんでした/);
+  assert.equal((await save(connectionPlaceOf(tableConnectionOf(before, path)))).status, 400);
+  const count = async () => ((await call("POST", `${base}/sql`, { session: "tab1", sql: "select count(*) from posts where id > 100", write: false })).body as DbQueryResult).rows;
+  assert.deepEqual(await count(), [[0]]);
+  assert.equal((await save(connectionPlaceOf(tableConnectionOf(after, path)))).status, 200);
+  assert.deepEqual(await count(), [[1]]);
+});

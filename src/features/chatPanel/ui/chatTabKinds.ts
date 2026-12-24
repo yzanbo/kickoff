@@ -13,6 +13,7 @@ import { ChatTabMenu, ChildTabMenu, NewChatTabMenu } from "./chatTabMenus";
 import { draftGroupOf, setDraftTitle } from "./drafts/panelDrafts";
 import { discardDraftSidePanel } from "./agents/draftSide";
 import { chatTabLabel, chatTabName, chatTabWorkplace, childTabLabel, reopenChatTab, subagentTabRules } from "./chatTabModel";
+import { withWaitsHint } from "./tabs/waitsHint";
 
 type TabOf<K extends PanelTab["kind"]> = Extract<PanelTab, { kind: K }>;
 
@@ -111,7 +112,7 @@ export const childTabKind = defineTabKind<TabOf<"child">>({
   BadgeText: ChildTabBadge,
   // 名前・乗せたときの説明はいまの子チャットから（タスクの番号と状態も。タブに覚えた名前は開いたときのもの）
   label: (t) => childTabLabel(t, knownChat(t.childId)),
-  hint: (t) => `子チャット: ${childTabLabel(t, knownChat(t.childId))}`,
+  hint: (t) => withWaitsHint(`子チャット: ${childTabLabel(t, knownChat(t.childId))}`, knownChat(t.childId)),
   projectOf: (t) => t.projectId,
   // 子チャットを消したら閉じる（親を消すと子孫も消える）
   ownerChatId: (t) => t.childId,

@@ -136,3 +136,13 @@ test("タスクのまとまり: タブと同じ決め方（chatHead）。タス�
   assert.equal(newChatPlaceOf(head!), null);
   assert.equal(newChatPlaceOf(chatHead(chat(2, null), "task", { pending })!), null);
 });
+
+test("タスクのまとまりは完了待ちを写す（チャットに添えたタスクからも、一覧の行からも。待ちを知らない本体のタスクには項目を足さない）", () => {
+  const waits = [{ number: 63, name: "t63", state: "impl_waiting" as const, reason: "先に入る変更と重なる" }];
+  const waiting: BucketTask = { ...specWriting, waits };
+  const fromChat = bucketChats([chat(1, waiting), chat(2, implementing)], { pending, by: "task", project: 1 });
+  assert.deepEqual(fromChat.find((b) => b.task?.number === 80)?.task?.waits, waits);
+  assert.equal("waits" in (fromChat.find((b) => b.task?.number === 70)?.task ?? {}), false);
+  const fromList = bucketChats([], { pending, by: "task", project: 1, tasksOf: () => [waiting], keepEmpty: true });
+  assert.deepEqual(fromList[0].task?.waits, waits);
+});

@@ -7,6 +7,7 @@ import type { TaskGitHubLink } from "./githubLinks";
 import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
 import type { TaskStepList } from "./steps";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskStep, TaskSummary } from "./types";
+import type { TaskWait } from "./waits";
 
 /** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「つなぎ替える」（チャット 1 を）。要るものはテストが渡す） */
 export function makeTaskProposal(id: number, patch: Partial<TaskProposal> = {}): TaskProposal {
@@ -49,8 +50,15 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
     worker_chat_id: null,
     lock: null,
     closing: null,
+    waits: [],
+    waits_ended: false,
     ...patch,
   };
+}
+
+/** 完了待ち（ID と番号が同じ・実装中の相手・理由なし。要るものはテストが渡す） */
+export function makeTaskWait(number: number, patch: Partial<TaskWait> = {}): TaskWait {
+  return { id: number, number, name: `タスク${number}`, state: "implementing", reason: null, created_at: "2026-12-01T00:00:00Z", ...patch };
 }
 
 /** レビューの記録（実装後レビュー・番号は ID と同じ・完了済み・指摘 0 件。要るものはテストが渡す） */

@@ -8,19 +8,20 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { menuKeys } from "@/foundation/ui/kit/keys";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { Popover } from "@/foundation/ui/kit/Popover";
-import { TaskStateBadge } from "@/features/chat/ui";
+import { TaskStateBadge, TaskWaitMark } from "@/features/chat/ui";
 import { ChatStatesMark } from "@/features/tasks/ui/parts/ChatStatesMark";
 import { phaseNavKey, taskNavKey, type HeaderTaskGroup } from "./headerTasksModel";
 import { useHeaderTasks } from "./useHeaderTasks";
 import { navItems, useHeaderTasksFocus } from "./useHeaderTasksFocus";
 
-/** タスクの行（つながるチャットの状態の点・番号・名前・状態のバッジ） */
+/** タスクの行（つながるチャットの状態の点・番号・名前・完了待ちの印・状態のバッジ） */
 function TaskRow({ task, states, onOpen }: { task: TaskSummary; states: readonly AgentState[] | undefined; onOpen: () => void }) {
   return (
     <button type="button" className="list-item header-tasks-row" data-nav-key={taskNavKey(task.number)} onClick={onOpen}>
       <ChatStatesMark states={states} />
       <span className="header-tasks-number muted">{formatTaskNumber(task.number)}</span>
       <span className="header-tasks-name">{task.name}</span>
+      <TaskWaitMark task={task} look="text" className="header-tasks-waits" />
       <TaskStateBadge state={task.state} />
     </button>
   );

@@ -5,13 +5,13 @@ import { fileURLToPath } from "node:url";
 import { errorMessage } from "@shared/foundation/errors";
 import type { DbEngine } from "@shared/database/types";
 import { DB_DIALECTS } from "@shared/database/dialect";
-import { DbWorkerError, type WorkerCancel, type WorkerEvent, type WorkerMethod, type WorkerMethods, type WorkerRequest, type WorkerResponse } from "@shared/database/workerProtocol";
+import { DbWorkerError, type WorkerEvent, type WorkerMessage, type WorkerMethod, type WorkerMethods, type WorkerResponse } from "@shared/database/workerProtocol";
 import { systemClock, type Clock, type TimerHandle } from "@/foundation/core/clock";
 import { reportChildProcess } from "@/foundation/core/system/childProcesses";
 
 /** ワーカーとのつなぎ（別のプロセス・テストでは同じプロセス `testing/inProcessWorker.ts`。それはドライバを読むので、コアから import しない = コアの起動を遅くしない） */
 export interface WorkerChannel {
-  send(message: WorkerRequest | WorkerCancel): void;
+  send(message: WorkerMessage): void;
   /** 答えと、ワーカーからの知らせ（流したコマンドの結果） */
   onMessage(fn: (res: WorkerResponse | WorkerEvent) => void): void;
   /** 止まった（自分で止めたときは呼ばない） */
@@ -66,7 +66,13 @@ interface Pending {
   resolve: (value: unknown) => void;
   reject: (e: Error) => void;
   engine: DbEngine | null;
+  signal: AbortSignal | null;
+  /** 使う接続の名前（接続を使わない頼みは null） */
+  session: string | null;
 }
+
+/** 頼みの引数から、使う接続の名前（接続を使わない頼みは null） */
+const sessionIn = (params: unknown): string | null => (params as { session?: string }).session ?? null;
 
 /** プロセスグループごと止める（ワーカーが起動した ssh・シェル。もう終わっていれば何もしない） */
 export function killGroup(pid: number) {
@@ -95,6 +101,8 @@ export class DbWorkerClient {
   private readonly openSessions = new Set<string>();
   /** ワーカーからの知らせ（流したコマンドの結果・接続を開いた / 閉じた。コアが準備の記録に残し、接続の状態を数える） */
   onEvent: (event: WorkerEvent) => void = () => {};
+  /** ワーカーが止まって、トランザクションごと消えた接続の名前（SQLite の文を止めた・ワーカーが落ちた。閉じた接続は含まない） */
+  onTransactionsLost: (sessions: string[]) => void = () => {};
 
   constructor(
     private readonly spawn: () => WorkerChannel,
@@ -129,7 +137,12 @@ export class DbWorkerClient {
     const channel = this.spawn();
     channel.onMessage((m) => {
       if (!("event" in m)) return this.settle(m);
+      if (m.event === "ping") return channel.send({ pong: m.id });
       if (m.event === "session") {
+        // 止めたワーカーの遅れて届いた知らせ（止めたときに全部閉じたことにしてある。受けると、つなぎ直した同じ名前の接続まで閉じたことになる）
+        if (this.channel !== channel) return;
+        // 閉じた接続のトランザクションは残らない（切れてつなぎ直すときも、ワーカーが先に閉じる）
+        if (!m.open) this.inTransaction.delete(m.name);
         if (m.open) this.openSessions.add(m.name);
         else if (!this.openSessions.delete(m.name)) return;
         return this.onEvent(m);
@@ -155,6 +168,7 @@ export class DbWorkerClient {
     const p = this.pending.get(res.id);
     if (!p) return;
     this.pending.delete(res.id);
+    if (!res.ok && p.session && res.in_transaction !== undefined) this.setTransaction(p.session, res.in_transaction);
     if (res.ok) p.resolve(res.result);
     else p.reject(new DbWorkerError(res.error, res.code));
     this.scheduleIdle();
@@ -163,7 +177,6 @@ export class DbWorkerClient {
   private failAll(message: string) {
     const all = [...this.pending.values()];
     this.pending.clear();
-    this.inTransaction.clear();
     for (const p of all) p.reject(new Error(message));
   }
 
@@ -184,7 +197,7 @@ export class DbWorkerClient {
     const id = this.nextId++;
     this.clock.clearTimeout(this.idleTimer);
     const promise = new Promise<unknown>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject, engine: opts.engine ?? null });
+      this.pending.set(id, { resolve, reject, engine: opts.engine ?? null, signal: opts.signal ?? null, session: sessionIn(params) });
     });
     channel.send({ id, method, params });
     opts.signal?.addEventListener("abort", () => this.cancel(id), { once: true });
@@ -201,12 +214,20 @@ export class DbWorkerClient {
       for (const s of [...this.inTransaction]) if (prefixes.some((p) => s.startsWith(p))) this.inTransaction.delete(s);
       return;
     }
-    const session = (params as { session?: string }).session;
+    const session = sessionIn(params);
     if (!session) return;
-    if (method === "close") this.inTransaction.delete(session);
-    const state = (result as { in_transaction?: boolean } | null)?.in_transaction;
-    if (state === true) this.inTransaction.add(session);
-    else if (state === false) this.inTransaction.delete(session);
+    const state = method === "close" ? false : (result as { in_transaction?: boolean } | null)?.in_transaction;
+    if (state !== undefined) this.setTransaction(session, state);
+  }
+
+  private setTransaction(session: string, state: boolean) {
+    if (state) this.inTransaction.add(session);
+    else this.inTransaction.delete(session);
+  }
+
+  /** もう止めた signal の頼みが、まだ流れていれば、もう一度止める（ワーカーが DB に止めるよう頼むのに失敗すると、流れたまま残る） */
+  cancelAgain(signal: AbortSignal) {
+    for (const [id, p] of this.pending) if (p.signal === signal) this.cancel(id);
   }
 
   /** 流している頼みを止める（SQLite は文を流している間ワーカーが受け取れないので、ワーカーごと止めて起動し直す） */
@@ -253,8 +274,11 @@ export class DbWorkerClient {
     this.failAll(message);
   }
 
-  /** ワーカーが止まったので、開いていた接続をすべて閉じたことにする（知らせを出す） */
+  /** ワーカーが止まったので、開いていた接続をすべて閉じたことにする（消えたトランザクションと一緒に知らせる） */
   private dropSessions() {
+    const lost = [...this.inTransaction];
+    this.inTransaction.clear();
+    if (lost.length > 0) this.onTransactionsLost(lost);
     const names = [...this.openSessions];
     this.openSessions.clear();
     for (const name of names) this.onEvent({ event: "session", name, open: false });

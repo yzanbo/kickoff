@@ -1,8 +1,9 @@
 // ワークツリーの PR の知らせのルート（取り決め @shared/worktrees/contract.ts の worktreePrsContract。見張りは core/prWatch.ts）。
 // 一覧・ウィンドウに戻ったときの取り直し・確認を閉じた（同じ PR では確認を出し直さない）・スマホで選んだ片付け
 import { z } from "zod";
+import { CHAT_CLEANUP_ACTIONS } from "@shared/chat/chatCleanup";
 import { worktreePrsContract } from "@shared/worktrees/contract";
-import { PR_CHAT_ACTIONS, PR_WORKTREE_ACTIONS } from "@shared/worktrees/prNotice";
+import { PR_WORKTREE_ACTIONS } from "@shared/worktrees/prNotice";
 import type { Project } from "@shared/projects/types";
 import { NotFound } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
@@ -46,7 +47,7 @@ export function worktreePrRoutes({
     "POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup": {
       body: z.object({
         worktree_action: z.enum(PR_WORKTREE_ACTIONS),
-        chat_action: z.enum(PR_CHAT_ACTIONS),
+        chat_action: z.enum(CHAT_CLEANUP_ACTIONS),
         force: z.boolean(),
         down_volumes: z.boolean(),
         drop_db_connections: z.boolean(),

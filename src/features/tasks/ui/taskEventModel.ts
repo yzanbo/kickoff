@@ -1,5 +1,5 @@
 // 1 件の画面の「記録」の 1 行の文と、タスク候補の名前・見出しの変え方の文（誰が・いつは部品が添える。時刻の書き方は画面の土台の time に任せる）
-import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+import { formatTaskNumber, TASK_STATE_LABELS, taskTitle } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
 import { candidateItemName } from "@shared/tasks/names";
 import { taskGitHubLinkLabel } from "@shared/tasks/githubLinks";
@@ -53,6 +53,10 @@ const FINDING_EDIT_TEXTS: Record<Extract<TaskEventDetail, { kind: "finding_edit"
   ai_ok: (title) => `レビュー指摘「${title}」を「AI に任せてよい」にした`,
   answered: (title, answer) => (answer ? `レビュー指摘「${title}」に答えた（${answer}）` : `レビュー指摘「${title}」に答えた`),
 };
+
+/** 完了待ちの相手（「0126 名前」。見つからない相手は番号だけ） */
+const waitPart = (waits: readonly { number: number; name: string | null }[]): string =>
+  waits.map(({ number, name }) => `「${name === null ? formatTaskNumber(number) : taskTitle({ number, name })}」`).join("・");
 
 /** 何が変わったか */
 export function eventText(detail: TaskEventDetail): string {
@@ -121,6 +125,12 @@ export function eventText(detail: TaskEventDetail): string {
     }
     case "ref_removed":
       return `参考資料から${refPart(detail)}を外した`;
+    case "waits_added":
+      return `${waitPart(detail.waits)}の完了待ちを付けた`;
+    case "waits_removed":
+      return `${waitPart(detail.waits)}の完了待ちを外した`;
+    case "waits_dropped":
+      return `控えにあった完了待ちを入れなかった（${detail.waits.map((w) => `${formatTaskNumber(w.target)}: ${w.why}${w.reason === null ? "" : `。書いてあった理由: ${w.reason}`}`).join("、")}）`;
     case "candidate_added":
       return `タスク候補に「${candidateItemName(detail.path)}」を入れた`;
     case "candidate_moved":

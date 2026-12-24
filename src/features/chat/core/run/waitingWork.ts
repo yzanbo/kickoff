@@ -1,11 +1,11 @@
 // 殻の受け手のうち、待っている再開（放っておくと動き出すか、続けるかを聞いてくるもの）を数える・取り消す。作業場所を片付ける・頼んだ作業をやめるときに使う。
 // 数え方（machine/state.ts の waitsToResume）と取り消し方（出来事 drop_waiting）は同じものを指す。片方に足したら、もう片方にも足す
+import type { WorkplaceHold } from "@/features/chat/core/holdMark";
 import { queueStateOf } from "@/features/chat/core/live";
 import { resumeWaitOf } from "@/features/chat/core/run/machine/recovery";
 import { waitsToResume } from "@/features/chat/core/run/machine/state";
 import type { QueueState, ResumeWait } from "@shared/chat/chatLive";
 import type { RunShell } from "./shell";
-import type { WorkplaceHold } from "./workplaceHolds";
 
 /** 作業していないチャットに残っている待ち（送信待ちと、止まった作業の再開の待ち） */
 export interface IdleWait {

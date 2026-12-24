@@ -222,7 +222,7 @@ const AS_IS = [
   "github_ci_notices", "meeting_recording_note_ops", "meta", "note_image_cache", "note_image_hosts", "note_image_scopes", "project_ai_defaults", "project_group_layout", "project_groups", "project_icons",
   "project_trust", "project_trust_mcps", "projects", "restored_sessions", "secrets", "session_cleanup_health", "session_disposals", "session_sources", "settings", "snippet_scopes", "snippets", "task_branch_settings", "task_branches", "task_chats", "task_events",
   "task_fix_record_findings", "task_fix_records", "task_github_links", "task_numbers", "task_prompts", "task_proposals", "task_refs", "task_review_finding_entries",
-  "task_review_findings", "task_review_viewpoints", "task_reviews", "task_step_lists", "task_steps", "task_work_chains", "worktree_bases", "worktree_cleanup_leftovers",
+  "task_review_findings", "task_review_viewpoints", "task_reviews", "task_step_lists", "task_steps", "task_waits", "task_work_chains", "worktree_bases", "worktree_cleanup_leftovers",
   "worktree_pr_dismissals", "worktrees",
 ];
 

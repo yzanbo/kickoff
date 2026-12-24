@@ -1,14 +1,16 @@
 import "./ClosingFields.css";
 import { useId } from "react";
+import { CHAT_CLEANUP_ACTION_LABELS, CHAT_CLEANUP_ACTIONS } from "@shared/chat/chatCleanup";
 import { closingKey, type ClosingItem, type ClosingResult } from "@shared/tasks/closing";
+import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { cx } from "@/foundation/ui/lib/cx";
-import { archiveHelpOf, closingItemView, closingResultLines, waitingNoteOf, withChoice, withExtra, withRemote, type ClosingSelection } from "./closingModel";
+import { chatCleanupHelpOf, closingItemView, closingResultLines, waitingNoteOf, withChoice, withExtra, withRemote, type ClosingSelection } from "./closingModel";
 import { seeksRemoteOnly, showsItem, type RemoteChecks } from "./remoteChecksModel";
 import type { Closing } from "./useClosing";
 
-/** 片付けの選び（チャットのアーカイブと、ワークツリー・ブランチごとの残す/消す）。残っているものがなければ何も出さない */
+/** 片付けの選び（チャットの扱いと、ワークツリー・ブランチごとの残す/消す）。残っているものがなければ何も出さない */
 export function ClosingFields({ closing, disabled }: { closing: Closing; disabled: boolean }) {
   const { plan, checks, selection, setSelection, changed } = closing;
   if (plan === undefined) {
@@ -19,7 +21,14 @@ export function ClosingFields({ closing, disabled }: { closing: Closing; disable
     <div className="task-closing">
       {changed !== null && <Lines lines={[`${changed}。何も変えていないので、確かめてからもう一度押してください。`]} className="warn-text" role="alert" />}
       {plan.chats > 0 && (
-        <CheckField label="つないだチャットもアーカイブする" help={archiveHelpOf(plan)} checked={selection.archive} disabled={disabled} onChange={(archive) => setSelection((s) => ({ ...s, archive }))} />
+        <ChoiceField
+          label={`タスクのチャット ${plan.chats} 件（子チャットも数えます）`}
+          groupLabel="タスクのチャットをどうするか"
+          help={chatCleanupHelpOf(selection.chats, plan.pinned)}
+          value={selection.chats}
+          options={CHAT_CLEANUP_ACTIONS.map((value) => ({ value, label: CHAT_CLEANUP_ACTION_LABELS[value], disabled }))}
+          onChange={(chats) => setSelection((s) => ({ ...s, chats }))}
+        />
       )}
       {plan.items.filter((item) => showsItem(item, checks)).map((item) => (
         <ItemField key={closingKey(item)} item={item} selection={selection} checks={checks} recheck={closing.recheck} disabled={disabled} change={setSelection} />

@@ -44,10 +44,10 @@ export type BucketBy = "project" | "group" | "worktree" | "status" | "task" | "t
 export type BucketKind = "project" | "group" | "ungrouped" | "worktree" | "status" | "pinned" | "archived" | "all" | "other" | "waiting" | "task" | "untasked" | "taskPhase";
 
 /** まとまりのタスク（チャットに添えたタスク・タスクの一覧の行のどちらからも作れる項目） */
-export type BucketTask = Pick<ChatTask, "number" | "name" | "state" | "state_changed_at">;
+export type BucketTask = Pick<ChatTask, "number" | "name" | "state" | "state_changed_at" | "waits">;
 
 /** 見出しのタスク（state が null は、まだ分からない: 下書きのタスクだけのまとまりで、タスクの一覧が届いていない・読めない） */
-export type HeadTask = BucketTask | (Pick<BucketTask, "number" | "name"> & { state: null });
+export type HeadTask = BucketTask | (Pick<BucketTask, "number" | "name"> & { state: null; waits?: undefined });
 
 /** 下書き（送る前の新しいチャット）の作成先 */
 export interface DraftTarget {

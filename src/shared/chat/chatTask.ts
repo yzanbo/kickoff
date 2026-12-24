@@ -1,5 +1,6 @@
 // タスクの状態の一覧と番号の表示・チャットに添えるタスク（チャットにタスクを添えるので、チャットの取り決めに置く。
 // チャットの取り決めは上の機能の取り決めを読めないため。@shared/tasks もここから読む）
+import type { ChatTaskWait } from "./chatWaits";
 
 /**
  * タスクの状態（流れの順。大グループ TASK_PHASES の順に、仕様 5 つ・設計 2 つ・実装 3 つ・レビュー 6 つ・完了確認・完了・取消）。
@@ -191,4 +192,6 @@ export interface ChatTask {
   /** いまの状態になった時刻（完了・取消を新しい順に並べる） */
   state_changed_at: string;
   link: TaskLink;
+  /** 完了を待っている相手（完了した相手も入る。印に数えるのは chatWaits.ts の openWaitsOf。待ちを知らない本体からは届かない） */
+  waits?: readonly ChatTaskWait[];
 }

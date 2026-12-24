@@ -1,8 +1,8 @@
 /*
- * タブの名前に添える、チャットのタスクの番号（名前の前に薄く）と状態のバッジ（名前の後ろ）（PanelTab の prefix・marks）。
- * 名前の方を省いて、どちらも縮めない。ただし名前が細りすぎるタブでは、状態のバッジ（marks-short）、1 行のときのグループ名・作業場所（tags-short）、
- * 番号（prefix-short）の順に外して名前に回す（PanelTab の nameRoomNeeded）。名前を変えている間の番号は欄の前に残す。
- * 太字・未読の文字の色は名前だけに当てる（PanelTab.css の :not() で外す）
+ * タブの名前に添える、チャットのタスクの番号（名前の前に薄く。PanelTab の prefix）と、状態のバッジ・残す印（marks・keptMarks。1 行のタブは名前の後ろ、2 行のタブは下の行の先頭）。
+ * 名前の方を省いて、どれも縮めない。ただし名前が細りすぎるタブでは、nameRoomSteps の順に外して名前に回す: 状態のバッジ（marks-short）、
+ * グループ名・作業場所（tags-short）、残す印（kept-short）、番号（prefix-short）。2 行のタブで外すのは番号と、下の行が細いときのグループ名・作業場所だけ。
+ * 名前を変えている間の番号は欄の前に残す。太字・未読の文字の色は名前だけに当てる（PanelTab.css の :not() で外す）
  */
 @layer feature {
   .panel-tab-label .panel-tab-prefix {
@@ -17,13 +17,29 @@
     align-items: center;
   }
 
-  /*
-   * グループ名・作業場所は、130px より広いタブでも 2 つ並ぶと名前を消してしまうので、幅によらず隠す
-   * （2 行のタブのバッジは下の行にあって名前を押さないので、名前のボタンの直下だけを隠す）
-   */
-  .panel-tab.marks-short .panel-tab-label .panel-tab-marks,
-  .panel-tab.tags-short .panel-tab-label > .panel-tab-group-name,
+  /* グループ名・作業場所は、130px より広いタブでも 2 つ並ぶと名前を消してしまうので、幅によらず隠す */
+  .panel-tab.marks-short .panel-tab-label .panel-tab-marks:not(.kept),
+  .panel-tab.tags-short .panel-tab-label .panel-tab-group-name,
+  .panel-tab.kept-short .panel-tab-label .panel-tab-marks.kept,
   .panel-tab.prefix-short .panel-tab-label:not(.editing) .panel-tab-prefix {
     display: none;
+  }
+
+  /* 2 行のタブの下の行では、横に並ぶグループ・作業場所のバッジと同じ大きさにする（1 行のタブの大きさのままだと、隣のタブより名前が上にずれる） */
+  .panel-tab-label .panel-tab-tags > .panel-tab-marks > * {
+    font-size: var(--fs-10);
+    line-height: 16px;
+  }
+
+  /* 2 行のタブで、グループ名・作業場所を外してもまだ入らないときだけ、状態のバッジを「…」で省く（残す印は縮めない） */
+  .panel-tab.tags-short .panel-tab-tags > .panel-tab-marks:not(.kept) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .panel-tab.tags-short .panel-tab-tags > .panel-tab-marks:not(.kept) > * {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
   }
 }

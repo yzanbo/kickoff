@@ -22,11 +22,11 @@ import { candidateItemOf, countBy, eventsByPath, reviewGlanceOf, summarizeTask }
 export const publicProposal = ({ task_id: _taskId, ...p }: StoredProposal): TaskProposal => p;
 
 export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps) {
-  const { tasks, steps, records, reviews, githubLinks, candidates, rootOf, folderPathOf, require, sync } = core;
+  const { tasks, steps, records, reviews, githubLinks, waits, candidates, rootOf, folderPathOf, require, sync } = core;
 
   /**
    * 片付けの知らせ（出さなければ null）。戻す先のロックは移した AI のチャットとその子孫で見る。作業中と再開待ちには、アーカイブしたチャットも数える
-   * （しまっても、ワークツリーを使っていることは変わらないため）
+   * （アーカイブしても、ワークツリーを使っていることは変わらないため）
    */
   const closingOf = (project: Project, t: TaskRow): TaskClosing | null => {
     if (!showsClosing(t)) return null;
@@ -59,7 +59,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
     });
     return {
       row,
-      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, review, reviews.fixRecords.countsOf(row.id, row.state), deps.locks.lockOf(row), closingOf(project, row)),
+      summary: summarizeTask(row, found, steps.countOf(row.id), records.proposals.pending({ taskId: row.id }).length, review, reviews.fixRecords.countsOf(row.id, row.state), deps.locks.lockOf(row), closingOf(project, row), waits.list(row.id)),
     };
   };
 
@@ -71,10 +71,11 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
     const glance = (t: TaskRow) =>
       reviewGlanceOf(t, { completed: reviewCounts.get(t.id) ?? 0, startedSides: startedSides.get(t.id) ?? [], last: () => records.events.lastStateChange(t.id), viewpoints: viewpointCounts.get(t.id) });
     const proposals = records.proposals.pending({ projectId: project.id });
+    const waiting = waits.ofProject(project.id);
     const byTask = countBy(proposals, (p) => p.task_id);
     const byCandidate = countBy(proposals, (p) => p.candidate_path);
     const list = found.tasks
-      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS, deps.locks.lockOf(t), closingOf(project, t)))
+      .map((t) => summarizeTask(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0, glance(t), findingCounts.get(t.id) ?? EMPTY_FINDING_COUNTS, deps.locks.lockOf(t), closingOf(project, t), waiting.get(t.id) ?? []))
       .sort(compareTasks);
     const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
     const events = eventsByPath(candidates.events(project.id));

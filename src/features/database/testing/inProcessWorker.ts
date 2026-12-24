@@ -15,6 +15,8 @@ export function inProcessWorker(): WorkerChannel {
   sweep.unref();
   return {
     send: (message) => {
+      // 同じプロセスでは頼みがたまらないので、返事を待つ相手はいない
+      if ("pong" in message) return;
       if ("cancel" in message) void handler.cancel(message.cancel);
       else void handler.handle(message).then((res) => listener(res));
     },

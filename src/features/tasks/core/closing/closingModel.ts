@@ -1,7 +1,8 @@
 // 片付けの純粋な決まり: 知らせの印・知らせを出すか・［完了にしない］で戻す先・使い方ごとの違い・見せたときから変わったか。
 // 印を書くのは状態を移す 1 か所（stateMoves の moveInTx）、手順は run.ts
+import type { ChatRemoveAction } from "@shared/chat/chatCleanup";
 import { isAiTurnState, isClosedState, type TaskState } from "@shared/chat/chatTask";
-import { worktreeNameOf, type BranchPick, type ClosingBody, type ClosingResult, type RemoteBranchPick, type WorktreeItem, type WorktreePick } from "@shared/tasks/closing";
+import { worktreeNameOf, type BranchPick, type ClosingBody, type ClosingFailure, type ClosingResult, type RemoteBranchPick, type WorktreeItem, type WorktreePick } from "@shared/tasks/closing";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import { isStepWritingState } from "@shared/tasks/steps";
 import type { Actor } from "@shared/tasks/types";
@@ -87,7 +88,13 @@ export const CLOSING_RULES: Record<NonNullable<ClosingBody["to"]> | "stay", Clos
   stay: { holdsChats: true, waitsForWorking: true, movesFirst: false, reshowsWhenOccupied: false },
 };
 
-export const emptyResult = (): ClosingResult => ({ removed: [], remotes_started: [], dropped: 0, archived: 0, kept_chats: [], failures: [] });
+export const emptyResult = (): ClosingResult => ({ removed: [], remotes_started: [], dropped: 0, archived: 0, trashed: 0, kept_chats: [], failures: [] });
+
+/** チャットの扱いごとの、結果に数える項目と、できなかったときの種類 */
+export const CHAT_CLEANUP_RESULTS = {
+  archive: { count: "archived", failure: "archive" },
+  delete: { count: "trashed", failure: "trash_chat" },
+} as const satisfies Record<ChatRemoveAction, { count: keyof ClosingResult; failure: ClosingFailure["kind"] }>;
 
 /** 調べ直したワークツリー（remains = いまも、このタスクに残っているものとして選ばれるか） */
 export interface WorktreeNow extends Pick<WorktreeItem, "folder" | "missing_volume"> {

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { editKeyColumns, editStatements } from "@shared/database/dbEdit";
+import { connectionPlaceOf, runPlaceOf, tableConnectionOf } from "@shared/database/runPlace";
 import { errorMessage } from "@shared/foundation/errors";
 import { stampOf } from "@shared/foundation/leave";
-import { DB_EDITS_MAX, DB_ENVIRONMENT_LABELS, type DbConnection, type DbRowEdit, type DbTableDetail } from "@shared/database/types";
+import { DB_ENVIRONMENT_LABELS, type DbConnection, type DbRowEdit, type DbTableDetail } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -11,18 +12,22 @@ import { registerUnsaved } from "@/foundation/ui/document/unsaved";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
-import { buildEdits, editCounts, editsAfterSave, NO_EDITS, type TableEdits } from "./tableEdits";
+import { buildEdits, editCounts, editsAfterSave, NO_EDITS, saveRefusal, shownPlaceOf, type TableEdits } from "./tableEdits";
 import { clipSql, confirmByEnvName, useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
 
 /**
  * テーブルのタブのまだ保存していない変更。タブを開いている間だけ持つ（データと構造を切り替えても残す。閉じるときは捨てるか聞く）。
- * 保存は流す SQL を見せて確かめてから 1 つのトランザクションで（⌘S・⌘⇧S のすべて保存も）。読み取り専用の接続は「書き込む」の間だけ書き換えられる
+ * 保存は流す SQL を見せて確かめてから 1 つのトランザクションで（⌘S・⌘⇧S のすべて保存も）。読み取り専用の接続は「書き込む」の間だけ書き換えられる。
+ * rowsPlace は、出ている行を読んだ先の印（runPlaceOf。行がなければ undefined）
  */
-export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail: DbTableDetail | undefined, worktree: string | null, onSaved: () => void) {
+export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail: (DbTableDetail & { place: string }) | undefined, rowsPlace: string | undefined, worktree: string | null, onSaved: () => void) {
   const client = useDbClient();
   const [edits, setEdits] = useState<TableEdits>(NO_EDITS);
   // 保存は、書き直している欄を決めた直後のいちばん新しい変更で（描き直しを待たない）
   const latest = useRef(edits);
+  // 変更を書き始めたときの、流す先（つなぎ先を編集したあとに、前の DB の行に書いた変更を新しい DB に保存しない）
+  const place = runPlaceOf(tableConnectionOf(connection, tab.path), worktree);
+  const writtenAt = useRef(place);
   // 流している保存（重ねて頼まれたら、終わるのを待ってから、残った変更を保存する）
   const running = useRef<Promise<boolean> | null>(null);
   const [openId] = useState(() => crypto.randomUUID());
@@ -39,6 +44,7 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
 
   /** 変更を足す・直す（書き込むの 10 分を数え直す） */
   const change = (f: (e: TableEdits) => TableEdits) => {
+    if (editCounts(latest.current).total === 0) writtenAt.current = shownPlaceOf(place, [detail?.place, rowsPlace]);
     const next = f(latest.current);
     latest.current = next;
     setEdits(next);
@@ -70,12 +76,9 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
     const current = latest.current;
     const n = editCounts(current).total;
     if (n === 0) return true;
-    if (connection.read_only && !write.on) {
-      action.setError("読み取り専用の接続です。保存するには、上の「書き込む…」で読み取り専用を外してください");
-      return false;
-    }
-    if (n > DB_EDITS_MAX) {
-      action.setError(`1 回に保存できる変更は ${DB_EDITS_MAX.toLocaleString()} 件までです（いま ${n.toLocaleString()} 件）`);
+    const refusal = saveRefusal({ count: n, locked: connection.read_only && !write.on, writtenAt: writtenAt.current, place });
+    if (refusal) {
+      action.setError(refusal);
       return false;
     }
     const list = await confirmSave(current, n).catch((e: unknown) => {
@@ -84,7 +87,7 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
     });
     if (!list) return false;
     const done = action.run("save", async () => {
-      await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/edits", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, table: tab.name, edits: list, write: write.on } });
+      await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/edits", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, table: tab.name, edits: list, write: write.on, place: connectionPlaceOf(tableConnectionOf(connection, tab.path)) } });
       // 保存している間に書き足した分は、未保存のまま残す
       const { left, missed } = editsAfterSave(current, latest.current);
       latest.current = left;

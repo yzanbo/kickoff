@@ -3,7 +3,8 @@ import { splitStatements } from "@shared/database/sqlStatements";
 import { sessionName } from "@shared/database/session";
 import { DB_DIALECTS } from "@shared/database/dialect";
 import { DB_TABLE_PAGE_ROWS, type DbEngine, type DbObjectPath, type DbRowFilter } from "@shared/database/types";
-import type { DbFullRow, DbFullRowBody, DbRowsBody } from "@shared/database/api";
+import type { DbFullRow, DbFullRowBody, DbFullRowsBody, DbRowsBody } from "@shared/database/api";
+import type { DbValueDetail } from "@shared/database/workerProtocol";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { runWorker, type DbServiceParts } from "./parts";
 import type { DbScope } from "./scope";
@@ -26,6 +27,12 @@ export function createBrowse({ store, client, targets }: DbServiceParts) {
     const target = await targets.target(scope, { database });
     const session = sharedSession(scope, target.database);
     return runWorker(() => client.request(method, { session, target, path: objectPath, ...extra } as never, { engine: target.engine }));
+  };
+
+  /** テーブルの行（絞り込みの WHERE の文は 1 文の中の式だけ。2 つ目の文を足させない） */
+  const readRows = (scope: DbScope, { path, table, sort, filter = { filters: [], where: null } }: Omit<DbRowsBody, "offset">, range: { offset: number; limit: number; detail: DbValueDetail }) => {
+    assertWhere(filter, scope.connection.engine);
+    return browse("rows", scope, path, { name: table, sort, filter, ...range });
   };
 
   return {
@@ -51,17 +58,16 @@ export function createBrowse({ store, client, targets }: DbServiceParts) {
     /** ER 図の中身（names: 描くテーブル。null なら多すぎなければすべて） */
     er: (scope: DbScope, objectPath: DbObjectPath, names: string[] | null) => browse("er", scope, objectPath, { names }),
 
-    /** テーブルの行（絞り込みの WHERE の文は 1 文の中の式だけ。2 つ目の文を足させない） */
-    rows(scope: DbScope, body: DbRowsBody) {
-      const filter = body.filter ?? { filters: [], where: null };
-      assertWhere(filter, scope.connection.engine);
-      return browse("rows", scope, body.path, { name: body.table, sort: body.sort, offset: body.offset, limit: DB_TABLE_PAGE_ROWS, filter });
-    },
+    /** 画面の 1 ページ（長い文字は頭だけ） */
+    rows: (scope: DbScope, body: DbRowsBody) => readRows(scope, body, { offset: body.offset, limit: DB_TABLE_PAGE_ROWS, detail: "head" }),
+
+    /** 書き出す行（長い文字も全体。ページに分けて読むと、並べ替えていない表では行が重なる・抜けるので、1 回で読む） */
+    fullRows: (scope: DbScope, body: DbFullRowsBody) => readRows(scope, body, { offset: 0, limit: body.limit, detail: "text" }),
 
     /** テーブルの 1 行を全体のまま（長い文字の残りを取る。条件がちょうど 1 行に当たらなければ失敗） */
     async fullRow(scope: DbScope, body: DbFullRowBody): Promise<DbFullRow> {
       if (body.filters.length === 0) throw new Invalid("行を指す条件がありません");
-      const result = await browse("rows", scope, body.path, { name: body.table, sort: [], offset: 0, limit: 2, filter: { filters: body.filters, where: null }, full: true });
+      const result = await browse("rows", scope, body.path, { name: body.table, sort: [], offset: 0, limit: 2, filter: { filters: body.filters, where: null }, detail: "all" });
       if (result.rows.length === 0) throw new NotFound("行が見つかりません（ほかで変わったか、消えたのかもしれません）");
       if (result.rows.length > 1) throw new Invalid("行を 1 つに決められません");
       return { columns: result.columns, row: result.rows[0]! };

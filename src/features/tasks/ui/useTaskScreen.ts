@@ -18,6 +18,7 @@ import { addCandidateItem, candidateToTask } from "./taskActions";
 import { placeSettingsOf, showTask } from "./taskPlace";
 import { pressTab, screenOf } from "./taskScreenModel";
 import { useTaskChatFollow } from "./useTaskChatFollow";
+import { markWaitsEndedSeen } from "./waits/waitActions";
 
 /** 右クリックしたもの */
 export type ListMenuTarget =
@@ -87,9 +88,15 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
     proposals: (board.data?.candidates ?? []).reduce((n, i) => n + i.pending_proposals, 0),
   });
 
-  const openTask = (number: number) => {
+  /** 1 件を見せるだけ（AI が開いた。利用者が見たことにしない） */
+  const revealTask = (number: number) => {
     cancelFollow();
     showTask(place, projectId, number);
+  };
+  /** 利用者が 1 件を開く（一覧の行・⌘K・知らせの「開く」・番号のチップ）。「✓ 待ちが終わりました」を消すのはここだけ */
+  const openTask = (number: number) => {
+    revealTask(number);
+    markWaitsEndedSeen(projectId, number);
   };
   const openCandidate = (item: CandidateItem) => openInDocsWindow(projectId, candidateNotePath(item.path));
   return {
@@ -116,6 +123,14 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
       setOpen(0);
     },
     openTask,
+    revealTask,
+    /** 一覧を見せる（pressTab は、候補のタブから押すと前の 1 件に戻るので使えない） */
+    showList: () => {
+      cancelFollow();
+      setOpen(0);
+      setTab("tasks");
+      setQuery("");
+    },
     board,
     query,
     setQuery,

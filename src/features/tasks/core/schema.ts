@@ -437,3 +437,20 @@ CREATE TABLE task_branches (
 ) STRICT;
 CREATE INDEX idx_task_branches_name ON task_branches(name);
 `;
+
+/**
+ * v52: 完了待ち（待つ側のタスクにぶら下がる、相手の番号と理由）と、「✓ 待ちが終わりました」を出した時刻。
+ * 相手は番号で持ち、外部キーにしない（相手を消しても待ちを残し、控えから戻すとまた当たるように。番号は使い回さない）。理由の長さは CHECK にしない（変えるときに表を作り直すため）
+ */
+export const TASKS_SCHEMA_V52 = `
+CREATE TABLE task_waits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  target_number INTEGER NOT NULL CHECK (target_number > 0),
+  reason TEXT CHECK (reason <> ''),
+  created_at TEXT NOT NULL,
+  UNIQUE (task_id, target_number)
+) STRICT;
+CREATE INDEX idx_task_waits_target ON task_waits(target_number);
+ALTER TABLE tasks ADD COLUMN waits_ended_at TEXT;
+`;

@@ -26,7 +26,7 @@ import { DbClientDialogs, type DbDialog } from "./DbClientDialogs";
 import { DbHome } from "./DbHome";
 import { DbInsideList, DbList } from "./DbList";
 import { DbTabPages } from "./DbTabPage";
-import { canCloseDbTab } from "./dbTabClose";
+import { canCloseDbTab, takeGoneConnections } from "./dbTabClose";
 import { insideAfterShown, insideAfterTab } from "./insideModel";
 import { DB_MAIN_KEEP, dbClientLayout } from "./narrowModel";
 import { useDbClientLayout } from "./useDbClientLayout";
@@ -101,7 +101,7 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
 
   // 消した接続のタブは閉じる（一覧が届いてから。タブが変わっても見直さない）
   const closeGoneTabs = useEffectEvent(() => {
-    const gone = state.tabs.filter((t) => !byId.has(t.connection_id)).map((t) => t.connection_id);
+    const gone = takeGoneConnections(surfaceKey, state.tabs, (id) => byId.has(id));
     if (gone.length > 0) update((s) => gone.reduce(closeConnectionTabs, s));
   });
   useEffect(() => {

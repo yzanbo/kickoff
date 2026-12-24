@@ -44,6 +44,7 @@ const SSE_TYPES = {
   note_image_hosts: true,
   db_connections: true,
   db_connection_state: true,
+  db_transactions_lost: true,
   docker_changed: true,
   ci_failed: true,
   child_card: true,

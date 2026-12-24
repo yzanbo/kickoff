@@ -180,6 +180,12 @@
     font-size: var(--fs-12);
   }
 
+  /* 完了待ちの砂時計（文字と同じ行に置き、狭ければ文の終わりから省く） */
+  .task-row-waits > svg {
+    margin-right: 3px;
+    vertical-align: -1px;
+  }
+
   .task-row-mark {
     display: inline-flex;
     flex: none;

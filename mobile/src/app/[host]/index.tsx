@@ -9,6 +9,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ChatLabel } from "../../chat/ChatLabel";
 import { ProjectGroupHead } from "../../chat/ProjectGroupHead";
 import { PrNoticeMark } from "../../chat/PrNoticeMark";
+import { TaskWaitLine } from "../../chat/TaskWaitMark";
 import { usePrNoticeSheet } from "../../chat/usePrNoticeSheet";
 import { chatSections, newChatTarget, prNoticeOf } from "../../lib/hostState";
 import { useClosedGroups } from "../../state/closedGroups";
@@ -71,6 +72,7 @@ export default function ChatListScreen() {
               <View style={{ flex: 1 }} />
               {item.state !== "read" && <Text style={[ui.muted, { color: TONE_COLORS[STATE_LOOKS[item.state].tone] }]}>{STATE_LOOKS[item.state].label}</Text>}
             </View>
+            <TaskWaitLine task={item.chat.task} />
           </Pressable>
         )}
         ListEmptyComponent={connection.kind === "open" ? <Text style={[ui.muted, { padding: 16 }]}>プロジェクトがありません</Text> : undefined}
