@@ -10,6 +10,16 @@ export interface RunningTerminal {
   command: string | null;
 }
 
+/**
+ * チャットを別のプロジェクトへ移す（POST /api/chats/:chatId/move）。group_id は、一緒に入れる移す先のプロジェクトのグループ（省く・null ならグループなし）。
+ * archived: false なら、アーカイブ済みのものを一緒に戻す（省くと、アーカイブ済みのまま）
+ */
+export interface ProjectMoveBody {
+  project_id: number;
+  group_id?: number | null;
+  archived?: false;
+}
+
 /** チャットの作業場所を移す（POST /api/chats/:chatId/workplace）。worktree_path: 移す先のワークツリー（本体なら null） */
 export interface WorkplaceMoveBody {
   worktree_path: string | null;

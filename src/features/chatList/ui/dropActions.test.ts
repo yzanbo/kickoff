@@ -13,6 +13,7 @@ import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { defineSurface } from "@/features/panel/ui";
 import { useTestPanelStore } from "@/features/panel/ui/testing";
+import { loadKnownChats } from "@/features/chat/ui/testing";
 import { loadProjects } from "@/features/projects/ui/testing";
 import { archiveDroppedChats, dropChatsToGroup, moveChatsToGroup } from "./dropActions";
 import type { GroupDropPlan } from "./dropPlan";
@@ -27,6 +28,7 @@ const archived = makeChat(6, { archived_at: "2026-12-01T00:00:00Z" });
 const child = makeChat(2, { parent_chat_id: 1 });
 const archivedChild = makeChat(3, { parent_chat_id: 1, archived_at: "2026-12-01T00:00:00Z" });
 const foreign = makeChat(20, { project_id: 2 });
+const foreignArchived = makeChat(21, { project_id: 2, archived_at: "2026-12-01T00:00:00Z" });
 
 /** 確かめてから扱うもの（1 件ずつと、まとめて）: 落とすもの・確かめの題・グループ 4 へ落としたときにコアに頼む変更 */
 const ASKED: [string, GroupDropPlan<Chat>, string, string[]][] = [
@@ -49,7 +51,13 @@ const ASKED: [string, GroupDropPlan<Chat>, string, string[]][] = [
     "ほかのプロジェクトの 1 件",
     plan({ foreign: [foreign] }),
     "チャット「チャット20」を「プロジェクト1」へ移しますか？",
-    ['POST /api/chats/20/move {"project_id":1}', 'PATCH /api/chats/20 {"group_id":4}'],
+    ['POST /api/chats/20/move {"project_id":1,"group_id":4}'],
+  ],
+  [
+    "ほかのプロジェクトのアーカイブ済みの 1 件",
+    plan({ foreign: [foreignArchived], restore: [foreignArchived] }),
+    "チャット「チャット21」を「プロジェクト1」へ移しますか？",
+    ['POST /api/chats/21/move {"project_id":1,"group_id":4,"archived":false}'],
   ],
 ];
 
@@ -172,10 +180,19 @@ test("dropChatsToGroup: グループなしへ落としたら、戻す・外す�
   }
 });
 
-test("dropChatsToGroup: ほかのプロジェクトから移したあとに、グループへ入れるのだけ断られたら、グループのことだけを知らせる（プロジェクトは移っているので true）", async () => {
-  const { titles, target } = record({ refuse: /"group_id"/ });
-  assert.equal(await dropChatsToGroup(plan({ foreign: [foreign] }), target), true);
-  assert.deepEqual(titles().slice(1), ["1 件はグループ「G4」に入れられませんでした"]);
+test("dropChatsToGroup: ほかのプロジェクトのものは、移す・グループに入れる・戻すを 1 回で頼む。ついていくアーカイブ済みの子は、親を移せたら戻す", async () => {
+  const riding = makeChat(22, { project_id: 2, parent_chat_id: 21, archived_at: "2026-12-01T00:00:00Z" });
+  await loadKnownChats([foreign], [foreignArchived, riding]);
+  const dropped = plan({ foreign: [foreign, foreignArchived], restore: [foreignArchived, riding] });
+  const { log, message, target } = record();
+  assert.equal(await dropChatsToGroup(dropped, target), true);
+  assert.match(message(), /グループ「G4」に入れます。アーカイブ済みの 2 件はアーカイブから戻します。/);
+  const moves = ['POST /api/chats/20/move {"project_id":1,"group_id":4}', 'POST /api/chats/21/move {"project_id":1,"group_id":4,"archived":false}'];
+  assert.deepEqual(log.slice(1), [...moves, 'PATCH /api/chats/22 {"archived":false}']);
+  // 親を移せなければ、子も戻さない
+  const refused = record({ refuse: /chats\/21\/move/ });
+  assert.equal(await dropChatsToGroup(dropped, refused.target), true);
+  assert.deepEqual([refused.log.slice(1), refused.titles().slice(1)], [moves, ["1 件は移動できませんでした"]]);
 });
 
 test("archiveDroppedChats: アーカイブとグループの移動は 1 回で頼み、もうアーカイブ済みのものは、確かめのあとにグループだけを移す（やめたら何も変えない）", async () => {

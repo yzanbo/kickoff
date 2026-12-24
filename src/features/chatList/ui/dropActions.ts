@@ -57,7 +57,7 @@ export interface GroupDropTarget {
 }
 
 /**
- * グループ（とグループなし）へ落としたチャットを扱う（planGroupDrop の結果）。ほかのプロジェクトのものは確かめてからそのプロジェクトへ移して入れ、
+ * グループ（とグループなし）へ落としたチャットを扱う（planGroupDrop の結果）。ほかのプロジェクトのものは確かめてからそのプロジェクトへ移して入れ（アーカイブ済みなら戻すのも）、
  * 同じプロジェクトのものは、1 件ならそれぞれの扱い（グループを移す・確かめて戻す・確かめて親から外す（アーカイブ済みなら戻すのも））、2 件以上なら確かめを 1 回にまとめる（confirmChatsToGroup）。
  * 順番は、確かめる → before（false ならやめる）→ 変える: 先に外側を変えると、確かめでやめたときに外側だけが変わる。もう全部がそのグループにあっても before は呼ぶ。
  * 移したら true（まとめて移したうちの一部を断られ、知らせたときも）。確かめでやめた・1 件も移せずに知らせたら false。
@@ -68,7 +68,7 @@ export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, g
   if (plan.foreign.length > 0) {
     const project = currentProjectsIndex().projectsById.get(projectId);
     if (!project) throw new Error("プロジェクトが見つかりません");
-    return moveDroppedChatToProject(plan.foreign, project, { group: groupId === null ? undefined : { id: groupId, name: groupName }, before });
+    return moveDroppedChatToProject(plan.foreign, project, { group: groupId === null ? undefined : { id: groupId, name: groupName }, restore: plan.restore, before });
   }
   const total = groupPlanSize(plan);
   const restoring = new Set(plan.restore);

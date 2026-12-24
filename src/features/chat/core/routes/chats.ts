@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
-import { applyChatUpdate, HTTP_REFUSALS, planChatUpdate, refusedAs } from "@/features/chat/core/update";
+import { updateChat } from "@/features/chat/core/update";
 import { autoCompactTokensSchema } from "@/features/ai/core/index";
 import { setAutoCompactTokens } from "@/features/chat/core/autoCompact";
 import { updateChatRestrictions } from "@/features/chat/core/restrictions";
@@ -163,11 +163,9 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
     // 確かめ（ほかのプロジェクトのグループ・作業中のアーカイブ）を先にすべて済ませてから変える（途中まで変えて断らない）
     "PATCH /api/chats/:chatId": {
       body: chatPatchSchema,
-      run: ({ chatId: chat, body: { title, group_id, pinned, archived } }) => {
-        // 決まりは AI の update_chat・archive_chat と同じ update.ts（子チャットはグループに入らない・子孫ごとしまう・作業中はしまえない）
-        const plan = refusedAs(() => planChatUpdate({ store, requireIdle: (id, action) => runner.requireIdle(id, action) }, chat, { title, pinned, groupId: group_id, archived }), HTTP_REFUSALS);
-        return applyChatUpdate(store.chats, plan).chat;
-      },
+      // 決まりは AI の update_chat・archive_chat と同じ update.ts（子チャットはグループに入らない・子孫ごとしまう・作業中はしまえない）
+      run: ({ chatId: chat, body: { title, group_id, pinned, archived } }) =>
+        updateChat({ store, requireIdle: (id, action) => runner.requireIdle(id, action) }, chat, { title, pinned, groupId: group_id, archived }),
     },
     // チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用）
     "PUT /api/chats/:chatId/restrictions": {

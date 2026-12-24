@@ -43,8 +43,12 @@ export const chatsApi = {
   markUnseen: (chatId: number) => request<Chat>("POST", `/api/chats/${chatId}/unseen`),
   /** 手動の並び（サイドバーの並び順「手動順」）を ids の順にする（並べたチャットが並びの順に返る） */
   reorderChats: (projectId: number, ids: number[]) => request<Chat[]>("PUT", `/api/projects/${projectId}/chats/order`, { ids }),
-  /** チャットを別のプロジェクトへ移す（グループ・作業場所は外れ、移した先の本体で作業する。会話は続く） */
-  moveChat: (chatId: number, projectId: number) => request<Chat>("POST", `/api/chats/${chatId}/move`, { project_id: projectId }),
+  /**
+   * チャットを別のプロジェクトへ移す（グループ・作業場所は外れ、移した先の本体で作業する。会話は続く）。groupId を渡すと、一緒に移す先のグループへ入れ、
+   * restore なら、アーカイブ済みのものを一緒に戻す（コアは移す前に全部を確かめるので、断られたらどれも変わらない）
+   */
+  moveChat: (chatId: number, projectId: number, { groupId, restore }: { groupId?: number; restore?: boolean } = {}) =>
+    request<Chat>("POST", `/api/chats/${chatId}/move`, { project_id: projectId, group_id: groupId, ...(restore ? { archived: false } : {}) }),
   /** チャットを Kickoff のゴミ箱へ入れる（子チャットも。3 日は戻せる）。入れたゴミ箱の ID を返す */
   deleteChat: (chatId: number) => request<TrashedResult>("DELETE", `/api/chats/${chatId}`),
   /** チャットに issue・PR を結び付ける（並び順は変えない） */

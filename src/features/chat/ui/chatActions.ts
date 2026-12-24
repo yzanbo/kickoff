@@ -2,6 +2,7 @@ import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { archiveExpiryNote, deleteKeepNote } from "@shared/chat/expiry";
 import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
+import { ancestors } from "@shared/foundation/tree";
 import { failureRemains } from "@shared/chat/state";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
 import { chatsApi } from "@/features/chat/ui/api/chats";
@@ -179,22 +180,34 @@ export async function markChatsSeen(chats: Chat[]): Promise<boolean> {
   return unseen.length === 0 || sent.length > 0;
 }
 
+/** ほかのプロジェクトへ移すのと一緒にすること（そのプロジェクトのグループへ落としたとき） */
+interface MoveExtras {
+  /** 移す先で入れるグループ（省けばグループなし） */
+  group?: { id: number; name: string };
+  /** アーカイブから戻すもの（移すものと、それについていくアーカイブ済みの子チャット） */
+  restore?: readonly Chat[];
+  before?: BeforeChange;
+}
+
 /**
  * 確かめてから、チャットを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」・サイドバーのプロジェクトへのドラッグで共通。やめた・1 件も移せなかったら false）。
- * 作業フォルダが変わり（共通へなら共通の作業フォルダ）、グループ・作業場所（ワークツリー）は外れる（子チャットも一緒に移る）。作業のファイルは元の場所に残る。group を渡すと、移したあとそのグループへ入れる
- * （ほかのプロジェクトのグループへ落としたとき）。いま開いているチャットを移せたら、移した先のプロジェクトで開き直す（元のボードからは消えるため）。
+ * 作業フォルダが変わり（共通へなら共通の作業フォルダ）、グループ・作業場所（ワークツリー）は外れる（子チャットも一緒に移る）。作業のファイルは元の場所に残る。
+ * ほかのプロジェクトのグループへ落としたときは、そのグループに入れる・アーカイブから戻すのも、移すのと 1 回で頼む（別に頼むと、断られたときに移っただけのチャットが残る）。
+ * いま開いているチャットを移せたら、移した先のプロジェクトで開き直す（元のボードからは消えるため）。
  * 配列で渡すとまとめて移し（ドラッグで選んだものを運んだとき。確かめは 1 回）、断られたものは最後にまとめて知らせる
  */
 export async function confirmMoveChatToProject(
   target: Chat | readonly Chat[],
   project: { id: number; name: string; kind: ProjectKind | null },
-  { group, before }: { group?: { id: number; name: string }; before?: BeforeChange } = {},
+  { group, restore = [], before }: MoveExtras = {},
 ): Promise<boolean> {
   const chats = listOf(target);
   const one = chats.length === 1 ? chats[0] : null;
   const common = isCommonProject(project);
   const lost = [chats.some((c) => c.group_id !== null) && "グループ", chats.some((c) => c.worktree_path) && "作業場所（ワークツリー）"].filter(Boolean).join("・");
   const children = chats.reduce((n, c) => n + knownDescendantCount(c.id), 0);
+  const restoreNote =
+    restore.length === 0 ? "" : restore.length === 1 && restore[0].id === one?.id ? `アーカイブから戻します。${await childNote(one, "restore")}` : `アーカイブ済みの ${restore.length} 件はアーカイブから戻します。`;
   const ok = await confirm({
     title: one ? `チャット「${chatTitle(one.title)}」を「${project.name}」へ移しますか？` : `${chats.length} 件のチャットを「${project.name}」へ移しますか？`,
     message: [
@@ -203,6 +216,7 @@ export async function confirmMoveChatToProject(
       lost && !group ? `いまの${lost}は外れます。` : "",
       lost && group ? `いまの${lost}は外れ、グループ「${group.name}」に入れます。` : "",
       !lost && group ? `グループ「${group.name}」に入れます。` : "",
+      restoreNote,
       children > 0 ? `子チャット ${children} 件（孫も）も一緒に移します。` : "",
     ].join(""),
     confirmLabel: "移動する",
@@ -211,15 +225,13 @@ export async function confirmMoveChatToProject(
   // 開いているかは移す前に見る（移した知らせが応答より先に届くと、元のパネルがタブを閉じて隣のチャットに移り、開いていたことが分からなくなる）
   const route = parse(window.location.hash);
   const shown = route.name === "chat" ? chats.find((c) => c.id === route.chatId) : undefined;
-  // グループへは 1 件を移すたびにすぐ入れる（全部を移してからにすると、会話を写す間、先に移ったものが移した先のグループなしに並ぶ）
-  const ungrouped: Chat[] = [];
-  const moved = await eachChat(one ?? chats, "移動できませんでした", async (chat) => {
-    await chatsApi.moveChat(chat.id, project.id);
-    if (group) await chatsApi.setChatGroup(chat.id, group.id).catch(() => ungrouped.push(chat));
-  });
+  const restoring = new Set(restore.map((c) => c.id));
+  const moved = await eachChat(one ?? chats, "移動できませんでした", (chat) => chatsApi.moveChat(chat.id, project.id, { groupId: group?.id, restore: restoring.has(chat.id) }));
   if (shown && moved.includes(shown)) open({ kind: "chat", projectId: project.id, chatId: shown.id });
-  // グループに入れるのだけ断られたものは、もう 1 度だけ送り、だめなら知らせる（プロジェクトは移っているので、移せなかったとは言わない）
-  if (group) await eachChat(ungrouped, `グループ「${group.name}」に入れられませんでした`, (chat) => chatsApi.setChatGroup(chat.id, group.id));
+  // 移したものについていくアーカイブ済みの子チャット（子チャットだけを先にしまっていたら、親を戻しても戻らない）は、親を移せたら戻す
+  const gone = new Set(moved.map((c) => c.id));
+  const along = restore.filter((c) => ancestors(c.id, (id) => knownParentOf(id) ?? undefined).some((id) => gone.has(id)));
+  await eachChat(along, "アーカイブから戻せませんでした", (c) => chatsApi.archiveChat(c.id, false));
   return moved.length > 0;
 }
 

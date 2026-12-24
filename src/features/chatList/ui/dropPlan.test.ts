@@ -140,6 +140,16 @@ test("planGroupDrop: ほかのプロジェクトのチャットは planProjectMo
   assert.deepEqual(planGroupDrop([], { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "ok", plan: { move: [], restore: [], detach: [], foreign: [] }, note: null });
 });
 
+test("planGroupDrop: ほかのプロジェクトのアーカイブ済みも、同じプロジェクトのものと同じく、移して戻す（ついていく子も。移さないものについていくもの・受けない落とし先では戻さない）", () => {
+  const drop = (dragged: readonly Chat[], handles = all) => {
+    const { foreign, restore } = okPlan(planGroupDrop(dragged, { projectId: 2, groupId: 9, handles }, lookup));
+    return { foreign: ids(foreign), restore: ids(restore) };
+  };
+  assert.deepEqual(drop(pick(6, 12, 10, 1, 11, 5)), { foreign: [6, 1], restore: [6, 12, 11] });
+  assert.deepEqual(drop(pick(6, 11)), { foreign: [6], restore: [6] });
+  assert.deepEqual(drop(pick(6, 12), { ...all, archived: false }), { foreign: [6], restore: [] });
+});
+
 test("planProjectMove・planGroupDrop: 移せない先（アーカイブしたプロジェクト）へは、作業中かを見るより前にその理由で落とせない。そのプロジェクトのチャットは今のまま受けない", () => {
   const refused = { kind: "blocked", reason: "アーカイブしたプロジェクト「古い」へは、チャットを移せません" };
   assert.deepEqual(planProjectMove(pick(1, 8), 3, lookup), refused);

@@ -21,7 +21,7 @@ import type { AgentProvider } from "@/features/ai/core/index";
 import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
 
 export interface WorkplaceMoveDeps {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | SessionCopyStores>;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | SessionCopyStores>;
   providers: Record<ProviderId, AgentProvider>;
   /** 写したあとの古い会話記録をゴミ箱へ入れる関数（ほかのチャット・ほかの Kickoff が使っていれば入れない） */
   sessionTrash?: SessionTrash;
@@ -45,6 +45,8 @@ export interface WorkplaceMoveInput {
   worktreePath: string | null;
   /** 別のプロジェクトへ移すときの、移す先のプロジェクト（省けばいまのプロジェクト） */
   projectId?: number;
+  /** 別のプロジェクトへ移すのと一緒に入れる、移す先のプロジェクトのグループ（省く・null ならグループなし。そのプロジェクトのものかは、呼ぶ側が移す前に確かめる） */
+  groupId?: number | null;
   reason: WorkplaceMoveReason;
   /** 移す前の作業フォルダ（プロジェクトのフォルダを変えたあとなど、いまの店の値から決まる場所が違うとき） */
   fromDir?: string;
@@ -123,6 +125,8 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
   // 移したあとの起点: 区切りの直前の、最後まで終わった作業の終わり（写したなら新しいセッションの同じ発言 ID）
   const point = resumePointBefore(store.events.list(chatId));
   const crossed = target.id !== chat.project_id;
+  // 入れるグループが、会話を写す間に消えていたら、グループなし（入れたあとに消えたのと同じ）
+  const groupId = input.groupId != null && store.groups.get(input.groupId) ? input.groupId : null;
   // 片付けたときは片付けたワークツリーのブランチを印に残す（チップは本体のまま、説明に添える。次に送るまで）。ほかの移し方では印を外す
   const finished = !crossed && input.reason === "worktree_finished" ? (input.finishedBranch ?? from.branch) : null;
   // チャットの行と区切りは 1 つのトランザクションで書く（途中で失敗すると、消したワークツリーをチャットが指したままになる）
@@ -130,8 +134,9 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
     store.chats.write(chatId, {
       // 会話は続いても、別のプロジェクトの設定で自動圧縮の枠が変わりうる（次の作業で読み直す）
       ...(handoff ? { session_id: null, context_tokens: null, ...NO_CONTEXT_LIMITS } : crossed ? NO_COMPACT_MEASURE : {}),
-      // 別のプロジェクトへ: グループ・手動の並び・ブランチは元のプロジェクトのものなので外す（移した先では、まだ並べていないチャットと同じ所に出る）
-      ...(crossed ? { project_id: target.id, group_id: null, position: null } : {}),
+      // 別のプロジェクトへ: グループ・手動の並び・ブランチは元のプロジェクトのものなので外す（移した先では、まだ並べていないチャットと同じ所に出る）。
+      // 移す先のグループは、プロジェクトと一緒に書く（別に書くと、断られたときにグループなしで残る）
+      ...(crossed ? { project_id: target.id, group_id: groupId, position: null } : {}),
       worktree_path: input.worktreePath,
       branch: crossed ? (input.worktreePath === null ? null : toBranch) : isManual(input.reason) ? toBranch : undefined, // 片付け・フォルダの付け替えは、最後に作業したブランチを残す
       finished_worktree_branch: finished,
