@@ -70,7 +70,7 @@ export { StatusSlot } from "./state/StatusSlot";
 export { summaryState } from "./state/chatState";
 export { useChatStates } from "./state/chatStates";
 export { waitingChats } from "./state/chatState";
-export { noteChatsOf, pinnedCountOf, usePinnedCount } from "./store/chatFamilies";
+export { noteChatsOf, pinnedCountOf, untilChatsLoaded, usePinnedCount } from "./store/chatFamilies";
 export { currentChats, NO_CHATS, useChats, useChatsWithChildren, useChatsWithChildrenByProject, useChildChats, useNoteChatOf } from "./store/knownChats";
 export { noteQueueOf, useNoteQueue, type NoteQueue } from "./store/noteQueue";
 export { useKnownChat, useKnownChats } from "./store/knownChatHooks";
