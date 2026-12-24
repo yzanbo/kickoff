@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorkflowAgent, WorkflowRunData } from "@shared/ai/workflowRun";
 import { eventSequence } from "./testing";
-import { countsOf, resumable, resumedAlready, stoppedWorkflowsNotice, workflowProgressOf, workflowsToResume } from "./workflows";
+import { EMPTY_CHAT_LIVE, type ChatLive } from "./chatLive";
+import { agentStateIn, countsOf, resumable, resumeAskedOf, resumedAlready, resumeStateOf, stoppedWorkflowsNotice, workflowProgressOf, workflowsToResume } from "./workflows";
 
 const agent = (state: WorkflowAgent["state"]): WorkflowAgent => ({ agent_id: null, label: "a", model: null, phase: null, state });
 const runOf = (taskId: string, patch: Partial<WorkflowRunData> = {}): WorkflowRunData => ({
@@ -72,4 +73,27 @@ test("まとめて再開するもの: 前の作業も通信の切断・使用枠
 
 test("お知らせ: 名前と進みを並べ、サブエージェントの数が分からなければ名前だけにする", () => {
   assert.equal(stoppedWorkflowsNotice([runOf("調査"), runOf("点検", { agents: [] })]), "ワークフロー 2 件（調査・1 / 2 終了、点検）は、作業の終わりとともに止まりました。");
+});
+
+test("［再開］の出し方: 自動で続ける間は隠し、人の答えや使用枠を待つ間は押せる。頼んだあとは「頼みました」", () => {
+  const run = runOf("w1");
+  const stateOf = (wait: ChatLive["resume_wait"], asked: string[] = []) => resumeStateOf(run, { runs: [run], chat: CHAT, asked: new Set(asked), wait });
+  assert.deepEqual([stateOf(null), stateOf({ kind: "asking" }), stateOf({ kind: "usage_limit", resets_at: null })], ["ready", "ready", "ready"]);
+  assert.deepEqual([stateOf({ kind: "reconnect" }), stateOf({ kind: "workplace" }), stateOf({ kind: "resuming" })], ["hidden", "hidden", "hidden"]);
+  assert.equal(stateOf(null, ["w1"]), "asked");
+  assert.equal(resumeStateOf(run, { runs: [run, runOf("w2", { run_id: "wf_w1" })], chat: CHAT, asked: new Set(["w1"]), wait: null }), "hidden", "もう再開した");
+});
+
+test("再開を頼んだもの: 頼んだ発言の作業が終わるまでと、これから送る指示の分。作業が終われば、また頼める", () => {
+  const add = eventSequence();
+  const events = [add("result", { status: "cancelled" }), add("user", { text: "再開", resume_workflows: ["w1"] })];
+  assert.deepEqual([...resumeAskedOf(events, EMPTY_CHAT_LIVE)], ["w1"]);
+  assert.deepEqual([...resumeAskedOf([...events, add("result", { status: "completed" })], EMPTY_CHAT_LIVE)], []);
+  const message = { id: "q1", text: "再開", options: {}, attachments: [], created_at: "2026-11-17T00:00:00.000Z", resume_workflows: ["w2"] };
+  assert.deepEqual([...resumeAskedOf([], { ...EMPTY_CHAT_LIVE, now: [message] })], ["w2"]);
+  assert.deepEqual([...resumeAskedOf([], { ...EMPTY_CHAT_LIVE, queue: { ...EMPTY_CHAT_LIVE.queue, messages: [message] } })], ["w2"]);
+});
+
+test("サブエージェント 1 つの結果: 終わったワークフローで動いているまま残ったものだけを、停止と読む", () => {
+  assert.deepEqual([agentStateIn({ status: "running" }, agent("running")), agentStateIn({ status: "cut" }, agent("running")), agentStateIn({ status: "cut" }, agent("done"))], ["running", "stopped", "done"]);
 });

@@ -90,6 +90,10 @@ export const USAGE_RESUME_PROMPT = "（使用枠が戻ったので再開しま�
 /** 続きから再試行するときに送る指示 */
 export const RETRY_PROMPT = "（再試行）さきほどの作業は途中で失敗しました。止まったところから、作業を続けてください。";
 
+/** ワークフローの［再開］で送る指示（再開に要る値は、送る直前にコアが workflowResumeNote で添える） */
+export const workflowResumeRequest = (names: readonly string[]): string =>
+  `【ワークフローの再開】${names.map((name) => `「${name}」`).join("・")}\n途中で止まったワークフローを、続きから再開してください。終わったら、結果の要点を伝えてください。`;
+
 // ---- 計画モードの計画で進める（計画の承認のカードがない AI。画面の PlanReadyActions） ----
 
 /** 「この計画で進める」で、計画モードを戻してから送る指示 */

@@ -1,4 +1,4 @@
-import type { ToolCallText } from "@shared/chat/toolText";
+import type { ToolCallText } from "@shared/chat/toolSummary";
 import type { ToolCall } from "@/features/chat/ui";
 
 /** まとまりの呼び出しを、要約（toolText().summarizeTools）に渡す形にする */

@@ -11,6 +11,7 @@ import { patchDenyDraft } from "@/features/conversation/ui/storedApprovalDrafts"
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useOptionalSubagentNav } from "@/features/chat/ui";
 import { toolRowViewOf } from "@/features/conversation/ui/tools/toolRowViews";
+import { workflowRuns } from "@/features/conversation/ui/workflows/selectors";
 import { useSubagentsView, agentHueStyle } from "@/features/subagents/ui";
 
 /** ツール実行の承認依頼、AI からの質問（AskUserQuestion）、または通信の切断で何度再開しても続かなかったときの再開の確認 */
@@ -26,7 +27,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
 
 /**
  * サブエージェントからの依頼なら、カードの上に「サブエージェント「調査」からの依頼」と添え、「開く」でそのサブエージェントを開く
- * （設定の開き方。どのサブエージェントが待っているかはサブエージェントのセレクターの askers。メインエージェントの依頼・チャットの画面の外では出さない）
+ * （設定の開き方。ワークフローの中のサブエージェントなら、ワークフローの名前も添える。どのサブエージェントが待っているかはサブエージェントのセレクターの askers。メインエージェントの依頼・チャットの画面の外では出さない）
  */
 function ApprovalFrom({ approval }: { approval: Approval }) {
   const view = useSubagentsView();
@@ -34,7 +35,7 @@ function ApprovalFrom({ approval }: { approval: Approval }) {
   if (!view) return null;
   const key = view.askers.get(approval.id);
   const entry = key === undefined ? undefined : view.tree.byKey.get(key);
-  if (!entry) return null;
+  if (!entry) return approval.agent_id ? <WorkflowApprovalFrom chatId={approval.chat_id} agentId={approval.agent_id} /> : null;
   return (
     <div className="approval-from small" style={agentHueStyle(view.hues.get(entry.key))}>
       <span className="agent-dot" aria-hidden />
@@ -44,6 +45,18 @@ function ApprovalFrom({ approval }: { approval: Approval }) {
           開く
         </button>
       )}
+    </div>
+  );
+}
+
+/** ワークフローの中のサブエージェントからの依頼（サブエージェントの一覧にはないので、ワークフローの記録から名前を探す） */
+function WorkflowApprovalFrom({ chatId, agentId }: { chatId: number; agentId: string }) {
+  const runs = workflowRuns.useFor(chatId);
+  const run = runs.findLast((r) => r.agents.some((a) => a.agent_id === agentId));
+  if (!run) return null;
+  return (
+    <div className="approval-from small">
+      ワークフロー「{run.name}」のサブエージェント「{run.agents.find((a) => a.agent_id === agentId)?.label}」からの依頼
     </div>
   );
 }

@@ -26,7 +26,7 @@ export function useRetryChoices(chatId: number, busy: boolean, options: ChatOpti
 }
 
 /**
- * 失敗した作業を、続きから再試行する（RETRY_PROMPT を送る）。深さ・モデルを変えるときは、チャット欄の選択も同じに変える
+ * 失敗した作業を、続きから再試行する（RETRY_PROMPT を送る。途中で止まったワークフローも、続きから再開するよう頼む）。深さ・モデルを変えるときは、チャット欄の選択も同じに変える
  * （そのあとの送信も、変えた選択のまま）。新しいモデルに合わない選択は、チャット欄と同じ fitChatOptions で外す（選べない深さは指定しない = モデルの既定）
  */
 export function retryTurn(chatId: number, options: ChatOptionsState, change: RetryChange = {}): void {
@@ -39,5 +39,5 @@ export function retryTurn(chatId: number, options: ChatOptionsState, change: Ret
     next.effort = change.effort;
     options.setEffort(change.effort);
   }
-  void turnsApi.sendMessage(chatId, { text: RETRY_PROMPT, options: next, attachments: [] }).catch(reportFailure("再試行できませんでした"));
+  void turnsApi.sendMessage(chatId, { text: RETRY_PROMPT, options: next, attachments: [], resume_workflows: "stopped" }).catch(reportFailure("再試行できませんでした"));
 }

@@ -15,6 +15,7 @@
 | SUB-008 | 動きのないサブエージェントを止める | subagents | M |
 | SUB-029 | ワークフローの様子を 1 行の記録に残し、途中で止まったことも分かる | chat | T:workflows,workflowRecorder,runner.workflows |
 | SUB-030 | 途中で止まったワークフローを、お知らせに残し、続きからの再開を頼む（［再開］・再試行・通信が戻った・使用枠・起動時の確かめ） | chat | T:workflows,routes.workflowResume |
+| SUB-031 | ワークフローの進み（終わった数・段階・中のサブエージェント）を裏の作業の一覧に、終わりを流れに 1 行（内訳つき）出し、やり残しは［再開］で続きから頼む。1 件だけ止める前に確かめる | conversation | T:workflowTexts,workflows,backgroundText,timelineItems,M |
 | SUB-009 | 届かなかった報告を次の指示に添える | subagents | T:reports |
 | SUB-010 | 裏で動いたものの終わりを 1 行で出す | subagents | M |
 | SUB-011 | 選んだ文・発言を新しい子チャットで聞く | conversation | M |

@@ -15,6 +15,7 @@ export type ToolKind =
   | "toolSearch"
   | "skill"
   | "subagent"
+  | "workflow"
   | "message"
   | "watch"
   | "stop"
@@ -68,6 +69,8 @@ export const CLAUDE_CODE_TOOLS: { readonly [name: string]: ClaudeToolSpec } = {
   Monitor: { label: "監視", kind: "watch" },
   AskUserQuestion: { label: "質問", kind: "question" },
   Agent: { label: "サブエージェント", kind: "subagent", indexed: true },
+  // 中のサブエージェントは記録 workflow が持つ（subagent にすると、サブエージェントの一覧に数えられる）
+  Workflow: { label: "ワークフロー", kind: "workflow" },
   SendMessage: { label: "メッセージ", kind: "message", indexed: true },
   SubagentHandback: { label: "報告", kind: "other", indexed: true },
   ToolSearch: { label: "ツール検索", kind: "toolSearch" },

@@ -8,13 +8,17 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useActionButton, useOptionalActivityNav, useOptionalSubagentNav, turnsApi } from "@/features/chat/ui";
 import { useTaskOutput } from "./commandOutputs";
 import { backgroundCallTarget } from "./backgroundTarget";
+import { stopTaskText } from "./backgroundText";
 import { ActivityNote } from "@/features/subagents/ui";
+import { workflowRuns } from "@/features/conversation/ui/workflows/selectors";
+import { WorkflowTaskRow } from "@/features/conversation/ui/workflows/WorkflowTaskRow";
 
 const ICONS: Record<BackgroundTask["kind"], typeof Bot> = { agent: Bot, command: SquareTerminal, workflow: Workflow, other: SquareTerminal };
 
 /**
  * 裏で動いている作業の一覧（作業中の行の下）。1 件ずつ止められる（チャット全体は止めない。
- * 開発サーバーだけ止めて、サブエージェントは動かしたままにするなど）。サブエージェントは、止めると報告が届かないので確かめる。
+ * 開発サーバーだけ止めて、サブエージェントは動かしたままにするなど）。サブエージェントとワークフローは、止めると報告が届かないので確かめる。
+ * ワークフローは、記録があれば進みを出し、開くと中のサブエージェントを並べる（WorkflowTaskRow。記録がなければ名前だけ）。
  * サブエージェントは名前を押すと中身をタブで開き、しばらく動きがなければ最後の動き（長く動きがなければ注意の色）を添える。
  * コマンドは、出力の最後の 1 行を添え（乗せると最後の数行）、名前を押すと流れの中のそのコマンドの行（実行中の回る印と、下に流れる出力）へ移る
  * （サブエージェントの中で動かしたものは、そのサブエージェントを設定の開き方で開いてその行へ）。events: 移る先を探す会話の記録（押したときだけ探す）
@@ -35,21 +39,14 @@ export function BackgroundTasks({
   const activity = useOptionalActivityNav();
   // 止めるのは作業ごとに、返るまで押せない
   const action = useActionButton();
+  const runs = workflowRuns.useFor(chatId);
   if (!background || background.tasks.length === 0) return null;
   const stop = (task: BackgroundTask) =>
     action.press(
       task.task_id,
       async () => {
-        if (
-          task.kind === "agent" &&
-          !(await confirm({
-            title: `サブエージェント「${task.description}」を止めます`,
-            message: "止めると、このサブエージェントの報告は届きません。ほかの作業とチャットは止まりません。",
-            confirmLabel: "止める",
-            danger: true,
-          }))
-        )
-          return;
+        const text = stopTaskText(task);
+        if (text && !(await confirm({ ...text, confirmLabel: "止める", danger: true }))) return;
         await turnsApi.stopBackgroundTask(chatId, task.task_id);
       },
       "裏の作業を止められませんでした",
@@ -57,6 +54,9 @@ export function BackgroundTasks({
   return (
     <ul className="background-tasks" aria-label="裏で動いている作業">
       {background.tasks.map((task) => {
+        const stopButton = <IconButton icon={Square} label={`「${task.description}」を止める`} title="この作業だけを止める（チャットは止めない）" iconSize={12} disabled={action.pending(task.task_id)} onClick={() => stop(task)} />;
+        const run = task.kind === "workflow" ? runs.find((r) => r.task_id === task.task_id) : undefined;
+        if (run) return <WorkflowTaskRow key={task.task_id} run={run} stopButton={stopButton} />;
         const Icon = ICONS[task.kind];
         // サブエージェントの一覧の行（作業 ID で結びつける）
         const entry = task.kind === "agent" ? agents.find((s) => s.agentId === task.task_id) : undefined;
@@ -86,7 +86,7 @@ export function BackgroundTasks({
             )}
             {entry && <ActivityNote entry={entry} />}
             {task.kind === "command" && <TaskOutputLine taskId={task.task_id} />}
-            <IconButton icon={Square} label={`「${task.description}」を止める`} title="この作業だけを止める（チャットは止めない）" iconSize={12} disabled={action.pending(task.task_id)} onClick={() => stop(task)} />
+            {stopButton}
           </li>
         );
       })}

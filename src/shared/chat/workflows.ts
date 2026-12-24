@@ -1,7 +1,8 @@
 // ワークフローの記録（workflow の行）の読み方: 数え方・続きから再開できるか・まとめて再開するもの。画面のボタンも、コアの再開も、ここだけで判断する
 import { providerCan } from "@shared/ai/providers";
-import type { WorkflowRunData } from "@shared/ai/workflowRun";
+import type { WorkflowAgent, WorkflowRunData } from "@shared/ai/workflowRun";
 import type { ChatEvent } from "./chatEvent";
+import type { ChatLive } from "./chatLive";
 import type { Chat } from "./types";
 
 /** サブエージェントの数の内訳 */
@@ -57,6 +58,33 @@ export function workflowsToResume(events: readonly ChatEvent[], chat: Pick<Chat,
   const runs = rows.map((e) => e.data);
   return rows.filter((e) => e.id > since && e.data.status !== "stopped" && resumable(e.data, runs, chat)).map((e) => e.data);
 }
+
+/** ［再開］の出し方（hidden = 出さない / ready = 押せる / asked = もう頼んで、結果を待っている） */
+export type WorkflowResumeState = "hidden" | "ready" | "asked";
+
+/** 再開を頼んだワークフロー（task_id）: 頼んだ発言のあと、その作業がまだ終わっていないものと、これから送るもの */
+export function resumeAskedOf(events: readonly ChatEvent[], live: Pick<ChatLive, "queue" | "now">): ReadonlySet<string> {
+  const end = events.findLastIndex((e) => e.type === "result" || e.type === "error");
+  const told = events.slice(end + 1).flatMap((e) => (e.type === "user" ? (e.data.resume_workflows ?? []) : []));
+  const waiting = [...live.now, ...live.queue.messages, ...live.queue.sending].flatMap((m) => m.resume_workflows ?? []);
+  return new Set([...told, ...waiting]);
+}
+
+/**
+ * ［再開］の出し方。止まった作業を Kickoff が自動で続ける間（通信が戻るのを待つ・片付けを待つ・再開の指示を送っている）は、
+ * 同じものを 2 回頼まないように出さない。人の答えや使用枠を待つ間は、待たずに押せる。asked は resumeAskedOf の答え
+ */
+export function resumeStateOf(
+  run: WorkflowRunData,
+  { runs, chat, asked, wait }: { runs: readonly WorkflowRunData[]; chat: Pick<Chat, "provider" | "session_id">; asked: ReadonlySet<string>; wait: ChatLive["resume_wait"] },
+): WorkflowResumeState {
+  if (!resumable(run, runs, chat)) return "hidden";
+  if (asked.has(run.task_id)) return "asked";
+  return wait?.kind === "reconnect" || wait?.kind === "workplace" || wait?.kind === "resuming" ? "hidden" : "ready";
+}
+
+/** サブエージェント 1 つの結果（stopped = ワークフローが終わったのに、終わっていない） */
+export const agentStateIn = (run: Pick<WorkflowRunData, "status">, agent: WorkflowAgent): WorkflowAgent["state"] | "stopped" => (agent.state === "running" && run.status !== "running" ? "stopped" : agent.state);
 
 /** 終わった数（成功と失敗）と全体の数 */
 export function workflowProgressOf(run: Pick<WorkflowRunData, "status" | "agents">): { done: number; total: number } {
