@@ -8,10 +8,10 @@ import { holdChatsElsewhere, publishVisibleChildChats } from "@/features/chatPan
 import { useChatsLoaded } from "@/features/chat/ui";
 import { receiveMainRequests } from "@/foundation/ui/navigation/mainWindow";
 import { popoutKey, popoutPath } from "@/foundation/ui/navigation/popout";
-import { publishFollow } from "@/foundation/ui/navigation/popoutFollow";
 import { onPopoutClosed } from "@/foundation/ui/navigation/popoutDock";
 import { href, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { publishFollow } from "./popoutFollow";
 
 /** 別ウィンドウが開いた回数（開くたびの番号。effect を作り直しても前の番号と重ねない） */
 let openedCount = 0;

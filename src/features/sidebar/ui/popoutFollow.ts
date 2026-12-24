@@ -1,9 +1,9 @@
 // メインのウィンドウの値の写しを、別ウィンドウが読み続ける仕組み（種類の follow。サイドバーの別ウィンドウの、下書きの行・開いている子チャット）
 import { realTimers, type Timers } from "@shared/foundation/time";
-import { popoutKindOf, type PopoutKind } from "./popout";
-import { onWindowMessage, postWindowMessage, type WindowMessageMap } from "./windowBus";
+import { popoutKindOf, type PopoutKind } from "@/foundation/ui/navigation/popout";
+import { onWindowMessage, postWindowMessage, type WindowMessageMap } from "@/foundation/ui/navigation/windowBus";
 
-declare module "./windowBus" {
+declare module "@/foundation/ui/navigation/windowBus" {
   interface WindowMessageMap {
     /** メインのウィンドウの値の写し（種類の follow の publish。開いている間、変わるたびに送る） */
     popoutFollow: { kind: string; snapshot: unknown };

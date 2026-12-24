@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { followMain } from "@/foundation/ui/navigation/popoutFollow";
+import { followMain } from "./popoutFollow";
 import { RouteContext, routeProjectId } from "@/foundation/ui/navigation/router";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { Sidebar } from "./Sidebar";

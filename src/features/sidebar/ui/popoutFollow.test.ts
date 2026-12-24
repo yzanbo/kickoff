@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
-import { popoutKinds } from "./popout";
+import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { publishFollow } from "./popoutFollow";
-import type { WindowMessageMap } from "./windowBus";
+import type { WindowMessageMap } from "@/foundation/ui/navigation/windowBus";
 
 test("publishFollow: いまの写しを送り、元が変わったらまとめて送り直す。やめたら送らない", () => {
   const clock = createFakeScheduler();
