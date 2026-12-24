@@ -4,11 +4,14 @@ import { test } from "vitest";
 import { CARD_FIELDS } from "./cardFields";
 import { CHAT_SORT_KEYS } from "./chatSort";
 import { storage } from "./storage";
-import { DEFAULT_BOARD_VIEW, parseViewState, VIEW_ARCHIVES, VIEW_COLUMNS, VIEW_KINDS, VIEW_LANES, type BoardLayoutState, type BoardViewState } from "./layout";
-import { activeView, parseSavedViews, sameViewState, type SavedView } from "./savedViews";
+import { DEFAULT_BOARD_VIEW, DEFAULT_CARD_HIDDEN, parseViewState, VIEW_ARCHIVES, VIEW_COLUMNS, VIEW_KINDS, VIEW_LANES, type BoardKind, type BoardLayoutState, type BoardViewState } from "./layout";
+import { activeView, parseSavedViews, sameViewOf, sameViewState, type SavedView } from "./savedViews";
+import { BASE_BOARD_DATA, BOARD_VALUES, boardModelOf } from "./testing";
 
 const base: BoardViewState = { view: "board", lanes: "project", columns: "state", sort: { key: "active", dir: "desc" }, archive: "all" };
 const view = (id: string, state: Partial<BoardViewState> = {}): SavedView => ({ id, name: `v${id}`, state: { ...base, ...state } });
+/** いまの見え方（表示項目もいつも持つ） */
+const current = (state: Partial<BoardLayoutState> = {}): BoardLayoutState => ({ ...base, cardHidden: [...DEFAULT_CARD_HIDDEN], ...state });
 
 test("parseViewState: 合う形だけ読み、合わない項目があれば読まない（そのビューは画面に出さず、保存には残す）", () => {
   assert.deepEqual(parseViewState(base), base);
@@ -24,17 +27,55 @@ test("parseViewState: 合う形だけ読み、合わない項目があれば読�
 });
 
 test("sameViewState: 表示・レーン・列の分け方・アーカイブ・並び順を比べる", () => {
-  assert.equal(sameViewState(base, { ...base }), true);
-  assert.equal(sameViewState(base, { ...base, view: "list" }), false);
-  assert.equal(sameViewState(base, { ...base, sort: { key: "title", dir: "asc" } }), false);
-  assert.equal(sameViewState(base, { ...base, lanes: "none" }), false);
-  assert.equal(sameViewState({ ...base, columns: "state" }, { ...base, columns: "groupsState" }), false);
+  assert.equal(sameViewState(base, { ...base }, "all"), true);
+  assert.equal(sameViewState(base, { ...base, view: "list" }, "all"), false);
+  assert.equal(sameViewState(base, { ...base, sort: { key: "title", dir: "asc" } }, "all"), false);
+  assert.equal(sameViewState(base, { ...base, lanes: "none" }, "all"), false);
+  assert.equal(sameViewState({ ...base, columns: "state" }, { ...base, columns: "groupsState" }, "all"), false);
 });
 
-test("activeView: いまの見え方に合う、いちばん前のビュー", () => {
-  const views = [view("1", { view: "list" }), view("2")];
-  assert.equal(activeView(views, base)?.id, "2");
-  assert.equal(activeView(views, { ...base, view: "feed" }), undefined);
+test("sameViewState: 覚えていても画面に出ない設定だけが違うものは、同じ見え方とみなす", () => {
+  // フィード（全プロジェクトのボードだけ）は返答の新しい順の 1 列なので、レーン・列・並び順は出ない。アーカイブの絞り込みと表示項目は効く
+  const feed: BoardViewState = { ...base, view: "feed" };
+  assert.equal(sameViewState(feed, { ...feed, lanes: "worktree", columns: "none", sort: { key: "title", dir: "asc" } }, "all"), true);
+  assert.equal(sameViewState(feed, { ...feed, archive: "active" }, "all"), false);
+  assert.equal(sameViewState(feed, { ...feed, cardHidden: [] }, "all"), false);
+  assert.equal(sameViewState(feed, base, "all"), false);
+  // プロジェクトのボードのリストでは、グループの列を選べず状態の列で出る（ボードでは選べる）
+  const list: BoardViewState = { ...base, view: "list", lanes: "none" };
+  assert.equal(sameViewState(list, { ...list, columns: "groups" }, "project"), true);
+  assert.equal(sameViewState({ ...list, view: "board" }, { ...list, view: "board", columns: "groups" }, "project"), false);
+});
+
+test("sameViewState: 表示・レーン・列のどの組でも、ボードに描くものが同じなら同じ見え方、違えば違う見え方", () => {
+  const states = BOARD_VALUES.view.flatMap((v) => BOARD_VALUES.lanes.flatMap((lanes) => BOARD_VALUES.columns.map((columns) => ({ view: v, lanes, columns }))));
+  for (const kind of ["project", "all"] as BoardKind[]) {
+    const drawn = states.map((state) => JSON.stringify(boardModelOf(kind, state, BASE_BOARD_DATA)));
+    for (const [i, a] of states.entries()) {
+      for (const [j, b] of states.entries()) {
+        assert.equal(sameViewState({ ...base, ...a }, { ...base, ...b }, kind), drawn[i] === drawn[j], `${kind} ${JSON.stringify(a)} ${JSON.stringify(b)}`);
+      }
+    }
+  }
+});
+
+test("activeView: いまの見え方に合うビュー。いくつもあれば、最後に選んだもの → 表示項目まで同じもの → いちばん前", () => {
+  const views = [view("別の表示", { view: "list" }), view("項目なし 1"), view("項目なし 2"), view("費用も", { cardHidden: ["model"] }), view("同じもの", { cardHidden: ["model"] })];
+  const active = (state: BoardLayoutState, selectedId = "") => activeView(views, state, "all", selectedId)?.id;
+  // 表示項目を持たないビューは、当てても表示項目を変えないので、表示項目が違っても合う
+  for (const id of ["項目なし 2", "費用も", "同じもの"]) assert.equal(active(current({ cardHidden: ["model"] }), id), id);
+  // 選んだビューが合わない・もうないときは、表示項目まで同じもの、なければいちばん前
+  for (const id of ["", "別の表示", "消したビュー"]) assert.equal(active(current({ cardHidden: ["model"] }), id), "費用も", id);
+  assert.equal(active(current({ cardHidden: ["cost"] }), "費用も"), "項目なし 1");
+  assert.equal(active(current({ view: "feed" })), undefined);
+});
+
+test("sameViewOf: 表示項目だけが違うなら、同じビューはない（新しく保存できる）。同じものがいくつもあれば、最後に選んだものが先", () => {
+  const views = [view("1"), view("2", { cardHidden: ["model"] }), view("3", { cardHidden: ["model"] })];
+  const same = (cardHidden: BoardLayoutState["cardHidden"], selectedId = "") => sameViewOf(views, current({ cardHidden }), "all", selectedId)?.id;
+  assert.equal(same([...DEFAULT_CARD_HIDDEN]), "1");
+  assert.equal(same(["cost"], "1"), undefined);
+  assert.deepEqual([same(["model"]), same(["model"], "3"), same(["model"], "1")], ["2", "3", "2"]);
 });
 
 test("parseViewState: 表示項目（cardHidden）は知っている項目だけ読み、配列でなければそのビューを読まない", () => {
@@ -42,10 +83,11 @@ test("parseViewState: 表示項目（cardHidden）は知っている項目だけ
   assert.equal(parseViewState({ ...base, cardHidden: "model" }), undefined);
 });
 
-test("sameViewState: 表示項目は順によらず比べ、持たないビュー（初めからあるビュー）は比べない", () => {
-  assert.equal(sameViewState({ ...base, cardHidden: ["cost", "model"] }, { ...base, cardHidden: ["model", "cost"] }), true);
-  assert.equal(sameViewState({ ...base, cardHidden: ["model"] }, { ...base, cardHidden: [] }), false);
-  assert.equal(sameViewState(base, { ...base, cardHidden: ["model"] }), true);
+test("sameViewState: 表示項目は順によらず比べ、持たないビュー（初めからあるビュー）は初めの表示項目とみなす", () => {
+  assert.equal(sameViewState({ ...base, cardHidden: ["cost", "model"] }, { ...base, cardHidden: ["model", "cost"] }, "all"), true);
+  assert.equal(sameViewState({ ...base, cardHidden: ["model"] }, { ...base, cardHidden: [] }, "all"), false);
+  assert.equal(sameViewState(base, { ...base, cardHidden: ["model"] }, "all"), false);
+  assert.equal(sameViewState(base, { ...base, cardHidden: [...DEFAULT_CARD_HIDDEN].reverse() }, "all"), true);
 });
 
 test("プロジェクトのボードの初めのビュー: グループボード・状態ボード・グループリストの順で、どれも読める", () => {
@@ -146,13 +188,13 @@ test("保存したビュー: いまの表示項目の名前は、どれも保存
 /** どの項目も違う見本 2 つ（項目を足すと、ここに書くまで型の検査で落ちる） */
 const SAMPLES: readonly [BoardLayoutState, BoardLayoutState] = [
   { view: "board", lanes: "project", columns: "state", sort: { key: "active", dir: "desc" }, archive: "all", cardHidden: ["model"] },
-  { view: "list", lanes: "group", columns: "groups", sort: { key: "title", dir: "asc" }, archive: "active", cardHidden: ["cost"] },
+  { view: "list", lanes: "worktree", columns: "groups", sort: { key: "title", dir: "asc" }, archive: "active", cardHidden: ["cost"] },
 ];
 
 test("見え方の項目は、どれも読み方（読むと元に戻る）と比べ方（1 つ違えば違う見え方）に入っている", () => {
   const [a, b] = SAMPLES;
   for (const state of SAMPLES) assert.deepEqual(parseViewState(JSON.parse(JSON.stringify(state))), state);
-  for (const key of Object.keys(a) as (keyof BoardLayoutState)[]) assert.equal(sameViewState(a, { ...a, [key]: b[key] }), false, key);
+  for (const key of Object.keys(a) as (keyof BoardLayoutState)[]) assert.equal(sameViewState(a, { ...a, [key]: b[key] }, "all"), false, key);
 });
 
 /**

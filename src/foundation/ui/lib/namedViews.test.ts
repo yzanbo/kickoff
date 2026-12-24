@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { openViewList, parseNamedViews, sameViewExistsText, viewNameRefusal, type NamedView } from "./namedViews";
+import { activeViewOf, openViewList, parseNamedViews, sameViewExistsText, viewNameRefusal, type NamedView } from "./namedViews";
 
 type Stored = NamedView<Readonly<Record<string, unknown>>>;
 type State = { n: number };
@@ -82,6 +82,15 @@ test("openViewList: 読めないビューがどこにあっても、画面に出
       }
     }
   }
+});
+
+test("activeViewOf: 合うビューのうち、最後に選んだもの → 中身まで同じもの → いちばん前。合わないビューは、選んでいても返さない", () => {
+  const views = [view("1", 1), view("2", 2), view("3", 3), view("4", 3)];
+  const active = (selectedId: string, min: number, exact?: number) =>
+    activeViewOf(views, selectedId, (v) => Number(v.state.n) >= min, exact === undefined ? undefined : (v) => v.state.n === exact)?.id;
+  assert.deepEqual([active("4", 2, 3), active("2", 2, 3), active("1", 2, 3), active("", 2, 3)], ["4", "2", "3", "3"]);
+  assert.deepEqual([active("", 2, 9), active("1", 2, 1)], ["2", "2"], "中身まで同じものがない・合わないなら、いちばん前");
+  assert.deepEqual([active("4", 3), active("1", 3), active("4", 9)], ["4", "3", undefined], "exact を省けば、合うものはどれも同じ");
 });
 
 test("viewNameRefusal: 同じ一覧の同じ名前は断る（前後の空白・全角半角・大文字小文字は区別しない）。名前を変えるビュー自身は除く", () => {

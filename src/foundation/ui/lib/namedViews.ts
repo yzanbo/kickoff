@@ -50,6 +50,15 @@ export function openViewList<S extends StoredState>(stored: StoredList, parse: (
   };
 }
 
+/**
+ * いまの見え方に合うビュー（選択中の印）。合うもの（fits）がいくつもあれば、最後に選んだもの（selectedId）、それが合わなければ中身まで同じもの（exact）、なければいちばん前
+ * （いまの見え方のまま足して選んだビューが、前からある同じ見え方のビューに負けないように）。exact は、中身が違っても合うとみなすことのある種類だけ渡す
+ */
+export function activeViewOf<V extends NamedView>(views: readonly V[], selectedId: string, fits: (view: V) => boolean, exact: (view: V) => boolean = fits): V | undefined {
+  const fitting = views.filter(fits);
+  return fitting.find((v) => v.id === selectedId) ?? fitting.find(exact) ?? fitting[0];
+}
+
 /** 名前を比べる形（前後の空白・全角半角・大文字小文字の違いは同じ名前とみなす） */
 const nameKey = (name: string) => name.trim().normalize("NFKC").toLowerCase();
 

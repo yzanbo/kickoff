@@ -21,7 +21,7 @@ import {
   ToggleRight,
   type LucideIcon,
 } from "lucide-react";
-import { parseNamedViews, viewNameRefusal, type NamedView } from "@/foundation/ui/lib/namedViews";
+import { activeViewOf, parseNamedViews, viewNameRefusal, type NamedView } from "@/foundation/ui/lib/namedViews";
 import { CHAT_GROUPINGS, CHAT_ORDERS, GROUPING_META, ORDER_META } from "@/features/chatList/ui";
 import { VIEW_KEYS, VIEW_SETTINGS, type SidebarView, type SidebarViewState, type ViewKey } from "./viewSettings";
 
@@ -222,10 +222,8 @@ export const sameSidebarViewState = (a: SidebarViewState, b: SidebarViewState) =
  * いまの見え方に合うビュー。同じ見え方のビューが並んでいれば最後に選んだもの（selectedId）、選んだものがその中になければいちばん前
  * （設定の「新しいビュー」は、いまの見え方で足して選ぶ。同じ見え方の前のビューを返すと、足したビューの中身を変えてもサイドバーに当たらない）
  */
-export function activeSidebarView(views: readonly SidebarView[], current: SidebarViewState, selectedId: string): SidebarView | undefined {
-  const same = views.filter((v) => sameSidebarViewState(v.state, current));
-  return same.find((v) => v.id === selectedId) ?? same[0];
-}
+export const activeSidebarView = (views: readonly SidebarView[], current: SidebarViewState, selectedId: string): SidebarView | undefined =>
+  activeViewOf(views, selectedId, (v) => sameSidebarViewState(v.state, current));
 
 /** 名前の決まっていない新しいビューの名前（「ビュー 1」から、付けられる番号。名前を付けるときと同じ決まりで見る） */
 export function newSidebarViewName(views: readonly SidebarView[]): string {
