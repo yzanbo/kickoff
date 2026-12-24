@@ -12,7 +12,7 @@ export type ClusterTabDrop =
   | { kind: "draft"; tabKey: string; groupId: number | null; groupName: string | undefined }
   | { kind: "task"; target: TaskDropTarget; plan: TaskDropPlan<Chat> };
 
-/** チャットを入れられるまとまりのグループ（自分で作ったグループ = その ID / グループなし = null）。ほかのまとまり（固定・アーカイブ済み・作業場所・その他）は undefined */
+/** チャットを入れられるまとまりのグループ（自分で作ったグループ = その ID / グループなし = null）。ほかのまとまり（アーカイブ済み・作業場所・その他）は undefined */
 export function clusterGroupOf(cluster: BucketHead): number | null | undefined {
   if (cluster.projectId === undefined) return undefined;
   if (cluster.kind === "group" && cluster.group) return cluster.group.id;

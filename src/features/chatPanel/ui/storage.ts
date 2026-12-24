@@ -6,7 +6,7 @@ export const storage = defineSettings("chatPanel", {
   tabGrouping: family(choice(["none", "group", "worktree", "task"], "none")),
   /** タブのまとまりのチップの名前を、頭の 1 文字だけにするか（すべての欄で共通。初めは省略しない） */
   clusterShort: flag(),
-  /** タブの列（グループ別）で隠す、自分で作ったグループの ID（すべてのパネル・ペインで共通。グループなし・固定・アーカイブ済みは隠せない） */
+  /** タブの列（グループ別）で隠す、自分で作ったグループの ID（すべてのパネル・ペインで共通。グループなし・アーカイブ済みは隠せない） */
   hiddenGroups: single(list(), { ids: true }),
   /** タブの列（グループ別）で、チャットが 1 つもないグループのチップを隠すか（すべてのパネルで共通。初めは出す） */
   hideEmptyGroups: flag(false),

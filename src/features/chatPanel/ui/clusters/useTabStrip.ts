@@ -2,7 +2,7 @@ import type { Chat } from "@shared/chat/types";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { opensByDefault, useChatOrder, useManualChatReorder } from "@/features/chatList/ui";
 import { parsePanelKey, type PaneLeaf, type PanelController } from "@/features/panel/ui";
-import { OTHER_CLUSTER, clusterTabs, orderLikeSidebar, shownClusters, visibleClusterTabs, type TabCluster } from "./tabClusters";
+import { OTHER_CLUSTER, clusterTabs, orderLikeSidebar, pinnedTabsFirst, shownClusters, visibleClusterTabs, type TabCluster } from "./tabClusters";
 import { useHiddenTabGroups } from "./useHiddenTabGroups";
 import { useClusterReorder } from "./useClusterReorder";
 import { useTabClusters, useTabGrouping } from "./useTabClusters";
@@ -34,7 +34,13 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
   // 分けたペイン（一覧のペインでない）は、タブのないまとまりのチップを出さない
   const shownSeeds = showChat && home ? seeds : [];
   // チャットを出さない欄では、まとめ方のボタンも出さないので、まとめない（ターミナル・ブラウザのタブはそのまま並べる）
-  const all = grouping === "none" || !showChat ? null : clusterTabs(known, clusterOf, shownSeeds, projectOrder);
+  const clustered = grouping === "none" || !showChat ? null : clusterTabs(known, clusterOf, shownSeeds, projectOrder);
+  const isPinned = (chatId: number) => {
+    const chat = knownChat(chatId);
+    return Boolean(chat?.pinned && !chat.archived_at);
+  };
+  // 固定が先なのも、サイドバーの並びに合わせる一覧のペインだけ
+  const all = clustered && home ? pinnedTabsFirst(clustered, chatIdOf, isPinned) : clustered;
   // そのまとまりに入るサイドバーのチャットの数（サイドバーの見出しと同じ数え方。送る前の新しいチャット（下書き。New Chat）のタブも 1 つと数える）
   const isNewTab = (key: string) => panel.tabs.some((t) => t.key === key && t.kind === "new");
   const chatCount = (c: TabCluster) => chats.filter((r) => clusterOfChat(r).key === c.key).length + c.tabs.filter(isNewTab).length;

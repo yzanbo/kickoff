@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { ChatTask } from "@shared/chat/chatTask";
+import { approvalIndex } from "@shared/chat/stateCounts";
 import { makeChat } from "@shared/chat/testing";
+import { TEST_TIME } from "@shared/foundation/testing/data";
 import { makeGroup } from "@shared/groups/testing";
 import { browserTab, chatTab, newChatTab, terminalTab, type PanelTab } from "@/features/panel/ui";
-import { OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, moveClusterGroup, orderLikeSidebar, paneIndexOf, shownClusters, visibleClusterTabs } from "./tabClusters";
-import type { BucketHead } from "@/features/chatList/ui";
+import { chatCluster, OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, moveClusterGroup, orderLikeSidebar, paneIndexOf, pinnedTabsFirst, shownClusters, visibleClusterTabs } from "./tabClusters";
+import { bucketChats, CHAT_GROUPINGS, CHAT_ORDERS, chatListOptions, type BucketHead } from "@/features/chatList/ui";
 
 const group = (id: number, position: number, hue = 0) => makeGroup(id, { position, hue });
 const head = (key: string, kind: BucketHead["kind"], extra: Partial<BucketHead> = {}): BucketHead => ({ key, kind, label: key, projectId: 1, ...extra });
@@ -40,19 +43,55 @@ test("タブのまとめ方: グループはサイドバーの並びで、seeds�
   );
 });
 
-test("タブのまとめ方: 固定はいちばん前、アーカイブ済みはほかのまとまりのあと・その他の前。プロジェクトは渡した順", () => {
+test("タブのまとめ方: アーカイブ済みはほかのまとまりのあと・その他の前。プロジェクトは渡した順", () => {
   const heads: Record<string, BucketHead> = {
     a: head("p1/archived", "archived"),
     b: OTHER_CLUSTER,
     c: head("p1/w:main", "worktree"),
-    d: head("p1/pinned", "pinned"),
-    e: head("p2/w:main", "worktree", { projectId: 2 }),
+    d: head("p2/w:main", "worktree", { projectId: 2 }),
   };
-  const clusters = clusterTabs(["a", "b", "c", "d", "e"], (k) => heads[k], [], [2, 1]);
+  const clusters = clusterTabs(["a", "b", "c", "d"], (k) => heads[k], [], [2, 1]);
   assert.deepEqual(
     clusters.map((c) => c.key),
-    ["p2/w:main", "p1/pinned", "p1/w:main", "p1/archived", "other"],
+    ["p2/w:main", "p1/w:main", "p1/archived", "other"],
   );
+});
+
+test("チャットの入るまとまり: サイドバーのどのまとめ方・並び順でも、サイドバーと同じまとまり（固定したチャットも）。アーカイブ済みだけは後ろの「アーカイブ済み」に抜き出す", () => {
+  const groups = [makeGroup(1), makeGroup(2)];
+  const ctx = { pending: approvalIndex([]), groupsOf: () => groups };
+  const task: ChatTask = { number: 63, name: "タスク", state: "implementing", state_changed_at: TEST_TIME, link: "direct" };
+  const chats = [
+    makeChat(1, { group_id: 1 }),
+    makeChat(2, { group_id: 1, pinned: true }),
+    makeChat(3, { pinned: true }),
+    makeChat(4, { worktree_path: "/repo-wt/x", branch: "x" }),
+    makeChat(5, { worktree_path: "/repo-wt/x", branch: "x", pinned: true, group_id: 2 }),
+    makeChat(6, { task }),
+    makeChat(7, { task, pinned: true, status: "running" }),
+  ];
+  const archived = makeChat(9, { group_id: 1, pinned: true, archived_at: TEST_TIME });
+  for (const by of CHAT_GROUPINGS)
+    for (const order of CHAT_ORDERS) {
+      if (by === "none") continue;
+      const buckets = bucketChats([...chats, archived], { ...ctx, ...chatListOptions(by, order), project: 1 });
+      const sidebarKey = (id: number) => buckets.find((b) => b.chats.some((c) => c.id === id))?.key;
+      assert.deepEqual(
+        chats.map((c) => chatCluster(c, by, ctx).key),
+        chats.map((c) => sidebarKey(c.id)),
+        `${by} × ${order}`,
+      );
+      assert.equal(chatCluster(archived, by, ctx).key, "p1/archived");
+    }
+});
+
+test("まとまりの中の固定: 固定したチャットのタブを前へ。固定どうし・ほかどうしの順と、チャットでないタブの位置は変えない", () => {
+  const ids: Record<string, number> = { c1: 1, c2: 2, c3: 3, c4: 4 };
+  const chatIdOf = (k: string) => ids[k] ?? null;
+  const main = { ...head("p1/w:main", "worktree"), tabs: ["c1", "new", "c2", "c3"] };
+  const wt = { ...head("p1/w:x", "worktree"), tabs: ["c4", "web"] };
+  const clusters = pinnedTabsFirst([main, wt], chatIdOf, (id) => id === 2 || id === 3);
+  assert.deepEqual(clusters.map((c) => [c.key, c.tabs]), [["p1/w:main", ["c2", "new", "c3", "c1"]], ["p1/w:x", ["c4", "web"]]]);
 });
 
 test("タブのまとめ方: 見た目の並びで落とす位置を、ペインの並びの位置に直す", () => {
@@ -117,7 +156,7 @@ test("まとまりの名前を省略: グループ名・本体・ブランチ名
   assert.equal(clusterInitial(main), "本");
   const wt: BucketHead = { key: "w", kind: "worktree", label: "feature/x", place: { key: "/p", kind: "worktree", name: "feature/x", title: "" } };
   assert.equal(clusterInitial(wt), "f");
-  assert.equal(clusterInitial({ key: "p", kind: "pinned", label: "Kickoff · 固定" }), "固");
+  assert.equal(clusterInitial({ key: "p", kind: "archived", label: "Kickoff · アーカイブ済み" }), "ア");
   assert.equal(clusterInitial({ key: "e", kind: "group", label: "x", group: makeGroup(2, { name: "🚀 リリース" }) }), "🚀");
 });
 

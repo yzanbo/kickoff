@@ -15,7 +15,7 @@ const chatTab = (id: number): PanelTab => ({ key: `chat:${id}`, kind: "chat", id
 test("clusterGroupOf: 自分で作ったグループはその ID、グループなしは null、ほかのまとまりは undefined", () => {
   assert.equal(clusterGroupOf(g5), 5);
   assert.equal(clusterGroupOf(none), null);
-  assert.equal(clusterGroupOf({ key: "p1/pinned", kind: "pinned", label: "固定", projectId: 1 }), undefined);
+  assert.equal(clusterGroupOf({ key: "p1/archived", kind: "archived", label: "アーカイブ済み", projectId: 1 }), undefined);
   assert.equal(clusterGroupOf(OTHER_CLUSTER), undefined);
 });
 

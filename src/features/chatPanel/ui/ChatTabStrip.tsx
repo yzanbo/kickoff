@@ -37,7 +37,7 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   // タブに出す項目（表示のメニューで選んだもの。まとめ方の項目はまとまりのチップに出るので出さない）
   const [hiddenTabFields] = useSetting(panelSettings.tabHidden);
   const look: TabLook = { show: (field) => tabFieldShown(field as TabField, hiddenTabFields, strip.grouping), groupOf };
-  // タスクのまとまりの中のタブは、名前に番号と状態を重ねない（まとまりのチップに出ている。タブは自分のタスクのまとまりに入るので、固定などほかのまとまりでだけ出す）
+  // タスクのまとまりの中のタブは、名前に番号と状態を重ねない（まとまりのチップに出ている。タブは自分のタスクのまとまりに入るので、アーカイブ済みなどほかのまとまりでだけ出す）
   const taskLook: TabLook = { ...look, show: (field) => field !== TASK_LABEL_FIELD && look.show(field) };
   const tab = (key: string, i: number, l: TabLook = look) => renderTab(key, i, display.length, l);
   // まとめないときは、タブの列の左端（横にスクロールしても動かない位置）に「チャット」のチップ
