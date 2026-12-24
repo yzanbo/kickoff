@@ -15,7 +15,7 @@ const dropNothing = (e: DragEvent) => {
 /**
  * 開いたらすぐモーダルで出す <dialog>。Esc・背景・close() で閉じると onClose を呼ぶ。返り値の ref と dialogProps を <dialog> に渡す（onClose を直に書かない）。
  * 画面が隠れたら（PageVisible・Activity）、閉じずに引っ込め、戻ったら出し直す（top layer に残ると、見えないダイアログのせいで画面全体が押せなくなる。書きかけは残る）。
- * closeOnBackdrop: 外側（背景）を押したら閉じる / focusSelf: 開いた直後にダイアログ自体にピントを置く（最初のボタンに枠が出ないように）/
+ * closeOnBackdrop: 外側（背景）を押したとき・画面を替えるとき（overlays の revealPage）に閉じるか。文を書く欄があるなら、書きかけの間は false にする（黙って消さない） / focusSelf: 開いた直後にダイアログ自体にピントを置く（最初のボタンに枠が出ないように）/
  * ref: 呼ぶ側が持つ要素の ref を使う（ダイアログの骨組み Dialog の dialogRef）
  */
 export function useModalDialog({

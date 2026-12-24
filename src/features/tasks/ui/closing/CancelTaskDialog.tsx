@@ -40,7 +40,8 @@ function CancelTaskDialog({ projectId, task, done }: { projectId: number; task: 
       title={`「${taskTitle(task)}」を取消にしますか？`}
       size={480}
       dialogRef={ref}
-      closeOnBackdrop={!closing.busy}
+      // 理由を書いたら、外側を押した・画面を替えただけでは閉じない
+      closeOnBackdrop={!closing.busy && reason === (task.cancel_reason ?? "")}
       onClose={() => done(null)}
       onSubmit={submit}
       actions={

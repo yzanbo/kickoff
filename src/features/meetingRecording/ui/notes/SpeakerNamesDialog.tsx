@@ -15,7 +15,7 @@ import { openDialog } from "@/foundation/ui/kit/openDialog";
 import { meetingRecordingApi } from "../api";
 import { openLicenses } from "../LicensesDialog";
 import { rediarize } from "../recordingActions";
-import { initialNames, namesToSave, readCount, recordingHeading, sampleOf } from "./speakersModel";
+import { initialNames, namesToSave, readCount, recordingHeading, sampleOf, speakersWritten } from "./speakersModel";
 
 interface Options {
   /** 声の見本を鳴らす（ノートの再生のバーで） */
@@ -59,6 +59,8 @@ function SpeakerNamesDialog({ recordings, play, canRecount, onClose }: { recordi
     <Dialog
       title="話者の名前"
       size={460}
+      // 名前か人数を書いたら、外側を押した・画面を替えただけでは閉じない
+      closeOnBackdrop={!speakersWritten(named, names, counts)}
       onClose={onClose}
       onSubmit={save}
       actions={<DialogActions onCancel={onClose} submit={{ label: "名前を付ける", busyLabel: "付けています…", busy: action.busy === "names", disabled: action.busy !== null }} />}
