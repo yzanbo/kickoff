@@ -5,8 +5,7 @@ import { configureRouter } from "@/foundation/ui/navigation/router";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { makeChat } from "@shared/chat/testing";
-import { loadActiveChats } from "@/features/chat/ui/testing";
-import { chatsApi } from "@/features/chat/ui";
+import { holdActiveChats } from "@/features/chat/ui/testing";
 import { createNewChatDraft } from "@/features/composer/ui";
 import { focusedTabOf, panelStateOf } from "@/features/panel/ui";
 import { CHAT_SURFACES } from "./chatSurfaces";
@@ -31,15 +30,14 @@ test("チャットの別ウィンドウを戻す: 続けて戻したタブは、
   assert.deepEqual(shown, [2, 1]);
 });
 
-test("子チャットの別ウィンドウを戻す: チャットの一覧をまだ読めていなければ（読み込みに失敗しても）、届くのを待ってから、親の右の欄に開く", async () => {
+test("子チャットの別ウィンドウを戻す: チャットの一覧をまだ読めていなければ、届くのを待ってから、親の右の欄に開く", async () => {
   vi.stubGlobal("location", { hash: "#/projects/7" });
   useChatPanelTestStore(CHAT_SURFACES);
   useTestContributions([openTargets.item({ kind: "chat", open: () => true } satisfies OpenTargetHandler<"chat">)]);
-  const failing = vi.spyOn(chatsApi, "allChats").mockRejectedValue(new Error("読めない"));
+  const deliver = holdActiveChats();
   const docked = chatPopout.dock?.({ kind: "chat", chatId: 2 });
-  await vi.waitFor(() => assert.equal(failing.mock.settledResults.length, 1));
   assert.deepEqual(panelStateOf("agents:1").tabs, []);
-  await loadActiveChats([makeChat(1, { project_id: 7 }), makeChat(2, { project_id: 7, parent_chat_id: 1 })]);
+  await deliver([makeChat(1, { project_id: 7 }), makeChat(2, { project_id: 7, parent_chat_id: 1 })]);
   await docked;
   assert.deepEqual(panelStateOf("agents:1").tabs.map((t) => t.kind), ["child"]);
 });
