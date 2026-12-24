@@ -8,7 +8,7 @@ import type { Tabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { candidateCount, hasCandidate, isEmptyView, taskCount, type BoardView } from "@/features/tasks/ui/boardModel";
 import { LIST_TAB_LABELS, type ListTab } from "@/features/tasks/ui/storedListTab";
 import type { TaskScreenView } from "@/features/tasks/ui/useTaskScreen";
-import { CandidateList } from "./TaskListSections";
+import { CandidateList } from "./CandidateList";
 import { AddCandidateButton } from "./TaskListTabs";
 import { PendingSection } from "./TaskPendingSection";
 import { PhaseList } from "./TaskPhaseSections";

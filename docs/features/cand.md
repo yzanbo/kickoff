@@ -7,4 +7,5 @@
 |---|---|---|---|
 | CAND-001 | タブの行とフォルダの行の「＋」と右クリックで、候補を入れる・フォルダを作る | tasks | T:tasks/routes,routes.candidateFolders,M |
 | CAND-002 | フォルダの名前を変える・消す（中の候補ごとゴミ箱） | tasks | T:routes.candidateFolders,M |
+| CAND-004 | フォルダは入れ子で、フォルダが先・名前の順に並べる。フォルダの件数は中のフォルダの分も含む | tasks | T:boardModel,M |
 | CAND-003 | 候補を完了・取消にする、候補に戻す、ゴミ箱に入れる | tasks | T:tasks/routes,boardModel,M |

@@ -1,20 +1,28 @@
 // ツールパネルのタスクの一覧のまとめ方（取り込み待ち・タスクの大グループと状態ごと・タスク候補）と検索での絞り込み、操作の応答で一覧の値を直す関数
 import { compareTasks, statesOfPhase, TASK_PHASES, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
+import { ancestorsOf, buildPathTree, type PathTreeNode } from "@shared/foundation/path";
 import { matchesWords, taskNumberTexts } from "@shared/tasks/search";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 
-/** タスク候補の見出し（タスク候補の中のフォルダ。画面では「フォルダ」と呼ぶ）1 つと、その中のまだ完了・取消にしていない候補 */
-export interface CandidateHeadingView {
-  heading: string;
+/** 1 つの階層の中身（フォルダが先・名前の順。候補はまだ完了・取消にしていないものだけ） */
+interface CandidateLevel {
+  folders: CandidateFolderView[];
   items: CandidateItem[];
 }
 
-export interface CandidateView {
-  /** 直下の候補（見出しの外。タスク候補にあるものだけ） */
-  loose: CandidateItem[];
-  /** 見出し（候補のない見出しも。検索の間は当たった候補のある見出しだけ） */
-  headings: CandidateHeadingView[];
-  /** 済んだ候補・やめた候補（見出しによらず 1 つにまとめる） */
+/** タスク候補の中のフォルダ（コードでは見出し heading）1 つと、その中 */
+export interface CandidateFolderView extends CandidateLevel {
+  /** タスク候補のフォルダからの相対（「a/b」） */
+  heading: string;
+  /** 最後の 1 つの名前（一覧に出す） */
+  name: string;
+  /** 中の候補の数（中のフォルダの分も） */
+  count: number;
+}
+
+/** タスク候補の一覧（直下の中身。空のフォルダも入れる。検索の間は当たった候補と、その親のフォルダだけ） */
+export interface CandidateView extends CandidateLevel {
+  /** 済んだ候補・やめた候補（フォルダによらず 1 つにまとめる。並びはフォルダの木の上から順） */
   closed: CandidateItem[];
 }
 
@@ -40,21 +48,46 @@ export interface BoardView {
 }
 
 /** タスク候補に出すもの（候補・フォルダ）があるか */
-export const hasCandidate = (c: CandidateView): boolean => c.loose.length > 0 || c.headings.length > 0 || c.closed.length > 0;
+export const hasCandidate = (c: CandidateView): boolean => c.items.length > 0 || c.folders.length > 0 || c.closed.length > 0;
+
+/** フォルダの候補の数の合計（中のフォルダの分はそれぞれの count に入っている） */
+const folderCount = (folders: readonly CandidateFolderView[]): number => folders.reduce((n, f) => n + f.count, 0);
+
+/** 候補の一覧を木にする（headings は空でも出すフォルダ。途中のフォルダは buildPathTree が補う） */
+const candidateTree = (items: readonly CandidateItem[], headings: readonly string[]): PathTreeNode[] =>
+  buildPathTree([...headings.map((path) => ({ path, dir: true })), ...items.map((i) => ({ path: i.path, dir: false }))]);
+
+function candidateLevel(nodes: readonly PathTreeNode[], byPath: ReadonlyMap<string, CandidateItem>): CandidateLevel {
+  const level: CandidateLevel = { folders: [], items: [] };
+  for (const node of nodes) {
+    if (node.dir) {
+      const inner = candidateLevel(node.children, byPath);
+      level.folders.push({ ...inner, heading: node.path, name: node.name, count: inner.items.length + folderCount(inner.folders) });
+    } else {
+      const item = byPath.get(node.path);
+      if (item) level.items.push(item);
+    }
+  }
+  return level;
+}
+
+/** 1 つの階層から下の候補（一覧の上から順） */
+const itemsBelow = (level: CandidateLevel): CandidateItem[] => [...level.folders.flatMap(itemsBelow), ...level.items];
+
+/** 一覧に出している候補のすべて（済んだ候補・やめた候補も） */
+export const allCandidates = (c: CandidateView): CandidateItem[] => [...itemsBelow(c), ...c.closed];
 
 /**
- * 一覧を取り込み待ち・タスク候補・タスクの大グループと状態のまとまりに分ける（並びはコアの返した順のまま。タスクは compareTasks・候補は名前の順）。
+ * 一覧を取り込み待ち・タスク候補・タスクの大グループと状態のまとまりに分ける（タスクの並びはコアの返した順のまま = compareTasks。候補はここで木にして並べる）。
  * hits は検索の結果（null = 絞らない）。絞る間は当たりのないフォルダ・タスク候補を出さない。取り込み待ちはコアの検索に入らないので、words（探す言葉）でここで絞る
  */
 export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words: readonly string[] = []): BoardView {
   const taskHit = (t: TaskSummary) => hits === null || hits.tasks.includes(t.number);
   const candidateHit = (i: CandidateItem) => hits === null || hits.candidates.includes(i.path);
   const items = board.candidates.filter(candidateHit);
-  const open = items.filter((i) => i.state === "open");
-  const headings = board.candidate_headings
-    .map((heading) => ({ heading, items: open.filter((i) => i.heading === heading) }))
-    .filter((h) => hits === null || h.items.length > 0);
-  const candidates: CandidateView = { loose: open.filter((i) => i.heading === null), headings, closed: items.filter((i) => i.state !== "open") };
+  const byPath = new Map(items.map((i) => [i.path, i]));
+  const levelOf = (open: boolean, headings: readonly string[]) => candidateLevel(candidateTree(items.filter((i) => (i.state === "open") === open), headings), byPath);
+  const candidates: CandidateView = { ...levelOf(true, hits === null ? board.candidate_headings : []), closed: itemsBelow(levelOf(false, [])) };
   const tasks = board.tasks.filter(taskHit);
   const phases = TASK_PHASES.map((phase) => ({
     phase,
@@ -74,7 +107,7 @@ export const phaseTaskCount = (phase: PhaseGroupView): number => phase.states.re
 
 /** タブと検索の見出しの件数（タスクは完了・取消も、候補は完了・取消にしていないものだけ） */
 export const taskCount = (view: BoardView): number => view.phases.reduce((n, p) => n + phaseTaskCount(p), 0);
-export const candidateCount = ({ candidates: c }: BoardView): number => (c ? c.loose.length + c.headings.reduce((n, h) => n + h.items.length, 0) : 0);
+export const candidateCount = ({ candidates: c }: BoardView): number => (c ? c.items.length + folderCount(c.folders) : 0);
 
 /** 大グループのまとまりがはじめに開いているか（たまっていく完了・取消は畳む。状態の小見出しは、はじめ開く） */
 export const phaseOpenByDefault = (phase: TaskPhase): boolean => phase !== "done" && phase !== "cancelled";
@@ -94,12 +127,17 @@ export function withoutTask(board: TaskBoard, number: number): TaskBoard {
   return board.tasks.some((t) => t.number === number) ? { ...board, tasks: board.tasks.filter((t) => t.number !== number) } : board;
 }
 
-/** 操作の応答の候補を一覧に入れる（同じパスは置き換え、新しいものは後ろへ。並びは次に取り直したときにそろう） */
+/** フォルダを、途中のフォルダと一緒に足す（コアの一覧と同じ形。開閉の覚えのキーは candidate_headings から作るので、途中が抜けると、閉じたことを読めない）。みなあれば同じ値 */
+function withHeading(headings: string[], heading: string): string[] {
+  const added = [...ancestorsOf(heading), heading].filter((h) => !headings.includes(h));
+  return added.length > 0 ? [...headings, ...added] : headings;
+}
+
+/** 操作の応答の候補を一覧に入れる（同じパスは置き換え、新しいものは後ろへ。並びは描くときの木が決める） */
 export function withCandidateItem(board: TaskBoard, item: CandidateItem): TaskBoard {
   const at = board.candidates.findIndex((i) => i.path === item.path);
   const candidates = at < 0 ? [...board.candidates, item] : board.candidates.map((i, k) => (k === at ? item : i));
-  const headings = item.heading !== null && !board.candidate_headings.includes(item.heading) ? [...board.candidate_headings, item.heading] : board.candidate_headings;
-  return { ...board, exists: true, candidates, candidate_headings: headings };
+  return { ...board, exists: true, candidates, candidate_headings: item.heading === null ? board.candidate_headings : withHeading(board.candidate_headings, item.heading) };
 }
 
 /** タスク化した・ゴミ箱に入れた候補を一覧から外す（見出しは残す） */
