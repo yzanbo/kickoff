@@ -1,0 +1,60 @@
+/* タスクの一覧のタブ（features/tasks/list/TaskListTabs）: 「タスク」「タスク候補」を下線で選ぶ。名前の後ろに件数と、見ていないタブの印。右端に「＋」 */
+@layer feature {
+  .tasks-tabs-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding-right: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tasks-tabs {
+    display: flex;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .tasks-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: -1px;
+    padding: 5px 8px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    font: inherit;
+    font-size: var(--fs-13);
+    white-space: nowrap;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .tasks-tab:hover {
+    color: var(--text);
+  }
+
+  .tasks-tab[aria-selected="true"] {
+    border-bottom-color: var(--accent);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .tasks-tab-count {
+    font-size: var(--fs-11);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .tasks-tab-mark {
+    display: inline-flex;
+    color: var(--accent-fg);
+  }
+
+  .tasks-tab-mark:is([data-kind="pending"], [data-kind="proposals"]) {
+    color: var(--state-needs-input);
+  }
+}

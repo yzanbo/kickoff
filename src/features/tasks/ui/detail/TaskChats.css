@@ -1,5 +1,51 @@
-/* 1 件の画面の「チャット」の欄（features/tasks/detail/TaskChats）: 行は状態の印・名前（押すと開く）・状態の名前と外す ×。子チャットは行の下に畳む */
+/* 1 件の画面の「チャット」の欄（features/tasks/detail/TaskChats）: 行は状態の印・名前（押すと開く）・状態の名前と外す ×。子チャットは行の下に畳む。畳んだ見出しの右に中の様子 */
 @layer feature {
+  /* 欄の見出しの右端（作業の欄の数と同じ字）。狭ければ後ろの状態から省く */
+  .task-chats-states {
+    display: flex;
+    min-width: 0;
+    gap: 8px;
+    padding-right: 4px;
+    overflow: hidden;
+    font-size: var(--fs-11);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .task-chats-state {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+  }
+
+  /* 印は見出しの小さな文字に合わせて小さく（chat の ChatStateCounts と同じ） */
+  .task-chats-state .status-slot {
+    width: 12px;
+    height: 14px;
+  }
+
+  .task-chats-state .status-slot svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  .task-chats-state .status-ring {
+    width: 9px;
+    height: 9px;
+  }
+
+  /* 畳んだ「子チャット」「ファイルのチャット」の状態ごとの数。件数（右端に寄せてある）の後ろに置く（サイドバーの子チャットと同じ並び） */
+  .task-chats-group-states {
+    display: inline-flex;
+    flex: none;
+    order: 1;
+    padding-right: 4px;
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+
   .task-chats {
     margin: 0;
     padding: 0;

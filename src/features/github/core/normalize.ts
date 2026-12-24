@@ -50,6 +50,7 @@ export function toItemSummary(raw: Raw): GitHubItemSummary | null {
   const pr = raw.__typename === "PullRequest";
   const reason = lower(raw.stateReason);
   const text = (v: unknown) => (pr && typeof v === "string" ? v : null);
+  const mergeable = lower(raw.mergeable);
   return {
     kind: pr ? "pr" : "issue",
     number: raw.number,
@@ -58,9 +59,14 @@ export function toItemSummary(raw: Raw): GitHubItemSummary | null {
     state_reason: reason === "reopened" ? null : reason,
     url: String(raw.url ?? ""),
     is_draft: pr && raw.isDraft === true,
+    review_decision: pr ? (lower(raw.reviewDecision) as GitHubReviewDecision | null) : null,
+    checks: pr ? rollupStateOf(nodes(raw.commits)[0]?.commit?.statusCheckRollup?.state) : null,
     head_ref: text(raw.headRefName),
     base_ref: text(raw.baseRefName),
     head_owner: text(raw.headRepositoryOwner?.login),
+    merge_conflict: pr && (mergeable === "mergeable" || mergeable === "conflicting") ? mergeable === "conflicting" : null,
+    approvals: pr ? approvalCount(raw.latestOpinionatedReviews) : null,
+    merged_at: text(raw.mergedAt),
   };
 }
 

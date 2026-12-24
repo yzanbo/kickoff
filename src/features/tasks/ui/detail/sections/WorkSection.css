@@ -1,0 +1,83 @@
+/*
+ * 1 件の画面の欄（features/tasks/detail/sections/WorkSection と、資料の欄・記録）: 作業の欄の見出しは薄い背景と太字、いまの作業の欄は色付きの背景。
+ * 資料の欄と記録には背景を付けない。件数と進みは右端にそろえる。行の間に薄い区切り線を入れ、階層の線は、欄が重なっても目立たないよう薄くする（この画面の中だけ）
+ */
+@layer feature {
+  .task-section-head {
+    background: var(--fill-subtle);
+  }
+
+  .task-section-head .task-section-name {
+    font-weight: 600;
+  }
+
+  .task-section[data-current] > .task-section-head {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+
+  /* 中身がない欄（まだありません・なし） */
+  .task-section[data-faded] > .task-section-head {
+    background: color-mix(in srgb, var(--fill-subtle) 50%, transparent);
+  }
+
+  .task-section[data-faded] > .task-section-head .task-section-name {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .task-section-done {
+    margin-left: 5px;
+    color: var(--accent-fg);
+    vertical-align: -2px;
+  }
+
+  .task-section-current {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: 1px;
+  }
+
+  .task-section-note {
+    flex: none;
+    padding-right: 4px;
+    font-size: var(--fs-11);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .task-section-note[data-tone="warn"] {
+    color: var(--state-needs-input);
+  }
+
+  /* 「設計」の欄の設計書の名前（時刻を右端に寄せる） */
+  .task-section-file {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* 資料の欄と記録の件数も、右の操作の後ろに置いて、作業の欄と同じ右端にそろえる */
+  .task-detail-body .custom-group-count {
+    order: 1;
+    padding-right: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 右に様子の言葉がある見出しは、欄の名前（短い）を縮めず、言葉のほうを省く */
+  .task-detail-body .custom-group-head:has(> :is(.task-github-head-marks, .task-chats-states)) > .custom-group-name {
+    min-width: max-content;
+  }
+
+  /* 行の間の薄い区切り線 */
+  :is(.task-step-item, .task-finding-item, .task-chat, .task-ref, .task-github-row, .task-event) + :is(.task-step-item, .task-finding-item, .task-chat, .task-ref, .task-github-row, .task-event) {
+    border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  }
+
+  .task-detail-body .collapse.indent > .collapse-inner {
+    border-left-color: color-mix(in srgb, var(--border-strong) 45%, transparent);
+  }
+}

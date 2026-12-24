@@ -97,11 +97,13 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
       const bases = { notesDir: deps.notes.dirOf(project), project };
       return {
         task: summary,
+        stall: deps.locks.stallOf(row),
         step_lists: steps.lists.list(row.id),
         steps: steps.list(row.id),
         reviews: reviews.listReviews(row.id),
         viewpoints: reviews.viewpoints.listViewpoints(row.id),
         findings: reviews.listFindings(row.id),
+        fix_target_ids: reviews.fixRecords.targetIdsOf(row.id, row.state),
         github_links: githubLinks.list(row.id),
         refs: await Promise.all(tasks.refs.list(row.id).map((r) => refViewOf(bases, r, tasks.get))),
         chats: deps.chatsOf(project, row),

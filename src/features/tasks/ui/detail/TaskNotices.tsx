@@ -1,9 +1,7 @@
 import "./TaskNotices.css";
 import type { TaskSummary } from "@shared/tasks/types";
 import { Notice } from "@/foundation/ui/kit/Notice";
-import { editCancelReason, moveTaskState } from "@/features/tasks/ui/taskActions";
-import { moveLockOf, stateActionsOf } from "@/features/tasks/ui/taskStateModel";
-import { finishedNoticeOf } from "./taskNoticesModel";
+import { editCancelReason } from "@/features/tasks/ui/taskActions";
 
 /** 取消の理由（状態のすぐ下。直せる。書かれていなければ「理由が書かれていません［書く］」） */
 export function CancelReason({ projectId, task }: { projectId: number; task: TaskSummary }) {
@@ -19,36 +17,12 @@ export function CancelReason({ projectId, task }: { projectId: number; task: Tas
   );
 }
 
-/**
- * フォルダが見つからない・ステップや直す指摘が全部済んだ（taskNoticesModel.ts）の知らせ。
- * 全部済んだ知らせのボタンは、ロック中は押せず、乗せると作業中のチャットを出す（そのチャットが止まるまで人は移せず、押してもコアが断るため）
- */
-export function TaskNotices({ projectId, task }: { projectId: number; task: TaskSummary }) {
-  const finished = finishedNoticeOf(task);
-  const moveOn = finished === null ? undefined : stateActionsOf(task).find((a) => a.to === finished.to);
-  const blocked = moveLockOf(task);
+/** フォルダが見つからない知らせ */
+export function FolderMissingNotice({ task }: { task: TaskSummary }) {
+  if (!task.folder_missing) return null;
   return (
-    <>
-      {task.folder_missing && (
-        <Notice look="boxed" className="task-notice" role="status">
-          フォルダ「{task.folder}」が見つかりません。名前を変えた・動かした・ゴミ箱に入れたあと、見つけ直せませんでした（元の名前に戻すか、ゴミ箱から戻すと見つかります）。
-        </Notice>
-      )}
-      {finished && moveOn && (
-        <Notice look="boxed" className="task-notice task-notice-done" role="status">
-          <span>{finished.text}</span>
-          <button
-            type="button"
-            className="btn btn-primary"
-            data-size="sm"
-            disabled={blocked !== null}
-            data-tip={blocked ?? undefined}
-            onClick={() => void moveTaskState(projectId, task, moveOn, "notice")}
-          >
-            {moveOn.label}
-          </button>
-        </Notice>
-      )}
-    </>
+    <Notice look="boxed" className="task-notice" role="status">
+      フォルダ「{task.folder}」が見つかりません。名前を変えた・動かした・ゴミ箱に入れたあと、見つけ直せませんでした（元の名前に戻すか、ゴミ箱から戻すと見つかります）。
+    </Notice>
   );
 }

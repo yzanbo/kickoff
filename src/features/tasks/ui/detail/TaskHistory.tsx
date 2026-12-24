@@ -1,14 +1,15 @@
 import "./TaskHistory.css";
 import { History } from "lucide-react";
-import { ACTOR_LABELS, type TaskEvent } from "@shared/tasks/types";
-import { useFold } from "@/foundation/ui/hooks/useFold";
+import { ACTOR_LABELS, type TaskDetail } from "@shared/tasks/types";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { eventText } from "@/features/tasks/ui/taskEventModel";
+import { useSectionFold } from "./sections/useSectionFold";
 
 /** 「記録」の欄（はじめ畳む。古い順に、誰が・いつ・何が変わったか） */
-export function TaskHistory({ events }: { events: readonly TaskEvent[] }) {
-  const fold = useFold("tasks", "detail:history", { defaultOpen: false });
+export function TaskHistory({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
+  const { events } = detail;
+  const fold = useSectionFold(projectId, detail.task, "history", false);
   return (
     <FoldSection look={FOLD_ROW} icon={History} label="記録" count={events.length} open={fold.open} onToggle={fold.toggle}>
       {events.length === 0 ? (

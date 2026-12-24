@@ -1,4 +1,4 @@
-/* 片付けの知らせ（features/tasks/closing）。地と色は 1 件の画面の知らせ（detail/TaskNotices.css の task-notice）と同じ */
+/* 片付けの知らせ（features/tasks/closing）と、「次にやること」の枠の中の片付け。知らせの地と色は 1 件の画面の知らせ（detail/TaskNotices.css の task-notice）と同じ */
 @layer feature {
   /* 文・選び・ボタンを縦に並べる（× は文の右端）。task-notice の並べ方を、CSS を読む順によらず上書きする */
   .task-notice.task-closing-notice {
@@ -13,9 +13,22 @@
     gap: 8px;
   }
 
+  .task-closing-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--fs-12);
+  }
+
   .task-closing-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .task-closing-panel .task-closing-actions {
+    justify-content: flex-end;
+    gap: 6px;
   }
 }

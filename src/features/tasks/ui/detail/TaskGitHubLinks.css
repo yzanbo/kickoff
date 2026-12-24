@@ -1,8 +1,52 @@
 /*
  * 1 件の画面の GitHub 欄（features/tasks/detail/TaskGitHubLinks・TaskGitHubLinkRow）:
- * 関連する PR・Issue の URL 追加フォームと一覧（1 行目は題名、2 行目は種類・リポジトリ名・番号・状態とブランチ（狭ければ状態・ブランチは次の行）。Kickoff 内/保存 URL で開く・外す）
+ * 見出しの右の状態の言葉、関連する PR・Issue の URL 追加フォームと一覧（1 行目は状態と題名、2 行目は種類・番号と CI・衝突・承認かマージした日時、3 行目はブランチ。Kickoff 内/保存 URL で開く・外す）
  */
 @layer feature {
+  /* 見出しの右の言葉（件数の前） */
+  .task-github-head-marks {
+    display: flex;
+    min-width: 0;
+    gap: 8px;
+    padding-right: 4px;
+    overflow: hidden;
+    font-size: var(--fs-11);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  /* 入りきらない状態は次の行へ回して隠す（1 つも入らないほど狭ければ「…」で省く）。赤いものは外に置いて残す */
+  .task-github-states {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+    height: 1.5em;
+    line-height: 1.5;
+    column-gap: 8px;
+    overflow: hidden;
+  }
+
+  .task-github-mark {
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .task-github-mark[data-pr-state],
+  .task-github-state[data-pr-state] {
+    color: var(--pr-color);
+  }
+
+  /* 直さないとマージできないもの */
+  .task-github-mark[data-problem],
+  .task-github-check[data-problem] {
+    color: var(--ng);
+  }
+
   .task-github-add {
     display: flex;
     flex-direction: column;
@@ -63,17 +107,22 @@
     gap: 6px;
   }
 
-  .task-github-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* 題名は 2 行まで（状態の名前は 1 行目の先頭に残す） */
+  .task-github-first {
+    align-items: baseline;
   }
 
-  /*
-   * 2 行目は「種類・リポジトリ・番号」のまとまり・状態・言葉・ブランチの単位で折り返す（flex は縮める前の幅で行を分けるので、部品を 1 つずつ並べると
-   * 長いリポジトリ名が行ごと回る）。状態の名前・番号・言葉は縮めず、ブランチは 12em 残らなければ次の行へ回って幅いっぱいに使う
-   */
+  .task-github-title {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  /* 2 行目は「種類・リポジトリ・番号」のまとまりと、1 つずつの言葉の単位で折り返す */
   .task-github-meta {
     flex-wrap: wrap;
     row-gap: 2px;
@@ -88,6 +137,7 @@
   }
 
   .task-github-state,
+  .task-github-check,
   .task-github-note {
     flex: none;
     white-space: nowrap;
@@ -95,7 +145,6 @@
 
   .task-github-branches {
     display: flex;
-    flex: 1 1 12em;
     min-width: 0;
     gap: 4px;
     font-family: var(--mono);

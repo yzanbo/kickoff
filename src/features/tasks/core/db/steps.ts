@@ -131,10 +131,10 @@ export function createStepStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         const row = lists.get(id);
         return row && row.task_id === taskId ? toList(row) : undefined;
       },
-      /** 次の番号で作る（番号は種類ごとに 1 から）。作ったリストが、いまのリストになる */
-      create(taskId: number, kind: StepListKind, findingCount: number | null, at: string): TaskStepList {
+      /** 次の番号で作る（番号は種類ごとに 1 から）。作ったリストが、いまのリストになる（usedAt に前の時刻を渡したときを除く） */
+      create(taskId: number, kind: StepListKind, findingCount: number | null, at: string, usedAt = at): TaskStepList {
         const { next } = selectNextNumber.get(taskId, kind) as { next: number };
-        return toList(lists.insert({ task_id: taskId, kind, number: next, finding_count: findingCount, created_at: at, used_at: at }));
+        return toList(lists.insert({ task_id: taskId, kind, number: next, finding_count: findingCount, created_at: at, used_at: usedAt }));
       },
       /** いまのリストにする（状態に入って使い回すとき） */
       use: (id: number, at: string): TaskStepList => toList(lists.update(id, { used_at: at })),

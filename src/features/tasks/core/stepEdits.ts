@@ -8,7 +8,7 @@ import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
 import type { TaskService } from "./service";
 import { addPlaceOf } from "./stepListModel";
-import { currentListFor } from "./stepLists";
+import { currentListFor, implListFor } from "./stepLists";
 
 export function createStepEdits(s: TaskService, clock: Pick<Clock, "iso">) {
   const stepOf = (t: TaskRow, stepId: number): TaskStep => {
@@ -21,14 +21,15 @@ export function createStepEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     if (!t) throw new Invalid("ステップの文を書いてください");
     return t;
   };
-  /** リストの行を足す（after を渡したらその行のリスト、list_id を渡したらそのリスト、どちらもなければいまのリスト） */
+  /** リストの行を足す（after を渡したらその行のリスト、list_id を渡したらそのリスト、list_kind なら実装のリスト、どれもなければいまのリスト） */
   const addRun = (t: TaskRow, body: NewStepBody): TaskStep => {
     const text = textOf(body.text);
     const goal = body.goal === true;
     if (goal && body.after !== undefined) throw new Invalid("完了条件にする行は、位置を指定せずに足してください（いちばん下に入ります）");
+    if (body.list_kind !== undefined && (body.after !== undefined || body.list_id !== undefined)) throw new Invalid("リストの種類は、位置もリストも指定しないときだけ選べます");
     const after = body.after != null ? stepOf(t, body.after) : null;
     if (after && body.list_id !== undefined && after.list_id !== body.list_id) throw new Invalid(`ID ${after.id} のステップはリスト ${body.list_id} にありません`);
-    const listId = after?.list_id ?? body.list_id ?? currentListFor(s, t, clock.iso()).id;
+    const listId = after?.list_id ?? body.list_id ?? (body.list_kind === undefined ? currentListFor : implListFor)(s, t, clock.iso()).id;
     if (!s.steps.lists.get(t.id, listId)) throw new NotFound("ステップのリストが見つかりません");
     const place = addPlaceOf(body.after, goal, s.steps.goalOf(listId)?.id ?? null);
     return s.steps.add(t.id, text, listId, place, goal);

@@ -17,7 +17,7 @@ test("ステップ作成: その種類のいちばん新しいリストにチェ
   assert.deepEqual(listOnEnter("impl_step_writing", "impl_waiting", [], null), { list: { create: "impl" }, confirm: false });
   assert.deepEqual(listOnEnter("impl_step_writing", "impl_waiting", [list(1, "impl")], null), { list: { reuse: 1 }, confirm: false });
   assert.deepEqual(listOnEnter("impl_step_writing", "implementing", [list(1, "impl", { checked: true })], null), { list: { create: "impl" }, confirm: false });
-  // 後に直しのリストがあっても、チェックのない実装のリストを使い回す（使い回したリストが、いまのリストになる）
+  // 後に修正のリストがあっても、チェックのない実装のリストを使い回す（使い回したリストが、いまのリストになる）
   assert.deepEqual(listOnEnter("impl_step_writing", "impl_review_checking", [list(1, "impl"), list(2, "fix")], null), { list: { reuse: 1 }, confirm: false });
   assert.deepEqual(listOnEnter("impl_review_fix_step_writing", "impl_review_checking", [list(1, "impl", { checked: true })], null), { list: { create: "fix" }, confirm: false });
   assert.deepEqual(listOnEnter("impl_review_fix_step_writing", "impl_review_fixing", [list(1, "impl"), list(2, "fix")], null), { list: { reuse: 2 }, confirm: false });
@@ -33,7 +33,7 @@ test("実装中: いちばん新しい実装のリストの続き（チェック
   assert.deepEqual(listOnEnter("implementing", "impl_waiting", [], null), { list: { create: "impl" }, confirm: true });
 });
 
-test("修正中: 修正ステップ作成から来たらいちばん新しい直しのリスト。ほかから来たら、終えたレビューのあとに作ったものの続きで、前に作ったものなら新しく作る", () => {
+test("修正中: 修正ステップ作成から来たらいちばん新しい修正のリスト。ほかから来たら、終えたレビューのあとに作ったものの続きで、前に作ったものなら新しく作る", () => {
   const lists = [list(1, "impl", { checked: true }), list(2, "fix", { checked: true })];
   const before = "2026-12-05T00:00:00.000Z";
   assert.deepEqual(listOnEnter("impl_review_fixing", "impl_review_fix_step_writing", lists, before), { list: { reuse: 2 }, confirm: true });

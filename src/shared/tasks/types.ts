@@ -12,6 +12,7 @@ import type { TaskGitHubLink, TaskGitHubLinkKind } from "./githubLinks";
 import type { TaskLock } from "./lock";
 import type { TaskPromptKind } from "./prompts";
 import type { FindingStatus, ReviewSide, TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
+import type { TaskStall } from "./stall";
 import type { TaskStepList } from "./steps";
 import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
 
@@ -20,7 +21,7 @@ export type { TaskState } from "@shared/chat/chatTask";
 /** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
 export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 
-/** ステップ（やる順の区切り。実装 N・直し N のリストの行。完了条件は行に付けた印で決まる。レビューの観点はレビューの中に持つ） */
+/** ステップ（やる順の区切り。実装 N・修正 N のリストの行。完了条件は行に付けた印で決まる。レビューの観点はレビューの中に持つ） */
 export interface TaskStep {
   id: number;
   text: string;
@@ -320,7 +321,9 @@ export interface TaskEvent {
 /** 1 件の画面（GET /api/projects/:projectId/tasks/:number） */
 export interface TaskDetail {
   task: TaskSummary;
-  /** ステップのリスト（実装 N・直し N。作った順。いまのリストは並びの最後とは限らず、最後に使い始めたもの（currentStepList）） */
+  /** AI の番なのに作業していないあいだの、待っている理由（ロック中・待ちがなければ null） */
+  stall: TaskStall | null;
+  /** ステップのリスト（実装 N・修正 N。作った順。いまのリストは並びの最後とは限らず、最後に使い始めたもの（currentStepList）） */
   step_lists: TaskStepList[];
   steps: TaskStep[];
   /** レビューの記録（両側。始めた順） */
@@ -329,6 +332,8 @@ export interface TaskDetail {
   viewpoints: TaskReviewViewpoint[];
   /** レビュー指摘（ID の順。各指摘に報告・修正・見送り・再指摘の経緯を持つ） */
   findings: TaskReviewFinding[];
+  /** いまの修正の記録の対象の指摘の ID（記録がなければ空。欄ごとの修正の進み（findingHome.ts の sideCountsOf）に使う） */
+  fix_target_ids: number[];
   /** 紐づけた GitHub の PR・Issue */
   github_links: TaskGitHubLink[];
   refs: TaskRefView[];
@@ -355,7 +360,7 @@ export const TASK_SEARCH_MAX = 200;
 export type NewTaskBody = { name: string; from_candidate?: never } | { from_candidate: string; name?: never };
 
 /**
- * 人が状態を移す道（移し方。状態を移す PATCH の via）: menu = 状態のメニュー・drag = 一覧のドラッグ・notice = 1 件の画面の知らせのボタン・
+ * 人が状態を移す道（移し方。状態を移す PATCH の via）: menu = 状態のメニュー・drag = 一覧のドラッグ・notice = 「次にやること」の枠と片付けの知らせのボタン・
  * undo = 元に戻すボタン（［完了にしない］・レビューを中断して戻すなど）・start = 頼むボタン（いまあるチャットへの［実行する］［続ける］。
  * 新しいチャット・レビュー・指摘の修正で頼むルートも start として扱う）。コアはこれで、AI の番（青）の状態へ入れるかを決める
  */
@@ -376,13 +381,15 @@ export interface TaskPatch {
 /**
  * ステップを足す。足すリストは after のステップのリスト（list_id も渡すなら同じリスト）、なければ list_id、どちらもなければいまのリスト（リストがなければ「実装 1」を作る）。
  * 場所は after の後ろ（null ならリストの先頭）。省けば、そのリストの完了条件の行の上（印の行がなければいちばん下）。
- * goal なら完了条件の行として、いちばん下に足す（前の行の印は外れる）
+ * goal なら完了条件の行として、いちばん下に足す（前の行の印は外れる）。list_kind は after・list_id の代わりで、最後に使った実装のリストに足す
+ * （なければ作る。いまのリストが修正のリストでも替えない）
  */
 export interface NewStepBody {
   text: string;
   after?: number | null;
   list_id?: number;
   goal?: boolean;
+  list_kind?: "impl";
 }
 
 /** ステップを変える（goal はその行へ完了条件の印を付け替える。並びは変えない） */

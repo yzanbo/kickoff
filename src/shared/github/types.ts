@@ -91,10 +91,20 @@ export interface GitHubNumberRef {
   number: number;
 }
 
-/** 番号で引いた PR・Issue の要約（タスクの「GitHub」欄の行と、AI に渡すタスクの文。ブランチは PR だけ） */
-export interface GitHubItemSummary extends Pick<GitHubItem, "kind" | "number" | "title" | "state" | "state_reason" | "url" | "is_draft" | "head_ref" | "base_ref"> {
+/**
+ * 番号で引いた PR・Issue の要約（タスクの「GitHub」欄の行と、AI に渡すタスクの文。ブランチ・CI・レビュー・マージのことは PR だけで、issue は null）。
+ * AI に渡す文は CI・衝突・承認を使わない（変わるたびに、タスクの文脈が丸ごと添え直されるため）
+ */
+export interface GitHubItemSummary
+  extends Pick<GitHubItem, "kind" | "number" | "title" | "state" | "state_reason" | "url" | "is_draft" | "review_decision" | "checks" | "head_ref" | "base_ref"> {
   /** PR の元のリポジトリの持ち主（フォークの PR なら、引いたリポジトリの持ち主と違う。issue と、元のリポジトリが消された PR は null） */
   head_owner: string | null;
+  /** マージ先と衝突しているか（GitHub がまだ計算していなければ null。衝突なしと言い切らない） */
+  merge_conflict: boolean | null;
+  /** 承認の数（人ごとのいちばん新しい賛否のレビュー） */
+  approvals: number | null;
+  /** マージした日時（ISO。マージしていなければ null） */
+  merged_at: string | null;
 }
 
 /**

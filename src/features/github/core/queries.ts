@@ -32,11 +32,13 @@ export const lookupQuery = (numbers: readonly number[]): string => `query($owner
   }
 }`;
 
-/** 番号で引く PR・Issue の要約（タスクの GitHub 紐づけ。題名・状態・ブランチだけ） */
+/** 番号で引く PR・Issue の要約（タスクの GitHub 紐づけ。題名・状態・ブランチと、PR のマージを止めているもの） */
 const SUMMARY_FIELDS = `
   __typename
   ... on Issue { number title state url stateReason }
-  ... on PullRequest { number title state url isDraft headRefName baseRefName headRepositoryOwner { login } }`;
+  ... on PullRequest { number title state url isDraft headRefName baseRefName headRepositoryOwner { login } reviewDecision mergeable mergedAt
+    latestOpinionatedReviews(first: 100) { nodes { state } }
+    commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }`;
 
 /**
  * いくつものリポジトリの番号を 1 回で引く（同じホストの分。リポジトリは別名 r<並び> で、持ち主と名前は変数 $owner<並び>・$name<並び>。

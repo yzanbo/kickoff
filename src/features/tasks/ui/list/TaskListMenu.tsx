@@ -85,7 +85,7 @@ function PendingItems({ s, folder }: { s: TaskListState; folder: PendingFolder }
   ]);
 }
 
-/** 「タスク候補」の大見出しの行の右クリック: 直下にタスク候補を入れる・フォルダを作る */
+/** 「タスク候補」のタブ（検索の間は見出しの行）の右クリック: 直下にタスク候補を入れる・フォルダを作る */
 function CandidatesItems({ s }: { s: TaskListState }) {
   return menuGroups([
     [

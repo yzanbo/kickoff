@@ -119,14 +119,14 @@ export function matchesImplWorkplace(chat: Pick<Chat, "worktree_path">, impl: Im
   return false;
 }
 
-/** 実装の作業場所を、頼んだ・移したチャットの作業場所で記録する状態（作業のリストを持つ状態 = 実装・直しのステップ作成と作業中） */
+/** 実装の作業場所を、頼んだ・移したチャットの作業場所で記録する状態（作業のリストを持つ状態 = 実装・修正のステップ作成と作業中） */
 export const IMPL_WORK_STATES: readonly TaskState[] = TASK_STATES.filter((s) => workListOf(s) !== null);
 
 /**
  * AI が状態を移したときに記録する実装の作業場所（記録しなければ null）。chat は AI のチャットの作業場所（ほかのプロジェクトのチャットなら null で、
  * そのタスクの作業場所ではないので記録しない）、recorded はいまの記録を確かめた結果（記録がなければ null。過去のタスクの補完は使わない）。
  * ステップ作成を通って作業中へ入ったとき（実装ステップ作成 → 実装中・実装後レビュー修正ステップ作成 → 実装後レビュー修正中）は、そのチャットで
- * 実装・直しをするので上書きする。ほかの状態から直接入ったとき（「実装中に戻して」など）は記録を残す（状態を移しても何も消さない決まりに合わせる。
+ * 実装・修正をするので上書きする。ほかの状態から直接入ったとき（「実装中に戻して」など）は記録を残す（状態を移しても何も消さない決まりに合わせる。
  * 本体で相談していたチャットに頼んだだけで記録が本体に変わると、実装したワークツリーのチャットに実装後レビューを頼めなくなるため）。
  * 記録がない・確かめられない（記録したワークツリーを消したなど）ときは、記録がないのと同じに扱い、AI のチャットの作業場所を記録する
  */
@@ -139,7 +139,7 @@ export function aiImplWorkplaceOf(move: { from: TaskState; to: TaskState }, chat
 /**
  * AI が実装を始める・続ける状態へ移したとき、前の実装がそのチャットと違うワークツリーにあれば、そのフォルダ（なければ null）。AI は、進める前に
  * そこへ移るかを利用者に聞く（聞かずに進めると、前の実装がない場所で作り直してしまうため）。chat・recorded は aiImplWorkplaceOf と同じ。
- * ステップを書き終えて実装中へ進んだときは、書く前に聞いてあるので当てない。直しの状態も当てない
+ * ステップを書き終えて実装中へ進んだときは、書く前に聞いてあるので当てない。修正の状態も当てない
  */
 export function implElsewhereOf(move: { from: TaskState; to: TaskState }, chat: TaskWorkplace | null, recorded: ImplWorkplaceResolution | null): string | null {
   if (chat === null || recorded?.kind !== "worktree" || !recorded.recorded) return null;

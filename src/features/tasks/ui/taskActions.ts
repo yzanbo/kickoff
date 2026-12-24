@@ -83,7 +83,7 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 
 /**
  * 状態を移す（取消はダイアログで理由（省ける）と片付けを聞く。ほかはそのまま移す。やめたら移さない）。変えたあとの 1 件を返す。
- * 状態のメニュー・一覧の行を状態の小見出しへ落としたとき・1 件の画面の知らせのボタンで同じ（via に移し方を書き、コアが青へ入れるかを決める）。
+ * 状態のメニュー・一覧の行を状態の小見出しへ落としたとき・「次にやること」の枠のボタンで同じ（via に移し方を書き、コアが青へ入れるかを決める）。
  * 完了へはここから移せない（完了確認の画面が片付けと一緒に移す。closing/useClosing）
  */
 export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction, via: TaskMoveVia): Promise<TaskDetail | null> {

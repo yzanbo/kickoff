@@ -3,10 +3,10 @@ import type { TaskSummary } from "@shared/tasks/types";
 import { openLockChat } from "@/features/tasks/ui/openLockChat";
 import type { LockChatOpen } from "@/features/tasks/ui/taskStateModel";
 
-/** ロックしているチャットを開くボタン（頼むボタンの行・片付けの知らせ。文は lockChatOpenOf） */
-export function LockChatButton({ projectId, task, open }: { projectId: number; task: TaskSummary; open: LockChatOpen }) {
+/** 作業中・待っているチャットを開くボタン（「次にやること」の枠・片付けの知らせ） */
+export function LockChatButton({ projectId, task, open, className = "btn" }: { projectId: number; task: TaskSummary; open: LockChatOpen; className?: string }) {
   return (
-    <button type="button" className="btn" data-size="sm" onClick={() => void openLockChat(projectId, task, open.chatId)}>
+    <button type="button" className={className} data-size="sm" onClick={() => void openLockChat(projectId, task, open.chatId)}>
       <MessageSquare size={14} aria-hidden />
       {open.label}
     </button>

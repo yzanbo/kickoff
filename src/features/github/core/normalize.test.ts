@@ -5,7 +5,7 @@ import { CommandError } from "@/foundation/core/system/exec";
 import { ghApiHostArgs, githubWriteError, parseIncludeOutput } from "./ghApi";
 import { GH_LOGGED_OUT, GH_MISSING, GH_UNREACHABLE, ghFailureMessage, ghUnreachable } from "./gh";
 import { reviewPayload } from "./writes";
-import { eventText, toCheck, toItem, toMergeAbility, toMergeState, toPullFile, toThreads, toTimeline, toViewer } from "./normalize";
+import { eventText, toCheck, toItem, toItemSummary, toMergeAbility, toMergeState, toPullFile, toThreads, toTimeline, toViewer } from "./normalize";
 
 const user = (login: string) => ({ login, avatarUrl: `https://a/${login}` });
 
@@ -58,6 +58,22 @@ test("toItem: issue と PR の 1 件（状態は小文字・閉じ方・PR だ�
   assert.equal(pr?.head_ref, "fix");
   assert.equal(toItem({ __typename: "Discussion", number: 1 }), null);
   assert.equal(toItem(null), null);
+});
+
+test("toItemSummary: PR のマージを止めているもの（衝突はまだ計算していなければ null）とマージした日時。issue は null", () => {
+  const raw = { __typename: "PullRequest", number: 1, title: "t", state: "OPEN", url: "u" };
+  const pr = toItemSummary({
+    ...raw,
+    reviewDecision: "CHANGES_REQUESTED",
+    mergeable: "CONFLICTING",
+    latestOpinionatedReviews: { nodes: [{ state: "APPROVED" }, { state: "CHANGES_REQUESTED" }] },
+    commits: { nodes: [{ commit: { statusCheckRollup: { state: "FAILURE" } } }] },
+  });
+  assert.deepEqual([pr?.review_decision, pr?.merge_conflict, pr?.approvals, pr?.checks, pr?.merged_at], ["changes_requested", true, 1, "failure", null]);
+  assert.deepEqual(["MERGEABLE", "UNKNOWN", undefined].map((mergeable) => toItemSummary({ ...raw, mergeable })?.merge_conflict), [false, null, null]);
+  assert.equal(toItemSummary({ ...raw, state: "MERGED", mergedAt: "2026-12-24T00:00:00Z" })?.merged_at, "2026-12-24T00:00:00Z");
+  const issue = toItemSummary({ ...raw, __typename: "Issue" });
+  assert.deepEqual([issue?.review_decision, issue?.merge_conflict, issue?.approvals, issue?.checks, issue?.merged_at], [null, null, null, null, null]);
 });
 
 test("toTimeline: コメント・レビュー（行のスレッドを結ぶ・空のコメントだけのレビューは出さない）・続けてのコミットは 1 つ・出来事は文", () => {

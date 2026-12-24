@@ -35,13 +35,13 @@ import { useBranchSuggest } from "./useBranchSuggest";
 const NOTHING_PICKED = { target: null, place: null, base: null };
 
 /**
- * 1 件の画面の頼むボタン 1 つ（button）のポップオーバーの状態と、始める操作。state は並べる側が描いている状態（始めている間は始めたときの状態。freeze で止める）。
+ * 1 件の画面の頼むボタン 1 つ（button）のポップオーバーの状態と、始める操作。state は枠が描いている状態（ポップオーバーを開いている間は、開いたときの状態）。
  * open はポップオーバーを開いているか（元のブランチの一覧は、開いている間だけ読む）。
  * 選んだもの（頼む先・作業場所・ブランチと元・頼む文・ステップを書いたら止まる）は、選ぶまでは計算した既定にし、ポップオーバーを閉じても覚える
  * （開き直せば続きから。始めたら既定に戻す）。頼む先を選び直したら、作業場所と元はそのチャットの既定に戻す。頼む文は頼み方の種類ごとで、
  * ボタンの頼み方が変わったら新しいテンプレートの文に戻す。実装後レビューは、選べない行の［実装の作業場所をここにする］で記録を書き換えられる
  */
-export function useTaskStart(projectId: number, detail: TaskDetail, button: StartButton, state: TaskState, freeze: (state: TaskState | null) => void, open: boolean) {
+export function useTaskStart(projectId: number, detail: TaskDetail, button: StartButton, state: TaskState, open: boolean) {
   const { task } = detail;
   const { kind } = button;
   const prompts = useTaskPrompts(projectId);
@@ -115,13 +115,11 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
   /** 始める（始めたら選んだものを既定に戻して done を呼ぶ。確かめでやめたら何もしない。失敗は error に出し、開いたまま直せるようにする） */
   const start = (done: () => void) => {
     if (plan === null || action.busy !== null) return;
-    freeze(state);
     setPicked((p) => ({ ...p, target, place }));
     // 止まる文は頼む文の欄には入れず、送るときに最後に足す（欄で直した文はそのまま覚えておくため）
     const body = withStepStop(plan.text, canStop && stop);
     const record = review?.record ?? null;
-    void action
-      .run("start", async () => {
+    void action.run("start", async () => {
         // 記録したあとで頼めなくても、記録は人が選んだものなので戻さない
         if (record !== null) await setImplWorkplace(projectId, task.number, record);
         const started =
@@ -147,8 +145,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
         setEdited(null);
         setStop(false);
         done();
-      })
-      .then(() => freeze(null));
+      });
   };
 
   /** ［実装の作業場所をここにする］: 確かめてから記録を書き換え、その行を選ぶ（やめたら何もしない。失敗は error に出す） */

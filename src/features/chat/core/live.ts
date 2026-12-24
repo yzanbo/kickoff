@@ -1,5 +1,5 @@
 // 画面に配る作業中の様子 liveOf と送信待ちの様子 queueStateOf（チャットの詳細の live・SSE の chat_live・送信待ちを変える API の応答で同じ形）
-import { reconnectStateOf } from "@/features/chat/core/run/machine/recovery";
+import { reconnectStateOf, resumeWaitOf } from "@/features/chat/core/run/machine/recovery";
 import { holdOf, isBusy, noCompaction, queuePaused, turnOf, waitingEdit } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState } from "@/features/chat/core/run/machine/types";
 import type { ChatLive, QueueState, WorkPhase } from "@shared/chat/chatLive";
@@ -20,6 +20,7 @@ export function liveOf(runtime: ChatRun): ChatLive {
     background,
     retry,
     reconnect: reconnectStateOf(s.gates.recovery),
+    resume_wait: resumeWaitOf(s),
     compacting: compaction.running,
     stopping: p.kind !== "idle" && p.stopRequested,
     drawing_visual: drawingVisual,

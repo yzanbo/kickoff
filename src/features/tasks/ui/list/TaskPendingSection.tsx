@@ -5,10 +5,11 @@ import { formatTaskNumber } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
 import { importStateOf } from "@shared/tasks/importing";
 import { BACKUP_PROBLEM_LABELS, type PendingFolder } from "@shared/tasks/types";
-import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
+import { FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { TaskStateBadge } from "@/features/chat/ui";
 import { BACKUP_PROBLEM_TIPS, importableOf, importLabelOf } from "./pendingModel";
 import { foldKey } from "./foldModel";
+import { FOLD_GROUP } from "./TaskListSections";
 import { progressTipOf } from "./taskRowModel";
 import type { TaskListState } from "./useTaskList";
 
@@ -53,7 +54,7 @@ export function PendingSection({ s, pending }: { s: TaskListState; pending: Pend
   const key = foldKey.pending(s.projectId);
   return (
     <FoldSection
-      look={FOLD_ROW}
+      look={FOLD_GROUP}
       icon={FolderInput}
       label={<span data-tip="「タスク/」にあるのに、まだタスクになっていない番号付きのフォルダ（ゴミ箱から戻した・外から置いたものなど）">取り込み待ち</span>}
       count={pending.length}

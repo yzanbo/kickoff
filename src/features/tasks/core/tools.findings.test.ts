@@ -144,7 +144,7 @@ test("select_findings（「この指摘だけ直して」）: 直す範囲の中
   assert.deepEqual(await checked(), [true, false, false]);
 });
 
-test("修正中の作業の済み具合: 実装後レビュー修正中は「直し N」のステップと ☑ の付いた指摘の両方が済んだときだけ次へ移すよう案内し、片方だけなら残りを添える", async () => {
+test("修正中の作業の済み具合: 実装後レビュー修正中は「修正 N」のステップと ☑ の付いた指摘の両方が済んだときだけ次へ移すよう案内し、片方だけなら残りを添える", async () => {
   const { tools, tool, create, move, add, detail } = await setupTools();
   const n = await create("済み具合");
   await move(n, "impl_review_checking");

@@ -116,6 +116,7 @@ export function createFindingEdits(s: TaskService, reviews: Pick<ReviewEdits, "e
   return {
     /**
      * レビュー指摘を足す（レビュー中なら、その側の回に紐づけ、ほかは回なし）。側は回の側、回がなければ足したときの大グループで決める。
+     * 人が欄を選んで足したとき（body.side）はその側にし、始まっている回が別の側なら回に付けない（指摘と回の側を食い違わせないため）。
      * 部分は実装側だけ（省けばコード）。チップは AI が書き（chip）、人が足したものは「AI に任せてよい」。AI に任せてよいものには ☑ を付ける
      */
     async add(project: Project, number: number, body: NewFindingBody, actor: Actor, workplace: ReviewWorkplace | null = null, chip: ChipInput = {}): Promise<TaskReviewFinding> {
@@ -124,8 +125,9 @@ export function createFindingEdits(s: TaskService, reviews: Pick<ReviewEdits, "e
       if (!title) throw new Invalid("レビュー指摘のタイトルを書いてください");
       // 回を始める前に確かめる（書けない指摘のために回を始めないため）
       const written = actor === "ai" ? chipOfInput(chip) : HUMAN_CHIP;
-      const active = await roundFor(project, t, actor, workplace);
-      const side = active?.side ?? sideOfPhase(taskPhaseOf(t.state));
+      const round = await roundFor(project, t, actor, workplace);
+      const side = body.side ?? round?.side ?? sideOfPhase(taskPhaseOf(t.state));
+      const active = round?.side === side ? round : undefined;
       return commit(project, number, (row) => {
         const finding = s.reviews.addFinding(row.id, {
           reviewId: active?.id ?? null,

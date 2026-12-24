@@ -1,4 +1,4 @@
-// ツールパネルのタスクの一覧のまとめ方（取り込み待ち → タスク候補 → タスクの大グループと状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
+// ツールパネルのタスクの一覧のまとめ方（取り込み待ち・タスクの大グループと状態ごと・タスク候補）と検索での絞り込み、操作の応答で一覧の値を直す関数
 import { compareTasks, statesOfPhase, TASK_PHASES, type TaskPhase, type TaskState } from "@shared/chat/chatTask";
 import { matchesWords, taskNumberTexts } from "@shared/tasks/search";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
@@ -31,16 +31,16 @@ export interface PhaseGroupView {
 }
 
 export interface BoardView {
-  /** 取り込み待ち（一覧のいちばん上。検索の間は番号・名前・フォルダの名前で当たったものだけ） */
+  /** 取り込み待ち（「タスク」のいちばん上。検索の間は番号・名前・フォルダの名前で当たったものだけ） */
   pending: PendingFolder[];
-  /** タスク候補（空でも出す。見出しの行の「＋」で入れるため。null は検索の間に当たりがないときだけ） */
+  /** タスク候補（null は検索の間に当たりがないときだけ） */
   candidates: CandidateView | null;
-  /** 「タスク」の大見出しの下の、大グループのまとまり（流れの順 TASK_PHASES。タスクのない大グループは出さない） */
+  /** 大グループのまとまり（流れの順 TASK_PHASES。タスクのない大グループは出さない） */
   phases: PhaseGroupView[];
 }
 
 /** タスク候補に出すもの（候補・フォルダ）があるか */
-const hasCandidate = (c: CandidateView): boolean => c.loose.length > 0 || c.headings.length > 0 || c.closed.length > 0;
+export const hasCandidate = (c: CandidateView): boolean => c.loose.length > 0 || c.headings.length > 0 || c.closed.length > 0;
 
 /**
  * 一覧を取り込み待ち・タスク候補・タスクの大グループと状態のまとまりに分ける（並びはコアの返した順のまま。タスクは compareTasks・候補は名前の順）。
@@ -66,11 +66,15 @@ export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words
   return { pending, candidates: hits === null || hasCandidate(candidates) ? candidates : null, phases };
 }
 
-/** 一覧に出すものがないか（検索の間は当たりがないか。タスク候補の見出しの行だけのときも空とみなし、空の画面の説明を出す） */
+/** 検索の当たりがないか */
 export const isEmptyView = (view: BoardView): boolean => view.pending.length === 0 && (view.candidates === null || !hasCandidate(view.candidates)) && view.phases.length === 0;
 
 /** 大グループの中のタスクの数（見出しの件数） */
 export const phaseTaskCount = (phase: PhaseGroupView): number => phase.states.reduce((n, g) => n + g.tasks.length, 0);
+
+/** タブと検索の見出しの件数（タスクは完了・取消も、候補は完了・取消にしていないものだけ） */
+export const taskCount = (view: BoardView): number => view.phases.reduce((n, p) => n + phaseTaskCount(p), 0);
+export const candidateCount = ({ candidates: c }: BoardView): number => (c ? c.loose.length + c.headings.reduce((n, h) => n + h.items.length, 0) : 0);
 
 /** 大グループのまとまりがはじめに開いているか（たまっていく完了・取消は畳む。状態の小見出しは、はじめ開く） */
 export const phaseOpenByDefault = (phase: TaskPhase): boolean => phase !== "done" && phase !== "cancelled";

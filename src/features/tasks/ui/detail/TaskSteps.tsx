@@ -1,20 +1,37 @@
 import "./TaskSteps.css";
-import { ChevronDown, ChevronRight, GripVertical, ListChecks, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, GripVertical, Trash2 } from "lucide-react";
 import { ACTOR_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskStep } from "@shared/tasks/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useFold } from "@/foundation/ui/hooks/useFold";
-import { Collapse } from "@/foundation/ui/kit/Collapse";
-import { FOLD_ROW, FoldHead, FoldSection } from "@/foundation/ui/kit/FoldHead";
+import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
-import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { AddDraftSaveNotice } from "./AddDraftSaveNotice";
-import { useMoveCurrentDraft } from "./addDrafts";
+import { DoneFold } from "./sections/DoneFold";
+import { DraftHoldArea, useHeldFold } from "./sections/draftHold";
 import { StepTextEditor } from "./StepTextEditor";
-import { stepListFoldKey, stepRowFoldKey, taskSectionFoldKey } from "./taskFoldKeys";
-import { stepDisplayOf, stepsViewOf, unlistedStepsView, type StepListView } from "./taskStepsModel";
+import { doneFoldKey, stepListFoldKey, stepRowFoldKey } from "./taskFoldKeys";
+import { stepDisplayOf, type StepListView } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
+
+/**
+ * チェックした行は「済んだステップ」へ移って描き直され、ピントが外れるので、隣の行のチェック（なければリストの見出し）へ移す（キーボードで続けて操作できるように）。
+ * 移す先は、動く前の並びから決める
+ */
+function focusNeighborAfter(check: HTMLElement, moved: Promise<unknown>): void {
+  const row = check.closest("li");
+  const list = check.closest<HTMLElement>(".task-step-list");
+  // 続けて操作すると隣の行も描き直されるので、要素ではなく ID で覚え、移すときに探す
+  const id = ((row?.nextElementSibling ?? row?.previousElementSibling) as HTMLElement | null | undefined)?.dataset.stepId;
+  void moved.then(() =>
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const next = id === undefined ? null : list?.querySelector<HTMLElement>(`[data-step-id="${id}"] .task-step-check`);
+      (next ?? list?.querySelector<HTMLElement>("button"))?.focus();
+    }),
+  );
+}
 
 /** 行の詳細（複数行の 2 行目以降と、チェックした人・時刻） */
 function StepDetails({ step, body }: { step: TaskStep; body: string | null }) {
@@ -41,7 +58,7 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
   const display = stepDisplayOf(step);
   const fold = useFold("tasks", stepRowFoldKey(projectId, number, step.id), { defaultOpen: false });
   return (
-    <li className="task-step-item" data-checked={checked || undefined} {...(editing ? {} : s.drag.itemProps(step.id))}>
+    <li className="task-step-item" data-step-id={step.id} data-checked={checked || undefined} {...(editing ? {} : s.drag.itemProps(step.id))}>
       <div className="task-step" data-editing={editing || undefined}>
         <GripVertical className="task-step-grip muted" size={12} aria-hidden />
         <input
@@ -49,7 +66,7 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
           className="task-step-check"
           checked={checked}
           aria-label={checked ? `「${display.title}」のチェックを外す` : `「${display.title}」をチェックする`}
-          onChange={(e) => s.toggle(step, e.target.checked)}
+          onChange={(e) => focusNeighborAfter(e.currentTarget, s.toggle(step, e.target.checked))}
         />
         {display.hasDetails ? (
           <button
@@ -65,9 +82,9 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
           <span className="task-step-toggle-spacer" aria-hidden />
         )}
         {editing ? (
-          <StepTextEditor className="task-step-field" initial={step.text} maxLength={TASK_TEXT_MAX} onSubmit={(text) => s.saveText(step, text)} onCancel={() => s.setEditing(null)} />
+          <StepTextEditor className="task-step-field" initial={step.text} maxLength={TASK_TEXT_MAX} onSubmit={(text) => s.saveText(step, text)} onCancel={() => s.edit(null)} />
         ) : (
-          <button type="button" className="task-step-text" data-tip="押して直す" onClick={() => s.setEditing(step.id)}>
+          <button type="button" className="task-step-text" data-tip="押して直す" onClick={() => s.edit(step)}>
             <span className="task-step-label">{display.title}</span>
             {step.is_goal && <span className="task-step-goal muted small">完了条件</span>}
           </button>
@@ -89,74 +106,52 @@ function StepRow({ projectId, number, s, step }: { projectId: number; number: nu
   );
 }
 
-/** 1 つのリスト（独立して開閉を保存する。いまのリストは初めは開いて色で示し、前のリストも開けば同じように直せる） */
-function StepList({ projectId, detail, view }: { projectId: number; detail: TaskDetail; view: StepListView }) {
+/** 1 つのリスト: 済んだステップ（1 行に畳む）→ 残り → 足す欄（独立して開閉を保存する。いまのリストは色で示し、前のリストも開けば同じように直せる） */
+export function StepList({ projectId, detail, view }: { projectId: number; detail: TaskDetail; view: StepListView }) {
   const { number } = detail.task;
-  const fold = useFold("tasks", stepListFoldKey(projectId, number, view.key), { defaultOpen: view.defaultOpen });
+  const fold = useHeldFold(useFold("tasks", stepListFoldKey(projectId, number, view.key), { defaultOpen: view.defaultOpen }));
   const s = useTaskSteps(projectId, detail, view);
   const label = (
     <span className="task-step-list-name" data-current={view.current || undefined}>
       {view.head}
     </span>
   );
+  const rows = (steps: readonly TaskStep[]) => (
+    <ol className="task-steps">
+      {steps.map((step) => (
+        <StepRow key={step.id} projectId={projectId} number={number} s={s} step={step} />
+      ))}
+    </ol>
+  );
   return (
     <FoldSection look={FOLD_ROW} wrapClassName="task-step-list" label={label} open={fold.open} onToggle={fold.toggle}>
-      {view.steps.length === 0 && <p className="task-detail-note muted small">{view.texts.empty}</p>}
-      {view.steps.length > 0 && (
-        <ol className="task-steps">
-          {view.steps.map((step) => (
-            <StepRow key={step.id} projectId={projectId} number={number} s={s} step={step} />
-          ))}
-        </ol>
-      )}
-      <input
-        type="text"
-        className="task-step-add"
-        value={s.draft}
-        readOnly={s.saving}
-        aria-busy={s.saving || undefined}
-        maxLength={TASK_TEXT_MAX}
-        placeholder={view.texts.add}
-        aria-label={view.texts.addLabel}
-        onChange={(e) => s.setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (s.saving) return;
-          if (!matchKeyOf(e, fieldKeys.commit)) return;
-          e.preventDefault();
-          s.add();
-        }}
-      />
-      {s.saveFailed && <AddDraftSaveNotice />}
-    </FoldSection>
-  );
-}
-
-/**
- * 「ステップ」の欄: リスト（実装 N・直し N）を作った順に並べ、欄・リスト・各行の開閉を独立して保存する。見出しはいまのリストの名前と進み。
- * 実装中は見出しの下に進みのバーを出す（レビューの観点の進みと、修正中の直す指摘の進みはレビュー指摘欄に出す）
- */
-export function TaskSteps({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
-  const { number, state } = detail.task;
-  const fold = useFold("tasks", taskSectionFoldKey(projectId, number, "steps"), { defaultOpen: true });
-  const view = stepsViewOf(detail);
-  const target = view.lists.find((list) => list.current)?.target;
-  const hasUnlistedDraft = useMoveCurrentDraft(projectId, number, target === "current" ? null : (target ?? null));
-  const lists = hasUnlistedDraft ? [...view.lists, unlistedStepsView("リストを作る前の書きかけ")] : view.lists;
-  const showStepBar = state === "implementing";
-  return (
-    <div className={FOLD_ROW.wrap}>
-      <FoldHead look={FOLD_ROW} icon={ListChecks} label={view.head} open={fold.open} onToggle={fold.toggle} />
-      {showStepBar && (
-        <StepProgressBar
-          task={{ state, steps_checked: view.progress.checked, steps_total: view.progress.total, steps_list: detail.task.steps_list }}
-          className="task-steps-bar"
+      <DraftHoldArea hold={fold.hold}>
+        {view.steps.length === 0 && <p className="task-detail-note muted small">{view.texts.empty}</p>}
+        {s.done.length > 0 && (
+          <DoneFold label="済んだステップ" note={String(s.done.length)} foldKey={doneFoldKey(projectId, number, "steps", view.key)}>
+            {rows(s.done)}
+          </DoneFold>
+        )}
+        {s.left.length > 0 && rows(s.left)}
+        <input
+          type="text"
+          className="task-step-add"
+          value={s.draft}
+          readOnly={s.saving}
+          aria-busy={s.saving || undefined}
+          maxLength={TASK_TEXT_MAX}
+          placeholder={view.texts.add}
+          aria-label={view.texts.addLabel}
+          onChange={(e) => s.setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (s.saving) return;
+            if (!matchKeyOf(e, fieldKeys.commit)) return;
+            e.preventDefault();
+            s.add();
+          }}
         />
-      )}
-      <Collapse open={fold.open} indent>
-        {lists.map((list) => (
-          <StepList key={list.key} projectId={projectId} detail={detail} view={list} />
-        ))}
-      </Collapse>
-    </div>
+        {s.saveFailed && <AddDraftSaveNotice />}
+      </DraftHoldArea>
+    </FoldSection>
   );
 }

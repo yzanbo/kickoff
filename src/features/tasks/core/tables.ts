@@ -62,7 +62,7 @@ export const taskStepsTable = table(
   { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
 );
 
-/** ステップのリスト（実装 N・直し N。ID の順が作った順で、いちばん大きいものが、いまのリスト） */
+/** ステップのリスト（実装 N・修正 N。ID の順が作った順で、いちばん大きいものが、いまのリスト） */
 export const taskStepListsTable = table(
   "task_step_lists",
   {

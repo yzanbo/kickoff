@@ -98,8 +98,15 @@ export function putTaskDetail(projectId: number, detail: TaskDetail): void {
   boardStore.update(projectId, (board) => withTask(board, detail.task));
 }
 
+/** 1 件を読み直し、届くまで待つ（失敗は店の error に出る） */
+export const refreshTaskDetail = (projectId: number, number: number): Promise<void> =>
+  detailStore.reload(detailKey(projectId, number)).then(
+    () => undefined,
+    () => undefined,
+  );
+
 /** 1 件を読み直す（読めなかったときの「もう一度」） */
-export const reloadTaskDetail = (projectId: number, number: number): void => void detailStore.reload(detailKey(projectId, number)).catch(() => undefined);
+export const reloadTaskDetail = (projectId: number, number: number): void => void refreshTaskDetail(projectId, number);
 
 /** 届いている 1 件を直す（ステップの並べ替えを、応答を待たずに見せる） */
 export const updateTaskDetail = (projectId: number, number: number, change: (detail: TaskDetail) => TaskDetail): void =>

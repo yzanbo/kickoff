@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_PHASES } from "@shared/chat/chatTask";
 import { makeCandidateItem, makePendingFolder, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
-import { boardView, candidatesInFolder, isEmptyView, phaseOpenByDefault, phaseTaskCount, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { boardView, candidateCount, candidatesInFolder, isEmptyView, phaseOpenByDefault, phaseTaskCount, taskCount, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
 
 const board = makeTaskBoard({
   tasks: [
@@ -41,6 +41,8 @@ test("一覧のまとめ方: タスク候補は直下・見出し（候補のな
     ],
   );
   assert.deepEqual(view.phases.map(phaseTaskCount), [2, 1, 1]);
+  // タブの件数: タスクは完了も数え、候補は済んだもの・やめたものを除く
+  assert.deepEqual([taskCount(view), candidateCount(view)], [4, 2]);
   assert.equal(isEmptyView(view), false);
 });
 
@@ -80,10 +82,11 @@ test("一覧のまとめ方: 検索の間は当たったものだけ出し、当
   assert.deepEqual(view.phases.map((p) => [p.phase, p.states.map((g) => [g.state, g.tasks.map((t) => t.number)])]), [["spec", [["spec_writing", [2]]]]]);
   const none = boardView(board, { tasks: [], candidates: [] });
   assert.equal(none.candidates, null);
+  assert.deepEqual([taskCount(none), candidateCount(none)], [0, 0]);
   assert.equal(isEmptyView(none), true);
 });
 
-test("一覧のまとめ方: 候補もフォルダもなくてもタスク候補の見出しの行は出し（「＋」で入れるため）、何もなければ空の画面", () => {
+test("一覧のまとめ方: 候補もフォルダもなくても、検索でなければタスク候補は空のまとまりにする（null は当たりがないときだけ）", () => {
   const view = boardView(makeTaskBoard({ tasks: [makeTaskSummary(1)] }), null);
   assert.deepEqual(view.candidates, { loose: [], headings: [], closed: [] });
   assert.equal(isEmptyView(view), false);

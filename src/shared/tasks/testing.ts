@@ -143,12 +143,14 @@ export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}):
     reviews: [],
     viewpoints: [],
     findings: [],
+    fix_target_ids: [],
     github_links: [],
     refs: [],
     chats: [],
     proposals: [],
     events: [],
     impl_workplace: { kind: "main", recorded: false },
+    stall: null,
     ...patch,
   };
 }

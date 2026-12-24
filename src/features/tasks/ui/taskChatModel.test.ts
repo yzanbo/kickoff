@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeTaskDetail, makeTaskSummary } from "@shared/tasks/testing";
-import { chatInTask, chatMembershipChanged, chatsToPick, linkItemOf, taskChatSections, taskChatToOpen, tasksToPick, unlinkOf, withChatUpdate, withoutChat } from "./taskChatModel";
+import { chatInTask, chatMembershipChanged, chatsHeadNoteOf, chatsOfTops, chatsToPick, linkItemOf, taskChatSections, taskChatToOpen, tasksToPick, unlinkOf, withChatUpdate, withoutChat } from "./taskChatModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
 const ids = (chats: readonly { id: number }[]) => chats.map((c) => c.id);
@@ -58,8 +58,25 @@ test("欄の分け方: 直につないだチャットの下に引き継いだ子
     sections.files.map((t) => [t.chat.id, ids(t.children)]),
     [[5, [6]]],
   );
+  assert.deepEqual(ids(chatsOfTops(sections.files)), [5, 6]);
   assert.deepEqual(ids(sections.archived), [7, 8]);
   assert.equal(sections.count, 6);
+});
+
+test("畳んだ見出しの様子: 状態ごとの数を全体の並びで。1 件だけなら数を付けず、急ぐものがなければ「すべて既読」、なければそのわけ", () => {
+  assert.deepEqual(chatsHeadNoteOf(["read", "failed", "unread", "running", "needs_input", "running"], 0), {
+    marks: [
+      { state: "running", text: "作業中 2" },
+      { state: "needs_input", text: "回答待ち 1" },
+      { state: "unread", text: "未読 1" },
+      { state: "failed", text: "失敗 1" },
+    ],
+  });
+  assert.deepEqual(chatsHeadNoteOf(["needs_input"], 3), { marks: [{ state: "needs_input", text: "回答待ち" }] });
+  assert.deepEqual(chatsHeadNoteOf(["read"], 0), { text: "既読" });
+  assert.deepEqual(chatsHeadNoteOf(["read", "read"], 0), { text: "すべて既読" });
+  assert.deepEqual(chatsHeadNoteOf([], 2), { text: "アーカイブ済みのみ" });
+  assert.deepEqual(chatsHeadNoteOf([], 0), { text: "まだありません" });
 });
 
 test("欄の分け方: 子に直のつながりがあれば上に並べ、上に並ぶ先祖が見えない子も上に並べる", () => {

@@ -12,7 +12,7 @@ const submitVisible = (key: string, send: (text: string) => Promise<boolean>) =>
 
 test("リストの欄はそのリストへ、リストがない欄は足す先を指定せず送る", () => {
   assert.deepEqual(stepDraftBody(listDraftTarget(12), "a"), { text: "a", list_id: 12 });
-  assert.deepEqual(stepDraftBody("current", "b"), { text: "b" });
+  assert.deepEqual(stepDraftBody("current", "b"), { text: "b", list_kind: "impl" });
 });
 
 test("送信中は保存に残し、同じ欄の送信を重ねず、成功した書き込みだけ消す", async () => {

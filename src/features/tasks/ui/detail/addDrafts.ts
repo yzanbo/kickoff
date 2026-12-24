@@ -6,7 +6,7 @@ import { clearStoredIds, readSetting, subscribeSetting, writeSetting } from "@/f
 import { createSignal } from "@/foundation/ui/store";
 import { storage } from "@/features/tasks/ui/storage";
 
-/** リストがまだなければ current へ足すと最初のリストができる */
+/** current = 実装のリストがまだないとき（足すと「実装 1」ができる） */
 export type StepDraftTarget = `list:${number}` | "current";
 type AddDraftField = StepDraftTarget | `review:${number}:${ReviewPart | "all"}`;
 
@@ -14,7 +14,7 @@ export const listDraftTarget = (listId: number): StepDraftTarget => `list:${list
 
 /** リストの欄ではそのリストの完了条件の行の上に入る */
 export function stepDraftBody(target: StepDraftTarget, text: string): NewStepBody {
-  return target === "current" ? { text } : { text, list_id: Number(target.slice("list:".length)) };
+  return target === "current" ? { text, list_kind: "impl" } : { text, list_id: Number(target.slice("list:".length)) };
 }
 
 const taskDraftPrefix = (projectId: number, number: number): string => `${projectId}:${number}:`;

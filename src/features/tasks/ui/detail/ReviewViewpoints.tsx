@@ -10,7 +10,7 @@ import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
 import { AddDraftSaveNotice } from "./AddDraftSaveNotice";
 import { StepTextEditor } from "./StepTextEditor";
 import { viewpointRowFoldKey } from "./taskFoldKeys";
-import type { ViewpointGroupView } from "./taskReviewsModel";
+import type { ViewpointGroupView } from "./sections/reviewSectionModel";
 import { stepDisplayOf } from "./taskStepsModel";
 import { useReviewViewpoints, type ReviewViewpointsState } from "./useReviewViewpoints";
 
@@ -72,13 +72,12 @@ function ViewpointRow({ projectId, number, s, viewpoint }: { projectId: number; 
   );
 }
 
-/** レビューの 1 つの部分の観点（実装後レビューは「コード」「仕様」の見出しを付ける）と、足す欄 */
+/** レビューの 1 つの部分の観点と、足す欄（1 行に畳んだ「観点」の中） */
 export function ReviewViewpoints({ projectId, number, review, group }: { projectId: number; number: number; review: TaskReview; group: ViewpointGroupView }) {
   const s = useReviewViewpoints(projectId, number, review.id, group.part);
   const where = group.head ?? REVIEW_SIDE_LABELS[review.side];
   return (
     <div className="task-review-part">
-      {group.head && <div className="task-review-part-head muted small">{group.head}</div>}
       {group.viewpoints.length > 0 && (
         <ol className="task-steps">
           {group.viewpoints.map((v) => (
