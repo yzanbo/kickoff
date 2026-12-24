@@ -9,6 +9,7 @@ import type { TreeNode as RowNode } from "@/foundation/ui/kit/list/tree";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { TreeView, type TreeRenaming } from "@/foundation/ui/kit/list/TreeView";
 import { useTree } from "@/foundation/ui/kit/list/useTree";
+import { pathLabel } from "@/foundation/ui/pathNames";
 import { TaskStateBadge } from "@/features/chat/ui";
 import { useDraggedNotes, useNoteRowDrag } from "./noteDrag";
 import { noteTitle } from "@/features/notes/ui/notePaths";
@@ -148,7 +149,7 @@ export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected,
           <>
             <span className="tree-chevron">{row.hasChildren && <Chevron open={row.open} />}</span>
             <FileIcon name={row.node.note.dir ? row.node.note.name : noteIconName(row.node.note.name)} dir={row.node.note.dir} open={row.open || row.key === dropTarget} />
-            {nameField ?? <span className="tree-name">{row.node.note.name}</span>}
+            {nameField ?? <span className="tree-name">{pathLabel(row.key)}</span>}
             {mark && (
               <span className="note-row-mark" data-kind={mark.kind} role="img" aria-label={mark.label} data-tip={mark.label}>
                 {mark.kind === "busy" && <span className="spinner" />}

@@ -1,6 +1,7 @@
 // 添付のチップ（AttachmentCard）に出す文の表（種類ごと。純粋関数）: 名前・2 行目・乗せたときの説明・外から来たか
 import { ATTACHMENT_SOURCE_LOOKS } from "@shared/attachments/sources";
 import type { Attachment, CaptureAttachment, NoteAttachment } from "@shared/chat/types";
+import { shownPath, type PathNaming } from "@shared/foundation/pathNames";
 import { formatBytes } from "@shared/foundation/text/bytes";
 import { baseName } from "@/foundation/ui/lib/format";
 
@@ -10,9 +11,10 @@ export type ChipAttachment = Attachment | { kind?: undefined; id?: string; name:
 /** ファイルのチップ（保存したものかアップロード中のもの） */
 export type FileChip = { id?: string; name: string; mime: string; size: number };
 
-/** チップの文（clock は時刻の書き方。uploading はアップロード中のファイル） */
+/** チップの文（clock は時刻の書き方、naming は決まった名前のノートの読み替え。uploading はアップロード中のファイル） */
 export interface CardContext {
   clock: (iso: string) => string;
+  naming: PathNaming;
   uploading?: boolean;
 }
 export interface CardText {
@@ -30,8 +32,8 @@ export function fileKindLabel(name: string): string | null {
 }
 
 /** ノートのチップの 2 行目（「ノート · 開発履歴 · 今日 13:48」。入ったフォルダがあれば添える） */
-export function noteSubline(note: string, takenAt: string, clock: (iso: string) => string): string {
-  const folder = note.includes("/") ? note.slice(0, note.lastIndexOf("/")) : "";
+export function noteSubline(note: string, takenAt: string, { clock, naming }: CardContext): string {
+  const folder = note.includes("/") ? shownPath(note.slice(0, note.lastIndexOf("/")), naming) : "";
   return ["ノート", folder, clock(takenAt)].filter(Boolean).join(" · ");
 }
 
@@ -59,8 +61,8 @@ export const ATTACHMENT_CARDS = {
     external: false,
   }),
   note: (a: NoteAttachment, ctx: CardContext): CardText => ({
-    name: baseName(a.note),
-    sub: noteSubline(a.note, a.taken_at, ctx.clock),
+    name: ctx.naming.title(a.note) ?? baseName(a.note),
+    sub: noteSubline(a.note, a.taken_at, ctx),
     title: `ノート: ${a.note}\n${ctx.clock(a.taken_at)} に付けたときの中身を渡します（頼めば元のノートを書き換えます）`,
     external: false,
   }),

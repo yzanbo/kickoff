@@ -11,6 +11,7 @@ import { noteOwnerName } from "./commonNotes";
 import { openNoteFromChat, showNote } from "./openNote";
 import { EMPTY_ROWS, type PaletteItem, type PaletteRows } from "@/features/palette/ui";
 import { useAiHiddenNotes } from "./aiHiddenNotes";
+import { pathNaming } from "@/foundation/ui/pathNames";
 import { noteHitRow, paletteNoteRows, type PaletteNoteRow } from "./paletteNoteModel";
 import { noteRecent } from "./noteRecent";
 
@@ -30,8 +31,8 @@ export function usePaletteNotes(enabled: boolean): PaletteRows {
   if (!enabled) return EMPTY_ROWS;
   const listOf = (area: NoteArea, id: number) => (area === "notes" ? notes(id) : hiddenReady ? hidden(id) : null)?.data?.entries ?? [];
   const lists = ids.flatMap((projectId) => NOTE_AREAS.map((area) => ({ projectId, area, entries: listOf(area, projectId) })));
-  // 照合の名前はファイル名（ぴったり・頭から合うか）、ノートのフォルダからのパスはほかの言い方（フォルダの名前でも探せる）
-  const items = paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id))).map((row) => ({ ...itemOf(row, row.label), text: row.label, aliases: [row.text], recent: noteRecent(row.projectId, row.area, row.path) }));
+  // 照合の名前は行に見えている名前（ぴったり・頭から合うか）、ノートのフォルダからのパスはほかの言い方（フォルダの名前でも探せる）
+  const items = paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id)), pathNaming).map((row) => ({ ...itemOf(row, row.label), text: row.label, aliases: [row.text], recent: noteRecent(row.projectId, row.area, row.path) }));
   return { items };
 }
 
@@ -54,6 +55,6 @@ function itemOf(row: PaletteNoteRow, label: PaletteItem["label"]): PaletteItem {
 
 /** ノートの中の文で見つかった 1 行を、⌘K の行にする（押すとそのプロジェクトのノートのタブでノートを開き、その行へ移る） */
 export function noteTextItem(hit: NoteSearchHit, projectsById: ReadonlyMap<number, Project>): PaletteItem {
-  const row = noteHitRow(hit, noteOwnerName(projectsById.get(hit.project_id)));
+  const row = noteHitRow(hit, noteOwnerName(projectsById.get(hit.project_id)), pathNaming);
   return itemOf(row, <Highlight text={hit.text} marks={[[hit.match_start, hit.match_end]]} />);
 }

@@ -7,6 +7,7 @@ import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
+import { pathLabel } from "@/foundation/ui/pathNames";
 import { OpenPlaceButtons, type OpenPlace } from "@/features/chat/ui";
 import { useDraggedNotes, useNoteRowDrag } from "./noteDrag";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
@@ -65,7 +66,7 @@ export function NoteChipTree(props: Props) {
               >
                 <Chevron open={isOpen} />
                 <FileIcon name={node.name} dir open={isOpen || isDropTarget} />
-                <span className="note-chip-title">{node.name}</span>
+                <span className="note-chip-title">{pathLabel(node.path)}</span>
               </button>
               {/* 開閉で高さをなめらかに変える（ノートのタブの木と同じ動き） */}
               <Collapse open={isOpen}>
@@ -95,7 +96,7 @@ export function NoteChipTree(props: Props) {
               {/* フォルダの行の開閉の矢印の分だけ空けて、名前の頭をそろえる */}
               <span className="note-chip-indent" aria-hidden />
               <FileIcon name={node.name} />
-              <span className="note-chip-title">{node.name}</span>
+              <span className="note-chip-title">{pathLabel(node.path)}</span>
               <IconButton
                 type="button"
                 icon={AddToChat}

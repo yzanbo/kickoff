@@ -1,7 +1,7 @@
 // チャットの文をノートにする（新しいノートを作る・AI で要約して新しいノートを作る・既存のノートに追記・既存のノートに AI で組み込んで書き直す）。
 // 画面は移らず（続けてほかの文もノートできるように）、画面の下に進行中の知らせを出す（要約は数秒かかる）。
 // 終わったら知らせの「開く」で、設定の開き方（右の欄 / 別ウィンドウ。開く範囲の中で押したなら、その範囲）でそのノートを開ける
-import { baseName } from "@shared/foundation/path";
+import { pathTitle } from "@/foundation/ui/pathNames";
 import { notesApi } from "@/features/notes/ui/api";
 import { invalidateNoteList } from "@/features/notes/ui/store";
 import { reportFailure } from "@/foundation/ui/kit/ask";
@@ -61,7 +61,7 @@ export async function addToNote({ projectId, chatId, text, mode, target, scope }
       folder: null,
     } });
     invalidateNoteList(projectId);
-    progress.done(texts.done(baseName(ref.path)), { label: "開く", run: () => openNoteIn(scope, { projectId, path: ref.path, chatId }) });
+    progress.done(texts.done(pathTitle(ref.path)), { label: "開く", run: () => openNoteIn(scope, { projectId, path: ref.path, chatId }) });
   } catch (e) {
     progress.fail(texts.failed);
     void reportFailure(texts.failed)(e);

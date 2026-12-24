@@ -1,11 +1,13 @@
 import "./NoteFoundList.css";
 import type { MouseEvent } from "react";
 import { baseName } from "@shared/foundation/path";
+import { shownPath } from "@shared/foundation/pathNames";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { NoteEntry } from "@shared/notes/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
+import { pathNaming, pathTitle } from "@/foundation/ui/pathNames";
 import { parentOf } from "@/features/notes/ui/notePaths";
 import { noteIconName } from "./noteRowModel";
 
@@ -25,14 +27,15 @@ export function NoteFoundList({ found, isSelected, onRowClick, onMenu }: Props) 
         <li key={e.path}>
           <button
             role="option"
+            title={e.path}
             aria-selected={isSelected(e.path)}
             className={cx("list-item tree-row tree-indent", isSelected(e.path) && "selected", isHiddenNotePath(e.path) && "ignored")}
             onClick={(ev) => onRowClick(e.path, ev)}
             onContextMenu={(ev) => onMenu(ev, { name: baseName(e.path), path: e.path, dir: false, ignored: isHiddenNotePath(e.path), children: [] })}
           >
             <FileIcon name={noteIconName(baseName(e.path))} dir={false} />
-            <span className="tree-name">{baseName(e.path)}</span>
-            {parentOf(e.path) && <span className="note-found-folder">{parentOf(e.path)}</span>}
+            <span className="tree-name">{pathTitle(e.path)}</span>
+            {parentOf(e.path) && <span className="note-found-folder">{shownPath(parentOf(e.path), pathNaming)}</span>}
           </button>
         </li>
       ))}

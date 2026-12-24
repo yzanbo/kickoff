@@ -7,6 +7,7 @@ import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { openableFolders, topLevelPaths, visibleTreePaths, type TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { openExternal } from "@/foundation/ui/external/native";
+import { pathNaming } from "@/foundation/ui/pathNames";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { NoteArea } from "@shared/notes/areas";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
@@ -115,9 +116,9 @@ export function useNoteSection(props: NoteSectionProps) {
   const { badgeOf } = useNoteTasks(projectId, area, entries);
   // 会議の録音中などの印（登録先が欄ごとに答える）
   const marks = useNoteRowMarks({ projectId, area });
-  const found = searching ? filterNotes(entries ?? [], query) : null;
+  const found = searching ? filterNotes(entries ?? [], query, pathNaming) : null;
   // 行の件数のバッジ（探している間は当てはまる数）
-  const count = asRow ? hiddenRowCount(entries, query) : null;
+  const count = asRow ? hiddenRowCount(entries, query, pathNaming) : null;
   // 探している間は閉じた欄も開いて見つかったものを見せる（行は当てはまるときだけ）。押すと見えている開閉を逆にする（探すのをやめると覚えた開閉に戻る）
   const open = asRow ? stored.open || hiddenRowForcedOpen(query, count) : stored.open || searching;
   const fold = { open, set: stored.set, toggle: () => stored.set(!open) };

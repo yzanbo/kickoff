@@ -92,6 +92,8 @@ export function taskFolderItself(notePath: string): string | null {
   return parts.length === 2 && parts[0] === TASK_ROOT && parts[1] !== CANDIDATE_FOLDER ? parts[1] : null;
 }
 
+/** 仕様書を置くフォルダ（タスクのフォルダからの相対） */
+export const SPEC_DIR = "_spec";
 /** 設計のファイルを置くフォルダ（タスクのフォルダからの相対。設計書と、設計の図やメモ） */
 export const DESIGN_DIR = "設計";
 /** 設計書（タスクのフォルダからの相対） */

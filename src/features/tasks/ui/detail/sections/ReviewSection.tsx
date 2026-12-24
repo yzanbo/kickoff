@@ -3,12 +3,13 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { taskPhaseOf } from "@shared/chat/chatTask";
 import { checkAllViewOf, sideOfPhase, unansweredLabelOf } from "@shared/tasks/findings";
-import { nameInDir } from "@shared/tasks/names";
+import { nameInDir, taskFolderPath } from "@shared/tasks/names";
 import { REVIEW_SIDE_LABELS, type ReviewSide, type TaskReviewFinding } from "@shared/tasks/reviews";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { pathNaming } from "@/foundation/ui/pathNames";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { AddFindingForm } from "@/features/tasks/ui/detail/AddFindingForm";
 import { checkAllFindings } from "@/features/tasks/ui/detail/findingActions";
@@ -57,7 +58,7 @@ function ReviewFiles({ projectId, task, side, files }: { projectId: number; task
       <ul className="task-review-files">
         {files.map((file) => (
           <li key={file}>
-            <FileRow projectId={projectId} task={task} path={file} label={nameInDir(file)} />
+            <FileRow projectId={projectId} task={task} path={file} label={pathNaming.label(taskFolderPath(task.folder, file)) ?? nameInDir(file)} />
           </li>
         ))}
       </ul>

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { joinNamings } from "@shared/foundation/pathNames";
 import { test } from "vitest";
 import type { CaptureAttachment, NoteAttachment } from "@shared/chat/types";
 import { attachmentCardOf, captureSubline, captureTitle, fileKindLabel, noteSubline } from "./attachmentCards";
@@ -17,6 +18,7 @@ const capture: CaptureAttachment = {
 };
 const note: NoteAttachment = { kind: "note", id: "n", name: "c.md", mime: "text/markdown", size: 5, note: "開発履歴/c.md", taken_at: "2026-11-14T04:48:00Z" };
 const clock = () => "01:30";
+const naming = joinNamings([{ label: (path) => (path === "_design" ? "_設計" : null), title: (path) => (path === "_design/design.md" ? "0142 設計" : null) }]);
 
 test("fileKindLabel: 拡張子を大文字に。拡張子がない・隠しファイルの頭の点だけなら null", () => {
   assert.equal(fileKindLabel("report.pdf"), "PDF");
@@ -28,9 +30,10 @@ test("fileKindLabel: 拡張子を大文字に。拡張子がない・隠しフ�
 
 test("noteSubline: ノート・入ったフォルダ・付けた時刻を「 · 」でつなぐ（フォルダがなければ省く）", () => {
   const clock = () => "今日 13:48";
-  assert.equal(noteSubline("開発履歴/01_機能一覧.html", "2026-11-14T04:48:00Z", clock), "ノート · 開発履歴 · 今日 13:48");
-  assert.equal(noteSubline("a/b/c.md", "2026-11-14T04:48:00Z", clock), "ノート · a/b · 今日 13:48");
-  assert.equal(noteSubline("c.md", "2026-11-14T04:48:00Z", clock), "ノート · 今日 13:48");
+  assert.equal(noteSubline("開発履歴/01_機能一覧.html", "2026-11-14T04:48:00Z", { clock, naming }), "ノート · 開発履歴 · 今日 13:48");
+  assert.equal(noteSubline("a/b/c.md", "2026-11-14T04:48:00Z", { clock, naming }), "ノート · a/b · 今日 13:48");
+  assert.equal(noteSubline("c.md", "2026-11-14T04:48:00Z", { clock, naming }), "ノート · 今日 13:48");
+  assert.equal(noteSubline("_design/design.md", "2026-11-14T04:48:00Z", { clock, naming }), "ノート · _設計 · 今日 13:48");
 });
 
 test("captureSubline: 出どころと取った時刻、伏せた数・切った印", () => {
@@ -50,16 +53,17 @@ test("captureTitle: 外から来たか・伏せた数・切ったことを書く
 
 test("attachmentCardOf: 3 種類のチップの文と、外から来たか", () => {
   // ファイル: 種類と大きさ（アップロード中はその文）。外ではない
-  assert.deepEqual(attachmentCardOf({ name: "report.pdf", mime: "application/pdf", size: 2048 }, { clock }), { name: "report.pdf", sub: "PDF · 2.0 KB", title: "report.pdf", external: false });
-  assert.equal(attachmentCardOf({ name: "a", mime: "text/plain", size: 1 }, { clock, uploading: true }).sub, "アップロード中…");
+  assert.deepEqual(attachmentCardOf({ name: "report.pdf", mime: "application/pdf", size: 2048 }, { clock, naming }), { name: "report.pdf", sub: "PDF · 2.0 KB", title: "report.pdf", external: false });
+  assert.equal(attachmentCardOf({ name: "a", mime: "text/plain", size: 1 }, { clock, naming, uploading: true }).sub, "アップロード中…");
   // ノート: 名前は最後の名前、説明にパスと時刻
-  const n = attachmentCardOf(note, { clock });
+  assert.equal(attachmentCardOf({ ...note, note: "_design/design.md" }, { clock, naming }).name, "0142 設計");
+  const n = attachmentCardOf(note, { clock, naming });
   assert.equal(n.name, "c.md");
   assert.equal(n.sub, "ノート · 開発履歴 · 01:30");
   assert.match(n.title, /^ノート: 開発履歴\/c\.md\n01:30 に付けた/);
   assert.equal(n.external, false);
   // 取ったもの: 出どころの名前。issue は外、DB の様子は外ではない
-  assert.equal(attachmentCardOf(capture, { clock }).name, "o/r#12 落ちる");
-  assert.equal(attachmentCardOf(capture, { clock }).external, true);
-  assert.equal(attachmentCardOf({ ...capture, source: { type: "db_failure" as const, label: "本番", url: null } }, { clock }).external, false);
+  assert.equal(attachmentCardOf(capture, { clock, naming }).name, "o/r#12 落ちる");
+  assert.equal(attachmentCardOf(capture, { clock, naming }).external, true);
+  assert.equal(attachmentCardOf({ ...capture, source: { type: "db_failure" as const, label: "本番", url: null } }, { clock, naming }).external, false);
 });
