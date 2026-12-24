@@ -106,10 +106,10 @@ export async function ultracodeStateOf(q: object): Promise<UltracodeState> {
   return { active: flag("ultracode"), available: flag("ultracodeAvailable") };
 }
 
-/** ワークフローの途中経過の 1 件（段階か、中のサブエージェント。index はワークフローの中の番号） */
+/** ワークフローの途中経過の 1 件（段階か、中のサブエージェント。index はワークフローの中の番号。endedWithRun: 自分で終わったのでなく、ワークフローが止まったので一緒に止まった） */
 export type WorkflowProgressItem =
   | { type: "phase"; index: number; title: string }
-  | { type: "agent"; index: number; label: string; phaseIndex: number | null; phaseTitle: string | null; agentId: string | null; model: string | null; state: string | null };
+  | { type: "agent"; index: number; label: string; phaseIndex: number | null; phaseTitle: string | null; agentId: string | null; model: string | null; state: string | null; endedWithRun: boolean };
 
 const textOf = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const numberOf = (v: unknown): number | null => (typeof v === "number" ? v : null);
@@ -124,7 +124,7 @@ export function workflowProgressOf(msg: object): WorkflowProgressItem[] {
     if (index === null) return [];
     if (item.type === "workflow_phase") return [{ type: "phase", index, title: textOf(item.title) ?? "" }];
     if (item.type !== "workflow_agent") return [];
-    return [{ type: "agent", index, label: textOf(item.label) ?? "", phaseIndex: numberOf(item.phaseIndex), phaseTitle: textOf(item.phaseTitle), agentId: textOf(item.agentId), model: textOf(item.model), state: textOf(item.state) }];
+    return [{ type: "agent", index, label: textOf(item.label) ?? "", phaseIndex: numberOf(item.phaseIndex), phaseTitle: textOf(item.phaseTitle), agentId: textOf(item.agentId), model: textOf(item.model), state: textOf(item.state), endedWithRun: textOf(item.endedWithRun) !== null }];
   });
 }
 

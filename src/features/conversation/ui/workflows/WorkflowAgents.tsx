@@ -1,6 +1,6 @@
 import "./workflows.css";
 import type { WorkflowRunData } from "@shared/ai/workflowRun";
-import { modelDisplayName } from "@shared/ai/models";
+import { findModel } from "@shared/ai/models";
 import { useModels } from "@/features/ai/ui";
 import { AGENT_STATE_LABELS, phaseGroupsOf } from "./workflowTexts";
 
@@ -20,7 +20,7 @@ export function WorkflowAgents({ run }: { run: WorkflowRunData }) {
                 <span className="workflow-agent-name" title={agent.label}>
                   {agent.label}
                 </span>
-                {agent.model !== null && <span className="workflow-agent-model">{modelDisplayName(models, agent.model)}</span>}
+                {agent.model !== null && <span className="workflow-agent-model">{findModel(models, agent.model)?.label ?? agent.model}</span>}
                 <span className="workflow-agent-state" data-state={state}>
                   {AGENT_STATE_LABELS[state]}
                 </span>

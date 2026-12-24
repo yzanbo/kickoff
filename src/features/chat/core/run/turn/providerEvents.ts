@@ -94,6 +94,7 @@ export function callbacksFor(
   const lastTodos = new Map<string, LoadedTodoSnapshot>();
   // 会話の圧縮だけをする実行（圧縮のボタン・圧縮前指示のあとの圧縮・チャット欄の /compact）
   const compactOnly = compact || compactTrigger === "manual";
+  const isWorkflow = (taskId: string) => store.events.list(chatId, { types: ["workflow"] }).some((e) => e.type === "workflow" && e.data.task_id === taskId);
   return {
     subagentProgress: (subagent) => {
       bus?.publish({ type: "chat_subagent", project_id: projectId, chat_id: chatId, subagent });
@@ -151,6 +152,8 @@ export function callbacksFor(
       recordEvent(store, runtime, { type: "notice", message: "圧縮前指示が済んだあと、AI が裏の作業の終わりを待って止まっていたので、会話の圧縮を始めるよう Kickoff が促しました" });
     },
     emit: (event) => {
+      // 1 件だけ止めたワークフローの終わりは、次に Claude Code が起きたときにもう一度届く。ワークフローだという印がないので、記録と突き合わせて外す
+      if (event.type === "subagent" && event.status !== "running" && isWorkflow(event.task_id)) return;
       if (event.type === "init" && event.session_id !== store.chats.get(chatId)?.session_id) {
         store.chats.update(chatId, { session_id: event.session_id });
       }

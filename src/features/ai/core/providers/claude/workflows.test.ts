@@ -57,3 +57,11 @@ test("ワークフローでない作業と、再開したプロセスが前の�
   assert.equal(track(ended("stopped", undefined, { reason: "unfinished_at_resume" })), undefined);
   assert.equal(track(progress())?.status, "running");
 });
+
+test("ワークフローと一緒に止まったサブエージェント（endedWithRun）は、失敗と読まない", () => {
+  const track = createWorkflowTracker();
+  track(started);
+  const items = [agent(1, "error", 1, { error: "落ちた" }), agent(2, "error", 1, { error: "Stopped because the workflow was stopped", endedWithRun: "stopped" })];
+  track(progress(items));
+  assert.deepEqual(track(ended("stopped", items))?.agents.map((a) => a.state), ["failed", "running"]);
+});

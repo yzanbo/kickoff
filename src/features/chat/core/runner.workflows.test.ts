@@ -46,3 +46,15 @@ test("作業の中断で、AI がワークフローを「停止」で閉じて�
   );
   assert.deepEqual(cancelled, [["workflow", "cut"], ["notice"], ["result", "cancelled"]]);
 });
+
+test("止めたワークフローの終わりがもう一度届いても（次に起きたとき）、サブエージェントの終わりとして残さない", async () => {
+  const core = setupCore(new ScriptedProvider(async (_p, cb) => {
+    for (const task_id of ["w1", "a1"]) cb.emit({ type: "subagent", task_id, tool_use_id: `tu-${task_id}`, description: "", status: "stopped" });
+    return { status: "completed", sessionId: "s1" };
+  }));
+  const chat = core.store.chats.create({ project_id: core.project.id, provider: "claude", title: "c", status: "completed" });
+  core.store.events.add(chat.id, { type: "workflow", ...RUN, status: "stopped" });
+  await core.runner.message(chat.id, { text: "続けて" });
+  await until(() => !core.runner.isBusy(chat.id));
+  assert.deepEqual(core.store.events.list(chat.id, { types: ["subagent"] }).map((e) => e.type === "subagent" && e.data.task_id), ["a1"]);
+});

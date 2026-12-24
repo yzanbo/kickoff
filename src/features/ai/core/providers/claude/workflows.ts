@@ -18,8 +18,11 @@ function scriptIn(sessionId: string, scriptPath: string | null): string | null {
   return relative && !relative.split("/").includes("..") ? relative : null;
 }
 
-/** 知らない状態は、動いているとみなす（終わったと言い切らない） */
-const stateOf = (state: string | null): WorkflowAgent["state"] => (state === "done" ? "done" : state === "error" ? "failed" : "running");
+/**
+ * サブエージェントの状態。知らない状態は、動いているとみなす（終わったと言い切らない）。ワークフローと一緒に止まったものは失敗（error）で届くが、
+ * 動いていたままにする（終わったワークフローで動いているまま残ったものは、数えるときに「停止」と読む。countsOf）
+ */
+const stateOf = ({ state, endedWithRun }: { state: string | null; endedWithRun: boolean }): WorkflowAgent["state"] => (state === "done" ? "done" : state === "error" && !endedWithRun ? "failed" : "running");
 
 /** 1 回のワークフローの、途中経過の重ね方（番号ごと。知らせに全部が並ばなくても、前に届いたものを残す） */
 interface Progress {
@@ -35,7 +38,7 @@ function applyItems(progress: Progress, items: readonly WorkflowProgressItem[]):
     }
     const phase = item.phaseTitle ?? (item.phaseIndex !== null ? (progress.phases.get(item.phaseIndex) ?? null) : null);
     progress.agents.set(item.index, {
-      agent: { agent_id: item.agentId, label: clip(item.label), model: item.model, phase: phase === null ? null : clip(phase), state: stateOf(item.state) },
+      agent: { agent_id: item.agentId, label: clip(item.label), model: item.model, phase: phase === null ? null : clip(phase), state: stateOf(item) },
       phaseIndex: item.phaseIndex,
     });
   }

@@ -3,11 +3,18 @@
   /* 説明はメニューの幅で折り返して全文を出す（ほかの項目の説明は 1 行で切る） */
 
   .ultracode-option .menu-item-desc {
+    max-width: 260px;
     white-space: normal;
   }
 
-  .ultracode-option[data-look="menu"] {
-    max-width: 280px;
+  /* ✓ を、ほかの項目と同じ右端にそろえる */
+
+  .ultracode-option .menu-item-text {
+    flex: 1;
+  }
+
+  .ultracode-option[data-look="menu"] > button {
+    width: 100%;
   }
 
   .ultracode-block {
@@ -20,7 +27,13 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-    padding: 4px 8px 6px;
+    padding: 4px 10px 6px;
+  }
+
+  /* フォームでは、チェックの印の右にある文の左端にそろえる */
+
+  .ultracode-option[data-look="field"] .ultracode-size {
+    padding-left: 28px;
   }
 
   /* メニューの項目の並べ方（.menu button）が中のボタンにも当たるので、組のボタンの形に戻す。5 つを 1 行に収めるため、幅は中身に合わせる */
