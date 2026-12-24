@@ -43,7 +43,7 @@ export function useModalDialog({
   const show = useEffectEvent(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    order.current ??= nextModalOrder();
+    if (order.current === null) order.current = nextModalOrder();
     shown.current = true;
     const forget = openModal(dialog, {
       order: order.current,
