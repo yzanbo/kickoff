@@ -1,6 +1,7 @@
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import { QuestionAnswerMessage } from "@/features/conversation/ui/messages/QuestionAnswerMessage";
 import { DenyReasonMessage } from "@/features/conversation/ui/messages/DenyReasonMessage";
+import { WorkflowResumeButton } from "@/features/conversation/ui/workflows/WorkflowResumeButton";
 import { hasDenyReason } from "@shared/chat/denyReason";
 
 const RESOLVED_LABELS: Record<string, string> = {
@@ -19,11 +20,13 @@ export function ResolvedRow({ event }: { event: ChatEventOf<"approval_resolved">
   return <div className="event-note">{RESOLVED_LABELS[data.action] ?? "回答済み"}</div>;
 }
 
-/** エラー・お知らせの 1 行 */
+/** エラー・お知らせの 1 行（ワークフローが途中で止まったお知らせには、続きからの再開を添える） */
 export function EventNote({ event }: { event: ChatEventOf<"error"> | ChatEventOf<"notice"> }) {
+  const stopped = event.type === "notice" ? event.data.stopped_workflows : undefined;
   return (
     <div className={event.type === "error" ? "event-note error" : "event-note"} id={`ev-${event.id}`}>
       {event.data.message}
+      {stopped && <WorkflowResumeButton chatId={event.chat_id} taskIds={stopped} />}
     </div>
   );
 }

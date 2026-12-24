@@ -7,8 +7,9 @@ import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption,
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
 import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
+import type { WorkflowRunData } from "@shared/ai/workflowRun";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
-import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
+import type { EffortLevel, PermissionMode, ProviderId, WorkflowSize } from "@shared/settings/types";
 
 /**
  * エージェント実行基盤の抽象化。
@@ -41,6 +42,8 @@ export interface AgentProvider {
   models?(): Promise<ModelOption[]>;
   /** チャット欄の / で出すコマンド（scope が作業場所の設定を読むとするときだけ、cwd のプロジェクトのコマンド・スキルも含む） */
   commands?(cwd: string, scope: CommandsScope): Promise<SlashCommandOption[]>;
+  /** その作業場所の設定とモデル（null = 既定）で ultracode を使えるか（ワークフローを設定で切っていれば false。分からなければ null） */
+  ultracodeAvailable?(cwd: string, scope: CommandsScope, model: string | null): Promise<boolean | null>;
   /** モデルを呼ばず、指示に文脈を添えずに送る CLI のコマンドか（添付のない指示だけに使う） */
   isLocalCommand?(prompt: string): boolean;
   /**
@@ -149,6 +152,8 @@ export interface ProviderTurnParams {
   permissionMode: PermissionMode;
   /** ファストモード（対応していないモデル・プランでは通常の速度になる） */
   fastMode: boolean;
+  /** ultracode（null なら効かせない）。size: ワークフローの規模（null なら指定しない）・support: モデルが対応しているか（効かなかったときの知らせの文を分ける） */
+  ultracode: { size: WorkflowSize | null; support: "supported" | "unknown" } | null;
   /** 自動圧縮の上限（トークン数。null なら指定しない = その AI・モデルの既定）。モデルの上限より大きい値も来るので、渡すときに収める */
   autoCompactTokens: number | null;
   /** 前の作業で分かったコンテキストの上限（まだ分からない・モデルを替えた直後なら null） */
@@ -386,6 +391,8 @@ export interface ProviderCallbacks {
   retry?(info: ApiRetryInfo | null): void;
   /** 裏で動いている作業・メインの返答が終わったかが変わったとき（保存しない） */
   background?(state: BackgroundState): void;
+  /** ワークフロー 1 回の様子（変わりうるたびに丸ごと。間引くのと保存はコアが） */
+  workflow?(run: WorkflowRunData): void;
   /** 上限を超えたあとの支払いの様子を AI が知らせた（Claude は超過分で動いているか、Codex はクレジット。引かれ始めたかは使用状況の見張りが決める） */
   spending?(note: SpendingNote): void;
   /** 会話を圧縮（要約）し始めた・終わった（手で圧縮したときも、上限に近づいて自動で圧縮されたときも。保存しない）。
@@ -457,6 +464,8 @@ export interface SessionStore {
    * 元のセッションは変えない）。新しいセッションの ID と、元の記録のファイルを返す。元の記録が見つからなければ null（写せなければそのセッションのまま移す）
    */
   copyForMove?(sessionId: string, cwd: string): Promise<{ sessionId: string; previousFile: string } | null>;
+  /** 会話のフォルダにあるワークフローのスクリプトの場所（script は会話のフォルダからの相対パス。フォルダの外を指す・見つからなければ null） */
+  workflowScript?(sessionId: string, cwd: string, script: string): Promise<string | null>;
   /** セッションの記録のファイルの様子（cwds は動かした作業フォルダの候補。なければ null。Kickoff が作ったセッションの片付け） */
   info?(sessionId: string, cwds: string[]): Promise<SessionFileInfo | null>;
   /** 作業フォルダ cwd で動かしたセッションの記録を置く場所（あるかは見ない。DB を控えに戻したあと、ゴミ箱へ入れた記録を元へ戻す） */

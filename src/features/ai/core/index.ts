@@ -7,7 +7,7 @@ export type { SessionDisposer } from "./sessionDisposer";
 export { removalBudget, type RemovalBudget, type SessionRemoveResult } from "./providers/sessionRemoval";
 export type { UsageMonitor } from "./usage/monitor";
 export type { ProviderKeyVault } from "./providers/keys";
-export { knownModel } from "./providers/modelCatalog";
+export { knownModel, providerModels } from "./providers/modelCatalog";
 export { autoCompactTokensSchema } from "./optionsSchemas";
 export { readBlocked } from "./providers/shared/storeGuard";
 export type { ProjectAiDefaultsStore } from "./db/projectAiDefaults";

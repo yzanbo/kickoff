@@ -92,7 +92,7 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
 export function toProviderParams(
   chat: Chat,
   parts: CollectedParts,
-  run: { cwd: string; prompt: string; promptId?: string; images?: TurnImage[]; model: string | null; compact: boolean; auth: NonNullable<ProviderTurnParams["auth"]>; cb: Pick<ProviderCallbacks, "requestApproval">; signal: AbortSignal },
+  run: { cwd: string; prompt: string; promptId?: string; images?: TurnImage[]; model: string | null; ultracode: ProviderTurnParams["ultracode"]; compact: boolean; auth: NonNullable<ProviderTurnParams["auth"]>; cb: Pick<ProviderCallbacks, "requestApproval">; signal: AbortSignal },
 ): ProviderTurnParams {
   return {
     cwd: run.cwd,
@@ -105,6 +105,7 @@ export function toProviderParams(
     effort: chat.effort,
     permissionMode: chat.permission_mode,
     fastMode: chat.fast_mode,
+    ultracode: run.ultracode,
     autoCompactTokens: fitAutoCompactTokens(chat.provider, chat.auto_compact_tokens),
     knownContextWindow: chat.context_window,
     additionalDirectories: parts.readableDirs,

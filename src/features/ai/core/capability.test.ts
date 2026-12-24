@@ -61,4 +61,4 @@ test("1 回だけ聞けるか: コアの canAsk と画面が読む capabilities 
   assert.equal(canAsk(undefined), false);
 });
 
-const order = (c: ProviderCapability) => (["fork", "subagent_log", "commands", "models", "ask", "login", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "claude_code_tools", "wrapped_sandbox", "auto_pre_compact", "auto_compact_window", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"] as const).indexOf(c);
+const order = (c: ProviderCapability) => (["fork", "subagent_log", "commands", "models", "ask", "login", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "ultracode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "claude_code_tools", "wrapped_sandbox", "auto_pre_compact", "auto_compact_window", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"] as const).indexOf(c);

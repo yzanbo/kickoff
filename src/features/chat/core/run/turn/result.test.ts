@@ -72,6 +72,23 @@ test("起動のとき: もう終わりの記録がある・印のない・発言
   assert.equal(store.events.list(crashed.id).some((e) => e.type === "notice"), false);
 });
 
+test("起動のとき: 前の作業が例外で終わっていても（終わりの記録が結果でなく失敗）、お知らせに入れるのは止まった作業のサブエージェントだけ", () => {
+  const { store, chat, say } = setup();
+  const crashed = chat("例外のあと", "running");
+  const startAgent = (id: string) => {
+    store.events.add(crashed.id, { type: "tool_use", id: `tu-${id}`, name: "Agent", input: { description: id } });
+    store.events.add(crashed.id, { type: "subagent", task_id: id, tool_use_id: `tu-${id}`, description: id, status: "running" });
+  };
+  say(crashed.id, "前の作業");
+  startAgent("前の分");
+  store.events.add(crashed.id, { type: "error", message: "落ちた", turn_end: true });
+  say(crashed.id, "いまの作業");
+  startAgent("いまの分");
+  say(crashed.id, "伝えた");
+  assert.deepEqual(endInterruptedTurns(store, store.chats.recoverInterrupted("中断しました")), [crashed.id]);
+  assert.deepEqual(store.events.list(crashed.id).flatMap((e) => (e.type === "notice" ? [e.data.message] : [])), [stoppedSubagentsNotice(["いまの分"])]);
+});
+
 test("分岐・巻き戻しの起点: 最後まで終わった作業はセッションを残し、メッセージの ID は返した AI だけ（ACP は返さないが、丸ごと写す起点にセッションが要る）", () => {
   assert.deepEqual(resumePointOf({ status: "completed", sessionId: "s1", lastMessageId: "m1" }), { session_id: "s1", message_id: "m1" });
   assert.deepEqual(resumePointOf({ status: "completed", sessionId: "s1" }), { session_id: "s1" });

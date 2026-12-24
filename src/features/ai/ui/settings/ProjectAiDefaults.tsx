@@ -1,5 +1,5 @@
 import { appChatDefaults } from "@shared/ai/chatOptions";
-import type { ChatOptionsPatch, ProviderId } from "@shared/settings/types";
+import type { ChatDefaultsPatch, ProviderId } from "@shared/settings/types";
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { reportFailure } from "@/foundation/ui/kit/ask";
@@ -7,7 +7,7 @@ import { saveProjectAiDefaults, useProjectAiDefaults } from "@/features/ai/ui/st
 import { ChatDefaultsFields } from "./ChatDefaultsFields";
 
 /** 書いていないときの既定（描くたびに作らない。書き換えない） */
-const NO_PATCH: ChatOptionsPatch = Object.freeze({});
+const NO_PATCH: ChatDefaultsPatch = Object.freeze({});
 
 /**
  * プロジェクトの設定の「AI」: このプロジェクトの AI（provider）の新しいチャットの既定（owner は説明の持ち主「このプロジェクト」「共通」）。書いていない項目はアプリの設定のその AI の既定に従う。
@@ -16,7 +16,7 @@ const NO_PATCH: ChatOptionsPatch = Object.freeze({});
 export function ProjectAiDefaults({ projectId, owner, provider, app }: { projectId: number; owner: string; provider: ProviderId; app: AppSettings | undefined }) {
   const saved = useProjectAiDefaults(projectId).data?.[provider] ?? NO_PATCH;
   const label = PROVIDER_LABELS[provider];
-  const change = (next: ChatOptionsPatch) => void saveProjectAiDefaults(projectId, provider, next).catch(reportFailure("設定を保存できませんでした"));
+  const change = (next: ChatDefaultsPatch) => void saveProjectAiDefaults(projectId, provider, next).catch(reportFailure("設定を保存できませんでした"));
 
   return (
     <div className="ai-defaults">

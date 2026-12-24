@@ -158,6 +158,57 @@ test("起動したときの再開の確かめ: アプリを終えるときに作
   assert.deepEqual(store.chats.recoverInterrupted("中断しました"), [later.id]);
 });
 
+test("起動したときの再開の確かめ: 作業中に伝えた発言より前に始めたサブエージェントも添え、前の作業で止まったものは添えない", async () => {
+  const { store, project, approvals, providers, usage } = setup(async () => ({ status: "completed", sessionId: "s1" }));
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "途中で伝えた", status: "running", model: null });
+  const startAgent = (id: string, description: string) => {
+    store.events.add(chat.id, { type: "tool_use", id: `call-${id}`, name: "Agent", input: { description, prompt: `${description}を調べる` } });
+    store.events.add(chat.id, { type: "subagent", tool_use_id: `call-${id}`, task_id: id, description, status: "running" });
+  };
+  store.events.add(chat.id, { type: "user", text: "前の指示", message_uuid: "u0" });
+  startAgent("old", "前の作業の下調べ");
+  store.events.add(chat.id, { type: "result", status: "cancelled" });
+  store.events.add(chat.id, { type: "user", text: "いまの指示", message_uuid: "u1" });
+  startAgent("early", "ログを読む");
+  store.events.add(chat.id, { type: "user", text: "作業中に伝えた", message_uuid: "u2" });
+  startAgent("late", "画面のテストを書く");
+  const interrupted = store.chats.recoverInterrupted("中断しました");
+  const agentIds = () => createChatRunner({ store, approvals, providers, usage, interrupted }).restartResumes()[0].subagents.map((s) => s.agent_id);
+  // 終わりの記録がまだないとき
+  assert.deepEqual(agentIds(), ["early", "late"]);
+  // 止まった作業の終わりの記録があるとき
+  store.events.add(chat.id, { type: "result", status: "cancelled" });
+  assert.deepEqual(agentIds(), ["early", "late"]);
+});
+
+test("起動したときの再開の確かめ: 前の作業が例外で終わっていても（終わりの記録が結果でなく失敗）、前の作業のサブエージェントは入れない", () => {
+  const { store, project, approvals, providers, usage } = setup(async () => ({ status: "completed", sessionId: "s1" }));
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "例外のあと", status: "running", model: null });
+  const startAgent = (id: string) => {
+    store.events.add(chat.id, { type: "tool_use", id: `tu-${id}`, name: "Agent", input: { description: id, prompt: "読む" } });
+    store.events.add(chat.id, { type: "subagent", tool_use_id: `tu-${id}`, task_id: id, description: id, status: "running" });
+  };
+  store.events.add(chat.id, { type: "user", text: "前の指示", message_uuid: "u0" });
+  startAgent("old");
+  store.events.add(chat.id, { type: "error", message: "落ちた", turn_end: true });
+  store.events.add(chat.id, { type: "user", text: "いまの指示", message_uuid: "u1" });
+  startAgent("early");
+  // 途中で足された失敗の知らせは、終わりと数えない
+  store.events.add(chat.id, { type: "error", message: "伝えられませんでした" });
+  store.events.add(chat.id, { type: "user", text: "作業中に伝えた", message_uuid: "u2" });
+  startAgent("late");
+  const interrupted = store.chats.recoverInterrupted("中断しました");
+  const agentIds = () => createChatRunner({ store, approvals, providers, usage, interrupted }).restartResumes()[0].subagents.map((s) => s.agent_id);
+  assert.deepEqual(agentIds(), ["early", "late"]);
+  store.events.add(chat.id, { type: "error", message: "また落ちた", turn_end: true });
+  assert.deepEqual(agentIds(), ["early", "late"], "止まった作業も例外で終わった");
+  store.events.add(chat.id, { type: "result", status: "failed" });
+  assert.deepEqual(agentIds(), ["early", "late"], "終わりの記録が 2 つ続いた");
+  // そのあとの圧縮だけの実行（発言を残さない）が失敗して止まった: 前に終わった作業のものは入れない
+  store.events.add(chat.id, { type: "result", status: "failed", network: true });
+  assert.deepEqual(agentIds(), []);
+});
+
 test("起動したときの再開の確かめ: 作業場所を移しているだけ・AI を切り替えているだけのチャットは、終えても作業の途中で止まったことにしない。その間に預かった指示は、始めずに残し、送信待ちとして聞いてから 1 回だけ送る", async () => {
   const { store, runner, project, provider, approvals, providers, usage } = setup(async () => ({ status: "completed", sessionId: "s1" }));
   const make = (title: string) => store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed", model: null }).id;

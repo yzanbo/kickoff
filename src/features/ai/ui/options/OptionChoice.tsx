@@ -22,6 +22,7 @@ export function OptionChoice<T extends string>({
   className,
   menuClassName,
   onChange,
+  children,
 }: {
   value: T;
   /** ボタンに出す名前（選んだ項目の名前と違う表記にしたいとき） */
@@ -35,6 +36,8 @@ export function OptionChoice<T extends string>({
   /** 開くメニューに足すクラス（幅など） */
   menuClassName?: string;
   onChange: (value: T) => void;
+  /** 開いたメニューの選択肢の下に、区切り線を挟んで並べるもの */
+  children?: ReactNode;
 }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -77,7 +80,9 @@ export function OptionChoice<T extends string>({
           className={`option-choice-menu ${menuClassName ?? ""}`}
           onPick={onChange}
           onClose={close}
-        />
+        >
+          {children}
+        </ChoiceMenu>
       )}
     </div>
   );

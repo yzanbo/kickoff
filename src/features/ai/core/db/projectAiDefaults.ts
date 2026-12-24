@@ -1,14 +1,14 @@
 // プロジェクトの AI ごとのチャットの既定の店（表 project_ai_defaults。書いたら project_ai_defaults で知らせる）
 import type { DatabaseSync } from "node:sqlite";
 import type { ProjectAiDefaults } from "@shared/ai/chatOptions";
-import type { ChatOptionsPatch, ProviderId } from "@shared/settings/types";
+import type { ChatDefaultsPatch, ProviderId } from "@shared/settings/types";
 import type { Notify } from "@/foundation/core/db/common";
 
 export interface ProjectAiDefaultsStore {
   /** そのプロジェクトの AI ごとの既定（書いていない AI は入らない） */
   of(projectId: number): ProjectAiDefaults;
   /** その AI の既定を置き換える（空ならその AI の行を消す）。置き換えたあとの全部 */
-  set(projectId: number, provider: ProviderId, options: ChatOptionsPatch): ProjectAiDefaults;
+  set(projectId: number, provider: ProviderId, options: ChatDefaultsPatch): ProjectAiDefaults;
 }
 
 export function createProjectAiDefaultsStore(db: DatabaseSync, onChange: Notify): ProjectAiDefaultsStore {
@@ -17,7 +17,7 @@ export function createProjectAiDefaultsStore(db: DatabaseSync, onChange: Notify)
       db
         .prepare("SELECT provider, options FROM project_ai_defaults WHERE project_id = ? ORDER BY provider")
         .all(projectId)
-        .map((r) => [String(r.provider), JSON.parse(String(r.options)) as ChatOptionsPatch]),
+        .map((r) => [String(r.provider), JSON.parse(String(r.options)) as ChatDefaultsPatch]),
     );
   return {
     of,

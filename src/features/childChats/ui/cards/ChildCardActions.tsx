@@ -36,7 +36,7 @@ export function ChildCardActions({ chat, state, action, card, onFold }: { chat: 
           data-size="sm"
           data-tip="止まったところから続けるよう、子チャットに送る"
           disabled={press.pending("resume")}
-          onClick={() => press.press("resume", () => turnsApi.sendMessage(chat.id, { text: RETRY_PROMPT, options: {}, attachments: [] }), "再開できませんでした")}
+          onClick={() => press.press("resume", () => turnsApi.sendMessage(chat.id, { text: RETRY_PROMPT, options: {}, attachments: [], resume_workflows: "stopped" }), "再開できませんでした")}
         >
           再開
         </button>

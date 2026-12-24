@@ -236,3 +236,15 @@ test("詳細の ?after= は切断中に parent が事後確定した現在ター
   assert.equal(prevEnd.id < subVisual.id, true);
 });
 
+test("詳細の ?after= は、持っているワークフローの行も送り直す（切断中に書き換わっていても追いつく）", async () => {
+  const { call, project, store } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "再接続", status: "running" });
+  const run = { task_id: "w1", tool_use_id: null, name: "調査", run_id: null, script: null, session_id: "s1", status: "running" as const, phase: null, agents: [], duration_ms: 0 };
+  const row = store.events.add(chat.id, { type: "workflow", ...run });
+  store.events.add(chat.id, { type: "result", status: "completed" });
+  const held = store.events.add(chat.id, { type: "text", text: "ここまで受信済み" });
+  store.events.updateWorkflow(chat.id, row.id, { ...run, status: "completed" });
+  const later = store.events.add(chat.id, { type: "workflow_end", task_id: "w1" });
+  const res = (await call("GET", `/api/chats/${chat.id}?after=${held.id}`)).body as { events: { id: number; data: { status?: string } }[] };
+  assert.deepEqual(res.events.map((e) => [e.id, e.data.status]), [[row.id, "completed"], [later.id, undefined]]);
+});

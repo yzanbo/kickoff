@@ -1,5 +1,5 @@
 import type { ChatEvent } from "@shared/chat/chatEvent";
-import { selectIndexIds, slimIndexEvent, type ChatEventMeta, type IndexContext, type IndexKeep } from "@shared/chat/chatIndex";
+import { metaOfEvent, selectIndexIds, slimIndexEvent, type ChatEventMeta, type IndexContext, type IndexKeep } from "@shared/chat/chatIndex";
 import type { ChatStoreDeps } from "./stores";
 
 /** 索引を覚えておくチャットの数（最後に読んだ順。記録の多いチャットは軽い形だけで数 MB になるので、少しだけ） */
@@ -21,7 +21,8 @@ interface Entry {
  * 覆う索引の全件（記録を 10 倍にしたチャットで 8 万行・約 100ms）と選んだ行（約 40ms）を読み直さない）。
  * 記録は後ろに足すだけで ID を使い回さないので、末尾の始まりが後ろへ動いたら増えた分の軽い形だけを読み足し、選び直して、まだ持っていない行だけを読む
  * （選ぶ決まりは前後をまたぐ（parent ごとの最後など）ので、選ぶのは毎回すべての軽い形から。選ぶだけなら 10ms ほど）。
- * 巻き戻し・セッションの付け替え・チャットの削除（Pick<ChatStoreDeps, "chats" | "events" | "logRevisions" | "projects"> の logRevisions）で、そのチャットの覚えを捨てる
+ * 巻き戻し・セッションの付け替え・チャットの削除（Pick<ChatStoreDeps, "chats" | "events" | "logRevisions" | "projects"> の logRevisions）で、そのチャットの覚えを捨てる。
+ * 1 件の中身だけの書き換え（動いているワークフローの様子は 1 秒ごとに変わる）なら、その記録だけを差し替える
  */
 export class ChatIndexCache {
   private readonly entries = new Map<number, Entry>();
@@ -30,7 +31,18 @@ export class ChatIndexCache {
     private readonly store: Pick<ChatStoreDeps, "chats" | "events" | "logRevisions" | "projects">,
     private readonly limit = INDEX_CACHE_CHATS,
   ) {
-    store.logRevisions.subscribe((chatId) => this.entries.delete(chatId));
+    store.logRevisions.subscribe((chatId, event) => (event ? this.replace(chatId, event) : void this.entries.delete(chatId)));
+  }
+
+  /** 書き換えた 1 件を、覚えの中で差し替える（まだ読んでいない所なら、次に読むときに新しい中身で入る） */
+  private replace(chatId: number, event: ChatEvent): void {
+    const entry = this.entries.get(chatId);
+    if (!entry || event.id >= entry.readTo) return;
+    const at = entry.metas.findLastIndex((m) => m.id === event.id);
+    if (at >= 0) entry.metas[at] = metaOfEvent(event);
+    const held = entry.events.get(event.id);
+    if (held) entry.events.set(event.id, { keep: held.keep, event: slimIndexEvent(event, held.keep) });
+    entry.last = null;
   }
 
   /** id < start の記録の索引（buildIndex と同じ中身） */

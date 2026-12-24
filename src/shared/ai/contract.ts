@@ -1,6 +1,6 @@
 // AI の取り決め（プロジェクトごとの AI のチャットの既定・AI ごとの使用状況・1 回だけ聞く頼み。ルートは src/features/ai/core/routes/aiDefaults.ts・usage.ts・ask.ts）
 import { route, type Contract } from "@shared/foundation/contract";
-import type { ChatOptionsPatch, EffortLevel, ProviderId } from "@shared/settings/types";
+import type { ChatDefaultsPatch, EffortLevel, ProviderId } from "@shared/settings/types";
 import type { ProjectAiDefaults } from "./chatOptions";
 import type { ModelOption, ProviderAskDefault } from "./types";
 import type { ProviderUsage } from "./usage";
@@ -8,7 +8,7 @@ import type { ProviderUsage } from "./usage";
 /** プロジェクトのその AI の既定を書く本文（options は書いた項目だけ。空ならその AI の既定を消す = すべてアプリの設定に従う） */
 export interface ProjectAiDefaultsBody {
   provider: ProviderId;
-  options: ChatOptionsPatch;
+  options: ChatDefaultsPatch;
 }
 
 /** 1 回だけ聞く頼みに渡す文の上限（字。入力欄の要約は超えたら断り、ノートの要約は超えた分を切る） */

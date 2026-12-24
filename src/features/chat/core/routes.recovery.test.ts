@@ -20,7 +20,7 @@ test("通信の切断: 送信待ちを送らずに止めて、つながったら
   assert.equal(store.chats.get(chatId)?.status, "failed");
   assert.equal(runner.live(chatId).queue.paused, true);
   assert.deepEqual(runner.live(chatId).queue.messages.map((m) => m.text), ["次"]);
-  assert.deepEqual((await api("GET /api/chats/:chatId", { params: { chatId: chatId } })).body.live.reconnect, { attempts: 0, max: MAX_AUTO_RESUMES, agents: [] });
+  assert.deepEqual((await api("GET /api/chats/:chatId", { params: { chatId: chatId } })).body.live.reconnect, { attempts: 0, max: MAX_AUTO_RESUMES, agents: [], workflows: [] });
   assert.ok(store.events.list(chatId).some((e) => e.type === "notice" && /自動で再開します/.test(JSON.stringify(e.data))));
   // つながらない間は何も送らない（送信待ちも送らない）。見張りが 2 回確かめても送っていない
   const checked = network.checks.online;

@@ -361,3 +361,11 @@ test("端末: トークンの hash で引き、プッシュの宛先は一覧に
   assert.equal(store.devices.byToken("hash-a"), null);
   store.close();
 });
+
+test("ワークフローの規模: 一覧から外れた値が残っていたら、指定しないとみなす", () => {
+  const { store, project } = setup();
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed", workflow_size: "large" });
+  assert.equal(chat.workflow_size, "large");
+  store.db.exec(`UPDATE chats SET workflow_size = 'gone' WHERE id = ${chat.id}`);
+  assert.deepEqual([store.chats.get(chat.id)!.workflow_size, store.chats.list()[0].workflow_size], [null, null]);
+});

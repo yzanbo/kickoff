@@ -28,8 +28,9 @@ export async function switchAfterCompact(
   if (!chat || !old) return null;
   const trimmed = await trim(old, cwd);
   if (!trimmed) return null;
-  const discardOld = tx(store.db, () => replaceSession({ store, trash: deps.trash }, chat, trimmed, "圧縮より前"));
-  await discardOld();
+  const replaced = tx(store.db, () => replaceSession({ store, trash: deps.trash }, chat, trimmed, "圧縮より前"));
+  replaced.announce();
+  await replaced.discardOld();
   return trimmed.sessionId;
 }
 
@@ -40,8 +41,17 @@ export interface CopiedSession {
 }
 
 /**
+ * 乗り換えを書いたあと、確定してから呼ぶもの。announce: 付け替えたワークフローの行を画面へ届け直す（続きから再開できるかは、画面が行のセッションで見る）。
+ * discardOld: 元の記録を片付ける
+ */
+interface ReplacedSession {
+  announce(): void;
+  discardOld(): Promise<void>;
+}
+
+/**
  * チャットのセッションを、写して作った新しいセッション（made）に乗り換える（記録のセッションも付け替える。長いチャットの乗り換え・作業場所の移動）。
- * 元の会話の写し元は、新しいセッションに引き継ぐ。ここでは書くだけなので、呼ぶ側のトランザクションの中で呼び、確定したあとで、返した関数で元の記録を片付ける
+ * 元の会話の写し元は、新しいセッションに引き継ぐ。ここでは書くだけなので、呼ぶ側のトランザクションの中で呼び、確定したあとで、返した関数で知らせて元の記録を片付ける
  * （書けなかったのに元の記録を捨てない）: 元の会話を写した子チャットや、分岐したチャットなどほかのチャットがまだ指していなければゴミ箱へ（label はゴミ箱の行の「〜の」のあと）
  */
 export function replaceSession(
@@ -49,15 +59,20 @@ export function replaceSession(
   chat: Chat,
   made: CopiedSession,
   label: string,
-): () => Promise<void> {
+): ReplacedSession {
   const old = chat.session_id;
   if (old) {
     store.events.remapSession(chat.id, old, made.sessionId);
     store.sessionSources.inherit(old, made.sessionId);
   }
   store.chats.update(chat.id, { session_id: made.sessionId });
-  return async () => {
-    if (!old || store.sessionUse.isHeld(old)) return;
-    await trash?.(old, made.previousFile, { chat, label: `会話記録（「${chatName(chat, "ui")}」の${label}）` });
+  return {
+    announce: () => {
+      for (const e of store.events.list(chat.id, { types: ["workflow"] })) if (e.type === "workflow" && e.data.session_id === made.sessionId) store.events.publish(chat.id, e);
+    },
+    discardOld: async () => {
+      if (!old || store.sessionUse.isHeld(old)) return;
+      await trash?.(old, made.previousFile, { chat, label: `会話記録（「${chatName(chat, "ui")}」の${label}）` });
+    },
   };
 }

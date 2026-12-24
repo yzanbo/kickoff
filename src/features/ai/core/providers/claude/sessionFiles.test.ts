@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { join } from "node:path";
 import { onTestFinished, test } from "vitest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { copyForWorkplaceMove, findSessionFile, FORK_KEEP_SEGMENTS, listSessionFiles, readSessionHead, segmentStart, sessionFileInfo, trashSessions, trimToRecentSegments, writeRecentSegments } from "./sessionFiles";
+import { copyForWorkplaceMove, findSessionFile, FORK_KEEP_SEGMENTS, listSessionFiles, readSessionHead, segmentStart, sessionFileInfo, trashSessions, trimToRecentSegments, workflowScriptOf, writeRecentSegments } from "./sessionFiles";
 import { sidecarOf } from "./sidecar";
 
 const SID = "11111111-1111-1111-1111-111111111111";
@@ -74,6 +74,18 @@ test("記録のファイルは作業フォルダから決まる場所を先に�
   assert.equal(await findSessionFile(SID, ["/work/app", "/somewhere/else"], root), path);
   assert.equal(await findSessionFile(SID, ["/work/app"], root), path);
   assert.equal(await findSessionFile("22222222-2222-2222-2222-222222222222", ["/work/app"], root), null);
+});
+
+test("ワークフローのスクリプトは、会話のフォルダの中にあるものだけを返す", async () => {
+  const { root, path } = sessionFile([msg("a")]);
+  mkdirSync(join(sidecarOf(path), "workflows", "scripts"), { recursive: true });
+  const script = join(sidecarOf(path), "workflows", "scripts", "a.js");
+  writeFileSync(script, "");
+  const find = (relative: string, id = SID) => workflowScriptOf(id, "/work/app", relative, root);
+  assert.equal(await find("workflows/scripts/a.js"), script);
+  assert.equal(await find("workflows/scripts/none.js"), null);
+  assert.equal(await find(`../${SID}.jsonl`), null, "フォルダの外");
+  assert.equal(await find("workflows/scripts/a.js", "22222222-2222-2222-2222-222222222222"), null);
 });
 
 test("ゴミ箱へ移すのは記録と、同じ名前のフォルダ（サブエージェントの記録など）。見つからないセッションは飛ばす", async () => {

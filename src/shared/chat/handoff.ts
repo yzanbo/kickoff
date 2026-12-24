@@ -81,7 +81,7 @@ export function lastReplyBefore(events: readonly ChatEvent[], end: number, allVi
       parts.unshift(e.data.text);
       continue;
     }
-    // 飛ばすもの: サブエージェントの中の記録・図の呼び出しと結果・思考・サブエージェントの知らせ・お知らせ・承認の依頼と回答・セッションの始まり・渡したことの印・ToDo の写しと手の印
+    // 飛ばすもの: サブエージェントの中の記録・図の呼び出しと結果・思考・サブエージェントの知らせ・お知らせ・承認の依頼と回答・セッションの始まり・渡したことの印・ToDo の写しと手の印・ワークフローの様子と終わりの印
     const isVisualEvent =
       e.type === "visual" ||
       (e.type === "tool_use" && visualCalls.has(e.data.id)) ||
@@ -96,7 +96,9 @@ export function lastReplyBefore(events: readonly ChatEvent[], end: number, allVi
       e.type === "init" ||
       e.type === "handoff" ||
       e.type === "todo_snapshot" ||
-      e.type === "todo_resolution"
+      e.type === "todo_resolution" ||
+      e.type === "workflow" ||
+      e.type === "workflow_end"
     )
       continue;
     break;
@@ -124,11 +126,12 @@ export function autoHandoffVia(events: readonly ChatEvent[], turnEventId: number
 }
 
 /** 発言の印だけを取り出す（付いていないものは入れない。送信待ちの行・API の本文から、送る・伝えるへ渡すとき） */
-export function marksOf(src: { handoff_request?: boolean; handoff_auto?: HandoffVia; handoff_from?: HandoffFrom; workplace_continuation?: boolean }): MessageMarks {
+export function marksOf(src: { handoff_request?: boolean; handoff_auto?: HandoffVia; handoff_from?: HandoffFrom; workplace_continuation?: boolean; resume_workflows?: string[] }): MessageMarks {
   return {
     ...(src.handoff_request ? { handoff_request: true as const } : {}),
     ...(src.handoff_auto ? { handoff_auto: src.handoff_auto } : {}),
     ...(src.handoff_from ? { handoff_from: src.handoff_from } : {}),
     ...(src.workplace_continuation ? { workplace_continuation: true as const } : {}),
+    ...(src.resume_workflows?.length ? { resume_workflows: src.resume_workflows } : {}),
   };
 }

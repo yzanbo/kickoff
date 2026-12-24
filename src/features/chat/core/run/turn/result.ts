@@ -1,10 +1,12 @@
 // 1 回の実行の結果をチャットに反映し、作業の終わりの記録（止まったサブエージェントのお知らせと result）を残す。起動のとき抜けた終わりの記録を足すのも同じ関数
 import { unfinishedSubagents } from "@shared/chat/subagents";
+import { lastTurnSince } from "@shared/chat/turnEnds";
 import type { ChatEventData, ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { ProviderTurnResult } from "@/features/ai/core/index";
 import { recordEvent } from "@/features/chat/core/run/record";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
+import { cutLeftWorkflows } from "./workflowRecorder";
 
 /** 結果をチャットに反映する（状態・費用・回数・コンテキスト・未読） */
 export function applyResult(
@@ -68,6 +70,9 @@ export function recordTurnEnd(store: Pick<ChatStoreDeps, "events">, chatId: numb
   if (end.result) add({ type: "result", ...end.result });
 }
 
+/** 止まった作業（最後の作業）の始まり。これより後の記録がその作業のもの */
+export const stoppedTurnSince = (store: Pick<ChatStoreDeps, "events">, chatId: number): number => lastTurnSince(store.events.list(chatId, { types: ["user", "workflow", "result", "error"] }));
+
 /** 作業の終わりとともに止まったサブエージェントのお知らせ（作業の終わりと、起動のときに終わりの記録を足すときで同じ文。なければ null） */
 export function stoppedSubagentsNotice(descriptions: string[]): string | null {
   if (descriptions.length === 0) return null;
@@ -77,18 +82,19 @@ export function stoppedSubagentsNotice(descriptions: string[]): string | null {
 /**
  * 起動のときの復旧: 途中で止まった印のあるチャット（store.chats.recoverInterrupted の答え）のうち、最後の作業に終わりの記録（result）がないもの
  * （最後の自分の発言より後に result がない。アプリを終えたとき・落ちたときは applyResult が書く前に DB が閉じる）に、終わりの記録を足す（recordTurnEnd）。
+ * 終わりの記録があるかによらず、動いているまま残ったワークフローの行は、途中で止まったに書き換える。
  * status はチャットの状態に合わせる（失敗ならチャットの error を文に、中断なら中断）。足したチャットの ID を返す（もう終わりがあれば足さないので、起動し直しても 2 回は足さない）
  */
 export function endInterruptedTurns(store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups">, chatIds: readonly number[]): number[] {
   const ended: number[] = [];
   for (const chatId of chatIds) {
+    cutLeftWorkflows(store, chatId);
     const chat = store.chats.get(chatId);
     if (!chat || (chat.status !== "failed" && chat.status !== "cancelled")) continue;
     const lastUser = store.events.latestUserId(chatId);
     const lastResult = store.events.latestResultId(chatId);
     if (lastUser === null || (lastResult !== null && lastResult > lastUser)) continue;
-    // その作業 = 前の作業の終わりより後（途中で伝えた発言のあとに始めたものも含める）
-    recordTurnEnd(store, chatId, { since: lastResult ?? 0, result: chat.status === "failed" ? { status: "failed", ...(chat.error ? { text: chat.error } : {}) } : { status: "cancelled" } });
+    recordTurnEnd(store, chatId, { since: stoppedTurnSince(store, chatId), result: chat.status === "failed" ? { status: "failed", ...(chat.error ? { text: chat.error } : {}) } : { status: "cancelled" } });
     ended.push(chatId);
   }
   return ended;

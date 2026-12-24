@@ -2,6 +2,7 @@ import { systemClock } from "@/foundation/core/clock";
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import type { Chat, GitHubLink } from "@shared/chat/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
+import { isWorkflowSize } from "@shared/settings/types";
 import { bit, updateRow, type Notify } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict } from "@/foundation/core/errors";
@@ -37,11 +38,13 @@ export function createChatStore(
 ) {
   // 行 ⇄ アプリの型は表の列の宣言（chatsTable）から（真偽値は 0 / 1。店の中だけの列は Chat に出さない。task は表の外から決める）
   const rows = chatsTable.on(db);
-  const toChat = (row: unknown): Chat => withLazyTask(rows.fromRow(row as Record<string, SQLOutputValue>) satisfies Omit<Chat, "task">, taskOf, taskFailed);
+  // 規模の一覧から外れた値（前に選べたもの）は、指定しないとみなす
+  const withTask = (row: Omit<Chat, "task">): Chat => withLazyTask({ ...row, workflow_size: isWorkflowSize(row.workflow_size) ? row.workflow_size : null }, taskOf, taskFailed);
+  const toChat = (row: unknown): Chat => withTask(rows.fromRow(row as Record<string, SQLOutputValue>));
   // 表の店の get はゴミ箱のチャットを外し、文を覚えて使い回す（家系をたどると先祖ごとに呼ばれるため）
   const get = (id: number): Chat | undefined => {
     const row = rows.get(id);
-    return row ? withLazyTask(row satisfies Omit<Chat, "task">, taskOf, taskFailed) : undefined;
+    return row ? withTask(row) : undefined;
   };
   /** 1 列だけ変えて、変更を知らせる（最後に動いた時刻は進めない: 並び順を変えない操作に使う） */
   const setColumn = (id: number, column: "unread" | "pinned" | "group_id", value: number | null): Chat => {
@@ -104,8 +107,8 @@ export function createChatStore(
       const defaults = settings();
       const { lastInsertRowid } = db
         .prepare(
-          `INSERT INTO chats (project_id, provider, title, status, model, effort, permission_mode, fast_mode, group_id, worktree_path, parent_chat_id, parent_event_id, note_path, untracked_only, github_repo, github_number, github_kind, ai_generation, creator_chain_id, creator_chain_at, sandbox_enabled, edit_scope_enabled, auto_compact_tokens)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO chats (project_id, provider, title, status, model, effort, permission_mode, fast_mode, group_id, worktree_path, parent_chat_id, parent_event_id, note_path, untracked_only, github_repo, github_number, github_kind, ai_generation, creator_chain_id, creator_chain_at, sandbox_enabled, edit_scope_enabled, auto_compact_tokens, ultracode, workflow_size)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           input.project_id,
@@ -130,6 +133,8 @@ export function createChatStore(
           bit(input.sandbox_enabled ?? defaults.sandbox_enabled_by_default),
           bit(input.edit_scope_enabled ?? defaults.edit_scope_enabled_by_default),
           input.auto_compact_tokens ?? null,
+          bit(input.ultracode ?? false),
+          input.workflow_size ?? null,
         );
       const chat = get(Number(lastInsertRowid))!;
       onChange({ type: "chat", chat });

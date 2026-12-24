@@ -20,14 +20,18 @@ export function RetryLabel({ retry, agents = 0 }: { retry: ApiRetryInfo; agents?
   );
 }
 
-/** つながるのを待っている間の文（通信で止まったサブエージェントがあれば、それも続きから再開することを添える） */
+/** つながるのを待っている間の文（通信で止まったサブエージェント・ワークフローがあれば、それも続きから再開することを添える） */
 function reconnectLabel(reconnect: ReconnectState): string {
   const base =
     reconnect.attempts === 0
       ? "通信が切れて止まりました。つながったら自動で再開します"
       : `通信が切れて止まりました。つながったら自動で再開します（${reconnect.attempts}/${reconnect.max} 回再開済み）`;
-  const { agents } = reconnect;
-  return agents.length > 0 ? `${base}。通信で止まったサブエージェント ${agents.length} 件（${agents.join("、")}）も続きから再開します` : base;
+  const { agents, workflows } = reconnect;
+  const also = [
+    ...(agents.length > 0 ? [`サブエージェント ${agents.length} 件（${agents.join("、")}）`] : []),
+    ...(workflows.length > 0 ? [`ワークフロー ${workflows.length} 件（${workflows.join("、")}）`] : []),
+  ];
+  return also.length > 0 ? `${base}。通信で止まった${also.join("と、")}も続きから再開します` : base;
 }
 
 /**

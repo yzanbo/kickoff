@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
-import { chatRunSpec, childCardRunSpec, findModel, parentRunSpec, runSpecItems, runSpecTip, subagentRunSpec, type RunSpecSource } from "./runSpec";
+import { chatRunSpec, childCardRunSpec, parentRunSpec, runSpecItems, runSpecTip, subagentRunSpec, type RunSpecSource } from "./runSpec";
+import { findModel } from "./models";
 
 /** チャットの選択（既定は Claude・指定なし・毎回確認） */
-const makeChat = (_id: number, patch: Partial<RunSpecSource> = {}): RunSpecSource => ({ provider: "claude", model: null, effort: null, permission_mode: "default", fast_mode: false, ...patch });
+const makeChat = (_id: number, patch: Partial<RunSpecSource> = {}): RunSpecSource => ({ provider: "claude", model: null, effort: null, permission_mode: "default", fast_mode: false, ultracode: false, ...patch });
 
 const model = (value: string, label: string, patch: Partial<ModelOption> = {}): ModelOption => ({ value, label, description: "", efforts: ["low", "medium", "high", "xhigh", "max"], supports_auto_mode: true, supports_fast_mode: true, ...patch });
 
@@ -140,4 +141,26 @@ test("子チャットカードのバッジ: CLI が適用した実行値だけ�
   // 選択した深さが CLI に調整された場合は changed が付く
   const adjusted = childCardRunSpec(makeChat(4, { provider: "gemini", model: null, effort: "xhigh" }), { model: "claude-sonnet-5-5", effort: "high" }, [model("claude-sonnet-5-5", "Claude Sonnet 5.5", { efforts: ["low", "medium", "high"] })], { actual: "high", planned: "xhigh" });
   assert.deepEqual(texts(runSpecItems(adjusted, null)), ["provider=Gemini（Antigravity）", "model=Claude Sonnet 5.5", "effort=High!", "mode=毎回確認"]);
+});
+
+test("ultracode: オンで、そのモデルが対応しないと分かっていないときだけ出す（Claude 以外では出さない）。乗せたときの文も同じ", () => {
+  const OLD = model("old", "Opus 4.6", { efforts: ["low"] });
+  const on = makeChat(1, { model: "opus", ultracode: true });
+  const last = (spec: ReturnType<typeof chatRunSpec>) => texts(runSpecItems(spec, null)).at(-1);
+  assert.equal(last(chatRunSpec(on, null, CLAUDE)), "ultracode=ultracode");
+  assert.equal(last(childCardRunSpec(on, { model: "opus", effort: null }, CLAUDE)), "ultracode=ultracode");
+  assert.equal(chatRunSpec({ ...on, model: "old" }, null, [...CLAUDE, OLD]).ultracode, false);
+  assert.equal(chatRunSpec({ ...on, model: "unlisted" }, null, CLAUDE).ultracode, true);
+  assert.equal(chatRunSpec({ ...on, provider: "codex", model: "gpt-5.5" }, null, CODEX).ultracode, false);
+
+  const off = chatRunSpec({ ...on, ultracode: false }, null, CLAUDE);
+  assert.doesNotMatch(runSpecTip(off, null), /ultracode/);
+  assert.match(runSpecTip(chatRunSpec(on, null, CLAUDE), null), /ultracode: オン$/);
+  assert.match(runSpecTip(off, chatRunSpec(on, null, CLAUDE)), /ultracode: オフ（親は オン）$/);
+
+  // 実行値が届くまでは、選んだモデルで見る（既定のモデルで見ない）
+  assert.equal(childCardRunSpec({ ...on, model: "old" }, null, [...CLAUDE, OLD]).ultracode, false);
+  assert.equal(childCardRunSpec(on, null, [...CLAUDE, OLD]).ultracode, true);
+  // サブエージェントが受け継ぐかは知らされないので、親と違うとは言わない
+  assert.doesNotMatch(runSpecTip(subagentRunSpec({ model: "opus" }, on, CLAUDE), chatRunSpec(on, null, CLAUDE)), /ultracode/);
 });

@@ -1,7 +1,8 @@
 import "./RestartResume.css";
 import { ArrowUpRight, ChevronRight, OctagonPause } from "lucide-react";
 import { Fragment, useState } from "react";
-import type { RestartResume, RestartResumeAction } from "@shared/chat/chatLive";
+import { restartResumeActionLabel, type RestartResume, type RestartResumeAction } from "@shared/chat/chatLive";
+import { workflowLabel } from "@shared/chat/workflows";
 import { queueApi } from "@/features/queue/ui/api";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
@@ -123,6 +124,7 @@ function RestartResumeCard({
   const { projectsById } = useProjects();
   const project = projectsById.get(r.project_id);
   const title = chatTitle(r.title);
+  const alsoStopped = [...(r.subagents.length > 0 ? [`サブエージェント ${r.subagents.length} 件`] : []), ...(r.workflows.length > 0 ? [`ワークフロー ${r.workflows.length} 件`] : [])];
   const options: RestartResumeChoice[] = [...resumeActionsFor(r), "later"];
   return (
     <li className={cx("restart-resume-row card", choice === "later" && "later")}>
@@ -143,7 +145,7 @@ function RestartResumeCard({
       </div>
       {r.interrupted && (
         <div className="restart-resume-note small">
-          アプリの終了で、作業の途中で止まりました{r.subagents.length > 0 && `（サブエージェント ${r.subagents.length} 件も途中）`}
+          アプリの終了で、作業の途中で止まりました{alsoStopped.length > 0 && `（${alsoStopped.join("・")}も途中）`}
         </div>
       )}
       <button type="button" className="restart-resume-toggle" aria-expanded={open} onClick={onToggle}>
@@ -204,6 +206,18 @@ function RestartResumeDetails({ resume: r }: { resume: RestartResume }) {
             {r.subagents.map((a, i) => (
               <li key={a.agent_id ?? `i${i}`} className="restart-resume-subagent">
                 {a.description || "（説明なし）"}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {r.workflows.length > 0 && (
+        <section className="restart-resume-section">
+          <h3 className="restart-resume-section-title">「{restartResumeActionLabel("continue", r.queued)}」で再開するワークフロー {r.workflows.length} 件</h3>
+          <ul className="restart-resume-subagents">
+            {r.workflows.map((w, i) => (
+              <li key={i} className="restart-resume-subagent">
+                {workflowLabel(w)}
               </li>
             ))}
           </ul>

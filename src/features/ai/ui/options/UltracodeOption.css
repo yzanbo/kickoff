@@ -1,0 +1,70 @@
+/* ==== ultracode の切り替えと規模（チャット欄の「推論の深さ」のメニューの中・フォームの中） ==== */
+@layer feature {
+  /* 説明はメニューの幅で折り返して全文を出す（ほかの項目の説明は 1 行で切る） */
+
+  .ultracode-option .menu-item-desc {
+    max-width: 260px;
+    white-space: normal;
+  }
+
+  /* ✓ を、ほかの項目と同じ右端にそろえる */
+
+  .ultracode-option .menu-item-text {
+    flex: 1;
+  }
+
+  .ultracode-option[data-look="menu"] > button {
+    width: 100%;
+  }
+
+  /* 開いたまま切り替えるので、オフの間も ✓ の分（間隔 8px + 印 14px）を空けて、メニューの幅を動かさない */
+
+  .ultracode-option[data-look="menu"] > button[aria-checked="false"] {
+    padding-right: 32px;
+  }
+
+  .ultracode-block {
+    display: block;
+    color: var(--warn);
+  }
+
+  .ultracode-size {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 4px 10px 6px;
+  }
+
+  /* フォームでは、チェックの印の右にある文の左端にそろえる */
+
+  .ultracode-option[data-look="field"] .ultracode-size {
+    padding-left: 28px;
+  }
+
+  /* メニューの項目の並べ方（.menu button）が中のボタンにも当たるので、組のボタンの形に戻す。5 つを 1 行に収めるため、幅は中身に合わせる */
+
+  .ultracode-size .segmented {
+    grid-auto-columns: auto;
+  }
+
+  .ultracode-size .segmented button {
+    display: block;
+    padding: 2px 8px;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  .ultracode-size .segmented button.active,
+  .ultracode-size .segmented button.active:hover {
+    color: var(--text);
+    background: var(--fill-selected);
+  }
+
+  .ultracode-size-head,
+  .ultracode-size-hint {
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+}

@@ -301,7 +301,7 @@ test("実装作業場所: 実行する（実装ステップ作成へ移すとき
   assert.deepEqual(d4c.impl_workplace, { kind: "unavailable", reason: "finished", worktree_path: null, recorded: false });
 });
 
-test("new-chat & fix-chat: provider と options（model・effort・fast_mode）を反映し、permission_mode は既定/現在値を保つ", async () => {
+test("new-chat & fix-chat: provider と options（model・effort・fast_mode・ultracode と規模）を反映し、permission_mode は既定/現在値を保つ", async () => {
   const { api, call, provider, store, projectId, create, confirm, newChat } = setupStart();
   provider.models = async () => [
     { value: "gpt-light", label: "GPT Light", description: "", efforts: ["low", "high"], supports_auto_mode: true, supports_fast_mode: true, is_default: true },
@@ -352,7 +352,7 @@ test("new-chat & fix-chat: provider と options（model・effort・fast_mode）�
       chat_id: created.body.chat.id,
       text: "指摘を直す",
       kind: "review_fix",
-      options: { model: "opus", effort: "low", fast_mode: false, permission_mode: "plan" },
+      options: { model: "opus", effort: "low", fast_mode: false, ultracode: true, workflow_size: "small", permission_mode: "plan" },
     });
     assert.equal(queuedFix.status, 200);
     const fixBody = queuedFix.body as { result: string };
@@ -368,6 +368,7 @@ test("new-chat & fix-chat: provider と options（model・effort・fast_mode）�
     assert.equal(afterFix.model, "opus");
     assert.equal(afterFix.effort, "low");
     assert.equal(afterFix.fast_mode, false);
+    assert.deepEqual([afterFix.ultracode, afterFix.workflow_size], [true, "small"]);
     assert.equal(afterFix.permission_mode, "acceptEdits");
   } finally {
     release();

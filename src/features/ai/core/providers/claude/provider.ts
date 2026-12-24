@@ -1,5 +1,5 @@
 import os from "node:os";
-import { bundledClaudeVersion, claudeEffort, resolveClaudeExecutable, type Query } from "./wire";
+import { bundledClaudeVersion, claudeEffort, resolveClaudeExecutable, ultracodeStateOf, type Query } from "./wire";
 import { realClaudeSdk, type ClaudeProviderOptions, type ClaudeSdk } from "./sdk";
 import { claudeSessionStore, findSessionFile, sessionFileExists, writeRecentSegments } from "./sessionFiles";
 import { removeSession } from "./sidecar";
@@ -103,6 +103,11 @@ export class ClaudeProvider implements AgentProvider {
           .sort((a, b) => a.name.localeCompare(b.name)),
       commandsSessionOf(cwd, scope),
     );
+  }
+
+  /** ultracode を使えるか（作業場所の設定の読み方は commands と同じ。モデルによっても変わるので、選んでいるモデルで開く） */
+  async ultracodeAvailable(cwd: string, scope: CommandsScope, model: string | null): Promise<boolean | null> {
+    return this.withIdleSession(async (q) => (await ultracodeStateOf(q)).available, { ...commandsSessionOf(cwd, scope), ...(model ? { model } : {}) });
   }
 
   /** メッセージを送らないセッションで制御の API だけを呼ぶ（idleSession.ts。使用枠を消費しない） */

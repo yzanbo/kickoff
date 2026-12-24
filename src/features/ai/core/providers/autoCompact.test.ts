@@ -22,9 +22,9 @@ test("Claude Code: 設定の autoCompactWindow に選んだ量をそのまま渡
     await new ClaudeProvider({ sdk: fake.sdk, executable: "claude" }).run(turnParams(patch), recorder().cb, signal());
     return fake.queries[0]!.options.settings;
   };
-  assert.deepEqual(await settingsWith({ autoCompactTokens: 2_000_000, knownContextWindow: 200_000 }), { autoCompactWindow: 2_000_000 });
-  assert.deepEqual(await settingsWith({ autoCompactTokens: 200_000, fastMode: true }), { fastMode: true, autoCompactWindow: 200_000 });
-  assert.equal(await settingsWith({}), undefined);
+  assert.deepEqual(await settingsWith({ autoCompactTokens: 2_000_000, knownContextWindow: 200_000 }), { ultracode: false, autoCompactWindow: 2_000_000 });
+  assert.deepEqual(await settingsWith({ autoCompactTokens: 200_000, fastMode: true }), { ultracode: false, fastMode: true, autoCompactWindow: 200_000 });
+  assert.deepEqual(await settingsWith({}), { ultracode: false });
 });
 
 test("Claude Code: 上限を決めた作業だけ、手元と実行環境に残った自動圧縮の変数を外す", () => {

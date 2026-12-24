@@ -90,6 +90,54 @@ export const claudeEffort = (level: EffortLevel | null): SdkEffortLevel | undefi
 /** init の知らせの、実際に使う推論の深さ（型に出ていない欄。設定・モデルの既定を通したあとの値。CLI が知らせるときだけ） */
 export const initEffort = (msg: SDKMessage): string | null | undefined => (msg as { effort?: string | null }).effort;
 
+/** ultracode の様子（null = 分からない）。active: 実際に効いているか・available: 使えるか（ワークフローが有効で、モデルが対応している） */
+export interface UltracodeState {
+  active: boolean | null;
+  available: boolean | null;
+}
+
+/** 設定の答え（getSettings の applied）から ultracode の様子を読む（関数も欄も型に出ていない。なくなっていれば分からないとみなす） */
+export async function ultracodeStateOf(q: object): Promise<UltracodeState> {
+  const answer = await (q as { getSettings?: () => Promise<{ applied?: Record<string, unknown> | null } | null> }).getSettings?.();
+  const flag = (key: string): boolean | null => {
+    const value = answer?.applied?.[key];
+    return typeof value === "boolean" ? value : null;
+  };
+  return { active: flag("ultracode"), available: flag("ultracodeAvailable") };
+}
+
+/** ワークフローの途中経過の 1 件（段階か、中のサブエージェント。index はワークフローの中の番号。endedWithRun: 自分で終わったのでなく、ワークフローが止まったので一緒に止まった） */
+export type WorkflowProgressItem =
+  | { type: "phase"; index: number; title: string }
+  | { type: "agent"; index: number; label: string; phaseIndex: number | null; phaseTitle: string | null; agentId: string | null; model: string | null; state: string | null; endedWithRun: boolean };
+
+const textOf = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+const numberOf = (v: unknown): number | null => (typeof v === "number" ? v : null);
+
+/** 途中経過・終わりの知らせに載るワークフローの様子（型に出ていない欄 workflow_progress。付いていない・読めないものは除く） */
+export function workflowProgressOf(msg: object): WorkflowProgressItem[] {
+  const items = (msg as { workflow_progress?: unknown }).workflow_progress;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((raw: unknown): WorkflowProgressItem[] => {
+    const item = (raw ?? {}) as Record<string, unknown>;
+    const index = numberOf(item.index);
+    if (index === null) return [];
+    if (item.type === "workflow_phase") return [{ type: "phase", index, title: textOf(item.title) ?? "" }];
+    if (item.type !== "workflow_agent") return [];
+    return [{ type: "agent", index, label: textOf(item.label) ?? "", phaseIndex: numberOf(item.phaseIndex), phaseTitle: textOf(item.phaseTitle), agentId: textOf(item.agentId), model: textOf(item.model), state: textOf(item.state), endedWithRun: textOf(item.endedWithRun) !== null }];
+  });
+}
+
+/** Workflow ツールの結果（始めたワークフローの作業 ID・続きから再開するときの ID・スクリプトの場所。形は型に出ていない。ほかのツールの結果なら null） */
+export function workflowLaunchOf(msg: { tool_use_result?: unknown }): { taskId: string; runId: string | null; scriptPath: string | null } | null {
+  const result = msg.tool_use_result;
+  if (typeof result !== "object" || result === null) return null;
+  const r = result as Record<string, unknown>;
+  const taskId = textOf(r.taskId);
+  if (r.taskType !== "local_workflow" || taskId === null) return null;
+  return { taskId, runId: textOf(r.runId), scriptPath: textOf(r.scriptPath) };
+}
+
 /** 裏の作業の一覧の 1 件が、動きでないもの（見張りなど。型に出ていない ambient の欄）か */
 export const isAmbientTask = (task: object): boolean => Boolean((task as { ambient?: boolean }).ambient);
 

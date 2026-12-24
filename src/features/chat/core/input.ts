@@ -10,6 +10,7 @@ import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { appendSections, composePrompt } from "./prompt/compose";
+import { workflowResume } from "./workflowResume";
 import type { MessageNote, TurnContributor } from "./run/turn/contributor";
 
 export interface StartChatInput {
@@ -136,16 +137,18 @@ async function createChatRow(deps: RunnerDeps, input: StartChatInput, status: "r
 
 /**
  * 続きの指示の下ごしらえ: 添付のパスと、登録した contributor の添える文（親に届かなかったサブエージェントの報告など。前の作業が報告を受け取る前に
- * 終わっていたとき。送るまで残っている報告を、次の自然な機会に渡す）を添える。handover は自分の発言の記録に足す
+ * 終わっていたとき。送るまで残っている報告を、次の自然な機会に渡す）・再開を頼まれたワークフローの値を添える。handover は自分の発言の記録に足し、
+ * resumed は発言の印を、実際に頼んだものだけに絞る
  */
-export async function followupPrompt(deps: RunnerDeps, chatId: number, text: string, attachments: Attachment[]) {
+export async function followupPrompt(deps: RunnerDeps, chatId: number, text: string, attachments: Attachment[], resumeWorkflows: readonly string[] = []) {
   const chat = deps.store.chats.get(chatId);
-  if (chat && isLocalCommand(deps, chat, text, attachments)) return { prompt: text.trim(), handover: {}, images: [] };
+  if (chat && isLocalCommand(deps, chat, text, attachments)) return { prompt: text.trim(), handover: {}, resumed: { resume_workflows: [] }, images: [] };
   const project = (chat && deps.store.projects.get(chat.project_id)) ?? null;
   const notes = await messageNotes(deps.contributors ?? [], chatId, text);
-  const prompt = appendSections(await promptWithAttachments(deps, project, text, attachments), ...notes.map((n) => n.text)) ?? "";
+  const resume = await workflowResume(deps, chatId, resumeWorkflows);
+  const prompt = appendSections(await promptWithAttachments(deps, project, text, attachments), ...notes.map((n) => n.text), resume.text) ?? "";
   const handover = notes.flatMap((n) => n.handover ?? []);
-  return { prompt, handover: handover.length ? { handover } : {}, images: await attachedImages(deps, attachments) };
+  return { prompt, handover: handover.length ? { handover } : {}, resumed: { resume_workflows: resume.taskIds }, images: await attachedImages(deps, attachments) };
 }
 
 /** 添付のない CLI のコマンドは、文脈を受け取る通常の指示として扱わない */

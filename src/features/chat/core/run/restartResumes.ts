@@ -1,9 +1,12 @@
 // 殻の受け手のうち、起動したときの再開の確かめ（前回の終了で作業の途中で止まった・自動で送るまま送信待ちが残ったチャットに、続けるかを聞く）
 import { Invalid } from "@/foundation/core/errors";
 import { providerCan } from "@shared/ai/providers";
+import { stoppedWorkflows } from "@/features/chat/core/workflowResume";
+import { workflowProgressOf } from "@shared/chat/workflows";
 import { resumeMomentsOf, stoppedSubagentsOf } from "@/features/chat/core/log/restartMoments";
 import type { RestartResume, RestartResumeAction } from "@shared/chat/chatLive";
 import type { RunShell } from "./shell";
+import { stoppedTurnSince } from "./turn/result";
 import { WorkplaceHeld } from "./workplaceHolds";
 
 /** 起動したときの再開の確かめで、止まったところを探す記録の数（新しいほうから） */
@@ -12,11 +15,11 @@ const RESUME_EVENTS = 300;
 export function restartResumes(shell: RunShell) {
   const { store } = shell.deps;
 
-  /** 前回の終了で作業の途中で止まったサブエージェント（最後の自分の指示より後の記録から） */
+  /** 前回の終了で作業の途中で止まったサブエージェント（止まった作業の中で始めたもの） */
   const stoppedSubagents = (chatId: number) => {
     const chat = store.chats.get(chatId);
     if (!chat) return [];
-    const since = store.events.latestUserId(chatId) ?? 0;
+    const since = stoppedTurnSince(store, chatId);
     return stoppedSubagentsOf(store.events.after(chatId, since), since, { canResume: providerCan(chat.provider, "claude_code_tools") });
   };
 
@@ -49,7 +52,7 @@ export function restartResumes(shell: RunShell) {
 
     /**
      * 起動したときの再開の確かめ: 前回の終了で、作業の途中で止まった・自動で送るまま送信待ちが残ったチャット（答えるまで続けない・送らない）。
-     * 選ぶ前に中身を見られるよう、送信待ちのすべてと、止まったところ・止まったサブエージェントを添える。
+     * 選ぶ前に中身を見られるよう、送信待ちのすべてと、止まったところ・止まったサブエージェントとワークフローを添える。
      * 聞くことがなくなったもの（送信待ちが空になった・アーカイブした・消した）は外す
      */
     restartResumes(): RestartResume[] {
@@ -70,7 +73,7 @@ export function restartResumes(shell: RunShell) {
           continue;
         }
         if (queued !== resume.queued) shell.dispatch(chatId, { type: "gates", patch: { restart: { interrupted: resume.interrupted, queued } } });
-        out.push({ chat_id: chatId, project_id: chat.project_id, title: chat.title, interrupted: resume.interrupted, queued, messages: queued ? messages : [], stops: queued ? stops : [], ...resumeMomentsOf(store.events.recent(chatId, RESUME_EVENTS)), subagents: resume.interrupted ? stoppedSubagents(chatId) : [] });
+        out.push({ chat_id: chatId, project_id: chat.project_id, title: chat.title, interrupted: resume.interrupted, queued, messages: queued ? messages : [], stops: queued ? stops : [], ...resumeMomentsOf(store.events.recent(chatId, RESUME_EVENTS)), subagents: resume.interrupted ? stoppedSubagents(chatId) : [], workflows: resume.interrupted ? stoppedWorkflows(store, chatId).map((run) => ({ name: run.name, ...workflowProgressOf(run) })) : [] });
       }
       return out.sort((a, b) => a.chat_id - b.chat_id);
     },
@@ -90,9 +93,10 @@ export function restartResumes(shell: RunShell) {
       for (const { chatId, action } of decisions) {
         const resume = shell.runs.get(chatId).run.gates.restart;
         if (!resume) continue;
-        // 続けるなら、止まったサブエージェントは答えを消す前に探す
+        // 続けるなら、止まったサブエージェントとワークフローは、答えを消す前に探す
         const agents = action === "continue" && resume.interrupted ? stoppedSubagents(chatId).map((a) => ({ agentId: a.agent_id, description: a.description })) : [];
-        await Promise.all(shell.dispatch(chatId, { type: "answer_restart", action, agents }).started);
+        const workflows = action === "continue" && resume.interrupted ? stoppedWorkflows(store, chatId).map((run) => run.task_id) : [];
+        await Promise.all(shell.dispatch(chatId, { type: "answer_restart", action, agents, workflows }).started);
       }
     },
   };

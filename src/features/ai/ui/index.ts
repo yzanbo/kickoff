@@ -7,6 +7,8 @@ export { useChatOptions, type ChatOptionsState } from "./options/useChatOptions"
 export { useChatDefaults } from "./options/useChatDefaults";
 export { ChatOptionsBar } from "./options/ChatOptionsBar";
 export { fitChatOptions } from "./options/chatOptionsRules";
+export { UltracodeOption } from "./options/UltracodeOption";
+export type { ModelPlace } from "./options/modelPlace";
 export { ModelName } from "./options/ModelName";
 export { ProviderIcon } from "./provider/ProviderIcon";
 export { RunSpecBadge, RunSpecEffort } from "./runSpec/RunSpecBadge";

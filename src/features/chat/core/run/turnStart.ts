@@ -61,7 +61,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   }
   let prepared: Awaited<ReturnType<typeof followupPrompt>>;
   try {
-    prepared = await followupPrompt(shell.deps, chatId, post ? postCompactMessage(m.text) : m.text, m.attachments);
+    prepared = await followupPrompt(shell.deps, chatId, post ? postCompactMessage(m.text) : m.text, m.attachments, m.resume_workflows);
   } catch (e) {
     run.endSending();
     // 送れなかった間に届いた指示（待ちの列）は取り残さない
@@ -85,7 +85,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   const messageUuid = randomUUID();
   // 聞かずに開いた子チャット（名前も発言もない）は、最初に送った文から名前を付ける
   if (!post) nameOnFirstMessage(shell.deps, chatId, m.text, m.attachments);
-  recordEvent(store, run, { type: "user", text: m.text, ...(m.attachments.length ? { attachments: m.attachments } : {}), ...prepared.handover, ...(post ? { post_compact: true } : {}), ...marksOf(m), message_uuid: messageUuid });
+  recordEvent(store, run, { type: "user", text: m.text, ...(m.attachments.length ? { attachments: m.attachments } : {}), ...prepared.handover, ...(post ? { post_compact: true } : {}), ...marksOf({ ...m, ...prepared.resumed }), message_uuid: messageUuid });
   // 発言の記録を配ってから、送信中を外す（画面で送った指示が消えて見える間を作らない）
   run.endSending();
   // チャット欄でモデルや権限モードを変えた場合は、この続きから反映する
@@ -134,7 +134,7 @@ export async function tellItem(shell: RunShell, chatId: number, run: ChatRun, { 
   };
   let prepared: Awaited<ReturnType<typeof followupPrompt>>;
   try {
-    prepared = await followupPrompt(shell.deps, chatId, post ? postCompactMessage(item.text) : item.text, item.attachments);
+    prepared = await followupPrompt(shell.deps, chatId, post ? postCompactMessage(item.text) : item.text, item.attachments, item.resume_workflows);
   } catch (e) {
     if (stale()) return;
     store.events.add(chatId, { type: "error", message: `圧縮のあとに指示を伝えられませんでした: ${errorMessage(e)}` });
@@ -153,7 +153,7 @@ export async function tellItem(shell: RunShell, chatId: number, run: ChatRun, { 
       shell.dispatch(chatId, { type: "forget_recovery" });
       shell.dispatch(chatId, { type: "forget_interrupted" });
     }
-    recordEvent(store, run, { type: "user", text: item.text, ...(item.attachments.length ? { attachments: item.attachments } : {}), ...prepared.handover, ...(post ? { post_compact: true } : {}), ...marksOf(item), message_uuid: messageUuid });
+    recordEvent(store, run, { type: "user", text: item.text, ...(item.attachments.length ? { attachments: item.attachments } : {}), ...prepared.handover, ...(post ? { post_compact: true } : {}), ...marksOf({ ...item, ...prepared.resumed }), message_uuid: messageUuid });
     if (!post && store.chats.get(chatId)?.unread) store.chats.setUnread(chatId, false);
     shell.markTold(chatId, item.id);
   }

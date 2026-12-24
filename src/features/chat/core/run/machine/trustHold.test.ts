@@ -78,7 +78,7 @@ test("断る: 作業していないときの圧縮・送信待ちのすぐ送る
 
 test("起動したときの確かめで続ける: 続ける指示を送信待ちのいちばん上に置いて待つ（信頼したら、送信待ちより先に送る）", () => {
   const waiting: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, gates: { recovery: null, restart: { interrupted: true, queued: true }, trust: false, workplace: false, note: false } };
-  const answered = run(waiting, [{ type: "answer_restart", action: "continue", agents: [] }]);
+  const answered = run(waiting, [{ type: "answer_restart", action: "continue", agents: [], workflows: [] }]);
   assert.deepEqual(kinds(answered.effects), ["resume_pending", "ask_trust"]);
   assert.equal(answered.s.outbox.later.length, 2);
   assert.equal(answered.s.outbox.later[1]?.text, "次");
@@ -86,7 +86,7 @@ test("起動したときの確かめで続ける: 続ける指示を送信待ち
   // 送信待ちを止めていても・すぐあとに線があっても、続ける指示はその上（信頼したら送る）
   const cases: [Partial<ChatRunState["outbox"]>, number[]][] = [[{ stops: [1] }, [2]], [{ paused: true }, [1]]];
   for (const [patch, stops] of cases) {
-    const { outbox } = run({ ...waiting, outbox: { ...waiting.outbox, ...patch } }, [{ type: "answer_restart", action: "continue", agents: [] }]).s;
+    const { outbox } = run({ ...waiting, outbox: { ...waiting.outbox, ...patch } }, [{ type: "answer_restart", action: "continue", agents: [], workflows: [] }]).s;
     assert.deepEqual([outbox.later.length, outbox.later[1]?.text, outbox.paused, outbox.stops], [2, "次", false, stops]);
   }
 });

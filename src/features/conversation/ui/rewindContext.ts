@@ -1,4 +1,4 @@
-// 書き直し・送り直し・ファイルを戻す・再試行・計画で進めるの API（RewindActions。conversation の中だけで読む。実装は rewind/、読むのは messages/・rewind/・plan/ なので、輪にならないよう外に置く）
+// 書き直し・送り直し・ファイルを戻す・再試行・ワークフローの再開・計画で進めるの API（RewindActions。conversation の中だけで読む。実装は rewind/、読むのは messages/・rewind/・plan/・workflows/ なので、輪にならないよう外に置く）
 import { createContext, useContext } from "react";
 import type { Attachment } from "@shared/chat/types";
 import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
@@ -40,6 +40,8 @@ export interface RewindActions {
   restoreFiles: (eventId: number) => Promise<void>;
   /** 失敗した作業を、続きから再試行する（深さ・モデルを変えるときは、チャット欄の選択も同じに変える） */
   retry: (change?: RetryChange) => void;
+  /** 途中で止まったワークフローを、続きから再開するよう頼む（作業中なら止めずに伝える。チャット欄でいま選んでいる値で送る） */
+  resumeWorkflows: (runs: readonly { task_id: string; name: string }[]) => Promise<void>;
   /** 計画モードを mode に戻して、計画で進めるよう送る（チャット欄のモードも同じに変える。計画の承認のカードがない AI の計画モードの作業の終わり） */
   proceedPlan: (mode: PermissionMode) => void;
   /** 失敗した作業の直し方（作業中・失敗していなければ null） */

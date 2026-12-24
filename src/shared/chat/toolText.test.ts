@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { createToolText, describeUnknownInput, visibleToolResult, type ToolCallText } from "./toolText";
+import { createToolText, describeUnknownInput, visibleToolResult } from "./toolText";
+import type { ToolCallText } from "./toolSummary";
 
 // Claude Code のツールと、表にない MCP・知らないツール（Kickoff のツールの表は src/app/shared/aiToolViews.test.ts）
 const { describeApprovalInput, describeTool, describeToolInput, summarizeTools, toolLabel } = createToolText([]);
@@ -143,4 +144,13 @@ test("ツールのまとまりの要約: ToDo・ツール検索・スキル・�
   assert.equal(summarizeTools([call("mcp__github__get_issue"), call("Mystery"), call("Mystery")]), "MCP のツールを1回使用 および その他のツールを2回使用");
   // Kickoff のツール（kickoff_chat・kickoff_browser・kickoff_db）は MCP と分けて数える
   assert.equal(summarizeTools([call("mcp__kickoff_browser__browser_read"), call("mcp__kickoff_chat__notify_user"), call("mcp__github__get_issue")]), "Kickoff を2回使用 および MCP のツールを1回使用");
+});
+
+test("ワークフロー: 名前（なければスクリプトの meta・ファイル名）を出し、承認ではスクリプトの全文を見せる。その他には数えない", () => {
+  const script = 'export const meta = {\n  name: "review-all",\n  description: "点検",\n};\nawait agent("点検して");';
+  assert.equal(describeTool("Workflow", { name: "点検" }), "ワークフロー: 点検");
+  assert.equal(describeTool("Workflow", { script }), "ワークフロー: review-all");
+  assert.equal(describeTool("Workflow", { scriptPath: "/x/workflows/scripts/review.js", resumeFromRunId: "wf_1" }), "ワークフロー: review.js（続きから再開）");
+  assert.equal(describeApprovalInput("Workflow", { script }), `review-all\n${script}`);
+  assert.equal(summarizeTools([call("Workflow", { name: "点検" })]), "ワークフローを1件起動");
 });

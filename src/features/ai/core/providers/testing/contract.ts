@@ -24,6 +24,7 @@ export function turnParams(patch: Partial<ProviderTurnParams> = {}): ProviderTur
     effort: null,
     permissionMode: "default",
     fastMode: false,
+    ultracode: null,
     autoCompactTokens: null,
     knownContextWindow: null,
     additionalDirectories: [],

@@ -239,8 +239,9 @@ function chatDetail({ store, streamingText, runner, approvals }: Pick<ChatRouteD
       // つなぎ直し中に既存記録へ後から parent が付いた図も取りこぼさないよう、その前の作業区切りから after までを再送する
       const prevResult = store.events.latestId(chat.id, { type: "result", before: after }) ?? 0;
       const reparented = store.events.parentedVisualsInRange(chat.id, prevResult, after);
-      const newer = store.events.after(chat.id, after);
-      events = reparented.length === 0 ? newer : [...reparented, ...newer];
+      // ワークフローの行はあとから書き換わる（様子と、乗り換えた会話の ID）ので、切れていた間に変わりえたものとして持っている分も送り直す
+      const workflows = store.events.list(chat.id, { types: ["workflow"], to: after + 1 });
+      events = [...[...reparented, ...workflows].sort((a, b) => a.id - b.id), ...store.events.after(chat.id, after)];
     }
   } else if (limit !== undefined) {
     events = store.events.before(chat.id, before ?? null, limit);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import type { ProviderSwitchPreview } from "@shared/providerSwitch/types";
-import { PROVIDER_BASE_CHAT_OPTIONS } from "@shared/settings/types";
+import { BASE_CHAT_OPTIONS } from "@shared/settings/testing";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
@@ -16,7 +16,7 @@ function makePreview(patch: Partial<ProviderSwitchPreview> = {}): ProviderSwitch
     chat_id: 1,
     from: "claude",
     to: "codex",
-    options: PROVIDER_BASE_CHAT_OPTIONS,
+    options: BASE_CHAT_OPTIONS,
     queued_ids: [],
     paused: false,
     stops: [],

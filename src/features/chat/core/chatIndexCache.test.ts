@@ -114,3 +114,29 @@ test("覚えるチャットの数を超えたら、最後に読んだのが古�
   cache.index(chats[0], last(chats[0]), NO_CTX);
   assert.equal(metas.mock.calls.length, 1, "古いものは捨てた");
 });
+
+test("ワークフローの行の書き換えでは、その 1 件だけを差し替え、ほかの覚えは読み直さない", () => {
+  const store = testStore();
+  const chatId = newChat(store);
+  const other = newChat(store, "ほか");
+  const run = { task_id: "w1", tool_use_id: null, name: "調査", run_id: null, script: null, session_id: "s1", status: "running" as const, phase: null, agents: [], duration_ms: 0 };
+  const row = store.events.add(chatId, { type: "workflow", ...run });
+  append(store, chatId, other, scenarioChat({ turns: 10, seed: 2 }));
+  const cache = new ChatIndexCache(store);
+  const start = store.events.list(chatId).at(-1)!.id;
+  cache.index(chatId, start, NO_CTX);
+  const metas = vi.spyOn(store.events, "metas");
+  const byIds = vi.spyOn(store.events, "byIds");
+  store.events.updateWorkflow(chatId, row.id, { ...run, status: "completed", duration_ms: 500 });
+  const index = cache.index(chatId, start, NO_CTX);
+  assert.deepEqual(index[0].type === "workflow" ? [index[0].data.status, index[0].data.duration_ms] : null, ["completed", 500]);
+  assert.deepEqual([metas.mock.calls.length, byIds.mock.calls.flatMap((c) => c[1])], [0, []]);
+  metas.mockRestore();
+  byIds.mockRestore();
+  assert.deepEqual(index, reference(store, chatId, start, NO_CTX));
+  // まだ読んでいない所の書き換えは、読むときに新しい中身で入る
+  const later = store.events.add(chatId, { type: "workflow", ...run, task_id: "w2" });
+  store.events.updateWorkflow(chatId, later.id, { ...run, task_id: "w2", status: "cut" });
+  const end = store.events.add(chatId, { type: "notice", message: "終わり" }).id;
+  assert.deepEqual(cache.index(chatId, end, NO_CTX), reference(store, chatId, end, NO_CTX));
+});

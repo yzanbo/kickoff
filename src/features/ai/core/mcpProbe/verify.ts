@@ -199,6 +199,7 @@ export function minimalTurnParams(opts: {
     effort: null,
     permissionMode: opts.permissionMode,
     fastMode: false,
+    ultracode: null,
     autoCompactTokens: null,
     knownContextWindow: null,
     additionalDirectories: [],

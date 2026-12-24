@@ -16,6 +16,7 @@ import { createLogRevisions } from "./db/logRevisions";
 import { createOutboxStore } from "./db/outbox";
 import { createRestoredSessionStore } from "./db/restoredSessions";
 import { createSessionSourceStore } from "./db/sessionSources";
+import { createWorkflowEvents } from "./db/workflowEvents";
 import type { ChatTaskOf } from "./ports";
 import { createSessionUse, type SessionHolders } from "./sessions/sessionUse";
 
@@ -39,6 +40,7 @@ export function createChatStores(
     chats,
     events: {
       ...createEventStore(db, onChange, chats.get, logRevisions),
+      ...createWorkflowEvents(db, onChange, chats.get, logRevisions),
       forSubagents: (chatId: number) => readSubagentEvents(db, chatId),
       /** 完全に消すチャットの記録を 1 回分だけ消す（まだ残っていそうなら true） */
       purgeBatch: (chatId: number) => purgeEventBatch(db, chatId),
