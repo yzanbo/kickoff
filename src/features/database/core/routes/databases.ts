@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { databaseContract } from "@shared/database/contract";
 import { DB_AI_ACCESSES, DB_WRITE_CHECKS, DB_CONNECTION_NAME_MAX, DB_ENGINES, DB_ENVIRONMENTS, DB_EDITS_MAX, DB_ER_MAX, DB_FILTER_OPS, DB_HISTORY_MAX, type DbRowFilter } from "@shared/database/types";
-import type { CopyDbConnectionBody, DbConnectionTestBody, DbEditsBody, DbEnteredPasswordsBody, DbErBody, DbErLayoutBody, DbImportBody, DbRowsBody, DbFullRowBody, DbSqlAssistBody, DbSqlBody, DbSshHostKeyBody, NewDbConnectionBody } from "@shared/database/api";
+import type { CopyDbConnectionBody, DbConnectionTestBody, DbEditsBody, DbEnteredPasswordsBody, DbErBody, DbErLayoutBody, DbImportBody, DbRowsBody, DbFullRowBody, DbFullRowsBody, DbSqlAssistBody, DbSqlBody, DbSshHostKeyBody, NewDbConnectionBody } from "@shared/database/api";
 import type { Project } from "@shared/projects/types";
 import { implement, textParam, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
@@ -114,6 +114,7 @@ const rowsSchema = z.object({
   sort: z.array(z.object({ column: objectName, desc: z.boolean() })).max(10),
   offset: z.number().int().min(0),
 }) satisfies z.ZodType<DbRowsBody>;
+const fullRowsSchema = rowsSchema.omit({ offset: true }).extend({ limit: z.number().int().min(1) }) satisfies z.ZodType<DbFullRowsBody>;
 const fullRowSchema = z.object({ path: objectPath, table: objectName, filters: rowFilter.shape.filters.min(1) }) satisfies z.ZodType<DbFullRowBody>;
 const erSchema = z.object({ path: objectPath, names: z.array(objectName).max(DB_ER_MAX).nullable() }) satisfies z.ZodType<DbErBody>;
 /** ER 図の場所のキー（erPlace の形: DB.スキーマ・main など） */
@@ -200,6 +201,7 @@ export function databaseRoutes({ projectParam, databases, docker }: DatabaseRout
     "POST /api/projects/:projectId/db-connections/:connectionId/rows": { query: workdirQuery, body: rowsSchema, run: (ctx) => databases.rows(scopeOf(ctx), ctx.body) },
     "POST /api/projects/:projectId/db-connections/:connectionId/disconnect": { body: z.object({ force: z.boolean().default(false) }), run: (ctx) => databases.disconnect(own(ctx), ctx.body.force) },
     "POST /api/projects/:projectId/db-connections/:connectionId/full-row": { query: workdirQuery, body: fullRowSchema, run: (ctx) => databases.fullRow(scopeOf(ctx), ctx.body) },
+    "POST /api/projects/:projectId/db-connections/:connectionId/full-rows": { query: workdirQuery, body: fullRowsSchema, run: (ctx) => databases.fullRows(scopeOf(ctx), ctx.body) },
     "POST /api/projects/:projectId/db-connections/:connectionId/count": {
       query: workdirQuery,
       body: pathBody.extend({ name: objectName, filter: rowFilter.default(noFilter) }),

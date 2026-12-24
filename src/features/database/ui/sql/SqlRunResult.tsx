@@ -88,7 +88,7 @@ export function RunResult({
 function ResultExport({ result }: { result: DbQueryResult }) {
   return (
     <span className="db-sql-result-tools">
-      <RowsExport fileName="sql-result" count={result.rows.length} columns={result.columns} rows={async () => result.rows} />
+      <RowsExport fileName="sql-result" count={result.rows.length} read={async () => result} />
     </span>
   );
 }

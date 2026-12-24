@@ -80,6 +80,11 @@ export interface DbRowsBody {
   filter?: DbRowFilter;
 }
 
+/** 書き出す行を全体のまま読む（POST …/db-connections/:cid/full-rows。頭から limit 行まで。長い文字も全体で、バイナリは大きさと頭のまま） */
+export interface DbFullRowsBody extends Omit<DbRowsBody, "offset"> {
+  limit: number;
+}
+
 /** 接続を切った結果（POST …/db-connections/:cid/disconnect。本文 { force }）。コミットしていない SQL のタブがあって force でなければ切らない */
 export interface DbDisconnectResult {
   disconnected: boolean;

@@ -35,7 +35,7 @@
 | DB-021 | 外部キーで参照先の行へ移る | database | M |
 | DB-022 | 行の詳細を縦に見る | database | M |
 | DB-023 | 構造・DDL・関数の定義を見る | database | M |
-| DB-024 | CSV・TSV・JSON で書き出す | database | M |
+| DB-024 | CSV・TSV・JSON で書き出す（テーブルのタブでは、主キーのない表・ビューでも長い値の全体が入る。読めなければファイルを作らない） | database | T:routes.dbTables,dbRowTools,M |
 | DB-025 | 絞り込みのまま SQL のタブで開く | database | M |
 | DB-026 | セルを直す・行を足す・消す | database | M |
 | DB-027 | CSV を取り込んで行を足す | database | M |

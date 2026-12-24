@@ -16,6 +16,7 @@ import type {
   DbErLayoutBody,
   DbFullRow,
   DbFullRowBody,
+  DbFullRowsBody,
   DbImportBody,
   DbRowsBody,
   DbSqlAssistBody,
@@ -82,6 +83,7 @@ export const databaseContract = {
   /** 接続を切る（コミットしていない SQL のタブがあれば、force でなければ切らずに返す） */
   [`POST ${one}/disconnect`]: route<{ force?: boolean }, DbDisconnectResult>(),
   [`POST ${one}/full-row`]: connecting<DbFullRowBody, DbFullRow>(),
+  [`POST ${one}/full-rows`]: connecting<DbFullRowsBody, DbQueryResult>(),
   [`POST ${one}/count`]: connecting<{ path: DbObjectPath; name: string; filter?: DbRowFilter }, { count: number }>(),
   [`POST ${one}/outline`]: connecting<{ path: DbObjectPath }, DbOutlineTable[]>(),
   [`POST ${one}/sql-assist`]: connecting<DbSqlAssistBody, DbSqlAssistResult>(),

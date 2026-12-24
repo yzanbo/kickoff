@@ -1,26 +1,26 @@
 import { useState } from "react";
 import { errorMessage } from "@shared/foundation/errors";
-import type { DbConnection, DbQueryResult, DbRowFilter, DbSort, DbValue } from "@shared/database/types";
+import type { DbColumnInfo, DbConnection, DbQueryResult, DbRowFilter, DbSort, DbValue } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
-import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { useQuery } from "@/foundation/ui/query";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { nextSort } from "@/features/database/ui/dbFormat";
-import { hasLongValue, hasUnreadImage, rowKeyFilters } from "./dbRowTools";
+import { hasLongValue, replaceRow, rowKeyFilters } from "./dbRowTools";
 
 const NO_FILTER: DbRowFilter = { filters: [], where: null };
 
 /**
- * テーブルの行（絞り込み・並べ替え・続きを読む）。長い文字は頭だけ届くので、行の詳細・書き直し・書き出しの前に、
- * 行を指すキーの列（keyColumns）で 1 行ずつ全体を読み直して差し替える（fill）
+ * テーブルの行（絞り込み・並べ替え・続きを読む）。長い文字は頭だけ届くので、行の詳細・書き直しの前には選んだ行だけを（fillRow）、
+ * 書き出しの前には出ている行をまとめて（readForExport）、全体のまま読み直す
  */
 export function useTableRows(tab: DbTableTab, connection: DbConnection, worktree: string | null) {
   const client = useDbClient();
   const [sort, setSort] = useState<DbSort[]>([]);
-  // 続き・長い値の読み直しの失敗と、続きを読んでいる間
+  // 続き・長い値の読み直しの失敗と、続きを読んでいる間・書き出す行を読んでいる間
   const [moreError, setMoreError] = useState<string>();
   const [moreLoading, setMoreLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   // 裏のタブの結果が多すぎて捨てた（戻ったら取り直す。resultBudget.ts）
   const [evicted, setEvicted] = useState(false);
   const filter = tab.filter ?? NO_FILTER;
@@ -30,39 +30,38 @@ export function useTableRows(tab: DbTableTab, connection: DbConnection, worktree
   const rows = useQuery<DbQueryResult | null>(["useTableRows", tab.key, connection.id, worktree, JSON.stringify(sort), JSON.stringify(filter)], () => (setMoreError(undefined), page(0)), { keepPrevious: true });
   // 最初の頁を読めなければ行を出さない
   const result = rows.error ? null : (rows.data ?? null);
-  // fill が読むいちばん新しい結果（読み直している間に取り直したら、差し替えない）
-  const latestRef = useLatest(result);
+
+  /** 1 行を全体のまま読み直し、いまの一覧にまだある行だけを差し替える（行を指すキーの列がなければ頭のまま） */
+  const fillRow = async (row: DbValue[], keyColumns: string[] | null) => {
+    if (!result) return;
+    const { columns } = result;
+    const filters = rowKeyFilters(columns, row, keyColumns);
+    if (!filters) return;
+    try {
+      const full = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/full-row", { ...at, body: { path: tab.path, table: tab.name, filters } });
+      if (full.columns.length === columns.length) rows.setData((prev) => prev && { ...prev, rows: replaceRow(prev.rows, row, full.row) });
+    } catch (e) {
+      setMoreError(`長い値の残りを読めませんでした: ${errorMessage(e)}`);
+    }
+  };
 
   /**
-   * 頭だけの長い文字・まだ中身を読んでいない画像がある行（indexes の中）を全体のまま読み直して差し替え、差し替えたあとの行を返す
-   * （キーの列がない・読めなかった行は頭のまま。読み直している間に取り直したら null）
+   * 書き出す列と行。頭だけの長い文字があれば、いまの並べ替え・絞り込みのまま、出ている行の数だけまとめて読み直す
+   * （1 行ずつ探さないので、行を指すキーのない表・ビューでも全体が入る）。読めなければ null（途中までの値を書き出させない）
    */
-  const fill = async (indexes: number[], keyColumns: string[] | null): Promise<DbValue[][] | null> => {
-    const base = latestRef.current;
-    if (!base) return null;
-    const next = [...base.rows];
-    let changed = false;
-    for (const i of indexes) {
-      const row = next[i];
-      if (!row || !(hasLongValue(row) || hasUnreadImage(row))) continue;
-      const filters = rowKeyFilters(base.columns, row, keyColumns);
-      if (!filters) continue;
-      try {
-        const full = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/full-row", { ...at, body: { path: tab.path, table: tab.name, filters } });
-        if (full.columns.length !== base.columns.length) continue;
-        next[i] = full.row;
-        changed = true;
-      } catch (e) {
-        setMoreError(`長い値の残りを読めませんでした: ${errorMessage(e)}`);
-      }
+  const readForExport = async (): Promise<{ columns: DbColumnInfo[]; rows: DbValue[][] } | null> => {
+    if (!result) return null;
+    setMoreError(undefined);
+    if (!result.rows.some(hasLongValue)) return result;
+    setExporting(true);
+    try {
+      return await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/full-rows", { ...at, body: { path: tab.path, table: tab.name, sort, filter, limit: result.rows.length } });
+    } catch (e) {
+      setMoreError(`長い値の全体を読めなかったので、書き出し・コピーをやめました: ${errorMessage(e)}`);
+      return null;
+    } finally {
+      setExporting(false);
     }
-    if (latestRef.current !== base) return null;
-    if (changed) {
-      const filled = { ...base, rows: next };
-      latestRef.current = filled;
-      rows.setData((prev) => (prev === base ? filled : prev));
-    }
-    return next;
   };
 
   const more = async () => {
@@ -93,10 +92,12 @@ export function useTableRows(tab: DbTableTab, connection: DbConnection, worktree
     evicted,
     /** 結果を捨てる（裏のタブの量が多すぎるとき） */
     evict: () => {
-      latestRef.current = null;
       rows.setData(null);
       setEvicted(true);
     },
-    fill,
+    /** 書き出す行を読み直しているか */
+    exporting,
+    readForExport,
+    fillRow,
   };
 }
