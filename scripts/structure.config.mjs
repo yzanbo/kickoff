@@ -279,6 +279,7 @@ export default {
     files: ["src/foundation/ui/**"],
     keep: [
       "src/foundation/ui/hooks/useBusyBadge.ts", // 汎用の hook
+      "src/foundation/ui/hooks/useRenderFrame.ts", // 閉じた枠の土台（取り決め @shared/foundation/renderFrame.ts・枠を置く RenderFrameView と 3 つで 1 組）
       "src/foundation/ui/diff/**", // 差分の土台（git・files・github・添付が同じ部品で描く）
       "src/foundation/ui/kit/drag/**", // ドラッグの仕組み（種類と中身は機能が宣言する）
       "src/foundation/ui/kit/list/TreeView.tsx", // 木の部品（ファイル・ノート・DB の木が同じ部品で描く）
