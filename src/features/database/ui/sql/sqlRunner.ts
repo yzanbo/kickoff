@@ -144,15 +144,20 @@ export function createSqlRunner(port: SqlPort) {
               return port.send(target, { sql, write });
             },
           );
-          if (!result) break;
+          if (!result) {
+            // 前の文の答えと入れ違いに止めた・切った。流していない文が一覧から消えると、流したように見える
+            if (done.length > 0) patch({ runs: skipRest(statements, done) });
+            break;
+          }
           run.result = result;
         } catch (e) {
           if (op.stopped) run.stopped = true;
           else run.error = errorMessage(e);
         }
         done.push(run);
-        patch({ runs: skipRest(statements, done), shown: done.length - 1 });
-        if (run.error || run.stopped) break;
+        const halted = run.error !== undefined || run.stopped === true;
+        patch({ runs: halted ? skipRest(statements, done) : [...done], shown: done.length - 1 });
+        if (halted) break;
       }
       if (done.some((r) => r.error || r.stopped)) await port.refreshPending(target);
       endUserOp(op);

@@ -106,6 +106,18 @@ test("stop: 流している文を止め、残りは流さない", async () => {
   assert.deepEqual(t.sent, ["select 1"]);
 });
 
+test("止める・切るのが答えと入れ違っても、流さなかった文は一覧に残す", async () => {
+  const t = open();
+  void t.runner.execute(target, statements("select 1", UPDATE), false);
+  await settle();
+  // 「止める」が届く前に、文が終わっていた
+  t.port.cancel = () => {};
+  t.runner.stop(target);
+  await t.answer(rows(1));
+  assert.deepEqual([t.sent, t.view()], [["select 1"], ["1", "流していない"]]);
+  assert.deepEqual([t.runner.get().busy, t.runner.get().shown], [null, 0]);
+});
+
 test("more: 読んだ行の後ろに続きを足す。失敗した・止めたら、読んだ行を残して理由を添える", async () => {
   const t = open();
   void t.runner.execute(target, statements("select 1"), false);
