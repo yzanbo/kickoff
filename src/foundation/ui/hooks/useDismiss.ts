@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { onEmbeddedPageFocus } from "@/foundation/ui/lib/embeddedPage";
 import { consumeKey } from "@/foundation/ui/lib/keys";
-import { insideAbove, insideLaterLayer, insideLayer, isTopLayer, openLayer, type Layer } from "@/foundation/ui/lib/overlays";
+import { insideAbove, insideLayer, isTopLayer, openLayer, type Layer } from "@/foundation/ui/lib/overlays";
 
 interface DismissOptions {
   /** 箱の外にあっても中とみなす要素（箱を開いたボタン。押しても外側のクリックにせず、ボタンの側で開閉する） */
@@ -14,8 +14,6 @@ interface DismissOptions {
    * 重なりの順は保つ（enabled を false にして止めると、止め終えたときに、止めている間に出した ⌘K などの上とみなされ、裏のこちらが先に閉じる）
    */
   held?: boolean;
-  /** 外側の mousedown で閉じるか（既定は閉じる） */
-  outside?: boolean;
   /** このセレクタに当たる要素の mousedown では閉じない（開閉ボタン自体など。そちらで開閉する） */
   ignore?: string;
   /**
@@ -46,12 +44,12 @@ function holdDragRegions(): () => void {
  * 閉じるキーは、いちばん上に開いているもの 1 つだけが受け（isTopLayer）、ほかの Esc（後ろのポップオーバー・右の欄・選んだものを外すキーなど）には伝えない（1 回で 2 つ閉じないように。閉じるのを止めている間だけは、後ろへ渡すことがある。held）。
  * 箱の中で押したキーは、中の欄が先に使い（名前の書き直しをやめる・検索語を消す）、使わなければ箱の onKeyDown が受ける。箱の外で押したキーは、後ろのものより先に window の捕捉で受ける。
  * 箱と anchor の中のクリックでは閉じない（ウィンドウのドラッグ領域のクリックでも閉じるよう、開いている間はドラッグ領域を止める）。
- * 後から開いた層（ポップオーバーの中から開いたメニュー。body に出すので要素の上では外にある）の中のクリックも、外側とみなさない
- * （外側とみなすと、⚙ のポップオーバーの中のメニューの項目を押した時点でポップオーバーが閉じてメニューごと消え、選んだものが届かない）。
+ * 後から開いた層（ポップオーバーの中から開いたメニュー。body に出すので要素の上では外にある）・ダイアログ（確かめなど）の中のクリックも、外側とみなさない
+ * （外側とみなすと、⚙ のポップオーバーの中のメニューの項目を押した時点でポップオーバーが閉じてメニューごと消え、選んだものが届かない。確かめに答えたあとの結果も見えない）。
  * 埋め込みのページ（webview・iframe）の中を押したときも、外側のクリックとして閉じる（mousedown が届かないので、ピントがそこへ移ったことで見る）
  */
 export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => void, options: DismissOptions): { onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => void } {
-  const { anchor, enabled = true, held = false, outside = true, ignore, isCloseKey } = options;
+  const { anchor, enabled = true, held = false, ignore, isCloseKey } = options;
   const closeKey = useEffectEvent(isCloseKey);
   /** 閉じる（止めている間は何もしない） */
   const dismiss = useEffectEvent(() => {
@@ -102,13 +100,13 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
     };
   }, [enabled]);
 
-  const closesOutside = enabled && outside && !held;
+  const closesOutside = enabled && !held;
   useEffect(() => {
     if (!closesOutside) return;
-    /** 外側か（箱・anchor と、後から開いた層の中は、外側とみなさない） */
+    /** 外側か（箱・anchor と、後から開いた層・ダイアログの中は、外側とみなさない） */
     const outsideOf = (target: Node) => {
       const layer = opened.current;
-      return layer !== null && !insideLayer(layer, target) && !insideLaterLayer(layer, target);
+      return layer !== null && !insideLayer(layer, target) && !insideAbove(layer, target);
     };
     const onDown = (e: MouseEvent) => {
       const target = e.target as HTMLElement;

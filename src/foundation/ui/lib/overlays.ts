@@ -102,7 +102,7 @@ export function isTopLayer(layer: Layer): boolean {
 export const insideLayer = (layer: Layer, target: Node): boolean => layer().some((el) => el?.contains(target));
 
 /** target が、layer より後に開いた層（その中から開いたメニューなど）の中にあるか */
-export const insideLaterLayer = (layer: Layer, target: Node): boolean =>
+const insideLaterLayer = (layer: Layer, target: Node): boolean =>
   layers.slice(layers.findIndex((opened) => opened.layer === layer) + 1).some((later) => insideLayer(later.layer, target));
 
 /** target が、layer より上に出たもの（後から開いた層・ダイアログ）の中にあるか */

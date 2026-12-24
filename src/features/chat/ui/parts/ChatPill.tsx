@@ -25,7 +25,6 @@ export function ComposerChip({
   label,
   className,
   chipClassName,
-  ignore,
   onToggle,
   onClose,
   ref,
@@ -42,8 +41,6 @@ export function ComposerChip({
   className?: string;
   /** ピルに足す class（新しい子チャットができたときに光らせるなど） */
   chipClassName?: string;
-  /** 外側のクリックとして閉じない要素のセレクタ（一覧から開く確かめのダイアログなど） */
-  ignore?: string;
   /** ピルを押したとき（省けば開閉） */
   onToggle?: () => void;
   /** 一覧を閉じるとき（省けば閉じるだけ） */
@@ -60,7 +57,7 @@ export function ComposerChip({
         <ChevronUp size={13} className="chip-chevron" aria-hidden />
       </button>
       {popover.open && (
-        <Popover anchor={popoverAnchor} side="above" gap={8} label={label} className={cx("chip-popover", className)} ignore={ignore} onClose={onClose ?? popover.close}>
+        <Popover anchor={popoverAnchor} side="above" gap={8} label={label} className={cx("chip-popover", className)} onClose={onClose ?? popover.close}>
           {children()}
         </Popover>
       )}

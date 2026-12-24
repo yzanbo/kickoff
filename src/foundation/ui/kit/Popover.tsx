@@ -28,7 +28,7 @@ interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   refresh?: ComponentProps<typeof PopoverHeader>["refresh"];
   /** 読み上げの名前（aria-label） */
   label: string;
-  /** 外側のクリックとして閉じない要素のセレクタ（中から開く確かめのダイアログなど） */
+  /** 外側のクリックとして閉じない要素のセレクタ（この中身と連動する、外の知らせなど） */
   ignore?: string;
   /** false の間は、外側のクリック・閉じるキーで閉じない（始めている間・中で画像を全画面で見ている間など。useDismiss の held） */
   dismissable?: boolean;

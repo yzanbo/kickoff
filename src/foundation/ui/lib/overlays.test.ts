@@ -6,7 +6,6 @@ import {
   fromInnerOverlay,
   inPopover,
   insideAbove,
-  insideLaterLayer,
   insideLayer,
   isTopLayer,
   layersHolding,
@@ -166,14 +165,14 @@ test("insideLayer: 層の要素（箱・開いたボタン）のどれかの中�
   assert.deepEqual([insideLayer(layer, item), insideLayer(layer, button), insideLayer(layer, box())], [true, true, false]);
 });
 
-test("insideLaterLayer: 後から開いた層の中だけ（自分と、先に開いた層の中は含まない）", () => {
+test("insideAbove: 後から開いた層の中だけ（自分と、先に開いた層の中は含まない）", () => {
   showDialogs();
   const [first, second, third] = [box(), box(), box()];
   const layers: Layer[] = [() => [first], () => [null, second], () => [third]];
   for (const layer of layers) onTestFinished(openLayer(layer));
-  const inside = (target: HTMLElement) => insideLaterLayer(layers[1], target);
+  const inside = (target: HTMLElement) => insideAbove(layers[1], target);
   assert.deepEqual([inside(first), inside(second), inside(third)], [false, false, true]);
-  assert.equal(insideLaterLayer(layers[0], second), true);
+  assert.equal(insideAbove(layers[0], second), true);
 });
 
 test("insideAbove: 後から開いた層と、後から開いたダイアログの中だけ（層を開いたときにもう開いていたダイアログの中は含まない）", () => {
