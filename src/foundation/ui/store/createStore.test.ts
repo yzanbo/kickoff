@@ -208,6 +208,37 @@ test("店: set で入れた値は、読み込み中の依頼の結果より優�
   await assert.rejects(failed, /失敗/);
 });
 
+test("店: 変化の知らせの中で頼まれた reload は、届いたばかりの値・失敗では終わらず、読み直した結果を返す", async () => {
+  let calls = 0;
+  const store = createStore<number>({
+    load: async () => {
+      calls++;
+      if (calls === 2) throw new Error("切れた");
+      return calls;
+    },
+  });
+  const answers: (number | string)[] = [];
+  /** 読み込みが終わった・値が入った知らせのたびに、1 回だけ読み直しを頼む */
+  let wanted = 3;
+  const off = store.subscribe(() => {
+    if (store.get().loading || wanted === 0) return;
+    wanted--;
+    store.reload().then(
+      (value) => answers.push(value),
+      (e: Error) => answers.push(e.message),
+    );
+  });
+  store.ensure();
+  await flush();
+  // 1 回目（1）の知らせで頼んだもの → 2 回目（失敗）、その知らせで頼んだもの → 3 回目、その知らせで頼んだもの → 4 回目
+  assert.deepEqual(answers, ["切れた", 3, 4]);
+  wanted = 1;
+  store.set(100);
+  await flush();
+  assert.deepEqual(answers.slice(3), [5]);
+  off();
+});
+
 test("店: maxAge を過ぎてから使うと、前の値を出したまま取り直す（0 なら使い始めるたびに）", async () => {
   const { calls, load } = fakeLoader<void, number>();
   const store = createStore({ load, maxAge: 0 });
