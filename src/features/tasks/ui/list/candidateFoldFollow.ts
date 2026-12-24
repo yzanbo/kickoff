@@ -7,7 +7,7 @@ import { candidateMoveOf, type CandidateMove } from "@/features/tasks/ui/candida
 import { movedFoldKey } from "./foldModel";
 
 /** 開閉の覚えを付け替える（同じ動きで何度呼んでもよい。2 回目は前のキーがもうない） */
-const followCandidateFolds = (move: CandidateMove): void => remapFolds("tasks", (key) => movedFoldKey(key, move));
+export const followCandidateFolds = (move: CandidateMove): void => remapFolds("tasks", (key) => movedFoldKey(key, move));
 
 export const candidateFoldHost: AppHost = {
   id: "tasks.candidateFolds",

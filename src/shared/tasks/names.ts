@@ -8,6 +8,8 @@ import type { ReviewSide } from "./reviews";
 export const TASK_ROOT = "タスク";
 /** タスクの置き場の中のタスク候補（候補の .md を置く。中のフォルダは見出し） */
 export const CANDIDATE_FOLDER = "タスク候補";
+/** 新しく作るタスク候補の仮の名前（作ったらすぐ一覧の行で名前を書いてもらう。タスク化するとタスクの名前になるので、ノートと違って日付は付けない） */
+export const UNTITLED_CANDIDATE = "無題のタスク候補";
 /** タスクのフォルダの控え（DB の管理の情報の写し。「.」で始めて、ノートの一覧と見張りに出さない） */
 export const TASK_BACKUP_FILE = ".kickoff-task.json";
 /** タスク候補の状態の控え（タスク候補の直下） */

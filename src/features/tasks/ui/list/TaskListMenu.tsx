@@ -9,7 +9,7 @@ import { TaskStateMenuItems } from "@/features/tasks/ui/parts/TaskStateMenuItems
 import { deleteTask, setCandidateState, trashCandidateItem } from "@/features/tasks/ui/taskActions";
 import { openTaskWaits } from "@/features/tasks/ui/waits/TaskWaitsDialog";
 import { waitsMenuLabel } from "@/features/tasks/ui/waits/waitsDialogModel";
-import { addCandidateFolder, renameCandidateFolder, trashCandidateFolder } from "./candidateFolderActions";
+import { trashCandidateFolder } from "./candidateFolderActions";
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskScreenView } from "@/features/tasks/ui/useTaskScreen";
 
@@ -97,10 +97,10 @@ function PendingItems({ s, folder }: { s: TaskScreenView; folder: PendingFolder 
 function CandidatesItems({ s }: { s: TaskScreenView }) {
   return menuGroups([
     [
-      <MenuItem key="add" onSelect={() => void s.add(null)}>
+      <MenuItem key="add" onSelect={() => void s.edit.create("candidate", null)}>
         タスク候補を入れる
       </MenuItem>,
-      <MenuItem key="folder" onSelect={() => void addCandidateFolder(s.projectId, null)}>
+      <MenuItem key="folder" onSelect={() => void s.edit.create("folder", null)}>
         フォルダを作る…
       </MenuItem>,
     ],
@@ -112,13 +112,13 @@ function FolderItems({ s, heading }: { s: TaskScreenView; heading: string }) {
   const { projectId } = s;
   return menuGroups([
     [
-      <MenuItem key="add" onSelect={() => void s.add(heading)}>
+      <MenuItem key="add" onSelect={() => void s.edit.create("candidate", heading)}>
         ここにタスク候補を入れる
       </MenuItem>,
-      <MenuItem key="folder" onSelect={() => void addCandidateFolder(projectId, heading)}>
+      <MenuItem key="folder" onSelect={() => void s.edit.create("folder", heading)}>
         中にフォルダを作る…
       </MenuItem>,
-      <MenuItem key="rename" onSelect={() => void renameCandidateFolder(projectId, heading)}>
+      <MenuItem key="rename" onSelect={() => void s.edit.startRename("folder", heading)}>
         名前を変える…
       </MenuItem>,
     ],

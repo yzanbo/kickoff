@@ -134,6 +134,18 @@ function withHeading(headings: string[], heading: string): string[] {
   return added.length > 0 ? [...headings, ...added] : headings;
 }
 
+/** 作ったフォルダを一覧に入れる（もうあれば同じ値） */
+export function withCandidateFolder(board: TaskBoard, heading: string): TaskBoard {
+  const candidate_headings = withHeading(board.candidate_headings, heading);
+  return candidate_headings === board.candidate_headings ? board : { ...board, exists: true, candidate_headings };
+}
+
+/** from から to へ動いたあとの候補（関係なければ同じ値） */
+export function movedCandidate(item: CandidateItem, from: string, to: string): CandidateItem {
+  const path = remapPrefix(item.path, from, to);
+  return path === item.path ? item : { ...item, path, heading: parentPath(path), name: candidateItemName(path) };
+}
+
 /** 操作の応答の候補を一覧に入れる（同じパスは置き換え、新しいものは後ろへ。並びは描くときの木が決める） */
 export function withCandidateItem(board: TaskBoard, item: CandidateItem): TaskBoard {
   const at = board.candidates.findIndex((i) => i.path === item.path);
@@ -150,10 +162,7 @@ export function withMovedCandidates(board: TaskBoard, from: string, to: string |
   if (from === "" || !(candidates.some((i) => isUnder(i.path, from)) || headings.some((h) => isUnder(h, from)))) return board;
   if (to === null) return { ...board, candidates: candidates.filter((i) => !isUnder(i.path, from)), candidate_headings: headings.filter((h) => !isUnder(h, from)) };
   if (candidates.some((i) => i.path === to) || headings.includes(to)) return board;
-  const moved = candidates.map((i) => {
-    const path = remapPrefix(i.path, from, to);
-    return path === i.path ? i : { ...i, path, heading: parentPath(path), name: candidateItemName(path) };
-  });
+  const moved = candidates.map((i) => movedCandidate(i, from, to));
   const parent = parentPath(to);
   const renamed = headings.map((h) => remapPrefix(h, from, to));
   // .md でなくなったものは候補でない（ノートの一覧で拡張子を変えたとき）

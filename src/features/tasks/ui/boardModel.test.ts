@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_PHASES } from "@shared/chat/chatTask";
 import { makeCandidateItem, makePendingFolder, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
-import { allCandidates, boardView, candidateCount, candidatesInFolder, isEmptyView, phaseOpenByDefault, phaseTaskCount, taskCount, withCandidateItem, withMovedCandidates, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { allCandidates, boardView, candidateCount, candidatesInFolder, isEmptyView, phaseOpenByDefault, phaseTaskCount, taskCount, withCandidateFolder, withCandidateItem, withMovedCandidates, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
 
 const board = makeTaskBoard({
   tasks: [
@@ -184,6 +184,12 @@ test("動いた候補・フォルダ: パス・名前・フォルダを付け替
   assert.deepEqual(file.candidate_headings, ["画面", "画面/奥", "画面案", "新", "新/中"]);
   assert.equal(withMovedCandidates(movedBoard, "ない.md", "x.md"), movedBoard);
   assert.equal(withMovedCandidates(movedBoard, "", "x"), movedBoard);
+});
+
+test("作ったフォルダは途中のフォルダと一緒に足し、もうあれば同じ値", () => {
+  const added = withCandidateFolder(movedBoard, "新/中");
+  assert.deepEqual(added.candidate_headings, ["画面", "画面/奥", "画面案", "新", "新/中"]);
+  assert.equal(withCandidateFolder(added, "新"), added);
 });
 
 test("動いた候補: 行き先がもう一覧にあれば、前のパスの行（同じ仮の名前であとから作ったもの）を動かさない", () => {

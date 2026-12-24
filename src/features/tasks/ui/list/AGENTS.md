@@ -8,7 +8,7 @@
 - `useHighlightScroll.ts`・`scrollModel.ts`: 灰色の行が隠れていれば見えるところまでスクロールする（行は `data-task-number` で探す）
 
 ## 決まり
-- タブの動きと印は `docs/task-screen.md`。候補のタブではスクロールしない（`active`）。
+- タブの動きと印は `docs/task-screen.md`。候補のタブでは灰色の行へ動かさない（`active`）。
 - 灰色にするのは、サイドバーで灰色になる行と同じチャット（URL の中央のチャット＋右の欄で見えている子チャット。アーカイブしたチャットも）がつながるタスク。つながり方（直に・子チャット・ファイルのチャット）は分けない。一覧と違うプロジェクトのチャットは、番号が同じでも数えない。
 - 中央のチャットは `useRoute`（別ウィンドウでも `RouteContext` の内側）、右の欄は `useVisibleChildChatsOf`、チャットは `useKnownChats` の `fetch` で引く（一覧にないアーカイブ済みも）。
 - タスク候補の行は目立たせない（`chat.task` は番号付きのタスクだけを指す）。

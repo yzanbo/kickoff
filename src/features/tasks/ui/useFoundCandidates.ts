@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { TaskSearchResult } from "@shared/tasks/types";
 import { useServerEvent } from "@/foundation/ui/api/events";
+import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { candidateMoveOf, remapFoundPaths, type CandidateMove } from "./candidateMoveModel";
 
 /**
@@ -10,10 +11,19 @@ import { candidateMoveOf, remapFoundPaths, type CandidateMove } from "./candidat
 export function useFoundCandidates(projectId: number, result: TaskSearchResult | null) {
   const [seen, setSeen] = useState<{ result: TaskSearchResult | null; moves: readonly CandidateMove[] }>({ result: null, moves: [] });
   const moves = seen.result === result ? seen.moves : [];
-  const follow = (move: CandidateMove) => setSeen((s) => ({ result, moves: s.result === result ? [...s.moves, move] : [move] }));
+  const latest = useLatest(result);
+  // 名前を変える応答を待つ間に新しい結果が届いていることがあるので、いまの結果に足す
+  const follow = (move: CandidateMove) => {
+    const now = latest.current;
+    if (now !== null) setSeen((s) => ({ result: now, moves: s.result === now ? [...s.moves, move] : [move] }));
+  };
   useServerEvent("notes", (e) => {
     const move = candidateMoveOf(e);
-    if (move && result !== null) follow(move);
+    if (move) follow(move);
   });
-  return { hits: result && (moves.length > 0 ? { ...result, candidates: remapFoundPaths(result.candidates, projectId, moves) } : result) };
+  return {
+    /** 名前を変えた応答で付け替える（知らせが先に届いていてもよい） */
+    follow,
+    hits: result && (moves.length > 0 ? { ...result, candidates: remapFoundPaths(result.candidates, projectId, moves) } : result),
+  };
 }

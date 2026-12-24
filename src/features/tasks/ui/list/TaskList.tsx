@@ -12,6 +12,7 @@ import { CandidateList } from "./CandidateList";
 import { AddCandidateButton } from "./TaskListTabs";
 import { PendingSection } from "./TaskPendingSection";
 import { PhaseList } from "./TaskPhaseSections";
+import { useCandidateReveal } from "./useCandidateReveal";
 import { useHighlightScroll } from "./useHighlightScroll";
 import { useTaskList, type TaskListState } from "./useTaskList";
 
@@ -111,6 +112,7 @@ export function TaskList({ screen, panelProps }: { screen: TaskScreenView; panel
   // 検索を始めただけでは動かさない（候補のタブから探したときに、当たりの先頭が見えなくなるため）
   const active = s.visible && !s.windowed && s.tab === "tasks";
   useHighlightScroll({ bodyRef, active, highlighted: [...s.highlighted], chats: s.visibleChats, visibleIds: s.visibleIds, projectId: s.projectId });
+  useCandidateReveal(bodyRef, s.edit.reveal, s.edit.revealed);
   return (
     <div className="tasks-list" {...panelProps}>
       <div className="tasks-toolbar">

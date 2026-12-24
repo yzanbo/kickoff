@@ -20,9 +20,9 @@ function TabMark({ mark }: { mark: ListTabMark }) {
 }
 
 /** 見出しの行の右端の「＋」（heading のフォルダに入れる。null はタスク候補の直下） */
-export function AddCandidateButton({ s, heading }: { s: Pick<TaskScreenView, "add">; heading: string | null }) {
+export function AddCandidateButton({ s, heading }: { s: Pick<TaskScreenView, "edit">; heading: string | null }) {
   const label = heading === null ? "タスク候補を入れる" : `「${heading}」にタスク候補を入れる`;
-  return <IconButton icon={Plus} size="sm" iconSize={13} label={label} title={`${label}（思いついたことを、まずここに書いておけます）`} onClick={() => void s.add(heading)} />;
+  return <IconButton icon={Plus} size="sm" iconSize={13} label={label} title={`${label}（思いついたことを、まずここに書いておけます）`} onClick={() => void s.edit.create("candidate", heading)} />;
 }
 
 /**
