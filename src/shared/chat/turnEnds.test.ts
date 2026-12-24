@@ -28,5 +28,7 @@ test("最後の作業の始まり: 例外で終わった作業（turn_end の付
 test("最後の作業の始まり: 圧縮だけの実行の失敗は、発言がなくても別の作業。前に終わった作業のものを入れない", () => {
   for (const status of ["completed", "cancelled"] as const) {
     assert.equal(startAfter((add) => [add("user", { text: "指示" }), add("result", { status }), add("result", { status: "failed", network: true })]), 2);
+    // 1 回目の圧縮は例外で終わった（前の作業とまとまる）。2 回目の圧縮の結果は、それとは別の作業
+    assert.equal(startAfter((add) => [add("user", { text: "指示" }), add("result", { status }), add("error", { message: "落ちた", turn_end: true }), add("result", { status: "failed" })]), 3);
   }
 });

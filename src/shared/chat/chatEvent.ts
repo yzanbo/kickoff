@@ -153,7 +153,7 @@ export type ChatEventData =
     }
   /** ワークフロー 1 回の様子（始まった所に 1 行。動いている間はこの行を書き換える。途中で止まったことも status に書く） */
   | ({ type: "workflow" } & WorkflowRunData)
-  /** ワークフローが終わった印（会話の終わった所に 1 行を出すため。中身は同じ task_id の、これより前でいちばん新しい workflow の行から引く） */
+  /** ワークフローが終わった印（会話の終わった所に 1 行を出すため。中身は同じ task_id の workflow の行から引く。1 回のワークフローは 1 行） */
   | { type: "workflow_end"; task_id: string }
   /** Claude Code 以外の AI が知らせた ToDo の一覧の写し（コアが merge を重ね、直前と中身が変わったときだけ残す） */
   | { type: "todo_snapshot"; session_id: string; items: TodoSnapshotItem[]; explanation?: string }
