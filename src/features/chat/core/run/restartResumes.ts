@@ -12,11 +12,22 @@ const RESUME_EVENTS = 300;
 export function restartResumes(shell: RunShell) {
   const { store } = shell.deps;
 
-  /** 前回の終了で作業の途中で止まったサブエージェント（最後の自分の指示より後の記録から） */
+  /**
+   * 止まった作業の始まり（その 1 つ前の作業の終わりの記録 result の ID。なければ 0）。最後の自分の発言から数えると、作業中に伝えた発言より前に始めたものが漏れる。
+   * 最後の発言より後に result があれば、それは止まった作業の終わり（endInterruptedTurns と同じ見方）
+   */
+  const stoppedTurnSince = (chatId: number): number => {
+    const lastResult = store.events.latestResultId(chatId);
+    if (lastResult === null) return 0;
+    if (lastResult < (store.events.latestUserId(chatId) ?? 0)) return lastResult;
+    return store.events.resultIdsBefore(chatId, lastResult, 1)[0] ?? 0;
+  };
+
+  /** 前回の終了で作業の途中で止まったサブエージェント（止まった作業の中で始めたもの） */
   const stoppedSubagents = (chatId: number) => {
     const chat = store.chats.get(chatId);
     if (!chat) return [];
-    const since = store.events.latestUserId(chatId) ?? 0;
+    const since = stoppedTurnSince(chatId);
     return stoppedSubagentsOf(store.events.after(chatId, since), since, { canResume: providerCan(chat.provider, "claude_code_tools") });
   };
 
