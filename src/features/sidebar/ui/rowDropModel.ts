@@ -1,7 +1,7 @@
 import type { Chat } from "@shared/chat/types";
 import { moveInList, type DropSide } from "@/foundation/ui/lib/moveInList";
 import { topmostChats } from "@/features/chat/ui";
-import { canMoveTogether, PASS, type ReceiverLookup, type TargetRule, type TargetVerdict } from "@/features/chatList/ui";
+import { canMoveTogether, mixesPinned, PASS, type ReceiverLookup, type TargetRule, type TargetVerdict } from "@/features/chatList/ui";
 import { childRowsDrop, inRowOrder } from "./childRowDrop";
 
 // サイドバーのチャットの行の落とし先の判断（純粋。手動の並べ替えと、子チャットを親から外す・上げる）
@@ -32,10 +32,14 @@ function childVerdict(chats: readonly Chat[], { chat, order, flatList }: RowTarg
   return { kind: "ok", plan: { kind: "between", chats: inRowOrder(drop.chats, order.ids, lookup.chatOf), along: drop.along, side: half }, note: drop.note, passOn: false, at: half };
 }
 
+/** 固定したものとしていないものを一緒に、同じまとまりの行の間へ運んだとき（どちらかだけなら、固定が同じ行の間で並べ替える） */
+export const MIXED_PINNED_REASON = "固定したチャットと固定していないチャットが混ざっているので、まとめて並べ替えられません";
+
 /**
  * 並べ替えと子の行の落とし先（行の表の drop が reorder の行）: 子チャットのドラッグは childVerdict。ほかは同じ範囲のチャットどうしだけ並べ替え
  * （先祖と一緒に選んだ子は先祖についていくので数えない）、カーソルが行の上半分なら前・下半分なら後ろ。落としても保存する並びが変わらない所
- * （動かすもののすぐ前後。間に下書きの行があっても、保存する並びで数える）は unchanged。ほかの範囲・ほかのプロジェクト・自分の行は外へ渡す
+ * （動かすもののすぐ前後。間に下書きの行があっても、保存する並びで数える）は unchanged。同じまとまりの中で固定だけが混ざっていれば、理由を出して落とせない。
+ * ほかの範囲・ほかのプロジェクト・自分の行は外へ渡す
  */
 export const rowRule: TargetRule<RowTargetContext, RowDropPlan> = {
   plan: ({ context, half }, dragged, lookup) => {
@@ -43,6 +47,7 @@ export const rowRule: TargetRule<RowTargetContext, RowDropPlan> = {
     const child = childVerdict(dragged.chats, context, half, lookup);
     if (child) return child;
     const moved = topmostChats(dragged.chats, lookup.parentOf).map((c) => c.id);
+    if (mixesPinned(context.order.scope, moved, context.chat.id)) return { kind: "blocked", reason: MIXED_PINNED_REASON };
     if (!canMoveTogether(context.order.scope, moved, context.chat.id)) return PASS;
     if (moveInList(context.order.ids, moved, context.chat.id, half) === null) return { kind: "unchanged" };
     return { kind: "ok", plan: { kind: "move", moved, side: half }, note: null, passOn: false, at: half };

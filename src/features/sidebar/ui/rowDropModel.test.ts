@@ -4,7 +4,7 @@ import { makeChat } from "@shared/chat/testing";
 import type { DropSide } from "@/foundation/ui/lib/moveInList";
 import { dropFixture } from "@/features/chatList/ui/testing";
 import { MIXED_CHILD_REASON, MIXED_FAMILY_REASON } from "./childRowDrop";
-import { childRowRule, rowRule, type RowTargetContext } from "./rowDropModel";
+import { childRowRule, MIXED_PINNED_REASON, rowRule, type RowTargetContext } from "./rowDropModel";
 
 const { chatOf, lookup, local } = dropFixture;
 // 1・5・8 は同じまとまり。保存する並び（絞り込まない・下書きなし）は 1・5・8
@@ -23,6 +23,16 @@ test("行の並べ替え: 自分の行・ほかのまとまりの行は外へ渡
   assert.deepEqual(row(at(5), "after", 5, 6), { kind: "pass" }); // 6 は範囲にない（アーカイブ済み）
   assert.equal(row(at(5), "before", 1, 8).kind, "ok");
   assert.equal(row(at(5), "after", 1, 8).kind, "ok");
+});
+
+test("行の並べ替え: 同じまとまりの中で固定したものとしていないものが混ざっていれば、外へ渡さず理由を出す。固定したものだけ・ほかのまとまりのものが混ざれば外へ渡す", () => {
+  const more = [makeChat(12, { pinned: true }), makeChat(13)];
+  const find = (id: number) => more.find((c) => c.id === id) ?? chatOf(id);
+  const order = { ids: [12, 1, 5, 8, 13], scope: new Map([...scope, [12, "s/pinned"], [13, "t"]]) };
+  const plan = (...dragged: number[]) =>
+    rowRule.plan({ context: { ...at(8), order }, half: "after" }, { kind: "chats", chats: dragged.map((id) => find(id)!), local: true }, { ...lookup, chatOf: find });
+  assert.deepEqual(plan(1, 12), { kind: "blocked", reason: MIXED_PINNED_REASON });
+  assert.deepEqual([plan(12), plan(1, 13), plan(1, 12, 13)], [{ kind: "pass" }, { kind: "pass" }, { kind: "pass" }]);
 });
 
 test("行の並べ替え: 変わらない所は、見えている隣でなく保存する並びで数える（絞り込みで隠れたチャットが間にあれば動く・下書きの行が間にあっても動かない）", () => {

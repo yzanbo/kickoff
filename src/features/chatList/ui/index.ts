@@ -40,7 +40,7 @@ export { markAt, PASS, type ReceiverLookup, type TargetRule, type TargetRules, t
 export { DropReceiverScope, targetMarkClass, useDropReceiver, useTargetMark, useTargetMarks, useTargetProps, type TargetRun } from "./useDropReceiver";
 export { archiveRule, groupRule, projectMoveRule, restoreRule, taskRule, type ArchiveTargetContext, type GroupTargetContext, type GroupTargetPlan, type ProjectTargetContext } from "./dropRuleModel";
 export type { ArchivePlan } from "./dropPlan";
-export { canMoveTogether } from "./manualOrder";
+export { canMoveTogether, mixesPinned } from "./manualOrder";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatListSettings = {

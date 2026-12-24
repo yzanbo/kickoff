@@ -15,14 +15,17 @@ export const byManual = (a: Chat, b: Chat): number => {
   return a.position - b.position || b.id - a.id;
 };
 
+/** まとまりの中の固定の範囲（bucketScopes の値） */
+const pinnedScope = (key: string) => `${key}/pinned`;
+
 /**
- * チャットの ID → 並べ替えられる範囲（いちばん外のまとまりのキー。中の固定は /pinned、アーカイブ済みはそのキー）。
+ * チャットの ID → 並べ替えられる範囲（いちばん外のまとまりのキー。中の固定は pinnedScope、アーカイブ済みはそのキー）。
  * ドラッグで並べ替えられるのは、同じ範囲のチャットどうしだけ（グループをまたぐ移動はグループのドロップ）
  */
 export function bucketScopes(buckets: readonly ChatBucket[]): Map<number, string> {
   const scopes = new Map<number, string>();
   for (const b of buckets) {
-    for (const c of b.chats) scopes.set(c.id, c.pinned && !c.archived_at && b.kind !== "pinned" ? `${b.key}/pinned` : b.key);
+    for (const c of b.chats) scopes.set(c.id, c.pinned && !c.archived_at && b.kind !== "pinned" ? pinnedScope(b.key) : b.key);
     for (const c of b.archived?.chats ?? []) scopes.set(c.id, b.archived!.key);
   }
   return scopes;
@@ -66,4 +69,15 @@ export function insertNear(ids: readonly number[], moved: number | readonly numb
 export function canMoveTogether(scope: ReadonlyMap<number, string>, moved: readonly number[], target: number): boolean {
   const at = scope.get(target);
   return at !== undefined && moved.length > 0 && !moved.includes(target) && moved.every((id) => scope.get(id) === at);
+}
+
+/**
+ * moved が target と同じまとまりのものだけで、固定したものとしていないものが混ざっているか。固定は別の範囲なのでまとめて並べ替えられず、
+ * もう同じまとまりにあるので、外側の落とし先（グループなど）にもすることがない
+ */
+export function mixesPinned(scope: ReadonlyMap<number, string>, moved: readonly number[], target: number): boolean {
+  const at = scope.get(target);
+  if (at === undefined || moved.includes(target)) return false;
+  const others = moved.map((id) => scope.get(id)).filter((s) => s !== at);
+  return others.length > 0 && others.length < moved.length && others.every((s) => s !== undefined && (s === pinnedScope(at) || at === pinnedScope(s)));
 }

@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
 import { bucketChats } from "./buckets";
-import { bucketScopes, byManual, canMoveTogether, draftAnchor, insertNear } from "./manualOrder";
+import { bucketScopes, byManual, canMoveTogether, draftAnchor, insertNear, mixesPinned } from "./manualOrder";
 import { approvalIndex } from "@shared/chat/stateCounts";
 
 test("byManual: まだ並べていない新しいチャットがいちばん上（新しい順）、そのあと position の順", () => {
@@ -84,4 +84,14 @@ test("canMoveTogether: 選んだものが全部、落とす先の行と同じ範
   assert.equal(canMoveTogether(scope, [1, 9], 3), false);
   assert.equal(canMoveTogether(scope, [1], 9), false);
   assert.equal(canMoveTogether(scope, [], 3), false);
+});
+
+test("mixesPinned: 同じまとまりのものだけで、固定したものとしていないものが混ざっているか（ほかのまとまりのものが混ざる・どれも行と違う範囲のものだけなら false）", () => {
+  const groups = [makeGroup(4)];
+  const chats = [makeChat(1, { group_id: 4 }), makeChat(2, { group_id: 4 }), makeChat(3, { group_id: 4, pinned: true }), makeChat(4, { group_id: 4, pinned: true }), makeChat(5, { group_id: 4, archived_at: "x" }), makeChat(6)];
+  const scope = bucketScopes(bucketChats(chats, { pending: approvalIndex([]), groupsOf: () => groups, by: ["group"], project: 1, pinned: "nested", archived: "perBucket" }));
+  assert.equal(mixesPinned(scope, [1, 3], 2), true);
+  assert.equal(mixesPinned(scope, [1, 3], 4), true);
+  for (const [moved, target] of [[[1], 2], [[3], 2], [[3, 4], 2], [[1, 3, 6], 2], [[1, 3, 5], 2], [[1, 9], 2], [[1, 3], 1], [[1, 3], 9]] as const)
+    assert.equal(mixesPinned(scope, moved, target), false, `${moved} → ${target}`);
 });
