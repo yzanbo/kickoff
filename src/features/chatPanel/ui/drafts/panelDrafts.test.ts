@@ -5,7 +5,7 @@ import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { closeTab, dispatchPanel, focusedTabOf, newChatTab, openTab, panelStateOf } from "@/features/panel/ui";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
-import { discardDraft, draftOfPanelTab, moveDraftToProject, openDraft, openNewChat, placedDrafts, setDraftGroup } from "./panelDrafts";
+import { discardDraft, draftOfPanelTab, moveDraftToProject, openDraft, openNewChat, placedDrafts, setDraftGroup, setDraftTitle, togglePinDraft } from "./panelDrafts";
 
 installMemoryStorage();
 
@@ -104,8 +104,8 @@ test("写しの店（サイドバーの別ウィンドウ）: 下書きの操作
   assert.equal(panelStateOf(key), state);
 });
 
-test("サイドバーの別ウィンドウの中では、下書きを開く操作もこのウィンドウのパネルを変えずにメインのウィンドウに頼むだけ", () => {
-  useChatPanelTestStore();
+test("サイドバーの別ウィンドウの中では、下書きを開く操作はメインのウィンドウに頼み、名前・グループ・固定・消すのは中身の店をその場で変える（メインのウィンドウを閉じていても効く。パネルの写しは変えない）", () => {
+  const store = useChatPanelTestStore();
   // サイドバーの別ウィンドウの種類（本物の表は sidebar の ui/popoutKinds.ts）
   useTestContributions([popoutKinds.item({ kind: "sidebar", fields: {}, label: "", Page: () => null })]);
   vi.stubGlobal("window", { kickoff: { windows: { focusMain: async () => {} } } });
@@ -114,7 +114,15 @@ test("サイドバーの別ウィンドウの中では、下書きを開く操�
   const draftKey = openNewChat(key, { projectId: 9103 });
   vi.stubGlobal("location", { hash: "#/popout/sidebar" });
   const before = panelStateOf(key);
-  openDraft({ panel: key, key: draftKey });
-  discardDraft({ panel: key, key: draftKey });
+  const draft = { panel: key, key: draftKey };
+  openDraft(draft);
+  assert.equal(panelStateOf(key), before);
+  store.setReplica(true);
+  setDraftTitle(draft, "名前");
+  setDraftGroup(draft, 3, "実装");
+  togglePinDraft({ ...draft, pinned: false });
+  assert.deepEqual([draftOf(draftKey)?.title, draftOf(draftKey)?.group, draftOf(draftKey)?.pinned], ["名前", 3, true]);
+  discardDraft(draft);
+  assert.equal(draftOf(draftKey), undefined);
   assert.equal(panelStateOf(key), before);
 });

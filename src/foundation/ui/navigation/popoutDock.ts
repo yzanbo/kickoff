@@ -4,11 +4,17 @@ import { popoutKey, popoutKindOf, type PopoutKind, type PopoutRoute } from "./po
 import { askMainWindow, mainWindowTook } from "./mainWindow";
 import { onWindowMessage } from "./windowBus";
 
-/** メインのウィンドウ: 別ウィンドウの中身を元の欄で開き直す（種類の dock。メインのウィンドウの知らせの受け手が呼び、済んだら docked を送る） */
-export async function dockPopout(route: PopoutRoute): Promise<void> {
-  const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
-  if (kind?.canDock && !kind.canDock(route as never)) return;
-  await kind?.dock?.(route as never);
+/** メインのウィンドウ: 別ウィンドウの中身を元の欄で順に開き直す（種類の dock。メインのウィンドウの知らせの受け手が呼び、済んだら docked を送る）。1 つに失敗しても、残りは開き直す */
+export async function dockPopouts(routes: readonly PopoutRoute[]): Promise<void> {
+  for (const route of routes) {
+    const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
+    if (kind?.canDock && !kind.canDock(route as never)) continue;
+    try {
+      await kind?.dock?.(route as never);
+    } catch (e) {
+      console.error("[popout] 欄に戻せませんでした", e);
+    }
+  }
 }
 
 /** docked を待つ上限（メインのウィンドウが応えなくても閉じる） */
@@ -52,7 +58,8 @@ export function closeWhenDocked(
 
 /** 別ウィンドウ: 中身をメインのウィンドウの元の欄で開き直すよう頼み、開き直し終えるのを待って閉じる */
 export function dockAndClose(route: PopoutRoute): void {
-  closeWhenDocked(popoutKey(route), askMainWindow("dockPopout", { route }));
+  const key = popoutKey(route);
+  closeWhenDocked(key, askMainWindow("dockPopout", { key, routes: [route] }));
 }
 
 /** メインのウィンドウ: 別ウィンドウが閉じたら（落ちた・画面が知らせられずに閉じたときも。メインプロセスから）そのパスを知らせる。やめるときは返り値を呼ぶ */

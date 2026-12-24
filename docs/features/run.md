@@ -11,7 +11,7 @@
 | RUN-004 | / でコマンド・@ でファイルの候補 | composer | M |
 | RUN-005 | もう一度送る（同じ文と添付） | conversation | M |
 | RUN-006 | 新しいチャットで作成先を選んで始める | chatPanel | M |
-| RUN-073 | 送ってからチャットができるまでに、タブを別ウィンドウへ移しても、そのウィンドウを閉じても、書きかけのあるウィンドウのタブができたチャットに替わる。ほかの画面・タブへ移っていたら、できたチャットへ引き戻さない | chatPanel | T:draftSent,draftWindows,routes.chats,M |
+| RUN-073 | 送ってからチャットができるまでに、タブを別ウィンドウへ移しても、そのウィンドウを閉じても、残っているウィンドウの書きかけのタブが、できたチャットに替わる。ほかの画面・タブへ移っていたら、できたチャットへ引き戻さない | chatPanel | T:draftSent,draftWindows,routes.chats,M |
 | RUN-007 | 選んだ文を新しいチャットで聞く | conversation | M |
 | RUN-008 | モデル・推論の深さを選び、実際の値を出す | ai | M |
 | RUN-009 | 権限モード・ファストモード（`providerCan`＋対応モデルのみ）を選び、外部更新へ開いたタブも追従する | ai | T:chatOptionsRules,models,M |

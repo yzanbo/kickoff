@@ -89,8 +89,8 @@ export interface PopoutFollow {
 }
 declare module "./windowBus" {
   interface WindowMessageMap {
-    /** 別ウィンドウの中身をメインのウィンドウ（右の欄・ツールパネル・元のパネルの欄）で開き直す（「右の欄に戻す」「ツールパネルに戻す」など。開き直したら docked） */
-    dockPopout: { route: PopoutRoute };
+    /** 別ウィンドウの中身をメインのウィンドウ（右の欄・ツールパネル・元のパネルの欄）で開き直す（「右の欄に戻す」「ツールパネルに戻す」など。タブの列のあるウィンドウは、routes にタブの数だけ並べる。開き直したら key の docked） */
+    dockPopout: { key: string; routes: readonly PopoutRoute[] };
     /** dockPopout で開き直し終えた（key は popoutKey。別ウィンドウはこれを待ってから閉じる。ターミナルの持ち主をメインのウィンドウに移してから閉じるため） */
     docked: { key: string };
   }

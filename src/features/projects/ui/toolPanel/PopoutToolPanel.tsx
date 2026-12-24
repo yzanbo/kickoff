@@ -38,16 +38,17 @@ let holding = false;
  * メインのウィンドウがシェルの持ち主になってから閉じる（先に閉じると、このウィンドウが持つシェルが止まる）
  */
 export function returnToolPanelWindow(open: boolean) {
-  const panels = [...allPanels()].filter(([key]) => isSidePanel(key));
+  // 送るたびに集める（閉じていたメインのウィンドウを開いている数秒の間に、このウィンドウで開いたタブ・ターミナルも戻すように）
+  const panels = () => [...allPanels()].filter(([key]) => isSidePanel(key));
   const key = popoutKey({ kind: "side" });
   if (!open) {
     // ✕ は、メインのウィンドウが閉じていれば開き直さない（開いていれば受け取る）
     closeWhenDocked(key, null);
     holding = false;
-    postWindowMessage("returnSidePanels", { panels, open });
+    postWindowMessage("returnSidePanels", { panels: panels(), open });
     return;
   }
-  const taken = askMainWindow("returnSidePanels", { panels, open });
+  const taken = askMainWindow("returnSidePanels", () => ({ panels: panels(), open }));
   closeWhenDocked(key, taken);
   // 受け取られるまではこのウィンドウが持つ（閉じていたメインのウィンドウが開いたときに、保存の古い写しをこちらに渡して、いまのタブを消さないように）
   void taken.then((ok) => {

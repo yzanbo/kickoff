@@ -25,7 +25,7 @@ export function useShownInChatSide(chatId: number, tabKey: string): boolean {
  * タブで開いてから（開いていればそのタブ）、そのタブを新しいペインへ移す。サイドバーの別ウィンドウからは、メインのウィンドウのパネルで）
  */
 export function openChatTab(chat: { id: number; project_id: number }, { split }: { split?: SplitDir } = {}): void {
-  if (split && forwardPanelOp({ op: "openChatSplit", chat: { id: chat.id, project_id: chat.project_id }, dir: split }, { focusMain: true })) return;
+  if (split && forwardPanelOp({ op: "openChatSplit", chat: { id: chat.id, project_id: chat.project_id }, dir: split })) return;
   const key = chatsPanel(chat.project_id);
   openTab(key, chatTab(chat));
   const pane = split ? paneOfTab(panelStateOf(key).layout, chatKey(chat.id)) : undefined;

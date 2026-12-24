@@ -11,8 +11,7 @@ import { DropHintHost } from "@/foundation/ui/kit/DropHint";
 import { DialogHost } from "@/foundation/ui/kit/openDialog";
 import { HoverTip } from "@/foundation/ui/kit/HoverTip";
 import { ToastHost } from "@/foundation/ui/kit/toast";
-import { popoutKey } from "@/foundation/ui/navigation/popout";
-import { dockPopout } from "@/foundation/ui/navigation/popoutDock";
+import { dockPopouts } from "@/foundation/ui/navigation/popoutDock";
 import { receiveForwarded } from "@/foundation/ui/navigation/popoutNavigation";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { appHosts, onAppDialogCloseRequested, onAppDialogRequested, type AppHost } from "./points";
@@ -65,11 +64,9 @@ function receiveShellRequests(window: ShellWindow): () => void {
   if (main) {
     offs.push(
       receiveForwarded(),
-      onWindowMessage("dockPopout", ({ route }) => {
+      onWindowMessage("dockPopout", ({ key, routes }) => {
         // 開き直し終えたら別ウィンドウに知らせる（失敗しても閉じさせる）
-        void dockPopout(route)
-          .catch((e: unknown) => console.error("[popout] 欄に戻せませんでした", e))
-          .finally(() => postWindowMessage("docked", { key: popoutKey(route) }));
+        void dockPopouts(routes).then(() => postWindowMessage("docked", { key }));
       }),
     );
   }

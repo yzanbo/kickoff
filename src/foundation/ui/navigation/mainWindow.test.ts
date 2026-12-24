@@ -84,3 +84,17 @@ test("ask: 持っておく上限を過ぎた頼みは、あとでメインのウ
 test("lastTaken: 何も頼んでいなければ、待たせない", async () => {
   assert.equal(await createMainWindow(fakeWindows().join()).lastTaken(), true);
 });
+
+test("ask: 中身を作る関数を渡すと、送るたびに作り直す（閉じていたメインのウィンドウを開いている間に変わったものも届く）", async () => {
+  stubWindows();
+  const windows = fakeWindows();
+  const popout = createMainWindow(windows.join());
+  let n = 1;
+  const taken = popout.ask("sampleAsk", () => ({ n }));
+  n = 2;
+  const bus = windows.join();
+  const got = logOf(bus);
+  createMainWindow(bus).receive();
+  assert.deepEqual(got, ["閉じる", "頼み2"]);
+  assert.equal(await taken, true);
+});
