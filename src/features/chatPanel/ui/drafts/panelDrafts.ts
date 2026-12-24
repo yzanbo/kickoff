@@ -6,6 +6,7 @@ import { chatsPanel, type NewChatSeed } from "@/features/chat/ui";
 import {
   createNewChatDraft,
   discardNewChatDraft,
+  draftBodyOf,
   draftMoved,
   draftTitleOf,
   newChatDraft,
@@ -31,7 +32,7 @@ export interface PlacedDraft extends NewChatDraft {
   pinned: boolean;
 }
 
-export { draftTitleOf };
+export { draftBodyOf, draftTitleOf };
 
 /** 下書きを指す値（ドラッグで渡す。どの欄のパネルの、どのタブか。タブのキーは下書きのキー） */
 export type { DraftRef };

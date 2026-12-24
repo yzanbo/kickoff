@@ -25,6 +25,19 @@ test("下書きのカード: チャットのパネルで表示中のままの下
   assert.match(cardHtml(makeDraft(), { name: "allView", id: "board" }), /class="draft-card"/);
 });
 
+test("下書きのカード: 名前はサイドバー・タブと同じ（書き始めの行）で、下にはその続きだけを出し、同じ文を 2 回並べない", () => {
+  const textOf = (html: string) => [...html.matchAll(/>([^<>]+)</g)].map((m) => m[1]);
+  assert.deepEqual(textOf(cardHtml(makeDraft(), BOARD)), ["New Chat"]);
+  assert.deepEqual(textOf(cardHtml(makeDraft({ text: "ログイン画面を作って" }), BOARD)), ["ログイン画面を作って"]);
+  assert.deepEqual(textOf(cardHtml(makeDraft({ text: "ログイン画面を作って\n色は青" }), BOARD)), ["ログイン画面を作って", "色は青"]);
+  assert.deepEqual(textOf(cardHtml(makeDraft({ title: "ログイン", text: "ログイン画面を作って" }), BOARD)), ["ログイン", "ログイン画面を作って"]);
+});
+
+test("下書きのカード: 名前を変えている間は、名前に出していた行も下に出す", () => {
+  const html = cardHtml(makeDraft({ text: "ログイン画面を作って\n色は青" }), BOARD, (card) => card.onKeyDown?.(keyPress("Enter")));
+  assert.match(html, /<span class="draft-card-text">ログイン画面を作って\n色は青<\/span>/);
+});
+
 test("下書きのカード: Enter で、チャットのカードと同じく名前を変え始める。ダブルクリックは、ただ 2 回押したのと同じ", () => {
   assert.doesNotMatch(cardHtml(makeDraft(), BOARD), /<input/);
   assert.match(cardHtml(makeDraft(), BOARD, (card) => card.onKeyDown?.(keyPress("Enter"))), /<input/);
