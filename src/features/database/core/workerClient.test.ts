@@ -161,3 +161,76 @@ test("DB ワーカー: もう止めた signal の頼みは送らずに失敗す�
   assert.equal(started, 0);
   assert.deepEqual(sent, []);
 });
+
+test("DB ワーカー: 止める頼みが効かずに流れたままなら、もう一度止める。終わった頼みには送らない", async () => {
+  const sent: unknown[] = [];
+  let listener: Parameters<WorkerChannel["onMessage"]>[0] = () => {};
+  const channel: WorkerChannel = { send: (m) => sent.push(m), onMessage: (fn) => (listener = fn), onExit: () => {}, kill: () => {} };
+  const client = new DbWorkerClient(() => channel);
+  const controller = new AbortController();
+  const slow = client.request("query", { session: "s", target: sqliteTarget(), sql: "select pg_sleep(20)", max_rows: 1 }, { signal: controller.signal, engine: "postgres" });
+  sent.length = 0;
+  controller.abort();
+  client.cancelAgain(controller.signal);
+  assert.deepEqual(sent, [{ cancel: 1 }, { cancel: 1 }]);
+  listener({ id: 1, ok: false, error: "止めた文" });
+  await assert.rejects(slow, /止めた文/);
+  client.cancelAgain(controller.signal);
+  assert.equal(sent.length, 2);
+  client.stop();
+});
+
+test("DB ワーカー: 止まったときに、トランザクションの途中だった接続を知らせる。利用者が閉じた接続は知らせない", async () => {
+  let listener: Parameters<WorkerChannel["onMessage"]>[0] = () => {};
+  const channel: WorkerChannel = { send: () => {}, onMessage: (fn) => (listener = fn), onExit: () => {}, kill: () => {} };
+  const client = new DbWorkerClient(() => channel);
+  const lost: string[][] = [];
+  client.onTransactionsLost = (sessions) => {
+    // 知らせを受けた側がすぐ読んでも、もう途中ではない
+    assert.deepEqual(client.transactionsOf(""), []);
+    lost.push(sessions);
+  };
+  let id = 0;
+  const begin = async (session: string) => {
+    const answer = client.request("query", { session, target: sqliteTarget(), sql: "begin", max_rows: 1 });
+    listener({ event: "session", name: session, open: true });
+    listener({ id: ++id, ok: true, result: { in_transaction: true } });
+    await answer;
+  };
+  await begin("a");
+  await begin("b");
+  // 閉じた（切れてつなぎ直すときも、ワーカーが先に閉じる）
+  listener({ event: "session", name: "a", open: false });
+  assert.equal(client.isInTransaction("a"), false);
+  client.stop();
+  assert.deepEqual(lost, [["b"]]);
+});
+
+test("DB ワーカー: 文の失敗と一緒にトランザクションが終わったら、途中の印を外す（終わっていなければ残す）", async () => {
+  let listener: Parameters<WorkerChannel["onMessage"]>[0] = () => {};
+  const channel: WorkerChannel = { send: () => {}, onMessage: (fn) => (listener = fn), onExit: () => {}, kill: () => {} };
+  const client = new DbWorkerClient(() => channel);
+  const query = (sql: string) => client.request("query", { session: "s", target: sqliteTarget(), sql, max_rows: 1 });
+  const begin = query("begin");
+  listener({ id: 1, ok: true, result: { in_transaction: true } });
+  await begin;
+  const failed = query("select x");
+  listener({ id: 2, ok: false, error: "x がない", in_transaction: true });
+  await assert.rejects(failed, /x がない/);
+  assert.equal(client.isInTransaction("s"), true);
+  const lost = query("update t set a = 1");
+  listener({ id: 3, ok: false, error: "デッドロック", in_transaction: false });
+  await assert.rejects(lost, /デッドロック/);
+  assert.equal(client.isInTransaction("s"), false);
+  client.stop();
+});
+
+test("DB ワーカー: 受けきったかを聞かれたら、同じつなぎで返す（先に送った頼みは、返事より先に届く）", () => {
+  let listener: Parameters<WorkerChannel["onMessage"]>[0] = () => {};
+  const sent: unknown[] = [];
+  const client = new DbWorkerClient(() => ({ send: (m) => void sent.push("method" in m ? m.method : m), onMessage: (fn) => (listener = fn), onExit: () => {}, kill: () => {} }));
+  client.onEvent = () => assert.fail("つなぎの中だけの知らせなので、外へは出さない");
+  void client.request("close", { session: "s" });
+  listener({ event: "ping", id: 7 });
+  assert.deepEqual(sent, ["close", { pong: 7 }]);
+});

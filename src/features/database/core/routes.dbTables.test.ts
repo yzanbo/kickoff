@@ -118,6 +118,28 @@ test("テーブルの行: 長い文字は頭だけ返し、行を指す条件で
   assert.equal((sql.rows[0][0] as { chars: number }).chars, long.length);
 });
 
+test("書き出す行: 主キーのない表・ビューでも、長い文字を全体のまま、絞り込み・並べ替え・行の数のとおりに返す（画像の中身は付けない）", async () => {
+  const { call, project } = setup({ features: ["database"] });
+  const long = "あ".repeat(DB_VALUE_HEAD_CHARS + 5);
+  const db = new DatabaseSync(makeSqlite(project.repo_path));
+  db.exec("CREATE TABLE logs (body TEXT, image BLOB); CREATE VIEW log_bodies AS SELECT body FROM logs;");
+  const insert = db.prepare("INSERT INTO logs VALUES (?, x'89504e470d0a1a0a')");
+  for (const body of ["c", "a", long]) insert.run(body);
+  db.close();
+  const conn = (await call("POST", `/api/projects/${project.id}/db-connections`, sqliteBody())).body as DbConnection;
+  const read = (body: object) => call("POST", `/api/projects/${project.id}/db-connections/${conn.id}/full-rows`, { path: { database: "main", schema: null }, table: "logs", sort: [{ column: "body", desc: true }], limit: 100, ...body });
+
+  const all = (await read({})).body as DbQueryResult;
+  assert.deepEqual(all.rows.map((r) => r[0]), [long, "c", "a"]);
+  assert.deepEqual(all.rows[0][1], { binary: true, bytes: 8, head: "89504e470d0a1a0a" });
+  assert.deepEqual(((await read({ limit: 2 })).body as DbQueryResult).rows.map((r) => r[0]), [long, "c"]);
+  assert.deepEqual(((await read({ filter: { filters: [], where: "length(body) > 1" } })).body as DbQueryResult).rows.map((r) => r[0]), [long]);
+  assert.deepEqual(((await read({ table: "log_bodies" })).body as DbQueryResult).rows, [[long], ["c"], ["a"]]);
+  // 画面の 1 ページと同じ守り（WHERE に 2 つ目の文を足させない）
+  assert.equal((await read({ filter: { filters: [], where: "1 = 1; delete from logs" } })).status, 400);
+  assert.equal((await read({ limit: 0 })).status, 400);
+});
+
 test("ER 図: テーブル・ビューの構造（一意の組・外部キー）と、選んだものだけ。動かした位置は接続と場所ごとに覚えて消せる", async () => {
   const { call, project, store } = setup({ features: ["database"] });
   makeSqlite(project.repo_path);

@@ -83,8 +83,10 @@ class SqliteConn implements DbConn {
     return this.db.isTransaction;
   }
 
+  async syncTransaction() {}
+
   async commit() {
-    if (this.db.isTransaction) this.db.exec("COMMIT");
+    this.db.exec("COMMIT");
   }
 
   async rollback() {

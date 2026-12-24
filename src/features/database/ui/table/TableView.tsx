@@ -2,6 +2,7 @@ import "./TableView.css";
 import { Columns3, FileCode, Info, Link2, Table2 } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { DB_OBJECT_KIND_LABELS, type DbConnection, type DbForeignKey, type DbRowFilter, type DbTableDetail } from "@shared/database/types";
+import { runPlaceOf, tableConnectionOf } from "@shared/database/runPlace";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -49,9 +50,10 @@ export function TableView({
   const client = useDbClient();
   const worktree = client.worktreeOf(connection.id);
   const [view, setView] = useState<View>("data");
-  const detail = useQuery(["TableView.detail", connection.id, tab.key, worktree], () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/table", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, name: tab.name } }), { keepPrevious: true });
+  const place = runPlaceOf(tableConnectionOf(connection, tab.path), worktree);
+  const detail = useQuery(["TableView.detail", place, tab.key, worktree], () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/table", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, name: tab.name } }).then((got) => ({ ...got, place })), { keepPrevious: true });
   const data = useTableRows(tab, connection, worktree);
-  const edit = useTableEdits(tab, connection, detail.data, worktree, data.reload);
+  const edit = useTableEdits(tab, connection, detail.data, data.result?.place, worktree, data.reload);
   // 保存していない変更があるタブの結果は捨てない（変更は読んだ行に重ねて見せるため）
   const bytes = data.result && edit.counts.total === 0 ? estimateRowsBytes(data.result.rows) : 0;
   useResultBudget(`${client.surfaceKey}:${tab.key}`, bytes, active, data.evict);

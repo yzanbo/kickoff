@@ -1164,6 +1164,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/db-connections/:connectionId/full-rows",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/db-connections/:connectionId/objects",
     "device": "none"
   },

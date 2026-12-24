@@ -24,7 +24,7 @@ test("queryResult: limit を超えた 1 行は続きの印にし、値はセル�
   const all = queryResult({ ...fetched, more: true }, { started: performance.now(), inTransaction: false });
   assert.equal(all.rows.length, 3);
   assert.equal(all.truncated, true);
-  const long = queryResult({ columns: [], rows: [["x".repeat(20_000)]], more: false, affected: null }, { started: 0, inTransaction: false, full: true });
+  const long = queryResult({ columns: [], rows: [["x".repeat(20_000)]], more: false, affected: null }, { started: 0, inTransaction: false, detail: "text" });
   assert.equal(long.rows[0]![0], "x".repeat(20_000));
 });
 

@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { databaseContract } from "@shared/database/contract";
 import { DB_AI_ACCESSES, DB_WRITE_CHECKS, DB_CONNECTION_NAME_MAX, DB_ENGINES, DB_ENVIRONMENTS, DB_EDITS_MAX, DB_ER_MAX, DB_FILTER_OPS, DB_HISTORY_MAX, type DbRowFilter } from "@shared/database/types";
-import type { CopyDbConnectionBody, DbConnectionTestBody, DbEditsBody, DbEnteredPasswordsBody, DbErBody, DbErLayoutBody, DbImportBody, DbRowsBody, DbFullRowBody, DbSqlAssistBody, DbSqlBody, DbSshHostKeyBody, NewDbConnectionBody } from "@shared/database/api";
+import type { CopyDbConnectionBody, DbConnectionTestBody, DbEditsBody, DbEnteredPasswordsBody, DbErBody, DbErLayoutBody, DbImportBody, DbRowsBody, DbFullRowBody, DbFullRowsBody, DbSqlAssistBody, DbSqlBody, DbSshHostKeyBody, NewDbConnectionBody } from "@shared/database/api";
 import type { Project } from "@shared/projects/types";
 import { implement, textParam, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
@@ -114,6 +114,7 @@ const rowsSchema = z.object({
   sort: z.array(z.object({ column: objectName, desc: z.boolean() })).max(10),
   offset: z.number().int().min(0),
 }) satisfies z.ZodType<DbRowsBody>;
+const fullRowsSchema = rowsSchema.omit({ offset: true }).extend({ limit: z.number().int().min(1) }) satisfies z.ZodType<DbFullRowsBody>;
 const fullRowSchema = z.object({ path: objectPath, table: objectName, filters: rowFilter.shape.filters.min(1) }) satisfies z.ZodType<DbFullRowBody>;
 const erSchema = z.object({ path: objectPath, names: z.array(objectName).max(DB_ER_MAX).nullable() }) satisfies z.ZodType<DbErBody>;
 /** ER 図の場所のキー（erPlace の形: DB.スキーマ・main など） */
@@ -128,7 +129,7 @@ const erLayoutSchema = z.object({
 const sessionId = z.string().regex(/^[\w-]{1,64}$/, "SQL のタブの指定が正しくありません");
 const erScopeQuery = z.object({ scope: erScope });
 const sqlAssistSchema = z.object({ path: objectPath, request: z.string().trim().min(1).max(2000), sql: z.string().max(20_000) }) satisfies z.ZodType<DbSqlAssistBody>;
-const sqlSchema = z.object({ session: sessionId, sql: z.string().trim().min(1, "SQL を入れてください").max(1_000_000), write: z.boolean(), offset: z.number().int().min(0).optional() }) satisfies z.ZodType<DbSqlBody>;
+const sqlSchema = z.object({ session: sessionId, sql: z.string().trim().min(1, "SQL を入れてください").max(1_000_000), write: z.boolean(), offset: z.number().int().min(0).optional(), in_transaction: z.boolean().optional(), place: z.string().optional() }) satisfies z.ZodType<DbSqlBody>;
 
 /** テーブルの行の変更（値は 100 万文字まで・1 行の列は 1000 個まで・1 回に DB_EDITS_MAX 個まで） */
 const editValues = z.record(objectName, z.string().max(1_000_000).nullable()).refine((v) => Object.keys(v).length <= 1000, "列が多すぎます");
@@ -149,6 +150,7 @@ const editsSchema = z.object({
     .min(1)
     .max(DB_EDITS_MAX),
   write: z.boolean(),
+  place: z.string().optional(),
 }) satisfies z.ZodType<DbEditsBody>;
 
 const pathBody = z.object({ path: objectPath });
@@ -200,6 +202,7 @@ export function databaseRoutes({ projectParam, databases, docker }: DatabaseRout
     "POST /api/projects/:projectId/db-connections/:connectionId/rows": { query: workdirQuery, body: rowsSchema, run: (ctx) => databases.rows(scopeOf(ctx), ctx.body) },
     "POST /api/projects/:projectId/db-connections/:connectionId/disconnect": { body: z.object({ force: z.boolean().default(false) }), run: (ctx) => databases.disconnect(own(ctx), ctx.body.force) },
     "POST /api/projects/:projectId/db-connections/:connectionId/full-row": { query: workdirQuery, body: fullRowSchema, run: (ctx) => databases.fullRow(scopeOf(ctx), ctx.body) },
+    "POST /api/projects/:projectId/db-connections/:connectionId/full-rows": { query: workdirQuery, body: fullRowsSchema, run: (ctx) => databases.fullRows(scopeOf(ctx), ctx.body) },
     "POST /api/projects/:projectId/db-connections/:connectionId/count": {
       query: workdirQuery,
       body: pathBody.extend({ name: objectName, filter: rowFilter.default(noFilter) }),

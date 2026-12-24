@@ -10,7 +10,7 @@ export const storage = defineSettings("database", {
   treeOpen: family(arrayOf((v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined)), { ids: true }),
   /** DB クライアントの左の木のピン留め（プロジェクトごと。どの置き場所でも同じ。留めた順） */
   pins: family(json(parseDbPins, [], (v) => v.length === 0), { ids: true }),
-  /** SQL のタブの書きかけの SQL（キーは「置き場所:タブのキー」。タブを閉じたら消す。アプリを閉じても残す） */
+  /** SQL のタブの書きかけの SQL（キーは「置き場所:タブのキー」。タブを閉じたら消す。アプリを閉じても残す。打った文は state/sqlDrafts.ts を通す） */
   sqlDraft: family(text(), { ids: true }),
   /** DB クライアントの左の一覧の幅（どの置き場所でも同じ） */
   listWidth: number(260),

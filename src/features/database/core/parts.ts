@@ -41,5 +41,7 @@ type Outcome = { duration_ms: number; row_count?: number | null; error?: string 
 
 /** 流した文を SQL の履歴に残す（成功・失敗とも。判定で断った文は流していないので呼ばない） */
 export function recordHistory(store: DbServiceParts["store"], connection: DbConnection, sql: string, ranBy: DbQueryRanBy, chatId: number | null, outcome: Outcome) {
+  // 流している間に消した接続の分は残せない（履歴の表は、ある接続だけを指す）
+  if (!store.dbConnections.get(connection.id)) return;
   store.dbQueryHistory.add({ connection_id: connection.id, sql, ran_by: ranBy, chat_id: chatId, ...outcome });
 }

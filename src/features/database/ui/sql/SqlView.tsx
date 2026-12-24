@@ -1,8 +1,8 @@
 import "./SqlView.css";
 import type { SQLNamespace } from "@codemirror/lang-sql";
 import { Play, PlayCircle, Square } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
-import { isReadOnlyStatement, splitStatements, statementAt, type SqlStatement } from "@shared/database/sqlStatements";
+import { useMemo, useRef } from "react";
+import { splitStatements, statementAt, type SqlStatement } from "@shared/database/sqlStatements";
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { useQuery } from "@/foundation/ui/query";
@@ -11,8 +11,6 @@ import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
 import type { DbSqlTab } from "@/features/database/ui/dbClientTabs";
-import { readSetting } from "@/foundation/ui/storage";
-import { deferredSetting } from "./deferredSetting";
 import { storage } from "@/features/database/ui/storage";
 import { SqlAssistButton } from "./SqlAssistButton";
 import { SqlConnectionPill } from "./SqlConnectionPill";
@@ -20,9 +18,11 @@ import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { DbWriteNotice } from "@/features/database/ui/write/DbWriteNotice";
 import { SqlEditor, type SqlEditorHandle } from "./SqlEditor";
 import { RunMessages, RunResult } from "./SqlRunResult";
-import { envSentence, runTabLabel } from "./sqlResultLabels";
+import { envSentence, evictedNote, runTabLabel } from "./sqlResultLabels";
+import { canReadMore } from "./sqlRuns";
 import { useSqlRun } from "./useSqlRun";
 import { SqlHistoryButton } from "./SqlHistory";
+import { sqlDrafts } from "@/features/database/ui/state/sqlDrafts";
 import { useSqlPending } from "@/features/database/ui/state/sqlSessions";
 import { useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
 import { databaseKeys } from "@/features/database/ui/keys";
@@ -30,23 +30,17 @@ import { databaseKeys } from "@/features/database/ui/keys";
 /** 結果のタブの「メッセージ」のキー */
 const MESSAGES = "messages";
 
-/** 書きかけの SQL を覚えるまでの間（打つたびに書かない） */
-const DRAFT_DELAY = 400;
-
 /** SQL のタブ。上に入力欄（databaseKeys の run でカーソルの文か選んだ範囲、runAll ですべての文）、下に文ごとの結果のタブ。タブごとに DB の接続を 1 本持つ */
 export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection: DbConnection; active: boolean }) {
   const client = useDbClient();
   const worktree = client.worktreeOf(connection.id);
-  const draftKey = storage.settings.sqlDraft(`${client.surfaceKey}:${tab.key}`);
   const editor = useRef<SqlEditorHandle | null>(null);
   // 残す: 書きかけは開いたときに 1 回だけ読む（打つたびに読み直して入力欄を戻さない）
-  const initial = useMemo(() => readSetting(draftKey), [draftKey]);
-  // 書きかけは止まってから書く（ウィンドウを閉じる・読み込み直す前には書き出す）。タブを閉じたら消すので、外れたときは書かずに捨てる
-  // 残す: 遅らせる書き込みはキーごとに 1 つ（作り直すと待っている書き込みを捨てる）
-  const draft = useMemo(() => deferredSetting(draftKey, DRAFT_DELAY), [draftKey]);
+  const initial = useMemo(() => sqlDrafts.read(client.surfaceKey, tab.key), [client.surfaceKey, tab.key]);
   const pending = useSqlPending(tab.key);
   const write = useSqlWrite(connection, pending);
-  const { runs, shown, setShown, running, loadingMore, finishing, activity, execute, more, stop, finish } = useSqlRun({ tab, connection, worktree, active, pending, write });
+  const { runs, place, shown, setShown, busy, restoring, finishing, activity, execute, more, stop, finish } = useSqlRun({ tab, connection, worktree, active, pending, write });
+  const running = busy === "run";
   const { paneRef: heightPaneRef, ...height } = useDragSize<HTMLDivElement>({ setting: storage.settings.sqlEditorHeight, axis: "y", unit: "%", min: 15, max: 85 });
 
   // 補完に使うテーブルと列（接続の既定の DB・スキーマ）
@@ -55,9 +49,8 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
 
   const saveDraft = (text: string) => {
     activity();
-    draft.write(text);
+    sqlDrafts.type(client.surfaceKey, tab.key, text);
   };
-  useEffect(() => () => draft.cancel(), [draft]);
 
   /** 流す文を決める（選んだ範囲があればその中の文、all ならすべて、そうでなければカーソルの文） */
   const pickStatements = (all: boolean): SqlStatement[] => {
@@ -98,14 +91,14 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
       )}
       <div ref={heightPaneRef} className="db-sql-top" style={{ height: `${height.size}%` }}>
         <div className="db-sql-toolbar bar">
-          <SqlConnectionPill connection={connection} tabKey={tab.key} disabled={running || write.on} />
+          <SqlConnectionPill connection={connection} tabKey={tab.key} disabled={busy !== null || restoring || write.on} />
           <button type="button" className="btn" data-size="sm" disabled={running} onClick={() => run(false)} {...runKeyProps}>
             <Play size={13} aria-hidden /> 流す
           </button>
           <button type="button" className="btn" data-size="sm" disabled={running} onClick={() => run(true)} {...runAllKeyProps}>
             <PlayCircle size={13} aria-hidden /> すべて流す
           </button>
-          {running && (
+          {busy !== null && (
             <button type="button" className="btn btn-danger" data-size="sm" onClick={stop}>
               <Square size={12} aria-hidden /> 止める
             </button>
@@ -175,10 +168,11 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
         {current && (
           <RunResult
             run={current}
+            evictedNote={evictedNote(current, { place, pending })}
             env={envSentence(connection)}
-            canMore={!running && isReadOnlyStatement(current.sql, connection.engine)}
-            loadingMore={loadingMore}
-            onMore={() => void more(shown)}
+            canMore={!running && canReadMore(current, { engine: connection.engine, place })}
+            loadingMore={busy === "more"}
+            onMore={() => more(shown)}
           />
         )}
       </div>

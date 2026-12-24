@@ -41,6 +41,12 @@ export const hasLongValue = (row: DbValue[]) => row.some(isDbLongText);
 /** まだ縮小表示の中身（data_url）を読んでいない、大きすぎない画像のバイナリを含む行か */
 export const hasUnreadImage = (row: DbValue[]) => row.some((v) => isDbBinary(v) && !v.data_url && v.bytes <= DB_IMAGE_PREVIEW_BYTES && dbImageType(v.head) !== null);
 
+/** 一覧の中の、同じ物の行だけを差し替える（もうなければ同じ一覧のまま。キーの値で探すと、保存したあとの新しい行を古い値で戻してしまう） */
+export function replaceRow(rows: DbValue[][], from: DbValue[], to: DbValue[]): DbValue[][] {
+  const at = rows.indexOf(from);
+  return at < 0 ? rows : rows.with(at, to);
+}
+
 /** 行を指すキーの列の条件（全体を読み直すとき。キーの列がない・値がバイナリや頭だけの文字なら null） */
 export function rowKeyFilters(columns: DbColumnInfo[], row: DbValue[], keyColumns: string[] | null): DbFilter[] | null {
   const values = keyColumns && keyColumns.length > 0 ? keyValuesOf(columns, row, keyColumns) : null;
@@ -87,10 +93,13 @@ function delimited(columns: DbColumnInfo[], rows: DbValue[][], format: "csv" | "
   return [columns.map((c) => cell(c.name)), ...rows.map((r) => r.map((v) => cell(exportCell(v))))].map((line) => line.join(sep)).join("\n") + "\n";
 }
 
-/** 読み込んだ行を書き出す文（JSON は列の名前をキーにしたオブジェクトの配列。バイナリは { binary, bytes, head } のまま） */
+/** JSON に書く値（バイナリは { binary, bytes, head } だけ。行の詳細で読んだ、縮小表示の中身は書かない） */
+const exportJsonValue = (value: DbValue = null) => (isDbBinary(value) ? { binary: true, bytes: value.bytes, head: value.head } : value);
+
+/** 読み込んだ行を書き出す文（JSON は列の名前をキーにしたオブジェクトの配列） */
 export function exportRows(columns: DbColumnInfo[], rows: DbValue[][], format: DbExportFormat): string {
   if (format !== "json") return delimited(columns, rows, format);
-  return JSON.stringify(rows.map((r) => Object.fromEntries(columns.map((c, i) => [c.name, r[i] ?? null]))), null, 2) + "\n";
+  return JSON.stringify(rows.map((r) => Object.fromEntries(columns.map((c, i) => [c.name, exportJsonValue(r[i])]))), null, 2) + "\n";
 }
 
 export const DB_EXPORT_TYPES: Record<DbExportFormat, string> = { csv: "text/csv", tsv: "text/tab-separated-values", json: "application/json" };

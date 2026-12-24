@@ -1,7 +1,7 @@
 // SQL のタブの結果の言葉: 結果のタブの名前・メッセージの行・結果の情報の行の環境の一文
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { durationLabel } from "@/features/database/ui/dbFormat";
-import type { StatementRun } from "./SqlRunResult";
+import type { StatementRun } from "./sqlRuns";
 
 /** 結果のタブの名前（「結果 1 · 24 行」「結果 2 · 3 行を変えた」「結果 3 · 失敗」） */
 export function runTabLabel(run: StatementRun, index: number): string {
@@ -18,6 +18,17 @@ export function runOutcome(run: StatementRun, short = false): string {
   if (!r) return "流しています…";
   const what = r.columns.length > 0 ? `${r.rows.length.toLocaleString()} 行${r.truncated ? "（続きあり）" : ""}` : r.affected != null ? `${r.affected.toLocaleString()} 行を変えた` : "流した";
   return short ? what : `${what} · ${durationLabel(r.duration_ms)}`;
+}
+
+/** 捨てた結果の代わりに出す文（いつ流し直すか。place・pending は、いまの流す先とコミットしていないか） */
+export function evictedNote(run: StatementRun, now: { place: string; pending: boolean }): string {
+  const next =
+    run.place !== now.place
+      ? "流す接続かつなぎ先が替わったので、流し直しません。"
+      : now.pending
+        ? "コミットか取り消しのあとに流し直します（書く文は流し直しません）。"
+        : "読み取りの文は、このタブに戻ると流し直します（書く文は流し直しません）。";
+  return `ほかのタブの結果と合わせて多くなったので、この結果は捨てました。${next}`;
 }
 
 /** 結果の情報の行の環境の一文（「ステージング（書き込みは確認してから流す）」）。流す前にどう確かめるかを思い出させる */
