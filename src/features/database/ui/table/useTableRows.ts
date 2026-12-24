@@ -28,8 +28,10 @@ export function useTableRows(tab: DbTableTab, connection: DbConnection, worktree
   const filter = tab.filter ?? NO_FILTER;
   const at = dbAt(client.projectId, connection.id, worktree);
   const page = (offset: number) => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/rows", { ...at, body: { path: tab.path, table: tab.name, sort, offset, filter } });
+  // 行がどの DB のものか（読み直しの答えが届くまでは、前の DB の行が出ている）
+  const place = runPlaceOf(tableConnectionOf(connection, tab.path), worktree);
   // 読み直すのは、タブ・流す先（接続・つなぎ先・作業場所）・並べ替え・絞り込みの中身が変わったときと、頼まれたときだけ（古い応答は捨てる）
-  const rows = useQuery<DbQueryResult | null>(["useTableRows", tab.key, runPlaceOf(tableConnectionOf(connection, tab.path), worktree), worktree, JSON.stringify(sort), JSON.stringify(filter)], () => (setMoreError(undefined), page(0)), { keepPrevious: true });
+  const rows = useQuery<(DbQueryResult & { place: string }) | null>(["useTableRows", tab.key, place, worktree, JSON.stringify(sort), JSON.stringify(filter)], () => (setMoreError(undefined), page(0).then((got) => ({ ...got, place }))), { keepPrevious: true });
   // 最初の頁を読めなければ行を出さない
   const result = rows.error ? null : (rows.data ?? null);
 
@@ -69,7 +71,7 @@ export function useTableRows(tab: DbTableTab, connection: DbConnection, worktree
     setMoreError(undefined);
     try {
       const got = await page(result.rows.length);
-      rows.setData((prev) => (prev ? { ...got, rows: [...prev.rows, ...got.rows] } : prev));
+      rows.setData((prev) => (prev ? { ...prev, ...got, rows: [...prev.rows, ...got.rows] } : prev));
     } catch (e) {
       setMoreError(errorMessage(e));
     }

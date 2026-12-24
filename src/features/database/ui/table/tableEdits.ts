@@ -31,6 +31,12 @@ export function saveRefusal({ count, locked, writtenAt, place }: { count: number
   return null;
 }
 
+/**
+ * いま出ている表がどの DB のものか（流す先の印）。place はいまの、shown は出ている列と行を読んだときの印（まだなければ undefined）。
+ * つなぎ先を編集したあと、読み直した答えが届くまでは前の DB の行が出ているので、いまの印では見分けられない
+ */
+export const shownPlaceOf = (place: string, shown: readonly (string | undefined)[]): string => shown.find((p) => p !== undefined && p !== place) ?? place;
+
 /** キーの列の値の並び（キーの列がない・行にない・値がバイナリや頭だけの文字なら null。保存と全体の読み直しで共通） */
 export function keyValuesOf(columns: DbColumnInfo[], row: DbValue[], keyColumns: string[] | null): DbKeyValue[] | null {
   if (!keyColumns) return null;

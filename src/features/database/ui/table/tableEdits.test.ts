@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DbColumnInfo, DbValue } from "@shared/database/types";
-import { addInserts, buildEdits, displayRows, editableText, editCounts, editsAfterSave, keyValuesOf, NO_EDITS, removeInsert, revertCell, rowKey, saveRefusal, setCell, setInsertCell, toggleDelete } from "./tableEdits";
+import { addInserts, buildEdits, displayRows, editableText, editCounts, editsAfterSave, keyValuesOf, NO_EDITS, removeInsert, revertCell, rowKey, saveRefusal, setCell, setInsertCell, shownPlaceOf, toggleDelete } from "./tableEdits";
 
 const cols: DbColumnInfo[] = [
   { name: "id", type: "integer" },
@@ -105,4 +105,12 @@ test("saveRefusal: 変更を書いた DB と違う DB には保存しない（�
   assert.match(saveRefusal({ ...ok, place: "B" }) ?? "", /つなぎ先を元に戻す/);
   assert.match(saveRefusal({ ...ok, locked: true }) ?? "", /読み取り専用/);
   assert.match(saveRefusal({ ...ok, count: 10_001 }) ?? "", /10,000 件まで/);
+});
+
+test("shownPlaceOf: 前の DB の行か列が出ている間は前の DB のもの（つなぎ先を編集して読み直す間に書いた変更を、新しい DB に保存しない）", () => {
+  assert.equal(shownPlaceOf("B", ["A", "A"]), "A");
+  assert.equal(shownPlaceOf("B", ["B", "A"]), "A");
+  assert.equal(shownPlaceOf("B", ["B", "B"]), "B");
+  // まだ届いていないものは、これから読むので見ない
+  assert.equal(shownPlaceOf("B", ["B", undefined]), "B");
 });

@@ -12,14 +12,15 @@ import { registerUnsaved } from "@/foundation/ui/document/unsaved";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
-import { buildEdits, editCounts, editsAfterSave, NO_EDITS, saveRefusal, type TableEdits } from "./tableEdits";
+import { buildEdits, editCounts, editsAfterSave, NO_EDITS, saveRefusal, shownPlaceOf, type TableEdits } from "./tableEdits";
 import { clipSql, confirmByEnvName, useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
 
 /**
  * テーブルのタブのまだ保存していない変更。タブを開いている間だけ持つ（データと構造を切り替えても残す。閉じるときは捨てるか聞く）。
- * 保存は流す SQL を見せて確かめてから 1 つのトランザクションで（⌘S・⌘⇧S のすべて保存も）。読み取り専用の接続は「書き込む」の間だけ書き換えられる
+ * 保存は流す SQL を見せて確かめてから 1 つのトランザクションで（⌘S・⌘⇧S のすべて保存も）。読み取り専用の接続は「書き込む」の間だけ書き換えられる。
+ * rowsPlace は、出ている行を読んだ先の印（runPlaceOf。行がなければ undefined）
  */
-export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail: DbTableDetail | undefined, worktree: string | null, onSaved: () => void) {
+export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail: (DbTableDetail & { place: string }) | undefined, rowsPlace: string | undefined, worktree: string | null, onSaved: () => void) {
   const client = useDbClient();
   const [edits, setEdits] = useState<TableEdits>(NO_EDITS);
   // 保存は、書き直している欄を決めた直後のいちばん新しい変更で（描き直しを待たない）
@@ -43,7 +44,7 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
 
   /** 変更を足す・直す（書き込むの 10 分を数え直す） */
   const change = (f: (e: TableEdits) => TableEdits) => {
-    if (editCounts(latest.current).total === 0) writtenAt.current = place;
+    if (editCounts(latest.current).total === 0) writtenAt.current = shownPlaceOf(place, [detail?.place, rowsPlace]);
     const next = f(latest.current);
     latest.current = next;
     setEdits(next);

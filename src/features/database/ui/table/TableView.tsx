@@ -50,9 +50,10 @@ export function TableView({
   const client = useDbClient();
   const worktree = client.worktreeOf(connection.id);
   const [view, setView] = useState<View>("data");
-  const detail = useQuery(["TableView.detail", runPlaceOf(tableConnectionOf(connection, tab.path), worktree), tab.key, worktree], () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/table", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, name: tab.name } }), { keepPrevious: true });
+  const place = runPlaceOf(tableConnectionOf(connection, tab.path), worktree);
+  const detail = useQuery(["TableView.detail", place, tab.key, worktree], () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/table", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, name: tab.name } }).then((got) => ({ ...got, place })), { keepPrevious: true });
   const data = useTableRows(tab, connection, worktree);
-  const edit = useTableEdits(tab, connection, detail.data, worktree, data.reload);
+  const edit = useTableEdits(tab, connection, detail.data, data.result?.place, worktree, data.reload);
   // 保存していない変更があるタブの結果は捨てない（変更は読んだ行に重ねて見せるため）
   const bytes = data.result && edit.counts.total === 0 ? estimateRowsBytes(data.result.rows) : 0;
   useResultBudget(`${client.surfaceKey}:${tab.key}`, bytes, active, data.evict);
