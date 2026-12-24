@@ -14,7 +14,7 @@ export { turnsApi } from "./api/turns";
 export { approvalsApi } from "./api/approvals";
 export { readApprovals, subscribeApprovals, useApprovals, useApprovalsLoaded } from "./store/approvals";
 export { chatRoleOf, type ChatHost, type ChatRole, type NewChatPlace, type NewChatSeed, type SidePanelHandle, type SidePanelPort } from "./screen/chatHost";
-export { NewChatItem, NewChatPlaceBadges, useNewChatPlace } from "./open/NewChatItem";
+export { NewChatItem, NewChatPlaceBadges, startChatAt, useNewChatPlace } from "./open/NewChatItem";
 export { askInNewChatOf, ChatScreenContext, useChatScreen, useOptionalChatScreen, type ChatScreenValue } from "./screen/chatScreen";
 export { activeChatScreen, isScreenShown, lastPressedElement, lastPressedScreen, screenAt, screenOfChat, shownChatIds, useRegisterScreen, type ScreenPorts } from "./screen/chatScreens";
 export { clearKeepAlive, KeepAliveContext, setKeepAlive, useKeepAlive, useKeepAliveHold } from "./screen/keepAlive";

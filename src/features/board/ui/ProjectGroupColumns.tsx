@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
-import { open } from "@/foundation/ui/navigation/open";
 import { GroupSections } from "./GroupSections";
 import { useGroupBoard } from "./useGroupBoard";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
@@ -14,7 +13,7 @@ import type { BoardPart } from "./boardModel";
  * カードを列へドラッグするとそのグループへ移し、ほかのプロジェクトのチャットを落とすと確かめてからこのプロジェクトへ移してそのグループに入れる
  * （作業中なら落とせない）。「チャットのグループを作成」はレーンの見出しのプロジェクト名の右にある（KanbanBody が置く LaneGroupCreate。ボード・リストとも）。列の見出しのドラッグで並べ替え、名前のダブルクリックで名前を変え、「…」で削除。
  * 中のチャット・下書きはボードで絞り込んだ（名前の検索・アーカイブ・作業場所）このプロジェクトの分。
- * 列の＋は、そのプロジェクトのボードへ移って、そのグループで新しいチャットを始める（全プロジェクトの画面ではチャットを開かない）
+ * 列の＋・見出しのメニューの「新しいチャット」は、そのプロジェクトのボードへ移って、そのグループと、レーンの作業場所・タスク（モデルの newChat）で始める（全プロジェクトの画面ではチャットを開かない）
  */
 export function ProjectGroupColumns({
   part,
@@ -33,18 +32,11 @@ export function ProjectGroupColumns({
   beforeMove?: (chats: readonly Chat[]) => BeforeChange | null;
 }) {
   const groups = useGroups(part.projectId);
-  // グループの名前の変更・削除・並べ替え・ドロップの状態と操作（No Chat Group の位置はモデルのもの）
-  const board = useGroupBoard({ projectId: part.projectId, groups, ungroupedAt: part.ungroupedAt, beforeMove });
+  // グループの名前の変更・削除・並べ替え・ドロップの状態と操作（No Chat Group の位置と、新しいチャットを始める所はモデルのもの）
+  const board = useGroupBoard({ projectId: part.projectId, groups, ungroupedAt: part.ungroupedAt, newChat: part.newChat, beforeMove });
   return (
     <>
-      <GroupSections
-        part={part}
-        board={board}
-        onNewChat={(target) => open({ kind: "newChat", projectId: target.projectId, groupId: target.group })}
-        render={render}
-        foldPlace={foldPlace}
-        list={list}
-      />
+      <GroupSections part={part} board={board} render={render} foldPlace={foldPlace} list={list} />
       {/* グループの「…」メニュー */}
       {board.actions.menu.menu}
     </>

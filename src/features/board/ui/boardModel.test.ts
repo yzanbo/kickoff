@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { makeChat } from "@shared/chat/testing";
 import { makeProject, makeProjectGroup } from "@shared/projects/testing";
 import type { Project } from "@shared/projects/types";
 import type { FoldRule } from "@/foundation/ui/hooks/foldRule";
@@ -104,6 +105,28 @@ test("すべてのチャットがグループに入っていても、No Chat Gro
     assert.deepEqual(lanes, [["p1/g4", 3], ["p1/g5", 2], ["p1/ungrouped", 0]], view);
   }
   assert.deepEqual(columnKeys(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }, data)), ["p1/ungrouped", "p1/g4", "p1/g5"]);
+});
+
+test("グループの列で新しいチャットを始める所: レーンの作業場所で始め、レーンのタスクにつなぐ（フォルダの見つからない作業場所のレーンでは始めない）", () => {
+  const startsOf = (kind: BoardKind, lanes: "none" | "worktree" | "task" | "project", data?: BoardData) => {
+    const model = boardModelOf(kind, { view: "board", lanes, columns: "groups" }, data);
+    assert.ok(model.kind === "kanban");
+    const parts = model.sections ? lanesOf(model).map((l) => [l.bucket.key, l.part] as const) : [["", model.whole] as const];
+    return parts.map(([key, part]) => [key, part?.kind === "groups" ? part.newChat : undefined]);
+  };
+  const gone = makeChat(30, { worktree_path: "/wt/gone", branch: "gone" });
+  assert.deepEqual(startsOf("project", "worktree", { ...BASE_BOARD_DATA, more: [gone] }), [
+    ["p1/w:main", { projectId: 1 }],
+    ["p1/w:/wt/a", { projectId: 1, worktree: "/wt/a" }],
+    ["p1/w:/wt/gone", null],
+  ]);
+  assert.deepEqual(startsOf("project", "task"), [
+    ["p1/t:1", { projectId: 1, task: { number: 1, name: "タスク1" } }],
+    ["p1/t:2", { projectId: 1, task: { number: 2, name: "タスク2" } }],
+    ["p1/t:none", { projectId: 1 }],
+  ]);
+  assert.deepEqual(startsOf("all", "project").map(([, place]) => place), [{ projectId: 1 }, { projectId: 2 }]);
+  assert.deepEqual(startsOf("project", "none"), [["", { projectId: 1 }]]);
 });
 
 test("グループ×状態: グループの列の中を状態の順に分け、アーカイブ済みはグループの列のいちばん下（キーはグループのキー/archived）", () => {

@@ -9,7 +9,8 @@ import { groupOf, groupSlots, type GroupSlot, type ProjectGroupLayout } from "@s
 import { isUserProject } from "@shared/projects/kinds";
 import { foldRule, type RememberedFold } from "@/foundation/ui/hooks/foldRule";
 import { splitArchived } from "@/foundation/ui/lib/splitArchived";
-import { opensByDefault, type ArchivedItems, type BucketBy, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
+import type { NewChatPlace } from "@/features/chat/ui";
+import { newChatPlaceOf, opensByDefault, type ArchivedItems, type BucketBy, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
 import { orderGroupBuckets, ungroupedPosition, type SavedUngroupedSpot } from "@/features/groups/ui";
 import type { BoardKind, BoardLayout } from "./layout";
 
@@ -44,10 +45,11 @@ export interface ListArchived<D extends DraftTarget> {
 
 /**
  * レーンの中身（レーンに分けないときはボード全体）: グループの列（全プロジェクトのボードはプロジェクトのレーンの中）・分けない並び・
- * 状態の列（ボード）・状態のまとまり（リスト）。draftColumn はいちばん左の「下書き」の列に出す下書き（タスクなしの列の頭に入れるときは null）
+ * 状態の列（ボード）・状態のまとまり（リスト）。draftColumn はいちばん左の「下書き」の列に出す下書き（タスクなしの列の頭に入れるときは null）。
+ * newChat はグループの列で新しいチャットを始める所（newChatOf。グループは列ごとに足す。始められないレーンの中では null）
  */
 export type BoardPart<D extends DraftTarget> =
-  | { kind: "groups"; projectId: number; byState: boolean; ungroupedAt: number; columns: readonly GroupColumnModel<D>[] }
+  | { kind: "groups"; projectId: number; byState: boolean; ungroupedAt: number; newChat: NewChatPlace | null; columns: readonly GroupColumnModel<D>[] }
   | { kind: "flat"; drafts: readonly D[]; active: readonly Chat[]; archived: ArchivedItems<Chat> }
   | { kind: "columns"; draftColumn: readonly D[] | null; columns: readonly StateColumnModel<D>[] }
   | { kind: "list"; draftColumn: readonly D[] | null; columns: readonly StateColumnModel<D>[]; archived: ListArchived<D> };
@@ -132,11 +134,11 @@ export function buildBoardModel<D extends DraftTarget>(input: BoardModelInput<D>
     const lanes = input.buckets.map((lane) => ({
       bucket: lane,
       open: foldRule(lane.key, opensByDefault(lane)),
-      part: partOf(input, { chats: lane.chats, columns: lane.children ?? [], drafts: lane.drafts, archivedKey: `${lane.key}/archived`, projectId: all ? lane.projectId : input.projectId }),
+      part: partOf(input, { lane, chats: lane.chats, columns: lane.children ?? [], drafts: lane.drafts, archivedKey: `${lane.key}/archived`, projectId: all ? lane.projectId : input.projectId }),
     }));
     return { kind: "kanban", list, sections: all ? groupSections(lanes, input.projectGroups) : [{ head: null, lanes }], whole: null };
   }
-  const whole = partOf(input, { chats: input.buckets[0]?.chats ?? [], columns: input.buckets, drafts: input.drafts, archivedKey: layout.flat ? "flat/archived" : "archived", projectId: input.projectId });
+  const whole = partOf(input, { lane: null, chats: input.buckets[0]?.chats ?? [], columns: input.buckets, drafts: input.drafts, archivedKey: layout.flat ? "flat/archived" : "archived", projectId: input.projectId });
   return { kind: "kanban", list, sections: null, whole };
 }
 
@@ -157,13 +159,13 @@ function groupSections<D extends DraftTarget>(lanes: readonly LaneModel<D>[], gr
   return all.filter((s) => s.lanes.length > 0);
 }
 
-/** 1 つのまとまり（レーンの中か、レーンに分けない全体）の中身。columns は状態の列（レーンの中ならレーンの子） */
+/** 1 つのまとまり（レーンの中か、レーンに分けない全体（lane が null））の中身。columns は状態の列（レーンの中ならレーンの子） */
 function partOf<D extends DraftTarget>(
   input: BoardModelInput<D>,
-  at: { chats: readonly Chat[]; columns: readonly ChatBucket<D>[]; drafts: readonly D[]; archivedKey: string; projectId: number | undefined },
+  at: { lane: ChatBucket<D> | null; chats: readonly Chat[]; columns: readonly ChatBucket<D>[]; drafts: readonly D[]; archivedKey: string; projectId: number | undefined },
 ): BoardPart<D> | null {
   const { layout } = input;
-  if (layout.byGroup) return at.projectId === undefined ? null : groupsPart(input, at.projectId, at.chats, at.drafts);
+  if (layout.byGroup) return at.projectId === undefined ? null : groupsPart(input, at.projectId, at);
   // 状態で分けない: 下書き → チャット（並び順）を 1 つの並びに
   if (layout.flat) {
     const [active, archived] = splitArchived(at.chats);
@@ -187,16 +189,25 @@ function partOf<D extends DraftTarget>(
  * グループの列: そのプロジェクトのグループ（チャットのないものも）→ No Chat Group を、覚えた位置（覚えていなければ、ボードは先頭・リストはいちばん下）に並べる。
  * グループ×状態なら、中を状態でも分ける
  */
-function groupsPart<D extends DraftTarget>(input: BoardModelInput<D>, projectId: number, chats: readonly Chat[], drafts: readonly D[]): BoardPart<D> {
+function groupsPart<D extends DraftTarget>(input: BoardModelInput<D>, projectId: number, at: { lane: ChatBucket<D> | null; chats: readonly Chat[]; drafts: readonly D[] }): BoardPart<D> {
   const { byState, view } = input.layout;
-  const buckets = input.groupBuckets(chats, { by: byState ? ["group", "status"] : "group", project: projectId, drafts, keepEmpty: true });
+  const buckets = input.groupBuckets(at.chats, { by: byState ? ["group", "status"] : "group", project: projectId, drafts: at.drafts, keepEmpty: true });
   const ungroupedAt = ungroupedPosition(input.savedUngroupedAt(projectId), input.groupIds(projectId), view !== "board");
   const columns = orderGroupBuckets(buckets, ungroupedAt).map((bucket) => {
     const [active, archived] = splitArchived(bucket.chats);
     const parts = byState && bucket.children ? bucket.children.map((part) => ({ bucket: part, chats: splitArchived(part.chats)[0] })).filter((part) => part.chats.length > 0) : null;
     return { bucket, active, parts, archived: archivedRun(`${bucket.key}/archived`, archived) };
   });
-  return { kind: "groups", projectId, byState, ungroupedAt, columns };
+  return { kind: "groups", projectId, byState, ungroupedAt, newChat: newChatOf(at.lane, projectId), columns };
+}
+
+/**
+ * レーンの中のグループの列で新しいチャットを始める所: 作業場所のレーンはその作業場所（始められないレーンは、見出しの右クリックと同じく null）、
+ * タスクのレーンはそのタスクにつなぐ。ほか（分けない・プロジェクト・タスクなしのレーン）は、プロジェクトの本体
+ */
+function newChatOf(lane: ChatBucket<DraftTarget> | null, projectId: number): NewChatPlace | null {
+  if (lane?.kind === "worktree") return newChatPlaceOf(lane, projectId);
+  return lane?.task ? { projectId, task: { number: lane.task.number, name: lane.task.name } } : { projectId };
 }
 
 /** フィード: 返答のうち、絞り込んだチャットのものだけを返答の新しい順に（アーカイブ済みはいちばん下の閉じたまとまりへ。中も新しい順） */

@@ -14,7 +14,7 @@ const GROUP = makeGroup(3, { project_id: 1, name: "調べもの" });
 function groupBoard() {
   let board!: ReturnType<typeof useGroupBoard>;
   function Probe() {
-    board = useGroupBoard({ projectId: 1, groups: [GROUP], ungroupedAt: 0 });
+    board = useGroupBoard({ projectId: 1, groups: [GROUP], ungroupedAt: 0, newChat: { projectId: 1 } });
     return null;
   }
   renderToString(createElement(DropReceiverScope, { value: "board" }, createElement(Probe)));

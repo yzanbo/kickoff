@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { Children, createElement, isValidElement, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { createElement, type MouseEvent } from "react";
 import { renderToString } from "react-dom/server";
 import { test, vi } from "vitest";
 import { settle } from "@shared/foundation/testing/async";
 import { makeGroup } from "@shared/groups/testing";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
+import { elementsOf } from "@/foundation/ui/testing/elements";
 import { NewChatItem } from "@/features/chat/ui";
 import { useGroupActions } from "./useGroupActions";
 
@@ -22,11 +23,11 @@ function record(): string[] {
 }
 
 /** hook を 1 回描いて受ける。メニューは GROUP の見出しの右クリックで開いた形（描いている途中の state の変更なので、その場で描き直される） */
-function groupActions() {
+function groupActions(options?: Parameters<typeof useGroupActions>[0]) {
   let actions!: ReturnType<typeof useGroupActions>;
   const event = { clientX: 0, clientY: 0, preventDefault: () => {}, stopPropagation: () => {} } as MouseEvent;
   function Probe() {
-    actions = useGroupActions();
+    actions = useGroupActions(options);
     if (!actions.menu.menu) actions.menu.openFor(GROUP, event);
     return null;
   }
@@ -34,12 +35,8 @@ function groupActions() {
   return actions;
 }
 
-/** メニューの中の、type の部品 */
-const itemsOf = (node: ReactNode, type: unknown): ReactElement<Record<string, unknown>>[] =>
-  Children.toArray(node).flatMap((child) => {
-    if (!isValidElement<{ children?: ReactNode }>(child)) return [];
-    return child.type === type ? [child as ReactElement<Record<string, unknown>>] : itemsOf(child.props.children, type);
-  });
+/** メニューの「新しいチャット」が始める所 */
+const newChatPlaces = (options?: Parameters<typeof useGroupActions>[0]) => elementsOf(groupActions(options).menu.menu, NewChatItem).map((item) => item.props.place);
 
 test("useGroupActions: 名前の変更の失敗は、お知らせで知らせる", async () => {
   const sent = record();
@@ -52,8 +49,8 @@ test("useGroupActions: 名前の変更の失敗は、お知らせで知らせる
 
 test("useGroupActions: メニューの「グループを削除」は、確かめでやめたら消さず、失敗はお知らせで知らせる", async () => {
   const sent = record();
-  const [remove] = itemsOf(groupActions().menu.menu, MenuItem).filter((item) => item.props.danger);
-  const press = remove.props.onSelect as () => void;
+  const [remove] = elementsOf(groupActions().menu.menu, MenuItem).filter((item) => item.props.danger);
+  const press = remove.props.onSelect;
   const stopped = answerConfirm(null);
   press();
   await settle();
@@ -67,9 +64,12 @@ test("useGroupActions: メニューの「グループを削除」は、確かめ
 });
 
 test("useGroupActions: メニューの「新しいチャット」は、そのグループで始める（プロジェクトはグループのもの）", () => {
-  const items = itemsOf(groupActions().menu.menu, NewChatItem);
-  assert.deepEqual(
-    items.map((item) => item.props.place),
-    [{ projectId: 7, group: 3 }],
-  );
+  assert.deepEqual(newChatPlaces(), [{ projectId: 7, group: 3 }]);
+});
+
+test("useGroupActions: 始める所（ボードのレーンの作業場所・タスク）を渡せば、そのグループとその所で始める。null（始められない所）なら項目を出さない", () => {
+  assert.deepEqual(newChatPlaces({ newChat: { projectId: 7, worktree: "/wt/a" } }), [{ projectId: 7, worktree: "/wt/a", group: 3 }]);
+  const task = { number: 126, name: "一覧の直し" };
+  assert.deepEqual(newChatPlaces({ newChat: { projectId: 7, task } }), [{ projectId: 7, task, group: 3 }]);
+  assert.deepEqual(newChatPlaces({ newChat: null }), []);
 });
