@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
 import { CHAT_ONLY_INITIAL, type ChatOptions } from "@shared/settings/types";
-import { fallbackModel, fitChatOptions, initialChatOptions, nextChatOptions, sameChatOptions, syncedInitialOptions } from "./chatOptionsRules";
+import { fallbackModel, fitChatOptions, initialChatOptions, nextChatOptions, nextChatStart, sameChatOptions, syncedInitialOptions } from "./chatOptionsRules";
 
 const m = (value: string, label: string, more: Partial<ModelOption> = {}): ModelOption => ({ value, label, description: "", efforts: [], supports_auto_mode: true, supports_fast_mode: false, ...more });
 
@@ -26,6 +26,11 @@ test("initialChatOptions: 初めては既定が届く前に選んだモデルを
   assert.deepEqual(initialChatOptions(picked, defaults, alpha, { target: 2, provider: "claude" }), defaults);
   assert.deepEqual(initialChatOptions(picked, defaults, alpha, { target: 1, provider: "codex" }), { ...picked, model: "opus", effort: "high", auto_compact_tokens: 300_000 });
   assert.equal(initialChatOptions(picked, defaults, alpha, alpha), null);
+});
+
+test("nextChatStart: 同じ欄で続けて作る次のチャットは、ultracode と規模だけをオフに戻す", () => {
+  const picked: ChatOptions = { model: "opus", effort: "high", permission_mode: "acceptEdits", fast_mode: true, ultracode: true, workflow_size: "large", auto_compact_tokens: 300_000 };
+  assert.deepEqual(nextChatStart(picked), { ...picked, ultracode: false, workflow_size: null });
 });
 
 test("fitChatOptions: モデルが対応していない深さ・Auto mode・ファストモードを外し、合っていれば同じ物を返す。モデルが分からなければ外さない", () => {

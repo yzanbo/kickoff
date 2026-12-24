@@ -29,6 +29,9 @@ export function initialChatOptions(current: ChatOptions, defaults: ChatOptions, 
   return withDefaults(current, defaults, prev === null);
 }
 
+/** 新しいチャットを作ったあと、同じ欄で続けて作る次のチャットの選択: ultracode と規模は初め（オフ）に戻し、モデルなどは選んだまま残す */
+export const nextChatStart = (options: ChatOptions): ChatOptions => ({ ...options, ...CHAT_ONLY_INITIAL });
+
 /**
  * 一覧にないモデル（ほかの AI のモデル・その AI の既定 = null）を、その AI の既定のモデル（一覧の `is_default`。なければ null）に直す。
  * 一覧が届くまでと、一覧の外の名前も受け付ける AI（表の any_model）は直さない

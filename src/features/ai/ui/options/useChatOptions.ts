@@ -11,7 +11,7 @@ import { useProjects } from "@/features/projects/ui";
 import { NO_MODELS, useModelsState } from "@/features/ai/ui/stores/providers";
 import { useProjectAiDefaults } from "@/features/ai/ui/stores/projectAiDefaults";
 import { useAppSettings } from "@/foundation/ui/settings/appSettings";
-import { initialChatOptions, nextChatOptions, type DefaultedFor, type ReceivedChatOptions } from "./chatOptionsRules";
+import { initialChatOptions, nextChatOptions, nextChatStart, type DefaultedFor, type ReceivedChatOptions } from "./chatOptionsRules";
 import { modelPlaceKey, modelPlaceOf, type ModelPlace } from "./modelPlace";
 import { effectiveFastMode, fastSupportOf } from "@shared/ai/models";
 import { effectiveUltracode, ultracodeSupportOf } from "@shared/ai/ultracode";
@@ -128,6 +128,8 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
     setUltracode: (value: boolean) => setPicked((p) => ({ ...p, ultracode: value })),
     workflowSize,
     setWorkflowSize: (value: WorkflowSize | null) => setPicked((p) => ({ ...p, workflow_size: value })),
+    /** 新しいチャットを作ったあとも残る欄で、次のチャットの選択にする */
+    startNextChat: () => setPicked(nextChatStart),
     /** Claude Code の設定を聞く先（プロジェクトが決まっていなければ null） */
     modelPlace,
     /** 送る前のチャットの自動圧縮の上限を変える（既存のチャットはメーターがすぐ保存するので使わない） */

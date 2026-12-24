@@ -17,6 +17,7 @@ import { ChatProviderContext, useChatOptions, useFeatureBlock } from "@/features
 import { openCreatedChild, turnsApi } from "@/features/chat/ui";
 import type { SubagentsView } from "./subagentsContext";
 import { subagentsKeys } from "./keys";
+import { askInNewChild } from "./askInNewChild";
 
 type AskMode = "relay" | "child";
 
@@ -34,7 +35,7 @@ const ASK_MODE_HELP: Record<AskMode, string> = {
  * - メインエージェント経由で伝える: Kickoff から直接は送れないので、メインエージェントに  SendMessage でそのまま渡してもらう（メインエージェントが作業中なら止めずに伝え、
  *   作業中でなければすぐ送る。どちらも tell の API が決める）。送った文は、そのサブエージェントの流れに自分の発言として出る。
  *   終わったサブエージェントに伝えると、終わったところから再開する（案内に出す）。
- * - 子チャットで聞く: サブエージェントの会話の記録（コアが Claude Code の記録から読む）を添付にした子チャットを作って聞く（`turnsApi.askSubagentInChild`）。
+ * - 子チャットで聞く: サブエージェントの会話の記録（コアが Claude Code の記録から読む）を添付にした子チャットを作って聞く（askInNewChild）。
  *   メインエージェントにもサブエージェント本人にも伝わらず、メインエージェントが作業中でもすぐ送る。作った子チャットは設定の「子チャットを作ったとき」で開く。
  * 書きかけの文はサブエージェントごとに残す（storage.settings.tellDraft。送り先によらず共通）。Claude Code がサブエージェントの ID を知らせていなければどちらも送れないので、その旨を出す。
  * 入力欄はチャット欄と同じ形にそろえ、効くものだけを出す: 定型文の列・ほかのチャットの参照はどちらでも。伝えるときは、メインエージェントの作業中に いま / あとで
@@ -63,7 +64,7 @@ export function SubagentTellComposer({ entry, view, autoFocus, onSent }: { entry
     onSent?.();
   };
   const ask = async (text: string, attachments: Attachment[]) => {
-    const child = await turnsApi.askSubagentInChild(view.chatId, agentId, { text, attachments, options: options.options });
+    const child = await askInNewChild(view.chatId, agentId, { text, attachments }, options);
     onSent?.();
     openCreatedChild(child);
   };
