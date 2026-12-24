@@ -47,14 +47,22 @@ export interface WaitCandidate {
   block: string | null;
 }
 
-/** 候補（もう付いている相手は上に別に並べるので、ここには出さない）。探していなければ完了・取消は出さず、その数を返す */
-export function waitCandidatesOf(tasks: readonly TaskSummary[], waiter: number, opened: readonly TaskWait[], query: string): { shown: WaitCandidate[]; closedHidden: number } {
+/** 選んだ相手から、開いている間に消えたタスクを抜く（候補に出ないので、残すと外せないまま保存を断られ続ける） */
+export const withoutGone = (form: WaitsForm, tasks: readonly TaskSummary[]): WaitsForm => {
+  const picked = form.picked.filter((number) => tasks.some((t) => t.number === number));
+  return picked.length === form.picked.length ? form : { ...form, picked };
+};
+
+/**
+ * 候補（もう付いている相手は上に別に並べるので、ここには出さない）。探していなければ完了・取消は出さず、その数を返す。
+ * 選んだあとで完了・取消になった相手（picked）は、選びを外せるように先頭へ出す
+ */
+export function waitCandidatesOf(tasks: readonly TaskSummary[], waiter: number, opened: readonly TaskWait[], query: string, picked: readonly number[] = []): { shown: WaitCandidate[]; closedHidden: number } {
   const edges = waitEdgesOf(tasks);
-  const { shown, closedHidden } = tasksToPick(
-    tasks.filter((t) => !opened.some((w) => w.number === t.number)),
-    query,
-  );
-  return { shown: shown.map((task) => ({ task, block: waitPickBlock(waiter, task, edges) })), closedHidden };
+  const rest = tasks.filter((t) => !opened.some((w) => w.number === t.number));
+  const { shown, closedHidden } = tasksToPick(rest, query);
+  const ended = closedHidden > 0 ? rest.filter((t) => isClosedState(t.state) && picked.includes(t.number)) : [];
+  return { shown: [...ended, ...shown].map((task) => ({ task, block: waitPickBlock(waiter, task, edges) })), closedHidden: closedHidden - ended.length };
 }
 
 /** もう付いている相手を外したあと、選び直せない理由（完了・取消・見つからない相手は、いったん外したら付け直せない。選び直せれば null） */

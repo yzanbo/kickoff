@@ -60,7 +60,7 @@ export function ChatHeader({
   return (
     <ChatHeaderFrame
       named={title ? chat : null}
-      fitKey={`${CHAT_HEADER_ITEMS.filter(shows).join(",")}|${chat.group_id ?? ""}|${chat.branch ?? ""}|${chat.archived_at !== null}|${showing}`}
+      fitKey={`${CHAT_HEADER_ITEMS.filter(shows).join(",")}|${chat.group_id ?? ""}|${chat.branch ?? ""}|${chat.archived_at !== null}|${showing}|${turns}|${cost}|${chat.github_number ?? ""}`}
       onContextMenu={menu.onBlank}
       // どのプロジェクト・作業場所のチャットか（サイドバーと同じ色のバッジ。押すとそのプロジェクトのカンバン）と、結び付いた GitHub の issue・PR（押すと GitHub の画面でそれを開く）
       badges={

@@ -82,8 +82,22 @@ test("相手が作業に戻ると隠れ、完了に戻るとまた出る。隠�
   assert.deepEqual([await finish(2), await ended(1)], [[{ number: 1, name: "待つ側" }], true]);
 });
 
+test("完了した相手のレビューを始めて中断すると、知らせずに完了へ戻り、消していなかった「✓」がまた出る", async () => {
+  const t = await setupEnded("待つ側", "相手");
+  const { wait, patch, finish, ended, detail } = t;
+  await wait(1, 2);
+  await finish(2);
+  const tools = watchTools(t, t.mcpTools);
+  await sendAndWait(t, { projectId: t.project.id, text: "頼む" });
+  await tools.call("edit_task", { kind: "state", number: 2, state: "impl_reviewing" }, tools.lastTools());
+  assert.deepEqual([(await detail(2)).task.review_back_state, await ended(1)], ["done", false]);
+  await patch(2, { state: "done", via: "undo" });
+  assert.deepEqual([(await detail(2)).task.state, await ended(1)], ["done", true]);
+});
+
 test("消えるとき: 待ちを足した・外した・実装を新しく始めた・取消になった。理由だけ直した・実装の前の移しでは残る", async () => {
-  const { wait, save, move, finish, ended, detail } = await setupEnded("足す", "外す", "始める", "取消", "相手 A", "相手 B", "残り");
+  const t = await setupEnded("足す", "外す", "始める", "取消", "相手 A", "相手 B", "残り");
+  const { wait, save, move, finish, ended, detail } = t;
   for (const number of [1, 3, 4]) await wait(number, 5);
   await wait(2, 5, 6);
   await finish(6);
@@ -100,6 +114,11 @@ test("消えるとき: 待ちを足した・外した・実装を新しく始め
 
   await move(3, "impl_waiting");
   assert.equal(await ended(3), true);
+  // 青の状態へは、人は頼むボタンか AI で移す
+  const tools = watchTools(t, t.mcpTools);
+  await sendAndWait(t, { projectId: t.project.id, text: "頼む" });
+  await tools.call("edit_task", { kind: "state", number: 3, state: "impl_step_writing" }, tools.lastTools());
+  assert.equal(await ended(3), false);
 
   await move(4, "cancelled");
   await move(4, "spec_writing");

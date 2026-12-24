@@ -33,10 +33,10 @@ function WaitRow({ nav, task, wait }: { nav: TaskNav; task: TaskSummary; wait: T
         {wait.state !== null && <TaskStateBadge state={wait.state} />}
         {gone ? (
           <span className="task-next-wait-actions">
-            <button type="button" className="btn" data-size="sm" disabled={removing} onClick={remove}>
+            <button type="button" className="btn" data-size="sm" aria-label={`待つのをやめる（${number}）`} disabled={removing} onClick={remove}>
               待つのをやめる
             </button>
-            <button type="button" className="btn" data-size="sm" disabled={removing} onClick={() => openTaskWaits(nav.projectId, task, [wait.id])}>
+            <button type="button" className="btn" data-size="sm" aria-label={`相手を選び直す（${number}）`} disabled={removing} onClick={() => openTaskWaits(nav.projectId, task, [wait.id])}>
               相手を選び直す
             </button>
           </span>

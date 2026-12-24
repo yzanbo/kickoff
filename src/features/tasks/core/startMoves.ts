@@ -8,6 +8,7 @@ import { TASK_PROMPT_KIND_LABELS, type TaskPromptKind } from "@shared/tasks/prom
 import { isFixButton, startButtonOf } from "@shared/tasks/startButtons";
 import type { Actor } from "@shared/tasks/types";
 import type { TaskWorkplace, TaskWorkplaceKind } from "@shared/tasks/workplace";
+import { startsImpl } from "@shared/tasks/waits";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict } from "@/foundation/core/errors";
@@ -114,7 +115,8 @@ export function createStartMoves(
         if (t.state !== undo.to) return t;
         s.records.events.removeByIds(t.id, undo.eventIds);
         const { endedAt, ids } = undo.prevWaits;
-        const keepsWaits = endedAt !== null && t.waits_ended_at === null && waitIdsOf(t).join() === ids.join();
+        // 戻すのは、実装を始めて消えた分だけ（ほかの移しでは消さないので、空なら送っている間に人が開いて消したもの）
+        const keepsWaits = startsImpl(undo.from, undo.to, "start") && endedAt !== null && t.waits_ended_at === null && waitIdsOf(t).join() === ids.join();
         return s.tasks.update(t.id, {
           state: undo.from,
           state_changed_at: undo.prevChangedAt,

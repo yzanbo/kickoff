@@ -4,7 +4,7 @@
 
 ## 地図
 - `core/`: `routes.ts`・`children.ts`・`fork.ts`・`detach.ts`・`subagentChild.ts`・`handBack.ts`・`cards.ts`（SSE `child_card`）・`context.ts`・`aiCreateChat.ts`（AI の `create_chat`）。
-- `ui/`: `cards/`（`childCardHostsOf`・`@shared/childChats/cardModel`）・`ChildCallNotice`・`ChildCreatedNotice`・`HandBackButton`・`LineageRow`・`ChildActivityMark`・`detachChild.ts`。
+- `ui/`: `cards/`（`childCardHostsOf`・`@shared/childChats/cardModel`）・`ChildCallNotice`・`ChildCreatedNotice`・`HandBackButton`・`LineageRow`（完了待ちは `docs/task-waits.md`）・`ChildActivityMark`・`detachChild.ts`。
 
 ## 決まり
 - 子チャットは `parent_chat_id`・`parent_event_id` を持つふつうのチャット（親の作業中でも作成可。`create_chat` は作った一続きの作業 `creator_chain_*` も）。選択は会話を引き継いでも設定どおり（`resolveChatOptions`）、制限指定はローカル専用（`assertCreateRestrictions`）、引き継ぎ時の差分は `restrictions_changed` に残す。

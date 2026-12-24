@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskWait } from "@shared/tasks/waits";
-import { initialForm, isUnchanged, repickBlock, toggled, waitCandidatesOf, waitEdgesOf, waitsBodyOf, waitsMenuLabel } from "./waitsDialogModel";
+import { initialForm, isUnchanged, repickBlock, toggled, waitCandidatesOf, waitEdgesOf, waitsBodyOf, waitsMenuLabel, withoutGone } from "./waitsDialogModel";
 
 const wait = (id: number, number: number, patch: Partial<TaskWait> = {}): TaskWait => ({ id, number, name: `タスク${number}`, state: "implementing", reason: null, created_at: "2026-12-01T00:00:00Z", ...patch });
 
@@ -49,6 +49,15 @@ test("waitCandidatesOf: もう付いている相手は出さず、自分・完�
   assert.deepEqual(blocks(""), { closedHidden: 2, blocks: { 1: "自分自身は待てません", 3: "0003 が 0001 を待つ記録が残っています", 4: null } });
   assert.deepEqual(blocks("済んだ"), { closedHidden: 0, blocks: { 5: "もう完了しています" } });
   assert.deepEqual(blocks("0006"), { closedHidden: 0, blocks: { 6: "取消になっています" } });
+});
+
+test("選んだあとで変わった相手: 完了・取消になったら、探していなくても先頭に出して外せるようにする。消えたら選びから抜く", () => {
+  const tasks = [makeTaskSummary(1), makeTaskSummary(4), makeTaskSummary(5, { state: "done" }), makeTaskSummary(6, { state: "cancelled" })];
+  const { shown, closedHidden } = waitCandidatesOf(tasks, 1, [], "", [5]);
+  assert.deepEqual([shown[0]?.task.number, shown[0]?.block, shown.length, closedHidden], [5, "もう完了しています", 3, 1]);
+  const form = { ...initialForm([]), picked: [4, 9] };
+  assert.deepEqual(withoutGone(form, tasks).picked, [4]);
+  assert.equal(withoutGone({ ...form, picked: [4] }, tasks).picked.length, 1);
 });
 
 test("repickBlock: 外したあと選び直せないのは、完了・取消・見つからない相手", () => {

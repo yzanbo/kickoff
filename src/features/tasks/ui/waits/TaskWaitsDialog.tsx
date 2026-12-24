@@ -14,7 +14,7 @@ import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { TaskStateBadge } from "@/features/chat/ui";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
 import { saveTaskWaits } from "./waitActions";
-import { initialForm, isUnchanged, repickBlock, toggled, waitCandidatesOf, waitEdgesOf, waitsBodyOf, type WaitCandidate, type WaitsForm } from "./waitsDialogModel";
+import { initialForm, isUnchanged, repickBlock, toggled, waitCandidatesOf, waitEdgesOf, waitsBodyOf, withoutGone, type WaitCandidate, type WaitsForm } from "./waitsDialogModel";
 
 /** 完了待ちを付ける・直すダイアログを開く（removed = はじめから外しておく待ち。保存するまでは外れない） */
 export const openTaskWaits = (projectId: number, task: TaskSummary, removed: readonly number[] = []): void =>
@@ -71,7 +71,7 @@ function CandidateRow({ item, checked, onToggle }: { item: WaitCandidate; checke
 function CandidatePicker({ projectId, number, opened, form, onChange }: { projectId: number; number: number; opened: readonly TaskWait[]; form: WaitsForm; onChange: (form: WaitsForm) => void }) {
   const board = useTaskBoard(projectId);
   const [query, setQuery] = useState("");
-  const { shown, closedHidden } = waitCandidatesOf(board.data?.tasks ?? [], number, opened, query);
+  const { shown, closedHidden } = waitCandidatesOf(board.data?.tasks ?? [], number, opened, query, form.picked);
   const searching = query.trim() !== "";
   const toggle = (target: number) => onChange({ ...form, picked: toggled(form.picked, target) });
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -114,10 +114,11 @@ function CandidatePicker({ projectId, number, opened, form, onChange }: { projec
 function TaskWaitsDialog({ projectId, task, removed, onClose }: { projectId: number; task: TaskSummary; removed: readonly number[]; onClose: () => void }) {
   const board = useTaskBoard(projectId);
   const [opened] = useState(task.waits);
-  const [form, setForm] = useState(() => initialForm(removed));
+  const [written, setForm] = useState(() => initialForm(removed));
   const action = useAction<"save">();
   const ref = useRef<HTMLDialogElement>(null);
   const tasks = board.data?.tasks ?? [];
+  const form = board.data ? withoutGone(written, tasks) : written;
   const closed = isClosedState(tasks.find((t) => t.number === task.number)?.state ?? task.state);
   const edges = waitEdgesOf(tasks);
   const body = waitsBodyOf(opened, form, closed);

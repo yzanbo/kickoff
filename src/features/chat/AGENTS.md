@@ -17,7 +17,7 @@
 - 他プロジェクトを指せる AI ツールは共通チャットのみ（`tools/projectScope.ts`。`move_workplace` 先除く）。読むのは無承認、書く（`create_chat`・`update_chat`・`write_project_note`・`move_note`・自己移動）のは設定（`@shared/chat/aiWritePolicy`）で `aiWriteApproval.ts` が聞く。
 - 既読は最下部記録 ID を渡し（`button` なら付けない）新結果は残す。`setChatRead`（`readToggleOf`）は失敗も確認済みにし、まとめて既読（`planBulkSeen`）は残す。並びは変えない。
 - アーカイブ・削除は固定も外す（プロジェクト・ノートごとは残す）。`chatActions.ts` で確認（省けるのは固定なしだけ）。名前は `useChatRename`＋`ChatTitleInput`（上限 `CHAT_TITLE_MAX`）。
-- `task` は `provideTaskOf` が決め（失敗は `null`。見分けは `requireTaskOf`）、親・ノート変更時は子孫も再通知。作成時の `task_number` は `provideTaskLinker` が初回実行前につなぐ。表示だけ `ChatLabel`。
+- `task` は `provideTaskOf` が決め（失敗は `null`。見分けは `requireTaskOf`）、親・ノート変更時は子孫も再通知。作成時の `task_number` は `provideTaskLinker` が初回実行前につなぐ。表示だけ `ChatLabel`（完了待ちの印は `docs/task-waits.md`）。
 - ✕ は `closeChatWithChoice`、Esc・タブ閉じるは無確認。
 
 ## 落とし穴
@@ -25,4 +25,4 @@
 - 画面は末尾と索引を `mergeById` で重ねる。規則は `selectIndexIds` だけ（SQL にしない）。変更時は `chatIndex.test.ts`・`aiVisual.test.ts` を通す。
 - `visual` は `setParent`（索引破棄・`reduceChatDetail`・FTS5 更新）・二重索引抑制（`chatIndex`）・v20 検索/`mainTexts`/`visualReplies` で図の前の文と題名も扱う（`visuals/AGENTS.md`）。
 - `streamingEffectOf`・`queueStops.ts` はコア・画面・スマホ共通。書きかけは `chatDrafts` に登録（消えたら消す）。
-- テスト: `core/routes.*.test.ts`・`run/machine/*.test.ts`・`run/scenarios.runner.test.ts`・`@shared/chat/*.test.ts`。
+- テスト: `core/**/*.test.ts`・`@shared/chat/*.test.ts`。

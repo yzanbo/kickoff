@@ -6,6 +6,7 @@ import type { TaskState } from "@shared/chat/chatTask";
 import { WAITS_BEFORE_MERGE } from "@shared/tasks/promptRules";
 import { waitsMarkOf } from "@shared/tasks/tools";
 import type { TaskDetail } from "@shared/tasks/types";
+import type { TaskWaitsBody } from "@shared/tasks/waits";
 import { sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { setup, watchTools } from "@/app/core/testing/testServer";
@@ -68,7 +69,7 @@ test("1 つでもだめなら、どれも変えずに理由を返す（付ける
 });
 
 test("共通のチャットからほかのプロジェクトのタスクに付けるときは承認を聞く。付けられない相手は、聞く前に断る", async () => {
-  const { chatWithTools, waits, project, projectId, store, tools } = await setupWaitTools("待つ側", "相手");
+  const { chatWithTools, waits, project, projectId, store, tools, api, detail } = await setupWaitTools("待つ側", "相手");
   const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
   const { call } = await chatWithTools(common.id);
   const add = (number: number) => call("edit_task", { kind: "add_waits", project: project.name, number: 1, waits: [{ number }] });
@@ -81,6 +82,16 @@ test("共通のチャットからほかのプロジェクトのタスクに付�
   const added = await add(2);
   assert.match(added, new RegExp(`^タスク ${project.name} 0001「待つ側」に 0002 の完了待ちを付けました`));
   assert.equal(waitsMarkOf(added)?.projectId, projectId);
+
+  // 承認を待つ間に人が外して付け直した待ちは、別の待ちなので外れない。外したとは答えない
+  const save = (body: object) => api("POST /api/projects/:projectId/tasks/:number/waits", { params: { projectId, number: 1 }, body: { add: [], remove: [], reasons: [], ...body } as TaskWaitsBody });
+  tools.answer(async () => {
+    await save({ remove: [(await detail(1)).task.waits[0]!.id] });
+    await save({ add: [{ number: 2, reason: null }] });
+    return { action: "allow" };
+  });
+  assert.match(await call("edit_task", { kind: "remove_waits", project: project.name, number: 1, wait_numbers: [2] }), /0002 の完了待ちは、ほかで変えられたので外していません/);
+  assert.deepEqual(await waits(1), [[2, null]]);
 });
 
 test("見え方: 一覧の行と read_task は相手の状態まで出す。文脈は「まだ・完了・取消」と理由だけなので、相手の状態が動くだけでは添え直さない", async () => {

@@ -37,8 +37,13 @@ export async function runWaitTool(
   d.edits.waits.prepare(project, row.number, body);
   const asked = numbersOf(input.kind === "add_waits" ? body.add : (input.wait_numbers ?? []).map((number) => ({ number })));
   await approve(input.kind === "add_waits" ? `完了待ちに ${asked} を足す` : `完了待ちから ${asked} を外す`);
-  const { added, reasons } = await d.edits.waits.apply(project, row.number, body, "ai");
-  if (input.kind === "remove_waits") return `${label}から ${asked} の完了待ちを外しました。`;
+  const { added, removed, reasons } = await d.edits.waits.apply(project, row.number, body, "ai");
+  if (input.kind === "remove_waits") {
+    // 承認を聞いている間に、人が外して付け直した待ちは残る（別の待ちなので外さない）。外したと伝えないよう、実際に外れた分だけを書く
+    if (removed.length === 0) return `${label}の ${asked} の完了待ちは、ほかで変えられたので外していません。read_task で確かめてください。`;
+    const left = body.remove.length > removed.length ? "ほかの分は、ほかで変えられたので外していません。read_task で確かめてください。" : "";
+    return `${label}から ${numbersOf(removed)} の完了待ちを外しました。${left}`;
+  }
   // 前から付いていた相手は、チャットの［外す］で外れないよう、新しく付いた相手と分けて伝え、印にも入れない
   const parts = [
     added.length > 0 ? `${label}に ${numbersOf(added)} の完了待ちを付けました${waitsMark({ projectId: project.id, number: row.number, waits: added.map((w) => ({ id: w.id, number: w.number })) })}。` : "",
