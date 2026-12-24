@@ -10,7 +10,7 @@ import { noteLinkTarget } from "./noteLinkTarget";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import type { NoteArea } from "@shared/notes/areas";
 import type { NoteEntry } from "@shared/notes/types";
-import { useNoteTasks } from "@/features/notes/ui/noteTasks";
+import { useNoteRelocate } from "@/features/notes/ui/noteRelocators";
 import { existingCandidate } from "@/features/notes/ui/noteRelocateModel";
 import { audioMomentOf, type AudioMoment } from "./noteAudioModel";
 
@@ -35,12 +35,12 @@ export function useNoteLinkOpener({
   // リンク先は同じ置き場の中（AI に見せないノートのリンクは AI に見せないノートのフォルダの中）
   const list = useNoteList(projectId, true, area);
   const entries = list.data?.entries;
-  // 見つからないリンク先は、番号付きのフォルダを同じ番号のタスクのいまのフォルダで探し直す（AI に見せないノートでは探さない）
-  const tasks = useNoteTasks(projectId, area, entries);
+  // 見つからないリンク先は、いまの名前と場所で探し直す
+  const relocate = useNoteRelocate(projectId, area, entries);
   const link = useLinkOpener();
   /** リンク先の一覧の行（なければ探し直した行。to は開く場所） */
   const resolve = (to: string): { to: string; entry: NoteEntry } | null => {
-    const entry = entries?.find((e) => e.path === to) ?? existingCandidate(tasks.relocate(to), entries, false);
+    const entry = entries?.find((e) => e.path === to) ?? existingCandidate(relocate(to), entries, false);
     return entry ? { to: entry.path, entry } : null;
   };
   /** ノートのフォルダの中を開く（ノートはそのノート・フォルダとノートでないファイルは Finder で表示） */

@@ -7,7 +7,7 @@
 import { CHILD_CHAT_LINK_NOTE, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { taskNameOf } from "@shared/tasks/names";
+import { specFilePath, taskNameOf } from "@shared/tasks/names";
 import { TASK_TOOLS, type TaskEditKind } from "@shared/tasks/tools";
 import type { TaskRefKind } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -90,7 +90,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       if (from !== null && (await d.service.candidateItem(project, from)).state !== "open") throw new Error(`タスク候補「${from}」は完了・取消なので、タスク化できません（戻すのは利用者）`);
       await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `タスク候補「${from}」をタスク化する` : `タスク「${name}」を作る`);
       const row = await d.structure.create(project, from !== null ? { from_candidate: from } : { name: name! }, "ai");
-      const made = `${taskRef(row, otherProjectName(self, project))}を作りました（仕様作成。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。`;
+      const made = `${taskRef(row, otherProjectName(self, project))}を作りました（仕様作成。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`。仕様書は中の「${specFilePath(taskNameOf(row.folder))}」）。番号と名前を利用者に伝えてください。`;
       return made + (await linkCreated(self, project, row));
     },
 

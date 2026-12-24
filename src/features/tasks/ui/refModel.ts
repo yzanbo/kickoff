@@ -96,7 +96,7 @@ export function refLabelOf(ref: Pick<TaskRef, "kind" | "target">, named: string 
 
 /** 足す欄の「先」の書き方の例（種類ごと） */
 export const REF_TARGET_HINTS: Record<TaskRefKind, string> = {
-  note: "ノートのフォルダからのパス（例: 設計/画面.md）",
+  note: "ノートのフォルダからのパス（例: 資料/画面.md）",
   task: "タスクの番号（例: 12）",
   file: "プロジェクトのフォルダからのパス（例: src/index.ts）",
   url: "https:// で始まる URL",

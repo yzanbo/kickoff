@@ -79,7 +79,7 @@ test("ノート: 共通のチャットはアーカイブしていない利用者
   const projects = [common, makeProject(2), makeProject(3, { archived_at: "2026-01-01T00:00:00.000Z" }), makeProject(4)];
   const dirOf = (p: { id: number }) => path.join(root, p.id === 1 ? "_common" : `n${p.id}`);
   for (const id of [2, 3]) fs.mkdirSync(dirOf({ id }), { recursive: true });
-  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [], fixedPathsIn: (dir) => [path.join(dir, "_箱")], publish: () => {} });
+  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [], fixedPathsIn: (dir) => [path.join(dir, "_箱")], names: () => ({ fixed: [], others: [] }), publish: () => {} });
   const contextOf = (project: (typeof projects)[number]) => ({ chat: { note_path: null, project_id: project.id }, project, perTurn: <T,>(_key: string, init: () => T) => init() }) as unknown as Parameters<TurnContributor["contribute"]>[0];
   const inCommon = (await parts.contribute(contextOf(common)))!;
   assert.deepEqual(inCommon.writableDirs, [dirOf(common)]);
@@ -103,7 +103,7 @@ test("ノート: AI に見せないノートの場所は、プロジェクトの
   // 共通のノートのフォルダが _ai-hidden を中に持つ（重なって使えない）ときも、読ませない場所は出す
   const dirOf = (p: { id: number }) => (p.id === 1 ? root : path.join(root, `n${p.id}`));
   fs.mkdirSync(dirOf({ id: 2 }), { recursive: true });
-  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [hidden], fixedPathsIn: () => [], publish: () => {} });
+  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [hidden], fixedPathsIn: () => [], names: () => ({ fixed: [], others: [] }), publish: () => {} });
   const contextOf = (project: (typeof projects)[number], notePath: string | null) =>
     ({ chat: { note_path: notePath, project_id: project.id }, project, perTurn: <T,>(_key: string, init: () => T) => init() }) as unknown as Parameters<TurnContributor["contribute"]>[0];
   for (const [project, notePath] of [[projects[1], null], [common, null], [projects[1], "a.md"]] as const) {
@@ -115,4 +115,19 @@ test("ノート: AI に見せないノートの場所は、プロジェクトの
   }
   // フォルダを作らない
   assert.equal(fs.existsSync(hidden), false);
+});
+
+test("ノート: 画面で読み替えて見せる名前は、どのチャットにも本当の名前との対応を伝える（動かせないものはそう書く）。読み替える名前がなければ何も足さない", () => {
+  const names = { fixed: [{ label: "_箱", path: "_box" }], others: [{ label: "_中", path: "_box/番号/_inner" }] };
+  const sections = [
+    { dir: "/tmp/notes/a", file: null, commonDir: null },
+    { dir: "/tmp/notes/a", file: "/tmp/notes/a/x.md", commonDir: null },
+    { dir: "/tmp/notes/_common", file: null, commonDir: null, inCommon: true },
+  ];
+  for (const note of sections) {
+    const lines = noteSection({ ...note, names }).lines;
+    const line = lines.find((l) => l.includes("本当の名前"));
+    assert.match(line ?? "", /「_箱」= `_box`（この 1 つのフォルダそのものは、名前の変更・移動・削除ができません.*）・「_中」= `_box\/番号\/_inner`$/);
+    assert.equal(noteSection(note).lines.length, lines.length - 1);
+  }
 });

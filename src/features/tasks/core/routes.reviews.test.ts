@@ -163,7 +163,7 @@ test("修正中の未対応戻し・取消でも ☑ を保ち、new-chat で始
   const t = setup({ features: ["tasks", "worktrees"] });
   gitRepo({ dir: t.project.repo_path, files: { "a.txt": "a\n" } });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
   const patch = (number: number, body: Parameters<typeof t.api<"PATCH /api/projects/:projectId/tasks/:number">>[1]["body"]) =>
     t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body });

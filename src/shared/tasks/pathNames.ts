@@ -3,20 +3,32 @@
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { PathNaming } from "@shared/foundation/pathNames";
 import { baseName } from "@shared/foundation/path";
-import { CANDIDATE_FOLDER, DESIGN_DIR, DESIGN_FILE, parseTaskFolder, REVIEW_DIRS, reviewRoundOf, SPEC_DIR, TASK_ROOT } from "./names";
-import { REVIEW_SIDE_LABELS, REVIEW_SIDES, type ReviewSide } from "./reviews";
+import { CANDIDATE_FOLDER, DESIGN_DIR, DESIGN_FILE, parseTaskFolder, REVIEW_DIRS, reviewFilePath, reviewRoundOf, SPEC_DIR, TASK_ROOT } from "./names";
+import { REVIEW_SIDE_LABELS, REVIEW_SIDES, reviewTitle, type ReviewSide } from "./reviews";
 
 /** タスクの置き場そのものの画面の名前 */
 export const TASK_ROOT_LABEL = "_タスク";
 /** タスク候補のフォルダの画面の名前 */
 export const CANDIDATE_FOLDER_LABEL = "_タスク候補";
 
-/** タスクのフォルダのすぐ下の決まったフォルダと、画面の名前（AI に伝える対応の表にも使う） */
-export const TASK_DIR_LABELS: readonly { dir: string; label: string }[] = [
-  { dir: SPEC_DIR, label: "_仕様書" },
-  { dir: DESIGN_DIR, label: "_設計" },
-  { dir: REVIEW_DIRS.spec, label: `_${REVIEW_SIDE_LABELS.spec}` },
-  { dir: REVIEW_DIRS.impl, label: `_${REVIEW_SIDE_LABELS.impl}` },
+/** 仕様書のフォルダの画面の名前 */
+export const SPEC_DIR_LABEL = "_仕様書";
+/** 設計のフォルダの画面の名前 */
+export const DESIGN_DIR_LABEL = "_設計";
+/** レビューのフォルダの画面の名前（側の呼び名と同じ言葉） */
+export const reviewDirLabel = (side: ReviewSide): string => `_${REVIEW_SIDE_LABELS[side]}`;
+
+/** タスクのフォルダのすぐ下の決まったフォルダの、本当の名前と画面の名前 */
+const TASK_DIR_NAMES: readonly { dir: string; label: string }[] = [
+  { dir: SPEC_DIR, label: SPEC_DIR_LABEL },
+  { dir: DESIGN_DIR, label: DESIGN_DIR_LABEL },
+  ...REVIEW_SIDES.map((side) => ({ dir: REVIEW_DIRS[side], label: reviewDirLabel(side) })),
+];
+
+/** タスクのフォルダの中の、画面の名前と本当の名前の組（AI に伝える。path はノートのフォルダからの相対） */
+export const TASK_NAME_NOTES: readonly { label: string; path: string }[] = [
+  ...TASK_DIR_NAMES.map(({ dir, label }) => ({ label, path: `${TASK_ROOT}/番号_名前/${dir}` })),
+  ...REVIEW_SIDES.map((side) => ({ label: reviewTitle(side, 2), path: `${TASK_ROOT}/番号_名前/${reviewFilePath(side, 2)}` })),
 ];
 
 /** 番号付きのタスクのフォルダの中のもの（dir はすぐ下の名前、rest はその中の相対。dir そのものなら rest は ""。タスクのフォルダの外なら null） */
@@ -41,7 +53,7 @@ export const taskPathNaming: PathNaming = {
     if (path === `${TASK_ROOT}/${CANDIDATE_FOLDER}`) return CANDIDATE_FOLDER_LABEL;
     const at = inTask(path);
     if (at === null) return null;
-    if (at.rest === "") return TASK_DIR_LABELS.find(({ dir }) => dir === at.dir)?.label ?? null;
+    if (at.rest === "") return TASK_DIR_NAMES.find(({ dir }) => dir === at.dir)?.label ?? null;
     const side = sideOfDir(at.dir);
     return side === null ? null : roundLabelOf(at.rest, side);
   },

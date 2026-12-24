@@ -140,9 +140,9 @@ test("外す: 直につないだ行を消して記録に残り、子孫も外れ
 test("タスクのフォルダの中のノートのチャットはファイルのチャット（外せない）。名前・状態を変えると、タスクのチャットに添えるタスクも知らせ直す", async () => {
   const { api, projectId, events, create, chat, unlink, taskOf, published, chatsOf } = setupLinks();
   const n = await create("仕様");
-  const file = chat({ title: "仕様のチャット", note_path: "タスク/0001_仕様/仕様.md" });
+  const file = chat({ title: "仕様のチャット", note_path: "_tasks/0001_仕様/仕様.md" });
   const child = chat({ title: "子", parent_chat_id: file.id });
-  chat({ title: "タスク候補", note_path: "タスク/タスク候補/案.md" });
+  chat({ title: "タスク候補", note_path: "_tasks/_candidates/案.md" });
   assert.equal(await taskOf(file.id), `${n}:file`);
   assert.deepEqual(await chatsOf(n), [`${file.id}:file`, `${child.id}:inherited`]);
   const refused = await unlink(n, file.id);
@@ -195,13 +195,13 @@ test("タスクを消すと、つないだチャットは残りつながりだ�
   const { api, k, projectId, create, chat, link, taskOf, published, noteFake, project } = setupLinks();
   const n = await create("消す");
   const linked = chat({ title: "つないだ" });
-  const file = chat({ title: "ファイル", note_path: "タスク/0001_消す/消す.md" });
+  const file = chat({ title: "ファイル", note_path: "_tasks/0001_消す/消す.md" });
   await link(n, linked.id);
   assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number", { params: { projectId, number: n } })).status, 204);
   assert.equal(await taskOf(linked.id), null);
   assert.equal(published(linked.id).at(-1), null);
   assert.equal((await api("GET /api/chats/:chatId", { params: { chatId: file.id } })).status, 404);
-  assert.equal(fs.existsSync(path.join(noteFake.defaultDir, project.name, "タスク", "0001_消す")), false);
+  assert.equal(fs.existsSync(path.join(noteFake.defaultDir, project.name, "_tasks", "0001_消す")), false);
   assert.equal((k.db.prepare("SELECT COUNT(*) AS n FROM task_chats").get() as { n: number }).n, 0);
 });
 

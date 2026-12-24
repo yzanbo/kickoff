@@ -15,7 +15,7 @@ import { setup, watchTools } from "@/app/core/testing/testServer";
 function setupTools() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const tools = watchTools(t, t.mcpTools);
   const create = async (name: string) => (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } })).body.task.number as number;
   const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
@@ -115,7 +115,7 @@ test("edit_candidate・create_task: タスク候補に足す・動かす・ゴ�
   const { root, board, detail, chatWithTools } = setupTools();
   const { call } = await chatWithTools();
   assert.match(await call("edit_candidate", { kind: "add", title: "思いつき", heading: "アイデア", content: "本文" }), /タスク候補「アイデア\/思いつき\.md」を足しました/);
-  assert.equal(fs.readFileSync(path.join(root, "タスク候補", "アイデア", "思いつき.md"), "utf8"), "本文");
+  assert.equal(fs.readFileSync(path.join(root, "_candidates", "アイデア", "思いつき.md"), "utf8"), "本文");
   await assert.rejects(call("edit_candidate", { kind: "move", path: "アイデア/思いつき.md" }), /title か heading が要ります/);
   assert.match(await call("edit_candidate", { kind: "move", path: "アイデア/思いつき.md", title: "案", heading: null }), /「アイデア\/思いつき\.md」を「案\.md」に動かしました/);
   await assert.rejects(call("edit_candidate", { kind: "move", path: "ない.md", title: "x" }), /タスク候補が見つかりません/);
@@ -140,7 +140,7 @@ test("edit_candidate・create_task: タスク候補に足す・動かす・ゴ�
   assert.match(await call("edit_candidate", { kind: "trash", path: "案.md" }), /Kickoff のゴミ箱へ入れました/);
   assert.deepEqual((await board()).candidates, []);
 
-  assert.match(await call("create_task", { name: "新しい" }), /^タスク 0001「新しい」を作りました（仕様作成。フォルダ: `.*0001_新しい`）。番号と名前を利用者に伝えてください/);
+  assert.match(await call("create_task", { name: "新しい" }), /^タスク 0001「新しい」を作りました（仕様作成。フォルダ: `.*0001_新しい`。仕様書は中の「_spec\/新しい\.md」）。番号と名前を利用者に伝えてください/);
   assert.deepEqual(
     (await detail(1)).events.map((e) => [e.actor, e.detail.kind]),
     [
@@ -152,7 +152,7 @@ test("edit_candidate・create_task: タスク候補に足す・動かす・ゴ�
   await call("edit_candidate", { kind: "add", title: "候補" });
   await call("edit_candidate", { kind: "move", path: "候補.md", heading: "整理" });
   assert.match(await call("create_task", { from_candidate: "整理/候補.md" }), /タスク 0002「候補」を作りました/);
-  assert.equal(fs.existsSync(path.join(root, "0002_候補", "候補.md")), true);
+  assert.equal(fs.existsSync(path.join(root, "0002_候補", "_spec", "候補.md")), true);
   // タスク候補の記録を AI のまま写し、そのあとに作ったことが続く
   assert.deepEqual(
     (await detail(2)).events.map((e) => [e.actor, e.detail.kind]),
@@ -195,8 +195,8 @@ test("move_note・write_project_note: AI がノートの道でタスク候補へ
   const { api, projectId, store, board, chatWithTools } = setupTools();
   await api("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path: "メモ/思いつき.md" } });
   const { call } = await chatWithTools();
-  assert.match(await call("move_note", { from: "メモ/思いつき.md", to: "タスク/タスク候補/思いつき.md" }), /動かしました/);
-  assert.match(await call("move_note", { from: "タスク/タスク候補/思いつき.md", to: "タスク/タスク候補/アイデア/思いつき.md" }), /動かしました/);
+  assert.match(await call("move_note", { from: "メモ/思いつき.md", to: "_tasks/_candidates/思いつき.md" }), /動かしました/);
+  assert.match(await call("move_note", { from: "_tasks/_candidates/思いつき.md", to: "_tasks/_candidates/アイデア/思いつき.md" }), /動かしました/);
   const moved = (await board()).candidates.find((i) => i.path === "アイデア/思いつき.md");
   assert.equal(moved?.added_by, "ai");
   assert.deepEqual(
@@ -209,7 +209,7 @@ test("move_note・write_project_note: AI がノートの道でタスク候補へ
   // 共通のチャットが利用者のプロジェクトのタスク候補に作ったノートも、AI が入れた候補
   const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
   const fromCommon = await chatWithTools(common.id);
-  assert.match(await fromCommon.call("write_project_note", { project: "p", path: "タスク/タスク候補/共通から.md", content: "本文" }), /作りました/);
+  assert.match(await fromCommon.call("write_project_note", { project: "p", path: "_tasks/_candidates/共通から.md", content: "本文" }), /作りました/);
   assert.equal((await board()).candidates.find((i) => i.path === "共通から.md")?.added_by, "ai");
 });
 

@@ -121,7 +121,7 @@ test("タスク候補の確かめ: 押すと完了・取消になる（取消は
   // 外で消えた候補の確かめは押せない（「済んでいます」）
   await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "消える" } });
   const vanishing = propose({ candidate: "消える.md" }, { kind: "candidate_done" });
-  fs.rmSync(path.join(noteFake.defaultDir, project.name, "タスク", "タスク候補", "消える.md"));
+  fs.rmSync(path.join(noteFake.defaultDir, project.name, "_tasks", "_candidates", "消える.md"));
   assert.equal((await accept(vanishing)).status, 409);
 });
 

@@ -1,19 +1,16 @@
-// 開いたノートが一覧にない（Finder・AI のシェルで、タスクのフォルダの名前を変えた・「タスク/」へ移した）とき、番号付きのフォルダを
-// 同じ番号のタスクのいまのフォルダで探し直し、見つかればそのノートに付け替える（タブ・右の欄・別ウィンドウは onRenamed で開き直す）。
+// 開いたノートが一覧にない（Finder・AI のシェルで、タスクのフォルダの名前を変えた・動かした。過去のチャットの古いリンクから開いた）とき、
+// いまの名前と場所で探し直し、見つかればそのノートに付け替える（タブ・右の欄・別ウィンドウは onRenamed で開き直す）。
 // Kickoff の中で動かしたものは followMovedNote が先に付け替える（書きかけも一緒に）ので、動かしている途中は探さない
 import { useEffect, useEffectEvent } from "react";
 import type { NoteArea } from "@shared/notes/areas";
 import { useNoteList } from "@/features/notes/ui/store";
 import { isNoteMoving } from "@/features/notes/ui/noteMoving";
-import { useNoteTasks } from "@/features/notes/ui/noteTasks";
+import { useNoteRelocate } from "@/features/notes/ui/noteRelocators";
 import { relocatedNotePath } from "@/features/notes/ui/noteRelocateModel";
 
 export function useRelocatedNote(projectId: number, area: NoteArea, path: string, onRenamed: (path: string) => void): void {
-  // AI に見せないノートにはタスクの置き場がない
-  const notes = area === "notes";
-  const entries = useNoteList(projectId, notes, area).data?.entries;
-  const tasks = useNoteTasks(projectId, area, entries);
-  const target = notes ? relocatedNotePath(path, entries, tasks.relocate) : null;
+  const entries = useNoteList(projectId, true, area).data?.entries;
+  const target = relocatedNotePath(path, entries, useNoteRelocate(projectId, area, entries));
   const follow = useEffectEvent((to: string) => {
     if (!isNoteMoving(projectId, area, path)) onRenamed(to);
   });

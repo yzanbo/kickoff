@@ -16,7 +16,7 @@ function setupCandidate() {
   const clock = manualClock();
   const t = setup({ features: ["tasks"], clock });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const add = async (title: string, heading?: string) => (await t.api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title, heading } })).body as CandidateItem;
   const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body as TaskBoard;
   const itemOf = async (rel: string) => (await board()).candidates.find((i) => i.path === rel);
@@ -25,7 +25,7 @@ function setupCandidate() {
   const trashNote = (file: string) => t.api("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path: file } });
   /** 記録の [人か AI か, 種類と中身] */
   const eventsOf = (item: CandidateItem | undefined) => item?.events.map((e) => [e.actor, e.detail]);
-  const readBackup = () => JSON.parse(fs.readFileSync(path.join(root, "タスク候補", ".kickoff-candidate.json"), "utf8"));
+  const readBackup = () => JSON.parse(fs.readFileSync(path.join(root, "_candidates", ".kickoff-candidate.json"), "utf8"));
   return { ...t, clock, projectId, root, add, board, itemOf, moveNote, createNote, trashNote, eventsOf, readBackup };
 }
 
@@ -36,10 +36,10 @@ test("「＋」で入れた候補は人が入れたと残り、控えにも書�
   assert.deepEqual(eventsOf(added), [["user", { kind: "added", path: "アイデア/思いつき.md" }]]);
   assert.equal(added.events[0].created_at, "2026-01-01T00:00:00.000Z");
   assert.deepEqual(eventsOf(await itemOf("アイデア/思いつき.md")), eventsOf(added));
-  await until(() => fs.existsSync(path.join(root, "タスク候補", ".kickoff-candidate.json")) && readBackup().events.length === 1);
+  await until(() => fs.existsSync(path.join(root, "_candidates", ".kickoff-candidate.json")) && readBackup().events.length === 1);
   assert.deepEqual(readBackup().events, [{ path: "アイデア/思いつき.md", actor: "user", at: "2026-01-01T00:00:00.000Z", detail: { kind: "added", path: "アイデア/思いつき.md" } }]);
 
-  fs.writeFileSync(path.join(root, "タスク候補", "外で置いた.md"), "");
+  fs.writeFileSync(path.join(root, "_candidates", "外で置いた.md"), "");
   const outside = await itemOf("外で置いた.md");
   assert.equal(outside?.added_by, null);
   assert.deepEqual(outside?.events, []);
@@ -48,7 +48,7 @@ test("「＋」で入れた候補は人が入れたと残り、控えにも書�
 test("ノートの一覧で名前・見出しを変えると、記録は付いていき、人が変えた記録が足される（見出しのフォルダごとなら中の候補ごと）。ゴミ箱へ入れると記録も消える", async () => {
   const { add, itemOf, moveNote, trashNote, eventsOf } = setupCandidate();
   await add("案");
-  assert.equal((await moveNote("タスク/タスク候補/案.md", "タスク/タスク候補/見出し/別の名前.md")).status, 200);
+  assert.equal((await moveNote("_tasks/_candidates/案.md", "_tasks/_candidates/見出し/別の名前.md")).status, 200);
   const moved = await itemOf("見出し/別の名前.md");
   assert.equal(moved?.added_by, "user");
   assert.deepEqual(eventsOf(moved), [
@@ -57,7 +57,7 @@ test("ノートの一覧で名前・見出しを変えると、記録は付い�
   ]);
   // 見出しのフォルダごと動かすと、中の候補ごとに付いていき、見出しを変えた記録が足される
   await add("二つ目", "見出し");
-  assert.equal((await moveNote("タスク/タスク候補/見出し", "タスク/タスク候補/改めた見出し")).status, 200);
+  assert.equal((await moveNote("_tasks/_candidates/見出し", "_tasks/_candidates/改めた見出し")).status, 200);
   assert.deepEqual(eventsOf(await itemOf("改めた見出し/別の名前.md")), [
     ["user", { kind: "added", path: "案.md" }],
     ["user", { kind: "moved", from: "案.md", to: "見出し/別の名前.md" }],
@@ -67,7 +67,7 @@ test("ノートの一覧で名前・見出しを変えると、記録は付い�
     ["user", { kind: "added", path: "見出し/二つ目.md" }],
     ["user", { kind: "moved", from: "見出し/二つ目.md", to: "改めた見出し/二つ目.md" }],
   ]);
-  assert.equal((await trashNote("タスク/タスク候補/改めた見出し/別の名前.md")).status, 200);
+  assert.equal((await trashNote("_tasks/_candidates/改めた見出し/別の名前.md")).status, 200);
   assert.equal(await itemOf("改めた見出し/別の名前.md"), undefined);
   // 同じ名前で入れ直しても、ゴミ箱へ入れた候補の記録は出ない
   const again = await add("別の名前", "改めた見出し");
@@ -77,7 +77,7 @@ test("ノートの一覧で名前・見出しを変えると、記録は付い�
 test("外で消した候補と同じ名前で入れ直すと、前の候補の記録は引き継がない。動かした先にあった古い記録も付けない", async () => {
   const { add, root, itemOf, moveNote, eventsOf, clock } = setupCandidate();
   const first = await add("候補");
-  fs.rmSync(path.join(root, "タスク候補", "候補.md"));
+  fs.rmSync(path.join(root, "_candidates", "候補.md"));
   await clock.advance(1000);
   const again = await add("候補");
   assert.deepEqual(eventsOf(again), [["user", { kind: "added", path: "候補.md" }]]);
@@ -86,9 +86,9 @@ test("外で消した候補と同じ名前で入れ直すと、前の候補の�
 
   // 外で消した「残り.md」の記録は、あとから同じ名前へ動かしてきた候補に付けない
   await add("残り");
-  fs.rmSync(path.join(root, "タスク候補", "残り.md"));
+  fs.rmSync(path.join(root, "_candidates", "残り.md"));
   await add("動かす");
-  assert.equal((await moveNote("タスク/タスク候補/動かす.md", "タスク/タスク候補/残り.md")).status, 200);
+  assert.equal((await moveNote("_tasks/_candidates/動かす.md", "_tasks/_candidates/残り.md")).status, 200);
   assert.deepEqual(eventsOf(await itemOf("残り.md")), [
     ["user", { kind: "added", path: "動かす.md" }],
     ["user", { kind: "moved", from: "動かす.md", to: "残り.md" }],
@@ -99,7 +99,7 @@ test("候補をタスク化すると、記録が元の人と時刻のまま 1 �
   const { api, projectId, add, board, moveNote, clock, eventsOf } = setupCandidate();
   await add("通知の音を選べる", "設定");
   await clock.advance(60_000);
-  await moveNote("タスク/タスク候補/設定/通知の音を選べる.md", "タスク/タスク候補/設定/通知の音.md");
+  await moveNote("_tasks/_candidates/設定/通知の音を選べる.md", "_tasks/_candidates/設定/通知の音.md");
   await clock.advance(60_000);
   const made = await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { from_candidate: "設定/通知の音.md" } });
   assert.equal(made.status, 201);
@@ -119,16 +119,16 @@ test("候補をタスク化すると、記録が元の人と時刻のまま 1 �
 
 test("ノートの一覧で作る・タスク候補のフォルダの外から動かし入れる・Finder から入れる・チャットの文から作ると、人が入れたと残る（フォルダごとなら中の候補ごと）", async () => {
   const { api, projectId, store, createNote, moveNote, itemOf, eventsOf } = setupCandidate();
-  assert.equal((await createNote("タスク/タスク候補/作った.md")).status, 201);
+  assert.equal((await createNote("_tasks/_candidates/作った.md")).status, 201);
   assert.equal((await itemOf("作った.md"))?.added_by, "user");
   assert.deepEqual(eventsOf(await itemOf("作った.md")), [["user", { kind: "added", path: "作った.md" }]]);
 
   await createNote("メモ/外の案.md");
   await createNote("メモ/束/一つ目.md");
   await createNote("メモ/束/中/二つ目.md");
-  assert.equal((await moveNote("メモ/外の案.md", "タスク/タスク候補/外の案.md")).status, 200);
+  assert.equal((await moveNote("メモ/外の案.md", "_tasks/_candidates/外の案.md")).status, 200);
   assert.deepEqual(eventsOf(await itemOf("外の案.md")), [["user", { kind: "added", path: "外の案.md" }]]);
-  assert.equal((await moveNote("メモ/束", "タスク/タスク候補/束")).status, 200);
+  assert.equal((await moveNote("メモ/束", "_tasks/_candidates/束")).status, 200);
   assert.deepEqual(eventsOf(await itemOf("束/一つ目.md")), [["user", { kind: "added", path: "束/一つ目.md" }]]);
   assert.deepEqual(eventsOf(await itemOf("束/中/二つ目.md")), [["user", { kind: "added", path: "束/中/二つ目.md" }]]);
 
@@ -138,7 +138,7 @@ test("ノートの一覧で作る・タスク候補のフォルダの外から�
   fs.writeFileSync(path.join(outside, "落とした束", "中の案.md"), "");
   const imported = await api("POST /api/projects/:projectId/notes/import", {
     params: { projectId },
-    body: { sources: [path.join(outside, "落とした.md"), path.join(outside, "落とした束")], dir: "タスク/タスク候補", copy: false },
+    body: { sources: [path.join(outside, "落とした.md"), path.join(outside, "落とした束")], dir: "_tasks/_candidates", copy: false },
   });
   assert.equal(imported.status, 200);
   assert.equal((await itemOf("落とした.md"))?.added_by, "user");
@@ -147,7 +147,7 @@ test("ノートの一覧で作る・タスク候補のフォルダの外から�
   const chat = store.chats.create({ project_id: projectId, title: "相談", provider: "claude", status: "completed" });
   const fromChat = await api("POST /api/projects/:projectId/notes/from-chat", {
     params: { projectId },
-    body: { chat_id: chat.id, text: "思いついたこと", summarize: false, append_to: null, folder: "タスク/タスク候補" },
+    body: { chat_id: chat.id, text: "思いついたこと", summarize: false, append_to: null, folder: "_tasks/_candidates" },
   });
   assert.equal(fromChat.status, 201);
   assert.equal((await itemOf("相談 チャットノート1.md"))?.added_by, "user");
@@ -186,5 +186,5 @@ test("numbered で入れると、同じ名前があれば番号を付ける（�
   await add("案", "設計");
   assert.equal(await pathOf("設計"), "設計/無題のタスク候補.md");
   assert.equal((await make("前の名前")).status, 404);
-  assert.equal(fs.existsSync(path.join(root, "タスク候補", "前の名前")), false);
+  assert.equal(fs.existsSync(path.join(root, "_candidates", "前の名前")), false);
 });

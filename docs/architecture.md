@@ -295,7 +295,7 @@ scripts/  docs/    道具と文書
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
-| タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
+| タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `_tasks/_candidates/`。番号なし / 中の仕分け（コードは見出し） |
 | 一覧のタブ | `ListTab`（`LIST_TABS`） | タスクの画面の上にいつも出す「タスク」と「タスク候補」 |
 | 見出しのタスクの一覧 | `HeaderTasksPopover` | 見出しのボタンで開く一覧（ツールパネルの一覧とは別） |
 | 最大表示を解く | `unmaximizePanels` | 真ん中を隠すパネルを元の大きさへ戻す |

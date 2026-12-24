@@ -21,7 +21,7 @@ export function joinNamings(list: readonly PathNaming[]): PathNaming {
   return { label: (path) => first((n) => n.label(path)), title: (path) => first((n) => n.title(path)) };
 }
 
-/** 途中のフォルダも読み替えたパス（「_録音/会議.md」） */
+/** 途中のフォルダも読み替えたパス（`_recordings/会議.md` なら「_録音/会議.md」） */
 export function shownPath(path: string, naming: PathNaming): string {
   const shown: string[] = [];
   for (let at: string | null = path; at !== null && at !== ""; at = parentPath(at)) shown.unshift(naming.label(at) ?? baseName(at));

@@ -1,10 +1,16 @@
 // AI に頼むときの決まりの文。ボタンで送る頼み方の既定の文（prompts.ts）と、チャットで頼まれたときに届く状態の案内・移した直後の返事（コアの
 // aiStateText.ts・aiTaskState.ts）で同じ定数を使う（書き写すと、ボタンとチャットのどちらで頼んだかで決まりが変わってしまうため）
-import { DESIGN_DIR, DESIGN_FILE, reviewFilePath } from "./names";
+import { DESIGN_DIR, DESIGN_FILE, REVIEW_DIRS, reviewFilePath, SPEC_DIR } from "./names";
 import type { ReviewSide } from "./reviews";
 
 /** 仕様の呼び方（仕様書が .html だけのタスクで、フォルダの .md（設計書など）を仕様と取り違えないように、「フォルダの .md」とは呼ばない） */
-export const SPEC_FILES = "フォルダの仕様書（.md か .html）";
+export const SPEC_FILES = `フォルダの「${SPEC_DIR}」の中の仕様書（.md か .html）`;
+
+/** 仕様書を書く場所（仕様作成には頼み方の文がなく、状態の案内だけで伝わる） */
+export const SPEC_WRITING_PLACE = `仕様書は、タスクのフォルダの「${SPEC_DIR}」の中の「タスクの名前.md」に書きます（ほかの名前の仕様書がもうあれば、それを直します）。`;
+
+/** タスクのフォルダの中の、種類を決めるフォルダ（種類は名前ではなくフォルダで見分けるので、AI が違う場所に書くと画面に出ない） */
+export const TASK_DIRS_GUIDE = `「${SPEC_DIR}」が仕様書・「${DESIGN_DIR}」が設計・「${REVIEW_DIRS.spec}」が仕様レビュー・「${REVIEW_DIRS.impl}」が実装後レビュー。ほかは利用者の資料`;
 
 /** レビューの指摘をまとめるファイルの決まり（必要なときだけ書く。フォルダは先に作らないので、書くときに作らせる） */
 export const reviewFileRule = (side: ReviewSide): string =>

@@ -10,10 +10,18 @@ import type { Project } from "@shared/projects/types";
 export interface FixedFolder {
   /** 置き場のフォルダからの相対 */
   path: string;
+  /** 画面の名前（AI に伝える名前の表に使う） */
+  label: string;
   /** 守る置き場（録音のフォルダは、AI に見せないノートにもできる） */
   areas: readonly NoteArea[];
   /** 動かせない理由（断る文と、画面の鍵の説明） */
   reason: string;
+}
+
+/** 画面の名前と本当の名前の組（path は置き場のフォルダからの相対。番号や名前の変わる所は言葉で書く） */
+export interface NoteNameNote {
+  label: string;
+  path: string;
 }
 
 /** 名前を変える・動かす・ゴミ箱へ入れるのを断る理由（断らなければ null）。file は置き場のフォルダからの相対 */
@@ -33,6 +41,8 @@ export function createFixedFolders(d: { dirOf(project: Project, area: NoteArea):
 
   return {
     add: (folder: FixedFolder) => void folders.push(folder),
+    /** 守るフォルダの画面の名前と本当の名前（AI に伝える） */
+    names: (): NoteNameNote[] => folders.map(({ label, path: p }) => ({ label, path: p })),
     /** その置き場の守るフォルダ（画面の鍵の印。まだないフォルダも入る） */
     listOf: (area: NoteArea): FixedNoteFolder[] => of(area).map(({ path: p, reason }) => ({ path: p, reason })),
     /** その置き場の守るフォルダの絶対パス（dir は置き場のフォルダ） */

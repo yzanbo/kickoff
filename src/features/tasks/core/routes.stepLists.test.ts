@@ -22,7 +22,7 @@ function setupLists() {
   const clock = manualClock();
   const t = setup({ features: ["tasks"], clock });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const params = { projectId, number: 1 };
   const create = (name: string) => t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } });
   const detailOf = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;

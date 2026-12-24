@@ -38,7 +38,7 @@ import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
 import { createNoteWriteHolds, heldNoteRuleSource, type NoteWriteHold } from "./noteWriteHold";
 import { createNoteSaveMerges, type NoteSaveMerge } from "./noteSaveMerge";
 import { createNoteCompanions, type NoteCompanionSource } from "./noteCompanions";
-import { createFixedFolders, type FixedFolder } from "./fixedFolders";
+import { createFixedFolders, type FixedFolder, type NoteNameNote } from "./fixedFolders";
 import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
@@ -88,6 +88,8 @@ export interface NotesApi {
   addRelocator(fn: NoteRelocator): void;
   /** 守るフォルダを足す（人も AI も、名前の変更・移動・ゴミ箱を断る。tasks がタスクの置き場とタスク候補を、会議の録音が録音のフォルダを登録する） */
   addFixedFolder(folder: FixedFolder): void;
+  /** 画面で日本語に読み替えて見せる名前を足す（利用者は画面の名前で頼むので、本当の名前を AI に伝える。守るフォルダの分は addFixedFolder から出る） */
+  addNameNotes(names: readonly NoteNameNote[]): void;
   /** AI の整理案に入れない場所を足す（true を返したパスは、AI に見せず、案にも残さない。tasks がタスクの置き場を外す） */
   addPlanExclusion(fn: (path: string) => boolean): void;
   /** ほかの欄へ動かせないものを足す（理由の文を返すと 409。tasks が番号付きのタスクのフォルダを断る） */
@@ -185,8 +187,9 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   deps.attachments.useNoteDir(dirs.dirOf);
   // AI に見せないノートの場所（ゴミ箱の置き場も）のファイルは添付させない（添付は AI が読む置き場に写るため）
   deps.attachments.denyUploadFrom((source) => (isInsideAnyLoose(hiddenDirs(), source) ? AI_HIDDEN_ATTACH_DENIED : null));
+  const nameNotes: NoteNameNote[] = [];
   // チャットの実行に、ノートのフォルダと共通のノートのフォルダ（なければ決めて作る）・「ノート」の節・ノートのチャットの知らせを足す
-  chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, fixedPathsIn: (dir) => fixed.pathsIn(dir, "notes"), publish }));
+  chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, fixedPathsIn: (dir) => fixed.pathsIn(dir, "notes"), names: () => ({ fixed: fixed.names(), others: nameNotes }), publish }));
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動。動かせないもの（上の機能が登録する）は、ファイルに触る前に断る
   const transferGuards: NoteTransferGuard[] = [];
   const refusalOf: NoteTransferGuard = (source, from, target) => firstAnswer(transferGuards, (guard) => guard(source, from, target));
@@ -228,6 +231,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       hiddenDirs,
       addRelocator: (fn) => relocation.add(fn),
       addFixedFolder: fixed.add,
+      addNameNotes: (names) => void nameNotes.push(...names),
       addPlanExclusion: (fn) => void planExclusions.push(fn),
       addTransferGuard: (fn) => void transferGuards.push(fn),
       addWriteHold: writeHolds.add,

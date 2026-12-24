@@ -63,7 +63,7 @@ test("参考資料: ノート・ファイルの先がないと 1 件の画面で
       ["https://example.com/", false],
     ],
   );
-  const backup = JSON.parse(fs.readFileSync(path.join(notesDir, "タスク", "0001_資料", ".kickoff-task.json"), "utf8"));
+  const backup = JSON.parse(fs.readFileSync(path.join(notesDir, "_tasks", "0001_資料", ".kickoff-task.json"), "utf8"));
   assert.deepEqual(Object.keys(backup.refs[0]).sort(), ["kind", "memo", "target"]);
 
   const events: BusEvent[] = [];

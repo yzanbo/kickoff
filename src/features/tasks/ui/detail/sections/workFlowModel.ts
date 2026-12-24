@@ -2,12 +2,12 @@
 import { baseName } from "@shared/foundation/path";
 import type { NoteEntry } from "@shared/notes/types";
 import type { SideCounts } from "@shared/tasks/findingHome";
-import { DESIGN_FILE } from "@shared/tasks/names";
+import { designFileOf, type TaskFileTime } from "@shared/tasks/names";
 import type { ReviewSide } from "@shared/tasks/reviews";
 import type { StepListKind } from "@shared/tasks/steps";
 import type { TaskDetail } from "@shared/tasks/types";
 import { outcomeOf, type TaskOutcome } from "@/features/tasks/ui/closing/closingRecordModel";
-import { taskDesignEntries, taskReviewFiles, taskSpecEntry, type TaskFileEntry } from "@/features/tasks/ui/fileTreeModel";
+import { taskDesignEntries, taskReviewFiles, taskSpecEntry } from "@/features/tasks/ui/fileTreeModel";
 import { reviewSectionViewOf, type ReviewSectionView } from "./reviewSectionModel";
 import { stepSectionViewOf, type StepSectionView } from "./stepSectionModel";
 import {
@@ -32,7 +32,7 @@ interface FlowPart {
 
 export interface SpecFlowPart extends FlowPart {
   /** 仕様書（なければ null・まだ読めていなければ undefined） */
-  file: TaskFileEntry | null | undefined;
+  file: TaskFileTime | null | undefined;
 }
 
 export interface ReviewFlowPart extends FlowPart {
@@ -42,8 +42,8 @@ export interface ReviewFlowPart extends FlowPart {
 }
 
 export interface DesignFlowPart extends FlowPart {
-  /** 「設計」フォルダのファイル（まだ読めていなければ null） */
-  files: TaskFileEntry[] | null;
+  /** 設計のフォルダのファイル（まだ読めていなければ null） */
+  files: TaskFileTime[] | null;
   /** 設計書があるか */
   written: boolean;
 }
@@ -81,7 +81,7 @@ export function workFlowOf(detail: TaskDetail, counts: Record<ReviewSide, SideCo
   const specPart = (): SpecFlowPart => {
     const file = entries === null ? undefined : taskSpecEntry(entries, folder, name);
     const exists = file === undefined ? null : file !== null;
-    return { ...base("spec", { filled: exists, finished: exists, left: 0, fixing: false }, specNoteOf(state, file?.path ?? null)), file };
+    return { ...base("spec", { filled: exists, finished: exists, left: 0, fixing: false }, specNoteOf(state, file ? baseName(file.path) : null)), file };
   };
   const reviewPart = (side: ReviewSide, section: WorkSection): ReviewFlowPart => {
     const files = entries && taskReviewFiles(entries, folder, side);
@@ -90,9 +90,10 @@ export function workFlowOf(detail: TaskDetail, counts: Record<ReviewSide, SideCo
   };
   const designPart = (): DesignFlowPart => {
     const files = entries && taskDesignEntries(entries, folder);
-    const written = files?.some((f) => f.path === DESIGN_FILE) ?? false;
+    const design = files && designFileOf(files);
+    const written = design !== null;
     const facts = { filled: state === "design_writing" || (files && files.length > 0), finished: files && written, left: 0, fixing: false };
-    return { ...base("design", facts, designNoteOf(state, written ? baseName(DESIGN_FILE) : null)), files, written };
+    return { ...base("design", facts, designNoteOf(state, design && baseName(design.path))), files, written };
   };
   const stepPart = (kind: StepListKind, section: WorkSection): StepFlowPart => {
     const view = stepSectionViewOf(detail, kind);

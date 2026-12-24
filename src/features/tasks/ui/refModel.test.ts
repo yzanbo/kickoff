@@ -6,7 +6,7 @@ import { refLabelOf, refOpenOf, refsPointToTask, taskTargetInput } from "./refMo
 const ref = (kind: TaskRefKind, target: string): TaskRef => ({ id: 1, kind, target, memo: null });
 
 test("参考資料の開く先: 種類ごとの場所（読めない番号・URL は押せない）", () => {
-  assert.deepEqual(refOpenOf(ref("note", "設計/画面.md")), { kind: "note", path: "設計/画面.md" });
+  assert.deepEqual(refOpenOf(ref("note", "_design/画面.md")), { kind: "note", path: "_design/画面.md" });
   assert.deepEqual(refOpenOf(ref("file", "src/index.ts")), { kind: "file", path: "src/index.ts" });
   assert.deepEqual(refOpenOf(ref("url", "https://example.com/a")), { kind: "url", url: "https://example.com/a" });
   assert.equal(refOpenOf(ref("url", "file:///etc/hosts")), null);
@@ -19,12 +19,12 @@ test("参考資料の開く先: 種類ごとの場所（読めない番号・URL
 });
 
 test("参考資料の名前: ノート・ファイルはファイル名、URL はホストと道（全文は乗せたときに）", () => {
-  assert.deepEqual(refLabelOf(ref("note", "設計/画面.md"), null), { label: "画面.md", tip: "設計/画面.md", missing: false });
+  assert.deepEqual(refLabelOf(ref("note", "_design/画面.md"), null), { label: "画面.md", tip: "_design/画面.md", missing: false });
   assert.deepEqual(refLabelOf(ref("file", "src/index.ts"), null), { label: "index.ts", tip: "src/index.ts", missing: false });
   assert.deepEqual(refLabelOf(ref("url", "https://example.com/docs/a?x=1"), null), { label: "example.com/docs/a?x=1", tip: "https://example.com/docs/a?x=1", missing: false });
   assert.equal(refLabelOf(ref("url", "https://example.com/"), null).label, "example.com");
   // 先がなければ名前に添えて押せなくする（全文はパスのまま添える）
-  assert.deepEqual(refLabelOf(ref("note", "設計/画面.md"), null, { missing: true }), { label: "画面.md（見つかりません）", tip: "設計/画面.md（見つかりません）", missing: true });
+  assert.deepEqual(refLabelOf(ref("note", "_design/画面.md"), null, { missing: true }), { label: "画面.md（見つかりません）", tip: "_design/画面.md（見つかりません）", missing: true });
   assert.deepEqual(refLabelOf(ref("file", "src"), null, { missing: true }), { label: "src（見つかりません）", tip: "src（見つかりません）", missing: true });
 });
 

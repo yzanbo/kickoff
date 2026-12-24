@@ -44,7 +44,7 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   assert.equal(eventText({ kind: "finding_edit", title: "抜け", change: "answered", answer: "コードを直す（チャットで）\n2 行目" }), "レビュー指摘「抜け」に答えた（コードを直す（チャットで））");
   assert.equal(eventText({ kind: "findings_checked", count: 3, checked: true }), "直す範囲の未対応 3 件に ☑ を付けた");
   assert.equal(eventText({ kind: "findings_checked", count: 2, checked: false }), "直す範囲の未対応 2 件の ☑ を外した");
-  assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "設計/画面.md", title: null, project: null }), "参考資料に「画面.md」（ノート）を足した");
+  assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "_design/画面.md", title: null, project: null }), "参考資料に「画面.md」（ノート）を足した");
   assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "12", title: "調べもの", project: null }), "参考資料に「0012 調べもの」（タスク）を足した");
   assert.equal(eventText({ kind: "ref_removed", ref_kind: "chat", target: "3", title: "相談", project: null }), "参考資料から「相談」（チャット）を外した");
   assert.equal(eventText({ kind: "ref_memo", ref_kind: "url", target: "https://example.com/x", title: null, project: null, memo: "見本\n2 行目" }), "参考資料「example.com/x」（URL）のメモを直した（メモ: 見本）");

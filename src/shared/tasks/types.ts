@@ -67,7 +67,7 @@ export interface TaskSummary {
   number: number;
   /** フォルダの名前の番号より後ろ */
   name: string;
-  /** タスクの置き場（ノートのフォルダの「タスク/」）の中のフォルダの名前（見つからなければ最後に分かった名前） */
+  /** タスクの置き場（ノートのフォルダの `_tasks/`）の中のフォルダの名前（見つからなければ最後に分かった名前） */
   folder: string;
   /** フォルダが見つからない（名前を変えた・動かした・ゴミ箱へ入れたあと、控えでも見つけられない） */
   folder_missing: boolean;
@@ -208,7 +208,7 @@ export interface TaskImportResult {
 
 /** ツールパネルの一覧（GET /api/projects/:projectId/tasks） */
 export interface TaskBoard {
-  /** ノートのフォルダに「タスク/」があるか */
+  /** ノートのフォルダにタスクの置き場があるか */
   exists: boolean;
   tasks: TaskSummary[];
   candidates: CandidateItem[];

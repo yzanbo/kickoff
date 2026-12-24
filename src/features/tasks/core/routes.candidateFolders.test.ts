@@ -11,7 +11,7 @@ import { setup, watchTools } from "@/app/core/testing/testServer";
 function setupFolders() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
-  const candidateDir = path.join(t.noteFake.defaultDir, t.project.name, "タスク", "タスク候補");
+  const candidateDir = path.join(t.noteFake.defaultDir, t.project.name, "_tasks", "_candidates");
   const addFolder = (heading: string, numbered?: boolean) => t.api("POST /api/projects/:projectId/candidate-folders", { params: { projectId }, body: { heading, numbered } });
   const renameFolder = (heading: string, name: string) => t.api("PATCH /api/projects/:projectId/candidate-folders", { params: { projectId }, body: { heading, name } });
   const add = async (title: string, heading?: string) => (await t.api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title, heading } })).body as CandidateItem;

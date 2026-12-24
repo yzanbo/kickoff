@@ -1,6 +1,6 @@
 # タスク（`features/tasks`）
 
-ツールパネルの「タスク」。ノート `タスク/NNNN_名前` と DB の状態・ステップ・レビュー・GitHub 紐づけ・つながりの組。番号が ID、名前はフォルダから読む。
+ツールパネルの「タスク」。ノート `_tasks/NNNN_名前` と DB の状態・ステップ・レビュー・GitHub 紐づけ・つながりの組。番号が ID、名前と中の種類はフォルダから読む。
 
 ## 地図
 
@@ -9,7 +9,7 @@
 - `core/structure.ts`・`candidateFolders.ts`: フォルダ作成・改名・削除・候補追従
 - `core/edits.ts`・`stateEdits.ts`（部品 `stateMoves.ts`・頼むボタン `startMoves.ts`）・`githubLinkEdits.ts`・`proposals.ts`・`chats.ts`: 状態・GitHub・確かめ
 - `core/start.ts`・`workplace.ts`・`requestGate.ts`・`branchSuggest.ts`・`db/`: 依頼と印（`start-chat`・`fix-chat`・`review-chat`）・実装場所・ブランチ案 / 店
-- `core/folders.ts`・`backup.ts`・`pending.ts`・`imports.ts`・`candidateCarryOver.ts`: 置き場同期・控え・取り込み
+- `core/folders.ts`・`backup.ts`・`pending.ts`・`imports.ts`: 置き場同期・控え・取り込み
 
 ## 決まり
 

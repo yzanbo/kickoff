@@ -23,13 +23,13 @@ const stubNote = (gone: boolean) => {
 };
 
 test("closeTrashedNoteTabs: フォルダの中のノートを閉じ、書きかけのあるものは捨てるまで残す", async () => {
-  setup("タスク/a.md", "タスク/b.md", "c.md");
+  setup("_tasks/a.md", "_tasks/b.md", "c.md");
   stubNote(true);
-  const doc = openDirtyDocument({ key: noteDocKey(1, "notes", "タスク/b.md") });
-  closeTrashedNoteTabs(1, "notes", "タスク");
-  assert.deepEqual(paths(), ["タスク/b.md", "c.md"]);
+  const doc = openDirtyDocument({ key: noteDocKey(1, "notes", "_tasks/b.md") });
+  closeTrashedNoteTabs(1, "notes", "_tasks");
+  assert.deepEqual(paths(), ["_tasks/b.md", "c.md"]);
   notifyUnsavedChange();
-  assert.deepEqual(paths(), ["タスク/b.md", "c.md"]);
+  assert.deepEqual(paths(), ["_tasks/b.md", "c.md"]);
   doc.text = doc.saved;
   notifyUnsavedChange();
   await vi.waitFor(() => assert.deepEqual(paths(), ["c.md"]));

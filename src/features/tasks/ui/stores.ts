@@ -35,7 +35,7 @@ const boardStore = createKeyedStore<number, TaskBoard>({
       return move?.projectId === projectId ? movedBoard(board, move) : board;
     },
   },
-  // 外での変更も、コアが「タスク/」の中のノートの知らせを受けて読み直し、tasks を出す
+  // 外での変更も、コアがタスクの置き場の中のノートの知らせを受けて読み直し、tasks を出す
   reloadOn: { tasks: (e, projectId) => e.project_id === projectId },
   dropOn: { project_deleted: (e) => e.id },
 });

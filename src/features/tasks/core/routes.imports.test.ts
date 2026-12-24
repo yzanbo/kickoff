@@ -11,30 +11,34 @@ import { setup } from "@/app/core/testing/testServer";
 function setupImports() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body;
   const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
   const importFolders = async (...folders: string[]) => (await t.api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders } })).body;
   /** タスクの置き場にフォルダと中のファイルを作る（Kickoff の外で置いたもの） */
   const folder = (name: string, files: Record<string, string> = {}) => {
     fs.mkdirSync(path.join(root, name), { recursive: true });
-    for (const [file, content] of Object.entries(files)) fs.writeFileSync(path.join(root, name, file), content);
+    for (const [file, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, name, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, name, file), content);
+    }
   };
   const chat = (title: string): Chat => t.store.chats.create({ project_id: projectId, provider: "claude", title, status: "completed" });
   const kinds = async (number: number) => (await detail(number)).events.map((e) => e.detail.kind);
   return { ...t, projectId, root, board, detail, importFolders, folder, chat, kinds };
 }
 
-test("印から取り込む: 印を状態にし、フォルダと中の同じ名前のファイルから印を外す（ほかのファイルは変えない）。一覧を読むだけでは取り込まない", async () => {
+test("印から取り込む: 印を状態にし、フォルダと同じ名前の仕様書から印を外す（ほかのファイルは変えない）。一覧を読むだけでは取り込まない", async () => {
   const { root, board, detail, importFolders, folder, kinds } = setupImports();
-  folder("0083_【仕様済】移したもの", { "【仕様済】移したもの.md": "仕様", "メモ.md": "メモ" });
+  folder("0083_【仕様済】移したもの", { "_spec/【仕様済】移したもの.md": "仕様", "メモ.md": "メモ" });
   folder("0043_【取消】古い案");
   await board();
   assert.deepEqual((await board()).tasks, []);
 
   const result = await importFolders("0083_【仕様済】移したもの", "0043_【取消】古い案");
   assert.deepEqual(result, { imported: [83, 43], failed: [], kept_backups: [], dropped_waits: [] });
-  assert.deepEqual(fs.readdirSync(path.join(root, "0083_移したもの")).filter((f) => !f.startsWith(".")).sort(), ["メモ.md", "移したもの.md"]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "0083_移したもの")).filter((f) => !f.startsWith(".")).sort(), ["_spec", "メモ.md"]);
+  assert.deepEqual(fs.readdirSync(path.join(root, "0083_移したもの", "_spec")), ["移したもの.md"]);
   assert.equal(fs.existsSync(path.join(root, "0083_【仕様済】移したもの")), false);
   // 印からはステップのリストを作らない（ステップを書くと「実装 1」ができ、実装中に入ったときに確定する）
   const waiting = await detail(83);

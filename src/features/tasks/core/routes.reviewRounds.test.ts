@@ -17,7 +17,7 @@ function setupRounds() {
   const repo = gitRepo({ dir: t.project.repo_path, files: { "a.txt": "a\n" } });
   const projectId = t.project.id;
   const params = { projectId, number: 1 };
-  const taskMd = path.join(t.noteFake.defaultDir, t.project.name, "タスク", "0001_回", "回.md");
+  const taskMd = path.join(t.noteFake.defaultDir, t.project.name, "_tasks", "0001_回", "回.md");
   const detail = async () => (await t.api("GET /api/projects/:projectId/tasks/:number", { params })).body as TaskDetail;
   const move = (state: TaskState, via: TaskMoveVia) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state, via } });
   const finding = async (title: string) => (await t.api("POST /api/projects/:projectId/tasks/:number/findings", { params, body: { title } })).body as TaskDetail;

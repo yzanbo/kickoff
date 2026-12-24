@@ -6,7 +6,8 @@ import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
 import { isUnder } from "@shared/foundation/path";
 import { chatName } from "@shared/chat/types";
-import { TASK_ROOT } from "@shared/tasks/names";
+import { isTaskKindPath, TASK_ROOT } from "@shared/tasks/names";
+import { TASK_NAME_NOTES } from "@shared/tasks/pathNames";
 import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
 import type { AiApi } from "@/features/ai/core/index";
 import { lineageUpward, type ChatApi } from "@/features/chat/core/index";
@@ -62,8 +63,8 @@ export interface TasksDeps {
   projects: Pick<ProjectsApi, "param" | "store" | "afterRepoMove">;
   /** 新しいワークツリーのブランチの名前の案を 1 回だけ聞くプロバイダー */
   ai: Pick<AiApi, "providers">;
-  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
-  notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard" | "addFixedFolder" | "addPlanExclusion">;
+  /** ノートのフォルダ（タスクの置き場はその中の `_tasks/`）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
+  notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addNameNotes" | "addTransferGuard" | "addFixedFolder" | "addPlanExclusion">;
   /**
    * チャットを読む・知らせ直す店と、アーカイブ・削除（chatRemover）・新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先。
    * 作業中（runner）と回答待ち（approvals）はロックを決める
@@ -80,7 +81,7 @@ export interface TasksDeps {
 /** 外での変更（Finder・AI のシェル）を続けて知らされたとき、置き場を読み直すまで待つ（ミリ秒） */
 const RESYNC_MS = 300;
 
-/** タスク（ツールパネルの「タスク」・タスク候補・確かめ）。置き場はノートのフォルダの「タスク/」で、管理の情報は DB */
+/** タスク（ツールパネルの「タスク」・タスク候補・確かめ）。置き場はノートのフォルダの `_tasks/` で、管理の情報は DB */
 export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const notes: TaskNotes = { dirOf: deps.notes.dirOf, ...deps.notes.files };
   const projectOf = (id: number) => deps.projects.store.get(id);
@@ -203,16 +204,19 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   deps.notes.onMoved((e) => structure.noteMoved(e));
   deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
-  // タスクの置き場とタスク候補は、名前で探すので動かさせない。AI のノートの整理案にも、タスクの置き場の中は入れない
+  // タスクの置き場とタスク候補は、名前で探すので動かさせない。AI のノートの整理案には、仕様書・設計・レビューのファイルを入れない
   for (const folder of TASK_FIXED_FOLDERS) deps.notes.addFixedFolder(folder);
-  deps.notes.addPlanExclusion((path) => isUnder(path, TASK_ROOT));
+  deps.notes.addPlanExclusion(isTaskKindPath);
+  // 利用者は画面の名前（「_仕様レビュー」など）で頼むので、本当の名前を AI に伝える
+  deps.notes.addNameNotes(TASK_NAME_NOTES);
   // 番号付きのタスクのフォルダは、ほかのプロジェクトへ移さない（タスク候補は移せる）
   deps.notes.addTransferGuard((source, from, target) => transferRefusalOf(from, source, target));
-  // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
+  // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）。
+  // 番号のないパスも、前の Kickoff の名前（タスク候補など）ならいまの名前で探す
   deps.notes.addRelocator(async (project, path) => {
-    if (numberedFolderOf(path) === null) return null;
-    await service.sync(project);
-    return { reason: "同じ番号のタスクのフォルダ", paths: relocatedTaskPaths(path, (number) => service.tasks.get(project.id, number)?.folder ?? null) };
+    const numbered = numberedFolderOf(path) !== null;
+    if (numbered) await service.sync(project);
+    return { reason: numbered ? "同じ番号のタスクのフォルダ" : "名前の変わったタスクの置き場", paths: relocatedTaskPaths(path, (number) => service.tasks.get(project.id, number)?.folder ?? null) };
   });
   // Kickoff の外（Finder・AI のシェル）でタスクの置き場が変わったら、読み直してフォルダの名前を覚え直す（続けて届く知らせはまとめる）
   const timers = new Map<number, TimerHandle>();
@@ -275,13 +279,11 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     afterRestore: (ctx) => keepTaskBackups(service, [...deps.projects.store.list(), ...deps.projects.store.trashed()], ctx),
     // 途中で終えると、消えたのに状態も結果も残らない片付けを待つ
     lingering: jobs.lingering,
-    // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）。
-    // 引き継いだら、DB にあるタスクの前の版の控えを、いまの版に書き直す（前の版の読み替えに頼る控えを残さない）
+    // DB にあるタスクの前の版の控えを、いまの版に書き直す（前の版の読み替えに頼る控えを残さない）
     start: () => {
       for (const project of deps.projects.store.list())
         void service
-          .carryOver(project)
-          .then(() => service.refreshBackups(project))
+          .refreshBackups(project)
           .catch((err: unknown) => k.log.warn("タスクの控えを書き直せませんでした", err));
       void branches.catchUp();
     },

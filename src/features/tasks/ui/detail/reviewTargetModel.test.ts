@@ -29,7 +29,7 @@ test("reviewChatCandidatesOf: 直結と直結由来の子・孫を byActive 順�
   const childOfArchivedDirect = makeChat(5, { parent_chat_id: 4, worktree_path: "/wt/impl", task: makeChatTask(116, "inherited"), active_at: at(20) });
 
   // 除外対象: file チャットとその子・孫、アーカイブ済み、別タスク
-  const fileChat = makeChat(6, { note_path: "タスク/0116/spec.md", worktree_path: "/wt/impl", task: makeChatTask(116, "file"), active_at: at(50) });
+  const fileChat = makeChat(6, { note_path: "_tasks/0116/spec.md", worktree_path: "/wt/impl", task: makeChatTask(116, "file"), active_at: at(50) });
   const fileChild = makeChat(7, { parent_chat_id: 6, worktree_path: "/wt/impl", task: makeChatTask(116, "inherited"), active_at: at(51) });
   const fileGrandChild = makeChat(8, { parent_chat_id: 7, worktree_path: "/wt/impl", task: makeChatTask(116, "inherited"), active_at: at(52) });
   const otherTask = makeChat(9, { worktree_path: "/wt/impl", task: makeChatTask(999, "direct"), active_at: at(60) });

@@ -103,7 +103,7 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
         fs.mkdirSync(path.join(a.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, name), { recursive: true });
         fs.writeFileSync(path.join(a.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, name, "1.wav"), "音声");
       }
-      const root = path.join(noteDirOf(a), "タスク");
+      const root = path.join(noteDirOf(a), "_tasks");
       fs.utimesSync(path.join(root, "0002_そのまま", TASK_BACKUP_FILE), new Date(Date.now() - HOUR), new Date(Date.now() - HOUR));
       fs.writeFileSync(path.join(root, "0001_控えのあとに進める", TASK_BACKUP_FILE), "控えのあとの記録");
       const later = new Date(Date.now() + 1000);
@@ -116,7 +116,7 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
   assert.deepEqual(result.pending, []);
 
   // タスク: 新しい控えだけ、別の名前で残る
-  const root = path.join(noteDirOf(core), "タスク");
+  const root = path.join(noteDirOf(core), "_tasks");
   const kept = `.kickoff-task.before-restore-${ctx.id}.json`;
   assert.equal(fs.readFileSync(path.join(root, "0001_控えのあとに進める", kept), "utf8"), "控えのあとの記録");
   assert.equal(fs.existsSync(path.join(root, "0002_そのまま", kept)), false);
@@ -280,13 +280,13 @@ test("書きかけで止まったタスクの記録の写しは、次の起動�
   const { core, ctx, repairFiles } = await restoredAfter(
     async (a) => void (await a.api("POST /api/projects/:projectId/tasks", { params: { projectId: a.project.id }, body: { name: "進める" } })),
     async (a) => {
-      const file = path.join(noteDirOf(a), "タスク", "0001_進める", TASK_BACKUP_FILE);
+      const file = path.join(noteDirOf(a), "_tasks", "0001_進める", TASK_BACKUP_FILE);
       fs.writeFileSync(file, "控えのあとの記録");
       const later = new Date(Date.now() + 1000);
       fs.utimesSync(file, later, later);
     },
   );
-  const folder = path.join(noteDirOf(core), "タスク", "0001_進める");
+  const folder = path.join(noteDirOf(core), "_tasks", "0001_進める");
   const kept = `.kickoff-task.before-restore-${ctx.id}.json`;
   fs.writeFileSync(path.join(folder, `${kept}.tmp`), "控え");
   assert.deepEqual((await repairFiles(["tasks"])).pending, []);

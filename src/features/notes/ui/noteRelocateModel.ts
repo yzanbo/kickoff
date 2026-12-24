@@ -1,4 +1,4 @@
-// 見つからないノートの探し直しの計算（候補は tasks の noteTaskSources が出し、あるかはノートの一覧で確かめる）
+// 見つからないノートの探し直しの計算（候補は noteRelocators.ts が集め、あるかはノートの一覧で確かめる）
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { NoteEntry } from "@shared/notes/types";
 
@@ -12,7 +12,7 @@ export function existingCandidate(candidates: readonly string[], entries: readon
 }
 
 /**
- * 開いたノートが一覧になく（外で名前を変えた・動かした）、同じ番号のタスクのいまのフォルダにあれば、そのパス（付け替える先）。
+ * 開いたノートが一覧になく（外で名前を変えた・動かした）、いまの名前と場所の候補にあれば、そのパス（付け替える先）。
  * 一覧を読み終えるまで・一覧にある・「.」で始まる名前（一覧に出ない）なら null
  */
 export function relocatedNotePath(path: string, entries: readonly NoteEntry[] | undefined, relocate: (path: string) => readonly string[]): string | null {

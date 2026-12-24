@@ -11,8 +11,8 @@ import { createFixedFolders } from "./fixedFolders";
 function setup() {
   const root = tempDir({ real: true });
   const fixed = createFixedFolders({ dirOf: (_project, area) => path.join(root, area) });
-  fixed.add({ path: "_box", areas: ["notes"], reason: "箱" });
-  fixed.add({ path: "_both", areas: ["notes", "ai_hidden"], reason: "両方" });
+  fixed.add({ path: "_box", label: "_箱", areas: ["notes"], reason: "箱" });
+  fixed.add({ path: "_both", label: "_両方", areas: ["notes", "ai_hidden"], reason: "両方" });
   for (const area of ["notes", "ai_hidden"]) for (const name of ["_box/中", "_both"]) fs.mkdirSync(path.join(root, area, name), { recursive: true });
   const project = makeProject(1);
   return { root, fixed, refusalOf: (file: string, area: NoteArea = "notes") => fixed.refusalOf(project, area, file) };
@@ -36,4 +36,11 @@ test("守るフォルダ: 登録した置き場だけで守る", async () => {
   assert.equal(await refusalOf("_both", "ai_hidden"), "両方");
   assert.deepEqual(fixed.listOf("ai_hidden"), [{ path: "_both", reason: "両方" }]);
   assert.deepEqual(fixed.pathsIn(path.join(root, "notes"), "notes"), [path.join(root, "notes", "_box"), path.join(root, "notes", "_both")]);
+});
+
+test("守るフォルダ: 画面の名前と本当の名前の組を、登録した順に返す（AI に伝える）", () => {
+  assert.deepEqual(setup().fixed.names(), [
+    { label: "_箱", path: "_box" },
+    { label: "_両方", path: "_both" },
+  ]);
 });

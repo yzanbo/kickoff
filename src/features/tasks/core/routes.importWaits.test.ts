@@ -12,7 +12,7 @@ const AT = "2026-12-01T00:00:00.000Z";
 function setupImportWaits() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const params = (number: number) => ({ projectId, number });
   const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: params(number) })).body as TaskDetail;
   const waits = async (number: number) => (await detail(number)).task.waits.map((w) => [w.number, w.name, w.reason]);

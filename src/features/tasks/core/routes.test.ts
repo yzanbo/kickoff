@@ -15,7 +15,7 @@ import { setup } from "@/app/core/testing/testServer";
 function setupTasks(opts: { clock?: ReturnType<typeof manualClock> } = {}) {
   const t = setup({ features: ["tasks"], ...opts });
   const notesDir = path.join(t.noteFake.defaultDir, t.project.name);
-  const root = path.join(notesDir, "タスク");
+  const root = path.join(notesDir, "_tasks");
   const projectId = t.project.id;
   const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body;
   const detail = (number: number) => t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } });
@@ -38,7 +38,7 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
     addedEvents.map((e: { actor: string; detail: unknown }) => [e.actor, e.detail]),
     [["user", { kind: "added", path: "思いつき.md" }]],
   );
-  assert.equal(fs.readFileSync(path.join(root, "タスク候補", "思いつき.md"), "utf8"), "本文");
+  assert.equal(fs.readFileSync(path.join(root, "_candidates", "思いつき.md"), "utf8"), "本文");
   assert.equal((await board()).candidates.length, 1);
 
   const made = await create({ from_candidate: "思いつき.md" });
@@ -47,8 +47,8 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   assert.equal(made.body.task.folder, "0001_思いつき");
   assert.equal(made.body.task.name, "思いつき");
   assert.equal(made.body.task.state, "spec_writing");
-  assert.equal(fs.readFileSync(path.join(root, "0001_思いつき", "思いつき.md"), "utf8"), "本文");
-  assert.equal(fs.existsSync(path.join(root, "タスク候補", "思いつき.md")), false);
+  assert.equal(fs.readFileSync(path.join(root, "0001_思いつき", "_spec", "思いつき.md"), "utf8"), "本文");
+  assert.equal(fs.existsSync(path.join(root, "_candidates", "思いつき.md")), false);
   // タスク候補に入れた記録を写してから、作ったことを残す
   assert.deepEqual(
     made.body.events.map((e: { detail: unknown }) => e.detail),
@@ -63,10 +63,10 @@ test("タスク候補に入れた候補をタスク化する: 次の番号のフ
   assert.equal(backup.name, "思いつき");
   assert.equal(backup.state, "spec_writing");
 
-  // タスク候補を通さずに作ると、タスクと同じ名前の .md を 1 つ置く
+  // タスク候補を通さずに作ると、仕様書のフォルダに、タスクと同じ名前の .md を 1 つ置く
   const direct = await create({ name: "直接 作る" });
   assert.equal(direct.body.task.number, 2);
-  assert.equal(fs.existsSync(path.join(root, "0002_直接 作る", "直接 作る.md")), true);
+  assert.equal(fs.existsSync(path.join(root, "0002_直接 作る", "_spec", "直接 作る.md")), true);
   const after = await board();
   assert.deepEqual(
     after.tasks.map((t: { number: number }) => t.number),
@@ -193,14 +193,17 @@ test("ステップを書いて実装待ちにし、実装・実装後レビュ�
   assert.equal("round" in backup, false);
 });
 
-test("名前を変えるとフォルダと中の同じ名前のファイルも変わる。外で名前を変えたら控えの番号で見つけ直し、なくなれば「見つからない」", async () => {
+test("名前を変えるとフォルダと仕様書のフォルダの中の同じ名前のファイルも変わる（外にある資料は変えない）。外で名前を変えたら控えの番号で見つけ直し、なくなれば「見つからない」", async () => {
   const { root, create, patch, board, readBackup } = setupTasks();
   await create({ name: "古い" });
+  fs.writeFileSync(path.join(root, "0001_古い", "_spec", "古い.html"), "<p>");
   fs.writeFileSync(path.join(root, "0001_古い", "古い.drawio"), "<mxfile/>");
   fs.writeFileSync(path.join(root, "0001_古い", "ほか.md"), "");
   const renamed = (await patch(1, { name: "新しい" })).body;
   assert.equal(renamed.task.folder, "0001_新しい");
-  assert.deepEqual(fs.readdirSync(path.join(root, "0001_新しい")).filter((n) => !n.startsWith(".")).sort(), ["ほか.md", "新しい.drawio", "新しい.md"]);
+  const visible = (...dir: string[]) => fs.readdirSync(path.join(root, "0001_新しい", ...dir)).filter((n) => !n.startsWith(".")).sort();
+  assert.deepEqual(visible(), ["_spec", "ほか.md", "古い.drawio"]);
+  assert.deepEqual(visible("_spec"), ["新しい.html", "新しい.md"]);
   assert.deepEqual(renamed.events.at(-1)?.detail, { kind: "renamed", from: "古い", to: "新しい" });
   assert.equal(readBackup("0001_新しい").name, "新しい");
 
@@ -221,12 +224,12 @@ test("ノートの一覧でフォルダの名前を変えても、中の同じ�
   const { api, projectId, root, create, board } = setupTasks();
   await create({ name: "古い" });
   await create({ name: "重なる" });
-  fs.writeFileSync(path.join(root, "0002_重なる", "先にある.md"), "残す");
+  fs.writeFileSync(path.join(root, "0002_重なる", "_spec", "先にある.md"), "残す");
   const move = (from: string, to: string) => api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from, to } });
-  await move("タスク/0001_古い", "タスク/0001_新しい");
-  await move("タスク/0002_重なる", "タスク/0002_先にある");
-  const visible = (folder: string) => fs.readdirSync(path.join(root, folder)).filter((n) => !n.startsWith(".")).sort();
-  await until(() => fs.existsSync(path.join(root, "0001_新しい", "新しい.md")));
+  await move("_tasks/0001_古い", "_tasks/0001_新しい");
+  await move("_tasks/0002_重なる", "_tasks/0002_先にある");
+  const visible = (folder: string) => fs.readdirSync(path.join(root, folder, "_spec")).filter((n) => !n.startsWith(".")).sort();
+  await until(() => fs.existsSync(path.join(root, "0001_新しい", "_spec", "新しい.md")));
   assert.deepEqual(visible("0001_新しい"), ["新しい.md"]);
   assert.deepEqual(
     (await board()).tasks.map((t) => [t.number, t.name]),
@@ -236,7 +239,7 @@ test("ノートの一覧でフォルダの名前を変えても、中の同じ�
     ],
   );
   assert.deepEqual(visible("0002_先にある"), ["先にある.md", "重なる.md"]);
-  assert.equal(fs.readFileSync(path.join(root, "0002_先にある", "先にある.md"), "utf8"), "残す");
+  assert.equal(fs.readFileSync(path.join(root, "0002_先にある", "_spec", "先にある.md"), "utf8"), "残す");
 });
 
 test("取り込み待ち: DB にない番号付きのフォルダを出し、印を状態として読む。次の番号はいちばん大きい番号の次から", async () => {
@@ -280,14 +283,14 @@ test("タスク候補を完了・取消にする・戻す（取消には理由�
   const b = await board();
   assert.deepEqual(b.candidate_headings, ["見出し"]);
   assert.equal(b.candidates[0].state, "done");
-  const backup = JSON.parse(fs.readFileSync(path.join(root, "タスク候補", ".kickoff-candidate.json"), "utf8"));
+  const backup = JSON.parse(fs.readFileSync(path.join(root, "_candidates", ".kickoff-candidate.json"), "utf8"));
   assert.deepEqual(
     backup.items.map((i: { path: string; state: string }) => [i.path, i.state]),
     [["見出し/候補.md", "done"]],
   );
 
   // 外で消した候補と同じ名前で入れ直すと、前の状態は引き継がない
-  fs.rmSync(path.join(root, "タスク候補", "見出し", "候補.md"));
+  fs.rmSync(path.join(root, "_candidates", "見出し", "候補.md"));
   const again = await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "候補", heading: "見出し" } });
   assert.equal(again.body.state, "open");
   assert.equal(again.body.cancel_reason, null);
@@ -374,10 +377,10 @@ test("Kickoff の外でタスクの置き場が変わったら、まとめて読
   await board();
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
-  fs.mkdirSync(path.join(root, "タスク候補"), { recursive: true });
-  fs.writeFileSync(path.join(root, "タスク候補", "外で足した.md"), "");
-  bus.publish({ type: "notes", project_id: projectId, path: "タスク/タスク候補/外で足した.md" });
-  bus.publish({ type: "notes", project_id: projectId, path: "タスク/タスク候補/外で足した.md" });
+  fs.mkdirSync(path.join(root, "_candidates"), { recursive: true });
+  fs.writeFileSync(path.join(root, "_candidates", "外で足した.md"), "");
+  bus.publish({ type: "notes", project_id: projectId, path: "_tasks/_candidates/外で足した.md" });
+  bus.publish({ type: "notes", project_id: projectId, path: "_tasks/_candidates/外で足した.md" });
   // タスクの置き場の外の変化は見ない
   bus.publish({ type: "notes", project_id: projectId, path: "ほか.md" });
   await clock.advance(300);

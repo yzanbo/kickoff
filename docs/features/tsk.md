@@ -5,7 +5,7 @@
 ## 一覧とタスク候補・1 件の画面
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| TSK-001 | ツールパネルの「タスク」（ノートの「タスク/番号_名前」と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
+| TSK-001 | ツールパネルの「タスク」（ノートの `_tasks/番号_名前`と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
 | TSK-002 | 「タスク」「タスク候補」のタブ（いつも出す・検索中は両方の結果・見えていないタブに印。`docs/task-screen.md`）。タスクは大グループの見出し（空でも出す。完了・取消ははじめ畳む）の下に状態の小見出しを流れの順（完了確認・完了・取消は行を直に）。行に番号・進み・確かめのベル・取消の理由 | tasks | T:boardModel,taskScreenModel,taskTabsModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
@@ -69,5 +69,5 @@
 | TSK-048 | 実装場所の記録（DB・控え・古いタスクの補完）。実装側の頼むボタンとステップ作成を通った実装中・修正中への移しで上書きし、AI が直に入るときは確かめられる記録を残す（確かめられない記録はないのと同じ）。AI に場所を伝え、チャットで頼まれて違う場所で始めるときは移るかを聞かせる。頼む先の行の［実装の作業場所をここにする］ | tasks | T:tasks/workplace,routes.start,routes.implWorkplace,routes.imports,tools.implWorkplace,migrations.v23 |
 | TSK-066 | チャットが使ったワークツリーのブランチをタスクに記録する（離れても残り、控えにも書く） | tasks | T:recordModel,branches/reads,taskBranches,backup,migrations.v46 |
 | TSK-049 | 頼むボタンの依頼にタスクの行 ID と番号の印（押すたびに新しい番号。人の移しとチャットの入れ替えで消す）を付け、送る直前に行 ID・番号か状態（実装後レビューは実装場所も）が合わない依頼（取り込み直す前の行・前の印も）は送信待ちから外して知らせる。送信待ちから消すと作業を頼まれたチャットを空にする（回は送るとき） | tasks | T:routes.requests,routes.reviewQueue,routes.queueGate,queueGate,start.inChat,queueOps,M |
-| TSK-067 | 設計: ［設計を頼む］で設計中、AI が書き終えると設計確認（「設計/設計.md」 と、番号の印を付けた仕様書。枠から両方を開く）、［実行する］で実装へ。設計中を指定し直した AI のチャットが作業を引き継ぐ | tasks | T:tasks/promptRules,tasks/names,fileTreeModel,aiTextTables,routes.design,tools.locks,workerEdits,routes.stoppedWork,backup,migrations.v47,M |
+| TSK-067 | 設計: ［設計を頼む］で設計中、AI が書き終えると設計確認（「_design/design.md」 と、番号の印を付けた仕様書。枠から両方を開く）、［実行する］で実装へ。設計中を指定し直した AI のチャットが作業を引き継ぐ | tasks | T:tasks/promptRules,tasks/names,fileTreeModel,aiTextTables,routes.design,tools.locks,workerEdits,routes.stoppedWork,backup,migrations.v47,M |
 | TSK-068 | 「次にやること」の枠: 何の作業か（すること）・いまの様子のバッジ・進み・次へ進めるボタン（全部済むと次の状態へ）を 1 か所に出し、下へ流すと 1 行に縮む | tasks | T:nextActionModel,taskNoticesModel,tasks/flow,aiText,tools.findings,M |

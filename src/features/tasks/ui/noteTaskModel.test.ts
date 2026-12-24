@@ -11,10 +11,10 @@ test("ノートの一覧のバッジ: タスクのフォルダに状態、タス
   assert.deepEqual(
     [...noteBadgesOf(board)],
     [
-      ["タスク/0063_ツールパネル", { state: "implementing" }],
-      ["タスク/0002_タスク2", { state: "done" }],
-      ["タスク/タスク候補/案/済んだ.md", { state: "done", label: "完了" }],
-      ["タスク/タスク候補/やめた.md", { state: "cancelled", label: "取消" }],
+      ["_tasks/0063_ツールパネル", { state: "implementing" }],
+      ["_tasks/0002_タスク2", { state: "done" }],
+      ["_tasks/_candidates/案/済んだ.md", { state: "done", label: "完了" }],
+      ["_tasks/_candidates/やめた.md", { state: "cancelled", label: "取消" }],
     ],
   );
 });

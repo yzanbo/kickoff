@@ -16,7 +16,7 @@ import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer
 function setupWaits() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const params = (number: number) => ({ projectId, number });
   const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: params(number) })).body as TaskDetail;
   const save = (number: number, body: Partial<TaskWaitsBody>) => t.api("POST /api/projects/:projectId/tasks/:number/waits", { params: params(number), body: { add: [], remove: [], reasons: [], ...body } });
@@ -171,7 +171,7 @@ test("ノートの一覧でフォルダの名前を変えたとき・AI が相�
   await tasks("待つ側", "相手");
   await save(1, { add: [{ number: 2, reason: null }] });
   const chatId = await linkedChat(1);
-  const renamed = await heard(1, chatId, () => t.notes.files.move(t.project, "タスク/0002_相手", "タスク/0002_ノートで変えた", "user"));
+  const renamed = await heard(1, chatId, () => t.notes.files.move(t.project, "_tasks/0002_相手", "_tasks/0002_ノートで変えた", "user"));
   assert.deepEqual(renamed, { task: true, waits: [[2, "ノートで変えた", "spec_writing"]] });
 
   const other = await linkedChat(2);

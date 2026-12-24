@@ -5,7 +5,7 @@ import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { openWaitsOf } from "@shared/chat/chatWaits";
 import { nextStateOf, taskStateRef as stateRef, workFinishOf, type FinishCounts, type FinishPart } from "@shared/tasks/flow";
 import { REVIEW_DIRS } from "@shared/tasks/names";
-import { askBeforeStart, DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, reviewFileRule, SPEC_FILES, WAITS_ASK_EXCEPTION, WAITS_WHEN } from "@shared/tasks/promptRules";
+import { askBeforeStart, DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, reviewFileRule, SPEC_FILES, SPEC_WRITING_PLACE, WAITS_ASK_EXCEPTION, WAITS_WHEN } from "@shared/tasks/promptRules";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, reviewFallbackBackOf, type ReviewSide } from "@shared/tasks/reviews";
 import { askMoveTo, fixButtonOf } from "@shared/tasks/startButtons";
@@ -117,8 +117,8 @@ function stateHint(t: HintTask): string {
   switch (t.state) {
     case "spec_writing":
       return t.review_completed_count > 0
-        ? `- ${TASK_STATE_LABELS[t.state]}のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（タスクのフォルダの「${REVIEW_DIRS.spec}」か「${REVIEW_DIRS.impl}」フォルダの中の、回の番号の大きいもの）の指摘をもとに、利用者と仕様を考えてください。${SPEC_WRITING_MOVES}`
-        : `- ${TASK_STATE_LABELS[t.state]}のタスクです（利用者と仕様を考えます）。${SPEC_WRITING_MOVES}`;
+        ? `- ${TASK_STATE_LABELS[t.state]}のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（タスクのフォルダの「${REVIEW_DIRS.spec}」か「${REVIEW_DIRS.impl}」フォルダの中の、回の番号の大きいもの）の指摘をもとに、利用者と仕様を考えてください。${SPEC_WRITING_PLACE}${SPEC_WRITING_MOVES}`
+        : `- ${TASK_STATE_LABELS[t.state]}のタスクです（利用者と仕様を考えます）。${SPEC_WRITING_PLACE}${SPEC_WRITING_MOVES}`;
     case "spec_reviewing":
       return reviewingHint("spec", t.review_back_state ?? reviewFallbackBackOf("spec"));
     case "spec_review_fixing":

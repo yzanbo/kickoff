@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { MENU_HELPER } from "../sidebarView.mjs";
 
-const CANDIDATES = "タスク/タスク候補";
+const CANDIDATES = "_tasks/_candidates";
 const NEW_FOLDER = "名称未設定フォルダ";
 const NEW_CANDIDATE = "無題のタスク候補";
 
@@ -112,7 +112,7 @@ export default {
     if (!ctx.state.before) return;
     // 作った置き場ごとゴミ箱に入れ、ゴミ箱からも消す（「タスク」のフォルダも、初めになければ一緒に）
     const paths = await notePaths(ctx);
-    const made = ["タスク", CANDIDATES].find((p) => paths.includes(p) && !ctx.state.before.includes(p));
+    const made = ["_tasks", CANDIDATES].find((p) => paths.includes(p) && !ctx.state.before.includes(p));
     if (!made) return;
     const { trash_id } = await ctx.api("DELETE", `/api/projects/${ctx.fixture.projects.alpha}/note?path=${encodeURIComponent(made)}`);
     await ctx.api("DELETE", `/api/trash/${trash_id}`);

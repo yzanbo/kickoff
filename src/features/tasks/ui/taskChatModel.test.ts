@@ -41,7 +41,7 @@ test("欄の分け方: 直につないだチャットの下に引き継いだ子
     // 孫は子を飛ばして、いちばん近い上に並ぶチャットの下へ
     makeChat(3, { active_at: at(3), parent_chat_id: 2, task: makeChatTask(7, "inherited") }),
     makeChat(4, { active_at: at(9), task: makeChatTask(7) }),
-    makeChat(5, { active_at: at(2), note_path: "タスク/0007_調べる/メモ.md", task: makeChatTask(7, "file") }),
+    makeChat(5, { active_at: at(2), note_path: "_tasks/0007_調べる/メモ.md", task: makeChatTask(7, "file") }),
     makeChat(6, { active_at: at(4), parent_chat_id: 5, task: makeChatTask(7, "inherited") }),
     makeChat(7, { active_at: at(8), archived_at: at(8), task: makeChatTask(7) }),
     makeChat(8, { active_at: at(7), archived_at: at(7), parent_chat_id: 1, task: makeChatTask(7, "inherited") }),
@@ -168,7 +168,7 @@ test("タスクと一緒に開くチャット: 作業を頼まれたチャット
 test("タスクと一緒に開くチャット: どちらの決め方でも、アーカイブ・ノートのチャット・ほかのタスク・ほかのプロジェクトは選ばない", () => {
   const outside = [
     makeChat(1, { task: makeChatTask(7), archived_at: at(1) }),
-    makeChat(1, { task: makeChatTask(7, "file"), note_path: "タスク/0007_a/a.md" }),
+    makeChat(1, { task: makeChatTask(7, "file"), note_path: "_tasks/0007_a/a.md" }),
     makeChat(1, { task: makeChatTask(8) }),
     makeChat(1, { task: makeChatTask(7), project_id: 2 }),
     makeChat(1, { task: null }),
