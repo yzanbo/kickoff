@@ -2,6 +2,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { SqlStatement } from "@shared/database/sqlStatements";
 import { errorMessage } from "@shared/foundation/errors";
+import { createSerial } from "@shared/foundation/serial";
 import type { DbConnection } from "@shared/database/types";
 import { dbApi, dbAt, dbSession } from "@/features/database/ui/api";
 import { alert } from "@/foundation/ui/kit/ask";
@@ -9,7 +10,7 @@ import { useController } from "@/foundation/ui/store";
 import type { DbSqlTab } from "@/features/database/ui/dbClientTabs";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { estimateRowsBytes, useResultBudget } from "@/features/database/ui/state/resultBudget";
-import { setSqlPending } from "@/features/database/ui/state/sqlSessions";
+import { connectionCuts, isSqlClosed, isSqlPending, setSqlPending } from "@/features/database/ui/state/sqlSessions";
 import type { useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
 import { createSqlRunner, type SqlPort, type SqlTarget } from "./sqlRunner";
 import { useIdleFinish } from "./useSqlTabLife";
@@ -17,6 +18,7 @@ import { useIdleFinish } from "./useSqlTabLife";
 const sessionOf = (t: SqlTarget) => dbSession(t.projectId, t.connectionId, t.tabKey);
 
 const sqlPort: SqlPort = {
+  serial: createSerial(),
   send: async (t, body) => {
     const result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/sql", { ...dbAt(t.projectId, t.connectionId, t.worktree), body: { session: t.tabKey, ...body } });
     setSqlPending(t.tabKey, result.in_transaction);
@@ -27,12 +29,15 @@ const sqlPort: SqlPort = {
     dbApi("GET /api/projects/:projectId/db-connections/:connectionId/sessions/:session", sessionOf(t))
       .then((s) => setSqlPending(t.tabKey, s.in_transaction))
       .catch(() => {}),
+  isPending: isSqlPending,
+  isClosed: isSqlClosed,
+  cuts: connectionCuts,
 };
 
 /** 何かした（打つ・流す・続きを読む）は activity で知らせる（10 分の時計を数え直す） */
 export function useSqlRun({ tab, connection, worktree, active, pending, write }: { tab: DbSqlTab; connection: DbConnection; worktree: string | null; active: boolean; pending: boolean; write: ReturnType<typeof useSqlWrite> }) {
   const client = useDbClient();
-  const [{ runs, shown, running, loadingMore }, runner] = useController(() => createSqlRunner(sqlPort), []);
+  const [{ runs, shown, busy, restoring }, runner] = useController(() => createSqlRunner(sqlPort), []);
   const [finishing, setFinishing] = useState(false);
   const target: SqlTarget = { projectId: client.projectId, connectionId: connection.id, worktree, tabKey: tab.key, engine: connection.engine };
 
@@ -48,7 +53,7 @@ export function useSqlRun({ tab, connection, worktree, active, pending, write }:
   };
 
   const execute = async (statements: SqlStatement[]) => {
-    if (running || statements.length === 0) return;
+    if (busy === "run" || statements.length === 0) return;
     activity();
     if (!(await write.confirmRun(statements))) return;
     // 押したときに書き込む間だったか（流している途中に戻っても、この回は同じ様子で流す）
@@ -67,20 +72,21 @@ export function useSqlRun({ tab, connection, worktree, active, pending, write }:
     const request = how === "commit" ? dbApi("POST /api/projects/:projectId/db-connections/:connectionId/sessions/:session/commit", session) : dbApi("POST /api/projects/:projectId/db-connections/:connectionId/sessions/:session/rollback", session);
     await request.then(
       // 何かした（10 分を数え直す）に数えない。時間が来てトランザクションの終わりを待っていたら、ここで読み取り専用に戻す
-      (st) => setSqlPending(tab.key, st.in_transaction),
+      (st) => {
+        setSqlPending(tab.key, st.in_transaction);
+        runner.resume();
+      },
       (e: unknown) => alert(how === "commit" ? "コミットできませんでした" : "取り消せませんでした", errorMessage(e)),
     );
     setFinishing(false);
   };
 
   // 裏のタブの結果が多すぎれば捨て、戻ったら読み取りの文だけ流し直す。流している間は量を数えない（捨てられない）
-  const busy = running || loadingMore;
   const bytes = runs.reduce((sum, r) => sum + (r.result ? estimateRowsBytes(r.result.rows) : 0), 0);
   useResultBudget(`${client.surfaceKey}:${tab.key}`, busy ? 0 : bytes, active, runner.evict);
-  const restoreEvicted = useEffectEvent(() => {
-    if (active) void runner.restore(target);
-  });
-  useEffect(() => restoreEvicted(), [active, busy, runs]);
+  // コミットしていない印が変わっても知らせない（接続を切ったときも印が下り、切った接続をすぐつなぎ直してしまう）
+  const watch = useEffectEvent(() => runner.watch(active ? target : null));
+  useEffect(() => watch(), [runner, active, client.projectId, connection.id, worktree, tab.key]);
 
-  return { runs, shown, setShown: runner.show, running, loadingMore, finishing, activity, execute, more, stop: () => runner.stop(target), finish };
+  return { runs, shown, setShown: runner.show, busy, restoring, finishing, activity, execute, more, stop: () => runner.stop(target), finish };
 }

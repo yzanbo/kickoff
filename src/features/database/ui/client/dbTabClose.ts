@@ -3,7 +3,7 @@ import type { DbConnection } from "@shared/database/types";
 import { confirm } from "@/foundation/ui/kit/ask";
 import type { DbClientTab } from "@/features/database/ui/dbClientTabs";
 import { sqlDrafts } from "@/features/database/ui/state/sqlDrafts";
-import { finishSession } from "@/features/database/ui/state/sqlSessions";
+import { finishSession, markSqlClosed } from "@/features/database/ui/state/sqlSessions";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
 
 interface CloseContext {
@@ -22,7 +22,7 @@ const DB_TAB_CLOSE: { [K in DbClientTab["kind"]]: CloseCheck<K> } = {
     (await confirm({ title: "保存していない変更があります", message: `「${tab.name}」の変更を保存せずに閉じますか？変更は捨てます。`, confirmLabel: "捨てて閉じる", danger: true })) !== null,
   // コミットしていなければ聞き、DB の接続を閉じて書きかけの SQL を消す
   sql: async ({ projectId, surfaceKey, connection }, tab) => {
-    if (connection && !(await finishSession(projectId, connection, tab.key))) return false;
+    if (connection && !(await finishSession(projectId, connection, tab.key, { onClose: () => markSqlClosed(tab.key) }))) return false;
     sqlDrafts.discard(surfaceKey, tab.key);
     return true;
   },

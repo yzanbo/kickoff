@@ -1,7 +1,10 @@
-// SQL のタブの流れ（React に依らない）: 文を 1 つずつ流す・さらに読む・捨てた結果を流し直す・止める
+// SQL のタブの流れ（React に依らない）: 文を 1 つずつ流す・さらに読む・捨てた結果を流し直す・止める。
+// コアは、同じタブに次の文が届くと前の文を止める（core/sqlTabs.ts の sql。SQLite はワーカーごと止めるので、ほかのタブの
+// コミットしていない変更も消える）。流し直しが利用者の文を止めないよう、1 つのタブから送る文は、いつも 1 つだけにする（lane）
 import type { SqlStatement } from "@shared/database/sqlStatements";
 import type { DbEngine, DbQueryResult } from "@shared/database/types";
 import { errorMessage } from "@shared/foundation/errors";
+import type { Serial } from "@shared/foundation/serial";
 import { createCell } from "@/foundation/ui/store";
 import { skipRest } from "./skipRest";
 import { canRestore, evictRuns, replaceRun, type StatementRun } from "./sqlRuns";
@@ -15,101 +18,178 @@ export interface SqlTarget {
   engine: DbEngine;
 }
 
-/** コアとのやり取り（テストでは偽物を渡す） */
+/** コアとのやり取りと、タブ・接続の印（テストでは偽物を渡す） */
 export interface SqlPort {
+  /** タブのキーごとに 1 つずつ流す列。部品を作り直しても、前の部品が送った文はまだ流れているので、ウィンドウで 1 つ */
+  serial: Serial<string>;
   send(target: SqlTarget, body: { sql: string; write: boolean; offset?: number }): Promise<DbQueryResult>;
   /** 流している文を止める（失敗しても投げない） */
   cancel(target: SqlTarget): void;
   /** トランザクションの途中かを聞き直して、「コミットしていない」の印をそろえる（失敗しても投げない） */
   refreshPending(target: SqlTarget): Promise<void>;
+  /** コミットしていない変更があるか（描いたときの値だと、BEGIN の直後に古い値で流し直しを始めうるので、その場で読む） */
+  isPending(tabKey: string): boolean;
+  /** 閉じたタブか（閉じたあとに送ると、閉じた接続を開き直してしまう） */
+  isClosed(tabKey: string): boolean;
+  /** その接続を切った回数（切ったあとに続けて送ると、切った接続をつなぎ直してしまう） */
+  cuts(connectionId: number): number;
 }
 
 export interface SqlRunState {
   runs: StatementRun[];
   /** 表に出している結果（runs.length なら「メッセージ」） */
   shown: number;
-  running: boolean;
-  loadingMore: boolean;
+  /** 利用者の操作（前の文が終わるのを待っている間も。null = なし） */
+  busy: "run" | "more" | null;
+  /** 捨てた結果を流し直しているか */
+  restoring: boolean;
+}
+
+/** 始めた操作 1 つ（終わったあとに流し直しへ進んでよいかを、始めたときと比べる） */
+interface Operation {
+  connectionId: number;
+  stopped: boolean;
+  cuts: number;
 }
 
 export function createSqlRunner(port: SqlPort) {
-  const state = createCell<SqlRunState>({ runs: [], shown: 0, running: false, loadingMore: false });
+  const state = createCell<SqlRunState>({ runs: [], shown: 0, busy: null, restoring: false });
   const patch = (next: Partial<SqlRunState>) => state.set((s) => ({ ...s, ...next }));
-  let stopRequested = false;
-  let restoring = false;
+  /** 見ているタブの流す先（null = 裏のタブ・外した部品。流し直さない） */
+  let watching: SqlTarget | null = null;
+  // いまの利用者の操作と流し直し（それぞれ 1 つまで）
+  let userOp: Operation | null = null;
+  let restoreOp: Operation | null = null;
+
+  const begin = ({ connectionId }: SqlTarget): Operation => ({ connectionId, stopped: false, cuts: port.cuts(connectionId) });
+
+  /** 前の文が終わるのを待ち、まだ送ってよければ送る（待つ間に止めた・替わった・閉じたなら、送らずに null） */
+  const lane = (target: SqlTarget, mayStart: () => boolean, send: () => Promise<DbQueryResult>): Promise<DbQueryResult | null> =>
+    port.serial(target.tabKey, async () => (mayStart() && !port.isClosed(target.tabKey) ? send() : null));
+
+  /** いま流し直してよいか（コミットしていない変更がある間は待つ。PostgreSQL は、流し直しが失敗するとコミットできなくなる） */
+  const mayRestore = (target: SqlTarget) => watching === target && state.get().busy === null && !port.isPending(target.tabKey) && !port.isClosed(target.tabKey);
+
+  /** 捨てた読み取りの文を 1 つ流し直し、済んだら次を見直す */
+  const restore = async () => {
+    const target = watching;
+    if (!target || restoreOp || !mayRestore(target)) return;
+    const run = state.get().runs.find((r) => canRestore(r, target));
+    if (!run) return;
+    const op = begin(target);
+    restoreOp = op;
+    patch({ restoring: true });
+    const { sql, write, connectionId } = run;
+    let next: StatementRun = run;
+    try {
+      const result = await lane(
+        target,
+        () => !op.stopped && mayRestore(target),
+        () => port.send(target, { sql, write }),
+      );
+      if (result) next = { sql, write, connectionId, result };
+    } catch (e) {
+      next = { sql, write, connectionId, ...(op.stopped ? { stopped: true } : { error: errorMessage(e) }) };
+    }
+    restoreOp = null;
+    // 流し直している間に一覧が替わっていたら、答えは捨てる
+    patch({ restoring: false, runs: replaceRun(state.get().runs, run, next) });
+    restoreAfter(op);
+  };
+
+  /** 操作が終わったあとの見直し。止めたなら続けない（止めたのに次の文が流れる。遅れて届いた「止める」が次の文に当たりうる） */
+  const restoreAfter = (op: Operation) => {
+    if (!op.stopped && op.cuts === port.cuts(op.connectionId)) void restore();
+  };
+
+  const endUserOp = (op: Operation) => {
+    if (userOp !== op) return;
+    userOp = null;
+    patch({ busy: null });
+    restoreAfter(op);
+  };
 
   return {
     get: state.get,
     subscribe: state.subscribe,
     show: (shown: number) => patch({ shown }),
 
-    /** 文を 1 つずつ流し、失敗・止めた文で止める（残りは「流していません」で並べる） */
+    /** 文を 1 つずつ流し、失敗・止めた文で止める（残りは「流していません」で並べる）。前の一覧は、送る直前まで残す */
     async execute(target: SqlTarget, statements: readonly SqlStatement[], write: boolean) {
-      if (state.get().running || statements.length === 0) return;
-      stopRequested = false;
-      patch({ running: true, runs: [], shown: 0 });
+      if (state.get().busy === "run" || statements.length === 0) return;
+      const op = begin(target);
+      userOp = op;
+      patch({ busy: "run" });
       const done: StatementRun[] = [];
-      for (const s of statements) {
-        if (stopRequested) break;
-        const run: StatementRun = { sql: s.text, write };
+      for (const { text: sql } of statements) {
+        const run: StatementRun = { sql, write, connectionId: target.connectionId };
         try {
-          run.result = await port.send(target, { sql: s.text, write });
+          const result = await lane(
+            target,
+            () => !op.stopped,
+            () => {
+              if (done.length === 0) patch({ runs: [], shown: 0 });
+              return port.send(target, { sql, write });
+            },
+          );
+          if (!result) break;
+          run.result = result;
         } catch (e) {
-          if (stopRequested) run.stopped = true;
+          if (op.stopped) run.stopped = true;
           else run.error = errorMessage(e);
         }
         done.push(run);
-        patch({ runs: skipRest(statements, done, write), shown: done.length - 1 });
+        patch({ runs: skipRest(statements, done), shown: done.length - 1 });
         if (run.error || run.stopped) break;
       }
       if (done.some((r) => r.error || r.stopped)) await port.refreshPending(target);
-      patch({ running: false });
+      endUserOp(op);
     },
 
     /** 「さらに読む」: 同じ文を流し直し、読んだ行の数だけ飛ばして続きを足す（読み取りの文だけ） */
     async more(target: SqlTarget, index: number) {
-      const { runs, running, loadingMore } = state.get();
+      const { runs, busy } = state.get();
       const run = runs[index];
-      if (!run?.result || running || loadingMore) return;
-      patch({ loadingMore: true });
-      const { result } = run;
-      let next: StatementRun;
+      if (!run?.result || busy) return;
+      const op = begin(target);
+      userOp = op;
+      patch({ busy: "more" });
+      const { sql, write, result } = run;
       try {
-        const page = await port.send(target, { sql: run.sql, write: run.write, offset: result.rows.length });
-        next = { ...run, moreError: undefined, result: { ...page, rows: [...result.rows, ...page.rows], duration_ms: result.duration_ms + page.duration_ms } };
+        const page = await lane(
+          target,
+          () => !op.stopped && userOp === op,
+          () => port.send(target, { sql, write, offset: result.rows.length }),
+        );
+        if (page) patch({ runs: replaceRun(state.get().runs, run, { ...run, moreError: undefined, result: { ...page, rows: [...result.rows, ...page.rows], duration_ms: result.duration_ms + page.duration_ms } }) });
       } catch (e) {
-        next = { ...run, moreError: errorMessage(e) };
+        patch({ runs: replaceRun(state.get().runs, run, { ...run, moreError: op.stopped ? "止めました" : errorMessage(e) }) });
       }
-      patch({ runs: replaceRun(state.get().runs, run, next), loadingMore: false });
+      endUserOp(op);
     },
 
+    /** 流している文と、待っている操作を止める */
     stop(target: SqlTarget) {
-      stopRequested = true;
+      if (userOp) userOp.stopped = true;
+      if (restoreOp) restoreOp.stopped = true;
       port.cancel(target);
     },
 
     /** 裏のタブの結果が多すぎるので捨てる */
     evict: () => patch({ runs: evictRuns(state.get().runs) }),
 
-    /** 捨てた読み取りの文を流し直す */
-    async restore(target: SqlTarget) {
-      const { runs, running, loadingMore } = state.get();
-      if (running || loadingMore || restoring || !runs.some((r) => canRestore(r, target.engine))) return;
-      restoring = true;
-      const next: StatementRun[] = [];
-      for (const r of runs) {
-        if (!canRestore(r, target.engine)) {
-          next.push(r);
-          continue;
-        }
-        try {
-          next.push({ sql: r.sql, write: r.write, result: await port.send(target, { sql: r.sql, write: r.write }) });
-        } catch (e) {
-          next.push({ sql: r.sql, write: r.write, error: errorMessage(e) });
-        }
-      }
-      patch({ runs: next });
-      restoring = false;
+    /** 見ているタブか（流す先。裏のタブなら null）が変わった */
+    watch(target: SqlTarget | null) {
+      watching = target;
+      void restore();
+    },
+
+    /** コミット・取り消しのボタンが済んだ */
+    resume: () => void restore(),
+
+    /** 部品を外した（利用者の「すべて流す」は最後まで流し、流し直しだけやめる） */
+    dispose() {
+      watching = null;
     },
   };
 }

@@ -10,14 +10,31 @@ const pending = createTabFlags();
 /** そのタブがトランザクションの途中かを覚える（変わったときだけ知らせる） */
 export const setSqlPending = (key: string, inTransaction: boolean) => pending.set(key, inTransaction);
 
+/** そのタブがトランザクションの途中か（描く中では useSqlPending で読む） */
+export const isSqlPending = (key: string): boolean => pending.has(key);
+
+/** 閉じた SQL のタブ（キーは使い回さないので、外さない） */
+const closed = new Set<string>();
+
+/** タブを閉じた印を付ける（待っている文を、閉じたあとに送らせない） */
+export const markSqlClosed = (key: string) => void closed.add(key);
+
+export const isSqlClosed = (key: string): boolean => closed.has(key);
+
+/** 接続を切った回数（接続ごと） */
+const cuts = new Map<number, number>();
+
+/** その接続を切った回数（流し始めたときと違えば、続きを送ってつなぎ直さない） */
+export const connectionCuts = (connectionId: number): number => cuts.get(connectionId) ?? 0;
+
 /** そのタブがトランザクションの途中か */
 export const useSqlPending = (key: string): boolean => pending.useFlag(key);
 
 /**
  * SQL のタブを閉じる・切る前に、コミットしていなければ「コミット / 取り消す」を聞いてから接続を閉じる（取り消すなら接続を閉じて捨てる）。
- * やめたら false（タブを閉じない）
+ * やめたら false（タブを閉じない）。onClose は、閉じると決まって接続を閉じる直前に呼ぶ
  */
-export async function finishSession(projectId: number, c: DbConnection, session: string, title = "コミットしていない変更があります"): Promise<boolean> {
+export async function finishSession(projectId: number, c: DbConnection, session: string, { title = "コミットしていない変更があります", onClose }: { title?: string; onClose?: () => void } = {}): Promise<boolean> {
   const { in_transaction } = await dbApi("GET /api/projects/:projectId/db-connections/:connectionId/sessions/:session", dbSession(projectId, c.id, session)).catch(() => ({ in_transaction: false }));
   if (in_transaction) {
     const choice = await choose({
@@ -37,6 +54,7 @@ export async function finishSession(projectId: number, c: DbConnection, session:
       return false;
     }
   }
+  onClose?.();
   await dbApi("DELETE /api/projects/:projectId/db-connections/:connectionId/sessions/:session", dbSession(projectId, c.id, session)).catch(() => {});
   setSqlPending(session, false);
   return true;
@@ -47,6 +65,8 @@ export async function finishSession(projectId: number, c: DbConnection, session:
  * コミットしていない SQL のタブがあれば、取り消して切るか聞く（やめたら切らない）
  */
 export async function disconnectConnection(projectId: number, c: DbConnection): Promise<void> {
+  // 切ると、流している文は答えの前に失敗で返るので、頼む前に数える
+  cuts.set(c.id, connectionCuts(c.id) + 1);
   try {
     let result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/disconnect", { ...dbOne(projectId, c.id), body: { force: false } });
     if (!result.disconnected) {

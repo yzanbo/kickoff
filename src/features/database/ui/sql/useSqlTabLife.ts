@@ -11,7 +11,7 @@ import { finishSession } from "@/features/database/ui/state/sqlSessions";
 export function useIdleFinish(pending: boolean, connection: DbConnection, session: string): () => void {
   const client = useDbClient();
   const lastActive = useRef(Date.now());
-  const finish = useEffectEvent(() => finishSession(client.projectId, connection, session, "10 分何もしていないので、接続を切ります"));
+  const finish = useEffectEvent(() => finishSession(client.projectId, connection, session, { title: "10 分何もしていないので、接続を切ります" }));
   useEffect(() => {
     if (!pending) return;
     let timer: number | undefined;

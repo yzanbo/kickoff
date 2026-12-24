@@ -10,12 +10,15 @@ import { RowsExport } from "@/features/database/ui/table/RowsExport";
 
 export function RunResult({
   run,
+  evictedNote,
   env,
   canMore,
   loadingMore,
   onMore,
 }: {
   run: StatementRun;
+  /** 捨てた結果の代わりに出す文（sqlResultLabels.ts の evictedNote） */
+  evictedNote: string;
   /** 結果の情報の行の環境の一文（sqlResultLabels.ts の envSentence） */
   env: string;
   canMore: boolean;
@@ -31,7 +34,7 @@ export function RunResult({
       </div>
     );
   }
-  if (run.evicted) return <p className="db-sql-note small muted">ほかのタブの結果と合わせて多くなったので、この結果は捨てました。読み取りの文は、このタブに戻ると流し直します（書く文は流し直しません）。</p>;
+  if (run.evicted) return <p className="db-sql-note small muted">{evictedNote}</p>;
   if (run.error) {
     return (
       <div className="db-sql-error">

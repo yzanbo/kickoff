@@ -7,6 +7,8 @@ export interface StatementRun {
   sql: string;
   /** 流したときに書き込む間だったか（「さらに読む」も同じ様子で流す） */
   write: boolean;
+  /** 流した接続（替えたあとに、前の接続の文を新しい接続で流さない） */
+  connectionId: number;
   result?: DbQueryResult;
   error?: string;
   stopped?: boolean;
@@ -19,10 +21,10 @@ export interface StatementRun {
 }
 
 /** 行のある結果を「捨てた」にする（行を返さない文の結果は小さいので残す） */
-export const evictRuns = (runs: StatementRun[]): StatementRun[] => runs.map((r) => (r.result && r.result.columns.length > 0 ? { sql: r.sql, write: r.write, evicted: true } : r));
+export const evictRuns = (runs: StatementRun[]): StatementRun[] => runs.map((r) => (r.result && r.result.columns.length > 0 ? { sql: r.sql, write: r.write, connectionId: r.connectionId, evicted: true } : r));
 
-/** 流し直す文か（捨てた読み取りの文だけ。書く文は、もう一度書き込んでしまうので流し直さない） */
-export const canRestore = (run: StatementRun, engine: DbEngine): boolean => run.evicted === true && isReadOnlyStatement(run.sql, engine);
+/** 流し直す文か（同じ接続で流して捨てた、読み取りの文だけ。書く文は、もう一度書き込んでしまうので流し直さない） */
+export const canRestore = (run: StatementRun, on: { engine: DbEngine; connectionId: number }): boolean => run.evicted === true && run.connectionId === on.connectionId && isReadOnlyStatement(run.sql, on.engine);
 
 /** 一覧の中の、from と同じ物だけを to に替える（なければ同じ一覧のまま） */
 export const replaceRun = (runs: StatementRun[], from: StatementRun, to: StatementRun): StatementRun[] => (runs.includes(from) ? runs.map((r) => (r === from ? to : r)) : runs);

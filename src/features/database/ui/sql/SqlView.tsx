@@ -18,7 +18,7 @@ import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { DbWriteNotice } from "@/features/database/ui/write/DbWriteNotice";
 import { SqlEditor, type SqlEditorHandle } from "./SqlEditor";
 import { RunMessages, RunResult } from "./SqlRunResult";
-import { envSentence, runTabLabel } from "./sqlResultLabels";
+import { envSentence, evictedNote, runTabLabel } from "./sqlResultLabels";
 import { useSqlRun } from "./useSqlRun";
 import { SqlHistoryButton } from "./SqlHistory";
 import { sqlDrafts } from "@/features/database/ui/state/sqlDrafts";
@@ -38,7 +38,8 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
   const initial = useMemo(() => sqlDrafts.read(client.surfaceKey, tab.key), [client.surfaceKey, tab.key]);
   const pending = useSqlPending(tab.key);
   const write = useSqlWrite(connection, pending);
-  const { runs, shown, setShown, running, loadingMore, finishing, activity, execute, more, stop, finish } = useSqlRun({ tab, connection, worktree, active, pending, write });
+  const { runs, shown, setShown, busy, restoring, finishing, activity, execute, more, stop, finish } = useSqlRun({ tab, connection, worktree, active, pending, write });
+  const running = busy === "run";
   const { paneRef: heightPaneRef, ...height } = useDragSize<HTMLDivElement>({ setting: storage.settings.sqlEditorHeight, axis: "y", unit: "%", min: 15, max: 85 });
 
   // 補完に使うテーブルと列（接続の既定の DB・スキーマ）
@@ -89,14 +90,14 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
       )}
       <div ref={heightPaneRef} className="db-sql-top" style={{ height: `${height.size}%` }}>
         <div className="db-sql-toolbar bar">
-          <SqlConnectionPill connection={connection} tabKey={tab.key} disabled={running || write.on} />
+          <SqlConnectionPill connection={connection} tabKey={tab.key} disabled={busy !== null || restoring || write.on} />
           <button type="button" className="btn" data-size="sm" disabled={running} onClick={() => run(false)} {...runKeyProps}>
             <Play size={13} aria-hidden /> 流す
           </button>
           <button type="button" className="btn" data-size="sm" disabled={running} onClick={() => run(true)} {...runAllKeyProps}>
             <PlayCircle size={13} aria-hidden /> すべて流す
           </button>
-          {running && (
+          {busy !== null && (
             <button type="button" className="btn btn-danger" data-size="sm" onClick={stop}>
               <Square size={12} aria-hidden /> 止める
             </button>
@@ -166,9 +167,10 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
         {current && (
           <RunResult
             run={current}
+            evictedNote={evictedNote(current, { connectionId: connection.id, pending })}
             env={envSentence(connection)}
             canMore={!running && isReadOnlyStatement(current.sql, connection.engine)}
-            loadingMore={loadingMore}
+            loadingMore={busy === "more"}
             onMore={() => more(shown)}
           />
         )}
