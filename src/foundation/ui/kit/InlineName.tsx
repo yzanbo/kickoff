@@ -87,8 +87,11 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
       onChange={(e) => setValue(e.target.value)}
       onKeyDown={(e) => {
         // 日本語入力の変換確定の Enter では決定しない（matchKeyOf が合わせない）
-        if (matchKeyOf(e, fieldKeys.commit)) finish(true);
-        else if (matchKeyOf(e, fieldKeys.cancel)) {
+        if (matchKeyOf(e, fieldKeys.commit)) {
+          // ここで使い切る（欄を閉じてピントを戻した先がボタンのとき、同じ Enter の続き（keypress）で、そのボタンが押されないように）
+          e.preventDefault();
+          finish(true);
+        } else if (matchKeyOf(e, fieldKeys.cancel)) {
           // 取り消しだけにする（同じ Esc で、欄を囲むポップオーバー・右の欄・設定などの <dialog> まで閉じないように）
           consumeKey(e, { immediate: true });
           finish(false);

@@ -1,6 +1,6 @@
 import { Paperclip, SquarePen } from "lucide-react";
 import { useMemo } from "react";
-import { startDraftDrag } from "@/features/chatList/ui";
+import { itemProps, startDraftDrag } from "@/features/chatList/ui";
 import { draftRowClass } from "./chatRowClass";
 import { draftTitleOf, hasDraftAttachments, openDraft, useAllDrafts, useDraftMenu, useDraftSelected, type PlacedDraft } from "@/features/chatPanel/ui";
 import { ChatRowFace } from "./ChatRowFace";
@@ -13,7 +13,7 @@ export function useProjectDrafts(projectId: number): PlacedDraft[] {
 
 /**
  * サイドバーのプロジェクトの、送る前の新しいチャット（チャットタブ・プロジェクトのチャット欄で書いている途中）。
- * ボードの「下書き」の列と同じもの。押すとそのパネルで開き（別の画面のものは、その画面へ移ってから）、右クリックはチャットの行と同じ並びのメニュー（useDraftMenu。ピン留めしたものは「固定」に出す）。
+ * ボードの「下書き」の列と同じもの。押す・Space でそのパネルで開き（別の画面のものは、その画面へ移ってから）、Enter・ダブルクリックで名前を変え、右クリックはチャットの行と同じ並びのメニュー（useDraftMenu。ピン留めしたものは「固定」に出す）。
  * ドラッグしてグループ（・グループなし）へ落とすと、作成先のグループを変える（送ったときにそのグループに入る。落とし先はまとまりを包む要素）
  */
 export function DraftRows({ drafts }: { drafts: readonly PlacedDraft[] }) {
@@ -29,7 +29,7 @@ export function DraftRows({ drafts }: { drafts: readonly PlacedDraft[] }) {
 
 /** 下書きの 1 行（チャットの行の並びの中にも置ける。手動の並びでタブの位置に合わせるとき） */
 export function DraftRow({ draft }: { draft: PlacedDraft }) {
-  const { open, nameInput, menu } = useDraftMenu(draft);
+  const { open: openMenu, rename, nameInput, item, menu } = useDraftMenu(draft);
   const selected = useDraftSelected(draft);
   const slot = (
     <span className="status-slot draft-slot" aria-hidden>
@@ -48,14 +48,15 @@ export function DraftRow({ draft }: { draft: PlacedDraft }) {
   return (
     <li className="chat-row-item">
       <button
+        ref={item}
         type="button"
         className={draftRowClass({ pinned: draft.pinned, selected })}
         aria-current={selected || undefined}
         title="下書き（ドラッグでグループへ移す・右クリックで名前の変更・ピン留め・グループやプロジェクトの変更・削除）"
         draggable
         onDragStart={(e) => startDraftDrag(e, draft)}
-        onClick={() => openDraft(draft)}
-        onContextMenu={open}
+        {...itemProps({ open: () => openDraft(draft), rename, row: true })}
+        onContextMenu={openMenu}
       >
         {/* チャットの行と同じ中身（状態の印の代わりに鉛筆） */}
         <ChatRowFace

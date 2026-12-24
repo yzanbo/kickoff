@@ -1,6 +1,7 @@
 import { SquarePen } from "lucide-react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useProjects, ProjectChip } from "@/features/projects/ui";
+import { itemProps } from "@/features/chatList/ui";
 import { openDraft, useDraftMenu, useDraftSelected, type PlacedDraft } from "@/features/chatPanel/ui";
 import { NEW_CHAT_TITLE } from "@/features/chat/ui";
 
@@ -15,7 +16,7 @@ export function DraftCards({ drafts, showProject = false }: { drafts: readonly P
 
 /**
  * 下書きのカード。名前（付けていなければ、書いている途中の文があれば「書きかけ」）と、書いている途中の文の初めの数行を出す。
- * 押すとそのタブを表示し、右クリックはチャットのカードと同じ並びのメニュー（useDraftMenu。名前の変更はカードの名前を入力欄にする）
+ * 押す・Space でそのタブを表示し、Enter で名前を変え、右クリックはチャットのカードと同じ並びのメニュー（useDraftMenu。名前の変更はカードの名前を入力欄にする）
  */
 export function DraftCard({
   draft,
@@ -26,7 +27,7 @@ export function DraftCard({
   project?: { id: number; name: string };
 }) {
   const written = draft.text.trim();
-  const { open, nameInput, menu } = useDraftMenu(draft);
+  const { open: openMenu, rename, nameInput, item, menu } = useDraftMenu(draft);
   const selected = useDraftSelected(draft);
   const title = draft.title ?? (written ? "書きかけ" : NEW_CHAT_TITLE);
   const head = (
@@ -46,11 +47,12 @@ export function DraftCard({
         </div>
       ) : (
         <button
+          ref={item}
           type="button"
           className={cx("draft-card", selected && "selected")}
           title={project ? `プロジェクト「${project.name}」で入力中の新しいチャット（押すと開きます。右クリックで名前の変更・削除など）` : "右側で入力中の新しいチャット（右クリックで名前の変更・削除など）"}
-          onClick={() => openDraft(draft)}
-          onContextMenu={open}
+          {...itemProps({ open: () => openDraft(draft), rename })}
+          onContextMenu={openMenu}
         >
           {head}
           {written && <span className="draft-card-text">{written}</span>}
