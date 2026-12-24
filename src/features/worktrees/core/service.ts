@@ -10,6 +10,7 @@ import { requireFree, type ChatRunPort, type ChatStoreDeps } from "@/features/ch
 import { hasGitWorkplace } from "@/features/projects/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
 import type { ResolvedBase } from "@/foundation/core/workplace/bases";
+import type { WorktreeHow, WorktreeMaking } from "@/foundation/core/workplace/kit";
 import { assertBranchName } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeBaseStatuses } from "./bases/facts";
@@ -39,7 +40,9 @@ export interface WorktreeServiceDeps {
 /** 作ったワークツリー（create の答え） */
 export interface CreatedWorktree {
   worktree: GitWorktree | undefined;
+  /** もうあるワークツリーを使ったのではない（取り出しただけのブランチでも true。消してよいかは how で見る） */
   created: boolean;
+  how: WorktreeHow;
   base: ResolvedBase | null;
   list: GitWorktree[];
 }
@@ -76,16 +79,17 @@ export class WorktreeService {
   /**
    * ワークツリーを作る（ブランチがあれば取り出し、同じブランチのものがあれば使い回す）。新しく作ったときだけ実行環境（ポートの範囲・組の名前）を整える。
    * 元（base）を番号に直すのも、食い違いを断るのもここだけ（bases/origin.ts）。省けば fromDir（省けば本体）のいまのブランチから作る。
-   * onlyNew なら、もうあるブランチ・ワークツリーは使わずに断る（作る人の WorkplaceCreator と同じ）。
+   * onlyNew なら、もうあるブランチ・ワークツリーは使わずに断る（作る人の WorkplaceCreator と同じ）。making は途中で止める合図など（同じく WorktreeMaking）。
    * 何から作ったかは覚えておく（bases/record.ts）。worktree は作った・使い回したワークツリー、base は新しいブランチを作った元（取り出しただけなら null）、list は色を付けていない一覧
    */
-  async create(project: Project, branch: string, { base = null, fromDir = project.repo_path, onlyNew = false }: { base?: WorktreeBase | null; fromDir?: string; onlyNew?: boolean } = {}): Promise<CreatedWorktree> {
+  async create(project: Project, branch: string, { base = null, fromDir = project.repo_path, onlyNew = false, making }: { base?: WorktreeBase | null; fromDir?: string; onlyNew?: boolean; making?: WorktreeMaking } = {}): Promise<CreatedWorktree> {
     await assertBranchName(branch);
     const repo = project.repo_path;
     const origin = await worktreeOriginOf(repo, branch, { base, fromDir, onlyNew, recorded: await this.deps.bases.of(repo, branch) });
     const { list, how } = await addWorktree(repo, branch, {
       origin,
       onlyNew,
+      making,
       onCreated: async (made) => {
         await this.deps.envs.prepare(project, made);
       },
@@ -93,7 +97,7 @@ export class WorktreeService {
     await this.deps.bases.made({ projectId: project.id, repo, branch, how, base: origin.base });
     // フォルダができた時点の見張りの知らせで取り直した一覧には、まだ元の記録がない
     if (how !== "reused") this.deps.changed(project.id);
-    return { worktree: list.find((w) => w.branch === branch && !w.main), created: how !== "reused", base: origin.base, list };
+    return { worktree: list.find((w) => w.branch === branch && !w.main), created: how !== "reused", how, base: origin.base, list };
   }
 
   /** やりたいことの概要から、ブランチ名の案を AI に出してもらう（軽いモデルで 1 回だけ。いまあるブランチと同じ名前は除く。案が作れなければ 400） */

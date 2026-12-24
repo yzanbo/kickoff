@@ -6,19 +6,24 @@ import { worktreeBaseLabel } from "@shared/foundation/worktreeBase";
 import { runCommand } from "@/foundation/core/system/exec";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
-import { assertBranchName, branchMatcher, gitPrefix, hasRef, isIgnored } from "@/foundation/core/workplace/reads";
+import type { WorktreeHow, WorktreeMaking } from "@/foundation/core/workplace/kit";
+import { assertBranchName, branchMatcher, gitPrefix, hasRef, isIgnored, shaOf } from "@/foundation/core/workplace/reads";
 import { branchesInUse, forgetWorktrees, listWorktrees, repoTop, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import { branchTaken, originChanged, type WorktreeOrigin } from "./bases/origin";
 
 /** 新しいワークツリーへ、本体から写すフォルダ（Git で無視していて、作り直すのに時間がかかるもの） */
 const CARRY_DIRS = ["node_modules"];
 
+/** 写したフォルダか（一番上からの相対。フォルダは「/」で終わる。プロジェクトのフォルダがリポジトリの中のフォルダなら、その中にも写す） */
+export const isCarriedDir = (file: string) => CARRY_DIRS.some((dir) => file === `${dir}/` || file.endsWith(`/${dir}/`));
+
 /**
  * 作ったばかりのワークツリーを、すぐ作業できるようにする: 本体の node_modules などを APFS の複製（cp -c。中身を共有するので容量はほぼ増えない）で写す。
  * 本物のフォルダとして写すので、ワークツリーで npm install しても本体は変わらず、リンク先をたどらない道具（Vite の配信の制限など）でも困らない。
- * Git で無視していないもの・ワークツリーにすでにあるもの・本体にないものは写さない。写せなくても（APFS でないなど）ワークツリーの作成は失敗させない
+ * Git で無視していないもの・ワークツリーにすでにあるもの・本体にないものは写さない。写せなくても（APFS でないなど）ワークツリーの作成は失敗させない。
+ * signal で止めたら、写しかけを残したまま理由の例外を投げる（消すのには時間がかかるので、片付ける側がワークツリーごと消す）
  */
-export async function prepareWorktree(repo: string, target: string): Promise<string[]> {
+export async function prepareWorktree(repo: string, target: string, signal?: AbortSignal): Promise<string[]> {
   const carried: string[] = [];
   for (const dir of CARRY_DIRS) {
     const from = path.join(repo, dir);
@@ -27,9 +32,10 @@ export async function prepareWorktree(repo: string, target: string): Promise<str
     if (await fs.stat(to).catch(() => null)) continue;
     if (!(await isIgnored(repo, dir))) continue;
     try {
-      await runCommand("cp", ["-c", "-R", from, to], { timeout: 120_000 });
+      await runCommand("cp", ["-c", "-R", from, to], { timeout: 120_000, signal });
       carried.push(dir);
     } catch (e) {
+      signal?.throwIfAborted();
       console.warn(`[worktree] ${dir} を写せませんでした`, e);
       await fs.rm(to, { recursive: true, force: true }).catch(() => undefined);
     }
@@ -37,10 +43,19 @@ export async function prepareWorktree(repo: string, target: string): Promise<str
   return carried;
 }
 
-/** 作ったワークツリー: how = 新しいブランチを作った・もうあるブランチを取り出した・もうあるワークツリーを使った */
+/** 新しいブランチを作る（追いかける先は付けない）。作れなければ notMade を呼んで投げる */
+async function makeBranch(repo: string, branch: string, sha: string, notMade: () => void): Promise<void> {
+  try {
+    await git(repo).run(["branch", "--no-track", branch, sha]);
+  } catch (e) {
+    notMade();
+    throw (await hasRef(repo, `refs/heads/${branch}`)) ? new Conflict(branchTaken(branch)) : e;
+  }
+}
+
 export interface AddedWorktree {
   list: GitWorktree[];
-  how: "branched" | "checked_out" | "reused";
+  how: WorktreeHow;
 }
 
 /**
@@ -49,9 +64,10 @@ export interface AddedWorktree {
  * プロジェクトのフォルダがリポジトリの中のフォルダで、取り出すコミットにそのフォルダがなければ（まだコミットしていない）、ワークツリーの中に出てこないので断る（400）。
  * 作ったら、本体の node_modules などを写してすぐ作業できるようにし（prepareWorktree。リポジトリの一番上の分も）、onCreated に作ったワークツリーを渡す
  * （ワークツリーの実行環境。もうあるワークツリーを使い回したときは呼ばない）。
+ * making で途中で止められる: git worktree add は止めず（途中で止めると、全部のファイルが変更に見えるワークツリーが残る）、終わってから合図を見る。node_modules を写す間は止める。
  * 新しいブランチには、追いかける先を付けない。onlyNew なら、もうあるブランチ・ワークツリーは使わずに断る（元を決めてからここまでの間に、ほかが作ったとき）
  */
-export async function addWorktree(repo: string, branch: string, { origin, onlyNew = false, onCreated }: { origin?: WorktreeOrigin; onlyNew?: boolean; onCreated?: (worktree: GitWorktree) => Promise<void> } = {}): Promise<AddedWorktree> {
+export async function addWorktree(repo: string, branch: string, { origin, onlyNew = false, onCreated, making }: { origin?: WorktreeOrigin; onlyNew?: boolean; onCreated?: (worktree: GitWorktree) => Promise<void>; making?: WorktreeMaking } = {}): Promise<AddedWorktree> {
   await assertBranchName(branch);
   const [target, prefix] = await Promise.all([worktreeRootFor(repo, branch), gitPrefix(repo)]);
   const exists = await hasRef(repo, `refs/heads/${branch}`);
@@ -71,13 +87,22 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
       throw new Invalid(`プロジェクトフォルダ（${prefix}）が ${place} にまだないため、ワークツリーに出てきません。先にフォルダをコミットしてください`);
     }
   }
-  await git(repo).run(["worktree", "add", ...(exists ? [target, branch] : origin?.base ? ["--no-track", "-b", branch, target, origin.base.sha] : ["-b", branch, target])]);
+  const how = exists ? "checked_out" : "branched";
+  const sha = exists ? await shaOf(repo, `refs/heads/${branch}`) : (origin?.base?.sha ?? (await shaOf(repo, "HEAD")));
+  making?.onMaking?.({ how, sha });
+  making?.signal?.throwIfAborted();
+  // ブランチは先に作る（worktree add の -b だと、断られたとき、ほかが同じ名前で作ったのか、作ったあとで失敗したのかを見分けられない）
+  const branched = !exists && sha !== null;
+  if (branched) await makeBranch(repo, branch, sha, () => making?.onMaking?.(null));
+  await git(repo).run(["worktree", "add", ...(exists || branched ? [target, branch] : ["-b", branch, target])]);
   forgetWorktrees(repo);
+  making?.signal?.throwIfAborted();
   const top = await repoTop(repo);
-  if (prefix) await prepareWorktree(path.join(top, prefix), path.join(target, prefix));
-  await prepareWorktree(top, target);
+  if (prefix) await prepareWorktree(path.join(top, prefix), path.join(target, prefix), making?.signal);
+  await prepareWorktree(top, target, making?.signal);
   const list = await listWorktrees(repo);
   const made = list.find((w) => w.root === target);
   if (made && onCreated) await onCreated(made);
-  return { list, how: exists ? "checked_out" : "branched" };
+  making?.signal?.throwIfAborted();
+  return { list, how };
 }

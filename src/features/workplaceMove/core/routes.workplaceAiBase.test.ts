@@ -87,6 +87,7 @@ test("確かめたあとで、ほかのチャットが同じ名前のワーク�
   const creator = ctx.k.workplace.creator();
   let theirs = "";
   ctx.k.workplace.provideCreator({
+    ...creator,
     createWorktree: async (target, branch, origin) => {
       theirs = (await creator.createWorktree(target, branch, { ...origin, onlyNew: false })).folder;
       fs.writeFileSync(path.join(theirs, "b.txt"), "ほかのチャットの作業\n");

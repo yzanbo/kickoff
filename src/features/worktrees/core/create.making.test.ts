@@ -1,0 +1,74 @@
+// 作るのを途中で止める・作る前に控える（予約の移動が、作りかけを片付けられるように）
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { tempDir } from "@/foundation/core/testing/tempDir";
+import { until } from "@/foundation/core/testing/until";
+import { addWorktree } from "./create";
+
+function repoWithModules() {
+  const root = tempDir({ real: true });
+  const { dir: repo, git } = gitRepo({ dir: path.join(root, "app"), files: { ".gitignore": "node_modules/\n", "a.txt": "a\n" } });
+  fs.mkdirSync(path.join(repo, "node_modules", "pkg"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "node_modules", "pkg", "index.js"), "1");
+  return { repo, git, head: git("rev-parse", "HEAD").trim(), folderOf: (branch: string) => path.join(root, "app-worktrees", branch) };
+}
+
+test("onMaking: 新しく作る・もうあるブランチを取り出すときは、作る前に伝える。もうあるワークツリーを使うときは呼ばない", async () => {
+  const { repo, git, head, folderOf } = repoWithModules();
+  const plans: unknown[] = [];
+  const making = { onMaking: (plan: unknown) => plans.push([plan, git("branch", "--list", "new").trim()]) };
+  assert.equal((await addWorktree(repo, "new", { making })).how, "branched");
+  assert.deepEqual(plans, [[{ how: "branched", sha: head }, ""]]);
+  assert.equal((await addWorktree(repo, "new", { making })).how, "reused");
+  assert.equal(plans.length, 1);
+  git("branch", "old");
+  assert.equal((await addWorktree(repo, "old", { making })).how, "checked_out");
+  assert.deepEqual((plans[1] as unknown[])[0], { how: "checked_out", sha: head });
+  assert.ok(fs.existsSync(folderOf("old")));
+});
+
+test("作る前に止めたら、ブランチもワークツリーも作らない", async () => {
+  const { repo, git, folderOf } = repoWithModules();
+  const stop = new AbortController();
+  await assert.rejects(addWorktree(repo, "new", { making: { signal: stop.signal, onMaking: () => stop.abort(new Error("やめた")) } }), /やめた/);
+  assert.equal(git("branch", "--list", "new").trim(), "");
+  assert.ok(!fs.existsSync(folderOf("new")));
+});
+
+test("ワークツリーを取り出す間に止めたら、取り出し終えてから止める（node_modules は写さず、実行環境の用意もしない）", async () => {
+  const { repo, folderOf } = repoWithModules();
+  // 取り出したあとのフックで待たせ、その間に止める
+  const waiting = path.join(repo, ".git", "waiting");
+  const go = path.join(repo, ".git", "go");
+  fs.mkdirSync(path.join(repo, ".git", "hooks"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), `#!/bin/sh\ntouch "${waiting}"\nwhile [ ! -f "${go}" ]; do sleep 0.02; done\n`, { mode: 0o755 });
+  const stop = new AbortController();
+  let prepared = false;
+  const made = addWorktree(repo, "new", { making: { signal: stop.signal }, onCreated: async () => void (prepared = true) });
+  const failed = assert.rejects(made, /やめた/);
+  await until(() => fs.existsSync(waiting), 10_000);
+  stop.abort(new Error("やめた"));
+  fs.writeFileSync(go, "");
+  await failed;
+  assert.equal(fs.readFileSync(path.join(folderOf("new"), "a.txt"), "utf8"), "a\n");
+  assert.ok(!fs.existsSync(path.join(folderOf("new"), "node_modules")));
+  assert.equal(prepared, false);
+  // 一覧にはすぐ出る（片付ける側が探せる）
+  assert.ok((await listWorktrees(repo)).some((w) => w.branch === "new"));
+});
+
+test("作る直前に、ほかが同じ名前のブランチを作っていたら断り、何も作っていないと伝え直す", async () => {
+  const { repo, git, head } = repoWithModules();
+  const plans: unknown[] = [];
+  const onMaking = (plan: unknown) => {
+    plans.push(plan);
+    if (plan) git("branch", "new");
+  };
+  await assert.rejects(addWorktree(repo, "new", { making: { onMaking } }), /同じ名前のブランチ「new」がもうあります/);
+  assert.deepEqual(plans, [{ how: "branched", sha: head }, null]);
+  assert.notEqual(git("branch", "--list", "new").trim(), "");
+});

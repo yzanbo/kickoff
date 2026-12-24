@@ -213,15 +213,23 @@ export async function worktreeMoves(oldRepo: string, newRepo: string): Promise<M
 }
 
 /**
- * ワークツリーを消す（本体は消せない。force: コミットしていない変更があっても消す）。作りかけを取り消すときに使う（利用者の片付けは、ゴミ箱へ移す worktrees の WorktreeRemover）。
+ * 作っている途中で切れたワークツリーか（git worktree add は、取り出し終えるまで「initializing」のロックを付ける。利用者のロックは理由が違う）。root はワークツリーの一番上のフォルダ
+ */
+export async function isHalfMade(repo: string, root: string): Promise<boolean> {
+  const blocks = (await git(repo).run(["worktree", "list", "--porcelain"], { env: { LC_ALL: "C" } })).split("\n\n").map((block) => block.split("\n"));
+  return blocks.some((lines) => lines.includes(`worktree ${root}`) && lines.includes("locked initializing"));
+}
+
+/**
+ * ワークツリーを消す（本体は消せない。force: コミットしていない変更があっても消す。halfMade: 作っている途中のロックが残っていても消す）。作りかけを取り消すときに使う（利用者の片付けは、ゴミ箱へ移す worktrees の WorktreeRemover）。
  * deleteBranch なら、取り出していたブランチも -D で消す（プッシュしていないコミットがあっても消すので、画面で確かめてから呼ぶ。
  * PR がマージされたあとの片付けもこれ: GitHub で squash などでマージすると、手元では「マージ済み」にならないため）
  */
-export async function removeWorktree(repo: string, target: string, { force = false, deleteBranch = false } = {}): Promise<GitWorktree[]> {
+export async function removeWorktree(repo: string, target: string, { force = false, halfMade = false, deleteBranch = false } = {}): Promise<GitWorktree[]> {
   const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   if (worktree.main) throw new Invalid("本体のフォルダは消せません");
-  await git(repo).run(["worktree", "remove", ...(force ? ["--force"] : []), worktree.root]);
+  await git(repo).run(["worktree", "remove", ...(force || halfMade ? ["--force"] : []), ...(halfMade ? ["--force"] : []), worktree.root]);
   forgetWorktrees(repo);
   if (deleteBranch && worktree.branch) await git(repo).run(["branch", "-D", worktree.branch]);
   return listWorktrees(repo);

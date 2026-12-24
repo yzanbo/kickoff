@@ -7,7 +7,7 @@ import { makeWorktree } from "@shared/foundation/testing/data";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { branchMatcher } from "./reads";
-import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
+import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, isHalfMade, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
 
 test("deepestWorkplace: いちばん深い作業場所。末尾の / や似た名前のフォルダで間違えない", () => {
   const wps = [{ path: "/r/app" }, { path: "/r/app/.wt/feat" }, { path: "/r/app-2" }];
@@ -122,4 +122,18 @@ test("findNamedWorktree: フォルダ・一番上・ブランチの名前・フ�
   assert.equal(findNamedWorktree(named, "nope"), undefined);
   assert.equal(findNamedWorktree(named, "  "), undefined);
   assert.equal(findNamedWorktree(named, undefined), undefined);
+});
+
+test("作っている途中で切れたワークツリー（initializing のロック）は見分けて消せる。利用者がロックしたものは違う", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const [half, locked] = ["half", "locked"].map((name) => path.join(path.dirname(repo), name));
+  git("worktree", "add", "-q", "-b", "half", half);
+  git("worktree", "add", "-q", "-b", "locked", locked);
+  git("worktree", "lock", "--reason", "使う", locked);
+  fs.writeFileSync(path.join(repo, ".git", "worktrees", "half", "locked"), "initializing");
+  assert.deepEqual([await isHalfMade(repo, half), await isHalfMade(repo, locked), await isHalfMade(repo, repo)], [true, false, false]);
+  await assert.rejects(removeWorktree(repo, half, { force: true }));
+  await removeWorktree(repo, half, { force: true, halfMade: true, deleteBranch: true });
+  assert.ok(!fs.existsSync(half));
+  assert.equal(git("branch", "--list", "half").trim(), "");
 });
