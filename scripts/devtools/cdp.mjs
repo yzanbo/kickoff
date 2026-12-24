@@ -216,12 +216,25 @@ const modifierBits = ({ meta = false, shift = false, alt = false, ctrl = false }
  * 押したあとは、マウスをウィンドウの外へ戻す（出てきたものに乗った扱いにしないように）
  */
 export async function click(page, element, { times = 1, ...mods } = {}) {
-  const at = await page.evaluate(`(() => {
-    const el = ${element};
-    el.scrollIntoView({ block: "nearest", inline: "nearest" });
-    const { x, y, width, height } = el.getBoundingClientRect();
-    const at = { x: x + width / 2, y: y + height / 2 };
-    return el.contains(document.elementFromPoint(at.x, at.y)) ? at : null;
+  // 開いた直後の欄は、あとから届いた中身に押されて場所が変わる。測ってから押すまでに動くと空振りするので、続く 3 フレームで動かなくなるまで待つ
+  // （動き続けるものは 1 秒であきらめ、そのときの場所を押す）
+  const at = await page.evaluate(`(async () => {
+    const place = () => {
+      const el = ${element};
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const at = { x: x + width / 2, y: y + height / 2 };
+      return { at, open: el.contains(document.elementFromPoint(at.x, at.y)) };
+    };
+    const t0 = performance.now();
+    let now = place();
+    for (let still = 0; still < 3 && performance.now() - t0 < 1000; ) {
+      await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 50); });
+      const next = place();
+      still = next.at.x === now.at.x && next.at.y === now.at.y ? still + 1 : 0;
+      now = next;
+    }
+    return now.open ? now.at : null;
   })()`);
   if (!at) throw new Error(`押す所が、ほかの物に隠れています: ${element}`);
   const mouse = (type, event) => page.send("Input.dispatchMouseEvent", { type, ...at, modifiers: modifierBits(mods), ...event });

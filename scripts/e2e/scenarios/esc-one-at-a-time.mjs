@@ -48,6 +48,9 @@ const PICK_TEXT = `
   texts.currentNode.parentElement.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
 `;
 
+/** タスクの 1 件の「次にやること」の枠の、頼むポップオーバーを開くボタン（要素を返す式） */
+const START_OPENER = `document.querySelector(".task-next button[aria-haspopup=dialog]")`;
+
 /** つないだチャットの見出しからタスクの 1 件を開く（画面の中で使う文）。始める頼みは、コアへ送らずに待たせ、failStart() で断られたことにする */
 const openTask = (chatId) => `
   const send = window.fetch;
@@ -58,7 +61,7 @@ const openTask = (chatId) => `
   rowsOf(${chatId})[0].click();
   ${until(`document.querySelector(".chat-task-number-chip")`, "見出しにタスクの番号が出る")}
   document.querySelector(".chat-task-number-chip").click();
-  ${until(`document.querySelector(".task-start button")`, "頼むボタンが出る")}
+  ${until(START_OPENER, "頼むボタンが出る")}
 `;
 
 /** サイドバーのそのチャットの行・頼むポップオーバーの見出しと始めるボタン（要素を返す式） */
@@ -132,7 +135,7 @@ export default {
 
     await show(ctx, [], openTask(chats.task));
     for (const id of [chats.task, chats.unread]) await ctx.click(rowOf(id), { meta: true });
-    await ctx.click(`document.querySelector(".task-start button")`);
+    await ctx.click(START_OPENER);
     await ctx.waitFor(START_BUTTON, "始めるボタンを押せる");
     // 続けて 2 回押しても、後ろを触ったとは数えない（2 回目は、もう押せないボタンに当たる）
     await ctx.click(START_BUTTON, { times: 2 });
