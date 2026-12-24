@@ -1,7 +1,7 @@
 // ダイアログを開いている間は、後ろの画面を動かすキーが効かない（見えない所で、チャットが増えたり画面が移ったりしないように）。上に重ねて開く ⌘K・⇧⌘A は効き、
-// 選ぶと下のダイアログも閉じて、替わった画面が見える。書きかけを持つダイアログ（DB の接続）は残す
+// 選ぶと下のダイアログも閉じて、替わった画面が見える。入力のダイアログ（DB の接続）は、書いてあれば残し、書いていなければ閉じる
 import assert from "node:assert/strict";
-import { DB_DIALOG, DIALOGS, findInPalette, openDbDialog, settle, visible } from "../overlayView.mjs";
+import { DB_DIALOG, DIALOGS, findInPalette, openDbDialog, settle, visible, writeDbName } from "../overlayView.mjs";
 
 const SETTINGS = `document.querySelector("dialog.tabbed-dialog:modal")`;
 
@@ -47,7 +47,7 @@ const findActive = async (ctx, text) => {
 
 export default {
   name: "dialog-background-keys",
-  title: "設定を開いている間は後ろの画面を動かすキーが効かず、⌘K・⇧⌘A で選ぶと設定も閉じて選んだ画面が見える（書きかけを持つダイアログは残る）",
+  title: "設定を開いている間は後ろの画面を動かすキーが効かず、⌘K・⇧⌘A で選ぶと設定も閉じて選んだ画面が見える（入力のダイアログは、書いてあれば残り、書いていなければ閉じる）",
   async setup(ctx) {
     const { projects, chats } = ctx.fixture;
     ctx.state.hash = (chatId) => `#/projects/${projects.alpha}/chats/${chatId}`;
@@ -78,6 +78,10 @@ export default {
     await ctx.waitFor(`location.hash === ${JSON.stringify(state.hash(chats.pinned))}`, "設定が閉じたあとの ⌘[ は、前の画面に戻る");
 
     await openDbDialog(ctx);
+    await findInPalette(ctx, "もう 1 つの未読");
+    state.blankDialog = await choose(ctx, chats.unread2);
+    await openDbDialog(ctx);
+    await writeDbName(ctx, "書きかけの名前");
     await findActive(ctx, "未読のチャット");
     state.draftDialog = await choose(ctx, chats.unread);
   },
@@ -88,6 +92,7 @@ export default {
     }
     assert.deepEqual(state.palette, [], "⌘K で選ぶと、設定も閉じる");
     assert.deepEqual(state.activeChats, [], "⇧⌘A で選ぶと、設定も閉じる");
+    assert.deepEqual(state.blankDialog, [], "何も書いていない入力のダイアログは閉じる");
     assert.deepEqual(state.draftDialog, [DB_DIALOG], "書きかけを持つダイアログは残る");
   },
   async cleanup(ctx) {

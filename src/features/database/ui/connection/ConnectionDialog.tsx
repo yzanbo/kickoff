@@ -14,7 +14,8 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CheckField, Field } from "@/foundation/ui/kit/Field";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { ConnectionSslFields, EngineTiles } from "./ConnectionBasicFields";
-import { bodyOf, formOf, testResultText, type ConnectionForm, type PrepForm, type SetPart, type SshForm } from "./connectionForm";
+import { ConnectionDialogTitle } from "./ConnectionDialogTitle";
+import { bodyOf, formOf, isFormWritten, testResultText, type ConnectionForm, type PrepForm, type SetPart, type SshForm } from "./connectionForm";
 import { ConnectionNoteField } from "./ConnectionNoteField";
 import { ConnectionPrepFields } from "./ConnectionPrepFields";
 import { ConnectionSshFields } from "./ConnectionSshFields";
@@ -43,15 +44,17 @@ export function ConnectionDialog({
   onSaved?: (connection: DbConnection) => void;
   onClose: () => void;
 }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false });
   const editing = connection !== null;
-  const [form, setForm] = useState<ConnectionForm>(() => formOf(connection));
+  const [initial] = useState<ConnectionForm>(() => formOf(connection));
+  const [form, setForm] = useState(initial);
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string>();
   const [test, setTest] = useState<DbConnectionTestResult | "testing" | null>(null);
   const action = useAction<"submit">();
   /** 鍵を確かめている踏み台（初めてのサーバーで試すのに失敗したとき） */
   const [hostKey, setHostKey] = useState<DbSsh | null>(null);
+  // 書きかけは黙って消さない。保存している間も閉じない（失敗の文を出す所がなくなる）
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: !url && !isFormWritten(form, initial) && action.busy === null });
   const set: SetPart<ConnectionForm> = (key, value) => setForm((f) => ({ ...f, [key]: value }));
   const setSsh: SetPart<SshForm> = (key, value) => setForm((f) => ({ ...f, ssh: { ...f.ssh, [key]: value } }));
   const setPrep: SetPart<PrepForm> = (key, value) => setForm((f) => ({ ...f, prep: { ...f.prep, [key]: value } }));
@@ -113,7 +116,7 @@ export function ConnectionDialog({
   return (
     <dialog ref={dialogRef} className="dialog floating app-dialog db-connection-dialog" aria-label={editing ? "DB の接続を編集" : "DB の接続を追加"} {...dialog.dialogProps}>
       <form className="app-dialog-body" onSubmit={(e) => void submit(e)}>
-        <h2 className="app-dialog-title">{editing ? "DB の接続を編集" : "DB の接続を追加"}</h2>
+        <ConnectionDialogTitle projectId={projectId} title={editing ? "DB の接続を編集" : "DB の接続を追加"} />
         {!editing && (
           <Field label="接続の URL（貼ると下の欄が埋まります）" help={urlError ? <span className="error">{urlError}</span> : undefined}>
             <input value={url} onChange={(e) => applyUrl(e.target.value)} placeholder="postgres://user:pass@localhost:5432/app" spellCheck={false} />

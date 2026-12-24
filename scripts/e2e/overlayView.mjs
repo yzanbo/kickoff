@@ -22,8 +22,11 @@ export async function findInPalette(ctx, text, wanted = text) {
 /** 押しても何も起きないはずの操作のあとに待つ 3 フレーム（変わるなら、この間に変わる） */
 export const settle = (ctx) => ctx.eval(`(async () => { for (let i = 0; i < 3; i++) await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 50); }); return 1; })()`);
 
-/** 書きかけを持つダイアログ（ツールパネルの DB の接続）の名前 */
+/** 書きかけを持てるダイアログ（ツールパネルの DB の接続）の名前 */
 export const DB_DIALOG = "DB の接続を追加";
+
+/** 接続のダイアログの、名前の欄を返す式 */
+export const DB_NAME_FIELD = `[...document.querySelectorAll("dialog.db-connection-dialog input")].find((el) => el.placeholder === "開発の DB")`;
 
 /** ツールパネルの DB の画面を開き、接続を足すダイアログを出す（保存しないので、何も残らない） */
 export async function openDbDialog(ctx) {
@@ -32,4 +35,11 @@ export async function openDbDialog(ctx) {
   await ctx.waitFor(add, "接続を足すボタンが出る");
   await ctx.click(add);
   await ctx.waitFor(`${DIALOGS}.join() === ${JSON.stringify(DB_DIALOG)}`, "接続のダイアログが出る");
+}
+
+/** 接続のダイアログの名前の欄に text を書く（何か書いたダイアログは、画面を替えても閉じない） */
+export async function writeDbName(ctx, text) {
+  await ctx.click(DB_NAME_FIELD);
+  await ctx.page.send("Input.insertText", { text });
+  await ctx.waitFor(`${DB_NAME_FIELD}?.value === ${JSON.stringify(text)}`, "接続の名前を書ける");
 }
