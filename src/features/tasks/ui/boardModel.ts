@@ -26,7 +26,7 @@ export interface StateGroupView {
 /** 大グループのまとまり（中の状態は流れの順。完了・取消は状態が 1 つなので、一覧では状態の小見出しを出さずに行を直に並べる） */
 export interface PhaseGroupView {
   phase: TaskPhase;
-  /** タスクのある状態だけ（運んでいる間に出す空の状態は phaseGroupsFor が足す） */
+  /** タスクのある状態だけ（一覧に出す空の状態は phaseGroupsFor が足す） */
   states: StateGroupView[];
 }
 

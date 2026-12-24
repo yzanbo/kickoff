@@ -40,7 +40,7 @@ export function useStateDrop(s: TaskListState) {
   const drag = useDraggingTask();
   const dragged = draggedTaskOf(tasks, projectId, drag);
   return {
-    /** この一覧のタスクを運んでいるか（全部の大グループと空の状態の見出しも出す） */
+    /** この一覧のタスクを運んでいるか（検索の間でも、全部の大グループと状態の見出しを出す） */
     dragging: dragged !== null,
     /** 状態の見出しの入れ物に付けるもの（dim: 落とせない先として薄くする・reason: 見出しに添える落とせない理由） */
     targetOf: (to: TaskState) => {
@@ -55,4 +55,3 @@ export function useStateDrop(s: TaskListState) {
 }
 
 export type StateDrops = ReturnType<typeof useStateDrop>;
-export type StateDropTarget = ReturnType<StateDrops["targetOf"]>;

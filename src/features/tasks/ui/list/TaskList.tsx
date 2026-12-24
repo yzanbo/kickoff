@@ -8,33 +8,33 @@ import type { Tabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { candidateCount, hasCandidate, isEmptyView, taskCount, type BoardView } from "@/features/tasks/ui/boardModel";
 import { LIST_TAB_LABELS, type ListTab } from "@/features/tasks/ui/storedListTab";
 import type { TaskScreenView } from "@/features/tasks/ui/useTaskScreen";
-import { CandidateList, PhaseList } from "./TaskListSections";
+import { CandidateList } from "./TaskListSections";
 import { AddCandidateButton } from "./TaskListTabs";
 import { PendingSection } from "./TaskPendingSection";
+import { PhaseList } from "./TaskPhaseSections";
 import { useHighlightScroll } from "./useHighlightScroll";
 import { useTaskList, type TaskListState } from "./useTaskList";
 
 const TAB_ICONS: Record<ListTab, LucideIcon> = { tasks: ClipboardList, candidates: Lightbulb };
 
-/** 「タスク」のタブ（取り込み待ち → 大グループ。なければ、候補から始める案内） */
+/** 「タスク」のタブ（取り込み待ち → 大グループ。どちらもなければ、候補から始める案内を空の大グループの上に出す） */
 function TasksTab({ s, view }: { s: TaskListState; view: BoardView }) {
-  if (view.pending.length === 0 && view.phases.length === 0) {
-    return (
-      <EmptyState
-        icon={ClipboardList}
-        title="タスクはまだありません"
-        actions={
-          <button type="button" className="btn" data-size="sm" onClick={() => s.pressTab("candidates")}>
-            タスク候補を見る
-          </button>
-        }
-      >
-        右上の「＋」でタスク候補を書き、候補の右クリックの「タスク化する」で番号付きのフォルダができます。調べたことや資料をそこに置けます。
-      </EmptyState>
-    );
-  }
+  const none = view.pending.length === 0 && view.phases.length === 0;
   return (
     <>
+      {none && (
+        <EmptyState
+          icon={ClipboardList}
+          title="タスクはまだありません"
+          actions={
+            <button type="button" className="btn" data-size="sm" onClick={() => s.pressTab("candidates")}>
+              タスク候補を見る
+            </button>
+          }
+        >
+          右上の「＋」でタスク候補を書き、候補の右クリックの「タスク化する」で番号付きのフォルダができます。調べたことや資料をそこに置けます。
+        </EmptyState>
+      )}
       {view.pending.length > 0 && <PendingSection s={s} pending={view.pending} />}
       <PhaseList s={s} phases={view.phases} />
     </>

@@ -51,6 +51,16 @@
     color: var(--muted);
   }
 
+  /* タスクのない大グループと状態は、名前と件数を薄く（あるものが目に入るように） */
+  .tasks-group-empty > .custom-group-head .custom-group-name,
+  .tasks-group-empty > .custom-group-head .custom-group-count {
+    opacity: 0.6;
+  }
+
+  .tasks-group-empty > .tasks-group-head {
+    background: color-mix(in srgb, var(--fill-subtle) 50%, transparent);
+  }
+
   /* 件数は右の「＋」の後ろに置き、行の進みと同じ右端にそろえる */
   .tasks-body .custom-group-count {
     order: 1;
