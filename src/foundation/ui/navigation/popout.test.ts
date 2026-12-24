@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
-import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
-import { onPopoutReopened, openPopout, parsePopout, popoutKey, popoutKinds, popoutPath, publishFollow, type PopoutKind, type PopoutRoute } from "./popout";
-import type { WindowMessageMap } from "./windowBus";
+import { onPopoutReopened, openPopout, parsePopout, popoutKey, popoutKinds, popoutPath, type PopoutKind, type PopoutRoute } from "./popout";
 
 // 項目の読み書きを確かめるための表（本物の表は持ち主の機能の ui/popoutKinds.ts。名前と中身は使わない）
 const look = { label: "", Page: () => null };
@@ -68,30 +66,4 @@ test("onPopoutReopened: 同じ行き先でまた開かれたら、ほかのウ�
   other.post("popoutOpened", { route: at(3, "やめたあと.ts") });
   await openPopout(at(3, "やめたあと.ts"), "変更");
   assert.equal(got.length, 2);
-});
-
-test("publishFollow: いまの写しを送り、元が変わったらまとめて送り直す。やめたら送らない", () => {
-  const clock = createFakeScheduler();
-  let value = 1;
-  const listeners = new Set<() => void>();
-  const change = (next: number) => {
-    value = next;
-    for (const l of listeners) l();
-  };
-  const follow = { publish: () => value, watch: (l: () => void) => (listeners.add(l), () => void listeners.delete(l)), begin: () => () => {}, apply: () => {} };
-  useTestContributions([popoutKinds.item({ ...sidebar, follow })]);
-  const sent: WindowMessageMap["popoutFollow"][] = [];
-  const stop = publishFollow("sidebar", (m) => sent.push(m), clock);
-  onTestFinished(stop);
-  assert.deepEqual(sent, [{ kind: "sidebar", snapshot: 1 }]);
-  // 続けて変えても 1 回にまとめる
-  change(2);
-  change(3);
-  assert.equal(sent.length, 1);
-  clock.advance(100);
-  assert.deepEqual(sent[1], { kind: "sidebar", snapshot: 3 });
-  stop();
-  change(4);
-  clock.advance(100);
-  assert.equal(sent.length, 2);
 });

@@ -5,8 +5,7 @@ import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import { createSignal } from "@/foundation/ui/store";
 import { fitWindowTitle } from "@shared/foundation/ipc";
-import { realTimers, type Timers } from "@shared/foundation/time";
-import { onWindowMessage, postWindowMessage, windowBus, type WindowBus, type WindowMessageMap } from "./windowBus";
+import { postWindowMessage, windowBus, type WindowBus } from "./windowBus";
 
 /** 機能が足していく別ウィンドウの種類の表（declare module "@/foundation/ui/navigation/popout" で足す。値は URL に載せる項目） */
 export interface PopoutParamsMap {}
@@ -87,8 +86,6 @@ export interface PopoutFollow {
 }
 declare module "./windowBus" {
   interface WindowMessageMap {
-    /** メインのウィンドウの値の写し（種類の follow の publish。開いている間、変わるたびに送る） */
-    popoutFollow: { kind: string; snapshot: unknown };
     /** 別ウィンドウの中身をメインのウィンドウ（右の欄・ツールパネル・元のパネルの欄）で開き直す（「右の欄に戻す」「ツールパネルに戻す」など。開き直したら docked） */
     dockPopout: { route: PopoutRoute };
     /** dockPopout で開き直し終えた（key は popoutKey。別ウィンドウはこれを待ってから閉じる。ターミナルの持ち主をメインのウィンドウに移してから閉じるため） */
@@ -251,43 +248,3 @@ export function onPopoutReopened<R extends PopoutRoute>(route: R, opened: (route
 
 /** 種類の項目（なければ undefined） */
 export const popoutKindOf = <K extends PopoutKindId>(kind: K): PopoutKind<K> | undefined => popoutKinds.items().find((k) => k.kind === kind) as PopoutKind<K> | undefined;
-
-/** 続けて変わったときに 1 回にまとめる間（メインのウィンドウが裏にあっても止まらないよう、rAF ではなく時計で） */
-const FOLLOW_DELAY_MS = 50;
-
-/** メインのウィンドウ: 種類の follow の写しを送り、元が変わるたびに（まとめて）送り直す。やめるときは返り値を呼ぶ */
-export function publishFollow(
-  kind: PopoutKindId,
-  post: (message: WindowMessageMap["popoutFollow"]) => void = (m) => postWindowMessage("popoutFollow", m),
-  timers: Pick<Timers, "timer"> = realTimers,
-): () => void {
-  const follow = popoutKindOf(kind)?.follow;
-  if (!follow) return () => {};
-  let cancel: (() => void) | undefined;
-  const send = () => {
-    cancel = undefined;
-    post({ kind, snapshot: follow.publish() });
-  };
-  send();
-  const off = follow.watch(() => {
-    cancel ??= timers.timer(send, FOLLOW_DELAY_MS);
-  });
-  return () => {
-    off();
-    cancel?.();
-  };
-}
-
-/** 別ウィンドウ: メインのウィンドウから届く種類の follow の写しを受け取る。やめるときは返り値を呼ぶ */
-export function followMain(kind: PopoutKindId): () => void {
-  const follow = popoutKindOf(kind)?.follow;
-  if (!follow) return () => {};
-  const end = follow.begin();
-  const off = onWindowMessage("popoutFollow", (m) => {
-    if (m.kind === kind) follow.apply(m.snapshot);
-  });
-  return () => {
-    off();
-    end();
-  };
-}
