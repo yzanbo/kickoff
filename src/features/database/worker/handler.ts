@@ -56,7 +56,7 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
   };
   /** 流している頼み（id → 使っている接続。止めるときに使う） */
   const running = new Map<number, DbDriver>();
-  /** 受けてまだ終わっていない頼みの id と、順番・つなぐのを待つ間に止めた頼みの id（流さない） */
+  /** 受けてまだ終わっていない頼みの id と、そのうち止めた頼みの id（順番・つなぐのを待っている文と、行の保存の残りの文を流さない） */
   const pending = new Set<number>();
   const cancelled = new Set<number>();
   /** 止めるよう DB に頼んでいる途中の接続（済んだら解ける。失敗しても投げない） */
@@ -173,7 +173,7 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     outline: (p, id) => use(id, p.session, p.target, (d) => d.outline(p.path)),
     query: (p, id) => use(id, p.session, p.target, (d) => d.query(p.sql, p.max_rows, p.skip ?? 0)),
     export: (p, id) => use(id, p.session, p.target, (d) => exportQuery(d, p.sql, p.file, p.head_rows)),
-    apply: (p, id) => use(id, p.session, p.target, (d) => applyStatements(d, p.statements)),
+    apply: (p, id) => use(id, p.session, p.target, (d) => applyStatements(d, p.statements, () => cancelled.has(id))),
     commit: ({ session }) =>
       serial(session, async () => {
         const driver = await existing(session);
@@ -260,11 +260,9 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     },
     /** 流している頼みを止める（DB に止めるよう頼む。止められない種類は何もしない）。順番・つなぐのを待っている頼みは流さない */
     async cancel(id: number) {
+      if (pending.has(id)) cancelled.add(id);
       const driver = running.get(id);
-      if (!driver) {
-        if (pending.has(id)) cancelled.add(id);
-        return;
-      }
+      if (!driver) return;
       // 止めている途中に重ねて頼まれても、頼みは 1 つ
       if (cancelling.has(driver)) return;
       // 止めるための接続に失敗したら、文は流れたまま（もう一度止められる）。投げるとワーカーごと落ち、ほかのタブのコミットしていない変更も消える

@@ -6,6 +6,9 @@ import type { DbDriver } from "./driver";
 /** トランザクションが終わっていたときに添える文（コミットしたあとに切れたこともあるので、「取り消した」とは言わない） */
 export const CHANGES_GONE = "トランザクションは終わりました。コミットしていない変更は残っていません";
 
+/** コミットの途中で接続が切れたときの文（DB に届いて済んだのか、分からない） */
+export const COMMIT_UNKNOWN = "コミットの途中で DB との接続が切れたので、コミットできたかは分かりません。DB の中身を確かめてください";
+
 /** 接続を使う頼みの失敗（inTransaction: 失敗したあとも、トランザクションの途中か） */
 export class SessionError extends Error {
   constructor(
@@ -21,7 +24,7 @@ export async function commitTransaction(driver: DbDriver): Promise<void> {
   if (!driver.inTransaction()) throw new SessionError("トランザクションはもう終わっていたので、コミットできません。コミットしていない変更は残っていません", false);
   await watchTransaction(driver, () =>
     driver.commit().catch((e: unknown) => {
-      throw driver.alive() ? e : new Error("コミットの途中で DB との接続が切れたので、コミットできたかは分かりません。DB の中身を確かめてください");
+      throw driver.alive() ? e : new Error(COMMIT_UNKNOWN);
     }),
   );
 }

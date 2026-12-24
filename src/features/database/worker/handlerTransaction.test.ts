@@ -158,3 +158,20 @@ test("DB ワーカー: コミットの途中で接続が切れたら、コミッ
   assert.match(answer.error, /コミットできたかは分かりません/);
   assert.equal(answer.in_transaction, false);
 });
+
+test("DB ワーカー: 行の保存のコミットの途中で接続が切れたら（接続を切ると、流している保存も閉じる）、保存できたかは分からないと伝える", async (t) => {
+  const db = await fakePostgres();
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const apply = handler.handle({ id: 1, method: "apply", params: { session: "s", target: db.target, statements: [{ sql: "insert into t values (1)", params: [], expect: null }] } });
+  for (const [i, tag] of ["BEGIN", "INSERT 0 1"].entries()) {
+    await until(() => db.statements.length === i + 1);
+    db.complete(tag);
+  }
+  await until(() => db.statements.length === 3);
+  assert.equal(db.statements[2], "COMMIT");
+  db.hangUp();
+  const answer = await apply;
+  assert.ok(!answer.ok);
+  assert.match(answer.error, /コミットできたかは分かりません/);
+});

@@ -158,6 +158,29 @@ test("DB ワーカー: 接続を切るときは、止める頼みが DB に届�
   assert.equal((await update).ok, false);
 });
 
+test("DB ワーカー: 行の保存の、文と文の間に止めたら、残りの文もコミットも流さずに取り消す（止める頼みは、流している文にしか効かない）", async (t) => {
+  const db = await fakePostgres();
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const insert = { sql: "insert into t values (1)", params: [], expect: null };
+  const apply = handler.handle({ id: 1, method: "apply", params: { session: "s", target: db.target, statements: [insert, insert] } });
+  await until(() => db.statements.length === 1);
+  db.complete("BEGIN");
+  await until(() => db.statements.length === 2);
+  const cancel = handler.cancel(1);
+  await until(() => db.statements.length === 3);
+  // 止める頼みが届く前に、1 件目が済んだ
+  db.complete("INSERT 0 1");
+  await until(() => db.statements.length === 4);
+  assert.deepEqual(db.statements, ["BEGIN", insert.sql, "SELECT pg_cancel_backend($1)", "ROLLBACK"]);
+  db.complete("SELECT 1");
+  db.complete("ROLLBACK");
+  await cancel;
+  const answer = await apply;
+  assert.ok(!answer.ok);
+  assert.match(answer.error, /止めました。すべて取り消しました/);
+});
+
 /** 空の表 t のある SQLite のファイルと、入っている行の数 */
 function sqliteFile(onTestFinished: (fn: () => void) => void) {
   const file = path.join(tempDir(), "t.db");
