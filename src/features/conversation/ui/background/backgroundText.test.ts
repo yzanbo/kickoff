@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { WorkflowRunData } from "@shared/ai/workflowRun";
 import { backgroundWaitLabel, countBackground, stopAgentsText, stopTaskText } from "./backgroundText";
 
 test("裏の作業を待っている行: 返答を書き終えたときだけ、種類ごとに数と名前を出す", () => {
@@ -42,4 +43,12 @@ test("ワークフローは、コマンドと分けて数える。1 件だけ止
   assert.equal(stopTaskText(task("workflow", "点検"))?.title, "ワークフロー「点検」を止めます");
   assert.equal(stopTaskText(task("agent", "調査"))?.title, "サブエージェント「調査」を止めます");
   assert.equal(stopTaskText(task("command", "npm run dev")), null);
+});
+
+test("ワークフローを 1 件だけ止める前の文: 続きから再開できるものだけ、「再開」で戻せると書く", () => {
+  const task = { task_id: "w1", kind: "workflow" as const, description: "点検" };
+  const run: WorkflowRunData = { task_id: "w1", tool_use_id: null, name: "点検", run_id: "wf_a", script: "workflows/a.js", session_id: "s1", status: "running", phase: null, agents: [], duration_ms: null };
+  const says = (given?: WorkflowRunData) => /「再開」で続きから戻せます。ほかの作業/.test(stopTaskText(task, given)!.message);
+  assert.deepEqual([says(run), says({ ...run, run_id: null }), says({ ...run, script: null }), says()], [true, false, false, false]);
+  assert.match(stopTaskText(task)!.message, /報告は届きません。ほかの作業とチャットは止まりません。$/);
 });

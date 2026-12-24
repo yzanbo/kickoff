@@ -41,11 +41,12 @@ export function BackgroundTasks({
   const action = useActionButton();
   const runs = workflowRuns.useFor(chatId);
   if (!background || background.tasks.length === 0) return null;
+  const runOf = (task: BackgroundTask) => (task.kind === "workflow" ? runs.find((r) => r.task_id === task.task_id) : undefined);
   const stop = (task: BackgroundTask) =>
     action.press(
       task.task_id,
       async () => {
-        const text = stopTaskText(task);
+        const text = stopTaskText(task, runOf(task));
         if (text && !(await confirm({ ...text, confirmLabel: "止める", danger: true }))) return;
         await turnsApi.stopBackgroundTask(chatId, task.task_id);
       },
@@ -55,7 +56,7 @@ export function BackgroundTasks({
     <ul className="background-tasks" aria-label="裏で動いている作業">
       {background.tasks.map((task) => {
         const stopButton = <IconButton icon={Square} label={`「${task.description}」を止める`} title="この作業だけを止める（チャットは止めない）" iconSize={12} disabled={action.pending(task.task_id)} onClick={() => stop(task)} />;
-        const run = task.kind === "workflow" ? runs.find((r) => r.task_id === task.task_id) : undefined;
+        const run = runOf(task);
         if (run) return <WorkflowTaskRow key={task.task_id} run={run} stopButton={stopButton} />;
         const Icon = ICONS[task.kind];
         // サブエージェントの一覧の行（作業 ID で結びつける）

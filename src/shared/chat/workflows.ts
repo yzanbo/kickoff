@@ -30,12 +30,15 @@ export function resumedAlready(run: WorkflowRunData, runs: readonly WorkflowRunD
   return run.run_id !== null && runs.slice(at + 1).some((r) => r.run_id === run.run_id);
 }
 
+/** 再開に要るもの（Run ID とスクリプトの場所）がそろっているか。始めた直後や、スクリプトが会話のフォルダの外にあるときは、そろわない */
+export const hasResumeKeys = (run: Pick<WorkflowRunData, "run_id" | "script">): boolean => run.run_id !== null && run.script !== null;
+
 /**
  * 続きから再開できるか: やり残しがあり、再開に要るものがそろい、始めたときの会話が続いていて、まだ再開していない。
  * 会話が替わった（分岐・巻き戻し・AI の切り替え）ものは、Claude Code が前の結果を見つけられない。runs はチャットのワークフロー全部（始まった順）
  */
 export function resumable(run: WorkflowRunData, runs: readonly WorkflowRunData[], chat: Pick<Chat, "provider" | "session_id">): boolean {
-  if (run.status === "running" || run.run_id === null || run.script === null) return false;
+  if (run.status === "running" || !hasResumeKeys(run)) return false;
   if (!providerCan(chat.provider, "claude_code_tools") || run.session_id !== chat.session_id) return false;
   // 一部が失敗しても、全体は「完了」で終わる
   if (run.status === "completed" && run.agents.every((a) => a.state === "done")) return false;

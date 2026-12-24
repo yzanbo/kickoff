@@ -1,5 +1,7 @@
 // 裏の作業の文（純粋。作業中の行と、止める前の確かめのダイアログ backgroundLabel.ts が使う）
 import type { BackgroundState, BackgroundTask } from "@shared/ai/turnEvents";
+import type { WorkflowRunData } from "@shared/ai/workflowRun";
+import { hasResumeKeys } from "@shared/chat/workflows";
 
 /** 種類ごとの呼び名 */
 const KIND_LABELS: Record<BackgroundTask["kind"], string> = { agent: "サブエージェント", command: "コマンド", workflow: "ワークフロー", other: "作業" };
@@ -31,15 +33,15 @@ export function countBackground(state: BackgroundState | null): { agents: number
   return { agents, workflows, commands: tasks.length - agents - workflows };
 }
 
-/** 裏の作業 1 件だけを止める前の確かめの文（止めると報告が届かなくなるものだけ。null = 聞かずに止める） */
-export function stopTaskText(task: BackgroundTask): { title: string; message: string } | null {
+/** 裏の作業 1 件だけを止める前の確かめの文（止めると報告が届かなくなるものだけ。null = 聞かずに止める）。run: ワークフローの記録（なければ、再開できるとは書かない） */
+export function stopTaskText(task: BackgroundTask, run?: WorkflowRunData): { title: string; message: string } | null {
   if (task.kind === "agent") {
     return { title: `サブエージェント「${task.description}」を止めます`, message: "止めると、このサブエージェントの報告は届きません。ほかの作業とチャットは止まりません。" };
   }
   if (task.kind === "workflow") {
     return {
       title: `ワークフロー「${task.description}」を止めます`,
-      message: "止めると、動いているサブエージェントも止まり、このワークフローの報告は届きません。止めたあとは、会話の中の「再開」で続きから戻せます。ほかの作業とチャットは止まりません。",
+      message: `止めると、動いているサブエージェントも止まり、このワークフローの報告は届きません。${run && hasResumeKeys(run) ? "止めたあとは、会話の中の「再開」で続きから戻せます。" : ""}ほかの作業とチャットは止まりません。`,
     };
   }
   return null;
