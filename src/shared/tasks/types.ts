@@ -425,7 +425,7 @@ export interface NewTaskChatBody {
   worktree_path?: string;
   /** 新しいチャットの AI（省略時はプロジェクトの既定） */
   provider?: ProviderId;
-  /** 新しいチャットへ渡す設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
+  /** 新しいチャットへ渡す設定（モデル・推論の深さ・ファストモード・ultracode と規模。権限モードは含めない） */
   options?: TaskChatOptionsPatch;
 }
 
@@ -457,12 +457,12 @@ export interface FixTaskChatBody {
   text: string;
   /** 押した直すボタンの頼み方（いまの状態の直すボタンでなければ断る） */
   kind: TaskPromptKind;
-  /** 頼むチャットへ反映する設定（モデル・推論の深さ・ファストモード。権限モードは含めない） */
+  /** 頼むチャットへ反映する設定（モデル・推論の深さ・ファストモード・ultracode と規模。権限モードは含めない） */
   options?: TaskChatOptionsPatch;
 }
 
 /** タスク詳細の各入口で選べるチャット設定（権限モードは含めない） */
-export type TaskChatOptionsPatch = Pick<ChatOptionsPatch, "model" | "effort" | "fast_mode">;
+export type TaskChatOptionsPatch = Pick<ChatOptionsPatch, "model" | "effort" | "fast_mode" | "ultracode" | "workflow_size">;
 
 /** いまあるチャットで直すボタンの修正を始めた結果 */
 export interface FixTaskChatResult {

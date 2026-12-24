@@ -78,8 +78,26 @@ export const LINK_OPEN_TARGET_LABELS: Record<LinkOpenTarget, string> = { kickoff
 /** 「今後確認しない」にできるドメインの数の上限（設定の一覧が長くなりすぎないように） */
 export const TRUSTED_LINK_DOMAINS_MAX = 500;
 
+/** ワークフローの規模（小さい順。Claude Code の設定 workflowSizeGuideline の値の名前のまま） */
+export const WORKFLOW_SIZES = ["small", "medium", "large", "unrestricted"] as const;
+export type WorkflowSize = (typeof WORKFLOW_SIZES)[number];
+
+/** 規模の一覧にある値か（保存した値・外から来た値の確かめ） */
+export const isWorkflowSize = (value: unknown): value is WorkflowSize => (WORKFLOW_SIZES as readonly unknown[]).includes(value);
+
+/** チャットだけが持ち、アプリとプロジェクトの既定には置かない選択（使用枠を多く使うので、新しいチャットはいつもオフから始める） */
+export interface ChatOnlyOptions {
+  /** ultracode（Claude が、向いた作業を自分からワークフロー = 多数のサブエージェントに分ける） */
+  ultracode: boolean;
+  /** ワークフローの規模の目安（null なら指定しない = Claude Code の設定に従う） */
+  workflow_size: WorkflowSize | null;
+}
+
+/** 新しいチャット・AI を替えたチャットの、チャットだけが持つ選択の初め */
+export const CHAT_ONLY_INITIAL: ChatOnlyOptions = { ultracode: false, workflow_size: null };
+
 /** 作業ごとに選び直す選択（続きを送る・送信待ち・巻き戻しに添える） */
-export interface RunOptions {
+export interface RunOptions extends ChatOnlyOptions {
   /** モデル（null ならプロバイダーの既定） */
   model: string | null;
   /** 推論の深さ（null なら指定しない＝モデルの既定） */
@@ -88,7 +106,7 @@ export interface RunOptions {
   fast_mode: boolean;
 }
 
-/** チャットが持つ選択のすべて（チャットを作るとき・アプリの既定） */
+/** チャットが持つ選択のすべて */
 export interface ChatOptions extends RunOptions {
   /** 自動圧縮の上限（トークン数。null ならその AI・モデルの既定）。送る指示には添えない（送信待ちに残った古い値で巻き戻さないため） */
   auto_compact_tokens: number | null;
@@ -96,8 +114,12 @@ export interface ChatOptions extends RunOptions {
 
 /** 送る指示に添える選択の一部。書いていない項目は、チャットのいまの選択のまま */
 export type RunOptionsPatch = Partial<RunOptions>;
-/** チャットの選択の一部（チャットを作るとき・プロジェクトの既定）。書いていない項目は、優先の順（作るとき → プロジェクト → アプリ）で次のものに従う */
+/** チャットを作るときに指定する選択の一部。書いていない項目は、優先の順（作るとき → プロジェクト → アプリ）で次のものに従う */
 export type ChatOptionsPatch = Partial<ChatOptions>;
+/** 既定に置ける選択（アプリの既定） */
+export type ChatDefaults = Omit<ChatOptions, keyof ChatOnlyOptions>;
+/** プロジェクトの既定（書いていない項目はアプリの既定に従う） */
+export type ChatDefaultsPatch = Partial<ChatDefaults>;
 
 /** Claude Code のほかの AI の既定の初め（モデル・推論の深さはその AI の既定に任せ、権限モードは毎回確認） */
-export const PROVIDER_BASE_CHAT_OPTIONS: ChatOptions = { model: null, effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null };
+export const PROVIDER_BASE_CHAT_OPTIONS: ChatDefaults = { model: null, effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: null };

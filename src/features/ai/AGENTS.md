@@ -13,7 +13,7 @@
 - 読込は `core/index.ts`・`ui/index.ts` のみ。実装どうしは読まない（Cursor・Gemini は `acp/` の上）。
 - AI ID は `PROVIDERS` の閉じた一覧。名前で if を書かず機能で分ける。1 回問い合わせ可否はコア `canAsk` と画面 capabilities の `ask` を一致させる。
 - `ask` は `models` 対応の 4 AI で明示モデル・深さを指定可（Cursor は既定）。1 プッシュ既定は `askDefault` で解決し、画面は使い始めるたびに取り直す（`maxAge: 0`）。端末も呼ぶ `aiAskContract`（`routes/ask.ts`・`askApi`）は目的ごとのルートで、頼み文はコアだけが持つ。要約は `effort: null` を渡す（省くと Claude が low）。
-- 選択は `resolveChatOptions` 1 つ（アプリ → プロジェクト表 `project_ai_defaults` → 送信時指定の順に上書き）。ファストモード可否は `providerCan(provider, "fast_mode")`＋モデル対応（`fastSupportOf`・`fitChatOptions`）に統一し、見せて送る値は `effectiveFastMode`（取得中・不明はオフ）。`useChatOptions` は `nextChatOptions` で AI・4 項目変化時のみ、受け取った値を合わせて 1 回で同期する。
+- 選択は `resolveChatOptions` 1 つ（アプリ → プロジェクト表 `project_ai_defaults` → 送信時指定の順に上書き）。項目・モデルとの合わせ方・ultracode は `ui/options/AGENTS.md`。
 - 失敗は `ProviderTurnResult` で返す（中断は `cancelled`）。`user`/`approval`/`result` はコアが記録。
 - チャット AI は作成時決定、途中変更は `providerSwitch` のみ。別 AI の子チャットは会話を引き継がない。
 - AI ツールは `params.tools` を各 CLI の MCP 形式に変換し、記録名は Claude Code に統一（`toolUse`）。守りは全 AI で `params.gate`。

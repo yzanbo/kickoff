@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { EffortDefault } from "@shared/ai/types";
 import { providerCan } from "@shared/ai/providers";
-import type { ChatOptions, EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
+import { CHAT_ONLY_INITIAL, type ChatOptions, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 import { providersApi } from "@/features/ai/ui/api/providers";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
@@ -38,6 +38,8 @@ const pickedFrom = (initial: ChatOptions | undefined): ChatOptions => ({
   effort: initial?.effort ?? null,
   permission_mode: initial?.permission_mode ?? "default",
   fast_mode: initial?.fast_mode ?? false,
+  ultracode: initial?.ultracode ?? CHAT_ONLY_INITIAL.ultracode,
+  workflow_size: initial?.workflow_size ?? CHAT_ONLY_INITIAL.workflow_size,
   auto_compact_tokens: initial?.auto_compact_tokens ?? null,
 });
 
@@ -68,7 +70,7 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
   const modelState = useModelsState(provider);
   const models = modelState.data ?? NO_MODELS;
   const [picked, setPicked] = useState<ChatOptions>(() => pickedFrom(initial));
-  // 既存のチャットで AI または前回 initial の 4 項目（model・effort・permission_mode・fast_mode）が変わったら追従する。
+  // 既存のチャットで AI または前回 initial の作業ごとの項目（sameChatOptions）が変わったら追従する。
   // 無関係な再描画や SSE 更新では編集中の未送信選択を消さない
   const [synced, setSynced] = useState<ReceivedChatOptions | null>(() => (initial ? { provider, options: pickedFrom(initial) } : null));
   // 一覧にないモデルはその AI の既定のモデルに、選んだモデルが対応していない深さ・Auto mode・ファストモードは外す（描く中で直す。同じなら同じ物）。
@@ -76,7 +78,7 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
   const next = nextChatOptions(picked, synced, initial ? { provider, options: pickedFrom(initial) } : null, models, provider);
   if (next.received) setSynced(next.received);
   if (next.picked !== picked) setPicked(next.picked);
-  const { model, effort, permission_mode: permission, fast_mode: fastMode } = next.picked;
+  const { model, effort, permission_mode: permission, fast_mode: fastMode, ultracode, workflow_size: workflowSize } = next.picked;
 
   // 新しいチャットは、設定とプロジェクト（と AI ごとの既定）が届いたら、その既定から始める（どれも店から）。既定を当てたプロジェクトと AI を覚え、替わったら当て直す
   const [fresh] = useState(!initial);
@@ -103,7 +105,7 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
 
   // 推論の深さの null は「指定しない」（モデルの既定に任せる）。ファストモードは対応が分からない間、希望を消さず実行にも渡さない
   const shownFastMode = effectiveFastMode(fastSupport, fastMode);
-  const options: ChatOptions = { model, effort, permission_mode: permission, fast_mode: shownFastMode, auto_compact_tokens: next.picked.auto_compact_tokens };
+  const options: ChatOptions = { model, effort, permission_mode: permission, fast_mode: shownFastMode, ultracode, workflow_size: workflowSize, auto_compact_tokens: next.picked.auto_compact_tokens };
   return {
     provider,
     models,

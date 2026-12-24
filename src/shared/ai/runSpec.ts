@@ -3,6 +3,7 @@
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import type { ModelOption } from "@shared/ai/types";
 import { effortWithin, isEffortLevel } from "@shared/ai/effort";
+import { findModel } from "@shared/ai/models";
 import { EFFORT_LABELS, PERMISSION_LABELS, PERMISSION_MODES, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 
 /** バッジの項目（並びはこの順。fast はオンのときだけ出す） */
@@ -64,11 +65,6 @@ export interface RunSpecItem {
 }
 
 const isMode = (v: unknown): v is PermissionMode => typeof v === "string" && (PERMISSION_MODES as readonly string[]).includes(v);
-
-/** モデルの一覧から、その値（選んだ値・別名・AI が知らせた ID。日付付きの ID も）のモデルを探す */
-export function findModel(models: readonly ModelOption[], value: string): ModelOption | undefined {
-  return models.find((m) => m.value === value) ?? models.find((m) => m.resolved_model !== undefined && (value === m.resolved_model || value.startsWith(`${m.resolved_model}-`)));
-}
 
 /** 実際に動く深さ: そのモデルで選べない深さ（Max のないモデルの Max など）は、送るときと同じく寄せる（effortWithin）。モデルが分からなければそのまま */
 const effectiveEffort = (level: EffortLevel, model: ModelOption | undefined): EffortLevel => (model ? effortWithin(level, model.efforts) : level);

@@ -38,6 +38,8 @@ test("「できる・できない」は前の AI の名前の分かれ道と同�
   for (const capability of ["any_model", "effort_default"] as const) assert.deepEqual(can(capability), ["claude"]);
   // ファストモード（Claude は追加の使用枠、Codex は速さの区分 priority）
   assert.deepEqual(can("fast_mode"), ["claude", "codex"]);
+  // ultracode（ワークフローは Claude Code の機能）
+  assert.deepEqual(can("ultracode"), ["claude"]);
   // プランの使用枠を 1 分ごとに読む（Claude は送らないセッション・Codex は account/rateLimits/read・Gemini は agy usage --json）。上限のあとの支払いがクレジットなのは Codex（Claude は追加の使用枠）
   assert.deepEqual(can("plan_usage"), ["claude", "codex", "gemini"]);
   assert.deepEqual(can("credits"), ["codex"]);

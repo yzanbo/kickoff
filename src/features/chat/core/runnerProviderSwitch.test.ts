@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { PROVIDER_BASE_CHAT_OPTIONS } from "@shared/settings/types";
+import { BASE_CHAT_OPTIONS } from "@shared/settings/testing";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { setupCore, testUploads, until } from "@/app/core/testing/testCore";
 import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
@@ -91,7 +91,7 @@ test("AI の切り替えで前のセッションが消えていて新しいセ�
   // Claude に替えて、送らずに Codex へ戻す（Codex の覚えた会話 codex-1 を続ける。覚えはまだ codex-1 に届けたまま）
   const switchTo = (from: "claude" | "codex", target: "claude" | "codex", context: string) => {
     const last = store.events.latestId(chat.id);
-    store.providerSwitch.commit({ chatId: chat.id, expectedProvider: from, target, options: PROVIDER_BASE_CHAT_OPTIONS, context, state: "ready", error: null, attachments: [], expectedLastEventId: last, afterEventId: null, currentLastEventId: last, queueWasPaused: false });
+    store.providerSwitch.commit({ chatId: chat.id, expectedProvider: from, target, options: BASE_CHAT_OPTIONS, context, state: "ready", error: null, attachments: [], expectedLastEventId: last, afterEventId: null, currentLastEventId: last, queueWasPaused: false });
   };
   switchTo("codex", "claude", "Claude への引き継ぎ");
   switchTo("claude", "codex", "Codex への引き継ぎ");

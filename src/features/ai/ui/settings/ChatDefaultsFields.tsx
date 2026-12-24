@@ -1,7 +1,7 @@
 import { providerCan, PROVIDERS } from "@shared/ai/providers";
 import { fastNote, inheritLabels, modelOf, offersProviderDefaultModel, showsFast } from "./chatDefaultsModel";
 import type { ModelOption } from "@shared/ai/types";
-import { type ChatOptions, type ChatOptionsPatch, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
+import { type ChatDefaults, type ChatDefaultsPatch, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 import { useModels } from "@/features/ai/ui/stores/providers";
 import { AutoCompactOptions, EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, PermissionOptions, providerDefaultModelLabel } from "@/features/ai/ui/options/AiOptions";
 import { CheckField, Field } from "@/foundation/ui/kit/Field";
@@ -15,9 +15,9 @@ const AUTO_COMPACT_HELP = "この量に近づくと、AI が会話を自動で�
 
 type ChatDefaultsFieldsProps =
   /** アプリの設定の AI の既定（項目をすべて持つ） */
-  | { provider: ProviderId; value: ChatOptions; onChange: (next: ChatOptions) => void; inherit?: undefined }
+  | { provider: ProviderId; value: ChatDefaults; onChange: (next: ChatDefaults) => void; inherit?: undefined }
   /** プロジェクトの AI の既定（書いた項目だけ。書いていない項目は inherit = アプリの設定のその AI の既定に従う。null は読み込み中） */
-  | { provider: ProviderId; value: ChatOptionsPatch; onChange: (next: ChatOptionsPatch) => void; inherit: ChatOptions | null };
+  | { provider: ProviderId; value: ChatDefaultsPatch; onChange: (next: ChatDefaultsPatch) => void; inherit: ChatDefaults | null };
 
 /**
  * AI の新しいチャットの既定の欄（モデル・推論の深さ・権限モード・自動圧縮の上限・ファストモード）。アプリの設定の「AI の既定」とプロジェクトの設定の「AI」が使う。
@@ -30,7 +30,7 @@ export function ChatDefaultsFields(props: ChatDefaultsFieldsProps) {
 
 function AppFields({ provider, value, onChange, models }: Extract<ChatDefaultsFieldsProps, { inherit?: undefined }> & { models: ModelOption[] }) {
   const claude = !offersProviderDefaultModel(provider);
-  const set = (patch: Partial<ChatOptions>) => onChange({ ...value, ...patch });
+  const set = (patch: Partial<ChatDefaults>) => onChange({ ...value, ...patch });
   const currentModel = modelOf(models, value.model);
   return (
     <>
@@ -81,12 +81,12 @@ function AppFields({ provider, value, onChange, models }: Extract<ChatDefaultsFi
   );
 }
 
-function InheritFields({ provider, value, onChange, inherit, models }: Extract<ChatDefaultsFieldsProps, { inherit: ChatOptions | null }> & { models: ModelOption[] }) {
+function InheritFields({ provider, value, onChange, inherit, models }: Extract<ChatDefaultsFieldsProps, { inherit: ChatDefaults | null }> & { models: ModelOption[] }) {
   /** キーを消すと、アプリの設定に従う */
-  const set = <K extends keyof ChatOptionsPatch>(key: K, next: ChatOptionsPatch[K] | typeof INHERIT) => {
+  const set = <K extends keyof ChatDefaultsPatch>(key: K, next: ChatDefaultsPatch[K] | typeof INHERIT) => {
     const patch = { ...value };
     if (next === INHERIT) delete patch[key];
-    else patch[key] = next as ChatOptionsPatch[K];
+    else patch[key] = next as ChatDefaultsPatch[K];
     onChange(patch);
   };
   const currentModel = modelOf(models, value.model === undefined ? inherit?.model : value.model);

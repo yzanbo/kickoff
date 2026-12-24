@@ -1,6 +1,6 @@
 import "./AiDefaultsSettings.css";
 import { Fragment } from "react";
-import { PROVIDER_IDS, PROVIDER_LABELS, type ChatOptions, type ProviderId } from "@shared/settings/types";
+import { PROVIDER_IDS, PROVIDER_LABELS, type ChatDefaults, type ProviderId } from "@shared/settings/types";
 import { useProviders } from "@/features/ai/ui/stores/providers";
 import { providerPickBlock, statusOf } from "@/features/ai/ui/provider/providerChoice";
 import { ProviderIcon } from "@/features/ai/ui/provider/ProviderIcon";
@@ -23,7 +23,7 @@ export function AiDefaultsSettings() {
   const statuses = useProviders().data;
   if (!settings) return null;
   /** AI の既定を変える（AI ごとの一覧を丸ごと送る） */
-  const setDefaults = (provider: ProviderId, next: ChatOptions) => applySettings({ provider_chat_defaults: { ...settings.provider_chat_defaults, [provider]: next } });
+  const setDefaults = (provider: ProviderId, next: ChatDefaults) => applySettings({ provider_chat_defaults: { ...settings.provider_chat_defaults, [provider]: next } });
   return (
     <section className="section ai-defaults-settings">
       <div className="ai-defaults-intro">
@@ -98,7 +98,7 @@ export function AiDefaultsSettings() {
 }
 
 /** 「新しいチャット」の AI ごとのカード（見出しは AI の名前。名前を持つカードの名前も同じ AI の名前から作る） */
-function ChatDefaultsCard({ provider, value, onChange }: { provider: ProviderId; value: ChatOptions; onChange: (next: ChatOptions) => void }) {
+function ChatDefaultsCard({ provider, value, onChange }: { provider: ProviderId; value: ChatDefaults; onChange: (next: ChatDefaults) => void }) {
   return (
     <section className="ai-defaults-card card" aria-labelledby={`ai-defaults-${provider}-title`}>
       <div className="ai-defaults-card-head">

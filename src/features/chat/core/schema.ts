@@ -267,6 +267,15 @@ CREATE TABLE session_cleanup_health (
 ) STRICT;
 `;
 
+/**
+ * v52: ultracode をオンにしたかと、ワークフローの規模の目安（NULL = 指定しない）。規模の一覧は Claude Code の都合で増えるので CHECK にせず、
+ * 読むときに一覧にない値を NULL とみなす
+ */
+export const CHAT_SCHEMA_V52 = `
+ALTER TABLE chats ADD COLUMN ultracode INTEGER NOT NULL DEFAULT 0 CHECK (ultracode IN (0, 1));
+ALTER TABLE chats ADD COLUMN workflow_size TEXT;
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",
@@ -341,6 +350,8 @@ export const chatsTable = table(
     context_auto_compact_threshold: col.int().nullable(),
     context_auto_compact_enabled: col.bool().nullable(),
     kept_from: col.time().nullable().hidden(),
+    ultracode: col.bool(),
+    workflow_size: col.text<NonNullable<Chat["workflow_size"]>>().nullable(),
   },
   { hide: { column: "trashed_at" } },
 );

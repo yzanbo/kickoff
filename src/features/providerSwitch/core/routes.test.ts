@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { PROVIDER_BASE_CHAT_OPTIONS } from "@shared/settings/types";
+import { BASE_CHAT_OPTIONS } from "@shared/settings/testing";
 import { setup, until } from "@/app/core/testing/testServer";
 import { chatOf, eventsOf, isBusy } from "@/features/chat/core/testing";
 
 test("引き継ぎの状態を返し、古い区切りや未確認の再送を断る", async () => {
   const { call, api, store, project, provider } = setup({ features: ["providerSwitch"] });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
-  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "会話の資料", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
+  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "会話の資料", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
   store.chatProviderHandoffs.claim(chat.id, switched.event.id, "codex");
   store.chatProviderHandoffs.markUncertain(chat.id, switched.event.id, "受信不明");
   const state = await call("GET", `/api/chats/${chat.id}/provider-handoff`);
@@ -30,7 +30,7 @@ test("引き継ぎの状態を返し、古い区切りや未確認の再送を�
 test("準備に失敗した引き継ぎは同じ区切りで再試行できる", async () => {
   const { api, store, project } = setup({ features: ["providerSwitch"] });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
-  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "Git の状態だけ", state: "blocked", error: "準備に失敗", attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
+  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "Git の状態だけ", state: "blocked", error: "準備に失敗", attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
   assert.equal((await api("POST /api/chats/:chatId/provider-handoff/retry", { params: { chatId: chat.id }, body: { event_id: switched.event.id + 1 } })).status, 409);
   assert.equal((await api("POST /api/chats/:chatId/provider-handoff/retry", { params: { chatId: chat.id }, body: { event_id: switched.event.id } })).status, 200);
   assert.equal(store.chatProviderHandoffs.get(chat.id)?.state, "ready");
@@ -132,7 +132,19 @@ test("AI を切り替えると、自動圧縮の上限は替えた先の AI の�
   const { store, project } = setup({ features: ["providerSwitch"] });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed", auto_compact_tokens: 200_000 });
   const commit = (expectedProvider: "claude" | "codex", target: "claude" | "codex", auto_compact_tokens: number | null) =>
-    store.providerSwitch.commit({ chatId: chat.id, expectedProvider, target, options: { ...PROVIDER_BASE_CHAT_OPTIONS, auto_compact_tokens }, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: store.events.list(chat.id).at(-1)?.id ?? null, afterEventId: null, currentLastEventId: store.events.list(chat.id).at(-1)?.id ?? null, queueWasPaused: false });
+    store.providerSwitch.commit({ chatId: chat.id, expectedProvider, target, options: { ...BASE_CHAT_OPTIONS, auto_compact_tokens }, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: store.events.list(chat.id).at(-1)?.id ?? null, afterEventId: null, currentLastEventId: store.events.list(chat.id).at(-1)?.id ?? null, queueWasPaused: false });
   assert.equal(commit("claude", "codex", 300_000).chat.auto_compact_tokens, 300_000);
   assert.equal(commit("codex", "claude", null).chat.auto_compact_tokens, null);
+});
+
+test("ultracode と規模は、AI を切り替えるとオフと「既定」に戻り、元の AI に戻してもオフのまま", async () => {
+  const { store, project } = setup({ features: ["providerSwitch"] });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed", ultracode: true, workflow_size: "large" });
+  const commit = (expectedProvider: "claude" | "codex", target: "claude" | "codex") => {
+    const last = store.events.list(chat.id).at(-1)?.id ?? null;
+    const { chat: switched } = store.providerSwitch.commit({ chatId: chat.id, expectedProvider, target, options: BASE_CHAT_OPTIONS, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: last, afterEventId: null, currentLastEventId: last, queueWasPaused: false });
+    return [switched.provider, switched.ultracode, switched.workflow_size];
+  };
+  assert.deepEqual(commit("claude", "codex"), ["codex", false, null]);
+  assert.deepEqual(commit("codex", "claude"), ["claude", false, null]);
 });

@@ -3,7 +3,7 @@
 import { providerCan } from "@shared/ai/providers";
 import type { ModelOption } from "@shared/ai/types";
 import type { Chat } from "@shared/chat/types";
-import { EFFORT_LABELS, PROVIDER_LABELS, type ChatOptions, type EffortLevel, type ProviderId } from "@shared/settings/types";
+import { CHAT_ONLY_INITIAL, EFFORT_LABELS, PROVIDER_LABELS, type ChatOptions, type EffortLevel, type ProviderId } from "@shared/settings/types";
 import type { TaskChatOptionsPatch } from "@shared/tasks/types";
 import { effectiveFastMode, modelDisplayName, type FastSupport } from "@shared/ai/models";
 import { EFFORT_UNSET_LABEL, fitChatOptions, providerDefaultModelLabel } from "@/features/ai/ui";
@@ -64,7 +64,7 @@ export function resolveTaskChatAiValues(input: {
 
 /** 設定値をモデルに合わせる（一覧にないモデル・そのモデルが対応していない深さとファストモードを外す。チャット欄と同じ fitChatOptions の決まり） */
 export function fitTaskChatAiValues(value: TaskChatAiValues, models: readonly ModelOption[], provider: ProviderId): TaskChatAiValues {
-  const fitted = fitChatOptions({ ...value, permission_mode: "default", auto_compact_tokens: null }, models, provider);
+  const fitted = fitChatOptions({ ...CHAT_ONLY_INITIAL, ...value, permission_mode: "default", auto_compact_tokens: null }, models, provider);
   return { model: fitted.model, effort: fitted.effort, fast_mode: fitted.fast_mode };
 }
 

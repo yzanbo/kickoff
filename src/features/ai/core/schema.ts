@@ -1,5 +1,5 @@
 /**
- * ai の表（v1）。project_ai_defaults はプロジェクトの AI ごとのチャットの既定（options は ChatOptionsPatch = 書いた項目だけ。書いていない項目はアプリの設定のその AI の既定）。
+ * ai の表（v1）。project_ai_defaults はプロジェクトの AI ごとのチャットの既定（options は ChatDefaultsPatch = 書いた項目だけ。書いていない項目はアプリの設定のその AI の既定）。
  * provider は AI の ID（値の一覧なので CHECK にしない）
  */
 export const AI_SCHEMA_V1 = `

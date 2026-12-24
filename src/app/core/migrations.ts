@@ -10,6 +10,7 @@ import {
   CHAT_SCHEMA_V39,
   CHAT_SCHEMA_V40,
   CHAT_SCHEMA_V41,
+  CHAT_SCHEMA_V52,
   CHAT_SCHEMA_V7,
   CHAT_SCHEMA_V8,
 } from "@/features/chat/core/schema";
@@ -153,4 +154,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 49, sql: SNIPPETS_SCHEMA_V49 },
   { version: 50, sql: PROJECTS_SCHEMA_V50 },
   { version: 51, sql: WORKTREES_SCHEMA_V51 },
+  { version: 52, sql: CHAT_SCHEMA_V52 },
 ];

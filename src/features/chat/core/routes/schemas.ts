@@ -1,7 +1,7 @@
 // チャットのルートで共通に使う zod の形と上限（送る指示・添付・送信待ち・名前・GitHub の結び付き。検証の失敗の 400 は http/app.ts の onError）
 import { z } from "zod";
 import { type Attachment, type AttachmentSource, type ChatOptionsPatch, type GitHubLink, type RunOptionsPatch, ATTACHMENT_SOURCE_TYPES, CHAT_TITLE_MAX, GITHUB_KINDS } from "@shared/chat/types";
-import { EFFORT_LEVELS, PERMISSION_MODES, PROVIDER_IDS } from "@shared/settings/types";
+import { EFFORT_LEVELS, PERMISSION_MODES, PROVIDER_IDS, WORKFLOW_SIZES } from "@shared/settings/types";
 import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { branchName, folderPath } from "@/foundation/core/http/zodParts";
 import { worktreeBaseSchema } from "@/foundation/core/workplace/bases";
@@ -19,12 +19,14 @@ export const queueId = z.string().min(1).max(100);
 /** 画面で書き直している送信待ちの指示（空でもよい） */
 export const editingIdsSchema = z.object({ ids: z.array(queueId).max(MAX_QUEUE_SELECTION) });
 
-/** 作業ごとの選択（モデル・推論の深さ・権限モード・速いモード） */
+/** 作業ごとの選択（モデル・推論の深さ・権限モード・ファストモード・ultracode と規模） */
 const runOptions = z.object({
   model: z.string().max(100).nullable(),
   effort: z.enum(EFFORT_LEVELS).nullable(),
   permission_mode: z.enum(PERMISSION_MODES),
   fast_mode: z.boolean(),
+  ultracode: z.boolean(),
+  workflow_size: z.enum(WORKFLOW_SIZES).nullable(),
 });
 /** 続きを送る・送信待ち・巻き戻しに添える選択（自動圧縮の上限は、送ってきても落とす） */
 export const runOptionsSchema = runOptions.partial().default({}) satisfies z.ZodType<RunOptionsPatch>;

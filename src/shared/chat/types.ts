@@ -1,4 +1,4 @@
-import type { ChatOptionsPatch, EffortLevel, PermissionMode, ProviderId, RunOptionsPatch } from "@shared/settings/types";
+import type { ChatOptionsPatch, EffortLevel, PermissionMode, ProviderId, RunOptionsPatch, WorkflowSize } from "@shared/settings/types";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { MessageMarks } from "./chatEvent";
 import type { ChatTask } from "./chatTask";
@@ -63,6 +63,10 @@ export interface Chat {
   edit_scope_enabled: boolean;
   /** ファストモードを指定したか */
   fast_mode: boolean;
+  /** ultracode をオンにしたか（対応していないモデルでは残したまま効かせない。@shared/ai/ultracode） */
+  ultracode: boolean;
+  /** ワークフローの規模の目安（null なら Claude Code の設定に従う） */
+  workflow_size: WorkflowSize | null;
   /** 自動圧縮の上限（トークン数。null ならその AI・モデルの既定） */
   auto_compact_tokens: number | null;
   cost_usd: number;

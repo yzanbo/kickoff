@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AutoCompactPoint } from "@shared/ai/autoCompact";
 import { makeChat } from "@shared/chat/testing";
-import type { ChatOptions } from "@shared/settings/types";
+import { CHAT_ONLY_INITIAL, type ChatOptions } from "@shared/settings/types";
 import { autoCompactBasis, autoCompactView } from "./autoCompactView";
 
 const at = (value: number | null, source: AutoCompactPoint["source"] = "measured", note: AutoCompactPoint["note"] = null): AutoCompactPoint => ({ at: value, source, note });
@@ -30,7 +30,7 @@ test("注記があれば、選んだ量と実際の位置の違いの理由を�
 });
 
 test("位置の材料: 既存のチャットは保存した上限と実測で、送る前にモデルを選び直したら新しいモデルで見る（前のモデルの上限と実測は使わない）", () => {
-  const picked: ChatOptions = { model: "opus", effort: null, permission_mode: "default", fast_mode: false, auto_compact_tokens: 100_000 };
+  const picked: ChatOptions = { model: "opus", effort: null, permission_mode: "default", fast_mode: false, ...CHAT_ONLY_INITIAL, auto_compact_tokens: 100_000 };
   const chat = makeChat(1, { model: "opus", auto_compact_tokens: 500_000, context_window: M, context_auto_compact_window: 500_000, context_auto_compact_threshold: 467_000, context_auto_compact_enabled: true });
   const known = { tokens: 500_000, model: "opus", window: M, measured: { window: 500_000, threshold: 467_000, enabled: true } };
   assert.deepEqual(autoCompactBasis(chat, picked), known);

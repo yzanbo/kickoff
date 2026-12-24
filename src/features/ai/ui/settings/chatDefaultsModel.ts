@@ -1,7 +1,7 @@
 // AI の既定の欄（ChatDefaultsFields・AiDefaultsSettings）の決め方のうち、店・部品を読まない純粋なもの
 import { providerCan } from "@shared/ai/providers";
 import type { ModelOption, ProviderStatus } from "@shared/ai/types";
-import { EFFORT_LABELS, OTHER_PROVIDER_IDS, PERMISSION_LABELS, type ChatOptions, type ProviderId } from "@shared/settings/types";
+import { EFFORT_LABELS, OTHER_PROVIDER_IDS, PERMISSION_LABELS, type ChatDefaults, type ProviderId } from "@shared/settings/types";
 import { modelDisplayName } from "@shared/ai/models";
 import { formatTokens } from "@/foundation/ui/lib/format";
 import { AUTO_COMPACT_UNSET_LABEL, EFFORT_UNSET_LABEL, providerDefaultModelLabel } from "@/features/ai/ui/options/AiOptions";
@@ -22,7 +22,7 @@ export const modelOf = (models: ModelOption[], model: string | null | undefined)
   models.find((m) => m.value === model) ?? (model === null ? models.find((m) => m.is_default) : undefined);
 
 /** 「アプリの設定に従う」の横に出すアプリの設定の値（inherit が null = 読み込み中は「…」） */
-export function inheritLabels(provider: ProviderId, models: ModelOption[], inherit: ChatOptions | null) {
+export function inheritLabels(provider: ProviderId, models: ModelOption[], inherit: ChatDefaults | null) {
   if (!inherit) return { model: "…", effort: "…", permission: "…", fast: "…", autoCompact: "…" };
   return {
     model: inherit.model === null ? providerDefaultModelLabel(provider, models) : modelDisplayName(models, inherit.model),
