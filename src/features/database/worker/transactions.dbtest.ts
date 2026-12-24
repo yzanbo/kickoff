@@ -51,6 +51,20 @@ for (const c of CASES) {
       }
     });
 
+    test.skipIf(!postgres)("遅らせた制約: 自動のコミットの失敗は文の失敗に、［コミット］の失敗はトランザクションの終わりにする", async () => {
+      await sql("DROP TABLE IF EXISTS child_t", "setup");
+      const count = await table("parent_t");
+      await sql("CREATE TABLE child_t (id integer REFERENCES parent_t DEFERRABLE INITIALLY DEFERRED)", "setup");
+      await assert.rejects(sql("INSERT INTO child_t VALUES (1)", "defer"), /foreign key/i);
+      await sql("BEGIN", "defer");
+      await sql("INSERT INTO child_t VALUES (1)", "defer");
+      const commit = await handler.handle({ id: newId(), method: "commit", params: { session: "defer" } });
+      assert.match(commit.ok ? "" : commit.error, /foreign key[\s\S]*残っていません/i);
+      assert.equal(!commit.ok && commit.in_transaction, false);
+      await sql("INSERT INTO parent_t VALUES (1, 0)", "defer");
+      assert.equal(await count(), 1);
+    });
+
     test("デッドロックで取り消されたら、そのことを添える（PostgreSQL は、取り消すまで失敗した途中のまま）", async () => {
       await table("dead_t");
       await sql("INSERT INTO dead_t VALUES (1, 0), (2, 0)", "setup");
