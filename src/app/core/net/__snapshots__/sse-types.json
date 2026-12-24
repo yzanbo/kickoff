@@ -23,6 +23,7 @@
   "db_connections",
   "devices",
   "docker_changed",
+  "draft_sent",
   "group",
   "group_deleted",
   "meeting_recording",

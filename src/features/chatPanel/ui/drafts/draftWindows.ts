@@ -1,6 +1,8 @@
 // 送る前の新しいチャット（下書き）が、どのウィンドウにあるか。中身はどのウィンドウからも同じ店（composer の newChatDrafts.ts）で読めるが、タブはウィンドウごとの欄にある。
 // チャットの別ウィンドウが自分の下書きを知らせ、どの別ウィンドウにもない下書きは、メインのウィンドウにあるものとして扱う。
 // メインのウィンドウは、起動したときと別ウィンドウが閉じたときに、どこにもタブのない下書きを自分の欄に戻す（書きかけが、どの画面にも出なくならないように）
+import type { Chat } from "@shared/chat/types";
+import { onServerEvent } from "@/foundation/ui/api/events";
 import { openPopouts, subscribeOpenPopouts, type OpenPopout } from "@/foundation/ui/navigation/openPopouts";
 import { parsePopout } from "@/foundation/ui/navigation/popout";
 import { windowBus, type WindowBus } from "@/foundation/ui/navigation/windowBus";
@@ -10,6 +12,7 @@ import { addTabBehind, allPanels, closeTab, dispatchPanel, newChatTab, parsePane
 import { chatsPanel } from "@/features/chat/ui";
 import { discardNewChatDraft, isBlankDraft, newChatDraft, readNewChatDrafts, subscribeNewChatDrafts } from "@/features/composer/ui";
 import { draftTabPlaces, type DraftTabPlace } from "@/features/chatPanel/ui/panelFollow";
+import { draftBecameChat } from "./draftSent";
 
 declare module "@/foundation/ui/navigation/windowBus" {
   interface WindowMessageMap {
@@ -17,8 +20,13 @@ declare module "@/foundation/ui/navigation/windowBus" {
     windowDrafts: { window: string; keys: readonly string[] };
     /** 別ウィンドウにある下書きを聞く（どのウィンドウも、起動したときに 1 回） */
     windowDraftsWanted: null;
+    /** 送ってチャットができたのに残っている下書き（できたと知ったとき・windowDraftsWanted で聞かれたとき。そのタブを持たないウィンドウが知らせる） */
+    draftsSent: SentDrafts;
   }
 }
+
+/** 送ってチャットができた下書き（下書きのキーと、できたチャット） */
+type SentDrafts = readonly (readonly [key: string, chat: Chat])[];
 
 // ---- どのウィンドウも: ほかの別ウィンドウにある下書きを覚える ----
 
@@ -69,6 +77,46 @@ function announceDrafts(here: string, bus: WindowBus): () => void {
   };
 }
 
+// ---- どのウィンドウも: 送ってチャットができた下書きのタブを替える ----
+
+/**
+ * チャットができたら、このウィンドウに下書きのタブがあればチャットのタブに替える。なければ、下書きが残っている間は覚えておき（has）、タブが来たら替える
+ * （タブのあるウィンドウが替えると下書きも消える。残るのは、送ったウィンドウが替える前に閉じたとき・移した先のウィンドウが開いている途中のとき。
+ * 開いている途中のウィンドウには、サーバーの知らせがまだ届かない。知ったときと聞かれたときに伝えれば、どの時点で開いても漏れない）。やめるときは stop を呼ぶ
+ */
+function followSentDrafts(bus: WindowBus): { has(key: string): boolean; stop(): void } {
+  const sent = new Map<string, Chat>();
+  const settle = () => {
+    for (const [key, chat] of [...sent]) {
+      // 替えると下の 2 つの知らせがもう一度ここへ来るので、先に外す
+      sent.delete(key);
+      if (!draftBecameChat(key, chat) && newChatDraft(key)) sent.set(key, chat);
+    }
+  };
+  const note = (drafts: SentDrafts) => {
+    for (const [key, chat] of drafts) sent.set(key, chat);
+    settle();
+  };
+  const offs = [
+    onServerEvent("draft_sent", ({ draft_key, chat }) => {
+      note([[draft_key, chat]]);
+      if (sent.has(draft_key)) bus.post("draftsSent", [[draft_key, chat]]);
+    }),
+    bus.on("draftsSent", note),
+    bus.on("windowDraftsWanted", () => {
+      if (sent.size > 0) bus.post("draftsSent", [...sent]);
+    }),
+    subscribePanels(settle),
+    subscribeNewChatDrafts(settle),
+  ];
+  return {
+    has: (key) => sent.has(key),
+    stop: () => {
+      for (const off of offs) off();
+    },
+  };
+}
+
 // ---- メインのウィンドウ: どこにもタブのない下書きを欄に戻す ----
 
 /** 前回残した下書きを、作成先のプロジェクトのチャットのパネルの閉じたタブとして戻し、そのキーを返す（起動したとき。チャットの別ウィンドウにあるものは、知らされたら外す） */
@@ -90,12 +138,12 @@ function releaseDrafts(returned: Set<string>, keys: readonly string[]): void {
   for (const { panel, key } of draftTabPlaces()) if (gone.has(key)) closeTab(panel, key, { dismiss: false, keep: true });
 }
 
-/** どのウィンドウにもタブのない下書きを、作成先のプロジェクトのチャットのパネルに裏のタブとして戻し、returned に足す。何も入れていないものは、タブを閉じたときと同じに消す */
-function takeLeftDrafts(returned: Set<string>): void {
+/** どのウィンドウにもタブのない下書きを、作成先のプロジェクトのチャットのパネルに裏のタブとして戻し、returned に足す。何も入れていないもの・もう送ったもの（isSent）は消す */
+function takeLeftDrafts(returned: Set<string>, isSent: (key: string) => boolean): void {
   const own = new Set(draftTabPlaces().map((p) => p.key));
   for (const d of readNewChatDrafts()) {
     if (own.has(d.key) || elsewhere.get().has(d.key)) continue;
-    if (isBlankDraft(d)) {
+    if (isBlankDraft(d) || isSent(d.key)) {
       discardNewChatDraft(d.key);
       continue;
     }
@@ -134,6 +182,7 @@ export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = real
   inPopout = here !== MAIN_WINDOW_ID;
   // このウィンドウが自分で戻したもの（起動したとき・別ウィンドウが閉じたとき）。外してよいのはこれだけ（利用者が自分で移してきたタブは、行き違いに届いた古い知らせでは外さない）
   const returned = inPopout ? new Set<string>() : restoreDraftTabs();
+  const sent = followSentDrafts(bus);
   // 閉じたウィンドウの分は捨てる（同じ ID で開き直したウィンドウに、前の分を当てない）
   const told = new Map<string, readonly string[]>();
   let open: readonly OpenPopout[] = [];
@@ -146,9 +195,10 @@ export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = real
     elsewhere.set(draftsInWindows(open, told, here));
     if (inPopout) return;
     releaseDrafts(returned, open.flatMap(({ id }) => told.get(id) ?? []));
-    if (closed.some(({ route }) => route.kind === "chats")) takeLeftDrafts(returned);
+    if (closed.some(({ route }) => route.kind === "chats")) takeLeftDrafts(returned, sent.has);
   };
   const offs = [
+    sent.stop,
     closeTabsOfGoneDrafts(),
     popouts.subscribe(refresh),
     bus.on("windowDrafts", ({ window, keys }) => {

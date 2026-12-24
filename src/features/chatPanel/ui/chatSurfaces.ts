@@ -28,8 +28,8 @@ const chatsSurface = defineSurface({
   Strip: ChatTabStrip,
   ViewMenu: ChatViewMenu,
   EmptyHint: ChatPanelEmpty,
-  // 新しいチャットを送ったら、そのチャットを URL にする
-  onChatCreated: (chat) => openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id }, { replace: true }),
+  // 新しいチャットを送ったら、そのチャットを URL にする。できるまでの間（新しいワークツリーなら数秒）に、利用者がほかのタブ・ほかの画面へ移っていたら引き戻さない
+  onChatCreated: (chat, watched) => void (watched && openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id }, { replace: true })),
 });
 
 /** チャットの画面の右の欄（子チャット・サブエージェント・ノートを並べる。チャットのタブの中に入れ子で置く） */

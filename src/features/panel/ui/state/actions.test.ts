@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { activeTabOf } from "@/features/panel/ui/layout/paneTree";
-import { browserTab, noteTab } from "@/features/panel/ui/tabData";
+import { defineSurface } from "@/features/panel/ui/surface";
+import { browserTab, chatTab, newChatTab, noteTab } from "@/features/panel/ui/tabData";
 import { useTestPanelStore } from "@/features/panel/ui/testing";
-import { mapTabs, openInFocusedPane, openTab } from "./actions";
+import { mapTabs, openInFocusedPane, openTab, replaceWithChat, setPanelOpen, showTab } from "./actions";
 import { panelStateOf } from "./panelStore";
 
 installMemoryStorage();
@@ -42,4 +43,29 @@ test("mapTabs: その種類のタブだけを、渡した欄で付け替える�
   assert.deepEqual(keys("agents:5"), [note("a.md", 5).key]);
   mapTabs("note", (t) => note("y.md", t.chatId));
   assert.deepEqual(keys("agents:5"), [note("y.md", 5).key]);
+});
+
+test("replaceWithChat: 新しいチャットのタブを同じ位置でできたチャットに替え、替えるまでそのタブを見ていたかを欄の決まりに知らせる。タブがなければ何もしない", () => {
+  const told: [number, boolean][] = [];
+  const kanban = defineSurface({ id: "kanban", label: "", accepts: ["chat"], closeOnEsc: false, whenEmpty: "keep", onChatCreated: (chat, watched) => void told.push([chat.id, watched]) });
+  const store = useTestPanelStore({ surfaces: [kanban] });
+  const panel = "kanban:7";
+  const chat = (id: number) => ({ id, project_id: 7 });
+  for (const tab of [chatTab(chat(1)), newChatTab("new:a"), newChatTab("new:b"), newChatTab("new:c"), newChatTab("new:d"), chatTab(chat(2))]) openTab(panel, tab);
+  /** 見ているタブを front にしてから、下書き key を送ってチャット id ができた */
+  const created = (key: string, id: number, front: string) => {
+    showTab(panel, front);
+    replaceWithChat(panel, key, chat(id));
+  };
+  created("new:a", 10, "new:a");
+  const leave = store.mount(panel);
+  created("new:b", 11, "new:b");
+  created("new:c", 12, "chat:1");
+  showTab(panel, "new:d");
+  setPanelOpen(panel, false);
+  replaceWithChat(panel, "new:d", chat(13));
+  leave();
+  replaceWithChat(panel, "new:gone", chat(14));
+  assert.deepEqual(keys(panel), ["chat:1", "chat:10", "chat:11", "chat:12", "chat:13", "chat:2"]);
+  assert.deepEqual(told, [[10, false], [11, true], [12, false], [13, false]]);
 });

@@ -53,12 +53,15 @@ export function startTabWindow(route: TabWindowRoute, { surface, first }: TabWin
   showTab(panel, tabs[0].key);
   setPanelOpen(panel, true);
   let had = true;
-  subscribePanels(() => {
+  const remember = () => {
     const now = currentTabs(panel);
     writeSetting(storage.settings.popoutWindowTabs, now);
     if (had && now.length === 0) closeSelf();
     had = now.length > 0;
-  });
+  };
+  // 始まりのタブは、開いたとたんにほかのタブに替わっていることがある（移す間に送り終えた下書きは、できたチャットになる）ので、いまの分も覚える
+  remember();
+  subscribePanels(remember);
 }
 
 /**
