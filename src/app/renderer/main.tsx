@@ -47,7 +47,7 @@ void prepareStorage(STORAGE_GROUPS)
     startApprovals();
     const { startCurrentWork } = await import("@/features/chat/ui/currentWorkStore");
     startCurrentWork();
-    // 別ウィンドウから頼まれた下書きへの足し込みと、消したチャットの下書きの片付けを受ける
+    // 別ウィンドウから頼まれた、下書きへの足し込みを受ける（受けるのはメインのウィンドウだけ）
     const { loadComposerSlots, startComposerDrafts } = await import("@/features/composer/ui");
     startComposerDrafts();
     // 入力欄の差し込み（定型文の列・メーター・ピル・音声）を最初の描画の前に読み終える（描くときに待たない）

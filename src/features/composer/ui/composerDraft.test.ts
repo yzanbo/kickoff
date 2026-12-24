@@ -3,9 +3,10 @@ import { test, vi } from "vitest";
 import { makeAttachment } from "@shared/chat/testing";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { appendDraft, chatComposerDraft, forgetChatDraft, memoryDraft } from "./composerDraft";
-import { appendToDraft } from "./appendToDraft";
+import { appendToDraft, startComposerDrafts } from "./appendToDraft";
 
 installMemoryStorage();
 
@@ -62,4 +63,21 @@ test("チャットに足す: 別ウィンドウからは自分の下書きに書
   assert.deepEqual(chatComposerDraft(6).read(), { text: "", attachments: [] });
   assert.equal(focusMain.mock.calls.length, 1);
   vi.unstubAllGlobals();
+});
+
+test("別ウィンドウからの足し込みの頼み: 受けて足すのはメインのウィンドウだけ（ほかの別ウィンドウは足さず、メインに頼み直さない）", () => {
+  useTestContributions([popoutKinds.item({ kind: "sidebar", fields: {}, label: "", Page: () => null })]);
+  const focusMain = vi.fn(async () => {});
+  vi.stubGlobal("window", { kickoff: { windows: { focusMain } } });
+  const windows = fakeWindows();
+  const asking = windows.join();
+  vi.stubGlobal("location", { hash: "#/popout/sidebar" });
+  startComposerDrafts(windows.join());
+  asking.post("appendToDraft", { chatId: 7, text: "引用" });
+  assert.equal(chatComposerDraft(7).read().text, "");
+  assert.equal(focusMain.mock.calls.length, 0);
+  vi.stubGlobal("location", { hash: "#/projects/1" });
+  startComposerDrafts(windows.join());
+  asking.post("appendToDraft", { chatId: 7, text: "引用" });
+  assert.equal(chatComposerDraft(7).read().text, "引用");
 });
