@@ -57,13 +57,13 @@ export const UI_PATTERNS = [
     name: "reorder-through-save",
     files: ["renderer"],
     codeOnly: true,
-    // 保存する関数 3 つと、プロジェクトのグループの見出しの並べ替え（変える設定がない）・コアの API の宣言 3 つ
+    // 保存する関数の置き場 3 つと、コアの API の宣言 3 つ
     allow: [
-      ...["projects/ui/projectOrder.ts", "chatList/ui/chatOrder.ts", "groups/ui/saveGroupOrder.ts", "projects/ui/groups/useSlotReorder.ts"],
+      ...["projects/ui/projectOrder.ts", "chatList/ui/chatOrder.ts", "groups/ui/saveGroupOrder.ts"],
       ...["projects/ui/api/projects.ts", "chat/ui/api/chats.ts", "groups/ui/api/groups.ts"],
     ].map((f) => `src/features/${f}`),
     // 名前だけでなくパスも見る（名前を変えても、API を通さずに書いても当たる）
     forbid: ["reorderProjects", "reorderChats", "reorderGroups", "/api/projects/order", "/chats/order", "/groups/order", "/api/project-groups/order"].map((text) => ({ text })),
-    message: "並べ替えの保存は saveProjectOrder・saveChatOrder・saveGroupOrder・useSlotReorder を通す（失敗は知らせ、画面の設定は保存できてから変える）",
+    message: "並べ替えの保存は saveProjectOrder・saveProjectGroupOrder・saveChatOrder・saveGroupOrder を通す（失敗は知らせ、画面の設定は保存できてから変える）",
   },
 ];

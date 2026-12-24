@@ -3,12 +3,19 @@ import { test } from "vitest";
 import { closesPanel, type CloseKeyContext } from "./panelCloseKey";
 
 const esc = { key: "Escape", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, defaultPrevented: false };
-const base: CloseKeyContext = { closable: true, own: true, dialogOpen: false };
+const base: CloseKeyContext = { open: true, rules: { closeOnEsc: true }, fixed: false, own: true, dialogOpen: false };
 
-test("閉じるキーで閉じる欄は、中で押した Esc で閉じる（ほかのキー・閉じない欄では閉じない）", () => {
+test("開いている欄は、中で押した Esc で閉じる（ほかのキー・閉じている欄では何もしない）", () => {
   assert.equal(closesPanel(esc, base), true);
   assert.equal(closesPanel({ ...esc, key: "Enter" }, base), false);
-  assert.equal(closesPanel(esc, { ...base, closable: false }), false);
+  assert.equal(closesPanel(esc, { ...base, open: false }), false);
+});
+
+test("閉じるキーで閉じると決めた欄だけが閉じる（決めていない・登録のない・いつも開いておく欄と、画面そのものの欄は閉じない）", () => {
+  assert.equal(closesPanel(esc, { ...base, rules: { closeOnEsc: false } }), false);
+  assert.equal(closesPanel(esc, { ...base, rules: undefined }), false);
+  assert.equal(closesPanel(esc, { ...base, rules: { closeOnEsc: true, alwaysOpen: true } }), false);
+  assert.equal(closesPanel(esc, { ...base, fixed: true }), false);
 });
 
 test("日本語入力の変換をやめる Esc・中の部品が使った Esc・ダイアログが開いているときは閉じない", () => {

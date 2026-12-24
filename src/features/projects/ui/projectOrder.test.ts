@@ -7,7 +7,7 @@ import { makeProject } from "@shared/projects/testing";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { archivedProjects, recentOrder, saveProjectOrder } from "./projectOrder";
+import { archivedProjects, recentOrder, saveProjectGroupOrder, saveProjectOrder } from "./projectOrder";
 import { storage } from "./storage";
 
 installMemoryStorage();
@@ -76,5 +76,23 @@ test("saveProjectOrder: 保存に失敗したら、並び順を変えずにお�
   assert.deepEqual(
     asked.map((a) => a.title),
     ["プロジェクトを並べ替えられませんでした"],
+  );
+});
+
+test("saveProjectGroupOrder: グループの見出しの並び（null は No Project Group）を保存し、失敗したらお知らせを出す（投げない）", async () => {
+  const sent: unknown[] = [];
+  const answers = [Response.json(EMPTY_GROUP_LAYOUT), Response.json({ error: "保存できない" }, { status: 500 })];
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    sent.push([url, JSON.parse(String(init.body))]);
+    return Promise.resolve(answers.shift());
+  });
+  const asked = answerConfirm(null);
+  await saveProjectGroupOrder([2, null, 1]);
+  assert.deepEqual(sent, [["/api/project-groups/order", { order: [2, null, 1] }]]);
+  assert.equal(asked.length, 0);
+  await saveProjectGroupOrder([1, null, 2]);
+  assert.deepEqual(
+    asked.map((a) => [a.title, a.message]),
+    [["プロジェクトのグループを並べ替えられませんでした", "保存できない"]],
   );
 });

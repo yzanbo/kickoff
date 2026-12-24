@@ -6,12 +6,17 @@ import { dialogOpen } from "@/foundation/ui/lib/overlays";
 import { surfaceOf } from "@/features/panel/ui/state/panelStore";
 import { panelKeys } from "./keys";
 import type { PanelFrame } from "./PanelTools";
+import type { SurfaceSpec } from "./surface";
 import type { PanelController } from "./usePanel";
 
 /** 閉じるキーで欄を閉じるかを決める画面の様子（呼ぶ側が読んで渡す） */
 export interface CloseKeyContext {
-  /** 閉じるキーで閉じる欄か（欄の決まりの closeOnEsc。いつも開いておく欄・画面そのものの欄は閉じない） */
-  closable: boolean;
+  /** 欄が開いているか */
+  open: boolean;
+  /** 欄の決まり（閉じるキーで閉じると決めた欄だけが閉じる。いつも開いておく欄は閉じない。登録のない欄は undefined） */
+  rules: Pick<SurfaceSpec, "closeOnEsc" | "alwaysOpen"> | undefined;
+  /** 画面そのものの欄か（別ウィンドウの中身など。欄だけを閉じられない） */
+  fixed: boolean;
   /** 押した所が、この欄のものか（中の入れ子の欄で押したキーは、その欄のもの） */
   own: boolean;
   /** ダイアログが開いているか（そちらを閉じるキーを先にする） */
@@ -19,8 +24,8 @@ export interface CloseKeyContext {
 }
 
 /** 閉じるキーで欄を閉じるか。中の部品が使ったキー（検索を閉じる・書き直しをやめるなど）と、日本語入力の変換中のキー（matchKeyOf が合わせない）では閉じない */
-export const closesPanel = (e: KeyInput & { defaultPrevented: boolean }, { closable, own, dialogOpen }: CloseKeyContext): boolean =>
-  matchKeyOf(e, panelKeys.close) && !e.defaultPrevented && closable && own && !dialogOpen;
+export const closesPanel = (e: KeyInput & { defaultPrevented: boolean }, { open, rules, fixed, own, dialogOpen }: CloseKeyContext): boolean =>
+  matchKeyOf(e, panelKeys.close) && !e.defaultPrevented && open && rules?.closeOnEsc === true && !rules.alwaysOpen && !fixed && own && !dialogOpen;
 
 /**
  * 欄の根（data-panel-key）の onKeyDown: ピントが中にあるとき、閉じるキーで欄を閉じる。
@@ -30,9 +35,10 @@ export const closesPanel = (e: KeyInput & { defaultPrevented: boolean }, { closa
 export function closePanelOnKey(e: KeyboardEvent<HTMLElement>, panel: PanelController, frame: PanelFrame | undefined): void {
   // 閉じるキーでなければ、画面を探さない
   if (!matchKeyOf(e, panelKeys.close)) return;
-  const rules = surfaceOf(panel.surface);
   const closes = closesPanel(e, {
-    closable: panel.panelOpen && rules?.closeOnEsc === true && !rules.alwaysOpen && !frame?.fixed,
+    open: panel.panelOpen,
+    rules: surfaceOf(panel.surface),
+    fixed: frame?.fixed === true,
     own: e.target instanceof Element && e.target.closest("[data-panel-key]") === e.currentTarget,
     dialogOpen: dialogOpen(),
   });
