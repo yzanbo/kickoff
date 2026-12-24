@@ -1,7 +1,7 @@
 import type { Chat } from "@shared/chat/types";
 import type { PanelTab } from "@/features/panel/ui";
 import type { NewChatDraft } from "@/features/composer/ui";
-import { chatHead, chatListOptions, sortBuckets, type BucketContext, type BucketHead, type ChatGrouping } from "@/features/chatList/ui";
+import { chatHead, chatListOptions, groupHeads, sortBuckets, type BucketContext, type BucketHead, type ChatGrouping } from "@/features/chatList/ui";
 import { moveGroup, ungroupedPosition, type GroupMove, type SavedUngroupedSpot } from "@/features/groups/ui";
 import type { DropSide } from "@/foundation/ui/lib/moveInList";
 
@@ -62,9 +62,17 @@ export interface TabCluster extends BucketHead {
 }
 
 /**
+ * タブがなくてもチップを出すまとまり（グループ別のとき）: 自分で作ったグループ（サイドバーと同じ並び）と、チャット・新しいチャットのタブをドラッグしている間だけ、
+ * そのプロジェクトのグループなし（グループなしのタブが 1 つもないと、グループから外す落とし先がないため）。
+ * dragged はドラッグ中のタブが入っているまとまり（ドラッグしていなければ null。ブラウザなどの「その他」は、外すプロジェクトを持たない）
+ */
+export const groupSeeds = (projectIds: readonly number[], ctx: BucketContext, dragged: BucketHead | null): BucketHead[] =>
+  projectIds.flatMap((id) => groupHeads(id, ctx).filter((h) => h.kind === "group" || id === dragged?.projectId));
+
+/**
  * ペインのタブ（並び順のキー）を、まとまりごとに分ける。並びは bucketChats と同じ（sortBuckets: プロジェクトの順 projectOrder → その中は
  * グループ（サイドバーの並び）・作業場所（本体が先）・タスク → グループなし・タスクなし、後ろにアーカイブ済み → 「その他」）。
- * seeds はタブがなくてもチップだけ出すまとまり（グループ別のときの、自分で作ったグループ）。まとまりの中はペインの並びのまま
+ * seeds はタブがなくてもチップだけ出すまとまり（グループ別のとき。groupSeeds）。まとまりの中はペインの並びのまま
  * （並べ替えても、まとまりの中の順が変わるだけ）
  */
 export function clusterTabs(keys: readonly string[], clusterOf: (key: string) => BucketHead, seeds: readonly BucketHead[] = [], projectOrder: readonly number[] = []): TabCluster[] {

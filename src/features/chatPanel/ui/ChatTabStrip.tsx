@@ -26,7 +26,7 @@ import { openNewChat } from "./drafts/panelDrafts";
  */
 export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: StripProps) {
   const active = pane.active;
-  const strip = useTabStrip(panel, pane, home, active);
+  const strip = useTabStrip(panel, pane, home, active, dragging);
   const { clusters, display } = strip;
   // グループ別のとき、チャットのタブをほかのグループのまとまり（No Chat Group も）に落とすと、そのグループへ移す。タスク別のときは、そのタスクにつなぐ（タスクなしなら外す）
   const tabDrop = useClusterTabDrop(panel, dragging, strip.grouping === "group" || strip.grouping === "task", strip.clusterOf);

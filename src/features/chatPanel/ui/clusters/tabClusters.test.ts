@@ -6,8 +6,8 @@ import { makeChat } from "@shared/chat/testing";
 import { TEST_TIME } from "@shared/foundation/testing/data";
 import { makeGroup } from "@shared/groups/testing";
 import { browserTab, chatTab, newChatTab, terminalTab, type PanelTab } from "@/features/panel/ui";
-import { chatCluster, OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, moveClusterGroup, orderLikeSidebar, paneIndexOf, pinnedTabsFirst, shownClusters, visibleClusterTabs } from "./tabClusters";
-import { bucketChats, CHAT_GROUPINGS, CHAT_ORDERS, chatListOptions, type BucketHead } from "@/features/chatList/ui";
+import { chatCluster, OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, groupSeeds, moveClusterGroup, orderLikeSidebar, paneIndexOf, pinnedTabsFirst, shownClusters, visibleClusterTabs } from "./tabClusters";
+import { bucketChats, CHAT_GROUPINGS, CHAT_ORDERS, chatListOptions, draftHead, type BucketHead } from "@/features/chatList/ui";
 
 const group = (id: number, position: number, hue = 0) => makeGroup(id, { position, hue });
 const head = (key: string, kind: BucketHead["kind"], extra: Partial<BucketHead> = {}): BucketHead => ({ key, kind, label: key, projectId: 1, ...extra });
@@ -41,6 +41,31 @@ test("タブのまとめ方: グループはサイドバーの並びで、seeds�
       ["p1/ungrouped", ["b"]],
     ],
   );
+});
+
+test("グループなしのチップ: すべてのチャットがグループに入っていても、チャット・新しいチャットのタブをドラッグしている間は、そのタブのプロジェクトのものだけを出す", () => {
+  const groups: Record<number, ReturnType<typeof makeGroup>[]> = { 1: [group(1, 1), group(2, 2)], 2: [group(3, 1)] };
+  const ctx = { pending: approvalIndex([]), groupsOf: (projectId: number) => groups[projectId] ?? [] };
+  const heads: Record<string, BucketHead> = {
+    c1: chatCluster(makeChat(1, { group_id: 1 }), "group", ctx),
+    archived: chatCluster(makeChat(2, { group_id: 2, archived_at: TEST_TIME }), "group", ctx),
+    draft: draftHead({ projectId: 2, group: 3 }, "group", ctx)!,
+    web: OTHER_CLUSTER,
+  };
+  // dragging をドラッグしている間（null はしていない間）の、チップの並び。free はほかに開いているタブ
+  const chips = (dragging: string | null, free: Record<string, BucketHead> = {}) => {
+    const all = { ...heads, ...free };
+    return clusterTabs(Object.keys(all), (k) => all[k], groupSeeds([1, 2], ctx, dragging === null ? null : all[dragging]), [1, 2]).map((c) => c.key);
+  };
+  const usual = ["p1/g1", "p1/g2", "p2/g3", "p1/archived", "other"];
+  assert.deepEqual(chips(null), usual);
+  assert.deepEqual(chips("c1"), ["p1/g1", "p1/g2", "p1/ungrouped", "p2/g3", "p1/archived", "other"]);
+  assert.deepEqual(chips("archived"), chips("c1"));
+  assert.deepEqual(chips("draft"), ["p1/g1", "p1/g2", "p2/g3", "p2/ungrouped", "p1/archived", "other"]);
+  // グループに入らないタブ（ブラウザなど）では出さない
+  assert.deepEqual(chips("web"), usual);
+  // グループなしのタブがもうあれば、足さない
+  assert.deepEqual(chips("c1", { c9: chatCluster(makeChat(9), "group", ctx) }), chips("c1"));
 });
 
 test("タブのまとめ方: アーカイブ済みはほかのまとまりのあと・その他の前。プロジェクトは渡した順", () => {

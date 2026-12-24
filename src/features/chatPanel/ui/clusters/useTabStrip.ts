@@ -14,12 +14,12 @@ import { usePanelChats } from "@/features/chatPanel/ui/state/useLinkedChats";
  * 1 つのペインのタブの並べ方: まとめ方（useTabGrouping。グループ別・作業場所別）を選んでいれば、まとまりごとに並べ替えて見せる
  * （ブラウザのタブのグループと同じ。まとまりの中はペインの並びのまま。ただし一覧のペインのチャットのタブはサイドバーと同じ並び = orderLikeSidebar）。display は見た目の並び（畳んだまとまりは表示中のタブだけ）。
  * home: 一覧のペイン（サイドバーと連動したチャットのタブが自動で入るペイン）だけ、タブのないグループのチップ・「チャット」のチップを出し、チップの数をサイドバーの数にする。
- * 分けたほかのペインは自分で置いたタブだけの列なので、チップはタブのあるまとまりだけ・数はそのペインのタブの数。active はペインで見せている表示中のタブ
+ * 分けたほかのペインは自分で置いたタブだけの列なので、チップはタブのあるまとまりだけ・数はそのペインのタブの数。active はペインで見せている表示中のタブ・dragging はドラッグ中のタブ
  */
-export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolean, active: string | null) {
+export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolean, active: string | null, dragging: string | null) {
   const showChat = panel.kinds.has("chat");
   const [grouping] = useTabGrouping(panel.surface);
-  const { clusterOf, clusterOfChat, seeds, projectOrder, hueOf } = useTabClusters(panel, grouping);
+  const { clusterOf, clusterOfChat, seeds, projectOrder, hueOf } = useTabClusters(panel, grouping, dragging);
   // 一覧のペインのチャットのタブは、サイドバーと同じ並び（まとめ方・並び順・固定・アーカイブ済み）にする。
   // ただし No Chat Group の位置は写さない（いつもグループのいちばん下。サイドバーで No Chat Group をグループの間へ動かしても、タブの列は動かない）。
   // 自分で置いたタブだけの分けたペインは、ペインの並びのまま
