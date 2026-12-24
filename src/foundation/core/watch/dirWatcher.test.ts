@@ -26,10 +26,10 @@ test("DirWatcher: 外からの変更をまとめて知らせ、ignore で除い�
     assert.deepEqual(watcher.keys(), ["root"]);
     await fs.writeFile(path.join(dir, ".ignored"), "x");
     await fs.writeFile(path.join(dir, "memo.md"), "hello");
-    await until(() => events.length > 0);
-    assert.equal(events[0].key, "root");
-    assert.ok(events[0].files.includes("memo.md"));
-    assert.ok(!events[0].files.includes(".ignored"));
+    // macOS は作ったばかりのフォルダ自身の変更も知らせ、Mac が重いと memo.md より先の 1 回に分かれて届くので、はじめの知らせとは決めない
+    await until(() => events.some((e) => e.files.includes("memo.md")));
+    assert.ok(events.every((e) => e.key === "root"));
+    assert.ok(events.every((e) => !e.files.includes(".ignored")));
   } finally {
     watcher.close();
   }
