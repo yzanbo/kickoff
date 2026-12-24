@@ -97,6 +97,8 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
     known,
     /** まとまり（まとめないなら null） */
     clusters,
+    /** タブがいま入っているまとまり（まとめないときは使わない） */
+    clusterOf,
     /** 見た目の並び（ドラッグで落とす位置の印もこの並びで付ける） */
     display,
     reorderChatTab,
