@@ -12,7 +12,7 @@ import { ChatTabFace, ChildTabFace, NewChatTabFace, SubagentTabFace } from "./ch
 import { ChatTabMenu, ChildTabMenu, NewChatTabMenu } from "./chatTabMenus";
 import { draftGroupOf, setDraftTitle } from "./drafts/panelDrafts";
 import { discardDraftSidePanel } from "./agents/draftSide";
-import { chatTabLabel, chatTabWorkplace, childTabLabel, reopenChatTab, subagentTabRules } from "./chatTabModel";
+import { chatTabLabel, chatTabName, chatTabWorkplace, childTabLabel, reopenChatTab, subagentTabRules } from "./chatTabModel";
 
 type TabOf<K extends PanelTab["kind"]> = Extract<PanelTab, { kind: K }>;
 
@@ -40,10 +40,10 @@ export const chatTabKind = defineTabKind<TabOf<"chat">>({
   workplaceOf: (t) => chatTabWorkplace(t, knownChat(t.id)),
   reopen: reopenChatTab,
   prefetch: (tabs) => prefetchChats(tabs.map((t) => t.id)),
-  // × は表示だけ消す・アーカイブ・削除を選んでから閉じる（見出しには名前を出さない）
-  close: (t, { close }) => void closeChatWithChoice({ id: t.id, title: t.title ?? "", archived_at: knownChat(t.id)?.archived_at }, (action) => close({ dismiss: action === "close" })),
+  // × は表示だけ消す・アーカイブ・削除を選んでから閉じる
+  close: (t, { close }) => void closeChatWithChoice({ id: t.id, title: chatTabName(t, knownChat(t.id)), archived_at: knownChat(t.id)?.archived_at }, (action) => close({ dismiss: action === "close" })),
   restore: (t) => (reopenable(t.id) ? t : null),
-  rename: { initial: (t) => t.title ?? "", max: CHAT_TITLE_MAX, submit: (t, name) => renameChat(t.id, name) },
+  rename: { initial: (t) => chatTabName(t, knownChat(t.id)), max: CHAT_TITLE_MAX, submit: (t, name) => renameChat(t.id, name) },
   Menu: ChatTabMenu,
   Face: ChatTabFace,
   // ほかのウィンドウへ移す（チャットのパネルとの連動で足し直されないよう、元の欄からは表示だけ消す）
@@ -116,10 +116,9 @@ export const childTabKind = defineTabKind<TabOf<"child">>({
   // 子チャットを消したら閉じる（親を消すと子孫も消える）
   ownerChatId: (t) => t.childId,
   // チャットの ✕ と同じく閉じ方を聞く（表示だけ消す = タブを閉じる。子チャットは残る）
-  close: (t, { close }) => void closeChatWithChoice({ id: t.childId, title: t.title, archived_at: knownChat(t.childId)?.archived_at }, () => close()),
+  close: (t, { close }) => void closeChatWithChoice({ id: t.childId, title: chatTabName(t, knownChat(t.childId)), archived_at: knownChat(t.childId)?.archived_at }, () => close()),
   restore: (t) => (reopenable(t.childId) ? t : null),
-  // 初めの値はいまの子チャットの名前（タブに覚えた名前は開いたときのもの）
-  rename: { initial: (t) => knownChat(t.childId)?.title ?? t.title, max: CHAT_TITLE_MAX, submit: (t, name) => renameChat(t.childId, name) },
+  rename: { initial: (t) => chatTabName(t, knownChat(t.childId)), max: CHAT_TITLE_MAX, submit: (t, name) => renameChat(t.childId, name) },
   Menu: ChildTabMenu,
   Face: ChildTabFace,
   popout: (t) => ({ route: { kind: "chat", chatId: t.childId }, title: `${childTabLabel(t, knownChat(t.childId))} — 子チャット` }),
