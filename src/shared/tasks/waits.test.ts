@@ -44,6 +44,8 @@ test("「次にやること」の文: 待つ側の状態と、残りの相手で
 test("確かめの文: 相手がなければ聞かない。取消・見つからない相手だけなら、来ない完了を待つようには書かない", () => {
   assert.equal(startWaitsQuestion([]), null);
   assert.equal(startWaitsQuestion([pending, cancelled]), "0126 がまだ完了していません。始めますか？");
+  assert.equal(startWaitsQuestion([pending, cancelled], "chat"), "0126 の完了待ちです。始めますか？");
+  assert.equal(startWaitsQuestion([cancelled], "chat"), startWaitsQuestion([cancelled]));
   assert.equal(startWaitsQuestion([cancelled]), "待っていた 0140 は取消になりました。始めますか？");
   assert.equal(startWaitsQuestion([missing, cancelled]), "待っていた 0140 は取消になりました。0009 は見つかりません。始めますか？");
   assert.equal(doneWaitsQuestion([]), null);

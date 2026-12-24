@@ -66,11 +66,11 @@ export function waitsHeading(state: TaskState, waits: readonly ChatTaskWait[]): 
   return `待っていたタスクが${what}。待つのをやめるか、相手を選び直してください。`;
 }
 
-/** 実装を新しく始める前の確かめの文（open = openWaitsOf。相手がなければ null = 聞かない）。［実行する］と AI への案内で同じ */
-export function startWaitsQuestion(open: readonly ChatTaskWait[]): string | null {
+/** 実装を新しく始める前の確かめの文（open = openWaitsOf。相手がなければ null = 聞かない。place = ［実行する］のボタンか、AI が聞くチャット） */
+export function startWaitsQuestion(open: readonly ChatTaskWait[], place: "button" | "chat" = "button"): string | null {
   if (open.length === 0) return null;
   const parts = splitOpen(open);
-  return parts.pending.length > 0 ? waitNumbersText(parts.pending, "がまだ完了していません。始めますか？") : `${goneText(parts)}始めますか？`;
+  return parts.pending.length > 0 ? waitNumbersText(parts.pending, place === "chat" ? "の完了待ちです。始めますか？" : "がまだ完了していません。始めますか？") : `${goneText(parts)}始めますか？`;
 }
 
 /** ［完了にする］の前の確かめの文（open = openWaitsOf。相手がなければ null = 聞かない） */

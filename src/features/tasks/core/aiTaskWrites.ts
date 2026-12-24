@@ -1,5 +1,5 @@
 // タスクの AI のツールの変えるもの（edit_candidate・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
-// edit_task は種類ごとに分けて渡す（ステップ aiTaskSteps.ts・参考資料 aiTaskRefs.ts・観点と回 aiTaskReviews.ts・指摘 aiTaskFindings.ts・GitHub aiTaskGitHub.ts・状態 aiTaskState.ts）。
+// edit_task は種類ごとに分けて渡す（ステップ aiTaskSteps.ts・参考資料 aiTaskRefs.ts・観点と回 aiTaskReviews.ts・指摘 aiTaskFindings.ts・GitHub aiTaskGitHub.ts・完了待ち aiTaskWaits.ts・状態 aiTaskState.ts）。
 // AI に許す範囲（チェックの付いたステップ・観点は変えない（stepListModel.ts・reviewRoundModel.ts）・状態はどこへでも聞かずに移せる（flow.ts）・つなぐのは呼んだチャットだけ）は先に確かめ、
 // 合わないものは人に頼むよう案内する。ロック中は、作業を頼まれたチャットとその子孫の外の AI の状態の移しと作業の書き込み（workerModel.ts）を断る。
 // 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す。子チャットは親と同じタスクなので、つながない）。
@@ -19,6 +19,7 @@ import { runRefTool } from "./aiTaskRefs";
 import { chatReviewWorkplace, createReviewTools, type ViewpointToolInput } from "./aiTaskReviews";
 import { runTaskStateTool } from "./aiTaskState";
 import { checkStepTool, runStepTool } from "./aiTaskSteps";
+import { runWaitTool, type WaitToolInput } from "./aiTaskWaits";
 import { proposalText } from "./aiText";
 import type { TaskRow } from "./db/tasks";
 import { aiLockRefusal } from "./lockModel";
@@ -46,7 +47,8 @@ type EditTaskInput = {
   name?: string;
   reason?: string;
   state?: TaskState;
-} & Partial<Omit<Parameters<typeof runFindingTool>[4], "kind">> &
+} & Partial<Omit<WaitToolInput, "kind">> &
+  Partial<Omit<Parameters<typeof runFindingTool>[4], "kind">> &
   Partial<Omit<ViewpointToolInput, "kind">>;
 
 export function createTaskWrites(d: TaskToolDeps) {
@@ -92,7 +94,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       return made + (await linkCreated(self, project, row));
     },
 
-    /** タスクを変える（ステップ・レビューの観点と回・レビュー指摘・参考資料・GitHub の紐づけ・名前・取消の理由・状態を移す） */
+    /** タスクを変える（ステップ・レビューの観点と回・レビュー指摘・参考資料・GitHub の紐づけ・完了待ち・名前・取消の理由・状態を移す） */
     async edit(input: EditTaskInput, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -131,6 +133,9 @@ export function createTaskWrites(d: TaskToolDeps) {
           case "add_github":
           case "remove_github":
             return runGitHubLinkTool(d, project, row, label, { kind: input.kind, url: input.url, github_link_id: input.github_link_id }, approve);
+          case "add_waits":
+          case "remove_waits":
+            return runWaitTool(d, project, row, label, { kind: input.kind, waits: input.waits, wait_numbers: input.wait_numbers }, approve);
           case "rename": {
             const name = need(input.name, "name", input.kind);
             await approve(`名前を「${name}」に変える`);
