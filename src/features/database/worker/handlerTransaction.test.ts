@@ -68,4 +68,58 @@ test("DB ワーカー: DB が文の失敗と一緒にトランザクションを
   assert.ok(!gone.ok);
   assert.match(gone.error, /UNIQUE constraint failed[\s\S]*コミットしていない変更は残っていません/);
   assert.equal(gone.in_transaction, false);
+  // 何もせずに済んだと返すと、消えた変更をコミットできたように見える
+  const commit = await handler.handle({ id: 5, method: "commit", params: { session: "s" } });
+  assert.match(commit.ok ? "" : commit.error, /コミットできません/);
+});
+
+test("DB ワーカー: 失敗した途中のコミットを DB が取り消したら、コミットの失敗にする（ボタンも、書いて流した COMMIT も）", async (t) => {
+  const db = await fakePostgres({ status: "T" });
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const failed = handler.handle(query(1, db.target, "select x"));
+  await until(() => db.statements.length === 1);
+  db.finish();
+  await failed;
+  const typed = handler.handle(query(2, db.target, "-- 済んだら\ncommit"));
+  await until(() => db.statements.length === 2);
+  // PostgreSQL は、失敗した途中の COMMIT に、失敗ではなく ROLLBACK と答える
+  db.complete("ROLLBACK");
+  const typedAnswer = await typed;
+  assert.match(typedAnswer.ok ? "" : typedAnswer.error, /コミットできませんでした/);
+  const button = handler.handle({ id: 3, method: "commit", params: { session: "s" } });
+  await until(() => db.statements.length === 3);
+  db.complete("ROLLBACK");
+  const buttonAnswer = await button;
+  assert.ok(!buttonAnswer.ok);
+  assert.match(buttonAnswer.error, /コミットできませんでした[\s\S]*コミットしていない変更は残っていません/);
+  assert.equal(buttonAnswer.in_transaction, false);
+});
+
+test("DB ワーカー: 書いて流した ROLLBACK は、取り消せたので失敗にしない", async (t) => {
+  const db = await fakePostgres({ status: "T" });
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const rollback = handler.handle(query(1, db.target, "rollback"));
+  await until(() => db.statements.length === 1);
+  db.complete("ROLLBACK");
+  assert.equal((await rollback).ok, true);
+  db.hangUp();
+});
+
+test("DB ワーカー: コミットの途中で接続が切れたら、コミットできたかは分からないと伝える", async (t) => {
+  const db = await fakePostgres({ status: "T" });
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const first = handler.handle(query(1, db.target, "select 1"));
+  await until(() => db.statements.length === 1);
+  db.finish();
+  await first;
+  const commit = handler.handle({ id: 2, method: "commit", params: { session: "s" } });
+  await until(() => db.statements.length === 2);
+  db.hangUp();
+  const answer = await commit;
+  assert.ok(!answer.ok);
+  assert.match(answer.error, /コミットできたかは分かりません/);
+  assert.equal(answer.in_transaction, false);
 });

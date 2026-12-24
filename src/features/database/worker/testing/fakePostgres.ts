@@ -20,9 +20,13 @@ const CONNECTED = Buffer.concat([reply("R", Buffer.alloc(4)), reply("K", Buffer.
 /** 文が失敗で終わった返事 */
 const FAILED = reply("E", Buffer.from("SERROR\0C57014\0M止めた文\0\0"));
 
-/** 届いた文（Query・Parse）と、区切り（Sync）が届いたかを取り出す（残りは次に届く分とつなぐ） */
-function takeMessages(data: Buffer): { statements: string[]; synced: boolean; rest: Buffer } {
-  const statements: string[] = [];
+/** 文が済んだ返事（tag は DB が答えるコマンドの名前）。カーソルの文（Parse で届く）は、行のない文として読み始めから答える */
+const completed = (tag: string, simple: boolean) =>
+  Buffer.concat([...(simple ? [] : ["1", "2", "n"].map((type) => reply(type, Buffer.alloc(0)))), reply("C", Buffer.from(`${tag}\0`))]);
+
+/** 届いた文（Query = simple・Parse）と、区切り（Sync）が届いたかを取り出す（残りは次に届く分とつなぐ） */
+function takeMessages(data: Buffer): { statements: { sql: string; simple: boolean }[]; synced: boolean; rest: Buffer } {
+  const statements: { sql: string; simple: boolean }[] = [];
   let synced = false;
   let at = 0;
   while (data.length - at >= 5) {
@@ -31,8 +35,8 @@ function takeMessages(data: Buffer): { statements: string[]; synced: boolean; re
     const type = String.fromCharCode(data[at]!);
     const texts = data.subarray(at + 5, end).toString("utf8").split("\0");
     // Parse は文の名前が先に来る
-    if (type === "Q") statements.push(texts[0]!);
-    if (type === "P") statements.push(texts[1]!);
+    if (type === "Q") statements.push({ sql: texts[0]!, simple: true });
+    if (type === "P") statements.push({ sql: texts[1]!, simple: false });
     if (type === "S" || type === "Q") synced = true;
     at = end;
   }
@@ -48,7 +52,7 @@ export async function fakePostgres({ hold = false, status = "I" as "I" | "T" } =
   const sockets = new Set<net.Socket>();
   const held: net.Socket[] = [];
   /** 答えを待っている文の接続（届いた順）。synced は、区切りが届いていて、答えたら次の文を受けられると返すか */
-  const running: { socket: net.Socket; synced: boolean }[] = [];
+  const running: { socket: net.Socket; simple: boolean; synced: boolean }[] = [];
   const server = net.createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -64,8 +68,8 @@ export async function fakePostgres({ hold = false, status = "I" as "I" | "T" } =
       }
       const taken = takeMessages(Buffer.concat([rest, data]));
       rest = taken.rest;
-      statements.push(...taken.statements);
-      running.push(...taken.statements.map(() => ({ socket, synced: false })));
+      statements.push(...taken.statements.map((s) => s.sql));
+      running.push(...taken.statements.map(({ simple }) => ({ socket, simple, synced: false })));
       if (!taken.synced) return;
       const waiting = running.find((q) => q.socket === socket);
       if (waiting) waiting.synced = true;
@@ -95,6 +99,11 @@ export async function fakePostgres({ hold = false, status = "I" as "I" | "T" } =
     finish: () => {
       const { socket, synced } = running.shift()!;
       socket.write(synced ? Buffer.concat([FAILED, idle]) : FAILED);
+    },
+    /** 答えを待っている、いちばん古い文を済ませる（tag は DB が答えるコマンドの名前） */
+    complete: (tag: string) => {
+      const { socket, simple, synced } = running.shift()!;
+      socket.write(synced ? Buffer.concat([completed(tag, simple), ready("I")]) : completed(tag, simple));
     },
     /** 新しい接続を断る（つながっている接続はそのまま） */
     refuse: () => void server.close(),

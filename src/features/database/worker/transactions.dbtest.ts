@@ -37,6 +37,20 @@ for (const c of CASES) {
       assert.equal(await count(), 0);
     });
 
+    test("失敗した途中のコミット: PostgreSQL は取り消すので失敗にする。ほかは、失敗した文だけが取り消されて残りをコミットする", async () => {
+      const count = await table("fail_t");
+      for (const how of ["ボタン", "COMMIT"]) {
+        await sql("DELETE FROM fail_t", "setup");
+        await sql("BEGIN", "fail");
+        await sql("INSERT INTO fail_t VALUES (1, 0)", "fail");
+        await assert.rejects(sql("INSERT INTO fail_t VALUES (1, 0)", "fail"), /duplicate/i);
+        const commit = how === "ボタン" ? call("commit", { session: "fail" }) : sql("COMMIT", "fail");
+        if (postgres) await assert.rejects(commit, /コミットできませんでした[\s\S]*残っていません/);
+        else assert.equal((await commit).in_transaction, false);
+        assert.equal(await count(), postgres ? 0 : 1);
+      }
+    });
+
     test("デッドロックで取り消されたら、そのことを添える（PostgreSQL は、取り消すまで失敗した途中のまま）", async () => {
       await table("dead_t");
       await sql("INSERT INTO dead_t VALUES (1, 0), (2, 0)", "setup");

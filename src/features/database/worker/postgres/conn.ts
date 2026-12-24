@@ -30,6 +30,16 @@ function pgError(e: unknown): Error {
   return new Error([e.message, detail, hint ? `ヒント: ${hint}` : null].filter(Boolean).join("\n"));
 }
 
+/**
+ * 失敗した途中のコミットは、PostgreSQL が失敗にせず ROLLBACK と答える（変更はすべて取り消されている）。済んだように見せないよう失敗にする。
+ * コミットのほかに PREPARE TRANSACTION も同じなので、取り消す文（ROLLBACK・ABORT）でないかで見分ける
+ */
+function assertNotRolledBack(sql: string, command: string | null) {
+  if (command !== "ROLLBACK") return;
+  const first = /^(?:\s|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(\w+)/.exec(sql)?.[1]?.toUpperCase();
+  if (first !== "ROLLBACK" && first !== "ABORT") throw new Error("前の文が失敗していたので、コミットできませんでした。変更はすべて取り消されました");
+}
+
 function clientConfig(target: DbTarget): pg.ClientConfig {
   return {
     host: target.host ?? "localhost",
@@ -133,6 +143,7 @@ class PostgresConn implements DbConn {
     }
     // 閉じ終える（ReadyForQuery が届く）と、トランザクションの様子が決まる
     await this.closeCursor(cursor);
+    assertNotRolledBack(sql, read.result.command);
     const fields = read.result.fields ?? [];
     return { columns: columnsOf(fields), rows: read.rows.slice(0, max), more: read.rows.length > max, affected: fields.length === 0 ? (read.result.rowCount ?? null) : null };
   }
@@ -208,7 +219,8 @@ class PostgresConn implements DbConn {
   async syncTransaction() {}
 
   async commit() {
-    if (this.inTransaction()) await this.all("COMMIT");
+    const { command } = await this.client.query("COMMIT").catch((e: unknown) => Promise.reject(pgError(e)));
+    assertNotRolledBack("COMMIT", command);
   }
 
   async rollback() {

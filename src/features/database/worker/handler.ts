@@ -9,7 +9,7 @@ import type { DbDriver } from "./driver";
 import { createPrep, type EmitRun } from "./prep";
 import { createTunnels } from "./tunnel";
 import { exportQuery } from "./csvExport";
-import { CHANGES_GONE, SessionError, watchTransaction } from "./transaction";
+import { CHANGES_GONE, commitTransaction, SessionError, watchTransaction } from "./transaction";
 
 /** 当たった行の数が違うときの文 */
 function expectError(index: number, affected: number) {
@@ -199,8 +199,12 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
       serial(session, async () => {
         const driver = await existing(session);
         // 何もせずに済んだと返すと、消えた変更をコミットできたように見える
-        if (!driver) throw new Error("DB との接続が閉じていたので、コミットできません。コミットしていない変更は、取り消されました");
-        await driver.commit();
+        if (!driver) throw new SessionError("DB との接続が閉じていたので、コミットできません。コミットしていない変更は、取り消されました", false);
+        try {
+          await commitTransaction(driver);
+        } finally {
+          if (!driver.alive()) await dropSession(session);
+        }
         return { in_transaction: driver.inTransaction() };
       }),
     rollback: ({ session }) =>
@@ -208,8 +212,13 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
         const driver = await existing(session);
         // 閉じた・切れた接続の変更は、DB の側でもう取り消されている
         if (!driver) return { in_transaction: false };
-        await driver.rollback();
-        return { in_transaction: driver.inTransaction() };
+        // 取り消す途中に切れても、変更は残らない
+        await driver.rollback().catch((e: unknown) => {
+          if (driver.alive()) throw e;
+        });
+        if (driver.alive()) return { in_transaction: driver.inTransaction() };
+        await dropSession(session);
+        return { in_transaction: false };
       }),
     // 閉じるのは待たない（流している文ごと閉じる）
     close: async ({ session }) => ({ closed: (await closeWhere((name) => name === session)) > 0 }),

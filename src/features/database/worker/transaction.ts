@@ -16,6 +16,16 @@ export class SessionError extends Error {
   }
 }
 
+/** コミットする。変更が残ったか分からない終わり方を、済んだように見せない（もう終わっていた・途中で接続が切れた） */
+export async function commitTransaction(driver: DbDriver): Promise<void> {
+  if (!driver.inTransaction()) throw new SessionError("トランザクションはもう終わっていたので、コミットできません。コミットしていない変更は残っていません", false);
+  await watchTransaction(driver, () =>
+    driver.commit().catch((e: unknown) => {
+      throw driver.alive() ? e : new Error("コミットの途中で DB との接続が切れたので、コミットできたかは分かりません。DB の中身を確かめてください");
+    }),
+  );
+}
+
 /** 流して、失敗したら、トランザクションの様子を添えた失敗（SessionError）にする */
 export async function watchTransaction<T>(driver: DbDriver, fn: () => Promise<T>): Promise<T> {
   const before = driver.inTransaction();
