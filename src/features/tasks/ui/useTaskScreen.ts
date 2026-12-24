@@ -27,7 +27,7 @@ export type ListMenuTarget =
   | { kind: "task"; task: TaskSummary }
   | { kind: "candidate"; item: CandidateItem }
   | { kind: "pending"; folder: PendingFolder }
-  /** 「タスク候補」のタブと、検索の間の見出しの行 */
+  /** 「タスク候補」のタブ・検索の間の見出しの行・候補の一覧の空いている所（直下に作る） */
   | { kind: "candidates" }
   /** タスク候補の中のフォルダの行（heading はタスク候補のフォルダからの相対） */
   | { kind: "folder"; heading: string };

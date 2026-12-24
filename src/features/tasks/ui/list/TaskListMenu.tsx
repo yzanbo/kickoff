@@ -10,6 +10,7 @@ import { deleteTask, setCandidateState, trashCandidateItem } from "@/features/ta
 import { openTaskWaits } from "@/features/tasks/ui/waits/TaskWaitsDialog";
 import { waitsMenuLabel } from "@/features/tasks/ui/waits/waitsDialogModel";
 import { trashCandidateFolder } from "./candidateFolderActions";
+import { CANDIDATE_ITEM_LABELS } from "./candidateLabels";
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskScreenView } from "@/features/tasks/ui/useTaskScreen";
 
@@ -42,7 +43,7 @@ function TaskItems({ s, task }: { s: TaskScreenView; task: TaskSummary }) {
   ]);
 }
 
-/** タスク候補の右クリック: 開く・タスク化する・完了にする・取消にする（完了・取消ならタスク候補に戻す）・ゴミ箱に入れる */
+/** タスク候補の右クリック: 開く・名前を変更（完了・取消でも）・タスク化する・完了にする・取消にする（完了・取消ならタスク候補に戻す）・ゴミ箱に入れる */
 function CandidateItems({ s, item }: { s: TaskScreenView; item: CandidateItem }) {
   const { projectId } = s;
   const open = item.state === "open";
@@ -50,6 +51,9 @@ function CandidateItems({ s, item }: { s: TaskScreenView; item: CandidateItem })
     [
       <MenuItem key="open" onSelect={() => s.openCandidate(item)}>
         開く
+      </MenuItem>,
+      <MenuItem key="rename" onSelect={() => void s.edit.startRename("candidate", item.path)}>
+        {CANDIDATE_ITEM_LABELS.rename}
       </MenuItem>,
     ],
     open
@@ -71,7 +75,7 @@ function CandidateItems({ s, item }: { s: TaskScreenView; item: CandidateItem })
         ],
     [
       <MenuItem key="trash" danger onSelect={() => void trashCandidateItem(projectId, item)}>
-        ゴミ箱に入れる…
+        {CANDIDATE_ITEM_LABELS.trash}
       </MenuItem>,
     ],
   ]);
@@ -93,38 +97,40 @@ function PendingItems({ s, folder }: { s: TaskScreenView; folder: PendingFolder 
   ]);
 }
 
-/** 「タスク候補」のタブ（検索の間は見出しの行）の右クリック: 直下にタスク候補を入れる・フォルダを作る */
+/** 「タスク候補」のタブ・検索の間の見出しの行・候補の一覧の空いている所の右クリック: 直下に新しいタスク候補・フォルダを作る */
 function CandidatesItems({ s }: { s: TaskScreenView }) {
   return menuGroups([
     [
       <MenuItem key="add" onSelect={() => void s.edit.create("candidate", null)}>
-        タスク候補を入れる
+        {CANDIDATE_ITEM_LABELS.newCandidate}
       </MenuItem>,
       <MenuItem key="folder" onSelect={() => void s.edit.create("folder", null)}>
-        フォルダを作る…
+        {CANDIDATE_ITEM_LABELS.newFolder}
       </MenuItem>,
     ],
   ]);
 }
 
-/** タスク候補の中のフォルダの行の右クリック: ここにタスク候補を入れる・中にフォルダを作る・名前を変える・フォルダを消す（中の候補ごとゴミ箱へ） */
+/** タスク候補の中のフォルダの行（中の「候補はありません」も）の右クリック: 中に新しいタスク候補・フォルダを作る・名前を変更・中の候補ごとゴミ箱に入れる */
 function FolderItems({ s, heading }: { s: TaskScreenView; heading: string }) {
   const { projectId } = s;
   return menuGroups([
     [
       <MenuItem key="add" onSelect={() => void s.edit.create("candidate", heading)}>
-        ここにタスク候補を入れる
+        {CANDIDATE_ITEM_LABELS.newCandidate}
       </MenuItem>,
       <MenuItem key="folder" onSelect={() => void s.edit.create("folder", heading)}>
-        中にフォルダを作る…
+        {CANDIDATE_ITEM_LABELS.newFolder}
       </MenuItem>,
+    ],
+    [
       <MenuItem key="rename" onSelect={() => void s.edit.startRename("folder", heading)}>
-        名前を変える…
+        {CANDIDATE_ITEM_LABELS.rename}
       </MenuItem>,
     ],
     [
       <MenuItem key="trash" danger onSelect={() => void trashCandidateFolder(projectId, heading, s.board.data ? candidatesInFolder(s.board.data, heading) : 0)}>
-        フォルダを消す…
+        {CANDIDATE_ITEM_LABELS.trash}
       </MenuItem>,
     ],
   ]);

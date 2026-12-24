@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { FileText, Folder } from "lucide-react";
 import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, TASK_NAME_MAX, type CandidateItem, type TaskProposal } from "@shared/tasks/types";
 import { FoldSection } from "@/foundation/ui/kit/FoldHead";
@@ -19,6 +19,9 @@ import type { TaskListState } from "./useTaskList";
 
 /** その行の名前を書いている途中なら、その入力 */
 const editOf = (s: TaskListState, kind: CandidateKind, path: string): CandidateEdit | null => (s.edit.editing?.kind === kind && s.edit.editing.path === path ? s.edit.editing : null);
+
+/** 右クリックのメニューを出さない所（書いている行・確かめのカード）: 空いている所のメニューも開かないように、一覧の箱へ渡さない */
+const noMenu = (e: MouseEvent) => e.stopPropagation();
 
 /** 行の名前の代わりに置く入力欄（ノートの一覧の行と同じ形。終えたあとのピントは useCandidateReveal が決める） */
 function NameField({ s, edit }: { s: TaskListState; edit: CandidateEdit }) {
@@ -48,7 +51,7 @@ function CandidateRow({ s, item, proposals }: { s: TaskListState; item: Candidat
   );
   // 押せる行（button）の中に入力欄は置けないので、書いている間は別の要素にする
   const line = edit ? (
-    <div className="list-item task-row" data-candidate-path={item.path}>
+    <div className="list-item task-row" data-candidate-path={item.path} onContextMenu={noMenu}>
       {lead}
       <NameField s={s} edit={edit} />
     </div>
@@ -74,7 +77,7 @@ function CandidateRow({ s, item, proposals }: { s: TaskListState; item: Candidat
     <>
       {line}
       {proposals && (
-        <div className="task-candidate-proposals">
+        <div className="task-candidate-proposals" onContextMenu={noMenu}>
           {proposals.map((p) => (
             <ProposalCard key={p.id} proposal={p} showTarget={false} />
           ))}
@@ -84,11 +87,12 @@ function CandidateRow({ s, item, proposals }: { s: TaskListState; item: Candidat
   );
 }
 
-/** フォルダの行と中身（畳める。右端に「＋」と右クリック。空でも出す）。中のフォルダも同じ形で入れ子にする */
+/** フォルダの行と中身（畳める。右端に中に作るボタンと、右クリック。空でも出す）。中のフォルダも同じ形で入れ子にする */
 function FolderSection({ s, folder, row }: { s: TaskListState; folder: CandidateFolderView; row: (item: CandidateItem) => ReactNode }) {
   const { heading } = folder;
   const key = foldKey.heading(s.projectId, heading);
   const edit = editOf(s, "folder", heading);
+  const openMenu = (e: MouseEvent) => s.menu.open(e, { kind: "folder", heading });
   return (
     <FoldSection
       look={FOLD_GROUP}
@@ -100,13 +104,17 @@ function FolderSection({ s, folder, row }: { s: TaskListState; folder: Candidate
       name={edit ? <NameField s={s} edit={edit} /> : undefined}
       actions={edit ? undefined : <AddCandidateButton s={s} heading={heading} />}
       data-candidate-path={heading}
-      onContextMenu={edit ? undefined : (e) => s.menu.open(e, { kind: "folder", heading })}
+      onContextMenu={edit ? noMenu : openMenu}
     >
       {folder.folders.map((f) => (
         <FolderSection key={f.heading} s={s} folder={f} row={row} />
       ))}
       {folder.items.map(row)}
-      {folder.folders.length === 0 && folder.items.length === 0 && <p className="task-list-note muted small">候補はありません</p>}
+      {folder.folders.length === 0 && folder.items.length === 0 && (
+        <p className="task-list-note muted small" onContextMenu={openMenu}>
+          候補はありません
+        </p>
+      )}
     </FoldSection>
   );
 }
