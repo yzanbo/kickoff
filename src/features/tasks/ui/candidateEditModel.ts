@@ -1,6 +1,8 @@
 // タスク候補の一覧の行で名前を書く（作る・名前を変える）ときの計算（純粋な関数）
 import { baseName, isUnder, joinPath, parentPath, remapPrefix } from "@shared/foundation/path";
 import { candidateItemName, safeTaskName } from "@shared/tasks/names";
+import type { TaskBoard } from "@shared/tasks/types";
+import type { InlineNameEnd } from "@/foundation/ui/kit/InlineName";
 import type { RowRename } from "@/features/notes/ui";
 import { allCandidates, movedCandidate, type BoardView, type CandidateFolderView } from "./boardModel";
 import type { TaskScreen } from "./taskScreenModel";
@@ -36,6 +38,27 @@ export function renamedCandidatePath(kind: CandidateKind, path: string, typed: s
 export function afterPendingRename(outcome: RenameOutcome, path: string | null): { stop: true } | { stop: false; path: string | null } {
   if (outcome.result === "taken") return { stop: true };
   return { stop: false, path: path !== null && outcome.result === "renamed" ? remapPrefix(path, outcome.from, outcome.to) : path };
+}
+
+/** 名前を変えずに終えたとき、もう一度確かめる名前（同じ名前で断られて開き直した欄を、そのまま Enter で決めたとき。ほかは null = 終える。空にしたなら、元の名前のまま終える） */
+export const retryName = ({ initial }: Pick<CandidateEdit, "initial">, end: InlineNameEnd, typed: string): string | null => (end === "commit" && typed !== "" ? (initial ?? null) : null);
+
+/** 終えたら .md を資料のウィンドウで開くか（作ったときの候補を Enter で決めたときだけ。ほかの所を押したときに開くと、始めたばかりの次の操作の邪魔になる） */
+export const opensDocument = ({ kind, created }: Pick<CandidateEdit, "kind" | "created">, end: InlineNameEnd): boolean => end === "commit" && created && kind === "candidate";
+
+/**
+ * 作った応答が届いたあとにすること（leave = 一覧に入れるだけ・show = 入れたフォルダを開く所まで・write = 見せて、名前を書き始める）。
+ * 待つ間に画面を離れていたら画面を変えず、ほかの行の名前を書き始めていたら、その入力を止めない
+ */
+export function afterCreated({ here, writing }: { here: boolean; writing: boolean }): "leave" | "show" | "write" {
+  if (!here) return "leave";
+  return writing ? "show" : "write";
+}
+
+/** いま届いている一覧に、その行があるか（右クリックのメニューを開いている間に、AI などが名前を変えた・消したものを見分ける。一覧がまだなら、あるとみなす） */
+export function isOnBoard(board: Pick<TaskBoard, "candidates" | "candidate_headings"> | undefined, kind: CandidateKind, path: string): boolean {
+  if (!board) return true;
+  return kind === "folder" ? board.candidate_headings.includes(path) : board.candidates.some((i) => i.path === path);
 }
 
 const hasFolder = (folders: readonly CandidateFolderView[], path: string): boolean => folders.some((f) => f.heading === path || (isUnder(path, f.heading) && hasFolder(f.folders, path)));

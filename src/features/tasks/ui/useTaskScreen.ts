@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { candidateNotePath } from "@shared/tasks/names";
 import { queryWords } from "@shared/tasks/search";
 import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { openInDocsWindow } from "@/features/notes/ui";
 import { tasksApi } from "./api";
 import { boardView } from "./boardModel";
 import { useFoundCandidates } from "./useFoundCandidates";
@@ -107,8 +105,7 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
     setTab("candidates");
     setQuery("");
   };
-  const edit = useCandidateEdit({ projectId, screen, view, menu, showCandidates, followFound: found.follow });
-  const openCandidate = (item: CandidateItem) => openInDocsWindow(projectId, candidateNotePath(item.path));
+  const edit = useCandidateEdit({ projectId, visible, screen, view, menu, showCandidates, followFound: found.follow });
   return {
     projectId,
     windowed,
@@ -159,7 +156,7 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
     /** 読めなかった一覧を読み直す */
     retry: () => reloadTaskBoard(projectId),
     menu,
-    openCandidate,
+    openCandidate: (item: CandidateItem) => void edit.open(item.path),
     /** タスク候補・フォルダを作る・名前を変える（一覧の行で名前を書く） */
     edit,
     /** 候補をタスク化して、その 1 件の画面を開く */

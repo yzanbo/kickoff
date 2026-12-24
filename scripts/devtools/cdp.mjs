@@ -104,11 +104,9 @@ async function openSession(url) {
   return { send, on: (fn) => (listeners.add(fn), () => listeners.delete(fn)), close: () => ws.close() };
 }
 
-/** アプリの画面（メインのウィンドウ）につなぐ（send・evaluate・on・close）。evaluate は画面の式の例外を Error にして投げる */
-export async function connectPage({ port = cdpPort() } = {}) {
-  const page = findAppPage(await fetchJson(port, "/json"));
-  if (!page) throw new Error(`開発版の画面が見つかりません（CDP ${port}）。npm run dev:cdp か npm run dev:fixture で起動してください`);
-  const session = await openSession(page.webSocketDebuggerUrl);
+/** CDP の一覧の 1 つにつなぐ（send・evaluate・on・close）。evaluate は画面の式の例外を Error にして投げる */
+async function connectTarget(target) {
+  const session = await openSession(target.webSocketDebuggerUrl);
   /** 画面で式を評価して値を返す（Promise は待つ） */
   const evaluate = async (expression) => {
     const r = await session.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true });
@@ -116,6 +114,19 @@ export async function connectPage({ port = cdpPort() } = {}) {
     return r.result?.value;
   };
   return { ...session, evaluate };
+}
+
+/** アプリの画面（メインのウィンドウ）につなぐ */
+export async function connectPage({ port = cdpPort() } = {}) {
+  const page = findAppPage(await fetchJson(port, "/json"));
+  if (!page) throw new Error(`開発版の画面が見つかりません（CDP ${port}）。npm run dev:cdp か npm run dev:fixture で起動してください`);
+  return connectTarget(page);
+}
+
+/** 別ウィンドウ（#/popout/<kind>。kind は navigation/popout.ts の行き先の種類）につなぐ。開いていなければ null */
+export async function connectPopout(kind, { port = cdpPort() } = {}) {
+  const target = (await fetchJson(port, "/json")).find((t) => t.type === "page" && APP_URL.test(t.url) && t.url.includes(`#/popout/${kind}?`));
+  return target ? connectTarget(target) : null;
 }
 
 /** ブラウザ全体につなぐ（Browser.close など。/json/version） */

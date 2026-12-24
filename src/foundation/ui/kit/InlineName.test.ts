@@ -42,6 +42,15 @@ test("InlineName: どう終えたかを渡す（名前を変えずに Enter・�
   assert.deepEqual(endsOf(null, "blur"), ["やめる blur"]);
 });
 
+test("InlineName: 名前を変えずに終えたとき、元の名前のままか、空にしたかが分かる", () => {
+  const typedAt = (typed: string | null) => {
+    const calls: string[] = [];
+    endName({ initial: "前の名前", onSubmit: () => calls.push("決める"), onCancel: (_end, text) => calls.push(text) }, typed, "commit");
+    return calls;
+  };
+  assert.deepEqual([typedAt(null), typedAt("  ")], [["前の名前"], [""]]);
+});
+
 test("InlineName: 使えない名前は、Enter では決めずに書き直してもらい、ほかの所を押したらやめる", () => {
   const validate = () => "使えません";
   assert.deepEqual(endsOf("だめな名前", "commit", { validate }), []);
