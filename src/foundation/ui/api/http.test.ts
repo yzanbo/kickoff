@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { CORE_DOWN_SEND_MESSAGE } from "@shared/foundation/ipc";
+import { CORE_DOWN_MESSAGE } from "@shared/foundation/ipc";
 import { ApiError, request, withQuery } from "./http";
 import { workdirPath } from "./workdir";
 
@@ -37,7 +37,7 @@ test("request: つながらない（コアのプロセスを作り直してい�
   const e = await failureOf(request("POST", "/api/chats/1/turns", { text: "a" }));
   assert.equal(e.code, "core_down");
   assert.equal(e.status, 0);
-  assert.equal(e.message, CORE_DOWN_SEND_MESSAGE);
+  assert.equal(e.message, CORE_DOWN_MESSAGE);
 });
 
 test("request: JSON でない 5xx（開発時の転送がコアにつなげなかった）も core_down、コアが返した失敗はその文のまま", async () => {
