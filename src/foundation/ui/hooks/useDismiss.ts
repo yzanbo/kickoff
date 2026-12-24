@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, type KeyboardEvent as ReactKeyboardE
 import { onEmbeddedPageFocus } from "@/foundation/ui/lib/embeddedPage";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { insideAbove, insideLayer, isTopLayer, openLayer, type Layer } from "@/foundation/ui/lib/overlays";
+import { usePageVisible } from "./pageVisible";
 
 interface DismissOptions {
   /** 箱の外にあっても中とみなす要素（箱を開いたボタン。押しても外側のクリックにせず、ボタンの側で開閉する） */
@@ -46,10 +47,12 @@ function holdDragRegions(): () => void {
  * 箱と anchor の中のクリックでは閉じない（ウィンドウのドラッグ領域のクリックでも閉じるよう、開いている間はドラッグ領域を止める）。
  * 後から開いた層（ポップオーバーの中から開いたメニュー。body に出すので要素の上では外にある）・ダイアログ（確かめなど）の中のクリックも、外側とみなさない
  * （外側とみなすと、⚙ のポップオーバーの中のメニューの項目を押した時点でポップオーバーが閉じてメニューごと消え、選んだものが届かない。確かめに答えたあとの結果も見えない）。
- * 埋め込みのページ（webview・iframe）の中を押したときも、外側のクリックとして閉じる（mousedown が届かないので、ピントがそこへ移ったことで見る）
+ * 埋め込みのページ（webview・iframe）の中を押したときも、外側のクリックとして閉じる（mousedown が届かないので、ピントがそこへ移ったことで見る）。
+ * 画面ごと隠れたとき（ほかのチャットへ移った・パネルを閉じた）も閉じる（残すと、戻ったときに前のメニューが古い場所に出る。body に出したものは、隠した画面の上に残る）
  */
 export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => void, options: DismissOptions): { onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => void } {
   const { anchor, enabled = true, held = false, ignore, isCloseKey } = options;
+  const pageVisible = usePageVisible();
   const closeKey = useEffectEvent(isCloseKey);
   /** 閉じる（止めている間は何もしない） */
   const dismiss = useEffectEvent(() => {
@@ -64,6 +67,7 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
   // 重なりの順と閉じるキー（開いている間はずっと持つ。止める・ignore が変わるたびに足し直すと、間に開いたものと順が入れ替わる）
   useEffect(() => {
     if (!enabled) return;
+    const el = box.current;
     const layer: Layer = () => currentElements();
     /** 後ろの画面を触っているか（最後に押した・ピントが入った所。ピントの移らない行・余白を押すことも、押せなくなってピントが消えることもあるので、ピントだけでは決めない） */
     let behind = false;
@@ -97,8 +101,15 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onTouch, true);
       window.removeEventListener("focusin", onTouch, true);
+      // 要素が残っているのに見えないなら、画面ごと隠れた（Activity。部品を外したなら、もう文書にない）
+      if (el?.isConnected && !el.checkVisibility()) dismiss();
     };
-  }, [enabled]);
+  }, [box, enabled]);
+
+  // 部品は動いたまま画面だけが隠れた（パネルを閉じた・裏のスライドになった）
+  useEffect(() => {
+    if (enabled && !pageVisible) dismiss();
+  }, [enabled, pageVisible]);
 
   const closesOutside = enabled && !held;
   useEffect(() => {
