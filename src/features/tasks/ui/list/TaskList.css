@@ -32,6 +32,12 @@
     gap: 2px;
   }
 
+  /* 始め方の案内（下に空の見出しが続くので、上下の余白を詰める） */
+  .tasks-start {
+    margin-block: 8px;
+    padding-block: 20px;
+  }
+
   /* 大グループ・フォルダ・取り込み待ちの見出し（1 件の画面の作業の欄と同じ薄い背景と太字） */
   .tasks-group-head {
     background: var(--fill-subtle);

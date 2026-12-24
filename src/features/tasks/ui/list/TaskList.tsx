@@ -24,6 +24,7 @@ function TasksTab({ s, view }: { s: TaskListState; view: BoardView }) {
     <>
       {none && (
         <EmptyState
+          className="tasks-start"
           icon={ClipboardList}
           title="タスクはまだありません"
           actions={
