@@ -205,3 +205,22 @@ test("DB ワーカー: 止まったときに、トランザクションの途中
   client.stop();
   assert.deepEqual(lost, [["b"]]);
 });
+
+test("DB ワーカー: 文の失敗と一緒にトランザクションが終わったら、途中の印を外す（終わっていなければ残す）", async () => {
+  let listener: Parameters<WorkerChannel["onMessage"]>[0] = () => {};
+  const channel: WorkerChannel = { send: () => {}, onMessage: (fn) => (listener = fn), onExit: () => {}, kill: () => {} };
+  const client = new DbWorkerClient(() => channel);
+  const query = (sql: string) => client.request("query", { session: "s", target: sqliteTarget(), sql, max_rows: 1 });
+  const begin = query("begin");
+  listener({ id: 1, ok: true, result: { in_transaction: true } });
+  await begin;
+  const failed = query("select x");
+  listener({ id: 2, ok: false, error: "x がない", in_transaction: true });
+  await assert.rejects(failed, /x がない/);
+  assert.equal(client.isInTransaction("s"), true);
+  const lost = query("update t set a = 1");
+  listener({ id: 3, ok: false, error: "デッドロック", in_transaction: false });
+  await assert.rejects(lost, /デッドロック/);
+  assert.equal(client.isInTransaction("s"), false);
+  client.stop();
+});

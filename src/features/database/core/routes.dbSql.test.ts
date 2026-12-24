@@ -56,6 +56,24 @@ test("SQL のタブ: 文を流す・トランザクションの途中の印・�
   assert.match(failed.body.error, /no such table/);
 });
 
+test("SQL のタブ: 画面はトランザクションの途中のつもりなのに、もう終わっていたら、文を流さない（流すと、その文だけがコミットされる）", async () => {
+  const { call, project } = setup({ features: ["database"] });
+  makeSqlite(project.repo_path);
+  const conn = (await call("POST", `/api/projects/${project.id}/db-connections`, sqliteBody())).body as DbConnection;
+  const base = `/api/projects/${project.id}/db-connections/${conn.id}`;
+  const sql = (text: string, in_transaction: boolean) => call("POST", `${base}/sql`, { session: "tab1", sql: text, write: false, in_transaction });
+  await sql("begin", false);
+  assert.equal((await sql("delete from users where id = 1", true)).status, 200);
+  assert.equal((await call("POST", `${base}/disconnect`, { force: true })).body.disconnected, true);
+  const refused = await sql("delete from users where id = 2", true);
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /コミットしていない変更は残っていません/);
+  assert.deepEqual((await sql("select count(*) from users", false)).body.rows, [[3]]);
+  // 流していない文は、履歴に残さない
+  const history = (await call("GET", `${base}/history`)).body as DbQueryHistoryEntry[];
+  assert.ok(!history.some((h) => h.sql === "delete from users where id = 2"));
+});
+
 test("SQL のタブ: 「さらに読む」は読み取りの文を流し直して頭を飛ばし、続きの 1000 行を返す（書く文は断る・履歴に残さない）", async () => {
   const { call, project } = setup({ features: ["database"] });
   const file = makeSqlite(project.repo_path);

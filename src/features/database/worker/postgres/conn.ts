@@ -205,6 +205,8 @@ class PostgresConn implements DbConn {
     return this.tx !== "I";
   }
 
+  async syncTransaction() {}
+
   async commit() {
     if (this.inTransaction()) await this.all("COMMIT");
   }

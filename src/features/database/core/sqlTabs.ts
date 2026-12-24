@@ -73,6 +73,8 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
       let prepared = false;
       try {
         const target = await targets.target(scope, { write });
+        // ワーカーが止まった・ほかで接続を切ったのに、画面の印がまだ残っている。流すと、この文だけがコミットされる
+        if (body.in_transaction && !client.isInTransaction(session)) throw new Invalid("トランザクションはもう終わっているので、流しませんでした。コミットしていない変更は残っていません");
         prepared = true;
         run.sent = true;
         const result = await runWorker(() =>

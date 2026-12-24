@@ -22,7 +22,8 @@ export interface SqlTarget {
 export interface SqlPort {
   /** タブのキーごとに 1 つずつ流す列。部品を作り直しても、前の部品が送った文はまだ流れているので、ウィンドウで 1 つ */
   serial: Serial<string>;
-  send(target: SqlTarget, body: { sql: string; write: boolean; offset?: number }): Promise<DbQueryResult>;
+  /** in_transaction は、トランザクションの途中のつもりか（コアは、もう終わっていたら流さない） */
+  send(target: SqlTarget, body: { sql: string; write: boolean; offset?: number; in_transaction: boolean }): Promise<DbQueryResult>;
   /** 流している文を止める（失敗しても投げない） */
   cancel(target: SqlTarget): void;
   /** トランザクションの途中かを聞き直して、「コミットしていない」の印をそろえる（失敗しても投げない） */
@@ -94,7 +95,7 @@ export function createSqlRunner(port: SqlPort) {
       const result = await lane(
         target,
         op,
-        () => port.send(target, { sql, write }),
+        () => port.send(target, { sql, write, in_transaction: false }),
         () => mayRestore(target),
       );
       if (result) next = { sql, write, connectionId, result };
@@ -133,6 +134,8 @@ export function createSqlRunner(port: SqlPort) {
       userOp = op;
       patch({ busy: "run" });
       const done: StatementRun[] = [];
+      /** 前の文のあとが、トランザクションの途中だったか（消えた知らせが先に届くと印は下りるが、残りの文を外で流さない） */
+      let inTransaction: boolean | null = null;
       for (const { text: sql } of statements) {
         const run: StatementRun = { sql, write, connectionId: target.connectionId };
         try {
@@ -141,7 +144,7 @@ export function createSqlRunner(port: SqlPort) {
             op,
             () => {
               if (done.length === 0) patch({ runs: [], shown: 0 });
-              return port.send(target, { sql, write });
+              return port.send(target, { sql, write, in_transaction: inTransaction ?? port.isPending(target.tabKey) });
             },
           );
           if (!result) {
@@ -150,6 +153,7 @@ export function createSqlRunner(port: SqlPort) {
             break;
           }
           run.result = result;
+          inTransaction = result.in_transaction;
         } catch (e) {
           if (op.stopped) run.stopped = true;
           else run.error = errorMessage(e);
@@ -176,7 +180,7 @@ export function createSqlRunner(port: SqlPort) {
         const page = await lane(
           target,
           op,
-          () => port.send(target, { sql, write, offset: result.rows.length }),
+          () => port.send(target, { sql, write, offset: result.rows.length, in_transaction: port.isPending(target.tabKey) }),
           () => userOp === op,
         );
         if (page) patch({ runs: replaceRun(state.get().runs, run, { ...run, moreError: undefined, result: { ...page, rows: [...result.rows, ...page.rows], duration_ms: result.duration_ms + page.duration_ms } }) });

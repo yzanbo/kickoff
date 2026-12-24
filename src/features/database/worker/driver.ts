@@ -33,6 +33,8 @@ export interface DbDriver {
   /** 流している文を止める（止められない種類は何もしない） */
   cancel(): Promise<void>;
   inTransaction(): boolean;
+  /** 文の失敗のあとに、inTransaction を DB の様子にそろえる（失敗の答えで様子が分かる種類は何もしない） */
+  syncTransaction(): Promise<void>;
   commit(): Promise<void>;
   rollback(): Promise<void>;
   close(): Promise<void>;

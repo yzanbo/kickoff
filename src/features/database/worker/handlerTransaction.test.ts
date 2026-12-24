@@ -1,0 +1,71 @@
+// DB ワーカーのトランザクション: 接続が切れる・DB が自分で取り消すと、次の文がトランザクションの外で流れてしまうのを防ぐ
+import assert from "node:assert/strict";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "vitest";
+import type { DbTarget, WorkerRequest } from "@shared/database/workerProtocol";
+import { tempDir } from "@/foundation/core/testing/tempDir";
+import { until } from "@/foundation/core/testing/until";
+import { createWorkerHandler } from "./handler";
+import { fakePostgres } from "./testing/fakePostgres";
+
+const query = (id: number, target: DbTarget, sql: string): WorkerRequest => ({ id, method: "query", params: { session: "s", target, sql, max_rows: 10 } });
+
+test("DB ワーカー: 使っていない間に接続が切れてトランザクションが消えたら、次の文を流さずに知らせる。知らせたあとの文は、つなぎ直して流す", async (t) => {
+  const db = await fakePostgres({ status: "T" });
+  let clock = 0;
+  const handler = createWorkerHandler(undefined, { sessionIdleMs: 1000, now: () => clock });
+  t.onTestFinished(() => handler.closeAll());
+  const first = handler.handle(query(1, db.target, "select 1"));
+  await until(() => db.statements.length === 1);
+  db.finish();
+  await first;
+  db.hangUp();
+  // 使っていないからと閉じると、消えたことを知らせる前に忘れてしまう
+  clock = 2000;
+  assert.deepEqual(await handler.closeIdle(), []);
+  const update = await handler.handle(query(2, db.target, "update t set a = 1"));
+  assert.ok(!update.ok);
+  assert.match(update.error, /コミットしていない変更は残っていません/);
+  assert.equal(update.in_transaction, false);
+  assert.deepEqual(db.statements, ["select 1"]);
+  const again = handler.handle(query(3, db.target, "select 2"));
+  await until(() => db.statements.length === 2);
+  db.hangUp();
+  await again;
+});
+
+test("DB ワーカー: 文を流している途中に接続が切れたら、その失敗に、変更が残っていないことを添える", async (t) => {
+  const db = await fakePostgres({ status: "T" });
+  const closed: string[] = [];
+  const handler = createWorkerHandler((e) => e.event === "session" && !e.open && closed.push(e.name));
+  t.onTestFinished(() => handler.closeAll());
+  const running = handler.handle(query(1, db.target, "update t set a = 1"));
+  await until(() => db.statements.length === 1);
+  db.hangUp();
+  const failed = await running;
+  assert.ok(!failed.ok);
+  assert.match(failed.error, /コミットしていない変更は残っていません/);
+  assert.equal(failed.in_transaction, false);
+  assert.deepEqual(closed, ["s"]);
+});
+
+test("DB ワーカー: DB が文の失敗と一緒にトランザクションを取り消したら、そのことを添える。取り消されていない失敗には添えない", async (t) => {
+  const file = path.join(tempDir(), "t.db");
+  const db = new DatabaseSync(file);
+  db.exec("CREATE TABLE t (a INTEGER UNIQUE); INSERT INTO t VALUES (1);");
+  db.close();
+  const target: DbTarget = { engine: "sqlite", host: null, port: null, database: null, username: null, password: null, file, ssl: null, read_only: false };
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  await handler.handle(query(1, target, "begin"));
+  await handler.handle(query(2, target, "insert into t values (2)"));
+  const kept = await handler.handle(query(3, target, "insert into t values (1)"));
+  assert.ok(!kept.ok);
+  assert.doesNotMatch(kept.error, /残っていません/);
+  assert.equal(kept.in_transaction, true);
+  const gone = await handler.handle(query(4, target, "insert or rollback into t values (1)"));
+  assert.ok(!gone.ok);
+  assert.match(gone.error, /UNIQUE constraint failed[\s\S]*コミットしていない変更は残っていません/);
+  assert.equal(gone.in_transaction, false);
+});

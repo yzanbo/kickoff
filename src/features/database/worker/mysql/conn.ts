@@ -186,6 +186,11 @@ class MysqlConn implements DbConn {
     return (this.status & IN_TRANS) !== 0;
   }
 
+  /** 失敗の答えはサーバーの様子を運ばない。デッドロックはトランザクションごと取り消されるので、何もしない文の答えで見直す */
+  async syncTransaction() {
+    if (this.inTransaction()) await this.all("DO 0");
+  }
+
   async commit() {
     await this.all("COMMIT");
   }

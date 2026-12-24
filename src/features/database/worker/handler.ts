@@ -9,6 +9,7 @@ import type { DbDriver } from "./driver";
 import { createPrep, type EmitRun } from "./prep";
 import { createTunnels } from "./tunnel";
 import { exportQuery } from "./csvExport";
+import { CHANGES_GONE, SessionError, watchTransaction } from "./transaction";
 
 /** 当たった行の数が違うときの文 */
 function expectError(index: number, affected: number) {
@@ -107,7 +108,10 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     }
     if (open) {
       if (open.driver.alive() && open.driver.inTransaction()) throw new Error("トランザクションの途中なので、つなぎ方を変えられません。先にコミットか取り消しをしてください");
+      const lost = open.driver.inTransaction();
       await dropSession(name);
+      // 使っていない間に切れて、トランザクションごと消えた。つなぎ直して流すと、この文だけがコミットされる
+      if (lost) throw new SessionError(`DB との接続が切れていたので、流しませんでした。${CHANGES_GONE}`, false);
     }
     const { driver, tunnel } = await openVia(target, tunnels, prep);
     try {
@@ -168,7 +172,12 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
       orStopped();
       waiting.delete(id);
       running.set(id, driver);
-      return fn(driver);
+      try {
+        return await watchTransaction(driver, () => fn(driver));
+      } finally {
+        // 流している途中に切れたことは、いまの失敗で伝わる（残すと、次の文も断ってしまう）
+        if (!driver.alive()) await dropSession(name);
+      }
     });
   };
 
@@ -228,13 +237,14 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
   }
 
   /**
-   * sessionIdleMs のあいだ使わなかった接続を閉じ、トンネルも返す（トランザクションの途中・流している最中のものは残す）。
+   * sessionIdleMs のあいだ使わなかった接続を閉じ、トンネルも返す（流している最中・トランザクションの途中のものは残す。
+   * 途中で切れたものも、次の文で変更が消えたことを知らせるまで残す）。
    * 閉じた接続の名前を返す
    */
   async function closeIdle(): Promise<string[]> {
     const busy = new Set([...running.values()]);
     const names = [...sessions.entries()]
-      .filter(([, open]) => now() - open.usedAt >= sessionIdleMs && !busy.has(open.driver) && !(open.driver.alive() && open.driver.inTransaction()))
+      .filter(([, open]) => now() - open.usedAt >= sessionIdleMs && !busy.has(open.driver) && !open.driver.inTransaction())
       .map(([name]) => name);
     for (const name of names) await dropSession(name);
     // その接続の接続（セッション）がすべて閉じたら、準備の後片付けも流す（IP の許可などを開けっぱなしにしない。仕様の「何もしない状態で自動で切れたときも」）
@@ -252,7 +262,8 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
         const result = await (handlers[req.method] as (p: unknown, id: number) => Promise<unknown>)(req.params, req.id);
         return { id: req.id, ok: true, result };
       } catch (e) {
-        return { id: req.id, ok: false, error: errorMessage(e), ...(e instanceof DbWorkerError && e.code ? { code: e.code } : {}) };
+        const more = e instanceof SessionError ? { in_transaction: e.inTransaction } : e instanceof DbWorkerError && e.code ? { code: e.code } : {};
+        return { id: req.id, ok: false, error: errorMessage(e), ...more };
       } finally {
         running.delete(req.id);
         pending.delete(req.id);

@@ -129,7 +129,7 @@ const erLayoutSchema = z.object({
 const sessionId = z.string().regex(/^[\w-]{1,64}$/, "SQL のタブの指定が正しくありません");
 const erScopeQuery = z.object({ scope: erScope });
 const sqlAssistSchema = z.object({ path: objectPath, request: z.string().trim().min(1).max(2000), sql: z.string().max(20_000) }) satisfies z.ZodType<DbSqlAssistBody>;
-const sqlSchema = z.object({ session: sessionId, sql: z.string().trim().min(1, "SQL を入れてください").max(1_000_000), write: z.boolean(), offset: z.number().int().min(0).optional() }) satisfies z.ZodType<DbSqlBody>;
+const sqlSchema = z.object({ session: sessionId, sql: z.string().trim().min(1, "SQL を入れてください").max(1_000_000), write: z.boolean(), offset: z.number().int().min(0).optional(), in_transaction: z.boolean().optional() }) satisfies z.ZodType<DbSqlBody>;
 
 /** テーブルの行の変更（値は 100 万文字まで・1 行の列は 1000 個まで・1 回に DB_EDITS_MAX 個まで） */
 const editValues = z.record(objectName, z.string().max(1_000_000).nullable()).refine((v) => Object.keys(v).length <= 1000, "列が多すぎます");

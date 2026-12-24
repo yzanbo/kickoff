@@ -144,7 +144,8 @@ export interface WorkerRequest<M extends WorkerMethod = WorkerMethod> {
 /** 失敗の印（いまは初めての SSH のサーバーだけ。コアが 409 と同じ印にして、画面が鍵を確かめさせる） */
 export type DbWorkerCode = typeof DB_SSH_UNKNOWN_HOST;
 
-export type WorkerResponse = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string; code?: DbWorkerCode };
+/** in_transaction: 接続を使う頼みの失敗のあとも、トランザクションの途中か（省けば分からない = 前のまま） */
+export type WorkerResponse = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string; code?: DbWorkerCode; in_transaction?: boolean };
 
 /** 印の付いたワーカーの失敗（ワーカーが投げ、答えの code で運び、コアの呼び手がまた投げる） */
 export class DbWorkerError extends Error {

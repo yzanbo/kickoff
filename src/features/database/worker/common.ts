@@ -82,6 +82,7 @@ export function driverOf(engine: DbEngine, conn: DbConn, catalog: DbCatalog): Db
     execute: (sql, params) => conn.execute(sql, params),
     cancel: () => conn.cancel(),
     inTransaction: () => conn.inTransaction(),
+    syncTransaction: () => conn.syncTransaction(),
     commit: () => conn.commit(),
     rollback: () => conn.rollback(),
     close: () => conn.close(),

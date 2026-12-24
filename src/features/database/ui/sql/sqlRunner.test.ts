@@ -14,6 +14,8 @@ const rows = (n: number, truncated = false): DbQueryResult => ({ columns: [{ nam
 /** 答えを手で返すコアの偽物。コアと同じく、流している間に次の文が届いたら前の文を止める。重なったら、そのテストを落とす */
 function open() {
   const sent: string[] = [];
+  /** 送った文ごとの、トランザクションの途中のつもりか */
+  const inTransaction: boolean[] = [];
   /** DB の様子（テストから変える） */
   const db = { pending: false, closed: false, cuts: 0 };
   /** 「コミットしていない」の印をそろえ直した回数 */
@@ -26,7 +28,8 @@ function open() {
   };
   const port: SqlPort = {
     serial: createSerial<string>(),
-    send: (_target, { sql, offset }) => {
+    send: (_target, { sql, offset, in_transaction }) => {
+      inTransaction.push(in_transaction);
       assert.equal(live, null, `前の文が終わる前に送った: ${sql}`);
       sent.push(offset === undefined ? sql : `${sql} +${offset}`);
       return new Promise((resolve, reject) => void (live = { resolve, reject }));
@@ -42,6 +45,7 @@ function open() {
     runner,
     port,
     sent,
+    inTransaction,
     db,
     refreshed: () => refreshed,
     /** 流している文に答える（Error なら DB の失敗） */
@@ -322,4 +326,19 @@ test("流す接続を替えたら、前の接続で流して捨てた文は流�
   await settle();
   assert.deepEqual(t.sent, []);
   assert.deepEqual(t.view(), ["捨てた"]);
+});
+
+test("トランザクションの途中のつもりかを添えて送る。「すべて流す」の途中で印が下りても、残りは途中のつもりで送る（外で流れると、その文だけがコミットされる）", async () => {
+  const t = open();
+  void t.runner.execute(target, statements("begin", UPDATE, "commit"), false);
+  await settle();
+  await t.answer({ ...rows(1), in_transaction: true });
+  await t.answer({ ...rows(1), in_transaction: true });
+  await t.answer(rows(1));
+  assert.deepEqual(t.inTransaction, [false, true, true]);
+  // 前の「流す」で始めたトランザクションは、画面の印で分かる
+  t.db.pending = true;
+  void t.runner.execute(target, statements(UPDATE), false);
+  await settle();
+  assert.equal(t.inTransaction.at(-1), true);
 });

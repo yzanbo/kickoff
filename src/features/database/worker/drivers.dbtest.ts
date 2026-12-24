@@ -3,57 +3,20 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, test } from "vitest";
+import { beforeAll, describe, test } from "vitest";
 import { editStatements } from "@shared/database/dbEdit";
-import type { DbObjectPath, DbQueryResult, DbRowEdit } from "@shared/database/types";
-import type { DbTarget, WorkerMethod, WorkerMethods } from "@shared/database/workerProtocol";
-import { createWorkerHandler } from "./handler";
+import type { DbQueryResult, DbRowEdit } from "@shared/database/types";
+import { dbServerPort, useDbServer } from "./testing/dbServer";
 import { ALL, CASES, fixture, series } from "./testing/driverCases";
 
-const password = process.env.KICKOFF_DBTEST_PASSWORD ?? "";
-
 for (const c of CASES) {
-  const port = Number(process.env[`KICKOFF_DBTEST_${c.key}_PORT`] ?? 0);
   // ポートがなければ流さない（npm run test:db で流す）
-  describe.skipIf(!port)(c.label, () => {
-    const handler = createWorkerHandler();
-    let nextId = 1;
-    const target = (extra: Partial<DbTarget> = {}): DbTarget => ({
-      engine: c.engine,
-      host: "127.0.0.1",
-      port,
-      database: c.database,
-      username: c.user,
-      password,
-      file: null,
-      ssl: null,
-      read_only: false,
-      ...extra,
-    });
-    const path: DbObjectPath = c.engine === "postgres" ? { database: c.database, schema: "public" } : { database: c.database, schema: null };
-    const call = async <M extends WorkerMethod>(method: M, params: WorkerMethods[M]["params"], id = nextId++): Promise<WorkerMethods[M]["result"]> => {
-      const res = await handler.handle({ id, method, params });
-      if (!res.ok) throw new Error(res.error);
-      return res.result as WorkerMethods[M]["result"];
-    };
-    const sql = (text: string, session = "main", extra: Partial<DbTarget> = {}) => call("query", { session, target: target(extra), sql: text, max_rows: 1000 });
-
+  describe.skipIf(!dbServerPort(c))(c.label, () => {
+    const { handler, call, sql, target, path, newId } = useDbServer(c);
     beforeAll(async () => {
-      // ポートが開いても初期化の途中のことがあるので、つながるまで待つ
-      const end = Date.now() + 120_000;
-      for (;;) {
-        try {
-          await call("test", { target: target() });
-          break;
-        } catch (e) {
-          if (Date.now() > end) throw e;
-          await new Promise((r) => setTimeout(r, 1000)); // test-rules-ignore: 本物の DB サーバーが起きるまでの問い直しの間隔（db の組だけ・Docker の中）
-        }
-      }
       for (const statement of fixture(c.engine)) await sql(statement, "setup");
       await call("close", { session: "setup" });
     });
-    afterAll(() => handler.closeAll());
 
     test("つながるか試すと版を返す", async () => {
       const { server_version } = await call("test", { target: target() });
@@ -265,7 +228,7 @@ for (const c of CASES) {
     });
 
     test("流している文を止められる", async () => {
-      const id = nextId++;
+      const id = newId();
       const startedAt = Date.now();
       const running = handler.handle({ id, method: "query", params: { session: "slow", target: target(), sql: c.sleep, max_rows: 10 } });
       await new Promise((r) => setTimeout(r, 800)); // test-rules-ignore: 本物の DB サーバーで文が流れ始めたことを外から知る API がない（db の組だけ）
@@ -298,7 +261,7 @@ for (const c of CASES) {
         // 同じ接続で続けて流せる
         assert.equal(Number((await sql("SELECT 5", "export")).rows[0][0]), 5);
 
-        const id = nextId++;
+        const id = newId();
         const slowFile = join(dir, "slow.csv");
         const slowSql = c.engine === "postgres" ? "SELECT g, pg_sleep(0.01) FROM generate_series(1, 3000) g" : `SELECT s.n, SLEEP(0.01) FROM (${series(3000)}) s`;
         const running = handler.handle({ id, method: "export", params: { session: "export-slow", target: target(), sql: slowSql, file: slowFile, head_rows: 100 } });
@@ -347,28 +310,17 @@ for (const c of CASES) {
       assert.equal(Number((await sql("SELECT 3", "drop")).rows[0][0]), 3);
     });
 
-    test("トランザクションの途中で DB が接続を切ったら、コミットは失敗にする（変更は消えている）", async () => {
-      await sql("DROP TABLE IF EXISTS lost_t", "setup");
-      await sql("CREATE TABLE lost_t (id integer PRIMARY KEY)", "setup");
-      await sql("BEGIN", "lost");
-      await sql("INSERT INTO lost_t VALUES (1)", "lost");
-      await sql(c.terminate, "lost").catch(() => {});
-      await new Promise((r) => setTimeout(r, 300)); // test-rules-ignore: 本物の DB サーバーが接続を切り終えたことを外から知る API がない（db の組だけ）
-      await assert.rejects(call("commit", { session: "lost" }), /取り消されました/);
-      assert.equal(Number((await sql("SELECT count(*) FROM lost_t", "lost")).rows[0][0]), 0);
-    });
-
     test("つないでいる途中に止めた文は流れない。続けて何度も止めても、次の文は止まらない", async () => {
       await sql("DROP TABLE IF EXISTS stop_t", "setup");
       await sql("CREATE TABLE stop_t (id integer PRIMARY KEY)", "setup");
-      const id = nextId++;
+      const id = newId();
       const insert = handler.handle({ id, method: "query", params: { session: "connecting", target: target(), sql: "INSERT INTO stop_t VALUES (1)", max_rows: 10 } });
       await new Promise((r) => setImmediate(r));
       await handler.cancel(id);
       assert.equal((await insert).ok, false);
       assert.equal(Number((await sql("SELECT count(*) FROM stop_t", "connecting")).rows[0][0]), 0);
       for (let i = 0; i < 5; i++) {
-        const slow = nextId++;
+        const slow = newId();
         const running = handler.handle({ id: slow, method: "query", params: { session: "connecting", target: target(), sql: c.sleep, max_rows: 10 } });
         await new Promise((r) => setTimeout(r, 200)); // test-rules-ignore: 本物の DB サーバーで文が流れ始めたことを外から知る API がない（db の組だけ）
         void handler.cancel(slow);

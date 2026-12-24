@@ -163,4 +163,6 @@ export interface DbSqlBody {
   write: boolean;
   /** 「さらに読む」: 頭のこの行数を飛ばして続きを読む（読み取りの文だけ。流し直すので履歴には残さない。省けば 0） */
   offset?: number;
+  /** 画面では、トランザクションの途中か（もう終わっていたら流さない。流すと、その文だけがコミットされる。省けば確かめない） */
+  in_transaction?: boolean;
 }

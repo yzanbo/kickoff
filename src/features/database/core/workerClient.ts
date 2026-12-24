@@ -67,7 +67,12 @@ interface Pending {
   reject: (e: Error) => void;
   engine: DbEngine | null;
   signal: AbortSignal | null;
+  /** 使う接続の名前（接続を使わない頼みは null） */
+  session: string | null;
 }
+
+/** 頼みの引数から、使う接続の名前（接続を使わない頼みは null） */
+const sessionIn = (params: unknown): string | null => (params as { session?: string }).session ?? null;
 
 /** プロセスグループごと止める（ワーカーが起動した ssh・シェル。もう終わっていれば何もしない） */
 export function killGroup(pid: number) {
@@ -162,6 +167,7 @@ export class DbWorkerClient {
     const p = this.pending.get(res.id);
     if (!p) return;
     this.pending.delete(res.id);
+    if (!res.ok && p.session && res.in_transaction !== undefined) this.setTransaction(p.session, res.in_transaction);
     if (res.ok) p.resolve(res.result);
     else p.reject(new DbWorkerError(res.error, res.code));
     this.scheduleIdle();
@@ -190,7 +196,7 @@ export class DbWorkerClient {
     const id = this.nextId++;
     this.clock.clearTimeout(this.idleTimer);
     const promise = new Promise<unknown>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject, engine: opts.engine ?? null, signal: opts.signal ?? null });
+      this.pending.set(id, { resolve, reject, engine: opts.engine ?? null, signal: opts.signal ?? null, session: sessionIn(params) });
     });
     channel.send({ id, method, params });
     opts.signal?.addEventListener("abort", () => this.cancel(id), { once: true });
@@ -207,12 +213,15 @@ export class DbWorkerClient {
       for (const s of [...this.inTransaction]) if (prefixes.some((p) => s.startsWith(p))) this.inTransaction.delete(s);
       return;
     }
-    const session = (params as { session?: string }).session;
+    const session = sessionIn(params);
     if (!session) return;
-    if (method === "close") this.inTransaction.delete(session);
-    const state = (result as { in_transaction?: boolean } | null)?.in_transaction;
-    if (state === true) this.inTransaction.add(session);
-    else if (state === false) this.inTransaction.delete(session);
+    const state = method === "close" ? false : (result as { in_transaction?: boolean } | null)?.in_transaction;
+    if (state !== undefined) this.setTransaction(session, state);
+  }
+
+  private setTransaction(session: string, state: boolean) {
+    if (state) this.inTransaction.add(session);
+    else this.inTransaction.delete(session);
   }
 
   /** もう止めた signal の頼みが、まだ流れていれば、もう一度止める（ワーカーが DB に止めるよう頼むのに失敗すると、流れたまま残る） */
