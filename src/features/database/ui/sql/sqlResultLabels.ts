@@ -1,7 +1,7 @@
 // SQL のタブの結果の言葉: 結果のタブの名前・メッセージの行・結果の情報の行の環境の一文
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { durationLabel } from "@/features/database/ui/dbFormat";
-import type { StatementRun } from "./SqlRunResult";
+import type { StatementRun } from "./sqlRuns";
 
 /** 結果のタブの名前（「結果 1 · 24 行」「結果 2 · 3 行を変えた」「結果 3 · 失敗」） */
 export function runTabLabel(run: StatementRun, index: number): string {

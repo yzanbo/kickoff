@@ -169,7 +169,7 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
             env={envSentence(connection)}
             canMore={!running && isReadOnlyStatement(current.sql, connection.engine)}
             loadingMore={loadingMore}
-            onMore={() => void more(shown)}
+            onMore={() => more(shown)}
           />
         )}
       </div>

@@ -5,23 +5,8 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { DataGrid } from "@/features/database/ui/table/DataGrid";
 import { durationLabel } from "@/features/database/ui/dbFormat";
 import { runOutcome } from "./sqlResultLabels";
+import type { StatementRun } from "./sqlRuns";
 import { RowsExport } from "@/features/database/ui/table/RowsExport";
-
-/** 1 つの文を流した結果（失敗したら error。止めたら stopped） */
-export interface StatementRun {
-  sql: string;
-  /** 流したときに書き込む間だったか（「さらに読む」も同じ様子で流す） */
-  write: boolean;
-  result?: DbQueryResult;
-  error?: string;
-  stopped?: boolean;
-  /** 「さらに読む」の失敗 */
-  moreError?: string;
-  /** 裏のタブの結果が多すぎて捨てた（読み取りの文は戻ったら流し直す） */
-  evicted?: boolean;
-  /** 前の文が失敗した・止めたので流していない */
-  skipped?: boolean;
-}
 
 export function RunResult({
   run,
