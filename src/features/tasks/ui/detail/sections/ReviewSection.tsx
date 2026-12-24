@@ -20,7 +20,7 @@ import { FindingList } from "./FindingList";
 import { checkedLabelOf } from "./reviewSectionModel";
 import { useSectionFold } from "./useSectionFold";
 import { WorkSection } from "./WorkSection";
-import type { ReviewPart } from "./workFlowModel";
+import type { ReviewFlowPart } from "./workFlowModel";
 
 /** 手動登録の指摘（レビューの外で人が足したもの・回が始まる前に足したもの） */
 function ManualFindings({ projectId, number, side, findings }: { projectId: number; number: number; side: ReviewSide; findings: readonly TaskReviewFinding[] }) {
@@ -83,7 +83,7 @@ function FixBar({ projectId, detail }: { projectId: number; detail: TaskDetail }
  * 「仕様レビュー」「実装後レビュー」の欄（側 side のレビューの回・手動登録の指摘・レビューのファイル）。見出しに、修正中は直す指摘の進み、レビュー中は観点の進み、
  * ほかは未対応の数を出す。まだレビューしていなくても、見出しの＋で気づいたことを先に書いておける
  */
-export function ReviewSection({ projectId, detail, side, part }: { projectId: number; detail: TaskDetail; side: ReviewSide; part: ReviewPart }) {
+export function ReviewSection({ projectId, detail, side, part }: { projectId: number; detail: TaskDetail; side: ReviewSide; part: ReviewFlowPart }) {
   const { task } = detail;
   const { view, files } = part;
   const fold = useSectionFold(projectId, task, part.section, part.defaultOpen);

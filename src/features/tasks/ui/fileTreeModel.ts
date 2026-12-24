@@ -46,11 +46,27 @@ export const taskReviewFiles = (entries: readonly NoteEntry[], folder: string, s
 export const taskReviewFile = (entries: readonly NoteEntry[], folder: string, side: ReviewSide): string | null =>
   taskReviewFiles(entries, folder, side).find((path) => path.toLowerCase().endsWith(".md")) ?? null;
 
-/** 設計のファイルと、最後に変えた時刻（path はタスクのフォルダからの相対。並びは designFilesOf） */
-export function taskDesignEntries(entries: readonly NoteEntry[], folder: string): { path: string; modified_at: string }[] {
-  const times = new Map(entriesIn(entries, folder).flatMap((e) => (e.dir ? [] : [[e.path, e.modified_at] as const])));
-  return designFilesOf([...times.keys()]).map((path) => ({ path, modified_at: times.get(path) ?? "" }));
+/** ファイルと、最後に変えた時刻（path はタスクのフォルダからの相対） */
+export interface TaskFileEntry {
+  path: string;
+  modified_at: string;
 }
+
+/** 名前を選ぶ関数 pick に当てはまるファイルを、最後に変えた時刻と一緒に返す（並びは pick のまま） */
+function pickEntries(entries: readonly NoteEntry[], folder: string, pick: (paths: string[]) => string[]): TaskFileEntry[] {
+  const times = new Map(entriesIn(entries, folder).flatMap((e) => (e.dir ? [] : [[e.path, e.modified_at] as const])));
+  return pick([...times.keys()]).map((path) => ({ path, modified_at: times.get(path) ?? "" }));
+}
+
+/** 設計のファイル（並びは designFilesOf） */
+export const taskDesignEntries = (entries: readonly NoteEntry[], folder: string): TaskFileEntry[] => pickEntries(entries, folder, designFilesOf);
+
+/** 仕様書（なければ null） */
+export const taskSpecEntry = (entries: readonly NoteEntry[], folder: string, taskName: string): TaskFileEntry | null =>
+  pickEntries(entries, folder, (paths) => {
+    const spec = specOf(paths, taskName);
+    return spec === null ? [] : [spec];
+  })[0] ?? null;
 
 /** 設計書と仕様書（タスクのフォルダからの相対。設計確認の画面の行。なければ null） */
 export function taskDesignFiles(entries: readonly NoteEntry[], folder: string, taskName: string): { design: string | null; spec: string | null } {

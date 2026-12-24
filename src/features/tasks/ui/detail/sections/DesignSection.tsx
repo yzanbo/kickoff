@@ -3,10 +3,10 @@ import type { TaskSummary } from "@shared/tasks/types";
 import { FileRow } from "./FileRow";
 import { useSectionFold } from "./useSectionFold";
 import { WorkSection } from "./WorkSection";
-import type { DesignPart } from "./workFlowModel";
+import type { DesignFlowPart } from "./workFlowModel";
 
 /** 「設計」の欄（「設計」フォルダのファイルを開く行と、最後に変えた時刻。「ファイル」の欄にもそのまま並ぶ） */
-export function DesignSection({ projectId, task, part }: { projectId: number; task: TaskSummary; part: DesignPart }) {
+export function DesignSection({ projectId, task, part }: { projectId: number; task: TaskSummary; part: DesignFlowPart }) {
   const { files, written } = part;
   const writing = task.state === "design_writing";
   const fold = useSectionFold(projectId, task, part.section, part.defaultOpen);

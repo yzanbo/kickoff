@@ -2,7 +2,7 @@
 // 部分ごとの観点と指摘・手動登録の指摘・見出しの数。どの指摘をどこで数えるかは findingHomeOf だけで決める（見出しの数と並びを食い違わせないため）
 import type { TaskState } from "@shared/chat/chatTask";
 import { findingHomeOf, type SideCounts } from "@shared/tasks/findingHome";
-import { fixingSideOf, fixScopeOf, inFixScope, unansweredLabelOf } from "@shared/tasks/findings";
+import { fixScopeOf, inFixScope, unansweredLabelOf } from "@shared/tasks/findings";
 import {
   completedReviewCountOf,
   findingsInReview,
@@ -21,7 +21,7 @@ import {
   type TaskReviewViewpoint,
 } from "@shared/tasks/reviews";
 import type { TaskDetail } from "@shared/tasks/types";
-import type { SectionFacts, SectionNote } from "./workSectionModel";
+import { isFixingFindings, type SectionFacts, type SectionNote } from "./workSectionModel";
 
 /** 回の中の指摘 1 件（movedTo = もう一度挙がって、いまはほかの所で数えている（「2 回目へ」「実装後レビューへ」）。ここで数えるなら null） */
 export interface RoundFinding {
@@ -121,11 +121,18 @@ export const splitDoneFindings = (findings: readonly RoundFinding[]): { left: Ro
   done: findings.filter((f) => f.finding.status !== "open"),
 });
 
-/** 欄の見出しの右の文: 修正中はその欄の直す指摘の進み、レビュー中は観点の進み、ほかは未対応の数（残っていれば黄色） */
+/**
+ * 欄の見出しの右の文: 直しているあいだはその欄の直す指摘の進み（直す対象に選ばなかった未対応があれば、その数も）、レビュー中は観点の進み、ほかは未対応の数。
+ * 未対応が残っていれば黄色（取消のタスクでは、もう直さないので色を付けない）
+ */
 function noteOf(side: ReviewSide, state: TaskState, counts: SideCounts, viewpoints: readonly TaskReviewViewpoint[] | null): SectionNote {
-  if (fixingSideOf(state) !== null && counts.fixTotal > 0) return { text: `対応済み ${counts.fixDone}/${counts.fixTotal}`, tone: "plain" };
+  if (isFixingFindings(state) && counts.fixTotal > 0) {
+    const fixed = `対応済み ${counts.fixDone}/${counts.fixTotal}`;
+    const rest = counts.open - (counts.fixTotal - counts.fixDone);
+    return rest > 0 ? { text: `${fixed}・未対応 ${rest}`, tone: "warn" } : { text: fixed, tone: "plain" };
+  }
   const left = `未対応 ${counts.open}`;
-  const tone = counts.open > 0 ? "warn" : "plain";
+  const tone = counts.open > 0 && state !== "cancelled" ? "warn" : "plain";
   if (reviewingSideOf(state) !== side || viewpoints === null || viewpoints.length === 0) return { text: left, tone };
   const progress = `観点 ${viewpointProgressOf(viewpoints)}`;
   return { text: counts.open > 0 ? `${progress}・${left}` : progress, tone };
@@ -168,7 +175,13 @@ export function reviewSectionViewOf(
     rounds,
     waiting: reviewingSideOf(state) === side && !detail.task.review_started,
     standalone,
-    facts: { filled: listed ? true : hasFiles, finished: completedReviewCountOf(detail.reviews, side) > 0, left: counts.open },
+    facts: {
+      filled: listed ? true : hasFiles,
+      // 回も指摘もなくファイルだけがあれば、記録の外でレビューしたものとみなす
+      finished: completedReviewCountOf(detail.reviews, side) > 0 || (listed ? false : hasFiles),
+      left: counts.open,
+      fixing: counts.fixTotal > counts.fixDone,
+    },
     note: noteOf(side, state, counts, running ? viewpointsOf(detail.viewpoints, running.id) : null),
   };
 }

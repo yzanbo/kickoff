@@ -138,21 +138,34 @@ test("見出しの右の文: 修正中はその欄の直す指摘の進み、レ
   const note = (state: TaskSummary["state"], side: ReviewSide, rest: Partial<TaskDetail> = {}) =>
     viewOf(detailOf({ state, review_started: true }, { reviews, viewpoints, findings, fix_target_ids: [1, 2], ...rest }), side).note;
   assert.deepEqual(note("impl_review_fixing", "impl"), { text: "対応済み 1/2", tone: "plain" });
+  // 修正済みになっても、直す指摘の進みのまま
+  assert.deepEqual(note("impl_review_fixed", "impl"), { text: "対応済み 1/2", tone: "plain" });
+  // 直す対象に選ばなかった未対応が残っていれば、その数も黄色で
+  const extra = makeTaskReviewFinding(4, "選ばなかった");
+  assert.deepEqual(note("impl_review_fixing", "impl", { findings: [...findings, extra] }), { text: "対応済み 1/2・未対応 1", tone: "warn" });
   // 直す指摘に入っていない側は、修正中も未対応の数のまま
   assert.deepEqual(note("impl_review_fixing", "spec"), { text: "未対応 1", tone: "warn" });
   assert.deepEqual(note("impl_reviewing", "impl"), { text: "観点 1/2・未対応 1", tone: "warn" });
   assert.deepEqual(note("impl_reviewing", "impl", { findings: [] }), { text: "観点 1/2", tone: "plain" });
   assert.deepEqual(note("impl_review_checking", "impl", { findings: [] }), { text: "未対応 0", tone: "plain" });
+  // 取消のタスクでは、もう直さないので色を付けない
+  assert.deepEqual(note("cancelled", "impl"), { text: "未対応 1", tone: "plain" });
   // 観点がまだ書かれていなければ「観点 0/0」とは出さない
   assert.deepEqual(note("impl_reviewing", "impl", { viewpoints: [] }), { text: "未対応 1", tone: "warn" });
 });
 
-test("中身の様子: 終えた回があれば済みと言える。回も指摘もなければファイルの有無で決め、読めていなければ分からない", () => {
+test("中身の様子: 終えた回があれば、ファイルが読めていなくても済みと言える。回も指摘もなければファイルの有無で決め、読めていなければ分からない", () => {
   const none = detailOf({ state: "implementing" }, {});
-  assert.deepEqual([true, false, null].map((hasFiles) => viewOf(none, "impl", hasFiles).facts.filled), [true, false, null]);
+  for (const hasFiles of [true, false, null]) {
+    const { filled, finished } = viewOf(none, "impl", hasFiles).facts;
+    assert.deepEqual([filled, finished], [hasFiles, hasFiles]);
+  }
   const closed = detailOf({ state: "implementing" }, { reviews: [makeTaskReview(1, { status: "closed" })] });
-  assert.deepEqual(viewOf(closed, "impl").facts, { filled: true, finished: false, left: 0 });
-  assert.equal(viewOf(detailOf({ state: "implementing" }, { reviews: [makeTaskReview(1)] }), "impl").facts.finished, true);
+  // 中断しただけの回しかなければ、ファイルがあっても済みとは言わない
+  assert.deepEqual(viewOf(closed, "impl", true).facts, { filled: true, finished: false, left: 0, fixing: false });
+  assert.equal(viewOf(detailOf({ state: "implementing" }, { reviews: [makeTaskReview(1)] }), "impl", null).facts.finished, true);
+  const fixing = detailOf({ state: "impl_review_fixing" }, { findings: [makeTaskReviewFinding(1, "a", { selected_for_fix: true })], fix_target_ids: [1] });
+  assert.equal(viewOf(fixing, "impl").facts.fixing, true);
 });
 
 test("レビュー中で、その側の回が始まる前は waiting", () => {

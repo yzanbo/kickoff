@@ -10,7 +10,7 @@
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
 | TSK-004 | タブの行とフォルダの行の「＋」と右クリックで入れる・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
-| TSK-006 | ツールパネルで開いた 1 件を覚える（資料の欄 → 作業の欄 → 記録の順） | tasks | M |
+| TSK-006 | ツールパネルで開いた 1 件を覚える（資料の欄 → 作業の流れ → 記録の順） | tasks | M |
 | TSK-007 | 状態を移す（19 個・7 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、完了へは人が完了確認の画面からだけ（取消を戻す・レビューの中断で前の完了へ戻るのは除く）、移しても消さない。メニューは流れの順に大グループの小見出しで区切り、いまの状態に ✓。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
 | TSK-058 | ロック: 青の状態で作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人の移し・［続ける］と外の AI の移し・作業の書き込みを断る（送信待ちにいまの依頼があれば「送信待ちから消すと移せます」）。1 つのチャットが作業を頼まれるのは 1 つのタスクだけ（ほかのタスクへ移ると前から外す）。ロックの知らせと枠から、そのチャットを開ける。| tasks | T:tasks/lock,lockModel,lockWatch,workerModel,workerEdits,routes.locks,routes.workerRelease,tools.locks,taskStateModel,stateDropModel,nextActionModel,closingNoticeModel,records,M |
 | TSK-059 | 止まった作業の取り消し: 作業を頼まれたチャットが替わる・人（どの道でも）か外の AI が青から移すと、前のチャットと子孫の止まった作業（通信・使用枠の待ち・確かめのカード・起動時の確かめ）を消す。頼まれる前に始まり、このタスクの青へ移した・作業の書き込みの印のない一続きの作業は残す。人が移したら次の実行に一度「止まっているあいだに〇〇へ移しました」 | tasks | T:stoppedWorkModel,routes.stoppedWork,migrations.v32,tasks/requests |
@@ -59,7 +59,7 @@
 | TSK-052 | いま見えているチャット（中央・右の欄の子チャット。アーカイブ済みも）のタスクの行を一覧で灰色にする（一覧と同じプロジェクトだけ・候補の行は付けない・ツールパネルとその別ウィンドウと画面だけの別ウィンドウ） | tasks | T:highlightModel,knownChatHooks,childChatsRelay,M |
 | TSK-053 | 灰色の行のある畳んだまとまり（大グループの見出しも）を一時的に開く（覚えは変えず新しいチャットが見えるまで・押して畳んだ見出しは開かない・運ぶ間は待つ・画面だけの別ウィンドウは除く） | tasks | T:foldModel,M |
 | TSK-054 | 灰色の行が増えた・新しい選択・一覧が見えたとき、隠れていればそこまでスクロール（運ぶ間は待つ・閉じたツールパネルと画面だけの別ウィンドウは動かさない） | tasks | T:scrollModel,M |
-| TSK-045 | 1 件の画面を作業の欄（仕様レビュー・設計・実装・実装後レビュー・レビュー修正）に分ける。見出しに印と進み、初めはいまの作業だけ開き、状態が変わると戻る。レビューは回（☑ がある回は開く）・部分・観点（人も直す）・経緯。済んだもの・観点は 1 行に畳む | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,workSectionModel,reviewSectionModel,migrations.v21,migrations.v26,M |
+| TSK-045 | 1 件の画面の「作業の流れ」（仕様〜完了の 7 つと取消。左に印、右上に済んだ数、完了と取消に日時と片付けの結果。`docs/task-screen.md`）。初めはいまの作業だけ開き、状態が変わると戻る。レビューは回・部分・観点（人も直す）・経緯 | tasks | T:tasks/reviews,db/reviews,taskFoldKeys,workSectionModel,workFlowModel,closingRecordModel,reviewSectionModel,migrations.v21,migrations.v26,M |
 | TSK-055 | 回は側（仕様・実装後）ごと。AI が始めたとき（送った・レビュー中へ移した・観点や指摘を書いた）に始め、中断した回は見たもの（.md・HTML の仕様書・Git）が同じなら続き、違えば新しい回。レビュー中は「終えて確認にする」（回が始まるまで不可）と「中断して戻す」だけ（AI はほかへは中断して戻してから）。AI は ☐ の観点だけ書き直し、new_review で新しい回 | tasks | T:reviewRoundModel,reviewSnapshot,routes.reviewRounds,routes.states,routes.reviewQueue,routes.startButtons,tasks/tools,tasks/flow,taskStateModel,stateDropModel,M |
 | TSK-046 | 直すボタン（仕様修正開始 → 仕様レビュー修正中・実装後レビュー指摘を直す → 実装後レビュー修正ステップ作成。☑ が 0 件なら断る。ポップオーバーに直す指摘の題と出た回）。☑ の指摘だけ直し修正済みから再レビュー | tasks | T:routes.reviews,routes.startButtons,start.inChat,routes.imports,taskStartModel,taskReviewsModel,M |
 | TSK-056 | 指摘は側（手動登録は＋を押した欄）・部分（実装側。＋の欄で選ぶ・最初はコード）・チップ（AI に任せてよい・人の判断が要る。押して付け替え）を持つ。人の判断が要るものは問いと選択肢（おすすめ・最後の「直さない」はすぐ見送り。理由に答えた所を添える）に画面かチャット（`answer_finding`）で答える。見出しに「まだ答えていない 人の判断が要る N 件」、実装後の欄の仕様側に「仕様レビュー」のバッジ。AI の見送りは頼まれたときだけ、見送り → 修正済みは人だけ | tasks | T:tasks/findings,tasks/findingHome,findingModel,routes.findings,routes.sections,tools.findings,taskReviewsModel,migrations.v27,M |

@@ -5,9 +5,9 @@ import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { TaskFileTree, useTaskFiles } from "@/features/tasks/ui/parts/TaskFileTree";
 import { useSectionFold } from "./sections/useSectionFold";
 
-/** 「ファイル」の欄（タスクのフォルダの中身。ファイルを押すとノートとして開く）。仕様作成のあいだだけ、初めから開く（作業の欄にまだ見るものがなく、仕様書を読み書きするため） */
+/** 「ファイル」の欄（タスクのフォルダの中身。ファイルを押すとノートとして開く。はじめ畳む） */
 export function TaskFiles({ projectId, task }: { projectId: number; task: TaskSummary }) {
-  const fold = useSectionFold(projectId, task, "files", task.state === "spec_writing");
+  const fold = useSectionFold(projectId, task, "files", false);
   // 畳んでいても件数を見出しに出すので、いつも読む
   const { nodes, count } = useTaskFiles(projectId, task, true);
   const open = useOpen();

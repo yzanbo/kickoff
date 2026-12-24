@@ -1,26 +1,32 @@
-// 1 件の画面の作業の欄（仕様レビュー・設計・実装・実装後レビュー・レビュー修正）の決まり: 状態ごとに初めに開く欄・いまの作業の欄・もう過ぎた欄と、
-// 見出しの印（済み・いまの作業）と中身がないときの文。状態を足したら、この表の書き忘れを型の検査が止める
+// 1 件の画面の「作業の流れ」の決まり: 状態ごとに初めに開く欄・いまの作業の欄・もう過ぎた欄と、左の線の上の印・右上の数・中身がないときの文。
+// 状態を足したら、この表の書き忘れを型の検査が止める
 import type { TaskState } from "@shared/chat/chatTask";
 import type { ReviewSide } from "@shared/tasks/reviews";
 import type { SideCounts } from "@shared/tasks/findingHome";
 
-/** 作業の欄（作業の順。並びと「過ぎた欄」はこの順で決まる） */
-export const WORK_SECTIONS = ["spec_review", "design", "impl", "impl_review", "review_fix"] as const;
+/** 作業の欄（作業の順。並び・「過ぎた欄」・右上の数は、この順で決まる） */
+export const WORK_SECTIONS = ["spec", "spec_review", "design", "impl", "impl_review", "review_fix", "done"] as const;
 export type WorkSection = (typeof WORK_SECTIONS)[number];
 
-export const WORK_SECTION_LABELS: Record<WorkSection, string> = {
+/** 「作業の流れ」に並ぶ欄（「取消」は流れの先ではないので、作業の順には入れない） */
+export type FlowSection = WorkSection | "cancelled";
+
+export const WORK_SECTION_LABELS: Record<FlowSection, string> = {
+  spec: "仕様",
   spec_review: "仕様レビュー",
   design: "設計",
   impl: "実装",
   impl_review: "実装後レビュー",
   review_fix: "レビュー修正",
+  done: "完了",
+  cancelled: "取消",
 };
 
 /** 資料の欄と記録（作業の欄と違い、状態が変わっても開閉を変えない） */
 export type RestSection = "files" | "refs" | "github" | "chats" | "history";
 
 interface SectionPlan {
-  /** いまの作業の欄（●。作業の欄の外で進む状態は null） */
+  /** いまの作業の欄（●。もう終わった状態は null） */
   current: WorkSection | null;
   /** もう過ぎた欄の数（WORK_SECTIONS の先頭から） */
   passed: number;
@@ -38,13 +44,11 @@ const at = (section: WorkSection, plan: Partial<SectionPlan> = {}): SectionPlan 
   specLeft: null,
   ...plan,
 });
-const BEFORE: SectionPlan = { current: null, passed: 0, open: [], specLeft: null };
-const AFTER: SectionPlan = { current: null, passed: WORK_SECTIONS.length, open: [], specLeft: null };
 /** 実装後レビューの修正（直す指摘を見ながら、修正ステップを進める） */
 const FIXING = at("review_fix", { open: ["impl_review", "review_fix"], specLeft: "fix" });
 
 const PLANS: Record<TaskState, SectionPlan> = {
-  spec_writing: BEFORE,
+  spec_writing: at("spec"),
   spec_reviewing: at("spec_review"),
   spec_review_checking: at("spec_review"),
   spec_review_fixing: at("spec_review"),
@@ -60,9 +64,10 @@ const PLANS: Record<TaskState, SectionPlan> = {
   impl_review_fix_step_writing: FIXING,
   impl_review_fixing: FIXING,
   impl_review_fixed: FIXING,
-  done_checking: AFTER,
-  done: AFTER,
-  cancelled: AFTER,
+  // 片付けの選びと［完了にする］は「次にやること」の枠にあるので、開くものがない
+  done_checking: at("done", { open: [] }),
+  done: { current: null, passed: WORK_SECTIONS.length, open: [], specLeft: null },
+  cancelled: { current: null, passed: WORK_SECTIONS.indexOf("done"), open: [], specLeft: null },
 };
 
 /** その状態で、作業の欄を初めに開くか */
@@ -73,15 +78,35 @@ export function workSectionOpens(section: WorkSection, state: TaskState, counts:
   return plan.specLeft === "open" ? counts.spec.open > 0 : counts.spec.fixTotal > 0;
 }
 
+/** 指摘を直している状態か（実装側は、修正ステップの作成から修正済みまで） */
+export const isFixingFindings = (state: TaskState): boolean => state === "spec_review_fixing" || PLANS[state].current === "review_fix";
+
 /** 欄の中身の様子 */
 export interface SectionFacts {
   /** 出すものが何かあるか（まだ読めていなければ null。「まだありません」を一瞬出さないため） */
   filled: boolean | null;
-  /** 済みと言える中身があるか（レビューは 1 回以上終えた・実装と修正はステップがある・設計は設計書がある） */
-  finished: boolean;
+  /** 終えたと言える中身があるか（仕様は仕様書・設計は設計書・レビューは 1 回以上終えたかファイルだけがある・実装と修正はステップ。まだ読めていなければ null） */
+  finished: boolean | null;
   /** 残り（未対応の指摘・済んでいないステップの数） */
   left: number;
+  /** いま直す指摘が残っているか（レビューの欄だけ） */
+  fixing: boolean;
 }
+
+/** 左の線の上の印（unfinished = 終えないまま取消にした・off = 取消ではない） */
+export type FlowMark = "current" | "todo" | "left" | "unfinished" | "done" | "skipped" | "cancelled" | "off";
+
+/** 印の読み上げ */
+export const FLOW_MARK_LABELS: Record<FlowMark, string> = {
+  current: "いまの作業",
+  todo: "まだ",
+  left: "やり残しあり",
+  unfinished: "終えていない",
+  done: "済み",
+  skipped: "飛ばした",
+  cancelled: "取消",
+  off: "取消ではない",
+};
 
 /** 見出しの右の文（warn = 残りがあることを黄色で） */
 export interface SectionNote {
@@ -90,29 +115,61 @@ export interface SectionNote {
 }
 
 export interface SectionHead {
-  /** 印（done = 済み・current = いまの作業） */
-  mark: "done" | "current" | null;
+  /** null = 過ぎた欄だが、まだ読めていない（読めたあとに変わる印を出さない） */
+  mark: FlowMark | null;
   note: SectionNote | null;
   /** 中身がないので薄く出す（いまの作業の欄は薄くしない） */
   faded: boolean;
 }
 
+const plain = (text: string): SectionNote => ({ text, tone: "plain" });
+
+/** 「仕様」の見出しの右の文（作成中・先へ進んだら仕様書の名前） */
+export const specNoteOf = (state: TaskState, fileName: string | null): SectionNote | null => (fileName === null ? null : plain(state === "spec_writing" ? "作成中" : fileName));
+
 /** 「設計」の見出しの右の文（作成中・確認待ち・済めば設計書の名前） */
 export function designNoteOf(state: TaskState, fileName: string | null): SectionNote | null {
-  if (state === "design_writing") return { text: "作成中", tone: "plain" };
+  if (state === "design_writing") return plain("作成中");
   if (fileName === null) return null;
-  return { text: state === "design_checking" ? "確認待ち" : fileName, tone: "plain" };
+  return plain(state === "design_checking" ? "確認待ち" : fileName);
+}
+
+/** 仕様〜レビュー修正の印（上から順に見て、先に当てはまるもの。「完了」「取消」は outcomeHeadOf） */
+function markOf(section: WorkSection, state: TaskState, facts: SectionFacts): FlowMark | null {
+  const plan = PLANS[state];
+  if (plan.current === section) return "current";
+  if (plan.current === "review_fix" && facts.fixing) return "current";
+  if (WORK_SECTIONS.indexOf(section) >= plan.passed) return "todo";
+  if (facts.finished === null) return null;
+  if (facts.left > 0) return state === "cancelled" ? "unfinished" : "left";
+  return facts.finished ? "done" : "skipped";
 }
 
 /**
- * 作業の欄の見出し。済みの印は、いまの作業より前にあり、終えた中身があって残りのない欄にだけ付ける（仕様へ戻ってやり直すと、後ろの欄の印は消えて数だけが残る）。
- * 中身がない欄は、もう過ぎていれば「なし」（飛ばした。これからやるように見えないように）、まだなら「まだありません」。note は中身があるときの文
+ * 仕様〜レビュー修正の見出し。中身がない欄は、もう過ぎていれば「なし」（これからやるように見えないように）、まだなら「まだありません」。
+ * note は中身があるときの文
  */
 export function sectionHeadOf(section: WorkSection, state: TaskState, facts: SectionFacts, note: SectionNote | null): SectionHead {
   const plan = PLANS[state];
-  const passed = WORK_SECTIONS.indexOf(section) < plan.passed;
-  const current = plan.current === section;
-  const mark = current ? "current" : passed && facts.finished && facts.left === 0 ? "done" : null;
-  if (facts.filled === false) return { mark, note: { text: passed ? "なし" : "まだありません", tone: "plain" }, faded: !current };
+  const mark = markOf(section, state, facts);
+  if (facts.filled === false) return { mark, note: plain(WORK_SECTIONS.indexOf(section) < plan.passed ? "なし" : "まだありません"), faded: plan.current !== section };
   return { mark, note: facts.filled === null ? null : note, faded: false };
+}
+
+/** 「完了」と「取消」の見出し（中身によらず、状態だけで決まる。note が null なら、部品がその状態になった日時を出す） */
+export function outcomeHeadOf(section: "done" | "cancelled", state: TaskState): SectionHead {
+  if (section === "cancelled") return state === "cancelled" ? { mark: "cancelled", note: null, faded: false } : { mark: "off", note: plain("–"), faded: true };
+  if (state === "done") return { mark: "done", note: null, faded: false };
+  if (state === "done_checking") return { mark: "current", note: plain("確認待ち"), faded: false };
+  return state === "cancelled" ? { mark: "unfinished", note: plain("なし"), faded: true } : { mark: "todo", note: plain("まだです"), faded: true };
+}
+
+/**
+ * 枠の右上の数（済んだ欄 / 飛ばした欄を引いた全体。引かないと、全部終わっても足りないように見える）。marks は作業の順の 7 つの印。
+ * 取消のタスクは数の代わりに「取消」。まだ読めていない欄があれば null（読めたあとに全体の数が変わって見えるため）
+ */
+export function flowProgressOf(marks: readonly (FlowMark | null)[], state: TaskState): string | null {
+  if (state === "cancelled") return WORK_SECTION_LABELS.cancelled;
+  if (marks.includes(null)) return null;
+  return `${marks.filter((m) => m === "done").length} / ${marks.filter((m) => m !== "skipped").length}`;
 }

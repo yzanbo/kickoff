@@ -1,13 +1,13 @@
 # 1 件の画面（`features/tasks/ui/detail`）
 
-受け入れ: `docs/features/tsk.md`。
+受け入れ: `docs/features/tsk.md`。欄の並びと印の決まり: `docs/task-screen.md`（変えたら同じコミットで直す）。
 
 ## 地図
 - `TaskDetailView.tsx`: 欄を並べるだけ。開いた先は `TaskOpenScope`（`related/`）が受ける
 - `TaskStartButton.tsx`・`TaskStartFrame.tsx`・`reviewTargetModel.ts`: 頼むボタン（`useTaskStart`・`startTask.ts`。移して送るのはコアの `start-chat` など）・組み立て・レビュー先候補
 - `BranchNameField.tsx`・`BranchSuggestPanel.tsx`・`useBranchSuggest.ts`・`branchSuggestModel.ts`: 接頭辞（8 候補＋「なし」と AI 編集可否）・1 プッシュ実効設定・［∨］詳細
 - `TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`・`DetailsToggle.tsx`: 頼むチャットの AI
-- `sections/`: 作業の欄。並べるのは `WorkFlow`、中身と見出しは `workFlowModel.ts` が一度に計算し（印と数を同じ値から出すため）、部品は受け取って描く（見出し `WorkSection`・済んだものを畳む `DoneFold`）。状態ごとの印・開く欄は `workSectionModel.ts` の表、開閉は `sectionFoldModel.ts`
+- `sections/`: 「作業の流れ」（枠 `SectionFrame`・並べる `WorkFlow`・左の印と線 `FlowItem`・見出し `WorkSection`・済んだものを畳む `DoneFold`）。中身と見出しは `workFlowModel.ts` が一度に計算し（印と右上の数を同じ値から出すため）、部品は受け取って描く。状態ごとの印・開く欄は `workSectionModel.ts` の表、開閉は `sectionFoldModel.ts`、完了と取消の中身は `closing/closingRecordModel.ts`
 - `TaskSteps.tsx`・`StepTextEditor.tsx`: ステップのリスト（`useTaskSteps`・`addDrafts.ts`・`taskStepsModel.ts`）
 - `TaskReviewRound.tsx`・`ReviewViewpoints.tsx`・`TaskFindingRow.tsx`・`TaskReviewFixButton.tsx`: レビューの回・指摘・直す
 - `next/`: 「次にやること」の枠（`nextActionModel.ts`・`nextActionTexts.ts`・`useCompact`・`FrameHold`）。`TaskNotices.tsx`: フォルダなし・取消の理由
