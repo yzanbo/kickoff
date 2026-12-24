@@ -1,0 +1,84 @@
+// PostgreSQL の偽物（つなぐ所までと、届いた文を覚えるだけ。文には答えない）。つないでいる途中・止める接続の失敗など、
+// 本物のサーバーでは時間を決められない場面を確かめる
+import net, { type AddressInfo } from "node:net";
+import { onTestFinished } from "vitest";
+import type { DbTarget } from "@shared/database/workerProtocol";
+
+/** 1 文字の種類と中身から、サーバーの返事を組む */
+function reply(type: string, body: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeInt32BE(body.length + 4);
+  return Buffer.concat([Buffer.from(type), length, body]);
+}
+
+/** つなぎ終えた返事: 認証できた・止めるときの番号（pid 7）・文を受けられる */
+const READY = Buffer.concat([reply("R", Buffer.alloc(4)), reply("K", Buffer.from([0, 0, 0, 7, 0, 0, 0, 0])), reply("Z", Buffer.from("I"))]);
+
+/** 届いた文（Query・Parse）を取り出す（残りは次に届く分とつなぐ） */
+function takeStatements(data: Buffer): { statements: string[]; rest: Buffer } {
+  const statements: string[] = [];
+  let at = 0;
+  while (data.length - at >= 5) {
+    const end = at + 1 + data.readInt32BE(at + 1);
+    if (end > data.length) break;
+    const type = String.fromCharCode(data[at]!);
+    const texts = data.subarray(at + 5, end).toString("utf8").split("\0");
+    // Parse は文の名前が先に来る
+    if (type === "Q") statements.push(texts[0]!);
+    if (type === "P") statements.push(texts[1]!);
+    at = end;
+  }
+  return { statements, rest: data.subarray(at) };
+}
+
+/** 127.0.0.1 で待ち受ける。hold なら、release を呼ぶまで、つなぎ終えた返事をしない */
+export async function fakePostgres({ hold = false } = {}) {
+  /** 届いた文（すべての接続の分） */
+  const statements: string[] = [];
+  const sockets = new Set<net.Socket>();
+  const held: net.Socket[] = [];
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    socket.on("error", () => {});
+    let started = false;
+    let rest: Buffer = Buffer.alloc(0);
+    socket.on("data", (data: Buffer) => {
+      if (!started) {
+        started = true;
+        if (hold) held.push(socket);
+        else socket.write(READY);
+        return;
+      }
+      const taken = takeStatements(Buffer.concat([rest, data]));
+      rest = taken.rest;
+      statements.push(...taken.statements);
+    });
+  });
+  const listen = (port: number) => new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
+  await listen(0);
+  const { port } = server.address() as AddressInfo;
+  const hangUp = () => {
+    for (const s of sockets) s.destroy();
+  };
+  onTestFinished(() => {
+    hangUp();
+    server.close();
+  });
+  const target: DbTarget = { engine: "postgres", host: "127.0.0.1", port, database: "d", username: "u", password: null, file: null, ssl: null, read_only: false };
+  return {
+    target,
+    statements,
+    /** つなぎに来て、返事を待っている接続の数 */
+    waiting: () => held.length,
+    release: () => {
+      for (const s of held.splice(0)) s.write(READY);
+    },
+    /** 新しい接続を断る（つながっている接続はそのまま） */
+    refuse: () => void server.close(),
+    /** また受ける */
+    accept: () => listen(port),
+    /** つながっている接続をすべて切る */
+    hangUp,
+  };
+}

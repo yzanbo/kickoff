@@ -81,7 +81,7 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
   };
   /** 流している頼み（id → 使っている接続。止めるときに使う） */
   const running = new Map<number, DbDriver>();
-  /** 受けてまだ終わっていない頼みの id と、順番を待つ間に止めた頼みの id（順番が来ても流さない） */
+  /** 受けてまだ終わっていない頼みの id と、順番・つなぐのを待つ間に止めた頼みの id（流さない） */
   const pending = new Set<number>();
   const cancelled = new Set<number>();
 
@@ -126,8 +126,13 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
   /** 接続を使う頼み（流している間は止められるよう覚える） */
   const use = <T>(id: number, name: string, target: DbTarget, fn: (d: DbDriver) => Promise<T>) =>
     serial(name, async () => {
-      if (cancelled.delete(id)) throw new Error("止めました");
+      const orStopped = () => {
+        if (cancelled.delete(id)) throw new Error("止めました");
+      };
+      orStopped();
       const driver = await sessionOf(name, target);
+      // つなぐのを待つ間に止めた（つないだあとに流すと、止めたはずの文が書き込む）
+      orStopped();
       running.set(id, driver);
       return fn(driver);
     });
@@ -216,7 +221,7 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
         cancelled.delete(req.id);
       }
     },
-    /** 流している頼みを止める（DB に止めるよう頼む。止められない種類は何もしない）。順番を待っている頼みは、順番が来ても流さない */
+    /** 流している頼みを止める（DB に止めるよう頼む。止められない種類は何もしない）。順番・つなぐのを待っている頼みは流さない */
     async cancel(id: number) {
       const driver = running.get(id);
       if (driver) await driver.cancel();

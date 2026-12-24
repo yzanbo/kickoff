@@ -41,22 +41,26 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
       if (connection.read_only && !write && !isReadOnlyStatement(body.sql, connection.engine)) {
         throw new Invalid("読み取り専用の接続なので、書き込む文は流せません（書くときは SQL のタブの「書き込む」を押してください）");
       }
-      const target = await targets.target(scope, { write });
       const session = sqlSession(connection, body.session);
       running.get(session)?.abort();
+      // つなぐ先を用意する（パスワードを読むなど）前に覚える。用意の間に「止める」が届いても、文を流さない
       const controller = new AbortController();
       running.set(session, controller);
       const started = Date.now();
       // 「さらに読む」は履歴に残さない
       const record = (outcome: Parameters<typeof recordHistory>[5]) => offset === 0 && recordHistory(store, connection, body.sql, "user", null, outcome);
+      let prepared = false;
       try {
+        const target = await targets.target(scope, { write });
+        prepared = true;
         const result = await runWorker(() =>
           client.request("query", { session, target, sql: body.sql, max_rows: DB_SQL_MAX_ROWS, skip: offset }, { signal: controller.signal, engine: target.engine }),
         );
         record({ duration_ms: result.duration_ms, row_count: result.columns.length > 0 ? result.rows.length : result.affected });
         return result;
       } catch (e) {
-        record({ duration_ms: Date.now() - started, error: controller.signal.aborted ? "止めました" : errorMessage(e) });
+        // つなぐ先を用意できなかった分は残さない（パスワードを聞いて流し直すと、同じ文が 2 件になる）
+        if (prepared) record({ duration_ms: Date.now() - started, error: controller.signal.aborted ? "止めました" : errorMessage(e) });
         throw e;
       } finally {
         if (running.get(session) === controller) running.delete(session);

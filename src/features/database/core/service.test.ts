@@ -22,3 +22,18 @@ test("接続を消すと、その接続のワーカーの接続（SQL のタブ�
   await until(() => !databases.inTransaction(conn, "tab1"));
   assert.equal(databases.inTransaction(other, "tab1"), true);
 });
+
+test("SQL のタブ: つなぐ先を用意している途中（パスワードを読む間など）に止めたら、文を流さない。次の文は流れる", async () => {
+  const core = setup({ features: ["database"] });
+  const { store, project } = core;
+  const db = new DatabaseSync(path.join(project.repo_path, "app.db"));
+  db.exec("create table t (a)");
+  db.close();
+  const databases = databaseServiceOf(core);
+  const connection = store.dbConnections.create(project.id, sqliteBody());
+  const sql = (text: string) => databases.sql({ connection, project, workdir: null }, { session: "tab1", sql: text, write: false });
+  const insert = sql("insert into t values (1)");
+  databases.cancel(connection, "tab1");
+  await assert.rejects(insert, /止めました/);
+  assert.deepEqual((await sql("select count(*) from t")).rows, [[0]]);
+});
