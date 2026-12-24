@@ -6,6 +6,9 @@ const NAME_MAX = 200;
 
 const clip = (text: string) => text.slice(0, NAME_MAX);
 
+/** 始まりの知らせから、ワークフローの呼び名（スクリプトの付けた名前がなければ説明の文）。裏の作業の一覧（background.ts）も同じ名前で出す */
+export const workflowNameOf = (msg: { workflow_name?: string; description: string }): string => clip(msg.workflow_name || msg.description);
+
 /** スクリプトの場所を、会話のフォルダ（会話の ID の名前のフォルダ）からの相対にする（その外なら null。会話を写すとフォルダごと変わるため、絶対パスでは持たない） */
 function scriptIn(sessionId: string, scriptPath: string | null): string | null {
   const dir = `/${sessionId}/`;
@@ -78,7 +81,7 @@ export function createWorkflowTracker(): (msg: SDKMessage) => WorkflowRunData | 
       const run = withLaunch({
         task_id: msg.task_id,
         tool_use_id: msg.tool_use_id ?? null,
-        name: clip(msg.workflow_name || msg.description),
+        name: workflowNameOf(msg),
         run_id: null,
         script: null,
         session_id: msg.session_id,

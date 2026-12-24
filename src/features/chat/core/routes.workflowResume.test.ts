@@ -135,6 +135,38 @@ test("起動したときの確かめ: 途中で止まったワークフローの
   assert.ok(store.events.list(chatId).some((e) => e.type === "notice" && e.data.stopped_workflows?.[0] === "w1"));
 });
 
+test("例外で終わった作業（result が残らない）のあとの、まとめての再開は、その作業で止まったものだけを頼む", async () => {
+  const crash = (cb: ProviderCallbacks): ProviderTurnResult => {
+    cb.workflow?.(runOf("w1", { status: "running" }));
+    throw new Error("落ちた");
+  };
+  const { api, provider, runner, chatId, asked } = stoppedChat([runOf("前に中断したもの")], {}, [crash]);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "調べて" } });
+  await until(() => !runner.isBusy(chatId));
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続けて", resume_workflows: "stopped" } });
+  await until(() => provider.calls.length === 2 && !runner.isBusy(chatId));
+  assert.deepEqual(asked().at(-1), ["w1"]);
+});
+
+test("作業中に「いま」で頼むと、作業を止めずに要る値を伝え、頼んだものを発言に残す", async () => {
+  let release = () => {};
+  const told: string[] = [];
+  const busy = (cb: ProviderCallbacks) => {
+    cb.control?.({ tell: (text) => Boolean(told.push(text)), stopTask: async () => {} });
+    return new Promise<ProviderTurnResult>((resolve) => (release = () => resolve(DONE)));
+  };
+  const { api, provider, runner, chatId, asked } = stoppedChat([runOf("w1")], {}, [busy]);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "別の作業" } });
+  await until(() => provider.calls.length === 1);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "再開して", when: "now", resume_workflows: ["w1"] } });
+  await until(() => asked().length === 3);
+  assert.deepEqual(asked().at(-1), ["w1"]);
+  assert.equal(told.at(-1)?.split("\n").at(-1), LINE("w1"));
+  release();
+  await until(() => !runner.isBusy(chatId));
+  assert.equal(provider.calls.length, 1);
+});
+
 test("印の形が違えば 400", async () => {
   const { call, chatId } = stoppedChat([]);
   const refused = await call("POST", `/api/chats/${chatId}/messages`, { text: "再開して", resume_workflows: "all" });

@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { WorkflowAgent, WorkflowRunData } from "@shared/ai/workflowRun";
 import { eventSequence } from "./testing";
 import { EMPTY_CHAT_LIVE, type ChatLive } from "./chatLive";
-import { agentStateIn, countsOf, resumable, resumeAskedOf, resumedAlready, resumeStateOf, stoppedWorkflowsNotice, workflowProgressOf, workflowsToResume } from "./workflows";
+import { agentStateIn, countsOf, resumable, resumeAskedOf, resumedAlready, resumeStateOf, resumeStateOfAll, stoppedWorkflowsNotice, workflowProgressOf, workflowsToResume } from "./workflows";
 
 const agent = (state: WorkflowAgent["state"]): WorkflowAgent => ({ agent_id: null, label: "a", model: null, phase: null, state });
 const runOf = (taskId: string, patch: Partial<WorkflowRunData> = {}): WorkflowRunData => ({
@@ -96,4 +96,21 @@ test("再開を頼んだもの: 頼んだ発言の作業が終わるまでと、
 
 test("サブエージェント 1 つの結果: 終わったワークフローで動いているまま残ったものだけを、停止と読む", () => {
   assert.deepEqual([agentStateIn({ status: "running" }, agent("running")), agentStateIn({ status: "cut" }, agent("running")), agentStateIn({ status: "cut" }, agent("done"))], ["running", "stopped", "done"]);
+});
+
+test("結果の残らない失敗（turn_end の付いた error）も作業の終わりと読む。途中で足された失敗の知らせは、終わりと数えない", () => {
+  const add = eventSequence();
+  const before = [add("workflow", runOf("古い")), add("result", { status: "cancelled" })];
+  const failed = [add("workflow", runOf("w1")), add("error", { message: "伝えられませんでした" }), add("workflow", runOf("w2")), add("error", { message: "落ちた", turn_end: true })];
+  assert.deepEqual(workflowsToResume([...before, ...failed], CHAT).map((r) => r.task_id), ["w1", "w2"]);
+
+  const asked = [add("user", { text: "再開", resume_workflows: ["w1"] }), add("error", { message: "伝えられませんでした" })];
+  assert.deepEqual([...resumeAskedOf(asked, EMPTY_CHAT_LIVE)], ["w1"], "まだ頼んだ作業の途中");
+  assert.deepEqual([...resumeAskedOf([...asked, add("error", { message: "落ちた", turn_end: true })], EMPTY_CHAT_LIVE)], []);
+});
+
+test("まとめた［再開］の出し方: 1 件でも押せれば押せる。残りが頼んだものだけなら「頼みました」、どれも再開できなければ出さない", () => {
+  const runs = [runOf("w1"), runOf("w2"), runOf("済み", { status: "completed", agents: [agent("done")] })];
+  const stateOf = (taskIds: string[], asked: string[] = []) => resumeStateOfAll(taskIds, { runs, chat: CHAT, asked: new Set(asked), wait: null });
+  assert.deepEqual([stateOf(["w1", "w2"], ["w1"]), stateOf(["w1", "済み"], ["w1"]), stateOf(["済み"]), stateOf(["ない"])], ["ready", "asked", "hidden", "hidden"]);
 });

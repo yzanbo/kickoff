@@ -55,3 +55,12 @@ test("裏の作業: 開始の知らせ（task_started）の呼び出しの ID �
   track(started("a2", "tu-agent"));
   assert.equal(track(changed([{ task_id: "a2", task_type: "local_agent", description: "洗い出し" }]))?.tasks[0].tool_use_id, "tu-agent");
 });
+
+test("裏の作業: ワークフローは、一覧の説明の文ではなく、始まりの知らせの名前で出す（進みの行と呼び名をそろえる）", () => {
+  const track = createBackgroundTracker();
+  const listed = changed([{ task_id: "w1", task_type: "local_workflow", description: "長い説明の文" }]);
+  assert.equal(track(listed)?.tasks[0].description, "長い説明の文");
+  const started = { type: "system", subtype: "task_started", task_id: "w1", task_type: "local_workflow", workflow_name: "点検", description: "長い説明の文" } as unknown as SDKMessage;
+  assert.equal(track(started)?.tasks[0].description, "点検");
+  assert.equal(track(listed), undefined, "一覧で置き換えても名前のまま");
+});

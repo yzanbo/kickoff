@@ -10,7 +10,7 @@ import { COLLAPSE_PX } from "@/features/conversation/ui/messages/collapse";
  */
 
 /** 見積もりの種類（補正を種類ごとに覚える） */
-export type EstimateKind = "user" | "text" | "thinking" | "tools" | "subagent" | "visual" | "turn" | "note" | "compact";
+export type EstimateKind = "user" | "text" | "thinking" | "tools" | "subagent" | "visual" | "turn" | "note" | "compact" | "workflow";
 
 export interface EstimateContext {
   /** 流れの本文の幅（px。.timeline-inner の中身の幅） */
@@ -104,8 +104,8 @@ export const ROW_ESTIMATES = {
   subagent: (call: ToolCall, ctx: EstimateContext): number => (ctx.isOpen(openKey.subagentCard(call.use.data.id)) ? 64 + 30 + 300 + 120 : 64),
   visual: (): number => 36 + 300,
   subagentEnd: (): number => 28,
-  /** 終わったワークフロー（開くと内訳の一覧。高さは一覧の上限まで） */
-  workflowEnd: (e: ChatEventOf<"workflow_end">, ctx: EstimateContext): number => (ctx.isOpen(openKey.workflowEnd(e.id)) ? 28 + 200 : 28),
+  /** 終わったワークフロー（開くと内訳の一覧。件数はここでは分からないので、高さは workflows.css の上限 260 と上下の余白で見る） */
+  workflowEnd: (e: ChatEventOf<"workflow_end">, ctx: EstimateContext): number => (ctx.isOpen(openKey.workflowEnd(e.id)) ? 28 + 268 : 28),
   user(e: ChatEventOf<"user">, ctx: EstimateContext): number {
     // 吹き出しの中の幅（流れの 8 割から左右の余白 32 を引く）
     const lines = textLines(e.data.text, widthOf(ctx) * 0.8 - 32, FONT_PX) * USER_LINE;

@@ -1,9 +1,9 @@
-// 失敗した作業の直す操作（続きから・深さを下げて・別のモデルで・巻き戻して再試行）の判定（純粋関数）
+// 失敗した作業の直す操作（続きから・深さを下げて・別のモデルで・巻き戻して再試行）の判定と、ワークフローの再開を頼む本文（純粋関数）
 import type { ChatEvent } from "@shared/chat/chatEvent";
-import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
+import { workflowResumeRequest } from "@shared/chat/prompts";
+import { EFFORT_LEVELS, type ChatOptions, type EffortLevel } from "@shared/settings/types";
 import { promptBefore, promptListOf } from "@/features/conversation/ui/promptList/promptHistory";
 import type { FailedTurn } from "@/features/conversation/ui/rewindContext";
-
 
 /**
  * いちばん新しい作業が、直す操作を出す失敗で終わっていればその作業（なければ undefined）。
@@ -33,3 +33,12 @@ export function lowerEffort(current: EffortLevel | null, fallback: EffortLevel |
   const index = usable.indexOf(base);
   return index > 0 ? usable[index - 1] : undefined;
 }
+
+/** 選んだワークフローの再開を頼む送信の本文。作業中なら待たせず、いまの作業に伝える（続きから始める ID などは、送る直前にコアが添える） */
+export const workflowResumeBody = (runs: readonly { task_id: string; name: string }[], options: ChatOptions) => ({
+  text: workflowResumeRequest(runs.map((run) => run.name)),
+  options,
+  attachments: [],
+  when: "now" as const,
+  resume_workflows: runs.map((run) => run.task_id),
+});

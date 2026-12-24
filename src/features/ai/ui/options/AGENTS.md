@@ -8,5 +8,5 @@
 - ファストモードは `providerCan(provider, "fast_mode")` とモデルの対応（`fastSupportOf`・`fitChatOptions`）で決め、見せて送る値は `effectiveFastMode`（取得中・不明はオフ）。
 - ultracode と規模はチャットだけが持ち（`ChatOnlyOptions`）、アプリとプロジェクトの既定（`ChatDefaults`）に置かない。新しいチャット・子チャット・AI の切り替えはオフから始め、分岐だけが写す。
 - ultracode を使えるかは `ultracodeSupportOf`（推論の深さ xhigh を持つモデル）。対応しないモデルに替えても選んだ値は残し、効かせるかは `effectiveUltracode` で決める（ファストモードと違い、不明なら効かせる）。
-- 対応するモデルでも、Claude Code の設定でワークフローを切っていれば使えない。`GET /api/projects/:id/ultracode` が Claude Code に聞くが、一瞬起こすので、欄を開いたときだけ頼む（`UltracodeOption` が出ている間だけ）。
+- 対応するモデルでも、Claude Code の設定でワークフローを切っていれば使えない。`GET /api/projects/:id/ultracode` が Claude Code に聞くが、一瞬起こすので、欄を開いたときだけ頼む（`UltracodeOption` が出ている間だけ）。コアが覚えるのは使えるときの答えだけ（設定を直したら、開き直せばオンにできる）。
 - 切り替えと規模の欄は `UltracodeOption` 1 つを、チャット欄（`look="menu"`）とタスクの欄（`look="field"`）で使う。出し方と文は `ultracodeModel.ts`。

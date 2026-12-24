@@ -19,7 +19,7 @@ interface WorkflowResumeDeps {
 /** 止まった作業で始まり、続きから再開できるワークフロー（自動の再開・起動時と使用枠の確かめ・再試行でまとめて頼むもの） */
 export function stoppedWorkflows(store: Pick<ChatStoreDeps, "chats" | "events">, chatId: number): WorkflowRunData[] {
   const chat = store.chats.get(chatId);
-  return chat && store.events.exists(chatId, { type: "workflow" }) ? workflowsToResume(store.events.list(chatId, { types: ["workflow", "result"] }), chat) : [];
+  return chat && store.events.exists(chatId, { type: "workflow" }) ? workflowsToResume(store.events.list(chatId, { types: ["workflow", "result", "error"] }), chat) : [];
 }
 
 /**

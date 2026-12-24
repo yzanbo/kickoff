@@ -74,7 +74,7 @@ export const EVENT_ROWS: { [T in ChatEvent["type"]]?: EventRow<ChatEventOf<T>> }
   notice: { render: (e) => <EventNote event={e} /> },
   // 手で圧縮したとき・上限に近づいて自動で圧縮されたとき（圧縮中の行と同じ枠のまま残す）
   compact: { estimateKind: () => "compact", estimate: ROW_ESTIMATES.compact, render: (e) => <CompactedRow event={e} /> },
-  workflow_end: { estimate: ROW_ESTIMATES.workflowEnd, render: (e) => <WorkflowEndNote event={e} /> },
+  workflow_end: { estimateKind: () => "workflow", estimate: ROW_ESTIMATES.workflowEnd, render: (e) => <WorkflowEndNote event={e} /> },
   context_cleared: { render: (e) => <ContextClearedDivider event={e} /> },
   provider_switched: { render: (e) => <ProviderSwitchRecord event={e} /> },
   workplace_moved: { render: (e) => <WorkplaceMovedDivider event={e} /> },

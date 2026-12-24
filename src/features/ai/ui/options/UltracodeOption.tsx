@@ -13,8 +13,8 @@ import { ultracodeViewOf, WORKFLOW_SIZE_OPTIONS, workflowSizeHint } from "./ultr
 
 const DESCRIPTION = "大きな作業を、複数のサブエージェントに分けて進めます。使用枠の減りが早くなります";
 
-/** 使えるかを聞き直すまでの間（コアも数分とっておくので、これより短くしても新しくならない） */
-const AVAILABILITY_MAX_AGE_MS = 5 * 60_000;
+/** 使えるかを聞き直すまでの間（短くして、設定を直したら、欄を開き直せばオンにできるようにする。使えるときの答えはコアが数分とっておく） */
+const AVAILABILITY_MAX_AGE_MS = 5_000;
 
 /** ultracode を使えるか（プロジェクト・モデル・作業場所ごと） */
 const availabilities = createKeyedStore<string, UltracodeAvailability>({

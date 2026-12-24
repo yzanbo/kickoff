@@ -45,7 +45,8 @@ export interface RunSpec {
   effortPending?: boolean;
   mode: { mode: PermissionMode; preset: boolean } | null;
   fast: boolean;
-  ultracode: boolean;
+  /** null は分からない（サブエージェントは受け継ぐかを知らせない） */
+  ultracode: boolean | null;
 }
 
 /** バッジのもとになる、チャットの選択（Chat の同じ名前の項目。取り決めの層の順で、ここからチャットの型は読まない） */
@@ -129,7 +130,8 @@ export function childCardRunSpec(
     ...(noEffort ? { effort: null, noEffort: true } : effort),
     mode: { mode: chat.permission_mode, preset: false },
     fast: chat.fast_mode && providerCan(chat.provider, "fast_mode") && option?.supports_fast_mode !== false,
-    ultracode: ultracodeOf(chat, value, models),
+    // 実行値が届くまでは、選んだモデルで見る
+    ultracode: ultracodeOf(chat, value ?? chat.model, models),
   };
 }
 
@@ -167,7 +169,7 @@ export function subagentRunSpec(
     ...effort,
     mode: isMode(chat.permission_mode) ? { mode: chat.permission_mode, preset: true } : null,
     fast: false,
-    ultracode: false,
+    ultracode: null,
   };
 }
 
@@ -177,7 +179,8 @@ function valueOf(spec: RunSpec, key: RunSpecKey): string | null {
   if (key === "model") return spec.model?.label ?? null;
   if (key === "effort") return spec.effort?.level ?? null;
   if (key === "mode") return spec.mode?.mode ?? null;
-  return String(spec[key]);
+  if (key === "ultracode") return spec.ultracode === null ? null : String(spec.ultracode);
+  return String(spec.fast);
 }
 
 /** 項目ごとの、バッジに出す文（出すものがなければ null） */

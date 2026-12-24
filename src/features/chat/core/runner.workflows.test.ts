@@ -17,14 +17,14 @@ async function endedWith(script: Script, act?: (h: ReturnType<typeof setupCore>,
   await until(() => store.events.exists(chat.id, { type: "workflow" }));
   await act?.(core, chat.id);
   await until(() => !runner.isBusy(chat.id));
-  return store.events.list(chat.id).flatMap((e): string[][] => (e.type === "workflow" || e.type === "result" ? [[e.type, e.data.status]] : e.type === "workflow_end" || e.type === "error" ? [[e.type]] : []));
+  return store.events.list(chat.id).flatMap((e): string[][] => (e.type === "workflow" || e.type === "result" ? [[e.type, e.data.status]] : e.type === "workflow_end" || e.type === "error" || e.type === "notice" ? [[e.type]] : []));
 }
 
 test("終わりまで届いたワークフローは終わりの印を足し、終わりの知らせのないまま作業が終わったら、途中で止まったにする", async () => {
   const done = await endedWith(async (_p, cb) => (cb.workflow?.(RUN), cb.workflow?.({ ...RUN, status: "completed" }), { status: "completed", sessionId: "s1" }));
   assert.deepEqual(done, [["workflow", "completed"], ["workflow_end"], ["result", "completed"]]);
   const network = await endedWith(async (_p, cb) => (cb.workflow?.(RUN), { status: "failed", sessionId: "s1", error: "Connection error.", network: true }));
-  assert.deepEqual(network, [["workflow", "cut"], ["result", "failed"]]);
+  assert.deepEqual(network.slice(0, 3), [["workflow", "cut"], ["notice"], ["result", "failed"]], "お知らせは、止まった作業の中に出す（終わりの記録より前）");
 });
 
 test("例外で終わった作業（result を残さない）でも、途中で止まったにする", async () => {
@@ -32,7 +32,7 @@ test("例外で終わった作業（result を残さない）でも、途中で�
     cb.workflow?.(RUN);
     throw new Error("落ちた");
   });
-  assert.deepEqual(thrown, [["workflow", "cut"], ["error"]]);
+  assert.deepEqual(thrown, [["workflow", "cut"], ["notice"], ["error"]]);
 });
 
 test("作業の中断で、AI がワークフローを「停止」で閉じても、途中で止まったにする", async () => {
@@ -44,5 +44,5 @@ test("作業の中断で、AI がワークフローを「停止」で閉じて�
       }),
     ({ runner }, chatId) => runner.cancel(chatId),
   );
-  assert.deepEqual(cancelled, [["workflow", "cut"], ["result", "cancelled"]]);
+  assert.deepEqual(cancelled, [["workflow", "cut"], ["notice"], ["result", "cancelled"]]);
 });

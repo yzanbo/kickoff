@@ -86,16 +86,16 @@ export function providerRoutes(
     return c.json(commands);
   });
 
-  // その作業場所とモデルで ultracode を使えるか（?model= は選んでいるモデルの ID。分からなければ null）。Claude Code を一瞬起こすので数分はとっておき、
-  // 画面は ultracode の欄を開いたときだけ聞く。聞けなくても選ぶのは止めない（効かなかったことは作業の中で知らせる）
-  const ultracodeCache = ttlCache<string, boolean>({ ms: 5 * 60_000 });
+  // その作業場所とモデルで ultracode を使えるか（?model= は選んでいるモデルの ID。分からなければ null）。Claude Code を一瞬起こすので、使えるときの答えだけ数分とっておき
+  // （使えない答えをとっておくと、設定を直してもすぐオンにできない）、画面は ultracode の欄を開いたときだけ聞く。聞けなくても選ぶのは止めない（効かなかったことは作業の中で知らせる）
+  const ultracodeCache = ttlCache<string, true>({ ms: 5 * 60_000 });
   app.get("/api/projects/:id/ultracode", withWorkdir, async (c) => {
     const { project, workdir: cwd } = c.var;
     const model = c.req.query("model") || null;
     const scope = commandsScope(project, cwd, "claude");
     const key = `${model ?? ""}:${cwd}:${scopeKey(scope)}`;
     const available = ultracodeCache.get(key) ?? (await providers.claude.ultracodeAvailable?.(cwd, scope, model).catch(() => null)) ?? null;
-    if (available !== null) ultracodeCache.set(key, available);
+    if (available) ultracodeCache.set(key, available);
     return c.json({ available } satisfies UltracodeAvailability);
   });
 }

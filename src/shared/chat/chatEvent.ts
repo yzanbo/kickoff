@@ -83,7 +83,8 @@ export type ChatEventData =
       /** チャット欄から /compact を直接送った圧縮だけの実行（通常ターンの完了と区別する） */
       compact?: true;
     }
-  | { type: "error"; message: string }
+  /** 失敗の知らせ。turn_end: 作業がこの失敗で終わった（結果の返らない失敗では、作業の終わりの記録 result が残らない） */
+  | { type: "error"; message: string; turn_end?: true }
   /**
    * コンテキストを消去した（送信待ちのコンテキスト消去の行。チャットのセッションを外し、次の指示から新しい会話で始める。
    * これより前の作業の終わりからは、巻き戻し・子チャットで会話を引き継がない）

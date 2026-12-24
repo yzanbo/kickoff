@@ -1,7 +1,7 @@
 // ワークフローの記録（workflow の行）の読み方: 数え方・続きから再開できるか・まとめて再開するもの。画面のボタンも、コアの再開も、ここだけで判断する
 import { providerCan } from "@shared/ai/providers";
 import type { WorkflowAgent, WorkflowRunData } from "@shared/ai/workflowRun";
-import type { ChatEvent } from "./chatEvent";
+import type { ChatEvent, ChatEventOf } from "./chatEvent";
 import type { ChatLive } from "./chatLive";
 import type { Chat } from "./types";
 
@@ -41,19 +41,25 @@ export function resumable(run: WorkflowRunData, runs: readonly WorkflowRunData[]
   return !resumedAlready(run, runs);
 }
 
+/** 作業の終わりの記録か。途中で足された失敗の知らせ（「いま」の指示を伝えられなかったなど）は、終わりと数えない */
+const endsTurn = (e: ChatEvent): e is ChatEventOf<"result"> | ChatEventOf<"error"> => e.type === "result" || (e.type === "error" && e.data.turn_end === true);
+
+/** 作業が、つながるのや使用枠が戻るのを待って続ける終わり方をしたか */
+const waitsToContinue = (e: ChatEvent | undefined): boolean => e?.type === "result" && Boolean(e.data.network || e.data.usage_limit);
+
 /**
  * まとめて再開するもの（自動の再開・起動時と使用枠の確かめ・再試行）: 止まった作業で始まり、再開できるもの。
  * - 最後の作業が最後まで終わっていれば、何も選ばない（一部の失敗を勝手に再開しない）
  * - その前の作業も通信の切断か使用枠の上限で終わっていれば、そこで止まったものも含める（続けて切れても漏れないように）
  * - 1 件だけ止めたもの（stopped）は、やめたつもりのものなので含めない
- * events は workflow と result の記録（古い順。ほかの種類が混ざってもよい）
+ * events は workflow・result・error の記録（古い順。ほかの種類が混ざってもよい）
  */
 export function workflowsToResume(events: readonly ChatEvent[], chat: Pick<Chat, "provider" | "session_id">): WorkflowRunData[] {
-  const results = events.filter((e) => e.type === "result");
-  const last = results.pop();
-  if (!last || last.data.status === "completed") return [];
-  while (results.at(-1)?.data.network || results.at(-1)?.data.usage_limit) results.pop();
-  const since = results.at(-1)?.id ?? 0;
+  const ends = events.filter(endsTurn);
+  const last = ends.pop();
+  if (!last || (last.type === "result" && last.data.status === "completed")) return [];
+  while (waitsToContinue(ends.at(-1))) ends.pop();
+  const since = ends.at(-1)?.id ?? 0;
   const rows = events.filter((e) => e.type === "workflow");
   const runs = rows.map((e) => e.data);
   return rows.filter((e) => e.id > since && e.data.status !== "stopped" && resumable(e.data, runs, chat)).map((e) => e.data);
@@ -64,7 +70,7 @@ export type WorkflowResumeState = "hidden" | "ready" | "asked";
 
 /** 再開を頼んだワークフロー（task_id）: 頼んだ発言のあと、その作業がまだ終わっていないものと、これから送るもの */
 export function resumeAskedOf(events: readonly ChatEvent[], live: Pick<ChatLive, "queue" | "now">): ReadonlySet<string> {
-  const end = events.findLastIndex((e) => e.type === "result" || e.type === "error");
+  const end = events.findLastIndex(endsTurn);
   const told = events.slice(end + 1).flatMap((e) => (e.type === "user" ? (e.data.resume_workflows ?? []) : []));
   const waiting = [...live.now, ...live.queue.messages, ...live.queue.sending].flatMap((m) => m.resume_workflows ?? []);
   return new Set([...told, ...waiting]);
@@ -81,6 +87,12 @@ export function resumeStateOf(
   if (!resumable(run, runs, chat)) return "hidden";
   if (asked.has(run.task_id)) return "asked";
   return wait?.kind === "reconnect" || wait?.kind === "workplace" || wait?.kind === "resuming" ? "hidden" : "ready";
+}
+
+/** 何件かをまとめた［再開］の出し方: 押せるものが 1 件でもあれば押せる。どれも押せず、頼んだものがあれば「頼みました」 */
+export function resumeStateOfAll(taskIds: readonly string[], given: Parameters<typeof resumeStateOf>[1]): WorkflowResumeState {
+  const states = given.runs.filter((run) => taskIds.includes(run.task_id)).map((run) => resumeStateOf(run, given));
+  return states.includes("ready") ? "ready" : states.includes("asked") ? "asked" : "hidden";
 }
 
 /** サブエージェント 1 つの結果（stopped = ワークフローが終わったのに、終わっていない） */

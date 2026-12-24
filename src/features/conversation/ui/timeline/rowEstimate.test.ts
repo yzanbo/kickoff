@@ -77,3 +77,11 @@ test("nextCorrection: 測った高さ ÷ 見積もりの移動平均（重み 0.
   // 測れていない
   assert.equal(nextCorrection(1.2, 0, 100), 1.2);
 });
+
+test("estimateItem: 終わったワークフローは、内訳を開くと一覧の分だけ高く見積もる。補正はお知らせの行と分ける", () => {
+  const item: TimelineItem = { kind: "event", key: "e1", event: makeEvent(1, "workflow_end", { task_id: "w1" }) };
+  const kinds: string[] = [];
+  const [closed, open] = [false, true].map((isOpen) => estimateItem(item, ctx({ isOpen: () => isOpen, correction: (kind) => (kinds.push(kind), 1) })));
+  assert.deepEqual([closed, open], [28, 296]);
+  assert.deepEqual(kinds, ["workflow", "workflow"]);
+});

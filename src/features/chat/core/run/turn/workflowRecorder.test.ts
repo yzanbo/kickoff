@@ -97,3 +97,14 @@ test("起動のとき: 動いているまま残った行だけを、途中で止
   assert.deepEqual([row().status, row("w2").status], ["cut", "completed"]);
   assert.deepEqual(events().flatMap((e) => (e.type === "notice" ? [e.data.stopped_workflows] : [])), [["w1"]]);
 });
+
+test("これだけを止めたあとに作業を中断し、同じ停止がもう一度届いても、停止のまま（まとめての再開に入れない）", () => {
+  const { recorder, abort, row, events } = setup();
+  recorder.note(runOf());
+  recorder.note(runOf({ status: "stopped" }));
+  abort.abort();
+  recorder.note(runOf({ status: "stopped" }));
+  recorder.close();
+  assert.equal(row().status, "stopped");
+  assert.deepEqual(events().map((e) => e.type), ["workflow", "workflow_end"]);
+});

@@ -23,6 +23,19 @@
     padding: 4px 8px 6px;
   }
 
+  /* メニューの項目の並べ方（.menu button）が中のボタンにも当たるので、組のボタンの形に戻す。5 つを 1 行に収めるため、幅は中身に合わせる */
+
+  .ultracode-size .segmented {
+    grid-auto-columns: auto;
+  }
+
+  .ultracode-size .segmented button {
+    display: block;
+    padding: 2px 8px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
   .ultracode-size-head,
   .ultracode-size-hint {
     font-size: var(--fs-11);

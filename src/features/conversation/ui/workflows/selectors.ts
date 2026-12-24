@@ -1,7 +1,7 @@
 // ワークフローのセレクター（記録全体から。途中を表示していても、前のワークフローまで分かる）
 import type { WorkflowRunData } from "@shared/ai/workflowRun";
 import type { ChatEvent } from "@shared/chat/chatEvent";
-import { resumeAskedOf, resumeStateOf, type WorkflowResumeState } from "@shared/chat/workflows";
+import { resumeAskedOf, resumeStateOfAll, type WorkflowResumeState } from "@shared/chat/workflows";
 import { defineChatSelector, memoLast } from "@/features/chat/ui";
 
 const NO_RUNS: readonly WorkflowRunData[] = [];
@@ -22,11 +22,7 @@ export const workflowResumeStates = defineChatSelector(["detail", "log"], () => 
   const { chat, live } = src.detail(chatId);
   const runs = workflowRuns.read(chatId);
   return (taskIds: readonly string[]): WorkflowResumeState => {
-    if (!chat) return "hidden";
-    const own = runs.filter((run) => taskIds.includes(run.task_id));
-    if (own.length === 0) return "hidden";
-    const asked = resumeAskedOf(src.log(chatId).digest, live);
-    const states = own.map((run) => resumeStateOf(run, { runs, chat, asked, wait: live.resume_wait }));
-    return states.includes("ready") ? "ready" : states.includes("asked") ? "asked" : "hidden";
+    if (!chat || !runs.some((run) => taskIds.includes(run.task_id))) return "hidden";
+    return resumeStateOfAll(taskIds, { runs, chat, asked: resumeAskedOf(src.log(chatId).digest, live), wait: live.resume_wait });
   };
 });

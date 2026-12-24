@@ -157,4 +157,10 @@ test("ultracode: オンで、そのモデルが対応しないと分かってい
   assert.doesNotMatch(runSpecTip(off, null), /ultracode/);
   assert.match(runSpecTip(chatRunSpec(on, null, CLAUDE), null), /ultracode: オン$/);
   assert.match(runSpecTip(off, chatRunSpec(on, null, CLAUDE)), /ultracode: オフ（親は オン）$/);
+
+  // 実行値が届くまでは、選んだモデルで見る（既定のモデルで見ない）
+  assert.equal(childCardRunSpec({ ...on, model: "old" }, null, [...CLAUDE, OLD]).ultracode, false);
+  assert.equal(childCardRunSpec(on, null, [...CLAUDE, OLD]).ultracode, true);
+  // サブエージェントが受け継ぐかは知らされないので、親と違うとは言わない
+  assert.doesNotMatch(runSpecTip(subagentRunSpec({ model: "opus" }, on, CLAUDE), chatRunSpec(on, null, CLAUDE)), /ultracode/);
 });
