@@ -2,6 +2,7 @@
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
 import type { WorkflowRunData } from "@shared/ai/workflowRun";
 import type { ChatEvent, ChatEventData } from "@shared/chat/chatEvent";
+import { stoppedWorkflowsNotice } from "@shared/chat/workflows";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 
 /** 途中の様子を書く間隔（サブエージェントの数だけ知らせが続くので、まとめて書く） */
@@ -30,8 +31,8 @@ interface WorkflowRecorderDeps {
 export interface WorkflowRecorder {
   /** AI が知らせた様子を受ける */
   note(run: WorkflowRunData): void;
-  /** 作業が終わった: まだ動いているものを「途中で止まった」に書き換え、その一覧を返す（2 回目からは空。あとから届いた様子は受けない） */
-  close(): WorkflowRunData[];
+  /** 作業が終わった: まだ動いているものを「途中で止まった」に書き換え、お知らせを足す（2 回目からは何もしない。あとから届いた様子は受けない） */
+  close(): void;
 }
 
 /** 作業 1 回につき 1 つ作る */
@@ -74,7 +75,7 @@ export function createWorkflowRecorder({ chatId, store, clock, signal, add }: Wo
       if (ended) add({ type: "workflow_end", task_id: run.task_id });
     },
     close() {
-      if (closed) return [];
+      if (closed) return;
       closed = true;
       const cut: WorkflowRunData[] = [];
       for (const held of runs.values()) {
@@ -83,14 +84,24 @@ export function createWorkflowRecorder({ chatId, store, clock, signal, add }: Wo
         write(held, run);
         if (run.status === "cut") cut.push(run);
       }
-      return cut;
+      noticeCut(cut, add);
     },
   };
 }
 
-/** 起動のときの復旧: コアが落ちて close できなかった、動いているままの行を「途中で止まった」に書き換える */
+/** 途中で止まったワークフローがあれば、お知らせを足す */
+function noticeCut(cut: WorkflowRunData[], add: (event: ChatEventData) => unknown): void {
+  if (cut.length > 0) add({ type: "notice", message: stoppedWorkflowsNotice(cut), stopped_workflows: cut.map((run) => run.task_id) });
+}
+
+/** 起動のときの復旧: コアが落ちて close できなかった、動いているままの行に、close と同じことをする */
 export function cutLeftWorkflows(store: Pick<ChatStoreDeps, "events">, chatId: number): void {
+  const cut: WorkflowRunData[] = [];
   for (const e of store.events.list(chatId, { types: ["workflow"] })) {
-    if (e.type === "workflow" && e.data.status === "running") store.events.updateWorkflow(chatId, e.id, { ...e.data, status: "cut" });
+    if (e.type !== "workflow" || e.data.status !== "running") continue;
+    const run: WorkflowRunData = { ...e.data, status: "cut" };
+    store.events.updateWorkflow(chatId, e.id, run);
+    cut.push(run);
   }
+  noticeCut(cut, (event) => store.events.add(chatId, event));
 }

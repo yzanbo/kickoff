@@ -179,12 +179,15 @@ export function mergeLater(box: Outbox, ids?: string[]): { box: Outbox; merged: 
   const list = box.later;
   const picked = (ids ? list.filter((m) => ids.includes(m.id)) : list).filter((m) => !isIndependentQueueRow(m));
   if (picked.length === 0) return null;
+  // ほかの印は最後の行のものを使うが、再開を頼むワークフローは、どの行の分も落とさない
+  const workflows = [...new Set(picked.flatMap((m) => m.resume_workflows ?? []))];
   const merged: QueuedMessage = {
     ...picked[picked.length - 1],
     id: picked[0].id,
     text: picked.map((m) => m.text).filter(Boolean).join("\n\n"),
     attachments: picked.flatMap((m) => m.attachments),
     created_at: picked[0].created_at,
+    ...(workflows.length > 0 ? { resume_workflows: workflows } : {}),
   };
   return { box: setLater(box, list.flatMap((m) => (m.id === merged.id ? [merged] : picked.includes(m) ? [] : [m]))), merged };
 }

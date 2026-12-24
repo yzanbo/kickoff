@@ -462,6 +462,8 @@ export interface SessionStore {
    * 元のセッションは変えない）。新しいセッションの ID と、元の記録のファイルを返す。元の記録が見つからなければ null（写せなければそのセッションのまま移す）
    */
   copyForMove?(sessionId: string, cwd: string): Promise<{ sessionId: string; previousFile: string } | null>;
+  /** 会話のフォルダにあるワークフローのスクリプトの場所（script は会話のフォルダからの相対パス。フォルダの外を指す・見つからなければ null） */
+  workflowScript?(sessionId: string, cwd: string, script: string): Promise<string | null>;
   /** セッションの記録のファイルの様子（cwds は動かした作業フォルダの候補。なければ null。Kickoff が作ったセッションの片付け） */
   info?(sessionId: string, cwds: string[]): Promise<SessionFileInfo | null>;
   /** 作業フォルダ cwd で動かしたセッションの記録を置く場所（あるかは見ない。DB を控えに戻したあと、ゴミ箱へ入れた記録を元へ戻す） */

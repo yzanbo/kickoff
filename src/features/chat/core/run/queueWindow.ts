@@ -1,5 +1,6 @@
 import type { RunShell } from "./shell";
 import { queueStateOf } from "@/features/chat/core/live";
+import { stoppedWorkflows } from "@/features/chat/core/workflowResume";
 import type { QueueCommand } from "@shared/chat/queueCommand";
 import type { Chat, QueueGateMeta, WorkChain } from "@shared/chat/types";
 import type { QueueState } from "@shared/chat/chatLive";
@@ -32,7 +33,8 @@ export function queueWindow(shell: RunShell) {
       text: body.text ?? "",
       options: body.options ?? {},
       attachments: body.attachments ?? [],
-      marks: marksOf(body),
+      // 「止まった作業のものをまとめて」は、いま選ぶ（送信待ちで待つ間に別の作業が終わると、止まった作業が分からなくなる）
+      marks: marksOf({ ...body, resume_workflows: body.resume_workflows === "stopped" ? stoppedWorkflows(shell.deps.store, chatId).map((run) => run.task_id) : body.resume_workflows }),
       ...(internal.gate ? { gate: internal.gate } : {}),
       ...(internal.chain ? { chain: internal.chain } : {}),
     };

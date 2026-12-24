@@ -20,7 +20,7 @@ function ended({ turn = "message", compaction = {}, outbox = EMPTY_OUTBOX, gates
 
 const end = (s: ChatRunState, outcome: TurnOutcome, e: Partial<Env> = {}) => onTurnEnded(s, outcome, { ...env, ...e });
 const head = (_outcome: TurnOutcome): Effect[] => [{ do: "refresh_usage" }];
-const gate = { reason: "reconnect" as const, holds: true, attempts: 0, agents: {}, step: { at: "idle" as const } };
+const gate = { reason: "reconnect" as const, holds: true, attempts: 0, agents: {}, workflows: [], step: { at: "idle" as const } };
 const sendNext = (text: string): Effect => ({ do: "start_turn", turn: "message", item: row(text), from: "queue" });
 
 test("作業の終わり: 止めた・失敗しても送信待ちの次を送る（S13・S14）。作業中は取り出さず、終わってから送る（S36）", () => {

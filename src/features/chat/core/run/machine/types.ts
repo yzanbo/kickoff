@@ -36,6 +36,8 @@ export interface TurnOutcome {
   network: boolean;
   /** 通信の切断で止まったサブエージェント（再開するときに、続きから再開するよう頼む） */
   stoppedAgents?: StoppedAgent[];
+  /** 同じく、続きから再開を頼むワークフローの名前（どれを頼むかは、送るときに記録から選び直す） */
+  stoppedWorkflows?: string[];
   /** 使用枠の上限で止まった（枠が戻ったら、続けるかを聞く。resetsAt: 戻る時刻。分からなければ null） */
   usageLimit?: { resetsAt: string | null };
 }
@@ -83,6 +85,8 @@ export interface RecoveryGate {
   attempts: number;
   /** 通信の切断で止まり、まだ再開を頼んでいないサブエージェント（作業 ID → 名前。通信の切断が続いている間だけ覚える） */
   agents: Record<string, string>;
+  /** つながったら続きから再開を頼むワークフローの名前（文に出すだけ） */
+  workflows: string[];
 }
 
 /** 送信待ちを自動で送らない、Kickoff の理由（門。outbox.paused = 利用者が止めた、とは分けて持ち、保存しない） */
@@ -226,9 +230,9 @@ export type RunEvent =
   | { type: "stop_reconnect" }
   | { type: "forget_recovery" }
   | { type: "recovery_resumed" }
-  /** 起動したときの確かめ: 自分で送った（作業を続けるかはもう聞かない）・答えた（agents: 続けるときに再開を頼む、止まったサブエージェント） */
+  /** 起動したときの確かめ: 自分で送った（作業を続けるかはもう聞かない）・答えた（agents・workflows: 続けるときに再開を頼む、止まったサブエージェントと、ワークフローの task_id） */
   | { type: "forget_interrupted" }
-  | { type: "answer_restart"; action: RestartResumeAction; agents: { agentId: string | null; description: string }[] }
+  | { type: "answer_restart"; action: RestartResumeAction; agents: { agentId: string | null; description: string }[]; workflows: string[] }
   /** 門を変える（起動したときの確かめ・止まったあとの再開の段取り） */
   | { type: "gates"; patch: Partial<Gates> }
   /** 止めておくかだけを変える（AI の切り替えに失敗した・起動したときの確かめに「止めておく」と答えた） */

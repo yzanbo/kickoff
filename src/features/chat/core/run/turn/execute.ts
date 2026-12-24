@@ -30,6 +30,7 @@ import { byOrder, collectTurnParts, toProviderParams } from "./params";
 import { standingForTurn } from "./standing";
 import { chatTurnParts } from "./chatParts";
 import { callbacksFor } from "./providerEvents";
+import { stoppedWorkflows } from "@/features/chat/core/workflowResume";
 import { applyResult } from "./result";
 import { recordPlannedEffort } from "./plannedEffort";
 import { turnUltracode } from "./ultracode";
@@ -177,7 +178,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     const stoppedAgents = providerCan(chat.provider, "claude_code_tools")
       ? networkStoppedSubagents(store.events.forSubagents(chatId), since).map((s) => ({ agentId: s.agentId!, description: s.description }))
       : [];
-    return { status: result.status, network, stoppedAgents };
+    return { status: result.status, network, stoppedAgents, stoppedWorkflows: stoppedWorkflows(store, chatId).map((run) => run.name) };
   } catch (e) {
     const message = errorMessage(e);
     workflows.close();

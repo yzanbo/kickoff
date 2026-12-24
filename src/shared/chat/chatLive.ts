@@ -49,6 +49,8 @@ export interface ReconnectState {
   max: number;
   /** 通信の切断で止まり、つながったら続きから再開を頼むサブエージェントの名前（なければ空） */
   agents: string[];
+  /** 同じく、続きから再開を頼むワークフローの名前（なければ空） */
+  workflows: string[];
 }
 
 /** 作業中に送った次の指示の待ちの列（送信待ち）の様子。送信待ちを変える API の応答も同じ形 */
@@ -236,6 +238,8 @@ export interface RestartResume {
   stopped_at: string | null;
   /** 作業の途中で止まったサブエージェント（最後の自分の指示より後に始めて、終わっていないもの。「続ける」で再開を頼む） */
   subagents: RestartResumeSubagent[];
+  /** 「続ける」で続きからの再開を頼むワークフロー（done = 終わったサブエージェントの数。成功と失敗） */
+  workflows: { name: string; done: number; total: number }[];
 }
 
 /** 起動したときの再開の確かめの、止まったサブエージェント（説明と、Claude Code の ID。ID が分からなければ null） */

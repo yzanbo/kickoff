@@ -38,6 +38,8 @@ export interface SendMessageBody extends MessageBody {
   handoff_auto?: HandoffVia;
   /** 子チャットから渡した依頼（親チャットの発言。どの子チャットからか） */
   handoff_from?: HandoffFrom;
+  /** 続きからの再開を頼むワークフロー（task_id）。stopped = 止まった作業のものをまとめて（どれかは、受けたときにコアが記録から選ぶ） */
+  resume_workflows?: string[] | "stopped";
 }
 
 /** 送信待ちに送る指示（POST /api/chats/:chatId/messages の when: later）。hold なら、作業していなくても送らずに列の最後に足す */

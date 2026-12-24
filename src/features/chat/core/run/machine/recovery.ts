@@ -1,17 +1,16 @@
 // 止まったあとの再開の決まり（純粋）: 通信の切断・使用枠の上限で止まったら送信待ちを門で止め、条件を待って再開する・聞く。起動したときの確かめに答える。
-// 理由ごとに違うのは、待つ条件と知らせる文・聞く文・再開の文だけ（RECOVERY_RULES）。流れ（門を立てる・待つ・聞く・再開する・終わったら門を外す・自分で送ったらやめる）は 1 つ
+// 理由ごとに違うのは、待つ条件と文だけ（文は recoveryNotes.ts）。流れ（門を立てる・待つ・聞く・再開する・終わったら門を外す・自分で送ったらやめる）は 1 つ
 import type { ReconnectState, ResumeWait } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
+import { marksOf } from "@shared/chat/handoff";
 import { addLater, moveOne, newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
 import { answerRestartQueue, deliverNext, heldByTrust, parkNow, pumpLater, startItem } from "./outbox";
+import { agentsNote, clockOf, RECOVERY_RULES, resumedNote } from "./recoveryNotes";
 import { chained, isBusy } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WaitFor, WatchedWait } from "./types";
 
 export type { RecoveryGate };
-
-/** 止まった理由（承認と同じ回答待ちの種類 ApprovalKind・ツール名にも、この名前を使う） */
-export type RecoveryReason = RecoveryGate["reason"];
 
 /** 自動で再開する回数の上限（続けてこの回数だけ通信で止まったら、人に聞く） */
 export const MAX_AUTO_RESUMES = 3;
@@ -19,38 +18,8 @@ export const MAX_AUTO_RESUMES = 3;
 /** 枠が戻る時刻から、聞くまでに置く余裕（時刻ちょうどではまだ断られることがあるため） */
 const MARGIN_MS = 60_000;
 
-/** 理由ごとの、再開するかを聞くときの文（承認のカードと同じ回答待ち。Mac の通知も出る）と、再開の指示を送れなかったときのお知らせの頭 */
-const RECOVERY_RULES: Record<RecoveryReason, { ask(gate: RecoveryGate): { title: string; description: string; input: Record<string, unknown> }; resumeFailed: string }> = {
-  reconnect: {
-    ask: ({ attempts }) => ({
-      title: "自動で再開できませんでした",
-      description: `通信が切れて止まったため、自動で ${attempts} 回再開しましたが、続けられませんでした。つながっているか確かめてから再開してください。`,
-      input: { attempts },
-    }),
-    resumeFailed: "自動で再開できませんでした",
-  },
-  usage_limit: {
-    ask: ({ holds }) => ({ title: "使用枠が戻りました", description: `使用枠の上限で止まっていた作業を、続きから再開しますか？${holds ? "止めておいた送信待ちは、再開した作業が終わってから送ります。" : ""}`, input: {} }),
-    resumeFailed: "再開できませんでした",
-  },
-};
-
-/** 再開の指示を送れなかったときの、お知らせの頭 */
-export const resumeFailedOf = (reason: RecoveryReason): string => RECOVERY_RULES[reason].resumeFailed;
-
 /** 使用枠の上限で止まった作業を続けるときの指示（通信の切断は、止まったサブエージェントを添える resumePrompt。殻が記録から作り直す） */
 export const USAGE_RESUME = USAGE_RESUME_PROMPT;
-
-/** お知らせに添える、止まったサブエージェントの文（「通信で止まったサブエージェント 2 件（調査、レビュー）」。なければ空） */
-function agentsNote(agents: Record<string, string>): string {
-  const names = Object.values(agents);
-  return names.length > 0 ? `通信で止まったサブエージェント ${names.length} 件（${names.join("、")}）` : "";
-}
-
-/** 枠が戻る時刻の表示（11/4 15:00） */
-function clockOf(iso: string): string {
-  return new Date(iso).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-}
 
 const withGate = (s: ChatRunState, gate: RecoveryGate | null): ChatRunState => ({ ...s, gates: { ...s.gates, recovery: gate } });
 const notice = (effects: Effect[], message: string) => effects.push({ do: "record", kind: "notice", message });
@@ -112,16 +81,17 @@ export function recoveryOnEnd(s: ChatRunState, outcome: TurnOutcome, env: Env, e
   const carry = reason === "reconnect" && prev?.reason === "reconnect";
   const agents = { ...(carry ? prev.agents : {}), ...Object.fromEntries((outcome.stoppedAgents ?? []).map((a) => [a.agentId, a.description])) };
   const pausedByUser = s.outbox.paused;
-  const gate: RecoveryGate = { reason, holds: (s.outbox.later.length > 0 && !pausedByUser) || (prev?.holds ?? false), attempts: carry ? prev.attempts : 0, agents, step: { at: "idle" } };
+  // ワークフローは前の段取りから引き継がない（続けて切れた分も、殻が記録から数え直して渡す）
+  const gate: RecoveryGate = { reason, holds: (s.outbox.later.length > 0 && !pausedByUser) || (prev?.holds ?? false), attempts: carry ? prev.attempts : 0, agents, workflows: outcome.stoppedWorkflows ?? [], step: { at: "idle" } };
   if (reason === "usage_limit") {
     const reported = outcome.usageLimit?.resetsAt;
     if (reported) return planUsage(s, gate, reported, effects);
     effects.push({ do: "lookup_limit" });
     return withGate(s, { ...gate, step: { at: "lookup" } });
   }
-  const note = agentsNote(agents);
   // 送信待ちを自分で止めていたら、自動では何も送らない（移動の前などに止めている）
   if (pausedByUser || !env.autoResumeOnReconnect) {
+    const note = agentsNote(gate);
     notice(effects, `通信が切れたため止まりました。つながってからメッセージを送ると、続きから再開できます。${note ? `${note}は、サブエージェントの一覧の「再開」で続きから再開できます。` : ""}`);
     return withGate(s, gate);
   }
@@ -130,7 +100,7 @@ export function recoveryOnEnd(s: ChatRunState, outcome: TurnOutcome, env: Env, e
   notice(
     effects,
     (gate.attempts === 0 ? "通信が切れたため止まりました。つながったら自動で再開します。" : `自動で再開しましたが、また通信が切れました。つながったら再開します（${gate.attempts}/${MAX_AUTO_RESUMES} 回）。`) +
-      (note ? `${note}も、続きから再開するよう頼みます。` : ""),
+      resumedNote(gate),
   );
   return waitFor(s, gate, { kind: "online" }, "resume", effects);
 }
@@ -228,7 +198,7 @@ function answerRestart(s: ChatRunState, e: Extract<RunEvent, { type: "answer_res
   if (isBusy(s)) return s;
   if (e.action === "continue" && resume.interrupted) {
     // 前回の終了で止まった作業の続きなので、保存しておいた一続きの作業を引き継ぐ
-    const item = chained(newMessage(env, restartResumePrompt(e.agents), {}, []), s.chain);
+    const item = chained(newMessage(env, restartResumePrompt(e.agents), {}, [], marksOf({ resume_workflows: e.workflows })), s.chain);
     // プロジェクトの信頼で始められなければ、続ける指示を送信待ちのいちばん上に置く（信頼したら、送信待ちより先に送る）
     const held = heldByTrust(s, env, effects);
     if (held) {
@@ -256,7 +226,7 @@ export const failureHandlingAtEnd = (status: TurnOutcome["status"], gate: Recove
 /** 画面に出す、つながったら自動で再開するのを待っているところ（作業中の様子の reconnect。待っていなければ null） */
 export function reconnectStateOf(gate: RecoveryGate | null): ReconnectState | null {
   if (gate?.step.at !== "wait" || gate.step.for.kind !== "online") return null;
-  return { attempts: gate.attempts, max: MAX_AUTO_RESUMES, agents: Object.values(gate.agents) };
+  return { attempts: gate.attempts, max: MAX_AUTO_RESUMES, agents: Object.values(gate.agents), workflows: gate.workflows };
 }
 
 /** 待つ条件ごとの、待ちの様子（使用枠は、聞く時刻に足した余裕を引いて、枠の戻る時刻に戻す） */

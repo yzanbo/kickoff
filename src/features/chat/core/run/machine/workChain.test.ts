@@ -45,9 +45,9 @@ test("一続きの作業: 自動の再開は止まった作業のものを引き
 
 test("一続きの作業: 起動したときの確かめで続けるは、保存しておいたものを引き継ぐ（送るは新しい指示）", () => {
   const interrupted: ChatRunState = { ...initialRunState(null, OLD), gates: { recovery: null, restart: { interrupted: true, queued: false }, trust: false, workplace: false, note: false } };
-  assert.deepEqual(starts(run(interrupted, [{ type: "answer_restart", action: "continue", agents: [] }]).effects), [{ turn: "message", chain: OLD, item: OLD }]);
+  assert.deepEqual(starts(run(interrupted, [{ type: "answer_restart", action: "continue", agents: [], workflows: [] }]).effects), [{ turn: "message", chain: OLD, item: OLD }]);
   // 信頼で始められなければ、続ける指示を送信待ちのいちばん上に置いても引き継ぐ
-  const held = run(interrupted, [{ type: "answer_restart", action: "continue", agents: [] }], { trustHold: () => ({ message: "信頼してください", awaits: true }) });
+  const held = run(interrupted, [{ type: "answer_restart", action: "continue", agents: [], workflows: [] }], { trustHold: () => ({ message: "信頼してください", awaits: true }) });
   assert.deepEqual(held.s.outbox.later.map((m) => m.work_chain), [OLD]);
 });
 

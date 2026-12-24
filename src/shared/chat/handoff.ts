@@ -126,11 +126,12 @@ export function autoHandoffVia(events: readonly ChatEvent[], turnEventId: number
 }
 
 /** 発言の印だけを取り出す（付いていないものは入れない。送信待ちの行・API の本文から、送る・伝えるへ渡すとき） */
-export function marksOf(src: { handoff_request?: boolean; handoff_auto?: HandoffVia; handoff_from?: HandoffFrom; workplace_continuation?: boolean }): MessageMarks {
+export function marksOf(src: { handoff_request?: boolean; handoff_auto?: HandoffVia; handoff_from?: HandoffFrom; workplace_continuation?: boolean; resume_workflows?: string[] }): MessageMarks {
   return {
     ...(src.handoff_request ? { handoff_request: true as const } : {}),
     ...(src.handoff_auto ? { handoff_auto: src.handoff_auto } : {}),
     ...(src.handoff_from ? { handoff_from: src.handoff_from } : {}),
     ...(src.workplace_continuation ? { workplace_continuation: true as const } : {}),
+    ...(src.resume_workflows?.length ? { resume_workflows: src.resume_workflows } : {}),
   };
 }

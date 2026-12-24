@@ -31,6 +31,10 @@ export type Script = (params: ProviderTurnParams, cb: ProviderCallbacks, signal:
 /** 台本どおりに振る舞う偽のプロバイダー（渡された値を順に覚える） */
 export class ScriptedProvider extends FakeProviderBase {
   calls: ProviderTurnParams[] = [];
+  /** 見つからないことにするワークフローのスクリプト（会話のフォルダからの相対パス） */
+  readonly goneScripts = new Set<string>();
+  /** 会話記録の API（ワークフローのスクリプトの場所だけ） */
+  readonly sessions: SessionStore = { workflowScript: async (sessionId, _cwd, script) => (this.goneScripts.has(script) ? null : `/sessions/${sessionId}/${script}`) };
   constructor(private readonly script: Script) {
     super();
   }

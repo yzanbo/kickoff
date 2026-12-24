@@ -25,7 +25,7 @@ const msg = (text: string) => ({ text, options: {}, attachments: [], marks: {} }
 const row = (text: string, extra: object = {}) => ({ ...newMessage(env, text, {}, []), id: text, ...extra });
 const box = (patch: Partial<Outbox>): Outbox => ({ ...EMPTY_OUTBOX, ...patch });
 const idle = (patch: Partial<ChatRunState> = {}): ChatRunState => ({ ...initialRunState(), ...patch });
-const recovery = (step: RecoveryGate["step"], patch: Partial<RecoveryGate> = {}): ChatRunState["gates"] => ({ ...initialRunState().gates, recovery: { reason: "reconnect", holds: false, step, attempts: 2, agents: {}, ...patch } });
+const recovery = (step: RecoveryGate["step"], patch: Partial<RecoveryGate> = {}): ChatRunState["gates"] => ({ ...initialRunState().gates, recovery: { reason: "reconnect", holds: false, step, attempts: 2, agents: {}, workflows: [], ...patch } });
 const later = (s: ChatRunState) => s.outbox.later.map((m) => m.text);
 const kinds = (effects: Effect[]) => effects.map((e) => (e.do === "reply" ? `reply:${e.result}` : e.do === "start_turn" ? `start:${e.item?.text ?? e.turn}` : e.do === "reject" ? `reject:${e.message}` : e.do));
 const refused = `reject:${WORKPLACE_HELD_NOTE}`;
@@ -105,7 +105,7 @@ const EVENTS: Record<RunEvent["type"], RunEvent[]> = {
   forget_recovery: [{ type: "forget_recovery" }],
   recovery_resumed: [{ type: "recovery_resumed" }],
   forget_interrupted: [{ type: "forget_interrupted" }],
-  answer_restart: (["send", "continue", "pause"] as const).map((action): RunEvent => ({ type: "answer_restart", action, agents: [] })),
+  answer_restart: (["send", "continue", "pause"] as const).map((action): RunEvent => ({ type: "answer_restart", action, agents: [], workflows: [] })),
   gates: [{ type: "gates", patch: { restart: null } }],
   set_paused: [{ type: "set_paused", paused: false }],
 };
@@ -187,8 +187,8 @@ test("片付けがチャットの作業場所を移している間（会話を�
 });
 
 test("起動したときの確かめ: 片付け中は、作業を始める答えを受けずカードを残す。止めておくは受け、印が外れても動かさない", () => {
-  for (const action of ["send", "continue"] as const) assert.deepEqual(run(STATES.起動したときの確かめ, [{ type: "answer_restart", action, agents: [] }], true).s, STATES.起動したときの確かめ);
-  const paused = run(STATES.起動したときの確かめ, [{ type: "answer_restart", action: "pause", agents: [] }], true);
+  for (const action of ["send", "continue"] as const) assert.deepEqual(run(STATES.起動したときの確かめ, [{ type: "answer_restart", action, agents: [], workflows: [] }], true).s, STATES.起動したときの確かめ);
+  const paused = run(STATES.起動したときの確かめ, [{ type: "answer_restart", action: "pause", agents: [], workflows: [] }], true);
   assert.deepEqual([paused.s.gates.restart, paused.s.outbox.paused, later(paused.s), kinds(paused.effects)], [null, true, ["1"], ["resume_pending", "acknowledge_failure"]]);
   assert.deepEqual(kinds(run(paused.s, [{ type: "workplace_released" }], false).effects), []);
 });

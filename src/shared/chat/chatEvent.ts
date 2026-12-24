@@ -17,8 +17,11 @@ export type TurnEndStatus = Exclude<ChatStatus, "running">;
 /** 記録の中身（type ごとに形が決まる）。AI の実行が出す記録（AgentEvent）と、コアが作る記録の合併 */
 export type ChatEventData =
   | Exclude<AgentEvent, { type: "notice" }>
-  /** お知らせ。restrictions_changed = チャットの制限変更や引き継ぎ（次の完了ターンまで AI へ 1 回知らせる目印） */
-  | { type: "notice"; message: string; restrictions_changed?: true }
+  /**
+   * お知らせ。restrictions_changed = チャットの制限変更や引き継ぎ（次の完了ターンまで AI へ 1 回知らせる目印）/
+   * stopped_workflows = 作業の終わりとともに止まったワークフロー（task_id。記録の ID にすると、分岐で写したときに別の行を指す）
+   */
+  | { type: "notice"; message: string; restrictions_changed?: true; stopped_workflows?: string[] }
   | VisualEventData
   /**
    * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。
@@ -41,6 +44,7 @@ export type ChatEventData =
       handoff_auto?: HandoffVia;
       handoff_from?: HandoffFrom;
       workplace_continuation?: true;
+      resume_workflows?: string[];
     }
   | { type: "approval"; approval_id: string; kind: ApprovalKind; tool_name: string; title?: string }
   /**
@@ -205,13 +209,15 @@ export const HANDOFF_VIA_MARKS: Record<HandoffVia, string> = { composer: "入力
 
 /**
  * 発言に付ける印（送る・伝える・送信待ち・圧縮が終わるまでの預かりのどの道でも同じ形で通し、発言の記録 user に残す）:
- * handoff_request = 子チャットに親への依頼文を頼んだ発言（handoff_auto = 書けたら、その渡し方で親に渡す）/ handoff_from = 子チャットから親チャットに渡した依頼
+ * handoff_request = 子チャットに親への依頼文を頼んだ発言（handoff_auto = 書けたら、その渡し方で親に渡す）/ handoff_from = 子チャットから親チャットに渡した依頼 /
+ * resume_workflows = 続きからの再開を頼むワークフロー（task_id。再開に要る値は送る直前にコアが指示の後ろへ添え、記録には実際に頼んだものだけを残す）
  */
 export interface MessageMarks {
   handoff_request?: true;
   handoff_auto?: HandoffVia;
   handoff_from?: HandoffFrom;
   workplace_continuation?: true;
+  resume_workflows?: string[];
 }
 
 /** 親チャットでの出どころ（どの子チャットから渡した依頼か。名前は渡したときのもの） */

@@ -78,11 +78,12 @@ export const messageText = z.string().trim().max(MAX_MESSAGE_CHARS);
 const messageShape = { text: messageText.default(""), options: runOptionsSchema, attachments: attachmentsSchema.default([]), user_view: z.unknown().optional() };
 /** チャットを作る最初の指示（@shared/chat/types の FirstMessageBody） */
 export const firstMessageShape = { ...messageShape, options: chatOptionsSchema };
-/** 発言の印（子チャットに親への依頼文を頼む・子チャットから渡した依頼）。送る・伝える・送信待ちで同じ */
+/** 発言の印（子チャットに親への依頼文を頼む・子チャットから渡した依頼・ワークフローの再開）。送る・伝える・送信待ちで同じ */
 const marksShape = {
   handoff_request: z.boolean().optional(),
   handoff_auto: z.enum(HANDOFF_VIAS).optional(),
   handoff_from: z.object({ chat_id: z.number().int().positive(), title: z.string().max(500) }).optional(),
+  resume_workflows: z.union([z.array(z.string().min(1).max(200)).max(100), z.literal("stopped")]).optional(),
 };
 export const hasContent = (v: { text: string; attachments: unknown[] }) => Boolean(v.text) || v.attachments.length > 0;
 export const CONTENT_REQUIRED = { message: "メッセージか添付ファイルが必要です" };

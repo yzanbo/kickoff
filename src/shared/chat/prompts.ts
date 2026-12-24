@@ -56,6 +56,32 @@ export function restartResumePrompt(agents: readonly { agentId: string | null; d
   ].join("\n");
 }
 
+/** 続きから再開するワークフロー（args: 前の呼び出しに渡した args の JSON。渡していなければ null、長くて添えられなければ omitted） */
+interface WorkflowToResume {
+  name: string;
+  runId: string;
+  scriptPath: string;
+  args: { json: string } | "omitted" | null;
+}
+
+/**
+ * 止まったワークフローの再開を頼む発言の後ろに添える文（発言の記録には残さない）。圧縮のあとは AI が前の呼び出しを覚えていないので、要る値を全部書く。
+ * 初めからやり直すと使用枠を多く使うので、再開できなければ知らせるだけにさせる
+ */
+export function workflowResumeNote(ready: readonly WorkflowToResume[], lost: readonly { name: string; reason: string }[]): string {
+  const argsOf = ({ args }: WorkflowToResume) =>
+    args === null ? "" : args === "omitted" ? " / args: 前に呼んだときと同じもの（長いので省きました。分からなければ、再開せずに知らせてください）" : ` / args: ${args.json}`;
+  return [
+    ...(ready.length > 0
+      ? [
+          "次のワークフローが途中で止まっています。それぞれ、Workflow ツールに次の値を渡して、続きから再開してください。再開できなければ、初めからやり直さずに、そのことを知らせてください。",
+          ...ready.map((w) => `- 「${w.name}」 resumeFromRunId: ${w.runId} / scriptPath: ${w.scriptPath}${argsOf(w)}`),
+        ]
+      : []),
+    ...(lost.length > 0 ? ["次のワークフローは、続きから再開できません。初めからやり直さずに、そのことを知らせてください。", ...lost.map((w) => `- 「${w.name}」: ${w.reason}`)] : []),
+  ].join("\n");
+}
+
 /** 使用枠が戻って、続けると答えたときに送る指示 */
 export const USAGE_RESUME_PROMPT = "（使用枠が戻ったので再開します）使用枠の上限で止まったところから、作業を続けてください。";
 
