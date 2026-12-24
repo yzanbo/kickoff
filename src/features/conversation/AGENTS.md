@@ -11,6 +11,7 @@
 ## 決まり
 - チャットの画面は `ChatScreen` 1 つ。置き場所の違いは `ChatHost` で受ける。店はチャットごとに 1 つ（読み込みと SSE は 1 回）。
 - 部品は要るチャンネルだけ `useSyncExternalStore` で読む（記録から作るものは `defineChatSelector`、作業中かは `TimelineBusyContext` で props に渡さない）。制限の警告・操作は `chat/ui` を用い、`DraftChatPage` は `restrictionNotice` を受け取る。
+- `useMarkSeen` は自分の操作ならフォーカス不問（`<webview>` 対策）。
 - 途中の文は店から読む（非表示時は rAF を回さない）。操作は `TimelineNav` 等で配り、移動は `reveal(ID)` 完了後。
 - 文言は `toolText()`（生 JSON 不可）。拡張点は `toolRowViews`（`Card` は閉じても表示）・`messageActions`。選択は「追加」（「添付」はファイル全体）、引用は `appendToDraft`。
 - `ToolPanelChatScope`（`[data-tool-panel-scope]`。値だけ替える）が `ViewingChatContext` へ「いま見ているチャットに追加」。ツールパネルのノートのチャット（`ChatHost.inToolPanel`）は `SideSelectionAttach` を `excludeNoteChat` で外し、自身の `SelectionAttach`（`selectionAttachButtons`）で 3 ボタン＋「ノート ▾」を出す（`useMessageMenu` は子チャットを隠し、`AddToChatItems` は「いま見ている／ノートのチャットに追加」）。
