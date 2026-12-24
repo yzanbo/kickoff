@@ -39,7 +39,8 @@
 | 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
 | 止まり方 | `TaskStall`・`taskStallOf` | AI の番で作業していないあいだの、待つ理由（送信待ち・続けるかの確かめ・通信・使用枠）。ロック中はない |
 | ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・ほかの AI の作業の書き込みを断る |
-| 「次にやること」の枠 | `NextAction`・`nextActionOf` | 題名の下に、誰の番か・すること・進み・ボタン（塗りつぶしは 1 つまで） |
+| 「次にやること」の枠 | `NextAction`・`nextActionOf` | 題名の下に、見出し（何の作業か・すること）・バッジ・文・進み・ボタン（塗りつぶしは 1 つまで） |
+| 操作待ち / 回答待ち（枠のバッジ） | `OPERATION_BADGE` / `STATE_LOOKS.needs_input` | 作業が一区切りつき、人が次へ進める操作を待つ / 作業の途中で、AI が人の答えを待つ（ボードの列と同じ言葉） |
 | 片付けの知らせ | `TaskClosing`・`cleanup_notice_at`・`ClosingNotice` | 完了確認の枠の中と、AI が取消にしたときに出す。［完了にする］か［片付ける］・［〇〇にしない］・×（完了確認にはない） |
 | 片付け / 計画 / 選んだもの | `TaskClosings` / `ClosingPlan` / `ClosingPick` | チャットのアーカイブとワークツリー・ブランチを消すこと / 何が残っているか / 消すもの |
 | 止まった作業 / その取り消し | `stoppedWork`・`forgetStoppedWork` / `chatsToCancel`・表 `task_work_chains` | 通信・使用枠の待ち・確かめのカード・起動時の確かめで止まった作業 / 青で作業を頼まれたチャットが替わる・人か外の AI が青から移すと、前のチャットと子孫の分を消す（頼まれる前に始まり印のない一続きの作業は残す） |

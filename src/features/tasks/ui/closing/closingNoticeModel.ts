@@ -7,7 +7,7 @@ import { lockChatOpenOf, type LockChatOpen } from "@/features/tasks/ui/taskState
 
 /** 知らせの見た目 */
 export interface ClosingNoticeView {
-  /** 知らせの題（完了確認では、枠が案内の文を出すので使わない） */
+  /** 知らせの題（完了確認では、枠が見出しを出すので使わない） */
   title: string;
   /** 片付けたあとの状態（null = いまのまま） */
   to: ClosingBody["to"];
