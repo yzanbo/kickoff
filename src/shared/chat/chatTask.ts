@@ -5,7 +5,7 @@ import type { ChatTaskWait } from "./chatWaits";
 
 /**
  * タスクの状態（流れの順。大グループ TASK_PHASES の順に、仕様 5 つ・設計 2 つ・実装 3 つ・レビュー 6 つ・完了確認・完了・取消）。
- * どの状態からどの状態へも移せる（決まりは @shared/tasks/flow）。タスクの一覧の状態のまとまり・ボードの列・タスク別の見出しもこの順に並べる
+ * どの状態からどの状態へも移せる（決まりは @shared/tasks/flow）。タスクの一覧の状態のまとまり・ボードの列・タスク別の見出し・サイドバーのタスクの状態別の見出しもこの順に並べる
  */
 export const TASK_STATES = [
   "spec_writing",
@@ -144,7 +144,7 @@ interface SortableTask {
 
 /**
  * タスクの一覧の並び（状態のまとまりは流れの順。中は、完了・取消は完了・取消になった日の新しい順、ほかは番号の小さい順）。
- * タスクの一覧・ボードのタスクのレーン・サイドバーとタブのタスク別の見出しで同じ並びにする
+ * タスクの一覧・ボードのタスクのレーン・タブのタスク別の見出しで同じ並びにする
  */
 export function compareTasks(a: SortableTask, b: SortableTask): number {
   const byState = TASK_STATES.indexOf(a.state) - TASK_STATES.indexOf(b.state);
@@ -153,7 +153,7 @@ export function compareTasks(a: SortableTask, b: SortableTask): number {
   return a.number - b.number;
 }
 
-/** タスクにつながっていないチャットのまとまりの名前（ボードの列・レーン、サイドバーとタブのタスク別の見出し） */
+/** タスクにつながっていないチャットのまとまりの名前（ボードの列・レーン、サイドバーのタスクの状態別とタブのタスク別の見出し） */
 export const NO_TASK_LABEL = "タスクなし";
 
 /** タスクの番号の表示（4 桁にそろえ、超えたらそのまま。10000 は 9999 の次） */

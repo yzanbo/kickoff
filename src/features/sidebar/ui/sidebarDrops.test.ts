@@ -4,12 +4,12 @@ import type { DropSide } from "@/foundation/ui/lib/moveInList";
 import { dropFixture, resolveDrop, type Dragged, type DropTargetRef, type TargetVerdict } from "@/features/chatList/ui/testing";
 import { SIDEBAR_DROP_RULES, type SidebarDropTypes } from "./sidebarDrops";
 
-const { chatOf, lookup, variants, task } = dropFixture;
+const { chatOf, lookup, variants } = dropFixture;
 const ALL = { archived: true, foreign: true, child: true };
 // 行の並べ替えの範囲: 1・5・8 は同じまとまり（s）、6 はアーカイブ済み（a）。保存する並びは 1・5・8・6
 const order = { ids: [1, 5, 8, 6], scope: new Map([[1, "s"], [5, "s"], [8, "s"], [6, "a"]]) };
 
-/** 種類ごとの、判断に渡す値（プロジェクト 1。グループ・まとまりのアーカイブ済みは 7、タスクは 3、行は 8、子の行は 1） */
+/** 種類ごとの、判断に渡す値（プロジェクト 1。グループ・まとまりのアーカイブ済みは 7、行は 8、子の行は 1） */
 const contexts: { [K in keyof SidebarDropTypes]: SidebarDropTypes[K]["context"] } = {
   projectPage: { projectId: 1 },
   projectDot: { projectId: 1 },
@@ -19,7 +19,6 @@ const contexts: { [K in keyof SidebarDropTypes]: SidebarDropTypes[K]["context"] 
   restoreList: { projectId: 1 },
   group: { projectId: 1, groupId: 7, handles: ALL, draft: true },
   ungrouped: { projectId: 1, groupId: null, handles: ALL, draft: true },
-  taskBucket: { projectId: 1, task },
   row: { chat: chatOf(8)!, order, flatList: false },
   childRow: { chat: chatOf(1)!, order, flatList: false },
 };
@@ -41,7 +40,6 @@ const TABLE: Record<keyof SidebarDropTypes, string> = {
   restoreList: "ignore blocked pass pass pass ignore ignore ok pass pass ignore",
   group: "ok> blocked ok ok> ok> ok> ok> ok> ok> ok> ok>",
   ungrouped: "ok> blocked ok ok> ok> ok> ok> ok> ok> ok> ok>",
-  taskBucket: "ok blocked pass pass pass ok blocked blocked pass pass ignore",
   row: "ok pass pass pass pass ok pass pass pass pass pass",
   childRow: "pass pass pass pass pass pass ignore pass pass pass pass",
 };

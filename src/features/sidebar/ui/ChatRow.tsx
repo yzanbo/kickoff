@@ -71,8 +71,8 @@ export function ChatRow({
   const busyUnread = busyWithUnread(chat, state);
   const pinned = showsPinned(chat);
   const mark = <StatusSlot state={state} unread={busyUnread} />;
-  // 完了待ちを出すタスク。タスク別の見出しの下では見出しに、子チャットは開いたときの見出しに出すので、行には出さない
-  const waiter = hide === "task" || chat.parent_chat_id !== null ? null : chat.task;
+  // 完了待ちを出すタスク（子チャットは開いたときの見出しに出すので、行には出さない）
+  const waiter = chat.parent_chat_id !== null ? null : chat.task;
   // 名前を変え終えたら、ピントをこの行に戻す（続けて ↑↓ で移れるように。変えている間は、リンクを別の要素に替える）
   const link = useRenameFocus<HTMLAnchorElement>(renaming);
   if (renaming) {
@@ -121,7 +121,7 @@ export function ChatRow({
               {childMark && <ChildDepthMark chat={chat} />}
             </>
           }
-          title={<ChatLabel chat={chat} withTask={hide !== "task"} />}
+          title={<ChatLabel chat={chat} withTask />}
           // 1 行で出すときの完了待ち（砂時計だけ。2 行のときは CSS で隠し、2 行目の文で見せる）
           after={<TaskWaitMark task={waiter} look="icon" className="chat-row-wait-icon" />}
           pinned={pinned}

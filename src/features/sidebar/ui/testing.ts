@@ -69,13 +69,13 @@ export const SIDEBAR_CROSSED_KEYS: readonly (readonly ViewKey[])[] = [
 
 /**
  * 直しの履歴で壊れた組（項目と値の名前だけ。基準「標準」は要対応がオン・一覧の上に）。
- * 縦並び × 要対応 × しまったプロジェクトの見出し・要対応「プロジェクト内」× 手動の並び・タスク別 × 要対応と固定（固定は決まったデータ）・
+ * 縦並び × 要対応 × しまったプロジェクトの見出し・要対応「プロジェクト内」× 手動の並び・タスクの状態別 × 要対応と固定（固定は決まったデータ）・
  * 共通の枠が 0 件（決まったデータに共通のチャットはない。縦並びで共通のページを出す）
  */
 export const SIDEBAR_BROKEN_VIEWS: readonly Partial<SidebarViewState>[] = [
   { layout: "stack", showArchivedProjects: true },
   { waitingScope: "project", chatOrder: "manual" },
-  { grouping: "task" },
+  { grouping: "taskState" },
   { layout: "stack", waitingOn: false },
 ];
 

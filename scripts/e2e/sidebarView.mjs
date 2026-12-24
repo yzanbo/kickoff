@@ -68,7 +68,7 @@ export const DRAG_HELPERS = `
 
 /**
  * 画面の中で使う、印の出ている落とし先の名前（DRAG_HELPERS のあとに置く）。marked() はいま印の出ている落とし先の名前を並べ替えたもの:
- * サイドバーのページの中は「p<プロジェクト ID>/…」（グループは名前・まとまりの中のアーカイブ済みはそのまとまりの名前・タスク別の見出しはその名前）、
+ * サイドバーのページの中は「p<プロジェクト ID>/…」（グループは名前・まとまりの中のアーカイブ済みはそのまとまりの名前）、
  * 行は「row:<行のキー>:<線の向き>」、丸は「dot:<プロジェクト名>」、ボードは「lane:<レーンの名前>」「column:<レーンの名前>/<グループの ID か none>」
  */
 export const DROP_NAMES = `
@@ -83,7 +83,6 @@ export const DROP_NAMES = `
     : el.matches(".archive-drop") ? pageOf(el) + "/archive"
     : el.matches(".restore-drop") ? pageOf(el) + "/restore"
     : el.matches(".custom-group") ? pageOf(el) + "/group:" + groupName(el)
-    : el.matches(".sidebar-task-drop") ? pageOf(el) + "/task:" + (el.querySelector(".status-group-label")?.textContent.trim() ?? "-")
     : el.matches("li.chat-row-item") ? "row:" + el.dataset.rowKey + ":" + el.dataset.drop
     : el.matches(".board-lane") ? "lane:" + laneName(el)
     : el.matches(".board-column") ? "column:" + laneName(el) + "/" + (el.dataset.groupId ?? "none")

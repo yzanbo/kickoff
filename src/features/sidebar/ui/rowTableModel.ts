@@ -4,7 +4,7 @@ import { nearestDepths, progressOf, type ChatTaskProgress } from "@shared/chat/c
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { bucketMembers, headShownField, pinnedKey, type ChatBucket, type ChatGrouping, type HeadShownField } from "@/features/chatList/ui";
+import { bucketMembers, headShownField, pinnedKey, type ChatBucket, type HeadShownField, type SidebarGrouping } from "@/features/chatList/ui";
 import { childRowKeyOf, rowKeyOf, type RowDropKind, type RowKey, type RowPlace } from "./rowKeyModel";
 import { childRowsOf, type ChildRows } from "./childRowsModel";
 import { PINNED_APART_VIEW, pageBucketView, type BucketView, type PageLayout } from "./bucketViewModel";
@@ -17,8 +17,8 @@ type Bucket = ChatBucket<PlacedDraft>;
 export interface RowEntry {
   key: RowKey;
   chat: Chat;
-  /** 見出しと同じことを言うので出さない項目（null = 出す。まとまりの外の行・見出しと違うタスクの子の行には当てない） */
-  hide: HeadShownField | null;
+  /** 見出しと同じことを言うので出さない項目（null = 出す。まとまりの外の行には当てない） */
+  hide: HeadShownField<SidebarGrouping> | null;
   /** 行の落とし先（null = 受けない: 要対応の置き場の行。並べ替えると見えていないグループの中の並びが変わり、手動の並びに切り替わるため） */
   drop: RowDropKind | null;
   /** 名前の前に子チャットの深さのバッジを付ける（状態・要対応で絞って、子チャットが親の外に 1 行で並ぶとき） */
@@ -67,7 +67,7 @@ const NO_DRAFTS: readonly PlacedDraft[] = [];
 
 export interface PageRowsInput {
   projectId: number;
-  layout: PageLayout & { grouping: ChatGrouping };
+  layout: PageLayout & { grouping: SidebarGrouping };
   forceOpen: boolean;
   /** 状態・要対応で絞っている（子チャットも親の外に 1 行で並ぶので、子だと分かるバッジを付ける） */
   childMark: boolean;
@@ -102,19 +102,17 @@ export function pageRowTable(buckets: readonly Bucket[], input: PageRowsInput): 
     return { own: null, carried: allowed ? p : null };
   };
 
-  // parent: 子の行なら親の行のキーと、代わりに出してよい作業を頼まれたチャット（worker。null = 代わりは出さない）。headTask: 子の行の上のタスク別の見出しのタスク（子は親と同じタスクにつながるが、比べるのは行ごと）
-  const entry = (chat: Chat, place: RowPlace, outside: boolean, parent: { key: RowKey; worker: number | null } | null, headTask: number | undefined): RowEntry => {
+  // parent: 子の行なら親の行のキーと、代わりに出してよい作業を頼まれたチャット（worker。null = 代わりは出さない）
+  const entry = (chat: Chat, place: RowPlace, outside: boolean, parent: { key: RowKey; worker: number | null } | null): RowEntry => {
     const key = parent ? childRowKeyOf(parent.key, chat.id) : rowKeyOf(place, chat.id);
     const inWaiting = place === "waiting";
-    // タスク別では、まとまりの外でない行は自分のタスクの見出し（中の固定・状態の小見出しも）の下にある。子の行は親の見出しの下
-    const head = parent ? headTask : layout.grouping === "task" && !outside ? chat.task?.number : undefined;
     const { own, carried } = progressAt(chat, inWaiting ? "waiting" : "list", parent);
     // 子の行は、要対応の下なら要対応の置き場のまま（まとまりの外）
-    const children = childRowsOf(chat, input.childrenOf, (child) => entry(child, place, inWaiting, { key, worker: carried?.worker_chat_id ?? null }, head), carried);
+    const children = childRowsOf(chat, input.childrenOf, (child) => entry(child, place, inWaiting, { key, worker: carried?.worker_chat_id ?? null }), carried);
     return {
       key,
       chat,
-      hide: outside ? null : headField === "task" ? (head !== undefined && chat.task?.number === head ? "task" : null) : headField,
+      hide: outside ? null : headField,
       // 子チャットの行は並べ替えない（親から外す落とし先だけ）
       drop: inWaiting ? null : chat.parent_chat_id !== null || !input.reorderScope.has(chat.id) ? "child" : "reorder",
       childMark: input.childMark && chat.parent_chat_id !== null,
@@ -129,7 +127,7 @@ export function pageRowTable(buckets: readonly Bucket[], input: PageRowsInput): 
   const rowsOf = (chats: readonly Chat[], at: Bucket): readonly RowEntry[] => {
     const place: RowPlace = at.kind === "waiting" ? "waiting" : "list";
     const outside = place === "waiting" || at.key === topPinned;
-    return chats.length === 0 ? NO_ROWS : chats.map((chat) => entry(chat, place, outside, null, undefined));
+    return chats.length === 0 ? NO_ROWS : chats.map((chat) => entry(chat, place, outside, null));
   };
 
   const rowBucket = (b: Bucket, parent: Bucket | null): RowBucket => {

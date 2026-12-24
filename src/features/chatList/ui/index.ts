@@ -29,7 +29,7 @@ export { useTaskTargets } from "./taskDrop";
 export { pinnedKey, projectKey } from "./bucketHeads";
 export { useChatBuckets } from "./useChatBuckets";
 export { CHAT_ORDERS, GROUPING_META, ORDER_META, useChatLayout } from "./chatLayout";
-export { CHAT_GROUPINGS, headShownField, type HeadShownField } from "./chatGrouping";
+export { headShownField, SIDEBAR_GROUPINGS, type HeadShownField, type SidebarGrouping } from "./chatGrouping";
 export { confirmRemoveView, NamedViewTabs } from "./NamedViewTabs";
 export { CHAT_DRAG, GROUP_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, type DraftRef } from "./drag";
 export { useGroupTargets } from "./groupDrop";

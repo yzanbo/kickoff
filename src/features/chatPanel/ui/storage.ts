@@ -2,7 +2,7 @@
 import { choice, defineSettings, family, flag, list, number, record, single } from "@/foundation/ui/storage";
 
 export const storage = defineSettings("chatPanel", {
-  /** 欄（kanban = チャットタブのパネル / side = 右端のチャット欄 / bottom = フッター）ごとの、タブの列のまとめ方（選べる値はサイドバーのまとめ方と同じ） */
+  /** 欄（kanban = チャットタブのパネル / side = 右端のチャット欄 / bottom = フッター）ごとの、タブの列のまとめ方（選べる値と名前の持ち主は tabFields.ts の TAB_GROUPINGS と chatList の CHAT_GROUPING_LABELS） */
   tabGrouping: family(choice(["none", "group", "worktree", "task"], "none")),
   /** タブのまとまりのチップの名前を、頭の 1 文字だけにするか（すべての欄で共通。初めは省略しない） */
   clusterShort: flag(),

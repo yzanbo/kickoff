@@ -54,8 +54,6 @@ export function visibleRows(frame: SidebarFrame, tableOf: (id: RowTableId) => Re
   // まとまり（BucketTree の BucketSection）: 案内を出すときは中身を描かず、見出しも包みもないもの（bare）は開閉によらず中身を描く
   const buckets = (list: readonly RowBucket[], forceOpen: boolean) => {
     for (const b of list) {
-      // キーの操作の間はドラッグしていない
-      if (b.view.whileDragging) continue;
       const open = opens(b.view.open, forceOpen);
       if ((b.view.empty?.[open ? "open" : "closed"] ?? null) !== null) continue;
       if (b.view.head === "bare" || open) body(b, forceOpen);

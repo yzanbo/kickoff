@@ -146,20 +146,16 @@ test("手動の並びでは、作成先なしの下書きをチャットの行�
   assert.deepEqual(bucketOf(table, "p1/ungrouped").drafts.map((d) => d.key), []);
 });
 
-test("タスク別: 完了のタスクは初めは閉じ、空の「タスクなし」はドラッグの間だけ。子の行は親の見出しのタスクと同じならタスクを隠す", () => {
-  const { table } = page({ grouping: "task" });
-  // タスクのまとまりは、見出しの下の一覧（all）の中の階層
+test("タスクの状態別: 大グループの見出しに分け、完了は初めは閉じる。番号と状態は行に残し、チャットも下書きもない見出しは出さない", () => {
+  const { table } = page({ grouping: "taskState" });
+  // 状態のまとまりは、見出しの下の一覧（all）の中の階層
   assert.deepEqual(table.buckets.map((b) => [b.bucket.kind, b.view.head]), [["all", "none"]]);
-  const task1 = allBuckets(table).find((b) => b.bucket.task?.number === 1);
-  const task2 = allBuckets(table).find((b) => b.bucket.task?.number === 2);
-  assert.deepEqual(task1?.view.open, { kind: "fold", key: "p1/t:1", defaultOpen: true });
-  assert.deepEqual(task2?.view.open, { kind: "fold", key: "p1/t:2", defaultOpen: false });
-  assert.equal(rowOf(table, "list/6").hide, "task");
-  assert.equal(rowOf(table, "list/6/7").hide, "task");
-  // 作成先なしの下書きがあれば「タスクなし」は空でないのでいつも出し、チャットも下書きもなければドラッグの間だけ
-  const untasked = (data: Partial<RowData>) => allBuckets(page({ grouping: "task" }, data).table).find((b) => b.bucket.kind === "untasked")?.view.whileDragging;
-  assert.equal(untasked({}), false);
-  assert.equal(untasked({ archived: false, drafts: false, filter: "state" }), undefined);
+  const phases = (t: RowTable) => allBuckets(t).filter((b) => b.bucket.kind === "taskPhase");
+  const byPhase = new Map(phases(table).map((b) => [b.bucket.taskPhase, b]));
+  assert.deepEqual(byPhase.get("done")?.view.open, { kind: "fold", key: "p1/phase:done", defaultOpen: false });
+  assert.equal(phases(table).every((b) => b.count + b.drafts.length + (b.pinned?.count ?? 0) > 0 || b.archived !== null), true);
+  assert.equal(rowOf(table, "list/6").hide, null);
+  assert.equal(rowOf(table, "list/6/7").hide, null);
 });
 
 test("見出しの下の一覧の案内: チャットのないプロジェクトは「最初のチャットを始める」、共通の枠で 0 件・絞り込みで 0 件なら何も出さない", () => {
