@@ -5,6 +5,7 @@ import type { Placement } from "@/foundation/ui/lib/floating";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { itemKeys } from "@/foundation/ui/kit/keys";
 import { chatCommandOf, knownChat, runChatCommand } from "@/features/chat/ui";
+import { selectionSettles } from "./selection/selectionClears";
 
 interface ItemActions {
   open(): void;
@@ -76,7 +77,8 @@ export function chatItemProps(chat: Chat, { open, rename, menu, pick, selected, 
       // どこでも効くキーとしては走らせない（殻は先に受けたキーを見ない）
       e.preventDefault();
       const bulk = selected && selected.size > 0 ? [...selected].flatMap((id) => knownChat(id) ?? []) : undefined;
-      runChatCommand(action, chat, { rename, bulk });
+      // 済んだものは、下の欄のボタンでしまったときと同じく、選んだものから外す
+      runChatCommand(action, chat, { rename, bulk, onSettled: bulk && ((done) => void selectionSettles.run(done.map((c) => c.id))) });
     },
   });
   return {

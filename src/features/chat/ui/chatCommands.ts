@@ -69,14 +69,19 @@ export const chatCommandOf = (e: Parameters<typeof matchKeyOf>[0]): ChatCommandA
 
 /**
  * チャットに操作する（右クリックの項目と同じ。動いたら true、アーカイブ済みで何もしなければ false）:
- * 子チャットを作成 = 右の欄に新しい子チャットのタブを開く・アーカイブ = 確かめてから（bulk は一緒にアーカイブするチャット。アーカイブ済みは飛ばす）・
- * 名前を変更 = rename（行の名前の欄）か、見出し・子チャットの系譜の行の名前。どれもなければ名前を聞くダイアログ
+ * 子チャットを作成 = 右の欄に新しい子チャットのタブを開く・アーカイブ = 確かめてから（bulk は一緒にアーカイブするチャット。アーカイブ済みは飛ばす。
+ * onSettled は済んだものを受ける。confirmArchiveChats）・名前を変更 = rename（行の名前の欄）か、見出し・子チャットの系譜の行の名前。どれもなければ名前を聞くダイアログ
  */
-export function runChatCommand(action: ChatCommandAction, chat: Chat, { bulk, rename }: { bulk?: readonly Chat[]; rename?: () => void } = {}): boolean {
+export function runChatCommand(
+  action: ChatCommandAction,
+  chat: Chat,
+  { bulk, rename, onSettled }: { bulk?: readonly Chat[]; rename?: () => void; onSettled?: (done: readonly Chat[]) => void } = {},
+): boolean {
   if (action === "archive") {
-    const targets = (bulk ?? [chat]).filter((c) => !c.archived_at);
-    if (targets.length === 0) return false;
-    void confirmArchiveChats(targets);
+    const targets = bulk ?? [chat];
+    // 全部がアーカイブ済みなら戻すことになるので渡さない（混ざっていれば、まだのものだけをアーカイブする）
+    if (targets.every((c) => c.archived_at)) return false;
+    void confirmArchiveChats(targets, { onSettled });
   } else if (action === "newChild") {
     if (chat.archived_at) return false;
     openAskChild({ parentId: chat.id, eventId: null, quote: "" });

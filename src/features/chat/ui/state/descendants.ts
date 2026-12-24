@@ -23,6 +23,16 @@ export function topmostChats<T extends Pick<Chat, "id">>(chats: readonly T[], pa
 }
 
 /**
+ * まとめて操作したチャット chats のうち、済んだもの（選んだものから外す。並びはそのまま）。asked は送ったもの、sent はそのうちできたもの。
+ * 残るのは、断られたものと、それについていくはずだった子孫（先祖と一緒に選んだので送っていないもの）。もうその形なので送らなかったものは、済んだほうに入れる
+ */
+export function settledOf<T extends Pick<Chat, "id">>(chats: readonly T[], asked: readonly T[], sent: readonly T[], parentOf: (id: number) => number | null): T[] {
+  const done = new Set(sent.map((c) => c.id));
+  const refused = new Set(asked.flatMap((c) => (done.has(c.id) ? [] : [c.id])));
+  return chats.filter((c) => done.has(c.id) || ![c.id, ...ancestors(c.id, (id) => parentOf(id) ?? undefined)].some((id) => refused.has(id)));
+}
+
+/**
  * 子孫の状態（木の順）。アーカイブ済みとその下は入れない（withArchived なら入れる。親ごとアーカイブしたとき）。
  * depth: どの深さまで数えるか（1 = 直接の子だけ。省けば全部）。輪になっていても止まる
  */

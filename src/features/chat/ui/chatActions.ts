@@ -15,7 +15,7 @@ import { open } from "@/foundation/ui/navigation/open";
 import { parse } from "@/foundation/ui/navigation/router";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { showTrashedToast } from "@/features/trash/ui";
-import { topmostChats } from "./state/descendants";
+import { settledOf, topmostChats } from "./state/descendants";
 import { readHolds } from "./state/readHolds";
 import { storage } from "./storage";
 import { readSetting, type Setting } from "@/foundation/ui/storage";
@@ -77,11 +77,16 @@ const skipCheck = (label: string): SkipCheck => ({ label, backIn: "チャット"
 /** 1 件を直に渡したものも配列にする */
 const listOf = <T>(target: T | readonly T[]): readonly T[] => (Array.isArray(target) ? (target as readonly T[]) : [target as T]);
 
+/** 済んだもの（settledOf）を受ける（選んだものから外す。やめた・1 件もできなかったら呼ばない） */
+interface Settle<T> {
+  onSettled?: (done: readonly T[]) => void;
+}
+
 /**
  * アーカイブと一緒にすること・確かめ方。groupOf は、そのチャットを一緒に移すグループ（null = 外す・undefined = 変えない）。
  * always は、確かめを切っていても聞くか（1 件ずつ選んでいないものが、1 回押すだけでまとめて動く所）
  */
-interface ArchiveExtras<T> {
+interface ArchiveExtras<T> extends Settle<T> {
   before?: BeforeChange;
   groupOf?: (chat: T) => number | null | undefined;
   always?: boolean;
@@ -94,7 +99,7 @@ interface ArchiveExtras<T> {
  * 戻すのは渡したものすべて（子チャットだけを先にアーカイブしていたものは、親を戻しても戻らないため）。
  * アーカイブ・戻すはどこから押してもここを通して確かめる。どちらもダイアログの「次からは確かめない」で切れる（アーカイブは chat:confirm-archive・戻すは chat:confirm-restore）
  */
-export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T[], { before, groupOf, always = false }: ArchiveExtras<T> = {}): Promise<boolean> {
+export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T[], { before, groupOf, always = false, onSettled }: ArchiveExtras<T> = {}): Promise<boolean> {
   const chats = listOf(target);
   const restore = chats.every((c) => c.archived_at);
   const failed = restore ? "アーカイブから戻せませんでした" : "アーカイブできませんでした";
@@ -126,7 +131,9 @@ export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T
     if (!ok) return false;
     const rest = await passedBefore(targets, before);
     const sent = await eachChat(one && rest.length > 0 ? one : rest, failed, (c) => chatsApi.archiveChat(c.id, !restore, groupOf?.(c)));
-    return sent.length > 0;
+    if (sent.length === 0) return false;
+    onSettled?.(settledOf(chats, targets, sent, knownParentOf));
+    return true;
   });
 }
 
@@ -147,10 +154,11 @@ export async function deleteChat(chatId: number, label?: string) {
  * 1 件なら確かめの文に名前と子チャットの数を出し、消したあとに「元に戻す」の知らせを出す（2 件以上は、入れた件数を知らせる）。
  * ダイアログの「次からは確かめない」で確かめを切れる（chat:confirm-delete。ゴミ箱から戻せるため）
  */
-export function confirmDeleteChats(target: DeleteTarget | readonly DeleteTarget[]): Promise<boolean> {
+export function confirmDeleteChats<T extends DeleteTarget>(target: T | readonly T[], { onSettled }: Settle<T> = {}): Promise<boolean> {
   const failed = "削除できませんでした";
   return okOrReport(failed, async () => {
-    const chats = topmostChats(listOf(target), knownParentOf);
+    const all = listOf(target);
+    const chats = topmostChats(all, knownParentOf);
     const one = chats.length === 1 ? chats[0] : null;
     const pinned = await pinnedCountOf(chats);
     const pinNote = pinnedNote(chats, pinned);
@@ -168,13 +176,11 @@ export function confirmDeleteChats(target: DeleteTarget | readonly DeleteTarget[
       pinned > 0,
     );
     if (!ok) return false;
-    if (one) {
-      await deleteChat(one.id, chatTitle(one.title));
-      return true;
-    }
-    const sent = await eachChat(chats, failed, (c) => deleteChat(c.id));
-    if (sent.length > 0) showToast(`${sent.length} 件のチャットをゴミ箱に入れました（${TRASH_KEEP_DAYS} 日はプロジェクトの「ゴミ箱」から戻せます）`);
-    return sent.length > 0;
+    const sent = await eachChat(one ?? chats, failed, (c) => deleteChat(c.id, one ? chatTitle(one.title) : undefined));
+    if (sent.length === 0) return false;
+    if (!one) showToast(`${sent.length} 件のチャットをゴミ箱に入れました（${TRASH_KEEP_DAYS} 日はプロジェクトの「ゴミ箱」から戻せます）`);
+    onSettled?.(settledOf(all, chats, sent, knownParentOf));
+    return true;
   });
 }
 
@@ -182,13 +188,16 @@ export function confirmDeleteChats(target: DeleteTarget | readonly DeleteTarget[
 export const canMarkSeen = (chat: Chat): boolean => chat.unread || failureRemains(chat);
 
 /** まとめて既読にする（未読の印と、残っている失敗を消す。どちらもないものはそのまま。手で未読にした覚えも外す）。全部断られたら false */
-export async function markChatsSeen(chats: Chat[]): Promise<boolean> {
+export async function markChatsSeen(chats: readonly Chat[], { onSettled }: Settle<Chat> = {}): Promise<boolean> {
   const unseen = chats.filter(canMarkSeen);
   const sent = await eachChat(unseen, "既読にできませんでした", (r) => {
     readHolds.release(r.id);
     return chatsApi.markSeen(r.id);
   });
-  return unseen.length === 0 || sent.length > 0;
+  if (unseen.length > 0 && sent.length === 0) return false;
+  // 親と子は別々に既読にするので、断られた親についていくものはない
+  onSettled?.(settledOf(chats, unseen, sent, () => null));
+  return true;
 }
 
 /** ほかのプロジェクトへ移すのと一緒にすること（そのプロジェクトのグループへ落としたとき） */

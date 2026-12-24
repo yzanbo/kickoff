@@ -37,6 +37,11 @@ export function addKeys<K>(picked: readonly K[], keys: readonly K[]): K[] {
   return [...new Set([...picked, ...keys])];
 }
 
+/** 選んでいるもの（picked）から keys を外す（外すものがなければ同じ配列を返す。keepAlive と同じ） */
+export function removeKeys<K>(picked: readonly K[], keys: ReadonlySet<K>): readonly K[] {
+  return picked.some((k) => keys.has(k)) ? picked.filter((k) => !keys.has(k)) : picked;
+}
+
 /**
  * 一覧の複数選択。決まりは 1 つ:
  * ⌘ / Ctrl ＋クリックで 1 つずつ足す・外す（起点にする）、Shift ＋クリックで起点から押したものまでの範囲を、いま選んでいるものに足す
@@ -79,6 +84,12 @@ export function useMultiSelect<K>(existing: readonly K[], order: () => readonly 
     if (selected.length > 0) setPicked([]);
     setAnchor(null);
   };
+  // 描いたときの alive は使わない（操作が終わってから呼ぶので、その間に増えて選んだ項目まで外さないため）
+  const remove = (keys: readonly K[]) => {
+    const gone = new Set(keys);
+    setPicked((prev) => removeKeys(prev, gone));
+    setAnchor((prev) => (prev !== null && gone.has(prev.key) ? null : prev));
+  };
   return {
     /** 選んでいるもの（existing の並び） */
     selected,
@@ -89,6 +100,8 @@ export function useMultiSelect<K>(existing: readonly K[], order: () => readonly 
     extend,
     /** 選んでいるものに足す（キーボードの Shift+↑↓） */
     add,
+    /** keys だけを外す（まとめての操作が済んだもの。操作の間に選んだものは残す。起点も外したら、起点をなくす） */
+    remove,
     clear,
     /**
      * 行のクリック: ⌘ / Ctrl なら足す・外す、Shift なら範囲を足して true（選ぶ操作をした）。

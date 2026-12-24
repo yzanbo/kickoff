@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { onTestFinished, test, vi } from "vitest";
+import type { Chat } from "@shared/chat/types";
 import { makeChat } from "@shared/chat/testing";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
@@ -192,6 +193,29 @@ test("戻すのは渡したものすべて（子だけを先にアーカイブ�
   assert.equal(await confirmArchiveChats([parent, open]), true);
   assert.deepEqual(fake.archived, [1, 2, 3]);
   assert.deepEqual(asked.map((r) => r.title), ["2 件のチャットをアーカイブから戻しますか？", "チャット「まだの子」をアーカイブしますか？"]);
+});
+
+test("まとめての操作が済んだら、済んだものを onSettled に渡す（もうその形のものも。断られたものと、それについていく子は渡さず、1 件もできなければ呼ばない）", async () => {
+  answerAll();
+  const [parent, child, other, old] = [makeChat(1, { unread: true }), makeChat(2, { parent_chat_id: 1 }), makeChat(3, { unread: true }), makeChat(4, { archived_at: "2026-12-01T00:00:00Z" })];
+  await loadKnownChats([parent, child, other], [old]);
+  const seen = vi.spyOn(chatsApi, "markSeen").mockImplementation((id) => (fake.busy.has(id) ? Promise.reject(new Error("通信できません")) : Promise.resolve(makeChat(id))));
+  onTestFinished(() => seen.mockRestore());
+  /** 4 件をまとめて操作して、onSettled に渡ったもの（アーカイブ・削除・既読の順。呼ばれなければ null） */
+  const settled = async () => {
+    const got: (number[] | null)[] = [];
+    for (const run of [confirmArchiveChats<Chat>, confirmDeleteChats<Chat>, markChatsSeen]) {
+      const at = got.push(null) - 1;
+      await run([parent, child, other, old], { onSettled: (done) => (got[at] = done.map((c) => c.id)) });
+    }
+    return got;
+  };
+  assert.deepEqual(await settled(), [[1, 2, 3, 4], [1, 2, 3, 4], [1, 2, 3, 4]]);
+  // 既読は、親と子を別々に変える（子は未読ではないので、済んでいる）
+  fake.busy.add(1);
+  assert.deepEqual(await settled(), [[3, 4], [3, 4], [2, 3, 4]]);
+  fake.busy.add(3).add(4);
+  assert.deepEqual(await settled(), [null, null, null]);
 });
 
 test("「次からは確かめない」をチェックしたら、次からは聞かずにアーカイブ・削除する", async () => {

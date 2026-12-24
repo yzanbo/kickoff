@@ -3,13 +3,13 @@ import { Archive, ArchiveRestore, FolderInput, MailOpen, Trash2, X } from "lucid
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
-import { selectionClears } from "./selectionClears";
-import { canMarkSeen, chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "@/features/chat/ui";
-import { moveChatsToGroup } from "../dropActions";
+import { selectionClears, selectionSettles } from "./selectionClears";
+import { canMarkSeen, chatCommands } from "@/features/chat/ui";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import type { ChatSelection } from "./chatSelection";
+import { selectionActions } from "./selectionActions";
 import { canMoveToGroup } from "./selectionModel";
 import { GroupPickMenu } from "@/features/groups/ui";
 
@@ -32,20 +32,15 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
 
   // Esc で選ぶのをやめる（選んでいるときだけ）
   useCommandHandler(selectionClears, () => selection.clear(), selection.ids.size > 0);
+  // 行・カードのキーでまとめてアーカイブしたら、済んだものだけを外す（下の欄のボタンと同じ）
+  useCommandHandler(selectionSettles, selection.remove, selection.ids.size > 0);
   const clearKeyProps = useCommandKeyProps("chatList.clearSelection", { tip: "選ぶのをやめる" });
   // まとめてアーカイブは、利用者が付けたアーカイブのキー（選んでいるチャット全部に効く）と同じ。戻すときはキーを添えない
   const archiveKeyProps = useCommandKeyProps(allArchived ? [] : chatCommands.archive);
 
   if (picked.length === 0) return null;
   const done = () => selection.clear();
-  /** 操作が終わったら選ぶのをやめる。やめた・1 件もできなかったら、選んだまま残す（選び直さずに、もう一度操作できるように） */
-  const settle = (ok: boolean) => ok && done();
-  const actions = {
-    archive: () => void confirmArchiveChats(picked).then(settle),
-    seen: () => void markChatsSeen(picked).then(settle),
-    remove: () => void confirmDeleteChats(picked).then(settle),
-    move: (groupId: number | null) => void moveChatsToGroup(picked, groupId, moveGroups ?? []).then(settle),
-  };
+  const actions = selectionActions(picked, moveGroups ?? [], selection.remove);
   return (
     <>
       <div className="selection-bar" role="toolbar" aria-label="選んだチャットの操作">

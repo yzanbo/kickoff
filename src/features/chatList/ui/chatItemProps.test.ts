@@ -6,9 +6,10 @@ import { setKeysOf } from "@/foundation/ui/commands";
 import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
-import { chatCommands } from "@/features/chat/ui";
+import { chatCommands, chatsApi } from "@/features/chat/ui";
 import { loadKnownChats } from "@/features/chat/ui/testing";
 import { chatItemProps, itemProps, type ChatItemOptions } from "./chatItemProps";
+import { selectionSettles } from "./selection/selectionClears";
 
 installMemoryStorage();
 
@@ -124,4 +125,27 @@ test("chatItemProps: アーカイブのキーは、選んでいれば選んだ�
   assert.deepEqual(await press(), ["チャット「調べもの」をアーカイブしますか？"]);
   assert.deepEqual(await press(new Set()), ["チャット「調べもの」をアーカイブしますか？"]);
   assert.deepEqual(await press(new Set([2, 3, 4])), ["2 件のチャットをアーカイブしますか？"]);
+});
+
+test("chatItemProps: アーカイブのキーで選んだチャットをしまったら、済んだものだけを選んだものから外す（断られたものは残し、選んでいない行をしまっても外さない）", async () => {
+  setKeysOf([{ entry: chatCommands.archive, keys: ["ctrl+F6"] }]);
+  onTestFinished(() => setKeysOf([{ entry: chatCommands.archive, keys: null }]));
+  await loadKnownChats([makeChat(1), makeChat(2), makeChat(3)], [makeChat(4, { archived_at: "2026-12-01T00:00:00Z" })]);
+  const sent: number[] = [];
+  const archive = vi.spyOn(chatsApi, "archiveChat").mockImplementation((id) => {
+    sent.push(id);
+    return id === 2 ? Promise.reject(new Error("作業中です")) : Promise.resolve(makeChat(id));
+  });
+  onTestFinished(() => archive.mockRestore());
+  const settled: (readonly number[])[] = [];
+  onTestFinished(selectionSettles.add((ids) => void settled.push(ids)));
+  const press = (selected?: ReadonlySet<number>) => {
+    answerConfirm(false);
+    setup({ selected }).props.onKeyDown(key("F6", true, { ctrlKey: true }));
+  };
+  press();
+  await vi.waitFor(() => assert.deepEqual(sent, [1]));
+  press(new Set([2, 3, 4]));
+  await vi.waitFor(() => assert.deepEqual(settled, [[3, 4]]));
+  assert.deepEqual(sent, [1, 2, 3]);
 });

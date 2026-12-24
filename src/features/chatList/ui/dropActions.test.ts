@@ -343,3 +343,20 @@ test("moveChatsToGroup: 作業中で親から外せない子チャットは除�
   assert.deepEqual(log, ['PATCH /api/chats/8 {"group_id":4}']);
   assert.ok(shown().includes(toast), shown());
 });
+
+test("moveChatsToGroup: 済んだものを onSettled に渡す（もうそのグループにあるもの・先祖についていくものも。断られたもの・作業中で除いた子と、それについていくものは渡さない）", async () => {
+  const running = makeChat(3, { parent_chat_id: 1, status: "running" });
+  const [ridesRunning, rides] = [makeChat(10, { parent_chat_id: 3 }), makeChat(11, { parent_chat_id: 2 })];
+  const picked = [makeChat(8), makeChat(9), makeChat(7, { group_id: 4 }), child, rides, running, ridesRunning];
+  await loadKnownChats([makeChat(1), ...picked]);
+  const settled = async (refuse: boolean | RegExp) => {
+    const { log } = record({ refuse });
+    let got: number[] | null = null;
+    await moveChatsToGroup(picked, 4, GROUPS, { onSettled: (done) => (got = done.map((c) => c.id)) });
+    return [log.length, got];
+  };
+  assert.deepEqual(await settled(false), [3, [8, 9, 7, 2, 11]]);
+  assert.deepEqual(await settled(/chats\/(9|2\/detach) /), [3, [8, 7]]);
+  // 1 件も移せなければ呼ばない
+  assert.deepEqual(await settled(true), [3, null]);
+});

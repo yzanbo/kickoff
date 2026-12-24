@@ -28,6 +28,7 @@ function rightClick(id: number, picked: readonly number[]): string[] {
     has: (x) => picked.includes(x),
     click: () => false,
     add: () => {},
+    remove: () => done.push("外す"),
     clear: () => done.push("外す"),
     openMenu: () => done.push("まとめて"),
     menuAt: null,
