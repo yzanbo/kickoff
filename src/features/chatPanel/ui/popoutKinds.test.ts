@@ -4,10 +4,12 @@ import { openTargets, type OpenTargetHandler } from "@/foundation/ui/navigation/
 import { configureRouter } from "@/foundation/ui/navigation/router";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { makeChat } from "@shared/chat/testing";
+import { holdActiveChats } from "@/features/chat/ui/testing";
 import { createNewChatDraft } from "@/features/composer/ui";
 import { focusedTabOf, panelStateOf } from "@/features/panel/ui";
 import { CHAT_SURFACES } from "./chatSurfaces";
-import { chatsPopout } from "./popoutKinds";
+import { chatPopout, chatsPopout } from "./popoutKinds";
 import { useChatPanelTestStore } from "./testing";
 
 installMemoryStorage();
@@ -26,4 +28,16 @@ test("チャットの別ウィンドウを戻す: 続けて戻したタブは、
   assert.deepEqual(panel.tabs.map((t) => t.key), ["chat:2", "new:a", "chat:1"]);
   assert.equal(focusedTabOf(panel)?.key, "chat:1");
   assert.deepEqual(shown, [2, 1]);
+});
+
+test("子チャットの別ウィンドウを戻す: チャットの一覧をまだ読めていなければ、届くのを待ってから、親の右の欄に開く", async () => {
+  vi.stubGlobal("location", { hash: "#/projects/7" });
+  useChatPanelTestStore(CHAT_SURFACES);
+  useTestContributions([openTargets.item({ kind: "chat", open: () => true } satisfies OpenTargetHandler<"chat">)]);
+  const deliver = holdActiveChats();
+  const docked = chatPopout.dock?.({ kind: "chat", chatId: 2 });
+  assert.deepEqual(panelStateOf("agents:1").tabs, []);
+  await deliver([makeChat(1, { project_id: 7 }), makeChat(2, { project_id: 7, parent_chat_id: 1 })]);
+  await docked;
+  assert.deepEqual(panelStateOf("agents:1").tabs.map((t) => t.kind), ["child"]);
 });

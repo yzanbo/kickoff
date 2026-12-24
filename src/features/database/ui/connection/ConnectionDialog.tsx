@@ -49,12 +49,14 @@ export function ConnectionDialog({
   const [form, setForm] = useState(initial);
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string>();
+  const [datePartial, setDatePartial] = useState(false);
   const [test, setTest] = useState<DbConnectionTestResult | "testing" | null>(null);
   const action = useAction<"submit">();
   /** 鍵を確かめている踏み台（初めてのサーバーで試すのに失敗したとき） */
   const [hostKey, setHostKey] = useState<DbSsh | null>(null);
-  // 書きかけは黙って消さない。保存している間も閉じない（失敗の文を出す所がなくなる）
-  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: !url && !isFormWritten(form, initial) && action.busy === null });
+  const written = url !== "" || datePartial || isFormWritten(form, initial);
+  // 書きかけは黙って消さない。保存している・つながるか試している間も閉じない（結果を出す所がなくなる）
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: !written && action.busy === null && test !== "testing" });
   const set: SetPart<ConnectionForm> = (key, value) => setForm((f) => ({ ...f, [key]: value }));
   const setSsh: SetPart<SshForm> = (key, value) => setForm((f) => ({ ...f, ssh: { ...f.ssh, [key]: value } }));
   const setPrep: SetPart<PrepForm> = (key, value) => setForm((f) => ({ ...f, prep: { ...f.prep, [key]: value } }));
@@ -224,7 +226,7 @@ export function ConnectionDialog({
         {!sqlite && isAiVisible(form) && connection?.has_ai_password && (
           <CheckField label="保存した AI 用のパスワードを消す" checked={form.clearAiPassword} onChange={(v) => set("clearAiPassword", v)} />
         )}
-        <ConnectionPrepFields form={form} set={set} setPrep={setPrep} />
+        <ConnectionPrepFields form={form} set={set} setPrep={setPrep} onDatePartial={setDatePartial} />
         <ConnectionNoteField projectId={projectId} value={form.note_path} from={{ engine: form.engine, environment: form.environment, host: form.host.trim() || null }} onChange={(v) => set("note_path", v)} />
         {test && test !== "testing" && (
           <p className={test.ok ? "db-test-result ok" : "db-test-result ng"}>{testResultText(test, sqlite ? null : form.ssl)}</p>
