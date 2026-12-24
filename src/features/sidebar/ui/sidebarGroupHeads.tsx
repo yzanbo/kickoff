@@ -68,9 +68,8 @@ export function groupHeads({ projectId, sections, hueOf, count, closedCounts, se
               className="custom-group-name"
               title={`${pressLabel}（ダブルクリックで名前を変更）`}
               onClick={(e) => {
-                // ダブルクリック（名前の変更）の 2 回目は数えない
-                if (e.detail > 1) return;
-                fold.toggle();
+                // 1 回目ですぐ開閉し、ダブルクリック（名前の変更）の 2 回目で元へ戻す（2 回目が来るかを待つと、ふだんの開閉が遅れる。3 回目からは数えない）
+                if (e.detail <= 2) fold.toggle();
               }}
               onDoubleClick={s.onRenameStart}
             >
