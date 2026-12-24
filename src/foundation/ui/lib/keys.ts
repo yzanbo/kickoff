@@ -19,6 +19,8 @@ export interface KeyInput {
   nativeEvent?: { isComposing?: boolean };
   /** 押したときにピントのあった要素（文字を打つ欄の中かを見る） */
   target?: EventTarget | null;
+  /** 受けた部品の要素（React の知らせだけで見る。中に描いた重なりから届いたキーかを見分ける。lib/overlays の innerOverlayKey） */
+  currentTarget?: EventTarget | null;
 }
 
 /** EditContext で文字を受ける要素か（ファイルのエディタの Monaco。書ける要素（contenteditable）にしないので、isContentEditable は false のまま） */

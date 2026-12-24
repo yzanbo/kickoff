@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
+import { fromInnerOverlay } from "@/foundation/ui/lib/overlays";
 import { scrollsUpKey, snapTarget } from "@/features/chat/ui";
 import { onEditable } from "@/features/conversation/ui/messages/quotable";
 import type { TimelineScroll } from "./timelineScroll";
@@ -26,15 +27,15 @@ export function useFollowBottom(scroll: TimelineScroll, inner: RefObject<HTMLEle
       const top = snapTarget(el);
       if (top !== null) el.scrollTop = top;
     };
-    // 付いていく間に上へ戻し始めたら、その場でやめる（枠が上へ動けるときだけ）
+    // 付いていく間に上へ戻し始めたら、その場でやめる（枠が上へ動けるときだけ。流れの中から開いた画像などの上のホイール・キーは、流れを動かさない）
     const holdUp = () => {
       if (scroll.following() && el.scrollTop > 0) scroll.holdUp();
     };
     const onWheel = (e: WheelEvent) => {
-      if (e.deltaY < 0 && scroll.following() && !innerScrollsUp(e.target, el)) holdUp();
+      if (e.deltaY < 0 && scroll.following() && !fromInnerOverlay(e) && !innerScrollsUp(e.target, el)) holdUp();
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (scrollsUpKey(e) && !onEditable(e.target)) holdUp();
+      if (scrollsUpKey(e) && !fromInnerOverlay(e) && !onEditable(e.target)) holdUp();
     };
     const onPointerDown = (e: PointerEvent) => {
       // スクロールバー（枠そのものの、中身の幅より右）を掴んだ

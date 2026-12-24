@@ -1,5 +1,6 @@
 // 画面に重ねて出すもの（ダイアログ・メニュー・ポップオーバー）が、押したキーを先に受けるか。後ろの画面のキー（Esc・タブを閉じる・前の画面など）は、これを見て譲る。
 // <dialog> は role を書かないので、[role=dialog] では見つからない（[role=dialog] を持つのはポップオーバー）。見分け方を使う所ごとに書かないように、ここに置く
+import { hasAppModifier, type KeyInput } from "./keys";
 
 /** 見えているもの（画面ごと隠れたものは、要素が残っていても数えない。閉じる・外す前にキーが来ることがある） */
 const shownAll = (selector: string): Element[] => [...document.querySelectorAll(selector)].filter((el) => el.checkVisibility());
@@ -24,6 +25,14 @@ export const inPopover = (target: EventTarget | null | undefined): boolean => ar
  */
 export const fromInnerOverlay = (e: { target?: EventTarget | null; currentTarget?: EventTarget | null }, layers = "dialog, [popover]"): boolean =>
   around(e.target, layers) !== around(e.currentTarget, layers);
+
+/**
+ * 受けた部品の中に描いた重なりの中で押したキーか（外側の部品は使わない。画像を大きく見て押した Esc で、後ろの入力欄が AI を止めないように）。
+ * ダイアログの中のキーはどれも。ポップオーバー・メニューの中のキーは ⌘ の付かないものだけ（⌘S・⌘F などその場所のキーは、上に小さな箱が出ていても外側の部品が受ける）。
+ * React の知らせだけを見る（window で聞く受け手は、どこで押したキーも受けて自分で見分ける）
+ */
+export const innerOverlayKey = (e: KeyInput): boolean =>
+  e.nativeEvent !== undefined && (fromInnerOverlay(e, "dialog") || (!hasAppModifier(e) && fromInnerOverlay(e)));
 
 // ---- モーダルのダイアログ（出すのは hooks/useModalDialog）
 

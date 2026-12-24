@@ -60,14 +60,13 @@ export function ChildActivityMark({ chatId, moving, always }: { chatId: number; 
         {content}
       </span>
       {popover.open && (
-        // 一覧は body に出すが、React の上ではタブの名前のボタンの中にあるので、中のクリック・キーがタブを選ぶ・名前を変えるに届かないよう止める
-        // （閉じるキーは、内側の一覧（Popover）が先に受ける）
+        // 一覧は body に出すが、React の上ではタブの名前のボタンの中にあるので、中のクリックがタブを選ぶ・名前を変えるに届かないよう止める
+        // （キーは止めない: ⌘K などが効かなくなる。中で押したキーは、タブのキーの判定が合わせない）
         <span
           className="tab-child-chats-scope"
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
         >
           <TabChildChatsPopover chatId={chatId} anchor={popoverAnchor} onClose={popover.close} />
         </span>
