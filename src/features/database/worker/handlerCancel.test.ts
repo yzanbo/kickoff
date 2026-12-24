@@ -134,3 +134,21 @@ test("DB ワーカー: DB につないでいる途中に閉じたら（接続を
     await again;
   }
 });
+
+test("DB ワーカー: 接続を切るときは、止める頼みが DB に届き終わってから閉じる（先に閉じるとトンネルも消え、文が DB で最後まで流れる）", async (t) => {
+  const db = await fakePostgres();
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const update = handler.handle(query(1, db.target, "update t set a = 1"));
+  await until(() => db.statements.length === 1);
+  const cancel = handler.cancel(1);
+  const close = handler.handle({ id: 2, method: "close", params: { session: "s" } });
+  await until(() => db.statements.length === 2);
+  assert.equal(db.connections(), 2);
+  // 流している文と、止める頼みの両方に答える
+  db.finish();
+  db.finish();
+  await cancel;
+  assert.equal((await close).ok, true);
+  assert.equal((await update).ok, false);
+});

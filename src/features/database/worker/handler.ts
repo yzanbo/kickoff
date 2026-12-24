@@ -45,6 +45,8 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     if (!open) return false;
     sessions.delete(name);
     emit({ event: "session", name, open: false });
+    // 止める頼みもトンネルを通る。届く前に閉じると、文が DB で最後まで流れてコミットされる
+    if (open.driver.alive()) await cancelling.get(open.driver);
     await open.driver.close().catch(() => {});
     if (open.tunnel) tunnels.release(open.tunnel);
     return true;
@@ -185,9 +187,8 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
         await driver.rollback().catch((e: unknown) => {
           if (driver.alive()) throw e;
         });
-        if (driver.alive()) return { in_transaction: driver.inTransaction() };
-        await dropSession(session);
-        return { in_transaction: false };
+        if (!driver.alive()) await dropSession(session);
+        return { in_transaction: driver.alive() && driver.inTransaction() };
       }),
     // 閉じるのは待たない（流している文ごと閉じる）
     close: async ({ session }) => ({ closed: (await closeWhere((name) => name === session)) > 0 }),
