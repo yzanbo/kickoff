@@ -32,6 +32,7 @@ import { chatTurnParts } from "./chatParts";
 import { callbacksFor } from "./providerEvents";
 import { applyResult } from "./result";
 import { recordPlannedEffort } from "./plannedEffort";
+import { turnUltracode } from "./ultracode";
 
 /**
  * 1 回の実行を最後まで進める: 作業場所を決めてプロバイダーを動かし、結果をチャットに反映する。作業中の様子（裏の作業・再試行・圧縮中・作業中のチャットへの操作）は
@@ -130,6 +131,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         promptId,
         images,
         model,
+        ultracode: await turnUltracode(current, model, providers[chat.provider]),
         compact: compact || prompt.trim() === "/compact", // 手で頼んだ圧縮（送信待ちの圧縮の行・チャット欄に書いた /compact）
         auth,
         cb: callbacks,

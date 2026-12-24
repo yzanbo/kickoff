@@ -44,6 +44,10 @@ interface FakeClaudeQuery {
   contextUsage: { model?: string; rawMaxTokens?: number; autoCompactThreshold?: number; isAutoCompactEnabled?: boolean; autoWindowAhead?: number } | null;
   /** getContextUsage が呼ばれた回数 */
   contextUsageReads: number;
+  /** getSettings の答えの applied（null なら読めない。テストが書き換える） */
+  appliedSettings: Record<string, unknown> | null;
+  /** getSettings が呼ばれた回数 */
+  settingsReads: number;
   /** reconnectMcpServer でつなぎ直した名前（呼んだ順） */
   reconnectMcpServer: string[];
   /** close されたか */
@@ -128,6 +132,8 @@ export function fakeClaudeSdk(): FakeClaudeSdk {
       mcpStatus: [],
       contextUsage: null,
       contextUsageReads: 0,
+      appliedSettings: null,
+      settingsReads: 0,
       reconnectMcpServer: [],
       closed: false,
       emit: (m) => push({ message: fill(m) }),
@@ -177,6 +183,11 @@ export function fakeClaudeSdk(): FakeClaudeSdk {
         record.contextUsageReads++;
         if (!record.contextUsage) throw new Error("getContextUsage は使えません");
         return { ...record.contextUsage };
+      },
+      getSettings: async () => {
+        record.settingsReads++;
+        if (!record.appliedSettings) throw new Error("getSettings は使えません");
+        return { applied: { ...record.appliedSettings } };
       },
       reconnectMcpServer: async (name: string) => {
         record.reconnectMcpServer.push(name);

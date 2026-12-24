@@ -1,5 +1,5 @@
 // Claude の 1 回の実行（SDK の query を開き、メッセージを 1 件ずつ記録係 turnTracker と部品に配る）
-import { claudeEffort, MCP_SERVERS_DELIVERY, SETTINGS_DELIVERY } from "./wire";
+import { claudeEffort, MCP_SERVERS_DELIVERY, SETTINGS_DELIVERY, type Options } from "./wire";
 import type { ClaudeSdk } from "./sdk";
 import { createBackgroundTracker } from "./background";
 import { createTurnOver } from "./turnOver";
@@ -18,6 +18,7 @@ import { effortHooks, mergeHooks } from "./effortHook";
 import { KICKOFF_DISALLOWED_TOOLS, turnContextHook, turnHooks, toAllowedTools, toDeniedTools } from "./policy";
 import { claudeSandboxOption } from "./sandbox";
 import { createTurnTracker } from "./turnTracker";
+import { createUltracodeNotice } from "./ultracodeNotice";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { noteSyncSince, syncStart } from "@/foundation/core/system/stallWatch";
 
@@ -27,19 +28,19 @@ export interface ClaudeRunDeps {
   executable: string | undefined;
 }
 
-/** SDK に渡す設定（ファストモード・自動圧縮の枠・権限の deny・止める .mcp.json の MCP）。どれもなければ渡さない */
-function settingsOf(params: ProviderTurnParams): { settings?: { fastMode?: true; autoCompactWindow?: number; permissions?: { deny: string[] }; disabledMcpjsonServers?: string[] } } {
+/** SDK に渡す設定（ultracode と規模・ファストモード・自動圧縮の枠・権限の deny・止める .mcp.json の MCP） */
+function settingsOf(params: ProviderTurnParams): NonNullable<Exclude<Options["settings"], string>> {
   const deny = toDeniedTools(params.gate.hiddenDirs);
   const stopped = mcpjsonNames(params.stoppedMcps);
-  if (!params.fastMode && params.autoCompactTokens === null && deny.length === 0 && stopped.length === 0) return {};
   return {
-    settings: {
-      ...(params.fastMode ? { fastMode: true as const } : {}),
-      // 圧縮はこの枠の手前で始まる（モデルの上限より大きければ Claude Code が収める）
-      ...(params.autoCompactTokens !== null ? { autoCompactWindow: params.autoCompactTokens } : {}),
-      ...(deny.length > 0 ? { permissions: { deny } } : {}),
-      ...(stopped.length > 0 ? { disabledMcpjsonServers: stopped } : {}),
-    },
+    // オフもいつも渡す（省くと、設定ファイルの ultracode: true でオンになる）
+    ultracode: params.ultracode !== null,
+    ...(params.ultracode?.size ? { workflowSizeGuideline: params.ultracode.size } : {}),
+    ...(params.fastMode ? { fastMode: true } : {}),
+    // 圧縮はこの枠の手前で始まる（モデルの上限より大きければ Claude Code が収める）
+    ...(params.autoCompactTokens !== null ? { autoCompactWindow: params.autoCompactTokens } : {}),
+    ...(deny.length > 0 ? { permissions: { deny } } : {}),
+    ...(stopped.length > 0 ? { disabledMcpjsonServers: stopped } : {}),
   };
 }
 
@@ -78,6 +79,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
   const env = claudeTurnEnv(params);
   let mcpStatus: ReturnType<typeof createMcpStatusWatcher> | null = null;
   let compactMeasure: ReturnType<typeof createCompactMeasure> | null = null;
+  let ultracodeNotice: ReturnType<typeof createUltracodeNotice> | null = null;
   try {
     const q = deps.query({
       prompt: input.messages,
@@ -94,7 +96,8 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         permissionMode: params.permissionMode,
         // AI の操作ツールのうち、聞かずに使わせるもの（埋め込みブラウザの見るだけのもの・DB とチャットのツールのすべて = 承認と断りはツールの中で行う）。
         // 埋め込みブラウザの開く・押す・打つ・JS は権限モードと承認に従う
-        allowedTools: [...toAllowedTools(params.gate.allowedCommands), ...toolAllowList(tools)],
+        // ultracode を効かせる作業では、ワークフローを始める承認を省く（オンにしたことが許可。中のサブエージェントの承認は権限モードのまま）
+        allowedTools: [...toAllowedTools(params.gate.allowedCommands), ...toolAllowList(tools), ...(params.ultracode ? ["Workflow"] : [])],
         // Kickoff のチャットでは使わせないツール（PushNotification・EnterWorktree / ExitWorktree。理由は KICKOFF_DISALLOWED_TOOLS）
         disallowedTools: KICKOFF_DISALLOWED_TOOLS,
         // AI の操作ツールの接続先は、鍵の見出しを Claude Code の起動の引数に載せないよう標準入力の initialize で渡す
@@ -112,7 +115,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         }),
         includePartialMessages: true,
         // AI に見せないノートは権限の deny にも入れる（Grep・Glob の結果から外す。砂場を切ったチャットでも効く）
-        ...settingsOf(params),
+        settings: settingsOf(params),
         // Bash を砂場に入れ、書ける場所を作業場所・ノートのフォルダ・決まりの例外だけにする（止めるのは OS）
         ...(sandbox ? { sandbox } : {}),
         // 設定と砂場の設定は、起動の引数に載せずに標準入力の initialize で渡す（理由は SETTINGS_DELIVERY）
@@ -129,6 +132,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
       preCompact?.noteWindow(measure.window);
       if (settled) cb.autoCompactMeasured?.(measure);
     });
+    ultracodeNotice = createUltracodeNotice(q, params, (message) => cb.emit({ type: "notice", message }));
     // 作業中の発言の足し方と、裏の作業の止め方と、止めて始めた MCP の起動の仕方と、MCP のつなぎ直し方を Runner に渡す
     cb.control?.({
       tell: push,
@@ -146,6 +150,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
       if (msg.type === "system" && msg.subtype === "init") {
         refreshMcps();
         compactMeasure.refresh("init");
+        ultracodeNotice.start();
       }
       if (msg.type === "system" && msg.subtype === "compact_boundary") compactMeasure.refresh(msg.compact_metadata.trigger === "manual" ? "manual_compact" : "auto_compact");
       if (msg.type === "assistant" && msg.parent_tool_use_id === null) compactMeasure.noteReply(msg.message.id);
@@ -175,6 +180,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     cb.control?.(null);
     mcpStatus?.stop();
     compactMeasure?.stop();
+    ultracodeNotice?.stop();
     commandOutput.stopAll();
     spawnNotes.release();
   }

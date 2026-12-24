@@ -90,6 +90,22 @@ export const claudeEffort = (level: EffortLevel | null): SdkEffortLevel | undefi
 /** init の知らせの、実際に使う推論の深さ（型に出ていない欄。設定・モデルの既定を通したあとの値。CLI が知らせるときだけ） */
 export const initEffort = (msg: SDKMessage): string | null | undefined => (msg as { effort?: string | null }).effort;
 
+/** ultracode の様子（null = 分からない）。active: 実際に効いているか・available: 使えるか（ワークフローが有効で、モデルが対応している） */
+export interface UltracodeState {
+  active: boolean | null;
+  available: boolean | null;
+}
+
+/** 設定の答え（getSettings の applied）から ultracode の様子を読む（関数も欄も型に出ていない。なくなっていれば分からないとみなす） */
+export async function ultracodeStateOf(q: object): Promise<UltracodeState> {
+  const answer = await (q as { getSettings?: () => Promise<{ applied?: Record<string, unknown> | null } | null> }).getSettings?.();
+  const flag = (key: string): boolean | null => {
+    const value = answer?.applied?.[key];
+    return typeof value === "boolean" ? value : null;
+  };
+  return { active: flag("ultracode"), available: flag("ultracodeAvailable") };
+}
+
 /** 裏の作業の一覧の 1 件が、動きでないもの（見張りなど。型に出ていない ambient の欄）か */
 export const isAmbientTask = (task: object): boolean => Boolean((task as { ambient?: boolean }).ambient);
 

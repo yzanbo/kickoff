@@ -8,7 +8,7 @@ import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
 import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
-import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
+import type { EffortLevel, PermissionMode, ProviderId, WorkflowSize } from "@shared/settings/types";
 
 /**
  * エージェント実行基盤の抽象化。
@@ -149,6 +149,8 @@ export interface ProviderTurnParams {
   permissionMode: PermissionMode;
   /** ファストモード（対応していないモデル・プランでは通常の速度になる） */
   fastMode: boolean;
+  /** ultracode（null なら効かせない）。size: ワークフローの規模（null なら指定しない）・support: モデルが対応しているか（効かなかったときの知らせの文を分ける） */
+  ultracode: { size: WorkflowSize | null; support: "supported" | "unknown" } | null;
   /** 自動圧縮の上限（トークン数。null なら指定しない = その AI・モデルの既定）。モデルの上限より大きい値も来るので、渡すときに収める */
   autoCompactTokens: number | null;
   /** 前の作業で分かったコンテキストの上限（まだ分からない・モデルを替えた直後なら null） */
