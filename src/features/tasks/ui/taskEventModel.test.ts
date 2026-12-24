@@ -62,6 +62,20 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   );
 });
 
+test("記録の文: 完了待ち（付けた・外した・控えから入れなかった。見つからない相手は番号だけ）", () => {
+  const waits = [
+    { number: 126, name: "一覧の整理" },
+    { number: 9, name: null },
+  ];
+  assert.equal(eventText({ kind: "waits_added", waits }), "「0126 一覧の整理」・「0009」の完了待ちを付けた");
+  assert.equal(eventText({ kind: "waits_removed", waits: waits.slice(0, 1) }), "「0126 一覧の整理」の完了待ちを外した");
+  const dropped = [
+    { target: 126, reason: "先に入るため", why: "互いに待ち合う形になります" },
+    { target: 9, reason: null, why: "自分自身は待てません" },
+  ];
+  assert.equal(eventText({ kind: "waits_dropped", waits: dropped }), "控えにあった完了待ちを入れなかった（0126: 互いに待ち合う形になります。書いてあった理由: 先に入るため、0009: 自分自身は待てません）");
+});
+
 test("記録の文: タスク候補にあったときの記録（入れたときの名前。名前・見出しは変えたものだけ書き、両方なら「、」でつなぐ）", () => {
   assert.equal(eventText({ kind: "candidate_added", path: "設定/通知の音を選べる.md" }), "タスク候補に「通知の音を選べる」を入れた");
   assert.equal(eventText({ kind: "candidate_moved", from: "a.md", to: "b.md" }), "タスク候補で名前を「a」から「b」に変えた");

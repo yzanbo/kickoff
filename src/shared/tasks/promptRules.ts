@@ -30,6 +30,22 @@ export const FOLLOW_DESIGN = `設計書（${DESIGN_FILE}）があれば、作り
 /** 実装を始める前に見る設計書の進み（書きかけや点検前の設計書のまま、実装に進まないため） */
 export const DESIGN_FINISHED_CHECK = "設計書の進みが「終えた」でなければ、ステップを書く前にチャットで伝えて、進めてよいか聞きます。進みのない設計書は、そのまま使います。";
 
+/**
+ * 完了待ちのタスクの実装を新しく始める前に、チャットで聞く決まり（question = waits.ts の startWaitsQuestion）。ツールからは、利用者がもう「始める」と答えたかが
+ * 分からないので、移すのは断らずに文で頼む。状態を移したあとの返事と［実行する］で送る文には入れない（もう遅いか、確かめ済みのため）
+ */
+export const askBeforeStart = (question: string): string =>
+  `実装を新しく始めるよう頼まれたら、状態を移す前に、チャットで 1 回だけ「${question}」と聞きます（「待たずに実装して」のように、待たないと分かる頼み方なら聞かない。答えをもらったら聞き直さない）。`;
+
+/** 「聞かずに移す」と書いてある所に添える例外 */
+export const WAITS_ASK_EXCEPTION = "完了待ちのタスクの実装を新しく始めるときだけは、先に 1 回聞く";
+
+/** 完了待ちをいつ付けるか・外すか */
+export const WAITS_WHEN = "利用者が「〇〇の完了を待つ」と決めたら、聞かずに edit_task の add_waits で付ける（待つのを提案しただけでは付けない）。外す（remove_waits）のは、頼まれたときだけ";
+
+/** 済んでいない完了待ちがある間の、main に入れる前の決まり（Kickoff は PR のマージを止めないので、文で頼む） */
+export const WAITS_BEFORE_MERGE = "済んでいない完了待ちがある間は、頼まれるまで main に入れない。入れる前に read_task で確かめる";
+
 /** 仕様レビューでの設計書の扱い */
 export const REVIEW_WITH_DESIGN = "設計書があれば、仕様と食い違わないかも見ます。";
 

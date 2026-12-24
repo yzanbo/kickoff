@@ -7,13 +7,16 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { openTaskChat } from "@/features/tasks/ui/chatLinkActions";
 import { TaskStateMenuItems } from "@/features/tasks/ui/parts/TaskStateMenuItems";
 import { deleteTask, setCandidateState, trashCandidateItem } from "@/features/tasks/ui/taskActions";
+import { openTaskWaits } from "@/features/tasks/ui/waits/TaskWaitsDialog";
+import { waitsMenuLabel } from "@/features/tasks/ui/waits/waitsDialogModel";
 import { addCandidateFolder, renameCandidateFolder, trashCandidateFolder } from "./candidateFolderActions";
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskScreenView } from "@/features/tasks/ui/useTaskScreen";
 
-/** タスクの行の右クリック: 開く・新しいチャット（このタスクにつながる。1 件の画面の「＋」と同じ）・状態を移す（完了確認にしたら開く。ロック中は作業中のチャットの知らせだけ）・消す */
+/** タスクの行の右クリック: 開く・新しいチャット（このタスクにつながる。1 件の画面の「＋」と同じ）・状態を移す（完了確認にしたら開く。ロック中は作業中のチャットの知らせだけ）・完了待ち（状態とは別のものなので、移す先には混ぜない）・消す */
 function TaskItems({ s, task }: { s: TaskScreenView; task: TaskSummary }) {
   const { projectId } = s;
+  const waitsLabel = waitsMenuLabel(task);
   return menuGroups([
     [
       <MenuItem key="open" onSelect={() => s.openTask(task.number)}>
@@ -25,6 +28,11 @@ function TaskItems({ s, task }: { s: TaskScreenView; task: TaskSummary }) {
       <MenuSub key="state" label="状態を移す" menuLabel="状態を移す">
         <TaskStateMenuItems projectId={projectId} task={task} onDoneChecking={() => s.openTask(task.number)} />
       </MenuSub>,
+      waitsLabel !== null && (
+        <MenuItem key="waits" onSelect={() => openTaskWaits(projectId, task)}>
+          {waitsLabel}
+        </MenuItem>
+      ),
     ],
     [
       <MenuItem key="delete" danger onSelect={() => void deleteTask(projectId, task)}>

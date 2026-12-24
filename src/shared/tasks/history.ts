@@ -4,7 +4,7 @@ import type { Actor } from "@shared/foundation/actors";
 import type { ClosingResult } from "./closing";
 import type { TaskGitHubLinkKind } from "./githubLinks";
 import type { FindingStatus, ReviewSide } from "./reviews";
-import type { ProposalKind, TaskRefKind } from "./types";
+import type { DroppedWait, ProposalKind, TaskRefKind } from "./types";
 
 /** 記録の中身（種類ごと） */
 export type TaskEventDetail =
@@ -51,6 +51,10 @@ export type TaskEventDetail =
   | { kind: "ref_added"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
   | { kind: "ref_memo"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null; memo: string | null }
   | { kind: "ref_removed"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
+  /** 完了待ちを付けた・外した（相手の番号と、そのときの名前。見つからなければ null）・控えにあったのに入れなかった */
+  | { kind: "waits_added"; waits: { number: number; name: string | null }[] }
+  | { kind: "waits_removed"; waits: { number: number; name: string | null }[] }
+  | { kind: "waits_dropped"; waits: DroppedWait[] }
   /** タスク候補にあったときの記録（タスク化したとき、タスク候補の記録を元の人と時刻のまま写したもの。中身は CandidateEventDetail と同じ） */
   | { kind: "candidate_added"; path: string }
   | { kind: "candidate_moved"; from: string; to: string };

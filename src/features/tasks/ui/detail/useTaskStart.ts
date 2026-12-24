@@ -3,6 +3,7 @@ import type { TaskState } from "@shared/chat/chatTask";
 import { renderTaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import { canStopAfterSteps, isDocsPromptKind, withStepStop, type StartButton } from "@shared/tasks/startButtons";
 import type { TaskDetail } from "@shared/tasks/types";
+import { startsImpl } from "@shared/tasks/waits";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useQuery } from "@/foundation/ui/query";
 import { isGoneWorktree } from "@/foundation/ui/workplace/workplace";
@@ -12,6 +13,7 @@ import { useIsCommonProject } from "@/features/projects/ui";
 import { useProviders } from "@/features/ai/ui";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { useStalePrompt } from "@/features/tasks/ui/settings/useTaskPrompt";
+import { confirmStartWaits } from "@/features/tasks/ui/waits/waitActions";
 import { baseChoiceOf, takenBranchesOf } from "./baseChoiceModel";
 import { reviewChatCandidatesOf, reviewNewChatWorkplaceOf, reviewPlaceOf, reviewPlanOf, reviewTargetOf, type ReviewChatCandidate } from "./reviewTargetModel";
 import { setImplWorkplace, setImplWorkplaceHere, startInChat, startInNewChat } from "./startTask";
@@ -120,6 +122,8 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
     const body = withStepStop(plan.text, canStop && stop);
     const record = review?.record ?? null;
     void action.run("start", async () => {
+        // 完了待ちの確かめは、作業場所の記録より前に聞く（やめたら何も変えない。待ちは止めた枠の材料でなく、いまのもの）
+        if (!(await confirmStartWaits(task, state, button.moveTo))) return;
         // 記録したあとで頼めなくても、記録は人が選んだものなので戻さない
         if (record !== null) await setImplWorkplace(projectId, task.number, record);
         const started =
@@ -161,6 +165,8 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
     projectId,
     common,
     kind,
+    /** 完了待ちの印を出すタスク（実装を新しく始めるボタンのときだけ。ほかは null） */
+    waiter: button.moveTo !== null && startsImpl(state, button.moveTo) ? task : null,
     chats,
     reviewCandidates,
     reviewWorkplace,

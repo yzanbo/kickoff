@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { aiToolId } from "@shared/foundation/aiToolView";
-import { proposalIdOf, proposalMade, proposalMark, proposalNoteOf, TASK_TOOLS } from "./tools";
+import { proposalIdOf, proposalMade, proposalMark, proposalNoteOf, TASK_TOOLS, waitsMark, waitsMarkOf } from "./tools";
 
 test("確かめの印: 結果の文から確かめの ID を読み、印がなければ null", () => {
   assert.equal(proposalIdOf(`0063 の確かめを出しました${proposalMark(7)}`), 7);
@@ -39,4 +39,17 @@ test("edit_task の行: 状態を移すときは移す先を添える（知ら�
   assert.equal(describe({ kind: "state", number: 63, state: "review_waiting" }), "0063 状態を移す → 実装後レビュー待ち");
   assert.equal(describe({ kind: "state", number: 63, state: "x" }), "0063 状態を移す");
   assert.equal(describe({ kind: "add_step", number: 63, state: "done" }), "0063 ステップを足す");
+});
+
+test("完了待ちの印: 結果の文から、プロジェクト・待つ側・新しく付いた待ちを読み、印がなければ null", () => {
+  const added = { projectId: 3, number: 145, waits: [{ id: 12, number: 126 }, { id: 13, number: 143 }] };
+  assert.deepEqual(waitsMarkOf(`0145 に 0126・0143 の完了待ちを付けました${waitsMark(added)}。`), added);
+  assert.equal(waitsMarkOf("0145 の 0126 の完了待ちの理由を直しました。"), null);
+});
+
+test("edit_task の行: 完了待ちは相手の番号を添える（形の違う値は飛ばす）", () => {
+  const describe = TASK_TOOLS.edit.describe!;
+  assert.equal(describe({ kind: "add_waits", number: 145, waits: [{ number: 126, reason: "x" }, null, { number: 143 }] }), "0145 完了待ちを付ける → 0126・0143");
+  assert.equal(describe({ kind: "remove_waits", number: 145, wait_numbers: [126, "x"] }), "0145 完了待ちを外す → 0126");
+  assert.equal(describe({ kind: "add_waits", number: 145 }), "0145 完了待ちを付ける");
 });

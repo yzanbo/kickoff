@@ -105,12 +105,12 @@ export function TabDisplayItems({ panel }: { panel: PanelController }) {
         }).concat(
           // 項目の付け外しと見分けられるよう、上に区切り線を引く
           <Fragment key="two-line-sep">{separator}</Fragment>,
-          // 2 行で表示: グループ・作業場所のバッジを名前の下の行に置く（すべてのパネルで共通。サイドバーのチャットの行の 1 行 / 2 行とは別）
+          // 2 行で表示: タスクの状態・完了待ち・グループ・作業場所のバッジを名前の下の行に置く（すべてのパネルで共通。サイドバーのチャットの行の 1 行 / 2 行とは別）
           <MenuItem
             key="two-line"
             checked={twoLine}
             keepOpen
-            title={twoLine ? "タブを 1 行に戻す（バッジを名前の右に並べる）" : "タブを 2 行にして、グループ・作業場所のバッジを名前の下の行に並べる（サイドバーのチャットの行とは別の設定です）"}
+            title={twoLine ? "タブを 1 行に戻す（バッジを名前の右に並べる）" : "タブを 2 行にして、タスクの状態・グループ・作業場所のバッジを名前の下の行に並べる（サイドバーのチャットの行とは別の設定です）"}
             onSelect={() => setTwoLine(!twoLine)}
           >
             <span className="project-switch-item">2 行で表示</span>

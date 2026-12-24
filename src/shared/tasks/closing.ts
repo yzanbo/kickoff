@@ -200,9 +200,15 @@ export interface ClosingResult {
 export const hasClosingContent = (r: ClosingResult): boolean =>
   r.dropped > 0 || r.archived > 0 || [r.removed, r.remotes_started, r.kept_chats, r.failures].some((list) => list.length > 0);
 
+/** 完了待ちが終わったタスク（待っていた側） */
+export interface EndedWait {
+  number: number;
+  name: string;
+}
+
 export type ClosingOutcome =
-  /** 全部済んだ（kept_chats = 作業中なので残したチャットの名前。取消のときだけ残りうる） */
-  | { kind: "finished"; task: TaskDetail; kept_chats: string[] }
+  /** 全部済んだ（kept_chats = 作業中なので残したチャットの名前。取消のときだけ残りうる・ended_waits = この完了で待ちが終わったほかのタスク） */
+  | { kind: "finished"; task: TaskDetail; kept_chats: string[]; ended_waits: EndedWait[] }
   /** 何も変えていない（見せたあとで変わっていた）。新しい計画で出し直す */
   | { kind: "changed"; plan: ClosingPlan; reason: string }
   /** 一部か全部ができなかった（取消のほかでは、作業中のチャットを残したときも） */

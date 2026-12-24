@@ -16,7 +16,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import type { RowReorderProps } from "./useChatRowReorder";
-import { ChatLabel, ChatTitleInput, StatusSlot, chatTitleEditor } from "@/features/chat/ui";
+import { ChatLabel, ChatTitleInput, StatusSlot, TaskWaitMark, chatTitleEditor } from "@/features/chat/ui";
 import { useCell } from "@/foundation/ui/store/cell";
 import { GroupChip } from "@/features/groups/ui";
 import { ProjectMark } from "@/features/projects/ui";
@@ -68,6 +68,8 @@ export function ChatRow({
   const busyUnread = busyWithUnread(chat, state);
   const pinned = showsPinned(chat);
   const mark = <StatusSlot state={state} unread={busyUnread} />;
+  // 完了待ちを出すタスク。タスク別の見出しの下では見出しに、子チャットは開いたときの見出しに出すので、行には出さない
+  const waiter = hide === "task" || chat.parent_chat_id !== null ? null : chat.task;
   // 名前の変更を Enter・Esc で終えたら、ピントをこの行に戻す（続けて ↑↓ で移れるように）。変えている間はリンクを別の要素に替えるので、
   // 入力欄（InlineName）が覚えた開く前の要素はもうなく、欄の戻し先にならない。ほかを押して閉じたときは押した所のピントを奪わない
   const link = useRef<HTMLAnchorElement>(null);
@@ -130,11 +132,14 @@ export function ChatRow({
             </>
           }
           title={<ChatLabel chat={chat} withTask={hide !== "task"} />}
+          // 1 行で出すときの完了待ち（砂時計だけ。2 行のときは CSS で隠し、2 行目の文で見せる）
+          after={<TaskWaitMark task={waiter} look="icon" className="chat-row-wait-icon" />}
           pinned={pinned}
           time={<ChatRowTime chat={chat} state={state} />}
-          // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なるチップは hide で隠し、チップがなければ行ごと出さない）
+          // 2 行目: 完了待ち・グループ・作業場所（ブランチ）（まとまりの見出しと重なるチップは hide で隠し、チップがなければ行ごと出さない）
           meta={
             <span className="chat-row-meta">
+              <TaskWaitMark task={waiter} look="text" className="chat-row-wait" />
               {hide !== "group" && <GroupChip chat={chat} />}
               {hide !== "worktree" && <WorktreeChip chat={chat} markIconOnly />}
             </span>

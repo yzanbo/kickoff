@@ -1,0 +1,61 @@
+/* 「次にやること」の枠の中の、待っている相手の並び（features/tasks/waits/NextWaits） */
+@layer feature {
+  .task-next-waits {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--fs-13);
+  }
+
+  .task-next-waits-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
+
+  .task-next-waits-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-next-wait {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .task-next-wait-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    min-width: 0;
+  }
+
+  .task-next-wait-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .task-next-wait-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .task-next-wait-reason {
+    font-size: var(--fs-12);
+    overflow-wrap: anywhere;
+  }
+
+  /* 1 行に縮めた枠には入らないので隠す（部品は残す） */
+  .task-next[data-compact] .task-next-waits {
+    display: none;
+  }
+}

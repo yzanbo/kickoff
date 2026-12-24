@@ -11,6 +11,7 @@ import type { TaskGitHubLink } from "@shared/tasks/githubLinks";
 import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "@shared/tasks/reviews";
 import type { TaskStepList } from "@shared/tasks/steps";
 import { ACTORS, CANDIDATE_STATES, type TaskRef, type TaskStep } from "@shared/tasks/types";
+import type { TaskWait } from "@shared/tasks/waits";
 import { CANDIDATE_BACKUP_FILE, TASK_BACKUP_FILE, taskNameOf } from "@shared/tasks/names";
 import { isDirectory } from "@/foundation/core/system/paths";
 import { olderTaskBackupSchema } from "./backupLegacy";
@@ -86,13 +87,14 @@ export function latestTimeOf(value: unknown): number {
 /** 控えの番号（読めた控えと、頭から番号の読めた新しすぎる控え。名前の変わったフォルダを見つける・次の番号を決めるのに使う） */
 export const backupNumberOf = (read: TaskBackupRead): number | null => (read.kind === "ok" ? read.backup.number : read.kind === "too_new" ? read.number : null);
 
-/** 控えに書くレビュー・GitHub の紐づけ・ブランチの記録（どれも DB の中身のまま） */
+/** 控えに書くレビュー・GitHub の紐づけ・ブランチの記録・完了待ち（どれも DB の中身のまま） */
 export interface BackupExtras {
   reviews: readonly TaskReview[];
   viewpoints: readonly TaskReviewViewpoint[];
   findings: readonly TaskReviewFinding[];
   githubLinks: readonly TaskGitHubLink[];
   branches: readonly TaskBranchRecord[];
+  waits: readonly TaskWait[];
 }
 
 /** 控えの中身（いまの DB の中身から作る。リストは作った順、ステップは並びのまま全部、レビューの記録と観点と指摘も書く） */
@@ -102,7 +104,7 @@ export const taskBackupOf = (
   steps: readonly TaskStep[],
   refs: readonly TaskRef[],
   history: TaskBackup["history"],
-  { reviews, viewpoints, findings, githubLinks, branches }: BackupExtras,
+  { reviews, viewpoints, findings, githubLinks, branches, waits }: BackupExtras,
 ): TaskBackup => ({
   kind: "kickoff-task",
   version: TASK_BACKUP_VERSION,
@@ -123,6 +125,7 @@ export const taskBackupOf = (
   github_links: githubLinks.map(({ host, repo, kind, number, url, created_at }) => ({ host, repo, kind, number, url, created_at })),
   branches: [...branches],
   refs: refs.map(({ kind, target, memo }) => ({ kind, target, memo })),
+  waits: waits.map(({ number, reason, created_at }) => ({ number, reason, created_at })),
   history,
 });
 

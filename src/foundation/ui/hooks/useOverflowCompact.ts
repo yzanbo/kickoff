@@ -10,8 +10,8 @@ const DEFAULT_SLACK = 16;
 export interface OverflowOptions {
   /** 中身の幅に足すゆとり（px） */
   slack?: number;
-  /** ふつうの表示に要る幅を測る（既定は中身の幅 max-content ＋ slack。文字が省かれた幅で見るチップなど） */
-  measure?: (el: HTMLElement) => number;
+  /** ふつうの表示に要る幅を測る（既定は中身の幅 max-content ＋ slack。文字が省かれた幅で見るチップなど）。level = いまの段階（段階ごとに見るものが違うとき） */
+  measure?: (el: HTMLElement, level: number) => number;
 }
 
 /**
@@ -70,7 +70,7 @@ export function useOverflowLevel<T extends HTMLElement>(maxLevel: number, resetK
   // needed[n] = 段階 n で入らなかったときの、その段階の中身の幅 ＋ ゆとり（ここまで広がれば段階 n に戻せる）
   const needed = useRef<number[]>([]);
   const measuredKey = useRef(resetKey);
-  const needWidth = useEffectEvent((el: HTMLElement) => (measure ? measure(el) : maxContentWidth(el) + slack));
+  const needWidth = useEffectEvent((el: HTMLElement) => (measure ? measure(el, level) : maxContentWidth(el) + slack));
 
   useLayoutEffect(() => {
     const el = ref.current;

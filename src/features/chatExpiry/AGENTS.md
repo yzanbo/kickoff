@@ -7,7 +7,7 @@
 - `core/plan.ts`: 判定（純粋）。`expiryUnits` が一緒に消す組に分け、`expiryStateOf` が残りの日数を決める。
 - `core/keeper.ts`: 起動したときと 1 時間ごとに判定し、一覧を配って、日の来た組をゴミ箱に入れる。
 - `core/db/notices.ts`・`core/schema.ts`: 確認なしで消える組の、7 日の数え `chat_expiry_notices`（行は組のいちばん上のチャットに 1 つ）。
-- `ui/ChatExpiryRow.tsx`: 左のサイドバーの行（sidebar の `NavRows` が置く）。`ui/useExpirySeen.ts` が「見えていた日」を送る。
+- `ui/ChatExpiryRow.tsx`: 左のサイドバーの行（sidebar の `NavRows` が置く）。印は薄れていく時計（砂時計は完了待ちだけに使う）。`ui/useExpirySeen.ts` が「見えていた日」を送る。
 - `ui/ExpiryPage.tsx`: 真ん中の画面（`#/expiring`。「全」の画面の表 `allViews` に `ownRow` で登録）。文は `ui/expiryModel.ts`、操作は `ui/expiryActions.ts`。
 
 ## 決まり

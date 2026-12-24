@@ -1,5 +1,5 @@
 // 片付けている途中のタスクと、前回の結果（知らせに出す分で、メモリだけ。アプリを終えたら消え、次に開いたときに残っているものを調べ直す。あとで見返す分はタスクの記録にある）。
-// 片付けている間は、そのタスクの状態・チャットのつながり・削除を断る（refuse を呼ぶのは stateEdits・structure・chats・startMoves）
+// 片付けている間は、そのタスクの状態・チャットのつながり・削除を断る（refuse を呼ぶのは stateEdits・structure・chats・startMoves・waitEdits）
 import { CLOSING_RUNNING_NOTE, type ClosingResult } from "@shared/tasks/closing";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict } from "@/foundation/core/errors";

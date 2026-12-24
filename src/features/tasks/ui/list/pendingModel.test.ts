@@ -40,18 +40,22 @@ test("確かめの題と説明: 1 件は番号と名前、まとめては件数�
 });
 
 test("結果のお知らせ: 取り込めなかったもの・読めない控えを残したものがあるときだけ、件数とフォルダごとの理由・残した名前", () => {
-  assert.equal(importNoticeOf({ imported: [2], failed: [], kept_backups: [] }), null);
-  assert.deepEqual(importNoticeOf({ imported: [2], failed: [{ folder: "0001_写し", error: "同じ番号" }], kept_backups: [] }), {
+  assert.equal(importNoticeOf({ imported: [2], failed: [], kept_backups: [], dropped_waits: [] }), null);
+  assert.deepEqual(importNoticeOf({ imported: [2], failed: [{ folder: "0001_写し", error: "同じ番号" }], kept_backups: [], dropped_waits: [] }), {
     title: "1 件を取り込み、1 件は取り込めませんでした",
     message: "・0001_写し: 同じ番号",
   });
-  assert.equal(importNoticeOf({ imported: [], failed: [{ folder: "ない", error: "見つかりません" }], kept_backups: [] })?.title, "取り込めませんでした");
+  assert.deepEqual(importNoticeOf({ imported: [2], failed: [], kept_backups: [], dropped_waits: [{ number: 2, target: 126, reason: "先に入るため", why: "同じ相手が 2 つあります" }] }), {
+    title: "入れなかった完了待ちがあります",
+    message: "・0002 が 0126 を待つ（先に入るため）: 同じ相手が 2 つあります",
+  });
+  assert.equal(importNoticeOf({ imported: [], failed: [{ folder: "ない", error: "見つかりません" }], kept_backups: [], dropped_waits: [] })?.title, "取り込めませんでした");
   const kept = { folder: "0005_読めない", file: ".kickoff-task.unreadable-20260102T030405000Z.json" };
-  assert.deepEqual(importNoticeOf({ imported: [5], failed: [], kept_backups: [kept] }), {
+  assert.deepEqual(importNoticeOf({ imported: [5], failed: [], kept_backups: [kept], dropped_waits: [] }), {
     title: "読めない控えを別の名前で残しました",
     message: "・0005_読めない/.kickoff-task.unreadable-20260102T030405000Z.json",
   });
-  assert.deepEqual(importNoticeOf({ imported: [5], failed: [{ folder: "0001_写し", error: "同じ番号" }], kept_backups: [kept] }), {
+  assert.deepEqual(importNoticeOf({ imported: [5], failed: [{ folder: "0001_写し", error: "同じ番号" }], kept_backups: [kept], dropped_waits: [] }), {
     title: "1 件を取り込み、1 件は取り込めませんでした",
     message: "・0001_写し: 同じ番号\n\n読めない控えは別の名前で残しました:\n・0005_読めない/.kickoff-task.unreadable-20260102T030405000Z.json",
   });

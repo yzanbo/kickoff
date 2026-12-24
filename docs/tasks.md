@@ -4,7 +4,7 @@
 
 ## コア
 
-- 状態は `edit_task` の `state` でどこへでも聞かずに移す（取消も。完了だけは人が完了確認から。終えたら `nextStateOf` の先へ）。実装・修正へ入ると同プロのチャットの作業場所を記録（`aiImplWorkplaceOf`。直なら確かめられる記録は残す）。
+- 状態は `edit_task` の `state` でどこへでも聞かずに移す（取消も。完了だけは人が完了確認から。終えたら `nextStateOf` の先へ。完了待ちのタスクの実装だけは、始める前に 1 回聞く = `docs/task-waits.md`）。実装・修正へ入ると同プロのチャットの作業場所を記録（`aiImplWorkplaceOf`。直なら確かめられる記録は残す）。
 - ロック中の外の AI（`underWorker` でない）の移し・作業の書き込み（`isWorkWrite`）は `aiLockRefusal` で断り、外れていれば `claimWorker` で入れ替える。
 - 片付け（知らせの印・手順・途中の断り・再開の取り消し）は `src/features/tasks/core/closing/AGENTS.md`。
 - AI への文（使い方・状態ごとの案内・移したあとの案内・ツールの説明・頼み方の既定の文）と ⚙ の頼み方の説明は、状態の名前と id・移す先を表（`TASK_STATE_LABELS`・`nextStateOf`・`taskStateRef`・ボタンの `askMoveTo`・`promptKindUsageText`）から作る。手で書く文は `stateTextMismatches` で照らす（`aiTextTables`・`prompts` のテスト）。
@@ -38,6 +38,7 @@
 | 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove`・`releaseWorkers` | 頼むボタンの先・青へ移した・作業を書き込んだ・設計中を指定し直した AI のチャット（そのチャットと子孫では替えない）。青でない状態へ移る・いまの依頼を消すと空。1 つのチャットが作業を頼まれるのは 1 つのタスクだけで、ほかのタスクの作業を頼まれる・そのチャットか親をほかのタスクにつなぐ・つながりを外す・ほかのプロジェクトへ移すと、前のタスクから外す（止まった作業は取り消さない） |
 | 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
 | 止まり方 | `TaskStall`・`taskStallOf` | AI の番で作業していないあいだの、待つ理由（送信待ち・続けるかの確かめ・通信・使用枠）。ロック中はない |
+| 完了待ち / 相手 / 「✓ 待ちが終わりました」 | `TaskWait`・表 `task_waits`・`openWaitsOf` / `TaskWait.number` / `waits_ended_at`・`showsWaitsEnded` | ほかのタスクの完了を待つ印。状態とは別で、付けても状態は変わらない / 待たれているタスク / 最後の相手が完了した知らせ（`docs/task-waits.md`） |
 | ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・ほかの AI の作業の書き込みを断る |
 | 「次にやること」の枠 | `NextAction`・`nextActionOf` | 題名の下に、見出し（何の作業か・すること）・バッジ・文・進み・ボタン（塗りつぶしは 1 つまで） |
 | 操作待ち / 回答待ち（枠のバッジ） | `OPERATION_BADGE` / `STATE_LOOKS.needs_input` | 作業が一区切りつき、人が次へ進める操作を待つ / 作業の途中で、AI が人の答えを待つ（ボードの列と同じ言葉） |

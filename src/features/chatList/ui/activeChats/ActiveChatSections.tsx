@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { OptionProps } from "@/foundation/ui/kit/list/useRovingList";
-import { TaskStateBadge } from "@/features/chat/ui";
+import { TaskStateBadge, TaskWaitMark } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
 import type { ChatBucket } from "@/features/chatList/ui/buckets";
 import { PaletteProjectMark } from "@/features/chatList/ui/PaletteChatParts";
@@ -20,7 +20,7 @@ export type ActiveChatSectionsLook = {
 
 /**
  * まとまりの見出しと行。まとめない = 見出しなし / プロジェクト別 = プロジェクトの見出し（印・名前・右に状態ごとの数）/
- * タスク別 = タスクの枠（見出しに番号と名前・タスクの状態のバッジ・件数。プロジェクトが混ざるときはプロジェクト名も。中の行は字下げ）。
+ * タスク別 = タスクの枠（見出しに番号と名前・タスクの状態のバッジ・完了待ちの砂時計・件数。プロジェクトが混ざるときはプロジェクト名も。中の行は字下げ）。
  * listbox の中（⌘⇧A）は入れ子の group を作らず平らに並べ、枠の見た目はクラスで付ける。listbox でないとき（見出しの組の下）は、まとまりごとに section で包む
  */
 export function ActiveChatSections({ sections, list, look }: { sections: readonly ChatBucket[]; list: ActiveChatsListState; look: ActiveChatSectionsLook }) {
@@ -68,6 +68,7 @@ function SectionHead({ section, showProject, listbox }: { section: ChatBucket; s
     <Head className="palette-project-head active-chat-task-head" role={role} title={section.title}>
       <span className="palette-label">{section.label}</span>
       {section.task && <TaskStateBadge state={section.task.state} />}
+      <TaskWaitMark task={section.task} look="icon" />
       <span className="palette-project-head-counts">
         {showProject && section.projectId !== undefined && (
           <>

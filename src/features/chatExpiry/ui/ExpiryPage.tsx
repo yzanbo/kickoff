@@ -1,6 +1,6 @@
 import "./ExpiryPage.css";
 import type { ReactNode } from "react";
-import { Hourglass } from "lucide-react";
+import { ClockFading } from "lucide-react";
 import { CHAT_EXPIRY_DAYS, CHAT_EXPIRY_LABEL, CHAT_EXPIRY_NOTICE_DAYS } from "@shared/chat/expiry";
 import type { ChatExpiryItem } from "@shared/chatExpiry/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
@@ -27,7 +27,7 @@ export function ExpiryPage() {
         {items === undefined ? (
           !error && <AllViewNote>読み込み中…</AllViewNote>
         ) : items.length === 0 ? (
-          <EmptyState icon={Hourglass} title={`${CHAT_EXPIRY_LABEL}はありません`}>
+          <EmptyState icon={ClockFading} title={`${CHAT_EXPIRY_LABEL}はありません`}>
             {CHAT_EXPIRY_DAYS} 日動いていないチャットは、消える前にここに出ます。ずっと残したいチャットは、固定しておくと出ません。
           </EmptyState>
         ) : (

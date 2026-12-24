@@ -80,7 +80,7 @@ const partial = (outcome: ClosingOutcome) => {
   return outcome.result;
 };
 
-test("片付けている間は、タスクの削除・チャットを外す・AI からの状態の移しを断る。済めば、できる", async () => {
+test("片付けている間は、タスクの削除・チャットを外す・完了待ちを付ける・AI からの状態の移しを断る。済めば、できる", async () => {
   const t = await closingTask(["a"]);
   const tools = watchTools(t, t.mcpTools);
   await sendAndWait(t, { projectId: t.project.id, text: "頼む" });
@@ -93,12 +93,13 @@ test("片付けている間は、タスクの削除・チャットを外す・AI
     const answers = {
       削除: await t.api("DELETE /api/projects/:projectId/tasks/:number", { params }),
       外す: await t.api("DELETE /api/projects/:projectId/tasks/:number/chats/:chatId", { params: { ...params, chatId: id } }),
+      待ち: await t.api("POST /api/projects/:projectId/tasks/:number/waits", { params, body: { add: [{ number: 2, reason: null }], remove: [], reasons: [] } }),
     };
     for (const [name, res] of Object.entries(answers)) refused.push([name, res.status, errorOf(res)]);
     byAi = await tools.call("edit_task", { kind: "state", number: 1, state: "implementing" }, servers).then(() => "通った", (e: Error) => e.message);
   });
   assert.equal((await t.close()).kind, "finished");
-  assert.deepEqual(refused, ["削除", "外す"].map((name) => [name, 409, CLOSING_RUNNING_NOTE]));
+  assert.deepEqual(refused, ["削除", "外す", "待ち"].map((name) => [name, 409, CLOSING_RUNNING_NOTE]));
   assert.ok(byAi.includes(CLOSING_RUNNING_NOTE), byAi);
   assert.equal(await t.state(), "done");
   assert.equal((await t.api("DELETE /api/projects/:projectId/tasks/:number/chats/:chatId", { params: { ...t.params, chatId: id } })).status, 200);

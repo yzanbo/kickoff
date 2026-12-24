@@ -1,6 +1,6 @@
 // tasks が拡張点に出すもの（app/renderer/registry.ts が入れる）
 import { aiToolId } from "@shared/foundation/aiToolView";
-import { PROPOSING_TOOLS, proposalMade, TASK_TOOLS } from "@shared/tasks/tools";
+import { PROPOSING_TOOLS, proposalMade, TASK_TOOLS, waitsMarkOf } from "@shared/tasks/tools";
 import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
@@ -88,5 +88,11 @@ export const contributes = [
     match: aiToolId(TASK_TOOLS.link),
     Card: lazyPart<ToolRowProps>(() => import("./proposal/ToolCards").then((m) => ({ default: m.LinkToolCard }))),
     hasCard: (props) => succeeded(props) && typeof props.input.number === "number",
+  }),
+  // AI の edit_task の行の下の「0145 に 0126・0143 の完了待ちを付けました［外す］」（新しく付いた待ちがあるときだけ）
+  toolRowViews.item({
+    match: aiToolId(TASK_TOOLS.edit),
+    Card: lazyPart<ToolRowProps>(() => import("./waits/WaitsToolCard").then((m) => ({ default: m.WaitsToolCard }))),
+    hasCard: (props) => succeeded(props) && waitsMarkOf(props.content) !== null,
   }),
 ];

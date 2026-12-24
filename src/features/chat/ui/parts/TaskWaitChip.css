@@ -1,0 +1,31 @@
+/*
+ * 見出しの完了待ちのチップ（features/chat/parts/TaskWaitChip）。大きさは横に並ぶ状態のチップ（.chat-task-state）に合わせ、色は誰の番の色と混ざらないよう薄い文字の色にする。
+ * 行に入らないときは、名前やほかの項目より先に文を隠して砂時計だけにする（.waits-short は、行の幅を測る useWaitsShort が付ける）
+ */
+@layer feature {
+  .task-wait-chip {
+    --tag-color: var(--muted);
+
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    /* 文を隠して砂時計だけになっても、状態のチップと同じ高さにする */
+    min-height: 1lh;
+    border: none;
+    font-family: inherit;
+    font-size: var(--fs-11);
+    font-weight: normal;
+    line-height: 18px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .task-wait-chip > svg {
+    flex: none;
+  }
+
+  .waits-short .task-wait-chip-text {
+    display: none;
+  }
+}

@@ -1,5 +1,5 @@
 // 取り込み待ちの行と、取り込む前の確かめの計算（行のボタンの文・控えを読めないわけ・取り込めるもの・確かめが要るか・確かめの題と説明・結果のお知らせの文）
-import { taskTitle } from "@shared/chat/chatTask";
+import { formatTaskNumber, taskTitle } from "@shared/chat/chatTask";
 import type { BackupProblem, PendingFolder, TaskImportResult } from "@shared/tasks/types";
 
 /** 行のボタンの文（控えがあれば控えのとおりに戻し、なければ印の状態か仕様作成で取り込む） */
@@ -41,16 +41,20 @@ export function importNotesOf(list: readonly PendingFolder[], skipped: number): 
 /** つなぐチャットの 1 行（アーカイブしたものはそう添える） */
 export const importChatsText = (p: Pick<PendingFolder, "chats">): string => p.chats.map((c) => (c.archived ? `${c.title}（アーカイブ済み）` : c.title)).join("、");
 
-/** 取り込んだあとのお知らせ（取り込めなかったものの理由と、読めない控えを残した名前。どちらもなければ null） */
+/** 取り込んだあとのお知らせ（取り込めなかったものの理由・読めない控えを残した名前・入れなかった完了待ち。どれもなければ null） */
 export function importNoticeOf(result: TaskImportResult): { title: string; message: string } | null {
-  const { imported, failed, kept_backups: kept } = result;
-  if (failed.length === 0 && kept.length === 0) return null;
+  const { imported, failed, kept_backups: kept, dropped_waits: dropped } = result;
+  if (failed.length === 0 && kept.length === 0 && dropped.length === 0) return null;
   const title =
-    failed.length === 0 ? "読めない控えを別の名前で残しました" : imported.length > 0 ? `${imported.length} 件を取り込み、${failed.length} 件は取り込めませんでした` : "取り込めませんでした";
+    failed.length === 0 ? (kept.length > 0 ? "読めない控えを別の名前で残しました" : "入れなかった完了待ちがあります") : imported.length > 0 ? `${imported.length} 件を取り込み、${failed.length} 件は取り込めませんでした` : "取り込めませんでした";
   const lines = failed.map((f) => `・${f.folder}: ${f.error}`);
   if (kept.length > 0) {
     if (failed.length > 0) lines.push("", "読めない控えは別の名前で残しました:");
     lines.push(...kept.map((k) => `・${k.folder}/${k.file}`));
+  }
+  if (dropped.length > 0) {
+    if (lines.length > 0) lines.push("", "入れなかった完了待ち:");
+    lines.push(...dropped.map((w) => `・${formatTaskNumber(w.number)} が ${formatTaskNumber(w.target)} を待つ${w.reason === null ? "" : `（${w.reason}）`}: ${w.why}`));
   }
   return { title, message: lines.join("\n") };
 }
