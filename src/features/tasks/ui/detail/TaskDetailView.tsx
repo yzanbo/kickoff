@@ -11,9 +11,7 @@ import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskOpenScope } from "@/features/tasks/ui/related/TaskOpenScope";
 import { NextAction } from "./next/NextAction";
-import { DesignSection } from "./sections/DesignSection";
-import { ReviewSection } from "./sections/ReviewSection";
-import { StepSection } from "./sections/StepSection";
+import { WorkFlow } from "./sections/WorkFlow";
 import { TaskChats } from "./TaskChats";
 import { TaskFiles } from "./TaskFiles";
 import { TaskGitHubLinks } from "./TaskGitHubLinks";
@@ -77,11 +75,7 @@ export function TaskDetailView({ nav, number, visible }: { nav: TaskNav; number:
           <TaskRefs nav={nav} detail={data} />
           <TaskGitHubLinks nav={nav} detail={data} visible={visible} />
           <TaskChats nav={nav} detail={data} />
-          <ReviewSection projectId={nav.projectId} detail={data} side="spec" counts={counts} />
-          <DesignSection projectId={nav.projectId} task={task} counts={counts} />
-          <StepSection projectId={nav.projectId} detail={data} kind="impl" counts={counts} />
-          <ReviewSection projectId={nav.projectId} detail={data} side="impl" counts={counts} />
-          <StepSection projectId={nav.projectId} detail={data} kind="fix" counts={counts} />
+          <WorkFlow projectId={nav.projectId} detail={data} counts={counts} />
           <TaskHistory projectId={nav.projectId} detail={data} />
         </div>
       </div>

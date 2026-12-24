@@ -2,7 +2,6 @@ import "@/features/tasks/ui/detail/TaskReviews.css";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { taskPhaseOf } from "@shared/chat/chatTask";
-import type { SideCounts } from "@shared/tasks/findingHome";
 import { checkAllViewOf, sideOfPhase, unansweredLabelOf } from "@shared/tasks/findings";
 import { REVIEW_DIRS } from "@shared/tasks/names";
 import { REVIEW_SIDE_LABELS, type ReviewSide, type TaskReviewFinding } from "@shared/tasks/reviews";
@@ -11,8 +10,6 @@ import { useFold } from "@/foundation/ui/hooks/useFold";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Tag } from "@/foundation/ui/kit/Tag";
-import { useNoteList } from "@/features/notes/ui";
-import { taskReviewFiles } from "@/features/tasks/ui/fileTreeModel";
 import { AddFindingForm } from "@/features/tasks/ui/detail/AddFindingForm";
 import { checkAllFindings } from "@/features/tasks/ui/detail/findingActions";
 import { reviewSpecialFoldKey } from "@/features/tasks/ui/detail/taskFoldKeys";
@@ -20,12 +17,10 @@ import { TaskReviewRound } from "@/features/tasks/ui/detail/TaskReviewRound";
 import { DraftHoldArea, useHeldFold } from "./draftHold";
 import { FileRow } from "./FileRow";
 import { FindingList } from "./FindingList";
-import { checkedLabelOf, reviewSectionViewOf } from "./reviewSectionModel";
+import { checkedLabelOf } from "./reviewSectionModel";
 import { useSectionFold } from "./useSectionFold";
 import { WorkSection } from "./WorkSection";
-import { sectionHeadOf, workSectionOpens, type WorkSection as WorkSectionId } from "./workSectionModel";
-
-const SECTIONS: Record<ReviewSide, WorkSectionId> = { spec: "spec_review", impl: "impl_review" };
+import type { ReviewPart } from "./workFlowModel";
 
 /** 手動登録の指摘（レビューの外で人が足したもの・回が始まる前に足したもの） */
 function ManualFindings({ projectId, number, side, findings }: { projectId: number; number: number; side: ReviewSide; findings: readonly TaskReviewFinding[] }) {
@@ -88,20 +83,17 @@ function FixBar({ projectId, detail }: { projectId: number; detail: TaskDetail }
  * 「仕様レビュー」「実装後レビュー」の欄（側 side のレビューの回・手動登録の指摘・レビューのファイル）。見出しに、修正中は直す指摘の進み、レビュー中は観点の進み、
  * ほかは未対応の数を出す。まだレビューしていなくても、見出しの＋で気づいたことを先に書いておける
  */
-export function ReviewSection({ projectId, detail, side, counts }: { projectId: number; detail: TaskDetail; side: ReviewSide; counts: Record<ReviewSide, SideCounts> }) {
+export function ReviewSection({ projectId, detail, side, part }: { projectId: number; detail: TaskDetail; side: ReviewSide; part: ReviewPart }) {
   const { task } = detail;
-  const section = SECTIONS[side];
-  const noteList = useNoteList(projectId, !task.folder_missing);
-  const files = task.folder_missing ? [] : noteList.data ? taskReviewFiles(noteList.data.entries, task.folder, side) : null;
-  const view = reviewSectionViewOf(detail, side, counts[side], files === null ? null : files.length > 0);
-  const fold = useSectionFold(projectId, task, section, workSectionOpens(section, task.state, counts));
+  const { view, files } = part;
+  const fold = useSectionFold(projectId, task, part.section, part.defaultOpen);
   const [adding, setAdding] = useState(false);
   // まだ何もない欄では、足す欄を初めから出す（書きかけたら adding にして、AI が回を始めても足す欄を残す）
   const empty = !view.waiting && view.facts.filled === false;
   return (
     <WorkSection
-      section={section}
-      head={sectionHeadOf(section, task.state, view.facts, view.note)}
+      section={part.section}
+      head={part.head}
       fold={fold}
       actions={
         <IconButton
