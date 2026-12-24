@@ -9,7 +9,7 @@ import { paletteSources } from "./sources";
 
 export const contributes = [
   // 別ウィンドウで押したら、そのウィンドウの上に開く（探す対象はそのウィンドウの中身のプロジェクトのもの）
-  commands.item({ id: "palette.open", title: "検索・移動", keys: "mod+k", windows: "both", run: () => openAppDialog("commandPalette") }),
+  commands.item({ id: "palette.open", title: "検索・移動", keys: "mod+k", windows: "both", overDialog: true, run: () => openAppDialog("commandPalette") }),
   contentSearchCommand,
   clearRecentsCommand,
   ...keyItems(paletteKeys),

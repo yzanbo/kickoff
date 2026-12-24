@@ -41,11 +41,11 @@ const compare = (place) => `(async () => {
   return { dom: dom(), model: stores.boardRange(${JSON.stringify(place)}), stale: stores.boardModels.values().length === 0 };
 })()`;
 
-/** 画面の中で、見え方を当て、覚えた No Chat Group の位置（projects: プロジェクトの ID。at: 位置。-1 は覚えていない）を書き、描き分けの形を返す式 */
-const apply = (board, state, projects, at) => `(async () => {
+/** 画面の中で、見え方を当て、覚えた No Chat Group の位置（projects: プロジェクトの ID。spot: 前にあるグループの ID。null は覚えていない）を書き、描き分けの形を返す式 */
+const apply = (board, state, projects, spot) => `(async () => {
   ${STORAGE_IMPORTS}
   const layout = await import(${LAYOUT});
-  for (const id of ${JSON.stringify(projects)}) s.writeSetting(k.groups.ungroupedAt(id), ${at});
+  for (const id of ${JSON.stringify(projects)}) s.writeSetting(k.groups.ungroupedAt(id), ${JSON.stringify(spot)});
   const view = ${viewOf(board.kind, state)};
   s.writeSetting(k.board.${board.setting}, view);
   const shape = layout.boardLayout(view, ${JSON.stringify(board.kind)});
@@ -90,11 +90,11 @@ export default {
       await ctx.open(board.hash(f), { ...state.local, [board.key]: JSON.stringify(first) });
       await ctx.waitFor(`document.querySelectorAll(".board-main [data-chat-id]").length > 0`, "ボードのカードが出る", { timeoutMs: 15000 });
       for (const { name, state: view } of combos) {
-        const { groups } = await ctx.eval(apply(board, view, projects, -1));
-        // No Chat Group の位置: 覚えていない形と、グループの効く組では 2 つ目のグループの前に覚えた形
-        for (const at of groups ? [-1, 1] : [-1]) {
-          if (at !== -1) await ctx.eval(apply(board, view, projects, at));
-          const label = `${board.kind}:${name}${at === -1 ? "" : "+No Chat Group を覚えた"}`;
+        const { groups } = await ctx.eval(apply(board, view, projects, null));
+        // No Chat Group の位置: 覚えていない形と、グループの効く組では 1 つ目のグループの後ろに覚えた形
+        for (const spot of groups ? [null, [f.groups.research]] : [null]) {
+          if (spot) await ctx.eval(apply(board, view, projects, spot));
+          const label = `${board.kind}:${name}${spot ? "+No Chat Group を覚えた" : ""}`;
           await ctx.eval(compare(place));
           await ctx.eval(setFolds(place, "initial"));
           results.push({ name: `${label}・初めの開閉`, ...(await ctx.eval(compare(place))) });

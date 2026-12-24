@@ -6,7 +6,6 @@ import { anchorPlacement, type FloatingAlign, type FloatingSide } from "@/founda
 import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
 import { useFloating } from "@/foundation/ui/hooks/useFloating";
 import { popoverKeys } from "./keys";
-import { useOverlayOpen } from "./overlayCount";
 import { PopoverHeader } from "./PopoverHeader";
 
 interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
@@ -29,11 +28,9 @@ interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   refresh?: ComponentProps<typeof PopoverHeader>["refresh"];
   /** 読み上げの名前（aria-label） */
   label: string;
-  /** 閉じるキー（popoverKeys.close。Esc）の扱い（useDismiss と同じ。既定は、重なったいちばん上だけ閉じる。none は中のキー操作で閉じるとき） */
-  escape?: "stop" | "pass" | "none";
-  /** 外側のクリックとして閉じない要素のセレクタ（中から開く確かめのダイアログなど） */
+  /** 外側のクリックとして閉じない要素のセレクタ（この中身と連動する、外の知らせなど） */
   ignore?: string;
-  /** false の間は、外側のクリック・閉じるキーで閉じない（中で画像を全画面で見ている間など） */
+  /** false の間は、外側のクリック・閉じるキーで閉じない（始めている間・中で画像を全画面で見ている間など。useDismiss の held） */
   dismissable?: boolean;
   /** body の直下に出す（開いた場所の文字の大きさ・折り返しなどを受け継がせないとき）。既定は開いた場所に置く */
   portal?: boolean;
@@ -57,18 +54,17 @@ export function Popover({
   refresh,
   label,
   className,
-  escape = "stop",
   ignore,
   dismissable = true,
   portal = false,
+  onKeyDown,
   onClose,
   children,
   ...rest
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(onClose);
-  useDismiss([ref, anchor], onClose, { enabled: dismissable, escape, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
-  useOverlayOpen(true);
+  const dismiss = useDismiss(ref, onClose, { anchor, held: !dismissable, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
   useFloating(
     ref,
     () => {
@@ -83,7 +79,18 @@ export function Popover({
     { track: true },
   );
   const box = (
-    <div ref={ref} popover="manual" role="dialog" aria-label={label} className={cx("popover floating", className)} {...rest}>
+    <div
+      ref={ref}
+      popover="manual"
+      role="dialog"
+      aria-label={label}
+      className={cx("popover floating", className)}
+      {...rest}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        dismiss.onKeyDown(e);
+      }}
+    >
       {title !== undefined && <PopoverHeader title={title} refresh={refresh} onClose={onClose} />}
       {children}
     </div>

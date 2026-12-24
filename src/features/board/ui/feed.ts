@@ -3,7 +3,7 @@ import { FEED_TEXT_LIMIT, type FeedItem } from "@shared/chat/types";
 
 // フィード（全プロジェクトの画面）: チャットごとのメインエージェントの最新の返答 1 件。読み込みは useFeed、ここは純粋な関数
 
-/** 届いた記録がメインエージェントの返答なら、フィードの 1 件にする（サーバーの /api/feed と同じく、前後の空白を除いて初めの部分だけ） */
+/** 届いた記録がメインエージェントの返答なら、フィードの 1 件にする（コアが返すフィードの一覧と同じく、前後の空白を除いて初めの部分だけ） */
 export function feedItemOf(event: ChatEvent): FeedItem | null {
   if (event.type !== "text" || event.data.parent) return null;
   const text = event.data.text.trim();

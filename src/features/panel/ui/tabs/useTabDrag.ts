@@ -1,5 +1,6 @@
 import { useState, type DragEvent, type PointerEvent } from "react";
 import { dropZoneAt, insertSlotAt, splitOfZone, type DropZone, type InsertSlot } from "@/features/panel/ui/layout/paneGeometry";
+import type { StripOrder, TabPlace } from "@/features/panel/ui/surface";
 import type { PanelController } from "@/features/panel/ui/usePanel";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { panelStateOf } from "@/features/panel/ui/state/panelStore";
@@ -17,8 +18,34 @@ const TAB_MIME = "application/x-kickoff-panel-tab";
 /** ドラッグを始めたとき、タブの中でつかんだ位置（左上から。ウィンドウの外で離したら、新しいウィンドウのタブがぴったり重なるように置く） */
 let grab = { x: 0, y: 0 };
 
-/** 見た目の並びの位置がそのままペインの並びの位置（まとめて並べ替えていないとき） */
-const samePaneIndex = (index: number) => index;
+/** 見た目の並びがペインの並びのままの欄: 落とした位置へ移す */
+const inPaneOrder = (_key: string, slot: InsertSlot): TabPlace => slot.index;
+
+/** まとまりの枠に付ける属性（key はまとまりのキー）。タブの列（slotAt）が、どの枠の上にいるかを読む */
+export const tabGroupAttrs = (key: string) => ({ "data-tab-group": key });
+
+/** 要素の入っている、まとまりの枠（枠の外なら null） */
+const groupFrameOf = (el: Element): HTMLElement | null => el.closest<HTMLElement>("[data-tab-group]");
+
+/** どのペインのタブの列の、どこに落とすか */
+type PaneInsert = { paneId: string } & InsertSlot;
+
+/** 落とす位置が同じか（ドラッグで動くたびに描き直さないように。hook の外に置く: `?.` を || でつなぐ式が hook の中にあると、React Compiler が hook ごと最適化から外す） */
+const sameInsert = (a: PaneInsert | null, b: PaneInsert | null): boolean => a?.paneId === b?.paneId && a?.index === b?.index && a?.after === b?.after;
+
+/** タブの列の上のカーソルの、落とす位置（見た目の並び）と、カーソルのあるまとまりの枠のキー（枠の外なら null） */
+function slotAt(e: DragEvent<HTMLElement>): { slot: InsertSlot; group: string | null } {
+  // まとまりに分けて並べているときは、タブの入った枠も渡し、境目で前のまとまりの最後に入れられるようにする
+  const frames: Element[] = [];
+  const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>(".panel-tab")].map((el) => {
+    const r = el.getBoundingClientRect();
+    const frame = groupFrameOf(el);
+    if (frame && !frames.includes(frame)) frames.push(frame);
+    return { left: r.left, width: r.width, group: frame ? frames.indexOf(frame) : -1, groupLeft: frame ? frame.getBoundingClientRect().left : r.left };
+  });
+  const under = e.target instanceof Element ? groupFrameOf(e.target) : null;
+  return { slot: insertSlotAt(e.clientX, tabs), group: under?.dataset.tabGroup ?? null };
+}
 
 /**
  * 右のパネルのタブのドラッグ（HTML5）。ほかのペインのタブの列に落とすとそのペインへ移し（同じペインなら並べ替え）、
@@ -36,7 +63,7 @@ export function useTabDrag(panel: PanelController) {
   const external = useExternalTabDrag(panel.key);
   const dragging = own ?? external?.key ?? null;
   // タブの列に落とす位置（何番目の前か。まとまりの境目では、印を前のまとまりの最後に付けるか）と、中身の上の落とす場所
-  const [insert, setInsert] = useState<({ paneId: string } & InsertSlot) | null>(null);
+  const [insert, setInsert] = useState<PaneInsert | null>(null);
   const [zone, setZone] = useState<{ paneId: string; zone: DropZone } | null>(null);
 
   const reset = () => {
@@ -102,46 +129,44 @@ export function useTabDrag(panel: PanelController) {
       },
     }),
     /**
-     * タブの列に付ける（落とすとそのペインの、その位置へ移す）。toPaneIndex: 見た目の並びの位置をペインの並びの位置に直す
-     * （タブをまとめて並べ替えて見せているとき。印の位置 insertAt は見た目の並びのまま）。reorderInPlace: 同じペインの中で
-     * 並びを別に決めているタブを落としたとき、その並びを変える（変えたら true で、ペインの並びは変えない。after: 前のタブの後ろに落とした）
+     * タブの列に付ける（落とすとそのペインの、その位置へ移す）。placeOf: 落としたときの並べ方（印の位置 insertAt は見た目の並びのまま）。
+     * 何も変わらない所（null）でも preventDefault はする（まとまりの枠へ落とす操作は、この枠が落とせることに乗っている）
      */
-    barProps: (paneId: string, toPaneIndex: (index: number) => number = samePaneIndex, reorderInPlace?: (key: string, index: number, after: boolean) => boolean) => ({
+    barProps: (paneId: string, { placeOf = inPaneOrder }: Pick<StripOrder, "placeOf">) => ({
       onDragOver: (e: DragEvent<HTMLElement>) => {
         if (!accepts(e) && !movingMime(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
-        // まとまりに分けて並べているときは、タブの入った枠（.panel-tab-group）も渡し、境目で前のまとまりの最後に入れられるようにする
-        const groups: Element[] = [];
-        const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>(".panel-tab")].map((el) => {
-          const r = el.getBoundingClientRect();
-          const frame = el.closest(".panel-tab-group");
-          if (frame && !groups.includes(frame)) groups.push(frame);
-          return { left: r.left, width: r.width, group: frame ? groups.indexOf(frame) : -1, groupLeft: frame ? frame.getBoundingClientRect().left : r.left };
-        });
-        const { index, after } = insertSlotAt(e.clientX, tabs);
-        if (insert?.paneId !== paneId || insert.index !== index || insert.after !== after) setInsert({ paneId, index, after });
+        const { slot, group } = slotAt(e);
+        // ほかのウィンドウ・ほかの欄から来たタブ（dragging が null）は、いつも落とした位置へ置く
+        const next = dragging === null || placeOf(dragging, slot, group) !== null ? { paneId, ...slot } : null;
+        if (!sameInsert(insert, next)) setInsert(next);
       },
       onDragLeave: (e: DragEvent<HTMLElement>) => {
         if (leaving(e) && insert?.paneId === paneId) setInsert(null);
       },
       onDrop: (e: DragEvent<HTMLElement>) => {
+        const { slot, group } = slotAt(e);
         // ほかのウィンドウ・ほかの欄から来たタブ: ここに開き直して、落とした位置へ置く
         const mime = movingMime(e);
         if (mime) {
           const moving = parseMovingTab(e.dataTransfer.getData(mime));
           e.preventDefault();
-          const slot = insert?.paneId === paneId ? insert : undefined;
-          if (moving) panel.moveTab(takeMovingTab(panel.key, moving), paneId, slot ? toPaneIndex(slot.index) : undefined);
+          if (moving) {
+            const key = takeMovingTab(panel.key, moving);
+            const place = placeOf(key, slot, group);
+            // もうこのペインにあるチャットのタブは、サイドバーの順の所に出す（ほかのウィンドウから戻しただけで、サイドバーの並びを変えない）
+            if (typeof place === "number") panel.moveTab(key, paneId, place);
+          }
           reset();
           return;
         }
         if (!accepts(e) || !dragging) return;
         e.preventDefault();
         const key = dropped() ?? dragging;
-        // 並びを別に決めているタブ（一覧のペインのチャットのタブ = サイドバーの手動の並び）は、その並びを変える
-        const slot = insert?.paneId === paneId ? insert : undefined;
-        if (!slot || !reorderInPlace?.(key, slot.index, slot.after)) panel.moveTab(key, paneId, slot ? toPaneIndex(slot.index) : undefined);
+        const place = placeOf(key, slot, group);
+        if (typeof place === "number") panel.moveTab(key, paneId, place);
+        else place?.();
         reset();
       },
     }),

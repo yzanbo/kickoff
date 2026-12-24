@@ -13,6 +13,7 @@ export const openSettingsCommand = commands.item({
   keywords: "せってい settei 環境設定 おぷしょん opushon オプション preferences settings options config",
   keys: "mod+,",
   fromPopout: "main",
+  overDialog: true,
   run: () => openSettings(DEFAULT_SETTINGS_SECTION),
 });
 
@@ -24,5 +25,6 @@ export const shortcutsCommand = commands.item({
   keywords: "しょーとかっとのいちらん shootokattonoichiran しょーとかっと shootokatto いちらん ichiran きー kii キーボード わりあて wariate 割り当て かえる kaeru shortcut keyboard keybinding",
   keys: "mod+/",
   fromPopout: "main",
+  overDialog: true,
   run: () => openSettings(shortcutsSection.id),
 });

@@ -3,11 +3,6 @@ import type { ReactNode } from "react";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { FOLD_ROW, FoldSection } from "./FoldHead";
 
-/** 未アーカイブとアーカイブ済みに分ける（並びはそのまま） */
-export function splitArchived<T extends { archived_at: string | null }>(list: readonly T[]): [T[], T[]] {
-  return [list.filter((chat) => !chat.archived_at), list.filter((chat) => chat.archived_at)];
-}
-
 /**
  * 一覧のいちばん下に置く、閉じたまとまり「アーカイブ済み n」（サイドバーのプロジェクトのアーカイブ済みと同じ見出し。初めは閉じていて、押すと開く）。
  * 開いているかは、場所（place）とまとまりのキー（foldKey）で覚える。中の行・カードは使う側で薄く出す（.archived）。件数が 0 なら出さない。

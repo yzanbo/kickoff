@@ -1,10 +1,22 @@
 import { isUserProject } from "@shared/projects/kinds";
 import { sidebarOrder } from "@shared/projects/order";
 import type { ProjectGroupLayout } from "@shared/projects/groups";
-import type { Project } from "@shared/projects/types";
+import type { Project, ProjectOrderBody } from "@shared/projects/types";
+import { projectGroupsApi } from "@/features/projects/ui/api/projectGroups";
 import { projectsApi } from "@/features/projects/ui/api/projects";
-import { alert, confirm } from "@/foundation/ui/kit/ask";
+import { alert, confirm, reportFailure } from "@/foundation/ui/kit/ask";
+import { writeSettingAfter } from "@/foundation/ui/storage";
 import { errorMessage } from "@shared/foundation/errors";
+import { storage } from "./storage";
+
+/** 並び（と、動かしたプロジェクトの所属）を手動の並びとして保存し、できたら並び順を「手動」にする（失敗は知らせる。投げない） */
+export const saveProjectOrder = (body: Required<ProjectOrderBody>): Promise<void> =>
+  writeSettingAfter(storage.settings.listOrder, "manual", () => projectsApi.reorderProjects(body)).catch(reportFailure("プロジェクトを並べ替えられませんでした"));
+
+/** プロジェクトのグループの見出しの並び（null は No Project Group）を保存する（失敗は知らせる。投げない） */
+export async function saveProjectGroupOrder(order: (number | null)[]): Promise<void> {
+  await projectGroupsApi("PUT /api/project-groups/order", { body: { order } }).catch(reportFailure("プロジェクトのグループを並べ替えられませんでした"));
+}
 
 /**
  * 「最近動いた順」のサイドバーの並び: グループの見出しの順は変えず、中は固定したものが先、そのあとプロジェクトのチャット（アーカイブしたものを除く）が最後に動いた順

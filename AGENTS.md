@@ -38,7 +38,7 @@
 - テストは同じプロセスで続けて流れるので値を残さない（`vi.stubGlobal`・`vi.stubEnv`・`installMemoryStorage`・`createFakeScheduler`・`manualClock`・`onTestFinished`・`afterTest`）。決め打ちの時間で待たない（`until`）。中の物を角かっこで読まない。`scripts/check-test-rules.mjs` が見張る（要る行は `test-rules-ignore: 理由`）。
 
 ## 確かめ方
-- `npm run typecheck`（使わない import・変数を残さない）・`npm test`・`npm run knip`・`npm run build`。`mobile/` を触ったら `npm run mobile:typecheck`。作業中は `npm run test:changed`。
+- `npm run typecheck`（使わない import・変数・引数を残さない）・`npm test`・`npm run knip`・`npm run build`。`mobile/` を触ったら `npm run mobile:typecheck`。作業中は `npm run test:changed`。
 - これらと構造・文書・テストの書き方の検査を、コミットと push のたびに `.githooks/` が流す（コミットしない変更が混ざると止まる）。フックを飛ばす書き方（`--no-verify`・`git commit -n`・`core.hooksPath` の書き換え）は使わない。
 - 画面の変更は開発版（`npm run dev:cdp`。CDP 9333。環境変数・パイプ等を付けず単独実行）で確かめ、見た目不変は `node scripts/ui-snapshot.mjs` で比較。localStorage は元に戻す（詳細 `docs/dev-guide.md`）。
 - `dev:fixture` を起動したら、4319 を使っているのが自分のワークツリーか確かめてから `--fixture` のスクリプトを流す。

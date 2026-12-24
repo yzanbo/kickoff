@@ -106,7 +106,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       if (!compact) await recordPlannedEffort(deps, runtime, current, model, cwd);
       const recorded: ((event: ChatEvent) => void)[] = [];
       const mcpWatchers: ((servers: McpServerStatus[]) => void)[] = [];
-      const callbacks = callbacksFor(deps, runtime, current, signal, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, {
+      const callbacks = callbacksFor(deps, runtime, current, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, {
         record: (event) => recorded.forEach((fn) => fn(event)),
         mcpStatus: (servers) => mcpWatchers.forEach((fn) => fn(servers)),
         workflow: workflows.note,

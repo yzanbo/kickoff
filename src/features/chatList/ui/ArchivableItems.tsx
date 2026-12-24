@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { RememberedFold } from "@/foundation/ui/hooks/foldRule";
-import { ArchivedFold, splitArchived } from "@/foundation/ui/kit/ArchivedFold";
+import { ArchivedFold } from "@/foundation/ui/kit/ArchivedFold";
 import { ProgressiveItems } from "@/foundation/ui/kit/ProgressiveRows";
 
 /** いちばん下の閉じたまとまり「アーカイブ済み」に入れるもの（open は開閉の決まり。初めは閉じる） */
@@ -71,8 +71,3 @@ export function ArchivableItems<T>({
 export function ColumnBody({ list, children }: { list: boolean; children: ReactNode }) {
   return list ? children : <div className="column-cards">{children}</div>;
 }
-
-/** アーカイブしていないもの（数え方・見出しの数。並びはそのまま） */
-export const activeOf = <T extends { archived_at: string | null }>(items: readonly T[]): T[] => splitArchived(items)[0];
-/** アーカイブ済みのもの（並びはそのまま） */
-export const archivedOf = <T extends { archived_at: string | null }>(items: readonly T[]): T[] => splitArchived(items)[1];

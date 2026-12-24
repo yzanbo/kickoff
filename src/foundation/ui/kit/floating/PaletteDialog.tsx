@@ -2,16 +2,31 @@ import "./PaletteDialog.css";
 import { useEffect, type KeyboardEvent, type ReactNode } from "react";
 import { keyHints, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
+import { revealPage } from "@/foundation/ui/lib/overlays";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { paletteFilterKeys } from "@/foundation/ui/kit/keys";
 import { rovingStep } from "@/foundation/ui/kit/list/roving";
 import type { ActiveDescendantList } from "@/foundation/ui/kit/list/useRovingList";
 
-/** usePaletteDialog が返すもの（PaletteDialog に渡す。close は選んだときに閉じる） */
-export type PaletteModal = ReturnType<typeof useModalDialog>;
+/** usePaletteDialog が返すもの（PaletteDialog に渡す）。選んだら、画面を替える前に revealPage、画面の替わらないもの（別ウィンドウで開く・設定など上に重ねて開く）は close を呼ぶ */
+export interface PaletteModal extends ReturnType<typeof useModalDialog> {
+  /** パレットと、その下に開いているダイアログ・ポップオーバーを閉じる（開いたままだと、替わった画面が見えない。書きかけを持つダイアログは残る） */
+  revealPage: () => void;
+}
 
-/** パレットのダイアログ（開いた直後に showModal。背景を押したら閉じる） */
-export const usePaletteDialog = (): PaletteModal => useModalDialog();
+/** パレットのダイアログ（背景を押したら閉じる） */
+export function usePaletteDialog(onClose: () => void): PaletteModal {
+  const { ref, close, dialogProps } = useModalDialog({ onClose });
+  return {
+    ref,
+    close,
+    dialogProps,
+    revealPage: () => {
+      close();
+      revealPage();
+    },
+  };
+}
 
 /** 絞り込みの行（bars）の読み上げの名前: text に、切り替えるキー（paletteFilterKeys。既定は Tab / ⇧Tab）を添える（キーのないものは省く） */
 export function usePaletteFilterLabel(text: string): string {
@@ -47,7 +62,6 @@ export function PaletteDialog({
   inputAfter,
   bars,
   footer,
-  onClose,
   children,
 }: {
   modal: PaletteModal;
@@ -59,16 +73,15 @@ export function PaletteDialog({
   inputAfter?: ReactNode;
   bars?: ReactNode;
   footer?: ReactNode;
-  onClose(): void;
   children: ReactNode;
 }) {
-  const { ref, backdropProps } = modal;
+  const { ref, dialogProps } = modal;
   const { activeId } = nav;
   useEffect(() => {
     if (activeId) ref.current?.querySelector(`#${CSS.escape(activeId)}`)?.scrollIntoView({ block: "nearest" });
   }, [activeId, ref]);
   return (
-    <dialog ref={ref} className={cx("palette floating", className)} aria-label={label} onClose={onClose} {...backdropProps}>
+    <dialog ref={ref} className={cx("palette floating", className)} aria-label={label} {...dialogProps}>
       <div className="palette-input bar">
         {icon}
         <input

@@ -21,6 +21,7 @@ import { startSubagentChildChat } from "./subagentChild";
 const chatDetachSchema = z.object({
   parent_chat_id: z.number().int().positive().nullable(),
   group_id: z.number().int().positive().nullable().optional(),
+  archived: z.literal(false).optional(),
 }) satisfies z.ZodType<ChatDetachBody>;
 
 export interface ChildChatRouteDeps {
@@ -107,7 +108,7 @@ export function childChatRoutes({ store, runner, providers, uploads, forked, cha
      */
     "POST /api/chats/:chatId/detach": {
       body: chatDetachSchema,
-      run: ({ chatId: chat, body }) => detachChat(store, (id) => runner.occupiedBy(id), chat, { parentId: body.parent_chat_id, groupId: body.group_id ?? null }),
+      run: ({ chatId: chat, body }) => detachChat(store, (id) => runner.occupiedBy(id), chat, { parentId: body.parent_chat_id, groupId: body.group_id ?? null, restore: body.archived === false }),
     },
   });
 }

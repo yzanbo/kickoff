@@ -1,7 +1,7 @@
 import "./ChatHeaderTitle.css";
 import "./DraftChatPage.css";
 import "./ChatColumn.css";
-import { useContext, useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import type { ProviderId } from "@shared/settings/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useChatHeaderItems, useChatHeaderRowHidden } from "@/features/conversation/ui/display/ChatDisplayMenu";
@@ -10,7 +10,7 @@ import { useChatDisplayMenu } from "@/features/conversation/ui/display/useChatDi
 import { useForegroundProvider } from "./useForegroundProvider";
 import { ChatFontSizeButton } from "@/features/conversation/ui/display/ChatFontSizeButton";
 import { TextWidthToggle, useWideText } from "@/features/conversation/ui/display/TextWidthToggle";
-import { TabVisibleContext } from "@/features/panel/ui";
+import { usePageVisible } from "@/foundation/ui/hooks/pageVisible";
 
 /**
  * 送る前のチャット（新しいチャット・新しい子チャットのタブ）の画面の枠。チャットの画面（ChatPane・ChatHeader）と同じ決まりで描く:
@@ -34,7 +34,7 @@ export function DraftChatPage({
   children: ReactNode;
 }) {
   const page = useRef<HTMLDivElement>(null);
-  const visible = useContext(TabVisibleContext);
+  const visible = usePageVisible();
   const draftKey = `draft:${useId()}`;
   // 初回送信を待たず、見出しで選んだ AI の使用状況をステータスバーに出す。裏のタブでは上書きしない。
   const noteForeground = useForegroundProvider(provider, draftKey, visible);

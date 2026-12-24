@@ -1,11 +1,10 @@
 import type { DragEvent } from "react";
-import { groupsApi } from "@/features/groups/ui";
-import { reportFailure } from "@/foundation/ui/kit/ask";
+import { groupsSettings, saveGroupOrder, useGroupsOf } from "@/features/groups/ui";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { moveInList } from "@/foundation/ui/lib/moveInList";
+import { readSetting } from "@/foundation/ui/storage";
 import { GROUP_DRAG_TYPE } from "@/features/chatList/ui";
-import type { TabCluster } from "./tabClusters";
+import { moveClusterGroup, type TabCluster } from "./tabClusters";
 
 /** 並べ替えられるまとまり（自分で作ったグループ。グループなし・作業場所・その他は動かさない） */
 const isCustomGroup = (c: TabCluster): c is TabCluster & { projectId: number; group: NonNullable<TabCluster["group"]> } =>
@@ -13,27 +12,26 @@ const isCustomGroup = (c: TabCluster): c is TabCluster & { projectId: number; gr
 
 /**
  * タブのまとまり（自分で作ったグループ）のチップをドラッグして、グループの並びを入れ替える（同じプロジェクトの中だけ）。
- * 並びは DB のグループの並び（position）をそのまま変えるので、サイドバー・全プロジェクトのボードのグループの列・ほかのパネルのチップもサーバーの知らせで同じ並びになる。
+ * サイドバーのグループの見出しを落としたときと同じ並べ替えを保存する（moveClusterGroup）ので、サイドバー・ボードのグループの列・ほかのパネルのチップもサーバーの知らせで同じ並びになる。
  * 並べ替えの線・薄くする見た目は、サイドバーのグループの並べ替えと同じ（kit/drag の useReorder。上から下へは相手の後ろ・下から上へは前）
  */
 export function useClusterReorder(clusters: TabCluster[] | null) {
   const groups = (clusters ?? []).filter(isCustomGroup);
-  const ids = groups.map((c) => c.group.id);
-  const projectOf = (groupId: number | undefined) => groups.find((c) => c.group.id === groupId)?.projectId;
+  const projectOf = (groupId: number) => groups.find((c) => c.group.id === groupId)?.projectId;
+  const groupsOf = useGroupsOf([...new Set(groups.map((c) => c.projectId))]);
   const reorder = useReorder({
-    keys: ids,
+    keys: groups.map((c) => c.group.id),
     type: GROUP_DRAG_TYPE,
     axis: "x",
     sideBy: "order",
     onStart: ensureAllRows,
     onMove: (from, to, side) => {
-      const next = moveInList(ids, from, to, side) ?? ids;
-      // 動いたグループのプロジェクト（並びが変わった最初の位置のグループ。同じプロジェクトの中でしか落とせない）
-      const projectId = projectOf(next.find((id, i) => id !== ids[i]));
+      // 同じプロジェクトの中でしか落とせない（dropProps の same）
+      const projectId = projectOf(from);
       if (projectId === undefined) return;
-      // ほかのプロジェクトのグループは並べ替えに入れない（そのプロジェクトのグループだけの並びを送る）
-      const own = next.filter((id) => projectOf(id) === projectId);
-      void groupsApi.reorderGroups(projectId, own).catch(reportFailure("グループを並べ替えられませんでした"));
+      const groupIds = groupsOf(projectId).map((g) => g.id);
+      const move = moveClusterGroup(groupIds, readSetting(groupsSettings.ungroupedAt(projectId)), from, to, side);
+      if (move) saveGroupOrder(projectId, move);
     },
   });
   return {

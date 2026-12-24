@@ -59,7 +59,6 @@ export function ConnectionPopover({ anchor, state, since, onClose, onOpenSetting
       side="above"
       gap={8}
       portal
-      escape="pass"
       title="接続の詳細"
       refresh={{ label: "接続を再確認", title: "再確認", busy: loading, onClick: reload }}
       label="接続の詳細"

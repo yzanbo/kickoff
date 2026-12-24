@@ -52,7 +52,6 @@ export function UsageDetailsPopover({ anchor, group, usage, status, refreshing, 
       align="end"
       gap={8}
       portal
-      escape="pass"
       title={<UsagePopoverTitle group={group} usage={usage} name={name} />}
       refresh={onRefresh && { label: "使用状況を更新", title: "更新", busy: refreshing, onClick: onRefresh }}
       label={`${name} の使用状況の詳細`}

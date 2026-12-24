@@ -46,12 +46,14 @@ export async function linkChatToTask(target: LinkTarget, chat: Chat, onFail?: On
   }
 }
 
-/** チャットをタスクから外す（直につないだものは外し、親から引き継いだものは引き継ぎを外す。そこから引き継いでいた子孫も外れる） */
-export async function unlinkChatFromTask(projectId: number, number: number, chat: Chat, onFail?: OnFail): Promise<void> {
+/** チャットをタスクから外す（直につないだものは外し、親から引き継いだものは引き継ぎを外す。そこから引き継いでいた子孫も外れる）。外したら true */
+export async function unlinkChatFromTask(projectId: number, number: number, chat: Chat, onFail?: OnFail): Promise<boolean> {
   try {
     putTaskDetail(projectId, await tasksApi("DELETE /api/projects/:projectId/tasks/:number/chats/:chatId", { params: { projectId, number, chatId: chat.id } }));
+    return true;
   } catch (e) {
     failWith("チャットをタスクから外せませんでした", onFail)(e);
+    return false;
   }
 }
 

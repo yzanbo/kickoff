@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { addKeys, keepAlive, rangeOf } from "./useMultiSelect";
+import { addKeys, keepAlive, rangeOf, removeKeys } from "./useMultiSelect";
 
 const order = ["a", "b", "c", "d", "e"];
 
@@ -26,6 +26,12 @@ test("keepAlive: いまない項目を外す（外すものがなければ同じ
   assert.equal(keepAlive(picked, new Set(order)), picked);
   assert.deepEqual(keepAlive(picked, new Set(["a", "b", "e"])), ["a", "e"]);
   assert.deepEqual(keepAlive(picked, new Set<string>()), []);
+});
+
+test("removeKeys: 渡した項目だけを外す（外すものがなければ同じ配列のまま）", () => {
+  const picked = ["a", "c", "e"];
+  assert.deepEqual(removeKeys(picked, new Set(["c", "d"])), ["a", "e"]);
+  assert.equal(removeKeys(picked, new Set(["b", "d"])), picked);
 });
 
 test("rangeOf: 同じ項目が 2 か所に並ぶときは、押した所の位置で範囲を決める", () => {

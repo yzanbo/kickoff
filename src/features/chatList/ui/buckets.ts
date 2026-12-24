@@ -11,11 +11,11 @@
  * 決まり（どこで分けても同じ）:
  * - もうないグループ（消した・まだ読み込んでいない）のチャット・下書きは「No Chat Group」に入れる
  * - プロジェクトで分けるときに並び projects を渡したら、そこにあるプロジェクトのまとまりだけを作る（全プロジェクトのボード: しまったものは出さない）
- * - 下書きの行き先: グループ = 作成先のグループ / プロジェクト = そのプロジェクト / 作業場所 = そのプロジェクトの本体
- *   （新しいチャットは本体で始まり、作業場所は送るときに選ぶため）/ タスク = タスクなし / 状態・タスクの状態 = 入れない（下書きは別に並べる）
+ * - 下書きの行き先: グループ = 作成先のグループ / プロジェクト = そのプロジェクト / 作業場所 = 始める作業場所
+ *   （選んだワークツリー。選んでいなければ本体）/ タスク = 送るとつなぐタスク（なければタスクなし）/ 状態・タスクの状態 = 入れない（下書きは別に並べる）
  * - タスク・タスクの状態はチャットに添えたタスク（Chat.task。同じプロジェクトのタスクだけ）で分ける
  * - 並び: プロジェクトの順（渡した並び → ほかは出てきた順）、その中は 固定 → グループ（サイドバーと同じ並び）・作業場所（本体 → ワークツリー
- *   （名前順）→ フォルダなし）・状態（作業中 → 回答待ち → 未読 → 既読）・タスク（タスクの一覧と同じ compareTasks）・タスクの大グループ（流れの順）
+ *   （名前順）→ フォルダなし）・状態（作業中 → 回答待ち → 未読 → 既読 → 失敗）・タスク（タスクの一覧と同じ compareTasks）・タスクの大グループ（流れの順）
  *   → グループなし・タスクなし、いちばん後ろにアーカイブ済み → その他。
  *   まとまりの中のチャットは最後に動いた順
  * - アーカイブ済みを各まとまりの中に入れる（archived: "perBucket"）ときは、いちばん外の階層のまとまりの archived に、そのまとまりのアーカイブ済み
@@ -32,7 +32,7 @@ import { chatHead, draftHead, seedHeads } from "./bucketHeads";
 import { byActive } from "@/features/chat/ui";
 import { EMPTY_STATE_COUNTS, stateCounts, type ApprovalIndex, type StateCounts } from "@shared/chat/stateCounts";
 
-/** まとまりの分け方（1 階層。task = つないだタスク / taskState = つないだタスクの状態。まとまりは状態の大グループ） */
+/** まとまりの分け方（1 階層。task = つないだタスク / taskState = つないだタスクの状態。まとまりは状態の大グループ）。足すときに直す所は `docs/chat-lists.md` */
 export type BucketBy = "project" | "group" | "worktree" | "status" | "task" | "taskState";
 
 /**
@@ -46,12 +46,17 @@ export type BucketKind = "project" | "group" | "ungrouped" | "worktree" | "statu
 /** まとまりのタスク（チャットに添えたタスク・タスクの一覧の行のどちらからも作れる項目） */
 export type BucketTask = Pick<ChatTask, "number" | "name" | "state" | "state_changed_at">;
 
+/** 見出しのタスク（state が null は、まだ分からない: 下書きのタスクだけのまとまりで、タスクの一覧が届いていない・読めない） */
+export type HeadTask = BucketTask | (Pick<BucketTask, "number" | "name"> & { state: null });
+
 /** 下書き（送る前の新しいチャット）の作成先 */
 export interface DraftTarget {
   projectId: number;
   group?: number;
   /** 始める作業場所のワークツリーのフォルダ（なければ本体） */
   worktree?: string;
+  /** 送るとつなぐタスク（番号と、始めたときの名前） */
+  task?: Pick<BucketTask, "number" | "name">;
 }
 
 /** まとまりの見出し（どのまとまりか。中身はまだ入れない） */
@@ -78,7 +83,7 @@ export interface BucketHead {
   /** 要対応の状態の見出し（サイドバーの要対応。列にない failed もある） */
   state?: AgentState;
   /** task のときのタスク */
-  task?: BucketTask;
+  task?: HeadTask;
   /** taskPhase のときの大グループ（null はタスクなしの列） */
   taskPhase?: TaskPhase | null;
 }
@@ -146,6 +151,12 @@ const KIND_RANK: Partial<Record<BucketKind, number>> = { pinned: 0, ungrouped: 2
 /** タスクの大グループの列の順（流れの順。タスクなしはいちばん後ろ） */
 const taskPhaseRank = (phase: TaskPhase | null): number => (phase === null ? TASK_PHASES.length : TASK_PHASES.indexOf(phase));
 
+/** タスクのまとまりどうしの並び（タスクの一覧と同じ順。状態のまだ分からないものは、その後ろに番号の小さい順） */
+function compareHeadTasks(a: HeadTask, b: HeadTask): number {
+  if (a.state !== null && b.state !== null) return compareTasks(a, b);
+  return Number(a.state === null) - Number(b.state === null) || a.number - b.number;
+}
+
 /**
  * 同じ種類のまとまりどうしの並び（グループはサイドバーの並び、作業場所は本体が先、状態はカンバンの列の順、タスクはタスクの一覧と同じ順、
  * タスクの大グループは流れの順）
@@ -154,7 +165,7 @@ function compareWithin(a: BucketHead, b: BucketHead): number {
   if (a.group && b.group) return a.group.position - b.group.position || a.group.id - b.group.id;
   if (a.place && b.place) return compareWorkplaces(a.place, b.place);
   if (a.column && b.column) return byUrgency(a.column, b.column);
-  if (a.task && b.task) return compareTasks(a.task, b.task);
+  if (a.task && b.task) return compareHeadTasks(a.task, b.task);
   if (a.taskPhase !== undefined && b.taskPhase !== undefined) return taskPhaseRank(a.taskPhase) - taskPhaseRank(b.taskPhase);
   return 0;
 }

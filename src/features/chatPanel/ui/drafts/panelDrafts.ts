@@ -6,6 +6,7 @@ import { chatsPanel, type NewChatSeed } from "@/features/chat/ui";
 import {
   createNewChatDraft,
   discardNewChatDraft,
+  draftBodyOf,
   draftMoved,
   draftTitleOf,
   newChatDraft,
@@ -25,13 +26,13 @@ import { draftTabPlaces, draftTabSpot, followedPanels, subscribeFollowedPanels, 
 export interface PlacedDraft extends NewChatDraft {
   /** タブのある欄（surface.ts の panelKey） */
   panel: string;
-  /** その欄で表示しているか（欄が開いていて、どれかのペインで表示中。ボードのカードを選択中に見せる） */
+  /** その欄で表示しているか（欄が開いていて、どれかのペインで表示中。欄のある画面を見ているとは限らない。useDraftSelected） */
   showing: boolean;
   /** サイドバーの「固定」に出すか */
   pinned: boolean;
 }
 
-export { draftTitleOf };
+export { draftBodyOf, draftTitleOf };
 
 /** 下書きを指す値（ドラッグで渡す。どの欄のパネルの、どのタブか。タブのキーは下書きのキー） */
 export type { DraftRef };
@@ -102,8 +103,8 @@ export function useDraftsInPanels(panels: readonly string[]): PlacedDraft[] {
   }, [all, sig]);
 }
 
-/** 新しいチャットのタブを最後に開いたもの（欄ごと。開発時の effect の二重実行で、同じタブを 2 つ開かないように） */
-const lastNew = new Map<string, { target: string; key: string; at: number }>();
+/** 新しいチャットのタブを最後に開いたもの（欄ごと。開発時の effect の二重実行で、同じタブを 2 つ開かないように。sig は作成先と初めの中身） */
+const lastNew = new Map<string, { sig: string; key: string; at: number }>();
 
 /**
  * 新しいチャット（下書き）を作ってタブを開き、そのキーを返す（ボードや列・グループの＋、サイドバーの＋など）。押すたびに新しい下書きを作る
@@ -111,10 +112,10 @@ const lastNew = new Map<string, { target: string; key: string; at: number }>();
  */
 export function openNewChat(panel: string, target: NewChatDraftTarget, seed?: NewChatSeed, fields?: Parameters<typeof createNewChatDraft>[3]): string {
   // 同じ指定でほぼ同時に呼ばれたとき（開発時の effect の二重実行）だけ 1 つにまとめる（初めの入力があるものは利用者の操作なのでまとめない）
-  const sig = `${target.projectId}:${target.group ?? ""}:${target.worktree ?? ""}`;
+  const sig = JSON.stringify([target, fields]);
   const recent = lastNew.get(panel);
-  const key = !seed && recent && recent.target === sig && Date.now() - recent.at < 100 ? recent.key : newTabKey("new");
-  lastNew.set(panel, { target: sig, key, at: Date.now() });
+  const key = !seed && recent && recent.sig === sig && Date.now() - recent.at < 100 ? recent.key : newTabKey("new");
+  lastNew.set(panel, { sig, key, at: Date.now() });
   createNewChatDraft(key, target, seed, fields);
   openTab(panel, newChatTab(key));
   return key;
@@ -160,7 +161,7 @@ export function openDraftSplit(draft: DraftRef, dir: SplitDir) {
   if (pane) splitPane(draft.panel, pane.id, dir, "after", draft.key);
 }
 
-/** 下書きに名前を付ける（空なら外して「New Chat」に戻す） */
+/** 下書きに名前を付ける（空なら外して、付ける前の表示名（書き始めの行か New Chat）に戻す） */
 export function setDraftTitle(draft: DraftRef, title: string) {
   if (forwardPanelOp({ op: "setDraftTitle", draft: refOf(draft), title })) return;
   patchNewChatDraft(draft.key, { title: title.trim() || undefined });

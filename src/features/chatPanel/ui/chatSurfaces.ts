@@ -38,7 +38,7 @@ const chatSideSurface = defineSurface({
   id: "agents",
   label: "チャットの画面の右の欄",
   accepts: ["subagent", "file"],
-  closeOnEsc: "focused",
+  closeOnEsc: true,
   whenEmpty: "close",
   closeButton: { icon: PanelRightClose, label: "右の欄を閉じる", keys: panelKeys.close, at: "end" },
   splitButtons: false,

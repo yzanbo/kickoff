@@ -69,6 +69,7 @@ export function createKeyedStore<K extends string | number, T>(options: KeyedSto
     notify(key);
   }
 
+  /** reload を待っているものに答える。値を変える（change）より先に呼ぶ: 変化の知らせの中で頼まれた reload は、次の読み込みを待つ */
   function settle(entry: Entry<T>, result: { data: T } | { error: unknown }) {
     for (const waiter of entry.waiters.splice(0)) {
       if ("data" in result) waiter.resolve(result.data);
@@ -136,9 +137,9 @@ export function createKeyedStore<K extends string | number, T>(options: KeyedSto
           change(key, entry, { data, error: undefined });
           return start(key, entry);
         }
+        settle(entry, { data });
         change(key, entry, { data, error: undefined, loading: false });
         scheduleRefresh(key, entry);
-        settle(entry, { data });
       },
       (error: unknown) => {
         if (!current()) return;
@@ -150,8 +151,8 @@ export function createKeyedStore<K extends string | number, T>(options: KeyedSto
         // 失敗は覚えない（前に届いた値は出したまま、しばらくしてから・つながったときに取り直す）
         entry.stale = true;
         scheduleRetry(key, entry);
-        change(key, entry, { error: errorMessage(error), loading: false });
         settle(entry, { error });
+        change(key, entry, { error: errorMessage(error), loading: false });
       },
     );
   }
@@ -271,9 +272,9 @@ export function createKeyedStore<K extends string | number, T>(options: KeyedSto
       entry.request++;
       stopRetry(entry);
       Object.assign(entry, { replay: null, again: false, stale: false, failures: 0, retryAt: 0, loadedAt: timers.now() });
+      settle(entry, { data: value });
       change(key, entry, { data: value, error: undefined, loading: false });
       scheduleRefresh(key, entry);
-      settle(entry, { data: value });
     },
     update,
     invalidate(key) {

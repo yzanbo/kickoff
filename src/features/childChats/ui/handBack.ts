@@ -81,7 +81,7 @@ export async function handOffTurn(child: Chat, turnEventId: number, via: Handoff
     return null;
   }
   if (via === "composer") handBackToParent(child, result.text, { chat_id: child.id, title: chatTitle(child.title) });
-  await afterHandoff(knownChat(child.id) ?? child, handoffAfterFor(after, via)).catch(reportFailure("子チャットを片付けられませんでした"));
+  await afterHandoff(knownChat(child.id) ?? child, handoffAfterFor(after, via));
   return result;
 }
 

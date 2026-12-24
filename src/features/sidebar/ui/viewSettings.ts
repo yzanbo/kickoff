@@ -9,7 +9,7 @@ import { storage } from "./storage";
 
 /**
  * 項目の設定（ビューはこの組を覚えるだけで、当てるときにそれぞれの設定へ書く）。
- * キーは保存したビュー（savedViews）の state のキーなので変えない（1 つでも合わないと、そのビューを捨てるため。parseSidebarViewState）
+ * キーは保存したビュー（savedViews）の state のキーなので変えない（変えると、前に保存したビューの値を読めず、設定の初めの値になるため。parseSidebarViewState）
  */
 export const VIEW_SETTINGS = {
   layout: storage.settings.layout,

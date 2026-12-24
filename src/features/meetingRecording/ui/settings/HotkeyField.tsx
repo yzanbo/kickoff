@@ -31,11 +31,13 @@ function HotkeyKeys({ value, onChange }: { value: string | null; onChange: (next
     stop();
     onChange(got.accelerator);
   };
+  // 覚えていない間はふつうのボタン（印を付けたままだと、ピントがあるだけで ⌘K などが効かなくなる）
+  const capture = capturing ? keyCaptureProps : {};
   return (
     <>
       <span className="meeting-recording-hotkey">
         <kbd>{hotkeyText(value)}</kbd>
-        <button type="button" className="btn" data-size="sm" {...keyCaptureProps} onKeyDown={onKeyDown} onBlur={stop} onClick={() => (capturing ? stop() : setCapturing(true))}>
+        <button type="button" className="btn" data-size="sm" {...capture} onKeyDown={onKeyDown} onBlur={stop} onClick={() => (capturing ? stop() : setCapturing(true))}>
           {capturing ? "キーを押してください（Esc でやめる）" : "キーを変える"}
         </button>
         {value !== null && !capturing && (

@@ -3,8 +3,11 @@
 import { ALWAYS_OPEN, foldRule, type FoldRule } from "@/foundation/ui/hooks/foldRule";
 import { opensByDefault, type BucketKind, type ChatBucket } from "@/features/chatList/ui";
 
-/** 見出し: fold = 開閉する見出し / none = 見出しなし（中身は開閉の包みに入れる）/ bare = 見出しも開閉の包みもなく、中身だけ */
-export const HEAD_FORMS = ["fold", "none", "bare"] as const;
+/**
+ * 見出し: fold = 開閉する見出し / dragging = 開閉する見出しを、チャットをドラッグしている間だけ（ほかの間は none と同じ）/
+ * none = 見出しなし（中身は開閉の包みに入れる）/ bare = 見出しも開閉の包みもなく、中身だけ
+ */
+export const HEAD_FORMS = ["fold", "dragging", "none", "bare"] as const;
 export type HeadForm = (typeof HEAD_FORMS)[number];
 
 /** 中身の代わりに描く案内: start = 「最初のチャットを始める」/ nothing = 何も描かない */
@@ -25,9 +28,12 @@ export interface BucketView {
   splitPinned: boolean;
   /** 中身の代わりの案内（null = 案内のないまとまり） */
   empty: EmptyGuides | null;
-  /** チャットをドラッグしている間だけ出す（空の「タスクなし」。タスクから外す落とし先として） */
+  /** まとまりごと、チャットをドラッグしている間だけ出す（空の「タスクなし」。タスクから外す落とし先として） */
   whileDragging: boolean;
 }
+
+/** 見出しを描くか（dragging: チャットをドラッグしているか） */
+export const showsHead = (view: BucketView, dragging: boolean): boolean => view.head === "fold" || (view.head === "dragging" && dragging);
 
 /** ページのまとまりの出し方を決めるのに要る、ページの組み立ての結果（pageBucketsModel） */
 export interface PageLayout {
@@ -35,7 +41,7 @@ export interface PageLayout {
   mainKey: string;
   /** 自分で作ったグループの見出しを出すか */
   showGroups: boolean;
-  /** 「No Chat Group」の見出しを出すか */
+  /** 「No Chat Group」の見出しをいつも出すか（出さなければ、ドラッグの間だけ出す） */
   ungroupedHead: boolean;
   /** 見出しの下の一覧の案内 */
   guides: EmptyGuides;
@@ -63,8 +69,9 @@ const PAGE_VIEWS: Record<BucketKind, (b: Bucket, parent: Bucket | null, page: Pa
   // 固定（グループ・作業場所の中の固定は、分けたときの小見出し）
   pinned: (b, parent) => (parent ? { ...BASE, head: "bare" } : folded(b)),
   group: section,
-  // グループの見出しを出していなければ見出しの下の一覧。出していれば、見出しを隠しても覚えた開閉のまま包む
-  ungrouped: (b, _parent, page) => (page.showGroups ? { ...section(b), head: page.ungroupedHead ? "fold" : "none", empty: page.guides } : mainView(page, true)),
+  // グループの見出しを出していなければ見出しの下の一覧。出していれば、見出しを隠しても覚えた開閉のまま包み、ドラッグの間だけ見出しを
+  // グループから外す落とし先として出す（中身がなく、見出しがないと落とす高さがない）
+  ungrouped: (b, _parent, page) => (page.showGroups ? { ...section(b), head: page.ungroupedHead ? "fold" : "dragging", empty: page.guides } : mainView(page, true)),
   worktree: section,
   status: section,
   task: section,

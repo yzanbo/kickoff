@@ -4,7 +4,6 @@
 // 送る前の新しいチャットのタブは、サイドバーの下書きの行と同じ項目（DraftMenuItems。チャットの項目のうち下書きでもできるもの）を同じ並びで
 import { GitBranch, MessageSquare, Pencil, SquarePen } from "lucide-react";
 import type { Chat } from "@shared/chat/types";
-import { alert } from "@/foundation/ui/kit/ask";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { chatCommands, chatPaneSlot, screenAt, useKnownChat, type NewChatPlace } from "@/features/chat/ui";
 import { ChatMenuItems } from "@/features/chatList/ui";
@@ -66,7 +65,6 @@ function ChatItems({ chat, ...props }: TabMenuProps<PanelTab> & { chat: Chat }) 
       place="tab"
       onRename={onRename}
       onClose={onClose}
-      onError={(m) => void alert("操作できませんでした", m)}
       onNewChat={newChatIn(props)}
       before={
         <>

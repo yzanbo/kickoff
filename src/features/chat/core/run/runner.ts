@@ -6,7 +6,7 @@ import { workChains } from "./workChains";
 import { waitingWork } from "./waitingWork";
 import { rechecks } from "./rechecks";
 import type { HoldTarget, WorkplaceHold } from "./workplaceHolds";
-import { withIdleChat, type IdleChat, type IdleChatOptions } from "./idle";
+import { withIdleChat, withIdleChats, type IdleChat, type IdleChatOptions } from "./idle";
 import { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
 import type { ChatRunState, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import { TurnEndTasks, type TurnEndKind, type TurnEndTask } from "@/features/chat/core/turnEnd";
@@ -107,6 +107,8 @@ export interface ChatRunPort {
   message(chatId: number, body: SendBody, internal?: InternalSendOptions): Promise<SendResult>;
   /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts。作業場所の移動が使う） */
   withIdleChat<T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions): Promise<T>;
+  /** いくつかのチャットを、まとめて作業中に数えている間に行う（子孫ごとほかのプロジェクトへ移すとき。1 件でも作業中なら、何もせずに 409） */
+  withIdleChats<T>(chatIds: readonly number[], why: PrepareReason, action: string, fn: () => Promise<T>, opts?: Pick<IdleChatOptions, "check">): Promise<T>;
   /** 作業の終わりに行う予約（turnEnd.ts） */
   reserveAtTurnEnd(chatId: number, task: TurnEndTask): boolean;
   cancelTurnEnd(chatId: number, kind: TurnEndKind): TurnEndTask | null;
@@ -184,6 +186,7 @@ export function createChatRunner(deps: RunnerDeps) {
     enterWorkplace: <T>(folder: string | null | undefined, fn: () => Promise<T>) => shell.holds.whileEntering(folder, fn),
     /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts） */
     withIdleChat: <T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions) => withIdleChat(shell, chatId, why, action, fn, opts),
+    withIdleChats: <T>(chatIds: readonly number[], why: PrepareReason, action: string, fn: () => Promise<T>, opts?: Pick<IdleChatOptions, "check">) => withIdleChats(shell, chatIds, why, action, fn, opts),
     /** 作業中の様子（チャットの詳細の live。SSE の chat_live と同じ形） */
     live: (chatId: number): ChatLive => shell.runs.live(chatId),
     /** 移り変わる状態（読むだけ。筋書きのテストが送る準備・足している途中かを見る） */

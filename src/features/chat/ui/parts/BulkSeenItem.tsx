@@ -10,7 +10,7 @@ import { useChats, useChildChats } from "@/features/chat/ui/store/knownChats";
 
 /** 未読の印だけを消す（失敗は残す。手で未読にした覚えも外す）。消せなかったものは最後にまとめて知らせる */
 export const markTargetsSeen = (plan: BulkSeenPlan) =>
-  eachChat(plan.targets, "既読に", (chat) => {
+  eachChat(plan.targets, "既読にできませんでした", (chat) => {
     readHolds.release(chat.id);
     return chatsApi.clearUnread(chat.id);
   });

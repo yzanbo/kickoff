@@ -1,10 +1,8 @@
-import { errorMessage } from "@shared/foundation/errors";
 import { groupSlots, type GroupSlot } from "@shared/projects/groups";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { alert } from "@/foundation/ui/kit/ask";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
-import { projectGroupsApi } from "@/features/projects/ui/api/projectGroups";
+import { saveProjectGroupOrder } from "@/features/projects/ui/projectOrder";
 import { PROJECT_GROUP_DRAG_TYPE } from "./dragTypes";
 import { useProjectGroups } from "./store";
 
@@ -27,7 +25,7 @@ export function useSlotReorder() {
     onStart: ensureAllRows,
     onMove: (from, to, side) => {
       const order = (moveInList(keys, from, to, side) ?? keys).map((key) => (key === "none" ? null : key));
-      projectGroupsApi("PUT /api/project-groups/order", { body: { order } }).catch((e: unknown) => alert("並べ替えられませんでした", errorMessage(e)));
+      void saveProjectGroupOrder(order);
     },
   });
   return {

@@ -7,7 +7,7 @@ import type { BusEvent } from "@shared/foundation/contract";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { setup } from "@/app/core/testing/testServer";
 import { until } from "@/app/core/testing/testCore";
-import { chatOf } from "@/features/chat/core/testing";
+import { chatOf, eventsOf, untilIdle } from "@/features/chat/core/testing";
 
 const FEATURES = ["notes", "settings", "trash", "database", "workplaceMove"] as const;
 
@@ -110,6 +110,29 @@ test("欄の間: 作業中のノートのチャット・同じ名前・アーカ
   assert.match(unavailable.body.error, /共通のノートを使えないため/);
   assert.ok(fs.existsSync(path.join(projectDir, "案.md")));
   assert.equal(store.chats.get(chatId)?.project_id, project.id);
+});
+
+test("欄の間: フォルダごと動かしている途中に、まだ移していないノートのチャットへ送った指示は預かり、ノートもチャットも移し終えてから、移した先で送る", async () => {
+  const ctx = await setupTransfer();
+  const { project, other, store, provider, api, create, move, noteChat } = ctx;
+  const files = ["設計/画面.md", "設計/DB.md"];
+  const ids: number[] = [];
+  for (const file of files) {
+    await create(project.id, file);
+    ids.push(await noteChat(project.id, file));
+  }
+  provider.onCopy = async () => {
+    provider.onCopy = null;
+    for (const chatId of ids) await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "途中で送った", when: "now" } });
+  };
+  assert.equal((await move(project.id, { from: "設計", to: "設計", to_project_id: other.id })).status, 200);
+  await until(() => provider.prompts.filter((p) => p === "途中で送った").length === 2);
+  for (const id of ids) {
+    await untilIdle(ctx, id);
+    const order = (await eventsOf(ctx, id)).flatMap((e) => (e.type === "workplace_moved" ? ["（移した）"] : e.type === "user" ? [e.data.text] : []));
+    assert.deepEqual([store.chats.get(id)?.project_id, order], [other.id, ["整えて", "（移した）", "途中で送った"]]);
+  }
+  assert.equal(provider.lastCwd, other.repo_path);
 });
 
 test("欄の間: 動かしたノートの外の画像の許可も行き先のプロジェクトへ付いていき、元の場所では外れる", async () => {

@@ -56,7 +56,7 @@ function setup() {
     store.chats.write(chatId, { project_id: input.projectId, group_id: null, worktree_path: null });
     return store.chats.get(chatId)!;
   };
-  const transfer = createNoteTransfer({ notes: service, store, occupiedBy: (chatId) => (busy.has(chatId) ? "busy" : null), moveChat, common, refusalOf: () => null });
+  const transfer = createNoteTransfer({ notes: service, store, occupiedBy: (chatId) => (busy.has(chatId) ? "busy" : null), withIdleChats: (_ids, _why, _action, fn) => fn(), moveChat, common, refusalOf: () => null });
   // AI に見せないノートの場所（テストが足す）
   const hidden: string[] = [];
   // 見つからないノートの探し方（テストが足す）

@@ -3,8 +3,8 @@
 チャットの店・操作と、AI のツールの開く頼みを画面で開くところ。
 
 ## 地図
-- `store/`: 店・知っているチャット `knownChats.ts`（部品から ID で引く `useKnownChat`・並びで引く `useKnownChats` は `knownChatHooks.ts`）・確かめに出す子孫と固定の数 `chatFamilies.ts`（コアはアーカイブ済みの子の下まで片付けるので、アーカイブ済みの一覧も読んでから数える）・回答待ち `approvals.ts`・セレクター `defineChatSelector`
-- `chatActions.ts`（アーカイブ・削除・移動）・キーの操作 `chatCommands.ts`・`closeChat.ts`・`places.ts`（右の欄・パネルの住所）・`screen/mainChat.ts`（`MainChatContext`・ツールパネルが見ているチャット `ViewingChatContext`）・`screen/chatHost.ts`（`ChatHost.inToolPanel`）・設定 `storage.ts` の `fileOpenIn`（既定 `toolPanel`）
+- `store/`: 店・知っているチャット `knownChats.ts`（部品から ID で引く `useKnownChat`・並びで引く `useKnownChats` は `knownChatHooks.ts`）・確かめに出す子孫と固定の数 `chatFamilies.ts`（コアはアーカイブ済みの子の下まで片付ける・移すので、アーカイブ済みの一覧も読んでから数える）・回答待ち `approvals.ts`・セレクター `defineChatSelector`
+- `chatActions.ts`（アーカイブ・削除・移動。まとめては `eachChat` で 1 件ずつ送り、断られたものを知らせ、済んだもの（`settledOf`）を `onSettled` に渡す。移す確かめの文は `moveProjectModel.ts`）・キーの操作 `chatCommands.ts`・`closeChat.ts`・`places.ts`（右の欄・パネルの住所）・`screen/mainChat.ts`（`MainChatContext`・ツールパネルが見ているチャット `ViewingChatContext`）・`screen/chatHost.ts`（`ChatHost.inToolPanel`）・設定 `storage.ts` の `fileOpenIn`（既定 `toolPanel`）
 - `restrictions/`: 制限ボタンとポップオーバー `ChatRestrictionsControl`・警告 `RestrictionNotice`・下書き選択 `useDraftRestrictions`・純粋計算 `chatRestrictionsModel`（`provider` は props で受け、オフ時のみ確認ダイアログ）
 - `open/aiOpenRequests.ts`: AI の開く頼み（`open_view`）を、画面のいまの開き方で開く。開く前に `recordAiOpened`（`open/aiOpenRecents.ts`）が、AI が開いた印を付けて ⌘K の最近開いたものに載せる（開く受け手は印を知らない）
 - `open/openChat.ts`: チャットを開く。場所（パネル・流れの中・右の欄・別ウィンドウ）の条件は `chatOpenPlace` 1 つ（開いたあとのピントなど、場所で変わる処理もこれで決める）

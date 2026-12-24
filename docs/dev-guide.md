@@ -13,17 +13,20 @@
 
 ### フィクスチャ開発版（ポート 4319・CDP 9335）
 - `npm run dev:fixture` は利用者の開発版と同時に Electron ごと動かせる。別ブランチ由来の DB で起動しないときは先に `npm run fixture:seed` を流す。
-- macOS の「ウインドウを開き直しますか」を抑えるには `npm run dev:fixture -- -- -ApplePersistenceIgnoreState YES` で起動する。
+- 画面が空のままなら何度か読み込み直す（Mac が重いと、開発サーバーへの接続が断られる）。
+- macOS の「ウインドウを開き直しますか」は `npm run dev:fixture -- -- -ApplePersistenceIgnoreState YES` で抑える。
 - 終わったら `node scripts/perf/quit-dev.mjs --fixture` で止め、`npm run fixture:seed` でデータを元に戻す。
-- `scripts/devtools/cdp.mjs` の `api()` は `--fixture` を付けないと 4318（利用者の開発版）につなぐ。フィクスチャ向けスクリプトは必ず `--fixture` を付けて実行し、書き込む前に `/api/status` の `port` が 4319 か確かめる。
+- `scripts/devtools/cdp.mjs` の `api()` は `--fixture` を付けないと 4318（利用者の開発版）につなぐ。必ず付けて実行し、書き込む前に `/api/status` の `port` が 4319 か確かめる。
 - 別のワークツリーのフィクスチャが動いていると、自分の `dev:fixture` は終了コード 0 で終わり、`--fixture` のスクリプトは相手に書き込む。起動したら `lsof -nP -iTCP:4319 -sTCP:LISTEN` の PID を `ps` で見て、自分のワークツリーか確かめる。
 
 ### コア単体の一時起動
 - 開発版が他で動いているとき、コアの API だけを通し確認するには `KICKOFF_DATA_DIR=<一時フォルダ> KICKOFF_PORT=4399 npx tsx src/app/core/daemon.ts` と `<data>/token` の Bearer を使う。
 - 起動直後に `PUT /api/settings` で `notes_dir`（必要なら `common_notes_dir` も）を一時フォルダへ変える（変えないと `~/Documents` にフォルダが作られる）。終了時は `npx` ではなく子の `node … daemon.ts` に SIGTERM を送る。
-- 砂場内の一時コアでは Claude の再開（`~/.claude/projects` 書き込み不可）と Codex（`~/.codex` 書き込み不可）が動かないため、実 AI の確認は `fixture:seed` → `dev:fixture` を使う。
+- 砂場内の一時コアでは `~/.claude/projects` と `~/.codex` に書けず、Claude の再開と Codex が動かないため、実 AI の確認は `fixture:seed` → `dev:fixture` を使う。
 
 ## 2. CDP・画面・クリップボード・メモリ計測
+
+- 一覧の見た目と並びの比較は `node scripts/devtools/snap-all.mjs`（使い方は頭の説明）。
 
 ### localStorage の復元
 - 開発版の表示設定を CDP や画面操作で変えたら、元の値を控えて必ず戻す。

@@ -37,6 +37,21 @@ test("下書き: 下書きの店に作ってタブを開き、タブのある欄
   assert.equal(draftOf(a), undefined);
 });
 
+test("下書き: 続けて 2 回開いても、作成先も初めの中身も同じなら 1 つにまとめる（開発時の effect の二重実行）。タスクや文が違えば別の下書きにする", () => {
+  useChatPanelTestStore();
+  vi.spyOn(Date, "now").mockReturnValue(1_000);
+  onTestFinished(() => void vi.restoreAllMocks());
+  const panel = "kanban:7";
+  const task = (number: number) => ({ task: { number, name: `タスク${number}` } });
+  const first = openNewChat(panel, { projectId: 7 }, undefined, task(1));
+  assert.equal(openNewChat(panel, { projectId: 7 }, undefined, task(1)), first);
+  const second = openNewChat(panel, { projectId: 7 }, undefined, task(2));
+  const third = openNewChat(panel, { projectId: 7 }, undefined, { text: "書きかけ" });
+  assert.deepEqual(keys(panel), [first, second, third]);
+  assert.deepEqual([first, second, third].map((key) => [draftOf(key)?.task?.number, draftOf(key)?.text]), [[1, ""], [2, ""], [undefined, "書きかけ"]]);
+  for (const key of [first, second, third]) discardDraft({ panel, key });
+});
+
 test("下書き: 起動したら、残した下書きを作成先のプロジェクトのチャットのパネルの閉じたタブとして戻す", () => {
   useChatPanelTestStore();
   const a = openNewChat("cwin:9:x", { projectId: 9 });

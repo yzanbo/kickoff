@@ -83,7 +83,6 @@ export function callbacksFor(
   { store, approvals, bus, usage, clock }: RunnerDeps,
   runtime: ChatRun,
   chat: Chat,
-  signal: AbortSignal,
   compact: boolean,
   compactTrigger: CompactTrigger,
   { pre: preCompactText, post: postCompactText }: { pre: string | null; post: string | null },

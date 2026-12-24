@@ -34,6 +34,7 @@ export function useSettingsItems(enabled: boolean): PaletteRows {
       icon: Icon ? <Icon size={15} /> : null,
       recent: row.recent,
       keys: null,
+      overDialog: true,
       run: () => openRow(row),
     };
   };

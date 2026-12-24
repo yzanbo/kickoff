@@ -43,7 +43,7 @@ export function ConnectionDialog({
   onSaved?: (connection: DbConnection) => void;
   onClose: () => void;
 }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false });
   const editing = connection !== null;
   const [form, setForm] = useState<ConnectionForm>(() => formOf(connection));
   const [url, setUrl] = useState("");
@@ -111,7 +111,7 @@ export function ConnectionDialog({
   };
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog db-connection-dialog" aria-label={editing ? "DB の接続を編集" : "DB の接続を追加"} onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog db-connection-dialog" aria-label={editing ? "DB の接続を編集" : "DB の接続を追加"} {...dialog.dialogProps}>
       <form className="app-dialog-body" onSubmit={(e) => void submit(e)}>
         <h2 className="app-dialog-title">{editing ? "DB の接続を編集" : "DB の接続を追加"}</h2>
         {!editing && (

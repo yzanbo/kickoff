@@ -17,7 +17,7 @@ export function useProjectChatDrops(projectOf: (id: number) => Project | undefin
     propsFor: (projectId: number) =>
       targets.propsFor("projectDot", projectId, { projectId }, (chats) => {
         const project = projectOf(projectId);
-        if (project) moveDroppedChatToProject(chats, project);
+        if (project) void moveDroppedChatToProject(chats, project);
       }),
     markOf,
   };

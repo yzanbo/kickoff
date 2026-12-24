@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import type { NewChatPlace } from "@/features/chat/ui";
 import { ArchivableItems, bucketMembers, ColumnBody, bucketTone, BucketChip } from "@/features/chatList/ui";
 import { UNGROUPED_SORT_ID } from "@/features/groups/ui";
+import { StatePartHead } from "./ColumnHead";
 import { DraftCards } from "./DraftCards";
 import { GroupColumnHead } from "./GroupColumnHead";
 import type { GroupBoardState } from "./useGroupBoard";
@@ -22,15 +22,12 @@ import type { BoardPart, GroupColumnModel } from "./boardModel";
 export function GroupSections({
   part,
   board,
-  onNewChat,
   render,
   foldPlace,
   list = false,
 }: {
   part: Extract<BoardPart<PlacedDraft>, { kind: "groups" }>;
   board: GroupBoardState;
-  /** グループの列の＋（そのグループで新しいチャットを始める。チャットタブで開く） */
-  onNewChat: (target: NewChatPlace) => void;
   /** カード（ボード）・行（リスト）の描き方 */
   render: (chat: Chat) => ReactNode;
   /** アーカイブ済みのまとまりの開閉を覚える場所（ボード） */
@@ -38,7 +35,6 @@ export function GroupSections({
   list?: boolean;
 }) {
   const { dropClass, reorder, dropProps } = board;
-  const { projectId } = part;
   // 最初に描く行の上限（hooks/useProgressiveRows.ts）: 横に並ぶ列（ボード）はどれにも同じだけ、縦に並ぶまとまり（リスト）は上から順に
   const budgets = useRowBudgets(
     part.columns.map((c) => c.active.length),
@@ -62,7 +58,7 @@ export function GroupSections({
         {...dropProps(g?.id ?? null)}
       >
         {/* 数は送る前の新しいチャット（下書き。New Chat）も 1 つと数える（サイドバーのグループの見出しと同じ） */}
-        <GroupColumnHead group={g} count={column.active.length + bucket.drafts.length} chats={bucketMembers(bucket)} board={board} onNewChat={() => onNewChat(g ? { projectId, group: g.id } : { projectId })} />
+        <GroupColumnHead group={g} count={column.active.length + bucket.drafts.length} chats={bucketMembers(bucket)} board={board} />
         <ColumnBody list={list}>
           <ArchivableItems
             active={column.active}
@@ -91,9 +87,7 @@ function StateParts({ parts, render }: { parts: NonNullable<GroupColumnModel<Pla
   return parts.map(({ bucket, chats }, i) => (
     <RowBudgetScope key={bucket.key} value={budgets[i]}>
       <div className="group-state-part">
-        <div className="group-state-head">
-          <BucketChip bucket={bucket} tone={bucketTone(bucket)} count={chats.length} chats={chats} />
-        </div>
+        <StatePartHead chip={<BucketChip bucket={bucket} tone={bucketTone(bucket)} count={chats.length} chats={chats} />} chats={chats} />
         <ProgressiveItems items={chats} render={render} />
       </div>
     </RowBudgetScope>

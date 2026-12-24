@@ -19,7 +19,7 @@ export const reduceProjects: ReduceTable<Project[]> = {
   project_deleted: (list, event) => (list.some((p) => p.id === event.id) ? list.filter((p) => p.id !== event.id) : list),
 };
 
-const projectsStore = createStore<Project[]>({ load: () => projectsApi.projects(), reduce: reduceProjects });
+export const projectsStore = createStore<Project[]>({ load: () => projectsApi.projects(), reduce: reduceProjects });
 
 /** いまのプロジェクトの一覧（部品の外から読む。まだ届いていなければ空） */
 export const currentProjects = (): Project[] => projectsStore.get().data ?? [];

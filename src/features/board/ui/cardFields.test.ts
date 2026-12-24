@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
-import { cardFieldSections, cardStatText, toggleCardField } from "./cardFields";
+import { CARD_FIELDS, cardFieldSections, cardStatText, toggleCardField } from "./cardFields";
 
 test("cardFieldSections: プロジェクトは全プロジェクトのボードだけ", () => {
   const items = (all: boolean) => cardFieldSections(all).flatMap((s) => s.items);
   assert.equal(items(true).includes("project"), true);
   assert.equal(items(false).includes("project"), false);
   assert.equal(items(false).includes("state"), true);
+});
+
+test("cardFieldSections: メニューの組に、全部の表示項目が 1 回ずつある", () => {
+  const items = cardFieldSections(true).flatMap((s) => s.items);
+  assert.deepEqual([...items].sort(), [...CARD_FIELDS].sort());
 });
 
 test("toggleCardField: 隠す・出すを入れ替え、項目の順にそろえる", () => {

@@ -169,7 +169,7 @@ const readsSyntax = (f) => f.text === undefined;
 const countText = (source, f) => (f.except ?? []).reduce((n, word) => n - (source.split(word).length - 1), source.split(f.text).length - 1);
 
 /**
- * 禁じる書き方が出る回数（forbid の call は関数の呼び出し、member は `a.b` の参照、new は new、exportExcept は並べた名前のほかの export。args を書けば引数の数、typeArgs を書けば型の引数も合うものだけ）。
+ * 禁じる書き方が出る回数（forbid の call は関数の呼び出し、member は `a.b` の参照、new は new、attr は JSX の `要素.属性`、exportExcept は並べた名前のほかの export。args を書けば引数の数、typeArgs を書けば型の引数も合うものだけ）。
  * text は文字そのもの（コメント・文字列・CSS も。言葉を禁じるため構文を読まずに数える。except の語は数えない）
  */
 export function countForbidden(file, source, forbid) {
@@ -187,6 +187,10 @@ export function countForbidden(file, source, forbid) {
       const name = memberName(node);
       if (name !== null) count += forbid.filter((f) => f.member === name).length;
     },
+    JSXOpeningElement(node) {
+      const attrs = node.attributes.filter((a) => a.type === "JSXAttribute").map((a) => `${node.name.name}.${a.name.name}`);
+      count += forbid.filter((f) => attrs.includes(f.attr)).length;
+    },
     ...Object.fromEntries(
       ["ExportNamedDeclaration", "ExportDefaultDeclaration", "ExportAllDeclaration"].map((type) => [
         type,
@@ -199,17 +203,26 @@ export function countForbidden(file, source, forbid) {
   return count;
 }
 
-/** 禁じる書き方: 決まりごとに、files に合うファイル（allow を除く。テストは既定で除く）に禁じた書き方が何回出るか。値は回数 */
+/** 禁じる書き方: 決まりごとに、files に合うファイル（allow を除く。テストは既定で除く）に禁じた書き方が何回出るか。値は回数。もう要らない allow も違反にする */
 export function checkPatterns(sources, config) {
   const layers = config.layers ?? {};
   const out = [];
   for (const rule of config.patterns ?? []) {
     const files = expandLayers(rule.files, layers);
-    const syntax = rule.forbid.some(readsSyntax);
-    for (const [file, source] of sources) {
-      if ((syntax && !isCodeFile(file)) || !matchesAny(file, files) || matchesAny(file, rule.allow ?? []) || skipsTest(file, rule, config, "exclude")) continue;
+    const codeOnly = rule.codeOnly || rule.forbid.some(readsSyntax);
+    // この決まりで見るファイル（例外を引く前）
+    const watched = [...sources].filter(([file]) => (!codeOnly || isCodeFile(file)) && matchesAny(file, files) && !skipsTest(file, rule, config, "exclude"));
+    const needed = new Set();
+    for (const [file, source] of watched) {
       const count = countForbidden(file, source, rule.forbid);
-      if (count > 0) out.push({ kind: "pattern", key: `pattern:${rule.name}:${file}`, value: count, message: `${file}: ${rule.message}（${count} か所）` });
+      if (count === 0) continue;
+      const excused = (rule.allow ?? []).filter((glob) => matchesAny(file, [glob]));
+      for (const glob of excused) needed.add(glob);
+      if (excused.length === 0) out.push({ kind: "pattern", key: `pattern:${rule.name}:${file}`, value: count, message: `${file}: ${rule.message}（${count} か所）` });
+    }
+    // 要らなくなった例外が残ると、そのファイルが見張られないままになる
+    for (const glob of rule.allow ?? []) {
+      if (!needed.has(glob)) out.push({ kind: "pattern", key: `pattern:${rule.name}:allow:${glob}`, value: 1, message: `決まり ${rule.name} の例外 ${glob} は、もう要らない（allow から消す。禁じた名前のほうを変えたのなら、forbid を新しい名前に直す）` });
     }
   }
   return out;

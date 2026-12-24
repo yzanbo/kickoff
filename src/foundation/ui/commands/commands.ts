@@ -5,6 +5,7 @@
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import { IS_MAC, isComposing, isTextField, type KeyInput } from "@/foundation/ui/lib/keys";
+import { innerOverlayKey } from "@/foundation/ui/lib/overlays";
 import type { Route } from "@/foundation/ui/navigation/router";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
 import { digitGroupsOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameKeyList, typesText, type HeldModifiers, type KeyCombo } from "./keyCombo";
@@ -15,6 +16,8 @@ export interface CommandContext {
   readonly route: Route | null;
   readonly projectId: number | null;
   readonly event?: KeyboardEvent;
+  /** ダイアログが開いているか（押すたびに画面を探さないよう、合う項目があったときだけ呼ぶ。省けば開いていない） */
+  dialogOpen?(): boolean;
   /** 1〜9 をまとめて持つ項目（digits）をそのキーで走らせたとき、押した数字の何番目か（0 から） */
   readonly digit?: number;
 }
@@ -59,6 +62,11 @@ export interface Command {
    * 本体で走らせる（探す・作る・設定など。省けば何もしない: 本体の部分の開閉・前の画面のように、見ていない本体を知らないうちに変えないもの）
    */
   fromPopout?: "main";
+  /**
+   * ダイアログを開いている間も、キーで走らせるか（省けば走らせない: 触れない後ろの画面が、見えない所で動かないように）。
+   * 付けるのは、上に重ねて開くもの（⌘K・設定）・ピントのある所を相手にするもの（⌘R）・後ろの画面の見た目を変えないもの（すべて保存・録音を止める）だけ
+   */
+  overDialog?: true;
   /**
    * 部品が先に使った（defaultPrevented）キーでも走らせるか（既定 false）。エディタ・ターミナルの中のキーは部品より先に振り分ける（keyPlaces.ts）
    * ので、この印によらない（Monaco は使ったキーをほかへ渡さないので、この印があっても届かない）
@@ -185,17 +193,17 @@ const typesTextAt = (entry: KeyEntry, combo: KeyCombo): boolean => typesNothing(
 export const matchedKeyOf = (e: KeyInput, entry: KeyEntry, mac: boolean, overrides?: KeyOverrides): KeyCombo | undefined =>
   currentKeysOf(entry, overrides).find((combo) => matchKey(e, combo, mac) && !(typesTextAt(entry, combo) && isTextField(e.target)));
 
-/** その項目のキーを押したか（部品が自分で判定する、その場所だけで効くキー。日本語入力の変換中のキーは合わない） */
+/** その項目のキーを押したか（部品が自分で判定する、その場所だけで効くキー。日本語入力の変換中のキーと、部品の中に描いたダイアログ・ポップオーバーの中で押したキー（innerOverlayKey）は合わない） */
 export function matchKeyOf(e: KeyInput, entry: KeyEntry, mac = IS_MAC): boolean {
-  return !isComposing(e) && matchedKeyOf(e, entry, mac) !== undefined;
+  return !isComposing(e) && !innerOverlayKey(e) && matchedKeyOf(e, entry, mac) !== undefined;
 }
 
 /**
- * 1〜9 をまとめて持つ項目（digits）のキーを押したなら、押した数字の何番目か（0 から。合わない・変換中は -1）。
+ * 1〜9 をまとめて持つ項目（digits）のキーを押したなら、押した数字の何番目か（0 から。matchKeyOf と同じ決まりで、合わなければ -1）。
  * 押したキーの文字でなく数字のキーの位置で決める（⌥・⇧ で出る文字が変わっても、修飾キーを変えても同じ番目で効く）
  */
 export function matchDigitOf(e: KeyInput, entry: KeyEntry, mac = IS_MAC): number {
-  const combo = isComposing(e) ? undefined : matchedKeyOf(e, entry, mac);
+  const combo = isComposing(e) || innerOverlayKey(e) ? undefined : matchedKeyOf(e, entry, mac);
   return combo === undefined ? -1 : digitOf(combo);
 }
 

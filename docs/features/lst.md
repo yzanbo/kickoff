@@ -9,11 +9,11 @@
 | LST-002 | 作成先のチップ付きの新しいチャット | sidebar | M |
 | LST-003 | プロジェクトを縦並び・スライドで並べる | sidebar | E:sidebar-slide-back,M |
 | LST-004 | スワイプ・丸・キーでプロジェクトを切り替える | sidebar | M |
-| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える（グループの境をまたぐと所属も変わる） | sidebar | T:projectDropPlan,M |
+| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える（グループの境をまたぐと所属も変わる。失敗したら知らせて、元のまま） | sidebar | T:projectDropPlan,projectOrder,E:project-reorder-pins,M |
 | LST-108 | プロジェクトをグループの見出しごとに並べ、畳む・見出しを並べ替える（スライドは丸の間に線） | sidebar | T:navSectionsModel,projects/core/groups/routes,M |
 | LST-006 | プロジェクトのカードで開閉し状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,E:sidebar-common-only-fold,M |
 | LST-007 | チャットを名前と中身で探す | sidebar | E:sidebar-closed-current,M |
-| LST-008 | チャットのまとめ方と並び順を選ぶ | chatList | T:bucketOrderModel,pageBucketsModel,E:sidebar-child-row-drop,M |
+| LST-008 | チャットのまとめ方と並び順を選ぶ（手での並べ替えに失敗したら知らせて、元のまま） | chatList | T:bucketOrderModel,pageBucketsModel,chatOrder,E:sidebar-child-row-drop,M |
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | E:sidebar-drop-one-of-two,sidebar-drop-marks,M |
@@ -21,24 +21,24 @@
 | LST-012 | 要対応のチャットを上にまとめて出す | sidebar | T:navLayoutModel,E:sidebar-next-chat,M |
 | LST-107 | 30 日動いていないチャットを、残り 7 日から左上の「もうすぐ消えるチャット」に出す。アーカイブしていないチャットは確かめてから、アーカイブしたチャットは行が見えていた日を 7 日数えてからゴミ箱へ。固定・作業中・送信待ち・終わっていないタスクのチャットは対象外。「あと 30 日残す」で数え直す | chatExpiry | T:chatExpiry/core/plan,chatExpiry/core/routes,M |
 | LST-013 | ビューのタブで見え方を切り替える | sidebar | M |
-| LST-014 | 見え方を調整してビューに保存する | sidebar | M |
+| LST-014 | 見え方を調整してビューに保存する | sidebar | T:viewFields,namedViews,useNamedViews,useSidebarViews,E:sidebar-view-settings,M |
 
 ## グループ・チャットの操作
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-015 | チャットのグループを作る・名前を変える・消す | groups | M |
-| LST-016 | チャットのグループと No Chat Group を並べ替える | groups | T:groups/groups |
-| LST-017 | チャットをドラッグでチャットのグループへ移す（複数も） | groups | T:groups/groups,E:sidebar-drag,drop-marks-move,sidebar-to-board-drop |
-| LST-018 | チャットのグループを選んで新しいチャットを始める | groups | M |
-| LST-019 | 右クリックで同じ場所に新しいチャット | chat | M |
+| LST-015 | チャットのグループを作る・名前を変える・消す（失敗は知らせる） | groups | T:groupDialogs,useGroupActions,useGroupCreate,sidebarGroupHeads,E:group-failure-notice,M |
+| LST-016 | チャットのグループと No Chat Group を並べ替える（失敗したら知らせて、元のまま） | groups | T:groups/groups,groupOrder,saveGroupOrder,settleUngroupedSpot,groupDrop,tabClusters,E:group-reorder |
+| LST-017 | チャットをドラッグでチャットのグループへ移す（複数も。ほかのウィンドウからも運べ、落とせなければ理由を知らせる。ボードのタスクのレーンの中なら、つなげたものだけ移す） | groups | T:groups/groups,groupDrop,dropActions,dropTargetModel,useDropReceiver,useTaskLaneDrop,E:sidebar-drag,drop-marks-move,sidebar-to-board-drop |
+| LST-018 | チャットのグループを選んで新しいチャットを始める（ボードのレーンの中なら、その作業場所・タスクで） | groups | T:NewChatItem,useGroupActions,GroupColumnHead,openTargets,E:new-chat-place,M |
+| LST-019 | 右クリックで同じ場所に新しいチャット | chat | T:NewChatItem,E:new-chat-place,M |
 | LST-020 | チャットの名前をその場で変える | chat | E:sidebar-rename-focus,sidebar-twice-marks,M |
 | LST-021 | チャットの名前を自動で付ける | chat | M |
-| LST-022 | 既読 / 未読（見出しでまとめて）・固定・セッション ID のコピー | chatList | T:bulkSeenModel,E:sidebar-read-focus,M |
+| LST-022 | 既読 / 未読（見出しでまとめて）・固定・セッション ID のコピー | chatList | T:bulkSeenModel,readToggle,E:sidebar-read-focus,M |
 | LST-023 | チャットのグループを変える（新しいグループも） | chatList | M |
-| LST-024 | チャットを別のプロジェクトへ移す（アーカイブしたプロジェクトへは移せない） | chat | T:routes.workplaceProject,dropPlan,E:sidebar-drop-marks,M |
+| LST-024 | チャットを別のプロジェクトへ移す（子チャットごと。グループへ落とせば、そのグループに入れる。アーカイブしたプロジェクトへは移せない） | chat | T:routes.workplaceProject,dropPlan,chatActions,moveProjectModel,E:sidebar-drop-marks,M |
 | LST-025 | アーカイブ・戻す・削除（確かめる・省ける。固定も外れ、固定を含むときは必ず確かめる） | chat | T:chatActions,routes.chatUpdate,routes.trashChats,M |
-| LST-026 | 右・下に分けて開く | chatList | M |
-| LST-027 | いくつも選んでまとめて操作する | chatList | T:rowOrderModel,boardModel,E:sidebar-range,sidebar-row-order,sidebar-twice-range,sidebar-range-redraw,board-range,board-card-order |
+| LST-026 | 右・下に分けて開く | chatList | E:pane-split,M |
+| LST-027 | いくつも選んでまとめて操作する（済んだものだけが選択から外れる。やめた・断られたものは、選んだまま残る） | chatList | T:rowOrderModel,board/ui/boardModel,selectionActions,E:selection-bar,sidebar-range,sidebar-row-order,sidebar-twice-range,sidebar-range-redraw,board-range,board-card-order |
 
 ## 状態と未読・下書き
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -46,8 +46,8 @@
 | LST-028 | 作業中・回答待ち・未読・失敗の印（失敗は手当てまで残す） | chat | T:state,stateOrder,M |
 | LST-029 | いまの作業を短い文で出す | chat | M |
 | LST-030 | 返答・完了・失敗で未読にする | chat | M |
-| LST-032 | 送る前のチャットを下書きとして並べる | chatPanel | M |
-| LST-033 | 下書きの名前・固定・グループ・プロジェクトを変える | chatPanel | M |
+| LST-032 | 送る前のチャットを下書きとして並べる | chatPanel | T:useDraftSelected,taskBuckets,DraftCards,M |
+| LST-033 | 下書きの名前・固定・グループ・プロジェクトを変える（名前は空にすると外れ、グループは消えると外れる） | chatPanel | T:draftGroups,DraftMenuItems,DraftRows,M |
 
 ## ボード
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -56,14 +56,14 @@
 | LST-035 | プロジェクトのボードをカンバンで見る | board | M |
 | LST-036 | ボード・リスト・フィードを切り替える | board | E:board-view |
 | LST-037 | 列の分け方（状態・グループ）を選ぶ | board | M |
-| LST-038 | レーンに分ける | board | E:board-drop-one-of-two,M |
-| LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:boardModel,projectDropPlan,M |
+| LST-038 | レーンに分ける | board | T:BoardLane,E:board-drop-one-of-two,M |
+| LST-109 | 全プロジェクトのボードのプロジェクトのレーンを、プロジェクトのグループの見出しで区切る（見出しで畳む・レーンのドラッグで並べ替えとグループの移動。並びと行き先はサイドバーと同じ） | board,projects | T:board/ui/boardModel,projectDropPlan,E:project-reorder-pins,M |
 | LST-039 | カードに出す項目を選ぶ | board | M |
-| LST-040 | 並び順を選ぶ | board | M |
-| LST-041 | 見え方をビューに保存する | board | M |
-| LST-042 | 名前・アーカイブ・作業場所で絞り込む | board | M |
-| LST-043 | 既読をまとめてアーカイブする | board | M |
-| LST-044 | カードを開く・名前を変える・右クリック | board | M |
+| LST-040 | 並び順を選ぶ | board | T:chatSort,urgency,M |
+| LST-041 | 見え方をビューに保存する | board | T:savedViews,namedViews,useNamedViews,useSavedViews,M |
+| LST-042 | 名前・アーカイブ・作業場所で絞り込む | board | T:worktreeFilter,M |
+| LST-043 | 既読をまとめてアーカイブする（いつも確かめ、断られたものを知らせる） | board | T:ArchiveAllButton,M |
+| LST-044 | カードを開く・名前を変える・右クリック | board | T:selectionModel,M |
 
 ## 欄とパネル・タブ
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -75,10 +75,10 @@
 | LST-051 | チャットのタブをサイドバーと連動させる | chatPanel | T:linkedTabs |
 | LST-052 | 新しいタブ（チャット・ブラウザ・ターミナル） | panel | M |
 | LST-053 | タブの ✕ で閉じ方を選ぶ | chat | M |
-| LST-054 | タブの右クリック・名前の変更 | panel | M |
+| LST-054 | タブの右クリック・名前の変更 | panel | T:useTabRename,chatTabKinds,M |
 | LST-055 | 「表示」のメニューでタブの見せ方を選ぶ | panel | M |
-| LST-056 | タブをグループ別・作業場所別にまとめる | chatPanel | M |
-| LST-057 | まとまりのチップから一覧・畳む・隠す | chatPanel | M |
+| LST-056 | タブをグループ別・作業場所別・タスク別にまとめる | chatPanel | T:tabClusters,tabPlacement,clusterTabDrop,M |
+| LST-057 | まとまりのチップから一覧・畳む・隠す（数に子チャットも） | chatPanel | T:familyCounts,tabClusters,M |
 | LST-058 | ペインに分けて並べる | panel | E:pane-split |
 | LST-085 | ⌘} ⌘{ で隣のタブへ・⇧⌘T で閉じたタブを開き直す | panel | T:closedTabs,M |
 
@@ -121,6 +121,11 @@
 | LST-071 | 前に見た画面・チャットへ戻る・進む | 土台:ui | M |
 | LST-072 | ⌘F・⇧⌘F・⌘L で探す・ピントを移す | app | E:board-find |
 | LST-073 | ドラッグ中に欄の端でスクロールする | 土台:ui | M |
+| LST-110 | 重ねて開いたもの（⌘K などのダイアログ・メニュー・ポップオーバーと、その中の名前・検索語の欄）・右の欄（ピントが中にあるとき）・選んだものは、Esc 1 回につき 1 つだけ、内側・上から順に閉じる（始めている間のポップオーバーは閉じず、後ろの画面を触っていればそこが受ける） | 土台:ui | T:overlays,panelCloseKey,useQueueSelection,E:esc-one-at-a-time |
+| LST-111 | ダイアログを開いたまま画面が替わる（チャットのタブ・プロジェクト・ツールパネル・下のパネルを隠す）と、そのダイアログも引っ込んで後ろの画面に触れ、戻ると書きかけのまま出る（メニュー・ポップオーバーは閉じる。残って ⌘W・Esc を横取りしない）。中に開いたダイアログを閉じても、外側は開いたまま（ポップオーバーから開いた確かめを押しても、ポップオーバーは残る。ポートの「止める」の結果が見える） | 土台:ui | T:overlays,M |
+| LST-112 | 重ねて開いたものの中で押したキーは、それを描いた欄に効かない（画像を大きく見て Esc を押しても、作業中の AI が止まらず、書き直しの欄が閉じず、質問のカードの答えが替わらない。⌘S など ⌘ の付いたその場所のキーは、ポップオーバーの中からでも効く） | 土台:ui | T:matchKeyOf,M |
+| LST-113 | ダイアログを開いている間は、後ろの画面を動かすキー（⌘N・⌘1〜9・⌘[・⌘F・⌃Tab など。アプリのメニューも）が効かない。上に重ねて開くもの（⌘K・⇧⌘A・設定）・⌘R・すべて保存は効く。画像を大きく見ている上に ⌘K を重ねたら、← → と ⌘+ は画像に効かない | 土台:ui | T:runCommands,keySequences,overlays,registry,M |
+| LST-114 | ⌘K・⇧⌘A・全文検索・DB のテーブル・列を探すで選ぶ、Mac の通知・メニューバー・別ウィンドウから本体の画面を開くと、上に重ねて開いているもの（設定・大きく見た画像・ポップオーバー）が閉じて、替わった画面が見える（書きかけを持つダイアログと、その下は残す。別ウィンドウで開く・設定など上に重ねて開くものでは、どれも閉じない） | 土台:ui | T:overlays,rowModel,M |
 
 ## ツールパネル
 | ID | 機能 | 持ち主 | 確かめ方 |

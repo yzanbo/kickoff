@@ -41,11 +41,11 @@ export function TabbedDialog<K extends string>({
   children: (section: K, select: (section: K) => void) => ReactNode;
 }) {
   // 開いた直後に ✕ ボタンへピントが当たって枠が出ないよう、ダイアログ自体にピントを置く
-  const { ref: dialogRef, ...dialog } = useModalDialog({ focusSelf: true });
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, focusSelf: true });
   const [section, setSection] = useState<K>(initial ?? sections[0].key);
   const tabs = useTabs<K>({ keys: sections.map((s) => s.key), value: section, onChange: setSection, orientation: "vertical", label });
   return (
-    <dialog ref={dialogRef} className="dialog floating tabbed-dialog" tabIndex={-1} onClose={onClose} {...dialog.backdropProps}>
+    <dialog ref={dialogRef} className="dialog floating tabbed-dialog" tabIndex={-1} {...dialog.dialogProps}>
       <header className="tabbed-dialog-head">
         <h2>{title}</h2>
         <CloseButton command={dialogKeys.close} iconSize={16} onClick={dialog.close} />

@@ -4,13 +4,15 @@ import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { chatsPanel, knownChat, openChat } from "@/features/chat/ui";
+import type { DraftTask } from "@/features/composer/ui";
 import { chatKey, chatTab } from "@/features/panel/ui";
 import { chatTabLabel } from "./chatTabModel";
+import { openSeededChat } from "./openSeededChat";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
-    /** 新しいチャット（プロジェクトのボードへ移り、右側のパネルで始める。groupId・worktree は始めるグループ・作業場所） */
-    newChat: { projectId: number; groupId?: number | null; worktree?: string | null };
+    /** 新しいチャット（プロジェクトのボードへ移り、右側のパネルで始める。groupId・worktree は始めるグループ・作業場所、task は送ったらつなぐタスク） */
+    newChat: { projectId: number; groupId?: number | null; worktree?: string | null; task?: DraftTask | null };
     /**
      * チャットを別ウィンドウで開く（⌘K の ⌘Enter。もう開いていれば前に出す）: 子チャットは子チャットの別ウィンドウ、ノートのチャットはそのノートの別ウィンドウ、
      * ほかはタブの列のあるチャットの別ウィンドウ（パネルのタブの右クリックの「別ウィンドウで開く」と同じウィンドウ）
@@ -21,8 +23,10 @@ declare module "@/foundation/ui/navigation/open" {
 
 export const newChatTarget: OpenTargetHandler<"newChat"> = {
   kind: "newChat",
-  open({ projectId, groupId, worktree }, { replace }) {
-    navigate({ name: "newChat", projectId, ...(groupId ? { group: groupId } : {}), ...(worktree ? { worktree } : {}) }, { replace });
+  open({ projectId, groupId, worktree, task }, { replace }) {
+    // 新しいチャットの URL はつなぐタスクを持たないので、タスクの「＋」と同じく、つなぐタスクを入れた下書きを開く
+    if (task) openSeededChat(projectId, worktree ? { kind: "existing", path: worktree } : { kind: "main" }, { text: "", group: groupId, task });
+    else navigate({ name: "newChat", projectId, ...(groupId ? { group: groupId } : {}), ...(worktree ? { worktree } : {}) }, { replace });
     return true;
   },
 };

@@ -1,16 +1,11 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { errorMessage } from "@shared/foundation/errors";
 import { slotLabel, splitByGroup } from "@shared/projects/groups";
 import { isUserProject } from "@shared/projects/kinds";
-import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { alert } from "@/foundation/ui/kit/ask";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 import { sideByHalf } from "@/foundation/ui/kit/drag/useReorder";
 import { startDragGhost, type DragGhost } from "@/foundation/ui/kit/dragGhost";
-import { projectsApi } from "@/features/projects/ui/api/projects";
-import { changeProject } from "@/features/projects/ui/projectOrder";
-import { storage } from "@/features/projects/ui/storage";
+import { changeProject, saveProjectOrder } from "@/features/projects/ui/projectOrder";
 import { useVisibleProjects } from "@/features/projects/ui/useVisibleProjects";
 import { PROJECT_DRAG_TYPE } from "./dragTypes";
 import { projectDropPlan, type ProjectDropOver, type ProjectDropPlan } from "./projectDropPlan";
@@ -21,7 +16,7 @@ const sameOver = (a: ProjectDropOver | null, b: ProjectDropOver | null) =>
 
 /**
  * プロジェクトのドラッグ（サイドバーの縦並びのカード・スライドの丸・全プロジェクトのボードのレーンで共通。行き先の決まりは projectDropPlan）。
- * プロジェクトの間へ落とすと所属と並びを変えて手動の並びに切り替え、グループの見出しへ落とすと所属だけを変える。
+ * プロジェクトの間へ落とすと所属と並びを変え（保存できたら手動の並びに切り替わる）、グループの見出しへ落とすと所属だけを変える。
  * 絞り込みで隠れたものも含む並び全体の中で動かす（隠れたものの位置を崩さない）。しまったもの・共通はつかめず、落とす先にもならない。
  * グループの一覧が届くまでは、どれもつかめない（所属が分からず、並べ替えるとグループから外してしまうため）。shownIds は画面に出しているプロジェクト。
  * useReorder を使わないのは、乗っている物と線を出す物が違うことがあり（固定の境で寄せる）、落とす先に見出しもあるため
@@ -29,7 +24,6 @@ const sameOver = (a: ProjectDropOver | null, b: ProjectDropOver | null) =>
 export function useProjectDrag(shownIds: readonly number[]) {
   const { active } = useVisibleProjects();
   const { layout, loaded } = useProjectGroups();
-  const [order, setOrder] = useSetting(storage.settings.listOrder);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<ProjectDropOver | null>(null);
   const ghost = useRef<DragGhost | null>(null);
@@ -49,13 +43,7 @@ export function useProjectDrag(shownIds: readonly number[]) {
   };
   const run = (id: number, next: ProjectDropPlan) => {
     if (next.kind === "into") return changeProject(id, { group_id: next.groupId });
-    // 並びが届いてから手動に切り替える（先に切り替えると、前の手動の並びが一瞬見える）
-    projectsApi.reorderProjects({ ids: next.ids, moved: { id, group_id: next.groupId } }).then(
-      () => {
-        if (order !== "manual") setOrder("manual");
-      },
-      (e: unknown) => alert("並べ替えられませんでした", errorMessage(e)),
-    );
+    void saveProjectOrder({ ids: next.ids, moved: { id, group_id: next.groupId } });
   };
   const isMine = (e: DragEvent) => e.dataTransfer.types.includes(PROJECT_DRAG_TYPE);
   /** 落とす先の受け方（at は、いまの位置で乗っている所） */

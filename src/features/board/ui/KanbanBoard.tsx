@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import { open } from "@/foundation/ui/navigation/open";
 import { panelKey } from "@/features/panel/ui";
@@ -16,7 +16,7 @@ import { SavedViewTabs } from "./SavedViewTabs";
 import { FeedList } from "./FeedList";
 import { useFeed } from "./useFeed";
 import { useKanbanChats } from "./useKanbanChats";
-import { useKanbanFilters, useWorktreeChoices } from "./useKanbanFilters";
+import { useKanbanFilters, useWorktreeFilter } from "./useKanbanFilters";
 import { BoardShell } from "./BoardShell";
 import { useBoardCards, useCardMenu } from "./useBoardCards";
 import { boardRange } from "./boardStores";
@@ -81,9 +81,8 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   // （使うのは全プロジェクトのボードだけ。名前の引き当てはどのボードでも全プロジェクトから）
   const { projectName } = useProjects();
   const { visible: projects } = useVisibleProjects();
-  const [error, setError] = useState<string>();
   // 右クリックメニューの「名前を変更」は、カード・行の名前をその場で入力欄にする
-  const rename = useChatRename(setError);
+  const rename = useChatRename();
   // 絞り込み（アーカイブ・作業場所・名前）とボード／リスト／スイムレーン（覚えておく）
   const filters = useKanbanFilters();
   // 表示・レーン・列の分け方（見え方から layout.ts の boardLayout が決める）。全プロジェクトのボードだけ、フィード（チャットごとの最新の返答を新しい順に）で見られる
@@ -93,11 +92,11 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const laneDrop = projectId === undefined ? undefined : layout.groupLanes ? "group" : layout.taskLanes ? "task" : undefined;
   // 「アーカイブ済み」も、アーカイブを含めて読み込んでから、下で絞り込む
   const { chats, loaded, error: loadError } = useChats({ projectId, archived: filters.archive !== "active" });
-  const worktreeChoices = useWorktreeChoices(chats);
+  const { choices: worktreeChoices, worktree, pick: pickWorktree } = useWorktreeFilter(chats);
 
   // 絞り込んだチャットと下書き。全プロジェクトのボードでは、しまった（アーカイブした）・グループの絞り込みに合わないプロジェクトのものを出さない
   const projectIds = useMemo(() => (allProjects ? new Set(projects.map((p) => p.id)) : undefined), [allProjects, projects]);
-  const shown = useKanbanChats({ chats, filters: { ...filters, matches: filters.search.matches }, projectIds });
+  const shown = useKanbanChats({ chats, filters: { archive: filters.archive, worktree, matches: filters.search.matches }, projectIds });
   const drafts = useMemo(() => (projectIds ? allDrafts.filter((d) => projectIds.has(d.projectId)) : allDrafts), [allDrafts, projectIds]);
   // 並び順（ボードの操作の行の「並び順」。列・まとまりの中もこの順）
   const { sort, setSort, compare } = useChatSort(projectIds ? [...projectIds] : projectId !== undefined ? [projectId] : []);
@@ -172,8 +171,8 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
           archive={filters.archive}
           onArchive={filters.setArchive}
           worktrees={worktreeChoices}
-          worktree={filters.worktree}
-          onWorktree={filters.setWorktree}
+          worktree={worktree}
+          onWorktree={pickWorktree}
         />
       }
       organize={projectId !== undefined && <GroupCreateToolButton projectId={projectId} />}
@@ -198,7 +197,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   );
 
   return (
-    <BoardShell views={<SavedViewTabs />} header={header} error={error ?? loadError ?? (feed ? feedData.error : undefined)} menu={menu} onOpenChat={onOpen} rename={rename} onError={setError} after={selectionBar}>
+    <BoardShell views={<SavedViewTabs />} header={header} error={loadError ?? (feed ? feedData.error : undefined)} menu={menu} onOpenChat={onOpen} rename={rename} after={selectionBar}>
       <RowBudgetScope value={rowBudget}>
       {!loaded ? (
         <p className="muted small board-loading">読み込み中…</p>

@@ -42,20 +42,20 @@ const openArchived = (place) => `
  */
 export function boardScreens(combos, fixture, databaseId) {
   const local = draftsStorage(fixture, databaseId);
-  const screen = (kind, { name, state }, { ungroupedAt = -1, open = false } = {}) => {
+  const screen = (kind, { name, state }, { ungrouped = false, open = false } = {}) => {
     const board = BOARDS[kind];
-    const marks = [ungroupedAt >= 0 && "No Chat Group の位置を覚える", open && "アーカイブ済みを開く"].filter(Boolean);
+    const marks = [ungrouped && "No Chat Group の位置を覚える", open && "アーカイブ済みを開く"].filter(Boolean);
     return {
-      name: `${BOARD_PREFIX}${kind}~${name}${ungroupedAt >= 0 ? "+ungrouped" : ""}${open ? "+open" : ""}`,
+      name: `${BOARD_PREFIX}${kind}~${name}${ungrouped ? "+ungrouped" : ""}${open ? "+open" : ""}`,
       title: `${board.title}（${[name, ...marks].join("・")}）`,
       hash: board.hash,
       local,
       root: BOARD_ROOT,
       themes: [BOARD_THEME],
-      // 見え方（アーカイブ済みも出す）と No Chat Group の位置（2 つ目のグループの前。-1 は覚えていない）を書き、開閉を開く組はそのあとに開く
+      // 見え方（アーカイブ済みも出す）と No Chat Group の位置（1 つ目のグループの後ろ。null は覚えていない）を書き、開閉を開く組はそのあとに開く
       pre: (f) => `${STORAGE_IMPORTS}
         const layout = await import(${JSON.stringify(rendererModule("src/features/board/ui/layout.ts"))});
-        s.writeSetting(k.groups.ungroupedAt(${f.projects.alpha}), ${ungroupedAt});
+        s.writeSetting(k.groups.ungroupedAt(${f.projects.alpha}), ${JSON.stringify(ungrouped ? [f.groups.research] : null)});
         s.writeSetting(k.board.${board.setting}, { ...layout.DEFAULT_BOARD_VIEW[${JSON.stringify(kind)}], ...${JSON.stringify(state)}, archive: "all" });
         ${open ? openArchived(board.place(f)) : ""}`,
     };
@@ -70,7 +70,7 @@ export function boardScreens(combos, fixture, databaseId) {
     ...combos.all.map((c) => screen("all", c)),
     screen("project", base("project"), { open: true }),
     screen("all", base("all"), { open: true }),
-    screen("project", base("project"), { ungroupedAt: 1 }),
-    ...combos.ungrouped.map((c) => screen("project", c, { ungroupedAt: 1 })),
+    screen("project", base("project"), { ungrouped: true }),
+    ...combos.ungrouped.map((c) => screen("project", c, { ungrouped: true })),
   ];
 }

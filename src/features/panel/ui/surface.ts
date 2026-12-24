@@ -7,6 +7,7 @@ import type { KeyEntry } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
 import type { SettingFamily } from "@/foundation/ui/storage";
 import type { PanelTab } from "./panelTypes";
+import type { InsertSlot } from "./layout/paneGeometry";
 import type { PaneLayout, PaneLeaf } from "./layout/paneTree";
 import type { TabGroupLookup } from "./kind";
 import type { PanelController } from "./usePanel";
@@ -97,10 +98,10 @@ export interface SurfaceSpec<E = unknown> {
   /** 入れられる種類（新しいタブのボタン・空の欄のボタン・ドラッグで受け入れる種類もこれ） */
   accepts: readonly PanelKind[];
   /**
-   * Esc で閉じるか（ツールパネルはページの中で Esc を使うので、フッターはターミナルの中で使うので閉じない）。
-   * focused は、ピントが欄の中にあるときだけ閉じる（チャットの右の欄。外のチャットで押した Esc では閉じない）
+   * 閉じるキー（既定 Esc）で閉じるか。閉じるのは、ピントが欄の中にあるときだけ（チャットの右の欄。外のチャットで押した Esc では閉じない）。
+   * ツールパネルはページの中で Esc を使うので、フッターはターミナルの中で使うので閉じない
    */
-  closeOnEsc: boolean | "focused";
+  closeOnEsc: boolean;
   /** 見せている最後のタブを閉じたとき（close = 欄も閉じる / keep = 開いたまま / closeWindow = ウィンドウごと閉じる（ウィンドウの殻が閉じる）） */
   whenEmpty: "close" | "keep" | "closeWindow";
   /**
@@ -168,16 +169,23 @@ export interface TabLook {
   groupOf: TabGroupLookup;
 }
 
+/**
+ * タブをタブの列に落としたときの並べ方: 数 = ペインの並びの、何番目のタブの前へ移すか（移す前の並びで数え、いちばん後ろは並びの長さ）/
+ * 関数 = 別に決めている並びを変える（落としたら呼ぶ）/ null = 並びは変わらない（入る位置の線を出さず、落としても何もしない）
+ */
+export type TabPlace = number | (() => void) | null;
+
 /** 並べ方がタブの列の外枠に渡すもの（どれもなければ、ペインの並びのまま並べる） */
 export interface StripOrder {
   /** タブの並びの左（横にスクロールしても動かない位置）に置くもの */
   lead?: ReactNode;
-  /** まとまりごとに枠に入れて並べている */
+  /** まとまりごとに枠に入れて並べている（枠には tabGroupAttrs を付ける） */
   grouped?: boolean;
-  /** 見た目の並びの位置をペインの並びの位置に直す（ドラッグで落としたとき） */
-  toPaneIndex?(index: number): number;
-  /** 同じペインの中で並びを別に決めているタブを落としたとき、その並びを変える（変えたら true。after: 前のタブの後ろに落とした） */
-  reorder?(key: string, index: number, after: boolean): boolean;
+  /**
+   * タブ key を、見た目の並びの slot に落としたときの並べ方（なければ、ペインの並びの同じ位置）。ほかのペイン・ウィンドウから来たタブも渡す。group はカーソルのあるまとまりの枠のキー（枠の外なら null）。
+   * 線を出すかと落としたときにすることを、どちらもこれで決める（線のとおりに入るように）
+   */
+  placeOf?(key: string, slot: InsertSlot, group: string | null): TabPlace;
 }
 
 /** 欄の Strip に渡すもの */

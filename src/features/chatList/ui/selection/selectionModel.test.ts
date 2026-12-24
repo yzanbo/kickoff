@@ -1,28 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
-import { canMoveToGroup, draggedIds, parseDraggedIds, topmostChats, withChildChats } from "./selectionModel";
+import type { ChatSelection } from "./chatSelection";
+import { canMoveToGroup, draggedIds, openChatMenu, parseDraggedIds, withChildChats } from "./selectionModel";
 
-// 1 ─ 2 ─ 3（孫）、1 ─ 4、5 は別の家系
-const parents = new Map<number, number | null>([
-  [1, null],
-  [2, 1],
-  [3, 2],
-  [4, 1],
-  [5, null],
-]);
-const parentOf = (id: number) => parents.get(id) ?? null;
 const ids = (list: readonly { id: number }[]) => list.map((c) => c.id);
-
-test("topmostChats: 先祖も選んでいる子孫は除く（間の先祖を選んでいなくても）", () => {
-  assert.deepEqual(ids(topmostChats([1, 3, 4, 5].map((id) => makeChat(id)), parentOf)), [1, 5]);
-  assert.deepEqual(ids(topmostChats([3, 2].map((id) => makeChat(id)), parentOf)), [2]);
-});
-
-test("topmostChats: 先祖を選んでいなければ子チャットも残す", () => {
-  assert.deepEqual(ids(topmostChats([3, 4, 5].map((id) => makeChat(id)), parentOf)), [3, 4, 5]);
-  assert.deepEqual(topmostChats([], parentOf), []);
-});
 
 test("canMoveToGroup: 同じプロジェクトのチャットだけのとき（子チャットが混ざっても移せる。親から外して入れる）", () => {
   assert.equal(canMoveToGroup([makeChat(1), makeChat(5)]), true);
@@ -36,6 +18,32 @@ test("draggedIds: 選んでいるもの（2 つ以上）をつかめば選んだ
   assert.deepEqual(draggedIds(4, new Set([1, 3, 5])), [4]);
   assert.deepEqual(draggedIds(3, new Set([3])), [3]);
   assert.deepEqual(draggedIds(3, undefined), [3]);
+});
+
+/** picked を選んでいるときに id を右クリックし、したことを返す（まとめての・そのチャットのメニューを開く・選んだものを外す） */
+function rightClick(id: number, picked: readonly number[]): string[] {
+  const done: string[] = [];
+  const selection: ChatSelection = {
+    ids: new Set(picked),
+    has: (x) => picked.includes(x),
+    click: () => false,
+    add: () => {},
+    remove: () => done.push("外す"),
+    clear: () => done.push("外す"),
+    openMenu: () => done.push("まとめて"),
+    menuAt: null,
+    closeMenu: () => {},
+  };
+  openChatMenu(selection, id, { x: 0, y: 0 }, () => done.push("1 件"));
+  return done;
+}
+
+test("openChatMenu: 選んでいるいくつかの 1 つならまとめてのメニュー、選んでいないものなら、選んだものを外さずに、そのチャットのメニュー", () => {
+  assert.deepEqual(rightClick(3, [1, 3, 5]), ["まとめて"]);
+  assert.deepEqual(rightClick(4, [1, 3, 5]), ["1 件"]);
+  assert.deepEqual(rightClick(4, [3]), ["1 件"]);
+  assert.deepEqual(rightClick(3, [3]), ["1 件"], "1 件だけ選んでいるなら、そのチャットのメニュー（まとめてのメニューより項目が多い）");
+  assert.deepEqual(rightClick(3, []), ["1 件"]);
 });
 
 test("withChildChats: 子チャットをそのプロジェクトの後ろに足す（元の一覧は変えない）", () => {

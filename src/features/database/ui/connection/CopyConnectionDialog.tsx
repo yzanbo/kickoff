@@ -19,7 +19,7 @@ import { copySourceProjects, copySourcesOf } from "./copySources";
  * パスワードは「パスワードも写す」を選んだときだけ（初めはオフ）。写せたら写した接続を onCopied に渡す（全 DB の画面が開く）
  */
 export function CopyConnectionDialog({ projectId, onCopied, onClose }: { projectId: number; onCopied?: (connection: DbConnection) => void; onClose: () => void }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog();
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false });
   const { projects } = useProjects();
   const others = copySourceProjects(projects, projectId);
   // 読めなかったプロジェクトは null にして、一覧の下に名前を出す（黙って出さないと「接続がない」と見分けられない）
@@ -53,7 +53,7 @@ export function CopyConnectionDialog({ projectId, onCopied, onClose }: { project
   };
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog db-copy-dialog" aria-label="ほかのプロジェクトの接続を写す" onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog db-copy-dialog" aria-label="ほかのプロジェクトの接続を写す" {...dialog.dialogProps}>
       <form className="app-dialog-body" onSubmit={(e) => void submit(e)}>
         <h2 className="app-dialog-title">ほかのプロジェクトの接続を写す</h2>
         {lists.loading && <p className="muted small">読み込み中…</p>}

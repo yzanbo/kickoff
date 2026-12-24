@@ -46,7 +46,7 @@
     -webkit-app-region: drag;
   }
 
-  /* グループの列（全プロジェクトのボードの「列: グループ」） */
+  /* グループの列（「列: グループ」） */
 
   .group-column-head {
     cursor: grab;
@@ -54,8 +54,8 @@
 
   /* カンバンの列と同じく、件数は名前のすぐ横（列の色のバッジ ToneChip の中。kit/ToneChip.css）、＋と「…」は右端に寄せる */
 
-  .group-column-head .group-add-chat {
-    margin-left: auto;
+  .group-column-head .tone-chip {
+    margin-right: auto;
   }
 
   /*

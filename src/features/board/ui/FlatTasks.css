@@ -59,11 +59,37 @@
     background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   }
 
+  /* 名前とプロジェクトのバッジ（1 行に収まらない長い名前なら、バッジを次の行へ送る） */
+
   .draft-card-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     font-size: var(--fs-12);
+  }
+
+  .draft-card-name {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  /* 鉛筆の高さを名前の 1 行目にそろえる */
+
+  .draft-card-name > svg {
+    flex: none;
+    height: 1lh;
+  }
+
+  /* 名前を付けていなければ書き始めの行なので、長い文のこともある（初めの 3 行まで） */
+
+  .draft-card-name-text {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
 
   /* 全プロジェクトのボードでは、どのプロジェクトの下書きかを右端のバッジで示す（長い名前は省く） */
@@ -72,7 +98,7 @@
     margin-left: auto;
   }
 
-  /* 書いている途中の文（初めの 3 行まで） */
+  /* 書いている途中の文（名前に出した行の続き。初めの 3 行まで） */
 
   .draft-card-text {
     display: -webkit-box;

@@ -1,7 +1,8 @@
 // サイドバーの親の行の下の子の行（純粋）: 開閉の決まりと、アーカイブ済みの子の分かれ方（描く ChildChatRows はこの結果を描くだけ）
 import type { Chat } from "@shared/chat/types";
 import { foldRule, type RememberedFold } from "@/foundation/ui/hooks/foldRule";
-import { activeOf, archivedOf } from "@/features/chatList/ui";
+import { splitArchived } from "@/foundation/ui/lib/splitArchived";
+import { byActive } from "@/features/chat/ui";
 
 export interface ChildRows<R> {
   /** 子の行の開閉（children:<親の ID>。初めは閉じる） */
@@ -22,6 +23,9 @@ export interface ChildRows<R> {
 /** 親の行の下の子の行の開閉（children:<親の ID>。初めは閉じる） */
 export const childFold = (parentId: number): RememberedFold => foldRule(`children:${parentId}`, false);
 
+/** 同じ親の下の 2 つの子の行の、並ぶ順（childRowsOf と同じ。店から最後に動いた順で届き、アーカイブ済みは下のまとまりに分かれる） */
+export const byChildRow = (a: Chat, b: Chat): number => Number(a.archived_at !== null) - Number(b.archived_at !== null) || byActive(a, b);
+
 /**
  * 親の行の下の子の行（子がなければ null）。アーカイブ済みの子（アーカイブ済みを出しているときだけ届く）は、プロジェクトのアーカイブ済みと同じく
  * いちばん下の閉じたまとまりに分ける。親がアーカイブ済み（親ごとアーカイブした子はすべてアーカイブ済み）か、子がすべてアーカイブ済みなら分けない
@@ -31,13 +35,12 @@ export function childRowsOf<R>(parent: Chat, childrenOf: ReadonlyMap<number, rea
   const kids = childrenOf.get(parent.id);
   if (!kids?.length) return null;
   const parentArchived = parent.archived_at !== null;
-  const active = parentArchived ? kids : activeOf(kids);
+  const [active, archived] = parentArchived ? [kids, []] : splitArchived(kids);
   const onlyArchived = active.length === 0;
-  const archived = parentArchived || onlyArchived ? [] : archivedOf(kids);
   return {
     open: childFold(parent.id),
     rows: (onlyArchived ? kids : active).map(rowOf),
-    archived: { open: foldRule(`children:${parent.id}/archived`, false), rows: archived.map(rowOf) },
+    archived: { open: foldRule(`children:${parent.id}/archived`, false), rows: (onlyArchived ? [] : archived).map(rowOf) },
     onlyArchived,
     countArchived: parentArchived || onlyArchived,
   };

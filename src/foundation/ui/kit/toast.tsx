@@ -1,7 +1,6 @@
 import "./toast.css";
 import { createCell, useCell } from "@/foundation/ui/store";
 import { CloseButton } from "./IconButton";
-import { useOverlayOpen } from "./overlayCount";
 import { realTimers, type Timers } from "@shared/foundation/time";
 
 /** 画面の下に少しの間だけ出す知らせ（「〇〇に追加しました［開く］」など。画面は移さない） */
@@ -87,7 +86,6 @@ export function showStickyToast(message: string, onClose?: () => void): () => vo
 /** 知らせの置き場所（App と別ウィンドウに 1 つずつ） */
 export function ToastHost() {
   const list = useCell(toasts);
-  useOverlayOpen(list.length > 0);
   if (list.length === 0) return null;
   return (
     <div className="toast-stack" role="status" aria-live="polite">

@@ -17,7 +17,7 @@ import { useTabDrag } from "@/features/panel/ui/tabs/useTabDrag";
 import type { PanelController } from "./usePanel";
 import { useOpenWithMenu } from "@/features/panel/ui/openWith/useOpenWithMenu";
 import { OpenWithContext } from "@/features/panel/ui/openWith/OpenWithAdds";
-import { usePanelShortcuts } from "./usePanelShortcuts";
+import { closePanelOnKey } from "./panelCloseKey";
 import { watchPanelFocus } from "./panelHost";
 import { kindOf, surfaceOf } from "@/features/panel/ui/state/panelStore";
 import { neighborTabs, useTabPrefetch } from "@/features/panel/ui/tabs/tabPrefetch";
@@ -30,7 +30,7 @@ import { usePanelViewMenu } from "@/features/panel/ui/tabs/PanelViewMenu";
  * 分けているときは、中身の中にペインごとのタブの列と境目のつまみを、割合の位置で重ねる（タブの中身はいつも中身の直下に置き、作り直さない）。
  * 各ペインのタブの列（TabBar）の右端に、欄の新しいタブのボタン（欄の Adds）と、右・下に分けるボタンを並べる。タブの並べ方は欄の Strip。
  * 開けるターミナル（Mac のアプリでだけ）は欄の殻が frame で渡す。チャットを開いているペインでは、ターミナルはそのチャットの作業場所で開く。
- * キー（Esc で閉じる・⌘\ で右に分ける）は usePanelShortcuts。いつも開いておく欄（欄の決まりの alwaysOpen・画面そのもの frame.fixed）は閉じても開き直す。
+ * 閉じるキー（既定 Esc）は、この部品の根で受ける（closePanelOnKey）。いつも開いておく欄（欄の決まりの alwaysOpen・画面そのもの frame.fixed）は閉じても開き直す。
  * タブの列を隠せる欄（チャットのパネル）で隠しているときは、どのペインのタブの列（と左の道具）も出さない。
  * panel（usePanel）と frame が同じなら描き直さない（チャットの画面の右の欄が、返答のたびに描き直らないように）。
  * タブの中身の枠（TabPageFrame）も memo で、変わったタブだけが描き直る
@@ -65,7 +65,6 @@ function PanelBody({ panel, frame }: { panel: PanelController; frame?: PanelFram
   const { panes, sashes } = layoutRects(layout.root);
   // ブラウザ・ターミナルを開く（ターミナルの開く場所の決め方と、開く場所を選ぶメニュー・▾ のメニュー）
   const openWith = useOpenWithMenu(panel, terminals);
-  usePanelShortcuts(panel, frame);
   // ⌘W で続けて閉じられるよう、押した・ピントが入った欄を覚える（ウィンドウに 1 回）
   useEffect(watchPanelFocus, []);
   // いつも開いておく欄（タブがなければ案内）
@@ -134,6 +133,7 @@ function PanelBody({ panel, frame }: { panel: PanelController; frame?: PanelFram
       data-size={slide ? "outer" : undefined}
       aria-hidden={!panelOpen}
       data-panel-key={panel.key}
+      onKeyDown={(e) => closePanelOnKey(e, panel, frame)}
     >
       {frame?.resizeHandle && <div inert={!panelOpen} className="panel-resizer" aria-label="パネルの幅を変える" {...frame.resizeHandle} />}
       {!split && !tabsHidden && bar(leaves[0])}

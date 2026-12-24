@@ -14,6 +14,7 @@ export const contentSearchCommand = commands.item({
   keywords: "ちゃっとないのもんごんのぜんぶんけんさく chattonainomongonnozenbunkensaku ぜんぶんけんさく zenbunkensaku けんさく kensaku さがす sagasu もんごん mongon search full text messages grep",
   // 別ウィンドウでは、そのウィンドウの上に開く
   windows: "both",
+  overDialog: true,
   run: openContentSearch,
 });
 

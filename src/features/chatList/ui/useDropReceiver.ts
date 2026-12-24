@@ -1,16 +1,33 @@
 import { createContext, use, useId, type DragEvent, type RefCallback } from "react";
+import { alert } from "@/foundation/ui/kit/ask";
 import { showDropHint } from "@/foundation/ui/kit/DropHint";
 import { useOverMarkAt, useOverMarksWhere, useOverMarkWriter } from "@/foundation/ui/kit/drag/overMarks";
 import { sideByHalf } from "@/foundation/ui/kit/drag/useReorder";
 import { knownChat } from "@/features/chat/ui";
 import { CHAT_DRAG, DRAFT_DRAG, draggedChats } from "./drag";
 import { chatDropLookup } from "./dropActions";
-import { dropHandling, overHandling, resolveDrop, type Dragged, type DropTargetId, type DropTargetRef, type DropTypes, type ReceiverLookup, type ReceiverRules, type TargetMark } from "./dropTargetModel";
+import {
+  dropHandling,
+  dropOutcome,
+  overHandling,
+  resolveDrop,
+  type Dragged,
+  type DropHint,
+  type DropTargetId,
+  type DropTargetRef,
+  type DropTypes,
+  type ReceiverLookup,
+  type ReceiverRules,
+  type TargetMark,
+} from "./dropTargetModel";
 
 // 落とす操作の受け手（画面に 1 つ。サイドバー・ボードの根）と、落とし先の登録。決め方は dropTargetModel.ts、判断の表は画面ごと
 
-/** 落としたときの動き（plan・note は決めた落とし先の判断、dragged は落とした時点で読んだ運んだもの） */
-export type TargetRun<P> = (plan: P, note: string | null, dragged: Dragged) => void;
+/**
+ * 落としたときの動き（plan・note は決めた落とし先の判断、dragged は落とした時点で読んだ運んだもの）。unseen は、ほかのウィンドウから運んだので
+ * 運んでいる間に出せなかった、カーソルの横の文（落とした先の動きが知らせる。このウィンドウで運んだ・出す文がなければない）
+ */
+export type TargetRun<P> = (plan: P, note: string | null, dragged: Dragged, unseen?: DropHint | null) => void;
 
 interface Entry {
   id: DropTargetId;
@@ -21,7 +38,7 @@ interface Entry {
 
 /**
  * 描いた落とし先の要素 → その登録（要素の ref で置き、外れたら消す）。受け手はイベントの道筋の要素から引くので、登録の中身はいつもその要素を描いた
- * ときの値（いまの各落とし先の onDragOver と同じ）。描き直さなかった要素の登録も残る
+ * ときの値（要素に onDragOver を直に書いたときと同じ）。描き直さなかった要素の登録も残る
  */
 const targets = new WeakMap<Element, Entry>();
 
@@ -74,7 +91,8 @@ function pathOf(e: DragEvent): { ref: DropTargetRef; entry: Entry }[] {
  * 落とす操作の受け手（画面の根に rootProps を付け、中を DropReceiverScope の owner で包む）: チャット（このウィンドウとほかのウィンドウから）と
  * 下書きの dragover・drop を根で受け、道筋の落とし先から resolveDrop で決める（dragover ごとに 1 回。落としたときは呼び直す）。印は土台の overMarks に
  * 1 回の dragover で 1 回だけまとめて入れ、根を出たら消す（ドラッグの終わり・落とした・ウィンドウを離れたときは overMarks が消す）。
- * 落としたときに動くのは決めた落とし先だけ。プロジェクト・グループの並べ替え（useReorder）は種類が違うので受けない
+ * 落としたときに動くのは決めた落とし先だけ（すること・ほかのウィンドウから運んだときの知らせは dropOutcome）。プロジェクト・グループの並べ替え
+ * （useReorder）は種類が違うので受けない
  */
 export function useDropReceiver(rules: ReceiverRules) {
   const { owner, putAll, clear } = useOverMarkWriter<DropTargetId, TargetMark>();
@@ -105,18 +123,14 @@ export function useDropReceiver(rules: ReceiverRules) {
         const dragged = dropDragged(e);
         if (!dragged) return;
         const path = pathOf(e);
-        const d = resolveDrop(
-          path.map((p) => p.ref),
-          dragged,
-          rules,
-          lookup,
-        );
-        const { prevent, stop, run } = dropHandling(d);
+        const refs = path.map((p) => p.ref);
+        const d = resolveDrop(refs, dragged, rules, lookup);
+        const { prevent, stop } = dropHandling(d);
         if (prevent) e.preventDefault();
         if (stop) e.stopPropagation();
-        if (!run || d.kind !== "taken" || d.verdict.kind !== "ok") return;
-        const { plan, note } = d.verdict;
-        path.find((p) => p.ref.id === d.target.id)?.entry.run(plan as never, note, dragged);
+        const next = dropOutcome(refs, d, dragged, rules, lookup);
+        if (next.kind === "refuse") return void alert(next.title, next.reason);
+        if (next.kind === "run") path.find((p) => p.ref.id === next.target.id)?.entry.run(next.plan as never, next.note, dragged, next.unseen);
       },
     },
   };

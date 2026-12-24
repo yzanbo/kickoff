@@ -10,14 +10,15 @@ import { dialogKeys, documentKeys, editorKeys, fieldKeys, findKeys, imageKeys, i
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
 import { pressFocusedRefresh } from "@/foundation/ui/kit/refreshKey";
 import { showToast } from "@/foundation/ui/kit/toast";
+import { inPopover } from "@/foundation/ui/lib/overlays";
 import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { appMenuKeys, macKeys } from "@/foundation/ui/shell/appMenuKeys";
 
 /** ⌘[ / ⌘] が呼ぶ、いまの履歴の 1 歩（App が useNavigationHistory の step を置く。動けなければ false） */
 export const historySteps = commandHandler<[step: -1 | 1]>();
 
-/** ⌘[ ⌘] は開いているダイアログの操作を奪わない（エディタの中は字下げのキー。kit/keys の editorKeys） */
-const outsideDialogs = ({ event }: CommandContext): boolean => !(event?.target as HTMLElement | null)?.closest?.("[role=dialog], [aria-modal=true]");
+/** ⌘[ ⌘] は、開いているダイアログ・ポップオーバーの後ろの画面を替えない（エディタの中は字下げのキー。kit/keys の editorKeys） */
+const outsidePopover = ({ event }: CommandContext): boolean => !inPopover(event?.target);
 
 export const appCommands = [
   commands.item({
@@ -44,13 +45,14 @@ export const appCommands = [
     keywords: "すべてほぞん subetehozon すべて subete ぜんぶ zenbu ほぞん hozon save all",
     keys: "mod+shift+s",
     windows: "both",
+    overDialog: true,
     run: () =>
       void saveAll().then(({ differing }) => {
         if (differing > 0) showToast("同じ文書を 2 か所で違う内容にしているため、片方だけを保存しました。残りは、その画面で保存してください");
       }),
   }),
-  commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsideDialogs, run: () => historySteps.run(-1) }),
-  commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsideDialogs, run: () => historySteps.run(1) }),
+  commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsidePopover, run: () => historySteps.run(-1) }),
+  commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsidePopover, run: () => historySteps.run(1) }),
   commands.item({
     id: REFRESH_COMMAND_ID,
     title: "いま見ているものを取り直す",
@@ -58,6 +60,7 @@ export const appCommands = [
     // 取り直すボタンを押し、なければ何もしない（Kickoff の画面全体は、アプリのメニューの「表示」からキーなしで）
     keys: "mod+r",
     windows: "both",
+    overDialog: true,
     run: () => refreshFocused.run() || pressFocusedRefresh(),
   }),
   commands.item({
@@ -67,6 +70,7 @@ export const appCommands = [
     // ⌥ を押すと出る文字が変わるので、キーの位置で書く
     keys: "alt+mod+code:KeyI",
     windows: "both",
+    overDialog: true,
     run: () => devtoolsOfFocused.run(),
   }),
   appMenuItems.item({ id: REFRESH_COMMAND_ID, place: "view", order: 10 }),

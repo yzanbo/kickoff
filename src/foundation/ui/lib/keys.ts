@@ -19,6 +19,8 @@ export interface KeyInput {
   nativeEvent?: { isComposing?: boolean };
   /** 押したときにピントのあった要素（文字を打つ欄の中かを見る） */
   target?: EventTarget | null;
+  /** 受けた部品の要素（React の知らせだけで見る。中に描いた重なりから届いたキーかを見分ける。lib/overlays の innerOverlayKey） */
+  currentTarget?: EventTarget | null;
 }
 
 /** EditContext で文字を受ける要素か（ファイルのエディタの Monaco。書ける要素（contenteditable）にしないので、isContentEditable は false のまま） */
@@ -39,7 +41,7 @@ export function isComposing(e: KeyInput): boolean {
 
 /**
  * このキーをここで使い切る（既定の動きにも、パネルを閉じる Esc などのほかの受け手にも渡さない）。
- * immediate: React の知らせなら、元の知らせの同じ所の受け手（window で聞くパネルの Esc など）にも渡さない
+ * immediate: React の知らせなら、元の知らせを同じ所で聞くほかの受け手にも渡さない
  */
 export function consumeKey(
   e: { preventDefault(): void; stopPropagation(): void; nativeEvent?: { stopImmediatePropagation(): void } },

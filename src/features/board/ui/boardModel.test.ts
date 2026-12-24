@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { makeChat } from "@shared/chat/testing";
 import { makeProject, makeProjectGroup } from "@shared/projects/testing";
 import type { Project } from "@shared/projects/types";
 import type { FoldRule } from "@/foundation/ui/hooks/foldRule";
-import type { BoardModel } from "./boardModel";
+import type { DraftTarget } from "@/features/chatList/ui";
+import type { BoardModel, BoardPart } from "./boardModel";
 import { ALL_OPEN, boardFoldRules, boardRangeOrder, type SavedFold } from "./boardRangeModel";
-import type { BoardKind } from "./layout";
+import type { BoardKind, BoardLane } from "./layout";
 import { BASE_BOARD_DATA, BOARD_SNAP_UNGROUPED, boardLayoutCombos, boardModelOf, boardSnapCombos, type BoardData } from "./testing";
 
 /** 覚えた開閉がない（レーンは既定、アーカイブ済みは閉じている） */
@@ -69,10 +71,28 @@ test("レーン: 閉じたレーンのカードは範囲に入らない（完了
   assert.deepEqual(boardRangeOrder(model, saved({ "p1/t:1": false })), [1, 7, 4, 8]);
 });
 
+/** 中身の見出しに出る数の合計（下書きの列・状態の列・グループの列。分けない並びは見出しがないので、並ぶ数） */
+function headTotal(part: BoardPart<DraftTarget>): number {
+  const total = (counts: readonly number[]) => counts.reduce((a, b) => a + b, 0);
+  if (part.kind === "flat") return part.drafts.length + part.active.length;
+  if (part.kind === "groups") return total(part.columns.map((c) => c.active.length + c.bucket.drafts.length));
+  return (part.draftColumn?.length ?? 0) + total(part.columns.map((c) => c.active.length + c.drafts.length));
+}
+
+test("レーンの見出しの数: 下書きは数え、アーカイブ済みは数えない（どの分け方でも、中の見出しの数の合計と同じ）", () => {
+  const counts = (kind: BoardKind, lanes: BoardLane) => lanesOf(boardModelOf(kind, { view: "board", lanes, columns: "state" })).map((l) => [l.bucket.key, l.count]);
+  // グループ 4 はチャット 3 件（アーカイブ済み 1 件）と下書き 1 件
+  assert.deepEqual(counts("project", "group"), [["p1/g4", 3], ["p1/g5", 1], ["p1/ungrouped", 4]]);
+  assert.deepEqual(counts("all", "project").map(([, count]) => count), [8, 2]);
+  for (const kind of ["project", "all"] as BoardKind[])
+    for (const { name, state } of boardLayoutCombos(kind))
+      for (const lane of lanesOf(boardModelOf(kind, state))) assert.equal(lane.count, lane.part && headTotal(lane.part), `${kind} ${name} ${lane.bucket.key}`);
+});
+
 test("グループの列: No Chat Group は覚えた位置、覚えていなければボードは先頭・リストはいちばん下。レーンのグループは位置を見ず No Chat Group がいちばん下", () => {
   const board = (data: BoardData) => columnKeys(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }, data));
   assert.deepEqual(board(BASE_BOARD_DATA), ["p1/ungrouped", "p1/g4", "p1/g5"]);
-  assert.deepEqual(board({ ...BASE_BOARD_DATA, ungroupedAt: { 1: 1 } }), ["p1/g4", "p1/ungrouped", "p1/g5"]);
+  assert.deepEqual(board({ ...BASE_BOARD_DATA, ungroupedAt: { 1: [4] } }), ["p1/g4", "p1/ungrouped", "p1/g5"]);
   // 全プロジェクトのボードのリスト（プロジェクトのレーンの中のグループの列）
   const list = (data: BoardData) => {
     const model = boardModelOf("all", { view: "list", lanes: "project", columns: "groups" }, data);
@@ -82,19 +102,50 @@ test("グループの列: No Chat Group は覚えた位置、覚えていなけ�
     ["p1/g4", "p1/g5", "p1/ungrouped"],
     ["p2/g7", "p2/ungrouped"],
   ]);
-  assert.deepEqual(list({ ...BASE_BOARD_DATA, ungroupedAt: { 1: 0 } }), [
+  assert.deepEqual(list({ ...BASE_BOARD_DATA, ungroupedAt: { 1: [] } }), [
     ["p1/ungrouped", "p1/g4", "p1/g5"],
     ["p2/g7", "p2/ungrouped"],
   ]);
   // レーン: グループ（snap-all の No Chat Group を覚えた組）。ボードとリストのどちらも、覚えた位置によらず No Chat Group がいちばん下
   for (const { name, state } of BOARD_SNAP_UNGROUPED) {
-    const model = boardModelOf("project", state, { ...BASE_BOARD_DATA, ungroupedAt: { 1: 0 } });
+    const model = boardModelOf("project", state, { ...BASE_BOARD_DATA, ungroupedAt: { 1: [] } });
     assert.deepEqual(
       lanesOf(model).map((l) => l.bucket.key),
       ["p1/g4", "p1/g5", "p1/ungrouped"],
       name,
     );
   }
+});
+
+test("すべてのチャットがグループに入っていても、No Chat Group のレーン・列を出す（カードを落としてグループから外せるように）", () => {
+  const data: BoardData = { ...BASE_BOARD_DATA, allGrouped: true };
+  for (const view of ["board", "list"] as const) {
+    const lanes = lanesOf(boardModelOf("project", { view, lanes: "group", columns: "state" }, data)).map((l) => [l.bucket.key, l.bucket.chats.length]);
+    assert.deepEqual(lanes, [["p1/g4", 3], ["p1/g5", 2], ["p1/ungrouped", 0]], view);
+  }
+  assert.deepEqual(columnKeys(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }, data)), ["p1/ungrouped", "p1/g4", "p1/g5"]);
+});
+
+test("グループの列で新しいチャットを始める所: レーンの作業場所で始め、レーンのタスクにつなぐ（フォルダの見つからない作業場所のレーンでは始めない）", () => {
+  const startsOf = (kind: BoardKind, lanes: "none" | "worktree" | "task" | "project", data?: BoardData) => {
+    const model = boardModelOf(kind, { view: "board", lanes, columns: "groups" }, data);
+    assert.ok(model.kind === "kanban");
+    const parts = model.sections ? lanesOf(model).map((l) => [l.bucket.key, l.part] as const) : [["", model.whole] as const];
+    return parts.map(([key, part]) => [key, part?.kind === "groups" ? part.newChat : undefined]);
+  };
+  const gone = makeChat(30, { worktree_path: "/wt/gone", branch: "gone" });
+  assert.deepEqual(startsOf("project", "worktree", { ...BASE_BOARD_DATA, more: [gone] }), [
+    ["p1/w:main", { projectId: 1 }],
+    ["p1/w:/wt/a", { projectId: 1, worktree: "/wt/a" }],
+    ["p1/w:/wt/gone", null],
+  ]);
+  assert.deepEqual(startsOf("project", "task"), [
+    ["p1/t:1", { projectId: 1, task: { number: 1, name: "タスク1" } }],
+    ["p1/t:2", { projectId: 1, task: { number: 2, name: "タスク2" } }],
+    ["p1/t:none", { projectId: 1 }],
+  ]);
+  assert.deepEqual(startsOf("all", "project").map(([, place]) => place), [{ projectId: 1 }, { projectId: 2 }]);
+  assert.deepEqual(startsOf("project", "none"), [["", { projectId: 1 }]]);
 });
 
 test("グループ×状態: グループの列の中を状態の順に分け、アーカイブ済みはグループの列のいちばん下（キーはグループのキー/archived）", () => {
@@ -105,13 +156,16 @@ test("グループ×状態: グループの列の中を状態の順に分け、�
   assert.deepEqual(boardRangeOrder(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }), DEFAULTS), [8, 5, 4, 7, 1, 3]);
 });
 
-test("タスクの状態の列: 下書きはタスクなしの列の頭に入り、下書きの列は出さない", () => {
-  const model = boardModelOf("project", { view: "board", lanes: "none", columns: "taskState" });
+test("タスクの状態の列: 下書きは、送るとつなぐタスクの状態の列の頭に入る（つながないもの・もうないタスクのものはタスクなし）。下書きの列は出さない", () => {
+  const moreDrafts = { d4: { task: { number: 1, name: "タスク1" } }, d5: { task: { number: 99, name: "消したタスク" } } };
+  const model = boardModelOf("project", { view: "board", lanes: "none", columns: "taskState" }, { ...BASE_BOARD_DATA, moreDrafts });
   assert.ok(model.kind === "kanban" && model.whole?.kind === "columns");
   assert.equal(model.whole.draftColumn, null);
+  // タスク 1 は実装中（チャット 3 と同じ列）
+  const home = model.whole.columns.find((c) => c.active.some((chat) => chat.id === 3))?.bucket.key;
   assert.deepEqual(
     model.whole.columns.filter((c) => c.drafts.length > 0).map((c) => [c.bucket.key, c.drafts.map((d) => d.key)]),
-    [["p1/phase:none", ["d1", "d2"]]],
+    [[home, ["d4"]], ["p1/phase:none", ["d1", "d2", "d5"]]],
   );
   assert.deepEqual(boardRangeOrder(model, DEFAULTS), [3, 5, 8, 7, 4, 1]);
 });
@@ -165,7 +219,14 @@ test("プロジェクトのグループ: プロジェクトのレーンだけを
 });
 
 test("不変条件 B1・B2: どの描き分けでも、カードは 1 つずつ違い、範囲の並びは描くカードの並びの部分列で、閉じたものの中は入らない", () => {
-  const data: BoardData[] = [BASE_BOARD_DATA, { archive: "active", ungroupedAt: {} }, { archive: "archived", ungroupedAt: {} }, { archive: "all", ungroupedAt: { 1: 1, 2: 0 } }, GROUPED];
+  const data: BoardData[] = [
+    BASE_BOARD_DATA,
+    { archive: "active", ungroupedAt: {} },
+    { archive: "archived", ungroupedAt: {} },
+    { archive: "all", ungroupedAt: { 1: [4], 2: [] } },
+    { ...BASE_BOARD_DATA, allGrouped: true },
+    GROUPED,
+  ];
   let checked = 0;
   for (const kind of ["project", "all"] as BoardKind[]) {
     for (const { name, state } of boardLayoutCombos(kind)) {

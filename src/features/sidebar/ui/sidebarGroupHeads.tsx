@@ -2,13 +2,12 @@ import "./sidebarGroupHeads.css";
 import { Folder, SquarePen } from "lucide-react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { groupsApi } from "@/features/groups/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { FOLD_ROW } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { NewChatItem } from "@/features/chat/ui";
+import { GroupNameInput } from "@/features/groups/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import type { ChatBucket } from "@/features/chatList/ui";
 import { FOLD_GROUP } from "./foldLooks";
@@ -62,23 +61,15 @@ export function groupHeads({ projectId, sections, hueOf, count, closedCounts, se
           icon: Folder,
           // 名前の編集中は、ほかの操作を隠す（押し直して編集が始まり直さないように）
           name: s.renaming ? (
-            <InlineName
-              initial={group.name}
-              onSubmit={(name) => {
-                s.onRenameEnd();
-                void groupsApi.renameGroup(group.id, name);
-              }}
-              onCancel={s.onRenameEnd}
-            />
+            <GroupNameInput group={group} onSubmit={s.onRename} onCancel={s.onRenameEnd} />
           ) : (
             <button
               type="button"
               className="custom-group-name"
               title={`${pressLabel}（ダブルクリックで名前を変更）`}
               onClick={(e) => {
-                // ダブルクリック（名前の変更）の 2 回目は数えない
-                if (e.detail > 1) return;
-                fold.toggle();
+                // 1 回目ですぐ開閉し、ダブルクリック（名前の変更）の 2 回目で元へ戻す（2 回目が来るかを待つと、ふだんの開閉が遅れる。3 回目からは数えない）
+                if (e.detail <= 2) fold.toggle();
               }}
               onDoubleClick={s.onRenameStart}
             >
@@ -117,7 +108,7 @@ export function groupHeads({ projectId, sections, hueOf, count, closedCounts, se
           style: hued.style,
           draggable: true,
           title: "ドラッグでグループの間へ並べ替える",
-          onContextMenu: headMenu(bucket, <NewChatItem key="new" place={{ projectId }} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId })} />),
+          onContextMenu: headMenu(bucket, <NewChatItem key="new" place={{ projectId }} sameAs="" />),
           ...sections.ungrouped.dragProps,
           label: NO_GROUP_LABEL,
           count: count(bucket),

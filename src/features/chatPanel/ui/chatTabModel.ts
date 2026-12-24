@@ -19,6 +19,9 @@ export function chatTabLabel(t: TabOf<"chat">, chat: Pick<Chat, "title" | "task"
 /** 子チャットのタブの名前（文の所）: 知っている子チャットの最新の名前（タスクの番号と状態を添える）→ タブが覚えた名前（開いたときの名前） */
 export const childTabLabel = (t: TabOf<"child">, child: Pick<Chat, "title" | "task"> | undefined): string => chatLabelText(child ?? { title: t.title, task: null }, "ui");
 
+/** チャット・子チャットのタブの名前そのもの（タスクの番号と状態を添えない。名前の欄の初めの値・閉じるときに聞く文）: 知っているチャットのいまの名前 → タブが覚えた名前（開いたときの名前）。どちらもなければ空 */
+export const chatTabName = (t: TabOf<"chat"> | TabOf<"child">, chat: Pick<Chat, "title"> | undefined): string => chat?.title ?? t.title ?? "";
+
 /** タブの列からターミナルを開く場所: チャットの作業場所（チャットがまだ届いていなければ、タブのプロジェクトの本体） */
 export const chatTabWorkplace = (t: TabOf<"chat">, chat: Pick<Chat, "project_id" | "worktree_path"> | undefined) => ({
   projectId: chat?.project_id ?? t.projectId,

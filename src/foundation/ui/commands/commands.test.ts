@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { test } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
-import { FakeElement, FakeInput, keyInput, stubTextFields, targetOf } from "@/foundation/ui/testing/keyInput";
+import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { currentKeysOf, readKeyOverrides, resetAllKeys, setEntryKeys, setKeysOf, subscribeKeyOverrides } from "./commands";
@@ -22,7 +22,6 @@ import {
   keyLabel,
   keyLabelsOf,
   localKey,
-  matchDigitOf,
   matchKey,
   matchKeyOf,
   paletteCommands,
@@ -184,14 +183,6 @@ test("digitKeys・digitOf・digitGroupsOf: 1〜9 は数字のキーの位置で�
   assert.equal(digitGroupsOf(digitKeys("ctrl").reverse()), null);
 });
 
-test("matchDigitOf: 1〜9 をまとめて持つ項目は、数字のキーの位置で何番目か（⌥・⇧ で文字が変わっても。合わない・変換中は -1）", () => {
-  const pick = localKey({ id: "x.pick", title: "n 番目を選ぶ", keys: digitKeys("mod+alt"), digits: true, where: "欄" });
-  assert.equal(matchDigitOf(keyInput("¡", { code: "Digit1", metaKey: true, altKey: true }), pick, true), 0);
-  assert.equal(matchDigitOf(keyInput("ª", { code: "Digit9", metaKey: true, altKey: true }), pick, true), 8);
-  assert.equal(matchDigitOf(keyInput("1", { code: "Digit1", metaKey: true }), pick, true), -1);
-  assert.equal(matchDigitOf(keyInput("¡", { code: "Digit1", metaKey: true, altKey: true, isComposing: true }), pick, true), -1);
-});
-
 test("currentKeysOf: 変えたキーがあればそのキー（空の並び = 全部外した）。変えられないキーと、1〜9 がそろっていない値は既定のまま", () => {
   const sendNow = localKey({ id: "x.sendNow", title: "いま送る", keys: "mod+Enter", where: "欄" });
   const quit = fixedKey({ id: "x.quit", title: "終了", keys: "mod+q", where: "欄" });
@@ -261,20 +252,6 @@ test("keyChipsOf: キーごとに 1 つのチップ。1〜9 をまとめて持�
     { label: "⌘N", keys: ["mod+n"] },
     { label: "⇧⌘T", keys: ["shift+mod+t"] },
   ]);
-});
-
-test("matchKeyOf: 文字を打たない場所（typing: false）の文字のキーは、その場所の中の文字を打つ欄（名前の欄など）では合わない", () => {
-  stubTextFields();
-  const next = localKey({ id: "x.next", title: "次の行へ", keys: ["j", "ArrowDown", "alt+code:KeyN"], where: "木", typing: false });
-  assert.equal(matchKeyOf(keyInput("j", { target: targetOf(new FakeElement()) }), next, true), true);
-  assert.equal(matchKeyOf(keyInput("j", { target: targetOf(new FakeInput()) }), next, true), false);
-  assert.equal(matchKeyOf(keyInput("j", { target: targetOf(Object.assign(new FakeElement(), { isContentEditable: true })) }), next, true), false);
-  assert.equal(matchKeyOf(keyInput("˜", { code: "KeyN", altKey: true, target: targetOf(new FakeInput()) }), next, true), false);
-  // 文字にならないキーは欄の中でも合う
-  assert.equal(matchKeyOf(keyInput("ArrowDown", { target: targetOf(new FakeInput()) }), next, true), true);
-  // 文字を打つ所のキーは、欄の中でも合う（その欄が受けるキー）
-  const field = localKey({ id: "x.wrap", title: "折り返す", keys: "alt+code:KeyZ", where: "エディタ" });
-  assert.equal(matchKeyOf(keyInput("Ω", { code: "KeyZ", altKey: true, target: targetOf(new FakeInput()) }), field, true), true);
 });
 
 test("useCommandKeys: 変えたキーを読み、変えたら新しいキーを出す（外したら null）", () => {

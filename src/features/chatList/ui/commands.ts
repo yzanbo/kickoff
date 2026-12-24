@@ -3,7 +3,7 @@ import { Activity } from "lucide-react";
 import { commands } from "@/foundation/ui/commands";
 import { openActiveChats } from "./activeChats/openActiveChats";
 
-/** 別ウィンドウで押したら、本体のウィンドウを前に出して開く（文を選んでいても、Mac のサービスに渡さない） */
+/** 作業中・回答待ち・未読・失敗の一覧を開く（文を選んでいるときに押しても、Mac のサービスに渡さない） */
 export const activeChatsCommand = commands.item({
   id: "chatList.activeChats",
   title: "作業中・回答待ち・未読・失敗の一覧",
@@ -13,5 +13,6 @@ export const activeChatsCommand = commands.item({
   keys: "mod+shift+a",
   // 別ウィンドウでは、そのウィンドウの上に開く
   windows: "both",
+  overDialog: true,
   run: () => openActiveChats({}),
 });

@@ -27,7 +27,7 @@ type TabGrouping = SettingValue<typeof chatListSettings.sections>;
 
 /**
  * まとめ方で、設定にかかわらずどのまとまりのタブにも出さない項目（まとまりのチップに出る項目 headShownField のうちタブの項目のもの:
- * グループ別ならグループ・作業場所別なら作業場所）。タスクの番号と状態はここでは隠さない（固定などほかのまとまりのタブには出し、タスクのまとまりの中だけ出さない）。
+ * グループ別ならグループ・作業場所別なら作業場所）。タスクの番号と状態はここでは隠さない（アーカイブ済みなどほかのまとまりのタブには出し、タスクのまとまりの中だけ出さない）。
  * 隠すのは表示だけで、保存した選び方は変えない（別のまとめ方にすれば、選んだとおりに出る）
  */
 export function groupedTabField(grouping: TabGrouping): TabField | null {

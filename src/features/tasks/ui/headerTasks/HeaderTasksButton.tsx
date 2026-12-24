@@ -26,7 +26,7 @@ function HeaderTasksControl({ projectId }: { projectId: number }) {
     const active = document.activeElement;
     const button = anchor.current;
     if (active?.closest(".header-tasks-popover")) button?.focus();
-    // 上に出した ⌘K などの Esc で先に閉じたとき: ダイアログは閉じるとピントを元の行へ戻すが、その行はもうないので、失われたらボタンへ
+    // 上に出した ⌘K などの中を押して閉じたとき（外側のクリック）: ダイアログは閉じるとピントを元の行へ戻すが、その行はもうないので、失われたらボタンへ
     else active?.closest("dialog")?.addEventListener("close", () => document.activeElement === document.body && button?.focus(), { once: true });
     close();
   };

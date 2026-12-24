@@ -76,7 +76,6 @@ export function PortsPopover({ anchor, onClose }: Props) {
       side="above"
       gap={8}
       portal
-      escape="pass"
       title="ポートを使っているプロセス"
       refresh={{ label: "調べ直す", title: "調べ直す", busy: checking, onClick: () => check(reportFailure("調べられませんでした")) }}
       label="ポートを使っているプロセス"

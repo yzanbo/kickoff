@@ -29,8 +29,12 @@ export function NotePlanDialog({
   onApply: (moves: { from: string; to: string }[]) => Promise<{ moved: number; failed: string[] }>;
   onClose: () => void;
 }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
   const draft = storage.settings.planInstruction(projectId);
+  const closed = () => {
+    writeSetting(draft, "");
+    onClose();
+  };
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose: closed, closeOnBackdrop: false });
   const [instruction, setInstruction] = useSetting(draft);
   const [plan, setPlan] = useState<NotePlan | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
@@ -38,10 +42,6 @@ export function NotePlanDialog({
   const [error, setError] = useState<string>();
   const instructionRef = useRef<HTMLTextAreaElement>(null);
   useFieldMemory(draft.key, instructionRef);
-  const closed = () => {
-    writeSetting(draft, "");
-    onClose();
-  };
 
   // 案を作る間は頼みを書き換えられない（disabled）。無効にすると入力欄からフォーカスが外れるので、
   // 終わって頼みの欄が残る（失敗・案がない）ときは、書き直せるように戻す
@@ -85,7 +85,7 @@ export function NotePlanDialog({
   const hasMoves = moves.length > 0;
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog note-plan-dialog" onClose={closed}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog note-plan-dialog" {...dialog.dialogProps}>
       <form
         className="app-dialog-body"
         onSubmit={(e) => {

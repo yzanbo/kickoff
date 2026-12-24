@@ -1,6 +1,6 @@
 // サーバー（コアの HTTP API）とのやり取りの土台。資源ごとの関数（api/<資源>.ts）はどれもここを通す
 // （URL のクエリの組み立て・失敗の扱いはここだけに書く）
-import { CORE_DOWN_SEND_MESSAGE } from "@shared/foundation/ipc";
+import { CORE_DOWN_MESSAGE } from "@shared/foundation/ipc";
 
 /** API の失敗。status は HTTP の状態コード、message はサーバーが返した文（読めなければ「HTTP 500」など） */
 export class ApiError extends Error {
@@ -21,7 +21,7 @@ const CORE_DOWN = "core_down";
  * コアにつながらなかった失敗（送った文は呼ぶ側が残す）。Mac のアプリではコアのプロセスを作り直している間のこと（コアの状態の知らせと同じ言葉）。
  */
 function coreDown(status = 0): ApiError {
-  const message = typeof window !== "undefined" && window.kickoff ? CORE_DOWN_SEND_MESSAGE : "Kickoff につながりません。少し待ってからもう一度送ってください";
+  const message = typeof window !== "undefined" && window.kickoff ? CORE_DOWN_MESSAGE : "Kickoff につながりません。少し待ってから、もう一度試してください";
   return new ApiError(status, message, CORE_DOWN);
 }
 

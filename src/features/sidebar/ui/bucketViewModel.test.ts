@@ -7,7 +7,7 @@ import { makeChat } from "@shared/chat/testing";
 import { allocateRows } from "@/foundation/ui/lib/progressive";
 import { isFoldOpen } from "@/foundation/ui/hooks/foldRule";
 import type { ChatBucket } from "@/features/chatList/ui";
-import { inboxBucketView, pageBucketView, type PageLayout } from "./bucketViewModel";
+import { inboxBucketView, pageBucketView, showsHead, type PageLayout } from "./bucketViewModel";
 
 const bucket = (key: string, kind: ChatBucket["kind"], chats: Chat[] = [], extra: Partial<ChatBucket> = {}): ChatBucket => ({ key, kind, label: key, chats, drafts: [], counts: EMPTY_STATE_COUNTS, ...extra });
 const PAGE: PageLayout = { mainKey: "p1", showGroups: true, ungroupedHead: true, guides: { open: "start", closed: null }, draftCounts: new Map() };
@@ -34,8 +34,19 @@ test("最初に描く行の上限を上から並ぶ順に配り、閉じてい�
 test("No Chat Group: グループの見出しを出していれば覚えた開閉で包み（見出しは出すときだけ）、出していなければ見出しの下の一覧", () => {
   const ungrouped = bucket("p1/ungrouped", "ungrouped");
   assert.deepEqual(pageBucketView(ungrouped, null, PAGE), { head: "fold", open: { kind: "fold", key: "p1/ungrouped", defaultOpen: true }, main: false, splitPinned: true, empty: PAGE.guides, whileDragging: false });
-  assert.equal(pageBucketView(ungrouped, null, { ...PAGE, ungroupedHead: false }).head, "none");
   assert.deepEqual(pageBucketView(ungrouped, null, { ...PAGE, showGroups: false }), { head: "none", open: { kind: "always" }, main: true, splitPinned: true, empty: PAGE.guides, whileDragging: false });
+});
+
+test("空の「No Chat Group」は、見出しだけをドラッグの間だけ出す（グループから外す落とし先）。開閉と案内は見出しを出すときと同じ", () => {
+  const ungrouped = bucket("p1/ungrouped", "ungrouped");
+  const shown = pageBucketView(ungrouped, null, PAGE);
+  const empty = pageBucketView(ungrouped, null, { ...PAGE, ungroupedHead: false });
+  assert.deepEqual([showsHead(shown, false), showsHead(shown, true)], [true, true]);
+  assert.deepEqual([showsHead(empty, false), showsHead(empty, true)], [false, true]);
+  assert.deepEqual({ ...empty, head: shown.head }, shown);
+  // 見出しのないまとまり（まとめないときの一覧・いちばん上の下書き）には、ドラッグの間も出さない
+  const bare = [pageBucketView(ungrouped, null, { ...PAGE, showGroups: false }), pageBucketView(bucket("p1/drafts", "all"), null, PAGE)];
+  assert.deepEqual(bare.map((view) => showsHead(view, true)), [false, false]);
 });
 
 test("固定: いちばん外は開閉を覚える見出し、まとまりの中の固定（分けたときの小見出し）は中身だけ", () => {

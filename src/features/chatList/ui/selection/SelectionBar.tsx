@@ -3,23 +3,20 @@ import { Archive, ArchiveRestore, FolderInput, MailOpen, Trash2, X } from "lucid
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
-import { selectionClears } from "./selectionClears";
-import { canMarkSeen, chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "@/features/chat/ui";
-import { alert, reportFailure } from "@/foundation/ui/kit/ask";
-import { planGroupDrop } from "../dropPlan";
-import { chatDropLookup, dropChatsToGroup } from "../dropActions";
+import { selectionClears, selectionSettles } from "./selectionClears";
+import { canMarkSeen, chatCommands } from "@/features/chat/ui";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import type { ChatSelection } from "./chatSelection";
-import { canMoveToGroup, topmostChats } from "./selectionModel";
+import { selectionActions } from "./selectionActions";
+import { canMoveToGroup } from "./selectionModel";
 import { GroupPickMenu } from "@/features/groups/ui";
 
 /**
- * サイドバーで複数選んだチャットを、まとめて操作する欄（選んでいるときだけ、一覧の下に出す）と、選んだ行の右クリックのメニュー。
- * アーカイブ（どれもアーカイブ済みなら戻す）・グループへ移す（同じプロジェクトのチャットだけのとき。親を選んでいない子チャットは親から外して入れる。
- * ドラッグでグループへ落としたときと同じ planGroupDrop。アーカイブ済みは戻さずグループだけ移す）・既読にする・削除。Esc で選ぶのをやめる。
- * chats は選べるチャット（サイドバーは子チャットも入れる）。アーカイブ・削除は子孫も一緒に扱うので、先祖と一緒に選んだ子チャットは送らない（topmostChats）
+ * サイドバー・ボードで複数選んだチャットを、まとめて操作する欄（選んでいるときだけ、一覧の下に出す）と、選んだ行・カードの右クリックのメニュー。
+ * アーカイブ（どれもアーカイブ済みなら戻す）・グループへ移す（同じプロジェクトのチャットだけのとき。moveChatsToGroup）・既読にする・削除。Esc で選ぶのをやめる。
+ * chats は選べるチャット（サイドバーは子チャットも入れる。先祖と一緒に選んだ子チャットの扱いは、それぞれの操作が決める）
  */
 export function SelectionBar({ selection, chats, groups }: { selection: ChatSelection; chats: Record<number, Chat[]>; groups: Record<number, ChatGroup[]> }) {
   // 移動先のグループを選ぶメニュー（欄の「移動」はボタンの上に、右クリックのメニューの「グループへ移す」はそのメニューと同じ場所に開く）
@@ -35,27 +32,15 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
 
   // Esc で選ぶのをやめる（選んでいるときだけ）
   useCommandHandler(selectionClears, () => selection.clear(), selection.ids.size > 0);
+  // 行・カードのキーでまとめてアーカイブしたら、済んだものだけを外す（下の欄のボタンと同じ）
+  useCommandHandler(selectionSettles, selection.remove, selection.ids.size > 0);
   const clearKeyProps = useCommandKeyProps("chatList.clearSelection", { tip: "選ぶのをやめる" });
   // まとめてアーカイブは、利用者が付けたアーカイブのキー（選んでいるチャット全部に効く）と同じ。戻すときはキーを添えない
   const archiveKeyProps = useCommandKeyProps(allArchived ? [] : chatCommands.archive);
 
   if (picked.length === 0) return null;
   const done = () => selection.clear();
-  const topmost = () => topmostChats(picked, chatDropLookup.parentOf);
-  const actions = {
-    // 戻すときは選んだものをすべて送る（子チャットだけを先にしまっていたものは、親を戻しても戻らないため）
-    archive: () => void confirmArchiveChats(allArchived ? picked : topmost()).then((ok) => ok && done()),
-    seen: () => void markChatsSeen(picked).then(done),
-    remove: () => void confirmDeleteChats(topmost()).then((ok) => ok && done()),
-    // 作業中の子チャットは親から外せないので除く（全部がそうなら知らせて移さない）。確かめは、親から外すものがあるときだけ 1 回
-    move: async (groupId: number | null) => {
-      const v = planGroupDrop(picked, { projectId: picked[0].project_id, groupId, handles: { archived: false, foreign: false, child: true } }, chatDropLookup);
-      if (v.kind === "blocked") return void alert("グループへ移せません", v.reason);
-      if (v.kind !== "ok") return;
-      await dropChatsToGroup(v.plan, { groupId, groups: moveGroups ?? [], note: v.note }).catch(reportFailure("グループを移せませんでした"));
-      done();
-    },
-  };
+  const actions = selectionActions(picked, moveGroups ?? [], selection.remove);
   return (
     <>
       <div className="selection-bar" role="toolbar" aria-label="選んだチャットの操作">
@@ -88,7 +73,7 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
           groups={moveGroups}
           title="移動先のグループ"
           ignore=".selection-bar-move"
-          onPick={(groupId) => void actions.move(groupId ?? null)}
+          onPick={(groupId) => actions.move(groupId ?? null)}
           onClose={moveMenu.close}
         />
       )}

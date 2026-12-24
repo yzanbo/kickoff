@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import type { Project } from "@shared/projects/types";
+import { PageVisible } from "@/foundation/ui/hooks/pageVisible";
 import { cx } from "@/foundation/ui/lib/cx";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { NO_CHATS, useChatsWithChildrenByProject } from "@/features/chat/ui";
@@ -134,16 +135,17 @@ export function ProjectList({
           {waitingEmpty}
           <div className="workspace-track" ref={trackRef}>
             {ordered.map((p, i) => (
-              <WorkspacePage
-                key={p.id}
-                project={p}
-                chats={chats[p.id] ?? NO_CHATS}
-                groups={groups[p.id] ?? NO_GROUPS}
-                hidden={i !== index}
-                groupShown
-                collapsed={!shape.forceOpen && collapsedMap.get(p.id)}
-                onCollapsedChange={collapsedMap.set}
-              />
+              <PageVisible key={p.id} visible={i === index}>
+                <WorkspacePage
+                  project={p}
+                  chats={chats[p.id] ?? NO_CHATS}
+                  groups={groups[p.id] ?? NO_GROUPS}
+                  hidden={i !== index}
+                  groupShown
+                  collapsed={!shape.forceOpen && collapsedMap.get(p.id)}
+                  onCollapsedChange={collapsedMap.set}
+                />
+              </PageVisible>
             ))}
           </div>
         </div>

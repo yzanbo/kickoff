@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
 import type { Chat, FeedItem } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { draggedIds, startChatDrag } from "@/features/chatList/ui";
+import { draggedIds, openChatMenu, startChatDrag } from "@/features/chatList/ui";
 import { ChatCardContent } from "./ChatCard";
 import { useCardFields } from "./CardFieldsMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -18,7 +18,7 @@ interface Options {
   onOpen: (chat: Chat) => void;
   /** 押すと何が起きるかの説明（乗せたときに出す。全プロジェクトのボードの「プロジェクト「○○」で開く」） */
   openTitle?: (chat: Chat) => string | undefined;
-  /** ドラッグで移せるボード（全プロジェクトのボードのグループの列）だけ。hint は読み上げの「（ドラッグで…）」 */
+  /** ドラッグで移せる並び（グループの列と、プロジェクトのボードのグループ・タスクのレーン）だけ。hint は読み上げの「（ドラッグで…）」 */
   drag?: { hint: string };
   /** ボードごとのカードのクラス（プロジェクト名つきなど。共通の archived の後・selected より前に付く） */
   classFor?: (chat: Chat) => string | false | undefined;
@@ -31,9 +31,9 @@ interface Options {
 
 /**
  * ボードのカード（ボードの表示）と行（リストの表示）・フィードのカードの描き方（出す項目はボードの操作の行の「表示項目」 useCardFields）。すべてのボードで共通:
- * クリック・Space で開く / Enter で名前を変える / 右クリックでメニュー / ドラッグで移す（全プロジェクトのボードのグループの列だけ）/ 名前をその場で変える。
+ * クリック・Space で開く / Enter で名前を変える / 右クリックでメニュー / ドラッグで移す（drag を渡した並びだけ）/ 名前をその場で変える。
  * どのボードでも、アーカイブ済みのカードは archived（ArchivedFold の中で薄く出す）、カード・行には回答待ちの依頼の数（「回答 n件」）を付ける。
- * ⌘ / Shift ＋クリックで選んだカードは multi-selected で、その 1 つを右クリックすると選んだものすべてのメニュー（selection.openMenu。中身はサイドバーと同じ SelectionBar）
+ * ⌘ / Shift ＋クリックで選んだカードは multi-selected で、その 1 つを右クリックすると選んだものすべてのメニュー（openChatMenu。中身もサイドバーと同じ SelectionBar）
  */
 export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor, style, projectName, selection }: Options) {
   const { pendingCount, stateOf } = useChatStates();
@@ -48,12 +48,7 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
       pick: selection && ((e) => selection.click(e, chat.id)),
       selected: selection?.ids,
       rename: () => rename.start(chat),
-      menu: (at) => {
-        // 選んだいくつかのカードの 1 つなら、まとめて操作するメニュー。ほかのカードなら選んだものを外して、そのカードのメニュー
-        if (selection?.has(chat.id) && selection.ids.size > 1) return selection.openMenu(at);
-        selection?.clear();
-        menu.openAt(at, chat);
-      },
+      menu: (at) => openChatMenu(selection, chat.id, at, () => menu.openAt(at, chat)),
       drag: drag && {
         // 選んでいるカードをつかめば、選んだものすべてを運ぶ。薄く出す（data-drag-source）のは、ドラッグの絵を写したあと
         start: (e: DragEvent) => {

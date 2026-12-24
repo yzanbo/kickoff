@@ -3,6 +3,7 @@ import "./SidebarBody.css";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { matchKeyOf, useCommandHandler } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
+import { PageVisible } from "@/foundation/ui/hooks/pageVisible";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -80,8 +81,9 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
   // 選ぶものに足すキー（既定 ⇧↑ / ⇧↓）は、移る前と移った先の行を選ぶものに足す）。既読と未読を切り替えるキー（既定 ⌘⇧U。チャットの画面と同じ）は、
   // 選んだチャット（選んでいなければピントのある行のチャット）を切り替える。移る先・切り替えるチャットは見えている行の並びと行のキーで決める
   useWindowEvent("keydown", (e) => {
-    const target = e.target as HTMLElement | null;
-    if (!target?.closest(".sidebar-section") || target.closest("input, textarea, select, [role=menu]")) return;
+    // 行が出したダイアログは、文書の中ではサイドバーの中にある（中で押したキーは、ダイアログのもの）
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target?.closest(".sidebar-section") || target.closest("input, textarea, select, [role=menu], dialog")) return;
     const focused = focusedRowKey(target);
     if (matchKeyOf(e, chatKeys.readToggle)) {
       const rows = sidebarRows();
@@ -134,6 +136,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       )}
       {/* 中身（メインのウィンドウではチャットの囲いと同じ囲い。上の信号機・開閉の行は囲いの外） */}
       <div className="sidebar-body">
+      <PageVisible visible={!hidden}>
       <NavRows newChatProject={newChatProject} onNewChat={onNewChat} onSearch={onSearch} open={sidebar?.open ?? true} />
       {/* チャット・下書きの落とし先は、ここで受ける 1 つの受け手が決める（落とし先は登録して印を読むだけ） */}
       <nav className="sidebar-section" aria-label="プロジェクトとチャット" {...drops.rootProps}>
@@ -144,6 +147,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
           </SidebarSelectionContext.Provider>
         </DropReceiverScope>
       </nav>
+      </PageVisible>
       </div>
     </aside>
   );

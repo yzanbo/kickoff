@@ -185,6 +185,23 @@ test("親から外す: 親のないチャットにしてグループへ入れる
   assert.deepEqual(moved?.type === "child_moved" && moved.data, { chat_id: child, title: res.body.title, anchor_event_id: anchor, to_chat_id: null });
 });
 
+test("親から外す: archived: false なら、アーカイブ済みのものを一緒に戻す（一緒にしまった子孫も。子孫だけを先にしまっていたものは残す）。アーカイブしていなければ、外すだけ", async () => {
+  const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
+  const { api, call, store, project } = ctx;
+  const { root, child, grandchild, great } = await family(ctx);
+  const group = store.groups.create(project.id, "本筋");
+  for (const chatId of [great, root]) await api("PATCH /api/chats/:chatId", { params: { chatId }, body: { archived: true } });
+  const restored = await api("POST /api/chats/:chatId/detach", { params: { chatId: child }, body: { parent_chat_id: null, group_id: group.id, archived: false } });
+  assert.deepEqual([restored.status, restored.body.parent_chat_id, restored.body.group_id, restored.body.archived_at], [200, null, group.id, null]);
+  assert.equal((await chatOf(ctx, grandchild)).archived_at, null);
+  assert.ok((await chatOf(ctx, great)).archived_at);
+  assert.ok((await chatOf(ctx, root)).archived_at, "元の親は、しまったまま");
+  // しまう頼みは受けない（外すのと一緒にできるのは、戻すだけ）
+  assert.equal((await call("POST", `/api/chats/${grandchild}/detach`, { parent_chat_id: null, archived: true })).status, 400);
+  const active = await api("POST /api/chats/:chatId/detach", { params: { chatId: grandchild }, body: { parent_chat_id: null, archived: false } });
+  assert.deepEqual([active.status, active.body.parent_chat_id, active.body.archived_at], [200, null, null]);
+});
+
 test("親から外す: 孫・ひ孫は自分の先祖の子に上げられる（いまの親・先祖でないチャット・親のないチャットは 400）", async () => {
   const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
   const { api, store } = ctx;

@@ -9,6 +9,8 @@ export interface NewChatPlace {
   group?: number;
   /** 始める作業場所のワークツリーのフォルダ（作業場所別のまとまりの「新しいチャット」から。なければ本体） */
   worktree?: string;
+  /** 送ったらつなぐタスク（ボードのタスクのレーンの中のグループの列から。なければつながない。名前は見せるだけ） */
+  task?: { number: number; name: string };
 }
 
 /** 新しいチャットの入力欄に、初めに入れておくもの（送信待ちの指示・GitHub の issue から始めるとき） */

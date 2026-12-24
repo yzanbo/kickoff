@@ -1,15 +1,15 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import type { Chat } from "@shared/chat/types";
 import { stateCounts, type CountedColumn } from "@shared/chat/stateCounts";
 import type { ChatGroup } from "@shared/groups/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { projectTone } from "@/features/projects/ui";
-import { groupsApi } from "@/features/groups/ui";
 import { routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
-import { useChatDragging, useChatLayout } from "@/features/chatList/ui";
+import { familyCounts, familyIndex, useChatDragging, useChatLayout } from "@/features/chatList/ui";
 import { NO_CHATS, useChatStates, useChatsWithChildrenByProject } from "@/features/chat/ui";
+import { useGroupCreate } from "./useGroupCreate";
 import { useGroupSections } from "./useGroupSections";
 import { useWorkspaceRows } from "./useWorkspaceRows";
 import { useChatRowReorder } from "./useChatRowReorder";
@@ -17,7 +17,6 @@ import { useSidebarBucketColors } from "./bucketColor";
 import { useWorkspaceDrops } from "./useWorkspaceDrops";
 import { useChatRowRenderer } from "./useChatRowRenderer";
 import { workspaceHeads } from "./sidebarHeads";
-import { familyCounts, familyIndex } from "./familyCounts";
 import { pageTableId } from "./rowOrderModel";
 import { projectFold } from "./sidebarFrameModel";
 import { rowTables } from "./sidebarStores";
@@ -75,18 +74,14 @@ export function useWorkspacePage({ project, chats, groups, hidden, collapsed, on
   const chatDragging = useChatDragging();
   const rows = useChatRowRenderer();
 
-  // 自分で作ったグループを作り始める入力欄
-  const [creating, setCreating] = useState(false);
-  const startCreate = () => {
-    if (collapsed) toggleCollapsed();
+  // 自分で作ったグループを作る入力欄
+  const creating = useGroupCreate({
+    projectId: project.id,
+    // 入力欄は一覧の中にあるので、閉じていたら開く
+    onStart: () => collapsed && toggleCollapsed(),
     // 作ったグループが見えるよう、グループでまとめる表示にする
-    if (grouping !== "group") setGrouping("group");
-    setCreating(true);
-  };
-  const createGroup = (name: string) => {
-    setCreating(false);
-    void groupsApi.createGroup(project.id, name);
-  };
+    onCreated: () => setGrouping("group"),
+  });
 
   const { stateFilter, setStateFilter } = list.filter;
   const filterByState = (next: CountedColumn | null) => {
@@ -111,7 +106,7 @@ export function useWorkspacePage({ project, chats, groups, hidden, collapsed, on
     drops,
     chatDragging,
     rows,
-    creating: { on: creating, start: startCreate, submit: createGroup, cancel: () => setCreating(false) },
+    creating,
     // 共通は、チャットがなければ案内（CommonChatsEmpty）の「新しいチャット」だけを出す（一覧の「最初のチャットを始める」と二重にしない。行の表も案内を出さない）
     commonEmpty: common && list.counts.chats === 0,
     tone: projectTone(project),

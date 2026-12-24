@@ -112,7 +112,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable {
         ...huedHeadProps(outer ? colors.hueOf(bucket) : null),
         onContextMenu: headMenu(
           bucket,
-          place && <NewChatItem key="new" place={place} branch={bucket.place?.name ?? null} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree })} />,
+          place && <NewChatItem key="new" place={place} branch={bucket.place?.name ?? null} sameAs="" />,
         ),
       },
       childrenClass: "custom-group-grouped",

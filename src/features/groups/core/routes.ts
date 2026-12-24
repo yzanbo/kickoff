@@ -1,11 +1,12 @@
 // グループのルート（取り決めは @shared/groups/contract.ts）
 import { z } from "zod";
 import { groupContract } from "@shared/groups/contract";
+import { CHAT_GROUP_NAME_MAX } from "@shared/groups/types";
 import type { Project } from "@shared/projects/types";
 import { idParam, implement, type Param } from "@/foundation/core/http/implement";
 import type { GroupStore } from "./db/groups";
 
-const groupName = z.string().trim().min(1).max(60);
+const groupName = z.string().trim().min(1).max(CHAT_GROUP_NAME_MAX);
 const nameBody = z.object({ name: groupName });
 
 export function groupRoutes(d: { groups: GroupStore; projectParam: Param<Project> }) {

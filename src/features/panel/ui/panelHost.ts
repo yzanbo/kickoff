@@ -1,3 +1,5 @@
+import { overlayOpen } from "@/foundation/ui/lib/overlays";
+
 /** 要素をいちばん内側で含む欄の覚える名前（パネルの根の data-panel-key）。どの欄にもなければ undefined */
 const panelKeyOf = (target: EventTarget | null): string | undefined =>
   target instanceof Element ? target.closest<HTMLElement>("[data-panel-key]")?.dataset.panelKey : undefined;
@@ -7,13 +9,6 @@ const panelKeyOf = (target: EventTarget | null): string | undefined =>
  * 入れ子の欄（チャットの中の右の欄）でキーを押したとき、外側の欄（チャットタブのパネル）が同じキーで動かないようにするため
  */
 export const focusedPanelKey = (): string | undefined => panelKeyOf(document.activeElement);
-
-/** ピントが、この欄の中にある入れ子の別の欄にあるか（そのときは、この欄はキーを受け取らない） */
-export function focusInNestedPanel(key: string): boolean {
-  const inner = document.activeElement instanceof Element ? document.activeElement.closest<HTMLElement>("[data-panel-key]") : null;
-  if (!inner || inner.dataset.panelKey === key) return false;
-  return inner.parentElement?.closest(`[data-panel-key="${CSS.escape(key)}"]`) != null;
-}
 
 /** 最後に押した・ピントが入った要素の欄（欄の外を押したら undefined） */
 let lastPanelKey: string | undefined;
@@ -40,9 +35,6 @@ export const declaredWindowPanel = (): string | null => windowPanelKey ?? null;
 
 /** その欄が、ウィンドウの中身そのものか（タブがなければ、⌘W でウィンドウを閉じる） */
 export const isWindowPanel = (key: string): boolean => key === windowPanelKey;
-
-/** ダイアログ・メニューが開いているか（開いている間は、タブを閉じる・替えるキーで欄を動かさない。そちらが先に受ける） */
-export const overlayOpen = (): boolean => document.querySelector("dialog[open], [role=menu]") !== null;
 
 /**
  * 欄が見えていて触れるか。ほかの画面に替わった欄（ボードに替えたチャットのパネルなど）は外れるか隠れ、
