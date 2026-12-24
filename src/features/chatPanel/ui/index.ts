@@ -20,4 +20,5 @@ export { useDraftSide } from "./agents/draftSide";
 export { openSeededChat } from "./openSeededChat";
 export { useChatsTabLinks } from "./board/boardChats";
 export { useDraftMenu } from "./drafts/useDraftMenu";
+export { useDraftSelected } from "./drafts/useDraftSelected";
 export { draftTitleOf, hasDraftAttachments, openDraft, setDraftGroup, useAllDrafts } from "./drafts/panelDrafts";

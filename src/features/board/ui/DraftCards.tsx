@@ -1,11 +1,11 @@
 import { SquarePen } from "lucide-react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useProjects, ProjectChip } from "@/features/projects/ui";
-import { openDraft, useDraftMenu, type PlacedDraft } from "@/features/chatPanel/ui";
+import { openDraft, useDraftMenu, useDraftSelected, type PlacedDraft } from "@/features/chatPanel/ui";
 import { NEW_CHAT_TITLE } from "@/features/chat/ui";
 
 /**
- * 列・グループに出す、送る前の新しいチャット（パネル・チャット欄で入力中）の下書き（押すとその欄で開き、表示中なら選択中に見せる。
+ * 列・グループに出す、送る前の新しいチャット（パネル・チャット欄で入力中）の下書き（押すとその欄で開き、その画面で見ているものなら選択中に見せる。
  * 欄が画面になければ、その画面へ移ってから開く）。showProject: プロジェクトのバッジを付ける（いくつかのプロジェクトの下書きが並ぶ全プロジェクトのボード）
  */
 export function DraftCards({ drafts, showProject = false }: { drafts: readonly PlacedDraft[]; showProject?: boolean }) {
@@ -17,7 +17,7 @@ export function DraftCards({ drafts, showProject = false }: { drafts: readonly P
  * 下書きのカード。名前（付けていなければ、書いている途中の文があれば「書きかけ」）と、書いている途中の文の初めの数行を出す。
  * 押すとそのタブを表示し、右クリックはチャットのカードと同じ並びのメニュー（useDraftMenu。名前の変更はカードの名前を入力欄にする）
  */
-function DraftCard({
+export function DraftCard({
   draft,
   project,
 }: {
@@ -27,6 +27,7 @@ function DraftCard({
 }) {
   const written = draft.text.trim();
   const { open, nameInput, menu } = useDraftMenu(draft);
+  const selected = useDraftSelected(draft);
   const title = draft.title ?? (written ? "書きかけ" : NEW_CHAT_TITLE);
   const head = (
     <span className="draft-card-head">
@@ -39,14 +40,14 @@ function DraftCard({
     <>
       {nameInput ? (
         // 名前を変えている間は押しても開かない（入力欄の文字を選べるように）
-        <div className={cx("draft-card", draft.showing && "selected")}>
+        <div className={cx("draft-card", selected && "selected")}>
           {head}
           {written && <span className="draft-card-text">{written}</span>}
         </div>
       ) : (
         <button
           type="button"
-          className={cx("draft-card", draft.showing && "selected")}
+          className={cx("draft-card", selected && "selected")}
           title={project ? `プロジェクト「${project.name}」で入力中の新しいチャット（押すと開きます。右クリックで名前の変更・削除など）` : "右側で入力中の新しいチャット（右クリックで名前の変更・削除など）"}
           onClick={() => openDraft(draft)}
           onContextMenu={open}

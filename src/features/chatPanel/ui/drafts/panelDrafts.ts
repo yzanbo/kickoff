@@ -25,7 +25,7 @@ import { draftTabPlaces, draftTabSpot, followedPanels, subscribeFollowedPanels, 
 export interface PlacedDraft extends NewChatDraft {
   /** タブのある欄（surface.ts の panelKey） */
   panel: string;
-  /** その欄で表示しているか（欄が開いていて、どれかのペインで表示中。ボードのカードを選択中に見せる） */
+  /** その欄で表示しているか（欄が開いていて、どれかのペインで表示中。欄のある画面を見ているとは限らない。useDraftSelected） */
   showing: boolean;
   /** サイドバーの「固定」に出すか */
   pinned: boolean;

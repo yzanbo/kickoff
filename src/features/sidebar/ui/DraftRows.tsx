@@ -1,22 +1,9 @@
 import { Paperclip, SquarePen } from "lucide-react";
 import { useMemo } from "react";
 import { startDraftDrag } from "@/features/chatList/ui";
-import { useRoute } from "@/foundation/ui/navigation/router";
 import { draftRowClass } from "./chatRowClass";
-import { panelKey } from "@/features/panel/ui";
-import { draftTitleOf, hasDraftAttachments, openDraft, useAllDrafts, useDraftMenu, type PlacedDraft } from "@/features/chatPanel/ui";
+import { draftTitleOf, hasDraftAttachments, openDraft, useAllDrafts, useDraftMenu, useDraftSelected, type PlacedDraft } from "@/features/chatPanel/ui";
 import { ChatRowFace } from "./ChatRowFace";
-
-/**
- * 下書きのタブを、いまの画面のプロジェクトのチャットのパネルで表示しているか（サイドバーの行を選択中に見せる。チャットの行が URL で
- * 選択中になるのと同じく、タブで選んでいるものがサイドバーで分かるように）。チャットのパネルが出ているのはチャットタブ
- */
-function useDraftSelected(draft: PlacedDraft): boolean {
-  const route = useRoute();
-  if (!draft.showing || draft.panel !== panelKey("kanban", draft.projectId)) return false;
-  if (route.name !== "project" || route.id !== draft.projectId) return false;
-  return route.tab === "chats";
-}
 
 /** プロジェクトの下書き（すべてのボード・チャット欄の分。どのグループに置くかは bucketChats で分ける。下書きが変わるまでは同じ配列） */
 export function useProjectDrafts(projectId: number): PlacedDraft[] {
