@@ -17,7 +17,8 @@ import {
   type TaskReview,
   type TaskReviewFinding,
 } from "@shared/tasks/reviews";
-import type { Actor, TaskEventDetail } from "@shared/tasks/types";
+import type { TaskEventDetail } from "@shared/tasks/history";
+import type { Actor } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Invalid, NotFound } from "@/foundation/core/errors";

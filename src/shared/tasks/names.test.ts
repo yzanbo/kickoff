@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import { candidateItemName, candidateRelOf, designFileOf, isCandidateFile, parseTaskFolder, reviewFileName, reviewFileOf, reviewFilesOf, safeTaskName, specFileOf, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
+import { candidateItemName, candidateRelOf, DESIGN_FILE, designFilesOf, isCandidateFile, isTaskReviewPath, nameInDir, parseTaskFolder, reviewFilePath, reviewFilesOf, reviewRoundOf, safeTaskName, specFileOf, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
 
 test("番号は 4 桁にそろえ、4 桁を超えたらそのまま。フォルダの名前は番号と名前を「_」でつなぐ", () => {
   assert.equal(formatTaskNumber(63), "0063");
@@ -58,25 +58,42 @@ test("ノートのパスからタスク候補の中か・どのタスクのフ�
   assert.equal(taskFolderItself("タスク/0063_a/b.md"), null);
 });
 
-test("レビューのファイル: 側ごとに 1 回目は番号なし・2 回目から番号付き。古い「レビュー N.md」は実装後レビューとして読み、番号の大きい順に並べる", () => {
-  assert.deepEqual([1, 2, 10].map((n) => reviewFileName("impl", n)), ["実装後レビュー.md", "実装後レビュー 2.md", "実装後レビュー 10.md"]);
-  assert.deepEqual([1, 3].map((n) => reviewFileName("spec", n)), ["仕様レビュー.md", "仕様レビュー 3.md"]);
-  assert.deepEqual(reviewFileOf("仕様レビュー 2.md"), { side: "spec", number: 2 });
-  assert.deepEqual(reviewFileOf("レビュー.md"), { side: "impl", number: 1 });
-  for (const name of ["レビュー 0.md", "レビュー2.md", "レビューの下書き.md", "レビュー.txt", "仕様.md"]) assert.equal(reviewFileOf(name), null);
-  const names = ["仕様.md", "レビュー.md", "レビュー 2.md", "実装後レビュー 3.md", "仕様レビュー.md", "実装後レビュー 2.md"];
-  // 同じ番号なら新しい名前が先（古い名前の続きの番号で AI が書くため）
-  assert.deepEqual(reviewFilesOf(names, "impl"), ["実装後レビュー 3.md", "実装後レビュー 2.md", "レビュー 2.md", "レビュー.md"]);
-  assert.deepEqual(reviewFilesOf(names, "spec"), ["仕様レビュー.md"]);
+test("レビューのファイル: 側ごとのフォルダの中だけを、回の番号の大きい順に並べ、番号のないものは後ろに名前の順で並べる", () => {
+  assert.equal(reviewFilePath("spec", 1), "仕様レビュー/仕様レビュー 1 回目.md");
+  assert.equal(reviewFilePath("impl", 10), "実装後レビュー/実装後レビュー 10 回目.md");
+  assert.equal(reviewRoundOf("仕様レビュー 10 回目.md", "spec"), 10);
+  for (const name of ["仕様レビュー 0 回目.md", "仕様レビュー 01 回目.md", "仕様レビュー 1回目.md", "仕様レビュー.md", "1 回目.md", "実装後レビュー 1 回目.md", "古い/仕様レビュー 1 回目.md"])
+    assert.equal(reviewRoundOf(name, "spec"), null, name);
+  const paths = ["一覧.md", "仕様レビュー 9 回目.md", reviewFilePath("spec", 2), "仕様レビュー/b.png", reviewFilePath("spec", 10), "仕様レビュー/a/図.png", reviewFilePath("impl", 3)];
+  assert.deepEqual(reviewFilesOf(paths, "spec"), [reviewFilePath("spec", 10), reviewFilePath("spec", 2), "仕様レビュー/a/図.png", "仕様レビュー/b.png"]);
+  assert.deepEqual(reviewFilesOf(paths, "impl"), [reviewFilePath("impl", 3)]);
   assert.deepEqual(reviewFilesOf([], "impl"), []);
+  // Finder などで作った、濁点を分けた名前（NFD）のフォルダも見つけ、開けるように元の名前のまま返す
+  const nfd = [reviewFilePath("spec", 1), reviewFilePath("spec", 2)].map((p) => p.normalize("NFD"));
+  assert.notEqual(nfd[0], reviewFilePath("spec", 1));
+  assert.deepEqual(reviewFilesOf(nfd, "spec"), [nfd[1], nfd[0]]);
+  assert.equal(nameInDir(nfd[0] ?? "").normalize("NFC"), "仕様レビュー 1 回目.md");
+  assert.equal(nameInDir("設計/図/a.png"), "図/a.png");
+  assert.equal(isTaskReviewPath(`タスク/0063_a/${nfd[0]}`), true);
 });
 
-test("設計書: いまの名前 → 前の名前の順に選ぶ。仕様書: 「タスクの名前.md」 → HTML の仕様書（名前を変える前の名前でも見つける）。どちらもなければ null", () => {
-  assert.equal(designFileOf(["設計書.md", "実装設計.md", "設計.md"]), "設計.md");
-  assert.equal(designFileOf(["設計と実装計画.md", "設計書.md", "実装設計.md"]), "実装設計.md");
-  assert.equal(designFileOf(["仕様.md", "設計の下書き.md"]), null);
+test("レビューのフォルダの中か: ノートのフォルダからでも、それを含む作業場所からでも見分ける（設計のフォルダ・タスクでないフォルダ・フォルダそのものは違う）", () => {
+  for (const path of ["タスク/0063_a/仕様レビュー/仕様レビュー 1 回目.md", "notes/タスク/0063_a/実装後レビュー/図/a.png"]) assert.equal(isTaskReviewPath(path), true, path);
+  for (const path of ["タスク/0063_a/設計/設計.md", "タスク/0063_a/仕様レビュー", "タスク/資料/仕様レビュー/a.md", "仕様レビュー/a.md", "タスク/0063_a/古い/仕様レビュー/a.md"]) assert.equal(isTaskReviewPath(path), false, path);
+});
+
+test("設計のファイル: 「設計」フォルダの中だけを、設計書を先頭に名前の順で並べる", () => {
+  assert.deepEqual(designFilesOf(["設計.md", "設計/図.png", DESIGN_FILE, "設計/a/メモ.md", "一覧.md"]), [DESIGN_FILE, "設計/a/メモ.md", "設計/図.png"]);
+  assert.deepEqual(designFilesOf(["設計.md", "設計書.md"]), []);
+});
+
+test("仕様書: 「タスクの名前.md」 → HTML の仕様書（名前を変える前の名前でも見つける）。どちらもなければ null", () => {
   assert.equal(specFileOf(["設計.md", "一覧 仕様書.html", "一覧.md"], "一覧"), "一覧.md");
   assert.equal(specFileOf(["設計.md", "前の名前 仕様書.html"], "一覧"), "前の名前 仕様書.html");
   assert.equal(specFileOf(["b 仕様書.html", "a 仕様書.html"], "一覧"), "a 仕様書.html");
   assert.equal(specFileOf(["設計.md", "仕様書.html", "画面.html"], "一覧"), null);
+  // ファイルかタスクの名前のどちらかだけが NFD でも見つけ、ディスクの名前のまま返す
+  const nfd = "ガイド.md".normalize("NFD");
+  assert.equal(specFileOf([nfd], "ガイド"), nfd);
+  assert.equal(specFileOf(["ガイド.md"], "ガイド".normalize("NFD")), "ガイド.md");
 });

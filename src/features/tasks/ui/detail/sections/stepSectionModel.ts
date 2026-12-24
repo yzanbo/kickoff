@@ -26,7 +26,7 @@ export function stepSectionViewOf(detail: Pick<TaskDetail, "step_lists" | "steps
   return {
     lists,
     latest: latest === null ? null : `list:${latest.id}`,
-    facts: { filled: lists.some((l) => l.steps.length > 0), finished: total > 0, left: total - checked },
+    facts: { filled: lists.some((l) => l.steps.length > 0), finished: total > 0, left: total - checked, fixing: false },
     note: total === 0 ? null : { text: `${checked}/${total}`, tone: "plain" },
   };
 }

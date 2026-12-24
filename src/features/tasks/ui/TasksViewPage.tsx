@@ -1,53 +1,51 @@
-// tasks がプロジェクトの画面の表（projectViews）に出す画面の中身: 一覧と 1 件の画面を同じ欄で切り替える
+// tasks がプロジェクトの画面の表（projectViews）に出す画面の中身: いつも出すタブの下で、一覧と 1 件の画面を切り替える
+import "./TasksViewPage.css";
 import { useEffect, useEffectEvent } from "react";
 import type { ProjectViewContext } from "@/features/projects/ui";
 import { useOpenedHere } from "@/features/palette/ui";
-import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { TaskDetailView } from "./detail/TaskDetailView";
 import { TaskList } from "./list/TaskList";
-import { storage } from "./storage";
+import { TaskListMenu } from "./list/TaskListMenu";
+import { TaskListTabs } from "./list/TaskListTabs";
+import { LIST_TABS } from "./storedListTab";
 import type { TaskNav } from "./taskNav";
 import { taskRecentRef } from "./taskRecent";
-import { useTaskChatFollow } from "./useTaskChatFollow";
-
-/** 開いている 1 件は、画面だけの別ウィンドウとそれ以外（ツールパネルとその別ウィンドウ）でプロジェクトごとに別に覚える */
-const openSettingOf = ({ project, windowed }: ProjectViewContext) =>
-  windowed ? storage.settings.windowOpen(project.id) : storage.settings.panelOpen(project.id);
+import { useTaskScreen } from "./useTaskScreen";
 
 export function TasksViewPage(props: ProjectViewContext) {
-  const [open, setOpen] = useSetting(openSettingOf(props));
-  const detailKey = `${props.project.id}:${open}`;
-  const { cancelFollow } = useTaskChatFollow({
-    enabled: props.place === "toolPanel" && !props.windowed,
-    visible: props.visible !== false,
-    projectId: props.project.id,
-    open,
-    switchTo: setOpen,
-  });
+  const projectId = props.project.id;
+  const visible = props.visible !== false;
+  const windowed = props.windowed === true;
+  const s = useTaskScreen({ projectId, windowed, visible, follows: props.place === "toolPanel" && !windowed });
+  const { open } = s;
+  const detailShown = s.screen === "detail";
 
   // ⌘K などから頼まれた 1 件を開く（1 回だけ。受けたら頼みを片付ける）
   const requested = props.request?.kind === "task" ? props.request.number : null;
   const take = useEffectEvent((number: number) => {
-    cancelFollow();
-    setOpen(number);
+    s.openTask(number);
     props.takeRequest?.();
   });
   useEffect(() => {
     if (requested !== null) take(requested);
   }, [requested]);
-  // 見せている 1 件は ⌘K の「いま見ているもの」にして、開いたことを覚える（閉じたツールパネル・裏のタブの中は数えない）
-  useOpenedHere(props.visible !== false && open > 0 ? taskRecentRef(props.project.id, open) : null);
-  const nav: TaskNav = {
-    projectId: props.project.id,
-    openTask: (number) => {
-      cancelFollow();
-      setOpen(number);
-    },
-    back: () => {
-      cancelFollow();
-      setOpen(0);
-    },
-  };
-  // 番号・プロジェクトが替わったら作り直す（開いたメニューを前のタスクに残さない）
-  return open > 0 ? <TaskDetailView key={detailKey} nav={nav} number={open} visible={props.visible !== false} /> : <TaskList key={props.project.id} nav={nav} windowed={props.windowed === true} visible={props.visible !== false} />;
+  // 見せている 1 件は ⌘K の「いま見ているもの」にして、開いたことを覚える（閉じたツールパネル・裏のタブの中・候補を見ている間は数えない）
+  useOpenedHere(visible && detailShown ? taskRecentRef(projectId, open) : null);
+  const nav: TaskNav = { projectId, openTask: s.openTask, back: s.back };
+  // 検索の間は両方の結果を出すので、どちらのタブも選んでいない。矢印でピントを移しただけで検索をやめないように、選ぶのは押したときだけにする
+  const tabs = useTabs({ keys: LIST_TABS, value: s.searching ? null : s.tab, onChange: s.pressTab, selectOnMove: !s.searching, label: "タスクの画面" });
+  return (
+    <div className="tasks-screen">
+      <TaskListTabs s={s} tabs={tabs} />
+      {/* 候補を見ている間も、1 件は外さずに隠しておく（保存されない書きかけとスクロールの位置を残すため）。番号・プロジェクトが替わったら作り直す（開いたメニューを前のタスクに残さない） */}
+      {open > 0 && (
+        <div className="tasks-screen-detail" {...(detailShown ? tabs.panelProps("tasks") : { hidden: true })}>
+          <TaskDetailView key={`${projectId}:${open}`} nav={nav} number={open} visible={visible && detailShown} />
+        </div>
+      )}
+      {!detailShown && <TaskList key={projectId} screen={s} panelProps={s.searching ? undefined : tabs.panelProps(s.tab)} />}
+      <TaskListMenu s={s} />
+    </div>
+  );
 }

@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { Chat } from "@shared/chat/types";
-import type { TaskDetail, TaskEventDetail } from "@shared/tasks/types";
+import type { TaskEventDetail } from "@shared/tasks/history";
+import type { TaskDetail } from "@shared/tasks/types";
 import { setup } from "@/app/core/testing/testServer";
 
 function setupImports() {

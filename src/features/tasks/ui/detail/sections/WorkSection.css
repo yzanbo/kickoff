@@ -1,5 +1,5 @@
 /*
- * 1 件の画面の欄（features/tasks/detail/sections/WorkSection と、資料の欄・記録）: 作業の欄の見出しは薄い背景と太字、いまの作業の欄は色付きの背景。
+ * 1 件の画面の欄（features/tasks/detail/sections/WorkSection と、資料の欄・記録）: 作業の欄の見出しは薄い背景と太字、いまの作業の欄は色付きの背景（左の印は FlowItem.css）。
  * 資料の欄と記録には背景を付けない。件数と進みは右端にそろえる。行の間に薄い区切り線を入れ、階層の線は、欄が重なっても目立たないよう薄くする（この画面の中だけ）
  */
 @layer feature {
@@ -11,39 +11,47 @@
     font-weight: 600;
   }
 
-  .task-section[data-current] > .task-section-head {
+  .task-flow-item[data-mark="current"] .task-section-head {
     background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
 
   /* 中身がない欄（まだありません・なし） */
-  .task-section[data-faded] > .task-section-head {
+  .task-flow-item[data-faded] .task-section-head {
     background: color-mix(in srgb, var(--fill-subtle) 50%, transparent);
   }
 
-  .task-section[data-faded] > .task-section-head .task-section-name {
+  .task-flow-item[data-faded] .task-section-name {
     color: var(--muted);
     font-weight: 400;
   }
 
-  .task-section-done {
-    margin-left: 5px;
-    color: var(--accent-fg);
-    vertical-align: -2px;
+  /* 開くものがない欄の見出し（矢印はないが、名前と高さを、開ける見出しにそろえる） */
+  .task-section-flat {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: var(--row-tight);
+    padding: 0 4px 0 24px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
   }
 
-  .task-section-current {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-left: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-    vertical-align: 1px;
+  .task-section-flat > .task-section-name {
+    flex: 1;
+  }
+
+  /* 欄の名前（短い）は縮めず、右の文（仕様書の名前は長いことがある）のほうを省く */
+  .task-section-head > .task-section-name {
+    min-width: max-content;
   }
 
   .task-section-note {
-    flex: none;
+    min-width: 0;
     padding-right: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--fs-11);
     font-variant-numeric: tabular-nums;
     color: var(--muted);

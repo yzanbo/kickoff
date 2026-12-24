@@ -2,11 +2,11 @@
 // 開いた欄が増え、閉じた欄はその作業の番になっても閉じたままになるため。状態の名前だと、2 回目の同じ状態に 1 回目の
 // 開閉が戻るので、その状態になった時刻で見分ける）。資料の欄と記録は、状態が変わっても覚えたまま
 import type { SectionFolds } from "@/features/tasks/ui/storedSectionFolds";
-import { WORK_SECTIONS, type RestSection, type WorkSection } from "./workSectionModel";
+import { WORK_SECTION_LABELS, type FlowSection, type RestSection } from "./workSectionModel";
 
-export type DetailSection = WorkSection | RestSection;
+export type DetailSection = FlowSection | RestSection;
 
-const isWork = (section: DetailSection): boolean => (WORK_SECTIONS as readonly string[]).includes(section);
+const isWork = (section: DetailSection): boolean => Object.hasOwn(WORK_SECTION_LABELS, section);
 
 /** 欄が開いているか（at = いまの状態になった時刻） */
 export function sectionOpenOf(folds: SectionFolds | null, at: string, section: DetailSection, defaultOpen: boolean): boolean {

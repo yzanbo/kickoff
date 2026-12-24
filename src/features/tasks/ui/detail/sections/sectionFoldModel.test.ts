@@ -11,6 +11,8 @@ test("作業の欄: 覚えた開閉はその状態のあいだだけ使い、状
   assert.equal(sectionOpenOf(closed, FIRST, "impl", true), false);
   assert.equal(sectionOpenOf(closed, FIRST, "design", true), true);
   assert.equal(sectionOpenOf(closed, SECOND, "impl", true), true);
+  // 「取消」も作業の欄と同じ覚え方
+  assert.deepEqual(withSectionOpen(null, FIRST, "cancelled", true).work, { cancelled: true });
   // 次の状態で別の欄を開け閉めすると、前の状態の分は捨てる
   const next = withSectionOpen(closed, SECOND, "design", true);
   assert.deepEqual(next, { at: SECOND, work: { design: true }, rest: {} });

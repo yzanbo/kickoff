@@ -1,0 +1,88 @@
+/*
+ * 「作業の流れ」の左の印と縦の線（features/tasks/detail/sections/FlowItem）。線は、それぞれの欄が自分の印の下から次の欄の印の上まで引く
+ * （開いた欄の高さに合わせて伸びる）。済んだ欄の線は色を付け、流れの先ではない「取消」へは点線でつなぐ
+ */
+@layer feature {
+  .task-flow {
+    --flow-gap: 4px;
+    --flow-mark: 16px;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--flow-gap);
+    min-width: 0;
+  }
+
+  .task-flow-item {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .task-flow-rail {
+    position: relative;
+    flex: none;
+    width: var(--flow-mark);
+  }
+
+  .task-flow-item:not(:last-child) > .task-flow-rail::after {
+    content: "";
+    position: absolute;
+    top: calc((var(--row-tight) + var(--flow-mark)) / 2);
+    bottom: calc((var(--flow-mark) - var(--row-tight)) / 2 - var(--flow-gap));
+    left: calc(50% - 1px);
+    border-left: 2px solid var(--border-strong);
+  }
+
+  .task-flow-item[data-mark="done"] > .task-flow-rail::after {
+    border-left-color: var(--accent);
+  }
+
+  .task-flow-item[data-section="done"] > .task-flow-rail::after {
+    border-left: 2px dotted var(--border-strong);
+  }
+
+  .task-flow-mark {
+    position: absolute;
+    top: calc((var(--row-tight) - var(--flow-mark)) / 2);
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: var(--flow-mark);
+    height: var(--flow-mark);
+    border: 1.5px solid var(--border-strong);
+    border-radius: 50%;
+    font-size: var(--fs-11);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--muted);
+  }
+
+  .task-flow-item[data-mark="done"] .task-flow-mark {
+    border-color: var(--accent);
+    color: var(--accent-text);
+    background: var(--accent);
+  }
+
+  .task-flow-item[data-mark="current"] .task-flow-mark {
+    border-color: var(--accent-fg);
+  }
+
+  .task-flow-item[data-mark="current"] .task-flow-mark::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-fg);
+  }
+
+  .task-flow-item[data-mark="left"] .task-flow-mark {
+    border-color: var(--state-needs-input);
+    color: var(--state-needs-input);
+  }
+
+  .task-flow-body {
+    flex: 1;
+    min-width: 0;
+  }
+}

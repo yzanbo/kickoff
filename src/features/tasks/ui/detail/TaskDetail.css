@@ -26,5 +26,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+    /* 枠（資料・作業の流れ・知らせ）の線を、パネルの縁の線と重ねない */
+    padding-inline: 6px;
   }
 }

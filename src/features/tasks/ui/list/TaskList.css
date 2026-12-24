@@ -1,5 +1,5 @@
 /*
- * タスクの一覧（features/tasks/list）: 上の検索とタブは残し、その下だけを流す。中は見出し（大グループ・フォルダ・取り込み待ち。薄い背景と太字）と状態の小見出し。
+ * タスクの一覧（features/tasks/list）: 上の検索は残し、その下だけを流す（タブは画面の側 TasksViewPage が出す）。中は見出し（大グループ・フォルダ・取り込み待ち。薄い背景と太字）と状態の小見出し。
  * 行は押せる一覧の行の型（.list-item）
  */
 @layer feature {
@@ -32,6 +32,12 @@
     gap: 2px;
   }
 
+  /* 始め方の案内（下に空の見出しが続くので、上下の余白を詰める） */
+  .tasks-start {
+    margin-block: 8px;
+    padding-block: 20px;
+  }
+
   /* 大グループ・フォルダ・取り込み待ちの見出し（1 件の画面の作業の欄と同じ薄い背景と太字） */
   .tasks-group-head {
     background: var(--fill-subtle);
@@ -51,6 +57,16 @@
     color: var(--muted);
   }
 
+  /* タスクのない大グループと状態は、名前と件数を薄く（あるものが目に入るように） */
+  .tasks-group-empty > .custom-group-head .custom-group-name,
+  .tasks-group-empty > .custom-group-head .custom-group-count {
+    opacity: 0.6;
+  }
+
+  .tasks-group-empty > .tasks-group-head {
+    background: color-mix(in srgb, var(--fill-subtle) 50%, transparent);
+  }
+
   /* 件数は右の「＋」の後ろに置き、行の進みと同じ右端にそろえる */
   .tasks-body .custom-group-count {
     order: 1;
@@ -63,7 +79,7 @@
     border-left-color: color-mix(in srgb, var(--border-strong) 45%, transparent);
   }
 
-  /* 検索の間の「タスク」「タスク候補」の見出し（タブの代わり） */
+  /* 検索の間の「タスク」「タスク候補」の見出し */
   .tasks-result-head {
     display: flex;
     align-items: center;

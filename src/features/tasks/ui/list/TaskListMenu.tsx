@@ -9,10 +9,10 @@ import { TaskStateMenuItems } from "@/features/tasks/ui/parts/TaskStateMenuItems
 import { deleteTask, setCandidateState, trashCandidateItem } from "@/features/tasks/ui/taskActions";
 import { addCandidateFolder, renameCandidateFolder, trashCandidateFolder } from "./candidateFolderActions";
 import { importLabelOf } from "./pendingModel";
-import type { ListMenuTarget, TaskListState } from "./useTaskList";
+import type { ListMenuTarget, TaskScreenView } from "@/features/tasks/ui/useTaskScreen";
 
 /** タスクの行の右クリック: 開く・新しいチャット（このタスクにつながる。1 件の画面の「＋」と同じ）・状態を移す（完了確認にしたら開く。ロック中は作業中のチャットの知らせだけ）・消す */
-function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
+function TaskItems({ s, task }: { s: TaskScreenView; task: TaskSummary }) {
   const { projectId } = s;
   return menuGroups([
     [
@@ -35,7 +35,7 @@ function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
 }
 
 /** タスク候補の右クリック: 開く・タスク化する・完了にする・取消にする（完了・取消ならタスク候補に戻す）・ゴミ箱に入れる */
-function CandidateItems({ s, item }: { s: TaskListState; item: CandidateItem }) {
+function CandidateItems({ s, item }: { s: TaskScreenView; item: CandidateItem }) {
   const { projectId } = s;
   const open = item.state === "open";
   return menuGroups([
@@ -70,7 +70,7 @@ function CandidateItems({ s, item }: { s: TaskListState; item: CandidateItem }) 
 }
 
 /** 取り込み待ちの行の右クリック: 取り込む（同じ番号のタスクがあれば押せない）・フォルダをゴミ箱に入れる（同じ番号のフォルダを片付けるときなど） */
-function PendingItems({ s, folder }: { s: TaskListState; folder: PendingFolder }) {
+function PendingItems({ s, folder }: { s: TaskScreenView; folder: PendingFolder }) {
   return menuGroups([
     [
       <MenuItem key="import" disabled={folder.duplicate} title={folder.duplicate ? "同じ番号のタスクがあるので取り込めません" : undefined} onSelect={() => void s.importFolder(folder)}>
@@ -86,7 +86,7 @@ function PendingItems({ s, folder }: { s: TaskListState; folder: PendingFolder }
 }
 
 /** 「タスク候補」のタブ（検索の間は見出しの行）の右クリック: 直下にタスク候補を入れる・フォルダを作る */
-function CandidatesItems({ s }: { s: TaskListState }) {
+function CandidatesItems({ s }: { s: TaskScreenView }) {
   return menuGroups([
     [
       <MenuItem key="add" onSelect={() => void s.add(null)}>
@@ -100,7 +100,7 @@ function CandidatesItems({ s }: { s: TaskListState }) {
 }
 
 /** タスク候補の中のフォルダの行の右クリック: ここにタスク候補を入れる・中にフォルダを作る・名前を変える・フォルダを消す（中の候補ごとゴミ箱へ） */
-function FolderItems({ s, heading }: { s: TaskListState; heading: string }) {
+function FolderItems({ s, heading }: { s: TaskScreenView; heading: string }) {
   const { projectId } = s;
   return menuGroups([
     [
@@ -139,7 +139,7 @@ function menuLabelOf(target: ListMenuTarget): string {
 }
 
 /** 一覧の行の右クリックのメニュー */
-export function TaskListMenu({ s }: { s: TaskListState }) {
+export function TaskListMenu({ s }: { s: TaskScreenView }) {
   const { menu } = s.menu;
   if (!menu) return null;
   const target = menu.value;
