@@ -3,24 +3,22 @@
 // 「片付ける」で、失うものがあれば Alert でもう 1 回確かめてから本体に頼み、すぐ閉じる（済んだ・失敗はプッシュで届く）。「あとで」はこの端末だけに覚える
 import { useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { CHAT_CLEANUP_ACTION_LABELS, effectiveChatCleanup, type ChatCleanupAction } from "@shared/chat/chatCleanup";
 import { familyOrder, pinnedInFamilies } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import type { WorktreePrNotice } from "@shared/git/types";
 import { closeTerminalsCheck, downVolumesCheck, dropConnectionsCheck, type RemovalCheck } from "@shared/worktrees/removal";
 import {
-  PR_CHAT_ACTIONS,
-  PR_CHAT_ACTION_LABELS,
+  PR_CHAT_ACTION_ORDER,
   PR_WORKTREE_ACTIONS,
   PR_WORKTREE_ACTION_LABELS,
   defaultWorktreeAction,
-  effectivePrChatAction,
   isPrNoticeChat,
   prNoticeBlocked,
   prNoticeBranchHeld,
   prNoticeDoesNothing,
   prNoticeTitle,
   prNoticeWarnings,
-  type PrChatAction,
   type PrWorktreeAction,
 } from "@shared/worktrees/prNotice";
 import { cleanupBodyOf, riskConfirmText } from "../lib/prCleanup";
@@ -43,12 +41,12 @@ export function PrCleanupSheet({ session, notice, projectName, chats, onClose }:
   const mine = chats.filter((c) => isPrNoticeChat(c, notice));
   const running = mine.filter((c) => c.status === "running").length;
   const [worktreeAction, setWorktreeAction] = useState<PrWorktreeAction>(defaultWorktreeAction(notice));
-  const [chatAction, setChatAction] = useState<PrChatAction>("archive");
+  const [chatAction, setChatAction] = useState<ChatCleanupAction>("archive");
   const [downVolumes, setDownVolumes] = useState(true);
   const [dropConnections, setDropConnections] = useState(true);
   const [closeTerminals, setCloseTerminals] = useState(true);
   const [stopWatching, setStopWatching] = useState(false);
-  const effectiveChatAction = effectivePrChatAction(mine.length, chatAction);
+  const effectiveChatAction = effectiveChatCleanup(mine.length, chatAction);
   // 別の作業場所にいる子孫・アーカイブ済みの子の下も、親と一緒に片付くので数える
   const known = [...chats, ...facts.archived];
   const pinned = pinnedInFamilies(mine, (id) => chats.filter((c) => c.id === id).flatMap((c) => familyOrder(c, known).slice(1)));
@@ -114,7 +112,7 @@ export function PrCleanupSheet({ session, notice, projectName, chats, onClose }:
           {mine.length > 0 && (
             <>
               <Text style={[ui.muted, { fontWeight: "600", marginTop: 6 }]}>このワークツリーのチャット {mine.length} 件（子チャットも）</Text>
-              <Choices value={chatAction} options={PR_CHAT_ACTIONS} labels={PR_CHAT_ACTION_LABELS} onChange={setChatAction} />
+              <Choices value={chatAction} options={PR_CHAT_ACTION_ORDER} labels={CHAT_CLEANUP_ACTION_LABELS} onChange={setChatAction} />
               {removing && effectiveChatAction === "keep" && <Text style={ui.muted}>そのままにしたチャットは、続きを本体で進めます。</Text>}
             </>
           )}

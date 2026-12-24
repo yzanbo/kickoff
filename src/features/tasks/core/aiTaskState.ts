@@ -16,7 +16,7 @@ import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf } from "./reviewRoun
 import { claimsByMove } from "./workerModel";
 
 /** 完了確認・取消にしたあとの片付けの案内（人が 1 件の画面の片付けの知らせで、片付けるか、移す前へ戻すかを選ぶので、AI は自分では片付けない） */
-const CLEANUP_BY_USER = "片付け（つないだチャットのアーカイブ・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。";
+const CLEANUP_BY_USER = "片付け（つないだチャットのアーカイブか削除・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。";
 
 /**
  * 移したあとに次にすること（null = 添えない。人の番の状態では、AI は自分で先へ進めずに止まる）。状態を足したら、ここに書かないと型の誤りになる。

@@ -20,8 +20,8 @@ function setupCleanup() {
   const notice = async () => (await detail()).task.closing;
   const patch = (body: TaskPatch) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params, body });
   const close = (body: Partial<ClosingBody>) =>
-    t.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: null, archive_chats: false, picks: [], counted: { remotes: [], merged: [] }, window_id: null, ...body } });
-  const cleanup = (archive: boolean) => close({ archive_chats: archive });
+    t.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: null, chat_action: "keep", picks: [], counted: { remotes: [], merged: [] }, window_id: null, ...body } });
+  const cleanup = (chat_action: ClosingBody["chat_action"]) => close({ chat_action });
   const dismiss = () => t.api("DELETE /api/projects/:projectId/tasks/:number/cleanup-notice", { params });
   const link = async (chatId: number) => assert.equal((await t.api("POST /api/projects/:projectId/tasks/:number/chats", { params, body: { chat_id: chatId } })).status, 201);
   /** チャット（parent を渡せばその子チャット。送らない） */
@@ -59,7 +59,7 @@ function setupCleanup() {
   return { ...t, projectId, detail, notice, patch, close, cleanup, dismiss, link, chat, aiChat, keepBusy, implementing, archived };
 }
 
-/** 記録に残した片付け: 人か AI か・どの片付けか・しまった数・取り消した再開の数・残したチャット（古い順） */
+/** 記録に残した片付け: 人か AI か・どの片付けか・アーカイブした数・取り消した再開の数・残したチャット（古い順） */
 const closings = (d: TaskDetail) =>
   d.events.flatMap(({ actor, detail }) => (detail.kind === "closing" ? [[actor, detail.to, detail.result.archived, detail.result.dropped, detail.result.kept_chats]] : []));
 /** 知らせの形（変わる所だけを書く） */
@@ -77,7 +77,7 @@ test("完了確認のあいだは、誰が移しても出す（× では閉じ�
   await implementing();
   const ai = await aiChat("実装");
   // AI には、片付けは利用者が知らせで選ぶと返す
-  assert.match(await ai.move("done_checking"), /片付け（つないだチャットのアーカイブ・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。/);
+  assert.match(await ai.move("done_checking"), /片付け（つないだチャットのアーカイブか削除・ワークツリーを消す）は、利用者が 1 件の画面の片付けの知らせで選びます。/);
   assert.deepEqual(await notice(), shown({}));
 
   // 人がほかの状態へ移すと消え、人が完了確認にしてもまた出る。人が取消にしたときは出さない
@@ -186,27 +186,46 @@ test("［片付ける］: 知らせが出ていなければ断る。選ばなけ
   const ai = await aiChat("実装");
   await link(ai.id);
   const child = chat("子", ai.id);
-  const none = await cleanup(true);
+  const none = await cleanup("archive");
   assert.deepEqual([none.status, errorOf(none)], [409, CLOSING_NOT_SHOWN]);
 
   await ai.move("cancelled");
-  const kept = finished(await cleanup(false));
+  const kept = finished(await cleanup("keep"));
   assert.deepEqual([kept.task.state, kept.task.closing], ["cancelled", null]);
   assert.deepEqual(archived(kept), [[ai.id, false], [child, false]]);
-  assert.deepEqual([(await cleanup(true)).status, archived(await detail())], [409, [[ai.id, false], [child, false]]]);
+  assert.deepEqual([(await cleanup("archive")).status, archived(await detail())], [409, [[ai.id, false], [child, false]]]);
 
   // つないだチャットの子孫が作業中のあいだは断り、終わると片付けられる
   assert.equal((await patch({ state: "impl_review_checking", via: "menu" })).status, 200);
   await ai.move("cancelled");
   const finish = await keepBusy(child);
   assert.deepEqual(await notice(), shown({ back: "impl_review_checking", working: [{ id: child, name: "子" }] }));
-  const busy = await cleanup(true);
+  const busy = await cleanup("archive");
   assert.deepEqual([busy.status, errorOf(busy)], [409, closingWaitNote(null)]);
   assert.deepEqual([archived(await detail()), (await notice())?.working.length], [[[ai.id, false], [child, false]], 1]);
   await finish();
-  const cleaned = finished(await cleanup(true));
+  const cleaned = finished(await cleanup("archive"));
   assert.deepEqual([cleaned.task.state, cleaned.task.closing], ["cancelled", null]);
   assert.deepEqual(archived(cleaned), [[ai.id, true], [child, true]]);
+});
+
+test("完了にするときに削除を選ぶ: つないだチャットを子孫ごとゴミ箱に入れ、件数を記録に残す。ゴミ箱から戻すと、同じタスクにつながって戻る", async () => {
+  const { api, projectId, detail, patch, close, link, chat, implementing, archived } = setupCleanup();
+  await implementing();
+  const [top, old] = [chat("実装"), chat("前の作業")];
+  const child = chat("子", top);
+  for (const id of [top, old]) await link(id);
+  // アーカイブ済みのチャットは片付ける数に入らないので、削除を選んでも残す
+  assert.equal((await api("PATCH /api/chats/:chatId", { params: { chatId: old }, body: { archived: true } })).status, 200);
+  assert.equal((await patch({ state: "done_checking", via: "menu" })).status, 200);
+  const done = finished(await close({ to: "done", chat_action: "delete" }));
+  assert.deepEqual([done.task.state, archived(done)], ["done", [[old, true]]]);
+  assert.deepEqual(done.events.flatMap(({ detail: d }) => (d.kind === "closing" ? [[d.result.archived, d.result.trashed]] : [])), [[0, 1]]);
+
+  const trash = (await api("GET /api/projects/:projectId/trash", { params: { projectId } })).body;
+  assert.deepEqual(trash.map((i) => i.label), ["実装"]);
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: trash[0].id }, body: {} })).status, 200);
+  assert.deepEqual(archived(await detail()), [[top, false], [old, true], [child, false]]);
 });
 
 test("知らせの出ているタスクは、戻す先のロック・つないだチャットの作業中が変わると知らせ（tasks）を出し直す", async () => {
@@ -272,7 +291,7 @@ test("［片付ける］は、アーカイブを選ばなくても、残って�
   await ai.move("cancelled");
   await runner.message(ai.id, { text: "あとで", when: "later", hold: true });
   assert.equal((await notice())?.waiting, 1);
-  const done = finished(await cleanup(false));
+  const done = finished(await cleanup("keep"));
   assert.equal(done.task.closing, null);
   // ［片付ける］は、そのときの状態の片付けとして残す
   assert.deepEqual(closings(done), [["user", "cancelled", 0, 1, []]]);
@@ -286,7 +305,7 @@ test("人が取消にする片付け: 作業中の家系は残して取消にし
   await link(idle);
   await link(busy);
   const finish = await keepBusy(busy);
-  const res = await close({ to: "cancelled", cancel_reason: "いらない", archive_chats: true });
+  const res = await close({ to: "cancelled", cancel_reason: "いらない", chat_action: "archive" });
   const done = finished(res);
   assert.deepEqual((res.body as Extract<ClosingOutcome, { kind: "finished" }>).kept_chats, ["作業中"]);
   assert.deepEqual([done.task.state, done.task.cancel_reason, archived(done)], ["cancelled", "いらない", [[idle, true], [busy, false]]]);
@@ -310,7 +329,7 @@ test("完了にする: 完了確認からだけ。つないだチャットの作
     assert.equal(refused.status, 400, via);
   }
   assert.deepEqual([(await detail()).task.name, (await detail()).task.state], ["片付け", "done_checking"]);
-  assert.deepEqual([(await cleanup(false)).status, (await detail()).task.state], [409, "done_checking"]);
+  assert.deepEqual([(await cleanup("keep")).status, (await detail()).task.state], [409, "done_checking"]);
 
   const finish = await keepBusy(ai.id);
   const busy = await close({ to: "done" });
@@ -359,7 +378,7 @@ test("前の Kickoff で AI が完了にしたときの知らせ（印の付い�
   const mark = () => store.db.prepare("UPDATE tasks SET cleanup_notice_at = '2026-12-01T00:00:00.000Z' WHERE id = ?").run(id);
   mark();
   assert.equal((await notice())?.back, "done_checking");
-  assert.equal(finished(await cleanup(false)).task.closing, null);
+  assert.equal(finished(await cleanup("keep")).task.closing, null);
   mark();
   assert.equal((await dismiss()).body.task.closing, null);
   assert.equal((await detail()).task.state, "done");

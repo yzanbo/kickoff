@@ -1,6 +1,7 @@
 import "./PrNoticeDialog.css";
 import { ExternalLink, GitMerge, GitPullRequestClosed } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { CHAT_CLEANUP_ACTION_LABELS, effectiveChatCleanup, type ChatCleanupAction } from "@shared/chat/chatCleanup";
 import type { WorktreePrNotice } from "@shared/git/types";
 import { chatsApi, useChatsWithChildren, usePinnedCount } from "@/features/chat/ui";
 import { useQuery } from "@/foundation/ui/query";
@@ -12,12 +13,10 @@ import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { closeTerminalsCheck, downVolumesCheck, dropConnectionsCheck, removalNeedsForce } from "@shared/worktrees/removal";
 import { removeWorktreeInBackground, useWorktreeEnv, worktreesApi } from "@/features/worktrees/ui";
 import {
-  PR_CHAT_ACTIONS,
-  PR_CHAT_ACTION_LABELS,
+  PR_CHAT_ACTION_ORDER,
   PR_WORKTREE_ACTIONS,
   PR_WORKTREE_ACTION_LABELS,
   defaultWorktreeAction,
-  effectivePrChatAction,
   isPrNoticeChat,
   prNoticeBlocked,
   prNoticeBranchHeld,
@@ -25,7 +24,6 @@ import {
   prNoticeTitle,
   prNoticeWarnings,
   rootChatIds,
-  type PrChatAction,
   type PrWorktreeAction,
 } from "@shared/worktrees/prNotice";
 import { tryEach } from "./prNoticePlan";
@@ -50,7 +48,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   const running = chats.filter((c) => c.status === "running").length;
   const info = useQuery(["PrNoticeDialog.info", projectId, notice.worktree], () => worktreesApi.worktreeRemovalInfo(projectId, notice.worktree).catch(() => undefined), { keepPrevious: true });
   const [worktreeAction, setWorktreeAction] = useState<PrWorktreeAction>(defaultWorktreeAction(notice));
-  const [chatAction, setChatAction] = useState<PrChatAction>("archive");
+  const [chatAction, setChatAction] = useState<ChatCleanupAction>("archive");
   // Kickoff が組の名前を割り当てたワークツリーなら、コンテナとデータも消すか（初めは消す）
   const volumes = downVolumesCheck(useWorktreeEnv(projectId, notice.worktree));
   const [downVolumes, setDownVolumes] = useState(true);
@@ -65,7 +63,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   // ワークツリーを消すと決めて閉じた（閉じても「確認を閉じた」と覚えない。消せなかったときに、ほかのウィンドウ・次の起動でも知らせを出し直せるように。
   // 消せれば知らせは消える。「このままにする」・チャットだけの扱いは閉じたと覚える）
   const submitted = useRef(false);
-  const effectiveChatAction = effectivePrChatAction(chats.length, chatAction);
+  const effectiveChatAction = effectiveChatCleanup(chats.length, chatAction);
   const warnings = prNoticeWarnings(info.data, running, pinned, worktreeAction, effectiveChatAction);
   const nothing = prNoticeDoesNothing(worktreeAction, effectiveChatAction);
   const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction) || prNoticeBranchHeld(info.data, worktreeAction);
@@ -99,7 +97,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
     }
     // チャットのアーカイブ・削除はローカルの操作で速いので、ワークツリーを消すときのすぐ済ませる手順に続けて行う。全部を試してから、失敗をまとめて知らせる（途中の失敗で残りを止めない）
     const failures = await tryEach(ids, (id) => (effectiveChatAction === "delete" ? chatsApi.deleteChat(id) : chatsApi.archiveChat(id)));
-    if (failures.length > 0) void alert(`チャットを${PR_CHAT_ACTION_LABELS[effectiveChatAction]}できませんでした`, `${failures.length} 件: ${failures.join(" / ")}`);
+    if (failures.length > 0) void alert(`チャットを${CHAT_CLEANUP_ACTION_LABELS[effectiveChatAction]}できませんでした`, `${failures.length} 件: ${failures.join(" / ")}`);
   };
 
   return (
@@ -158,11 +156,11 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
         {chats.length > 0 && (
           <section className="pr-notice-section">
             <h3 className="pr-notice-label">このワークツリーのチャット {chats.length} 件（子チャットも）</h3>
-            <Segmented<PrChatAction>
+            <Segmented<ChatCleanupAction>
               className="pr-notice-choice"
               label="このワークツリーのチャットをどうするか"
               value={chatAction}
-              options={PR_CHAT_ACTIONS.map((a) => ({ value: a, label: PR_CHAT_ACTION_LABELS[a] }))}
+              options={PR_CHAT_ACTION_ORDER.map((a) => ({ value: a, label: CHAT_CLEANUP_ACTION_LABELS[a] }))}
               onChange={setChatAction}
             />
             {worktreeAction !== "keep" && effectiveChatAction === "keep" && <p className="muted small">そのままにしたチャットは、続きを本体で進めます。</p>}

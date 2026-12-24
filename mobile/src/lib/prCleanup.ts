@@ -1,9 +1,10 @@
 // 片付けのボトムシート（ワークツリーの PR の知らせ）の決め方（純粋な関数）。選ぶものと注意・片付けられない条件はパソコンと同じ @shared/worktrees/prNotice。
 // ここは、スマホだけのもの（この端末で一度開いた覚え・頼む本文・片付ける前のもう 1 回の確かめの文）
+import type { ChatCleanupAction } from "@shared/chat/chatCleanup";
 import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
 import { removalNeedsForce } from "@shared/worktrees/removal";
-import { prNoticeRisks, type PrChatAction, type PrWorktreeAction } from "@shared/worktrees/prNotice";
+import { prNoticeRisks, type PrWorktreeAction } from "@shared/worktrees/prNotice";
 
 /** この端末で覚える知らせの数（古いものから捨てる。保管庫の 1 つの値を小さく保つ） */
 export const SEEN_MAX = 40;
@@ -39,7 +40,7 @@ export function parseSeen(raw: string | null): readonly string[] {
 /** ボトムシートで選んだもの（チェックは、出したときだけ効く） */
 export interface PrCleanupChoice {
   worktreeAction: PrWorktreeAction;
-  chatAction: PrChatAction;
+  chatAction: ChatCleanupAction;
   downVolumes: boolean;
   dropConnections: boolean;
   closeTerminals: boolean;

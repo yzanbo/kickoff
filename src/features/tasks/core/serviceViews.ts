@@ -26,7 +26,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
 
   /**
    * 片付けの知らせ（出さなければ null）。戻す先のロックは移した AI のチャットとその子孫で見る。作業中と再開待ちには、アーカイブしたチャットも数える
-   * （しまっても、ワークツリーを使っていることは変わらないため）
+   * （アーカイブしても、ワークツリーを使っていることは変わらないため）
    */
   const closingOf = (project: Project, t: TaskRow): TaskClosing | null => {
     if (!showsClosing(t)) return null;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { BranchItem, ClosingItem, ClosingPlan, WorktreeItem } from "@shared/tasks/closing";
 import type { Counted, WorktreeLoss } from "@shared/worktrees/loss";
-import { archiveHelpOf, changesUsers, changesWorking, closingItemView, closingResultLines, NO_SELECTION, waitingNoteOf, withChoice, withExtra } from "./closingModel";
+import { changesUsers, changesWorking, chatCleanupHelpOf, closingItemView, closingResultLines, NO_SELECTION, waitingNoteOf, withChoice, withExtra } from "./closingModel";
 import { closingPicksOf, commitsWarningOf, countedOutOf, selectionBlockOf } from "./closingPicksModel";
 import { NO_CHECKS } from "./remoteChecksModel";
 
@@ -145,8 +145,15 @@ test("失うものを調べられなければ、その消し方では片付け�
   assert.equal(commitsWarningOf(plan(item()), BOTH), null);
 });
 
-test("アーカイブの添え書き・再開待ちの注意・結果の文", () => {
-  assert.match(archiveHelpOf({ chats: 2, pinned: 1 }), /^タスクのチャット 2 件（作業中のものはアーカイブしません）。固定したチャット 1 件も/);
+test("チャットの扱い: はじめは「そのまま」。片付けるほうを選ぶと、作業中のものを残すこと・固定が外れること・いつ消えるかを添える", () => {
+  assert.equal(NO_SELECTION.chats, "keep");
+  assert.equal(chatCleanupHelpOf("keep", 1), "チャットは一覧に残ります。");
+  assert.match(chatCleanupHelpOf("archive", 1), /^一覧から隠れます。作業中のものは残します。固定したチャット 1 件も含みます（固定は外れます）。30 日たつと、ゴミ箱に入ります/);
+  assert.equal(chatCleanupHelpOf("delete", 1), "子チャット（アーカイブ済みも）と一緒に、すぐゴミ箱に入ります。3 日以内なら戻せます。作業中のものは残します。固定したチャット 1 件も含みます（固定は外れます）。");
+  assert.doesNotMatch(chatCleanupHelpOf("delete", 0), /固定/);
+});
+
+test("再開待ちの注意・結果の文", () => {
   assert.equal(waitingNoteOf(0, "cancelled"), null);
   assert.equal(waitingNoteOf(2, null), "再開を待っているチャットが 2 件あります。片付けると、再開を取り消します。");
   assert.equal(waitingNoteOf(2, "cancelled"), "再開を待っているチャットが 2 件あります。取消にすると、再開を取り消します。");
@@ -156,13 +163,16 @@ test("アーカイブの添え書き・再開待ちの注意・結果の文", ()
       remotes_started: ["old"],
       dropped: 1,
       archived: 0,
+      trashed: 2,
       kept_chats: ["調べもの", "レビュー"],
-      failures: [{ kind: "worktree", name: "c", reason: "だめ" }, { kind: "branch", name: "d", reason: "使用中" }, { kind: "remote_branch", name: "e", reason: "片付け中" }, { kind: "state", name: "完了", reason: "作業中" }],
+      failures: [{ kind: "trash_chat", name: "設計", reason: "片付け中" }, { kind: "worktree", name: "c", reason: "だめ" }, { kind: "branch", name: "d", reason: "使用中" }, { kind: "remote_branch", name: "e", reason: "片付け中" }, { kind: "state", name: "完了", reason: "作業中" }],
     }),
     {
-      failed: ["ワークツリー「c」を消せませんでした: だめ", "ブランチ「d」を消せませんでした: 使用中", "GitHub 側のブランチ「e」を消し始められませんでした: 片付け中", "「完了」に移せませんでした: 作業中"],
-      kept: ["作業中なので、アーカイブせずに残しました: 調べもの・レビュー"],
-      done: ["消しました: a（ブランチも）・b・ブランチ old", "GitHub 側のブランチは、裏で消しています: old", "1 件の再開を取り消しました（指示は、止めた送信待ちに残っています）"],
+      failed: ["チャット「設計」を削除できませんでした: 片付け中", "ワークツリー「c」を消せませんでした: だめ", "ブランチ「d」を消せませんでした: 使用中", "GitHub 側のブランチ「e」を消し始められませんでした: 片付け中", "「完了」に移せませんでした: 作業中"],
+      kept: ["作業中なので、そのまま残しました: 調べもの・レビュー"],
+      done: ["消しました: a（ブランチも）・b・ブランチ old", "GitHub 側のブランチは、裏で消しています: old", "チャットを 2 件削除しました", "1 件の再開を取り消しました"],
     },
   );
+  // 削除していなければ、指示の残っている所を添える
+  assert.deepEqual(closingResultLines({ removed: [], remotes_started: [], dropped: 1, archived: 1, kept_chats: [], failures: [] }).done, ["チャットを 1 件アーカイブしました", "1 件の再開を取り消しました（指示は、止めた送信待ちに残っています）"]);
 });

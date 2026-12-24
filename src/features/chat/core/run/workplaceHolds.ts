@@ -3,6 +3,7 @@
 // 動いている作業のフォルダを消す・消えたフォルダを指すチャットができるので、片付ける側は印を付け、使い始める側は登録する。
 // 付ける・登録するのはどちらも待ちを挟まないので、どちらかが必ず先になり、あとから来たほうが断られる
 import path from "node:path";
+import type { WorkplaceHold } from "@/features/chat/core/holdMark";
 import { Conflict } from "@/foundation/core/errors";
 import type { Clock } from "@/foundation/core/clock";
 import type { Log } from "@/foundation/core/kernel";
@@ -16,12 +17,6 @@ export class WorkplaceHeld extends Conflict {
   constructor(message: string = WORKPLACE_HELD_NOTE) {
     super(message);
   }
-}
-
-/** 片付け中の印（外せるのは、付けて受け取った人だけ） */
-export interface WorkplaceHold {
-  /** 外す（2 回目からは何もしない）。成功しても失敗しても必ず呼ぶ */
-  release(): void;
 }
 
 /** 印を付ける相手 */

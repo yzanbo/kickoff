@@ -1,4 +1,5 @@
 // 片付けのダイアログ（Mac）・片付けのボトムシート（スマホ）で選ぶもの（ワークツリー・チャットの扱い）と、初めの値・注意の決め方（純粋な関数）
+import type { ChatCleanupAction } from "@shared/chat/chatCleanup";
 import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import { PR_STATE_LABELS, prStateOf } from "@shared/git/prState";
@@ -11,10 +12,8 @@ export const PR_WORKTREE_ACTIONS = ["both", "worktree", "keep"] as const;
 export type PrWorktreeAction = (typeof PR_WORKTREE_ACTIONS)[number];
 export const PR_WORKTREE_ACTION_LABELS: Record<PrWorktreeAction, string> = { both: "ブランチも消す", worktree: "ワークツリーだけ消す", keep: "残す" };
 
-/** そのワークツリーのチャット（子チャットも）の扱い */
-export const PR_CHAT_ACTIONS = ["archive", "delete", "keep"] as const;
-export type PrChatAction = (typeof PR_CHAT_ACTIONS)[number];
-export const PR_CHAT_ACTION_LABELS: Record<PrChatAction, string> = { archive: "アーカイブ", delete: "削除", keep: "そのまま" };
+/** そのワークツリーのチャット（子チャットも）の扱いを画面に並べる順（ワークツリーの扱いと同じく、残すほうを最後に置く） */
+export const PR_CHAT_ACTION_ORDER = ["archive", "delete", "keep"] as const satisfies readonly ChatCleanupAction[];
 
 /** 知らせの見出し（「PR #12 がマージされました」） */
 export const prNoticeTitle = (notice: WorktreePrNotice) => `PR #${notice.pr.number} が${notice.pr.state === "MERGED" ? "マージされました" : "マージされずに閉じられました"}`;
@@ -45,7 +44,7 @@ export function rootChatIds(chats: Pick<Chat, "id" | "parent_chat_id">[]): numbe
  * 確認に出す注意（作業中のチャット・消すときの注意 removalNotes・固定したチャット・チャットの削除）。pinned は片付けるチャットとその子孫（別の作業場所のものも）の固定の数。
  * 消さないなら、ワークツリーの中身の注意は出さない
  */
-export function prNoticeWarnings(info: WorktreeRemovalInfo | undefined, running: number, pinned: number, action: PrWorktreeAction, chatAction: PrChatAction): string[] {
+export function prNoticeWarnings(info: WorktreeRemovalInfo | undefined, running: number, pinned: number, action: PrWorktreeAction, chatAction: ChatCleanupAction): string[] {
   const removing = action !== "keep";
   return [
     running > 0 && (removing || chatAction !== "keep") && `作業中のチャットが ${running} 件あります。終わってから片付けてください。`,
@@ -55,14 +54,11 @@ export function prNoticeWarnings(info: WorktreeRemovalInfo | undefined, running:
   ].filter((w): w is string => Boolean(w));
 }
 
-/** チャットの扱いで効くもの（そのワークツリーのチャットがなければ選んでいても「そのまま」） */
-export const effectivePrChatAction = (chatCount: number, chatAction: PrChatAction): PrChatAction => (chatCount > 0 ? chatAction : "keep");
-
 /** 何もしない選び方（ワークツリーもチャットも残す。ボタンは「このままにする」） */
-export const prNoticeDoesNothing = (action: PrWorktreeAction, chatAction: PrChatAction) => action === "keep" && chatAction === "keep";
+export const prNoticeDoesNothing = (action: PrWorktreeAction, chatAction: ChatCleanupAction) => action === "keep" && chatAction === "keep";
 
 /** 片付けられない（作業中のチャットがあるのに、消す・アーカイブ・削除を選んだ。作業中のまま作業場所を変えないため） */
-export const prNoticeBlocked = (running: number, action: PrWorktreeAction, chatAction: PrChatAction) => running > 0 && !prNoticeDoesNothing(action, chatAction);
+export const prNoticeBlocked = (running: number, action: PrWorktreeAction, chatAction: ChatCleanupAction) => running > 0 && !prNoticeDoesNothing(action, chatAction);
 
 /** 選んだ扱いではブランチを消せない（ほかのチャットが、このブランチを元に移る予約をしている。理由は prNoticeWarnings に入る） */
 export const prNoticeBranchHeld = (info: Pick<WorktreeRemovalInfo, "moving_from"> | undefined, action: PrWorktreeAction) => action === "both" && (info?.moving_from ?? null) !== null;

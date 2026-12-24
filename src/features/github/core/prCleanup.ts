@@ -1,12 +1,13 @@
 // スマホの片付けのボトムシートで選んだ片付け（ワークツリーを消す・そのワークツリーのチャットをアーカイブ・削除する）をコアが裏で進め、
 // 済んだ・失敗をこの Mac の通知とスマホのプッシュで知らせる（Mac の片付けのダイアログは画面が進めるので、ここは通らない）
+import { effectiveChatCleanup } from "@shared/chat/chatCleanup";
 import { chatName, type Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { Notice, NoticeTarget } from "@shared/foundation/ipc/notifications";
 import type { WorktreePrNotice } from "@shared/git/types";
 import type { Project } from "@shared/projects/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
-import { effectivePrChatAction, prNoticeBlocked, prNoticeDoesNothing, rootChatIds } from "@shared/worktrees/prNotice";
+import { prNoticeBlocked, prNoticeDoesNothing, rootChatIds } from "@shared/worktrees/prNotice";
 import { WORKTREE_CLEANUP_STEP_LABELS, type WorktreeCleanupError } from "@shared/worktrees/cleanup";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { WorkplaceHeld, type ChatApi, type ChatStoreDeps } from "@/features/chat/core/index";
@@ -73,7 +74,7 @@ export class PrNoticeCleanup {
     const reasons = chats.map((c) => this.deps.chat.runner.occupiedBy(c.id));
     if (reasons.includes("held")) throw new WorkplaceHeld();
     const running = reasons.filter((reason) => reason === "busy").length;
-    const chatAction = effectivePrChatAction(chats.length, body.chat_action);
+    const chatAction = effectiveChatCleanup(chats.length, body.chat_action);
     if (prNoticeBlocked(running, body.worktree_action, chatAction)) throw new Conflict(`作業中のチャットが ${running} 件あります。終わってから片付けてください`);
     if (prNoticeDoesNothing(body.worktree_action, chatAction)) return Promise.resolve();
     return this.run(project, notice, { ...body, chat_action: chatAction }, chats);

@@ -9,7 +9,7 @@ import { chatName } from "@shared/chat/types";
 import { TASK_ROOT } from "@shared/tasks/names";
 import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
 import type { AiApi } from "@/features/ai/core/index";
-import { archiveChatFamily, lineageUpward, type ChatApi } from "@/features/chat/core/index";
+import { lineageUpward, type ChatApi } from "@/features/chat/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { NotificationsApi } from "@/features/notifications/core/index";
 import type { PaletteApi } from "@/features/palette/core/index";
@@ -64,10 +64,10 @@ export interface TasksDeps {
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
   notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
   /**
-   * チャットを読む・知らせ直す・アーカイブする店と、新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先。
+   * チャットを読む・知らせ直す店と、アーカイブ・削除（chatRemover）・新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先。
    * 作業中（runner）と回答待ち（approvals）はロックを決める
    */
-  chat: Pick<ChatApi, "store" | "runner" | "approvals" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
+  chat: Pick<ChatApi, "store" | "runner" | "approvals" | "chatRemover" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移した（タスクとのつながりを外す）・作業場所を移した（ブランチを記録する） */
   workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved" | "onMoved">;
   /** 作業の終わりの通知に添える行の登録先（AI が実装後レビュー待ち・実装後レビュー確認・実装後レビュー修正済みへ移したタスク） */
@@ -115,7 +115,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     upward: (chat) => lineageUpward(store.chats, chat),
     project: projectOf,
     linked: (chatIds) => chatIds.forEach((id) => void branches.recordChat(id)),
-    archiveFamily: (chat, own) => archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why, own) }, chat),
+    removeFamily: (action, chat, own) => deps.chat.chatRemover.removeByUser(action, chat, own),
   });
   deps.chat.provideTaskOf((chat) => chats.taskOf(chat));
   // タスクのチャットが使ったワークツリーのブランチの記録（離れたあとも、残ったものを片付けられるように）

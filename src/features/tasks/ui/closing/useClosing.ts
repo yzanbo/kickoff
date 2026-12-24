@@ -1,5 +1,6 @@
 // 片付けの選びを持って送る hook（片付けの知らせと取消のダイアログで同じ。違いは片付けたあとの状態 to だけ）
 import { useState } from "react";
+import { effectiveChatCleanup } from "@shared/chat/chatCleanup";
 import type { ClosingBody, ClosingOutcome } from "@shared/tasks/closing";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
 import { showEndedWaits } from "@/features/tasks/ui/waits/waitActions";
@@ -52,7 +53,7 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
       const outcome = await closeTask(projectId, number, {
         to,
         ...(cancel_reason === undefined ? {} : { cancel_reason }),
-        archive_chats: selection.archive,
+        chat_action: effectiveChatCleanup(plan?.chats ?? 0, selection.chats),
         picks: plan === undefined ? [] : closingPicksOf(plan, selection, checks),
         counted: { remotes: out.remotes, merged: out.merged },
       });

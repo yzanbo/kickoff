@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { CLOSING_RUNNING_NOTE, type ClosingBody, type ClosingOutcome, type ClosingPlan } from "@shared/tasks/closing";
+import { CLOSING_RUNNING_NOTE, type ClosingBody, type ClosingOutcome, type ClosingPlan, type ClosingResult } from "@shared/tasks/closing";
 import type { TaskEventDetail } from "@shared/tasks/history";
 import type { TaskDetail } from "@shared/tasks/types";
 import { isBusy, sendAndWait, untilIdle } from "@/features/chat/core/testing";
@@ -68,7 +68,7 @@ async function closingTask(branches: string[]) {
   const close = async (body: Partial<ClosingBody> = {}) => {
     const plan = (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: {} })).body as ClosingPlan;
     const picks = plan.items.flatMap((i) => i.kind !== "worktree" ? [] : ({ kind: i.kind, path: i.path, branch: i.branch, folder: i.folder, delete_branch: true, delete_remote: null, seen: i.loss, down_volumes: false, drop_db_connections: false, close_terminals: false }));
-    return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome;
+    return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", chat_action: "archive", picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome;
   };
   const archived = (id: number) => ctx.store.chats.get(id)?.archived_at !== null;
   return { ...ctx, params, ids, removed, reserveFrom: (chat: string | null) => void (mover = chat), warn: (text: string | null) => void (warning = text), chat, state, records, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
@@ -79,6 +79,9 @@ const partial = (outcome: ClosingOutcome) => {
   if (outcome.kind !== "partial") throw new Error(`一部の失敗になっていない: ${JSON.stringify(outcome)}`);
   return outcome.result;
 };
+
+/** 片付けたチャットの数（アーカイブ・削除） */
+const countsOf = ({ archived, trashed }: ClosingResult) => [archived, trashed];
 
 test("片付けている間は、タスクの削除・チャットを外す・完了待ちを付ける・AI からの状態の移しを断る。済めば、できる", async () => {
   const t = await closingTask(["a"]);
@@ -140,30 +143,65 @@ test("アプリを終えるところなら、消している 1 つは終えて�
   assert.deepEqual([await t.state(), t.archived(t.ids[0])], ["done_checking", false]);
 });
 
-test("しまえないチャットがあれば、その名前と理由を返し、完了にしない（ほかはしまう）", async () => {
-  const t = await closingTask(["a", "b"]);
-  // 消している間に子チャットができ、別の片付けがその子に印を付けた
-  let release = () => {};
-  t.during(async () => {
-    release = t.runner.holdWorkplace({ roots: [], chatIds: [t.chat("子", t.ids[0])] }).release;
-  });
-  const result = partial(await t.close());
-  assert.deepEqual([result.archived, result.kept_chats, result.failures.map((f) => [f.kind, f.name])], [1, [], [["archive", "a のチャット"]]]);
-  assert.deepEqual([await t.state(), t.archived(t.ids[0]), t.archived(t.ids[1])], ["done_checking", false, true]);
-  release();
-  assert.equal((await t.close()).kind, "finished");
-  // やり直した分は、別の 1 行に残る
-  assert.deepEqual(
-    (await t.records()).map(({ to, result }) => [to, result.removed.map((r) => r.name), result.archived, result.failures.map((f) => f.kind)]),
-    [
-      ["done", ["a", "b"], 1, ["archive"]],
-      ["done", [], 1, []],
-    ],
-  );
+test("アーカイブ・削除できないチャットがあれば、その名前と理由を返し、完了にしない（ほかは片付ける）", async () => {
+  for (const [chat_action, kind] of [["archive", "archive"], ["delete", "trash_chat"]] as const) {
+    const t = await closingTask(["a", "b"]);
+    const cleaned = (id: number) => (chat_action === "archive" ? t.archived(id) : t.store.chats.get(id) === undefined);
+    // 消している間に子チャットができ、別の片付けがその子に印を付けた
+    let release = () => {};
+    t.during(async () => {
+      release = t.runner.holdWorkplace({ roots: [], chatIds: [t.chat("子", t.ids[0])] }).release;
+    });
+    const result = partial(await t.close({ chat_action }));
+    assert.deepEqual([countsOf(result), result.kept_chats, result.failures.map((f) => [f.kind, f.name])], [chat_action === "archive" ? [1, 0] : [0, 1], [], [[kind, "a のチャット"]]]);
+    assert.deepEqual([await t.state(), cleaned(t.ids[0]), cleaned(t.ids[1])], ["done_checking", false, true]);
+    release();
+    assert.equal((await t.close({ chat_action })).kind, "finished");
+    // やり直した分は、別の 1 行に残る
+    const counts = chat_action === "archive" ? [1, 0] : [0, 1];
+    assert.deepEqual(
+      (await t.records()).map(({ to, result }) => [to, result.removed.map((r) => r.name), countsOf(result), result.failures.map((f) => f.kind)]),
+      [
+        ["done", ["a", "b"], counts, [kind]],
+        ["done", [], counts, []],
+      ],
+    );
+  }
 });
 
-test("作業中になった子チャットの家系は、しまわずに残す。完了にはせず、残した名前を返す。取消なら、取消にして名前を返す", async () => {
-  for (const to of ["done", "cancelled"] as const) {
+test("ワークツリーを消せなければ、削除を選んでいてもチャットに触らず、完了にしない", async () => {
+  const t = await closingTask(["a", "b"]);
+  t.during(async () => {
+    throw new Error("使用中");
+  });
+  const result = partial(await t.close({ chat_action: "delete" }));
+  assert.deepEqual([result.failures.map((f) => f.kind), countsOf(result), await t.state()], [["worktree", "worktree"], [0, 0], "done_checking"]);
+  assert.deepEqual(t.ids.map((id) => t.archived(id)), [false, false]);
+});
+
+test("間の子だけがアーカイブ済みでも、孫は先祖と一緒に 1 回だけ片付ける（削除なら、ゴミ箱の行は 1 つで、アーカイブ済みの子も入る）", async () => {
+  for (const chat_action of ["archive", "delete"] as const) {
+    const t = await closingTask(["a"]);
+    const [top] = t.ids;
+    const child = t.chat("子", top);
+    const grandchild = t.chat("孫", child);
+    t.store.chats.archive(child, true);
+    t.store.chats.archive(grandchild, false);
+    assert.deepEqual([t.archived(child), t.archived(grandchild)], [true, false]);
+    assert.equal((await t.close({ chat_action })).kind, "finished");
+    assert.deepEqual((await t.records()).map(({ result }) => countsOf(result)), [chat_action === "archive" ? [1, 0] : [0, 1]]);
+    if (chat_action === "archive") assert.deepEqual([top, child, grandchild].map(t.archived), [true, true, true]);
+    else {
+      const rows = t.store.db.prepare("SELECT id, trashed_with FROM chats WHERE id IN (?, ?, ?) ORDER BY id").all(top, child, grandchild) as { trashed_with: string | null }[];
+      assert.equal(rows.length, 3);
+      assert.ok(rows.every((r) => r.trashed_with !== null && r.trashed_with === rows[0].trashed_with));
+      assert.equal(t.store.db.prepare("SELECT count(*) AS n FROM trash_items WHERE kind = 'chat'").get()?.n, 1);
+    }
+  }
+});
+
+test("作業中になった子チャットの家系は、アーカイブも削除もせずに残す。完了にはせず、残した名前を返す。取消なら、取消にして名前を返す", async () => {
+  for (const [to, chat_action] of [["done", "archive"], ["cancelled", "archive"], ["done", "delete"], ["cancelled", "delete"]] as const) {
     const t = await closingTask(["a"]);
     const [id] = t.ids;
     const release = t.provider.hold();
@@ -173,7 +211,7 @@ test("作業中になった子チャットの家系は、しまわずに残す�
       await t.runner.message(child, { text: "作業" });
       await until(() => isBusy(t, child));
     });
-    const outcome = await t.close({ to });
+    const outcome = await t.close({ to, chat_action });
     if (to === "done") {
       const result = partial(outcome);
       assert.deepEqual([result.kept_chats, result.failures, await t.state()], [["a のチャット"], [], "done_checking"]);
@@ -182,6 +220,26 @@ test("作業中になった子チャットの家系は、しまわずに残す�
       assert.deepEqual([outcome.kept_chats, await t.state()], [["a のチャット"], "cancelled"]);
     }
     assert.equal(t.archived(id), false);
+    release();
+    await untilIdle(t, child);
+  }
+});
+
+test("作業中なのがアーカイブ済みの子だけなら、アーカイブはできるが、削除は子も一緒に消えるので残す", async () => {
+  for (const chat_action of ["archive", "delete"] as const) {
+    const t = await closingTask(["a"]);
+    const [id] = t.ids;
+    const release = t.provider.hold();
+    let child = 0;
+    t.during(async () => {
+      child = t.chat("子", id);
+      await t.runner.message(child, { text: "作業" });
+      await until(() => isBusy(t, child));
+      t.store.chats.archive(child, true);
+    });
+    const outcome = await t.close({ to: "cancelled", chat_action });
+    assert.ok(outcome.kind === "finished", JSON.stringify(outcome));
+    assert.deepEqual([outcome.kept_chats, t.archived(id)], chat_action === "archive" ? [[], true] : [["a のチャット"], false]);
     release();
     await untilIdle(t, child);
   }
@@ -216,7 +274,7 @@ test("前の片付けでできなかったことが手で片付いたら、何�
   });
   partial(await t.close());
   release();
-  assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
+  assert.equal((await t.close({ chat_action: "keep", picks: [] })).kind, "finished");
   assert.deepEqual(
     (await t.records()).map(({ result }) => [result.removed.length, result.failures.length]),
     [
@@ -225,7 +283,7 @@ test("前の片付けでできなかったことが手で片付いたら、何�
     ],
   );
   assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: t.params, body: { state: "done_checking", via: "menu" } })).status, 200);
-  assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
+  assert.equal((await t.close({ chat_action: "keep", picks: [] })).kind, "finished");
   assert.equal((await t.records()).length, 2);
 });
 
@@ -241,7 +299,7 @@ test("前の片付けに残りがあっても、別の回や別の行き先の�
     release();
     await move("impl_review_waiting");
     await move("done_checking");
-    assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
+    assert.equal((await t.close({ chat_action: "keep", picks: [] })).kind, "finished");
     assert.deepEqual((await t.records()).map((r) => [r.to, r.result.failures.length]), [[to, 1]]);
   }
 });
@@ -253,8 +311,8 @@ test("消せなかったワークツリーを残すと決めて完了にした�
       if (kind === "worktree") throw new Error("使用中");
     });
     t.warn(kind === "trash_copy" ? "控えを作れませんでした" : null);
-    assert.deepEqual(partial(await t.close({ archive_chats: false })).failures.map((f) => f.kind), [kind]);
-    assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
+    assert.deepEqual(partial(await t.close({ chat_action: "keep" })).failures.map((f) => f.kind), [kind]);
+    assert.equal((await t.close({ chat_action: "keep", picks: [] })).kind, "finished");
     assert.equal((await t.records()).length, kind === "worktree" ? 2 : 1);
   }
 });

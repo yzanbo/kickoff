@@ -52,7 +52,7 @@ async function tasksIn(ctx: Ctx) {
       plan: async (deleting?: string) => (await ctx.api("GET /api/projects/:projectId/tasks/:number/cleanup", { params, query: { deleting } })).body as ClosingPlan,
       state: async () => ((await ctx.api("GET /api/projects/:projectId/tasks/:number", { params })).body as TaskDetail).task.state,
       close: async (body: Partial<ClosingBody>) => {
-        const res = await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: false, picks: [], counted: { remotes: [], merged: [] }, window_id: null, ...body } });
+        const res = await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", chat_action: "keep", picks: [], counted: { remotes: [], merged: [] }, window_id: null, ...body } });
         return { status: res.status, body: res.body as unknown, outcome: res.body as ClosingOutcome };
       },
     };
@@ -76,7 +76,7 @@ test("完了にする: 選んだワークツリーとブランチを消し、チ
   const plan = await t.plan();
   assert.deepEqual([plan.chats, plan.pinned, plan.working, plan.waiting, plan.items.map((i) => i.branch).sort()], [3, 0, [], 1, ["feat/both", "feat/folder", "feat/kept"]]);
   const item = (branch: string) => plan.items.find((i) => i.branch === branch)!;
-  const { status, outcome } = await t.close({ archive_chats: true, picks: [pickOf(item("feat/both")), pickOf(item("feat/folder"), { delete_branch: false })] });
+  const { status, outcome } = await t.close({ chat_action: "archive", picks: [pickOf(item("feat/both")), pickOf(item("feat/folder"), { delete_branch: false })] });
   assert.deepEqual([status, outcome.kind, await t.state()], [200, "finished", "done"], JSON.stringify(outcome));
   assert.deepEqual([both.wt, folder.wt, kept.wt].map((dir) => fs.existsSync(dir)), [false, false, true]);
   assert.deepEqual(["feat/both", "feat/folder", "feat/kept"].map((b) => branches().includes(b)), [false, true, true]);
@@ -90,7 +90,7 @@ test("見せたあとで変更が増えた・ブランチが変わった・消�
   const { task, chatIn } = await tasksIn(ctx);
   const [a, b] = [await chatIn("feat/a"), await chatIn("feat/b")];
   const t = await task(1, [a.id, b.id]);
-  const close = async (plan: ClosingPlan) => (await t.close({ archive_chats: true, picks: plan.items.filter((i) => i.kind === "worktree").map((i) => pickOf(i)) })).outcome;
+  const close = async (plan: ClosingPlan) => (await t.close({ chat_action: "archive", picks: plan.items.filter((i) => i.kind === "worktree").map((i) => pickOf(i)) })).outcome;
   const changed = async (outcome: ClosingOutcome, reason: RegExp) => {
     assert.equal(outcome.kind, "changed", JSON.stringify(outcome));
     if (outcome.kind !== "changed") throw new Error("出し直していない");
@@ -142,7 +142,7 @@ test("一部だけ消せなければ、残りは消し、しまわず・完了�
   // Git の管理フォルダを書き込めなくすると、そのワークツリーだけ消せない
   const git = gitIn(stuck.wt)("rev-parse", "--absolute-git-dir").trim();
   fs.chmodSync(git, 0o500);
-  const { outcome } = await t.close({ archive_chats: true, picks: plan.items.map((i) => pickOf(i)) }).finally(() => fs.chmodSync(git, 0o700));
+  const { outcome } = await t.close({ chat_action: "archive", picks: plan.items.map((i) => pickOf(i)) }).finally(() => fs.chmodSync(git, 0o700));
   if (outcome.kind !== "partial") throw new Error(`一部の失敗になっていない: ${JSON.stringify(outcome)}`);
   assert.deepEqual([outcome.result.removed.map((r) => r.name), outcome.result.failures.map((f) => [f.kind, f.name]), outcome.result.archived], [["feat/fine"], [["worktree", "feat/stuck"]], 0]);
   assert.deepEqual([await t.state(), fs.existsSync(fine.wt), (await chatOf(ctx, fine.id)).archived_at], ["done_checking", false, null]);
@@ -150,7 +150,7 @@ test("一部だけ消せなければ、残りは消し、しまわず・完了�
   assert.deepEqual(outcome.task.task.closing?.last, outcome.result);
   assert.equal(ctx.runner.occupiedBy(stuck.id), null);
   const rest = await t.plan();
-  assert.equal((await t.close({ archive_chats: true, picks: rest.items.map((i) => pickOf(i)) })).outcome.kind, "finished");
+  assert.equal((await t.close({ chat_action: "archive", picks: rest.items.map((i) => pickOf(i)) })).outcome.kind, "finished");
   assert.equal(await t.state(), "done");
 });
 
@@ -187,7 +187,7 @@ test("ワークツリーは消せたが、チャットの会話を本体へ引�
   vi.spyOn(ctx.store.chats, "write").mockImplementationOnce(() => {
     throw new Error("書き込めません");
   });
-  const { outcome } = await t.close({ archive_chats: true, picks: [pickOf(plan.items[0])] });
+  const { outcome } = await t.close({ chat_action: "archive", picks: [pickOf(plan.items[0])] });
   if (outcome.kind !== "partial") throw new Error(`一部の失敗になっていない: ${JSON.stringify(outcome)}`);
   const chat = await chatOf(ctx, id);
   assert.deepEqual([outcome.result.removed.length, outcome.result.failures], [1, [{ kind: "move_chat", name: chat.title, reason: "書き込めません" }]]);

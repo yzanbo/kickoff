@@ -1,4 +1,4 @@
-// 片付けの手順: 片付け中にする → 印を付ける → 失うものを調べ直す → 状態を移すか再開を取り消す → 消す → しまう → 全部済んだら状態を移す・知らせを消す → 印を外す。
+// 片付けの手順: 片付け中にする → 印を付ける → 失うものを調べ直す → 状態を移すか再開を取り消す → 消す → チャットをアーカイブか削除する → 全部済んだら状態を移す・知らせを消す → 印を外す。
 // 使い方（完了にする・取消にする・AI が移したあとの知らせ）の違いは CLOSING_RULES。画面を閉じても最後まで進め、できなかったことは結果に残す
 import { movingFromNote } from "@shared/chat/chatLive";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
@@ -17,14 +17,14 @@ import type { TaskChats } from "@/features/tasks/core/chats";
 import type { TaskRow } from "@/features/tasks/core/db/tasks";
 import type { TaskEdits } from "@/features/tasks/core/edits";
 import type { TaskService } from "@/features/tasks/core/service";
-import { branchReshowReason, CLOSING_RULES, NO_CLOSING_MARK, remoteReshowReason, showsMarkedNotice, worktreeReshowReason } from "./closingModel";
+import { branchReshowReason, CHAT_CLEANUP_RESULTS, CLOSING_RULES, NO_CLOSING_MARK, remoteReshowReason, showsMarkedNotice, worktreeReshowReason } from "./closingModel";
 import { leftoverKey } from "./leftoversModel";
 import type { ClosingPlans } from "./plan";
 import { branchTarget, type AlsoDeleting, type TaskWorktreesSource } from "./source";
 
 export interface ClosingRunDeps {
   service: TaskService;
-  chats: Pick<TaskChats, "chatsOf" | "archiveChats">;
+  chats: Pick<TaskChats, "chatsOf" | "cleanUpChats">;
   chatStore: Pick<ChatStoreDeps["chats"], "get">;
   edits: Pick<TaskEdits, "setState" | "closeDone">;
   runner: Pick<ChatRunner, "isBusy" | "holdWorkplace" | "dropWaiting">;
@@ -191,11 +191,12 @@ export function createClosingRun(d: ClosingRunDeps) {
     if (body.to !== null && rule.movesFirst) await d.edits.setState(project, number, body.to, "user", { via: "menu", reason: body.cancel_reason, closing: true });
     if (rule.holdsChats) for (const id of linked) if (d.runner.dropWaiting(id, hold)) result.dropped += 1;
     if (source) for (const r of checked) await removeOne(project, source, r, hold, body.window_id, result);
-    if (body.archive_chats && result.failures.length === 0) {
-      const archived = d.chats.archiveChats(project, s.require(project, number), hold);
-      result.archived = archived.archived;
-      result.kept_chats = archived.kept;
-      result.failures.push(...archived.refused.map((r) => ({ kind: "archive" as const, ...r })));
+    if (body.chat_action !== "keep" && result.failures.length === 0) {
+      const { count, failure } = CHAT_CLEANUP_RESULTS[body.chat_action];
+      const { cleaned, kept, refused } = d.chats.cleanUpChats(project, s.require(project, number), body.chat_action, hold);
+      result[count] = cleaned;
+      result.kept_chats = kept;
+      result.failures.push(...refused.map((r) => ({ kind: failure, ...r })));
     }
     if (result.failures.length > 0 || (rule.waitsForWorking && result.kept_chats.length > 0)) return { kind: "partial", result };
     let endedWaits: EndedWait[] = [];

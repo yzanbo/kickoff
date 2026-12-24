@@ -1,6 +1,7 @@
-// タスクとチャットのつながり: チャットに添えるタスクを決める・タスクのチャット・つなぐ・外す・つなぎ替える・アーカイブ・ほかのプロジェクトへ移ったとき。
+// タスクとチャットのつながり: チャットに添えるタスクを決める・タスクのチャット・つなぐ・外す・つなぎ替える・片付け・ほかのプロジェクトへ移ったとき。
 // 子チャットは家系のいちばん上の親チャットと同じタスクになるので（chatLinks.ts）、どの道から来ても子チャットだけをつなぐ・外すのはここで断る。
 // チャットの表は chat の店の関数だけで読む（家系は chat の lineageUpward）。知らせは SSE の tasks（タスクの記録・一覧）と chat（チャットと子孫に添えるタスク）
+import type { ChatRemoveAction } from "@shared/chat/chatCleanup";
 import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, FILE_CHAT_NOTE, taskTitle, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -25,8 +26,8 @@ export interface TaskChatDeps {
   project(id: number): Project | undefined;
   /** タスクにつないだあと（子孫も一緒につながる。作業場所のブランチを記録する） */
   linked(chatIds: readonly number[]): void;
-  /** 子孫ごとアーカイブする（まだしまっていないものが作業中・片付け中なら Conflict。own = 片付けている自分の印。chat の archiveChatFamily） */
-  archiveFamily(chat: Chat, own?: WorkplaceHold): void;
+  /** 子孫ごとアーカイブする・ゴミ箱に入れる（作業中・片付け中のものがあれば Conflict。own = 片付けている自分の印。chat の removeByUser） */
+  removeFamily(action: ChatRemoveAction, chat: Chat, own: WorkplaceHold): void;
 }
 
 export type TaskChats = ReturnType<typeof createTaskChats>;
@@ -202,24 +203,25 @@ export function createTaskChats(d: TaskChatDeps) {
     /** 確かめ「つなぎ替える」を押したとき（押したのは人。proposalId = 押した確かめ） */
     relinkChat: async (project: Project, task: TaskRow, chatId: number, proposalId: number): Promise<void> => link(project, task.number, chatId, "user", true, proposalId),
     /**
-     * 片付けで「つないだチャットもアーカイブする」を選んだとき。作業中の家系は決まりどおり残し（kept）、ほかの理由で断られたものは理由と一緒に返す（refused）。
-     * own = 片付けている自分の印（自分の片付けの中なので断られないように）
+     * 片付けで、つないだチャットをアーカイブする・削除する（アーカイブ済みのチャットは、削除する先祖と一緒に入るもののほかは触らない）。cleaned = 片付けた数（子孫は数えない）。
+     * 作業中の家系は決まりどおり残し（kept）、ほかの理由で断られたものは理由と一緒に返す（refused）。own = 片付けている自分の印（自分の片付けの中なので断られないように）
      */
-    archiveChats(project: Project, task: TaskRow, own: WorkplaceHold): { archived: number; kept: string[]; refused: { name: string; reason: string }[] } {
+    cleanUpChats(project: Project, task: TaskRow, action: ChatRemoveAction, own: WorkplaceHold): { cleaned: number; kept: string[]; refused: { name: string; reason: string }[] } {
       const open = chatsOf(project, task).filter((c) => c.archived_at === null);
       const ids = new Set(open.map((c) => c.id));
-      const result = { archived: 0, kept: [] as string[], refused: [] as { name: string; reason: string }[] };
-      for (const c of open) {
-        // 子孫は親と一緒にしまうので、親がこの中にあるものは親に任せる
-        if (c.parent_chat_id !== null && ids.has(c.parent_chat_id)) continue;
+      // 子孫は先祖と一緒に片付くので、先祖がこの中にあるものは任せる（すぐ上の親だけを見ると、親だけがアーカイブ済みの孫を 2 回片付けてしまう）。
+      // 片付け始める前に決める（ゴミ箱に入れた先祖は店から引けず、あとから見ると子孫が先頭に見える）
+      const tops = open.filter((c) => ![...d.upward(c)].some((x) => x.id !== c.id && ids.has(x.id)));
+      const result = { cleaned: 0, kept: [] as string[], refused: [] as { name: string; reason: string }[] };
+      for (const c of tops) {
         const name = chatName(c, "ui");
-        if ([c, ...d.chats.descendants(c.id)].some((x) => x.archived_at === null && s.locks.busy(x.id))) {
+        if ([c, ...d.chats.descendants(c.id)].some((x) => (action === "delete" || x.archived_at === null) && s.locks.busy(x.id))) {
           result.kept.push(name);
           continue;
         }
         try {
-          d.archiveFamily(c, own);
-          result.archived += 1;
+          d.removeFamily(action, c, own);
+          result.cleaned += 1;
         } catch (err) {
           if (!(err instanceof Conflict)) throw err;
           result.refused.push({ name, reason: errorMessage(err) });

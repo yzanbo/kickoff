@@ -1,6 +1,7 @@
-// タスクの片付け（つないだチャットのアーカイブ・使っているワークツリーとブランチを消す）の形と文。何が残っているか（計画）・選んだもの・結果と、
+// タスクの片付け（つないだチャットのアーカイブか削除・使っているワークツリーとブランチを消す）の形と文。何が残っているか（計画）・選んだもの・結果と、
 // 1 件の画面の知らせに要る様子。コアの手順（tasks/core/closing）と画面の選び（tasks/ui/closing）が同じものを使う。
 // 片付けられるものを足すときは、ClosingItem と ClosingPick に kind を足す
+import type { ChatCleanupAction } from "@shared/chat/chatCleanup";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { FolderState } from "@shared/foundation/workplace";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
@@ -102,7 +103,7 @@ export interface CountedWith {
 
 /** 何が残っているか */
 export interface ClosingPlan {
-  /** アーカイブできるチャットの数 */
+  /** 片付けられるチャットの数（アーカイブしていないもの。子孫も 1 件ずつ数える） */
   chats: number;
   /** そのうち固定しているもの */
   pinned: number;
@@ -161,7 +162,8 @@ export interface ClosingBody {
   /** 片付けたあとの状態（null = いまのまま。AI が移したあとの知らせの［片付ける］） */
   to: (typeof CLOSING_STATES)[number] | null;
   cancel_reason?: string | null;
-  archive_chats: boolean;
+  /** つないだチャットの扱い（選ぶのはアーカイブしていないもの。削除なら、その下のアーカイブ済みの子孫も一緒にゴミ箱へ入る） */
+  chat_action: ChatCleanupAction;
   picks: ClosingPick[];
   /** seen を数えたときに除いたもの（GitHub の答えが届いていなければ、どちらも空） */
   counted: CountedWith;
@@ -169,9 +171,9 @@ export interface ClosingBody {
   window_id: string | null;
 }
 
-/** できなかったこと（worktree・branch = 消せなかった・trash_copy = 消えたが、ゴミ箱の控えなど、そのあとの手順ができなかった・remote_branch = 消し始められなかった（裏で失敗したものは、後片付けの知らせに出る）・move_chat = 本体へ戻したが会話を引き継げなかった・archive = しまえなかった・state = 状態を移せなかった） */
+/** できなかったこと（worktree・branch = 消せなかった・trash_copy = 消えたが、ゴミ箱の控えなど、そのあとの手順ができなかった・remote_branch = 消し始められなかった（裏で失敗したものは、後片付けの知らせに出る）・move_chat = 本体へ戻したが会話を引き継げなかった・archive = アーカイブできなかった・trash_chat = チャットを削除できなかった・state = 状態を移せなかった） */
 export interface ClosingFailure {
-  kind: ClosingItem["kind"] | "trash_copy" | "move_chat" | "archive" | "state";
+  kind: ClosingItem["kind"] | "trash_copy" | "move_chat" | "archive" | "trash_chat" | "state";
   /** 何が（ワークツリーのブランチかフォルダの名前・チャットの名前・移す先の状態の名前） */
   name: string;
   reason: string;
@@ -190,15 +192,18 @@ export interface ClosingResult {
   remotes_started: string[];
   /** 取り消した再開の件数 */
   dropped: number;
+  /** アーカイブしたチャットの数（一緒にアーカイブした子孫は数えない） */
   archived: number;
+  /** ゴミ箱に入れたチャットの数（数え方は archived と同じ）。削除を選べなかったころの記録にはない */
+  trashed?: number;
   /** 作業中なので残したチャットの名前（決まりどおりなので、失敗には入れない） */
   kept_chats: string[];
   failures: ClosingFailure[];
 }
 
-/** 結果に中身があるか（何も消さず・しまわず・取り消さず、できなかったこともなければ偽） */
+/** 結果に中身があるか（何も消さず・チャットをアーカイブも削除もせず・取り消さず、できなかったこともなければ偽） */
 export const hasClosingContent = (r: ClosingResult): boolean =>
-  r.dropped > 0 || r.archived > 0 || [r.removed, r.remotes_started, r.kept_chats, r.failures].some((list) => list.length > 0);
+  r.dropped > 0 || r.archived > 0 || (r.trashed ?? 0) > 0 || [r.removed, r.remotes_started, r.kept_chats, r.failures].some((list) => list.length > 0);
 
 /** 完了待ちが終わったタスク（待っていた側） */
 export interface EndedWait {

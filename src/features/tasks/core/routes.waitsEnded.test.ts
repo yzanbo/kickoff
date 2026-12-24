@@ -29,7 +29,7 @@ async function setupEnded(...names: string[]) {
   /** 完了確認へ移してから［完了にする］を押し、この完了で待ちが終わったタスクを返す */
   const finish = async (number: number) => {
     await move(number, "done_checking");
-    const body = { to: "done" as const, archive_chats: false, picks: [], counted: { remotes: [], merged: [] }, window_id: null };
+    const body = { to: "done" as const, chat_action: "keep" as const, picks: [], counted: { remotes: [], merged: [] }, window_id: null };
     const out = (await t.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params: params(number), body })).body as ClosingOutcome;
     if (out.kind !== "finished") throw new Error(`完了にできません: ${JSON.stringify(out)}`);
     return out.ended_waits;
