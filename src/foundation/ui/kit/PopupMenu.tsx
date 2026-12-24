@@ -8,7 +8,6 @@ import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
 import { useFloating } from "@/foundation/ui/hooks/useFloating";
 import { menuKeys } from "./keys";
 import { useRovingList } from "./list/useRovingList";
-import { useOverlayOpen } from "./overlayCount";
 
 interface Props {
   /** 置く場所（右クリックの位置、または開いたボタンの下。useContextMenu が決める）。描いてから大きさを測って画面の中に収める */
@@ -30,7 +29,6 @@ interface Props {
  * 位置がずれず、文字の大きさなども開いた場所に影響されないよう、body の直下に出す（モーダルのダイアログの中から開いたときは、そのダイアログの直下。menuHost）
  */
 export function PopupMenu({ at, className, label, ignore, onClose, children }: Props) {
-  useOverlayOpen(true);
   // 置く親は開いたときに 1 回だけ決める（開いている間にピントが動いても、置き場所を変えない）
   const [host] = useState(menuHost);
   const ref = useRef<HTMLDivElement>(null);

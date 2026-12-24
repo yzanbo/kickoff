@@ -6,7 +6,6 @@ import { anchorPlacement, type FloatingAlign, type FloatingSide } from "@/founda
 import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
 import { useFloating } from "@/foundation/ui/hooks/useFloating";
 import { popoverKeys } from "./keys";
-import { useOverlayOpen } from "./overlayCount";
 import { PopoverHeader } from "./PopoverHeader";
 
 interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
@@ -66,7 +65,6 @@ export function Popover({
   const ref = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(onClose);
   const dismiss = useDismiss(ref, onClose, { anchor, held: !dismissable, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
-  useOverlayOpen(true);
   useFloating(
     ref,
     () => {
