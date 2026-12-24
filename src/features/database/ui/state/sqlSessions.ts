@@ -65,8 +65,9 @@ export async function finishSession(projectId: number, c: DbConnection, session:
  * コミットしていない SQL のタブがあれば、取り消して切るか聞く（やめたら切らない）
  */
 export async function disconnectConnection(projectId: number, c: DbConnection): Promise<void> {
-  // 切ると、流している文は答えの前に失敗で返るので、頼む前に数える
-  cuts.set(c.id, connectionCuts(c.id) + 1);
+  // 切ると、流している文は答えの前に失敗で返るので、頼む前に数える（切らなかったら戻す）
+  const before = connectionCuts(c.id);
+  cuts.set(c.id, before + 1);
   try {
     let result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/disconnect", { ...dbOne(projectId, c.id), body: { force: false } });
     if (!result.disconnected) {
@@ -76,11 +77,12 @@ export async function disconnectConnection(projectId: number, c: DbConnection): 
         confirmLabel: "取り消して切る",
         danger: true,
       });
-      if (!ok) return;
+      if (!ok) return void cuts.set(c.id, before);
       result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/disconnect", { ...dbOne(projectId, c.id), body: { force: true } });
     }
     for (const session of result.pending_sessions) setSqlPending(session, false);
   } catch (e) {
+    cuts.set(c.id, before);
     await alert("接続を切れませんでした", errorMessage(e));
   }
 }

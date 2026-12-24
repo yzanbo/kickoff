@@ -16,6 +16,8 @@ function open() {
   const sent: string[] = [];
   /** DB の様子（テストから変える） */
   const db = { pending: false, closed: false, cuts: 0 };
+  /** 「コミットしていない」の印をそろえ直した回数 */
+  let refreshed = 0;
   let live: { resolve: (r: DbQueryResult) => void; reject: (e: Error) => void } | null = null;
   const end = () => {
     const ended = live;
@@ -30,7 +32,7 @@ function open() {
       return new Promise((resolve, reject) => void (live = { resolve, reject }));
     },
     cancel: () => end()?.reject(new Error("止めました")),
-    refreshPending: async () => {},
+    refreshPending: async () => void refreshed++,
     isPending: () => db.pending,
     isClosed: () => db.closed,
     cuts: () => db.cuts,
@@ -41,6 +43,7 @@ function open() {
     port,
     sent,
     db,
+    refreshed: () => refreshed,
     /** 流している文に答える（Error なら DB の失敗） */
     answer: async (reply: DbQueryResult | Error) => {
       const l = end();
@@ -122,6 +125,24 @@ test("more: 読んだ行の後ろに続きを足す。失敗した・止めた�
   t.runner.stop(target);
   await settle();
   assert.deepEqual(t.view(), ["1,2"]);
+  assert.equal(t.runner.get().runs[0].moreError, "止めました");
+  assert.equal(t.runner.get().busy, null);
+  // SQLite は止めるとトランザクションごと消えるので、「コミットしていない」の印を聞き直す（消えた変更をコミットできたように見せない）
+  assert.equal(t.refreshed(), 2);
+});
+
+test("「さらに読む」の途中に「流す」を待たせて止めたら、両方を止める", async () => {
+  const t = open();
+  void t.runner.execute(target, statements("select 1"), false);
+  await settle();
+  await t.answer(rows(1, true));
+  void t.runner.more(target, 0);
+  await settle();
+  void t.runner.execute(target, statements(UPDATE), false);
+  await settle();
+  t.runner.stop(target);
+  await settle();
+  assert.deepEqual(t.sent, ["select 1", "select 1 +1"]);
   assert.equal(t.runner.get().runs[0].moreError, "止めました");
   assert.equal(t.runner.get().busy, null);
 });

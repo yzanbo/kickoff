@@ -57,11 +57,17 @@ export function createSqlRunner(port: SqlPort) {
   const patch = (next: Partial<SqlRunState>) => state.set((s) => ({ ...s, ...next }));
   /** 見ているタブの流す先（null = 裏のタブ・外した部品。流し直さない） */
   let watching: SqlTarget | null = null;
-  // いまの利用者の操作と流し直し（それぞれ 1 つまで）
+  /** いまの利用者の操作（「さらに読む」の途中に「流す」を押したら、「流す」に替わる） */
   let userOp: Operation | null = null;
-  let restoreOp: Operation | null = null;
+  let restoring = false;
+  /** 終わっていない操作（［止める］は、流しているものも待っているものも止める） */
+  const live = new Set<Operation>();
 
-  const begin = ({ connectionId }: SqlTarget): Operation => ({ connectionId, stopped: false, cuts: port.cuts(connectionId) });
+  const begin = ({ connectionId }: SqlTarget): Operation => {
+    const op = { connectionId, stopped: false, cuts: port.cuts(connectionId) };
+    live.add(op);
+    return op;
+  };
 
   /** 前の文が終わるのを待ち、まだ送ってよければ送る（待つ間に止めた・替わった・閉じたなら、送らずに null） */
   const lane = (target: SqlTarget, mayStart: () => boolean, send: () => Promise<DbQueryResult>): Promise<DbQueryResult | null> =>
@@ -73,11 +79,11 @@ export function createSqlRunner(port: SqlPort) {
   /** 捨てた読み取りの文を 1 つ流し直し、済んだら次を見直す */
   const restore = async () => {
     const target = watching;
-    if (!target || restoreOp || !mayRestore(target)) return;
+    if (!target || restoring || !mayRestore(target)) return;
     const run = state.get().runs.find((r) => canRestore(r, target));
     if (!run) return;
     const op = begin(target);
-    restoreOp = op;
+    restoring = true;
     patch({ restoring: true });
     const { sql, write, connectionId } = run;
     let next: StatementRun = run;
@@ -91,22 +97,24 @@ export function createSqlRunner(port: SqlPort) {
     } catch (e) {
       next = { sql, write, connectionId, ...(op.stopped ? { stopped: true } : { error: errorMessage(e) }) };
     }
-    restoreOp = null;
+    restoring = false;
     // 流し直している間に一覧が替わっていたら、答えは捨てる
     patch({ restoring: false, runs: replaceRun(state.get().runs, run, next) });
-    restoreAfter(op);
+    settleOp(op);
   };
 
-  /** 操作が終わったあとの見直し。止めたなら続けない（止めたのに次の文が流れる。遅れて届いた「止める」が次の文に当たりうる） */
-  const restoreAfter = (op: Operation) => {
+  /** 操作が終わったあとの始末と見直し。止めたなら続けない（止めたのに次の文が流れる。遅れて届いた「止める」が次の文に当たりうる） */
+  const settleOp = (op: Operation) => {
+    live.delete(op);
     if (!op.stopped && op.cuts === port.cuts(op.connectionId)) void restore();
   };
 
   const endUserOp = (op: Operation) => {
-    if (userOp !== op) return;
-    userOp = null;
-    patch({ busy: null });
-    restoreAfter(op);
+    if (userOp === op) {
+      userOp = null;
+      patch({ busy: null });
+    }
+    settleOp(op);
   };
 
   return {
@@ -164,14 +172,15 @@ export function createSqlRunner(port: SqlPort) {
         if (page) patch({ runs: replaceRun(state.get().runs, run, { ...run, moreError: undefined, result: { ...page, rows: [...result.rows, ...page.rows], duration_ms: result.duration_ms + page.duration_ms } }) });
       } catch (e) {
         patch({ runs: replaceRun(state.get().runs, run, { ...run, moreError: op.stopped ? "止めました" : errorMessage(e) }) });
+        // SQLite は止めるとトランザクションごと消える（印が残ると、消えた変更をコミットできたように見える）
+        await port.refreshPending(target);
       }
       endUserOp(op);
     },
 
     /** 流している文と、待っている操作を止める */
     stop(target: SqlTarget) {
-      if (userOp) userOp.stopped = true;
-      if (restoreOp) restoreOp.stopped = true;
+      for (const op of live) op.stopped = true;
       port.cancel(target);
     },
 
