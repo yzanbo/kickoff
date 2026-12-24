@@ -1,18 +1,16 @@
 // 本体をつなぐ: Mac の画面の QR を読む（読めなければ URL と番号を打つ）→ 本体に頼む → Mac の画面で「つなぐ」を押すのを待つ →
 // 端末のトークンを受け取って保管庫（Keystore）に置く
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Device from "expo-device";
-import type { PairingClaimResult } from "@shared/devices/types";
+import type { PairingClaimResult, PairingPollResult } from "@shared/devices/types";
 import { hostNameOf } from "../lib/hosts";
-import { claimPairing, normalizeHostUrl, parsePairingLink, pollPairing, type PairingTarget } from "../lib/pairing";
+import { claimPairing, normalizeHostUrl, parsePairingLink, pollPairing, waitForPairing, type PairingTarget } from "../lib/pairing";
 import { useHosts } from "../state/hosts";
 import { Button } from "../ui/Button";
 import { ui } from "../ui/theme";
-
-const POLL_MS = 2_000;
 
 type Step = { kind: "scan" } | { kind: "waiting"; target: PairingTarget; claim: PairingClaimResult } | { kind: "done" };
 
@@ -25,6 +23,19 @@ export default function PairScreen() {
   const [manualUrl, setManualUrl] = useState("");
   const [manualCode, setManualCode] = useState("");
   const scanned = useRef(false);
+  const [paused, setPaused] = useState(false);
+
+  // 読み取りの画面に戻す。カメラは止めておき、押してから読む（写ったままの同じ QR で、すぐ頼み直さないように）
+  const backToScan = (message: string | null) => {
+    setPaused(true);
+    setStep({ kind: "scan" });
+    setError(message);
+  };
+  const scanAgain = () => {
+    scanned.current = false;
+    setPaused(false);
+    setError(null);
+  };
 
   const claim = async (target: PairingTarget) => {
     setError(null);
@@ -32,42 +43,27 @@ export default function PairScreen() {
       const name = Device.deviceName ?? Device.modelName ?? "Android";
       setStep({ kind: "waiting", target, claim: await claimPairing(target, name) });
     } catch (e) {
-      scanned.current = false;
-      setError(e instanceof Error ? e.message : String(e));
+      backToScan(e instanceof Error ? e.message : String(e));
     }
   };
 
+  const settle = useEffectEvent(async (url: string, result: Exclude<PairingPollResult, { status: "pending" }>) => {
+    if (result.status !== "approved") return backToScan(result.status === "denied" ? "Mac の画面で断られました" : "期限が切れました。Mac の画面で番号を出し直してください");
+    try {
+      await registry.add({ host_id: result.host_id, url, name: hostNameOf(url), device_id: result.device_id, paired_at: new Date().toISOString() }, result.token);
+    } catch (e) {
+      return backToScan(`登録を保存できませんでした。Mac の画面で番号を出し直してください（${e instanceof Error ? e.message : String(e)}）`);
+    }
+    await reload().catch(() => {});
+    setStep({ kind: "done" });
+    router.replace(`/${encodeURIComponent(result.host_id)}`);
+  });
   // Mac の画面で答えるまで、少しずつ聞く
   useEffect(() => {
     if (step.kind !== "waiting") return;
-    let alive = true;
-    const tick = async () => {
-      try {
-        const result = await pollPairing(step.target.url, step.claim);
-        if (!alive) return;
-        if (result.status === "pending") return void setTimeout(() => alive && void tick(), POLL_MS);
-        if (result.status === "approved") {
-          await registry.add(
-            { host_id: result.host_id, url: step.target.url, name: hostNameOf(step.target.url), device_id: result.device_id, paired_at: new Date().toISOString() },
-            result.token,
-          );
-          await reload();
-          setStep({ kind: "done" });
-          router.replace(`/${encodeURIComponent(result.host_id)}`);
-          return;
-        }
-        scanned.current = false;
-        setStep({ kind: "scan" });
-        setError(result.status === "denied" ? "Mac の画面で断られました" : "期限が切れました。Mac の画面で番号を出し直してください");
-      } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : String(e));
-      }
-    };
-    void tick();
-    return () => {
-      alive = false;
-    };
-  }, [step, registry, reload, router]);
+    const { target, claim } = step;
+    return waitForPairing(() => pollPairing(target.url, claim), setError, (result) => void settle(target.url, result));
+  }, [step]);
 
   if (step.kind === "waiting") {
     return (
@@ -75,7 +71,7 @@ export default function PairScreen() {
         <Text style={ui.title}>Mac の画面で「つなぐ」を押してください</Text>
         <Text style={ui.muted}>Mac の Kickoff の設定の「スマホ連携」に「この端末をつなぎますか」が出ています。</Text>
         {error && <Text style={ui.error}>{error}</Text>}
-        <Button label="やめる" onPress={() => setStep({ kind: "scan" })} />
+        <Button label="やめる" onPress={() => backToScan(null)} />
       </View>
     );
   }
@@ -91,7 +87,9 @@ export default function PairScreen() {
   return (
     <View style={[ui.screen, ui.pad]}>
       <Text style={ui.muted}>Mac の Kickoff の設定の「スマホ連携」で「端末をつなぐ」を押し、出た QR を読みます。</Text>
-      {permission?.granted ? (
+      {paused ? (
+        <Button label="もう一度読み取る" onPress={scanAgain} />
+      ) : permission?.granted ? (
         <View style={{ height: 280, borderRadius: 12, overflow: "hidden" }}>
           <CameraView
             style={{ flex: 1 }}
