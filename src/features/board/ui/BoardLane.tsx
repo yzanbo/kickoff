@@ -69,8 +69,7 @@ export function BoardLane({
           if (!(e.target as HTMLElement).closest("button, a, input, select, textarea, .lane-group-create")) onToggle();
         }}
         label={<LaneTitle lane={lane} showProject={showProject} />}
-        // 送る前の新しいチャット（下書き。New Chat）も 1 つと数える（サイドバーのグループの見出しと同じ）
-        count={lane.chats.length + lane.drafts.length}
+        count={model.count}
         actions={actions?.(lane)}
         className={cx(tint.className, actions && "board-lane-head-actions")}
         style={tint.style}

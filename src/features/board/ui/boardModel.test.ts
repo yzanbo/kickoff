@@ -4,9 +4,10 @@ import { makeChat } from "@shared/chat/testing";
 import { makeProject, makeProjectGroup } from "@shared/projects/testing";
 import type { Project } from "@shared/projects/types";
 import type { FoldRule } from "@/foundation/ui/hooks/foldRule";
-import type { BoardModel } from "./boardModel";
+import type { DraftTarget } from "@/features/chatList/ui";
+import type { BoardModel, BoardPart } from "./boardModel";
 import { ALL_OPEN, boardFoldRules, boardRangeOrder, type SavedFold } from "./boardRangeModel";
-import type { BoardKind } from "./layout";
+import type { BoardKind, BoardLane } from "./layout";
 import { BASE_BOARD_DATA, BOARD_SNAP_UNGROUPED, boardLayoutCombos, boardModelOf, boardSnapCombos, type BoardData } from "./testing";
 
 /** 覚えた開閉がない（レーンは既定、アーカイブ済みは閉じている） */
@@ -68,6 +69,24 @@ test("レーン: 閉じたレーンのカードは範囲に入らない（完了
   assert.deepEqual(boardRangeOrder(model, DEFAULTS), [3, 1, 7, 4, 8]);
   assert.deepEqual(boardRangeOrder(model, saved({ "p1/t:2": true })), [3, 5, 1, 7, 4, 8]);
   assert.deepEqual(boardRangeOrder(model, saved({ "p1/t:1": false })), [1, 7, 4, 8]);
+});
+
+/** 中身の見出しに出る数の合計（下書きの列・状態の列・グループの列。分けない並びは見出しがないので、並ぶ数） */
+function headTotal(part: BoardPart<DraftTarget>): number {
+  const total = (counts: readonly number[]) => counts.reduce((a, b) => a + b, 0);
+  if (part.kind === "flat") return part.drafts.length + part.active.length;
+  if (part.kind === "groups") return total(part.columns.map((c) => c.active.length + c.bucket.drafts.length));
+  return (part.draftColumn?.length ?? 0) + total(part.columns.map((c) => c.active.length + c.drafts.length));
+}
+
+test("レーンの見出しの数: 下書きは数え、アーカイブ済みは数えない（どの分け方でも、中の見出しの数の合計と同じ）", () => {
+  const counts = (kind: BoardKind, lanes: BoardLane) => lanesOf(boardModelOf(kind, { view: "board", lanes, columns: "state" })).map((l) => [l.bucket.key, l.count]);
+  // グループ 4 はチャット 3 件（アーカイブ済み 1 件）と下書き 1 件
+  assert.deepEqual(counts("project", "group"), [["p1/g4", 3], ["p1/g5", 1], ["p1/ungrouped", 4]]);
+  assert.deepEqual(counts("all", "project").map(([, count]) => count), [8, 2]);
+  for (const kind of ["project", "all"] as BoardKind[])
+    for (const { name, state } of boardLayoutCombos(kind))
+      for (const lane of lanesOf(boardModelOf(kind, state))) assert.equal(lane.count, lane.part && headTotal(lane.part), `${kind} ${name} ${lane.bucket.key}`);
 });
 
 test("グループの列: No Chat Group は覚えた位置、覚えていなければボードは先頭・リストはいちばん下。レーンのグループは位置を見ず No Chat Group がいちばん下", () => {
