@@ -15,7 +15,8 @@ import { projectGroupRoutes } from "./groups/routes";
 import type { GroupRemovalStep } from "./groups/service";
 import { createProjectGroupStore } from "./groups/store";
 import { projectRoutes } from "./routes";
-import { changeOwnedProjectFolder, moveProjectToGroup, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
+import { changeOwnedProjectFolder } from "./repoFolder";
+import { moveProjectToGroup, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
 import { createProjectStore, type ProjectStore } from "./db/projects";
 import { createProjectIconStore } from "./db/projectIcons";
 
@@ -44,6 +45,8 @@ export interface ProjectsApi {
   param: Param<Project>;
   /** チャットに触れない理由を返す確かめを足す（chat が登録。フォルダを変える・git の管理を始める・ゴミ箱に入れるのを 409 で断る） */
   addOccupiedCheck(check: ProjectHooks["occupiedBy"]): void;
+  /** プロジェクトのチャットを、まとめて作業中に数える形を受ける（chat が登録。本体のフォルダを変えている間に使う） */
+  provideChatHold(hold: ProjectHooks["holdChats"]): void;
   /** 触れないチャットがあるか（作業中・作業場所の片付け中。登録された確かめが初めに返した理由） */
   occupiedBy(projectId: number): Occupied | null;
   /** ノートのフォルダごと変わる・消える・しまう操作（ゴミ箱に入れる・ノートのフォルダを変える・アーカイブする）を断る理由を足す（meetingRecording が登録。理由の文を返すと 409） */
@@ -69,6 +72,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   // AI の探すツール・画面を開くツールに、ゴミ箱の中身を渡す（ゴミ箱の画面を出すのは projects）
   deps.palette.addAiItems(trashAiItems({ list: (id) => deps.trash.list(id) }));
   const occupiedChecks: ProjectHooks["occupiedBy"][] = [];
+  let holdChats: ProjectHooks["holdChats"] = (_projectId, fn) => fn();
   const folderLocks: ProjectHooks["folderLock"][] = [];
   const updated: ProjectHooks["afterUpdate"][] = [];
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];
@@ -77,6 +81,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   const removals: GroupRemovalStep<unknown>[] = [];
   const hooks: ProjectHooks = {
     occupiedBy: (projectId) => firstAnswer(occupiedChecks, (check) => check(projectId)),
+    holdChats: (projectId, fn) => holdChats(projectId, fn),
     folderLock: (projectId) => firstAnswer(folderLocks, (check) => check(projectId)),
     afterUpdate: (project, changed) => {
       for (const fn of updated) fn(project, changed);
@@ -100,6 +105,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       require: (id) => requireProject({ projects: store }, id),
       param,
       addOccupiedCheck: (check) => void occupiedChecks.push(check),
+      provideChatHold: (hold) => void (holdChats = hold),
       addFolderLock: (check) => void folderLocks.push(check),
       occupiedBy: hooks.occupiedBy,
       changeOwnedFolder: (project, folders) => changeOwnedProjectFolder(ctx, project, folders),

@@ -12,7 +12,8 @@ import { ABSOLUTE_FOLDER, isAbsoluteFolder } from "@/foundation/core/http/zodPar
 import { compactPrompt, projectIdea, projectName } from "./schemas";
 import type { ProjectIconStore } from "./db/projectIcons";
 import { checkedIcon, iconInfo, removeProjectIcon, saveProjectIcon, storedIcon } from "./icon";
-import { changeProjectFolder, createProject, importProject, inspectFolder, reorderProjects, startProjectGit, trashProjectById, updateProject, type ProjectsCtx } from "./service";
+import { changeProjectFolder } from "./repoFolder";
+import { createProject, importProject, inspectFolder, reorderProjects, startProjectGit, trashProjectById, updateProject, type ProjectsCtx } from "./service";
 
 // 新しいプロジェクト・取り込むプロジェクトの、入れるグループ（省けば No Project Group）とノートのフォルダ（省けば初めてノートを使ったときにプロジェクト名から決める）
 const newProjectFields = {
