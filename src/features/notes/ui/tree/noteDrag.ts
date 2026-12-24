@@ -3,6 +3,7 @@ import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { parentOf } from "@/features/notes/ui/notePaths";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragKind, jsonCodec } from "@/foundation/ui/kit/drag/dragKind";
+import { createCell, useCell } from "@/foundation/ui/store";
 import { canDropNotes, noteDragOf, sameSection, type NoteDragData, type NoteSectionRef } from "./noteMoveModel";
 import { canImportInto, importDropEffect } from "./noteImportModel";
 
@@ -15,14 +16,15 @@ const isNoteDrag = (e: DragEvent) => NOTE_DRAG.isIn(e);
 /** Finder などから運んできたファイル・フォルダか（ノートの行のドラッグと見分ける） */
 const isFileDrag = (e: DragEvent) => e.dataTransfer.types.includes("Files") && !isNoteDrag(e);
 
-/**
- * いま運んでいるノート・フォルダ（dragover の間は運ぶ中身を読めないので、つかんだときに覚える。null = 運んでいない）。
- * NOTE_DRAG.current() と別に持つのは、落とした・やめたその場で消して、描き直しで行の薄い色を戻すため（kit の覚えは落とし先の処理のあとに消える）
- */
-let dragging: NoteDragData | null = null;
+/** 運んでいるノート・フォルダの行を薄く描くための控え（ドラッグの間だけ。null = 運んでいない）。落とせるかは NOTE_DRAG.current() で決める */
+const dragged = createCell<NoteDragData | null>(null);
+const NOTHING: readonly string[] = [];
 
-/** その欄のその行を運んでいるか（運んでいる行は薄くする） */
-export const isDraggingNote = (section: NoteSectionRef, path: string) => dragging !== null && sameSection(dragging, section) && dragging.paths.includes(path);
+/** その欄から運んでいるもののパス（選んでまとめて運ぶ行も、すべて薄くする。運んでいなければ空） */
+export const useDraggedNotes = (section: NoteSectionRef): readonly string[] => useCell(dragged, (d) => (d !== null && sameSection(d, section) ? d.paths : NOTHING));
+
+/** いま重ねているノートを、その欄のフォルダへ落とせるか（dragover では中身を読めないので、つかんだときの覚えで決める） */
+const canDropHere = (section: NoteSectionRef, folder: string) => canDropNotes(NOTE_DRAG.current() ?? null, section, folder);
 
 /** 落としたものから、運んできた欄とパスを読む（読めなければ null） */
 const droppedNotes = (e: DragEvent): NoteDragData | null => NOTE_DRAG.read(e) ?? null;
@@ -84,12 +86,12 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
       const paths = dragPaths?.(node) ?? [node.path];
       const data: NoteDragData = { projectId: section.projectId, area: section.area, paths };
       NOTE_DRAG.start(e, data);
-      dragging = data;
       // 半透明の写しがカーソルに付いて動く（下の落とし先のフォルダの枠が透ける。まとめて運ぶときは右上に「n 件」）
       startDragGhost(e, {
         count: paths.length,
+        after: () => dragged.set(data),
         done: () => {
-          dragging = null;
+          dragged.set(null);
           onDropTarget(null);
           stopSpring();
         },
@@ -101,7 +103,7 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
       e.stopPropagation();
       const folder = folderOfNode(node);
       // 落とせない所（同じ欄の自分自身・自分の中・いまあるフォルダ・隠しフォルダ）は、印を付けず、カーソルも「落とせない」にする
-      if (!(fromFinder ? canImportInto(folder) : canDropNotes(dragging, section, folder))) {
+      if (!(fromFinder ? canImportInto(folder) : canDropHere(section, folder))) {
         e.dataTransfer.dropEffect = "none";
         onDropTarget(null);
         stopSpring();
@@ -119,7 +121,6 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
     },
     onDrop: (e) => {
       const drag = droppedNotes(e);
-      dragging = null;
       onDropTarget(null);
       stopSpring();
       if (onImport && isFileDrag(e)) return dropFiles(e, folderOfNode(node), onImport);
@@ -138,7 +139,7 @@ export function noteListDropProps({ section, onDropInto, onDropTarget, onImport 
     onDragOver: (e) => {
       const fromFinder = onImport !== undefined && isFileDrag(e);
       if (!isNoteDrag(e) && !fromFinder) return;
-      if (!fromFinder && !canDropNotes(dragging, section, "")) {
+      if (!fromFinder && !canDropHere(section, "")) {
         e.dataTransfer.dropEffect = "none";
         onDropTarget(null);
         return;
@@ -179,7 +180,7 @@ export function useSpringOpenHead(section: NoteSectionRef, open: boolean, onOpen
   return {
     onDragOver: (e) => {
       if (open || timer.current !== null) return;
-      if (!isFileDrag(e) && !(isNoteDrag(e) && canDropNotes(dragging, section, ""))) return;
+      if (!isFileDrag(e) && !(isNoteDrag(e) && canDropHere(section, ""))) return;
       timer.current = window.setTimeout(() => {
         timer.current = null;
         onOpen();

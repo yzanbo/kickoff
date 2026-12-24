@@ -8,8 +8,8 @@ import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { OpenPlaceButtons, type OpenPlace } from "@/features/chat/ui";
-import { isDraggingNote, useNoteRowDrag } from "./noteDrag";
-import type { NoteDragData } from "./noteMoveModel";
+import { useDraggedNotes, useNoteRowDrag } from "./noteDrag";
+import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 
 interface Props {
   /** 木の欄（プロジェクト。共通のノートなら見えないプロジェクト） */
@@ -42,7 +42,9 @@ interface Props {
  */
 export function NoteChipTree(props: Props) {
   const { projectId, nodes, open, onToggle, onExpand, onDropInto, dropTarget, onDropTarget, onOpen, onAttach, places, depth = 0 } = props;
-  const { rowProps } = useNoteRowDrag({ section: { projectId, area: "notes" }, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget });
+  const section: NoteSectionRef = { projectId, area: "notes" };
+  const { rowProps } = useNoteRowDrag({ section, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget });
+  const dragged = useDraggedNotes(section);
   return (
     <ul className="note-chip-tree" role={depth === 0 ? "tree" : "group"}>
       {nodes.map((node) => {
@@ -55,7 +57,7 @@ export function NoteChipTree(props: Props) {
               <button
                 type="button"
                 className="note-chip-row tree-indent note-chip-dir"
-                data-drag-source={isDraggingNote({ projectId, area: "notes" }, node.path) ? "" : undefined}
+                data-drag-source={dragged.includes(node.path) ? "" : undefined}
                 style={style}
                 title={node.path}
                 onClick={() => onToggle(node.path)}
@@ -78,7 +80,7 @@ export function NoteChipTree(props: Props) {
               role="button"
               tabIndex={0}
               className="note-chip-row tree-indent"
-              data-drag-source={isDraggingNote({ projectId, area: "notes" }, node.path) ? "" : undefined}
+              data-drag-source={dragged.includes(node.path) ? "" : undefined}
               style={style}
               title={node.path}
               onClick={() => onOpen(node.path)}
