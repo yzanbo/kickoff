@@ -9,32 +9,51 @@ import { candidateNotePath, safeTaskName } from "@shared/tasks/names";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { TaskNotes, TaskService } from "./service";
 
-/** 見出し（タスク候補の中のフォルダ）の形をそろえる（「/」で区切った名前ごとに使えない文字を置き換え、空の名前は除く。頭の「.」も外れるので外を指さない） */
-export function normalizeHeading(heading: string): string | null {
-  const parts = heading
-    .split("/")
-    .map((p) => safeTaskName(p))
-    .filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join("/") : null;
-}
+/** 見出しを「/」で区切った名前（空の名前は除く） */
+const headingParts = (heading: string): string[] => heading.split("/").filter((p) => safeTaskName(p) !== null);
 
 export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
-  /** いまあるフォルダ（そろえた形。リンクはたどらない。置き場の読み方 scanTaskRoot もリンクを見出しにしない） */
+  /** タスク候補の中のフォルダか（リンクはたどらない。置き場の読み方 scanTaskRoot もリンクを見出しにしない） */
+  const isFolder = async (project: Project, rel: string): Promise<boolean> =>
+    (await fs.lstat(path.join(s.candidateDirOf(project), rel)).catch(() => null))?.isDirectory() ?? false;
+
+  /**
+   * 渡された見出し（タスク候補の中のフォルダ）を、いまあるフォルダの名前に合わせて引く（名前が 1 つもなければ rel は null）。上から 1 つずつ、渡された名前のフォルダが
+   * あればそのまま使い、なければ使える形にそろえる。Finder で付けた名前（全角の空白・長い名前など）はそろえると変わるので、いつもそろえると、一覧に見えているのと別のフォルダを指す。
+   * 頭が「.」の名前はいつもそろえる（隠しフォルダと、外を指す「..」を使わない）
+   */
+  const resolve = async (project: Project, heading: string): Promise<{ rel: string | null; exists: boolean }> => {
+    let rel: string | null = null;
+    let exists = true;
+    for (const part of headingParts(heading)) {
+      const asIs: string = joinPath(rel, part);
+      const found: boolean = exists && !part.startsWith(".") && (await isFolder(project, asIs));
+      rel = found ? asIs : joinPath(rel, safeTaskName(part) ?? part);
+      exists = found || (exists && (await isFolder(project, rel)));
+    }
+    return { rel, exists: exists && rel !== null };
+  };
+
+  /** いまあるフォルダ（なければ 404） */
   const existing = async (project: Project, heading: string): Promise<string> => {
-    const rel = normalizeHeading(heading);
-    const stat = rel === null ? null : await fs.lstat(path.join(s.candidateDirOf(project), rel)).catch(() => null);
-    if (rel === null || !stat?.isDirectory()) throw new NotFound(`タスク候補のフォルダ「${heading}」はありません`);
+    const { rel, exists } = await resolve(project, heading);
+    if (rel === null || !exists) throw new NotFound(`タスク候補のフォルダ「${heading}」はありません`);
     return rel;
   };
 
   return {
+    /** 候補を入れる・動かす先のフォルダ（いまあるフォルダならその名前。なければ、使える形にそろえた名前 = 作られる） */
+    target: async (project: Project, heading: string): Promise<string | null> => (await resolve(project, heading)).rel,
+
     /** いまあるフォルダか確かめる（なければ 404。AI の承認を聞く前に確かめる） */
     existing,
 
     /** フォルダを作る（「a/b」で入れ子。途中のフォルダも作る。同じ名前があれば 409）。作ったフォルダを返す */
     async add(project: Project, heading: string, actor: Actor): Promise<string> {
-      const rel = normalizeHeading(heading);
-      if (rel === null) throw new Invalid("フォルダの名前を入れてください");
+      const parts = headingParts(heading);
+      const leaf = safeTaskName(parts.pop() ?? "");
+      if (leaf === null) throw new Invalid("フォルダの名前を入れてください");
+      const rel = joinPath((await resolve(project, parts.join("/"))).rel, leaf);
       await notes.create(project, candidateNotePath(rel), { dir: true }, actor);
       s.changed(project, null);
       return rel;

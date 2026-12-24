@@ -73,3 +73,34 @@ test("edit_candidate のフォルダの操作: 作る・名前を変える・中
   const after = await board();
   assert.deepEqual([after.candidates, after.candidate_headings], [[], []]);
 });
+
+test("Finder で付けた、使える形にそろえると変わる名前のフォルダ（全角の空白・長い名前）も、一覧に見えているそのフォルダを指す", async () => {
+  const { addFolder, renameFolder, add, board, candidateDir, chatWithTools } = setupFolders();
+  const spaced = "画面\u3000案";
+  const long = "長".repeat(90);
+  fs.mkdirSync(path.join(candidateDir, spaced), { recursive: true });
+  fs.mkdirSync(path.join(candidateDir, long));
+
+  // 中に候補・フォルダを作る（そろえた名前の別のフォルダはできない）
+  assert.equal((await add("候補", spaced)).path, `${spaced}/候補.md`);
+  assert.deepEqual((await addFolder(`${spaced}/中`)).body, { heading: `${spaced}/中` });
+  assert.equal((await add("候補", long)).heading, long);
+  const call = await chatWithTools();
+  await call("edit_candidate", { kind: "add", title: "AI の候補", heading: spaced });
+  assert.deepEqual(fs.readdirSync(candidateDir).filter((n) => !n.startsWith(".")).sort(), [long, spaced].sort());
+  assert.deepEqual(fs.readdirSync(path.join(candidateDir, spaced)).sort(), ["AI の候補.md", "中", "候補.md"].sort());
+
+  // 名前を変えられる。新しく付ける名前だけは、使える形にそろえる
+  assert.deepEqual((await renameFolder(`${spaced}/中`, "奥\u3000の:案")).body, { heading: `${spaced}/奥 の-案` });
+  assert.deepEqual((await renameFolder(long, "短い")).body, { heading: "短い" });
+  assert.deepEqual((await board()).candidate_headings, ["短い", spaced, `${spaced}/奥 の-案`].sort((a, b) => a.localeCompare(b, "ja")));
+});
+
+test("隠しフォルダと外は指さない（頭の「.」は外してそろえる）", async () => {
+  const { add, renameFolder, candidateDir } = setupFolders();
+  fs.mkdirSync(path.join(candidateDir, ".隠し"), { recursive: true });
+  assert.equal((await add("候補", ".隠し")).path, "隠し/候補.md");
+  assert.deepEqual(fs.readdirSync(path.join(candidateDir, ".隠し")), []);
+  fs.mkdirSync(path.join(candidateDir, "..", "外"));
+  assert.equal((await renameFolder("../外", "x")).status, 404);
+});

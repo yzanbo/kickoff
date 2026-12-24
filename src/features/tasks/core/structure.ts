@@ -13,7 +13,7 @@ import type { TaskRow } from "./db/tasks";
 import { hasNamedFile, moveTaskFolder } from "./folderRename";
 import { legacyCandidateRelOf } from "./candidateCarryOver";
 import { createCandidateFollow } from "./candidateFollow";
-import { createCandidateFolders, normalizeHeading } from "./candidateFolders";
+import { createCandidateFolders } from "./candidateFolders";
 import type { TaskNotes, TaskService } from "./service";
 
 /**
@@ -59,10 +59,11 @@ export function createTaskStructure(d: TaskStructureDeps) {
     }
   };
   const candidates = createCandidateFollow(s);
+  const folders = createCandidateFolders(s, notes);
 
   return {
     /** タスク候補の中のフォルダを作る・名前を変える・ゴミ箱へ入れる */
-    folders: createCandidateFolders(s, notes),
+    folders,
 
     /**
      * タスク候補を入れる（タスク候補/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
@@ -71,7 +72,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
     async addCandidate(project: Project, body: NewCandidateBody, actor: Actor): Promise<CandidateItem> {
       const title = safeTaskName(body.title);
       if (!title) throw new Invalid("タイトルを入れてください");
-      const heading = body.heading ? normalizeHeading(body.heading) : null;
+      const heading = body.heading ? await folders.target(project, body.heading) : null;
       const rel = joinPath(heading, `${title}.md`);
       await notes.create(project, candidateNotePath(rel), { dir: false, content: body.content ?? "" }, actor);
       s.changed(project, null);
@@ -86,7 +87,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const item = await s.candidateItem(project, rel);
       const title = to.title === undefined ? item.name : safeTaskName(to.title);
       if (!title) throw new Invalid("タイトルを入れてください");
-      const heading = to.heading === undefined ? item.heading : to.heading === null ? null : normalizeHeading(to.heading);
+      const heading = to.heading === undefined ? item.heading : to.heading === null ? null : await folders.target(project, to.heading);
       const next = joinPath(heading, `${title}.md`);
       if (next === rel) return item;
       await notes.move(project, candidateNotePath(rel), candidateNotePath(next), actor);
