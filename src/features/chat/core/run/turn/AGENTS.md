@@ -13,4 +13,4 @@ Claude が Workflow ツールで動かす、多くのサブエージェント。
 - 再開の判断は `@shared/chat/workflows.ts`（画面もコアも同じ）。頼むものは発言の印 `resume_workflows`（`task_id`。API は `"stopped"` = 止まった作業の全部も受ける）で運び、`core/workflowResume.ts` が送る直前に確かめ直して値を添える。記録には実際に頼んだものだけを残す。
 - 「再開した」は持たない: 同じ Run ID の新しい行があれば再開済み。`args` は呼び出しの記録から、スクリプトの場所は `sessions.workflowScript` で組み立てる。
 - `ultracode` を効かせるかは `turnUltracode`（オンのチャットだけモデルの一覧を読む。待つのは上限まで・中断まで）。
-- 例外で終わった作業は `result` が残らないので、`error` に `turn_end` を付ける。作業の終わりを読む所（`workflowsToResume` など）は両方を見る。途中で足す `error` には付けない。
+- 例外で終わった作業は `result` が残らないので、`error` に `turn_end` を付ける。作業の終わりは `@shared/chat/turnEnds.ts` で両方を読む。途中で足す `error` には付けない。

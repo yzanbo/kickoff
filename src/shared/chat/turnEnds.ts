@@ -1,4 +1,4 @@
-// 作業の終わりの記録の読み方: 終わりの記録かを見分け、作業ごとにまとめる
+// 作業の終わりの記録の読み方: 終わりを作業ごとにまとめ、最後の作業の始まりを出す。止まったサブエージェントとワークフローを選ぶ所は、どちらもここで数える
 import type { ChatEvent, ChatEventOf } from "./chatEvent";
 
 type TurnEnd = ChatEventOf<"result"> | ChatEventOf<"error">;
@@ -24,4 +24,15 @@ export function endsByTurn(events: readonly ChatEvent[]): TurnEnd[][] {
     prev = e;
   }
   return turns;
+}
+
+/**
+ * 最後の作業の始まり: その 1 つ前の作業の終わりの記録の ID（なければ 0。これより後の記録がその作業のもの）。最後の作業は、終わりの記録があってもなくてもよい。
+ * 最後の自分の発言から数えると、作業中に伝えた発言より前に始めたものが漏れる。events は user・workflow・result・error の記録（古い順。ほかの種類が混ざってもよい）
+ */
+export function lastTurnSince(events: readonly ChatEvent[]): number {
+  const turns = endsByTurn(events);
+  const end = turns.at(-1)?.at(-1)?.id ?? 0;
+  if (events.some((e) => e.type === "user" && e.id > end)) return end;
+  return turns.at(-2)?.at(-1)?.id ?? 0;
 }
