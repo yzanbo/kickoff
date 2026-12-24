@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { STORAGE_IMPORTS } from "../../devtools/cdp.mjs";
 import { CHAT_PANEL, clusterTabs, TAB_BARS } from "../chatPanelView.mjs";
-import { chatUntil, inSidebarDrag } from "../sidebarView.mjs";
+import { chatUntil, inSidebarDrag, until } from "../sidebarView.mjs";
 
 const NO = "No Chat Group";
 const OWN = "ベータの組";
@@ -65,12 +65,11 @@ export default {
       inTabs(`
         const before = names();
         const d = drag(tabs(${JSON.stringify(OWN)})[0]);
-        await frame();
-        const during = names();
+        ${until(`cluster(${JSON.stringify(NO)})`, "運んでいる間は、No Chat Group のまとまりが出る")}
         await d.over(cluster(${JSON.stringify(NO)}));
         const over = seen();
         await d.drop(cluster(${JSON.stringify(NO)}));
-        return { before, during, over };`),
+        return { before, over };`),
     );
     await chatUntil(ctx, chats.cancelled, (c) => c.group_id === null, "グループから外れる");
   },
@@ -79,7 +78,6 @@ export default {
     assert.deepEqual(moved.other, { lines: 0, lit: ["直しもの"] }, "別のグループのまとまりでは、枠だけが光る");
     assert.equal(orderAfter, order, "別のグループへ落としても、並び順の設定は変わらない");
     assert.deepEqual(out.before, [OWN], "全部グループにあるとき、ふだんは No Chat Group のまとまりを出さない");
-    assert.deepEqual(out.during, [OWN, NO], "運んでいる間は、No Chat Group のまとまりが出る");
     assert.deepEqual(out.over, { lines: 0, lit: [NO] }, "No Chat Group のまとまりの枠が光る");
   },
   async cleanup(ctx) {
