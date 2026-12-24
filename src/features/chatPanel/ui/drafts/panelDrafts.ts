@@ -1,7 +1,26 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { defineNewProjectAfter } from "@/features/projects/ui";
 import type { DraftRef, DraftTabSpot } from "@/features/chatList/ui";
-import { dispatchPanel, forwardPanelOp, newChatTab, newTabKey, openTab, panelStateOf, panelsVersion, restorePanelTabs, showPanelTab, splitPane, type TabGroupBadge, type TabGroupLookup, type PanelTab, paneOfTab, type SplitDir } from "@/features/panel/ui";
+import {
+  dispatchPanel,
+  forwardPanelOp,
+  newChatTab,
+  newTabKey,
+  openTab,
+  ownsPanel,
+  panelStateOf,
+  panelsVersion,
+  paneOfTab,
+  peekPanel,
+  replaceTab,
+  restorePanelTabs,
+  showPanelTab,
+  splitPane,
+  type PanelTab,
+  type SplitDir,
+  type TabGroupBadge,
+  type TabGroupLookup,
+} from "@/features/panel/ui";
 import { chatsPanel, type NewChatSeed } from "@/features/chat/ui";
 import {
   createNewChatDraft,
@@ -169,17 +188,23 @@ export function setDraftTitle(draft: DraftRef, title: string) {
 
 /**
  * 下書きを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」）。書きかけの文・送る前の添付・名前・固定はそのままに、
- * 移す先のプロジェクトのチャットのパネルで新しいチャットとして開き直し、元の下書きは消す（グループ・作業場所はプロジェクトごとなので、移す先の本体・グループなしから）
+ * 移す先のプロジェクトのチャットのパネルで新しいチャットとして開き直し、元の下書きは消す（グループ・作業場所はプロジェクトごとなので、移す先の本体・グループなしから）。
+ * チャットの別ウィンドウは、プロジェクトの違うチャットも並べるので、いまの欄のまま（移す先のパネルはこのウィンドウになく、そこに開くとどこにも出ない）
  */
 export function moveDraftToProject(draft: DraftRef, projectId: number) {
   if (forwardPanelOp({ op: "moveDraftToProject", draft: refOf(draft), projectId }, { focusMain: true })) return;
   const from = newChatDraft(draft.key);
   if (!from || from.projectId === projectId) return;
-  const panel = chatsPanel(projectId);
+  const key = newTabKey("new");
   // 送信待ちから始めたとき（seed）の案内は出さないよう、書きかけの文と添付は下書きの中身として入れる
-  const key = openNewChat(panel, { projectId }, undefined, { text: from.text, attachments: from.attachments, title: from.title, pinned: from.pinned });
+  createNewChatDraft(key, { projectId }, undefined, { text: from.text, attachments: from.attachments, title: from.title, pinned: from.pinned });
   // 書きかけに付いて生きるもの（要約の案）も移る先の下書きへ移す（元の下書きを消す前に）
   draftMoved(newChatDraftId(draft.key), newChatDraftId(key));
+  const chats = chatsPanel(projectId);
+  const panel = ownsPanel(chats) ? chats : draft.panel;
+  // 元のタブと同じ欄なら、同じ位置で入れ替える（ほかの欄なら何も変わらず、次の openTab が足す）
+  replaceTab(panel, draft.key, newChatTab(key));
+  openTab(panel, newChatTab(key));
   // 元のタブを閉じると元の欄の表示中のタブが変わるが、URL はもう移る先の画面なので、元の欄は URL を書き換えない（board/shownTabUrl.ts）
   openDraft({ panel, key });
   discardDraft(draft);
@@ -213,6 +238,16 @@ export function forgetDraftsOfMissingProjects(projectIds: ReadonlySet<number>) {
   const placed = new Map(placedDrafts().map((d) => [d.key, d.panel]));
   for (const d of readNewChatDrafts()) if (!projectIds.has(d.projectId)) discardDraft({ panel: placed.get(d.key) ?? chatsPanel(d.projectId), key: d.key });
 }
+
+/**
+ * チャットの別ウィンドウ: 下書きが店から消えたら、それを指すタブを閉じる（やめるときは返り値を呼ぶ）。店はほかのウィンドウと同じ値なので、
+ * 本体のウィンドウが消したとき（新しく作ったプロジェクトへ移した・プロジェクトを消した）、そのままでは中身のないタブだけが残る
+ */
+export const closeTabsOfGoneDrafts = (panel: string): (() => void) =>
+  subscribeNewChatDrafts(() => {
+    const gone = (peekPanel(panel)?.tabs ?? []).filter((t) => t.kind === "new" && !newChatDraft(t.key));
+    if (gone.length > 0) dispatchPanel(panel, { type: "close", keys: gone.map((t) => t.key), dismiss: false });
+  });
 
 declare module "@/features/projects/ui/new/openNewProject" {
   interface NewProjectAfterMap {
