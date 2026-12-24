@@ -1,6 +1,6 @@
 // テーブルのデータの、まだ保存していない変更（セルの編集・行の追加と削除・CSV の取り込み）。React に依らない。
 // 行は読んだときのキー（主キーか、NULL を許さない一意の列の組）の値で指し、保存するときに DbRowEdit にする（SQL はコアが作る）
-import type { DbColumnInfo, DbEditValue, DbKeyValue, DbRowEdit, DbValue } from "@shared/database/types";
+import { DB_EDITS_MAX, type DbColumnInfo, type DbEditValue, type DbKeyValue, type DbRowEdit, type DbValue } from "@shared/database/types";
 
 /** 足す行（id は画面の中だけの番号） */
 interface TableInsert {
@@ -19,6 +19,17 @@ export interface TableEdits {
 }
 
 export const NO_EDITS: TableEdits = { changes: {}, deletes: [], inserts: [] };
+
+/**
+ * 保存できない理由（できるなら null）。count は変更の数、locked は読み取り専用で「書き込む」の間でないか。
+ * writtenAt は変更を書き始めたときの、place はいまの、流す先の印（runPlaceOf。違えば、同じキーの別の行を書き換えてしまう）
+ */
+export function saveRefusal({ count, locked, writtenAt, place }: { count: number; locked: boolean; writtenAt: string; place: string }): string | null {
+  if (writtenAt !== place) return "接続のつなぎ先が替わったので、保存できません。この変更は、前のつなぎ先の行に書いたものです。つなぎ先を元に戻すか、変更を取り消してください";
+  if (locked) return "読み取り専用の接続です。保存するには、上の「書き込む…」で読み取り専用を外してください";
+  if (count > DB_EDITS_MAX) return `1 回に保存できる変更は ${DB_EDITS_MAX.toLocaleString()} 件までです（いま ${count.toLocaleString()} 件）`;
+  return null;
+}
 
 /** キーの列の値の並び（キーの列がない・行にない・値がバイナリや頭だけの文字なら null。保存と全体の読み直しで共通） */
 export function keyValuesOf(columns: DbColumnInfo[], row: DbValue[], keyColumns: string[] | null): DbKeyValue[] | null {

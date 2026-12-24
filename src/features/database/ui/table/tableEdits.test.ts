@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DbColumnInfo, DbValue } from "@shared/database/types";
-import { addInserts, buildEdits, displayRows, editableText, editCounts, editsAfterSave, keyValuesOf, NO_EDITS, removeInsert, revertCell, rowKey, setCell, setInsertCell, toggleDelete } from "./tableEdits";
+import { addInserts, buildEdits, displayRows, editableText, editCounts, editsAfterSave, keyValuesOf, NO_EDITS, removeInsert, revertCell, rowKey, saveRefusal, setCell, setInsertCell, toggleDelete } from "./tableEdits";
 
 const cols: DbColumnInfo[] = [
   { name: "id", type: "integer" },
@@ -97,4 +97,12 @@ test("editsAfterSave: 保存している間に書き足した分だけを残す�
   assert.deepEqual(left, { changes: { "[1]": { name: "xy" }, "[2]": { name: "z" } }, deletes: ["[4]"], inserts: [{ id: 2, values: { name: "もう 1 行" } }] });
   assert.equal(missed, 0);
   assert.equal(editsAfterSave(saved, setInsertCell(saved, 1, "name", "書き直した")).missed, 1);
+});
+
+test("saveRefusal: 変更を書いた DB と違う DB には保存しない（つなぎ先を戻せば保存できる）。読み取り専用・多すぎる変更も断る", () => {
+  const ok = { count: 1, locked: false, writtenAt: "A", place: "A" };
+  assert.equal(saveRefusal(ok), null);
+  assert.match(saveRefusal({ ...ok, place: "B" }) ?? "", /つなぎ先を元に戻す/);
+  assert.match(saveRefusal({ ...ok, locked: true }) ?? "", /読み取り専用/);
+  assert.match(saveRefusal({ ...ok, count: 10_001 }) ?? "", /10,000 件まで/);
 });

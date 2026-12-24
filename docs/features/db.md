@@ -7,7 +7,7 @@
 |---|---|---|---|
 | DB-001 | 接続を登録して試す | database | M |
 | DB-002 | 共通の接続も写す・複製・消す | database | M |
-| DB-003 | 接続する・切る（つないでいる途中に切る・タブを閉じる・接続を消すと、待っている文は流れない） | database | T:routes.databases,handlerCancel,database/service |
+| DB-003 | 接続する・切る（つないでいる途中に切る・タブを閉じる・接続を消すと、待っている文も行の保存も流れない。流している文は、止める頼みが届いてから閉じる） | database | T:routes.databases,handlerCancel,database/service |
 | DB-004 | プロジェクトから接続を取り込む | database | T:routes.databases |
 | DB-005 | ワークツリーの SQLite を開く | database | T:routes.databases |
 | DB-006 | 接続の並びを変える（一部） | database | M |
@@ -30,14 +30,14 @@
 | DB-016 | 木で DB・テーブル・列をたどる | database | E:db-table |
 | DB-017 | テーブルをピン留めする | database | T:dbPins |
 | DB-018 | テーブル・列を名前で探す | database | M |
-| DB-019 | データを見て並べ替える | database | E:db-table |
+| DB-019 | データを見て並べ替える（つなぎ先を編集したら読み直す） | database | E:db-table |
 | DB-020 | 行を絞り込む | database | M |
 | DB-021 | 外部キーで参照先の行へ移る | database | M |
 | DB-022 | 行の詳細を縦に見る | database | M |
 | DB-023 | 構造・DDL・関数の定義を見る | database | M |
 | DB-024 | CSV・TSV・JSON で書き出す（テーブルのタブでは、主キーのない表・ビューでも長い値の全体が入る。読めなければファイルを作らない） | database | T:routes.dbTables,dbRowTools,M |
 | DB-025 | 絞り込みのまま SQL のタブで開く | database | M |
-| DB-026 | セルを直す・行を足す・消す | database | M |
+| DB-026 | セルを直す・行を足す・消す（書いたあとにつなぎ先を編集したら、保存を断る） | database | T:tableEdits,M |
 | DB-027 | CSV を取り込んで行を足す | database | M |
 | DB-028 | SQL を書いて流す（書きかけは、打った直後に画面を切り替えても残り、タブを閉じたら消える） | database | T:sqlDrafts,dbTabClose,M |
 | DB-029 | 文ごとの結果とメッセージを見る（裏で捨てた結果は、戻ると流し直す。途中で流した文は、いまの 1 文を待ってから送り、止めない。コミットしていない間は待つ） | database | T:sqlRunner,sqlRuns,sqlResultLabels,M |

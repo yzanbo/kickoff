@@ -12,7 +12,7 @@ import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { estimateRowsBytes, useResultBudget } from "@/features/database/ui/state/resultBudget";
 import { connectionCuts, isSqlClosed, isSqlPending, refreshSqlPending, setSqlPending } from "@/features/database/ui/state/sqlSessions";
 import type { useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
-import { runPlaceOf } from "./runPlace";
+import { runPlaceOf } from "@/features/database/ui/state/runPlace";
 import { createSqlRunner, type SqlPort, type SqlTarget } from "./sqlRunner";
 import { useIdleFinish } from "./useSqlTabLife";
 

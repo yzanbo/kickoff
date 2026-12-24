@@ -1,5 +1,5 @@
-// SQL のタブの文を流した先（どの DB か）の見分け。接続の ID だけでは、同じ接続のままつなぎ先を編集したときに、
-// 前の DB の結果へ新しい DB の行を足してしまう
+// SQL を流した先・表の行を読んだ先（どの DB か）の見分け。接続の ID だけでは、同じ接続のままつなぎ先を編集したときに、
+// 前の DB の結果へ新しい DB の行を足したり、前の DB の行に書いた変更を新しい DB に保存したりしてしまう
 import { isFileDb } from "@shared/database/connectionShape";
 import type { DbConnection } from "@shared/database/types";
 

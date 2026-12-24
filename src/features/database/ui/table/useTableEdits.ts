@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { editKeyColumns, editStatements } from "@shared/database/dbEdit";
 import { errorMessage } from "@shared/foundation/errors";
 import { stampOf } from "@shared/foundation/leave";
-import { DB_EDITS_MAX, DB_ENVIRONMENT_LABELS, type DbConnection, type DbRowEdit, type DbTableDetail } from "@shared/database/types";
+import { DB_ENVIRONMENT_LABELS, type DbConnection, type DbRowEdit, type DbTableDetail } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -10,8 +10,9 @@ import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { registerUnsaved } from "@/foundation/ui/document/unsaved";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
+import { runPlaceOf } from "@/features/database/ui/state/runPlace";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
-import { buildEdits, editCounts, editsAfterSave, NO_EDITS, type TableEdits } from "./tableEdits";
+import { buildEdits, editCounts, editsAfterSave, NO_EDITS, saveRefusal, type TableEdits } from "./tableEdits";
 import { clipSql, confirmByEnvName, useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
 
 /**
@@ -23,6 +24,9 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
   const [edits, setEdits] = useState<TableEdits>(NO_EDITS);
   // 保存は、書き直している欄を決めた直後のいちばん新しい変更で（描き直しを待たない）
   const latest = useRef(edits);
+  // 変更を書き始めたときの、流す先（つなぎ先を編集したあとに、前の DB の行に書いた変更を新しい DB に保存しない）
+  const place = runPlaceOf(connection, worktree);
+  const writtenAt = useRef(place);
   // 流している保存（重ねて頼まれたら、終わるのを待ってから、残った変更を保存する）
   const running = useRef<Promise<boolean> | null>(null);
   const [openId] = useState(() => crypto.randomUUID());
@@ -39,6 +43,7 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
 
   /** 変更を足す・直す（書き込むの 10 分を数え直す） */
   const change = (f: (e: TableEdits) => TableEdits) => {
+    if (editCounts(latest.current).total === 0) writtenAt.current = place;
     const next = f(latest.current);
     latest.current = next;
     setEdits(next);
@@ -70,12 +75,9 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
     const current = latest.current;
     const n = editCounts(current).total;
     if (n === 0) return true;
-    if (connection.read_only && !write.on) {
-      action.setError("読み取り専用の接続です。保存するには、上の「書き込む…」で読み取り専用を外してください");
-      return false;
-    }
-    if (n > DB_EDITS_MAX) {
-      action.setError(`1 回に保存できる変更は ${DB_EDITS_MAX.toLocaleString()} 件までです（いま ${n.toLocaleString()} 件）`);
+    const refusal = saveRefusal({ count: n, locked: connection.read_only && !write.on, writtenAt: writtenAt.current, place });
+    if (refusal) {
+      action.setError(refusal);
       return false;
     }
     const list = await confirmSave(current, n).catch((e: unknown) => {

@@ -5,6 +5,7 @@ import { dbApi, dbAt } from "@/features/database/ui/api";
 import { useQuery } from "@/foundation/ui/query";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
+import { runPlaceOf } from "@/features/database/ui/state/runPlace";
 import { nextSort } from "@/features/database/ui/dbFormat";
 import { replaceRow, rowKeyFilters } from "./dbRowTools";
 import { wholeRows, type RowsToExport } from "./wholeRows";
@@ -27,8 +28,8 @@ export function useTableRows(tab: DbTableTab, connection: DbConnection, worktree
   const filter = tab.filter ?? NO_FILTER;
   const at = dbAt(client.projectId, connection.id, worktree);
   const page = (offset: number) => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/rows", { ...at, body: { path: tab.path, table: tab.name, sort, offset, filter } });
-  // 読み直すのは、タブ・接続・作業場所・並べ替え・絞り込みの中身が変わったときと、頼まれたときだけ（古い応答は捨てる）
-  const rows = useQuery<DbQueryResult | null>(["useTableRows", tab.key, connection.id, worktree, JSON.stringify(sort), JSON.stringify(filter)], () => (setMoreError(undefined), page(0)), { keepPrevious: true });
+  // 読み直すのは、タブ・流す先（接続・つなぎ先・作業場所）・並べ替え・絞り込みの中身が変わったときと、頼まれたときだけ（古い応答は捨てる）
+  const rows = useQuery<DbQueryResult | null>(["useTableRows", tab.key, runPlaceOf(connection, worktree), worktree, JSON.stringify(sort), JSON.stringify(filter)], () => (setMoreError(undefined), page(0)), { keepPrevious: true });
   // 最初の頁を読めなければ行を出さない
   const result = rows.error ? null : (rows.data ?? null);
 
