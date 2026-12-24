@@ -130,8 +130,8 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
     store.chats.write(chatId, {
       // 会話は続いても、別のプロジェクトの設定で自動圧縮の枠が変わりうる（次の作業で読み直す）
       ...(handoff ? { session_id: null, context_tokens: null, ...NO_CONTEXT_LIMITS } : crossed ? NO_COMPACT_MEASURE : {}),
-      // 別のプロジェクトへ: グループ・ブランチは元のプロジェクトのものなので外す
-      ...(crossed ? { project_id: target.id, group_id: null } : {}),
+      // 別のプロジェクトへ: グループ・手動の並び・ブランチは元のプロジェクトのものなので外す（移した先では、まだ並べていないチャットと同じ所に出る）
+      ...(crossed ? { project_id: target.id, group_id: null, position: null } : {}),
       worktree_path: input.worktreePath,
       branch: crossed ? (input.worktreePath === null ? null : toBranch) : isManual(input.reason) ? toBranch : undefined, // 片付け・フォルダの付け替えは、最後に作業したブランチを残す
       finished_worktree_branch: finished,

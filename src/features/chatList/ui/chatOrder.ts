@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
-import { chatsApi, addChats } from "@/features/chat/ui";
+import { addChats, chatsApi, knownChat } from "@/features/chat/ui";
 import { useVisibleProjects } from "@/features/projects/ui";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
@@ -51,11 +51,20 @@ export function useChatOrder(chats: readonly Chat[], project: number | undefined
 }
 
 /**
+ * 並べ替えの応答のチャットを、一覧に入れる形にする。知っているチャットは、応答から手動の並びだけを取る
+ * （応答より先に、もっと新しい知らせ（作業中・未読・名前など）が届いていることがあり、丸ごと入れると前の中身に戻るため）
+ */
+const reordered = (answer: Chat): Chat => {
+  const known = knownChat(answer.id);
+  return known ? { ...known, position: answer.position } : answer;
+};
+
+/**
  * 並び ids（プロジェクトの中の 1 つの並び）を手動の並びとして保存し、できたら並び順を「手動」にする（失敗は知らせる。投げない）。
- * 応答のチャットはすぐ一覧に入れ、知らせを待たずにそろえる
+ * 応答の並びはすぐ一覧に入れ、知らせを待たずにそろえる
  */
 export const saveChatOrder = (projectId: number, ids: number[]): Promise<void> =>
-  writeSettingAfter(storage.settings.order, "manual", async () => addChats(await chatsApi.reorderChats(projectId, ids))).catch(reportFailure("チャットを並べ替えられませんでした"));
+  writeSettingAfter(storage.settings.order, "manual", async () => addChats((await chatsApi.reorderChats(projectId, ids)).map(reordered))).catch(reportFailure("チャットを並べ替えられませんでした"));
 
 /**
  * ドラッグでチャットを並べ替える（サイドバーの行・パネルの一覧のペインのチャットのタブ）。並べられるのは、同じ範囲

@@ -5,7 +5,7 @@ import { deferred } from "@shared/foundation/testing/async";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { knownChat } from "@/features/chat/ui";
+import { addChat, knownChat } from "@/features/chat/ui";
 import { loadActiveChats } from "@/features/chat/ui/testing";
 import { saveChatOrder } from "./chatOrder";
 import { storage } from "./storage";
@@ -36,6 +36,24 @@ test("saveChatOrder: 並び順を「手動」にする前に、応答のチャ�
   onTestFinished(subscribeSetting(storage.settings.order, () => positions.push([knownChat(3)?.position, knownChat(2)?.position])));
   await saveChatOrder(1, [3, 2]);
   assert.deepEqual(positions, [[1, 2]]);
+});
+
+test("saveChatOrder: 応答を待つ間に届いた新しい知らせ（名前・状態）は、応答の前の中身に戻さない（応答からは手動の並びだけを取り、一覧にないチャットは丸ごと入れる）", async () => {
+  await loadActiveChats([makeChat(2), makeChat(3, { title: "前の名前" })]);
+  const answer = deferred<Response>();
+  vi.stubGlobal("fetch", () => answer.promise);
+  const saving = saveChatOrder(1, [3, 2, 4]);
+  addChat(makeChat(3, { title: "新しい名前", status: "running", position: 0 }));
+  answer.resolve(Response.json([makeChat(3, { title: "前の名前", position: 0 }), makeChat(2, { position: 1 }), makeChat(4, { title: "一覧にない", position: 2 })]));
+  await saving;
+  assert.deepEqual(
+    [3, 2, 4].map((id) => [knownChat(id)?.title, knownChat(id)?.status, knownChat(id)?.position]),
+    [
+      ["新しい名前", "running", 0],
+      [makeChat(2).title, makeChat(2).status, 1],
+      ["一覧にない", makeChat(4).status, 2],
+    ],
+  );
 });
 
 test("saveChatOrder: 保存に失敗したら、並び順を変えずにお知らせを出す（投げない）", async () => {

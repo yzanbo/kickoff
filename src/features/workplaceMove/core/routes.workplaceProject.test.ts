@@ -223,3 +223,15 @@ test("プロジェクトを移すと、会話が続く AI でも自動圧縮の�
   assert.ok(moved.session_id);
   assert.deepEqual([moved.context_window, moved.context_auto_compact_window, moved.context_auto_compact_threshold, moved.context_auto_compact_enabled], [1_000_000, null, null, null]);
 });
+
+test("プロジェクトを移すと、グループと手動の並びは外れる（元のプロジェクトの中のものなので。移した先では、まだ並べていないチャットになる）", async () => {
+  const ctx = setup({ features: ["workplaceMove"] });
+  const { api, store, project } = ctx;
+  const other = store.projects.create({ name: "別", repo_path: tempDir(), provider: "claude" });
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "1" });
+  store.chats.setGroup(chatId, store.groups.create(project.id, "g").id);
+  store.chats.reorder(project.id, [chatId]);
+  assert.equal(store.chats.get(chatId)?.position, 0);
+  const moved = (await api("POST /api/chats/:chatId/move", { params: { chatId }, body: { project_id: other.id } })).body;
+  assert.deepEqual([moved.project_id, moved.group_id, moved.position], [other.id, null, null]);
+});
