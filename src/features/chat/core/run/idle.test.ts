@@ -102,6 +102,14 @@ test("withIdleChats: 1 件でも作業中なら、どれも数えずに 409。�
   assert.deepEqual([chat.id, other].map((id) => runner.isBusy(id)), [false, false]);
 });
 
+test("withIdleChats: 数が多くても、呼び出しの深さの上限を超えない（プロジェクトのフォルダを変えるときは、全部のチャットを数える）", async () => {
+  const { runner, chat } = setup();
+  // 数える処理は 1 件ごとに同じなので、同じチャットを並べて数だけを増やす
+  const many = Array<number>(5000).fill(chat.id);
+  assert.equal(await runner.withIdleChats(many, "move_workplace", "移動", async () => runner.isBusy(chat.id)), true);
+  assert.equal(runner.isBusy(chat.id), false);
+});
+
 test("withIdleChats: 数えている間に届いた「いま」は預かり、全部が済んでから送る。前から留めてある送信待ちは、それだけでは送らない", async () => {
   const { runner, chat, add, provider } = setup();
   const waiting = add("留めてある").id;

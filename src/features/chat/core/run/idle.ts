@@ -97,11 +97,19 @@ export async function withIdleChat<T>(shell: RunShell, chatId: number, why: Prep
  */
 export async function withIdleChats<T>(shell: RunShell, chatIds: readonly number[], why: PrepareReason, action: string, fn: () => Promise<T>, { check = true }: Pick<IdleChatOptions, "check"> = {}): Promise<T> {
   if (check) for (const id of chatIds) shell.requireIdle(id, action);
-  // 数え始めるのは、待ちを挟まずに全員続けて済む（withIdleChat は fn を呼ぶまで待たない）
-  const countAll = chatIds.reduceRight<() => Promise<T>>((inner, id) => () => {
+  let finish = () => {};
+  const finished = new Promise<void>((resolve) => void (finish = resolve));
+  // 数え始めるのは、待ちを挟まずに全員続けて済む（withIdleChat は渡した関数を呼ぶまで待たない）。入れ子にせずに並べるのは、
+  // プロジェクトのフォルダを変えるときは全部のチャットを数えるので、数千件あると呼び出しの深さの上限を超えるため
+  const counting = chatIds.map((id) => {
     const run = shell.runs.get(id);
     const before = run.outbox;
-    return withIdleChat(shell, id, why, action, inner, { check: false, next: () => (run.outbox === before ? undefined : "deliver") });
-  }, fn);
-  return countAll();
+    return withIdleChat(shell, id, why, action, () => finished, { check: false, next: () => (run.outbox === before ? undefined : "deliver") });
+  });
+  try {
+    return await fn();
+  } finally {
+    finish();
+    await Promise.all(counting);
+  }
 }
