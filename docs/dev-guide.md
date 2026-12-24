@@ -13,7 +13,7 @@
 
 ### フィクスチャ開発版（ポート 4319・CDP 9335）
 - `npm run dev:fixture` は利用者の開発版と同時に Electron ごと動かせる。別ブランチ由来の DB で起動しないときは先に `npm run fixture:seed` を流す。
-- 画面が空のままなら何度か読み込み直す（Mac が重いと、開発サーバーへの接続が断られる）。
+- 画面が空のままなら読み込み直す（Mac が重いと接続が切られる。3 回までは自分で読み込み直す）。
 - macOS の「ウインドウを開き直しますか」は `npm run dev:fixture -- -- -ApplePersistenceIgnoreState YES` で抑える。
 - 終わったら `node scripts/perf/quit-dev.mjs --fixture` で止め、`npm run fixture:seed` でデータを元に戻す。
 - `scripts/devtools/cdp.mjs` の `api()` は `--fixture` を付けないと 4318（利用者の開発版）につなぐ。必ず付けて実行し、書き込む前に `/api/status` の `port` が 4319 か確かめる。
