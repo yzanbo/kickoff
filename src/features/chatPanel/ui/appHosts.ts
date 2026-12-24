@@ -1,4 +1,4 @@
-// chatPanel がアプリの根に置く物: 新しいチャットを始める頼み（⌘N・サイドバーのボタン・別ウィンドウ）・⌘⇧A・消したプロジェクトの下書きの片付けと、
+// chatPanel がアプリの根に置く物: 新しいチャットを始める頼み（⌘N・サイドバーのボタン・別ウィンドウ）・⌘⇧A・消したプロジェクトの下書きと、下書きの作成先の消したグループの片付けと、
 // 別ウィンドウ（サイドバーなど）から頼まれた、このウィンドウのパネルを変える操作・文を入れた新しいチャットのタブを開く受け手と、
 // ツールパネルの別ウィンドウ・画面だけの別ウィンドウで、メインのウィンドウの右の欄で見えている子チャットを受ける受け手
 import { useEffect } from "react";
@@ -10,6 +10,7 @@ import { openChatTab } from "@/features/chat/ui";
 import { projectInView, useProjects } from "@/features/projects/ui";
 import { useVisibleChildChatsReceiver } from "./childChatsRelay";
 import { ActiveChatsDialog } from "./drafts/ActiveChatsDialog";
+import { watchDraftGroups } from "./drafts/draftGroups";
 import { discardDraft, forgetDraftsOfMissingProjects, moveDraftToProject, openDraft, openDraftSplit, setDraftGroup, setDraftTitle, togglePinDraft } from "./drafts/panelDrafts";
 import { openSeededChat } from "./openSeededChat";
 import type { PanelOp } from "./windowMessages";
@@ -42,6 +43,7 @@ function useChatPanelRequests() {
       }),
       onWindowMessage("panelOp", runPanelOp),
       onWindowMessage("openSeededChat", (m) => openSeededChat(m.projectId, m.place, m)),
+      watchDraftGroups(),
     ];
     return () => {
       for (const off of offs) off();
