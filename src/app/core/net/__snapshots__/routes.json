@@ -344,6 +344,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:id/ultracode",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/ai-config/file",
     "device": "none"
   },

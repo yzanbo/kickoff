@@ -13,10 +13,10 @@ export interface IdleSessionDeps {
 }
 
 /** セッションの場所と読む設定（省けば Kickoff のフォルダで、どの設定も読まない） */
-export type IdleSessionPlace = Pick<Options, "cwd" | "settingSources" | "settings">;
+export type IdleSessionPlace = Pick<Options, "cwd" | "settingSources" | "settings" | "model">;
 
 /**
- * / のコマンドを聞くセッションの場所と設定。作業場所を読まないとき（信頼していない・まだ聞いていない）は、一時フォルダで自分の設定だけを読む
+ * / のコマンドと、ultracode を使えるかを聞くセッションの場所と設定。作業場所を読まないとき（信頼していない・まだ聞いていない）は、一時フォルダで自分の設定だけを読む
  * （作業場所で開くと、Claude Code の起動でリポジトリの設定のフック・MCP サーバーが動きうるため）。読むときは止める MCP を実行と同じく設定で止める
  */
 export function commandsSessionOf(cwd: string, scope: CommandsScope): IdleSessionPlace {

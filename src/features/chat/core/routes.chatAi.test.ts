@@ -179,6 +179,23 @@ test("チャット欄の / のコマンド: ?provider= でチャットの AI の
   assert.equal((await call("GET", `/api/projects/${project.id}/commands?provider=unknown`)).status, 400);
 });
 
+test("ultracode を使えるかの API: 作業場所とモデルごとに聞いてとっておき、聞けなければ null を返して次はまた聞く", async () => {
+  const { call, project, provider } = setup({ features: ["chat"] });
+  const ask = async (query = "") => (await call("GET", `/api/projects/${project.id}/ultracode${query}`)).body;
+  provider.ultracodeAnswer = () => false;
+  assert.deepEqual([await ask("?model=opus"), await ask("?model=opus")], [{ available: false }, { available: false }]);
+  assert.deepEqual(provider.ultracodeAsks, [[project.repo_path, { workplace: true, stoppedMcps: [] }, "opus"]]);
+  for (const fail of [true, false]) {
+    provider.ultracodeAnswer = () => {
+      if (fail) throw new Error("起動できません");
+      return null;
+    };
+    assert.deepEqual(await ask(), { available: null });
+  }
+  assert.equal(provider.ultracodeAsks.length, 3);
+  assert.equal((await call("GET", "/api/projects/999/ultracode")).status, 404);
+});
+
 test("既定の推論の深さの API: 作業フォルダの Claude Code の設定から求める", async () => {
   // 環境変数で決めている環境ではそちらが先になるので、どの環境でも設定のファイルから求めるよう外す
   vi.stubEnv("CLAUDE_CODE_EFFORT_LEVEL", undefined);

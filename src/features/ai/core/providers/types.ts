@@ -42,6 +42,8 @@ export interface AgentProvider {
   models?(): Promise<ModelOption[]>;
   /** チャット欄の / で出すコマンド（scope が作業場所の設定を読むとするときだけ、cwd のプロジェクトのコマンド・スキルも含む） */
   commands?(cwd: string, scope: CommandsScope): Promise<SlashCommandOption[]>;
+  /** その作業場所の設定とモデル（null = 既定）で ultracode を使えるか（ワークフローを設定で切っていれば false。分からなければ null） */
+  ultracodeAvailable?(cwd: string, scope: CommandsScope, model: string | null): Promise<boolean | null>;
   /** モデルを呼ばず、指示に文脈を添えずに送る CLI のコマンドか（添付のない指示だけに使う） */
   isLocalCommand?(prompt: string): boolean;
   /**

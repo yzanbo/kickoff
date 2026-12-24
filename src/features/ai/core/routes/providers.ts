@@ -5,7 +5,7 @@ import type { Kernel } from "@/foundation/core/kernel";
 import type { ProjectStore } from "@/features/projects/core/index";
 import type { AgentProvider, CommandsScope } from "@/features/ai/core/providers/types";
 import type { ProviderKeyVault } from "@/features/ai/core/providers/keys";
-import type { SlashCommandOption, ProviderLoginStart } from "@shared/ai/types";
+import type { SlashCommandOption, ProviderLoginStart, UltracodeAvailability } from "@shared/ai/types";
 import type { Project } from "@shared/projects/types";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
@@ -14,7 +14,7 @@ import { capabilitiesOf } from "@/features/ai/core/capability";
 import { jsonBody } from "@/foundation/core/http/input";
 import { createLoginSessions } from "@/features/ai/core/loginSessions";
 
-/** 外部 CLI（Claude などのプロバイダー・gh）の状態・ログイン・API キー、/ のコマンド・既定の推論の深さ（モデルの一覧と 1 回だけ聞く頼みは routes/ask.ts） */
+/** 外部 CLI（Claude などのプロバイダー・gh）の状態・ログイン・API キー、/ のコマンド・既定の推論の深さ・ultracode を使えるか（モデルの一覧と 1 回だけ聞く頼みは routes/ask.ts） */
 export function providerRoutes(
   app: Hono,
   {
@@ -30,7 +30,7 @@ export function providerRoutes(
     providerKeys: ProviderKeyVault;
     bus: Bus;
     loggedIn?: (id: ProviderId) => void;
-    /** / のコマンドを聞くときの作業場所の扱い（プロジェクトの信頼が決める。AiApi.provideCommandsScope） */
+    /** / のコマンドと ultracode を使えるかを聞くときの作業場所の扱い（プロジェクトの信頼が決める。AiApi.provideCommandsScope） */
     commandsScope: (project: Project, workdir: string, provider: ProviderId) => CommandsScope;
   },
 ) {
@@ -84,6 +84,19 @@ export function providerRoutes(
     const commands = (await providers[provider].commands?.(cwd, scope)) ?? [];
     if (commands.length > 0) commandCache.set(key, commands);
     return c.json(commands);
+  });
+
+  // その作業場所とモデルで ultracode を使えるか（?model= は選んでいるモデルの ID。分からなければ null）。Claude Code を一瞬起こすので数分はとっておき、
+  // 画面は ultracode の欄を開いたときだけ聞く。聞けなくても選ぶのは止めない（効かなかったことは作業の中で知らせる）
+  const ultracodeCache = ttlCache<string, boolean>({ ms: 5 * 60_000 });
+  app.get("/api/projects/:id/ultracode", withWorkdir, async (c) => {
+    const { project, workdir: cwd } = c.var;
+    const model = c.req.query("model") || null;
+    const scope = commandsScope(project, cwd, "claude");
+    const key = `${model ?? ""}:${cwd}:${scopeKey(scope)}`;
+    const available = ultracodeCache.get(key) ?? (await providers.claude.ultracodeAvailable?.(cwd, scope, model).catch(() => null)) ?? null;
+    if (available !== null) ultracodeCache.set(key, available);
+    return c.json({ available } satisfies UltracodeAvailability);
   });
 }
 

@@ -186,6 +186,8 @@ export function fakeClaudeSdk(): FakeClaudeSdk {
       },
       getSettings: async () => {
         record.settingsReads++;
+        // 本物は別のプロセスに聞く（台本 onQuery が答えを決めるより先に返さない）
+        await new Promise((resolve) => setImmediate(resolve));
         if (!record.appliedSettings) throw new Error("getSettings は使えません");
         return { applied: { ...record.appliedSettings } };
       },

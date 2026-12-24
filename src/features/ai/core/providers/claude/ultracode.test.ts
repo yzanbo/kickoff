@@ -56,3 +56,12 @@ test("圧縮だけの実行と / のコマンドの指示では読まない。�
   for (const patch of [{ prompt: "/compact", compact: true }, { prompt: "/context" }, { prompt: " /my:skill やって" }]) assert.equal((await run({ ultracode: ON, ...patch }, notActive)).reads, 0, patch.prompt);
   assert.equal((await run({ ultracode: ON, prompt: "/Users/me/a.ts を直して" }, notActive)).notices.length, 1);
 });
+
+test("使えるかは、メッセージを送らないセッションを選んでいるモデルで開いて聞く。信頼していない作業場所の設定は読まない", async () => {
+  const fake = fakeClaudeSdk();
+  fake.onQuery = (q) => void (q.appliedSettings = { ultracodeAvailable: false });
+  const provider = new ClaudeProvider({ sdk: fake.sdk, executable: "claude" });
+  assert.equal(await provider.ultracodeAvailable("/work", { workplace: true, stoppedMcps: [] }, "opus"), false);
+  assert.equal(await provider.ultracodeAvailable("/work", { workplace: false, stoppedMcps: [] }, null), false);
+  assert.deepEqual(fake.queries.map((q) => [q.options.model, q.options.cwd === "/work", q.options.settingSources, q.closed]), [["opus", true, ["user", "project", "local"], true], [undefined, false, ["user"], true]]);
+});
