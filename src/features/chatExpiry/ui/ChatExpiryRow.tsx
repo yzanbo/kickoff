@@ -1,5 +1,5 @@
 import "./ChatExpiryRow.css";
-import { Hourglass } from "lucide-react";
+import { ClockFading } from "lucide-react";
 import { CHAT_EXPIRY_LABEL } from "@shared/chat/expiry";
 import { cx } from "@/foundation/ui/lib/cx";
 import { href, useRoute } from "@/foundation/ui/navigation/router";
@@ -18,7 +18,7 @@ export function ChatExpiryRow({ open }: { open: boolean }) {
   if (items.length === 0) return null;
   return (
     <a className={cx("nav-row", route.name === "allView" && route.id === EXPIRY_VIEW_ID && "active")} href={href({ name: "allView", id: EXPIRY_VIEW_ID })}>
-      <Hourglass size={15} aria-hidden /> {CHAT_EXPIRY_LABEL}
+      <ClockFading size={15} aria-hidden /> {CHAT_EXPIRY_LABEL}
       <span className="chat-expiry-count" aria-label={`${items.length} 件`}>
         {items.length}
       </span>

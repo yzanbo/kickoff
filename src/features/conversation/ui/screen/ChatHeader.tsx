@@ -4,6 +4,7 @@ import type { Project } from "@shared/projects/types";
 import { WorkplaceMoveChip } from "@/features/workplaceMove/ui";
 import { ChatFind } from "@/features/conversation/ui/find/ChatFind";
 import { useChatHeaderItems, useChatHeaderOrder, useChatHeaderRowHidden } from "@/features/conversation/ui/display/ChatDisplayMenu";
+import { CHAT_HEADER_ITEMS } from "@/features/conversation/ui/display/chatHeaderItems";
 import { ChatHeaderFrame } from "./ChatHeaderFrame";
 import { useChatDisplayMenu } from "@/features/conversation/ui/display/useChatDisplayMenu";
 import { ChatHeaderTools } from "./ChatHeaderTools";
@@ -58,6 +59,8 @@ export function ChatHeader({
   };
   return (
     <ChatHeaderFrame
+      named={title ? chat : null}
+      fitKey={`${CHAT_HEADER_ITEMS.filter(shows).join(",")}|${chat.group_id ?? ""}|${chat.branch ?? ""}|${chat.archived_at !== null}|${showing}`}
       onContextMenu={menu.onBlank}
       // どのプロジェクト・作業場所のチャットか（サイドバーと同じ色のバッジ。押すとそのプロジェクトのカンバン）と、結び付いた GitHub の issue・PR（押すと GitHub の画面でそれを開く）
       badges={

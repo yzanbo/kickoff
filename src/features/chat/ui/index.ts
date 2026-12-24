@@ -102,6 +102,7 @@ export { ChatTitleInput } from "./ChatTitleInput";
 export { ChatLabel, ChatTaskChips, TaskNumberChip } from "./parts/ChatLabel";
 export { TaskPhaseTone, TaskStateBadge, TaskStateChip } from "./parts/ChatTaskState";
 export { TaskWaitMark } from "./parts/TaskWaitMark";
+export { useWaitsShort } from "./parts/useWaitsShort";
 export { useChatSearch } from "./chatSearch";
 export { useChipsPortal } from "./screen/chipsPortal";
 export { MainChatContext, useMainChat, useViewingChat, ViewingChatContext } from "./screen/mainChat";

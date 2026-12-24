@@ -154,6 +154,17 @@
     white-space: nowrap;
   }
 
+  /* 完了待ちの砂時計（タスクのまとまり）: チップの色に合わせ、名前に残す幅を減らさないよう、その分だけ列の下限を広げる（12px ＋ 間の 4px） */
+
+  .panel-tab-cluster-wait {
+    margin-left: 4px;
+    color: inherit;
+  }
+
+  .panel-tab-cluster-pill:not(.short):has(.panel-tab-cluster-wait) {
+    grid-template-columns: minmax(calc(2.5em + 30px), auto) auto;
+  }
+
   .panel-tab-group.plain .panel-tab-cluster-pill {
     color: var(--muted);
   }

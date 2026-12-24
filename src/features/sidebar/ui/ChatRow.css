@@ -228,6 +228,22 @@
     color: var(--muted);
   }
 
+  /* 完了待ち: 2 行のときは 2 行目の文（チップと同じ高さにして、行の高さを変えない）、1 行のとき（.compact）は名前の後ろの砂時計だけ */
+
+  .chat-row-meta > .chat-row-wait {
+    font-size: var(--fs-10);
+    line-height: 14px;
+  }
+
+  .chat-row-line > .chat-row-wait-icon {
+    align-self: center;
+    display: none;
+  }
+
+  .workspaces.compact .chat-row-line > .chat-row-wait-icon {
+    display: inline-flex;
+  }
+
   /* 出すチップがない（まとまりの見出しと重なるチップを隠した・グループなし）ときは、空の 2 行目を出さない */
 
   .chat-row-meta:empty {

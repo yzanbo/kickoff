@@ -1,11 +1,13 @@
 // チャットのパネル・チャットの画面の右の欄のタブの見た目（種類の Face）: サイドバーの行と同じ状態の印（useTabAgentState。未読・失敗のタブは名前も太字）、
 // 子孫の子チャットの印（ChildActivityMark。動いていれば色付き）、作業場所のバッジ、ピン（ピン留めしたチャット）。出すかはタブの列の「表示」のメニューの「タブに出す項目」（tabFields.ts）。
-// タスクにつながるチャットは、名前の前に番号・後ろに状態のバッジ（項目によらずいつも。名前の一部として見せる。タスクのまとまりの中だけ出さない: TASK_LABEL_FIELD）
+// タスクにつながるチャットは、名前の前に番号・後ろに状態のバッジと完了待ちの砂時計（項目によらずいつも。名前の一部として見せる。タスクのまとまりの中だけ出さない: TASK_LABEL_FIELD）
+import "./chatTabFaces.css";
 import type { HTMLAttributes } from "react";
 import { Paperclip } from "lucide-react";
 import { chatLabelParts, chatLabelText } from "@shared/chat/chatLabel";
+import { openWaitsOf, waitsLabel } from "@shared/chat/chatWaits";
 import type { Chat } from "@shared/chat/types";
-import { StatusSlot, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
+import { StatusSlot, TaskStateBadge, TaskWaitMark, useKnownChat } from "@/features/chat/ui";
 import { ChildActivityMark } from "@/features/childChats/ui";
 import type { PanelTab, TabFaceProps } from "@/features/panel/ui";
 import { draftTitleOf, useNewChatDraft } from "@/features/composer/ui";
@@ -29,13 +31,24 @@ const stateFace = (agent: TabAgentState | undefined, show: (field: string) => bo
 
 /**
  * 名前（いまのチャットの名前。タブの列は欄の状態が変わったときだけ描き直る）と、タスクにつながるチャットの番号（名前の前に薄く。名前を省いても残す）と
- * 状態のバッジ（名前の後ろ。名前が細りすぎるタブでは外す）。部品はサイドバーの行などと同じ chatLabelParts から作る（チャットがまだ届いていなければ、タブが覚えた名前のまま）
+ * 状態のバッジ・完了待ちの砂時計（名前の後ろ。名前が細りすぎるタブでは一緒に外す）。部品はサイドバーの行などと同じ chatLabelParts から作る（チャットがまだ届いていなければ、タブが覚えた名前のまま）
  */
 const labelFace = (chat: Chat | undefined, show: (field: string) => boolean) => {
   if (!chat) return {};
   const { name, task } = chatLabelParts(chat, "ui");
-  if (!task || !show(TASK_LABEL_FIELD)) return { label: name };
-  return { label: name, prefix: task.number, marks: <TaskStateBadge state={task.state} />, marksKey: task.state };
+  if (!task || !chat.task || !show(TASK_LABEL_FIELD)) return { label: name };
+  return {
+    label: name,
+    prefix: task.number,
+    marks: (
+      <>
+        <TaskStateBadge state={task.state} />
+        <TaskWaitMark task={chat.task} look="icon" className="chat-tab-wait" />
+      </>
+    ),
+    // 砂時計が付いた・外れたときも、名前に残る幅を測り直す
+    marksKey: `${task.state}|${waitsLabel(openWaitsOf(chat.task))}`,
+  };
 };
 
 /**

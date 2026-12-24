@@ -56,9 +56,9 @@ export function workplaceHead(projectId: number, chat: Pick<Chat, "worktree_path
 }
 
 /** タスクのまとまり（見出しは番号と名前。チャットに添えたタスクのつながり方は、チャットごとに違うので持たない） */
-function taskHead(projectId: number, { number, name, state, state_changed_at }: BucketTask, parent?: string): BucketHead {
+function taskHead(projectId: number, { number, name, state, state_changed_at, waits }: BucketTask, parent?: string): BucketHead {
   const label = taskTitle({ number, name });
-  return { key: keyAt(`t:${number}`, projectId, parent), kind: "task", label, title: `タスク: ${label}（${TASK_STATE_LABELS[state]}）`, projectId, task: { number, name, state, state_changed_at } };
+  return { key: keyAt(`t:${number}`, projectId, parent), kind: "task", label, title: `タスク: ${label}（${TASK_STATE_LABELS[state]}）`, projectId, task: { number, name, state, state_changed_at, ...(waits && { waits }) } };
 }
 
 const untaskedHead = (projectId: number, parent?: string): BucketHead => ({

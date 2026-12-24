@@ -1,0 +1,9 @@
+/* チャットのタブの完了待ちの印（chatTabFaces の labelFace。状態のバッジの右） */
+@layer feature {
+  /* 名前のボタンは ::after をタブ全体に重ねて押せる範囲を広げている（PanelTab.css）。その上に出さないと、乗せても説明が出ない */
+  .chat-tab-wait {
+    position: relative;
+    z-index: 1;
+    margin-left: 4px;
+  }
+}

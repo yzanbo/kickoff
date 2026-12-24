@@ -3,7 +3,7 @@ import { busyWithUnread } from "@shared/chat/state";
 import type { AgentState, Chat, FeedItem } from "@shared/chat/types";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { ProviderId } from "@shared/settings/types";
-import { ChatLabel, LinkedItemChip, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/features/chat/ui";
+import { ChatLabel, LinkedItemChip, type ChatTitleEditor, ChatTitleInput, StatusSlot, TaskWaitMark } from "@/features/chat/ui";
 import { ModelName } from "@/features/ai/ui";
 import { formatFullDateTime } from "@/foundation/ui/lib/time";
 import { RelativeTime } from "@/foundation/ui/kit/RelativeTime";
@@ -97,9 +97,17 @@ export function CardTimes({ chat, show, active: givenActive }: Pick<Props, "chat
  */
 export function ChatCardContent({ layout, chat, state, projectName, pending = 0, rename, show, item }: Props & { layout: "card" | "row" | "feed"; item?: FeedItem }) {
   const mark = show("state") && <StatusSlot state={state} unread={busyWithUnread(chat, state)} />;
-  // タスクのチャットは、番号を名前の文の頭に（2 行に折り返して省いても残る）、状態のバッジを名前の横に（省く名前と分けて切らない）。
+  // タスクのチャットは、番号を名前の文の頭に（2 行に折り返して省いても残る）、状態のバッジと完了待ちの砂時計を名前の横に（省く名前と分けて切らない）。
   // 全プロジェクトのボード（projectName がある）は、番号の前にプロジェクトの名前を付ける（「kickoff 0063」）
-  const title = (className: string) => (rename ? <ChatTitleInput chat={chat} editor={rename} /> : <ChatLabel chat={chat} nameClassName={className} project={projectName || null} />);
+  const title = (className: string) =>
+    rename ? (
+      <ChatTitleInput chat={chat} editor={rename} />
+    ) : (
+      <>
+        <ChatLabel chat={chat} nameClassName={className} project={projectName || null} />
+        <TaskWaitMark task={chat.task} look="icon" />
+      </>
+    );
   if (layout === "feed")
     return (
       <>

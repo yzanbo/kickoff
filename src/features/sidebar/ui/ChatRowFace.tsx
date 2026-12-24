@@ -16,11 +16,11 @@ export function ChatRowFace({ mark, editor, lead, title, after, pinned = false, 
   /** 名前の前（プロジェクトの印・子チャットの深さのバッジ） */
   lead?: ReactNode;
   title?: ReactNode;
-  /** 名前の後ろ（添付の印） */
+  /** 名前の後ろ（添付の印・1 行で出すときの完了待ちの印） */
   after?: ReactNode;
   pinned?: boolean;
   time?: ReactNode;
-  /** 2 行目（グループと作業場所のチップ。1 行で出すときは CSS で隠す） */
+  /** 2 行目（完了待ちの文と、グループ・作業場所のチップ。1 行で出すときは CSS で隠す） */
   meta?: ReactNode;
 }) {
   return (
