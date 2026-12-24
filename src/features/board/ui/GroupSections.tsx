@@ -3,6 +3,7 @@ import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ArchivableItems, bucketMembers, ColumnBody, bucketTone, BucketChip } from "@/features/chatList/ui";
 import { UNGROUPED_SORT_ID } from "@/features/groups/ui";
+import { StatePartHead } from "./ColumnHead";
 import { DraftCards } from "./DraftCards";
 import { GroupColumnHead } from "./GroupColumnHead";
 import type { GroupBoardState } from "./useGroupBoard";
@@ -86,9 +87,7 @@ function StateParts({ parts, render }: { parts: NonNullable<GroupColumnModel<Pla
   return parts.map(({ bucket, chats }, i) => (
     <RowBudgetScope key={bucket.key} value={budgets[i]}>
       <div className="group-state-part">
-        <div className="group-state-head">
-          <BucketChip bucket={bucket} tone={bucketTone(bucket)} count={chats.length} chats={chats} />
-        </div>
+        <StatePartHead chip={<BucketChip bucket={bucket} tone={bucketTone(bucket)} count={chats.length} chats={chats} />} chats={chats} />
         <ProgressiveItems items={chats} render={render} />
       </div>
     </RowBudgetScope>
