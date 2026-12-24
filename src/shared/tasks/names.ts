@@ -102,23 +102,25 @@ export const REVIEW_DIRS: Record<ReviewSide, string> = { spec: "仕様レビュ�
  */
 export const isHtmlSpecFile = (name: string): boolean => name.endsWith(" 仕様書.html");
 
-/** タスクのフォルダの直下の名前から仕様書を選ぶ（「タスクの名前.md」→ HTML の仕様書（2 つ以上あれば名前の順の 1 つ目）。なければ null） */
-export function specFileOf(names: readonly string[], taskName: string): string | null {
-  const md = `${taskName}.md`;
-  return names.includes(md) ? md : (names.filter(isHtmlSpecFile).sort((a, b) => a.localeCompare(b))[0] ?? null);
-}
-
 /**
  * 同じ名前か。Finder や macOS の API で作ったフォルダは濁点を分けた形（NFD）になり、AI が NFC の名前で書いたファイルもその中に入るので、NFC にそろえて比べる。
  * 開くときに使うので、返すパスはディスクの名前のままにする
  */
 const sameName = (a: string, b: string): boolean => a.normalize("NFC") === b.normalize("NFC");
 
+/** タスクのフォルダの直下の名前から仕様書を選ぶ（「タスクの名前.md」→ HTML の仕様書（2 つ以上あれば名前の順の 1 つ目）。なければ null） */
+export function specFileOf(names: readonly string[], taskName: string): string | null {
+  return names.find((name) => sameName(name, `${taskName}.md`)) ?? names.filter(isHtmlSpecFile).sort((a, b) => a.localeCompare(b))[0] ?? null;
+}
+
+/** いちばん上のフォルダを除いた名前（「設計/図/a.png」→「図/a.png」。NFD ではフォルダの名前の長さが変わるので、名前の長さで切らない） */
+export const nameInDir = (path: string): string => path.slice(path.indexOf("/") + 1);
+
 /** パスの一覧のうち、フォルダ dir の中のもの（path はそのまま、name は dir からの相対。中のフォルダのものも） */
 const inDir = (paths: readonly string[], dir: string): { path: string; name: string }[] =>
   paths.flatMap((path) => {
     const at = path.indexOf("/");
-    return at > 0 && sameName(path.slice(0, at), dir) ? [{ path, name: path.slice(at + 1) }] : [];
+    return at > 0 && sameName(path.slice(0, at), dir) ? [{ path, name: nameInDir(path) }] : [];
   });
 
 /** 設計のファイル（paths も返り値も、タスクのフォルダからの相対。設計書を先頭に、残りは名前の順） */

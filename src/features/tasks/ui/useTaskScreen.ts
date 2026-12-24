@@ -60,13 +60,6 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
   const screen = screenOf({ open, tab, query });
   // 1 件を開いたら検索をやめる（入口が多いので、開いた側ではなくここで）
   if (screen === "detail" && query !== "") setQuery("");
-  // この画面はプロジェクトが替わっても作り直されないので、前のプロジェクトの検索とメニューを残さない
-  const [shownProject, setShownProject] = useState(projectId);
-  if (shownProject !== projectId) {
-    setShownProject(projectId);
-    setQuery("");
-    menu.close();
-  }
 
   // 候補を見ている間は、戻り先の 1 件をチャットに合わせて替えない（1 件を開いていないものとして渡す）
   const { cancelFollow } = useTaskChatFollow({ enabled: follows, visible, projectId, open: screen === "detail" ? open : 0, switchTo: (number) => showTask(place, projectId, number) });
@@ -86,6 +79,7 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
   const { visible: visibleIds, chats: visibleChats, highlighted } = useTaskHighlight(projectId);
   const tabMarks = listTabMarksOf({
     screen,
+    open,
     windowed,
     taskNumbers: (board.data?.tasks ?? NO_TASKS).map((t) => t.number),
     highlighted,

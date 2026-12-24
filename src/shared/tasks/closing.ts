@@ -177,6 +177,12 @@ export interface ClosingFailure {
   reason: string;
 }
 
+/**
+ * やり直しても変わらない注意か（消えたあとの控え・本体へ移したチャットの会話）。失敗があると完了へ移らないので、押し直した回の結果には入らない。
+ * 最後の結果だけを見ると消えてしまうので、前の回の分も残して見せる
+ */
+export const isLastingFailure = ({ kind }: Pick<ClosingFailure, "kind">): boolean => kind === "trash_copy" || kind === "move_chat";
+
 /** 片付けの結果（タスクの記録にもこの形のまま残す。TaskEventDetail の closing） */
 export interface ClosingResult {
   removed: { kind: "worktree" | "branch"; name: string; branch_deleted: boolean }[];

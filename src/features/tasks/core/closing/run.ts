@@ -6,8 +6,9 @@ import { chatName } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
-import { CLOSING_NOT_SHOWN, closingWaitNote, closingKey, hasClosingContent, type BranchPick, type ClosingBody, type ClosingPlan, type ClosingResult, type RemoteBranchPick, type WorktreePick, worktreeNameOf } from "@shared/tasks/closing";
+import { CLOSING_NOT_SHOWN, closingWaitNote, closingKey, hasClosingContent, isLastingFailure, type BranchPick, type ClosingBody, type ClosingPlan, type ClosingResult, type RemoteBranchPick, type WorktreePick, worktreeNameOf } from "@shared/tasks/closing";
 import { doneEntryBlockReason } from "@shared/tasks/flow";
+import { closingResultsOf } from "@shared/tasks/history";
 import { countOrZero, type WorktreeLoss } from "@shared/worktrees/loss";
 import type { RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
 import type { ChatRunner, ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
@@ -209,21 +210,22 @@ export function createClosingRun(d: ClosingRunDeps) {
     return { kind: "finished", kept_chats: result.kept_chats };
   };
 
-  /** 最後に記録した片付けで、できなかったこと・残したチャットがあったか */
-  const hadLeft = (taskId: number): boolean => {
-    const last = s.records.events.list(taskId).flatMap(({ detail: d }) => (d.kind === "closing" ? [d.result] : [])).at(-1);
-    return last !== undefined && last.failures.length + last.kept_chats.length > 0;
+  /** いまの回の前の片付けに、残り（消せなかったもの・残したチャット）があったか。やり直しても変わらない注意と、このあと移せた状態は数えない */
+  const hadLeft = (taskId: number, to: "done" | "cancelled"): boolean => {
+    const last = closingResultsOf(s.records.events.list(taskId), to).at(-1);
+    return last !== undefined && (last.kept_chats.length > 0 || last.failures.some((f) => f.kind !== "state" && !isLastingFailure(f)));
   };
 
   /**
-   * 結果をタスクの記録に残す。中身がなければ残さないが、前の片付けでできなかったことがあれば、済んだこと（finished）を空の結果で残す
-   * （残さないと、手で片付けたあとも「消せませんでした」が最後の結果として出続ける）。
+   * 結果をタスクの記録に残す。中身がなければ残さないが、前の片付けに残りがあれば、終えたこと（finished）を空の結果で残す
+   * （残さないと、手で片付けたか残すと決めたあとも「消せませんでした」が最後の結果として出続ける）。
    * 書けなくても投げない（片付けは済んでいて、投げると終わりの処理が飛び、タスクがずっと片付け中になる）
    */
   const record = (t: TaskRow, to: ClosingBody["to"], result: ClosingResult, finished: boolean): void => {
+    const closedTo = to ?? (t.state === "cancelled" ? "cancelled" : "done");
     try {
-      if (!hasClosingContent(result) && !(finished && hadLeft(t.id))) return;
-      s.records.events.add(t.id, "user", { kind: "closing", to: to ?? (t.state === "cancelled" ? "cancelled" : "done"), result });
+      if (!hasClosingContent(result) && !(finished && hadLeft(t.id, closedTo))) return;
+      s.records.events.add(t.id, "user", { kind: "closing", to: closedTo, result });
     } catch (err) {
       s.log.warn("片付けの結果をタスクの記録に残せませんでした", err);
     }

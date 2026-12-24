@@ -122,14 +122,14 @@ export const splitDoneFindings = (findings: readonly RoundFinding[]): { left: Ro
 });
 
 /**
- * 欄の見出しの右の文: 直しているあいだはその欄の直す指摘の進み（直す対象に選ばなかった未対応があれば、その数も）、レビュー中は観点の進み、ほかは未対応の数。
+ * 欄の見出しの右の文: 直しているあいだはその欄の直す指摘の進み（直す対象に選ばなかった未対応があれば、その数を前に。狭い幅では後ろから省くので、印の理由を残す）、レビュー中は観点の進み、ほかは未対応の数。
  * 未対応が残っていれば黄色（取消のタスクでは、もう直さないので色を付けない）
  */
 function noteOf(side: ReviewSide, state: TaskState, counts: SideCounts, viewpoints: readonly TaskReviewViewpoint[] | null): SectionNote {
   if (isFixingFindings(state) && counts.fixTotal > 0) {
     const fixed = `対応済み ${counts.fixDone}/${counts.fixTotal}`;
     const rest = counts.open - (counts.fixTotal - counts.fixDone);
-    return rest > 0 ? { text: `${fixed}・未対応 ${rest}`, tone: "warn" } : { text: fixed, tone: "plain" };
+    return rest > 0 ? { text: `未対応 ${rest}・${fixed}`, tone: "warn" } : { text: fixed, tone: "plain" };
   }
   const left = `未対応 ${counts.open}`;
   const tone = counts.open > 0 && state !== "cancelled" ? "warn" : "plain";

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { taskPhaseOf } from "@shared/chat/chatTask";
 import { checkAllViewOf, sideOfPhase, unansweredLabelOf } from "@shared/tasks/findings";
-import { REVIEW_DIRS } from "@shared/tasks/names";
+import { nameInDir } from "@shared/tasks/names";
 import { REVIEW_SIDE_LABELS, type ReviewSide, type TaskReviewFinding } from "@shared/tasks/reviews";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { useFold } from "@/foundation/ui/hooks/useFold";
@@ -57,7 +57,7 @@ function ReviewFiles({ projectId, task, side, files }: { projectId: number; task
       <ul className="task-review-files">
         {files.map((file) => (
           <li key={file}>
-            <FileRow projectId={projectId} task={task} path={file} label={file.slice(REVIEW_DIRS[side].length + 1)} />
+            <FileRow projectId={projectId} task={task} path={file} label={nameInDir(file)} />
           </li>
         ))}
       </ul>

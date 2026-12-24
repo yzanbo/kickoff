@@ -14,7 +14,7 @@ const worktreeOf = (branch: string): GitWorktree => ({ path: `/w/${branch}`, roo
 
 /**
  * 完了確認のタスク 1 と、ワークツリー（branches）ごとに 1 つずつつないだチャット（ids）。片付けは、どれも消してアーカイブする。
- * during = 1 つ目を消している間に起こすこと・checking = 片付け始めて、失うものを調べ直している間に起こすこと
+ * warn = 消えたあとの注意・during = 1 つ目を消している間に起こすこと・checking = 片付け始めて、失うものを調べ直している間に起こすこと
  */
 async function closingTask(branches: string[]) {
   const ctx = setup({ features: ["tasks"] });
@@ -26,6 +26,7 @@ async function closingTask(branches: string[]) {
   let during: () => Promise<void> = async () => {};
   let checking: (() => Promise<void>) | null = null;
   let mover: string | null = null;
+  let warning: string | null = null;
   ctx.tasksApi.provideWorktrees({
     list: async () => list.filter((w) => !removed.includes(w.path)),
     holdsProject: async () => false,
@@ -44,7 +45,7 @@ async function closingTask(branches: string[]) {
     remove: async (_project, w, opts) => {
       if (removed.length === 0) await during();
       removed.push(w.path);
-      return { failedMoves: [], branchDeleted: opts.deleteBranch, remoteStarted: opts.remote !== null, warning: null };
+      return { failedMoves: [], branchDeleted: opts.deleteBranch, remoteStarted: opts.remote !== null, warning };
     },
   });
   const chat = (title: string, parent?: number) =>
@@ -70,7 +71,7 @@ async function closingTask(branches: string[]) {
     return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome;
   };
   const archived = (id: number) => ctx.store.chats.get(id)?.archived_at !== null;
-  return { ...ctx, params, ids, removed, reserveFrom: (chat: string | null) => void (mover = chat), chat, state, records, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
+  return { ...ctx, params, ids, removed, reserveFrom: (chat: string | null) => void (mover = chat), warn: (text: string | null) => void (warning = text), chat, state, records, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
 }
 
 /** 一部ができなかった片付けの結果 */
@@ -225,6 +226,36 @@ test("前の片付けでできなかったことが手で片付いたら、何�
   assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: t.params, body: { state: "done_checking", via: "menu" } })).status, 200);
   assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
   assert.equal((await t.records()).length, 2);
+});
+
+test("前の片付けに残りがあっても、別の回や別の行き先のものなら、何も片付けない完了では記録しない", async () => {
+  for (const to of ["done", "cancelled"] as const) {
+    const t = await closingTask(["a"]);
+    const move = async (state: string) => assert.equal((await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: t.params, body: { state, via: "menu" } as never })).status, 200);
+    let release = () => {};
+    t.during(async () => {
+      release = t.runner.holdWorkplace({ roots: [], chatIds: [t.chat("子", t.ids[0])] }).release;
+    });
+    partial(await t.close({ to }));
+    release();
+    await move("impl_review_waiting");
+    await move("done_checking");
+    assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
+    assert.deepEqual((await t.records()).map((r) => [r.to, r.result.failures.length]), [[to, 1]]);
+  }
+});
+
+test("消せなかったワークツリーを残すと決めて完了にしたら、終えたことを空の結果で記録する。控えを作れなかった注意だけなら、記録を足さない", async () => {
+  for (const kind of ["worktree", "trash_copy"] as const) {
+    const t = await closingTask(["a"]);
+    t.during(async () => {
+      if (kind === "worktree") throw new Error("使用中");
+    });
+    t.warn(kind === "trash_copy" ? "控えを作れませんでした" : null);
+    assert.deepEqual(partial(await t.close({ archive_chats: false })).failures.map((f) => f.kind), [kind]);
+    assert.equal((await t.close({ archive_chats: false, picks: [] })).kind, "finished");
+    assert.equal((await t.records()).length, kind === "worktree" ? 2 : 1);
+  }
 });
 
 test("片付けが途中のエラーで止まっても、それまでに済んだことが記録に残り、片付け中のまま残らない", async () => {

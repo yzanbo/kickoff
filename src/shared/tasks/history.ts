@@ -14,7 +14,7 @@ export type TaskEventDetail =
   | { kind: "renamed"; from: string; to: string }
   | { kind: "cancel_reason"; reason: string }
   /**
-   * 片付け（to = どの片付けか。中身があるときと、前にできなかったことの残りがなくなったときだけ書く）。result はこの形のまま保存して読み返すので、ClosingResult の項目は
+   * 片付け（to = どの片付けか。中身があるときと、同じ回の前の片付けに残りがあり、それを片付けたか残すと決めて終えたときだけ書く）。result はこの形のまま保存して読み返すので、ClosingResult の項目は
    * 消さず・意味を変えず、足した項目は前の記録にはないものとして読む
    */
   | { kind: "closing"; to: "done" | "cancelled"; result: ClosingResult }
@@ -61,4 +61,13 @@ export interface TaskEvent {
   actor: Actor;
   created_at: string;
   detail: TaskEventDetail;
+}
+
+/**
+ * いまの回の片付けの結果（古い順）: 最後に完了確認（取消なら取消）へ入ってからの、その行き先のもの。始まりの記録がなければ（控えから取り込んだタスクなど）空。
+ * 完了の片付けの記録は状態を移したあとに書かれるので、「完了へ移した記録まで」では選ばない
+ */
+export function closingResultsOf(events: readonly TaskEvent[], to: "done" | "cancelled"): ClosingResult[] {
+  const start = events.findLastIndex(({ detail: d }) => d.kind === "state" && d.to === (to === "done" ? "done_checking" : "cancelled"));
+  return start < 0 ? [] : events.slice(start).flatMap(({ detail: d }) => (d.kind === "closing" && d.to === to ? [d.result] : []));
 }

@@ -1,4 +1,4 @@
-import { DESIGN_DIR } from "@shared/tasks/names";
+import { nameInDir } from "@shared/tasks/names";
 import type { TaskSummary } from "@shared/tasks/types";
 import { FileRow } from "./FileRow";
 import { useSectionFold } from "./useSectionFold";
@@ -13,7 +13,7 @@ export function DesignSection({ projectId, task, part }: { projectId: number; ta
   return (
     <WorkSection section={part.section} head={part.head} fold={fold}>
       {files?.map(({ path, modified_at }) => (
-        <FileRow key={path} projectId={projectId} task={task} path={path} label={path.slice(DESIGN_DIR.length + 1)} modifiedAt={modified_at} />
+        <FileRow key={path} projectId={projectId} task={task} path={path} label={nameInDir(path)} modifiedAt={modified_at} />
       ))}
       {files !== null && !written && <p className="task-detail-note muted small">{writing ? "AI が設計書を書くと、ここに出ます。" : "設計を頼むと、設計書がここに出ます。"}</p>}
     </WorkSection>

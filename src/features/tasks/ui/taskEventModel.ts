@@ -69,7 +69,7 @@ export function eventText(detail: TaskEventDetail): string {
       return `取消の理由を直した${reasonPart(detail.reason)}`;
     case "closing": {
       const { done, left } = closingRecordLines(detail.result);
-      // 空の結果は、前にできなかったことの残りがなくなったときだけ記録される
+      // 空の結果は、前の片付けの残りを手で片付けたか、残すと決めて終えたときだけ記録される
       return `${TASK_STATE_LABELS[detail.to]}の片付け: ${[...done, ...left].join("。") || "新しく片付けたものはありません"}`;
     }
     case "chat_linked":

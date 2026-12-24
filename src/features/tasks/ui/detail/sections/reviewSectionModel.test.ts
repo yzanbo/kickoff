@@ -140,9 +140,9 @@ test("見出しの右の文: 修正中はその欄の直す指摘の進み、レ
   assert.deepEqual(note("impl_review_fixing", "impl"), { text: "対応済み 1/2", tone: "plain" });
   // 修正済みになっても、直す指摘の進みのまま
   assert.deepEqual(note("impl_review_fixed", "impl"), { text: "対応済み 1/2", tone: "plain" });
-  // 直す対象に選ばなかった未対応が残っていれば、その数も黄色で
+  // 直す対象に選ばなかった未対応が残っていれば、その数を前に出して黄色に
   const extra = makeTaskReviewFinding(4, "選ばなかった");
-  assert.deepEqual(note("impl_review_fixing", "impl", { findings: [...findings, extra] }), { text: "対応済み 1/2・未対応 1", tone: "warn" });
+  assert.deepEqual(note("impl_review_fixing", "impl", { findings: [...findings, extra] }), { text: "未対応 1・対応済み 1/2", tone: "warn" });
   // 直す指摘に入っていない側は、修正中も未対応の数のまま
   assert.deepEqual(note("impl_review_fixing", "spec"), { text: "未対応 1", tone: "warn" });
   assert.deepEqual(note("impl_reviewing", "impl"), { text: "観点 1/2・未対応 1", tone: "warn" });

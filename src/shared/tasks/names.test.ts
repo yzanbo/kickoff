@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import { candidateItemName, candidateRelOf, DESIGN_FILE, designFilesOf, isCandidateFile, isTaskReviewPath, parseTaskFolder, reviewFilePath, reviewFilesOf, reviewRoundOf, safeTaskName, specFileOf, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
+import { candidateItemName, candidateRelOf, DESIGN_FILE, designFilesOf, isCandidateFile, isTaskReviewPath, nameInDir, parseTaskFolder, reviewFilePath, reviewFilesOf, reviewRoundOf, safeTaskName, specFileOf, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
 
 test("番号は 4 桁にそろえ、4 桁を超えたらそのまま。フォルダの名前は番号と名前を「_」でつなぐ", () => {
   assert.equal(formatTaskNumber(63), "0063");
@@ -72,6 +72,8 @@ test("レビューのファイル: 側ごとのフォルダの中だけを、回
   const nfd = [reviewFilePath("spec", 1), reviewFilePath("spec", 2)].map((p) => p.normalize("NFD"));
   assert.notEqual(nfd[0], reviewFilePath("spec", 1));
   assert.deepEqual(reviewFilesOf(nfd, "spec"), [nfd[1], nfd[0]]);
+  assert.equal(nameInDir(nfd[0] ?? "").normalize("NFC"), "仕様レビュー 1 回目.md");
+  assert.equal(nameInDir("設計/図/a.png"), "図/a.png");
   assert.equal(isTaskReviewPath(`タスク/0063_a/${nfd[0]}`), true);
 });
 
@@ -90,4 +92,8 @@ test("仕様書: 「タスクの名前.md」 → HTML の仕様書（名前を�
   assert.equal(specFileOf(["設計.md", "前の名前 仕様書.html"], "一覧"), "前の名前 仕様書.html");
   assert.equal(specFileOf(["b 仕様書.html", "a 仕様書.html"], "一覧"), "a 仕様書.html");
   assert.equal(specFileOf(["設計.md", "仕様書.html", "画面.html"], "一覧"), null);
+  // ファイルかタスクの名前のどちらかだけが NFD でも見つけ、ディスクの名前のまま返す
+  const nfd = "ガイド.md".normalize("NFD");
+  assert.equal(specFileOf([nfd], "ガイド"), nfd);
+  assert.equal(specFileOf(["ガイド.md"], "ガイド".normalize("NFD")), "ガイド.md");
 });

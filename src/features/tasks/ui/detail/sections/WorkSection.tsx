@@ -20,7 +20,7 @@ export function WorkSection({ section, head, fold, actions, children }: { sectio
     <>
       {actions}
       {note && (
-        <span className="task-section-note" data-tone={note.tone}>
+        <span className="task-section-note" data-tone={note.tone} data-tip={note.text}>
           {note.text}
         </span>
       )}

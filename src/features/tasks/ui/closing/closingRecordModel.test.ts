@@ -44,6 +44,14 @@ test("できなかったことが手で片付いたあとの空の片付けが�
   assert.deepEqual(outcomeOf(cancelled, "cancelled", NOW), { at: NOW, done: [], left: [] });
 });
 
+test("やり直しても変わらない注意（控えを作れなかった・会話を引き継げなかった）は、押し直したあとも残し、同じものは重ねない", () => {
+  const lasting = [failed("trash_copy", "a"), failed("move_chat", "調べる")];
+  for (const last of [{ archived: 1 }, {}, { failures: [failed("trash_copy", "a")] }]) {
+    const events = eventsOf(moved("implementing", "done_checking"), closed("done", { removed: [branch("a")], failures: [failed("branch", "b"), ...lasting] }), moved("done_checking", "done"), closed("done", last));
+    assert.deepEqual(outcomeOf(events, "done", NOW).left, ["使用中", "チャット「調べる」は本体へ移しましたが、会話を引き継げませんでした: 使用中"]);
+  }
+});
+
 test("前の回の片付けは出さない: 完了から戻してもう一度完了確認に入ると、それより後ろだけを見る", () => {
   const events = eventsOf(moved("implementing", "done_checking"), moved("done_checking", "done"), closed("done", { archived: 3 }), moved("done", "implementing"), moved("implementing", "done_checking"), moved("done_checking", "done"));
   assert.deepEqual(outcomeOf(events, "done", NOW), { at: "2026-12-01T05:00:00Z", done: [], left: [] });
