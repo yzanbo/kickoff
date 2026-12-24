@@ -117,7 +117,8 @@ test("移すのに失敗し、変更を元の場所へも戻せないとき（�
   assert.equal(fs.readFileSync(file, "utf8"), "ほかのチャットの変更\n", "書き換えられたファイルは触らない");
   const git = gitIn(project.repo_path);
   assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
-  assert.equal(git("branch", "--list", "feat/fail").trim(), "", "ワークツリーとブランチは消す");
+  assert.notEqual(git("branch", "--list", "feat/fail").trim(), "", "戻せなかった変更が入っているワークツリーは消さない");
+  assert.match(res.body.error, /移すために作ったワークツリー（feat\/fail）も残しました/);
   const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
   assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
 });
@@ -170,7 +171,7 @@ test("変更を退避に入れる途中で失敗し、元の場所へ戻しき�
   assert.equal(res.status, 400);
   assert.match(res.body.error, /持っていけなかったので、作業場所を移しませんでした[\s\S]*退避「kickoff-carry-[^」]+」に残してあります。戻らなかったファイル: a\.txt/);
   assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
-  assert.equal(git("branch", "--list", "feat/half").trim(), "");
+  assert.notEqual(git("branch", "--list", "feat/half").trim(), "");
   const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
   assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
 });

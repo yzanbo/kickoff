@@ -1,0 +1,139 @@
+// アプリが途中で終了したあとの片付け: 控え（work）だけから、変更を元へ戻し、作りかけを消す・残すを決める
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import { setup } from "@/app/core/testing/testServer";
+import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
+import { worktreePathFor } from "@/foundation/core/workplace/worktrees";
+import { chatOf } from "@/features/chat/core/testing";
+import { mainChat } from "@/features/workplaceMove/core/testing";
+import { cleanupWork } from "./cleanup";
+import { makeSteps } from "./run";
+import { readWork, type MoveWork } from "./work";
+
+const BRANCH = "feat/x";
+const CLEAN = { note: null, done: true };
+
+interface Crash {
+  change?: (repo: string) => void;
+  carry?: boolean;
+  /** 控えたところで終了したことにするか */
+  stopAt?: (work: MoveWork) => boolean;
+}
+
+/** 用意の手順を流し、アプリが終了したことにする（undo を呼ばない）。控えは、行に保存したのと同じ形で読み直す */
+async function crashed(files: Record<string, string>, { change = () => {}, carry = true, stopAt = () => false }: Crash = {}) {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const chat = await chatOf(ctx, await mainChat(ctx, files));
+  const { project } = ctx;
+  const repo = project.repo_path;
+  const git = gitIn(repo);
+  change(repo);
+  const folder = await worktreePathFor(repo, BRANCH);
+  const deps = { store: ctx.store, terminals: () => null, moveBases: { reservedBy: async () => null }, workplace: ctx.k.workplace, now: () => 0 };
+  let saved = "null";
+  const save = (work: MoveWork | null) => {
+    saved = JSON.stringify(work);
+    if (work && stopAt(work)) throw new Error("ここで終了した");
+  };
+  const steps = makeSteps(deps, { chat, project, branch: BRANCH, folder, base: () => null, onlyNew: true, fromDir: repo, carry }, { save });
+  await steps.before().catch((e: unknown) => assert.match(String(e), /ここで終了した/));
+  const work = readWork(JSON.parse(saved));
+  assert.ok(work);
+  return {
+    ctx,
+    chatId: chat.id,
+    repo,
+    git,
+    folder,
+    work,
+    clean: (change: Partial<MoveWork> = {}) => cleanupWork(deps, project, { ...work, ...change }),
+    branches: () => git("branch", "--list", BRANCH).trim(),
+    read: (name: string) => fs.readFileSync(path.join(repo, name), "utf8"),
+  };
+}
+
+test("用意が済んだところで終了した: 持っていった変更を元へ戻し（消したファイルは消えたまま・新しいファイルも戻る）、ワークツリーとブランチを消す。もう一度片付けても同じ", async () => {
+  const t = await crashed(
+    { "a.txt": "a\n", "gone.txt": "g\n" },
+    {
+      change: (repo) => {
+        fs.writeFileSync(path.join(repo, "a.txt"), "mine\n");
+        fs.writeFileSync(path.join(repo, "new.txt"), "new\n");
+        // ステージしたあとに消したファイル（退避の中身だけからは、消したことが分からない）
+        fs.writeFileSync(path.join(repo, "gone.txt"), "changed\n");
+        gitIn(repo)("add", "gone.txt");
+        fs.rmSync(path.join(repo, "gone.txt"));
+      },
+    },
+  );
+  assert.equal(t.read("a.txt"), "a\n");
+  assert.deepEqual(await t.clean(), CLEAN);
+  assert.deepEqual([t.read("a.txt"), t.read("new.txt"), fs.existsSync(path.join(t.repo, "gone.txt"))], ["mine\n", "new\n", false]);
+  assert.deepEqual([t.git("stash", "list"), t.branches(), fs.existsSync(t.folder)], ["", "", false]);
+  assert.deepEqual(await t.clean(), CLEAN);
+});
+
+test("作る前に控えたところで終了した: 何も消さずに済む（同じ名前でやり直せる）", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { stopAt: () => true });
+  assert.deepEqual([t.work.ready, await t.clean(), t.branches()], [false, CLEAN, ""]);
+});
+
+test("ブランチだけ作って終了した: 元のコミットのままなら消し、コミットが進んでいれば残して知らせる", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { stopAt: () => true });
+  t.git("branch", BRANCH);
+  assert.deepEqual([await t.clean(), t.branches()], [CLEAN, ""]);
+  t.git("switch", "-q", "-c", BRANCH);
+  commitFile(t.repo, "a.txt", "ほか\n", "ほか");
+  t.git("switch", "-q", "main");
+  assert.match((await t.clean()).note ?? "", /消さずに残しました/);
+  assert.notEqual(t.branches(), "");
+});
+
+test("取り出している途中で切れたワークツリー（initializing のロック）は、中身が足りなくても消す", async () => {
+  const t = await crashed({ "a.txt": "a\n", "b.txt": "b\n" }, { stopAt: () => true });
+  t.git("worktree", "add", "-q", "-b", BRANCH, t.folder);
+  fs.rmSync(path.join(t.folder, "b.txt"));
+  fs.writeFileSync(path.join(gitIn(t.folder)("rev-parse", "--absolute-git-dir").trim(), "locked"), "initializing");
+  assert.deepEqual([await t.clean(), t.branches(), fs.existsSync(t.folder)], [CLEAN, "", false]);
+});
+
+test("用意の途中のワークツリー: Kickoff が写したものだけなら消し、ほかのファイルがあれば残して知らせる", async () => {
+  const t = await crashed({ "a.txt": "a\n", ".gitignore": "node_modules/\n*.log\n" }, { stopAt: () => true });
+  t.git("worktree", "add", "-q", "-b", BRANCH, t.folder);
+  fs.mkdirSync(path.join(t.folder, "node_modules"));
+  fs.writeFileSync(path.join(t.folder, "node_modules", "half.js"), "");
+  fs.writeFileSync(path.join(t.folder, "mine.log"), "ほか\n");
+  assert.match((await t.clean()).note ?? "", /消さずに残しました/);
+  fs.rmSync(path.join(t.folder, "mine.log"));
+  assert.deepEqual([await t.clean(), fs.existsSync(t.folder)], [CLEAN, false]);
+});
+
+test("用意が済んだあとで手を入れていれば、残して知らせる。使っているチャットがあるときも残す", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { carry: false });
+  assert.equal(t.work.ready, true);
+  fs.writeFileSync(path.join(t.folder, "a.txt"), "ほか\n");
+  assert.match((await t.clean()).note ?? "", /消さずに残しました/);
+  fs.writeFileSync(path.join(t.folder, "a.txt"), "a\n");
+  t.ctx.store.chats.write(t.chatId, { worktree_path: t.folder });
+  assert.match((await t.clean()).note ?? "", /消さずに残しました/);
+  t.ctx.store.chats.write(t.chatId, { worktree_path: null });
+  assert.deepEqual([await t.clean(), t.branches()], [CLEAN, ""]);
+});
+
+test("もうあるブランチを取り出しただけなら、ワークツリーもブランチも消さない", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { carry: false });
+  assert.match((await t.clean({ how: "checked_out" })).note ?? "", /もとからあるブランチ/);
+  assert.ok(fs.existsSync(t.folder));
+});
+
+test("元の場所へ戻せない変更があれば、退避もワークツリーも残し、両方を知らせる", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { change: (repo) => fs.writeFileSync(path.join(repo, "a.txt"), "mine\n") });
+  fs.writeFileSync(path.join(t.repo, "a.txt"), "ほかのチャットの変更\n");
+  const { note, done } = await t.clean();
+  assert.equal(done, true);
+  assert.match(note ?? "", /退避「kickoff-carry-[^」]+」に残してあります[\s\S]*ワークツリー（feat\/x）も残しました/);
+  assert.equal(t.read("a.txt"), "ほかのチャットの変更\n");
+  assert.ok(fs.existsSync(t.folder));
+});

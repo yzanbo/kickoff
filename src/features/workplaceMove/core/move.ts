@@ -14,13 +14,18 @@ import { moveChats, type WorkplaceMoveDeps, type WorkplaceMoveInput } from "./mo
 /**
  * 移す前後の手順（利用者・AI が新しいワークツリーへ移すとき）: before = ワークツリーを作る・変更を持っていく（決まった作業場所などを返す）、
  * confirm = 用意のあと、会話を写し始める直前の最後の確かめ（投げれば移さない）、after = 移せたあとの片付け（持っていった変更の退避を消す・控えとして残す）、
- * undo = 移せなかったときに元へ戻す（before の途中で失敗したときも呼ぶ。どこまで進んだかは手順の側が覚える）。戻しきれなければ、利用者に伝える文を返す
+ * undo = 移せなかったときに元へ戻す（before の途中で失敗したときも呼ぶ。どこまで進んだかは手順の側が覚える）。戻しきれなければ、利用者に伝える文を返す。
+ * along = 移すのと同じトランザクションで書くもの・committed = 確定した直後、知らせる前に呼ぶもの（どちらも同期だけ）、
+ * check = 作業中なら断るか（省けば、利用者が移すときだけ断る。呼ぶ側が、もう作業中として数えているなら false）
  */
 export interface WorkplaceMoveSteps {
   before?: () => Promise<Partial<WorkplaceMoveInput>>;
   confirm?: () => void;
   after?: () => Promise<void>;
   undo?: () => Promise<string | null>;
+  along?: () => void;
+  committed?: () => void;
+  check?: boolean;
 }
 
 /** ほかのプロジェクトへ移すときに選べるもの */
@@ -72,12 +77,12 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
             });
             const prepared = { ...input, ...(await steps?.before?.()) };
             steps?.confirm?.();
-            const [chat] = await moveChats(deps, [{ chatId, input: prepared }]);
+            const [chat] = await moveChats(deps, [{ chatId, input: prepared }], { along: steps?.along, committed: steps?.committed });
             // 移し終えているので、片付けに失敗しても元へは戻さない
             await steps?.after?.().catch((e: unknown) => console.warn("[workplace-move] 移したあとの片付けに失敗しました", e));
             return chat;
           },
-          { check: input.reason === "user", forgetRecovery: true, next: () => (input.reason === "user" ? "deliver" : undefined) },
+          { check: steps?.check ?? input.reason === "user", forgetRecovery: true, next: () => (input.reason === "user" ? "deliver" : undefined) },
         ),
       );
       return moving.catch((e: unknown) => {

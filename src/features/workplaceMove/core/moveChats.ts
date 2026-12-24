@@ -89,19 +89,21 @@ interface PreparedMove {
   point: ReturnType<typeof resumePointBefore>;
 }
 
-/** 書く間にすること（どちらも同期だけ。投げれば 1 件も移さない） */
+/** 書く間にすること（どれも同期だけ。confirm・along が投げれば 1 件も移さない） */
 interface MoveWrites {
   /** 書く直前の、最後の確かめ */
   confirm?: () => void;
   /** 移すのと一緒に書くもの（移したあとの店の上で呼ぶ） */
   along?: () => void;
+  /** 確定した直後・知らせる前に呼ぶもの（along で書いた値を持つメモリをそろえる） */
+  committed?: () => void;
 }
 
 /**
  * チャットの作業場所を移し、移したあとのチャットを moves の順に返す。移す先がいまと同じものは、何もしない（区切りも置かない）。作業中かは呼ぶ側（move.ts の createMover）が確かめる。
  * 利用者・AI が移すときは、会話を新しいセッションに写せなければ移さずに 400（conversation.ts）
  */
-export async function moveChats(deps: WorkplaceMoveDeps, moves: readonly ChatMove[], { confirm, along }: MoveWrites = {}): Promise<Chat[]> {
+export async function moveChats(deps: WorkplaceMoveDeps, moves: readonly ChatMove[], { confirm, along, committed }: MoveWrites = {}): Promise<Chat[]> {
   const { store, bus } = deps;
   const prepared: PreparedMove[] = [];
   for (const move of moves) {
@@ -113,7 +115,7 @@ export async function moveChats(deps: WorkplaceMoveDeps, moves: readonly ChatMov
     const done = prepared.map((move) => ({ move, ...writeMove(deps, move) }));
     along?.();
     return done;
-  });
+  }, committed);
   for (const { move, eventId, replaced } of written) announceMove(deps, move, eventId, replaced?.announce);
   const moved = moves.map(({ chatId }) => store.chats.get(chatId)!);
   // 入れられなくても、使われなくなった会話として毎時の片付けが拾う
