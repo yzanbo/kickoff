@@ -122,3 +122,26 @@ test("子チャットごと移している途中に、チャットへ送った�
   assert.deepEqual(await Promise.all(ids.map((id) => movesAndSends(ctx, id))), [["親", "（移した）", "途中で送った"], ["子 1", "（移した）"], ["子 2", "（移した）", "途中で送った"]]);
   assert.equal(provider.lastCwd, other.repo_path);
 });
+
+test("先にゴミ箱に入れた子・孫は、元のプロジェクトのゴミ箱に残って親から外れる（親の流れに「戻す」も出ない）。移した先をプロジェクトごと完全に消しても、元のプロジェクトの親のないチャットとして戻せる", async () => {
+  const { api, store, project } = setup({ features: ["workplaceMove", "childChats", "trash", "projects"] });
+  const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
+  const make = (title: string, parent: number | null) => store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed", parent_chat_id: parent }).id;
+  const parent = make("親", null);
+  const kept = make("残した子", parent);
+  const gone = [make("消した子", parent), make("消した孫", kept)];
+  const items = await Promise.all(gone.map(async (chatId) => (await api("DELETE /api/chats/:chatId", { params: { chatId } })).body.trash_id));
+  const goneBelow = () => Promise.all([parent, kept].map(async (chatId) => (await api("GET /api/chats/:chatId/child-cards", { params: { chatId } })).body.trashed.map((c) => c.chat_id)));
+  assert.deepEqual(await goneBelow(), [[gone[0]], [gone[1]]]);
+
+  assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId: parent }, body: { project_id: other.id } })).status, 200);
+  assert.deepEqual(await goneBelow(), [[], []]);
+  // 消していない子は、一緒に移って親の子のまま
+  assert.deepEqual([store.chats.get(kept)?.project_id, store.chats.get(kept)?.parent_chat_id], [other.id, parent]);
+  const { trash_id } = (await api("DELETE /api/projects/:projectId", { params: { projectId: other.id } })).body;
+  assert.equal((await api("DELETE /api/trash/:itemId", { params: { itemId: trash_id } })).status, 200);
+  assert.deepEqual([store.projects.get(other.id), store.projects.trashed().length], [undefined, 0]);
+
+  for (const itemId of items) assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} })).status, 200);
+  assert.deepEqual(gone.map((id) => [store.chats.get(id)?.project_id, store.chats.get(id)?.parent_chat_id]), [[project.id, null], [project.id, null]]);
+});

@@ -151,9 +151,15 @@ export function createChatStore(
     },
     /**
      * 知らせずに項目（と、担当の AI・プロジェクト・グループ・手動の並び・作業場所）を変える（AI の切り替え・作業場所の移動で、ほかの表と 1 つのトランザクションに書く。
-     * 知らせは呼ぶ側。動いた時刻は進めず = 並び順は変えず、セッションも覚えない）
+     * 知らせは呼ぶ側。動いた時刻は進めず = 並び順は変えず、セッションも覚えない）。
+     * プロジェクトを替えたら、ゴミ箱にある子を親から外す: 子は元のプロジェクトのゴミ箱に残り、つないだままだと、移した先で親を完全に消したときに一緒に消える
+     * （ゴミ箱の子は、一緒に移す子孫の一覧に出ないので、呼ぶ側では気づけない）
      */
-    write: (id: number, patch: ChatPatch & Partial<Pick<Chat, PlaceColumn>>): void => updateRow(db, "chats", id, rows.toRow(patch), [...CHAT_COLUMNS, ...PLACE_COLUMNS]),
+    write(id: number, patch: ChatPatch & Partial<Pick<Chat, PlaceColumn>>): void {
+      updateRow(db, "chats", id, rows.toRow(patch), [...CHAT_COLUMNS, ...PLACE_COLUMNS]);
+      if (patch.project_id === undefined) return;
+      db.prepare("UPDATE chats SET parent_chat_id = NULL, parent_event_id = NULL, archived_with_parent = 0 WHERE parent_chat_id = ? AND trashed_at IS NOT NULL").run(id);
+    },
     /** GitHub の issue・PR を結び付ける・外す（null）。最後に動いた時刻は進めない（並び順を変えない） */
     setGitHub(id: number, link: GitHubLink | null): Chat {
       db.prepare("UPDATE chats SET github_repo = ?, github_number = ?, github_kind = ? WHERE id = ?").run(link?.repo ?? null, link?.number ?? null, link?.kind ?? null, id);
@@ -206,16 +212,15 @@ export function createChatStore(
         .all(itemId, itemId) as { id: number; trashed_with: string }[];
     },
     /**
-     * ゴミ箱から戻す（そのゴミ箱の行と一緒に入れたチャット）。親がもう消えた・ゴミ箱にある・（ゴミ箱にある間に）ほかのプロジェクトへ移ったチャットは、
-     * 親のないチャットにする（親子は同じプロジェクトにいるものとして、一覧・移動・プロジェクトの削除を行うため）。戻したチャットを知らせて返す
+     * ゴミ箱から戻す（そのゴミ箱の行と一緒に入れたチャット）。親がもう消えた・ゴミ箱にあるチャットは親のないチャットにする。戻したチャットを知らせて返す
      */
     untrash(itemId: string): Chat[] {
-      const rows = db.prepare("SELECT id, project_id, parent_chat_id FROM chats WHERE trashed_with = ? ORDER BY id").all(itemId) as { id: number; project_id: number; parent_chat_id: number | null }[];
+      const rows = db.prepare("SELECT id, parent_chat_id FROM chats WHERE trashed_with = ? ORDER BY id").all(itemId) as { id: number; parent_chat_id: number | null }[];
       const ids = new Set(rows.map((r) => r.id));
       // 消えるまでの日は、戻した日から数え直す（戻したそばから、また消える一覧に並ばないように）
       db.prepare("UPDATE chats SET trashed_at = NULL, trashed_with = NULL, kept_from = ? WHERE trashed_with = ?").run(systemClock.iso(), itemId);
       for (const r of rows) {
-        if (r.parent_chat_id === null || ids.has(r.parent_chat_id) || get(r.parent_chat_id)?.project_id === r.project_id) continue;
+        if (r.parent_chat_id === null || ids.has(r.parent_chat_id) || get(r.parent_chat_id)) continue;
         db.prepare("UPDATE chats SET parent_chat_id = NULL, parent_event_id = NULL, archived_with_parent = 0 WHERE id = ?").run(r.id);
       }
       const chats = rows.map((r) => get(r.id)).filter((c): c is Chat => c !== undefined);

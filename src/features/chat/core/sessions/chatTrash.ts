@@ -114,7 +114,7 @@ export function trashNoteChatsOnImport(
   return { projectId: project.id, path: note };
 }
 
-/** ゴミ箱の行と一緒に入れたチャットを戻す（親がもういない・ほかのプロジェクトへ移ったものは、親のないチャットに） */
+/** ゴミ箱の行と一緒に入れたチャットを戻す（親がもう消えたものは親のないチャットに） */
 export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats">, itemId: string): Chat[] {
   return store.chats.untrash(itemId);
 }
