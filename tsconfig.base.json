@@ -10,6 +10,7 @@
     "resolveJsonModule": true,
     "noEmit": true,
     "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "paths": {
       "@shared/*": ["./src/shared/*"],
       "@/*": ["./src/*"]

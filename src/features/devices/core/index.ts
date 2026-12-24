@@ -40,6 +40,6 @@ export function createDevices(k: Kernel, deps: { notifications: NotificationsApi
   return {
     name: "devices",
     api: { store: devices, auth: deviceAuth({ devices, settings: k.settings }), mobileEnabled: () => k.settings.get().mobile_enabled, pairing },
-    routes: [deviceRoutes({ pairing, devices, bus: k.bus, tailscaleCli: env.tailscaleCli, listen })],
+    routes: [deviceRoutes({ pairing, devices, tailscaleCli: env.tailscaleCli, listen })],
   };
 }
