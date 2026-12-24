@@ -1,6 +1,6 @@
 // 別ウィンドウへの頼みの受け渡し（そのウィンドウのタブで開くなど）。開いたばかりのウィンドウは、受け始める前に送った知らせを落とすので、
 // 頼んだウィンドウは「受け取った」が返るまで頼みを持ち、ウィンドウが「受け取れる」と知らせたら送り直す。宛先は文字で、意味は使う側が決める
-import { onWindowMessage, postWindowMessage, type WindowMessageMap } from "./windowBus";
+import { windowBus, type WindowBus, type WindowMessageMap } from "./windowBus";
 
 declare module "./windowBus" {
   interface WindowMessageMap {
@@ -11,12 +11,6 @@ declare module "./windowBus" {
     /** 宛先のウィンドウが受け取った（頼んだウィンドウは送り直しをやめる）。ok は受けたか（false = 受けられないので、頼んだ側に残す） */
     windowRequestTaken: { id: string; ok: boolean };
   }
-}
-
-/** 知らせの送り受け（テストは偽の通り道の createWindowBus を渡す） */
-interface RequestBus {
-  post<K extends keyof WindowMessageMap & string>(type: K, payload: WindowMessageMap[K]): void;
-  on<K extends keyof WindowMessageMap & string>(type: K, handler: (payload: WindowMessageMap[K]) => void): () => void;
 }
 
 export interface WindowRequests<Body> {
@@ -30,7 +24,7 @@ export interface WindowRequests<Body> {
 }
 
 /** 頼みの種類 1 つ分を作る（name は種類の見分け） */
-export function createWindowRequests<Body>(name: string, bus: RequestBus = { post: postWindowMessage, on: onWindowMessage }): WindowRequests<Body> {
+export function createWindowRequests<Body>(name: string, bus: WindowBus = windowBus): WindowRequests<Body> {
   const pending = new Map<string, { request: WindowMessageMap["windowRequest"]; onTaken(ok: boolean): void }>();
   let listening = false;
   const finish = (id: string, ok: boolean) => {

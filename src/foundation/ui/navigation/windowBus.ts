@@ -31,12 +31,16 @@ export function createWindowBus(channel: WindowChannel | undefined) {
   };
 }
 
+/** 知らせの送り受け（使う側が引数で受けるときの型。テストは偽の channel で作ったものを渡す） */
+export type WindowBus = ReturnType<typeof createWindowBus>;
+
 // 画面（ブラウザ）の中だけで作る（テストの Node で作ると、開いたままで終わらなくなる）
-const bus = createWindowBus(typeof window === "undefined" || typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("kickoff-windows"));
+/** このアプリのウィンドウの間の知らせ */
+export const windowBus: WindowBus = createWindowBus(typeof window === "undefined" || typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("kickoff-windows"));
 
 /** ほかのウィンドウに知らせる（自分のウィンドウには届かない） */
 export function postWindowMessage<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
-  bus.post(type, payload);
+  windowBus.post(type, payload);
 }
 
 /**
@@ -44,12 +48,12 @@ export function postWindowMessage<K extends WindowMessageType>(type: K, payload:
  * 替わった画面が、メインで開いたままの設定などの後ろに隠れないように、先に閉じてもらう（keepsPage: 画面を替えずに、上に重ねて開く頼み。閉じない）
  */
 export function postToMainWindow<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K], { keepsPage = false }: { keepsPage?: boolean } = {}): void {
-  if (!keepsPage) bus.post("revealPage", null);
-  bus.post(type, payload);
+  if (!keepsPage) windowBus.post("revealPage", null);
+  windowBus.post(type, payload);
   void window.kickoff?.windows.focusMain();
 }
 
 /** ほかのウィンドウからのその種類の知らせを受け取る（やめるときは返り値を呼ぶ） */
 export function onWindowMessage<K extends WindowMessageType>(type: K, handler: (payload: WindowMessageMap[K]) => void): () => void {
-  return bus.on(type, handler);
+  return windowBus.on(type, handler);
 }
