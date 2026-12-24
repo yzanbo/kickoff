@@ -165,6 +165,15 @@ export interface GroupDropHandles {
 /** 扱うものの数（外して戻すものは 1 件） */
 export const groupPlanSize = (plan: GroupDropPlan<unknown>): number => new Set([...plan.move, ...plan.restore, ...plan.detach, ...plan.foreign]).size;
 
+/** ids のチャットか、それについていくもの（先祖が ids にあるもの）か */
+const isWithin = (id: number, ids: ReadonlySet<number>, parentOf: DropLookup<unknown>["parentOf"]): boolean => [id, ...ancestors(id, (i) => parentOf(i) ?? undefined)].some((i) => ids.has(i));
+
+/** 計画から left のチャットと、それについていくものを除く（外側の落とし先が受けない・断ったもの。グループだけが変わった形を残さない） */
+export function leaveOut<T extends { id: number }>(plan: GroupDropPlan<T>, left: ReadonlySet<number>, parentOf: DropLookup<T>["parentOf"]): GroupDropPlan<T> {
+  const rest = (chats: readonly T[]) => chats.filter((c) => !isWithin(c.id, left, parentOf));
+  return { move: rest(plan.move), restore: rest(plan.restore), detach: rest(plan.detach), foreign: rest(plan.foreign) };
+}
+
 /**
  * グループ（とグループなし。groupId は null）へ落としたとき（サイドバーのグループ・ボードのグループの列とレーン・下の欄の「移動」）。
  * グループへ移す・アーカイブから戻すのは作業中でもできるので、すべて扱う。先祖と一緒に運んだ子チャットは先祖についていくので除き、
@@ -181,14 +190,12 @@ export function planGroupDrop<T extends DropChat>(
   const plan: GroupDropPlan<T> = { move: [], restore: [], detach: [], foreign: [] };
   if (dragged.length === 0) return { kind: "ok", plan, note: null };
   if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
-  /** ids のもの（か、それについていくもの）か */
-  const within = (c: T, ids: ReadonlySet<number>) => [c.id, ...ancestors(c.id, (id) => lookup.parentOf(id) ?? undefined)].some((id) => ids.has(id));
   if (dragged[0].project_id !== projectId) {
     if (!handles.foreign) return { kind: "pass" };
     const moved = planProjectMove(dragged, projectId, lookup);
     if (moved.kind !== "ok") return moved;
     const going = new Set(moved.plan.map((c) => c.id));
-    return { ...moved, plan: { ...plan, foreign: moved.plan, restore: handles.archived ? dragged.filter((c) => c.archived_at && within(c, going)) : [] } };
+    return { ...moved, plan: { ...plan, foreign: moved.plan, restore: handles.archived ? dragged.filter((c) => c.archived_at && isWithin(c.id, going, lookup.parentOf)) : [] } };
   }
   const top = topmostChats(dragged, lookup.parentOf);
   if (!handles.child && top.every((c) => c.parent_chat_id !== null)) return { kind: "pass" };
@@ -204,7 +211,7 @@ export function planGroupDrop<T extends DropChat>(
     } else if (skippedBusy(lookup.detachReason(c), "作業中の子チャットの", skips)) left.add(c.id);
     else plan.detach.push(c);
   }
-  if (handles.archived) plan.restore = dragged.filter((c) => c.archived_at && !within(c, left));
+  if (handles.archived) plan.restore = dragged.filter((c) => c.archived_at && !isWithin(c.id, left, lookup.parentOf));
   return verdictOf(plan, groupPlanSize(plan) === 0, skips, MOVE_WORDS);
 }
 

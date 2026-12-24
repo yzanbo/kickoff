@@ -3,7 +3,7 @@
 import type { Chat } from "@shared/chat/types";
 import { childChatsApi } from "./api";
 import { open } from "@/foundation/ui/navigation/open";
-import { knownChat, chatsApi, chatTitle, ancestorsOf, eachChat, type BeforeChange } from "@/features/chat/ui";
+import { knownChat, chatsApi, chatTitle, ancestorsOf, eachChat, passedBefore, type BeforeChange } from "@/features/chat/ui";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { closeTabsWhere } from "@/features/panel/ui";
 
@@ -62,7 +62,7 @@ export async function detachChild(chat: Chat, to: DetachRequest, before?: Before
     message: `${placeNote(chat, to)}\n親の発言の下のチップは消え、${parentName}の下へは戻せません。会話はそのまま続けられ、この下の子チャット（孫など）も一緒についていきます。${alongNote}`,
     confirmLabel: to.parentId === null ? "親から外す" : "子にする",
   });
-  if (!ok || (before && !(await before()))) return null;
+  if (!ok || (await passedBefore([chat], before)).length === 0) return null;
   const detached = await detachChildNow(chat, to);
   await eachChat(along, "アーカイブから戻せませんでした", (c) => chatsApi.archiveChat(c.id, false));
   return detached;

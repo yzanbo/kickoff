@@ -135,15 +135,16 @@ async function moveTwo(refuse: readonly number[]) {
   vi.stubGlobal("window", { location: { hash: "#/projects/1/chats/1" } });
   const handler: OpenTargetHandler<"chat"> = { kind: "chat", open: ({ projectId, chatId }) => opened.push(`${projectId} の ${chatId}`) > 0 };
   useTestContributions([openTargets.item(handler)]);
-  const done = await confirmMoveChatToProject([makeChat(1), makeChat(2)], { id: 2, name: "移す先", kind: null }, { group: { id: 4, name: "G4" } });
-  return { done, log, opened, told: asked.slice(1).map((r) => r.title) };
+  const moved = await confirmMoveChatToProject([makeChat(1), makeChat(2)], { id: 2, name: "移す先", kind: null }, { group: { id: 4, name: "G4" } });
+  return { moved: moved.map((c) => `${c.project_id} の ${c.id}`), log, opened, told: asked.slice(1).map((r) => r.title) };
 }
 
 test("別のプロジェクトへ移したら、見ているチャットを移した先で開き直す（移せなかったら、移す先では開かない）", async () => {
   const log = ["1 を 2 の G4 へ", "2 を 2 の G4 へ"];
-  assert.deepEqual(await moveTwo([]), { done: true, log, opened: ["2 の 1"], told: [] });
-  assert.deepEqual(await moveTwo([1]), { done: true, log, opened: [], told: ["1 件は移動できませんでした"] });
-  assert.deepEqual(await moveTwo([1, 2]), { done: false, log, opened: [], told: ["2 件は移動できませんでした"] });
+  // 移したものは、移したあとの形で返す
+  assert.deepEqual(await moveTwo([]), { moved: ["2 の 1", "2 の 2"], log, opened: ["2 の 1"], told: [] });
+  assert.deepEqual(await moveTwo([1]), { moved: ["2 の 2"], log, opened: [], told: ["1 件は移動できませんでした"] });
+  assert.deepEqual(await moveTwo([1, 2]), { moved: [], log, opened: [], told: ["2 件は移動できませんでした"] });
 });
 
 test("まとめて既読は、全部断られたら false（既読にするものがもうなければ、送らずに true）", async () => {

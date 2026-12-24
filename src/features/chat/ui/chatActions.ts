@@ -7,7 +7,7 @@ import { failureRemains } from "@shared/chat/state";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
-import { confirm, okOrReport, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
+import { confirm, okOrReport, reportFailure, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped, type SkipCheck } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { descendantCountOf, pinnedCountOf } from "@/features/chat/ui/store/chatFamilies";
 import { knownChat, knownDescendantCount, knownParentOf } from "@/features/chat/ui/store/knownChats";
@@ -42,8 +42,18 @@ function pinnedNote(chats: readonly Pick<Chat, "id">[], count: number): string {
 const confirmRemoval = (setting: Setting<boolean>, options: ConfirmOptions, skip: SkipCheck, always: boolean): Promise<boolean> =>
   always ? confirm(options).then((answer) => answer !== null) : confirmUnlessSkipped(setting, options, skip);
 
-/** 確かめの答えのあと・変える前に呼ぶもの（ほかの変更と 1 つにするとき。false なら、何も変えずにやめる） */
-export type BeforeChange = () => Promise<boolean>;
+/**
+ * 確かめの答えのあと・変える前に呼ぶもの（ほかの変更と 1 つにするとき。ボードのタスクのレーンの中のグループの列なら、レーンのタスクにつなぐ・外す）。
+ * 答えは、そこで断られたチャットの ID（こちらも変えない。片方だけが変わった形を残さないため。なければ空）。null なら、何も変えずにやめる
+ */
+export type BeforeChange = () => Promise<ReadonlySet<number> | null>;
+
+/** before を呼び、続けてよいものを返す（やめる・全部を断られたなら空。before がなければ全部） */
+export async function passedBefore<T extends Pick<Chat, "id">>(chats: readonly T[], before: BeforeChange | undefined): Promise<readonly T[]> {
+  if (!before) return chats;
+  const refused = await before();
+  return refused === null ? [] : chats.filter((c) => !refused.has(c.id));
+}
 
 /** 削除・アーカイブの確かめに渡すチャット */
 type DeleteTarget = Pick<Chat, "id" | "title">;
@@ -113,8 +123,9 @@ export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T
             confirmLabel: "アーカイブ",
           };
     const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), always || pinned > 0);
-    if (!ok || (before && !(await before()))) return false;
-    const sent = await eachChat(one ?? targets, failed, (c) => chatsApi.archiveChat(c.id, !restore, groupOf?.(c)));
+    if (!ok) return false;
+    const rest = await passedBefore(targets, before);
+    const sent = await eachChat(one && rest.length > 0 ? one : rest, failed, (c) => chatsApi.archiveChat(c.id, !restore, groupOf?.(c)));
     return sent.length > 0;
   });
 }
@@ -186,11 +197,10 @@ interface MoveExtras {
   group?: { id: number; name: string };
   /** アーカイブから戻すもの（移すものと、それについていくアーカイブ済みの子チャット） */
   restore?: readonly Chat[];
-  before?: BeforeChange;
 }
 
 /**
- * 確かめてから、チャットを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」・サイドバーのプロジェクトへのドラッグで共通。やめた・1 件も移せなかったら false）。
+ * 確かめてから、チャットを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」・サイドバーのプロジェクトへのドラッグで共通）。移したチャットを、移したあとの形で返す（やめた・1 件も移せなかったら空）。
  * 作業フォルダが変わり（共通へなら共通の作業フォルダ）、グループ・作業場所（ワークツリー）は外れる（子チャットも一緒に移る）。作業のファイルは元の場所に残る。
  * ほかのプロジェクトのグループへ落としたときは、そのグループに入れる・アーカイブから戻すのも、移すのと 1 回で頼む（別に頼むと、断られたときに移っただけのチャットが残る）。
  * いま開いているチャットを移せたら、移した先のプロジェクトで開き直す（元のボードからは消えるため）。
@@ -199,8 +209,8 @@ interface MoveExtras {
 export async function confirmMoveChatToProject(
   target: Chat | readonly Chat[],
   project: { id: number; name: string; kind: ProjectKind | null },
-  { group, restore = [], before }: MoveExtras = {},
-): Promise<boolean> {
+  { group, restore = [] }: MoveExtras = {},
+): Promise<readonly Chat[]> {
   const chats = listOf(target);
   const one = chats.length === 1 ? chats[0] : null;
   const common = isCommonProject(project);
@@ -221,18 +231,21 @@ export async function confirmMoveChatToProject(
     ].join(""),
     confirmLabel: "移動する",
   });
-  if (!ok || (before && !(await before()))) return false;
+  if (!ok) return [];
   // 開いているかは移す前に見る（移した知らせが応答より先に届くと、元のパネルがタブを閉じて隣のチャットに移り、開いていたことが分からなくなる）
   const route = parse(window.location.hash);
   const shown = route.name === "chat" ? chats.find((c) => c.id === route.chatId) : undefined;
   const restoring = new Set(restore.map((c) => c.id));
-  const moved = await eachChat(one ?? chats, "移動できませんでした", (chat) => chatsApi.moveChat(chat.id, project.id, { groupId: group?.id, restore: restoring.has(chat.id) }));
-  if (shown && moved.includes(shown)) open({ kind: "chat", projectId: project.id, chatId: shown.id });
+  const moved: Chat[] = [];
+  const sent = await eachChat(one ?? chats, "移動できませんでした", async (chat) => {
+    moved.push(await chatsApi.moveChat(chat.id, project.id, { groupId: group?.id, restore: restoring.has(chat.id) }));
+  });
+  if (shown && sent.includes(shown)) open({ kind: "chat", projectId: project.id, chatId: shown.id });
   // 移したものについていくアーカイブ済みの子チャット（子チャットだけを先にしまっていたら、親を戻しても戻らない）は、親を移せたら戻す
-  const gone = new Set(moved.map((c) => c.id));
+  const gone = new Set(sent.map((c) => c.id));
   const along = restore.filter((c) => ancestors(c.id, (id) => knownParentOf(id) ?? undefined).some((id) => gone.has(id)));
   await eachChat(along, "アーカイブから戻せませんでした", (c) => chatsApi.archiveChat(c.id, false));
-  return moved.length > 0;
+  return moved;
 }
 
 /**
@@ -255,6 +268,12 @@ export async function confirmChatsToGroup({ count, restore, detach, groupName, s
   return Boolean(await confirm(options));
 }
 
-/** confirmMoveChatToProject の、失敗をお知らせで出す形（ドラッグで落としたときなど、待つ人がいないとき。失敗も false） */
-export const moveDroppedChatToProject = (...args: Parameters<typeof confirmMoveChatToProject>): Promise<boolean> =>
-  okOrReport("チャットを移せませんでした", () => confirmMoveChatToProject(...args));
+/** confirmMoveChatToProject の、失敗をお知らせで出す形（ドラッグで落としたときなど、待つ人がいないとき。失敗も空） */
+export async function moveDroppedChatToProject(...args: Parameters<typeof confirmMoveChatToProject>): Promise<readonly Chat[]> {
+  try {
+    return await confirmMoveChatToProject(...args);
+  } catch (e) {
+    void reportFailure("チャットを移せませんでした")(e);
+    return [];
+  }
+}

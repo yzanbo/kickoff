@@ -27,32 +27,33 @@ function record({ answer = true, refuse = [] }: { answer?: boolean; refuse?: rea
 const free = [makeChat(1), makeChat(2)];
 const linked = [makeChat(1, { task: makeChatTask(3) }), makeChat(2, { task: makeChatTask(3) })];
 
-test("つなぐ・外すは、1 件でもできたら true、1 件もできなければ知らせて false（ボードは、false ならグループも移さない）", async () => {
+test("つなぐ・外すは、できたものを返し、断られたものは知らせる（ボードは、返したものだけグループを移す）", async () => {
   for (const [target, two, title] of [
     [lane, plan({ link: free }), "つなげませんでした"],
     [noTaskLane, plan({ unlink: linked }), "外せませんでした"],
   ] as const) {
+    const chats = [...two.link, ...two.unlink];
     const all = record();
-    assert.equal(await chatTaskSource.drop(two, target), true);
+    assert.deepEqual(await chatTaskSource.drop(two, target), chats);
     assert.deepEqual([all.log.length, all.titles()], [2, []]);
     const part = record({ refuse: [1] });
-    assert.equal(await chatTaskSource.drop(two, target), true);
+    assert.deepEqual(await chatTaskSource.drop(two, target), [chats[1]]);
     assert.ok(part.titles().length === 1 && part.titles()[0].startsWith("1 件は") && part.titles()[0].endsWith(title), part.titles()[0]);
     const none = record({ refuse: [1, 2] });
-    assert.equal(await chatTaskSource.drop(two, target), false);
+    assert.deepEqual(await chatTaskSource.drop(two, target), []);
     assert.ok(none.titles().length === 1 && none.titles()[0].startsWith("2 件は"), none.titles()[0]);
+    const [first, second] = [0, 1].map((i) => plan({ link: two.link.slice(i, i + 1), unlink: two.unlink.slice(i, i + 1) }));
     const one = record({ refuse: [1] });
-    assert.equal(await chatTaskSource.drop(plan({ link: two.link.slice(0, 1), unlink: two.unlink.slice(0, 1) }), target), false);
+    assert.deepEqual([await chatTaskSource.drop(first, target), await chatTaskSource.drop(second, target)], [[], [chats[1]]]);
     assert.ok(one.titles().length === 1 && one.titles()[0].endsWith(title), one.titles()[0]);
   }
 });
 
-test("つなぎ替えの確かめでやめたら、何も送らずに false（つなぐ・外すものがなければ、何も送らずに true）", async () => {
+test("つなぎ替えの確かめでやめた・つなぐ・外すものがなければ、何も送らずに空を返す", async () => {
   const cancelled = record({ answer: false });
-  assert.equal(await chatTaskSource.drop(plan({ link: linked, relink: 2 }), lane), false);
+  assert.deepEqual(await chatTaskSource.drop(plan({ link: linked, relink: 2 }), lane), []);
   assert.deepEqual([cancelled.titles().length, cancelled.log], [1, []]);
   const nothing = record();
-  assert.equal(await chatTaskSource.drop(plan({}), lane), true);
-  assert.equal(await chatTaskSource.drop(plan({}), noTaskLane), true);
+  assert.deepEqual([await chatTaskSource.drop(plan({}), lane), await chatTaskSource.drop(plan({}), noTaskLane)], [[], []]);
   assert.deepEqual([nothing.titles(), nothing.log], [[], []]);
 });

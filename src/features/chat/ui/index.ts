@@ -54,7 +54,7 @@ export { chatTargetName, chatTitle, NEW_CHAT_TITLE } from "./chatTitle";
 export { closeChatWithChoice } from "./closeChat";
 export { chatPaneSlot } from "./screen/ports";
 export { ancestorsOf, descendantStates, rootChatOf, topmostChats } from "./state/descendants";
-export { canMarkSeen, confirmArchiveChats, confirmChatsToGroup, confirmDeleteChats, confirmMoveChatToProject, eachChat, markChatsSeen, moveDroppedChatToProject, togglePinChat, type BeforeChange } from "./chatActions";
+export { canMarkSeen, confirmArchiveChats, confirmChatsToGroup, confirmDeleteChats, confirmMoveChatToProject, eachChat, markChatsSeen, moveDroppedChatToProject, passedBefore, togglePinChat, type BeforeChange } from "./chatActions";
 export { aiToolViews, toolText } from "./tools/toolText";
 export { SNAP_PX, scrollsUpKey, snapTarget } from "./parts/followScroll";
 export { useFollowScroll } from "./parts/useFollowScroll";

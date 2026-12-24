@@ -23,7 +23,7 @@ export function useGroupDropTargets(
     ungroupedAt,
     // アーカイブ済みのカードは確かめて戻してから入れる。ほかのプロジェクトのチャットは列だけ
     handles: { archived: true, foreign: ungroupedAt !== null, child: false },
-    // タスクのレーンの中の列: 確かめのあと、レーンのタスクにつないでから移す（useGroupTargets の before）
+    // タスクのレーンの中の列: 確かめのあと、レーンのタスクにつないでから移す（ほかのプロジェクトのチャットは、移してからつなぐ。useGroupTargets の before）
     before,
     // 「No Chat Group」の列・レーンも、ボードの判断の表ではグループと同じ種類
     kinds: { group: "group", ungrouped: "group" },

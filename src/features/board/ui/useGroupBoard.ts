@@ -12,7 +12,7 @@ export type GroupBoardState = ReturnType<typeof useGroupBoard>;
  * 「No Chat Group」もグループと同じく見出しのドラッグで並べ替え、位置をプロジェクトごとに覚える（groupsSettings.ungroupedAt。ボードとリスト・サイドバーで共通）。
  * newChat: 列で新しいチャットを始める所（ボードのモデルが決めたもの。始められないレーンの中では null）。
  * ungroupedAt: いまの No Chat Group の位置（ボードのモデルが覚えた値から決めたもの。前にあるグループの数）。
- * beforeMove: 運んだチャットから、グループを移す前に呼ぶものを作る（タスクのレーンの中の列は、レーンのタスクにつなぐ。useGroupTargets の before）
+ * beforeMove: 運んだチャットから、グループを移す前に（ほかのプロジェクトのチャットは、移したあとに）呼ぶものを作る（タスクのレーンの中の列は、レーンのタスクにつなぐ。useGroupTargets の before）
  */
 export function useGroupBoard({
   projectId,

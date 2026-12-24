@@ -7,15 +7,21 @@ import type { BoardDropTypes } from "./boardDrops";
 type Lane = ChatBucket<PlacedDraft>;
 
 /**
- * タスクのレーンの中のグループの列へ落としたチャットを、レーンのタスクにつなぐ・外すもの（グループの列の beforeMove。グループを移す確かめのあと・移す前に呼ばれる。
- * つなぎ替えをやめた・1 件もつなげなかった（外せなかった）ら false で、グループも移さない）。レーンに落とせないものなら null（何も聞かずにやめる。理由は運んでいる間に出ている）。
+ * タスクのレーンの中のグループの列へ落としたチャットを、レーンのタスクにつなぐ・外すもの（グループの列の beforeMove。グループを移す確かめのあと・移す前に呼ばれる）。
+ * 答えは断られたチャットで、グループも移さない（つなぎ替えをやめた・1 件もつなげなかった（外せなかった）ら null で、何も移さない）。
+ * レーンに落とせないものなら、これを作らずに null（何も聞かずにやめる。理由は運んでいる間に出ている）。ほかのプロジェクトのチャットは、
+ * 移すまではつなげないので何もせず、移したあとに、移したチャットでもう一度作って呼ばれる（移すと元のタスクから外れ、レーンのタスクにつなげる）。
  * 見るのは親のないチャットだけ（グループの列は子チャットを移さず、子チャットは親と同じタスクになる。混ざった子チャットでドロップ全体を止めない）
  */
 export function linkBeforeGroupMove(chats: readonly Chat[], target: TaskDropTarget): BeforeChange | null {
   const v = planTaskDrop(chats.filter((c) => c.parent_chat_id === null), target, chatDropLookup);
   if (v.kind === "blocked") return null;
-  if (v.kind !== "ok" || v.plan.link.length + v.plan.unlink.length === 0) return () => Promise.resolve(true);
-  return () => dropChatsOnTask(v.plan, target);
+  const asked = v.kind === "ok" ? [...v.plan.link, ...v.plan.unlink] : [];
+  if (v.kind !== "ok" || asked.length === 0) return () => Promise.resolve(new Set());
+  return async () => {
+    const done = await dropChatsOnTask(v.plan, target);
+    return done.length === 0 ? null : new Set(asked.filter((c) => !done.includes(c)).map((c) => c.id));
+  };
 }
 
 /**
