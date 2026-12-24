@@ -57,11 +57,11 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
               task,
               button.kind,
               body,
-              { branch: null, worktreePath: selectedPlace && selectedPlace !== "main" ? selectedPlace : null },
+              { newWorktree: null, worktreePath: selectedPlace && selectedPlace !== "main" ? selectedPlace : null },
               { hasGitWorkplace, initialBranch },
               { ...(isDocs ? { checkBusy: false } : {}), provider: ai.provider, options: ai.optionsPatch },
             )
-          : chat !== null && (await startInChat(projectId, task, button, chat, body, { branch: null, worktreePath: null }, { options: ai.optionsPatch }));
+          : chat !== null && (await startInChat(projectId, task, button, chat, body, { newWorktree: null, worktreePath: null }, { options: ai.optionsPatch }));
       if (!ok) return;
       ai.reset();
       setEditedText(null);

@@ -17,6 +17,10 @@ import type { LogRevisions } from "./logRevisions";
 import { withLazyTask } from "./lazyTask";
 import type { ChatTaskOf } from "@/features/chat/core/ports";
 
+/** チャットの置き場所と担当の AI の列（変えるときは、区切りの記録と 1 つのトランザクションで write する） */
+const PLACE_COLUMNS = ["provider", "project_id", "group_id", "worktree_path"] as const satisfies readonly (keyof Chat)[];
+type PlaceColumn = (typeof PLACE_COLUMNS)[number];
+
 /**
  * チャット（chats の表。エージェントとの会話。記録は events.ts）。Kickoff のゴミ箱に入れたチャット（trashed_at がある）は、get・一覧・子孫などのふだんの読み取りから外す（消したのと同じに見せる）。ゴミ箱から扱うのは trashedWith / trashedBelow / untrash / purgeTrashed だけ。
  * taskOf: 添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）。taskFailed: それが失敗したとき（チャットの task は null にする）
@@ -140,8 +144,11 @@ export function createChatStore(
       onChange({ type: "chat", chat });
       return chat;
     },
-    /** 知らせずに項目（と担当の AI）を変える（AI の切り替えでほかの表と 1 つのトランザクションに書く。知らせは呼ぶ側。動いた時刻は進めず、セッションも覚えない） */
-    write: (id: number, patch: ChatPatch & Partial<Pick<Chat, "provider">>): void => updateRow(db, "chats", id, rows.toRow(patch), [...CHAT_COLUMNS, "provider"]),
+    /**
+     * 知らせずに項目（と、担当の AI・プロジェクト・グループ・作業場所）を変える（AI の切り替え・作業場所の移動で、ほかの表と 1 つのトランザクションに書く。
+     * 知らせは呼ぶ側。動いた時刻は進めず = 並び順は変えず、セッションも覚えない）
+     */
+    write: (id: number, patch: ChatPatch & Partial<Pick<Chat, PlaceColumn>>): void => updateRow(db, "chats", id, rows.toRow(patch), [...CHAT_COLUMNS, ...PLACE_COLUMNS]),
     /** GitHub の issue・PR を結び付ける・外す（null）。最後に動いた時刻は進めない（並び順を変えない） */
     setGitHub(id: number, link: GitHubLink | null): Chat {
       db.prepare("UPDATE chats SET github_repo = ?, github_number = ?, github_kind = ? WHERE id = ?").run(link?.repo ?? null, link?.number ?? null, link?.kind ?? null, id);
@@ -249,27 +256,6 @@ export function createChatStore(
     ...createChatKeep(db),
     /** チャットをグループへ移す（null でグループから外す。同じプロジェクトのグループだけ: トリガーで守る） */
     setGroup: (id: number, groupId: number | null) => setColumn(id, "group_id", groupId),
-    /**
-     * チャットを別のプロジェクトへ移す。グループ・作業場所（ワークツリー）・最後に作業したブランチは元のプロジェクトのものなので外す
-     * （作業場所は移った先の本体になる）。並び順は変えない
-     */
-    move(id: number, projectId: number): Chat {
-      db.prepare("UPDATE chats SET project_id = ?, group_id = NULL, worktree_path = NULL, branch = NULL, finished_worktree_branch = NULL WHERE id = ?").run(projectId, id);
-      const chat = get(id)!;
-      onChange({ type: "chat", chat });
-      return chat;
-    },
-    /**
-     * チャットの作業場所を変える（null なら本体）。branch を渡せば最後に作業したブランチも書き替える
-     * （利用者・AI が移したときは移した先のいまのブランチ）。片付けた印は finishedBranch に置き換える（ワークツリーを片付けて戻したときだけ渡す）。並び順は変えない
-     */
-    setWorkplace(id: number, worktreePath: string | null, branch?: string | null, finishedBranch: string | null = null): Chat {
-      if (branch === undefined) db.prepare("UPDATE chats SET worktree_path = ?, finished_worktree_branch = ? WHERE id = ?").run(worktreePath, finishedBranch, id);
-      else db.prepare("UPDATE chats SET worktree_path = ?, branch = ?, finished_worktree_branch = ? WHERE id = ?").run(worktreePath, branch, finishedBranch, id);
-      const chat = get(id)!;
-      onChange({ type: "chat", chat });
-      return chat;
-    },
     /** その作業場所（ワークツリー）を使っているチャット */
     inWorktree,
     /** チャットが使っているワークツリーの作業場所（重ねない。ゴミ箱のチャットのものも = 片付けたら、一緒に本体へ付け替えるため） */

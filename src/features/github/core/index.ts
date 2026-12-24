@@ -11,6 +11,7 @@ import type { RemoteBranchPort, WorktreesApi } from "@/features/worktrees/core/i
 import type { GitApi } from "@/features/git/core/index";
 import type { NotificationsApi } from "@/features/notifications/core/index";
 import type { PaletteApi } from "@/features/palette/core/index";
+import { BasePulls } from "./basePulls";
 import { CiService } from "./ci";
 import { askMergedPullRequest, type MergedPullRequest } from "./pulls";
 import { runAsGitHubAccount } from "./account";
@@ -18,7 +19,7 @@ import { ghApi } from "./ghApi";
 import { createRemoteBranchCheck } from "./remoteBranchCheck";
 import { lookupGitHubItems } from "./itemLookup";
 import { githubEnvForGit, listGitHubAccounts } from "./gh";
-import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
+import { autoGitHubRemote, linkedRemoteOf, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
 import { WorktreePrWatch } from "./prWatch";
 import { PrNoticeCleanup } from "./prCleanup";
 import { GitHubService } from "./service";
@@ -105,6 +106,9 @@ export function createGitHub(
   const mine = new GitHubMineSearch(env.service);
   // ワークツリーの PR の見張り（GitHub でマージされた・閉じられたことを、5 分ごととウィンドウに戻ったときに確かめる）。
   // CI の失敗の見張りも相乗りする（ワークツリーのないプロジェクトでも。落ちたら SSE の ci_failed）
+  const githubRemotes = env.service.remotes ?? (async (repo: string) => (await readGitHubRemotes(repo)).remotes);
+  const basePulls = new BasePulls({ bases: deps.worktrees.bases, remoteGit: k.workplace.git, withRepoLock: deps.git.withRepoLock, remotes: githubRemotes });
+  deps.worktrees.useLinkedRemote((project) => linkedRemoteOf(project.repo_path, project.github_remote));
   const prWatch = new WorktreePrWatch({
     store,
     publish: (e) => bus.publish(e),
@@ -114,6 +118,7 @@ export function createGitHub(
     alsoCheck: async (project) => {
       for (const failure of await ci.watch(project, stores)) bus.publish({ type: "ci_failed", failure });
     },
+    onPullRequests: (project, target, prs) => basePulls.follow(project, target, prs),
   });
   // ワークツリーを消した・戻したら、その PR の知らせ・印を作り直す（GitHub には聞き直さない）
   deps.worktrees.onChanged(() => prWatch.recomputeAll());
@@ -130,7 +135,7 @@ export function createGitHub(
   const askRemoteBranch = createRemoteBranchCheck({
     apiOf: env.service.api ?? ghApi,
     remoteGit: k.workplace.git,
-    remotes: env.service.remotes ?? (async (repo) => (await readGitHubRemotes(repo)).remotes),
+    remotes: githubRemotes,
     linked: (project) => resolveTarget(project.repo_path, project.github_remote),
   });
   deps.worktrees.remoteBranches.provide({ check: env.remoteBranch ?? askRemoteBranch });

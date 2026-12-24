@@ -118,7 +118,7 @@ export const taskContract = {
   /**
    * 新しいチャットで頼む（1 件の画面の頼むボタン。kind のボタンがいまの状態になければ 409、直すボタンで直す範囲の ☑ が 0 件でも 409。
    * チャットを作って最初の作業の前に直につなぎ、ボタンの移す先へ移す（送信待ちに入れたときも。直すボタンはチャットを作る前に移し、作れなければ戻す）。
-   * new_worktree_branch があれば本体のいまのコミットからワークツリーを作り、worktree_path があればいまあるそのワークツリーで動かす
+   * new_worktree_branch があれば new_worktree_base の元からワークツリーを作り、worktree_path があればいまあるそのワークツリーで動かす
    * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),

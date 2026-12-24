@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { git } from "./git";
-import { gitPrefix, hasRef, isBranchName } from "./reads";
+import { branchMatcher, caseTwinProblem, gitPrefix, hasRef, isBranchName } from "./reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { timed } from "@/foundation/core/system/stallWatch";
@@ -91,6 +91,19 @@ export async function findWorktree(repo: string, folder: string): Promise<GitWor
   return (await listWorktrees(repo)).find((w) => w.path === folder);
 }
 
+/**
+ * AI が名前で指したワークツリー（空・見つからない・フォルダの名前が 2 つに当てはまるなら undefined）。フォルダ → ブランチの名前 → フォルダの名前の順に探す:
+ * 作ったあとで別のブランチに切り替えたワークツリーのフォルダの名前が、ほかのワークツリーのブランチの名前と同じことがある（AI に見せる一覧はブランチの名前）
+ */
+export function findNamedWorktree(list: readonly GitWorktree[], name: string | undefined): GitWorktree | undefined {
+  const key = name?.trim();
+  if (!key) return undefined;
+  const exact = list.find((w) => w.path === key || w.root === key) ?? list.find((w) => w.branch === key);
+  if (exact) return exact;
+  const named = list.filter((w) => path.basename(w.root) === key);
+  return named.length === 1 ? named[0] : undefined;
+}
+
 /** フォルダ dir を、いちばん深く含む作業場所（パスはどちらも realpath でそろえたもの。なければ undefined） */
 export function deepestWorkplace<T extends { path: string }>(dir: string, workplaces: readonly T[]): T | undefined {
   let best: T | undefined;
@@ -129,8 +142,33 @@ export const repoTop = async (repo: string) => fs.realpath(await git(repo).text(
 
 /** 新しいワークツリーを置く一番上のフォルダ（リポジトリの一番上の隣の <名前>-worktrees/<ブランチ名>。/ は - にする。作るのは worktrees の機能） */
 export async function worktreeRootFor(repo: string, branch: string): Promise<string> {
-  const root = await repoTop(repo);
-  return path.join(path.dirname(root), `${path.basename(root)}-worktrees`, branch.replace(/[\\/]+/g, "-"));
+  return rootIn(await repoTop(repo), branch);
+}
+
+const rootIn = (top: string, branch: string) => path.join(path.dirname(top), `${path.basename(top)}-worktrees`, branch.replace(/[\\/]+/g, "-"));
+
+/** 決まった置き場所（worktreeRootFor）でない作業場所が使っているブランチと、その作業場所（Git は 1 つのブランチを 2 か所で取り出せない）。作業場所の答える綴りは、ブランチの名前と大文字・小文字が違うことがある（比べるのは branchMatcher） */
+export async function branchesInUse(repo: string, { fresh = false } = {}): Promise<{ branch: string; worktree: GitWorktree }[]> {
+  const [top, list] = await Promise.all([repoTop(repo), listWorktrees(repo, { fresh })]);
+  return list.flatMap((w) => (w.branch !== null && !w.prunable && w.root !== rootIn(top, w.branch) ? [{ branch: w.branch, worktree: w }] : []));
+}
+
+/**
+ * ブランチを取り出している作業場所（フォルダのない記録も。なければ null）。git branch -d / -D も取り出していれば断るが、大文字・小文字を区別して比べるので、
+ * git switch Main と打った作業場所があると main を消せてしまい、そこはコミットのない状態になる。消す前にこれで見る
+ */
+export async function branchHolder(repo: string, branch: string): Promise<GitWorktree | null> {
+  const [list, same] = await Promise.all([listWorktrees(repo, { fresh: true }), branchMatcher(repo)]);
+  return list.find((w) => w.branch !== null && same(w.branch, branch)) ?? null;
+}
+
+/**
+ * ブランチを、違う綴り（大文字・小文字）で取り出している作業場所（なければ null）。git は綴りのまま比べるので、同じ綴りなら断る操作
+ * （2 か所で取り出す・取り出しているブランチの先を外から進める・名前を変えて合わせる）でも、違う綴りだと断らず、そこの作業ツリーを壊す
+ */
+export async function otherSpellingHolder(repo: string, branch: string): Promise<GitWorktree | null> {
+  const [list, same] = await Promise.all([listWorktrees(repo, { fresh: true }), branchMatcher(repo)]);
+  return list.find((w) => w.branch !== null && w.branch !== branch && !w.prunable && same(w.branch, branch)) ?? null;
 }
 
 /** 新しいワークツリーで作業するフォルダ（一番上は worktreeRootFor。プロジェクトのフォルダがリポジトリの中のフォルダなら、その中の同じ位置） */
@@ -141,10 +179,13 @@ export async function worktreePathFor(repo: string, branch: string): Promise<str
 
 /**
  * 新しいブランチでワークツリーを作れるかの確かめ（AI の create_chat が、承認を聞く前に断るため）。作れなければ理由の文、作れれば null。
- * 断るのは、名前に使えない文字・同じ名前のブランチがある・置き場所のフォルダがある（使い回さない。AI には新しいブランチだけを作らせる）
+ * 断るのは、名前に使えない文字・同じ名前（大文字・小文字だけ違うものも）のブランチがある・置き場所のフォルダがある（使い回さない。AI には新しいブランチだけを作らせる）
  */
 export async function newWorktreeProblem(repo: string, branch: string): Promise<string | null> {
   if (!(await isBranchName(branch))) return `ブランチの名前「${branch}」に使えない文字があります`;
+  // 先に見る（区別しないディスクでは、下の確かめが「ある」と答え、どのブランチのことか伝わらない）
+  const twin = await caseTwinProblem(repo, branch);
+  if (twin) return twin;
   if (await hasRef(repo, `refs/heads/${branch}`)) return `同じ名前のブランチ「${branch}」がもうあります。別の名前にしてください`;
   const target = await worktreeRootFor(repo, branch);
   if (await fs.stat(target).catch(() => null)) return `ワークツリーを置くフォルダがもうあります: ${target}`;

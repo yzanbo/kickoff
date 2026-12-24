@@ -196,6 +196,8 @@ export class FakeProvider extends FakeProviderBase {
   /** 作業場所を移すときに写したセッション（元の会話・作業フォルダ）と、写せないときの失敗 */
   copies: [string, string][] = [];
   copyError: string | null = null;
+  /** 写す直前に呼ぶ（写している間に、ほかのことが起きた形を作る） */
+  onCopy: (() => unknown) | null = null;
   /** すべての会話記録のファイル（どのチャットも使っていない記録の一覧の元。テストで入れる） */
   sessionFiles: SessionFileInfo[] = [];
   /** チャットを消したときにゴミ箱へ移すよう頼まれたセッション（頼まれた順。cwds は作業フォルダの候補） */
@@ -204,6 +206,7 @@ export class FakeProvider extends FakeProviderBase {
   readonly sessions: SessionStore = {
     copyForMove: async (sessionId, cwd) => {
       this.copies.push([sessionId, cwd]);
+      await this.onCopy?.();
       if (this.copyError) throw new Error(this.copyError);
       if (this.gone.has(sessionId)) return null;
       return { sessionId: `moved-${this.copies.length}`, previousFile: `/sessions/${sessionId}.jsonl` };

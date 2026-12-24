@@ -1,5 +1,6 @@
 import type { BranchSuggestions, WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
+import type { WorktreeBase, WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
 import type { WorktreeEnvSetupResult } from "@shared/worktrees/envTypes";
 import type { WorktreeRemoveResult } from "@shared/worktrees/contract";
 import type { WorktreeCleanupStatus } from "@shared/worktrees/cleanup";
@@ -9,7 +10,9 @@ import { request, withQuery } from "@/foundation/ui/api/http";
 /** プロジェクトのワークツリー（一覧・作る・消す。コアの routes/worktrees.ts）。作る・消すと、そのあとの一覧が返る（消すときは裏で続ける後片付けの ID も） */
 export const worktreesApi = {
   gitWorktrees: (projectId: number) => request<GitWorktree[]>("GET", `/api/projects/${projectId}/git/worktrees`),
-  addWorktree: (projectId: number, branch: string) => request<GitWorktree[]>("POST", `/api/projects/${projectId}/git/worktrees`, { branch }),
+  addWorktree: (projectId: number, branch: string, base: WorktreeBase | null) => request<GitWorktree[]>("POST", `/api/projects/${projectId}/git/worktrees`, { branch, base }),
+  /** 新しいワークツリーの元に選べるブランチと、作業場所 from（null は本体）のはじめの元 */
+  worktreeBases: (projectId: number, from: string | null) => request<WorktreeBaseChoices>("GET", withQuery(`/api/projects/${projectId}/git/worktree-bases`, { worktree: from })),
   /**
    * ワークツリーを消す（force: コミットしていない変更があっても。deleteBranch: ブランチも消す = PR がマージされたあとの片付け。
    * downVolumes: Kickoff が組の名前を割り当てたワークツリーなら、そのコンテナとデータも消す。

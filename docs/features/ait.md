@@ -5,7 +5,7 @@
 ## チャット・開く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| AIT-001 | AI がチャット（子・兄弟・親なし）を作って頼む（ワークツリーでも） | childChats | T:childChats/aiCreateChat |
+| AIT-001 | AI がチャット（子・兄弟・親なし）を作って頼む（ワークツリーでも。元のブランチも選べる） | childChats | T:childChats/aiCreateChat |
 | AIT-002 | チャットの名前・家系のチャットの固定・グループを変える・親から外す | chat | T:tools/aiChatEdit |
 | AIT-003 | チャットをアーカイブする・消す | chat | M |
 | AIT-004 | 家系のチャットに下書きを入れる | chat | T:chat/open |

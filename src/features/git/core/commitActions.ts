@@ -4,7 +4,7 @@ import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { currentBranch } from "@/foundation/core/workplace/reads";
-import { gitOperation } from "./status";
+import { gitOperation } from "@/foundation/core/workplace/operation";
 import { assertNoOperation, assertRefName, DONE, local, runStoppable, type BranchActionRunner } from "./actionKit";
 import { assertCommitHash, parentsOf } from "./history";
 

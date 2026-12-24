@@ -101,14 +101,18 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
     }
   }, [req]);
 
+  // 入力した文字に合わせた一覧の様子（決められない入力なら、ボタンも Enter も効かせない）
+  const selectState = req.kind === "prompt" ? req.select?.stateFor?.(value.trim()) : undefined;
+  const cannotSubmit = req.kind === "prompt" && ((!value.trim() && !req.optional) || selectState?.blocked === true);
+
   const done = useRef(false);
   const finish = (ok: boolean, choice?: string) => {
     // 決めたあとの close（Esc・背景と同じ知らせ）では、もう答えない
-    if (done.current) return;
+    if (done.current || (ok && cannotSubmit)) return;
     done.current = true;
     if (req.kind === "confirm") req.resolve(ok, checked, selected);
     else if (req.kind === "choice") req.resolve(ok ? (choice ?? null) : null, remember, checked);
-    else req.resolve(ok && (value.trim() || req.optional) ? value.trim() : null, checked, selected);
+    else req.resolve(ok ? value.trim() : null, checked, selected);
     ref.current?.close();
     onDone();
   };
@@ -125,7 +129,7 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
     <DialogActions className="app-dialog-actions" cancelRef={cancelRef} onCancel={req.kind === "confirm" && req.hideCancel ? undefined : () => finish(false)}>
       {req.kind === "choice" ? (
         req.choices.map((c) => (
-          <button key={c.value} type="button" className={`btn ${c.primary ? "btn-primary" : c.danger ? "btn-danger" : ""}`} onClick={() => finish(true, c.value)}>
+          <button key={c.value} type="button" className={`btn ${c.primary ? "btn-primary" : c.danger ? "btn-danger" : ""}`} disabled={c.disabled} onClick={() => finish(true, c.value)}>
             {c.label}
           </button>
         ))
@@ -133,7 +137,7 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
         <button
           type={req.kind === "prompt" ? "submit" : "button"}
           className={`btn ${danger ? "btn-danger" : "btn-primary"}`}
-          disabled={req.kind === "prompt" && !value.trim() && !req.optional}
+          disabled={cannotSubmit}
           onClick={req.kind === "confirm" ? () => finish(true) : undefined}
         >
           {confirmLabel}
@@ -170,7 +174,7 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
                 // 決めるキー（Enter）で決める（Shift+Enter は改行。変換を確定する Enter は matchKeyOf が合わせない）
                 if (!matchKeyOf(e, dialogKeys.confirm)) return;
                 e.preventDefault();
-                if (value.trim() || req.optional) finish(true);
+                finish(true);
               }}
             />
           ) : req.prefix ? (
@@ -186,9 +190,10 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
       {select && (
         <label className="field">
           <span className="field-label">{select.label}</span>
-          <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+          <select value={selected} disabled={selectState?.disabled} onChange={(e) => setSelected(e.target.value)}>
             <SelectOptions options={select.options} />
           </select>
+          {selectState?.note && <span className="field-help">{selectState.note}</span>}
         </label>
       )}
       {req.kind === "choice" && req.remember && <CheckField className="app-dialog-remember" label={req.remember} checked={remember} onChange={setRemember} />}

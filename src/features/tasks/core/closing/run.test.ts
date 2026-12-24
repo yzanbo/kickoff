@@ -24,6 +24,7 @@ async function closingTask(branches: string[]) {
   const removed: string[] = [];
   let during: () => Promise<void> = async () => {};
   let checking: (() => Promise<void>) | null = null;
+  let mover: string | null = null;
   ctx.tasksApi.provideWorktrees({
     list: async () => list.filter((w) => !removed.includes(w.path)),
     holdsProject: async () => false,
@@ -37,6 +38,7 @@ async function closingTask(branches: string[]) {
     remoteTargetOf: async () => ({ target: null, crossed: null }),
     checkRemote: async () => ({ verdict: { kind: "none" }, merged_heads: [] }),
     removeRemote: async () => {},
+    movingFrom: async () => mover,
     extrasOf: () => ({ compose_names: [], db_connections: [], terminals: [] }),
     remove: async (_project, w, opts) => {
       if (removed.length === 0) await during();
@@ -51,7 +53,7 @@ async function closingTask(branches: string[]) {
   const ids: number[] = [];
   for (const w of list) {
     const id = chat(`${w.branch} のチャット`);
-    ctx.store.chats.setWorkplace(id, w.path, w.branch);
+    ctx.store.chats.write(id, { worktree_path: w.path, branch: w.branch });
     assert.equal((await ctx.api("POST /api/projects/:projectId/tasks/:number/chats", { params, body: { chat_id: id } })).status, 201);
     ids.push(id);
   }
@@ -64,7 +66,7 @@ async function closingTask(branches: string[]) {
     return (await ctx.api("POST /api/projects/:projectId/tasks/:number/cleanup", { params, body: { to: "done", archive_chats: true, picks, counted: { remotes: [], merged: [] }, window_id: null, ...body } })).body as ClosingOutcome;
   };
   const archived = (id: number) => ctx.store.chats.get(id)?.archived_at !== null;
-  return { ...ctx, params, ids, removed, chat, state, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
+  return { ...ctx, params, ids, removed, reserveFrom: (chat: string | null) => void (mover = chat), chat, state, running, close, archived, during: (fn: () => Promise<void>) => void (during = fn), checking: (fn: (() => Promise<void>) | null) => void (checking = fn) };
 }
 
 /** 一部ができなかった片付けの結果 */
@@ -169,6 +171,17 @@ test("作業中になった子チャットの家系は、しまわずに残す�
     release();
     await untilIdle(t, child);
   }
+});
+
+test("見せたあとで、消すブランチを元に移る予約ができたら、何も変えずに出し直す", async () => {
+  const t = await closingTask(["a"]);
+  t.reserveFrom("続き");
+  const outcome = await t.close();
+  assert.ok(outcome.kind === "changed", JSON.stringify(outcome));
+  assert.match(outcome.reason, /チャット「続き」が、ブランチ「a」を元に移る予約をしています/);
+  assert.deepEqual([t.removed, outcome.plan.items.map((i) => i.kind === "worktree" && i.moving_from), await t.state()], [[], ["続き"], "done_checking"]);
+  t.reserveFrom(null);
+  assert.equal((await t.close()).kind, "finished");
 });
 
 test("片付けは済んだのに完了へ移せなければ、済んだことと理由を返して、知らせに残す", async () => {

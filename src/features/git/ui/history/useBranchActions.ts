@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { GitBranchAction, GitBranchActionResult, GitOperation, GitRefs } from "@shared/git/types";
-import { GIT_OPERATION_LABELS } from "@shared/git/labels";
+import { GIT_OPERATION_LABELS } from "@shared/foundation/gitOperation";
 import { errorMessage } from "@shared/foundation/errors";
 import { open } from "@/foundation/ui/navigation/open";
 import { worktreesStore, worktreeSource } from "@/foundation/ui/workplace/worktreesStore";
@@ -131,7 +131,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
 
   /** ブランチをワークツリーとして取り出し、作ったら見ている作業場所をそこへ切り替えるか聞く（失敗は投げる） */
   const addBranchWorktree = async (branch: string) => {
-    const list = await worktreeSource().add(projectId, branch);
+    const list = await worktreeSource().add(projectId, branch, { kind: "checkout" });
     worktreesStore.set(projectId, list);
     worktreesStore.invalidate(projectId);
     log.refresh();

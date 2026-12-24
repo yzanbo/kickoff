@@ -4,6 +4,7 @@ import { isGitHubHost, parseRemoteUrl } from "@shared/foundation/codeHost";
 import type { BranchDrift } from "@shared/tasks/closing";
 import { remoteTargetOf } from "@shared/worktrees/remoteBranch";
 import { isDirectory } from "@/foundation/core/system/paths";
+import { inDefaultBranch } from "@/foundation/core/workplace/defaultBranch";
 import { git } from "@/foundation/core/workplace/git";
 import { branchHeadOf, currentBranch, gitCommonDir, isAncestor, namedTracking, readRemotes } from "@/foundation/core/workplace/reads";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
@@ -50,29 +51,17 @@ export async function sameRepo(a: string, b: string): Promise<boolean> {
   return p !== null && q !== null && p.dev === q.dev && p.ino === q.ino;
 }
 
-/** 既定のブランチとみなす名前（リモートの HEAD が指すものと、main・master。HEAD の記録がないリポジトリもあるので、名前でも見る） */
-export async function defaultBranchNames(repo: string): Promise<Set<string>> {
-  const names = new Set(["main", "master"]);
-  for (const line of await git(repo).lines(["for-each-ref", "--format=%(refname)%00%(symref)", "refs/remotes/*/HEAD"])) {
-    const [ref = "", target = ""] = line.split("\0");
-    const prefix = ref.slice(0, -"HEAD".length);
-    if (target.startsWith(prefix)) names.add(target.slice(prefix.length));
-  }
-  return names;
-}
-
 /** 記録した先と、いまの先の違いを Git で確かめる（Git が失敗したら unknown） */
 export async function readDrift(repo: string, recorded: string | null, now: string | null): Promise<BranchDrift> {
   if (recorded === null || now === null || recorded === now) return driftOf(recorded, now, null);
   try {
     if (!(await git(repo).ok(["cat-file", "-e", `${recorded}^{commit}`]))) return driftOf(recorded, now, null);
-    const bases = [...(await defaultBranchNames(repo))].flatMap((name) => [`refs/heads/${name}`, `refs/remotes/*/${name}`]);
     const [descends, inMain, inDefault] = await Promise.all([
       isAncestor(repo, recorded, now),
       isAncestor(repo, recorded, "HEAD"),
-      git(repo).lines(["for-each-ref", "--count=1", `--contains=${recorded}`, "--format=%(refname)", ...bases]),
+      inDefaultBranch(repo, recorded),
     ]);
-    return driftOf(recorded, now, { descends, merged: inMain || inDefault.length > 0 });
+    return driftOf(recorded, now, { descends, merged: inMain || inDefault });
   } catch {
     return "unknown";
   }

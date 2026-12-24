@@ -20,6 +20,7 @@ import {
   effectivePrChatAction,
   isPrNoticeChat,
   prNoticeBlocked,
+  prNoticeBranchHeld,
   prNoticeDoesNothing,
   prNoticeTitle,
   prNoticeWarnings,
@@ -67,7 +68,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   const effectiveChatAction = effectivePrChatAction(chats.length, chatAction);
   const warnings = prNoticeWarnings(info.data, running, pinned, worktreeAction, effectiveChatAction);
   const nothing = prNoticeDoesNothing(worktreeAction, effectiveChatAction);
-  const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction);
+  const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction) || prNoticeBranchHeld(info.data, worktreeAction);
   const merged = notice.pr.state === "MERGED";
   const Icon = merged ? GitMerge : GitPullRequestClosed;
 

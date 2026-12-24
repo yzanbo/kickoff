@@ -170,13 +170,21 @@ export const EMPTY_CHAT_LIVE: ChatLive = {
 
 /** AI が予約した作業場所の移動の様子（ChatLive の workplace_move） */
 export interface WorkplaceMoveReservation {
-  /** 移す先の呼び名（「本体」「ワークツリー（feat/x）」「新しいワークツリー（feat/x）」） */
+  /** 移す先の呼び名（「本体」「ワークツリー（feat/x）」「新しいワークツリー（feat/x、元: main）」） */
   label: string;
+  /** 新しく作るワークツリーのブランチ（ほかへ移すなら null） */
+  new_branch: string | null;
+  /** その元に選んだブランチの完全な名前（選んでいなければ null = 移すときの作業場所のブランチ） */
+  base_ref: string | null;
   /** コミットしていない変更も持っていく（利用者が承認したもの） */
   carry: boolean;
   /** 移したあとに続きの指示を送るか */
   continuation: boolean;
 }
+
+/** 移る予約の元に選んだブランチを消せない理由（chat = 予約したチャットの名前。ワークツリーだけなら消せる） */
+export const movingFromNote = (branch: string, chat: string): string =>
+  `チャット「${chat}」が、ブランチ「${branch}」を元に移る予約をしています。予約が済むか、取り消すまで、このブランチは消せません`;
 
 /** 起動したときの再開の確かめを待っているチャットの様子（ChatLive の restart_resume） */
 export interface RestartResumeState {

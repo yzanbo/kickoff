@@ -1,11 +1,12 @@
 // 画面からチャットの作業場所を移す API
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import { setup, until } from "@/app/core/testing/testServer";
-import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { addSubmodule, commitFile, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { chatOf, eventsOf, isBusy, sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { mainChat as mainChatWith } from "@/features/workplaceMove/core/testing";
 
@@ -35,9 +36,9 @@ test("新しいワークツリーへ移す: いまのコミットから作り、
 
   const res = await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: null, new_worktree_branch: "feat/move", carry: true } });
   assert.equal(res.status, 200);
-  const wt = res.body.worktree_path as string;
+  const wt = res.body.chat.worktree_path as string;
   assert.ok(wt.endsWith("feat-move"));
-  assert.equal(res.body.branch, "feat/move");
+  assert.equal(res.body.chat.branch, "feat/move");
   // 持っていった変更は新しいワークツリーにあり、元の場所からは消える
   assert.equal(fs.readFileSync(path.join(wt, "a.txt"), "utf8"), "a changed\n");
   assert.equal(fs.readFileSync(path.join(wt, "new.txt"), "utf8"), "new\n");
@@ -61,12 +62,12 @@ test("いまあるワークツリー・本体へ移す: 変更は持っていか
   assert.equal((await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: null } })).status, 400);
   assert.equal((await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: wt, carry: true } })).status, 400);
   const moved = await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: wt } });
-  assert.equal(moved.body.worktree_path, wt);
+  assert.equal(moved.body.chat.worktree_path, wt);
   assert.equal(fs.readFileSync(path.join(project.repo_path, "a.txt"), "utf8"), "dirty\n");
   assert.equal((await boundaryOf(ctx, chatId))?.carried, undefined);
   // 本体へ戻す
   const back = await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: null } });
-  assert.equal(back.body.worktree_path, null);
+  assert.equal(back.body.chat.worktree_path, null);
   assert.equal((await eventsOf(ctx, chatId)).filter((e) => e.type === "workplace_moved").length, 2);
 
   // 作業中は 409
@@ -100,6 +101,78 @@ test("会話を写せなければ移さない（G6）: 作ったワークツリ�
   assert.equal(git("branch", "--list", "feat/fail").trim(), "");
   assert.equal(git("stash", "list").trim(), "");
   assert.equal((await boundaryOf(ctx, chatId)), null);
+});
+
+test("移すのに失敗し、変更を元の場所へも戻せないとき（その間に同じファイルを書き換えられた）は、退避を残し、エラーと会話の両方で知らせる", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project, provider } = ctx;
+  const chatId = await mainChat(ctx);
+  const file = path.join(project.repo_path, "a.txt");
+  fs.writeFileSync(file, "mine\n");
+  provider.onCopy = () => fs.writeFileSync(file, "ほかのチャットの変更\n");
+  provider.copyError = "壊れています";
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/fail", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /会話を新しいセッションに写せなかった[\s\S]*元の場所へ戻せませんでした[\s\S]*退避「kickoff-carry-[^」]+」に残してあります。戻らなかったファイル: a\.txt/);
+  assert.equal(fs.readFileSync(file, "utf8"), "ほかのチャットの変更\n", "書き換えられたファイルは触らない");
+  const git = gitIn(project.repo_path);
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+  assert.equal(git("branch", "--list", "feat/fail").trim(), "", "ワークツリーとブランチは消す");
+  const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+  assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
+});
+
+test("元の場所へ戻すときに、その間のコミットとぶつかったら、ぶつかったまま残ったファイルの名前も知らせる", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project, provider } = ctx;
+  const chatId = await mainChat(ctx);
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "mine\n");
+  provider.onCopy = () => commitFile(project.repo_path, "a.txt", "ほかのチャットのコミット\n", "ほか");
+  provider.copyError = "壊れています";
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/fail", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /残してあります。元の場所でぶつかったまま残っているファイル: a\.txt（/);
+  assert.equal(gitIn(project.repo_path)("show", "stash@{0}:a.txt"), "mine\n");
+});
+
+test("サブモジュールの中の変更は持っていかず、移す前の確かめと区切りに、元の場所に残したことを出す", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { api, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const sub = addSubmodule(project.repo_path, "sub");
+  fs.writeFileSync(path.join(sub.dir, "in.txt"), "changed\n");
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "a changed\n");
+  const check = (await api("GET /api/chats/:chatId/workplace", { params: { chatId } })).body;
+  assert.deepEqual([check.changes, check.submodules], [["a.txt"], ["sub"]]);
+  const res = await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: null, new_worktree_branch: "feat/sub", carry: true } });
+  assert.equal(res.status, 200);
+  const data = await boundaryOf(ctx, chatId);
+  assert.deepEqual([data?.carried, data?.carry, data?.submodules_left], [true, undefined, ["sub"]]);
+  assert.equal(fs.readFileSync(path.join(sub.dir, "in.txt"), "utf8"), "changed\n");
+});
+
+test("変更を退避に入れる途中で失敗し、元の場所へ戻しきれないときも、どの退避に残っているかを、エラーと会話の両方で知らせる", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const git = gitIn(project.repo_path);
+  // b.txt はロックしていて外せない。a.txt は、変更した中身を書こうとすると失敗する
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "mine\n");
+  const locked = path.join(project.repo_path, "b.txt");
+  fs.writeFileSync(locked, "locked\n");
+  execFileSync("chflags", ["uchg", locked]);
+  onTestFinished(() => void execFileSync("chflags", ["nouchg", locked]));
+  fs.writeFileSync(path.join(project.repo_path, ".git/info/attributes"), "a.txt filter=broken\n");
+  git("config", "filter.broken.clean", "cat");
+  git("config", "filter.broken.smudge", "sh -c 'grep -q mine && exit 1; echo a'");
+  git("config", "filter.broken.required", "true");
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/half", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /持っていけなかったので、作業場所を移しませんでした[\s\S]*退避「kickoff-carry-[^」]+」に残してあります。戻らなかったファイル: a\.txt/);
+  assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
+  assert.equal(git("branch", "--list", "feat/half").trim(), "");
+  const notices = (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+  assert.equal(notices.filter((m) => m.includes("元の場所へ戻せませんでした")).length, 1);
 });
 
 test("移す前の会話が AI の側にもうなければ、記録を引き継いだ新しい会話で移す（本体があるか分からないときは移さない）", async () => {
@@ -185,8 +258,8 @@ test("作業場所を移しても会話を続けられない AI（Gemini）: 会
   const wt = list.find((w) => !w.main)!.path;
   const moved = await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: wt } });
   assert.equal(moved.status, 200);
-  assert.equal(moved.body.session_id, null);
-  assert.deepEqual([moved.body.context_window, moved.body.context_auto_compact_window], [null, null], "前の会話の上限と実測は消す");
+  assert.equal(moved.body.chat.session_id, null);
+  assert.deepEqual([moved.body.chat.context_window, moved.body.chat.context_auto_compact_window], [null, null], "前の会話の上限と実測は消す");
   assert.equal(provider.copies.length, copies, "会話は写さない");
   assert.match((await boundaryOf(ctx, chatId))?.handoff_context ?? "", /前の作業場所での相談/);
 
@@ -198,4 +271,81 @@ test("作業場所を移しても会話を続けられない AI（Gemini）: 会
   await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "もう一度" } });
   await untilIdle(ctx, chatId);
   assert.doesNotMatch(provider.lastTurnContext ?? "", /会話記録です/, "新しい会話で終わったら添えない");
+});
+
+test("プロジェクトのフォルダの外にステージした変更があれば、持っていく前に断る（ワークツリーを作らず、変更も動かさない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, store } = ctx;
+  const { dir, git } = gitRepo({ files: { "app/a.txt": "a\n", "other.txt": "o\n" } });
+  const app = store.projects.create({ name: "app", repo_path: path.join(dir, "app"), provider: "claude" });
+  const chat = store.chats.create({ project_id: app.id, provider: "claude", title: "t", status: "completed" });
+  fs.writeFileSync(path.join(dir, "app/a.txt"), "a changed\n");
+  fs.writeFileSync(path.join(dir, "other.txt"), "o changed\n");
+  git("add", "other.txt");
+  const res = await call("POST", `/api/chats/${chat.id}/workplace`, { worktree_path: null, new_worktree_branch: "feat/out", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /other\.txt/);
+  assert.equal(git("branch", "--list", "feat/out").trim(), "");
+  assert.equal(git("diff", "--cached", "--name-only").trim(), "other.txt");
+  assert.equal(git("stash", "list").trim(), "");
+});
+
+test("移動の書き込みが途中で失敗したら、チャットは元の作業場所のまま（消したワークツリーを指さない）。変更も元へ戻す", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project, store } = ctx;
+  const chatId = await mainChat(ctx);
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "keep me\n");
+  const write = vi.spyOn(store.events, "write").mockImplementation(() => {
+    throw new Error("disk full");
+  });
+  onTestFinished(() => write.mockRestore());
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/fail", carry: true });
+  assert.notEqual(res.status, 200);
+  const chat = await chatOf(ctx, chatId);
+  assert.deepEqual([chat.worktree_path, chat.branch], [null, "main"]);
+  assert.equal(fs.readFileSync(path.join(project.repo_path, "a.txt"), "utf8"), "keep me\n");
+  assert.equal(gitIn(project.repo_path)("branch", "--list", "feat/fail").trim(), "");
+  write.mockRestore();
+  // 会話は写し終えているが、写した会話で元の場所の続きができる
+  await ctx.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続けて" } });
+  await untilIdle(ctx, chatId);
+  assert.equal(ctx.provider.resumes.at(-1), "moved-1");
+});
+
+test("移動を書き終えたあとの知らせが失敗しても、移したことを取り消さない（チャットの指すワークツリーを消さない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, store } = ctx;
+  const chatId = await mainChat(ctx);
+  const publish = vi.spyOn(store.events, "publish").mockImplementation(() => {
+    throw new Error("知らせ先の失敗");
+  });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => {
+    publish.mockRestore();
+    warn.mockRestore();
+  });
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/kept" });
+  assert.equal(res.status, 200);
+  assert.ok(fs.existsSync(res.body.chat.worktree_path as string));
+  assert.equal((await boundaryOf(ctx, chatId))?.to.branch, "feat/kept");
+});
+
+test("ワークツリーを作る間に元の場所でマージが始まったら、変更を持っていかずに断り、作ったワークツリーを消す（マージの相手の中身を失わない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { call, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const git = gitIn(project.repo_path);
+  git("switch", "-q", "-c", "side");
+  commitFile(project.repo_path, "side.txt", "side\n", "side");
+  git("switch", "-q", "main");
+  fs.writeFileSync(path.join(project.repo_path, "a.txt"), "mine\n");
+  // git worktree add が、作り終えるときに走らせる
+  const hook = path.join(project.repo_path, ".git/hooks/post-checkout");
+  fs.writeFileSync(hook, `#!/bin/sh\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\ncd '${project.repo_path}' && git merge -q --no-ff --no-commit side\nexit 0\n`, { mode: 0o755 });
+  const res = await call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: "feat/late", carry: true });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error, /移しませんでした（マージの途中なので/);
+  assert.equal(fs.readFileSync(path.join(project.repo_path, "a.txt"), "utf8"), "mine\n");
+  assert.equal(git("rev-parse", "MERGE_HEAD"), git("rev-parse", "side"));
+  assert.deepEqual([git("stash", "list"), git("branch", "--list", "feat/late")], ["", ""]);
 });

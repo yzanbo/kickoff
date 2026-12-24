@@ -1,9 +1,10 @@
 // ワークツリーの取り決め（一覧・ブランチ名の案・作る・［AI で整える］・消す前の確かめ・消す）。ルートは src/features/worktrees/core/routes/worktrees.ts
 // 作る・消すと、そのあとの一覧（実行環境と作業場所の色つき）を返す。PR の知らせ（worktreePrsContract）のルートは github の core/routes/worktreePrs.ts。
 // 全変更の数（allChangesContract）は src/features/worktrees/core/routes/allChanges.ts、後片付け（worktreeCleanupsContract）は routes/cleanups.ts
-import { empty, route, type Contract } from "@shared/foundation/contract";
+import { empty, route, type Contract, type WorkdirQuery } from "@shared/foundation/contract";
 import type { BranchSuggestBody, BranchSuggestions, WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
+import type { WorktreeBase, WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
 import type { WorktreeCleanupStatus } from "./cleanup";
 import type { WorktreeEnvSetupBody, WorktreeEnvSetupResult } from "./envTypes";
 import type { PrChatAction, PrWorktreeAction } from "./prNotice";
@@ -36,12 +37,21 @@ export interface WorktreeRemoveResult {
   warning: string | null;
 }
 
+/** 作り方（base: 新しいブランチの元。省けば、ブランチがあれば取り出し、なければ本体のいまのブランチから作る） */
+export interface WorktreeCreateBody {
+  branch: string;
+  base?: WorktreeBase | null;
+}
+
 export const worktreesContract = {
   /** 一覧（Git で管理していないフォルダは空。HEAD の見張りもここで一覧に合わせる。スマホの片付けのボトムシートが実行環境を読む） */
   "GET /api/projects/:projectId/git/worktrees": route<never, GitWorktree[]>({ access: "device" }),
   /** やりたいことの概要から、新しいワークツリーのブランチ名の案（AI に 1 回だけ聞く） */
   "POST /api/projects/:projectId/git/branch-suggestions": route<BranchSuggestBody, BranchSuggestions>(),
-  "POST /api/projects/:projectId/git/worktrees": route<{ branch: string }, GitWorktree[]>({ status: 201 }),
+  /** 新しいワークツリーの元に選べるブランチと、その作業場所のはじめの元 */
+  "GET /api/projects/:projectId/git/worktree-bases": route<never, WorktreeBaseChoices, WorkdirQuery>({ workdir: true }),
+  /** 作る。選んだ元といまの様子が食い違えば（取り出すはずのブランチがない・同じ名前のブランチがもうある）、作らずに 409 */
+  "POST /api/projects/:projectId/git/worktrees": route<WorktreeCreateBody, GitWorktree[]>({ status: 201 }),
   /** ［AI で整える］（覚えのないワークツリーなら先に手順を流し、そのワークツリーでチャットを始める） */
   "POST /api/projects/:projectId/git/worktrees/env-setup": route<WorktreeEnvSetupBody, WorktreeEnvSetupResult>({ status: 201 }),
   /** 消す前の確かめ（コミットしていない変更・プッシュしていないコミット・このワークツリーの DB から作った接続・開いている内蔵ターミナル） */

@@ -17,6 +17,7 @@ import { worktreeCleanupHost } from "./cleanupNotices";
 const source = {
   list: worktreesApi.gitWorktrees,
   add: worktreesApi.addWorktree,
+  bases: worktreesApi.worktreeBases,
   suggestBranches: (projectId: number, summary: string) => worktreesApi.suggestBranches(projectId, summary).then((r) => r.branches),
 };
 

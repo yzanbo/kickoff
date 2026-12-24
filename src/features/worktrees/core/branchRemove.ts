@@ -2,11 +2,13 @@
 import { errorMessage } from "@shared/foundation/errors";
 import type { Project } from "@shared/projects/types";
 import type { BranchTrashDetails } from "@shared/trash/types";
+import { localRef } from "@shared/foundation/worktreeBase";
+import type { MoveBases } from "@/features/chat/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { branchHeadOf, shaOf } from "@/foundation/core/workplace/reads";
-import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { branchHolder, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { dropTrashRefs, saveBranchRef, type GitApi } from "@/features/git/core/index";
 import type { WorktreeEvents } from "./events";
 import { mergeFactsOf, type MergeCheck } from "./inspect";
@@ -37,9 +39,12 @@ export const deletedTipOf = (out: string): string | null => /\(was ([0-9a-f]{40,
 
 /**
  * 先を控え（saved）に入れたブランチを消す。控えてから消すまでの間に先が進んでいたら、控えを消えた先に直す（消した直後なので、コミットはまだ残っている）。
- * 取り出している作業場所やリベースの途中があれば、git が断る（ふつうの失敗 = ブランチは残っている）。ブランチが消えたあとの失敗だけ BranchGoneError
+ * 取り出している作業場所やリベースの途中があれば、git が断る（ふつうの失敗 = ブランチは残っている）。ブランチが消えたあとの失敗だけ BranchGoneError。
+ * 移る予約の元かは、呼ぶ側が先に確かめていても、消す直前にもう一度見る（フォルダを移す・控える間に予約できる）
  */
-export async function deleteSavedBranch(repo: string, branch: string, saved: { trashId: string; tip: string }): Promise<void> {
+export async function deleteSavedBranch(repo: string, branch: string, saved: { trashId: string; tip: string }, moveBases: Pick<MoveBases, "assertFree">): Promise<void> {
+  await assertNotHeld(repo, branch);
+  await moveBases.assertFree(repo, [localRef(branch)]);
   // 番号は省かずに出させる（省いた番号だと、控えの先と比べられない）
   const out = await git(repo).run(["-c", "core.abbrev=no", "branch", "-D", branch], { env: { LC_ALL: "C" } });
   const gone = deletedTipOf(out);
@@ -50,6 +55,11 @@ export async function deleteSavedBranch(repo: string, branch: string, saved: { t
   } catch (e) {
     throw new BranchGoneError(branch, gone, errorMessage(e));
   }
+}
+
+async function assertNotHeld(repo: string, branch: string): Promise<void> {
+  const holder = await branchHolder(repo, branch);
+  if (holder) throw new Conflict(`ブランチ「${branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
 }
 
 /** ブランチを消せずに残した（残ったかもしれない）ことの知らせ */
@@ -83,6 +93,7 @@ export interface BranchRemoveDeps {
   withRepoLock: GitApi["withRepoLock"];
   mergeChecks: readonly MergeCheck[];
   events: Pick<WorktreeEvents, "beforeRemove">;
+  moveBases: Pick<MoveBases, "assertFree">;
 }
 
 /**
@@ -95,16 +106,16 @@ export async function removeBranch(deps: BranchRemoveDeps, project: Project, bra
   // GitHub に聞くことがあるので、リポジトリの順番待ちの外で調べる（ゴミ箱の件の名前に使うだけ）
   const loss = lossText({ branch, changes: 0, ...(await mergeFactsOf(project, branch, await shaOf(repo, ref), await listWorktrees(repo, { fresh: true }), deps.mergeChecks)) });
   return deps.withRepoLock(repo, "user", async () => {
-    const holder = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === branch);
-    if (holder) throw new Conflict(`ブランチ「${branch}」を作業場所（${holder.root}）が取り出しているので消せません`);
+    await assertNotHeld(repo, branch);
     const tip = await shaOf(repo, ref);
     if (tip === null) throw new NotFound(`ブランチ「${branch}」が見つかりません`);
     if (tip !== seenTip) throw new Conflict(`確かめたあとで、ブランチ「${branch}」のコミットが変わりました。もう一度確かめてください`);
+    await deps.moveBases.assertFree(repo, [ref]);
     // 消すと、追いかけ先の設定も読めなくなる
     await deps.events.beforeRemove({ project, branch, chat_ids: [] });
     const trashId = await saveBranchItem(deps.trashBin, project, { label: `ブランチ ${branch}${loss ? `（${loss}）` : ""}`, byChatId, details: { branch, tip } });
     try {
-      await deleteSavedBranch(repo, branch, { trashId, tip });
+      await deleteSavedBranch(repo, branch, { trashId, tip }, deps.moveBases);
     } catch (e) {
       const remains = e instanceof BranchGoneError ? null : await branchRemains(repo, branch);
       if (remains) await dropBranchItem(deps.trashBin, repo, trashId);

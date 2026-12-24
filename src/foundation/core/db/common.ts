@@ -10,6 +10,15 @@ export type Row = Record<string, SQLInputValue>;
 /** 変更の知らせ（SSE で画面に配る） */
 export type Notify = (e: BusEvent) => void;
 
+/** 保存したあとの知らせ（知らせ先の失敗で、保存済みの操作を失敗扱いにしない。失敗にすると、呼ぶ側が済んだことを元へ戻したり、やり直して二重に行ったりする） */
+export function notifySafely(label: string, fn: () => void): void {
+  try {
+    fn();
+  } catch (error) {
+    console.warn(`[${label}] 保存後の通知に失敗しました`, error);
+  }
+}
+
 /** 真偽値を DB の 0 / 1 にする（変える項目の undefined は「変えない」のまま） */
 export function bit(value: boolean): 0 | 1;
 export function bit(value: boolean | undefined): 0 | 1 | undefined;

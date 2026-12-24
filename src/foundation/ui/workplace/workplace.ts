@@ -1,4 +1,5 @@
 import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
+import { worktreeBaseLabel, type NewWorktree, type WorktreeBase } from "@shared/foundation/worktreeBase";
 import { baseName } from "@/foundation/ui/lib/format";
 
 /** どこで作業するか（プロジェクトと、ワークツリーのフォルダ。null = 本体）。画面の中の形で、API には query の worktree で渡す */
@@ -13,7 +14,13 @@ export const workplaceKey = (ref: WorkplaceRef): string => `${ref.projectId}:${r
 export const sameWorkplace = (a: WorkplaceRef, b: WorkplaceRef): boolean => a.projectId === b.projectId && a.worktree === b.worktree;
 
 /** 作業場所を選ぶ部品の答え（本体・いまあるワークツリー・新しく作るワークツリー） */
-export type WorkplaceChoice = { kind: "main" } | { kind: "existing"; path: string } | { kind: "new"; branch: string };
+export type WorkplaceChoice = { kind: "main" } | { kind: "existing"; path: string } | ({ kind: "new" } & NewWorktree);
+
+/** 新しく作るワークツリーの元の説明（決めていなければ null） */
+export function newWorktreeBaseNote(base: WorktreeBase | null): string | null {
+  if (base === null) return null;
+  return base.kind === "checkout" ? "もうあるブランチを取り出します" : `元のブランチ: ${worktreeBaseLabel(base)}`;
+}
 
 /** 選んだ作業場所のフォルダ（チャットの worktree_path と同じ形。null = 本体、undefined = 新しく作るワークツリーで、まだない） */
 export const workplacePath = (place: WorkplaceChoice): string | null | undefined => (place.kind === "existing" ? place.path : place.kind === "main" ? null : undefined);
@@ -25,16 +32,38 @@ export const workplacePath = (place: WorkplaceChoice): string | null | undefined
 export const isGoneWorktree = (list: readonly GitWorktree[] | undefined, worktree: string | null): boolean =>
   Boolean(list && worktree && !list.some((w) => w.path === worktree && !w.main && isUsableWorktree(w)));
 
+/** 手元の一覧にないワークツリーを、取り直した一覧（reload）で確かめた答え。unknown = 取り直せなかった（ないとは言えない。作ったばかりのものかもしれない） */
+export type WorktreeCheck = "listed" | "gone" | "unknown";
+
+export const checkWorktree = (reload: () => Promise<readonly GitWorktree[]>, worktree: string): Promise<WorktreeCheck> =>
+  reload().then(
+    (list) => (isGoneWorktree(list, worktree) ? "gone" : "listed"),
+    () => "unknown",
+  );
+
 /**
- * もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で出す）。
- * 一覧にないときはフォルダ名で出す（プロジェクトのフォルダがリポジトリの中のフォルダなら、worktree はその中の位置なので、本体と同じ分を除いたワークツリーのフォルダ）
+ * 一覧にないワークツリーのフォルダの名前。プロジェクトのフォルダがリポジトリの中のフォルダなら、worktree はその中の位置なので、本体と同じ分を除いて
+ * ワークツリーのフォルダの名前にする（除かないと、どれも「web」のように中のフォルダの名前になる）
  */
-export function goneWorktreeNotice(list: readonly GitWorktree[] | undefined, worktree: string): string {
-  const wt = list?.find((w) => w.path === worktree);
+export function unlistedWorktreeName(list: readonly GitWorktree[] | undefined, worktree: string): string {
   const main = list?.find((w) => w.main);
   const inner = main && main.path !== main.root ? main.path.slice(main.root.length) : "";
-  const folder = inner && worktree.endsWith(inner) ? worktree.slice(0, -inner.length) : worktree;
-  const name = wt?.branch ?? baseName(wt?.root ?? folder);
+  return baseName(inner && worktree.endsWith(inner) ? worktree.slice(0, -inner.length) : worktree);
+}
+
+/**
+ * 作業場所を選ぶ欄の選択肢（path が null なら本体）。選べるのは本体と、使えるワークツリーだけ（消えた・プロジェクトのフォルダがないものはコアが断る）。
+ * 見ているワークツリー（value）がその中にない間（作ったばかりで取り直す前・取り直せなかった）も、フォルダの名前で足す（ないままだと、ブラウザは先頭の「本体」を選んだように見せる）
+ */
+export function pickerOptionsOf(list: readonly GitWorktree[], value: string | null): { path: string | null; name: string }[] {
+  const options = list.filter((w) => w.main || isUsableWorktree(w)).map((w) => ({ path: w.main ? null : w.path, name: w.branch ?? baseName(w.root) }));
+  return value === null || options.some((o) => o.path === value) ? options : [...options, { path: value, name: unlistedWorktreeName(list, value) }];
+}
+
+/** もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で、なければフォルダ名で出す） */
+export function goneWorktreeNotice(list: readonly GitWorktree[] | undefined, worktree: string): string {
+  const wt = list?.find((w) => w.path === worktree);
+  const name = wt?.branch ?? (wt ? baseName(wt.root) : unlistedWorktreeName(list, worktree));
   if (wt?.folder_missing) return `ワークツリー（${name}）にプロジェクトのフォルダがないので、本体に戻しました`;
   return `ワークツリー（${name}）が見つからないので、本体に戻しました`;
 }
@@ -87,21 +116,23 @@ export interface ChatWorkplace {
  * チャットの作業場所とブランチ（ブランチの印・作業場所でまとめたときの見出し・ボードのレーンで共通）。
  * 色と種類は作業場所で決め、ブランチ名はいまのブランチを出す（本体のチャットは、chats.branch が違っても本体のいまのブランチ）。
  * 一覧にないとき（読み込む前・アプリの外で消された）は、チャットが最後に作業したブランチ（chats.branch）を仮に出す。
+ * outdated = 一覧を取り直せず、前に届いたもののまま（useOutdatedWorktrees）。そこにないだけでは、消えたとは言わない（作ったばかりのワークツリーかもしれない）。
  * ワークツリーを片付けて本体に戻ったチャット（finished_worktree_branch。次に送るまで）は、片付けたブランチを説明に添える
  */
-export function workplaceOf(chat: WorkplaceChat, list: GitWorktree[] | undefined): ChatWorkplace {
+export function workplaceOf(chat: WorkplaceChat, list: GitWorktree[] | undefined, outdated = false): ChatWorkplace {
   const path = chat.worktree_path;
   if (path) {
     const wt = list?.find((w) => w.path === path);
     if (wt && isUsableWorktree(wt)) return { key: path, kind: "worktree", name: branchName(wt), title: `ブランチ: ${branchName(wt)}\n作業場所: ワークツリー（${path}）` };
     // 一覧を読み込み終わって見つからない・フォルダが消えている・ブランチにプロジェクトのフォルダがない
-    if (wt || list) {
+    if (wt || (list && !outdated)) {
       const name = wt?.branch ?? (chat.branch || baseName(wt?.root ?? path));
       const why = wt?.folder_missing ? "に、プロジェクトのフォルダがありません。そのブランチにフォルダがない可能性があります" : "のフォルダが見つかりません。アプリの外で消された可能性があります";
       return { key: path, kind: "missing", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）${why}` };
     }
     const name = chat.branch || baseName(path);
-    return { key: path, kind: "worktree", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）` };
+    const unsure = list ? "\nワークツリーの一覧を取り直せないので、フォルダがあるかは確かめられていません" : "";
+    return { key: path, kind: "worktree", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）${unsure}` };
   }
   const main = list?.find((w) => w.main);
   const mainBranch = main ? branchName(main) : null;

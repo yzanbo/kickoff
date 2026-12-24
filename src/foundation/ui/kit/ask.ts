@@ -19,6 +19,15 @@ export interface AskSelect {
   initial: string;
   /** 選んでいるものに合わせた実行のボタンの名前（確認だけ。「Safari で開く」など。省けば confirmLabel のまま） */
   confirmLabelOf?: (value: string) => string;
+  /** 入力した文字（前後の空白は除く）に合わせた、一覧の様子（入力のダイアログだけ。省けばいつも選べる） */
+  stateFor?: (input: string) => AskSelectState;
+}
+
+/** 入力に添えた一覧の様子: disabled = 選ばせない（選んだものは使わない）、note = 下に出す説明、blocked = この入力では決められない（決めるボタンも押せない） */
+export interface AskSelectState {
+  disabled: boolean;
+  note: string | null;
+  blocked: boolean;
 }
 
 export interface ConfirmOptions {
@@ -66,8 +75,8 @@ export interface PromptOptions {
 export interface ChooseOptions<T extends string> {
   title: string;
   message?: string;
-  /** キャンセルのほかに並べる選択肢（左から順に。primary はいちばんおすすめのもの、danger は取り消せない操作（赤）） */
-  choices: { value: T; label: string; primary?: boolean; danger?: boolean }[];
+  /** キャンセルのほかに並べる選択肢（左から順に。primary はいちばんおすすめのもの、danger は取り消せない操作（赤）、disabled はいま選べないもの（理由は message に書く）） */
+  choices: { value: T; label: string; primary?: boolean; danger?: boolean; disabled?: boolean }[];
   /** 「次からはこれにする」のチェックの文（あれば出す） */
   remember?: string;
   /** 選ぶときに一緒に決めてもらうチェック（上から順に出す） */

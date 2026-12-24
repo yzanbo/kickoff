@@ -25,8 +25,8 @@ export function useStashActions(projectId: number, branch: BranchActions, log: G
     if (picked === "resolve") open({ kind: "projectView", projectId, view: "changes" });
   };
 
-  /** 退避の表示名（メッセージ。なければ名前） */
-  const labelOf = (ref: string) => stashes.find((s) => s.ref === ref)?.message ?? ref;
+  /** 退避の表示名（メッセージ。もう一覧になければ短い番号） */
+  const labelOf = (hash: string) => stashes.find((s) => s.hash === hash)?.message ?? hash.slice(0, 7);
 
   return {
     stashes,
@@ -44,17 +44,17 @@ export function useStashActions(projectId: number, branch: BranchActions, log: G
       if (picked) await branch.run({ action: "stash_save", message: picked.value || null, include_untracked: picked.checked });
     },
     /** 退避を戻して消す（ぶつかったら残す） */
-    pop: async (ref: string) => {
-      if (await confirm({ title: `退避「${labelOf(ref)}」を戻す`, message: "作業場所に戻して、退避の一覧から消します。", confirmLabel: "戻す" })) {
-        await branch.run({ action: "stash_pop", ref }, onConflicts);
+    pop: async (hash: string) => {
+      if (await confirm({ title: `退避「${labelOf(hash)}」を戻す`, message: "作業場所に戻して、退避の一覧から消します。", confirmLabel: "戻す" })) {
+        await branch.run({ action: "stash_pop", hash }, onConflicts);
       }
     },
     /** 退避を戻す（一覧には残す） */
-    apply: (ref: string) => branch.run({ action: "stash_apply", ref }, onConflicts),
+    apply: (hash: string) => branch.run({ action: "stash_apply", hash }, onConflicts),
     /** 退避を消す（確かめる） */
-    drop: async (ref: string) => {
-      if (await confirm({ title: `退避「${labelOf(ref)}」を削除`, message: "退避した変更を捨てます。元に戻せません。", confirmLabel: "削除", danger: true })) {
-        await branch.run({ action: "stash_drop", ref });
+    drop: async (hash: string) => {
+      if (await confirm({ title: `退避「${labelOf(hash)}」を削除`, message: "退避した変更を捨てます。元に戻せません。", confirmLabel: "削除", danger: true })) {
+        await branch.run({ action: "stash_drop", hash });
       }
     },
     /** 退避がないときの知らせ（履歴のボタンの行の ▾ から最新を選んだが、ひとつもないとき） */

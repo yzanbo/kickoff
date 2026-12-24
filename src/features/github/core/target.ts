@@ -4,6 +4,7 @@ import { headRemoteOf } from "@shared/foundation/tracking";
 import type { GitHubRemote } from "@shared/git/types";
 import { git } from "@/foundation/core/workplace/git";
 import { branchTrackingOf, listRemotes } from "@/foundation/core/workplace/reads";
+import type { LinkedRemote } from "@/features/worktrees/core";
 
 /**
  * remote の URL から GitHub のホストと「持ち主/名前」を読む（hosts にないホストなら null。https・ssh://・git@ の形。純粋な関数）。
@@ -74,9 +75,12 @@ export interface BranchTarget {
   head: PrHead | null;
 }
 
-/** 連携先を決める（chosen = プロジェクトで選んだ remote の名前。null・もうない remote なら自動）。GitHub の remote がなければ null */
+/** 連携先の remote を決める（chosen = プロジェクトで選んだ remote の名前。null・もうない remote なら自動）。GitHub の remote がなければ null */
+const pickGitHubRemote = (remotes: GitHubRemote[], ghDefault: string | null, chosen: string | null): GitHubRemote | null => remotes.find((r) => r.name === chosen) ?? autoGitHubRemote(remotes, ghDefault);
+
+/** 連携先を決める（決まりは pickGitHubRemote） */
 export function pickGitHubTarget(remotes: GitHubRemote[], ghDefault: string | null, chosen: string | null): GitHubTarget | null {
-  const target = remotes.find((r) => r.name === chosen) ?? autoGitHubRemote(remotes, ghDefault);
+  const target = pickGitHubRemote(remotes, ghDefault, chosen);
   return target ? { host: target.host, repo: target.repo } : null;
 }
 
@@ -96,6 +100,18 @@ export function prHeadOf(target: string, pushed: string): PrHead | null {
 export function isPrFrom(head: PrHead, pr: { head_owner: string; is_cross: boolean }): boolean {
   if ("owner" in head) return sameText(head.owner, pr.head_owner);
   return head.fork === null ? !pr.is_cross : pr.is_cross && sameText(head.fork, pr.head_owner);
+}
+
+/**
+ * プロジェクトの連携先の remote（なければ null）。origin か upstream が GitHub でないときに、ほかの GitHub の remote を最後の手段で選んだだけなら sure を false にする
+ * （ほかの人の fork や写しのことがあり、その古いブランチを既定のブランチとして比べると、マージ済みかを取り違える）
+ */
+export async function linkedRemoteOf(repo: string, chosen: string | null): Promise<LinkedRemote | null> {
+  const [{ remotes, ghDefault }, all] = await Promise.all([readGitHubRemotes(repo), listRemotes(repo)]);
+  const name = pickGitHubRemote(remotes, ghDefault, chosen)?.name ?? null;
+  const usual = ["origin", "upstream"];
+  if (name === null) return null;
+  return { name, sure: name === chosen || name === ghDefault || usual.includes(name) || !all.some((r) => usual.includes(r)) };
 }
 
 /** プロジェクトの連携先（git の remote を読んで決める） */
@@ -143,8 +159,8 @@ function repoOnLikelyHost(url: string): string | null {
   return parsed && looksLikeGitHubHost(parsed.host) ? `${parsed.owner}/${parsed.name}` : null;
 }
 
-/** 手元のブランチごとの、PR の head（同じ名前のブランチを置くリモートの、プッシュ先のリポジトリ。決められないものは入れない。Git が失敗したら投げる） */
-export async function readPrHeads(repo: string, target: GitHubTarget | null, branches: readonly string[]): Promise<Map<string, PrHead>> {
+/** ブランチの PR の head を引く関数（remote = そのブランチを置くリモート。省くか null なら、手元のブランチの追いかけ先から決める。決められなければ null。Git が失敗したら投げる） */
+export async function prHeadReader(repo: string, target: GitHubTarget | null): Promise<(branch: string, remote?: string | null) => Promise<PrHead | null>> {
   const [pushed, names] = await Promise.all([git(repo).run(["remote", "-v"]).then((out) => parsePushRepos(out, { trustAliases: target === null })), listRemotes(repo)]);
   // 連携先を読めなくても、リモートが 1 つだけなら、gh が選ぶのもプッシュ先もそれ
   const headIn = (to: string | undefined): PrHead | null => {
@@ -152,10 +168,18 @@ export async function readPrHeads(repo: string, target: GitHubTarget | null, bra
     if (to === undefined) return null;
     return target === null ? { owner: ownerOf(to) } : prHeadOf(target.repo, to);
   };
+  return async (branch, remote = null) => {
+    const name = remote ?? headRemoteOf(branch, await branchTrackingOf(repo, branch), names);
+    return name === null ? null : headIn(pushed.get(name));
+  };
+}
+
+/** 手元のブランチごとの、PR の head（同じ名前のブランチを置くリモートの、プッシュ先のリポジトリ。決められないものは入れない。Git が失敗したら投げる） */
+export async function readPrHeads(repo: string, target: GitHubTarget | null, branches: readonly string[]): Promise<Map<string, PrHead>> {
+  const headOf = await prHeadReader(repo, target);
   const heads = new Map<string, PrHead>();
   for (const branch of branches) {
-    const name = headRemoteOf(branch, await branchTrackingOf(repo, branch), names);
-    const head = name === null ? null : headIn(pushed.get(name));
+    const head = await headOf(branch);
     if (head !== null) heads.set(branch, head);
   }
   return heads;

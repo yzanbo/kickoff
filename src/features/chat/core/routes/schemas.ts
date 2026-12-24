@@ -4,6 +4,7 @@ import { type Attachment, type AttachmentSource, type ChatOptionsPatch, type Git
 import { EFFORT_LEVELS, PERMISSION_MODES, PROVIDER_IDS } from "@shared/settings/types";
 import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { branchName, folderPath } from "@/foundation/core/http/zodParts";
+import { worktreeBaseSchema } from "@/foundation/core/workplace/bases";
 import { autoCompactTokensSchema } from "@/features/ai/core/index";
 
 /** 送る指示 1 件の文字数の上限（チャット・送信待ち・巻き戻しで同じ） */
@@ -109,6 +110,7 @@ export const newChatSchema = z
     group_id: z.number().int().optional(),
     worktree_path: folderPath.optional(),
     new_worktree_branch: branchName.optional(),
+    new_worktree_base: worktreeBaseSchema.nullable().optional(),
     github: githubLinkSchema.optional(),
     provider: z.enum(PROVIDER_IDS).optional(),
     task_number: z.number().int().positive().optional(),

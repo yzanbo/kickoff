@@ -17,3 +17,14 @@ export function failingGit(...patterns: string[]): () => void {
   vi.stubEnv("PATH", `${bin}${path.delimiter}${process.env.PATH ?? ""}`);
   return () => fs.rmSync(broken, { force: true });
 }
+
+/** pattern（sh の case の型）に当たる git を初めて動かす直前に、sh の文 script を 1 回だけ流す（調べてから動かすまでの間に、ほかの作業場所が割り込んだところを作る。script の中の git は本物） */
+export function beforeGit(pattern: string, script: string): void {
+  const real = execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const bin = tempDir();
+  const waiting = path.join(bin, "waiting");
+  fs.writeFileSync(waiting, "");
+  const lines = ["#!/bin/sh", `git() { '${real}' "$@"; }`, `if [ -e '${waiting}' ]; then case "$*" in ${pattern}) mv '${waiting}' '${waiting}.done'; ( ${script} ) >&2 ;; esac; fi`, `exec '${real}' "$@"`];
+  fs.writeFileSync(path.join(bin, "git"), `${lines.join("\n")}\n`, { mode: 0o755 });
+  vi.stubEnv("PATH", `${bin}${path.delimiter}${process.env.PATH ?? ""}`);
+}

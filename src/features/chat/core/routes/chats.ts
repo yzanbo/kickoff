@@ -115,7 +115,7 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
             options: input.options,
             attachments: input.attachments,
             groupId: input.group_id,
-            newWorktreeBranch: input.new_worktree_branch,
+            ...(input.new_worktree_branch ? { newWorktree: { branch: input.new_worktree_branch, base: input.new_worktree_base ?? null } } : {}),
             worktreePath: input.worktree_path,
             github: input.github,
             provider: input.provider,

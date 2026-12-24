@@ -1,5 +1,4 @@
 // ワークツリーを消す前の確かめ: 画面の確認の材料（removalInfo。開いている内蔵ターミナルも。失うものの数え方は loss.ts）と、後始末の確かめ（inspectWorktree = コミットしていない変更・取り込み済みか・取り込んでいないコミット）
-import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
@@ -68,12 +67,6 @@ export async function mergeFactsOf(project: Project, branch: string, tip: string
   return { merged: null, unmerged };
 }
 
-/** AI が指したワークツリー（フォルダ・一番上・ブランチの名前・フォルダの名前のどれか。空なら undefined） */
-export function findNamedWorktree(list: GitWorktree[], name: string | undefined): GitWorktree | undefined {
-  const key = name?.trim();
-  return key ? list.find((w) => [w.path, w.root, w.branch, path.basename(w.root)].includes(key)) : undefined;
-}
-
 /** ワークツリーの一覧の文（AI に選んでもらうため。本体は除く） */
 export function worktreeNames(list: GitWorktree[]): string {
   const names = list.filter((w) => !w.main).map((w) => w.branch ?? w.path);
@@ -85,7 +78,7 @@ export function worktreeNames(list: GitWorktree[]): string {
  * 数えられなかったことと、ブランチから外れたコミットも返す（0 件と同じ画面にすると、気づかずに失うため）。
  * ターミナルは、消すときに止める範囲と同じく一番上（フォルダごとゴミ箱へ移る）の中を数える
  */
-export async function removalInfo(repo: string, target: string, terminalsIn: (root: string) => RunningTerminal[]): Promise<Omit<WorktreeRemovalInfo, "db_connections">> {
+export async function removalInfo(repo: string, target: string, terminalsIn: (root: string) => RunningTerminal[]): Promise<Omit<WorktreeRemovalInfo, "db_connections" | "moving_from">> {
   const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   const hasRemote = await hasRemoteIn(repo);

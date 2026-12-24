@@ -24,6 +24,8 @@ export interface TaskWorktreesSource {
   /** 消すと失うもの（root が null なら、ワークツリーのないブランチ） */
   lossOf(project: Project, target: Pick<GitWorktree, "branch" | "head"> & { root: string | null }, also: AlsoDeleting): Promise<WorktreeLoss>;
   extrasOf(worktree: GitWorktree): WorktreeItem["extras"];
+  /** そのブランチを元に移る予約をしたチャットの名前（なければ null。あれば、ブランチは消せない） */
+  movingFrom(project: Project, branch: string): Promise<string | null>;
   /** 消す（branchDeleted = 手元のブランチも消えた・remoteStarted = GitHub 側を消し始めた。頼んでも、手元のブランチを消せなければどちらも false になる） */
   remove(
     project: Project,

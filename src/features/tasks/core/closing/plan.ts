@@ -53,8 +53,9 @@ export function createClosingPlans(d: ClosingPlanDeps): ClosingPlans {
     const branch = left.kind === "branch" ? left.branch : left.worktree.branch;
     const loss = await source.lossOf(project, left.kind === "branch" ? branchTarget(left.branch) : left.worktree, also);
     const recorded = branch === null ? [] : await leftovers.alsoIn(project, task, branch);
+    const moving_from = branch === null ? null : await source.movingFrom(project, branch);
     const drift = left.kind === "worktree" && !left.used_before ? "same" : await readDrift(project.repo_path, left.record?.tip ?? null, loss.tip);
-    if (left.kind === "branch") return { kind: "branch", branch: left.branch, loss, drift, also_in: recorded.map((t) => otherTask(task, t)) };
+    if (left.kind === "branch") return { kind: "branch", branch: left.branch, loss, moving_from, drift, also_in: recorded.map((t) => otherTask(task, t)) };
     const { worktree } = left;
     const folder = await source.folderOf(project, worktree);
     // ここから待ちを挟まない（チャットの様子は、git を待ったあとのいまのものにする）
@@ -73,6 +74,7 @@ export function createClosingPlans(d: ClosingPlanDeps): ClosingPlans {
       working: users.some((c) => d.runner.isBusy(c.id)),
       users: users.map((c) => c.id),
       loss,
+      moving_from,
       others: { tasks: [...rows.values()].map((t) => otherTask(task, t)), ...others },
       extras: folder.folder === "replaced" ? { ...extras, terminals: [] } : extras,
     };

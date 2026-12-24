@@ -29,7 +29,7 @@ export function TaskStartButton({
 }) {
   // 中の ref は分けて受ける（オブジェクトのまま pop.anchor を ref に渡すと React Compiler が外す）
   const { anchor, ...pop } = usePopover();
-  const s = useTaskStart(projectId, detail, button, state);
+  const s = useTaskStart(projectId, detail, button, state, pop.open);
   const close = () => {
     if (s.working) return;
     pop.close();

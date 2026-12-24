@@ -1,5 +1,6 @@
 // タスクの取り決めの型（ルートは src/features/tasks/core/routes.ts）。タスク = 番号付きのフォルダ（資料の置き場）と、DB に持つ管理の情報の組。
 // 番号がタスクの ID（プロジェクトごとの通し番号）。名前は DB に持たず、フォルダの名前の番号より後ろを読む
+import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { Actor } from "@shared/foundation/actors";
 import type { SendResult, TellResult } from "@shared/chat/send";
 import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
@@ -411,7 +412,7 @@ export interface LinkChatBody {
 }
 
 /**
- * 新しいチャットで頼む（1 件の画面の頼むボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす。
+ * 新しいチャットで頼む（1 件の画面の頼むボタン。new_worktree_branch があれば、new_worktree_base の元からそのブランチのワークツリーを作り、そこで動かす。
  * worktree_path があれば、いまあるそのワークツリーで動かす（レビューを実行したワークツリーで。どちらもなければ本体）
  */
 export interface NewTaskChatBody {
@@ -419,6 +420,8 @@ export interface NewTaskChatBody {
   /** 押したボタンの頼み方（いまの状態にそのボタンがなければ断る。移す先はボタンで決まる） */
   kind: TaskPromptKind;
   new_worktree_branch?: string;
+  /** そのブランチの元（new_worktree_branch と一緒に。省けば、ブランチがあれば取り出し、なければ本体のいまのブランチから作る） */
+  new_worktree_base?: WorktreeBase | null;
   worktree_path?: string;
   /** 新しいチャットの AI（省略時はプロジェクトの既定） */
   provider?: ProviderId;

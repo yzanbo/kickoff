@@ -1,17 +1,17 @@
 // worktrees が作業場所の飾り（workplaceDecor の actions）に出す、ワークツリーを作る・消す（履歴の左の一覧の「ワークツリー」と、その行の右クリック）
 import { worktreesApi } from "@/features/worktrees/ui/api/worktrees";
 import type { WorkplaceActions } from "@/foundation/ui/workplace/workplaceDecor";
-import { askNewWorktreeBranch } from "@/foundation/ui/workplace/WorkplacePicker";
+import { askNewWorktree } from "@/foundation/ui/workplace/newWorktreeAsk";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { confirmRemoveWorktree } from "./removeWorktreeFlow";
 
 export const worktreeActions: WorkplaceActions = {
-  // ブランチの名前を聞く（ほかの入口と同じ確認。AI の提案つき）
+  // ブランチの名前と元を聞く（ほかの入口と同じ確認。AI の提案つき）
   async create(projectId) {
-    const branch = await askNewWorktreeBranch(projectId);
-    if (!branch) return false;
-    worktreesStore.set(projectId, await worktreesApi.addWorktree(projectId, branch));
+    const made = await askNewWorktree(projectId, { from: null, onExisting: "checkout" });
+    if (!made) return false;
+    worktreesStore.set(projectId, await worktreesApi.addWorktree(projectId, made.branch, made.base));
     worktreesStore.invalidate(projectId);
     return true;
   },

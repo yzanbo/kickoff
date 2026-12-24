@@ -132,8 +132,8 @@ export function reviewPlaceOf(w: ReviewNewChatWorkplace, picked: string | null):
 export function reviewPlanOf(target: StartTarget, text: string, w: ReviewNewChatWorkplace, picked: string | null): { plan: StartPlan; record: TaskWorkplace | null } | null {
   const body = text.trim();
   if (body === "") return null;
-  if (target !== "new") return { plan: { kind: "existing", chatId: target, text: body, branch: null, worktreePath: null }, record: null };
-  if (w.kind === "impl") return { plan: { kind: "new_chat", text: body, branch: null, worktreePath: w.worktreePath }, record: null };
+  if (target !== "new") return { plan: { kind: "existing", chatId: target, text: body, newWorktree: null, worktreePath: null }, record: null };
+  if (w.kind === "impl") return { plan: { kind: "new_chat", text: body, newWorktree: null, worktreePath: w.worktreePath }, record: null };
   const place = reviewPlaceOf(w, picked);
-  return place === null ? null : { plan: { kind: "new_chat", text: body, branch: null, worktreePath: place.workplace.worktree_path }, record: place.workplace };
+  return place === null ? null : { plan: { kind: "new_chat", text: body, newWorktree: null, worktreePath: place.workplace.worktree_path }, record: place.workplace };
 }

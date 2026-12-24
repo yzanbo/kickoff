@@ -4,7 +4,7 @@ import type { GitBranchAction, GitLostCommits } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git, type Git } from "@/foundation/core/workplace/git";
 import { listRemotes, trackingOf } from "@/foundation/core/workplace/reads";
-import { gitOperation } from "./status";
+import { gitOperation } from "@/foundation/core/workplace/operation";
 
 /** ネットワークを使う操作（プッシュ・プル・フェッチ）の待ち時間 */
 export const NETWORK_TIMEOUT = 120_000;
@@ -85,8 +85,11 @@ export async function readLost(repo: string, range: string[]): Promise<GitLostCo
 /** 衝突せずに終わった */
 export const DONE = Object.freeze({ conflicts: [] as string[] });
 
+/** 消すブランチ（完全な名前）を、消してよいか確かめる（だめなら投げる）。間に予約が入らないよう、消す命令のすぐ前に呼ぶ */
+export type AssertDeletable = (refs: readonly string[]) => Promise<void>;
+
 /** ブランチの操作 1 つ（net は remote に触る git。衝突して止まったら衝突したファイルを返す） */
-export type BranchActionRunner<A extends GitBranchAction["action"]> = (repo: string, a: Extract<GitBranchAction, { action: A }>, net: Git) => Promise<{ conflicts: string[] }>;
+export type BranchActionRunner<A extends GitBranchAction["action"]> = (repo: string, a: Extract<GitBranchAction, { action: A }>, net: Git, assertDeletable: AssertDeletable) => Promise<{ conflicts: string[] }>;
 
 /** remote に触らない git の操作をして、衝突なしで終える */
 export const local = async (repo: string, args: string[]) => {

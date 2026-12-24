@@ -1,7 +1,9 @@
 import { readSetting, writeSetting, type SettingValue } from "@/foundation/ui/storage";
 import { choose, confirm } from "@/foundation/ui/kit/ask";
 import { countBusyAt } from "@/foundation/ui/workplace/workplace";
-import { askNewWorktreeBranch } from "@/foundation/ui/workplace/WorkplacePicker";
+import type { NewWorktree } from "@shared/foundation/worktreeBase";
+import type { OnExistingBranch } from "@/foundation/ui/workplace/baseFieldModel";
+import { askNewWorktree } from "@/foundation/ui/workplace/newWorktreeAsk";
 import { storage } from "@/features/chat/ui/storage";
 import { currentChats } from "@/features/chat/ui/store/knownChats";
 
@@ -43,20 +45,19 @@ async function chooseBusyWorkplaceAction(): Promise<Exclude<BusyWorkplaceAction,
 
 /**
  * 作業場所 path（null = 本体）へ送る・移す前の確かめ（新しいチャットを送る・作業場所を移す・タスクの頼むボタンで同じ流れ）。
- * ほかのチャット（except は数えない）が作業中でなければ聞かずに "here"。作業中なら chooseBusyWorkplaceAction で決め、新しいワークツリーならブランチを聞く
- * （initialBranch はその初めの名前）。
- * 返すのは "here"（このまま）・{ branch }（新しいワークツリーで）・null（やめた）
+ * ほかのチャット（except は数えない）が作業中でなければ聞かずに "here"。作業中なら chooseBusyWorkplaceAction で決め、新しいワークツリーならブランチの名前と元を聞く
+ * （initialBranch は初めの名前。はじめの元は path のブランチ = 選んだ場所の続きから始める）。
+ * 返すのは "here"（このまま）・NewWorktree（新しいワークツリーで）・null（やめた）
  */
 export async function checkBusyWorkplace(
   projectId: number,
   path: string | null,
-  { except, initialBranch }: { except?: number; initialBranch?: string } = {},
-): Promise<"here" | { branch: string } | null> {
+  { except, initialBranch, onExisting }: { except?: number; initialBranch?: string; onExisting: OnExistingBranch },
+): Promise<"here" | NewWorktree | null> {
   if (!isBusyAt(projectId, path, except)) return "here";
   const action = await chooseBusyWorkplaceAction();
   if (action !== "worktree") return action;
-  const branch = await askNewWorktreeBranch(projectId, initialBranch);
-  return branch ? { branch } : null;
+  return askNewWorktree(projectId, { from: path, initial: initialBranch, onExisting });
 }
 
 /**

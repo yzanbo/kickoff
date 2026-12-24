@@ -1,5 +1,6 @@
 import "./WorktreeBar.css";
 import { ExternalLink, Globe, GitPullRequest, GitPullRequestArrow, Sparkles, Trash2, TriangleAlert, WandSparkles } from "lucide-react";
+import { movingFromNote } from "@shared/chat/chatLive";
 import { PR_STATE_LABELS, prStateOf } from "@shared/git/prState";
 import { worktreesApi } from "@/features/worktrees/ui/api/worktrees";
 import { pullRequestSource } from "./pullRequests";
@@ -74,6 +75,8 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
     // 消す前に失うもの（コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット）を調べて知らせる
     // Kickoff が組の名前を割り当てたワークツリーならコンテナとデータも、このワークツリーの DB から作った接続・中で開いている内蔵ターミナルがあればそれも一緒に選ぶ
     const info = await worktreesApi.worktreeRemovalInfo(projectId, worktree).catch(() => null);
+    // 片付けはブランチも消すので、移る予約の元に選ばれていれば始めない（ワークツリーだけなら「消す」から消せる）
+    if (info?.branch && info.moving_from !== null) return void alert("いまは片付けられません", `${movingFromNote(info.branch, info.moving_from)}。`);
     const notes = info ? removalNotes(info, { deleteBranch: true }).map((note) => `・${note}`) : [];
     const confirm = {
       title: "ワークツリーを片付けますか？",

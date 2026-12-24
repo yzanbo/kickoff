@@ -163,10 +163,10 @@ test("reviewPlaceOf & reviewPlanOf: 確かめられないときは選んだ作�
   // 確かめられるとき: 新しいチャットは実装した作業場所で始め、記録は書き換えない
   assert.equal(reviewPlaceOf(impl, "main"), null);
   assert.deepEqual(reviewPlanOf("new", " 見てください ", impl, null), {
-    plan: { kind: "new_chat", text: "見てください", branch: null, worktreePath: "/wt/impl" },
+    plan: { kind: "new_chat", text: "見てください", newWorktree: null, worktreePath: "/wt/impl" },
     record: null,
   });
-  assert.deepEqual(reviewPlanOf(7, "見てください", impl, null), { plan: { kind: "existing", chatId: 7, text: "見てください", branch: null, worktreePath: null }, record: null });
+  assert.deepEqual(reviewPlanOf(7, "見てください", impl, null), { plan: { kind: "existing", chatId: 7, text: "見てください", newWorktree: null, worktreePath: null }, record: null });
   assert.equal(reviewPlanOf("new", "  ", impl, null), null);
 
   const pick = reviewNewChatWorkplaceOf({ kind: "unavailable", reason: "unknown", worktree_path: null, recorded: false }, [worktree("/wt/a", "feat/a")]);
@@ -175,11 +175,11 @@ test("reviewPlaceOf & reviewPlanOf: 確かめられないときは選んだ作�
   assert.equal(reviewPlanOf("new", "見てください", pick, null), null);
   assert.equal(reviewPlanOf("new", "見てください", pick, "/wt/gone"), null);
   assert.deepEqual(reviewPlanOf("new", "見てください", pick, "/wt/a"), {
-    plan: { kind: "new_chat", text: "見てください", branch: null, worktreePath: "/wt/a" },
+    plan: { kind: "new_chat", text: "見てください", newWorktree: null, worktreePath: "/wt/a" },
     record: { kind: "worktree", worktree_path: "/wt/a" },
   });
   assert.deepEqual(reviewPlanOf("new", "見てください", pick, "main"), {
-    plan: { kind: "new_chat", text: "見てください", branch: null, worktreePath: null },
+    plan: { kind: "new_chat", text: "見てください", newWorktree: null, worktreePath: null },
     record: { kind: "main", worktree_path: null },
   });
   // 初めから本体を選んでいるとき（使えるワークツリーがない）は、そのまま始められる

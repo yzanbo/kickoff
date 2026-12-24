@@ -117,6 +117,7 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
   const parts = featureParts(built, {
     runner: ["chat", () => apis.chat.runner],
     approvals: ["chat", () => apis.chat.approvals],
+    moveBases: ["chat", () => apis.chat.moveBases],
     requireTaskOf: ["chat", () => apis.chat.requireTaskOf],
     streamingText: ["chat", () => apis.chat.streamingText],
     mcpTools: ["chat", () => apis.chat.mcpTools],
