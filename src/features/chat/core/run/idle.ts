@@ -32,6 +32,9 @@ export interface IdleChatOptions {
   next?(ok: boolean): "send_next" | "deliver" | undefined;
 }
 
+/** いくつかのチャットをまとめて数えるときに選べるもの */
+export type IdleChatsOptions = Pick<IdleChatOptions, "check" | "forgetRecovery">;
+
 /** 確かめ直しで比べる送信待ちの形 */
 const queueSignature = (run: ChatRun) => JSON.stringify({ messages: run.outbox.later, paused: queuePaused(run.run), stops: run.outbox.stops });
 
@@ -91,11 +94,18 @@ export async function withIdleChat<T>(shell: RunShell, chatId: number, why: Prep
 /**
  * いくつかのチャットを、まとめて作業中に数えている間に fn を行う（子孫ごとほかのプロジェクトへ移すとき。1 件ずつ数えると、順に変えている間に、
  * まだ順の来ていないチャットが作業を始められる）。数える前に全員を見て、1 件でも作業中・作業場所の片付け中なら、どれも数えずに 409
- * （check: false = 呼ぶ側が、待ちを挟まずに確かめた）。fn の中で、同じチャットを withIdleChat でもう一度数えてよい。
+ * （check: false = 呼ぶ側が、待ちを挟まずに確かめた）。fn の中で、同じチャットを withIdleChat・withIdleChats でもう一度数えてよい。
  * 終わったら（失敗でも）全員を作業していないに戻す。数えている間に出す箱が変わった（指示が届いた・止めた送信待ちを送るに戻した）チャットだけ、
  * 預かり（なければ送信待ちの次）を送る（ほかのチャットの、前から留めてある送信待ちは動かさない）
  */
-export async function withIdleChats<T>(shell: RunShell, chatIds: readonly number[], why: PrepareReason, action: string, fn: () => Promise<T>, { check = true }: Pick<IdleChatOptions, "check"> = {}): Promise<T> {
+export async function withIdleChats<T>(
+  shell: RunShell,
+  chatIds: readonly number[],
+  why: PrepareReason,
+  action: string,
+  fn: () => Promise<T>,
+  { check = true, forgetRecovery = false }: IdleChatsOptions = {},
+): Promise<T> {
   if (check) for (const id of chatIds) shell.requireIdle(id, action);
   let finish = () => {};
   const finished = new Promise<void>((resolve) => void (finish = resolve));
@@ -104,7 +114,7 @@ export async function withIdleChats<T>(shell: RunShell, chatIds: readonly number
   const counting = chatIds.map((id) => {
     const run = shell.runs.get(id);
     const before = run.outbox;
-    return withIdleChat(shell, id, why, action, () => finished, { check: false, next: () => (run.outbox === before ? undefined : "deliver") });
+    return withIdleChat(shell, id, why, action, () => finished, { check: false, forgetRecovery, next: () => (run.outbox === before ? undefined : "deliver") });
   });
   try {
     return await fn();

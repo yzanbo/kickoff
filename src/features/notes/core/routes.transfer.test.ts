@@ -135,6 +135,29 @@ test("欄の間: フォルダごと動かしている途中に、まだ移して
   assert.equal(provider.lastCwd, other.repo_path);
 });
 
+test("欄の間: 会話を写す間に行き先のプロジェクトをしまったら断り、ファイルを元の場所へ戻す（チャットは 1 件も移さず、ノートとのつながりも変えない）", async () => {
+  const ctx = await setupTransfer();
+  const { project, other, store, provider, create, noteChat, dirOf } = ctx;
+  const files = ["設計/画面.md", "設計/DB.md"];
+  const ids: number[] = [];
+  for (const file of files) {
+    await create(project.id, file);
+    ids.push(await noteChat(project.id, file));
+  }
+  const look = () => ids.map((id) => [store.chats.get(id)?.project_id, store.chats.get(id)?.note_path, store.chats.get(id)?.session_id, store.events.list(id).length]);
+  const before = look();
+  provider.onCopy = () => {
+    provider.onCopy = null;
+    store.projects.update(other.id, { archived_at: new Date().toISOString() });
+  };
+  const refused = await ctx.call("POST", `/api/projects/${project.id}/notes/move`, { from: "設計", to: "前の設計", to_project_id: other.id });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /アーカイブしたプロジェクト「もう 1 つ」へは、チャットを移せません/);
+  assert.deepEqual(look(), before);
+  const [from, to] = [await dirOf(project.id), await dirOf(other.id)];
+  assert.deepEqual([...files.map((file) => fs.existsSync(path.join(from, file))), fs.existsSync(path.join(to, "前の設計"))], [true, true, false]);
+});
+
 test("欄の間: 動かしたノートの外の画像の許可も行き先のプロジェクトへ付いていき、元の場所では外れる", async () => {
   const { project, other, api, create, move } = await setupTransfer();
   await create(project.id, "絵.md");

@@ -56,7 +56,7 @@ export { workdirOf } from "./workdir";
 export { resumePointBefore } from "./sessionPoints";
 export { continuationAt, copyExactly, copyPlanOf, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
-export { replaceSession, type SessionTrash } from "./sessionSwitch";
+export { replaceSession, type CopiedSession, type SessionTrash } from "./sessionSwitch";
 export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateCheck, TrustCheck } from "./ports";
 export { archiveChatFamily, updateChat } from "./update";
 export type { ChatStoreDeps, ChatStores, SessionCopyStores } from "./stores";

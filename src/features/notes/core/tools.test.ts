@@ -16,6 +16,7 @@ import { NoteService } from "./service";
 import { moveNoteToolGroup, notePathIn, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
+import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 
 /** 組のツールを chatId のチャットから呼ぶ */
 const callIn = (group: AiToolGroup, chatId: number, args: Record<string, unknown>) => callDef(group.open(testTurn({ chatId }))![0], args);
@@ -52,11 +53,12 @@ function setup() {
   const published: BusEvent[] = [];
   // チャットを移す関数の代わり（区切り・セッションの写しは workplaceMove のテストで見る。ここはプロジェクトだけ移す）
   const busy = new Set<number>();
-  const moveChat = async (chatId: number, input: { projectId?: number }) => {
-    store.chats.write(chatId, { project_id: input.projectId, group_id: null, worktree_path: null });
-    return store.chats.get(chatId)!;
+  const moveChats: WorkplaceMoveApi["moveToProject"] = async (ids, projectId, { along } = {}) => {
+    for (const id of ids) store.chats.write(id, { project_id: projectId, group_id: null, worktree_path: null });
+    along?.();
+    return ids.map((id) => store.chats.get(id)!);
   };
-  const transfer = createNoteTransfer({ notes: service, store, occupiedBy: (chatId) => (busy.has(chatId) ? "busy" : null), withIdleChats: (_ids, _why, _action, fn) => fn(), moveChat, common, refusalOf: () => null });
+  const transfer = createNoteTransfer({ notes: service, store, occupiedBy: (chatId) => (busy.has(chatId) ? "busy" : null), withIdleChats: (_ids, _why, _action, fn) => fn(), moveChats, common, refusalOf: () => null });
   // AI に見せないノートの場所（テストが足す）
   const hidden: string[] = [];
   // 見つからないノートの探し方（テストが足す）

@@ -11,14 +11,15 @@ import type { UploadStore } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { AiWorkplaceDeps } from "./aiWorkplace";
-import { createMover, type ProjectMoved } from "./move";
+import { createMover, type WorkplaceMover } from "./move";
+import type { ProjectMoved } from "./moveChats";
 import { reserveMove } from "./reserve";
 import { workplaceMoveRoutes } from "./routes";
 import type { RunningTerminalsPort } from "./target";
 import { workplaceMoveTurnParts, workplaceToolGroup } from "./tools";
 
 export type { RunningTerminalsPort } from "./target";
-export type { ProjectMoved } from "./move";
+export type { ProjectMoved } from "./moveChats";
 
 export interface WorkplaceMoveDeps {
   chat: Pick<ChatApi, "store" | "runner" | "moveBases" | "addTurnContributor" | "sessionTrash" | "chatParam">;
@@ -31,9 +32,8 @@ export interface WorkplaceMoveDeps {
   trash: Pick<TrashApi, "addSweepStep">;
 }
 
-export interface WorkplaceMoveApi {
-  /** チャットの作業場所を移す（作業場所が変わる道はすべてここ。利用者が移すときは作業中なら 409） */
-  move: ReturnType<typeof createMover>;
+/** 移す関数は 1 件の move と、ほかのプロジェクトへまとめて移す moveToProject（作業場所が変わる道はすべてこの 2 つ） */
+export interface WorkplaceMoveApi extends WorkplaceMover {
   /** 作業場所で動いている内蔵ターミナルを聞く関数を受ける（terminal が createTerminal の中で登録する） */
   provideRunningTerminals(port: RunningTerminalsPort): void;
   /** チャットをほかのプロジェクトへ移したときを聞く（子チャットもそれぞれ。tasks が createTasks の中で登録し、タスクとのつながりを外す） */
@@ -47,7 +47,8 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   const { store, runner, moveBases, sessionTrash } = deps.chat;
   const projectMoved: ((moved: ProjectMoved) => void)[] = [];
   const placeMoved: ((chatId: number, from: WorkplaceRef) => void)[] = [];
-  const move = createMover({
+  const mover = createMover({
+    bus: k.bus,
     store,
     providers: deps.ai.providers,
     sessionTrash,
@@ -76,7 +77,7 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
     const chats = store.chats.list({ projectId: project.id, includeArchived: true });
     for (const chat of chats) {
       const to = chat.worktree_path ? (moves.get(chat.worktree_path) ?? null) : null;
-      await move(chat.id, { worktreePath: to, reason: "folder_moved", fromDir: chat.worktree_path ?? project.repo_path });
+      await mover.move(chat.id, { worktreePath: to, reason: "folder_moved", fromDir: chat.worktree_path ?? project.repo_path });
     }
     // ゴミ箱にあるチャットも付け替える（戻したときに消えた作業場所を指さないように）
     const used = new Set(chats.flatMap((chat) => (chat.worktree_path ? [chat.worktree_path] : [])));
@@ -84,15 +85,15 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   });
   // AI の移す予約と、片付けの予約の読み取り（作業の終わりの予約は chat の入れ物）
   const reservations: AiWorkplaceDeps["reservations"] = {
-    reserve: (chatId, plan) => reserveMove({ store, runner, terminals, workplace, now, moveBases, move }, chatId, plan),
+    reserve: (chatId, plan) => reserveMove({ store, runner, terminals, workplace, now, moveBases, mover }, chatId, plan),
     cancel: (chatId) => runner.cancelTurnEnd(chatId, "move_workplace") !== null,
     finishing: (chatId) => runner.hasTurnEnd(chatId, "finish_worktree"),
     reservedFolders: () => runner.reservedFolders(),
   };
   return {
     name: "workplaceMove",
-    api: { move, provideRunningTerminals: (port) => void (running = port), onProjectMoved: (fn) => void projectMoved.push(fn), onMoved: (fn) => void placeMoved.push(fn) },
+    api: { ...mover, provideRunningTerminals: (port) => void (running = port), onProjectMoved: (fn) => void projectMoved.push(fn), onMoved: (fn) => void placeMoved.push(fn) },
     aiTools: [workplaceToolGroup({ store, reservations, isBusy: (chatId) => runner.isBusy(chatId), terminals, now })],
-    routes: [workplaceMoveRoutes({ store, runner, move, terminals, workplace, now, moveBases, chatParam: deps.chat.chatParam })],
+    routes: [workplaceMoveRoutes({ store, runner, mover, terminals, workplace, now, moveBases, chatParam: deps.chat.chatParam })],
   };
 }

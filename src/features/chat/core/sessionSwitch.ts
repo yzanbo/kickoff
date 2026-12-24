@@ -28,24 +28,36 @@ export async function switchAfterCompact(
   if (!chat || !old) return null;
   const trimmed = await trim(old, cwd);
   if (!trimmed) return null;
-  await replaceSession({ store, trash: deps.trash }, chat, trimmed, "圧縮より前");
+  const discardOld = tx(store.db, () => replaceSession({ store, trash: deps.trash }, chat, trimmed, "圧縮より前"));
+  await discardOld();
   return trimmed.sessionId;
+}
+
+/** 写して作った新しいセッションと、元の記録のファイル */
+export interface CopiedSession {
+  sessionId: string;
+  previousFile: string;
 }
 
 /**
  * チャットのセッションを、写して作った新しいセッション（made）に乗り換える（記録のセッションも付け替える。長いチャットの乗り換え・作業場所の移動）。
- * 元の会話の写し元は、新しいセッションに引き継ぐ。元の記録は、元の会話を写した子チャットや、分岐したチャットなどほかのチャットがまだ指していなければゴミ箱へ（返すのはその待ち。label はゴミ箱の行の「〜の」のあと）
+ * 元の会話の写し元は、新しいセッションに引き継ぐ。ここでは書くだけなので、呼ぶ側のトランザクションの中で呼び、確定したあとで、返した関数で元の記録を片付ける
+ * （書けなかったのに元の記録を捨てない）: 元の会話を写した子チャットや、分岐したチャットなどほかのチャットがまだ指していなければゴミ箱へ（label はゴミ箱の行の「〜の」のあと）
  */
-export function replaceSession(deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | SessionCopyStores>; trash?: SessionTrash }, chat: Chat, made: { sessionId: string; previousFile: string }, label: string): Promise<void> {
-  const { store } = deps;
+export function replaceSession(
+  { store, trash }: { store: Pick<ChatStoreDeps, "chats" | "events" | SessionCopyStores>; trash?: SessionTrash },
+  chat: Chat,
+  made: CopiedSession,
+  label: string,
+): () => Promise<void> {
   const old = chat.session_id;
-  tx(store.db, () => {
-    if (old) {
-      store.events.remapSession(chat.id, old, made.sessionId);
-      store.sessionSources.inherit(old, made.sessionId);
-    }
-    store.chats.update(chat.id, { session_id: made.sessionId });
-  });
-  if (!old || store.sessionUse.isHeld(old)) return Promise.resolve();
-  return deps.trash?.(old, made.previousFile, { chat, label: `会話記録（「${chatName(chat, "ui")}」の${label}）` }) ?? Promise.resolve();
+  if (old) {
+    store.events.remapSession(chat.id, old, made.sessionId);
+    store.sessionSources.inherit(old, made.sessionId);
+  }
+  store.chats.update(chat.id, { session_id: made.sessionId });
+  return async () => {
+    if (!old || store.sessionUse.isHeld(old)) return;
+    await trash?.(old, made.previousFile, { chat, label: `会話記録（「${chatName(chat, "ui")}」の${label}）` });
+  };
 }
