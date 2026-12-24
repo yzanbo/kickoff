@@ -7,6 +7,7 @@ import { setup, until } from "@/app/core/testing/testServer";
 import type { BusEvent } from "@shared/foundation/contract";
 import { inProcessWorker } from "@/features/database/testing/inProcessWorker";
 import { databaseServiceOf, sqliteBody } from "./testing";
+import type { WorkerMessage, WorkerMethods, WorkerRequest } from "@shared/database/workerProtocol";
 import { DbWorkerClient } from "./workerClient";
 
 test("接続を消すと、その接続のワーカーの接続（SQL のタブの途中のトランザクションも）を閉じる。ほかの接続はそのまま", async () => {
@@ -140,6 +141,26 @@ test("行の保存: 接続を切る・消すと、つなぐ先を用意してい
     void Promise.resolve(close(late)).catch(() => {});
     assert.ok(seen.includes("止める"));
     seen.length = 0;
+  }
+  client.stop();
+});
+
+test("行の保存: 接続を切る・消すと、ワーカーで順番を待っている保存も閉じる（SQLite に送った保存は止めないので、閉じる頼みに入れないと流れる）", async () => {
+  const core = setup({ features: ["database"] });
+  const { store, project } = core;
+  new DatabaseSync(path.join(project.repo_path, "app.db")).close();
+  const sent: WorkerMessage[] = [];
+  const client = new DbWorkerClient(() => ({ send: (m) => void sent.push(m), onMessage: () => {}, onExit: () => {}, kill: () => {} }));
+  const databases = databaseServiceOf(core, { client });
+  for (const how of ["切る", "消す"]) {
+    const connection = store.dbConnections.create(project.id, sqliteBody());
+    void databases.applyEdits({ connection, project, workdir: null }, { path: { database: "main", schema: null }, table: "t", edits: [{ kind: "insert", values: { a: "1" } }], write: false }).catch(() => {});
+    await until(() => sent.length > 0);
+    void Promise.resolve(how === "切る" ? databases.disconnect(connection, false) : databases.removeConnection(connection.id)).catch(() => {});
+    const [apply, close] = sent.splice(0) as WorkerRequest[];
+    assert.equal(close?.method, "closeMatching");
+    const { session } = apply?.params as WorkerMethods["apply"]["params"];
+    assert.ok((close?.params as WorkerMethods["closeMatching"]["params"]).prefixes.some((prefix) => session.startsWith(prefix)));
   }
   client.stop();
 });

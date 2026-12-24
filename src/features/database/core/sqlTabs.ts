@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { editStatements } from "@shared/database/dbEdit";
 import { isReadOnlyStatement } from "@shared/database/sqlStatements";
 import { connectionPlaceOf, tableConnectionOf } from "@shared/database/runPlace";
-import { sessionName } from "@shared/database/session";
+import { DB_SESSION_KINDS, sessionName, type DbSessionKind } from "@shared/database/session";
 import { DB_DIALECTS } from "@shared/database/dialect";
 import { DB_SQL_MAX_ROWS, type DbConnection, type DbEngine } from "@shared/database/types";
 import type { DbDisconnectResult, DbEditsBody, DbEditsResult, DbSqlBody } from "@shared/database/api";
@@ -42,12 +42,12 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
     }
   };
 
-  /** 消した接続のワーカーの接続（木・SQL のタブ・AI）をすべて閉じる（SSH トンネルも残さない） */
+  /** 消した・切る接続のワーカーの接続（木・SQL のタブ・行の保存・AI）をすべて閉じる（SSH トンネルも残さない） */
   const forgetConnection = async (id: number) => {
-    const prefixOf = (kind: "shared" | "sql" | "ai" | "edit") => sessionName({ kind, connectionId: id, key: "" });
+    const prefixOf = (kind: DbSessionKind) => sessionName({ kind, connectionId: id, key: "" });
     abortClosing((session) => session.startsWith(prefixOf("sql")) || session.startsWith(prefixOf("edit")));
     if (!client.running) return;
-    await client.request("closeMatching", { prefixes: (["shared", "sql", "ai"] as const).map(prefixOf), cleanup_for: id });
+    await client.request("closeMatching", { prefixes: DB_SESSION_KINDS.map(prefixOf), cleanup_for: id });
   };
 
   return {
