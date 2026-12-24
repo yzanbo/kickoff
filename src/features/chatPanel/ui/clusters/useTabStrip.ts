@@ -90,7 +90,8 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
       linkedChatOf: (k) => (showChat && home ? chatIdOf(k) : null),
       scope: sidebarOrder.scope,
     });
-    if (place?.by !== "manual") return place?.by ?? null;
+    if (place === null) return null;
+    if (place.by === "pane") return place.at;
     const { moved, target, side } = place;
     const projectId = chats.find((c) => c.id === moved)?.project_id;
     return projectId === undefined ? null : () => manual.move(projectId, moved, target, side);

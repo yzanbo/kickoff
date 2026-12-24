@@ -6,7 +6,7 @@ import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { TEST_TIME } from "@shared/foundation/testing/data";
 import { makeGroup } from "@shared/groups/testing";
 import { browserTab, chatTab, newChatTab, terminalTab, type PanelTab } from "@/features/panel/ui";
-import { chatCluster, OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, groupSeeds, moveClusterGroup, orderLikeSidebar, paneIndexOf, pinnedTabsFirst, shownClusters, visibleClusterTabs } from "./tabClusters";
+import { chatCluster, OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, groupSeeds, moveClusterGroup, orderLikeSidebar, pinnedTabsFirst, shownClusters, visibleClusterTabs } from "./tabClusters";
 import { bucketChats, CHAT_GROUPINGS, CHAT_ORDERS, chatListOptions, draftHead, type BucketHead } from "@/features/chatList/ui";
 
 const group = (id: number, position: number, hue = 0) => makeGroup(id, { position, hue });
@@ -117,17 +117,6 @@ test("まとまりの中の固定: 固定したチャットのタブを前へ。
   const wt = { ...head("p1/w:x", "worktree"), tabs: ["c4", "web"] };
   const clusters = pinnedTabsFirst([main, wt], chatIdOf, (id) => id === 2 || id === 3);
   assert.deepEqual(clusters.map((c) => [c.key, c.tabs]), [["p1/w:main", ["c2", "new", "c3", "c1"]], ["p1/w:x", ["c4", "web"]]]);
-});
-
-test("タブのまとめ方: 見た目の並びで落とす位置を、ペインの並びの位置に直す", () => {
-  const pane = ["a", "b", "c", "d"];
-  const display = ["a", "d", "b", "c"];
-  assert.equal(paneIndexOf(0, display, pane), 0);
-  // 見た目で 2 番目（d）の前 = ペインでは d の位置
-  assert.equal(paneIndexOf(1, display, pane), 3);
-  assert.equal(paneIndexOf(2, display, pane), 1);
-  // いちばん後ろ
-  assert.equal(paneIndexOf(4, display, pane), 4);
 });
 
 test("タブのまとめ方: 畳んだまとまりは、ペインで表示中のタブだけを残す", () => {

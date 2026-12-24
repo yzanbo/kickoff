@@ -11,7 +11,6 @@ import { chatKey, chatTab, kindOf, openTab, panelSettings, tabGroupAttrs, type S
 import { ClusterShortItem } from "./clusters/ClusterShortItem";
 import { HiddenGroupItems } from "./clusters/HiddenGroupItems";
 import { TabClusterHead } from "./clusters/TabClusterHead";
-import { paneIndexOf } from "./clusters/tabClusters";
 import { joinDropHandlers, useClusterTabDrop } from "./clusters/useClusterTabDrop";
 import { useTabStrip } from "./clusters/useTabStrip";
 import { ArchivedChatsItem } from "./tabs/ArchivedChatsItem";
@@ -21,7 +20,7 @@ import { openNewChat } from "./drafts/panelDrafts";
 /**
  * チャットのパネル・チャットの別ウィンドウ・チャットの画面の右の欄のタブの並べ方（欄の Strip）。
  * タブのまとめ方（グループ別・作業場所別）を選んでいるときは、まとまりごとに頭に名前を付けて並べる（並べ方は useTabStrip。
- * ブラウザのタブのグループと同じ。まとまりの中はペインの並びのまま。ドラッグで落とす位置は見た目の並びからペインの並びに直す）。
+ * ブラウザのタブのグループと同じ。まとまりの中はペインの並びのまま）。
  * タブに出す項目（「表示」のメニューの「タブに出す項目」）とタブに添えるグループ名もここで決める
  */
 export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: StripProps) {
@@ -111,7 +110,6 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
     {
       lead,
       grouped: clusters !== null,
-      toPaneIndex: (i) => paneIndexOf(i, display, pane.tabs),
       placeOf: strip.placeOf,
     },
   );

@@ -170,10 +170,10 @@ export interface TabLook {
 }
 
 /**
- * タブをタブの列に落としたときの並べ方: pane = ペインの並びの、落とした位置へ移す / 関数 = 別に決めている並びを変える（落としたら呼ぶ）/
- * null = 並びは変わらない（入る位置の線を出さず、落としても何もしない）
+ * タブをタブの列に落としたときの並べ方: 数 = ペインの並びの、何番目のタブの前へ移すか（移す前の並びで数え、いちばん後ろは並びの長さ）/
+ * 関数 = 別に決めている並びを変える（落としたら呼ぶ）/ null = 並びは変わらない（入る位置の線を出さず、落としても何もしない）
  */
-export type TabPlace = "pane" | (() => void) | null;
+export type TabPlace = number | (() => void) | null;
 
 /** 並べ方がタブの列の外枠に渡すもの（どれもなければ、ペインの並びのまま並べる） */
 export interface StripOrder {
@@ -181,10 +181,8 @@ export interface StripOrder {
   lead?: ReactNode;
   /** まとまりごとに枠に入れて並べている（枠には tabGroupAttrs を付ける） */
   grouped?: boolean;
-  /** 見た目の並びの位置をペインの並びの位置に直す（ドラッグで落としたとき） */
-  toPaneIndex?(index: number): number;
   /**
-   * この欄のタブ key を、見た目の並びの slot に落としたときの並べ方（なければ、いつもペインの並び）。group はカーソルのあるまとまりの枠のキー（枠の外なら null）。
+   * タブ key を、見た目の並びの slot に落としたときの並べ方（なければ、ペインの並びの同じ位置）。ほかのペイン・ウィンドウから来たタブも渡す。group はカーソルのあるまとまりの枠のキー（枠の外なら null）。
    * 線を出すかと落としたときにすることを、どちらもこれで決める（線のとおりに入るように）
    */
   placeOf?(key: string, slot: InsertSlot, group: string | null): TabPlace;

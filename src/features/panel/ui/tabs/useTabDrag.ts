@@ -18,11 +18,8 @@ const TAB_MIME = "application/x-kickoff-panel-tab";
 /** ドラッグを始めたとき、タブの中でつかんだ位置（左上から。ウィンドウの外で離したら、新しいウィンドウのタブがぴったり重なるように置く） */
 let grab = { x: 0, y: 0 };
 
-/** 見た目の並びの位置がそのままペインの並びの位置（まとめて並べ替えていないとき） */
-const samePaneIndex = (index: number) => index;
-
-/** いつもペインの並びの、落とした位置へ移す（並びを別に決めているタブのない欄） */
-const inPaneOrder = (): TabPlace => "pane";
+/** 見た目の並びがペインの並びのままの欄: 落とした位置へ移す */
+const inPaneOrder = (_key: string, slot: InsertSlot): TabPlace => slot.index;
 
 /** まとまりの枠に付ける属性（key はまとまりのキー）。タブの列（slotAt）が、どの枠の上にいるかを読む */
 export const tabGroupAttrs = (key: string) => ({ "data-tab-group": key });
@@ -132,11 +129,10 @@ export function useTabDrag(panel: PanelController) {
       },
     }),
     /**
-     * タブの列に付ける（落とすとそのペインの、その位置へ移す）。toPaneIndex: 見た目の並びの位置をペインの並びの位置に直す
-     * （タブをまとめて並べ替えて見せているとき。印の位置 insertAt は見た目の並びのまま）。placeOf: 落としたときの並べ方。
+     * タブの列に付ける（落とすとそのペインの、その位置へ移す）。placeOf: 落としたときの並べ方（印の位置 insertAt は見た目の並びのまま）。
      * 何も変わらない所（null）でも preventDefault はする（まとまりの枠へ落とす操作は、この枠が落とせることに乗っている）
      */
-    barProps: (paneId: string, { toPaneIndex = samePaneIndex, placeOf = inPaneOrder }: Pick<StripOrder, "toPaneIndex" | "placeOf">) => ({
+    barProps: (paneId: string, { placeOf = inPaneOrder }: Pick<StripOrder, "placeOf">) => ({
       onDragOver: (e: DragEvent<HTMLElement>) => {
         if (!accepts(e) && !movingMime(e)) return;
         e.preventDefault();
@@ -156,7 +152,12 @@ export function useTabDrag(panel: PanelController) {
         if (mime) {
           const moving = parseMovingTab(e.dataTransfer.getData(mime));
           e.preventDefault();
-          if (moving) panel.moveTab(takeMovingTab(panel.key, moving), paneId, toPaneIndex(slot.index));
+          if (moving) {
+            const key = takeMovingTab(panel.key, moving);
+            const place = placeOf(key, slot, group);
+            // もうこのペインにあるチャットのタブは、サイドバーの順の所に出す（ほかのウィンドウから戻しただけで、サイドバーの並びを変えない）
+            if (typeof place === "number") panel.moveTab(key, paneId, place);
+          }
           reset();
           return;
         }
@@ -164,7 +165,7 @@ export function useTabDrag(panel: PanelController) {
         e.preventDefault();
         const key = dropped() ?? dragging;
         const place = placeOf(key, slot, group);
-        if (place === "pane") panel.moveTab(key, paneId, toPaneIndex(slot.index));
+        if (typeof place === "number") panel.moveTab(key, paneId, place);
         else place?.();
         reset();
       },

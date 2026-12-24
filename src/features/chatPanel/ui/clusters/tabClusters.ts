@@ -116,15 +116,6 @@ export function visibleClusterTabs(cluster: TabCluster, collapsed: boolean, acti
   return collapsed ? cluster.tabs.filter((key) => key === active) : cluster.tabs;
 }
 
-/**
- * 見た目の並びでの落とす位置（何番目のタブの前か）を、ペインの並びの位置に直す（まとめて並べ替えて見せているとき、
- * ドラッグで落とす位置は見た目の並びで決まるため）。いちばん後ろはペインの最後
- */
-export function paneIndexOf(displayIndex: number, display: readonly string[], paneTabs: readonly string[]): number {
-  const key = display[displayIndex];
-  return key === undefined ? paneTabs.length : paneTabs.indexOf(key);
-}
-
 /** タブのチャットの ID（チャットのタブでなければ null） */
 type ChatIdOf = (key: string) => number | null;
 
