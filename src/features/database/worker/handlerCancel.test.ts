@@ -66,3 +66,22 @@ test("DB ワーカー: 止める頼みが DB に届き終わるまで、同じ�
   db.hangUp();
   assert.equal((await second).ok, false);
 });
+
+test("DB ワーカー: DB との接続が切れたら、コミットは失敗にし（変更は消えている）、取り消しは済んだことにする", async (t) => {
+  const db = await fakePostgres();
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const finish = (id: number, method: "commit" | "rollback") => handler.handle({ id, method, params: { session: "s" } });
+  const lose = async (id: number) => {
+    const running = handler.handle(query(id, db.target, "select 1"));
+    await until(() => db.statements.length === id);
+    db.hangUp();
+    await running;
+  };
+  await lose(1);
+  const commit = await finish(10, "commit");
+  assert.ok(!commit.ok);
+  assert.match(commit.error, /コミットしていない変更は、取り消されました/);
+  await lose(2);
+  assert.deepEqual(await finish(11, "rollback"), { id: 11, ok: true, result: { in_transaction: false } });
+});

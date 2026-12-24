@@ -10,7 +10,7 @@ import { useController } from "@/foundation/ui/store";
 import type { DbSqlTab } from "@/features/database/ui/dbClientTabs";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { estimateRowsBytes, useResultBudget } from "@/features/database/ui/state/resultBudget";
-import { connectionCuts, isSqlClosed, isSqlPending, setSqlPending } from "@/features/database/ui/state/sqlSessions";
+import { connectionCuts, isSqlClosed, isSqlPending, refreshSqlPending, setSqlPending } from "@/features/database/ui/state/sqlSessions";
 import type { useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
 import { createSqlRunner, type SqlPort, type SqlTarget } from "./sqlRunner";
 import { useIdleFinish } from "./useSqlTabLife";
@@ -25,10 +25,7 @@ const sqlPort: SqlPort = {
     return result;
   },
   cancel: (t) => void dbApi("POST /api/projects/:projectId/db-connections/:connectionId/sessions/:session/cancel", sessionOf(t)).catch(() => {}),
-  refreshPending: (t) =>
-    dbApi("GET /api/projects/:projectId/db-connections/:connectionId/sessions/:session", sessionOf(t))
-      .then((s) => setSqlPending(t.tabKey, s.in_transaction))
-      .catch(() => {}),
+  refreshPending: (t) => refreshSqlPending(t.projectId, t.connectionId, t.tabKey),
   isPending: isSqlPending,
   isClosed: isSqlClosed,
   cuts: connectionCuts,
@@ -76,7 +73,11 @@ export function useSqlRun({ tab, connection, worktree, active, pending, write }:
         setSqlPending(tab.key, st.in_transaction);
         runner.resume();
       },
-      (e: unknown) => alert(how === "commit" ? "コミットできませんでした" : "取り消せませんでした", errorMessage(e)),
+      async (e: unknown) => {
+        // 変更が消えていれば印も外す（残ると、またコミットできるように見える）
+        await sqlPort.refreshPending(target);
+        await alert(how === "commit" ? "コミットできませんでした" : "取り消せませんでした", errorMessage(e));
+      },
     );
     setFinishing(false);
   };

@@ -158,14 +158,24 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     commit: ({ session }) =>
       serial(session, async () => {
         const driver = existing(session);
-        await driver?.commit();
-        return { in_transaction: driver?.inTransaction() ?? false };
+        // 何もせずに済んだと返すと、消えた変更をコミットできたように見える
+        if (!driver?.alive()) {
+          await dropSession(session);
+          throw new Error("DB との接続が閉じていたので、コミットできません。コミットしていない変更は、取り消されました");
+        }
+        await driver.commit();
+        return { in_transaction: driver.inTransaction() };
       }),
     rollback: ({ session }) =>
       serial(session, async () => {
         const driver = existing(session);
-        await driver?.rollback();
-        return { in_transaction: driver?.inTransaction() ?? false };
+        // 閉じた・切れた接続の変更は、DB の側でもう取り消されている
+        if (!driver?.alive()) {
+          await dropSession(session);
+          return { in_transaction: false };
+        }
+        await driver.rollback();
+        return { in_transaction: driver.inTransaction() };
       }),
     // 閉じるのは待たない（流している文ごと閉じる）
     close: async ({ session }) => ({ closed: await dropSession(session) }),

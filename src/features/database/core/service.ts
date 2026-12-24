@@ -27,7 +27,7 @@ interface Options {
   appDataRoot: string;
   /** AI の SQL の結果を書き出す CSV の置き場所（省けば OS の一時フォルダの <保存先の名前>-db。テストは一時フォルダの中） */
   exportRoot?: string;
-  /** 接続の状態の知らせ（SSE の db_connection_state。省けば知らせない） */
+  /** 接続の状態と、消えたトランザクションの知らせ（SSE の db_connection_state・db_transactions_lost。省けば知らせない） */
   publish?: (event: BusEvent) => void;
   /** SQL のタブの「AI に頼む」の AI（省けば頼めない） */
   providers?: AiApi["providers"];
@@ -62,6 +62,11 @@ export function createDatabaseService(opts: Options) {
   client.onEvent = (event) => {
     if (event.event === "prep_run" && store.dbConnections.get(event.connection_id)) store.dbPrepRuns.add(event.connection_id, event.kind, event.command, event.ok);
     if (event.event === "session") countSession(event.name, event.open);
+  };
+  // 画面の「コミットしていない」の印はコアに聞くまで残るので、消えたことを知らせる（残ると、コミットできるように見える）
+  client.onTransactionsLost = (names) => {
+    const sessions = names.map(parseSession).flatMap((s) => (s?.kind === "sql" ? [s.key] : []));
+    if (sessions.length > 0) opts.publish?.({ type: "db_transactions_lost", sessions });
   };
 
   return {

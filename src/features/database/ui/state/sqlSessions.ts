@@ -13,6 +13,19 @@ export const setSqlPending = (key: string, inTransaction: boolean) => pending.se
 /** そのタブがトランザクションの途中か（描く中では useSqlPending で読む） */
 export const isSqlPending = (key: string): boolean => pending.has(key);
 
+/** トランザクションの途中かをコアに聞き直して、印をそろえる（失敗しても投げない） */
+export const refreshSqlPending = (projectId: number, connectionId: number, key: string): Promise<void> =>
+  dbApi("GET /api/projects/:projectId/db-connections/:connectionId/sessions/:session", dbSession(projectId, connectionId, key))
+    .then((s) => setSqlPending(key, s.in_transaction))
+    .catch(() => {});
+
+/** 変更が消えたタブの印を外し、このウィンドウで印の付いていたタブの数を返す */
+export function dropLostTransactions(keys: readonly string[]): number {
+  const lost = keys.filter(isSqlPending);
+  for (const key of lost) setSqlPending(key, false);
+  return lost.length;
+}
+
 /** 閉じた SQL のタブ（キーは使い回さないので、外さない） */
 const closed = new Set<string>();
 
@@ -64,6 +77,8 @@ export async function finishSession(projectId: number, c: DbConnection, session:
     try {
       if (choice === "commit") await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/sessions/:session/commit", dbSession(projectId, c.id, session));
     } catch (e) {
+      // 変更が消えていれば印も外す（残ると、またコミットできるように見える）
+      await refreshSqlPending(projectId, c.id, session);
       await alert("コミットできませんでした", errorMessage(e));
       return false;
     }

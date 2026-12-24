@@ -21,6 +21,7 @@
   "db_backup",
   "db_connection_state",
   "db_connections",
+  "db_transactions_lost",
   "devices",
   "docker_changed",
   "group",

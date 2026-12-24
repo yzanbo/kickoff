@@ -3,6 +3,7 @@
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { NewDbConnectionBody } from "@shared/database/api";
+import type { BusEvent } from "@shared/foundation/contract";
 import { afterTest } from "@/foundation/core/testing/afterTest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { inProcessWorker } from "@/features/database/testing/inProcessWorker";
@@ -24,11 +25,11 @@ export function dbVaultOf(core: Pick<DbTestCore, "store">, cipher: SecretCipher 
 
 /**
  * 同じ DB の上に、組み立てと同じ形のサービスを組む（AI のツールなど、HTTP を通らない呼び出しを確かめる）。
- * ワーカーは同じプロセスで動かし、テストが終わったら止める。client を渡せば、そのワーカーの呼び手を使う
+ * ワーカーは同じプロセスで動かし、テストが終わったら止める。client を渡せば、そのワーカーの呼び手を使う。publish は知らせ（SSE）の届け先
  */
-export function databaseServiceOf(core: DbTestCore, opts: { secretCipher?: SecretCipher | null; client?: DbWorkerClient } = {}) {
+export function databaseServiceOf(core: DbTestCore, opts: { secretCipher?: SecretCipher | null; client?: DbWorkerClient; publish?: (event: BusEvent) => void } = {}) {
   const client = opts.client ?? new DbWorkerClient(inProcessWorker);
-  const databases = createDatabaseService({ store: core.store, client, vault: dbVaultOf(core, opts.secretCipher), dataDir: core.dbFake.dataDir, appDataRoot: core.dbFake.appDataRoot, exportRoot: tempDir() });
+  const databases = createDatabaseService({ store: core.store, client, vault: dbVaultOf(core, opts.secretCipher), dataDir: core.dbFake.dataDir, appDataRoot: core.dbFake.appDataRoot, exportRoot: tempDir(), publish: opts.publish });
   afterTest(() => databases.close());
   return databases;
 }

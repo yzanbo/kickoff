@@ -41,7 +41,7 @@
 | DB-027 | CSV を取り込んで行を足す | database | M |
 | DB-028 | SQL を書いて流す（書きかけは、打った直後に画面を切り替えても残り、タブを閉じたら消える） | database | T:sqlDrafts,dbTabClose,M |
 | DB-029 | 文ごとの結果とメッセージを見る（裏で捨てた結果は、戻ると流し直す。途中で流した文は、いまの 1 文を待ってから送り、止めない。コミットしていない間は待つ） | database | T:sqlRunner,sqlRuns,sqlResultLabels,M |
-| DB-030 | トランザクションをコミット・取り消す | database | M |
+| DB-030 | トランザクションをコミット・取り消す（接続が切れて変更が消えていたら、コミットは失敗にする。DB ワーカーが止まって消えたら知らせる） | database | T:database/service,handlerCancel,workerClient,sqlSessions,M |
 | DB-031 | 流す接続を替える | database | M |
 | DB-032 | SQL の履歴から入れ直す | database | M |
 | DB-065 | SQL の中を探す・置き換える（⌘F） | database | M |

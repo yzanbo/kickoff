@@ -96,6 +96,8 @@ export class DbWorkerClient {
   private readonly openSessions = new Set<string>();
   /** ワーカーからの知らせ（流したコマンドの結果・接続を開いた / 閉じた。コアが準備の記録に残し、接続の状態を数える） */
   onEvent: (event: WorkerEvent) => void = () => {};
+  /** ワーカーが止まって、トランザクションごと消えた接続の名前（SQLite の文を止めた・ワーカーが落ちた。閉じた接続は含まない） */
+  onTransactionsLost: (sessions: string[]) => void = () => {};
 
   constructor(
     private readonly spawn: () => WorkerChannel,
@@ -131,6 +133,10 @@ export class DbWorkerClient {
     channel.onMessage((m) => {
       if (!("event" in m)) return this.settle(m);
       if (m.event === "session") {
+        // 止めたワーカーの遅れて届いた知らせ（止めたときに全部閉じたことにしてある。受けると、つなぎ直した同じ名前の接続まで閉じたことになる）
+        if (this.channel !== channel) return;
+        // 閉じた接続のトランザクションは残らない（切れてつなぎ直すときも、ワーカーが先に閉じる）
+        if (!m.open) this.inTransaction.delete(m.name);
         if (m.open) this.openSessions.add(m.name);
         else if (!this.openSessions.delete(m.name)) return;
         return this.onEvent(m);
@@ -164,7 +170,6 @@ export class DbWorkerClient {
   private failAll(message: string) {
     const all = [...this.pending.values()];
     this.pending.clear();
-    this.inTransaction.clear();
     for (const p of all) p.reject(new Error(message));
   }
 
@@ -259,8 +264,11 @@ export class DbWorkerClient {
     this.failAll(message);
   }
 
-  /** ワーカーが止まったので、開いていた接続をすべて閉じたことにする（知らせを出す） */
+  /** ワーカーが止まったので、開いていた接続をすべて閉じたことにする（消えたトランザクションと一緒に知らせる） */
   private dropSessions() {
+    const lost = [...this.inTransaction];
+    this.inTransaction.clear();
+    if (lost.length > 0) this.onTransactionsLost(lost);
     const names = [...this.openSessions];
     this.openSessions.clear();
     for (const name of names) this.onEvent({ event: "session", name, open: false });

@@ -3,7 +3,7 @@ import { onTestFinished, test, vi } from "vitest";
 import type { DbDisconnectResult } from "@shared/database/api";
 import type { DbConnection } from "@shared/database/types";
 import { setAskHost } from "@/foundation/ui/kit/ask";
-import { connectionCuts, disconnectConnection } from "./sqlSessions";
+import { connectionCuts, disconnectConnection, dropLostTransactions, isSqlPending, setSqlPending } from "./sqlSessions";
 
 const connection = (id: number) => ({ id, name: "手元の DB" }) as DbConnection;
 
@@ -59,4 +59,12 @@ test("disconnectConnection: やめた・切れなかったら数えない", asyn
   const sent = disconnecting(9103, new Error("ワーカーが答えません"));
   await disconnectConnection(1, connection(9103));
   assert.deepEqual([sent, connectionCuts(9103)], [[1], 0]);
+});
+
+test("dropLostTransactions: このウィンドウで「コミットしていない」印の付いたタブだけ印を外し、その数を返す", () => {
+  setSqlPending("lost-1", true);
+  setSqlPending("lost-2", true);
+  assert.equal(dropLostTransactions(["lost-1", "ほかのウィンドウのタブ"]), 1);
+  assert.deepEqual([isSqlPending("lost-1"), isSqlPending("lost-2")], [false, true]);
+  setSqlPending("lost-2", false);
 });
