@@ -31,12 +31,14 @@ export class CliProvider extends ScriptedProvider {
 
 /** 会話の片付けを通すコア（時計・もう片方の Kickoff の答え・会話の写しを動かせる） */
 export function prepare(provider: CliProvider = new CliProvider()) {
-  const time = { now: Date.now() };
+  // 会話の覚えの時刻は DB が本物の時計で付けるので、止めた時計でなく、本物から進めた長さで持つ（止めると、混んで組み立てに 1 秒かかっただけで、まだ新しい会話と見られる）
+  let ahead = 0;
+  const now = () => Date.now() + ahead;
   let elsewhere: string[] | "unreadable" = [];
   const t = setup({
     features: ["chat"],
     provider,
-    clock: { ...systemClock, now: () => time.now },
+    clock: { ...systemClock, now },
     chat: { sessionsElsewhere: (ids) => (elsewhere === "unreadable" ? (ids.length > 0 ? elsewhere : new Set()) : new Set(ids.filter((id) => elsewhere.includes(id)))) },
   });
   const { store, project } = t;
@@ -61,8 +63,8 @@ export function prepare(provider: CliProvider = new CliProvider()) {
     usedElsewhere: (ids: string[] | "unreadable") => void (elsewhere = ids),
     /** ms だけ進めて片付ける */
     sweepAfter: (ms: number) => {
-      time.now += ms;
-      t.trashClock.now += ms;
+      ahead += ms;
+      t.trashClock.now = now();
       return t.trashBin.sweep();
     },
     rows: () => store.trash.ofKind("session").map((r) => r.label).sort(),
