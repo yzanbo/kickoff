@@ -58,7 +58,7 @@ export const movedNoteTab = ({ projectId, area, from, to, toProjectId = projectI
 export const trashedNoteTab = (projectId: number, area: NoteArea, path: string) => (t: NoteTab): NoteTab | null => (inSection(t, projectId, area) && isUnder(t.path, path) ? null : t);
 
 /**
- * ノートを開く（パネルの openInFocusedPane）。開いていればそのタブを表示する。newTab（一覧の ⌘クリック・新しく作ったとき・チャットなどから来たとき）なら新しいタブ、
+ * ノートを開く（パネルの openInFocusedPane）。開いていればそのタブを表示する。newTab（右クリックの「新しいタブで開く」・新しく作ったとき・チャットなどから来たとき）なら新しいタブ、
  * ふだんのクリックはピントのあるペインで表示中のノートを入れ替える（書きかけがあれば保存するかを聞く。ノートのタブがなければ新しいタブ）
  */
 export function openNoteInPanel(projectId: number, area: NoteArea, path: string, newTab: boolean, key = notePanelKey(projectId)): Promise<void> {

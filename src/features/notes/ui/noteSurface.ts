@@ -8,7 +8,7 @@ export const noteSurface = defineSurface({
   closeOnEsc: false,
   whenEmpty: "keep",
   alwaysOpen: true,
-  emptyHint: "左の一覧でノートを押すと、ここに開きます（⌘クリックで新しいタブ）。タブをドラッグすると、上下・左右に分けて並べられます。",
+  emptyHint: "左の一覧でノートを押すと、ここに開きます（新しいタブは、右クリックの「新しいタブで開く」）。タブをドラッグすると、上下・左右に分けて並べられます。",
   kindBadges: false,
   className: "note-panel",
 });
