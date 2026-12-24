@@ -177,3 +177,29 @@ test("準備の間・作業の終わりにすることの間に止めると、�
   const closed = run(continued, [{ type: "settled", closing: true }]);
   assert.deepEqual([kinds(closed.effects), texts(closed.s, "later")], [["record"], ["続き", "次"]]);
 });
+
+test("アプリを終えるところでは、預かり・送信待ちから新しい作業を始めずに残す（準備が済んだ・送信待ちの次を送る・線を外した・書き直しが終わった）", () => {
+  const left = (patch: Partial<ChatRunState["outbox"]>): ChatRunState => ({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, ...patch } });
+  const cases: [ChatRunState, RunEvent[]][] = [
+    [left({ now: [row("いま")], later: [row("次")] }), [{ type: "begin", why: "move_workplace" }, { type: "prepared", next: "deliver" }]],
+    [left({ later: [row("次")] }), [{ type: "begin", why: "switch_provider" }, { type: "prepared", next: "send_next" }]],
+    [left({ later: [row("次")] }), [{ type: "send_next" }]],
+    [left({ later: [row("次")], stops: [0] }), [{ type: "queue", commands: [{ op: "set_stops", stops: [] }] }]],
+    [{ ...left({ now: [row("いま")] }), editing: { now: ["いま"], later: [] } }, [{ type: "edit_hold_expired", lane: "now" }]],
+  ];
+  const starts = (effects: Effect[]) => kinds(effects).filter((kind) => kind.startsWith("start:")).length;
+  for (const [s, events] of cases) {
+    assert.equal(starts(run(s, events).effects), 1);
+    const closing = run(s, events, { shuttingDown: true });
+    assert.deepEqual([starts(closing.effects), closing.s.phase, texts(closing.s, "now"), texts(closing.s, "later")], [0, { kind: "idle" }, texts(s, "now"), texts(s, "later")]);
+  }
+});
+
+test("起動したとき: 前回から残った預かりは、送った順のまま送信待ちの頭へ移す（圧縮後指示は預かりのまま。移すものがなければ何も変えない）", () => {
+  const post = row("圧縮後", { post_compact: true });
+  const left: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, now: [post, row("い"), row("う")], later: [row("次")] } };
+  const parked = run(left, [{ type: "park_now" }]);
+  assert.deepEqual([parked.effects, texts(parked.s, "now"), texts(parked.s, "later")], [[], ["圧縮後"], ["い", "う", "次"]]);
+  const none: ChatRunState = { ...left, outbox: { ...left.outbox, now: [post] } };
+  assert.equal(run(none, [{ type: "park_now" }]).s, none);
+});

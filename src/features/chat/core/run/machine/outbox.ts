@@ -111,11 +111,11 @@ export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
 /**
  * 作業していないときに、預かりの頭を新しい作業として送る（送信待ちより先。止めていても・線があっても）。残りはその作業に足す。
  * 頭を書き直している間は送らない（書き直しが終わったら送る）。プロジェクトの信頼で始められなければ、送れない終わり方と同じく送信待ちの頭へ置く。
- * 作業場所の片付け中なら、預かりのまま留める
+ * 作業場所の片付け中なら、預かりのまま留める。アプリを終えるところなら始めない（止める作業を集めたあとなので、始めると止める相手に入らない。残したものは起動したときに聞く）
  */
 export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   const head = s.outbox.now[0];
-  if (!head || isBusy(s) || s.editing.now.includes(head.id)) return s;
+  if (!head || env.shuttingDown || isBusy(s) || s.editing.now.includes(head.id)) return s;
   const cleaning = heldByWorkplace(s, env);
   if (cleaning) return cleaning;
   const held = heldByTrust(s, env, effects);
@@ -133,7 +133,7 @@ export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatR
 }
 
 /**
- * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
+ * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・アプリを終えるところ・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
  * 聞いている間・書き直しを待つ間・止めている・先頭の上に線があるときは送らない（列が空なら、すべて送ったあとの線も外す）。
  * プロジェクトの信頼で始められない・作業場所の片付け中・ノートの準備を待つときは、取り出さずに残す（消去の行も。順を変えない）。
  * 圧縮の行は圧縮し（始められなければ理由を残して次へ）、消去の行はその場で消して次へ（会話がなければそのまま次へ）
@@ -141,7 +141,7 @@ export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatR
 export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   let session = env.hasSession;
   for (;;) {
-    if (isBusy(s) || !providerHandoffAllows(env.providerHandoff)) return s;
+    if (env.shuttingDown || isBusy(s) || !providerHandoffAllows(env.providerHandoff)) return s;
     s = resetHandoffQueue(s, env);
     if (s.gates.restart?.queued) {
       if (s.outbox.later.length > 0) return s;

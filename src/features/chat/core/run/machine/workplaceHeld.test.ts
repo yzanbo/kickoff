@@ -106,6 +106,7 @@ const EVENTS: Record<RunEvent["type"], RunEvent[]> = {
   recovery_resumed: [{ type: "recovery_resumed" }],
   forget_interrupted: [{ type: "forget_interrupted" }],
   answer_restart: (["send", "continue", "pause"] as const).map((action): RunEvent => ({ type: "answer_restart", action, agents: [] })),
+  park_now: [{ type: "park_now" }],
   gates: [{ type: "gates", patch: { restart: null } }],
   set_paused: [{ type: "set_paused", paused: false }],
 };

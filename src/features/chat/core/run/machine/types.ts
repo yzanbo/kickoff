@@ -229,6 +229,11 @@ export type RunEvent =
   /** 起動したときの確かめ: 自分で送った（作業を続けるかはもう聞かない）・答えた（agents: 続けるときに再開を頼む、止まったサブエージェント） */
   | { type: "forget_interrupted" }
   | { type: "answer_restart"; action: RestartResumeAction; agents: { agentId: string | null; description: string }[] }
+  /**
+   * 起動したとき: 預かったまま残った指示を、送信待ちの頭へ移す（作業が送れない終わり方をしたときと同じ形。作業場所を移している間・書き直している間に
+   * 終えた、落ちたときに残る。預かりのままでは、起動したときの確かめに出ず、次に自分で送るまで送る所もない）
+   */
+  | { type: "park_now" }
   /** 門を変える（起動したときの確かめ・止まったあとの再開の段取り） */
   | { type: "gates"; patch: Partial<Gates> }
   /** 止めておくかだけを変える（AI の切り替えに失敗した・起動したときの確かめに「止めておく」と答えた） */

@@ -2,7 +2,7 @@
 // 利用者・API の出来事は requests.ts、作業の終わりは turnEnd.ts、出す箱から次に出すものは outbox.ts
 import { newMessage, placeContinuation, setPaused } from "@shared/chat/outbox";
 import { recoveryStep } from "./recovery";
-import { answerRestartQueue, deliverNext, pumpLater, pumpNow } from "./outbox";
+import { answerRestartQueue, deliverNext, parkNow, pumpLater, pumpNow } from "./outbox";
 import { clearOf, compactOf, editingOf, preCompactToldOf, queueOf, queueSendOf, sendOf } from "./requests";
 import { chained, compactionAtStart, compactPhase } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
@@ -114,6 +114,8 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       const stops = already ? idle.outbox.stops : idle.outbox.stops.map((k) => k + 1);
       return { ...idle, outbox: { ...idle.outbox, later, stops } };
     }
+    case "park_now":
+      return s.outbox.now.some((m) => !m.post_compact) ? { ...s, outbox: parkNow(s.outbox, env) } : s;
     case "gates":
       return { ...s, gates: { ...s.gates, ...e.patch } };
     case "set_paused":
