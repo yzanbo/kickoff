@@ -7,6 +7,7 @@ import type { KeyboardEvent, RefObject } from "react";
 import { commandHandler, devtoolsOfFocused, matchKeyOf, refreshFocused, useCommandHandler, type LocalKey } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { redispatchKey } from "@/foundation/ui/lib/keys";
+import { behindModal } from "@/foundation/ui/lib/overlays";
 import { browserKeys } from "./keys";
 
 /** キャッシュを使わずに読み込み直す（アプリのメニューの項目が呼ぶ。ピントのあるブラウザのタブだけが受ける） */
@@ -73,7 +74,7 @@ export function useBrowserWindowKeys(): void {
       if (e.defaultPrevented || !Object.values(browserKeys).some((key) => matchKeyOf(e, key))) return;
       if (e.target instanceof Element && e.target.closest(".browser-pane, dialog, [role=dialog], [role=menu]")) return;
       const pane = shownBrowserPane();
-      if (!pane || !redispatchKey(pane, e)) return;
+      if (!pane || behindModal(pane) || !redispatchKey(pane, e)) return;
       e.preventDefault();
       e.stopPropagation();
     },

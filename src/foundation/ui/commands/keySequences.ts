@@ -10,7 +10,7 @@ import { commands, currentKeysOf, isCommand, readKeyOverrides, type Command, typ
 import { matchKey, type KeyCombo } from "./keyCombo";
 import { samePress } from "./keyNotations";
 import { doubleTapOf, splitSteps } from "./keySteps";
-import { runFirstMatch } from "./runCommands";
+import { behindDialog, runFirstMatch } from "./runCommands";
 import type { MainCommandRequest } from "./mainWindowRequests";
 
 /** 2 つ目を待っている、2 つ続けるキーの 1 つ目（待っていなければ null。メインに待っていることを伝える: shell/appMenu.ts） */
@@ -39,12 +39,12 @@ export function sequenceKeysOf(list: readonly KeyEntry[], overrides: KeyOverride
   return { firstSteps, taps: [...taps] };
 }
 
-/** 押したキーが、どこでも効く操作の 2 つ続けるキーの 1 つ目なら、その 1 つ目（なければ null） */
-export function sequenceStartOf(e: KeyInput, list: readonly KeyEntry[], overrides: KeyOverrides, mac = IS_MAC): KeyCombo | null {
+/** 押したキーが、どこでも効く操作の 2 つ続けるキーの 1 つ目なら、その 1 つ目（なければ null。ダイアログの後ろの画面の操作は、2 つ目を押しても走らないので待たない） */
+function sequenceStartOf(e: KeyInput, ctx: CommandContext, list: readonly KeyEntry[], overrides: KeyOverrides, mac: boolean): KeyCombo | null {
   for (const entry of list) {
     if (!isCommand(entry)) continue;
     const hit = sequencesOf(entry, overrides).find(({ first }) => matchKey(e, first, mac));
-    if (hit) return hit.first;
+    if (hit && !behindDialog(entry, ctx)) return hit.first;
   }
   return null;
 }
@@ -80,7 +80,7 @@ export function runSequenceKey(
     return true;
   }
   if (e.repeat || isComposing(e)) return false;
-  const start = sequenceStartOf(e, list, readKeyOverrides(), mac);
+  const start = sequenceStartOf(e, ctx, list, readKeyOverrides(), mac);
   if (start === null) return false;
   pendingStep.set(start);
   return true;

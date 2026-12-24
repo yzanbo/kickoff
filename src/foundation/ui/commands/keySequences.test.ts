@@ -61,6 +61,20 @@ test("runSequenceKey: 1 つ目でないキー・押し続けの繰り返し・�
   assert.equal(pendingStep.get(), null);
 });
 
+test("runSequenceKey: ダイアログの後ろの画面の操作しかなければ待ち始めない（中の欄にキーを渡す）。上でも効くものがあれば待ち、2 つ目でもそれだけを走らせる", () => {
+  const { ran, list } = setup();
+  const behind = { ...main, dialogOpen: () => true };
+  assert.equal(runSequenceKey(keyInput("k", { metaKey: true }), behind, list, true), false);
+  assert.equal(pendingStep.get(), null);
+  const over = list.map((entry) => (entry.id === "save" ? { ...entry, overDialog: true } : entry) as typeof entry);
+  assert.equal(runSequenceKey(keyInput("k", { metaKey: true }), behind, over, true), true);
+  runSequenceKey(keyInput("f"), behind, over, true);
+  runSequenceKey(keyInput("k", { metaKey: true }), behind, over, true);
+  runSequenceKey(keyInput("s", { metaKey: true }), behind, over, true);
+  assert.equal(runDoubleTap("shift", behind, over), false);
+  assert.deepEqual(ran, ["save"]);
+});
+
 test("runSequenceKey: 2 つ目の操作が別ウィンドウで走らせられなければ、本体に頼む", () => {
   const { list } = setup();
   const requests: MainCommandRequest[] = [];

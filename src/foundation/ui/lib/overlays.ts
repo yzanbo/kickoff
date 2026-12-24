@@ -74,6 +74,12 @@ export function openModal(dialog: HTMLDialogElement, modal: Modal): () => void {
 /** いちばん上に出ているモーダルのダイアログ（なければ null。ほかのダイアログと後ろの画面には触れない） */
 export const topModal = (): HTMLDialogElement | null => [...modals.keys()].findLast((dialog) => dialog.open) ?? null;
 
+/** el が、出しているダイアログの後ろにあるか（触れないので、window で聞くキーも受けない。ダイアログは文書の中では描いた部品の中にあるので、ピントが el の中かだけでは分からない） */
+export function behindModal(el: Element | null): boolean {
+  const top = topModal();
+  return top !== null && !top.contains(el);
+}
+
 // ---- 外側のクリックと閉じるキーで閉じる層
 
 /** 外側のクリックと閉じるキーで閉じる層（hooks/useDismiss を使うポップオーバー・メニューなど）の要素（開いたボタンなど、中とみなすものも） */

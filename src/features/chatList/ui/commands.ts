@@ -13,5 +13,6 @@ export const activeChatsCommand = commands.item({
   keys: "mod+shift+a",
   // 別ウィンドウでは、そのウィンドウの上に開く
   windows: "both",
+  overDialog: true,
   run: () => openActiveChats({}),
 });

@@ -16,6 +16,8 @@ export interface CommandContext {
   readonly route: Route | null;
   readonly projectId: number | null;
   readonly event?: KeyboardEvent;
+  /** ダイアログが開いているか（押すたびに画面を探さないよう、合う項目があったときだけ呼ぶ。省けば開いていない） */
+  dialogOpen?(): boolean;
   /** 1〜9 をまとめて持つ項目（digits）をそのキーで走らせたとき、押した数字の何番目か（0 から） */
   readonly digit?: number;
 }
@@ -60,6 +62,11 @@ export interface Command {
    * 本体で走らせる（探す・作る・設定など。省けば何もしない: 本体の部分の開閉・前の画面のように、見ていない本体を知らないうちに変えないもの）
    */
   fromPopout?: "main";
+  /**
+   * ダイアログを開いている間も、キーで走らせるか（省けば走らせない: 触れない後ろの画面が、見えない所で動かないように）。
+   * 付けるのは、上に重ねて開くもの（⌘K・設定）・ピントのある所を相手にするもの（⌘R）・後ろの画面の見た目を変えないもの（すべて保存・録音を止める）だけ
+   */
+  overDialog?: true;
   /**
    * 部品が先に使った（defaultPrevented）キーでも走らせるか（既定 false）。エディタ・ターミナルの中のキーは部品より先に振り分ける（keyPlaces.ts）
    * ので、この印によらない（Monaco は使ったキーをほかへ渡さないので、この印があっても届かない）

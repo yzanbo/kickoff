@@ -6,6 +6,7 @@ import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { imageKeys } from "@/foundation/ui/kit/keys";
 import { rovingStep } from "@/foundation/ui/kit/list/roving";
+import { behindModal } from "@/foundation/ui/lib/overlays";
 import { ImageView, type ViewerImage } from "./ImageView";
 import { ViewerHead } from "./ViewerHead";
 
@@ -49,7 +50,8 @@ export function ImageViewer({
     "keydown",
     (e) => {
       const step = rovingStep(e, imageKeys);
-      if (step === null) return;
+      // 上に ⌘K などを重ねている間は、そちらのキー
+      if (step === null || behindModal(dialogRef.current)) return;
       go(step);
       e.preventDefault();
       e.stopPropagation();

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
 import { insideOverlays, popoverTarget, stubOverlays } from "@/foundation/ui/testing/overlays";
 import {
+  behindModal,
   dialogOpen,
   fromInnerOverlay,
   inPopover,
@@ -57,11 +58,12 @@ test("fromInnerOverlay: 受けた要素の中に描いた重なりから届い�
   assert.equal(fromInnerOverlay({ target: null, currentTarget: {} as EventTarget }), false);
 });
 
-/** テストのダイアログ（shown に、出している間だけ下から重なる順で名前を並べる） */
+/** テストのダイアログ（shown に、出している間だけ下から重なる順で名前を並べる。inside は、ダイアログの中の要素） */
 function modalStack() {
   const shown: string[] = [];
-  const dialog = (name: string) => {
+  const dialog = (name: string, ...inside: HTMLElement[]) => {
     const el = {
+      contains: (target: Element | null): boolean => target === (el as unknown) || inside.some((child) => child.contains(target)),
       open: false,
       showModal: () => (shown.push(name), (el.open = true)),
       close: () => (shown.splice(shown.indexOf(name), 1), (el.open = false)),
@@ -100,6 +102,21 @@ test("topModal: 閉じたもの・外したものは数えない（どれも出�
   forgetConfirm();
   forgetSettings();
   assert.equal(topModal(), null);
+});
+
+test("behindModal: いちばん上のダイアログの外にあるものは後ろ（下のダイアログの中も）。ダイアログがなければ、どこも後ろではない", () => {
+  const { dialog } = modalStack();
+  const [chat, image, search] = [box(), box(), box()];
+  const [viewer, palette] = [dialog("画像", image), dialog("⌘K", search)];
+  assert.equal(behindModal(chat), false);
+  const forgetViewer = openModal(viewer, { order: nextModalOrder(), focus: () => {} });
+  assert.deepEqual([chat, image].map(behindModal), [true, false]);
+  const forgetPalette = openModal(palette, { order: nextModalOrder(), focus: () => {} });
+  assert.deepEqual([chat, image, search].map(behindModal), [true, true, false]);
+  forgetPalette();
+  assert.deepEqual([chat, image].map(behindModal), [true, false]);
+  forgetViewer();
+  assert.equal(behindModal(chat), false);
 });
 
 test("inPopover: 押した所がポップオーバーの中か（押した所がない・要素でない（window など）なら外）", () => {

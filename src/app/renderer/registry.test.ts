@@ -227,6 +227,15 @@ test("既定のキー: どこでも効くキーどうし（使えるときが違
   assert.deepEqual(problems, []);
 });
 
+test("ダイアログを開いている間もキーが効く操作: 上に重ねて開くもの・ピントのある所を相手にするもの・後ろの画面の見た目を変えないものだけ（ほかは、見えない後ろの画面が動く）", async () => {
+  useTestContributions(registryContributions());
+  const { commands, isCommand } = await import("@/foundation/ui/commands");
+  assert.deepEqual(
+    commands.items().flatMap((entry) => (isCommand(entry) && entry.overDialog ? [entry.id] : [])).sort(),
+    ["app.devTools", "chatList.activeChats", "document.saveAll", "meetingRecording.stop", "palette.contentSearch", "palette.open", "settings.open", "settings.shortcuts", "view.refresh"],
+  );
+});
+
 test("⌥ の組の既定のキー: 英字・数字・記号・Space は ⌥ で文字が変わるので、押したキーと同じにキーの位置（code:）で書く（文字で書くと合わず、守りも効かない）", async () => {
   useTestContributions(registryContributions());
   const { commands, defaultKeysOf, splitCombo } = await import("@/foundation/ui/commands");

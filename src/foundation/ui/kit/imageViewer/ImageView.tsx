@@ -7,6 +7,7 @@ import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { imageKeys } from "@/foundation/ui/kit/keys";
 import { downloadUrl } from "@/foundation/ui/lib/download";
+import { behindModal } from "@/foundation/ui/lib/overlays";
 import { copyImage } from "./imageFile";
 import { useImageMenu } from "./useImageMenu";
 import { useImageZoom } from "./useImageZoom";
@@ -41,6 +42,8 @@ export function ImageView({
   useWindowEvent(
     "keydown",
     (e) => {
+      // 上に ⌘K などを重ねている間は、そちらのキー
+      if (behindModal(zoomStageRef.current)) return;
       if (matchKeyOf(e, imageKeys.zoomIn)) zoom.zoomIn();
       else if (matchKeyOf(e, imageKeys.zoomOut)) zoom.zoomOut();
       else if (matchKeyOf(e, imageKeys.fit)) zoom.fit();

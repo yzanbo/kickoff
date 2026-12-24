@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
+import { behindModal } from "@/foundation/ui/lib/overlays";
 import { lastPressedElement, lastPressedScreen } from "@/features/chat/ui";
 
 // チャットの画面のキー（conversationKeys の検索・指示の履歴・前後の自分の指示・一番下へと、chatKeys の既読と未読）を、
@@ -8,10 +9,10 @@ import { lastPressedElement, lastPressedScreen } from "@/features/chat/ui";
 
 /**
  * キーをこのチャット（root）で受け取るか: ピントがこのチャットの中にある、または pressed のときは、どこにもピントがなく最後に押したのがこのチャット。
- * 隠れているタブ・閉じたパネルのチャットでは受け取らない
+ * 隠れているタブ・閉じたパネル・開いているダイアログ（画像を大きく見ているなど）の後ろのチャットでは受け取らない
  */
 function isChatTarget(root: HTMLElement | null, pressed = false): boolean {
-  if (!root || !root.offsetParent || root.closest("[inert]")) return false;
+  if (!root || !root.offsetParent || root.closest("[inert]") || behindModal(root)) return false;
   const active = document.activeElement;
   if (root.contains(active)) return !inNestedPanel(root, active);
   return pressed && (!active || active === document.body) && lastPressedScreen()?.root.current === root && !inNestedPanel(root, lastPressedElement());
