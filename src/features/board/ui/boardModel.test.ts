@@ -97,6 +97,15 @@ test("グループの列: No Chat Group は覚えた位置、覚えていなけ�
   }
 });
 
+test("すべてのチャットがグループに入っていても、No Chat Group のレーン・列を出す（カードを落としてグループから外せるように）", () => {
+  const data: BoardData = { ...BASE_BOARD_DATA, allGrouped: true };
+  for (const view of ["board", "list"] as const) {
+    const lanes = lanesOf(boardModelOf("project", { view, lanes: "group", columns: "state" }, data)).map((l) => [l.bucket.key, l.bucket.chats.length]);
+    assert.deepEqual(lanes, [["p1/g4", 3], ["p1/g5", 2], ["p1/ungrouped", 0]], view);
+  }
+  assert.deepEqual(columnKeys(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }, data)), ["p1/ungrouped", "p1/g4", "p1/g5"]);
+});
+
 test("グループ×状態: グループの列の中を状態の順に分け、アーカイブ済みはグループの列のいちばん下（キーはグループのキー/archived）", () => {
   const byState = boardModelOf("project", { view: "board", lanes: "none", columns: "groupsState" });
   assert.deepEqual(boardRangeOrder(byState, DEFAULTS), [4, 5, 8, 1, 7, 3]);
@@ -165,7 +174,14 @@ test("プロジェクトのグループ: プロジェクトのレーンだけを
 });
 
 test("不変条件 B1・B2: どの描き分けでも、カードは 1 つずつ違い、範囲の並びは描くカードの並びの部分列で、閉じたものの中は入らない", () => {
-  const data: BoardData[] = [BASE_BOARD_DATA, { archive: "active", ungroupedAt: {} }, { archive: "archived", ungroupedAt: {} }, { archive: "all", ungroupedAt: { 1: [4], 2: [] } }, GROUPED];
+  const data: BoardData[] = [
+    BASE_BOARD_DATA,
+    { archive: "active", ungroupedAt: {} },
+    { archive: "archived", ungroupedAt: {} },
+    { archive: "all", ungroupedAt: { 1: [4], 2: [] } },
+    { ...BASE_BOARD_DATA, allGrouped: true },
+    GROUPED,
+  ];
   let checked = 0;
   for (const kind of ["project", "all"] as BoardKind[]) {
     for (const { name, state } of boardLayoutCombos(kind)) {

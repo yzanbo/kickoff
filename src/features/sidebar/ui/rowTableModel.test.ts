@@ -114,6 +114,14 @@ test("グループ別: 固定 → グループ 1 → No Chat Group → グルー
   assert.deepEqual([ungrouped.view.head, ungrouped.view.main, ungrouped.view.empty], ["fold", false, { open: null, closed: null }]);
 });
 
+test("グループ別で No Chat Group に出すものがないときは、案内も行も出さず、見出しだけをドラッグの間に出す", () => {
+  // 検索「チャット1」に合うのはグループ 1 のチャットだけ
+  const { table } = page({ grouping: "group" }, { filter: "search", archived: false });
+  assert.deepEqual(table.buckets.map((b) => b.key), ["p1/g1", "p1/ungrouped"]);
+  const ungrouped = bucketOf(table, "p1/ungrouped");
+  assert.deepEqual([ungrouped.view.head, ungrouped.view.empty, ungrouped.rows.length], ["dragging", { open: "nothing", closed: "nothing" }, 0]);
+});
+
 test("まとめないとき: いちばん外の「固定」は開閉を覚え、見出しの下の一覧はいつも開く。固定の行と要対応の行は項目を隠さない", () => {
   const { table } = page({ grouping: "none", waitingOn: true, waitingScope: "project" });
   assert.deepEqual(table.buckets.map((b) => b.bucket.kind), ["waiting", "all", "pinned", "all", "archived"]);

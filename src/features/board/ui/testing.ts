@@ -106,6 +106,8 @@ const FEED_ITEMS: readonly FeedItem[] = [feedItem(4, 50), feedItem(2, 40), feedI
 export interface BoardData {
   archive: BoardViewState["archive"];
   ungroupedAt: Readonly<Record<number, SavedUngroupedSpot>>;
+  /** グループに入っているチャット・下書きだけにする（No Chat Group が空になる） */
+  allGrouped?: boolean;
   /** プロジェクトのグループの並びと、全プロジェクトのボードに出すプロジェクト（省くと、グループなしのプロジェクト 1・2） */
   projectGroups?: { layout: ProjectGroupLayout; projects: Project[] };
 }
@@ -116,8 +118,8 @@ export const BASE_BOARD_DATA: BoardData = { archive: "all", ungroupedAt: {} };
 export function boardModelOf(kind: BoardKind, state: BoardComboState, data: BoardData = BASE_BOARD_DATA): BoardModel<PlacedDraft> {
   const layout = boardLayout({ ...DEFAULT_BOARD_VIEW[kind], ...state, archive: data.archive }, kind);
   const projectId = kind === "project" ? 1 : undefined;
-  const chats = boardChats().filter((c) => archiveMatches(c, data.archive) && (projectId === undefined || c.project_id === projectId));
-  const drafts = BOARD_DRAFTS.filter((d) => projectId === undefined || d.projectId === projectId);
+  const chats = boardChats().filter((c) => archiveMatches(c, data.archive) && (projectId === undefined || c.project_id === projectId) && (!data.allGrouped || c.group_id !== null));
+  const drafts = BOARD_DRAFTS.filter((d) => (projectId === undefined || d.projectId === projectId) && (!data.allGrouped || d.group !== undefined));
   const projects = kind === "all" ? (data.projectGroups?.projects ?? [makeProject(1), makeProject(2)]) : undefined;
   const buckets = bucketChats(chats, { ...CONTEXT, by: layout.bucketBy, project: projectId, projects, drafts, keepEmpty: layout.keepEmpty });
   return buildBoardModel({

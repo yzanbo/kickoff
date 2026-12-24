@@ -7,7 +7,7 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 import type { BucketKind, ChatBucket } from "@/features/chatList/ui";
 import { ChatRowList } from "./ChatRowList";
 import { AFTER_PINNED } from "./foldLooks";
-import type { BucketView } from "./bucketViewModel";
+import { showsHead, type BucketView } from "./bucketViewModel";
 import type { RowBucket, RowEntry } from "./rowTableModel";
 
 type Bucket = ChatBucket<PlacedDraft>;
@@ -17,7 +17,7 @@ type Bucket = ChatBucket<PlacedDraft>;
  * 行の表の view が決め、ここでは見た目だけを返す
  */
 export interface HeadLook {
-  /** 見出し（view.head が fold のときだけ描く。開閉は BucketTree が渡す） */
+  /** 見出し（行の表の view が出すときだけ描く（showsHead）。開閉は BucketTree が渡す） */
   head?: Omit<FoldHeadProps, "open" | "onToggle">;
   /** 見出しと中身を包む div のクラス（既定は見出しの look.wrap。null = 包まない） */
   wrap?: string | null;
@@ -56,7 +56,7 @@ export interface BucketTreeProps {
   place: string;
   /** 覚えた開閉によらず開いて見せる（行の表の forceOpen） */
   forceOpen?: boolean;
-  /** チャットをドラッグしているか（view.whileDragging のまとまりは、その間だけ出す） */
+  /** チャットをドラッグしているか（view.whileDragging のまとまりと、view.head が dragging の見出しは、その間だけ出す） */
   dragging?: boolean;
   /** 中の階層のとき、外のまとまり（BucketTree が自分で渡す） */
   parent?: RowBucket;
@@ -100,7 +100,7 @@ function BucketSection({ tree, row, look, open, toggle }: { tree: BucketTreeProp
         {body}
       </Collapse>
     );
-  const headProps = row.view.head === "fold" ? look.head : undefined;
+  const headProps = showsHead(row.view, tree.dragging ?? false) ? look.head : undefined;
   const head = headProps && <FoldHead {...headProps} open={open} onToggle={toggle} />;
   const wrap = look.wrap === undefined ? headProps?.look.wrap : look.wrap;
   const section =
