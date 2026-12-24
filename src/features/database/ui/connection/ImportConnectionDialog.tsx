@@ -10,14 +10,8 @@ import { applyConnection } from "@/features/database/ui/state/connectionsStore";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { connectionScope } from "@/features/database/ui/dbFormat";
-import { withPreselect } from "./importPreselect";
-
-/** 案ごとの選び（取り込むか・名前・環境） */
-interface ImportChoice {
-  on: boolean;
-  name: string;
-  environment: DbEnvironment;
-}
+import { ConnectionDialogTitle } from "./ConnectionDialogTitle";
+import { firstChoiceOf, isImportWritten, withPreselect, type ImportChoice } from "./importPreselect";
 
 /**
  * プロジェクトから接続を取り込むダイアログ: コアが .env の DATABASE_URL など・docker compose の DB のサービス・Prisma の設定・
@@ -35,16 +29,17 @@ export function ImportConnectionDialog({
   onImported?: (connection: DbConnection) => void;
   onClose: () => void;
 }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false });
   const found = useQuery(["ImportConnectionDialog.found", projectId], () => dbApi("GET /api/projects/:projectId/db-connections/import", { params: { projectId } }), { keepPrevious: true });
   const [picks, setPicks] = useState<Record<string, ImportChoice>>({});
   const action = useAction<"submit">();
   const list = found.data && preselect ? withPreselect(found.data, preselect) : (found.data ?? []);
+  // 書きかけは黙って消さない。取り込んでいる間も閉じない（失敗の文を出す所がなくなる）
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: !isImportWritten(list, picks, preselect ?? null) && action.busy === null });
 
-  // 届いたら、まだ登録していないもの（Docker の画面からならその DB の案だけ）を選んだ形で始める
+  // 届いたら、初めの選びで始める
   const startPicks = useEffectEvent(() => {
     if (!found.data) return;
-    setPicks(Object.fromEntries(list.map((c) => [c.key, { on: preselect ? c.key === preselect.key : c.existing_id === null, name: c.name, environment: c.environment }])));
+    setPicks(Object.fromEntries(list.map((c) => [c.key, firstChoiceOf(c, preselect ?? null)])));
   });
   useEffect(() => {
     startPicks();
@@ -70,7 +65,7 @@ export function ImportConnectionDialog({
   return (
     <dialog ref={dialogRef} className="dialog floating app-dialog db-import-dialog" aria-label="プロジェクトから取り込む" {...dialog.dialogProps}>
       <form className="app-dialog-body" onSubmit={(e) => void submit(e)}>
-        <h2 className="app-dialog-title">プロジェクトから取り込む</h2>
+        <ConnectionDialogTitle projectId={projectId} title="プロジェクトから取り込む" />
         <p className="muted small">.env の DATABASE_URL など・docker compose の DB のサービス・Prisma の設定・SQLite のファイルから見つけた接続です。パスワードはそのまま取り込みます（画面には出しません）。</p>
         {found.loading && <p className="muted small">探しています…</p>}
         <ErrorText message={errorText(found.error)} />

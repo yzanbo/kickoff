@@ -103,6 +103,9 @@ export const formOf = (c: DbConnection | null): ConnectionForm => ({
   check_note: c?.check_note ?? "",
 });
 
+/** 開いたときの値 initial から何か変えたか（書きかけがあるか。form は formOf の写しを書き換えたものなので、欄の並びは同じ） */
+export const isFormWritten = (form: ConnectionForm, initial: ConnectionForm): boolean => JSON.stringify(form) !== JSON.stringify(initial);
+
 /** 準備の欄の値（空なら null。コアも空の行を落とす） */
 function prepOf(form: ConnectionForm): DbPrep | null {
   const { prep } = form;

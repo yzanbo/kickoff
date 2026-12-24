@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { secretOf, testResultText } from "./connectionForm";
+import { formOf, isFormWritten, secretOf, testResultText } from "./connectionForm";
+
+test("isFormWritten: 開いたとき・元に戻したときは書いていない。欄でも、入れ子の欄（SSH・準備）でも変えたら書きかけ", () => {
+  const initial = formOf(null);
+  assert.equal(isFormWritten({ ...initial, name: "" }, initial), false);
+  assert.equal(isFormWritten({ ...initial, name: "開発の DB" }, initial), true);
+  assert.equal(isFormWritten({ ...initial, ssh: { ...initial.ssh, host: "bastion" } }, initial), true);
+  assert.equal(isFormWritten({ ...initial, prep: { ...initial.prep, on: true } }, initial), true);});
 
 test("testResultText: つながった（バージョン・SSL・時間）・SQLite は SSL を出さない・失敗は時間を後ろに", () => {
   assert.equal(testResultText({ ok: true, server_version: "PostgreSQL 16.4", error: null, duration_ms: 1234 }, "verify"), "つながりました（PostgreSQL 16.4 · SSL（証明書も確かめる） · 1,234 ms）");
