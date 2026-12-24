@@ -219,16 +219,13 @@ const childViews = createKeyedSelector<boolean, [Chat[] | undefined, Chat[] | un
 
 const childView = (archived: boolean): ReadonlyMap<number, Chat[]> => childViews.get(archived, activeChats.get().data, archived ? archivedChats.get().data : undefined);
 
-/** 読み込んだ一覧にある子孫（子・孫…）（archived: アーカイブ済みの一覧も見る。読み込んでいなければ入れない） */
+/** 読み込んだ一覧にある子孫（子・孫…）（archived: アーカイブ済みの一覧も見る。読み込んでいなければ入れない。確かめに出すものは、読んでから返す chatFamilies.ts の allDescendantsOf） */
 export function knownDescendants(id: number, { archived = false }: { archived?: boolean } = {}): Chat[] {
   const map = childView(archived);
   const out: Chat[] = [];
   walkDown(map.get(id) ?? [], (c) => map.get(c.id) ?? [], (c) => void out.push(c), { key: (c) => c.id, seen: [id] });
   return out;
 }
-
-/** 読み込んだ一覧にある子孫（子・孫…）の数（アーカイブ・削除の確かめには chatFamilies.ts の descendantCountOf） */
-export const knownDescendantCount = (id: number, options: { archived?: boolean } = {}): number => knownDescendants(id, options).length;
 
 /** 子チャットを親ごとに（サイドバーの親の行の開閉・数、チャットの画面のチップ。archived: アーカイブ済みも含める） */
 export function useChildChats({ archived = false }: { archived?: boolean } = {}): ReadonlyMap<number, Chat[]> {

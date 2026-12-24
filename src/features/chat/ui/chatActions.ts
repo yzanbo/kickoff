@@ -4,13 +4,14 @@ import { pinnedIncludedNote } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
 import { ancestors } from "@shared/foundation/tree";
 import { failureRemains } from "@shared/chat/state";
-import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
+import type { ProjectKind } from "@shared/projects/kinds";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
+import { projectMoveMessage } from "./moveProjectModel";
 import { confirm, okOrReport, reportFailure, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped, type SkipCheck } from "@/foundation/ui/kit/confirmUnlessSkipped";
-import { descendantCountOf, pinnedCountOf } from "@/features/chat/ui/store/chatFamilies";
-import { knownChat, knownDescendantCount, knownParentOf } from "@/features/chat/ui/store/knownChats";
+import { allDescendantsOf, descendantCountOf, pinnedCountOf } from "@/features/chat/ui/store/chatFamilies";
+import { knownChat, knownParentOf } from "@/features/chat/ui/store/knownChats";
 import { open } from "@/foundation/ui/navigation/open";
 import { parse } from "@/foundation/ui/navigation/router";
 import { showToast } from "@/foundation/ui/kit/toast";
@@ -210,7 +211,7 @@ interface MoveExtras {
 
 /**
  * 確かめてから、チャットを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」・サイドバーのプロジェクトへのドラッグで共通）。移したチャットを、移したあとの形で返す（やめた・1 件も移せなかったら空）。
- * 作業フォルダが変わり（共通へなら共通の作業フォルダ）、グループ・作業場所（ワークツリー）は外れる（子チャットも一緒に移る）。作業のファイルは元の場所に残る。
+ * 作業フォルダが変わり（共通へなら共通の作業フォルダ）、グループ・タスクとのつながり・作業場所（ワークツリー）は外れる（子チャットも、アーカイブ済みも一緒に移る）。作業のファイルは元の場所に残る。
  * ほかのプロジェクトのグループへ落としたときは、そのグループに入れる・アーカイブから戻すのも、移すのと 1 回で頼む（別に頼むと、断られたときに移っただけのチャットが残る）。
  * いま開いているチャットを移せたら、移した先のプロジェクトで開き直す（元のボードからは消えるため）。
  * 配列で渡すとまとめて移し（ドラッグで選んだものを運んだとき。確かめは 1 回）、断られたものは最後にまとめて知らせる
@@ -222,22 +223,11 @@ export async function confirmMoveChatToProject(
 ): Promise<readonly Chat[]> {
   const chats = listOf(target);
   const one = chats.length === 1 ? chats[0] : null;
-  const common = isCommonProject(project);
-  const lost = [chats.some((c) => c.group_id !== null) && "グループ", chats.some((c) => c.worktree_path) && "作業場所（ワークツリー）"].filter(Boolean).join("・");
-  const children = chats.reduce((n, c) => n + knownDescendantCount(c.id), 0);
   const restoreNote =
     restore.length === 0 ? "" : restore.length === 1 && restore[0].id === one?.id ? `アーカイブから戻します。${await childNote(one, "restore")}` : `アーカイブ済みの ${restore.length} 件はアーカイブから戻します。`;
   const ok = await confirm({
     title: one ? `チャット「${chatTitle(one.title)}」を「${project.name}」へ移しますか？` : `${chats.length} 件のチャットを「${project.name}」へ移しますか？`,
-    message: [
-      common ? `これからの作業は、${COMMON_WORKDIR_LABEL}で行います。` : "これからの作業は、移した先のプロジェクトフォルダ（本体）で行います。",
-      "作業したファイルは元のフォルダに残ります。会話はそのまま続けられます。",
-      lost && !group ? `いまの${lost}は外れます。` : "",
-      lost && group ? `いまの${lost}は外れ、グループ「${group.name}」に入れます。` : "",
-      !lost && group ? `グループ「${group.name}」に入れます。` : "",
-      restoreNote,
-      children > 0 ? `子チャット ${children} 件（孫も）も一緒に移します。` : "",
-    ].join(""),
+    message: projectMoveMessage({ chats, descendants: await allDescendantsOf(chats), project, groupName: group?.name ?? null, restoreNote }),
     confirmLabel: "移動する",
   });
   if (!ok) return [];

@@ -3,11 +3,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { onTestFinished, test, vi } from "vitest";
 import type { Chat } from "@shared/chat/types";
-import { makeChat } from "@shared/chat/testing";
+import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
 import { ToastHost } from "@/foundation/ui/kit/toast";
 import { openTargets, type OpenTargetHandler } from "@/foundation/ui/navigation/open";
+import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
@@ -146,6 +147,21 @@ test("別のプロジェクトへ移したら、見ているチャットを移�
   assert.deepEqual(await moveTwo([]), { moved: ["2 の 1", "2 の 2"], log, opened: ["2 の 1"], told: [] });
   assert.deepEqual(await moveTwo([1]), { moved: ["2 の 2"], log, opened: [], told: ["1 件は移動できませんでした"] });
   assert.deepEqual(await moveTwo([1, 2]), { moved: [], log, opened: [], told: ["2 件は移動できませんでした"] });
+});
+
+test("別のプロジェクトへ移す確かめは、アーカイブ済みの子チャットと、その下の子も見て、一緒に移る数と外れるものを言う", async () => {
+  const asked = answerConfirm(null);
+  const old = { archived_at: "2026-12-01T00:00:00Z" };
+  const parent = makeChat(1, { group_id: 3, task: makeChatTask(7) });
+  await loadKnownChats([parent, makeChat(2, { parent_chat_id: 1 }), makeChat(4, { parent_chat_id: 3, worktree_path: "/wt/a" }), makeChat(5)], [makeChat(3, { ...old, parent_chat_id: 1 })]);
+  const project = { id: 2, name: "移す先", kind: null };
+  assert.deepEqual(await confirmMoveChatToProject(parent, project), []);
+  assert.deepEqual(await confirmMoveChatToProject([parent, makeChat(5)], project, { group: { id: 4, name: "G4" } }), []);
+  const children = "子チャット 3 件（孫も）も一緒に移し、その作業場所（ワークツリー）は外れます。";
+  assert.deepEqual(
+    asked.map((r) => (r.kind === "confirm" ? r.message?.replace(/^.*会話はそのまま続けられます。/, "") : r.kind)),
+    [`いまのグループ・タスクとのつながりは外れます。${children}`, `いまのタスクとのつながりは外れ、グループ「G4」に入れます。${children}`],
+  );
 });
 
 test("まとめて既読は、全部断られたら false（既読にするものがもうなければ、送らずに true）", async () => {
