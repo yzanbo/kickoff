@@ -6,8 +6,18 @@ import type { Project } from "@shared/projects/types";
 import { baseName } from "@shared/foundation/path";
 import { placeLabel } from "@shared/meetingRecording/places";
 import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
+import { RECORDING_FOLDER_LABEL } from "@shared/meetingRecording/pathNames";
+import { NOTE_AREAS } from "@shared/notes/areas";
+import type { FixedFolder } from "@/features/notes/core/index";
 import { errorMessage } from "@shared/foundation/errors";
 import { Conflict, NotFound } from "@/foundation/core/errors";
+
+/** 動かさせないフォルダ（どの置き場でも、新しい録音をこの名前のフォルダに入れる） */
+export const RECORDING_FIXED_FOLDER: FixedFolder = {
+  path: RECORDING_NOTE_FOLDER,
+  areas: NOTE_AREAS,
+  reason: `「${RECORDING_FOLDER_LABEL}」は Kickoff が会議の録音を入れるフォルダなので、名前の変更・移動・削除はできません（中の録音は動かせます）`,
+};
 
 export interface ResolvedPlace {
   project: Project;

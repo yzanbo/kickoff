@@ -8,6 +8,7 @@ import { isActiveUserProject } from "@shared/projects/kinds";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { Project } from "@shared/projects/types";
 import { turnProjects, type PromptSection, type TurnContributor } from "@/features/chat/core/index";
+import { trashKeepEnv } from "@/features/trash/core/index";
 
 /** フォルダがなければ作って返す（作れなければ null） */
 function ensureDir(dir: string): string | null {
@@ -130,6 +131,8 @@ export function noteTurnParts(d: {
   commonProject(): Project | null;
   /** AI に読ませない場所（AI に見せないノートのすべてのプロジェクトと共通の分。aiHiddenDirs） */
   hiddenDirs(): string[];
+  /** そのノートのフォルダの守るフォルダ（絶対パス。AI の kickoff-trash にも断らせる） */
+  fixedPathsIn(dir: string): string[];
   publish(event: BusEvent): void;
 }): TurnContributor {
   return {
@@ -152,6 +155,7 @@ export function noteTurnParts(d: {
         readOnlyDirs: others,
         writableDirs: dirs,
         hiddenDirs,
+        env: trashKeepEnv(dirs.flatMap(d.fixedPathsIn)),
         promptSections: [noteSection({ dir, file: chat.note_path ? path.join(dir, chat.note_path) : null, commonDir, inCommon: common?.id === project.id })],
         // ノートのチャットでツールの結果が届いたら（AI がノートを書き換えたかもしれない）、ノートが変わったと知らせる（開いているノートは、書きかけでなければ読み直す）
         ...(chat.note_path ? { onRecord: (event) => void (event.type === "tool_result" && d.publish({ type: "notes", project_id: chat.project_id, path: null })) } : {}),

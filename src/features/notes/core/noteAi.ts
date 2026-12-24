@@ -58,9 +58,10 @@ function cleanTarget(to: string): string | null {
 
 /**
  * AI の答えから整理案を読む（JSON の部分を取り出し、使える案だけを残す）。使えないもの: 一覧にないノート・行き先が使えない形・拡張子が変わる・
- * 行き先に同じ名前のノート・フォルダがある（大文字・小文字だけを変えるときは除く）・同じノートや同じ行き先が重なる。行き先に拡張子がなければ元のものを足す
+ * 行き先に同じ名前のノート・フォルダがある（大文字・小文字だけを変えるときは除く）・同じノートや同じ行き先が重なる・整理しない場所（excluded）から出す・そこへ入れる。
+ * 行き先に拡張子がなければ元のものを足す
  */
-export function parseNotePlan(answer: string, entries: readonly Pick<NoteEntry, "path" | "dir">[]): NotePlan {
+export function parseNotePlan(answer: string, entries: readonly Pick<NoteEntry, "path" | "dir">[], excluded: (path: string) => boolean = () => false): NotePlan {
   const start = answer.indexOf("{");
   const end = answer.lastIndexOf("}");
   let raw: unknown;
@@ -78,7 +79,7 @@ export function parseNotePlan(answer: string, entries: readonly Pick<NoteEntry, 
   let skipped = 0;
   for (const item of list) {
     const { from, to, reason } = (item ?? {}) as { from?: unknown; to?: unknown; reason?: unknown };
-    if (typeof from !== "string" || typeof to !== "string" || !files.has(from) || froms.has(from) || moves.length >= MAX_PLAN_MOVES) {
+    if (typeof from !== "string" || typeof to !== "string" || !files.has(from) || excluded(from) || froms.has(from) || moves.length >= MAX_PLAN_MOVES) {
       skipped++;
       continue;
     }
@@ -86,7 +87,7 @@ export function parseNotePlan(answer: string, entries: readonly Pick<NoteEntry, 
     const ext = path.extname(from);
     if (target && ext && !path.extname(target)) target += ext;
     const caseOnly = target !== null && target !== from && target.toLowerCase() === from.toLowerCase();
-    if (!target || target === from || path.extname(target) !== ext || (taken.has(target.toLowerCase()) && !caseOnly) || targets.has(target.toLowerCase())) {
+    if (!target || target === from || excluded(target) || path.extname(target) !== ext || (taken.has(target.toLowerCase()) && !caseOnly) || targets.has(target.toLowerCase())) {
       skipped++;
       continue;
     }
@@ -137,7 +138,12 @@ export function noteSourceLine(chat: Chat, at: Date): string {
 }
 
 /** ノートの AI（プロジェクトのプロバイダーに聞く。対応していない・答えがなければ 400） */
-export function createNoteAi(d: { notes: Pick<NoteService, "list" | "read" | "write" | "create">; providers: Record<ProviderId, AgentProvider> }) {
+export function createNoteAi(d: {
+  notes: Pick<NoteService, "list" | "read" | "write" | "create">;
+  providers: Record<ProviderId, AgentProvider>;
+  /** 整理案に入れない場所か（AI に見せず、行き先にもさせない） */
+  excluded(path: string): boolean;
+}) {
   /** 1 回だけ聞く（質が要るので sonnet） */
   const ask = async (project: Project, prompt: string): Promise<string> => {
     const provider = d.providers[project.provider];
@@ -187,11 +193,12 @@ export function createNoteAi(d: { notes: Pick<NoteService, "list" | "read" | "wr
     /** ノートのフォルダの整理案（名前の変更・移動。AI に一覧と書き出しを見せて作り、使える案だけを返す。動かしはしない） */
     async aiPlan(project: Project, instruction: string | null): Promise<NotePlan> {
       const list = await d.notes.list(project);
-      const files = list.entries.filter((e) => !e.dir);
+      const shown = list.entries.filter((e) => !d.excluded(e.path));
+      const files = shown.filter((e) => !e.dir);
       if (files.length === 0) return { moves: [], skipped: 0 };
       const heads: PlanFile[] = await Promise.all(files.slice(0, MAX_PLAN_FILES).map(async (e) => ({ path: e.path, head: await readHead(path.join(list.dir, e.path)) })));
-      const dirs = list.entries.filter((e) => e.dir).map((e) => e.path);
-      return parseNotePlan(await ask(project, notePlanPrompt(heads, dirs, instruction)), list.entries);
+      const dirs = shown.filter((e) => e.dir).map((e) => e.path);
+      return parseNotePlan(await ask(project, notePlanPrompt(heads, dirs, instruction)), list.entries, d.excluded);
     },
   };
 }

@@ -37,7 +37,7 @@ test("ほかのプロジェクトへ: 番号付きのタスクのフォルダと
   assert.match(errorOf(refused), new RegExp(`要るときは移す先で新しくタスクを作り、参考資料にタスク「${project.name} 0001」を足してください`));
   const root = await move(project.id, { from: "タスク", to: "タスク", to_project_id: other.id });
   assert.equal(root.status, 409);
-  assert.match(errorOf(root), /タスクの置き場/);
+  assert.match(errorOf(root), /「_タスク」は Kickoff がタスクを入れるフォルダ/);
   assert.deepEqual((await board(project.id)).tasks.map((t: { folder: string; folder_missing: boolean }) => [t.folder, t.folder_missing]), [["0001_資料", false]]);
   assert.equal((await board(other.id)).exists, false);
   // タスクのフォルダの中のファイルは、ほかのノートと同じく動かせる（タスクはそのまま）

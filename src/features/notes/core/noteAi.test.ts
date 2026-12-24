@@ -63,3 +63,13 @@ test("parseNotePlan: 行き先の名前の空白はそのまま使い、各階�
   const plan = parseNotePlan('{"moves":[{"from":"a b.md","to":" 設計 資料 / 画面 一覧.md","reason":""}]}', [{ path: "a b.md", dir: false }]);
   assert.deepEqual(plan.moves, [{ from: "a b.md", to: "設計 資料/画面 一覧.md", reason: "" }]);
 });
+
+test("parseNotePlan: 整理しない場所から出す案も、そこへ入れる案も使わない", () => {
+  const files = [
+    { path: "_箱/a.md", dir: false },
+    { path: "b.md", dir: false },
+    { path: "c.md", dir: false },
+  ];
+  const answer = '{"moves":[{"from":"_箱/a.md","to":"a.md","reason":""},{"from":"b.md","to":"_箱/b.md","reason":""},{"from":"c.md","to":"資料/c.md","reason":""}]}';
+  assert.deepEqual(parseNotePlan(answer, files, (p) => p.startsWith("_箱")), { moves: [{ from: "c.md", to: "資料/c.md", reason: "" }], skipped: 2 });
+});

@@ -11,6 +11,7 @@ import { pathLabel } from "@/foundation/ui/pathNames";
 import { OpenPlaceButtons, type OpenPlace } from "@/features/chat/ui";
 import { useDraggedNotes, useNoteRowDrag } from "./noteDrag";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
+import type { FixedReasonOf } from "./noteRowModel";
 
 interface Props {
   /** 木の欄（プロジェクト。共通のノートなら見えないプロジェクト） */
@@ -23,6 +24,8 @@ interface Props {
   onExpand: (path: string) => void;
   /** ノート・フォルダ（ほかの欄からのこともある）を、この木のフォルダ（"" は直下）へ落とした */
   onDropInto: (drag: NoteDragData, folder: string) => void;
+  /** 守るフォルダの理由（守るフォルダはつかめない） */
+  fixedOf: FixedReasonOf;
   /** ドラッグを重ねている落とす先のフォルダ（"" は直下。null は重ねていない）。木の階層をまたいで 1 つなので、NoteChipSection が持つ */
   dropTarget: string | null;
   onDropTarget: (folder: string | null) => void;
@@ -42,9 +45,9 @@ interface Props {
  * 行をドラッグしてフォルダへ落とすと動かす（ノートのタブの木と同じ `useNoteRowDrag`。落とす先のフォルダは行と中身をまとめて囲む）
  */
 export function NoteChipTree(props: Props) {
-  const { projectId, nodes, open, onToggle, onExpand, onDropInto, dropTarget, onDropTarget, onOpen, onAttach, places, depth = 0 } = props;
+  const { projectId, nodes, open, onToggle, onExpand, onDropInto, fixedOf, dropTarget, onDropTarget, onOpen, onAttach, places, depth = 0 } = props;
   const section: NoteSectionRef = { projectId, area: "notes" };
-  const { rowProps } = useNoteRowDrag({ section, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget });
+  const { rowProps } = useNoteRowDrag({ section, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget, fixedOf });
   const dragged = useDraggedNotes(section);
   return (
     <ul className="note-chip-tree" role={depth === 0 ? "tree" : "group"}>

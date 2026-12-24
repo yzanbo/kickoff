@@ -79,7 +79,7 @@ test("ノート: 共通のチャットはアーカイブしていない利用者
   const projects = [common, makeProject(2), makeProject(3, { archived_at: "2026-01-01T00:00:00.000Z" }), makeProject(4)];
   const dirOf = (p: { id: number }) => path.join(root, p.id === 1 ? "_common" : `n${p.id}`);
   for (const id of [2, 3]) fs.mkdirSync(dirOf({ id }), { recursive: true });
-  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [], publish: () => {} });
+  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [], fixedPathsIn: (dir) => [path.join(dir, "_箱")], publish: () => {} });
   const contextOf = (project: (typeof projects)[number]) => ({ chat: { note_path: null, project_id: project.id }, project, perTurn: <T,>(_key: string, init: () => T) => init() }) as unknown as Parameters<TurnContributor["contribute"]>[0];
   const inCommon = (await parts.contribute(contextOf(common)))!;
   assert.deepEqual(inCommon.writableDirs, [dirOf(common)]);
@@ -89,6 +89,9 @@ test("ノート: 共通のチャットはアーカイブしていない利用者
   assert.equal(fs.existsSync(dirOf({ id: 4 })), false);
   const inProject = (await parts.contribute(contextOf(projects[1])))!;
   assert.deepEqual(inProject.readOnlyDirs, []);
+  // 守るフォルダは、そのチャットのプロジェクトと共通のノートの分だけを kickoff-trash に渡す
+  assert.deepEqual(inProject.env, { KICKOFF_TRASH_KEEP: [path.join(dirOf({ id: 2 }), "_箱"), path.join(dirOf(common), "_箱")].join("\n") });
+  assert.deepEqual(inCommon.env, { KICKOFF_TRASH_KEEP: path.join(dirOf(common), "_箱") });
   assert.deepEqual(inProject.readableDirs, [dirOf({ id: 2 }), dirOf(common)]);
 });
 
@@ -100,7 +103,7 @@ test("ノート: AI に見せないノートの場所は、プロジェクトの
   // 共通のノートのフォルダが _ai-hidden を中に持つ（重なって使えない）ときも、読ませない場所は出す
   const dirOf = (p: { id: number }) => (p.id === 1 ? root : path.join(root, `n${p.id}`));
   fs.mkdirSync(dirOf({ id: 2 }), { recursive: true });
-  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [hidden], publish: () => {} });
+  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [hidden], fixedPathsIn: () => [], publish: () => {} });
   const contextOf = (project: (typeof projects)[number], notePath: string | null) =>
     ({ chat: { note_path: notePath, project_id: project.id }, project, perTurn: <T,>(_key: string, init: () => T) => init() }) as unknown as Parameters<TurnContributor["contribute"]>[0];
   for (const [project, notePath] of [[projects[1], null], [common, null], [projects[1], "a.md"]] as const) {

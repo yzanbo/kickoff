@@ -1,0 +1,51 @@
+// 守るフォルダ（Kickoff が決まった名前で探すフォルダ。名前を変える・動かす・ゴミ箱へ入れると、中のものを見失う）。どれを守るかは上の機能が登録し、
+// 断る（service.ts）・一覧に鍵の印を出す・AI の kickoff-trash が断る（turnParts.ts）は、どれもここの登録から動く
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { NoteArea } from "@shared/notes/areas";
+import type { FixedNoteFolder } from "@shared/notes/types";
+import type { Project } from "@shared/projects/types";
+
+/** 守るフォルダ（上の機能が登録する） */
+export interface FixedFolder {
+  /** 置き場のフォルダからの相対 */
+  path: string;
+  /** 守る置き場（録音のフォルダは、AI に見せないノートにもできる） */
+  areas: readonly NoteArea[];
+  /** 動かせない理由（断る文と、画面の鍵の説明） */
+  reason: string;
+}
+
+/** 名前を変える・動かす・ゴミ箱へ入れるのを断る理由（断らなければ null）。file は置き場のフォルダからの相対 */
+export type NoteMoveRefusal = (project: Project, area: NoteArea, file: string) => string | null | Promise<string | null>;
+
+export type FixedFolders = ReturnType<typeof createFixedFolders>;
+
+/** 同じ実体か（リンクはたどらない: リンクだけを消しても、指す先のフォルダは残る） */
+async function isSameEntry(a: string, b: string): Promise<boolean> {
+  const [x, y] = await Promise.all([a, b].map((p) => fs.lstat(p).catch(() => null)));
+  return x !== null && y !== null && x.dev === y.dev && x.ino === y.ino;
+}
+
+export function createFixedFolders(d: { dirOf(project: Project, area: NoteArea): string }) {
+  const folders: FixedFolder[] = [];
+  const of = (area: NoteArea) => folders.filter((f) => f.areas.includes(area));
+
+  return {
+    add: (folder: FixedFolder) => void folders.push(folder),
+    /** その置き場の守るフォルダ（画面の鍵の印。まだないフォルダも入る） */
+    listOf: (area: NoteArea): FixedNoteFolder[] => of(area).map(({ path: p, reason }) => ({ path: p, reason })),
+    /** その置き場の守るフォルダの絶対パス（dir は置き場のフォルダ） */
+    pathsIn: (dir: string, area: NoteArea): string[] => of(area).map((f) => path.join(dir, f.path)),
+    /**
+     * 守るフォルダそのものなら理由を返す（中のものは断らない）。名前の文字ではなく実体で比べる
+     * （macOS は大文字・小文字と濁点の分け方を区別しないので、「_Tasks」でも同じフォルダに当たる）
+     */
+    refusalOf: (async (project, area, file) => {
+      const dir = d.dirOf(project, area);
+      const target = path.resolve(dir, file);
+      for (const f of of(area)) if (await isSameEntry(target, path.join(dir, f.path))) return f.reason;
+      return null;
+    }) satisfies NoteMoveRefusal,
+  };
+}

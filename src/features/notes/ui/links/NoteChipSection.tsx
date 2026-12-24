@@ -11,6 +11,7 @@ import { useNoteList } from "@/features/notes/ui/store";
 import { buildNoteFileTree } from "@/features/notes/ui/notePaths";
 import { noteListDropProps } from "@/features/notes/ui/tree/noteDrag";
 import { NoteChipTree } from "@/features/notes/ui/tree/NoteChipTree";
+import { fixedReasonOf } from "@/features/notes/ui/tree/noteRowModel";
 import { dropNotes } from "@/features/notes/ui/tree/noteTransfer";
 import type { NoteDragData } from "@/features/notes/ui/tree/noteMoveModel";
 import { followMovedNote, useNoteActions } from "@/features/notes/ui/tree/useNoteActions";
@@ -85,6 +86,7 @@ export function NoteChipSection({
           onToggle={folders.toggle}
           onExpand={(path) => folders.expand([path])}
           onDropInto={dropInto}
+          fixedOf={fixedReasonOf(list.data?.fixed)}
           dropTarget={dropTarget}
           onDropTarget={setDropTarget}
           onOpen={(path, place) => onOpen(projectId, path, place)}

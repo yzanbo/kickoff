@@ -23,7 +23,7 @@ import { firstImportedFile, foldersShowingImported } from "./noteImportModel";
 import type { NewNoteKind } from "@shared/notes/kinds";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
-import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
+import { creatableFolder, fixedReasonOf, type NoteMenuTarget } from "./noteRowModel";
 import { hiddenRowCount, hiddenRowForcedOpen } from "./noteHiddenRowModel";
 import { afterRowRename, type RowRename } from "./rowRename";
 import { useNoteRowMarks } from "@/features/notes/ui/noteAddons";
@@ -101,9 +101,10 @@ export function useNoteSection(props: NoteSectionProps) {
   // ドラッグを重ねている落とす先のフォルダ（"" は欄の根 = 欄ごと示す。null は重ねていない）
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<RowRename | null>(null);
-  // 隠しファイル・隠しフォルダは名前を変えない（見るだけ）
+  const fixedOf = fixedReasonOf(list.data?.fixed);
+  // 隠しファイル・隠しフォルダは名前を変えない（見るだけ）。守るフォルダも変えない（理由は行の鍵とメニューに出す）
   const startRename = (path: string) => {
-    if (!isHiddenNotePath(path)) setRenaming({ path, round: 0 });
+    if (!isHiddenNotePath(path) && fixedOf(path) === null) setRenaming({ path, round: 0 });
   };
   const [planning, setPlanning] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
@@ -208,8 +209,8 @@ export function useNoteSection(props: NoteSectionProps) {
     multi.clear();
     menu.open(e, { node, many: null });
   };
-  // 選んだ行をつかめば、選んでいるものすべてを運ぶ（フォルダとその中を両方選んでいれば、フォルダだけ。隠しファイルは動かさないので運ばない）
-  const dragPaths = (node: TreeNode) => (multi.has(node.path) && multi.selected.length > 1 ? topLevelPaths(multi.selected).filter((p) => !isHiddenNotePath(p)) : [node.path]);
+  // 選んだ行をつかめば、選んでいるものすべてを運ぶ（フォルダとその中を両方選んでいれば、フォルダだけ。隠しファイル・守るフォルダは動かさないので運ばない）
+  const dragPaths = (node: TreeNode) => (multi.has(node.path) && multi.selected.length > 1 ? topLevelPaths(multi.selected.filter((p) => !isHiddenNotePath(p) && fixedOf(p) === null)) : [node.path]);
   // 落とした: 同じ欄なら動かす、ほかの欄からならノートのチャットごと移す
   const section = { projectId, area };
   const dropInto = (drag: NoteDragData, folder: string) => dropNotes(section, actions.moveAllInto, drag, folder);
@@ -246,5 +247,5 @@ export function useNoteSection(props: NoteSectionProps) {
   useEffect(() => {
     if (props.newNoteRequest) takeNewNoteRequest();
   }, [props.newNoteRequest]);
-  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, marks, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
+  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fixedOf, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, marks, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }

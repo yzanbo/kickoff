@@ -17,6 +17,7 @@ import type { ProjectsApi } from "@/features/projects/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { keepTaskBackups } from "./afterRestore";
 import { createTaskService, type TaskNotes } from "./service";
+import { TASK_FIXED_FOLDERS } from "./folders";
 import { createTaskStructure, transferRefusalOf } from "./structure";
 import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
@@ -62,7 +63,7 @@ export interface TasksDeps {
   /** 新しいワークツリーのブランチの名前の案を 1 回だけ聞くプロバイダー */
   ai: Pick<AiApi, "providers">;
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
-  notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
+  notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard" | "addFixedFolder" | "addPlanExclusion">;
   /**
    * チャットを読む・知らせ直す店と、アーカイブ・削除（chatRemover）・新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先。
    * 作業中（runner）と回答待ち（approvals）はロックを決める
@@ -202,7 +203,10 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   deps.notes.onMoved((e) => structure.noteMoved(e));
   deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
-  // 番号付きのタスクのフォルダとタスクの置き場は、ほかのプロジェクトへ移さない（タスク候補は移せる）
+  // タスクの置き場とタスク候補は、名前で探すので動かさせない。AI のノートの整理案にも、タスクの置き場の中は入れない
+  for (const folder of TASK_FIXED_FOLDERS) deps.notes.addFixedFolder(folder);
+  deps.notes.addPlanExclusion((path) => isUnder(path, TASK_ROOT));
+  // 番号付きのタスクのフォルダは、ほかのプロジェクトへ移さない（タスク候補は移せる）
   deps.notes.addTransferGuard((source, from, target) => transferRefusalOf(from, source, target));
   // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
   deps.notes.addRelocator(async (project, path) => {

@@ -20,7 +20,7 @@ import { createAfterStop } from "./afterStop";
 import { helperApps, helperDiarize, helperExtract, helperMerge, macSupport, type Diarize, type ExtractAudio, type MergeSegments } from "./helpers";
 import type { MeetingRecordingHost } from "./host";
 import { connectKeyAndMenu } from "./keyAndMenu";
-import { placeOfNote, projectIdOfPlace, resolvePlace } from "./notePlace";
+import { RECORDING_FIXED_FOLDER, placeOfNote, projectIdOfPlace, resolvePlace } from "./notePlace";
 import { createNoteWriter } from "./noteWriter";
 import { socketRecorderConnect, type RecorderConnect } from "./recorderClient";
 import { createRecordingSession } from "./service";
@@ -34,7 +34,7 @@ export type { MeetingRecordingHost } from "./host";
 /** 会議の録音が使う下の機能（文字起こしは voice、録音のノートは notes、録音のコマンドの pid は guard） */
 export interface MeetingRecordingDeps {
   voice: VoiceApi;
-  notes: Pick<NotesApi, "areaFiles" | "commonProject" | "addWriteHold" | "addSaveMerge" | "addCompanions">;
+  notes: Pick<NotesApi, "areaFiles" | "commonProject" | "addWriteHold" | "addSaveMerge" | "addCompanions" | "addFixedFolder">;
   guard: Pick<GuardApi, "addProtectedPid" | "removeProtectedPid">;
   /** プロジェクトの引き当て・一覧（メニューバーの「会議の録音を始める」に並べる）と、録音中のノートのあるプロジェクトの削除・ノートのフォルダの変更を断る登録先 */
   projects: Pick<ProjectsApi, "store" | "groups" | "addFolderLock">;
@@ -147,6 +147,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     noteCompanionSource({ store, notes: deps.notes, changed: publishRow, warn: (m, e) => k.log.warn(m, e) }),
   );
   deps.notes.addSaveMerge((e) => writer.merge(e));
+  deps.notes.addFixedFolder(RECORDING_FIXED_FOLDER);
   // 止めたあとの続きが済むまで、ノートのチャットの指示を待たせる（待つかは毎回いまの録音から決め、写しを持たない。AI に見せないノートにはチャットがない）
   deps.chat.provideNoteGate({
     waitOf: ({ project_id, note_path }) => {

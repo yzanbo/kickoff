@@ -1,7 +1,8 @@
 // ノートの一覧の行の見た目と操作の決まり（純粋）: 種類ごとのアイコン・右クリックのメニューに出す項目・新しく作る場所。
 // 隠しファイル（isHiddenNotePath）は見るだけ（開く・Finder で表示・パスのコピーだけ。コアも「.」で始まる名前の作る・動かす・保存・ゴミ箱を断る）
-import { extensionOf } from "@shared/foundation/path";
+import { extensionOf, isSameFileName } from "@shared/foundation/path";
 import { isHiddenNotePath, noteFileKindOf, type NoteFileKind } from "@shared/notes/fileKinds";
+import type { FixedNoteFolder } from "@shared/notes/types";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { parentOf } from "@/features/notes/ui/notePaths";
 
@@ -40,6 +41,15 @@ export interface NoteMenuTarget {
   many: readonly { path: string; dir: boolean }[] | null;
 }
 
+/** 守るフォルダなら動かせない理由（守るフォルダでなければ null） */
+export type FixedReasonOf = (path: string) => string | null;
+
+/** 一覧に付いた守るフォルダから、行ごとの理由を引く関数を作る（一覧が届くまでは、どれも守らない。コアも断る） */
+export const fixedReasonOf =
+  (fixed: readonly FixedNoteFolder[] | undefined): FixedReasonOf =>
+  (path) =>
+    fixed?.find((f) => isSameFileName(f.path, path))?.reason ?? null;
+
 /** 右クリックのメニューに出す項目（NoteListMenu が描く。Finder で表示・パスのコピーは、どの行にも出す） */
 export interface NoteMenuPlan {
   /** 新しいタブで開くファイル（フォルダは開かない。空なら出さない） */
@@ -48,27 +58,31 @@ export interface NoteMenuPlan {
   create: boolean;
   /** 「名前を変更」を出すか */
   rename: boolean;
-  /** 動かす・ゴミ箱に入れるもの（隠しファイル・隠しフォルダは除く。空なら出さない） */
+  /** 動かす・ゴミ箱に入れるもの（隠しファイル・隠しフォルダは除く。いくつも選んでいれば守るフォルダも除く。空なら出さない） */
   edit: { path: string; dir: boolean }[];
+  /** 名前の変更・移動・ゴミ箱を選べない形で出す理由（守るフォルダを 1 つ指したとき。選べるなら null） */
+  fixed: string | null;
 }
 
 /** 右クリックで指したものに出す項目 */
-export function noteMenuPlan({ node, many }: NoteMenuTarget): NoteMenuPlan {
+export function noteMenuPlan({ node, many }: NoteMenuTarget, fixedOf: FixedReasonOf): NoteMenuPlan {
   if (many) {
     return {
       open: many.filter((n) => !n.dir).map((n) => n.path),
       create: false,
       rename: false,
-      edit: many.filter((n) => !isHiddenNotePath(n.path)).map(({ path, dir }) => ({ path, dir })),
+      edit: many.filter((n) => !isHiddenNotePath(n.path) && fixedOf(n.path) === null).map(({ path, dir }) => ({ path, dir })),
+      fixed: null,
     };
   }
-  if (!node) return { open: [], create: true, rename: false, edit: [] };
+  if (!node) return { open: [], create: true, rename: false, edit: [], fixed: null };
   const hidden = isHiddenNotePath(node.path);
   return {
     open: node.dir ? [] : [node.path],
     create: node.dir && !hidden,
     rename: !hidden,
     edit: hidden ? [] : [{ path: node.path, dir: node.dir }],
+    fixed: fixedOf(node.path),
   };
 }
 

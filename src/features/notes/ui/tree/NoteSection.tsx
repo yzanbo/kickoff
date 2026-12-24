@@ -132,6 +132,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
             onDropInto={s.dropInto}
             onImport={s.importFiles}
             dragPaths={s.dragPaths}
+            fixedOf={s.fixedOf}
             dropTarget={s.dropTarget}
             onDropTarget={s.setDropTarget}
             renaming={s.renaming}
@@ -148,6 +149,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
         <NoteListMenu
           at={menu.menu.at}
           target={menu.menu.value}
+          fixedOf={s.fixedOf}
           dir={s.dir}
           onClose={menu.close}
           onCreate={(node, kind) => (kind === "folder" ? s.createFolder(node) : s.createNote(node, kind))}

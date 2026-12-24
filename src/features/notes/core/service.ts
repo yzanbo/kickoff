@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Actor } from "@shared/foundation/actors";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
-import type { AiHiddenNotesUnavailable, NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
+import type { AiHiddenNotesUnavailable, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
 import { areaField, type NoteArea } from "@shared/notes/areas";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -24,9 +24,8 @@ import type { NoteSaveConflict } from "./noteSaveMerge";
 import { createNoteCompanions, type NoteCompanions } from "./noteCompanions";
 import { MAX_NOTE_ASSET_BYTES } from "@shared/notes/fileKinds";
 import { attachImage } from "./attachImage";
-
-/** 一覧に出す数の上限（大きなフォルダを指しても重くならないように） */
-const MAX_ENTRIES = 5000;
+import { readNoteEntries } from "./noteEntries";
+import { createFixedFolders, type FixedFolders } from "./fixedFolders";
 
 /** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ。Finder から入れる noteImport.ts も同じ守りで置く） */
 export const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_NOTE_ASSET_BYTES, rejectDotNames: true });
@@ -43,6 +42,8 @@ interface NoteServiceOptions {
   mergeOnConflict?(e: NoteSaveConflict): string | null;
   /** ノートと組のファイル（会議の録音の音声。動かす・ゴミ箱に入れるときに一緒にする。省けば組はない） */
   companions?: NoteCompanions;
+  /** 守るフォルダ（名前の変更・移動・ゴミ箱を断る。省けば守るフォルダはない） */
+  fixed?: FixedFolders;
 }
 
 export class NoteService {
@@ -53,8 +54,10 @@ export class NoteService {
   // Kickoff の外（Finder・ほかのアプリ）での変更も知らせる見張り（置き場ごと。消したプロジェクトのものは、次に変わったときにやめる）
   private readonly watchers: Record<NoteArea, NoteWatcher> = { notes: this.watcherOf("notes"), ai_hidden: this.watcherOf("ai_hidden") };
   private readonly companions: NoteCompanions;
+  private readonly fixed: FixedFolders;
   constructor(private readonly opts: NoteServiceOptions) {
     this.companions = opts.companions ?? createNoteCompanions();
+    this.fixed = opts.fixed ?? createFixedFolders({ dirOf: (project, area) => this.peekDirOf(project, area) });
   }
 
   /** 見張りをすべてやめる（コアを止めるとき） */
@@ -97,27 +100,8 @@ export class NoteService {
     const exists = await isDirectory(dir);
     // 一覧を見ている間は、外での変更も知らせる（フォルダが変わったら見張り直す）
     if (exists) this.watchers[area].watch(projectId, dir);
-    const entries: NoteEntry[] = [];
-    let truncated = false;
-    const walk = async (rel: string) => {
-      const items = await fs.readdir(path.join(dir, rel), { withFileTypes: true });
-      items.sort((a, b) => a.name.localeCompare(b.name, "ja"));
-      for (const item of items) {
-        const dot = item.name.startsWith(".");
-        if ((dot && !hidden) || !(item.isDirectory() || item.isFile())) continue;
-        if (entries.length >= MAX_ENTRIES) {
-          truncated = true;
-          return;
-        }
-        const child = rel ? `${rel}/${item.name}` : item.name;
-        const stat = await fs.stat(path.join(dir, child));
-        entries.push({ path: child, dir: item.isDirectory(), modified_at: stat.mtime.toISOString() });
-        // 隠しフォルダは行だけ出し、中は読まない（.git などの中身の多いフォルダで一覧を重くしないため。中は Finder で見る）
-        if (item.isDirectory() && !dot) await walk(child);
-      }
-    };
-    if (exists) await walk("");
-    return { dir, exists, entries, truncated };
+    const read = exists ? await readNoteEntries(dir, hidden) : { entries: [], truncated: false };
+    return { dir, exists, ...read, fixed: this.fixed.listOf(area) };
   }
 
   /** ノートの中の文を探す（⌘K の「ノート内の文言」。探す所は noteSearchSources。人の画面だけが使う関数で、AI には渡さない） */
@@ -194,7 +178,7 @@ export class NoteService {
 
   /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か） */
   async move(project: Project, from: string, to: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
-    const files = noteFiles(await this.existingDir(project, true, area));
+    const files = await this.movableFiles(project, from, area);
     await this.companions.moveWith(files, files, { project, area, path: from }, { project, area, path: to });
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
     if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to, by });
@@ -207,7 +191,7 @@ export class NoteService {
    * （noteTransfer.ts。チャットもプロジェクトを移す）。DB の接続の手順ノートは元のプロジェクトの接続なので onMoved で付いていかせない
    */
   async moveAcross(source: Project, from: string, target: Project, to: string, by: Actor | null = null): Promise<void> {
-    const files = noteFiles(await this.existingDir(source, true));
+    const files = await this.movableFiles(source, from, "notes");
     // 行き先のノートのフォルダは、まだなければフォルダ名を決めて作る
     const dir = this.opts.dirs.ensureNoteDir(target);
     await fs.mkdir(dir, { recursive: true });
@@ -222,7 +206,7 @@ export class NoteService {
    * ノートのチャット・外の画像の許可の扱いは呼ぶ側（noteAreaMove.ts）。onMoved は出さない（同じパスのつながりを行き先の置き場へ付け替えないため）
    */
   async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, to: string, toArea: NoteArea): Promise<void> {
-    const files = noteFiles(await this.existingDir(project, true, fromArea));
+    const files = await this.movableFiles(project, from, fromArea);
     const dir = this.dirFor(project, toArea, true);
     await fs.mkdir(dir, { recursive: true });
     await this.companions.moveWith(files, noteFiles(dir), { project, area: fromArea, path: from }, { project, area: toArea, path: to });
@@ -245,7 +229,7 @@ export class NoteService {
 
   /** Kickoff のゴミ箱へ入れる（3 日は元に戻せる）。入れたゴミ箱の ID を返す（画面の「元に戻す」） */
   async trash(project: Project, file: string, area: NoteArea = "notes"): Promise<string> {
-    const files = noteFiles(await this.existingDir(project, true, area));
+    const files = await this.movableFiles(project, file, area);
     // 組のファイル（会議の録音の音声）も同じ行に入れる（戻すと一緒に戻る）
     const companions = await this.companions.trashPaths(files, { project, area, path: file });
     if (area === "ai_hidden") {
@@ -279,6 +263,14 @@ export class NoteService {
     const dir = this.dirFor(project, area, write);
     if (!(await isDirectory(dir))) throw new NotFound("ノートのフォルダがありません");
     return dir;
+  }
+
+  /** 名前を変える・動かす・ゴミ箱へ入れるときの置き場（守るフォルダなら、ファイルに触る前に 409。どの入口からの操作もここを通る） */
+  private async movableFiles(project: Project, file: string, area: NoteArea): Promise<FolderFiles> {
+    const dir = await this.existingDir(project, true, area);
+    const refusal = await this.fixed.refusalOf(project, area, file);
+    if (refusal !== null) throw new Conflict(refusal);
+    return noteFiles(dir);
   }
 
   /** 置き場ごとの見張り（変わったら、その置き場の知らせを出す） */

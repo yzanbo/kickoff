@@ -38,6 +38,7 @@ import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
 import { createNoteWriteHolds, heldNoteRuleSource, type NoteWriteHold } from "./noteWriteHold";
 import { createNoteSaveMerges, type NoteSaveMerge } from "./noteSaveMerge";
 import { createNoteCompanions, type NoteCompanionSource } from "./noteCompanions";
+import { createFixedFolders, type FixedFolder } from "./fixedFolders";
 import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
@@ -48,6 +49,7 @@ export type { NoteRelocator } from "./noteRelocate";
 export type { NoteWriteHold } from "./noteWriteHold";
 export type { NoteSaveConflict, NoteSaveMerge } from "./noteSaveMerge";
 export type { NoteCompanionSource, NoteFollowMoved } from "./noteCompanions";
+export type { FixedFolder } from "./fixedFolders";
 
 /** Word・PowerPoint を描く閉じた枠のページ（認証の外。中のスクリプトだけを、その文字の SHA-256 で許す。@shared/notes/officeFrame.ts） */
 const officeFramePage = framePage(renderFrameCsp(inlineScriptHash(OFFICE_FRAME_SCRIPT)), OFFICE_FRAME_HTML);
@@ -84,7 +86,11 @@ export interface NotesApi {
   hiddenDirs(): string[];
   /** 見つからないノートの探し方を足す（tasks が、番号付きのフォルダを同じ番号のタスクのいまのフォルダへ読み替える。AI の open_note が使う） */
   addRelocator(fn: NoteRelocator): void;
-  /** ほかの欄へ動かせないものを足す（理由の文を返すと 409。tasks が番号付きのタスクのフォルダとタスクの置き場を断る） */
+  /** 守るフォルダを足す（人も AI も、名前の変更・移動・ゴミ箱を断る。tasks がタスクの置き場とタスク候補を、会議の録音が録音のフォルダを登録する） */
+  addFixedFolder(folder: FixedFolder): void;
+  /** AI の整理案に入れない場所を足す（true を返したパスは、AI に見せず、案にも残さない。tasks がタスクの置き場を外す） */
+  addPlanExclusion(fn: (path: string) => boolean): void;
+  /** ほかの欄へ動かせないものを足す（理由の文を返すと 409。tasks が番号付きのタスクのフォルダを断る） */
   addTransferGuard(fn: NoteTransferGuard): void;
   /** いま AI に書かせないノートを答える関数を足す（会議の録音が録音中のノートを返す。AI のツールと Claude の Write・Edit が断る） */
   addWriteHold(fn: NoteWriteHold): void;
@@ -153,7 +159,9 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const saveMerges = createNoteSaveMerges();
   // ノートと組のファイル（上の機能が登録する）
   const companions = createNoteCompanions();
-  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable, mergeOnConflict: saveMerges.merge, companions });
+  // 守るフォルダ（上の機能が登録する）
+  const fixed = createFixedFolders({ dirOf: (project, area) => (area === "notes" ? dirs.dirOf(project) : dirs.hiddenDirOf(project)) });
+  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable, mergeOnConflict: saveMerges.merge, companions, fixed });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });
   deps.settings.onUpdate(common.settingsHook);
@@ -178,7 +186,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   // AI に見せないノートの場所（ゴミ箱の置き場も）のファイルは添付させない（添付は AI が読む置き場に写るため）
   deps.attachments.denyUploadFrom((source) => (isInsideAnyLoose(hiddenDirs(), source) ? AI_HIDDEN_ATTACH_DENIED : null));
   // チャットの実行に、ノートのフォルダと共通のノートのフォルダ（なければ決めて作る）・「ノート」の節・ノートのチャットの知らせを足す
-  chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, publish }));
+  chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, fixedPathsIn: (dir) => fixed.pathsIn(dir, "notes"), publish }));
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動。動かせないもの（上の機能が登録する）は、ファイルに触る前に断る
   const transferGuards: NoteTransferGuard[] = [];
   const refusalOf: NoteTransferGuard = (source, from, target) => firstAnswer(transferGuards, (guard) => guard(source, from, target));
@@ -199,7 +207,9 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const writeHolds = createNoteWriteHolds();
   deps.guard.addRuleSource(heldNoteRuleSource(writeHolds));
   const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish, hiddenDirs, relocation, writeHold: writeHolds.reasonFor };
-  const ai = createNoteAi({ notes, providers: deps.ai.providers });
+  // AI の整理案に入れない場所（上の機能が登録する）
+  const planExclusions: ((path: string) => boolean)[] = [];
+  const ai = createNoteAi({ notes, providers: deps.ai.providers, excluded: (file) => planExclusions.some((fn) => fn(file)) });
   return {
     name: "notes",
     api: {
@@ -217,6 +227,8 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       },
       hiddenDirs,
       addRelocator: (fn) => relocation.add(fn),
+      addFixedFolder: fixed.add,
+      addPlanExclusion: (fn) => void planExclusions.push(fn),
       addTransferGuard: (fn) => void transferGuards.push(fn),
       addWriteHold: writeHolds.add,
       addSaveMerge: saveMerges.add,

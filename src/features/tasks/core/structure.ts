@@ -19,15 +19,14 @@ import { createNumbered } from "./candidateNumbering";
 import type { TaskNotes, TaskService } from "./service";
 
 /**
- * ほかのプロジェクト（共通のノートを含む）へ動かせない理由。番号はプロジェクトごとなので、番号付きのタスクのフォルダ（取り込み待ちも）と、
- * それを入れたタスクの置き場は移さない。タスク候補と、タスクのフォルダの中のファイルは動かせる（動かせるなら null）。
+ * ほかのプロジェクト（共通のノートを含む）へ動かせない理由。番号はプロジェクトごとなので、番号付きのタスクのフォルダ（取り込み待ちも）は移さない
+ * （タスクの置き場そのものは、守るフォルダとして notes が断る）。タスク候補と、タスクのフォルダの中のファイルは動かせる（動かせるなら null）。
  * 移す先で作ったタスクの参考資料に、元のタスクを足せる（ほかのプロジェクトのタスクは番号の前に元のプロジェクトの名前）と案内する
  */
 export function transferRefusalOf(from: string, source: Pick<Project, "name">, target: Pick<Project, "kind">): string | null {
   // 利用者には共通はプロジェクトに見えないので、行き先の呼び方を分ける
   const common = isCommonProject(target);
   const where = common ? "共通のノート" : "ほかのプロジェクト";
-  if (from === TASK_ROOT) return `タスクの置き場（「${TASK_ROOT}」のフォルダ）は、${where}へ移せません。タスク候補は 1 つずつ移せます`;
   const folder = taskFolderItself(from);
   const parsed = folder === null ? null : parseTaskFolder(folder);
   if (folder === null || parsed === null) return null;

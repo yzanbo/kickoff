@@ -10,6 +10,13 @@ export interface NoteEntry {
   modified_at: string;
 }
 
+/** 守るフォルダ（名前の変更・移動・ゴミ箱を断る。まだないものも入る） */
+export interface FixedNoteFolder {
+  path: string;
+  /** 動かせない理由（画面の鍵の説明） */
+  reason: string;
+}
+
 /** プロジェクトのノートの一覧（GET /api/projects/:id/notes） */
 export interface NoteList {
   /** このプロジェクトのノートのフォルダ（絶対パス） */
@@ -20,6 +27,8 @@ export interface NoteList {
   entries: NoteEntry[];
   /** 多すぎて途中で切った */
   truncated: boolean;
+  /** 守るフォルダ（コアも断る。画面は鍵の印と、選べない項目に使う） */
+  fixed: FixedNoteFolder[];
 }
 
 /** ノートの保存先の既定（GET /api/notes/defaults。設定の画面で、まだ選んでいないときに出す） */
