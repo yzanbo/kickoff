@@ -1,13 +1,9 @@
 // タスクの機能のコアの入口（ほかの機能はここだけを読む）
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
-import type { TimerHandle } from "@/foundation/core/clock";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
-import { isUnder } from "@shared/foundation/path";
 import { chatName } from "@shared/chat/types";
-import { TASK_ROOT } from "@shared/tasks/names";
-import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
 import type { AiApi } from "@/features/ai/core/index";
 import { lineageUpward, type ChatApi } from "@/features/chat/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
@@ -17,8 +13,9 @@ import type { ProjectsApi } from "@/features/projects/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { keepTaskBackups } from "./afterRestore";
 import { createTaskService, type TaskNotes } from "./service";
-import { createTaskStructure, transferRefusalOf } from "./structure";
+import { createTaskStructure } from "./structure";
 import { createTaskEdits } from "./edits";
+import { followNotes } from "./noteFollow";
 import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
 import { createTaskClosings, type TaskWorktreesSource } from "./closing/index";
@@ -75,9 +72,6 @@ export interface TasksDeps {
   /** Kickoff の中を探して開く AI のツール（下の palette。「タスク」の画面の 1 件を番号で引くものを登録する） */
   palette: Pick<PaletteApi<Project>, "addAiItems">;
 }
-
-/** 外での変更（Finder・AI のシェル）を続けて知らされたとき、置き場を読み直すまで待つ（ミリ秒） */
-const RESYNC_MS = 300;
 
 /** タスク（ツールパネルの「タスク」・タスク候補・確かめ）。置き場はノートのフォルダの「タスク/」で、管理の情報は DB */
 export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
@@ -197,40 +191,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     turnNotes.forget(chatId);
     chats.forgotten(chatId);
   });
-  // ノートの操作で作った・動かした・ゴミ箱へ入れたもの（タスク候補・タスクのフォルダ・参考資料のノート）に付いていく
-  deps.notes.onCreated((e) => structure.noteCreated(e));
-  deps.notes.onMoved((e) => structure.noteMoved(e));
-  deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));
-  deps.notes.onTrashed((e) => structure.noteTrashed(e));
-  // 番号付きのタスクのフォルダとタスクの置き場は、ほかのプロジェクトへ移さない（タスク候補は移せる）
-  deps.notes.addTransferGuard((source, from, target) => transferRefusalOf(from, source, target));
-  // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
-  deps.notes.addRelocator(async (project, path) => {
-    if (numberedFolderOf(path) === null) return null;
-    await service.sync(project);
-    return { reason: "同じ番号のタスクのフォルダ", paths: relocatedTaskPaths(path, (number) => service.tasks.get(project.id, number)?.folder ?? null) };
-  });
-  // Kickoff の外（Finder・AI のシェル）でタスクの置き場が変わったら、読み直してフォルダの名前を覚え直す（続けて届く知らせはまとめる）
-  const timers = new Map<number, TimerHandle>();
-  const stopFollowing = k.bus.subscribe((event) => {
-    if (event.type !== "notes" || (event.area !== undefined && event.area !== "notes")) return;
-    if (event.path !== null && !isUnder(event.path, TASK_ROOT)) return;
-    const projectId = event.project_id;
-    k.clock.clearTimeout(timers.get(projectId));
-    timers.set(
-      projectId,
-      k.clock.setTimeout(() => {
-        timers.delete(projectId);
-        const project = projectOf(projectId);
-        // タスク候補が増えた・減ったなどは、フォルダの名前の覚え直しがなくても画面に取り直させる
-        if (project)
-          void service
-            .sync(project)
-            .then(() => service.changed(project, null))
-            .catch((err) => k.log.warn("タスクの置き場を読み直せませんでした", err));
-      }, RESYNC_MS),
-    );
-  });
+  const stopFollowing = followNotes(k, { notes: deps.notes, service, structure, projectOf });
   // 作業中・回答待ち・送信待ち・再開の待ちが変わって、ロック・止まり方・片付けの知らせのどれかが変わったタスクの要約を送り直す
   const stopLockWatch = watchTaskLocks({
     subscribe: (fn) => k.bus.subscribe(fn),
@@ -285,8 +246,6 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       branches.stop();
       stopFollowing();
       stopLockWatch();
-      for (const t of timers.values()) k.clock.clearTimeout(t);
-      timers.clear();
     },
   };
 }

@@ -125,6 +125,12 @@ export interface ChatNoteGate {
  */
 export type QueueGateCheck = { ok: true } | { ok: false; reason: string; notice: string };
 
+/** いつ・どの作業場所で動くものとして照らし合わせるか（before_move = 作業場所を用意して移る前・send = 送る直前。worktree_path = そのとき動く作業場所。null = 本体） */
+export interface QueueGateAt {
+  when: "before_move" | "send";
+  worktree_path: string | null;
+}
+
 /**
  * 印（QueuedMessage.gate）のある指示の、送る直前の照らし合わせ（tasks が chat.api.registerQueueGate で登録する。印の kind ごと）。
  * startTurn が組み立てる前に check を呼び、合わなければ送らない（送信待ちから出した行は戻さずに外して notice を残し、次を送る。保留にはしない）。
@@ -132,7 +138,7 @@ export type QueueGateCheck = { ok: true } | { ok: false; reason: string; notice:
  */
 export interface ChatQueueGate {
   readonly kind: string;
-  check(chat: Chat, item: QueuedMessage): Promise<QueueGateCheck>;
+  check(chat: Chat, item: QueuedMessage, at: QueueGateAt): Promise<QueueGateCheck>;
   onStart?(chat: Chat, item: QueuedMessage): Promise<void> | void;
   onRemoved?(item: QueuedMessage): void;
 }

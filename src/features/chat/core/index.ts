@@ -58,7 +58,7 @@ export { resumePointBefore } from "./sessionPoints";
 export { continuationAt, copyExactly, copyPlanOf, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type CopiedSession, type SessionTrash } from "./sessionSwitch";
-export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateCheck, TrustCheck } from "./ports";
+export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateAt, QueueGateCheck, TrustCheck } from "./ports";
 export { updateChat } from "./update";
 export type { ChatStoreDeps, ChatStores, SessionCopyStores } from "./stores";
 export { attachmentSourceSchema, CONTENT_REQUIRED, firstMessageShape, hasContent, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";

@@ -10,7 +10,7 @@ import { droppedRequestNotice, STALE_REQUEST_REASON, staleRequestNotice } from "
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import { workplaceOfChat } from "@shared/tasks/workplace";
 import { Conflict } from "@/foundation/core/errors";
-import type { ChatQueueGate, QueueGateCheck } from "@/features/chat/core/index";
+import type { ChatQueueGate, QueueGateAt, QueueGateCheck } from "@/features/chat/core/index";
 import type { TaskEdits } from "./edits";
 import type { TaskReviewCheck } from "./reviewCheck";
 import type { TaskService } from "./service";
@@ -68,25 +68,25 @@ export function createTaskRequestGates(d: TaskRequestGateDeps): ChatQueueGate[] 
     return { ok: false, reason: STALE_REQUEST_REASON, notice: staleRequestNotice(isPositiveInt(n) ? n : null) };
   };
 
-  /** 送る直前の照らし合わせ（行 ID・番号と状態。実装後レビューの依頼は、つながり・作業場所も） */
-  async function verify(chat: Chat, item: QueuedMessage): Promise<{ ok: true; project: Project; mark: TaskRequestMark } | Dropped> {
+  /** 送る直前の照らし合わせ（行 ID・番号と状態。実装後レビューの依頼は、つながり・作業場所も。作業場所は place = そのとき動く所で見る） */
+  async function verify(chat: Chat, item: QueuedMessage, place: Pick<QueueGateAt, "worktree_path">): Promise<{ ok: true; project: Project; mark: TaskRequestMark } | Dropped> {
     const mark = requestMarkOf(item);
     const project = mark ? d.projectOf(mark.project_id) : undefined;
     const task = mark && project ? d.service.tasks.get(project.id, mark.task_number) : undefined;
     if (!mark || !project || !task || task.id !== mark.task_id || task.request_number !== mark.request_number || task.state !== mark.state) return stale(item);
     if (mark.state !== "impl_reviewing") return { ok: true, project, mark };
-    const review = await d.review.verify(project, mark.task_number, chat, "send");
+    const review = await d.review.verify(project, mark.task_number, { ...chat, worktree_path: place.worktree_path }, "send");
     return review.ok ? { ok: true, project, mark } : { ok: false, reason: review.reason, notice: droppedRequestNotice(mark.task_number, review.reason) };
   }
 
   const gate: ChatQueueGate = {
     kind: TASK_REQUEST_GATE_KIND,
-    async check(chat, item) {
-      const verdict = await verify(chat, item);
+    async check(chat, item, at) {
+      const verdict = await verify(chat, item, at);
       return verdict.ok ? { ok: true } : verdict;
     },
     async onStart(chat, item) {
-      const verdict = await verify(chat, item);
+      const verdict = await verify(chat, item, chat);
       if (!verdict.ok) throw new Conflict(verdict.reason);
       // 状態は頼んだときに移してあるので移さない。AI が実際にレビューを始めるのはここなので、ここでその側の回を始める
       // （押したときでなく送るときに比べるのは、送信待ちのあいだに直した分も見るため。中断中の回は見ていたものを比べ、進行中なら比べずに続ける）

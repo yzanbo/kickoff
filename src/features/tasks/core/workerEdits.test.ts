@@ -1,5 +1,5 @@
 // 作業を頼まれたチャットの書き込み（workerEdits.ts）: 新しいチャットで頼んだときの入れ替えは、トランザクションの中でロックを見直し、前のチャットが動いていれば断る。
-// ほかのタスクの作業を頼まれたチャットになったら前のタスクから外して知らせ、止まった作業は取り消さない（コアを直に組み、ロックはテストが決めた値を返す。
+// ほかのタスクの作業を頼まれたチャットになったら前のタスクから外して知らせ、止まった作業は取り消さない。頼んだのを取り消すときの照らし合わせ（コアを直に組み、ロックはテストが決めた値を返す。
 // チャットを作っているあいだに前のチャットが動き出す場面を、API からは決まった順に起こせないため）
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -105,4 +105,30 @@ test("状態を指定して作業を頼まれたチャットにする（only）:
   moveTo(1, "design_writing");
   assert.equal(edits.claimWorker(project, 1, next.id, "design_writing"), "claimed");
   assert.deepEqual([workerOf(1), taskEvents()], [next.id, [1]]);
+});
+
+test("頼んだのを取り消す（rollbackStartMove）: 移していない［続ける］でも、ほかのチャットに頼み直したあとなら何も変えない。頼んだままなら前のチャットへ戻す", async () => {
+  const { project, edits, chat, implementing, workerOf } = setupWorkers();
+  const [before, first, second] = ["前", "1 つめ", "2 つめ"].map(chat);
+  implementing(1, before.id);
+  const old = edits.startMove(project, 1, "continue", "user", { chatId: first.id });
+  const now = edits.startMove(project, 1, "continue", "user", { chatId: second.id });
+  await edits.rollbackStartMove(project, 1, old.undo);
+  assert.equal(workerOf(1), second.id);
+  await edits.rollbackStartMove(project, 1, now.undo);
+  assert.equal(workerOf(1), first.id);
+  // もう戻したものを、もう一度戻しても変わらない
+  await edits.rollbackStartMove(project, 1, now.undo);
+  assert.equal(workerOf(1), first.id);
+});
+
+test("頼んだのを取り消す: 戻すチャットが、その間にほかのタスクの作業を頼まれていれば、空にする（そのタスクからは外さない）", async () => {
+  const { project, edits, chat, implementing, workerOf } = setupWorkers();
+  const [before, next] = ["前", "次"].map(chat);
+  implementing(1, before.id);
+  implementing(2, null);
+  const { undo } = edits.startMove(project, 1, "continue", "user", { chatId: next.id });
+  edits.claimWorker(project, 2, before.id);
+  await edits.rollbackStartMove(project, 1, undo);
+  assert.deepEqual([workerOf(1), workerOf(2)], [null, before.id]);
 });

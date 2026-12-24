@@ -42,7 +42,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
     }
     let verdict: QueueGateCheck;
     try {
-      verdict = await gate.check(chat, m);
+      verdict = await gate.check(chat, m, { when: "send", worktree_path: chat.worktree_path });
     } catch (e) {
       const reason = errorMessage(e);
       verdict = { ok: false, reason, notice: `${m.gate!.label}を、送信待ちから外しました（${reason}）` };
