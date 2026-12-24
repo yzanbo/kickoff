@@ -33,6 +33,7 @@ export function useModalDialog({
   const ref = given ?? own;
   const visible = usePageVisible();
   const closed = useLatest(onClose);
+  const closesOutside = useLatest(closeOnBackdrop);
   /** 出しているか（まだ出していない・画面が隠れて引っ込めている間は false） */
   const shown = useRef(false);
   const order = useRef<number | null>(null);
@@ -51,6 +52,7 @@ export function useModalDialog({
         if (last && dialog.contains(last)) last.focus({ preventScroll: true });
         else if (focusSelf) dialog.focus();
       },
+      closesOutside: () => closesOutside.current,
     });
     return () => {
       forget();

@@ -20,7 +20,7 @@ test("clearsQueueSelection: Esc で外す。ダイアログ・ポップオーバ
 
 test("clearsQueueSelection: 開いている層が後ろへ渡すキー（始めている間のポップオーバーの外で、行を選んだあと）なら外す", () => {
   stubOverlays();
-  onTestFinished(openLayer(() => [], () => true));
+  onTestFinished(openLayer(() => [], { yieldsKey: () => true }));
   assert.equal(clears(), true);
 });
 

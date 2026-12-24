@@ -2,6 +2,7 @@
 // 別ウィンドウ（サイドバーなど）から頼まれた、このウィンドウのパネルを変える操作・文を入れた新しいチャットのタブを開く受け手と、
 // ツールパネルの別ウィンドウ・画面だけの別ウィンドウで、メインのウィンドウの右の欄で見えている子チャットを受ける受け手
 import { useEffect } from "react";
+import { revealPage } from "@/foundation/ui/lib/overlays";
 import { open } from "@/foundation/ui/navigation/open";
 import { parse, routeProjectId } from "@/foundation/ui/navigation/router";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
@@ -18,9 +19,11 @@ import type { PanelOp } from "./windowMessages";
 /** 新しいチャット: 開いている（なければサイドバーで選んでいる。共通も）プロジェクトで始める（もうないものは飛ばして利用者のプロジェクトの先頭、1 つもなければ共通） */
 function startNewChat() {
   const target = projectInView(routeProjectId(parse(location.hash)));
-  if (target) open({ kind: "newChat", projectId: target });
   // いきなり新しいプロジェクトのダイアログを開かず、チャットはプロジェクトの中で始めることを説明してから作るよう誘う
-  else openAppDialog("noProjectsGuide");
+  if (!target) return openAppDialog("noProjectsGuide");
+  // サイドバーの別ウィンドウから頼まれたとき、このウィンドウで開いたままの設定などの後ろに隠れないように
+  revealPage();
+  open({ kind: "newChat", projectId: target });
 }
 
 /** サイドバーの別ウィンドウから頼まれた、このウィンドウのパネルを変える操作 */

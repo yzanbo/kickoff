@@ -16,7 +16,7 @@ import type { PaletteItem } from "./paletteItem";
 import type { RowHandler } from "./PaletteRow";
 import { onPills, pillsToStore } from "./pillModel";
 import { forgetOpened, recordOpened, recordPicked, useShownKeys } from "./recents";
-import { rowActions, type RowAction } from "./rowModel";
+import { keepsPage, rowActions, type RowAction } from "./rowModel";
 import { FEW_SIZE, sectionLimit, viewQueryOf, type SectionSize } from "./sectionModel";
 import { nextSelection, orderOf, type SelectionState } from "./selectionModel";
 import { paletteSources, withFamily, type FamilySource, type SourceRows } from "./sources";
@@ -96,7 +96,10 @@ export function usePaletteState(onClose: () => void) {
       recordPicked(query, item.recent);
       recordOpened(item.recent);
     }
-    if (!item.stay) modal.close();
+    if (!item.stay) {
+      if (keepsPage(item, { inWindow })) modal.close();
+      else modal.revealPage();
+    }
     if (inWindow && item.openInWindow) item.openInWindow();
     else if (item.run) item.run();
     else if (item.route) navigate(item.route);

@@ -44,7 +44,7 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
 
   function open(hit: SearchHit | undefined) {
     if (!hit) return;
-    modal.close();
+    modal.revealPage();
     openTarget({ kind: "chat", projectId: hit.project_id, chatId: hit.chat_id, focus: hit.event_id });
   }
 

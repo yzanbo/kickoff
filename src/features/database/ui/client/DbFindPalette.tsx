@@ -44,7 +44,7 @@ export function DbFindPalette({ connections, activeTab, onClose }: { connections
   const go = (item: DbFindItem | undefined) => {
     const c = item && byId.get(item.connection_id);
     if (!item || !c) return;
-    modal.close();
+    modal.revealPage();
     client.openTable(c, item.path, item.table, item.kind);
   };
   const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go });

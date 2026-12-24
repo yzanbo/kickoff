@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { actionLabel, footerHint, rowActions } from "./rowModel";
+import { actionLabel, footerHint, keepsPage, rowActions } from "./rowModel";
 
 const open = () => {};
 const chat = { openInWindow: open, recent: { kind: "chat", id: "1", projectId: 1 } };
@@ -28,4 +28,11 @@ test("actionLabel: 「開く」は Enter と同じ名前（操作の行は「実
   assert.equal(actionLabel("open", {}), "開く");
   assert.equal(actionLabel("open", { pickLabel: "実行" }), "実行");
   assert.equal(actionLabel("bindKey", { pickLabel: "実行" }), "キーを付ける");
+});
+
+test("keepsPage: 別ウィンドウで開く・上に重ねて開く行だけ、下に開いているものを残す（別ウィンドウで開けない行の ⌘Enter は Enter と同じ）", () => {
+  assert.equal(keepsPage(chat, { inWindow: false }), false);
+  assert.equal(keepsPage(chat, { inWindow: true }), true);
+  assert.equal(keepsPage({}, { inWindow: true }), false);
+  assert.equal(keepsPage({ overDialog: true }, { inWindow: false }), true);
 });

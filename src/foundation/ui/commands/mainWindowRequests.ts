@@ -21,8 +21,8 @@ declare module "@/foundation/ui/navigation/windowBus" {
 export const mainRequestOf = (command: { id: string; fromPopout?: "main" }, ctx: { window: "main" | "popout"; digit?: number }): MainCommandRequest | undefined =>
   ctx.window === "popout" && command.fromPopout === "main" ? { id: command.id, ...(ctx.digit === undefined ? {} : { digit: ctx.digit }) } : undefined;
 
-/** メインのウィンドウを前に出して、そこで走らせてもらう */
-export const runInMainWindow = (request: MainCommandRequest): void => postToMainWindow("runCommand", request);
+/** メインのウィンドウを前に出して、そこで走らせてもらう（画面を替える項目かは受ける側が見分け、重ねて開いているものを閉じる） */
+export const runInMainWindow = (request: MainCommandRequest): void => postToMainWindow("runCommand", request, { keepsPage: true });
 
 /** メインのウィンドウの殻: 別ウィンドウから頼まれた項目を受ける（やめるときは返り値を呼ぶ） */
 export const onMainCommandRequest = (run: (request: MainCommandRequest) => void): (() => void) => onWindowMessage("runCommand", run);

@@ -17,7 +17,7 @@
 - サーバーのデータは店に集め、自動更新は `refreshAfterMaxAge`（props で 3 階層以上中継しない）。応答の値は `set` / `update` で反映し、失敗は `ApiError` のまま返す。
 - 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。部品にキーの文字列を書かない。ID を含むなら `ids: true`、名前や持ち主を変えたら `storedAs`（移したら `前の機能:名前`）でキーを残す。値の形を変えたら読む側も直す。
 - window のイベントは `useWindowEvent`、大きさは `useSizeObserver`、時刻は `lib/time.ts`（`toLocaleTimeString` を直に呼ばない）、例外の文は `errorMessage`。
-- 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使い、骨組みを手書きしない（`<dialog>` は `useModalDialog` の `dialogProps`）。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）、取り直すは `RefreshButton`（⌘R の範囲は `refreshScopeProps`）。
+- 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使い、骨組みを手書きしない（`<dialog>` は `useModalDialog`）。頼まれて画面を替えるなら先に `revealPage`。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）、取り直すは `RefreshButton`（⌘R の範囲は `refreshScopeProps`）。
 - アイコンだけの操作には名前を付ける（`IconButton` の `label`）。選択肢の組は radiogroup、開閉は aria-expanded。同じ意味には同じ lucide のアイコン（表は `kit/icons.ts`）。
 - アーカイブする・戻すは、いつも確認ダイアログを出す。操作はいつも出すか右クリックに入れる。状態は出す・隠すでなく見た目で分ける。新しいチャットの入力欄に文をあらかじめ入れない。
 - キーは決め打ちせず `ui/keys.ts` に宣言する（判定と表示が同じ宣言を読む。`commands/AGENTS.md`）。
@@ -27,7 +27,7 @@
 ## 落とし穴
 - `public/boot.js` は保存の読み方・骨組みの色と高さを写す。変えたら `bootScript.test.ts` を通す。
 - React Compiler: 描く中で ref・外の値（`readSetting`・モジュールの変数・`Date.now()`→`useNow`）を読み書きしない。effect の依存を抑止コメントで減らさない（`useEffectEvent`）。hook の返す ref は分けて受ける。外すのは `"use no memo"`・理由・`react-compiler-skips.json` が揃うとき。
-- 裏のタブは `Activity` の hidden で止め、残して隠す所は `PageVisible` で包む（中のダイアログを引っ込める。残ると画面全体が押せない）。隠すと effect が流れ直すので、外の値は `useSyncExternalStore` で読み、隠しても続ける仕事は殻に置く。
+- 裏のタブは `Activity` の hidden で止め、残して隠す所は `PageVisible` で包む（中のダイアログも引っ込む）。隠すと effect が流れ直すので、外の値は `useSyncExternalStore` で読み、隠しても続ける仕事は殻に置く。
 - memo した部品・`Markdown` へ描くたびに新しい値を渡さない。店の値は中身が同じなら同じ参照を返す。速く変わる値（書いている途中の返答）は state に入れない。
 - 長い一覧は仮想スクロールか段階に分けて描き、行の DOM を読む前に `ensureAllRows()`。`content-visibility` で省いた行の中の位置を読まない。
 - ドラッグ中の見た目を変える state は `startDragGhost` の `after` で（`dragstart` の中だと取り消される）。落とし先の印は `useOverMark`、端のスクロールは `dragAutoScroll.ts`。

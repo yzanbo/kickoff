@@ -41,6 +41,8 @@ export interface Modal {
   order: number;
   /** 出したあとにピントを置く */
   focus: () => void;
+  /** 外側（背景）を押すと閉じるか（書きかけを持つものは閉じない） */
+  closesOutside: () => boolean;
 }
 
 /** いま出しているモーダルのダイアログ（下から重なる順） */
@@ -85,12 +87,19 @@ export function behindModal(el: Element | null): boolean {
 /** 外側のクリックと閉じるキーで閉じる層（hooks/useDismiss を使うポップオーバー・メニューなど）の要素（開いたボタンなど、中とみなすものも） */
 export type Layer = () => (HTMLElement | null)[];
 
-/** いま開いている層（開いた順）。yieldsKey は、閉じるキーを後ろの画面へ渡すか。under は、層を開いたときにもう開いていたダイアログ（層は、その上に出る） */
-const layers: { layer: Layer; yieldsKey: () => boolean; under: ReadonlySet<Element> }[] = [];
+interface LayerActions {
+  /** 閉じるキーを後ろの画面へ渡すか */
+  yieldsKey?: () => boolean;
+  /** 外側を押したときと同じに閉じる（閉じるのを止めている間は何もしない） */
+  dismiss?: () => void;
+}
+
+/** いま開いている層（開いた順）。under は、層を開いたときにもう開いていたダイアログ（層は、その上に出る） */
+const layers: (Required<LayerActions> & { layer: Layer; under: ReadonlySet<Element> })[] = [];
 
 /** 層を、いちばん上に開いたものとして足す（閉じたら返り値を呼ぶ） */
-export function openLayer(layer: Layer, yieldsKey: () => boolean = () => false): () => void {
-  const opened = { layer, yieldsKey, under: new Set(openDialogs()) };
+export function openLayer(layer: Layer, { yieldsKey = () => false, dismiss = () => {} }: LayerActions = {}): () => void {
+  const opened = { layer, yieldsKey, dismiss, under: new Set(openDialogs()) };
   layers.push(opened);
   return () => void layers.splice(layers.indexOf(opened), 1);
 }
@@ -132,3 +141,19 @@ export const layersHolding = (target: Node): HTMLElement[][] =>
     .map(({ layer }) => layer().filter((el): el is HTMLElement => el !== null))
     .filter((els) => els.some((el) => el.contains(target)))
     .reverse();
+
+// ---- 画面を見せる
+
+/**
+ * 重ねて開いているものを上から閉じて、画面を見せる（⌘K で選んだ・Mac の通知を押したなど、画面を替えるときに呼ぶ。閉じないと、替わった画面が後ろに隠れて見えず、触れない）。
+ * 閉じるのは、外側を押すと閉じるものだけ。書きかけを持つダイアログ（外側を押しても閉じない）に当たったら、それと、その下は残す
+ */
+export function revealPage(): void {
+  const dialogs = [...modals].filter(([dialog]) => dialog.open).reverse();
+  const kept = dialogs.find(([, modal]) => !modal.closesOutside())?.[0];
+  for (const { under, dismiss } of [...layers].reverse()) if (!kept || under.has(kept)) dismiss();
+  for (const [dialog] of dialogs) {
+    if (dialog === kept) return;
+    dialog.close();
+  }
+}

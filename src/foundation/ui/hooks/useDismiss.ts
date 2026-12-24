@@ -79,7 +79,7 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
       behind = !insideLayer(layer, e.target);
     };
     const yieldsKey = () => isHeld() && behind;
-    const closeLayer = openLayer(layer, yieldsKey);
+    const closeLayer = openLayer(layer, { yieldsKey, dismiss: () => dismiss() });
     opened.current = layer;
     const onKey = (e: KeyboardEvent) => {
       // 殻が先に使ったキー（2 つ続けるキーの待ちをやめる Esc）では閉じない

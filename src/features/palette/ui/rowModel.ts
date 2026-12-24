@@ -28,6 +28,10 @@ export function rowActions(item: RowShape, { inRecents }: { inRecents: boolean }
   return ROW_ACTIONS.filter((a) => can[a]);
 }
 
+/** 選んでも後ろの画面が替わらないか（別ウィンドウで開く行・上に重ねて開く行）。替わらなければ、下に開いているダイアログ・ポップオーバーを残す */
+export const keepsPage = (item: Pick<PaletteItem, "openInWindow" | "overDialog">, { inWindow }: { inWindow: boolean }): boolean =>
+  item.overDialog === true || (inWindow && item.openInWindow !== undefined);
+
 /** メニューの項目の名前: 「開く」は Enter の動きと同じ名前にする（操作の行は「実行」。下の案内とそろえる） */
 export function actionLabel(action: RowAction, item: Pick<PaletteItem, "pickLabel">): string {
   return action === "open" ? (item.pickLabel ?? ROW_ACTION_LABELS.open) : ROW_ACTION_LABELS[action];

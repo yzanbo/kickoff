@@ -15,8 +15,10 @@ import {
   openLayer,
   openModal,
   overlayOpen,
+  revealPage,
   topModal,
   type Layer,
+  type Modal,
 } from "./overlays";
 
 /** テストの要素（contains は、自分と中に入れた要素に当たる） */
@@ -64,6 +66,7 @@ function modalStack() {
   const dialog = (name: string, ...inside: HTMLElement[]) => {
     const el = {
       contains: (target: Element | null): boolean => target === (el as unknown) || inside.some((child) => child.contains(target)),
+      checkVisibility: () => true,
       open: false,
       showModal: () => (shown.push(name), (el.open = true)),
       close: () => (shown.splice(shown.indexOf(name), 1), (el.open = false)),
@@ -73,11 +76,13 @@ function modalStack() {
   return { shown, dialog };
 }
 
+const modalOf = (closesOutside = true): Modal => ({ order: nextModalOrder(), focus: () => {}, closesOutside: () => closesOutside });
+
 test("openModal: 隠れていた画面が戻り、中のダイアログが先に出ても、初めに開いた順に重ね直し、いちばん上のものにピントを置く", () => {
   const { shown, dialog } = modalStack();
   const focused: string[] = [];
   const names = ["外", "中", "さらに中"];
-  const dialogs = names.map((name) => ({ el: dialog(name), modal: { order: nextModalOrder(), focus: () => void focused.push(name) } }));
+  const dialogs = names.map((name) => ({ el: dialog(name), modal: { ...modalOf(), focus: () => void focused.push(name) } }));
   for (const { el, modal } of dialogs) onTestFinished(openModal(el, modal));
   assert.deepEqual(shown, names);
   assert.equal(topModal(), dialogs[2].el);
@@ -93,8 +98,8 @@ test("topModal: 閉じたもの・外したものは数えない（どれも出�
   const { dialog } = modalStack();
   const [settings, confirm] = [dialog("設定"), dialog("確かめ")];
   assert.equal(topModal(), null);
-  const forgetSettings = openModal(settings, { order: nextModalOrder(), focus: () => {} });
-  const forgetConfirm = openModal(confirm, { order: nextModalOrder(), focus: () => {} });
+  const forgetSettings = openModal(settings, modalOf());
+  const forgetConfirm = openModal(confirm, modalOf());
   assert.equal(topModal(), confirm);
   // 閉じて、部品がまだ残っている
   confirm.close();
@@ -109,9 +114,9 @@ test("behindModal: いちばん上のダイアログの外にあるものは後�
   const [chat, image, search] = [box(), box(), box()];
   const [viewer, palette] = [dialog("画像", image), dialog("⌘K", search)];
   assert.equal(behindModal(chat), false);
-  const forgetViewer = openModal(viewer, { order: nextModalOrder(), focus: () => {} });
+  const forgetViewer = openModal(viewer, modalOf());
   assert.deepEqual([chat, image].map(behindModal), [true, false]);
-  const forgetPalette = openModal(palette, { order: nextModalOrder(), focus: () => {} });
+  const forgetPalette = openModal(palette, modalOf());
   assert.deepEqual([chat, image, search].map(behindModal), [true, true, false]);
   forgetPalette();
   assert.deepEqual([chat, image].map(behindModal), [true, false]);
@@ -165,7 +170,7 @@ test("layerTakesKey: 層が開いていれば、いちばん上の層が閉じ�
   showDialogs();
   assert.equal(layerTakesKey(), false);
   let yields = false;
-  onTestFinished(openLayer(() => [box()], () => yields));
+  onTestFinished(openLayer(() => [box()], { yieldsKey: () => yields }));
   assert.equal(layerTakesKey(), true);
   yields = true;
   assert.equal(layerTakesKey(), false);
@@ -216,4 +221,59 @@ test("layersHolding: 押した所を含む層の要素を、後から開いた�
   assert.deepEqual(layersHolding(item), [[menu, button], [popover]]);
   assert.deepEqual(layersHolding(popover), [[popover]]);
   assert.deepEqual(layersHolding(box()), []);
+});
+
+/** 出しているダイアログが、そのまま「開いているダイアログ」として読める画面（層は、開いたときの下のダイアログを覚える） */
+function overlayStage() {
+  const { shown, dialog } = modalStack();
+  const opened: HTMLDialogElement[] = [];
+  vi.stubGlobal("document", { querySelectorAll: () => opened.filter((el) => el.open) });
+  return {
+    shown,
+    openDialog(name: string, closesOutside = true) {
+      const el = dialog(name);
+      opened.push(el);
+      onTestFinished(openModal(el, modalOf(closesOutside)));
+      return el;
+    },
+    openPopover(name: string) {
+      shown.push(name);
+      const close = openLayer(() => [box()], { dismiss: () => void shown.splice(shown.indexOf(name), 1) });
+      onTestFinished(close);
+    },
+  };
+}
+
+test("revealPage: 外側を押すと閉じるダイアログ・ポップオーバーを、重なっている順によらず全部閉じる", () => {
+  const { shown, openDialog, openPopover } = overlayStage();
+  openPopover("絞り込み");
+  openDialog("設定");
+  openPopover("設定の中のメニュー");
+  openDialog("⌘K");
+  assert.deepEqual(shown, ["絞り込み", "設定", "設定の中のメニュー", "⌘K"]);
+  revealPage();
+  assert.deepEqual(shown, []);
+  // 何も開いていなければ、何もしない
+  revealPage();
+  assert.deepEqual(shown, []);
+});
+
+test("revealPage: 書きかけを持つダイアログ（外側を押しても閉じない）に当たったら、それと、その下は残す", () => {
+  const { shown, openDialog, openPopover } = overlayStage();
+  openPopover("絞り込み");
+  openDialog("設定");
+  openDialog("新しいプロジェクト", false);
+  openPopover("中のメニュー");
+  openDialog("確かめ");
+  revealPage();
+  assert.deepEqual(shown, ["絞り込み", "設定", "新しいプロジェクト"]);
+});
+
+test("revealPage: 閉じ終えたもの（部品がまだ残っている）は、もう一度閉じない", () => {
+  const { shown, openDialog } = overlayStage();
+  openDialog("設定");
+  const palette = openDialog("⌘K");
+  palette.close();
+  revealPage();
+  assert.deepEqual(shown, []);
 });

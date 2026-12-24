@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { isComposing, mayBeShortcut } from "@/foundation/ui/lib/keys";
+import { revealPage } from "@/foundation/ui/lib/overlays";
 import { commands, entryOf, isCommand, readKeyOverrides, type CommandContext } from "./commands";
 import { commandContext, runCommandKey, runRequested } from "./runCommands";
 import { keyPlacesAt, partKeyTurn, partTakesFirst } from "./keyPlaces";
@@ -28,7 +29,10 @@ export function useCommandShortcuts(window: "main" | "popout"): void {
     return onMainCommandRequest(({ id, digit }) => {
       // 頼めるのは fromPopout の項目だけ（本体の部分の開閉などを、ほかのウィンドウから動かさない）
       const entry = entryOf(id);
-      if (entry && isCommand(entry) && entry.fromPopout === "main") runRequested(id, { ...commandContext(window), digit });
+      if (!entry || !isCommand(entry) || entry.fromPopout !== "main") return;
+      // 押した人は別ウィンドウを見ていたので、本体で開いたままの設定などは閉じて、替わった画面を見せる（書きかけを持つダイアログが残れば、runRequested が走らせない）
+      if (!entry.overDialog) revealPage();
+      runRequested(id, { ...commandContext(window), digit });
     });
   }, [window]);
   useWindowEvent("keydown", (e) => {

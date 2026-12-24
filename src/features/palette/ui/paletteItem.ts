@@ -20,6 +20,8 @@ export interface PaletteItem {
   recent?: RecentRef;
   /** 選んでも ⌘K を閉じない（「もっと見る」） */
   stay?: boolean;
+  /** 選んでも後ろの画面が替わらない（設定など、上に重ねて開く行・どこでも効く操作）。⌘K だけを閉じ、下に開いているダイアログ・ポップオーバーは残す */
+  overDialog?: boolean;
   /** 見える所の手前まで来たら呼ぶ（長い節の続きを描き足す行。選んでも run で同じことをする） */
   onNear?: () => void;
   /**
