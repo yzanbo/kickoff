@@ -7,7 +7,7 @@
 |---|---|---|---|
 | DB-001 | 接続を登録して試す | database | M |
 | DB-002 | 共通の接続も写す・複製・消す | database | M |
-| DB-003 | 接続する・切る（つないでいる途中に切る・タブを閉じる・接続を消すと、待っている文も行の保存も流れない。流している文は、止める頼みが届いてから閉じる） | database | T:routes.databases,handlerCancel,database/service |
+| DB-003 | 接続する・切る（つないでいる途中に切る・タブを閉じる・接続を消すと、つなぐのやほかのタブの SQLite の文を待っている文も行の保存も流れない。流している文は、止める頼みが届いてから閉じる） | database | T:routes.databases,handlerCancel,database/service |
 | DB-004 | プロジェクトから接続を取り込む | database | T:routes.databases |
 | DB-005 | ワークツリーの SQLite を開く | database | T:routes.databases |
 | DB-006 | 接続の並びを変える（一部） | database | M |

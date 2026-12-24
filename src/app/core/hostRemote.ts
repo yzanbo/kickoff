@@ -3,7 +3,7 @@
 // 機能の呼び出し・知らせの形は、下の declare module で土台の表（@/foundation/core/host/protocol.ts）に足す（メインも同じ形を読む）
 import { BROWSER_METHODS, type BrowserControl } from "@shared/browser/control";
 import type { WorkerChannel } from "@/features/database/core/index";
-import type { WorkerCancel, WorkerEvent, WorkerRequest, WorkerResponse } from "@shared/database/workerProtocol";
+import type { WorkerEvent, WorkerMessage, WorkerResponse } from "@shared/database/workerProtocol";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { UpdatePrefs } from "@shared/updates/types";
 import type { MeetingRecordingMenuPlace, MeetingRecordingPlace, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
@@ -121,7 +121,7 @@ export function hostDbWorker(rpc: HostRpc, parent: RpcPort, opts: { env?: () => 
     });
 
   return () => {
-    const queue: (WorkerRequest | WorkerCancel)[] = [];
+    const queue: WorkerMessage[] = [];
     const messageFns: ((m: WorkerResponse | WorkerEvent) => void)[] = [];
     const exitFns: ((reason: string) => void)[] = [];
     let port: WorkerPortLike | null = null;

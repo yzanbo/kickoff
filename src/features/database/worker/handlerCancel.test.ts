@@ -1,8 +1,13 @@
 // DB ワーカーの［止める］: つないでいる途中に止める・止めるための接続に失敗する（PostgreSQL の偽物で時間を決める）
 import assert from "node:assert/strict";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { MessageChannel } from "node:worker_threads";
 import { test } from "vitest";
-import type { DbTarget, WorkerRequest } from "@shared/database/workerProtocol";
+import type { DbTarget, PingEvent, WorkerPong, WorkerRequest, WorkerResponse } from "@shared/database/workerProtocol";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { until } from "@/foundation/core/testing/until";
+import { createCatchUp } from "./catchUp";
 import { createWorkerHandler } from "./handler";
 import { fakePostgres } from "./testing/fakePostgres";
 
@@ -151,4 +156,61 @@ test("DB ワーカー: 接続を切るときは、止める頼みが DB に届�
   await cancel;
   assert.equal((await close).ok, true);
   assert.equal((await update).ok, false);
+});
+
+/** 空の表 t のある SQLite のファイルと、入っている行の数 */
+function sqliteFile(onTestFinished: (fn: () => void) => void) {
+  const file = path.join(tempDir(), "t.db");
+  const db = new DatabaseSync(file);
+  onTestFinished(() => db.close());
+  db.exec("CREATE TABLE t (a INTEGER)");
+  const target: DbTarget = { engine: "sqlite", host: null, port: null, database: null, username: null, password: null, file, ssl: null, read_only: false };
+  return { target, rows: () => db.prepare("SELECT count(*) AS n FROM t").get()?.n };
+}
+
+test("DB ワーカー（SQLite）: 書き込みと「閉じる」が続けて届いたら、書き込みを流さない（ほかのタブの長い文を待つ間に、両方がたまる）", async (t) => {
+  const { target, rows } = sqliteFile(t.onTestFinished);
+  // コアとのつなぎと同じ MessagePort で届ける（1 通ずつ別の回で届くので、書き込みを先に受ける）
+  const { port1: core, port2: worker } = new MessageChannel();
+  t.onTestFinished(() => core.close());
+  const catchUp = createCatchUp((event) => worker.postMessage(event));
+  const handler = createWorkerHandler(() => {}, { catchUp: catchUp.wait });
+  t.onTestFinished(() => handler.closeAll());
+  worker.on("message", (m: WorkerRequest | WorkerPong) => {
+    if ("pong" in m) catchUp.receive(m.pong);
+    else void handler.handle(m).then((answer) => worker.postMessage(answer));
+  });
+  const answers = new Map<number, WorkerResponse>();
+  core.on("message", (m: WorkerResponse | PingEvent) => {
+    if ("event" in m) core.postMessage({ pong: m.id });
+    else answers.set(m.id, m);
+  });
+  core.postMessage(query(1, target, "select 1"));
+  await until(() => answers.has(1));
+  core.postMessage(query(2, target, "insert into t values (1)"));
+  core.postMessage({ id: 3, method: "close", params: { session: "s" } });
+  await until(() => answers.size === 3);
+  const insert = answers.get(2);
+  assert.ok(insert && !insert.ok);
+  assert.match(insert.error, /接続を切ったので、流しませんでした/);
+  assert.equal(rows(), 0);
+});
+
+test("DB ワーカー（SQLite）: 先に届いた頼みを受けきるのを待つ間は、ほかのタブの文も始めない（始めると、その間に送られた「閉じる」を受けられない）", async (t) => {
+  const { target, rows } = sqliteFile(t.onTestFinished);
+  const waits: (() => void)[] = [];
+  const handler = createWorkerHandler(() => {}, { catchUp: () => new Promise((resolve) => void waits.push(resolve)) });
+  t.onTestFinished(() => handler.closeAll());
+  const first = handler.handle(query(1, target, "insert into t values (1)"));
+  await until(() => waits.length === 1);
+  const other = handler.handle({ id: 2, method: "query", params: { session: "other", target, sql: "insert into t values (2)", max_rows: 10 } });
+  await handler.handle({ id: 3, method: "close", params: { session: "s" } });
+  assert.equal(waits.length, 1);
+  waits[0]?.();
+  assert.equal((await first).ok, false);
+  await until(() => waits.length === 2);
+  assert.equal(rows(), 0);
+  waits[1]?.();
+  assert.equal((await other).ok, true);
+  assert.equal(rows(), 1);
 });

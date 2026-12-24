@@ -3,16 +3,16 @@
 // 親がいなくなったら閉じて終わる（utilityProcess は親が終わると Electron が止める）。
 // Electron のアプリでは、作るのはメインプロセスで、話すのはコアのプロセス: 最初に parentPort に
 // { t: "port" } と MessagePort が届いたら、以後はその MessagePort で受け・送る（SQL の結果をメインプロセスに通さない）
-import type { WorkerCancel, WorkerEvent, WorkerRequest, WorkerResponse } from "@shared/database/workerProtocol";
+import type { WorkerEvent, WorkerMessage, WorkerResponse } from "@shared/database/workerProtocol";
 import { macosShell } from "@/foundation/core/platform/macos/shell";
+import { createCatchUp } from "./catchUp";
 import { setChildReporter } from "./children";
 import { createWorkerHandler, IDLE_SWEEP_MS } from "./handler";
 import { setShellPlatform } from "./shell";
 
-type Message = WorkerRequest | WorkerCancel;
 /** Electron の utilityProcess の中だけにある、親とのつなぎ（コアは Electron の型を読まないので、使う所だけの形にする） */
 interface ParentPort {
-  on(event: "message", fn: (e: { data: Message | { t: "port" }; ports?: ParentPort[] }) => void): void;
+  on(event: "message", fn: (e: { data: WorkerMessage | { t: "port" }; ports?: ParentPort[] }) => void): void;
   postMessage(message: unknown): void;
   start?(): void;
 }
@@ -26,11 +26,13 @@ const send = (message: WorkerResponse | WorkerEvent) => (corePort ? corePort.pos
 setShellPlatform(macosShell);
 // 流したコマンドの結果（準備の記録）と、起動した子のプロセスはコアに知らせる
 setChildReporter(send);
-const handler = createWorkerHandler(send);
+const catchUp = createCatchUp(send);
+const handler = createWorkerHandler(send, { catchUp: catchUp.wait });
 // 10 分使っていない接続（とトンネル）を閉じる。1 分ごとに見る（プロセスを生かし続けない）
 setInterval(() => void handler.closeIdle(), IDLE_SWEEP_MS).unref();
 
-const receive = (message: Message) => {
+const receive = (message: WorkerMessage) => {
+  if ("pong" in message) return catchUp.receive(message.pong);
   if ("cancel" in message) {
     void handler.cancel(message.cancel);
     return;
@@ -44,7 +46,7 @@ if (parentPort) {
     const port = e.ports?.[0];
     if (!("t" in e.data) || e.data.t !== "port" || !port) return;
     corePort = port;
-    port.on("message", (m) => receive(m.data as Message));
+    port.on("message", (m) => receive(m.data as WorkerMessage));
     port.start?.();
   });
 }

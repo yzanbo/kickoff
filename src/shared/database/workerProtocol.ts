@@ -42,8 +42,14 @@ export interface DbTargetCommands {
   vars: DbPrepVars;
 }
 
+/** ここまでに送った頼みが届き終わったかを聞く（コアは同じつなぎで WorkerPong を返す。順に届くので、先に送った頼みは返事より先に着く） */
+export interface PingEvent {
+  event: "ping";
+  id: number;
+}
+
 /** ワーカーからの知らせ */
-export type WorkerEvent = PrepRunEvent | ChildProcessEvent | SessionEvent;
+export type WorkerEvent = PrepRunEvent | ChildProcessEvent | SessionEvent | PingEvent;
 
 /** ワーカーの中の接続（セッション）を開いた・閉じた（コアが接続ごとに数えて、つないでいるかを画面に知らせる） */
 export interface SessionEvent {
@@ -160,3 +166,11 @@ export class DbWorkerError extends Error {
 export interface WorkerCancel {
   cancel: number;
 }
+
+/** PingEvent への返事 */
+export interface WorkerPong {
+  pong: number;
+}
+
+/** コアからワーカーへ送るもの */
+export type WorkerMessage = WorkerRequest | WorkerCancel | WorkerPong;

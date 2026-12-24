@@ -5,13 +5,13 @@ import { fileURLToPath } from "node:url";
 import { errorMessage } from "@shared/foundation/errors";
 import type { DbEngine } from "@shared/database/types";
 import { DB_DIALECTS } from "@shared/database/dialect";
-import { DbWorkerError, type WorkerCancel, type WorkerEvent, type WorkerMethod, type WorkerMethods, type WorkerRequest, type WorkerResponse } from "@shared/database/workerProtocol";
+import { DbWorkerError, type WorkerEvent, type WorkerMessage, type WorkerMethod, type WorkerMethods, type WorkerResponse } from "@shared/database/workerProtocol";
 import { systemClock, type Clock, type TimerHandle } from "@/foundation/core/clock";
 import { reportChildProcess } from "@/foundation/core/system/childProcesses";
 
 /** ワーカーとのつなぎ（別のプロセス・テストでは同じプロセス `testing/inProcessWorker.ts`。それはドライバを読むので、コアから import しない = コアの起動を遅くしない） */
 export interface WorkerChannel {
-  send(message: WorkerRequest | WorkerCancel): void;
+  send(message: WorkerMessage): void;
   /** 答えと、ワーカーからの知らせ（流したコマンドの結果） */
   onMessage(fn: (res: WorkerResponse | WorkerEvent) => void): void;
   /** 止まった（自分で止めたときは呼ばない） */
@@ -137,6 +137,7 @@ export class DbWorkerClient {
     const channel = this.spawn();
     channel.onMessage((m) => {
       if (!("event" in m)) return this.settle(m);
+      if (m.event === "ping") return channel.send({ pong: m.id });
       if (m.event === "session") {
         // 止めたワーカーの遅れて届いた知らせ（止めたときに全部閉じたことにしてある。受けると、つなぎ直した同じ名前の接続まで閉じたことになる）
         if (this.channel !== channel) return;

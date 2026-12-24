@@ -1,5 +1,6 @@
 // DB ワーカーの中身: 頼みを受けて、名前ごとの接続（session）で流す。プロセスとのつなぎは main.ts（テストでは同じプロセスで使う）
 import { errorMessage } from "@shared/foundation/errors";
+import { DB_DIALECTS } from "@shared/database/dialect";
 import { parseSession } from "@shared/database/session";
 import { DB_SESSION_IDLE_MS } from "@shared/database/types";
 import { DbWorkerError, type DbTarget, type WorkerMethod, type WorkerMethods, type WorkerRequest, type WorkerResponse } from "@shared/database/workerProtocol";
@@ -31,9 +32,11 @@ const connectionIdOfSession = (name: string): number | null => parseSession(name
 type Handlers = { [M in WorkerMethod]: (params: WorkerMethods[M]["params"], id: number) => Promise<WorkerMethods[M]["result"]> };
 
 /** ワーカーの中身（頼みを流す handle・止める cancel・使っていない接続を閉じる closeIdle・すべて閉じる closeAll） */
-export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdleMs?: number; now?: () => number } = {}) {
+export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdleMs?: number; now?: () => number; catchUp?: () => Promise<void> } = {}) {
   const sessionIdleMs = opts.sessionIdleMs ?? DB_SESSION_IDLE_MS;
   const now = opts.now ?? Date.now;
+  /** 先に送られた頼みを受けきるまで待つ（catchUp.ts。同じプロセスで使うときは、たまらないので待たない） */
+  const catchUp = opts.catchUp ?? (async () => {});
   const sessions = new Map<string, OpenSession>();
   const prep = createPrep(emit);
   const tunnels = createTunnels({
@@ -123,8 +126,11 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
     });
     return next;
   };
+  /** ワーカーを止めて流れる文（SQLite）の列。受けきるのを待つ間に、ほかのタブの長い文が始まると、また「閉じる」を受けられなくなるので、並べて流さない */
+  const BLOCKING = "\0blocking";
   /** 接続を使う頼み（流している間は止められるよう覚える） */
   const use = <T>(id: number, name: string, target: DbTarget, fn: (d: DbDriver) => Promise<T>) => {
+    const blocks = DB_DIALECTS[target.engine].cancel === "kill_worker";
     const wait = { name, closed: false };
     waiting.set(id, wait);
     const orClosed = () => {
@@ -134,11 +140,12 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
       orClosed();
       if (cancelled.delete(id)) throw new Error("止めました");
     };
-    return serial(name, async () => {
+    const run = async () => {
       orStopped();
       const driver = await sessionOf(name, target, orClosed);
       // 前の文を止める頼みが、入れ違いに終わった文のあとに届くと、この文が止まる
       await cancelling.get(driver);
+      if (blocks) await catchUp();
       // つなぐのを待つ間に止めた（つないだあとに流すと、止めたはずの文が書き込む）
       orStopped();
       waiting.delete(id);
@@ -149,7 +156,8 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
         // 流している途中に切れたことは、いまの失敗で伝わる（残すと、次の文も断ってしまう）
         if (!driver.alive()) await dropSession(name);
       }
-    });
+    };
+    return serial(name, blocks ? () => serial(BLOCKING, run) : run);
   };
 
   const handlers: Handlers = {

@@ -224,3 +224,13 @@ test("DB ワーカー: 文の失敗と一緒にトランザクションが終わ
   assert.equal(client.isInTransaction("s"), false);
   client.stop();
 });
+
+test("DB ワーカー: 受けきったかを聞かれたら、同じつなぎで返す（先に送った頼みは、返事より先に届く）", () => {
+  let listener: Parameters<WorkerChannel["onMessage"]>[0] = () => {};
+  const sent: unknown[] = [];
+  const client = new DbWorkerClient(() => ({ send: (m) => void sent.push("method" in m ? m.method : m), onMessage: (fn) => (listener = fn), onExit: () => {}, kill: () => {} }));
+  client.onEvent = () => assert.fail("つなぎの中だけの知らせなので、外へは出さない");
+  void client.request("close", { session: "s" });
+  listener({ event: "ping", id: 7 });
+  assert.deepEqual(sent, ["close", { pong: 7 }]);
+});

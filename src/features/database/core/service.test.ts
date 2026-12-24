@@ -74,7 +74,7 @@ test("SQL のタブ: ［止める］をもう一度押したら、流れたま�
   const cancelled: number[] = [];
   let sent = 0;
   // 文に答えず、止める頼みも効かないワーカー
-  const client = new DbWorkerClient(() => ({ send: (m) => void ("cancel" in m ? cancelled.push(m.cancel) : (sent = m.id)), onMessage: () => {}, onExit: () => {}, kill: () => {} }));
+  const client = new DbWorkerClient(() => ({ send: (m) => void ("cancel" in m ? cancelled.push(m.cancel) : "id" in m && (sent = m.id)), onMessage: () => {}, onExit: () => {}, kill: () => {} }));
   const databases = databaseServiceOf(core, { client });
   const connection = store.dbConnections.create(project.id, sqliteBody({ engine: "postgres", host: "127.0.0.1", file_path: null }));
   const slow = databases.sql({ connection, project, workdir: null }, { session: "tab1", sql: "select pg_sleep(20)", write: false });
@@ -90,7 +90,7 @@ test("SQL のタブ: 切る・閉じる・消すと、つなぐ先を用意し�
   const core = setup({ features: ["database"] });
   const { store, project } = core;
   const seen: string[] = [];
-  const client = new DbWorkerClient(() => ({ send: (m) => void seen.push("cancel" in m ? "止める" : m.method), onMessage: () => {}, onExit: () => {}, kill: () => void seen.push("ワーカーを止める") }));
+  const client = new DbWorkerClient(() => ({ send: (m) => void seen.push("method" in m ? m.method : "止める"), onMessage: () => {}, onExit: () => {}, kill: () => void seen.push("ワーカーを止める") }));
   const databases = databaseServiceOf(core, { client });
   const server = () => store.dbConnections.create(project.id, sqliteBody({ engine: "postgres", host: "127.0.0.1", file_path: null }));
   type Connection = ReturnType<typeof server>;
@@ -122,7 +122,7 @@ test("行の保存: 接続を切る・消すと、つなぐ先を用意してい
   const core = setup({ features: ["database"] });
   const { store, project } = core;
   const seen: string[] = [];
-  const client = new DbWorkerClient(() => ({ send: (m) => void seen.push("cancel" in m ? "止める" : m.method), onMessage: () => {}, onExit: () => {}, kill: () => {} }));
+  const client = new DbWorkerClient(() => ({ send: (m) => void seen.push("method" in m ? m.method : "止める"), onMessage: () => {}, onExit: () => {}, kill: () => {} }));
   const databases = databaseServiceOf(core, { client });
   const server = () => store.dbConnections.create(project.id, sqliteBody({ engine: "postgres", host: "127.0.0.1", file_path: null }));
   type Connection = ReturnType<typeof server>;
