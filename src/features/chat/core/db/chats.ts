@@ -4,6 +4,7 @@ import type { Chat, GitHubLink } from "@shared/chat/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { bit, updateRow, type Notify } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
+import { Conflict } from "@/foundation/core/errors";
 import { chatsTable } from "@/features/chat/core/schema";
 import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat } from "./types";
 import { createChatArchive } from "./chatArchive";
@@ -97,6 +98,9 @@ export function createChatStore(
         .map(toChat);
     },
     create(input: NewChat): Chat {
+      // 親の会話を写す間に、親がほかのプロジェクトへ移った・消されたことがある（子だけを元のプロジェクトに作らない）
+      const parentId = input.parent_chat_id ?? null;
+      if (parentId !== null && get(parentId)?.project_id !== input.project_id) throw new Conflict("親のチャットがほかのプロジェクトへ移ったか、消されたので、子チャットを作れません");
       const defaults = settings();
       const { lastInsertRowid } = db
         .prepare(
@@ -114,7 +118,7 @@ export function createChatStore(
           bit(input.fast_mode ?? false),
           input.group_id ?? null,
           input.worktree_path ?? null,
-          input.parent_chat_id ?? null,
+          parentId,
           input.parent_event_id ?? null,
           input.note_path ?? null,
           bit(input.untracked_only ?? false),
