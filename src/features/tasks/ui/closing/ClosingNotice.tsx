@@ -23,7 +23,7 @@ export function ClosingNotice({ projectId, task }: { projectId: number; task: Ta
   );
 }
 
-/** 完了確認の片付けの選びと［完了にする］（「次にやること」の枠の中。案内の文は枠が出す） */
+/** 完了確認の片付けの選びと［完了にする］（「次にやること」の枠の中。何をするかは枠の見出しが出す） */
 export function ClosingPanel({ projectId, task }: { projectId: number; task: TaskSummary }) {
   const view = closingNoticeViewOf(task);
   if (view === null) return null;

@@ -51,22 +51,22 @@ export type RelativeStyle = "long" | "short" | "ago";
 
 /**
  * どれだけ前か。style の既定 long は「たった今」「5分前」「3時間前」、1 日より前は日付（11/1）。
- * short は狭い所（サイドバーの行）向けに「今」「5分」「23時間」「3日」、7 日より前は日付（「前」は付けない）。
+ * short は狭い所（サイドバーの行）向けに「今」「5m」「23h」「3d」、7 日より前は日付（「前」は付けない）。
  * ago は日付にしない（VS Code の GitLens と同じ形: たった今・5分前・3時間前・5日前・2か月前・1年前）
  */
 export function relativeTime(iso: string, { style = "long", now = Date.now() }: { style?: RelativeStyle; now?: number } = {}): string {
   const diff = (now - new Date(iso).getTime()) / 1000;
-  const ago = style === "short" ? "" : "前";
-  if (diff < 60) return style === "short" ? "今" : "たった今";
-  if (diff < 3600) return `${Math.floor(diff / 60)}分${ago}`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}時間${ago}`;
+  const short = style === "short";
+  if (diff < 60) return short ? "今" : "たった今";
+  if (diff < 3600) return `${Math.floor(diff / 60)}${short ? "m" : "分前"}`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}${short ? "h" : "時間前"}`;
   const days = Math.floor(diff / 86400);
   if (style === "ago") {
     if (days < 30) return `${days}日前`;
     if (days < 365) return `${Math.floor(days / 30)}か月前`;
     return `${Math.floor(days / 365)}年前`;
   }
-  if (style === "short" && days < 7) return `${days}日`;
+  if (short && days < 7) return `${days}d`;
   return formatDate(new Date(iso), "monthDay");
 }
 

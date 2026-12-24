@@ -14,9 +14,9 @@ test("relativeTime の short: サイドバー向けの短い経過時間（「�
   const now = Date.parse("2026-11-03T00:00:00Z");
   const ago = (s: number) => new Date(now - s * 1000).toISOString();
   assert.equal(relativeTime(ago(10), { style: "short", now }), "今");
-  assert.equal(relativeTime(ago(5 * 60), { style: "short", now }), "5分");
-  assert.equal(relativeTime(ago(23 * 3600), { style: "short", now }), "23時間");
-  assert.equal(relativeTime(ago(3 * 86400), { style: "short", now }), "3日");
+  assert.equal(relativeTime(ago(5 * 60), { style: "short", now }), "5m");
+  assert.equal(relativeTime(ago(23 * 3600), { style: "short", now }), "23h");
+  assert.equal(relativeTime(ago(3 * 86400), { style: "short", now }), "3d");
   assert.match(relativeTime(ago(10 * 86400), { style: "short", now }), /^\d{1,2}\/\d{1,2}$/);
 });
 

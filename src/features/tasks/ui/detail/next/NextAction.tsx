@@ -5,6 +5,7 @@ import { taskFolderPath } from "@shared/tasks/names";
 import type { ReviewSide } from "@shared/tasks/reviews";
 import type { TaskDetail } from "@shared/tasks/types";
 import { Notice } from "@/foundation/ui/kit/Notice";
+import { Tag } from "@/foundation/ui/kit/Tag";
 import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { useNoteList } from "@/features/notes/ui";
 import { ClosingPanel } from "@/features/tasks/ui/closing/ClosingNotice";
@@ -25,7 +26,7 @@ interface Held {
 }
 
 /**
- * 「次にやること」の枠（題名のすぐ下。誰の番か・することの文・進み・次へ進めるボタンを 1 か所に。中身は nextActionModel.ts）。完了・取消では出さない。
+ * 「次にやること」の枠（題名のすぐ下。何の作業か・いまの様子・文・進み・次へ進めるボタンを 1 か所に。中身は nextActionModel.ts）。完了・取消では出さない。
  * 下へ流すと 1 行に縮んで上に残る（useCompact）。縮めても部品は同じまま残し、CSS で隠す（作り直すと、片付けの選びと書きかけの頼む文が消えるため）。
  * 頼むポップオーバーを開いている間と、頼む操作が終わるまでは、文・色・ボタン・縮み方を開いたときのまま止める（開いたボタンが入れ替わるか隠れると、
  * ポップオーバーが閉じるため）
@@ -93,12 +94,19 @@ function Frame({
         style={{ "--task-next-extra": `${extra}px` } as CSSProperties}
       >
         <Notice look="boxed" className="task-next-box">
-          <div className="task-next-head">
-            <span className="task-next-turn">{view.label}</span>
-            {view.progress !== null && <span className="task-next-progress">{view.progress}</span>}
+          {/* 作業や番が変わった・全部済んだことを、読み上げでも伝える（文のない枠もあるので、見出しから。進みの数だけが変わったときは読まない） */}
+          <div className="task-next-status" role="status">
+            <div className="task-next-head">
+              <strong className="task-next-title">{view.title}</strong>
+              <Tag className="task-next-badge">{view.badge}</Tag>
+              {view.progress !== null && (
+                <span className="task-next-progress" aria-live="off">
+                  {view.progress}
+                </span>
+              )}
+            </div>
+            {view.text !== null && <p className="task-next-text">{view.text}</p>}
           </div>
-          {/* 番が変わった・全部済んだことを、読み上げでも伝える */}
-          <p className="task-next-text" role="status">{view.text}</p>
           {view.progress !== null && <StepProgressBar className="task-next-bar" task={shown} />}
           {view.links.length > 0 && (
             <div className="task-next-links">

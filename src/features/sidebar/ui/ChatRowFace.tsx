@@ -48,7 +48,7 @@ export function ChatRowFace({ mark, editor, lead, title, after, pinned = false, 
   );
 }
 
-/** 行の時刻（最後に動いた時刻。作業中は経過時間「作業中 3分」で、乗せるといまの作業） */
+/** 行の時刻（最後に動いた時刻。作業中は経過時間「7h4m」で、乗せるといまの作業） */
 export function ChatRowTime({ chat, state }: { chat: Chat; state: AgentState }) {
   if (state === "running") return <RunningTime chat={chat} />;
   return (
