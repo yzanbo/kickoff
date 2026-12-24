@@ -45,7 +45,7 @@ export interface SqlRunState {
   restoring: boolean;
 }
 
-/** 始めた操作 1 つ（終わったあとに流し直しへ進んでよいかを、始めたときと比べる） */
+/** 始めた操作 1 つ（続きを送ってよいかを、始めたときと比べる） */
 interface Operation {
   connectionId: number;
   stopped: boolean;
@@ -69,9 +69,12 @@ export function createSqlRunner(port: SqlPort) {
     return op;
   };
 
-  /** 前の文が終わるのを待ち、まだ送ってよければ送る（待つ間に止めた・替わった・閉じたなら、送らずに null） */
-  const lane = (target: SqlTarget, mayStart: () => boolean, send: () => Promise<DbQueryResult>): Promise<DbQueryResult | null> =>
-    port.serial(target.tabKey, async () => (mayStart() && !port.isClosed(target.tabKey) ? send() : null));
+  /** 始めてから、止めても接続を切ってもいないか（切ったあとに送ると、つなぎ直して流してしまう） */
+  const isLive = (op: Operation) => !op.stopped && op.cuts === port.cuts(op.connectionId);
+
+  /** 前の文が終わるのを待ち、まだ送ってよければ送る（待つ間に止めた・切った・替わった・閉じたなら、送らずに null） */
+  const lane = (target: SqlTarget, op: Operation, send: () => Promise<DbQueryResult>, mayStart = () => true): Promise<DbQueryResult | null> =>
+    port.serial(target.tabKey, async () => (isLive(op) && !port.isClosed(target.tabKey) && mayStart() ? send() : null));
 
   /** いま流し直してよいか（コミットしていない変更がある間は待つ。PostgreSQL は、流し直しが失敗するとコミットできなくなる） */
   const mayRestore = (target: SqlTarget) => watching === target && state.get().busy === null && !port.isPending(target.tabKey) && !port.isClosed(target.tabKey);
@@ -90,8 +93,9 @@ export function createSqlRunner(port: SqlPort) {
     try {
       const result = await lane(
         target,
-        () => !op.stopped && mayRestore(target),
+        op,
         () => port.send(target, { sql, write }),
+        () => mayRestore(target),
       );
       if (result) next = { sql, write, connectionId, result };
     } catch (e) {
@@ -106,7 +110,7 @@ export function createSqlRunner(port: SqlPort) {
   /** 操作が終わったあとの始末と見直し。止めたなら続けない（止めたのに次の文が流れる。遅れて届いた「止める」が次の文に当たりうる） */
   const settleOp = (op: Operation) => {
     live.delete(op);
-    if (!op.stopped && op.cuts === port.cuts(op.connectionId)) void restore();
+    if (isLive(op)) void restore();
   };
 
   const endUserOp = (op: Operation) => {
@@ -134,7 +138,7 @@ export function createSqlRunner(port: SqlPort) {
         try {
           const result = await lane(
             target,
-            () => !op.stopped,
+            op,
             () => {
               if (done.length === 0) patch({ runs: [], shown: 0 });
               return port.send(target, { sql, write });
@@ -166,8 +170,9 @@ export function createSqlRunner(port: SqlPort) {
       try {
         const page = await lane(
           target,
-          () => !op.stopped && userOp === op,
+          op,
           () => port.send(target, { sql, write, offset: result.rows.length }),
+          () => userOp === op,
         );
         if (page) patch({ runs: replaceRun(state.get().runs, run, { ...run, moreError: undefined, result: { ...page, rows: [...result.rows, ...page.rows], duration_ms: result.duration_ms + page.duration_ms } }) });
       } catch (e) {

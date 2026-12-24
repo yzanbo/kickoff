@@ -27,6 +27,20 @@ const cuts = new Map<number, number>();
 /** その接続を切った回数（流し始めたときと違えば、続きを送ってつなぎ直さない） */
 export const connectionCuts = (connectionId: number): number => cuts.get(connectionId) ?? 0;
 
+/** 切るように頼む。切ると、流している文は答えの前に失敗で返るので、頼む前に数える（切らなかったら戻す） */
+async function askDisconnect(projectId: number, connectionId: number, force: boolean) {
+  const count = (by: number) => cuts.set(connectionId, connectionCuts(connectionId) + by);
+  count(1);
+  try {
+    const result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/disconnect", { ...dbOne(projectId, connectionId), body: { force } });
+    if (!result.disconnected) count(-1);
+    return result;
+  } catch (e) {
+    count(-1);
+    throw e;
+  }
+}
+
 /** そのタブがトランザクションの途中か */
 export const useSqlPending = (key: string): boolean => pending.useFlag(key);
 
@@ -65,11 +79,8 @@ export async function finishSession(projectId: number, c: DbConnection, session:
  * コミットしていない SQL のタブがあれば、取り消して切るか聞く（やめたら切らない）
  */
 export async function disconnectConnection(projectId: number, c: DbConnection): Promise<void> {
-  // 切ると、流している文は答えの前に失敗で返るので、頼む前に数える（切らなかったら戻す）
-  const before = connectionCuts(c.id);
-  cuts.set(c.id, before + 1);
   try {
-    let result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/disconnect", { ...dbOne(projectId, c.id), body: { force: false } });
+    let result = await askDisconnect(projectId, c.id, false);
     if (!result.disconnected) {
       const ok = await confirm({
         title: "コミットしていない SQL のタブがあります",
@@ -77,12 +88,11 @@ export async function disconnectConnection(projectId: number, c: DbConnection): 
         confirmLabel: "取り消して切る",
         danger: true,
       });
-      if (!ok) return void cuts.set(c.id, before);
-      result = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/disconnect", { ...dbOne(projectId, c.id), body: { force: true } });
+      if (!ok) return;
+      result = await askDisconnect(projectId, c.id, true);
     }
     for (const session of result.pending_sessions) setSqlPending(session, false);
   } catch (e) {
-    cuts.set(c.id, before);
     await alert("接続を切れませんでした", errorMessage(e));
   }
 }

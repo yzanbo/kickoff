@@ -230,6 +230,27 @@ test("流し直しの途中・流している途中に接続を切ったら、�
   assert.deepEqual(u.sent, ["select 1", "select 2"]);
 });
 
+test("待つ間に接続を切ったら、利用者の文も送らない（送ると、切った接続をつなぎ直して書き込む）", async () => {
+  const t = await restoring();
+  void t.runner.execute(target, statements(UPDATE), false);
+  await settle();
+  t.db.cuts++;
+  await t.answer(new Error("接続が閉じました"));
+  assert.deepEqual(t.sent, ["select 1"]);
+  assert.equal(t.runner.get().busy, null);
+  // 待っている「さらに読む」・「すべて流す」の残りも同じ
+  const u = await evicted("select 1", "select 2");
+  void u.runner.execute(target, statements(UPDATE, "select 3"), false);
+  await settle();
+  u.db.cuts++;
+  await u.answer(rows(1));
+  assert.deepEqual(u.sent, [UPDATE]);
+  // 切ったあとに押した文は、つなぎ直して送る
+  void u.runner.execute(target, statements("select 4"), false);
+  await settle();
+  assert.deepEqual(u.sent, [UPDATE, "select 4"]);
+});
+
 test("裏に回ったら、いまの 1 文だけ受けて次は始めない。途中で戻れば続ける", async () => {
   const t = await restoring();
   t.runner.watch(null);
