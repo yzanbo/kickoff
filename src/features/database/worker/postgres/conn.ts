@@ -41,6 +41,19 @@ function assertNotRolledBack(sql: string, command: string | null) {
   if (first !== "ROLLBACK" && first !== "ABORT") throw new Error("前の文が失敗していたので、コミットできませんでした。変更はすべて取り消されました");
 }
 
+/**
+ * 文を流すカーソル。pg は COPY のやり取りを流している文の受け手に渡すが、pg-cursor は持たないので、受ける相手のない例外になってワーカーごと
+ * 落ちる（ほかのタブのコミットしていない変更も消える）。ここで受けて、文の失敗にする
+ */
+class QueryCursor extends Cursor {
+  handleCopyInResponse(connection: { sendCopyFail(reason: string): void }) {
+    connection.sendCopyFail("SQL のタブから COPY … FROM STDIN のデータは送れません（CSV は、テーブルのタブで取り込めます）");
+  }
+
+  /** COPY … TO STDOUT の中身は捨てる（流し終えてから、受け取れないと伝える） */
+  handleCopyData() {}
+}
+
 function clientConfig(target: DbTarget): pg.ClientConfig {
   return {
     host: target.host ?? "localhost",
@@ -81,6 +94,8 @@ class PostgresConn implements DbConn {
   private markLost!: () => void;
   /** カーソルの文に届いた失敗。pg-cursor は、流し終えたあとの自動のコミットの失敗（遅らせた制約など）を捨て、答えも返さない */
   private failure: Error | null = null;
+  /** いまのカーソルの文が COPY … TO STDOUT か（中身が 0 行でも、始まりの知らせは届く） */
+  private copyingOut = false;
   private readonly connection: EventEmitter;
 
   constructor(
@@ -96,6 +111,9 @@ class PostgresConn implements DbConn {
     connection.on("errorMessage", (e: Error) => {
       this.failure = e;
       this.failInflight(e);
+    });
+    connection.on("copyOutResponse", () => {
+      this.copyingOut = true;
     });
     // DB が接続を切った（落ちた・止めた）。ワーカーを落とさず、次の頼みでつなぎ直す
     this.whenLost = new Promise((resolve) => (this.markLost = resolve));
@@ -195,7 +213,8 @@ class PostgresConn implements DbConn {
 
   private openCursor(sql: string, params: unknown[]) {
     this.failure = null;
-    return this.client.query(new Cursor(sql, params, { rowMode: "array" }));
+    this.copyingOut = false;
+    return this.client.query(new QueryCursor(sql, params, { rowMode: "array" }));
   }
 
   /** カーソルから n 行読む（接続が切れた・失敗が届いたら失敗にする） */
@@ -219,6 +238,7 @@ class PostgresConn implements DbConn {
   private async finishCursor(cursor: Cursor) {
     await this.closeCursor(cursor);
     if (this.failure) throw pgError(this.failure);
+    if (this.copyingOut) throw new Error("COPY … TO STDOUT の中身は受け取れません（テーブルのタブで書き出すか、SELECT で読んでください）");
   }
 
   async cancel() {

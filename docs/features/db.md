@@ -39,7 +39,7 @@
 | DB-025 | 絞り込みのまま SQL のタブで開く | database | M |
 | DB-026 | セルを直す・行を足す・消す（書いたあとにつなぎ先を編集したら、保存を断る） | database | T:tableEdits,M |
 | DB-027 | CSV を取り込んで行を足す | database | M |
-| DB-028 | SQL を書いて流す（書きかけは、打った直後に画面を切り替えても残り、タブを閉じたら消える） | database | T:sqlDrafts,dbTabClose,M |
+| DB-028 | SQL を書いて流す（標準入出力を使う `COPY` は流さず、理由を出す。書きかけは、打った直後に画面を切り替えても残り、タブを閉じたら消える） | database | T:sqlDrafts,dbTabClose,M |
 | DB-029 | 文ごとの結果とメッセージを見る（裏で捨てた結果は、戻ると流し直す。途中で流した文は、いまの 1 文を待ってから送り、止めない。コミットしていない間は待つ） | database | T:sqlRunner,sqlRuns,sqlResultLabels,M |
 | DB-030 | トランザクションをコミット・取り消す（変更が消えていた・DB が取り消したコミットは失敗にする。切断やデッドロックでトランザクションが終わったら知らせ、次の文を流さない。DB ワーカーが止まって消えたら知らせる） | database | T:database/service,handlerCancel,handlerTransaction,workerClient,sqlSessions,sqlRunner,M |
 | DB-031 | 流す接続を替える（替えた・つなぎ先を編集したあとは、前の結果に「さらに読む」を出さず、流し直しもしない） | database | T:runPlace,sqlRuns,sqlRunner,M |

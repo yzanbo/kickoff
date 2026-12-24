@@ -65,6 +65,18 @@ for (const c of CASES) {
       assert.equal(await count(), 1);
     });
 
+    test.skipIf(!postgres)("COPY: データのやり取りが要る文は、理由を添えて失敗にする（ワーカーを落とすと、ほかのタブの変更も消える）", async () => {
+      const count = await table("copy_t");
+      await sql("BEGIN", "keep");
+      await sql("INSERT INTO copy_t VALUES (1, 0)", "keep");
+      await assert.rejects(sql("COPY copy_t FROM STDIN", "copy"), /COPY … FROM STDIN のデータは送れません/);
+      await assert.rejects(sql("COPY copy_t TO STDOUT", "copy"), /COPY … TO STDOUT の中身は受け取れません/);
+      // 失敗のあとも、同じ接続で次の文が流れる
+      assert.deepEqual((await sql("SELECT 1", "copy")).rows, [[1]]);
+      assert.equal((await call("commit", { session: "keep" })).in_transaction, false);
+      assert.equal(await count(), 1);
+    });
+
     test("デッドロックで取り消されたら、そのことを添える（PostgreSQL は、取り消すまで失敗した途中のまま）", async () => {
       await table("dead_t");
       await sql("INSERT INTO dead_t VALUES (1, 0), (2, 0)", "setup");
