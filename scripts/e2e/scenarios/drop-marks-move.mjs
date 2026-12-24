@@ -66,27 +66,16 @@ export default {
         await d.end();
         return { onPage, onGroup, left: marked() };`),
     );
-    // ほかのウィンドウから運んだチャット（このウィンドウでは dragstart がなく、中身は落としたときにだけ読める）を、No Chat Group の中の「アーカイブ済み」へ落とす
+    // ほかのウィンドウから運んだチャットを、No Chat Group の中の「アーカイブ済み」へ落とす
     ctx.state.otherWindow = await ctx.eval(
       inSidebarDrag(`${DESCRIBE}
         const section = pageRow(${chats.queued}).closest(".custom-group");
         const nested = section.querySelector(".nested-archive");
-        const data = new DataTransfer();
-        data.setData("application/x-kickoff-run", "${chats.unread2}");
-        const send = (type) => {
-          const r = nested.getBoundingClientRect();
-          const ev = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, clientX: r.left + 10, clientY: r.top + Math.min(8, r.height / 2) });
-          nested.dispatchEvent(ev);
-          return ev;
-        };
-        send("dragenter");
-        const accepted = send("dragover").defaultPrevented;
-        await frame();
-        await frame();
+        const d = dragFromOtherWindow([${chats.unread2}]);
+        const accepted = await d.over(nested);
         const onNested = marked();
         const onNoGroup = dropMarks().length === 1 && dropMarks()[0] === section;
-        send("drop");
-        await frame();
+        await d.drop(nested);
         await frame();
         const dialog = document.querySelector("dialog[open]");
         const asked = dialog?.textContent.trim() ?? null;

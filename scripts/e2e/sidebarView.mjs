@@ -18,14 +18,23 @@ export const SIDEBAR_HELPERS = `
 /**
  * 画面の中で使うドラッグの補助の文（SIDEBAR_HELPERS のあとに置く）。drag(from) は from からドラッグを始め、over(el, frac) で el に重ね
  * （前に重ねた要素へ dragleave を、el へ dragenter・dragover を、本物のブラウザと同じ順と relatedTarget で送る。frac は el の高さのどこか）、
- * drop(el, frac) で落とし、end() でやめる。dropMarks() はいま出ている落とし先の印（クラスと data-drop）を持つ要素
+ * drop(el, frac) で落とし、end() でやめる。dropMarks() はいま出ている落とし先の印（クラスと data-drop）を持つ要素。
+ * dragFromOtherWindow(ids) は、ほかのウィンドウからそのチャットを運んできたところから始める（このウィンドウには dragstart も dragend も来ず、中身は落としたときにだけ読める）
  */
 export const DRAG_HELPERS = `
   const DROP_MARKS = ".drop-target, .drop-blocked, .chat-drop-over, .chat-drop-blocked, [data-drop]";
   const dropMarks = () => [...document.querySelectorAll(DROP_MARKS)].filter((el) => !el.closest("[inert]"));
   const drag = (from, data = new DataTransfer()) => {
-    let prev = null;
     from.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: data }));
+    return carrying(data, () => from.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: data })));
+  };
+  const dragFromOtherWindow = (ids) => {
+    const data = new DataTransfer();
+    data.setData("application/x-kickoff-run", ids.join(","));
+    return carrying(data, () => {});
+  };
+  const carrying = (data, finish) => {
+    let prev = null;
     const at = (el, frac) => { const r = el.getBoundingClientRect(); return { clientX: r.left + Math.min(30, r.width / 2), clientY: r.top + r.height * frac }; };
     const send = (el, type, frac, extra = {}) => { const ev = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, ...at(el, frac), ...extra }); el.dispatchEvent(ev); return ev; };
     return {
@@ -40,11 +49,11 @@ export const DRAG_HELPERS = `
       },
       async drop(el, frac = 0.5) {
         send(el, "drop", frac);
-        from.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: data }));
+        finish();
         await frame();
       },
       async end() {
-        from.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: data }));
+        finish();
         await frame();
       },
     };
