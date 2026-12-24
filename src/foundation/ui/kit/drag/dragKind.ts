@@ -84,11 +84,14 @@ export function useDragEnd(onEnd: () => void, active: boolean) {
   useWindowEvent("blur", onEnd, active);
 }
 
-/** いまこの種類の物をドラッグしているか（ドラッグの間だけ出す落とし先に使う） */
+/** いまこの種類の物をドラッグしているか（ドラッグの間だけ出す落とし先に使う。ほかのウィンドウから運んできた物は、このウィンドウの上にある間） */
 export function useDragging(kind: DragKind<unknown>): boolean {
   const [dragging, setDragging] = useState(false);
-  // 物がドラッグのデータを入れたあと（React の onDragStart のあと）に見るので、window の bubble で受ける
-  useWindowEvent("dragstart", (e) => e.dataTransfer?.types.includes(kind.type) && setDragging(true));
+  // 始まりは dragstart でなく、重ねたときの dragover で見る: dragstart の中で描き直すと、ドラッグが取り消されることがある（dragGhost.ts の after と同じ）。
+  // ほかのウィンドウから運んできた物は、dragstart がこのウィンドウに届かない。中の物が stopPropagation しても届くよう capture で受ける
+  useWindowEvent("dragover", (e) => e.dataTransfer?.types.includes(kind.type) && setDragging(true), !dragging, true);
+  // ほかのウィンドウから運んできた物は dragend も届かないので、ウィンドウの外へ出たら（relatedTarget がない）消す。このウィンドウで始めた物は、外へ出しても続いているので残す
+  useWindowEvent("dragleave", (e) => e.relatedTarget === null && kind.current() === undefined && setDragging(false), dragging, true);
   // 消すのは落とし先の処理のあと（drop は window の capture で先に受けるので、その場で消すと描き直しが先に済み、ドラッグの間だけ出す落とし先が
   // drop を受ける前に消えて、落としても何も起きない。上の current と同じ）
   useDragEnd(() => setTimeout(() => setDragging(false)), dragging);

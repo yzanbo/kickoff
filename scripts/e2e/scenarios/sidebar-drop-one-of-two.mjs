@@ -44,9 +44,10 @@ export default {
     s.groupsMoved = (await chatUntil(ctx, chats.queued, (c) => c.group_id === groups.fixes, "「直しもの」へ移る")).group_id;
     await ctx.api("PATCH", `/api/chats/${chats.queued}`, { group_id: null });
     // No Chat Group の中の「アーカイブ済み」と、いちばん下の「アーカイブ済みへ」（どちらもキーのない落とし先）。中へ落とすと、No Chat Group へ移してアーカイブする
+    // （中の方とその見出しは、つかんだ行が重なり始めてから出る。ブラウザも、つかんだ行の上から重ね始める）
     const nestedThenGhost = `
       const d = drag(pageRow(${chats.unread2}));
-      await frame();
+      await d.over(pageRow(${chats.unread2}));
       const nested = group(page(${alpha}), "No Chat Group").querySelector(".nested-archive");
       const ghost = page(${alpha}).querySelector(".archive-drop.ghost");`;
     s.nested = await ctx.eval(
