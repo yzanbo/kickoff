@@ -78,29 +78,40 @@ class PostgresConn implements DbConn {
   /** 接続が切れたら解ける（切れた接続で ReadyForQuery を待ち続けないため） */
   private readonly whenLost: Promise<void>;
   private markLost!: () => void;
+  /** カーソルの文に届いた失敗。pg-cursor は、流し終えたあとの自動のコミットの失敗（遅らせた制約など）を捨て、答えも返さない */
+  private failure: Error | null = null;
+  private readonly connection: EventEmitter;
 
   constructor(
     private readonly client: pg.Client,
     private readonly config: pg.ClientConfig,
   ) {
     const connection = (client as unknown as { connection: EventEmitter }).connection;
+    this.connection = connection;
     // 文が終わるたびに届く ReadyForQuery の様子を覚える
     connection.on("readyForQuery", (m: { status?: string }) => {
       this.tx = m.status ?? "I";
+    });
+    connection.on("errorMessage", (e: Error) => {
+      this.failure = e;
+      this.failInflight(e);
     });
     // DB が接続を切った（落ちた・止めた）。ワーカーを落とさず、次の頼みでつなぎ直す
     this.whenLost = new Promise((resolve) => (this.markLost = resolve));
     const drop = (e?: Error) => {
       this.lost = true;
       this.markLost();
-      const error = pgError(e ?? new Error("DB との接続が切れました"));
-      for (const fail of this.inflight) fail(error);
-      this.inflight.clear();
+      this.failInflight(pgError(e ?? new Error("DB との接続が切れました")));
     };
     // 下の接続の end を先に受ける（pg は切れたときカーソルに知らせる途中で例外になり、Client の error / end まで届かないことがある）
     connection.on("end", () => drop());
     client.on("error", drop);
     client.on("end", () => drop());
+  }
+
+  private failInflight(e: Error) {
+    for (const fail of this.inflight) fail(e);
+    this.inflight.clear();
   }
 
   alive() {
@@ -126,7 +137,7 @@ class PostgresConn implements DbConn {
         throw pgError(e);
       }
     }
-    const cursor = this.client.query(new Cursor(sql, params, { rowMode: "array" }));
+    const cursor = this.openCursor(sql, params);
     let read: { rows: unknown[][]; result: pg.QueryResult };
     try {
       let left = skip;
@@ -142,7 +153,7 @@ class PostgresConn implements DbConn {
       throw pgError(e);
     }
     // 閉じ終える（ReadyForQuery が届く）と、トランザクションの様子が決まる
-    await this.closeCursor(cursor);
+    await this.finishCursor(cursor);
     assertNotRolledBack(sql, read.result.command);
     const fields = read.result.fields ?? [];
     return { columns: columnsOf(fields), rows: read.rows.slice(0, max), more: read.rows.length > max, affected: fields.length === 0 ? (read.result.rowCount ?? null) : null };
@@ -150,7 +161,7 @@ class PostgresConn implements DbConn {
 
   /** すべての行を 1000 行ずつカーソルで読んで渡す（メモリに全部を持たない） */
   async stream(sql: string, onColumns: (columns: DbColumns) => void, onRow: (row: unknown[]) => void) {
-    const cursor = this.client.query(new Cursor(sql, [], { rowMode: "array" }));
+    const cursor = this.openCursor(sql, []);
     let affected: number | null = null;
     try {
       let first = true;
@@ -169,7 +180,7 @@ class PostgresConn implements DbConn {
       await this.closeCursor(cursor);
       throw pgError(e);
     }
-    await this.closeCursor(cursor);
+    await this.finishCursor(cursor);
     return { affected };
   }
 
@@ -181,7 +192,12 @@ class PostgresConn implements DbConn {
     }
   }
 
-  /** カーソルから n 行読む（接続が切れたら失敗にする） */
+  private openCursor(sql: string, params: unknown[]) {
+    this.failure = null;
+    return this.client.query(new Cursor(sql, params, { rowMode: "array" }));
+  }
+
+  /** カーソルから n 行読む（接続が切れた・失敗が届いたら失敗にする） */
   private readCursor(cursor: Cursor, n: number) {
     return new Promise<{ rows: unknown[][]; result: pg.QueryResult }>((resolve, reject) => {
       this.inflight.add(reject);
@@ -196,6 +212,12 @@ class PostgresConn implements DbConn {
   /** カーソルを閉じる（ReadyForQuery を待つ。接続が切れたら待たない） */
   private closeCursor(cursor: Cursor) {
     return Promise.race([cursor.close().catch(() => {}), this.whenLost]);
+  }
+
+  /** 読み終えたカーソルを閉じる。途中で読むのをやめた文は、閉じるときに自動でコミットされるので、その失敗も文の失敗にする */
+  private async finishCursor(cursor: Cursor) {
+    await this.closeCursor(cursor);
+    if (this.failure) throw pgError(this.failure);
   }
 
   async cancel() {
@@ -216,7 +238,11 @@ class PostgresConn implements DbConn {
     return this.tx !== "I";
   }
 
-  async syncTransaction() {}
+  /** 失敗の答えのあとに届く ReadyForQuery を待つ（待たずに見ると、失敗と一緒に終わったトランザクションが、途中のままに見える） */
+  async syncTransaction() {
+    if ((this.client as unknown as { readyForQuery: boolean }).readyForQuery) return;
+    await Promise.race([new Promise((resolve) => this.connection.once("readyForQuery", resolve)), this.whenLost]);
+  }
 
   async commit() {
     const { command } = await this.client.query("COMMIT").catch((e: unknown) => Promise.reject(pgError(e)));

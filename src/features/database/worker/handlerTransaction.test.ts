@@ -96,6 +96,41 @@ test("DB ワーカー: 失敗した途中のコミットを DB が取り消し�
   assert.equal(buttonAnswer.in_transaction, false);
 });
 
+test("DB ワーカー: DB の失敗で終わったコミットは、トランザクションの終わりまで見てから返す（途中のままと返すと、次の文だけがコミットされる）", async (t) => {
+  const db = await fakePostgres({ status: "T" });
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const first = handler.handle(query(1, db.target, "select 1"));
+  await until(() => db.statements.length === 1);
+  db.finish();
+  await first;
+  const commit = handler.handle({ id: 2, method: "commit", params: { session: "s" } });
+  await until(() => db.statements.length === 2);
+  const settle = db.failFirst();
+  // 別の接続の文が届くまで待つ（その間に、コミットの失敗は受け終わる）
+  const other = handler.handle({ id: 3, method: "query", params: { session: "other", target: db.target, sql: "select 2", max_rows: 10 } });
+  await until(() => db.statements.length === 3);
+  settle();
+  const answer = await commit;
+  assert.match(answer.ok ? "" : answer.error, /コミットしていない変更は残っていません/);
+  assert.equal(!answer.ok && answer.in_transaction, false);
+  db.finish();
+  await other;
+  db.hangUp();
+});
+
+test("DB ワーカー: 流し終えたあとの自動のコミットが失敗したら、その文の失敗にする（遅らせた制約）", async (t) => {
+  const db = await fakePostgres();
+  const handler = createWorkerHandler();
+  t.onTestFinished(() => handler.closeAll());
+  const insert = handler.handle(query(1, db.target, "insert into t values (1)"));
+  await until(() => db.statements.length === 1);
+  db.complete("INSERT 0 1", { failSync: true });
+  const answer = await insert;
+  assert.match(answer.ok ? "" : answer.error, /止めた文/);
+  assert.equal(!answer.ok && answer.in_transaction, false);
+});
+
 test("DB ワーカー: 書いて流した ROLLBACK は、取り消せたので失敗にしない", async (t) => {
   const db = await fakePostgres({ status: "T" });
   const handler = createWorkerHandler();

@@ -53,6 +53,8 @@ export async function fakePostgres({ hold = false, status = "I" as "I" | "T" } =
   const held: net.Socket[] = [];
   /** 答えを待っている文の接続（届いた順）。synced は、区切りが届いていて、答えたら次の文を受けられると返すか */
   const running: { socket: net.Socket; simple: boolean; synced: boolean }[] = [];
+  /** 次の区切りで失敗を返す接続（自動のコミットが失敗する場面） */
+  const failingSync = new Set<net.Socket>();
   const server = net.createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -73,6 +75,7 @@ export async function fakePostgres({ hold = false, status = "I" as "I" | "T" } =
       if (!taken.synced) return;
       const waiting = running.find((q) => q.socket === socket);
       if (waiting) waiting.synced = true;
+      else if (failingSync.delete(socket)) socket.write(Buffer.concat([FAILED, ready("I")]));
       else socket.write(idle);
     });
   });
@@ -100,15 +103,24 @@ export async function fakePostgres({ hold = false, status = "I" as "I" | "T" } =
       const { socket, synced } = running.shift()!;
       socket.write(synced ? Buffer.concat([FAILED, idle]) : FAILED);
     },
-    /** 答えを待っている、いちばん古い文を済ませる（tag は DB が答えるコマンドの名前） */
-    complete: (tag: string) => {
+    /** いちばん古い文に失敗だけを返す。戻り値を呼ぶと、トランザクションの外で次の文を受けられると返す（本物も 2 回に分けて送る） */
+    failFirst: () => {
+      const { socket } = running.shift()!;
+      socket.write(FAILED);
+      return () => void socket.write(ready("I"));
+    },
+    /** 答えを待っている、いちばん古い文を済ませる（tag は DB が答えるコマンドの名前。failSync は、済んだあとの自動のコミットを失敗にするか） */
+    complete: (tag: string, { failSync = false } = {}) => {
       const { socket, simple, synced } = running.shift()!;
+      if (failSync) failingSync.add(socket);
       socket.write(synced ? Buffer.concat([completed(tag, simple), ready("I")]) : completed(tag, simple));
     },
     /** 新しい接続を断る（つながっている接続はそのまま） */
     refuse: () => void server.close(),
     /** また受ける */
     accept: () => listen(port),
+    /** つながっている接続の数 */
+    connections: () => sockets.size,
     /** つながっている接続をすべて切る */
     hangUp,
   };
