@@ -16,6 +16,24 @@ export const nameRoomSteps = (lines: boolean, place: boolean): readonly ShortCla
  */
 export const tagsRoomSteps = (place: boolean, marks: boolean): readonly ShortClass[] => [...(place ? (["place-short"] as const) : []), ...(marks ? (["tags-short"] as const) : [])];
 
+/** 段階 level で入るかを見る幅: 次に省くのがブランチ名なら、文字がまるごと入る幅（whole）、バッジを丸ごと外すなら、残したいものが読める幅（keep） */
+export const roomNeeded = (steps: readonly ShortClass[], level: number, whole: () => number, keep: () => number): number => (steps[level] === "place-short" ? whole() : keep());
+
+/** 測り直すキーの元（幅が変わる中身のすべて） */
+export interface RoomKeyParts {
+  prefix: string | undefined;
+  label: string;
+  marksKey: string | undefined;
+  groupName: string | undefined;
+  tagKey: string | undefined;
+  lines: boolean;
+  /** 名前を変えている最中か（変え終わると名前のボタンが作り直されるので、新しいボタンを見張り直す） */
+  editing: boolean;
+}
+
+/** 中身が変わったら測り直すためのキー */
+export const roomKeyOf = (p: RoomKeyParts): string => JSON.stringify([p.prefix, p.label, p.marksKey, p.groupName, p.tagKey, p.lines, p.editing]);
+
 /** 下の行で、省いたグループ・作業場所のバッジに残したい幅（px。3 文字ほど。これより細いと何のバッジか読めない） */
 const TAG_KEEP_PX = 34;
 

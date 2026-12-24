@@ -14,7 +14,7 @@ export const prNoticeSeenKey = (n: Pick<WorktreePrNotice, "project_id" | "pr">) 
 /**
  * そのワークツリーのチャットを開いたとき、片付けのボトムシートをひとりでに開くか: この端末でまだ開いていない（「あとで」も含む）・片付け中でない知らせ。
  * パソコンで閉じた覚え（dismissed）とは別に数える（スマホでは初めて開いたときに 1 回だけ出す）。
- * covered = ほかのシートを出している間は開かない（シートは同時に 2 つ出せず、見ないまま「開いた」と覚えてしまうため）。閉じたあとで開く
+ * covered = ほかのシートを出している間と、後ろの画面にいる間は開かない（シートは同時に 2 つ出せず、見ないまま「開いた」と覚えてしまうため）。終わったあとで開く
  */
 export const shouldAutoOpen = (notice: WorktreePrNotice | null, seen: readonly string[], covered = false): notice is WorktreePrNotice =>
   notice !== null && !covered && !notice.cleaning && !seen.includes(prNoticeSeenKey(notice));

@@ -9,7 +9,7 @@ import { itemKeys } from "@/foundation/ui/kit/keys";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
 import type { TabGroupBadge } from "@/features/panel/ui/kind";
-import { nameRoomSteps, tagsRoomNeeded, tagsRoomSteps, type ShortClass, type TextRoom } from "./panelTabModel";
+import { nameRoomSteps, roomKeyOf, roomNeeded, tagsRoomNeeded, tagsRoomSteps, type ShortClass, type TextRoom } from "./panelTabModel";
 
 /**
  * パネルのタブ 1 つ（右のパネル・下のパネルで共通）。タブのどこを押しても表示し（名前のボタンの押せる範囲を CSS でタブ全体に広げる）、× で閉じる。
@@ -109,15 +109,14 @@ export function PanelTab({
       {keptMarks && <span className="panel-tab-marks kept">{keptMarks}</span>}
     </>
   );
-  // 中身が変わったら測り直すキー（editor = 名前を変え終わると名前のボタンが作り直されるので、新しいボタンを見張り直す）
-  const roomKey = `${prefix ?? ""}|${label}|${marksKey ?? ""}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}|${Boolean(editor)}`;
+  const roomKey = roomKeyOf({ prefix, label, marksKey, groupName: group?.name, tagKey, lines, editing: Boolean(editor) });
   // 名前の行。添えたものが何もなければ測らない
   const decorated = Boolean(prefix || (!lines && (marks || keptMarks || groupBadge || tag)));
   const nameSteps = nameRoomSteps(lines, Boolean(tag));
-  const { ref: nameRef, level: nameLevel } = useOverflowLevel<HTMLElement>(nameSteps.length, roomKey, { measure: (el, level) => (nameSteps[level] === "place-short" ? neededWidth(el) : nameRoomNeeded(el)) });
+  const { ref: nameRef, level: nameLevel } = useOverflowLevel<HTMLElement>(nameSteps.length, roomKey, { measure: (el, level) => roomNeeded(nameSteps, level, () => neededWidth(el), () => nameRoomNeeded(el)) });
   // 2 行の下の行
   const tagsSteps = lines ? tagsRoomSteps(Boolean(tag), Boolean(marks || keptMarks)) : [];
-  const { ref: tagsRef, level: tagsLevel } = useOverflowLevel<HTMLElement>(tagsSteps.length, roomKey, { measure: (el, level) => (tagsSteps[level] === "place-short" ? neededWidth(el) : tagsNeeded(el)) });
+  const { ref: tagsRef, level: tagsLevel } = useOverflowLevel<HTMLElement>(tagsSteps.length, roomKey, { measure: (el, level) => roomNeeded(tagsSteps, level, () => neededWidth(el), () => tagsNeeded(el)) });
   const shorts: readonly ShortClass[] = [...(decorated ? nameSteps.slice(0, nameLevel) : []), ...tagsSteps.slice(0, tagsLevel)];
   const renameKey = useCommandKeys(itemKeys.rename);
   return (
