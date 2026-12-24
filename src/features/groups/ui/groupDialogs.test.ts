@@ -19,24 +19,24 @@ test("グループの名前を書く所（ダイアログ・見出しの入力�
   }
 });
 
-test("createGroup: 作れなかったら、お知らせを出す（投げない）", async () => {
+test("createGroup: 作れなかったら、お知らせを出して false を返す（投げない）", async () => {
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ error: "作れない" }, { status: 500 })));
   const asked = answerConfirm(null);
-  await createGroup(1, "名前");
+  assert.equal(await createGroup(1, "名前"), false);
   assert.deepEqual(
     asked.map((a) => a.title),
     ["チャットのグループを作成できませんでした"],
   );
 });
 
-test("createGroup: 作れたら、何も出さない", async () => {
+test("createGroup: 作れたら、何も出さずに true を返す", async () => {
   const sent: { url: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     sent.push({ url, body: JSON.parse(String(init.body)) });
     return Promise.resolve(Response.json({}));
   });
   const asked = answerConfirm(null);
-  await createGroup(1, "名前");
+  assert.equal(await createGroup(1, "名前"), true);
   assert.deepEqual(sent, [{ url: "/api/projects/1/groups", body: { name: "名前" } }]);
   assert.deepEqual(asked, []);
 });

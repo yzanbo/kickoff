@@ -1,5 +1,5 @@
 import { CHAT_GROUP_NAME_MAX, type ChatGroup } from "@shared/groups/types";
-import { confirm, prompt, reportFailure } from "@/foundation/ui/kit/ask";
+import { confirm, okOrReport, prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { groupsApi } from "./api/groups";
 
@@ -14,10 +14,12 @@ export async function askNewGroupName(confirmLabel = "作成"): Promise<string |
   return name?.trim() || null;
 }
 
-/** グループを作る（失敗はお知らせのダイアログ。投げない） */
-export async function createGroup(projectId: number, name: string): Promise<void> {
-  await groupsApi.createGroup(projectId, name).catch(reportFailure("チャットのグループを作成できませんでした"));
-}
+/** グループを作り、作れたかを返す（失敗はお知らせのダイアログ。投げない） */
+export const createGroup = (projectId: number, name: string): Promise<boolean> =>
+  okOrReport("チャットのグループを作成できませんでした", async () => {
+    await groupsApi.createGroup(projectId, name);
+    return true;
+  });
 
 /** グループの名前を変える（失敗はお知らせのダイアログ） */
 export function renameGroup(group: Pick<ChatGroup, "id">, name: string): void {
