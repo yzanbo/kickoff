@@ -138,13 +138,14 @@ test("AI を切り替えると、自動圧縮の上限は替えた先の AI の�
 });
 
 test("ultracode と規模は、AI を切り替えるとオフと「既定」に戻り、元の AI に戻してもオフのまま", async () => {
-  const { store, project } = setup({ features: ["providerSwitch"] });
+  const { api, store, project } = setup({ features: ["providerSwitch"] });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed", ultracode: true, workflow_size: "large" });
-  const commit = (expectedProvider: "claude" | "codex", target: "claude" | "codex") => {
-    const last = store.events.list(chat.id).at(-1)?.id ?? null;
-    const { chat: switched } = store.providerSwitch.commit({ chatId: chat.id, expectedProvider, target, options: BASE_CHAT_OPTIONS, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: last, afterEventId: null, currentLastEventId: last, queueWasPaused: false });
+  const params = { chatId: chat.id };
+  const change = async (target: "claude" | "codex") => {
+    const { confirmation } = (await api("GET /api/chats/:chatId/provider-switch", { params, query: { target } })).body;
+    const switched = (await api("POST /api/chats/:chatId/provider-switch", { params, body: { target, confirmation } })).body.chat;
     return [switched.provider, switched.ultracode, switched.workflow_size];
   };
-  assert.deepEqual(commit("claude", "codex"), ["codex", false, null]);
-  assert.deepEqual(commit("codex", "claude"), ["claude", false, null]);
+  assert.deepEqual(await change("codex"), ["codex", false, null]);
+  assert.deepEqual(await change("claude"), ["claude", false, null]);
 });

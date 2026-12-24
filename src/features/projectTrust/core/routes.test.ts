@@ -99,3 +99,21 @@ test("/ のコマンド: 始めさせない作業場所（まだ聞いていな�
   await api("PUT /api/projects/:projectId/trust", { params, body: { trust: "untrusted", mcps: [] } });
   assert.deepEqual(await scopeOf("codex"), { workplace: false, stoppedMcps: [] });
 });
+
+test("ultracode を使えるか: 始めさせない作業場所（まだ聞いていない・信頼していない）では作業場所の設定を読まずに聞き、信頼したら読む。扱いが変われば聞き直す", async () => {
+  const { api, call, project, provider } = setup({ features: ["projectTrust"] });
+  const params = { projectId: project.id };
+  /** 聞いて、プロバイダーに渡った作業場所の扱いを返す（覚えた答えで済ませたら undefined。使える答えは、作業場所の扱いとモデルごとに覚える） */
+  const scopeOf = async (model = "opus") => {
+    provider.ultracodeAsks = [];
+    assert.equal((await call("GET", `/api/projects/${project.id}/ultracode?model=${model}`)).status, 200);
+    return provider.ultracodeAsks.at(-1)?.[1];
+  };
+  writeMcpJson(project.repo_path, ["db"]);
+  assert.deepEqual(await scopeOf(), { workplace: false, stoppedMcps: [] });
+  await api("PUT /api/projects/:projectId/trust", { params, body: { trust: "trusted", mcps: [{ file: ".mcp.json", name: "db" }] } });
+  assert.deepEqual(await scopeOf(), { workplace: true, stoppedMcps: [] });
+  assert.equal(await scopeOf(), undefined);
+  await api("PUT /api/projects/:projectId/trust", { params, body: { trust: "untrusted", mcps: [] } });
+  assert.deepEqual(await scopeOf("sonnet"), { workplace: false, stoppedMcps: [] });
+});

@@ -66,8 +66,12 @@ test("乗り換え: ワークフローの行のセッションも付け替え、
   store.events.add(chat.id, { type: "workflow", ...run, session_id: "old" });
   store.events.add(chat.id, { type: "workflow", ...run, task_id: "w0", session_id: "older" });
   store.events.add(chat.id, { type: "compact", trigger: "manual", pre_tokens: 1000 });
+  // 届いた画面が読み直しても付け替えた中身になるよう、届けるのは確定（トランザクションの終わり）のあと
   const sent = vi.spyOn(store.events, "publish");
+  const inTx: boolean[] = [];
+  sent.mockImplementation(() => void inTx.push(store.db.isTransaction));
   assert.equal(await switchAfterCompact({ store, provider, trash }, chat.id, "/work/p", 0), "new");
   assert.deepEqual(store.events.list(chat.id, { types: ["workflow"] }).map((e) => (e.type === "workflow" ? [e.data.task_id, e.data.session_id] : null)), [["w1", "new"], ["w0", "older"]]);
   assert.deepEqual(sent.mock.calls.map(([, e]) => (e.type === "workflow" ? [e.data.task_id, e.data.session_id] : null)), [["w1", "new"]]);
+  assert.deepEqual(inTx, [false]);
 });
