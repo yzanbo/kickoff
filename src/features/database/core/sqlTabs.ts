@@ -14,7 +14,7 @@ import type { DbScope } from "./scope";
 
 const sqlSession = (connection: DbConnection, session: string) => sessionName({ kind: "sql", connectionId: connection.id, key: session });
 
-/** SQL のタブで流している文 */
+/** 流している文（SQL のタブの文・行の保存） */
 interface RunningSql {
   controller: AbortController;
   engine: DbEngine;
@@ -23,7 +23,7 @@ interface RunningSql {
 }
 
 export function createSqlTabs({ store, client, targets }: DbServiceParts) {
-  /** SQL のタブごとの、流している文 */
+  /** ワーカーの接続の名前ごとの、流している文 */
   const running = new Map<string, RunningSql>();
 
   /**
@@ -38,10 +38,10 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
 
   /** 消した接続のワーカーの接続（木・SQL のタブ・AI）をすべて閉じる（SSH トンネルも残さない） */
   const forgetConnection = async (id: number) => {
-    const sql = sessionName({ kind: "sql", connectionId: id, key: "" });
-    abortClosing((session) => session.startsWith(sql));
+    const prefixOf = (kind: "shared" | "sql" | "ai" | "edit") => sessionName({ kind, connectionId: id, key: "" });
+    abortClosing((session) => session.startsWith(prefixOf("sql")) || session.startsWith(prefixOf("edit")));
     if (!client.running) return;
-    await client.request("closeMatching", { prefixes: (["shared", "sql", "ai"] as const).map((kind) => sessionName({ kind, connectionId: id, key: "" })), cleanup_for: id });
+    await client.request("closeMatching", { prefixes: (["shared", "sql", "ai"] as const).map(prefixOf), cleanup_for: id });
   };
 
   return {
@@ -101,19 +101,28 @@ export function createSqlTabs({ store, client, targets }: DbServiceParts) {
       if (connection.read_only && !body.write) throw new Invalid("読み取り専用の接続なので保存できません（テーブルのタブの「書き込む」を押してから保存してください）");
       const statements = editStatements(connection.engine, body.path, body.table, body.edits);
       if (statements.length === 0) return { affected: [], duration_ms: 0 };
-      const target = await targets.target(scope, { write: body.write, database: DB_DIALECTS[connection.engine].databasePerConnection ? body.path.database : null });
       const session = sessionName({ kind: "edit", connectionId: connection.id, key: randomUUID() });
       const sql = statements.map((s) => `${s.preview};`).join("\n");
+      // 接続を切る・消すと止める（止まれば、流し終えた変更もすべて取り消される）
+      const run: RunningSql = { controller: new AbortController(), engine: connection.engine, sent: false };
+      running.set(session, run);
       const started = Date.now();
       try {
-        const result = await runWorker(() => client.request("apply", { session, target, statements: statements.map(({ sql, params, expect }) => ({ sql, params, expect })) }, { engine: target.engine }));
+        const target = await targets.target(scope, { write: body.write, database: DB_DIALECTS[connection.engine].databasePerConnection ? body.path.database : null });
+        if (run.controller.signal.aborted) throw new Invalid("止めました");
+        run.sent = true;
+        const result = await runWorker(() =>
+          client.request("apply", { session, target, statements: statements.map(({ sql, params, expect }) => ({ sql, params, expect })) }, { signal: run.controller.signal, engine: target.engine }),
+        );
         recordHistory(store, connection, sql, "user", null, { duration_ms: result.duration_ms, row_count: result.affected.reduce((a, b) => a + b, 0) });
         return result;
       } catch (e) {
-        recordHistory(store, connection, sql, "user", null, { duration_ms: Date.now() - started, error: errorMessage(e) });
+        // ワーカーに送らなかった分（つなぐ先を用意できなかった・その間に切った）は残さない
+        if (run.sent) recordHistory(store, connection, sql, "user", null, { duration_ms: Date.now() - started, error: errorMessage(e) });
         throw e;
       } finally {
-        if (client.running) await client.request("close", { session }).catch(() => {});
+        running.delete(session);
+        if (run.sent && client.running) await client.request("close", { session }).catch(() => {});
       }
     },
 

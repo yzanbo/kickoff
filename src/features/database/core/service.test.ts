@@ -117,3 +117,29 @@ test("SQL のタブ: 切る・閉じる・消すと、つなぐ先を用意し�
   assert.deepEqual(seen, ["query", "close"]);
   client.stop();
 });
+
+test("行の保存: 接続を切る・消すと、つなぐ先を用意している途中の保存は送らず、流している保存は止める", async () => {
+  const core = setup({ features: ["database"] });
+  const { store, project } = core;
+  const seen: string[] = [];
+  const client = new DbWorkerClient(() => ({ send: (m) => void seen.push("cancel" in m ? "止める" : m.method), onMessage: () => {}, onExit: () => {}, kill: () => {} }));
+  const databases = databaseServiceOf(core, { client });
+  const server = () => store.dbConnections.create(project.id, sqliteBody({ engine: "postgres", host: "127.0.0.1", file_path: null }));
+  type Connection = ReturnType<typeof server>;
+  const ways: ((c: Connection) => unknown)[] = [(c) => databases.disconnect(c, false), (c) => databases.removeConnection(c.id)];
+  const save = (connection: Connection) =>
+    databases.applyEdits({ connection, project, workdir: null }, { path: { database: "d", schema: "public" }, table: "t", edits: [{ kind: "insert", values: { a: "1" } }], write: false }).catch((e: Error) => e.message);
+  for (const close of ways) {
+    const early = server();
+    const waiting = save(early);
+    void Promise.resolve(close(early)).catch(() => {});
+    assert.equal(await Promise.race([waiting, until(() => seen.includes("apply")).then(() => "送った")]), "止めました");
+    const late = server();
+    void save(late);
+    await until(() => seen.includes("apply"));
+    void Promise.resolve(close(late)).catch(() => {});
+    assert.ok(seen.includes("止める"));
+    seen.length = 0;
+  }
+  client.stop();
+});
