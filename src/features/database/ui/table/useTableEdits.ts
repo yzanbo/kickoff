@@ -10,7 +10,7 @@ import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { registerUnsaved } from "@/foundation/ui/document/unsaved";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
-import { runPlaceOf } from "@/features/database/ui/state/runPlace";
+import { tablePlaceOf } from "@/features/database/ui/state/runPlace";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
 import { buildEdits, editCounts, editsAfterSave, NO_EDITS, saveRefusal, type TableEdits } from "./tableEdits";
 import { clipSql, confirmByEnvName, useSqlWrite } from "@/features/database/ui/write/useSqlWrite";
@@ -25,7 +25,7 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
   // 保存は、書き直している欄を決めた直後のいちばん新しい変更で（描き直しを待たない）
   const latest = useRef(edits);
   // 変更を書き始めたときの、流す先（つなぎ先を編集したあとに、前の DB の行に書いた変更を新しい DB に保存しない）
-  const place = runPlaceOf(connection, worktree);
+  const place = tablePlaceOf(connection, tab.path, worktree);
   const writtenAt = useRef(place);
   // 流している保存（重ねて頼まれたら、終わるのを待ってから、残った変更を保存する）
   const running = useRef<Promise<boolean> | null>(null);

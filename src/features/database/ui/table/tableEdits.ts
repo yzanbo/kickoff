@@ -22,7 +22,7 @@ export const NO_EDITS: TableEdits = { changes: {}, deletes: [], inserts: [] };
 
 /**
  * 保存できない理由（できるなら null）。count は変更の数、locked は読み取り専用で「書き込む」の間でないか。
- * writtenAt は変更を書き始めたときの、place はいまの、流す先の印（runPlaceOf。違えば、同じキーの別の行を書き換えてしまう）
+ * writtenAt は変更を書き始めたときの、place はいまの、流す先の印（tablePlaceOf。違えば、同じキーの別の行を書き換えてしまう）
  */
 export function saveRefusal({ count, locked, writtenAt, place }: { count: number; locked: boolean; writtenAt: string; place: string }): string | null {
   if (writtenAt !== place) return "接続のつなぎ先が替わったので、保存できません。この変更は、前のつなぎ先の行に書いたものです。つなぎ先を元に戻すか、変更を取り消してください";

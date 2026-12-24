@@ -18,7 +18,7 @@ import { objectPathLabel } from "@/features/database/ui/dbFormat";
 import { DbWriteNotice } from "@/features/database/ui/write/DbWriteNotice";
 import { DbDdlBlock, DbInfoTable, DbViewHead } from "./DbDetailParts";
 import { TableData } from "./TableData";
-import { runPlaceOf } from "@/features/database/ui/state/runPlace";
+import { tablePlaceOf } from "@/features/database/ui/state/runPlace";
 import { useTableRows } from "./useTableRows";
 import { estimateRowsBytes, useResultBudget } from "@/features/database/ui/state/resultBudget";
 import { useTableEdits } from "./useTableEdits";
@@ -50,7 +50,7 @@ export function TableView({
   const client = useDbClient();
   const worktree = client.worktreeOf(connection.id);
   const [view, setView] = useState<View>("data");
-  const detail = useQuery(["TableView.detail", runPlaceOf(connection, worktree), tab.key, worktree], () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/table", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, name: tab.name } }), { keepPrevious: true });
+  const detail = useQuery(["TableView.detail", tablePlaceOf(connection, tab.path, worktree), tab.key, worktree], () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/table", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, name: tab.name } }), { keepPrevious: true });
   const data = useTableRows(tab, connection, worktree);
   const edit = useTableEdits(tab, connection, detail.data, worktree, data.reload);
   // 保存していない変更があるタブの結果は捨てない（変更は読んだ行に重ねて見せるため）
