@@ -7,6 +7,7 @@ import type { Actor } from "@shared/foundation/actors";
 import type { Project } from "@shared/projects/types";
 import { candidateNotePath, safeTaskName } from "@shared/tasks/names";
 import { Invalid, NotFound } from "@/foundation/core/errors";
+import { createNumbered } from "./candidateNumbering";
 import type { TaskNotes, TaskService } from "./service";
 
 /** 見出しを「/」で区切った名前（空の名前は除く） */
@@ -48,15 +49,26 @@ export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
     /** いまあるフォルダか確かめる（なければ 404。AI の承認を聞く前に確かめる） */
     existing,
 
-    /** フォルダを作る（「a/b」で入れ子。途中のフォルダも作る。同じ名前があれば 409）。作ったフォルダを返す */
-    async add(project: Project, heading: string, actor: Actor): Promise<string> {
+    /**
+     * フォルダを作る（「a/b」で入れ子。途中のフォルダも作る。同じ名前があれば 409）。作ったフォルダを返す。
+     * numbered なら、同じ名前があれば番号を付け、途中のフォルダがなければ 404（NewCandidateBody の numbered と同じ）
+     */
+    async add(project: Project, heading: string, actor: Actor, { numbered = false }: { numbered?: boolean } = {}): Promise<string> {
       const parts = headingParts(heading);
       const leaf = safeTaskName(parts.pop() ?? "");
       if (leaf === null) throw new Invalid("フォルダの名前を入れてください");
-      const rel = joinPath((await resolve(project, parts.join("/"))).rel, leaf);
-      await notes.create(project, candidateNotePath(rel), { dir: true }, actor);
-      s.changed(project, null);
-      return rel;
+      const make = async (parent: string | null, name: string): Promise<string> => {
+        const rel = joinPath(parent, name);
+        await notes.create(project, candidateNotePath(rel), { dir: true }, actor);
+        s.changed(project, null);
+        return rel;
+      };
+      const parentName = parts.join("/");
+      if (!numbered) return make((await resolve(project, parentName)).rel, leaf);
+      return s.serial(project.id, async () => {
+        const parent = parts.length > 0 ? await existing(project, parentName) : null;
+        return joinPath(parent, await createNumbered(path.join(s.candidateDirOf(project), parent ?? ""), leaf, "", (name) => make(parent, name)));
+      });
     },
 
     /** フォルダの名前を変える（name は最後の 1 つの名前。同じ親の中のまま）。変えたあとのフォルダを返す */

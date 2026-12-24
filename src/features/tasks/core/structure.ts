@@ -1,5 +1,6 @@
 // タスクの置き場のものを作る・名前を変える・消す（番号を付けてフォルダを作る・タスク候補をフォルダへ移す）と、ノートの移動・ゴミ箱への追従。
 // フォルダとファイルの操作はノートの操作の道を通す（ノートのチャットが付いていき、知らせの notes も出る）
+import path from "node:path";
 import { taskNumberLabel } from "@shared/chat/chatTask";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
@@ -14,6 +15,7 @@ import { hasNamedFile, moveTaskFolder } from "./folderRename";
 import { legacyCandidateRelOf } from "./candidateCarryOver";
 import { createCandidateFollow } from "./candidateFollow";
 import { createCandidateFolders } from "./candidateFolders";
+import { createNumbered } from "./candidateNumbering";
 import type { TaskNotes, TaskService } from "./service";
 
 /**
@@ -67,14 +69,21 @@ export function createTaskStructure(d: TaskStructureDeps) {
 
     /**
      * タスク候補を入れる（タスク候補/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
-     * 状態・記録・確かめを消すのは、作った知らせ（noteCreated）がする
+     * 状態・記録・確かめを消すのは、作った知らせ（noteCreated）がする。numbered なら、フォルダの中を読んでから作るまでを続けて行う（2 回続けて頼まれても同じ番号を選ばないように）
      */
     async addCandidate(project: Project, body: NewCandidateBody, actor: Actor): Promise<CandidateItem> {
       const title = safeTaskName(body.title);
       if (!title) throw new Invalid("タイトルを入れてください");
-      const heading = body.heading ? await folders.target(project, body.heading) : null;
-      const rel = joinPath(heading, `${title}.md`);
-      await notes.create(project, candidateNotePath(rel), { dir: false, content: body.content ?? "" }, actor);
+      const make = async (rel: string): Promise<string> => {
+        await notes.create(project, candidateNotePath(rel), { dir: false, content: body.content ?? "" }, actor);
+        return rel;
+      };
+      const makeNumbered = async (): Promise<string> => {
+        const heading = body.heading ? await folders.existing(project, body.heading) : null;
+        const dir = path.join(s.candidateDirOf(project), heading ?? "");
+        return joinPath(heading, await createNumbered(dir, title, ".md", (file) => make(joinPath(heading, file))));
+      };
+      const rel = body.numbered ? await s.serial(project.id, makeNumbered) : await make(joinPath(body.heading ? await folders.target(project, body.heading) : null, `${title}.md`));
       s.changed(project, null);
       return s.candidateItem(project, rel);
     },

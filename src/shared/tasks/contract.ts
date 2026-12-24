@@ -5,7 +5,7 @@ import type { TaskBranchSettings } from "./branches";
 import type { ClosingBody, ClosingOutcome, ClosingPlan, RemoteCheckResult } from "./closing";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
-import type { CandidateFolderRef, CandidateFolderRenameBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
+import type { CandidateFolderRef, CandidateFolderRenameBody, CandidateMoveBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
 import type { FindingPatch, FindingSelectionBody, NewFindingBody, NewViewpointBody, ViewpointPatch } from "./reviews";
 import type {
   CandidateItem,
@@ -157,11 +157,13 @@ export const taskContract = {
    * 名前が番号で始まるチャットをつなぎ、名前から番号と印を外す。取り込めないもの（もうない・同じ番号のタスクがある）は failed に理由を返し、ほかは続ける）
    */
   "POST /api/projects/:projectId/task-imports": route<TaskImportBody, TaskImportResult>(),
-  /** タスク候補を入れる（タスク候補/見出し/タイトル.md を作る。同じ名前があれば 409） */
+  /** タスク候補を入れる（タスク候補/見出し/タイトル.md を作る。同じ名前があれば 409。numbered なら番号を付ける） */
   "POST /api/projects/:projectId/candidates": route<NewCandidateBody, CandidateItem>({ status: 201 }),
+  /** タスク候補の名前を変える（ない候補は 404・同じ名前があれば 409。状態・記録・ノートのチャットは付いていく） */
+  "POST /api/projects/:projectId/candidates/move": route<CandidateMoveBody, CandidateItem>(),
   /** タスク候補を完了・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
   "PATCH /api/projects/:projectId/candidates": route<CandidatePatch, CandidateItem>(),
-  /** タスク候補のフォルダを作る（同じ名前があれば 409）。消すのはノートのゴミ箱の道（中のタスク候補ごと） */
+  /** タスク候補のフォルダを作る（同じ名前があれば 409。numbered なら番号を付ける）。消すのはノートのゴミ箱の道（中のタスク候補ごと） */
   "POST /api/projects/:projectId/candidate-folders": route<NewCandidateFolderBody, CandidateFolderRef>({ status: 201 }),
   /** タスク候補のフォルダの名前を変える（ないフォルダは 404・同じ名前があれば 409。中のタスク候補・状態・ノートのチャットは付いていく） */
   "PATCH /api/projects/:projectId/candidate-folders": route<CandidateFolderRenameBody, CandidateFolderRef>(),

@@ -12,7 +12,7 @@ function setupFolders() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
   const candidateDir = path.join(t.noteFake.defaultDir, t.project.name, "タスク", "タスク候補");
-  const addFolder = (heading: string) => t.api("POST /api/projects/:projectId/candidate-folders", { params: { projectId }, body: { heading } });
+  const addFolder = (heading: string, numbered?: boolean) => t.api("POST /api/projects/:projectId/candidate-folders", { params: { projectId }, body: { heading, numbered } });
   const renameFolder = (heading: string, name: string) => t.api("PATCH /api/projects/:projectId/candidate-folders", { params: { projectId }, body: { heading, name } });
   const add = async (title: string, heading?: string) => (await t.api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title, heading } })).body as CandidateItem;
   const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body as TaskBoard;
@@ -103,4 +103,16 @@ test("隠しフォルダと外は指さない（頭の「.」は外してそろ�
   assert.deepEqual(fs.readdirSync(path.join(candidateDir, ".隠し")), []);
   fs.mkdirSync(path.join(candidateDir, "..", "外"));
   assert.equal((await renameFolder("../外", "x")).status, 404);
+});
+
+test("numbered で作ると、同じ名前があれば番号を付ける（濁点を分けた名前とも比べる・同時に 2 つでも別の番号）。ない親の中には作らずに断る", async () => {
+  const { addFolder, candidateDir } = setupFolders();
+  const make = async (heading: string) => (await addFolder(heading, true)).body;
+  fs.mkdirSync(path.join(candidateDir, "ダミー".normalize("NFD")), { recursive: true });
+  assert.deepEqual(await make("ダミー"), { heading: "ダミー-2" });
+  assert.deepEqual(await make("設計"), { heading: "設計" });
+  const both = await Promise.all([make("設計/名称未設定フォルダ"), make("設計/名称未設定フォルダ")]);
+  assert.deepEqual(both.map((b) => (b as { heading: string }).heading).sort(), ["設計/名称未設定フォルダ", "設計/名称未設定フォルダ-2"]);
+  assert.equal((await addFolder("前の名前/名称未設定フォルダ", true)).status, 404);
+  assert.equal(fs.existsSync(path.join(candidateDir, "前の名前")), false);
 });
