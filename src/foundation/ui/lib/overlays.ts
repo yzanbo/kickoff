@@ -39,8 +39,8 @@ export const innerOverlayKey = (e: KeyInput): boolean =>
 export interface Modal {
   /** 初めて開いた順（nextModalOrder。画面が隠れて引っ込め、戻って出し直しても変わらない） */
   order: number;
-  /** 出したあとにピントを置く */
-  focus: () => void;
+  /** 出したあとにピントを置く所（null なら、ブラウザが置いた所のまま） */
+  focusTarget: () => HTMLElement | null;
   /** 外側（背景）を押すと閉じるか（書きかけを持つものは閉じない） */
   closesOutside: () => boolean;
 }
@@ -55,8 +55,10 @@ export const nextModalOrder = (): number => ++lastOrder;
 function raise(dialog: HTMLDialogElement, modal: Modal): void {
   modals.delete(dialog);
   modals.set(dialog, modal);
+  // 出すと、ブラウザが中の最初の押せる所へピントを移す（最後にピントのあった所も、そこに替わる）ので、置く所は先に決める
+  const target = modal.focusTarget();
   dialog.showModal();
-  modal.focus();
+  target?.focus({ preventScroll: true });
 }
 
 /**

@@ -76,13 +76,16 @@ function modalStack() {
   return { shown, dialog };
 }
 
-const modalOf = (closesOutside = true): Modal => ({ order: nextModalOrder(), focus: () => {}, closesOutside: () => closesOutside });
+const modalOf = (closesOutside = true): Modal => ({ order: nextModalOrder(), focusTarget: () => null, closesOutside: () => closesOutside });
+
+/** ピントを置かれると、focused に名前を足すテストの要素 */
+const spot = (name: string, focused: string[]) => ({ focus: () => void focused.push(name) }) as unknown as HTMLElement;
 
 test("openModal: 隠れていた画面が戻り、中のダイアログが先に出ても、初めに開いた順に重ね直し、いちばん上のものにピントを置く", () => {
   const { shown, dialog } = modalStack();
   const focused: string[] = [];
   const names = ["外", "中", "さらに中"];
-  const dialogs = names.map((name) => ({ el: dialog(name), modal: { ...modalOf(), focus: () => void focused.push(name) } }));
+  const dialogs = names.map((name) => ({ el: dialog(name), modal: { ...modalOf(), focusTarget: () => spot(name, focused) } }));
   for (const { el, modal } of dialogs) onTestFinished(openModal(el, modal));
   assert.deepEqual(shown, names);
   assert.equal(topModal(), dialogs[2].el);
@@ -92,6 +95,24 @@ test("openModal: 隠れていた画面が戻り、中のダイアログが先に
   assert.deepEqual(shown, names);
   assert.equal(topModal(), dialogs[2].el);
   assert.equal(focused.at(-1), "さらに中");
+});
+
+test("openModal: ピントを置く所は、出す前に決める（出すと、ブラウザが中の最初の押せる所へピントを移し、最後にピントのあった所が替わる）", () => {
+  const { dialog } = modalStack();
+  const focused: string[] = [];
+  let last: string | null = null;
+  const el = dialog("接続");
+  const show = el.showModal;
+  el.showModal = () => (show(), void (last = "閉じるボタン"));
+  const modal = { ...modalOf(), focusTarget: () => (last === null ? null : spot(last, focused)) };
+  onTestFinished(openModal(el, modal));
+  // 決まっていなければ、ブラウザが置いた所のまま
+  assert.deepEqual(focused, []);
+  // 名前の欄へ移ったあとで、画面が隠れて戻った
+  last = "名前の欄";
+  el.close();
+  onTestFinished(openModal(el, modal));
+  assert.deepEqual(focused, ["名前の欄"]);
 });
 
 test("topModal: 閉じたもの・外したものは数えない（どれも出していなければ null）", () => {

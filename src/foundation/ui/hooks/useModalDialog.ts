@@ -47,10 +47,10 @@ export function useModalDialog({
     shown.current = true;
     const forget = openModal(dialog, {
       order: order.current,
-      focus: () => {
+      focusTarget: () => {
         const last = focused.current;
-        if (last && dialog.contains(last)) last.focus({ preventScroll: true });
-        else if (focusSelf) dialog.focus();
+        if (last && dialog.contains(last)) return last;
+        return focusSelf ? dialog : null;
       },
       closesOutside: () => closesOutside.current,
     });
