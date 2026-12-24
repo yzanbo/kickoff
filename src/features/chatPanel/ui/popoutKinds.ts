@@ -61,6 +61,7 @@ export const chatsPopout: PopoutKind<"chats"> = {
   fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" }, again: "number?" },
   label: "チャット",
   tabs: true,
+  takesReopened: true,
   Page: ChatsTabWindowPage,
   dockLabel: () => ({ label: "チャットのパネルに戻す", tip: "メインのウィンドウのチャットのパネルで開き直して、このウィンドウを閉じる" }),
   // タブをすべてチャットのパネルに戻す

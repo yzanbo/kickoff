@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { beforeEach, onTestFinished, test, vi } from "vitest";
-import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
+import { fakeWindows, reopenPopout } from "@/foundation/ui/testing/fakeWindows";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import type { OpenPopout } from "@/foundation/ui/navigation/openPopouts";
-import { popoutKinds, popoutPath, type PopoutKind } from "@/foundation/ui/navigation/popout";
+import { onPopoutReopened, popoutKinds, popoutPath, type PopoutKind } from "@/foundation/ui/navigation/popout";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { createNewChatDraft, discardNewChatDraft, newChatDraft } from "@/features/composer/ui";
 import { allPanels, chatTab, closeTab, focusedTabOf, newChatTab, openTab, panelStateOf, setPanelOpen } from "@/features/panel/ui";
@@ -119,6 +119,33 @@ test("別ウィンドウが閉じたら、そこにあった書きかけを裏�
   // 閉じる直前に送った・消した知らせが遅れて届いたら、戻したタブを空のまま残さない
   discardNewChatDraft("new:a");
   assert.deepEqual(keys(PANEL), ["chat:5"]);
+});
+
+test("別ウィンドウどうしで移した下書き: 閉じた知らせのほうが先に届いて引き取っても、移した先のウィンドウにあると知らされたら外す", () => {
+  const { other, show } = start();
+  draft("new:a", "移したもの");
+  const [from, to] = [popoutOf("new:a"), popoutOf("chat:9")];
+  show(from, to);
+  other.post("windowDrafts", { window: from.id, keys: ["new:a"] });
+  other.post("windowDrafts", { window: to.id, keys: [] });
+  show(to);
+  assert.deepEqual(keys(PANEL), ["new:a"]);
+  other.post("windowDrafts", { window: to.id, keys: ["new:a"] });
+  assert.deepEqual(keys(PANEL), []);
+  assert.equal(newChatDraft("new:a")?.text, "移したもの");
+});
+
+test("もう開いているチャットの別ウィンドウは、渡された下書きがあることを、受け取ったと返すより先に知らせる（移した側はそのあとで閉じるので、メインのウィンドウが引き取らない）", async () => {
+  draft("new:a", "移すもの");
+  const { route, id } = popoutOf("new:a");
+  const { own, other } = start(id);
+  openTab(WINDOW_PANEL, chatTab({ id: 5, project_id: 7 }));
+  onTestFinished(onPopoutReopened(route, () => openTab(WINDOW_PANEL, newChatTab("new:a")), own));
+  assert.equal(await reopenPopout(other, route), true);
+  assert.deepEqual(
+    own.sent.slice(-2).map((m) => m.type),
+    ["windowDrafts", "windowRequestTaken"],
+  );
 });
 
 test("ほかのウィンドウが消した下書きのタブだけを閉じる（残っている下書きとチャットのタブはそのまま）", () => {

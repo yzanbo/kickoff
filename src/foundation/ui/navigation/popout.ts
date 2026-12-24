@@ -5,7 +5,8 @@ import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import { createSignal } from "@/foundation/ui/store";
 import { fitWindowTitle } from "@shared/foundation/ipc";
-import { postWindowMessage, windowBus, type WindowBus } from "./windowBus";
+import { windowBus, type WindowBus } from "./windowBus";
+import { createWindowRequests, type WindowRequests } from "./windowRequests";
 
 /** 機能が足していく別ウィンドウの種類の表（declare module "@/foundation/ui/navigation/popout" で足す。値は URL に載せる項目） */
 export interface PopoutParamsMap {}
@@ -72,6 +73,8 @@ export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   fields: { readonly [F in keyof PopoutParamsMap[K]]-?: FieldKind | FieldSpec };
   /** 同じウィンドウかを見るときに外す項目（変更の移るファイルなど） */
   keyIgnores?: readonly (keyof PopoutParamsMap[K] & string)[];
+  /** もう開いているときにまた開かれたら、渡された行き先を受け取るか（移すタブ・移るファイル。中身が onPopoutReopened で受けること。受けないと、開いた側が待ち続ける） */
+  takesReopened?: true;
 }
 /** メインのウィンドウの値の写しの受け渡し（種類の follow） */
 export interface PopoutFollow {
@@ -90,8 +93,6 @@ declare module "./windowBus" {
     dockPopout: { route: PopoutRoute };
     /** dockPopout で開き直し終えた（key は popoutKey。別ウィンドウはこれを待ってから閉じる。ターミナルの持ち主をメインのウィンドウに移してから閉じるため） */
     docked: { key: string };
-    /** 別ウィンドウで開いた行き先（もう開いていたウィンドウは、前に出されるだけで URL は変わらないので、渡された分をこれで受ける = onPopoutReopened） */
-    popoutOpened: { route: PopoutRoute };
   }
 }
 
@@ -212,35 +213,54 @@ export function popoutKey(route: PopoutRoute): string {
   return popoutPath(ignores.length > 0 ? ({ ...route, ...Object.fromEntries(ignores.map((name) => [name, undefined])) } as PopoutRoute) : route);
 }
 
-/** このウィンドウで開いた行き先（知らせは送ったウィンドウには届かないので、行き先がこのウィンドウ自身のときはここで渡す） */
+/** もう開いていたウィンドウに渡す行き先（宛先は popoutKey。前に出されるだけで URL は変わらないので、頼みとして渡し、受け取ったと返してもらう） */
+const REOPENED = "popoutReopened";
+const reopened = createWindowRequests<PopoutRoute>(REOPENED);
+/** このウィンドウで開いた行き先（頼みは送ったウィンドウには届かないので、行き先がこのウィンドウ自身のときはここで渡す） */
 const openedHere = createSignal<PopoutRoute>();
 
 /**
  * 別ウィンドウで開く（同じものがもう開いていれば前に出す）。title はウィンドウの名前、at は新しく開くときに置く画面の位置（タブをウィンドウの外へドラッグして離した所）。
- * 行き先は、新しく開くときは URL で、もう開いていたときは知らせ（popoutOpened）で渡す（変更の移るファイル・タブの列のあるウィンドウに移すタブ）。
- * 返り値は開けたか（開いた・前に出したら true。デスクトップアプリでない・開けなかったら false。タブを移すときは、開けてから元のタブを閉じる）
+ * 行き先は、新しく開くときは URL で渡る。もう開いていたときは、受け取る種類（takesReopened）なら渡して、受け取ったと返るまで待つ（読み込み直しているウィンドウには、受け始めたときに届く）。
+ * 返り値は開けたか（デスクトップアプリでない・開けなかった・受け取る前にそのウィンドウが閉じたら false。タブを移すときは、true になってから元のタブを閉じる）
  */
-export async function openPopout(route: PopoutRoute, title: string, at: { x: number; y: number } | null = null): Promise<boolean> {
+export async function openPopout(route: PopoutRoute, title: string, at: { x: number; y: number } | null = null, requests: WindowRequests<PopoutRoute> = reopened): Promise<boolean> {
   const windows = window.kickoff?.windows;
   if (!windows) return false;
+  const key = popoutKey(route);
+  let existed: boolean;
   try {
-    await windows.openPopout(popoutPath(route), fitWindowTitle(title), at);
+    existed = await windows.openPopout(popoutPath(route), key, fitWindowTitle(title), at);
   } catch (e) {
     console.error("別ウィンドウを開けなかった", e);
     return false;
   }
-  postWindowMessage("popoutOpened", { route });
-  openedHere.emit(route);
-  return true;
+  if (!existed || !popoutKindOf(route.kind)?.takesReopened) return true;
+  const isDestination = (path: string) => {
+    const open = parsePopout(path);
+    return open !== undefined && popoutKey(open) === key;
+  };
+  if (isDestination(location.hash)) {
+    openedHere.emit(route);
+    return true;
+  }
+  const sent = requests.send(key, route);
+  // 受け取る前にそのウィンドウが閉じたら、返事はもう来ない
+  const settleIfClosed = (open: readonly string[]) => {
+    if (!open.some(isDestination)) sent.settle();
+  };
+  const off = windows.onPopoutsChanged(settleIfClosed);
+  void windows.listPopouts().then(settleIfClosed, () => {});
+  return sent.taken.finally(off);
 }
 
-/** 別ウィンドウ: 開いたまま、同じ行き先でもう一度開かれたら（このウィンドウの中からも）、渡された行き先で opened を呼ぶ。やめるときは返り値を呼ぶ */
+/**
+ * 別ウィンドウ（takesReopened の種類）: 開いたまま、同じ行き先でもう一度開かれたら（このウィンドウの中からも）、渡された行き先で opened を呼ぶ。
+ * 開いた側は opened のあとで返る「受け取った」を待って元のタブを閉じるので、opened の中で開き終える。やめるときは返り値を呼ぶ
+ */
 export function onPopoutReopened<R extends PopoutRoute>(route: R, opened: (route: R) => void, bus: WindowBus = windowBus): () => void {
-  const key = popoutKey(route);
-  const receive = (to: PopoutRoute) => {
-    if (popoutKey(to) === key) opened(to as R);
-  };
-  const offs = [bus.on("popoutOpened", (m) => receive(m.route)), openedHere.subscribe(receive)];
+  const receive = (to: PopoutRoute) => void opened(to as R);
+  const offs = [createWindowRequests<PopoutRoute>(REOPENED, bus).receive(popoutKey(route), receive), openedHere.subscribe(receive)];
   return () => {
     for (const off of offs) off();
   };

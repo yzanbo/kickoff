@@ -83,20 +83,24 @@ function restoreDraftTabs(): Set<string> {
   return new Set(drafts.map((d) => d.key));
 }
 
-/** 起動したときに戻した下書き（restored。外したら除く）のうち、別ウィンドウにあると知らされたもの（keys）のタブを外す（下書きは消さない） */
-function releaseDrafts(restored: Set<string>, keys: readonly string[]): void {
-  const gone = new Set(keys.filter((key) => restored.delete(key)));
+/** 自分で戻した下書き（returned。外したら除く）のうち、別ウィンドウにあると知らされたもの（keys）のタブを外す（下書きは消さない） */
+function releaseDrafts(returned: Set<string>, keys: readonly string[]): void {
+  const gone = new Set(keys.filter((key) => returned.delete(key)));
   if (gone.size === 0) return;
   for (const { panel, key } of draftTabPlaces()) if (gone.has(key)) closeTab(panel, key, { dismiss: false, keep: true });
 }
 
-/** どのウィンドウにもタブのない下書きを、作成先のプロジェクトのチャットのパネルに裏のタブとして戻す。何も入れていないものは、タブを閉じたときと同じに消す */
-function takeLeftDrafts(): void {
+/** どのウィンドウにもタブのない下書きを、作成先のプロジェクトのチャットのパネルに裏のタブとして戻し、returned に足す。何も入れていないものは、タブを閉じたときと同じに消す */
+function takeLeftDrafts(returned: Set<string>): void {
   const own = new Set(draftTabPlaces().map((p) => p.key));
   for (const d of readNewChatDrafts()) {
     if (own.has(d.key) || elsewhere.get().has(d.key)) continue;
-    if (isBlankDraft(d)) discardNewChatDraft(d.key);
-    else addTabBehind(chatsPanel(d.projectId), newChatTab(d.key));
+    if (isBlankDraft(d)) {
+      discardNewChatDraft(d.key);
+      continue;
+    }
+    addTabBehind(chatsPanel(d.projectId), newChatTab(d.key));
+    returned.add(d.key);
   }
 }
 
@@ -128,8 +132,8 @@ const realEnv = (): DraftWindowsEnv => ({ here: thisWindowId(), bus: windowBus, 
 /** 下書きの置き場所をウィンドウの間でそろえ始める（どのウィンドウも、パネルの店を入れたあとに 1 回）。やめるときは返り値を呼ぶ */
 export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = realEnv()): () => void {
   inPopout = here !== MAIN_WINDOW_ID;
-  // 起動したときに戻したもの。外してよいのはこれだけ（利用者が自分で移してきたタブは、行き違いに届いた古い知らせでは外さない）
-  const restored = inPopout ? new Set<string>() : restoreDraftTabs();
+  // このウィンドウが自分で戻したもの（起動したとき・別ウィンドウが閉じたとき）。外してよいのはこれだけ（利用者が自分で移してきたタブは、行き違いに届いた古い知らせでは外さない）
+  const returned = inPopout ? new Set<string>() : restoreDraftTabs();
   // 閉じたウィンドウの分は捨てる（同じ ID で開き直したウィンドウに、前の分を当てない）
   const told = new Map<string, readonly string[]>();
   let open: readonly OpenPopout[] = [];
@@ -141,8 +145,8 @@ export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = real
     for (const { id } of closed) told.delete(id);
     elsewhere.set(draftsInWindows(open, told, here));
     if (inPopout) return;
-    releaseDrafts(restored, open.flatMap(({ id }) => told.get(id) ?? []));
-    if (closed.some(({ route }) => route.kind === "chats")) takeLeftDrafts();
+    releaseDrafts(returned, open.flatMap(({ id }) => told.get(id) ?? []));
+    if (closed.some(({ route }) => route.kind === "chats")) takeLeftDrafts(returned);
   };
   const offs = [
     closeTabsOfGoneDrafts(),

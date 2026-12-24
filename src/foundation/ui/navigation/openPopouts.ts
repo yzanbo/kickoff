@@ -2,7 +2,7 @@
 // 流れの中のカードが「別ウィンドウで表示中」を出し、同じものを右の欄などにもう 1 つ開かないために使う
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
-import { parsePopout, popoutPath, type PopoutRoute } from "./popout";
+import { parsePopout, popoutKey, popoutPath, type PopoutRoute } from "./popout";
 import { MAIN_WINDOW_ID } from "./windowId";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -103,7 +103,8 @@ export function useOpenPopouts(): readonly OpenPopout[] {
  */
 export function focusWindow(id: string): boolean {
   const windows = globalThis.window?.kickoff?.windows;
-  if (!windows || !windowIsOpen(id)) return false;
-  void (id === MAIN_WINDOW_ID ? windows.focusMain() : windows.openPopout(id, "", null)).catch(() => {});
+  const route = parsePopout(id);
+  if (!windows || !windowIsOpen(id) || (id !== MAIN_WINDOW_ID && !route)) return false;
+  void (route ? windows.openPopout(id, popoutKey(route), "", null) : windows.focusMain()).catch(() => {});
   return true;
 }

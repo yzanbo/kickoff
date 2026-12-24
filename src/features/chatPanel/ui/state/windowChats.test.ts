@@ -3,7 +3,7 @@ import { onTestFinished, test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
-import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
+import { fakeWindows, reopenPopout } from "@/foundation/ui/testing/fakeWindows";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { chatTab, openTab, panelStateOf } from "@/features/panel/ui";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
@@ -36,6 +36,6 @@ test("チャットの別ウィンドウ: 開いたとき・メインのウィン
   onTestFinished(announceWindowChats(route, windows.join()));
   main.post("mainWindowReady", null);
   assert.deepEqual(told.splice(0), ["kanban:1 の 1・kanban:1 の 2", "kanban:1 の 1・kanban:1 の 2"]);
-  main.post("popoutOpened", { route });
+  void reopenPopout(main, route);
   assert.deepEqual(told, ["kanban:1 の 1"]);
 });
