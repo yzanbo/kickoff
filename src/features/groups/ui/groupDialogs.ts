@@ -1,4 +1,4 @@
-import type { ChatGroup } from "@shared/groups/types";
+import { CHAT_GROUP_NAME_MAX, type ChatGroup } from "@shared/groups/types";
 import { confirm, prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { groupsApi } from "./api/groups";
@@ -10,7 +10,7 @@ export const runWithAlert = (action: () => Promise<unknown>, failed: string): vo
 
 /** 新しいグループの名前を聞く（ボードの「チャットのグループを作成」・タブのまとまりのチップ・チャットの「グループを変更」で共通）。やめた・空なら null */
 export async function askNewGroupName(confirmLabel = "作成"): Promise<string | null> {
-  const name = await prompt({ title: "新しいグループ", label: "グループ名", placeholder: "例: コードレビュー", confirmLabel }).then((r) => r?.value ?? null);
+  const name = await prompt({ title: "新しいグループ", label: "グループ名", placeholder: "例: コードレビュー", maxLength: CHAT_GROUP_NAME_MAX, confirmLabel }).then((r) => r?.value ?? null);
   return name?.trim() || null;
 }
 

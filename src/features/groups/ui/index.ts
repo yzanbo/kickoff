@@ -11,6 +11,7 @@ export { groupSortKeys, moveGroup, orderGroupBuckets, splitAtUngrouped, UNGROUPE
 export { saveGroupOrder } from "./saveGroupOrder";
 export { groupsApi } from "./api/groups";
 export { GroupChip } from "./GroupChip";
+export { GroupNameInput } from "./GroupNameInput";
 export { useGroupMenu } from "./GroupMenu";
 export { GroupPickMenu } from "./GroupPickMenu";
 export { GroupPicker } from "./GroupPicker";

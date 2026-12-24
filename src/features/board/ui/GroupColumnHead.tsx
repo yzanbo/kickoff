@@ -3,11 +3,10 @@ import { Folder, SquarePen } from "lucide-react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { ToneChip } from "@/foundation/ui/kit/ToneChip";
 import type { GroupBoardState } from "./useGroupBoard";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { UNGROUPED_SORT_ID } from "@/features/groups/ui";
+import { GroupNameInput, UNGROUPED_SORT_ID } from "@/features/groups/ui";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
@@ -37,7 +36,7 @@ export function GroupColumnHead({ group, count, chats, board, onNewChat }: { gro
       {renaming ? (
         <>
           <Folder size={13} className="muted" aria-hidden />
-          <InlineName initial={group.name} onSubmit={(name) => actions.rename(group, name)} onCancel={actions.endRename} />
+          <GroupNameInput group={group} onSubmit={(name) => actions.rename(group, name)} onCancel={actions.endRename} />
         </>
       ) : (
         <ToneChip

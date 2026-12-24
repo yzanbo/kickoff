@@ -1,7 +1,6 @@
 import { Folder, FolderPlus } from "lucide-react";
 import { useState } from "react";
-import { askNewGroupName, createGroup } from "@/features/groups/ui";
-import { InlineName } from "@/foundation/ui/kit/InlineName";
+import { askNewGroupName, createGroup, GroupNameInput } from "@/features/groups/ui";
 
 /** プロジェクトのボードの操作の行の「整える」の「チャットのグループを作成」（名前を聞くダイアログで作る） */
 export function GroupCreateToolButton({ projectId }: { projectId: number }) {
@@ -27,8 +26,7 @@ export function LaneGroupCreate({ projectId }: { projectId: number }) {
       {creating ? (
         <>
           <Folder size={13} className="muted" aria-hidden />
-          <InlineName
-            placeholder="グループ名（例: コードレビュー）"
+          <GroupNameInput
             onSubmit={(name) => {
               setCreating(false);
               void createGroup(projectId, name);

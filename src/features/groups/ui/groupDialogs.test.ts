@@ -1,8 +1,23 @@
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { test, vi } from "vitest";
 import { settle } from "@shared/foundation/testing/async";
+import { CHAT_GROUP_NAME_MAX } from "@shared/groups/types";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
-import { createGroup, deleteGroup, renameGroup, runWithAlert } from "./groupDialogs";
+import { askNewGroupName, createGroup, deleteGroup, renameGroup, runWithAlert } from "./groupDialogs";
+import { GroupNameInput } from "./GroupNameInput";
+
+test("グループの名前を書く所（ダイアログ・見出しの入力欄）は、コアが受ける長さまでしか打てない", () => {
+  const asked = answerConfirm(null);
+  void askNewGroupName();
+  const [dialog] = asked;
+  assert.equal(dialog.kind === "prompt" && dialog.maxLength, CHAT_GROUP_NAME_MAX);
+  for (const group of [undefined, { name: "調べもの" }]) {
+    const html = renderToStaticMarkup(createElement(GroupNameInput, { group, onSubmit: () => {}, onCancel: () => {} }));
+    assert.match(html, new RegExp(`maxLength="${CHAT_GROUP_NAME_MAX}"`));
+  }
+});
 
 test("createGroup: 作れなかったら、お知らせを出す（投げない）", async () => {
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ error: "作れない" }, { status: 500 })));
