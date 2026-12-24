@@ -33,6 +33,8 @@ export const chatEvents = {
   open_view: event<{ request: OpenViewRequest }>(),
   /** チャットの AI が、家系のチャットの入力欄に下書きを入れるよう頼んだ（Mac のアプリのメインのウィンドウだけが受けて入れる。kickoff_chat の add_draft） */
   chat_draft: event<{ request: ChatDraftRequest }>(),
+  /** 送る前の新しいチャット（下書き）を送ってチャットができた（draft_key は送ったときに添えた下書きのキー。Mac の画面だけ） */
+  draft_sent: event<{ draft_key: string; chat: Chat }>(),
 } as const satisfies EventTable;
 
 declare module "@shared/foundation/contract" {

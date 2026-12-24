@@ -9,7 +9,7 @@ import { ChatMenu, DropReceiverScope, useDropReceiver } from "@/features/chatLis
 import { BOARD_DROP_RULES } from "./boardDrops";
 
 /**
- * ボードの共通の外枠: 保存したビューのタブ → 見出し → 失敗の文 → ボードの中身 → カードの右クリックメニュー。
+ * ボードの共通の外枠: 保存したビューのタブ → 見出し → 一覧を読み込めなかった理由 → ボードの中身 → カードの右クリックメニュー。
  * children はボードの中身（board-main の中）。after はほかのメニューなど、いちばん後ろに描くもの
  */
 export function BoardShell({
@@ -20,7 +20,6 @@ export function BoardShell({
   menu,
   onOpenChat,
   rename,
-  onError,
   after,
   children,
 }: {
@@ -29,12 +28,12 @@ export function BoardShell({
   views?: ReactNode;
   /** BoardHeader */
   header: ReactNode;
+  /** 一覧を読み込めなかった理由（操作の失敗はお知らせで出す。文で出すと、次の操作ができても・プロジェクトを移っても残る） */
   error?: string;
   menu: ReturnType<typeof useCardMenu>;
   /** メニューの「開く」 */
   onOpenChat: (chat: Chat) => void;
   rename: ReturnType<typeof useChatRename>;
-  onError: (message: string) => void;
   after?: ReactNode;
   children: ReactNode;
 }) {
@@ -51,7 +50,7 @@ export function BoardShell({
         </div>
       </div>
       {after}
-      {menu.menu && <ChatMenu at={menu.menu.at} place="board" chat={menu.menu.value} onOpenPanel={onOpenChat} onRename={rename.start} onClose={menu.close} onError={onError} />}
+      {menu.menu && <ChatMenu at={menu.menu.at} place="board" chat={menu.menu.value} onOpenPanel={onOpenChat} onRename={rename.start} onClose={menu.close} />}
     </div>
   );
 }

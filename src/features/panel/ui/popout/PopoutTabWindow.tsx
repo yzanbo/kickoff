@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Panel } from "@/features/panel/ui/Panel";
 import { usePanel } from "@/features/panel/ui/usePanel";
 import { windowScope } from "@/features/panel/ui/surface";
-import { startTabWindow, type TabWindowRoute, type TabWindowSpec } from "./tabWindow";
+import { startTabWindow, takeReopenedTabs, type TabWindowRoute, type TabWindowSpec } from "./tabWindow";
 
 /**
  * タブの列のある別ウィンドウ（ブラウザ・チャット。Chrome のウィンドウと同じく、タブの列を持ち、ほかのタブを足せる。ツールパネル・チャットのパネルと同じ Panel。
@@ -13,6 +13,7 @@ export function PopoutTabWindow({ route, surface, first }: { route: TabWindowRou
   useEffect(() => {
     startTabWindow(route, { surface, first });
     setReady(true);
+    return takeReopenedTabs(route, { surface, first });
   }, [route, surface, first]);
   if (!ready) return <div className="popout-body page muted">読み込み中…</div>;
   return (

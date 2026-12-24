@@ -161,8 +161,8 @@ export interface TabKind<T extends TabBase> {
   unsavedIn?(tab: T, panel: string): (entry: UnsavedEntry) => boolean;
   /** × と ⌘W の動きの差し替え（チャットは閉じ方を聞く。panel は欄の住所）。分けたペインの連動したチャットを一覧のペインへ戻すのは、これより先に土台がする */
   close?(tab: T, ctx: { panel: string; close(opts?: { dismiss?: boolean }): void }): void;
-  /** その場で名前を変えられる種類（ダブルクリック・Enter・右クリックの「名前を変更」） */
-  rename?: { initial(tab: T): string; max: number; submit(tab: T, name: string, panel: string): void };
+  /** その場で名前を変えられる種類（ダブルクリック・Enter・右クリックの「名前を変更」）。allowEmpty なら空にして決められる（submit に空を渡す。名前の欄 InlineName と同じ） */
+  rename?: { initial(tab: T): string; max: number; allowEmpty?: boolean; submit(tab: T, name: string, panel: string): void };
   /** 右クリックのメニュー（なければ土台の項目だけ） */
   Menu?: ComponentType<TabMenuProps<T>>;
   /** タブの見た目の足し替え（状態の印・動きの印・作業場所のバッジなど、店を読むもの） */

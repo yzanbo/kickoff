@@ -2,12 +2,13 @@ import type { ComponentProps, ReactNode } from "react";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
+import type { DragFrom } from "@/foundation/ui/kit/drag/dragKind";
 import { FoldHead, type FoldHeadProps } from "@/foundation/ui/kit/FoldHead";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import type { BucketKind, ChatBucket } from "@/features/chatList/ui";
 import { ChatRowList } from "./ChatRowList";
 import { AFTER_PINNED } from "./foldLooks";
-import type { BucketView } from "./bucketViewModel";
+import { showsBucket, showsHead, type BucketView } from "./bucketViewModel";
 import type { RowBucket, RowEntry } from "./rowTableModel";
 
 type Bucket = ChatBucket<PlacedDraft>;
@@ -17,7 +18,7 @@ type Bucket = ChatBucket<PlacedDraft>;
  * 行の表の view が決め、ここでは見た目だけを返す
  */
 export interface HeadLook {
-  /** 見出し（view.head が fold のときだけ描く。開閉は BucketTree が渡す） */
+  /** 見出し（行の表の view が出すときだけ描く（showsHead）。開閉は BucketTree が渡す） */
   head?: Omit<FoldHeadProps, "open" | "onToggle">;
   /** 見出しと中身を包む div のクラス（既定は見出しの look.wrap。null = 包まない） */
   wrap?: string | null;
@@ -56,8 +57,8 @@ export interface BucketTreeProps {
   place: string;
   /** 覚えた開閉によらず開いて見せる（行の表の forceOpen） */
   forceOpen?: boolean;
-  /** チャットをドラッグしているか（view.whileDragging のまとまりは、その間だけ出す） */
-  dragging?: boolean;
+  /** 運んでいるチャットが来た所（運んでいなければ null。ドラッグの間だけ出すまとまりと見出しを出すか: showsBucket・showsHead） */
+  dragging?: DragFrom | null;
   /** 中の階層のとき、外のまとまり（BucketTree が自分で渡す） */
   parent?: RowBucket;
 }
@@ -70,14 +71,14 @@ const noop = () => {};
  * まとまりのキーで覚える。中の階層（sections）とまとまりのアーカイブ済み（archived）は同じ形で再帰する。最初に描く行の上限は、上から並ぶ順に配る（閉じているまとまりは 0）
  */
 export function BucketTree(props: BucketTreeProps) {
-  const { buckets, heads, place, forceOpen = false, dragging = false, parent } = props;
+  const { buckets, heads, place, forceOpen = false, dragging = null, parent } = props;
   // 「すべて閉じる・開く」は、見出しを出していないまとまり（まとめない all を除く）のキーもそろえる（あとで見出しが出たとき、そろえた開閉で出るように）
   const folds = useFolds(
     place,
     buckets.filter((b) => b.bucket.kind !== "all").map((b) => b.key),
   );
   const items = buckets.flatMap((row) => {
-    if (row.view.whileDragging && !dragging) return [];
+    if (!showsBucket(row.view, dragging)) return [];
     const open = folds.openOf(row.view.open, forceOpen);
     const toggle = () => folds.set(row.key, !open);
     const look = heads[row.bucket.kind]?.(row.bucket, { open, toggle, view: row.view, parent: parent?.bucket }) ?? BARE;
@@ -100,7 +101,7 @@ function BucketSection({ tree, row, look, open, toggle }: { tree: BucketTreeProp
         {body}
       </Collapse>
     );
-  const headProps = row.view.head === "fold" ? look.head : undefined;
+  const headProps = showsHead(row.view, tree.dragging ?? null) ? look.head : undefined;
   const head = headProps && <FoldHead {...headProps} open={open} onToggle={toggle} />;
   const wrap = look.wrap === undefined ? headProps?.look.wrap : look.wrap;
   const section =

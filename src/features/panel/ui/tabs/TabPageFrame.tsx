@@ -1,9 +1,10 @@
 import { memo, useContext, useMemo, useSyncExternalStore, type CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import { PageVisible, usePageVisible } from "@/foundation/ui/hooks/pageVisible";
 import { fieldScopeProps } from "@/foundation/ui/lib/fieldMemory";
 import { refreshScopeProps } from "@/foundation/ui/kit/refreshKey";
 import { canPopOut, popOutTab } from "./popOutTab";
-import { TabPageContext, TabVisibleContext } from "./tabPageContext";
+import { TabPageContext } from "./tabPageContext";
 import { kindOf } from "@/features/panel/ui/state/panelStore";
 import type { PanelTab, PanelPageOps } from "@/features/panel/ui/usePanel";
 
@@ -87,8 +88,10 @@ function TabPageFrameBody({
   );
   // 種類が足すクラス（AI が操作しているブラウザのタブは、表に出ていなくても見えない形で並べる。撮る・押すため。panel の Panel.css）
   const pageClass = useSyncExternalStore(kind.pageClass?.subscribe ?? noSubscribe, () => kind.pageClass?.of(tab));
-  // 表示中か（外のタブ（右の欄を持つチャットのタブ）が裏に回っていれば、自分のペインで選んでいても表示していない）
-  const visible = useContext(TabVisibleContext) && panelOpen && active;
+  // 表示中か（外のタブ（右の欄を持つチャットのタブ）が裏に回っていれば、自分のペインで選んでいても表示していない。右の欄は会話の欄の外（殻）にあって
+  // 裏のタブでも動き続けるので、その中のタブ（サブエージェント・子チャット）は、これで外のタブが裏に回ったことを知って止まる）
+  const shownHere = panelOpen && active;
+  const visible = usePageVisible() && shownHere;
   return (
     <div
       className={cx("panel-tab-page", split && focused && "pane-focused", pageClass)}
@@ -104,9 +107,9 @@ function TabPageFrameBody({
       {...refreshScopeProps}
     >
       <TabPageContext.Provider value={actions}>
-        <TabVisibleContext.Provider value={visible}>
+        <PageVisible visible={shownHere}>
           <Page tab={tab} panel={panel} visible={visible} focused={focused} resting={resting} />
-        </TabVisibleContext.Provider>
+        </PageVisible>
       </TabPageContext.Provider>
     </div>
   );

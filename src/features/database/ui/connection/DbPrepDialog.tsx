@@ -35,7 +35,7 @@ export function DbPrepDialog({
   onRetry?: () => void;
   onClose: () => void;
 }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false });
   // 開いたら前の様子を読み（流している途中なら続きを見せる）、流している間は読み直す
   const prepState = useQuery(["DbPrepDialog.state", projectId, c.id], () => dbApi("GET /api/projects/:projectId/db-connections/:connectionId/prepare", dbOne(projectId, c.id)), {
     interval: (d) => (d?.running ? POLL_MS : undefined),
@@ -80,7 +80,7 @@ export function DbPrepDialog({
     : [];
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog db-prep-dialog" aria-label="つなぐ前の準備" onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog db-prep-dialog" aria-label="つなぐ前の準備" {...dialog.dialogProps}>
       <div className="app-dialog-body">
         <h2 className="app-dialog-title">「{c.name}」のつなぐ前の準備</h2>
         {groups.length === 0 && <p className="small muted">この接続には準備のコマンドがありません。接続の編集の「つなぐ前にコマンドを流す」で登録できます。</p>}

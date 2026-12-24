@@ -7,7 +7,6 @@ import type { Caller } from "@/foundation/core/http/caller";
 import { Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
-import type { Bus } from "@/foundation/core/bus";
 import { DEVICE_NAME_MAX, type PairingCenter } from "@/features/devices/core/pairing";
 import type { DeviceStore } from "@/features/devices/core/db/devices";
 import { tailscaleStatus } from "@/features/devices/core/tailscale";
@@ -34,13 +33,12 @@ function deviceCaller(caller: Caller, message: string): Extract<Caller, { kind: 
 export interface DeviceRouteDeps {
   pairing: PairingCenter;
   devices: DeviceStore;
-  bus: Bus;
   tailscaleCli: () => string | null;
   /** 待ち受けているアドレス（ポート 0 = テストなら、頼みの URL のポート） */
   listen?: { host: string; port: number };
 }
 
-export function deviceRoutes({ pairing, devices, bus, tailscaleCli, listen }: DeviceRouteDeps) {
+export function deviceRoutes({ pairing, devices, tailscaleCli, listen }: DeviceRouteDeps) {
   return implement(devicesContract, {
     context: { requestId: requestIdParam, deviceId: deviceIdParam },
     // ---- まだトークンを持たない端末（認証の外） ----

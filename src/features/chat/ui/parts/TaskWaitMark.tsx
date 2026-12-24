@@ -4,9 +4,9 @@ import { openWaitsOf, waitsLabel, waitsTip, type ChatTaskWait } from "@shared/ch
 import type { TaskState } from "@shared/chat/chatTask";
 import { cx } from "@/foundation/ui/lib/cx";
 
-/** 印を出すタスク（一覧の行・チャットに添えるタスク・まとまりのタスクのどれでも） */
+/** 印を出すタスク（一覧の行・チャットに添えるタスク・まとまりのタスクのどれでも。state の null は、まだ状態が分からないタスク = 出さない） */
 interface WaitMarkTask {
-  state: TaskState;
+  state: TaskState | null;
   waits?: readonly ChatTaskWait[];
 }
 
@@ -15,7 +15,7 @@ interface WaitMarkTask {
  * 済んでいない相手がなければ何も描かないので、置く側は条件を持たない。title を空にするのは、外側の行の title が重ねて出ないようにするため
  */
 export function TaskWaitMark({ task, look, className }: { task: WaitMarkTask | null | undefined; look: "icon" | "text"; className?: string }) {
-  const waits = task ? openWaitsOf(task) : [];
+  const waits = task?.state ? openWaitsOf({ state: task.state, waits: task.waits }) : [];
   if (waits.length === 0) return null;
   const label = waitsLabel(waits);
   return (

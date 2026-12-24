@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { popoutKinds } from "@/foundation/ui/navigation/popout";
+import { popoutKinds, popoutPath } from "@/foundation/ui/navigation/popout";
+import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { defineSurface } from "@/features/panel/ui/surface";
 import { testTabKind, useTestPanelStore } from "@/features/panel/ui/testing";
 import { openTab } from "@/features/panel/ui/state/actions";
 import { panelStateOf } from "@/features/panel/ui/state/panelStore";
 import { browserTab } from "@/features/panel/ui/tabData";
-import { canPopOut, popOutTab } from "./popOutTab";
+import { apartFrom, canPopOut, popOutTab } from "./popOutTab";
 
 installMemoryStorage();
 
@@ -65,4 +66,16 @@ test("popOutTab: 外に出す先を決めている欄では、種類の別ウィ
   assert.deepEqual(ran, [`task:1 ${tab.key}`]);
   assert.equal(canPopOut(tab, "task:2"), false);
   assert.equal(openPopout.mock.calls.length, 0);
+});
+
+test("apartFrom: 移す先がいまのウィンドウ自身になるときだけ、別のウィンドウにする（その別のウィンドウからは、元の行き先へ移せる）", () => {
+  useTestContributions([
+    popoutKinds.item({ kind: "browser", fields: { panel: "string", key: "string", projectId: "number|null", title: "text", url: "text", again: "number?" }, label: "", Page: () => null }),
+  ]);
+  const route = { kind: "browser", panel: "win:win-1-browser:1", key: "browser:1", projectId: 1, title: "", url: "https://example.com/" } as const;
+  const here = popoutPath(route);
+  const apart = popoutPath(apartFrom(here, route));
+  assert.notEqual(apart, here);
+  assert.equal(apartFrom(apart, route), route);
+  assert.equal(apartFrom(MAIN_WINDOW_ID, route), route);
 });

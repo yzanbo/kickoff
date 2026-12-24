@@ -2,7 +2,16 @@ import type { QueuedMessage } from "@shared/chat/types";
 import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
+import { consumeKey, type KeyInput } from "@/foundation/ui/lib/keys";
+import { dialogOpen, layerTakesKey } from "@/foundation/ui/lib/overlays";
 import { queueKeys } from "./keys";
+
+/**
+ * 選んだ行を外すキーか。ダイアログ・ポップオーバー・メニューが開いているときは、そちらを閉じるキーに任せる（閉じるのを止めている間に、後ろへ渡すキーは受ける）。ほかが先に使ったキーでも外さない
+ * （並べて出した 2 つのチャットの両方で行を選んでいると、同じキーが両方に届く。先に受けたほうだけが外す）
+ */
+export const clearsQueueSelection = (e: KeyInput & { defaultPrevented: boolean }): boolean =>
+  !e.defaultPrevented && matchKeyOf(e, queueKeys.clearSelection) && !dialogOpen() && !layerTakesKey();
 
 /**
  * 送信待ちの行の複数選択（決まりは useMultiSelect: ⌘ / Ctrl ＋クリックで 1 件ずつ、Shift ＋クリックで範囲を足す。範囲は列の順）。
@@ -16,9 +25,8 @@ export function useQueueSelection(queue: QueuedMessage[]) {
   useWindowEvent(
     "keydown",
     (e) => {
-      // メニュー・ダイアログが開いているときは、そちらを閉じるキーに任せる
-      if (!matchKeyOf(e, queueKeys.clearSelection) || document.querySelector("[role=menu], dialog[open]")) return;
-      e.stopPropagation();
+      if (!clearsQueueSelection(e)) return;
+      consumeKey(e);
       select.clear();
     },
     selected.length > 0,

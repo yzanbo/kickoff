@@ -120,8 +120,6 @@ export function AgentListChip<P extends OpenPlace>({
       }
       label={noun}
       chipClassName={flashing ? "child-chats-new" : undefined}
-      // アーカイブ・戻す・削除の確かめのダイアログを押しても、一覧は閉じない
-      ignore="dialog"
     >
       {() => {
         const { rows, archived, finished } = list();

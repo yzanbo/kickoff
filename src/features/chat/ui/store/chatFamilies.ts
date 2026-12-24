@@ -1,4 +1,4 @@
-// アーカイブ・削除の確かめに出す数（子孫・固定・ノートのチャット）。コアはアーカイブ済みの子の下まで一緒に片付けるので、数える前にアーカイブ済みの一覧も読む
+// アーカイブ・削除・ほかのプロジェクトへの移動の確かめに出すもの（子孫・固定・ノートのチャット）。コアはアーカイブ済みの子の下まで一緒に片付ける・移すので、先にアーカイブ済みの一覧も読む
 import { useSyncExternalStore } from "react";
 import { pinnedInFamilies } from "@shared/chat/family";
 import type { Chat } from "@shared/chat/types";
@@ -41,10 +41,15 @@ export function usePinnedCount(targets: readonly Pick<Chat, "id">[]): number {
   return useSyncExternalStore(subscribeKnown, () => knownPinnedCount(targets));
 }
 
+/** 子孫（アーカイブ済みも。targets には、先祖と一緒にその子孫を入れない） */
+export async function allDescendantsOf(targets: readonly Pick<Chat, "id">[]): Promise<Chat[]> {
+  await loadArchivedChats();
+  return targets.flatMap((t) => knownDescendants(t.id, { archived: true }));
+}
+
 /** 子孫の数（archived: アーカイブ済みも数える。省けば、これから一緒にアーカイブするものだけ） */
 export async function descendantCountOf(id: number, { archived = false }: { archived?: boolean } = {}): Promise<number> {
-  await loadArchivedChats();
-  return knownDescendants(id, { archived: true }).filter((c) => archived || c.archived_at === null).length;
+  return (await allDescendantsOf([{ id }])).filter((c) => archived || c.archived_at === null).length;
 }
 
 /** そのプロジェクトの、固定しているチャットの数（子チャット・ノートのチャットも。プロジェクトの削除の確かめに使う） */

@@ -2,7 +2,7 @@
 // 理由ごとに違うのは、待つ条件と知らせる文・聞く文・再開の文だけ（RECOVERY_RULES）。流れ（門を立てる・待つ・聞く・再開する・終わったら門を外す・自分で送ったらやめる）は 1 つ
 import type { ReconnectState, ResumeWait } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
-import { addLater, moveOne, newMessage, setPaused } from "@shared/chat/outbox";
+import { addTop, newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
 import { answerRestartQueue, deliverNext, heldByTrust, parkNow, pumpLater, startItem } from "./outbox";
 import { chained, isBusy } from "./state";
@@ -171,7 +171,7 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
     case "workplace_released":
       return workplaceReleased(s, env, effects);
     case "drop_waiting":
-      return dropWaiting(s, env, effects);
+      return dropWaiting(s, effects);
   }
 }
 
@@ -179,10 +179,12 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
  * 待っている再開（state.ts の waitsToResume が数えるもの）を全部やめる: 通信・使用枠の待ちも、続けるかの確かめもやめ、預かりは送信待ちの頭へ戻し、
  * 送信待ちが残れば止める（指示は消さない）。作業中・再開の指示を送っているところなら、もう続きを始めているので何もしない
  */
-function dropWaiting(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
+function dropWaiting(s: ChatRunState, effects: Effect[]): ChatRunState {
   if (isBusy(s) || s.gates.recovery?.step.at === "resuming") return s;
   s = answerRestartQueue(forgetInterrupted(release(s, true, effects), effects));
-  return { ...s, gates: { ...s.gates, workplace: false }, outbox: setPaused(parkNow(s.outbox, env), true) };
+  // 預かりもまとめて止めるので、前からの「止めておく」は線に置き換えない（自動で送るに戻したとき、預かりのあとでもう一度止まらないように）
+  const outbox = parkNow(s.outbox.paused ? { ...s.outbox, paused: false } : s.outbox);
+  return { ...s, gates: { ...s.gates, workplace: false }, outbox: setPaused(outbox, true) };
 }
 
 /**
@@ -231,10 +233,7 @@ function answerRestart(s: ChatRunState, e: Extract<RunEvent, { type: "answer_res
     const item = chained(newMessage(env, restartResumePrompt(e.agents), {}, []), s.chain);
     // プロジェクトの信頼で始められなければ、続ける指示を送信待ちのいちばん上に置く（信頼したら、送信待ちより先に送る）
     const held = heldByTrust(s, env, effects);
-    if (held) {
-      const added = addLater(held.outbox, item);
-      return { ...held, outbox: moveOne(added, item.id, 0) ?? added };
-    }
+    if (held) return { ...held, outbox: addTop(held.outbox, [item]) };
     effects.push({ do: "reply", result: "sent", id: null });
     return startItem(s, item, "user", effects);
   }

@@ -1,7 +1,7 @@
 // notes の別ウィンドウの種類（URL の項目・中身・戻し方。ui/contributes.ts が popoutKinds に入れる）
 import type { PopoutKind } from "@/foundation/ui/navigation/popout";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
-import { closeSelf } from "@/foundation/ui/navigation/popoutDock";
+import { closeSelfWhenTaken } from "@/foundation/ui/navigation/popoutDock";
 import { knownChat, openInRootSide, rootChatOf, shownChatIds } from "@/features/chat/ui";
 import { openTab, panelStateOf } from "@/features/panel/ui";
 import { openToolView } from "@/features/projects/ui";
@@ -56,7 +56,7 @@ export const docsPopout: PopoutKind<"docs"> = {
     flushDrafts();
     const shown = focusedNote(panelStateOf(docsPanelKey(route.projectId)));
     openToolView(route.projectId, "notes", shown && { kind: "note", projectId: shown.projectId, area: shown.area, path: shown.path });
-    closeSelf();
+    closeSelfWhenTaken();
   },
   dock: (route) => void openToolView(route.projectId, "notes"),
 };

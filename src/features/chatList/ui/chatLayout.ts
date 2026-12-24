@@ -29,7 +29,7 @@ export const ORDER_META: Record<ChatOrder, { label: string; short: string; icon:
   manual: { label: "手動（ドラッグで並べた順）", short: "手動", icon: GripVertical },
 };
 
-/** チャット一覧のまとめ方と並び順（部品どうしでそろう。初めはグループ別 × 最近動いた順） */
+/** チャット一覧のまとめ方と並び順（部品どうしでそろう。初めはまとめない × 最近動いた順） */
 export function useChatLayout() {
   const [grouping, setGrouping] = useSetting(storage.settings.sections);
   const [order, setOrder] = useSetting(storage.settings.order);

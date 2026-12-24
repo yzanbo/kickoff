@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import type { Project } from "@shared/projects/types";
+import { deferred } from "@shared/foundation/testing/async";
 import { EMPTY_GROUP_LAYOUT } from "@shared/projects/groups";
 import { makeProject } from "@shared/projects/testing";
-import { archivedProjects, recentOrder } from "./projectOrder";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
+import { answerConfirm } from "@/foundation/ui/testing/askHost";
+import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { archivedProjects, recentOrder, saveProjectGroupOrder, saveProjectOrder } from "./projectOrder";
+import { storage } from "./storage";
+
+installMemoryStorage();
 
 const project = (id: number, patch: Partial<Project> = {}) => makeProject(id, { name: `p${id}`, created_at: `2026-01-0${id}T00:00:00Z`, ...patch });
 
@@ -40,5 +47,52 @@ test("archivedProjects: しまえるのは利用者のプロジェクトだけ�
   assert.deepEqual(
     archivedProjects(projects).map((p) => p.id),
     [3],
+  );
+});
+
+test("saveProjectOrder: 並びと所属を保存できてから、並び順を「手動」にする", async () => {
+  const sent: unknown[] = [];
+  const answer = deferred<Response>();
+  vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return answer.promise;
+  });
+  writeSetting(storage.settings.listOrder, "recent");
+  const body = { ids: [2, 1], moved: { id: 2, group_id: 5 } };
+  const saving = saveProjectOrder(body);
+  assert.deepEqual(sent, [body]);
+  assert.equal(readSetting(storage.settings.listOrder), "recent");
+  answer.resolve(Response.json([]));
+  await saving;
+  assert.equal(readSetting(storage.settings.listOrder), "manual");
+});
+
+test("saveProjectOrder: 保存に失敗したら、並び順を変えずにお知らせを出す（投げない）", async () => {
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ error: "保存できない" }, { status: 500 })));
+  const asked = answerConfirm(null);
+  writeSetting(storage.settings.listOrder, "recent");
+  await saveProjectOrder({ ids: [2, 1], moved: { id: 2, group_id: null } });
+  assert.equal(readSetting(storage.settings.listOrder), "recent");
+  assert.deepEqual(
+    asked.map((a) => a.title),
+    ["プロジェクトを並べ替えられませんでした"],
+  );
+});
+
+test("saveProjectGroupOrder: グループの見出しの並び（null は No Project Group）を保存し、失敗したらお知らせを出す（投げない）", async () => {
+  const sent: unknown[] = [];
+  const answers = [Response.json(EMPTY_GROUP_LAYOUT), Response.json({ error: "保存できない" }, { status: 500 })];
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    sent.push([url, JSON.parse(String(init.body))]);
+    return Promise.resolve(answers.shift());
+  });
+  const asked = answerConfirm(null);
+  await saveProjectGroupOrder([2, null, 1]);
+  assert.deepEqual(sent, [["/api/project-groups/order", { order: [2, null, 1] }]]);
+  assert.equal(asked.length, 0);
+  await saveProjectGroupOrder([1, null, 2]);
+  assert.deepEqual(
+    asked.map((a) => [a.title, a.message]),
+    [["プロジェクトのグループを並べ替えられませんでした", "保存できない"]],
   );
 });

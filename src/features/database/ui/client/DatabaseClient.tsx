@@ -20,6 +20,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { ConnectionMenu } from "@/features/database/ui/connection/ConnectionMenu";
+import { openConnectionDialog, openCopyConnectionDialog, openImportConnectionDialog } from "@/features/database/ui/connection/connectionDialogs";
 import { DbClientContext, type DbClientActions } from "@/features/database/ui/state/dbClientContext";
 import { DbClientDialogs, type DbDialog } from "./DbClientDialogs";
 import { DbHome } from "./DbHome";
@@ -145,7 +146,7 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
       update((s) => openErTab(s, c.id, path, focus));
       setOverlay(false);
     },
-    editConnection: (connection) => setDialog({ kind: "edit", connection }),
+    editConnection: (connection) => openConnectionDialog({ projectId, connection, worktree }),
     openNote: (c) => void openConnectionNote(c),
     showFailure: (failure) => setDialog({ kind: "failure", failure }),
     showPrep: (target) => setDialog({ kind: "prep", target }),
@@ -156,7 +157,8 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
   useDbClientRequests(surfaceKey, (r) => {
     switch (r.kind) {
       case "import":
-        return setDialog({ kind: "import", preselect: r.candidate });
+        // 取り込んだ接続を木で開くのは、ここから来たときだけ（一覧の見出しから取り込んだときは、木を開いてつながない）
+        return openImportConnectionDialog({ projectId, preselect: r.candidate, onImported: (c) => focusConnection(c.id) });
       case "focus":
         return focusConnection(r.connectionId);
       case "sql":
@@ -225,9 +227,9 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
             error={connections.error}
             narrow={overlayList}
             width={width}
-            onAdd={() => setDialog({ kind: "edit", connection: null })}
-            onImport={() => setDialog({ kind: "import", preselect: null })}
-            onCopy={() => setDialog({ kind: "copy" })}
+            onAdd={() => actions.editConnection(null)}
+            onImport={() => openImportConnectionDialog({ projectId })}
+            onCopy={() => openCopyConnectionDialog({ projectId })}
             onFind={() => setDialog({ kind: "find" })}
             onHide={() => (overlayList ? setOverlay(false) : setHidden(true))}
             onConnectionMenu={(e, c) => menu.open(e, c)}
@@ -257,13 +259,13 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
                 connections={list}
                 onOpen={(c) => focusConnection(c.id)}
                 onMenu={(e, c) => menu.open(e, c)}
-                onAdd={() => setDialog({ kind: "edit", connection: null })}
+                onAdd={() => actions.editConnection(null)}
               />
             )}
           </div>
         </section>
         {menu.menu && <ConnectionMenu at={menu.menu.at} connection={menu.menu.value} actions={{ ...actions, focus: (c) => focusConnection(c.id) }} onClose={menu.close} />}
-        <DbClientDialogs dialog={dialog} onChange={setDialog} projectId={projectId} worktree={worktree} connections={list} findIn={findIn} activeTab={active} onImported={(c) => focusConnection(c.id)} onNote={(c) => void openConnectionNote(c)} />
+        <DbClientDialogs dialog={dialog} onChange={setDialog} projectId={projectId} connections={list} findIn={findIn} activeTab={active} onNote={(c) => void openConnectionNote(c)} />
       </div>
     </DbClientContext.Provider>
   );

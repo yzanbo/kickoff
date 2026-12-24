@@ -12,7 +12,8 @@
 // ボードだけを、1 つのテーマで撮る
 import fs from "node:fs";
 import path from "node:path";
-import { STORAGE_IMPORTS, api, cdpPort, connectPage, press, rendererModule, resetPage, sleep, withSavedStorage } from "./cdp.mjs";
+import { STORAGE_IMPORTS, api, cdpPort, connectPage, rendererModule, resetPage, sleep, withSavedStorage } from "./cdp.mjs";
+import { press } from "./input.mjs";
 import { fixedClockSource } from "./clock.mjs";
 import { FIXTURE, readFixture } from "./fixture.mjs";
 import { SEMANTIC_JS, diffSemantic, formatSemantic, formatSemanticDiff, semanticJs } from "./semantic.mjs";

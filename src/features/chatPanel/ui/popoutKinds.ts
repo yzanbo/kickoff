@@ -1,7 +1,6 @@
 // chatPanel の別ウィンドウの種類（URL の項目・中身・戻し方。ui/contributes.ts が popoutKinds に入れる）: サブエージェント・子チャット・チャットのタブの列のウィンドウ
 import type { PopoutKind } from "@/foundation/ui/navigation/popout";
-import { open as openTarget } from "@/foundation/ui/navigation/open";
-import { knownChat, openChat, openInRootSide, screenOfChat } from "@/features/chat/ui";
+import { knownChat, openChat, openChatTab, openInRootSide, screenOfChat } from "@/features/chat/ui";
 import { newChatDraft } from "@/features/composer/ui";
 import { newChatTab, panelKey, reopenInPanel, returnTabWindow } from "@/features/panel/ui";
 import { ChatsTabWindowPage } from "./popout/ChatsTabWindowPage";
@@ -17,9 +16,9 @@ declare module "@/foundation/ui/navigation/popout" {
     /**
      * チャットのパネルのチャット（いちばん上の親）・送る前の新しいチャットのタブ（panel は移す元の欄、key はタブのキー。chatId がなければ新しいチャットで、
      * 中身（書きかけの文・添付など）は composer の新しいチャットの下書き（同じキー）にあり、どのウィンドウからも読める）。開いた別ウィンドウはタブの列を持ち、ほかのチャットのタブもドラッグで足せる
-     * （@/features/panel/ui/popout/tabWindow.ts）
+     * （@/features/panel/ui/popout/tabWindow.ts）。again: 1 は、始まりのタブが同じ、別のウィンドウ（ブラウザの別ウィンドウの again と同じ）
      */
-    chats: { panel: string; key: string; chatId?: number; projectId: number };
+    chats: { panel: string; key: string; chatId?: number; projectId: number; again?: number };
   }
 }
 
@@ -58,16 +57,18 @@ export const chatPopout: PopoutKind<"chat"> = {
 
 export const chatsPopout: PopoutKind<"chats"> = {
   kind: "chats",
-  fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" } },
+  fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" }, again: "number?" },
   label: "チャット",
   tabs: true,
+  takesReopened: true,
   Page: ChatsTabWindowPage,
   dockLabel: () => ({ label: "チャットのパネルに戻す", tip: "メインのウィンドウのチャットのパネルで開き直して、このウィンドウを閉じる" }),
   // タブをすべてチャットのパネルに戻す
   returnSelf: (route) => returnTabWindow(route, "cwin"),
   dock: (route) => {
-    // チャットのパネルで開く（移すときに「表示だけ消した」ことにしたのを、開くことで戻す）
-    if (route.chatId !== undefined) return void openTarget({ kind: "chat", projectId: route.projectId, chatId: route.chatId });
+    // チャットのパネルのタブで開く（移すときに「表示だけ消した」ことにしたのを、開くことで戻す）。画面を替えるだけにしない:
+    // タブがいくつもあると続けて呼ばれ、その画面を描く前に次の画面へ替わるので、最後のチャットのほかはどこにも出なくなる
+    if (route.chatId !== undefined) return openChatTab({ id: route.chatId, project_id: route.projectId });
     // 送る前の新しいチャット: 下書き（書きかけの文・添付は下書きの店にある）を、作成先のプロジェクトのチャットのパネルに開き直す
     const draft = newChatDraft(route.key);
     if (draft) reopenInPanel(panelKey("kanban", draft.projectId), newChatTab(draft.key));

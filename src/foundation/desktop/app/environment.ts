@@ -51,7 +51,8 @@ export function setupEnvironment(): { port: number; devUrl: string | undefined }
   // 起動のあとに足すので、画面（埋め込みブラウザの webview も）にだけ効き、メインには効かない
   app.commandLine.appendSwitch("js-flags", "--no-flush-bytecode");
   // Chromium は同じ相手への接続を 6 本までにするが、どのウィンドウもコアの知らせ（/api/events）を 1 本ずつつないだままにする。
-  // 外さないと、本体と合わせて 6 つ目のウィンドウを開いたところで、全部のウィンドウの読み書きが止まる（localhost は開発版の Vite）
+  // 外さないと、本体と合わせて 6 つ目のウィンドウを開いたところで、全部のウィンドウの読み書きが止まる（localhost は開発版の Vite。
+  // 部品を読むのに一度に数百本つなぐようになるので、受ける側を scripts/dev-server-connections.mjs で整えてある）
   app.commandLine.appendSwitch("ignore-connections-limit", "127.0.0.1,localhost");
   return { port: Number(process.env.KICKOFF_PORT ?? env.port), devUrl: process.env.ELECTRON_RENDERER_URL };
 }

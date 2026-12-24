@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { jsonCodec, projectPathsOf } from "./dragKind";
+import { jsonCodec, leavesDocument, projectPathsOf } from "./dragKind";
 
 const codec = jsonCodec((v) => (typeof v === "object" && v !== null && typeof (v as { n?: unknown }).n === "number" ? { n: (v as { n: number }).n } : undefined));
 
@@ -17,4 +17,9 @@ test("projectPathsOf はプロジェクトとパスの形だけを読み、文�
   assert.equal(projectPathsOf({ projectId: "2", paths: ["a"] }), undefined);
   assert.equal(projectPathsOf({ projectId: 2, paths: "a" }), undefined);
   assert.equal(projectPathsOf(null), undefined);
+});
+
+test("leavesDocument: ウィンドウの外と、埋め込んだ枠へ出たら、この文書を離れたとみなす（枠の上からそのまま外へ出ても、この文書には届かない）。中の物どうしの行き来は離れていない", () => {
+  const to = (tagName: string) => ({ tagName }) as unknown as EventTarget;
+  assert.deepEqual([null, to("IFRAME"), to("DIV")].map(leavesDocument), [true, true, false]);
 });

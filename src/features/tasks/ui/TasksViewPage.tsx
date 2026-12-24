@@ -3,6 +3,7 @@ import "./TasksViewPage.css";
 import { useEffect, useEffectEvent } from "react";
 import type { ProjectViewContext } from "@/features/projects/ui";
 import { useOpenedHere } from "@/features/palette/ui";
+import { PageVisible } from "@/foundation/ui/hooks/pageVisible";
 import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { TaskDetailView } from "./detail/TaskDetailView";
 import { TaskList } from "./list/TaskList";
@@ -42,10 +43,12 @@ export function TasksViewPage(props: ProjectViewContext) {
   return (
     <div className="tasks-screen">
       <TaskListTabs s={s} tabs={tabs} />
-      {/* 候補を見ている間も、1 件は外さずに隠しておく（保存されない書きかけとスクロールの位置を残すため）。番号・プロジェクトが替わったら作り直す（開いたメニューを前のタスクに残さない） */}
+      {/* 候補を見ている間も、1 件は外さずに隠しておく（保存されない書きかけとスクロールの位置を残すため。中で開いたままのメニューなどは、一覧の上に残さない）。番号・プロジェクトが替わったら作り直す（開いたメニューを前のタスクに残さない） */}
       {open > 0 && (
         <div className="tasks-screen-detail" {...(detailShown ? tabs.panelProps("tasks") : { hidden: true })}>
-          <TaskDetailView key={`${projectId}:${open}`} nav={nav} number={open} visible={visible && detailShown} />
+          <PageVisible visible={detailShown}>
+            <TaskDetailView key={`${projectId}:${open}`} nav={nav} number={open} visible={visible && detailShown} />
+          </PageVisible>
         </div>
       )}
       {!detailShown && <TaskList key={projectId} screen={s} panelProps={s.searching ? undefined : tabs.panelProps(s.tab)} />}

@@ -71,7 +71,8 @@ import { UI_PATTERNS } from "./structure/uiPatterns.mjs";
  * @property {string[]} files            見るファイル（層か glob）
  * @property {string[]} [allow]          決まりを当てないファイル（その API の実装など）
  * @property {"include"|"exclude"} [tests] 既定 exclude
- * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, exportExcept?: string[], text?: string, except?: string[] }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・exportExcept で並べた名前のほかの export・text で文字そのもの（コメント・文字列も。except の語は除く）など）
+ * @property {boolean} [codeOnly]        text だけの決まりでも、コードのファイルだけを見るか（文書・CSS の説明に書いた名前では止めない。既定 false）
+ * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, attr?: string, exportExcept?: string[], text?: string, except?: string[] }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・attr "dialog.onClose" で JSX の要素の属性・exportExcept で並べた名前のほかの export・text で文字そのもの（コメント・文字列も。except の語は除く）など）
  * @property {string} message
  *
  * @typedef {Object} SingleUseRule
@@ -212,11 +213,11 @@ export default {
     {
       name: "core-clock",
       files: ["src/foundation/core/**", "src/features/chat/core/**"],
-      allow: ["src/foundation/core/clock.ts", "src/foundation/core/testing/manualClock.ts"],
+      allow: ["src/foundation/core/clock.ts"],
       forbid: [{ call: "setTimeout" }, { call: "setInterval" }, { member: "Date.now" }, { new: "Date", args: 0 }],
       message: "setTimeout・setInterval・Date.now()・new Date() を直に書かない（Clock を受けて clock.setTimeout・clock.now()・clock.iso() に）",
     },
-    // 画面の店・時間で進む表示の書き方
+    // 画面の書き方の決まり
     ...UI_PATTERNS,
     // 画面のモデルは DOM を読まない（member は名前ごとにしか当たらないので、文字で見る）
     { name: "ui-model-no-dom", files: PURE_UI_MODELS, forbid: [{ text: "document." }, { text: "window." }], message: PURE_UI_MODEL_RULE },
@@ -278,6 +279,7 @@ export default {
     files: ["src/foundation/ui/**"],
     keep: [
       "src/foundation/ui/hooks/useBusyBadge.ts", // 汎用の hook
+      "src/foundation/ui/hooks/useRenderFrame.ts", // 閉じた枠の土台（取り決め @shared/foundation/renderFrame.ts・枠を置く RenderFrameView と 3 つで 1 組）
       "src/foundation/ui/diff/**", // 差分の土台（git・files・github・添付が同じ部品で描く）
       "src/foundation/ui/kit/drag/**", // ドラッグの仕組み（種類と中身は機能が宣言する）
       "src/foundation/ui/kit/list/TreeView.tsx", // 木の部品（ファイル・ノート・DB の木が同じ部品で描く）

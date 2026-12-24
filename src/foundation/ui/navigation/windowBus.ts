@@ -4,7 +4,7 @@ import { createSignal, type Signal } from "@/foundation/ui/store";
 
 /** 機能が足していく知らせの表（キーが種類、値が中身。中身はウィンドウをまたげる値だけ） */
 export interface WindowMessageMap {}
-type WindowMessageType = keyof WindowMessageMap & string;
+export type WindowMessageType = keyof WindowMessageMap & string;
 
 /** 知らせを運ぶ channel（BroadcastChannel と同じ形。テストは偽物を渡す） */
 interface WindowChannel {
@@ -20,6 +20,10 @@ export function createWindowBus(channel: WindowChannel | undefined) {
     post<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
       channel?.postMessage({ type, payload });
     },
+    /** このウィンドウの受け手に配る（送らない。返事を返す頼み（mainWindow.ts）の中身を、知らせとして届いたのと同じに扱うとき） */
+    deliver<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
+      signals.get(type)?.emit(payload);
+    },
     on<K extends WindowMessageType>(type: K, handler: (payload: WindowMessageMap[K]) => void): () => void {
       let signal = signals.get(type);
       if (!signal) signals.set(type, (signal = createSignal<unknown>()));
@@ -28,21 +32,19 @@ export function createWindowBus(channel: WindowChannel | undefined) {
   };
 }
 
+/** 知らせの送り受け（使う側が引数で受けるときの型。テストは偽の channel で作ったものを渡す） */
+export type WindowBus = ReturnType<typeof createWindowBus>;
+
 // 画面（ブラウザ）の中だけで作る（テストの Node で作ると、開いたままで終わらなくなる）
-const bus = createWindowBus(typeof window === "undefined" || typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("kickoff-windows"));
+/** このアプリのウィンドウの間の知らせ */
+export const windowBus: WindowBus = createWindowBus(typeof window === "undefined" || typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("kickoff-windows"));
 
 /** ほかのウィンドウに知らせる（自分のウィンドウには届かない） */
 export function postWindowMessage<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
-  bus.post(type, payload);
-}
-
-/** メインのウィンドウに知らせて、前に出す（別ウィンドウから、メインの会話・チャット欄・ファイルの画面を動かすとき） */
-export function postToMainWindow<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
-  bus.post(type, payload);
-  void window.kickoff?.windows.focusMain();
+  windowBus.post(type, payload);
 }
 
 /** ほかのウィンドウからのその種類の知らせを受け取る（やめるときは返り値を呼ぶ） */
 export function onWindowMessage<K extends WindowMessageType>(type: K, handler: (payload: WindowMessageMap[K]) => void): () => void {
-  return bus.on(type, handler);
+  return windowBus.on(type, handler);
 }

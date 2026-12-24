@@ -25,3 +25,4 @@ export {
   type SettingFamily,
   type SettingValue,
 } from "./settings";
+export { writeSettingAfter } from "./writeSettingAfter";

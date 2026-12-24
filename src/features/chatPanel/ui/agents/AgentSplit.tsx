@@ -1,6 +1,7 @@
 import "./AgentSplit.css";
 import { useImperativeHandle, useMemo, type MutableRefObject, type ReactNode } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { PageVisible } from "@/foundation/ui/hooks/pageVisible";
 import { cx } from "@/foundation/ui/lib/cx";
 import { storage } from "@/features/chatPanel/ui/storage";
 import { Panel, type DraftScope, useCoverableWidth, type PanelFrame, usePanel } from "@/features/panel/ui";
@@ -79,7 +80,9 @@ export function AgentSplit({ scope, handleRef, children }: { scope: number | Dra
       style={width.style}
     >
       <div className="chat-split-main" inert={covering} aria-hidden={covering || undefined}>
-        {chatId === null ? <DraftSideContext.Provider value={scope as DraftScope}>{children}</DraftSideContext.Provider> : children}
+        <PageVisible visible={!covering}>
+          {chatId === null ? <DraftSideContext.Provider value={scope as DraftScope}>{children}</DraftSideContext.Provider> : children}
+        </PageVisible>
       </div>
       {(panel.panelOpen || panel.tabs.length > 0) && (
         <MainChatContext.Provider value={chatId}>

@@ -74,6 +74,8 @@ export function AskHost() {
 /** 1 つの依頼のダイアログ */
 function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void }) {
   const [value, setValue] = useState(req.kind === "prompt" ? (req.initial ?? "") : "");
+  // 案を作ってもらう欄（assist）に書いた文
+  const [wish, setWish] = useState("");
   // 「次からはこれにする」（初めは外す）・添えるチェック（checks の順）・入力に添える一覧で選んでいるもの
   const [remember, setRemember] = useState(false);
   const [checked, setChecked] = useState<boolean[]>(() => (req.checks ?? []).map((c) => Boolean(c.initial)));
@@ -120,6 +122,8 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
   const select = req.kind === "choice" ? undefined : req.select;
   const confirmLabel = req.kind === "choice" ? "" : (select?.confirmLabelOf?.(selected) ?? req.confirmLabel ?? (req.kind === "prompt" ? "保存" : "OK"));
   const danger = req.kind === "confirm" && req.danger;
+  // 文を書いたら、外側を押した・画面を替えた（revealPage）だけでは閉じない（書いた文が消えるため。Esc とキャンセルでは閉じる）
+  const written = req.kind === "prompt" && (value !== (req.initial ?? "") || wish !== "");
   // 1 行の入力欄（左に添える文があれば、その右に並べる）
   const lineInput = req.kind === "prompt" && (
     <input ref={inputRef} type="text" value={value} placeholder={req.placeholder} maxLength={req.maxLength ?? 200} onChange={(e) => setValue(e.target.value)} />
@@ -152,12 +156,13 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
       title={req.title}
       // 選択肢（ボタンが 3 つ以上並ぶ）と、案を作ってもらう欄のある入力（案が並ぶ）は広げる
       size={req.kind === "choice" || (req.kind === "prompt" && req.assist) ? 520 : undefined}
+      closeOnBackdrop={!written}
       onClose={() => finish(false)}
       onSubmit={() => finish(true)}
       actions={actions}
     >
       {req.message && <p className="app-dialog-message">{req.message}</p>}
-      {req.kind === "prompt" && req.assist && <PromptAssist assist={req.assist} value={value} onPick={setValue} textRef={assistRef} />}
+      {req.kind === "prompt" && req.assist && <PromptAssist assist={req.assist} text={wish} onText={setWish} value={value} onPick={setValue} textRef={assistRef} />}
       {req.kind === "prompt" && (
         <label className="field">
           {req.label && <span className="field-label">{req.label}</span>}

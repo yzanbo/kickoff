@@ -17,6 +17,7 @@ import { paletteSources } from "@/features/palette/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { userViewPopouts } from "@/features/userView/ui";
 import { chatTaskSource } from "./chatTaskSource";
+import { draftTasksHost } from "./draftTasks";
 import { headerTasksItem } from "./headerTasks/headerTasksItem";
 import { headerTasksCommand } from "./headerTasks/headerTasksKeys";
 import { taskNoteSource } from "./noteTasks";
@@ -38,6 +39,7 @@ const succeeded = ({ result }: ToolRowProps): boolean => result !== undefined &&
 export const contributes = [
   appHosts.item(projectDraftCleanup("tasks.promptDraftCleanup", [storage.settings.promptDraft])),
   appHosts.item({ id: "tasks.draftCleanup", windows: "both", useEffect: useTaskDraftCleanup }),
+  appHosts.item(draftTasksHost),
   // ツールパネルの「タスク」の画面（ツールバーのアイコンと、開く・閉じるの項目も）
   ...toolViewContributions(tasksView),
   // タスク関連ウィンドウ（タスクの画面から開いたものを並べる別ウィンドウ）と、その右のタブの欄

@@ -1,16 +1,12 @@
 import { Folder, FolderPlus } from "lucide-react";
 import { useState } from "react";
-import { useAction } from "@/foundation/ui/hooks/useAction";
-import { reportFailure } from "@/foundation/ui/kit/ask";
-import { askNewGroupName, groupsApi } from "@/features/groups/ui";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { InlineName } from "@/foundation/ui/kit/InlineName";
+import { askNewGroupName, createGroup, GroupNameInput } from "@/features/groups/ui";
 
 /** プロジェクトのボードの操作の行の「整える」の「チャットのグループを作成」（名前を聞くダイアログで作る） */
 export function GroupCreateToolButton({ projectId }: { projectId: number }) {
   const create = async () => {
     const name = await askNewGroupName();
-    if (name) await groupsApi.createGroup(projectId, name).catch(reportFailure("チャットのグループを作成できませんでした"));
+    if (name) await createGroup(projectId, name);
   };
   return (
     <button className="btn" data-size="sm" aria-label="チャットのグループを作成" title="チャットのグループを作成" onClick={() => void create()}>
@@ -25,17 +21,15 @@ export function GroupCreateToolButton({ projectId }: { projectId: number }) {
  */
 export function LaneGroupCreate({ projectId }: { projectId: number }) {
   const [creating, setCreating] = useState(false);
-  const { error, guard } = useAction();
   return (
     <span className="lane-group-create">
       {creating ? (
         <>
           <Folder size={13} className="muted" aria-hidden />
-          <InlineName
-            placeholder="グループ名（例: コードレビュー）"
+          <GroupNameInput
             onSubmit={(name) => {
               setCreating(false);
-              void guard(() => groupsApi.createGroup(projectId, name));
+              void createGroup(projectId, name);
             }}
             onCancel={() => setCreating(false)}
           />
@@ -45,7 +39,6 @@ export function LaneGroupCreate({ projectId }: { projectId: number }) {
           <FolderPlus size={13} /> チャットのグループを作成
         </button>
       )}
-      <ErrorText message={error} />
     </span>
   );
 }

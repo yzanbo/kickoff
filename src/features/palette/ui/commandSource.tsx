@@ -32,6 +32,7 @@ export function useCommandItems(enabled: boolean, query: string): PaletteRows {
       // 相手ごとの行のキーは相手が決める（キーの登録の一覧の外のキーなので「キーを付ける」は出さない）
       ...(own ? { keys: target.keys ? <kbd aria-hidden>{target.keys}</kbd> : null } : { keyCommand: c.id }),
       pickLabel: "実行",
+      overDialog: c.overDialog,
       run: target ? target.run : () => void runCommand(c.id),
     };
   });

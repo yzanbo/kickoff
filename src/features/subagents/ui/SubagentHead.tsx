@@ -76,7 +76,6 @@ export function SubagentChildren({ entry, view, onOpen }: { entry: SubagentEntry
         e.stopPropagation();
         onOpen();
       }}
-      onKeyDown={(e) => e.stopPropagation()}
     >
       {body}
     </button>

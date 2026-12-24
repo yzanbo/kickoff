@@ -29,7 +29,7 @@ const SUMMARY_LABELS: Record<RestartResumeChoice, string> = { send: "送る", co
  */
 export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResume[]; onClose: () => void }) {
   // 選んでいる途中で、背景を押して閉じない
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false, focusSelf: true });
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false, focusSelf: true });
   const [choices, setChoices] = useState<Record<number, RestartResumeChoice>>({});
   const [opened, setOpened] = useState<Record<number, boolean>>({});
   const action = useAction();
@@ -46,7 +46,7 @@ export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResu
   };
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog restart-resume-dialog" aria-label="前回の終了で止まったチャットがあります" onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog restart-resume-dialog" aria-label="前回の終了で止まったチャットがあります" {...dialog.dialogProps}>
       <form
         className="app-dialog-body"
         onSubmit={(e) => {

@@ -3,11 +3,11 @@ import { Archive, Folder } from "lucide-react";
 import { Fragment, memo, type ReactNode } from "react";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import { cx } from "@/foundation/ui/lib/cx";
-import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { RowBudgetScope } from "@/foundation/ui/hooks/useProgressiveRows";
 import { targetMarkClass } from "@/features/chatList/ui";
+import { GroupNameInput } from "@/features/groups/ui";
 import { ChildChatRows } from "./ChildChatRows";
 import { DraftRow, DraftRows } from "./DraftRows";
 import { WorkspaceHead } from "./WorkspaceHead";
@@ -27,7 +27,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   ...input
 }: WorkspacePageInput & {
   /** 縦並びのとき: 見出しのカードをつかんでプロジェクトを並べ替える */
-  headDrag?: { onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void };
+  headDrag?: { onDragStart: (e: React.DragEvent) => void };
   /** スライドのとき: 見出しのカードにグループの名前を出す */
   groupShown?: boolean;
 }) {
@@ -84,7 +84,7 @@ export const WorkspacePage = memo(function WorkspacePage({
         {page.creating.on && (
           <div className="custom-group-head editing">
             <Folder size={13} aria-hidden />
-            <InlineName placeholder="グループ名（例: コードレビュー）" onSubmit={page.creating.submit} onCancel={page.creating.cancel} />
+            <GroupNameInput onSubmit={page.creating.submit} onCancel={page.creating.cancel} />
           </div>
         )}
         {/* 要対応 → いちばん上の下書き → 固定 → グループと「No Chat Group」→ アーカイブ済み（最初に描く行の上限は、この順に配る） */}
@@ -100,8 +100,9 @@ export const WorkspacePage = memo(function WorkspacePage({
             dragging={page.chatDragging}
           />
         </RowBudgetScope>
-        {/* アーカイブ済みのまとまりがない（まだない・隠している）ときも、チャットをドラッグしている間だけ同じ場所に落とし先を出す */}
-        {!list.table.buckets.some((b) => b.bucket.kind === "archived") && page.chatDragging && (
+        {/* アーカイブ済みのまとまりがない（まだない・隠している）ときも、チャットをドラッグしている間だけ同じ場所に落とし先を出す
+            （ほかのウィンドウから運んだものは受けないので、このウィンドウで運んでいるときだけ） */}
+        {!list.table.buckets.some((b) => b.bucket.kind === "archived") && page.chatDragging === "local" && (
           <div className={cx("chat-row ghost archive-drop", targetMarkClass(drops.archiveRow.mark))} {...drops.archiveRow.props}>
             <Archive size={13} aria-hidden /> アーカイブ済みへ（落とすとアーカイブ）
           </div>

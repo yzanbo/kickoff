@@ -26,10 +26,16 @@ export const openNewIssue = (projectId: number, opts: { body?: string; onCreated
  * 題名と本文の書きかけはプロジェクトごとに残し（閉じずに画面ごと外れた・開き直したときに戻す）、作った・やめた（閉じた）ら消す
  */
 export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: { projectId: number; initialBody: string; onCreated?: (number: number) => void; onClose: () => void }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
-  const connection = useGitHubConnection(projectId);
   const titleDraft = storage.settings.newIssueTitle(projectId);
   const bodyDraft = storage.settings.newIssueBody(projectId);
+  // 閉じたら（作った・やめた・Esc）書きかけを残さない
+  const closed = () => {
+    writeSetting(titleDraft, "");
+    writeSetting(bodyDraft, "");
+    onClose();
+  };
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose: closed, closeOnBackdrop: false });
+  const connection = useGitHubConnection(projectId);
   const [title, setTitle] = useSetting(titleDraft);
   const [body, setBody] = useSetting(bodyDraft);
   // 「issue にする」で渡された文は、残っていた書きかけの後ろに足す（開いたときに 1 回だけ）
@@ -41,12 +47,6 @@ export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: {
   }, [initialBody, body, setBody]);
   const titleRef = useRef<HTMLInputElement>(null);
   useFieldMemory(titleDraft.key, titleRef);
-  /** 閉じたら（作った・やめた・Esc）書きかけを残さない */
-  const closed = () => {
-    writeSetting(titleDraft, "");
-    writeSetting(bodyDraft, "");
-    onClose();
-  };
   const [labels, setLabels] = useState<string[]>([]);
   const [assignees, setAssignees] = useState<string[]>([]);
   const action = useAction();
@@ -77,7 +77,7 @@ export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: {
     ));
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog github-new-issue" onClose={closed}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog github-new-issue" {...dialog.dialogProps}>
       <form
         className="app-dialog-body"
         onSubmit={(e) => {

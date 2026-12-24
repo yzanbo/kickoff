@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { Chat } from "@shared/chat/types";
+import type { AgentState, Chat } from "@shared/chat/types";
 import { makeChat } from "@shared/chat/testing";
 import { chatComparator, DEFAULT_CHAT_SORT, nextChatSort, parseChatSort, type ChatSortContext } from "./chatSort";
 import { byActive } from "@/features/chat/ui";
@@ -33,11 +33,18 @@ test("chatComparator: 値のないもの（グループなし・コンテキス�
   assert.deepEqual(sorted(ctxList, "context", "asc"), [3, 2, 1]);
 });
 
-test("chatComparator: プロジェクト名・状態（カンバンの列の順）・数", () => {
-  const list = [chat(1, { project_id: 1, cost_usd: 2 }), chat(2, { project_id: 2, status: "running", cost_usd: 1 }), chat(3, { project_id: 1, unread: true, cost_usd: 3 })];
+test("chatComparator: プロジェクト名・数", () => {
+  const list = [chat(1, { project_id: 1, cost_usd: 2 }), chat(2, { project_id: 2, cost_usd: 1 }), chat(3, { project_id: 1, cost_usd: 3 })];
   assert.deepEqual(sorted(list, "project", "asc"), [2, 3, 1]);
-  assert.deepEqual(sorted(list, "state", "asc"), [2, 3, 1]);
   assert.deepEqual(sorted(list, "cost", "desc"), [3, 1, 2]);
+});
+
+test("chatComparator: 状態はカンバンの列の順（作業中 → 回答待ち → 未読 → 既読 → 失敗）", () => {
+  const states: AgentState[] = ["read", "failed", "unread", "needs_input", "running"];
+  const list = states.map((_, i) => chat(i + 1));
+  const byState = (dir: "asc" | "desc") => [...list].sort(chatComparator({ key: "state", dir }, { ...ctx, stateOf: (c) => states[c.id - 1] })).map((c) => states[c.id - 1]);
+  assert.deepEqual(byState("asc"), ["running", "needs_input", "unread", "read", "failed"]);
+  assert.deepEqual(byState("desc"), ["failed", "read", "unread", "needs_input", "running"]);
 });
 
 test("nextChatSort: 同じ列は向きを逆に、別の列は文字なら昇順・数と日時なら降順から", () => {

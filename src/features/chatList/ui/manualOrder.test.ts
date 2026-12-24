@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
 import { bucketChats } from "./buckets";
-import { bucketScopes, byManual, canMoveTogether, draftAnchor, insertNear } from "./manualOrder";
+import { bucketScopes, byManual, canMoveTogether, draftAnchor, insertNear, mixesPinned } from "./manualOrder";
 import { approvalIndex } from "@shared/chat/stateCounts";
 
 test("byManual: まだ並べていない新しいチャットがいちばん上（新しい順）、そのあと position の順", () => {
@@ -61,6 +61,13 @@ test("insertNear: 前後へ入れ、もとの位置にあれば動かす。targe
   assert.equal(insertNear([1, 6], 3, 9, "after"), null);
 });
 
+test("insertNear: 複数なら、渡した順のまま続けて入れる（target が入れるものの中なら null）", () => {
+  assert.deepEqual(insertNear([1, 6, 7], [5, 3], 6, "before"), [1, 5, 3, 6, 7]);
+  assert.deepEqual(insertNear([1, 6, 7], [5, 3], 7, "after"), [1, 6, 7, 5, 3]);
+  assert.deepEqual(insertNear([3, 1, 6], [5, 3], 6, "after"), [1, 6, 5, 3]);
+  assert.equal(insertNear([1, 6], [3, 6], 6, "after"), null);
+});
+
 test("canMoveTogether: 選んだものが全部、落とす先の行と同じ範囲のときだけ並べ替える（落とす先が動かすものの中・ほかの範囲が混ざれば false）", () => {
   const scope = new Map([
     [1, "p1/g4"],
@@ -77,4 +84,19 @@ test("canMoveTogether: 選んだものが全部、落とす先の行と同じ範
   assert.equal(canMoveTogether(scope, [1, 9], 3), false);
   assert.equal(canMoveTogether(scope, [1], 9), false);
   assert.equal(canMoveTogether(scope, [], 3), false);
+});
+
+test("mixesPinned: 同じまとまりのものだけで、固定したものとしていないものが混ざっているか（ほかのまとまりのものが混ざる・どれも行と違う範囲のものだけなら false）", () => {
+  const groups = [makeGroup(4)];
+  const chats = [makeChat(1, { group_id: 4 }), makeChat(2, { group_id: 4 }), makeChat(3, { group_id: 4, pinned: true }), makeChat(4, { group_id: 4, pinned: true }), makeChat(5, { group_id: 4, archived_at: "x" }), makeChat(6)];
+  const scope = bucketScopes(bucketChats(chats, { pending: approvalIndex([]), groupsOf: () => groups, by: ["group"], project: 1, pinned: "nested", archived: "perBucket" }));
+  assert.equal(mixesPinned(scope, [1, 3], 2), true);
+  assert.equal(mixesPinned(scope, [1, 3], 4), true);
+  for (const [moved, target] of [[[1], 2], [[3], 2], [[3, 4], 2], [[1, 3, 6], 2], [[1, 3, 5], 2], [[1, 9], 2], [[1, 3], 1], [[1, 3], 9]] as const)
+    assert.equal(mixesPinned(scope, moved, target), false, `${moved} → ${target}`);
+  // まとめないとき（固定は「固定」のまとまりに出る）も同じ
+  const flat = bucketScopes(bucketChats(chats, { pending: approvalIndex([]), by: [], project: 1, pinned: true, archived: "tail" }));
+  assert.equal(mixesPinned(flat, [1, 3], 2), true);
+  assert.equal(mixesPinned(flat, [1, 3], 4), true);
+  for (const [moved, target] of [[[1], 2], [[3], 2], [[3, 4], 2], [[1, 3, 5], 2]] as const) assert.equal(mixesPinned(flat, moved, target), false, `まとめない: ${moved} → ${target}`);
 });

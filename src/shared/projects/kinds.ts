@@ -30,7 +30,7 @@ export const isActiveProject = (project: { archived_at: string | null }): boolea
 export const isActiveUserProject = (project: { kind: ProjectKind | null; archived_at: string | null }): boolean => isActiveProject(project) && isUserProject(project);
 
 /**
- * チャットを移せる先か（共通か、アーカイブしていない利用者のプロジェクト）。移す関数（workplaceMove の move）が断り、移す API・AI のツール・
+ * チャットを移せる先か（共通か、アーカイブしていない利用者のプロジェクト）。移す関数（workplaceMove の moveToProject）が断り、移す API・AI のツール・
  * ノートの移す先・「プロジェクトを変更」の一覧・画面の落とし先は、同じこれで早く断る・選ばせない
  */
 export const isMoveTargetProject = (project: { kind: ProjectKind | null; archived_at: string | null }): boolean => isCommonProject(project) || isActiveUserProject(project);

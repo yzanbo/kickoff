@@ -14,13 +14,13 @@ export const menuKeys = {
   openSubmenu: localKey({ id: "menu.openSubmenu", title: "子のメニューを開く", keys: "ArrowRight", where: "メニュー" }),
   /** 子のメニューの項目で（開いた項目にピントを戻す。入力欄の中では文字の間を動く） */
   closeSubmenu: localKey({ id: "menu.closeSubmenu", title: "子のメニューを閉じる", keys: "ArrowLeft", where: "メニュー" }),
-  /** 開いたメニューで（既定は重なったいちばん上のメニューだけを閉じ、パネル・ダイアログを閉じるキーには渡さない） */
+  /** 開いたメニューで（重なったいちばん上のメニューだけを閉じ、ポップオーバー・パネル・ダイアログを閉じるキーには渡さない） */
   close: localKey({ id: "menu.close", title: "メニューを閉じる", keys: "Escape", where: "メニュー", required: true }),
 };
 
 /** ポップオーバー（押すと開く一覧・詳細。Popover） */
 export const popoverKeys = {
-  /** 開いたポップオーバーで（既定は重なったいちばん上だけを閉じる。中のキー操作で閉じるものは除く） */
+  /** 開いたポップオーバーで（重なったいちばん上だけを閉じ、パネル・ダイアログを閉じるキーと、選んだものを外すキーには渡さない） */
   close: localKey({ id: "popover.close", title: "ポップオーバーを閉じる", keys: "Escape", where: "ポップオーバー", required: true }),
 };
 
@@ -84,9 +84,9 @@ export const fieldKeys = {
   commit: localKey({ id: "field.commit", title: "決める", keys: ["Enter", "mod+Enter"], where: "名前の欄", required: true }),
   /** 複数行の決める欄で（Enter は改行。ピントを外しても決める） */
   commitMultiline: localKey({ id: "field.commitMultiline", title: "複数行の欄で決める", keys: "mod+Enter", where: "複数行の決める欄", required: true }),
-  /** 名前を変えている欄で（パネル・ダイアログを閉じるキーには渡さない） */
+  /** 名前を変えている欄で（ポップオーバー・パネル・ダイアログを閉じるキーには渡さない） */
   cancel: localKey({ id: "field.cancel", title: "やめる（元に戻す）", keys: "Escape", where: "名前の欄", required: true }),
-  /** 絞り込みの検索欄で、検索語があるとき（なければパネル・ダイアログを閉じるキーに渡す） */
+  /** 絞り込みの検索欄で、検索語があるとき（なければポップオーバー・パネル・ダイアログを閉じるキーに渡す） */
   clearSearch: localKey({ id: "field.clearSearch", title: "検索語を消す", keys: "Escape", where: "絞り込みの欄" }),
 };
 

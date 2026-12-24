@@ -36,7 +36,7 @@
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 7 つの頼み方（送るボタンと移す先の説明はボタンの表から）・差し込み・既定復元。いまない言葉（状態の id・ファイルの名前）があれば、欄と頼むボタンのポップオーバーで知らせて既定に戻せる） | tasks | T:tasks/prompts,startButtons,routes.start,routes.branchSuggest,migrations.v28,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketFoldModel,M |
 | TSK-028 | ボードの列「タスクの状態」（大グループの 7 列を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,taskBuckets,M |
-| TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
+| TSK-029 | タスクの見出し・レーン・まとまりへチャットを落とすとつなぐ（付け替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,chatTaskSource,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
 | TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く・DB に入れられなければフォルダ名を戻す）。控えを読めない・新しすぎるときは行に出して確かめ、印の状態で取り込む（読めない控えは別名で残し、新しすぎる控えは書き直さない）。起動時に前の版の控えを書き直す | tasks | T:importing,routes.imports,routes.backupVersions,backup,pendingModel,boardModel,M |

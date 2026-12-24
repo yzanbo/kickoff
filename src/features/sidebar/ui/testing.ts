@@ -203,7 +203,7 @@ export function pageTableOf(view: SidebarViewState, d: RowData): { table: RowTab
   const shown = pageChats(chats, counted, { matches: (c) => c.title.includes(keyword), stateOf: stateOfChat, waitingOnly: flags.waitingOnly, stateFilter, showArchived: view.showArchivedChats });
   const { drafts, pinnedDrafts } = splitPinnedDrafts(d.drafts && d.empty === "no" ? DRAFTS : [], view.grouping === "none");
   // useChatListBuckets と同じく並べ直す。No Chat Group の位置は、useGroupSections と同じく覚えた値を解いてから渡す（覚えていなければいちばん下）
-  const place = { at: ungroupedPosition(d.ungrouped === "between" ? 1 : -1, 2, true), groupIds: [1, 2] };
+  const place = { at: ungroupedPosition(d.ungrouped === "between" ? [1] : null, [1, 2], true), groupIds: [1, 2] };
   const buckets = arrangeBuckets(
     bucketChats(shown, {
       ...CONTEXT,

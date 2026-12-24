@@ -8,17 +8,17 @@
 - `run/turn/`: 実行（`execute`・`params`・`standing`・`providerEvents`・`result`）。`run/recovery/`: 見張り・カード
 - `input.ts`（`beforeRun`）・`tools/`（`kickoff_chat`・`lateTools.ts`）・`transcript.ts`・`snapshots/`
 
-| 状態機械 | 中身 |
+| 種類 | 中身 |
 |---|---|
 | 状態 `Phase` | `idle` → `preparing` → `turn`（`tell`・`compaction`）→ `settling` → `idle` |
 | 出来事 `RunEvent` | 利用者（`send`・`queue*`・`editing`・`cancel`・`compact`・`clear`）・実行・再開・門 |
 | 命令 `Effect` | `start_turn`・`tell`・`abort_turn`・`record`・`reply`/`reject`・`watch`・`ask_*`・`run_turn_end_tasks` |
 
 ## 決まり
-- 作業中（`isBusy`）= `phase !== "idle"`。作業中・片付け中不可は `requireIdle`・`occupiedBy`、準備確定は `withIdleChat`。
+- 作業中（`isBusy`）= `phase !== "idle"`。作業中・片付け中不可は `requireIdle`・`occupiedBy`、準備確定は `withIdleChat`・`withIdleChats`。
 - 送る関数は `message`・`queue`・`queueSend`。`now` は預かりに置き、`tell_ready` で頭から足す。印は `marksOf`。
 - 送信待ちと預かりは `Outbox` 1 つ（変更毎に `chat_outbox` へ）。`gates.restart`・`gates.recovery` は送らない。
-- 留める門: 信頼（`gates.trust`。回答待ちは承認 `trust`）・片付け中（`run/workplaceHolds.ts`）・ノートの準備（`gates.note`。`provideNoteGate`・`recheckNote`。待つのは `fromUser` と送信待ち）。フォルダを使い始める入口は `enterWorkplace` で包む。
+- 留める門: 信頼（`gates.trust`。回答待ちは承認 `trust`）・片付け中（`run/workplaceHolds.ts`）・ノートの準備（`gates.note`。`provideNoteGate`・`recheckNote`。待つのは `fromUser` と送信待ち）。フォルダを使う入口は `enterWorkplace` で包む。
 - 送る直前の照合 `ChatQueueGate`（`registerQueueGate`・`QueuedMessage.gate`）: `startTurn` が組み立て前に `check` し、合わない行は外して `notice` を残し次を送る（新しい指示 `fresh` は 409）。人が消した印の行は `queue_removed` で `onRemoved` へ。作業中［すぐ送る］は `tell` せず先頭予約、結合（`merge`/`all`）は除外、`providerSwitch` は gate 保持で `resetOptions`。
 - 上の機能は `addTurnContributor` で足す（`afterTurn` は失敗でも呼ぶ）。
 - 選択は `resolveChatOptions`。制限は作成時指定（端末 403）か `PUT /api/chats/:chatId/restrictions` で `notice` と 1 取引保存＋SSE 同期（分岐引継）。自動圧縮の上限は送信に添えず `setAutoCompactTokens` だけで変える。
@@ -29,8 +29,8 @@
 ## 落とし穴
 - `chat_delta` 先配布（`streaming_text`＋`offset` で重複除去）、失敗は未読の失敗＋`error` 記録。
 - `ChatLive` は詳細・SSE 同形（`status` 変更時は `chat` 直後も）。
-- 終了時は作業中に `resume_pending` を付け即閉じ。起動時 `endInterruptedTurns` が抜けた `result` を足し未読失敗か `recoverInterrupted` へ。
+- 終了時は途中の作業（`stopsMidWork`）に `resume_pending` を付け即閉じ。起動時 `endInterruptedTurns` が `result` を補い未読失敗か `recoverInterrupted`へ。
 - `active_at` 更新と `failure_handling` 消去は `status` 変更時のみ。ゴミ箱は読み取り外（`sessionUse` は数える）。
 - ターン頭は `result` 直後（`user` 不可）。消失時は `after_missing`。枠回復は時計で見る。
-- MCP 検証失敗は `host.ts` の `onInvalidInput` で通知し、`visual.parent` は `tool_result` 時に `setParent` で確定する。
+- MCP 検証失敗は `onInvalidInput` で通知し、`visual.parent` は `tool_result` 時に `setParent` で確定する。
 - `db/eventReferences.ts` の種類は部分索引と同じ並び順（違うと全件読み）。

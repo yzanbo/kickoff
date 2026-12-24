@@ -3,6 +3,7 @@ import { projectHeaderItems } from "@/features/projects/ui";
 import { stateScopesItem } from "./projectHeaderItems";
 import { commands } from "@/foundation/ui/commands";
 import { isTextField } from "@/foundation/ui/lib/keys";
+import { inPopover, overlayOpen } from "@/foundation/ui/lib/overlays";
 import { activeChatsCommand } from "./commands";
 import { selectionClears } from "./selection/selectionClears";
 import { paletteSources } from "@/features/palette/ui";
@@ -15,13 +16,13 @@ export const contributes = [
   paletteSources.item(chatPaletteSource),
   settingsItems.item(activeChatsGroupingItem),
   activeChatsCommand,
-  // 選んでいるときだけ（文字を打つ欄（入力欄・エディタ・ノートの本文・ターミナル）・ダイアログ・メニューの中の Esc は、そちらに任せる）
+  // 選んでいるときだけ（文字を打つ欄（入力欄・エディタ・ノートの本文・ターミナル）と、開いているダイアログ・メニュー・ポップオーバーの Esc は、そちらに任せる）
   commands.item({
     id: "chatList.clearSelection",
     title: "選ぶのをやめる",
     keys: "Escape",
     windows: "both",
-    when: ({ event }) => !isTextField(event?.target) && !(event?.target as HTMLElement | null)?.closest?.("[role=dialog], [role=menu]"),
+    when: ({ event }) => !isTextField(event?.target) && !overlayOpen() && !inPopover(event?.target),
     run: () => selectionClears.run(),
   }),
 ];

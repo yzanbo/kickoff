@@ -2,6 +2,7 @@ import "./DbTabPage.css";
 import { lazy, Suspense } from "react";
 import type { DbConnection } from "@shared/database/types";
 import type { ReactNode } from "react";
+import { PageVisible } from "@/foundation/ui/hooks/pageVisible";
 import type { Tabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { renameNoteTab, setTableFilter, updateErTab, type DbClientTab, type DbClientTabs } from "@/features/database/ui/dbClientTabs";
 import { SqlView } from "@/features/database/ui/sql/SqlView";
@@ -30,14 +31,16 @@ function DbTabPage({ tab: t, connection: c, active, update, note }: { tab: DbCli
   return <TableView tab={t} connection={c} active={active} onFilter={(filter) => update((s) => setTableFilter(s, t.key, filter))} />;
 }
 
-/** タブの中身の並び（表示中のものだけ見せる。消した接続のタブは描かない） */
+/** タブの中身の並び（表示中のものだけ見せ、裏のタブの中のダイアログ（CSV の取り込み）は引っ込める。消した接続のタブは描かない） */
 export function DbTabPages({ tabs, state, connectionOf, update, note }: { tabs: Tabs<string>; state: DbClientTabs; connectionOf: (id: number) => DbConnection | undefined; update: (fn: (s: DbClientTabs) => DbClientTabs) => void; note: NoteView }) {
   return state.tabs.map((t) => {
     const c = connectionOf(t.connection_id);
     return (
       c && (
         <div key={t.key} className="db-tab-page" {...tabs.panelProps(t.key)}>
-          <DbTabPage tab={t} connection={c} active={t.key === state.active} update={update} note={note} />
+          <PageVisible visible={t.key === state.active}>
+            <DbTabPage tab={t} connection={c} active={t.key === state.active} update={update} note={note} />
+          </PageVisible>
         </div>
       )
     );

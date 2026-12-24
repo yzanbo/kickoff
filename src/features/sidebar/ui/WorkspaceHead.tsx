@@ -55,7 +55,7 @@ export function WorkspaceHead({
   onStateFilter: (state: CountedColumn | null) => void;
   onCreateGroup: () => void;
   /** 縦並びのとき: 見出しのカードをつかんでプロジェクトを並べ替える */
-  headDrag?: { onDragStart: (e: DragEvent) => void; onDragEnd: () => void };
+  headDrag?: { onDragStart: (e: DragEvent) => void };
   /** スライドのとき: グループの名前を出す */
   groupShown?: boolean;
 }) {

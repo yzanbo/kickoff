@@ -1,6 +1,7 @@
 // サイドバーのビューの項目の表（見え方の 11 項目）。比べる・⚙ のポップオーバーのボタン・設定の画面の欄・一覧の説明・保存したビューの読み方は、この表を回して作る。
 // 11 項目を読む・当てる入口（項目の設定 VIEW_SETTINGS と型）は viewSettings.ts。
-// 項目を足すときは、保存の宣言（持ち主の storage.ts）と VIEW_SETTINGS（viewSettings.ts）・VIEW_FIELDS の 1 行と、初めのビュー（initialViews.ts）を足す
+// 項目を足すときは、保存の宣言（持ち主の storage.ts）と VIEW_SETTINGS（viewSettings.ts）・VIEW_FIELDS の 1 行と、初めのビュー（initialViews.ts）を足す。
+// 前に保存したビューでは、足した項目は設定の初めの値で読む（前からある設定を項目にするときは、埋めずに、ないまま読む）。足すときに直す所は `docs/chat-lists.md`
 import {
   Archive,
   ArchiveX,
@@ -20,8 +21,9 @@ import {
   ToggleRight,
   type LucideIcon,
 } from "lucide-react";
+import { activeViewOf, parseNamedViews, viewNameRefusal, type NamedView } from "@/foundation/ui/lib/namedViews";
 import { CHAT_GROUPINGS, CHAT_ORDERS, GROUPING_META, ORDER_META } from "@/features/chatList/ui";
-import { VIEW_KEYS, type SidebarView, type SidebarViewState, type ViewKey } from "./viewSettings";
+import { VIEW_KEYS, VIEW_SETTINGS, type SidebarView, type SidebarViewState, type ViewKey } from "./viewSettings";
 
 type Value = string | boolean;
 /** 選択肢 1 つ（short = ボタン・欄に出すいまの値 / label = メニューの項目と説明） */
@@ -202,32 +204,33 @@ export const patchOf = (key: ViewKey, value: Value): Partial<SidebarViewState> =
 
 const isValue = (key: ViewKey, value: unknown) => viewField(key).choices.includes(value as Value);
 
-/** 保存した見え方を読む（合わない項目があれば undefined。そのビューは捨てる） */
+/** 保存した見え方を読む（知らない値の項目があれば undefined。そのビューは画面に出さない。保存には残る）。ない項目（あとから足した項目）は、その設定の初めの値で埋める */
 export function parseSidebarViewState(value: unknown): SidebarViewState | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const v = value as Record<string, unknown>;
-  if (!VIEW_KEYS.every((k) => isValue(k, v[k]))) return undefined;
-  return Object.fromEntries(VIEW_KEYS.map((k) => [k, v[k]])) as SidebarViewState;
+  const state = Object.fromEntries(VIEW_KEYS.map((k) => [k, v[k] === undefined ? VIEW_SETTINGS[k].initial : v[k]]));
+  return VIEW_KEYS.every((k) => isValue(k, state[k])) ? (state as SidebarViewState) : undefined;
 }
 
-/** 保存したビューの一覧を読む（見え方の合わないものは捨てる） */
-export function parseSidebarViews(list: readonly { id: string; name: string; state: unknown }[]): SidebarView[] {
-  return list.flatMap((v) => {
-    const state = parseSidebarViewState(v.state);
-    return state ? [{ id: v.id, name: v.name, state }] : [];
-  });
-}
+/** 保存したビューの一覧を読む（見え方の合わないものは画面に出さない。保存には残る） */
+export const parseSidebarViews = (list: readonly NamedView[]): SidebarView[] => parseNamedViews(list, parseSidebarViewState);
 
 /** 同じ見え方か。選べない項目は比べない（要対応がオフどうしなら、出し方 × 並べ方は見え方が変わらないので） */
 export const sameSidebarViewState = (a: SidebarViewState, b: SidebarViewState) => VIEW_KEYS.every((k) => !fieldEnabled(k, a) || a[k] === b[k]);
 
-/** いまの見え方に合う、いちばん前のビュー */
-export const activeSidebarView = (views: readonly SidebarView[], current: SidebarViewState) => views.find((v) => sameSidebarViewState(v.state, current));
+/**
+ * いまの見え方に合うビュー。同じ見え方のビューが並んでいれば最後に選んだもの（selectedId）、選んだものがその中になければいちばん前
+ * （設定の「新しいビュー」は、いまの見え方で足して選ぶ。同じ見え方の前のビューを返すと、足したビューの中身を変えてもサイドバーに当たらない）
+ */
+export const activeSidebarView = (views: readonly SidebarView[], current: SidebarViewState, selectedId: string): SidebarView | undefined =>
+  activeViewOf(views, selectedId, (v) => sameSidebarViewState(v.state, current));
 
-/** 名前の決まっていない新しいビューの名前（「ビュー 1」から、同じ名前のない番号） */
+/** 名前の決まっていない新しいビューの名前（「ビュー 1」から、付けられる番号。名前を付けるときと同じ決まりで見る） */
 export function newSidebarViewName(views: readonly SidebarView[]): string {
-  const names = new Set(views.map((v) => v.name));
-  for (let n = 1; ; n++) if (!names.has(`ビュー ${n}`)) return `ビュー ${n}`;
+  for (let n = 1; ; n++) {
+    const name = `ビュー ${n}`;
+    if (viewNameRefusal(views, name) === null) return name;
+  }
 }
 
 /** ビューの見え方の短い説明（設定の画面の一覧の行。行ごとに「プロジェクト: 縦並び・最近順・2 行」） */

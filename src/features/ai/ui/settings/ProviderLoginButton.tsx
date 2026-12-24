@@ -10,6 +10,7 @@ import { providersStore } from "@/features/ai/ui/stores/providers";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useExternalBrowser } from "@/foundation/ui/external/externalApps";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
+import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/ai/ui/storage";
 
@@ -32,6 +33,7 @@ export function ProviderLoginButton({ provider }: { provider: ProviderStatus }) 
   const [state, setState] = useState<LoginState>({ kind: "idle" });
   const [seen, setSeen] = useSetting(storage.settings.loginNoticeSeen(provider.id));
   const browser = useExternalBrowser();
+  const cancel = useAction<"cancel">();
   const notice = loginNoticeOf(provider.id, seen);
 
   useServerEvent("provider_login", (e) => {
@@ -41,6 +43,7 @@ export function ProviderLoginButton({ provider }: { provider: ProviderStatus }) 
   });
 
   const start = async () => {
+    cancel.reset();
     setState({ kind: "starting" });
     try {
       const { auth_url } = await providersApi.startProviderLogin(provider.id);
@@ -49,6 +52,11 @@ export function ProviderLoginButton({ provider }: { provider: ProviderStatus }) 
     } catch (e) {
       setState({ kind: "failed", message: errorMessage(e) });
     }
+  };
+
+  // やめたら、知らせ（provider_login）を待たずに戻す（待っている間にコアが起動し直していると、知らせは来ない）
+  const stop = async () => {
+    if (await cancel.run("cancel", () => providersApi.cancelProviderLogin(provider.id))) setState({ kind: "idle" });
   };
 
   if (state.kind === "notice" && notice) {
@@ -80,9 +88,10 @@ export function ProviderLoginButton({ provider }: { provider: ProviderStatus }) 
     return (
       <div className="provider-login">
         <p className="muted small">{state.opened ? "ブラウザでログインしてください。" : `${provider.label} が開くブラウザでログインしてください。`}終わると、ここに反映されます。</p>
-        <button className="btn" onClick={() => void providersApi.cancelProviderLogin(provider.id)}>
+        <button className="btn" disabled={cancel.busy !== null} onClick={() => void stop()}>
           やめる
         </button>
+        <ErrorText message={cancel.error} />
       </div>
     );
   }

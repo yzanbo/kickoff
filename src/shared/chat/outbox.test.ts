@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { addAction, addLater, editRow, EMPTY_OUTBOX, mergeLater, moveMany, moveOne, newMessage, placeContinuation, reserve, reserveRow, resetOptions, restoreOutbox, setPaused, setStopAfter, setStops, takeLater, takeNext, clearLater, type Outbox } from "./outbox";
+import { addAction, addLater, addTop, editRow, EMPTY_OUTBOX, mergeLater, moveMany, moveOne, newMessage, placeContinuation, reserve, reserveRow, resetOptions, restoreOutbox, setPaused, setStopAfter, setStops, takeLater, takeNext, clearLater, type Outbox } from "./outbox";
 import type { QueuedMessage } from "./types";
 
 /** 決まった時刻と、q1・q2… の ID */
@@ -157,6 +157,22 @@ test("出す箱: 圧縮の行は、いちばん下・指示のすぐあと（線
   assert.equal(next.item?.id, reserved.id);
   assert.equal(takeNext(next.box).item, null);
   assert.deepEqual(next.box.stops, [0]);
+});
+
+test("出す箱: 止めていても・線があっても先に送るものは、並びのまま 1 件目の上の線よりも上に足す（止めていれば、止めるのをその線に置き換える）", () => {
+  const { box, rows } = filled(["a", "b"]);
+  const env = envOf();
+  const [x, y] = ["x", "y"].map((text) => ({ ...newMessage(env, text, {}, []), id: text }));
+  const top = (from: Outbox) => [view(addTop(from, [x, y])), addTop(from, [x, y]).paused];
+  assert.deepEqual(top(box), ["x y a b", false]);
+  assert.deepEqual(top(setStops(box, [0, 1])), ["x y | a | b", false]);
+  assert.deepEqual(top(setPaused(box, true)), ["x y | a b", false]);
+  assert.deepEqual(top(setPaused(setStops(box, [0]), true)), ["x y | a b", false]);
+  // 1 件しかなく、すぐあとに線がある（1 つ上へ動かすと線だけを越える形）でも、並びは入れ替わらない
+  assert.deepEqual(top(setStops(takeLater(box, rows[1].id)!.box, [1])), ["x y a |", false]);
+  // すべて送ったあとの線だけが残っている・空・足すものがない
+  assert.deepEqual([top({ ...EMPTY_OUTBOX, stops: [0] }), top(EMPTY_OUTBOX)], [["x y |", false], ["x y", false]]);
+  assert.equal(addTop(box, []), box);
 });
 
 test("出す箱: 線は同じ位置に何本でも重ねられ、1 本ずつ越える", () => {

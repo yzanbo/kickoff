@@ -58,7 +58,7 @@ export function ChatSettings() {
           <SettingCheckField
             setting={storage.settings.confirmArchive}
             label={CONFIRM_ARCHIVE_ITEM_NAME.label}
-            help={`切ると、右クリックのメニュー・まとめての操作・✕ などからすぐアーカイブします（${CHAT_EXPIRY_DAYS} 日たつとゴミ箱に入ります）。固定したチャットは、切っていても確かめます。確かめのダイアログの「次からは確かめずにアーカイブする」でも切れます。`}
+            help={`切ると、右クリックのメニュー・まとめての操作・✕ などからすぐアーカイブします（${CHAT_EXPIRY_DAYS} 日たつとゴミ箱に入ります）。固定したチャットと、ボードの「既読をすべてアーカイブ」は、切っていても確かめます。確かめのダイアログの「次からは確かめずにアーカイブする」でも切れます。`}
           />
         </SettingsMark>
         <SettingsMark id={CONFIRM_RESTORE_ITEM_NAME.id}>

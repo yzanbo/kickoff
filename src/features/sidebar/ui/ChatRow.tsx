@@ -1,19 +1,20 @@
 import "./ChatRow.css";
 import { Ellipsis } from "lucide-react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import { busyWithUnread, showsBold } from "@shared/chat/state";
 import type { AgentState } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { chatRowClass, showsPinned } from "./chatRowClass";
 import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
-import { draggedIds, markAt, startChatDrag, useTargetMark } from "@/features/chatList/ui";
+import { draggedIds, markAt, openChatMenu, startChatDrag, useTargetMark } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
 import { chatItemProps } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
+import { useRenameFocus } from "@/foundation/ui/kit/useRenameFocus";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import type { RowReorderProps } from "./useChatRowReorder";
 import { ChatLabel, ChatTitleInput, StatusSlot, TaskWaitMark, chatTitleEditor } from "@/features/chat/ui";
@@ -70,19 +71,8 @@ export function ChatRow({
   const mark = <StatusSlot state={state} unread={busyUnread} />;
   // 完了待ちを出すタスク。タスク別の見出しの下では見出しに、子チャットは開いたときの見出しに出すので、行には出さない
   const waiter = hide === "task" || chat.parent_chat_id !== null ? null : chat.task;
-  // 名前の変更を Enter・Esc で終えたら、ピントをこの行に戻す（続けて ↑↓ で移れるように）。変えている間はリンクを別の要素に替えるので、
-  // 入力欄（InlineName）が覚えた開く前の要素はもうなく、欄の戻し先にならない。ほかを押して閉じたときは押した所のピントを奪わない
-  const link = useRef<HTMLAnchorElement>(null);
-  const wasRenaming = useRef(false);
-  useEffect(() => {
-    if (renaming) {
-      wasRenaming.current = true;
-      return;
-    }
-    if (!wasRenaming.current) return;
-    wasRenaming.current = false;
-    if (document.activeElement === null || document.activeElement === document.body) link.current?.focus({ preventScroll: true });
-  }, [renaming]);
+  // 名前を変え終えたら、ピントをこの行に戻す（続けて ↑↓ で移れるように。変えている間は、リンクを別の要素に替える）
+  const link = useRenameFocus<HTMLAnchorElement>(renaming);
   if (renaming) {
     // 押しても開かず、ドラッグもしない（入力欄の文字を選べるように）。行の下の子の行（after）は、名前を変えている間も出したままにする
     // （隠すと、子と孫の行が一覧からも ↑↓・範囲の並びからも消え、終えると戻って一覧が上下に動く）。終えたら、まだこの行なら名前を変えている行をなくす
@@ -98,11 +88,8 @@ export function ChatRow({
   }
   // 開く（開いているチャットをもう一度押したときも、閉じたパネルを開き直す）
   const open = () => (onOpen ? onOpen() : openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id }));
-  // 選んでいるチャットのメニューなら、まとめて操作するメニュー
-  const openMenuAt = (at: Placement) => {
-    if (selection && selected && selection.ids.size > 1) selection.openMenu(at);
-    else rowMenu.set({ key: row.key, chat, at });
-  };
+  // 選んでいるいくつかの 1 つなら、まとめて操作するメニュー
+  const openMenuAt = (at: Placement) => openChatMenu(selection, chat.id, at, () => rowMenu.set({ key: row.key, chat, at }));
   return (
     <li className="chat-row-item" data-row-key={row.key} {...dragAttrs(drop)} ref={reorder?.ref}>
       <a

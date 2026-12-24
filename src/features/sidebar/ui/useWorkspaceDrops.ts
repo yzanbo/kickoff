@@ -20,7 +20,7 @@ export function useWorkspaceDrops(project: Project) {
     archiveFoot: archive("archiveFoot"),
     archiveRow: archive("archiveRow"),
     restoreDrop: { props: targets.propsFor("restoreList", "restore", { projectId }, (chats) => void restoreDroppedChats(chats)), mark: markOf("restore") },
-    projectDrop: { props: targets.propsFor("projectPage", "project", { projectId }, (chats) => moveDroppedChatToProject(chats, project)), mark: markOf("project") },
+    projectDrop: { props: targets.propsFor("projectPage", "project", { projectId }, (chats) => void moveDroppedChatToProject(chats, project)), mark: markOf("project") },
   };
 }
 

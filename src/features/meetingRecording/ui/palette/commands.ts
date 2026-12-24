@@ -81,6 +81,7 @@ export const stopRecordingCommand = commands.item({
   keywords: `かいぎのろくおんをとめる kaiginorokuonwotomeru ${KEYWORDS} stop`,
   icon: Square,
   windows: "both",
+  overDialog: true,
   run: () => {
     if (!meetingRecordingStatusStore.get().data?.current) return false;
     stopRecording();

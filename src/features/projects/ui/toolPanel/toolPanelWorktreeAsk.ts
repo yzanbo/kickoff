@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { realTimers, type Timers } from "@shared/foundation/time";
 import { createCell, useCell, type Cell } from "@/foundation/ui/store";
 import { thisWindowId } from "@/foundation/ui/navigation/windowId";
-import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { onWindowMessage, postWindowMessage, windowBus, type WindowBus } from "@/foundation/ui/navigation/windowBus";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { drawsToolPanel } from "./toolViewOpenRequests";
 import { toolPanelWorktreeOf } from "./useToolPanelWorktree";
@@ -27,12 +27,6 @@ let asks = 0;
 /** 聞くたびに新しい印（このウィンドウと聞いた回） */
 const nextAsker = () => `${thisWindowId()}:${++asks}`;
 
-/** ほかのウィンドウへ送る関数と、ほかのウィンドウから受ける関数（テストは createWindowBus に偽の channel を渡したもの） */
-interface AskBus {
-  post: typeof postWindowMessage;
-  on: typeof onWindowMessage;
-}
-
 /** 作業場所の聞き方（使っている間の答えと、使い始める関数） */
 interface WorktreeAsks {
   /** 届いた答え（プロジェクトごと。null は本体。聞いている間はない） */
@@ -45,7 +39,7 @@ interface WorktreeAsks {
  * 作業場所の聞き方を作る。⌘K の節はどれも同じウィンドウの同じプロジェクトを探すので、聞くのはプロジェクトにつき 1 回にして、答えを節で分ける。
  * 最後の 1 つが使うのをやめたら答えを捨てる（ツールパネルの作業場所はあとで変わりうるので、次に ⌘K を開いたときは聞き直す）
  */
-export function createWorktreeAsks(bus: AskBus, timers: Pick<Timers, "timer"> = realTimers, newAsker: () => string = nextAsker): WorktreeAsks {
+export function createWorktreeAsks(bus: WindowBus, timers: Pick<Timers, "timer"> = realTimers, newAsker: () => string = nextAsker): WorktreeAsks {
   const answers = createCell<ReadonlyMap<number, string | null>>(new Map());
   // 聞いているか答えを持っているプロジェクトと、使っている数・聞くのをやめる関数
   const shared = new Map<number, { users: number; stop: () => void }>();
@@ -98,7 +92,7 @@ export function createWorktreeAsks(bus: AskBus, timers: Pick<Timers, "timer"> = 
 }
 
 /** このウィンドウの聞き方（⌘K の節がみなこれを使う） */
-const windowAsks = createWorktreeAsks({ post: postWindowMessage, on: onWindowMessage });
+const windowAsks = createWorktreeAsks(windowBus);
 
 /**
  * そのプロジェクトのツールパネルが見ている作業場所を、ツールパネルを描くウィンドウに聞く（enabled の間だけ。プロジェクトが変わったら聞き直す。

@@ -196,29 +196,6 @@ export async function withSavedStorage(page, fn) {
   }
 }
 
-/** キーの名前から CDP の code と仮想キーの番号（押すキーを足すときはここに） */
-const KEYS = {
-  ",": ["Comma", 188],
-  Enter: ["Enter", 13],
-  Escape: ["Escape", 27],
-  ArrowDown: ["ArrowDown", 40],
-  ArrowUp: ["ArrowUp", 38],
-  Tab: ["Tab", 9],
-  Backspace: ["Backspace", 8],
-};
-
-/**
- * 画面にキーを押す（CDP の Input.dispatchKeyEvent。ウィンドウを前に出さない）。key は 1 文字か KEYS の名前。
- * 修飾キーは { meta, shift, alt, ctrl }。修飾キーなしの 1 文字は文字として入る
- */
-export async function press(page, key, { meta = false, shift = false, alt = false, ctrl = false } = {}) {
-  const modifiers = (alt ? 1 : 0) | (ctrl ? 2 : 0) | (meta ? 4 : 0) | (shift ? 8 : 0);
-  const [code, keyCode] = KEYS[key] ?? (/^[a-z]$/i.test(key) ? [`Key${key.toUpperCase()}`, key.toUpperCase().charCodeAt(0)] : /^[0-9]$/.test(key) ? [`Digit${key}`, key.charCodeAt(0)] : ["", 0]);
-  const text = key.length === 1 && !meta && !ctrl ? key : undefined;
-  await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code, modifiers, windowsVirtualKeyCode: keyCode, text });
-  await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers, windowsVirtualKeyCode: keyCode });
-}
-
 /** Performance.getMetrics の値を名前で引けるようにする（ScriptDuration・LayoutDuration・RecalcStyleDuration は秒） */
 export async function metrics(page) {
   const { metrics: list } = await page.send("Performance.getMetrics");

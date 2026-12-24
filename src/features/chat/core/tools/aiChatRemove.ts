@@ -94,7 +94,7 @@ export class ChatRemover {
       archiveChatFamily({ store, requireIdle }, target);
       return `${label}${others}をアーカイブしました。${released}利用者はサイドバーのアーカイブから戻せます。${ARCHIVED_EXPIRY_NOTE}`;
     }
-    trashChat({ store, trashBin, runner: { requireIdle, forget: (id) => runner.forget(id) } }, target, { byChatId });
+    trashChat({ store, trashBin, runner: { isBusy: (id) => runner.isBusy(id), requireIdle, forget: (id) => runner.forget(id) } }, target, { byChatId });
     return `${label}${others}を Kickoff のゴミ箱に入れました。${released}${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`;
   }
 

@@ -3,7 +3,6 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { test } from "vitest";
 import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
-import { overlayCount } from "./overlayCount";
 import { showProgressToast, ToastHost, withToast } from "./toast";
 
 test("showProgressToast: 回る印つきで出し、done で結果の文とボタンに替えて、少しあとに消す", () => {
@@ -22,8 +21,6 @@ test("showProgressToast: 回る印つきで出し、done で結果の文とボ�
   clock.advance(6000);
   // ほかのテストが出した知らせが残っていてもよいように、この知らせが消えたことだけを見る
   assert.doesNotMatch(renderToString(createElement(ToastHost)), /ノートに追加しました/);
-  // 重なりの数は effect で数えるので、最初の描画では変わらない
-  assert.equal(overlayCount.get(), 0);
 });
 
 test("showProgressToast: update は回る印のまま文だけを替え、close はすぐ閉じる（閉じたあとの update は何もしない）", () => {

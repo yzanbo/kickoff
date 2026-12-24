@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { cx } from "@/foundation/ui/lib/cx";
-import { useOverlayOpen } from "./overlayCount";
 
 /**
  * ダイアログの骨組み（開いたらすぐモーダルで出す <dialog>）。題名・中身・ボタンの行（actions）を .app-dialog-body に並べ、
@@ -27,6 +26,7 @@ export function Dialog({
   className?: string;
   /** 幅（px。省けば 420px。狭いウィンドウでは左右に 16px ずつ空けて縮む） */
   size?: number;
+  /** 外側（背景）を押したとき・画面を替えるときに閉じるか（文を書く欄があるなら、書きかけの間は false にする） */
   closeOnBackdrop?: boolean;
   /** 開いた直後にダイアログそのものにピントを置く（最初のボタンに枠が出ないように） */
   focusSelf?: boolean;
@@ -37,8 +37,7 @@ export function Dialog({
   actions?: ReactNode;
   children?: ReactNode;
 }) {
-  const { ref, backdropProps } = useModalDialog({ closeOnBackdrop, focusSelf, ref: dialogRef });
-  useOverlayOpen(true);
+  const { ref, dialogProps } = useModalDialog({ onClose, closeOnBackdrop, focusSelf, ref: dialogRef });
   const body = (
     <>
       {title !== undefined && <h2 className="app-dialog-title">{title}</h2>}
@@ -52,8 +51,7 @@ export function Dialog({
       className={cx("dialog floating app-dialog", className)}
       style={size === undefined ? undefined : ({ "--dialog-w": `${size}px` } as CSSProperties)}
       aria-label={label}
-      onClose={onClose}
-      {...backdropProps}
+      {...dialogProps}
     >
       {onSubmit ? (
         <form

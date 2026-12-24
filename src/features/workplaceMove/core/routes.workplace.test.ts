@@ -290,7 +290,7 @@ test("プロジェクトのフォルダの外にステージした変更があ�
   assert.equal(git("stash", "list").trim(), "");
 });
 
-test("移動の書き込みが途中で失敗したら、チャットは元の作業場所のまま（消したワークツリーを指さない）。変更も元へ戻す", async () => {
+test("移動の書き込みが途中で失敗したら、チャットは元の作業場所・元の会話のまま（消したワークツリーを指さない）。変更も元へ戻す", async () => {
   const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
   const { call, project, store } = ctx;
   const chatId = await mainChat(ctx);
@@ -306,10 +306,11 @@ test("移動の書き込みが途中で失敗したら、チャットは元の�
   assert.equal(fs.readFileSync(path.join(project.repo_path, "a.txt"), "utf8"), "keep me\n");
   assert.equal(gitIn(project.repo_path)("branch", "--list", "feat/fail").trim(), "");
   write.mockRestore();
-  // 会話は写し終えているが、写した会話で元の場所の続きができる
+  // 会話は写し終えているが、乗り換えていないので、元の会話の続きができる
   await ctx.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続けて" } });
   await untilIdle(ctx, chatId);
-  assert.equal(ctx.provider.resumes.at(-1), "moved-1");
+  assert.equal(ctx.provider.resumes.at(-1), chat.session_id);
+  assert.equal(chat.session_id, "s1");
 });
 
 test("移動を書き終えたあとの知らせが失敗しても、移したことを取り消さない（チャットの指すワークツリーを消さない）", async () => {

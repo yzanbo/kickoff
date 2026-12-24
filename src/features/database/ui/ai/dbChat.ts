@@ -1,7 +1,7 @@
 // DB クライアントの「AI に聞く」で、チャットに聞く（新しいチャットを作って送る / いまあるチャットに送る。別ウィンドウの中なら、開くのはメインのウィンドウ）
 import type { Chat } from "@shared/chat/types";
 import { parsePopout } from "@/foundation/ui/navigation/popout";
-import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
 import { open } from "@/foundation/ui/navigation/open";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { addChat, chatTargetName, openChat, chatsApi, turnsApi } from "@/features/chat/ui";

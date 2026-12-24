@@ -18,8 +18,8 @@ import {
   menuAcceleratorOf,
   pendingStep,
   readKeyOverrides,
-  runCommand,
   runDoubleTap,
+  runRequested,
   runSequenceKey,
   sequenceKeysOf,
   splitCombo,
@@ -94,7 +94,7 @@ export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: read
 export function runAppMenuItem(id: string): void {
   const item = appMenuItems.items().find((i) => i.id === id);
   if (item?.run) item.run();
-  else runCommand(id);
+  else runRequested(id);
 }
 
 /** 入れ子の文書を入れる要素（別の世界の要素もあるので instanceof で見ない） */

@@ -2,8 +2,7 @@ import "./TabClusterHead.css";
 import type { ReactNode } from "react";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import type { Chat } from "@shared/chat/types";
-import { reportFailure } from "@/foundation/ui/kit/ask";
-import { askNewGroupName, confirmDeleteGroup, groupsApi } from "@/features/groups/ui";
+import { askNewGroupName, createGroup, deleteGroup } from "@/features/groups/ui";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -14,11 +13,13 @@ import { storage } from "@/features/chatPanel/ui/storage";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { NewChatItem, type NewChatPlace, TaskWaitMark, useChatStates } from "@/features/chat/ui";
 import { cornerCounts } from "@shared/chat/stateCounts";
-import { StateCornerCounts, cornerCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf } from "@/features/chatList/ui";
+import { StateCornerCounts, cornerCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf, useChatFamilies, withCountedDescendants } from "@/features/chatList/ui";
 
 /**
- * タブのまとまりの頭（まとまりの色の名前のチップと、中のタブの数）。チップの角に、そのまとまり（グループ・作業場所）のチャットの状態ごとの数を重ね、
- * チップを押すと、まとまりのチャットを状態ごと（作業中 → 回答待ち → 未読）にまとめた一覧を開く（画面の見出しの状態ごとの数と同じ一覧。行でそのチャットのタブを開く）。
+ * タブのまとまりの頭（まとまりの色の名前のチップと、中のタブの数）。チップの角に、そのまとまり（グループ・作業場所）のチャットの状態ごとの数を重ね
+ * （サイドバーの閉じた見出しと同じく、子チャット（孫も）も親のまとまりに数える）、
+ * チップを押すと、まとまりのチャットを状態ごと（作業中 → 回答待ち → 未読）にまとめた一覧を開く（行でそのチャットのタブを開く）。
+ * 角に数えた子チャットも一覧に並べる（数を見て開いたのに、どのチャットのことか分からないままにしない）。
  * runs が undefined の「その他」（ブラウザなど）は押せないチップ。まとまりはプロジェクトごとなので、一覧の行にプロジェクト名は出さない。
  * まとめないときも、タブの列の左端に「チャット」のチップ（all）として置き、パネルのチャット全体の状態ごとの数と一覧を出す（タブの数は出さない）。
  * チップの右クリック（プロジェクトの分かるまとまりだけ）: いちばん上に、そのまとまり（グループ・No Chat Group・本体・ワークツリー）で始める「新しいチャット」
@@ -58,7 +59,7 @@ export function TabClusterHead({
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   /** チップをつかんでグループの並びを入れ替える（自分で作ったグループだけ。useClusterReorder の handle） */
-  dragProps?: { draggable: boolean; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void };
+  dragProps?: { draggable: boolean; onDragStart: (e: React.DragEvent) => void };
   /** チップの説明に出す数（サイドバーの見出しと同じ、まとまりのチャットの数） */
   count?: number;
   /** まとまりのタブの数（畳んだときにチップの右側に出す。表示中のタブも数える） */
@@ -78,6 +79,9 @@ export function TabClusterHead({
   const count = givenCount ?? cluster.tabs.length;
   const tabCount = givenTabCount ?? cluster.tabs.length;
   const { pending } = useChatStates();
+  // 角の数と一覧は、同じチャット（まとまりのチャットと、数える状態の子孫）から作る
+  const families = useChatFamilies();
+  const members = chats && withCountedDescendants(chats, families, pending);
   // チップを押すと開く、まとまりのチャットの一覧（チップの下に出す。タブの列に切り取られないよう top layer に出る）
   const { anchor: popoverAnchor, ...popover } = usePopover<HTMLSpanElement>();
   // チップの右クリックのメニュー（プロジェクトの分かるまとまりだけ。「その他」「チャット」のチップでは出さない）
@@ -93,18 +97,14 @@ export function TabClusterHead({
     e.stopPropagation();
     menu.open(e);
   };
-  const createGroup = async () => {
+  const askAndCreateGroup = async () => {
     if (projectId === undefined) return;
     const name = await askNewGroupName();
-    if (name) await groupsApi.createGroup(projectId, name).catch(reportFailure("グループを作成できませんでした"));
+    if (name) await createGroup(projectId, name);
   };
   // 自分で作ったグループのチップ（グループ別のとき）
   const group = cluster.group;
-  const deleteGroup = async () => {
-    if (!group) return;
-    if (await confirmDeleteGroup({ name: group.name })) await groupsApi.deleteGroup(group.id).catch(reportFailure("グループを削除できませんでした"));
-  };
-  const counts = chats ? cornerCounts(chats, pending) : undefined;
+  const counts = members && cornerCounts(members, pending);
   const countTitle = chats ? `チャット ${count} 件（サイドバーの見出しと同じ数）` : `タブ ${count} 個`;
   const summary = counts ? cornerCountsSummary(counts) : "";
   const title = summary ? `${cluster.title ?? cluster.label}（${summary}）` : cluster.title;
@@ -154,7 +154,7 @@ export function TabClusterHead({
         <PopupMenu at={menu.menu.at} label={`「${cluster.label}」の操作`} onClose={menu.close}>
           {newChatPlace && (
             <>
-              <NewChatItem place={newChatPlace} branch={cluster.place?.name ?? null} sameAs="" onSelect={() => onNewChat?.(newChatPlace)} />
+              <NewChatItem place={newChatPlace} branch={cluster.place?.name ?? null} sameAs="" onNewChat={onNewChat} />
               {(onToggleCollapsed && cluster.tabs.length > 0) || canCreateGroup || cluster.group || menuExtra ? <div className="menu-separator" role="separator" /> : null}
             </>
           )}
@@ -165,7 +165,7 @@ export function TabClusterHead({
             </>
           )}
           {canCreateGroup && (
-            <MenuItem onSelect={() => void createGroup()} title="このプロジェクトに、自分で使うグループを作ります">
+            <MenuItem onSelect={() => void askAndCreateGroup()} title="このプロジェクトに、自分で使うグループを作ります">
               新しいグループを作成…
             </MenuItem>
           )}
@@ -186,19 +186,19 @@ export function TabClusterHead({
           {group && (
             <>
               <div className="menu-separator" role="separator" />
-              <MenuItem danger onSelect={() => void deleteGroup()} title={`グループを消します（中のチャットは消えず、「${NO_GROUP_LABEL}」に戻ります）`}>
+              <MenuItem danger onSelect={() => void deleteGroup(group)} title={`グループを消します（中のチャットは消えず、「${NO_GROUP_LABEL}」に戻ります）`}>
                 「{group.name}」を削除…
               </MenuItem>
             </>
           )}
         </PopupMenu>
       )}
-      {popover.open && chats && (
+      {popover.open && members && (
         <StateChatsPopover
           title={popoverTitle}
           anchor={popoverAnchor}
           // まとまりのチャットをすべて（既読・アーカイブ済みも）状態ごとに並べる
-          sections={chatsByState(chats, pending)}
+          sections={chatsByState(members, pending)}
           emptyText="チャットはありません"
           onOpen={onOpen}
           onClose={popover.close}

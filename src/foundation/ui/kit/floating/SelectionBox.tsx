@@ -1,5 +1,5 @@
 import "./SelectionBox.css";
-import type { ReactNode, Ref } from "react";
+import type { KeyboardEventHandler, ReactNode, Ref } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 
 /** 画面の位置（左上。px） */
@@ -20,9 +20,21 @@ export function placeAbove(rect: { left: number; top: number; width: number }, w
  * 選んだ文の近くに浮かせるボタンの箱（会話・ノート・差分・ファイル・Docker のログ・ターミナルで同じ見た目）。中のボタンは `btn selection-attach-button`。
  * 押してもピントが移って選択が消えないよう、ボタンは onMouseDown で既定の動きを止める
  */
-export function SelectionBox({ at, className, ref, children }: { at: FloatPoint; className?: string; ref?: Ref<HTMLDivElement>; children: ReactNode }) {
+export function SelectionBox({
+  at,
+  className,
+  ref,
+  onKeyDown,
+  children,
+}: {
+  at: FloatPoint;
+  className?: string;
+  ref?: Ref<HTMLDivElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
+  children: ReactNode;
+}) {
   return (
-    <div ref={ref} className={cx("selection-attach floating", className)} style={{ left: at.x, top: at.y }}>
+    <div ref={ref} className={cx("selection-attach floating", className)} style={{ left: at.x, top: at.y }} onKeyDown={onKeyDown}>
       {children}
     </div>
   );

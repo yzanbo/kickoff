@@ -18,6 +18,8 @@ export interface ChatSelection {
   click: (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: number, row?: string) => boolean;
   /** 選んでいるものに足す（キーボードの Shift+↑↓。row はその行のキー。click と同じく起点の位置に使う） */
   add: (id: number, row?: string) => void;
+  /** ids だけを外す（まとめての操作が済んだもの。操作の間に選んだものは残す） */
+  remove: (ids: readonly number[]) => void;
   clear: () => void;
   /** 選んでいるチャットを右クリックしたとき: まとめて操作するメニューを開く */
   openMenu: (at: Placement) => void;
@@ -32,8 +34,9 @@ export interface ChatSelection {
  */
 export function useChatSelectionState(existing: readonly number[], order: () => readonly number[], current: number | null = null, spot?: (row: string) => Spot): ChatSelection {
   const select = useMultiSelect(existing, order);
-  // 選んだチャットをまとめて操作する右クリックのメニュー
+  // 選んだチャットをまとめて操作する右クリックのメニュー。選んだものがなくなったら閉じる（描いている間に合わせ直す。開いたままだと、次に選んだときに前の場所へ出る）
   const menu = useContextMenu();
+  if (menu.isOpen && select.ids.size === 0) menu.close();
   const spotOf = (row: string | undefined) => (row === undefined ? undefined : spot?.(row));
   return {
     ids: select.ids,
@@ -44,6 +47,7 @@ export function useChatSelectionState(existing: readonly number[], order: () => 
       return select.click(e, id, current, spotOf(row));
     },
     add: (id, row) => select.add(id, spotOf(row)),
+    remove: select.remove,
     clear: () => {
       select.clear();
       menu.close();

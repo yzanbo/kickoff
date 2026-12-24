@@ -9,9 +9,10 @@
 // コミットのフックには入れない（遅く、画面の動きで揺れうるため）。ステップごとに手で流す
 import fs from "node:fs";
 import path from "node:path";
-import { api, cdpPort, connectPage, press, rendererModule, resetPage, withSavedStorage } from "../devtools/cdp.mjs";
+import { api, cdpPort, connectPage, rendererModule, resetPage, withSavedStorage } from "../devtools/cdp.mjs";
 import { fixedClockSource } from "../devtools/clock.mjs";
 import { FIXTURE, readFixture } from "../devtools/fixture.mjs";
+import { click, press } from "../devtools/input.mjs";
 
 const SCENARIOS_DIR = path.join(import.meta.dirname, "scenarios");
 
@@ -51,6 +52,8 @@ function makeContext(page, fixture, scripts) {
       await page.evaluate(`(async () => { (await import(${JSON.stringify(module)})).openToolView(${projectId}, ${JSON.stringify(view)}, ${JSON.stringify(request)}); return 1; })()`);
     },
     press: (key, modifiers) => press(page, key, modifiers),
+    /** 本物のマウスで押す（element は、要素を返す式。ピントの動き・押した知らせまで見る場面で） */
+    click: (element, options) => click(page, element, options),
     eval: (expr) => page.evaluate(expr),
     waitFor: (expr, label, opts) => waitFor(page, expr, label, opts),
     /** 次に読み込む画面から流す文を足す（その本が終わったら外す） */
@@ -58,26 +61,32 @@ function makeContext(page, fixture, scripts) {
   };
 }
 
-/** 1 本を流す。通れば null、落ちれば理由 */
+/** 1 本を流す。通れば null、落ちれば理由（後片付けも落ちたら、そのあとに添える。後片付けの失敗で、確かめが落ちた理由を隠さない） */
 async function runOne(page, fixture, scenario) {
   const scripts = [];
   const ctx = makeContext(page, fixture, scripts);
-  try {
-    await withSavedStorage(page, async () => {
-      try {
+  const reasons = [];
+  /** 落ちたら理由を控えて続ける */
+  const attempt = async (label, run) => {
+    try {
+      await run();
+    } catch (e) {
+      reasons.push(`${label}${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  await attempt("保存を戻せない: ", () =>
+    withSavedStorage(page, async () => {
+      await attempt("", async () => {
         await scenario.setup(ctx);
         await scenario.act(ctx);
         await scenario.expect(ctx);
-      } finally {
-        // 戻す読み込み直しに差し替えを持ち込まない
-        for (const identifier of scripts) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }).catch(() => {});
-        await scenario.cleanup?.(ctx);
-      }
-    });
-    return null;
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e);
-  }
+      });
+      // 戻す読み込み直しに差し替えを持ち込まない
+      for (const identifier of scripts) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }).catch(() => {});
+      await attempt("後片付け: ", () => scenario.cleanup?.(ctx));
+    }),
+  );
+  return reasons.length ? reasons.join("\n") : null;
 }
 
 const names = process.argv.slice(2).filter((a) => !a.startsWith("--"));

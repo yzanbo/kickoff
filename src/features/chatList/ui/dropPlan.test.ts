@@ -3,9 +3,10 @@ import { test } from "vitest";
 import type { Chat } from "@shared/chat/types";
 import { makeChat } from "@shared/chat/testing";
 import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, FILE_CHAT_NOTE, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
-import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, planTaskDrop, skipBusy, type DropLookup } from "./dropPlan";
+import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, groupPlanSize, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, planTaskDrop, skipBusy, type DropLookup } from "./dropPlan";
 
-// プロジェクト 1: 1（グループ 4）─ 2（子）─ 3（孫）、5（作業中）、6（アーカイブ済み・グループ 4）、7（作業中の子。親は 1）、8（子が作業中）─ 9（作業中の子）
+// プロジェクト 1: 1（グループ 4）─ 2（子）─ 3（孫）、5（作業中）、6（アーカイブ済み・グループ 4）─ 10（まだアーカイブしていない子）、7（作業中の子。親は 1）、8（子が作業中）─ 9（作業中の子）
+// 子だけを先にしまったもの: 11（親は 1）、12（親は 6）、13（親は、作業中の子の 7）
 // プロジェクト 2: 20・21。プロジェクト 3 はアーカイブした（チャットを移せない先）
 const chats: Chat[] = [
   makeChat(1, { group_id: 4 }),
@@ -16,6 +17,10 @@ const chats: Chat[] = [
   makeChat(7, { parent_chat_id: 1, status: "running" }),
   makeChat(8),
   makeChat(9, { parent_chat_id: 8, status: "running" }),
+  makeChat(10, { parent_chat_id: 6 }),
+  makeChat(11, { parent_chat_id: 1, archived_at: "2026-12-01T00:00:00Z" }),
+  makeChat(12, { parent_chat_id: 6, archived_at: "2026-12-01T00:00:00Z" }),
+  makeChat(13, { parent_chat_id: 7, archived_at: "2026-12-01T00:00:00Z" }),
   makeChat(20, { project_id: 2 }),
   makeChat(21, { project_id: 2, status: "running" }),
 ];
@@ -51,10 +56,12 @@ test("planProjectMove: 全部を除くなら落とせない（1 件ならその�
 
 test("planArchiveDrop: アーカイブしていないものをアーカイブし（作業中は除く）、もうアーカイブ済みのものはグループが違えば移すだけ", () => {
   assert.deepEqual(planArchiveDrop(pick(1, 5, 6), { projectId: 1 }, lookup), { kind: "ok", plan: { archive: pick(1), regroup: [] }, note: "作業中の 1 件はアーカイブしません" });
-  // まとまりの中の「アーカイブ済み」（グループなし）: 6 はグループだけ移す・子は先祖と一緒にしまう・子のグループは変えない
+  // まとまりの中の「アーカイブ済み」（グループなし）: 6 はグループだけ移す・子は先祖と一緒にしまう
   const plan = okPlan(planArchiveDrop(pick(1, 2, 6), { projectId: 1, groupId: null }, lookup));
-  assert.deepEqual({ archive: ids(plan.archive), regroup: ids(plan.regroup) }, { archive: [1], regroup: [1, 6] });
+  assert.deepEqual({ archive: ids(plan.archive), regroup: ids(plan.regroup) }, { archive: [1], regroup: [6] });
   assert.deepEqual(okPlan(planArchiveDrop(pick(7, 2), { projectId: 1, groupId: null }, lookup)).archive, pick(2));
+  // アーカイブ済みの親と一緒に運んだ、まだアーカイブしていない子は、親と一緒にはしまわれないのでアーカイブする
+  assert.deepEqual(okPlan(planArchiveDrop(pick(6, 10), { projectId: 1, groupId: 4 }, lookup)), { archive: pick(10), regroup: [] });
 });
 
 test("planArchiveDrop: 扱うものがなければ受けず、作業中だけなら落とせない。ほかのプロジェクトは外へ渡し、混ざれば落とせない", () => {
@@ -68,6 +75,8 @@ test("planArchiveDrop: 扱うものがなければ受けず、作業中だけな
 
 test("planRestoreDrop: アーカイブ済みのものだけを戻す（なければ受けない）", () => {
   assert.deepEqual(planRestoreDrop(pick(1, 6), 1), { kind: "ok", plan: pick(6), note: null });
+  // 先祖と一緒に選んだ子も送る（子だけを先にしまっていたら、親を戻しても戻らない）
+  assert.deepEqual(planRestoreDrop(pick(6, 12, 11, 10), 1), { kind: "ok", plan: pick(6, 12, 11), note: null });
   assert.deepEqual(planRestoreDrop(pick(1), 1), { kind: "ignore" });
   assert.deepEqual(planRestoreDrop(pick(20), 1), { kind: "pass" });
   assert.deepEqual(planRestoreDrop(pick(6, 20), 1), { kind: "blocked", reason: MIXED_PROJECTS_REASON });
@@ -84,6 +93,30 @@ test("planGroupDrop: グループを移す・アーカイブ済みは戻す・�
   assert.deepEqual(okPlan(planGroupDrop(pick(1, 2, 3), { projectId: 1, groupId: 4, handles: all }, lookup)), { move: [], restore: [], detach: [], foreign: [] });
   // アーカイブ済みを受けない落とし先では、グループだけ移す
   assert.deepEqual(ids(okPlan(planGroupDrop(pick(6), { projectId: 1, groupId: null, handles: { ...all, archived: false } }, lookup)).move), [6]);
+});
+
+/** グループ groupId へ落としたときの計画（何もしないものも ok）を、ID で */
+const groupIds = (dragged: readonly Chat[], groupId: number | null, handles = all) => {
+  const { move, restore, detach } = okPlan(planGroupDrop(dragged, { projectId: 1, groupId, handles }, lookup));
+  return { move: ids(move), restore: ids(restore), detach: ids(detach) };
+};
+
+test("planGroupDrop: アーカイブ済みの子チャットは、親から外すのと一緒に戻す（1 件と数える）。アーカイブ済みを受けない落とし先では、外すだけ", () => {
+  assert.deepEqual(groupIds(pick(11), 9), { move: [], restore: [11], detach: [11] });
+  assert.equal(groupPlanSize(okPlan(planGroupDrop(pick(11, 6, 5), { projectId: 1, groupId: 9, handles: all }, lookup))), 3);
+  assert.deepEqual(groupIds(pick(11), 9, { ...all, archived: false }), { move: [], restore: [], detach: [11] });
+  assert.deepEqual(planGroupDrop(pick(11), { projectId: 1, groupId: 9, handles: { ...all, child: false } }, lookup), { kind: "pass" });
+});
+
+test("planGroupDrop: 先祖と一緒に運んだアーカイブ済みの子も戻す（planRestoreDrop と同じ。外しはしない）。除いた子チャットについていくものは戻さない", () => {
+  assert.deepEqual(groupIds(pick(1, 11), 9), { move: [1], restore: [11], detach: [] });
+  assert.deepEqual(groupIds(pick(1, 11), 4), { move: [], restore: [11], detach: [] });
+  assert.deepEqual(groupIds(pick(6, 12, 10), 9), { move: [], restore: [6, 12], detach: [] });
+  assert.deepEqual(groupIds(pick(1, 11), 9, { ...all, child: false }), { move: [1], restore: [11], detach: [] });
+  assert.deepEqual(groupIds(pick(1, 11), 9, { ...all, archived: false }), { move: [1], restore: [], detach: [] });
+  assert.deepEqual(groupIds(pick(5, 7, 13), 9), { move: [5], restore: [], detach: [] });
+  assert.equal(planGroupDrop(pick(7, 13), { projectId: 1, groupId: 9, handles: all }, lookup).kind, "blocked");
+  assert.deepEqual(groupIds(pick(5, 11), 9, { ...all, child: false }), { move: [5], restore: [], detach: [] });
 });
 
 test("planGroupDrop: 作業中の子だけなら落とせない。子を受けない落とし先は、子だけなら外へ渡し、混ざれば除く", () => {
@@ -105,6 +138,16 @@ test("planGroupDrop: ほかのプロジェクトのチャットは planProjectMo
   assert.deepEqual(planGroupDrop(pick(1, 20), { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "blocked", reason: MIXED_PROJECTS_REASON });
   // 知らないチャットしかない（ほかのウィンドウから運んだ）ときは、落とせるが何もしない
   assert.deepEqual(planGroupDrop([], { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "ok", plan: { move: [], restore: [], detach: [], foreign: [] }, note: null });
+});
+
+test("planGroupDrop: ほかのプロジェクトのアーカイブ済みも、同じプロジェクトのものと同じく、移して戻す（ついていく子も。移さないものについていくもの・受けない落とし先では戻さない）", () => {
+  const drop = (dragged: readonly Chat[], handles = all) => {
+    const { foreign, restore } = okPlan(planGroupDrop(dragged, { projectId: 2, groupId: 9, handles }, lookup));
+    return { foreign: ids(foreign), restore: ids(restore) };
+  };
+  assert.deepEqual(drop(pick(6, 12, 10, 1, 11, 5)), { foreign: [6, 1], restore: [6, 12, 11] });
+  assert.deepEqual(drop(pick(6, 11)), { foreign: [6], restore: [6] });
+  assert.deepEqual(drop(pick(6, 12), { ...all, archived: false }), { foreign: [6], restore: [] });
 });
 
 test("planProjectMove・planGroupDrop: 移せない先（アーカイブしたプロジェクト）へは、作業中かを見るより前にその理由で落とせない。そのプロジェクトのチャットは今のまま受けない", () => {

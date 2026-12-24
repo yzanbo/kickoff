@@ -37,3 +37,18 @@ test("PATCH /api/chats/:id: アーカイブすると、自分と子孫の固定�
   assert.equal((await call("PATCH", `/api/chats/${parent.id}`, { archived: false, pinned: true })).status, 200);
   assert.deepEqual([store.chats.get(parent.id)?.archived_at, ...pinned()], [null, true, false]);
 });
+
+test("PATCH /api/chats/:id: アーカイブする・戻すのとグループを一緒に渡すと 1 回で変わり、グループを断るならアーカイブも変えない（画面は、グループへ落としたアーカイブ済みのチャットなどを 1 回で頼む）", async () => {
+  const { call, api, project, store } = setup({ features: ["chat"] });
+  const group = (await api("POST /api/projects/:projectId/groups", { params: { projectId: project.id }, body: { name: "g" } })).body;
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "a", status: "completed" });
+  const patch = async (body: object) => {
+    const { status } = await call("PATCH", `/api/chats/${chat.id}`, body);
+    const { archived_at, group_id } = store.chats.get(chat.id)!;
+    return [status, archived_at !== null, group_id];
+  };
+  assert.deepEqual(await patch({ archived: true, group_id: 999 }), [404, false, null]);
+  assert.deepEqual(await patch({ archived: true, group_id: group.id }), [200, true, group.id]);
+  assert.deepEqual(await patch({ archived: false, group_id: 999 }), [404, true, group.id]);
+  assert.deepEqual(await patch({ archived: false, group_id: null }), [200, false, null]);
+});

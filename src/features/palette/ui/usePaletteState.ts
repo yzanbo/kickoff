@@ -16,7 +16,7 @@ import type { PaletteItem } from "./paletteItem";
 import type { RowHandler } from "./PaletteRow";
 import { onPills, pillsToStore } from "./pillModel";
 import { forgetOpened, recordOpened, recordPicked, useShownKeys } from "./recents";
-import { rowActions, type RowAction } from "./rowModel";
+import { keepsPage, rowActions, type RowAction } from "./rowModel";
 import { FEW_SIZE, sectionLimit, viewQueryOf, type SectionSize } from "./sectionModel";
 import { nextSelection, orderOf, type SelectionState } from "./selectionModel";
 import { paletteSources, withFamily, type FamilySource, type SourceRows } from "./sources";
@@ -45,12 +45,12 @@ function usePaletteList(input: Omit<PaletteListInput, "cache">): PaletteList {
   return paletteList({ ...input, cache });
 }
 
-export function usePaletteState() {
+export function usePaletteState(onClose: () => void) {
   // 探す対象（登録は起動で 1 回なので、開いたときに 1 回読んで仲間を付ける）
   const [sources] = useState(() => paletteSources.items().map(withFamily));
   const [query, setQuery] = useState("");
   const typed = query.trim() !== "";
-  const modal = usePaletteDialog();
+  const modal = usePaletteDialog(onClose);
   const { targets, targetKey, toggle: togglePills } = usePills(sources);
   // 対象ごとに届いた名前の行・画面の中のものの節（対象ごとの hook が ./CommandPalette.tsx の SourceReport の中で読み、
   // 読んだときの言葉と一緒にここへ渡す。節は探す言葉が短ければ空）と、節ごとの広さ（開き直すと 3 件に戻る）
@@ -96,7 +96,10 @@ export function usePaletteState() {
       recordPicked(query, item.recent);
       recordOpened(item.recent);
     }
-    if (!item.stay) modal.close();
+    if (!item.stay) {
+      if (keepsPage(item, { inWindow })) modal.close();
+      else modal.revealPage();
+    }
     if (inWindow && item.openInWindow) item.openInWindow();
     else if (item.run) item.run();
     else if (item.route) navigate(item.route);

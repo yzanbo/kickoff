@@ -21,6 +21,9 @@ export function chatTabLabel(t: TabOf<"chat">, chat: Pick<Chat, "title" | "task"
 /** 子チャットのタブの名前（文の所）: 知っている子チャットの最新の名前（タスクの番号と状態を添える）→ タブが覚えた名前（開いたときの名前） */
 export const childTabLabel = (t: TabOf<"child">, child: Pick<Chat, "title" | "task"> | undefined): string => chatLabelText(child ?? { title: t.title, task: null }, "ui");
 
+/** チャット・子チャットのタブの名前そのもの（タスクの番号と状態を添えない。名前の欄の初めの値・閉じるときに聞く文）: 知っているチャットのいまの名前 → タブが覚えた名前（開いたときの名前）。どちらもなければ空 */
+export const chatTabName = (t: TabOf<"chat"> | TabOf<"child">, chat: Pick<Chat, "title"> | undefined): string => chat?.title ?? t.title ?? "";
+
 /**
  * タブの名前に添えるタスクの印: 完了待ちの文（済んでいない相手がいなければ空 = 砂時計を出さない）と、印の幅が変わったら測り直すためのキー
  * （状態のほか、砂時計が付いた・外れたときも、名前に残る幅が変わる）

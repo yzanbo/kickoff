@@ -1,10 +1,10 @@
-// プロジェクトの手順（作成・取り込み・点検・設定の変更・フォルダの変更・git の管理を始める・並び順・ゴミ箱へ入れる）。HTTP を知らない（ルートは routes.ts）
+// プロジェクトの手順（作成・取り込み・点検・設定の変更・git の管理を始める・並び順・ゴミ箱へ入れる）。HTTP を知らない（ルートは routes.ts。フォルダの変更は repoFolder.ts）
 import fs from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { WORKPLACE_HELD_NOTE, type Occupied } from "@shared/foundation/workplaceHold";
 import { isUserProject } from "@shared/projects/kinds";
-import type { ImportProjectBody, NewProjectBody, ProjectOrderBody, ProjectPatch, ProjectRepoPathBody, FolderInspection, Project } from "@shared/projects/types";
+import type { ImportProjectBody, NewProjectBody, ProjectOrderBody, ProjectPatch, FolderInspection, Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import type { Bus } from "@/foundation/core/bus";
@@ -12,7 +12,6 @@ import { writeAndNotify } from "@/foundation/core/db/writeAndNotify";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { Kernel } from "@/foundation/core/kernel";
 import { expandHome, realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
-import { worktreeMoves } from "@/foundation/core/workplace/worktrees";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { ProjectStore } from "./db/projects";
 import { requireProjectGroup } from "./groups/service";
@@ -25,6 +24,8 @@ import { createWorkspace, initGitRepo, inspectWorkspace, prepareImportedWorkspac
 export interface ProjectHooks {
   /** 触れないチャットがあるか（作業中・作業場所の片付け中。なければ null。chat が登録） */
   occupiedBy(projectId: number): Occupied | null;
+  /** そのプロジェクトのチャットを、まとめて作業中に数えている間に fn を行う（chat が登録。触れないチャットがないことは、呼ぶ側が待ちを挟まずに確かめておく） */
+  holdChats<T>(projectId: number, fn: () => Promise<T>): Promise<T>;
   /** ノートのフォルダごと変わる・消える・しまう操作を断る理由（なければ null。meetingRecording が登録: 録音中・話者を付けている間のノートがある） */
   folderLock(projectId: number): string | null;
   /** 設定を変えたあと（変えた項目の名前。github が登録: PR の見張りを聞き直す） */
@@ -65,14 +66,14 @@ type DefaultedNewProject = Omit<NewProjectBody, "idea" | "init_git"> & { idea: s
 type DefaultedImportProject = Omit<ImportProjectBody, "init_git"> & { init_git: boolean };
 
 /** プロジェクトに作業中・作業場所の片付け中のチャットがあれば 409（フォルダを変える・git の管理を始めるなど、フォルダごと変わる操作の前に） */
-function requireNoBusyChat(ctx: ProjectsCtx, projectId: number, refusal: string) {
+export function requireNoBusyChat(ctx: ProjectsCtx, projectId: number, refusal: string) {
   const occupied = ctx.hooks.occupiedBy(projectId);
   if (occupied === "held") throw new Conflict(WORKPLACE_HELD_NOTE);
   if (occupied === "busy") throw new Conflict(`作業中のチャットがあるので、${refusal}。終わってから（または中断してから）行ってください`);
 }
 
 /** ノートのフォルダを動かせない間なら 409（中で動いている録音などが、ノートを見失わない・しまったプロジェクトに書き続けないように） */
-function requireNoFolderLock(ctx: ProjectsCtx, projectId: number, refusal: string) {
+export function requireNoFolderLock(ctx: ProjectsCtx, projectId: number, refusal: string) {
   const reason = ctx.hooks.folderLock(projectId);
   if (reason) throw new Conflict(`${reason}ので、${refusal}。済んでから行ってください`);
 }
@@ -81,7 +82,7 @@ function requireNoFolderLock(ctx: ProjectsCtx, projectId: number, refusal: strin
  * Kickoff が用意したプロジェクト（共通。ノートのフォルダと作業場所は持ち主の機能が店で直に変える）は、利用者の操作の関数から変えさせない
  * （名前・フォルダ・アーカイブ・並び・ゴミ箱を変えると、持ち主の機能が見失う。共通は 1 つだけで、しまうと戻す手段もない）
  */
-function requireUserProject(project: Project, refusal: string) {
+export function requireUserProject(project: Project, refusal: string) {
   if (!isUserProject(project)) throw new Conflict(`Kickoff が用意したプロジェクトなので、${refusal}`);
 }
 
@@ -109,7 +110,7 @@ function requirePatchable(project: Project, input: ProjectPatch) {
  * そのフォルダ（実体のパス。inspectWorkspace の path・git_root）を本体にしているプロジェクト（except は除く）。
  * 登録したパスがシンボリックリンクを含む（/tmp → /private/tmp など）こともあるので、登録したパスの実体とも比べる
  */
-function projectAt(ctx: ProjectsCtx, realPath: string, except?: number) {
+export function projectAt(ctx: ProjectsCtx, realPath: string, except?: number) {
   const same = (p: Project) => p.id !== except && (p.repo_path === realPath || realPathOrSelf(p.repo_path) === realPath);
   // 同じフォルダのプロジェクトがゴミ箱にあれば、新しく登録せず戻してもらう（フォルダは 1 つのプロジェクトにだけ登録できる）
   const trashed = trashedProjectAt(ctx.projects, same);
@@ -182,46 +183,6 @@ export function updateProject(ctx: ProjectsCtx, project: Project, input: Project
     { toEnd: regrouped || restored },
   );
   ctx.hooks.afterUpdate(project, Object.keys(input).filter((key) => input[key as keyof typeof input] !== undefined));
-  return updated;
-}
-
-/**
- * プロジェクトのフォルダ（本体）を変える（フォルダを移した・別の場所に置き直したとき）。取り込みと同じ決まりで確かめ、
- * ほかのプロジェクトのフォルダなら 409、作業中のチャットがあれば 409。チャット・設定はそのまま引き継ぎ、本体で作業するチャットは次から新しいフォルダで動く
- * （Claude Code の会話は作業フォルダが変わっても続く）。選んだフォルダをそのまま本体にする（git のリポジトリの中のフォルダでもよい）。
- * ワークツリーで作業していたチャットは、同じリポジトリの中で変えたなら同じワークツリーの中の新しいフォルダへ、そうでなければ本体へ付け替える（worktreeMoves）。
- * どのチャットも作業フォルダが変わるので、区切り（作業場所を移した区切り）を置いて会話を新しいセッションに写す
- */
-export async function changeProjectFolder(ctx: ProjectsCtx, project: Project, input: Required<ProjectRepoPathBody>): Promise<Project> {
-  requireUserProject(project, "フォルダを変えられません");
-  // git の初期化（フォルダを書き換える）より前に、重なり・作業中を確かめる
-  const info = await inspectWorkspace(input.path);
-  if (info.path === realPathOrSelf(project.repo_path)) return project;
-  const existing = projectAt(ctx, info.path, project.id);
-  if (existing) throw new Conflict(`このフォルダは「${existing.name}」として登録済みです`);
-  requireNoBusyChat(ctx, project.id, "フォルダを変えられません");
-  const repoPath = await prepareImportedWorkspace(input.path, input.init_git);
-  // ワークツリーで作業していたチャットの付け替え（同じリポジトリなら同じワークツリーの中の新しいフォルダ、そうでなければ本体）
-  const moves = await worktreeMoves(project.repo_path, repoPath);
-  const updated = ctx.projects.update(project.id, { repo_path: repoPath });
-  // チャットの作業場所を移す（作業フォルダが変わるので、会話を新しいセッションに写して区切りを置く）
-  await ctx.hooks.afterRepoMove(project, moves);
-  return updated;
-}
-
-/**
- * Kickoff が用意したプロジェクト（共通）のフォルダ（本体とノートのフォルダ）を変える（持ち主の機能だけが呼ぶ。利用者が使う関数は changeProjectFolder で、共通は断る）。
- * 作業中のチャットがあれば 409。本体が変わればチャットは changeProjectFolder と同じく、作業場所を付け替え、区切りを置いて会話を新しいセッションに写す
- * （ノートのフォルダだけなら作業場所は変わらないので、区切りを置かない）
- */
-export async function changeOwnedProjectFolder(ctx: ProjectsCtx, project: Project, folders: { repo_path: string; note_dir: string | null }): Promise<Project> {
-  if (isUserProject(project)) throw new Conflict("利用者が作ったプロジェクトのフォルダは、プロジェクトの設定から変えてください");
-  requireNoBusyChat(ctx, project.id, "フォルダを変えられません");
-  if (folders.note_dir !== project.note_dir) requireNoFolderLock(ctx, project.id, "ノートのフォルダを変えられません");
-  if (folders.repo_path === project.repo_path) return ctx.projects.update(project.id, folders);
-  const moves = await worktreeMoves(project.repo_path, folders.repo_path);
-  const updated = ctx.projects.update(project.id, folders);
-  await ctx.hooks.afterRepoMove(project, moves);
   return updated;
 }
 

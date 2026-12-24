@@ -21,7 +21,7 @@ import type { PurgeContext, StoredTrashItem, TrashApi, TrashKindDef } from "@/fe
 export interface ChatTrashDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash">;
   trashBin: Pick<TrashApi, "addRecord">;
-  runner: { requireIdle(chatId: number, action: string): void; forget(chatId: number): void };
+  runner: { isBusy(chatId: number): boolean; requireIdle(chatId: number, action: string): void; forget(chatId: number): void };
 }
 
 /** 本当に消すときに使うもの */
@@ -79,13 +79,13 @@ export function trashChatRows(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?
 
 /**
  * ノートと一緒に、そのノートのチャット（フォルダならその中のノートのもの。子孫も）をゴミ箱の同じ行に入れる（一覧には 1 行で出る。戻すと固定も戻る。作業中のものはそのまま）。
- * 入れたチャットの数を返す
+ * 作業場所を移している間も作業中に数えるので、会話を写している途中のチャットや、プロジェクトのフォルダを変えていて順を待っているチャットも残る。入れたチャットの数を返す
  */
 export function trashNoteChats(deps: Omit<ChatTrashDeps, "trashBin">, projectId: number, notePath: string, itemId: string): number {
   const ids: number[] = [];
   for (const chat of deps.store.chats.noteChats(projectId, notePath)) {
     const family = [chat, ...descendantsOf(deps.store.chats, chat.id)];
-    if (family.some((c) => c.status === "running")) continue;
+    if (family.some((c) => deps.runner.isBusy(c.id))) continue;
     ids.push(...family.map((c) => c.id));
   }
   if (ids.length === 0) return 0;

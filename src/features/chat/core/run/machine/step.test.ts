@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_OUTBOX, newMessage } from "@shared/chat/outbox";
 import { step } from "./step";
-import { initialRunState, noCompaction } from "./state";
+import { initialRunState, noCompaction, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env, RunEvent, TurnPhase } from "./types";
 
 const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false, trustHold: () => null, workplaceHeld: () => false, noteWait: () => null };
@@ -124,6 +124,21 @@ test("書き直し: 次に送る指示を書き直している間は送らず、
   assert.deepEqual(kinds(run(held.s, [{ type: "queue", commands: [{ op: "edit", id: "い", text: "直した" }] }]).effects), ["edit_timer", "start:message:直した:held"]);
 });
 
+test("書き直し: 預かりの吹き出しから書き直している行は、送信待ちへ移っても同じ行のまま続けられる（書き直しが終わるまで送らず、保存したら直した文を送る）", () => {
+  const left = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, now: [row("い")], later: [row("次")] } };
+  // 起動したとき: 移ったあとで、開いたままの書き直しの欄が知らせてくる
+  const parked = run(left, [{ type: "park_now" }, { type: "editing", lane: "now", ids: ["い"] }, { type: "send_next" }]);
+  assert.deepEqual([kinds(parked.effects), waitingEdit(parked.s)], [["edit_timer"], true]);
+  // 書き直している途中で通信が切れた: 移っても、書き直し中の印は残る
+  const cut = run({ ...turn(), outbox: left.outbox, editing: { now: ["い"], later: [] } }, [{ type: "turn_ended", outcome: { status: "failed", network: true } }, { type: "forget_recovery" }, { type: "queue", commands: [{ op: "set_paused", paused: false }] }]);
+  assert.equal(waitingEdit(cut.s), true);
+  for (const { s } of [parked, cut]) {
+    assert.deepEqual(kinds(run(s, [{ type: "queue", commands: [{ op: "edit", id: "い", text: "直した" }] }]).effects), ["edit_timer", "start:message:直した:queue"]);
+    // やめた・持ち時間で外れたら、元の文を送る
+    assert.deepEqual(kinds(run(s, [{ type: "editing", lane: "now", ids: [] }]).effects), ["edit_timer", "start:message:い:queue"]);
+  }
+});
+
 test("預かりの行を外す・書き直すのは、いまの作業に足している途中なら 409（列にない・書き直せないが先。書き直している行の保存は通す）", () => {
   const telling = { ...turn({ telling: "い" }), outbox: { ...EMPTY_OUTBOX, now: [row("い"), row("う")], later: [row("2")] } };
   const conflict = { do: "reject", status: 409, message: "圧縮のあとで順に伝えている途中です。少し待ってからやり直してください" };
@@ -172,8 +187,40 @@ test("準備の間・作業の終わりにすることの間に止めると、�
   assert.deepEqual([kinds(settled.effects), settled.s.phase, texts(settled.s, "now"), texts(settled.s, "later")], [[], { kind: "idle" }, [], ["いま", "次"]]);
   // 終了に入ってから済んだときも同じ（始めても途中で切れる）
   assert.deepEqual(run(settling, [{ type: "settled", closing: true }]).s, settled.s);
-  // 片付けで止めた送信待ちに、移したあとの続きが入るなら、送らなかったことを残す（止めてある送信待ちは、次に起動したときに聞かない）
+  // 片付けで止めた送信待ちに、移したあとの続きが入る: 続きは線の上に置き、止めていたものは線の下で待つ（続きを、次に起動したときに聞けるように）
   const continued: ChatRunState = { ...settling, outbox: { ...EMPTY_OUTBOX, paused: true, now: [{ ...row("続き"), workplace_continuation: true }], later: [row("次")] } };
   const closed = run(continued, [{ type: "settled", closing: true }]);
-  assert.deepEqual([kinds(closed.effects), texts(closed.s, "later")], [["record"], ["続き", "次"]]);
+  assert.deepEqual([closed.effects, texts(closed.s, "later"), closed.s.outbox.paused, closed.s.outbox.stops], [[], ["続き", "次"], false, [1]]);
+});
+
+test("アプリを終えるところでは、預かり・送信待ちから新しい作業を始めずに残す（準備が済んだ・送信待ちの次を送る・線を外した・書き直しが終わった）", () => {
+  const left = (patch: Partial<ChatRunState["outbox"]>): ChatRunState => ({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, ...patch } });
+  const cases: [ChatRunState, RunEvent[]][] = [
+    [left({ now: [row("いま")], later: [row("次")] }), [{ type: "begin", why: "move_workplace" }, { type: "prepared", next: "deliver" }]],
+    [left({ later: [row("次")] }), [{ type: "begin", why: "switch_provider" }, { type: "prepared", next: "send_next" }]],
+    [left({ later: [row("次")] }), [{ type: "send_next" }]],
+    [left({ later: [row("次")], stops: [0] }), [{ type: "queue", commands: [{ op: "set_stops", stops: [] }] }]],
+    [{ ...left({ now: [row("いま")] }), editing: { now: ["いま"], later: [] } }, [{ type: "edit_hold_expired", lane: "now" }]],
+  ];
+  const starts = (effects: Effect[]) => kinds(effects).filter((kind) => kind.startsWith("start:")).length;
+  for (const [s, events] of cases) {
+    assert.equal(starts(run(s, events).effects), 1);
+    const closing = run(s, events, { shuttingDown: true });
+    assert.deepEqual([starts(closing.effects), closing.s.phase, texts(closing.s, "now"), texts(closing.s, "later")], [0, { kind: "idle" }, texts(s, "now"), texts(s, "later")]);
+  }
+});
+
+test("起動したとき: 前回から残った預かりは、送った順のまま送信待ちの頭へ移す（圧縮後指示は預かりのまま。移すものがなければ何も変えない）", () => {
+  const post = row("圧縮後", { post_compact: true });
+  const left: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, now: [post, row("い"), row("う")], later: [row("次")] } };
+  const parked = run(left, [{ type: "park_now" }]);
+  assert.deepEqual([parked.effects, texts(parked.s, "now"), texts(parked.s, "later")], [[], ["圧縮後"], ["い", "う", "次"]]);
+  // 「いま」は止めていても・線があっても送るものなので、線の上に置く（止めているのは、移した行のあとの線に置き換える）
+  const cases: [Partial<ChatRunState["outbox"]>, number[]][] = [[{ stops: [1] }, [3]], [{ stops: [0] }, [2]], [{ paused: true }, [2]], [{ paused: true, stops: [0, 1] }, [2, 3]]];
+  for (const [patch, stops] of cases) {
+    const { outbox } = run({ ...left, outbox: { ...left.outbox, ...patch } }, [{ type: "park_now" }]).s;
+    assert.deepEqual([outbox.later.map((m) => m.text), outbox.paused, outbox.stops], [["い", "う", "次"], false, stops]);
+  }
+  const none: ChatRunState = { ...left, outbox: { ...left.outbox, now: [post] } };
+  assert.equal(run(none, [{ type: "park_now" }]).s, none);
 });

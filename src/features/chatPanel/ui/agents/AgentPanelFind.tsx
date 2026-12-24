@@ -2,6 +2,7 @@ import { useState } from "react";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { FindBar } from "@/foundation/ui/kit/FindBar";
+import { behindModal } from "@/foundation/ui/lib/overlays";
 import { lastPressedElement } from "@/features/chat/ui";
 import { openEditorFind } from "@/foundation/ui/code/editorFind";
 import { chatPanelKeys } from "@/features/chatPanel/ui/keys";
@@ -26,7 +27,7 @@ export function AgentPanelFind({ panelKey }: { panelKey: string }) {
       const panel = [...document.querySelectorAll<HTMLElement>(`[data-panel-key="${CSS.escape(panelKey)}"]`)].find(
         (p) => p.offsetParent && (p.contains(active) || (idle && p.contains(lastPressedElement()))),
       );
-      if (!panel) return;
+      if (!panel || behindModal(panel)) return;
       const focusedHere = panel.contains(active);
       // エディタ（ノートの CodeMirror）の中なら、その検索に任せる
       if (active?.closest(".cm-editor, .monaco-editor")) return;

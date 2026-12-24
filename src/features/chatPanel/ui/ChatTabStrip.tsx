@@ -1,15 +1,16 @@
 import "./ChatTabStrip.css";
 import type { CSSProperties } from "react";
+import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { PANEL_TAB_GROUP_COLORS } from "@/foundation/ui/storage/storageKeys";
+import { openChat } from "@/features/chat/ui";
 import { BucketColorItem, isHuedGrouping } from "@/features/chatList/ui";
 import { useGroupsOf } from "@/features/groups/ui";
-import { chatTab, kindOf, openTab, panelSettings, type StripProps, type TabGroupLookup, type TabLook } from "@/features/panel/ui";
+import { chatKey, chatTab, kindOf, openTab, panelSettings, tabGroupAttrs, type StripProps, type TabGroupLookup, type TabLook } from "@/features/panel/ui";
 import { ClusterShortItem } from "./clusters/ClusterShortItem";
 import { HiddenGroupItems } from "./clusters/HiddenGroupItems";
 import { TabClusterHead } from "./clusters/TabClusterHead";
-import { paneIndexOf } from "./clusters/tabClusters";
 import { joinDropHandlers, useClusterTabDrop } from "./clusters/useClusterTabDrop";
 import { useTabStrip } from "./clusters/useTabStrip";
 import { ArchivedChatsItem } from "./tabs/ArchivedChatsItem";
@@ -19,15 +20,15 @@ import { openNewChat } from "./drafts/panelDrafts";
 /**
  * チャットのパネル・チャットの別ウィンドウ・チャットの画面の右の欄のタブの並べ方（欄の Strip）。
  * タブのまとめ方（グループ別・作業場所別）を選んでいるときは、まとまりごとに頭に名前を付けて並べる（並べ方は useTabStrip。
- * ブラウザのタブのグループと同じ。まとまりの中はペインの並びのまま。ドラッグで落とす位置は見た目の並びからペインの並びに直す）。
+ * ブラウザのタブのグループと同じ。まとまりの中はペインの並びのまま）。
  * タブに出す項目（「表示」のメニューの「タブに出す項目」）とタブに添えるグループ名もここで決める
  */
 export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: StripProps) {
   const active = pane.active;
-  const strip = useTabStrip(panel, pane, home, active);
+  const strip = useTabStrip(panel, pane, home, active, dragging);
   const { clusters, display } = strip;
   // グループ別のとき、チャットのタブをほかのグループのまとまり（No Chat Group も）に落とすと、そのグループへ移す。タスク別のときは、そのタスクにつなぐ（タスクなしなら外す）
-  const tabDrop = useClusterTabDrop(panel, dragging, strip.grouping === "group" || strip.grouping === "task");
+  const tabDrop = useClusterTabDrop(panel, dragging, strip.grouping === "group" || strip.grouping === "task", strip.clusterOf);
   // タブに添えるグループ名（タブのプロジェクトごとに 1 回だけ読む）
   const groupsOf = useGroupsOf(panel.tabs.flatMap((t) => kindOf(t).projectOf(t) ?? []));
   const groupOf: TabGroupLookup = (projectId, groupId) => {
@@ -37,15 +38,17 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   // タブに出す項目（表示のメニューで選んだもの。まとめ方の項目はまとまりのチップに出るので出さない）
   const [hiddenTabFields] = useSetting(panelSettings.tabHidden);
   const look: TabLook = { show: (field) => tabFieldShown(field as TabField, hiddenTabFields, strip.grouping), groupOf };
-  // タスクのまとまりの中のタブは、名前に番号と状態を重ねない（まとまりのチップに出ている。タブは自分のタスクのまとまりに入るので、固定などほかのまとまりでだけ出す）
+  // タスクのまとまりの中のタブは、名前に番号と状態を重ねない（まとまりのチップに出ている。タブは自分のタスクのまとまりに入るので、アーカイブ済みなどほかのまとまりでだけ出す）
   const taskLook: TabLook = { ...look, show: (field) => field !== TASK_LABEL_FIELD && look.show(field) };
   const tab = (key: string, i: number, l: TabLook = look) => renderTab(key, i, display.length, l);
+  // チップの一覧の行を押したとき: この欄のタブで開く。タブで開いていない子チャット（親のまとまりに数えたもの）は、サイドバーの子の行と同じ開き方
+  const openListed = (chat: Chat) => (chat.parent_chat_id !== null && !panel.tabs.some((t) => t.key === chatKey(chat.id)) ? openChat(chat) : openTab(panel.key, chatTab(chat)));
   // まとめないときは、タブの列の左端（横にスクロールしても動かない位置）に「チャット」のチップ
   const lead = !clusters && strip.showChat && home && strip.allChats.length > 0 && (
     <TabClusterHead
       cluster={{ key: "all", kind: "all", label: "チャット", title: "このパネルのチャット", tabs: strip.known }}
       chats={strip.allChats}
-      onOpen={(chat) => openTab(panel.key, chatTab(chat))}
+      onOpen={openListed}
       all
       popoverTitle="状態ごとのチャット"
     />
@@ -63,13 +66,14 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
               className={cx("panel-tab-group", hue === null && "plain", collapsed && "collapsed", tabDrop.classFor(c))}
               // --cluster-tabs: 見せているタブの数（まとまりをどこまで細くできるかを CSS で決める）
               style={{ ...(hue === null ? {} : { "--hue": hue }), "--cluster-tabs": shown.length } as CSSProperties}
+              {...tabGroupAttrs(c.key)}
               {...strip.reorder.attrsFor(c)}
               {...joinDropHandlers(strip.reorder.dropProps(c), tabDrop.dropProps(c))}
             >
               <TabClusterHead
                 cluster={c}
                 chats={strip.clusterChats(c)}
-                onOpen={(chat) => openTab(panel.key, chatTab(chat))}
+                onOpen={openListed}
                 collapsed={collapsed}
                 onToggleCollapsed={c.tabs.length > 0 ? () => strip.toggleCollapsed(c) : undefined}
                 dragProps={strip.reorder.handle(c)}
@@ -106,9 +110,7 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
     {
       lead,
       grouped: clusters !== null,
-      toPaneIndex: (i) => paneIndexOf(i, display, pane.tabs),
-      // 一覧のペインの中でのチャットのタブの並べ替えは、サイドバーの手動の並びを変える
-      reorder: (key, i, after) => pane.tabs.includes(key) && strip.reorderChatTab(key, i, after),
+      placeOf: strip.placeOf,
     },
   );
 }

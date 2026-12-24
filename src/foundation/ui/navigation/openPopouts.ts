@@ -2,7 +2,7 @@
 // 流れの中のカードが「別ウィンドウで表示中」を出し、同じものを右の欄などにもう 1 つ開かないために使う
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
-import { parsePopout, popoutPath, type PopoutRoute } from "./popout";
+import { parsePopout, popoutKey, popoutPath, type PopoutRoute } from "./popout";
 import { MAIN_WINDOW_ID } from "./windowId";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -73,14 +73,28 @@ export interface OpenPopout {
   route: PopoutRoute;
 }
 
-/** 開いている別ウィンドウ（読めない行き先は除く。開いた・閉じたら描き直す。⌘K が、ほかのウィンドウにあるものを探すとき） */
-export function useOpenPopouts(): readonly OpenPopout[] {
-  useEffect(watchPopouts, []);
-  const routes = useCell(openRoutes);
-  return [...routes].flatMap((id) => {
+const parsed = (routes: ReadonlySet<string>): readonly OpenPopout[] =>
+  [...routes].flatMap((id) => {
     const route = parsePopout(id);
     return route ? [{ id, route }] : [];
   });
+
+/** 開いている別ウィンドウ（読めない行き先は除く。いまの一覧を読むだけ。変わったら知りたいときは subscribeOpenPopouts） */
+export function openPopouts(): readonly OpenPopout[] {
+  watchPopouts();
+  return parsed(openRoutes.get());
+}
+
+/** 別ウィンドウが開いた・閉じたら listener を呼ぶ。やめるときは返り値を呼ぶ */
+export function subscribeOpenPopouts(listener: () => void): () => void {
+  watchPopouts();
+  return openRoutes.subscribe(listener);
+}
+
+/** 開いている別ウィンドウ（読めない行き先は除く。開いた・閉じたら描き直す。⌘K が、ほかのウィンドウにあるものを探すとき） */
+export function useOpenPopouts(): readonly OpenPopout[] {
+  useEffect(watchPopouts, []);
+  return parsed(useCell(openRoutes));
 }
 
 /**
@@ -89,7 +103,8 @@ export function useOpenPopouts(): readonly OpenPopout[] {
  */
 export function focusWindow(id: string): boolean {
   const windows = globalThis.window?.kickoff?.windows;
-  if (!windows || !windowIsOpen(id)) return false;
-  void (id === MAIN_WINDOW_ID ? windows.focusMain() : windows.openPopout(id, "", null)).catch(() => {});
+  const route = parsePopout(id);
+  if (!windows || !windowIsOpen(id) || (id !== MAIN_WINDOW_ID && !route)) return false;
+  void (route ? windows.openPopout(id, popoutKey(route), "", null) : windows.focusMain()).catch(() => {});
   return true;
 }

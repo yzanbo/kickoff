@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import { test } from "vitest";
-import type { ProjectGroupLayout } from "@shared/projects/groups";
+import type { ProjectGroupLayout, ProjectSection } from "@shared/projects/groups";
 import { projectSections } from "@shared/projects/groups";
 import { makeProject, makeProjectGroup } from "@shared/projects/testing";
 import { projectDropPlan } from "./projectDropPlan";
@@ -56,6 +57,33 @@ test("projectDropPlan: 固定の境をまたいだら自分の側の端に寄せ
 test("projectDropPlan: 寄せた先の隣が隠れていれば、線は乗っている所へ向かって初めに見えているものに出す（入る位置は変えない）", () => {
   assert.deepEqual(onto(22, 11, "before", [12]), { kind: "place", groupId: 1, ids: [11, 12, 22, 13, 14, 21, 31], line: { id: 11, side: "after" } });
   assert.deepEqual(onto(21, 14, "after", [13]), { kind: "place", groupId: 1, ids: [11, 12, 21, 13, 14, 22, 31], line: { id: 14, side: "before" } });
+});
+
+// 並べる projectSections と落とす先の projectDropPlan が同じ順位を読んでいることを、全部の固定の組と運び方で、画面に出る並びと突き合わせて見る
+test("projectDropPlan: 落とした所にそのまま入れて projectSections で並べ直した並びと同じになり、並びも所属も変わらないときだけ null", () => {
+  const two: ProjectGroupLayout = { groups: [makeProjectGroup(1), makeProjectGroup(2)], ungrouped_position: null };
+  const groupIds = [1, 1, 1, 2, null];
+  const idsOf = (shown: readonly ProjectSection[]) => shown.map((s) => s.projects.map((p) => p.id));
+  for (let pins = 0; pins < 2 ** groupIds.length; pins++) {
+    const before = projectSections(groupIds.map((group_id, i) => makeProject(i + 1, { group_id, pinned: ((pins >> i) & 1) === 1 })), two);
+    const all = before.flatMap((s) => s.projects);
+    for (const moving of all) {
+      const rest = all.filter((p) => p !== moving);
+      for (const over of rest) {
+        for (const side of ["before", "after"] as const) {
+          const at = rest.indexOf(over) + (side === "after" ? 1 : 0);
+          const dropped = [...rest.slice(0, at), { ...moving, group_id: over.group_id }, ...rest.slice(at)];
+          const after = idsOf(projectSections(dropped.map((p, i) => ({ ...p, position: i })), two));
+          const plan = projectDropPlan(before, moving.id, { kind: "project", id: over.id, side }, () => true);
+          const drag = `固定 ${all.filter((p) => p.pinned).map((p) => p.id)}: ${moving.id} を ${over.id} の ${side} へ`;
+          assert.deepEqual(
+            { drag, plan: plan?.kind === "place" ? { groupId: plan.groupId, ids: plan.ids } : plan },
+            { drag, plan: isDeepStrictEqual(after, idsOf(before)) ? null : { groupId: over.group_id, ids: after.flat() } },
+          );
+        }
+      }
+    }
+  }
 });
 
 test("projectDropPlan: 並びにないもの（アーカイブしたもの・消えたもの）は動かさず、落とす先にもならない", () => {

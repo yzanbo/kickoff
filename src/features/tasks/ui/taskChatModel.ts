@@ -5,7 +5,7 @@ import { STATE_LOOKS, summarizeStates } from "@shared/chat/stateLooks";
 import { chatName, type AgentState, type Chat } from "@shared/chat/types";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
-import { splitArchived } from "@/foundation/ui/kit/ArchivedFold";
+import { splitArchived } from "@/foundation/ui/lib/splitArchived";
 import { ancestorsOf, byActive } from "@/features/chat/ui";
 
 /** そのチャットがいまこのタスクにつながっているか（チャットに添えたタスクで見る。コアが添えるのは同じプロジェクトのタスクだけ） */

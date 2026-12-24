@@ -1,18 +1,16 @@
 import "./ImageViewer.css";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useState, type ReactNode } from "react";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { imageKeys } from "@/foundation/ui/kit/keys";
 import { rovingStep } from "@/foundation/ui/kit/list/roving";
+import { behindModal } from "@/foundation/ui/lib/overlays";
 import { ImageView, type ViewerImage } from "./ImageView";
 import { ViewerHead } from "./ViewerHead";
 
 export type { ViewerImage };
-
-/** 中の操作を、開いた元（送信待ちの行のダブルクリックで書き直す・発言の右クリックのメニューなど）に伝えない */
-const stop = (e: SyntheticEvent) => e.stopPropagation();
 
 /**
  * 画像を大きく見る（アプリの中で開く。外のブラウザには Kickoff のログインがないので開けない）。
@@ -41,7 +39,7 @@ export function ImageViewer({
   children?: ReactNode;
 }) {
   // 開いた直後はダイアログ自体にピントを置く（最初のボタンにピントの枠が出て、そこだけずれて見えないように）
-  const { ref: dialogRef, ...dialog } = useModalDialog({ focusSelf: true });
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, focusSelf: true });
   const list = children !== undefined ? [] : (images ?? (src ? [{ src, name }] : []));
   const [current, setCurrent] = useState(() => Math.min(Math.max(0, index), Math.max(0, list.length - 1)));
   const image = list[current];
@@ -52,7 +50,8 @@ export function ImageViewer({
     "keydown",
     (e) => {
       const step = rovingStep(e, imageKeys);
-      if (step === null) return;
+      // 上に ⌘K などを重ねている間は、そちらのキー
+      if (step === null || behindModal(dialogRef.current)) return;
       go(step);
       e.preventDefault();
       e.stopPropagation();
@@ -62,16 +61,7 @@ export function ImageViewer({
   );
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="image-viewer"
-      tabIndex={-1}
-      aria-label={image?.name ?? name}
-      onClose={onClose}
-      {...dialog.backdropProps}
-      onDoubleClick={stop}
-      onContextMenu={stop}
-    >
+    <dialog ref={dialogRef} className="image-viewer" tabIndex={-1} aria-label={image?.name ?? name} {...dialog.dialogProps}>
       {image ? (
         <ImageView
           // 前後へ移るたびに作り直し、「画面に合わせる」に戻す

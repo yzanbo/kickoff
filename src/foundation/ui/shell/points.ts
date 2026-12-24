@@ -4,7 +4,8 @@ import type { ComponentType, ReactNode } from "react";
 import { definePoint, type LazyPart } from "@/foundation/ui/points";
 import { createSignal } from "@/foundation/ui/store";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { onWindowMessage, postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
+import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 
 /** ステータスバーの項目 */
 export interface StatusBarItem {
@@ -80,7 +81,7 @@ const hostedInPopouts = (id: string): boolean => appHosts.items().some((h) => h.
 /** アプリのダイアログを開く（別ウィンドウに置かないダイアログは、メインのウィンドウへ送って開く。中身はウィンドウをまたげる値だけ） */
 export function openAppDialog<K extends AppDialogId>(id: K, ...args: DetailArgs<K>): void {
   const detail = args.length > 0 ? args[0] : null;
-  if (isPopoutWindow() && !hostedInPopouts(id)) postToMainWindow("appDialog", { id, detail });
+  if (isPopoutWindow() && !hostedInPopouts(id)) postToMainWindow("appDialog", { id, detail }, { show: "over" });
   else appDialogRequested.emit({ id, detail } as AppDialogRequest);
 }
 

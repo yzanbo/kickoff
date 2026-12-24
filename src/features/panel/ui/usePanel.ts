@@ -5,7 +5,7 @@ import { isLinkedTab, type TabPatch } from "@/features/panel/ui/state/panelState
 import { surfaceOf, useMountedPanel, usePanelState } from "@/features/panel/ui/state/panelStore";
 import { panelKey, type PanelScope, type PanelSurface, type SurfaceSpec } from "./surface";
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
-import { browserTab, chatKey, chatTab } from "@/features/panel/ui/tabData";
+import { browserTab, chatKey } from "@/features/panel/ui/tabData";
 
 export type { PanelTab } from "@/features/panel/ui/panelTypes";
 
@@ -15,14 +15,12 @@ export type PanelController = ReturnType<typeof usePanel>;
  * タブの中身（TabPageFrame）に渡す操作。欄の状態（タブ・配置）が変わっても同じ物なので、memo したタブの中身を描き直させない
  * （ほかのタブのチャットが変わってパネルの店が変わっても、そのタブだけが描き直る）
  */
-export type PanelPageOps = ReturnType<typeof panelOps> & {
-  /** 新しいチャットを送ったら、そのタブをできたチャットのタブに置き換える（同じペインの同じ位置のまま） */
-  replaceWithChat: (tabKey: string, chat: { id: number; project_id: number; title?: string }) => void;
-};
+export type PanelPageOps = ReturnType<typeof panelOps>;
 
 /** 欄の操作を住所に結びつけたもの（中身は state/actions.ts の関数） */
 function panelOps(key: string) {
   return {
+    /** 覚えておく名前（欄・画面ごと。panelKey） */
     key,
     /** ブラウザの新しいタブを開き、そのキーを返す（url がなければ空のページで、アドレス欄に入力して開く） */
     openBrowser: (url = "") => {
@@ -57,7 +55,7 @@ const NO_SYNC: NonNullable<SurfaceSpec["sync"]> = { useSync: () => {} };
  * 状態は欄・画面ごとに店（panelStore）が覚え、変え方は純粋関数（panelState の panelReducer）。ここでは読む・そろえる・束ねるだけ。
  * タブは上下・左右のペインに分けて並べられる（配置は paneLayout の木。自分で開くタブはピントのあるペインに、
  * サイドバーと連動して自動で足すチャットのタブは一覧のペイン（homePane。分けた元のペイン）に入る）。
- * 表示は Panel（Esc・⌘\ も Panel の usePanelShortcuts）。大きさ（幅・高さ・最大化）は欄の殻（ChatsTab・useToolPanel・useBottomPanel）が持つ。
+ * 表示と閉じるキーは Panel。大きさ（幅・高さ・最大化）は欄の殻（ChatsTab・useToolPanel・useBottomPanel）が持つ。
  * surface は欄（決まりは欄の項目 SurfaceSpec。タブのまとめ方も欄ごとに覚える）、scope はどの画面の欄か（プロジェクト・全プロジェクト "all"・チャット。
  * 状態はこれで覚え、チャットのタブはこの範囲のサイドバーに出ているチャットにそろえる）
  */
@@ -70,19 +68,7 @@ export function usePanel(surface: PanelSurface, scope: PanelScope) {
   // 持ち主がタブをそろえる（欄の決まりの sync。欄は描いている間に変わらないので、呼ぶ hook も変わらない）
   const sync = rules?.sync ?? NO_SYNC;
   sync.useSync(key, scope);
-  const actions = useMemo(() => panelOps(key), [key]);
-  const pageOps = useMemo<PanelPageOps>(
-    () => ({
-      ...actions,
-      key,
-      // 新しいチャットができたときの知らせは欄の決まり（URL をそのチャットにする・メインのウィンドウに知らせる）
-      replaceWithChat: (tabKey, chat) => {
-        actions.replaceTab(tabKey, chatTab(chat));
-        rules?.onChatCreated?.(chat);
-      },
-    }),
-    [actions, key, rules],
-  );
+  const pageOps = useMemo<PanelPageOps>(() => panelOps(key), [key]);
 
   // 欄の状態・設定が同じ間は同じ物を返す（チャットの画面が描き直っても、右の欄のパネル（memo）を描き直させない）
   return useMemo(() => {
@@ -93,8 +79,6 @@ export function usePanel(surface: PanelSurface, scope: PanelScope) {
       ...pageOps,
       /** タブの中身に渡す操作（欄の状態が変わっても同じ物） */
       pageOps,
-      /** 覚えておく名前（欄・画面ごと。panelKey） */
-      key,
       tabs,
       surface,
       /** 出すタブの種類（欄の決まりの accepts） */
@@ -108,5 +92,5 @@ export function usePanel(surface: PanelSurface, scope: PanelScope) {
       /** 欄でこのチャットを表示しているか（カードを選択中として見せる。分割していれば、どれかのペインで） */
       isShowing: (chatId: number) => isShowingTab(chatKey(chatId)),
     };
-  }, [pageOps, key, state, tabs, layout, panelOpen, surface, rules]);
+  }, [pageOps, state, tabs, layout, panelOpen, surface, rules]);
 }

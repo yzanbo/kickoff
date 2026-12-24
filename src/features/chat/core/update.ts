@@ -112,7 +112,7 @@ function requireFamilyIdle(d: ChatUpdateDeps, chat: Chat): void {
 }
 
 /** チャットを変えるルートで断る理由の応答（名前の空・長さは本文の確かめが先に 400 にする） */
-export const HTTP_REFUSALS: Record<ChatUpdateRefusal, () => Error> = {
+const HTTP_REFUSALS: Record<ChatUpdateRefusal, () => Error> = {
   title_empty: () => new Invalid("名前が空です"),
   title_long: () => new Invalid("名前が長すぎます"),
   child_group: () => new Invalid("子チャットはグループに入りません（グループを変えられるのは親のないチャットだけです）"),
@@ -128,4 +128,9 @@ export function refusedAs<T>(fn: () => T, as: Record<ChatUpdateRefusal, () => Er
   } catch (e) {
     throw e instanceof ChatUpdateRefused ? as[e.kind]() : e;
   }
+}
+
+/** ルートからチャットを変える（全部を確かめてから変え、断るならその理由の応答）。変えたあとのチャット */
+export function updateChat(d: ChatUpdateDeps, target: Chat, patch: ChatPatch): Chat {
+  return applyChatUpdate(d.store.chats, refusedAs(() => planChatUpdate(d, target, patch), HTTP_REFUSALS)).chat;
 }

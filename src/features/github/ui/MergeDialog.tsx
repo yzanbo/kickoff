@@ -28,7 +28,7 @@ export const openMergeDialog = (projectId: number, detail: GitHubPullDetail, onM
  * 見張りを切っていれば、そのブランチのワークツリーを消す確認（confirmRemoveWorktree）をここから出す
  */
 export function MergeDialog({ projectId, detail, onMerged, onClose }: { projectId: number; detail: GitHubPullDetail; onMerged: () => void; onClose: () => void }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false });
   const [remembered, setRemembered] = useSetting(storage.settings.mergeMethod(projectId));
   const [method, setMethod] = useState<GitHubMergeMethod | null>(() => pickMergeMethod(remembered, detail.merge_methods));
   const action = useAction();
@@ -51,7 +51,7 @@ export function MergeDialog({ projectId, detail, onMerged, onClose }: { projectI
     );
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog github-merge" onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog github-merge" {...dialog.dialogProps}>
       <form
         className="app-dialog-body"
         onSubmit={(e) => {

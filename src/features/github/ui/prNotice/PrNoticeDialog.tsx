@@ -39,7 +39,6 @@ import { projectsApi, useProjects } from "@/features/projects/ui";
  * 「次回から表示しない」は、このプロジェクトの PR の見張り（pr_watch）を切る（片付けを手で行う人向け。設定の「GitHub」で戻せる）
  */
 export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNotice; gone: boolean; onClose: () => void }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false, focusSelf: true });
   const projectId = notice.project_id;
   const { projectName } = useProjects();
   const link = useLinkOpener();
@@ -63,6 +62,14 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   // ワークツリーを消すと決めて閉じた（閉じても「確認を閉じた」と覚えない。消せなかったときに、ほかのウィンドウ・次の起動でも知らせを出し直せるように。
   // 消せれば知らせは消える。「このままにする」・チャットだけの扱いは閉じたと覚える）
   const submitted = useRef(false);
+  const closed = () => {
+    // 見張りを切れば知らせごと消えるので、閉じた覚えは要らない
+    if (stopWatching) void projectsApi.updateProject(projectId, { pr_watch: false }).catch(reportFailure("PR の見張りを切れませんでした"));
+    // 片付けずに閉じたら、同じ PR では確認を出し直さない（印から開き直せる。片付けて知らせが消えていれば何もしない）
+    else if (!submitted.current && !notice.dismissed && !gone) void worktreesApi.dismissWorktreePr(projectId, notice.pr.number).catch(() => undefined);
+    onClose();
+  };
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose: closed, closeOnBackdrop: false, focusSelf: true });
   const effectiveChatAction = effectiveChatCleanup(chats.length, chatAction);
   const warnings = prNoticeWarnings(info.data, running, pinned, worktreeAction, effectiveChatAction);
   const nothing = prNoticeDoesNothing(worktreeAction, effectiveChatAction);
@@ -101,18 +108,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="dialog floating app-dialog pr-notice-dialog"
-      aria-label={prNoticeTitle(notice)}
-      onClose={() => {
-        // 見張りを切れば知らせごと消えるので、閉じた覚えは要らない
-        if (stopWatching) void projectsApi.updateProject(projectId, { pr_watch: false }).catch(reportFailure("PR の見張りを切れませんでした"));
-        // 片付けずに閉じたら、同じ PR では確認を出し直さない（印から開き直せる。片付けて知らせが消えていれば何もしない）
-        else if (!submitted.current && !notice.dismissed && !gone) void worktreesApi.dismissWorktreePr(projectId, notice.pr.number).catch(() => undefined);
-        onClose();
-      }}
-    >
+    <dialog ref={dialogRef} className="dialog floating app-dialog pr-notice-dialog" aria-label={prNoticeTitle(notice)} {...dialog.dialogProps}>
       <form
         className="app-dialog-body"
         onSubmit={(e) => {

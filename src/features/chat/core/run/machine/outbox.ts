@@ -1,10 +1,9 @@
 // 出す箱から次に出すものを決める（純粋）: 預かりの頭をいまの作業に足す・作業の終わりに預かりの頭を送る・送信待ちの頭を送る・送れない終わり方なら置いておく。
 // 行の出し入れそのものは @shared/chat/outbox
-import { addLater, moveOne, newMessage, reserve, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
-import { marksOf } from "@shared/chat/handoff";
+import { addTop, reserve, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { QueuedMessage } from "@shared/chat/types";
-import { chained, compactPhase, providerHandoffAllows, isBusy, queuePaused, waitingEdit } from "./state";
+import { compactPhase, providerHandoffAllows, isBusy, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env } from "./types";
 
 /** まだ会話がないので行えないとき */
@@ -14,19 +13,13 @@ export const NO_SESSION = {
 } as const;
 
 /**
- * 作業が送れない終わり方（通信の切断・使用枠の上限・アプリの終了）をしたときに、預かりを置いておく: 自分の指示は送信待ちの頭へ
- * （前からの送信待ちより先・送った順・印と引き継ぐ一続きの作業も。新しい行として足す）。圧縮後指示は送信待ちに入れずに預かりに残し、次に送った作業にそのまま伝える
+ * 作業が送れない終わり方（通信の切断・使用枠の上限・アプリの終了）をしたとき・起動したときに、預かりを置いておく: 自分の指示は、送った順のまま送信待ちのいちばん上へ
+ * （「いま」は止めていても・線があっても送るものなので、線より上に。止めていたら、移した行のあとの線に置き換える）。行はそのまま移す（画面で書き直している途中でも、
+ * 同じ行として続けられるように）。圧縮後指示は送信待ちに入れずに預かりに残し、次に送った作業にそのまま伝える。移すものがなければ同じ箱
  */
-export function parkNow(box: Outbox, env: OutboxEnv): Outbox {
-  let next: Outbox = { ...box, now: box.now.filter((m) => m.post_compact) };
-  box.now
-    .filter((m) => !m.post_compact)
-    .forEach((m, i) => {
-      const item = chained(newMessage(env, m.text, m.options, m.attachments, marksOf(m)), m.work_chain ?? null);
-      const added = addLater(next, item);
-      next = moveOne(added, item.id, i) ?? added;
-    });
-  return next;
+export function parkNow(box: Outbox): Outbox {
+  const own = box.now.filter((m) => !m.post_compact);
+  return own.length === 0 ? box : addTop({ ...box, now: box.now.filter((m) => m.post_compact) }, own);
 }
 
 /** 引き継ぎで選択を戻す行の選択を戻す（AI を切り替えた記録の queued_ids） */
@@ -111,15 +104,15 @@ export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
 /**
  * 作業していないときに、預かりの頭を新しい作業として送る（送信待ちより先。止めていても・線があっても）。残りはその作業に足す。
  * 頭を書き直している間は送らない（書き直しが終わったら送る）。プロジェクトの信頼で始められなければ、送れない終わり方と同じく送信待ちの頭へ置く。
- * 作業場所の片付け中なら、預かりのまま留める
+ * 作業場所の片付け中なら、預かりのまま留める。アプリを終えるところなら始めない（止める作業を集めたあとなので、始めると止める相手に入らない。残したものは起動したときに聞く）
  */
 export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   const head = s.outbox.now[0];
-  if (!head || isBusy(s) || s.editing.now.includes(head.id)) return s;
+  if (!head || env.shuttingDown || isBusy(s) || s.editing.now.includes(head.id)) return s;
   const cleaning = heldByWorkplace(s, env);
   if (cleaning) return cleaning;
   const held = heldByTrust(s, env, effects);
-  if (held) return { ...held, outbox: parkNow(held.outbox, env) };
+  if (held) return { ...held, outbox: parkNow(held.outbox) };
   return startItem({ ...s, outbox: { ...s.outbox, now: s.outbox.now.slice(1) } }, head, "held", effects);
 }
 
@@ -133,7 +126,7 @@ export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatR
 }
 
 /**
- * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
+ * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・アプリを終えるところ・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
  * 聞いている間・書き直しを待つ間・止めている・先頭の上に線があるときは送らない（列が空なら、すべて送ったあとの線も外す）。
  * プロジェクトの信頼で始められない・作業場所の片付け中・ノートの準備を待つときは、取り出さずに残す（消去の行も。順を変えない）。
  * 圧縮の行は圧縮し（始められなければ理由を残して次へ）、消去の行はその場で消して次へ（会話がなければそのまま次へ）
@@ -141,7 +134,7 @@ export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatR
 export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   let session = env.hasSession;
   for (;;) {
-    if (isBusy(s) || !providerHandoffAllows(env.providerHandoff)) return s;
+    if (env.shuttingDown || isBusy(s) || !providerHandoffAllows(env.providerHandoff)) return s;
     s = resetHandoffQueue(s, env);
     if (s.gates.restart?.queued) {
       if (s.outbox.later.length > 0) return s;

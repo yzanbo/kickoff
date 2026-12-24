@@ -1,7 +1,7 @@
 import type { DragEvent } from "react";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
-import { dragKind, useDragging } from "@/foundation/ui/kit/drag/dragKind";
+import { dragKind, useDragging, type DragFrom } from "@/foundation/ui/kit/drag/dragKind";
 import type { Chat } from "@shared/chat/types";
 import { knownChat } from "@/features/chat/ui";
 import { parseDraggedIds } from "./selection/selectionModel";
@@ -38,16 +38,19 @@ export const DRAFT_DRAG = dragKind<DraggedDraft>("application/x-kickoff-draft", 
 /** 並べ替えのドラッグの種類（チャットのグループ・タブのまとまりのチップ） */
 export const GROUP_DRAG_TYPE = "application/x-kickoff-group";
 
-/** 一覧の行のドラッグの絵を出し、次の回にまだ描いていない一覧の行もすべて描く（落とす先は並んだ行・カードの位置で決める）。count はまとめて運ぶ数 */
-const startRowDrag = (e: DragEvent, after?: () => void, count = 1) => startDragGhost(e, { count, after: () => (ensureAllRows(), after?.()) });
+/** ドラッグの間だけの見た目の state（after で入れ、done で戻す。startDragGhost と同じ） */
+interface WhileDragging {
+  after?: () => void;
+  done?: () => void;
+}
 
-/**
- * チャットのドラッグを始める（ids は運ぶチャット。draggedIds で選んだものから決める）。落とし先で ID を受け取れるようにし、2 つ以上なら絵に重なりと件数を付ける。
- * ドラッグ中の見た目の state は次の回（after）
- */
-export function startChatDrag(e: DragEvent, ids: readonly number[], after?: () => void) {
+/** 一覧の行のドラッグの絵を出し、次の回にまだ描いていない一覧の行もすべて描く（落とす先は並んだ行・カードの位置で決める）。count はまとめて運ぶ数 */
+const startRowDrag = (e: DragEvent, count = 1, { after, done }: WhileDragging = {}) => startDragGhost(e, { count, after: () => (ensureAllRows(), after?.()), done });
+
+/** チャットのドラッグを始める（ids は運ぶチャット。draggedIds で選んだものから決める）。落とし先で ID を受け取れるようにし、2 つ以上なら絵に重なりと件数を付ける */
+export function startChatDrag(e: DragEvent, ids: readonly number[], look?: WhileDragging) {
   CHAT_DRAG.start(e, ids);
-  startRowDrag(e, after, ids.length);
+  startRowDrag(e, ids.length, look);
 }
 
 /** 下書きのドラッグを始める */
@@ -56,8 +59,8 @@ export function startDraftDrag(e: DragEvent, draft: DraggedDraft) {
   startRowDrag(e);
 }
 
-/** いまチャットをドラッグしているか（ドラッグの間だけ出す落とし先。アーカイブ済みのまとまりがないときの「アーカイブ済み」など） */
-export const useChatDragging = (): boolean => useDragging(CHAT_DRAG);
+/** いま運んでいるチャットが来た所（運んでいなければ null。ドラッグの間だけ出す落とし先。アーカイブ済みのまとまりがないときの「アーカイブ済み」など） */
+export const useChatDragging = (): DragFrom | null => useDragging(CHAT_DRAG);
 
 /** 運んでいる ID のうち、読み込んだ一覧で分かるチャット */
 export const draggedChats = (ids: readonly number[]): Chat[] => ids.map(knownChat).filter((c) => c !== undefined);

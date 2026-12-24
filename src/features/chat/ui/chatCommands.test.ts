@@ -36,10 +36,14 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test("runChatCommand: アーカイブは確かめてから。一緒に選んだものも、アーカイブ済みを飛ばしてまとめる。全部アーカイブ済みなら何もしない", async () => {
   const { asked, archived } = answerAll();
-  assert.equal(runChatCommand("archive", makeChat(1), { bulk: [makeChat(1), makeChat(2, { archived_at: "2026-12-01T00:00:00Z" }), makeChat(3)] }), true);
+  const settled: number[] = [];
+  const onSettled = (done: readonly { id: number }[]) => void settled.push(...done.map((c) => c.id));
+  assert.equal(runChatCommand("archive", makeChat(1), { bulk: [makeChat(1), makeChat(2, { archived_at: "2026-12-01T00:00:00Z" }), makeChat(3)], onSettled }), true);
   await settle();
   assert.equal(asked.length, 1);
   assert.deepEqual(archived, [1, 3]);
+  // もうアーカイブ済みのものも、済んだものとして渡す
+  assert.deepEqual(settled, [1, 2, 3]);
   assert.equal(runChatCommand("archive", makeChat(4, { archived_at: "2026-12-01T00:00:00Z" })), false);
   assert.equal(runChatCommand("newChild", makeChat(4, { archived_at: "2026-12-01T00:00:00Z" })), false);
   await settle();

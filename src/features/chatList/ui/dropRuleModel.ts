@@ -3,6 +3,8 @@ import type { TaskDropTarget } from "./chatTasks";
 import type { DraggedDraft } from "./drag";
 import {
   acceptsDraftDrop,
+  DRAFT_NOT_HERE_REASON,
+  notHereReason,
   planArchiveDrop,
   planGroupDrop,
   planProjectMove,
@@ -70,20 +72,26 @@ export interface GroupTargetContext {
 /** グループへ落としたときの計画（チャットは planGroupDrop の計画、下書きはその下書き。ほかのウィンドウから運んだ下書きは落としたときに読む） */
 export type GroupTargetPlan = { kind: "chats"; plan: GroupDropPlan<Chat> } | { kind: "draft"; draft: DraggedDraft | undefined };
 
+/** グループへ落とせなかったときの、お知らせの見出し */
+export const GROUP_REFUSED = "グループへ移せません";
+
 /**
  * グループへ移す（planGroupDrop。下書きは、受けるなら同じプロジェクトのものだけ）。落とせない・ほかのプロジェクトのチャットを含むときだけ外へ渡さず、
  * ほかは外側の落とし先にも渡す（印だけ。ボードのタスクのレーンの中の列は、列とレーンの両方に印を付ける）。
- * ほかのウィンドウから運んだものも受ける（dragover では読めないので落とせることにし、落としたときに読んで決める）
+ * ほかのウィンドウから運んだものも受ける（dragover では読めないので落とせることにし、落としたときに読んで決める。受けないものを外側へ渡しても、
+ * 外側はほかのウィンドウからは受けないので、渡さずに理由を出す）
  */
 export const groupRule: TargetRule<GroupTargetContext, GroupTargetPlan> = {
   plan: ({ context }, dragged, lookup) => {
     if (dragged.kind === "draft") {
-      if (!context.draft || !acceptsDraftDrop(dragged.draft?.projectId, context.projectId)) return PASS;
+      if (!context.draft) return PASS;
+      if (!acceptsDraftDrop(dragged.draft?.projectId, context.projectId)) return dragged.local ? PASS : { kind: "blocked", reason: DRAFT_NOT_HERE_REASON };
       return { kind: "ok", plan: { kind: "draft", draft: dragged.draft }, note: null, passOn: true };
     }
     const v = planGroupDrop(dragged.chats, context, lookup);
+    if (v.kind === "pass" && !dragged.local) return { kind: "blocked", reason: notHereReason(dragged.chats, context.projectId) };
     if (v.kind !== "ok") return targetVerdict(v);
     return { kind: "ok", plan: { kind: "chats", plan: v.plan }, note: v.note, passOn: v.plan.foreign.length === 0 };
   },
-  otherWindow: true,
+  otherWindow: { refused: GROUP_REFUSED },
 };

@@ -9,7 +9,8 @@ import { makeProject } from "@shared/projects/testing";
 import type { Project } from "@shared/projects/types";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { bucketChats, type BucketContext } from "@/features/chatList/ui/testing";
+import { bucketChats, draftTaskPhase, type BucketContext } from "@/features/chatList/ui/testing";
+import type { SavedUngroupedSpot } from "@/features/groups/ui";
 import { archiveMatches } from "./archiveFilter";
 import { buildBoardModel, type BoardModel } from "./boardModel";
 import { boardLayout, DEFAULT_BOARD_VIEW, VIEW_COLUMNS, VIEW_KINDS, VIEW_LANES, type BoardKind, type BoardViewState } from "./layout";
@@ -104,9 +105,15 @@ const FEED_ITEMS: readonly FeedItem[] = [feedItem(4, 50), feedItem(2, 40), feedI
 /** モデルを作るときのデータの軸（アーカイブの絞り込みと、覚えた No Chat Group の位置（プロジェクト → 位置。なければ覚えていない）） */
 export interface BoardData {
   archive: BoardViewState["archive"];
-  ungroupedAt: Readonly<Record<number, number>>;
+  ungroupedAt: Readonly<Record<number, SavedUngroupedSpot>>;
+  /** グループに入っているチャット・下書きだけにする（No Chat Group が空になる） */
+  allGrouped?: boolean;
   /** プロジェクトのグループの並びと、全プロジェクトのボードに出すプロジェクト（省くと、グループなしのプロジェクト 1・2） */
   projectGroups?: { layout: ProjectGroupLayout; projects: Project[] };
+  /** 決まったチャットに足すチャット（フォルダの見つからない作業場所のチャットなど） */
+  more?: readonly Chat[];
+  /** 決まった下書きに足す下書き（プロジェクト 1。タスクにつなぐものなど） */
+  moreDrafts?: Readonly<Record<string, Partial<PlacedDraft>>>;
 }
 
 export const BASE_BOARD_DATA: BoardData = { archive: "all", ungroupedAt: {} };
@@ -115,8 +122,9 @@ export const BASE_BOARD_DATA: BoardData = { archive: "all", ungroupedAt: {} };
 export function boardModelOf(kind: BoardKind, state: BoardComboState, data: BoardData = BASE_BOARD_DATA): BoardModel<PlacedDraft> {
   const layout = boardLayout({ ...DEFAULT_BOARD_VIEW[kind], ...state, archive: data.archive }, kind);
   const projectId = kind === "project" ? 1 : undefined;
-  const chats = boardChats().filter((c) => archiveMatches(c, data.archive) && (projectId === undefined || c.project_id === projectId));
-  const drafts = BOARD_DRAFTS.filter((d) => projectId === undefined || d.projectId === projectId);
+  const chats = [...boardChats(), ...(data.more ?? [])].filter((c) => archiveMatches(c, data.archive) && (projectId === undefined || c.project_id === projectId) && (!data.allGrouped || c.group_id !== null));
+  const moreDrafts = Object.entries(data.moreDrafts ?? {}).map(([key, patch]) => draft(key, 1, patch));
+  const drafts = [...BOARD_DRAFTS, ...moreDrafts].filter((d) => (projectId === undefined || d.projectId === projectId) && (!data.allGrouped || d.group !== undefined));
   const projects = kind === "all" ? (data.projectGroups?.projects ?? [makeProject(1), makeProject(2)]) : undefined;
   const buckets = bucketChats(chats, { ...CONTEXT, by: layout.bucketBy, project: projectId, projects, drafts, keepEmpty: layout.keepEmpty });
   return buildBoardModel({
@@ -125,10 +133,11 @@ export function boardModelOf(kind: BoardKind, state: BoardComboState, data: Boar
     projectId,
     buckets,
     drafts,
+    draftPhase: (d) => draftTaskPhase(d, CONTEXT),
     feed: layout.feed ? { items: FEED_ITEMS, chats } : null,
     groupBuckets: (list, options) => bucketChats(list, { ...CONTEXT, ...options }),
-    groupCount: (id) => CONTEXT.groupsOf?.(id).length ?? 0,
-    savedUngroupedAt: (id) => data.ungroupedAt[id] ?? -1,
+    groupIds: (id) => CONTEXT.groupsOf?.(id).map((g) => g.id) ?? [],
+    savedUngroupedAt: (id) => data.ungroupedAt[id] ?? null,
     projectGroups: data.projectGroups?.layout ?? EMPTY_GROUP_LAYOUT,
   });
 }

@@ -27,9 +27,9 @@ function columnChip(column: ChatBucket<PlacedDraft>, count: number, chats: reado
 
 /**
  * 状態の列 1 本（作業中・回答待ち・未読・既読・失敗。タスクの状態の列なら 仕様・設計・実装・レビュー・完了確認・完了・取消・タスクなし。カンバン・レーンで共通）。
- * 描くのはモデルの列（boardModel.ts）: 見出しの件数はアーカイブしていないものと列の頭の下書き（タスクの状態の列のタスクなしだけ）、
+ * 描くのはモデルの列（boardModel.ts）: 見出しの件数はアーカイブしていないものと列の頭の下書き（タスクの状態の列だけ。送るとつなぐタスクの大グループの列に出る）、
  * アーカイブ済みは列のいちばん下の閉じたまとまり（サイドバーと同じ。リストでは最後の ArchivedListSection にまとめるので null）。
- * 既読の列には、すべてアーカイブするボタン。list のときはリストのまとまり（カードの囲いなし）
+ * 既読の列には、すべてアーカイブするボタン。見出しの右クリックで、列に並ぶチャットをまとめて既読にする。list のときはリストのまとまり（カードの囲いなし）
  */
 export function StateColumn({
   column,
@@ -49,7 +49,11 @@ export function StateColumn({
   const { bucket, active, drafts, archived } = column;
   return (
     <section className={list ? "list-group" : "board-column"}>
-      <ColumnHead chip={columnChip(bucket, active.length + drafts.length, active)} action={bucket.column === "read" ? <ArchiveAllButton chats={active} /> : undefined} />
+      <ColumnHead
+        chip={columnChip(bucket, active.length + drafts.length, active)}
+        action={bucket.column === "read" ? <ArchiveAllButton chats={active} /> : undefined}
+        chats={[...active, ...(archived?.items ?? [])]}
+      />
       <ColumnBody list={list}>
         <ArchivableItems
           active={active}
@@ -81,7 +85,7 @@ function DraftColumn({ drafts, list = false, showProject = false }: { drafts: re
 }
 
 /**
- * ボードの列: いちばん左に下書き（モデルの draftColumn。タスクの状態の列では null で、下書きはタスクなしの列の頭）、続けて状態の列（ボードとレーンの中で共通）。
+ * ボードの列: いちばん左に下書き（モデルの draftColumn。タスクの状態の列では null で、下書きは送ると入る列の頭）、続けて状態の列（ボードとレーンの中で共通）。
  * アーカイブ済みのまとまりの開閉は、foldPlace（ボード）と列のキーで覚える。showDraftProject: 下書きにプロジェクトのバッジを付ける（全プロジェクトのボード）
  */
 export function StateColumns({
@@ -106,7 +110,7 @@ export function StateColumns({
 }
 
 /**
- * リスト表示のまとまり: 下書き → 状態ごと → いちばん下にアーカイブ済み（中を状態ごとに分ける。タスクの状態では下書きはタスクなしの頭）。レーンに分けるときはレーンごと。
+ * リスト表示のまとまり: 下書き → 状態ごと → いちばん下にアーカイブ済み（中を状態ごとに分ける。タスクの状態では、下書きは送ると入るまとまりの頭）。レーンに分けるときはレーンごと。
  * いちばん下のアーカイブ済みの開閉は、モデルのキー（ボードの中で、レーンごと）で覚える
  */
 export function ListSections({
@@ -147,7 +151,7 @@ function ArchivedListSection({ archived, foldPlace, render }: { archived: ListAr
       <ArchivedFold place={foldPlace} foldKey={archived.open.key} count={archived.count} bodyClassName="archived-fold">
         {archived.columns.map(({ bucket, chats }) => (
           <div key={bucket.key} className="archived-list-state">
-            <ColumnHead chip={columnChip(bucket, chats.length)} />
+            <ColumnHead chip={columnChip(bucket, chats.length)} chats={chats} />
             {chats.length === 0 ? <p className="empty-note column-empty">なし</p> : <ProgressiveItems items={chats} render={render} />}
           </div>
         ))}

@@ -2,7 +2,7 @@ import "./AllDbPage.css";
 import { AllViewPage, AllViewSplit } from "@/features/projects/ui";
 import { ConnectionMenu } from "@/features/database/ui/connection/ConnectionMenu";
 import { AllDbDetail } from "./AllDbDetail";
-import { AllDbDialogs } from "./AllDbDialogs";
+import { AllDbPrepDialog } from "./AllDbPrepDialog";
 import { AllDbSectionFrame } from "./AllDbSections";
 import { useAllDbPage } from "./useAllDbPage";
 
@@ -14,7 +14,7 @@ import { useAllDbPage } from "./useAllDbPage";
  */
 export function AllDbPage() {
   const t = useAllDbPage();
-  const { layout, dialog, menu } = t;
+  const { layout, prep, menu } = t;
   return (
     <AllViewPage>
       <AllViewSplit layout={layout} caption="DB の接続" empty={t.projects.length === 0} detail={<AllDbDetail t={t} onBack={layout.narrow ? () => void t.close() : undefined} />}>
@@ -22,7 +22,7 @@ export function AllDbPage() {
           <AllDbSectionFrame key={s.foldKey} t={t} section={s} />
         ))}
       </AllViewSplit>
-      {dialog && <AllDbDialogs dialog={dialog} onClose={() => t.endDialog(dialog)} onCreated={t.onCreated} />}
+      {prep && <AllDbPrepDialog {...prep} onClose={t.closePrep} />}
       {menu.menu && <ConnectionMenu at={menu.menu.at} connection={menu.menu.value.connection} actions={t.menuActions(menu.menu.value.projectId)} onClose={menu.close} />}
     </AllViewPage>
   );

@@ -18,7 +18,10 @@ export const VIEW_ARCHIVES = ["all", "active", "archived"] as const;
 
 export type BoardLane = Exclude<(typeof VIEW_LANES)[number], "none">;
 
-/** ボードの見え方（保存したビューにも入れる。保存の形 Record<string, unknown> に入れられるよう type で書く） */
+/**
+ * ボードの見え方（保存したビューにも入れる。保存の形 Record<string, unknown> に入れられるよう type で書く）。
+ * 項目を足すときは、前に保存したビューにはないので、ないときの値（DEFAULT_BOARD_VIEW と同じ値）を読み方に書く。足すときに直す所は `docs/chat-lists.md`
+ */
 export type BoardViewState = {
   view: (typeof VIEW_KINDS)[number];
   lanes: (typeof VIEW_LANES)[number];
@@ -46,7 +49,7 @@ export const LANES_OF: Record<BoardKind, readonly BoardLane[]> = { all: ["projec
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
 
-/** 保存した見え方を読む（合わない項目があれば undefined。そのビューは捨てる） */
+/** 保存した見え方を読む（合わない項目があれば undefined。そのビューは画面に出さない。保存には残る） */
 export function parseViewState(value: unknown): BoardViewState | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const v = value as Record<string, unknown>;
@@ -81,8 +84,8 @@ export function applyView(current: BoardLayoutState, view: BoardViewState, kind:
 
 /** 状態の列・タスクの状態の列は、チャットがなくてもすべて出す（レーン・グループはチャットか下書きのあるものだけ） */
 const keepColumns = (head: BucketHead) => head.kind === "status" || head.kind === "taskPhase";
-/** レーン: グループ（プロジェクトのボード）では、チャットのないグループのレーンも出す（カードを落としてそのグループへ移せるように） */
-const keepColumnsAndGroups = (head: BucketHead) => keepColumns(head) || head.kind === "group";
+/** レーン: グループ（プロジェクトのボード）では、グループと No Chat Group のレーンをチャットがなくても出す（カードを落としてそのグループへ移す・グループから外せるように） */
+const keepColumnsAndGroups = (head: BucketHead) => keepColumns(head) || head.kind === "group" || head.kind === "ungrouped";
 /** レーン: タスクでは、閉じていないタスクとタスクなしのレーンもチャットがなくても出す（カードを落としてつなぐ・外せるように） */
 const keepColumnsAndTasks = (head: BucketHead) => keepColumns(head) || head.kind === "task" || head.kind === "untasked";
 
@@ -126,6 +129,10 @@ export function boardLayout(state: BoardViewState, kind: BoardKind) {
     /** グループの列の中を状態で小分けにする */
     byState: byGroup && state.columns === "groupsState",
     flat,
+    /** 列をつないだタスクの状態で分ける */
+    taskColumns,
+    /** アーカイブ済みだけに絞っている（レーンの見出しの数に、アーカイブ済みを数える） */
+    archivedOnly: state.archive === "archived",
     groupLanes,
     taskLanes,
     bucketBy,

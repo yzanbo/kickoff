@@ -41,7 +41,7 @@ export function PromptsChip({ prompts }: { prompts: PromptEntry[] }) {
     (p.answers ? [p.label, ...p.answers.map((a) => a.question)].join("\n") : p.cleared ? `${CLEARED_TAG}\n${p.label}` : p.label).toLowerCase();
   const items = q ? prompts.filter((p) => searchText(p).includes(q)) : prompts;
   const close = () => {
-    // 絞り込みの欄にピントがあれば、チャット欄に戻す（欄が消えてピントが外れると、次の Esc でパネルが閉じる）
+    // 絞り込みの欄にピントがあれば、チャット欄に戻す（欄と一緒にピントが消えると、続けて文を打てない）
     if (ref.current?.contains(document.activeElement)) focusComposer(chatId);
     setOpen(false);
     setQuery("");

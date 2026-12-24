@@ -1,4 +1,6 @@
+import { boardColumnOf } from "@shared/chat/state";
 import type { AgentState, Chat } from "@shared/chat/types";
+import { urgencyRank } from "@shared/chatList/urgency";
 import { byActive } from "@/features/chat/ui";
 
 // ボードのチャットの並び順（ボードの操作の行の「並び順」で選び、ボード・リストの列・まとまりの中を同じ順に並べる）。
@@ -51,9 +53,6 @@ export function parseChatSort(value: unknown): ChatSort | undefined {
 
 export const sameChatSort = (a: ChatSort, b: ChatSort) => a.key === b.key && a.dir === b.dir;
 
-/** 状態の並び（カンバンの列の順。失敗は回答待ちの次） */
-const STATE_RANK: Record<AgentState, number> = { running: 0, needs_input: 1, failed: 2, unread: 3, read: 4 };
-
 /** 並べるのに要る、チャットの外の値（画面では useChatSort が店から渡す） */
 export interface ChatSortContext {
   projectName: (projectId: number) => string;
@@ -80,7 +79,7 @@ function valueOf(chat: Chat, key: ChatSortKey, ctx: ChatSortContext): SortValue 
     case "group":
       return ctx.groupName(chat);
     case "state":
-      return STATE_RANK[ctx.stateOf(chat)];
+      return urgencyRank(boardColumnOf(ctx.stateOf(chat)));
     case "worktree":
       // 本体が先、ワークツリーはブランチ名の順
       return `${chat.worktree_path ? 1 : 0}${chat.branch ?? ""}`;
@@ -96,6 +95,9 @@ function valueOf(chat: Chat, key: ChatSortKey, ctx: ChatSortContext): SortValue 
       return chat.active_at;
     case "created":
       return chat.created_at;
+    // 並び順を足して値を書き忘れると、ここが型の検査で落ちる
+    default:
+      return key satisfies never;
   }
 }
 

@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { onTestFinished, test, vi } from "vitest";
-import { makeChat } from "@shared/chat/testing";
+import type { Chat } from "@shared/chat/types";
+import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
+import { ToastHost } from "@/foundation/ui/kit/toast";
+import { openTargets, type OpenTargetHandler } from "@/foundation/ui/navigation/open";
+import { answerConfirm } from "@/foundation/ui/testing/askHost";
+import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
-import { activeChats } from "./store/knownChats";
 import { storage } from "./storage";
-import { confirmArchiveChats, confirmDeleteChats } from "./chatActions";
+import { loadKnownChats } from "./testing";
+import { confirmArchiveChats, confirmDeleteChats, confirmMoveChatToProject, markChatsSeen } from "./chatActions";
 
 installMemoryStorage();
 
@@ -77,11 +84,154 @@ test("まとめては 1 件ずつ送り、断られたものを最後に 1 回�
   assert.equal(told.message, "「チャット1」: 作業中です\n「チャット3」: 作業中です");
 });
 
-test("1 件を直に渡したときは、断りを知らせずに投げる（呼ぶ側が知らせる）", async () => {
+test("まとめては、1 件もできなかったら false（やめたときと同じ。選んだまま残せるように）", async () => {
+  const asked = answerAll();
+  const chats = [1, 2].map((id) => makeChat(id, { title: `チャット${id}`, archived_at: null }));
+  fake.busy.add(1).add(2);
+  assert.equal(await confirmArchiveChats(chats), false);
+  assert.equal(await confirmDeleteChats(chats), false);
+  assert.deepEqual(asked.filter((r) => r.kind === "confirm" && r.hideCancel).map((r) => r.title), ["2 件はアーカイブできませんでした", "2 件は削除できませんでした"]);
+});
+
+test("まとめて戻すのを断られたら、アーカイブから戻せなかったと知らせる", async () => {
   const asked = answerAll();
   fake.busy.add(1);
-  await assert.rejects(confirmArchiveChats(makeChat(1, { archived_at: null })), /作業中です/);
-  assert.equal(asked.length, 1);
+  assert.equal(await confirmArchiveChats([1, 2].map((id) => makeChat(id, { archived_at: "2026-12-01T00:00:00Z" }))), true);
+  assert.equal(asked[1]?.title, "1 件はアーカイブから戻せませんでした");
+});
+
+/** いま出ている知らせ（HTML。文とボタンを読む） */
+const toasts = () => renderToStaticMarkup(createElement(ToastHost));
+
+test("1 件を削除したら、直に渡しても・選んだ 1 件でも、名前と「元に戻す」の知らせを出す（断られたら出さない）", async () => {
+  answerAll();
+  assert.equal(await confirmDeleteChats(makeChat(31, { title: "直に渡した" })), true);
+  assert.match(toasts(), /「直に渡した」をゴミ箱に入れました.*元に戻す/s);
+  assert.equal(await confirmDeleteChats([makeChat(32, { title: "選んだ 1 件" })]), true);
+  assert.match(toasts(), /「選んだ 1 件」をゴミ箱に入れました.*元に戻す/s);
+  fake.busy.add(33);
+  assert.equal(await confirmDeleteChats([makeChat(33, { title: "断られた" })]), false);
+  assert.ok(!toasts().includes("断られた"), toasts());
+});
+
+test("まとめて削除は、ゴミ箱に入れられた件数だけを知らせる（1 件も入れられなければ出さない）", async () => {
+  answerAll();
+  fake.busy.add(1).add(2).add(3);
+  const chats = [1, 2, 3, 4, 5].map((id) => makeChat(id));
+  assert.equal(await confirmDeleteChats(chats.slice(0, 3)), false);
+  assert.ok(!/[03] 件のチャットをゴミ箱に入れました/.test(toasts()), toasts());
+  assert.equal(await confirmDeleteChats(chats), true);
+  assert.ok(toasts().includes("2 件のチャットをゴミ箱に入れました"), toasts());
+});
+
+/** チャット 1 を見ているときに、1 と 2 をプロジェクト 2 のグループ G4 へ移す（refuse は断るチャット）。順に送った要求と、開き直したチャットを返す */
+async function moveTwo(refuse: readonly number[]) {
+  const asked = answerAll();
+  const log: string[] = [];
+  const opened: string[] = [];
+  vi.spyOn(chatsApi, "moveChat").mockImplementation(async (id, projectId, { groupId } = {}) => {
+    log.push(`${id} を ${projectId} の G${groupId} へ`);
+    if (refuse.includes(id)) throw new Error("断る");
+    return makeChat(id, { project_id: projectId });
+  });
+  vi.stubGlobal("window", { location: { hash: "#/projects/1/chats/1" } });
+  const handler: OpenTargetHandler<"chat"> = { kind: "chat", open: ({ projectId, chatId }) => opened.push(`${projectId} の ${chatId}`) > 0 };
+  useTestContributions([openTargets.item(handler)]);
+  const moved = await confirmMoveChatToProject([makeChat(1), makeChat(2)], { id: 2, name: "移す先", kind: null }, { group: { id: 4, name: "G4" } });
+  return { moved: moved.map((c) => `${c.project_id} の ${c.id}`), log, opened, told: asked.slice(1).map((r) => r.title) };
+}
+
+test("別のプロジェクトへ移したら、見ているチャットを移した先で開き直す（移せなかったら、移す先では開かない）", async () => {
+  const log = ["1 を 2 の G4 へ", "2 を 2 の G4 へ"];
+  // 移したものは、移したあとの形で返す
+  assert.deepEqual(await moveTwo([]), { moved: ["2 の 1", "2 の 2"], log, opened: ["2 の 1"], told: [] });
+  assert.deepEqual(await moveTwo([1]), { moved: ["2 の 2"], log, opened: [], told: ["1 件は移動できませんでした"] });
+  assert.deepEqual(await moveTwo([1, 2]), { moved: [], log, opened: [], told: ["2 件は移動できませんでした"] });
+});
+
+test("別のプロジェクトへ移す確かめは、アーカイブ済みの子チャットと、その下の子も見て、一緒に移る数と外れるものを言う", async () => {
+  const asked = answerConfirm(null);
+  const old = { archived_at: "2026-12-01T00:00:00Z" };
+  const parent = makeChat(1, { group_id: 3, task: makeChatTask(7) });
+  await loadKnownChats([parent, makeChat(2, { parent_chat_id: 1 }), makeChat(4, { parent_chat_id: 3, worktree_path: "/wt/a" }), makeChat(5)], [makeChat(3, { ...old, parent_chat_id: 1 })]);
+  const project = { id: 2, name: "移す先", kind: null };
+  assert.deepEqual(await confirmMoveChatToProject(parent, project), []);
+  assert.deepEqual(await confirmMoveChatToProject([parent, makeChat(5)], project, { group: { id: 4, name: "G4" } }), []);
+  const children = "子チャット 3 件（孫も）も一緒に移し、その作業場所（ワークツリー）は外れます。";
+  assert.deepEqual(
+    asked.map((r) => (r.kind === "confirm" ? r.message?.replace(/^.*会話はそのまま続けられます。/, "") : r.kind)),
+    [`いまのグループ・タスクとのつながりは外れます。${children}`, `いまのタスクとのつながりは外れ、グループ「G4」に入れます。${children}`],
+  );
+});
+
+test("まとめて既読は、全部断られたら false（既読にするものがもうなければ、送らずに true）", async () => {
+  const asked = answerAll();
+  const seen = vi.spyOn(chatsApi, "markSeen").mockRejectedValue(new Error("通信できません"));
+  onTestFinished(() => seen.mockRestore());
+  const unread = [makeChat(1, { unread: true }), makeChat(2, { unread: true }), makeChat(3)];
+  assert.equal(await markChatsSeen(unread), false);
+  assert.deepEqual(asked.map((r) => r.title), ["2 件は既読にできませんでした"]);
+  assert.equal(await markChatsSeen([makeChat(3)]), true);
+  seen.mockResolvedValueOnce(makeChat(1));
+  assert.equal(await markChatsSeen(unread), true);
+});
+
+test("1 件を断られたら、理由をここで知らせて false（投げないので、呼ぶ側が受け忘れても、何も出ないまま終わらない）", async () => {
+  const asked = answerAll();
+  fake.busy.add(1);
+  assert.equal(await confirmArchiveChats(makeChat(1, { archived_at: null })), false);
+  assert.equal(await confirmArchiveChats([makeChat(1, { archived_at: "2026-12-01T00:00:00Z" })]), false);
+  assert.equal(await confirmDeleteChats(makeChat(1)), false);
+  assert.deepEqual(
+    asked.flatMap((r) => (r.kind === "confirm" && r.hideCancel ? [[r.title, r.message]] : [])),
+    [["アーカイブできませんでした", "作業中です"], ["アーカイブから戻せませんでした", "作業中です"], ["削除できませんでした", "作業中です"]],
+  );
+});
+
+test("アーカイブ・削除は、先祖も渡した子チャットを送らない（別にアーカイブすると、親を戻しても戻らない）。確かめの文も、送るものの数と名前", async () => {
+  const asked = answerAll();
+  const [parent, child, other] = [makeChat(1, { title: "親" }), makeChat(2, { parent_chat_id: 1 }), makeChat(3)];
+  await loadKnownChats([parent, child, other]);
+  assert.equal(await confirmArchiveChats([parent, child, other]), true);
+  assert.equal(await confirmArchiveChats([child, parent]), true);
+  assert.equal(await confirmDeleteChats([child, parent]), true);
+  assert.deepEqual([fake.archived, fake.deleted], [[1, 3, 1], [1]]);
+  assert.deepEqual(asked.map((r) => r.title), ["2 件のチャットをアーカイブしますか？", "チャット「親」をアーカイブしますか？", "チャット「親」を削除しますか？"]);
+});
+
+test("戻すのは渡したものすべて（子だけを先にアーカイブしていたものは、親を戻しても戻らない）。アーカイブ済みの親と、まだの子なら、子をアーカイブする", async () => {
+  const asked = answerAll();
+  const old = { archived_at: "2026-12-01T00:00:00Z" };
+  const [parent, child, open] = [makeChat(1, old), makeChat(2, { ...old, parent_chat_id: 1 }), makeChat(3, { title: "まだの子", parent_chat_id: 1 })];
+  await loadKnownChats([open], [parent, child]);
+  assert.equal(await confirmArchiveChats([parent, child]), true);
+  assert.deepEqual(fake.archived, [1, 2]);
+  assert.equal(await confirmArchiveChats([parent, open]), true);
+  assert.deepEqual(fake.archived, [1, 2, 3]);
+  assert.deepEqual(asked.map((r) => r.title), ["2 件のチャットをアーカイブから戻しますか？", "チャット「まだの子」をアーカイブしますか？"]);
+});
+
+test("まとめての操作が済んだら、済んだものを onSettled に渡す（もうその形のものも。断られたものと、それについていく子は渡さず、1 件もできなければ呼ばない）", async () => {
+  answerAll();
+  const [parent, child, other, old] = [makeChat(1, { unread: true }), makeChat(2, { parent_chat_id: 1 }), makeChat(3, { unread: true }), makeChat(4, { archived_at: "2026-12-01T00:00:00Z" })];
+  await loadKnownChats([parent, child, other], [old]);
+  const seen = vi.spyOn(chatsApi, "markSeen").mockImplementation((id) => (fake.busy.has(id) ? Promise.reject(new Error("通信できません")) : Promise.resolve(makeChat(id))));
+  onTestFinished(() => seen.mockRestore());
+  /** 4 件をまとめて操作して、onSettled に渡ったもの（アーカイブ・削除・既読の順。呼ばれなければ null） */
+  const settled = async () => {
+    const got: (number[] | null)[] = [];
+    for (const run of [confirmArchiveChats<Chat>, confirmDeleteChats<Chat>, markChatsSeen]) {
+      const at = got.push(null) - 1;
+      await run([parent, child, other, old], { onSettled: (done) => (got[at] = done.map((c) => c.id)) });
+    }
+    return got;
+  };
+  assert.deepEqual(await settled(), [[1, 2, 3, 4], [1, 2, 3, 4], [1, 2, 3, 4]]);
+  // 既読は、親と子を別々に変える（子は未読ではないので、済んでいる）
+  fake.busy.add(1);
+  assert.deepEqual(await settled(), [[3, 4], [3, 4], [2, 3, 4]]);
+  fake.busy.add(3).add(4);
+  assert.deepEqual(await settled(), [null, null, null]);
 });
 
 test("「次からは確かめない」をチェックしたら、次からは聞かずにアーカイブ・削除する", async () => {
@@ -142,11 +292,10 @@ test("固定したものを含むアーカイブ・削除は、「次からは�
   const pinned = makeChat(11, { title: "残すつもり", pinned: true, archived_at: null });
   const parent = makeChat(12, { title: "親", archived_at: null });
   const old = makeChat(20, { title: "祖父母", archived_at: null });
-  const active = [pinned, parent, makeChat(13, { parent_chat_id: 12, pinned: true, archived_at: null }), old, makeChat(22, { parent_chat_id: 21, pinned: true, archived_at: null })];
-  const archived = [makeChat(21, { parent_chat_id: 20, archived_at: "2026-12-01T00:00:00Z" })];
-  const all = vi.spyOn(chatsApi, "allChats").mockImplementation(async (query) => (query?.archived ? archived : active));
-  onTestFinished(() => all.mockRestore());
-  await activeChats.reload();
+  await loadKnownChats(
+    [pinned, parent, makeChat(13, { parent_chat_id: 12, pinned: true, archived_at: null }), old, makeChat(22, { parent_chat_id: 21, pinned: true, archived_at: null })],
+    [makeChat(21, { parent_chat_id: 20, archived_at: "2026-12-01T00:00:00Z" })],
+  );
   const messages = () => asked.map((r) => (r.kind === "confirm" ? String(r.message) : ""));
 
   assert.equal(await confirmArchiveChats(pinned), true);
@@ -164,4 +313,14 @@ test("固定したものを含むアーカイブ・削除は、「次からは�
   assert.match(messages()[3], /子チャット 2 件（孫も）も一緒に削除します。.*固定したチャット 1 件も含みます（固定は外れます）。/s);
   assert.equal(await confirmArchiveChats(old), true);
   assert.match(messages()[4], /固定したチャット 1 件も含みます（固定は外れます）。.*子チャット 1 件（孫も）も一緒にアーカイブします。/s);
+});
+
+test("always なら、アーカイブの確かめを切っていても、「次からは確かめない」を添えずに聞く", async () => {
+  const asked = answerAll();
+  writeSetting(storage.settings.confirmArchive, false);
+  const chats = [makeChat(1), makeChat(2)];
+  assert.equal(await confirmArchiveChats(chats), true);
+  assert.equal(asked.length, 0);
+  assert.equal(await confirmArchiveChats(chats, { always: true }), true);
+  assert.deepEqual(asked.map((r) => [r.title, r.kind === "confirm" && r.checks]), [["2 件のチャットをアーカイブしますか？", undefined]]);
 });

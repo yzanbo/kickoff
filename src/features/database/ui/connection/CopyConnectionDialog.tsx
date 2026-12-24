@@ -11,7 +11,8 @@ import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { connectionScope } from "@/features/database/ui/dbFormat";
-import { copySourceProjects, copySourcesOf } from "./copySources";
+import { ConnectionDialogTitle } from "./ConnectionDialogTitle";
+import { copySourceProjects,copySourcesOf } from "./copySources";
 
 /**
  * ほかのプロジェクトの DB の接続を、このプロジェクトに写すダイアログ（接続はプロジェクトごとなので、同じ DB を使うときに写す）。
@@ -19,7 +20,6 @@ import { copySourceProjects, copySourcesOf } from "./copySources";
  * パスワードは「パスワードも写す」を選んだときだけ（初めはオフ）。写せたら写した接続を onCopied に渡す（全 DB の画面が開く）
  */
 export function CopyConnectionDialog({ projectId, onCopied, onClose }: { projectId: number; onCopied?: (connection: DbConnection) => void; onClose: () => void }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog();
   const { projects } = useProjects();
   const others = copySourceProjects(projects, projectId);
   // 読めなかったプロジェクトは null にして、一覧の下に名前を出す（黙って出さないと「接続がない」と見分けられない）
@@ -31,6 +31,8 @@ export function CopyConnectionDialog({ projectId, onCopied, onClose }: { project
   const [picked, setPicked] = useState<number | null>(null);
   const [withPassword, setWithPassword] = useState(false);
   const action = useAction<"submit">();
+  // 写す接続を選んだら、外側を押しても・画面を替えても閉じない（選ばないと写せないので、写している間もここに入る）
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: picked === null });
   const { groups, failed } = copySourcesOf(lists.data ?? []);
   const pickedConnection = groups.flatMap((g) => g.connections).find((c) => c.id === picked);
 
@@ -53,9 +55,9 @@ export function CopyConnectionDialog({ projectId, onCopied, onClose }: { project
   };
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog db-copy-dialog" aria-label="ほかのプロジェクトの接続を写す" onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog db-copy-dialog" aria-label="ほかのプロジェクトの接続を写す" {...dialog.dialogProps}>
       <form className="app-dialog-body" onSubmit={(e) => void submit(e)}>
-        <h2 className="app-dialog-title">ほかのプロジェクトの接続を写す</h2>
+        <ConnectionDialogTitle projectId={projectId} title="ほかのプロジェクトの接続を写す" particle="へ" />
         {lists.loading && <p className="muted small">読み込み中…</p>}
         {!lists.loading && groups.length === 0 && failed.length === 0 && <p className="muted small">写せる DB の接続がありません。</p>}
         {failed.length > 0 && <ErrorText message={`接続の一覧を読めなかったプロジェクト: ${failed.join("・")}`} />}

@@ -1,7 +1,7 @@
 import { Plus, Save, Settings } from "lucide-react";
 import { useState } from "react";
 import { BucketColorItem } from "@/features/chatList/ui";
-import { sameViewExistsText, viewNameTaken } from "@/foundation/ui/lib/namedViews";
+import { sameViewExistsText, viewNameRefusal } from "@/foundation/ui/lib/namedViews";
 import { openSettings } from "@/features/settings/ui";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { storage } from "./storage";
@@ -64,9 +64,7 @@ function TunerActions({ views }: { views: SidebarViews }) {
         <InlineName
           className="sidebar-view-name"
           placeholder="ビューの名前"
-          validate={(name) =>
-            viewNameTaken(views.views, name) ? `「${name}」というビューはもうあります` : duplicate ? sameViewExistsText(duplicate.name) : null
-          }
+          validate={(name) => viewNameRefusal(views.views, name, { same: duplicate })}
           onSubmit={(name) => {
             views.save(name);
             setNaming(false);

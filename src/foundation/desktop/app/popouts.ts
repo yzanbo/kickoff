@@ -9,8 +9,10 @@ import { isRouteUnder } from "./popoutRoutes";
 
 // 別ウィンドウ（ファイル・変更・サブエージェント・子チャット・ノート・左のサイドバー・ツールパネル・タスクの資料などを、メインのウィンドウの外に出して見る。2 枚目の画面に置くなど）
 
-/** 開いている別ウィンドウ（画面の route ごとに 1 つ。同じものを開こうとしたら前に出す） */
+/** 開いている別ウィンドウ（キーは開いたときの画面の route = 画面から見たウィンドウの ID） */
 const popouts = new Map<string, BrowserWindow>();
+/** 同じ別ウィンドウかの見分け（画面の popoutKey。route から、変更の移るファイルなどを除いたもの。同じものを開こうとしたら前に出す） */
+const keys = new WeakMap<BrowserWindow, string>();
 /** 別ウィンドウの種類ごとの違い（書いていない種類は、いつもの大きさ・webview なし・閉じ方を聞かない） */
 interface PopoutLook {
   /**
@@ -63,8 +65,9 @@ const closingQuietly = new WeakSet<BrowserWindow>();
 /** IPC の windows（画面から頼まれて開く）。appUrl は Kickoff の画面の URL（同じ画面を、route のハッシュで開く） */
 export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
   return {
-    openPopout: (e, route, title, at) => openPopout(appUrl, route, title, at, BrowserWindow.fromWebContents(e.sender)),
+    openPopout: (e, route, key, title, at) => openPopout(appUrl, route, key, title, at, BrowserWindow.fromWebContents(e.sender)),
     focusMain: () => void showMainWindow(),
+    openMain: () => void (mainWindow() ?? showMainWindow()),
     listPopouts: () => openRoutes(),
     captureRegion: (e, rect) => captureThumbnail(e.sender, rect),
     setAlwaysOnTop: (e, on) => {
@@ -187,9 +190,13 @@ function bringToFront(win: BrowserWindow): void {
   win.focus();
 }
 
-function openPopout(appUrl: string, route: string, title: string, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null) {
-  const existing = popouts.get(route);
-  if (existing && !existing.isDestroyed()) return bringToFront(existing);
+/** 別ウィンドウを開く（同じ見分けのものがもう開いていれば前に出す）。返り値は、もう開いていたか */
+function openPopout(appUrl: string, route: string, key: string, title: string, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null): boolean {
+  const existing = [...popouts.values()].find((w) => !w.isDestroyed() && keys.get(w) === key);
+  if (existing) {
+    bringToFront(existing);
+    return true;
+  }
   const look = lookOf(route);
   const pane = look.pane;
   // 覚えた位置と大きさ（再起動しても残る。windowBounds.ts）。欄などは行き先ごと（shared は種類ごと）に同じ所へ、ほかは最後に閉じた（動かした）ものから少しずらして同じ大きさで開く
@@ -249,5 +256,7 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
     });
   }
   popouts.set(route, win);
+  keys.set(win, key);
   announcePopouts();
+  return false;
 }

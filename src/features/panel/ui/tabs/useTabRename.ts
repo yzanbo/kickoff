@@ -4,7 +4,7 @@ import { kindOf } from "@/features/panel/ui/state/panelStore";
 
 /**
  * タブの名前をその場で変える（パネル全体で 1 つ。タブの名前のダブルクリック・Enter と、右クリックの「名前を変更」で共通。ダイアログは出さない）。
- * 変えられるのは種類が rename を持つタブ（チャット・子チャット・送る前の新しいチャット）。初めの値・上限・決め方は種類の項目
+ * 変えられるのは種類が rename を持つタブ（チャット・子チャット・送る前の新しいチャット）。初めの値・上限・空にできるか・決め方は種類の項目
  */
 export function useTabRename() {
   const [editing, setEditing] = useState<string | null>(null);
@@ -20,6 +20,7 @@ export function useTabRename() {
       return {
         initial: rename.initial(tab),
         maxLength: rename.max,
+        allowEmpty: rename.allowEmpty,
         onSubmit: (name: string) => {
           stop();
           rename.submit(tab, name, panelKey);

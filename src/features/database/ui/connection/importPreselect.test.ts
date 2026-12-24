@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DbImportCandidate } from "@shared/database/types";
-import { withPreselect } from "./importPreselect";
+import { firstChoiceOf, isImportWritten, withPreselect } from "./importPreselect";
 
 const candidate = (key: string, patch: Partial<DbImportCandidate> = {}): DbImportCandidate => ({
   key,
@@ -38,4 +38,21 @@ test("withPreselect: 同じ DB の案がなければ（別のポートのワー�
     withPreselect(list, docker).map((c) => c.key),
     ["compose:compose.yaml:db", "docker:db:/wt|app-x|compose.yaml"],
   );
+});
+
+test("firstChoiceOf: 登録していない案を選んだ形で始める。Docker の画面からなら、登録済みでもその DB の案だけ", () => {
+  const fresh = candidate("fresh");
+  const registered = candidate("registered", { existing_id: 3 });
+  assert.deepEqual([fresh, registered].map((c) => firstChoiceOf(c, null).on), [true, false]);
+  assert.deepEqual([fresh, registered].map((c) => firstChoiceOf(c, registered).on), [false, true]);
+});
+
+test("isImportWritten: 初めの選びのままなら書いていない。取り込むか・名前・環境のどれかを変えたら書きかけ", () => {
+  const list = [candidate("a"), candidate("b", { existing_id: 3 })];
+  const first = { a: firstChoiceOf(list[0], null), b: firstChoiceOf(list[1], null) };
+  assert.equal(isImportWritten(list, {}, null), false);
+  assert.equal(isImportWritten(list, first, null), false);
+  assert.equal(isImportWritten(list, { ...first, b: { ...first.b, on: true } }, null), true);
+  assert.equal(isImportWritten(list, { ...first, a: { ...first.a, name: "開発" } }, null), true);
+  assert.equal(isImportWritten(list, { ...first, a: { ...first.a, environment: "production" } }, null), true);
 });

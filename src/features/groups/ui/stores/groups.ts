@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { ChatGroup } from "@shared/groups/types";
 import type { ReduceTable } from "@/foundation/ui/store";
 import { groupsApi } from "@/features/groups/ui/api/groups";
+import { settleUngroupedSpot } from "@/features/groups/ui/settleUngroupedSpot";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
 
@@ -19,7 +20,12 @@ export const reduceGroups: ReduceTable<ChatGroup[], number> = {
 };
 
 export const groupsStore = createKeyedStore<number, ChatGroup[]>({
-  load: (projectId) => groupsApi.groups(projectId),
+  load: async (projectId) => {
+    const groups = await groupsApi.groups(projectId);
+    const ids = groups.map((g) => g.id);
+    settleUngroupedSpot(projectId, ids);
+    return groups;
+  },
   reduce: reduceGroups,
   dropOn: { project_deleted: (e) => e.id },
 });

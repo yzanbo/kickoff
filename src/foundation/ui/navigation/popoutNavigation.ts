@@ -1,10 +1,12 @@
 // 別ウィンドウの中で画面を移る操作を、メインのウィンドウで行う（別ウィンドウには画面がないため。サイドバーの別ウィンドウの行・リンクなど）。
 // App のダイアログ（設定・⌘⇧A・新しいプロジェクトなど）は @/foundation/ui/shell/points.ts の openAppDialog がメインのウィンドウへ送る
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
+import { revealPage } from "@/foundation/ui/lib/overlays";
 import { open } from "./open";
 import { parsePopout, popoutPath, type PopoutRoute } from "./popout";
 import { navigate, parse } from "./router";
-import { onWindowMessage, postToMainWindow } from "./windowBus";
+import { postToMainWindow } from "./mainWindow";
+import { onWindowMessage } from "./windowBus";
 
 declare module "./windowBus" {
   interface WindowMessageMap {
@@ -32,9 +34,13 @@ export function usePopoutForwarding(route: PopoutRoute) {
   });
 }
 
-/** メインのウィンドウ: 別ウィンドウから渡された行き先・画面を開く。やめるときは返り値を呼ぶ */
+/** メインのウィンドウ: 別ウィンドウから渡された行き先・画面を開く（画面を替える頼みの前に届く revealPage も受ける）。やめるときは返り値を呼ぶ */
 export function receiveForwarded(): () => void {
-  const offs = [onWindowMessage("open", (m) => void open(m.target, m.options)), onWindowMessage("navigate", (m) => navigate(parse(m.hash)))];
+  const offs = [
+    onWindowMessage("revealPage", revealPage),
+    onWindowMessage("open", (m) => void open(m.target, m.options)),
+    onWindowMessage("navigate", (m) => navigate(parse(m.hash))),
+  ];
   return () => {
     for (const off of offs) off();
   };

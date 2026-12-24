@@ -48,14 +48,14 @@ export function syncLinkedTabs(tabs: readonly PanelTab[], linked: readonly Chat[
   const present = new Set(kept.flatMap((t) => (t.kind === "chat" ? [t.id] : [])));
   const added = linked.filter((r) => !present.has(r.id) && !dismissed.has(r.id)).map((r) => chatTab(r));
   const nextTabs = kept.length === tabs.length && added.length === 0 ? tabs : [...kept, ...added];
-  // 表示だけ消したチャットも、一覧から外れたら忘れる（次に一覧へ戻ったら、また出す）
-  const nextDismissed = links.dismissed.filter((id) => linkedIds.has(id));
+  // 表示だけ消したチャットも、一覧から外れたら忘れる（次に一覧へ戻ったら、また出す）。まだ一覧に入っていないもの（別ウィンドウで送ったばかりのチャット）は覚えておく
+  const nextDismissed = links.dismissed.filter((id) => linkedIds.has(id) || !links.linked.includes(id));
   const nextLinked = sameIds(links.linked, linkedIds) ? links.linked : [...linkedIds];
   const same = nextLinked === links.linked && extra.length === links.extra.length && nextDismissed.length === links.dismissed.length;
   return { tabs: nextTabs, links: same ? links : { linked: nextLinked, dismissed: nextDismissed, extra } };
 }
 
-/** 別ウィンドウにあるチャット（知らされたとき）: 連動で足し直さないよう、表示だけ消したことにする（一覧が届く前でも覚える） */
+/** 別ウィンドウにあるチャット（知らされたとき）: 連動で足し直さないよう、表示だけ消したことにする（一覧に入る前でも覚える） */
 export function heldLinks(links: LinkState, chatIds: readonly number[]): LinkState {
   const dismissed = [...new Set([...links.dismissed, ...chatIds])];
   return dismissed.length === links.dismissed.length ? links : { ...links, dismissed };

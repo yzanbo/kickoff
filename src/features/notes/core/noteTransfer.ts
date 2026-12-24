@@ -1,13 +1,12 @@
 // 欄の間（共通のノートとプロジェクト・プロジェクトどうし）でノートを動かす。ノートのチャット（フォルダなら中のノートのものも）と、その子チャットも
-// 行き先のプロジェクトへ移す（workplaceMove の move。区切りを置き、会話を新しいセッションに写す）。ノートとチャットがほかのプロジェクトに
-// 分かれてつながりが切れないよう、作業中のチャットがあればファイルを動かす前に断り、チャットを移せなければファイルとチャットを元に戻す
+// 行き先のプロジェクトへ移す（workplaceMove の moveToProject。区切りを置き、会話を新しいセッションに写す。全員が移るか、1 件も移らないか）。
+// ノートとチャットがほかのプロジェクトに分かれてつながりが切れないよう、作業中のチャットがあればファイルを動かす前に断り、チャットを移せなければファイルを元に戻す
 import type { Actor } from "@shared/foundation/actors";
-import type { Chat } from "@shared/chat/types";
 import type { Occupied } from "@shared/foundation/workplaceHold";
 import type { NoteRef } from "@shared/notes/types";
 import { isCommonProject, isMoveTargetProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
-import { requireFree, type ChatStoreDeps } from "@/features/chat/core/index";
+import { requireFree, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import type { CommonNotes } from "./commonNotes";
@@ -17,7 +16,9 @@ export interface NoteTransferDeps {
   notes: Pick<NoteService, "move" | "moveAcross">;
   store: Pick<ChatStoreDeps, "chats" | "projects">;
   occupiedBy(chatId: number): Occupied | null;
-  moveChat: WorkplaceMoveApi["move"];
+  /** 移すチャットをまとめて作業中に数えている間に行う（chat の run/idle.ts） */
+  withIdleChats: ChatRunPort["withIdleChats"];
+  moveChats: WorkplaceMoveApi["moveToProject"];
   common: Pick<CommonNotes, "project" | "unavailable">;
   /** ほかの欄へ動かせない理由（上の機能が登録したもの。動かせるなら null） */
   refusalOf: NoteTransferGuard;
@@ -48,33 +49,30 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
     const target = targetOf(d, targetId);
     const refusal = d.refusalOf(source, from, target);
     if (refusal !== null) throw new Conflict(refusal);
-    // 移すチャット: ノートのチャット（アーカイブしたものも）と子孫。子孫を先に移す（プロジェクトを移す関数と同じ順）
+    // 移すチャット: ノートのチャット（アーカイブしたものも）と子孫
     const noteChats = chats.noteChats(source.id, from);
-    const family: Chat[] = noteChats.flatMap((chat) => [...chats.descendants(chat.id), chat]);
+    const ids = noteChats.flatMap((chat) => [chat, ...chats.descendants(chat.id)]).map((chat) => chat.id);
     // 途中で断られて半分だけ移ることがないよう、動かす前に全部を見る
     requireFree(
-      family.map((chat) => chat.id),
+      ids,
       (chatId) => d.occupiedBy(chatId),
       `「${from}」のノートのチャット（か、その子チャット）が作業中なので、ほかの欄へ動かせません。終わってから（または中断してから）動かしてください`,
     );
-    await d.notes.moveAcross(source, from, target, to, by);
-    const moved: Chat[] = [];
-    try {
-      for (const chat of family) {
-        await d.moveChat(chat.id, { worktreePath: null, projectId: target.id, reason: "project_moved" });
-        moved.push(chat);
-        if (chat.note_path !== null) chats.setNotePath(chat.id, remap(chat.note_path, from, to));
+    const moveAll = async () => {
+      await d.notes.moveAcross(source, from, target, to, by);
+      const repoint = () => {
+        for (const chat of noteChats) if (chat.note_path !== null) chats.setNotePath(chat.id, remap(chat.note_path, from, to));
+      };
+      try {
+        await d.moveChats(ids, target.id, { by, check: false, along: repoint });
+      } catch (e) {
+        // チャットは 1 件も移っていないので、ファイルだけを元の場所へ戻す（ノートとチャットを別のプロジェクトに分けたままにしない）
+        await d.notes.moveAcross(target, to, source, from).catch(() => {});
+        throw e;
       }
-    } catch (e) {
-      // 途中で失敗したら、移したチャットとファイルを元のプロジェクトへ戻す（ノートとチャットを別のプロジェクトに分けたままにしない。
-      // 元のプロジェクトがアーカイブしてあっても戻せるよう、移せる先かを見ない returning で）
-      for (const chat of moved.reverse()) {
-        await d.moveChat(chat.id, { worktreePath: null, projectId: source.id, reason: "project_moved", returning: true }).catch(() => {});
-        if (chat.note_path !== null) chats.setNotePath(chat.id, chat.note_path);
-      }
-      await d.notes.moveAcross(target, to, source, from).catch(() => {});
-      throw e;
-    }
+    };
+    // ファイルを動かし始めてからチャットを移し終えるまで、全員を作業中に数える（その間に始めた作業が、動かす前のノートを見失い、途中で移らないように）
+    await d.withIdleChats(ids, "move_workplace", "移動", moveAll, { check: false });
     return { path: to };
   };
 }

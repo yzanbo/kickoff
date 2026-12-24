@@ -143,7 +143,7 @@ export function ChatComposerArea({
       {/* プロジェクトの信頼の確かめは、送れないことが分かるよう送信待ち・入力欄のすぐ上 */}
       {trust.confirm}
       {portal?.queueTarget ? createPortal(queuedList, portal.queueTarget) : queuedList}
-      {heldEdit && <HeldEditComposer chat={chat} edit={heldEdit} gone={!live.now.some((m) => m.id === heldEdit.id)} />}
+      {heldEdit && <HeldEditComposer chat={chat} edit={heldEdit} gone={![...live.now, ...live.queue.messages].some((m) => m.id === heldEdit.id)} />}
       {/* 預かった指示を書き直している間は、ふつうのチャット欄を隠して残す（書きかけの文・添付はそのまま。ChatColumn.css の .chat-composer:has(> .held-edit)） */}
       <Composer
         place={{

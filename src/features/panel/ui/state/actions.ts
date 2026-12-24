@@ -4,11 +4,11 @@ import { findPane, focusedPane, type PaneLayout, type SplitDir, type SplitSide }
 import { focusPane as focusLayoutPane, moveTab as moveLayoutTab, returnToHome as returnLayoutToHome, splitPane as splitLayoutPane } from "@/features/panel/ui/layout/paneLayout";
 import { equalizeSplit as equalizeLayoutSplit, setSplitSizes } from "@/features/panel/ui/layout/paneSizes";
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
-import { newTabKey } from "@/features/panel/ui/tabData";
+import { chatTab, newTabKey } from "@/features/panel/ui/tabData";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { panelScreen } from "@/features/panel/ui/surfaces";
-import type { TabPatch } from "./panelState";
-import { allPanels, dispatchPanel, isPanelMounted, kindOf, panelStateOf } from "./panelStore";
+import { focusedTabOf, type TabPatch } from "./panelState";
+import { allPanels, dispatchPanel, isPanelMounted, kindOf, panelStateOf, surfaceSpecOf } from "./panelStore";
 
 const changeLayout = (panel: string, change: (layout: PaneLayout) => PaneLayout) => dispatchPanel(panel, { type: "layout", change });
 
@@ -39,7 +39,7 @@ export function showPanelTab(panel: string, key: string): void {
 type TabOf<K extends PanelTab["kind"]> = Extract<PanelTab, { kind: K }>;
 
 /**
- * 一覧から開く（ツールパネルのノート・ファイルのタブの欄）: 開いていればそのタブを表示する（changed なら確かめてから中身を替える）。newTab（⌘クリック・新しく作ったとき・
+ * 一覧から開く（ツールパネルのノート・ファイルのタブの欄）: 開いていればそのタブを表示する（changed なら確かめてから中身を替える）。newTab（右クリックの「新しいタブで開く」・新しく作ったとき・
  * ほかから来たとき）なら新しいタブ、ふだんはピントのあるペインで表示中の同じ種類のタブを入れ替える（confirmReplace が false ならやめる。表示中が同じ種類でなければ新しいタブ）
  */
 export async function openInFocusedPane<T extends PanelTab>(
@@ -91,6 +91,15 @@ export const patchTab = (panel: string, key: string, patch: TabPatch) => dispatc
 
 /** タブを別のタブに置き換える（同じペインの同じ位置のまま。送った新しいチャット・名前を変えたノートのタブなど、キーが変わるとき） */
 export const replaceTab = (panel: string, key: string, tab: PanelTab) => dispatchPanel(panel, { type: "replace", key, tab });
+
+/** 新しいチャットのタブを、送ってできたチャットのタブに置き換え、欄の決まり（onChatCreated）に知らせる（タブがなければ何もしない）。見ているかは、置き換えるとタブが変わるので先に読む */
+export function replaceWithChat(panel: string, key: string, chat: Parameters<typeof chatTab>[0]): void {
+  const state = panelStateOf(panel);
+  if (!state.tabs.some((t) => t.key === key)) return;
+  const watched = isPanelMounted(panel) && state.open && focusedTabOf(state)?.key === key;
+  replaceTab(panel, key, chatTab(chat));
+  surfaceSpecOf(panel)?.onChatCreated?.(chat, watched);
+}
 
 /**
  * タブを閉じる（表示中のタブならそのペインの隣のタブへ。空になったペインは消す）。dismiss: false はアーカイブ・削除のあと

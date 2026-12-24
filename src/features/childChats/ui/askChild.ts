@@ -3,7 +3,7 @@
 import type { HandoffFrom } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
 import { storage } from "./storage";
 import { writeSetting } from "@/foundation/ui/storage";
 import { childCardAttach, isScreenShown, knownChat, openChat, screenOfChat } from "@/features/chat/ui";

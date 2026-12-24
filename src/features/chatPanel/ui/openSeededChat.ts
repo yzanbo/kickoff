@@ -3,7 +3,8 @@ import type { Attachment, GitHubLink } from "@shared/chat/types";
 import { isUsableWorktree } from "@shared/foundation/workplace";
 import { worktreeSource } from "@/foundation/ui/workplace/worktreesStore";
 import { parsePopout } from "@/foundation/ui/navigation/popout";
-import { postToMainWindow, type WindowMessageMap } from "@/foundation/ui/navigation/windowBus";
+import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
+import { type WindowMessageMap } from "@/foundation/ui/navigation/windowBus";
 import { choose } from "@/foundation/ui/kit/ask";
 import { panelKey } from "@/features/panel/ui";
 import type { DraftTask } from "@/features/composer/ui";
@@ -42,6 +43,8 @@ interface ChatSeed {
   attachments?: Attachment[];
   link?: GitHubLink | null;
   task?: DraftTask | null;
+  /** 始めるグループ（なければグループなし） */
+  group?: number | null;
 }
 
 /** メインのウィンドウに頼む中身（受けた側は、この place と中身で openSeededChat を呼ぶ） */
@@ -52,12 +55,13 @@ export const seededChatMessage = (projectId: number, place: WorkplaceChoice, see
   attachments: seed.attachments ?? [],
   link: seed.link ?? null,
   task: seed.task ?? null,
+  group: seed.group ?? null,
 });
 
 /**
  * 文と添付を入れた新しいチャットのタブを、プロジェクトのチャットのパネルに開く（画面に出ていなければ、その画面へ移る）。
  * link は作るチャットに結び付ける issue・PR（text が空なら入力欄は空のまま。チェックアウトのあとの「ここで新しいチャット」）。
- * task は送ったらつなぐタスク（タスクの「＋」。文も作業場所も選ばずに、入力欄が空のタブを開く）。
+ * task は送ったらつなぐタスク（タスクの「＋」・ボードのタスクのレーン。文も作業場所も選ばずに、入力欄が空のタブを開く）。
  * 別ウィンドウ（DB クライアントなど）の中からは、メインのウィンドウに頼む
  */
 export function openSeededChat(projectId: number, place: WorkplaceChoice, seed: ChatSeed) {
@@ -66,7 +70,7 @@ export function openSeededChat(projectId: number, place: WorkplaceChoice, seed: 
     return;
   }
   const panel = panelKey("kanban", projectId);
-  const target = { projectId, ...(place.kind === "existing" ? { worktree: place.path } : {}) };
+  const target = { projectId, ...(seed.group ? { group: seed.group } : {}), ...(place.kind === "existing" ? { worktree: place.path } : {}) };
   // 文のない新しいチャット（タスクの「＋」）は、送信待ちから始めたときの案内（seed）を出さず、つなぐタスクだけを中身に入れる
   const fields = {
     ...(seed.task ? { task: seed.task } : {}),

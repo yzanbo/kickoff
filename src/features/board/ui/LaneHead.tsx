@@ -3,12 +3,11 @@ import { ClipboardList, Folder, GitBranch } from "lucide-react";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
-import { open as openTarget } from "@/foundation/ui/navigation/open";
-import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
+import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { ProjectMark, ProjectMarkedName, useProjects } from "@/features/projects/ui";
-import type { ChatBucket, DraftTarget } from "@/features/chatList/ui";
+import { OpenTaskItem, type ChatBucket, type DraftTarget } from "@/features/chatList/ui";
 import { BulkSeenItem, NewChatItem, TaskStateBadge, TaskWaitMark } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 
@@ -26,7 +25,7 @@ export function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>
         <span className="board-lane-label" title={lane.title}>
           {lane.label}
         </span>
-        {task && <TaskStateBadge state={task.state} />}
+        {task?.state && <TaskStateBadge state={task.state} />}
         <TaskWaitMark task={task} look="icon" />
       </>
     );
@@ -65,20 +64,8 @@ export function LaneMenu({ at, place, branch, task, chats, onClose }: { at: Plac
     <PopupMenu at={at} label="レーンの操作" onClose={onClose}>
       {menuGroups([
         [
-          task && (
-            <MenuItem key="task" onSelect={() => openTarget({ kind: "task", projectId: task.projectId, number: task.number })}>
-              <ClipboardList size={14} /> タスクを開く
-            </MenuItem>
-          ),
-          place && (
-            <NewChatItem
-              key="new"
-              place={place}
-              branch={branch}
-              sameAs=""
-              onSelect={() => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree })}
-            />
-          ),
+          task && <OpenTaskItem key="task" projectId={task.projectId} number={task.number} />,
+          place && <NewChatItem key="new" place={place} branch={branch} sameAs="" />,
         ],
         [<BulkSeenItem key="seen" chats={chats} />],
       ])}

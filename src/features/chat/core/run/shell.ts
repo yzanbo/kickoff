@@ -91,12 +91,15 @@ export class RunShell {
         const { state, effects } = step(prev, e, this.envOf(chatId, run));
         run.commit(state);
         // chats.status は段階の写し: 作業していないに戻ったら、最後に終わった実行の結果を書く（命令の前に。命令が出す出来事は書いたあとの状態で決める）
-        if (prev.phase.kind !== "idle" && state.phase.kind === "idle") idled = true;
-        // 失敗の扱いも同じ更新で書く（自動で再開を待つ失敗を、一瞬でも失敗と見せない）。作業していない間に待つのをやめた・待ち始めたら書き直す
-        if (prev.phase.kind !== "idle" && state.phase.kind === "idle" && run.endStatus !== null) {
+        const idle = state.phase.kind === "idle";
+        const back = idle && prev.phase.kind !== "idle";
+        if (back) idled = true;
+        // 失敗の扱いも同じ更新で書く（自動で再開を待つ失敗を、一瞬でも失敗と見せない）。作業していない間に待つのをやめた・待ち始めたら書き直す。
+        // 作業を動かさずに戻ったときも書き直す（準備の間に待つのをやめたら、ここまで書いていない。作業場所を移したとき）
+        if (back && run.endStatus !== null) {
           this.deps.store.chats.update(chatId, { status: run.endStatus, failure_handling: failureHandlingAtEnd(run.endStatus, state.gates.recovery) });
           run.endStatus = null;
-        } else if (state.phase.kind === "idle" && awaitsResume(prev.gates.recovery) !== awaitsResume(state.gates.recovery)) this.deps.store.chats.setAwaitingResume(chatId, awaitsResume(state.gates.recovery));
+        } else if (back || (idle && awaitsResume(prev.gates.recovery) !== awaitsResume(state.gates.recovery))) this.deps.store.chats.setAwaitingResume(chatId, awaitsResume(state.gates.recovery));
         this.trace(chatId, e, prev, state, effects);
         const started: Promise<void>[] = [];
         for (const effect of effects) this.runEffect(chatId, run, effect, started);

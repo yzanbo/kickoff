@@ -56,9 +56,8 @@ export function useToolBarOrder<T extends { tab: string }, G extends TabGroup<T>
         e.dataTransfer.setData(TAB_DRAG_TYPE, tab);
         e.dataTransfer.effectAllowed = "move";
         // 半透明の写しがカーソルに付いて動く。動かしている印の state は次の回
-        startDragGhost(e, { after: () => setDragging({ tab, group: group.key }) });
+        startDragGhost(e, { after: () => setDragging({ tab, group: group.key }), done: end });
       },
-      onDragEnd: end,
     }),
     /** まとまりのつまみに付ける（つかむと、まとまりごと動かす。写しはまとまり全体） */
     groupHandleProps: (group: G) => ({
@@ -66,9 +65,8 @@ export function useToolBarOrder<T extends { tab: string }, G extends TabGroup<T>
       onDragStart: (e: DragEvent<HTMLElement>) => {
         e.dataTransfer.setData(TAB_DRAG_TYPE, group.key);
         e.dataTransfer.effectAllowed = "move";
-        startDragGhost(e, { source: e.currentTarget.parentElement, after: () => setDragging({ tab: null, group: group.key }) });
+        startDragGhost(e, { source: e.currentTarget.parentElement, after: () => setDragging({ tab: null, group: group.key }), done: end });
       },
-      onDragEnd: end,
     }),
     /** まとまりの要素に付ける（落とす先） */
     groupProps: (group: G) => ({

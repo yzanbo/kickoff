@@ -3,6 +3,8 @@ import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import type { Chat, GitHubLink } from "@shared/chat/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { bit, updateRow, type Notify } from "@/foundation/core/db/common";
+import { tx } from "@/foundation/core/db/tx";
+import { Conflict } from "@/foundation/core/errors";
 import { chatsTable } from "@/features/chat/core/schema";
 import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat } from "./types";
 import { createChatArchive } from "./chatArchive";
@@ -18,7 +20,7 @@ import { withLazyTask } from "./lazyTask";
 import type { ChatTaskOf } from "@/features/chat/core/ports";
 
 /** チャットの置き場所と担当の AI の列（変えるときは、区切りの記録と 1 つのトランザクションで write する） */
-const PLACE_COLUMNS = ["provider", "project_id", "group_id", "worktree_path"] as const satisfies readonly (keyof Chat)[];
+const PLACE_COLUMNS = ["provider", "project_id", "group_id", "position", "worktree_path"] as const satisfies readonly (keyof Chat)[];
 type PlaceColumn = (typeof PLACE_COLUMNS)[number];
 
 /**
@@ -96,6 +98,9 @@ export function createChatStore(
         .map(toChat);
     },
     create(input: NewChat): Chat {
+      // 親の会話を写す間に、親がほかのプロジェクトへ移った・消されたことがある（子だけを元のプロジェクトに作らない）
+      const parentId = input.parent_chat_id ?? null;
+      if (parentId !== null && get(parentId)?.project_id !== input.project_id) throw new Conflict("親のチャットがほかのプロジェクトへ移ったか、消されたので、子チャットを作れません");
       const defaults = settings();
       const { lastInsertRowid } = db
         .prepare(
@@ -113,7 +118,7 @@ export function createChatStore(
           bit(input.fast_mode ?? false),
           input.group_id ?? null,
           input.worktree_path ?? null,
-          input.parent_chat_id ?? null,
+          parentId,
           input.parent_event_id ?? null,
           input.note_path ?? null,
           bit(input.untracked_only ?? false),
@@ -145,10 +150,16 @@ export function createChatStore(
       return chat;
     },
     /**
-     * 知らせずに項目（と、担当の AI・プロジェクト・グループ・作業場所）を変える（AI の切り替え・作業場所の移動で、ほかの表と 1 つのトランザクションに書く。
-     * 知らせは呼ぶ側。動いた時刻は進めず = 並び順は変えず、セッションも覚えない）
+     * 知らせずに項目（と、担当の AI・プロジェクト・グループ・手動の並び・作業場所）を変える（AI の切り替え・作業場所の移動で、ほかの表と 1 つのトランザクションに書く。
+     * 知らせは呼ぶ側。動いた時刻は進めず = 並び順は変えず、セッションも覚えない）。
+     * プロジェクトを替えたら、ゴミ箱にある子を親から外す: 子は元のプロジェクトのゴミ箱に残り、つないだままだと、移した先で親を完全に消したときに一緒に消える
+     * （ゴミ箱の子は、一緒に移す子孫の一覧に出ないので、呼ぶ側では気づけない）
      */
-    write: (id: number, patch: ChatPatch & Partial<Pick<Chat, PlaceColumn>>): void => updateRow(db, "chats", id, rows.toRow(patch), [...CHAT_COLUMNS, ...PLACE_COLUMNS]),
+    write(id: number, patch: ChatPatch & Partial<Pick<Chat, PlaceColumn>>): void {
+      updateRow(db, "chats", id, rows.toRow(patch), [...CHAT_COLUMNS, ...PLACE_COLUMNS]);
+      if (patch.project_id === undefined) return;
+      db.prepare("UPDATE chats SET parent_chat_id = NULL, parent_event_id = NULL, archived_with_parent = 0 WHERE parent_chat_id = ? AND trashed_at IS NOT NULL").run(id);
+    },
     /** GitHub の issue・PR を結び付ける・外す（null）。最後に動いた時刻は進めない（並び順を変えない） */
     setGitHub(id: number, link: GitHubLink | null): Chat {
       db.prepare("UPDATE chats SET github_repo = ?, github_number = ?, github_kind = ? WHERE id = ?").run(link?.repo ?? null, link?.number ?? null, link?.kind ?? null, id);
@@ -240,13 +251,13 @@ export function createChatStore(
       return setColumn(id, "pinned", bit(pinned));
     },
     /**
-     * 手動の並び（サイドバーの並び順「手動順」）を ids の順にする（position = 何番目か。ほかのプロジェクトのチャットは無視し、
-     * ids にないチャットはそのまま）。最後に動いた時刻は進めない。変わったチャットだけ知らせ、ids のうちこのプロジェクトのチャットを並びの順に返す
+     * 手動の並び（サイドバーの並び順「手動順」）を ids の順にする（position = 何番目か。ほかのプロジェクトのチャットと、画面が知らないうちに
+     * ゴミ箱に入ったチャットは無視し、ids にないチャットはそのまま）。最後に動いた時刻は進めない。並びは 1 つのトランザクションで全部書いてから、
+     * 変わったチャットだけ知らせ、ids のうちこのプロジェクトのチャットを並びの順に返す
      */
     reorder(projectId: number, ids: number[]): Chat[] {
-      const stmt = db.prepare("UPDATE chats SET position = ? WHERE id = ? AND project_id = ? AND position IS NOT ?");
-      const changed = ids.filter((id, i) => Number(stmt.run(i, id, projectId, i).changes) > 0);
-      for (const id of changed) onChange({ type: "chat", chat: get(id)! });
+      const stmt = db.prepare("UPDATE chats SET position = ? WHERE id = ? AND project_id = ? AND trashed_at IS NULL AND position IS NOT ?");
+      republish(tx(db, () => ids.filter((id, i) => Number(stmt.run(i, id, projectId, i).changes) > 0)));
       return ids.map(get).filter((c): c is Chat => c?.project_id === projectId);
     },
     ...createChatParents(db, onChange, get, republishFamily),

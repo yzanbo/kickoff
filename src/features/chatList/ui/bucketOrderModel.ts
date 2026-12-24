@@ -23,7 +23,7 @@ export function chatListOptions(grouping: ChatGrouping, order: ChatOrder): { by:
 
 /** No Chat Group の置き場所（サイドバーの描く行だけが渡す。写す所は渡さないので、No Chat Group はいつもグループのいちばん下） */
 export interface UngroupedPlace {
-  /** グループの並びの中の位置（前にあるグループの数）。保存の値をそのまま渡さず、groups の ungroupedPosition で解いた値（-1 のままだといちばん上になる） */
+  /** グループの並びの中の位置（前にあるグループの数。groups の ungroupedPosition で、覚えた値から決めたもの） */
   at: number;
   /** プロジェクトのすべてのグループの ID（並び順。絞り込みで出していないグループも。位置をこの並びの中で数えるので、絞り込んでも No Chat Group は動かない） */
   groupIds: readonly number[];

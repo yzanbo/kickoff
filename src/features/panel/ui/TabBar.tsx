@@ -106,7 +106,7 @@ export function TabBar({
       inert={!panel.panelOpen}
       onPointerDown={() => panel.focusPane(pane.id)}
       onContextMenu={view.has ? view.open : undefined}
-      {...drag.barProps(pane.id, order.toPaneIndex, order.reorder)}
+      {...drag.barProps(pane.id, order)}
     >
       {pane.id === leaves[0].id && <PanelTools panel={panel} frame={frame} view={view} />}
       {order.lead}

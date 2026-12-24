@@ -9,6 +9,10 @@ export const recordingHeading = (index: number) => (index === 0 ? "はじめの�
 export const initialNames = (r: MeetingRecordingSummary): Record<string, string> =>
   Object.fromEntries((r.speakers?.labels ?? []).map((l) => [l, r.speakers?.names[l] ?? ""]));
 
+/** 名前か人数の欄に、書きかけがあるか（names は録音の ID ごとの、話者 → 名前） */
+export const speakersWritten = (recordings: readonly MeetingRecordingSummary[], names: Record<number, Record<string, string>>, counts: { mic: string; app: string }): boolean =>
+  counts.mic !== "" || counts.app !== "" || recordings.some((r) => Object.entries(initialNames(r)).some(([label, name]) => (names[r.id]?.[label] ?? "") !== name));
+
 /** 送る名前（前後の空白を落とす。空はコアが外す） */
 export const namesToSave = (labels: readonly string[], inputs: Record<string, string>): Record<string, string> =>
   Object.fromEntries(labels.map((l) => [l, (inputs[l] ?? "").trim()]));

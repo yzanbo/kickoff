@@ -13,8 +13,8 @@ export const CORE_STATE_LABELS: Record<CoreState, string | null> = {
   unresponsive: "Kickoff のコアが応答しません",
 };
 
-/** 作り直している間・止まっている間に送れなかったときの文（入力欄の文は残す） */
-export const CORE_DOWN_SEND_MESSAGE = "コアを起動し直しています。戻ったらもう一度送ってください";
+/** 作り直している間・止まっている間に、頼みがコアへ届かなかったときの文（送る・並べ替えるなど、どの操作でも同じ。入力欄の文は残す） */
+export const CORE_DOWN_MESSAGE = "コアを起動し直しています。戻ったら、もう一度試してください";
 
 export interface CoreStatus {
   state: CoreState;

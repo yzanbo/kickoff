@@ -5,6 +5,7 @@ import type { AppHost } from "@/foundation/ui/shell/points";
 import { focusWindow } from "@/foundation/ui/navigation/openPopouts";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { revealPage } from "@/foundation/ui/lib/overlays";
 import { openNoteFromChat, showNote } from "./openNote";
 import { forgetNoteDrafts } from "./chat/noteChatStartDraft";
 import { followMovedNote } from "./tree/useNoteActions";
@@ -22,7 +23,9 @@ function useNoteWindowMessages() {
     const offs = [
       onWindowMessage("openNote", (m) => openNoteFromChat(m)),
       onWindowMessage("showNote", ({ projectId, area, path, line }) => {
-        if (showNote(projectId, path, { area, ...(line ? { line } : {}) })) focusWindow(MAIN_WINDOW_ID);
+        if (!showNote(projectId, path, { area, ...(line ? { line } : {}) })) return;
+        revealPage();
+        focusWindow(MAIN_WINDOW_ID);
       }),
     ];
     return () => offs.forEach((off) => off());

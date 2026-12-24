@@ -2,7 +2,7 @@
 // 利用者・API の出来事は requests.ts、作業の終わりは turnEnd.ts、出す箱から次に出すものは outbox.ts
 import { newMessage, placeContinuation, setPaused } from "@shared/chat/outbox";
 import { recoveryStep } from "./recovery";
-import { answerRestartQueue, deliverNext, pumpLater, pumpNow } from "./outbox";
+import { answerRestartQueue, deliverNext, parkNow, pumpLater, pumpNow } from "./outbox";
 import { clearOf, compactOf, editingOf, preCompactToldOf, queueOf, queueSendOf, sendOf } from "./requests";
 import { chained, compactionAtStart, compactPhase } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
@@ -96,8 +96,6 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
     }
     case "settled":
       if (p.kind !== "settling") return s;
-      // 終了に入ると、移したあとの続きも送信待ちへ置く。止めてある送信待ちは次に起動したときに聞かないので、置いたことを残す
-      if (e.closing && s.outbox.paused && s.outbox.now.some((m) => m.workplace_continuation)) effects.push({ do: "record", kind: "notice", message: "Kickoff を終えたので、AI が予約した続きの指示は送らずに送信待ちの先頭に入れました" });
       return afterTurn({ ...s, phase: { kind: "idle" } }, p.stopRequested || e.closing ? { compact: null, send: false } : p.then, env, effects);
     case "continuation": {
       // AI が予約した移動のあとの続きなので、移動を予約した作業の一続きの作業を引き継ぐ
@@ -113,6 +111,10 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       const later = already ? idle.outbox.later : [e.item, ...idle.outbox.later];
       const stops = already ? idle.outbox.stops : idle.outbox.stops.map((k) => k + 1);
       return { ...idle, outbox: { ...idle.outbox, later, stops } };
+    }
+    case "park_now": {
+      const outbox = parkNow(s.outbox);
+      return outbox === s.outbox ? s : { ...s, outbox };
     }
     case "gates":
       return { ...s, gates: { ...s.gates, ...e.patch } };

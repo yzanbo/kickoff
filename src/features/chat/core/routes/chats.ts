@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
-import { applyChatUpdate, HTTP_REFUSALS, planChatUpdate, refusedAs } from "@/features/chat/core/update";
+import { updateChat } from "@/features/chat/core/update";
 import { autoCompactTokensSchema } from "@/features/ai/core/index";
 import { setAutoCompactTokens } from "@/features/chat/core/autoCompact";
 import { updateChatRestrictions } from "@/features/chat/core/restrictions";
@@ -91,7 +91,7 @@ const todoResolutionSchema = z.object({
  * チャット（エージェントとの会話）の資源: 一覧・始める・詳細・変更（名前・グループ・固定・アーカイブ）・既読・削除・検索（取り決めは @shared/chat/contract.ts の chatContract）。
  * 送る・伝える・止める・巻き戻しは routes/turns.ts（別のプロジェクト・作業場所への移動は workplaceMove、分岐は childChats）。変えたら、変えたあとのチャットを返す
  */
-export function chatRoutes({ store, streamingText, runner, approvals, startNewChat, trashBin, userSent, chatParam, projectParam, fileSnapshots }: ChatRouteDeps) {
+export function chatRoutes({ store, bus, streamingText, runner, approvals, startNewChat, trashBin, userSent, chatParam, projectParam, fileSnapshots }: ChatRouteDeps) {
   return implement(chatContract, {
     context: { chatId: chatParam, projectId: projectParam },
     // プロジェクトのチャット（絞り込みは全プロジェクトの一覧と同じ）
@@ -126,6 +126,8 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
           caller,
         );
         userSent(caller, created.id, input.user_view);
+        // 答えは送った画面にしか届かない。作る間（新しいワークツリーなら数秒）に、その画面が閉じた・下書きのタブをほかのウィンドウへ移したときのために知らせる
+        if (input.draft_key) bus.publish({ type: "draft_sent", draft_key: input.draft_key, chat: created });
         return created;
       },
     },
@@ -163,11 +165,9 @@ export function chatRoutes({ store, streamingText, runner, approvals, startNewCh
     // 確かめ（ほかのプロジェクトのグループ・作業中のアーカイブ）を先にすべて済ませてから変える（途中まで変えて断らない）
     "PATCH /api/chats/:chatId": {
       body: chatPatchSchema,
-      run: ({ chatId: chat, body: { title, group_id, pinned, archived } }) => {
-        // 決まりは AI の update_chat・archive_chat と同じ update.ts（子チャットはグループに入らない・子孫ごとしまう・作業中はしまえない）
-        const plan = refusedAs(() => planChatUpdate({ store, requireIdle: (id, action) => runner.requireIdle(id, action) }, chat, { title, pinned, groupId: group_id, archived }), HTTP_REFUSALS);
-        return applyChatUpdate(store.chats, plan).chat;
-      },
+      // 決まりは AI の update_chat・archive_chat と同じ update.ts（子チャットはグループに入らない・子孫ごとしまう・作業中はしまえない）
+      run: ({ chatId: chat, body: { title, group_id, pinned, archived } }) =>
+        updateChat({ store, requireIdle: (id, action) => runner.requireIdle(id, action) }, chat, { title, pinned, groupId: group_id, archived }),
     },
     // チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用）
     "PUT /api/chats/:chatId/restrictions": {

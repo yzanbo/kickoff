@@ -70,6 +70,9 @@ export interface ProjectSection {
 export const splitByGroup = (projects: readonly Project[], layout: ProjectGroupLayout): ProjectSection[] =>
   groupSlots(layout).map((slot) => ({ slot, projects: projects.filter((p) => groupOf(p, layout) === slot) }));
 
+/** 同じ見出しの中での順位（小さいほど前。固定が先）。並べる projectSections と、落とす先の projectDropPlan（画面）が読む */
+export const projectRank = (project: Pick<Project, "pinned">): number => (project.pinned ? 0 : 1);
+
 /**
  * 見出しごとの、アーカイブしていない利用者のプロジェクト（共通はどのグループにも入らないので出さない）。中の順は、固定 →（lastActive を渡せば
  * 最近動いた順）→ 並べ替えた順 → ID。パソコンとスマホの並びはすべてここから作る
@@ -77,6 +80,6 @@ export const splitByGroup = (projects: readonly Project[], layout: ProjectGroupL
 export function projectSections(projects: readonly Project[], layout: ProjectGroupLayout, lastActive?: (p: Project) => string): ProjectSection[] {
   const ordered = projects
     .filter(isActiveUserProject)
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (lastActive ? lastActive(b).localeCompare(lastActive(a)) : 0) || a.position - b.position || a.id - b.id);
+    .sort((a, b) => projectRank(a) - projectRank(b) || (lastActive ? lastActive(b).localeCompare(lastActive(a)) : 0) || a.position - b.position || a.id - b.id);
   return splitByGroup(ordered, layout);
 }

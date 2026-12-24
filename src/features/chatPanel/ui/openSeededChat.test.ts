@@ -33,14 +33,15 @@ test("別ウィンドウの「AI に渡す」: その場では開かずメイン
   vi.stubGlobal("location", { hash: "#/popout/sidebar" });
   const base: WorktreeBase = { kind: "branch", ref: "refs/heads/base" };
   const place = { kind: "new", branch: "feat/x", base } as const;
-  openSeededChat(8, place, { text: "直して" });
+  const seed = { text: "直して", group: 4, task: { number: 126, name: "一覧の直し" } };
+  openSeededChat(8, place, seed);
   assert.deepEqual([panelStateOf("kanban:8").tabs.length, focusMain.mock.calls.length], [0, 1]);
 
   // ウィンドウをまたぐと写しになる
-  const message = structuredClone(seededChatMessage(8, place, { text: "直して" }));
+  const message = structuredClone(seededChatMessage(8, place, seed));
   vi.stubGlobal("location", { hash: "" });
   openSeededChat(message.projectId, message.place, message);
   const [tab] = panelStateOf("kanban:8").tabs;
   const draft = draftOfPanelTab("", { kind: "new", key: tab.key });
-  assert.deepEqual([draft?.text, draft?.newWorktree], ["直して", { branch: "feat/x", base }]);
+  assert.deepEqual([draft?.text, draft?.newWorktree, draft?.group, draft?.task], ["直して", { branch: "feat/x", base }, 4, seed.task]);
 });

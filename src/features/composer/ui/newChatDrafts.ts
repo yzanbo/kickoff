@@ -61,9 +61,26 @@ export function discardNewChatDraft(key: string): void {
   draftGone(newChatDraftId(key));
 }
 
+/** 何も入れていない下書きか（文・添付・付けた名前・固定・つなぐタスクと issue・PR・新しく作るワークツリーがない。閉じても失うものがない） */
+export const isBlankDraft = (d: NewChatDraft): boolean =>
+  d.text.trim() === "" && !d.attachments?.length && !d.title && !d.pinned && !d.task && !d.seed?.github && !d.newWorktree;
+
+/** 本文の空でない最初の行（前後の空白を除く）と、その後ろに続く文（どの行も空なら null） */
+function firstLineOf(text: string): { line: string; rest: string } | null {
+  const lines = text.split(/\r\n|\r|\n/);
+  const at = lines.findIndex((line) => line.trim() !== "");
+  return at < 0 ? null : { line: lines[at].trim(), rest: lines.slice(at + 1).join("\n") };
+}
+
 /** 下書きの表示名（手動の名前、本文の空でない最初の行、New Chat の順。タブ・サイドバー・ボード・⌘⇧A で同じ） */
 export function draftTitleOf(draft: Pick<NewChatDraft, "title" | "text"> | undefined): string {
-  return draft?.title || draft?.text.split(/\r\n|\r|\n/).map((line) => line.trim()).find(Boolean) || NEW_CHAT_TITLE;
+  return draft?.title || firstLineOf(draft?.text ?? "")?.line || NEW_CHAT_TITLE;
+}
+
+/** 表示名の下に添える、書いている文（ボードのカード。なければ空）。表示名が本文の最初の行なら、同じ文が 2 回並ばないよう、その行を除く */
+export function draftBodyOf(draft: Pick<NewChatDraft, "title" | "text">): string {
+  const first = firstLineOf(draft.text);
+  return (first?.line === draftTitleOf(draft) ? first.rest : draft.text).trim();
 }
 
 /** 新しいチャットの入力欄の下書きの残す先の名前（ComposerDraft.id） */

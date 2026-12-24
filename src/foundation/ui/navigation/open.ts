@@ -2,7 +2,7 @@
 // 行き先の種類は、持ち主の機能が ui/openTargets.ts で OpenTargetMap に足し（declare module）、ui/contributes.ts で openTargets.item({ kind, open }) を出す
 import { definePoint } from "@/foundation/ui/points";
 import { isPopoutWindow } from "./popout";
-import { postToMainWindow } from "./windowBus";
+import { postToMainWindow } from "./mainWindow";
 
 /** 機能が足していく行き先の表（declare module "@/foundation/ui/navigation/open" で足す。下の機能も上の機能の行き先を import なしで開ける） */
 export interface OpenTargetMap {}

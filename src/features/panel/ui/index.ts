@@ -6,9 +6,10 @@ export type { PanelState } from "./state/panelState";
 export { focusedTabOf } from "./state/panelState";
 export type { PaneLayout, PaneLeaf, PaneNode, SplitDir } from "./layout/paneTree";
 export { activeTabOf, focusedPane, homePane, isTabVisible, leavesOf, paneOfTab, singlePane } from "./layout/paneTree";
+export type { InsertSlot } from "./layout/paneGeometry";
 export { reconcileLayout } from "./layout/paneLayout";
 export { forwardPanelOp } from "./state/panelMirror";
-export type { DraftScope, PanelScope, PanelSurface, SavedTabs, StripProps, SurfaceExt, TabLook, ViewScope, WindowScope } from "./surface";
+export type { DraftScope, PanelScope, PanelSurface, SavedTabs, StripProps, SurfaceExt, TabLook, TabPlace, ViewScope, WindowScope } from "./surface";
 export { usePanel, type PanelController } from "./usePanel";
 export { PopOutTabButton } from "./tabs/PopOutTabButton";
 export { BrowserAdds, TerminalAdds } from "./openWith/OpenWithAdds";
@@ -20,6 +21,7 @@ export { useTabPage } from "./tabs/tabPageContext";
 export { closeTabsWhere } from "./state/closeTabs";
 export { canPopOut, popOutTab } from "./tabs/popOutTab";
 export { activeTabKeyOf } from "./tabs/shownTabOrder";
+export { tabGroupAttrs } from "./tabs/useTabDrag";
 export { adoptSidePanels, handSidePanelsOut, isSidePanel, ownScopedPanelsOnly, ownSidePanelsAgain, ownSidePanelsOnly, sidePanelsHandedOut, takeSidePanelsBack } from "./state/panelHandOff";
 export { isTabShown, panelOfTab } from "./state/tabPlace";
 export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey, windowScope } from "./surface";
@@ -49,7 +51,7 @@ export {
   usePanelOpen,
   usePanelState,
 } from "./state/panelStore";
-export { addTabBehind, closeTab, mapTabs, openInFocusedPane, openTab, patchTab, reopenInPanel, reopenOf, setPanelOpen, showPanelTab, showTab, splitPane, syncPanel, togglePanel } from "./state/actions";
+export { addTabBehind, closeTab, mapTabs, openInFocusedPane, openTab, patchTab, reopenInPanel, reopenOf, replaceTab, replaceWithChat, setPanelOpen, showPanelTab, showTab, splitPane, syncPanel, togglePanel } from "./state/actions";
 export {
   agentTabKey,
   browserTab,
@@ -80,7 +82,6 @@ export { PopoutTabWindow } from "./popout/PopoutTabWindow";
 export { returnTabWindow, tabWindowPanel } from "./popout/tabWindow";
 export { EXTERNAL_TAB_MIME, beginExternalTabDrag, endExternalTabDrag } from "./layout/externalTabDrag";
 export { movingMimeOf, parseMovingTab } from "./tabs/tabTransfer";
-export { TabVisibleContext } from "./tabs/tabPageContext";
 export { useCoverableWidth } from "./useCoverableWidth";
 export { PaneButton } from "./PaneButton";
 export { WindowPinButton } from "./WindowPinButton";
