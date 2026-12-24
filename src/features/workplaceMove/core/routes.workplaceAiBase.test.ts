@@ -26,7 +26,7 @@ async function busyChat() {
   const { tools, release } = await busyTurn(ctx, chatId);
   const finish = async () => {
     release();
-    await untilIdle(ctx, chatId);
+    await untilIdle(ctx, chatId, 15_000);
     return (await chatOf(ctx, chatId)).worktree_path;
   };
   return { ctx, chatId, git, advance, tools, finish };
