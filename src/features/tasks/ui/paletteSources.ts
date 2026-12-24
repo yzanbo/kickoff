@@ -18,6 +18,6 @@ export const taskPaletteSource: PaletteNamedSource = {
 /** AI の open_tool_view で開くタスク（⌘K の行の ↵ と同じ所で、その 1 件を開く） */
 export const taskAiItem = defineAiToolViewItem({
   kind: "task",
-  open: (item, at) => openViewFromPalette(at.projectId, tasksView.id, taskRequest(item.number)),
+  open: (item, at) => openViewFromPalette(at.projectId, tasksView.id, taskRequest(item.number, "ai")),
   recent: (item, at) => taskRecentRef(at.projectId, item.number),
 });

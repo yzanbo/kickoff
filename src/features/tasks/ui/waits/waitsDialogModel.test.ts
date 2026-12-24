@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { makeTaskSummary } from "@shared/tasks/testing";
+import type { TaskWait } from "@shared/tasks/waits";
+import { initialForm, isUnchanged, repickBlock, toggled, waitCandidatesOf, waitEdgesOf, waitsBodyOf, waitsMenuLabel } from "./waitsDialogModel";
+
+const wait = (id: number, number: number, patch: Partial<TaskWait> = {}): TaskWait => ({ id, number, name: `タスク${number}`, state: "implementing", reason: null, created_at: "2026-12-01T00:00:00Z", ...patch });
+
+test("waitsBodyOf: 変えたものだけを送る（触っていない・同じ理由・外す待ちの理由は入れない。新しい相手には共通の理由）", () => {
+  const opened = [wait(1, 126, { reason: "同じ画面" }), wait(2, 143), wait(3, 150, { reason: "前の理由" })];
+  assert.equal(isUnchanged(waitsBodyOf(opened, initialForm([]), false)), true);
+  const form = { removed: [3], reasons: { 1: " 同じ画面 ", 2: "型が変わる", 3: "書いてから外した" }, picked: [160, 161], reason: " まとめて " };
+  assert.deepEqual(waitsBodyOf(opened, form, false), {
+    add: [
+      { number: 160, reason: "まとめて" },
+      { number: 161, reason: "まとめて" },
+    ],
+    remove: [3],
+    reasons: [{ id: 2, reason: "型が変わる" }],
+  });
+  // 理由を空にしたら、理由なしに直す
+  assert.deepEqual(waitsBodyOf(opened, { ...initialForm([]), reasons: { 1: "  " } }, false).reasons, [{ id: 1, reason: null }]);
+});
+
+test("waitsBodyOf: 待つ側が完了・取消なら、外すだけを送る", () => {
+  const form = { removed: [1], reasons: { 2: "直した" }, picked: [160], reason: "" };
+  assert.deepEqual(waitsBodyOf([wait(1, 126), wait(2, 143)], form, true), { add: [], remove: [1], reasons: [] });
+});
+
+test("toggled: あれば抜き、なければ後ろに足す（［相手を選び直す］は、その相手を外した形から始める）", () => {
+  assert.deepEqual(toggled([1, 2], 1), [2]);
+  assert.deepEqual(toggled([2], 1), [2, 1]);
+  assert.deepEqual(waitsBodyOf([wait(1, 126), wait(2, 143)], initialForm([1]), false).remove, [1]);
+});
+
+test("waitCandidatesOf: もう付いている相手は出さず、自分・完了・取消・待ち合いになるタスクは理由を添える。完了・取消は探すと出る", () => {
+  const tasks = [
+    makeTaskSummary(1, { name: "待つ側", waits: [wait(1, 2)] }),
+    makeTaskSummary(2, { name: "もう付いている" }),
+    makeTaskSummary(3, { name: "待ち合い", waits: [wait(2, 1)] }),
+    makeTaskSummary(4, { name: "選べる" }),
+    makeTaskSummary(5, { name: "済んだ", state: "done" }),
+    makeTaskSummary(6, { name: "やめた", state: "cancelled" }),
+  ];
+  const blocks = (query: string) => {
+    const { shown, closedHidden } = waitCandidatesOf(tasks, 1, [wait(1, 2)], query);
+    return { closedHidden, blocks: Object.fromEntries(shown.map((c) => [c.task.number, c.block])) };
+  };
+  assert.deepEqual(blocks(""), { closedHidden: 2, blocks: { 1: "自分自身は待てません", 3: "0003 が 0001 を待つ記録が残っています", 4: null } });
+  assert.deepEqual(blocks("済んだ"), { closedHidden: 0, blocks: { 5: "もう完了しています" } });
+  assert.deepEqual(blocks("0006"), { closedHidden: 0, blocks: { 6: "取消になっています" } });
+});
+
+test("repickBlock: 外したあと選び直せないのは、完了・取消・見つからない相手", () => {
+  const edges = waitEdgesOf([makeTaskSummary(1, { waits: [wait(1, 2)] })]);
+  assert.equal(repickBlock(1, wait(1, 2), edges), null);
+  assert.equal(repickBlock(1, wait(1, 2, { state: "done" }), edges), "もう完了しています");
+  assert.equal(repickBlock(1, wait(1, 2, { name: null, state: null }), edges), "見つかりません");
+});
+
+test("waitsMenuLabel: 記録があれば「直す」、完了・取消で記録がなければ出さない", () => {
+  assert.equal(waitsMenuLabel({ state: "design_checking", waits: [] }), "完了待ちを付ける…");
+  assert.equal(waitsMenuLabel({ state: "design_checking", waits: [wait(1, 2, { state: "done" })] }), "完了待ちを直す…");
+  assert.equal(waitsMenuLabel({ state: "done", waits: [wait(1, 2)] }), "完了待ちを直す…");
+  assert.equal(waitsMenuLabel({ state: "cancelled", waits: [] }), null);
+});

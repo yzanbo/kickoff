@@ -42,7 +42,7 @@ test("edit_task の行: 状態を移すときは移す先を添える（知ら�
 });
 
 test("完了待ちの印: 結果の文から、プロジェクト・待つ側・新しく付いた待ちを読み、印がなければ null", () => {
-  const added = { projectId: 3, number: 145, ids: [12, 13] };
+  const added = { projectId: 3, number: 145, waits: [{ id: 12, number: 126 }, { id: 13, number: 143 }] };
   assert.deepEqual(waitsMarkOf(`0145 に 0126・0143 の完了待ちを付けました${waitsMark(added)}。`), added);
   assert.equal(waitsMarkOf("0145 の 0126 の完了待ちの理由を直しました。"), null);
 });

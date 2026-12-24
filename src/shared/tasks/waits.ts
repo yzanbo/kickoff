@@ -90,6 +90,9 @@ export function rowWaitTexts(open: readonly ChatTaskWait[]): string[] {
   ].filter(Boolean);
 }
 
+/** 一覧に残す、待ちが終わった印（そのタスクを自分で開くまで出す） */
+export const WAITS_ENDED_LABEL = "✓ 待ちが終わりました";
+
 /** 完了にして終わった、ほかのタスクの待ちの知らせ（1 つの完了で複数終わったら、1 つの文にまとめる） */
 export const endedWaitsText = (ended: readonly { number: number }[]): string => {
   const [first, ...rest] = ended.map((t) => formatTaskNumber(t.number));

@@ -4,8 +4,8 @@ import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import type { TaskIndexEntry } from "@shared/tasks/types";
 import type { ToolViewOpenRequest } from "@/features/projects/ui";
 
-/** 「タスク」の画面でその 1 件を開く頼み（⌘K の行と AI の open_tool_view で同じ） */
-export const taskRequest = (number: number): ToolViewOpenRequest => ({ kind: "task", number });
+/** 「タスク」の画面でその 1 件を開く頼み（by = 利用者が開くか、AI が open_tool_view で開くか） */
+export const taskRequest = (number: number, by: "user" | "ai"): ToolViewOpenRequest => ({ kind: "task", number, by });
 
 /** ⌘K のタスクの 1 行 */
 export interface PaletteTaskRow {

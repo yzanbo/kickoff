@@ -41,6 +41,7 @@ test("paletteTaskRows: このウィンドウのプロジェクトのタスクを
   );
 });
 
-test("taskRequest: 「タスク」の画面でその番号の 1 件を開く頼み", () => {
-  assert.deepEqual(taskRequest(63), { kind: "task", number: 63 });
+test("taskRequest: 「タスク」の画面でその番号の 1 件を開く頼み（利用者と AI を分ける = 「✓」を消すのは利用者が開いたときだけ）", () => {
+  assert.deepEqual(taskRequest(63, "user"), { kind: "task", number: 63, by: "user" });
+  assert.deepEqual(taskRequest(63, "ai"), { kind: "task", number: 63, by: "ai" });
 });

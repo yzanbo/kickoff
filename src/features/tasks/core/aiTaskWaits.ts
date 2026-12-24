@@ -41,7 +41,7 @@ export async function runWaitTool(
   if (input.kind === "remove_waits") return `${label}から ${asked} の完了待ちを外しました。`;
   // 前から付いていた相手は、チャットの［外す］で外れないよう、新しく付いた相手と分けて伝え、印にも入れない
   const parts = [
-    added.length > 0 ? `${label}に ${numbersOf(added)} の完了待ちを付けました${waitsMark({ projectId: project.id, number: row.number, ids: added.map((w) => w.id) })}。` : "",
+    added.length > 0 ? `${label}に ${numbersOf(added)} の完了待ちを付けました${waitsMark({ projectId: project.id, number: row.number, waits: added.map((w) => ({ id: w.id, number: w.number })) })}。` : "",
     reasons.length > 0 ? `${label}の ${numbersOf(reasons)} の完了待ちの理由を直しました。` : "",
   ].filter(Boolean);
   return parts.length > 0 ? parts.join("") : `${label}には、もう ${asked} の完了待ちが付いています。`;

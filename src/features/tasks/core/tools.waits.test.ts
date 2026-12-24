@@ -40,11 +40,11 @@ test("add_waits: まとめて付け、新しく付いた分だけを印に入れ
   const first = await call("edit_task", { kind: "add_waits", number: 1, waits: [{ number: 2, reason: "同じ画面" }] });
   const [a] = (await detail(1)).task.waits;
   assert.match(first, /^タスク 0001「待つ側」に 0002 の完了待ちを付けました（完了待ちの印: /);
-  assert.deepEqual(waitsMarkOf(first), { projectId, number: 1, ids: [a!.id] });
+  assert.deepEqual(waitsMarkOf(first), { projectId, number: 1, waits: [{ id: a!.id, number: a!.number }] });
 
   const second = await call("edit_task", { kind: "add_waits", number: 1, waits: [{ number: 2, reason: "先に入る" }, { number: 3 }] });
   const b = (await detail(1)).task.waits[1]!;
-  assert.deepEqual(waitsMarkOf(second), { projectId, number: 1, ids: [b.id] });
+  assert.deepEqual(waitsMarkOf(second), { projectId, number: 1, waits: [{ id: b.id, number: b.number }] });
   assert.match(second, /0002 の完了待ちの理由を直しました。$/);
   assert.deepEqual(await waits(1), [[2, "先に入る"], [3, null]]);
   const again = await call("edit_task", { kind: "add_waits", number: 1, waits: [{ number: 3 }] });

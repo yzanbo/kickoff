@@ -1,0 +1,68 @@
+// 完了待ちのダイアログの計算（純粋）: 開いたときの待ち（opened）と、いまの選び（WaitsForm）から、送る差分・候補・選べない理由を出す。
+// 開いている間に AI が付けた相手には触らない（opened にないので、差分に入らない）
+import { isClosedState, type TaskState } from "@shared/chat/chatTask";
+import type { TaskSummary } from "@shared/tasks/types";
+import { waitPickBlock, waitReasonOf, type TaskWait, type TaskWaitsBody, type WaitEdge } from "@shared/tasks/waits";
+import { tasksToPick } from "@/features/tasks/ui/taskChatModel";
+
+/** ダイアログの選び */
+export interface WaitsForm {
+  /** 外すと決めた、もう付いている待ちの ID */
+  removed: readonly number[];
+  /** もう付いている待ちの理由の書き直し（待ちの ID → 欄の文。触っていないものは入らない） */
+  reasons: Readonly<Record<number, string>>;
+  /** 新しく待つ相手の番号（選んだ順） */
+  picked: readonly number[];
+  /** 新しい相手に書く、共通の理由 */
+  reason: string;
+}
+
+/** 開いたときの選び（removed = はじめから外しておく待ち。［相手を選び直す］から開いたとき） */
+export const initialForm = (removed: readonly number[]): WaitsForm => ({ removed, reasons: {}, picked: [], reason: "" });
+
+/** 入っていれば抜き、なければ後ろに足す */
+export const toggled = (list: readonly number[], value: number): number[] => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+
+/** 送る差分（変えていない待ちは入れない。closed = 待つ側が完了・取消なので、外すだけを送る） */
+export function waitsBodyOf(opened: readonly TaskWait[], form: WaitsForm, closed: boolean): TaskWaitsBody {
+  const remove = opened.filter((w) => form.removed.includes(w.id)).map((w) => w.id);
+  if (closed) return { add: [], remove, reasons: [] };
+  const reasons = opened.flatMap((w) => {
+    const text = form.reasons[w.id];
+    const reason = waitReasonOf(text);
+    return text === undefined || reason === w.reason || remove.includes(w.id) ? [] : [{ id: w.id, reason }];
+  });
+  return { add: form.picked.map((number) => ({ number, reason: waitReasonOf(form.reason) })), remove, reasons };
+}
+
+/** 変えたものがないか（なければ、送らずに閉じる） */
+export const isUnchanged = ({ add, remove, reasons }: TaskWaitsBody): boolean => add.length + remove.length + reasons.length === 0;
+
+/** 一覧のタスクの待ちのつながり（待ち合いを見る。一覧が古くても、保存のときにコアがもう一度見る） */
+export const waitEdgesOf = (tasks: readonly TaskSummary[]): WaitEdge[] => tasks.flatMap((t) => t.waits.map((w) => ({ from: t.number, to: w.number })));
+
+/** 候補の 1 行（block = 選べない理由。選べれば null） */
+export interface WaitCandidate {
+  task: TaskSummary;
+  block: string | null;
+}
+
+/** 候補（もう付いている相手は上に別に並べるので、ここには出さない）。探していなければ完了・取消は出さず、その数を返す */
+export function waitCandidatesOf(tasks: readonly TaskSummary[], waiter: number, opened: readonly TaskWait[], query: string): { shown: WaitCandidate[]; closedHidden: number } {
+  const edges = waitEdgesOf(tasks);
+  const { shown, closedHidden } = tasksToPick(
+    tasks.filter((t) => !opened.some((w) => w.number === t.number)),
+    query,
+  );
+  return { shown: shown.map((task) => ({ task, block: waitPickBlock(waiter, task, edges) })), closedHidden };
+}
+
+/** もう付いている相手を外したあと、選び直せない理由（完了・取消・見つからない相手は、いったん外したら付け直せない。選び直せれば null） */
+export const repickBlock = (waiter: number, wait: TaskWait, edges: readonly WaitEdge[]): string | null =>
+  wait.state === null ? "見つかりません" : waitPickBlock(waiter, { number: wait.number, state: wait.state }, edges);
+
+/** メニューの文（待ちの記録があれば「直す」。完了・取消で記録がなければ、できることがないので出さない = null） */
+export function waitsMenuLabel(task: { state: TaskState; waits: readonly TaskWait[] }): string | null {
+  if (task.waits.length > 0) return "完了待ちを直す…";
+  return isClosedState(task.state) ? null : "完了待ちを付ける…";
+}

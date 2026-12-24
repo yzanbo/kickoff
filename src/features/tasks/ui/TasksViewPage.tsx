@@ -21,15 +21,17 @@ export function TasksViewPage(props: ProjectViewContext) {
   const { open } = s;
   const detailShown = s.screen === "detail";
 
-  // ⌘K などから頼まれた 1 件を開く（1 回だけ。受けたら頼みを片付ける）
-  const requested = props.request?.kind === "task" ? props.request.number : null;
-  const take = useEffectEvent((number: number) => {
-    s.openTask(number);
+  // ⌘K などから頼まれた 1 件か一覧を開く（1 回だけ。受けたら頼みを片付ける）。同じ番号の頼みがもう一度来ても開き直すように、番号でなく頼みそのものを見る
+  const { request } = props;
+  const take = useEffectEvent((asked: NonNullable<typeof request>) => {
+    if (asked.kind === "task") (asked.by === "ai" ? s.revealTask : s.openTask)(asked.number);
+    else if (asked.kind === "taskList") s.showList();
+    else return;
     props.takeRequest?.();
   });
   useEffect(() => {
-    if (requested !== null) take(requested);
-  }, [requested]);
+    if (request) take(request);
+  }, [request]);
   // 見せている 1 件は ⌘K の「いま見ているもの」にして、開いたことを覚える（閉じたツールパネル・裏のタブの中・候補を見ている間は数えない）
   useOpenedHere(visible && detailShown ? taskRecentRef(projectId, open) : null);
   const nav: TaskNav = { projectId, openTask: s.openTask, back: s.back };

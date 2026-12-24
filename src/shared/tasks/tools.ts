@@ -92,21 +92,23 @@ export function proposalIdOf(result: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** AI が新しく付けた完了待ち（ids = 待ちの ID。人があとから付け直した待ちを、古い行から外さないよう、相手の番号ではなく ID で持つ） */
+/** AI が新しく付けた完了待ち（待ちの ID は、人があとから付け直した待ちを古い行から外さないため。相手の番号は、待ちが外れたあとも行に出すため） */
 export interface AddedWaits {
   projectId: number;
   /** 待つ側のタスクの番号 */
   number: number;
-  ids: number[];
+  waits: { id: number; number: number }[];
 }
 
 /** ツールの結果に書く、新しく付けた完了待ちの印（チャットの［外す］の行が、結果から待ちを引くために読む） */
-export const waitsMark = ({ projectId, number, ids }: AddedWaits): string => `（完了待ちの印: ${projectId}/${number}/${ids.join(",")}）`;
+export const waitsMark = ({ projectId, number, waits }: AddedWaits): string => `（完了待ちの印: ${projectId}/${number}/${waits.map((w) => `${w.id}:${w.number}`).join(",")}）`;
 
 /** ツールの結果から、新しく付けた完了待ちを読む（付けていない・印がなければ null） */
 export function waitsMarkOf(result: string): AddedWaits | null {
-  const m = /（完了待ちの印: (\d+)\/(\d+)\/(\d+(?:,\d+)*)）/.exec(result);
-  return m ? { projectId: Number(m[1]), number: Number(m[2]), ids: m[3]!.split(",").map(Number) } : null;
+  const m = /（完了待ちの印: (\d+)\/(\d+)\/(\d+:\d+(?:,\d+:\d+)*)）/.exec(result);
+  if (!m) return null;
+  const waits = m[3]!.split(",").map((pair) => pair.split(":").map(Number));
+  return { projectId: Number(m[1]), number: Number(m[2]), waits: waits.map(([id, number]) => ({ id: id!, number: number! })) };
 }
 
 const str = (value: unknown): string => (typeof value === "string" ? value.trim() : "");

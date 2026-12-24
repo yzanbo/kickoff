@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { cx } from "@/foundation/ui/lib/cx";
 import { Notice } from "@/foundation/ui/kit/Notice";
-import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
+import { ChatLabel, ChatStateMark, TaskWaitMark, useChatStates } from "@/features/chat/ui";
 import { StalePromptReset } from "@/features/tasks/ui/settings/StalePromptNote";
 import { BaseBranchField } from "./BaseBranchField";
 import { BranchNameField } from "./BranchNameField";
@@ -163,7 +163,7 @@ function ReviewPlaceCard({ s }: { s: TaskStartState }) {
 }
 
 /**
- * ポップオーバーの中身: ［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［作業場所］の枠 → 下に固定した始めるボタン。
+ * ポップオーバーの中身: 完了待ちの相手（実装を新しく始めるときだけ）→［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［作業場所］の枠 → 下に固定した始めるボタン。
  * 頼む文は選んだチャットに送るので同じ枠に入れ、作業場所は選んだチャットで選択肢が変わるのでその下に置く（上から順に決まり、下で選んでも上の選びが変わらない）。
  * ブランチの欄は Enter で始める（フォームを送る）
  */
@@ -171,6 +171,7 @@ export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: 
   const submit = () => s.start(onStarted);
   return (
     <TaskStartFrame submitLabel={s.starting ? "始めています…" : s.submitLabel} canSubmit={s.canStart} error={s.error ?? s.promptsError} onSubmit={submit}>
+      <TaskWaitMark task={s.waiter} look="text" />
       <TaskStartCard>
         <TargetField s={s} />
         <TaskChatAiField ai={s.ai} />

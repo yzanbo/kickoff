@@ -15,3 +15,13 @@
 |---|---|---|---|
 | WAIT-005 | AI が `edit_task` の `add_waits`・`remove_waits` で付ける・外す（まとめて・1 つでもだめなら変えない・ほかのプロジェクトは承認を聞く） | tasks | T:tools.waits,shared/tasks/tools |
 | WAIT-006 | 文脈・`read_task`・`list_tasks` に完了待ちを出し、実装を始める前に 1 回聞くこと・頼まれるまで `main` に入れないことを伝える | tasks | T:tools.waits,aiTextTables,M |
+| WAIT-007 | AI が付けた待ちをチャットに 1 行で出し、［外す］でその分だけを外せる（付け直した待ちには出さない。ほかのプロジェクトのタスクなら名前を添える） | tasks | T:waitsCardModel,M |
+
+## タスクの画面
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| WAIT-008 | 1 件の画面の「…」と一覧の行の右クリックから、番号・名前で相手を選んで付ける・直す（選べない相手は理由を添える。完了・取消のタスクは外すだけ） | tasks | T:waitsDialogModel,M |
+| WAIT-009 | 一覧の行と見出しの「タスク」の一覧に完了待ちを、一覧の行に「✓ 待ちが終わりました」を出す | tasks | T:taskRowModel,M |
+| WAIT-010 | 「次にやること」に相手・状態・理由を出し、直す・外す・選び直すができる（縮めた枠では隠す） | tasks | T:shared/tasks/waits,M |
+| WAIT-011 | ［実行する］と［完了にする］の前に 1 回確かめる（やめても書いた文は残る） | tasks | T:shared/tasks/waits,M |
+| WAIT-012 | 待ちが終わると、押したウィンドウの知らせの「開く」でタスクか一覧を開く。「✓」は自分で開いたときだけ消える（AI が開いた・自動の切り替わりでは消えない） | tasks | T:taskPaletteModel,routes.waitsEnded,M |

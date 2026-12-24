@@ -12,16 +12,19 @@ import { deleteTask, renameTask } from "@/features/tasks/ui/taskActions";
 import { NoFindingsBadge } from "@/features/tasks/ui/parts/NoFindingsBadge";
 import { TaskStateMenuItems } from "@/features/tasks/ui/parts/TaskStateMenuItems";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
+import { openTaskWaits } from "@/features/tasks/ui/waits/TaskWaitsDialog";
+import { waitsMenuLabel } from "@/features/tasks/ui/waits/waitsDialogModel";
 
 /**
  * 1 件の画面の見出し: 一覧へ戻る・番号と名前（ダブルクリック・「…」で名前を変える）・「指摘なし」のバッジ・状態のチップ（押すと移す先のメニュー。
- * ロック中は作業中のチャットの知らせだけ）・「…」（名前を変える・消す）
+ * ロック中は作業中のチャットの知らせだけ）・「…」（名前を変える・完了待ちを付けるか直す・消す）
  */
 export function TaskHeader({ nav, task }: { nav: TaskNav; task: TaskSummary }) {
   const { projectId } = nav;
   const [renaming, setRenaming] = useState(false);
   const stateMenu = useContextMenu();
   const moreMenu = useContextMenu({ align: "end" });
+  const waitsLabel = waitsMenuLabel(task);
   return (
     <div className="task-head">
       <IconButton icon={ArrowLeft} label="一覧へ戻る" onClick={nav.back} />
@@ -62,6 +65,7 @@ export function TaskHeader({ nav, task }: { nav: TaskNav; task: TaskSummary }) {
       {moreMenu.menu && (
         <PopupMenu at={moreMenu.menu.at} label="タスクの操作" ignore=".task-head-more" onClose={moreMenu.close}>
           <MenuItem onSelect={() => setRenaming(true)}>名前を変える</MenuItem>
+          {waitsLabel !== null && <MenuItem onSelect={() => openTaskWaits(projectId, task)}>{waitsLabel}</MenuItem>}
           <MenuItem danger onSelect={() => void deleteTask(projectId, task).then((ok) => ok && nav.back())}>
             消す…
           </MenuItem>

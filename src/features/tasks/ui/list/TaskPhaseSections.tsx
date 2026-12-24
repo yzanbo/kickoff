@@ -1,4 +1,4 @@
-import { FolderX } from "lucide-react";
+import { FolderX, Hourglass } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { formatTaskNumber, hasStateHeads, TASK_PHASE_LABELS } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
@@ -16,18 +16,19 @@ import { foldKey } from "./foldModel";
 import { PHASE_ICONS } from "./phaseIcons";
 import { phaseGroupsFor } from "./stateDropModel";
 import { FOLD_GROUP, PendingMark } from "./TaskListSections";
-import { progressTipOf } from "./taskRowModel";
+import { progressTipOf, rowWaitsOf } from "./taskRowModel";
 import { useStateDrop, type StateDrops } from "./useStateDrop";
 import type { TaskListState } from "./useTaskList";
 
 /**
- * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「指摘なし」のバッジ・押されていない確かめのベル・進み。
+ * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。下に、取消は理由の 1 行目、ほかは完了待ちか「✓ 待ちが終わりました」）・「指摘なし」のバッジ・押されていない確かめのベル・進み。
  * 進みとバーは状態で決まるもの（progressKindOf・progressRatioOf）を数え、乗せた文で何を数えているかを言う）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
  * 運んでほかのタスクの参考資料の欄・状態の小見出しへ落とせる
  */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const progress = stepProgress(task.steps_checked, task.steps_total);
   const reason = task.state === "cancelled" ? firstLine(task.cancel_reason) : null;
+  const waits = rowWaitsOf(task);
   return (
     <button
       type="button"
@@ -50,6 +51,12 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
           )}
         </span>
         {reason && <span className="task-row-reason muted">{reason}</span>}
+        {waits && (
+          <span className="task-row-reason task-row-waits muted" data-tip={waits.tip}>
+            {!waits.ended && <Hourglass size={11} aria-hidden />}
+            {waits.text}
+          </span>
+        )}
       </span>
       <NoFindingsBadge task={task} />
       <PendingMark count={task.pending_proposals} />

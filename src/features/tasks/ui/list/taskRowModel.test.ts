@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeTaskSummary } from "@shared/tasks/testing";
-import { progressTipOf } from "./taskRowModel";
+import type { TaskWait } from "@shared/tasks/waits";
+import { progressTipOf, rowWaitsOf } from "./taskRowModel";
 
 const tip = (patch: Parameters<typeof makeTaskSummary>[1]) => progressTipOf(makeTaskSummary(1, patch));
 
@@ -20,4 +21,16 @@ test("進みの乗せた文: 出さない状態（仕様作成・確認・修正
     assert.equal(tip({ state, steps_checked: 1, steps_total: 2, steps_list: { kind: "impl", number: 1 } }), null);
   }
   assert.equal(tip({ state: "implementing", steps_checked: 0, steps_total: 0 }), null);
+});
+
+const wait = (number: number, patch: Partial<TaskWait> = {}): TaskWait => ({ id: number, number, name: `タスク${number}`, state: "implementing", reason: null, created_at: "2026-12-01T00:00:00Z", ...patch });
+const waitsText = (patch: Parameters<typeof makeTaskSummary>[1]) => rowWaitsOf(makeTaskSummary(1, patch))?.text ?? null;
+
+test("完了待ちの行: 取消の相手と済んでいない相手を並べ、終わったら「✓」、待つ側が完了・取消なら出さない", () => {
+  const cancelled = wait(126, { state: "cancelled" });
+  assert.equal(waitsText({ waits: [cancelled, wait(143)] }), "0126 は取消になりました · 0143 の完了待ち");
+  assert.equal(waitsText({ waits: [wait(126, { state: "done" })], waits_ended: true }), "✓ 待ちが終わりました");
+  // 「✓」を見たあと・はじめから待ちがない
+  assert.equal(waitsText({ waits: [wait(126, { state: "done" })] }), null);
+  assert.equal(waitsText({ state: "done", waits: [wait(143)] }), null);
 });

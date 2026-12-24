@@ -1,0 +1,30 @@
+/* 完了待ちの印（features/chat/parts/TaskWaitMark）: 砂時計だけか、砂時計と文字。色は状態のバッジ（誰の番）と混ざらないよう、薄い文字の色にする */
+@layer feature {
+  .task-wait-mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    font-size: var(--fs-11);
+    font-weight: normal;
+    line-height: 18px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .task-wait-mark > svg {
+    flex: none;
+  }
+
+  /* 文字は、置いた所が狭ければ省く（砂時計は残す） */
+  .task-wait-mark[data-look="text"] {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .task-wait-mark-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

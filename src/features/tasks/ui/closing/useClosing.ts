@@ -2,6 +2,8 @@
 import { useState } from "react";
 import type { ClosingBody, ClosingOutcome } from "@shared/tasks/closing";
 import { confirm } from "@/foundation/ui/kit/ask";
+import { useTaskDetail } from "@/features/tasks/ui/stores";
+import { confirmDoneWaits, showEndedWaits } from "@/features/tasks/ui/waits/waitActions";
 import { NO_SELECTION } from "./closingModel";
 import { closingPicksOf, commitsWarningOf, countedOutOf, NOTHING_COUNTED_OUT, selectionBlockOf } from "./closingPicksModel";
 import { closeTask, putChangedPlan, reloadClosingPlan, useClosingPlan } from "./closingStore";
@@ -10,6 +12,8 @@ import { useRemoteChecks } from "./useRemoteChecks";
 export type Closing = ReturnType<typeof useClosing>;
 
 export function useClosing(projectId: number, number: number, to: ClosingBody["to"]) {
+  // 完了待ちの確かめに使う（取消では聞かないので読まない）
+  const waiter = useTaskDetail(projectId, to === "done" ? number : null).data?.task;
   const { data: base, error } = useClosingPlan(projectId, number, NOTHING_COUNTED_OUT);
   // GitHub 側の答えは待たない（届くまでも片付けられ、そのときは GitHub 側を消さない）
   const { checks, recheck } = useRemoteChecks(projectId, number, base);
@@ -42,8 +46,9 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
       setBusy(true);
       return work().finally(() => setBusy(false));
     },
-    /** 選んだものを片付ける（たどれなくなるコミットがあれば、もう一度確かめる）。やめた・断られたら null */
+    /** 選んだものを片付ける（済んでいない完了待ち・たどれなくなるコミットがあれば、その順に確かめる）。やめた・断られたら null */
     async submit(cancel_reason?: string): Promise<ClosingOutcome | null> {
+      if (waiter && !(await confirmDoneWaits(waiter))) return null;
       const warning = plan === undefined ? null : commitsWarningOf(plan, selection);
       if (warning !== null && !(await confirm({ title: "コミットごと消しますか？", message: warning, confirmLabel: "コミットごと消す", danger: true }))) return null;
       const outcome = await closeTask(projectId, number, {
@@ -57,6 +62,8 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
       // 計画は取り直されるので、GitHub 側もいまの様子にそろえる（一部だけ片付いたあとに、前の答えの行を残さない）
       if (outcome !== null) recheck();
       setChanged(outcome?.kind === "changed" ? outcome.reason : null);
+      // お知らせはウィンドウの部品なので、完了になってこの枠が消えても出る
+      if (outcome?.kind === "finished") showEndedWaits(projectId, outcome.ended_waits);
       return outcome;
     },
   };
