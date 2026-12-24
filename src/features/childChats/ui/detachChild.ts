@@ -79,18 +79,45 @@ export async function detachChildNow(chat: Pick<Chat, "id">, to: DetachTo): Prom
   return detached;
 }
 
+/** まとめて外すとどうなるか（確かめの文。1 件の detachChild の文と同じ中身） */
+const MANY_NOTE = "いまの親の発言の下のチップは消え、いまの親の下へは戻せません。会話はそのまま続けられ、それぞれの下の子チャット（孫など）も一緒についていきます。";
+
 /**
- * 確かめてから、選んだ複数の子チャットをまとめて先祖 parentId の子に上げる（サイドバーで選んだものを先祖の行へドラッグしたとき。確かめは 1 回。
- * note は扱わないものの知らせ）。断られたもの（作業中になったなど）は最後にまとめて知らせる
+ * 確かめてから、選んだ子チャットを先祖 parentId の子に上げる（サイドバーで先祖の行へドラッグしたとき。2 件以上でも確かめは 1 回。
+ * note は扱わないものの知らせ）。断られたもの（作業中になったなど）は最後にまとめて知らせる（1 件の失敗は投げる）
  */
 export async function raiseChildren(chats: readonly Chat[], parentId: number, note?: string | null): Promise<void> {
-  const to = knownChat(parentId);
+  if (chats.length === 1) return void (await detachChild(chats[0], { parentId }));
   const ok = await confirm({
-    title: `${chats.length} 件の子チャットを「${chatTitle(to?.title ?? "")}」の子チャットにしますか？`,
-    message: `いまの親の発言の下のチップは消え、いまの親の下へは戻せません。会話はそのまま続けられ、それぞれの下の子チャット（孫など）も一緒についていきます。${note ? `${note}。` : ""}`,
+    title: `${chats.length} 件の子チャットを「${chatTitle(knownChat(parentId)?.title ?? "")}」の子チャットにしますか？`,
+    message: `${MANY_NOTE}${note ? `${note}。` : ""}`,
     confirmLabel: "子にする",
   });
   if (ok) await eachChat(chats, "移動できませんでした", (c) => detachChildNow(c, { parentId }));
+}
+
+/** 親のないチャットにして、まとめないときの一覧に並べるときの外す先（この一覧にアーカイブ済みは並ばないので、アーカイブ済みなら一緒に戻す） */
+const TO_LIST: DetachTo = { parentId: null, groupId: null, restore: true };
+
+/**
+ * 確かめてから、選んだ子チャットを親から外して一覧に並べる（まとめないときの一覧の行の間へドラッグしたとき。2 件以上でも確かめは 1 回。
+ * along は一緒に選んだ、その下のアーカイブ済みの子チャット（上のものを外せたら戻す）、note は扱わないものの知らせ）。外せたものを、渡した順で返す
+ * （やめたら空）。断られたもの（作業中になったなど）は最後にまとめて知らせる（1 件の失敗は投げる）
+ */
+export async function detachToList(chats: readonly Chat[], along: readonly Chat[], note?: string | null): Promise<readonly Chat[]> {
+  if (chats.length === 1) return (await detachChild(chats[0], { ...TO_LIST, along })) ? chats : [];
+  const archived = [...chats, ...along].filter((c) => c.archived_at !== null).length;
+  const ok = await confirm({
+    title: `${chats.length} 件の子チャットを親から外しますか？`,
+    message: `親のないチャットにして、サイドバーの一覧に並べます。\n${MANY_NOTE}${archived > 0 ? `アーカイブ済みの ${archived} 件はアーカイブから戻します。` : ""}${note ? `${note}。` : ""}`,
+    confirmLabel: "親から外す",
+  });
+  if (!ok) return [];
+  const detached = await eachChat(chats, "親から外せませんでした", (c) => detachChildNow(c, TO_LIST));
+  const gone = new Set(detached.map((c) => c.id));
+  const following = along.filter((c) => ancestorsOf(c, knownChat).some((a) => gone.has(a.id)));
+  await eachChat(following, "アーカイブから戻せませんでした", (c) => chatsApi.archiveChat(c.id, false));
+  return detached;
 }
 
 /** 親のないチャットにしたチャットのタブを、右の欄（どのチャットの右の欄でも）から閉じ、見ていたならチャットのパネルで開き直す */

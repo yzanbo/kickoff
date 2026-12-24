@@ -2,6 +2,7 @@
 import type { Chat } from "@shared/chat/types";
 import { foldRule, type RememberedFold } from "@/foundation/ui/hooks/foldRule";
 import { splitArchived } from "@/foundation/ui/lib/splitArchived";
+import { byActive } from "@/features/chat/ui";
 
 export interface ChildRows<R> {
   /** 子の行の開閉（children:<親の ID>。初めは閉じる） */
@@ -21,6 +22,9 @@ export interface ChildRows<R> {
 
 /** 親の行の下の子の行の開閉（children:<親の ID>。初めは閉じる） */
 export const childFold = (parentId: number): RememberedFold => foldRule(`children:${parentId}`, false);
+
+/** 同じ親の下の 2 つの子の行の、並ぶ順（childRowsOf と同じ。店から最後に動いた順で届き、アーカイブ済みは下のまとまりに分かれる） */
+export const byChildRow = (a: Chat, b: Chat): number => Number(a.archived_at !== null) - Number(b.archived_at !== null) || byActive(a, b);
 
 /**
  * 親の行の下の子の行（子がなければ null）。アーカイブ済みの子（アーカイブ済みを出しているときだけ届く）は、プロジェクトのアーカイブ済みと同じく

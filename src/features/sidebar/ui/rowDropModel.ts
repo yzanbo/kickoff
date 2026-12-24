@@ -1,9 +1,8 @@
 import type { Chat } from "@shared/chat/types";
 import { moveInList, type DropSide } from "@/foundation/ui/lib/moveInList";
 import { topmostChats } from "@/features/chat/ui";
-import type { DetachRequest } from "@/features/childChats/ui";
 import { canMoveTogether, PASS, type ReceiverLookup, type TargetRule, type TargetVerdict } from "@/features/chatList/ui";
-import { childRowsDrop } from "./childRowDrop";
+import { childRowsDrop, inRowOrder } from "./childRowDrop";
 
 // サイドバーのチャットの行の落とし先の判断（純粋。手動の並べ替えと、子チャットを親から外す・上げる）
 
@@ -15,21 +14,22 @@ export interface RowTargetContext {
   flatList: boolean;
 }
 
-/** 行へ落としたときの計画（move = 並べ替え / into = その行の子に上げる / between = 親のないチャットにして（to は外す先）、その行の前後へ置く） */
-export type RowDropPlan = { kind: "move"; moved: number[]; side: DropSide } | { kind: "into"; chats: Chat[] } | { kind: "between"; chat: Chat; to: DetachRequest; side: DropSide };
+/**
+ * 行へ落としたときの計画（move = 並べ替え / into = その行の子に上げる / between = 親のないチャットにして、その行の前後へこの並びのまま続けて置く。
+ * along は一緒に運んだ、その下のアーカイブ済みのもの）
+ */
+export type RowDropPlan = { kind: "move"; moved: number[]; side: DropSide } | { kind: "into"; chats: Chat[] } | { kind: "between"; chats: Chat[]; along: Chat[]; side: DropSide };
 
 /**
  * 子チャットを運んで行に重ねたときの判断（childRowsDrop。子チャットのドラッグでなければ null）。落とせない（同じ家系の先祖でない行）ときは、
  * 理由があれば blocked（行に印は出さず、カーソルの横に理由）、なければ ignore（黙って落とせない）。どちらも外側の落とし先へ渡さない
  */
-function childVerdict(chats: readonly Chat[], { chat, flatList }: RowTargetContext, half: DropSide, lookup: ReceiverLookup): TargetVerdict<RowDropPlan> | null {
+function childVerdict(chats: readonly Chat[], { chat, order, flatList }: RowTargetContext, half: DropSide, lookup: ReceiverLookup): TargetVerdict<RowDropPlan> | null {
   const drop = childRowsDrop(chats, chat, lookup.chatOf, flatList, lookup.detachReason);
   if (drop === null) return null;
   if (drop.kind === "block") return drop.reason === null ? { kind: "ignore" } : { kind: "blocked", reason: drop.reason };
   if (drop.kind === "into") return { kind: "ok", plan: { kind: "into", chats: drop.chats }, note: drop.note, passOn: false, at: "into" };
-  // 行の間（まとめないときの一覧）にはアーカイブ済みが並ばないので、アーカイブ済みなら一緒に戻す
-  const to: DetachRequest = { parentId: null, groupId: null, restore: true, along: drop.along };
-  return { kind: "ok", plan: { kind: "between", chat: drop.chat, to, side: half }, note: null, passOn: false, at: half };
+  return { kind: "ok", plan: { kind: "between", chats: inRowOrder(drop.chats, order.ids, lookup.chatOf), along: drop.along, side: half }, note: drop.note, passOn: false, at: half };
 }
 
 /**

@@ -61,6 +61,13 @@ test("insertNear: 前後へ入れ、もとの位置にあれば動かす。targe
   assert.equal(insertNear([1, 6], 3, 9, "after"), null);
 });
 
+test("insertNear: 複数なら、渡した順のまま続けて入れる（target が入れるものの中なら null）", () => {
+  assert.deepEqual(insertNear([1, 6, 7], [5, 3], 6, "before"), [1, 5, 3, 6, 7]);
+  assert.deepEqual(insertNear([1, 6, 7], [5, 3], 7, "after"), [1, 6, 7, 5, 3]);
+  assert.deepEqual(insertNear([3, 1, 6], [5, 3], 6, "after"), [1, 6, 5, 3]);
+  assert.equal(insertNear([1, 6], [3, 6], 6, "after"), null);
+});
+
 test("canMoveTogether: 選んだものが全部、落とす先の行と同じ範囲のときだけ並べ替える（落とす先が動かすものの中・ほかの範囲が混ざれば false）", () => {
   const scope = new Map([
     [1, "p1/g4"],

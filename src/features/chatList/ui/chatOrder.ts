@@ -83,9 +83,9 @@ export function useManualChatReorder(order: ChatListOrder) {
     },
     [canMove, order],
   );
-  /** 一覧になかったチャット（親から外したばかりの子チャット）を target の前後へ入れて保存する（並び順は手動に切り替える） */
+  /** 一覧になかったチャット（親から外したばかりの子チャット。まとめて外したものは渡した順のまま続けて）を target の前後へ入れて保存する（並び順は手動に切り替える） */
   const insert = useCallback(
-    (projectId: number, moved: number, target: number, side: "before" | "after") => {
+    (projectId: number, moved: number | readonly number[], target: number, side: "before" | "after") => {
       const next = insertNear(order.ids, moved, target, side);
       if (next) void saveChatOrder(projectId, next);
     },

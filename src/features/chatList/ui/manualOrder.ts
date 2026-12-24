@@ -48,11 +48,15 @@ export function draftAnchor(spot: DraftTabSpot, orderOf: ReadonlyMap<number, num
   return null;
 }
 
-/** 親のないチャットにした moved を、並び ids の target の前後へ入れた並び（ids になければ足す。target がなければ null） */
-export function insertNear(ids: readonly number[], moved: number, target: number, side: DropSide): number[] | null {
-  if (moved === target || !ids.includes(target)) return null;
-  const list = ids.includes(moved) ? ids : [...ids, moved];
-  return moveInList(list, moved, target, side) ?? [...list];
+/**
+ * 親のないチャットにした moved（1 つか、複数。複数なら渡した順のまま続けて）を、並び ids の target の前後へ入れた並び（もう ids にあれば、その位置からは外す。
+ * target がなければ null）
+ */
+export function insertNear(ids: readonly number[], moved: number | readonly number[], target: number, side: DropSide): number[] | null {
+  const added = [moved].flat();
+  if (added.includes(target) || !ids.includes(target)) return null;
+  const list = [...ids.filter((id) => !added.includes(id)), ...added];
+  return moveInList(list, added, target, side) ?? list;
 }
 
 /**
