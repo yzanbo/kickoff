@@ -102,9 +102,9 @@ function Frame({
           {view.progress !== null && <StepProgressBar className="task-next-bar" task={shown} />}
           {view.links.length > 0 && (
             <div className="task-next-links">
-              {view.links.map((file) => (
-                <button key={file} type="button" className="link-button" onClick={() => open({ kind: "note", projectId, path: taskFolderPath(shown.folder, file) })}>
-                  {file}を開く
+              {view.links.map(({ label, path }) => (
+                <button key={path} type="button" className="link-button" onClick={() => open({ kind: "note", projectId, path: taskFolderPath(shown.folder, path) })}>
+                  {label}を開く
                 </button>
               ))}
             </div>

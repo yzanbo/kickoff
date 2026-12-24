@@ -3,19 +3,13 @@
 // 表（TASK_STATE_LABELS・nextStateOf・同じことをするボタンの移す先 startButtons.ts）から引く（文に写すと、流れを変えたときに古いまま残るため）
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { nextStateOf, taskStateRef as stateRef, workFinishOf, type FinishCounts, type FinishPart } from "@shared/tasks/flow";
-import { reviewFileName } from "@shared/tasks/names";
-import { DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, SPEC_FILES } from "@shared/tasks/promptRules";
+import { REVIEW_DIRS } from "@shared/tasks/names";
+import { DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, reviewFileRule, SPEC_FILES } from "@shared/tasks/promptRules";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { REVIEW_SIDE_LABELS, reviewCheckingStateOf, reviewFallbackBackOf, type ReviewSide } from "@shared/tasks/reviews";
 import { askMoveTo, fixButtonOf } from "@shared/tasks/startButtons";
 import { isStepWritingState } from "@shared/tasks/steps";
 import type { TaskSummary } from "@shared/tasks/types";
-
-/** レビューのファイルの名前の並び（タスクのフォルダの中。側ごと。「レビュー N.md」は実装後レビューの古い名前） */
-const reviewFileNames = (side: ReviewSide): string => `\`${reviewFileName(side, 1)}\`・\`${reviewFileName(side, 2)}\`…`;
-/** レビューの指摘を書くファイルの決まり（頼み方の既定の文と同じ。N は側ごとのレビューの回の番号） */
-const reviewFiles = (side: ReviewSide): string =>
-  `タスクのフォルダの \`${reviewFileName(side, 1)}\`（2 回目からは \`${reviewFileName(side, 2)}\` のように、いまのレビューの回の番号を付ける）`;
 
 /** チャットで頼まれたときに移す先の名前と id（その状態の、同じことをするボタンの移す先） */
 export const askRef = (state: TaskState, kind: TaskPromptKind): string => stateRef(askMoveTo(state, kind));
@@ -46,7 +40,7 @@ function reviewingHint(side: ReviewSide, back: TaskState): string {
     `- ${REVIEW_SIDE_LABELS[side]}中です。始めにレビューの観点を書き（edit_task の write_viewpoints${part}。書くとレビューの回が始まる）、1 つ見たら check_step の viewpoint_id でチェックを入れます。${focus}`,
     "見つけた問題は edit_task の add_finding で登録します。指摘ごとにチップを選び、AI が決めて直してよいものは「AI に任せてよい」（☑ が付く）、人に聞きたいものは「人の判断が要る」（needs_human: true と、問い question・選択肢 options（おすすめに recommended）・「直さない」の理由 skip_reason）にします。",
     "修正済みの指摘に同じ問題が残っていれば edit_task の update_finding（finding_status: open）で再指摘し、チップを付け直します。見送りの指摘を未対応に戻すときは、いつも「人の判断が要る」にして、前に直さないと決めたことに触れた問いと選択肢を添えます。",
-    `最初から見直すときは edit_task の new_review で新しい回にします。必要に応じて${reviewFiles(side)}にもまとめ、要点をチャットにも答えてください。`,
+    `最初から見直すときは edit_task の new_review で新しい回にします。必要に応じて${reviewFileRule(side)}にもまとめ、要点をチャットにも答えてください。`,
     `指摘がなくても、終えたら edit_task の state で${stateRef(checking)}にしてください（聞かずに移す。ほかの状態へ移すと、レビューを中断して入る前の状態へ戻してから移します）。`,
     stop,
   ].join("");
@@ -114,7 +108,7 @@ export function nextStepHint(
   switch (t.state) {
     case "spec_writing":
       return t.review_completed_count > 0
-        ? `- ${TASK_STATE_LABELS[t.state]}のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（${reviewFileNames("spec")}や${reviewFileNames("impl")}の番号の大きいもの）の指摘をもとに、利用者と仕様を考えてください。${SPEC_WRITING_MOVES}`
+        ? `- ${TASK_STATE_LABELS[t.state]}のタスクです（レビューを終えたあと）。いちばん新しいレビューのファイル（タスクのフォルダの「${REVIEW_DIRS.spec}」か「${REVIEW_DIRS.impl}」フォルダの中の、回の番号の大きいもの）の指摘をもとに、利用者と仕様を考えてください。${SPEC_WRITING_MOVES}`
         : `- ${TASK_STATE_LABELS[t.state]}のタスクです（利用者と仕様を考えます）。${SPEC_WRITING_MOVES}`;
     case "spec_reviewing":
       return reviewingHint("spec", t.review_back_state ?? reviewFallbackBackOf("spec"));

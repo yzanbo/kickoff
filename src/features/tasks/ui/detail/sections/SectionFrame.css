@@ -1,0 +1,32 @@
+/* 1 件の画面の欄をひとまとまりにする枠（features/tasks/detail/sections/SectionFrame。「資料」と「作業の流れ」） */
+@layer feature {
+  .task-frame {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+  }
+
+  .task-frame-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 4px 2px;
+    font-size: var(--fs-12);
+  }
+
+  .task-frame-title {
+    font-weight: 600;
+  }
+
+  .task-frame-note {
+    flex: none;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+}

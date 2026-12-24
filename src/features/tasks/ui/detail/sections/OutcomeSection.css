@@ -1,0 +1,14 @@
+/* 「完了」「取消」の欄の片付けの結果（features/tasks/detail/sections/OutcomeSection） */
+@layer feature {
+  .task-outcome {
+    margin: 0;
+    padding: 4px 8px;
+    list-style: none;
+    font-size: var(--fs-12);
+    overflow-wrap: anywhere;
+  }
+
+  .task-outcome > li + li {
+    margin-top: 4px;
+  }
+}

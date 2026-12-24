@@ -10,7 +10,7 @@ import {
   type TaskBranchPrefixChoice,
   type TaskBranchSettings,
 } from "@shared/tasks/branches";
-import { reviewFileOf, taskNameOf } from "@shared/tasks/names";
+import { taskNameOf } from "@shared/tasks/names";
 import type { TaskBranchNameBody, TaskBranchNameResult } from "@shared/tasks/types";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
 import { isBranchName } from "@/foundation/core/workplace/reads";
@@ -24,13 +24,13 @@ const BRANCH_SOURCE_CHARS = 1500;
 const MAX_BRANCH_SOURCE_CHARS = 2000;
 
 /**
- * タスクのフォルダの .md（フォルダと同じ名前の .md、なければ名前の順で最初の .md。レビューのファイルは除く）の頭。
+ * タスクのフォルダの .md（フォルダと同じ名前の .md、なければ名前の順で最初の .md）の頭。
  * なければ・読めなければ null（名前だけで聞く）
  */
 async function taskNoteHead(folder: string, name: string): Promise<string | null> {
   const entries = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
   const notes = entries
-    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith(".md") && !e.name.startsWith(".") && reviewFileOf(e.name) === null)
+    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith(".md") && !e.name.startsWith("."))
     .map((e) => e.name)
     .sort();
   const file = notes.find((n) => n === `${name}.md`) ?? notes[0];

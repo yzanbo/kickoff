@@ -46,7 +46,7 @@ const resume = (wait: ResumeWait, request_queued = false): TaskStall => ({ kind:
 
 test("人の番: 状態ごとの文とボタン（塗りつぶしは右端に 1 つ。次へ進める先がほかにもあれば左に並べる）", () => {
   const lines = (["spec_writing", "spec_review_fixed", "design_checking", "impl_waiting", "impl_review_waiting", "impl_review_fixed", "done_checking"] as const).map((s) =>
-    lineOf(look(s, {}, { files: { ...NO_FILES, design: "設計.md" } })),
+    lineOf(look(s, {}, { files: { ...NO_FILES, design: "設計/設計.md" } })),
   );
   assert.deepEqual(lines, [
     "both | 一緒に考える | 仕様が決まったら、レビューを頼みます。 | **仕様レビュー開始**",
@@ -69,12 +69,12 @@ test("完了・取消には枠を出さない", () => {
 });
 
 test("レビュー確認: 直す範囲に未対応があれば直すボタン（実装後は仕様レビューの残りの数も）、なければ次へ進むボタン", () => {
-  const files = { ...NO_FILES, review: "実装後レビュー 2.md" };
+  const files = { ...NO_FILES, review: "実装後レビュー/実装後レビュー 2 回目.md" };
   const open = { fix_scope_open_count: 5, total_findings_count: 6 };
   assert.equal(lineOf(look("spec_review_checking", open, { files })), "human | あなたの番 | 指摘を読み、直すものにチェックを付けます。 | 未対応 5 件 | **仕様修正開始**");
   const impl = look("impl_review_checking", open, { files, specOpen: 2 });
   assert.equal(lineOf(impl), "human | あなたの番 | 指摘を読み、直すものにチェックを付けます。 | 未対応 5 件（うち仕様レビューの残り 2 件） | **実装後レビュー指摘を直す**");
-  assert.deepEqual(impl?.links, ["実装後レビュー 2.md"]);
+  assert.deepEqual(impl?.links, [{ label: "実装後レビュー 2 回目", path: "実装後レビュー/実装後レビュー 2 回目.md" }]);
   // 仕様レビュー確認で実装側だけが残っていても、直す範囲は仕様側だけなので 0 件
   assert.equal(
     lineOf(look("spec_review_checking", { open_findings_count: 3 }, { files, detail: { reviews: [done("spec")] } })),
@@ -85,24 +85,27 @@ test("レビュー確認: 直す範囲に未対応があれば直すボタン（
 
 test("レビュー確認: 記録がなくファイルだけなら言い切らず、何もなければ進むボタンを目立たせない（一覧を読み終わるまでは「まだありません」を出さない）", () => {
   assert.equal(
-    lineOf(look("impl_review_checking", {}, { files: { ...NO_FILES, review: "実装後レビュー.md" } })),
+    lineOf(look("impl_review_checking", {}, { files: { ...NO_FILES, review: "実装後レビュー/実装後レビュー 1 回目.md" } })),
     "human | あなたの番 | レビューのファイルを読み、問題がなければ進めます。 | **完了確認にする**",
   );
   assert.equal(
     lineOf(look("spec_review_checking")),
-    "human | あなたの番 | レビューのファイル（仕様レビュー.md）も指摘も、まだありません。 | 実装待ちにする",
+    "human | あなたの番 | レビューのファイル（仕様レビュー/仕様レビュー 1 回目.md）も指摘も、まだありません。 | 実装待ちにする",
   );
   // 跡はその側のものだけを見る（仕様レビューの記録があっても、実装後レビューをしたとは言わない）
-  assert.equal(look("impl_review_checking", { review_completed_count: 1 }, { detail: { reviews: [done("spec")] }, specOpen: 1 })?.text, "レビューのファイル（実装後レビュー.md）も指摘も、まだありません。");
+  assert.equal(look("impl_review_checking", { review_completed_count: 1 }, { detail: { reviews: [done("spec")] }, specOpen: 1 })?.text, "レビューのファイル（実装後レビュー/実装後レビュー 1 回目.md）も指摘も、まだありません。");
   assert.equal(lineOf(look("spec_review_checking", {}, { files: null })), "human | あなたの番 | 登録された指摘は、まだありません。 | 実装待ちにする");
 });
 
 test("設計確認: 設計書と仕様書を開くリンク。設計書がまだなければそう伝える（一覧を読み終わるまでは出さない）", () => {
-  assert.deepEqual(look("design_checking", {}, { files: { review: null, design: "設計.md", spec: "一覧.md" } })?.links, ["設計.md", "一覧.md"]);
-  assert.equal(look("design_checking")?.text, "設計書（設計.md）がまだありません。");
+  assert.deepEqual(look("design_checking", {}, { files: { review: null, design: "設計/設計.md", spec: "一覧.md" } })?.links, [
+    { label: "設計.md", path: "設計/設計.md" },
+    { label: "一覧.md", path: "一覧.md" },
+  ]);
+  assert.equal(look("design_checking")?.text, "設計書（設計/設計.md）がまだありません。");
   assert.equal(look("design_checking", {}, { files: null })?.text, "設計書を読み、よければ実行します。");
   // ほかの状態にはリンクを出さない
-  assert.deepEqual(look("impl_waiting", {}, { files: { review: null, design: "設計.md", spec: "一覧.md" } })?.links, []);
+  assert.deepEqual(look("impl_waiting", {}, { files: { review: null, design: "設計/設計.md", spec: "一覧.md" } })?.links, []);
 });
 
 test("AI の作業中: いまのステップか状態の文と進み。ボタンは作業中のチャットを開くだけ（「続ける」は出さない）", () => {

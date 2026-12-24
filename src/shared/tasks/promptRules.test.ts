@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { DESIGN_FILE, OLD_DESIGN_FILES } from "./names";
-import { DESIGN_RULES, FOLLOW_DESIGN } from "./promptRules";
+import { DESIGN_FILE, reviewFilePath } from "./names";
+import { DESIGN_RULES, FOLLOW_DESIGN, reviewFileRule } from "./promptRules";
 
-test("設計の決まりと、設計書に従う文は、いまの名前と前の名前の全部を指す（前の名前の設計書しかないタスクでも見つけられるように）", () => {
-  for (const text of [DESIGN_RULES, FOLLOW_DESIGN]) for (const name of [DESIGN_FILE, ...OLD_DESIGN_FILES]) assert.ok(text.includes(name), name);
+test("設計の決まりと、設計書に従う文・レビューのファイルの決まりは、画面が探す置き場所を指し、フォルダがなければ作らせる", () => {
+  for (const text of [DESIGN_RULES, FOLLOW_DESIGN]) assert.ok(text.includes(DESIGN_FILE));
+  for (const side of ["spec", "impl"] as const) for (const n of [1, 2]) assert.ok(reviewFileRule(side).includes(`「${reviewFilePath(side, n)}」`));
+  for (const text of [DESIGN_RULES, reviewFileRule("spec")]) assert.match(text, /フォルダがなければ作り/);
 });
 
 test("設計の決まり: 長期運用を考慮すること・設計書の始めの進みと番号・仕様書の印と「なし」・「戻して」・点検・コードを変えないことを書く", () => {

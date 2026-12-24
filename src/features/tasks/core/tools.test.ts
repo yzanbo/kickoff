@@ -6,7 +6,8 @@ import path from "node:path";
 import { test } from "vitest";
 import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, type TaskState } from "@shared/chat/chatTask";
 import { FOLLOW_DESIGN } from "@shared/tasks/promptRules";
-import type { TaskDetail, TaskEvent } from "@shared/tasks/types";
+import type { TaskEvent } from "@shared/tasks/history";
+import type { TaskDetail } from "@shared/tasks/types";
 import { sendAndWait } from "@/features/chat/core/testing";
 import { setup, watchTools } from "@/app/core/testing/testServer";
 

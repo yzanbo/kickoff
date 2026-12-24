@@ -85,7 +85,7 @@ test("draggedTaskOf: この一覧のプロジェクトの、一覧にある番�
   assert.equal(draggedTaskOf(tasks, 1, null), null);
 });
 
-test("phaseGroupsFor: 運んでいる間だけ、全部の大グループと中の全部の状態を流れの順に出す（中のタスクはそのまま。完了確認・完了・取消は状態 1 つ）", () => {
+test("phaseGroupsFor: all なら、タスクがなくても全部の大グループと中の全部の状態を流れの順に出す（中のタスクはそのまま。完了確認・完了・取消は状態 1 つ）", () => {
   const implementing = { state: "implementing" as const, tasks: [makeTaskSummary(2, { state: "implementing" })] };
   const impl = { phase: "impl" as const, states: [implementing] };
   assert.deepEqual(phaseGroupsFor([impl], false), [impl]);
@@ -105,4 +105,7 @@ test("phaseGroupsFor: 運んでいる間だけ、全部の大グループと中�
   assert.deepEqual(shown.flatMap((p) => p.states.map((g) => g.state)), [...TASK_STATES]);
   assert.equal(shown.find((p) => p.phase === "impl")?.states.find((g) => g.state === "implementing"), implementing);
   assert.equal(shown.find((p) => p.phase === "done")?.states[0]?.tasks.length, 0);
+  // タスクが 1 つもなくても 7 つの大グループと 19 の状態がそろう
+  assert.deepEqual(phaseGroupsFor([], true).flatMap((p) => p.states.map((g) => g.state)), [...TASK_STATES]);
+  assert.deepEqual(phaseGroupsFor([], false), []);
 });

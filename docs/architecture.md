@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`・`docs/task-asking.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`・`docs/worktree-base.md`・`docs/worktree-carry.md`、チャットの一覧を変えるときの手順は `docs/chat-lists.md`、プッシュと PR の相手の決まりは `docs/push.md`、コマンドは `README.md`。
+書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`・`docs/task-asking.md`・`docs/task-screen.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`・`docs/worktree-base.md`・`docs/worktree-carry.md`、チャットの一覧を変えるときの手順は `docs/chat-lists.md`、プッシュと PR の相手の決まりは `docs/push.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
@@ -294,7 +294,7 @@ scripts/  docs/    道具と文書
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
-| 一覧のタブ | `ListTab`（`LIST_TABS`） | ツールパネルのタスクの一覧の「タスク」と「タスク候補」 |
+| 一覧のタブ | `ListTab`（`LIST_TABS`） | タスクの画面の上にいつも出す「タスク」と「タスク候補」 |
 | 見出しのタスクの一覧 | `HeaderTasksPopover` | 見出しのボタンで開く一覧（ツールパネルの一覧とは別） |
 | 最大表示を解く | `unmaximizePanels` | 真ん中を隠すパネルを元の大きさへ戻す |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。仕様作成に） |

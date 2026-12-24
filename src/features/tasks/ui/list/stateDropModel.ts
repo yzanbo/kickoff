@@ -1,5 +1,5 @@
-// 一覧のタスクの行を、状態の小見出し（完了確認・完了・取消は大グループの見出し）へ落として移すときの計算（どの見出しへ落とせるか・ドラッグの間に出す見出し）。
-// 落とし先は TaskListSections の StateSection・PhaseSection
+// 一覧のタスクの行を、状態の小見出し（完了確認・完了・取消は大グループの見出し）へ落として移すときの計算（どの見出しへ落とせるか・空の見出しを足すこと）。
+// 落とし先は TaskPhaseSections の StateSection・PhaseSection
 import { isAiTurnState, statesOfPhase, TASK_PHASES, type TaskState } from "@shared/chat/chatTask";
 import { DONE_ENTRY_NOTE, REVIEW_EXIT_ONLY } from "@shared/tasks/flow";
 import { reviewingSideOf } from "@shared/tasks/reviews";
@@ -42,11 +42,11 @@ export function draggedTaskOf(tasks: readonly TaskSummary[], projectId: number, 
 }
 
 /**
- * 出す大グループと状態の見出し（ふだんはタスクのあるものだけ。タスクを運んでいる間は、落とす先にするため全部の大グループと、
- * その中の全部の状態を流れの順に出す（空のものも））
+ * 出す大グループと状態の見出し（all なら、タスクのないものも足して全部を流れの順に出す。false なら phases のまま = 検索の当たりのあるものだけ）。
+ * boardView で足さないのは、その空の判定を「見つかりません」と見出しのタスクの一覧（headerTasks）も使うため
  */
-export function phaseGroupsFor(phases: readonly PhaseGroupView[], dragging: boolean): readonly PhaseGroupView[] {
-  if (!dragging) return phases;
+export function phaseGroupsFor(phases: readonly PhaseGroupView[], all: boolean): readonly PhaseGroupView[] {
+  if (!all) return phases;
   return TASK_PHASES.map((phase) => {
     const shown = phases.find((p) => p.phase === phase)?.states ?? [];
     return { phase, states: statesOfPhase(phase).map((state) => shown.find((g) => g.state === state) ?? { state, tasks: [] }) };

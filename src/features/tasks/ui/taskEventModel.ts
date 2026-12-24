@@ -4,7 +4,9 @@ import { parentPath } from "@shared/foundation/path";
 import { candidateItemName } from "@shared/tasks/names";
 import { taskGitHubLinkLabel } from "@shared/tasks/githubLinks";
 import { FINDING_STATUS_LABELS, reviewTitle } from "@shared/tasks/reviews";
-import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskEventDetail, type TaskRefKind } from "@shared/tasks/types";
+import type { TaskEventDetail } from "@shared/tasks/history";
+import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskRefKind } from "@shared/tasks/types";
+import { closingRecordLines } from "./closing/closingRecordModel";
 import { refLabelOf } from "./refModel";
 import { firstLine } from "./taskStateModel";
 
@@ -65,6 +67,11 @@ export function eventText(detail: TaskEventDetail): string {
       return `名前を「${detail.from}」から「${detail.to}」に変えた`;
     case "cancel_reason":
       return `取消の理由を直した${reasonPart(detail.reason)}`;
+    case "closing": {
+      const { done, left } = closingRecordLines(detail.result);
+      // 空の結果は、前の片付けの残りを手で片付けたか、残すと決めて終えたときだけ記録される
+      return `${TASK_STATE_LABELS[detail.to]}の片付け: ${[...done, ...left].join("。") || "新しく片付けたものはありません"}`;
+    }
     case "chat_linked":
       return `チャット「${detail.title}」をつないだ`;
     case "chat_unlinked":

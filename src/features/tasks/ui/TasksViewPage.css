@@ -1,0 +1,22 @@
+/* タスクの画面（features/tasks/ui/TasksViewPage）: いちばん上のタブはいつも出し、その下で一覧（.tasks-list）と 1 件の画面を切り替える */
+@layer feature {
+  .tasks-screen {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tasks-screen-detail {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 候補を見ている間の 1 件（display を書いたので、hidden の既定が効かない） */
+  .tasks-screen-detail[hidden] {
+    display: none;
+  }
+}
