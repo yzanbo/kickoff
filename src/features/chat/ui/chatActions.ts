@@ -18,7 +18,7 @@ import { showTrashedToast } from "@/features/trash/ui";
 import { topmostChats } from "./state/descendants";
 import { readHolds } from "./state/readHolds";
 import { storage } from "./storage";
-import type { Setting } from "@/foundation/ui/storage";
+import { readSetting, type Setting } from "@/foundation/ui/storage";
 
 /** 子チャットがあれば、アーカイブ・戻す・削除の確かめに添える文（子孫も一緒に扱う） */
 async function childNote(chat: Pick<Chat, "id">, action: "archive" | "restore" | "delete"): Promise<string> {
@@ -249,12 +249,12 @@ export async function confirmMoveChatToProject(
 }
 
 /**
- * 選んだ複数のチャットをグループへ移す前の確かめ（ドラッグでグループへ落としたとき・下の欄の「移動」。確かめは 1 回。やめたら false）。
+ * 選んだ複数のチャットをグループへ移す前の確かめ（ドラッグでグループへ落としたとき・下の欄の「移動」。確かめは 1 回。やめたら null。asked は確かめを出したか）。
  * アーカイブから戻すもの・親から外すものがあるときだけ聞く（グループを移すだけなら聞かない。1 件ずつと同じ）。戻すだけのときは
  * アーカイブから戻すときの確かめ（chat:confirm-restore）を切っていれば聞かない。skipped は扱わないものの知らせ（「作業中の子チャットの 1 件は移しません」）
  */
-export async function confirmChatsToGroup({ count, restore, detach, groupName, skipped }: { count: number; restore: number; detach: number; groupName: string; skipped?: string | null }): Promise<boolean> {
-  if (restore === 0 && detach === 0) return true;
+export async function confirmChatsToGroup({ count, restore, detach, groupName, skipped }: { count: number; restore: number; detach: number; groupName: string; skipped?: string | null }): Promise<{ asked: boolean } | null> {
+  if (restore === 0 && detach === 0) return { asked: false };
   const options: ConfirmOptions = {
     title: `${count} 件のチャットを「${groupName}」へ移しますか？`,
     message: [
@@ -264,8 +264,10 @@ export async function confirmChatsToGroup({ count, restore, detach, groupName, s
     ].join(""),
     confirmLabel: "移動する",
   };
-  if (detach === 0) return confirmUnlessSkipped(storage.settings.confirmRestore, options, skipCheck("次からは確かめずに戻す"));
-  return Boolean(await confirm(options));
+  if (detach > 0) return (await confirm(options)) && { asked: true };
+  // 「次からは確かめない」にして実行すると設定が変わるので、出すかは聞く前に見る
+  const asked = readSetting(storage.settings.confirmRestore);
+  return (await confirmUnlessSkipped(storage.settings.confirmRestore, options, skipCheck("次からは確かめずに戻す"))) ? { asked } : null;
 }
 
 /** confirmMoveChatToProject の、失敗をお知らせで出す形（ドラッグで落としたときなど、待つ人がいないとき。失敗も空） */

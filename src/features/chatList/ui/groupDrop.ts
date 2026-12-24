@@ -1,6 +1,7 @@
 import type { DragEvent } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
+import { alert } from "@/foundation/ui/kit/ask";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import type { DropSide } from "@/foundation/ui/lib/moveInList";
@@ -8,7 +9,7 @@ import { knownParentOf, type BeforeChange } from "@/features/chat/ui";
 import { groupSortKeys, moveGroup, runWithAlert, saveGroupOrder, UNGROUPED_SORT_ID } from "@/features/groups/ui";
 import { dropChatsToGroup } from "./dropActions";
 import { leaveOut, type GroupDropHandles } from "./dropPlan";
-import type { GroupTargetContext, GroupTargetPlan } from "./dropRuleModel";
+import { GROUP_REFUSED, type GroupTargetContext, type GroupTargetPlan } from "./dropRuleModel";
 import type { DropTypes, KindsOf } from "./dropTargetModel";
 import { useTargetMarks, useTargetProps, type TargetRun } from "./useDropReceiver";
 import { GROUP_DRAG_TYPE, type DraftRef } from "./drag";
@@ -29,18 +30,21 @@ interface GroupDropDeps {
 
 /**
  * グループ（null はグループなし）へ落としたときの動き: 下書きは onDraft へ渡し、チャットは before のあとに移す（before を作れなければ、何も聞かずにやめる）。
- * 外側に落とせないものが混ざっていたら（1 件ずつ before を作って見る）、それはグループも移さない。ほかのプロジェクトから移したものは、移したあとに before を作り直して呼ぶ
+ * 外側に落とせないものが混ざっていたら（1 件ずつ before を作って見る）、それはグループも移さない。ほかのプロジェクトから移したものは、移したあとに before を作り直して呼ぶ。
+ * ほかのウィンドウから運んだときは、運んでいる間に出せなかった文（unseen）を知らせる: before を作れずにやめる理由と、除いたもの（外側の知らせがあれば、
+ * このウィンドウで運んだときと同じくそちら）
  */
 export const groupDropRun =
   (groupId: number | null, { projectId, groups, onDraft, before }: GroupDropDeps): TargetRun<GroupTargetPlan> =>
-  (plan, note, dragged) => {
+  (plan, note, dragged, unseen) => {
     if (plan.kind === "draft") return void (plan.draft && onDraft?.(plan.draft, groupId));
     const chats = dragged.kind === "chats" ? dragged.chats : [];
     const outer = before?.(chats);
-    if (outer === null) return;
+    if (outer === null) return void (unseen && alert(GROUP_REFUSED, unseen.text));
     const left = new Set(chats.filter((c) => before?.([c]) === null).map((c) => c.id));
     const after = before && (async (moved: readonly Chat[]) => before(moved)?.());
-    runWithAlert(() => dropChatsToGroup(leaveOut(plan.plan, left, knownParentOf), { projectId, groupId, groups, note, before: outer, after }), "グループを移せませんでした");
+    const to = { projectId, groupId, groups, note: unseen?.tone === "note" ? unseen.text : note, noteUnseen: !dragged.local, before: outer, after };
+    runWithAlert(() => dropChatsToGroup(leaveOut(plan.plan, left, knownParentOf), to), "グループを移せませんでした");
   };
 
 /** 見出し from を相手 to の side の側へ運んだときの動き: 並びと「No Chat Group」の位置を保存する（ungroupedAt が null か、動かないなら何もしない） */
@@ -57,7 +61,7 @@ export const groupMoveRun =
  * （dropChatsToGroup）。送る前の新しいチャット（下書き。同じプロジェクトのものだけ）は onDraft を渡したときだけ受ける。
  * グループの見出しと「No Chat Group」の見出しは、ドラッグでその位置へ並べ替えて保存する（上から下へは相手の後ろ・下から上へは前。saveGroupOrder）。
  * before は外側の落とし先の変更と 1 つにするとき（ボードのタスクのレーンの中のグループの列）: 運んだチャットから、確かめのあと・移す前に呼ぶもの
- * （レーンのタスクにつなぐ。dropChatsToGroup の before。ほかのプロジェクトのものは、移したあとに、移したものから作って呼ぶ）を作る。null（外側に落とせない）なら、何も聞かずにやめる。
+ * （レーンのタスクにつなぐ。dropChatsToGroup の before。ほかのプロジェクトのものは、移したあとに、移したものから作って呼ぶ）を作る。null（外側に落とせない）なら、何も聞かずにやめる（ほかのウィンドウから運んだときだけ、理由を知らせる）。
  * 失敗（移す・並べ替え・before のどれも）は、お知らせのダイアログで知らせる。
  * dropProps(groupId) を落とし先の要素に、markOf(groupId) で印を読む（hook の持ち主が描く）。T は画面の種類の表（kinds はその表のグループの形の種類だけ）
  */

@@ -9,6 +9,7 @@ import { detachBlockReason, detachChild, detachChildNow } from "@/features/child
 import { groupNameIn } from "@/features/groups/ui";
 import { currentProjectsIndex } from "@/features/projects/ui";
 import { groupPlanSize, leaveOut, planGroupDrop, type ArchivePlan, type DropLookup, type GroupDropPlan } from "./dropPlan";
+import { GROUP_REFUSED } from "./dropRuleModel";
 
 // 落とした・まとめて選んだチャットを扱う（dropPlan.ts の判断のあと。1 件なら名前を出す 1 件の確かめ、2 件以上なら確かめを 1 回にまとめる）
 
@@ -49,7 +50,8 @@ export async function archiveDroppedChats({ archive, regroup }: ArchivePlan<Chat
 
 /**
  * 落とした先（ほかのプロジェクトのチャットは projectId のプロジェクトへ移す。名前と種類の写しは渡さず、使うときにいまの一覧から引く）。
- * groupId は null = グループなし・groups は確かめの文に出す名前を引くそのプロジェクトのグループ。note は除いたものの知らせ。
+ * groupId は null = グループなし・groups は確かめの文に出す名前を引くそのプロジェクトのグループ。note は除いたものの知らせで、運んでいる間に
+ * 出ていなければ（noteUnseen。ほかのウィンドウから運んだとき）、移したあとにも知らせる（確かめの文に出したら、2 回は出さない）。
  * before と after は、外側の落とし先の変更（ボードのタスクのレーンのタスクにつなぐ・外す）: 同じプロジェクトのものは before をグループを移す前に、
  * ほかのプロジェクトのものは after を移したあとに（移すと元のタスクから外れるため。moved は移したあとの形）
  */
@@ -58,6 +60,7 @@ export interface GroupDropTarget {
   groupId: number | null;
   groups: readonly ChatGroup[];
   note?: string | null;
+  noteUnseen?: boolean;
   before?: BeforeChange;
   after?: (moved: readonly Chat[]) => Promise<unknown>;
 }
@@ -70,19 +73,25 @@ export interface GroupDropTarget {
  * 移したら true（まとめて移したうちの一部を断られ、知らせたときも）。確かめでやめた・1 件も移せずに知らせたら false。
  * 1 件のグループの移動の失敗と、移す先のプロジェクトがないときは投げる（呼ぶ側が知らせる）
  */
-export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, groupId, groups, note, before, after }: GroupDropTarget): Promise<boolean> {
+export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, groupId, groups, note, noteUnseen, before, after }: GroupDropTarget): Promise<boolean> {
   const groupName = groupNameIn(groups, groupId) ?? NO_GROUP_LABEL;
+  /** 終わり（moved は移したか、noted は note を確かめの文に出したか） */
+  const finish = (moved: boolean, noted = false): boolean => {
+    if (moved && note && noteUnseen && !noted) tellSkipped(note);
+    return moved;
+  };
   if (plan.foreign.length > 0) {
     const project = currentProjectsIndex().projectsById.get(projectId);
     if (!project) throw new Error("プロジェクトが見つかりません");
     const moved = await moveDroppedChatToProject(plan.foreign, project, { group: groupId === null ? undefined : { id: groupId, name: groupName }, restore: plan.restore });
     if (moved.length > 0) await after?.(moved);
-    return moved.length > 0;
+    return finish(moved.length > 0);
   }
   const total = groupPlanSize(plan);
-  if (total === 1 && plan.detach.length === 1) return detachDroppedChat(plan.detach[0], { parentId: null, groupId, groupName, restore: plan.restore.length === 1 }, before);
-  if (total === 1 && plan.restore.length === 1) return restoreDroppedChats(plan.restore, groupId, before);
-  if (!(await confirmChatsToGroup({ count: total, restore: plan.restore.length, detach: plan.detach.length, groupName, skipped: note }))) return false;
+  if (total === 1 && plan.detach.length === 1) return finish(await detachDroppedChat(plan.detach[0], { parentId: null, groupId, groupName, restore: plan.restore.length === 1 }, before));
+  if (total === 1 && plan.restore.length === 1) return finish(await restoreDroppedChats(plan.restore, groupId, before));
+  const answer = await confirmChatsToGroup({ count: total, restore: plan.restore.length, detach: plan.detach.length, groupName, skipped: note });
+  if (!answer) return false;
   const refused = before ? await before() : NONE;
   if (refused === null) return false;
   const rest = leaveOut(plan, refused, knownParentOf);
@@ -94,8 +103,11 @@ export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, g
     if (detaching.has(chat)) return detachChildNow(chat, { parentId: null, groupId, restore: restoring.has(chat) });
     return restoring.has(chat) ? chatsApi.archiveChat(chat.id, false, groupWith(chat, groupId)) : chatsApi.setChatGroup(chat.id, groupId);
   });
-  return total === 0 || sent.length > 0;
+  return finish(total === 0 || sent.length > 0, answer.asked);
 }
+
+/** 除いたもの（「作業中の 1 件は移しません」）を、移したあとに知らせる */
+const tellSkipped = (note: string) => showToast(`${note}でした`);
 
 /**
  * 選んだチャット（どれも同じプロジェクト）を、まとめてグループ（null = グループから外す）へ移す（下の欄の「移動」と、選んだ行の右クリック）。
@@ -105,10 +117,10 @@ export async function dropChatsToGroup(plan: GroupDropPlan<Chat>, { projectId, g
 export async function moveChatsToGroup(chats: readonly Chat[], groupId: number | null, groups: readonly ChatGroup[]): Promise<boolean> {
   const projectId = chats[0].project_id;
   const v = planGroupDrop(chats, { projectId, groupId, handles: { archived: false, foreign: false, child: true } }, chatDropLookup);
-  if (v.kind === "blocked") void alert("グループへ移せません", v.reason);
+  if (v.kind === "blocked") void alert(GROUP_REFUSED, v.reason);
   if (v.kind !== "ok") return false;
   const moved = await okOrReport("グループを移せませんでした", () => dropChatsToGroup(v.plan, { projectId, groupId, groups, note: v.note }));
-  if (moved && v.note) showToast(`${v.note}でした`);
+  if (moved && v.note) tellSkipped(v.note);
   return moved;
 }
 

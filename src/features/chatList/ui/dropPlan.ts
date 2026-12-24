@@ -17,6 +17,12 @@ export const CHILD_TO_PROJECT_REASON = "子チャットだけをほかのプロ�
 /** 子チャットを受けない落とし先（ボードのグループの列・レーン）へ運んだとき */
 const CHILD_NOT_HERE_REASON = "子チャットはここへは移せません";
 
+/** ほかのプロジェクトのチャットを受けない落とし先（ボードのグループのレーン）へ運んだとき */
+const FOREIGN_NOT_HERE_REASON = "ほかのプロジェクトのチャットはここへは移せません";
+
+/** ほかのプロジェクトの下書きを、グループへ運んだとき */
+export const DRAFT_NOT_HERE_REASON = "ほかのプロジェクトの下書きはここへは移せません";
+
 /**
  * 落とし先の判断: pass = 受けず外側の落とし先へ渡す / ignore = 受けない（外側へも渡さない）/ blocked = 落とせない（赤い枠とカーソルの横の理由）/
  * ok = 落とせる（plan が扱うもの。note は除いたものの知らせで、ドラッグ中からカーソルの横に出す。除いたものがなければ null）
@@ -161,6 +167,9 @@ export interface GroupDropHandles {
   foreign: boolean;
   child: boolean;
 }
+
+/** planGroupDrop が受けずに外側へ渡すもの（pass）の、落とせない理由（ほかのウィンドウから運んだときのように、渡しても受ける落とし先がないとき） */
+export const notHereReason = (dragged: readonly DropChat[], projectId: number): string => (dragged.some((c) => c.project_id !== projectId) ? FOREIGN_NOT_HERE_REASON : CHILD_NOT_HERE_REASON);
 
 /** 扱うものの数（外して戻すものは 1 件） */
 export const groupPlanSize = (plan: GroupDropPlan<unknown>): number => new Set([...plan.move, ...plan.restore, ...plan.detach, ...plan.foreign]).size;

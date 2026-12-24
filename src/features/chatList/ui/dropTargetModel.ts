@@ -47,10 +47,13 @@ export interface TargetInput<C> {
   half: DropSide;
 }
 
-/** 種類ごとの決まり（C = 判断に要る値・P = 落としたときの動きが受ける計画）。otherWindow が false なら、ほかのウィンドウから運んだものは外へ渡す */
+/**
+ * 種類ごとの決まり（C = 判断に要る値・P = 落としたときの動きが受ける計画）。otherWindow が false なら、ほかのウィンドウから運んだものは外へ渡す。
+ * 受けるなら、落とせなかったときのお知らせの見出し（refused）を書く（運んでいる間は中身を読めずに落とせる印を出すので、理由は落としたあとに出す）
+ */
 export interface TargetRule<C, P> {
   plan: (target: TargetInput<C>, dragged: Dragged, lookup: ReceiverLookup) => TargetVerdict<P>;
-  otherWindow: boolean;
+  otherWindow: false | { refused: string };
 }
 
 /** 画面ごとの種類の表の形（種類 → 判断に要る値と計画） */
@@ -147,8 +150,34 @@ export function overHandling(d: DropDecision): { accept: boolean; stop: boolean 
   return { accept: d.verdict.kind === "ok" || d.verdict.kind === "unchanged", stop: d.keeps };
 }
 
-/** 落としたときの扱い: 受けたら既定の動きを止め（prevent）、外へ渡さない判断なら外へ渡さない（stop）。動く（run）のは決めた落とし先の ok だけ */
-export function dropHandling(d: DropDecision): { prevent: boolean; stop: boolean; run: boolean } {
-  if (d.kind === "none") return { prevent: false, stop: false, run: false };
-  return { prevent: true, stop: d.keeps, run: d.verdict.kind === "ok" };
+/** 落としたイベントの扱い: 受けたら既定の動きを止め（prevent）、外へ渡さない判断なら外へ渡さない（stop） */
+export function dropHandling(d: DropDecision): { prevent: boolean; stop: boolean } {
+  return d.kind === "none" ? { prevent: false, stop: false } : { prevent: true, stop: d.keeps };
+}
+
+/**
+ * このウィンドウで運んでいれば、カーソルの横に出ていた文（ほかのウィンドウから運んだものを落としたとき）。受けた落とし先と、その外側に聞く
+ * （外側は、ほかのウィンドウからは受けない落とし先にも。グループの列の外側のタスクのレーンに落とせないものは、列の動きも除く）
+ */
+function unseenHint(path: readonly DropTargetRef[], d: DropDecision & { kind: "taken" }, dragged: Dragged, rules: ReceiverRules, lookup: ReceiverLookup): DropHint | null {
+  const seen = resolveDrop(path.slice(path.indexOf(d.target)), { ...dragged, local: true }, rules, lookup);
+  return (seen.kind === "taken" ? seen.hint : null) ?? hintOf(d.verdict);
+}
+
+/** 落としたときにすること（run = target の動きを呼ぶ / refuse = 落とせない理由をお知らせのダイアログで出す / none = 何もしない） */
+export type DropOutcome =
+  | { kind: "run"; target: DropTargetRef; plan: unknown; note: string | null; unseen: DropHint | null }
+  | { kind: "refuse"; title: string; reason: string }
+  | { kind: "none" };
+
+/**
+ * 落としたときにすること（d は落とした時点の resolveDrop）。動くのは決めた落とし先の ok だけ。落とせない理由と除いたものの知らせは、運んでいる間に
+ * カーソルの横に出ている。ほかのウィンドウから運んだときだけは出ていないので、理由はここで出し、除いたものの知らせは unseen で動きに渡す
+ */
+export function dropOutcome(path: readonly DropTargetRef[], d: DropDecision, dragged: Dragged, rules: ReceiverRules, lookup: ReceiverLookup): DropOutcome {
+  if (d.kind === "none") return { kind: "none" };
+  const unseen = dragged.local ? null : unseenHint(path, d, dragged, rules, lookup);
+  if (d.verdict.kind === "ok") return { kind: "run", target: d.target, plan: d.verdict.plan, note: d.verdict.note, unseen };
+  const { otherWindow } = rules[d.target.kind];
+  return d.verdict.kind === "blocked" && unseen && otherWindow ? { kind: "refuse", title: otherWindow.refused, reason: unseen.text } : { kind: "none" };
 }

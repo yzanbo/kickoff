@@ -227,6 +227,26 @@ test("dropChatsToGroup: ほかのプロジェクトのものは、移す・グ�
   assert.deepEqual([refused.log, refused.titles().slice(1)], [[...moves, "after: 99"], ["1 件は移動できませんでした"]]);
 });
 
+test("dropChatsToGroup: 運んでいる間に出ていない（ほかのウィンドウから運んだ）除いたものの知らせは、移したあとに出す。確かめの文に出したら、2 回は出さない", async () => {
+  let count = 10;
+  /** 除いたものの知らせが、確かめの文に出たか・移したあとに出たか（件数は、前に出した知らせと見分けるために毎回変える） */
+  const told = async (dropped: GroupDropPlan<Chat>, { reply = false, noteUnseen = true }: { reply?: boolean | null; noteUnseen?: boolean } = {}) => {
+    const note = `作業中の ${++count} 件は移しません`;
+    const { target } = record();
+    const asked = answerConfirm(reply);
+    await dropChatsToGroup(dropped, { ...target, note, noteUnseen });
+    return [asked.some((a) => a.kind === "confirm" && a.message?.includes(note)), renderToStaticMarkup(createElement(ToastHost)).includes(`${note}でした`)];
+  };
+  const both = plan({ restore: [archived], move: [makeChat(8)] });
+  assert.deepEqual([await told(both), await told(both, { noteUnseen: false })], [[true, false], [true, false]]);
+  // 確かめない・1 件の確かめ・ほかのプロジェクトから移す確かめの文には出ない
+  for (const dropped of [plan({ move: [makeChat(8)] }), plan({ restore: [archived] }), plan({ detach: [child] }), plan({ foreign: [foreign] })]) assert.deepEqual(await told(dropped), [false, true]);
+  assert.deepEqual(await told(plan({ move: [makeChat(8)] }), { noteUnseen: false }), [false, false]);
+  assert.deepEqual(await told(plan({ restore: [archived] }), { reply: null }), [false, false], "やめたら、除いたものも知らせない");
+  // 「次からは確かめずに戻す」にした回は、確かめの文に出ている。その次からは確かめないので、移したあとに出す
+  assert.deepEqual([await told(both, { reply: true }), await told(both)], [[true, false], [false, true]]);
+});
+
 test("archiveDroppedChats: アーカイブとグループの移動は 1 回で頼み、もうアーカイブ済みのものは、確かめのあとにグループだけを移す（やめたら何も変えない）", async () => {
   const dropped = { archive: [makeChat(8)], regroup: [archived] };
   const { log, titles } = record();
