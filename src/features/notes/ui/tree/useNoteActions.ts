@@ -17,6 +17,7 @@ import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { createOncePerMove, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
+import type { RowRenameResult } from "./rowRename";
 import { confirmTrashWith, moveNoteToTrash, noteChatsNotice, planCompanionTrash, trashNote, trashNotice } from "@/features/notes/ui/noteTrash";
 import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
@@ -24,9 +25,6 @@ import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 /** 新しく作るノートの仮の名前（作ったらすぐ一覧で名前を変えてもらう）。頭に作った日の日付を付ける（datedNoteName） */
 const UNTITLED_NOTE = "無題のノート";
 const UNTITLED_DIAGRAM = "無題の図";
-
-/** 一覧で名前を変えた結果（taken: 同じ名前があったので、書いた名前のまま書き直してもらう） */
-export type NoteRenameResult = "done" | "taken";
 
 /**
  * ノートのタブの操作（新しいノート・フォルダ・名前の変更・動かす・ゴミ箱）。新しいノート・フォルダは Finder と同じく、仮の名前ですぐ作り、
@@ -101,7 +99,7 @@ export function useNoteActions(
   };
 
   /** 一覧の行で書いた名前に変える（ノートは元の拡張子を付け直す）。同じ名前があれば知らせて "taken"（書き直してもらう） */
-  const renameTo = async (path: string, dir: boolean, typed: string): Promise<NoteRenameResult> => {
+  const renameTo = async (path: string, dir: boolean, typed: string): Promise<RowRenameResult> => {
     const to = renamedPath(path, dir, safeNoteName(typed));
     if (to === path) return "done";
     if (pathTaken(entries(), to, path)) {
