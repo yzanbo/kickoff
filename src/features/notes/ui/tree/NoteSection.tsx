@@ -7,6 +7,7 @@ import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
 import { clearPicksOnKey } from "@/foundation/ui/kit/list/itemKeyActions";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { canOpenExternal } from "@/foundation/ui/external/native";
+import { MissingFolderNotice } from "@/features/notes/ui/MissingFolderNotice";
 import { NoteFoundList } from "./NoteFoundList";
 import { NoteListMenu } from "./NoteListMenu";
 import { NotePlanDialog } from "./NotePlanDialog";
@@ -106,6 +107,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
           </>
         }
       />
+      <MissingFolderNotice projectId={projectId} area={s.section.area} list={list.data} />
       <Collapse open={s.fold.open}>
         {props.children}
         <ErrorText message={list.error} />

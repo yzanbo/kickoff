@@ -8,7 +8,7 @@ import type { Project } from "@shared/projects/types";
 import type { Actor } from "@shared/foundation/actors";
 import { firstAnswer } from "@shared/foundation/firstAnswer";
 import type { NoteRef } from "@shared/notes/types";
-import type { NoteArea } from "@shared/notes/areas";
+import { areaField, type NoteArea } from "@shared/notes/areas";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import { movePath } from "@/foundation/core/files/folderFiles";
 import { PROJECT_TRASH_AI_HIDDEN, PROJECT_TRASH_AI_HIDDEN_KEY } from "@shared/notes/areas";
@@ -38,6 +38,8 @@ import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
 import { createNoteWriteHolds, heldNoteRuleSource, type NoteWriteHold } from "./noteWriteHold";
 import { createNoteSaveMerges, type NoteSaveMerge } from "./noteSaveMerge";
 import { createNoteCompanions, type NoteCompanionSource } from "./noteCompanions";
+import { createMissingFolderStore } from "./db/missingFolders";
+import { createMissingFolders, watchMissingFolders } from "./missingFolders";
 import { createFixedFolders, type FixedFolder, type NoteNameNote } from "./fixedFolders";
 import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
@@ -81,6 +83,8 @@ export interface NotesApi {
     move(project: Project, from: string, to: string, by?: Actor | null): Promise<NoteRef>;
     trash(project: Project, file: string): Promise<string>;
     watch(project: Project): void;
+    /** 守るフォルダの中へ作る前に確かめる（フォルダが消えていれば 409 の FOLDER_MISSING。recreate なら新しく作る） */
+    ensureFolder(project: Project, folder: string, recreate: boolean): Promise<void>;
   };
   /** AI に読ませない場所（AI に見せないノートのすべてのプロジェクトと共通の分。tasks の AI のツールと指示が、その中を指す参考資料を扱わない） */
   hiddenDirs(): string[];
@@ -113,6 +117,8 @@ export interface NotesApi {
     create(project: Project, area: NoteArea, file: string, content: string): Promise<void>;
     /** ノートのフォルダの外のファイル（source）を、file へ動かして置く（同じ名前があれば 409） */
     place(project: Project, area: NoteArea, file: string, source: string): Promise<void>;
+    /** 守るフォルダが消えたままか（新しくもできていない。確かめずに作る録音が、新しく作ったことを知らせる） */
+    folderGone(project: Project, area: NoteArea, folder: string): Promise<boolean>;
   };
   /** 共通のノートのプロジェクト（まだ用意していない・使えなければ null） */
   commonProject(): Project | null;
@@ -163,7 +169,15 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const companions = createNoteCompanions();
   // 守るフォルダ（上の機能が登録する）
   const fixed = createFixedFolders({ dirOf: (project, area) => (area === "notes" ? dirs.dirOf(project) : dirs.hiddenDirOf(project)) });
-  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable, mergeOnConflict: saveMerges.merge, companions, fixed });
+  // 守るフォルダが Kickoff の外で消えたら知らせる（場所をまだ決めていない・使えない置き場は見ない）
+  const missing = createMissingFolders({
+    store: createMissingFolderStore(k.db),
+    fixed,
+    dirOf: (project, area) => (!areaDirDecided(project, area) || (area === "ai_hidden" && hiddenUnavailable() !== null) ? null : area === "notes" ? dirs.dirOf(project) : dirs.hiddenDirOf(project)),
+    changed: (project, area) => publish({ type: "notes", project_id: project.id, path: null, ...areaField(area) }),
+  });
+  const missingWatch = watchMissingFolders({ missing, projects, subscribe: (fn) => bus.subscribe(fn), log: k.log });
+  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable, mergeOnConflict: saveMerges.merge, companions, fixed, missing });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });
   deps.settings.onUpdate(common.settingsHook);
@@ -181,7 +195,10 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   // AI がノートを kickoff-trash で消したら、ノートのチャットも同じ行に入れ、外の画像の許可も忘れる（画面から消したときと同じ）
   trash.addImportHook((item) => {
     const note = chat.noteChats.imported(item, dirs.dirOf);
-    if (note) void deps.remoteImages.noteTrashed(note.projectId, note.path);
+    if (!note) return;
+    void deps.remoteImages.noteTrashed(note.projectId, note.path);
+    const project = projects.get(note.projectId);
+    if (project) companions.trashed({ project, area: "notes", path: note.path });
   });
   deps.attachments.addImageDir(dirs.dirOf);
   deps.attachments.useNoteDir(dirs.dirOf);
@@ -227,6 +244,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
         move: (project, from, to, by) => notes.move(project, from, to, "notes", by ?? null),
         trash: (project, file) => notes.trash(project, file),
         watch: (project) => notes.watch(project),
+        ensureFolder: (project, folder, recreate) => missing.ensure(project, "notes", folder, recreate),
       },
       hiddenDirs,
       addRelocator: (fn) => relocation.add(fn),
@@ -248,12 +266,13 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
           await movePath(source, target);
           notes.imported(project, [{ path: file, dir: false }], area);
         },
+        folderGone: missing.isGone,
       },
       commonProject: () => common.project(),
     },
     routes: [
       noteRoutes({
-        projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai,
+        projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, missing, transfer, areaMove, importNotes, common, hiddenUnavailable, ai,
         chat: createNoteChat({ notes, chat }),
         uploads: deps.attachments.uploads,
         heldReason: async (project, area, file) => (writeHolds.any() ? writeHolds.reasonFor(path.join(await notes.writableDir(project, area), file)) : null),
@@ -261,8 +280,12 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
     ],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],
     pages: { [OFFICE_FRAME_PATH]: officeFramePage },
-    start: () => void common.sync(),
+    start: () => {
+      void common.sync();
+      missingWatch.start();
+    },
     stop: () => {
+      missingWatch.stop();
       stopDirChanges();
       notes.close();
     },

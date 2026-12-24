@@ -76,6 +76,17 @@ export type NoteImportConflict = (typeof NOTE_IMPORT_CONFLICTS)[number];
 /** 聞いたときの選択肢の文言（ask は選ばせない） */
 export const NOTE_IMPORT_CONFLICT_LABELS: Record<Exclude<NoteImportConflict, "ask">, string> = { keep_both: "両方残す", replace: "置き換える" };
 
+/** 守るフォルダが消えているときに中へ作ろうとした 409 の印（create_folder を付けて送り直すと、新しいフォルダを作る） */
+export const FOLDER_MISSING = "folder_missing";
+
+/** 見つからない守るフォルダの知らせを閉じる（POST /api/projects/:projectId/notes/missing-folder/dismiss） */
+export interface NoteMissingDismissBody {
+  /** 守るフォルダ（置き場のフォルダからの相対） */
+  path: string;
+  /** 置き場（省けば notes） */
+  area?: NoteArea;
+}
+
 /** Finder から落としたファイル・フォルダを置き場のフォルダへ入れる（POST /api/projects/:projectId/notes/import） */
 export interface NoteImportBody {
   /** 落としたファイル・フォルダ（この Mac の絶対パス） */

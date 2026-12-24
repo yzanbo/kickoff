@@ -16,7 +16,7 @@ import type { GuardApi } from "@/features/guard/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { SettingsApi } from "@/features/settings/core/index";
 import { createRecordingHolds } from "./holds";
-import { noteCompanionSource } from "./noteFollow";
+import { expectedRecordings, noteCompanionSource } from "./noteFollow";
 import { createAfterStop } from "./afterStop";
 import { helperApps, helperDiarize, helperExtract, helperMerge, macSupport, type Diarize, type ExtractAudio, type MergeSegments } from "./helpers";
 import type { MeetingRecordingHost } from "./host";
@@ -148,7 +148,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     noteCompanionSource({ store, notes: deps.notes, changed: publishRow, warn: (m, e) => k.log.warn(m, e) }),
   );
   deps.notes.addSaveMerge((e) => writer.merge(e));
-  deps.notes.addFixedFolder(RECORDING_FIXED_FOLDER);
+  deps.notes.addFixedFolder({ ...RECORDING_FIXED_FOLDER, expected: (project, area) => expectedRecordings({ store, notes: deps.notes }, project, area) });
   deps.notes.addRelocator(async (_project, path) => ({ reason: "名前の変わった録音のフォルダ", paths: relocatedRecordingPaths(path) }));
   // 止めたあとの続きが済むまで、ノートのチャットの指示を待たせる（待つかは毎回いまの録音から決め、写しを持たない。AI に見せないノートにはチャットがない）
   deps.chat.provideNoteGate({

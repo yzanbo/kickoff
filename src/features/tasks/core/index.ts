@@ -6,7 +6,7 @@ import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
 import { isUnder } from "@shared/foundation/path";
 import { chatName } from "@shared/chat/types";
-import { isTaskKindPath, TASK_ROOT } from "@shared/tasks/names";
+import { isTaskKindPath, TASK_ROOT, taskFolderPath } from "@shared/tasks/names";
 import { TASK_NAME_NOTES } from "@shared/tasks/pathNames";
 import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
 import type { AiApi } from "@/features/ai/core/index";
@@ -18,7 +18,7 @@ import type { ProjectsApi } from "@/features/projects/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { keepTaskBackups } from "./afterRestore";
 import { createTaskService, type TaskNotes } from "./service";
-import { TASK_FIXED_FOLDERS } from "./folders";
+import { taskFixedFolders } from "./folders";
 import { createTaskStructure, transferRefusalOf } from "./structure";
 import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
@@ -205,7 +205,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
   // タスクの置き場とタスク候補は、名前で探すので動かさせない。AI のノートの整理案には、仕様書・設計・レビューのファイルを入れない
-  for (const folder of TASK_FIXED_FOLDERS) deps.notes.addFixedFolder(folder);
+  for (const folder of taskFixedFolders((project) => service.tasks.list(project.id).map((t) => taskFolderPath(t.folder)))) deps.notes.addFixedFolder(folder);
   deps.notes.addPlanExclusion(isTaskKindPath);
   // 利用者は画面の名前（「_仕様レビュー」など）で頼むので、本当の名前を AI に伝える
   deps.notes.addNameNotes(TASK_NAME_NOTES);

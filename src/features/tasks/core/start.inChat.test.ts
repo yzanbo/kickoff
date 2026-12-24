@@ -36,6 +36,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     create: async () => undefined,
     move: async () => undefined,
     trash: async () => "",
+    ensureFolder: async () => undefined,
     watch: () => undefined,
   };
   const noopLog: Log = { info: () => undefined, warn: () => undefined, error: () => undefined };

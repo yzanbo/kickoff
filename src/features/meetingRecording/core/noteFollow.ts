@@ -2,7 +2,9 @@
 // 動かしたら表の置き場所・ノートのパス・音声の名前と、本文の時刻のリンクを付け替える（話者の情報が付いていくように）。Finder での操作は付いてこない。
 // 録音中・話者を付けている間は、notes のルートと AI のツールが書かせない間（addWriteHold）として先に断るので、ここに来るのは済んだ録音だけ
 import { baseName, isUnder, parentPath, remapPrefix } from "@shared/foundation/path";
-import { audioPathFor, relinkAudio } from "@shared/meetingRecording/transcript";
+import { audioPathFor, RECORDING_NOTE_FOLDER, relinkAudio } from "@shared/meetingRecording/transcript";
+import type { NoteArea } from "@shared/notes/areas";
+import type { Project } from "@shared/projects/types";
 import type { NoteCompanionSource, NoteFollowMoved, NotesApi } from "@/features/notes/core/index";
 import { placeOfNote } from "./notePlace";
 import type { RecordingRow, RecordingStore } from "./store";
@@ -17,6 +19,21 @@ interface FollowDeps {
 
 /** 動かしたもの（from。ノートかフォルダなので空でない）の中のパスなら、行き先（to）での同じパス（中でなければ null） */
 const movedPath = (file: string, from: string, to: string): string | null => (isUnder(file, from) ? remapPrefix(file, from, to) : null);
+
+/**
+ * 記録のうえで、録音のフォルダにあるはずのノート（Kickoff でゴミ箱に入れたものは除く）。
+ * 印の付いたノートが元の場所にあれば、ゴミ箱から戻したとみなして印を外す（Kickoff・AI・Finder のどれで戻しても同じに扱える）
+ */
+export async function expectedRecordings(d: Pick<FollowDeps, "store" | "notes">, project: Project, area: NoteArea): Promise<string[]> {
+  const place = placeOfNote(project, area);
+  const expected: string[] = [];
+  for (const { note_path, trashed } of d.store.notesIn(place, RECORDING_NOTE_FOLDER)) {
+    if (trashed && !(await d.notes.areaFiles.exists(project, area, note_path))) continue;
+    if (trashed) d.store.setTrashed(place, note_path, false);
+    expected.push(note_path);
+  }
+  return expected;
+}
 
 export function noteCompanionSource(d: FollowDeps): NoteCompanionSource {
   /** 本文の時刻のリンクの音声を付け替える（名前の変わった音声だけ。読めない・ないノートは触らない） */
@@ -70,6 +87,7 @@ export function noteCompanionSource(d: FollowDeps): NoteCompanionSource {
     of(note) {
       return d.store.ofNote(placeOfNote(note.project, note.area), note.path).flatMap((row) => row.audio_files.map((f) => audioPathFor(row.note_path, f.name)));
     },
+    trashed: (note) => d.store.setTrashed(placeOfNote(note.project, note.area), note.path, true),
     async moved(e) {
       try {
         await followNotes(e);

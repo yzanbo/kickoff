@@ -16,6 +16,11 @@ export interface FixedFolder {
   areas: readonly NoteArea[];
   /** 動かせない理由（断る文と、画面の鍵の説明） */
   reason: string;
+  /**
+   * 記録のうえで、いま中にあるはずのもの（置き場のフォルダからの相対）。フォルダがないのに 1 つ以上あれば、消えたと知らせる（missingFolders.ts）。
+   * 省けば知らせない（初めからないのか、消えたのかを見分けられないフォルダ）
+   */
+  expected?(project: Project, area: NoteArea): string[] | Promise<string[]>;
 }
 
 /** 画面の名前と本当の名前の組（path は置き場のフォルダからの相対。番号や名前の変わる所は言葉で書く） */
@@ -40,6 +45,8 @@ export function createFixedFolders(d: { dirOf(project: Project, area: NoteArea):
   const of = (area: NoteArea) => folders.filter((f) => f.areas.includes(area));
 
   return {
+    /** その置き場の守るフォルダ（登録したまま） */
+    of,
     add: (folder: FixedFolder) => void folders.push(folder),
     /** 守るフォルダの画面の名前と本当の名前（AI に伝える） */
     names: (): NoteNameNote[] => folders.map(({ label, path: p }) => ({ label, path: p })),

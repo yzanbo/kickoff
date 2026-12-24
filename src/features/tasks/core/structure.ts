@@ -72,6 +72,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
     async addCandidate(project: Project, body: NewCandidateBody, actor: Actor): Promise<CandidateItem> {
       const title = safeTaskName(body.title);
       if (!title) throw new Invalid("タイトルを入れてください");
+      await notes.ensureFolder(project, TASK_ROOT, body.create_folder ?? false);
       const make = async (rel: string): Promise<string> => {
         await notes.create(project, candidateNotePath(rel), { dir: false, content: body.content ?? "" }, actor);
         return rel;
@@ -123,6 +124,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
           candidateEvents = item.events;
         } else name = safeTaskName(body.name);
         if (!name) throw new Invalid("名前を入れてください");
+        await notes.ensureFolder(project, TASK_ROOT, body.create_folder ?? false);
         const number = await s.nextNumber(project);
         const folder = taskFolderName(number, name);
         await notes.create(project, taskFolderPath(folder), { dir: true });

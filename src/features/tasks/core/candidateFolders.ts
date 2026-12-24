@@ -5,7 +5,7 @@ import path from "node:path";
 import { isSameFileName, joinPath, parentPath } from "@shared/foundation/path";
 import type { Actor } from "@shared/foundation/actors";
 import type { Project } from "@shared/projects/types";
-import { candidateNotePath, safeTaskName } from "@shared/tasks/names";
+import { candidateNotePath, safeTaskName, TASK_ROOT } from "@shared/tasks/names";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { createNumbered } from "./candidateNumbering";
 import type { TaskNotes, TaskService } from "./service";
@@ -62,12 +62,13 @@ export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
 
     /**
      * フォルダを作る（「a/b」で入れ子。途中のフォルダも作る。同じ名前があれば 409）。作ったフォルダを返す。
-     * numbered なら、同じ名前があれば番号を付け、途中のフォルダがなければ 404（NewCandidateBody の numbered と同じ）
+     * numbered なら、同じ名前があれば番号を付け、途中のフォルダがなければ 404（numbered・createFolder は NewCandidateBody の numbered・create_folder と同じ）
      */
-    async add(project: Project, heading: string, actor: Actor, { numbered = false }: { numbered?: boolean } = {}): Promise<string> {
+    async add(project: Project, heading: string, actor: Actor, { numbered = false, createFolder = false }: { numbered?: boolean; createFolder?: boolean } = {}): Promise<string> {
       const parts = headingParts(heading);
       const leaf = safeTaskName(parts.pop() ?? "");
       if (leaf === null) throw new Invalid("フォルダの名前を入れてください");
+      await notes.ensureFolder(project, TASK_ROOT, createFolder);
       const make = async (parent: string | null, name: string): Promise<string> => {
         const rel = joinPath(parent, name);
         await notes.create(project, candidateNotePath(rel), { dir: true }, actor);

@@ -1,6 +1,8 @@
 // notes の画面の API（ほかの機能から読むもの）
 export { SideNote } from "./SideNote";
 export { useNoteList } from "./store";
+export { MissingFolderNotice } from "./MissingFolderNotice";
+export { askToRecreateFolder } from "./recreateFolder";
 export { notesApi } from "./api";
 export { confirmLeaveNote, confirmLeaveNotesUnder, noteDocKey } from "./noteLeave";
 export { trashNote } from "./noteTrash";

@@ -26,6 +26,7 @@ import { MAX_NOTE_ASSET_BYTES } from "@shared/notes/fileKinds";
 import { attachImage } from "./attachImage";
 import { readNoteEntries } from "./noteEntries";
 import { createFixedFolders, type FixedFolders } from "./fixedFolders";
+import type { MissingFolders } from "./missingFolders";
 
 /** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ。Finder から入れる noteImport.ts も同じ守りで置く） */
 export const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_NOTE_ASSET_BYTES, rejectDotNames: true });
@@ -44,6 +45,8 @@ interface NoteServiceOptions {
   companions?: NoteCompanions;
   /** 守るフォルダ（名前の変更・移動・ゴミ箱を断る。省けば守るフォルダはない） */
   fixed?: FixedFolders;
+  /** 見つからない守るフォルダ（省けば知らせない） */
+  missing?: Pick<MissingFolders, "list">;
 }
 
 export class NoteService {
@@ -92,11 +95,12 @@ export class NoteService {
 
   /** フォルダとファイルの一覧（リンクは除く。隠しファイルは hidden のときだけ。フォルダがまだなければ空） */
   async list(project: Project, area: NoteArea = "notes", opts: { hidden?: boolean } = {}): Promise<NoteList> {
-    return this.listIn(project.id, area, this.dirFor(project, area, false), opts.hidden ?? false);
+    const list = await this.listIn(project.id, area, this.dirFor(project, area, false), opts.hidden ?? false);
+    return { ...list, missing: (await this.opts.missing?.list(project, area)) ?? [] };
   }
 
   /** 決めたフォルダの一覧（使えるかの確かめは呼ぶ側） */
-  private async listIn(projectId: number, area: NoteArea, dir: string, hidden = false): Promise<NoteList> {
+  private async listIn(projectId: number, area: NoteArea, dir: string, hidden = false): Promise<Omit<NoteList, "missing">> {
     const exists = await isDirectory(dir);
     // 一覧を見ている間は、外での変更も知らせる（フォルダが変わったら見張り直す）
     if (exists) this.watchers[area].watch(projectId, dir);
@@ -235,10 +239,12 @@ export class NoteService {
     if (area === "ai_hidden") {
       // AI に読ませない別の置き場へ（種類 ai_hidden_note の置き場。notes の index.ts が登録する）。ノートのチャットなどはないので onTrashed を出さない
       const hidden = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, kind: "ai_hidden_note", details: { note: file }, companions }));
+      this.companions.trashed({ project, area, path: file });
       this.changed(project, null, { trashed: file }, area);
       return hidden.id;
     }
     const item = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, details: { note: file }, companions }));
+    this.companions.trashed({ project, area, path: file });
     // ノートのチャットもノートと一緒にゴミ箱へ（一覧には 1 行。戻すと一緒に戻り、3 日たてば一緒に消える。作業中のものはそのまま）
     for (const fn of this.trashed) fn({ project_id: project.id, path: file, trash_id: item.id });
     this.changed(project, null, { trashed: file });

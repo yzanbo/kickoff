@@ -2,7 +2,7 @@
 // どちらも録音の行を作ってからメインに録音のコマンドを起こしてもらい、起こせなければ行を消す（録った音の行き先のない行を残さない）
 import { randomBytes } from "node:crypto";
 import { errorMessage } from "@shared/foundation/errors";
-import { recordingNoteTemplate } from "@shared/meetingRecording/transcript";
+import { RECORDING_NOTE_FOLDER, recordingNoteTemplate } from "@shared/meetingRecording/transcript";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { MeetingRecordingPlace, MeetingRecordingSource } from "@shared/meetingRecording/types";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -10,6 +10,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { TimedOptions, VoiceApi } from "@/features/voice/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { MeetingRecordingHost } from "./host";
+import { RECORDING_FOLDER_LABEL } from "@shared/meetingRecording/pathNames";
 import { audioNameFor, recordingNotePath, recordingStamp, recordingTitle, type ResolvedPlace } from "./notePlace";
 import type { NoteWriter } from "./noteWriter";
 import type { RecordingRow, RecordingStore } from "./store";
@@ -62,6 +63,8 @@ export async function startNew(d: StarterDeps, req: { place: MeetingRecordingPla
   const place = d.resolve(req.place);
   const at = new Date(d.k.clock.now());
   const notePath = await recordingNotePath(at, (file) => d.notes.areaFiles.exists(place.project, place.area, file));
+  // 録り逃さないように、録音のフォルダが消えていても聞かずに作る
+  const gone = await d.notes.areaFiles.folderGone(place.project, place.area, RECORDING_NOTE_FOLDER);
   let row = d.store.insert({ place: req.place, note_path: notePath, ...opts, source: req.source, recorder_id: newRecorderId(at) });
   row = d.store.update(row.id, { audio_files: [{ name: audioNameFor(notePath, 0), duration_ms: null, offset_ms: 0 }] }) ?? row;
   await d.refreshHeld();
@@ -76,6 +79,7 @@ export async function startNew(d: StarterDeps, req: { place: MeetingRecordingPla
     await d.refreshHeld();
     throw e;
   }
+  if (gone) d.host?.notify(`元の「${RECORDING_FOLDER_LABEL}」のフォルダが見つかりません`, `${place.label}に新しいフォルダを作って録音しています。元のフォルダを戻すときは、先に新しいフォルダの中身を移してください。`);
   d.k.settings.update({ meeting_recording_last_place: req.place, meeting_recording_last_source: req.source });
   return { row, pid };
 }

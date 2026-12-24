@@ -38,6 +38,8 @@ export interface TaskNotes {
   trash(project: Project, file: string): Promise<string>;
   /** 外での変更も知らせの notes で知らせるよう、ノートのフォルダを見張る */
   watch(project: Project): void;
+  /** 守るフォルダが消えていれば 409 で断る（recreate なら新しく作る）。中に作る前に確かめる */
+  ensureFolder(project: Project, folder: string, recreate: boolean): Promise<void>;
 }
 
 export interface TaskServiceDeps {

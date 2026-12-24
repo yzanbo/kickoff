@@ -77,7 +77,7 @@ export async function noteSearchSources(d: {
   /** AI に見せないノートを使えるか（1 回だけ確かめ、プロジェクトごとには確かめ直さない） */
   hidden: boolean;
   dirOf(project: Project, area: NoteArea): string;
-  list(projectId: number, area: NoteArea, dir: string): Promise<NoteList>;
+  list(projectId: number, area: NoteArea, dir: string): Promise<Omit<NoteList, "missing">>;
 }): Promise<Parameters<typeof searchNoteTexts>[0][number][]> {
   const seen = new Set<string>();
   const sources: Parameters<typeof searchNoteTexts>[0][number][] = [];

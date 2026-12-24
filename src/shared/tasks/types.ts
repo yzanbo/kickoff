@@ -319,8 +319,8 @@ export const TASK_REF_TARGET_MAX = 2000;
 /** 一覧を探す文の長さの上限（画面は超えた分を送らない） */
 export const TASK_SEARCH_MAX = 200;
 
-/** タスクを作る（name か、タスク候補 from_candidate のどちらか） */
-export type NewTaskBody = { name: string; from_candidate?: never } | { from_candidate: string; name?: never };
+/** タスクを作る（name か、タスク候補 from_candidate のどちらか。create_folder は、タスクの置き場のフォルダが消えていても新しく作る。省いて消えていれば 409 の FOLDER_MISSING） */
+export type NewTaskBody = ({ name: string; from_candidate?: never } | { from_candidate: string; name?: never }) & { create_folder?: boolean };
 
 /**
  * 人が状態を移す道（移し方。状態を移す PATCH の via）: menu = 状態のメニュー・drag = 一覧のドラッグ・notice = 「次にやること」の枠と片付けの知らせのボタン・

@@ -1364,6 +1364,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/notes/missing-folder/dismiss",
+    "device": "open"
+  },
+  {
     "route": "POST /api/projects/:projectId/notes/move",
     "device": "open"
   },
