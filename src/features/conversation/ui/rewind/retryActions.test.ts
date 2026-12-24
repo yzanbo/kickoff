@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeEvent } from "@shared/chat/testing";
-import { failedTurnOf, lowerEffort } from "./retryActions";
-
+import { BASE_CHAT_OPTIONS } from "@shared/settings/testing";
+import { failedTurnOf, lowerEffort, workflowResumeBody } from "./retryActions";
 
 test("失敗の直す操作: いちばん新しい作業が失敗で終わったときだけ（通信の切断・使用枠の上限・そのあと発言したものは除く）", () => {
   const base = [makeEvent(1, "user", { text: "直して" }), makeEvent(2, "text", { text: "…" })];
@@ -23,4 +23,10 @@ test("失敗の直す操作: 推論の深さを 1 段階下げる（選べるも
   assert.equal(lowerEffort(null, "xhigh", all), "high");
   assert.equal(lowerEffort(null, null, all), "medium");
   assert.equal(lowerEffort("max", null, ["low", "high", "max"]), "high");
+});
+
+test("ワークフローの再開を頼む本文: 名前を並べた文と、頼むものの ID を付け、作業中でも待たせずに伝える", () => {
+  const body = workflowResumeBody([{ task_id: "w1", name: "調査" }, { task_id: "w2", name: "点検" }], BASE_CHAT_OPTIONS);
+  assert.match(body.text, /^【ワークフローの再開】「調査」・「点検」\n/);
+  assert.deepEqual([body.when, body.resume_workflows, body.options], ["now", ["w1", "w2"], BASE_CHAT_OPTIONS]);
 });

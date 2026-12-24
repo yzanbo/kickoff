@@ -2,7 +2,7 @@
 import type { Chat, ChatOptionsPatch, ChatStatus, GitHubKind, WorkChain } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 
-/** 選択（モデル・深さ・権限・ファスト・自動圧縮の上限）は省けば、指定しない・毎回確認・使わない・既定 */
+/** 選択（モデル・深さ・権限・ファスト・ultracode・規模・自動圧縮の上限）は省けば、指定しない・毎回確認・使わない・既定 */
 export interface NewChat extends ChatOptionsPatch {
   project_id: number;
   provider: ProviderId;
@@ -51,6 +51,8 @@ export const CHAT_COLUMNS = [
   "effort",
   "permission_mode",
   "fast_mode",
+  "ultracode",
+  "workflow_size",
   "auto_compact_tokens",
   "cost_usd",
   "num_turns",

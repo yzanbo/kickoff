@@ -1,4 +1,5 @@
 import { continuationAt, copyPlanOf, keptBoundaries, prepareContinuation, transcriptHandoffData, type ChatRunPort, type ChatStoreDeps, type SessionCopyStores, type TranscriptFiles } from "@/features/chat/core/index";
+import { chatOptionsOf } from "@shared/ai/chatOptions";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid } from "@/foundation/core/errors";
@@ -33,11 +34,7 @@ export async function forkChat(
     provider: chat.provider,
     title: `${chat.title}（分岐）`,
     status: "completed",
-    model: chat.model,
-    effort: chat.effort,
-    permission_mode: chat.permission_mode,
-    fast_mode: chat.fast_mode,
-    auto_compact_tokens: chat.auto_compact_tokens,
+    ...chatOptionsOf(chat),
     sandbox_enabled: chat.sandbox_enabled,
     edit_scope_enabled: chat.edit_scope_enabled,
     group_id: chat.group_id,

@@ -45,9 +45,9 @@ test("一続きの作業: 自動の再開は止まった作業のものを引き
 
 test("一続きの作業: 起動したときの確かめで続けるは、保存しておいたものを引き継ぐ（送るは新しい指示）", () => {
   const interrupted: ChatRunState = { ...initialRunState(null, OLD), gates: { recovery: null, restart: { interrupted: true, queued: false }, trust: false, workplace: false, note: false } };
-  assert.deepEqual(starts(run(interrupted, [{ type: "answer_restart", action: "continue", agents: [] }]).effects), [{ turn: "message", chain: OLD, item: OLD }]);
+  assert.deepEqual(starts(run(interrupted, [{ type: "answer_restart", action: "continue", agents: [], workflows: [] }]).effects), [{ turn: "message", chain: OLD, item: OLD }]);
   // 信頼で始められなければ、続ける指示を送信待ちのいちばん上に置いても引き継ぐ
-  const held = run(interrupted, [{ type: "answer_restart", action: "continue", agents: [] }], { trustHold: () => ({ message: "信頼してください", awaits: true }) });
+  const held = run(interrupted, [{ type: "answer_restart", action: "continue", agents: [], workflows: [] }], { trustHold: () => ({ message: "信頼してください", awaits: true }) });
   assert.deepEqual(held.s.outbox.later.map((m) => m.work_chain), [OLD]);
 });
 
@@ -66,8 +66,9 @@ test("一続きの作業: 圧縮後指示・続けての圧縮・予約した移
   assert.deepEqual(run(idle, [{ type: "continuation", text: "続き", afterFinish: false }]).s.outbox.now.map((m) => m.work_chain), [OLD]);
 });
 
-test("一続きの作業: 送れない終わり方で預かりを送信待ちへ置いても、引き継ぐものは残す", () => {
+test("一続きの作業: 送れない終わり方で預かりを送信待ちへ置いても、引き継ぐものと、再開を頼んだワークフローは残す", () => {
   const item: QueuedMessage = { id: "a", text: "続き", options: {}, attachments: [], created_at: env.now, workplace_continuation: true, work_chain: OLD };
-  const parked = parkNow({ ...EMPTY_OUTBOX, now: [item, { ...item, id: "b", text: "いま", workplace_continuation: undefined, work_chain: undefined }] });
+  const parked = parkNow({ ...EMPTY_OUTBOX, now: [item, { ...item, id: "b", text: "いま", workplace_continuation: undefined, work_chain: undefined, resume_workflows: ["w1"] }] });
   assert.deepEqual(parked.later.map((m) => [m.text, m.work_chain ?? null]), [["続き", OLD], ["いま", null]]);
+  assert.deepEqual(parked.later.map((m) => m.resume_workflows), [undefined, ["w1"]]);
 });

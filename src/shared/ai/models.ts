@@ -86,6 +86,11 @@ export function modelOptionLabel(item: Pick<ModelGroup["items"][number], "versio
   return `${item.version || item.label} — ${item.description}`;
 }
 
+/** モデルの一覧から、その値（選んだ値・別名・AI が知らせた ID。日付付きの ID も）のモデルを探す */
+export function findModel(models: readonly ModelOption[], value: string): ModelOption | undefined {
+  return models.find((m) => m.value === value) ?? models.find((m) => m.resolved_model !== undefined && (value === m.resolved_model || value.startsWith(`${m.resolved_model}-`)));
+}
+
 /**
  * そのモデルで選べる推論の深さ。モデルが分からなければ（既定のモデル・一覧にない）、その AI のどれかのモデルが持つもの
  * （ほかの AI だけの深さ（Codex の Ultra など）を出さないように）。一覧もまだなければすべて

@@ -53,7 +53,7 @@ export function PopupMenu({ at, className, label, ignore, onClose, children }: P
 const menuHost = (): HTMLElement => topModal() ?? document.body;
 
 /**
- * 次・前のキー（↑↓）で移る項目（メニューのボタン）。メニューの中に横に開く一覧（data-menu-scope の付いた要素）があれば、
+ * 次・前のキー（↑↓）で移る項目（メニューのボタン。押せないものはピントが入らず、そこで止まるので除く）。メニューの中に横に開く一覧（data-menu-scope の付いた要素）があれば、
  * ピントのある側の項目の中だけで動く
  */
 function menuItems(root: HTMLElement, active: Element | null): HTMLElement[] {
@@ -62,7 +62,7 @@ function menuItems(root: HTMLElement, active: Element | null): HTMLElement[] {
     return inner && root.contains(inner) ? inner : root;
   };
   const scope = active && root.contains(active) ? scopeOf(active) : root;
-  return [...scope.querySelectorAll<HTMLElement>("button")].filter((b) => scopeOf(b) === scope);
+  return [...scope.querySelectorAll<HTMLElement>("button:not(:disabled)")].filter((b) => scopeOf(b) === scope);
 }
 
 /** いちばん近い PopupMenu を閉じる（MenuItem が押されたときに使う） */

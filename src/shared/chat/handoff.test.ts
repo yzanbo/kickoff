@@ -44,6 +44,13 @@ test("lastReplyOfTurn: 作業の終わりの直前のメインのひと続きの
   assert.equal(lastReplyOfTurn(events, 9999), null);
 });
 
+test("lastReplyOfTurn: 返答のあとにワークフローが終わっても、最後の返答を取れる", () => {
+  const ev = eventSequence();
+  const run = { task_id: "w1", tool_use_id: null, name: "調査", run_id: null, script: null, session_id: "s1", status: "stopped" as const, phase: null, agents: [], duration_ms: 0 };
+  const events = [ev("text", { text: "まとめです" }), ev("workflow", run), ev("workflow_end", { task_id: "w1" }), ev("result", { status: "completed" })];
+  assert.equal(lastReplyOfTurn(events, events[3].id), "まとめです");
+});
+
 test("handoffAfterFor: 入力欄に入れたときは削除の代わりにアーカイブ", () => {
   assert.equal(handoffAfterFor("delete", "composer"), "archive");
   assert.equal(handoffAfterFor("delete", "send"), "delete");

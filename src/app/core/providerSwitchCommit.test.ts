@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { PROVIDER_BASE_CHAT_OPTIONS } from "@shared/settings/types";
+import { BASE_CHAT_OPTIONS } from "@shared/settings/testing";
 import { testStore } from "./testing/testStore";
 
 function setup() {
@@ -14,7 +14,7 @@ function setup() {
 
 test("AI の変更・履歴の区切り・次回送信用の引き継ぎを一緒に保存する", () => {
   const { store, chat } = setup();
-  const result = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: { ...PROVIDER_BASE_CHAT_OPTIONS, permission_mode: "auto" }, context: "引き継ぎ", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: 4, currentLastEventId: 9, queueWasPaused: true });
+  const result = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: { ...BASE_CHAT_OPTIONS, permission_mode: "auto" }, context: "引き継ぎ", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: 4, currentLastEventId: 9, queueWasPaused: true });
   assert.equal(result.chat.provider, "codex");
   assert.equal(result.chat.session_id, "codex-session");
   assert.equal(result.chat.permission_mode, "auto");
@@ -31,7 +31,7 @@ test("AI の変更・履歴の区切り・次回送信用の引き継ぎを一�
 
 test("切り替え直前に状態が変わったとき、何も変更しない", () => {
   const { store, chat } = setup();
-  const input = { chatId: chat.id, expectedProvider: "codex" as const, target: "claude" as const, options: PROVIDER_BASE_CHAT_OPTIONS, context: "", state: "ready" as const, error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false };
+  const input = { chatId: chat.id, expectedProvider: "codex" as const, target: "claude" as const, options: BASE_CHAT_OPTIONS, context: "", state: "ready" as const, error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false };
   assert.throws(() => store.providerSwitch.commit(input), /状態が変わった/);
   assert.equal(store.chats.get(chat.id)?.provider, "claude");
   assert.deepEqual(store.events.list(chat.id), []);
@@ -42,7 +42,7 @@ test("切り替え直前に状態が変わったとき、何も変更しない",
 test("引き継ぎの準備中に会話が増えていたら古い文脈で切り替えない", () => {
   const { store, chat } = setup();
   store.events.add(chat.id, { type: "user", text: "新しい発言", message_uuid: "m" });
-  assert.throws(() => store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "古い会話", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false }), /会話が変わった/);
+  assert.throws(() => store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "古い会話", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false }), /会話が変わった/);
   assert.equal(store.chats.get(chat.id)?.provider, "claude");
   assert.equal(store.events.list(chat.id).length, 1);
   store.close();
@@ -51,7 +51,7 @@ test("引き継ぎの準備中に会話が増えていたら古い文脈で切�
 test("引き継ぎの保存に失敗したら、セッション・区切り・AI をまとめて元に戻す", () => {
   const { store, chat } = setup();
   store.db.exec("CREATE TRIGGER fail_handoff BEFORE INSERT ON chat_provider_handoffs BEGIN SELECT RAISE(ABORT, 'test failure'); END");
-  assert.throws(() => store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "x", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: 99, queueWasPaused: false }), /test failure/);
+  assert.throws(() => store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "x", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: 99, queueWasPaused: false }), /test failure/);
   assert.equal(store.chats.get(chat.id)?.provider, "claude");
   assert.equal(store.chats.get(chat.id)?.session_id, "claude-session");
   assert.equal(store.chatProviderSessions.get(chat.id, "claude"), undefined);
@@ -63,7 +63,7 @@ test("引き継ぎの保存に失敗したら、セッション・区切り・AI
 
 test("引き継ぎの完了は、区切りの印と保留の解除を同時に行う（いまの AI のセッションは chats.session_id だけに持つ）", () => {
   const { store, chat } = setup();
-  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "x", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
+  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "x", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
   assert.equal(store.chatProviderHandoffs.claim(chat.id, switched.event.id, "codex"), true);
   assert.equal(store.providerSwitch.complete(chat.id, switched.event.id, "codex", "wrong"), false);
   assert.equal(store.chatProviderHandoffs.get(chat.id)?.state, "sending");
@@ -79,7 +79,7 @@ test("引き継ぎの完了は、区切りの印と保留の解除を同時に�
 
 test("引き継ぎの再準備の保存が失敗したら、資料の参照と状態をまとめて元に戻す", () => {
   const { store, chat } = setup();
-  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "古い資料", state: "blocked", error: "失敗", attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: true });
+  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "古い資料", state: "blocked", error: "失敗", attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: true });
   store.db.exec("CREATE TRIGGER fail_retry BEFORE UPDATE ON chat_provider_handoffs BEGIN SELECT RAISE(ABORT, 'test failure'); END");
   assert.throws(() => store.providerSwitch.retry(chat.id, switched.event.id, "codex", "新しい資料", []), /test failure/);
   assert.deepEqual(store.events.get(switched.event.id)?.data, switched.event.data);
@@ -90,7 +90,7 @@ test("引き継ぎの再準備の保存が失敗したら、資料の参照と�
 
 test("受信不明の引き継ぎは準備の再試行では送信可能に戻せない", () => {
   const { store, chat } = setup();
-  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
+  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
   store.chatProviderHandoffs.claim(chat.id, switched.event.id, "codex");
   store.chatProviderHandoffs.markUncertain(chat.id, switched.event.id, "受信不明");
   assert.equal(store.providerSwitch.retry(chat.id, switched.event.id, "codex", "新しい資料", []), false);
@@ -100,7 +100,7 @@ test("受信不明の引き継ぎは準備の再試行では送信可能に戻�
 
 test("消失したセッションの切り離しに失敗したら再開先と保留状態を元に戻す", () => {
   const { store, chat } = setup();
-  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: 4, currentLastEventId: null, queueWasPaused: false });
+  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "資料", state: "ready", error: null, attachments: [], expectedLastEventId: null, afterEventId: 4, currentLastEventId: null, queueWasPaused: false });
   store.chatProviderHandoffs.claim(chat.id, switched.event.id, "codex");
   store.db.exec("CREATE TRIGGER fail_missing BEFORE UPDATE ON chat_provider_handoffs BEGIN SELECT RAISE(ABORT, 'test failure'); END");
   assert.throws(() => store.providerSwitch.markSessionMissing(chat.id, switched.event.id, "codex", "codex-session"), /test failure/);
@@ -112,7 +112,7 @@ test("消失したセッションの切り離しに失敗したら再開先と�
 
 test("自動の再準備は資料と送信中の印を同時に保存し、中断後に勝手に再送しない", () => {
   const { store, chat } = setup();
-  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: PROVIDER_BASE_CHAT_OPTIONS, context: "古い資料", state: "blocked", error: "失敗", attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
+  const switched = store.providerSwitch.commit({ chatId: chat.id, expectedProvider: "claude", target: "codex", options: BASE_CHAT_OPTIONS, context: "古い資料", state: "blocked", error: "失敗", attachments: [], expectedLastEventId: null, afterEventId: null, currentLastEventId: null, queueWasPaused: false });
   assert.equal(store.providerSwitch.retry(chat.id, switched.event.id, "codex", "新しい資料", [], true), true);
   assert.equal(store.chatProviderHandoffs.get(chat.id)?.state, "sending");
   assert.equal(store.chatProviderHandoffs.get(chat.id)?.context, "新しい資料");
@@ -123,7 +123,7 @@ test("自動の再準備は資料と送信中の印を同時に保存し、中�
 
 test("送る前の準備済みの引き継ぎは、替え直すと置き換え、前の区切りに渡していない印を付ける", () => {
   const { store, chat } = setup();
-  const base = { options: PROVIDER_BASE_CHAT_OPTIONS, context: "x", state: "ready" as const, error: null, attachments: [], afterEventId: null, currentLastEventId: null, queueWasPaused: false };
+  const base = { options: BASE_CHAT_OPTIONS, context: "x", state: "ready" as const, error: null, attachments: [], afterEventId: null, currentLastEventId: null, queueWasPaused: false };
   const first = store.providerSwitch.commit({ ...base, chatId: chat.id, expectedProvider: "claude", target: "codex", expectedLastEventId: null });
   const back = store.providerSwitch.commit({ ...base, chatId: chat.id, expectedProvider: "codex", target: "claude", expectedLastEventId: first.event.id, context: "戻す" });
   assert.equal(back.chat.provider, "claude");
@@ -138,7 +138,7 @@ test("送る前の準備済みの引き継ぎは、替え直すと置き換え�
 test("準備の失敗・送信中・受信不明の引き継ぎがあれば、替え直さない", () => {
   for (const state of ["blocked", "sending", "uncertain"] as const) {
     const { store, chat } = setup();
-    const base = { options: PROVIDER_BASE_CHAT_OPTIONS, context: "x", error: null, attachments: [], afterEventId: null, currentLastEventId: null, queueWasPaused: false };
+    const base = { options: BASE_CHAT_OPTIONS, context: "x", error: null, attachments: [], afterEventId: null, currentLastEventId: null, queueWasPaused: false };
     const first = store.providerSwitch.commit({ ...base, state: "ready", chatId: chat.id, expectedProvider: "claude", target: "codex", expectedLastEventId: null });
     store.chatProviderHandoffs.save({ ...store.chatProviderHandoffs.get(chat.id)!, state });
     assert.throws(() => store.providerSwitch.commit({ ...base, state: "ready", chatId: chat.id, expectedProvider: "codex", target: "claude", expectedLastEventId: first.event.id }), /切り替え/);

@@ -1,6 +1,7 @@
 import "./NoteQuickChat.css";
 import { Maximize2, MessageSquare } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
+import { chatOptionsOf } from "@shared/ai/chatOptions";
 import type { AgentState, Attachment, Chat } from "@shared/chat/types";
 import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
 import { notesApi } from "@/features/notes/ui/api";
@@ -157,7 +158,7 @@ function NoteQuickComposer({
   draftRestrictions: DraftRestrictionsState;
 }) {
   const options = useChatOptions({
-    initial: chat ? { model: chat.model, effort: chat.effort, permission_mode: chat.permission_mode, fast_mode: chat.fast_mode, auto_compact_tokens: chat.auto_compact_tokens } : undefined,
+    initial: chat ? chatOptionsOf(chat) : undefined,
     projectId,
     worktree: chat?.worktree_path ?? undefined,
     provider: chat?.provider,

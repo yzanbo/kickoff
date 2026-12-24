@@ -21,6 +21,8 @@ export function makeChat(id: number, patch: Partial<Chat> = {}): Chat {
     sandbox_enabled: true,
     edit_scope_enabled: true,
     fast_mode: false,
+    ultracode: false,
+    workflow_size: null,
     auto_compact_tokens: null,
     cost_usd: 0,
     num_turns: 0,

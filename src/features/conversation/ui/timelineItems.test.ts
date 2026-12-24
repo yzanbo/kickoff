@@ -224,3 +224,14 @@ test("groupEvents: tool_result 未着のまま作業が終了しても、保存�
   );
   assert.equal(items[1].kind === "visual" && items[1].visual?.id, events[2].id);
 });
+
+test("groupEvents: ワークフローは、終わりの記録だけを行にする（様子の記録は行にせず、前後のツールのまとまりも切らない）", () => {
+  const run = { task_id: "w1", tool_use_id: "a", name: "点検", run_id: null, script: null, session_id: "s1", status: "running" as const, phase: null, agents: [], duration_ms: null };
+  const events = [
+    makeEvent(1, "tool_use", { id: "a", name: "Workflow", input: {} }),
+    makeEvent(2, "workflow", run),
+    makeEvent(3, "tool_use", { id: "b", name: "Read", input: {} }),
+    makeEvent(4, "workflow_end", { task_id: "w1" }),
+  ];
+  assert.deepEqual(groupEvents(events).map((i) => i.key), ["t1", "e4"]);
+});

@@ -1,0 +1,82 @@
+/* ==== ワークフローの進みと内訳・終わりの行・再開（features/conversation/workflows） ==== */
+@layer feature {
+  .workflow-progress {
+    flex-shrink: 0;
+    color: var(--extra-muted);
+  }
+
+  .workflow-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .workflow-end .event-time {
+    margin-left: 0;
+  }
+
+  .workflow-resume {
+    margin-left: 6px;
+  }
+
+  /* 数百件でも流れを押し流さないよう、高さを決めて中で送る */
+
+  .workflow-agents {
+    max-height: 260px;
+    margin: 2px 0 6px 20px;
+    padding: 6px 10px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: var(--chat-fs-12);
+  }
+
+  .workflow-agents ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .workflow-phase + .workflow-phase {
+    margin-top: 6px;
+  }
+
+  .workflow-phase-name {
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .workflow-agent {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .workflow-agent-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .workflow-agent-model {
+    flex-shrink: 0;
+    color: var(--extra-muted);
+  }
+
+  .workflow-agent-state {
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+
+  .workflow-agent-state[data-state="done"] {
+    color: var(--ok);
+  }
+
+  .workflow-agent-state[data-state="failed"] {
+    color: var(--state-failed);
+  }
+}

@@ -19,6 +19,7 @@ const resume = (chatId: number): RestartResume => ({
   last_tool: null,
   stopped_at: null,
   subagents: [],
+  workflows: [],
 });
 /** 送信待ちが 1 件あり、再開の確かめを待っている様子 */
 const live = (over: Partial<ChatLive>) =>

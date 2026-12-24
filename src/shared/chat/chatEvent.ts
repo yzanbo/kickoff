@@ -4,6 +4,7 @@ import type { ApprovalKind } from "@shared/ai/approvals";
 import type { Attachment, ChatStatus } from "./types";
 import type { ProviderId } from "@shared/settings/types";
 import type { AgentEvent, TodoSnapshotItem } from "@shared/ai/turnEvents";
+import type { WorkflowRunData } from "@shared/ai/workflowRun";
 import type { VisualEventData } from "./visualEvent";
 
 /** 利用者が手で ToDo のできなかった項目に付けた印: done = できたにする / hidden = 隠す / reverted = 戻す */
@@ -16,8 +17,11 @@ export type TurnEndStatus = Exclude<ChatStatus, "running">;
 /** 記録の中身（type ごとに形が決まる）。AI の実行が出す記録（AgentEvent）と、コアが作る記録の合併 */
 export type ChatEventData =
   | Exclude<AgentEvent, { type: "notice" }>
-  /** お知らせ。restrictions_changed = チャットの制限変更や引き継ぎ（次の完了ターンまで AI へ 1 回知らせる目印） */
-  | { type: "notice"; message: string; restrictions_changed?: true }
+  /**
+   * お知らせ。restrictions_changed = チャットの制限変更や引き継ぎ（次の完了ターンまで AI へ 1 回知らせる目印）/
+   * stopped_workflows = 作業の終わりとともに止まったワークフロー（task_id。記録の ID にすると、分岐で写したときに別の行を指す）
+   */
+  | { type: "notice"; message: string; restrictions_changed?: true; stopped_workflows?: string[] }
   | VisualEventData
   /**
    * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。
@@ -40,6 +44,7 @@ export type ChatEventData =
       handoff_auto?: HandoffVia;
       handoff_from?: HandoffFrom;
       workplace_continuation?: true;
+      resume_workflows?: string[];
     }
   | { type: "approval"; approval_id: string; kind: ApprovalKind; tool_name: string; title?: string }
   /**
@@ -78,7 +83,8 @@ export type ChatEventData =
       /** チャット欄から /compact を直接送った圧縮だけの実行（通常ターンの完了と区別する） */
       compact?: true;
     }
-  | { type: "error"; message: string }
+  /** 失敗の知らせ。turn_end: 作業がこの失敗で終わった（結果の返らない失敗では、作業の終わりの記録 result が残らない） */
+  | { type: "error"; message: string; turn_end?: true }
   /**
    * コンテキストを消去した（送信待ちのコンテキスト消去の行。チャットのセッションを外し、次の指示から新しい会話で始める。
    * これより前の作業の終わりからは、巻き戻し・子チャットで会話を引き継がない）
@@ -145,6 +151,10 @@ export type ChatEventData =
       handoff_context?: string;
       handoff_attachments?: Attachment[];
     }
+  /** ワークフロー 1 回の様子（始まった所に 1 行。動いている間はこの行を書き換える。途中で止まったことも status に書く） */
+  | ({ type: "workflow" } & WorkflowRunData)
+  /** ワークフローが終わった印（会話の終わった所に 1 行を出すため。中身は同じ task_id の workflow の行から引く。1 回のワークフローは 1 行） */
+  | { type: "workflow_end"; task_id: string }
   /** Claude Code 以外の AI が知らせた ToDo の一覧の写し（コアが merge を重ね、直前と中身が変わったときだけ残す） */
   | { type: "todo_snapshot"; session_id: string; items: TodoSnapshotItem[]; explanation?: string }
   /** 利用者が手で付けた ToDo の印（できたにする・隠す・戻す）。session_id はできなかったになった会話（なければ null） */
@@ -200,13 +210,15 @@ export const HANDOFF_VIA_MARKS: Record<HandoffVia, string> = { composer: "入力
 
 /**
  * 発言に付ける印（送る・伝える・送信待ち・圧縮が終わるまでの預かりのどの道でも同じ形で通し、発言の記録 user に残す）:
- * handoff_request = 子チャットに親への依頼文を頼んだ発言（handoff_auto = 書けたら、その渡し方で親に渡す）/ handoff_from = 子チャットから親チャットに渡した依頼
+ * handoff_request = 子チャットに親への依頼文を頼んだ発言（handoff_auto = 書けたら、その渡し方で親に渡す）/ handoff_from = 子チャットから親チャットに渡した依頼 /
+ * resume_workflows = 続きからの再開を頼むワークフロー（task_id。再開に要る値は送る直前にコアが指示の後ろへ添え、記録には実際に頼んだものだけを残す）
  */
 export interface MessageMarks {
   handoff_request?: true;
   handoff_auto?: HandoffVia;
   handoff_from?: HandoffFrom;
   workplace_continuation?: true;
+  resume_workflows?: string[];
 }
 
 /** 親チャットでの出どころ（どの子チャットから渡した依頼か。名前は渡したときのもの） */

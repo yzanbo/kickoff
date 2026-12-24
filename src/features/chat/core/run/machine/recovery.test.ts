@@ -47,7 +47,7 @@ test("続けて別の理由で止まったら、前の段取りを置き換え�
   const asked = run(working(), [usage(RESET), { type: "clock", now: Date.parse(RESET) + 120_000 }]);
   const cut = run(turnAgain(asked.s), [network]);
   assert.deepEqual(kinds(cut.effects), ["refresh_usage", "withdraw_ask", "notice:通信が切れたため止まりました。つながったら自動で再開します。", "watch:online"]);
-  assert.deepEqual([cut.s.gates.recovery?.holds, reconnectStateOf(cut.s.gates.recovery)], [true, { attempts: 0, max: MAX_AUTO_RESUMES, agents: [] }]);
+  assert.deepEqual([cut.s.gates.recovery?.holds, reconnectStateOf(cut.s.gates.recovery)], [true, { attempts: 0, max: MAX_AUTO_RESUMES, agents: [], workflows: [] }]);
   assert.deepEqual(run(cut.s, [{ type: "online" }]).effects, [{ do: "resume_recovery", reason: "reconnect", agents: [], chain: CHAIN }]);
 });
 
@@ -56,6 +56,10 @@ test("通信の切断: 再開しても続かなければ回数を数え、上限
   for (let n = 0; n < MAX_AUTO_RESUMES; n++) s = turnAgain(run(s, [end({ status: "failed", network: true, stoppedAgents: n === 0 ? [{ agentId: "a1", description: "調査" }] : [] }), { type: "online" }, { type: "recovery_resumed" }]).s);
   assert.deepEqual([s.gates.recovery?.attempts, s.gates.recovery?.agents], [MAX_AUTO_RESUMES, { a1: "調査" }]);
   assert.deepEqual(kinds(run(s, [network]).effects), ["refresh_usage", "ask_recovery"]);
+  // ワークフローは、殻が数え直した分だけを出す（前の分を足さない）
+  const both = end({ status: "failed", network: true, stoppedAgents: [{ agentId: "a1", description: "調査" }], stoppedWorkflows: ["点検"] });
+  assert.match(kinds(run(working(), [both]).effects).at(-2)!, /通信で止まったサブエージェント 1 件（調査）と、ワークフロー 1 件（点検）も、続きから再開するよう頼みます。$/);
+  assert.deepEqual(reconnectStateOf(run(turnAgain(run(working(), [both]).s), [network]).s.gates.recovery)?.workflows, []);
   const paused = run(working({ outbox: { ...EMPTY_OUTBOX, later: [row("次")], paused: true } }), [network]);
   assert.deepEqual([kinds(paused.effects).at(-1), paused.s.gates.recovery?.holds], ["notice:通信が切れたため止まりました。つながってからメッセージを送ると、続きから再開できます。", false]);
   assert.deepEqual(kinds(run(working(), [network], { autoResumeOnReconnect: false }).effects).length, 2);
@@ -77,13 +81,13 @@ test("使用枠の上限: AI が戻る時刻を知らせなければ調べてか
 
 test("起動したときの確かめに答える: 送る（送信待ちの次）・続ける（中断した作業を続けるよう頼む）・止めておく。自分で送ったら作業を続けるかはもう聞かない（S43〜S44）", () => {
   const waiting: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, gates: { recovery: null, restart: { interrupted: true, queued: true }, trust: false, workplace: false, note: false } };
-  const answer = (action: "send" | "continue" | "pause") => run(waiting, [{ type: "answer_restart", action, agents: [] }]);
+  const answer = (action: "send" | "continue" | "pause") => run(waiting, [{ type: "answer_restart", action, agents: [], workflows: [] }]);
   assert.deepEqual([kinds(answer("send").effects), answer("send").s.gates.restart], [["resume_pending", "start:次"], null]);
   assert.deepEqual(kinds(answer("continue").effects), ["resume_pending", "reply", `start:${RESTART_RESUME_PROMPT}`]);
   // 止めておく: 途中で切れた作業の失敗は確認したにする（送る・続けるは作業が始まって消える）。中断していなければ失敗に触らない
   assert.deepEqual([answer("pause").s.outbox.paused, kinds(answer("pause").effects)], [true, ["resume_pending", "acknowledge_failure"]]);
   const queuedOnly: ChatRunState = { ...waiting, gates: { recovery: null, restart: { interrupted: false, queued: true }, trust: false, workplace: false, note: false } };
-  assert.deepEqual(kinds(run(queuedOnly, [{ type: "answer_restart", action: "pause", agents: [] }]).effects), []);
+  assert.deepEqual(kinds(run(queuedOnly, [{ type: "answer_restart", action: "pause", agents: [], workflows: [] }]).effects), []);
   assert.deepEqual(run(waiting, [{ type: "forget_interrupted" }]).s.gates.restart, { interrupted: false, queued: true });
   // 聞いていた送信待ちを消したら、送信待ちはもう聞かない（中断した作業は聞き続ける）
   const clear: RunEvent = { type: "queue", commands: [{ op: "clear" }] };

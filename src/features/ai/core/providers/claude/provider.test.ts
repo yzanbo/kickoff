@@ -181,7 +181,7 @@ test("作業場所の MCP を止める: .mcp.json の名前を設定の disabled
   ];
   const running = provider(fake).run(turnParams({ cwd, stoppedMcps }), rec.cb, signal());
   const q = await nextQuery(fake);
-  assert.deepEqual(q.options.settings, { disabledMcpjsonServers: ["db", "web"] });
+  assert.deepEqual(q.options.settings, { ultracode: false, disabledMcpjsonServers: ["db", "web"] });
   await until(() => rec.control() !== null);
   rec.control()!.startMcps?.([{ file: ".mcp.json", name: "db" }]);
   rec.control()!.startMcps?.([

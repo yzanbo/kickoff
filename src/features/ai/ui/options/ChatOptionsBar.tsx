@@ -5,6 +5,7 @@ import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import { EFFORT_LABELS, PERMISSION_LABELS, PROVIDER_LABELS, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 import { effortsFor, groupModels, modelDisplayName, permissionChoices } from "@shared/ai/models";
 import { OptionChoice } from "./OptionChoice";
+import { UltracodeOption } from "./UltracodeOption";
 import type { ChatOptionsState } from "./useChatOptions";
 import { ProviderIcon } from "@/features/ai/ui/provider/ProviderIcon";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -48,11 +49,12 @@ const PERMISSION_HINTS: Partial<Record<PermissionMode, string>> = {
   plan: "計画を立てるだけで、ファイルは変更しない",
 };
 
-/** 入力欄の下に並べる選択（モデル / 推論の深さ / 権限モード / ファストモード） */
+/** 入力欄の下に並べる選択（モデル / 推論の深さ（メニューの下に ultracode）/ 権限モード / ファストモード） */
 export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; disabled?: boolean }) {
-  const { provider, models, current, model, setModel, effort, setEffort, permission, setPermission, fastMode, fastSupport, setFastMode, effortDefault } = state;
+  const { provider, models, current, model, setModel, effort, setEffort, permission, setPermission, fastMode, fastSupport, setFastMode, effortDefault, ultracodeOn } = state;
   const efforts = effortsFor(current, models);
   const fastSupported = fastSupport === "supported";
+  const effortText = `${effortLabel(effort, effortDefault)}${ultracodeOn ? " + ultracode" : ""}`;
   // そのチャットの AI でモデルを選べなければ、押せない形にして理由を出す
   const modelBlock = useFeatureBlock("models");
   // 入力欄で権限モードを順に切り替えるキー（composer の宣言。ai は composer を読めないので id で読む）
@@ -77,11 +79,14 @@ export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; d
       />
       <OptionChoice<EffortLevel | "">
         value={effort ?? ""}
+        display={effortText}
         icon={<Brain size={15} />}
         label="推論の深さ"
         // 狭いときはアイコンだけになるので、いまの値も説明に出す
-        title={`推論の深さ（effort）: ${effortLabel(effort, effortDefault)}`}
+        title={`推論の深さ（effort）: ${effortText}`}
         disabled={disabled}
+        // 文字が消える幅でも ultracode がオンだと分かるように、アイコンに色を付ける
+        className={ultracodeOn ? "ultracode-on" : undefined}
         groups={[
           {
             label: "推論の深さ",
@@ -92,7 +97,19 @@ export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; d
           },
         ]}
         onChange={(v) => setEffort(v || null)}
-      />
+      >
+        {providerCan(provider, "ultracode") && (
+          <UltracodeOption
+            look="menu"
+            support={state.ultracodeSupport}
+            place={state.modelPlace}
+            on={state.ultracode}
+            size={state.workflowSize}
+            onToggle={state.setUltracode}
+            onSize={state.setWorkflowSize}
+          />
+        )}
+      </OptionChoice>
       <OptionChoice
         value={permission}
         icon={<Shield size={15} />}

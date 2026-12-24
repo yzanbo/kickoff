@@ -1,5 +1,6 @@
 // 1 つのチャットの選択・作業中の様子・送り方（会話の欄と、別ウィンドウのサブエージェントの画面の書き直し・送り直しで使う）
 import { useEffect } from "react";
+import { chatOptionsOf } from "@shared/ai/chatOptions";
 import type { Chat } from "@shared/chat/types";
 import { noteQueueOf } from "@/features/chat/ui";
 import { chatSubagents } from "@/features/subagents/ui";
@@ -16,7 +17,7 @@ const holdTextsOf = (hold: ReturnType<typeof compactHoldOf>) => (hold ? HOLD_TEX
 
 export function useChatSending(chat: Chat, scroll: TimelineScroll, beforeSend?: () => Promise<void>) {
   const options = useChatOptions({
-    initial: { model: chat.model, effort: chat.effort, permission_mode: chat.permission_mode, fast_mode: chat.fast_mode, auto_compact_tokens: chat.auto_compact_tokens },
+    initial: chatOptionsOf(chat),
     projectId: chat.project_id,
     worktree: chat.worktree_path ?? undefined,
     provider: chat.provider,

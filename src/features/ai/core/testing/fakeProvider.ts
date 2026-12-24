@@ -31,6 +31,9 @@ export type Script = (params: ProviderTurnParams, cb: ProviderCallbacks, signal:
 /** 台本どおりに振る舞う偽のプロバイダー（渡された値を順に覚える） */
 export class ScriptedProvider extends FakeProviderBase {
   calls: ProviderTurnParams[] = [];
+  /** 会話記録の API はワークフローのスクリプトの場所だけ（goneScripts は見つからないことにする、会話のフォルダからの相対パス） */
+  readonly goneScripts = new Set<string>();
+  readonly sessions: SessionStore = { workflowScript: async (sessionId, _cwd, script) => (this.goneScripts.has(script) ? null : `/sessions/${sessionId}/${script}`) };
   constructor(private readonly script: Script) {
     super();
   }
@@ -290,4 +293,8 @@ export class FakeProvider extends FakeProviderBase {
     this.lastCommandsScope = scope;
     return this.commandList;
   }
+  /** ultracode を使えるかを聞かれた分（作業フォルダ・作業場所の扱い・モデル）と、その答え */
+  ultracodeAsks: [string, CommandsScope, string | null][] = [];
+  ultracodeAnswer: () => boolean | null = () => true;
+  ultracodeAvailable = async (...ask: [string, CommandsScope, string | null]) => (this.ultracodeAsks.push(ask), this.ultracodeAnswer());
 }

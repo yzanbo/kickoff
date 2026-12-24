@@ -9,7 +9,7 @@ import { workingExecutionOf, type WorkingExecutionOptions } from "./executionSet
 /** 作業中の行に、いまの実行に使われた選択を添える（入力欄の次回の選択とは分ける）。 */
 export function WorkingExecution({ chat, events }: { chat: Chat; events: readonly ChatEvent[] }) {
   const models = useModels(chat.provider);
-  const execution = workingExecutionOf(chat, events);
+  const execution = workingExecutionOf(chat, events, models);
   const model = execution.model ? modelDisplayName(models, execution.model) : "既定";
   return <WorkingExecutionBadges execution={execution} model={model} />;
 }
@@ -37,6 +37,11 @@ export function WorkingExecutionBadges({ execution, model }: { execution: Workin
       <span className="working-execution-item" title="ファストモードの指定。実際に適用されたかは作業中に分からないことがあります">
         {execution.fastRequested ? "Fast 指定" : "Fast 指定なし"}
       </span>
+      {execution.ultracode && (
+        <span className="working-execution-item" title="ultracode の指定。使われていないときは、作業の始めに会話の中で知らせます">
+          ultracode
+        </span>
+      )}
     </span>
   );
 }

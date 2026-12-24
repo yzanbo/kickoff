@@ -34,9 +34,9 @@ export async function isBusy(core: ChatTestCore, chatId: number): Promise<boolea
   return isBusyPhase((await liveOf(core, chatId)).phase);
 }
 
-/** 作業が終わる（段階が idle に戻る）まで待つ */
-export async function untilIdle(core: ChatTestCore, chatId: number): Promise<void> {
-  await until(async () => !(await isBusy(core, chatId)));
+/** 作業が終わる（段階が idle に戻る）まで待つ（作業の終わりに Git などを何度も起動するものは、混んでいると遅れるので ms を長くする） */
+export async function untilIdle(core: ChatTestCore, chatId: number, ms?: number): Promise<void> {
+  await until(async () => !(await isBusy(core, chatId)), ms);
 }
 
 /** チャットの記録（types を渡せば、その種類だけ） */

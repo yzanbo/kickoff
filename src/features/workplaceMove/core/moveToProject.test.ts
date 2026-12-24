@@ -145,3 +145,19 @@ test("先にゴミ箱に入れた子・孫は、元のプロジェクトのゴ�
   for (const itemId of items) assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId }, body: {} })).status, 200);
   assert.deepEqual(gone.map((id) => [store.chats.get(id)?.project_id, store.chats.get(id)?.parent_chat_id]), [[project.id, null], [project.id, null]]);
 });
+
+test("子孫ごとほかのプロジェクトへ移すと、付け替えたワークフローの行を、全員分を書き終えたあとに届け直す（続きから再開できるかを、画面が行のセッションで見るため）", async () => {
+  const { store, bus, other, chatId, childId, move } = await setupMove();
+  const ids = [chatId, childId];
+  for (const id of ids) {
+    const row = { task_id: `w${id}`, tool_use_id: null, name: "調査", run_id: "wf_a", script: null, status: "cut" as const, phase: null, agents: [], duration_ms: 0 };
+    store.events.add(id, { type: "workflow", ...row, session_id: store.chats.get(id)!.session_id! });
+  }
+  const told: unknown[] = [];
+  bus.subscribe((e) => {
+    if (e.type !== "chat_event" || e.event.type !== "workflow") return;
+    told.push([e.project_id, e.event.data.task_id, e.event.data.session_id === store.chats.get(e.event.chat_id)?.session_id, ids.map((id) => store.chats.get(id)?.project_id)]);
+  });
+  await move({ project_id: other.id });
+  assert.deepEqual(told, ids.map((id) => [other.id, `w${id}`, true, [other.id, other.id]]));
+});

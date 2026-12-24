@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { open, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { isInside } from "@/foundation/core/system/paths";
 import type { SessionFileInfo, SessionStore } from "@/features/ai/core/providers/types";
 import { claudeProjectsDir, isBoundary, isFileHistoryLine, projectDirName, SESSION_FILE } from "./internals";
 import { copySidecar, relinkToolResults, removeSession, rewriteLines, sidecarOf } from "./sidecar";
@@ -229,6 +230,15 @@ export async function listSessionFiles(root = claudeProjectsDir()): Promise<Sess
   return out.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
 }
 
+/** 会話のフォルダの中の、ワークフローのスクリプト（会話を写すとフォルダごと新しい ID に移るので、場所は記録せずにそのつど組み立てる） */
+export async function workflowScriptOf(sessionId: string, cwd: string, script: string, root = claudeProjectsDir()): Promise<string | null> {
+  const file = await findSessionFile(sessionId, [cwd], root).catch(() => null);
+  if (!file) return null;
+  const dir = sidecarOf(file);
+  const path = join(dir, script);
+  return isInside(dir, path) && (await exists(path)) ? path : null;
+}
+
 /** Claude Code の会話記録の API（ClaudeProvider.sessions。探して切り出し・写し・ゴミ箱へ・様子・一覧・大きさ） */
 export const claudeSessionStore: SessionStore = {
   /** チャットを消したとき、そのセッションの記録をゴミ箱へ移す（見つからなければすべてのプロジェクトから探す） */
@@ -247,6 +257,7 @@ export const claudeSessionStore: SessionStore = {
     const copied = await copyForWorkplaceMove(file, sessionId);
     return { sessionId: copied.sessionId, previousFile: file };
   },
+  workflowScript: (sessionId, cwd, script) => workflowScriptOf(sessionId, cwd, script),
   info: (sessionId, cwds) => sessionFileInfo(sessionId, cwds),
   fileOf: (sessionId, cwd) => sessionFileOf(sessionId, cwd),
   list: () => listSessionFiles(),

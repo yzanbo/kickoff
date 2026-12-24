@@ -50,6 +50,8 @@ export const openKey = {
   report: (key: string) => `rp:${key}`,
   /** サブエージェントのカード */
   subagentCard: (key: string) => `sa:${key}`,
+  /** 終わったワークフローの内訳（終わりの記録 ID） */
+  workflowEnd: (eventId: number) => `wf:${eventId}`,
   /** カードの高さの制限を外した */
   subagentFull: (key: string) => `sf:${key}`,
   /** 返答の中のたたむ部分（details）を既定から開け閉めした（記録 ID と、Markdown の detailsKeyOf の見分け） */

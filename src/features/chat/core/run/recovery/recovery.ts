@@ -4,7 +4,8 @@ import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { ChatRuns } from "@/features/chat/core/run/chatRuns";
 import type { Effect, RunEvent, StoppedAgent, WaitFor } from "@/features/chat/core/run/machine/types";
 import type { WorkChain } from "@shared/chat/types";
-import { resumeFailedOf, USAGE_RESUME, type RecoveryReason } from "@/features/chat/core/run/machine/recovery";
+import { USAGE_RESUME } from "@/features/chat/core/run/machine/recovery";
+import { resumeFailedOf, type RecoveryReason } from "@/features/chat/core/run/machine/recoveryNotes";
 import { networkStoppedSubagents } from "@shared/chat/subagents";
 import { resumePrompt } from "@shared/chat/prompts";
 import { Poller } from "./poller";
@@ -43,7 +44,7 @@ export class ChatRecovery {
       clock: Pick<Clock, "now" | "setTimeout" | "clearTimeout">;
       /** 出来事を渡す（殻の dispatch） */
       dispatch: (chatId: number, event: RunEvent) => void;
-      /** 再開の指示を送る（chain: 止まった作業の一続きの作業。再開した作業が引き継ぐ） */
+      /** 再開の指示を送る（止まったワークフローの再開も添える。chain: 止まった作業の一続きの作業。再開した作業が引き継ぐ） */
       send: (chatId: number, text: string, chain: WorkChain | null) => Promise<unknown>;
       /** 枠の使い方（Claude Code が枠の戻る時刻を知らせなかったときに使う） */
       usage?: { limitResetAt(id: ProviderId): Promise<string | null> };

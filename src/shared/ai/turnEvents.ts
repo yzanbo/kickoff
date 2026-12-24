@@ -80,7 +80,7 @@ export interface ApiRetryInfo {
 export interface BackgroundTask {
   /** 作業 ID（サブエージェントなら、その ID。SendMessage の宛先にも使う） */
   task_id: string;
-  kind: "agent" | "command" | "other";
+  kind: "agent" | "command" | "workflow" | "other";
   description: string;
   subagent_type?: string;
   /** 作業を起動した呼び出しの ID（Bash・Agent など。開始の知らせが届いていなければない） */

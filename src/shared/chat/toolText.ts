@@ -1,8 +1,9 @@
 // ツールの呼び出しを人が読める文にする（タイムラインのツールの行・実行中の表示・承認カードで共通）。
 // Claude Code のツールは @shared/ai/claudeTools の表、Kickoff のツールは各機能の表（AiToolView。束ねは src/app/shared/aiToolViews.ts）を受けて引く
-import { claudeToolLabel, isEditTool, isSubagentTool, toolKindOf, type ToolKind } from "@shared/ai/claudeTools";
+import { claudeToolLabel, isSubagentTool } from "@shared/ai/claudeTools";
 import { aiToolId, type AiToolView } from "@shared/foundation/aiToolView";
 import { isCreateChatTool } from "./aiCreateChat";
+import { summarizeTools, type ToolCallText } from "./toolSummary";
 import { parseChecklistTodos, TODO_STATUS_LABELS, todoStatusOf, type TodoStatus } from "@shared/ai/todoStatus";
 
 type Input = Record<string, unknown>;
@@ -19,14 +20,6 @@ export interface ToolText {
   /** まとまりで何をしたかを 1 文にする（「2個のファイルを編集 および 3個のコマンドを実行」） */
   summarizeTools(calls: readonly ToolCallText[]): string;
 }
-
-/** 要約に数える 1 回の呼び出し（id はファイルのないツールの数え分け） */
-export interface ToolCallText {
-  name: string;
-  input?: unknown;
-  id: number;
-}
-
 
 const str = (value: unknown): string => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
 
@@ -178,6 +171,8 @@ function describeClaude(name: string, input: Input): string | null {
       const body = clip(str(input.summary) || str(input.message), 50);
       return to ? `${to}: ${body}` : body;
     }
+    case "Workflow":
+      return describeWorkflow(input);
     case "SubagentHandback":
       return clip(str(input.message));
     case "ToolSearch":
@@ -199,57 +194,11 @@ function describeClaude(name: string, input: Input): string | null {
   return null;
 }
 
-/** 回数で数えるツールの種類（並びは要約に出す順。先頭のコマンドの次に、ファイルの読み取りを挟む。編集・読み取りはファイルの数で数える） */
-const COUNTED_KINDS: readonly { kinds: readonly ToolKind[]; text: (n: number) => string }[] = [
-  { kinds: ["command"], text: (n) => `${n}個のコマンドを実行` },
-  { kinds: ["search", "webSearch"], text: (n) => `${n}回検索` },
-  { kinds: ["fetch"], text: (n) => `${n}件のページを取得` },
-  { kinds: ["todoAdd"], text: (n) => `ToDo を${n}件追加` },
-  { kinds: ["todoUpdate"], text: (n) => `ToDo を${n}件更新` },
-  { kinds: ["todoCheck"], text: (n) => `ToDo を${n}回確認` },
-  { kinds: ["toolSearch"], text: (n) => `ツールを${n}回検索` },
-  { kinds: ["skill"], text: (n) => `スキルを${n}回使用` },
-  { kinds: ["subagent"], text: (n) => `サブエージェントを${n}件起動` },
-  { kinds: ["message"], text: (n) => `メッセージを${n}件送信` },
-  { kinds: ["watch"], text: (n) => `作業の様子を${n}回確認` },
-  { kinds: ["stop"], text: (n) => `作業を${n}件停止` },
-  { kinds: ["question"], text: (n) => `${n}件の質問` },
-  { kinds: ["plan"], text: (n) => `計画を${n}回提示` },
-];
-const COUNT_OF = new Map(COUNTED_KINDS.flatMap((c, i) => c.kinds.map((kind) => [kind, i] as const)));
-
-/** まとまりの要約（編集・読み取りはファイルの数、それ以外は種類ごとの回数。分類できないものだけ「その他」） */
-function summarizeTools(calls: readonly ToolCallText[]): string {
-  const edited = new Set<string>();
-  const read = new Set<string>();
-  const counts = COUNTED_KINDS.map(() => 0);
-  let kickoff = 0;
-  let mcp = 0;
-  let others = 0;
-  for (const t of calls) {
-    const input = (t.input ?? {}) as Input;
-    const file = String(input.file_path ?? input.notebook_path ?? t.id);
-    const kind = toolKindOf(t.name) ?? (todoToolKind(t.name) !== null ? "todoUpdate" : null);
-    const counted = kind === null ? undefined : COUNT_OF.get(kind);
-    if (isEditTool(t.name)) edited.add(file);
-    else if (kind === "read") read.add(file);
-    else if (counted !== undefined) counts[counted] += 1;
-    else if (t.name.startsWith("mcp__kickoff_")) kickoff += 1;
-    else if (t.name.startsWith("mcp__")) mcp += 1;
-    else others += 1;
-  }
-  const [commands, ...rest] = COUNTED_KINDS.map((c, i) => (counts[i] > 0 ? c.text(counts[i]) : ""));
-  const parts = [
-    edited.size > 0 && `${edited.size}個のファイルを編集`,
-    commands,
-    read.size > 0 && `${read.size}個のファイルを読み取り`,
-    ...rest,
-    kickoff > 0 && `Kickoff を${kickoff}回使用`,
-    mcp > 0 && `MCP のツールを${mcp}回使用`,
-    others > 0 && `その他のツールを${others}回使用`,
-  ].filter((part): part is string => Boolean(part));
-  if (parts.length <= 1) return parts[0] ?? "";
-  return `${parts.slice(0, -1).join("、")} および ${parts[parts.length - 1]}`;
+/** ワークフローの名前（保存した名前 → スクリプトの meta の name → スクリプトのファイル名）。続きからの再開ならそう添える */
+function describeWorkflow(input: Input): string {
+  const inScript = /\bname:\s*(["'`])(.+?)\1/.exec(str(input.script))?.[2];
+  const name = str(input.name) || inScript || str(input.scriptPath).split("/").at(-1) || "";
+  return `${clip(name)}${str(input.resumeFromRunId) ? "（続きから再開）" : ""}`;
 }
 
 /** Kickoff のツールの表（各機能の AiToolView）を受けて、ツールの文の関数を作る */
@@ -278,6 +227,8 @@ export function createToolText(kickoff: readonly AiToolView[]): ToolText {
     describeTool: (name, input) => joinLabel(toolLabel(name), describeToolInput(name, input)),
     describeApprovalInput: (name, input) => {
       if (name === "ExitPlanMode" && typeof input.plan === "string") return input.plan;
+      // 何を動かすのかを確かめられるよう、スクリプトも全文
+      if (name === "Workflow") return [describeWorkflow(input), str(input.script)].filter(Boolean).join("\n");
       // AI が作るチャットに送る依頼は、確かめられるよう切らずに全文（何を作るか・名前・作業場所は見出しと説明にある）
       if (isCreateChatTool(name) && typeof input.text === "string") return input.text;
       // ほかの AI の承認: 変えるファイル・書き込むフォルダは全部（files・folders）、Copilot の編集は差分（diff）も添える
@@ -285,7 +236,7 @@ export function createToolText(kickoff: readonly AiToolView[]): ToolText {
       const diff = typeof input.diff === "string" && input.diff.trim() ? [input.diff.trimEnd()] : [];
       return [describeToolInput(name, input), ...new Set(others), ...diff].join("\n");
     },
-    summarizeTools,
+    summarizeTools: (calls) => summarizeTools(calls, (name) => todoToolKind(name) !== null),
   };
 }
 

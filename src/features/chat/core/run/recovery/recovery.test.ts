@@ -20,7 +20,7 @@ test("通信の切断で止まったチャットのつながったかは、そ�
   const runs = new ChatRuns({ store, bus });
   const waitOnline = (chatId: number) => {
     const runtime = runs.get(chatId);
-    runtime.commit({ ...runtime.run, gates: { ...runtime.run.gates, recovery: { reason: "reconnect", holds: false, attempts: 0, agents: {}, step: { at: "wait", for: { kind: "online" }, then: "resume" } } } });
+    runtime.commit({ ...runtime.run, gates: { ...runtime.run.gates, recovery: { reason: "reconnect", holds: false, attempts: 0, agents: {}, workflows: [], step: { at: "wait", for: { kind: "online" }, then: "resume" } } } });
   };
   const [claude, codex] = [chatOf("claude"), chatOf("codex")];
   waitOnline(claude.id);

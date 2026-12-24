@@ -124,7 +124,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
         let claimed = false;
         try {
           const attempt = store.events.list(chatId, { after: pending.eventId, types: ["user"], limit: 1 })[0];
-          const prepared = attempt?.type === "user" ? await followupPrompt(deps, chatId, attempt.data.text, attempt.data.attachments ?? []) : null;
+          const prepared = attempt?.type === "user" ? await followupPrompt(deps, chatId, attempt.data.text, attempt.data.attachments ?? [], attempt.data.resume_workflows) : null;
           const result = await port.retry(chatId, attempt?.type === "user", still);
           claimed = attempt?.type === "user";
           if (attempt?.type === "user" && prepared !== null) {

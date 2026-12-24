@@ -30,8 +30,11 @@ import { byOrder, collectTurnParts, toProviderParams } from "./params";
 import { standingForTurn } from "./standing";
 import { chatTurnParts } from "./chatParts";
 import { callbacksFor } from "./providerEvents";
+import { stoppedWorkflows } from "@/features/chat/core/workflowResume";
 import { applyResult } from "./result";
 import { recordPlannedEffort } from "./plannedEffort";
+import { turnUltracode } from "./ultracode";
+import { createWorkflowRecorder } from "./workflowRecorder";
 
 /**
  * 1 回の実行を最後まで進める: 作業場所を決めてプロバイダーを動かし、結果をチャットに反映する。作業中の様子（裏の作業・再試行・圧縮中・作業中のチャットへの操作）は
@@ -55,6 +58,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
   // 作業の終わりにすること（contributor の afterTurn を後の order から。集める前に失敗・中断しても 1 回だけ）
   let ended = false;
   let localCommand = false;
+  const workflows = createWorkflowRecorder({ chatId, store, clock: deps.clock ?? systemClock, signal, add: (event) => recordEvent(store, runtime, event) });
   const endTurn = async (end: Pick<TurnEndInfo, "status" | "network" | "sessionId" | "error">) => {
     if (ended) return;
     ended = true;
@@ -105,6 +109,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       const callbacks = callbacksFor(deps, runtime, current, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, {
         record: (event) => recorded.forEach((fn) => fn(event)),
         mcpStatus: (servers) => mcpWatchers.forEach((fn) => fn(servers)),
+        workflow: workflows.note,
       });
       // 実行に足すものを order の順に集める
       const phase = runtime.run.phase;
@@ -130,6 +135,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         promptId,
         images,
         model,
+        ultracode: await turnUltracode(current, model, providers[chat.provider], { clock: deps.clock ?? systemClock, signal }),
         compact: compact || prompt.trim() === "/compact", // 手で頼んだ圧縮（送信待ちの圧縮の行・チャット欄に書いた /compact）
         auth,
         cb: callbacks,
@@ -163,6 +169,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     }
     const network = result.status === "failed" && Boolean(result.network);
     await rememberEndBranch();
+    workflows.close();
     applyResult(store, runtime, result, compact, since, network, localCommand, !compact && prompt.trim() === "/compact");
     // 作業の終わりにすること（引き継ぎの後始末・圧縮した作業の会話記録の乗り換えなど。登録した contributor の afterTurn）
     await endTurn({ status: result.status, network, sessionId: result.sessionId ?? null, error: result.error ?? null });
@@ -171,14 +178,15 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     const stoppedAgents = providerCan(chat.provider, "claude_code_tools")
       ? networkStoppedSubagents(store.events.forSubagents(chatId), since).map((s) => ({ agentId: s.agentId!, description: s.description }))
       : [];
-    return { status: result.status, network, stoppedAgents };
+    return { status: result.status, network, stoppedAgents, stoppedWorkflows: stoppedWorkflows(store, chatId).map((run) => run.name) };
   } catch (e) {
     const message = errorMessage(e);
+    workflows.close();
     // 失敗の後始末（引き継ぎの印を戻すなど）は、失敗を記録する前に
     await endTurn({ status: "failed", network: false, sessionId: null, error: message }).catch((err: unknown) => console.warn(`[turn] 作業の終わりにすることが失敗しました: ${errorMessage(err)}`));
     await rememberEndBranch();
     store.chats.update(chatId, { error: message, unread: true }); // 失敗も未読の印を付ける（見たら消える。失敗の印は失敗の扱いが決め、手当てまで残す。状態 failed は作業していないに戻ったときに殻が書く）
-    recordEvent(store, runtime, { type: "error", message });
+    recordEvent(store, runtime, { type: "error", message, turn_end: true });
     return { status: "failed", network: false };
   }
 }

@@ -1,13 +1,17 @@
-// 動かし方のバッジ（AI・モデル・推論の深さ・権限モード・ファスト）の決め方。子チャットのカード・孫の行・サブエージェントのカード・スマホで同じバッジを出す。
+// 動かし方のバッジ（AI・モデル・推論の深さ・権限モード・ファスト・ultracode）の決め方。子チャットのカード・孫の行・サブエージェントのカード・スマホで同じバッジを出す。
 // 分からない項目は推測で埋めない（出さずに、乗せたときの文で「分からない」と言う）
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import type { ModelOption } from "@shared/ai/types";
 import { effortWithin, isEffortLevel } from "@shared/ai/effort";
+import { findModel } from "@shared/ai/models";
+import { effectiveUltracode, ultracodeSupportOf } from "@shared/ai/ultracode";
 import { EFFORT_LABELS, PERMISSION_LABELS, PERMISSION_MODES, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 
-/** バッジの項目（並びはこの順。fast はオンのときだけ出す） */
-export const RUN_SPEC_KEYS = ["provider", "model", "effort", "mode", "fast"] as const;
+/** バッジの項目（並びはこの順。fast と ultracode はオンのときだけ出す） */
+export const RUN_SPEC_KEYS = ["provider", "model", "effort", "mode", "fast", "ultracode"] as const;
 export type RunSpecKey = (typeof RUN_SPEC_KEYS)[number];
+/** オン・オフの項目のほか（乗せたときの文で、分からない・既定を言う項目） */
+type RunSpecValueKey = Exclude<RunSpecKey, "fast" | "ultracode">;
 
 /**
  * 1 回の作業の推論の深さ（記録 effort から @shared/chat/turnEffort が読む）。actual: AI が知らせた実際の値（まだ届いていなければ null）/
@@ -41,6 +45,8 @@ export interface RunSpec {
   effortPending?: boolean;
   mode: { mode: PermissionMode; preset: boolean } | null;
   fast: boolean;
+  /** null は分からない（サブエージェントは受け継ぐかを知らせない） */
+  ultracode: boolean | null;
 }
 
 /** バッジのもとになる、チャットの選択（Chat の同じ名前の項目。取り決めの層の順で、ここからチャットの型は読まない） */
@@ -50,6 +56,7 @@ export interface RunSpecSource {
   effort: EffortLevel | null;
   permission_mode: PermissionMode;
   fast_mode: boolean;
+  ultracode: boolean;
 }
 
 /**
@@ -65,13 +72,11 @@ export interface RunSpecItem {
 
 const isMode = (v: unknown): v is PermissionMode => typeof v === "string" && (PERMISSION_MODES as readonly string[]).includes(v);
 
-/** モデルの一覧から、その値（選んだ値・別名・AI が知らせた ID。日付付きの ID も）のモデルを探す */
-export function findModel(models: readonly ModelOption[], value: string): ModelOption | undefined {
-  return models.find((m) => m.value === value) ?? models.find((m) => m.resolved_model !== undefined && (value === m.resolved_model || value.startsWith(`${m.resolved_model}-`)));
-}
-
 /** 実際に動く深さ: そのモデルで選べない深さ（Max のないモデルの Max など）は、送るときと同じく寄せる（effortWithin）。モデルが分からなければそのまま */
 const effectiveEffort = (level: EffortLevel, model: ModelOption | undefined): EffortLevel => (model ? effortWithin(level, model.efforts) : level);
+
+/** ultracode を効かせる動かし方か（対応していないモデルでは、オンのままでも送らないので出さない） */
+const ultracodeOf = (chat: RunSpecSource, model: string | null, models: readonly ModelOption[]): boolean => effectiveUltracode(ultracodeSupportOf(chat.provider, models, model), chat.ultracode);
 
 /** 実際の値を知らせる AI の深さ: 実際の値が届いていればそれ（予定を添える）、まだなら出さない（effortPending） */
 function actualEffortOf(actual: string | null, planned: string | null): Pick<RunSpec, "effort" | "effortPending"> {
@@ -96,6 +101,7 @@ export function chatRunSpec(chat: RunSpecSource, runtime: { model: string | null
     mode: { mode: chat.permission_mode, preset: false },
     // そのモデルが持たないと分かっていれば出さない（送らないため。Codex は速さの区分 priority のないモデル）
     fast: chat.fast_mode && providerCan(chat.provider, "fast_mode") && option?.supports_fast_mode !== false,
+    ultracode: ultracodeOf(chat, value, models),
   };
 }
 
@@ -124,6 +130,8 @@ export function childCardRunSpec(
     ...(noEffort ? { effort: null, noEffort: true } : effort),
     mode: { mode: chat.permission_mode, preset: false },
     fast: chat.fast_mode && providerCan(chat.provider, "fast_mode") && option?.supports_fast_mode !== false,
+    // 実行値が届くまでは、選んだモデルで見る
+    ultracode: ultracodeOf(chat, value ?? chat.model, models),
   };
 }
 
@@ -161,6 +169,7 @@ export function subagentRunSpec(
     ...effort,
     mode: isMode(chat.permission_mode) ? { mode: chat.permission_mode, preset: true } : null,
     fast: false,
+    ultracode: null,
   };
 }
 
@@ -170,6 +179,7 @@ function valueOf(spec: RunSpec, key: RunSpecKey): string | null {
   if (key === "model") return spec.model?.label ?? null;
   if (key === "effort") return spec.effort?.level ?? null;
   if (key === "mode") return spec.mode?.mode ?? null;
+  if (key === "ultracode") return spec.ultracode === null ? null : String(spec.ultracode);
   return String(spec.fast);
 }
 
@@ -179,7 +189,8 @@ function textOf(spec: RunSpec, key: RunSpecKey): string | null {
   if (key === "model") return spec.model?.label ?? null;
   if (key === "effort") return spec.effort ? effortLabel(spec.effort.level) : null;
   if (key === "mode") return spec.mode ? PERMISSION_LABELS[spec.mode.mode] : null;
-  return spec.fast ? "Fast" : null;
+  if (key === "fast") return spec.fast ? "Fast" : null;
+  return spec.ultracode ? "ultracode" : null;
 }
 
 /** 親と違うか（どちらかが分からなければ違うとは言わない） */
@@ -208,10 +219,10 @@ export function runSpecItems(spec: RunSpec, parent: RunSpec | null): RunSpecItem
 
 
 const UNKNOWN = "分からない（記録にない）";
-const TIP_HEADS: Record<Exclude<RunSpecKey, "fast">, string> = { provider: "AI", model: "モデル", effort: "推論の深さ", mode: "モード" };
+const TIP_HEADS: Record<RunSpecValueKey, string> = { provider: "AI", model: "モデル", effort: "推論の深さ", mode: "モード" };
 
 /** 乗せたときの文の 1 行（既定の値には「既定」、予定の深さには説明、親と違う項目には親の値、分からない項目は「分からない」） */
-export function runSpecTipLine(spec: RunSpec, parent: RunSpec | null, key: Exclude<RunSpecKey, "fast">): string {
+export function runSpecTipLine(spec: RunSpec, parent: RunSpec | null, key: RunSpecValueKey): string {
   const presetNote = () => {
     if (key === "model" && spec.model?.preset) return "（既定）";
     if (key === "effort" && spec.effort?.preset) return "（既定）";
@@ -228,5 +239,7 @@ export function runSpecTip(spec: RunSpec, parent: RunSpec | null): string {
   const lines = (["provider", "model", "effort", "mode"] as const).flatMap((key) => (key === "effort" && (spec.noEffort || spec.effortPending) ? [] : [runSpecTipLine(spec, parent, key)]));
   // ファストは、できる AI のときだけ言う
   if (providerCan(spec.provider, "fast_mode")) lines.push(`Fast: ${spec.fast ? "オン" : "オフ"}${parent && differs(spec, parent, "fast") ? `（親は ${parent.fast ? "オン" : "オフ"}）` : ""}`);
+  // ultracode は使う人が少ないので、オンのときと、親と違うときだけ言う
+  if (spec.ultracode || differs(spec, parent, "ultracode")) lines.push(`ultracode: ${spec.ultracode ? "オン" : "オフ"}${differs(spec, parent, "ultracode") ? `（親は ${parent?.ultracode ? "オン" : "オフ"}）` : ""}`);
   return lines.join("\n");
 }

@@ -24,6 +24,8 @@ export const PROVIDER_CAPABILITIES = [
   "any_model",
   /** ファストモード */
   "fast_mode",
+  /** ultracode（向いた作業を自分からワークフローに分ける）と、ワークフローの規模 */
+  "ultracode",
   /** プランの使用枠（5 時間・週）を、公式の CLI・SDK の API で 1 分ごとに読める（ステータスバーに出す。読んでも使用枠は減らない） */
   "plan_usage",
   /** 上限を超えた支払い（超過分・クレジット） */
@@ -101,7 +103,7 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "auto_compact_window", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"],
+    capabilities: ["fork", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "ultracode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "auto_compact_window", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"],
     reachability: ANTHROPIC_API,
     loginNotice: null,
     mcpToolTimeoutMs: null,

@@ -114,10 +114,10 @@ export async function moveChats(deps: WorkplaceMoveDeps, moves: readonly ChatMov
     along?.();
     return done;
   });
-  for (const { move, eventId } of written) announceMove(deps, move, eventId);
+  for (const { move, eventId, replaced } of written) announceMove(deps, move, eventId, replaced?.announce);
   const moved = moves.map(({ chatId }) => store.chats.get(chatId)!);
   // 入れられなくても、使われなくなった会話として毎時の片付けが拾う
-  for (const { discardOld } of written) await discardOld().catch(() => {});
+  for (const { replaced } of written) await replaced?.discardOld().catch(() => {});
   return moved;
 }
 
@@ -146,11 +146,11 @@ async function prepareMove(deps: WorkplaceMoveDeps, { chatId, input, into }: Cha
   return { chat, input, into: into ?? null, from, to, conversation, point: resumePointBefore(store.events.list(chatId)) };
 }
 
-/** 1 件を書く（呼ぶ側のトランザクションの中で呼ぶ）。確定したあとで使う、区切りの ID と、古い会話記録を片付ける関数を返す */
-function writeMove(deps: WorkplaceMoveDeps, { chat, input, into, from, to, conversation: { copied, handoff }, point }: PreparedMove): { eventId: number; discardOld: () => Promise<void> } {
+/** 1 件を書く（呼ぶ側のトランザクションの中で呼ぶ）。確定したあとで使う、区切りの ID と、会話の乗り換えを知らせて古い記録を片付ける関数（写していなければ null）を返す */
+function writeMove(deps: WorkplaceMoveDeps, { chat, input, into, from, to, conversation: { copied, handoff }, point }: PreparedMove): { eventId: number; replaced: ReturnType<typeof replaceSession> | null } {
   const { store } = deps;
   const crossed = to.project_id !== from.project_id;
-  const discardOld = copied ? replaceSession({ store, trash: deps.sessionTrash }, chat, copied, "作業場所を移す前") : async () => {};
+  const replaced = copied ? replaceSession({ store, trash: deps.sessionTrash }, chat, copied, "作業場所を移す前") : null;
   // 入れるグループが、会話を写す間に消えていたら、グループなし（入れたあとに消えたのと同じ）
   const groupId = into && into.groupId !== null && chat.parent_chat_id === null && store.groups.get(into.groupId) ? into.groupId : null;
   store.chats.write(chat.id, {
@@ -182,15 +182,16 @@ function writeMove(deps: WorkplaceMoveDeps, { chat, input, into, from, to, conve
     ...(point && pointSession ? { session_id: pointSession, message_id: point.message_id } : {}),
     ...(handoff ? { handoff_context: handoff.context, ...(handoff.created.length ? { handoff_attachments: handoff.created } : {}) } : {}),
   });
-  return { eventId, discardOld };
+  return { eventId, replaced };
 }
 
 /** 移したことを画面と上の機能に知らせる（書き終えたあとに呼ぶ。知らせられなくても、移したことは取り消さない） */
-function announceMove({ store, projectMoved, moved }: WorkplaceMoveDeps, { chat, into, from, to }: PreparedMove, eventId: number): void {
+function announceMove({ store, projectMoved, moved }: WorkplaceMoveDeps, { chat, into, from, to }: PreparedMove, eventId: number, announceSession?: () => void): void {
   const after = (fn: () => void) => notifySafely("workplace-move", fn);
   after(() => store.chats.publish(store.chats.get(chat.id)!));
   // 元のプロジェクトのもの（タスクとのつながり）は、それを持つ機能が外す
   if (into && to.project_id !== from.project_id) after(() => projectMoved?.({ chat: store.chats.get(chat.id)!, fromProjectId: from.project_id, by: into.by }));
   after(() => store.events.publish(chat.id, store.events.get(eventId)!));
+  after(() => announceSession?.());
   after(() => moved?.(chat.id, from));
 }

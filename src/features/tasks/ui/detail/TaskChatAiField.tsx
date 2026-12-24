@@ -3,15 +3,15 @@ import { Fragment, useId } from "react";
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import { PROVIDER_IDS, PROVIDER_LABELS, type EffortLevel, type ProviderId } from "@shared/settings/types";
 import { CheckField, Field } from "@/foundation/ui/kit/Field";
-import { EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, providerPickBlock, statusOf } from "@/features/ai/ui";
+import { EFFORT_UNSET_LABEL, EffortOptions, ModelOptions, providerPickBlock, statusOf, UltracodeOption } from "@/features/ai/ui";
 import { DetailsToggle } from "./DetailsToggle";
 import { unsetModelLabelOf } from "./taskChatAiModel";
 import type { TaskChatAiOptionsState } from "./useTaskChatAiOptions";
 
 /**
  * タスク詳細の全入口で使う「頼むチャットの AI」（新しいチャットなら「新しいチャットの AI」）の欄。
- * 初めは閉じて、見出しの下にまとめ（AI · モデル · 推論の深さ［· ファストモード］）を 1 行で出し、［∨］で AI・モデル・推論の深さ・
- * 対応モデルのファストモードの欄を開く。開いている間はまとめを出さない（すぐ下の欄と同じ値が 2 回並び、ポップオーバーが長くなるため）。
+ * 初めは閉じて、見出しの下にまとめ（AI · モデル · 推論の深さ［· ファストモード］［· ultracode］）を 1 行で出し、［∨］で AI・モデル・推論の深さ・
+ * 対応モデルのファストモード・ultracode の欄を開く。開いている間はまとめを出さない（すぐ下の欄と同じ値が 2 回並び、ポップオーバーが長くなるため）。
  * 権限モードは扱わず、表記は「推論の深さ」に統一する
  */
 export function TaskChatAiField({ ai }: { ai: TaskChatAiOptionsState }) {
@@ -47,7 +47,7 @@ export function TaskChatAiField({ ai }: { ai: TaskChatAiOptionsState }) {
   );
 }
 
-/** 開いた AI の欄の中身（AI・モデル・推論の深さ・ファストモード） */
+/** 開いた AI の欄の中身（AI・モデル・推論の深さ・ファストモード・ultracode と規模） */
 function TaskChatAiInputs({ ai, who }: { ai: TaskChatAiOptionsState; who: string }) {
   const supportsModels = providerCan(ai.provider, "models");
   const fastHelp =
@@ -109,6 +109,17 @@ function TaskChatAiInputs({ ai, who }: { ai: TaskChatAiOptionsState; who: string
           disabled={ai.fastSupport !== "supported"}
           help={fastHelp}
           onChange={(on) => ai.setFastMode(on)}
+        />
+      )}
+      {ai.showUltracode && (
+        <UltracodeOption
+          look="field"
+          support={ai.ultracodeSupport}
+          place={ai.modelPlace}
+          on={ai.ultracode}
+          size={ai.workflowSize}
+          onToggle={ai.setUltracode}
+          onSize={ai.setWorkflowSize}
         />
       )}
     </>

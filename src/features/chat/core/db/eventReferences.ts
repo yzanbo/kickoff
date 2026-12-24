@@ -19,6 +19,8 @@ const SESSION_ID_EVENTS: Record<SessionIdEvent, boolean> = {
   // ToDo がどの会話のものかの印だけで、会話の続きには使わない
   todo_snapshot: false,
   todo_resolution: false,
+  // 続きから再開できるかの印だけで、チャットのいまの会話でなければ使わない
+  workflow: false,
 };
 /** 会話の続きに使うセッションを指す記録 */
 const SESSION_EVENTS = typeIn((Object.keys(SESSION_ID_EVENTS) as SessionIdEvent[]).filter((type) => SESSION_ID_EVENTS[type]));

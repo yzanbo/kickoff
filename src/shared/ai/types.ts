@@ -57,6 +57,11 @@ export interface SlashCommandOption {
   argument_hint: string;
 }
 
+/** ultracode を、作業場所の設定とモデルで使えるか（ワークフローを設定で切っていれば false。聞けなければ null） */
+export interface UltracodeAvailability {
+  available: boolean | null;
+}
+
 /** サブスクリプションの使用枠（5 時間・週など）の 1 区分 */
 export interface UsageWindow {
   key: string;

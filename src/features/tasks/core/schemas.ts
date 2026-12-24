@@ -1,6 +1,6 @@
 // タスクの本文の形（zod）。取り決め（@shared/tasks/contract.ts）の本文と同じ形かは implement が型で確かめる
 import { z } from "zod";
-import { EFFORT_LEVELS, PROVIDER_IDS } from "@shared/settings/types";
+import { EFFORT_LEVELS, PROVIDER_IDS, WORKFLOW_SIZES } from "@shared/settings/types";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { TASK_BRANCH_PREFIXES, type TaskBranchSettings } from "@shared/tasks/branches";
 import { TASK_PROMPT_KINDS } from "@shared/tasks/prompts";
@@ -99,6 +99,8 @@ export const taskChatOptionsSchema = z
     model: z.string().max(100).nullable(),
     effort: z.enum(EFFORT_LEVELS).nullable(),
     fast_mode: z.boolean(),
+    ultracode: z.boolean(),
+    workflow_size: z.enum(WORKFLOW_SIZES).nullable(),
   })
   .partial()
   .default({}) satisfies z.ZodType<TaskChatOptionsPatch>;
