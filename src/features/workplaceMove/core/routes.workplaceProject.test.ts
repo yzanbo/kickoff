@@ -23,6 +23,18 @@ function closedProject(ctx: ReturnType<typeof setup>, name: string) {
   return closed;
 }
 
+/** 子孫を順に移し始めたところで 1 回だけ、まだ順の来ていないチャット ids へ「いま」を送る */
+function sendMidway({ api, provider }: ReturnType<typeof setup>, ids: readonly number[]) {
+  provider.onCopy = async () => {
+    provider.onCopy = null;
+    for (const chatId of ids) await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "途中で送った", when: "now" } });
+  };
+}
+
+/** 会話の中の、移した区切りと自分の発言を順に */
+const movesAndSends = async (ctx: ReturnType<typeof setup>, chatId: number) =>
+  (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "workplace_moved" ? ["（移した）"] : e.type === "user" ? [e.data.text] : []));
+
 /** 聞かれた数を数えて、決めた答えを返す承認 */
 function counter(answer: boolean) {
   const asked: unknown[] = [];
@@ -234,4 +246,35 @@ test("プロジェクトを移すと、グループと手動の並びは外れ�
   assert.equal(store.chats.get(chatId)?.position, 0);
   const moved = (await api("POST /api/chats/:chatId/move", { params: { chatId }, body: { project_id: other.id } })).body;
   assert.deepEqual([moved.project_id, moved.group_id, moved.position], [other.id, null, null]);
+});
+
+test("子チャットごと移している途中に、まだ順の来ていないチャットへ送った指示は、作業を始めさせずに預かり、全員を移し終えてから移した先で送る", async () => {
+  const ctx = setup({ features: ["workplaceMove", "childChats"] });
+  const { api, provider, store, project } = ctx;
+  const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
+  const parentId = await sendAndWait(ctx, { projectId: project.id, text: "親" });
+  const ids = [parentId, await sendAndWait(ctx, { projectId: project.id, parentChatId: parentId, text: "子 1" }), await sendAndWait(ctx, { projectId: project.id, parentChatId: parentId, text: "子 2" })];
+  sendMidway(ctx, [parentId, ids[2]]);
+  const moved = await api("POST /api/chats/:chatId/move", { params: { chatId: parentId }, body: { project_id: other.id } });
+  assert.deepEqual([moved.status, moved.body.id, moved.body.project_id], [200, parentId, other.id]);
+  await until(() => provider.prompts.filter((p) => p === "途中で送った").length === 2);
+  for (const id of ids) await untilIdle(ctx, id);
+  assert.deepEqual(await Promise.all(ids.map((id) => movesAndSends(ctx, id))), [["親", "（移した）", "途中で送った"], ["子 1", "（移した）"], ["子 2", "（移した）", "途中で送った"]]);
+  assert.equal(provider.lastCwd, other.repo_path);
+});
+
+test("AI の予約で子チャットごと移すときも、途中で子チャットへ送った指示は、全員を移し終えてから移した先で送る", async () => {
+  const ctx = setup({ features: ["workplaceMove", "worktrees", "childChats"] });
+  const { provider, store, project } = ctx;
+  const chatId = await mainChat(ctx);
+  const common = commonOf(ctx);
+  const children = [await sendAndWait(ctx, { projectId: project.id, parentChatId: chatId, text: "子 1" }), await sendAndWait(ctx, { projectId: project.id, parentChatId: chatId, text: "子 2" })];
+  const { tools, release } = await busyTurn(ctx, chatId);
+  await tools.move({ to: "main", project: "共通", continuation: "続き" }, counter(false).ask);
+  sendMidway(ctx, [children[1]]);
+  release();
+  await until(() => provider.prompts.includes("続き") && provider.prompts.includes("途中で送った"));
+  for (const id of [chatId, ...children]) await untilIdle(ctx, id);
+  assert.deepEqual(await Promise.all(children.map((id) => movesAndSends(ctx, id))), [["子 1", "（移した）"], ["子 2", "（移した）", "途中で送った"]]);
+  assert.deepEqual([chatId, ...children].map((id) => store.chats.get(id)?.project_id), [common.id, common.id, common.id]);
 });

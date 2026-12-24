@@ -15,7 +15,7 @@ import { planUserWorkplaceMove, workplaceMoveCheck, type WorkplaceUserMoveDeps }
 
 export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
-  runner: Pick<ChatRunner, "requireIdle" | "reservedFolders" | "cancelWorkplaceMove">;
+  runner: Pick<ChatRunner, "requireIdle" | "withIdleChats" | "reservedFolders" | "cancelWorkplaceMove">;
   move: ReturnType<typeof createMover>;
   chatParam: Param<Chat>;
 }
@@ -36,11 +36,13 @@ export function workplaceMoveRoutes({ store, runner, move, terminals, workplace,
         if (refusal !== null) throw new Conflict(refusal);
         // 子チャットだけは移さない（親を置いたまま、ほかのプロジェクトの親のないチャットになるため）。移すのはいちばん上の親チャットから
         if (chat.parent_chat_id !== null) throw new Invalid(CHILD_PROJECT_MOVE_REFUSAL);
-        // 子チャット（子・孫…）も一緒に移す
+        // 子チャット（子・孫…）も一緒に移す。1 件ずつ会話を写すので、済むまで全員を作業中に数える（まだ順の来ていないチャットが始めた作業を、途中で移さないため）
         const family = descendantsOf(store.chats, chat.id);
-        for (const c of [chat, ...family]) runner.requireIdle(c.id, "移動");
-        for (const c of family) await move(c.id, { worktreePath: null, projectId: target.id, reason: "project_moved" });
-        return move(chat.id, { worktreePath: null, projectId: target.id, reason: "project_moved" });
+        const to = { worktreePath: null, projectId: target.id, reason: "project_moved" } as const;
+        return runner.withIdleChats([chat, ...family].map((c) => c.id), "move_workplace", "移動", async () => {
+          for (const c of family) await move(c.id, to);
+          return move(chat.id, to);
+        });
       },
     },
     // 移す前の確かめの中身（元の場所に残る変更・そこで動いているターミナル・移す先にできないワークツリー）

@@ -215,7 +215,8 @@ export function workplaceMoveContext(pending: ChatEventDataOf<"workplace_moved">
  * チャットの作業場所を移す関数（作業場所が変わる道はすべてここを通す）。利用者・AI が移すときは作業中なら 409。
  * ほかのプロジェクトへ移すとき、移せない先（@shared/projects/kinds の isMoveTargetProject でないもの）は、どの理由で移すときも 409（元へ戻す returning を除く）。
  * 移している間（会話を写す間）も作業中として数え（chat の withIdleChat。送る準備 move_workplace）、その間の「いま」は預かって、
- * 利用者が移したなら済んでから送る。止まったあとの再開を待っていたら、待つのをやめる（再開の指示を移した先で送らない。止めた送信待ちは止めたまま）
+ * 利用者が移したなら済んでから送る（子孫ごとほかのプロジェクトへ移すときは、全員をまとめて数えている呼ぶ側の withIdleChats が送る）。
+ * 止まったあとの再開を待っていたら、待つのをやめる（再開の指示を移した先で送らない。止めた送信待ちは止めたまま）
  */
 export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner, "withIdleChat" | "enterWorkplace"> }) {
   const { runner } = deps;

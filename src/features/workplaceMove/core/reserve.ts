@@ -26,7 +26,7 @@ export interface WorkplaceMovePlan {
 
 export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
   store: WorkplaceUserMoveDeps["store"] & Pick<ChatStoreDeps, "events">;
-  runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "continuation">;
+  runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "withIdleChats" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "continuation">;
   /** 作業場所を移す関数（move.ts の createMover） */
   move: ReturnType<typeof createMover>;
 }
@@ -116,8 +116,12 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, lates
       // ほかのプロジェクトへ: 画面の「プロジェクトを変更」（POST /api/chats/:chatId/move）と同じく子チャットも移す（どれかが作業中なら移さない）
       if (family.some((c) => isBusy(c.id))) throw new Error("子チャットが作業中のため");
       confirm();
-      for (const c of family) await deps.move(c.id, { worktreePath: null, projectId: plan.projectId, reason: "project_moved", by: "ai" });
-      await deps.move(chatId, { worktreePath: null, projectId: plan.projectId, reason: "project_moved", by: "ai" });
+      const to = { worktreePath: null, projectId: plan.projectId, reason: "project_moved", by: "ai" } as const;
+      // 済むまで全員を作業中に数える（まだ順の来ていないチャットが始めた作業を、途中で移さないため。作業の終わりの中にいるこのチャット自身は、もう数えてある）
+      const moveAll = async () => {
+        for (const c of [...family, chat]) await deps.move(c.id, to);
+      };
+      await runner.withIdleChats([chatId, ...family.map((c) => c.id)], "move_workplace", "移動", moveAll, { check: false });
       if (plan.continuation !== null) runner.continuation(chatId, plan.continuation, false);
       return "done";
     }
