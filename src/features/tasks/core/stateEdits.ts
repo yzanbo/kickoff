@@ -5,6 +5,7 @@
 // 青の状態から人か外の AI が移した・作業を頼まれたチャットが入れ替わったら、確定したあとで前のチャットとその子孫の止まった作業を取り消す（stoppedWork.ts）
 import type { Project } from "@shared/projects/types";
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
+import type { ClosingResult } from "@shared/tasks/closing";
 import { doneEntryBlockReason, moveBlockReason, reviewExitBlockReason, undoBlockReason, type DoneEntry } from "@shared/tasks/flow";
 import { lockMoveNotice } from "@shared/tasks/lock";
 import { reviewFallbackBackOf, reviewingSideOf } from "@shared/tasks/reviews";
@@ -102,6 +103,16 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     if (lock !== null) throw new Conflict(lockMoveNotice(lock));
   }
 
+  /** 片付けを通らずに取消へ移して取り消した再開を、タスクの記録に残す（状態はもう移っているので、書けなくても投げずに知らせまで進める） */
+  function recordDropped(t: TaskRow, actor: Actor, result: ClosingResult | null): void {
+    if (result === null) return;
+    try {
+      s.records.events.add(t.id, actor, { kind: "closing", to: "cancelled", result });
+    } catch (err) {
+      s.log.warn("取り消した再開をタスクの記録に残せませんでした", err);
+    }
+  }
+
   /** 人が移せるかを、何も変える前に確かめる（名前の変更と一緒に頼まれたとき、半分だけ変えないため。setState も同じ決まりで断る） */
   function checkMove(project: Project, number: number, to: TaskState, via: TaskMoveVia): void {
     const blocked = moveBlockReason(to, via);
@@ -159,7 +170,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     );
     stopped.cancel(result.cancel);
     // 取消に着いたら、つないだチャットの待っている再開をやめる（作業中のものは除く。途中で取消を通っただけなら、ほかの状態に着いているのでやめない）
-    if (result.changed && result.row.state === "cancelled") s.closing.dropped(result.row, stopped.dropWaiting(s.chatsOf(project, result.row).map((c) => c.id)));
+    if (result.changed && result.row.state === "cancelled") recordDropped(result.row, actor, s.closing.dropped(result.row, stopped.dropWaiting(s.chatsOf(project, result.row).map((c) => c.id))));
     announce(result.released);
     if (result.notify) await s.afterTaskChange(project, result.row, { chats: result.changed });
     return result.row;

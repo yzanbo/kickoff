@@ -203,6 +203,7 @@ function createServiceCore(deps: TaskServiceDeps) {
   return {
     db,
     clock,
+    log,
     tasks,
     steps,
     records,

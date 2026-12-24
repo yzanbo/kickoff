@@ -39,7 +39,7 @@ export function showPanelTab(panel: string, key: string): void {
 type TabOf<K extends PanelTab["kind"]> = Extract<PanelTab, { kind: K }>;
 
 /**
- * 一覧から開く（ツールパネルのノート・ファイルのタブの欄）: 開いていればそのタブを表示する（changed なら確かめてから中身を替える）。newTab（⌘クリック・新しく作ったとき・
+ * 一覧から開く（ツールパネルのノート・ファイルのタブの欄）: 開いていればそのタブを表示する（changed なら確かめてから中身を替える）。newTab（右クリックの「新しいタブで開く」・新しく作ったとき・
  * ほかから来たとき）なら新しいタブ、ふだんはピントのあるペインで表示中の同じ種類のタブを入れ替える（confirmReplace が false ならやめる。表示中が同じ種類でなければ新しいタブ）
  */
 export async function openInFocusedPane<T extends PanelTab>(

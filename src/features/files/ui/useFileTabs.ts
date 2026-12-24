@@ -36,7 +36,7 @@ export function useFileTabs(projectId: number, scope: PanelScope) {
     panel,
     /** 選んでいるファイル（ピントのあるペインで表示中のタブ。左の一覧の選んでいる行） */
     selected,
-    /** ファイルを開く（newTab = ⌘クリック・新しく作ったとき・チャットから来たとき。確かめてやめることがあるので async。画面からは void で呼ぶ） */
+    /** ファイルを開く（newTab は openFileTab。確かめてやめることがあるので async。画面からは void で呼ぶ） */
     setSelected: (next: Selection, newTab = false) => openFileTab(key, projectId, next, newTab),
     /** そのファイル・フォルダの中の、保存していない変更のあるファイル（ほかのウィンドウで開いたものも。名前を変える・ゴミ箱に入れる・置換の前に確かめる。なければ null） */
     dirtyAmong: (paths: string[]) => dirtyAnywhere(root, paths),

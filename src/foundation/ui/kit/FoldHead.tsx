@@ -29,6 +29,8 @@ export interface FoldHeadProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
   iconSize?: number;
   /** 名前（印・添え書きを含めてよい。押すと開閉する） */
   label?: ReactNode;
+  /** 名前のボタンの説明にする要素の id（見出しの外に置いた印を、キーで移ったときにも読み上げる） */
+  describedBy?: string;
   /** 件数（省けば出さない） */
   count?: number;
   /** 名前のボタンの代わりに置くもの（自分で作ったグループの、押すと選ぶ名前・名前の入力欄） */
@@ -42,14 +44,14 @@ export interface FoldHeadProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
  * 名前（押しても開閉）・件数・右の操作。見た目は look で選ぶ。ほかの props（ドロップ先・ドラッグ・右クリック・title など）は見出しの要素に付ける。
  * 開閉の記憶は hooks/useFold
  */
-export function FoldHead({ look: l, open, onToggle, icon, iconSize: givenIconSize, label, count, name, actions, className, ...rest }: FoldHeadProps) {
+export function FoldHead({ look: l, open, onToggle, icon, iconSize: givenIconSize, label, describedBy, count, name, actions, className, ...rest }: FoldHeadProps) {
   const iconSize = givenIconSize ?? l.iconSize;
   const countText = count !== undefined && <span className={l.count}>{count}</span>;
   return (
     <div className={cx(l.head, className)} {...rest}>
       <FoldToggle open={open} onToggle={onToggle} icon={icon} iconSize={iconSize} />
       {name ?? (
-        <button type="button" className={l.name} aria-expanded={open} onClick={onToggle}>
+        <button type="button" className={l.name} aria-expanded={open} aria-describedby={describedBy} onClick={onToggle}>
           {label}
           {l.countInName && countText}
         </button>

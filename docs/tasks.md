@@ -1,6 +1,6 @@
 # タスクの流れの決まり
 
-タスク（`src/features/tasks`）の状態・ステップ・レビュー・指摘・ロック・頼むボタンの細かい決まりと語彙。地図は `src/features/tasks/AGENTS.md`・`src/features/tasks/core/AGENTS.md`・`src/features/tasks/ui/AGENTS.md`、AI に頼むときの決まり（頼む先・ポップオーバー・AI への決まりの文）は `docs/task-asking.md`、受け入れは `docs/features/tsk.md`。
+タスク（`src/features/tasks`）の状態・ステップ・レビュー・指摘・ロック・頼むボタンの細かい決まりと語彙。地図は `src/features/tasks/AGENTS.md`・`src/features/tasks/core/AGENTS.md`・`src/features/tasks/ui/AGENTS.md`、1 件の画面の決まりは `docs/task-screen.md`、AI に頼むときの決まり（頼む先・ポップオーバー・AI への決まりの文）は `docs/task-asking.md`、受け入れは `docs/features/tsk.md`。
 
 ## コア
 
@@ -24,19 +24,12 @@
 - 指示に添える文脈（`taskContext`）は、済んだ指摘（修正済み・見送り）を 1 行（ID・題・状態）にし、根拠・内容・答え・修正内容は `read_task` だけに出す（`reviewLines` の `brief`。文脈は変わるたびに丸ごと添え直し、指摘はタスクごとにたまり続けるため）。未対応と、今回直す ☑ の未対応は全文。
 - GitHub の状態はメモリだけ。待つのは送るたび 2 秒・`read_task` と詳細画面 10 秒（間に合わなければ前の答え）。聞いている途中は聞き直さず、つながらなかったアカウント・ホストだけ 5 分待たない（裏は 1 分に 1 回）。失敗は投げず、文脈の行に理由と時刻を入れない（同じ文なら添え直さない。理由は `read_task` だけ）。
 
-## 画面
-
-- 1 件の画面で押したものはタスク関連ウィンドウで開く（`ui/related/AGENTS.md`）。
-- 片付けの選びは知らせと取消のダイアログで同じ部品（`ui/closing/`）。計画は開くたびに調べ、選びは項目ごとに残す。注意と消せるものは消すほうを選んだときだけ出し、たどれなくなるコミットがあれば確かめ直す。
-- ロック中（`lock`）は状態のメニューを知らせの文と「チャット「名前」を開く」だけにし、ドラッグ・［続ける］も止める（文は `@shared/tasks/lock`）。開くボタンは枠と片付けの知らせにも出し、ID で開く（`lockChatOpenOf`・`openLockChat`）。
-- 「次にやること」の枠: 重なったら、ロック → 送信待ち → 再開待ち → 全部済んだ → 止まっているの順。頼むポップオーバーを開いている間は中身を止める（ボタンが消えると閉じるため）。
-- 回の見出しに「☑ N 件」（`checkedLabelOf`）を出し、直す範囲の ☑ がある回は開く。直すボタンのポップオーバーに題と最後に出た回（`fixListOf`）を並べる（古い回の ☑ も見えるように）。
-
 ## 語彙
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
-| 作業の欄 / 資料の欄 | `WORK_SECTIONS` / `FoldSection` | 仕様レビュー〜レビュー修正の 5 つ / ファイル・参考資料・GitHub・チャット |
+| 作業の流れ / 作業の欄 / 資料 | `WorkFlow` / `WORK_SECTIONS` / `SectionFrame` | 1 件の画面の、作業の欄と「取消」を縦の線でつないだ枠 / 仕様〜完了の 7 つ / ファイル・参考資料・GitHub の枠 |
+| 欄の印 | `FlowMark` | 左の線の上の ●・✓・! など（`docs/task-screen.md`） |
 | 足す欄の書きかけ | `useAddDraft`・`addDraft` | ステップ・観点を足す欄の文。タスクと欄ごとに保存 |
 | タスクの状態 / 大グループ | `TaskState`・`handMoveBlockReason` / `TaskPhase` | 19 個を流れの順に 7 つ（仕様 5・設計 2・実装 3・レビュー 6・完了確認・完了・取消）へ分ける。例外（ロック・手で青へ・レビュー中・完了）のほかはどこへでも移せる |
 | 完了確認 | `done_checking`・`doneEntryBlockReason` | 人が結果を確かめ、片付けを選んで完了にする状態（黄）。完了へはここからだけ |

@@ -2,7 +2,8 @@
 import { isAiTurnState, taskTurnOf, type TaskState } from "@shared/chat/chatTask";
 import type { SideCounts } from "@shared/tasks/findingHome";
 import { lockChatLabel } from "@shared/tasks/lock";
-import { DESIGN_FILE, reviewFileName } from "@shared/tasks/names";
+import { baseName } from "@shared/foundation/path";
+import { DESIGN_FILE, reviewFilePath } from "@shared/tasks/names";
 import { completedReviewCountOf, type ReviewSide } from "@shared/tasks/reviews";
 import { fixButtonOf, startButtonsOf, type StartButton } from "@shared/tasks/startButtons";
 import { currentStepList, isStepWritingState, progressCountsList, progressKindOf, stepsOfList } from "@shared/tasks/steps";
@@ -29,7 +30,7 @@ import {
   type WaitingLook,
 } from "./nextActionTexts";
 
-/** 枠の中で開けるファイル（タスクのフォルダの直下の名前。なければ null） */
+/** 枠の中で開けるファイル（タスクのフォルダからの相対。なければ null） */
 export interface NextActionFiles {
   /** レビュー確認の側の、いちばん新しい AI のレビューのファイル */
   review: string | null;
@@ -54,6 +55,12 @@ export type NextButton = { primary: boolean } & (
   | { kind: "open_chat"; chatId: number }
 );
 
+/** 枠のファイルを開くリンク（path はタスクのフォルダからの相対） */
+export interface NextActionLink {
+  label: string;
+  path: string;
+}
+
 export interface NextActionView {
   tone: NextActionTone;
   /** 左上の、誰の番か */
@@ -61,8 +68,7 @@ export interface NextActionView {
   text: string;
   /** 右上の数（「実装 8/13」「未対応 5 件」） */
   progress: string | null;
-  /** 開くファイル（フォルダの直下の名前） */
-  links: string[];
+  links: NextActionLink[];
   buttons: NextButton[];
   /** 片付けの選びと「完了にする」を中に出すか（完了確認） */
   closing: boolean;
@@ -151,7 +157,7 @@ function aiView({ projectId, detail }: NextActionInput, base: NextActionBase): N
 /** レビュー確認: 直す範囲に未対応があれば直すボタン、なければ次へ進むボタン */
 function checkingView({ detail: { task, reviews }, counts, files }: NextActionInput, base: NextActionBase, side: ReviewSide): NextActionView {
   const file = files?.review ?? null;
-  const links = file === null ? [] : [file];
+  const links = file === null ? [] : [{ label: baseName(file).replace(/\.md$/i, ""), path: file }];
   const open = task.fix_scope_open_count;
   const fix = fixButtonOf(task.state);
   if (open > 0 && fix !== null) {
@@ -165,7 +171,7 @@ function checkingView({ detail: { task, reviews }, counts, files }: NextActionIn
   if (recorded) return viewOf("human", HUMAN_LABEL, NOTHING_TO_FIX[side], { links, buttons: moveTo(task, base.move, true) });
   if (file !== null) return viewOf("human", HUMAN_LABEL, ONLY_REVIEW_FILE, { links, buttons: moveTo(task, base.move, true) });
   // レビューした跡がなければ、進むボタンを目立たせない。ファイルの一覧を読めていなければ、ファイルがあるかには触れない
-  const text = files === null ? NO_FINDINGS_YET : `レビューのファイル（${reviewFileName(side, 1)}）も指摘も、まだありません。`;
+  const text = files === null ? NO_FINDINGS_YET : `レビューのファイル（${reviewFilePath(side, 1)}）も指摘も、まだありません。`;
   return viewOf("human", HUMAN_LABEL, text, { buttons: moveTo(task, base.move, false) });
 }
 
@@ -180,7 +186,7 @@ function humanView(input: NextActionInput, base: NextActionBase): NextActionView
   const design = task.state === "design_checking" ? files : null;
   const text = design !== null && design.design === null ? `設計書（${DESIGN_FILE}）がまだありません。` : base.text;
   return viewOf(both ? "both" : "human", both ? "一緒に考える" : HUMAN_LABEL, text, {
-    links: design === null ? [] : [design.design, design.spec].filter((f) => f !== null),
+    links: design === null ? [] : [design.design, design.spec].flatMap((path) => (path === null ? [] : [{ label: baseName(path), path }])),
     buttons: [...moveTo(task, base.move, false), ...starts.filter((b) => !b.primary), ...starts.filter((b) => b.primary)],
     closing: task.state === "done_checking",
   });

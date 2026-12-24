@@ -7,7 +7,8 @@ import { test } from "vitest";
 import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
-import type { TaskDetail, TaskEventDetail } from "@shared/tasks/types";
+import type { TaskEventDetail } from "@shared/tasks/history";
+import type { TaskDetail } from "@shared/tasks/types";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { errorOf, setup } from "@/app/core/testing/testServer";
 

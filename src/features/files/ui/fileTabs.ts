@@ -101,7 +101,7 @@ export async function confirmCloseFileTab(panelKey: string, tabKey: string): Pro
 
 /**
  * ファイルを開く（ノートのタブと同じ開き方。パネルの openInFocusedPane）。開いていればそのタブを表示する（検索の別の行・差分の「編集」なら、そのタブの中身を替える）。
- * newTab（一覧の ⌘クリック・新しく作ったとき・チャットから来たとき）なら新しいタブ、ふだんはピントのあるペインで表示中のファイルを入れ替える
+ * newTab（右クリックの「新しいタブで開く」・検索の結果の ⌘クリック・新しく作ったとき・チャットから来たとき）なら新しいタブ、ふだんはピントのあるペインで表示中のファイルを入れ替える
  * （保存していない変更があれば保存するかを聞く。表示中がファイルでなければ新しいタブ）
  */
 export function openFileTab(panelKey: string, projectId: number, sel: Selection, newTab: boolean): Promise<void> {

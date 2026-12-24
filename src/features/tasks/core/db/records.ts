@@ -1,7 +1,8 @@
 // タスクの記録（task_events）と確かめ（task_proposals）の店。行と型の変換（中身の JSON）は表の宣言（tables.ts）から
 import type { DatabaseSync, SQLInputValue, SQLOutputValue } from "node:sqlite";
 import { remapPrefix } from "@shared/foundation/path";
-import type { Actor, CandidateEvent, CandidateEventDetail, ProposalPayload, ProposalStatus, TaskEvent, TaskEventDetail, TaskProposal, TaskState } from "@shared/tasks/types";
+import type { TaskEvent, TaskEventDetail } from "@shared/tasks/history";
+import type { Actor, CandidateEvent, CandidateEventDetail, ProposalPayload, ProposalStatus, TaskProposal, TaskState } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { pathOrInside } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";

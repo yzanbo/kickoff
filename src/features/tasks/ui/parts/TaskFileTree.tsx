@@ -22,7 +22,7 @@ function indexNodes(nodes: readonly TaskFileNode[], out = new Map<string, TaskFi
 export function useTaskFiles(projectId: number, task: TaskSummary, enabled: boolean): { nodes: TaskFileNode[] | undefined; count: number | undefined } {
   const list = useNoteList(projectId, enabled && !task.folder_missing);
   if (!list.data) return { nodes: undefined, count: undefined };
-  const nodes = taskFileTree(list.data.entries, task.folder);
+  const nodes = taskFileTree(list.data.entries, task.folder, task.name);
   return { nodes, count: [...indexNodes(nodes).values()].filter((n) => !n.dir).length };
 }
 

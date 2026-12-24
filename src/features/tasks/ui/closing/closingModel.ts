@@ -4,7 +4,7 @@ import { formatTaskNumber, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { movingFromNote } from "@shared/chat/chatLive";
 import { ARCHIVED_EXPIRY_NOTE } from "@shared/chat/expiry";
 import { pinnedIncludedNote } from "@shared/chat/family";
-import { closingKey, worktreeNameOf, type BranchDrift, type BranchItem, type ClosingBody, type ClosingItem, type ClosingPlan, type ClosingResult, type OtherTask, type WorktreeItem } from "@shared/tasks/closing";
+import { closingKey, worktreeNameOf, type BranchDrift, type BranchItem, type ClosingBody, type ClosingFailure, type ClosingItem, type ClosingPlan, type ClosingResult, type OtherTask, type WorktreeItem } from "@shared/tasks/closing";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { closeTerminalsCheck, composeDownCheck, dropConnectionsCheck, lossNotes, type RemovalCheck } from "@shared/worktrees/removal";
 import { remoteOnlyAbout, remoteViewOf, type RemoteChecks, type RemoteCheckView } from "./remoteChecksModel";
@@ -203,25 +203,33 @@ export const waitingNoteOf = (waiting: number, to: ClosingBody["to"]): string | 
 /** 作業中なのでアーカイブせずに残したチャットの行 */
 export const keptChatsLines = (names: readonly string[]): string[] => (names.length === 0 ? [] : [`作業中なので、アーカイブせずに残しました: ${names.join("・")}`]);
 
+/** できなかったことの 1 行 */
+export function closingFailureLine({ kind, name, reason }: ClosingFailure): string {
+  if (kind === "worktree") return `ワークツリー「${name}」を消せませんでした: ${reason}`;
+  if (kind === "branch") return `ブランチ「${name}」を消せませんでした: ${reason}`;
+  // 理由の文に、消えたことと戻し方が書いてある
+  if (kind === "trash_copy") return reason;
+  if (kind === "remote_branch") return `GitHub 側のブランチ「${name}」を消し始められませんでした: ${reason}`;
+  if (kind === "move_chat") return `チャット「${name}」は本体へ移しましたが、会話を引き継げませんでした: ${reason}`;
+  if (kind === "archive") return `チャット「${name}」をアーカイブできませんでした: ${reason}`;
+  return `「${name}」に移せませんでした: ${reason}`;
+}
+
+/** 消したワークツリーとブランチ・しまったチャットの行（なければ空） */
+export const removedLines = (removed: ClosingResult["removed"]): string[] =>
+  removed.length === 0 ? [] : [`消しました: ${removed.map((r) => (r.kind === "branch" ? `ブランチ ${r.name}` : r.branch_deleted ? `${r.name}（ブランチも）` : r.name)).join("・")}`];
+export const archivedLines = (count: number): string[] => (count === 0 ? [] : [`チャットを ${count} 件アーカイブしました`]);
+
 /** 前回の結果の文（failed = できなかったことの行・kept = 残したチャットの行・done = 済んだことの行） */
 export function closingResultLines(result: ClosingResult): { failed: string[]; kept: string[]; done: string[] } {
   const { removed, remotes_started, dropped, archived } = result;
   return {
-    failed: result.failures.map(({ kind, name, reason }) => {
-      if (kind === "worktree") return `ワークツリー「${name}」を消せませんでした: ${reason}`;
-      if (kind === "branch") return `ブランチ「${name}」を消せませんでした: ${reason}`;
-      // 理由の文に、消えたことと戻し方が書いてある
-      if (kind === "trash_copy") return reason;
-      if (kind === "remote_branch") return `GitHub 側のブランチ「${name}」を消し始められませんでした: ${reason}`;
-      if (kind === "move_chat") return `チャット「${name}」は本体へ移しましたが、会話を引き継げませんでした: ${reason}`;
-      if (kind === "archive") return `チャット「${name}」をアーカイブできませんでした: ${reason}`;
-      return `「${name}」に移せませんでした: ${reason}`;
-    }),
+    failed: result.failures.map(closingFailureLine),
     kept: keptChatsLines(result.kept_chats),
     done: [
-      ...(removed.length > 0 ? [`消しました: ${removed.map((r) => (r.kind === "branch" ? `ブランチ ${r.name}` : r.branch_deleted ? `${r.name}（ブランチも）` : r.name)).join("・")}`] : []),
+      ...removedLines(removed),
       ...(remotes_started.length > 0 ? [`GitHub 側のブランチは、裏で消しています: ${remotes_started.join("・")}`] : []),
-      ...(archived > 0 ? [`チャットを ${archived} 件アーカイブしました`] : []),
+      ...archivedLines(archived),
       ...(dropped > 0 ? [`${dropped} 件の再開を取り消しました（指示は、止めた送信待ちに残っています）`] : []),
     ],
   };
