@@ -16,11 +16,11 @@ test("いまの作業: ツールの呼び出しを短い文にする", () => {
   assert.equal(describeActivity(makeEvent(1, "tool_result", { tool_use_id: "t", content: "" })), null);
 });
 
-test("経過時間: 1 分未満は「作業中」、そのあとは分・時間", () => {
+test("経過時間: 1 分未満は「今」、そのあとは m・h", () => {
   const now = new Date("2026-11-02T10:00:00Z").getTime();
-  assert.equal(workingFor(null, now), "作業中");
-  assert.equal(workingFor("2026-11-02T09:59:30Z", now), "作業中");
-  assert.equal(workingFor("2026-11-02T09:57:00Z", now), "作業中 3分");
-  assert.equal(workingFor("2026-11-02T08:55:00Z", now), "作業中 1時間5分");
-  assert.equal(workingFor("2026-11-02T08:00:00Z", now), "作業中 2時間");
+  assert.equal(workingFor(null, now), "今");
+  assert.equal(workingFor("2026-11-02T09:59:30Z", now), "今");
+  assert.equal(workingFor("2026-11-02T09:57:00Z", now), "3m");
+  assert.equal(workingFor("2026-11-02T08:55:00Z", now), "1h5m");
+  assert.equal(workingFor("2026-11-02T08:00:00Z", now), "2h");
 });

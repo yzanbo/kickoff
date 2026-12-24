@@ -37,11 +37,11 @@ export function describeActivity(event: Pick<ChatEvent, "type" | "data">): strin
   return prefix + (work ? work(input) : short(toolText().describeTool(name, input)));
 }
 
-/** 経過時間の文（作業中のチャットの時刻の代わりに出す。1 分未満は「作業中」だけ） */
+/** 作業中の経過時間（作業中のチャットの時刻の代わりに出す。「3m」「7h4m」、1 分未満は「今」。作業中なことは行の先頭の回る印が示すので、文には書かない） */
 export function workingFor(startedAt: string | null, now: number): string {
-  if (!startedAt) return "作業中";
+  if (!startedAt) return "今";
   const minutes = Math.floor((now - new Date(startedAt).getTime()) / 60_000);
-  if (minutes < 1) return "作業中";
-  if (minutes < 60) return `作業中 ${minutes}分`;
-  return `作業中 ${Math.floor(minutes / 60)}時間${minutes % 60 ? `${minutes % 60}分` : ""}`;
+  if (minutes < 1) return "今";
+  if (minutes < 60) return `${minutes}m`;
+  return `${Math.floor(minutes / 60)}h${minutes % 60 ? `${minutes % 60}m` : ""}`;
 }
