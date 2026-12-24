@@ -9,7 +9,18 @@ import { isFileDb } from "@shared/database/connectionShape";
  * 接続のダイアログの「つなぐ前の準備」: 準備・後片付けのコマンド（1 行に 1 つ）・ポートを転送するコマンド・パスワードを取るコマンドと、
  * 中で使える {名前}。コマンドはこの Mac のログインシェルで流れるので、初めて・中身を変えたあとは流す前に中身を確かめさせる（DbPrepDialog）
  */
-export function ConnectionPrepFields({ form, set, setPrep }: { form: ConnectionForm; set: SetPart<ConnectionForm>; setPrep: SetPart<PrepForm> }) {
+export function ConnectionPrepFields({
+  form,
+  set,
+  setPrep,
+  onDatePartial,
+}: {
+  form: ConnectionForm;
+  set: SetPart<ConnectionForm>;
+  setPrep: SetPart<PrepForm>;
+  /** 日付を途中まで打ったか（年月日がそろうまで、欄の値は空のままで onChange も来ない） */
+  onDatePartial: (partial: boolean) => void;
+}) {
   const { prep } = form;
   const sqlite = isFileDb(form.engine);
   const myIp = usesMyIp([prep.prepare, prep.cleanup, prep.tunnel, prep.password]);
@@ -81,7 +92,13 @@ export function ConnectionPrepFields({ form, set, setPrep }: { form: ConnectionF
       )}
       <div className="db-connection-row">
         <Field label="次に確かめる日（任意）" help="パスワードのローテーション・許可の期限など。その日から木の接続に印を出します">
-          <input type="date" value={form.check_on} onChange={(e) => set("check_on", e.target.value)} />
+          <input
+            type="date"
+            value={form.check_on}
+            onChange={(e) => set("check_on", e.target.value)}
+            onKeyUp={(e) => onDatePartial(e.currentTarget.validity.badInput)}
+            onBlur={(e) => onDatePartial(e.currentTarget.validity.badInput)}
+          />
         </Field>
         <Field label="ひとこと">
           <input value={form.check_note} onChange={(e) => set("check_note", e.target.value)} maxLength={200} placeholder="パスワードを替える" />

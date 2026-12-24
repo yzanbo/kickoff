@@ -2,6 +2,7 @@
 import { onTestFinished, vi } from "vitest";
 import type { Chat } from "@shared/chat/types";
 import { chatsApi } from "@/features/chat/ui/api/chats";
+import { EMPTY_STATE } from "@/foundation/ui/store/storeTypes";
 import { activeChats, archivedChats, NO_CHATS } from "./store/knownChats";
 
 export { digestOf, focusLater, prefaceOf, prependTail, rangeFromDetail, shrinkTail, withFocus, type LogRange } from "./store/chatLog";
@@ -12,6 +13,20 @@ export async function loadActiveChats(chats: Chat[]): Promise<void> {
   await activeChats.reload();
   all.mockRestore();
   onTestFinished(() => activeChats.update(() => NO_CHATS));
+}
+
+/**
+ * チャットの一覧（アーカイブしていないもの）を、まだ読めていないことにする（前に流れたテストが読んだままにしていても）。
+ * 返す関数に chats を渡すと、その一覧が届いたことにする
+ */
+export function holdActiveChats(): (chats: Chat[]) => Promise<void> {
+  const held = vi.spyOn(activeChats, "get").mockReturnValue(EMPTY_STATE);
+  onTestFinished(() => held.mockRestore());
+  return async (chats) => {
+    await loadActiveChats(chats);
+    held.mockRestore();
+    activeChats.update((list) => [...list]);
+  };
 }
 
 /** チャットの一覧を、アーカイブ済み（archived）も読んだことにする（親・子孫・固定をたどる確かめに。テストが終わったら空に戻す） */

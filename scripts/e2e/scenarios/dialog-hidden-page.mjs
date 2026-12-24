@@ -3,11 +3,10 @@
 // メニューは、画面が替わったら閉じる（戻っても出さない）。画面の中でなく殻に出すダイアログ（DB の接続）は、ほかのプロジェクトへ移っても、書きかけのまま残る
 import assert from "node:assert/strict";
 import { tabNamed } from "../chatPanelView.mjs";
-import { DB_DIALOG, DIALOGS, findInPalette, openDbDialog, settle, visible } from "../overlayView.mjs";
+import { DB_DIALOG, DB_NAME_FIELD, DIALOGS, findInPalette, openDbDialog, settle, visible, writeDbName } from "../overlayView.mjs";
 
 const SNIPPETS = "定型文";
 const WRITTEN = "書きかけの名前";
-const NAME_FIELD = `document.querySelector("dialog.db-connection-dialog input[type=text], dialog.db-connection-dialog input:not([type])")`;
 /** 送信待ちのチャットの、定型文の列（列そのものと、ダイアログを開くボタン） */
 const ROW = visible(".snippet-row");
 const OPENER = visible(".snippet-row-tool");
@@ -61,18 +60,17 @@ export default {
 
     // 殻に出すダイアログ（DB の接続）を書いている途中で、ほかのプロジェクトへ移る
     await openDbDialog(ctx);
-    await ctx.click(NAME_FIELD);
-    await ctx.page.send("Input.insertText", { text: WRITTEN });
+    await writeDbName(ctx, WRITTEN);
     const { project_id, title } = (await ctx.api("GET", `/api/chats/${chats.cancelled}`)).chat;
     await findInPalette(ctx, title);
     await ctx.press("Enter");
     await ctx.waitFor(`location.hash === ${JSON.stringify(`#/projects/${project_id}/chats/${chats.cancelled}`)}`, "ほかのプロジェクトのチャットの画面になる");
     await settle(ctx);
-    state.otherProject = await ctx.eval(`({ dialogs: ${DIALOGS}, text: ${NAME_FIELD}?.value, focused: document.activeElement === ${NAME_FIELD} })`);
+    state.otherProject = await ctx.eval(`({ dialogs: ${DIALOGS}, text: ${DB_NAME_FIELD}?.value, focused: document.activeElement === ${DB_NAME_FIELD}, title: document.querySelector("dialog.db-connection-dialog h2")?.textContent })`);
   },
   async expect({ state }) {
     assert.deepEqual(state.reopened, [], "Esc で閉じたダイアログは、移って戻っても出ない");
     assert.equal(state.menus, 0, "メニューは、戻っても出ない");
-    assert.deepEqual(state.otherProject, { dialogs: [DB_DIALOG], text: WRITTEN, focused: true }, "殻に出すダイアログは、ほかのプロジェクトへ移っても書きかけのまま残る");
+    assert.deepEqual(state.otherProject, { dialogs: [DB_DIALOG], text: WRITTEN, focused: true, title: `${DB_DIALOG}（alpha）` }, "殻に出すダイアログは、ほかのプロジェクトへ移っても書きかけのまま残り、題名で元のプロジェクトが分かる");
   },
 };
