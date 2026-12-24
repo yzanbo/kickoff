@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { matchKeyOf, useCommandShortcut, type CommandTarget } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { Placement } from "@/foundation/ui/lib/floating";
+import { topModal } from "@/foundation/ui/lib/overlays";
 import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
 import { useFloating } from "@/foundation/ui/hooks/useFloating";
 import { menuKeys } from "./keys";
@@ -46,13 +47,10 @@ export function PopupMenu({ at, className, label, ignore, onClose, children }: P
 }
 
 /**
- * メニューを置く親: モーダルのダイアログが開いていれば、そのダイアログ（ピントのあるもの。なければ文書の中でいちばん後ろのもの）、ほかは body。
+ * メニューを置く親: モーダルのダイアログが開いていれば、そのダイアログ（いちばん上のもの）、ほかは body。
  * モーダルのダイアログが開いている間は、その外（body の直下）に置いた物は top layer で上に見えても押せず、ピントも入らないため
  */
-function menuHost(): HTMLElement {
-  const modal = document.activeElement?.closest("dialog:modal") ?? [...document.querySelectorAll("dialog:modal")].at(-1);
-  return modal instanceof HTMLElement ? modal : document.body;
-}
+const menuHost = (): HTMLElement => topModal() ?? document.body;
 
 /**
  * 次・前のキー（↑↓）で移る項目（メニューのボタン）。メニューの中に横に開く一覧（data-menu-scope の付いた要素）があれば、

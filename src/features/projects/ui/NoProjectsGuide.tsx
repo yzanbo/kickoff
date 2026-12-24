@@ -12,10 +12,10 @@ import { NoProjectsWelcome } from "./ProjectsEmpty";
  */
 export function NoProjectsGuide({ onClose }: { onClose: () => void }) {
   // 開いた直後に ✕ ボタンへピントが当たって枠が出ないよう、ダイアログ自体にピントを置く
-  const { ref: dialogRef, ...dialog } = useModalDialog({ focusSelf: true });
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, focusSelf: true });
   const { archived } = useVisibleProjects();
   return (
-    <dialog ref={dialogRef} className="dialog floating no-projects-guide" tabIndex={-1} aria-label="チャットはプロジェクトの中で始めます" onClose={onClose} {...dialog.backdropProps}>
+    <dialog ref={dialogRef} className="dialog floating no-projects-guide" tabIndex={-1} aria-label="チャットはプロジェクトの中で始めます" {...dialog.dialogProps}>
       <CloseButton command={dialogKeys.close} iconSize={16} className="no-projects-guide-close" onClick={dialog.close} />
       <NoProjectsWelcome archived={archived.length} forNewChat onPick={dialog.close} />
     </dialog>

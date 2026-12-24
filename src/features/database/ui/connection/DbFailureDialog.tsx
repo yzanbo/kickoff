@@ -81,7 +81,7 @@ export function DbFailureDialog({
   onPrep: () => void;
   onClose: () => void;
 }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog();
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false });
   // つながった時刻はつなぐたびには知らせない（一覧を取り直させない）ので、開いたときに一覧を読み直して「最後につながった」を新しくする
   useEffect(() => dbConnectionsStore.invalidate(projectId), [projectId]);
   const note = useQuery(["DbFailureDialog.note", projectId, c.note_path], () => (c.note_path ? notesApi("GET /api/projects/:projectId/note", { params: { projectId }, query: { path: c.note_path } }) : Promise.resolve(null)), { keepPrevious: true });
@@ -102,7 +102,7 @@ export function DbFailureDialog({
   };
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog db-failure-dialog" aria-label="つながらないときの案内" onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog db-failure-dialog" aria-label="つながらないときの案内" {...dialog.dialogProps}>
       <div className="app-dialog-body">
         <h2 className="app-dialog-title">
           「{c.name}」につながりません<span className={`db-failure-env tag db-env-${c.environment}`} data-look="outline">{DB_ENVIRONMENT_LABELS[c.environment]}</span>

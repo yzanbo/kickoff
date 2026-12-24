@@ -16,7 +16,7 @@ import "./CommandPalette.css";
  * 行は ./PaletteRow.tsx（右端のキー・「キーを付ける」・右クリック）、一覧の下は選んでいる行で使えるキーの案内
  */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
-  const p = usePaletteState();
+  const p = usePaletteState(onClose);
   const { sources, targets, query, viewQuery, report, wantedOf, items, heads, nav, onRow } = p;
   return (
     <PaletteDialog
@@ -25,7 +25,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       icon={<Search size={16} className="muted" />}
       input={{ value: query, onChange: p.setQuery, placeholder: p.placeholder, onKeyDown: p.onInputKey }}
       inputAfter={(p.textsLoading || p.sectionsLoading) && <span className="spinner" aria-label="検索中" />}
-      onClose={onClose}
       footer={<PaletteFooter item={items[nav.index]} />}
       bars={
         // 探す対象のピル（仲間ごとの行の頭に見出し。押すたびに付け外し。1 つは全部の行を通して残す。⌘⇧A のプロジェクトの絞り込みと同じピル）

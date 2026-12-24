@@ -169,7 +169,7 @@ const readsSyntax = (f) => f.text === undefined;
 const countText = (source, f) => (f.except ?? []).reduce((n, word) => n - (source.split(word).length - 1), source.split(f.text).length - 1);
 
 /**
- * 禁じる書き方が出る回数（forbid の call は関数の呼び出し、member は `a.b` の参照、new は new、exportExcept は並べた名前のほかの export。args を書けば引数の数、typeArgs を書けば型の引数も合うものだけ）。
+ * 禁じる書き方が出る回数（forbid の call は関数の呼び出し、member は `a.b` の参照、new は new、attr は JSX の `要素.属性`、exportExcept は並べた名前のほかの export。args を書けば引数の数、typeArgs を書けば型の引数も合うものだけ）。
  * text は文字そのもの（コメント・文字列・CSS も。言葉を禁じるため構文を読まずに数える。except の語は数えない）
  */
 export function countForbidden(file, source, forbid) {
@@ -186,6 +186,10 @@ export function countForbidden(file, source, forbid) {
     MemberExpression(node) {
       const name = memberName(node);
       if (name !== null) count += forbid.filter((f) => f.member === name).length;
+    },
+    JSXOpeningElement(node) {
+      const attrs = node.attributes.filter((a) => a.type === "JSXAttribute").map((a) => `${node.name.name}.${a.name.name}`);
+      count += forbid.filter((f) => attrs.includes(f.attr)).length;
     },
     ...Object.fromEntries(
       ["ExportNamedDeclaration", "ExportDefaultDeclaration", "ExportAllDeclaration"].map((type) => [

@@ -13,7 +13,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
  * 鍵の指紋を見せ、「受け入れてつなぐ」で ~/.ssh/known_hosts に足して（ターミナルの ssh と同じ場所）つなぎ直す
  */
 export function SshHostKeyDialog({ projectId, ssh, onAccepted, onClose }: { projectId: number; ssh: DbSsh; onAccepted: () => void; onClose: () => void }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: false });
   const scan = useQuery(["SshHostKeyDialog.scan", projectId, ssh.host, ssh.port, ssh.user, ssh.identity_file], () => dbApi("POST /api/projects/:projectId/db-connections/ssh-host-key", { params: { projectId }, body: { ssh } }), { keepPrevious: true });
   const action = useAction<"accept">();
 
@@ -27,16 +27,7 @@ export function SshHostKeyDialog({ projectId, ssh, onAccepted, onClose }: { proj
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="dialog floating app-dialog db-ssh-key-dialog"
-      aria-label="踏み台のサーバーの鍵を確かめる"
-      // 接続のダイアログの中に開くので、閉じた知らせを外のダイアログに伝えない（React は close を部品の木で親へ伝え、親のダイアログも閉じてしまう）
-      onClose={(e) => {
-        e.stopPropagation();
-        onClose();
-      }}
-    >
+    <dialog ref={dialogRef} className="dialog floating app-dialog db-ssh-key-dialog" aria-label="踏み台のサーバーの鍵を確かめる" {...dialog.dialogProps}>
       <form className="app-dialog-body" onSubmit={(e) => void accept(e)}>
         <h2 className="app-dialog-title">踏み台のサーバーの鍵を確かめる</h2>
         <p className="small">

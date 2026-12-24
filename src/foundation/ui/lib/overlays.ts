@@ -1,22 +1,77 @@
 // 画面に重ねて出すもの（ダイアログ・メニュー・ポップオーバー）が、押したキーを先に受けるか。後ろの画面のキー（Esc・タブを閉じる・前の画面など）は、これを見て譲る。
 // <dialog> は role を書かないので、[role=dialog] では見つからない（[role=dialog] を持つのはポップオーバー）。見分け方を使う所ごとに書かないように、ここに置く
 
+/** 見えているもの（画面ごと隠れたものは、要素が残っていても数えない。閉じる・外す前にキーが来ることがある） */
+const shownAll = (selector: string): Element[] => [...document.querySelectorAll(selector)].filter((el) => el.checkVisibility());
+
+const openDialogs = (): Element[] => shownAll("dialog[open]");
+
 /** ダイアログが開いているか（どれも showModal で開くので、開いている間は後ろの画面に触れない。ピントがどこにもないときに押したキーも、ダイアログのもの） */
-export const dialogOpen = (): boolean => document.querySelector("dialog[open]") !== null;
+export const dialogOpen = (): boolean => openDialogs().length > 0;
 
 /** ダイアログ・メニューが開いているか */
-export const overlayOpen = (): boolean => document.querySelector("dialog[open], [role=menu]") !== null;
+export const overlayOpen = (): boolean => shownAll("dialog[open], [role=menu]").length > 0;
+
+const around = (at: EventTarget | null | undefined, selector: string): Element | null => (at as Element | null | undefined)?.closest?.(selector) ?? null;
 
 /** ポップオーバー（kit/Popover）の中で押したキーか（後ろの画面にも触れるので、開いているかではなく、押した所で見る） */
-export const inPopover = (target: EventTarget | null | undefined): boolean => (target as Element | null | undefined)?.closest?.("[role=dialog]") != null;
+export const inPopover = (target: EventTarget | null | undefined): boolean => around(target, "[role=dialog]") !== null;
+
+/**
+ * 受けた要素の中に描いた重なり（ダイアログ・ポップオーバー・メニュー）から届いた知らせか。
+ * 重なりは画面では別の所に出るが、React の知らせは部品の木を、DOM の知らせは要素の木を伝わって、描いた側の部品まで届く。
+ * layers: 見分ける重なり（省けばどれも。"dialog" なら、後ろに触れないダイアログだけ）
+ */
+export const fromInnerOverlay = (e: { target?: EventTarget | null; currentTarget?: EventTarget | null }, layers = "dialog, [popover]"): boolean =>
+  around(e.target, layers) !== around(e.currentTarget, layers);
+
+// ---- モーダルのダイアログ（出すのは hooks/useModalDialog）
+
+export interface Modal {
+  /** 初めて開いた順（nextModalOrder。画面が隠れて引っ込め、戻って出し直しても変わらない） */
+  order: number;
+  /** 出したあとにピントを置く */
+  focus: () => void;
+}
+
+/** いま出しているモーダルのダイアログ（下から重なる順） */
+const modals = new Map<HTMLDialogElement, Modal>();
+let lastOrder = 0;
+
+/** ダイアログを初めて開いた順の番号 */
+export const nextModalOrder = (): number => ++lastOrder;
+
+function raise(dialog: HTMLDialogElement, modal: Modal): void {
+  modals.delete(dialog);
+  modals.set(dialog, modal);
+  dialog.showModal();
+  modal.focus();
+}
+
+/**
+ * モーダルで出す（返り値は、出しているものから外す。閉じるのは呼ぶ側）。
+ * 隠れていた画面が戻ると、中に描いたダイアログが先に出る（effect は子が先）ので、あとから開いたものを上に重ね直す
+ */
+export function openModal(dialog: HTMLDialogElement, modal: Modal): () => void {
+  raise(dialog, modal);
+  const later = [...modals].filter(([el, m]) => m.order > modal.order && el.open).sort(([, a], [, b]) => a.order - b.order);
+  for (const [el, m] of later) {
+    el.close();
+    raise(el, m);
+  }
+  return () => void modals.delete(dialog);
+}
+
+/** いちばん上に出ているモーダルのダイアログ（なければ null。ほかのダイアログと後ろの画面には触れない） */
+export const topModal = (): HTMLDialogElement | null => [...modals.keys()].findLast((dialog) => dialog.open) ?? null;
+
+// ---- 外側のクリックと閉じるキーで閉じる層
 
 /** 外側のクリックと閉じるキーで閉じる層（hooks/useDismiss を使うポップオーバー・メニューなど）の要素（開いたボタンなど、中とみなすものも） */
 export type Layer = () => (HTMLElement | null)[];
 
 /** いま開いている層（開いた順）。yieldsKey は、閉じるキーを後ろの画面へ渡すか。under は、層を開いたときにもう開いていたダイアログ（層は、その上に出る） */
 const layers: { layer: Layer; yieldsKey: () => boolean; under: ReadonlySet<Element> }[] = [];
-
-const openDialogs = (): Element[] => [...document.querySelectorAll("dialog[open]")];
 
 /** 層を、いちばん上に開いたものとして足す（閉じたら返り値を呼ぶ） */
 export function openLayer(layer: Layer, yieldsKey: () => boolean = () => false): () => void {

@@ -10,8 +10,8 @@ import type { ActiveDescendantList } from "@/foundation/ui/kit/list/useRovingLis
 /** usePaletteDialog が返すもの（PaletteDialog に渡す。close は選んだときに閉じる） */
 export type PaletteModal = ReturnType<typeof useModalDialog>;
 
-/** パレットのダイアログ（開いた直後に showModal。背景を押したら閉じる） */
-export const usePaletteDialog = (): PaletteModal => useModalDialog();
+/** パレットのダイアログ（背景を押したら閉じる） */
+export const usePaletteDialog = (onClose: () => void): PaletteModal => useModalDialog({ onClose });
 
 /** 絞り込みの行（bars）の読み上げの名前: text に、切り替えるキー（paletteFilterKeys。既定は Tab / ⇧Tab）を添える（キーのないものは省く） */
 export function usePaletteFilterLabel(text: string): string {
@@ -47,7 +47,6 @@ export function PaletteDialog({
   inputAfter,
   bars,
   footer,
-  onClose,
   children,
 }: {
   modal: PaletteModal;
@@ -59,16 +58,15 @@ export function PaletteDialog({
   inputAfter?: ReactNode;
   bars?: ReactNode;
   footer?: ReactNode;
-  onClose(): void;
   children: ReactNode;
 }) {
-  const { ref, backdropProps } = modal;
+  const { ref, dialogProps } = modal;
   const { activeId } = nav;
   useEffect(() => {
     if (activeId) ref.current?.querySelector(`#${CSS.escape(activeId)}`)?.scrollIntoView({ block: "nearest" });
   }, [activeId, ref]);
   return (
-    <dialog ref={ref} className={cx("palette floating", className)} aria-label={label} onClose={onClose} {...backdropProps}>
+    <dialog ref={ref} className={cx("palette floating", className)} aria-label={label} {...dialogProps}>
       <div className="palette-input bar">
         {icon}
         <input

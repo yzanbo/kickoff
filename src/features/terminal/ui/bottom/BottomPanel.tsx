@@ -1,4 +1,5 @@
 import "./BottomPanel.css";
+import { PageVisible } from "@/foundation/ui/hooks/pageVisible";
 import { cx } from "@/foundation/ui/lib/cx";
 import { Panel, usePanel } from "@/features/panel/ui";
 import type { BottomPanelController } from "./useBottomPanel";
@@ -24,7 +25,9 @@ export function BottomPanel({ bottom }: { bottom: BottomPanelController }) {
         {/* 最大表示では、画面移動・プロジェクト情報・レイアウトの共通ヘッダーの下にタブを置く（分割したペインにも重ねない） */}
         {maximized && <div className="panel-window-titlebar" aria-hidden />}
         <div className="bottom-panel-resizer" aria-label="パネルの高さを変える" {...bottom.resizeHandle} />
-        <BottomTabs bottom={bottom} />
+        <PageVisible visible={open}>
+          <BottomTabs bottom={bottom} />
+        </PageVisible>
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 import "./ToolPanel.css";
 import { useMemo, type CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import { PageVisible } from "@/foundation/ui/hooks/pageVisible";
 import { fieldScopeProps } from "@/foundation/ui/lib/fieldMemory";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import type { PanelFrame } from "@/features/panel/ui";
@@ -55,7 +56,9 @@ export function ToolPanel({ panel }: { panel: ToolPanelController }) {
         <div className="panel-window-titlebar" aria-hidden />
         {/* 中身はチャットの囲いと同じ囲いに入れる（ツールバーと右上の開閉はウィンドウの枠の側なので外） */}
         <div className="tool-panel-card">
-          <ToolPanelBody projectId={projectId} frame={frame} visible={panel.open} />
+          <PageVisible visible={panel.open}>
+            <ToolPanelBody projectId={projectId} frame={frame} visible={panel.open} />
+          </PageVisible>
         </div>
       </div>
     </aside>
@@ -88,7 +91,9 @@ export function ToolPanelBody({ projectId, frame, visible = true }: { projectId:
         .filter((v) => v.keepAlive)
         .map((v) => (
           <div key={v.id} className="tool-panel-browser" hidden={view !== v.id} data-tool-view={v.id} tabIndex={-1}>
-            <ToolViewContent project={project} def={v} frame={frame} visible={visible && view === v.id} />
+            <PageVisible visible={view === v.id}>
+              <ToolViewContent project={project} def={v} frame={frame} visible={visible && view === v.id} />
+            </PageVisible>
           </div>
         ))}
       {shown && !shown.keepAlive && <ToolViewBody key={projectId} project={project} def={shown} frame={frame} visible={visible} />}

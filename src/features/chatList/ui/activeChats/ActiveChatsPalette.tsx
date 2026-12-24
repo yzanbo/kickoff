@@ -52,7 +52,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   const [query, setQuery] = useState("");
   // 出せるプロジェクトのチャット（子チャットも入れる。開いている間も、状態の変化・削除に追いつく）
   const chats = useAllProjectChats();
-  const modal = usePaletteDialog();
+  const modal = usePaletteDialog(onClose);
   const [project, setProject] = useState<ProjectFilterValue>(initialProject ?? "all");
   const [showArchived, setShowArchived] = useSetting(paletteSettings.activeShowArchivedProjects);
   // 並べる状態（隠したものだけを覚える。すべて隠した値が残っていても、すべて出す）
@@ -121,7 +121,6 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
             onKeyDown,
           }}
           inputAfter={<GroupFilterNotice filter={groupFilter} />}
-          onClose={onClose}
           bars={
             <>
               <PaletteProjectFilter

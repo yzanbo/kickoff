@@ -29,6 +29,18 @@ export const UI_PATTERNS = [
     forbid: [{ text: "  useNow(" }],
     message: "useNow の戻り値を捨てない（const now = useNow(…) で受けて時刻の計算に渡す。時刻を描くのが子なら、子で呼ぶ）",
   },
+  // ダイアログの知らせ（閉じた・押した・落とした）は、描いた側の部品と外側のダイアログにも伝わる。要素に直に書くと、中のものを閉じたときに外側まで閉じる・見えない画面に残って画面全体が押せなくなる
+  {
+    name: "dialog-through-hook",
+    files: ["src/features/*/ui/**", "src/foundation/ui/**", "src/app/renderer/**"],
+    // 出す関数・React を通さずその場で出す覆い
+    allow: ["src/foundation/ui/lib/overlays.ts", "src/foundation/ui/document/holdCover.ts"],
+    forbid: [
+      { text: ".showModal(" },
+      ...["onClose", "onFocus", "onClick", "onDoubleClick", "onContextMenu", "onDragEnter", "onDragOver", "onDragLeave", "onDrop"].map((name) => ({ attr: `dialog.${name}` })),
+    ],
+    message: "<dialog> は useModalDialog で出し、閉じた知らせは onClose に渡して、返り値の dialogProps を渡す（要素に直に書かない）",
+  },
   // 一覧の操作はサイドバーとボードで 1 つ（片方だけに書くと、直し忘れと、失敗しても知らせない保存が生まれる）
   {
     name: "list-shared-actions",

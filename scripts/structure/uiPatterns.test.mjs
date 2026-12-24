@@ -1,5 +1,5 @@
-// 一覧の操作（list-shared-actions）と並べ替えの保存（reorder-through-save）の見張りを、本物の決まりで流す。
-// すり抜けると、片方の画面だけの直し忘れと「保存に失敗しても何も出ない」が戻るので、止める書き方と止めない書き方を並べて見る
+// 一覧の操作（list-shared-actions）・並べ替えの保存（reorder-through-save）・ダイアログの出し方（dialog-through-hook）の見張りを、本物の決まりで流す。
+// すり抜けると、片方の画面だけの直し忘れ・「保存に失敗しても何も出ない」・「中を閉じると外側も閉じる」が戻るので、止める書き方と止めない書き方を並べて見る
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { checkPatterns } from "./content.mjs";
@@ -50,4 +50,28 @@ test("reorder-through-save: 保存の関数を使う・並びの計算を読む�
   assert.ok(!stops("src/features/sidebar/ui/useGroupSections.ts", "saveGroupOrder(projectId, move);"));
   assert.ok(!stops("src/features/projects/ui/useVisibleProjects.ts", 'import { sidebarOrder } from "@shared/projects/order";'));
   assert.ok(!stops("src/features/projects/ui/groups/AGENTS.md", "保存は `reorderProjects`（`PUT /api/projects/order`）"));
+});
+
+test("dialog-through-hook: <dialog> に閉じた・押した・落とした知らせを直に書く・自分で showModal を呼ぶと止まる", () => {
+  const stops = stopsBy("dialog-through-hook");
+  for (const source of [
+    "export const A = () => <dialog ref={ref} onClose={onClose} />;",
+    "export const A = () => <dialog ref={ref} {...dialog.dialogProps} onClose={onClose}>…</dialog>;",
+    "export const A = () => <dialog onClick={(e) => e.stopPropagation()} />;",
+    "export const A = () => <dialog onDrop={drop} />;",
+    "ref.current?.showModal();",
+  ]) {
+    assert.ok(stops("src/features/github/ui/NewIssueDialog.tsx", source), source);
+  }
+});
+
+test("dialog-through-hook: 知らせを hook から渡す・部品の Dialog に onClose を渡す・ほかの要素に書くなら止まらない", () => {
+  const stops = stopsBy("dialog-through-hook");
+  for (const source of [
+    'export const A = () => <dialog ref={ref} className="dialog" onKeyDown={keys} {...dialog.dialogProps} />;',
+    "export const A = () => <Dialog onClose={onClose} />;",
+    "export const A = () => <div onClick={open} onDrop={drop} />;",
+  ]) {
+    assert.ok(!stops("src/features/github/ui/NewIssueDialog.tsx", source), source);
+  }
 });

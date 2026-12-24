@@ -1,11 +1,27 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
-import { popoverTarget, stubOverlays } from "@/foundation/ui/testing/overlays";
-import { dialogOpen, inPopover, insideAbove, insideLaterLayer, insideLayer, isTopLayer, layersHolding, layerTakesKey, openLayer, overlayOpen, type Layer } from "./overlays";
+import { insideOverlays, popoverTarget, stubOverlays } from "@/foundation/ui/testing/overlays";
+import {
+  dialogOpen,
+  fromInnerOverlay,
+  inPopover,
+  insideAbove,
+  insideLaterLayer,
+  insideLayer,
+  isTopLayer,
+  layersHolding,
+  layerTakesKey,
+  nextModalOrder,
+  openLayer,
+  openModal,
+  overlayOpen,
+  topModal,
+  type Layer,
+} from "./overlays";
 
 /** テストの要素（contains は、自分と中に入れた要素に当たる） */
 function box(...inside: HTMLElement[]): HTMLElement {
-  const el = { contains: (target: Node | null): boolean => target === el || inside.some((child) => child.contains(target)) };
+  const el = { contains: (target: Element | null): boolean => target === el || inside.some((child) => child.contains(target)), checkVisibility: () => true };
   return el as unknown as HTMLElement;
 }
 
@@ -19,6 +35,72 @@ test("dialogOpen・overlayOpen: ダイアログはどちらも、メニューは
   assert.deepEqual([dialogOpen(), overlayOpen()], [true, true]);
   stubOverlays("[role=menu]");
   assert.deepEqual([dialogOpen(), overlayOpen()], [false, true]);
+});
+
+test("dialogOpen・overlayOpen: 画面ごと隠れて要素だけが残っているものは、開いていると数えない", () => {
+  vi.stubGlobal("document", { querySelectorAll: () => [{ checkVisibility: () => false }] });
+  assert.deepEqual([dialogOpen(), overlayOpen()], [false, false]);
+});
+
+test("fromInnerOverlay: 受けた要素の中に描いた重なりから届いたか（同じ重なりの中・重なりのない所どうしは違う）", () => {
+  const [dialog, popover] = [{ layer: "dialog" }, { layer: "[popover]" }] as const;
+  const [page, inDialog, inPopoverOfDialog, inPopoverOfPage] = [insideOverlays(), insideOverlays(dialog), insideOverlays(popover, dialog), insideOverlays(popover)];
+  const from = (target: EventTarget, currentTarget: EventTarget) => [fromInnerOverlay({ target, currentTarget }), fromInnerOverlay({ target, currentTarget }, "dialog")];
+  assert.deepEqual(from(page, page), [false, false]);
+  assert.deepEqual(from(inDialog, inDialog), [false, false]);
+  // 入力欄の中に描いた、画像を大きく見るダイアログ
+  assert.deepEqual(from(inDialog, page), [true, true]);
+  // ダイアログの中に描いたポップオーバー・画面に描いたポップオーバー（ダイアログだけを見分けるなら、外側と同じ所）
+  assert.deepEqual(from(inPopoverOfDialog, inDialog), [true, false]);
+  assert.deepEqual(from(inPopoverOfPage, page), [true, false]);
+  // 要素のない知らせ（window の受け手・テスト）
+  assert.equal(fromInnerOverlay({}), false);
+  assert.equal(fromInnerOverlay({ target: null, currentTarget: {} as EventTarget }), false);
+});
+
+/** テストのダイアログ（shown に、出している間だけ下から重なる順で名前を並べる） */
+function modalStack() {
+  const shown: string[] = [];
+  const dialog = (name: string) => {
+    const el = {
+      open: false,
+      showModal: () => (shown.push(name), (el.open = true)),
+      close: () => (shown.splice(shown.indexOf(name), 1), (el.open = false)),
+    };
+    return el as unknown as HTMLDialogElement;
+  };
+  return { shown, dialog };
+}
+
+test("openModal: 隠れていた画面が戻り、中のダイアログが先に出ても、初めに開いた順に重ね直し、いちばん上のものにピントを置く", () => {
+  const { shown, dialog } = modalStack();
+  const focused: string[] = [];
+  const names = ["外", "中", "さらに中"];
+  const dialogs = names.map((name) => ({ el: dialog(name), modal: { order: nextModalOrder(), focus: () => void focused.push(name) } }));
+  for (const { el, modal } of dialogs) onTestFinished(openModal(el, modal));
+  assert.deepEqual(shown, names);
+  assert.equal(topModal(), dialogs[2].el);
+  // 画面が隠れて引っ込め、戻ったときは中のものから出る（effect は子が先）
+  for (const { el } of dialogs) el.close();
+  for (const { el, modal } of [...dialogs].reverse()) onTestFinished(openModal(el, modal));
+  assert.deepEqual(shown, names);
+  assert.equal(topModal(), dialogs[2].el);
+  assert.equal(focused.at(-1), "さらに中");
+});
+
+test("topModal: 閉じたもの・外したものは数えない（どれも出していなければ null）", () => {
+  const { dialog } = modalStack();
+  const [settings, confirm] = [dialog("設定"), dialog("確かめ")];
+  assert.equal(topModal(), null);
+  const forgetSettings = openModal(settings, { order: nextModalOrder(), focus: () => {} });
+  const forgetConfirm = openModal(confirm, { order: nextModalOrder(), focus: () => {} });
+  assert.equal(topModal(), confirm);
+  // 閉じて、部品がまだ残っている
+  confirm.close();
+  assert.equal(topModal(), settings);
+  forgetConfirm();
+  forgetSettings();
+  assert.equal(topModal(), null);
 });
 
 test("inPopover: 押した所がポップオーバーの中か（押した所がない・要素でない（window など）なら外）", () => {

@@ -36,7 +36,7 @@ export function Dialog({
   actions?: ReactNode;
   children?: ReactNode;
 }) {
-  const { ref, backdropProps } = useModalDialog({ closeOnBackdrop, focusSelf, ref: dialogRef });
+  const { ref, dialogProps } = useModalDialog({ onClose, closeOnBackdrop, focusSelf, ref: dialogRef });
   const body = (
     <>
       {title !== undefined && <h2 className="app-dialog-title">{title}</h2>}
@@ -50,8 +50,7 @@ export function Dialog({
       className={cx("dialog floating app-dialog", className)}
       style={size === undefined ? undefined : ({ "--dialog-w": `${size}px` } as CSSProperties)}
       aria-label={label}
-      onClose={onClose}
-      {...backdropProps}
+      {...dialogProps}
     >
       {onSubmit ? (
         <form

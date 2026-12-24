@@ -3,6 +3,7 @@ import "./SidebarBody.css";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { matchKeyOf, useCommandHandler } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
+import { PageVisible } from "@/foundation/ui/hooks/pageVisible";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -134,6 +135,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       )}
       {/* 中身（メインのウィンドウではチャットの囲いと同じ囲い。上の信号機・開閉の行は囲いの外） */}
       <div className="sidebar-body">
+      <PageVisible visible={!hidden}>
       <NavRows newChatProject={newChatProject} onNewChat={onNewChat} onSearch={onSearch} open={sidebar?.open ?? true} />
       {/* チャット・下書きの落とし先は、ここで受ける 1 つの受け手が決める（落とし先は登録して印を読むだけ） */}
       <nav className="sidebar-section" aria-label="プロジェクトとチャット" {...drops.rootProps}>
@@ -144,6 +146,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
           </SidebarSelectionContext.Provider>
         </DropReceiverScope>
       </nav>
+      </PageVisible>
       </div>
     </aside>
   );

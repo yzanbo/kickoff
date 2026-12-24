@@ -31,12 +31,12 @@ export function DbUnlockHost() {
 }
 
 function UnlockDialog({ request, onFinish }: { request: DbPasswordRequest; onFinish: (entered: boolean) => void }) {
-  const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
+  const [entered, setEntered] = useState(false);
+  const { ref: dialogRef, ...dialog } = useModalDialog({ onClose: () => onFinish(entered), closeOnBackdrop: false });
   const connections = useDbConnections(request.projectId);
   const connection = connections.data?.find((c) => c.id === request.connectionId);
   const fields = connection ? FIELDS.filter((f) => f.has(connection)) : [];
   const [values, setValues] = useState<DbEnteredPasswordsBody>({});
-  const [entered, setEntered] = useState(false);
   const action = useAction<"submit">();
   const ready = fields.length > 0 && fields.every((f) => f.optional || values[f.key]);
 
@@ -50,7 +50,7 @@ function UnlockDialog({ request, onFinish }: { request: DbPasswordRequest; onFin
   };
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog db-unlock-dialog" aria-label="DB のパスワード" onClose={() => onFinish(entered)}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog db-unlock-dialog" aria-label="DB のパスワード" {...dialog.dialogProps}>
       <form className="app-dialog-body" onSubmit={(e) => void submit(e)}>
         <h2 className="app-dialog-title">{connection ? `「${connection.name}」に接続` : "DB に接続"}</h2>
         <p className="app-dialog-message">保存したパスワードを読めませんでした（キーチェーンで許可されませんでした）。</p>

@@ -22,7 +22,7 @@ import { TabObjectIcon } from "@/features/database/ui/tree/DbTreeObjects";
  */
 export function DbFindPalette({ connections, activeTab, onClose }: { connections: DbConnection[]; activeTab: DbClientTab | null; onClose: () => void }) {
   const client = useDbClient();
-  const modal = usePaletteDialog();
+  const modal = usePaletteDialog(onClose);
   const [treeOpen] = useSetting(storage.settings.treeOpen(client.surfaceKey));
   const connected = useDbConnectedIds(client.projectId).data;
   const [query, setQuery] = useState("");
@@ -61,7 +61,6 @@ export function DbFindPalette({ connections, activeTab, onClose }: { connections
       icon={<Search size={16} className="muted" aria-hidden />}
       input={{ value: query, onChange: setQuery, placeholder: "テーブル・列の名前（「表.列」で列を絞る）", label: "テーブル・列の名前" }}
       footer={loaded && loaded.failed > 0 && loaded.sources.length > 0 && <p className="db-find-note small muted">{loaded.failed} か所は読めませんでした</p>}
-      onClose={onClose}
     >
       {!loaded ? (
         <li className="palette-empty">読み込み中…</li>

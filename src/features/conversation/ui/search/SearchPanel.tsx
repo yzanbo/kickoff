@@ -36,7 +36,7 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
   const cycleScope = (e: KeyboardEvent) => paletteFilterKey(e, (step) => setScope(cycleValue(scopes, scope, step)));
   const scopeLabel = usePaletteFilterLabel("探す範囲");
   const [query, setQuery] = useState("");
-  const modal = usePaletteDialog();
+  const modal = usePaletteDialog(onClose);
   // 入力が止まったら検索する（範囲を変えても探し直す）
   const { results: hits, loading } = useDebouncedSearch(query, (q) => chatsApi.search(q, scope === "chat" ? { chatId } : scope === "all" ? {} : { projectId: scope }), 200, scope);
   const nav = useRovingList({ mode: "activeDescendant", keys: hits, onPick: open });
@@ -56,7 +56,6 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
       icon={<Search size={16} className="muted" />}
       input={{ value: query, onChange: setQuery, placeholder: "チャットの中の文言を検索", onKeyDown: cycleScope }}
       inputAfter={loading && <span className="spinner" aria-label="検索中" />}
-      onClose={onClose}
       bars={
         <div className="search-scopes">
           <PillGroup

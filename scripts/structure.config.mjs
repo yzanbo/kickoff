@@ -72,7 +72,7 @@ import { UI_PATTERNS } from "./structure/uiPatterns.mjs";
  * @property {string[]} [allow]          決まりを当てないファイル（その API の実装など）
  * @property {"include"|"exclude"} [tests] 既定 exclude
  * @property {boolean} [codeOnly]        text だけの決まりでも、コードのファイルだけを見るか（文書・CSS の説明に書いた名前では止めない。既定 false）
- * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, exportExcept?: string[], text?: string, except?: string[] }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・exportExcept で並べた名前のほかの export・text で文字そのもの（コメント・文字列も。except の語は除く）など）
+ * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, attr?: string, exportExcept?: string[], text?: string, except?: string[] }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・attr "dialog.onClose" で JSX の要素の属性・exportExcept で並べた名前のほかの export・text で文字そのもの（コメント・文字列も。except の語は除く）など）
  * @property {string} message
  *
  * @typedef {Object} SingleUseRule

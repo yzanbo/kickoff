@@ -30,10 +30,10 @@ export function NewProjectDialog({ defaultParentDir, initialName, initialMode = 
   // 選んだあとで消されたグループは、入れていないものにする（欄の見た目と送る値をそろえる。送ると 404 で作れない）
   const group = { value: layout.groups.some((g) => g.id === groupId) ? groupId : null, onChange: setGroupId };
   // 入力の途中で閉じないよう、背景を押しても閉じない
-  const { ref, close } = useModalDialog({ closeOnBackdrop: false });
+  const { ref, close, dialogProps } = useModalDialog({ onClose, closeOnBackdrop: false });
 
   return (
-    <dialog ref={ref} className="dialog floating" onClose={onClose}>
+    <dialog ref={ref} className="dialog floating" {...dialogProps}>
       <div className="dialog-body">
         <h2>新しいプロジェクト</h2>
         <Segmented<Mode>
