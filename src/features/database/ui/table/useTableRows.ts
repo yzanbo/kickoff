@@ -54,14 +54,12 @@ export function useTableRows(tab: DbTableTab, connection: DbConnection, worktree
     setMoreError(undefined);
     if (!result.rows.some(hasLongValue)) return result;
     setExporting(true);
-    try {
-      return await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/full-rows", { ...at, body: { path: tab.path, table: tab.name, sort, filter, limit: result.rows.length } });
-    } catch (e) {
+    const read = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/full-rows", { ...at, body: { path: tab.path, table: tab.name, sort, filter, limit: result.rows.length } }).catch((e: unknown) => {
       setMoreError(`長い値の全体を読めなかったので、書き出し・コピーをやめました: ${errorMessage(e)}`);
       return null;
-    } finally {
-      setExporting(false);
-    }
+    });
+    setExporting(false);
+    return read;
   };
 
   const more = async () => {
