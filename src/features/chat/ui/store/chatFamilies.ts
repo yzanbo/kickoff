@@ -24,6 +24,24 @@ async function loadArchivedChats(): Promise<void> {
   });
 }
 
+/**
+ * アーカイブしていないチャットの一覧が届くまで待つ（届いていればすぐ。読めなければ、店が自動で取り直して届くまで待つ）。
+ * 別ウィンドウから戻されたチャットのように、開くのに親をたどるもので、開いたばかりの画面でも引けるようにする
+ */
+export async function untilChatsLoaded(): Promise<void> {
+  if (activeChats.get().loaded) return;
+  // 使っている間だけ取り直されるので、待つ間は使っていることにする
+  const release = activeChats.retain();
+  await new Promise<void>((resolve) => {
+    const off = activeChats.subscribe(() => {
+      if (!activeChats.get().loaded) return;
+      off();
+      resolve();
+    });
+  });
+  release();
+}
+
 /** 知っているチャットとその子孫のうち、固定しているものの数 */
 const knownPinnedCount = (targets: readonly Pick<Chat, "id">[]): number =>
   pinnedInFamilies(targets.flatMap((t) => knownChat(t.id) ?? []), (id) => knownDescendants(id, { archived: true }));

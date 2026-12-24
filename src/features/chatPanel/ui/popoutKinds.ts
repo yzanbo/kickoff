@@ -1,6 +1,6 @@
 // chatPanel の別ウィンドウの種類（URL の項目・中身・戻し方。ui/contributes.ts が popoutKinds に入れる）: サブエージェント・子チャット・チャットのタブの列のウィンドウ
 import type { PopoutKind } from "@/foundation/ui/navigation/popout";
-import { knownChat, openChat, openChatTab, openInRootSide, screenOfChat } from "@/features/chat/ui";
+import { knownChat, openChat, openChatTab, openInRootSide, screenOfChat, untilChatsLoaded } from "@/features/chat/ui";
 import { newChatDraft } from "@/features/composer/ui";
 import { newChatTab, panelKey, reopenInPanel, returnTabWindow } from "@/features/panel/ui";
 import { ChatsTabWindowPage } from "./popout/ChatsTabWindowPage";
@@ -28,14 +28,20 @@ function whenDrawn(chatId: number, run: () => void, tries = 120) {
   if (tries > 0) requestAnimationFrame(() => whenDrawn(chatId, run, tries - 1));
 }
 
+/** 戻すチャット（開いたばかりで一覧を読めていなければ、届くまで待つ。待たないと、何も開かないまま別ウィンドウが閉じる）。消えていれば undefined */
+async function chatToDock(chatId: number) {
+  if (!knownChat(chatId)) await untilChatsLoaded();
+  return knownChat(chatId);
+}
+
 export const subagentPopout: PopoutKind<"subagent"> = {
   kind: "subagent",
   fields: { chatId: { kind: "number", param: "chat" }, agentKey: { kind: "string", param: "agent" } },
   label: "サブエージェント",
   Page: SubagentPopoutPage,
   // サブエージェントの画面は、そのチャットの画面の中にある（子チャットの画面には右の欄がないので、子チャットそのものを開く）
-  dock: (route) => {
-    const chat = knownChat(route.chatId);
+  dock: async (route) => {
+    const chat = await chatToDock(route.chatId);
     if (!chat) return;
     if (chat.parent_chat_id !== null) return openChat(chat, "side");
     openInRootSide(chat.id, () => whenDrawn(chat.id, () => screenOfChat(chat.id)?.subagents.openSide(route.agentKey)));
@@ -49,8 +55,8 @@ export const chatPopout: PopoutKind<"chat"> = {
   // 子チャットは系譜の行（親を見る・親チャットに渡す・右の欄に戻す）を描き、いちばん上の親を「メインのチャット」にする
   Page: PopoutChildChat,
   bar: false,
-  dock: (route) => {
-    const chat = knownChat(route.chatId);
+  dock: async (route) => {
+    const chat = await chatToDock(route.chatId);
     if (chat) openChat(chat, "side");
   },
 };
