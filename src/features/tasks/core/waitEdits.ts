@@ -77,8 +77,8 @@ export function createWaitEdits(s: TaskService) {
   };
 
   return {
-    /** 付けられるか・変えられるかを、保存せずに確かめる（断るなら投げる） */
-    prepare: (project: Project, number: number, body: TaskWaitsBody): void => void planOf(project, number, body),
+    /** 付けられるか・変えられるかを、保存せずに確かめ、何が変わるかを返す（断るなら投げる） */
+    prepare: (project: Project, number: number, body: TaskWaitsBody): Omit<WaitPlan, "task"> => planOf(project, number, body),
 
     /** 差分を保存する（1 つでも断ったら全部変えない。検査と保存を 1 つの IMMEDIATE トランザクションにする = 2 か所から同時に付けて待ち合いにならないように） */
     async apply(project: Project, number: number, body: TaskWaitsBody, actor: Actor): Promise<WaitChange> {

@@ -14,7 +14,7 @@ import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { TaskStateBadge } from "@/features/chat/ui";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
 import { saveTaskWaits } from "./waitActions";
-import { initialForm, isUnchanged, repickBlock, toggled, waitCandidatesOf, waitEdgesOf, waitsBodyOf, withoutGone, type WaitCandidate, type WaitsForm } from "./waitsDialogModel";
+import { initialForm, isUnchanged, openedWaitsOf, repickBlock, toggled, waitCandidatesOf, waitEdgesOf, waitsBodyOf, waitsNowOf, withoutGone, type WaitCandidate, type WaitsForm } from "./waitsDialogModel";
 
 /** 完了待ちを付ける・直すダイアログを開く（removed = はじめから外しておく待ち。保存するまでは外れない） */
 export const openTaskWaits = (projectId: number, task: TaskSummary, removed: readonly number[] = []): void =>
@@ -48,6 +48,20 @@ function OpenedRow({ wait, form, block, closed, onChange }: { wait: TaskWait; fo
   );
 }
 
+/** 開いている間に、ほか（AI・別のウィンドウ）で外された待ちの行（もうないので、外す・理由を直すはできない。また待つなら候補から選ぶ） */
+function LostRow({ wait }: { wait: TaskWait }) {
+  return (
+    <li className="task-waits-opened">
+      <label className="check task-waits-row" data-disabled>
+        <input type="checkbox" checked={false} disabled readOnly />
+        <span className="task-waits-number muted">{formatTaskNumber(wait.number)}</span>
+        <span className="task-waits-name">{wait.name ?? "見つかりません"}</span>
+      </label>
+      <span className="task-waits-note muted small">ほかで外されました</span>
+    </li>
+  );
+}
+
 /** 候補の行（選べないタスクは、理由を添えて押せなくする） */
 function CandidateRow({ item, checked, onToggle }: { item: WaitCandidate; checked: boolean; onToggle: () => void }) {
   // 選んだあとで選べなくなった（ほかで完了したなど）ときも、選びを外せるように押せるまま残す
@@ -68,10 +82,10 @@ function CandidateRow({ item, checked, onToggle }: { item: WaitCandidate; checke
 }
 
 /** 待つ相手を探して選ぶ欄と、新しい相手の共通の理由 */
-function CandidatePicker({ projectId, number, opened, form, onChange }: { projectId: number; number: number; opened: readonly TaskWait[]; form: WaitsForm; onChange: (form: WaitsForm) => void }) {
+function CandidatePicker({ projectId, number, kept, form, onChange }: { projectId: number; number: number; kept: readonly TaskWait[]; form: WaitsForm; onChange: (form: WaitsForm) => void }) {
   const board = useTaskBoard(projectId);
   const [query, setQuery] = useState("");
-  const { shown, closedHidden } = waitCandidatesOf(board.data?.tasks ?? [], number, opened, query, form.picked);
+  const { shown, closedHidden } = waitCandidatesOf(board.data?.tasks ?? [], number, kept, query, form.picked);
   const searching = query.trim() !== "";
   const toggle = (target: number) => onChange({ ...form, picked: toggled(form.picked, target) });
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -108,7 +122,7 @@ function CandidatePicker({ projectId, number, opened, form, onChange }: { projec
 }
 
 /**
- * 完了待ちのダイアログ。開いたときの待ちを覚え、保存ではその覚えといまの選びの差だけを送る（開いている間に AI が付けた相手には触らない）。
+ * 完了待ちのダイアログ。開いたときの待ちを覚え、保存ではその覚えといまの選びの差だけを送る（開いている間にほかで付いた相手・外された待ちには触らない）。
  * 待つ側が完了・取消なら、外すことだけができる。断られたら、理由を出して開いたままにする
  */
 function TaskWaitsDialog({ projectId, task, removed, onClose }: { projectId: number; task: TaskSummary; removed: readonly number[]; onClose: () => void }) {
@@ -118,10 +132,12 @@ function TaskWaitsDialog({ projectId, task, removed, onClose }: { projectId: num
   const action = useAction<"save">();
   const ref = useRef<HTMLDialogElement>(null);
   const tasks = board.data?.tasks ?? [];
-  const form = board.data ? withoutGone(written, tasks) : written;
+  const now = waitsNowOf(tasks, task.number, opened);
+  const { kept, lost } = openedWaitsOf(opened, now);
+  const form = board.data ? withoutGone(written, tasks, now) : written;
   const closed = isClosedState(tasks.find((t) => t.number === task.number)?.state ?? task.state);
   const edges = waitEdgesOf(tasks);
-  const body = waitsBodyOf(opened, form, closed);
+  const body = waitsBodyOf(kept, form, closed);
   const close = () => ref.current?.close();
   const submit = () => {
     if (action.busy !== null) return;
@@ -146,12 +162,15 @@ function TaskWaitsDialog({ projectId, task, removed, onClose }: { projectId: num
       <p className="app-dialog-message">{closed ? "完了・取消のタスクでは、外すことだけができます。" : "選んだタスクの完了を待つ印を付けます。このタスクの状態は変わりません。"}</p>
       {opened.length > 0 && (
         <ul className="task-waits-list" aria-label="いま待っている相手">
-          {opened.map((wait) => (
+          {kept.map((wait) => (
             <OpenedRow key={wait.id} wait={wait} form={form} block={repickBlock(task.number, wait, edges)} closed={closed} onChange={setForm} />
+          ))}
+          {lost.map((wait) => (
+            <LostRow key={wait.id} wait={wait} />
           ))}
         </ul>
       )}
-      {!closed && <CandidatePicker projectId={projectId} number={task.number} opened={opened} form={form} onChange={setForm} />}
+      {!closed && <CandidatePicker projectId={projectId} number={task.number} kept={kept} form={form} onChange={setForm} />}
     </Dialog>
   );
 }

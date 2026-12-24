@@ -1,5 +1,5 @@
 // 完了待ちのダイアログの計算（純粋）: 開いたときの待ち（opened）と、いまの選び（WaitsForm）から、送る差分・候補・選べない理由を出す。
-// 開いている間に AI が付けた相手には触らない（opened にないので、差分に入らない）
+// 開いている間にほか（AI・別のウィンドウ）で付いた相手・外された待ちには触らない（差分に入れず、そうなったことを画面に出す）
 import { isClosedState, type TaskState } from "@shared/chat/chatTask";
 import type { TaskSummary } from "@shared/tasks/types";
 import { waitPickBlock, waitReasonOf, type TaskWait, type TaskWaitsBody, type WaitEdge } from "@shared/tasks/waits";
@@ -47,22 +47,36 @@ export interface WaitCandidate {
   block: string | null;
 }
 
-/** 選んだ相手から、開いている間に消えたタスクを抜く（候補に出ないので、残すと外せないまま保存を断られ続ける） */
-export const withoutGone = (form: WaitsForm, tasks: readonly TaskSummary[]): WaitsForm => {
-  const picked = form.picked.filter((number) => tasks.some((t) => t.number === number));
+/** 待つ側に、いま付いている待ち（一覧に待つ側がなければ、開いたときのまま） */
+export const waitsNowOf = (tasks: readonly TaskSummary[], waiter: number, opened: readonly TaskWait[]): readonly TaskWait[] => tasks.find((t) => t.number === waiter)?.waits ?? opened;
+
+/** 開いたときの待ちを、いまも付いているものと、ほかで外されたものに分ける（外して付け直した待ちは ID が違うので、外されたほう） */
+export function openedWaitsOf(opened: readonly TaskWait[], now: readonly TaskWait[]): { kept: TaskWait[]; lost: TaskWait[] } {
+  const isKept = (w: TaskWait) => now.some((n) => n.id === w.id);
+  return { kept: opened.filter(isKept), lost: opened.filter((w) => !isKept(w)) };
+}
+
+/**
+ * 選んだ相手から、開いている間に消えたタスク（候補に出ないので、残すと外せないまま保存を断られ続ける）と、
+ * ほかで付いた相手（残すと、ほかで書いた理由をここの理由で書き換えてしまう）を抜く
+ */
+export const withoutGone = (form: WaitsForm, tasks: readonly TaskSummary[], now: readonly TaskWait[]): WaitsForm => {
+  const picked = form.picked.filter((number) => tasks.some((t) => t.number === number) && !now.some((w) => w.number === number));
   return picked.length === form.picked.length ? form : { ...form, picked };
 };
 
 /**
- * 候補（もう付いている相手は上に別に並べるので、ここには出さない）。探していなければ完了・取消は出さず、その数を返す。
- * 選んだあとで完了・取消になった相手（picked）は、選びを外せるように先頭へ出す
+ * 候補（kept = 上に別に並べた、いまも付いている待ち。その相手はここには出さない。開いたあとに付いた相手は、理由を添えて選べなくする）。
+ * 探していなければ完了・取消は出さず、その数を返す。選んだあとで完了・取消になった相手（picked）は、選びを外せるように先頭へ出す
  */
-export function waitCandidatesOf(tasks: readonly TaskSummary[], waiter: number, opened: readonly TaskWait[], query: string, picked: readonly number[] = []): { shown: WaitCandidate[]; closedHidden: number } {
+export function waitCandidatesOf(tasks: readonly TaskSummary[], waiter: number, kept: readonly TaskWait[], query: string, picked: readonly number[] = []): { shown: WaitCandidate[]; closedHidden: number } {
   const edges = waitEdgesOf(tasks);
-  const rest = tasks.filter((t) => !opened.some((w) => w.number === t.number));
+  const now = waitsNowOf(tasks, waiter, kept);
+  const blockOf = (task: TaskSummary) => (now.some((w) => w.number === task.number) ? "もう付いています" : waitPickBlock(waiter, task, edges));
+  const rest = tasks.filter((t) => !kept.some((w) => w.number === t.number));
   const { shown, closedHidden } = tasksToPick(rest, query);
   const ended = closedHidden > 0 ? rest.filter((t) => isClosedState(t.state) && picked.includes(t.number)) : [];
-  return { shown: [...ended, ...shown].map((task) => ({ task, block: waitPickBlock(waiter, task, edges) })), closedHidden: closedHidden - ended.length };
+  return { shown: [...ended, ...shown].map((task) => ({ task, block: blockOf(task) })), closedHidden: closedHidden - ended.length };
 }
 
 /** もう付いている相手を外したあと、選び直せない理由（完了・取消・見つからない相手は、いったん外したら付け直せない。選び直せれば null） */

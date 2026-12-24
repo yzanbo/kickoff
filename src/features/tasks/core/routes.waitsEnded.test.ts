@@ -125,6 +125,31 @@ test("消えるとき: 待ちを足した・外した・実装を新しく始め
   assert.equal(await ended(4), false);
 });
 
+test("待つ側のレビューを中断して移すとき: 通るだけの完了では残り、完了に着いたとき・実装を新しく始めたときは消える", async () => {
+  const t = await setupEnded("通る", "着く", "始める", "相手");
+  const { wait, finish, ended, detail } = t;
+  const tools = watchTools(t, t.mcpTools);
+  await sendAndWait(t, { projectId: t.project.id, text: "頼む" });
+  const toAi = (number: number, state: TaskState) => tools.call("edit_task", { kind: "state", number, state }, tools.lastTools());
+  for (const number of [1, 2, 3]) await wait(number, 4);
+  // 完了してからレビューを始めると、中断したときに完了へ戻る
+  for (const number of [1, 2]) {
+    await finish(number);
+    await toAi(number, "impl_reviewing");
+  }
+  await toAi(3, "spec_reviewing");
+  assert.equal((await finish(4)).length, 3);
+  assert.deepEqual([await ended(1), await ended(2), await ended(3)], [true, true, true]);
+
+  await toAi(1, "impl_waiting");
+  assert.deepEqual([(await detail(1)).task.state, await ended(1)], ["impl_waiting", true]);
+  await toAi(2, "done");
+  await toAi(2, "impl_waiting");
+  assert.equal(await ended(2), false);
+  await toAi(3, "impl_step_writing");
+  assert.equal(await ended(3), false);
+});
+
 test("待つ側が取消なら知らせない。待たれていないタスクの完了では何も返さない", async () => {
   const { wait, move, finish } = await setupEnded("待つ側", "相手", "ほか");
   await wait(1, 2);

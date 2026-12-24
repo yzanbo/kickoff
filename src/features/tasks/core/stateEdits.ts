@@ -166,7 +166,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
         const side = reviewingSideOf(t.state);
         const open = side === null ? undefined : s.reviews.startedReview(t.id, side);
         if (open) s.reviews.setStatus(open.id, "interrupted");
-        const back = moveInTx(t, leave.back, { ...entry, reason: null, via: "undo" }).row;
+        const back = moveInTx(t, leave.back, { ...entry, reason: null, via: "undo" }, leave.then !== null).row;
         return settle(leave.then === null ? back : moveInTx(back, leave.then, entry).row);
       },
       "immediate",

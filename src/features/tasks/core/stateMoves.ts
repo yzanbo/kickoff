@@ -36,11 +36,12 @@ export function createStateMoves(s: TaskService) {
 
   /**
    * 状態を移す。入ったときに起きること（stateEntry）を当て、状態の記録を残し、合わなくなった確かめを「済んでいます」にする。
-   * 片付けの知らせの印は、AI が完了確認・取消へ入ったら付け、ほかの移しでは消す。完了待ちの「✓」は、完了・取消になったか実装を新しく始めたら消す。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
+   * 片付けの知らせの印は、AI が完了確認・取消へ入ったら付け、ほかの移しでは消す。完了待ちの「✓」は、完了・取消になったか実装を新しく始めたら消す
+   * （passing = 続けてほかの状態へ移すので、通るだけ。完了を通っても「✓」は消さず、着いた状態で決める）。足した記録も返す（頼むボタンで移したのを取り消すときに消す）
    */
-  function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">) {
+  function moveInTx(t: TaskRow, to: TaskState, e: Omit<StateEntry, "from">, passing = false) {
     const entered = enterState(s, t, to, { ...e, from: t.state });
-    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch, ...closingMarkOnMove(to, e), ...waitsMarkOnMove(t.state, to, e.via) });
+    const row = s.tasks.update(t.id, { state: to, state_changed_at: e.now, ...entered.patch, ...closingMarkOnMove(to, e), ...(passing ? {} : waitsMarkOnMove(t.state, to, e.via)) });
     const moved = s.records.events.add(t.id, e.actor, { kind: "state", from: t.state, to, reason: e.reason });
     staleProposals(row);
     return { row, eventIds: [moved] };

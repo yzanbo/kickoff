@@ -1,7 +1,7 @@
 // AI のツール: 完了待ち（edit_task の add_waits・remove_waits。まとめて渡す・1 つでもだめなら変えない・理由だけ直す・新しく付いた分の印・ほかのプロジェクトの承認）と、
 // list_tasks・read_task・指示に添える文脈での見え方（文脈は、相手の状態が動くだけでは変わらない）、始める前に 1 回聞く案内が出る時と出ない時
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
 import { WAITS_BEFORE_MERGE } from "@shared/tasks/promptRules";
 import { waitsMarkOf } from "@shared/tasks/tools";
@@ -92,6 +92,31 @@ test("共通のチャットからほかのプロジェクトのタスクに付�
   });
   assert.match(await call("edit_task", { kind: "remove_waits", project: project.name, number: 1, wait_numbers: [2] }), /0002 の完了待ちは、ほかで変えられたので外していません/);
   assert.deepEqual(await waits(1), [[2, null]]);
+});
+
+test("add_waits の承認: 足す相手と理由を直す相手を分けて聞く。聞いている間に人が付けた相手の理由は変えず、外した待ちは付け直さない", async () => {
+  const { chatWithTools, waits, project, projectId, store, tools, api, detail, bus } = await setupWaitTools("待つ側", "前から", "新しい");
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  const { call } = await chatWithTools(common.id);
+  const save = (body: object) => api("POST /api/projects/:projectId/tasks/:number/waits", { params: { projectId, number: 1 }, body: { add: [], remove: [], reasons: [], ...body } as TaskWaitsBody });
+  const add = (...list: { number: number; reason?: string }[]) => call("edit_task", { kind: "add_waits", project: project.name, number: 1, waits: list });
+  await save({ add: [{ number: 2, reason: "人の理由" }] });
+  const titles: string[] = [];
+  onTestFinished(bus.subscribe((e) => void (e.type === "approval" && titles.push(e.approval.title ?? ""))));
+
+  tools.answer(async () => {
+    await save({ add: [{ number: 3, reason: "人が付けた" }], remove: [(await detail(1)).task.waits[0]!.id] });
+    return { action: "allow" };
+  });
+  const answer = await add({ number: 2, reason: "AI の理由" }, { number: 3, reason: "AI の理由" });
+  assert.match(titles.join(), /完了待ちに 0003 を足す・0002 を待つ理由を直す$/);
+  assert.match(answer, /0003・0002 の完了待ちは、ほかで変えられたので変えていません/);
+  assert.doesNotMatch(answer, /付けました|直しました/);
+  assert.deepEqual(await waits(1), [[3, "人が付けた"]]);
+
+  // 変えるものがなければ聞かない
+  assert.match(await add({ number: 3 }), /もう 0003 の完了待ちが付いています/);
+  assert.equal(titles.length, 1);
 });
 
 test("見え方: 一覧の行と read_task は相手の状態まで出す。文脈は「まだ・完了・取消」と理由だけなので、相手の状態が動くだけでは添え直さない", async () => {

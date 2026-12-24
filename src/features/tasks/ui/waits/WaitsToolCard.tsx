@@ -21,11 +21,11 @@ export function WaitsToolCard({ call, content }: ToolRowProps) {
 
 function AddedRow({ added, chatId }: { added: AddedWaits; chatId: number }) {
   const { projectId, number } = added;
-  const { data } = useTaskDetail(projectId, number);
+  const waiter = useTaskDetail(projectId, number);
   const chat = useKnownChat(chatId);
   const { projectName } = useProjects();
   const action = useActionButton();
-  const state = waitsCardStateOf(added, data);
+  const state = waitsCardStateOf(added, waiter);
   const project = chat && chat.project_id !== projectId ? projectName(projectId) : "";
   return (
     <p className="task-tool-note">
@@ -33,6 +33,7 @@ function AddedRow({ added, chatId }: { added: AddedWaits; chatId: number }) {
       {project && <span>{project}</span>}
       <TaskNumberChip className="task-number-chip" projectId={projectId} number={number} />
       <span>に {added.waits.map((w) => formatTaskNumber(w.number)).join("・")} の完了待ちを付けました</span>
+      {state.kind === "on" && state.only && <span className="muted">（いまは {state.only.map(formatTaskNumber).join("・")} だけ付いています）</span>}
       {state.kind === "on" && (
         <button
           type="button"
