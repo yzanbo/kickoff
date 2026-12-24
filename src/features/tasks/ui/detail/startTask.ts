@@ -17,7 +17,7 @@ import { putTaskDetail } from "@/features/tasks/ui/stores";
 import type { StartAt } from "./taskStartModel";
 
 export interface StartNewChatEffects {
-  checkBusy(projectId: number, path: string | null, opts: { initialBranch: string }): Promise<"here" | { branch: string } | null>;
+  checkBusy: typeof checkBusyWorkplace;
   confirmBusy(projectId: number, path: string): Promise<boolean>;
   applyDetail(projectId: number, detail: TaskDetail): void;
   invalidateWorktrees(projectId: number): void;
@@ -35,7 +35,7 @@ const DEFAULT_NEW_CHAT_EFFECTS: StartNewChatEffects = {
 };
 
 /**
- * 新しいチャットで始める（kind = 押したボタンの頼み方。コアがいまの状態のボタンを確かめて移す。at.branch があれば、本体のいまのコミットからそのブランチの
+ * 新しいチャットで始める（kind = 押したボタンの頼み方。コアがいまの状態のボタンを確かめて移す。at.newWorktree があれば、選んだ元から
  * ワークツリーを作ってそこで。at.worktreePath があれば、いまあるそのワークツリーで）。hasGitWorkplace は本体で始めるときに作業中のチャットを確かめるか
  * （checkBusy: false のときは確認せず本体で始める）。confirmWorktree は、いまあるワークツリーで始めるときに作業中のチャットを確かめるか
  * （［実行する］だけ。直し・続き・レビューは確かめない）。始めたかを返す（やめたら false）
@@ -50,18 +50,18 @@ export async function startInNewChat(
   opts: { checkBusy?: boolean; confirmWorktree?: boolean; provider?: ProviderId; options?: TaskChatOptionsPatch; effects?: Partial<StartNewChatEffects> } = {},
 ): Promise<boolean> {
   const fx = { ...DEFAULT_NEW_CHAT_EFFECTS, ...opts.effects };
-  let target = at.branch;
+  let target = at.newWorktree;
   // 本体で始めるときは通常は作業中確認を出すが、実装後レビューと、仕様側・設計（文書だけを読み書きする）はそのまま本体で始める
   if (target === null && at.worktreePath === null && place.hasGitWorkplace && opts.checkBusy !== false) {
-    const choice = await fx.checkBusy(projectId, null, { initialBranch: place.initialBranch });
+    const choice = await fx.checkBusy(projectId, null, { initialBranch: place.initialBranch, onExisting: "checkout" });
     if (!choice) return false;
-    if (choice !== "here") target = choice.branch;
+    if (choice !== "here") target = choice;
   }
   if (at.worktreePath !== null && opts.confirmWorktree && !(await fx.confirmBusy(projectId, at.worktreePath))) return false;
   const body = {
     text,
     kind,
-    ...(target !== null ? { new_worktree_branch: target } : at.worktreePath !== null ? { worktree_path: at.worktreePath } : {}),
+    ...(target !== null ? { new_worktree_branch: target.branch, new_worktree_base: target.base } : at.worktreePath !== null ? { worktree_path: at.worktreePath } : {}),
     ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
     ...(opts.options !== undefined ? { options: opts.options } : {}),
   };
@@ -185,7 +185,7 @@ export async function startInChat(
 ): Promise<boolean> {
   const fx = { ...DEFAULT_START_EFFECTS, ...opts.effects };
   let targetChat = chat;
-  const place: WorkplaceChoice | null = at.branch !== null ? { kind: "new", branch: at.branch } : at.worktreePath !== null ? { kind: "existing", path: at.worktreePath } : null;
+  const place: WorkplaceChoice | null = at.newWorktree !== null ? { kind: "new", ...at.newWorktree } : at.worktreePath !== null ? { kind: "existing", path: at.worktreePath } : null;
   if (place !== null) {
     if (!(await fx.moveWorkplace(chat, place, opts.worktreeLabel))) return false;
     // moveChatWorkplace は成否のみ返すため、移動後の最新 worktree_path を取得し直してから記録に使う

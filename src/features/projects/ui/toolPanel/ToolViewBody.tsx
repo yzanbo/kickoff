@@ -1,11 +1,12 @@
 import "@/features/projects/ui/projectContent.css";
 import "./ToolViewBody.css";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { refreshScopeProps } from "@/foundation/ui/kit/refreshKey";
 import { MaximizeButton, type PanelFrame } from "@/features/panel/ui";
 import type { Project } from "@shared/projects/types";
 import type { ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { ProjectViewHost } from "@/features/projects/ui/ProjectViewHost";
+import { followRequestStep, type FollowedRequest } from "./followRequest";
 import { InToolPanelContext } from "./inToolPanel";
 import { takeToolViewOpenRequest, useToolViewOpenRequest } from "./toolViewOpenRequests";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
@@ -16,7 +17,7 @@ import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLe
  * 作業場所に付く画面（ファイル・検索・変更・履歴・DB）は、真ん中に開いているチャットの作業場所に付いていく（useToolPanelWorktree）。開いたファイルのタブは作業場所ごとに覚える。
  * ノート・ファイルのタブの欄は、ツールパネルだけの範囲（画面の部品が place から決める）。
  * ほかから開くよう頼まれた 1 件（toolViewOpenRequests。種類は toolViewRequest と上の機能が足したもの）は 1 回だけ渡す。
- * 作業場所に付く画面は、頼みのものがある作業場所へ先に切り替える（画面に渡すのは、その作業場所を見ているときだけ。確かめは ProjectViewHost）
+ * 作業場所に付く画面は、頼みのものがある作業場所へ先に切り替える（画面に渡して片付けるのは、その作業場所を見せてから。ProjectViewHost）。切り替えをやめた・別の作業場所を開いたら、頼みは捨てる（followRequestStep）
  */
 export function ToolViewContent({ project, def, frame, windowed, visible }: { project: Project; def: ProjectViewDef; frame?: PanelFrame; windowed?: boolean; visible?: boolean }) {
   const projectId = project.id;
@@ -24,15 +25,16 @@ export function ToolViewContent({ project, def, frame, windowed, visible }: { pr
   // 作業場所を替える前に（中の切り替え・真ん中のチャットに付いていくとき）、中の書きかけ（DB の表の変更など）を聞く（やめたら元の作業場所のまま）
   const worktree = useLeaveGuard(following, () => projectViewSurface({ place: "toolPanel", projectId, view: def.id }), setWorktree, "作業場所を切り替えます。");
   const request = useToolViewOpenRequest(projectId, def.id);
+  const followed = useRef<FollowedRequest | null>(null);
   const followRequest = useEffectEvent(() => {
-    if (!request || !def.followsWorkplace) return;
-    if (request.worktree !== worktree) return setWorktree(request.worktree);
-    // 中身の部品（子）が受け取ったあとに流れるので、ここで片付ける（受けない種類の頼みも残さない）
-    takeToolViewOpenRequest(projectId, def.id);
+    const step = followRequestStep(def.followsWorkplace ? request : undefined, following, followed.current);
+    followed.current = step.followed;
+    if (step.act === "switch" || step.act === "stay") setWorktree(request?.worktree);
+    if (step.act === "drop") takeToolViewOpenRequest(projectId, def.id);
   });
   useEffect(() => {
     followRequest();
-  }, [request, worktree]);
+  }, [request, following]);
   return (
     <InToolPanelContext.Provider value={true}>
       <ProjectViewHost

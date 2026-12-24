@@ -3,12 +3,12 @@ import { useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { workplaceMoveApi } from "./api";
-import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
+import { aliveWorktree, useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChipPicker } from "@/foundation/ui/kit/ChipPicker";
 import { useChatWorkplace } from "@/foundation/ui/workplace/useWorkplace";
 import { WORKPLACE_SHORT_LABELS } from "@/foundation/ui/workplace/workplace";
 import { workplaceDecor, workplaceDecorLines } from "@/foundation/ui/workplace/workplaceDecor";
-import { askNewWorktreeBranch } from "@/foundation/ui/workplace/WorkplacePicker";
+import { askNewWorktree } from "@/foundation/ui/workplace/newWorktreeAsk";
 import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { moveChatWorkplace, workplaceMoveBlock } from "./moveWorkplace";
@@ -30,11 +30,13 @@ export function useWorkplaceChoices(chat: Pick<Chat, "project_id" | "worktree_pa
   const current = chat.worktree_path ?? "";
   const disabled: Record<string, string> = { [current]: "いまの作業場所です" };
   for (const path of reserved) disabled[path] = "片付けを予約しているワークツリーなので、移す先にできません";
-  /** 選んだ値を作業場所にする（新しいワークツリーはブランチ名を聞く。やめたら null）と、確かめの見出しの呼び名 */
+  /** 選んだ値を作業場所にする（新しいワークツリーはブランチ名と元を聞く。やめたら null）と、確かめの見出しの呼び名 */
   const resolve = async (value: string): Promise<{ place: WorkplaceChoice; label?: string } | null> => {
     if (value === NEW) {
-      const branch = await askNewWorktreeBranch(chat.project_id);
-      return branch ? { place: { kind: "new", branch } } : null;
+      // はじめの元は、このチャットの作業場所のブランチ（フォルダがもうなければ本体のブランチ）
+      const from = await aliveWorktree(chat.project_id, chat.worktree_path);
+      const made = await askNewWorktree(chat.project_id, { from, onExisting: "refuse" });
+      return made && { place: { kind: "new", ...made } };
     }
     const w = usable.find((x) => (x.main ? "" : x.path) === value);
     if (!w) return null;

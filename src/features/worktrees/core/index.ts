@@ -4,18 +4,21 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { AiApi } from "@/features/ai/core/index";
+import type { Project } from "@shared/projects/types";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { DockerApi } from "@/features/docker/core/index";
 import type { GitApi } from "@/features/git/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
-import type { ChatRunPort, TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
+import type { ChatRunPort, MoveBases, TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { AiWorktreeFinish } from "./aiFinish";
 import { AllChangesCounter } from "./allChanges";
+import { WorktreeBaseStatuses } from "./bases/facts";
+import { WorktreeBasePulls } from "./bases/pulls";
+import { WorktreeBaseRecords } from "./bases/record";
 import { registerBranchTrash } from "./branchTrash";
 import { WorktreeCleanups } from "./cleanup";
 import { resumeTrashCopies } from "./cleanupSteps";
-import { baseOf } from "./create";
 import { createWorktreeStores, type WorktreeStores } from "./db/stores";
 import { WorktreeEnvService } from "./env/service";
 import { createWorktreeEvents, type WorktreeEvents } from "./events";
@@ -31,10 +34,13 @@ import { WorktreeService } from "./service";
 import { worktreeToolGroup, worktreeTurnParts } from "./tools";
 import { registerWorktreeTrash } from "./trash";
 import { externalPlacesOf } from "./trashCopy";
+import type { LinkedRemote } from "./bases/refs";
 
 export type { WorktreeEnvService } from "./env/service";
 export type { AiWorktreeFinish } from "./aiFinish";
 export type { MergeCheck } from "./inspect";
+export type { BasePull } from "./bases/pulls";
+export type { LinkedRemote };
 export type { RemoteBranchAnswer, RemoteBranchPort } from "./remoteBranches";
 export type { WorktreeCleanups } from "./cleanup";
 export type { WorktreeTerminalsPort } from "./remove";
@@ -46,12 +52,12 @@ export interface WorktreesDeps {
   projects: Pick<ProjectsApi, "param">;
   /** ブランチの名前の案を AI に聞く */
   ai: AiApi;
-  /** 後片付けで本体を最新にする・ブランチを消すのを自動のフェッチとぶつけない */
-  git: Pick<GitApi, "pull" | "withRepoLock">;
+  /** 後片付けで本体を最新にする・ブランチを消すのを自動のフェッチとぶつけない・ブランチの名前が変わったら元の記録も直す */
+  git: Pick<GitApi, "pull" | "withRepoLock" | "onBranchRenamed">;
   /** compose の関数と待っているソケット（実行環境・後始末） */
   docker: Pick<DockerApi, "compose" | "portProbe">;
   /** 作業中か・送信待ち・作業場所を移す・実行に足すもの（PORT）を登録する */
-  chat: { runner: ChatRunPort; store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; addTurnContributor(c: TurnContributor): void };
+  chat: { runner: ChatRunPort; moveBases: MoveBases; store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; addTurnContributor(c: TurnContributor): void };
   /** 片付けたワークツリーのチャットを本体へ移す */
   workplaceMove: Pick<WorkplaceMoveApi, "move">;
 }
@@ -73,6 +79,10 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onBeforeRemove" | "o
   removal: WorktreeRemoval;
   /** 取り込み済みかの Git の外の見分けを足す（github がマージ済みの PR を登録する） */
   mergeChecks: { register(check: MergeCheck): () => void };
+  /** 元のブランチの PR（探す元のブランチを渡し、github が見つけたマージ済みの PR を受けて覚える） */
+  bases: Pick<WorktreeBasePulls, "watched" | "merged">;
+  /** PR の連携先のリモートの名前を聞く関数（github が登録する。マージ先のいちばん新しいコミットを、そのリモートでも探す） */
+  useLinkedRemote(fn: (project: Project) => Promise<LinkedRemote | null>): void;
   /** GitHub 側のブランチを消してよいかの確かめ（聞く関数は github が登録する。登録がなければ「確かめられない」） */
   remoteBranches: Pick<RemoteBranches, "provide" | "targetOf" | "check">;
   /** ワークツリーの DB から作った接続を引く関数（database が登録する。消す確認の「この接続も消す」） */
@@ -86,35 +96,51 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   // ワークツリーの実行環境（ワークツリーを作ったときにポートの範囲と組の名前を割り当てる）
   const stores = createWorktreeStores(k.db);
   const { projects, chats, events } = deps.chat.store;
+  const { moveBases } = deps.chat;
   const envs = new WorktreeEnvService(stores, deps.docker);
+  // 新しいブランチを何から作ったかの記録
+  const bases = new WorktreeBaseRecords(stores.worktreeBases);
+  deps.git.onBranchRenamed((dir, from, to) => bases.renamed(dir, from, to));
+  deps.git.onBranchRenamed((dir, from, to) => moveBases.renamed(dir, from, to));
   // ブランチを替えた・ワークツリーを足した消したら、一覧の覚えを捨ててから知らせる（画面が取り直す）
+  const changed = (project_id: number) => k.bus.publish({ type: "worktrees_changed", project_id });
   const headWatch = new HeadWatch((project_id) => {
     const project = projects.get(project_id);
     if (project) forgetWorktrees(project.repo_path);
-    k.bus.publish({ type: "worktrees_changed", project_id });
+    changed(project_id);
   });
   // 消した・アーカイブしたプロジェクトは見張りを外す
   const stopUnwatch = k.bus.subscribe((event) => {
     const id = unwatchedProject(event);
     if (id !== null) headWatch.unwatch(id);
   });
-  const service = new WorktreeService({ store: { ...stores, chats }, envs, headWatch, runner: deps.chat.runner, providers: deps.ai.providers });
+  let linkedRemoteOf: (project: Project) => Promise<LinkedRemote | null> = async () => null;
+  const linkedRemote = (project: Project) => linkedRemoteOf(project);
+  const service = new WorktreeService({ store: { ...stores, chats }, envs, bases, baseStatuses: new WorktreeBaseStatuses({ records: bases, linkedRemote }), headWatch, changed, runner: deps.chat.runner, providers: deps.ai.providers });
   const create = service.create.bind(service);
-  // 全変更の数（一覧は画面と同じ service.list = HEAD の見張りも合わせる）
-  const counter = new AllChangesCounter({ list: (project) => service.list(project) });
+  const basePulls = new WorktreeBasePulls({
+    store: stores.worktreeBases,
+    records: bases,
+    projectOf: (projectId) => projects.get(projectId),
+    linkedRemote,
+    changed,
+  });
+  // 全変更の数（HEAD の見張りは画面の一覧と同じに合わせる）
+  const counter = new AllChangesCounter({ list: (project) => service.places(project) });
   // 消す（消す前の確かめ・フォルダごとゴミ箱に 3 日・チャットを本体へ・実行環境を空ける）と、AI の後始末（ワークツリー自身のチャットからは予約）
   const worktreeEvents = createWorktreeEvents();
   const mergeChecks: MergeCheck[] = [];
   // 消したあと裏で続ける後片付け（できなかったことは頼んだ AI のチャットのお知らせにも残す）
   let terminalPort: WorktreeTerminalsPort | null = null;
   const terminals = () => terminalPort;
-  const remoteBranches = new RemoteBranches({ workplace: k.workplace });
+  const remoteBranches = new RemoteBranches({ workplace: k.workplace, moveBases });
   const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), leftovers: stores.cleanupLeftovers, clock: k.clock, notice: (chatId, message) => void events.add(chatId, { type: "notice", message }), finished: () => deps.chat.runner.retryTurnEnds() });
   const steps = { envs, pull: deps.git.pull, trashBin: deps.trash };
   const remover = new WorktreeRemover({
     ...steps,
     store: { ...stores, projects, chats },
     runner: deps.chat.runner,
+    moveBases,
     moveWorkplace: deps.workplaceMove.move,
     cleanups,
     withRepoLock: deps.git.withRepoLock,
@@ -125,7 +151,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     mergeChecks,
     events: worktreeEvents,
   });
-  const aiFinish = new AiWorktreeFinish({ store: { projects, chats, events }, runner: deps.chat.runner, remover, remoteBranches });
+  const aiFinish = new AiWorktreeFinish({ store: { projects, chats, events }, runner: deps.chat.runner, remover, moveBases, remoteBranches });
   // ゴミ箱から戻す: フォルダと git の管理フォルダを元の場所へ戻す（前の形の件は控えから作り直す）。3 日たったら控えの参照を消す
   registerWorktreeTrash(deps.trash, { projects, create, events: worktreeEvents, cleanups, withRepoLock: deps.git.withRepoLock, publish: (e) => k.bus.publish(e) });
   registerBranchTrash(deps.trash, { projects, withRepoLock: deps.git.withRepoLock });
@@ -136,12 +162,12 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   });
   // ワークツリーを作る人（新しいチャット・AI の create_chat・作業場所の移動が、作業場所の土台から呼ぶ。作ったら実行環境を整える）
   k.workplace.provideCreator({
-    createWorktree: async (target, branch, fromDir) => {
+    createWorktree: async (target, branch, origin) => {
       const project = projects.get(target.projectId);
       if (!project) throw new NotFound("プロジェクトが見つかりません");
-      const { worktree } = await create(project, branch, { base: await baseOf(fromDir) });
+      const { worktree, base } = await create(project, branch, origin);
       if (!worktree) throw new Conflict(`ワークツリー（${branch}）を作れませんでした`);
-      return { folder: worktree.path };
+      return { folder: worktree.path, base };
     },
   });
   // 作業場所がポートの範囲を持つワークツリーなら、AI に PORT を渡す
@@ -156,7 +182,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       stores,
       cleanups,
       remove: (project, folder, opts) => remover.remove(project, folder, opts),
-      removal: createWorktreeRemoval({ remover, stores, branches: { trashBin: deps.trash, withRepoLock: deps.git.withRepoLock, mergeChecks, events: worktreeEvents }, connectionsIn: (folder) => connectionsIn(folder), terminals, remoteBranches, cleanups, steps }),
+      removal: createWorktreeRemoval({ remover, stores, branches: { trashBin: deps.trash, withRepoLock: deps.git.withRepoLock, mergeChecks, events: worktreeEvents, moveBases }, moveBases, connectionsIn: (folder) => connectionsIn(folder), terminals, remoteBranches, cleanups, steps }),
       onBeforeRemove: worktreeEvents.onBeforeRemove,
       onRemoving: worktreeEvents.onRemoving,
       onRemoved: worktreeEvents.onRemoved,
@@ -167,13 +193,15 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
           return () => void mergeChecks.splice(mergeChecks.indexOf(check), 1);
         },
       },
+      bases: basePulls,
+      useLinkedRemote: (fn) => void (linkedRemoteOf = fn),
       remoteBranches,
       useDbConnections: (fn) => void (connectionsIn = fn),
       provideTerminals: (port) => void (terminalPort = port),
     },
     aiTools: [worktreeToolGroup(aiFinish)],
     routes: [
-      worktreeRoutes({ projectParam: deps.projects.param, service, remover, connectionsIn: (folder) => connectionsIn(folder), terminals }),
+      worktreeRoutes({ projectParam: deps.projects.param, service, remover, moveBases, connectionsIn: (folder) => connectionsIn(folder), terminals }),
       cleanupRoutes({ cleanups, leftovers: stores.cleanupLeftovers }),
       allChangesRoutes({ store: { projects }, counter }),
     ],

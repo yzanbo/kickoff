@@ -73,7 +73,7 @@ export function remoteViewOf(item: ClosingItem, checks: RemoteChecks, seenTip: s
   const notes = verdictNotes(verdict, crossed);
   if (NOTHING_THERE.includes(verdict.kind)) return { check: null, lines: notes };
   const tip = verdict.kind === "deletable" ? verdict.tip : null;
-  return { check: { tip, checked: tip !== null && tip === seenTip, help: notes.join("。"), retry: verdict.kind === "unknown" }, lines: [] };
+  return { check: { tip, checked: tip !== null && tip === seenTip, help: notes.join("。"), retry: verdict.kind === "unknown" || verdict.kind === "move_base" }, lines: [] };
 }
 
 /** GitHub 側を消す頼み（選んでいない・選んだときと先が違う・消せないなら null） */

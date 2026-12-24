@@ -121,6 +121,14 @@ export type ChatEventData =
       to: WorkplaceRef;
       reason: WorkplaceMoveReason;
       carried?: true;
+      /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら付けない） */
+      carry?: WorkplaceCarry;
+      /** 元に選んだブランチ（名前）が消えていたので、予約したときのコミットから作った */
+      base_gone?: string;
+      /** 変更を持っていったとき、元の作業場所に残った、中の別のリポジトリ（サブモジュールなど） */
+      submodules_left?: string[];
+      /** 変更を持っていったとき、元の作業場所から外せず、両方にある新しいファイル */
+      copies_left?: string[];
       backed_up?: true;
       /** 元の作業場所で動いている内蔵ターミナル（止めずに残した。AI が移したとき） */
       running?: string[];
@@ -151,6 +159,26 @@ export interface WorkplaceRef {
   worktree_path: string | null;
   branch: string | null;
   dir: string;
+}
+
+/** 持っていった変更のうち直すファイル（リポジトリの一番上からのパスと、移した直後の中身の印。ファイルがなければ null） */
+interface CarriedFile {
+  path: string;
+  hash: string | null;
+}
+
+/**
+ * 持っていった変更が、そのままでは入らなかったとき。unresolved: 移した先の中身とぶつかったファイル / blocked: 移した先に別の中身があり、入らなかった新しいファイル /
+ * unstaged: ステージの状態が元どおりでない / untaken: 移した先のマージの決まり（.gitattributes）のために入らず、移した先の中身のままのファイル（なければ付けない） /
+ * stage_only: ステージの状態を戻せず、ステージしたときだけの中身が入らなかったファイル（なければ付けない） / backup: 控えのコミットの番号
+ */
+export interface WorkplaceCarry {
+  unresolved: CarriedFile[];
+  blocked: CarriedFile[];
+  unstaged: boolean;
+  untaken?: string[];
+  stage_only?: string[];
+  backup: string;
 }
 
 /**

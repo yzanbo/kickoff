@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { GitApi } from "@/features/git/core/index";
+import type { BranchRenamed, GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
 import { mergePreview, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
@@ -12,6 +12,7 @@ import { gitCompare, gitCompareDiff } from "@/features/git/core/compare";
 import { forcePushPreview } from "@/features/git/core/forcePush";
 import { pushBranch, pushDestinationSchema, pushTargetInfo } from "@/features/git/core/push";
 import { resetIntoTrash, resetPreview } from "@/features/git/core/resetTrash";
+import type { MoveBases } from "@/features/chat/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { gitContract } from "@shared/git/contract";
 import type { Project } from "@shared/projects/types";
@@ -35,8 +36,8 @@ async function gitAction(dir: string, action: () => Promise<void>) {
 const refName = z.string().trim().min(1).max(255);
 /** まとめて当てるコミット（履歴で選んだもの。当てる順に並べる） */
 const commitHashes = z.array(refName).min(1).max(1000);
-/** 退避の名前（"stash@{0}" の形だけ） */
-const stashRef = z.string().regex(/^stash@\{\d+\}$/);
+/** 退避のコミット（省かない番号だけ） */
+const stashHash = z.string().regex(/^[0-9a-f]{40,64}$/);
 
 /** ブランチ・タグの操作の本文（履歴の左の一覧・コミットのチップの右クリック） */
 const branchActionSchema = z.discriminatedUnion("action", [
@@ -58,9 +59,9 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_tag"), name: refName, remote: z.boolean() }),
   z.object({ action: z.literal("force_push"), branch: refName, expect: commitHash }),
   z.object({ action: z.literal("stash_save"), message: z.string().max(10_000).nullable(), include_untracked: z.boolean() }),
-  z.object({ action: z.literal("stash_pop"), ref: stashRef }),
-  z.object({ action: z.literal("stash_apply"), ref: stashRef }),
-  z.object({ action: z.literal("stash_drop"), ref: stashRef }),
+  z.object({ action: z.literal("stash_pop"), hash: stashHash }),
+  z.object({ action: z.literal("stash_apply"), hash: stashHash }),
+  z.object({ action: z.literal("stash_drop"), hash: stashHash }),
   z.object({ action: z.literal("cherry_pick"), hashes: commitHashes }),
   z.object({ action: z.literal("revert"), hashes: commitHashes }),
   z.object({ action: z.literal("reset"), to: refName, mode: z.enum(GIT_RESET_MODES) }),
@@ -77,12 +78,16 @@ const hashParam: Param<string> = { parse: (raw) => raw };
  * 作業場所の Git（ソース管理の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。操作するフォルダは取り決めの workdir: true が ?worktree= から解く。
  * ファイルの一覧・中身は files の routes/files.ts、ワークツリーは worktrees の routes/worktrees.ts
  */
-export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, trash, commitSearch }: {
+export function gitRoutes({ remoteGit, projectParam, withRepoLock, branchRenamed, moveBases, autoFetch, trash, commitSearch }: {
   remoteGit: RemoteGit;
   /** リセットで外れたコミットを入れる Kickoff のゴミ箱 */
   trash: Pick<TrashApi, "addRecord" | "items">;
   projectParam: Param<Project>;
   withRepoLock: GitApi["withRepoLock"];
+  /** 登録されたもの（GitApi.onBranchRenamed）を順に呼ぶ */
+  branchRenamed: BranchRenamed;
+  /** 移る予約の元に選んだブランチは消さない */
+  moveBases: Pick<MoveBases, "assertFree">;
   autoFetch(dir: string, run: () => Promise<void>): Promise<void>;
   /** ⌘K のコミットの検索（作業場所ごとの記録を持つもの。コアに 1 つ） */
   commitSearch: CommitSearch;
@@ -170,8 +175,9 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, tr
       query: workdirQuery,
       body: branchActionSchema,
       run: ({ workdir: dir, body, projectId: project }) => withRepoLock(dir, "user", async () => {
-        const run = () => runBranchAction(dir, body, remoteGit);
+        const run = () => runBranchAction(dir, body, remoteGit, (refs) => moveBases.assertFree(dir, refs));
         const { conflicts, trashed } = body.action === "reset" ? await resetIntoTrash(trash, project, dir, body.to, run) : { ...(await run()), trashed: null };
+        if (body.action === "rename_branch") await branchRenamed(dir, body.branch, body.name);
         return { status: await gitStatus(dir), conflicts, trashed };
       }),
     },

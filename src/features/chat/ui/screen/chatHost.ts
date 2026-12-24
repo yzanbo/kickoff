@@ -17,8 +17,6 @@ export interface NewChatSeed {
   attachments: Attachment[];
   /** 作るチャットに結び付ける GitHub の issue・PR（GitHub の画面の「新しいチャット」） */
   github?: GitHubLink;
-  /** 初めの作業場所を新しいワークツリーにするときのブランチ名（GitHub の画面で「新しいワークツリー」を選んだとき） */
-  newWorktreeBranch?: string;
 }
 
 /** 右の欄の殻を外から動かす API（右の欄の殻が handleRef に入れる） */

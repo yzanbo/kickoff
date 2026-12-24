@@ -1,7 +1,7 @@
 // タスクのブランチの名前: 初めの名前・接頭辞の切り替え（二重接頭辞防止）・AI の案・ワークツリーと重ねない
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { aiTaskBranch, applyTaskBranchPrefix, resolveTaskBranchSuggestion, splitTaskBranch, taskBranchBase, unusedBranch } from "./branches";
+import { aiTaskBranch, applyTaskBranchPrefix, resolveTaskBranchSuggestion, splitTaskBranch, taskBranchBase } from "./branches";
 
 test("AI の案は task/0095- のあとに付け、案が同じ番号で始まっていれば重ねない。空なら null", () => {
   assert.equal(taskBranchBase(95), "task/0095");
@@ -115,10 +115,4 @@ test("AI 提案の解決: 文になっている答え（利用上限の知らせ
   assert.deepEqual(resolveTaskBranchSuggestion(116, "Add review target", editable), { prefix: null, suffix: "0116-add-review-target", branch: "0116-add-review-target" });
   // 「.」の後ろに空白がなければ文の区切りとみなさない（名前の「.」はいまどおり「-」に整える）
   assert.deepEqual(resolveTaskBranchSuggestion(116, "release/v1.2-fix", editable), { prefix: null, suffix: "release/0116-v1-2-fix", branch: "release/0116-v1-2-fix" });
-});
-
-test("ワークツリーが使っている名前なら -2・-3 を付ける", () => {
-  assert.equal(unusedBranch("task/0095-chat", ["main", null]), "task/0095-chat");
-  assert.equal(unusedBranch("task/0095-chat", ["task/0095-chat"]), "task/0095-chat-2");
-  assert.equal(unusedBranch("task/0095-chat", ["task/0095-chat", "task/0095-chat-2"]), "task/0095-chat-3");
 });

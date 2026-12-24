@@ -175,7 +175,7 @@ export function createTaskStart(d: TaskStartDeps) {
       try {
         chat = await d.startChat(project, {
           prompt: body.text,
-          newWorktreeBranch: body.new_worktree_branch,
+          ...(body.new_worktree_branch !== undefined ? { newWorktree: { branch: body.new_worktree_branch, base: body.new_worktree_base ?? null } } : {}),
           worktreePath: body.worktree_path,
           ...(body.provider !== undefined ? { provider: body.provider } : {}),
           ...(body.options !== undefined ? { options: body.options } : {}),

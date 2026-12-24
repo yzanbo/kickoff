@@ -136,7 +136,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const visuals = slot("visuals", () => createVisuals({ chat: chat().api }));
   const remoteImages = slot("remoteImages", () => createRemoteImages(k, { chat: chat().api, childChats: childChats().api, projects: projects().api }, env.remoteImages));
   const providerSwitch = slot("providerSwitch", () => createProviderSwitch(k, { chat: chat().api, uploads: attachments().api.uploads, providerHandoffs: providerHandoffs() }));
-  const workplaceMove = slot("workplaceMove", () => createWorkplaceMove(k, { chat: chat().api, ai: ai().api, projects: projects().api, uploads: attachments().api.uploads }));
+  const workplaceMove = slot("workplaceMove", () => createWorkplaceMove(k, { chat: chat().api, ai: ai().api, projects: projects().api, uploads: attachments().api.uploads, trash: trash().api }));
   const queue = slot("queue", () => createQueue({ chat: chat().api }));
   const projectTrust = slot("projectTrust", () => createProjectTrust(k, { projects: projects().api, ai: ai().api, chat: chat().api }));
   // タスクにつながるかは、判定のたびに chat を通して引く（tasks はあとで作るので、始めるのは全部を作り終えてから）

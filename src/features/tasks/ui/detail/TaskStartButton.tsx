@@ -48,7 +48,7 @@ function TaskStartButton({
 }) {
   // 中の ref は分けて受ける（オブジェクトのまま pop.anchor を ref に渡すと React Compiler が外す）
   const { anchor, ...pop } = usePopover();
-  const s = useTaskStart(projectId, detail, button, state, freeze);
+  const s = useTaskStart(projectId, detail, button, state, freeze, pop.open);
   const blocked = startLockOf(detail.task.lock, pop.open);
   const close = () => {
     pop.close();

@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
+import type { MoveBases } from "@/features/chat/core/index";
 import type { StoredTrashItem, TrashApi } from "@/features/trash/core/index";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { ratioProgress } from "@/foundation/core/files/copyTree";
@@ -49,6 +50,7 @@ export interface DiscardPlan {
   branchTip: string | null;
   /** 消すブランチ（消さなければ null。消すなら branchTip も要る = 控えのないまま消さない） */
   deleteBranch: string | null;
+  moveBases: Pick<MoveBases, "assertFree">;
   /** ブランチを消すのを、リポジトリの操作の順番の鍵の中でする */
   withRepoLock<T>(run: () => Promise<T>): Promise<T>;
 }
@@ -80,7 +82,7 @@ export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Pr
   try {
     await saveBranchRef(plan.repo, item.id, tip);
     saved = true;
-    if (deleteBranch && tip) await plan.withRepoLock(() => deleteSavedBranch(plan.repo, deleteBranch, { trashId: item.id, tip }));
+    if (deleteBranch && tip) await plan.withRepoLock(() => deleteSavedBranch(plan.repo, deleteBranch, { trashId: item.id, tip }, plan.moveBases));
     return { item, branchGone: null, branchKept: null, unsaved: null };
   } catch (e) {
     if (e instanceof BranchGoneError) return { item, branchGone: e, branchKept: null, unsaved: null };

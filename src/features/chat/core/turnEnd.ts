@@ -38,6 +38,8 @@ export interface TurnEndTask {
   folder?: string;
   /** 作業中の様子に出す作業場所の移動の予約 */
   shown?: WorkplaceMoveReservation;
+  /** 元に選んだブランチの名前が変わった（to = 新しい完全な名前）。行うことを新しい名前にし、見せるものを返す */
+  renameBase?(to: string): Pick<TurnEndTask, "label" | "shown">;
 }
 
 export interface TurnEndDeps {
@@ -108,6 +110,17 @@ export class TurnEndTasks {
   /** 予約で片付けるフォルダ */
   reservedFolders(): Set<string> {
     return new Set([...this.tasks.values()].flat().flatMap((t) => (t.folder ? [t.folder] : [])));
+  }
+
+  /** 移る予約の元に選んだブランチ（完全な名前）と、予約したチャット */
+  reservedBases(): { chatId: number; ref: string }[] {
+    return [...this.tasks].flatMap(([chatId, tasks]) => tasks.flatMap((t) => (t.shown?.base_ref ? [{ chatId, ref: t.shown.base_ref }] : [])));
+  }
+
+  /** 元に選んだブランチの名前が変わったら、予約と作業中の様子を新しい名前にする */
+  renameBase(chatId: number, from: string, to: string) {
+    for (const task of this.tasks.get(chatId) ?? []) if (task.shown?.base_ref === from) Object.assign(task, task.renameBase?.(to));
+    this.show(chatId);
   }
 
   /** 1 回の実行が終わった（turn_ended より前）: 送信待ちを先に止める予約があれば止める */

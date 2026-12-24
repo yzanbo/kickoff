@@ -90,6 +90,9 @@ test("同じブランチを 2 回消した件は、片方を戻したあと、�
 test("取り出している作業場所があるブランチ・ないブランチは消さず、ゴミ箱にも残さない。消す途中で断られたら控えを取り消す", async () => {
   const { ctx, repo, git, tip, shaOf } = projectWithFeat();
   await assert.rejects(removeBranch(ctx, "main"), /取り出しているので消せません/);
+  // git switch MAIN と打つと、作業場所の答えも「MAIN」になる（Mac では同じブランチ）
+  git("symbolic-ref", "HEAD", "refs/heads/MAIN");
+  await assert.rejects(removeBranch(ctx, "main"), /取り出しているので消せません/);
   await assert.rejects(removeBranch(ctx, "nothing"), /見つかりません/);
   // 参照を書きかけの印があると、git はブランチを消せない
   fs.writeFileSync(path.join(repo, ".git", "refs", "heads", "feat.lock"), "");

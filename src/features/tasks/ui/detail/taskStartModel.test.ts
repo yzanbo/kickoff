@@ -121,13 +121,15 @@ test("ブランチの名前を聞く AI: 頼む先のチャットの AI、新し
   assert.equal(branchAskProviderOf(null, undefined, statuses), null);
 });
 
-test("始める手順: 新しいチャット・いまあるチャット（新しいワークツリーへ移すならブランチ）。頼む文・ブランチが空なら始められない", () => {
-  assert.deepEqual(startPlanOf("new", "current", "task/0001", "  調べて  "), { kind: "new_chat", text: "調べて", branch: null, worktreePath: null });
-  assert.deepEqual(startPlanOf("new", "new_worktree", " task/0001 ", "実行して"), { kind: "new_chat", text: "実行して", branch: "task/0001", worktreePath: null });
-  assert.deepEqual(startPlanOf(3, "new_worktree", "task/0001", "実行して"), { kind: "existing", chatId: 3, text: "実行して", branch: "task/0001", worktreePath: null });
-  assert.deepEqual(startPlanOf(3, "current", "", "続けて"), { kind: "existing", chatId: 3, text: "続けて", branch: null, worktreePath: null });
-  assert.equal(startPlanOf(3, "current", "task/0001", "   "), null);
-  assert.equal(startPlanOf("new", "new_worktree", "  ", "実行して"), null);
+const MADE = { branch: "task/0001", base: { kind: "branch", ref: "refs/heads/main" } } as const;
+
+test("始める手順: 新しいチャット・いまあるチャット（新しいワークツリーへ移すなら、作るもの）。頼む文が空・作るものが決まっていないなら始められない", () => {
+  assert.deepEqual(startPlanOf("new", "current", MADE, "  調べて  "), { kind: "new_chat", text: "調べて", newWorktree: null, worktreePath: null });
+  assert.deepEqual(startPlanOf("new", "new_worktree", MADE, "実行して"), { kind: "new_chat", text: "実行して", newWorktree: MADE, worktreePath: null });
+  assert.deepEqual(startPlanOf(3, "new_worktree", MADE, "実行して"), { kind: "existing", chatId: 3, text: "実行して", newWorktree: MADE, worktreePath: null });
+  assert.deepEqual(startPlanOf(3, "current", null, "続けて"), { kind: "existing", chatId: 3, text: "続けて", newWorktree: null, worktreePath: null });
+  assert.equal(startPlanOf(3, "current", MADE, "   "), null);
+  assert.equal(startPlanOf("new", "new_worktree", null, "実行して"), null);
   assert.equal(startButtonLabel(false), "始める");
   assert.equal(startButtonLabel(true), "送信待ちに入れる");
 });
@@ -192,8 +194,8 @@ test("レビューの作業場所: review は impl_workplace で固定するた�
   assert.equal(placeOf("current", choice), "current");
   assert.equal(placeOf("new_worktree", choice), "task_worktree");
   // 新しいチャットは実行したワークツリーのフォルダで、本体を選べばフォルダなし
-  assert.deepEqual(startPlanOf("new", "task_worktree", "", " 見て ", choice), { kind: "new_chat", text: "見て", branch: null, worktreePath: "/wt/run" });
-  assert.deepEqual(startPlanOf("new", "current", "", "見て", choice), { kind: "new_chat", text: "見て", branch: null, worktreePath: null });
+  assert.deepEqual(startPlanOf("new", "task_worktree", null, " 見て ", choice), { kind: "new_chat", text: "見て", newWorktree: null, worktreePath: "/wt/run" });
+  assert.deepEqual(startPlanOf("new", "current", null, "見て", choice), { kind: "new_chat", text: "見て", newWorktree: null, worktreePath: null });
 });
 
 test("reviewedWorkplaceOf: 最新完了レビューの作業場所（読み込み中・ワークツリー・本体・利用不可・不明）を見分ける", () => {
@@ -251,6 +253,6 @@ test("［実行する］の作業場所: 前に実装したワークツリーを
 
   // 選べば、そのワークツリーのフォルダで始める（いまあるチャットは移してから）
   const choice = placeChoiceOf("execute", true, { worktree_path: null }, null, impl);
-  assert.deepEqual(startPlanOf(3, "task_worktree", "", "実行して", choice), { kind: "existing", chatId: 3, text: "実行して", branch: null, worktreePath: "/wt/run" });
-  assert.deepEqual(startPlanOf("new", "task_worktree", "", "実行して", choice), { kind: "new_chat", text: "実行して", branch: null, worktreePath: "/wt/run" });
+  assert.deepEqual(startPlanOf(3, "task_worktree", null, "実行して", choice), { kind: "existing", chatId: 3, text: "実行して", newWorktree: null, worktreePath: "/wt/run" });
+  assert.deepEqual(startPlanOf("new", "task_worktree", null, "実行して", choice), { kind: "new_chat", text: "実行して", newWorktree: null, worktreePath: "/wt/run" });
 });

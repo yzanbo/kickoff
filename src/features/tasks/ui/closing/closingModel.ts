@@ -1,6 +1,7 @@
 // 片付けの選び（チャットのアーカイブ・ワークツリーとブランチごとの残す/消す）の計算: 選択肢・注意・結果の文。
 // 部品は ClosingFields.tsx、送る形は closingPicksModel.ts、選びを持って送るのは useClosing.ts、GitHub 側は remoteChecksModel.ts。何が残っているか（計画）はコアの tasks/core/closing/plan.ts
 import { formatTaskNumber, TASK_STATE_LABELS } from "@shared/chat/chatTask";
+import { movingFromNote } from "@shared/chat/chatLive";
 import { ARCHIVED_EXPIRY_NOTE } from "@shared/chat/expiry";
 import { pinnedIncludedNote } from "@shared/chat/family";
 import { closingKey, worktreeNameOf, type BranchDrift, type BranchItem, type ClosingBody, type ClosingItem, type ClosingPlan, type ClosingResult, type OtherTask, type WorktreeItem } from "@shared/tasks/closing";
@@ -46,7 +47,7 @@ const selectionOf = (s: ClosingSelection, item: ClosingItem): ItemSelection => s
 export const effectiveOf = (s: ClosingSelection, item: ClosingItem): ItemSelection => {
   const selected = selectionOf(s, item);
   const look = lookOf(item);
-  return selected.folder === look.folder && selected.branch === look.branch && choicesOf(item).some(([value]) => value === selected.choice) ? selected : { ...selected, choice: "keep" };
+  return selected.folder === look.folder && selected.branch === look.branch && choicesOf(item).some(([value]) => value === selected.choice) && !(selected.choice === "both" && movingNoteOf(item) !== null) ? selected : { ...selected, choice: "keep" };
 };
 
 const withItem = (s: ClosingSelection, item: ClosingItem, patch: Partial<ItemSelection>): ClosingSelection => ({ ...s, items: { ...s.items, [closingKey(item)]: { ...selectionOf(s, item), ...patch } } });
@@ -81,6 +82,10 @@ export interface ClosingItemView {
 /** 項目の呼び名 */
 export const nameOf = (item: ClosingItem): string => (item.kind === "worktree" ? worktreeNameOf(item) : item.branch);
 
+/** ブランチを消せない理由（移る予約の元に選ばれている。ワークツリーだけなら消せる。なければ null） */
+const movingNoteOf = (item: ClosingItem): string | null =>
+  item.kind === "remote_branch" || item.branch === null || item.moving_from === null ? null : movingFromNote(item.branch, item.moving_from);
+
 /** 消すほうを選べない理由 */
 export function lockedReasonOf(item: ClosingItem): string | null {
   if (item.kind !== "worktree") return null;
@@ -109,6 +114,7 @@ function aboutOf(item: ClosingItem, checks: RemoteChecks): string[] {
     item.kind === "remote_branch" ? remoteOnlyAbout(item, checks) : DRIFT_NOTES[item.drift],
     also_in.length > 0 && `ほかのタスク（${also_in.map(taskText).join("・")}）でも使っています`,
     lockedReasonOf(item),
+    movingNoteOf(item),
   ];
   return lines.filter((line): line is string => typeof line === "string");
 }
@@ -163,7 +169,7 @@ export function closingItemView(item: ClosingItem, selection: ClosingSelection, 
     title: `${TITLES[item.kind]}「${nameOf(item)}」`,
     path: item.kind === "worktree" ? item.path : null,
     choice,
-    options: choicesOf(item).map(([value, label]) => ({ value, label, disabled: value !== "keep" && locked })),
+    options: choicesOf(item).map(([value, label]) => ({ value, label, disabled: value !== "keep" && (locked || (value === "both" && movingNoteOf(item) !== null)) })),
     about: aboutOf(item, checks),
     notes: [...(choice === "keep" || item.kind === "remote_branch" ? [] : notesOf(item, choice)), ...(check?.checked ? [remoteNoteOf(item)] : [])],
     extras:

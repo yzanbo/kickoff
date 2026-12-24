@@ -1,6 +1,8 @@
 // 作業場所の土台の登録先（Kernel.workplace）。上の機能が登録する関数を 1 つに持つ（モジュールの変数に登録を持たない。
 // テストは同じプロセスでファイルを続けて流すので、前のテストの登録が残らないように）
+import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import { Conflict } from "@/foundation/core/errors";
+import type { ResolvedBase } from "./bases";
 import { git, type Git } from "./git";
 
 /** 包む先のプロジェクト（使う欄だけ） */
@@ -23,8 +25,12 @@ export type RemoteGit = (cwd: string, opts?: { timeout?: number }) => Git;
 
 /** 作業場所を作る人（worktrees が登録する） */
 export interface WorkplaceCreator {
-  /** いまのコミット（fromDir）から、新しいブランチのワークツリーを作る。実行環境の用意（ポートの範囲など）もここで */
-  createWorktree(target: { projectId: number; repoPath: string }, branch: string, fromDir: string): Promise<{ folder: string }>;
+  /**
+   * ブランチのワークツリーを作る。origin.base = 新しいブランチの元（null なら fromDir のいまのブランチ。もうあるブランチの名前なら、それを取り出す）。
+   * onlyNew = 新しいブランチだけを作る（もうあるブランチ・ワークツリーは使わずに断る。確かめたあとでほかが同じ名前で作ったとき、それを自分のものとして使う・片付けるのを防ぐ）。
+   * 頼まれた元といまの様子が食い違えば作らずに断る。実行環境の用意（ポートの範囲など）もここで。base は作った元（取り出しただけなら null）
+   */
+  createWorktree(target: { projectId: number; repoPath: string }, branch: string, origin: { base: WorktreeBase | null; fromDir: string; onlyNew: boolean }): Promise<{ folder: string; base: ResolvedBase | null }>;
 }
 
 export interface WorkplaceKit {

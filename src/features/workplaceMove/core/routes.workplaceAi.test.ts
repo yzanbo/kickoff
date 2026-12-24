@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
-import { gitIn } from "@/foundation/core/testing/gitRepo";
+import { addSubmodule, gitIn } from "@/foundation/core/testing/gitRepo";
 import { allowCarry as allow, busyTurn, continuations, duringMove, mainChat } from "@/features/workplaceMove/core/testing";
 import { chatOf, eventsOf, isBusy, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
 
@@ -17,7 +17,7 @@ test("予約は作業中の様子に出し、作業が終わったら新しい�
   const { tools, release } = await busyTurn(ctx, chatId);
   const answer = await tools.move({ to: "new_worktree", branch: "feat/ai", continuation: "feat/ai で a.txt を直す" }, allow);
   assert.match(answer, /予約しました。この作業が最後まで終わったら、Kickoff がこのチャットを新しいワークツリー（feat\/ai）へ移し、続きの指示を送ります/);
-  assert.deepEqual((await liveOf(ctx, chatId)).workplace_move, { label: "新しいワークツリー（feat/ai）", carry: false, continuation: true });
+  assert.deepEqual((await liveOf(ctx, chatId)).workplace_move, { label: "新しいワークツリー（feat/ai）", new_branch: "feat/ai", base_ref: null, carry: false, continuation: true });
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "利用者の次の指示", when: "later" } });
   release();
   await until(async () => (await continuations(ctx, chatId)).length === 1 && !(await isBusy(ctx, chatId)) && (await chatOf(ctx, chatId)).status === "completed" && provider.prompts.at(-1) === "利用者の次の指示");
@@ -113,12 +113,17 @@ test("ツールの確かめ: 持っていくのは新しいワークツリーだ
   let asked: string[] | null = null;
   await tools.move({ to: "new_worktree", branch: "feat/clean", carry: true }, async (r) => ((asked = r.files), true));
   assert.equal(asked, null);
+  // サブモジュールの中の変更は持っていけないので、それだけなら聞かずに、残ることを返す
+  const sub = addSubmodule(project.repo_path, "sub");
+  fs.writeFileSync(path.join(sub.dir, "in.txt"), "changed\n");
+  assert.match(String(await tools.move({ to: "new_worktree", branch: "feat/clean", carry: true }, async (r) => ((asked = r.files), true))), /元の作業場所に残します: sub/);
+  assert.equal(asked, null);
   fs.writeFileSync(path.join(project.repo_path, "a.txt"), "changed\n");
   await assert.rejects(
-    tools.move({ to: "new_worktree", branch: "feat/carry", carry: true }, async (r) => ((asked = r.files), false)),
+    tools.move({ to: "new_worktree", branch: "feat/carry", carry: true }, async (r) => ((asked = [...r.files, ...r.submodules]), false)),
     /利用者が変更を持っていくのを断った/,
   );
-  assert.deepEqual(asked, ["a.txt"]);
+  assert.deepEqual(asked, ["a.txt", "sub"]);
   assert.equal((await liveOf(ctx, chatId)).workplace_move!.carry, false);
   release();
 });
@@ -207,7 +212,7 @@ test("移す先にもういるときも、続きを送る直前の取り消し�
     const { tools, release } = await busyTurn(ctx, chatId);
     await tools.move({ to: "worktree", worktree: "feat/there", continuation: "続き" }, allow);
     // 作業が終わる前に、ほかの道で同じ所へ移っていた
-    ctx.store.chats.setWorkplace(chatId, wt.path, "feat/there");
+    ctx.store.chats.write(chatId, { worktree_path: wt.path, branch: "feat/there" });
     release();
     await until(async () => asked === 1 && !(await isBusy(ctx, chatId)) && (cancelled || (await continuations(ctx, chatId)).length === 1));
     assert.deepEqual(await continuations(ctx, chatId), cancelled ? [] : ["続き"]);

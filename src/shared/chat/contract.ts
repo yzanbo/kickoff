@@ -23,7 +23,7 @@ export interface TodoResolutionInput {
 export const chatContract = {
   /** プロジェクトのチャット（絞り込みは全プロジェクトの一覧と同じ） */
   "GET /api/projects/:projectId/chats": route<never, Chat[], ChatListQuery>({ access: "device" }),
-  /** 新しいチャットを始める（new_worktree_branch があれば本体のいまのコミットからワークツリーを作る） */
+  /** 新しいチャットを始める（new_worktree_branch があれば new_worktree_base の元からワークツリーを作る） */
   "POST /api/projects/:projectId/chats": route<NewChatBody, Chat>({ status: 201, access: "device" }),
   /** GitHub の issue・PR を結び付ける（並び順は変えない） */
   "PUT /api/chats/:chatId/github": route<GitHubLink, Chat>(),

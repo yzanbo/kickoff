@@ -4,6 +4,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { StalePromptReset } from "@/features/tasks/ui/settings/StalePromptNote";
+import { BaseBranchField } from "./BaseBranchField";
 import { BranchNameField } from "./BranchNameField";
 import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
@@ -119,7 +120,12 @@ function PlaceCard({ s }: { s: TaskStartState }) {
                 {o.blocked !== null && <span className="muted small">{o.blocked}</span>}
               </span>
             </label>
-            {o.place === "new_worktree" && s.place === "new_worktree" && <BranchNameField b={s.branch} projectId={s.projectId} common={s.common} />}
+            {o.place === "new_worktree" && s.place === "new_worktree" && (
+              <>
+                <BranchNameField b={s.branch} projectId={s.projectId} common={s.common} />
+                <BaseBranchField base={s.base} />
+              </>
+            )}
           </Fragment>
         ))}
       </fieldset>

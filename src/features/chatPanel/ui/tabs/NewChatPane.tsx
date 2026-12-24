@@ -4,16 +4,17 @@ import { taskTitle } from "@shared/chat/chatTask";
 import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
-import { WorkplacePicker } from "@/foundation/ui/workplace/WorkplacePicker";
-import { isGoneWorktree, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
+import { WorkplacePicker } from "./WorkplacePicker";
+import { draftPlaceOf, placeOfDraft, startPlaceOf } from "./newChatPlaceModel";
+import { newWorktreeBaseNote, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { checkBusyWorkplace, useChats, chatsApi, BusyNeighborsNotice, ChatRestrictionsControl, RestrictionNotice, useBusyNeighbors, useDraftRestrictions, useDraftRestrictionsPopover } from "@/features/chat/ui";
 import { appendDraft, claimVoiceHandoff, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
-import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
+import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
 import { AgentSplit } from "@/features/chatPanel/ui/agents/AgentSplit";
 import { draftScope } from "@/features/panel/ui";
 import type { SidePanelHandle } from "@/features/chat/ui";
-import { useProjects, useIsCommonProject, ProjectPicker } from "@/features/projects/ui";
+import { useProjects, useIsCommonProject, useLiveWorktree, ProjectPicker } from "@/features/projects/ui";
 import { groupNameIn, useGroups, GroupPicker } from "@/features/groups/ui";
 import { useTrustGate } from "@/features/projectTrust/ui";
 import { wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
@@ -44,7 +45,7 @@ export function NewChatPane({ draftKey, visible = true, onCreated, onProjectChan
 }
 
 function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit<Props, "draftKey" | "visible"> & { draft: NewChatDraft; visible: boolean }) {
-  const { key: draftKey, projectId, group, title, worktree, seed, task } = saved;
+  const { key: draftKey, projectId, group, title, seed, task } = saved;
   const { projectsById, loaded: projectsLoaded } = useProjects();
   // 右の欄の操作（流れの中のカードへ移ることがないので、受け取るだけ）
   const side: MutableRefObject<SidePanelHandle | null> = useRef(null);
@@ -57,22 +58,16 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   const options = useChatOptions({ projectId, provider });
   const chats = useChats({ projectId });
   // 作業場所（初めは本体か、作業場所別のまとまりから始めたときはそのワークツリー。並行して進めたいときにワークツリーを選ぶ）
-  // GitHub の issue から「新しいワークツリー」で始めたときは、そのブランチ名の新しいワークツリー（送ったときに作る）
-  const initialPlace = (): WorkplaceChoice => (worktree ? { kind: "existing", path: worktree } : seed?.newWorktreeBranch ? { kind: "new", branch: seed.newWorktreeBranch } : { kind: "main" });
-  const [place, setPlace] = useState<WorkplaceChoice>(initialPlace);
-  // 作業場所を選び直したら、タブのまとまり（作業場所別）も合わせる
+  // 新しいワークツリーを選んだ・「AI に渡す」で選んで始めたときは、下書きに残した名前と元で、送ったときに作る
+  const [place, setPlace] = useState<WorkplaceChoice>(() => placeOfDraft(saved));
+  // 作業場所を選び直したら、下書きとタブのまとまり（作業場所別）も合わせる
   const changePlace = (next: WorkplaceChoice) => {
     setPlace(next);
-    patchNewChatDraft(draftKey, { worktree: next.kind === "existing" ? next.path : undefined });
+    patchNewChatDraft(draftKey, draftPlaceOf(next));
   };
-  // 初めの作業場所がもうないワークツリー（作業場所が消えたチャットの右クリックから始めた・下書きを残しているうちに消えた）なら本体に直す
-  // （チップは本体に見えるのに、送るとコアが断るため。下書きの作業場所も直す）
-  const worktrees = useWorktrees(projectId);
-  const gone = place.kind === "existing" && isGoneWorktree(worktrees, place.path);
-  const resetGonePlace = useEffectEvent(() => changePlace({ kind: "main" }));
-  useEffect(() => {
-    if (gone) resetGonePlace();
-  }, [gone]);
+  // 初めの作業場所がもうないワークツリー（作業場所が消えたチャットの右クリックから始めた・下書きを残しているうちに消えた）なら本体に直して知らせる
+  // （チップは本体に見えるのに、送るとコアが断るため。下書きの作業場所も直す）。作ったばかりのものは手元の一覧にまだないので、取り直して確かめてから
+  useLiveWorktree(projectId, place.kind === "existing" ? place.path : null, { skip: false, onGone: () => changePlace({ kind: "main" }) });
   // 同じ作業場所で作業中のほかのチャットの数（同じファイルを触るとぶつかる。チャットの画面と同じ数え方・同じ知らせ）
   const busyNeighbors = useBusyNeighbors(projectId, workplacePath(place));
   // プロジェクトの信頼の確かめ（信頼するか決めるまで送れない。新しいワークツリーはまだないので本体の設定で聞く）
@@ -118,11 +113,11 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
     let target = place;
     const path = workplacePath(place);
     if (!common && path !== undefined) {
-      const choice = await checkBusyWorkplace(projectId, path);
+      const choice = await checkBusyWorkplace(projectId, path, { onExisting: "checkout" });
       if (!choice) throw new SendCancelled();
       if (choice !== "here") {
-        target = { kind: "new", branch: choice.branch };
-        setPlace(target);
+        target = { kind: "new", ...choice };
+        changePlace(target);
       }
     }
     const chat = await chatsApi.startChat(projectId, {
@@ -135,7 +130,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
       github: seed?.github,
       task_number: task?.number,
       ...restrictions.payload,
-      ...(target.kind === "existing" ? { worktree_path: target.path } : target.kind === "new" ? { new_worktree_branch: target.branch } : {}),
+      ...startPlaceOf(target),
     });
     // 新しいワークツリーを作ったときは、ブランチの一覧をすぐ取り直す
     if (target.kind === "new") worktreesStore.invalidate(projectId);
@@ -144,6 +139,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
     onCreated(chat);
   };
 
+  const placeBase = place.kind === "new" ? newWorktreeBaseNote(place.base) : null;
   const groupBadge = groups.length > 0 && shows("group");
   return (
     <AgentSplit scope={draftScope(draftKey)} handleRef={side}>
@@ -182,7 +178,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           {groupName && <p className="muted small">グループ「{groupName}」に追加されます</p>}
           {seed && <p className="muted small">聞くことを入力欄に入れました。直して送れます{groupBadge && !rowHidden ? "（作成先のグループは上で選べます）" : ""}</p>}
           {seed?.github && <p className="muted small">作るチャットは GitHub の #{seed.github.number} と結び付きます</p>}
-          {place.kind === "new" && <p className="muted small">新しいワークツリー「{place.branch}」を作り、その中で作業します</p>}
+          {place.kind === "new" && <p className="muted small">新しいワークツリー「{place.branch}」を作り、その中で作業します{placeBase && `（${placeBase}）`}</p>}
         </div>
       }
     >

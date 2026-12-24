@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { OUTSIDE } from "@shared/foundation/tracking";
-import { assertBranchName, branchTrackingOf, changedCount, currentBranch, gitCommonDir, gitPrefix, hasRef, headSha, isAncestor, isGitWorkTree, isIgnored, isTracked, readRemotes, readStashes, repoTop, trackingOf } from "./reads";
+import { ancestry, assertBranchName, branchTrackingOf, changedCount, currentBranch, gitCommonDir, gitPrefix, hasRef, headSha, isAncestor, isGitWorkTree, isIgnored, isTracked, readRemotes, readStashes, repoTop, trackingOf } from "./reads";
 
 test("trackingOf・readRemotes: 名前に「/」を含む remote と、その中のブランチに分ける（追いかけていなければ null）", async () => {
   const origin = gitRepo({ files: { "a.txt": "a\n" } });
@@ -141,4 +141,13 @@ test("assertBranchName: git の決まりに合わない名前と「-」で始ま
   await assertBranchName("feat/x");
   await assert.rejects(assertBranchName("bad..name"), /使えない文字/);
   await assert.rejects(assertBranchName("-x"), /使えない文字/);
+});
+
+test("ancestry: 含む・含まないと、どちらかのコミットがなくて調べられないのを分ける", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  git("branch", "old");
+  git("commit", "-q", "--allow-empty", "-m", "2");
+  assert.equal(await ancestry(dir, "old", "main"), true);
+  assert.equal(await ancestry(dir, "main", "old"), false);
+  assert.equal(await ancestry(dir, "f".repeat(40), "main"), null);
 });

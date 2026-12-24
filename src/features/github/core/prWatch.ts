@@ -70,6 +70,8 @@ interface WatchOptions {
    * 失敗してもほかの確かめは止めない）
    */
   alsoCheck?: (project: Project) => Promise<void>;
+  /** GitHub に聞くたびに、取った PR の一覧（target = その連携先）を渡す（ワークツリーの元のブランチのマージを見つける。失敗しても知らせは出す） */
+  onPullRequests?: (project: Project, target: GitHubTarget, prs: readonly BranchPullRequest[]) => Promise<void>;
 }
 
 /**
@@ -209,6 +211,8 @@ export class WorktreePrWatch {
     else this.prs.delete(id);
     if (none && !places.detached) this.opts.store.prNotices.keepOnly(id, []);
     await this.build(id, { forget: true });
+    // 覚えた一覧からの作り直し（build）では渡さない（ブランチを切り替えただけでも走る）
+    if (target && prs && latest()) await this.opts.onPullRequests?.(project, target, prs).catch(() => undefined);
   }
 
   /**

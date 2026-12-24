@@ -16,6 +16,7 @@ import {
   effectivePrChatAction,
   isPrNoticeChat,
   prNoticeBlocked,
+  prNoticeBranchHeld,
   prNoticeDoesNothing,
   prNoticeTitle,
   prNoticeWarnings,
@@ -53,7 +54,7 @@ export function PrCleanupSheet({ session, notice, projectName, chats, onClose }:
   const pinned = pinnedInFamilies(mine, (id) => chats.filter((c) => c.id === id).flatMap((c) => familyOrder(c, known).slice(1)));
   const warnings = prNoticeWarnings(facts.info ?? undefined, running, pinned, worktreeAction, effectiveChatAction);
   const nothing = prNoticeDoesNothing(worktreeAction, effectiveChatAction);
-  const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction);
+  const blocked = prNoticeBlocked(running, worktreeAction, effectiveChatAction) || prNoticeBranchHeld(facts.info ?? undefined, worktreeAction);
   const removing = worktreeAction !== "keep";
   const volumes = downVolumesCheck(facts.env);
   const connections = dropConnectionsCheck(facts.info?.db_connections ?? []);

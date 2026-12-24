@@ -1,5 +1,6 @@
 // 手元のブランチに当たる GitHub 側のブランチを消してよいかの決まり（画面の片付け・AI の後始末・消す直前の見直しで同じ）。
 // 消すと戻せないので、要ることを全部聞けて、マージ済みの PR に入った最後のコミットのままのときだけ「消せる」にする
+import { movingFromNote } from "@shared/chat/chatLive";
 import { OUTSIDE, publishRemoteOf, trackingName, type BranchTracking } from "@shared/foundation/tracking";
 
 /** 聞けた答えか、聞けなかった理由（聞けなかったことを「ない」と取り違えない） */
@@ -45,6 +46,8 @@ export type RemoteVerdict =
   /** GitHub を使っていない */
   | { kind: "none" }
   | { kind: "unknown"; reason: string }
+  /** 手元の控えを元に、チャットが移る予約をしている（消すと控えも消え、元のいちばん新しい中身から作れなくなる） */
+  | { kind: "move_base"; branch: string; chat: string }
   | { kind: "never_pushed" }
   | { kind: "deleted" }
   | { kind: "default" }
@@ -102,6 +105,7 @@ const numbers = (prs: readonly number[]) => prs.map((n) => `#${n}`).join("・");
 const VERDICT_TEXT: { [K in RemoteVerdict["kind"]]: (v: Extract<RemoteVerdict, { kind: K }>) => string | null } = {
   none: () => null,
   unknown: (v) => `GitHub 側を確かめられませんでした（${v.reason}）`,
+  move_base: (v) => movingFromNote(v.branch, v.chat),
   never_pushed: () => "GitHub にはプッシュしていません",
   deleted: () => "GitHub 側は削除済みです",
   default: () => "GitHub の既定のブランチなので、消せません",

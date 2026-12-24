@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { GitHubRemote } from "@shared/git/types";
-import { gitRepo, bareRemote, cloneOf } from "@/foundation/core/testing/gitRepo";
+import { gitIn, gitRepo, bareRemote, cloneOf } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { git } from "@/foundation/core/workplace/git";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
@@ -53,11 +53,13 @@ test("ワークツリー: 同じリポジトリの PR は元のブランチを�
   const { local, theirs, git } = setupRemote();
   const remotes = [remote("origin", "acme/app")];
 
+  // 同じ短い名前のタグがあっても、リモートのブランチから作る
+  git("tag", "origin/fix", "main");
   const same = await checkoutPullWorktree(local, { number: 1, head_ref: "fix", head_repo: "acme/app" }, remotes, "origin", remoteGit, creator(local));
   assert.equal(same.branch, "fix");
   assert.equal(same.main, false);
   assert.equal(fs.readFileSync(path.join(same.path, "a.txt"), "utf8"), "fixed\n");
-  assert.equal(git("rev-parse", "--abbrev-ref", "fix@{upstream}").trim(), "origin/fix");
+  assert.equal(git("rev-parse", "--symbolic-full-name", "fix@{upstream}").trim(), "refs/remotes/origin/fix");
 
   const fork = await checkoutPullWorktree(local, { number: 9, head_ref: "main", head_repo: "someone/app" }, remotes, "origin", remoteGit, creator(local));
   assert.equal(fork.branch, "pr-9");
@@ -88,4 +90,47 @@ test("本体に取り出す: 本体のブランチを PR のブランチ（ほ�
   await checkoutPullWorktree(local, { number: 1, head_ref: "fix", head_repo: "acme/app" }, remotes, "origin", remoteGit, creator(local));
   await assert.rejects(checkoutPullMain(local, { number: 1, head_ref: "fix", head_repo: "acme/app" }, remotes, "origin", remoteGit), /ワークツリー.*本体には取り出せません/);
   assert.equal(git("rev-parse", "--abbrev-ref", "HEAD").trim(), "pr-9");
+});
+
+for (const [name, mine, theirs] of [["同じ名前", "Fix", "fix"], ["「/」の前だけ", "Topic/other", "topic/fix"]]) {
+  test(`大文字・小文字だけ違うブランチ（${name}）が手元にあれば、それを PR のものとして使わず、pr-N で取り出して元のブランチを追いかける`, async () => {
+    const { local, git } = setupRemote();
+    git("push", "-q", "origin", "origin/fix:refs/heads/topic/fix");
+    git("branch", mine, "main");
+    const remotes = [remote("origin", "acme/app")];
+    const pr = { number: 1, head_ref: theirs, head_repo: "acme/app" };
+    const made = await checkoutPullWorktree(local, pr, remotes, "origin", remoteGit, creator(local));
+    assert.equal(made.branch, "pr-1");
+    assert.equal(fs.readFileSync(path.join(made.path, "a.txt"), "utf8"), "fixed\n");
+    assert.equal(git("rev-parse", "--symbolic-full-name", "pr-1@{upstream}").trim(), `refs/remotes/origin/${theirs}`);
+    assert.equal((await checkoutPullWorktree(local, pr, remotes, "origin", remoteGit, creator(local))).path, made.path, "2 回目はあるものを返す");
+    await assert.rejects(checkoutPullMain(local, pr, remotes, "origin", remoteGit), /pr-1 はワークツリー.*本体には取り出せません/);
+    // CI の実行から来て PR がなければ、付ける名前がない
+    await assert.rejects(checkoutPullMain(local, { ...pr, number: 0 }, remotes, "origin", remoteGit), /大文字・小文字だけが違います[\s\S]*名前を変えてから/);
+    assert.equal(git("branch", "--show-current").trim(), "main");
+  });
+}
+
+test("PR のブランチを違う綴り（git switch Fix）で取り出している作業場所があれば、それを返し、2 か所では取り出さない", async () => {
+  const { local, git } = setupRemote();
+  git("config", "core.ignorecase", "true");
+  git("branch", "--track", "fix", "origin/fix");
+  const wt = path.join(path.dirname(local), "typed");
+  git("worktree", "add", "-q", wt, "fix");
+  gitIn(wt)("symbolic-ref", "HEAD", "refs/heads/Fix");
+  forgetWorktrees(local);
+  const pr = { number: 1, head_ref: "fix", head_repo: "acme/app" };
+  const remotes = [remote("origin", "acme/app")];
+  assert.equal(path.basename((await checkoutPullWorktree(local, pr, remotes, "origin", remoteGit, creator(local))).root), "typed");
+  await assert.rejects(checkoutPullMain(local, pr, remotes, "origin", remoteGit), /ワークツリー.*本体には取り出せません/);
+});
+
+test("PR と関わりのない Fix を、本体が git switch fix と打って取り出していても、本体を PR の作業場所として返さない", async () => {
+  const { local, git } = setupRemote();
+  git("config", "core.ignorecase", "true");
+  git("branch", "Fix", "main");
+  git("symbolic-ref", "HEAD", "refs/heads/fix");
+  forgetWorktrees(local);
+  const made = await checkoutPullWorktree(local, { number: 1, head_ref: "fix", head_repo: "acme/app" }, [remote("origin", "acme/app")], "origin", remoteGit, creator(local));
+  assert.deepEqual([made.main, made.branch], [false, "pr-1"]);
 });

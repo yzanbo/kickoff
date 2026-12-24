@@ -2,11 +2,12 @@
 // 一覧・使っているチャット・失うもの・一緒に消せるもの・消すを分けて出す）。消す手順そのものは画面の「消す」と同じ WorktreeRemover
 import type { Chat } from "@shared/chat/types";
 import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
+import { localRef } from "@shared/foundation/worktreeBase";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeLoss } from "@shared/worktrees/loss";
 import type { RemoteBranchTarget, RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
 import type { RunningTerminal } from "@shared/workplaceMove/types";
-import type { WorkplaceHold } from "@/features/chat/core/index";
+import type { MoveBases, WorkplaceHold } from "@/features/chat/core/index";
 import { hasGitWorkplace } from "@/features/projects/core/index";
 import { missingVolumeOf, shownFolderState } from "@/foundation/core/workplace/folderState";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
@@ -60,6 +61,8 @@ export interface WorktreeRemoval {
   /** 消すと失うもの（ワークツリーのないブランチも。also = 一緒に消すもの） */
   lossOf(project: Project, target: LossTarget, also: AlsoDeleting): Promise<WorktreeLoss>;
   extrasOf(worktree: GitWorktree): RemovalExtras;
+  /** そのブランチを元に移る予約をしたチャットの名前（なければ null。あれば、ブランチは消せない） */
+  movingFrom(project: Project, branch: string): Promise<string | null>;
   /** 消す（消せなければ投げる。failedMoves = 本体へ戻したが会話を引き継げなかったチャット・branchDeleted = 手元のブランチも消えた・remoteStarted = GitHub 側を消し始めた・warning = 消えたあとにできなかったこと） */
   remove(project: Project, worktree: GitWorktree, opts: PlannedRemovalOptions): Promise<{ failedMoves: FailedMove[]; branchDeleted: boolean; remoteStarted: boolean; warning: string | null }>;
   /** ワークツリーのないブランチを、控えに入れて消す（取り出している作業場所がある・先が seenTip から動いていれば投げる。warning は remove と同じ） */
@@ -76,6 +79,7 @@ export function createWorktreeRemoval(d: {
   remover: WorktreeRemover;
   stores: Pick<WorktreeStores, "worktreeEnvs">;
   branches: BranchRemoveDeps;
+  moveBases: Pick<MoveBases, "reservedBy">;
   connectionsIn(folder: string): { id: number; name: string }[];
   terminals(): WorktreeTerminalsPort | null;
   remoteBranches: RemoteBranches;
@@ -98,6 +102,7 @@ export function createWorktreeRemoval(d: {
       db_connections: d.connectionsIn(worktree.path).map(({ id, name }) => ({ id, name })),
       terminals: d.terminals()?.in(worktree.root, null) ?? [],
     }),
+    movingFrom: async (project, branch) => (await d.moveBases.reservedBy(project.repo_path, [localRef(branch)]))?.chat ?? null,
     remove: async (project, worktree, opts) => {
       const { failedMoves, outcome, warning } = await d.remover.remove(project, worktree.path, { ...opts, pullMain: false, byChatId: null });
       return { failedMoves, branchDeleted: opts.deleteBranch && outcome.branch !== null && !outcome.branchKept, remoteStarted: outcome.remote !== null, warning };

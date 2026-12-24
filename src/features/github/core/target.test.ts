@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitHubRemote } from "@shared/git/types";
-import { autoGitHubRemote, parseGitHubRemotes, parseGitHubUrl, parsePushRepos, pickGitHubTarget, prHeadOf, readPrHeads, resolveBranchTarget } from "./target";
+import { autoGitHubRemote, linkedRemoteOf, parseGitHubRemotes, parseGitHubUrl, parsePushRepos, pickGitHubTarget, prHeadOf, readPrHeads, resolveBranchTarget } from "./target";
 import { githubHostEnv, parseGhAccounts } from "./account";
 import { repoArgs } from "./pulls";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
@@ -168,4 +168,16 @@ test("gh のアカウント: gh auth status --json hosts のそのホストの�
   assert.deepEqual(parseGhAccounts(json, "GHE.example.com"), [{ login: "corp", active: true, ok: true }]);
   assert.deepEqual(parseGhAccounts(json, "other.example.com"), []);
   assert.deepEqual(parseGhAccounts("not json"), []);
+});
+
+test("マージ先を探すのに足すリモート: 選んだもの・gh で決めたものは確か。最後の手段で選んだだけのものは、origin か upstream があれば確かでない", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  assert.equal(await linkedRemoteOf(dir, null), null);
+  git("remote", "add", "company", "https://github.com/acme/app.git");
+  assert.deepEqual(await linkedRemoteOf(dir, null), { name: "company", sure: true }, "ほかになければ、これが連携先");
+  git("remote", "add", "origin", "https://gitlab.com/me/app.git");
+  assert.deepEqual(await linkedRemoteOf(dir, null), { name: "company", sure: false });
+  assert.deepEqual(await linkedRemoteOf(dir, "company"), { name: "company", sure: true });
+  git("config", "remote.company.gh-resolved", "base");
+  assert.deepEqual(await linkedRemoteOf(dir, null), { name: "company", sure: true });
 });

@@ -135,6 +135,23 @@ test("pendingTranscriptHandoff: 記録で引き継ぐ文（作業場所を移し
   assert.equal(store.events.pendingHandoff(chat.id)?.context ?? null, null);
 });
 
+test("finishedWorkIds: 失敗・手元のコマンド・圧縮だけの実行は、最後まで終わった作業に数えない。AI の交代や会話の消去では途切れない", () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
+  const result = (over: object = {}) => store.events.add(chat.id, { type: "result", status: "completed", session_id: "s", ...over }).id;
+  const first = result();
+  result({ status: "failed" });
+  result({ local_command: true });
+  result({ compact: true });
+  store.events.add(chat.id, { type: "context_cleared" });
+  store.events.add(chat.id, { type: "provider_switched", from: "claude", to: "codex" });
+  assert.deepEqual(store.events.finishedWorkIds(chat.id, first), []);
+  const last = result();
+  assert.deepEqual(store.events.finishedWorkIds(chat.id, first), [last]);
+  assert.deepEqual(store.events.finishedWorkIds(chat.id, 0), [first, last]);
+});
+
 test("setParent: parent が空の記録だけを更新し、索引キャッシュの破棄と結果返却を行う", () => {
   const store = testStore();
   const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });

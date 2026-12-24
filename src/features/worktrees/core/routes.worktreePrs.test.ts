@@ -20,6 +20,7 @@ const merged = (number: number, branch: string, state: "MERGED" | "CLOSED" | "OP
   branch,
   head_owner: "o",
   is_cross: false,
+  merge: null,
 });
 
 /** GitHub の o/r に置くリポジトリ（PR の持ち主は、プッシュ先から決まる） */

@@ -32,6 +32,7 @@ import { createFileSnapshotStore } from "./db/fileSnapshots";
 import { FILE_SNAPSHOTS_FOLDER, FileSnapshots } from "./snapshots/fileSnapshots";
 import { snapshotTurnParts } from "./snapshots/turnSnapshots";
 import { createNoteChatLink } from "./notesLink";
+import { createMoveBases } from "./moveBases";
 import { newChatStarter } from "./newChat";
 import { awaitingSessionIds } from "@/features/trash/core/index";
 import type { SessionHolders } from "./sessions/sessionUse";
@@ -39,6 +40,7 @@ import type { SessionHolders } from "./sessions/sessionUse";
 export type { ChatRunner, ChatRunPort } from "./run/runner";
 export { requireFree, WorkplaceHeld, type WorkplaceHold } from "./run/workplaceHolds";
 export type { StartNewChat } from "./newChat";
+export type { MoveBases } from "./moveBases";
 export type { TurnEndTask } from "./turnEnd";
 export { turnProjects, type TurnContributor } from "./run/turn/contributor";
 export type { PromptSection } from "./prompt/sections";
@@ -162,6 +164,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       store,
       runner,
       approvals,
+      moveBases: createMoveBases({ runner, store }),
       streamingText: deltas.streamingText,
       mcpTools,
       chatRemover,

@@ -43,7 +43,7 @@ export function useHistoryOps({
   const current = branch.current;
   const upstream = status?.upstream ?? null;
   const folder = worktree ?? projectsById.get(projectId)?.repo_path ?? null;
-  const latestStash = stash.stashes[0]?.ref;
+  const latestStash = stash.stashes[0]?.hash;
   // ブランチから外れているときは、プル・プッシュ・ブランチの切り替えの「いま」がない
   const noBranch = current === null ? "ブランチから外れています" : null;
 

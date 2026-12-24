@@ -3,13 +3,16 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { setup } from "@/app/core/testing/testServer";
+import { errorOf, setup } from "@/app/core/testing/testServer";
 import { saveBranchRef, trashRef } from "@/features/git/core/index";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { BranchGoneError, deleteSavedBranch, deletedTipOf } from "./branchRemove";
 import { discardWorktree } from "./discard";
 import { failingGit } from "@/foundation/core/testing/failingGit";
+
+/** 移る予約の元に選ばれていない */
+const moveBases = { assertFree: async () => {} };
 
 /** main と、1 コミット進んだ feat のあるリポジトリ */
 function repoWithFeat() {
@@ -32,11 +35,11 @@ test("deleteSavedBranch: 控えてから先が進んでいたら、控えを消�
   await saveBranchRef(dir, "t1", tip);
   const moved = commitOn(tip, "feat の 2");
   git("branch", "-f", "feat", moved);
-  await deleteSavedBranch(dir, "feat", { trashId: "t1", tip });
+  await deleteSavedBranch(dir, "feat", { trashId: "t1", tip }, moveBases);
   assert.equal(git("branch", "--list", "feat").trim(), "");
   assert.equal(git("rev-parse", trashRef("t1", "branch")).trim(), moved);
 
-  await assert.rejects(deleteSavedBranch(dir, "main", { trashId: "t2", tip }), (e: unknown) => !(e instanceof BranchGoneError));
+  await assert.rejects(deleteSavedBranch(dir, "main", { trashId: "t2", tip }, moveBases), (e: unknown) => !(e instanceof BranchGoneError));
   assert.notEqual(git("branch", "--list", "main").trim(), "");
 });
 
@@ -58,6 +61,7 @@ test("discardWorktree: ブランチが消えたあとに控えを直せなけれ
     details: { branch: "feat", head: saved, has_branch_ref: true, has_changes_ref: false },
     branchTip: saved,
     deleteBranch: "feat",
+    moveBases,
     // 控えたあとで先が進み、控えの参照も書けなくなった
     withRepoLock: (run) => {
       git("update-ref", "refs/heads/feat", moved);
@@ -90,6 +94,7 @@ test("discardWorktree: フォルダを移したあとで、ほかがブランチ
     details: { branch: "feat", head: saved, has_branch_ref: true, has_changes_ref: false },
     branchTip: saved,
     deleteBranch: "feat",
+    moveBases,
     withRepoLock: (run) => {
       git("branch", "-D", "feat");
       return run();
@@ -115,6 +120,7 @@ test("discardWorktree: ブランチが残っているか読めなければ、フ
     details: { branch: "feat", head, has_branch_ref: true, has_changes_ref: false },
     branchTip: head,
     deleteBranch: "feat",
+    moveBases,
     withRepoLock: (run) => {
       fs.renameSync(headFile, aside);
       return run();
@@ -140,6 +146,7 @@ test("discardWorktree: ブランチを消せず、フォルダも元の場所へ
     details: { branch: "feat", head, has_branch_ref: true, has_changes_ref: false },
     branchTip: head,
     deleteBranch: "feat",
+    moveBases,
     withRepoLock: (run) => {
       // 本体が取り出したので git が断り、元の場所には別のものができている
       git("switch", "-q", "feat");
@@ -169,7 +176,7 @@ test("discardWorktree: 控えを作れず、フォルダも元の場所へ戻せ
       return item;
     };
     const repair = failingGit("update-ref*");
-    const plan = { repo, root, projectId: ctx.project.id, byChatId: null, label: "ワークツリー", details: { branch, head, has_branch_ref: true, has_changes_ref: false }, branchTip: head, deleteBranch: branch, withRepoLock: <T>(run: () => Promise<T>) => run() };
+    const plan = { repo, root, projectId: ctx.project.id, byChatId: null, label: "ワークツリー", details: { branch, head, has_branch_ref: true, has_changes_ref: false }, branchTip: head, deleteBranch: branch, moveBases, withRepoLock: <T>(run: () => Promise<T>) => run() };
     const { item, branchKept, unsaved } = await discardWorktree(Object.assign(Object.create(ctx.trashBin) as typeof ctx.trashBin, { putFolder }), plan);
     repair();
     assert.match(branchKept ?? "", branch ? /^ブランチ「feat」を消せませんでした（/ : /^$/);
@@ -177,4 +184,39 @@ test("discardWorktree: 控えを作れず、フォルダも元の場所へ戻せ
     assert.ok((await ctx.trashBin.storedOf(item)).item);
     if (branch) assert.equal(git("rev-parse", branch).trim(), head);
   }
+});
+
+test("フォルダを移してからブランチを消すまでの間に、そのブランチを元に移る予約ができたら、フォルダを元へ戻して断る", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  git("worktree", "add", "-q", "-b", "feat", `${repo}-feat`);
+  const { root, head } = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === "feat")!;
+  const asked: string[][] = [];
+  const plan = { repo, root, projectId: ctx.project.id, byChatId: null, label: "ワークツリー feat", details: { branch: "feat", head, has_branch_ref: true, has_changes_ref: false }, branchTip: head, deleteBranch: "feat" };
+  const held = {
+    assertFree: async (_repo: string, refs: readonly string[]) => {
+      asked.push([...refs]);
+      throw new Error("移る予約の元です");
+    },
+  };
+  await assert.rejects(discardWorktree(ctx.trashBin, { ...plan, moveBases: held, withRepoLock: (run) => run() }), /移る予約の元です/);
+  assert.deepEqual(asked, [["refs/heads/feat"]]);
+  assert.ok(fs.existsSync(path.join(root, "a.txt")));
+  assert.deepEqual([git("rev-parse", "feat").trim(), ctx.trashBin.items.list(ctx.project.id)], [head, []]);
+});
+
+test("違う綴り（git switch Feat）で取り出したワークツリーは、ブランチごと消す前に、直し方を出して断る。ブランチを残すなら消せる", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const wt = `${dir}-feat`;
+  git("worktree", "add", "-q", "-b", "feat", wt);
+  gitIn(wt)("symbolic-ref", "HEAD", "refs/heads/Feat");
+  const { path: listed } = (await listWorktrees(dir, { fresh: true })).find((w) => !w.main)!;
+  const remove = (delete_branch: boolean) => ctx.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: ctx.project.id }, body: { path: listed, force: true, delete_branch } });
+  const refused = await remove(true);
+  assert.deepEqual([refused.status, fs.existsSync(wt)], [400, true]);
+  assert.match(errorOf(refused), /「feat」を「Feat」という綴りで[\s\S]*git switch feat /);
+  assert.equal((await remove(false)).status, 200);
+  assert.ok(!fs.existsSync(wt));
+  assert.match(git("branch", "--list", "feat"), /feat/);
 });

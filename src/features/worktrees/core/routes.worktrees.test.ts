@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { PROJECT_HUES, workplaceDefaultHue } from "@shared/foundation/hues";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { BusEvent } from "@shared/foundation/contract";
-import { setup, until } from "@/app/core/testing/testServer";
+import { errorOf, setup, until } from "@/app/core/testing/testServer";
 import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { canWatchDirectory } from "@/foundation/core/testing/canWatchDirectory";
@@ -145,4 +145,20 @@ test("一覧: プロジェクトのフォルダがリポジトリの中のフォ
       [false, "bare", true],
     ],
   );
+});
+
+test("選んだ元に、プロジェクトのフォルダがまだなければ、元の名前を出して断る（ブランチもフォルダも作らない）", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const top = path.dirname(ctx.project.repo_path);
+  const { git } = gitRepo({ dir: top, files: { "b.txt": "b\n" } });
+  git("branch", "old");
+  fs.mkdirSync(ctx.project.repo_path, { recursive: true });
+  fs.writeFileSync(path.join(ctx.project.repo_path, "a.txt"), "a\n");
+  git("add", "-A");
+  git("commit", "-qm", "repo を足す");
+  const res = await ctx.api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch: "feat/x", base: { kind: "branch", ref: "refs/heads/old" } } });
+  assert.equal(res.status, 400);
+  assert.match(errorOf(res), /プロジェクトフォルダ（repo）が .*old.* にまだない/);
+  assert.equal(git("branch", "--list", "feat/x").trim(), "");
+  assert.equal((await list(ctx)).length, 1);
 });

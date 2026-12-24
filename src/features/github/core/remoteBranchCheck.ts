@@ -7,8 +7,8 @@ import type { Asked, RemoteBranchTarget } from "@shared/worktrees/remoteBranch";
 import type { RemoteBranchAnswer, RemoteBranchPort } from "@/features/worktrees/core/index";
 import { git, literalUrl } from "@/foundation/core/workplace/git";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
-import { shaOf } from "@/foundation/core/workplace/reads";
 import type { GitHubApi } from "./ghApi";
+import { fetchPullHead, hasCommit } from "./pullHead";
 import { remoteBranchQuery } from "./queries";
 import { parseGitHubUrl, type GitHubTarget } from "./target";
 
@@ -120,16 +120,16 @@ async function tipAt(net: ReturnType<RemoteGit>, url: string, branch: string): P
 }
 
 /**
- * マージ済みの PR の最後のコミットのうち、手元で読めるもの（なければ新しいものだけ取り寄せる。参照も FETCH_HEAD も残さない）。
+ * マージ済みの PR の最後のコミットのうち、手元で読めるもの（なければ新しいものだけ取り寄せる）。
  * 失うコミットを数えるときに使うだけなので、取り寄せられなくても失敗にしない
  */
 async function headsHere(repo: string, net: ReturnType<RemoteGit>, urlOf: (name: string) => string | undefined, merged: MergedPull[], signal: AbortSignal): Promise<string[]> {
-  const here = async (pr: MergedPull) => (await shaOf(repo, `${pr.head}^{commit}`)) !== null;
+  const here = (pr: MergedPull) => hasCommit(repo, pr.head);
   const newest = [...merged].sort((a, b) => b.number - a.number).slice(0, FETCHED_HEADS);
   for (const pr of newest) {
     const url = urlOf(pr.repo);
     if (!url || signal.aborted || (await here(pr))) continue;
-    await ask(signal, () => net.run([...literalUrl(url), "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--no-auto-maintenance", url, `refs/pull/${pr.number}/head`]));
+    await ask(signal, () => fetchPullHead(net, url, pr.number));
   }
   const found = await Promise.all(merged.map(here));
   return [...new Set(merged.filter((_, i) => found[i]).map((pr) => pr.head))];

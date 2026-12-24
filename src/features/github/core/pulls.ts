@@ -76,16 +76,37 @@ export interface BranchPullRequest {
   head_owner: string;
   /** fork からの PR か（手元のブランチの PR かは isPrFrom で見分ける） */
   is_cross: boolean;
+  /** マージの中身（マージ済みでなければ null） */
+  merge: PullMerge | null;
 }
+
+/** PR のマージ */
+export interface PullMerge {
+  /** 送り先のブランチの名前 */
+  into: string;
+  /** PR の最後のコミット */
+  head_sha: string;
+  /** 送り先にできたコミット（分からなければ null） */
+  merge_commit: string | null;
+  merged_at: string;
+}
+
+/** PR のマージの項目（gh の JSON） */
+const MERGE_FIELDS = "baseRefName,headRefOid,mergeCommit,mergedAt";
+
+type RawMerge = { baseRefName: string; headRefOid: string; mergeCommit: { oid: string } | null; mergedAt: string | null };
+
+const mergeOf = (raw: RawMerge): PullMerge | null =>
+  raw.mergedAt === null ? null : { into: raw.baseRefName, head_sha: raw.headRefOid, merge_commit: raw.mergeCommit?.oid ?? null, merged_at: raw.mergedAt };
 
 /** 見張りで見る PR の数（新しい順。手元のワークツリーのブランチの PR は、ふつうこの中に入る） */
 const PR_LIST_LIMIT = 100;
 
 /** リポジトリの PR を、状態によらず新しい順に取る（gh pr list を 1 回。失敗は gh の説明で投げる） */
 export async function listPullRequests(cwd: string, target: GitHubTarget): Promise<BranchPullRequest[]> {
-  const out = await gh(cwd, ["pr", "list", ...repoArgs(target), "--state", "all", "--limit", String(PR_LIST_LIMIT), "--json", `number,title,url,state,${HEAD_FIELDS}`], target?.host);
-  const rows = JSON.parse(out) as (RawPullRequest & RawHead)[];
-  return rows.map((r) => ({ number: r.number, title: r.title, url: r.url, state: r.state, ...headOf(r) }));
+  const out = await gh(cwd, ["pr", "list", ...repoArgs(target), "--state", "all", "--limit", String(PR_LIST_LIMIT), "--json", `number,title,url,state,${HEAD_FIELDS},${MERGE_FIELDS}`], target?.host);
+  const rows = JSON.parse(out) as (RawPullRequest & RawHead & RawMerge)[];
+  return rows.map((r) => ({ number: r.number, title: r.title, url: r.url, state: r.state, ...headOf(r), merge: mergeOf(r) }));
 }
 
 /** マージ済みの PR（番号・URL・PR に入った最後のコミット） */

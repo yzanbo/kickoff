@@ -29,7 +29,7 @@ import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V49, SNIPPETS_SCHEMA_V5 } from "@/f
 import { TASKS_SCHEMA_V10, TASKS_SCHEMA_V14, TASKS_SCHEMA_V15, TASKS_SCHEMA_V16, TASKS_SCHEMA_V21, TASKS_SCHEMA_V22, TASKS_SCHEMA_V23, TASKS_SCHEMA_V24, TASKS_SCHEMA_V25, TASKS_SCHEMA_V27, TASKS_SCHEMA_V28, TASKS_SCHEMA_V29, TASKS_SCHEMA_V30, TASKS_SCHEMA_V32, TASKS_SCHEMA_V34, TASKS_SCHEMA_V35, TASKS_SCHEMA_V36, TASKS_SCHEMA_V46, TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
 import { TASKS_SCHEMA_V26 } from "@/features/tasks/core/reviewSidesSchema";
 import { TRASH_SCHEMA_V1, TRASH_SCHEMA_V39 } from "@/features/trash/core/schema";
-import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V12, WORKTREES_SCHEMA_V45, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
+import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V12, WORKTREES_SCHEMA_V45, WORKTREES_SCHEMA_V51, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
 
 /**
  * v33: 子チャットは家系のいちばん上の親チャットと同じタスクになる（tasks の chatLinks.ts の resolveChatTaskOrigin）ので、子チャット自身の
@@ -152,4 +152,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 48, sql: PROJECT_GROUPS_SCHEMA_V48 },
   { version: 49, sql: SNIPPETS_SCHEMA_V49 },
   { version: 50, sql: PROJECTS_SCHEMA_V50 },
+  { version: 51, sql: WORKTREES_SCHEMA_V51 },
 ];

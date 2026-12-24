@@ -12,6 +12,7 @@ import type { DatabaseStats } from "@shared/chat/databaseStats";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ApprovalCenter } from "./approvals";
+import type { MoveBases } from "./moveBases";
 import type { StartNewChat } from "./newChat";
 import type { NoteChatLink } from "./notesLink";
 import type { ChatAttachments, ChatDetachPort, ChatNoteGate, ChatQueueGate, ChatTaskLinker, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
@@ -59,6 +60,8 @@ export interface ChatApi {
   store: ChatStoreDeps;
   runner: ChatRunner;
   approvals: ApprovalCenter;
+  /** 移る予約の元に選んだブランチの守り（ブランチを消す機能が、消す前に見る） */
+  moveBases: MoveBases;
   /** いまの書きかけの返答（チャットの詳細の streaming_text） */
   streamingText(chatId: number): string | null;
   /** AI の操作ツールを実行ごとの鍵で出すコアの MCP サーバー（HTTP の土台の /mcp/<名前>） */

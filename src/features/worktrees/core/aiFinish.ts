@@ -1,15 +1,17 @@
 // AI の finish_worktree: 本体のチャットからは指したワークツリーをその場で消し、ワークツリー自身のチャットからは作業の終わりに消す予約をする（ほかのワークツリーのチャットからは断る）
 import { errorMessage } from "@shared/foundation/errors";
-import { WorkplaceHeld, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
+import { WorkplaceHeld, type ChatRunPort, type ChatStoreDeps, type MoveBases } from "@/features/chat/core/index";
 import { Conflict, NotFound } from "@/foundation/core/errors";
+import { localRef } from "@shared/foundation/worktreeBase";
 import type { Project } from "@shared/projects/types";
 import type { RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
 import { isGitWorkTree } from "@/foundation/core/workplace/reads";
-import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { findNamedWorktree, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { CleanupBusy } from "./cleanup";
-import { findNamedWorktree, worktreeNames } from "./inspect";
+import { worktreeNames } from "./inspect";
 import type { FinishOptions, WorktreeRemover } from "./remove";
 import type { RemoteBranches } from "./remoteBranches";
+import { assertSpelling } from "./removeChecks";
 import { plannedText, remoteAnswerText, type RemoteAnswer } from "./report";
 
 /**
@@ -23,6 +25,7 @@ export interface AiWorktreeFinishDeps {
   store: Pick<ChatStoreDeps, "projects" | "chats" | "events">;
   runner: ChatRunPort;
   remover: WorktreeRemover;
+  moveBases: Pick<MoveBases, "assertFree">;
   remoteBranches: Pick<RemoteBranches, "targetOf" | "check">;
 }
 
@@ -48,6 +51,13 @@ export class AiWorktreeFinish {
       const own = list.find((w) => w.path === chat.worktree_path);
       if (!own) throw new Error("このチャットのワークツリーが見つかりません（もう消えたかもしれません）");
       if (named && named.path !== own.path) throw new Error("ほかのワークツリーのチャットからは消せません。消せるのは、このチャットのワークツリーだけです（本体のチャットからなら、どのワークツリーでも消せます）");
+      // 片付けは予約した移動より先に行うので、移す先の元にこのブランチを選んでいると、作るときにはもうない（予約を置き換える前に断る）
+      const move = this.deps.runner.live(chatId).workplace_move;
+      if (own.branch !== null && move?.base_ref === localRef(own.branch))
+        throw new Error(`このワークツリーのブランチ「${own.branch}」は、予約した移動（${move.label}へ）の元なので、片付けると移せなくなります。片付けるなら、先に移動の予約を取り消すか、ほかの元で予約し直してください`);
+      // ほかのチャットが元に予約していれば、片付ける時になって断られるので、予約も受けない
+      if (own.branch !== null) await this.deps.moveBases.assertFree(project.repo_path, [localRef(own.branch)]);
+      if (own.branch !== null) await assertSpelling(project.repo_path, own.branch);
       const facts = await remover.inspect(project, own, list);
       // 作業の終わりの予約（chat の入れ物。止めた・失敗した作業でも行い、行う前に送信待ちを止める = ワークツリーで動くつもりの指示が本体で勝手に動かないように）
       this.deps.runner.reserveAtTurnEnd(chatId, { kind: "finish_worktree", order: 10, label: "ワークツリーの片付け", when: "any", pauseQueue: true, folder: own.path, run: ({ current }) => this.runReserved(chatId, project.id, own.path, deleteRemote, current) });
@@ -55,6 +65,7 @@ export class AiWorktreeFinish {
       return [
         `予約しました。このチャットの作業が終わったら${others ? "（同じワークツリーで作業中のほかのチャットも終わるのを待ってから）" : ""}、Kickoff がこのワークツリーを片付けます。`,
         plannedText(facts),
+        ...(move?.new_branch && move.base_ref === null ? [`予約した移動の新しいワークツリー（${move.new_branch}）は、元のブランチを選んでいないので、片付けのあと、本体のブランチから作ります。`] : []),
         remoteAnswerText(deleteRemote ? { kind: "later" } : { kind: "not_asked" }),
         "片付けたあと、このチャットは本体で動きます。送信待ちが残っていれば止めておきます（ワークツリーで動くつもりの指示が本体で勝手に動かないように）。結果はこのチャットのお知らせに出ます。",
       ].join("\n");

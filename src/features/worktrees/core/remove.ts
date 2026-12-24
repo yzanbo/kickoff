@@ -7,12 +7,12 @@ import type { FolderState, GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { RemoteDeleteRequest } from "@shared/worktrees/remoteBranch";
-import type { ChatRunPort, ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
+import type { ChatRunPort, ChatStoreDeps, MoveBases, WorkplaceHold } from "@/features/chat/core/index";
 import type { ComposeReader } from "@/features/docker/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { RunningTerminalsPort, WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
-import { dropWorktreeRecord, missingVolumeOf } from "@/foundation/core/workplace/folderState";
+import { dropWorktreeRecord } from "@/foundation/core/workplace/folderState";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
@@ -26,6 +26,7 @@ import type { WorktreeEnvService } from "./env/service";
 import type { WorktreeEvents } from "./events";
 import { inspectWorktree, type MergeCheck } from "./inspect";
 import type { RemoteBranches } from "./remoteBranches";
+import { assertRemovable, assertSpelling } from "./removeChecks";
 import { finishedText, lossText, type FinishOutcome } from "./report";
 import { awaitingCopy } from "./trashCopy";
 import { WorktreeUsers } from "./users";
@@ -85,6 +86,8 @@ export interface FinishResult {
 export interface WorktreeRemoverDeps {
   store: Pick<WorktreeStores, "worktreeEnvs"> & Pick<ChatStoreDeps, "projects" | "chats">;
   runner: ChatRunPort;
+  /** 移る予約の元に選んだブランチは消さない */
+  moveBases: MoveBases;
   moveWorkplace: WorkplaceMoveApi["move"];
   envs: WorktreeEnvService;
   /** 後片付け（重ねた頼みの見分けも） */
@@ -187,17 +190,12 @@ export class WorktreeRemover {
     const owner = facts.folder === "replaced" ? undefined : this.users.projectIn(target);
     if (owner) throw new Invalid(`プロジェクト「${owner.name}」のフォルダなので消せません`);
     if (opts.folder !== undefined && opts.folder !== facts.folder) throw new Invalid("ワークツリーのフォルダの様子が変わりました。もう一度確かめてください");
+    if (opts.deleteBranch && facts.branch !== null) await assertSpelling(repo, facts.branch);
     if (opts.seen && (opts.seen.branch !== facts.branch || (opts.seen.tip !== undefined && opts.seen.tip !== facts.tip))) {
       await events.changed().catch(() => {}); // 見せた PR の知らせが、切り替える前のブランチのまま残っていることがある
       throw new Invalid("確かめたあとで、ワークツリーのブランチかコミットが変わりました。もう一度確かめてください");
     }
-    // 画面・AI・スマホ・タスクの片付けのどれもここを通る。Conflict にすると、AI には作業中のチャットがあると伝わるので Invalid
-    const volume = facts.folder !== "present" ? await missingVolumeOf(target.root) : null;
-    if (volume !== null) throw new Invalid(`ワークツリーのあるディスク「${volume}」が見えません。外れているかもしれないので、片付けられません（つなぎ直してから、もう一度試してください）`);
-    // git worktree remove と同じ守り（変更ごと消すのは確かめてから force で頼まれたときだけ）
-    if (target.locked) throw new Invalid("ロックされたワークツリーは消せません（git worktree unlock で外してから消してください）");
-    if (!opts.force && facts.changes === null) throw new Invalid("ワークツリーにコミットしていない変更があるか調べられませんでした");
-    if (!opts.force && facts.changes !== 0) throw new Invalid(`ワークツリーにコミットしていない変更があります（${facts.changes} ファイル）`);
+    await assertRemovable(repo, target, facts, opts, this.deps.moveBases);
     // 数えられなかったときは、変更があったものとして扱う
     const loseChanges = facts.changes !== 0;
     // ブランチから外れたワークツリーは、残すブランチがないので、いつも控えに入れる。数えられなかったときも、失うものとして扱う
@@ -244,7 +242,7 @@ export class WorktreeRemover {
             if ((await remains()) !== false) throw e;
           });
           forgetWorktrees(repo);
-          if (deletesBranch && trashId && savedTip) await deleteSavedBranch(repo, facts.branch!, { trashId, tip: savedTip });
+          if (deletesBranch && trashId && savedTip) await deleteSavedBranch(repo, facts.branch!, { trashId, tip: savedTip }, this.deps.moveBases);
         });
       } catch (e) {
         if (e instanceof BranchGoneError) branchGone = e;
@@ -264,7 +262,7 @@ export class WorktreeRemover {
     } else {
       // フォルダと git の管理フォルダをゴミ箱の 1 件へ移す（失敗したら元へ戻して投げる = 何も変えない）
       const deleteBranch = opts.deleteBranch ? facts.branch : null;
-      const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
+      const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, moveBases: this.deps.moveBases, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
       ({ branchGone, branchKept, unsaved } = left);
       trashId = item.id;
       if (awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
