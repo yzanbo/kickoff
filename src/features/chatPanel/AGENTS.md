@@ -6,8 +6,8 @@
 - `ui/chatTabKinds.ts`: チャット・新しいチャット・サブエージェント・子チャット・新しい子チャット（中身 `chatTabPages`・見た目 `chatTabFaces`・右クリック `chatTabMenus`）
 - `ui/chatSurfaces.ts`: 欄の決まり（並べ方 `ChatTabStrip`・ボタン `ChatPanelAdds`・「表示」 `ChatViewMenu`）・`startNewChat`・別ウィンドウの ⌘N `newChatInWindow`
 - `ui/state/linkedTabs.ts`: サイドバーとの連動（`useLinkedTabs`・`linkedChatsExt`）・`usePanelChats`
-- `ui/clusters/`: タブのまとまり（`useTabGrouping`・`useTabClusters`・`clusterTabs`）
-- `ui/drafts/`: 送る前の新しいチャットのタブ `panelDrafts.ts`・行とカードのメニュー `useDraftMenu`
+- `ui/clusters/`: タブのまとまり `useTabClusters`・`clusterTabs`・落とす `clusterTabDrop`・位置 `tabPlacement`
+- `ui/drafts/`: 送る前の新しいチャット `panelDrafts.ts`・メニュー `useDraftMenu`・消えたグループは `draftGroups`
 - `ui/shownChat.ts`: キー・⌘K で見ているチャット（ピントのある画面・欄の見ているタブ）に効く操作の相手（右の欄の開閉。chat へは `shownChatSources`）
 - `ui/openTargets.ts`: 開く先 `chatWindow`（⌘K の ⌘Enter）
 
@@ -16,7 +16,7 @@
 - タブはチャットを持たず `useKnownChat` で ID から引く。右クリックはサイドバーの行と同じ `ChatMenuItems` / `DraftMenuItems`。
 - サイドバーと連動したタブは一覧が届いてからそろえ、足すのは一覧のペイン（`home`）だけ（閉じずにそこへ戻す）。並びはサイドバーと同じ（`orderLikeSidebar`。No Chat Group の位置は写さない）。
 - 送った新しいチャットのタブは同じ位置で置き換える（`replaceWithChat`）。右の欄の中身は `moveDraftSidePanel` で移す。
-- まとまりはサイドバー・ボードと同じ `bucketChats` の決め方・キー・色・順。チップは一覧のペインだけ。タブをタスク・タスクなしへ落とすとつなぐ・外す（`planTaskDrop`。空のタスクは出さない・下書きは除く）。
+- まとまりはサイドバー・ボードと同じ決め方・キー・色・順。空のチップは一覧のペインのグループだけ（No Chat Group はドラッグの間）。落とすとサイドバーと同じに移す・つなぐ（並べ替えは自分のまとまりの中だけ）。
 - タブの項目は隠したものだけを覚え、まとまりのチップに出る項目はタブに出さない（サイドバーの行と同じ `headShownField`）。
 - 下書きの中身は composer の店（`newChatDrafts.ts`）。タブは同じキーで指し、閉じたら種類の `dispose` が下書きと右の欄を捨てる。
 - 新しいチャットの作成先をチップ `ProjectPicker`（見出しの項目で隠していても出す）で選び直すと、右クリックと同じ `moveDraftToProject` で移す先のパネルに開き直す（文・添付・名前・固定は残り、グループ・作業場所は初めから）。共通では作業場所のチップ・作業中の作業場所の確かめを出さない。
@@ -25,4 +25,4 @@
 - 新しいチャットの作業場所がもうないワークツリーなら、確かめてから本体に直して知らせる（`useLiveWorktree`。下書きも。送ると断られるため）。
 - 表示だけ消したタブは `dismissed` に覚えて出し直さず、一覧にないのに開いたチャットは `extra` で残す。アーカイブ・削除のあとは覚えない。
 - 表示中のタブは URL にするが、URL がもうほかのプロジェクトの画面なら書かない（`board/shownTabUrl.ts`。移る途中に元の欄のタブを閉じても書かない）。初めて描いたときは変えない。
-- チップの並べ替えとタブをまとまりへ落とすのは同じ枠なので `joinDropHandlers` でつなぐ。
+- チップの並べ替えとタブを落とすのは同じ枠なので `joinDropHandlers` でつなぐ。
