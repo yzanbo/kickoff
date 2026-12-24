@@ -41,6 +41,8 @@ interface DragGhostOptions {
    * ドラッグが取り消されることがあるので、次の回に回す（段階に分けて描く一覧の行の位置で落とす先を決めるなら、ここで ensureAllRows）
    */
   after?: () => void;
+  /** ドラッグが終わったら 1 回だけ呼ぶ（after で変えた state を、ここで戻す。物の onDragEnd では受けない: whenDragEnds） */
+  done?: (end: globalThis.DragEvent) => void;
 }
 
 /** 出している写し */
@@ -55,7 +57,7 @@ export interface DragGhost {
  * （送信待ちで作った見せ方を、アプリ全体にそろえた）。既定の絵は透明にして、写しを画面のいちばん上に重ね、ドラッグの間は dragover に合わせて動かす。
  * 動かしている物は、ドラッグの間だけ薄くする
  */
-export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after }: DragGhostOptions = {}): DragGhost {
+export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after, done }: DragGhostOptions = {}): DragGhost {
   const el = source ?? e.currentTarget;
   if (!(el instanceof HTMLElement)) return { note: () => {} };
   e.dataTransfer.setDragImage(blankImage(), 0, 0);
@@ -109,11 +111,15 @@ export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after
   document.addEventListener("dragover", move, true);
   document.addEventListener("drop", end, true);
   document.addEventListener("dragend", end, true);
-  forwardDetachedDragEnd(e.target);
+  let over = false;
+  whenDragEnds(e, (ev) => {
+    over = true;
+    done?.(ev);
+  });
   setTimeout(() => {
-    // すぐに落とした（end が先に済んだ）ときは印を付けない
+    // すぐに落とした・やめた（end・done が先に済んだ）ときは、始まりの見た目にしない（戻すものがもう来ない）
     if (ghost.isConnected) el.setAttribute(SOURCE_ATTR, "");
-    after?.();
+    if (!over) after?.();
   }, 0);
 
   const note = document.createElement("span");
@@ -128,15 +134,16 @@ export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after
 }
 
 /**
- * つかんだ物がドラッグの間に画面から外れたら（描き直しで行が別のまとまりへ移った・消えた）、dragend はその外れた物にだけ届き、document・window へ
- * 伝わらない。そのままだと、ドラッグの終わりで消すもの（この写し・覚えた物 dragKind・ドラッグの間だけの落とし先 useDragEnd）が残るので、document へ知らせ直す
+ * つかんだ物のドラッグが終わったら（落とした・やめた）1 回だけ onEnd を呼ぶ。dragstart の中で頼む（startDragGhost には done で頼む）。
+ * React の onDragEnd では受けない: つかんだ物がドラッグの間に画面から外れると（描き直しで別のまとまりへ移った・消えた）、dragend はその外れた物にだけ届き、
+ * React にも document・window にも伝わらない。document・window で終わりを待つもの（写し・覚えた物 dragKind・ドラッグの間だけの落とし先 useDragEnd）へは、ここで知らせ直す
  */
-function forwardDetachedDragEnd(target: EventTarget | null): void {
-  if (!(target instanceof Node)) return;
+export function whenDragEnds({ target }: Pick<DragEvent<Element>, "target">, onEnd: (end: globalThis.DragEvent) => void): void {
   target.addEventListener(
     "dragend",
-    () => {
-      if (!target.isConnected) document.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
+    (end) => {
+      if (target instanceof Node && !target.isConnected) document.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
+      onEnd(end as globalThis.DragEvent);
     },
     { once: true },
   );

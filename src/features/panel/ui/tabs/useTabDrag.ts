@@ -2,7 +2,7 @@ import { useState, type DragEvent, type PointerEvent } from "react";
 import { dropZoneAt, insertSlotAt, splitOfZone, type DropZone, type InsertSlot } from "@/features/panel/ui/layout/paneGeometry";
 import type { StripOrder, TabPlace } from "@/features/panel/ui/surface";
 import type { PanelController } from "@/features/panel/ui/usePanel";
-import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
+import { startDragGhost, whenDragEnds } from "@/foundation/ui/kit/dragGhost";
 import { panelStateOf } from "@/features/panel/ui/state/panelStore";
 import { canPopOut, popOutTab } from "@/features/panel/ui/tabs/popOutTab";
 import { kindOf } from "@/features/panel/ui/state/panelStore";
@@ -108,24 +108,25 @@ export function useTabDrag(panel: PanelController) {
         grab = { x: e.clientX - rect.left, y: e.clientY - rect.top };
         const tab = panelStateOf(panel.key).tabs.find((t) => t.key === key);
         if (tab) writeMovingTab(e.dataTransfer, panel.key, tab);
+        const done = (end: globalThis.DragEvent) => {
+          // dragstart の次の回に出す覆いより後に片付ける
+          setTimeout(reset, 0);
+          discardTabThumbnail();
+          // ウィンドウの外で離した: 別ウィンドウで開く（開けないタブは何もしない）。新しいウィンドウの最初のタブが、離したときのタブの位置にぴったり重なるように置く
+          const at = { clientX: end.clientX, clientY: end.clientY, dropEffect: end.dataTransfer?.dropEffect ?? "none" };
+          if (endedOutsideWindow(at, { width: window.innerWidth, height: window.innerHeight }))
+            popOutTab(panel.key, key, { x: end.screenX - grab.x, y: end.screenY - grab.y });
+        };
         const thumbnail = tabThumbnailOf(key);
         if (thumbnail) {
           // タブの中身の小さなサムネイルがカーソルに付いて動く（ウィンドウの外でも）。覆いは次の回に出す
           e.dataTransfer.setDragImage(thumbnail, 24, 14);
           setTimeout(() => setDragging(key), 0);
+          whenDragEnds(e, done);
           return;
         }
         // 半透明の写しがカーソルに付いて動く。dragstart の中で覆いを足すとドラッグが取り消されることがあるので、覆いは次の回に出す
-        startDragGhost(e, { after: () => setDragging(key) });
-      },
-      onDragEnd: (e: DragEvent<HTMLElement>) => {
-        // dragstart の次の回に出す覆いより後に片付ける
-        setTimeout(reset, 0);
-        discardTabThumbnail();
-        // ウィンドウの外で離した: 別ウィンドウで開く（開けないタブは何もしない）。新しいウィンドウの最初のタブが、離したときのタブの位置にぴったり重なるように置く
-        const end = { clientX: e.clientX, clientY: e.clientY, dropEffect: e.dataTransfer.dropEffect };
-        if (endedOutsideWindow(end, { width: window.innerWidth, height: window.innerHeight }))
-          popOutTab(panel.key, key, { x: e.screenX - grab.x, y: e.screenY - grab.y });
+        startDragGhost(e, { after: () => setDragging(key), done });
       },
     }),
     /**

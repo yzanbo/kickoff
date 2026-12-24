@@ -15,7 +15,7 @@
 ## 決まり
 - 土台は機能・`app` を読まない。機能のものが要るときは拡張点か引数で受ける。
 - サーバーのデータは店に集め、自動更新は `refreshAfterMaxAge`（props で 3 階層以上中継しない）。応答の値は `set` / `update` で反映し、失敗は `ApiError` のまま返す。
-- 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。ID を含むなら `ids: true`、名前や持ち主を変えたら `storedAs`（移したら `前の機能:名前`）でキーを残す。値の形を変えたら読む側も直す。
+- 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。名前や持ち主を変えたら `storedAs`（移したら `前の機能:名前`）でキーを残す。形を変えたら読む側も直す。
 - window のイベントは `useWindowEvent`、大きさは `useSizeObserver`、時刻は `lib/time.ts`（`toLocaleTimeString` を直に呼ばない）、例外の文は `errorMessage`。
 - 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使い、骨組みを手書きしない（`<dialog>` は `useModalDialog`。書きかけの間は `closeOnBackdrop` を false・画面が替わっても残すなら `openDialog`）。頼まれて画面を替えるなら先に `revealPage`。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）、取り直すは `RefreshButton`（⌘R の範囲は `refreshScopeProps`）。
 - アイコンだけの操作には名前を付ける（`IconButton` の `label`）。選択肢の組は radiogroup、開閉は aria-expanded。同じ意味には同じ lucide のアイコン（表は `kit/icons.ts`）。
@@ -30,7 +30,7 @@
 - 裏のタブは `Activity` の hidden で止め、残して隠す所は `PageVisible` で包む（中のダイアログも引っ込む）。隠すと effect が流れ直すので、外の値は `useSyncExternalStore` で読み、隠しても続ける仕事は殻に置く。
 - memo した部品・`Markdown` へ描くたびに新しい値を渡さない。店の値は中身が同じなら同じ参照を返す。速く変わる値（書いている途中の返答）は state に入れない。
 - 長い一覧は仮想スクロールか段階に分けて描き、行の DOM を読む前に `ensureAllRows()`。`content-visibility` で省いた行の中の位置を読まない。
-- ドラッグ中の見た目を変える state は `startDragGhost` の `after` で（`dragstart` の中だと取り消される）。落とし先の印は `useOverMark`、端のスクロールは `dragAutoScroll.ts`。
+- ドラッグ中の見た目は `startDragGhost` の `after` で変え（`dragstart` の中だと取り消される）、`done` で戻す（`onDragEnd` は使わない）。落とし先の印は `useOverMark`、端のスクロールは `dragAutoScroll.ts`。
 - 戻る・進むは画面単位の履歴（`useHashRoute` が描く前に積む。たどるときは `replace`）。
 - ページの ⌘F は `kit/usePageFind`（要素は `position: relative`。エディタの検索に任せるなら `native`）。チャットの中の検索は捕捉で先に受ける。
 - 重いもの（Mermaid・図・色付け）は `useNearViewport` で手前から。色付けは Web Worker。

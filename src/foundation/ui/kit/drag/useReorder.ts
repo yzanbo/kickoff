@@ -128,9 +128,8 @@ export function useReorder<K>({ keys, type, axis = "x", sideBy = "half", can = (
             e.dataTransfer.setData(type, String(key));
             e.dataTransfer.effectAllowed = "move";
             // 半透明の写しがカーソルに付いて動く。動かしている印の state は次の回（dragstart の中で描き直すと、ドラッグが取り消されることがある）
-            startDragGhost(e, { after: () => (onStart?.(), setDragging(key)) });
+            startDragGhost(e, { after: () => (onStart?.(), setDragging(key)), done: end });
           },
-          onDragEnd: end,
         }
       : undefined;
   /** 動かしている途中（薄く）・入る位置の線の属性（並べ替えられない物は付けない） */

@@ -48,7 +48,7 @@ interface DropHandlers {
   onImport?: (files: File[], folder: string, copy: boolean) => void;
 }
 
-type DragProps = Pick<HTMLAttributes<HTMLElement>, "draggable" | "onDragStart" | "onDragEnd" | "onDragOver" | "onDragLeave" | "onDrop">;
+type DragProps = Pick<HTMLAttributes<HTMLElement>, "draggable" | "onDragStart" | "onDragOver" | "onDragLeave" | "onDrop">;
 
 interface RowDragOptions extends DropHandlers {
   isOpen: (path: string) => boolean;
@@ -86,12 +86,14 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
       NOTE_DRAG.start(e, data);
       dragging = data;
       // 半透明の写しがカーソルに付いて動く（下の落とし先のフォルダの枠が透ける。まとめて運ぶときは右上に「n 件」）
-      startDragGhost(e, { count: paths.length });
-    },
-    onDragEnd: () => {
-      dragging = null;
-      onDropTarget(null);
-      stopSpring();
+      startDragGhost(e, {
+        count: paths.length,
+        done: () => {
+          dragging = null;
+          onDropTarget(null);
+          stopSpring();
+        },
+      });
     },
     onDragOver: (e) => {
       const fromFinder = onImport !== undefined && isFileDrag(e);
@@ -131,7 +133,7 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
 }
 
 /** 欄の見出し・空いている所（木の外側）へ落とすと、欄の根へ動かす（Finder のファイル・フォルダは入れる）。欄の入れ物に広げる（行の上は行が受け取る） */
-export function noteListDropProps({ section, onDropInto, onDropTarget, onImport }: DropHandlers): Omit<DragProps, "draggable" | "onDragStart" | "onDragEnd"> {
+export function noteListDropProps({ section, onDropInto, onDropTarget, onImport }: DropHandlers): Omit<DragProps, "draggable" | "onDragStart"> {
   return {
     onDragOver: (e) => {
       const fromFinder = onImport !== undefined && isFileDrag(e);

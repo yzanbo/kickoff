@@ -1,5 +1,5 @@
-// 一覧の操作（list-shared-actions）・並べ替えの保存（reorder-through-save）・ダイアログの出し方（dialog-through-hook）の見張りを、本物の決まりで流す。
-// すり抜けると、片方の画面だけの直し忘れ・「保存に失敗しても何も出ない」・「中を閉じると外側も閉じる」が戻るので、止める書き方と止めない書き方を並べて見る
+// 一覧の操作（list-shared-actions）・並べ替えの保存（reorder-through-save）・ダイアログの出し方（dialog-through-hook）・ドラッグの終わりの受け方（drag-end-from-source）の見張りを、本物の決まりで流す。
+// すり抜けると、片方の画面だけの直し忘れ・「保存に失敗しても何も出ない」・「中を閉じると外側も閉じる」・「離しても覆いが残る」が戻るので、止める書き方と止めない書き方を並べて見る
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { checkPatterns } from "./content.mjs";
@@ -78,4 +78,11 @@ test("dialog-through-hook: 知らせを hook から渡す・部品の Dialog に
   ]) {
     assert.ok(!stops("src/features/github/ui/NewIssueDialog.tsx", source), source);
   }
+});
+
+test("drag-end-from-source: 要素に直に書いても、渡す props の束に書いても止まり、始めるときに終わりを頼むなら止まらない", () => {
+  const stops = stopsBy("drag-end-from-source");
+  assert.ok(stops("src/features/queue/ui/QueuedRow.tsx", "export const A = () => <span draggable onDragEnd={dnd.end} />;"));
+  assert.ok(stops("src/foundation/ui/kit/drag/useReorder.ts", "const handle = { onDragStart: start, onDragEnd: end };"));
+  assert.ok(!stops("src/foundation/ui/kit/drag/useReorder.ts", "startDragGhost(e, { after: () => setDragging(key), done: end });"));
 });

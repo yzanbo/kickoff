@@ -19,7 +19,7 @@ export interface GroupSectionProps {
   /** ドロップ先・並べ替えの見た目（チャットと下書きを受け取る） */
   dropClass?: string;
   dropProps: Record<string, unknown>;
-  dragProps?: { onDragStart: (e: DragEvent) => void; onDragEnd: () => void };
+  dragProps?: { onDragStart: (e: DragEvent) => void };
 }
 
 /**

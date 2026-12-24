@@ -138,7 +138,6 @@ export const fileDragProps = (panelKey: string, projectId: number) => (node: { p
     FILE_DRAG.start(e, { projectId, paths: picked });
     if (node.dir) return startDragGhost(e, { count: picked.length });
     e.dataTransfer.setData(EXTERNAL_TAB_MIME, node.path);
-    startDragGhost(e, { count: picked.length, after: () => beginExternalTabDrag(panelKey, fileTabOf(projectId, { path: node.path })) });
+    startDragGhost(e, { count: picked.length, after: () => beginExternalTabDrag(panelKey, fileTabOf(projectId, { path: node.path })), done: endExternalTabDrag });
   },
-  onDragEnd: () => setTimeout(endExternalTabDrag, 0),
 });

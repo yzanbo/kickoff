@@ -1,4 +1,4 @@
-// 画面の書き方の決まり（店・時間で進む表示・一覧の操作・並べ替えの保存。structure.config.mjs の patterns に並べる）
+// 画面の書き方の決まり（店・時間で進む表示・ダイアログ・ドラッグの終わり・一覧の操作・並べ替えの保存。structure.config.mjs の patterns に並べる）
 /** @type {import("../structure.config.mjs").PatternRule[]} */
 export const UI_PATTERNS = [
   // 画面の店は店の家族（createCell・createSignal・createRegistry・createStore）で書く。知らせの受け手の Set を手で持たない
@@ -40,6 +40,16 @@ export const UI_PATTERNS = [
       ...["onClose", "onFocus", "onClick", "onDoubleClick", "onContextMenu", "onDragEnter", "onDragOver", "onDragLeave", "onDrop"].map((name) => ({ attr: `dialog.${name}` })),
     ],
     message: "<dialog> は useModalDialog で出し、閉じた知らせは onClose に渡して、返り値の dialogProps を渡す（要素に直に書かない）",
+  },
+  // つかんだ物が、ドラッグの間に画面から外れる（描き直しで別のまとまりへ移る・消える）と、dragend は外れた物にだけ届き、React の onDragEnd は呼ばれない
+  {
+    name: "drag-end-from-source",
+    files: ["src/features/*/ui/**", "src/foundation/ui/**", "src/app/renderer/**"],
+    codeOnly: true,
+    // 終わりを受ける関数の置き場（なぜ使わないかの説明に名前を書く）
+    allow: ["src/foundation/ui/kit/dragGhost.ts"],
+    forbid: [{ text: "onDragEnd" }],
+    message: "ドラッグの終わりを onDragEnd で受けない（startDragGhost の done か whenDragEnds で受ける。つかんだ物がドラッグの間に作り直されると、onDragEnd は呼ばれず、動かしている印・覆いが残る）",
   },
   // 一覧の操作はサイドバーとボードで 1 つ（片方だけに書くと、直し忘れと、失敗しても知らせない保存が生まれる）
   {

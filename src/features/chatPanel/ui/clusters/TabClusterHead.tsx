@@ -58,7 +58,7 @@ export function TabClusterHead({
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   /** チップをつかんでグループの並びを入れ替える（自分で作ったグループだけ。useClusterReorder の handle） */
-  dragProps?: { draggable: boolean; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void };
+  dragProps?: { draggable: boolean; onDragStart: (e: React.DragEvent) => void };
   /** チップの説明に出す数（サイドバーの見出しと同じ、まとまりのチャットの数） */
   count?: number;
   /** まとまりのタブの数（畳んだときにチップの右側に出す。表示中のタブも数える） */

@@ -28,7 +28,7 @@
 |---|---|---|---|
 | LST-015 | チャットのグループを作る・名前を変える・消す（失敗は知らせる） | groups | T:groupDialogs,useGroupActions,useGroupCreate,sidebarGroupHeads,E:group-failure-notice,M |
 | LST-016 | チャットのグループと No Chat Group を並べ替える（失敗したら知らせて、元のまま） | groups | T:groups/groups,groupOrder,saveGroupOrder,settleUngroupedSpot,groupDrop,tabClusters,E:group-reorder |
-| LST-017 | チャットをドラッグでチャットのグループへ移す（複数も。空の No Chat Group は運ぶ間だけ出る。ほかのウィンドウからも運べ、落とせなければ理由を知らせる。ボードのタスクのレーンの中なら、つなげたものだけ移す） | groups | T:groups/groups,groupDrop,dropActions,dropTargetModel,useDropReceiver,useTaskLaneDrop,E:sidebar-drag,drop-marks-move,sidebar-to-board-drop,tab-drop-clusters,other-window-drop |
+| LST-017 | チャットをドラッグでチャットのグループへ移す（複数も。空の No Chat Group は運ぶ間だけ出る。ほかのウィンドウからも運べ、落とせなければ理由を知らせる。ボードのタスクのレーンの中なら、つなげたものだけ移す） | groups | T:groups/groups,groupDrop,dropActions,dropTargetModel,useDropReceiver,useTaskLaneDrop,E:sidebar-drag,drop-marks-move,sidebar-to-board-drop,tab-drop-clusters,other-window-drop,drag-source-moves |
 | LST-018 | チャットのグループを選んで新しいチャットを始める（ボードのレーンの中なら、その作業場所・タスクで） | groups | T:NewChatItem,useGroupActions,GroupColumnHead,openTargets,E:new-chat-place,M |
 | LST-019 | 右クリックで同じ場所に新しいチャット | chat | T:NewChatItem,E:new-chat-place,M |
 | LST-020 | チャットの名前をその場で変える | chat | E:sidebar-rename-focus,sidebar-twice-marks,M |

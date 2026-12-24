@@ -27,7 +27,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   ...input
 }: WorkspacePageInput & {
   /** 縦並びのとき: 見出しのカードをつかんでプロジェクトを並べ替える */
-  headDrag?: { onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void };
+  headDrag?: { onDragStart: (e: React.DragEvent) => void };
   /** スライドのとき: 見出しのカードにグループの名前を出す */
   groupShown?: boolean;
 }) {
