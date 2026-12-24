@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { open } from "@/foundation/ui/navigation/open";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { GroupSections } from "./GroupSections";
 import { useGroupBoard } from "./useGroupBoard";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
@@ -46,8 +45,7 @@ export function ProjectGroupColumns({
         foldPlace={foldPlace}
         list={list}
       />
-      {/* 操作の失敗とグループの「…」メニュー */}
-      <ErrorText message={board.error} />
+      {/* グループの「…」メニュー */}
       {board.actions.menu.menu}
     </>
   );

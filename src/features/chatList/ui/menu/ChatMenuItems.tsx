@@ -1,7 +1,7 @@
 import { Archive, ArchiveRestore, Copy, Image as ImageIcon, MessageSquarePlus, PanelRight, Pencil, Pin, Trash2, Unlink } from "lucide-react";
 import { Suspense, useEffect, type ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
-import { errorMessage } from "@shared/foundation/errors";
+import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { itemKeys } from "@/foundation/ui/kit/keys";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { chatCommands, confirmArchiveChats, confirmDeleteChats, confirmMoveChatToProject, NewChatItem, openAskChild, ReadToggleItem, togglePinChat, type NewChatPlace, chatsApi } from "@/features/chat/ui";
@@ -11,6 +11,9 @@ import { manageImageHosts } from "@/features/remoteImages/ui";
 import { WorkplaceMoveItem } from "@/features/workplaceMove/ui";
 import { chatMenuActions, preloadChatMenuActions, type ChatMenuPlace } from "./chatMenuActions";
 import { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "./MoveItems";
+
+/** 項目の操作に失敗したときのお知らせの題 */
+const FAILED = "操作できませんでした";
 
 /**
  * チャットの右クリックのメニューの項目（サイドバーの行・ボードのカード・パネルのチャットのタブで共通。どこで右クリックしても同じ並びにする）:
@@ -28,7 +31,6 @@ export function ChatMenuItems({
   onNewChat,
   onRename,
   onClose,
-  onError,
   before,
   after,
 }: {
@@ -42,7 +44,6 @@ export function ChatMenuItems({
   /** 名前をその場で変え始める */
   onRename: (chat: Chat) => void;
   onClose: () => void;
-  onError: (message: string) => void;
   before?: ReactNode;
   after?: ReactNode;
 }) {
@@ -53,11 +54,12 @@ export function ChatMenuItems({
     const group = await askNewGroup(chat.project_id);
     if (group) await chatsApi.setChatGroup(chat.id, group.id);
   };
-  // 失敗はお知らせで出す（メニューは閉じる）
+  // 失敗はお知らせで出す（メニューは閉じるので、その場には出せない）
   const act = (fn: () => Promise<unknown>) => {
     onClose();
-    void fn().catch((e: unknown) => onError(errorMessage(e)));
+    void fn().catch(reportFailure(FAILED));
   };
+  const onError = (message: string) => void alert(FAILED, message);
   // 新しいチャットは、このチャットと同じグループ・作業場所で始める（ノートのチャットは一覧に出ないので出さない）
   const place: NewChatPlace = { projectId: chat.project_id, group: chat.group_id ?? undefined, worktree: chat.worktree_path ?? undefined };
   const canNew = chat.note_path === null;

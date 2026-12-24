@@ -34,8 +34,8 @@ export const UI_PATTERNS = [
     name: "list-shared-actions",
     files: ["src/features/{sidebar,board}/ui/**"],
     codeOnly: true,
-    // グループを作る（失敗をその場に出す）・まだ共通の確かめを通らない・読むだけ
-    allow: ["GroupCreateForm.tsx", "ArchiveAllButton.tsx", "useFeed.ts"].map((f) => `src/features/board/ui/${f}`),
+    // まだ共通の確かめを通らない・読むだけ
+    allow: ["ArchiveAllButton.tsx", "useFeed.ts"].map((f) => `src/features/board/ui/${f}`),
     // 失敗の種類を見分ける ApiError は読んでよい
     forbid: [{ text: "Api", except: ["ApiError"] }, { text: '"/api/' }, { text: "`/api/" }],
     message: "サイドバーとボードから、コアの API を直に呼ばない（グループは createGroup・useGroupActions・useGroupTargets、プロジェクトの並べ替えは useProjectDrag。読むだけなら、理由を書いて allow へ）",

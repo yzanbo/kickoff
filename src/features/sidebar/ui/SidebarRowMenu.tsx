@@ -1,4 +1,3 @@
-import { alert } from "@/foundation/ui/kit/ask";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { useCell } from "@/foundation/ui/store/cell";
 import { ChatMenu } from "@/features/chatList/ui";
@@ -19,7 +18,6 @@ export function SidebarRowMenu() {
       onOpenPanel={(chat) => openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id })}
       onRename={() => renamingRow.set(menu.key)}
       onClose={() => rowMenu.set(null)}
-      onError={(m) => void alert("操作できませんでした", m)}
       ignore=".chat-row-more"
     />
   );

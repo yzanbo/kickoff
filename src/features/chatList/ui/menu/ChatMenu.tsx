@@ -21,7 +21,6 @@ export function ChatMenu({
   onOpenPanel,
   onRename,
   onClose,
-  onError,
   ignore,
 }: {
   /** 置く場所（右クリックの位置、または「…」の右端にそろえてその下） */
@@ -33,7 +32,6 @@ export function ChatMenu({
   /** 名前をその場で変え始める（カード・行の名前を入力欄にする） */
   onRename: (chat: Chat) => void;
   onClose: () => void;
-  onError: (message: string) => void;
   /** 押しても外側のクリックとして閉じない要素（メニューを開くボタン。開閉はそちらで行う） */
   ignore?: string;
 }) {
@@ -46,7 +44,6 @@ export function ChatMenu({
         onOpen={child ? (c) => openChat(c) : onOpenPanel}
         onRename={onRename}
         onClose={onClose}
-        onError={onError}
         before={
           child ? (
             <ChildOpenElsewhere chat={chat} />

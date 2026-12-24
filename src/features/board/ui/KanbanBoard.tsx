@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import { open } from "@/foundation/ui/navigation/open";
 import { panelKey } from "@/features/panel/ui";
@@ -81,9 +81,8 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   // （使うのは全プロジェクトのボードだけ。名前の引き当てはどのボードでも全プロジェクトから）
   const { projectName } = useProjects();
   const { visible: projects } = useVisibleProjects();
-  const [error, setError] = useState<string>();
   // 右クリックメニューの「名前を変更」は、カード・行の名前をその場で入力欄にする
-  const rename = useChatRename(setError);
+  const rename = useChatRename();
   // 絞り込み（アーカイブ・作業場所・名前）とボード／リスト／スイムレーン（覚えておく）
   const filters = useKanbanFilters();
   // 表示・レーン・列の分け方（見え方から layout.ts の boardLayout が決める）。全プロジェクトのボードだけ、フィード（チャットごとの最新の返答を新しい順に）で見られる
@@ -198,7 +197,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   );
 
   return (
-    <BoardShell views={<SavedViewTabs />} header={header} error={error ?? loadError ?? (feed ? feedData.error : undefined)} menu={menu} onOpenChat={onOpen} rename={rename} onError={setError} after={selectionBar}>
+    <BoardShell views={<SavedViewTabs />} header={header} error={loadError ?? (feed ? feedData.error : undefined)} menu={menu} onOpenChat={onOpen} rename={rename} after={selectionBar}>
       <RowBudgetScope value={rowBudget}>
       {!loaded ? (
         <p className="muted small board-loading">読み込み中…</p>

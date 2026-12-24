@@ -1,8 +1,6 @@
 import { Folder, FolderPlus } from "lucide-react";
 import { useState } from "react";
-import { useAction } from "@/foundation/ui/hooks/useAction";
-import { askNewGroupName, createGroup, groupsApi } from "@/features/groups/ui";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { askNewGroupName, createGroup } from "@/features/groups/ui";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 
 /** プロジェクトのボードの操作の行の「整える」の「チャットのグループを作成」（名前を聞くダイアログで作る） */
@@ -24,7 +22,6 @@ export function GroupCreateToolButton({ projectId }: { projectId: number }) {
  */
 export function LaneGroupCreate({ projectId }: { projectId: number }) {
   const [creating, setCreating] = useState(false);
-  const { error, guard } = useAction();
   return (
     <span className="lane-group-create">
       {creating ? (
@@ -34,7 +31,7 @@ export function LaneGroupCreate({ projectId }: { projectId: number }) {
             placeholder="グループ名（例: コードレビュー）"
             onSubmit={(name) => {
               setCreating(false);
-              void guard(() => groupsApi.createGroup(projectId, name));
+              void createGroup(projectId, name);
             }}
             onCancel={() => setCreating(false)}
           />
@@ -44,7 +41,6 @@ export function LaneGroupCreate({ projectId }: { projectId: number }) {
           <FolderPlus size={13} /> チャットのグループを作成
         </button>
       )}
-      <ErrorText message={error} />
     </span>
   );
 }
