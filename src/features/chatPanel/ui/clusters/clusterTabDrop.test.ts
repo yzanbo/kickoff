@@ -8,7 +8,7 @@ import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import type { PanelTab } from "@/features/panel/ui";
 import type { BucketHead } from "@/features/chatList/ui";
 import { dropFixture } from "@/features/chatList/ui/testing";
-import { clusterGroupOf, clusterTabDrop, runClusterTabDrop } from "./clusterTabDrop";
+import { clusterGroupOf, clusterTabDrop, runClusterTabDrop, untaskedSeeds } from "./clusterTabDrop";
 import { OTHER_CLUSTER } from "./tabClusters";
 
 const g5: BucketHead = { key: "p1/g5", kind: "group", label: "実装", projectId: 1, group: makeGroup(5, { name: "実装" }) };
@@ -108,6 +108,17 @@ test("clusterTabDrop: アーカイブ済みのタブは、もうつながって�
   assert.deepEqual(dropChat(untasked, archivedCluster, free), { kind: "restore", chat: free });
   // ほかのプロジェクトのタスク
   assert.equal(dropChat(t63, archivedCluster, makeChat(3, { project_id: 2, archived_at: TEST_TIME })), null);
+});
+
+test("untaskedSeeds: タスクから外せる（アーカイブ済みなら戻せる）チャットのタブをドラッグしている間だけ、タスクなしのチップを出す", () => {
+  const seeds = (chat: Chat | undefined) => untaskedSeeds(chat, { pending: new Set() }, dropFixture.lookup).map((h) => h.key);
+  assert.deepEqual(seeds(makeChat(3, { task: makeChatTask(63) })), [untasked.key]);
+  assert.deepEqual(seeds(makeChat(3, { archived_at: TEST_TIME })), [untasked.key]);
+  // ドラッグしていない・チャットのほかのタブ、もうタスクなし、外せないもの（ファイルのチャット・子チャット）
+  assert.deepEqual(seeds(undefined), []);
+  assert.deepEqual(seeds(makeChat(3)), []);
+  assert.deepEqual(seeds(makeChat(3, { task: makeChatTask(63, "file") })), []);
+  assert.deepEqual(seeds(makeChat(3, { parent_chat_id: 1, task: makeChatTask(63, "inherited") })), []);
 });
 
 /** コアに頼んだ変更（一覧の読み込みには空で答える） */

@@ -3,6 +3,7 @@ import type { PanelTab } from "@/features/panel/ui";
 import type { NewChatDraft } from "@/features/composer/ui";
 import { runWithAlert } from "@/features/groups/ui";
 import {
+  draftHead,
   dropChatsOnTask,
   dropChatsToGroup,
   groupPlanSize,
@@ -10,6 +11,7 @@ import {
   planTaskDrop,
   restoreDroppedChats,
   taskDropTargetOf,
+  type BucketContext,
   type BucketHead,
   type DropLookup,
   type GroupDropHandles,
@@ -77,6 +79,15 @@ export function clusterTabDrop(cluster: BucketHead, { tab, own, chat, draft }: D
   if (tab.kind !== "chat" || !chat) return null;
   const v = planGroupDrop([chat], { projectId, groupId, handles: GROUP_HANDLES }, lookup);
   return v.kind === "ok" && groupPlanSize(v.plan) > 0 ? { kind: "group", target: { projectId, groupId, groups: group ? [group] : [] }, plan: v.plan } : null;
+}
+
+/**
+ * タブがなくてもチップを出すまとまり（タスク別のとき）: チャットのタブをドラッグしている間だけ、そのプロジェクトのタスクなし（タスクなしのタブが 1 つもないと、
+ * タスクから外す落とし先がないため）。落としても何も変わらないチャット（子チャット・ファイルのチャット・もうタスクなしのもの）では出さない
+ */
+export function untaskedSeeds(dragged: Chat | undefined, ctx: BucketContext, lookup: DropLookup<Chat>): BucketHead[] {
+  const head = dragged && draftHead({ projectId: dragged.project_id }, "task", ctx);
+  return head && taskTabDrop(dragged, { projectId: dragged.project_id, task: null }, lookup) ? [head] : [];
 }
 
 /** 決めたものを変える（panel は落としたタブの列のパネル。戻す・親から外す・つなぎ替えるのは確かめてから、失敗は知らせる） */

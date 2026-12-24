@@ -7,7 +7,8 @@ import { kindOf, type PanelSurface, type PanelController } from "@/features/pane
 import { useNewChatDrafts } from "@/features/composer/ui";
 import { knownChat } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
-import { type ChatGrouping, type BucketHead, draftHead, workplaceHead, useBucketContext, useBucketHueOf } from "@/features/chatList/ui";
+import { type ChatGrouping, type BucketHead, chatDropLookup, draftHead, workplaceHead, useBucketContext, useBucketHueOf } from "@/features/chatList/ui";
+import { untaskedSeeds } from "./clusterTabDrop";
 
 /** タブの列のまとめ方（欄ごと: チャットタブ・右端のチャット欄・フッターで別々に覚える。欄の中のペインでは共通。初めはまとめない） */
 export const useTabGrouping = (surface: PanelSurface) => useSetting(storage.settings.tabGrouping(surface));
@@ -27,7 +28,7 @@ const ARCHIVED_TITLE = "アーカイブ済みのチャット（サイドバー�
  * clusterOfChat はチャットがどのまとまりに入るか（タブで開いていないチャットも。まとまりのチップから開く状態ごとの一覧に使う）。
  * seeds はグループ別のとき、タブがなくてもチップを出すまとまり: サイドバーと連動させ、プロジェクトごとに自分で作ったグループをサイドバーと同じ並びで
  * （作ったグループがすぐタブの列にも出る）。ドラッグ中のタブ（dragging）がグループから外せるものなら、グループなしも（groupSeeds）。
- * タスク別では出さない（細いタブの列に、チャットのないタスクのチップを並べない）。projectOrder はまとまりを並べるプロジェクトの順（タブに出てくる順）
+ * タスク別では、ドラッグ中のタブをタスクから外せるときのタスクなしだけ（untaskedSeeds。細いタブの列に、チャットのないタスクのチップを並べない）。projectOrder はまとまりを並べるプロジェクトの順（タブに出てくる順）
  */
 export function useTabClusters(
   panel: PanelController,
@@ -72,9 +73,12 @@ export function useTabClusters(
     const t = panel.tabs.find((x) => x.key === key);
     return t ? tabClusterOf(t, resolve) : OTHER_CLUSTER;
   };
-  const seeds = grouping === "group" ? groupSeeds(projectIds, ctx, dragging === null ? null : clusterOf(dragging)).map(present) : [];
+  const draggedTab = dragging === null ? undefined : panel.tabs.find((t) => t.key === dragging);
+  const draggedChat = draggedTab?.kind === "chat" ? knownChat(draggedTab.id) : undefined;
+  const seedHeads =
+    grouping === "group" ? groupSeeds(projectIds, ctx, dragging === null ? null : clusterOf(dragging)) : grouping === "task" ? untaskedSeeds(draggedChat, ctx, chatDropLookup) : [];
   // まとまりの色（サイドバーと同じ色。bucketHues.ts）。「まとまりを色付きで表示」を外していれば、どれも色なし
   const [colors] = useSetting(PANEL_TAB_GROUP_COLORS);
   const hueOf = useBucketHueOf(grouping, projectIds, colors);
-  return { clusterOf, clusterOfChat, seeds, projectOrder: projectIds, hueOf };
+  return { clusterOf, clusterOfChat, seeds: seedHeads.map(present), projectOrder: projectIds, hueOf };
 }
