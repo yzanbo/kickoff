@@ -85,6 +85,13 @@ export function useDragEnd(onEnd: () => void) {
   useWindowEvent("blur", onEnd);
 }
 
+/**
+ * dragleave の行き先（relatedTarget）が、この文書の外か: ウィンドウの外（ない）か、中に埋め込んだ枠（iframe。HTML のノートなど）。
+ * 枠に入ると、dragover も、枠の上からそのままウィンドウの外へ出た dragleave も、枠の中の文書だけに届く（Chromium の EventHandler::CancelDragAndDrop）。
+ * 出たかをあとから知る方法がないので、枠に入ったところで離れたとみなす（枠から戻れば、また dragover が届く）
+ */
+export const leavesDocument = (to: EventTarget | null): boolean => to === null || (to as Partial<Element>).tagName === "IFRAME";
+
 /** 運んでいる物が来た所（local = このウィンドウで始めた / otherWindow = ほかのウィンドウから運んできた。落とし先には、ほかのウィンドウの物を受けないものがある） */
 export type DragFrom = "local" | "otherWindow";
 
@@ -96,9 +103,9 @@ export function useDragging(kind: DragKind<unknown>): DragFrom | null {
   // 始まりは dragstart でなく、重ねたときの dragover で見る: dragstart の中で描き直すと、ドラッグが取り消されることがある（dragGhost.ts の after と同じ）。
   // ほかのウィンドウから運んできた物は、dragstart がこのウィンドウに届かない。中の物が stopPropagation しても届くよう capture で受ける
   useWindowEvent("dragover", (e) => e.dataTransfer?.types.includes(kind.type) && setFrom(kind.current() === undefined ? "otherWindow" : "local"), from === null, true);
-  // ほかのウィンドウから運んできた物は dragend も届かないので、ウィンドウの外へ出たら（relatedTarget がない）消す（useDragEnd と同じく、いつも聞く）。
+  // ほかのウィンドウから運んできた物は dragend も届かないので、この文書の外へ出たら消す（useDragEnd と同じく、いつも聞く）。
   // このウィンドウで始めた物は、外へ出しても続いているので残す
-  useWindowEvent("dragleave", (e) => e.relatedTarget === null && kind.current() === undefined && setFrom(null), true, true);
+  useWindowEvent("dragleave", (e) => leavesDocument(e.relatedTarget) && kind.current() === undefined && setFrom(null), true, true);
   // 消すのは落とし先の処理のあと（drop は window の capture で先に受けるので、その場で消すと描き直しが先に済み、ドラッグの間だけ出す落とし先が
   // drop を受ける前に消えて、落としても何も起きない。上の current と同じ）
   useDragEnd(() => setTimeout(() => setFrom(null)));
