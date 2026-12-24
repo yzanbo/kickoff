@@ -31,8 +31,8 @@ interface Props {
   restoreFocus?: boolean;
   /** 新しい名前に決めた（end はどう終えたか） */
   onSubmit: (name: string, end: Exclude<InlineNameEnd, "cancel">) => void;
-  /** やめた・名前を変えずに終えた（決めるキー・ピントを外したときも、元の名前のままならこちら。end で見分ける） */
-  onCancel: (end: InlineNameEnd) => void;
+  /** やめた・名前を変えずに終えた（決めるキー・ピントを外したときも、元の名前のまま・空ならこちら。end で見分ける。typed は終えたときの欄の文字で、空にしたかが分かる） */
+  onCancel: (end: InlineNameEnd, typed: string) => void;
 }
 
 /**
@@ -78,7 +78,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
     done.current = true;
     const name = value.trim();
     if (end !== "cancel" && (name || allowEmpty) && name !== initial && !error) onSubmit(name, end);
-    else onCancel(end);
+    else onCancel(end, name);
   };
 
   // ボタンを押したときに入力欄のフォーカスが外れる（＝決定される）のを防ぐ

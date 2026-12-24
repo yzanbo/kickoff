@@ -1,7 +1,7 @@
 // タスク候補の一覧で、作る・行で名前を書くときのピントと順番（DOM のないテストでは見られない所）:
 // 右上のボタンで作ったフォルダは、名前を書いて Enter で決めると、ピントがボタンでなく変えたあとの行に来る。閉じたフォルダの中に作ると、フォルダが開いて入力欄にピントがある。
 // 名前を書いている途中でほかのボタンを押すと、押している間は名前を変えず、離してから先の名前が決まり、次の入力欄が開いたまま残る。右クリックは、空いている所では作る 2 項目、行の上では行のメニュー。
-// 候補を Enter で決めると資料のウィンドウが開くので、ここでは候補の名前を Enter で決めない
+// 候補を Enter で決めると資料のウィンドウが開くので、ここでは候補の名前を Enter で決めない（candidate-open-document.mjs が見る）
 import assert from "node:assert/strict";
 import { MENU_HELPER } from "../sidebarView.mjs";
 
@@ -47,7 +47,7 @@ export default {
   title: "タスク候補の一覧で作ると行で名前を書け、終えたあとのピント・続けて押したボタン・右クリックの項目が合う",
   async setup(ctx) {
     ctx.state.before = await notePaths(ctx);
-    assert.ok(!ctx.state.before.includes(CANDIDATES), "決まったデータに、タスク候補の置き場はない");
+    assert.ok(!ctx.state.before.some((p) => p.startsWith(`${CANDIDATES}/`)), "決まったデータに、タスク候補はない");
     // ウィンドウが後ろにあっても、ピントが外れた知らせ（blur）が出るように
     await ctx.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await ctx.openSide(ctx.fixture.projects.alpha, "tasks");
@@ -110,11 +110,11 @@ export default {
   async cleanup(ctx) {
     await ctx.page.send("Emulation.setFocusEmulationEnabled", { enabled: false });
     if (!ctx.state.before) return;
-    // 作った置き場ごとゴミ箱に入れ、ゴミ箱からも消す（「タスク」のフォルダも、初めになければ一緒に）
-    const paths = await notePaths(ctx);
-    const made = ["_tasks", CANDIDATES].find((p) => paths.includes(p) && !ctx.state.before.includes(p));
-    if (!made) return;
-    const { trash_id } = await ctx.api("DELETE", `/api/projects/${ctx.fixture.projects.alpha}/note?path=${encodeURIComponent(made)}`);
-    await ctx.api("DELETE", `/api/trash/${trash_id}`);
+    // 作った候補とフォルダをゴミ箱に入れ、ゴミ箱からも消す（置き場そのものは守られていて消せないので、空のまま残る）
+    const made = (await notePaths(ctx)).filter((p) => p.startsWith(`${CANDIDATES}/`) && !p.slice(CANDIDATES.length + 1).includes("/"));
+    for (const path of made) {
+      const { trash_id } = await ctx.api("DELETE", `/api/projects/${ctx.fixture.projects.alpha}/note?path=${encodeURIComponent(path)}`);
+      await ctx.api("DELETE", `/api/trash/${trash_id}`);
+    }
   },
 };

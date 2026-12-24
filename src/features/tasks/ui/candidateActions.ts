@@ -9,7 +9,8 @@ import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { askToRecreateFolder, noteDocKey } from "@/features/notes/ui";
 import { tasksApi } from "./api";
 import { candidateRowName, type CandidateKind } from "./candidateEditModel";
-import { currentTaskBoard, followCandidateMove, putCandidateFolder, putCandidateItem } from "./stores";
+import { forgetCandidateFolds } from "./list/candidateFoldFollow";
+import { currentTaskBoard, followCandidateMove, putCandidateFolder, putCandidateItem, reloadTaskBoard } from "./stores";
 
 /** heading のフォルダ（null は直下）に、番号を付けた仮の名前で作って一覧に入れる。作ったもののパスを返す（失敗はお知らせで出して null。元のフォルダが消えていて、新しく作るのをやめたときも null） */
 export async function createCandidate(projectId: number, kind: CandidateKind, heading: string | null): Promise<string | null> {
@@ -18,6 +19,7 @@ export async function createCandidate(projectId: number, kind: CandidateKind, he
     if (kind === "folder") {
       const made = await askToRecreateFolder((create_folder) => tasksApi("POST /api/projects/:projectId/candidate-folders", { params, body: { heading: joinPath(heading, UNTITLED_FOLDER), numbered: true, create_folder } }));
       if (!made) return null;
+      forgetCandidateFolds(projectId, made.heading);
       putCandidateFolder(projectId, made.heading);
       return made.heading;
     }
@@ -32,6 +34,7 @@ export async function createCandidate(projectId: number, kind: CandidateKind, he
 }
 
 const TAKEN_TITLE = "同じ名前があります";
+const RENAME_FAILED_TITLE = "名前を変更できませんでした";
 
 /** 一覧に同じ名前があるか（あれば知らせる）。書きかけを聞く前に確かめる: 「保存しない」と答えたあとで断られると、書きかけだけが消えるため */
 async function reportTaken(projectId: number, from: string, to: string, kind: CandidateKind): Promise<boolean> {
@@ -64,6 +67,8 @@ export async function renameCandidate(projectId: number, kind: CandidateKind, fr
     try {
       // 変えたあとは開いているノートの見分け（パス）が変わり、捨てるものを引けなくなるので、先に捨てる（変えられなければ戻す）
       await leave.discard();
+      // 頼む前に消す（応答のあとでは、先に届いた知らせで付け替えた、このフォルダの覚えまで消える）
+      if (kind === "folder") forgetCandidateFolds(projectId, to);
       const { path, item } = await requestRename(projectId, kind, from, to);
       // 先に動かしてから、応答の行（記録も新しい）に置き換える（逆だと、行き先がもうあるので前のパスの行が残る）
       followCandidateMove({ projectId, from, to: path, toProjectId: projectId });
@@ -81,7 +86,14 @@ export async function renameCandidate(projectId: number, kind: CandidateKind, fr
       await alert(TAKEN_TITLE, e.message);
       return "taken";
     }
-    void reportFailure("名前を変更できませんでした")(e);
+    // 閉じるのを待つ（行へ戻すピントが、出ているお知らせに負けないように。続けて押したボタンの操作も、読み終えてから始まる）
+    await reportFailure(RENAME_FAILED_TITLE)(e);
     return null;
   }
+}
+
+/** 名前を変えようとした行がもうないことを知らせ、一覧を取り直す */
+export function reportMissing(projectId: number, kind: CandidateKind, path: string): void {
+  reloadTaskBoard(projectId);
+  void alert(RENAME_FAILED_TITLE, `「${candidateRowName(kind, path)}」が見つかりません。ほかで名前が変わったか、消されました。`);
 }

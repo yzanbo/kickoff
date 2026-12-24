@@ -24,10 +24,13 @@ test("DirWatcher: 外からの変更をまとめて知らせ、ignore で除い�
   try {
     watcher.watch("root", dir);
     assert.deepEqual(watcher.keys(), ["root"]);
-    await fs.writeFile(path.join(dir, ".ignored"), "x");
-    await fs.writeFile(path.join(dir, "memo.md"), "hello");
-    // macOS は作ったばかりのフォルダ自身の変更も知らせ、Mac が重いと memo.md より先の 1 回に分かれて届くので、はじめの知らせとは決めない
-    await until(() => events.some((e) => e.files.includes("memo.md")));
+    // macOS の見張りは watch のあとで始まり、Mac が重いと、始まる前に書いたものは知らせが来ないので、気づかれるまで間を空けて書き直す（続けて書くと、まとめる時間が終わらない）。
+    // 作ったばかりのフォルダ自身の変更も、先の 1 回に分かれて届くことがあるので、memo.md をはじめの知らせとは決めない
+    let looks = 0;
+    await until(async () => {
+      if (looks++ % 20 === 0) for (const name of [".ignored", "memo.md"]) await fs.writeFile(path.join(dir, name), String(looks));
+      return events.some((e) => e.files.includes("memo.md"));
+    }, 10_000);
     assert.ok(events.every((e) => e.key === "root"));
     assert.ok(events.every((e) => !e.files.includes(".ignored")));
   } finally {

@@ -8,10 +8,11 @@ import type { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { afterPress, watchPress } from "@/foundation/ui/lib/pointerPress";
 import { afterRowRename, openInDocsWindow } from "@/features/notes/ui";
 import type { BoardView } from "./boardModel";
-import { createCandidate, renameCandidate } from "./candidateActions";
-import { afterPendingRename, isEditShown, movedMenuTarget, renamedCandidatePath, type CandidateEdit, type CandidateKind, type RenameOutcome } from "./candidateEditModel";
+import { createCandidate, renameCandidate, reportMissing } from "./candidateActions";
+import { afterCreated, afterPendingRename, isEditShown, isOnBoard, movedMenuTarget, opensDocument, renamedCandidatePath, retryName, type CandidateEdit, type CandidateKind, type RenameOutcome } from "./candidateEditModel";
 import type { CandidateMove } from "./candidateMoveModel";
 import { foldKey } from "./list/foldModel";
+import { currentTaskBoard } from "./stores";
 import type { TaskScreen } from "./taskScreenModel";
 import type { ListMenuTarget } from "./useTaskScreen";
 
@@ -23,6 +24,8 @@ export interface CandidateReveal {
 
 interface CandidateEditInput {
   projectId: number;
+  /** 利用者に見えているか（閉じたツールパネル・裏のタブの中は、部品が残っていても false） */
+  visible: boolean;
   screen: TaskScreen;
   /** 一覧に出しているもの（一覧・検索の結果を待っている間は null） */
   view: BoardView | null;
@@ -47,10 +50,12 @@ function openFolders(projectId: number, path: string): void {
  * タスク候補・フォルダを作る・名前を変える。どちらも一覧の行で名前を書いてもらう（作るときは仮の名前ですぐ作る）。書いている行は、タブを替えると一覧が作り直されるので画面の側で持つ。
  * 名前の変更の途中（pending）に頼まれた次の操作は、済むのを待ち、変わった名前に読み替えてから始める
  */
-export function useCandidateEdit({ projectId, screen, view, menu, showCandidates, followFound }: CandidateEditInput) {
+export function useCandidateEdit({ projectId, visible, screen, view, menu, showCandidates, followFound }: CandidateEditInput) {
   const [edit, setEdit] = useState<CandidateEdit | null>(null);
   const [reveal, setReveal] = useState<CandidateReveal | null>(null);
-  const latest = useLatest({ projectId, edit, menu });
+  const shown = edit && isEditShown(edit, screen, view);
+  // 書いている行が出ていなければ、書いていないものとして渡す（書き始める前に消された行の覚えが、次の入力を止めないように）
+  const latest = useLatest({ projectId, visible, writing: edit !== null && shown !== false, menu });
   const pending = useRef<{ projectId: number; outcome: Promise<RenameOutcome> } | null>(null);
   const lastId = useRef(0);
   const mounted = useRef(false);
@@ -61,12 +66,11 @@ export function useCandidateEdit({ projectId, screen, view, menu, showCandidates
       mounted.current = false;
     };
   }, []);
-  /** 応答が届いたとき、頼んだ画面がまだあるか（離れていたら、一覧と開閉の覚えを直すだけにして、画面は変えない） */
-  const here = () => mounted.current && latest.current.projectId === projectId;
+  /** 応答が届いたとき、頼んだ画面がまだ見えているか（離れた・ツールパネルを閉じたなら、一覧と開閉の覚えを直すだけにして、画面は変えない） */
+  const here = () => mounted.current && latest.current.visible && latest.current.projectId === projectId;
 
   // 書いている行が一度出たあとで出なくなったら（⌘K でほかのタスクを開いた・消された・親のフォルダの名前が変わった）片付ける。戻ってきたときに欄が開いたまま残らないように。
   // 「一度出たあとで」とするのは、作った直後に、一覧・タブ・検索の文がそろって描かれる前の 1 回で片付けないため。開く入口の側には書かない（入口が増えても直さなくてよい）
-  const shown = edit && isEditShown(edit, screen, view);
   const seenId = useRef(0);
   useEffect(() => {
     if (!edit) return;
@@ -97,9 +101,9 @@ export function useCandidateEdit({ projectId, screen, view, menu, showCandidates
     setEdit((now) => afterRowRename(now, target.path, "done", ""));
     if (end !== "blur" && here()) setReveal({ path, focus: true });
   };
-  /** 作ったときの候補を Enter で決めたら、.md を資料のウィンドウで開く */
+  const openDocument = (path: string) => openInDocsWindow(projectId, candidateNotePath(path));
   const openCreated = (target: CandidateEdit, path: string, end: InlineNameEnd) => {
-    if (end === "commit" && target.created && target.kind === "candidate" && here()) openInDocsWindow(projectId, candidateNotePath(path));
+    if (opensDocument(target, end) && here()) openDocument(path);
   };
 
   const rename = async (target: CandidateEdit, typed: string, end: InlineNameEnd): Promise<RenameOutcome> => {
@@ -147,8 +151,9 @@ export function useCandidateEdit({ projectId, screen, view, menu, showCandidates
     revealed: () => setReveal(null),
     submit,
     /** 名前を変えずに終えた・やめた。同じ名前で断られたまま Enter を押したなら、書いた名前でもう一度確かめて知らせる */
-    cancel: (target: CandidateEdit, end: InlineNameEnd) => {
-      if (end === "commit" && target.initial !== undefined) return submit(target, target.initial, end);
+    cancel: (target: CandidateEdit, end: InlineNameEnd, typed: string) => {
+      const again = retryName(target, end, typed);
+      if (again !== null) return submit(target, again, end);
       close(target, target.path, end);
       openCreated(target, target.path, end);
     },
@@ -156,17 +161,26 @@ export function useCandidateEdit({ projectId, screen, view, menu, showCandidates
     create: async (kind: CandidateKind, heading: string | null) => {
       const next = await settle(heading);
       const path = next && (await createCandidate(projectId, kind, next.path));
-      if (path === null || !here()) return;
+      if (path === null) return;
+      const then = afterCreated({ here: here(), writing: latest.current.writing });
+      if (then === "leave") return;
       openFolders(projectId, path);
-      // 作るのを待つ間に、ほかの行の名前を書き始めていたら、その入力を止めない
-      if (latest.current.edit) return;
+      if (then === "show") return;
       showCandidates();
       begin(kind, path, true);
       setReveal({ path, focus: false });
     },
     startRename: async (kind: CandidateKind, path: string) => {
       const next = await settle(path);
-      if (next?.path && here()) begin(kind, next.path, false);
+      if (!next?.path || !here()) return;
+      // 描き直しを待たずに分かるように、店の一覧で見る
+      if (isOnBoard(currentTaskBoard(projectId), kind, next.path)) begin(kind, next.path, false);
+      else reportMissing(projectId, kind, next.path);
+    },
+    /** 候補の .md を資料のウィンドウで開く（親のフォルダの名前を変えている途中なら、済んでから、変わった場所で。前の場所で開くと、ファイルが見つからない） */
+    open: async (path: string) => {
+      const next = await settle(path);
+      if (next?.path && here()) openDocument(next.path);
     },
   };
 }

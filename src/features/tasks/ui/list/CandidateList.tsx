@@ -33,7 +33,7 @@ function NameField({ s, edit }: { s: TaskListState; edit: CandidateEdit }) {
       buttons={false}
       restoreFocus={false}
       onSubmit={(name, end) => s.edit.submit(edit, name, end)}
-      onCancel={(end) => s.edit.cancel(edit, end)}
+      onCancel={(end, typed) => s.edit.cancel(edit, end, typed)}
     />
   );
 }

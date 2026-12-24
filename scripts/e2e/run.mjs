@@ -9,7 +9,7 @@
 // コミットのフックには入れない（遅く、画面の動きで揺れうるため）。ステップごとに手で流す
 import fs from "node:fs";
 import path from "node:path";
-import { api, cdpPort, connectPage, rendererModule, resetPage, withSavedStorage } from "../devtools/cdp.mjs";
+import { api, cdpPort, connectPage, connectPopout, rendererModule, resetPage, withSavedStorage } from "../devtools/cdp.mjs";
 import { fixedClockSource } from "../devtools/clock.mjs";
 import { FIXTURE, readFixture } from "../devtools/fixture.mjs";
 import { click, press } from "../devtools/input.mjs";
@@ -55,6 +55,8 @@ function makeContext(page, fixture, scripts) {
     /** 本物のマウスで押す（element は、要素を返す式。ピントの動き・押した知らせまで見る場面で） */
     click: (element, options) => click(page, element, options),
     eval: (expr) => page.evaluate(expr),
+    /** 開いている別ウィンドウ（kind は docs など）につなぐ。なければ null（使い終えたら close） */
+    popout: (kind) => connectPopout(kind, { port: FIXTURE.cdp }),
     waitFor: (expr, label, opts) => waitFor(page, expr, label, opts),
     /** 次に読み込む画面から流す文を足す（その本が終わったら外す） */
     addScript: async (source) => scripts.push((await page.send("Page.addScriptToEvaluateOnNewDocument", { source })).identifier),
