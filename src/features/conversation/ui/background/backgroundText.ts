@@ -2,7 +2,7 @@
 import type { BackgroundState, BackgroundTask } from "@shared/ai/turnEvents";
 
 /** 種類ごとの呼び名 */
-const KIND_LABELS: Record<BackgroundTask["kind"], string> = { agent: "サブエージェント", command: "コマンド", other: "作業" };
+const KIND_LABELS: Record<BackgroundTask["kind"], string> = { agent: "サブエージェント", command: "コマンド", workflow: "ワークフロー", other: "作業" };
 
 /** 名前は 2 件まで並べ、残りは数で添える（作業中の行を長くしすぎない） */
 function namesOf(tasks: BackgroundTask[]): string {
@@ -17,7 +17,7 @@ function namesOf(tasks: BackgroundTask[]): string {
  */
 export function backgroundWaitLabel(state: BackgroundState | null): string | undefined {
   if (!state?.replied || state.tasks.length === 0) return undefined;
-  const parts = (["agent", "command", "other"] as const)
+  const parts = (["agent", "workflow", "command", "other"] as const)
     .map((kind) => state.tasks.filter((t) => t.kind === kind))
     .filter((tasks) => tasks.length > 0)
     .map((tasks) => `${KIND_LABELS[tasks[0].kind]} ${tasks.length} 件（${namesOf(tasks)}）`);

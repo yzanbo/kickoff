@@ -119,6 +119,7 @@ function eventCalls(store: Store): Record<keyof Store["events"], () => void> {
     publish: () => e.publish(chat, answer),
     patchData: () => e.patchData(chat, b, "result", {}),
     setParent: () => e.setParent(chat, answer.id, "text", "t1"),
+    updateWorkflow: () => e.updateWorkflow(chat, b, { task_id: "w", tool_use_id: null, name: "", run_id: null, script: null, session_id: "s", status: "running", phase: null, agents: [], duration_ms: null }),
     copy: () => e.copy(chat, other, b),
     remapSession: () => e.remapSession(chat, "s1", "s2"),
     deleteFrom: () => e.deleteFrom(chat, b),

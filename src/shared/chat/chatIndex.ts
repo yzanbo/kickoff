@@ -62,6 +62,9 @@ const INDEX_TYPES: ReadonlySet<ChatEventType> = new Set<ChatEventType>([
   // ToDo の写しと手で片付けた印（ToDo の一覧を、長いチャットで前を畳んだ状態でも正しく組み立てるため）
   "todo_snapshot",
   "todo_resolution",
+  // ワークフローの様子（あとから書き換わる。持っていないと、書き換えの知らせが新しい記録として末尾に足される）と終わりの印
+  "workflow",
+  "workflow_end",
 ]);
 
 const ACTIVITY_TYPES: ReadonlySet<ChatEventType> = new Set<ChatEventType>(["text", "thinking", "tool_use", "tool_result"]);

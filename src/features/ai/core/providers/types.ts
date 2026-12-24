@@ -7,6 +7,7 @@ import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption,
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
 import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState, TodoUpdate } from "@shared/ai/turnEvents";
+import type { WorkflowRunData } from "@shared/ai/workflowRun";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { EffortLevel, PermissionMode, ProviderId, WorkflowSize } from "@shared/settings/types";
 
@@ -388,6 +389,8 @@ export interface ProviderCallbacks {
   retry?(info: ApiRetryInfo | null): void;
   /** 裏で動いている作業・メインの返答が終わったかが変わったとき（保存しない） */
   background?(state: BackgroundState): void;
+  /** ワークフロー 1 回の様子（変わりうるたびに丸ごと。間引くのと保存はコアが） */
+  workflow?(run: WorkflowRunData): void;
   /** 上限を超えたあとの支払いの様子を AI が知らせた（Claude は超過分で動いているか、Codex はクレジット。引かれ始めたかは使用状況の見張りが決める） */
   spending?(note: SpendingNote): void;
   /** 会話を圧縮（要約）し始めた・終わった（手で圧縮したときも、上限に近づいて自動で圧縮されたときも。保存しない）。

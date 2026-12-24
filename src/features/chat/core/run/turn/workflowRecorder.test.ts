@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { testStore } from "@/app/core/testing/testStore";
+import { manualClock } from "@/foundation/core/testing/manualClock";
+import type { ChatEventOf } from "@shared/chat/chatEvent";
+import type { WorkflowRunData } from "@shared/ai/workflowRun";
+import { createWorkflowRecorder, cutLeftWorkflows } from "./workflowRecorder";
+
+const runOf = (patch: Partial<WorkflowRunData> = {}): WorkflowRunData => ({ task_id: "w1", tool_use_id: "tu", name: "調査", run_id: null, script: null, session_id: "s1", status: "running", phase: null, agents: [], duration_ms: 0, ...patch });
+
+function setup() {
+  const store = testStore();
+  const project = store.projects.create({ name: "demo", repo_path: "/tmp/demo", provider: "claude" });
+  const chatId = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "running", model: null }).id;
+  const clock = manualClock();
+  const abort = new AbortController();
+  const recorder = createWorkflowRecorder({ chatId, store, clock, signal: abort.signal, add: (event) => store.events.add(chatId, event) });
+  let writes = 0;
+  store.logRevisions.subscribe(() => void writes++);
+  const events = () => store.events.list(chatId);
+  const row = (taskId = "w1") => events().find((e): e is ChatEventOf<"workflow"> => e.type === "workflow" && e.data.task_id === taskId)!.data;
+  return { store, chatId, clock, abort, recorder, events, row, writes: () => writes };
+}
+
+test("途中の様子は 1 秒に 1 回まで書き、同じ中身なら書かない", async () => {
+  const { clock, recorder, row, events, writes } = setup();
+  recorder.note(runOf());
+  for (const ms of [100, 200, 300]) recorder.note(runOf({ duration_ms: ms }));
+  assert.deepEqual([row().duration_ms, writes()], [0, 0]);
+  await clock.advance(1000);
+  assert.deepEqual([row().duration_ms, writes()], [300, 1]);
+  await clock.advance(5000);
+  recorder.note(runOf({ duration_ms: 400 }));
+  assert.deepEqual([row().duration_ms, writes()], [400, 2], "前に書いてから 1 秒たっていれば待たない");
+  await clock.advance(5000);
+  recorder.note(runOf({ duration_ms: 400 }));
+  assert.equal(writes(), 2);
+  assert.equal(events().length, 1, "1 回のワークフローは 1 行");
+});
+
+test("再開の ID と終わりは待たずに書き、終わりの印は 1 つだけ足す", async () => {
+  const { clock, recorder, row, events } = setup();
+  recorder.note(runOf());
+  recorder.note(runOf({ run_id: "wf_a" }));
+  assert.equal(row().run_id, "wf_a");
+  recorder.note(runOf({ run_id: "wf_a", duration_ms: 10 }));
+  recorder.note(runOf({ run_id: "wf_a", duration_ms: 20, status: "completed" }));
+  assert.deepEqual([row().status, row().duration_ms], ["completed", 20]);
+  await clock.advance(5000);
+  assert.deepEqual([row().status, row().duration_ms], ["completed", 20], "待っていた途中の様子で上書きしない");
+  recorder.note(runOf({ run_id: "wf_a", duration_ms: 20, status: "completed" }));
+  assert.deepEqual(events().map((e) => e.type), ["workflow", "workflow_end"]);
+  assert.deepEqual(recorder.close(), []);
+});
+
+test("作業が終わったら、動いているものだけを途中で止まったに書き換えて返す。待っていた様子も入り、あとからは書かない", async () => {
+  const { clock, recorder, row, events } = setup();
+  recorder.note(runOf());
+  recorder.note(runOf({ duration_ms: 50 }));
+  recorder.note(runOf({ task_id: "w2", status: "failed" }));
+  assert.deepEqual(recorder.close().map((r) => [r.task_id, r.status, r.duration_ms]), [["w1", "cut", 50]]);
+  assert.deepEqual([row().status, row("w2").status], ["cut", "failed"]);
+  assert.equal(clock.pending, 0);
+  assert.deepEqual(recorder.close(), []);
+  recorder.note(runOf({ status: "completed" }));
+  recorder.note(runOf({ task_id: "w3" }));
+  await clock.advance(5000);
+  assert.equal(row().status, "cut");
+  assert.deepEqual(events().map((e) => e.type), ["workflow", "workflow", "workflow_end"]);
+});
+
+test("これだけを止めたら停止、作業の中断で届いた停止は途中で止まったにする", () => {
+  const one = setup();
+  one.recorder.note(runOf());
+  one.recorder.note(runOf({ status: "stopped" }));
+  one.recorder.close();
+  assert.equal(one.row().status, "stopped");
+
+  const all = setup();
+  all.recorder.note(runOf());
+  all.abort.abort();
+  all.recorder.note(runOf({ status: "stopped", duration_ms: 70 }));
+  assert.deepEqual(all.recorder.close().map((r) => [r.status, r.duration_ms]), [["cut", 70]]);
+  assert.deepEqual(all.events().map((e) => e.type), ["workflow"], "終わりの印は足さない");
+});
+
+test("起動のとき: 動いているまま残った行だけを、途中で止まったに書き換える", () => {
+  const { store, chatId, row } = setup();
+  store.events.add(chatId, { type: "workflow", ...runOf() });
+  store.events.add(chatId, { type: "workflow", ...runOf({ task_id: "w2", status: "completed" }) });
+  cutLeftWorkflows(store, chatId);
+  assert.deepEqual([row().status, row("w2").status], ["cut", "completed"]);
+});

@@ -4,6 +4,7 @@ import type { ApprovalKind } from "@shared/ai/approvals";
 import type { Attachment, ChatStatus } from "./types";
 import type { ProviderId } from "@shared/settings/types";
 import type { AgentEvent, TodoSnapshotItem } from "@shared/ai/turnEvents";
+import type { WorkflowRunData } from "@shared/ai/workflowRun";
 import type { VisualEventData } from "./visualEvent";
 
 /** 利用者が手で ToDo のできなかった項目に付けた印: done = できたにする / hidden = 隠す / reverted = 戻す */
@@ -145,6 +146,10 @@ export type ChatEventData =
       handoff_context?: string;
       handoff_attachments?: Attachment[];
     }
+  /** ワークフロー 1 回の様子（始まった所に 1 行。動いている間はこの行を書き換える。途中で止まったことも status に書く） */
+  | ({ type: "workflow" } & WorkflowRunData)
+  /** ワークフローが終わった印（会話の終わった所に 1 行を出すため。中身は同じ task_id の、これより前でいちばん新しい workflow の行から引く） */
+  | { type: "workflow_end"; task_id: string }
   /** Claude Code 以外の AI が知らせた ToDo の一覧の写し（コアが merge を重ね、直前と中身が変わったときだけ残す） */
   | { type: "todo_snapshot"; session_id: string; items: TodoSnapshotItem[]; explanation?: string }
   /** 利用者が手で付けた ToDo の印（できたにする・隠す・戻す）。session_id はできなかったになった会話（なければ null） */

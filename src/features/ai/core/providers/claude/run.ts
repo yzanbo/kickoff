@@ -19,6 +19,7 @@ import { KICKOFF_DISALLOWED_TOOLS, turnContextHook, turnHooks, toAllowedTools, t
 import { claudeSandboxOption } from "./sandbox";
 import { createTurnTracker } from "./turnTracker";
 import { createUltracodeNotice } from "./ultracodeNotice";
+import { createWorkflowTracker } from "./workflows";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { noteSyncSince, syncStart } from "@/foundation/core/system/stallWatch";
 
@@ -144,6 +145,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     const messageState = createMessageState();
     // 裏で動いている作業と、メインの返答が終わったか（変わったときだけ知らせる）
     const trackBackground = createBackgroundTracker();
+    const trackWorkflow = createWorkflowTracker();
     for await (const msg of q) {
       // 1 件の処理に名前を付けて詰まりの見張りに知らせる（system/stallWatch.ts）
       const handleStart = syncStart();
@@ -161,6 +163,8 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
       emitSdkMessage(msg, cb, messageState);
       const background = trackBackground(msg);
       if (background) cb.background?.(background);
+      const workflow = trackWorkflow(msg);
+      if (workflow) cb.workflow?.(workflow);
       // Claude Code の手が空き、裏の作業もなくなった: 入力を閉じて終わらせる（足した発言がまだ渡っていなければ閉じない。turnOver.ts）
       turnOver.note(msg, background);
       // 圧縮前指示の合図のあと、裏の作業の終わりだけを待って止まっていたら、背中を押して圧縮を走らせる（preCompact.ts）

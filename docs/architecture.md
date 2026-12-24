@@ -215,7 +215,8 @@ scripts/  docs/    道具と文書
 | 失敗の扱い | `failure_handling` | 手当てまで失敗 |
 | 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（既読なら表示だけ） |
 | チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト・ultracode と規模（`RunOptions`）・自動圧縮の上限 |
-| 規模 | `workflow_size` | ワークフローのサブエージェントの数の目安。`null` は既定 |
+| ワークフロー | `WorkflowRunData`・`workflow` | AI が多くのサブエージェントを動かす 1 回 |
+| 規模 | `workflow_size` | そのサブエージェントの数の目安。`null` は既定 |
 | 自動圧縮の上限 | `auto_compact_tokens` | `null` は既定 |
 | 権限モード | `PermissionMode` | |
 | 圧縮前指示 / 圧縮後指示 | `pre_compact_prompt`・`post_compact_prompt` | 圧縮の前後に AI に送る |

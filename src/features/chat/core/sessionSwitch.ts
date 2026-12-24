@@ -46,6 +46,8 @@ export function replaceSession(deps: { store: Pick<ChatStoreDeps, "chats" | "eve
     }
     store.chats.update(chat.id, { session_id: made.sessionId });
   });
+  // ワークフローを続きから再開できるかは、画面が行のセッションで見る（コミットのあとに、付け替えた行を届け直す）
+  for (const e of store.events.list(chat.id, { types: ["workflow"] })) if (e.type === "workflow" && e.data.session_id === made.sessionId) store.events.publish(chat.id, e);
   if (!old || store.sessionUse.isHeld(old)) return Promise.resolve();
   return deps.trash?.(old, made.previousFile, { chat, label: `会話記録（「${chatName(chat, "ui")}」の${label}）` }) ?? Promise.resolve();
 }

@@ -8,6 +8,7 @@ const MAX_CALLS = 200;
 function kindOf(taskType: string): BackgroundTask["kind"] {
   if (taskType === "local_agent") return "agent";
   if (taskType === "local_bash") return "command";
+  if (taskType === "local_workflow") return "workflow";
   return "other";
 }
 

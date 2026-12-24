@@ -5,6 +5,7 @@ import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { ProviderTurnResult } from "@/features/ai/core/index";
 import { recordEvent } from "@/features/chat/core/run/record";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
+import { cutLeftWorkflows } from "./workflowRecorder";
 
 /** 結果をチャットに反映する（状態・費用・回数・コンテキスト・未読） */
 export function applyResult(
@@ -77,11 +78,13 @@ export function stoppedSubagentsNotice(descriptions: string[]): string | null {
 /**
  * 起動のときの復旧: 途中で止まった印のあるチャット（store.chats.recoverInterrupted の答え）のうち、最後の作業に終わりの記録（result）がないもの
  * （最後の自分の発言より後に result がない。アプリを終えたとき・落ちたときは applyResult が書く前に DB が閉じる）に、終わりの記録を足す（recordTurnEnd）。
+ * 終わりの記録があるかによらず、動いているまま残ったワークフローの行は、途中で止まったに書き換える。
  * status はチャットの状態に合わせる（失敗ならチャットの error を文に、中断なら中断）。足したチャットの ID を返す（もう終わりがあれば足さないので、起動し直しても 2 回は足さない）
  */
 export function endInterruptedTurns(store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups">, chatIds: readonly number[]): number[] {
   const ended: number[] = [];
   for (const chatId of chatIds) {
+    cutLeftWorkflows(store, chatId);
     const chat = store.chats.get(chatId);
     if (!chat || (chat.status !== "failed" && chat.status !== "cancelled")) continue;
     const lastUser = store.events.latestUserId(chatId);

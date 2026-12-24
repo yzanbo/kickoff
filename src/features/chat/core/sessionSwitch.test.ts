@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
 import { switchAfterCompact } from "./sessionSwitch";
 import type { AgentProvider } from "@/features/ai/core";
@@ -58,4 +58,16 @@ test("乗り換え: 元の会話の写し元を新しいセッションに引き
   // 孫にあたる会話は、さかのぼった先も写し元に持つ
   assert.deepEqual(store.sessionSources.sourcesOf("child").map((s) => s.source_id), ["old", "parent"]);
   assert.equal(trashed.length, 0);
+});
+
+test("乗り換え: ワークフローの行のセッションも付け替え、コミットのあとに画面へ届け直す（続きから再開できるかを、行のセッションで見るため）", async () => {
+  const { store, chat, provider, trash } = setup();
+  const run = { task_id: "w1", tool_use_id: null, name: "調査", run_id: "wf_a", script: null, status: "cut" as const, phase: null, agents: [], duration_ms: 0 };
+  store.events.add(chat.id, { type: "workflow", ...run, session_id: "old" });
+  store.events.add(chat.id, { type: "workflow", ...run, task_id: "w0", session_id: "older" });
+  store.events.add(chat.id, { type: "compact", trigger: "manual", pre_tokens: 1000 });
+  const sent = vi.spyOn(store.events, "publish");
+  assert.equal(await switchAfterCompact({ store, provider, trash }, chat.id, "/work/p", 0), "new");
+  assert.deepEqual(store.events.list(chat.id, { types: ["workflow"] }).map((e) => (e.type === "workflow" ? [e.data.task_id, e.data.session_id] : null)), [["w1", "new"], ["w0", "older"]]);
+  assert.deepEqual(sent.mock.calls.map(([, e]) => (e.type === "workflow" ? [e.data.task_id, e.data.session_id] : null)), [["w1", "new"]]);
 });

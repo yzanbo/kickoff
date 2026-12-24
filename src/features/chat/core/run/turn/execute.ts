@@ -33,6 +33,7 @@ import { callbacksFor } from "./providerEvents";
 import { applyResult } from "./result";
 import { recordPlannedEffort } from "./plannedEffort";
 import { turnUltracode } from "./ultracode";
+import { createWorkflowRecorder } from "./workflowRecorder";
 
 /**
  * 1 回の実行を最後まで進める: 作業場所を決めてプロバイダーを動かし、結果をチャットに反映する。作業中の様子（裏の作業・再試行・圧縮中・作業中のチャットへの操作）は
@@ -56,6 +57,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
   // 作業の終わりにすること（contributor の afterTurn を後の order から。集める前に失敗・中断しても 1 回だけ）
   let ended = false;
   let localCommand = false;
+  const workflows = createWorkflowRecorder({ chatId, store, clock: deps.clock ?? systemClock, signal, add: (event) => recordEvent(store, runtime, event) });
   const endTurn = async (end: Pick<TurnEndInfo, "status" | "network" | "sessionId" | "error">) => {
     if (ended) return;
     ended = true;
@@ -106,6 +108,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       const callbacks = callbacksFor(deps, runtime, current, signal, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, {
         record: (event) => recorded.forEach((fn) => fn(event)),
         mcpStatus: (servers) => mcpWatchers.forEach((fn) => fn(servers)),
+        workflow: workflows.note,
       });
       // 実行に足すものを order の順に集める
       const phase = runtime.run.phase;
@@ -165,6 +168,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     }
     const network = result.status === "failed" && Boolean(result.network);
     await rememberEndBranch();
+    workflows.close();
     applyResult(store, runtime, result, compact, since, network, localCommand, !compact && prompt.trim() === "/compact");
     // 作業の終わりにすること（引き継ぎの後始末・圧縮した作業の会話記録の乗り換えなど。登録した contributor の afterTurn）
     await endTurn({ status: result.status, network, sessionId: result.sessionId ?? null, error: result.error ?? null });
@@ -176,6 +180,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     return { status: result.status, network, stoppedAgents };
   } catch (e) {
     const message = errorMessage(e);
+    workflows.close();
     // 失敗の後始末（引き継ぎの印を戻すなど）は、失敗を記録する前に
     await endTurn({ status: "failed", network: false, sessionId: null, error: message }).catch((err: unknown) => console.warn(`[turn] 作業の終わりにすることが失敗しました: ${errorMessage(err)}`));
     await rememberEndBranch();

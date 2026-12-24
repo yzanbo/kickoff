@@ -1,5 +1,5 @@
 import "./BackgroundTasks.css";
-import { Bot, Square, SquareTerminal } from "lucide-react";
+import { Bot, Square, SquareTerminal, Workflow } from "lucide-react";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { BackgroundState, BackgroundTask } from "@shared/ai/turnEvents";
@@ -10,7 +10,7 @@ import { useTaskOutput } from "./commandOutputs";
 import { backgroundCallTarget } from "./backgroundTarget";
 import { ActivityNote } from "@/features/subagents/ui";
 
-const ICONS: Record<BackgroundTask["kind"], typeof Bot> = { agent: Bot, command: SquareTerminal, other: SquareTerminal };
+const ICONS: Record<BackgroundTask["kind"], typeof Bot> = { agent: Bot, command: SquareTerminal, workflow: Workflow, other: SquareTerminal };
 
 /**
  * 裏で動いている作業の一覧（作業中の行の下）。1 件ずつ止められる（チャット全体は止めない。

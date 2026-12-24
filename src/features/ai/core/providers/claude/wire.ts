@@ -106,6 +106,38 @@ export async function ultracodeStateOf(q: object): Promise<UltracodeState> {
   return { active: flag("ultracode"), available: flag("ultracodeAvailable") };
 }
 
+/** ワークフローの途中経過の 1 件（段階か、中のサブエージェント。index はワークフローの中の番号） */
+export type WorkflowProgressItem =
+  | { type: "phase"; index: number; title: string }
+  | { type: "agent"; index: number; label: string; phaseIndex: number | null; phaseTitle: string | null; agentId: string | null; model: string | null; state: string | null };
+
+const textOf = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+const numberOf = (v: unknown): number | null => (typeof v === "number" ? v : null);
+
+/** 途中経過・終わりの知らせに載るワークフローの様子（型に出ていない欄 workflow_progress。付いていない・読めないものは除く） */
+export function workflowProgressOf(msg: object): WorkflowProgressItem[] {
+  const items = (msg as { workflow_progress?: unknown }).workflow_progress;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((raw: unknown): WorkflowProgressItem[] => {
+    const item = (raw ?? {}) as Record<string, unknown>;
+    const index = numberOf(item.index);
+    if (index === null) return [];
+    if (item.type === "workflow_phase") return [{ type: "phase", index, title: textOf(item.title) ?? "" }];
+    if (item.type !== "workflow_agent") return [];
+    return [{ type: "agent", index, label: textOf(item.label) ?? "", phaseIndex: numberOf(item.phaseIndex), phaseTitle: textOf(item.phaseTitle), agentId: textOf(item.agentId), model: textOf(item.model), state: textOf(item.state) }];
+  });
+}
+
+/** Workflow ツールの結果（始めたワークフローの作業 ID・続きから再開するときの ID・スクリプトの場所。形は型に出ていない。ほかのツールの結果なら null） */
+export function workflowLaunchOf(msg: { tool_use_result?: unknown }): { taskId: string; runId: string | null; scriptPath: string | null } | null {
+  const result = msg.tool_use_result;
+  if (typeof result !== "object" || result === null) return null;
+  const r = result as Record<string, unknown>;
+  const taskId = textOf(r.taskId);
+  if (r.taskType !== "local_workflow" || taskId === null) return null;
+  return { taskId, runId: textOf(r.runId), scriptPath: textOf(r.scriptPath) };
+}
+
 /** 裏の作業の一覧の 1 件が、動きでないもの（見張りなど。型に出ていない ambient の欄）か */
 export const isAmbientTask = (task: object): boolean => Boolean((task as { ambient?: boolean }).ambient);
 

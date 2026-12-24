@@ -1,0 +1,22 @@
+import type { DatabaseSync } from "node:sqlite";
+import type { ChatEventOf } from "@shared/chat/chatEvent";
+import type { Chat } from "@shared/chat/types";
+import type { WorkflowRunData } from "@shared/ai/workflowRun";
+import type { Notify } from "@/foundation/core/db/common";
+import type { LogRevisions } from "./logRevisions";
+
+/** 記録 workflow（ワークフロー 1 回の様子）の書き換え。読むのは events の list */
+export function createWorkflowEvents(db: DatabaseSync, onChange: Notify, getChat: (id: number) => Chat | undefined, revisions: LogRevisions) {
+  return {
+    /** 様子を丸ごと書き換え、索引の覚えと画面に知らせる（巻き戻しなどでその記録がなければ何もしない） */
+    updateWorkflow(chatId: number, eventId: number, run: WorkflowRunData): void {
+      const res = db.prepare("UPDATE chat_events SET data = ? WHERE id = ? AND chat_id = ? AND type = 'workflow'").run(JSON.stringify(run), eventId, chatId);
+      const chat = getChat(chatId);
+      if (res.changes === 0 || !chat) return;
+      const { created_at } = db.prepare("SELECT created_at FROM chat_events WHERE id = ?").get(eventId) as { created_at: string };
+      const event: ChatEventOf<"workflow"> = { id: eventId, chat_id: chatId, type: "workflow", data: run, created_at };
+      revisions.changed(chatId, event);
+      onChange({ type: "chat_event", project_id: chat.project_id, event });
+    },
+  };
+}
