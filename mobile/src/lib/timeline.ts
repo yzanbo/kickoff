@@ -53,9 +53,16 @@ export function mergeAfterEvents(current: readonly ChatEvent[], incoming: readon
   return changed ? [...byId.values()].sort((a, b) => a.id - b.id) : (current as ChatEvent[]);
 }
 
-/** そのチャットの記録への本体の知らせを当てる（関係のない知らせなら同じ配列を返す） */
+/**
+ * そのチャットの記録への本体の知らせを当てる（関係のない知らせなら同じ配列を返す）。
+ * 本体は前の記録の書き換えも同じ知らせで送る。持っている先頭より古く、持っていない記録は足さない
+ * （先頭の ID から［前を読む］を始めるので、足すと間の記録が抜ける。前を読んだときに新しい中身で届く）
+ */
 export function applyEventToLog(events: readonly ChatEvent[], chatId: number, e: BusEvent): ChatEvent[] {
-  if (e.type === "chat_event" && e.event.chat_id === chatId) return mergeEvents(events, [e.event]);
+  if (e.type === "chat_event" && e.event.chat_id === chatId) {
+    if (events.length > 0 && e.event.id < events[0].id) return events as ChatEvent[];
+    return mergeEvents(events, [e.event]);
+  }
   if (e.type === "chat_events_deleted" && e.chat_id === chatId) return events.filter((x) => x.id < e.from_event_id);
   return events as ChatEvent[];
 }

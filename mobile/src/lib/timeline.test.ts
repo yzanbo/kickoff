@@ -82,6 +82,16 @@ test("mergeEvents・applyEventToLog: 同じ ID は置き換えて順に並べ、
   assert.deepEqual(rewound.map((e) => e.id), [1, 2]);
 });
 
+test("applyEventToLog: 持っている先頭より古く、持っていない記録の書き換えは足さない（［前を読む］の始まりが飛ばない）。持っていれば差し替える", () => {
+  const log = [makeEvent(10, "notice", { message: "a" }), makeEvent(12, "notice", { message: "b" })];
+  const send = (id: number) => applyEventToLog(log, 1, { type: "chat_event", project_id: 1, event: makeEvent(id, "notice", { message: "新しい中身" }) });
+  assert.equal(send(3), log);
+  assert.deepEqual(send(10).map((e) => [e.id, e.type === "notice" && e.data.message]), [[10, "新しい中身"], [12, "b"]]);
+  assert.deepEqual(send(11).map((e) => e.id), [10, 11, 12]);
+  // まだ何も持っていなければ、届いたものから始める
+  assert.deepEqual(applyEventToLog([], 1, { type: "chat_event", project_id: 1, event: log[0] }).map((e) => e.id), [10]);
+});
+
 test("toolText: スマホのツールの行もデスクトップと同じ表（ツールの名前と入力の 1 行）", () => {
   assert.equal(toolText.describeToolInput("Edit", { file_path: "/x.ts", old_string: "a" }), "/x.ts");
   assert.equal(toolText.toolLabel("mcp__kickoff_chat__get_user_view"), "画面を見る");
