@@ -125,3 +125,17 @@ test("まとめて再開するもの: 終わりの記録が続いていれば 1 
   assert.deepEqual(names([...cut, add("user", { text: "再開", resume_workflows: ["w1"] }), { ...failed, id: failed.id + 10 }]), ["w1"]);
   assert.deepEqual(names([...cut, add("user", { text: "別の作業" }), { ...failed, id: failed.id + 10 }]), [], "頼んでいなければ、前の作業のものは選ばない");
 });
+
+test("まとめて再開するもの: 圧縮だけの実行の失敗は、前の作業の終わりとまとめない（圧縮は発言を残さないので、終わりの記録が続く）", () => {
+  const names = (events: Parameters<typeof workflowsToResume>[0]) => workflowsToResume(events, CHAT).map((r) => r.task_id);
+  const add = eventSequence();
+  const partly = add("workflow", runOf("w1", { status: "completed", agents: [agent("done"), agent("failed")] }));
+  const done = add("result", { status: "completed" });
+  const compactFailed = [add("result", { status: "failed", network: true }), add("result", { status: "failed", usage_limit: { resets_at: null } }), add("result", { status: "failed" })];
+  for (const failed of compactFailed) assert.deepEqual(names([partly, done, failed]), [], "最後まで終わった作業の、一部の失敗は勝手に再開しない");
+  assert.deepEqual(names([partly, done, add("error", { message: "落ちた", turn_end: true })]), [], "結果の残らない失敗でも同じ");
+
+  const [cut, cancelled, lost] = [add("workflow", runOf("w2")), add("result", { status: "cancelled" }), add("result", { status: "failed", network: true })];
+  assert.deepEqual(names([cut, cancelled, lost]), [], "自分で止めた作業のものも、圧縮の失敗では再開しない");
+  assert.deepEqual(names([cut, add("result", { status: "failed", network: true }), add("result", { status: "failed", network: true })]), ["w2"], "通信の切断で止まったままなら、続きから頼む");
+});

@@ -1,8 +1,9 @@
 // ワークフローの記録（workflow の行）の読み方: 数え方・続きから再開できるか・まとめて再開するもの。画面のボタンも、コアの再開も、ここだけで判断する
 import { providerCan } from "@shared/ai/providers";
 import type { WorkflowAgent, WorkflowRunData } from "@shared/ai/workflowRun";
-import type { ChatEvent, ChatEventOf } from "./chatEvent";
+import type { ChatEvent } from "./chatEvent";
 import type { ChatLive } from "./chatLive";
+import { endsByTurn, endsTurn } from "./turnEnds";
 import type { Chat } from "./types";
 
 /** サブエージェントの数の内訳 */
@@ -41,9 +42,6 @@ export function resumable(run: WorkflowRunData, runs: readonly WorkflowRunData[]
   return !resumedAlready(run, runs);
 }
 
-/** 作業の終わりの記録か。途中で足された失敗の知らせ（「いま」の指示を伝えられなかったなど）は、終わりと数えない */
-const endsTurn = (e: ChatEvent): e is ChatEventOf<"result"> | ChatEventOf<"error"> => e.type === "result" || (e.type === "error" && e.data.turn_end === true);
-
 /** 作業が、つながるのや使用枠が戻るのを待って続ける終わり方をしたか */
 const waitsToContinue = (e: ChatEvent | undefined): boolean => e?.type === "result" && Boolean(e.data.network || e.data.usage_limit);
 
@@ -56,13 +54,11 @@ const waitsToContinue = (e: ChatEvent | undefined): boolean => e?.type === "resu
  * events は user・workflow・result・error の記録（古い順。ほかの種類が混ざってもよい）
  */
 export function workflowsToResume(events: readonly ChatEvent[], chat: Pick<Chat, "provider" | "session_id">): WorkflowRunData[] {
-  const marks = events.filter((e) => e.type === "user" || e.type === "workflow" || endsTurn(e));
-  // 終わりの記録が続くのは、同じ作業（結果を書いたあとの後始末が失敗した・そのあとアプリが落ちた）なので、最後の 1 つで数える
-  const ends = marks.filter((e, i) => endsTurn(e) && !(marks[i + 1] && endsTurn(marks[i + 1])));
-  const last = ends.pop();
-  if (!last || (last.type === "result" && last.data.status === "completed")) return [];
-  while (waitsToContinue(ends.at(-1))) ends.pop();
-  const since = ends.at(-1)?.id ?? 0;
+  const turns = endsByTurn(events);
+  const last = turns.pop();
+  if (!last || last.some((e) => e.type === "result" && e.data.status === "completed")) return [];
+  while (waitsToContinue(turns.at(-1)?.at(-1))) turns.pop();
+  const since = turns.at(-1)?.at(-1)?.id ?? 0;
   const rows = events.filter((e) => e.type === "workflow");
   const runs = rows.map((e) => e.data);
   const asked = new Set(events.flatMap((e) => (e.type === "user" && e.id > since ? (e.data.resume_workflows ?? []) : [])));
