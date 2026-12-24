@@ -1,4 +1,4 @@
-/* 1 件の画面の欄をひとまとまりにする枠（features/tasks/detail/sections/SectionFrame。「作業の流れ」） */
+/* 1 件の画面の欄をひとまとまりにする枠（features/tasks/detail/sections/SectionFrame。「資料」と「作業の流れ」） */
 @layer feature {
   .task-frame {
     flex: none;

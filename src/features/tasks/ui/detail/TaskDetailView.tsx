@@ -11,6 +11,7 @@ import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskOpenScope } from "@/features/tasks/ui/related/TaskOpenScope";
 import { NextAction } from "./next/NextAction";
+import { SectionFrame } from "./sections/SectionFrame";
 import { WorkFlow } from "./sections/WorkFlow";
 import { TaskChats } from "./TaskChats";
 import { TaskFiles } from "./TaskFiles";
@@ -23,7 +24,7 @@ import { TaskRefs } from "./TaskRefs";
 
 /**
  * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・「次にやること」の枠（next/。完了確認の片付けも中に）・AI の確かめ・取消の理由・知らせ（フォルダが見つからない・片付け）・
- * 資料（ファイル・参考資料・GitHub・チャット）・「作業の流れ」（sections/WorkFlow）・記録（ツールパネルと別ウィンドウで同じ並び）。
+ * チャット・「資料」の枠（ファイル・参考資料・GitHub）・「作業の流れ」（sections/WorkFlow）・記録（ツールパネルと別ウィンドウで同じ並び）。
  * 中で押したノート・コード・PR・CI・URL はタスク関連ウィンドウで開き、この画面は残す（TaskOpenScope。チャットとほかのタスクは本体）。
  * visible = 画面が見えているか（閉じたツールパネル・裏のタブの中では GitHub に聞かない）。読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
@@ -71,10 +72,12 @@ export function TaskDetailView({ nav, number, visible }: { nav: TaskNav; number:
           <CancelReason projectId={nav.projectId} task={task} />
           <FolderMissingNotice task={task} />
           <ClosingNotice projectId={nav.projectId} task={task} />
-          <TaskFiles projectId={nav.projectId} task={task} />
-          <TaskRefs nav={nav} detail={data} />
-          <TaskGitHubLinks nav={nav} detail={data} visible={visible} />
           <TaskChats nav={nav} detail={data} />
+          <SectionFrame title="資料">
+            <TaskFiles projectId={nav.projectId} task={task} />
+            <TaskRefs nav={nav} detail={data} />
+            <TaskGitHubLinks nav={nav} detail={data} visible={visible} />
+          </SectionFrame>
           <WorkFlow projectId={nav.projectId} detail={data} counts={counts} />
           <TaskHistory projectId={nav.projectId} detail={data} />
         </div>
