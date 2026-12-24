@@ -1,17 +1,16 @@
 import "@/features/tasks/ui/detail/TaskReviews.css";
 import { useState } from "react";
-import { FileText, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { taskPhaseOf } from "@shared/chat/chatTask";
 import type { SideCounts } from "@shared/tasks/findingHome";
 import { checkAllViewOf, sideOfPhase, unansweredLabelOf } from "@shared/tasks/findings";
-import { taskFolderPath } from "@shared/tasks/names";
+import { REVIEW_DIRS } from "@shared/tasks/names";
 import { REVIEW_SIDE_LABELS, type ReviewSide, type TaskReviewFinding } from "@shared/tasks/reviews";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Tag } from "@/foundation/ui/kit/Tag";
-import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { useNoteList } from "@/features/notes/ui";
 import { taskReviewFiles } from "@/features/tasks/ui/fileTreeModel";
 import { AddFindingForm } from "@/features/tasks/ui/detail/AddFindingForm";
@@ -19,6 +18,7 @@ import { checkAllFindings } from "@/features/tasks/ui/detail/findingActions";
 import { reviewSpecialFoldKey } from "@/features/tasks/ui/detail/taskFoldKeys";
 import { TaskReviewRound } from "@/features/tasks/ui/detail/TaskReviewRound";
 import { DraftHoldArea, useHeldFold } from "./draftHold";
+import { FileRow } from "./FileRow";
 import { FindingList } from "./FindingList";
 import { checkedLabelOf, reviewSectionViewOf } from "./reviewSectionModel";
 import { useSectionFold } from "./useSectionFold";
@@ -54,19 +54,15 @@ function ManualFindings({ projectId, number, side, findings }: { projectId: numb
   );
 }
 
-/** レビューのファイル（タスクのフォルダの直下の、その側の AI のレビューのファイル） */
+/** レビューのファイル（その側のレビューのフォルダの中のもの） */
 function ReviewFiles({ projectId, task, side, files }: { projectId: number; task: TaskSummary; side: ReviewSide; files: readonly string[] }) {
-  const open = useOpen();
   const fold = useFold("tasks", reviewSpecialFoldKey(projectId, task.number, side, "legacy-files"), { defaultOpen: false });
   return (
     <FoldSection look={FOLD_ROW} wrapClassName="task-review-round" label="レビューのファイル" count={files.length} open={fold.open} onToggle={fold.toggle}>
       <ul className="task-review-files">
         {files.map((file) => (
           <li key={file}>
-            <button type="button" className="list-item task-review-file-link" onClick={() => open({ kind: "note", projectId, path: taskFolderPath(task.folder, file) })}>
-              <FileText size={13} className="muted" aria-hidden />
-              <span>{file}</span>
-            </button>
+            <FileRow projectId={projectId} task={task} path={file} label={file.slice(REVIEW_DIRS[side].length + 1)} />
           </li>
         ))}
       </ul>

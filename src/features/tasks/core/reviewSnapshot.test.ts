@@ -18,12 +18,22 @@ test("仕様レビューの記録: タスクのフォルダの .md の中身と 
   fs.writeFileSync(path.join(taskDir, "仕様.md"), "a");
   fs.writeFileSync(path.join(taskDir, "仕様レビュー.md"), "指摘");
   fs.writeFileSync(path.join(taskDir, "レビュー 2.md"), "古い名前の指摘");
+  for (const dir of ["仕様レビュー", "実装後レビュー"]) {
+    fs.mkdirSync(path.join(taskDir, dir));
+    fs.writeFileSync(path.join(taskDir, dir, `${dir} 1 回目.md`), "指摘");
+    fs.writeFileSync(path.join(taskDir, dir, "メモ.md"), "指摘のメモ");
+  }
   fs.writeFileSync(path.join(taskDir, ".kickoff-task.json"), "{}");
   fs.writeFileSync(path.join(taskDir, "図.drawio"), "<mxfile/>");
   assert.equal(await spec(), first);
   // 中の .md を直すと変わる（下のフォルダのものも）
   fs.writeFileSync(path.join(taskDir, "資料", "メモ.md"), "m2");
   assert.notEqual(await spec(), first);
+  // 設計書はレビューで見るので、直すと変わる
+  const beforeDesign = await spec();
+  fs.mkdirSync(path.join(taskDir, "設計"));
+  fs.writeFileSync(path.join(taskDir, "設計", "設計.md"), "d");
+  assert.notEqual(await spec(), beforeDesign);
   // HTML の仕様書は直下のものだけ（ほかの HTML は画面案などで、仕様ではない）
   const beforeHtml = await spec();
   fs.writeFileSync(path.join(taskDir, "画面案.html"), "<p>");
@@ -59,6 +69,9 @@ test("実装後レビューの記録: .md に加えて作業場所の Git（HEAD
   const committed = await impl();
   // 作業場所の中のレビューのファイルと控えは比べない（ノートのフォルダが作業場所の中にあるとき）
   fs.writeFileSync(path.join(dir, "実装後レビュー 2.md"), "指摘");
+  const reviews = path.join(dir, "notes", "タスク", "0001_a", "実装後レビュー");
+  fs.mkdirSync(reviews, { recursive: true });
+  fs.writeFileSync(path.join(reviews, "画面.png"), "p");
   fs.writeFileSync(path.join(dir, ".kickoff-task.json"), "{}");
   assert.equal(await impl(), committed);
   assert.equal(await reviewSnapshot({ side: "impl", taskDir, workDir: null }), null);

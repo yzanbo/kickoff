@@ -121,7 +121,7 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "design_writing" }), /もう設計中でも、始める前に edit_task の state で設計中（design_writing）を指定してください.*長期運用を考慮して設計.*設計確認（design_checking）/s);
   assert.match(contextOf({ state: "design_checking" }), /設計を直す・変更を戻すよう頼まれたら、edit_task の state で設計中（design_writing）.*質問や相談に答えるだけなら、状態は移しません。実行を頼まれたら実装ステップ作成（impl_step_writing）に、仕様の再レビューを頼まれたら仕様レビュー中（spec_reviewing）に/);
   assert.match(contextOf({ state: "impl_review_waiting" }), /実装後レビュー待ちです.*実装後レビュー中（impl_reviewing）/);
-  assert.match(contextOf({ state: "impl_reviewing" }), /write_viewpoints。part で.*viewpoint_id.*add_finding.*new_review.*`実装後レビュー\.md`.*`実装後レビュー 2\.md`.*実装後レビュー確認（impl_review_checking）/);
+  assert.match(contextOf({ state: "impl_reviewing" }), /write_viewpoints。part で.*viewpoint_id.*add_finding.*new_review.*「実装後レビュー\/実装後レビュー 1 回目\.md」.*「実装後レビュー\/実装後レビュー 2 回目\.md」.*実装後レビュー確認（impl_review_checking）/);
   // 実装後レビューは、コードの部分と仕様の部分で見ることと、直す先を指摘に書くことを添える（仕様レビューには添えない）
   assert.match(
     contextOf({ state: "impl_reviewing" }),
@@ -147,7 +147,7 @@ test("指示に添える文脈: タスクのチャットは中身・押されて
   assert.match(contextOf({ state: "impl_review_fixing", fix_selected_total: 2, fix_selected_done: 2 }), /実装後レビュー修正中です。.*修正 N のステップに全部チェックを入れ、☑ の付いた指摘の対応も全部済んだら/);
   assert.match(contextOf({ state: "impl_review_fixing", steps_checked: 2, fix_selected_total: 2, fix_selected_done: 1 }), /実装後レビュー修正中です。/);
   assert.match(contextOf({ state: "impl_review_fixed" }), /実装後レビュー修正済みです.*再レビューを頼まれたら.*実装後レビュー中（impl_reviewing）/);
-  assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。始めにレビューの観点を書き（edit_task の write_viewpoints。書くと.*`仕様レビュー\.md`.*仕様レビュー確認（spec_review_checking）.*入る前の仕様作成（spec_writing）/);
+  assert.match(contextOf({ state: "spec_reviewing" }), /仕様レビュー中です。始めにレビューの観点を書き（edit_task の write_viewpoints。書くと.*「仕様レビュー\/仕様レビュー 1 回目\.md」.*仕様レビュー確認（spec_review_checking）.*入る前の仕様作成（spec_writing）/);
   // ステップ作成は、書けたら聞かずに次へ進める（止まるのは頼まれたときだけで、そのときは確かめを頼み、「進めて」で移す）
   assert.match(
     contextOf({ state: "impl_step_writing" }),

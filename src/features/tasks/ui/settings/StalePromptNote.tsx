@@ -5,7 +5,7 @@ import { Notice } from "@/foundation/ui/kit/Notice";
 import type { StalePromptState } from "./useTaskPrompt";
 
 /**
- * 頼み方の文に、いまの Kickoff にない言葉（前の状態の id・edit_task の知らない種類。stalePromptWordsOf）があるときの知らせ（なければ出さない）。
+ * 頼み方の文に、いまの Kickoff にない言葉（前の状態の id・前のファイルの名前など。stalePromptWordsOf）があるときの知らせ（なければ出さない）。
  * 保存した文は移行で書き換えないので、前の Kickoff で直した文が古い指示のまま送られないよう知らせる。children は直し方（ボタンか案内の文）
  */
 export function StalePromptNote({ words, children }: { words: readonly string[]; children: ReactNode }) {
@@ -13,7 +13,7 @@ export function StalePromptNote({ words, children }: { words: readonly string[];
   return (
     <Notice look="boxed" className="task-stale-prompt" role="status">
       <span>
-        いまの Kickoff にない言葉があります（{words.join("・")}）。前の Kickoff で直した頼み方のままかもしれません。そのまま送ると、AI が近い状態を推測して進めることがあります。
+        いまの Kickoff にない言葉があります（{words.join("・")}）。前の Kickoff で直した頼み方のままかもしれません。そのまま送ると、AI が古い名前のまま進めることがあります。
       </span>
       {children}
     </Notice>

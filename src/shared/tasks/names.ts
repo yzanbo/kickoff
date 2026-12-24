@@ -90,18 +90,17 @@ export function taskFolderItself(notePath: string): string | null {
   return parts.length === 2 && parts[0] === TASK_ROOT && parts[1] !== CANDIDATE_FOLDER ? parts[1] : null;
 }
 
-/** 設計書の名前（タスクのフォルダの直下に置く） */
-export const DESIGN_FILE = "設計.md";
-/** 前の名前の設計書（探す順。前からあるタスクのファイルの名前は変えないので、読むときはこの名前も探す） */
-export const OLD_DESIGN_FILES = ["実装設計.md", "設計書.md", "設計と実装計画.md"] as const;
+/** 設計のファイルを置くフォルダ（タスクのフォルダからの相対。設計書と、設計の図やメモ） */
+export const DESIGN_DIR = "設計";
+/** 設計書（タスクのフォルダからの相対） */
+export const DESIGN_FILE = `${DESIGN_DIR}/設計.md`;
+/** AI のレビューのファイルを置くフォルダ（側ごと。タスクのフォルダからの相対。ファイルの名前の頭も同じ言葉にする） */
+export const REVIEW_DIRS: Record<ReviewSide, string> = { spec: "仕様レビュー", impl: "実装後レビュー" };
 
 /**
  * HTML の仕様書の名前か（「名前 仕様書.html」。タスクの名前を変えてもこのファイルの名前は変わらないので、名前の部分は見ない）
  */
 export const isHtmlSpecFile = (name: string): boolean => name.endsWith(" 仕様書.html");
-
-/** タスクのフォルダの直下の名前から設計書を選ぶ（いまの名前 → 前の名前の順。なければ null） */
-export const designFileOf = (names: readonly string[]): string | null => [DESIGN_FILE, ...OLD_DESIGN_FILES].find((name) => names.includes(name)) ?? null;
 
 /** タスクのフォルダの直下の名前から仕様書を選ぶ（「タスクの名前.md」→ HTML の仕様書（2 つ以上あれば名前の順の 1 つ目）。なければ null） */
 export function specFileOf(names: readonly string[], taskName: string): string | null {
@@ -109,27 +108,35 @@ export function specFileOf(names: readonly string[], taskName: string): string |
   return names.includes(md) ? md : (names.filter(isHtmlSpecFile).sort((a, b) => a.localeCompare(b))[0] ?? null);
 }
 
-/** AI のレビューのファイルの名前の頭（側ごと。古い「レビュー N.md」は実装後レビューのファイルとして読む） */
-const REVIEW_FILE_HEADS: Record<ReviewSide, string> = { spec: "仕様レビュー", impl: "実装後レビュー" };
+/** パスの一覧のうち、フォルダ dir の中のもの（dir からの相対。中のフォルダのものも） */
+const inDir = (paths: readonly string[], dir: string): string[] => paths.filter((p) => p.startsWith(`${dir}/`)).map((p) => p.slice(dir.length + 1));
 
-/** AI のレビューのファイルの名前（1 回目は「実装後レビュー.md」・2 回目から「実装後レビュー 2.md」。番号は側ごとのレビューの番号で、半角の空白のあと） */
-export const reviewFileName = (side: ReviewSide, n: number): string => `${REVIEW_FILE_HEADS[side]}${n <= 1 ? "" : ` ${n}`}.md`;
-
-/** レビューのファイルの側と番号（番号のない名前は 1。古い「レビュー N.md」は実装後レビュー。レビューのファイルでなければ null） */
-export function reviewFileOf(name: string): { side: ReviewSide; number: number } | null {
-  const m = /^(仕様レビュー|実装後レビュー|レビュー)(?: ([1-9]\d*))?\.md$/.exec(name);
-  if (!m) return null;
-  return { side: m[1] === "仕様レビュー" ? "spec" : "impl", number: m[2] === undefined ? 1 : Number(m[2]) };
+/** 設計のファイル（paths も返り値も、タスクのフォルダからの相対。設計書を先頭に、残りは名前の順） */
+export function designFilesOf(paths: readonly string[]): string[] {
+  const files = inDir(paths, DESIGN_DIR).map((name) => `${DESIGN_DIR}/${name}`);
+  return files.sort((a, b) => Number(b === DESIGN_FILE) - Number(a === DESIGN_FILE) || a.localeCompare(b));
 }
 
-/**
- * 名前の一覧（タスクのフォルダの直下のファイル）のうち、その側のレビューのファイルを番号の大きい順に（同じ番号なら新しい名前を先に。
- * 実装後レビューの番号は古い「レビュー N.md」の番号を続けて使うので、同じ番号が並ぶのは古い名前で書き直したときだけ）
- */
-export function reviewFilesOf(names: readonly string[], side: ReviewSide): string[] {
-  return names
-    .map((name) => ({ name, file: reviewFileOf(name) }))
-    .filter((x): x is { name: string; file: { side: ReviewSide; number: number } } => x.file !== null && x.file.side === side)
-    .sort((a, b) => b.file.number - a.file.number || Number(b.name.startsWith(REVIEW_FILE_HEADS[side])) - Number(a.name.startsWith(REVIEW_FILE_HEADS[side])) || a.name.localeCompare(b.name))
-    .map((x) => x.name);
+/** AI のレビューのファイル（タスクのフォルダからの相対。n は側ごとのレビューの回の番号。ノートのタブとウィンドウの題はファイルの名前だけなので、名前にも側を入れる） */
+export const reviewFilePath = (side: ReviewSide, n: number): string => `${REVIEW_DIRS[side]}/${REVIEW_DIRS[side]} ${n} 回目.md`;
+
+/** レビューのフォルダの中の名前から、レビューの回の番号（「仕様レビュー 2 回目.md」の形でなければ null） */
+export function reviewRoundOf(name: string, side: ReviewSide): number | null {
+  const m = /^(.+) ([1-9]\d*) 回目\.md$/.exec(name);
+  return m !== null && m[1] === REVIEW_DIRS[side] ? Number(m[2]) : null;
+}
+
+/** その側のレビューのファイル（paths も返り値も、タスクのフォルダからの相対。回の番号の大きい順。番号のないもの（添えた画像など）はその後ろに名前の順） */
+export function reviewFilesOf(paths: readonly string[], side: ReviewSide): string[] {
+  return inDir(paths, REVIEW_DIRS[side])
+    .map((name) => ({ name, round: reviewRoundOf(name, side) ?? 0 }))
+    .sort((a, b) => b.round - a.round || a.name.localeCompare(b.name))
+    .map(({ name }) => `${REVIEW_DIRS[side]}/${name}`);
+}
+
+/** どこかのタスクのレビューのフォルダの中か（path はノートのフォルダか、それを含む作業場所からの相対） */
+export function isTaskReviewPath(path: string): boolean {
+  const parts = path.split("/");
+  const dirs = Object.values(REVIEW_DIRS);
+  return parts.some((part, i) => part === TASK_ROOT && i + 3 < parts.length && parseTaskFolder(parts[i + 1] ?? "") !== null && dirs.includes(parts[i + 2] ?? ""));
 }

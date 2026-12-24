@@ -127,3 +127,18 @@ test("いまない言葉: ステップのリストの前の名前「直し N」�
   assert.deepEqual(stalePromptWordsOf("指摘を直してください。見直し 2 回・取り直し 3 回・やり直し 1 回・書き直し 2 回。直し方 2 つ。修正 N"), []);
   assert.deepEqual(stalePromptWordsOf("読み直し 2 回・手直し 2 件・組み直し 1 回。指摘を直し 1 件ごとにコミット。1 つずつ直し 12 件を終える。直し\n1. 始めに"), []);
 });
+
+test("いまない言葉: 設計書とレビューのファイルの前の名前も拾う。いまの置き場所と、ほかのファイルの名前は拾わない", () => {
+  assert.deepEqual(
+    stalePromptWordsOf("設計はフォルダの「設計.md」に書きます。前の名前（「実装設計.md」「設計書.md」「設計と実装計画.md」）。フォルダの設計.md"),
+    ["設計.md", "実装設計.md", "設計書.md", "設計と実装計画.md"],
+  );
+  assert.deepEqual(stalePromptWordsOf("「仕様レビュー.md」（2 回目からは「仕様レビュー 2.md」）、実装後レビュー.md・実装後レビュー N.md・レビュー 3.md"), [
+    "仕様レビュー.md",
+    "仕様レビュー 2.md",
+    "実装後レビュー.md",
+    "実装後レビュー N.md",
+    "レビュー 3.md",
+  ]);
+  assert.deepEqual(stalePromptWordsOf("設計/設計.md・docs/設計.md・基本設計.md・設計の下書き.md・コードレビュー.md・仕様レビュー/仕様レビュー 1 回目.md"), []);
+});
