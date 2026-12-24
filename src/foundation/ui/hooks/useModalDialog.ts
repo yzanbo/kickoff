@@ -43,7 +43,8 @@ export function useModalDialog({
   const show = useEffectEvent(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    order.current ??= nextModalOrder();
+    // ??= は React Compiler が扱えない（この hook の最適化が外れ、ビルドが止まる）
+    if (order.current === null) order.current = nextModalOrder();
     shown.current = true;
     const forget = openModal(dialog, {
       order: order.current,
