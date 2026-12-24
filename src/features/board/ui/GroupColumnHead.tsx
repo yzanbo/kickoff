@@ -14,7 +14,7 @@ import { open } from "@/foundation/ui/navigation/open";
 import { BulkSeenItem, NewChatItem, startChatAt } from "@/features/chat/ui";
 
 /**
- * グループの列・リストのまとまりの見出し（全プロジェクトのボードの「列: グループ」）。group が null なら「No Chat Group」。
+ * グループの列・リストのまとまりの見出し（「列: グループ」）。group が null なら「No Chat Group」。
  * 見出しをドラッグしてグループ・「No Chat Group」を並べ替え、名前のダブルクリックで名前を変え、右クリック・「…」でメニュー（「No Chat Group」の右クリックは「新しいチャット」と「◯ 件を既読にする」）。
  * 「◯ 件を既読にする」は列に並ぶチャット chats（アーカイブ済みを出していればそれも）と、その子・孫をまとめて既読にする。
  * 鉛筆とメニューのいちばん上の「新しいチャット」は、列の並ぶ所（board.newChat。レーンの作業場所・タスク）とそのグループで始め、メニューにはどこで始めるか（グループ・作業場所のバッジ）を添える

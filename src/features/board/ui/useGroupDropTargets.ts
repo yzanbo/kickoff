@@ -5,7 +5,7 @@ import { targetMarkClass, useGroupTargets } from "@/features/chatList/ui";
 import type { BoardDropTypes } from "./boardDrops";
 
 /**
- * ボードのグループの落とし先（全プロジェクトのボードのグループの列・プロジェクトのボードのレーンで同じ。扱いはサイドバーと同じ useGroupTargets）。
+ * ボードのグループの落とし先（グループの列・プロジェクトのボードのグループのレーンで同じ。扱いはサイドバーと同じ useGroupTargets）。
  * ungroupedAt を渡すと列: グループと「No Chat Group」を並べ替えられ、ほかのプロジェクトのチャット（サイドバーから）も受ける。null ならレーン: チャットを移すだけ。
  * ボードのカードは親のないチャットなので、子チャットは受けない
  */

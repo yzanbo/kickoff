@@ -54,7 +54,7 @@ test("chatSections: プロジェクトごとに、ボードと同じ急ぐ順（
   ]);
 });
 
-test("chatSections: 共通の節がいつも先頭（チャットがなくても出す）。そのあとパソコンのサイドバーと同じ並び（固定 → 並べ替えた順）", () => {
+test("chatSections: 共通の節がいつも先頭（チャットがなくても出す）。そのあとパソコンのサイドバーの「手動」と同じ並び（固定 → 並べ替えた順）", () => {
   const common = makeProject(9, { name: "共通", kind: "common", position: 0 });
   const state = {
     projects: [makeProject(1, { position: 1 }), makeProject(2, { position: 2, pinned: true }), common],

@@ -12,7 +12,7 @@ const isCustomGroup = (c: TabCluster): c is TabCluster & { projectId: number; gr
 
 /**
  * タブのまとまり（自分で作ったグループ）のチップをドラッグして、グループの並びを入れ替える（同じプロジェクトの中だけ）。
- * サイドバーのグループの見出しを落としたときと同じ並べ替えを保存する（moveClusterGroup）ので、サイドバー・全プロジェクトのボードのグループの列・ほかのパネルのチップもサーバーの知らせで同じ並びになる。
+ * サイドバーのグループの見出しを落としたときと同じ並べ替えを保存する（moveClusterGroup）ので、サイドバー・ボードのグループの列・ほかのパネルのチップもサーバーの知らせで同じ並びになる。
  * 並べ替えの線・薄くする見た目は、サイドバーのグループの並べ替えと同じ（kit/drag の useReorder。上から下へは相手の後ろ・下から上へは前）
  */
 export function useClusterReorder(clusters: TabCluster[] | null) {

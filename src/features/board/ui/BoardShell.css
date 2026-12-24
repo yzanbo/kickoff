@@ -46,7 +46,7 @@
     -webkit-app-region: drag;
   }
 
-  /* グループの列（全プロジェクトのボードの「列: グループ」） */
+  /* グループの列（「列: グループ」） */
 
   .group-column-head {
     cursor: grab;

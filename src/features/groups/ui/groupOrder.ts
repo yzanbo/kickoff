@@ -1,4 +1,4 @@
-// グループと「No Chat Group」の並び（全プロジェクトのボードのグループの列・サイドバーで共通。純粋関数）
+// グループと「No Chat Group」の並び（ボードのグループの列・サイドバーで共通。純粋関数）
 import { moveInList, type DropSide } from "@/foundation/ui/lib/moveInList";
 
 /**
@@ -54,7 +54,7 @@ export function splitAtUngrouped<G>(shown: readonly G[], idOf: (g: G) => number,
   return { before, after };
 }
 
-/** 全プロジェクトのボードのグループの列・サイドバーで、並べ替えの並びの中の「No Chat Group」の ID（グループの ID は 1 から） */
+/** ボードのグループの列・サイドバーで、並べ替えの並びの中の「No Chat Group」の ID（グループの ID は 1 から） */
 export const UNGROUPED_SORT_ID = 0;
 
 /** 動かした結果。変わらない方は null */
