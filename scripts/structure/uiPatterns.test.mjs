@@ -26,7 +26,7 @@ test("list-shared-actions: サイドバーとボードから、コアの API を
 
 test("list-shared-actions: 共通の操作を使う・失敗の種類を見分ける・文書に名前を書く・ほかの機能の画面から呼ぶなら止まらない", () => {
   const stops = stopsBy("list-shared-actions");
-  assert.ok(!stops("src/features/sidebar/ui/useGroupSections.ts", "saveGroupOrder(projectId, move, run);"));
+  assert.ok(!stops("src/features/sidebar/ui/useGroupSections.ts", "saveGroupOrder(projectId, move);"));
   assert.ok(!stops("src/features/board/ui/ProjectGroupColumns.tsx", "if (e instanceof ApiError) return e.message;"));
   assert.ok(!stops("src/features/board/ui/AGENTS.md", "グループは `groupsApi` でなく `createGroup` を通す"));
   assert.ok(!stops("src/features/chatPanel/ui/clusters/TabClusterHead.tsx", "void groupsApi.createGroup(projectId, body);"));
@@ -47,7 +47,7 @@ test("reorder-through-save: 並べ替えの API は、名前で呼んでも、�
 
 test("reorder-through-save: 保存の関数を使う・並びの計算を読む・文書に名前を書くだけなら止まらない", () => {
   const stops = stopsBy("reorder-through-save");
-  assert.ok(!stops("src/features/sidebar/ui/useGroupSections.ts", "saveGroupOrder(projectId, move, run);"));
+  assert.ok(!stops("src/features/sidebar/ui/useGroupSections.ts", "saveGroupOrder(projectId, move);"));
   assert.ok(!stops("src/features/projects/ui/useVisibleProjects.ts", 'import { sidebarOrder } from "@shared/projects/order";'));
   assert.ok(!stops("src/features/projects/ui/groups/AGENTS.md", "保存は `reorderProjects`（`PUT /api/projects/order`）"));
 });

@@ -5,7 +5,7 @@ import { storage } from "./storage";
 export const groupsSettings = { ungroupedAt: storage.settings.ungroupedAt } as const;
 
 export { GroupPickFlyout } from "./GroupPickFlyout";
-export { askNewGroupName, createGroup, deleteGroup, renameGroup, runWithAlert, type RunGroupAction } from "./groupDialogs";
+export { askNewGroupName, createGroup, deleteGroup, renameGroup, runWithAlert } from "./groupDialogs";
 export { NO_GROUPS, useGroupsOf } from "./stores/groups";
 export { groupSortKeys, moveGroup, orderGroupBuckets, splitAtUngrouped, UNGROUPED_SORT_ID, ungroupedPosition, type GroupMove, type SavedUngroupedSpot } from "./groupOrder";
 export { saveGroupOrder } from "./saveGroupOrder";

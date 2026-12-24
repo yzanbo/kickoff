@@ -30,13 +30,10 @@ const refusal = () => Response.json({ error: "保存できない" }, { status: 5
 
 const spot = (projectId: number) => readSetting(storage.settings.ungroupedAt(projectId));
 
-/** 並べ替えを保存し、終わりを待つ（失敗は、知らせずに投げる） */
-function save(projectId: number, move: GroupMove): Promise<unknown> {
-  let done: Promise<unknown> | undefined;
-  saveGroupOrder(projectId, move, (action) => {
-    done = action();
-  });
-  return done ?? Promise.reject(new Error("保存を頼まなかった"));
+/** 並べ替えを保存し、答えが届いているところまで進める */
+function save(projectId: number, move: GroupMove): Promise<void> {
+  saveGroupOrder(projectId, move);
+  return settle();
 }
 
 test("saveGroupOrder: 「No Chat Group」の位置だけなら、画面に覚えてコアには頼まない", async () => {
@@ -55,10 +52,10 @@ test("saveGroupOrder: グループの並びだけなら、「No Chat Group」の
 test("saveGroupOrder: 両方が変わる並べ替えは、並びを保存できてから「No Chat Group」の位置を変える", async () => {
   const answer = deferred<Response>();
   answers = [answer.promise];
-  const saving = save(1, { ids: [2, 3, 1], spot: [] });
+  await save(1, { ids: [2, 3, 1], spot: [] });
   assert.equal(spot(1), null);
   answer.resolve(saved());
-  await saving;
+  await settle();
   assert.deepEqual(spot(1), []);
 });
 
@@ -66,13 +63,13 @@ test("saveGroupOrder: 答えより先に、知らせで画面の並びがそろ�
   onTestFinished(() => groupsStore.drop(1));
   groupsStore.set(1, [makeGroup(1), makeGroup(2), makeGroup(3)]);
   answers = [deferred<Response>().promise];
-  const saving = save(1, { ids: [2, 3, 1], spot: [2] });
+  await save(1, { ids: [2, 3, 1], spot: [2] });
   // 知らせは、位置の変わったグループごとに 1 つずつ届く
   for (const [id, position] of [[2, 1], [3, 2]] as const) publishServerEvent({ type: "group", group: makeGroup(id, { position }) });
   await settle();
   assert.equal(spot(1), null);
   publishServerEvent({ type: "group", group: makeGroup(1, { position: 3 }) });
-  await saving;
+  await settle();
   assert.deepEqual(spot(1), [2]);
 });
 
@@ -90,26 +87,21 @@ test("saveGroupOrder: 終わったら、画面の並びの知らせを聞くの�
   });
   const answer = deferred<Response>();
   answers = [answer.promise, Promise.resolve(refusal())];
-  const saving = save(1, { ids: [2, 1], spot: null });
+  await save(1, { ids: [2, 1], spot: null });
   assert.equal(listening, 1);
   answer.resolve(saved());
-  await saving;
+  await settle();
   assert.equal(listening, 0);
-  await assert.rejects(save(1, { ids: [1, 2], spot: null }));
+  await save(1, { ids: [1, 2], spot: null });
+  assert.equal(sent.length, 2);
   assert.equal(listening, 0);
 });
 
-test("saveGroupOrder: 両方が変わる並べ替えに失敗したら、「No Chat Group」の位置を変えずに投げる", async () => {
-  answers = [Promise.resolve(refusal())];
-  await assert.rejects(save(1, { ids: [2, 3, 1], spot: [] }), { message: "保存できない" });
-  assert.equal(spot(1), null);
-});
-
-test("saveGroupOrder: 失敗の出し方を渡さなければ、並べ替えの題でお知らせを出す", async () => {
+test("saveGroupOrder: 両方が変わる並べ替えに失敗したら、「No Chat Group」の位置を変えずに、並べ替えの題でお知らせを出す", async () => {
   answers = [Promise.resolve(refusal())];
   const asked = answerConfirm(null);
-  saveGroupOrder(1, { ids: [2, 1], spot: null });
-  await settle();
+  await save(1, { ids: [2, 3, 1], spot: [] });
+  assert.equal(spot(1), null);
   assert.deepEqual(
     asked.map((a) => [a.title, a.message]),
     [["チャットのグループを並べ替えられませんでした", "保存できない"]],
@@ -121,12 +113,12 @@ test("saveGroupOrder: 前の答えが届く前に、位置の変わらない並�
   const first = deferred<Response>();
   const second = deferred<Response>();
   answers = [first.promise, second.promise];
-  const moving = save(1, { ids: [2, 1], spot: [] });
-  const staying = save(1, { ids: [1, 2], spot: null });
+  await save(1, { ids: [2, 1], spot: [] });
+  await save(1, { ids: [1, 2], spot: null });
   first.resolve(saved());
-  await moving;
+  await settle();
   assert.deepEqual(spot(1), []);
   second.resolve(saved());
-  await staying;
+  await settle();
   assert.deepEqual(spot(1), [1, 2]);
 });

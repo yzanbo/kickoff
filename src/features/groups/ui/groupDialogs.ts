@@ -5,11 +5,8 @@ import { groupsApi } from "./api/groups";
 
 // グループの名前を聞く・作る・名前を変える・確かめてから消す（サイドバー・ボード・タブのまとまりのチップ・チャットのメニューで共通）と、失敗の出し方
 
-/** 操作を流し、失敗を受けて知らせるところまで持つ（failed は失敗したときの題） */
-export type RunGroupAction = (action: () => Promise<unknown>, failed: string) => void;
-
-/** 初めの出し方: お知らせのダイアログ */
-export const runWithAlert: RunGroupAction = (action, failed) => void action().catch(reportFailure(failed));
+/** 操作を流し、失敗したらお知らせのダイアログで知らせる（failed は失敗したときの題。投げない） */
+export const runWithAlert = (action: () => Promise<unknown>, failed: string): void => void action().catch(reportFailure(failed));
 
 /** 新しいグループの名前を聞く（ボードの「チャットのグループを作成」・タブのまとまりのチップ・チャットの「グループを変更」で共通）。やめた・空なら null */
 export async function askNewGroupName(confirmLabel = "作成"): Promise<string | null> {
@@ -22,18 +19,18 @@ export async function createGroup(projectId: number, name: string): Promise<void
   await groupsApi.createGroup(projectId, name).catch(reportFailure("チャットのグループを作成できませんでした"));
 }
 
-/** グループの名前を変える。run は失敗の出し方（ボードの列は、その場に理由を出す） */
-export function renameGroup(group: Pick<ChatGroup, "id">, name: string, run: RunGroupAction = runWithAlert): void {
-  run(() => groupsApi.renameGroup(group.id, name), "チャットのグループの名前を変更できませんでした");
+/** グループの名前を変える（失敗はお知らせのダイアログ） */
+export function renameGroup(group: Pick<ChatGroup, "id">, name: string): void {
+  runWithAlert(() => groupsApi.renameGroup(group.id, name), "チャットのグループの名前を変更できませんでした");
 }
 
-/** グループを、確かめてから消す（中のチャットは消えず、グループなしに戻る）。run は失敗の出し方（ボードの列は、その場に理由を出す） */
-export async function deleteGroup(group: Pick<ChatGroup, "id" | "name">, run: RunGroupAction = runWithAlert): Promise<void> {
+/** グループを、確かめてから消す（中のチャットは消えず、グループなしに戻る。失敗はお知らせのダイアログ） */
+export async function deleteGroup(group: Pick<ChatGroup, "id" | "name">): Promise<void> {
   const answer = await confirm({
     title: `チャットのグループ「${group.name}」を削除しますか？`,
     message: `中のチャットは消えず、「${NO_GROUP_LABEL}」に戻ります。`,
     confirmLabel: "削除",
     danger: true,
   });
-  if (answer !== null) run(() => groupsApi.deleteGroup(group.id), "チャットのグループを削除できませんでした");
+  if (answer !== null) runWithAlert(() => groupsApi.deleteGroup(group.id), "チャットのグループを削除できませんでした");
 }

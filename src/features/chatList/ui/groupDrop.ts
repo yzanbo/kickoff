@@ -5,7 +5,7 @@ import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import type { DropSide } from "@/foundation/ui/lib/moveInList";
 import type { BeforeChange } from "@/features/chat/ui";
-import { groupSortKeys, moveGroup, runWithAlert, saveGroupOrder, UNGROUPED_SORT_ID, type RunGroupAction } from "@/features/groups/ui";
+import { groupSortKeys, moveGroup, runWithAlert, saveGroupOrder, UNGROUPED_SORT_ID } from "@/features/groups/ui";
 import { dropChatsToGroup } from "./dropActions";
 import type { GroupDropHandles } from "./dropPlan";
 import type { GroupTargetContext, GroupTargetPlan } from "./dropRuleModel";
@@ -23,27 +23,26 @@ interface GroupTarget {
 interface GroupDropDeps {
   projectId: number;
   groups: readonly ChatGroup[];
-  run: RunGroupAction;
   onDraft?: (draft: DraftRef, groupId: number | null) => void;
   before?: (chats: readonly Chat[]) => BeforeChange | null;
 }
 
 /** グループ（null はグループなし）へ落としたときの動き: 下書きは onDraft へ渡し、チャットは before のあとに移す（before を作れなければ、何も聞かずにやめる） */
 export const groupDropRun =
-  (groupId: number | null, { projectId, groups, run, onDraft, before }: GroupDropDeps): TargetRun<GroupTargetPlan> =>
+  (groupId: number | null, { projectId, groups, onDraft, before }: GroupDropDeps): TargetRun<GroupTargetPlan> =>
   (plan, note, dragged) => {
     if (plan.kind === "draft") return void (plan.draft && onDraft?.(plan.draft, groupId));
     const outer = before?.(dragged.kind === "chats" ? dragged.chats : []);
     if (outer === null) return;
-    run(() => dropChatsToGroup(plan.plan, { projectId, groupId, groups, note, before: outer }), "グループを移せませんでした");
+    runWithAlert(() => dropChatsToGroup(plan.plan, { projectId, groupId, groups, note, before: outer }), "グループを移せませんでした");
   };
 
 /** 見出し from を相手 to の side の側へ運んだときの動き: 並びと「No Chat Group」の位置を保存する（ungroupedAt が null か、動かないなら何もしない） */
 export const groupMoveRun =
-  ({ projectId, groupIds, ungroupedAt, run }: { projectId: number; groupIds: readonly number[]; ungroupedAt: number | null; run: RunGroupAction }) =>
+  ({ projectId, groupIds, ungroupedAt }: { projectId: number; groupIds: readonly number[]; ungroupedAt: number | null }) =>
   (from: number, to: number, side: DropSide): void => {
     const move = ungroupedAt === null ? null : moveGroup(groupIds, ungroupedAt, from, to, side);
-    if (move) saveGroupOrder(projectId, move, run);
+    if (move) saveGroupOrder(projectId, move);
   };
 
 /**
@@ -53,7 +52,7 @@ export const groupMoveRun =
  * グループの見出しと「No Chat Group」の見出しは、ドラッグでその位置へ並べ替えて保存する（上から下へは相手の後ろ・下から上へは前。saveGroupOrder）。
  * before は外側の落とし先の変更と 1 つにするとき（ボードのタスクのレーンの中のグループの列）: 運んだチャットから、確かめのあと・移す前に呼ぶもの
  * （レーンのタスクにつなぐ。dropChatsToGroup の before）を作る。null（外側に落とせない）なら、何も聞かずにやめる。
- * run は失敗の出し方（移す・並べ替え・before のどれも。省けばお知らせのダイアログ）。
+ * 失敗（移す・並べ替え・before のどれも）は、お知らせのダイアログで知らせる。
  * dropProps(groupId) を落とし先の要素に、markOf(groupId) で印を読む（hook の持ち主が描く）。T は画面の種類の表（kinds はその表のグループの形の種類だけ）
  */
 export function useGroupTargets<T extends DropTypes<T>>({
@@ -61,7 +60,6 @@ export function useGroupTargets<T extends DropTypes<T>>({
   groups,
   ungroupedAt,
   onDraft,
-  run = runWithAlert,
   handles,
   before,
   kinds,
@@ -71,7 +69,6 @@ export function useGroupTargets<T extends DropTypes<T>>({
   /** グループの並びの中の「No Chat Group」の位置（前にあるグループの数）。null（ボードのレーン）なら、グループを並べ替えない */
   ungroupedAt: number | null;
   onDraft?: GroupDropDeps["onDraft"];
-  run?: RunGroupAction;
   handles: GroupDropHandles;
   before?: GroupDropDeps["before"];
   /** 画面の種類の表の、グループと No Chat Group の種類の名前（ボードは No Chat Group もグループと同じ種類） */
@@ -84,7 +81,7 @@ export function useGroupTargets<T extends DropTypes<T>>({
     axis: "y",
     sideBy: "order",
     onStart: ensureAllRows,
-    onMove: groupMoveRun({ projectId, groupIds, ungroupedAt, run }),
+    onMove: groupMoveRun({ projectId, groupIds, ungroupedAt }),
   });
   const targets = useTargetProps<Record<KindsOf<T, GroupTarget>, GroupTarget>>();
   const markOf = useTargetMarks(targets.uid);
@@ -100,7 +97,7 @@ export function useGroupTargets<T extends DropTypes<T>>({
           groupId === null ? kinds.ungrouped : kinds.group,
           groupId ?? "none",
           { projectId, groupId, handles, draft: onDraft !== undefined },
-          groupDropRun(groupId, { projectId, groups, run, onDraft, before }),
+          groupDropRun(groupId, { projectId, groups, onDraft, before }),
         ),
       };
     },

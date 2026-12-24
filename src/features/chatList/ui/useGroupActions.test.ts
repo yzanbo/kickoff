@@ -11,24 +11,22 @@ import { useGroupActions } from "./useGroupActions";
 
 const GROUP = makeGroup(3, { project_id: 7, name: "調べもの" });
 
-/** コアに頼んだ変更と、失敗の出し方 run に渡った題（通信だけを差し替え、どれも断る） */
-function record() {
+/** コアに頼んだ変更（通信だけを差し替え、どれも断る） */
+function record(): string[] {
   const sent: string[] = [];
-  const failures: string[] = [];
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     sent.push([init.method, url, init.body].filter(Boolean).join(" "));
     return Promise.resolve(Response.json({ error: "断る" }, { status: 409 }));
   });
-  const run = (action: () => Promise<unknown>, failed: string) => void action().catch(() => failures.push(failed));
-  return { sent, failures, run };
+  return sent;
 }
 
 /** hook を 1 回描いて受ける。メニューは GROUP の見出しの右クリックで開いた形（描いている途中の state の変更なので、その場で描き直される） */
-function groupActions(run: ReturnType<typeof record>["run"]) {
+function groupActions() {
   let actions!: ReturnType<typeof useGroupActions>;
   const event = { clientX: 0, clientY: 0, preventDefault: () => {}, stopPropagation: () => {} } as MouseEvent;
   function Probe() {
-    actions = useGroupActions({ run });
+    actions = useGroupActions();
     if (!actions.menu.menu) actions.menu.openFor(GROUP, event);
     return null;
   }
@@ -43,19 +41,18 @@ const itemsOf = (node: ReactNode, type: unknown): ReactElement<Record<string, un
     return child.type === type ? [child as ReactElement<Record<string, unknown>>] : itemsOf(child.props.children, type);
   });
 
-test("useGroupActions: 名前の変更の失敗は、渡した出し方（run）に任せる", async () => {
-  const { sent, failures, run } = record();
+test("useGroupActions: 名前の変更の失敗は、お知らせで知らせる", async () => {
+  const sent = record();
   const asked = answerConfirm(null);
-  groupActions(run).rename(GROUP, "新しい名前");
+  groupActions().rename(GROUP, "新しい名前");
   await settle();
   assert.deepEqual(sent, ['PATCH /api/groups/3 {"name":"新しい名前"}']);
-  assert.deepEqual(failures, ["チャットのグループの名前を変更できませんでした"]);
-  assert.deepEqual(asked, []);
+  assert.deepEqual(asked.map((a) => a.title), ["チャットのグループの名前を変更できませんでした"]);
 });
 
-test("useGroupActions: メニューの「グループを削除」は、確かめでやめたら消さず、失敗は渡した出し方（run）に任せる", async () => {
-  const { sent, failures, run } = record();
-  const [remove] = itemsOf(groupActions(run).menu.menu, MenuItem).filter((item) => item.props.danger);
+test("useGroupActions: メニューの「グループを削除」は、確かめでやめたら消さず、失敗はお知らせで知らせる", async () => {
+  const sent = record();
+  const [remove] = itemsOf(groupActions().menu.menu, MenuItem).filter((item) => item.props.danger);
   const press = remove.props.onSelect as () => void;
   const stopped = answerConfirm(null);
   press();
@@ -66,12 +63,11 @@ test("useGroupActions: メニューの「グループを削除」は、確かめ
   press();
   await settle();
   assert.deepEqual(sent, ["DELETE /api/groups/3"]);
-  assert.deepEqual(failures, ["チャットのグループを削除できませんでした"]);
-  assert.equal(asked.length, 1);
+  assert.deepEqual(asked.map((a) => a.title), ["チャットのグループ「調べもの」を削除しますか？", "チャットのグループを削除できませんでした"]);
 });
 
 test("useGroupActions: メニューの「新しいチャット」は、そのグループで始める（プロジェクトはグループのもの）", () => {
-  const items = itemsOf(groupActions(record().run).menu.menu, NewChatItem);
+  const items = itemsOf(groupActions().menu.menu, NewChatItem);
   assert.deepEqual(
     items.map((item) => item.props.place),
     [{ projectId: 7, group: 3 }],

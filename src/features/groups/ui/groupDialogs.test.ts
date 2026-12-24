@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { settle } from "@shared/foundation/testing/async";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
-import { createGroup, deleteGroup, renameGroup, runWithAlert, type RunGroupAction } from "./groupDialogs";
+import { createGroup, deleteGroup, renameGroup, runWithAlert } from "./groupDialogs";
 
 test("createGroup: 作れなかったら、お知らせを出す（投げない）", async () => {
   vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ error: "作れない" }, { status: 500 })));
@@ -87,21 +87,4 @@ test("deleteGroup: 確かめてから消す。消せなかったら、削除の�
     asked.slice(1).map((a) => [a.title, a.message]),
     [["チャットのグループを削除できませんでした", "断る"]],
   );
-});
-
-test("renameGroup・deleteGroup: 失敗の出し方を渡したら、お知らせは出さず、題と操作をそちらへ渡す", async () => {
-  const sent = refuseAll();
-  const asked = answerConfirm(false);
-  const failures: unknown[] = [];
-  const run: RunGroupAction = (action, failed) => void action().catch((e: Error) => failures.push([failed, e.message]));
-  renameGroup({ id: 3 }, "新しい名前", run);
-  await deleteGroup({ id: 3, name: "調べもの" }, run);
-  await settle();
-  assert.equal(sent.length, 2);
-  assert.deepEqual(failures, [
-    ["チャットのグループの名前を変更できませんでした", "断る"],
-    ["チャットのグループを削除できませんでした", "断る"],
-  ]);
-  // 出たのは、消すときの確かめだけ
-  assert.equal(asked.length, 1);
 });
