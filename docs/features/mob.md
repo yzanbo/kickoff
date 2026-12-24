@@ -37,3 +37,4 @@
 | MOB-026 | iPhone のブラウザから使う（一部） | devices | T:devices/pairing |
 | MOB-028 | PR の印から片付けのボトムシートを開く（1 回だけひとりでに開く・結果はプッシュ） | mobile | T:lib/prCleanup |
 | MOB-029 | 入力欄の文を要約する | mobile | M |
+| MOB-030 | タスクの完了待ちを見る（一覧は 2 行目に文、会話は名前の下の印から相手・状態・理由のシート。待ちを知らない本体では出ない） | mobile | T:chatWaits,M |

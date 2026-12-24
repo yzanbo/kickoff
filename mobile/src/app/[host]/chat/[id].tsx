@@ -1,4 +1,4 @@
-// チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・プロジェクトの信頼の確かめ・入力欄・ワークツリーの PR の印と片付けのボトムシート。
+// チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・プロジェクトの信頼の確かめ・入力欄・ワークツリーの PR の印と片付けのボトムシート・完了待ちの印とシート。
 // 子チャットのカードは読むだけで、押すとその子チャットを開く。子孫の回答待ちは入力欄の上の回答待ちの知らせで伝え、子チャットの作業の終わりからは「親チャットに渡す」
 // 見出し（チャット名）の長押しで「未読にする / 既読にする」、ボタンで既読にする設定では一番下に既読ボタン（既読なら既読の表示）
 import { useEffect, useMemo } from "react";
@@ -18,7 +18,9 @@ import { ReplyText, VisualView } from "../../../chat/RichView";
 import { useChat } from "../../../chat/useChat";
 import { useReadState } from "../../../chat/useReadState";
 import { PrNoticeMark } from "../../../chat/PrNoticeMark";
+import { TaskWaitMark } from "../../../chat/TaskWaitMark";
 import { usePrNoticeSheet } from "../../../chat/usePrNoticeSheet";
+import { useTaskWaitsSheet } from "../../../chat/useTaskWaitsSheet";
 import { prNoticeOf } from "../../../lib/hostState";
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import { chatLabelText } from "@shared/chat/chatLabel";
@@ -60,6 +62,8 @@ export default function ChatScreen() {
   // ワークツリーの PR の印（見出しの名前の下）と片付けのボトムシート（この端末でまだ開いていなければ 1 回だけひとりでに開く）
   const prNotice = chat ? prNoticeOf(state.prNotices, chat) : null;
   const prSheet = usePrNoticeSheet(host, session, state, prNotice);
+  // タスクの完了待ちの印（見出しの名前の下）と、押して開くシート
+  const waitsSheet = useTaskWaitsSheet(chat?.task ?? null);
   const running = chat?.status === "running";
   const client = session?.client;
   // 回答待ちを読んだ・変わったら、一覧にない質問の書きかけを消す（チャットを読む前は消さない）
@@ -99,7 +103,13 @@ export default function ChatScreen() {
               {chat ? (
                 <View style={{ gap: 2 }}>
                   <ChatLabel chat={chat} nameStyle={ui.title} />
-                  {prNotice && <PrNoticeMark notice={prNotice} onPress={() => prSheet.open(prNotice)} />}
+                  {/* 印がなければ空の行の高さも間も取らない */}
+                  {(prNotice || waitsSheet.waiting) && (
+                    <View style={[ui.row, { gap: 6, minWidth: 0 }]}>
+                      {prNotice && <PrNoticeMark notice={prNotice} onPress={() => prSheet.open(prNotice)} />}
+                      <TaskWaitMark task={chat.task} onPress={waitsSheet.open} />
+                    </View>
+                  )}
                 </View>
               ) : (
                 <Text style={ui.title} numberOfLines={1}>
@@ -164,6 +174,7 @@ export default function ChatScreen() {
       {notice !== "" && <Text style={[ui.error, { paddingHorizontal: 12 }]}>{notice}</Text>}
       {trustConfirm && trust.value && <TrustConfirm trustConfirm={trustConfirm} found={trust.value.found} providerLabel={providerLabel} onSend={client ? sendTrust : null} />}
       {prSheet.sheet}
+      {waitsSheet.sheet}
       {client && (
         <Composer
           hostId={host}
