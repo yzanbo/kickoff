@@ -6,6 +6,9 @@ import { consumeKey } from "@/foundation/ui/lib/keys";
 import { IconButton } from "./IconButton";
 import { fieldKeys } from "./keys";
 
+/** 欄の終わり方（commit = 決めるキー・✓ / blur = ほかの所を押してピントが外れた / cancel = やめるキー・✕） */
+export type InlineNameEnd = "commit" | "blur" | "cancel";
+
 interface Props {
   initial?: string;
   placeholder?: string;
@@ -24,8 +27,12 @@ interface Props {
   allowEmpty?: boolean;
   /** 横に決定・取り消しのボタンを出すか（既定は出す。狭い木の行は出さず、決めるキー（Enter）・ピントを外すで決め、やめるキー（Esc）でやめる。Finder と同じ） */
   buttons?: boolean;
-  onSubmit: (name: string) => void;
-  onCancel: () => void;
+  /** 閉じたら、開く前にピントのあった所へ戻すか（既定は戻す。閉じたあとのピントを使う側が決めるときは戻さない） */
+  restoreFocus?: boolean;
+  /** 新しい名前に決めた（end はどう終えたか） */
+  onSubmit: (name: string, end: Exclude<InlineNameEnd, "cancel">) => void;
+  /** やめた・名前を変えずに終えた（決めるキー・ピントを外したときも、元の名前のままならこちら。end で見分ける） */
+  onCancel: (end: InlineNameEnd) => void;
 }
 
 /**
@@ -33,7 +40,7 @@ interface Props {
  * 横の ✓ / ✕ でも決定・取り消しできる（押しても入力欄からフォーカスが外れないようにして、二重に動かない）。
  * validate があれば書くたびに確かめ、使えない名前なら理由を欄の下に出して決めさせない（同じ名前のビューなど）
  */
-export function InlineName({ initial = "", placeholder, className, maxLength = 60, prefix, suffix, selectFrom = 0, validate, allowEmpty = false, buttons = true, onSubmit, onCancel }: Props) {
+export function InlineName({ initial = "", placeholder, className, maxLength = 60, prefix, suffix, selectFrom = 0, validate, allowEmpty = false, buttons = true, restoreFocus = true, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState(initial);
   // 元の名前のまま・空は、新しい名前ではないので確かめない
   const trimmed = value.trim();
@@ -54,6 +61,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
       // 狭い欄でも頭（残す日付など）から見せる（選んだ範囲の終わりまでスクロールして、頭が隠れるため）
       input.scrollLeft = 0;
     } else input?.select();
+    if (!restoreFocus) return;
     return () => {
       // 欄と一緒にピントが消えたら（決めるキー・やめるキー・✓ ✕ で閉じた）、開く前の所へ戻す（木なら続けて ↑↓ で動けるように）。
       // ほかを押して閉じたときは、押した所のピントを奪わない
@@ -63,14 +71,14 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
     };
   }, []);
 
-  const finish = (submit: boolean) => {
+  const finish = (end: InlineNameEnd) => {
     if (done.current) return;
-    // 使えない名前は、決めるキー・✓ では決めずに書き直してもらう（フォーカスを外したときは取り消しにする onBlur）
-    if (submit && error) return;
+    // 使えない名前は、決めるキー・✓ では決めずに書き直してもらう（フォーカスを外したときは取り消しにする）
+    if (end === "commit" && error) return;
     done.current = true;
     const name = value.trim();
-    if (submit && (name || allowEmpty) && name !== initial && !error) onSubmit(name);
-    else onCancel();
+    if (end !== "cancel" && (name || allowEmpty) && name !== initial && !error) onSubmit(name, end);
+    else onCancel(end);
   };
 
   // ボタンを押したときに入力欄のフォーカスが外れる（＝決定される）のを防ぐ
@@ -92,16 +100,16 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
         if (matchKeyOf(e, fieldKeys.commit)) {
           // ここで使い切る（欄を閉じてピントを戻した先がボタンのとき、同じ Enter の続き（keypress）で、そのボタンが押されないように）
           e.preventDefault();
-          finish(true);
+          finish("commit");
         } else if (matchKeyOf(e, fieldKeys.cancel)) {
           // 取り消しだけにする（同じ Esc で、欄を囲むポップオーバー・右の欄・設定などの <dialog> まで閉じないように）
           consumeKey(e, { immediate: true });
-          finish(false);
+          finish("cancel");
         }
       }}
       aria-invalid={error ? true : undefined}
       aria-describedby={error ? errorId : undefined}
-      onBlur={() => (error ? finish(false) : finish(true))}
+      onBlur={() => finish("blur")}
     />
     {error && (
       <span id={errorId} className="inline-name-error" role="alert">
@@ -121,7 +129,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
           type="button"
           disabled={Boolean(error)}
           onMouseDown={keepFocus}
-          onClick={() => finish(true)}
+          onClick={() => finish("commit")}
         />
         <IconButton
           size="sm"
@@ -131,7 +139,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
           iconSize={13}
           type="button"
           onMouseDown={keepFocus}
-          onClick={() => finish(false)}
+          onClick={() => finish("cancel")}
         />
       </>
     )}
