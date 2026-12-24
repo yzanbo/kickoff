@@ -1,12 +1,12 @@
 // 片付けの選びを持って送る hook（片付けの知らせと取消のダイアログで同じ。違いは片付けたあとの状態 to だけ）
 import { useState } from "react";
 import type { ClosingBody, ClosingOutcome } from "@shared/tasks/closing";
-import { confirm } from "@/foundation/ui/kit/ask";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
-import { confirmDoneWaits, showEndedWaits } from "@/features/tasks/ui/waits/waitActions";
+import { showEndedWaits } from "@/features/tasks/ui/waits/waitActions";
 import { NO_SELECTION } from "./closingModel";
 import { closingPicksOf, commitsWarningOf, countedOutOf, NOTHING_COUNTED_OUT, selectionBlockOf } from "./closingPicksModel";
 import { closeTask, putChangedPlan, reloadClosingPlan, useClosingPlan } from "./closingStore";
+import { confirmClosing } from "./confirmClosing";
 import { useRemoteChecks } from "./useRemoteChecks";
 
 export type Closing = ReturnType<typeof useClosing>;
@@ -48,9 +48,7 @@ export function useClosing(projectId: number, number: number, to: ClosingBody["t
     },
     /** 選んだものを片付ける（済んでいない完了待ち・たどれなくなるコミットがあれば、その順に確かめる）。やめた・断られたら null */
     async submit(cancel_reason?: string): Promise<ClosingOutcome | null> {
-      if (waiter && !(await confirmDoneWaits(waiter))) return null;
-      const warning = plan === undefined ? null : commitsWarningOf(plan, selection);
-      if (warning !== null && !(await confirm({ title: "コミットごと消しますか？", message: warning, confirmLabel: "コミットごと消す", danger: true }))) return null;
+      if (!(await confirmClosing(waiter ?? null, plan === undefined ? null : commitsWarningOf(plan, selection)))) return null;
       const outcome = await closeTask(projectId, number, {
         to,
         ...(cancel_reason === undefined ? {} : { cancel_reason }),

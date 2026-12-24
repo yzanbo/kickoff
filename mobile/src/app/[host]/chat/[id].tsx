@@ -61,9 +61,9 @@ export default function ChatScreen() {
   const openChat = (id: number) => router.push(`/${encodeURIComponent(host)}/chat/${id}`);
   // ワークツリーの PR の印（見出しの名前の下）と片付けのボトムシート（この端末でまだ開いていなければ 1 回だけひとりでに開く）
   const prNotice = chat ? prNoticeOf(state.prNotices, chat) : null;
-  const prSheet = usePrNoticeSheet(host, session, state, prNotice);
-  // タスクの完了待ちの印（見出しの名前の下）と、押して開くシート
+  // タスクの完了待ちの印（見出しの名前の下）と、押して開くシート。出している間は、片付けのシートをひとりでに開かない
   const waitsSheet = useTaskWaitsSheet(chat?.task ?? null);
+  const prSheet = usePrNoticeSheet(host, session, state, prNotice, waitsSheet.covers);
   const running = chat?.status === "running";
   const client = session?.client;
   // 回答待ちを読んだ・変わったら、一覧にない質問の書きかけを消す（チャットを読む前は消さない）

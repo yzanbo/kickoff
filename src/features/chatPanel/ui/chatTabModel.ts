@@ -1,5 +1,7 @@
 // チャットのタブの種類（chatTabKinds.ts）の決め方のうち、部品を読まない純粋なもの（名前・作業場所・開き直し・サブエージェントのタブの名前と持ち主）
 import { chatLabelText } from "@shared/chat/chatLabel";
+import type { ChatTask } from "@shared/chat/chatTask";
+import { openWaitsOf, waitsLabel } from "@shared/chat/chatWaits";
 import type { Chat } from "@shared/chat/types";
 import { chatTitle } from "@/features/chat/ui";
 import type { defineTabKind, PanelTab } from "@/features/panel/ui";
@@ -18,6 +20,15 @@ export function chatTabLabel(t: TabOf<"chat">, chat: Pick<Chat, "title" | "task"
 
 /** 子チャットのタブの名前（文の所）: 知っている子チャットの最新の名前（タスクの番号と状態を添える）→ タブが覚えた名前（開いたときの名前） */
 export const childTabLabel = (t: TabOf<"child">, child: Pick<Chat, "title" | "task"> | undefined): string => chatLabelText(child ?? { title: t.title, task: null }, "ui");
+
+/**
+ * タブの名前に添えるタスクの印: 完了待ちの文（済んでいない相手がいなければ空 = 砂時計を出さない）と、印の幅が変わったら測り直すためのキー
+ * （状態のほか、砂時計が付いた・外れたときも、名前に残る幅が変わる）
+ */
+export function tabTaskMarks(task: ChatTask): { waiting: string; key: string } {
+  const waiting = waitsLabel(openWaitsOf(task));
+  return { waiting, key: `${task.state}|${waiting}` };
+}
 
 /** タブの列からターミナルを開く場所: チャットの作業場所（チャットがまだ届いていなければ、タブのプロジェクトの本体） */
 export const chatTabWorkplace = (t: TabOf<"chat">, chat: Pick<Chat, "project_id" | "worktree_path"> | undefined) => ({

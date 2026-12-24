@@ -7,6 +7,18 @@ import type { ToolViewOpenRequest } from "@/features/projects/ui";
 /** 「タスク」の画面でその 1 件を開く頼み（by = 利用者が開くか、AI が open_tool_view で開くか） */
 export const taskRequest = (number: number, by: "user" | "ai"): ToolViewOpenRequest => ({ kind: "task", number, by });
 
+/** AI の open_tool_view で 1 件を開く頼み（利用者が見たとは限らないので、「✓ 待ちが終わりました」を消さない） */
+export const aiTaskRequest = (item: { number: number }): ToolViewOpenRequest => taskRequest(item.number, "ai");
+
+/** 頼みを受けた「タスク」の画面がすること（open = 利用者が開いた・reveal = 見せるだけで「✓」を消さない・list = 一覧） */
+export type TaskRequestMove = { to: "open" | "reveal"; number: number } | { to: "list" };
+
+/** この画面への頼みでなければ null */
+export function taskRequestMove(asked: ToolViewOpenRequest): TaskRequestMove | null {
+  if (asked.kind === "task") return { to: asked.by === "ai" ? "reveal" : "open", number: asked.number };
+  return asked.kind === "taskList" ? { to: "list" } : null;
+}
+
 /** ⌘K のタスクの 1 行 */
 export interface PaletteTaskRow {
   key: string;

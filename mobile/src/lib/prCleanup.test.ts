@@ -25,6 +25,7 @@ test("ひとりでに開くのは、この端末でまだ開いていない・�
   assert.equal(shouldAutoOpen(n, [prNoticeSeenKey(n)]), false);
   assert.equal(shouldAutoOpen({ ...n, cleaning: true }, []), false);
   assert.equal(shouldAutoOpen(null, []), false);
+  assert.equal(shouldAutoOpen(n, [], true), false, "ほかのシートを出している間は待つ");
 });
 
 test("この端末の開いた覚え: 重ねて足さず、上限を超えたら古いものから捨てる。読めない値は空", () => {

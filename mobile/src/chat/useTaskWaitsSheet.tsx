@@ -7,6 +7,9 @@ import { openWaitsOf, waitText, waitsLabel, type ChatTaskWait } from "@shared/ch
 import { Button } from "../ui/Button";
 import { colors, ui } from "../ui/theme";
 
+/** シートが下へ引っ込むのを待つ時間（ミリ秒）。引っ込んでいる途中に次のシートを出すと、出ないことがある */
+const SHEET_AWAY_MS = 500;
+
 export function useTaskWaitsSheet(task: ChatTask | null) {
   const [opened, setOpened] = useState(false);
   const waits = task ? openWaitsOf(task) : [];
@@ -15,8 +18,16 @@ export function useTaskWaitsSheet(task: ChatTask | null) {
   useEffect(() => {
     if (gone) setOpened(false);
   }, [gone]);
-  const sheet = opened && waits.length > 0 ? <TaskWaitsSheet waits={waits} onClose={() => setOpened(false)} /> : null;
-  return { waiting: waits.length > 0, open: () => setOpened(true), sheet };
+  const shown = opened && waits.length > 0;
+  // 画面をふさいでいるか（引っ込み終わるまで。ほかのシートをひとりでに開くのを待たせる）
+  const [covers, setCovers] = useState(false);
+  useEffect(() => {
+    if (shown) return setCovers(true);
+    const timer = setTimeout(() => setCovers(false), SHEET_AWAY_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  const sheet = shown ? <TaskWaitsSheet waits={waits} onClose={() => setOpened(false)} /> : null;
+  return { waiting: waits.length > 0, open: () => setOpened(true), covers: shown || covers, sheet };
 }
 
 function TaskWaitsSheet({ waits, onClose }: { waits: readonly ChatTaskWait[]; onClose: () => void }) {

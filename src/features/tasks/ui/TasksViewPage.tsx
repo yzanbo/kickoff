@@ -10,6 +10,7 @@ import { TaskListMenu } from "./list/TaskListMenu";
 import { TaskListTabs } from "./list/TaskListTabs";
 import { LIST_TABS } from "./storedListTab";
 import type { TaskNav } from "./taskNav";
+import { taskRequestMove } from "./taskPaletteModel";
 import { taskRecentRef } from "./taskRecent";
 import { useTaskScreen } from "./useTaskScreen";
 
@@ -24,9 +25,10 @@ export function TasksViewPage(props: ProjectViewContext) {
   // ⌘K などから頼まれた 1 件か一覧を開く（1 回だけ。受けたら頼みを片付ける）。同じ番号の頼みがもう一度来ても開き直すように、番号でなく頼みそのものを見る
   const { request } = props;
   const take = useEffectEvent((asked: NonNullable<typeof request>) => {
-    if (asked.kind === "task") (asked.by === "ai" ? s.revealTask : s.openTask)(asked.number);
-    else if (asked.kind === "taskList") s.showList();
-    else return;
+    const move = taskRequestMove(asked);
+    if (move === null) return;
+    if (move.to === "list") s.showList();
+    else (move.to === "reveal" ? s.revealTask : s.openTask)(move.number);
     props.takeRequest?.();
   });
   useEffect(() => {

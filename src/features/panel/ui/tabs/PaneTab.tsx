@@ -33,7 +33,7 @@ export function PaneTab({
   home: boolean;
   /** タブに出す項目（タブの列の「表示」のメニューの「タブに出す項目」で選んだもの。項目の名前は欄の持ち主が決める） */
   show: (field: string) => boolean;
-  /** 2 行にする（名前の下にグループ・作業場所のバッジ） */
+  /** 2 行にする（名前の下に状態・グループ・作業場所のバッジ） */
   twoLine: boolean;
   /** プロジェクトのグループ（名前と色）を引く */
   groupOf: TabGroupLookup;
@@ -61,6 +61,7 @@ export function PaneTab({
         label={name}
         prefix={face.prefix}
         marks={face.marks}
+        keptMarks={face.keptMarks}
         marksKey={face.marksKey}
         after={face.after}
         group={show("group") ? shownGroup : undefined}
