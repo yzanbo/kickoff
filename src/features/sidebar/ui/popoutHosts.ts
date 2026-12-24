@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { handSidePanelsOut, ownSidePanelsAgain, panelKey, setPanelOpen, takeSidePanelsBack } from "@/features/panel/ui";
 import { holdChatsElsewhere, publishVisibleChildChats } from "@/features/chatPanel/ui";
-import { useChatsLoaded } from "@/features/chat/ui";
+import { useChatsSettled } from "@/features/chat/ui";
 import { receiveMainRequests } from "@/foundation/ui/navigation/mainWindow";
 import { popoutKey, popoutPath } from "@/foundation/ui/navigation/popout";
 import { onPopoutClosed } from "@/foundation/ui/navigation/popoutDock";
@@ -77,12 +77,16 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
       offClosed?.();
     };
   }, []);
-  // 別ウィンドウからの頼みは、チャットの一覧が届いてから受け始める（開いたばかりだと、子チャットを開く頼みなどが相手のチャットを引けずに終わる）。
+  // 別ウィンドウからの頼みは、チャットの一覧が届いてから受け始める（開いたばかりだと、子チャットを開く頼みなどが相手のチャットを引けずに終わる。
+  // 読み込みに失敗しても受ける。設定を開くなど、一覧の要らない頼みまで止めない）。
   // 上の effect が受け手を付けたあとに流れるよう、ここに置く
-  const chatsLoaded = useChatsLoaded();
+  const chatsSettled = useChatsSettled();
+  // 一度受け始めたら、取り直しの間も受け続ける
+  const [receiving, setReceiving] = useState(false);
+  if (chatsSettled && !receiving) setReceiving(true);
   useEffect(() => {
-    if (chatsLoaded) return receiveMainRequests();
-  }, [chatsLoaded]);
+    if (receiving) return receiveMainRequests();
+  }, [receiving]);
   useEffect(() => {
     if (sidebar > 0) return publishFollow("sidebar");
   }, [sidebar]);

@@ -108,7 +108,7 @@ export { useChipsPortal } from "./screen/chipsPortal";
 export { MainChatContext, useMainChat, useViewingChat, ViewingChatContext } from "./screen/mainChat";
 export { PastWorkplace } from "./screen/pastWorkplace";
 export { stalledAgents, type Activity } from "./state/stall";
-export { byActive, useChatsByProject, useChatsLoaded, useChatsValue } from "./store/knownChats";
+export { byActive, useChatsByProject, useChatsLoaded, useChatsSettled, useChatsValue } from "./store/knownChats";
 export type { ChatTitleEditor } from "./useChatRename";
 export { currentChatSelection, useChatSelection, type ChatDisplaySelection } from "./selection/chatSelection";
 export { BusyNeighborsNotice } from "./workplace/BusyNeighborsNotice";

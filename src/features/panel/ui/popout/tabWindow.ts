@@ -73,12 +73,12 @@ export const takeReopenedTabs = (route: TabWindowRoute, { surface, first }: TabW
 
 /**
  * 「ツールパネルに戻す」「チャットのパネルに戻す」: このウィンドウのタブをすべてメインのウィンドウで開き直し（ブラウザはいまのページで。行き先は種類の popout）、
- * 開き直し終えた知らせを待ってから、このウィンドウを閉じる（戻す先はメインのウィンドウの別ウィンドウの種類の dock）
+ * 開き直し終えた知らせを待ってから、このウィンドウを閉じる（戻す先はメインのウィンドウの別ウィンドウの種類の dock）。
+ * 戻すタブは送るたびに集める: 閉じていたメインのウィンドウを開いている数秒の間に、送っていた書きかけがチャットに替わる・タブが増えることがある
  */
 export function returnTabWindow(route: TabWindowRoute, surface: TabWindowSpec["surface"]): void {
-  const routes = panelStateOf(tabWindowPanel(route, surface)).tabs.flatMap((t) => kindOf(t).popout?.(t, route.panel)?.route ?? []);
-  const last = routes.at(-1);
-  if (!last) return closeSelf();
-  const taken = routes.map((r) => askMainWindow("dockPopout", { route: r }));
-  closeWhenDocked(popoutKey(last), taken.at(-1) ?? null);
+  const routes = () => panelStateOf(tabWindowPanel(route, surface)).tabs.flatMap((t) => kindOf(t).popout?.(t, route.panel)?.route ?? []);
+  if (routes().length === 0) return closeSelf();
+  const key = popoutKey(route);
+  closeWhenDocked(key, askMainWindow("dockPopout", () => ({ key, routes: routes() })));
 }

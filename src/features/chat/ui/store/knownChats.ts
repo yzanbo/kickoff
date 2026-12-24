@@ -239,6 +239,12 @@ export function useChatsLoaded(enabled = true): boolean {
   return useStoreStatus(activeChats, { active: enabled }).loaded;
 }
 
+/** アーカイブしていないチャットの一覧の読み込みが済んだか（失敗で終わったときも。一覧を待つが、読めなくても先へ進むところ） */
+export function useChatsSettled(): boolean {
+  const { loaded, error } = useStoreStatus(activeChats);
+  return loaded || error !== undefined;
+}
+
 /** すべてのプロジェクトのチャットを、プロジェクトごとに（サイドバー。archived: アーカイブ済みも含める） */
 export function useChatsByProject({ archived = false }: { archived?: boolean } = {}): ChatsByProject {
   useStoreStatus(activeChats);

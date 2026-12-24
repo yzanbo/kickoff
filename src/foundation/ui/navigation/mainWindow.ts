@@ -35,9 +35,9 @@ export function createMainWindow(bus: WindowBus = windowBus, { now }: Pick<Timer
   const requests = createWindowRequests<MainRequest>(MAIN, bus, { keepMs: MAIN_KEEP_MS, now });
   let last: Promise<boolean> = Promise.resolve(true);
   return {
-    /** 頼む。受け取られたら true、持っておく上限を過ぎて送り直すのをやめたら false */
-    ask<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K], { show = "page" }: { show?: MainShow } = {}): Promise<boolean> {
-      last = requests.send(MAIN, { type, payload, show }).taken;
+    /** 頼む（payload は中身か、送るたびに中身を作る関数）。受け取られたら true、持っておく上限を過ぎて送り直すのをやめたら false */
+    ask<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K] | (() => WindowMessageMap[K]), { show = "page" }: { show?: MainShow } = {}): Promise<boolean> {
+      last = requests.send(MAIN, () => ({ type, payload: typeof payload === "function" ? payload() : payload, show })).taken;
       const windows = window.kickoff?.windows;
       void (show === "receiver" ? windows?.openMain() : windows?.focusMain());
       return last;
