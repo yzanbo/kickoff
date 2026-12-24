@@ -280,6 +280,26 @@ test("移す関数が移せない先を断るときは、何も変えないう�
   assert.notEqual(runner.live(chatId).reconnect, null);
 });
 
+test("止まったあとの再開を待っているチャットを移したら、待つのをやめ、失敗と見せる（「再開を待っている」のまま残すと、もう再開しないのに失敗と分からない）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "settings"] });
+  const { api, store, project, workplaceMover, runner, provider, network } = ctx;
+  const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
+  network.online = false;
+  const waiting = async (text: string) => {
+    provider.networkFailures = 1;
+    const { id } = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text } })).body;
+    await until(() => runner.live(id).reconnect !== null);
+    assert.equal(store.chats.get(id)?.failure_handling, "awaiting_resume");
+    return id;
+  };
+  const look = (id: number) => [store.chats.get(id)?.project_id, store.chats.get(id)?.status, store.chats.get(id)?.failure_handling, runner.live(id).reconnect];
+  // 子孫ごとまとめて作業中に数えてから移すときと、1 件だけを数えて移すとき
+  const [family, single] = [await waiting("まとめて"), await waiting("1 件")];
+  await api("POST /api/chats/:chatId/move", { params: { chatId: family }, body: { project_id: other.id } });
+  await workplaceMover(single, { worktreePath: null, projectId: other.id, reason: "project_moved" });
+  assert.deepEqual([look(family), look(single)], [[other.id, "failed", null, null], [other.id, "failed", null, null]]);
+});
+
 test("プロジェクトを移すと、会話が続く AI でも自動圧縮の実測を消す（プロジェクトの設定で変わるため）。コンテキストの上限は残す", async () => {
   const ctx = setup({ features: ["workplaceMove"] });
   const { api, store, project } = ctx;
