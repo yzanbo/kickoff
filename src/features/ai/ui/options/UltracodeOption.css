@@ -17,6 +17,12 @@
     width: 100%;
   }
 
+  /* 開いたまま切り替えるので、オフの間も ✓ の分（間隔 8px + 印 14px）を空けて、メニューの幅を動かさない */
+
+  .ultracode-option[data-look="menu"] > button[aria-checked="false"] {
+    padding-right: 32px;
+  }
+
   .ultracode-block {
     display: block;
     color: var(--warn);
