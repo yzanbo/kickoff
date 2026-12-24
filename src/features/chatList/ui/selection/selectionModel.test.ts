@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
-import { canMoveToGroup, draggedIds, parseDraggedIds, withChildChats } from "./selectionModel";
+import type { ChatSelection } from "./chatSelection";
+import { canMoveToGroup, draggedIds, openChatMenu, parseDraggedIds, withChildChats } from "./selectionModel";
 
 const ids = (list: readonly { id: number }[]) => list.map((c) => c.id);
 
@@ -17,6 +18,31 @@ test("draggedIds: 選んでいるもの（2 つ以上）をつかめば選んだ
   assert.deepEqual(draggedIds(4, new Set([1, 3, 5])), [4]);
   assert.deepEqual(draggedIds(3, new Set([3])), [3]);
   assert.deepEqual(draggedIds(3, undefined), [3]);
+});
+
+/** picked を選んでいるときに id を右クリックし、したことを返す（まとめての・そのチャットのメニューを開く・選んだものを外す） */
+function rightClick(id: number, picked: readonly number[]): string[] {
+  const done: string[] = [];
+  const selection: ChatSelection = {
+    ids: new Set(picked),
+    has: (x) => picked.includes(x),
+    click: () => false,
+    add: () => {},
+    clear: () => done.push("外す"),
+    openMenu: () => done.push("まとめて"),
+    menuAt: null,
+    closeMenu: () => {},
+  };
+  openChatMenu(selection, id, { x: 0, y: 0 }, () => done.push("1 件"));
+  return done;
+}
+
+test("openChatMenu: 選んでいるいくつかの 1 つならまとめてのメニュー、選んでいないものなら、選んだものを外さずに、そのチャットのメニュー", () => {
+  assert.deepEqual(rightClick(3, [1, 3, 5]), ["まとめて"]);
+  assert.deepEqual(rightClick(4, [1, 3, 5]), ["1 件"]);
+  assert.deepEqual(rightClick(4, [3]), ["1 件"]);
+  assert.deepEqual(rightClick(3, [3]), ["1 件"], "1 件だけ選んでいるなら、そのチャットのメニュー（まとめてのメニューより項目が多い）");
+  assert.deepEqual(rightClick(3, []), ["1 件"]);
 });
 
 test("withChildChats: 子チャットをそのプロジェクトの後ろに足す（元の一覧は変えない）", () => {

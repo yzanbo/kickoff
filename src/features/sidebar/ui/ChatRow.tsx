@@ -8,7 +8,7 @@ import type { AgentState } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { chatRowClass, showsPinned } from "./chatRowClass";
 import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
-import { draggedIds, markAt, startChatDrag, useTargetMark } from "@/features/chatList/ui";
+import { draggedIds, markAt, openChatMenu, startChatDrag, useTargetMark } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
 import { chatItemProps } from "@/features/chatList/ui";
@@ -96,11 +96,8 @@ export function ChatRow({
   }
   // 開く（開いているチャットをもう一度押したときも、閉じたパネルを開き直す）
   const open = () => (onOpen ? onOpen() : openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id }));
-  // 選んでいるチャットのメニューなら、まとめて操作するメニュー
-  const openMenuAt = (at: Placement) => {
-    if (selection && selected && selection.ids.size > 1) selection.openMenu(at);
-    else rowMenu.set({ key: row.key, chat, at });
-  };
+  // 選んでいるいくつかの 1 つなら、まとめて操作するメニュー
+  const openMenuAt = (at: Placement) => openChatMenu(selection, chat.id, at, () => rowMenu.set({ key: row.key, chat, at }));
   return (
     <li className="chat-row-item" data-row-key={row.key} {...dragAttrs(drop)} ref={reorder?.ref}>
       <a

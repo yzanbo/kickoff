@@ -9,7 +9,7 @@ export { chatMenuActions, preloadChatMenuActions, type ChatMenuActionProps } fro
 export { BucketColorItem } from "./BucketColorItem";
 export type { DraftTabSpot } from "./manualOrder";
 export { useChatSelectionState, type ChatSelection } from "./selection/chatSelection";
-export { draggedIds, withChildChats } from "./selection/selectionModel";
+export { draggedIds, openChatMenu, withChildChats } from "./selection/selectionModel";
 export { SelectionBar } from "./selection/SelectionBar";
 export { ActiveChatsPalette } from "./activeChats/ActiveChatsPalette";
 export type { ActiveChatsRequest } from "./activeChats/openActiveChats";
