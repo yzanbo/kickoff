@@ -7,7 +7,7 @@ import { PANEL_TAB_GROUP_COLORS } from "@/foundation/ui/storage/storageKeys";
 import { openChat } from "@/features/chat/ui";
 import { BucketColorItem, isHuedGrouping } from "@/features/chatList/ui";
 import { useGroupsOf } from "@/features/groups/ui";
-import { chatKey, chatTab, kindOf, openTab, panelSettings, type StripProps, type TabGroupLookup, type TabLook } from "@/features/panel/ui";
+import { chatKey, chatTab, kindOf, openTab, panelSettings, tabGroupAttrs, type StripProps, type TabGroupLookup, type TabLook } from "@/features/panel/ui";
 import { ClusterShortItem } from "./clusters/ClusterShortItem";
 import { HiddenGroupItems } from "./clusters/HiddenGroupItems";
 import { TabClusterHead } from "./clusters/TabClusterHead";
@@ -67,6 +67,7 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
               className={cx("panel-tab-group", hue === null && "plain", collapsed && "collapsed", tabDrop.classFor(c))}
               // --cluster-tabs: 見せているタブの数（まとまりをどこまで細くできるかを CSS で決める）
               style={{ ...(hue === null ? {} : { "--hue": hue }), "--cluster-tabs": shown.length } as CSSProperties}
+              {...tabGroupAttrs(c.key)}
               {...strip.reorder.attrsFor(c)}
               {...joinDropHandlers(strip.reorder.dropProps(c), tabDrop.dropProps(c))}
             >
@@ -111,8 +112,7 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
       lead,
       grouped: clusters !== null,
       toPaneIndex: (i) => paneIndexOf(i, display, pane.tabs),
-      // 一覧のペインの中でのチャットのタブの並べ替えは、サイドバーの手動の並びを変える
-      reorder: (key, i, after) => pane.tabs.includes(key) && strip.reorderChatTab(key, i, after),
+      placeOf: strip.placeOf,
     },
   );
 }

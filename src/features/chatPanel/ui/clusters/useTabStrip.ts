@@ -1,8 +1,9 @@
 import type { Chat } from "@shared/chat/types";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { opensByDefault, useChatOrder, useManualChatReorder } from "@/features/chatList/ui";
-import { parsePanelKey, type PaneLeaf, type PanelController } from "@/features/panel/ui";
+import { parsePanelKey, type InsertSlot, type PaneLeaf, type PanelController, type TabPlace } from "@/features/panel/ui";
 import { OTHER_CLUSTER, clusterTabs, orderLikeSidebar, pinnedTabsFirst, shownClusters, visibleClusterTabs, type TabCluster } from "./tabClusters";
+import { tabPlacement } from "./tabPlacement";
 import { useHiddenTabGroups } from "./useHiddenTabGroups";
 import { useClusterReorder } from "./useClusterReorder";
 import { useTabClusters, useTabGrouping } from "./useTabClusters";
@@ -30,17 +31,21 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
     const t = panel.tabs.find((x) => x.key === key);
     return t?.kind === "chat" ? t.id : null;
   };
-  const known = showChat && home ? orderLikeSidebar(pane.tabs, chatIdOf, sidebarOrder.index) : pane.tabs;
   // 分けたペイン（一覧のペインでない）は、タブのないまとまりのチップを出さない
   const shownSeeds = showChat && home ? seeds : [];
-  // チャットを出さない欄では、まとめ方のボタンも出さないので、まとめない（ターミナル・ブラウザのタブはそのまま並べる）
-  const clustered = grouping === "none" || !showChat ? null : clusterTabs(known, clusterOf, shownSeeds, projectOrder);
   const isPinned = (chatId: number) => {
     const chat = knownChat(chatId);
     return Boolean(chat?.pinned && !chat.archived_at);
   };
-  // 固定が先なのも、サイドバーの並びに合わせる一覧のペインだけ
-  const all = clustered && home ? pinnedTabsFirst(clustered, chatIdOf, isPinned) : clustered;
+  /** ペインの並び tabs の見せ方（known = サイドバーと同じ順にした並び・all = まとまり。まとめないなら null） */
+  const arrange = (tabs: string[]) => {
+    const known = showChat && home ? orderLikeSidebar(tabs, chatIdOf, sidebarOrder.index) : tabs;
+    // チャットを出さない欄では、まとめ方のボタンも出さないので、まとめない（ターミナル・ブラウザのタブはそのまま並べる）
+    const clustered = grouping === "none" || !showChat ? null : clusterTabs(known, clusterOf, shownSeeds, projectOrder);
+    // 固定が先なのも、サイドバーの並びに合わせる一覧のペインだけ
+    return { known, all: clustered && home ? pinnedTabsFirst(clustered, chatIdOf, isPinned) : clustered };
+  };
+  const { known, all } = arrange(pane.tabs);
   // そのまとまりに入るサイドバーのチャットの数（サイドバーの見出しと同じ数え方。送る前の新しいチャット（下書き。New Chat）のタブも 1 つと数える）
   const isNewTab = (key: string) => panel.tabs.some((t) => t.key === key && t.kind === "new");
   const chatCount = (c: TabCluster) => chats.filter((r) => clusterOfChat(r).key === c.key).length + c.tabs.filter(isNewTab).length;
@@ -68,27 +73,27 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
       return (t?.kind === "chat" && knownChat(t.id)) || [];
     });
   const display = clusters ? clusters.flatMap(shownTabs) : known;
+  /** ペインの並びを tabs にしたときの、見た目の並び */
+  const displayOf = (tabs: string[]) => {
+    const next = arrange(tabs);
+    return next.all ? next.all.filter((c) => clusters?.some((x) => x.key === c.key)).flatMap(shownTabs) : next.known;
+  };
   // 一覧のペインのチャットのタブのドラッグでの並べ替えは、サイドバーと同じ手動の並びとして保存する
   const manual = useManualChatReorder(sidebarOrder);
-  /**
-   * 一覧のペインで、key のチャットのタブを見た目の並びの index 番目の前に落としたとき、手動の並びを変える（変えたら true）。
-   * 落とした位置の右のタブ（なければ左のタブ）が同じまとまり（グループ・作業場所・固定・アーカイブ済み）のチャットなら、その前（後ろ）へ動かす。
-   * after（まとまりの境目で、前のまとまりの最後の後ろに落とした）なら、左のタブを先に見る
-   */
-  const reorderChatTab = (key: string, index: number, after = false): boolean => {
-    if (!(showChat && home)) return false;
-    const moved = chatIdOf(key);
-    const chat = moved === null ? undefined : chats.find((c) => c.id === moved);
-    if (moved === null || !chat) return false;
-    const neighbor = (k: string | undefined) => (k === undefined ? null : chatIdOf(k));
-    const tryMove = (target: number | null, side: "before" | "after") => {
-      if (target === null || target === moved || !manual.canMove(moved, target)) return false;
-      manual.move(chat.project_id, moved, target, side);
-      return true;
-    };
-    const right = () => tryMove(neighbor(display[index]), "before");
-    const left = () => tryMove(neighbor(display[index - 1]), "after");
-    return after ? left() || right() : right() || left();
+  /** タブを落としたときの並べ方（StripOrder.placeOf。決め方は tabPlacement） */
+  const placeOf = (key: string, slot: InsertSlot, over: string | null): TabPlace => {
+    const place = tabPlacement(key, slot, over, {
+      paneTabs: pane.tabs,
+      display,
+      displayOf,
+      groupOf: (k) => (clusters ? clusterOf(k).key : null),
+      linkedChatOf: (k) => (showChat && home ? chatIdOf(k) : null),
+      scope: sidebarOrder.scope,
+    });
+    if (place?.by !== "manual") return place?.by ?? null;
+    const { moved, target, side } = place;
+    const projectId = chats.find((c) => c.id === moved)?.project_id;
+    return projectId === undefined ? null : () => manual.move(projectId, moved, target, side);
   };
   return {
     grouping,
@@ -101,7 +106,7 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
     clusterOf,
     /** 見た目の並び（ドラッグで落とす位置の印もこの並びで付ける） */
     display,
-    reorderChatTab,
+    placeOf,
     isCollapsed,
     isHidden,
     // 隠したグループ（表示中のタブだけを残している）を開くときは、隠すのをやめる
