@@ -30,5 +30,12 @@ const DB_TAB_CLOSE: { [K in DbClientTab["kind"]]: CloseCheck<K> } = {
   note: async () => true,
 };
 
+/** もうない接続のタブを探し、その接続の ID を返す（もう開けないので、SQL のタブの書きかけも消す） */
+export function takeGoneConnections(surfaceKey: string, tabs: readonly DbClientTab[], exists: (connectionId: number) => boolean): number[] {
+  const gone = tabs.filter((t) => !exists(t.connection_id));
+  for (const t of gone) if (t.kind === "sql") sqlDrafts.discard(surfaceKey, t.key);
+  return gone.map((t) => t.connection_id);
+}
+
 /** タブを閉じてよいか（閉じる前の後片付けも済ませる） */
 export const canCloseDbTab = (ctx: CloseContext, tab: DbClientTab): Promise<boolean> => (DB_TAB_CLOSE[tab.kind] as CloseCheck<DbClientTab["kind"]>)(ctx, tab as never);

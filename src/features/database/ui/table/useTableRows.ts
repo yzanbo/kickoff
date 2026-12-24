@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { errorMessage } from "@shared/foundation/errors";
-import type { DbColumnInfo, DbConnection, DbQueryResult, DbRowFilter, DbSort, DbValue } from "@shared/database/types";
+import type { DbConnection, DbQueryResult, DbRowFilter, DbSort, DbValue } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { useQuery } from "@/foundation/ui/query";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { nextSort } from "@/features/database/ui/dbFormat";
-import { hasLongValue, replaceRow, rowKeyFilters } from "./dbRowTools";
+import { replaceRow, rowKeyFilters } from "./dbRowTools";
+import { wholeRows, type RowsToExport } from "./wholeRows";
 
 const NO_FILTER: DbRowFilter = { filters: [], where: null };
 
@@ -49,15 +50,14 @@ export function useTableRows(tab: DbTableTab, connection: DbConnection, worktree
    * 書き出す列と行。頭だけの長い文字があれば、いまの並べ替え・絞り込みのまま、出ている行の数だけまとめて読み直す
    * （1 行ずつ探さないので、行を指すキーのない表・ビューでも全体が入る）。読めなければ null（途中までの値を書き出させない）
    */
-  const readForExport = async (): Promise<{ columns: DbColumnInfo[]; rows: DbValue[][] } | null> => {
+  const readForExport = async (): Promise<RowsToExport | null> => {
     if (!result) return null;
     setMoreError(undefined);
-    if (!result.rows.some(hasLongValue)) return result;
-    setExporting(true);
-    const read = await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/full-rows", { ...at, body: { path: tab.path, table: tab.name, sort, filter, limit: result.rows.length } }).catch((e: unknown) => {
-      setMoreError(`長い値の全体を読めなかったので、書き出し・コピーをやめました: ${errorMessage(e)}`);
-      return null;
-    });
+    const reread = (limit: number) => {
+      setExporting(true);
+      return dbApi("POST /api/projects/:projectId/db-connections/:connectionId/full-rows", { ...at, body: { path: tab.path, table: tab.name, sort, filter, limit } });
+    };
+    const read = await wholeRows(result, reread, (e) => setMoreError(`長い値の全体を読めなかったので、書き出し・コピーをやめました: ${errorMessage(e)}`));
     setExporting(false);
     return read;
   };
