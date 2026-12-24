@@ -4,6 +4,7 @@ import { filterDialect, filterSql } from "@shared/database/dbFilter";
 import { DB_DIALECTS } from "@shared/database/dialect";
 import { erTableOf } from "@shared/database/erTable";
 import { DB_ER_AUTO_MAX, DB_ER_MAX, type DbEngine, type DbErSchema, type DbObjectPath, type DbQueryResult, type DbSort } from "@shared/database/types";
+import type { DbValueDetail } from "@shared/database/workerProtocol";
 import type { DbCatalog, DbConn, DbFetched } from "./conn";
 import type { DbDriver } from "./driver";
 import { toDbValue } from "./values";
@@ -18,13 +19,13 @@ export const orderBy = (sort: DbSort[], quote: (name: string) => string) => (sor
 export const pageSql = (from: string, where: string, order: string, placeholder: (n: number) => string, used: number) =>
   `SELECT * FROM ${from}${where}${order} LIMIT ${placeholder(used + 1)} OFFSET ${placeholder(used + 2)}`;
 
-/** 読んだものを結果の形にする（limit があれば 1 行多く読んだ分を続きの印にする。full なら長い文字も全体） */
-export function queryResult(fetched: DbFetched, opts: { limit?: number; full?: boolean; started: number; inTransaction: boolean }): DbQueryResult {
-  const { limit, full = false } = opts;
+/** 読んだものを結果の形にする（limit があれば 1 行多く読んだ分を続きの印にする。detail は値をどこまで返すか） */
+export function queryResult(fetched: DbFetched, opts: { limit?: number; detail?: DbValueDetail; started: number; inTransaction: boolean }): DbQueryResult {
+  const { limit, detail } = opts;
   const rows = limit === undefined ? fetched.rows : fetched.rows.slice(0, limit);
   return {
     columns: fetched.columns,
-    rows: rows.map((r) => r.map((v) => toDbValue(v, full))),
+    rows: rows.map((r) => r.map((v) => toDbValue(v, detail))),
     truncated: fetched.more || (limit !== undefined && fetched.rows.length > limit),
     affected: fetched.affected,
     duration_ms: performance.now() - opts.started,
@@ -58,13 +59,13 @@ export function driverOf(engine: DbEngine, conn: DbConn, catalog: DbCatalog): Db
     table: (path, name) => catalog.table(conn, path, name),
     definition: (path, kind, name) => catalog.definition(conn, path, kind, name),
     outline: (path) => catalog.outline(conn, path),
-    async rows(path, name, sort, offset, limit, filter, full = false) {
+    async rows(path, name, sort, offset, limit, filter, detail) {
       const from = await catalog.tableRef(conn, path, name);
       const where = filterSql(filter, dialect);
       const started = performance.now();
       // 1 行多く読んで、続きがあるかを知る
       const fetched = await conn.fetch(pageSql(from, where.clause, orderBy(sort, quoteIdent), placeholder, where.params.length), [...where.params, limit + 1, offset]);
-      return queryResult(fetched, { limit, full, started, inTransaction: conn.inTransaction() });
+      return queryResult(fetched, { limit, detail, started, inTransaction: conn.inTransaction() });
     },
     async count(path, name, filter) {
       const from = await catalog.tableRef(conn, path, name);

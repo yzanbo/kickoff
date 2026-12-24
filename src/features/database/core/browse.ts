@@ -61,7 +61,7 @@ export function createBrowse({ store, client, targets }: DbServiceParts) {
     /** テーブルの 1 行を全体のまま（長い文字の残りを取る。条件がちょうど 1 行に当たらなければ失敗） */
     async fullRow(scope: DbScope, body: DbFullRowBody): Promise<DbFullRow> {
       if (body.filters.length === 0) throw new Invalid("行を指す条件がありません");
-      const result = await browse("rows", scope, body.path, { name: body.table, sort: [], offset: 0, limit: 2, filter: { filters: body.filters, where: null }, full: true });
+      const result = await browse("rows", scope, body.path, { name: body.table, sort: [], offset: 0, limit: 2, filter: { filters: body.filters, where: null }, detail: "all" });
       if (result.rows.length === 0) throw new NotFound("行が見つかりません（ほかで変わったか、消えたのかもしれません）");
       if (result.rows.length > 1) throw new Invalid("行を 1 つに決められません");
       return { columns: result.columns, row: result.rows[0]! };
