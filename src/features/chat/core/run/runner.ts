@@ -169,7 +169,7 @@ export function createChatRunner(deps: RunnerDeps) {
   shell.recovery = new ChatRecovery({ store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text, chain) => window.message(chatId, { text }, chain ? { chain } : {}), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
   // 前回、AI が指示を受け取る途中でアプリが終了した場合、自動再送せず確認を待つ。
   deps.providerHandoff?.onBoot();
-  // 再起動しても送信待ちの列は残す（読み戻した列は止めておく）。作業の途中で止まった・自動で送るまま残ったチャットは、利用者に聞く
+  // 再起動しても送信待ちの列は残す。作業の途中で止まった・自動で送るまま残ったチャットは、利用者に聞くまで続けない・送らない
   restart.askOnBoot(deps.interrupted ?? []);
 
   const runner = {

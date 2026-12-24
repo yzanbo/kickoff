@@ -2,7 +2,7 @@ import { ActiveChatsPalette, type ActiveChatsRequest } from "@/features/chatList
 import { openDraft, useAllDrafts } from "./panelDrafts";
 
 /**
- * アプリのダイアログの ⌘⇧A の一覧（chatList の ActiveChatsPalette）に、このウィンドウの欄にタブのある下書きと、その開き方を渡す
+ * アプリのダイアログの ⌘⇧A の一覧（chatList の ActiveChatsPalette）に、このウィンドウの欄にタブのある下書き（別ウィンドウでは、メインのウィンドウにあるものも）と、その開き方を渡す
  * （プロジェクトのボタンから開いたときは、そのプロジェクトで絞り込む）
  */
 export function ActiveChatsDialog({ detail, onClose }: { detail: unknown; onClose(): void }) {
