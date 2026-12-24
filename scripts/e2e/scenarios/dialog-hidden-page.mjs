@@ -1,6 +1,6 @@
-// ダイアログを開いたまま画面が替わる（別のチャットへ移る・ツールパネルを閉じる）と、そのダイアログも引っ込んで、替わった画面を触れる。戻ると、書きかけのまま出て、書いていた欄にピントが戻る。
+// ダイアログを開いたまま画面が替わる（別のチャットへ移る）と、そのダイアログも引っ込んで、替わった画面を触れる。戻ると、また出る。
 // 残すと、見えないダイアログのせいで画面全体が押せない。だから、触れるかは本物のマウスで見る（画面の中から送ったクリックは、ダイアログの後ろにも届く）。
-// メニューは、画面が替わったら閉じる（戻っても出さない）
+// メニューは、画面が替わったら閉じる（戻っても出さない）。画面の中でなく殻に出すダイアログ（DB の接続）は、ほかのプロジェクトへ移っても、書きかけのまま残る
 import assert from "node:assert/strict";
 import { tabNamed } from "../chatPanelView.mjs";
 import { DB_DIALOG, DIALOGS, findInPalette, openDbDialog, settle, visible } from "../overlayView.mjs";
@@ -8,7 +8,6 @@ import { DB_DIALOG, DIALOGS, findInPalette, openDbDialog, settle, visible } from
 const SNIPPETS = "定型文";
 const WRITTEN = "書きかけの名前";
 const NAME_FIELD = `document.querySelector("dialog.db-connection-dialog input[type=text], dialog.db-connection-dialog input:not([type])")`;
-const SEARCH_FIELD = `document.querySelector("main .board-search input")`;
 /** 送信待ちのチャットの、定型文の列（列そのものと、ダイアログを開くボタン） */
 const ROW = visible(".snippet-row");
 const OPENER = visible(".snippet-row-tool");
@@ -18,7 +17,7 @@ const waitDialogs = (ctx, names, label) => ctx.waitFor(`${DIALOGS}.join() === ${
 
 export default {
   name: "dialog-hidden-page",
-  title: "ダイアログを開いたまま画面が替わると、ダイアログも引っ込んで替わった画面を触れ、戻ると書きかけのまま出る（メニューは残さない）",
+  title: "ダイアログを開いたまま画面が替わると、ダイアログも引っ込んで替わった画面を触れ、戻るとまた出る（メニューは残さない。殻に出すダイアログは、ほかのプロジェクトへ移っても書きかけのまま残る）",
   async setup(ctx) {
     const { projects, chats } = ctx.fixture;
     ctx.state.hash = (chatId) => `#/projects/${projects.alpha}/chats/${chatId}`;
@@ -60,23 +59,20 @@ export default {
     await settle(ctx);
     state.menus = await ctx.eval(`document.querySelectorAll("[role=menu]").length`);
 
-    // ツールパネルを閉じて開く
+    // 殻に出すダイアログ（DB の接続）を書いている途中で、ほかのプロジェクトへ移る
     await openDbDialog(ctx);
     await ctx.click(NAME_FIELD);
     await ctx.page.send("Input.insertText", { text: WRITTEN });
-    await findInPalette(ctx, "ツールパネル", "ツールパネルの開閉");
+    const { project_id, title } = (await ctx.api("GET", `/api/chats/${chats.cancelled}`)).chat;
+    await findInPalette(ctx, title);
     await ctx.press("Enter");
-    await waitDialogs(ctx, [], "ツールパネルを閉じると、ダイアログも引っ込む");
-    await ctx.click(SEARCH_FIELD);
-    state.searchFocused = await ctx.eval(`document.activeElement === ${SEARCH_FIELD}`);
-    await ctx.press("b", { meta: true, alt: true });
-    await waitDialogs(ctx, [DB_DIALOG], "ツールパネルを開くと、ダイアログがまた出る");
-    state.written = await ctx.eval(`({ text: ${NAME_FIELD}.value, focused: document.activeElement === ${NAME_FIELD} })`);
+    await ctx.waitFor(`location.hash === ${JSON.stringify(`#/projects/${project_id}/chats/${chats.cancelled}`)}`, "ほかのプロジェクトのチャットの画面になる");
+    await settle(ctx);
+    state.otherProject = await ctx.eval(`({ dialogs: ${DIALOGS}, text: ${NAME_FIELD}?.value, focused: document.activeElement === ${NAME_FIELD} })`);
   },
   async expect({ state }) {
     assert.deepEqual(state.reopened, [], "Esc で閉じたダイアログは、移って戻っても出ない");
     assert.equal(state.menus, 0, "メニューは、戻っても出ない");
-    assert.equal(state.searchFocused, true, "ツールパネルを閉じたあと、ボードの検索の欄を押せる");
-    assert.deepEqual(state.written, { text: WRITTEN, focused: true }, "ツールパネルを開き直すと、書きかけのまま出て、書いていた欄にピントが戻る");
+    assert.deepEqual(state.otherProject, { dialogs: [DB_DIALOG], text: WRITTEN, focused: true }, "殻に出すダイアログは、ほかのプロジェクトへ移っても書きかけのまま残る");
   },
 };

@@ -10,17 +10,17 @@
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・`reveal`・`drawio/`
 - `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useNow`・`useFieldMemory`・`useNamedViews`・`useOpenRequest`・`usePendingRequest`・`useModalDialog`・`useRenderFrame`（`kit/RenderFrameView`）
-- `lib/`（`keys`・`overlays`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（その `AGENTS.md`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`
+- `lib/`（`keys`・`overlays`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`AGENTS.md`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`
 
 ## 決まり
 - 土台は機能・`app` を読まない。機能のものが要るときは拡張点か引数で受ける。
 - サーバーのデータは店に集め、自動更新は `refreshAfterMaxAge`（props で 3 階層以上中継しない）。応答の値は `set` / `update` で反映し、失敗は `ApiError` のまま返す。
-- 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。部品にキーの文字列を書かない。ID を含むなら `ids: true`、名前や持ち主を変えたら `storedAs`（移したら `前の機能:名前`）でキーを残す。値の形を変えたら読む側も直す。
+- 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。ID を含むなら `ids: true`、名前や持ち主を変えたら `storedAs`（移したら `前の機能:名前`）でキーを残す。値の形を変えたら読む側も直す。
 - window のイベントは `useWindowEvent`、大きさは `useSizeObserver`、時刻は `lib/time.ts`（`toLocaleTimeString` を直に呼ばない）、例外の文は `errorMessage`。
-- 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使い、骨組みを手書きしない（`<dialog>` は `useModalDialog`）。頼まれて画面を替えるなら先に `revealPage`。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）、取り直すは `RefreshButton`（⌘R の範囲は `refreshScopeProps`）。
+- 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使い、骨組みを手書きしない（`<dialog>` は `useModalDialog`。書きかけの間は `closeOnBackdrop` を false・画面が替わっても残すなら `openDialog`）。頼まれて画面を替えるなら先に `revealPage`。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）、取り直すは `RefreshButton`（⌘R の範囲は `refreshScopeProps`）。
 - アイコンだけの操作には名前を付ける（`IconButton` の `label`）。選択肢の組は radiogroup、開閉は aria-expanded。同じ意味には同じ lucide のアイコン（表は `kit/icons.ts`）。
-- アーカイブする・戻すは、いつも確認ダイアログを出す。操作はいつも出すか右クリックに入れる。状態は出す・隠すでなく見た目で分ける。新しいチャットの入力欄に文をあらかじめ入れない。
-- キーは決め打ちせず `ui/keys.ts` に宣言する（判定と表示が同じ宣言を読む。`commands/AGENTS.md`）。
+- アーカイブする・戻すは、いつも確認を出す。操作はいつも出すか右クリックに入れる。状態は出す・隠すでなく見た目で分ける。新しいチャットの入力欄に文をあらかじめ入れない。
+- キーは決め打ちせず `ui/keys.ts` に宣言する（`commands/AGENTS.md`）。
 - リンクは `external` の `openLink`（部品は `useLinkOpener`）を通す（外から来た文は確認・アプリの URL はそのまま。警告は毎回）。
 - `useMemo`・`useCallback`・`memo` は書かない（残すなら `// 残す: 理由`）。
 
