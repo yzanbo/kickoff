@@ -39,7 +39,7 @@
 | DB-025 | 絞り込みのまま SQL のタブで開く | database | M |
 | DB-026 | セルを直す・行を足す・消す | database | M |
 | DB-027 | CSV を取り込んで行を足す | database | M |
-| DB-028 | SQL を書いて流す | database | M |
+| DB-028 | SQL を書いて流す（書きかけは、打った直後に画面を切り替えても残り、タブを閉じたら消える） | database | T:sqlDrafts,dbTabClose,M |
 | DB-029 | 文ごとの結果とメッセージを見る | database | M |
 | DB-030 | トランザクションをコミット・取り消す | database | M |
 | DB-031 | 流す接続を替える | database | M |

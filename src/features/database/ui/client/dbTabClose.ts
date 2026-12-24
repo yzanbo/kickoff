@@ -1,11 +1,10 @@
 // DB クライアントのタブを閉じる前の確かめ（種類ごとの表。やめたら false で、タブを閉じない）
 import type { DbConnection } from "@shared/database/types";
 import { confirm } from "@/foundation/ui/kit/ask";
-import { writeSetting } from "@/foundation/ui/storage";
 import type { DbClientTab } from "@/features/database/ui/dbClientTabs";
+import { sqlDrafts } from "@/features/database/ui/state/sqlDrafts";
 import { finishSession } from "@/features/database/ui/state/sqlSessions";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
-import { storage } from "@/features/database/ui/storage";
 
 interface CloseContext {
   projectId: number;
@@ -24,7 +23,7 @@ const DB_TAB_CLOSE: { [K in DbClientTab["kind"]]: CloseCheck<K> } = {
   // コミットしていなければ聞き、DB の接続を閉じて書きかけの SQL を消す
   sql: async ({ projectId, surfaceKey, connection }, tab) => {
     if (connection && !(await finishSession(projectId, connection, tab.key))) return false;
-    writeSetting(storage.settings.sqlDraft(`${surfaceKey}:${tab.key}`), "");
+    sqlDrafts.discard(surfaceKey, tab.key);
     return true;
   },
   er: async () => true,

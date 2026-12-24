@@ -36,6 +36,7 @@ import { useDbClientTabs } from "@/features/database/ui/state/useDbClientTabs";
 import { useDbClientRequests } from "@/features/database/ui/state/dbClientRequests";
 import { createConnectionNote } from "@/features/database/ui/connection/dbNote";
 import { DbBreadcrumb, DbTabStrip } from "./DbTabParts";
+import { sqlDrafts } from "@/features/database/ui/state/sqlDrafts";
 import { finishSession } from "@/features/database/ui/state/sqlSessions";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
 
@@ -100,8 +101,11 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
 
   // 消した接続のタブは閉じる（一覧が届いてから。タブが変わっても見直さない）
   const closeGoneTabs = useEffectEvent(() => {
-    const gone = state.tabs.filter((t) => !byId.has(t.connection_id)).map((t) => t.connection_id);
-    if (gone.length > 0) update((s) => gone.reduce(closeConnectionTabs, s));
+    const gone = state.tabs.filter((t) => !byId.has(t.connection_id));
+    if (gone.length === 0) return;
+    // もう開けないタブの書きかけを残さない
+    for (const t of gone) if (t.kind === "sql") sqlDrafts.discard(surfaceKey, t.key);
+    update((s) => gone.map((t) => t.connection_id).reduce(closeConnectionTabs, s));
   });
   useEffect(() => {
     if (connections.data) closeGoneTabs();
