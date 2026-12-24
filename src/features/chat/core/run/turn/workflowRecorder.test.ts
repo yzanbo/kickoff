@@ -25,17 +25,33 @@ function setup() {
 test("途中の様子は 1 秒に 1 回まで書き、同じ中身なら書かない", async () => {
   const { clock, recorder, row, events, writes } = setup();
   recorder.note(runOf());
-  for (const ms of [100, 200, 300]) recorder.note(runOf({ duration_ms: ms }));
-  assert.deepEqual([row().duration_ms, writes()], [0, 0]);
+  for (const phase of ["a", "b", "c"]) recorder.note(runOf({ phase }));
+  assert.deepEqual([row().phase, writes()], [null, 0]);
   await clock.advance(1000);
-  assert.deepEqual([row().duration_ms, writes()], [300, 1]);
+  assert.deepEqual([row().phase, writes()], ["c", 1]);
   await clock.advance(5000);
-  recorder.note(runOf({ duration_ms: 400 }));
-  assert.deepEqual([row().duration_ms, writes()], [400, 2], "前に書いてから 1 秒たっていれば待たない");
+  recorder.note(runOf({ phase: "d" }));
+  assert.deepEqual([row().phase, writes()], ["d", 2], "前に書いてから 1 秒たっていれば待たない");
   await clock.advance(5000);
-  recorder.note(runOf({ duration_ms: 400 }));
+  recorder.note(runOf({ phase: "d" }));
   assert.equal(writes(), 2);
   assert.equal(events().length, 1, "1 回のワークフローは 1 行");
+});
+
+test("動いている間は、かかった時間だけの変化では書かない。ほかの値と一緒に書き、途中で止まったときはいちばん新しい時間にする", async () => {
+  const { clock, recorder, row, writes } = setup();
+  recorder.note(runOf());
+  for (const ms of [1000, 2000, 3000]) {
+    recorder.note(runOf({ duration_ms: ms }));
+    await clock.advance(1500);
+  }
+  assert.deepEqual([row().duration_ms, writes(), clock.pending], [0, 0, 0]);
+  recorder.note(runOf({ duration_ms: 4000, phase: "確かめ" }));
+  assert.deepEqual([row().duration_ms, writes()], [4000, 1]);
+  await clock.advance(5000);
+  recorder.note(runOf({ duration_ms: 9000, phase: "確かめ" }));
+  recorder.close();
+  assert.deepEqual([row().status, row().duration_ms, writes()], ["cut", 9000, 2]);
 });
 
 test("再開の ID と終わりは待たずに書き、終わりの印は 1 つだけ足す", async () => {

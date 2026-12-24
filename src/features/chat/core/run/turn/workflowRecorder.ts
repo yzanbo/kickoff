@@ -12,10 +12,16 @@ interface Held {
   eventId: number;
   /** 記録に書いてある様子 */
   written: WorkflowRunData;
-  /** まだ書いていない、いちばん新しい様子 */
-  next: WorkflowRunData | null;
+  /** いちばん新しい様子（書いてあるものと、かかった時間だけが違うことがある） */
+  latest: WorkflowRunData;
   writtenAt: number;
   timer: TimerHandle | null;
+}
+
+/** 書き換える変化があるか。動いている間のかかった時間は画面に出さないので、その変化だけでは一覧の全部を書き直さない（ほかの値が変わったときと、終わり・close で書く。コアが落ちると、最後に書いた時間のまま残る） */
+function changed(a: WorkflowRunData, b: WorkflowRunData): boolean {
+  const shown = (run: WorkflowRunData) => JSON.stringify(run.status === "running" ? { ...run, duration_ms: null } : run);
+  return shown(a) !== shown(b);
 }
 
 interface WorkflowRecorderDeps {
@@ -43,8 +49,8 @@ export function createWorkflowRecorder({ chatId, store, clock, signal, add }: Wo
   const write = (held: Held, run: WorkflowRunData) => {
     clock.clearTimeout(held.timer);
     held.timer = null;
-    held.next = null;
-    if (JSON.stringify(run) === JSON.stringify(held.written)) return;
+    held.latest = run;
+    if (!changed(run, held.written)) return;
     held.written = run;
     held.writtenAt = clock.now();
     store.events.updateWorkflow(chatId, held.eventId, run);
@@ -58,7 +64,7 @@ export function createWorkflowRecorder({ chatId, store, clock, signal, add }: Wo
       const held = runs.get(run.task_id);
       if (!held) {
         const { id } = add({ type: "workflow", ...run });
-        runs.set(run.task_id, { eventId: id, written: run, next: null, writtenAt: clock.now(), timer: null });
+        runs.set(run.task_id, { eventId: id, written: run, latest: run, writtenAt: clock.now(), timer: null });
         if (run.status !== "running") add({ type: "workflow_end", task_id: run.task_id });
         return;
       }
@@ -69,10 +75,10 @@ export function createWorkflowRecorder({ chatId, store, clock, signal, add }: Wo
       // 終わりと、再開するときの ID は待たずに書く（ID を書く前にアプリが終わると、続きから再開できない）
       if (ended || run.run_id !== held.written.run_id || clock.now() - held.writtenAt >= WRITE_EVERY_MS) write(held, run);
       else {
-        held.next = run;
-        held.timer ??= clock.setTimeout(() => {
+        held.latest = run;
+        if (changed(run, held.written)) held.timer ??= clock.setTimeout(() => {
           held.timer = null;
-          if (held.next) write(held, held.next);
+          write(held, held.latest);
         }, WRITE_EVERY_MS - (clock.now() - held.writtenAt));
       }
       if (ended) add({ type: "workflow_end", task_id: run.task_id });
@@ -82,8 +88,7 @@ export function createWorkflowRecorder({ chatId, store, clock, signal, add }: Wo
       closed = true;
       const cut: WorkflowRunData[] = [];
       for (const held of runs.values()) {
-        const last = held.next ?? held.written;
-        const run: WorkflowRunData = last.status === "running" ? { ...last, status: "cut" } : last;
+        const run: WorkflowRunData = held.latest.status === "running" ? { ...held.latest, status: "cut" } : held.latest;
         write(held, run);
         if (run.status === "cut") cut.push(run);
       }
