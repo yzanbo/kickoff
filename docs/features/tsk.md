@@ -6,11 +6,11 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | TSK-001 | ツールパネルの「タスク」（ノートの「タスク/番号_名前」と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
-| TSK-002 | 「タスク」「タスク候補」のタブ（最後に見たタブを覚える・検索中は両方を出す・見ていないタブに確かめ、取り込み待ち、見えているチャットのタスクの印）。タスクは大グループの見出し（タスクのあるものだけ。完了・取消ははじめ畳む）の下に状態の小見出しを流れの順（完了確認・完了・取消は行を直に）。行に番号・進み・確かめのベル・取消の理由 | tasks | T:boardModel,taskTabsModel,flow,M |
+| TSK-002 | 「タスク」「タスク候補」のタブ（いつも出す・検索中は両方の結果・見えていないタブに印。`docs/task-screen.md`）。タスクは大グループの見出し（タスクのあるものだけ。完了・取消ははじめ畳む）の下に状態の小見出しを流れの順（完了確認・完了・取消は行を直に）。行に番号・進み・確かめのベル・取消の理由 | tasks | T:boardModel,taskScreenModel,taskTabsModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
 | TSK-004 | タブの行とフォルダの行の「＋」と右クリックで入れる・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
-| TSK-006 | ツールパネルで開いた 1 件を覚える（チャット → 資料 → 作業の流れ → 記録の順） | tasks | M |
+| TSK-006 | 開いた 1 件を覚える（候補から「タスク」で戻る。チャット → 資料 → 作業の流れ → 記録の順） | tasks | M |
 | TSK-007 | 状態を移す（19 個・7 つの大グループ・誰の番の色。どこへでも移せ、人はメニュー・ドラッグで AI の番へ入れず、完了へは人が完了確認の画面からだけ（取消を戻す・レビューの中断で前の完了へ戻るのは除く）、移しても消さない。メニューは流れの順に大グループの小見出しで区切り、いまの状態に ✓。取消理由は省ける・アーカイブ・ワークツリー削除。古い状態は割り当てて読む） | tasks | T:tasks/routes,routes.states,routes.reviews,tasks/routes.chats,taskStateModel,tasks/flow,legacyStates,migrations.v24,M |
 | TSK-058 | ロック: 青の状態で作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人の移し・［続ける］と外の AI の移し・作業の書き込みを断る（送信待ちにいまの依頼があれば「送信待ちから消すと移せます」）。1 つのチャットが作業を頼まれるのは 1 つのタスクだけ（ほかのタスクへ移ると前から外す）。ロックの知らせと枠から、そのチャットを開ける。| tasks | T:tasks/lock,lockModel,lockWatch,workerModel,workerEdits,routes.locks,routes.workerRelease,tools.locks,taskStateModel,stateDropModel,nextActionModel,closingNoticeModel,records,M |
 | TSK-059 | 止まった作業の取り消し: 作業を頼まれたチャットが替わる・人（どの道でも）か外の AI が青から移すと、前のチャットと子孫の止まった作業（通信・使用枠の待ち・確かめのカード・起動時の確かめ）を消す。頼まれる前に始まり、このタスクの青へ移した・作業の書き込みの印のない一続きの作業は残す。人が移したら次の実行に一度「止まっているあいだに〇〇へ移しました」 | tasks | T:stoppedWorkModel,routes.stoppedWork,migrations.v32,tasks/requests |
@@ -52,7 +52,7 @@
 | TSK-043 | タスク候補のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前） | notes | T:docsWindowModel,M |
 | TSK-064 | 1 件の画面で押したノート・コード・PR・Issue・CI・URL（Kickoff のブラウザ）をタスク関連ウィンドウのタブで開く（タスクごとに 1 つ・本体より前・2 つ目からずらす。左にファイル・参考資料・GitHub の一覧。中のリンク・足したノートも同じ所、チャットとほかのタスクは本体。⌘W はタブ、なければウィンドウを閉じる。✕ とタスクの削除は書きかけを確かめて閉じ、ほかで消えたら片付くまで残す。開けなければいつもの開き先） | tasks | T:taskItem,relatedModel,relatedWindow,openScope,tabKinds,fileTabs,windowPlacement,M |
 | TSK-065 | タスク関連ウィンドウのタブを、右クリック・外へのドラッグで別ウィンドウに出す（書きかけも移る）。同じものを押すと前に出す。「タスク関連ウィンドウに戻す」で戻る。中のページが開いた新しいタブはタスク関連ウィンドウへ | tasks | T:tabWindow,popOutTab,tabTransfer,windowRequests,popoutKinds,M |
-| TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・閉じたパネル・手動選択は保つ） | tasks | T:chatSelectionModel,taskFollowModel,M |
+| TSK-044 | 中央のチャット・右の欄の子チャットを開いたとき、表示中のツールパネル（別ウィンドウも）の同一プロジェクトの別タスク詳細を紐づくタスクへ切り替える（一覧・候補・閉じたパネル・手動選択は保つ） | tasks | T:chatSelectionModel,taskFollowModel,M |
 | TSK-061 | ステップ・レビューの観点を足す欄の書きかけはタスクと欄ごとに残る。保存に失敗した文は同じウィンドウの欄に残し知らせを出す。成功した書き込みだけを消す。削除済みのタスクは別ウィンドウでも入力できず、タスク・プロジェクトを消すと保存値を片付ける。最初のリストができると空の欄へ移る | tasks | T:addDrafts,M |
 | TSK-062 | プロジェクトの画面の見出しの「タスク」のボタン（共通にはない・⌘K は見えているときだけ・既定のキーなし）で、大グループごとの一覧を開く（行に状態の点・番号・名前・状態。完了・取消は開くたびに畳む。↑↓・Esc。更新で行が消えてもピントを保つ） | tasks | T:headerTasksModel,registry,M |
 | TSK-063 | 見出しのタスクの一覧の行で、1 件の画面とチャット（作業を頼まれたもの、なければ最後に動いた親のないもの。アーカイブ・ノートは除く）を開く。このウィンドウに開くなら最大表示を解く。ピントはパネル・右の欄に開いたチャットの入力欄、ほかはタスクの画面 | tasks | T:taskChatModel,headerTasksModel,resolveOpenPlace,focusWait,M |

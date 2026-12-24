@@ -4,16 +4,15 @@ import { ClipboardList, Lightbulb, SearchX, type LucideIcon } from "lucide-react
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
-import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
+import type { Tabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { candidateCount, hasCandidate, isEmptyView, taskCount, type BoardView } from "@/features/tasks/ui/boardModel";
-import { LIST_TAB_LABELS, LIST_TABS, type ListTab } from "@/features/tasks/ui/storedListTab";
-import type { TaskNav } from "@/features/tasks/ui/taskNav";
-import { TaskListMenu } from "./TaskListMenu";
+import { LIST_TAB_LABELS, type ListTab } from "@/features/tasks/ui/storedListTab";
+import type { TaskScreenView } from "@/features/tasks/ui/useTaskScreen";
 import { CandidateList, PhaseList } from "./TaskListSections";
-import { AddCandidateButton, TaskListTabs } from "./TaskListTabs";
+import { AddCandidateButton } from "./TaskListTabs";
 import { PendingSection } from "./TaskPendingSection";
 import { useHighlightScroll } from "./useHighlightScroll";
-import { useTaskList, type TaskListPlace, type TaskListState } from "./useTaskList";
+import { useTaskList, type TaskListState } from "./useTaskList";
 
 const TAB_ICONS: Record<ListTab, LucideIcon> = { tasks: ClipboardList, candidates: Lightbulb };
 
@@ -25,7 +24,7 @@ function TasksTab({ s, view }: { s: TaskListState; view: BoardView }) {
         icon={ClipboardList}
         title="タスクはまだありません"
         actions={
-          <button type="button" className="btn" data-size="sm" onClick={() => s.setTab("candidates")}>
+          <button type="button" className="btn" data-size="sm" onClick={() => s.pressTab("candidates")}>
             タスク候補を見る
           </button>
         }
@@ -52,7 +51,7 @@ function CandidatesTab({ s, view }: { s: TaskListState; view: BoardView }) {
   );
 }
 
-/** 検索の間の見出し（タブの代わりに、当たりを「タスク」と「タスク候補」に分ける） */
+/** 検索の間の見出し（当たりを「タスク」と「タスク候補」に分ける） */
 function ResultHead({ tab, count, actions, onContextMenu }: { tab: ListTab; count: number; actions?: ReactNode; onContextMenu?: (e: MouseEvent) => void }) {
   const Icon = TAB_ICONS[tab];
   return (
@@ -102,28 +101,25 @@ function TaskListBody({ s }: { s: TaskListState }) {
 }
 
 /**
- * ツールパネルの「タスク」の一覧（上に検索、下に「タスク」「タスク候補」のタブ。検索の間はタブをなくして両方の当たりを出す。目立たせる行が隠れていればスクロールする。
- * 候補のタブを見ている間は動かさず、「タスク」のタブに移ったときに動かす）
+ * ツールパネルの「タスク」の一覧（上に検索、下に見ているタブの中身。検索の間は両方のタブの当たりを出す。目立たせる行が隠れていればスクロールする。
+ * 候補のタブを見ている間は動かさず、「タスク」のタブに移ったときに動かす）。panelProps = タブの中身としての属性（検索の間はどちらのタブの中身でもないので省く）
  */
-export function TaskList({ nav, ...place }: { nav: TaskNav } & TaskListPlace) {
-  const s = useTaskList(nav, place);
+export function TaskList({ screen, panelProps }: { screen: TaskScreenView; panelProps?: ReturnType<Tabs<ListTab>["panelProps"]> }) {
+  const s = useTaskList(screen);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const tabs = useTabs({ keys: LIST_TABS, value: s.tab, onChange: s.setTab, label: "タスクの一覧" });
   // 検索を始めただけでは動かさない（候補のタブから探したときに、当たりの先頭が見えなくなるため）
-  const active = place.visible && !place.windowed && s.tab === "tasks";
+  const active = s.visible && !s.windowed && s.tab === "tasks";
   useHighlightScroll({ bodyRef, active, highlighted: [...s.highlighted], chats: s.visibleChats, visibleIds: s.visibleIds, projectId: s.projectId });
   return (
-    <div className="tasks-list">
+    <div className="tasks-list" {...panelProps}>
       <div className="tasks-toolbar">
         <SearchField className="tasks-search" value={s.query} onChange={s.setQuery} placeholder="番号・名前・ステップ・メモで探す" label="タスクを探す" />
       </div>
-      {!s.searching && <TaskListTabs s={s} tabs={tabs} counts={s.view && { tasks: taskCount(s.view), candidates: candidateCount(s.view) }} />}
       {/* タブを替えたら、上から見せる */}
-      <div key={s.tab} className="tasks-body" ref={bodyRef} {...(s.searching ? {} : tabs.panelProps(s.tab))}>
+      <div key={s.tab} className="tasks-body" ref={bodyRef}>
         <ErrorText message={s.board.error} onRetry={s.board.loaded ? undefined : s.retry} />
         <TaskListBody s={s} />
       </div>
-      <TaskListMenu s={s} />
     </div>
   );
 }

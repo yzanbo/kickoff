@@ -1,6 +1,6 @@
 # タスクの一覧（`features/tasks/ui/list`）
 
-ツールパネルの「タスク」の一覧（`TaskList`）。状態と操作は `useTaskList.ts`、描くのは `TaskList.tsx`・`TaskListTabs.tsx`・`TaskListSections.tsx`。
+ツールパネルの「タスク」の一覧（`TaskList`）。状態と操作は `useTaskList.ts`（検索・タブは画面の側 `ui/useTaskScreen.ts`）、描くのは `TaskList.tsx`・`TaskListSections.tsx`。
 
 ## 地図
 - `useTaskHighlight.ts`・`highlightModel.ts`: いま見えているチャットのタスクの行に灰色の地（`.list-item.selected`）
@@ -8,7 +8,7 @@
 - `useHighlightScroll.ts`・`scrollModel.ts`: 灰色の行が隠れていれば見えるところまでスクロールする（行は `data-task-number` で探す）
 
 ## 決まり
-- タブ（`LIST_TABS`）はチャットに合わせて自動で替えず、見ていないタブに印を出す（`listTabMarksOf`）。検索の間はタブをなくして両方を出す。候補のタブではスクロールしない（`active`）。
+- タブの動きと印は `docs/task-screen.md`。候補のタブではスクロールしない（`active`）。
 - 灰色にするのは、サイドバーで灰色になる行と同じチャット（URL の中央のチャット＋右の欄で見えている子チャット。アーカイブしたチャットも）がつながるタスク。つながり方（直に・子チャット・ファイルのチャット）は分けない。一覧と違うプロジェクトのチャットは、番号が同じでも数えない。
 - 中央のチャットは `useRoute`（別ウィンドウでも `RouteContext` の内側）、右の欄は `useVisibleChildChatsOf`、チャットは `useKnownChats` の `fetch` で引く（一覧にないアーカイブ済みも）。
 - タスク候補の行は目立たせない（`chat.task` は番号付きのタスクだけを指す）。

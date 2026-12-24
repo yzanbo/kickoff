@@ -9,6 +9,8 @@ export interface TabsOptions<K extends string> {
   onChange(key: K): void;
   /** 並ぶ向き（vertical は縦のタブの列のキー verticalTabsKeys（↑↓）・horizontal は tabsKeys（←→）で動く。既定 horizontal） */
   orientation?: "vertical" | "horizontal";
+  /** 矢印でピントを移したタブを、そのまま選ぶか（既定 true。false なら移すだけで、選ぶのはクリック・Enter・Space） */
+  selectOnMove?: boolean;
   /** タブの列の読み上げの名前 */
   label: string;
 }
@@ -23,10 +25,10 @@ export interface Tabs<K extends string> {
 }
 
 /**
- * タブの列の役割とキー。矢印で隣のタブへピントを移して選ぶ（端では回り込む）。
+ * タブの列の役割とキー。矢印で隣のタブへピントを移して選ぶ（端では回り込む。selectOnMove: false なら移すだけ）。
  * Tab のキーはどのタブにも止まる（ほかの選ぶ組と同じ。動きを変えない）
  */
-export function useTabs<K extends string>({ keys, value, onChange, orientation = "horizontal", label }: TabsOptions<K>): Tabs<K> {
+export function useTabs<K extends string>({ keys, value, onChange, orientation = "horizontal", selectOnMove = true, label }: TabsOptions<K>): Tabs<K> {
   const baseId = useId();
   const tabId = (key: K) => `${baseId}-tab-${key}`;
   const panelId = (key: K) => `${baseId}-panel-${key}`;
@@ -36,6 +38,7 @@ export function useTabs<K extends string>({ keys, value, onChange, orientation =
     // この列のタブだけ（中身の中に別のタブの列があっても数えない）
     items: (root) => keys.flatMap((key) => root.ownerDocument.getElementById(tabId(key)) ?? []),
     onMove: (item) => {
+      if (!selectOnMove) return;
       const key = keys.find((k) => tabId(k) === item.id);
       if (key !== undefined && key !== value) onChange(key);
     },

@@ -1,5 +1,5 @@
 /*
- * タスクの一覧（features/tasks/list）: 上の検索とタブは残し、その下だけを流す。中は見出し（大グループ・フォルダ・取り込み待ち。薄い背景と太字）と状態の小見出し。
+ * タスクの一覧（features/tasks/list）: 上の検索は残し、その下だけを流す（タブは画面の側 TasksViewPage が出す）。中は見出し（大グループ・フォルダ・取り込み待ち。薄い背景と太字）と状態の小見出し。
  * 行は押せる一覧の行の型（.list-item）
  */
 @layer feature {
@@ -63,7 +63,7 @@
     border-left-color: color-mix(in srgb, var(--border-strong) 45%, transparent);
   }
 
-  /* 検索の間の「タスク」「タスク候補」の見出し（タブの代わり） */
+  /* 検索の間の「タスク」「タスク候補」の見出し */
   .tasks-result-head {
     display: flex;
     align-items: center;
