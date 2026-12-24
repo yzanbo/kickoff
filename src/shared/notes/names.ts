@@ -51,6 +51,9 @@ export const AI_HIDDEN_NOTES_FOLDER = "_ai-hidden";
 /** プロジェクトのノートのフォルダ名に使わない名前（共通のフォルダ。まだ共通がなくても、あとで同じフォルダを指さないように） */
 const RESERVED_FOLDERS = [COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER];
 
+/** 新しく作るフォルダの仮の名前（作ったらすぐ一覧の行で名前を変えてもらう。Finder と同じ名前） */
+export const UNTITLED_FOLDER = "名称未設定フォルダ";
+
 /** taken と重ならない名前（base・base-2・base-3 …。大文字・小文字の違いは同じ名前とみなす（macOS のファイル名）） */
 export function uniqueNoteName(base: string, taken: Iterable<string>): string {
   const used = new Set([...taken].map((n) => n.toLowerCase()));

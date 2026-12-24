@@ -1,4 +1,5 @@
 import { ChevronsDownUp, ChevronsUpDown, CircleHelp, Ellipsis, Eye, FileCode2, FilePlus, FolderOpen, FolderPlus, Sparkles, Trash2, Workflow } from "lucide-react";
+import { NOTE_ITEM_LABELS } from "@shared/notes/itemLabels";
 import type { NewNoteKind } from "@shared/notes/kinds";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -56,7 +57,7 @@ export function NoteSectionTools({
         aria-expanded={newMenu.isOpen}
         onClick={(e) => newMenu.toggle(e)}
       />
-      <IconButton icon={FolderPlus} iconSize={14} label={`新しいフォルダ（${title}）`} onClick={onCreateFolder} />
+      <IconButton icon={FolderPlus} iconSize={14} label={`${NOTE_ITEM_LABELS.newFolder}（${title}）`} onClick={onCreateFolder} />
       {onHelp && <IconButton icon={CircleHelp} iconSize={14} label={`${title}とは`} onClick={onHelp} />}
       <IconButton icon={Ellipsis} iconSize={14} label={`ほかの操作（${title}）`} className="note-more-button" aria-haspopup="menu" aria-expanded={moreMenu.isOpen} onClick={(e) => moreMenu.toggle(e)} />
       {newMenu.menu && (

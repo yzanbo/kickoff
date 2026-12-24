@@ -4,6 +4,7 @@ import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import type { NoteArea } from "@shared/notes/areas";
+import { NOTE_ITEM_LABELS } from "@shared/notes/itemLabels";
 import type { NewNoteKind } from "@shared/notes/kinds";
 import { newNoteCommand } from "@/features/notes/ui/newNote";
 import { noteMenuPlan, type NoteMenuTarget } from "./noteRowModel";
@@ -81,7 +82,7 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
         {plan.edit.length > 0 && moveItems(plan.edit)}
         {plan.edit.length > 0 && (
           <MenuItem danger onSelect={() => onTrash(plan.edit)}>
-            ゴミ箱に入れる…（{plan.edit.length} 件）
+            {NOTE_ITEM_LABELS.trash}（{plan.edit.length} 件）
           </MenuItem>
         )}
       </PopupMenu>
@@ -97,12 +98,12 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
           </MenuItem>
           <MenuItem onSelect={() => onCreate(node, "html")}>新しい HTML ノート</MenuItem>
           <MenuItem onSelect={() => onCreate(node, "drawio")}>新しい draw.io の図</MenuItem>
-          <MenuItem onSelect={() => onCreate(node, "folder")}>新しいフォルダ</MenuItem>
+          <MenuItem onSelect={() => onCreate(node, "folder")}>{NOTE_ITEM_LABELS.newFolder}</MenuItem>
         </>
       )}
       {node && plan.rename && (
         <MenuItem command={itemKeys.rename} onSelect={() => onRename(node.path)}>
-          名前を変更
+          {NOTE_ITEM_LABELS.rename}
         </MenuItem>
       )}
       {onReveal && <MenuItem onSelect={() => onReveal(node?.path ?? "")}>Finder で表示</MenuItem>}
@@ -111,7 +112,7 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
       {plan.edit.length > 0 && moveItems(plan.edit)}
       {plan.edit.length > 0 && (
         <MenuItem danger onSelect={() => onTrash(plan.edit)}>
-          ゴミ箱に入れる…
+          {NOTE_ITEM_LABELS.trash}
         </MenuItem>
       )}
     </PopupMenu>

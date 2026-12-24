@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { ancestorsOf, baseName, buildPathTree, compareNames, compareTreeItems, expandHomeWith, extensionOf, isUnder, joinPath, numberedName, parentPath, remapPrefix, splitExtension, topLevelPaths } from "./path";
+import { ancestorsOf, baseName, buildPathTree, compareNames, compareTreeItems, expandHomeWith, extensionOf, isUnder, joinPath, numberedName, parentPath, pathTaken, remapPrefix, splitExtension, topLevelPaths } from "./path";
 
 test("親・名前・つなぐ・中か・親をたどる", () => {
   assert.equal(parentPath("a/b/c.md"), "a/b");
@@ -83,4 +83,15 @@ test("numberedName: 拡張子の前に番号を付け、重ならない名前に
   assert.equal(numberedName("dir", () => false), "dir 2");
   assert.equal(numberedName(".env", () => false), ".env 2");
   assert.equal(numberedName("a.tar.gz", () => false), "a.tar 2.gz");
+});
+
+test("pathTaken: 同じフォルダの同じ名前（拡張子まで。大文字・小文字は区別しない）だけを重なりとみなす", () => {
+  const entries = [{ path: "設計" }, { path: "設計/DB.md" }, { path: "計画.md" }];
+  assert.ok(pathTaken(entries, "設計/db.md"));
+  assert.ok(pathTaken(entries, "設計"));
+  assert.ok(!pathTaken(entries, "設計/DB.html"));
+  assert.ok(!pathTaken(entries, "DB.md"));
+  assert.ok(!pathTaken(entries, "計画"));
+  // 名前を変える元は数えない（大文字・小文字だけの変更）
+  assert.ok(!pathTaken(entries, "設計/db.md", "設計/DB.md"));
 });
