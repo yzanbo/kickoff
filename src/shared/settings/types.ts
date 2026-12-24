@@ -81,6 +81,7 @@ export const TRUSTED_LINK_DOMAINS_MAX = 500;
 /** ワークフローの規模（小さい順。Claude Code の設定 workflowSizeGuideline の値の名前のまま） */
 export const WORKFLOW_SIZES = ["small", "medium", "large", "unrestricted"] as const;
 export type WorkflowSize = (typeof WORKFLOW_SIZES)[number];
+export const WORKFLOW_SIZE_LABELS: Record<WorkflowSize, string> = { small: "小", medium: "中", large: "大", unrestricted: "目安なし" };
 
 /** 規模の一覧にある値か（保存した値・外から来た値の確かめ） */
 export const isWorkflowSize = (value: unknown): value is WorkflowSize => (WORKFLOW_SIZES as readonly unknown[]).includes(value);

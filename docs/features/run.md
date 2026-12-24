@@ -15,6 +15,7 @@
 | RUN-008 | モデル・推論の深さを選び、実際の値を出す | ai | M |
 | RUN-009 | 権限モード・ファストモード（`providerCan`＋対応モデルのみ）を選び、外部更新へ開いたタブも追従する | ai | T:chatOptionsRules,models,M |
 | RUN-067 | ultracode と規模を Claude Code へ渡し、効いていなければ作業の始めに知らせる | ai | T:ultracode |
+| RUN-073 | 「推論の深さ」のメニューの下で ultracode と規模を選び、使えなければ押せない形で理由を出す（オンのままならオフにはできる）。作業中の行・動かし方のバッジには、効かせるときだけ出す | ai | T:ultracodeModel,runSpec,executionSettings,M |
 | RUN-066 | 計画の承認がない AI（Gemini）は計画モードの終わりに計画の文書と「この計画で進める」 | conversation | T:planReady |
 | RUN-010 | チャットごとに AI を選ぶ | ai | T:providerChoice |
 | RUN-011 | 途中で AI（Gemini も）を替えて会話を続ける（全会話を記録で渡す。確認は省ける） | providerSwitch | T:core/providerSwitch,ProviderSwitchChip |

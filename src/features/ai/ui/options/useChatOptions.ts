@@ -1,9 +1,9 @@
-// チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード・送る前のチャットの自動圧縮の上限）の状態と操作。決まりは chatOptionsRules.ts
+// チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード・ultracode と規模・送る前のチャットの自動圧縮の上限）の状態と操作。決まりは chatOptionsRules.ts
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { EffortDefault } from "@shared/ai/types";
 import { providerCan } from "@shared/ai/providers";
-import { CHAT_ONLY_INITIAL, type ChatOptions, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
+import { CHAT_ONLY_INITIAL, type ChatOptions, type EffortLevel, type PermissionMode, type ProviderId, type WorkflowSize } from "@shared/settings/types";
 import { providersApi } from "@/features/ai/ui/api/providers";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
@@ -12,13 +12,12 @@ import { NO_MODELS, useModelsState } from "@/features/ai/ui/stores/providers";
 import { useProjectAiDefaults } from "@/features/ai/ui/stores/projectAiDefaults";
 import { useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { initialChatOptions, nextChatOptions, type DefaultedFor, type ReceivedChatOptions } from "./chatOptionsRules";
+import { modelPlaceKey, modelPlaceOf, type ModelPlace } from "./modelPlace";
 import { effectiveFastMode, fastSupportOf } from "@shared/ai/models";
+import { effectiveUltracode, ultracodeSupportOf } from "@shared/ai/ultracode";
 
 /** 既定の深さを取り直すまでの間（Claude Code の設定を書き換えたら、しばらくして直る） */
 const EFFORT_DEFAULT_MAX_AGE_MS = 60_000;
-
-/** プロジェクト・モデル・作業場所の key（本体は作業場所が空） */
-const effortKeyOf = (projectId: number, model: string | null, worktree: string | undefined) => `${projectId}\n${model ?? ""}\n${worktree ?? ""}`;
 
 /**
  * 深さを指定しないときに使われる深さ（プロジェクト・モデル・作業場所ごと。チャット欄がいくつあっても、取りに行くのは key ごとに 1 回。
@@ -26,8 +25,8 @@ const effortKeyOf = (projectId: number, model: string | null, worktree: string |
  */
 const effortDefaults = createKeyedStore<string, EffortDefault>({
   load: (key) => {
-    const [projectId, model, worktree] = key.split("\n");
-    return providersApi.effortDefault(Number(projectId), model || null, worktree || undefined);
+    const { projectId, model, worktree } = modelPlaceOf(key);
+    return providersApi.effortDefault(projectId, model, worktree);
   },
   maxAge: EFFORT_DEFAULT_MAX_AGE_MS,
 });
@@ -54,7 +53,7 @@ export interface ChatOptionsInput {
 }
 
 /**
- * チャット欄で選ぶモデル・推論の深さ・権限モード・ファストモード。
+ * チャット欄で選ぶモデル・推論の深さ・権限モード・ファストモード・ultracode と規模。
  * 新しいチャットはプロジェクトの既定（なければ設定画面の既定）から始まり、ここでの変更はそのチャットだけに効く。
  * 新しいチャットでプロジェクトを替えたら（全プロジェクトのボード）、そのプロジェクトの既定に当て直す。AI を替えたら、モデル・推論の深さ・自動圧縮の上限をその AI の既定に当て直す
  * （前の AI のモデルの名前を残すと、その AI に知らない名前を渡す）。選択は描くたびに fitChatOptions でモデルに合わせる（外したものは戻さない）。
@@ -101,7 +100,9 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
 
   // 深さを指定しないとき（既定）に、実際に使われる深さ（Claude Code の設定から。モデルを変えたら取り直す。既定の深さを読めない AI は読まない）
   const modelId = current?.resolved_model ?? model;
-  const effortDefault = useKeyedStore(effortDefaults, projectId === undefined || !providerCan(provider, "effort_default") ? undefined : effortKeyOf(projectId, modelId, worktree)).data;
+  const modelPlace: ModelPlace | null = projectId === undefined ? null : { projectId, model: modelId, worktree };
+  const effortDefault = useKeyedStore(effortDefaults, modelPlace && providerCan(provider, "effort_default") ? modelPlaceKey(modelPlace) : undefined).data;
+  const ultracodeSupport = ultracodeSupportOf(provider, models, model);
 
   // 推論の深さの null は「指定しない」（モデルの既定に任せる）。ファストモードは対応が分からない間、希望を消さず実行にも渡さない
   const shownFastMode = effectiveFastMode(fastSupport, fastMode);
@@ -119,6 +120,16 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
     fastMode: shownFastMode,
     fastSupport,
     setFastMode: (value: boolean) => setPicked((p) => ({ ...p, fast_mode: value })),
+    /** 選んだ値（対応していないモデルでもオンのまま残る） */
+    ultracode,
+    ultracodeSupport,
+    /** 実際に効かせるか（表示に使う） */
+    ultracodeOn: effectiveUltracode(ultracodeSupport, ultracode),
+    setUltracode: (value: boolean) => setPicked((p) => ({ ...p, ultracode: value })),
+    workflowSize,
+    setWorkflowSize: (value: WorkflowSize | null) => setPicked((p) => ({ ...p, workflow_size: value })),
+    /** Claude Code の設定を聞く先（プロジェクトが決まっていなければ null） */
+    modelPlace,
     /** 送る前のチャットの自動圧縮の上限を変える（既存のチャットはメーターがすぐ保存するので使わない） */
     setAutoCompactTokens: (value: number | null) => setPicked((p) => ({ ...p, auto_compact_tokens: value })),
     effortDefault,

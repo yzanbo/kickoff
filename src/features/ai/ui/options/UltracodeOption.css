@@ -1,0 +1,31 @@
+/* ==== ultracode の切り替えと規模（チャット欄の「推論の深さ」のメニューの中・フォームの中） ==== */
+@layer feature {
+  /* 説明はメニューの幅で折り返して全文を出す（ほかの項目の説明は 1 行で切る） */
+
+  .ultracode-option .menu-item-desc {
+    white-space: normal;
+  }
+
+  .ultracode-option[data-look="menu"] {
+    max-width: 280px;
+  }
+
+  .ultracode-block {
+    display: block;
+    color: var(--warn);
+  }
+
+  .ultracode-size {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 4px 8px 6px;
+  }
+
+  .ultracode-size-head,
+  .ultracode-size-hint {
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+}
