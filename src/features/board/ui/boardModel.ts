@@ -57,7 +57,7 @@ export type BoardPart<D extends DraftTarget> =
 
 /**
  * レーン 1 本（part が null のレーンは中身を描かない: グループの列でプロジェクトの分からないレーン）。count は見出しの数: 送る前の新しいチャット（下書き。New Chat）も
- * 1 つと数え、アーカイブ済みは数えない（中の列の見出し・サイドバーのまとまりの見出しと同じ）
+ * 1 つと数え、アーカイブ済みは数えない（中の列の見出し・サイドバーのまとまりの見出しと同じ）。アーカイブ済みだけに絞っている間は数える（0 だと、閉じたレーンが空に見える）
  */
 export interface LaneModel<D extends DraftTarget> {
   bucket: ChatBucket<D>;
@@ -135,7 +135,7 @@ export function buildBoardModel<D extends DraftTarget>(input: BoardModelInput<D>
   if (layout.laneSplit || (layout.byGroup && all)) {
     const lanes = input.buckets.map((lane) => ({
       bucket: lane,
-      count: splitArchived(lane.chats)[0].length + lane.drafts.length,
+      count: (layout.archivedOnly ? lane.chats : splitArchived(lane.chats)[0]).length + lane.drafts.length,
       open: foldRule(lane.key, opensByDefault(lane)),
       part: partOf(input, { lane, chats: lane.chats, columns: lane.children ?? [], drafts: lane.drafts, archivedKey: `${lane.key}/archived`, projectId: all ? lane.projectId : input.projectId }),
     }));

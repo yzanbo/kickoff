@@ -89,6 +89,14 @@ test("レーンの見出しの数: 下書きは数え、アーカイブ済みは
       for (const lane of lanesOf(boardModelOf(kind, state))) assert.equal(lane.count, lane.part && headTotal(lane.part), `${kind} ${name} ${lane.bucket.key}`);
 });
 
+test("レーンの見出しの数: アーカイブ済みだけに絞っている間は、アーカイブ済みも数える（閉じたレーンが空に見えないように）", () => {
+  const counts = (archive: BoardData["archive"]) =>
+    lanesOf(boardModelOf("project", { view: "board", lanes: "group", columns: "state" }, { ...BASE_BOARD_DATA, archive })).map((l) => [l.bucket.key, l.count]);
+  // グループ 4・No Chat Group はアーカイブ済み 1 件と下書き 1 件、グループ 5 はアーカイブ済み 1 件
+  assert.deepEqual(counts("archived"), [["p1/g4", 2], ["p1/g5", 1], ["p1/ungrouped", 2]]);
+  assert.deepEqual(counts("active"), counts("all"));
+});
+
 test("グループの列: No Chat Group は覚えた位置、覚えていなければボードは先頭・リストはいちばん下。レーンのグループは位置を見ず No Chat Group がいちばん下", () => {
   const board = (data: BoardData) => columnKeys(boardModelOf("project", { view: "board", lanes: "none", columns: "groups" }, data));
   assert.deepEqual(board(BASE_BOARD_DATA), ["p1/ungrouped", "p1/g4", "p1/g5"]);

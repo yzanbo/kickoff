@@ -6,7 +6,7 @@
 - `ui/BoardShell`・`BoardHeader`（ボードの操作の行。文言で「見出し」と呼ばない）・`KanbanBoard`・`KanbanBody`・`KanbanView`
 - `ui/boardModel.ts`・`useShownBoard`・`StateColumn`・`BoardLanes`（1 本は `BoardLane`・グループの見出しは `ProjectGroupLanes`）・`FlatTasks`・`ProjectGroupColumns`・`useBoardCards`・`ChatCard`
 - `ui/layout.ts`（見え方 `BoardViewState`・`boardLayout`）・`BoardContext`（`useBoard`）・`savedViews.ts`
-- `ui/useFeed`・`feed.ts`・`FeedList`・`useKanbanFilters`・`archiveFilter.ts`・`worktreeFilter.ts`（選びはボードごと）・`chatSort.ts`・`cardFields.ts`
+- `ui/useFeed`・`feed.ts`・`FeedList`・`useKanbanFilters`・`archiveFilter.ts`・`worktreeFilter.ts`・`chatSort.ts`・`cardFields.ts`
 - `ui/allViews.ts`（「全」の全プロジェクト `AllProjectsPage`。初めに開く画面なので遅延読み込みにしない）
 
 ## 決まり
@@ -28,4 +28,4 @@
 - 複数選択はボードごとに `useChatSelectionState`。
 - カードはどこも `ProgressiveItems`、アーカイブ済みは下に畳む `ArchivedFold` で描く。範囲の選択・ドラッグは先に `ensureAllRows` で残りを描く。⌘F は名前の検索欄（データで絞るので描いていないカードも）。
 - フィードは届いた返答を 1 フレームの分まとめて `upsertFeedItems` で当てる（1 件ごとに描き直さない）。
-- レーン・グループの数は下書きも数え、アーカイブ済みは数えない。レーンの中の列の新しいチャットは、レーンの作業場所・タスクで始める。
+- レーン・グループの数は下書きも数え、アーカイブ済みは数えない（それだけに絞ったレーンは数える）。レーンの列の新しいチャットは、レーンの作業場所・タスクで。
