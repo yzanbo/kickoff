@@ -8,7 +8,7 @@ import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { chatCommands } from "@/features/chat/ui";
 import { loadKnownChats } from "@/features/chat/ui/testing";
-import { chatItemProps, type ChatItemOptions } from "./chatItemProps";
+import { chatItemProps, itemProps, type ChatItemOptions } from "./chatItemProps";
 
 installMemoryStorage();
 
@@ -34,6 +34,25 @@ const key = (k: string, self = true, mods: { ctrlKey?: boolean } = {}) => {
   const e = { ...keyInput(k, mods), target, currentTarget: self ? target : {}, preventDefault() { e.defaultPrevented = true; } };
   return e as unknown as KeyboardEvent<HTMLElement> & { defaultPrevented: boolean };
 };
+
+test("itemProps: 行・カードそのものがボタンなら、その中を押すと開き、中に置いた別のボタンを押しても開かない", () => {
+  const calls: string[] = [];
+  const props = itemProps({ open: () => calls.push("open"), rename: () => calls.push("rename") });
+  const item = {};
+  const press = (button: object) => props.onClick({ target: { closest: () => button }, currentTarget: item } as unknown as MouseEvent);
+  press(item);
+  assert.deepEqual(calls, ["open"]);
+  press({});
+  assert.deepEqual(calls, ["open"]);
+});
+
+test("itemProps: 行だけは、ダブルクリックでも名前を変え始める", () => {
+  const calls: string[] = [];
+  const actions = { open: () => calls.push("open"), rename: () => calls.push("rename") };
+  assert.equal("onDoubleClick" in itemProps(actions), false);
+  itemProps({ ...actions, row: true }).onDoubleClick?.(click());
+  assert.deepEqual(calls, ["rename"]);
+});
 
 test("chatItemProps: クリックで開き、⌘ / Shift で選んだときと中のボタンを押したときは開かない", () => {
   const { calls, props } = setup({ pick: (e) => (e as unknown as { picked?: boolean }).picked === true });
