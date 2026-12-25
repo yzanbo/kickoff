@@ -13,6 +13,8 @@ import { resultCounts } from "./searchHits";
 import type { ProjectSearchController } from "./useProjectSearch";
 import type { SearchReplaceController } from "./useSearchReplace";
 
+const NONE: ReadonlySet<string> = new Set();
+
 interface Props {
   search: ProjectSearchController;
   /** 作業場所のフォルダ（絶対パス。結果の右クリック） */
@@ -41,8 +43,9 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
   const { result } = search;
   const counts = resultCounts(search.files);
   // 閉じているファイル（探し直したら、すべて開いた状態に戻す）
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => setCollapsed(new Set()), [result]);
+  const [collapsedOf, setCollapsedOf] = useState<{ of: typeof result; paths: ReadonlySet<string> }>({ of: result, paths: NONE });
+  const collapsed = collapsedOf.of === result ? collapsedOf.paths : NONE;
+  const setCollapsed = (paths: ReadonlySet<string>) => setCollapsedOf({ of: result, paths });
   const allCollapsed = search.files.length > 0 && search.files.every((f) => collapsed.has(f.path));
   const canReplace = !!result && counts.lines > 0 && !replacer.busy;
   // ⌘⇧F: 検索の欄にピントを置いて、書いてある文を選ぶ（開いていれば知らせで、タブを移った直後は描いたときに）
@@ -83,7 +86,7 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
           iconSize={14}
           label={allCollapsed ? "すべて開く" : "すべて閉じる"}
           disabled={search.files.length === 0}
-          onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(search.files.map((f) => f.path)))}
+          onClick={() => setCollapsed(allCollapsed ? NONE : new Set(search.files.map((f) => f.path)))}
         />
         <IconButton icon={ListX} iconSize={14} label="検索の結果を消す" disabled={!search.query} onClick={search.clear} />
         <ListHideButton size={14} label="検索を隠す" onHide={onHideList} />
@@ -191,13 +194,11 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
             root={root}
             replacer={replacer}
             collapsed={collapsed}
-            onToggleFile={(path) =>
-              setCollapsed((prev) => {
-                const next = new Set(prev);
-                if (!next.delete(path)) next.add(path);
-                return next;
-              })
-            }
+            onToggleFile={(path) => {
+              const next = new Set(collapsed);
+              if (!next.delete(path)) next.add(path);
+              setCollapsed(next);
+            }}
             selected={selected}
             onSelect={onSelect}
           />

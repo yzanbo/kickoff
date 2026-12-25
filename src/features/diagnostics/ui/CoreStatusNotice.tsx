@@ -13,7 +13,12 @@ import { coreNative } from "./native";
 export function CoreStatusNotice() {
   const state = useCoreState();
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setError(null), [state]);
+  // 様子が変わったら、前の様子で出した失敗を消す
+  const [errorFor, setErrorFor] = useState(state);
+  if (errorFor !== state) {
+    setErrorFor(state);
+    setError(null);
+  }
   const label = state ? CORE_STATE_LABELS[state] : null;
   if (!state || !label) return null;
   const core = coreNative();

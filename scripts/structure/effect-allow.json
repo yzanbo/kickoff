@@ -91,7 +91,7 @@
   "src/features/database/ui/table/TableView.tsx": "読み込みの答え",
   "src/features/database/ui/table/useTableEdits.ts": "React の外の店か登録表",
   "src/features/database/ui/tree/useTreeLoads.ts": "読み込みの答え",
-  "src/features/devices/ui/settings/useMobileSwitches.ts": "読み込みの答え、ほかのウィンドウかメインプロセス",
+  "src/features/devices/ui/settings/useMobileSwitches.ts": "画面の要素の操作かイベント",
   "src/features/devices/ui/statusBar/ConnectionPopover.tsx": "読み込みの答え",
   "src/features/diagnostics/ui/CoreStatusNotice.tsx": "サーバーからの知らせ",
   "src/features/diagnostics/ui/DiagnosticsIndicator.tsx": "サーバーからの知らせ",
