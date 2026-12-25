@@ -2,7 +2,10 @@
 // （チャットの機能は組み立てのときに送信待ちを読み込み、あとから書き戻すので、それより前に DB を直し終える）。
 // 失敗は単位ごとの結果にして、起動は止めない
 import fs from "node:fs/promises";
+import type { DatabaseSync } from "node:sqlite";
 import { errorMessage } from "@shared/foundation/errors";
+import type { MovedArea } from "@shared/foundation/pathMoves";
+import { MOVED_ROOTS } from "@shared/folderMove/pathMap";
 import type { FolderMoveUnit } from "@shared/folderMove/types";
 import { OLD_RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/relocate";
 import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
@@ -15,13 +18,14 @@ import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import { moveChatPaths } from "@/features/chat/core/index";
 import { moveDatabasePaths } from "@/features/database/core/index";
 import { hasOldRecordings, moveRecordingPaths } from "@/features/meetingRecording/core/index";
+import { dismissMissingFolder } from "@/features/notes/core/index";
 import { moveProjectPaths } from "@/features/projects/core/index";
 import { moveNoteImagePaths } from "@/features/remoteImages/core/index";
 import { hasTasks, moveTaskPaths } from "@/features/tasks/core/index";
 import { moveTrashPaths } from "@/features/trash/core/index";
 import { createBackup, type MoveBackup } from "./backup";
 import { buildUnit, fixedTops } from "./build";
-import { readMark, writeMark } from "./marks";
+import { isAbsent, readMark, setAbsent, writeMark } from "./marks";
 import { pathMovesOf } from "./moves";
 import { openRecord, type RecordFile, type UnitRecord } from "./record";
 import { runSteps, undoSteps } from "./steps";
@@ -89,8 +93,6 @@ async function moveAll(k: MoveKernel, opts: FolderMoveOptions): Promise<FolderMo
   const projects = [...units.flatMap((u) => u.projects), ...undecided];
   const again = async (key: string) => (await collect()).units.find((u) => u.key === key);
   const ctx: Ctx = { k, opts, record, again, backup: createBackup(k.db, dataDir, now), now, projects, allowedRoots: [opts.defaultDir, dataDir].map(realPathLoose) };
-  const stamp = new Date(now()).toISOString();
-  for (const p of undecided) if (!readMark(k.db, p.id)) writeMark(k.db, p.id, { folders: stamp, texts: stamp });
   const results: FolderMoveUnit[] = [];
   for (const unit of units) results.push(await moveUnit(ctx, unit));
   return { units: results, record, failed: null };
@@ -125,7 +127,7 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
   let unit = started;
   const inside = projectInside(unit, ctx.projects);
   if (inside) throw new NotYet(`プロジェクト「${inside.name}」のフォルダが、動かすフォルダの中にあります`);
-  const found = await topsOf(ctx, unit);
+  const { found, missing } = await topsOf(ctx, unit);
   let rec = ctx.record.unit(unit.key);
   if (rec && rec.phase !== "undone" && rec.starts >= MAX_STARTS) {
     await save(ctx, unit, { ...rec, starts: 0 });
@@ -149,7 +151,7 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
       rec = { ...rec, phase: "moved" };
       await save(ctx, unit, rec);
     }
-    moveRows(ctx, unit, rec);
+    moveRows(ctx, unit, rec, missing);
   } catch (e) {
     if (ctx.opts.hooks?.crashed) throw e;
     await undo(ctx, unit, rec);
@@ -159,23 +161,26 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
   return { moved: rec.steps.length > 0, conflicts: rec.conflicts };
 }
 
-/** 古い名前のフォルダがあるか。DB には記録があるのに、古い名前も新しい名前も見つからなければ投げる（外れているディスクを「何もない」と取り違えない） */
-async function topsOf(ctx: Ctx, unit: MoveUnit): Promise<boolean> {
+/**
+ * 古い名前のフォルダがあるか（found）。DB には記録があるのに、古い名前も新しい名前も見つからなければ投げる（外れているディスクを「何もない」と取り違えない）。
+ * 利用者が「ないまま済ませる」と決めていれば、投げずに missing で返す
+ */
+async function topsOf(ctx: Ctx, unit: MoveUnit): Promise<{ found: boolean; missing: string[] }> {
   const tops = await Promise.all(unit.areas.map((a) => fixedTops(a.area, a.root)));
   const seen = tops.flatMap((t) => [...t.old, ...t.now]).map((n) => n.normalize("NFC"));
   const ids = { projectIds: unit.projects.map((p) => p.id), common: unit.common };
   const missing: string[] = [];
   if (!seen.includes(OLD_TASK_ROOT) && !seen.includes(TASK_ROOT) && ids.projectIds.some((id) => hasTasks(ctx.k.db, id))) missing.push(OLD_TASK_ROOT);
   if (!seen.includes(OLD_RECORDING_NOTE_FOLDER) && !seen.includes(RECORDING_NOTE_FOLDER) && hasOldRecordings(ctx.k.db, ids)) missing.push(OLD_RECORDING_NOTE_FOLDER);
-  if (missing.length > 0) {
+  if (missing.length > 0 && !unit.projects.every((p) => isAbsent(ctx.k.db, p.id))) {
     const root = await fs.stat(unit.key).then(() => true, () => false);
     throw new NotYet(root ? `「${missing.join("」「")}」のフォルダが見つかりません` : `ノートのフォルダが見つかりません: ${unit.key}`, missing);
   }
-  return tops.some((t) => t.old.length > 0);
+  return { found: tops.some((t) => t.old.length > 0), missing };
 }
 
 /** DB のパスを直し、同じトランザクションで済んだ印を付ける（ファイルには触らない。取り消しで戻らないため） */
-function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord): void {
+function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord, missing: readonly string[]): void {
   const { db } = ctx.k;
   const moves = pathMovesOf(unit, rec.areas);
   const repos = new Map(unit.projects.map((p) => [p.id, p.repo_path]));
@@ -191,11 +196,22 @@ function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord): void {
       moveTrashPaths(db, rec.trash);
       ctx.opts.hooks?.point("rows");
       const folders = new Date(ctx.now()).toISOString();
-      for (const p of unit.projects) if (!readMark(db, p.id)) writeMark(db, p.id, { folders, texts: null });
+      for (const p of unit.projects) {
+        if (!readMark(db, p.id)) writeMark(db, p.id, { folders, texts: null });
+        settleMissing(db, p.id, missing);
+      }
     },
     "immediate",
   );
   ctx.opts.hooks?.point("marked");
+}
+
+/** ないまま済ませたフォルダは、消えた知らせも閉じたことにする（決めたばかりのことを、もう一度知らせない） */
+function settleMissing(db: DatabaseSync, projectId: number, missing: readonly string[]): void {
+  for (const area of Object.keys(MOVED_ROOTS) as MovedArea[]) {
+    for (const root of MOVED_ROOTS[area]) if (missing.includes(root.from)) dismissMissingFolder(db, projectId, area, root.to);
+  }
+  setAbsent(db, projectId, false);
 }
 
 /** 手順を逆にたどって元に戻す。戻しきれなければ「戻し中」のまま残して投げる（次の起動でもう一度戻す） */

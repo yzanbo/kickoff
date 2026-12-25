@@ -224,6 +224,10 @@
     "device": "open"
   },
   {
+    "route": "GET /api/folder-move",
+    "device": "none"
+  },
+  {
     "route": "GET /api/github",
     "device": "none"
   },
@@ -997,6 +1001,14 @@
   },
   {
     "route": "POST /api/docker/watch",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/folder-move/absent",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/folder-move/dismiss",
     "device": "none"
   },
   {

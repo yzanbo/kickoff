@@ -1,12 +1,12 @@
 // 頼むボタンの依頼の印（送信待ちの行の QueuedMessage.gate。タスクの行 ID と番号・依頼の番号・頼んだときの状態）と、送る直前の照らし合わせ（chat の ChatQueueGate）。
 // 送る直前に、印の行 ID と番号がタスクのいまのものと同じで、状態が頼んだときのままかを確かめ、合わなければ chat が送信待ちから外して知らせを残す
-// （保留しない: 番号は戻らないので、待っても送れる時が来ず、送信待ちの後ろまで止まるため）。実装後レビューの依頼は reviewCheck.ts も通す。
+// （保留しない: 番号は戻らないので、待っても送れる時が来ず、送信待ちの後ろまで止まるため。置き場をいま使えないだけなら、送信待ちに戻して止める）。実装後レビューの依頼は reviewCheck.ts も通す。
 // レビュー中（仕様・実装後）の依頼は、送るとき（onStart）に回を始める。
 // 人が送信待ちから消した依頼は、いまの依頼のときだけ作業を頼まれたチャットを空にする（workerEdits.ts の releaseRequest）
 import { formatTaskNumber, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import type { Chat, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { droppedRequestNotice, STALE_REQUEST_REASON, staleRequestNotice } from "@shared/tasks/requests";
+import { droppedRequestNotice, heldRequestNotice, STALE_REQUEST_REASON, staleRequestNotice } from "@shared/tasks/requests";
 import { reviewingSideOf } from "@shared/tasks/reviews";
 import { workplaceOfChat } from "@shared/tasks/workplace";
 import { Conflict } from "@/foundation/core/errors";
@@ -58,6 +58,8 @@ export interface TaskRequestGateDeps {
   service: Pick<TaskService, "tasks">;
   review: TaskReviewCheck;
   edits: Pick<TaskEdits, "reviews" | "releaseRequest">;
+  /** タスクの置き場をいま使えない理由（使えるなら null） */
+  heldReason(projectId: number): string | null;
 }
 
 /** 依頼の印の照らし合わせ（chat.api.registerQueueGate で登録する。番号のない古い印のぶんも返す） */
@@ -74,6 +76,8 @@ export function createTaskRequestGates(d: TaskRequestGateDeps): ChatQueueGate[] 
     const project = mark ? d.projectOf(mark.project_id) : undefined;
     const task = mark && project ? d.service.tasks.get(project.id, mark.task_number) : undefined;
     if (!mark || !project || !task || task.id !== mark.task_id || task.request_number !== mark.request_number || task.state !== mark.state) return stale(item);
+    const held = d.heldReason(project.id);
+    if (held !== null) return { ok: false, reason: held, notice: heldRequestNotice(mark.task_number, held), hold: true };
     if (mark.state !== "impl_reviewing") return { ok: true, project, mark };
     const review = await d.review.verify(project, mark.task_number, chat, "send");
     return review.ok ? { ok: true, project, mark } : { ok: false, reason: review.reason, notice: droppedRequestNotice(mark.task_number, review.reason) };

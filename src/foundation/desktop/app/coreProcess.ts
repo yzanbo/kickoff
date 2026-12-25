@@ -222,19 +222,36 @@ export class CoreProcess {
 
   /** 使っている最中に DB を入れ替える: 終了と同じくコアに片付けさせてから（待つのは timeoutMs まで）、入れ替えて起こし直す。入れ替えられなければ、どうなったかの文を返す */
   async replace(choice: RestoreChoice, timeoutMs: number): Promise<string | null> {
-    if (this.closing || this.state !== "ready" || !this.child) return "Kickoff のコアが動いていないので、いまは戻せません";
-    const child = this.child;
-    this.opts.log("DB を入れ替えるので、コアを止めます");
-    this.transition("restarting");
-    this.watchdog.stop();
-    this.lastAwake = null;
-    // DB を開いたままのコアを残して入れ替えない
-    if ((await this.closeChild(child, timeoutMs)) === "terminated") await killCore(child, this.exited);
-    await this.stopLeftovers();
+    if (!(await this.stopReady("DB を入れ替えるので、コアを止めます", timeoutMs))) return "Kickoff のコアが動いていないので、いまは戻せません";
     const before = this.ready?.databaseMark;
     const failed = await this.respawn("quit", choice);
     if (failed === null || this.ready?.databaseMark !== before) return null;
     return (this.state as CoreState) === "ready" ? `控えに戻せなかったので、元のまま起動し直しました。${failed}` : `控えに戻せませんでした。${failed}`;
+  }
+
+  /** 動いているコアを、終了と同じく片付けさせてから起こし直す（起動のときにだけ行う処理を、もう一度流す）。起こせたら画面も読み込み直す。起こせなければ、そのわけを返す */
+  async rerun(timeoutMs: number): Promise<string | null> {
+    if (!(await this.stopReady("コアを止めて起こし直します", timeoutMs))) return "Kickoff のコアが動いていないので、いまは起動し直せません";
+    const before = this.ready?.databaseMark;
+    await this.respawn("quit");
+    if ((this.state as CoreState) !== "ready") return "Kickoff のコアを起動し直せませんでした";
+    // 失敗を聞かれて DB を入れ替えたなら、spawn がもう読み込み直している
+    if (this.ready?.databaseMark === before) this.opts.onReplaced();
+    return null;
+  }
+
+  /** 動いているコアを止めて、終わったのを確かめる（動いていなければ何もせず false） */
+  private async stopReady(why: string, timeoutMs: number): Promise<boolean> {
+    if (this.closing || this.state !== "ready" || !this.child) return false;
+    const child = this.child;
+    this.opts.log(why);
+    this.transition("restarting");
+    this.watchdog.stop();
+    this.lastAwake = null;
+    // DB を開いたままのコアを残して、次のコアを起こさない
+    if ((await this.closeChild(child, timeoutMs)) === "terminated") await killCore(child, this.exited);
+    await this.stopLeftovers();
+    return true;
   }
 
   /** 利用者が起動し直す（止まった・応答しないとき）。動いているコアは止めて、終わったのを確かめてから作り直す */

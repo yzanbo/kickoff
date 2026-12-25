@@ -32,6 +32,12 @@ export interface NoteNameNote {
 /** 名前を変える・動かす・ゴミ箱へ入れるのを断る理由（断らなければ null）。file は置き場のフォルダからの相対 */
 export type NoteMoveRefusal = (project: Project, area: NoteArea, file: string) => string | null | Promise<string | null>;
 
+/** 置き場の形をまだそろえていないプロジェクトの守り（上の機能が登録する） */
+export interface NoteFolderHold {
+  pending(project: Project): boolean;
+  refusalOf: NoteMoveRefusal;
+}
+
 export type FixedFolders = ReturnType<typeof createFixedFolders>;
 
 /** 同じ実体か（リンクはたどらない: リンクだけを消しても、指す先のフォルダは残る） */
@@ -42,12 +48,16 @@ async function isSameEntry(a: string, b: string): Promise<boolean> {
 
 export function createFixedFolders(d: { dirOf(project: Project, area: NoteArea): string }) {
   const folders: FixedFolder[] = [];
+  const holds: NoteFolderHold[] = [];
   const of = (area: NoteArea) => folders.filter((f) => f.areas.includes(area));
 
   return {
     /** その置き場の守るフォルダ（登録したまま） */
     of,
     add: (folder: FixedFolder) => void folders.push(folder),
+    addHold: (hold: NoteFolderHold) => void holds.push(hold),
+    /** 置き場の形をまだそろえていないか */
+    pending: (project: Project): boolean => holds.some((h) => h.pending(project)),
     /** 守るフォルダの画面の名前と本当の名前（AI に伝える） */
     names: (): NoteNameNote[] => folders.map(({ label, path: p }) => ({ label, path: p })),
     /** その置き場の守るフォルダ（画面の鍵の印。まだないフォルダも入る） */
@@ -55,10 +65,14 @@ export function createFixedFolders(d: { dirOf(project: Project, area: NoteArea):
     /** その置き場の守るフォルダの絶対パス（dir は置き場のフォルダ） */
     pathsIn: (dir: string, area: NoteArea): string[] => of(area).map((f) => path.join(dir, f.path)),
     /**
-     * 守るフォルダそのものなら理由を返す（中のものは断らない）。名前の文字ではなく実体で比べる
+     * 守るフォルダそのものなら理由を返す（中のものは、登録した守りが断るときだけ）。名前の文字ではなく実体で比べる
      * （macOS は大文字・小文字と濁点の分け方を区別しないので、「_Tasks」でも同じフォルダに当たる）
      */
     refusalOf: (async (project, area, file) => {
+      for (const hold of holds) {
+        const reason = await hold.refusalOf(project, area, file);
+        if (reason !== null) return reason;
+      }
       const dir = d.dirOf(project, area);
       const target = path.resolve(dir, file);
       for (const f of of(area)) if (await isSameEntry(target, path.join(dir, f.path))) return f.reason;

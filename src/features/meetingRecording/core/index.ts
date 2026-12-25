@@ -1,6 +1,7 @@
 // 会議の録音の機能のコアの入口（ほかの機能はここだけを読む）
 import os from "node:os";
 import path from "node:path";
+import { firstAnswer } from "@shared/foundation/firstAnswer";
 import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingApp } from "@shared/meetingRecording/types";
 import { noteWaitText } from "@shared/meetingRecording/noteRecordings";
 import { relocatedRecordingPaths } from "@shared/meetingRecording/relocate";
@@ -69,6 +70,8 @@ export interface MeetingRecordingEnv {
 export interface MeetingRecordingApi {
   /** 会議の録音中か（/api/status の meeting_recording。npm run install-app が入れ替えを断る） */
   recording(): boolean;
+  /** 新しい録音を始めさせないプロジェクトを答える関数を足す（理由を返すと断る。止まった録音の続きは断らない） */
+  addStartHold(hold: (projectId: number) => string | null): void;
 }
 
 export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, env: MeetingRecordingEnv): CoreFeature<MeetingRecordingApi> {
@@ -121,9 +124,11 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
   // 録音中・止めたあとの続きの間の守り（AI に書かせない・人の移動とゴミ箱・プロジェクトの削除・ノートのフォルダの変更を断る）
   const holds = createRecordingHolds({ store, resolve, notes: deps.notes, projects: deps.projects, settings: deps.settings });
   const refreshHeld = holds.refresh;
+  const startHolds: ((projectId: number) => string | null)[] = [];
   const session = createRecordingSession({
     k,
     refreshHeld,
+    startHeld: (projectId) => firstAnswer(startHolds, (hold) => hold(projectId)),
     store,
     writer,
     afterStop,
@@ -177,7 +182,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
 
   return {
     name: "meetingRecording",
-    api: { recording: session.recording },
+    api: { recording: session.recording, addStartHold: (hold) => void startHolds.push(hold) },
     routes: [
       meetingRecordingRoutes({
         session,

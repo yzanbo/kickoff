@@ -121,13 +121,13 @@ export interface ChatNoteGate {
 
 /**
  * 印のある指示の送る直前の照らし合わせの答え（ok: false なら送らない。reason は新しく送った指示を断る 409 の文、
- * notice は送信待ちから外した行の知らせとしてチャットに残す文）
+ * notice は送信待ちから外した行の知らせとしてチャットに残す文。hold: true は、いまは送れないだけのもの: 送信待ちから出した行なら、外さずに先頭へ戻して送信待ちを止める）
  */
-export type QueueGateCheck = { ok: true } | { ok: false; reason: string; notice: string };
+export type QueueGateCheck = { ok: true } | { ok: false; reason: string; notice: string; hold?: boolean };
 
 /**
  * 印（QueuedMessage.gate）のある指示の、送る直前の照らし合わせ（tasks が chat.api.registerQueueGate で登録する。印の kind ごと）。
- * startTurn が組み立てる前に check を呼び、合わなければ送らない（送信待ちから出した行は戻さずに外して notice を残し、次を送る。保留にはしない）。
+ * startTurn が組み立てる前に check を呼び、合わなければ送らない（送信待ちから出した行は、hold でなければ戻さずに外して notice を残し、次を送る）。
  * 送る直前に onStart を呼ぶ。人が送信待ちから消した行（remove・clear）は onRemoved で知らせる（失敗しても消すのは止めない）
  */
 export interface ChatQueueGate {

@@ -25,6 +25,7 @@
   "devices",
   "docker_changed",
   "draft_sent",
+  "folder_move",
   "group",
   "group_deleted",
   "meeting_recording",

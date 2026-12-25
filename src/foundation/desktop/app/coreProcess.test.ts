@@ -289,3 +289,19 @@ test("入れ替えたあとに失敗しても、次に起こしたコアが続�
   assert.deepEqual([later.core.state, later.seen.replaced], ["ready", 1]);
   await later.core.close(10);
 });
+
+test("起動し直す: DB はそのままで、コアに片付けさせてから起こし直し、画面を読み込み直す。起こせなければわけを返す", async () => {
+  const { core, seen } = await brokenDb([]);
+  await core.start();
+  assert.equal(await core.rerun(1000), null);
+  assert.deepEqual([seen.choices, seen.states, seen.replaced], [[null, null], ["ready", "restarting", "ready"], 1]);
+  await core.close(10);
+  assert.match((await core.rerun(1000)) ?? "", /動いていない/);
+
+  const later = await brokenDb([() => "later"]);
+  await later.core.start();
+  later.failOnce("unchanged");
+  assert.match((await later.core.rerun(1000)) ?? "", /起動し直せませんでした/);
+  assert.equal(later.seen.replaced, 0);
+  await later.core.close(10);
+});

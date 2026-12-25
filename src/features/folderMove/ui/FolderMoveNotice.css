@@ -1,0 +1,14 @@
+/* ==== フォルダの引っ越しの知らせの行（済ませるボタンを右に添える） ==== */
+@layer feature {
+  .folder-move-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .folder-move-line + .folder-move-line {
+    margin-top: 4px;
+  }
+}

@@ -4,54 +4,39 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import { framePage, inlineScriptHash } from "@/foundation/core/http/framePage";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, isInsideAnyLoose, realPathLoose } from "@/foundation/core/system/paths";
-import type { Project } from "@shared/projects/types";
-import type { Actor } from "@shared/foundation/actors";
 import { firstAnswer } from "@shared/foundation/firstAnswer";
-import type { NoteRef } from "@shared/notes/types";
-import { areaField, type NoteArea } from "@shared/notes/areas";
-import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
+import { areaField } from "@shared/notes/areas";
 import { movePath } from "@/foundation/core/files/folderFiles";
 import { PROJECT_TRASH_AI_HIDDEN, PROJECT_TRASH_AI_HIDDEN_KEY } from "@shared/notes/areas";
 import { renderFrameCsp } from "@shared/foundation/renderFrame";
 import { OFFICE_FRAME_HTML, OFFICE_FRAME_PATH, OFFICE_FRAME_SCRIPT } from "@shared/notes/officeFrame";
-import type { AiApi } from "@/features/ai/core/index";
-import type { AttachmentsApi } from "@/features/attachments/core/index";
-import type { ChatApi } from "@/features/chat/core/index";
-import type { ProjectsApi } from "@/features/projects/core/index";
-import type { SettingsApi } from "@/features/settings/core/index";
-import type { TrashApi } from "@/features/trash/core/index";
-import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
-import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
-import type { GuardApi } from "@/features/guard/core/index";
+import type { NotesApi, NotesDeps } from "./api";
 import { createCommonNotes } from "./commonNotes";
 import { areaDirDecided, createNoteDirs } from "./noteDir";
 import { AI_HIDDEN_ATTACH_DENIED, AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, purgeAiHiddenOf } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
-import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
 import { NoteService, noteFiles } from "./service";
 import { createNoteAi } from "./noteAi";
 import { createNoteChat } from "./noteChat";
 import { createNoteTransfer, type NoteTransferGuard } from "./noteTransfer";
 import { createNoteAreaMove } from "./noteAreaMove";
 import { createNoteImport } from "./noteImport";
-import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
-import { createNoteWriteHolds, heldNoteRuleSource, type NoteWriteHold } from "./noteWriteHold";
-import { createNoteSaveMerges, type NoteSaveMerge } from "./noteSaveMerge";
-import { createNoteCompanions, type NoteCompanionSource } from "./noteCompanions";
+import { createNoteRelocation } from "./noteRelocate";
+import { createNoteWriteHolds, heldNoteRuleSource } from "./noteWriteHold";
+import { createNoteSaveMerges } from "./noteSaveMerge";
+import { createNoteCompanions } from "./noteCompanions";
 import { createMissingFolderStore } from "./db/missingFolders";
 import { createMissingFolders, watchMissingFolders } from "./missingFolders";
-import { createFixedFolders, type FixedFolder, type NoteNameNote } from "./fixedFolders";
+import { createFixedFolders, type NoteNameNote } from "./fixedFolders";
 import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
 import { noteTurnParts } from "./turnParts";
 
-export type { NoteMoved, NoteTrashed } from "./noteEvents";
-export type { NoteRelocator } from "./noteRelocate";
-export type { NoteWriteHold } from "./noteWriteHold";
-export type { NoteSaveConflict, NoteSaveMerge } from "./noteSaveMerge";
+export type { NotesApi } from "./api";
+export type { NoteSaveConflict } from "./noteSaveMerge";
 export type { NoteCompanionSource, NoteFollowMoved } from "./noteCompanions";
-export type { FixedFolder } from "./fixedFolders";
+export type { FixedFolder, NoteFolderHold } from "./fixedFolders";
 
 /** Word・PowerPoint を描く閉じた枠のページ（認証の外。中のスクリプトだけを、その文字の SHA-256 で許す。@shared/notes/officeFrame.ts） */
 const officeFramePage = framePage(renderFrameCsp(inlineScriptHash(OFFICE_FRAME_SCRIPT)), OFFICE_FRAME_HTML);
@@ -62,91 +47,7 @@ export { projectNoteFolder } from "@shared/notes/names";
 // フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
 export { areaDirDecided, createNoteDirs } from "./noteDir";
 export { AI_HIDDEN_TRASH_FOLDER } from "./aiHiddenNotes";
-
-/** ほかの機能に出す API */
-export interface NotesApi {
-  /** プロジェクトのノートのフォルダ（読むだけ。フォルダ名をまだ決めていなければ、決めるならこうなるフォルダ） */
-  dirOf(project: Project): string;
-  /** ノート・フォルダを作った・外から入れたとき（tasks が、同じパスの前のタスク候補の状態を引き継がない） */
-  onCreated(fn: (e: NoteCreated) => void): void;
-  /** ノートを動かしたとき（DB の接続の手順ノートの付け替え） */
-  onMoved(fn: (e: NoteMoved) => void): void;
-  /** ノートをほかの欄（プロジェクト・共通のノート）へ動かしたとき（tasks がタスク候補の状態を運ぶ） */
-  onMovedAcross(fn: (e: NoteMovedAcross) => void): void;
-  /** ノートをゴミ箱へ入れたとき */
-  onTrashed(fn: (e: NoteTrashed) => void): void;
-  /** 共通のノートのプロジェクトを設定に合わせる（起動したとき start で流す。テストは機能を始めないので、要るテストが呼ぶ） */
-  syncCommon(): Promise<void>;
-  /**
-   * ノートのフォルダの中のものを作る・動かす・ゴミ箱へ入れる・見張る（tasks がタスクのフォルダとタスク候補を扱う）。画面の操作と同じ道なので、
-   * ノートのチャットの付け替え・一緒にゴミ箱へ入れる・知らせの notes も同じに起きる。置き場はノート（AI に見せないノートは扱わない）。
-   * by は作る・動かす知らせに添える人か AI か（上の機能の中だけの操作なら省く）
-   */
-  files: {
-    create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor | null): Promise<NoteRef>;
-    move(project: Project, from: string, to: string, by?: Actor | null): Promise<NoteRef>;
-    trash(project: Project, file: string): Promise<string>;
-    watch(project: Project): void;
-    /** 守るフォルダの中へ作る前に確かめる（フォルダが消えていれば 409 の FOLDER_MISSING。recreate なら新しく作る） */
-    ensureFolder(project: Project, folder: string, recreate: boolean): Promise<void>;
-  };
-  /** AI に読ませない場所（AI に見せないノートのすべてのプロジェクトと共通の分。tasks の AI のツールと指示が、その中を指す参考資料を扱わない） */
-  hiddenDirs(): string[];
-  /** 見つからないノートの探し方を足す（tasks が、番号付きのフォルダを同じ番号のタスクのいまのフォルダへ読み替える。AI の open_note が使う） */
-  addRelocator(fn: NoteRelocator): void;
-  /** 守るフォルダを足す（人も AI も、名前の変更・移動・ゴミ箱を断る。tasks がタスクの置き場とタスク候補を、会議の録音が録音のフォルダを登録する） */
-  addFixedFolder(folder: FixedFolder): void;
-  /** 画面で日本語に読み替えて見せる名前を足す（利用者は画面の名前で頼むので、本当の名前を AI に伝える。守るフォルダの分は addFixedFolder から出る） */
-  addNameNotes(names: readonly NoteNameNote[]): void;
-  /** AI の整理案に入れない場所を足す（true を返したパスは、AI に見せず、案にも残さない。tasks がタスクの置き場を外す） */
-  addPlanExclusion(fn: (path: string) => boolean): void;
-  /** ほかの欄へ動かせないものを足す（理由の文を返すと 409。tasks が番号付きのタスクのフォルダを断る） */
-  addTransferGuard(fn: NoteTransferGuard): void;
-  /** いま AI に書かせないノートを答える関数を足す（会議の録音が録音中のノートを返す。AI のツールと Claude の Write・Edit が断る） */
-  addWriteHold(fn: NoteWriteHold): void;
-  /** 保存が指紋で断られる前に中身を当て直す関数を足す（会議の録音が、まだ見ていない後からの書き込みを当て直す） */
-  addSaveMerge(fn: NoteSaveMerge): void;
-  /** ノートと組のファイルを足す（会議の録音が音声を返す。Kickoff の中で動かす・名前を変える・ゴミ箱に入れるときに一緒にし、動かしたら moved で知らせる） */
-  addCompanions(source: NoteCompanionSource): void;
-  /**
-   * 置き場ごとのノートの読み書き（会議の録音が録音のノートを作り、後から書き足し、音声をノートの隣に置く。AI に見せないノートも扱う）。
-   * 書く・作る・置くは画面の操作と同じく SSE の notes を出す
-   */
-  areaFiles: {
-    /** 置き場のフォルダ（まだなければ名前を決めて作る。AI に見せないノートを使えなければ 409） */
-    dir(project: Project, area: NoteArea): Promise<string>;
-    exists(project: Project, area: NoteArea, file: string): Promise<boolean>;
-    read(project: Project, area: NoteArea, file: string): Promise<FileContent>;
-    write(project: Project, area: NoteArea, file: string, content: string, baseHash: string | null): Promise<SavedFile>;
-    create(project: Project, area: NoteArea, file: string, content: string): Promise<void>;
-    /** ノートのフォルダの外のファイル（source）を、file へ動かして置く（同じ名前があれば 409） */
-    place(project: Project, area: NoteArea, file: string, source: string): Promise<void>;
-    /** 守るフォルダが消えたままか（新しくもできていない。確かめずに作る録音が、新しく作ったことを知らせる） */
-    folderGone(project: Project, area: NoteArea, folder: string): Promise<boolean>;
-  };
-  /** 共通のノートのプロジェクト（まだ用意していない・使えなければ null） */
-  commonProject(): Project | null;
-}
-
-export interface NotesDeps {
-  trash: TrashApi;
-  /** パスの :projectId の引き当て・ノートのフォルダ名を覚える・共通のノートのプロジェクトを用意して付け替える・ゴミ箱に入れる確かめの選択 */
-  projects: Pick<ProjectsApi, "param" | "store" | "occupiedBy" | "changeOwnedFolder" | "addTrashChoice">;
-  /** 共通のノートのフォルダの設定を変える前と後 */
-  settings: SettingsApi;
-  /** ノートの案を AI に聞く */
-  ai: AiApi;
-  /** ノートのチャット（始める・動かした / ゴミ箱へ入れたノートのチャットを付け替える・一緒に入れる）と、実行に足すもの */
-  chat: Pick<ChatApi, "runner" | "noteChats" | "chatParam" | "addTurnContributor" | "store" | "addProjectPurgeStep">;
-  /** ノートの写しを添付にし、ツールの結果の画像はノートのフォルダからも読む */
-  attachments: AttachmentsApi;
-  /** ノートをほかの欄（プロジェクト・共通のノート）へ動かすとき、ノートのチャットも行き先のプロジェクトへ移す */
-  workplaceMove: Pick<WorkplaceMoveApi, "moveToProject">;
-  /** ノートの外の画像の表示の許可（ノートごと）を、動かしたら付け替え、ゴミ箱に入れたら忘れる */
-  remoteImages: RemoteImagesApi;
-  /** いま書かせないノートを、Claude の書き込みのツールでも断る（門に守りを足す） */
-  guard: Pick<GuardApi, "addRuleSource">;
-}
+export { dismissMissingFolder } from "./folderMove";
 
 /** プロジェクトのノート（保存先はプロジェクトの外。外での変更の見張りは止めるときに閉じる） */
 export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: string }): CoreFeature<NotesApi> {
@@ -173,11 +74,11 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const companions = createNoteCompanions();
   // 守るフォルダ（上の機能が登録する）
   const fixed = createFixedFolders({ dirOf: (project, area) => (area === "notes" ? dirs.dirOf(project) : dirs.hiddenDirOf(project)) });
-  // 守るフォルダが Kickoff の外で消えたら知らせる（場所をまだ決めていない・使えない置き場は見ない）
+  // 守るフォルダが Kickoff の外で消えたら知らせる（場所をまだ決めていない・使えない・形をまだそろえていない置き場は見ない）
   const missing = createMissingFolders({
     store: createMissingFolderStore(k.db),
     fixed,
-    dirOf: (project, area) => (!areaDirDecided(project, area) || (area === "ai_hidden" && hiddenUnavailable() !== null) ? null : area === "notes" ? dirs.dirOf(project) : dirs.hiddenDirOf(project)),
+    dirOf: (project, area) => (fixed.pending(project) || !areaDirDecided(project, area) || (area === "ai_hidden" && hiddenUnavailable() !== null) ? null : area === "notes" ? dirs.dirOf(project) : dirs.hiddenDirOf(project)),
     changed: (project, area) => publish({ type: "notes", project_id: project.id, path: null, ...areaField(area) }),
   });
   const missingWatch = watchMissingFolders({ missing, projects, subscribe: (fn) => bus.subscribe(fn), log: k.log });
@@ -253,6 +154,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       hiddenDirs,
       addRelocator: (fn) => relocation.add(fn),
       addFixedFolder: fixed.add,
+      addFolderHold: fixed.addHold,
       addNameNotes: (names) => void nameNotes.push(...names),
       addPlanExclusion: (fn) => void planExclusions.push(fn),
       addTransferGuard: (fn) => void transferGuards.push(fn),

@@ -31,6 +31,8 @@ export interface TaskToolDeps {
   github: Pick<TaskGitHubStatesApi, "read" | "resolveNumber">;
   /** 人の番・完了・取消へ移したことと、ステップ作成でステップを書いたことを覚える（作業の終わりの通知に添える） */
   turnNotes: Pick<TurnNotes, "moved" | "wroteSteps">;
+  /** タスクの置き場をいま使えない理由（使えるなら null。projectHolds.ts） */
+  heldReason(projectId: number): string | null;
   /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh。AI が実装・修正の状態へ入るときに記録を確かめる） */
   implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
 }
@@ -41,6 +43,14 @@ export function toolTarget(d: TaskToolDeps, turn: Pick<AiTurn, "chatId">, given:
   const project = projectForTool(d.store.projects, self, given);
   d.views.assertVisible(project);
   return { self, project };
+}
+
+/** 書くツールの、呼んだチャットと指したプロジェクト（置き場をいま使えないプロジェクトなら断る） */
+export function writeTarget(...args: Parameters<typeof toolTarget>): ReturnType<typeof toolTarget> {
+  const target = toolTarget(...args);
+  const held = args[0].heldReason(target.project.id);
+  if (held !== null) throw new Error(held);
+  return target;
 }
 
 /**

@@ -57,7 +57,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
       shell.dispatch(chatId, { type: "queue_restore_head", item: m });
       return;
     }
-    if (!verdict.ok) return dropGated(shell, chatId, run, effect, verdict);
+    if (!verdict.ok) return verdict.hold && !effect.fresh ? holdGated(shell, chatId, run, effect, verdict) : dropGated(shell, chatId, run, effect, verdict);
   }
   let prepared: Awaited<ReturnType<typeof followupPrompt>>;
   try {
@@ -108,6 +108,16 @@ function dropGated(shell: RunShell, chatId: number, run: ChatRun, effect: Extrac
   }
   recordEvent(shell.deps.store, run, { type: "notice", message: verdict.notice });
   shell.dispatch(chatId, { type: "prepared", next: "send_next" });
+  if (effect.from === "user") throw new Conflict(verdict.notice);
+}
+
+/** いまは送れないだけの印のある行を、送信待ちの先頭に戻し、送信待ちを止めて知らせる（送れるようになったら、利用者が再開する） */
+function holdGated(shell: RunShell, chatId: number, run: ChatRun, effect: Extract<Effect, { do: "start_turn" }>, verdict: Extract<QueueGateCheck, { ok: false }>): void {
+  run.endSending();
+  // 戻してから止める（逆だと、戻すまでの間は送信待ちが空で、止めた印が残らないことがある）
+  shell.dispatch(chatId, { type: "queue_restore_head", item: effect.item! });
+  shell.dispatch(chatId, { type: "set_paused", paused: true });
+  recordEvent(shell.deps.store, run, { type: "notice", message: verdict.notice });
   if (effect.from === "user") throw new Conflict(verdict.notice);
 }
 

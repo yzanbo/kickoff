@@ -25,6 +25,8 @@ export interface StarterDeps {
   host: MeetingRecordingHost | null;
   /** 守り（AI に書かせない・人の移動とゴミ箱を断る）を表から引き直す。録音の行を足したら、ノートを作る前に待つ（守りの前に動かされないように） */
   refreshHeld(): Promise<void>;
+  /** 新しい録音のノートを作れない理由（作れるなら null。上の機能が登録する） */
+  startHeld(projectId: number): string | null;
 }
 
 /** 設定の録音の方法・言語・モデル（録り始める・録り始められるかの確かめで同じ値にする） */
@@ -61,6 +63,8 @@ async function spawnFor(d: StarterDeps, row: RecordingRow, place: ResolvedPlace)
 export async function startNew(d: StarterDeps, req: { place: MeetingRecordingPlace; source: MeetingRecordingSource }, stopNow: () => Promise<void>): Promise<{ row: RecordingRow; pid: number }> {
   const opts = await readyOptions(d);
   const place = d.resolve(req.place);
+  const held = d.startHeld(place.project.id);
+  if (held !== null) throw new Conflict(held);
   const at = new Date(d.k.clock.now());
   const notePath = await recordingNotePath(at, (file) => d.notes.areaFiles.exists(place.project, place.area, file));
   // 録り逃さないように、録音のフォルダが消えていても聞かずに作る

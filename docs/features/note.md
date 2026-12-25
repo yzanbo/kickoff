@@ -61,3 +61,4 @@
 | NOTE-046 | 決まった名前のフォルダ（`_tasks` など）は画面で日本語に読み替え、名前の変更・移動・ゴミ箱を断って鍵の印を出す | notes | T:fixedFolders,fixedNoteFolders,M |
 | NOTE-047 | 決まった名前のフォルダが外で消えたら知らせ、× で閉じられ、中に新しく作る前に確かめる（録音は確かめずに作って知らせる） | notes | T:missingFolderModel,scenarios/missingFolders,M |
 | NOTE-048 | 前の日本語の名前のフォルダを、最初の起動で 1 回だけ新しい名前へ移す（失敗したら元に戻し、起動は続ける） | folderMove | T:folderMove/core/plan,folderMove/core/run,scenarios/folderMoveStart |
+| NOTE-049 | フォルダの引っ越しの結果を画面の上に知らせる。済むまでタスク・タスク候補・新しい録音を止め、［もう一度］と［フォルダがないまま済ませる］を選べる | folderMove | T:folderMove/core/routes,folderMove/ui/noticeModel,restoreInUse,coreProcess,M |

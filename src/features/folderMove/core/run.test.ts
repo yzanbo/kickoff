@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { isAbsent, setAbsent } from "./marks";
 import { createWorld, write, type World } from "./testing";
 
 const IN_TRASH = "11111111-2222-4333-8444-555555555555";
@@ -224,6 +225,14 @@ test("タスクの記録があるのにフォルダが見つからなければ�
   const { units } = await w.run();
   assert.deepEqual([units[0].state, units[0].reason, units[0].missing], ["pending", "「タスク」のフォルダが見つかりません", ["タスク"]]);
   assert.equal(fs.existsSync(recordings), true);
+  // 利用者が「ないまま済ませる」と決めたら、残りを移して済みにする（決めた印は残さない。消えた知らせも出さない）
+  w.withStores((store) => setAbsent(store.db, 1, true));
+  assert.deepEqual((await w.run()).units.map((u) => [u.state, u.missing]), [["done", []]]);
+  assert.equal(fs.existsSync(path.join(w.notes, "_recordings/1/1.md")), true);
+  w.withStores((store) => {
+    assert.equal(isAbsent(store.db, 1), false);
+    assert.deepEqual(store.db.prepare("SELECT area, path, dismissed FROM note_missing_folders").all().map((r) => ({ ...r })), [{ area: "notes", path: "_tasks", dismissed: 1 }]);
+  });
   const empty = createWorld(() => {});
   assert.deepEqual((await empty.run()).units.map((u) => [u.state, u.moved]), [["done", false]]);
   assert.equal(fs.existsSync(path.join(empty.dataDir, "folder-move")), false);

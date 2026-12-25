@@ -85,8 +85,8 @@ async function assemble(k: Kernel, env: CoreEnv, plan: RestorePlan | null): Prom
   try {
     if (plan?.state === "fix") repairRestoredDb(k.db, plan);
     // 前の名前のフォルダの引っ越し（chat は組み立てのときに送信待ちを読み込み、あとから書き戻すので、それより前に DB のパスを直す）
-    await runFolderMove(k, { defaultDir: env.notes.defaultDir, scope: env.folderMove.scope });
-    assembled = assembleCore(k, env, await prepareCore(k, env));
+    const folderMove = await runFolderMove(k, { defaultDir: env.notes.defaultDir, scope: env.folderMove.scope });
+    assembled = assembleCore(k, env, { ...(await prepareCore(k, env)), folderMove });
     if (plan) await repairFiles(k, assembled, plan);
     return assembled;
   } catch (e) {
