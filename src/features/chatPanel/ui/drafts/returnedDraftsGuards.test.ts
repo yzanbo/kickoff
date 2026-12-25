@@ -1,11 +1,8 @@
 // 取りやめた新しいチャットの文を戻すときの守り: 待つ間・受け取る間にほかのウィンドウと重なっても、2 つに増やさず・消えたものを作り直さない
 import assert from "node:assert/strict";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { onTestFinished, test, vi } from "vitest";
 import { makeAttachment, makeChat } from "@shared/chat/testing";
 import { publishServerEvent } from "@/foundation/ui/api/events";
-import { ToastHost } from "@/foundation/ui/kit/toast";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { popoutKinds, popoutPath, type PopoutKind } from "@/foundation/ui/navigation/popout";
 import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
@@ -15,7 +12,7 @@ import { chatSidePanel } from "@/features/chat/ui";
 import { chatComposerDraft, createNewChatDraft, readNewChatDrafts } from "@/features/composer/ui";
 import { chatTab, draftScope, openTab, panelStateOf, type PanelTab } from "@/features/panel/ui";
 import { startDraftWindows } from "./draftWindows";
-import { draftedFiles, kinds, marked, PANEL, settled, start, toChat, toScreen, uploading } from "./testing";
+import { draftedFiles, kinds, marked, PANEL, settled, start, toChat, toScreen, uploading, writtenOnly } from "./testing";
 
 const { local } = installMemoryStorage();
 
@@ -45,18 +42,15 @@ test("待つ間に入力欄へ書き足していれば、書き足したあと�
 });
 
 test("裏で開くとき: 残っているかを見たあとでほかのウィンドウに受け取られたら、タブを開かない。開いたら知らせる", async () => {
-  // ほかのテストの知らせも残っているので、増えた数で見る
-  const toasts = () => renderToStaticMarkup(createElement(ToastHost)).split("下書きに戻しました").length - 1;
-  const before = toasts();
   let steal = true;
-  const { publish, rest, timers } = start({ taking: (id) => void (steal && rest.delete(id)) });
+  const { publish, rest, timers, notified } = start({ taking: (id) => void (steal && rest.delete(id)) });
   publish(toScreen(1));
   await pass(timers);
-  assert.deepEqual([kinds(), toasts() - before], [[], 0]);
+  assert.deepEqual([kinds(), notified.length], [[], 0]);
   steal = false;
   publish(toScreen(2));
   await pass(timers);
-  assert.deepEqual([kinds(), toasts() - before], [["new"], 1]);
+  assert.deepEqual([kinds(), notified.length], [["new"], 1]);
 });
 
 test("戻した下書きのタブがほかの欄にあれば、重ねて開かない", async () => {
@@ -79,7 +73,7 @@ test("戻した下書きのタブがほかのウィンドウにあれば、重�
   const { publish, rest, timers } = start();
   useTestContributions([popoutKinds.item(chatsKind)]);
   const route = { kind: "chats", panel: PANEL, key: KEY, projectId: 7 } as const;
-  onTestFinished(startDraftWindows({ here: MAIN_WINDOW_ID, bus: fakeWindows().join(), popouts: { open: () => [{ id: popoutPath(route), route }], subscribe: () => () => {} } }));
+  onTestFinished(startDraftWindows({ here: MAIN_WINDOW_ID, bus: fakeWindows().join(), popouts: { open: () => [{ id: popoutPath(route), route }], subscribe: () => () => {} }, onLeave: () => () => {} }));
   publish(toScreen());
   await pass(timers);
   assert.deepEqual([rest.size, kinds()], [0, []]);
@@ -154,6 +148,53 @@ test("チャットのタブを別ウィンドウへ移していても、この�
   }
 });
 
+test("添付だけのアップロードがタブのないウィンドウで続いていれば、そのウィンドウが下書きを作り、メインのウィンドウが裏のタブで開く", async () => {
+  local.clear();
+  const draft = writtenOnly(["残しました"]);
+  const win = start({ here: "win" });
+  const finish = uploading();
+  win.publish(draft);
+  await settled();
+  // 作るだけで、受け取りとタブはメインに任せる（別ウィンドウは、チャットが消えると閉じることがある）
+  assert.deepEqual([draftedFiles(), kinds(), win.rest.size], [[null], [], 1]);
+  win.stop();
+  // メインのウィンドウには、このアップロードは見えない
+  const main = start({ left: [draft] });
+  await pass(main.timers);
+  await finish();
+  assert.deepEqual([kinds(), draftedFiles(), main.rest.size, main.told], [["new"], ["図"], 0, ["残しました"]]);
+});
+
+test("戻す文のないチャットへ、メインのウィンドウが待つ間に書き足した文も、下書きに戻す", async () => {
+  local.clear();
+  const { publish, rest, timers } = start();
+  publish(writtenOnly());
+  await settled();
+  chatComposerDraft(5).write({ text: "テストも" });
+  await pass(timers);
+  assert.deepEqual([kinds(), readNewChatDrafts()[0]?.text, rest.size], [["new"], "テストも", 0]);
+});
+
+test("続いているアップロード: 知らせより先に下書きができていればすぐに移し、できる前に終われば、作った下書きに入れる", async () => {
+  local.clear();
+  const early = start();
+  createNewChatDraft(KEY, { projectId: 7 }, undefined, { text: "作って" });
+  const first = uploading();
+  publishServerEvent({ type: "returned_draft", draft: toScreen() });
+  await pass(early.timers);
+  await first();
+  assert.deepEqual(readNewChatDrafts()[0]?.attachments?.map((a) => a.id), ["図"]);
+  early.stop();
+  local.clear();
+  const late = start();
+  const second = uploading();
+  late.publish(toScreen());
+  await settled();
+  await second();
+  await pass(late.timers);
+  assert.deepEqual(readNewChatDrafts()[0]?.attachments?.map((a) => a.id), ["図"]);
+});
+
 // 保存がいっぱいで、名前に part の入った設定だけを残せないことにする
 function full(part = "") {
   const save = local.setItem.bind(local);
@@ -191,4 +232,17 @@ test("裏のタブで開くときも、画面の保存がいっぱいなら、�
     await pass(timers);
   }
   assert.deepEqual([kinds(), rest.size, told.length], [[], 1, 1]);
+});
+
+test("保存が空くのを待つ番が来る前に、ほかのウィンドウが受け取り終えていたら、下書きを作り直さない", async () => {
+  const other = Promise.withResolvers<void>();
+  const { publish, timers, rest } = start({ turns: new Map([[1, other.promise]]) });
+  full();
+  publish(toScreen());
+  await pass(timers);
+  vi.restoreAllMocks();
+  rest.clear();
+  other.resolve();
+  await pass(timers);
+  assert.deepEqual([kinds(), readNewChatDrafts()], [[], []]);
 });

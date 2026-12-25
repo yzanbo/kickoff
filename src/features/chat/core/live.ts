@@ -4,7 +4,7 @@ import { holdOf, isBusy, noCompaction, providerHandoffAllows, queuePaused, turnO
 import type { ChatRunState } from "@/features/chat/core/run/machine/types";
 import type { ChatLive, QueueState, WorkPhase } from "@shared/chat/chatLive";
 import { isQueueAction, queueActionOf } from "@shared/chat/queueActions";
-import { publicRow, reservedRowOf } from "@shared/chat/reservation";
+import { publicRow, reservedRowOf, skipsHold } from "@shared/chat/reservation";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 
 /** 画面に配る形 */
@@ -61,6 +61,7 @@ export function queueStateOf(runtime: ChatRun): QueueState {
   const { later, stops, now } = s.outbox;
   const paused = queuePaused(s);
   const head = later[0];
+  const waiting = head ? waitingOf(runtime, head) : null;
   return {
     messages: later,
     paused,
@@ -68,10 +69,10 @@ export function queueStateOf(runtime: ChatRun): QueueState {
     stops,
     waiting_edit: waitingEdit(s),
     now,
-    waiting: head ? waitingOf(runtime, head) : null,
+    waiting,
     handoff_held: !providerHandoffAllows(runtime.handoff()?.state ?? null),
     ...(reservedRowOf(later) && runtime.workplaceHeld() ? { workplace_held: true } : {}),
-    ...(reservedFollows(s) ? { reserved_follows: true } : {}),
+    ...(reservedFollows(s, waiting) ? { reserved_follows: true } : {}),
     ...(s.gates.restart?.queued ? { restart_held: true } : {}),
     reserved: head && !paused && stops[0] !== 0 ? queueActionOf(head) : null,
     sending: [...runtime.sending],
@@ -83,12 +84,17 @@ export function queueStateOf(runtime: ChatRun): QueueState {
 const runsToEnd = (s: ChatRunState): boolean => turnOf(s)?.stopRequested === false;
 
 /**
- * 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮だけの作業では動かない。利用者が止めた・起動したときの確かめで聞いている送信待ちなら、待つ理由が消えるだけで動かない）。
+ * 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮とその前後の指示の作業では動かないが、予約より前にふつうの指示が残っていれば、続けて送られて、それが終われば動く。machine/reservation.ts の reservedOnEnd。利用者が止めた・起動したときの確かめで聞いている送信待ちなら、待つ理由が消えるだけで動かない）。
+ * 作業していなくても、前のふつうの指示がノートの準備・作業場所の片付けだけを待っているなら、済めば送られて終わるので動く（waiting = 頭の待つ理由）。
  * 止まった作業の再開で Kickoff が止めている分（gates.recovery）は、その作業が終われば外れるので見ない
  */
-function reservedFollows(s: ChatRunState): boolean {
-  const at = s.outbox.later.findIndex((m) => m.move?.wait === "stopped");
-  return at >= 0 && turnOf(s)?.turn === "message" && runsToEnd(s) && !s.gates.restart?.queued && !s.outbox.paused && !s.outbox.stops.some((k) => k <= at);
+function reservedFollows(s: ChatRunState, waiting: QueueState["waiting"]): boolean {
+  const { later } = s.outbox;
+  const at = later.findIndex((m) => m.move?.wait === "stopped");
+  // 預かり（now）は見ない: 圧縮後指示があると、その作業に足されて終わるので、動くとは言えない
+  const sends = turnOf(s)?.turn === "message" || later.slice(0, at).some((m) => !isQueueAction(m));
+  const startsByItself = (waiting === "note" || waiting === "workplace") && !waitingEdit(s);
+  return at >= 0 && sends && (runsToEnd(s) || startsByItself) && !s.gates.restart?.queued && !s.outbox.paused && !s.outbox.stops.some((k) => k <= at);
 }
 
 /** 送信待ちの頭が待っている理由（送る順が来ていれば null） */
@@ -97,17 +103,15 @@ function waitingOf(runtime: ChatRun, head: QueueState["messages"][number]): Queu
   const handoff = runtime.handoff();
   if (isBusy(s)) return "busy";
   if (head.move?.wait) return "reservation";
-  // 移り終えた予約は、一時停止・線・起動したときの確かめを見ずに送る（machine/outbox.ts の sendMoved）
-  const moved = head.move?.stage === "moved";
-  if (moved) return handoff && handoff.state !== "ready" ? "handoff" : gateOf(s);
+  if (head.move && skipsHold(head.move, 0)) return handoff && handoff.state !== "ready" ? "handoff" : gateOf(s, head);
   if (s.gates.recovery?.holds) return "recovery";
   if (s.outbox.paused || s.outbox.stops[0] === 0) return "paused";
   if (s.gates.restart?.queued) return "hold";
   if (handoff && (handoff.state !== "ready" || isQueueAction(head))) return "handoff";
-  return gateOf(s) ?? (waitingEdit(s) ? "editing" : null);
+  return gateOf(s, head) ?? (waitingEdit(s) ? "editing" : null);
 }
 
-/** 始めようとして留めた理由（留めていなければ null） */
-function gateOf({ gates }: ChatRunState): QueueState["waiting"] {
-  return gates.trust ? "trust" : gates.workplace ? "workplace" : gates.note ? "note" : null;
+/** 始めようとして留めた理由（留めていなければ null）。移る前の予約は、信頼を移った先で見るので、前にいた指示が残した信頼の印は当てはまらない */
+function gateOf({ gates }: ChatRunState, head: QueueState["messages"][number]): QueueState["waiting"] {
+  return gates.trust && (!head.move || head.move.stage === "moved") ? "trust" : gates.workplace ? "workplace" : gates.note ? "note" : null;
 }

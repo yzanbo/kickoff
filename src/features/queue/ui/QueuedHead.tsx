@@ -2,7 +2,7 @@ import { ChevronRight, ChevronsDownUp, ChevronsUpDown, OctagonPause, SendHorizon
 import { cx } from "@/foundation/ui/lib/cx";
 import { useQueueActions } from "./queueContext";
 import { collapsedNext } from "./queuedListModel";
-import { isStopHint, queuedHint } from "./queuedHint";
+import { queuedHint } from "./queuedHint";
 import { QueueHeadButton } from "./QueueHeadButton";
 import { QueuedHeadTools } from "./QueuedHeadActions";
 import { QueuedSelectionActions } from "./QueuedSelectionActions";
@@ -21,7 +21,7 @@ export function QueuedHead({
   sending,
   readyForEdit,
   held,
-  noteWait,
+  autoWait,
 }: {
   busy: boolean;
   collapsed: boolean;
@@ -36,14 +36,13 @@ export function QueuedHead({
   readyForEdit: boolean;
   /** 入力欄の上の確かめで決めるまで送らない（起動したときの再開の確かめで送信待ちを聞いている・プロジェクトの信頼で留めている） */
   held: boolean;
-  /** ノートの準備を待って留めている間の、「〇〇が終わったら」までの文（待っていなければ null） */
-  noteWait: string | null;
+  /** 済めば自動で送るものを待っている間の、「〇〇が終わったら」までの文（autoWaitOf。待っていなければ null） */
+  autoWait: string | null;
 }) {
   const { view, dnd, selection } = useQueueActions();
   const count = view.messages.length;
-  const hint = queuedHint(view, { busy, collapsed, readyForEdit, held, noteWait, head: view.messages.at(0) });
-  // 止める印と同じ色・同じアイコンで、畳んでいてもひと目で分かるようにする
-  const stopHint = isStopHint(view, { busy, readyForEdit, held });
+  // stopHint: 止める印と同じ色・同じアイコンで、畳んでいてもひと目で分かるようにする
+  const { text: hint, stop: stopHint } = queuedHint(view, { busy, collapsed, readyForEdit, held, autoWait, head: view.messages.at(0) });
   // 畳んだ 1 行には、次に送る指示の初めの行も出す（中を開かなくても、次に何が送られるか分かる）
   const next = collapsedNext(collapsed, view.messages);
   const picked = selection.selected.length;

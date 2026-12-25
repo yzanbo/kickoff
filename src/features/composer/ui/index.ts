@@ -10,7 +10,7 @@ export { claimVoiceHandoff, composerPills, composerSlots, loadComposerSlots, typ
 export { MessageField, useMessageField, type MessageFieldState } from "./MessageField";
 export { useSendKeyHints } from "./useSendKeyHints";
 export { composerKeys } from "./keys";
-export { draftFiles, hasUploading } from "./draftFiles";
+export { draftFiles, hasUploading, holdsFile } from "./draftFiles";
 export { useDraftFiles } from "./useDraftFiles";
 export { useEditHold } from "./useEditHold";
 export { refreshSlashCommands } from "./suggest/useSuggest";
@@ -18,7 +18,7 @@ export { AttachButton } from "./AttachButton";
 export { PendingFileChips } from "./PendingFileChips";
 export { Composer } from "./Composer";
 export type { ComposerSend, OutgoingMessage } from "./composerModel";
-export { createNewChatDraft, discardNewChatDraft, draftBodyOf, draftTitleOf, isBlankDraft, newChatComposerDraft, newChatDraft, patchNewChatDraft, readNewChatDrafts, subscribeNewChatDrafts, useNewChatDraft, useNewChatDrafts, type DraftTask, type NewChatDraft, type NewChatDraftTarget } from "./newChatDrafts";
+export { createNewChatDraft, cutUploads, cutWaiting, discardNewChatDraft, draftBodyOf, draftTitleOf, isBlankDraft, newChatComposerDraft, newChatDraft, patchNewChatDraft, readNewChatDrafts, subscribeNewChatDrafts, useNewChatDraft, useNewChatDrafts, type DraftTask, type NewChatDraft, type NewChatDraftTarget } from "./newChatDrafts";
 export { watchDraftLinks } from "./draftLinks";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */

@@ -59,6 +59,9 @@ test("作業を止めたあとに次が送られるか: 送信待ちを止めて
   // 再開した作業の間だけの止め方も、途中で止めれば残る
   assert.equal(next({ messages: [other], paused: true, paused_until_end: true }), false);
   assert.deepEqual([next({ messages: [reserved({ stage: "moved" })], paused: true, stops: [0] }), next({ messages: [reserved()] })], [true, false]);
+  // 移ったが送れなかった予約は、人の答えを待つ
+  const unsent: QueuedMessage = { ...other, move: { ...newReservation(PLACE), stage: "moved", wait: "unsent" } };
+  assert.equal(next({ messages: [unsent, request] }), false);
 });
 
 test("ノートの準備・作業場所の片付けを待つ予約は、終わると自動で始まるので、順番待ちと出してロックはしない", () => {
@@ -83,4 +86,13 @@ test("予約の用意をしているだけのチャットは、予約と関係�
   const other = (move: Partial<MoveReservation>): QueuedMessage => ({ ...makeQueuedMessage("移る"), move: { ...newReservation(PLACE), ...move } });
   const kind = (move: Partial<MoveReservation>) => look({ messages: [other(move)], waiting: "busy" }).lock?.kind;
   assert.deepEqual([kind({ stage: "making" }), kind({ stage: "moved" }), kind({ stage: "making", wait: "failed" }), kind({})], [undefined, undefined, "busy", "busy"]);
+});
+
+test("［移って始める］を押して準備を待つ予約は、送信待ちを止めてあっても順番待ちと出す", () => {
+  const pressed = reserved({ start_pressed: true });
+  assert.deepEqual(look({ messages: [pressed], waiting: "note", paused: true }, false), { lock: null, stall: { kind: "queue", chat: CHAT, reason: "note" } });
+  assert.equal(look({ messages: [pressed], waiting: "busy", paused: true }).stall, null);
+  // 前の作業が止まって待つ予約も、準備を待つ前の指示が送られて終われば動くなら、順番待ち。動かないなら、人の答えを待つと出す
+  const behind = (queue: Partial<QueueState>) => look({ messages: [makeQueuedMessage("前"), reserved({ wait: "stopped" })], waiting: "note", ...queue }, false).stall?.kind;
+  assert.deepEqual([behind({ reserved_follows: true }), behind({})], ["queue", "reservation"]);
 });

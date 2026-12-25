@@ -21,6 +21,7 @@ const EDITOR_KEYS = { submit: composerKeys.saveEdit, now: queueKeys.saveEditAndS
 export function QueuedEditor({
   id,
   chatId,
+  opened,
   focusOnOpen,
   index,
   withGrip,
@@ -38,6 +39,8 @@ export function QueuedEditor({
   /** 書き直している指示の ID（いくつも開いているとき、開いたばかりの欄を見えるところへ動かすのに使う） */
   id: string;
   chatId: number;
+  /** どの回に開いた欄か（QueuedDraft.opened） */
+  opened: string;
   /** この画面で開いたばかり（文の終わりにピントを置く。戻ったときに開いていた欄は、離れる前にピントがあったときだけ戻す） */
   focusOnOpen: boolean;
   /** 送る順番（0 から。ほかの行と同じく番号を出す） */
@@ -62,7 +65,7 @@ export function QueuedEditor({
   onCancel: () => void;
 }) {
   // 足した添付は書き直しの書きかけに残す（欄が外れても戻し、アップロードの途中で外れても終わった分を入れる）
-  const filesDraft = queuedFilesDraft(chatId, id);
+  const filesDraft = queuedFilesDraft(chatId, id, opened);
   const files = useDraftFiles(filesDraft);
   // アップロードの途中は保存しない（足した添付が抜け落ちないように）
   const save = (send = false) => {

@@ -9,7 +9,7 @@ import type { QueueController } from "./queueController";
 import { storage } from "./storage";
 import { keepKeys } from "@shared/foundation/record";
 import type { QueuedDraft, QueuedEdits } from "./storedQueuedEdits";
-import { writeQueuedEdits } from "./queuedEditDrafts";
+import { openEdits, writeQueuedEdits } from "./queuedEditDrafts";
 
 /**
  * 送信待ちの書き直す欄の状態と操作。いくつでも同時に開ける（指示ごとに書いている途中の文を持ち、保存・やめるはその 1 件だけを閉じる）。
@@ -77,7 +77,7 @@ export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: 
     start: (messages: QueuedMessage[]) => {
       const editable = messages.filter((m) => !isQueueAction(m));
       if (editable.length === 0) return;
-      setEdits((prev) => ({ ...prev, ...Object.fromEntries(editable.filter((m) => !prev[m.id]).map((m) => [m.id, { text: m.text, attachments: m.attachments, added: [] }])) }));
+      setEdits((prev) => openEdits(prev, editable));
       setLast(editable.at(-1)?.id);
     },
     update: (id: string, patch: Partial<QueuedDraft>) => setEdits((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], ...patch } } : prev)),

@@ -171,7 +171,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       if (!worktree) throw new Conflict(`ワークツリー（${branch}）を作れませんでした`);
       return { folder: worktree.path, base, how };
     },
-    writes: (file) => isCarriedDir(file) || isWorktreeEnvFile(file),
+    writes: (file, env) => isCarriedDir(file) || (env && isWorktreeEnvFile(file)),
   });
   // 作業場所がポートの範囲を持つワークツリーなら、AI に PORT を渡す
   deps.chat.addTurnContributor(worktreeTurnParts(envs));

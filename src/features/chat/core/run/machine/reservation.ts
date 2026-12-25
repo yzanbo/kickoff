@@ -48,5 +48,5 @@ export function reservedOnEnd(s: ChatRunState, status: TurnOutcome["status"], tu
   const row = reservedRowOf(s.outbox.later);
   if (!row || row.move.stage !== "waiting") return s;
   if (status !== "completed") return row.move.wait === null ? patchReserved(s, row.id, { wait: "stopped" }) : s;
-  return row.move.wait === "stopped" && turn === "message" ? patchReserved(s, row.id, { wait: null, error: null }) : s;
+  return row.move.wait === "stopped" && turn === "message" ? patchReserved(s, row.id, { wait: null, error: null, start_pressed: false }) : s;
 }

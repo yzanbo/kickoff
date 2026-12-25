@@ -3,6 +3,7 @@ import { addLater, dropReserved, moveReservedTop } from "@shared/chat/outbox";
 import { isMoveRow, reservedRowOf, type MoveReservation, type ReservedRow, type StatusBefore } from "@shared/chat/reservation";
 import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { answerRestartQueue, deliverNext, heldByNote, parkNow, pumpLater } from "./outbox";
+import { recoveryStep } from "./recovery";
 import { beginReserved, makingReserved, markMoved, patchReserved } from "./reservation";
 import { putBack } from "./sending";
 import { isBusy, providerHandoffAllows } from "./state";
@@ -97,9 +98,14 @@ function startOf(s: ChatRunState, e: Extract<ReservedEvent, { type: "reserved_st
   if (ahead > 0 && !e.confirmed) return reject(s, effects, 409, `予約より前にある ${ahead} 件の指示は、移った先で動くことになります。確かめてから始めてください`);
   restoreStatus(row, effects);
   s = { ...s, outbox: moveReservedTop(s.outbox, row.id) };
+  // 起動したときの「止まった作業を続けるか」は取り下げる（残すと、準備を待つ間に［続ける］が先に、移る前の場所で始まる）。送信待ちを送るかは、聞いたままにする
+  s = recoveryStep(s, { type: "forget_interrupted" }, env, effects);
   if (row.move.stage === "moved") return parked(pumpLater(patchReserved(s, row.id, { wait: null, error: null, untrusted: false }), env, effects));
+  // 自分で移すことを選んだので、止まった作業の再開はやめる（準備を待つ間に残すと、再開が始まる・再開をやめる答えで予約まで止まる）。待つ理由が付くので、下で消す前に行う
+  s = recoveryStep(s, { type: "forget_recovery" }, env, effects);
   // 作りかけ（work）は、用意に入ってから片付ける
-  s = patchReserved(s, row.id, { ...e.change, stage: "waiting", wait: null, error: null, fix: null, before: null, cleanup_failed: false });
+  s = patchReserved(s, row.id, { ...e.change, stage: "waiting", wait: null, error: null, fix: null, before: null, cleanup_failed: false, start_pressed: true });
+  // 準備を待つなら、押したことを残す（済んだときに、一時停止などを見ずに始める。outbox.ts の pumpLater）
   return heldByNote(s, env) ?? beginReserved(s, rowOf(s, row.id)!, effects);
 }
 

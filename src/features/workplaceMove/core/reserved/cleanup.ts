@@ -12,7 +12,7 @@ import type { ChatStoreDeps, MoveBases } from "@/features/chat/core/index";
 import { holderFinder } from "@/foundation/core/system/paths";
 import { applyCarry, carriedFiles, carryMissing, findStash, pathsOverlap, stagedNames, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import { restoreStashed } from "@/foundation/core/workplace/carryStash";
-import { cutOffWorktree, releaseCutOff, touchedByOthers, type CutOff, type OwnWrites } from "@/foundation/core/workplace/cutOff";
+import { cutOffWorktree, envStarted, releaseCutOff, touchedByOthers, type CutOff, type OwnWrites } from "@/foundation/core/workplace/cutOff";
 import { dropWorktreeRecord, folderStateOf, missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import { git } from "@/foundation/core/workplace/git";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
@@ -151,8 +151,8 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, 
   const failed = { note: failedNote(branch), done: false };
   const tip = await shaOf(repo, localRef(branch));
   const found = list.find((w) => w.path === folder);
-  // ブランチのない状態で使っていたら、記録を外すと中のコミットを見つけられなくなるので、下で残す
-  const gone = found !== undefined && found.branch !== null && !fs.existsSync(found.root);
+  // ブランチのない状態で使っていたら、記録を外すと中のコミットを見つけられなくなる。別のブランチなら、動かしただけのほかのワークツリーかもしれない。どちらも下で残す
+  const gone = found !== undefined && found.branch === branch && !fs.existsSync(found.root);
   if (gone) {
     const stuck = await dropGone(repo, found);
     if (stuck !== null) return { note: `${failedNote(branch)}（${stuck}）`, done: false };
@@ -176,7 +176,8 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, 
   }
   const cut = await cutOffWorktree(repo, made.root);
   const partial: CleanupResult = cut !== null || !work.ready ? { ...kept, note: `${kept.note}${PARTIAL_NOTE}`, left: "part" } : { ...kept, left: "whole" };
-  const writes: OwnWrites = (file) => deps.workplace.creator().writes(file);
+  const env = await envStarted(repo, made.root);
+  const writes: OwnWrites = (file) => deps.workplace.creator().writes(file, env);
   if (!(await asMade(repo, made, work, { tip, cut, own: writes })) || (ours && (await reserved(deps, repo, branch, own)))) return keep(repo, made.root, work, partial);
   // 待ちを挟まない確かめは、消す直前に行う
   if (inUse(deps, made.root) || deps.moveBases.movingTo(made.root, own) !== null || (deps.terminals()?.in(folder, null) ?? []).length > 0) return keep(repo, made.root, work, partial);

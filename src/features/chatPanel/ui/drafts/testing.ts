@@ -51,30 +51,29 @@ export const marked = () => readSetting(storage.settings.returnedAppended);
 /** 待っている約束の続きを済ませる */
 export const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-/** here のウィンドウで受け取り始める（left はコアに残っているもの。1 回だけ渡す。taking は受け取る直前に呼ぶ。投げれば通信の失敗） */
-export function start({ here = MAIN_WINDOW_ID, left = [] as ReturnedDraft[], forget = (_id: number) => {}, taking = (_id: number) => {} } = {}) {
+/** here のウィンドウで受け取り始める（left はコアに残っているもの。1 回だけ渡す。taking は受け取る直前に呼ぶ。投げれば通信の失敗。rest = コアに残っているもの・turns = 内容ごとの番は、2 つのウィンドウを動かすときに同じものを渡す） */
+export function start({ here = MAIN_WINDOW_ID, left = [] as ReturnedDraft[], forget = (_id: number) => {}, taking = (_id: number) => {}, rest = new Map<number, ReturnedDraft>(left.map((d: ReturnedDraft) => [d.id, d])), turns = new Map<number, Promise<unknown>>() } = {}) {
   useChatPanelTestStore();
   useTestContributions([chatDrafts.item({ id: "test", families: [], forget })]);
   const timers = createFakeScheduler();
   const told: string[] = [];
-  const rest = new Map(left.map((d) => [d.id, d]));
+  const notified: string[] = [];
   const take = async (id: number) => {
     taking(id);
     const draft = rest.get(id) ?? null;
     rest.delete(id);
     return draft;
   };
-  let turn: Promise<unknown> = Promise.resolve();
-  const exclusive = <T>(_id: number, run: () => Promise<T>): Promise<T> => {
-    const mine = turn.then(run);
-    turn = mine.catch(() => {});
+  const exclusive = <T>(id: number, run: () => Promise<T>): Promise<T> => {
+    const mine = (turns.get(id) ?? Promise.resolve()).then(run);
+    turns.set(id, mine.catch(() => {}));
     return mine;
   };
-  const stop = startReturnedDrafts({ here, timers, take, exclusive, list: () => Promise.resolve([...rest.values()]), tell: (message) => void told.push(message) });
+  const stop = startReturnedDrafts({ here, timers, take, exclusive, list: () => Promise.resolve([...rest.values()]), tell: (message) => void told.push(message), notify: (message) => void notified.push(message) });
   onTestFinished(stop);
   const publish = (draft: ReturnedDraft) => {
     rest.set(draft.id, draft);
     publishServerEvent({ type: "returned_draft", draft });
   };
-  return { timers, rest, publish, told, stop };
+  return { timers, rest, publish, told, notified, stop };
 }

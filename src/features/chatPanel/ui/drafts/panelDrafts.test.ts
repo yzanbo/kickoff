@@ -5,7 +5,7 @@ import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { closeTab, dispatchPanel, focusedTabOf, newChatTab, openTab, panelStateOf } from "@/features/panel/ui";
 import type { Attachment } from "@shared/chat/types";
-import { draftFiles, hasUploading, newChatComposerDraft } from "@/features/composer/ui";
+import { draftFiles, hasUploading, newChatComposerDraft, patchNewChatDraft } from "@/features/composer/ui";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
 import { discardDraft, draftGroupOf, draftOfPanelTab, moveDraftToProject, openDraft, openNewChat, placedDrafts, setDraftGroup, setDraftTitle, togglePinDraft } from "./panelDrafts";
 
@@ -77,6 +77,22 @@ test("下書きを別のプロジェクトへ移すと、移す先のパネル�
   draftFiles(newChatComposerDraft(moved)).clear();
   assert.deepEqual(draftOf(moved), { key: moved, projectId: 8, text: "書きかけ", attachments: undefined, title: "名前", pinned: true, panel: "", showing: false });
   assert.equal(draftOf(key), undefined);
+  discardDraft({ panel: "kanban:8", key: moved });
+});
+
+test("下書きを別のプロジェクトへ移すと、ほかのウィンドウがアップロードしている添付は、移した先で失敗と見せる（黙って消さない・待ち続けない）", () => {
+  const store = useChatPanelTestStore();
+  onTestFinished(store.mount("kanban:8"));
+  const key = openNewChat("kanban:7", { projectId: 7 }, undefined, { text: "書きかけ" });
+  // このウィンドウのアップロードもあり、そちらは付いていく
+  const own = Promise.withResolvers<Attachment>();
+  draftFiles(newChatComposerDraft(key)).add(new File([], "表.csv"), () => own.promise);
+  patchNewChatDraft(key, { waiting: [...(draftOf(key)?.waiting ?? []), { key: "図", name: "図.png", mime: "image/png", size: 1, window: "win" }] });
+  moveDraftToProject({ panel: "kanban:7", key }, 8);
+  const [moved] = keys("kanban:8");
+  const files = draftFiles(newChatComposerDraft(moved)).list();
+  assert.deepEqual(files.map((f) => [f.file.name, f.error !== undefined]), [["図.png", true], ["表.csv", false]]);
+  draftFiles(newChatComposerDraft(moved)).clear();
   discardDraft({ panel: "kanban:8", key: moved });
 });
 

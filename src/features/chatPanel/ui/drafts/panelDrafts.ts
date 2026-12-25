@@ -23,8 +23,10 @@ import {
 import { chatsPanel, type NewChatSeed } from "@/features/chat/ui";
 import {
   createNewChatDraft,
+  cutWaiting,
   discardNewChatDraft,
   draftBodyOf,
+  draftFiles,
   draftMoved,
   draftTitleOf,
   newChatComposerDraft,
@@ -191,8 +193,16 @@ export function moveDraftToProject(draft: DraftRef, projectId: number) {
   const from = newChatDraft(draft.key);
   if (!from || from.projectId === projectId) return;
   const key = newTabKey("new");
+  const elsewhere = draftFiles(newChatComposerDraft(draft.key)).list().flatMap((f) => f.elsewhere ?? []);
   // 送信待ちから始めたとき（seed）の案内は出さないよう、書きかけの文と添付は下書きの中身として入れる
-  createNewChatDraft(key, { projectId }, undefined, { text: from.text, attachments: from.attachments, title: from.title, pinned: from.pinned });
+  createNewChatDraft(key, { projectId }, undefined, {
+    text: from.text,
+    attachments: from.attachments,
+    title: from.title,
+    pinned: from.pinned,
+    // ほかのウィンドウのアップロードは、移した先を知らないので入らない（このウィンドウのものは、下の draftMoved で付いていく）
+    ...(elsewhere.length > 0 ? { waiting: cutWaiting(elsewhere, () => true) } : {}),
+  });
   // 書きかけに付いて生きるもの（要約の案）も移る先の下書きへ移す（元の下書きを消す前に）
   draftMoved(newChatComposerDraft(draft.key), newChatComposerDraft(key));
   const chats = chatsPanel(projectId);

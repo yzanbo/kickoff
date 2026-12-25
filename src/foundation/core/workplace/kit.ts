@@ -30,7 +30,7 @@ export type WorktreeHow = "branched" | "checked_out" | "reused";
 export interface WorktreeMaking {
   /** 止める合図（理由の例外を投げる）。止めたら、作りかけのワークツリー・ブランチ・写しかけのフォルダは残る（消してよいかは、頼んだ側が how を見て決める） */
   signal?: AbortSignal;
-  /** これから作る（まだ何も作っていない。もうあるワークツリーを使うときは呼ばない）。sha = 取り出すコミット（まだコミットがなければ null）。同じ名前のブランチをほかが先に作っていて断られたら、null でもう一度呼ぶ（何も作っていない） */
+  /** これから作る（まだ何も作っていない。もうあるワークツリーを使うときは呼ばない）。sha = 取り出すコミット（まだコミットがなければ null）。同じ名前のブランチをほかが先に作っていた・同じブランチをほかが同じ場所に取り出していたせいで断られたら、null でもう一度呼ぶ（何も作っていない） */
   onMaking?(plan: { how: Exclude<WorktreeHow, "reused">; sha: string | null } | null): void;
 }
 
@@ -42,8 +42,11 @@ export interface WorkplaceCreator {
    * 頼まれた元といまの様子が食い違えば作らずに断る。実行環境の用意（ポートの範囲など）もここで。base は作った元（取り出しただけなら null）。how = 作ったもの（片付けで消してよいのは branched だけ）
    */
   createWorktree(target: { projectId: number; repoPath: string }, branch: string, origin: { base: WorktreeBase | null; fromDir: string; onlyNew: boolean }, making?: WorktreeMaking): Promise<{ folder: string; base: ResolvedBase | null; how: WorktreeHow }>;
-  /** 作るときに Kickoff が書く、Git で無視しているものか（ワークツリーの一番上からの相対。フォルダは「/」で終わる）。作りかけに、ほかの人が手を入れたかを見分ける */
-  writes(file: string): boolean;
+  /**
+   * 作るときに Kickoff が書く、Git で無視しているものか（ワークツリーの一番上からの相対。フォルダは「/」で終わる）。作りかけに、ほかの人が手を入れたかを見分ける。
+   * env = 実行環境のファイルを書き始めていたか（まだなら、.env などは数えない）
+   */
+  writes(file: string, env: boolean): boolean;
 }
 
 export interface WorkplaceKit {

@@ -171,3 +171,49 @@ test("作業場所の片付け中なら、予約を進められない印を付�
   const none = (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, later: [] } });
   assert.deepEqual([reservedQueue(() => {}, true).workplace_held, reservedQueue(() => {}).workplace_held, reservedQueue(none, true).workplace_held], [true, undefined, undefined]);
 });
+
+test("圧縮の作業でも、予約より前の送信待ちにふつうの指示が残っていれば、それが送られて終わるので予約も動く", () => {
+  const plain = newMessage(env, "前", {}, []);
+  const follows = (front: QueuedMessage[], now: QueuedMessage[] = []) =>
+    reservedQueue((r) => {
+      turn({ turn: "compact" })(r);
+      r.commit({ ...r.run, outbox: { ...r.outbox, later: [...front, ...r.outbox.later], now } });
+    }).reserved_follows === true;
+  assert.equal(follows([plain]), true);
+  // 圧縮・消去の行だけでは、頼んだ作業が終わったことにならない。預かりは、圧縮後指示の作業に足されることがあるので、動くとは言わない
+  assert.deepEqual([follows([{ ...plain, compact: true }]), follows([{ ...plain, clear: true }]), follows([], [plain])], [false, false, false]);
+});
+
+test("［移って始める］を押して準備を待つ予約の待つ理由: 一時停止・線・起動したときの確かめは見ずに、ノートの準備を出す", () => {
+  const note = (r: ChatRun) => r.commit({ ...r.run, gates: { ...r.run.gates, note: true } });
+  for (const hold of [boxOf({ paused: true }), boxOf({ stops: [0] }), asking(true)]) {
+    assert.equal(reservedQueue((r) => [moveOf({ wait: null, start_pressed: true }), hold, note].forEach((a) => a(r))).waiting, "note");
+  }
+});
+
+test("前のふつうの指示がノートの準備・作業場所の片付けだけを待っているなら、止まって待つ予約も、済めば続けて動く。ほかの待ち・圧縮だけなら動くと言わない", () => {
+  const plain = newMessage(env, "前", {}, []);
+  const gate = (patch: Partial<ChatRun["run"]["gates"]>) => (r: ChatRun) => r.commit({ ...r.run, gates: { ...r.run.gates, ...patch } });
+  const queue = (front: QueuedMessage[], ...arrange: ((r: ChatRun) => void)[]) =>
+    reservedQueue((r) => {
+      r.commit({ ...r.run, outbox: { ...r.outbox, later: [...front, ...r.outbox.later] } });
+      arrange.forEach((a) => a(r));
+    });
+  const follows = (front: QueuedMessage[], ...arrange: ((r: ChatRun) => void)[]) => queue(front, ...arrange).reserved_follows === true;
+  const editing = (r: ChatRun) => r.commit({ ...r.run, editing: { ...r.run.editing, later: [plain.id] } });
+  assert.deepEqual([follows([plain], gate({ note: true })), follows([plain], gate({ workplace: true }))], [true, true]);
+  assert.deepEqual(
+    [follows([plain]), follows([plain], gate({ trust: true })), follows([plain], gate({ note: true, trust: true })), follows([{ ...plain, compact: true }], gate({ note: true })), follows([], gate({ note: true }))],
+    [false, false, false, false, false],
+  );
+  assert.deepEqual(
+    [boxOf({ paused: true }), boxOf({ stops: [1] }), asking(true), recovering, editing].map((hold) => follows([plain], gate({ note: true }), hold)),
+    [false, false, false, false, false],
+  );
+});
+
+test("移る前の予約が頭なら、前にいた指示が残した信頼の印を待つ理由にしない（信頼は移った先で見る）。移り終えた予約なら出す", () => {
+  const waiting = (move: Partial<MoveReservation>, note = false) =>
+    reservedQueue((r) => [moveOf({ wait: null, ...move }), (x: ChatRun) => x.commit({ ...x.run, gates: { ...x.run.gates, trust: true, note } })].forEach((a) => a(r))).waiting;
+  assert.deepEqual([waiting({}), waiting({}, true), waiting({ start_pressed: true }, true), waiting({ stage: "moved" })], [null, "note", "note", "trust"]);
+});

@@ -3,8 +3,8 @@
 import { asksInTurn } from "@shared/chat/approvalTypes";
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
 import type { QueueState } from "@shared/chat/chatLive";
-import { heldAfter } from "@shared/chat/queueHold";
-import type { ReservedRow } from "@shared/chat/reservation";
+import { behindReservation, heldAfter } from "@shared/chat/queueHold";
+import { skipsHold, type ReservedRow } from "@shared/chat/reservation";
 import { reservationProceeds, reservationViewOf } from "@shared/chat/reservationView";
 import { chatName, type Chat, type QueuedMessage } from "@shared/chat/types";
 import type { QueuedStuck, TaskLock } from "@shared/tasks/lock";
@@ -62,9 +62,7 @@ function sendsAfterStop(queue: QueueState): boolean {
 
 /** 送信待ちの at 番目が、いまの作業が最後まで終わっても送られない理由（順に送られるなら null） */
 function stuckAt(queue: QueueState, at: number): QueuedStuck | null {
-  const before = queue.messages.slice(0, at);
-  // 前の作業が止まって待つ予約も、いまの作業が終われば動くなら待っていない
-  if (!queue.reserved_follows && before.some((m) => m.move && m.move.wait !== null)) return "reservation";
+  if (behindReservation(queue, at)) return "reservation";
   return heldAfter(queue, at);
 }
 
@@ -130,7 +128,7 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
     const chat = { id: worker.id, name: chatName(worker, "ui") };
     const ahead = Math.max(0, queue.messages.findIndex((m) => m.id === row.id));
     const { waiting } = queue;
-    const follows = row.move.wait === null && (row.move.stage === "moved" || heldAfter(queue, ahead) === null);
+    const follows = skipsHold(row.move, ahead) || queue.reserved_follows === true || (row.move.wait === null && heldAfter(queue, ahead) === null);
     if (follows && (waiting === "note" || waiting === "workplace")) return { kind: "queue", chat, reason: waiting };
     const { text, error } = reservationViewOf(row, { queue, ahead, working: d.runner.isBusy(worker.id) });
     return { kind: "reservation", chat, text, error };

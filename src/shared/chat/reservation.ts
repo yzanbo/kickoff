@@ -67,6 +67,8 @@ export interface MoveReservation {
   cleanup_failed?: boolean;
   /** 移った先が信頼されていない（答えを待たない理由）ので送らなかった。信頼に変わったら、この印のある予約だけを自動で送る */
   untrusted?: boolean;
+  /** 準備（ノートなど）を待つ間に［移って始める］を押した。済んだら、一時停止・線・起動したときの確かめを見ずに、この予約だけを始める */
+  start_pressed?: boolean;
   /** 用意を待つ間に、人がチャットの名前を変えた（取りやめて新しいチャットの画面へ戻すとき、その名前も戻す） */
   renamed?: boolean;
 }
@@ -131,6 +133,13 @@ export function isUnplaced(later: readonly QueuedMessage[]): boolean {
   return row !== null && row.move.new_chat && row.move.stage !== "moved";
 }
 
+/** 一時停止・線・起動したときの確かめを見ずに進む予約か: 移り終えたもの・準備を待つ間に［移って始める］を押したもの（ahead = 前に並ぶ指示の数。前に指示があれば、それと一緒に止まる） */
+export const skipsHold = ({ stage, wait, start_pressed }: Pick<MoveReservation, "stage" | "wait" | "start_pressed">, ahead: number): boolean => ahead === 0 && wait === null && (stage === "moved" || start_pressed === true);
+
+/** 準備を待つ間に押した［移って始める］を取り消す（押したあとで送信待ちを止めたとき。残すと、止めたのに予約が始まる）。押した予約がなければ同じ並び */
+export const unpressStart = (later: QueuedMessage[]): QueuedMessage[] =>
+  later.some((m) => m.move?.start_pressed) ? later.map((m) => (m.move?.start_pressed ? { ...m, move: { ...m.move, start_pressed: false } } : m)) : later;
+
 /** 作業場所を用意している途中か（人の答えを待っている・取りやめている途中なら含めない） */
 export const isMakingMove = ({ stage, wait }: Pick<MoveReservation, "stage" | "wait">): boolean => wait === null && (stage === "making" || stage === "made");
 
@@ -188,7 +197,7 @@ export const isUnreadableMove = ({ to }: Pick<MoveReservation, "to">): boolean =
 export function restoreRow(m: QueuedMessage): QueuedMessage {
   if (m.move === undefined) return m;
   if (!isReadable(m.move)) return { ...m, move: salvaged(m.move) };
-  const { untrusted: _asked, ...move } = m.move;
+  const { untrusted: _asked, start_pressed: _pressed, ...move } = m.move;
   const { stage, wait } = move;
   if (wait === "cancelling" && stage !== "moved") return { ...m, move: { ...move, wait: "failed", error: "取りやめている途中で、アプリが終了しました", cleanup_failed: true } };
   return { ...m, move: { ...move, wait: stage === "moved" ? "unsent" : wait === "failed" ? "failed" : "restarted" } };

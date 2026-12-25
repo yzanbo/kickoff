@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_QUEUE_STATE, type QueueState } from "@shared/chat/chatLive";
+import { newReservation, type MoveReservation } from "@shared/chat/reservation";
 import { makeQueuedMessage } from "@shared/chat/testing";
 import { noteQueueOf } from "./noteQueue";
 
@@ -36,4 +37,14 @@ test("noteQueueOf: これから足す指示は、止めている・途中に線�
   assert.equal(blocked({ waiting: "hold" }), true);
   // 送信待ちが空でも、止めてあれば足した指示は送られない
   assert.equal(blocked({ messages: [], waiting: null, paused: true }), true);
+});
+
+test("noteQueueOf: 人の答えを待つ予約の後ろに足す指示は、作業が終わっても送られない。いまの作業が終われば動く予約の後ろなら送られる", () => {
+  const move = (patch: Partial<MoveReservation>) => makeQueuedMessage("移る", { move: { ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: "/w", carry: false, new_chat: false, move_only: false }), ...patch } });
+  const blocked = (patch: Partial<MoveReservation>, queue: Partial<QueueState> = {}) => noteQueueOf({ ...EMPTY_QUEUE_STATE, messages: [move(patch)], waiting: "busy", ...queue }).blocked;
+  assert.deepEqual([blocked({ wait: "stopped" }), blocked({ wait: "stopped" }, { reserved_follows: true }), blocked({})], [true, false, false]);
+  const start = (patch: Partial<MoveReservation>, queue: Partial<QueueState> = {}) => noteQueueOf({ ...EMPTY_QUEUE_STATE, messages: [move(patch), ...messages], waiting: "busy", ...queue }).start;
+  assert.deepEqual([start({ wait: "stopped" }), start({ wait: "failed" }), start({ wait: "stopped" }, { reserved_follows: true }), start({})], ["other", "other", "auto", "auto"]);
+  // ［移って始める］を押して準備を待つ予約は、止めてあっても始まる
+  assert.equal(noteQueueOf({ ...EMPTY_QUEUE_STATE, messages: [move({ start_pressed: true })], waiting: "note", paused: true }).start, "auto");
 });
