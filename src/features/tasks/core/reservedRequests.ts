@@ -20,8 +20,8 @@ export interface ReservedRequestDeps {
 export type ReservedRequests = ReturnType<typeof createReservedRequests>;
 
 export function createReservedRequests({ runner, taskOf, cancels, warn }: ReservedRequestDeps) {
-  /** 頼み直している途中のタスク（送れなければ前の依頼へ戻るので、その予約をまだ外さない） */
-  const asking = new Set<number>();
+  /** 頼み直している途中のタスクと、その数（送れなければ前の依頼へ戻るので、その予約をまだ外さない。2 つのウィンドウから続けて頼むと重なる） */
+  const asking = new Map<number, number>();
   const current = (mark: TaskRequestMark): boolean => isCurrentRequest(mark, taskOf(mark.task_id));
   /** chatIds のうち、which に当たるタスクの依頼の予約があるもの */
   const heldBy = (chatIds: readonly number[], which: (taskId: number) => boolean): number[] =>
@@ -72,12 +72,13 @@ export function createReservedRequests({ runner, taskOf, cancels, warn }: Reserv
     dropOutdated,
     /** 頼み直している間（ask が終わるまで）、そのタスクの前の予約を外さない。送れたか戻したあとに見直す */
     async whileAsking<T>(taskId: number, ask: () => Promise<T>): Promise<T> {
-      if (asking.has(taskId)) return ask();
-      asking.add(taskId);
+      asking.set(taskId, (asking.get(taskId) ?? 0) + 1);
       try {
         return await ask();
       } finally {
-        asking.delete(taskId);
+        const rest = (asking.get(taskId) ?? 1) - 1;
+        if (rest > 0) asking.set(taskId, rest);
+        else asking.delete(taskId);
         dropOutdated();
       }
     },

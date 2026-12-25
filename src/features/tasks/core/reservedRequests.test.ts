@@ -31,6 +31,32 @@ test("自動の再開の保留: 予約を送るときに取り消す作業のあ
   assert.equal(holds(7, { request_number: 4, worker_chat_id: 7 }, 7), false);
 });
 
+test("頼み直している間は、古くなった予約を外さない。重なって頼んだら、最後の 1 つが終わってから外す。外すのに失敗しても、頼んだ結果はそのまま", async () => {
+  const dropped: string[] = [];
+  const warned: string[] = [];
+  let broken = false;
+  const runner = {
+    allReservations: () => [{ chatId: 9, row: reservedRow(null) }],
+    dropOutdated: (_chatId: number, rowId: string) => {
+      if (broken) throw new Error("書けません");
+      dropped.push(rowId);
+    },
+  } as never;
+  const requests = createReservedRequests({ runner, taskOf: () => ({ ...TASK, request_number: 4 }), cancels: () => false, warn: (message) => void warned.push(message) });
+  const asks = [Promise.withResolvers<string>(), Promise.withResolvers<string>()];
+  const [first, second] = asks.map(({ promise }) => requests.whileAsking(TASK.id, () => promise));
+  requests.dropOutdated();
+  asks[0]?.resolve("1");
+  await first;
+  requests.dropOutdated();
+  assert.deepEqual(dropped, []);
+  asks[1]?.resolve("2");
+  await second;
+  assert.deepEqual(dropped, ["r1"]);
+  broken = true;
+  assert.deepEqual([await requests.whileAsking(TASK.id, async () => "送れた"), warned.length], ["送れた", 1]);
+});
+
 test("予約の用意で作業中に数えているだけかは、人の答えを待つ予約では false（作業中なのは、そのチャットのほかの指示）", () => {
   const preparing = (patch: Partial<ReservedRow["move"]>) => {
     const row = reservedRow(null);
