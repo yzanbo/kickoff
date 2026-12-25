@@ -24,6 +24,8 @@ import { createWorkspace, initGitRepo, inspectWorkspace, prepareImportedWorkspac
 export interface ProjectHooks {
   /** 触れないチャットがあるか（作業中・作業場所の片付け中。なければ null。chat が登録） */
   occupiedBy(projectId: number): Occupied | null;
+  /** チャットの待っている仕事のために、フォルダごと変わる操作を断る理由（なければ null。chat が登録: 作業場所を移す予約） */
+  chatLock(projectId: number): string | null;
   /** そのプロジェクトのチャットを、まとめて作業中に数えている間に fn を行う（chat が登録。触れないチャットがないことは、呼ぶ側が待ちを挟まずに確かめておく） */
   holdChats<T>(projectId: number, fn: () => Promise<T>): Promise<T>;
   /** ノートのフォルダごと変わる・消える・しまう操作を断る理由（なければ null。meetingRecording が登録: 録音中・話者を付けている間のノートがある） */
@@ -65,11 +67,13 @@ type DefaultedNewProject = Omit<NewProjectBody, "idea" | "init_git"> & { idea: s
 /** 取り込みの入力（省いた項目は既定を入れたあと） */
 type DefaultedImportProject = Omit<ImportProjectBody, "init_git"> & { init_git: boolean };
 
-/** プロジェクトに作業中・作業場所の片付け中のチャットがあれば 409（フォルダを変える・git の管理を始めるなど、フォルダごと変わる操作の前に） */
+/** プロジェクトに作業中・作業場所の片付け中のチャットや、待っている仕事のあるチャットがあれば 409（フォルダを変える・git の管理を始めるなど、フォルダごと変わる操作の前に） */
 export function requireNoBusyChat(ctx: ProjectsCtx, projectId: number, refusal: string) {
   const occupied = ctx.hooks.occupiedBy(projectId);
   if (occupied === "held") throw new Conflict(WORKPLACE_HELD_NOTE);
   if (occupied === "busy") throw new Conflict(`作業中のチャットがあるので、${refusal}。終わってから（または中断してから）行ってください`);
+  const reason = ctx.hooks.chatLock(projectId);
+  if (reason) throw new Conflict(`${reason}ので、${refusal}。済むか、やめてから行ってください`);
 }
 
 /** ノートのフォルダを動かせない間なら 409（中で動いている録音などが、ノートを見失わない・しまったプロジェクトに書き続けないように） */

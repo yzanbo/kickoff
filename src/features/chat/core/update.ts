@@ -40,8 +40,8 @@ export type ChatChange = { kind: "title"; from: string; to: string } | { kind: "
 /** 決まりが読むもの */
 export interface ChatUpdateDeps {
   store: Pick<ChatStoreDeps, "chats" | "groups">;
-  /** 作業中なら Conflict で断る（アーカイブ） */
-  requireIdle(chatId: number, action: string): void;
+  /** 作業中か、作業場所を移す予約があれば Conflict で断る（アーカイブ） */
+  requireNoWork(chatId: number, action: string): void;
 }
 
 /**
@@ -106,9 +106,9 @@ export function archiveChatFamily(d: ChatUpdateDeps, chat: Chat): void {
   d.store.chats.archive(chat.id, true);
 }
 
-/** まだしまっていない自分と子孫が作業中でないか */
+/** まだしまっていない自分と子孫が作業中でないか・作業場所を移す予約がないか */
 function requireFamilyIdle(d: ChatUpdateDeps, chat: Chat): void {
-  for (const c of [chat, ...descendantsOf(d.store.chats, chat.id)]) if (c.archived_at === null) d.requireIdle(c.id, "アーカイブ");
+  for (const c of [chat, ...descendantsOf(d.store.chats, chat.id)]) if (c.archived_at === null) d.requireNoWork(c.id, "アーカイブ");
 }
 
 /** チャットを変えるルートで断る理由の応答（名前の空・長さは本文の確かめが先に 400 にする） */

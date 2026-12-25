@@ -37,7 +37,8 @@ import { newChatStarter } from "./newChat";
 import { awaitingSessionIds } from "@/features/trash/core/index";
 import type { SessionHolders } from "./sessions/sessionUse";
 
-export type { ChatRunner, ChatRunPort } from "./run/runner";
+export type { ChatRunner } from "./run/runner";
+export type { ChatRunPort } from "./run/runnerTypes";
 export { requireFree, WorkplaceHeld } from "./run/workplaceHolds";
 export type { WorkplaceHold } from "./holdMark";
 export type { StartNewChat } from "./newChat";
@@ -59,6 +60,7 @@ export { continuationAt, copyExactly, copyPlanOf, keptBoundaries, prepareContinu
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type CopiedSession, type SessionTrash } from "./sessionSwitch";
 export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateAt, QueueGateCheck, TrustCheck } from "./ports";
+export { ReservedMoveError, type PlannedMove, type ReservedMover, type ReservedStop } from "./reservedMover";
 export { updateChat } from "./update";
 export type { ChatStoreDeps, ChatStores, SessionCopyStores } from "./stores";
 export { attachmentSourceSchema, CONTENT_REQUIRED, firstMessageShape, hasContent, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
@@ -182,6 +184,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       provideTrustGate: (gate) => runner.provide({ trustGate: gate }),
       provideNoteGate: (gate) => runner.provide({ noteGate: gate }),
+      provideReservedMover: (reservedMover) => runner.provide({ reservedMover }),
       registerQueueGate: (gate) => runner.registerQueueGate(gate),
       addTurnContributor: (c) => void contributors.push(c),
       onForget: (fn) => runner.onForget(fn),

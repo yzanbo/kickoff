@@ -2,6 +2,7 @@ import type { ChatOptionsPatch, EffortLevel, PermissionMode, ProviderId, RunOpti
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { MessageMarks } from "./chatEvent";
 import type { ChatTask } from "./chatTask";
+import type { MoveReservation } from "./reservation";
 
 // チャット（エージェントとの会話）: 実行ごとの選択肢・カンバンの列・エージェントの状態・記録されるイベント
 /** 実行ごとに選べるオプション（チャット欄の選択）と、その一部（定義は値の一覧の隣 @shared/settings/types。設定・AI の画面も読む） */
@@ -246,6 +247,8 @@ export interface QueuedMessage extends MessageMarks {
   gate?: QueueGateMeta;
   /** 止まった作業の続き（自動の再開・起動したときの確かめで続ける指示・圧縮後指示・予約した移動のあとの続き）が引き継ぐ一続きの作業（ほかは新しく始める） */
   work_chain?: WorkChain;
+  /** 作業場所を移してから送る予約（reservation.ts） */
+  move?: MoveReservation;
 }
 
 /**

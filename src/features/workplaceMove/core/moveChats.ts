@@ -123,6 +123,24 @@ export async function moveChats(deps: WorkplaceMoveDeps, moves: readonly ChatMov
   return moved;
 }
 
+/**
+ * 新しいチャットの初めの作業場所を決める（まだ何も送っていないので、写す会話も、残す区切りもない。場所とブランチだけを書く）
+ */
+export async function placeChat({ store, bus, moved }: WorkplaceMoveDeps, chatId: number, worktreePath: string | null, { confirm, along, committed }: MoveWrites): Promise<void> {
+  const chat = store.chats.get(chatId);
+  const project = chat && store.projects.get(chat.project_id);
+  if (!chat || !project) throw new NotFound("チャットが見つかりません");
+  const from: WorkplaceRef = { project_id: project.id, worktree_path: chat.worktree_path, branch: chat.branch, dir: workdirOf(chat, project) };
+  const branch = await branchAt(worktreePath ?? project.repo_path, null);
+  confirm?.();
+  writeAndNotify({ db: store.db, bus }, () => {
+    store.chats.write(chatId, { worktree_path: worktreePath, branch });
+    along?.();
+  }, committed);
+  notifySafely("workplace-move", () => store.chats.publish(store.chats.get(chatId)!));
+  notifySafely("workplace-move", () => moved?.(chatId, from));
+}
+
 /** 作業フォルダのいまのブランチ（読めなければ控えのブランチ・null） */
 async function branchAt(dir: string, fallback: string | null): Promise<string | null> {
   return (await currentBranch(dir)) || fallback;

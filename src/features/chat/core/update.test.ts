@@ -16,7 +16,7 @@ function setup(busy: number[] = []) {
   const child = store.chats.create({ project_id: project.id, provider: "claude", title: "子", status: "completed", parent_chat_id: parent.id });
   const d = {
     store,
-    requireIdle: (id: number) => {
+    requireNoWork: (id: number) => {
       if (busy.includes(id)) throw new Conflict("作業中");
     },
   };

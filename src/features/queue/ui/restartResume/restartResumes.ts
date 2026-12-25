@@ -23,12 +23,12 @@ function applyChatLive(list: RestartResume[], event: ServerEvent<"chat_live">): 
   if (index < 0) return list;
   const { restart_resume: resume, queue } = event.live;
   const queued = resume !== null && resume.queued && queue.messages.length > 0;
-  if (!resume || (!queued && !resume.interrupted)) return list.filter((r) => r.chat_id !== event.chat_id);
+  const reserved = resume?.reserved === true;
+  const listed = queued || reserved;
+  if (!resume || (!listed && !resume.interrupted)) return list.filter((r) => r.chat_id !== event.chat_id);
   const prev = list[index];
-  const next = queued
-    ? { interrupted: resume.interrupted, queued, messages: queue.messages, stops: queue.stops }
-    : { interrupted: resume.interrupted, queued, messages: [], stops: [] };
-  if (prev.interrupted === next.interrupted && prev.queued === next.queued && (queued ? prev.messages === queue.messages && prev.stops === queue.stops : prev.messages.length === 0)) return list;
+  const next = { interrupted: resume.interrupted, queued, reserved, messages: listed ? queue.messages : [], stops: listed ? queue.stops : [] };
+  if (prev.interrupted === next.interrupted && prev.queued === next.queued && prev.reserved === next.reserved && (listed ? prev.messages === queue.messages && prev.stops === queue.stops : prev.messages.length === 0)) return list;
   return list.map((r, i) => (i === index ? { ...r, ...next } : r));
 }
 

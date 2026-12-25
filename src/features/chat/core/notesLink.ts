@@ -38,7 +38,7 @@ export function createNoteChatLink(deps: ChatTrashDeps & { store: Pick<ChatStore
       const chats = deps.store.chats.noteChats(projectId, path);
       const family = chats.flatMap((chat) => [chat, ...descendantsOf(deps.store.chats, chat.id)]);
       // 変える前に全部（子孫も）を確かめる（途中で 409 になって一部だけ外れないように）
-      if (how === "trash") for (const c of family) deps.runner.requireIdle(c.id, "削除");
+      if (how === "trash") for (const c of family) deps.runner.requireNoWork(c.id, "削除");
       // 1 つの取引に（途中で失敗したら、外した・ゴミ箱に入れたチャットも全部戻す）。作業中の状態を捨てるのは取引を終えてから
       let trashed: number[];
       try {

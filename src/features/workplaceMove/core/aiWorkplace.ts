@@ -18,7 +18,8 @@ import { carryChanges, carryRefusal } from "@/foundation/core/workplace/carry";
 import { keepMoveBase } from "@/foundation/core/workplace/carryBackup";
 import { branchMatcher } from "@/foundation/core/workplace/reads";
 import { findNamedWorktree, listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
-import { newWorktreeLabel, type WorkplaceMovePlan } from "./reserve";
+import { newWorktreeLabel } from "@shared/chat/reservation";
+import type { WorkplaceMovePlan } from "./reserve";
 import { busyChatsIn, CHILD_PROJECT_MOVE_REFUSAL, terminalLabel } from "./target";
 import { runningTerminals, workplaceMoveBlocked, type WorkplaceUserMoveDeps } from "./userMove";
 

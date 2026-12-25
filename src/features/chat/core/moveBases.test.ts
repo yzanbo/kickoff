@@ -10,7 +10,7 @@ test("予約したチャットのリポジトリを読めなければ、消す�
   const folders = new Map([[1, dir], [2, "/Volumes/kickoff-test-no-disk/app"]]);
   const renamed: number[] = [];
   const bases = createMoveBases({
-    runner: { reservedBases: () => [1, 2].map((chatId) => ({ chatId, ref: "refs/heads/base" })), renameReservedBase: (chatId) => void renamed.push(chatId) },
+    runner: { reservedBases: () => [1, 2].map((chatId) => ({ chatId, ref: "refs/heads/base" })), renameReservedBase: (chatId) => void renamed.push(chatId), plannedFolders: () => [] },
     store: { chats: { get: (id: number) => makeChat(id, { project_id: id }) }, projects: { get: (id: number) => ({ repo_path: folders.get(id) }) } } as unknown as Parameters<typeof createMoveBases>[0]["store"],
   });
   await bases.renamed(dir, "base", "next");

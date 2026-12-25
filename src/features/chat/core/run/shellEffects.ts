@@ -57,6 +57,14 @@ export function executeShellEffect(shell: RunShell, chatId: number, run: ChatRun
     if (provider) shell.deps.usage.afterTurn(provider);
   } else if (effect.do === "run_turn_end_tasks" || effect.do === "drop_turn_end_tasks") {
     shell.hooks.turnEndTasks(chatId, run, effect);
+  } else if (
+    effect.do === "run_reserved" ||
+    effect.do === "abort_reserved" ||
+    effect.do === "clean_reserved" ||
+    effect.do === "reserved_failed" ||
+    effect.do === "restore_status"
+  ) {
+    shell.reservations.run(chatId, effect);
   } else if (effect.do === "ask_trust") {
     shell.trustAsks.ask(chatId, effect.message);
   }

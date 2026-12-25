@@ -276,6 +276,20 @@ ALTER TABLE chats ADD COLUMN ultracode INTEGER NOT NULL DEFAULT 0 CHECK (ultraco
 ALTER TABLE chats ADD COLUMN workflow_size TEXT;
 `;
 
+/**
+ * v54: 取りやめた予約の文・添付・選びを、画面へ戻すまで置く表（chat_id が NULL = 新しいチャットの画面へ、ほかはそのチャットの入力欄へ）。
+ * 受け取ると消すので、番号を使い回さない（使い回すと、前の番号を覚えた画面が別の文を受け取る）
+ */
+export const CHAT_SCHEMA_V54 = `
+CREATE TABLE chat_returned_drafts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  chat_id INTEGER REFERENCES chats(id) ON DELETE CASCADE,
+  body TEXT NOT NULL CHECK (json_valid(body) AND json_type(body) = 'object'),
+  created_at TEXT NOT NULL
+) STRICT;
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",

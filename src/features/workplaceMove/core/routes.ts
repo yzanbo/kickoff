@@ -23,7 +23,7 @@ const projectMoveSchema = z.object({
 
 export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "groups">;
-  runner: Pick<ChatRunner, "requireIdle" | "reservedFolders" | "cancelWorkplaceMove">;
+  runner: Pick<ChatRunner, "requireIdle" | "requireNoWork" | "reservedFolders" | "cancelWorkplaceMove">;
   mover: WorkplaceMover;
   chatParam: Param<Chat>;
 }
@@ -40,7 +40,7 @@ export function workplaceMoveRoutes({ store, runner, mover, terminals, workplace
       run: async ({ chatId: chat, body }) => {
         const target = requireProject(store, body.project_id);
         // もうそのプロジェクトにあれば、移すほかのことだけをする
-        if (target.id === chat.project_id) return updateChat({ store, requireIdle: (id, action) => runner.requireIdle(id, action) }, chat, { groupId: body.group_id, archived: body.archived });
+        if (target.id === chat.project_id) return updateChat({ store, requireNoWork: (id, action) => runner.requireNoWork(id, action) }, chat, { groupId: body.group_id, archived: body.archived });
         // 移せない先（アーカイブしたプロジェクト）は、作業中かを見るより前に理由を返す（移す関数の守りと同じ決まり）
         const refusal = moveTargetRefusal(target);
         if (refusal !== null) throw new Conflict(refusal);

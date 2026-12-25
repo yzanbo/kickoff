@@ -16,12 +16,14 @@ export async function assertSpelling(repo: string, branch: string): Promise<void
   if (real !== branch) throw new Invalid(`このワークツリーは、ブランチ「${real}」を「${branch}」という綴りで取り出しているので、ブランチごと消せません。ワークツリーの中で git switch ${real} を実行してからもう一度試すか、ブランチを残してワークツリーだけを消してください`);
 }
 
-export async function assertRemovable(repo: string, target: GitWorktree, facts: Facts, opts: Pick<FinishOptions, "force" | "deleteBranch">, moveBases: Pick<MoveBases, "assertFree">): Promise<void> {
+export async function assertRemovable(repo: string, target: GitWorktree, facts: Facts, opts: Pick<FinishOptions, "force" | "deleteBranch">, moveBases: Pick<MoveBases, "assertFree" | "movingTo">): Promise<void> {
   const volume = facts.folder !== "present" ? await missingVolumeOf(target.root) : null;
   if (volume !== null) throw new Invalid(`ワークツリーのあるディスク「${volume}」が見えません。外れているかもしれないので、片付けられません（つなぎ直してから、もう一度試してください）`);
   // git worktree remove と同じ守り（変更ごと消すのは確かめてから force で頼まれたときだけ）
   if (target.locked) throw new Invalid("ロックされたワークツリーは消せません（git worktree unlock で外してから消してください）");
   if (!opts.force && facts.changes === null) throw new Invalid("ワークツリーにコミットしていない変更があるか調べられませんでした");
   if (!opts.force && facts.changes !== 0) throw new Invalid(`ワークツリーにコミットしていない変更があります（${facts.changes} ファイル）`);
+  const moving = moveBases.movingTo(target.root);
+  if (moving !== null) throw new Invalid(`チャット「${moving}」がこのワークツリーへ移る予約をしているので、片付けられません（先に、そのチャットで予約をやめてください）`);
   if (opts.deleteBranch && facts.branch !== null) await moveBases.assertFree(repo, [localRef(facts.branch)]);
 }

@@ -2,9 +2,11 @@
 // その作業が最後まで終わったら Kickoff が移し、続きの指示を送る。順番は「片付け → 移す → 予約した圧縮・消去 → 続き（＋移動の知らせ）→ 預かった『いま』→ 送信待ち」。
 // 予約は作業中の様子（ChatLive の workplace_move）に出し、画面・スマホ・AI から取り消せる。同じ作業で何度も頼んだら最後のものだけを残す
 import { errorMessage } from "@shared/foundation/errors";
-import { isLocalRef, worktreeBaseLabel, type WorktreeStart } from "@shared/foundation/worktreeBase";
+import { newWorktreeLabel } from "@shared/chat/reservation";
+import { isLocalRef, worktreeBaseLabel } from "@shared/foundation/worktreeBase";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { WorkplaceMoveBody } from "@shared/workplaceMove/types";
+import { Conflict } from "@/foundation/core/errors";
 import { hasRef } from "@/foundation/core/workplace/reads";
 import { descendantsOf, WorkplaceHeld, workdirOf, type ChatRunPort, type TurnEndTask, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorkplaceMover } from "./move";
@@ -26,13 +28,10 @@ export interface WorkplaceMovePlan {
 
 export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
   store: WorkplaceUserMoveDeps["store"] & Pick<ChatStoreDeps, "events">;
-  runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "continuation">;
+  runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "reservationOf" | "continuation">;
   /** 作業場所を移す関数の組（move.ts の createMover） */
   mover: WorkplaceMover;
 }
-
-/** 新しいワークツリーの呼び名 */
-export const newWorktreeLabel = (branch: string, base: WorktreeStart | null): string => `新しいワークツリー（${branch}${base ? `、元: ${worktreeBaseLabel(base)}` : ""}）`;
 
 /** 元のブランチの名前だけを替えた予約 */
 function withBase(plan: WorkplaceMovePlan, ref: string): WorkplaceMovePlan {
@@ -50,8 +49,16 @@ async function baseNow(repo: string, { body, baseSha }: WorkplaceMovePlan): Prom
   return { body: { ...body, new_worktree_base: { kind: "commit", sha: baseSha } }, gone: worktreeBaseLabel(base) };
 }
 
+/** 利用者が選んだ移動の予約があれば断る（どちらへ移るかが決まらなくなる。ほかのプロジェクトへは子孫も一緒に移るので、子孫の予約でも） */
+function refuseReserved({ store, runner }: WorkplaceMoveRunDeps, chatId: number, { projectId }: WorkplaceMovePlan): void {
+  const moving = [chatId, ...(projectId === undefined ? [] : descendantsOf(store.chats, chatId).map((c) => c.id))];
+  const row = moving.map((id) => runner.reservationOf(id)).find((r) => r !== null);
+  if (row) throw new Conflict(`利用者が、作業場所を移す予約（${row.move.to.label}へ）をしているので、移せません。いまの作業場所のまま続け、作業を終えてください`);
+}
+
 /** 予約する（前の予約は置き換える。置き換えたなら true。済んだら・取り消したら作業中の様子からも消える） */
 export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, reserved: WorkplaceMovePlan): boolean {
+  refuseReserved(deps, chatId, reserved);
   let plan = reserved;
   const shown = (): TurnEndTask["shown"] => {
     const { carry, new_worktree_branch: branch, new_worktree_base: base } = plan.body;

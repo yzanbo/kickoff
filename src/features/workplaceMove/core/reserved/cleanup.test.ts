@@ -31,7 +31,7 @@ async function crashed(files: Record<string, string>, { change = () => {}, carry
   const git = gitIn(repo);
   change(repo);
   const folder = await worktreePathFor(repo, BRANCH);
-  const deps = { store: ctx.store, terminals: () => null, moveBases: { reservedBy: async () => null }, workplace: ctx.k.workplace, now: () => 0 };
+  const deps = { store: ctx.store, terminals: () => null, moveBases: { reservedBy: async () => null, movingTo: () => null }, workplace: ctx.k.workplace, now: () => 0 };
   let saved = "null";
   const save = (work: MoveWork | null) => {
     saved = JSON.stringify(work);

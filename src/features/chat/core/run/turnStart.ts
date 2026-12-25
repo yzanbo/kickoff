@@ -11,6 +11,7 @@ import { manualPreCompactMessage, postCompactMessage } from "@shared/chat/prompt
 import { NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { marksOf } from "@shared/chat/handoff";
 import { pickRunOptions } from "@shared/ai/chatOptions";
+import { isMoveRow } from "@shared/chat/reservation";
 import type { ChatRun } from "./chatRun";
 import type { RunShell } from "./shell";
 import type { TurnImage } from "@/features/ai/core/index";
@@ -33,6 +34,15 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   const m = effect.item!;
   const post = effect.turn === "post_compact";
   const gate = m.gate ? shell.queueGateOf(m.gate.kind) : undefined;
+  const move = isMoveRow(m) ? m.move : null;
+  const stopRequested = () => run.run.phase.kind === "preparing" && run.run.phase.stopRequested;
+  /** 移り終えた予約の頼む文は、送れなくても捨てない（人が［送る］［送らずに外す］を選ぶ） */
+  const keep = (error: string | null) => void shell.dispatch(chatId, { type: "reserved_unsent", error });
+  if (move && store.chats.get(chatId)?.worktree_path !== move.to.path) {
+    // 移ったあとにワークツリーを片付けて、本体へ戻ったなど。ここで送ると、頼んだ所と違う場所で動く
+    shell.dispatch(chatId, { type: "reserved_misplaced", error: `移した先（${move.to.label}）からチャットが移っているので、送りませんでした`, fix: "target", before: shell.reservations.statusOf(chatId) });
+    return;
+  }
   if (gate) {
     const chat = store.chats.get(chatId);
     if (!chat) {
@@ -52,16 +62,21 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
       shell.dispatch(chatId, { type: "prepared" });
       return;
     }
-    if (run.run.phase.kind === "preparing" && run.run.phase.stopRequested) {
+    if (stopRequested()) {
+      if (move) return keep(null);
       shell.dispatch(chatId, { type: "queue_restore_head", item: m });
       return;
     }
-    if (!verdict.ok) return dropGated(shell, chatId, run, effect, verdict);
+    if (!verdict.ok) {
+      if (!move) return dropGated(shell, chatId, run, effect, verdict);
+      return verdict.keep ? keep(verdict.reason) : void shell.dispatch(chatId, { type: "reserved_dropped", notice: verdict.notice });
+    }
   }
   let prepared: Awaited<ReturnType<typeof followupPrompt>>;
   try {
     prepared = await followupPrompt(shell.deps, chatId, post ? postCompactMessage(m.text) : m.text, m.attachments, m.resume_workflows);
   } catch (e) {
+    if (move) return keep(errorMessage(e));
     shell.dispatch(chatId, { type: "sending_done" });
     // 送れなかった間に届いた指示（待ちの列）は取り残さない
     shell.dispatch(chatId, { type: "prepared", next: "send_next" });
@@ -70,6 +85,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   }
   // アプリを終えるところ: 出す箱から出した行は保存した箱に残っているので、始めずに置いておく（起動したときに送信待ちとして聞く）
   if (shell.shuttingDown && run.run.sending) return;
+  if (move && stopRequested()) return keep(null);
   if (gate?.onStart) {
     try {
       const currentChat = store.chats.get(chatId);
@@ -77,6 +93,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
       await gate.onStart(currentChat, m);
     } catch (e) {
       const reason = errorMessage(e);
+      if (move) return keep(reason);
       return dropGated(shell, chatId, run, effect, { ok: false, reason, notice: `${m.gate!.label}を、送信待ちから外しました（${reason}）` });
     }
   }

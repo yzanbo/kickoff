@@ -11,7 +11,11 @@ export const DEV_DATA_SEED_RULES = {
   skip: [MEETING_RECORDING_DATA_FOLDER],
   // AI の会話の片付け: 消すのを待つ会話・戻した会話・片付けの様子は製品版の仕事なので空にし、AI の置き場にある会話を待つゴミ箱の行も消す
   // （残すと、開発版が製品版の会話を消す）。写し元の表（session_sources）は、開発版の子チャットも同じ会話を指すので写す
-  emptyTables: ["meeting_recording_note_ops", "meeting_recordings", "session_disposals", "restored_sessions", "session_cleanup_health"],
-  deleteRows: [{ table: "trash_items", where: "json_extract(details, '$.in_place') = 1" }],
+  emptyTables: ["meeting_recording_note_ops", "meeting_recordings", "session_disposals", "restored_sessions", "session_cleanup_health", "chat_returned_drafts"],
+  // 作業場所を移す予約の残る送信待ちも消す（残すと、開発版が製品版の作りかけのワークツリーを片付ける・同じ名前で作る）
+  deleteRows: [
+    { table: "trash_items", where: "json_extract(details, '$.in_place') = 1" },
+    { table: "chat_outbox", where: "EXISTS (SELECT 1 FROM json_each(later) WHERE json_type(value, '$.move') = 'object')" },
+  ],
   resetSettings: ["meeting_recording_hotkey"] satisfies SettingKey[],
 };

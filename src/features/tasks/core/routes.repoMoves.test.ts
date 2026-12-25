@@ -57,7 +57,10 @@ test("本体のフォルダを変える: 同じリポジトリなら実装した
   assert.deepEqual(after.reviews.map((r: { worktree_path: string | null }) => r.worktree_path), [moved]);
   assert.ok(taskEvents().some((e) => e.number === number));
   // 付け替えた作業場所なら、新しいチャットでレビューを続けられる（前のパスは断る）
-  assert.equal((await newChat(number, { text: "続けて", kind: "review", worktree_path: moved })).status, 201);
+  const again = await newChat(number, { text: "続けて", kind: "review", worktree_path: moved });
+  assert.equal(again.status, 201);
+  // 作業中のチャットがある間は、本体のフォルダを変えられない
+  await untilIdle({ call }, again.body.chat.id);
 
   // 別のリポジトリへ変える → 付け替え先がないので記録は変えず、確認できない作業場所として見せる
   const { dir: elsewhere } = gitRepo({ dir: tempDir({ real: true }), files: { "z.txt": "z" } });

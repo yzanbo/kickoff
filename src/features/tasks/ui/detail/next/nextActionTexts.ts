@@ -120,6 +120,7 @@ export const QUEUE_LOOKS: Record<QueueWaitReason, WaitingLook> = {
   trust: stuck(QUEUE_STUCK_BADGE, () => "プロジェクトを信頼すると始まります。"),
   workplace: PLACE_LOOK,
   note: waiting(TURN_BADGE, () => "ノートの準備が終わると、自動で始まります。"),
+  reservation: stuck(QUEUE_STUCK_BADGE, () => "作業場所を移す予約が待っています。チャットで、始めるかやめるかを選べます。"),
 };
 
 const RESUME_LOOKS: Record<Exclude<ResumeWait["kind"], "usage_limit">, WaitingLook> = {

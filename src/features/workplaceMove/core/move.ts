@@ -9,7 +9,7 @@ import { moveTargetRefusal } from "@shared/projects/kinds";
 import type { ChatRunner } from "@/features/chat/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
-import { moveChats, type WorkplaceMoveDeps, type WorkplaceMoveInput } from "./moveChats";
+import { moveChats, placeChat, type WorkplaceMoveDeps, type WorkplaceMoveInput } from "./moveChats";
 
 /**
  * 移す前後の手順（利用者・AI が新しいワークツリーへ移すとき）: before = ワークツリーを作る・変更を持っていく（決まった作業場所などを返す）、
@@ -47,6 +47,8 @@ export interface WorkplaceMover {
    * 止まったあとの再開を待っていたら、待つのをやめる（再開の指示を移した先で送らない。止めた送信待ちは止めたまま）
    */
   move(chatId: number, input: WorkplaceMoveInput, steps?: WorkplaceMoveSteps): Promise<Chat>;
+  /** 新しいチャットの初めの作業場所を用意して決める（会話も区切りもないので写さない。呼ぶ側が、もう作業中として数えている） */
+  placeNewChat(chatId: number, worktreePath: string | null, steps: WorkplaceMoveSteps): Promise<void>;
   /**
    * いくつかのチャットを、ほかのプロジェクトの本体へ一緒に移し、移したあとのチャットを渡した順に返す（子チャットごと・ノートのチャットごと。子孫は呼ぶ側が全員を渡す）。
    * 全員が移るか、1 件も移らないか。移せない先（@shared/projects/kinds の isMoveTargetProject でないもの）は、どこから頼まれても 409。
@@ -55,7 +57,7 @@ export interface WorkplaceMover {
   moveToProject(chatIds: readonly number[], projectId: number, opts?: ProjectMoveOptions): Promise<Chat[]>;
 }
 
-export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner, "withIdleChat" | "withIdleChats" | "enterWorkplace"> }): WorkplaceMover {
+export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner, "withIdleChat" | "withIdleChats" | "enterWorkplace" | "requireNoReservation"> }): WorkplaceMover {
   const { runner, store } = deps;
   return {
     async move(chatId, input, steps) {
@@ -91,10 +93,23 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
       });
     },
 
+    placeNewChat: (chatId, worktreePath, steps) =>
+      runner.enterWorkplace(worktreePath, async () => {
+        try {
+          await steps.before?.();
+          await placeChat(deps, chatId, worktreePath, steps);
+        } catch (e) {
+          const leftover = (await steps.undo?.()) ?? null;
+          throw leftover === null ? e : new Invalid(`${errorMessage(e)}。${leftover}`);
+        }
+        await steps.after?.().catch((e: unknown) => console.warn("[workplace-move] 移したあとの片付けに失敗しました", e));
+      }),
+
     async moveToProject(chatIds, projectId, { groupId = null, by = "user", check = true, along } = {}) {
       const confirm = () => {
         refuseClosedProject(store, projectId);
         refuseLeftBehind(store, chatIds);
+        for (const id of chatIds) runner.requireNoReservation(id, "ほかのプロジェクトへ移動");
       };
       // 作業中に数える（再開の待ちを消す）より前にも確かめる。書く直前にもう一度確かめるのは、会話を写す間に変わりうるため
       confirm();

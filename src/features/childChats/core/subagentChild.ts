@@ -32,6 +32,7 @@ export interface SubagentChildInput {
  * 会話は引き継がない（親の会話を写すと、子チャットの AI が自分をメインエージェントだと思って答えるため）
  */
 export function startSubagentChildChat(deps: SubagentChildDeps, parent: Chat, input: SubagentChildInput): Promise<Chat> {
+  deps.runner.requirePlaced(parent.id);
   // 記録を読んで添付にする間に、親の作業場所を片付けられないように（作る子チャットも同じ作業場所で動く）
   return deps.runner.enterWorkplace(parent.worktree_path, () => readAndStart(deps, parent, input));
 }

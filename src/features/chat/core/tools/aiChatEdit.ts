@@ -91,7 +91,7 @@ function renameOutsideFamily(store: Pick<ChatStoreDeps, "chats" | "events" | "se
       `チャット ID ${input.chat_id} は、このチャットの家系（いちばん上の親チャットから下にぶら下がるチャット）にありません。家系の外のチャットは名前（title）だけ変えられます（固定・グループ・親から外すは同じ家系のチャットだけ）`,
     );
   }
-  const plan = refusedForAi(() => planChatUpdate({ store, requireIdle: () => {} }, target, { title: input.title ?? "" }), input);
+  const plan = refusedForAi(() => planChatUpdate({ store, requireNoWork: () => {} }, target, { title: input.title ?? "" }), input);
   const title = plan.title ?? target.title;
   const label = `チャット「${chatName(title, "ai")}」（ID ${target.id}・ほかの家系）`;
   if (plan.title === undefined) return `${label}は、もともと頼まれた名前だったので変えていません。`;
@@ -133,7 +133,7 @@ export function createAiChatEditTools({ store, detach }: AiChatEditDeps, chatId:
     if (input.parent_id !== undefined) throw new Error("ほかのプロジェクトのチャットは親から外せません（parent_id は同じ家系のチャットだけ）");
     if (input.title === undefined && input.pinned === undefined && input.group_id === undefined) throw new Error("変える項目がありません。title・pinned・group_id のどれかを渡してください（省いた項目は変えません）");
     // 先にすべて確かめてから聞く（決まりは PATCH /api/chats/:id と同じ update.ts。グループはそのチャットのプロジェクトのものだけ）
-    const planOn = (chat: Chat) => refusedForAi(() => planChatUpdate({ store, requireIdle: () => {} }, chat, { title: input.title, pinned: input.pinned, groupId: input.group_id }, { strictChildGroup: true }), input);
+    const planOn = (chat: Chat) => refusedForAi(() => planChatUpdate({ store, requireNoWork: () => {} }, chat, { title: input.title, pinned: input.pinned, groupId: input.group_id }, { strictChildGroup: true }), input);
     const plan = planOn(target);
     const label = `プロジェクト「${project.name}」のチャット「${chatName(target.title, "ai")}」（ID ${target.id}）`;
     // 変えること（カードの「〜する」と、返事の「〜した」）
@@ -171,7 +171,7 @@ export function createAiChatEditTools({ store, detach }: AiChatEditDeps, chatId:
     }
     // 先にすべて確かめてから変える（途中で断って一部だけ変わらないように。決まりは PATCH /api/chats/:id と同じ update.ts。親から外して親のないチャットにするときはグループも渡せる）
     const plan = refusedForAi(
-      () => planChatUpdate({ store, requireIdle: () => {} }, target, { title: input.title, pinned: input.pinned, groupId: input.group_id }, { becomesRoot: detaching && input.parent_id === null, strictChildGroup: true }),
+      () => planChatUpdate({ store, requireNoWork: () => {} }, target, { title: input.title, pinned: input.pinned, groupId: input.group_id }, { becomesRoot: detaching && input.parent_id === null, strictChildGroup: true }),
       input,
     );
     const group = plan.group?.group ?? (input.group_id === undefined || input.group_id === null ? null : (store.groups.get(input.group_id) ?? null));

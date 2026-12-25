@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import { knownModel, askTitle, canAsk, type TurnImage } from "@/features/ai/core/index";
-import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import type { RunnerDeps } from "@/features/chat/core/run/runnerTypes";
 import { assertAutoCompactTokens } from "./autoCompact";
 import type { Attachment, Chat, ChatOptionsPatch, GitHubLink, QueueGateMeta, WorkChain } from "@shared/chat/types";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";

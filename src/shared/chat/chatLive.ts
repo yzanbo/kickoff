@@ -13,8 +13,8 @@ export function isBusyPhase(phase: WorkPhase): boolean {
   return phase !== "idle";
 }
 
-/** 送る準備の理由（段階が preparing のとき） */
-const PREPARE_REASONS = ["send", "inherit", "switch_provider", "handoff_retry", "move_workplace"] as const;
+/** 送る準備の理由（段階が preparing のとき。reserved_move = 予約した作業場所を用意して移っている） */
+const PREPARE_REASONS = ["send", "inherit", "switch_provider", "handoff_retry", "move_workplace", "reserved_move"] as const;
 export type PrepareReason = (typeof PREPARE_REASONS)[number];
 
 /** 「いま」を預かる理由: 親の会話を写している / 圧縮の前と最中 / 入力が閉じた / 預かった指示を書き直している */
@@ -30,8 +30,8 @@ export type ProviderHandoff = { state: HandoffState; provider: ProviderId };
 /** 作業の終わりの予約の種類（いまは AI が予約した作業場所の移動だけ） */
 const TURN_END_KINDS = ["workplace_move"] as const;
 
-/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 作業場所の片付け中 / ノートの準備） */
-export const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace", "note"] as const;
+/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 作業場所の片付け中 / ノートの準備 / 作業場所を移す予約。詳しい理由は行の move.wait） */
+export const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace", "note", "reservation"] as const;
 export type QueueWaitReason = (typeof QUEUE_WAIT_REASONS)[number];
 
 /**
@@ -192,6 +192,8 @@ export const movingFromNote = (branch: string, chat: string): string =>
 export interface RestartResumeState {
   interrupted: boolean;
   queued: boolean;
+  /** 作業場所を移す予約が答えを待っている（一時停止・線に関係なく聞く。予約が動くか、なくなれば外れる） */
+  reserved?: true;
 }
 
 /**
@@ -227,6 +229,8 @@ export interface RestartResume {
   interrupted: boolean;
   /** 起動すると送り始める送信待ちがあるか（「送る」を選べる。なければ messages は空） */
   queued: boolean;
+  /** 作業場所を移す予約が答えを待っているか（予約は messages の中の行） */
+  reserved: boolean;
   /** 送信待ち（並び・一時停止の印は送信待ちの見た目と同じ） */
   messages: QueuedMessage[];
   stops: number[];

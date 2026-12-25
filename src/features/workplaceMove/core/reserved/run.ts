@@ -97,7 +97,7 @@ export function makeSteps(deps: MakeDeps, plan: MakePlan, { signal, save, leave 
     },
     undo: async () => {
       if (work === null || leave?.()) return null;
-      const { note, done } = await cleanupWork(deps, project, work);
+      const { note, done } = await cleanupWork(deps, project, work, plan.chat.id);
       if (done) put(null);
       return note;
     },

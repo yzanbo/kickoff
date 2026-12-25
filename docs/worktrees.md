@@ -1,6 +1,6 @@
 # ワークツリーとブランチの決まり
 
-作業場所・ワークツリー・ブランチの、いくつもの機能にまたがる細かい決まりと語彙。地図は `src/features/worktrees/AGENTS.md`・`src/features/git/AGENTS.md`、プッシュと PR の相手は `docs/push.md`、新しいワークツリーの元は `docs/worktree-base.md`、変更の持ち出しは `docs/worktree-carry.md`、受け入れは `docs/features/code.md`。
+作業場所・ワークツリー・ブランチの、いくつもの機能にまたがる細かい決まりと語彙。地図は `src/features/worktrees/AGENTS.md`・`src/features/git/AGENTS.md`、プッシュと PR の相手は `docs/push.md`、移してから送る予約は `docs/move-reservation.md`、新しいワークツリーの元は `docs/worktree-base.md`、変更の持ち出しは `docs/worktree-carry.md`、受け入れは `docs/features/code.md`。
 
 ## フォルダのないワークツリー
 

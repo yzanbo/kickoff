@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_OUTBOX, newMessage, type Outbox } from "@shared/chat/outbox";
+import { newReservation, type MoveReservation, type ReservedRow } from "@shared/chat/reservation";
 import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { step } from "./step";
 import { initialRunState, noCompaction, waitsToResume } from "./state";
@@ -49,6 +50,19 @@ const STATES: Record<string, ChatRunState> = {
   準備の途中: idle({ phase: { kind: "preparing", why: "move_workplace", stopRequested: false }, outbox: box({ now: [row("1")], later: [row("2")] }) }),
   作業の終わりにすることの途中: idle({ phase: { kind: "settling", then: { compact: "auto", send: true }, stopRequested: false }, outbox: box({ later: [row("1")] }) }),
   作業の終わり: idle({ phase: { kind: "turn", id: "t", turn: "message", tell: "closed", compaction: noCompaction(), stopRequested: false, telling: null, compactBy: null }, outbox: box({ now: [row("1")], later: [row("2")] }) }),
+};
+
+const reserved = (patch: Partial<MoveReservation> = {}): ReservedRow => ({
+  ...row("予約"),
+  move: { ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: "/w", carry: false, new_chat: false, move_only: false }), ...patch },
+});
+/** 作業場所を移す予約がある状態（始めないことの総当たりだけに使う。待つのをやめたときの止まり方は、ほかの送信待ちと違う = reservation.test.ts） */
+const RESERVED: Record<string, ChatRunState> = {
+  予約が順番を待っている: idle({ outbox: box({ later: [reserved(), row("1")] }) }),
+  予約が止まっている: idle({ outbox: box({ later: [reserved({ wait: "stopped" })] }) }),
+  移り終えて頼む文が残っている: idle({ outbox: box({ later: [reserved({ stage: "moved", wait: "unsent" })] }) }),
+  予約の用意の途中: idle({ phase: { kind: "preparing", why: "reserved_move", stopRequested: false }, outbox: box({ now: [row("1")], later: [reserved({ stage: "making" }), row("2")] }) }),
+  移り終えるところ: idle({ phase: { kind: "preparing", why: "reserved_move", stopRequested: false }, outbox: box({ later: [reserved({ stage: "moved" })] }) }),
 };
 
 /** 全部の出来事（出来事を足したら、ここにも足すまで型が合わない） */
@@ -110,13 +124,30 @@ const EVENTS: Record<RunEvent["type"], RunEvent[]> = {
   park_now: [{ type: "park_now" }],
   gates: [{ type: "gates", patch: { restart: null } }],
   set_paused: [{ type: "set_paused", paused: false }],
+  reserve: [{ type: "reserve", item: reserved() }],
+  reserved_start: [{ type: "reserved_start", id: "予約", confirmed: true }],
+  reserved_cancel: [{ type: "reserved_cancel", id: "予約" }],
+  reserved_progress: [{ type: "reserved_progress", id: "予約", patch: { stage: "made" } }],
+  reserved_locked: [{ type: "reserved_locked" }],
+  reserved_moved: [{ type: "reserved_moved", id: "予約" }],
+  reserved_ended: [
+    { type: "reserved_ended", id: "予約", end: { how: "moved", closing: false } },
+    { type: "reserved_ended", id: "予約", end: { how: "failed", error: "作れません", fix: "name", before: { status: "completed", error: null, failure_handling: null } } },
+    { type: "reserved_ended", id: "予約", end: { how: "cancelled", error: null } },
+    { type: "reserved_ended", id: "予約", end: { how: "stale", notice: "古い依頼です" } },
+    { type: "reserved_ended", id: "もうない予約", end: { how: "moved", closing: false } },
+  ],
+  reserved_cleaned: [{ type: "reserved_cleaned", id: "予約", error: null, back: "stopped" }],
+  reserved_unsent: [{ type: "reserved_unsent", error: null }],
+  reserved_misplaced: [{ type: "reserved_misplaced", error: "場所が違います", fix: "target", before: { status: "completed", error: null, failure_handling: null } }],
+  reserved_dropped: [{ type: "reserved_dropped", notice: "古い依頼です" }],
 };
 
-const STARTS: readonly Effect["do"][] = ["start_turn", "resume_recovery", "clear_session"];
+const STARTS: readonly Effect["do"][] = ["start_turn", "resume_recovery", "clear_session", "run_reserved"];
 
 test("片付け中は、どの状態でどの出来事が来ても作業を始めない（印がなければ始まる組み合わせがあることも見る）", () => {
   let started = 0;
-  for (const [name, state] of Object.entries(STATES)) {
+  for (const [name, state] of Object.entries({ ...STATES, ...RESERVED })) {
     for (const event of Object.values(EVENTS).flat()) {
       const { effects } = run(state, [event], true);
       assert.deepEqual(effects.filter((e) => STARTS.includes(e.do)), [], `${name} に ${JSON.stringify(event)}`);

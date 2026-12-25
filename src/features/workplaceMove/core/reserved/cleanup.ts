@@ -22,7 +22,7 @@ export interface CleanupDeps {
   /** 作業場所で動いている内蔵ターミナル（terminal が登録した関数。なければ見ない） */
   terminals: () => RunningTerminalsPort | null;
   /** 作ったブランチを、ほかのチャットが移る予約の元に選んでいるか */
-  moveBases: Pick<MoveBases, "reservedBy">;
+  moveBases: Pick<MoveBases, "reservedBy" | "movingTo">;
   /** ワークツリーを作る人（作るときに書くファイルを聞く） */
   workplace: Pick<WorkplaceKit, "creator">;
 }
@@ -35,14 +35,15 @@ export interface CleanupResult {
 
 const CLEAN: CleanupResult = { note: null, done: true };
 
-export async function cleanupWork(deps: CleanupDeps, project: Pick<Project, "repo_path">, work: MoveWork): Promise<CleanupResult> {
+/** own = 片付ける予約のチャット（自分の予約は、使っている相手に数えない） */
+export async function cleanupWork(deps: CleanupDeps, project: Pick<Project, "repo_path">, work: MoveWork, own?: number): Promise<CleanupResult> {
   if (work.carry) {
     const returned = await returnWorkCarry(project.repo_path, work.carry);
     if (!returned.done) return returned;
     // 戻せなかった変更は、作ったワークツリーにも入っていることがある
     if (returned.note !== null) return { done: true, note: `${returned.note}。${leftNote(work.branch)}` };
   }
-  return discardWorktree(deps, project.repo_path, work);
+  return discardWorktree(deps, project.repo_path, work, own);
 }
 
 /** 退避を探して、元の場所へ戻す（退避がなければ、入れる前に止まったか、もう戻し終えている） */
@@ -103,7 +104,7 @@ const failedNote = (branch: string) => `移すために作ったワークツリ�
 
 const existingNote = (branch: string) => `もとからあるブランチ「${branch}」を使っていたので、ワークツリーもブランチも消さずに残しました`;
 
-async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork): Promise<CleanupResult> {
+async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, own: number | undefined): Promise<CleanupResult> {
   const { branch, folder } = work;
   if (work.how !== "branched") return { note: existingNote(branch), done: true };
   let list: GitWorktree[];
@@ -121,7 +122,7 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork):
   if (!made) {
     if (tip === null) return CLEAN;
     // ブランチを作った直後か、ワークツリーだけ消したところで止まった（残すと、同じ名前でやり直せない）
-    if (tip !== work.sha || list.some((w) => w.branch === branch) || (await reserved(deps, repo, branch))) return kept;
+    if (tip !== work.sha || list.some((w) => w.branch === branch) || (await reserved(deps, repo, branch, own))) return kept;
     return git(repo)
       .run(["branch", "-D", branch])
       .then(
@@ -131,16 +132,16 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork):
   }
   const halfMade = !work.ready && (await isHalfMade(repo, made.root).catch(() => false));
   const same = work.ready ? work.mark !== null && (await stateMark(folder)) === work.mark : tip === work.sha && (halfMade || (await onlyOwnFiles(deps, made.root)));
-  if (!same || (await reserved(deps, repo, branch))) return kept;
+  if (!same || (await reserved(deps, repo, branch, own))) return kept;
   // 待ちを挟まない確かめは、消す直前に行う
-  if (inUse(deps, made.root) || (deps.terminals()?.in(folder, null) ?? []).length > 0) return kept;
+  if (inUse(deps, made.root) || deps.moveBases.movingTo(made.root, own) !== null || (deps.terminals()?.in(folder, null) ?? []).length > 0) return kept;
   return removeWorktree(repo, folder, { force: true, halfMade, deleteBranch: true }).then(
     () => CLEAN,
     () => failed,
   );
 }
 
-const reserved = async ({ moveBases }: CleanupDeps, repo: string, branch: string) => (await moveBases.reservedBy(repo, [localRef(branch)])) !== null;
+const reserved = async ({ moveBases }: CleanupDeps, repo: string, branch: string, own: number | undefined) => (await moveBases.reservedBy(repo, [localRef(branch)], own)) !== null;
 
 /** 用意の途中のワークツリーに、作る処理が書くもののほかは何もないか（読めなければ、ないとは言えない） */
 async function onlyOwnFiles({ workplace }: CleanupDeps, root: string): Promise<boolean> {

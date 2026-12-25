@@ -12,6 +12,7 @@ const resume = (chatId: number): RestartResume => ({
   title: "A",
   interrupted: false,
   queued: true,
+  reserved: false,
   messages: [row("a")],
   stops: [],
   last_prompt: null,
@@ -89,4 +90,11 @@ test("確かめのダイアログを自動で開くか: まだ見せていない
   // すべて答えて空になったあとに届いたものも開く
   step = autoOpenRestartResumes(autoOpenRestartResumes(step.shown, []).shown, [resume(3)]);
   assert.equal(step.open, true);
+});
+
+test("起動したときの再開の確かめの一覧: 送信待ちが止まっていても、答えを待つ予約があれば中身ごと残し、予約が動き出したら外す", () => {
+  const list = [{ ...resume(1), queued: false, reserved: true }];
+  const waiting = reduceBy(reduceRestartResumes, list, { type: "chat_live", project_id: 1, chat_id: 1, live: live({ restart_resume: { interrupted: false, queued: false, reserved: true } }) });
+  assert.deepEqual(waiting.map((r) => [r.reserved, r.messages.map((m) => m.id)]), [[true, ["a"]]]);
+  assert.deepEqual(reduceBy(reduceRestartResumes, waiting, { type: "chat_live", project_id: 1, chat_id: 1, live: live({ restart_resume: null }) }), []);
 });
