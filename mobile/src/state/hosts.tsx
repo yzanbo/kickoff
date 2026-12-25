@@ -22,7 +22,7 @@ interface HostsValue {
 
 const HostsContext = createContext<HostsValue | null>(null);
 
-/** 消えたチャットの書きかけを片付ける（始まらずに消えたチャットの分は「新しいチャット」の欄へ移す） */
+/** 消えたチャットの書きかけを片付ける（始まらずに消えたチャットと、もう見分けられないチャットの分は「新しいチャット」の欄へ移す） */
 async function settleDrafts(s: HostSession, ids: readonly number[]): Promise<void> {
   const book = draftBook(s.hostId);
   await book.load();

@@ -39,7 +39,7 @@ export const chatContract = {
   "GET /api/feed": route<never, FeedItem[], { limit?: number }>({ access: "device" }),
   /** 全プロジェクトのチャット（画面はこれを 1 回読み、あとは知らせで直す） */
   "GET /api/chats": route<never, Chat[], ChatListQuery>({ access: "device" }),
-  /** ids（カンマ区切り）のうち、始まらないままゴミ箱へ入ったチャット（作業場所の用意の間に取りやめたもの）。スマホが、そこへの書きかけを消さずに「新しいチャット」の欄へ移すために聞く */
+  /** ids（カンマ区切り）のうち、始まらないままゴミ箱へ入ったチャット（作業場所の用意の間に取りやめたもの）と、もう記録がなく見分けられないチャット。スマホが、そこへの書きかけを消さずに「新しいチャット」の欄へ移すために聞く */
   "GET /api/unstarted-chats": route<never, { chat_ids: number[] }, { ids: string }>({ access: "device" }),
   /** チャットの詳細（作業中の様子 live は SSE の chat_live と同じ形。記録の読み方は ChatDetailQuery） */
   "GET /api/chats/:chatId": route<never, ChatDetail, ChatDetailQuery>({ access: "device" }),

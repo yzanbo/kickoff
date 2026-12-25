@@ -150,7 +150,11 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
     "GET /api/chats": { query: chatListQuery, run: ({ query }) => store.chats.list(chatListFilter(query)) },
     "GET /api/unstarted-chats": {
       query: z.object({ ids: z.string().max(10_000).default("") }),
-      run: ({ query }) => ({ chat_ids: query.ids.split(",").map(Number).filter((id) => Number.isSafeInteger(id) && store.chats.trashIdOf(id) !== null && !store.events.exists(id, { type: "user" })) }),
+      run: ({ query }) => {
+        // もう記録がないチャットは、始まらずに消えたのか、ふつうに削除したのかを見分けられないので、書きかけを失わない側に答える
+        const unstarted = (id: number) => (store.chats.trashIdOf(id) === null ? !store.chats.get(id) : !store.events.exists(id, { type: "user" }));
+        return { chat_ids: query.ids.split(",").map(Number).filter((id) => Number.isSafeInteger(id) && unstarted(id)) };
+      },
     },
     // チャットの詳細（作業中の様子 live は SSE の chat_live と同じ形。画面はそれで追いかける）。
     // 記録はクエリで絞れる（ChatDetail の説明。つなぎ直したときは after、スマホは limit と before で少しずつ）

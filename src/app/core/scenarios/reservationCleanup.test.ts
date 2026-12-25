@@ -121,13 +121,13 @@ test("待つ間に別の指示を足した新しいチャットを削除する�
   assert.deepEqual([restored.status, returned()], [200, [[id, "作って"]]], errorOf(restored));
 });
 
-test("始まらないままゴミ箱へ入ったチャットだけを答える（スマホの書きかけを残すため）", async () => {
+test("始まらないままゴミ箱へ入ったチャットと、もう記録がなく見分けられないチャットを答える（スマホの書きかけを残すため）", async () => {
   const t = prepare();
   const [empty, talked, alive] = [t.chat("空"), t.chat("話した"), t.chat("ある")];
   t.store.events.add(talked, { type: "user", text: "x", message_uuid: "u1" });
   for (const id of [empty, talked]) assert.equal((await t.remove(id)).status, 200);
   const { body } = await t.api("GET /api/unstarted-chats", { query: { ids: `${empty},${talked},${alive},99,x` } });
-  assert.deepEqual(body.chat_ids, [empty]);
+  assert.deepEqual(body.chat_ids, [empty, 99]);
 });
 
 test("始まる前の新しいチャット: 削除は、取りやめて入ったゴミ箱の行を返す。アーカイブは、ゴミ箱へ入れたことを知らせる", async () => {

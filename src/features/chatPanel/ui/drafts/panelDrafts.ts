@@ -27,8 +27,8 @@ import {
   draftBodyOf,
   draftMoved,
   draftTitleOf,
+  newChatComposerDraft,
   newChatDraft,
-  newChatDraftId,
   patchNewChatDraft,
   readNewChatDrafts,
   subscribeNewChatDrafts,
@@ -195,7 +195,7 @@ export function moveDraftToProject(draft: DraftRef, projectId: number) {
   // 送信待ちから始めたとき（seed）の案内は出さないよう、書きかけの文と添付は下書きの中身として入れる
   createNewChatDraft(key, { projectId }, undefined, { text: from.text, attachments: from.attachments, title: from.title, pinned: from.pinned });
   // 書きかけに付いて生きるもの（要約の案）も移る先の下書きへ移す（元の下書きを消す前に）
-  draftMoved(newChatDraftId(draft.key), newChatDraftId(key));
+  draftMoved(newChatComposerDraft(draft.key), newChatComposerDraft(key));
   const chats = chatsPanel(projectId);
   const panel = ownsPanel(chats) ? chats : draft.panel;
   // 元のタブと同じ欄なら、同じ位置で入れ替える（ほかの欄なら何も変わらず、次の openTab が足す）

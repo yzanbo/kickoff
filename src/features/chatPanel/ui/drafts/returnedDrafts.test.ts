@@ -8,7 +8,7 @@ import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { chatDrafts } from "@/features/chat/ui";
-import { chatComposerDraft, readNewChatDrafts } from "@/features/composer/ui";
+import { chatComposerDraft, followDraft, newChatComposerDraft, readNewChatDrafts } from "@/features/composer/ui";
 import { chatTab, openTab, panelStateOf } from "@/features/panel/ui";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
 import { startReturnedDrafts } from "./returnedDrafts";
@@ -41,19 +41,26 @@ const kinds = () => panelStateOf(PANEL).tabs.map((t) => t.kind);
 /** 待っている約束の続きを済ませる */
 const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-/** here のウィンドウで受け取り始める（left はコアに残っているもの。1 回だけ渡す） */
-function start({ here = MAIN_WINDOW_ID, left = [] as ReturnedDraft[], forget = (_id: number) => {} } = {}) {
+/** here のウィンドウで受け取り始める（left はコアに残っているもの。1 回だけ渡す。taking は受け取る直前に呼ぶ。投げれば通信の失敗） */
+function start({ here = MAIN_WINDOW_ID, left = [] as ReturnedDraft[], forget = (_id: number) => {}, taking = (_id: number) => {} } = {}) {
   useChatPanelTestStore();
   useTestContributions([chatDrafts.item({ id: "test", families: [], forget })]);
   const timers = createFakeScheduler();
   const told: string[] = [];
   const rest = new Map(left.map((d) => [d.id, d]));
-  const take = (id: number) => {
+  const take = async (id: number) => {
+    taking(id);
     const draft = rest.get(id) ?? null;
     rest.delete(id);
-    return Promise.resolve(draft);
+    return draft;
   };
-  onTestFinished(startReturnedDrafts({ here, timers, take, list: () => Promise.resolve([...rest.values()]), tell: (message) => void told.push(message) }));
+  let turn: Promise<unknown> = Promise.resolve();
+  const exclusive = <T>(_id: number, run: () => Promise<T>): Promise<T> => {
+    const mine = turn.then(run);
+    turn = mine.catch(() => {});
+    return mine;
+  };
+  onTestFinished(startReturnedDrafts({ here, timers, take, exclusive, list: () => Promise.resolve([...rest.values()]), tell: (message) => void told.push(message) }));
   const publish = (draft: ReturnedDraft) => {
     rest.set(draft.id, draft);
     publishServerEvent({ type: "returned_draft", draft });
@@ -84,13 +91,55 @@ test("用意を待つ間にそのチャットの入力欄へ書きかけた文�
   assert.match(readNewChatDrafts()[0]?.text ?? "", /^作って\s+テストも$/);
 });
 
-test("ほかのウィンドウが先に受け取っていたら、作った下書きを消す", async () => {
-  start({ here: "win" });
+test("2 つのウィンドウが同時に替えても、同じ下書きを指す。先に受け取られていたウィンドウは、自分のタブだけを閉じて、下書きは消さない", async () => {
+  const { publish } = start({ here: "win" });
   openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
-  // コアには、もう残っていない
+  chatComposerDraft(5).write({ text: "テストも" });
+  publish(toScreen());
+  await settled();
+  const [first] = readNewChatDrafts();
+  // もう 1 つのウィンドウ: 知らせは同じでも、コアにはもう残っていない
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
   publishServerEvent({ type: "returned_draft", draft: toScreen() });
   await settled();
-  assert.deepEqual(readNewChatDrafts(), []);
+  assert.deepEqual(readNewChatDrafts(), [first]);
+  assert.match(first?.text ?? "", /^作って\s+テストも$/);
+  assert.deepEqual(kinds(), []);
+});
+
+test("裏のタブで開くとき・入力欄へ足すときは、書いてから受け取る（受け取った直後に閉じても失わない）。受け取れなければ、次につないだときに 2 つにせず済ませる", async () => {
+  const seen: string[] = [];
+  let broken = true;
+  const { publish, timers, rest } = start({
+    taking: () => {
+      seen.push([...readNewChatDrafts().map((d) => d.text), chatComposerDraft(8).read().text].join("/"));
+      if (broken) throw new Error("切れました");
+    },
+  });
+  const settleAll = async () => {
+    await settled();
+    timers.advance(1_000);
+    await settled();
+  };
+  publish(toScreen(1));
+  await settleAll();
+  publish({ ...toChat(8), id: 2 });
+  await settleAll();
+  assert.deepEqual([seen, rest.size], [["作って/", "作って/作って"], 2]);
+  broken = false;
+  for (const draft of [...rest.values()]) publishServerEvent({ type: "returned_draft", draft });
+  await settleAll();
+  assert.deepEqual([rest.size, kinds(), readNewChatDrafts().length, chatComposerDraft(8).read().text], [0, ["new"], 1, "作って"]);
+});
+
+test("用意の間に始めた添付のアップロードは、移した先の下書きに入る", async () => {
+  const { publish } = start({ here: "win" });
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  const landing = followDraft(chatComposerDraft(5));
+  publish(toScreen());
+  await settled();
+  assert.equal(landing.at().id, newChatComposerDraft(readNewChatDrafts()[0]!.key).id);
+  landing.stop();
 });
 
 test("タブがどこにもなければ、メインのウィンドウが少し待ってから、裏のタブで開く。ほかのウィンドウは何もしない", async () => {

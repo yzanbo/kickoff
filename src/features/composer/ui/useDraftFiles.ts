@@ -3,7 +3,7 @@ import { createFilePreviews } from "./filePreviews";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import type { Attachment } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
-import type { ComposerDraft } from "./composerDraft";
+import { followDraft, type ComposerDraft } from "./composerDraft";
 import { uploadsApi } from "@/features/attachments/ui";
 import { chatTitle, useKeepAliveHold } from "@/features/chat/ui";
 
@@ -102,10 +102,22 @@ export function useDraftFiles(draft?: ComposerDraft) {
     };
   }, [previews]);
 
-  /** アップロードが終わったとき（入力欄がもうなければ、残す先へじかに足す。移っている間に終わっても添付を失わない） */
-  function uploaded(key: string, attachment: Attachment) {
-    if (mounted.current) setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, attachment } : f)));
-    else draftRef.current?.write({ attachments: [...draftRef.current.read().attachments, attachment] });
+  /**
+   * アップロードを始め、終わったら入力欄に入れる。入力欄がもうない・書きかけを別の残す先へ移した（取りやめた新しいチャットを下書きに戻したなど）ときは、
+   * いまの残す先へじかに足す（移っている間に終わっても添付を失わない）
+   */
+  function startUpload(key: string, upload: () => Promise<Attachment>) {
+    const from = draftRef.current;
+    const landing = from && followDraft(from);
+    const uploaded = (attachment: Attachment) => {
+      const target = mounted.current && landing?.at() === from ? undefined : (landing?.at() ?? draftRef.current);
+      if (mounted.current && !target) setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, attachment } : f)));
+      else target?.write({ attachments: [...target.read().attachments, attachment] });
+    };
+    void upload()
+      .then(uploaded)
+      .catch((e: unknown) => setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, error: errorMessage(e) } : f))))
+      .finally(() => landing?.stop());
   }
 
   function addFiles(list: FileList | File[]) {
@@ -113,12 +125,7 @@ export function useDraftFiles(draft?: ComposerDraft) {
       const key = newKey();
       const preview = file.type.startsWith("image/") ? { preview: true as const } : {};
       setFiles((prev) => [...prev, { key, file, ...preview }]);
-      uploadsApi
-        .upload(file)
-        .then((attachment) => uploaded(key, attachment))
-        .catch((e: unknown) =>
-          setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, error: errorMessage(e) } : f))),
-        );
+      startUpload(key, () => uploadsApi.upload(file));
     }
   }
 
@@ -127,10 +134,7 @@ export function useDraftFiles(draft?: ComposerDraft) {
     const key = newKey();
     const file = new File([], `チャット履歴-${chatTitle(chat.title)}.md`, { type: "text/markdown" });
     setFiles((prev) => [...prev, { key, file }]);
-    uploadsApi
-      .chatTranscript(chat.id)
-      .then((attachment) => uploaded(key, attachment))
-      .catch((e: unknown) => setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, error: errorMessage(e) } : f))));
+    startUpload(key, () => uploadsApi.chatTranscript(chat.id));
   }
 
   function removeFile(key: string) {

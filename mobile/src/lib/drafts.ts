@@ -91,7 +91,7 @@ export function moveToNewChat(d: HostDrafts, chatId: number): HostDrafts {
 }
 
 /**
- * 消えたチャットの書きかけを片付ける: 始まらずに消えたもの（作業場所の用意の間に取りやめた新しいチャット）は「新しいチャット」の欄へ移し、ほかは消す。
+ * 消えたチャットの書きかけを片付ける: 始まらずに消えたもの（作業場所の用意の間に取りやめた新しいチャット）と、本体にもう記録がなく見分けられないものは「新しいチャット」の欄へ移し、ほかは消す。
  * 書きかけがなければ聞かない。unstarted（本体に聞く）が失敗したら投げて、書きかけを残す（次につながったときに片付ける）
  */
 export async function settleDeletedChats(book: { get(): HostDrafts; update(change: (d: HostDrafts) => HostDrafts): void }, ids: readonly number[], unstarted: (ids: readonly number[]) => Promise<readonly number[]>): Promise<void> {
