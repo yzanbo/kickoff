@@ -93,8 +93,10 @@ export function reservedRowOf(later: readonly QueuedMessage[]): ReservedRow | nu
  * 用意に失敗したあとは送られずに残る（新しいチャットでは、用意の済んでいない本体で動く）
  */
 export function isPinnedRow(m: QueuedMessage | undefined): m is ReservedRow {
-  return m !== undefined && isMoveRow(m) && (m.move.stage !== "waiting" || m.move.new_chat);
+  return m !== undefined && isMoveRow(m) && isPinnedMove(m.move);
 }
+
+export const isPinnedMove = (move: MoveReservation): boolean => move.stage !== "waiting" || move.new_chat;
 
 /** 新しいチャットの初めの作業場所へ、まだ移り終えていないか（この間は、チャットの場所がまだ本体のまま） */
 export function isUnplaced(later: readonly QueuedMessage[]): boolean {

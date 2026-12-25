@@ -948,6 +948,14 @@
     "device": "open"
   },
   {
+    "route": "POST /api/chats/:chatId/reservation/cancel",
+    "device": "open"
+  },
+  {
+    "route": "POST /api/chats/:chatId/reservation/start",
+    "device": "open"
+  },
+  {
     "route": "POST /api/chats/:chatId/rewind",
     "device": "none"
   },

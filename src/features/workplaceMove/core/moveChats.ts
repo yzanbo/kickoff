@@ -41,6 +41,8 @@ export interface WorkplaceMoveInput {
   fromDir?: string;
   /** コミットしていない変更を持っていった */
   carried?: boolean;
+  /** 持っていったファイル（会話の区切りに一覧で出す） */
+  carriedFiles?: string[];
   /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら null） */
   carry?: WorkplaceCarry | null;
   /** 変更を持っていったとき、元の作業場所に残った、中の別のリポジトリ（サブモジュールなど） */
@@ -191,6 +193,7 @@ function writeMove(deps: WorkplaceMoveDeps, { chat, input, into, from, to, conve
     to,
     reason: input.reason,
     ...(input.carried ? { carried: true as const } : {}),
+    ...(input.carriedFiles?.length ? { carried_files: input.carriedFiles } : {}),
     ...(input.carry ? { carry: input.carry } : {}),
     ...(input.baseGone === undefined ? {} : { base_gone: input.baseGone }),
     ...(input.submodulesLeft?.length ? { submodules_left: input.submodulesLeft } : {}),

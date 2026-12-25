@@ -2,7 +2,7 @@
 import { chatQueueContract } from "@shared/chat/contract";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
-import { queueCommandsSchema, queueEditingSchema, queueSendSchema } from "./sendSchemas";
+import { queueCommandsSchema, queueEditingSchema, queueSendSchema, reservationCancelSchema, reservationStartSchema } from "./sendSchemas";
 
 /**
  * 送信待ち（作業中のチャットに送った次の指示の列）と預かり: 命令の列で変える・すぐ送る・書き直している行を知らせる。
@@ -15,5 +15,19 @@ export function queueRoutes({ runner, chatParam }: Pick<ChatRouteDeps, "runner" 
     // 自動で送る次の指示なら、書き直しが終わるまで送らない（途絶えたら外れて送る。列にない指示は数えない）
     "PUT /api/chats/:chatId/queue/editing": { body: queueEditingSchema, run: ({ chatId: chat, body }) => runner.editing(chat.id, body.lane, body.ids) },
     "POST /api/chats/:chatId/queue/send": { body: queueSendSchema, run: ({ chatId: chat, body }) => runner.queueSend(chat.id, body) },
+    "POST /api/chats/:chatId/reservation/start": {
+      body: reservationStartSchema,
+      run: async ({ chatId: chat, body: { id, fix, confirmed } }) => {
+        await runner.startReservation(chat.id, id, { fix, confirmed });
+        return runner.publicQueue(chat.id);
+      },
+    },
+    "POST /api/chats/:chatId/reservation/cancel": {
+      body: reservationCancelSchema,
+      run: ({ chatId: chat, body }) => {
+        runner.cancelReservation(chat.id, body.id);
+        return runner.publicQueue(chat.id);
+      },
+    },
   });
 }

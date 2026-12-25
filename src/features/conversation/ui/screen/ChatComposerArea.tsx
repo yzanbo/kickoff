@@ -138,8 +138,8 @@ export function ChatComposerArea({
       {!portal?.target && notice}
       {portal?.target ? createPortal(chips, portal.target) : chips}
       {/* 送信待ちの指示は入力欄のすぐ上（流れ → チャットの情報 → 次に送るもの → いま書いているもの の順。外に描く先があれば、そこの入力欄の上へ） */}
-      {/* 作業の途中で止まったことだけを聞いているときの再開の確かめは、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない） */}
-      {resume && !resume.queued && <RestartResumeConfirm chatId={chat.id} resume={resume} standalone />}
+      {/* 作業の途中で止まったことだけを聞いているときの再開の確かめは、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない）。予約だけが待っているなら、予約の行のボタンで答える */}
+      {resume?.interrupted && !resume.queued && <RestartResumeConfirm chatId={chat.id} resume={resume} standalone />}
       {/* プロジェクトの信頼の確かめは、送れないことが分かるよう送信待ち・入力欄のすぐ上 */}
       {trust.confirm}
       {portal?.queueTarget ? createPortal(queuedList, portal.queueTarget) : queuedList}

@@ -106,7 +106,7 @@ test("移動確認: サブモジュールの中の変更は、持っていけず
   assert.equal(req.checks?.some((c) => c.label.includes("持っていく")), false);
 });
 
-test("移動確認: 既存ワークツリーへの変更残り・稼働中ターミナル・フォルダ欠損を本文に添え、実行中や環境整備チャットは移せない", async () => {
+test("移動確認: 既存ワークツリーへの変更残り・稼働中ターミナル・フォルダ欠損を本文に添え、環境整備チャットは移せない", async () => {
   const asked = answerConfirm(false);
   const res = await confirmWorkplaceMove(
     { kind: "existing", path: "/repo-wt" },
@@ -128,7 +128,7 @@ test("移動確認: 既存ワークツリーへの変更残り・稼働中ター
     assert.match(req.message ?? "", /ターミナル 1（npm run dev など）/);
   }
   assert.equal(workplaceMoveBlock(makeChat(1)), null);
-  assert.match(workplaceMoveBlock(makeChat(1, { status: "running" })) ?? "", /作業中は作業場所を変えられません/);
+  assert.equal(workplaceMoveBlock(makeChat(1, { status: "running" })), null, "作業中でも予約できる");
   assert.match(workplaceMoveBlock(makeChat(1, { untracked_only: true })) ?? "", /実行環境を整えるチャット/);
 });
 
@@ -172,4 +172,21 @@ test("新しいワークツリーへ移す: 選んだ元を一緒に送る。変
   assert.equal(await moveChatWorkplace(chat, { kind: "new", branch: "task/0137", base }), true);
   assert.match(asked[0]?.message ?? "", /ぶつかることがあります/);
   assert.deepEqual(bodies, [{ worktree_path: null, new_worktree_branch: "task/0137", new_worktree_base: base, carry: true }]);
+});
+
+test("作業中のチャットは予約になる: 変更が 0 件でも・確かめを省く設定でも、移るときの変更を持っていくかを聞き、同じ場所で作業中のほかのチャットを知らせる", async () => {
+  writeSetting(storage.settings.confirmMove, false);
+  const chat = makeChat(2, { status: "running" });
+  await loadActiveChats([makeChat(1, { title: "となり", status: "running" }), chat]);
+  const place = { kind: "new", branch: "task/0145", base: null } as const;
+  const asked = answerConfirm(true);
+  assert.deepEqual(await confirmWorkplaceMove(place, makeCheck(), chat), { carry: true });
+  const req = asked[0];
+  assert.ok(req?.kind === "confirm");
+  assert.deepEqual([req.title, req.confirmLabel, req.checks?.map((c) => c.label)], ["作業が終わったら、作業場所を 新しいワークツリー（task/0145） に移しますか", "予約する", ["移るときにある、コミットしていない変更も持っていく"]]);
+  assert.match(req.message ?? "", /「となり」も作業中です/);
+  // 元のフォルダがなければ、持っていくかは聞かない
+  const skipped = answerConfirm(null);
+  assert.deepEqual(await confirmWorkplaceMove(place, makeCheck({ missing: true }), chat), { carry: false });
+  assert.equal(skipped.length, 0);
 });

@@ -43,6 +43,8 @@ test("呼び名・区切りの 1 行・AI への知らせ", () => {
   assert.equal(workplaceLabel(wtA), "ワークツリー（feat/a）");
   assert.equal(workplaceLabel(wtB), "ワークツリー（feat-b）");
   assert.equal(workplaceMoveLine({ from: main, to: wtA, reason: "user", carried: true }), "作業場所を移しました: 本体 → ワークツリー（feat/a）（コミットしていない変更も持っていきました）");
+  // 何を持っていったかは、一覧で見せる（多ければ残りの数）
+  assert.match(workplaceMoveLine({ from: main, to: wtA, reason: "user", carried: true, carried_files: ["a.ts", "src/b.ts"] }), /持っていきました: a\.ts、src\/b\.ts）/);
   assert.match(workplaceMoveLine({ from: wtA, to: main, reason: "worktree_finished", backed_up: true }), /片付けた.*ワークツリーごとゴミ箱に入れました/);
   assert.equal(workplaceMoveLine({ from: { ...main, dir: "/old" }, to: { ...main, dir: "/new" }, reason: "folder_moved" }), "プロジェクトのフォルダを変えたので、作業フォルダが変わりました: /old → /new");
   // 別のプロジェクトへ移したときは、どちらも本体になりうるのでフォルダの名前を添える

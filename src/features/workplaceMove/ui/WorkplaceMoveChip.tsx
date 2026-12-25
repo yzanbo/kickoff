@@ -47,7 +47,7 @@ export function useWorkplaceChoices(chat: Pick<Chat, "project_id" | "worktree_pa
 
 /**
  * チャットの見出しの作業場所のチップ: 見た目は WorktreeChip のまま ▾ を付け、押すと移す先を選ぶ。
- * 作業中・実行環境を整えるチャットは押せない（理由を説明に）。ワークツリーの一覧がない（Git でない）プロジェクトは押せないチップのまま。
+ * 作業中でも押せる（作業が終わってから移る予約になる）。実行環境を整えるチャットは押せない（理由を説明に）。ワークツリーの一覧がない（Git でない）プロジェクトは押せないチップのまま。
  * チップの後ろの印と説明に添える行は、WorktreeChip と同じく作業場所の飾り（workplaceDecor）から。共通のチャットには作業場所のチップを出さない
  */
 export function WorkplaceMoveChip({ chat }: { chat: Chat }) {

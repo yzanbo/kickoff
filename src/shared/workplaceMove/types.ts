@@ -1,6 +1,4 @@
 // 作業場所の移動の取り決めに出る形
-import type { WorkplaceCarry } from "@shared/chat/chatEvent";
-import type { Chat } from "@shared/chat/types";
 import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 
 /** 作業場所で動いている内蔵ターミナル（名前とコマンド。移す前の確かめと、ワークツリーを消す前の確かめに出る） */
@@ -20,7 +18,7 @@ export interface ProjectMoveBody {
   archived?: false;
 }
 
-/** チャットの作業場所を移す（POST /api/chats/:chatId/workplace）。worktree_path: 移す先のワークツリー（本体なら null） */
+/** チャットの作業場所を移す予約（POST /api/chats/:chatId/workplace）。worktree_path: 移す先のワークツリー（本体なら null） */
 export interface WorkplaceMoveBody {
   worktree_path: string | null;
   /** 新しいワークツリーへ移すときのブランチの名前（あれば worktree_path は見ない） */
@@ -29,12 +27,6 @@ export interface WorkplaceMoveBody {
   new_worktree_base?: WorktreeBase | null;
   /** コミットしていない変更も持っていく（新しいワークツリーのときだけ） */
   carry?: boolean;
-}
-
-/** 移したあとのチャットと、持っていった変更の様子（そのまま入った・持っていかなかったなら null） */
-export interface WorkplaceMoved {
-  chat: Chat;
-  carry: WorkplaceCarry | null;
 }
 
 /** 移す前の確かめの中身（GET /api/chats/:chatId/workplace） */

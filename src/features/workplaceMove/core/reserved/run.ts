@@ -64,14 +64,14 @@ export function makeSteps(deps: MakeDeps, plan: MakePlan, { signal, save, leave 
     // ワークツリーを作る間に、マージが始まった・範囲の外でステージされたこともある
     const late = await carryRefusal(fromDir);
     if (late) throw new Invalid(late);
-    const { submodules } = await carryChanges(fromDir);
+    const { files, submodules } = await carryChanges(fromDir);
     carried = await stashForCarry(fromDir, carryLabel(plan.chat, branch), ({ tag, deleted }) => patch({ carry: { dir: fromDir, tag, deleted } }));
     if (!carried) return {};
     // ぶつかっても移す（移した先で直す）。違う元を選べるので、同じ行がもう変わっていることがある
     const outcome = await applyCarryTo(folder, carried).finally(async () => patch({ mark: await stateMark(folder) }));
     const carry = await carryRecord(folder, outcome, carried.sha);
     keep = carry !== null;
-    return { carried: true, carry, submodulesLeft: submodules, copiesLeft: carried.left };
+    return { carried: true, carriedFiles: files, carry, submodulesLeft: submodules, copiesLeft: carried.left };
   };
 
   return {

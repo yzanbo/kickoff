@@ -4,6 +4,7 @@ import type { ClosingBody, ClosingOutcome, ClosingPick, ClosingPlan, RemoteCheck
 import { chatOf, sendAndWait } from "@/features/chat/core/testing";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { setup, until } from "./testServer";
+import { moveWorkplace } from "@/features/workplaceMove/core/testing";
 
 /** Git のプロジェクトと、完了確認のタスク・ワークツリーのチャット・片付けの操作 */
 export function setupLeftovers() {
@@ -37,7 +38,7 @@ export function setupLeftovers() {
     };
   };
   /** チャットを本体へ移す（ワークツリーは残る） */
-  const leave = async (chatId: number) => assert.equal((await ctx.api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: null } })).status, 200);
+  const leave = async (chatId: number) => assert.equal((await moveWorkplace(ctx, chatId, { worktree_path: null })).status, 200);
   const branches = () => git("for-each-ref", "--format=%(refname:short)", "refs/heads").trim().split("\n");
   const trash = () => ctx.store.trash.list(projectId).map((t) => `${t.kind} ${t.label}`);
   return { ...ctx, repo, git, chatIn, link, task, leave, branches, recorded, trash };

@@ -54,6 +54,7 @@
 | RUN-033 | 会話の圧縮・コンテキストの消去を挟む | chat | T:shared/chat/outbox |
 | RUN-034 | 新しいチャット・子チャットで聞く / 移す | queue | M |
 | RUN-035 | 再起動しても送信待ちを残し、続けるかを聞いてから送る。預かったまま残った指示（作業場所を移している間に送った・落ちた）も、送信待ちの頭に並べて聞く（送信待ちを止めていても聞き、止めていた分は線の下で待つ） | chat | T:db/outbox,runner.resume |
+| RUN-075 | 作業場所を移す予約を送信待ちに置き、用意できたら移る（見出しのチップと右クリック）。前の作業が止まった・用意に失敗した・起動し直したら待ち、移って始める・直してやり直す・やめるを選ぶ | workplaceMove | T:reservation,moveReservation,reservationView,reservationModel,M |
 | RUN-072 | ノートの準備（会議の録音の話者の分析など）を待つ間に送った指示を、済むまで送信待ちに留めて順に送る。すぐ送るは待たない | chat | T:noteWait,rechecks,queuedHint,M |
 | RUN-036 | 起動時に前回の終了で止まったチャットの再開を確かめる | queue | M |
 

@@ -41,7 +41,7 @@ export function QueuedHead({
 }) {
   const { view, dnd, selection } = useQueueActions();
   const count = view.messages.length;
-  const hint = queuedHint(view, { busy, collapsed, readyForEdit, held, noteWait });
+  const hint = queuedHint(view, { busy, collapsed, readyForEdit, held, noteWait, head: view.messages.at(0) });
   // 止める印と同じ色・同じアイコンで、畳んでいてもひと目で分かるようにする
   const stopHint = isStopHint(view, { busy, readyForEdit, held });
   // 畳んだ 1 行には、次に送る指示の初めの行も出す（中を開かなくても、次に何が送られるか分かる）

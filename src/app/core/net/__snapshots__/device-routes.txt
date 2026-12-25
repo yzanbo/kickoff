@@ -48,6 +48,8 @@ POST /api/chats/:chatId/handoff
 POST /api/chats/:chatId/messages
 POST /api/chats/:chatId/queue
 POST /api/chats/:chatId/queue/send
+POST /api/chats/:chatId/reservation/cancel
+POST /api/chats/:chatId/reservation/start
 POST /api/chats/:chatId/seen
 POST /api/chats/:chatId/subagents/:agentId/children
 POST /api/chats/:chatId/unseen

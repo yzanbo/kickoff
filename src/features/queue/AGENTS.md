@@ -5,6 +5,7 @@
 ## 地図
 - `core/routes.ts`: 起動したときの再開の確かめのルート（コアはこれだけ）
 - `ui/queueController.ts`・`queueOps.ts`: API `createQueueController`（`POST …/queue`・`…/queue/send`）。`useQueue`・`useQueueActions()`・独立行の操作判定（`isIndependentQueueRow`・`queuedRowSendLabel`・`selectionCapsOf`・`askHandlersOf`）
+- `ui/reservation/`: 作業場所を移す予約の行 `ReservationRow`・様子とボタン `ReservationStrip`（文は `reservationViewOf`）・直して［やり直す］`askRetry`・追い越しの確かめ `guardReservation`（`docs/move-reservation.md`）
 - `ui/restartResume/`: 一覧と開いているか（`restartResumes.ts`・`restartResumeDialog`）・`RestartResumeHost`・入力欄の上の再開の確かめ `RestartResumeConfirm`。ステータスバーのチップ `statusBarItems.ts`
 - `@shared/chat/queueStops.ts`（止める印）・`QUEUE_ACTION_LOOKS`（挟む行の見た目）
 
@@ -16,6 +17,7 @@
 - 送信待ちから送った指示は `QueueState.sending` を「送信中…」で出す（画面で導かない）。
 - 見出しの「決めるまで送りません」は、起動したときの確かめと、プロジェクトの信頼で留めた送信待ち（`QueueState.waiting` の `trust`）。入力欄の上の確かめで決めるので「すぐ送る」へ案内しない。ノートの準備で留めた送信待ち（`note`）は「〇〇が終わったら送ります」（`note_wait`）。
 - 印のある行（`QueuedMessage.gate`。タスクの依頼など）は `queueOps.ts` で圧縮・消去と同じ独立扱いとし、作業中の［すぐ送る］は「終わったらすぐ送る」（`tell` しない予約）、`askHandlersOf` 対象外、`SendAllMenu` の［まとめて 1 件で送る］は無効、複数選択結合は通常行 2 件以上のみ有効、`edit` は `gate`・`options` を保持する。
+- 予約の行（`move`）は書き直し・まとめる・別のチャットで聞くに入れず、畳んでいても見出しの下に出す。起動時の確かめで予約だけが待つチャットには、送る・続けるを聞かない（`asksResume`）。
 - 挟む行（圧縮・消去）の見た目は `QUEUE_ACTION_LOOKS` 1 か所。`/clear` は送らずコアが消去にする（`isClearCommand`）。
 
 ## 落とし穴

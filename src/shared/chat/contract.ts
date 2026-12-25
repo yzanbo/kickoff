@@ -5,7 +5,7 @@ import type { Approval, ApprovalDecisionBody } from "./approvalTypes";
 import type { ChatDetail, ChatDetailQuery, ChatEventPage, ChatEventsQuery, ChatTexts, ChatTranscript } from "./detail";
 import type { FileRestorePlan } from "./fileRestore";
 import type { QueueState } from "./chatLive";
-import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, SendBody, SendResult } from "./send";
+import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, ReservationCancelBody, ReservationStartBody, SendBody, SendResult } from "./send";
 import type { ReadTiming } from "./readTiming";
 import type { Chat, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, RunOptionsPatch, SearchHit } from "./types";
 
@@ -101,4 +101,8 @@ export const chatQueueContract = {
   "PUT /api/chats/:chatId/queue/editing": route<QueueEditingBody, QueueState>({ access: "device" }),
   /** 送信待ちをすぐ送る（now = その 1 件 / all = まとめて 1 件に / in_order = 1 件ずつ順に） */
   "POST /api/chats/:chatId/queue/send": route<QueueSendBody, QueueState>({ access: "device" }),
+  /** 作業場所を移す予約を進める（移って始める・やり直す・移り終えた予約の文を送る。前に指示が残り confirmed がなければ 409） */
+  "POST /api/chats/:chatId/reservation/start": route<ReservationStartBody, QueueState>({ access: "device" }),
+  /** 予約をやめる・移り終えた予約を送らずに外す（会話を写し始めたあとは 409。作りかけの片付けは待たない） */
+  "POST /api/chats/:chatId/reservation/cancel": route<ReservationCancelBody, QueueState>({ access: "device" }),
 } as const satisfies Contract;

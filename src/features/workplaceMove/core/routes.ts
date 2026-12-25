@@ -1,5 +1,6 @@
-// 作業場所の移動のルート（取り決めは @shared/workplaceMove/contract.ts）: 別のプロジェクトへ移す・作業場所を移す前の確かめと移す・AI が予約した移動の取り消し（作業中かは chat の殻で見る）
+// 作業場所の移動のルート（取り決めは @shared/workplaceMove/contract.ts）: 別のプロジェクトへ移す・作業場所を移す前の確かめと移す予約・AI が予約した移動の取り消し（作業中かは chat の殻で見る）
 import { z } from "zod";
+import { publicRow, type ReserveTarget } from "@shared/chat/reservation";
 import type { Chat } from "@shared/chat/types";
 import { moveTargetRefusal } from "@shared/projects/kinds";
 import { workplaceMoveContract } from "@shared/workplaceMove/contract";
@@ -13,7 +14,7 @@ import { descendantsOf, updateChat, type ChatRunner, type ChatStoreDeps } from "
 import { requireGroupOf } from "@/features/groups/core/index";
 import type { WorkplaceMover } from "./move";
 import { CHILD_PROJECT_MOVE_REFUSAL } from "./target";
-import { planUserWorkplaceMove, workplaceMoveCheck, type WorkplaceUserMoveDeps } from "./userMove";
+import { workplaceMoveCheck, type WorkplaceUserMoveDeps } from "./userMove";
 
 const projectMoveSchema = z.object({
   project_id: z.number().int().positive(),
@@ -23,13 +24,12 @@ const projectMoveSchema = z.object({
 
 export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "groups">;
-  runner: Pick<ChatRunner, "requireIdle" | "requireNoWork" | "reservedFolders" | "cancelWorkplaceMove">;
+  runner: Pick<ChatRunner, "reserveMove" | "requireNoWork" | "reservedFolders" | "cancelWorkplaceMove">;
   mover: WorkplaceMover;
   chatParam: Param<Chat>;
 }
 
 export function workplaceMoveRoutes({ store, runner, mover, terminals, workplace, now, moveBases, chatParam }: WorkplaceMoveRouteDeps) {
-  // 作業場所を移す（画面の見出しのチップ・右クリックの「作業場所を変更」）。子チャットは移さない
   const moveDeps = { store, reservedFolders: () => runner.reservedFolders(), terminals, workplace, now, moveBases };
   return implement(workplaceMoveContract, {
     context: { chatId: chatParam },
@@ -58,13 +58,13 @@ export function workplaceMoveRoutes({ store, runner, mover, terminals, workplace
     },
     // 移す前の確かめの中身（元の場所に残る変更・そこで動いているターミナル・移す先にできないワークツリー）
     "GET /api/chats/:chatId/workplace": { run: ({ chatId: chat }) => workplaceMoveCheck(moveDeps, chat, requireProject(store, chat.project_id)) },
+    // 移動だけの予約を置く（画面の見出しのチップ・右クリックの「作業場所を変更」）。用意を待たずに返す。子チャットは移さない
     "POST /api/chats/:chatId/workplace": {
       body: z.object({ worktree_path: z.string().min(1).nullable(), new_worktree_branch: branchName.optional(), new_worktree_base: worktreeBaseSchema.nullable().optional(), carry: z.boolean().optional() }),
       run: async ({ chatId: chat, body }) => {
-        runner.requireIdle(chat.id, "作業場所の変更");
-        const { input, steps } = await planUserWorkplaceMove(moveDeps, chat, requireProject(store, chat.project_id), body);
-        const moved = await mover.move(chat.id, input, steps);
-        return { chat: moved, carry: store.events.workplaceMoves(chat.id).at(-1)?.data.carry ?? null };
+        const { worktree_path: folder, new_worktree_branch: branch, new_worktree_base: base = null, carry = false } = body;
+        const to: ReserveTarget = branch !== undefined ? { kind: "new", branch, base } : folder === null ? { kind: "main" } : { kind: "existing", path: folder };
+        return publicRow(await runner.reserveMove(chat.id, { to, carry }, null));
       },
     },
     // AI が予約した作業場所の移動を取り消す（作業中の様子の予約の取り消し。スマホからも）

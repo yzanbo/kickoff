@@ -127,6 +127,8 @@ export type ChatEventData =
       to: WorkplaceRef;
       reason: WorkplaceMoveReason;
       carried?: true;
+      /** 持っていったファイル（元の作業フォルダからのパス） */
+      carried_files?: string[];
       /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら付けない） */
       carry?: WorkplaceCarry;
       /** 元に選んだブランチ（名前）が消えていたので、予約したときのコミットから作った */

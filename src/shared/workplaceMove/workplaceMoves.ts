@@ -38,7 +38,7 @@ function fromTo(data: MoveData): string {
 /** 会話の区切りの 1 行（画面・スマホ） */
 export function workplaceMoveLine(data: MoveData): string {
   const notes: string[] = [];
-  if (data.carried) notes.push("コミットしていない変更も持っていきました", ...(data.carry ? carryLines(data.carry) : []));
+  if (data.carried) notes.push(`コミットしていない変更も持っていきました${data.carried_files?.length ? `: ${fileNames(data.carried_files)}` : ""}`, ...(data.carry ? carryLines(data.carry) : []));
   if (data.backed_up) notes.push(`コミットしていない変更はワークツリーごとゴミ箱に入れました。${TRASH_KEEP_DAYS} 日は戻せます`);
   notes.push(...situationNotes(data));
   return `${REASON_HEADS[data.reason]}: ${fromTo(data)}${notes.length ? `（${notes.join("。")}）` : ""}`;

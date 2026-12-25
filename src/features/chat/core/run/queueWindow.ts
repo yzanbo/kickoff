@@ -78,6 +78,9 @@ export function queueWindow(shell: RunShell) {
     /** 送信待ちの様子（コアの中で読む形。画面へは publicQueueOf を通す） */
     queueState: (chatId: number) => queueStateOf(shell.runs.get(chatId)),
 
+    /** 送信待ちの様子（画面へ出す形） */
+    publicQueue: (chatId: number) => publicQueueOf(shell.runs.get(chatId)),
+
     /** 送信待ちのうち、渡した行だけを消す（もうない行は飛ばす） */
     removeQueued(chatId: number, ids: readonly string[]): void {
       const left = boxOf(chatId).later.filter((m) => ids.includes(m.id)).map((m) => m.id);
