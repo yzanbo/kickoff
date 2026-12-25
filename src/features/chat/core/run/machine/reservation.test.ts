@@ -297,7 +297,8 @@ test("移り終わっていない新しいチャットでは、段階・待つ�
           for (const first of events) {
             for (const second of events) {
               const { effects, s: end } = run(asked, [first, second], { chatFailed: true });
-              if (!reservedRowOf(end.outbox.later)) continue;
+              // 予約の行そのものを送っても、本体で始まる（送るところへ取り出されても、列からは消える）
+              assert.ok(reservedRowOf(end.outbox.later) && !end.sending, `行がなくなった: ${stage}:${wait ?? "-"} ${p.kind} ${first.type} → ${second.type}`);
               const started = effects.filter((e) => e.do === "start_turn" || e.do === "clear_session" || e.do === "resume_recovery");
               assert.deepEqual(started, [], `${stage}:${wait ?? "-"} ${p.kind} ${first.type} → ${second.type}`);
               tried++;

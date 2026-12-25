@@ -63,7 +63,7 @@ test("アーカイブ: 指定がなければ断り、付ければ子孫の予約
   await untilIdle(t, parent);
 
   assert.equal((await t.archive(parent)).status, 200);
-  assert.deepEqual([await t.reserved(), t.store.chats.get(child)?.archived_at !== null], [[], true]);
+  assert.deepEqual([await t.reserved(), typeof t.store.chats.get(child)?.archived_at], [[], "string"]);
 });
 
 test("削除と、ほかのプロジェクトへの移動も、先に予約を取りやめる", async () => {
@@ -154,7 +154,7 @@ test("タスクの片付け: 自分のタスクの予約は取りやめてから
   const res = await t.close({ chat_action: "archive" });
   assert.equal(res.status, 200, errorOf(res));
   assert.equal(res.body.kind, "partial");
-  assert.deepEqual([t.store.chats.get(asked)?.archived_at !== null, t.store.chats.get(other)?.archived_at, await t.reserved()], [true, null, [other]]);
+  assert.deepEqual([typeof t.store.chats.get(asked)?.archived_at, t.store.chats.get(other)?.archived_at, await t.reserved()], ["string", null, [other]]);
   assert.match(JSON.stringify(res.body), /作業場所を移す予約があるチャットはアーカイブできません/);
   assert.equal(await t.taskState(), "cancelled");
 });

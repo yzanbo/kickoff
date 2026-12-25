@@ -1,85 +1,16 @@
 // 実行の受付（Runner）のテスト: 作業場所を移してから送る予約。用意・移す・片付けは偽物で、手で進める（本物の Git の筋書きは app の scenarios）
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { MoveReservation, ReserveMoveBody } from "@shared/chat/reservation";
-import type { QueuedMessage } from "@shared/chat/types";
+import type { MoveReservation } from "@shared/chat/reservation";
 import { settle } from "@shared/foundation/testing/async";
-import { setupCore, until } from "@/app/core/testing/testCore";
-import { gatedScript, ScriptedProvider } from "@/features/ai/core/testing";
+import { until } from "@/app/core/testing/testCore";
 import type { ChatQueueGate } from "@/features/chat/core/ports";
-import { ReservedMoveError, type ReservedMoveHooks, type ReservedMover } from "@/features/chat/core/reservedMover";
+import { ReservedMoveError } from "@/features/chat/core/reservedMover";
 import { createChatRunner } from "@/features/chat/core/run/runner";
-import { tx } from "@/foundation/core/db/tx";
-import { tempDir } from "@/foundation/core/testing/tempDir";
-
-const NEW: ReserveMoveBody = { to: { kind: "new", branch: "feat/x", base: null }, carry: false };
-const WORK = { made: "feat/x" };
-
-/** 作業中のチャットと、手で進める移す関数。gates = 動いている作業を終わらせる（順に） */
-async function setup() {
-  const { script, gates } = gatedScript();
-  const core = setupCore(new ScriptedProvider(script));
-  const { runner, store, project } = core;
-  const folder = tempDir();
-  const runs: { move: MoveReservation; hooks: ReservedMoveHooks; make(): void; finish(): void; fail(e: unknown): void }[] = [];
-  const cleaned: MoveReservation[] = [];
-  const cleanup = { note: null as string | null, done: true };
-  const mover: ReservedMover = {
-    plan: async (_project, chat, { to, carry }) => ({
-      to: to.kind === "new" ? { kind: "new", branch: to.branch, base: to.base, path: to.branch === "feat/x" ? folder : `${folder}-${to.branch}`, label: `新しいワークツリー（${to.branch}）` } : { kind: "main", branch: null, base: null, path: null, label: "本体" },
-      from: chat?.worktree_path ?? null,
-      carry,
-    }),
-    run: (chat, move, hooks) =>
-      new Promise((resolve, reject) => {
-        hooks.signal.addEventListener("abort", () => {
-          // 本物と同じ: 取りやめたら片付けてから投げ、アプリの終了なら片付けずに投げる
-          if (hooks.signal.reason === "cancel") hooks.save({ work: null });
-          reject(new Error("途中で止めました"));
-        });
-        runs.push({
-          move,
-          hooks,
-          make: () => hooks.save({ stage: "made", work: WORK }),
-          finish: () => {
-            tx(store.db, () => {
-              store.chats.write(chat.id, { worktree_path: move.to.path });
-              hooks.writeMoved();
-            });
-            hooks.movedCommitted();
-            resolve();
-          },
-          fail: reject,
-        });
-      }),
-    cleanup: async (_chat, move) => {
-      cleaned.push(move);
-      return cleanup;
-    },
-    leave: async (_chat, move) => `残したまま外しました（${String(move.work?.made)}）`,
-  };
-  runner.provide({ reservedMover: mover });
-  const chat = await runner.start({ projectId: project.id, prompt: "はじめ" });
-  await until(() => gates.length === 1);
-  const { id } = chat;
-  const row = () => runner.reservationOf(id);
-  const later = () => runner.queueState(id).messages.map((m) => m.text);
-  const saved = () => store.outbox.get(id)?.later ?? [];
-  const said = () => store.events.list(id).flatMap((e) => (e.type === "user" ? [e.data.text] : []));
-  const notices = () => store.events.list(id).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
-  const reserve = (text: string | null = "実装して", gate?: QueuedMessage["gate"]) => runner.reserveMove(id, NEW, text === null ? null : () => ({ text, ...(gate ? { gate } : {}) }));
-  /** 予約して、いまの作業を終わらせ、用意に入るまで待つ */
-  const making = async (...args: Parameters<typeof reserve>) => {
-    const { id: rowId } = await reserve(...args);
-    gates[0]();
-    await until(() => runs.length === 1);
-    return rowId;
-  };
-  return { ...core, id, folder, gates, runs, cleaned, cleanup, row, later, saved, said, notices, reserve, making };
-}
+import { NEW, setupReserved, WORK } from "@/features/chat/core/run/testing/reservedChat";
 
 test("作業中に予約する: 作業が終わったら用意して移り、頼む文を移した先で送る", async () => {
-  const { runner, store, id, folder, gates, runs, row, said, reserve, provider } = await setup();
+  const { runner, store, id, folder, gates, runs, row, said, reserve, provider } = await setupReserved();
   await reserve();
   assert.deepEqual([row()?.move.stage, row()?.move.wait, runs.length], ["waiting", null, 0]);
   gates[0]();
@@ -95,7 +26,7 @@ test("作業中に予約する: 作業が終わったら用意して移り、頼
 });
 
 test("移すだけの予約: 移ったら行が消え、作業は始めない", async () => {
-  const { runner, store, id, folder, making, runs, saved, provider } = await setup();
+  const { runner, store, id, folder, making, runs, saved, provider } = await setupReserved();
   await making(null);
   runs[0].finish();
   await until(() => !runner.isBusy(id));
@@ -103,7 +34,7 @@ test("移すだけの予約: 移ったら行が消え、作業は始めない", 
 });
 
 test("用意に失敗した: チャットを失敗にして知らせ、直してやり直すと、失敗の印を戻して始める", async () => {
-  const { runner, store, id, making, runs, row } = await setup();
+  const { runner, store, id, making, runs, row } = await setupReserved();
   const failed: number[] = [];
   runner.onReservationFailed((chatId) => failed.push(chatId));
   const rowId = await making();
@@ -118,7 +49,7 @@ test("用意に失敗した: チャットを失敗にして知らせ、直して
 });
 
 test("用意の途中でやめる: 止めて片付けてから行を消し、後ろの指示は送らずに止め、印を登録した機能に戻させる", async () => {
-  const { runner, id, making, runs, row, later, notices, provider } = await setup();
+  const { runner, id, making, runs, row, later, notices, provider } = await setupReserved();
   const gone: [string, string, number][] = [];
   const gate: ChatQueueGate = { kind: "g", check: async () => ({ ok: true }), onCancelled: (item, why) => void gone.push([item.text, why, runner.queueState(id).messages.length]) };
   runner.registerQueueGate(gate);
@@ -133,7 +64,7 @@ test("用意の途中でやめる: 止めて片付けてから行を消し、後
 });
 
 test("戻しに失敗しても、予約の行は外れる", async () => {
-  const { runner, id, row, reserve, gates } = await setup();
+  const { runner, id, row, reserve, gates } = await setupReserved();
   runner.registerQueueGate({
     kind: "g",
     check: async () => ({ ok: true }),
@@ -149,7 +80,7 @@ test("戻しに失敗しても、予約の行は外れる", async () => {
 });
 
 test("依頼が古くなっていたら、用意せずに外して知らせる", async () => {
-  const { runner, id, folder, reserve, gates, runs, row, notices } = await setup();
+  const { runner, id, folder, reserve, gates, runs, row, notices } = await setupReserved();
   const seen: unknown[] = [];
   runner.registerQueueGate({
     kind: "g",
@@ -165,7 +96,7 @@ test("依頼が古くなっていたら、用意せずに外して知らせる",
 });
 
 test("移ったあとに送れなければ、行を残す。送らずに外すと、チャットは移った先に残る", async () => {
-  const { runner, store, id, folder, making, runs, row, said } = await setup();
+  const { runner, store, id, folder, making, runs, row, said } = await setupReserved();
   runner.registerQueueGate({ kind: "g", check: async (_chat, _item, { when }) => (when === "send" ? { ok: false, keep: true, reason: "前の担当がまだ作業中です", notice: "" } : { ok: true }) });
   const rowId = await making("実装して", { kind: "g", label: "依頼", payload: {} });
   runs[0].finish();
@@ -176,7 +107,7 @@ test("移ったあとに送れなければ、行を残す。送らずに外す�
 });
 
 test("用意の途中でアプリを終える: 片付けず行も段階も変えずに抜け、起動したら動かさずに待ち、始めると先に片付ける", async () => {
-  const { runner, store, approvals, providers, usage, id, making, runs, cleaned, saved, project } = await setup();
+  const { runner, store, approvals, providers, usage, id, making, runs, cleaned, saved, project } = await setupReserved();
   const rowId = await making();
   runs[0].make();
   assert.equal(runner.turnEndWork.count(), 1);
@@ -214,7 +145,7 @@ test("用意の途中でアプリを終える: 片付けず行も段階も変え
 });
 
 test("会話を写し始めてからアプリを終える: 移り終えるのを待ち、頼む文は送らずに残す", async () => {
-  const { runner, store, id, folder, making, runs, saved, said, provider } = await setup();
+  const { runner, store, id, folder, making, runs, saved, said, provider } = await setupReserved();
   const rowId = await making();
   runs[0].hooks.lock();
   assert.throws(() => runner.cancelReservation(id, rowId), /もう移り始めている/);
@@ -226,7 +157,7 @@ test("会話を写し始めてからアプリを終える: 移り終えるのを
 });
 
 test("予約は 1 件だけ。ほかのチャットの予約と同じ名前・AI の移動の予約があるときも断る", async () => {
-  const { runner, store, project, id, reserve, gates } = await setup();
+  const { runner, store, project, id, reserve, gates } = await setupReserved();
   await reserve();
   await assert.rejects(reserve("もう 1 件"), /予約がもうあります/);
   const other = store.chats.create({ project_id: project.id, provider: "claude", title: "ほか", status: "completed" });
@@ -244,7 +175,7 @@ test("予約は 1 件だけ。ほかのチャットの予約と同じ名前・AI
 });
 
 test("片付けられなければ、取り消しは断られ、作りかけの情報と予約が残る。片付けずに外せば、残したものを会話に書いて予約がなくなる", async () => {
-  const { runner, id, making, runs, cleanup, cleaned, row, notices } = await setup();
+  const { runner, id, making, runs, cleanup, cleaned, row, notices } = await setupReserved();
   const rowId = await making();
   runs[0].make();
   runs[0].fail(new Error("移せません"));

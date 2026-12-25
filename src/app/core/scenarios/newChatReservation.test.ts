@@ -143,3 +143,12 @@ test("ほかの予約が使っている名前では始めない（チャット�
   assert.deepEqual(t.store.chats.list({ projectId: t.project.id }).map((c) => c.id), [first.body.id]);
   await untilPlaced(t, first.body.id);
 });
+
+test("作る前の確かめのあとに同じ名前の予約が入ったら、作ったチャットを残さずに断る", async () => {
+  const t = prepare();
+  const planned = await t.runner.planMove(null, t.project, { to: { kind: "new", branch: "feat/x", base: null }, carry: false });
+  const first = await t.send();
+  await assert.rejects(t.runner.startReserved({ projectId: t.project.id, prompt: "あとから" }, planned, null), /ほかの予約で使っています/);
+  assert.deepEqual(t.store.chats.list({ projectId: t.project.id }).map((c) => c.id), [first.body.id]);
+  await untilPlaced(t, first.body.id);
+});
