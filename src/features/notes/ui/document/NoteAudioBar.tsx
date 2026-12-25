@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { baseName } from "@shared/foundation/path";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { usePauseWhenHidden } from "./usePauseWhenHidden";
 
 /** 鳴らす所（seq は押すたびに増やす。同じ時刻をもう一度押しても頭出しし直すため） */
 export interface NoteAudioPlay {
@@ -18,6 +19,7 @@ export interface NoteAudioPlay {
 export function NoteAudioBar({ play, url, onTime, onEnded, onClose }: { play: NoteAudioPlay; url: string; onTime: (ms: number) => void; onEnded: () => void; onClose: () => void }) {
   const media = useRef<HTMLAudioElement>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  usePauseWhenHidden(media);
   // 押すたびに頭出しして鳴らす（ファイルが替われば src が替わり、読み終えてから頭出しする）
   useEffect(() => {
     const el = media.current;
