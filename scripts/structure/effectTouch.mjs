@@ -89,14 +89,16 @@ export function inspect(effect, names) {
   const isSetter = (nm) => names.setters.has(nm) || (HOOK_SETTER.test(nm) && names.hookObjects.has(nm.split(".")[0]));
   // 親から渡された on〇〇・set〇〇（引数で受けた物の set〇〇 は、editor.setValue のような外の物の操作なので入れない）
   const isParentCall = (nm) => (/(^|\.)on[A-Z]\w*$/.test(nm) && names.params.has(nm.split(".")[0])) || /^(props|p)\.(on|set)[A-Z]\w*$/.test(nm) || (/^set[A-Z]\w*$/.test(nm) && names.params.has(nm));
-  const localFunction = (nm) => visibleFunction(names, nm, effect.start);
+  // 名前は、呼んだ所（at）から見えるもので引く（effect から呼んだ関数の中の関数は、effect の場所からは見えない）
+  const localFunction = (nm, at) => visibleFunction(names, nm, at);
 
   /** 名前を呼んだ: 自分の state・親への知らせ・手元の関数（中へ進む）・計算・それ以外 */
-  const called = (nm, statement, depth, seen) => {
+  const called = (nm, at, statement, depth, seen) => {
     if (isSetter(nm)) found.state.add(nm);
     else if (isParentCall(nm)) found.parent.add(nm);
-    else if (localFunction(nm)) {
-      if (!seen.has(nm) && depth < 5) scan(localFunction(nm), depth + 1, new Set([...seen, nm]));
+    else if (localFunction(nm, at)) {
+      const fn = localFunction(nm, at);
+      if (!seen.has(fn) && depth < 5) scan(fn, depth + 1, new Set([...seen, fn]));
     } else if (PURE.has(nm.split(".")[0])) return;
     // 値を受け取らない呼び出し（文として呼ぶもの）は、外の物を動かしているとみなす
     else if (statement) found.outside.add(nm);
@@ -104,7 +106,7 @@ export function inspect(effect, names) {
 
   function scan(fn, depth, seen) {
     if (!fn) return;
-    if (!isFunction(fn)) return void (nameOf(fn) ? called(nameOf(fn), true, depth, seen) : found.outside.add("?"));
+    if (!isFunction(fn)) return void (nameOf(fn) ? called(nameOf(fn), fn.start, true, depth, seen) : found.outside.add("?"));
     const block = fn.body.type === "BlockStatement";
     // 片付けを返すなら、購読・タイマーなど外の物を使っている（自分の state を変える・親に知らせるだけの片付けは、その分として数える）
     const returned = [];
@@ -113,7 +115,7 @@ export function inspect(effect, names) {
     if (depth === 0) {
       for (const r of returned) {
         const nm = r.type === "CallExpression" ? nameOf(r.callee) : null;
-        const cleanup = isFunction(r) ? r : r.type === "Identifier" ? localFunction(r.name) : null;
+        const cleanup = isFunction(r) ? r : r.type === "Identifier" ? localFunction(r.name, r.start) : null;
         if (isFunction(cleanup) ? !isEmptyFunction(cleanup) : block && r.type === "Identifier" && r.name !== "undefined") {
           const inner = isFunction(cleanup) ? inspect(cleanup, names) : null;
           if (inner && inner.outside.size + inner.ref.size === 0 && inner.state.size + inner.parent.size > 0) {
@@ -123,7 +125,7 @@ export function inspect(effect, names) {
         }
         // 引数で受けた物の onX を呼んで返す（session.onEvent(…)）のは、親への知らせでなく購読
         else if (nm && /\.on[A-Z]\w*$/.test(nm) && !/^(props|p)\./.test(nm)) found.outside.add(nm);
-        else if (nm && !isSetter(nm) && !isParentCall(nm) && !localFunction(nm) && !CALLS_NOW.test(nm)) found.outside.add(nm);
+        else if (nm && !isSetter(nm) && !isParentCall(nm) && !localFunction(nm, r.start) && !CALLS_NOW.test(nm)) found.outside.add(nm);
       }
     }
     const statements = new Set();
@@ -151,7 +153,7 @@ export function inspect(effect, names) {
     if (m.type !== "CallExpression") return;
     const callee = m.callee.type === "ParenthesizedExpression" ? m.callee.expression : m.callee;
     if (CALLS_NOW.test(nameOf(callee) ?? "") && m.arguments[0]) scan(m.arguments[0], depth + 1, seen);
-    else if (nameOf(callee)) called(nameOf(callee), statements.has(m), depth, seen);
+    else if (nameOf(callee)) called(nameOf(callee), m.start, statements.has(m), depth, seen);
     // その場で呼ぶ関数（(async () => { … })()）は、中へ進む
     else if (isFunction(callee)) scan(callee, depth + 1, seen);
     else if (statements.has(m)) found.outside.add("?");

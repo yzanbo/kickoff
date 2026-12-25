@@ -46,11 +46,16 @@ test("すり抜けやすい書き方も見つける（親の setX・set で始�
   const other = "\nfunction B() { const go = () => document.title; return go; }";
   assert.equal(kinds(A("useEffect(() => { go(); }, [a]);", "  const go = () => setA(1);\n") + other).length, 1);
   assert.equal(kinds(A("useEffect(() => { setA(1); go(); }, [a]);") + "\nfunction B() { const [c, setC] = useState(0); const go = () => setC(1); return go; }").length, 0);
+  // 呼んだ関数の中・その場で呼ぶ関数の中に書いた関数も読む
+  assert.deepEqual(found("useEffect(() => { go(); }, [a]);", "  const go = () => { const inner = () => setA(1); inner(); };\n"), ["inside"]);
+  assert.deepEqual(found("useEffect(() => { (() => { const inner = () => setA(1); inner(); })(); }, [a]);"), ["inside"]);
+  // 中の関数が、外の関数と同じ名前でも読む
+  assert.deepEqual(found("useEffect(() => { go(); }, [a]);", "  const go = () => { const go = () => setA(1); go(); };\n"), ["inside"]);
 });
 test("許可の一覧が JSON として読めなければ、ファイルの名前を添えて知らせる", () => {
   assert.deepEqual(kinds(body("useEffect(() => { document.title = a; });"), "{\n<<<<<<< HEAD\n}"), ["json"]);
 });
 test("外の物に触るものは通す（要素・大きさ・タイマー・片付け・知らない関数）", () => {
-  for (const c of ["el.current.focus()", "setA(target.scrollHeight)", "setTimeout(() => setA(1), 5)", "save(a)", "void load().then(setA)", "target.title = a; setA(1)", "return target.onEvent(setA)", "target.setValue(a)", "a.forEach((x) => x.focus())", "(async () => { await save(a); setA(1); })()", "return () => { n.current = 0; }", "return () => target.stop()"]) assert.deepEqual(kinds(body(`useEffect(() => { ${c}; });`)), [], c);
+  for (const c of ["el.current.focus()", "setA(target.scrollHeight)", "setTimeout(() => setA(1), 5)", "save(a)", "void load().then(setA)", "target.title = a; setA(1)", "return target.onEvent(setA)", "target.setValue(a)", "a.forEach((x) => x.focus())", "(async () => { await save(a); setA(1); })()", "return () => { n.current = 0; }", "return () => target.stop()", "const go = () => { const h = () => el.current.offsetHeight; setA(h()); }; go()"]) assert.deepEqual(kinds(body(`useEffect(() => { ${c}; });`)), [], c);
   assert.deepEqual(kinds(body("useEffect(() => store.subscribe(setA), []);")), []);
 });
