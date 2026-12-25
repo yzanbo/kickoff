@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Copy, Image as ImageIcon, MessageSquarePlus, PanelRight, Pencil, Pin, Trash2, Unlink } from "lucide-react";
-import { Suspense, useEffect, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { itemKeys } from "@/foundation/ui/kit/keys";
@@ -9,7 +9,7 @@ import { openNewProject } from "@/features/projects/ui";
 import { DetachSubmenu } from "@/features/childChats/ui";
 import { manageImageHosts } from "@/features/remoteImages/ui";
 import { WorkplaceMoveItem } from "@/features/workplaceMove/ui";
-import { chatMenuActions, preloadChatMenuActions, type ChatMenuPlace } from "./chatMenuActions";
+import { chatMenuActions, type ChatMenuPlace } from "./chatMenuActions";
 import { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "./MoveItems";
 
 /** 項目の操作に失敗したときのお知らせの題 */
@@ -47,8 +47,6 @@ export function ChatMenuItems({
   before?: ReactNode;
   after?: ReactNode;
 }) {
-  // 上の機能の項目の部品を先に読む（初めて開いたメニューで、項目が遅れて並ばないように）
-  useEffect(() => preloadChatMenuActions(), []);
   // 新しいグループの名前を聞いて作り、このチャットをそこへ移す
   const createGroupAndMove = async () => {
     const group = await askNewGroup(chat.project_id);
