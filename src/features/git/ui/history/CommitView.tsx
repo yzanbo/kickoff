@@ -1,5 +1,5 @@
 import "./CommitView.css";
-import { useEffect, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import type { GitCommit, GitFileChange, GitRefs } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { formatDayTime } from "@/foundation/ui/lib/time";
@@ -60,19 +60,24 @@ export function CommitView({
   const detail = loaded.data;
   // 連携先が GitHub なら、SHA の横にこのコミットの GitHub のページを開くボタンを出す
   const github = useProjectGitHub(projectId);
-  const [file, setFile] = useState<GitFileChange>();
   const [tab, setTab] = useState<CommitTab>("changes");
   // 変わったファイルの右クリック（「コミット」「変更」のタブで同じ。どのコミットのファイルかを添える）
   const fileMenu = onFileMenu && ((e: MouseEvent, f: GitFileChange) => onFileMenu(e, { commit, file: f }));
 
   // 出してほしいファイル（このコミットのものだけ）
   const focused = view.focus?.hash === commit.hash ? view.focus : null;
-  // 読み込んだら、出してほしいファイル・ファイルの履歴で絞ったファイル（そのときの名前）・1 つ目の順に選ぶ（別のコミットに変わったら、読み込むまで外す）
-  useEffect(() => setFile(pickDetailFile(detail?.files, focused?.path ?? commit.file_path)), [detail, focused]);
-  // 近道で頼まれたら「変更」のタブで出す（「コミット」のタブのファイルの右クリックからも）
-  useEffect(() => {
+  // 選んだファイルのパス。別のコミットに変わった・近道で頼まれたら、出してほしいファイルか、ファイルの履歴で絞ったファイル（そのときの名前）に入れ直す。
+  // 絞ったファイルは、同じコミットのまま消えることがあるので、描くたびに読まず、入れ直すときに覚える
+  const wanted = { hash: commit.hash, focused, path: focused?.path ?? commit.file_path };
+  const [picked, setPicked] = useState(wanted);
+  if (picked.hash !== wanted.hash || picked.focused !== focused) {
+    setPicked(wanted);
+    // 近道で頼まれたら「変更」のタブで出す（「コミット」のタブのファイルの右クリックからも）
     if (focused) setTab("changes");
-  }, [focused]);
+  }
+  const selectFile = (f: GitFileChange | undefined) => setPicked((p) => ({ ...p, path: f?.path }));
+  // 読み込むまでは出さない。パスがなければ 1 つ目
+  const file = pickDetailFile(detail?.files, picked.path);
 
   return (
     <div className="commit-view">
@@ -107,14 +112,14 @@ export function CommitView({
           canPick={canPick}
           onPick={onPick}
           onOpenFile={(f) => {
-            setFile(f);
+            selectFile(f);
             setTab("changes");
           }}
           onRefMenu={onRefMenu}
           onFileMenu={fileMenu}
         />
       ) : (
-        <CommitFilesPane files={detail?.files} file={file} onSelect={setFile} onFileMenu={fileMenu}>
+        <CommitFilesPane files={detail?.files} file={file} onSelect={selectFile} onFileMenu={fileMenu}>
           {file && <DetailFileView projectId={projectId} file={file} view={view} fileAt={commit.hash} diff={{ commit: commit.hash, version: 0 }} />}
         </CommitFilesPane>
       )}

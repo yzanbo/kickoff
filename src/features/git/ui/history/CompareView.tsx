@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { GitFileChange } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -44,8 +44,12 @@ export function CompareView({
   );
   const files = loaded.data?.files;
   const [file, setFile] = useState<GitFileChange>();
-  // 読み込んだら、選んでいたファイルがまだ違っていればそのまま、なければ 1 つ目を選ぶ
-  useEffect(() => setFile((prev) => pickDetailFile(files, prev?.path)), [files]);
+  // 読み込んだら、選んでいたファイルがまだ違っていればそのまま、なければ 1 つ目を選ぶ（パスだけ覚えて計算すると、消えて戻ったファイルへ勝手に移る）
+  const [pickedFrom, setPickedFrom] = useState<typeof files>();
+  if (pickedFrom !== files) {
+    setPickedFrom(files);
+    setFile(pickDetailFile(files, file?.path));
+  }
 
   return (
     <div className="commit-view">
