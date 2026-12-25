@@ -22,7 +22,7 @@ function reservedRow(worker: number | null): ReservedRow {
 test("自動の再開の保留: 予約を送るときに取り消す作業のあるチャットだけ。担当が変わらない予約では保留にしない。古くなった予約は、外れて取り消すまで保留にし、前の担当へ頼み直していれば保留にしない", () => {
   const holds = (worker: number | null, current: Partial<TaskRow>, chatId: number) => {
     const runner = { allReservations: () => [{ chatId: 9, row: reservedRow(worker) }] } as never;
-    return createReservedRequests({ runner, taskOf: () => ({ ...TASK, ...current }), cancels: (plan, id) => plan.worker === id }).holdsResume(chatId);
+    return createReservedRequests({ runner, taskOf: () => ({ ...TASK, ...current }), cancels: (plan, id) => plan.worker === id, warn: () => {} }).holdsResume(chatId);
   };
   assert.equal(holds(7, {}, 7), true);
   assert.equal(holds(7, {}, 8), false);
@@ -34,7 +34,7 @@ test("自動の再開の保留: 予約を送るときに取り消す作業のあ
 test("予約の用意で作業中に数えているだけかは、人の答えを待つ予約では false（作業中なのは、そのチャットのほかの指示）", () => {
   const preparing = (patch: Partial<ReservedRow["move"]>) => {
     const row = reservedRow(null);
-    return createReservedRequests({ runner: { reservationOf: () => ({ ...row, move: { ...row.move, ...patch } }) } as never, taskOf: () => TASK, cancels: () => false }).preparing(9);
+    return createReservedRequests({ runner: { reservationOf: () => ({ ...row, move: { ...row.move, ...patch } }) } as never, taskOf: () => TASK, cancels: () => false, warn: () => {} }).preparing(9);
   };
   assert.deepEqual([preparing({ stage: "making" }), preparing({ stage: "made" }), preparing({ stage: "making", wait: "restarted" }), preparing({})], [true, true, false, false]);
 });

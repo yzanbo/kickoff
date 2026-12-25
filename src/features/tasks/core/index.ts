@@ -105,7 +105,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     closing: jobs,
   });
   // 作業場所を移してから送る予約のうち、タスクの依頼
-  const reserved = createReservedRequests({ runner, taskOf: (id) => service.tasks.byId(id), cancels: (plan, chatId) => stoppedWork.cancels(plan, chatId) });
+  const reserved = createReservedRequests({ runner, taskOf: (id) => service.tasks.byId(id), cancels: (plan, chatId) => stoppedWork.cancels(plan, chatId), warn: (message, err) => k.log.warn(message, err) });
   deps.chat.provideResumeHold(reserved.holdsResume);
   const chats = createTaskChats({
     service,
@@ -177,6 +177,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     reserveMove: (chatId, move, message) => runner.reserveMove(chatId, move, message),
     moveOf: reserved.moveOf,
     heldFor: reserved.heldFor,
+    whileAsking: reserved.whileAsking,
     implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
     verifyReview: (project, number, chat) => reviewCheck.verify(project, number, chat, "ask"),
     providers: deps.ai.providers,

@@ -68,6 +68,8 @@ export interface QueueState {
   waiting: QueueWaitReason | null;
   /** AI の引き継ぎの用意ができていないので、作業場所を移す予約を進められないか（waiting の "handoff" は、用意ができていても、頭が圧縮・消去なら付く） */
   handoff_held: boolean;
+  /** 前の作業が途中で止まって待つ予約（wait が stopped）が、いまの作業が最後まで終われば自動で動くか（動かないなら省く。reservedOnEnd と同じ決まり） */
+  reserved_follows?: true;
   /** 作業の終わりにすぐ行う圧縮・消去（列の頭の予約。なければ null） */
   reserved: QueueAction | null;
   /** 送信待ちから取り出して送っている途中の指示（発言を記録するまで。画面は送信待ちの下に「送信中…」で出す） */

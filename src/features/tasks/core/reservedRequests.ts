@@ -14,11 +14,14 @@ export interface ReservedRequestDeps {
   taskOf(taskId: number): TaskRow | undefined;
   /** その予約を送るときに、そのチャットの止まった作業も取り消すか（stoppedWork.ts の cancels） */
   cancels(plan: StoppedWorkPlan, chatId: number): boolean;
+  warn(message: string, err: unknown): void;
 }
 
 export type ReservedRequests = ReturnType<typeof createReservedRequests>;
 
-export function createReservedRequests({ runner, taskOf, cancels }: ReservedRequestDeps) {
+export function createReservedRequests({ runner, taskOf, cancels, warn }: ReservedRequestDeps) {
+  /** 頼み直している途中のタスク（送れなければ前の依頼へ戻るので、その予約をまだ外さない） */
+  const asking = new Set<number>();
   const current = (mark: TaskRequestMark): boolean => isCurrentRequest(mark, taskOf(mark.task_id));
   /** chatIds のうち、which に当たるタスクの依頼の予約があるもの */
   const heldBy = (chatIds: readonly number[], which: (taskId: number) => boolean): number[] =>
@@ -27,6 +30,17 @@ export function createReservedRequests({ runner, taskOf, cancels }: ReservedRequ
       const mark = row ? requestMarkOf(row) : null;
       return mark !== null && which(mark.task_id);
     });
+  /** 頼んだときの状態・番号でなくなった予約を外す（人・AI がほかで状態を移した・頼み直した・タスクを消した）。外せなくても、呼んだ側の仕事は止めない */
+  const dropOutdated = (): void => {
+    try {
+      for (const { chatId, row } of runner.allReservations()) {
+        const mark = requestMarkOf(row);
+        if (mark && !asking.has(mark.task_id) && !current(mark)) runner.dropOutdated(chatId, row.id, staleRequestNotice(mark.task_number));
+      }
+    } catch (err) {
+      warn("古くなった予約を外せませんでした", err);
+    }
+  };
 
   return {
     /** which に当たるタスクの依頼の予約を取りやめ、片付けが済むのを待つ（取りやめられなければ 409）。担当を外してからだと、依頼の番号が変わって、タスクが作業中のまま残る */
@@ -55,11 +69,16 @@ export function createReservedRequests({ runner, taskOf, cancels }: ReservedRequ
     refuseFor(chatIds: readonly number[], which: (taskId: number) => boolean, action: string): void {
       for (const id of heldBy(chatIds, which)) runner.requireNoReservation(id, action);
     },
-    /** 頼んだときの状態・番号でなくなった予約を外す（人・AI がほかで状態を移した・頼み直した・タスクを消した） */
-    dropOutdated(): void {
-      for (const { chatId, row } of runner.allReservations()) {
-        const mark = requestMarkOf(row);
-        if (mark && !current(mark)) runner.dropOutdated(chatId, row.id, staleRequestNotice(mark.task_number));
+    dropOutdated,
+    /** 頼み直している間（ask が終わるまで）、そのタスクの前の予約を外さない。送れたか戻したあとに見直す */
+    async whileAsking<T>(taskId: number, ask: () => Promise<T>): Promise<T> {
+      if (asking.has(taskId)) return ask();
+      asking.add(taskId);
+      try {
+        return await ask();
+      } finally {
+        asking.delete(taskId);
+        dropOutdated();
       }
     },
     /**
@@ -83,7 +102,7 @@ export function createReservedRequests({ runner, taskOf, cancels }: ReservedRequ
 }
 
 /** タスクが変わるたびに、古くなった予約を外す（続けて届く知らせは 1 回にまとめ、出したところの処理が終わってから見る。返した関数で止める） */
-export function watchOutdatedRequests(d: { subscribe(fn: (event: BusEvent) => void): () => void; dropOutdated(): void; warn(message: string, err: unknown): void }): () => void {
+export function watchOutdatedRequests(d: { subscribe(fn: (event: BusEvent) => void): () => void; dropOutdated(): void }): () => void {
   let scheduled = false;
   let stopped = false;
   const off = d.subscribe((event) => {
@@ -91,12 +110,7 @@ export function watchOutdatedRequests(d: { subscribe(fn: (event: BusEvent) => vo
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      if (stopped) return;
-      try {
-        d.dropOutdated();
-      } catch (err) {
-        d.warn("古くなった予約を外せませんでした", err);
-      }
+      if (!stopped) d.dropOutdated();
     });
   });
   return () => {

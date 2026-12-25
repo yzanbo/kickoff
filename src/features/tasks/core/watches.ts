@@ -20,7 +20,7 @@ export function startTaskWatches(k: Pick<Kernel, "bus" | "log">, d: TaskWatchesD
   const stopLocks = watchTaskLocks({ subscribe, publish: (e) => k.bus.publish(e), watchedRows: () => d.service.tasks.watched(), glanceOf: createTaskGlance(d), log: k.log });
   const stopProgress = watchTaskProgress({ subscribe, rows: () => d.service.tasks.worked(), progressOf: d.chats.progressOf, republish: d.chats.republish, log: k.log });
   // 人・AI がほかで状態を移した・頼み直したタスクの、待っている予約を外す
-  const stopOutdated = watchOutdatedRequests({ subscribe, dropOutdated: d.reserved.dropOutdated, warn: (message, err) => k.log.warn(message, err) });
+  const stopOutdated = watchOutdatedRequests({ subscribe, dropOutdated: d.reserved.dropOutdated });
   // つないだチャットの予約の移す先が変わったら、開いているタスク詳細に取り直させる
   const stopMoves = watchReservedMoves({ subscribe, publish: (e) => k.bus.publish(e), moveOf: d.reserved.moveOf, reservedChatIds: d.reservedChatIds, taskOfChat: d.taskOfChat });
   return () => {

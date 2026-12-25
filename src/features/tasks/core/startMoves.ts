@@ -32,8 +32,8 @@ export interface StartMoveUndo {
   prevChangedAt: string;
   /** 前の実装の作業場所（予約は送るときに記録するので、取りやめるときに戻すものがない = null。待つ間に人が記録した場所を消さない） */
   prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null } | null;
-  /** 頼む前の作業を頼まれたチャットと、そのチャットになった時刻・いまの依頼の番号（出した番号は戻さない）・そのときタスクにつながっていたか（この印を付ける前に予約した行では省かれる） */
-  prevWorker: { id: number | null; at: string | null; request: number | null; linked?: boolean };
+  /** 頼む前の作業を頼まれたチャットと、そのチャットになった時刻・いまの依頼の番号（出した番号は戻さない）・そのときタスクにつながっていたか・その依頼がまだ送信待ちにあったか（どちらも、この印を付ける前に予約した行では省かれる） */
+  prevWorker: { id: number | null; at: string | null; request: number | null; linked?: boolean; waited?: boolean };
   /** 移す前の「✓ 待ちが終わりました」の時刻と、そのときの待ち（送れるまでに待ちが変わっていたら、「✓」は戻さない） */
   prevWaits: { endedAt: string | null; ids: number[] };
   eventIds: number[];
@@ -102,7 +102,7 @@ export function createStartMoves(
         const issued = workers.issueRequest(moved.row);
         const request = issued.last_request_number;
         const { row, released } = workers.applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now, { keepOthers: opts.reserved });
-        const undo = { taskId: t.id, request, ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number, linked: t.worker_chat_id !== null && linkedTo(t.worker_chat_id, t.id) }, prevWaits: { endedAt: t.waits_ended_at, ids: waitIdsOf(t) }, eventIds: moved.eventIds };
+        const undo = { taskId: t.id, request, ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number, linked: t.worker_chat_id !== null && linkedTo(t.worker_chat_id, t.id), waited: s.locks.requestWaits(t) }, prevWaits: { endedAt: t.waits_ended_at, ids: waitIdsOf(t) }, eventIds: moved.eventIds };
         const cancel = cancelPlanOf(t, row, { actor: "user" });
         return { row, request, undo, cancel: cancel && opts.reserved ? { ...cancel, reservedAt: now } : cancel, released };
       },
@@ -123,7 +123,7 @@ export function createStartMoves(
    * 頼むボタンで移したのを取り消した行（もうその依頼でなければ null。待つところがないので、ほかの書き込みと 1 つのトランザクションにできる。控えと知らせは呼ぶ側が出す）。
    * 移す前の状態へ戻し、足した記録・実装の作業場所・作業を頼まれたチャットといまの依頼の番号を戻す（出した番号は戻さない）。その間にほかで移した・
    * ほかのチャットに頼み直した（［続ける］は前後の状態が同じなので、依頼の番号も見る）なら何もしない。戻すチャットが、その間にほかのタスクの作業を
-   * 頼まれた・ほかのタスクにつながった・このタスクから外された・別のプロジェクトへ移った・消えたなら、空にする（このタスクの作業をしないチャットで、ロックしないため）。
+   * 頼まれた・ほかのタスクにつながった・このタスクから外された・別のプロジェクトへ移った・消えた・前の依頼を一度も送らないまま外したなら、空にする（このタスクの作業をしないチャットで、ロックしないため）。
    * 入ったときに作った・確定したステップのリストと完了条件の印・修正の記録は残す（空のリストと記録は次に入ったときに使い回し、確定と印は書き換えを止めない記録なので）
    */
   function undoStartMove(project: Project, number: number, undo: StartMoveUndo): TaskRow | null {
@@ -132,8 +132,8 @@ export function createStartMoves(
       () => {
         const t = s.tasks.get(project.id, number);
         if (!t || t.id !== undo.taskId || t.request_number !== undo.request || t.state !== undo.to) return null;
-        const { id, at, request, linked } = undo.prevWorker;
-        const taken = id !== null && (!freeFor(id, t) || (linked === true && !linkedTo(id, t.id)) || s.tasks.workedBy([id]).some((o) => o.id !== t.id));
+        const { id, at, request, linked, waited = false } = undo.prevWorker;
+        const taken = id !== null && (!freeFor(id, t) || (linked === true && !linkedTo(id, t.id)) || s.tasks.workedBy([id]).some((o) => o.id !== t.id) || s.locks.neverSent({ ...t, worker_chat_id: id, request_number: request }, waited));
         const worker = taken ? { id: null, at: null, request: null } : { id, at, request };
         s.records.events.removeByIds(t.id, undo.eventIds);
         const { endedAt, ids } = undo.prevWaits;

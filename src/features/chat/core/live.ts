@@ -69,10 +69,18 @@ export function queueStateOf(runtime: ChatRun): QueueState {
     now,
     waiting: head ? waitingOf(runtime, head) : null,
     handoff_held: !providerHandoffAllows(runtime.handoff()?.state ?? null),
+    ...(reservedFollows(s, paused) ? { reserved_follows: true } : {}),
     reserved: head && !paused && stops[0] !== 0 ? queueActionOf(head) : null,
     sending: [...runtime.sending],
     note_wait: runtime.noteWait(),
   };
+}
+
+/** 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮だけの作業では動かない。送信待ちが止まっていれば、待つ理由が消えるだけで動かない） */
+function reservedFollows(s: ChatRunState, paused: boolean): boolean {
+  const at = s.outbox.later.findIndex((m) => m.move?.wait === "stopped");
+  const turn = turnOf(s);
+  return at >= 0 && turn?.turn === "message" && !turn.stopRequested && !paused && !s.outbox.stops.some((k) => k <= at);
 }
 
 /** 送信待ちの頭が待っている理由（送る順が来ていれば null） */

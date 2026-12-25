@@ -60,6 +60,13 @@ test("作りかけを片付けられなかったときだけ、片付けずに�
   assert.equal(view({ wait: "cancelling", cleanup_failed: true }).leave, null);
 });
 
+test("前の作業が止まって待つ予約は、別の指示が終われば自動で移るなら、そう書いて進めるボタンを出さない", () => {
+  const queue = { waiting: "busy", handoff_held: false, reserved_follows: true } as const;
+  const follows = view({ wait: "stopped" }, { working: true, queue });
+  assert.deepEqual([follows.text, follows.start, follows.cancel], [`作業が終わったら、${LABEL}へ移ります`, null, "やめる"]);
+  assert.equal(view({ wait: "stopped" }, { working: true, queue, ahead: 1 }).text, `前の 1 件が済んだら、${LABEL}へ移ります`);
+});
+
 test("別の指示が作業中の間は、進めるボタンを押せない", () => {
   assert.equal(view({ wait: "stopped" }, { working: true }).start?.blocked, true);
   assert.equal(view({ wait: "stopped" }).start?.blocked, false);

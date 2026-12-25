@@ -18,6 +18,8 @@ import type { TaskChatMove } from "@shared/tasks/startDraft";
 import type {
   FixTaskChatBody,
   FixTaskChatResult,
+  NewTaskChatBody,
+  NewTaskChatResult,
   ReviewTaskChatBody,
   ReviewTaskChatResult,
   StartTaskChatBody,
@@ -61,6 +63,8 @@ export interface TaskStartDeps {
   moveOf(chatId: number): TaskChatMove | null;
   /** そのチャットに、そのタスクのいまの依頼の予約があるか（reservedRequests.ts の heldFor） */
   heldFor(chatId: number, taskId: number): boolean;
+  /** 頼み直している間、そのタスクの前の予約を外さない（reservedRequests.ts の whileAsking） */
+  whileAsking<T>(taskId: number, ask: () => Promise<T>): Promise<T>;
   /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh） */
   implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
   /** いまあるチャットへ実装後レビューを頼む前の照らし合わせ（reviewCheck.verify の ask） */
@@ -131,11 +135,16 @@ export function createTaskStart(d: TaskStartDeps) {
     await d.edits.finishStartMove(project, row, null);
     return { result: "reserved", chat: d.chatOf(target.id) ?? target, detail: await d.service.detail(project, number) };
   };
-  const askInChat = (project: Project, number: number, body: FixTaskChatBody, target: Chat): Promise<FixTaskChatResult> =>
-    body.move ? reserveAfterMove(project, number, body, body.move, target) : sendAfterMove(project, number, body, target);
+  /** 頼み直している途中として動かす（送れなければ、前の担当の予約へ戻るため） */
+  const asking = async <T>(project: Project, number: number, ask: () => Promise<T>): Promise<T> => d.whileAsking(d.service.require(project, number).id, ask);
+  const askInChat = (project: Project, number: number, body: FixTaskChatBody, target: Chat): Promise<FixTaskChatResult> => {
+    const { move } = body;
+    return asking(project, number, () => (move ? reserveAfterMove(project, number, body, move, target) : sendAfterMove(project, number, body, target)));
+  };
+  const newChat = createTaskNewChat(d);
   return {
     prompts,
-    newChat: createTaskNewChat(d),
+    newChat: (project: Project, number: number, body: NewTaskChatBody): Promise<NewTaskChatResult> => asking(project, number, () => newChat(project, number, body)),
     /** プロジェクトのタスク用ブランチ名接頭辞の固定設定 */
     branchSettings(project: Project): TaskBranchSettings {
       return d.branchSettings.get(project.id);
@@ -190,7 +199,7 @@ export function createTaskStart(d: TaskStartDeps) {
       const move = d.moveOf(target.id);
       const check = await d.verifyReview(project, number, move ? { ...target, worktree_path: move.worktree_path } : target);
       if (!check.ok) throw new Conflict(check.reason);
-      return sendAfterMove(project, number, { ...body, kind: "review" }, target, true);
+      return asking(project, number, () => sendAfterMove(project, number, { ...body, kind: "review" }, target, true));
     },
     /**
      * 新しいワークツリーのブランチの名前の案。AI に 1 回だけ問い合わせて接頭辞設定の反映・Git 形式検証・重複回避を行う

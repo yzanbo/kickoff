@@ -32,6 +32,8 @@ export interface TaskLocks {
   holdsReservation(task: LockedTask): boolean;
   /** いまの依頼が、作業を頼まれたチャットの送信待ちで、まだ待っているか（予約も） */
   requestWaits(task: LockedTask): boolean;
+  /** 頼み直す前の依頼 task が、一度も送られないまま外れたか（waited = 頼み直したときに、まだ送信待ちにあった） */
+  neverSent(task: LockedTask, waited: boolean): boolean;
   /** chatId のチャットが、作業を頼まれたチャットかその子孫か（親をたどって決める。作業を頼まれたチャットがなければ false） */
   underWorker(task: Pick<TaskRow, "worker_chat_id">, chatId: number): boolean;
   /**
@@ -72,11 +74,13 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
     const idle: LockChatFacts = { id: chat.id, name: chatName(chat, "ui"), busy: false, answerWaiting: false, hasQueue: false, reservation: null, queuedForTask: false };
     const row = task === null ? null : reservedRowOf(chat.id, task);
     const reservation = row === null ? null : reservationProceeds(row, d.runner.queueState(chat.id)) ? "auto" : "held";
-    if (!d.runner.isBusy(chat.id) || (row === null && onlyMoving(chat.id))) return { ...idle, reservation };
+    if (!d.runner.isBusy(chat.id)) return { ...idle, reservation };
     const queue = d.runner.queueState(chat.id);
-    // 人の答えを待つ予約は、前の作業が終わっても進まず、後ろに並んだものも送られない
-    const heldAt = queue.messages.findIndex((m) => m.move !== undefined && m.move !== null && m.move.wait !== null);
     const requestAt = task === null ? -1 : queue.messages.findIndex((m) => isRequestOf(m, task));
+    // 予約の後ろに並んだ依頼は、用意が済めば順に送られる（作業していないことにすると、ほかのチャットへ頼めてしまう）
+    if (row === null && requestAt < 0 && onlyMoving(chat.id)) return { ...idle, reservation };
+    // 人の答えを待つ予約は、前の作業が終わっても進まず、後ろに並んだものも送られない（いまの作業が終われば動くなら、待っていない）
+    const heldAt = queue.reserved_follows ? -1 : queue.messages.findIndex((m) => m.move !== undefined && m.move !== null && m.move.wait !== null);
     return {
       ...idle,
       busy: true,
@@ -109,13 +113,20 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
     const { text, error } = reservationViewOf(row, { queue, ahead: Math.max(0, queue.messages.findIndex((m) => m.id === row.id)), working: d.runner.isBusy(worker.id) });
     return { kind: "reservation", chat: { id: worker.id, name: chatName(worker, "ui") }, text, error };
   };
+  /** いまの依頼が、作業を頼まれたチャットの送信待ちにあれば、その行 */
+  const waitingRowOf = (task: LockedTask): QueuedMessage | undefined => {
+    if (task.worker_chat_id === null) return undefined;
+    const queue = d.runner.isBusy(task.worker_chat_id) ? d.runner.queueState(task.worker_chat_id) : d.runner.idleWaitOf(task.worker_chat_id)?.queue;
+    return queue?.messages.find((m) => isRequestOf(m, task));
+  };
   return {
     lockOf,
     holdsReservation: (task) => task.worker_chat_id !== null && reservedRowOf(task.worker_chat_id, task) !== null,
-    requestWaits(task) {
-      if (task.worker_chat_id === null) return false;
-      const queue = d.runner.isBusy(task.worker_chat_id) ? d.runner.queueState(task.worker_chat_id) : d.runner.idleWaitOf(task.worker_chat_id)?.queue;
-      return queue?.messages.some((m) => isRequestOf(m, task)) ?? false;
+    requestWaits: (task) => waitingRowOf(task) !== undefined,
+    neverSent(task, waited) {
+      const row = waited ? waitingRowOf(task) : undefined;
+      // 取りやめている途中の予約も、もう送らない
+      return waited && (row === undefined || row.move?.wait === "cancelling");
     },
     stallOf(task) {
       const worker = workerOf(task);

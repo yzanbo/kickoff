@@ -20,7 +20,7 @@ export interface ReservationView {
 }
 
 export interface ReservationContext {
-  queue: Pick<QueueState, "waiting" | "handoff_held">;
+  queue: Pick<QueueState, "waiting" | "handoff_held" | "reserved_follows">;
   /** 予約より前に並んでいる指示の数 */
   ahead: number;
   /** 別の指示が作業中（予約の用意をしているだけの間は含めない） */
@@ -95,7 +95,8 @@ function viewOf(row: ReservedRow, { queue, ahead, working }: ReservationContext)
   if (wait === "failed") return view(`${place}へ移れませんでした`, start("retry"));
   // 作りかけが残っていれば、片付けてから作り直す
   if (wait === "restarted") return view(`アプリを起動し直したので、${place}へ移る予約を止めています`, start(stage === "waiting" ? "start" : "retry"));
-  if (wait === "stopped") return view(`前の作業が途中で止まったので、${place}へ移らずに待っています`, start("start"));
+  // 別の指示が最後まで終われば自動で動くなら、順番を待つ予約と同じに書く
+  if (wait === "stopped" && !queue.reserved_follows) return view(`前の作業が途中で止まったので、${place}へ移らずに待っています`, start("start"));
   if (stage !== "waiting") return view(makingText(row), { working: true });
   // 引き継ぎの用意ができているのに "handoff" なのは、前に並んだ圧縮・消去が引き継ぎを待っているとき（予約は先に進められる）
   const behindAction = waiting === "handoff" && !queue.handoff_held;
