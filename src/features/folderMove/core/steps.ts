@@ -33,11 +33,17 @@ const fileHash = (p: string): Promise<string | null> =>
     throw e;
   });
 
-/** 書きかけを残さないよう、別の名前に写してから置き換え、更新時刻を元のままにする（「新しく更新したもの」の順と、控えに戻したときの新しさの比べ方を変えない） */
+/**
+ * 書きかけを残さないよう、別の名前に写してから置き換え、更新時刻を元のままにする（「新しく更新したもの」の順と、控えに戻したときの新しさの比べ方を変えない）。
+ * 権限も元のファイルに合わせる（自分だけが読めるノートを、ほかの人にも読めるようにしない）
+ */
 async function putFile(source: string, target: string, mtimeMs: number): Promise<void> {
   const temp = path.join(path.dirname(target), `.${path.basename(target)}.kickoff-move`);
+  const { mode } = await fs.stat(target);
   await fs.copyFile(source, temp);
-  await fs.utimes(temp, new Date(), new Date(mtimeMs));
+  await fs.chmod(temp, mode & 0o777);
+  // Date で渡すと、ミリ秒より細かい分が落ちる
+  await fs.utimes(temp, Date.now() / 1000, mtimeMs / 1000);
   await fs.rename(temp, target);
 }
 

@@ -171,10 +171,7 @@ export class NoteService {
 
   /** 新しいノート・フォルダを作る（同じ名前があれば 409。途中のフォルダも作る。いまある途中のフォルダのリンクが外を指せば 400。by は知らせに添える人か AI か） */
   async create(project: Project, file: string, kind: { dir: boolean; content?: string }, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
-    // ノートのフォルダがまだなければ作る
-    const dir = this.dirFor(project, area, true);
-    await fs.mkdir(dir, { recursive: true });
-    await noteFiles(dir).create(file, kind);
+    await (await this.targetFiles(project, file, area)).create(file, kind);
     if (area === "notes") for (const fn of this.created) fn({ project_id: project.id, path: file, dir: kind.dir, by });
     this.changed(project, file, {}, area);
     return { path: file };
@@ -183,6 +180,7 @@ export class NoteService {
   /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か） */
   async move(project: Project, from: string, to: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
     const files = await this.movableFiles(project, from, area);
+    this.refuseTarget(project, to, area);
     await this.companions.moveWith(files, files, { project, area, path: from }, { project, area, path: to });
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
     if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to, by });
@@ -196,10 +194,7 @@ export class NoteService {
    */
   async moveAcross(source: Project, from: string, target: Project, to: string, by: Actor | null = null): Promise<void> {
     const files = await this.movableFiles(source, from, "notes");
-    // 行き先のノートのフォルダは、まだなければフォルダ名を決めて作る
-    const dir = this.opts.dirs.ensureNoteDir(target);
-    await fs.mkdir(dir, { recursive: true });
-    await this.companions.moveWith(files, noteFiles(dir), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: to });
+    await this.companions.moveWith(files, await this.targetFiles(target, to, "notes"), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: to });
     for (const fn of this.movedAcross) fn({ project_id: source.id, from, to_project_id: target.id, to, by });
     this.changed(source, null, { moved: { from, to, to_project_id: target.id } });
     this.changed(target, to);
@@ -211,9 +206,7 @@ export class NoteService {
    */
   async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, to: string, toArea: NoteArea): Promise<void> {
     const files = await this.movableFiles(project, from, fromArea);
-    const dir = this.dirFor(project, toArea, true);
-    await fs.mkdir(dir, { recursive: true });
-    await this.companions.moveWith(files, noteFiles(dir), { project, area: fromArea, path: from }, { project, area: toArea, path: to });
+    await this.companions.moveWith(files, await this.targetFiles(project, to, toArea), { project, area: fromArea, path: from }, { project, area: toArea, path: to });
     this.changed(project, null, { moved: { from, to, to_project_id: project.id, to_area: toArea } }, fromArea);
     this.changed(project, to, {}, toArea);
   }
@@ -277,6 +270,18 @@ export class NoteService {
     const refusal = await this.fixed.refusalOf(project, area, file);
     if (refusal !== null) throw new Conflict(refusal);
     return noteFiles(dir);
+  }
+
+  /** 作る・動かす・外から入れる行き先を、登録した守りが断るなら、ファイルに触る前に 409 */
+  refuseTarget(project: Project, file: string, area: NoteArea): void {
+    const refusal = this.fixed.refusalOfTarget(project, area, file);
+    if (refusal !== null) throw new Conflict(refusal);
+  }
+
+  /** 作る・入れる先の置き場（まだなければ、フォルダ名を決めて作る） */
+  private async targetFiles(project: Project, file: string, area: NoteArea): Promise<FolderFiles> {
+    this.refuseTarget(project, file, area);
+    return noteFiles(await this.writableDir(project, area));
   }
 
   /** 置き場ごとの見張り（変わったら、その置き場の知らせを出す） */

@@ -6,9 +6,10 @@ import { test } from "vitest";
 import type { FolderMoveUnit } from "@shared/folderMove/types";
 import { OLD_TASK_ROOT } from "@shared/tasks/oldNames";
 import { TASK_ROOT } from "@shared/tasks/names";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer";
-import { isAbsent, readMark } from "./marks";
+import { addFinished, isAbsent, readMark } from "./marks";
 import type { FolderMoveRun } from "./run";
 
 const FEATURES = ["folderMove", "queue", "trash"] as const;
@@ -111,6 +112,46 @@ test("起動のあとに作ったプロジェクトは、動かすものがな�
   fs.mkdirSync(path.join(dir, OLD_TASK_ROOT));
   t.k.db.prepare("DELETE FROM meta WHERE key LIKE 'folder_move:%'").run();
   assert.match(errorOf(await t.createTask("b")), /前の名前のフォルダ「タスク」があります/);
+  // ノートのフォルダをまだ決めていなくても、これから決まる場所を見る
+  t.k.db.prepare("UPDATE projects SET note_dir = NULL, note_folder = NULL WHERE id = ?").run(t.project.id);
+  assert.match(errorOf(await t.createTask("b")), /前の名前のフォルダ「タスク」があります/);
+});
+
+test("ノートのフォルダがまだないだけなら止めず、済んだことにもしない。記録があるのに見つからなければ止める", async () => {
+  const t = start();
+  const clear = () => t.k.db.prepare("DELETE FROM meta WHERE key LIKE 'folder_move:%'").run();
+  const { dir } = (await t.api("GET /api/projects/:projectId/notes", { params: t.project_ })).body;
+  fs.rmSync(dir, { recursive: true, force: true });
+  clear();
+  assert.equal((await t.createTask("a")).status, 201);
+  // 次に見たときは、ノートのフォルダがある
+  assert.equal((await t.createTask("b")).status, 201);
+  assert.notEqual(readMark(t.k.db, t.project.id), null);
+  clear();
+  fs.renameSync(dir, `${dir} の写し`);
+  assert.match(errorOf(await t.createTask("c")), /ノートのフォルダが見つかりません/);
+  assert.equal(readMark(t.k.db, t.project.id), null);
+});
+
+test("済んでいない間は、新しい名前のフォルダの中へ、作る・動かす・外から入れるのを断る（書き方を変えても）", async () => {
+  const t = start();
+  const { api, project_: params } = t;
+  assert.equal((await api("POST /api/projects/:projectId/notes", { params, body: { path: "外.md" } })).status, 201);
+  const outside = path.join(tempDir(), "x.md");
+  fs.writeFileSync(outside, "x");
+  t.holdNow();
+  for (const to of [`${TASK_ROOT}/x.md`, "_Tasks/x.md", "_recordings/x.md"]) {
+    assert.equal((await api("POST /api/projects/:projectId/notes", { params, body: { path: to } })).status, 409, to);
+    assert.equal((await api("POST /api/projects/:projectId/notes/move", { params, body: { from: "外.md", to } })).status, 409, to);
+  }
+  const imported = await api("POST /api/projects/:projectId/notes/import", { params, body: { sources: [outside], dir: TASK_ROOT, copy: false } });
+  assert.deepEqual([imported.body.imported, imported.body.failed.length, fs.existsSync(outside)], [[], 1, true]);
+  assert.deepEqual((await api("GET /api/projects/:projectId/notes", { params })).body.entries.map((e) => e.path), ["外.md"]);
+});
+
+test("開発版なので動かさないときは、起動し直すように言わない", async () => {
+  const t = start((id) => [unitOf(id, { state: "outside", reason: "開発版です" })]);
+  assert.match(errorOf(await t.createTask("a")), /いまは使えません（開発版です）$/);
 });
 
 test("引っ越しを始められなかったら、印のないプロジェクトを全部止める", async () => {
@@ -120,7 +161,8 @@ test("引っ越しを始められなかったら、印のないプロジェク�
 });
 
 test("知らせ: 済んだことは閉じるまで残り、済んでいないことは閉じたら次の起動まで出さない", async () => {
-  const t = start((id) => [unitOf(id, { state: "done", reason: null, moved: true, conflicts: ["設計.md"] }), unitOf(id, { name: "q" })]);
+  const t = start((id) => [unitOf(id, { name: "q" })]);
+  addFinished(t.k.db, "p", ["設計.md"]);
   const before = await t.status();
   assert.deepEqual([before.finished, before.waiting.map((u) => u.name)], [{ names: ["p"], conflicts: ["設計.md"] }, ["q"]]);
   const seen: string[] = [];

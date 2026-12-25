@@ -1,5 +1,5 @@
 // 文の中に書かれた前のパスを、いまのパスにする。全部の単位を動かし終えてから、動かせた分だけで行う（先に書き換えると、ほかの単位が元に戻ったときにパスが切れるため）。
-// あとから動かせた単位があれば、全体にもう一度流す（直した文に当てても変わらない）。失敗してもフォルダは戻さず、次の起動で続ける
+// あとから動かせた単位があれば、その単位の文は全部、ほかの単位の文はその単位を指すパスだけを直す（済んだあとに書いた文を、前の決まりで読み替えない）。失敗してもフォルダは戻さず、次の起動で続ける
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
@@ -38,15 +38,26 @@ interface NoteFile {
   rel: string;
 }
 
+/** 読めないもの（権限がない・一覧を作ったあとに消えた）は、その 1 つだけ飛ばす（1 つのために、全部の文を直せないままにしない） */
+const UNREADABLE = new Set(["EACCES", "EPERM", "ENOENT"]);
+const skipUnreadable =
+  <T>(log: Kernel["log"], file: string, instead: T) =>
+  (e: NodeJS.ErrnoException): T => {
+    if (!UNREADABLE.has(e.code ?? "")) throw e;
+    if (e.code !== "ENOENT") log.warn(`読めないので、中のパスを直しませんでした（${file}）: ${errorMessage(e)}`);
+    return instead;
+  };
+
 /** 置き場の中のノート（隠しファイル・リンクの先・別の置き場は見ない） */
-async function listNotes(root: string, others: ReadonlySet<string>, head = ""): Promise<NoteFile[]> {
+async function listNotes(log: Kernel["log"], root: string, others: ReadonlySet<string>, head = ""): Promise<NoteFile[]> {
   const out: NoteFile[] = [];
-  for (const entry of await fs.readdir(path.join(root, head), { withFileTypes: true })) {
+  const dir = path.join(root, head);
+  for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(skipUnreadable(log, dir, []))) {
     if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
     const rel = head ? `${head}/${entry.name}` : entry.name;
     const file = path.join(root, rel);
     if (entry.isDirectory()) {
-      if (!others.has(file)) out.push(...(await listNotes(root, others, rel)));
+      if (!others.has(file)) out.push(...(await listNotes(log, root, others, rel)));
     } else if (entry.isFile() && /\.(?:md|html)$/i.test(entry.name)) out.push({ file, rel });
   }
   return out;
@@ -59,18 +70,20 @@ interface Change {
   hashes: [before: string, after: string];
 }
 
-async function changedNotes(places: OldPlaces, writable: (area: OldPlaces["areas"][number]) => boolean): Promise<Change[]> {
-  const roots = new Set(places.areas.map((a) => a.root));
+type Area = OldPlaces["areas"][number];
+
+/** placesOf は、その単位のノートを直すときの引き方（同じ単位から作ったので、置き場の並びは同じ） */
+async function changedNotes(log: Kernel["log"], areas: readonly Area[], placesOf: (unit: MoveUnit) => OldPlaces, writable: (area: Area) => boolean): Promise<Change[]> {
+  const roots = new Set(areas.map((a) => a.root));
   const changes: Change[] = [];
-  for (const area of places.areas.filter(writable)) {
-    const notes = await listNotes(area.root, roots).catch((e: NodeJS.ErrnoException) => {
-      if (e.code === "ENOENT") return [];
-      throw e;
-    });
-    const own = places.textPlaces(area);
-    for (const { file, rel } of notes) {
+  for (const [i, { unit }] of areas.entries()) {
+    const area = placesOf(unit).areas[i];
+    if (!writable(area)) continue;
+    const own = placesOf(unit).textPlaces(area);
+    for (const { file, rel } of await listNotes(log, area.root, roots)) {
       if (keepsOldNames(rel)) continue;
-      const data = await fs.readFile(file);
+      const data = await fs.readFile(file).catch(skipUnreadable(log, file, null));
+      if (data === null) continue;
       const text = data.toString("utf8");
       // UTF-8 でないファイルは、書き戻すと中身が変わるので触らない
       if (!Buffer.from(text, "utf8").equals(data)) continue;
@@ -105,9 +118,10 @@ async function rewriteNotes(d: TextRewriteDeps, changes: readonly Change[]): Pro
   return left;
 }
 
-/** DB の文を直す関数。相対のリンクは、ノートのフォルダから書いたものとして読む */
-function textMovesOf(places: OldPlaces): TextMoves {
+/** DB の文を直す関数（placesOf は、そのプロジェクトの文の引き方）。相対のリンクは、ノートのフォルダから書いたものとして読む */
+function textMovesOf(placesOf: (projectId: number | null) => OldPlaces): TextMoves {
   const text = (projectId: number | null, value: string): string => {
+    const places = placesOf(projectId);
     const file = path.join(places.rootOf(projectId) ?? "/", "text.md");
     return movedNoteText(value, { kind: "markdown", from: file, to: file }, places.projectPlaces(projectId));
   };
@@ -140,18 +154,23 @@ function rewriteRows(d: TextRewriteDeps, moves: TextMoves, projectIds: readonly 
 export async function rewriteTexts(d: TextRewriteDeps, units: readonly MoveUnit[]): Promise<void> {
   const { db } = d.k;
   const done = (unit: MoveUnit) => unit.projects.every((p) => readMark(db, p.id));
+  const rewritten = (projectId: number) => Boolean(readMark(db, projectId)?.texts);
   const projectIds = units.filter(done).flatMap((u) => u.projects.map((p) => p.id));
-  if (projectIds.every((id) => readMark(db, id)?.texts)) return;
-  const moved = units.some((u) => done(u) && d.record.unit(u.key));
-  if (!moved) {
+  if (projectIds.every(rewritten)) return;
+  const moved = units.filter((u) => done(u) && d.record.unit(u.key));
+  /** 文を直していないプロジェクト（同じフォルダに、あとから足したものも） */
+  const waiting = new Set(moved.flatMap((u) => u.projects.map((p) => p.id)).filter((id) => !rewritten(id)));
+  if (waiting.size === 0) {
     // 1 つも動かしていないなら、直すパスもない
     const at = new Date(d.now()).toISOString();
-    for (const id of projectIds) writeMark(db, id, { folders: readMark(db, id)?.folders ?? at, texts: at });
+    for (const id of projectIds) if (!rewritten(id)) writeMark(db, id, { folders: readMark(db, id)?.folders ?? at, texts: at });
     return;
   }
-  const places = await readOldPlaces(units, d.record, done);
+  const isNew = (unit: MoveUnit) => unit.projects.every((p) => waiting.has(p.id));
+  const all = await readOldPlaces(units, d.record, done);
+  const onlyNew = moved.every(isNew) ? all : await readOldPlaces(units, d.record, (unit) => done(unit) && isNew(unit));
   await d.backup.database();
-  const changes = await changedNotes(places, (area) => done(area.unit) && d.mayTouch(area.root));
+  const changes = await changedNotes(d.k.log, all.areas, (unit) => (isNew(unit) ? all : onlyNew), (area) => done(area.unit) && d.mayTouch(area.root));
   const left = changes.length > 0 && (await rewriteNotes(d, changes));
-  rewriteRows(d, textMovesOf(places), projectIds, !left);
+  rewriteRows(d, textMovesOf((id) => (id !== null && waiting.has(id) ? all : onlyNew)), projectIds.filter((id) => !rewritten(id)), !left);
 }

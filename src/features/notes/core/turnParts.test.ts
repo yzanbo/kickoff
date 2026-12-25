@@ -125,6 +125,10 @@ test("ノート: 画面で読み替えて見せる名前は、どのチャット
     { dir: "/tmp/notes/_common", file: null, commonDir: null, inCommon: true },
   ];
   for (const note of sections) {
+    // まだ新しい名前になっていない間は、対応の表を伝えず、新しい名前のフォルダを作らせない
+    const pending = noteSection({ ...note, names: { ...names, pending: true } }).lines.filter((l) => l.includes("_box"));
+    assert.equal(pending.length, 1);
+    assert.match(pending[0], /いまある名前のまま.*（`_box`）を作ったりしないでください/);
     const lines = noteSection({ ...note, names }).lines;
     const line = lines.find((l) => l.includes("本当の名前"));
     assert.match(line ?? "", /「_箱」= `_box`（この 1 つのフォルダそのものは、名前の変更・移動・削除ができません.*）・「_中」= `_box\/番号\/_inner`$/);

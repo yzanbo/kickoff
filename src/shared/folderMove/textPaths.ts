@@ -53,8 +53,8 @@ export function oldPathsOf(pairs: readonly PathPair[]): OldPaths {
   };
 }
 
-/** 文の中の、前のフォルダの名前の始まり */
-const ROOTS = new RegExp(`(?:${OLD_TASK_ROOT}|${OLD_RECORDING_NOTE_FOLDER})/`, "g");
+/** 文の中の、前のフォルダの名前の始まり（別の名前の終わりには当てない: 「_録音/」「サブタスク/」「会議録音/」。ひらがなの後ろは、助詞のことが多いので当てる） */
+const ROOTS = new RegExp(`(?<![_A-Za-z0-9ー\\p{Script=Han}\\p{Script=Katakana}\\p{M}])(?:${OLD_TASK_ROOT}|${OLD_RECORDING_NOTE_FOLDER})/`, "gu");
 /** 知らない名前の番号付きのフォルダ（名前を変えたタスク）。区切りの記号・省いた書き方（…・*）・符号化した名前は、どこまでが名前か分からないので当てない */
 const NUMBERED = /^(\d{4})_[^/\n`"'<>|…*%{}]{1,200}(?=\/)/;
 /** パスの続き（ファイルの名前まで。空白は「仕様レビュー 2.md」の番号の前だけ） */

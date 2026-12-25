@@ -6,6 +6,7 @@ import { areaBeforeOf, movedTextPaths, oldPathsOf, type OldPaths } from "@shared
 import type { FolderMovedProject, FolderMoveMarks, FolderMovePaths } from "@shared/folderMove/types";
 import { isRecord } from "@shared/foundation/record";
 import { noteKeyPath, noteOfKeyPath } from "@shared/notes/areas";
+import { onServerOpen } from "@/foundation/ui/api/events";
 import { readSetting, storedIds, writeSetting, type Setting, type SettingFamily } from "@/foundation/ui/storage";
 import type { StorageGroup } from "@/foundation/ui/storage/groups";
 import { folderMoveApi } from "./api";
@@ -14,6 +15,9 @@ import { STORAGE_RULES, type StorageRule } from "./storageRules";
 
 /** 印とパスの答えを待つ時間（つながらないときに、画面を出すのを待たせすぎない） */
 const ANSWER_TIMEOUT_MS = 3000;
+
+type StoredArea = Setting<unknown>["area"];
+const AREAS: readonly StoredArea[] = ["local", "session"];
 
 interface ProjectPaths {
   moved: FolderMovedProject;
@@ -100,14 +104,23 @@ function moveId(family: SettingFamily<unknown>, from: string, to: string, value:
   if (!writeSetting(next, value)) writeSetting(old, kept);
 }
 
-/** 保存を付け替える（1 つでも変えたら true） */
-export function moveStored(groups: readonly StorageGroup[], data: FolderMovePaths): boolean {
+/** 付け替える決まりと、その保存（area を渡せば、その保存先のものだけ） */
+const ruleSettings = (groups: readonly StorageGroup[], area?: StoredArea) =>
+  STORAGE_RULES.flatMap((rule) => {
+    const setting = groups.find((g) => g.namespace === rule.group)?.settings[rule.name];
+    return setting && (area === undefined || setting.area === area) ? [{ rule, setting }] : [];
+  });
+
+/** その保存先に、付け替えるかもしれないものが 1 つでもあるか */
+const hasStored = (groups: readonly StorageGroup[], area: StoredArea): boolean =>
+  ruleSettings(groups, area).some(({ setting }) => (typeof setting === "function" ? storedIds(setting as SettingFamily<unknown>).length > 0 : readSetting(setting as Setting<unknown>) !== setting.initial));
+
+/** 保存を付け替える（1 つでも変えたら true。area を渡せば、その保存先のものだけ） */
+export function moveStored(groups: readonly StorageGroup[], data: FolderMovePaths, area?: StoredArea): boolean {
   const editor = createEditor(data);
   const projectOfChat = new Map(data.projects.flatMap((p) => p.chat_ids.map((id) => [id, p.id] as const)));
   let changed = false;
-  for (const rule of STORAGE_RULES) {
-    const setting = groups.find((g) => g.namespace === rule.group)?.settings[rule.name];
-    if (!setting) continue;
+  for (const { rule, setting } of ruleSettings(groups, area)) {
     if (typeof setting !== "function") {
       const value = readSetting(setting);
       const next = editor.value(rule, null, value);
@@ -140,41 +153,66 @@ function movedId(rule: StorageRule, id: string, projectId: number | null, editor
   return cut === 0 ? id : id.slice(0, cut) + editor.keyPath(projectId, id.slice(cut));
 }
 
-const sameMarks = (a: FolderMoveMarks, b: FolderMoveMarks): boolean => {
-  const ids = Object.keys(a);
-  return ids.length === Object.keys(b).length && ids.every((id) => a[id] === b[id]);
-};
+/** 覚えている印と違うプロジェクト */
+const changedIn = (marks: FolderMoveMarks, known: FolderMoveMarks): Set<number> => new Set(Object.keys(marks).filter((id) => marks[id] !== known[id]).map(Number));
 
-/** コアに聞いて、付け替えが要るならその関数を返す（要らなければ null） */
-async function plan(groups: readonly StorageGroup[]): Promise<(() => boolean) | null> {
-  const { applied, appliedHere } = storage.settings;
-  const marks = await folderMoveApi("GET /api/folder-move/marks");
-  if (sameMarks(marks, readSetting(applied)) && sameMarks(marks, readSetting(appliedHere))) return null;
-  const data = await folderMoveApi("GET /api/folder-move/paths");
-  return () => {
-    const changed = moveStored(groups, data);
-    const done = Object.fromEntries(data.projects.map((p) => [String(p.id), p.mark]));
-    writeSetting(applied, done);
-    writeSetting(appliedHere, done);
-    return changed;
-  };
+interface Plan {
+  marks: FolderMoveMarks;
+  /** 付け替える（1 つでも変えたら true）。要らなければ null */
+  apply: (() => boolean) | null;
 }
 
-/** 画面の部品を読み込む前に 1 回。答えが遅ければ待たずに進め、あとで付け替えたら読み込み直す（prepareStorage と同じ決まり） */
-export async function applyFolderMoves(groups: readonly StorageGroup[], { timeoutMs = ANSWER_TIMEOUT_MS }: { timeoutMs?: number } = {}): Promise<void> {
+/** コアに聞いて、付け替えるものを決める。どちらの保存先も、印が変わったプロジェクトの分だけを直す（引っ越したあとに書いた文に、前の決まりを当てない） */
+async function plan(groups: readonly StorageGroup[]): Promise<Plan> {
+  const known = { local: storage.settings.applied, session: storage.settings.appliedHere };
+  const marks = await folderMoveApi("GET /api/folder-move/marks");
+  const left = AREAS.map((area) => ({ area, ids: changedIn(marks, readSetting(known[area])) })).filter(({ ids }) => ids.size > 0);
+  if (left.length === 0) return { marks, apply: null };
+  // 新しいウィンドウの sessionStorage は空なので、パスを読まずに印だけを覚える
+  const stored = left.filter(({ area }) => hasStored(groups, area));
+  const data = stored.length > 0 ? await folderMoveApi("GET /api/folder-move/paths") : null;
+  const apply = () => {
+    let changed = false;
+    if (data) for (const { area, ids } of stored) changed = moveStored(groups, { ...data, projects: data.projects.filter((p) => ids.has(p.id)) }, area) || changed;
+    const done = data ? Object.fromEntries(data.projects.map((p) => [String(p.id), p.mark])) : marks;
+    for (const { area } of left) writeSetting(known[area], done);
+    return changed;
+  };
+  return { marks, apply };
+}
+
+/** 画面の部品を読み込む前に 1 回。答えが遅ければ待たずに進め、あとで付け替えたら読み込み直す（prepareStorage と同じ決まり）。読み込んだときの印を返す（聞けなければ null） */
+export async function applyFolderMoves(groups: readonly StorageGroup[], { timeoutMs = ANSWER_TIMEOUT_MS }: { timeoutMs?: number } = {}): Promise<FolderMoveMarks | null> {
   const answer = plan(groups);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<undefined>((resolve) => (timer = setTimeout(resolve, timeoutMs, undefined)));
-  const apply = await Promise.race([answer, timeout]).catch(() => null);
+  const planned = await Promise.race([answer, timeout]).catch(() => null);
   clearTimeout(timer);
-  if (apply !== undefined) {
-    apply?.();
-    return;
+  if (planned !== undefined) {
+    planned?.apply?.();
+    return planned?.marks ?? null;
   }
   answer.then(
     (late) => {
-      if (late?.()) location.reload();
+      if (late.apply?.()) location.reload();
     },
     () => {},
   );
+  return null;
+}
+
+/**
+ * コアだけが起き直して引っ越したら（［もう一度］など）、画面を読み込み直す（部品が持っている前のパスで、開く・保存するのを続けないように。
+ * 付け替えは、読み込み直したときの applyFolderMoves がする）。loaded は、いまの画面を読み込んだときの印（聞けていなければ、比べられないので何もしない）
+ */
+export function followFolderMoves(loaded: FolderMoveMarks | null): () => void {
+  if (loaded === null) return () => {};
+  return onServerOpen(() => {
+    folderMoveApi("GET /api/folder-move/marks").then(
+      (marks) => {
+        if (changedIn(marks, loaded).size > 0) location.reload();
+      },
+      () => {},
+    );
+  });
 }

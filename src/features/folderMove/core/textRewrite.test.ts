@@ -24,7 +24,7 @@ const textWorld = (): World =>
     const old = "タスク/0001_a/設計/設計.md";
     for (const [number, folder, state] of [[1, "0001_a", "implementing"], [2, "0002_b", "done"], [142, ABOUT, "implementing"]] as const) {
       const task = run("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, ?, ?, ?)", projectId, number, folder, state);
-      run("INSERT INTO task_review_findings (task_id, title, body, options, created_by, updated_by) VALUES (?, ?, ?, ?, 'ai', 'ai')", task, old, "設計.md", JSON.stringify([{ label: `「${old}」`, description: "" }]));
+      run("INSERT INTO task_review_findings (task_id, title, body, question, skip_reason, answer_text, answer_kind, answer_via, answered_at, options, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, 'other', 'screen', '2026-01-01T00:00:00.000Z', ?, 'ai', 'ai')", task, old, "設計.md", old, old, old, JSON.stringify([{ label: `「${old}」`, description: "" }]));
     }
     run("INSERT INTO task_prompts (project_id, kind, text) VALUES (?, 'design', ?)", projectId, "設計/設計.md と タスク/0001_a/a.md");
     run("UPDATE projects SET pre_compact_prompt = ? WHERE id = ?", old, projectId);
@@ -42,7 +42,7 @@ const texts = (w: World) =>
   w.withStores((store) => {
     const all = (sql: string) => store.db.prepare(sql).all().map((r) => Object.values(r));
     return {
-      findings: all("SELECT title, body, options FROM task_review_findings ORDER BY id"),
+      findings: all("SELECT title, body, question, skip_reason, answer_text, options FROM task_review_findings ORDER BY id"),
       prompts: all("SELECT text FROM task_prompts"),
       projects: all("SELECT pre_compact_prompt FROM projects"),
       app: store.settings.get().post_compact_prompt,
@@ -72,7 +72,7 @@ test("ノートと DB の文の中の前のパスが、いまのパスになる�
   assert.equal(after[unread], before[unread]);
   const old = "タスク/0001_a/設計/設計.md";
   const now = "_tasks/0001_a/_design/design.md";
-  const finding = (at: string) => [at, "設計.md", JSON.stringify([{ label: `「${at}」`, description: "" }])];
+  const finding = (at: string) => [at, "設計.md", at, at, at, JSON.stringify([{ label: `「${at}」`, description: "" }])];
   const { mark, ...rows } = texts(w);
   assert.deepEqual(rows, {
     findings: [finding(now), finding(old), finding(old)],
@@ -139,7 +139,32 @@ test("まだ動かしていないプロジェクトを指すパスは変えず�
   });
   assert.deepEqual((await w.run()).units.map((u) => u.state).sort(), ["done", "pending"]);
   assert.equal(fs.readFileSync(memo, "utf8"), `${path.join(other, "タスク/0001_a/a.md")} と _tasks/0001_a/_spec/a.md`);
-  w.withStores((store) => store.projects.update(inside, { repo_path: w.dataDir }));
+  // 済んだあとに書いた文は、あとからほかのプロジェクトが済んでも、前の決まりで読み替えない
+  const later = path.join(w.notes, "あと.md");
+  write(later, "前は タスク/0001_a/a.md だった");
+  w.withStores((store) => {
+    store.projects.update(inside, { repo_path: w.dataDir });
+    store.db.prepare("UPDATE projects SET pre_compact_prompt = '前は タスク/0001_a/a.md だった' WHERE id = 1").run();
+  });
+  const mark = texts(w).mark;
   await w.run();
   assert.equal(fs.readFileSync(memo, "utf8"), `${path.join(other, "_tasks/0001_a/_spec/a.md")} と _tasks/0001_a/_spec/a.md`);
+  assert.equal(fs.readFileSync(later, "utf8"), "前は タスク/0001_a/a.md だった");
+  assert.deepEqual([texts(w).projects[0], texts(w).mark], [["前は タスク/0001_a/a.md だった"], mark]);
+});
+
+test("読めないノートとフォルダは、それだけを飛ばす", async () => {
+  const w = textWorld();
+  const [file, dir] = [path.join(w.notes, "読めない.md"), path.join(w.notes, "入れない")];
+  write(file, "タスク/0001_a/a.md");
+  write(path.join(dir, "x.md"), "タスク/0001_a/a.md");
+  fs.chmodSync(file, 0o000);
+  fs.chmodSync(dir, 0o000);
+  onTestFinished(() => {
+    fs.chmodSync(file, 0o600);
+    fs.chmodSync(dir, 0o700);
+  });
+  await w.run();
+  assert.notEqual(texts(w).mark, null);
+  assert.match(read(w.notes, "メモ.md"), /^\[a\]\(_tasks/);
 });

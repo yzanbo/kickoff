@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { beforeEach, test, vi } from "vitest";
+import { beforeEach, onTestFinished, test, vi } from "vitest";
 import type { AreaMoves } from "@shared/folderMove/pathMap";
 import type { PathPair } from "@shared/folderMove/textPaths";
 import type { FolderMovePaths } from "@shared/folderMove/types";
 import { readSetting, type Setting, type SettingFamily } from "@/foundation/ui/storage";
+import { publishServerOpen } from "@/foundation/ui/api/events";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { applyFolderMoves, moveStored } from "@/features/folderMove/ui/storageMove";
+import { applyFolderMoves, followFolderMoves, moveStored } from "@/features/folderMove/ui/storageMove";
 import { STORAGE_RULES } from "@/features/folderMove/ui/storageRules";
 import { STORAGE_GROUPS } from "./storage";
 
@@ -115,13 +116,13 @@ test("新しいパスにもう書きかけがあれば、どちらも残す。�
 });
 
 /** 引っ越しのルートの答え（gate を渡せば、済むまで答えない） */
-function serve(gate: Promise<void> = Promise.resolve()): string[] {
+function serve(gate: Promise<void> = Promise.resolve(), marks: { now: Record<string, string> } = { now: { 3: "済み" } }): string[] {
   const asked: string[] = [];
   vi.stubGlobal("fetch", (async (input: string | URL | Request) => {
     const { pathname } = new URL(input instanceof Request ? input.url : String(input), "http://localhost");
     asked.push(pathname);
     await gate;
-    return new Response(JSON.stringify(pathname.endsWith("/marks") ? { 3: "済み" } : DATA), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify(pathname.endsWith("/marks") ? marks.now : { ...DATA, projects: DATA.projects.filter((p) => marks.now[p.id]).map((p) => ({ ...p, mark: marks.now[p.id] })) }), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch);
   return asked;
 }
@@ -134,6 +135,49 @@ test("付け替えは印が変わったときだけ。同じ印なら、パス�
   assert.deepEqual(asked, ["/api/folder-move/marks", "/api/folder-move/paths"]);
   await applyFolderMoves(STORAGE_GROUPS);
   assert.equal(asked.length, 3);
+});
+
+test("新しいウィンドウでは、付け替えるものがなければ印だけを覚え、引っ越したあとに書いた localStorage の文にも当てない", async () => {
+  const asked = serve();
+  await applyFolderMoves(STORAGE_GROUPS);
+  put("composer:draft:12", `前は ${OLD}`);
+  session.clear();
+  await applyFolderMoves(STORAGE_GROUPS);
+  assert.deepEqual([get("composer:draft:12"), asked.filter((p) => p.endsWith("/paths"))], [`前は ${OLD}`, []]);
+  // 前から開いていたウィンドウの分は、このウィンドウの保存だけを直す
+  session.clear();
+  put("panel:popout-window-tabs", [{ kind: "note", key: `note:3:${OLD}`, projectId: 3, path: OLD }], session);
+  await applyFolderMoves(STORAGE_GROUPS);
+  assert.deepEqual(JSON.parse(get("panel:popout-window-tabs", session)!), [{ kind: "note", key: `note:3:${NOW}`, projectId: 3, path: NOW }]);
+  assert.equal(get("composer:draft:12"), `前は ${OLD}`);
+});
+
+test("印が変わっていないプロジェクトの文は変えない。指紋は、どのプロジェクトのものも直す", async () => {
+  const marks = { now: { 3: "済み" } as Record<string, string> };
+  serve(undefined, marks);
+  await applyFolderMoves(STORAGE_GROUPS);
+  put("composer:draft:12", `前は ${OLD}`);
+  put("notes:draft:3:メモ.md", { text: "書きかけ", hash: "前" });
+  marks.now = { 3: "済み", 4: "あとから" };
+  DATA.projects.push({ id: 4, mark: "", chat_ids: [], areas: [] });
+  onTestFinished(() => void DATA.projects.pop());
+  await applyFolderMoves(STORAGE_GROUPS);
+  assert.equal(get("composer:draft:12"), `前は ${OLD}`);
+  assert.deepEqual(JSON.parse(get("notes:draft:3:メモ.md")!), { text: "書きかけ", hash: "後" });
+});
+
+test("つなぎ直したときに印が変わっていれば、読み込み直す。変わっていない・読み込んだときの印が分からないなら、何もしない", async () => {
+  const marks = { now: {} as Record<string, string> };
+  const asked = serve(undefined, marks);
+  const reload = vi.fn();
+  vi.stubGlobal("location", { reload });
+  followFolderMoves(null)();
+  onTestFinished(followFolderMoves(await applyFolderMoves(STORAGE_GROUPS)));
+  publishServerOpen();
+  await vi.waitFor(() => assert.equal(asked.length, 2));
+  marks.now = { 3: "済み" };
+  publishServerOpen();
+  await vi.waitFor(() => assert.equal(reload.mock.calls.length, 1));
 });
 
 test("答えが遅ければ先に進み、あとで付け替えたら読み込み直す", async () => {

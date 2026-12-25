@@ -49,9 +49,13 @@ test("いま開けるリンク・Web の住所・届く先のないリンク・�
     "[ない](なくした.md)",
     "```\nタスク/0001_a/設計/設計.md\n[a](タスク/0001_a/a.md)\n```",
     "- 項目\n  ~~~sh\n  cat タスク/0001_a/a.md\n  ~~~",
+    "```\r\nタスク/0001_a/a.md\r\n```\r\n",
   ])
     check("markdown", memo, text, text);
   check("html", memo, "<pre>タスク/0001_a/a.md</pre><p>タスク/0001_a/a.md</p>", "<pre>タスク/0001_a/a.md</pre><p>_tasks/0001_a/_spec/a.md</p>");
+  check("markdown", memo, "```\r\nx\r\n```\r\nタスク/0001_a\r\n", "```\r\nx\r\n```\r\n_tasks/0001_a\r\n");
+  check("markdown", memo, "[^1]: タスク/0001_a/設計/設計.md", "[^1]: _tasks/0001_a/_design/design.md");
+  check("markdown", spec, "[^1]: 設計/設計.md に書いた", "[^1]: 設計/設計.md に書いた");
   check("markdown", memo, "```\nタスク/0001_a\n```\nタスク/0001_a\n", "```\nタスク/0001_a\n```\n_tasks/0001_a\n");
   check("markdown", memo, "絶対の `/n/p q/タスク/0001_a/設計/設計.md`", "絶対の `/n/p q/_tasks/0001_a/_design/design.md`");
 });

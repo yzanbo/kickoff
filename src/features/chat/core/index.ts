@@ -212,4 +212,4 @@ export { pauseOutboxes } from "./db/outbox";
 export { FILE_SNAPSHOTS_FOLDER } from "./snapshots/fileSnapshots";
 
 // フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
-export { moveChatPaths, rewriteChatTexts } from "./folderMove";
+export { hasChatsIn, moveChatPaths, rewriteChatTexts } from "./folderMove";

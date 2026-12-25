@@ -80,6 +80,14 @@ test("タスク候補・番号のないフォルダ・決めておいたタス�
   assert.deepEqual(plan.steps[0], { op: "rename", from: "タスク".normalize("NFD"), to: "_tasks" });
 });
 
+test("名前の決まりに当たらない前からの仕様書は、決めておいた行き先へ入れる", () => {
+  for (const file of ["0005_a/スマホ連携 サーバー構成の比較と案（図）.html", "0018_a/【済】リファクタ 方針.html", "0022_a/テストを軽くする 方針.html", "0001_a/仕様書.md", "0119_a/仕様.md", "0120_a/仕様.md"]) {
+    const was = `タスク/${file}`;
+    assert.deepEqual(after("notes", was), { [was]: `_tasks/${file.replace("/", "/_spec/")}` });
+  }
+  for (const file of ["0120_a/タスク開始ポップオーバーのチャットと AI の見せ方.md", "0001_a/ウインドウバーのアプリの並び順を固定し、区切り線を入れる.md"]) assert.deepEqual(after("notes", `タスク/${file}`), { [`タスク/${file}`]: `_tasks/${file}` });
+});
+
 test("仕様の本文が別の名前のファイルにあるタスクは、本文を仕様書のフォルダに入れ、タスクと同じ名前のまとめは残す", () => {
   const [folder, summary] = ["0119_GitHub 紐づけの AI 操作と状態表示", "GitHub 紐づけの AI 操作と状態表示.md"];
   const { files, moves } = planArea("notes", entries(`タスク/${folder}/仕様.md`, `タスク/${folder}/${summary}`));

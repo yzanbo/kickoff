@@ -43,7 +43,7 @@ export function createBackup(db: DatabaseSync, dataDir: string, now: () => numbe
       const [before, after] = ["before", "after"].map((name) => path.join(folder, `${files}.${name}`));
       files += 1;
       await fs.copyFile(source, before);
-      await fs.writeFile(after, content);
+      await fs.writeFile(after, content, { mode: 0o600 });
       const { mtimeMs } = await fs.stat(source);
       return { op: "rewrite", path: target, before, after, beforeHash: hashOf(await fs.readFile(before)), afterHash: hashOf(content), mtimeMs };
     },

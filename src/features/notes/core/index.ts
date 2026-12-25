@@ -111,7 +111,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   deps.attachments.denyUploadFrom((source) => (isInsideAnyLoose(hiddenDirs(), source) ? AI_HIDDEN_ATTACH_DENIED : null));
   const nameNotes: NoteNameNote[] = [];
   // チャットの実行に、ノートのフォルダと共通のノートのフォルダ（なければ決めて作る）・「ノート」の節・ノートのチャットの知らせを足す
-  chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, fixedPathsIn: (dir) => fixed.pathsIn(dir, "notes"), names: () => ({ fixed: fixed.names(), others: nameNotes }), publish }));
+  chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, fixedPathsIn: (dir) => fixed.pathsIn(dir, "notes"), names: (project) => ({ fixed: fixed.names(), others: nameNotes, pending: fixed.pending(project) }), publish }));
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動。動かせないもの（上の機能が登録する）は、ファイルに触る前に断る
   const transferGuards: NoteTransferGuard[] = [];
   const refusalOf: NoteTransferGuard = (source, from, target) => firstAnswer(transferGuards, (guard) => guard(source, from, target));

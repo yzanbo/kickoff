@@ -47,14 +47,17 @@ export function movedTaskBackup(text: string, moves: PathMoves, projectId: numbe
   return changed ? `${JSON.stringify(json, null, 2)}\n` : null;
 }
 
-/** そのプロジェクトにタスクがあるか（フォルダが見つからないときに、動かすものがないのか、見失っているのかを分ける） */
-export const hasTasks = (db: DatabaseSync, projectId: number): boolean => db.prepare("SELECT 1 FROM tasks WHERE project_id = ? LIMIT 1").get(projectId) !== undefined;
+/** そのプロジェクトのタスクの番号（フォルダが見つからないときに、動かすものがないのか、見失っているのかを分ける） */
+export const taskNumbers = (db: DatabaseSync, projectId: number): number[] => (db.prepare("SELECT number FROM tasks WHERE project_id = ?").all(projectId) as { number: number }[]).map((r) => r.number);
+
+/** 完了・取消にしたタスク候補の行があるか（ほかの候補は、DB に行がない） */
+export const hasClosedCandidates = (db: DatabaseSync, projectId: number): boolean => db.prepare("SELECT 1 FROM candidate_items WHERE project_id = ? LIMIT 1").get(projectId) !== undefined;
 
 /** 文を持つ、タスクの下の表と列 */
 const TEXT_COLUMNS = [
   { table: "task_steps", columns: ["text"] },
   { table: "task_review_viewpoints", columns: ["text"] },
-  { table: "task_review_findings", columns: ["title", "body", "evidence", "resolution"] },
+  { table: "task_review_findings", columns: ["title", "body", "evidence", "resolution", "question", "skip_reason", "answer_text"] },
 ] as const;
 
 const mapStrings = (value: unknown, edit: (text: string) => string): unknown => {

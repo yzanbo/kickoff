@@ -1,12 +1,15 @@
 // 引っ越しが済んでいないプロジェクトを止める理由（tasks・notes・meetingRecording の登録先に渡す）。止めないと、いまの名前のフォルダが別にできて、次の引っ越しでぶつかる
 import fs from "node:fs";
+import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { MOVED_ROOTS } from "@shared/folderMove/pathMap";
 import type { MovedArea } from "@shared/foundation/pathMoves";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { areaDirDecided, type createNoteDirs, type NoteFolderHold } from "@/features/notes/core/index";
 import { readMark, writeMark } from "./marks";
 import type { FolderMoveRun } from "./run";
+import { hasOldTraces } from "./tops";
 
 const AREAS = Object.keys(MOVED_ROOTS) as MovedArea[];
 
@@ -21,49 +24,66 @@ interface MoveHoldsDeps {
   now(): string;
 }
 
+/** 止める理由（retry = 起動し直せば、もう一度試す） */
+interface Waiting {
+  reason: string;
+  retry: boolean;
+}
+
+/** 置き場のすぐ下の名前（書き方の違いで守りをすり抜けないように、macOS と同じく大文字・小文字と濁点の書き方を区別しない） */
+const keyOf = (name: string): string => name.normalize("NFC").toLowerCase();
+const topOf = (file: string): string => keyOf(path.posix.normalize(file).split("/")[0]);
+
 export function createMoveHolds(d: MoveHoldsDeps) {
-  /** 置き場のすぐ下にある古い名前のフォルダ（ノートのフォルダをまだ決めていない・読めないなら null） */
-  const oldFoldersOf = (project: Project): string[] | null => {
-    if (!areaDirDecided(project, "notes")) return null;
+  /** 置き場のすぐ下にある古い名前のフォルダと、ノートのフォルダがあるか（読めないなら null）。フォルダをまだ決めていなければ、これから決まる場所を見る */
+  const look = (project: Project): { old: string[]; root: boolean } | null => {
     const found: string[] = [];
-    for (const area of AREAS.filter((a) => areaDirDecided(project, a))) {
+    let root = true;
+    for (const area of AREAS) {
       try {
         const names = fs.readdirSync(area === "notes" ? d.dirs.dirOf(project) : d.dirs.hiddenDirOf(project)).map((n) => n.normalize("NFC"));
         found.push(...oldNames(area).filter((n) => names.includes(n)));
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== "ENOENT") return null;
+        if (area === "notes") root = false;
       }
     }
-    return [...new Set(found)];
+    return { old: [...new Set(found)], root };
   };
 
   /** 済んでいなければ、その理由（済んでいれば null） */
-  const waitingReason = (projectId: number): string | null => {
+  const waitingOf = (projectId: number): Waiting | null => {
     if (readMark(d.db, projectId)) return null;
-    if (d.run.failed !== null) return d.run.failed;
+    if (d.run.failed !== null) return { reason: d.run.failed, retry: true };
     const unit = d.run.units.find((u) => u.project_ids.includes(projectId) && u.state !== "done");
-    if (unit) return unit.reason ?? "";
-    // 起動のあとで作った・ノートのフォルダを決めたプロジェクト。動かすものがなければ、ここで済んだことにする
+    if (unit) return { reason: unit.reason ?? "", retry: unit.state !== "outside" };
+    // 起動のあとで作った・ノートのフォルダを決めたプロジェクト
     const project = d.projectOf(projectId);
-    const old = project ? oldFoldersOf(project) : null;
-    if (old === null) return null;
-    if (old.length > 0) return `前の名前のフォルダ「${old.join("」「")}」があります`;
-    const at = d.now();
-    writeMark(d.db, projectId, { folders: at, texts: at });
+    const at = project ? look(project) : null;
+    if (!project || !at) return null;
+    if (at.old.length > 0) return { reason: `前の名前のフォルダ「${at.old.join("」「")}」があります`, retry: true };
+    if (!at.root) {
+      // 記録があるのにフォルダごとなければ、見失っている。記録もなければ、まだ何も作っていないだけなので、止めも済ませもしない
+      return hasOldTraces(d.db, { projectIds: [projectId], common: isCommonProject(project) }) ? { reason: `ノートのフォルダが見つかりません: ${d.dirs.dirOf(project)}`, retry: true } : null;
+    }
+    // 動かすものがなければ、ここで済んだことにする（フォルダをまだ決めていなければ、決めてから）
+    if (areaDirDecided(project, "notes")) writeMark(d.db, projectId, { folders: d.now(), texts: d.now() });
     return null;
   };
 
   const reasonOf = (projectId: number): string | null => {
-    const reason = waitingReason(projectId);
-    return reason === null ? null : `フォルダの引っ越しが済んでいないので、いまは使えません（${reason}）。Kickoff を起動し直すと、もう一度試します`;
+    const waiting = waitingOf(projectId);
+    return waiting && `フォルダの引っ越しが済んでいないので、いまは使えません（${waiting.reason}）${waiting.retry ? "。Kickoff を起動し直すと、もう一度試します" : ""}`;
   };
 
   return {
     reasonOf,
-    /** 古い名前のフォルダとその中を、動かさせない（動かすと、記録が付いていかず、次の引っ越しの手順ともずれる） */
     notes: {
-      pending: (project) => waitingReason(project.id) !== null,
-      refusalOf: (project, area, file) => (oldNames(area).includes(file.split("/")[0].normalize("NFC")) ? reasonOf(project.id) : null),
+      pending: (project) => waitingOf(project.id) !== null,
+      /** 古い名前のフォルダとその中を、動かさせない（動かすと、記録が付いていかず、次の引っ越しの手順ともずれる） */
+      refusalOf: (project, area, file) => (MOVED_ROOTS[area].some((r) => keyOf(r.from) === topOf(file)) ? reasonOf(project.id) : null),
+      /** 新しい名前のフォルダの中へ、先に作らせない・入れさせない（次の引っ越しで、名前がぶつかる） */
+      refusalOfTarget: (project, area, file) => (MOVED_ROOTS[area].some((r) => keyOf(r.to) === topOf(file)) ? reasonOf(project.id) : null),
     } satisfies NoteFolderHold,
   };
 }

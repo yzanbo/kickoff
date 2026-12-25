@@ -62,8 +62,8 @@ function movedLink(raw: string, file: TextFile, places: TextPlaces, plain: boole
   return scheme + written(next.split(path.sep).join("/") + slash, body, plain) + tail;
 }
 
-/** Markdown のリンク・画像の行き先（<…> で囲んだものと、囲まないもの）と、行き先だけの行（[名前]: 行き先） */
-const MARKDOWN_LINKS = /(\]\(\s*|^[ \t]*\[[^\]\n]+\]:[ \t]*)(?:<([^<>\n]+)>|((?:[^\s()<>]|\([^\s()<>]*\))+))/gm;
+/** Markdown のリンク・画像の行き先（<…> で囲んだものと、囲まないもの）と、行き先だけの行（[名前]: 行き先。脚注の [^名前]: は、後ろが文なので除く） */
+const MARKDOWN_LINKS = /(\]\(\s*|^[ \t]*\[(?!\^)[^\]\n]+\]:[ \t]*)(?:<([^<>\n]+)>|((?:[^\s()<>]|\([^\s()<>]*\))+))/gm;
 const AUTO_LINKS = /<(file:\/\/[^<>\s]+)>/gi;
 const HTML_LINKS = /(\s(?:href|src)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi;
 
@@ -107,7 +107,7 @@ export function outsideCode(text: string, kind: "markdown" | "html", edit: (part
     part = [];
   };
   for (const line of text.split("\n")) {
-    const fence = /^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$/.exec(line);
+    const fence = /^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$/.exec(line.replace(/\r$/, ""));
     if (open === null && fence && !(fence[1][0] === "`" && fence[2].includes("`"))) {
       flush();
       open = fence[1];

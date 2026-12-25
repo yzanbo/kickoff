@@ -23,6 +23,10 @@ export function moveChatPaths(db: DatabaseSync, moves: PathMoves): void {
   }
 }
 
+/** ノートのフォルダのすぐ下のフォルダ roots の中のノートに、つながったチャットがあるか */
+export const hasChatsIn = (db: DatabaseSync, projectId: number, roots: readonly string[]): boolean =>
+  (db.prepare("SELECT note_path FROM chats WHERE project_id = ? AND note_path IS NOT NULL").all(projectId) as { note_path: string }[]).some((row) => roots.includes(row.note_path.split("/")[0].normalize("NFC")));
+
 /** 送信待ちの文（gate の付いた行は、タスクの頼むボタンなどが作った頼む文）。過去の会話は変えない */
 export function rewriteChatTexts(db: DatabaseSync, moves: TextMoves): void {
   const outboxes = createOutboxStore(db);

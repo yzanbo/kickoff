@@ -27,6 +27,8 @@ export function moveRecordingPaths(db: DatabaseSync, moves: PathMoves): void {
   }
 }
 
-/** 前の名前の録音のフォルダの中に、録音（ゴミ箱に入れたものを除く）がある置き場か */
-export const hasOldRecordings = (db: DatabaseSync, moves: Pick<PathMoves, "projectIds" | "common">): boolean =>
-  rowsOf(db, "WHERE trashed = 0").some((row) => inUnit(row, moves) && row.note_path.normalize("NFC").startsWith(`${OLD_RECORDING_NOTE_FOLDER}/`));
+/** 前の名前の録音のフォルダの中の録音（ゴミ箱に入れたものを除く。path は置き場のフォルダからの相対） */
+export const oldRecordings = (db: DatabaseSync, moves: Pick<PathMoves, "projectIds" | "common">): { area: MovedArea; projectId: number | null; path: string }[] =>
+  rowsOf(db, "WHERE trashed = 0")
+    .filter((row) => inUnit(row, moves) && row.note_path.normalize("NFC").startsWith(`${OLD_RECORDING_NOTE_FOLDER}/`))
+    .map((row) => ({ area: areaOf(row), projectId: row.project_id, path: row.note_path }));

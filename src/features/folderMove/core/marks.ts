@@ -35,4 +35,10 @@ export function readFinished(db: DatabaseSync): Finished | null {
   return text === null ? null : (JSON.parse(text) as Finished);
 }
 
+/** 済んだことを、まだ閉じていない知らせに足す */
+export function addFinished(db: DatabaseSync, name: string, conflicts: readonly string[]): void {
+  const before = readFinished(db);
+  writeFinished(db, { names: [...(before?.names ?? []), name], conflicts: [...(before?.conflicts ?? []), ...conflicts] });
+}
+
 export const writeFinished = (db: DatabaseSync, finished: Finished | null): void => writeMeta(db, FINISHED, finished && JSON.stringify(finished));

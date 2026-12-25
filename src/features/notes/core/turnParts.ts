@@ -58,11 +58,17 @@ const FILE_GUIDES: Record<NoteFileKind, string> = {
 export interface NoteNames {
   fixed: readonly NoteNameNote[];
   others: readonly NoteNameNote[];
+  /** 置き場の形をまだそろえていない（いまは、この名前になっていない） */
+  pending?: boolean;
 }
 const NO_NAMES: NoteNames = { fixed: [], others: [] };
 
 /** 画面の名前と本当の名前の対応（利用者は画面に見えている名前で頼むため。読み替える名前がなければ空） */
-function nameLines({ fixed, others }: NoteNames): string[] {
+function nameLines({ fixed, others, pending = false }: NoteNames): string[] {
+  if (pending) {
+    const tops = fixed.filter((n) => !n.path.includes("/")).map((n) => `\`${n.path}\``);
+    return [`- このノートフォルダは、Kickoff が決めたフォルダの名前を新しくする引っ越しがまだ済んでいません。いまある名前のまま読み書きし、フォルダの名前を変えたり、新しい名前のフォルダ（${tops.join("・")}）を作ったりしないでください。`];
+  }
   const table = (names: readonly NoteNameNote[]) => names.map(({ label, path: p }) => `「${label}」= \`${p}\``).join("・");
   const lines = [
     ...(fixed.length > 0 ? [`${table(fixed)}（この ${fixed.length} つのフォルダそのものは、名前の変更・移動・削除ができません。中のものはできます）`] : []),
@@ -156,7 +162,7 @@ export function noteTurnParts(d: {
   /** そのノートのフォルダの守るフォルダ（絶対パス。AI の kickoff-trash にも断らせる） */
   fixedPathsIn(dir: string): string[];
   /** 画面で日本語に読み替えて見せる名前 */
-  names(): NoteNames;
+  names(project: Project): NoteNames;
   publish(event: BusEvent): void;
 }): TurnContributor {
   return {
@@ -180,7 +186,7 @@ export function noteTurnParts(d: {
         writableDirs: dirs,
         hiddenDirs,
         env: trashKeepEnv(dirs.flatMap(d.fixedPathsIn)),
-        promptSections: [noteSection({ dir, file: chat.note_path ? path.join(dir, chat.note_path) : null, commonDir, inCommon: common?.id === project.id, names: d.names() })],
+        promptSections: [noteSection({ dir, file: chat.note_path ? path.join(dir, chat.note_path) : null, commonDir, inCommon: common?.id === project.id, names: d.names(project) })],
         // ノートのチャットでツールの結果が届いたら（AI がノートを書き換えたかもしれない）、ノートが変わったと知らせる（開いているノートは、書きかけでなければ読み直す）
         ...(chat.note_path ? { onRecord: (event) => void (event.type === "tool_result" && d.publish({ type: "notes", project_id: chat.project_id, path: null })) } : {}),
       };

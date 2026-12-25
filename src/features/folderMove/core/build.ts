@@ -51,6 +51,12 @@ export async function listFixed(area: MovedArea, root: string): Promise<TreeEntr
   return out;
 }
 
+/** 録音のフォルダの中のファイル（置き場のフォルダからの相対。録音のフォルダがなければ null） */
+export async function listRecordings(root: string): Promise<string[] | null> {
+  const entries = await listAll(path.join(root, RECORDING_NOTE_FOLDER)).catch(ifMissing<TreeEntry[] | null>(null));
+  return entries?.filter((e) => !e.dir).map((e) => `${RECORDING_NOTE_FOLDER}/${e.path}`) ?? null;
+}
+
 /** 相対のパスで書いた手順を、root の下の絶対パスにする */
 const absoluteSteps = (root: string, steps: readonly PlanStep[]): MoveStep[] =>
   steps.map((s) => (s.op === "rename" ? { op: s.op, from: path.join(root, s.from), to: path.join(root, s.to) } : { op: s.op, path: path.join(root, s.path) }));

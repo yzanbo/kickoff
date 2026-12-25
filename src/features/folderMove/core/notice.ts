@@ -8,11 +8,6 @@ import type { FolderMoveRun } from "./run";
 
 /** run が null なのは、引っ越しを流さない起動（テスト） */
 export function createMoveNotice(k: Pick<Kernel, "db" | "bus">, run: FolderMoveRun | null): MoveNotice {
-  const moved = run?.units.filter((u) => u.moved) ?? [];
-  if (moved.length > 0) {
-    const before = readFinished(k.db);
-    writeFinished(k.db, { names: [...(before?.names ?? []), ...moved.map((u) => u.name)], conflicts: [...(before?.conflicts ?? []), ...moved.flatMap((u) => u.conflicts)] });
-  }
   const waiting = run?.units.filter((u) => u.state !== "done") ?? [];
   let closed = false;
   return {

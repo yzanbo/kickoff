@@ -1,35 +1,33 @@
 // 前の名前のフォルダの引っ越し（runFolderMove）。DB を開いたあと、機能を組み立てる前に 1 回流す
 // （チャットの機能は組み立てのときに送信待ちを読み込み、あとから書き戻すので、それより前に DB を直し終える）。
 // 失敗は単位ごとの結果にして、起動は止めない
-import fs from "node:fs/promises";
 import type { DatabaseSync } from "node:sqlite";
 import { errorMessage } from "@shared/foundation/errors";
 import type { MovedArea } from "@shared/foundation/pathMoves";
 import { MOVED_ROOTS } from "@shared/folderMove/pathMap";
 import type { FolderMoveUnit } from "@shared/folderMove/types";
-import { OLD_RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/relocate";
 import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
-import { TASK_ROOT } from "@shared/tasks/names";
-import { OLD_TASK_ROOT } from "@shared/tasks/oldNames";
 import { tx } from "@/foundation/core/db/tx";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import { moveChatPaths } from "@/features/chat/core/index";
 import { moveDatabasePaths } from "@/features/database/core/index";
-import { hasOldRecordings, moveRecordingPaths } from "@/features/meetingRecording/core/index";
+import { moveRecordingPaths, oldRecordings } from "@/features/meetingRecording/core/index";
 import { dismissMissingFolder } from "@/features/notes/core/index";
 import { moveProjectPaths } from "@/features/projects/core/index";
 import { moveNoteImagePaths } from "@/features/remoteImages/core/index";
-import { hasTasks, moveTaskPaths } from "@/features/tasks/core/index";
+import { moveTaskPaths } from "@/features/tasks/core/index";
 import { moveTrashPaths } from "@/features/trash/core/index";
 import { createBackup, type MoveBackup } from "./backup";
-import { buildUnit, fixedTops } from "./build";
-import { isAbsent, readMark, setAbsent, writeMark } from "./marks";
+import { buildUnit, listRecordings } from "./build";
+import { addFinished, isAbsent, readMark, setAbsent, writeMark } from "./marks";
 import { pathMovesOf } from "./moves";
-import { openRecord, type RecordFile, type UnitRecord } from "./record";
+import { openRecord, type AreaRecord, type RecordFile, type UnitRecord } from "./record";
 import { runSteps, undoSteps } from "./steps";
 import { rewriteTexts } from "./textRewrite";
+import { readTops } from "./tops";
 import { collectUnits, projectInside, type MoveUnit } from "./units";
 
 /** 続けて途中で止まったら飛ばす回数（控えに戻した直後は、起動が 3 回止まると戻すのをやめてしまうので、それより前に飛ばす） */
@@ -115,10 +113,12 @@ async function moveAll(k: MoveKernel, opts: FolderMoveOptions): Promise<FolderMo
   return { units: results, record, failed: null };
 }
 
+const nameOf = (unit: MoveUnit): string => unit.projects.map((p) => p.name).join("・");
+
 async function moveUnit(ctx: Ctx, unit: MoveUnit): Promise<FolderMoveUnit> {
   const result = (more: Partial<FolderMoveUnit>): FolderMoveUnit => ({
     project_ids: unit.projects.map((p) => p.id),
-    name: unit.projects.map((p) => p.name).join("・"),
+    name: nameOf(unit),
     state: "done",
     reason: null,
     missing: [],
@@ -140,12 +140,17 @@ async function moveUnit(ctx: Ctx, unit: MoveUnit): Promise<FolderMoveUnit> {
 
 /** 記録の進みから続きを決めて、ファイルを動かし、DB を直す。投げたら、この単位は「まだ」（動かしたものは元に戻してある） */
 async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean; conflicts: string[] }> {
+  const { db } = ctx.k;
   let unit = started;
   const inside = projectInside(unit, ctx.projects);
   if (inside) throw new NotYet(`プロジェクト「${inside.name}」のフォルダが、動かすフォルダの中にあります`);
-  const { found, missing } = await topsOf(ctx, unit);
-  if (found && !ctx.mayTouch(unit.key)) throw new Outside();
   let rec = ctx.record.unit(unit.key);
+  const { found, missing, root, reals } = await readTops(db, unit, rec?.phase === "moved");
+  // 利用者が「ないまま済ませる」と決めていれば、見つからなくても進める
+  const absent = unit.projects.every((p) => isAbsent(db, p.id));
+  if (missing.length > 0 && !absent) throw new NotYet(root ? `「${missing.join("」「")}」のフォルダが見つかりません` : `ノートのフォルダが見つかりません: ${unit.key}`, missing);
+  const within = reals.every(ctx.mayTouch);
+  if (found && !(ctx.mayTouch(unit.key) && within)) throw new Outside();
   if (rec && rec.phase !== "undone" && rec.starts >= MAX_STARTS) {
     await save(ctx, unit, { ...rec, starts: 0 });
     throw new NotYet("続けて途中で止まったので、今回は飛ばしました");
@@ -154,58 +159,65 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
     rec = await undo(ctx, unit, { ...rec, starts: rec.starts + 1 });
     unit = (await ctx.again(unit.key)) ?? unit;
   }
+  // 前に最後まで済ませた手順か（DB を前の控えに戻した・同じフォルダを使うプロジェクトを足した。行だけを直す）。印を付けた直後に止まると、記録の回数は戻っていない
+  const settled = rec?.phase === "moved" && !found && (rec.starts === 0 || unit.projects.some((p) => (readMark(db, p.id)?.folders ?? "") >= (rec?.updated_at ?? "")));
   // 動かし終えたのに古いフォルダがある（控えに戻したあとに、前のフォルダを戻したなど）なら、手順を作り直して続ける
   if (!rec || rec.phase === "undone" || (rec.phase === "moved" && found)) {
     const before = rec?.areas ?? [];
     const built = await buildUnit(unit, before, ctx.backup);
     // 前の名前のフォルダがなくても、中に前の名前のファイルが残っていれば手順ができる。1 つもなければ、DB のパスだけを直して済みにできる
-    if (!built.steps.every((step) => (step.op === "rename" ? [step.from, step.to] : [step.path]).every(ctx.mayTouch))) throw new Outside();
+    const inScope = within && built.steps.every((step) => (step.op === "rename" ? [step.from, step.to] : [step.path]).every(ctx.mayTouch));
+    if (built.steps.length > 0 && !inScope) throw new Outside();
     if (built.steps.length > 0) await ctx.backup.database();
     rec = { ...built, before, phase: "moving", starts: 1, backup: built.steps.length > 0 ? ctx.backup.dir : null, updated_at: "" };
-  } else rec = { ...rec, starts: rec.starts + 1 };
-  await save(ctx, unit, rec);
+  } else if (settled) {
+    // 動かしたあとに増えた録音もあるので、いまあるものを見る
+    rec = { ...rec, starts: 0, areas: await Promise.all(rec.areas.map(async (a) => ({ ...a, recordings: await listRecordings(a.root) }))) };
+  } else {
+    rec = { ...rec, starts: rec.starts + 1 };
+  }
+  // 行だけを直すときは、記録を変えない（途中で止まっても、次の起動で同じように見分ける）
+  if (!settled) await save(ctx, unit, rec);
+  const fresh = !settled && rec.steps.length > 0;
   try {
     if (rec.phase === "moving") {
       await runSteps(rec.steps, () => ctx.opts.hooks?.point("step"));
       rec = { ...rec, phase: "moved" };
       await save(ctx, unit, rec);
     }
-    moveRows(ctx, unit, rec, missing);
+    // ファイルを動かしていなければ、もう済んでいるプロジェクトの行には触らない（引っ越しのあとに書いたパスに、前の対応を当てない）。
+    // ノートのフォルダがないだけで、記録もないなら、まだ何も分からないので印を付けない（つないだあとの起動で決める）
+    const projects = fresh ? unit.projects : unit.projects.filter((p) => !readMark(db, p.id));
+    moveRows(ctx, unit, rec, { projects, fresh, settle: root || absent, missing });
   } catch (e) {
     if (ctx.opts.hooks?.crashed) throw e;
-    await undo(ctx, unit, rec);
+    // 前に済ませたフォルダは戻さない（ほかのプロジェクトの行は、もう新しい場所を指している）
+    if (!settled) await undo(ctx, unit, rec);
     throw e;
   }
-  await save(ctx, unit, { ...rec, starts: 0 });
-  return { moved: rec.steps.length > 0, conflicts: rec.conflicts };
+  if (!settled) await trySave(ctx, unit, { ...rec, starts: 0 });
+  return { moved: fresh, conflicts: fresh ? rec.conflicts : [] };
 }
 
-/**
- * 古い名前のフォルダがあるか（found）。DB には記録があるのに、古い名前も新しい名前も見つからなければ投げる（外れているディスクを「何もない」と取り違えない）。
- * 利用者が「ないまま済ませる」と決めていれば、投げずに missing で返す
- */
-async function topsOf(ctx: Ctx, unit: MoveUnit): Promise<{ found: boolean; missing: string[] }> {
-  const tops = await Promise.all(unit.areas.map((a) => fixedTops(a.area, a.root)));
-  const seen = tops.flatMap((t) => [...t.old, ...t.now]).map((n) => n.normalize("NFC"));
-  const ids = { projectIds: unit.projects.map((p) => p.id), common: unit.common };
-  const missing: string[] = [];
-  if (!seen.includes(OLD_TASK_ROOT) && !seen.includes(TASK_ROOT) && ids.projectIds.some((id) => hasTasks(ctx.k.db, id))) missing.push(OLD_TASK_ROOT);
-  if (!seen.includes(OLD_RECORDING_NOTE_FOLDER) && !seen.includes(RECORDING_NOTE_FOLDER) && hasOldRecordings(ctx.k.db, ids)) missing.push(OLD_RECORDING_NOTE_FOLDER);
-  if (missing.length > 0 && !unit.projects.every((p) => isAbsent(ctx.k.db, p.id))) {
-    const root = await fs.stat(unit.key).then(() => true, () => false);
-    throw new NotYet(root ? `「${missing.join("」「")}」のフォルダが見つかりません` : `ノートのフォルダが見つかりません: ${unit.key}`, missing);
-  }
-  return { found: tops.some((t) => t.old.length > 0), missing };
+interface RowsPlan {
+  /** 行を直すプロジェクト */
+  projects: readonly Project[];
+  /** ファイルを動かしたか（false = 前に動かし終えたフォルダの、行だけを直す） */
+  fresh: boolean;
+  /** 済んだ印を付けるか */
+  settle: boolean;
+  missing: readonly string[];
 }
 
-/** DB のパスを直し、同じトランザクションで済んだ印を付ける（ファイルには触らない。取り消しで戻らないため） */
-function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord, missing: readonly string[]): void {
+/** DB のパスを直し、同じトランザクションで済んだ印と知らせを書く（ファイルには触らない。取り消しで戻らないため） */
+function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord, { projects, fresh, settle, missing }: RowsPlan): void {
   const { db } = ctx.k;
-  const moves = pathMovesOf(unit, rec.areas);
-  const repos = new Map(unit.projects.map((p) => [p.id, p.repo_path]));
+  const moves = pathMovesOf({ ...unit, projects: [...projects], common: projects.some(isCommonProject) }, rec.areas, { settled: !fresh && projects.length < unit.projects.length });
+  const repos = new Map(projects.map((p) => [p.id, p.repo_path]));
   tx(
     db,
     () => {
+      if (settle) for (const p of projects) settleMissing(db, p, rec.areas, missing);
       moveChatPaths(db, moves);
       moveTaskPaths(db, moves, (id) => repos.get(id) ?? "");
       moveDatabasePaths(db, moves);
@@ -215,37 +227,49 @@ function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord, missing: readonly s
       moveTrashPaths(db, rec.trash);
       ctx.opts.hooks?.point("rows");
       const folders = new Date(ctx.now()).toISOString();
-      for (const p of unit.projects) {
-        if (!readMark(db, p.id)) writeMark(db, p.id, { folders, texts: null });
-        settleMissing(db, p.id, missing);
-      }
+      if (settle) for (const p of projects) writeMark(db, p.id, { folders: readMark(db, p.id)?.folders ?? folders, texts: null });
+      if (fresh && rec.steps.length > 0) addFinished(db, nameOf(unit), rec.conflicts);
     },
     "immediate",
   );
   ctx.opts.hooks?.point("marked");
 }
 
-/** ないまま済ませたフォルダは、消えた知らせも閉じたことにする（決めたばかりのことを、もう一度知らせない） */
-function settleMissing(db: DatabaseSync, projectId: number, missing: readonly string[]): void {
+/** ないまま済ませたフォルダと、もともと録音のフォルダがなかった置き場は、消えた知らせも閉じたことにする（決めたばかりのこと・前からないものを知らせない） */
+function settleMissing(db: DatabaseSync, project: Project, areas: readonly AreaRecord[], missing: readonly string[]): void {
   for (const area of Object.keys(MOVED_ROOTS) as MovedArea[]) {
-    for (const root of MOVED_ROOTS[area]) if (missing.includes(root.from)) dismissMissingFolder(db, projectId, area, root.to);
+    for (const root of MOVED_ROOTS[area]) if (missing.includes(root.from)) dismissMissingFolder(db, project.id, area, root.to);
   }
-  setAbsent(db, projectId, false);
+  const lost = new Set(oldRecordings(db, { projectIds: [project.id], common: isCommonProject(project) }).map((r) => r.area));
+  for (const { area, projectId, recordings } of areas) {
+    if (recordings === null && lost.has(area) && (projectId === null || projectId === project.id)) dismissMissingFolder(db, project.id, area, RECORDING_NOTE_FOLDER);
+  }
+  setAbsent(db, project.id, false);
 }
 
-/** 手順を逆にたどって元に戻す。戻しきれなければ「戻し中」のまま残して投げる（次の起動でもう一度戻す） */
+/** 手順を逆にたどって元に戻す。戻しきれなければ「戻し中」のまま残して投げる（次の起動でもう一度戻す）。記録を書けなくても、戻すのはやめない（どこまで済んだかは実物から分かる） */
 async function undo(ctx: Ctx, unit: MoveUnit, from: UnitRecord): Promise<UnitRecord> {
   const rec: UnitRecord = { ...from, phase: "undoing" };
-  await save(ctx, unit, rec);
+  await trySave(ctx, unit, rec);
   const problems = await undoSteps(rec.steps, () => ctx.opts.hooks?.point("undo"));
   if (problems.length > 0) {
-    await save(ctx, unit, { ...rec, starts: 0 });
+    await trySave(ctx, unit, { ...rec, starts: 0 });
     throw new Error(`元に戻せなかったものがあります: ${problems.join("・")}`);
   }
   // 前の場所 → いまの場所も、この手順を作る前に戻す（前に済ませた分は残る）
   const undone: UnitRecord = { ...rec, phase: "undone", starts: 0, areas: rec.before };
-  await save(ctx, unit, undone);
+  await trySave(ctx, unit, undone);
   return undone;
+}
+
+/** 記録を書く。書けなくても続ける（ログにだけ残す） */
+async function trySave(ctx: Ctx, unit: MoveUnit, rec: UnitRecord): Promise<void> {
+  try {
+    await save(ctx, unit, rec);
+  } catch (e) {
+    if (ctx.opts.hooks?.crashed) throw e;
+    ctx.k.log.warn(`引っ越しの記録を書けませんでした（${unit.key}）: ${errorMessage(e)}`);
+  }
 }
 
 async function save(ctx: Ctx, unit: MoveUnit, rec: UnitRecord): Promise<void> {

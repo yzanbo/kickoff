@@ -2,7 +2,7 @@ import { bootMark, expectInteractive, startMemoryReports } from "@/foundation/ui
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { prepareStorage } from "@/foundation/ui/storage/prepareStorage";
-import { applyFolderMoves } from "@/features/folderMove/ui";
+import { applyFolderMoves, followFolderMoves } from "@/features/folderMove/ui";
 import { STORAGE_GROUPS } from "./storage";
 import { startInputModality } from "@/foundation/ui/lib/inputModality";
 import { startDragAutoScroll } from "@/foundation/ui/lib/dragAutoScroll";
@@ -31,6 +31,7 @@ void prepareStorage(STORAGE_GROUPS)
   .catch((e: unknown) => console.error("[storage] 表示の設定を整えられませんでした", e))
   // 前の名前のフォルダの引っ越しのあと、保存した前のパスをいまのパスにする（ID を捨てたあと・部品が読む前）
   .then(() => applyFolderMoves(STORAGE_GROUPS))
+  .then(followFolderMoves)
   .catch((e: unknown) => console.error("[folderMove] 保存したパスを付け替えられませんでした", e))
   .then(async () => {
     bootMark("storageReady");

@@ -33,6 +33,7 @@ const CASES: [name: string, text: string, moved: string][] = [
   ["名前を省いた書き方", "タスク/0001_*、タスク/0002_…/設計", "_tasks/0001_*、_tasks/0002_…/設計"],
   ["候補", "タスク/タスク候補/案 1.md", "_tasks/_candidates/案 1.md"],
   ["録音", "録音/2026-01-01/会議.md", "_recordings/2026-01-01/会議.md"],
+  ["助詞の後ろ", "設計はタスク/0001_a/a.mdにある", "設計は_tasks/0001_a/_spec/a.mdにある"],
   ["名前の後ろに文が続く", "タスク/0001_aの設計", "_tasks/0001_aの設計"],
   ["ディスクの濁点を分けた書き方", "タスク/0001_a/設計/設計.md が".normalize("NFD"), `_tasks/0001_a/_design/design.md${" が".normalize("NFD")}`],
 ];
@@ -54,6 +55,11 @@ test("前の名前だけの文字・ひな形・知らない番号・名前だ�
     "開発履歴/0001_a/設計.md",
     "https://example.com/タスク/0001_a/設計.md",
     "録音/と文字起こし",
+    // 別の名前の終わりが同じだけのもの
+    "サブタスク/0001_a/a.md",
+    "サブタスク/0001_a/a.md".normalize("NFD"),
+    "_録音/2026-01-01/会議.md",
+    "会議録音/2026-01-01/会議.md",
   ])
     assert.equal(movedTextPaths(text, own), text);
 });

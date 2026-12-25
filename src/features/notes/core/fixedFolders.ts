@@ -36,6 +36,8 @@ export type NoteMoveRefusal = (project: Project, area: NoteArea, file: string) =
 export interface NoteFolderHold {
   pending(project: Project): boolean;
   refusalOf: NoteMoveRefusal;
+  /** 作る・動かす・外から入れる行き先を断る理由（断らなければ null） */
+  refusalOfTarget(project: Project, area: NoteArea, file: string): string | null;
 }
 
 export type FixedFolders = ReturnType<typeof createFixedFolders>;
@@ -44,6 +46,14 @@ export type FixedFolders = ReturnType<typeof createFixedFolders>;
 async function isSameEntry(a: string, b: string): Promise<boolean> {
   const [x, y] = await Promise.all([a, b].map((p) => fs.lstat(p).catch(() => null)));
   return x !== null && y !== null && x.dev === y.dev && x.ino === y.ino;
+}
+
+function firstOf<T>(items: readonly T[], answer: (item: T) => string | null): string | null {
+  for (const item of items) {
+    const found = answer(item);
+    if (found !== null) return found;
+  }
+  return null;
 }
 
 export function createFixedFolders(d: { dirOf(project: Project, area: NoteArea): string }) {
@@ -58,6 +68,8 @@ export function createFixedFolders(d: { dirOf(project: Project, area: NoteArea):
     addHold: (hold: NoteFolderHold) => void holds.push(hold),
     /** 置き場の形をまだそろえていないか */
     pending: (project: Project): boolean => holds.some((h) => h.pending(project)),
+    /** 行き先を断る理由（守るフォルダの中へは、いつもは入れられる。登録した守りが断るときだけ） */
+    refusalOfTarget: (project: Project, area: NoteArea, file: string): string | null => firstOf(holds, (h) => h.refusalOfTarget(project, area, file)),
     /** 守るフォルダの画面の名前と本当の名前（AI に伝える） */
     names: (): NoteNameNote[] => folders.map(({ label, path: p }) => ({ label, path: p })),
     /** その置き場の守るフォルダ（画面の鍵の印。まだないフォルダも入る） */
