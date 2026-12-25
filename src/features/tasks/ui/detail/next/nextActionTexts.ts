@@ -101,11 +101,14 @@ export const LOCK_LOOKS: Record<TaskLockKind, WaitingLook | null> = {
   busy: null,
   answer_waiting: stuck(ANSWER_BADGE, (chat) => `${chat}の質問に答えると、続きます。`),
   queued: waiting(TURN_BADGE, (chat) => `前の作業が終わると、自動で始まります。（${chat}の送信待ち）`),
+  reserved: waiting(TURN_BADGE, (chat) => `作業場所の用意ができると、自動で始まります。（${chat}の予約）`),
 };
 
 /** 再開の指示を送っている（短い間だけ） */
 const STARTING_LOOK = waiting(TURN_BADGE, () => "まもなく始まります。");
 const PLACE_LOOK = waiting(TURN_BADGE, () => "作業場所の片付けが終わると、自動で始まります。");
+/** 作業場所を移してから始める予約が、人の答えを待っている（文は、チャットの予約の行と同じもの） */
+export const reservationLookOf = (text: string, error: string | null): WaitingLook => stuck("予約が待っています", () => (error === null ? text : `${text}: ${error}`));
 /** 送信待ちに残ったまま、自動では送られない */
 export const QUEUE_STUCK = stuck(QUEUE_STUCK_BADGE, () => "チャットを開いて、送信待ちを確かめてください。");
 
@@ -120,6 +123,7 @@ export const QUEUE_LOOKS: Record<QueueWaitReason, WaitingLook> = {
   trust: stuck(QUEUE_STUCK_BADGE, () => "プロジェクトを信頼すると始まります。"),
   workplace: PLACE_LOOK,
   note: waiting(TURN_BADGE, () => "ノートの準備が終わると、自動で始まります。"),
+  reservation: stuck(QUEUE_STUCK_BADGE, () => "作業場所を移す予約が待っています。チャットで、始めるかやめるかを選べます。"),
 };
 
 const RESUME_LOOKS: Record<Exclude<ResumeWait["kind"], "usage_limit">, WaitingLook> = {

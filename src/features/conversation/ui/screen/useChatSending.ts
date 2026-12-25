@@ -1,6 +1,7 @@
 // 1 つのチャットの選択・作業中の様子・送り方（会話の欄と、別ウィンドウのサブエージェントの画面の書き直し・送り直しで使う）
 import { useEffect } from "react";
 import { chatOptionsOf } from "@shared/ai/chatOptions";
+import { movingSendWait } from "@shared/chat/reservationView";
 import type { Chat } from "@shared/chat/types";
 import { noteQueueOf } from "@/features/chat/ui";
 import { chatSubagents } from "@/features/subagents/ui";
@@ -31,12 +32,13 @@ export function useChatSending(chat: Chat, scroll: TimelineScroll, beforeSend?: 
   }, [busy, chat.id]);
   // 動いているサブエージェント（作業を止めると一緒に止まる。Claude Code は手前で動かすサブエージェントを裏の作業の一覧に出さないので、一覧の行から数える）
   const runningAgents = chatSubagents.useWith(chat.id, (v) => v.entries.filter((s) => s.status === "running").length);
+  const moving = movingSendWait(live.queue);
   const send = useChatSend({
     chatId: chat.id,
     busy,
     queued: live.queue.messages.length > 0,
-    noteWait: live.queue.note_wait,
-    queueBlocked: noteQueueOf(live.queue).blocked,
+    noteWait: moving?.text ?? live.queue.note_wait,
+    queueBlocked: moving?.blocked ?? noteQueueOf(live.queue).blocked,
     holdTexts: holdTextsOf(compactHoldOf(live)),
     options,
     // 中断は、裏で動いているサブエージェント・コマンドも止まることを確かめてから

@@ -71,16 +71,20 @@ function refTarget(body: NewRefBody, own: TaskRow, find: RefFinder): string {
   }
 }
 
-/** 記録に残す名前を引く（チャット・プロジェクトの機能から借りる） */
+/** 記録に残す名前と、チャットの様子を引く（チャット・プロジェクトの機能から借りる） */
 export interface EditNames {
   /** チャットの表示の名前（見つからなければ null） */
   chatTitle(chatId: number): string | null;
   /** プロジェクトの名前（見つからなければ null） */
   projectName(projectId: number): string | null;
+  /** チャットが残っていて、タスクと同じプロジェクトにあり、ほかのタスクにつながっていないか */
+  freeFor(chatId: number, task: Pick<TaskRow, "id" | "project_id">): boolean;
+  /** チャットが、いまそのタスクにつながっているか */
+  linkedTo(chatId: number, taskId: number): boolean;
 }
 
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames, stopped: TaskStoppedWork) {
-  const states = createStateEdits(s, clock, stopped);
+  const states = createStateEdits(s, clock, stopped, names);
   const reviews = createReviewEdits(s, clock);
   const findings = createFindingEdits(s, reviews, clock);
   const githubLinks = createGitHubLinkEdits(s);
@@ -122,10 +126,13 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     setImplWorkplace: states.setImplWorkplace,
     startMove: states.startMove,
     finishStartMove: states.finishStartMove,
+    undoStartMove: states.undoStartMove,
     rollbackStartMove: states.rollbackStartMove,
+    reservedGone: states.reservedGone,
     reserveRequest: states.reserveRequest,
     setWorker: states.setWorker,
     claimWorker: states.claimWorker,
+    takeWorker: states.takeWorker,
     releaseRequest: states.releaseRequest,
     reviews,
     viewpoints: createViewpointEdits(s),

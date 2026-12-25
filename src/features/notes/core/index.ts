@@ -28,7 +28,7 @@ import { areaDirDecided, createNoteDirs } from "./noteDir";
 import { AI_HIDDEN_ATTACH_DENIED, AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, purgeAiHiddenOf } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
-import { NoteService, noteFiles } from "./service";
+import { NoteService, noteFiles, type NoteTrash } from "./service";
 import { createNoteAi } from "./noteAi";
 import { createNoteChat } from "./noteChat";
 import { createNoteTransfer, type NoteTransferGuard } from "./noteTransfer";
@@ -72,12 +72,12 @@ export interface NotesApi {
   /**
    * ノートのフォルダの中のものを作る・動かす・ゴミ箱へ入れる・見張る（tasks がタスクのフォルダとタスク候補を扱う）。画面の操作と同じ道なので、
    * ノートのチャットの付け替え・一緒にゴミ箱へ入れる・知らせの notes も同じに起きる。置き場はノート（AI に見せないノートは扱わない）。
-   * by は作る・動かす知らせに添える人か AI か（上の機能の中だけの操作なら省く）
+   * by は作る・動かす知らせに添える人か AI か（上の機能の中だけの操作なら省く）。ゴミ箱へ入れるのが人なら、ノートのチャットの作業場所を移す予約を先に取りやめる（ほかは、予約のあるチャットを残す）
    */
   files: {
     create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor | null): Promise<NoteRef>;
     move(project: Project, from: string, to: string, by?: Actor | null): Promise<NoteRef>;
-    trash(project: Project, file: string): Promise<string>;
+    trash(project: Project, file: string, by?: Actor): Promise<string>;
     watch(project: Project): void;
   };
   /** AI に読ませない場所（AI に見せないノートのすべてのプロジェクトと共通の分。tasks の AI のツールと指示が、その中を指す参考資料を扱わない） */
@@ -182,12 +182,18 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動。動かせないもの（上の機能が登録する）は、ファイルに触る前に断る
   const transferGuards: NoteTransferGuard[] = [];
   const refusalOf: NoteTransferGuard = (source, from, target) => firstAnswer(transferGuards, (guard) => guard(source, from, target));
-  const transfer = createNoteTransfer({ notes, store: chat.store, occupiedBy: (chatId) => chat.runner.occupiedBy(chatId), withIdleChats: chat.runner.withIdleChats, moveChats: deps.workplaceMove.moveToProject, common, refusalOf });
+  const transfer = createNoteTransfer({ notes, store: chat.store, occupiedBy: (chatId) => chat.runner.occupiedBy(chatId), withIdleChats: chat.runner.withIdleChats, clearReservations: chat.noteChats.clearReservations, requireNoReservation: chat.runner.requireNoReservation, moveChats: deps.workplaceMove.moveToProject, common, refusalOf });
+  // 人がゴミ箱へ入れる: 作業場所を移す予約のあるノートのチャットも一緒に入るように、先に予約を取りやめる（AI に見せないノートは、ノートのチャットを持たない）
+  const trashByUser: NoteTrash = async (project, file, area) => {
+    if (area !== "ai_hidden") await chat.noteChats.clearReservations(project.id, file);
+    return notes.trash(project, file, area);
+  };
   // 同じプロジェクトの中で置き場をまたぐ（AI に見せないノートへ入れるときは、ノートのチャットをノートから外す）
   const areaMove = createNoteAreaMove({ notes, store: chat.store, occupiedBy: (chatId) => chat.runner.occupiedBy(chatId), noteChats: chat.noteChats, forgetImages: (projectId, path) => void deps.remoteImages.noteTrashed(projectId, path) });
   // Finder から入れる（ノートのフォルダ（どのプロジェクトのも）と AI に見せないノートの場所の中のものは、一覧の中で動かしてもらう）
   const importNotes = createNoteImport({
     notes,
+    trashByUser,
     noteRoots: () => {
       const list = projects.list().filter((p) => areaDirDecided(p, "notes"));
       return [...dirs.dirsOf(list), dirs.hiddenRoot()];
@@ -212,7 +218,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       files: {
         create: (project, file, kind, by) => notes.create(project, file, kind, "notes", by ?? null),
         move: (project, from, to, by) => notes.move(project, from, to, "notes", by ?? null),
-        trash: (project, file) => notes.trash(project, file),
+        trash: (project, file, by) => (by === "user" ? trashByUser(project, file) : notes.trash(project, file)),
         watch: (project) => notes.watch(project),
       },
       hiddenDirs,
@@ -237,7 +243,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
     },
     routes: [
       noteRoutes({
-        projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai,
+        projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, trashByUser, transfer, areaMove, importNotes, common, hiddenUnavailable, ai,
         chat: createNoteChat({ notes, chat }),
         uploads: deps.attachments.uploads,
         heldReason: async (project, area, file) => (writeHolds.any() ? writeHolds.reasonFor(path.join(await notes.writableDir(project, area), file)) : null),

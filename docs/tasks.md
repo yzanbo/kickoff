@@ -38,9 +38,9 @@
 | 移し方 / 入ったときに起きること | `TaskMoveVia`（PATCH の `via`）/ `enterState` | 人が移す道: メニュー（menu）・ドラッグ（drag）・枠と知らせ（notice）・元に戻す（undo）・頼むボタン（start）/ 状態ごとに 1 つ。移しても消さない |
 | 作業を頼まれたチャット | `worker_chat_id`・`workerOnMove`・`releaseWorkers` | 頼むボタンの先・青へ移した・作業を書き込んだ・設計中を指定し直した AI のチャット（そのチャットと子孫では替えない）。青でない状態へ移る・いまの依頼を消すと空。1 つのチャットが作業を頼まれるのは 1 つのタスクだけで、ほかのタスクの作業を頼まれる・そのチャットか親をほかのタスクにつなぐ・つながりを外す・ほかのプロジェクトへ移すと、前のタスクから外す（止まった作業は取り消さない） |
 | 依頼の番号 | `request_number`・`last_request_number`・印 `task_request` | 頼むボタンで頼むたびに出す（戻らない）。人の移しと作業を頼まれたチャットの入れ替えで消え、合わない依頼は送る直前に外す |
-| 止まり方 | `TaskStall`・`taskStallOf` | AI の番で作業していないあいだの、待つ理由（送信待ち・続けるかの確かめ・通信・使用枠）。ロック中はない |
+| 止まり方 | `TaskStall`・`taskStallOf` | AI の番で作業していないあいだの、待つ理由（送信待ち・予約・続けるかの確かめ・通信・使用枠）。ロック中はない |
 | 完了待ち / 相手 / 「✓ 待ちが終わりました」 | `TaskWait`・表 `task_waits`・`openWaitsOf` / `TaskWait.number` / `waits_ended_at`・`showsWaitsEnded` | ほかのタスクの完了を待つ印。状態とは別で、付けても状態は変わらない / 待たれているタスク / 最後の相手が完了した知らせ（`docs/task-waits.md`） |
-| ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）は、人とほかの AI の移し・［続ける］・ほかの AI の作業の書き込みを断る |
+| ロック | `TaskLock`・`taskLockOf`・`lockMoveNotice` | 作業を頼まれたチャットか子孫が作業中（回答待ちも）か、移してから頼む予約が自動で進む間（`reserved`）は、人とほかの AI の移し・［続ける］・ほかの AI の作業の書き込みを断る |
 | 「次にやること」の枠 | `NextAction`・`nextActionOf` | 題名の下に、見出し（何の作業か・すること）・バッジ・文・進み・ボタン（塗りつぶしは 1 つまで） |
 | 操作待ち / 回答待ち（枠のバッジ） | `OPERATION_BADGE` / `STATE_LOOKS.needs_input` | 作業が一区切りつき、人が次へ進める操作を待つ / 作業の途中で、AI が人の答えを待つ（ボードの列と同じ言葉） |
 | 片付けの知らせ | `TaskClosing`・`cleanup_notice_at`・`ClosingNotice` | 完了確認の枠の中と、AI が取消にしたときに出す。［完了にする］か［片付ける］・［〇〇にしない］・×（完了確認にはない） |

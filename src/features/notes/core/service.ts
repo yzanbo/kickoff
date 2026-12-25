@@ -43,6 +43,9 @@ interface NoteServiceOptions {
   companions?: NoteCompanions;
 }
 
+/** ノートをゴミ箱へ入れる関数（入れたゴミ箱の ID を返す） */
+export type NoteTrash = NoteService["trash"];
+
 export class NoteService {
   private readonly created: ((e: NoteCreated) => void)[] = [];
   private readonly moved: ((e: NoteMoved) => void)[] = [];

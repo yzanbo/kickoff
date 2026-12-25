@@ -13,8 +13,8 @@ export function isBusyPhase(phase: WorkPhase): boolean {
   return phase !== "idle";
 }
 
-/** 送る準備の理由（段階が preparing のとき） */
-const PREPARE_REASONS = ["send", "inherit", "switch_provider", "handoff_retry", "move_workplace"] as const;
+/** 送る準備の理由（段階が preparing のとき。reserved_move = 予約した作業場所を用意して移っている） */
+const PREPARE_REASONS = ["send", "inherit", "switch_provider", "handoff_retry", "move_workplace", "reserved_move"] as const;
 export type PrepareReason = (typeof PREPARE_REASONS)[number];
 
 /** 「いま」を預かる理由: 親の会話を写している / 圧縮の前と最中 / 入力が閉じた / 預かった指示を書き直している */
@@ -30,8 +30,8 @@ export type ProviderHandoff = { state: HandoffState; provider: ProviderId };
 /** 作業の終わりの予約の種類（いまは AI が予約した作業場所の移動だけ） */
 const TURN_END_KINDS = ["workplace_move"] as const;
 
-/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 作業場所の片付け中 / ノートの準備） */
-export const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace", "note"] as const;
+/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼 / 作業場所の片付け中 / ノートの準備 / 作業場所を移す予約。詳しい理由は行の move.wait） */
+export const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust", "workplace", "note", "reservation"] as const;
 export type QueueWaitReason = (typeof QUEUE_WAIT_REASONS)[number];
 
 /**
@@ -58,6 +58,8 @@ export interface QueueState {
   messages: QueuedMessage[];
   /** いまの作業が終わっても、自動で送らずに止めておくか */
   paused: boolean;
+  /** 止めているのは、途中で止まった作業を再開している間だけか（いまの作業が最後まで終われば、続けて送る。そうでなければ省く） */
+  paused_until_end?: true;
   /** 一時停止の印の位置（0 = 1 件目の上、n = n 件目のあと。小さい順） */
   stops: number[];
   /** 次の指示を画面で書き直しているので、送らずに書き直しが終わるのを待っている（作業は終わり、送信の準備ができている） */
@@ -66,6 +68,14 @@ export interface QueueState {
   now: QueuedMessage[];
   /** 列の頭が待っている理由（列が空・待っていなければ null） */
   waiting: QueueWaitReason | null;
+  /** AI の引き継ぎの用意ができていないので、作業場所を移す予約を進められないか（waiting の "handoff" は、用意ができていても、頭が圧縮・消去なら付く） */
+  handoff_held: boolean;
+  /** 作業場所の片付け中なので、作業場所を移す予約を進められないか（予約がない・片付け中でなければ省く。waiting の "workplace" は、進めようとして留めたときだけ付く） */
+  workplace_held?: true;
+  /** 前の作業が途中で止まって待つ予約（wait が stopped）が、いまの作業が最後まで終われば自動で動くか（動かないなら省く。reservedOnEnd と同じ決まり） */
+  reserved_follows?: true;
+  /** 起動したときの確かめで送信待ちを送るかを聞いているので、いまの作業が終わっても送らないか（聞いていなければ省く。waiting の "hold" は、作業していないときだけ付く） */
+  restart_held?: true;
   /** 作業の終わりにすぐ行う圧縮・消去（列の頭の予約。なければ null） */
   reserved: QueueAction | null;
   /** 送信待ちから取り出して送っている途中の指示（発言を記録するまで。画面は送信待ちの下に「送信中…」で出す） */
@@ -144,7 +154,7 @@ export interface LiveCompaction {
 }
 
 /** 送信待ちが空で、待っていない様子 */
-export const EMPTY_QUEUE_STATE: QueueState = { messages: [], paused: false, stops: [], waiting_edit: false, now: [], waiting: null, reserved: null, sending: [], note_wait: null };
+export const EMPTY_QUEUE_STATE: QueueState = { messages: [], paused: false, stops: [], waiting_edit: false, now: [], waiting: null, handoff_held: false, reserved: null, sending: [], note_wait: null };
 
 /** 何も起きていない作業中の様子（画面の既定・テストの元。status はまだ知らない間の completed） */
 export const EMPTY_CHAT_LIVE: ChatLive = {
@@ -192,6 +202,8 @@ export const movingFromNote = (branch: string, chat: string): string =>
 export interface RestartResumeState {
   interrupted: boolean;
   queued: boolean;
+  /** 作業場所を移す予約が答えを待っている（一時停止・線に関係なく聞く。予約が動くか、なくなれば外れる） */
+  reserved?: true;
 }
 
 /**
@@ -227,9 +239,15 @@ export interface RestartResume {
   interrupted: boolean;
   /** 起動すると送り始める送信待ちがあるか（「送る」を選べる。なければ messages は空） */
   queued: boolean;
+  /** 作業場所を移す予約が答えを待っているか（予約は messages の中の行） */
+  reserved: boolean;
   /** 送信待ち（並び・一時停止の印は送信待ちの見た目と同じ） */
   messages: QueuedMessage[];
   stops: number[];
+  /** 予約を進められるか（予約の行のボタンは、チャットの画面と同じ決まりで出す。reservationViewOf） */
+  queue: Pick<QueueState, "waiting" | "handoff_held" | "workplace_held">;
+  /** 別の指示が作業中か（答える前に、自分で送って動かした） */
+  working: boolean;
   /** 止まったところ: 最後の自分の指示・メインエージェントの最後の返答（長ければ頭だけ）・最後に動かしたツール（なければ null） */
   last_prompt: RestartResumeMoment | null;
   last_reply: RestartResumeMoment | null;

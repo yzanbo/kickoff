@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { addLater, EMPTY_OUTBOX, newMessage, type Outbox } from "./outbox";
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "./queueCommand";
+import { newReservation } from "./reservation";
 
 const env = { now: "2026-11-22T00:00:00.000Z", newId: () => "new" };
 const row = (id: string, text = id) => ({ ...newMessage(env, text, {}, []), id });
@@ -78,4 +79,11 @@ test("送信待ちの命令: ゲート付き行は通常指示の編集はでき
     merged.later.map((m) => [m.id, m.text, Boolean(m.gate)]),
     [["a", "a\n\nb", false], ["g", "レビュー依頼", true]],
   );
+});
+
+test("送信待ちの命令: 準備を待つ間に［移って始める］を押した予約は、後ろへ動かしたら押したのを取り消す（先に回した指示のあとで、止めてあっても始まってしまう）。並びが変わらなければそのまま", () => {
+  const move = { ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: "/w", carry: false, new_chat: false, move_only: false }), start_pressed: true };
+  const b: Outbox = { ...box(), later: [{ ...row("m"), move }, row("a"), row("b")], paused: true, stops: [] };
+  const pressed = (cmd: QueueCommand) => applied(b, cmd).later.find((m) => m.id === "m")?.move?.start_pressed;
+  assert.deepEqual([pressed({ op: "move", ids: ["m"], to: "bottom" }), pressed({ op: "remove", ids: ["a"] })], [false, true]);
 });

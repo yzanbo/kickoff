@@ -5,7 +5,7 @@ import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/sto
 import { NEW_CHAT_TITLE, type NewChatSeed } from "@/features/chat/ui";
 import { draftGone, type ComposerDraft } from "./composerDraft";
 import { storage } from "./storage";
-import { NO_ATTACHMENTS, type DraftTask, type NewChatDraft } from "./storedDrafts";
+import { NO_ATTACHMENTS, NO_WAITING, type DraftTask, type NewChatDraft, type WaitingFile } from "./storedDrafts";
 
 export type { DraftTask, NewChatDraft };
 
@@ -61,9 +61,20 @@ export function discardNewChatDraft(key: string): void {
   draftGone(newChatDraftId(key));
 }
 
-/** 何も入れていない下書きか（文・添付・付けた名前・固定・つなぐタスクと issue・PR・新しく作るワークツリーがない。閉じても失うものがない） */
+/** 何も入れていない下書きか（文・添付（アップロードの途中・失敗も）・付けた名前・固定・つなぐタスクと issue・PR・新しく作るワークツリーがない。閉じても失うものがない） */
 export const isBlankDraft = (d: NewChatDraft): boolean =>
-  d.text.trim() === "" && !d.attachments?.length && !d.title && !d.pinned && !d.task && !d.seed?.github && !d.newWorktree;
+  d.text.trim() === "" && !d.attachments?.length && !d.waiting?.length && !d.title && !d.pinned && !d.task && !d.seed?.github && !d.newWorktree;
+
+const UPLOAD_CUT = "アップロードが途中で切れました。もう一度付けてください";
+
+/** まだ入っていない添付のうち、アップロードがもう続いていない（isGone）ものを、失敗にする（待っても入らない。途中のままだと、いつまでも送れない） */
+export const cutWaiting = (waiting: readonly WaitingFile[], isGone: (file: WaitingFile) => boolean): WaitingFile[] =>
+  waiting.map((w) => (w.error === undefined && isGone(w) ? { ...w, error: UPLOAD_CUT } : w));
+
+/** すべての下書きの、アップロードがもう続いていない添付を失敗にする */
+export function cutUploads(isGone: (file: WaitingFile) => boolean): void {
+  for (const { key, waiting } of readNewChatDrafts()) if (waiting?.some((w) => w.error === undefined && isGone(w))) patchNewChatDraft(key, { waiting: cutWaiting(waiting, isGone) });
+}
 
 /** 本文の空でない最初の行（前後の空白を除く）と、その後ろに続く文（どの行も空なら null） */
 function firstLineOf(text: string): { line: string; rest: string } | null {
@@ -97,12 +108,13 @@ export function newChatComposerDraft(key: string): ComposerDraft {
     id: newChatDraftId(key),
     read: () => {
       const d = newChatDraft(key);
-      return { text: d?.text ?? "", attachments: d?.attachments ?? NO_ATTACHMENTS };
+      return { text: d?.text ?? "", attachments: d?.attachments ?? NO_ATTACHMENTS, waiting: d?.waiting ?? NO_WAITING };
     },
     write: (next) =>
       patchNewChatDraft(key, {
         ...(next.text !== undefined ? { text: next.text } : {}),
         ...(next.attachments !== undefined ? { attachments: [...next.attachments] } : {}),
+        ...(next.waiting !== undefined ? { waiting: next.waiting.length > 0 ? [...next.waiting] : undefined } : {}),
       }),
     subscribe: subscribeNewChatDrafts,
   };

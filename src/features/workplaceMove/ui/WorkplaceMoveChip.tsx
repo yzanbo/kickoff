@@ -1,5 +1,6 @@
 import { isUsableWorktree } from "@shared/foundation/workplace";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { isUnplaced, reservedRowOf, type MoveReservation } from "@shared/chat/reservation";
 import type { Chat } from "@shared/chat/types";
 import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { workplaceMoveApi } from "./api";
@@ -13,6 +14,7 @@ import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { moveChatWorkplace, workplaceMoveBlock } from "./moveWorkplace";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
+import { useChatDetail } from "@/features/chat/ui";
 import { useIsCommonProject } from "@/features/projects/ui";
 
 const NEW = "__new__";
@@ -47,7 +49,8 @@ export function useWorkplaceChoices(chat: Pick<Chat, "project_id" | "worktree_pa
 
 /**
  * チャットの見出しの作業場所のチップ: 見た目は WorktreeChip のまま ▾ を付け、押すと移す先を選ぶ。
- * 作業中・実行環境を整えるチャットは押せない（理由を説明に）。ワークツリーの一覧がない（Git でない）プロジェクトは押せないチップのまま。
+ * 作業中でも押せる（作業が終わってから移る予約になる）。実行環境を整えるチャットは押せない（理由を説明に）。ワークツリーの一覧がない（Git でない）プロジェクトは押せないチップのまま。
+ * 新しいチャットの初めの作業場所を用意している間は、いまの本体ではなく、用意しているワークツリーの名前を出す（押せない。先は送信待ちの予約の行で直す）。
  * チップの後ろの印と説明に添える行は、WorktreeChip と同じく作業場所の飾り（workplaceDecor）から。共通のチャットには作業場所のチップを出さない
  */
 export function WorkplaceMoveChip({ chat }: { chat: Chat }) {
@@ -58,7 +61,10 @@ export function WorkplaceMoveChip({ chat }: { chat: Chat }) {
   const choices = useWorkplaceChoices(chat, reserved);
   // 共通のチャットはチップごと出さない（一覧は空でも、プロジェクトから移したチャットは前のブランチ名を持っていて WorktreeChip が描くため）
   const common = useIsCommonProject(chat.project_id);
+  const { live } = useChatDetail(chat.id);
   if (common) return null;
+  const messages = live?.queue.messages ?? [];
+  if (isUnplaced(messages)) return <PlacingChip move={reservedRowOf(messages)!.move} hue={hue} />;
   if (!place.name || !choices.available) return <WorktreeChip chat={chat} />;
   const block = workplaceMoveBlock(chat);
   return (
@@ -85,5 +91,15 @@ export function WorkplaceMoveChip({ chat }: { chat: Chat }) {
       />
       {workplaceDecor.items().map(({ id, Mark }) => Mark && <Mark key={id} projectId={chat.project_id} path={chat.worktree_path} />)}
     </>
+  );
+}
+
+/** 用意している初めの作業場所（用意に入っていなければ「用意前」。待っている・作れなかったときの理由は予約の行が出す） */
+function PlacingChip({ move: { to, stage }, hue }: { move: Pick<MoveReservation, "to" | "stage">; hue: number }) {
+  return (
+    <span className="worktree-chip tag is-placing" data-look="outline" style={{ "--hue": hue } as CSSProperties} title={`${to.label}で始めます。用意が済んだら、ここから作業場所を変えられます`}>
+      <span className="chip-kind">{stage === "waiting" ? "用意前" : "用意中"}</span>
+      <span className="chip-name">{to.branch ?? to.label}</span>
+    </span>
   );
 }

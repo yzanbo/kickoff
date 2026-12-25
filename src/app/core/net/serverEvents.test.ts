@@ -14,6 +14,7 @@ const SSE_TYPES = {
   chat: true,
   ai_notice: true,
   chat_deleted: true,
+  returned_draft: true,
   group: true,
   group_deleted: true,
   snippet: true,

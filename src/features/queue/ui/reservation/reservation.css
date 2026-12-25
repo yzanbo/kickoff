@@ -1,0 +1,79 @@
+/* ==== 作業場所を移してから送る予約（ReservationRow・ReservationStrip。送信待ちの中と、起動したときの確かめのダイアログ） ==== */
+@layer feature {
+  .reservation-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 2px 0;
+    padding: 5px 6px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    /* 入る位置の線（styles/state.css）。送信待ちの行と同じ位置に出す */
+    --drop-offset: -4px;
+    --drop-inset: 2px 4px;
+    --drop-z: 1;
+  }
+
+  .reservation-row .queued-grip {
+    margin-left: -4px;
+  }
+
+  .reservation-row.alone {
+    margin: 2px 0 4px;
+  }
+
+  .reservation-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .reservation-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: var(--fs-13);
+  }
+
+  .reservation-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    color: var(--accent-fg);
+  }
+
+  /* ブランチの名前が長くても折り返し、ボタンは狭ければ次の行へ回る */
+  .reservation-text {
+    flex: 1 1 200px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .reservation-actions {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  /* 文の列を、上の行の文にそろえる（印の幅 + 間） */
+  .reservation-message {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding-left: 24px;
+  }
+
+  .reservation-note {
+    flex: none;
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+}

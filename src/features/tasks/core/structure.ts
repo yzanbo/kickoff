@@ -17,6 +17,7 @@ import { legacyCandidateRelOf } from "./candidateCarryOver";
 import { createCandidateFollow } from "./candidateFollow";
 import { createCandidateFolders } from "./candidateFolders";
 import { createNumbered } from "./candidateNumbering";
+import type { ReservedRequests } from "./reservedRequests";
 import type { TaskNotes, TaskService } from "./service";
 
 /**
@@ -38,6 +39,8 @@ export function transferRefusalOf(from: string, source: Pick<Project, "name">, t
 export interface TaskStructureDeps {
   service: TaskService;
   notes: TaskNotes;
+  /** 作業場所を移してから始める予約（タスクを消す前に取りやめる） */
+  reserved: Pick<ReservedRequests, "cancelOf">;
   log: Log;
   /** プロジェクトを引く（ノートの知らせから。消したプロジェクトは undefined） */
   project(id: number): Project | undefined;
@@ -202,11 +205,13 @@ export function createTaskStructure(d: TaskStructureDeps) {
         const { row, summary } = await s.summaryOf(project, number);
         // 片付けの途中で消すと、結果の行き先がなくなる
         s.closing.refuse(row.id);
+        // 作業場所を移してから始める予約は、行を消す前に取りやめる（消したあとでは、頼む前の状態へ戻せない）。始める前の空のチャットはゴミ箱へ入るので、つないだチャットはあとで数える
+        await d.reserved.cancelOf(row.id);
         const chatIds = d.chatIdsOf(project, row);
         if (!summary.folder_missing) {
           // ゴミ箱から戻して取り込めるように、DB の行を消す前のいまの中身で控えを書き終えてから移す（待たずに移すと、書く先のフォルダがなくなる。書けなくても消すのは止めない）
           await s.backupTask(project, row.id);
-          await notes.trash(project, taskFolderPath(row.folder));
+          await notes.trash(project, taskFolderPath(row.folder), "user");
         }
         s.tasks.remove(row.id);
         s.deleted(project, number);

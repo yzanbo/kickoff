@@ -7,6 +7,9 @@ export type RestartResumeChoice = RestartResumeAction | "later";
 /** 選んでいないときの答え: 作業の途中で止まったチャットは続ける（送信待ちがあれば続けてから送る）、ほかは送る */
 export const defaultResumeChoice = (r: Pick<RestartResume, "interrupted">): RestartResumeAction => (r.interrupted ? "continue" : "send");
 
+/** 送る・続けるの答えを聞くチャットか（作業場所を移す予約だけが待っているなら、予約の行のボタンで答える） */
+export const asksResume = (r: Pick<RestartResume, "interrupted" | "queued">): boolean => r.interrupted || r.queued;
+
 /** そのチャットで選べる答え（送るは送信待ちがあるときだけ、続けるは作業の途中で止まったときだけ） */
 export const resumeActionsFor = (r: Pick<RestartResume, "interrupted" | "queued">): RestartResumeAction[] =>
   (["send", "continue", "pause"] as const).filter((a) => (a !== "send" || r.queued) && (a !== "continue" || r.interrupted));

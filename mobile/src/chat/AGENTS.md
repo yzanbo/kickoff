@@ -9,5 +9,6 @@
 - 完了待ちの印（`TaskWaitMark.tsx`・`useTaskWaitsSheet.tsx`）は見るだけ。ほかの画面へ移ったらシートを閉じる。シートを出している間と、会話の画面が後ろにある間は、片付けのシートをひとりでに開かない（どちらも、終わって・画面を開いて 0.5 秒待ってから開く。前のシートが引っ込む途中だと出ないことがあるため）。数える相手と文は `@shared/chat/chatWaits`（決まりは `docs/task-waits.md`）。
 - 一覧の行の進みの青は `ChatProgressFill.tsx`（決まりは `docs/task-progress.md`）。
 - 送信待ちカード `QueueCard.tsx` は、印のある行（タスクの依頼など）に印の呼び名（`gate.label`）を添える。送る直前に合わない行はコアが外してチャットに知らせを残す。
+- 作業場所を移してから送る予約の行は `ReservationCard.tsx`（文とボタンはパソコンと同じ `reservationViewOf`。`docs/move-reservation.md`）。進める・やめるはできるが、新しく予約する・移す先を直すのはパソコンだけ。
 - 入力欄の要約（`summary/`）はチャット欄と新しいチャットの画面の入力欄のすぐ下の行（［要約］はそのまま要約・［▾］でシート）。決まりと店はパソコンと同じ `@shared/composer`（`draftSummaryFlow`・`summaryStore`）。スマホは変換中かを知れないので、待つ間に打っていたら「確かめずに置き換える」でも案で待つ（`holdIfTyped`）。
 - 要約: ⌘Z がないので置き換えたら 5 秒「元に戻す」を出す（書き換えたら消す）。「確かめずに置き換える」は端末で 1 つ（`src/state/summaryPrefs.ts`。シートと案の欄で切り替える）。案はアプリを開いている間だけ覚え、送った・作ったら消す。

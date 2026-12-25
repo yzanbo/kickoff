@@ -5,6 +5,7 @@
 // 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す。子チャットは親と同じタスクなので、つながない）。
 // タスクを消す・ほかのチャットをつなぐ・タスク候補を完了・取消にするのは入れない
 import { CHILD_CHAT_LINK_NOTE, type TaskState } from "@shared/chat/chatTask";
+import { errorMessage } from "@shared/foundation/errors";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { taskNameOf } from "@shared/tasks/names";
@@ -70,7 +71,12 @@ export function createTaskWrites(d: TaskToolDeps) {
     if (self.parent_chat_id !== null) return "子チャットなので、このチャットはつないでいません（親と同じタスクのまま）。";
     const now = d.chats.linkOf(self);
     if (!now) {
-      d.chats.link(project, row.number, self.id, "ai", false);
+      // タスクはもう作ったので、つなげなくても（ほかのタスクの依頼の予約がある）断らずに知らせる
+      try {
+        d.chats.link(project, row.number, self.id, "ai", false);
+      } catch (err) {
+        return `このチャットは、このタスクにつないでいません（${errorMessage(err)}）。`;
+      }
       return "このチャットをこのタスクにつなぎました。";
     }
     const proposal = await d.proposals.propose(project, { number: row.number, candidate_path: null, payload: { kind: "relink_chat", chat_id: self.id }, note: null, chat_id: self.id });
@@ -198,14 +204,14 @@ export function createTaskWrites(d: TaskToolDeps) {
       const row = d.service.require(project, input.number);
       if (self.project_id !== project.id) throw new Error(OTHER_PROJECT_LINK);
       if (input.action === "unlink") {
-        d.chats.unlink(project, row.number, self.id, "ai");
+        await d.chats.unlinkCleared(project, row.number, self.id, "ai");
         return `このチャットを${taskRef(row)}から外しました。`;
       }
       const now = d.chats.linkOf(self);
       if (now?.task.id === row.id) return `このチャットは、もう${taskRef(row)}につながっています。`;
       if (self.parent_chat_id !== null) throw new Error(CHILD_CHAT_LINK_NOTE);
       if (now) throw new Error(`このチャットは${taskRef(now.task)}につながっています。つなぎ替えるなら、propose_task の relink_chat で確かめを出してください（押すのは利用者）`);
-      d.chats.link(project, row.number, self.id, "ai", false);
+      await d.chats.linkCleared(project, row.number, self.id, "ai", false);
       return `このチャットを${taskRef(row)}につなぎました。`;
     },
   };

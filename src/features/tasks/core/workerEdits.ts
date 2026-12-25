@@ -9,6 +9,7 @@ import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
+import type { TaskRequestMark } from "./requestMark";
 import type { TaskService } from "./service";
 import type { TaskStoppedWork } from "./stoppedWork";
 import { cancelPlanOf } from "./stoppedWorkModel";
@@ -39,14 +40,16 @@ export type ClaimResult = "claimed" | "kept" | "left";
 export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork) {
   /**
    * 作業を頼まれたチャットと、いまの依頼の番号を決めた行（トランザクションの中で呼ぶ。同じチャットのままなら、そのチャットになった時刻も変えない。
-   * 何も変わらなければ書かない）。ほかのタスクの作業を頼まれていたチャットなら、そのタスクからは外す（知らせは呼んだほうが確定したあとに出す）
+   * 何も変わらなければ書かない）。ほかのタスクの作業を頼まれていたチャットなら、そのタスクからは外す（知らせは呼んだほうが確定したあとに出す）。
+   * ただし、いまの依頼が、そのチャットで作業場所を移す予約として待っているタスクは外さない（外すと、待っている間に古い依頼になる）。
+   * keepOthers = 予約して頼むとき: どのタスクからも外さない（いまはまだ、前のタスクの作業をしていることがある。外すのは、送るときの takeWorker）
    */
-  const applyWorker = (t: TaskRow, change: WorkerChange, cause: RequestCause, now: string): AppliedWorker => {
+  const applyWorker = (t: TaskRow, change: WorkerChange, cause: RequestCause, now: string, { keepOthers = false }: { keepOthers?: boolean } = {}): AppliedWorker => {
     const id = change.kind === "set" ? change.chatId : change.kind === "clear" ? null : t.worker_chat_id;
     const request = requestAfter(t.request_number, t.worker_chat_id, id, cause);
     if (id === t.worker_chat_id && request === t.request_number) return { row: t, released: [] };
     const worker = id === t.worker_chat_id ? {} : { worker_chat_id: id, worker_chat_at: id === null ? null : now };
-    const released = id !== null && id !== t.worker_chat_id ? releaseWorkers(s, [id], (o) => o.id !== t.id) : [];
+    const released = !keepOthers && id !== null && id !== t.worker_chat_id ? releaseWorkers(s, [id], (o) => o.id !== t.id && !s.locks.holdsReservation(o)) : [];
     return { row: s.tasks.update(t.id, { ...worker, request_number: request }), released };
   };
 
@@ -108,6 +111,16 @@ export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, sto
   }
 
   /**
+   * 依頼を送るとき: 頼んだチャットを、ほかのタスクの作業を頼まれたチャットから外す（予約して頼んだときと、予約の後ろに並んでいた依頼は、押したときには外していない。
+   * そのチャットの送信待ちでまだ待っている、ほかのタスクの依頼は残す）。予約して頼んだなら、前の作業を頼まれたチャットの止まった作業も取り消す
+   */
+  function takeWorker({ task_id, reserved }: TaskRequestMark, chatId: number): void {
+    const released = tx(s.db, () => releaseWorkers(s, [chatId], (o) => o.id !== task_id && !s.locks.requestWaits(o)), "immediate");
+    stopped.cancel(reserved?.cancel ?? null);
+    announce(released);
+  }
+
+  /**
    * 人が送信待ちから依頼を消したとき、それがいまの依頼（request がいまの番号と同じ）なら、作業を頼まれたチャットといまの番号を空にする（ロックが外れる。
    * 状態はそのまま）。古い依頼を消しても、いま作業しているチャットのロックは外さない。作業を頼まれたチャットは控えに入れないので、知らせだけ出す
    */
@@ -122,5 +135,5 @@ export function createWorkerEdits(s: TaskService, clock: Pick<Clock, "iso">, sto
     if (changed) s.changed(project, mark.task_number);
   }
 
-  return { applyWorker, announce, issueRequest, reserveRequest, setWorker, claimWorker, releaseRequest };
+  return { applyWorker, announce, issueRequest, reserveRequest, setWorker, claimWorker, takeWorker, releaseRequest };
 }

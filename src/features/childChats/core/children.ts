@@ -77,6 +77,7 @@ function titleSourceOf(text: string): string {
  * 記録で引き継ぐ。引き継げる会話がまだないときは、選んだ文と質問だけで始め、そのことをお知らせに残す
  */
 export function startChildChat(deps: ChildChatDeps, parent: Chat, input: ChildChatInput, caller?: Caller): Promise<Chat> {
+  if (!input.placement) deps.runner.requirePlaced(parent.id);
   // 親の会話を写す・記録を用意する間に、子が使う作業場所を片付けられないように
   return deps.runner.enterWorkplace(input.placement ? input.placement.worktreePath : parent.worktree_path, () => inheritAndStart(deps, parent, input, caller));
 }

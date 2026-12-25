@@ -106,7 +106,7 @@ test("移動確認: サブモジュールの中の変更は、持っていけず
   assert.equal(req.checks?.some((c) => c.label.includes("持っていく")), false);
 });
 
-test("移動確認: 既存ワークツリーへの変更残り・稼働中ターミナル・フォルダ欠損を本文に添え、実行中や環境整備チャットは移せない", async () => {
+test("移動確認: 既存ワークツリーへの変更残り・稼働中ターミナル・フォルダ欠損を本文に添え、環境整備チャットは移せない", async () => {
   const asked = answerConfirm(false);
   const res = await confirmWorkplaceMove(
     { kind: "existing", path: "/repo-wt" },
@@ -128,32 +128,8 @@ test("移動確認: 既存ワークツリーへの変更残り・稼働中ター
     assert.match(req.message ?? "", /ターミナル 1（npm run dev など）/);
   }
   assert.equal(workplaceMoveBlock(makeChat(1)), null);
-  assert.match(workplaceMoveBlock(makeChat(1, { status: "running" })) ?? "", /作業中は作業場所を変えられません/);
+  assert.equal(workplaceMoveBlock(makeChat(1, { status: "running" })), null, "作業中でも予約できる");
   assert.match(workplaceMoveBlock(makeChat(1, { untracked_only: true })) ?? "", /実行環境を整えるチャット/);
-});
-
-test("行き先を変えない指定（keepPlace）: 移す先でほかのチャットが作業中なら［このまま送る］だけを聞き、やめたら移さない。送るなら、選んだワークツリーへ移す", async () => {
-  const chat = makeChat(2);
-  await loadActiveChats([makeChat(1, { worktree_path: "/repo-wt", status: "running" }), chat]);
-  const calls: { method: string; body: unknown }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (_url: string, init?: RequestInit) => {
-      calls.push({ method: init?.method ?? "GET", body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
-      return Response.json(init?.method === "POST" ? chat : makeCheck());
-    }),
-  );
-  const move = () => moveChatWorkplace(chat, { kind: "existing", path: "/repo-wt" }, "repo-wt · task/0137", { keepPlace: true });
-
-  const cancelled = answerConfirm(null);
-  assert.equal(await move(), false);
-  assert.deepEqual(cancelled.map((r) => r.kind === "confirm" && r.confirmLabel), ["このまま送る"]);
-  assert.deepEqual(calls, []);
-
-  const asked = answerConfirm(false);
-  assert.equal(await move(), true);
-  assert.deepEqual(asked.map((r) => r.title), ["この作業場所では、ほかのチャットが作業中です", "作業場所を ワークツリー（repo-wt · task/0137） に移しますか"]);
-  assert.deepEqual(calls.at(-1), { method: "POST", body: { worktree_path: "/repo-wt" } });
 });
 
 test("新しいワークツリーへ移す: 選んだ元を一緒に送る。変更を持っていけるときの確かめには、ぶつかることがあると書く", async () => {
@@ -169,7 +145,24 @@ test("新しいワークツリーへ移す: 選んだ元を一緒に送る。変
   );
   const asked = answerConfirm(true);
   const base = { kind: "branch", ref: "refs/heads/task/0136" } as const;
-  assert.equal(await moveChatWorkplace(chat, { kind: "new", branch: "task/0137", base }), true);
+  await moveChatWorkplace(chat, { kind: "new", branch: "task/0137", base });
   assert.match(asked[0]?.message ?? "", /ぶつかることがあります/);
   assert.deepEqual(bodies, [{ worktree_path: null, new_worktree_branch: "task/0137", new_worktree_base: base, carry: true }]);
+});
+
+test("作業中のチャットは予約になる: 変更が 0 件でも・確かめを省く設定でも、移るときの変更を持っていくかを聞き、同じ場所で作業中のほかのチャットを知らせる", async () => {
+  writeSetting(storage.settings.confirmMove, false);
+  const chat = makeChat(2, { status: "running" });
+  await loadActiveChats([makeChat(1, { title: "となり", status: "running" }), chat]);
+  const place = { kind: "new", branch: "task/0145", base: null } as const;
+  const asked = answerConfirm(true);
+  assert.deepEqual(await confirmWorkplaceMove(place, makeCheck(), chat), { carry: true });
+  const req = asked[0];
+  assert.ok(req?.kind === "confirm");
+  assert.deepEqual([req.title, req.confirmLabel, req.checks?.map((c) => c.label)], ["作業が終わったら、作業場所を 新しいワークツリー（task/0145） に移しますか", "予約する", ["移るときにある、コミットしていない変更も持っていく"]]);
+  assert.match(req.message ?? "", /「となり」も作業中です/);
+  // 元のフォルダがなければ、持っていくかは聞かない
+  const skipped = answerConfirm(null);
+  assert.deepEqual(await confirmWorkplaceMove(place, makeCheck({ missing: true }), chat), { carry: false });
+  assert.equal(skipped.length, 0);
 });

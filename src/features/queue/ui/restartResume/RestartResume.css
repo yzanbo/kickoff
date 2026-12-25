@@ -242,6 +242,20 @@
     content: "";
   }
 
+  /* 作業場所を移す予約（様子とボタンは ReservationStrip）と、移ったら送る文 */
+  .restart-resume-reservation {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+
+  .restart-resume-reservation .restart-resume-next {
+    margin: 0 0 0 24px;
+  }
+
   .restart-resume-foot {
     display: flex;
     margin-top: 2px;

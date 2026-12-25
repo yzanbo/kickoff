@@ -454,3 +454,14 @@ CREATE TABLE task_waits (
 CREATE INDEX idx_task_waits_target ON task_waits(target_number);
 ALTER TABLE tasks ADD COLUMN waits_ended_at TEXT;
 `;
+
+/** v54: 取りやめた頼みの、ポップオーバーの内容（頼む文・作業場所・AI の選び）。kind = 頼むボタン。同じボタンで始めるか、既定に戻すと消す */
+export const TASKS_SCHEMA_V54 = `
+CREATE TABLE task_start_drafts (
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  body TEXT NOT NULL CHECK (json_valid(body) AND json_type(body) = 'object'),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (task_id, kind)
+) STRICT;
+`;

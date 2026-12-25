@@ -121,18 +121,27 @@ export interface ChatNoteGate {
 
 /**
  * 印のある指示の送る直前の照らし合わせの答え（ok: false なら送らない。reason は新しく送った指示を断る 409 の文、
- * notice は送信待ちから外した行の知らせとしてチャットに残す文）
+ * notice は送信待ちから外した行の知らせとしてチャットに残す文。keep = 作業場所を移し終えた予約なら、外さずに送らないで残す）
  */
-export type QueueGateCheck = { ok: true } | { ok: false; reason: string; notice: string };
+export type QueueGateCheck = { ok: true } | { ok: false; reason: string; notice: string; keep?: true };
+
+/** いつ・どの作業場所で動くものとして照らし合わせるか（before_move = 作業場所を用意して移る前・send = 送る直前。worktree_path = そのとき動く作業場所。null = 本体） */
+export interface QueueGateAt {
+  when: "before_move" | "send";
+  worktree_path: string | null;
+}
 
 /**
  * 印（QueuedMessage.gate）のある指示の、送る直前の照らし合わせ（tasks が chat.api.registerQueueGate で登録する。印の kind ごと）。
  * startTurn が組み立てる前に check を呼び、合わなければ送らない（送信待ちから出した行は戻さずに外して notice を残し、次を送る。保留にはしない）。
- * 送る直前に onStart を呼ぶ。人が送信待ちから消した行（remove・clear）は onRemoved で知らせる（失敗しても消すのは止めない）
+ * 送る直前に onStart を呼ぶ。人が送信待ちから消した行（remove・clear）は onRemoved で知らせる（失敗しても消すのは止めない）。
+ * 作業場所を移す予約の行がなくなるときは、行を消すのと同じトランザクションの中で onCancelled を呼ぶ（同期だけ。cancelled = 取りやめた・stale = 依頼が古くなった）。
+ * ほかのチャットの様子を変えるなど、確定したあとで行うことは、関数にして返す
  */
 export interface ChatQueueGate {
   readonly kind: string;
-  check(chat: Chat, item: QueuedMessage): Promise<QueueGateCheck>;
+  check(chat: Chat, item: QueuedMessage, at: QueueGateAt): Promise<QueueGateCheck>;
   onStart?(chat: Chat, item: QueuedMessage): Promise<void> | void;
   onRemoved?(item: QueuedMessage): void;
+  onCancelled?(item: QueuedMessage, why: "cancelled" | "stale"): (() => void) | void;
 }

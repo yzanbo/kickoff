@@ -2,6 +2,7 @@ import { MessageSquarePlus, MessagesSquare } from "lucide-react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { isBusyPhase, type ChatLive } from "@shared/chat/chatLive";
+import { isUnplaced } from "@shared/chat/reservation";
 import type { Chat } from "@shared/chat/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -49,7 +50,9 @@ export function ChatComposerArea({
   const todoBusy = busy || isBusyPhase(live.phase);
   // チャットのサブエージェント（チャット欄の上のピル）
   const { entries: subagents } = chatSubagents.useFor(chat.id);
-  const busyNeighbors = useBusyNeighbors(chat.project_id, chat.worktree_path, chat.id);
+  // 新しいチャットの初めの作業場所を用意している間は、チャットの場所がまだ本体のまま（本体で作業中のチャットの知らせも、本体の信頼の確かめも出さない）
+  const placing = isUnplaced(live.queue.messages);
+  const busyNeighbors = useBusyNeighbors(chat.project_id, placing ? undefined : chat.worktree_path, chat.id);
   // 預かった指示を書き直している間は、チャット欄を書き直しの欄に入れ替える（ふつうの欄は隠して残す）
   const heldEdit = useHeldEdit(chat.id);
   const queued = live.queue.messages.length > 0;
@@ -65,7 +68,8 @@ export function ChatComposerArea({
     openCreatedChild(await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: chat.id }, body: { text, attachments, quote: null, inherit, event_id: null } }));
   };
   // プロジェクトの信頼の確かめ（信頼するか・増えた MCP を使うか決めるまで、入力欄からは送れない。読むことはできる）
-  const trust = useTrustGate({ projectId: chat.project_id, worktree: chat.worktree_path, provider: chat.provider, chatId: chat.id });
+  const gate = useTrustGate({ projectId: chat.project_id, worktree: chat.worktree_path, provider: chat.provider, chatId: chat.id });
+  const trust = placing ? { confirm: null, blocked: undefined } : gate;
   // 定型文の列の「すぐ送る」: 入力欄の文はそのままにして、定型文だけを送る（作業中・送信待ちがあれば、入力欄から送るのと同じく送信待ちの送り方に従う）
   // 信頼の確かめで送れない間は、音声モードで起こした文を送らずに入力欄へ入れる（定型文の「すぐ送る」も入れるだけになる）
   const sendSnippet = (text: string) => (trust.blocked ? Promise.resolve(appendToDraft(chat.id, text)) : send.sendOther(text, []));
@@ -138,8 +142,8 @@ export function ChatComposerArea({
       {!portal?.target && notice}
       {portal?.target ? createPortal(chips, portal.target) : chips}
       {/* 送信待ちの指示は入力欄のすぐ上（流れ → チャットの情報 → 次に送るもの → いま書いているもの の順。外に描く先があれば、そこの入力欄の上へ） */}
-      {/* 作業の途中で止まったことだけを聞いているときの再開の確かめは、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない） */}
-      {resume && !resume.queued && <RestartResumeConfirm chatId={chat.id} resume={resume} standalone />}
+      {/* 作業の途中で止まったことだけを聞いているときの再開の確かめは、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない）。予約だけが待っているなら、予約の行のボタンで答える */}
+      {resume?.interrupted && !resume.queued && <RestartResumeConfirm chatId={chat.id} resume={resume} standalone />}
       {/* プロジェクトの信頼の確かめは、送れないことが分かるよう送信待ち・入力欄のすぐ上 */}
       {trust.confirm}
       {portal?.queueTarget ? createPortal(queuedList, portal.queueTarget) : queuedList}

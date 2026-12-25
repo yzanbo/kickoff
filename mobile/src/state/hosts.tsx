@@ -9,7 +9,7 @@ import { HostSession, type SessionState } from "./hostSession";
 import { forgetClosedGroups } from "./closedGroups";
 import { draftBook, forgetHostDrafts } from "./drafts";
 import { forgetPrNoticesSeen } from "./prNoticeSeen";
-import { draftedChatIds, forgetChat, withQuestion } from "../lib/drafts";
+import { draftedChatIds, settleDeletedChats, withQuestion } from "../lib/drafts";
 
 interface HostsValue {
   hosts: HostRecord[];
@@ -22,12 +22,19 @@ interface HostsValue {
 
 const HostsContext = createContext<HostsValue | null>(null);
 
-/** もうないチャットの書きかけを消す（切れていた間に消えたチャットは、知らせ chat_deleted が届かない。一覧を読めなければ、次につながったときに確かめる） */
+/** 消えたチャットの書きかけを片付ける（始まらずに消えたチャットと、もう見分けられないチャットの分は「新しいチャット」の欄へ移す） */
+async function settleDrafts(s: HostSession, ids: readonly number[]): Promise<void> {
+  const book = draftBook(s.hostId);
+  await book.load();
+  await settleDeletedChats(book, ids, async (gone) => (await s.client.api("GET /api/unstarted-chats", { query: { ids: gone.join(",") } })).chat_ids);
+}
+
+/** もうないチャットの書きかけを片付ける（切れていた間に消えたチャットは、知らせ chat_deleted が届かない。一覧を読めなければ、次につながったときに確かめる） */
 async function forgetGoneChats(s: HostSession): Promise<void> {
   const book = draftBook(s.hostId);
   await book.load();
   const gone = await findGoneChats(draftedChatIds(book.get()), (archived) => s.client.api("GET /api/chats", { query: { archived: archived ? "1" : "0" } }));
-  for (const id of gone) book.update((d) => forgetChat(d, id));
+  await settleDrafts(s, gone);
 }
 
 export function HostsProvider({ children }: { children: ReactNode }) {
@@ -60,7 +67,7 @@ export function HostsProvider({ children }: { children: ReactNode }) {
       // 消したチャットの書きかけ・答えた（ほかの端末でも・時間切れも）質問の書きかけを消す（チャットの画面を開いていなくても）
       const book = draftBook(h.host_id);
       s.onEvent((e) => {
-        if (e.type === "chat_deleted") book.update((d) => forgetChat(d, e.id));
+        if (e.type === "chat_deleted") void settleDrafts(s, [e.id]).catch(() => {});
         else if (e.type === "approval_resolved") book.update((d) => withQuestion(d, e.chat_id, e.id, null));
       });
       s.onOpen(() => void forgetGoneChats(s).catch(() => {}));

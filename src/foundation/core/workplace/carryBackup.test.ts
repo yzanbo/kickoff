@@ -24,6 +24,8 @@ test("控えは退避を消しても残り、決めた時刻より前に作っ�
   assert.deepEqual(kept(), [old.sha, fresh.sha].sort());
   assert.equal(git("show", `${old.sha}:a.txt`), "old\n");
   await keepMoveBase(dir, git("rev-parse", "main").trim(), 1000);
+  await dropCarryBackups(dir, 2000, new Set([git("rev-parse", "main").trim()]));
+  assert.notEqual(git("for-each-ref", "refs/kickoff/move-base/"), "", "待っている予約の元は、古くても残す");
   await dropCarryBackups(dir, 2000);
   assert.deepEqual(kept(), [fresh.sha]);
   assert.equal(git("for-each-ref", "refs/kickoff/move-base/"), "", "移る予約の元も、同じ時に消す");

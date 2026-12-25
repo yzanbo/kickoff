@@ -8,6 +8,7 @@ import type { Project } from "@shared/projects/types";
 import { ChatTargetPicker } from "../../chat/ChatTargetPicker";
 import { SummaryProposal, SummaryRow } from "../../chat/summary/DraftSummary";
 import { summaryKeyOf, useDraftSummary } from "../../chat/summary/useDraftSummary";
+import { withoutSent } from "../../lib/drafts";
 import { loadProjectGroups } from "../../lib/hostApi";
 import { useHostSession } from "../../state/hosts";
 import { useHostDrafts } from "../../state/drafts";
@@ -41,7 +42,7 @@ export default function NewChatScreen() {
     setError(null);
     try {
       const chat = await session.client.api("POST /api/projects/:projectId/chats", { params: { projectId: target }, body: { text: text.trim() } });
-      setText("");
+      updateDrafts((d) => withoutSent(d, text));
       summary.forget();
       router.replace(`/${encodeURIComponent(host)}/chat/${chat.id}`);
     } catch (e) {

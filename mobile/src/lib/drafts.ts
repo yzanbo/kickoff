@@ -82,6 +82,33 @@ export function forgetChat(d: HostDrafts, chatId: number): HostDrafts {
   return { ...d, chats, questions };
 }
 
+/** 始まらずに消えたチャット: チャット欄の書きかけを「新しいチャット」の欄へ移す（もう書きかけがあれば、空行を挟んで後ろに足す） */
+export function moveToNewChat(d: HostDrafts, chatId: number): HostDrafts {
+  const text = d.chats[String(chatId)] ?? "";
+  const rest = forgetChat(d, chatId);
+  if (text.trim() === "") return rest;
+  return { ...rest, newChat: d.newChat.trim() === "" ? text : `${d.newChat.trimEnd()}\n\n${text}` };
+}
+
+/** 新しいチャットを始めた: 送った文だけを外す（送っている間に、始まらずに消えたチャットの書きかけが後ろへ移ってくることがある）。書き足した・書き直した文は、送ったものと違うので残す */
+export function withoutSent(d: HostDrafts, sent: string): HostDrafts {
+  const head = sent.trimEnd();
+  const rest = d.newChat.slice(head.length);
+  return d.newChat.startsWith(head) && /^(\s|$)/.test(rest) ? { ...d, newChat: rest.trimStart() } : d;
+}
+
+/**
+ * 消えたチャットの書きかけを片付ける: 始まらずに消えたもの（作業場所の用意の間に取りやめた新しいチャット）と、本体にもう記録がなく見分けられないものは「新しいチャット」の欄へ移し、ほかは消す。
+ * 書きかけがなければ聞かない。unstarted（本体に聞く）が失敗したら投げて、書きかけを残す（次につながったときに片付ける）
+ */
+export async function settleDeletedChats(book: { get(): HostDrafts; update(change: (d: HostDrafts) => HostDrafts): void }, ids: readonly number[], unstarted: (ids: readonly number[]) => Promise<readonly number[]>): Promise<void> {
+  const drafted = new Set(draftedChatIds(book.get()));
+  const gone = ids.filter((id) => drafted.has(id));
+  if (gone.length === 0) return;
+  const back = new Set(await unstarted(gone));
+  book.update((d) => gone.reduce((now, id) => (back.has(id) ? moveToNewChat(now, id) : forgetChat(now, id)), d));
+}
+
 /** 書きかけの残っているチャット（チャット欄・質問） */
 export const draftedChatIds = (d: HostDrafts): number[] => [...new Set([...Object.keys(d.chats), ...Object.keys(d.questions)])].map(Number);
 

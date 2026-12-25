@@ -16,6 +16,7 @@ import { Conflict } from "@/foundation/core/errors";
 import type { TaskChats } from "@/features/tasks/core/chats";
 import type { TaskRow } from "@/features/tasks/core/db/tasks";
 import type { TaskEdits } from "@/features/tasks/core/edits";
+import type { ReservedRequests } from "@/features/tasks/core/reservedRequests";
 import type { TaskService } from "@/features/tasks/core/service";
 import { branchReshowReason, CHAT_CLEANUP_RESULTS, CLOSING_RULES, NO_CLOSING_MARK, remoteReshowReason, showsMarkedNotice, worktreeReshowReason } from "./closingModel";
 import { leftoverKey } from "./leftoversModel";
@@ -28,6 +29,8 @@ export interface ClosingRunDeps {
   chatStore: Pick<ChatStoreDeps["chats"], "get">;
   edits: Pick<TaskEdits, "setState" | "closeDone">;
   runner: Pick<ChatRunner, "isBusy" | "holdWorkplace" | "dropWaiting">;
+  /** 作業場所を移してから始める予約（片付ける前に、このタスクのものを取りやめる） */
+  reserved: Pick<ReservedRequests, "cancelOf" | "preparing">;
   plans: ClosingPlans;
   worktrees(): TaskWorktreesSource | null;
 }
@@ -162,6 +165,12 @@ export function createClosingRun(d: ClosingRunDeps) {
   /** 片付け中にしたあとの手順（result に書き足していく。印は hold に入れて返し、外すのは呼ぶ側） */
   const steps = async (project: Project, number: number, body: ClosingBody, result: ClosingResult, keep: (hold: WorkplaceHold) => void): Promise<ClosingDone> => {
     const rule = CLOSING_RULES[body.to ?? "stay"];
+    // このタスクの予約を先に取りやめる（印を付けたあとでは、取りやめた片付けを始められない）。始める前の空のチャットはゴミ箱へ入り、タスクは頼む前の状態へ戻るので、
+    // つないだチャットと状態はこのあと読み直す。ほかの予約（見出しのチップなど）のあるチャットには触らず、しまえなかった理由に出す
+    const before = s.require(project, number);
+    if (rule.waitsForWorking && d.chats.chatsOf(project, before).some(({ id }) => d.runner.isBusy(id) && !d.reserved.preparing(id))) throw new Conflict(closingWaitNote(body.to));
+    const cancelled = await d.reserved.cancelOf(before.id);
+    const again = (task: TaskRow, also: AlsoDeleting, reason: string) => reshow(project, task, also, cancelled ? `${reason}（作業場所を移す予約は、もう取り消しました）` : reason);
     const source = d.worktrees();
     const list = body.picks.length > 0 && source ? await source.list(project) : [];
     const targets = body.picks
@@ -173,6 +182,8 @@ export function createClosingRun(d: ClosingRunDeps) {
     const also = alsoOf(targets, body);
     // ここから印を付けるまでは待ちを挟まない（挟むと、集めたあとに来たチャットに印が付かない）
     const t = s.require(project, number);
+    const blocked = body.to === "done" ? doneEntryBlockReason({ by: "closing", from: t.state }) : null;
+    if (blocked !== null) throw new Conflict(blocked);
     const linked = d.chats.chatsOf(project, t).map((c) => c.id);
     if (rule.waitsForWorking && linked.some((id) => d.runner.isBusy(id))) throw new Conflict(closingWaitNote(body.to));
     const usersOf = (w: GitWorktree): number[] => source?.usersOf(w, list).map((c) => c.id) ?? [];
@@ -182,11 +193,11 @@ export function createClosingRun(d: ClosingRunDeps) {
       hold = d.runner.holdWorkplace({ roots: roots.map((w) => w.root), chatIds: [...new Set([...roots.flatMap(usersOf), ...(rule.holdsChats ? linked : [])])] });
     } catch (err) {
       if (!(err instanceof Conflict) || !rule.reshowsWhenOccupied) throw err;
-      return reshow(project, t, also, err.message);
+      return again(t, also, err.message);
     }
     keep(hold);
     const checked = await recheck(project, t, source, list, targets, also, usersOf);
-    if (typeof checked === "string") return reshow(project, t, also, checked);
+    if (typeof checked === "string") return again(t, also, checked);
 
     if (body.to !== null && rule.movesFirst) await d.edits.setState(project, number, body.to, "user", { via: "menu", reason: body.cancel_reason, closing: true });
     if (rule.holdsChats) for (const id of linked) if (d.runner.dropWaiting(id, hold)) result.dropped += 1;

@@ -18,4 +18,6 @@ export const storage = defineSettings("chatPanel", {
   agentPanelWidth: number(520),
   /** チャットの画面の右の欄を横幅いっぱい（左の会話を覆う）にしているか（タブの列の左端のボタンで切り替える。どのチャットでも同じ） */
   agentPanelMaximized: flag(),
+  /** 取りやめた新しいチャットの文を入力欄へ足したが、コアからまだ受け取れていないもの（戻す内容の ID。足したウィンドウが閉じても、もう一度足さない） */
+  returnedAppended: single(list(), { ids: true }),
 });

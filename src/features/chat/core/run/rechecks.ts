@@ -33,6 +33,8 @@ export function rechecks(shell: RunShell) {
         const hold = shell.trustHoldOf(run.chatId);
         if (!hold?.awaits) shell.trustAsks.withdraw(run.chatId);
         if (run.outbox.later.length > 0 && run.run.gates.trust !== (hold !== null)) shell.dispatch(run.chatId, { type: "gates", patch: { trust: hold !== null } });
+        // 移り終えて止まっている予約は、いまの答えで送るか、送らない理由を出す
+        if (!run.busy) shell.dispatch(run.chatId, { type: "reserved_trust" });
         if (!hold && !run.busy) shell.dispatch(run.chatId, { type: "send_next" });
       }
     },

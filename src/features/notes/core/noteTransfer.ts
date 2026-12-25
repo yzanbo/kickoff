@@ -18,6 +18,10 @@ export interface NoteTransferDeps {
   occupiedBy(chatId: number): Occupied | null;
   /** 移すチャットをまとめて作業中に数えている間に行う（chat の run/idle.ts） */
   withIdleChats: ChatRunPort["withIdleChats"];
+  /** ノートのチャットの、作業場所を移す予約を取りやめる（chat の clearReservations.ts） */
+  clearReservations(projectId: number, path: string): Promise<void>;
+  /** 予約が残っていれば 409 */
+  requireNoReservation(chatId: number, action: string): void;
   moveChats: WorkplaceMoveApi["moveToProject"];
   common: Pick<CommonNotes, "project" | "unavailable">;
   /** ほかの欄へ動かせない理由（上の機能が登録したもの。動かせるなら null） */
@@ -50,14 +54,21 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
     const refusal = d.refusalOf(source, from, target);
     if (refusal !== null) throw new Conflict(refusal);
     // 移すチャット: ノートのチャット（アーカイブしたものも）と子孫
-    const noteChats = chats.noteChats(source.id, from);
-    const ids = noteChats.flatMap((chat) => [chat, ...chats.descendants(chat.id)]).map((chat) => chat.id);
+    const moving = () => {
+      const noteChats = chats.noteChats(source.id, from);
+      return { noteChats, ids: noteChats.flatMap((chat) => [chat, ...chats.descendants(chat.id)]).map((chat) => chat.id) };
+    };
+    let { noteChats, ids } = moving();
     // 途中で断られて半分だけ移ることがないよう、動かす前に全部を見る
     requireFree(
       ids,
       (chatId) => d.occupiedBy(chatId),
       `「${from}」のノートのチャット（か、その子チャット）が作業中なので、ほかの欄へ動かせません。終わってから（または中断してから）動かしてください`,
     );
+    // 作業場所を移す予約は、人が動かすなら先に取りやめる（始める前の空のチャットはゴミ箱へ入るので、移すものを数え直す）。AI が動かすときは、ファイルを動かす前に断る
+    if (by === "user") await d.clearReservations(source.id, from);
+    else for (const id of ids) d.requireNoReservation(id, "ほかの欄へ移動");
+    ({ noteChats, ids } = moving());
     const moveAll = async (): Promise<NoteRef> => {
       const to = await d.notes.moveAcross(source, from, target, given, by);
       const repoint = () => {

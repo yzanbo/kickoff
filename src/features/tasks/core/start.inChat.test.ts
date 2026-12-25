@@ -38,6 +38,8 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     trash: async () => "",
     watch: () => undefined,
   };
+  /** 頼み直している間として動かしたタスク */
+  const asked: number[] = [];
   const noopLog: Log = { info: () => undefined, warn: () => undefined, error: () => undefined };
   const workplace = createTaskWorkplaceResolver({
     directChatIdsOf: (taskId) => service.links.directChatIdsOf(taskId),
@@ -53,8 +55,9 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatsOf: () => [],
     chatsChanged: () => undefined,
     importChats: () => new Map(),
+    chatMoveOf: () => null,
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
-    locks: { lockOf: () => null, stallOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false },
+    locks: { lockOf: () => null, stallOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false, holdsReservation: () => false, requestWaits: () => false, neverSent: () => false },
     closing: createClosingJobs(() => undefined, clock),
   });
   const task = service.tasks.insert({ project_id: project.id, number: 1, folder: "0001_送れない", state, impl_workplace_kind: "main", impl_worktree_path: null });
@@ -66,7 +69,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
   service.reviews.completeReview(r1.id, clock.iso());
   await service.backupTask(project, task.id);
 
-  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null }, { mark: () => undefined, cancel: () => undefined, dropWaiting: () => 0 });
+  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null, freeFor: () => true, linkedTo: () => true }, { mark: () => undefined, cancel: () => undefined, cancels: () => false, dropWaiting: () => 0 });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "作業チャット", status: "completed", worktree_path: "/tmp/wt-1" });
   const start = createTaskStart({
     db: store.db,
@@ -80,13 +83,20 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatOf: (id) => store.chats.get(id),
     implWorkplace: async () => ({ kind: "main", recorded: true }),
     sendChat: send,
+    reserveMove: async () => undefined,
+    moveOf: () => null,
+    heldFor: () => false,
+    whileAsking: (taskId, ask) => {
+      asked.push(taskId);
+      return ask();
+    },
     providers: {} as never,
     visible: () => true,
     verifyReview: async () => ({ ok: true }),
   });
   const detail = (): Promise<TaskDetail> => service.detail(project, 1);
   const backup = () => JSON.parse(fs.readFileSync(path.join(taskDir, ".kickoff-task.json"), "utf8"));
-  return { project, task, chat, start, service, detail, backup, eventIds: () => service.records.events.list(task.id).map((e) => e.id) };
+  return { project, task, chat, start, service, detail, backup, asked, eventIds: () => service.records.events.list(task.id).map((e) => e.id) };
 }
 
 test("fixInChat: 送るのに失敗したら、実装後レビュー確認・記録・実装の作業場所・控えへ戻す（☑ は付けたまま）", async () => {
@@ -161,6 +171,20 @@ test("startInChat: 送るのに失敗したら、移す前の状態・実装の�
   assert.equal(backup().state, "impl_waiting");
   // 直すボタン・実装後レビューは、それぞれのルートで頼む（400）
   await assert.rejects(start.startInChat(project, 1, { chat_id: chat.id, text: "レビューして", kind: "review" }), /fix-chat、実装後レビューは review-chat/);
+});
+
+test("どの頼み方でも、頼み直している間として送る（送れずに戻すとき、待っていた前の予約が先に外れていないように）", async () => {
+  const askedBy = async (state: TaskState, ask: (t: Awaited<ReturnType<typeof setupInChat>>) => Promise<unknown>) => {
+    const t = await setupInChat(state, true, async () => {
+      throw new Conflict("送信に失敗しました");
+    });
+    await ask(t).catch(() => undefined);
+    return t.asked.map((id) => id === t.task.id);
+  };
+  assert.deepEqual(await askedBy("impl_review_checking", (t) => t.start.fixInChat(t.project, 1, { chat_id: t.chat.id, text: "直して", kind: "review_fix" })), [true]);
+  assert.deepEqual(await askedBy("impl_waiting", (t) => t.start.startInChat(t.project, 1, { chat_id: t.chat.id, text: "実行して", kind: "execute" })), [true]);
+  assert.deepEqual(await askedBy("impl_review_waiting", (t) => t.start.reviewInChat(t.project, 1, { chat_id: t.chat.id, text: "レビューして" })), [true]);
+  assert.deepEqual(await askedBy("impl_waiting", (t) => t.start.newChat(t.project, 1, { text: "実行して", kind: "execute" })), [true]);
 });
 
 test("送るのに失敗したら、実装を始めて消えた「✓ 待ちが終わりました」も戻す。送っている間に待ちが変わっていたら戻さない。もう始めていたタスクで、送っている間に開いて消した分も戻さない", async () => {

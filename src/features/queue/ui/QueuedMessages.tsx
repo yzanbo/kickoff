@@ -2,6 +2,8 @@ import "./QueuedMessages.css";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ChatLive, QueueState } from "@shared/chat/chatLive";
 import { isGatedMessage } from "@shared/chat/queueActions";
+import { isMoveRow, reservedRowOf } from "@shared/chat/reservation";
+import { ReservationRow } from "@/features/queue/ui/reservation/ReservationRow";
 import { RestartResumeConfirm } from "@/features/queue/ui/restartResume/RestartResumeConfirm";
 import { QueuedEditor } from "./QueuedEditor";
 import { QueuedHead } from "./QueuedHead";
@@ -11,6 +13,7 @@ import { QueuedPauseNotice } from "./QueuedPauseNotice";
 import { QueuedSendingRow } from "./QueuedSendingRow";
 import { QueueActionsContext, type QueueActions } from "./queueContext";
 import { queuedListItems, queuedShape } from "./queuedListModel";
+import { headStateOf } from "./queuedHint";
 import { useQueue } from "./useQueue";
 import { useQueueDrag } from "./useQueueDrag";
 import { useQueuedEdits } from "./useQueuedEdits";
@@ -41,6 +44,7 @@ const MIN_LIST_HEIGHT = 36;
  * 見出しの「自動で送る / 止めています」で、いまの作業が終わったときに先頭を自動で送るか、送らずに止めておくかを切り替える
  * （チャットごと。止めておくと、行の「すぐ送る」で 1 件ずつ送れる。送り終えて列が空になったら、自動で送るに戻る）。
  * 初めは畳み、「送信待ち n 件・止める位置・次: 次に送る指示の初めの行」の 1 行だけにする（ためるほど流れが狭くなるため。見出しを押すと開き、どのチャットでも同じに覚える）。
+ * 作業場所を移す予約の行（ReservationRow）だけは、畳んでいても見出しの下に出す（用意の様子と、人の答えを待っていることを見落とさないため）。
  * 入力欄のすぐ上に区切り線だけでつなげ、1 枚の枠に見せる（QueuedMessages.css）
  */
 export function QueuedMessages({
@@ -102,12 +106,12 @@ export function QueuedMessages({
   const shape = queuedShape(messages.length, sending.length, busy, stops);
   // 空のときは出さない。いまの作業が終わったら止める印だけがあれば、その予定の 1 行だけ出す
   if (shape !== "list") return shape === "pause" ? <QueuedPauseNotice compact={compact} onCancel={() => void c.run({ op: "set_stops", stops: [] })} /> : null;
+  const reserved = collapsed ? reservedRowOf(messages) : null;
   const actions: QueueActions = { chatId, c, view, selection, edit, dnd, open: () => setCollapsed(false), ask };
   // 次に送る指示（1 件目）を書き直していて、作業は終わり、コアが書き直しが終わる（保存・やめる・一覧をたたむ）のを待っている = 送信の準備ができている。
   // 案内は見出しに 1 か所だけ出す（送れなかったなど、ほかの理由で止まっているとき・作業中は出さない）
-  // ノートの準備を待つ間は、書き直しを保存しても送らないので、待つ理由のほうを出す
-  const noteWait = queue.waiting === "note" ? queue.note_wait : null;
-  const readyForEdit = noteWait === null && !collapsed && messages.length > 0 && Boolean(edit.edits[messages[0].id]) && queue.waiting_edit && !busy && !view.paused;
+  const editingNext = !collapsed && messages.length > 0 && Boolean(edit.edits[messages[0].id]);
+  const { held, autoWait, readyForEdit } = headStateOf(queue, { asking: resume !== null, editingNext, busy, paused: view.paused });
 
   return (
     <QueueActionsContext.Provider value={actions}>
@@ -128,9 +132,10 @@ export function QueuedMessages({
           overflowing={overflowing}
           sending={sending.length}
           readyForEdit={readyForEdit}
-          held={resume !== null || queue.waiting === "trust" || queue.waiting === "workplace"}
-          noteWait={noteWait}
+          held={held}
+          autoWait={autoWait}
         />
+        {reserved && <ReservationRow message={reserved} index={messages.indexOf(reserved)} count={messages.length} busy={busy} queue={queue} alone />}
         {/* 増えてもチャット欄を押し上げすぎないよう、決めた高さ（初めは 5 件ほど）を超えたら中でスクロールする */}
         {!collapsed && (
           <div ref={listRef} className="queued-list" style={{ maxHeight: expanded ? "none" : Math.max(resize.size, edit.editHeight) }}>
@@ -142,12 +147,14 @@ export function QueuedMessages({
             {queuedListItems(messages, stops, (id) => Boolean(edit.edits[id])).map((item) => {
               if (item.kind === "stop") return <QueuedStopLine key={`stop-${item.at}-${item.nth}`} at={item.at} nth={item.nth} here={item.here} />;
               const { message: m, index: i } = item;
+              if (isMoveRow(m)) return <ReservationRow key={m.id} message={m} index={i} count={messages.length} busy={busy} queue={queue} />;
               const draft = edit.edits[m.id];
               return draft ? (
                 <QueuedEditor
                   key={m.id}
                   id={m.id}
                   chatId={chatId}
+                  opened={draft.opened}
                   focusOnOpen={edit.last === m.id}
                   index={i}
                   withGrip={messages.length > 1}

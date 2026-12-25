@@ -92,6 +92,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/start-drafts/:kind",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId",
     "device": "none"
   },
@@ -696,8 +700,16 @@
     "device": "open"
   },
   {
+    "route": "GET /api/reservations",
+    "device": "none"
+  },
+  {
     "route": "GET /api/restart-resumes",
     "device": "open"
+  },
+  {
+    "route": "GET /api/returned-drafts",
+    "device": "none"
   },
   {
     "route": "GET /api/search",
@@ -758,6 +770,10 @@
   {
     "route": "GET /api/trash/unassigned",
     "device": "none"
+  },
+  {
+    "route": "GET /api/unstarted-chats",
+    "device": "open"
   },
   {
     "route": "GET /api/uploads/:id",
@@ -945,6 +961,14 @@
   },
   {
     "route": "POST /api/chats/:chatId/queue/send",
+    "device": "open"
+  },
+  {
+    "route": "POST /api/chats/:chatId/reservation/cancel",
+    "device": "open"
+  },
+  {
+    "route": "POST /api/chats/:chatId/reservation/start",
     "device": "open"
   },
   {
@@ -1478,6 +1502,10 @@
   {
     "route": "POST /api/restart-resumes",
     "device": "open"
+  },
+  {
+    "route": "POST /api/returned-drafts/:draftId/take",
+    "device": "none"
   },
   {
     "route": "POST /api/snippets",

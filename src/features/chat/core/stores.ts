@@ -15,6 +15,7 @@ import { createEventStore } from "./db/events";
 import { createLogRevisions } from "./db/logRevisions";
 import { createOutboxStore } from "./db/outbox";
 import { createRestoredSessionStore } from "./db/restoredSessions";
+import { createReturnedDraftStore } from "./db/returnedDrafts";
 import { createSessionSourceStore } from "./db/sessionSources";
 import { createWorkflowEvents } from "./db/workflowEvents";
 import type { ChatTaskOf } from "./ports";
@@ -46,6 +47,7 @@ export function createChatStores(
       purgeBatch: (chatId: number) => purgeEventBatch(db, chatId),
     },
     outbox: createOutboxStore(db),
+    returnedDrafts: createReturnedDraftStore(db, onChange),
     /** Kickoff が作ったセッション（Claude Code の会話記録）の覚え（使われなくなったらゴミ箱へ） */
     agentSessions: createAgentSessionStore(db),
     sessionSources: createSessionSourceStore(db),

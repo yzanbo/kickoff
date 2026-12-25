@@ -239,14 +239,14 @@ export function taskRoutes(d: {
     },
     "POST /api/projects/:projectId/tasks/:number/chats": {
       body: linkChatSchema,
-      run: ({ projectId, number, body }) => {
-        chats.link(projectId, number, body.chat_id, "user", body.relink === true);
+      run: async ({ projectId, number, body }) => {
+        await chats.linkCleared(projectId, number, body.chat_id, "user", body.relink === true);
         return s.detail(projectId, number);
       },
     },
     "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": {
-      run: ({ projectId, number, chatId }) => {
-        chats.unlink(projectId, number, chatId, "user");
+      run: async ({ projectId, number, chatId }) => {
+        await chats.unlinkCleared(projectId, number, chatId, "user");
         return s.detail(projectId, number);
       },
     },
@@ -254,6 +254,12 @@ export function taskRoutes(d: {
     "POST /api/projects/:projectId/tasks/:number/fix-chat": { body: taskChatAskSchema, run: ({ projectId, number, body }) => start.fixInChat(projectId, number, body) },
     "POST /api/projects/:projectId/tasks/:number/review-chat": { body: reviewTaskChatSchema, run: ({ projectId, number, body }) => start.reviewInChat(projectId, number, body) },
     "POST /api/projects/:projectId/tasks/:number/start-chat": { body: taskChatAskSchema, run: ({ projectId, number, body }) => start.startInChat(projectId, number, body) },
+    "DELETE /api/projects/:projectId/tasks/:number/start-drafts/:kind": {
+      run: ({ projectId, number, kind }) => {
+        if (s.startDrafts.clear(s.require(projectId, number).id, kind)) s.changed(projectId, number);
+        return s.detail(projectId, number);
+      },
+    },
     "PUT /api/projects/:projectId/tasks/:number/impl-workplace": {
       body: implWorkplaceSchema,
       run: async ({ projectId, number, body }) => {

@@ -20,7 +20,7 @@ import { SANDBOX_OFF_UNSUPPORTED } from "@/features/chat/core/restrictions";
 import { CHAT_TOOLS_HEAD, chatToolGroups } from "@/features/chat/core/tools/chatTools";
 import { aiTurnOf } from "@/features/chat/core/tools/aiTurn";
 import { knownModel, type ProviderTurnParams, type ProviderTurnResult } from "@/features/ai/core/index";
-import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import type { RunnerDeps } from "@/features/chat/core/run/runnerTypes";
 import { recordEvent } from "@/features/chat/core/run/record";
 import type { TurnOutcome } from "@/features/chat/core/run/machine/types";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";

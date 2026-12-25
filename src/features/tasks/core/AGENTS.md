@@ -13,8 +13,9 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - `findingEdits.ts`・`findingModel.ts`・`fixTargets.ts`・`db/fixRecords.ts`: 指摘のチップ・答え・☑・AI が変えられる状態の組（`AI_FINDING_MOVES`）と修正の記録
 - `locks.ts`・`lockModel.ts`・`stallModel.ts`・`glance.ts`・`lockWatch.ts`（骨組み `rowWatch.ts`）: ロックと止まり方、その見張り
 - `chatProgress.ts`・`progressCounts.ts`・`progressWatch.ts`: 進み（`docs/task-progress.md`）
+- `start.ts`・`startNewChat.ts`・`startMoves.ts`・`requestMark.ts`・`requestGate.ts`・`reservedRequests.ts`: 頼むボタンと依頼の印・予約（`docs/move-reservation-tasks.md`）
 - `waitEdits.ts`・`waitModel.ts`・`waitRoutes.ts`・`db/waits.ts`: 完了待ち（`docs/task-waits.md`）
-- `closing/`: 片付け（`closing/AGENTS.md`）・`branches/`: 使ったブランチの記録（`branches/AGENTS.md`）
+- `closing/`・`chatCleanUp.ts`: 片付け（`closing/AGENTS.md`）・`branches/`: 使ったブランチの記録（`branches/AGENTS.md`）
 - `afterRestore.ts`: DB を控えに戻したあと、DB より新しいタスクの控えを別の名前で写して残す（ゴミ箱の直しより先）
 
 ## 決まり
@@ -29,4 +30,4 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 
 ## 落とし穴
 - ツールを変えたら `app/core/net/mcpTools.test.ts` を `--update` で直す。
-- テスト: `tools*`・`routes.*`・`aiText`・`aiTextTables`・`aiGitHubText`・`githubStates`・`turnParts`・`turnNotes`・`paletteItems`・`stepListModel`・`backupSteps`・`reviewRoundModel`・`reviewSnapshot`・`findingModel`・`lockModel`・`stallModel`・`workerModel`・`stoppedWorkModel`・`closing/`。
+- テスト: 同じ名前の `*.test.ts` と、`routes.*`・`tools*`・`closing/`。

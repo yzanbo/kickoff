@@ -17,10 +17,12 @@ import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { FolderFiles } from "@/foundation/core/files/folderFiles";
 import { isInside, isInsideAnyLoose, realPathLoose } from "@/foundation/core/system/paths";
 import { copyVerified } from "./importCopy";
-import { noteFiles, type NoteService } from "./service";
+import { noteFiles, type NoteService, type NoteTrash } from "./service";
 
 export interface NoteImportDeps {
   notes: Pick<NoteService, "writableDir" | "imported" | "trash">;
+  /** 人が入れたとき、置き換える前のノートをゴミ箱へ入れる */
+  trashByUser: NoteTrash;
   /** ノートのフォルダ（どのプロジェクトのも・共通のも）と AI に見せないノートの場所。その中のもの・それを中に持つものは入れない（中の移動は一覧の中で。ノートのチャットが付いていくように） */
   noteRoots(): string[];
   /** 名前の変更で移す（テストが別のディスクの道を通す） */
@@ -118,7 +120,7 @@ export function createNoteImport(d: NoteImportDeps): NoteImport {
         let name = s.name;
         const current = existing.get(keyOf(name));
         if (placed.has(keyOf(name)) || (current !== undefined && conflict !== "replace")) name = numberedName(s.name, taken);
-        else if (current !== undefined) await d.notes.trash(project, joinPath(folder, current), area);
+        else if (current !== undefined) await (by === "user" ? d.trashByUser : d.notes.trash.bind(d.notes))(project, joinPath(folder, current), area);
         placed.add(keyOf(name));
         const rel = joinPath(folder, name);
         const how = await put(s.abs, await files.placeFor(rel), body.copy, rename);

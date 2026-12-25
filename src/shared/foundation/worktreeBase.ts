@@ -33,12 +33,14 @@ export function worktreeBaseLabel(base: WorktreeStart): string {
 
 /**
  * 元に選べるもの: refs = 手元とリモートのブランチ（どれも完全な名前。最後のコミットが新しい順）、initial = その作業場所のはじめの元（まだコミットがなければ null）、
- * in_use = 本体など、決まった置き場所でない作業場所が使っていて、取り出せない手元のブランチ（refs と同じ綴り。決まった置き場所のものは、そのワークツリーを使う）
+ * in_use = 本体など、決まった置き場所でない作業場所が使っていて、取り出せない手元のブランチ（refs と同じ綴り。決まった置き場所のものは、そのワークツリーを使う）、
+ * planned = 作業場所を移す予約が、これから作るブランチの名前（まだ refs にない。同じ名前は予約できないので、はじめの名前はこれも避ける）
  */
 export interface WorktreeBaseChoices {
   refs: string[];
   initial: WorktreeStart | null;
   in_use: string[];
+  planned: string[];
 }
 
 const LOCAL = "refs/heads/";
@@ -48,6 +50,9 @@ export const isLocalRef = (ref: string): boolean => ref.startsWith(LOCAL);
 
 /** 手元のブランチの完全な名前 */
 export const localRef = (branch: string): string => `${LOCAL}${branch}`;
+
+/** もう使っている名前（手元のブランチと、予約がこれから作るもの。はじめの名前と AI の案は、これと重ならない名前にする） */
+export const takenNames = ({ refs, planned }: Pick<WorktreeBaseChoices, "refs" | "planned">): string[] => [...refs.filter(isLocalRef).map(baseRefName), ...planned];
 
 /** ブランチの名前（完全な名前でも）を比べるときの形。大文字・小文字だけ違う名前は、Mac では同じブランチになる（git switch Main と打つと、作業場所の答えも「Main」になる） */
 export const branchKey = (name: string): string => name.toLowerCase();

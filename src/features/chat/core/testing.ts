@@ -29,6 +29,9 @@ export async function liveOf(core: ChatTestCore, chatId: number): Promise<ChatLi
   return (await detailOf(core, chatId)).live;
 }
 
+/** ワークツリーの用意を含む作業を待つ上限（ミリ秒） */
+const PLACED_MS = 10_000;
+
 /** 作業中か（段階が idle でない。送る準備・作業の終わりにすることも） */
 export async function isBusy(core: ChatTestCore, chatId: number): Promise<boolean> {
   return isBusyPhase((await liveOf(core, chatId)).phase);
@@ -37,6 +40,14 @@ export async function isBusy(core: ChatTestCore, chatId: number): Promise<boolea
 /** 作業が終わる（段階が idle に戻る）まで待つ（作業の終わりに Git などを何度も起動するものは、混んでいると遅れるので ms を長くする） */
 export async function untilIdle(core: ChatTestCore, chatId: number, ms?: number): Promise<void> {
   await until(async () => !(await isBusy(core, chatId)), ms);
+}
+
+/** 新しいワークツリーで始めたチャットの用意と作業が終わるまで待って、そのフォルダを返す（用意を待たずに応答が返るため。Git を何度も起動するので長めに待つ） */
+export async function untilPlaced(core: ChatTestCore, chatId: number): Promise<string> {
+  await untilIdle(core, chatId, PLACED_MS);
+  const { chat } = await detailOf(core, chatId);
+  if (chat.worktree_path === null) throw new Error(`チャット ${chatId} の作業場所を用意できていません（${chat.error ?? "理由なし"}）`);
+  return chat.worktree_path;
 }
 
 /** チャットの記録（types を渡せば、その種類だけ） */
@@ -62,7 +73,7 @@ export async function sendAndWait(core: ChatTestCore, opts: { projectId: number;
   await until(async () => {
     const detail = await detailOf(core, id);
     return detail.chat.status === "completed" && !isBusyPhase(detail.live.phase);
-  });
+  }, PLACED_MS);
   return id;
 }
 

@@ -8,7 +8,7 @@ import { setup } from "@/app/core/testing/testServer";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import { chatOf, liveOf, untilIdle } from "@/features/chat/core/testing";
-import { allowCarry as allow, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
+import { allowCarry as allow, busyTurn, mainChat, moveWorkplace } from "@/features/workplaceMove/core/testing";
 
 /** feat/done のワークツリー（main より 1 つ先）で作業中のチャット */
 async function busyInWorktree() {
@@ -18,7 +18,7 @@ async function busyInWorktree() {
   const git = gitIn(ctx.project.repo_path);
   const wt = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch: "feat/done" } })).body.find((w) => !w.main)!.path;
   gitIn(wt)("commit", "-q", "--allow-empty", "-m", "done");
-  await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: wt } });
+  await moveWorkplace(ctx, chatId, { worktree_path: wt });
   const { tools, release } = await busyTurn(ctx, chatId);
   const move = (args: object) => tools.move({ to: "new_worktree", branch: "feat/next", ...args }, allow);
   /** 作業を終え、片付けて移ったあとの、新しいブランチの元が本体のブランチか */

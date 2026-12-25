@@ -7,6 +7,7 @@ import { makeGroup } from "@shared/groups/testing";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import type { PanelTab } from "@/features/panel/ui";
 import type { BucketHead } from "@/features/chatList/ui";
+import { emptyRead } from "@/features/chat/ui/testing";
 import { dropFixture } from "@/features/chatList/ui/testing";
 import { clusterGroupOf, clusterTabDrop, runClusterTabDrop, untaskedSeeds } from "./clusterTabDrop";
 import { OTHER_CLUSTER } from "./tabClusters";
@@ -125,7 +126,7 @@ test("untaskedSeeds: タスクから外せる（アーカイブ済みなら戻�
 function recordChanges(): string[] {
   const sent: string[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    if ((init?.method ?? "GET") === "GET") return Promise.resolve(Response.json([]));
+    if ((init?.method ?? "GET") === "GET") return Promise.resolve(emptyRead(url));
     sent.push(`${init?.method} ${url} ${String(init?.body)}`);
     return Promise.resolve(Response.json(makeChat(3)));
   });

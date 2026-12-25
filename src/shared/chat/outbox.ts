@@ -1,6 +1,7 @@
 // 1 つのチャットの出す箱（Outbox）の純粋な操作。コアの実行が持ち、変わるたびに丸ごと保存して画面に配る。型と純粋な関数のみ
 import { moveToSlot, normalizeStops, remapStops, removeStopOnce, type QueueSlot } from "./queueStops";
 import { isIndependentQueueRow, isQueueAction, queueActionOf } from "./queueActions";
+import { isPinnedRow, restoreRow, unpressStart } from "./reservation";
 import type { MessageMarks } from "./chatEvent";
 import type { Attachment, QueueAction, QueuedMessage, QueueGateMeta, RunOptionsPatch } from "./types";
 
@@ -30,7 +31,8 @@ export const EMPTY_OUTBOX: Outbox = { now: [], later: [], stops: [], paused: fal
  * （その線が待っていた作業は、アプリの終了で終わっている）
  */
 export function restoreOutbox(saved: Outbox): Outbox {
-  const { now, later } = saved;
+  const { now } = saved;
+  const later = saved.later.map(restoreRow);
   return { now, later, paused: later.length > 0 && saved.paused, stops: later.length > 0 ? normalizeStops(saved.stops, later.length) : [] };
 }
 
@@ -76,13 +78,28 @@ const TOP: QueueSlot = { at: 0, belowStop: false };
 const stopBelowTop = (box: Outbox): Outbox => (box.paused ? { ...box, paused: false, stops: box.stops[0] === 0 ? box.stops : normalizeStops([0, ...box.stops], box.later.length) } : box);
 
 /**
+ * 先頭に固定する予約（reservation.ts の isPinnedRow）があれば、それを除いた列を変えてから先頭に戻す。
+ * いちばん上に入れる操作は、どれもこれを通す（頼む文を追い越さない）
+ */
+function belowPinned(box: Outbox, change: (rest: Outbox) => Outbox): Outbox {
+  const [head, ...later] = box.later;
+  if (!isPinnedRow(head)) return change(box);
+  const above = box.stops.filter((k) => k === 0);
+  const rest = { ...box, later, stops: box.stops.filter((k) => k > 0).map((k) => k - 1) };
+  const next = change(rest);
+  return next === rest ? box : { ...next, later: [head, ...next.later], stops: [...above, ...next.stops.map((k) => k + 1)] };
+}
+
+/**
  * 行を、並びのまま送信待ちのいちばん上（1 件目の上の線よりも上）に足す（足す行がなければ同じ箱）。止めていても・線があっても先に送るものを置く。
  * 止めているときは、止めるのを 1 件目の上の線に置き換える（足した行だけは送り、そのあとで止まる）
  */
 export function addTop(box: Outbox, messages: QueuedMessage[]): Outbox {
   if (messages.length === 0) return box;
-  const next = stopBelowTop(box);
-  return moveTo({ ...next, later: [...next.later, ...messages] }, messages.map((m) => m.id), TOP);
+  return belowPinned(box, (rest) => {
+    const next = stopBelowTop(rest);
+    return moveTo({ ...next, later: [...next.later, ...messages] }, messages.map((m) => m.id), TOP);
+  });
 }
 
 /** 線の位置をまとめて置き換える（ドラッグで動かした・× で外した。列の長さに収める） */
@@ -99,8 +116,10 @@ export function setStopAfter(box: Outbox, id: string | null, stop: boolean): Out
   return box.stops.includes(index + 1) ? box : setStops(box, [...box.stops, index + 1]);
 }
 
-/** 止めておくかを切り替える（列が空なら止めない）。自動で送るに戻したら、先頭の上の線を 1 本越えて次の線まで送る */
+/** 止めておくかを切り替える（列が空なら止めない）。自動で送るに戻したら、先頭の上の線を 1 本越えて次の線まで送る。止めるなら、準備を待つ間に押した［移って始める］も取り消す */
 export function setPaused(box: Outbox, paused: boolean): Outbox {
+  const later = paused ? unpressStart(box.later) : box.later;
+  if (later !== box.later) box = { ...box, later };
   const next = paused && box.later.length > 0;
   if (next === box.paused) return box;
   return { ...box, paused: next, stops: next ? box.stops : removeStopOnce(box.stops, 0) };
@@ -139,11 +158,13 @@ export function addAction(box: Outbox, action: QueueAction, after: string | null
  * 止めているときは、止めるのを 1 件目の上の線に置き換える（この行だけは行い、そのあとで止まる）。もう予約していれば足さない
  */
 export function reserve(box: Outbox, action: QueueAction, env: OutboxEnv): Outbox {
-  const head = box.later[0];
-  const same = head !== undefined && queueActionOf(head) === action;
-  if (same && !box.paused && box.stops[0] !== 0) return box;
-  // いちばん上がもう同じ行なら、足さずにその行を線の上へ出す
-  return same ? moveTo(stopBelowTop(box), [head.id], TOP) : addTop(box, [actionItem(env, action)]);
+  return belowPinned(box, (rest) => {
+    const head = rest.later[0];
+    const same = head !== undefined && queueActionOf(head) === action;
+    if (same && !rest.paused && rest.stops[0] !== 0) return rest;
+    // いちばん上がもう同じ行なら、足さずにその行を線の上へ出す
+    return same ? moveTo(stopBelowTop(rest), [head.id], TOP) : addTop(rest, [actionItem(env, action)]);
+  });
 }
 
 /**
@@ -152,8 +173,31 @@ export function reserve(box: Outbox, action: QueueAction, env: OutboxEnv): Outbo
  */
 export function reserveRow(box: Outbox, id: string): Outbox | null {
   if (!box.later.some((m) => m.id === id)) return null;
-  if (box.later[0]?.id === id && !box.paused && box.stops[0] !== 0) return box;
-  return moveTo(stopBelowTop(box), [id], TOP);
+  return belowPinned(box, (rest) => (rest.later[0]?.id === id && !rest.paused && rest.stops[0] !== 0 ? rest : moveTo(stopBelowTop(rest), [id], TOP)));
+}
+
+/** 予約の行を先頭へ出す（止めておくか・線は変えない = 予約だけを先に動かし、残りの指示の止まり方は変えない） */
+export function moveReservedTop(box: Outbox, id: string): Outbox {
+  return moveTo(box, [id], TOP);
+}
+
+/** 送信待ちを止める。先頭が作業場所を移す予約なら、予約は自分の待つ理由で待つので、止めずにすぐ後ろに線を入れる（予約が進んだあとで止まる） */
+export function pauseBehindReserved(box: Outbox): Outbox {
+  if (!box.later[0]?.move) return setPaused(box, true);
+  return box.paused || box.later.length === 1 || box.stops.includes(1) ? box : setStops(box, [...box.stops, 1]);
+}
+
+/**
+ * 作業場所を移す予約を外す。後ろの指示は、移ったあとの作業を前提に書いたものなので止めておく: 前に指示がなければ全体を止め、
+ * あれば予約のあった位置に線を入れる（全体を止めると、前の指示も止まる。一時停止中でも入れる = ［自動で送る］で、前の指示に続けて後ろまで動かさない）。後ろになければ何も止めない（線だけが残ると、あとから足した関係のない指示が止まる）
+ */
+export function dropReserved(box: Outbox, id: string): { box: Outbox; held: boolean } {
+  const at = box.later.findIndex((m) => m.id === id);
+  if (at < 0) return { box, held: false };
+  const left = setLater(box, box.later.filter((m) => m.id !== id));
+  if (at === left.later.length) return { box: left, held: false };
+  if (at === 0) return { box: setPaused(left, true), held: true };
+  return { box: left.stops.includes(at) ? left : setStops(left, [...left.stops, at]), held: true };
 }
 
 /**

@@ -10,6 +10,7 @@ import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { until } from "@/foundation/core/testing/until";
 import { chatOf, eventsOf, isBusy, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
 import { errorOf, setup } from "@/app/core/testing/testServer";
+import { moveWorkplace } from "@/features/workplaceMove/core/testing";
 
 function setupReview(features: readonly FeatureName[] = ["tasks", "queue", "worktrees", "workplaceMove", "projectTrust", "providerSwitch"]) {
   const t = setup({ features });
@@ -152,7 +153,7 @@ test("停止中の待機あり空きチャットでは末尾に積み、送る�
   const wtList2 = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId }, body: { branch: "task/other" } })).body;
   const wtOther = wtList2.find((w) => w.branch === "task/other")!.path;
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chat.id }, body: { text: "後ろの指示", when: "later", hold: true } });
-  await api("POST /api/chats/:chatId/workplace", { params: { chatId: chat.id }, body: { worktree_path: wtOther } });
+  await moveWorkplace(t, chat.id, { worktree_path: wtOther });
 
   // 自動送信を再開すると「先の指示」を送り、「レビュー1」は外して知らせを残し、先頭で止まらずに「後ろの指示」も送る。回は始まらない
   await api("POST /api/chats/:chatId/queue", { params: { chatId: chat.id }, body: { commands: [{ op: "set_paused", paused: false }] } });
@@ -164,7 +165,7 @@ test("停止中の待機あり空きチャットでは末尾に積み、送る�
   assert.deepEqual([(await detail(n)).task.state, (await detail(n)).task.review_started], ["impl_reviewing", false]);
 
   // チャットを実装した作業場所へ戻して［続ける］で頼み直すと、新しい依頼として送り、送ったときに回が始まる
-  await api("POST /api/chats/:chatId/workplace", { params: { chatId: chat.id }, body: { worktree_path: wtPath } });
+  await moveWorkplace(t, chat.id, { worktree_path: wtPath });
   assert.equal((await reviewChat(n, { chat_id: chat.id, text: "レビュー2" })).body.result, "sent");
   await until(async () => (await detail(n)).task.review_started && !(await isBusy(t, chat.id)));
   assert.equal((await sentTexts()).at(-1), "レビュー2");

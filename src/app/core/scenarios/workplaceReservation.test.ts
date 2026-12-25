@@ -5,14 +5,14 @@ import fs from "node:fs";
 import { test } from "vitest";
 import { errorOf, setup, until } from "@/app/core/testing/testServer";
 import { chatOf, isBusy, liveOf } from "@/features/chat/core/testing";
-import { allowCarry as allow, busyTurn, continuations, mainChat } from "@/features/workplaceMove/core/testing";
+import { allowCarry as allow, busyTurn, continuations, mainChat, moveWorkplace } from "@/features/workplaceMove/core/testing";
 
 test("片付けの予約と重なれば先に片付ける。本体へなら移すのは片付けで済み、続きは送るが送信待ちは止めたまま（G4・J3）", async () => {
   const ctx = setup();
   const { api, worktreeFinisher, provider } = ctx;
   const chatId = await mainChat(ctx);
   const wt = ((await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch: "feat/done" } })).body as { path: string; main: boolean }[]).find((w) => !w.main)!.path;
-  await api("POST /api/chats/:chatId/workplace", { params: { chatId: chatId }, body: { worktree_path: wt } });
+  await moveWorkplace(ctx, chatId, { worktree_path: wt });
   const { tools, release } = await busyTurn(ctx, chatId);
   assert.match(await worktreeFinisher.finishFromChat(chatId, undefined), /予約しました/);
   // 片付けを予約したワークツリーからは変更を持っていけない（取り消す API はないので、持っていかずに移すよう案内する。6 章 B4）
@@ -34,7 +34,7 @@ test("片付けを予約したワークツリーでは、新しいチャット�
   const params = { projectId: ctx.project.id };
   const chatId = await mainChat(ctx);
   const wt = ((await api("POST /api/projects/:projectId/git/worktrees", { params, body: { branch: "feat/done" } })).body as { path: string; main: boolean }[]).find((w) => !w.main)!.path;
-  await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: wt } });
+  await moveWorkplace(ctx, chatId, { worktree_path: wt });
   const task = { params: { ...params, number: 1 } };
   await api("POST /api/projects/:projectId/tasks", { params, body: { name: "続き" } });
   assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { ...task, body: { state: "impl_waiting", via: "menu" } })).status, 200);

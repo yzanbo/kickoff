@@ -33,8 +33,12 @@ export const chatsApi = {
   // 名前・グループ・固定・アーカイブはどれも PATCH（プロジェクトと同じ形）
   renameChat: (chatId: number, title: string) => patchChat(chatId, { title }),
   pinChat: (chatId: number, pinned: boolean) => patchChat(chatId, { pinned }),
-  /** groupId を渡すと、一緒にグループも変える（null = 外す。コアは先に全部を確かめるので、断られたらどちらも変わらない） */
-  archiveChat: (chatId: number, archived = true, groupId?: number | null) => patchChat(chatId, { archived, group_id: groupId }),
+  /**
+   * groupId を渡すと、一緒にグループも変える（null = 外す。コアは先に全部を確かめるので、断られたらどちらも変わらない）。
+   * cancelReservations = 作業場所を移す予約を取りやめてからしまう（予約があると確かめて答えたときだけ付ける。付けなければ、予約があると断られる）
+   */
+  archiveChat: (chatId: number, archived = true, groupId?: number | null, { cancelReservations = false }: { cancelReservations?: boolean } = {}) =>
+    patchChat(chatId, { archived, group_id: groupId, ...(cancelReservations ? { cancel_reservations: true } : {}) }),
   setChatGroup: (chatId: number, groupId: number | null) => patchChat(chatId, { group_id: groupId }),
   /** eventId: 一番下まで見た記録（それより新しい返答があれば、未読のまま） */
   markSeen: (chatId: number, eventId?: number) => request<Chat>("POST", `/api/chats/${chatId}/seen`, eventId === undefined ? undefined : { event_id: eventId }),
@@ -49,8 +53,9 @@ export const chatsApi = {
    */
   moveChat: (chatId: number, projectId: number, { groupId, restore }: { groupId?: number; restore?: boolean } = {}) =>
     request<Chat>("POST", `/api/chats/${chatId}/move`, { project_id: projectId, group_id: groupId, ...(restore ? { archived: false } : {}) }),
-  /** チャットを Kickoff のゴミ箱へ入れる（子チャットも。3 日は戻せる）。入れたゴミ箱の ID を返す */
-  deleteChat: (chatId: number) => request<TrashedResult>("DELETE", `/api/chats/${chatId}`),
+  /** チャットを Kickoff のゴミ箱へ入れる（子チャットも。3 日は戻せる）。入れたゴミ箱の ID を返す。cancelReservations = 作業場所を移す予約を先に取りやめる（付けなければ、予約があると断られる） */
+  deleteChat: (chatId: number, { cancelReservations = false }: { cancelReservations?: boolean } = {}) =>
+    request<TrashedResult>("DELETE", withQuery(`/api/chats/${chatId}`, { cancel_reservations: cancelReservations ? "1" : undefined })),
   /** チャットに issue・PR を結び付ける（並び順は変えない） */
   setChatGitHub: (chatId: number, link: GitHubLink) => request<Chat>("PUT", `/api/chats/${chatId}/github`, link),
   /** チャットの結び付きを外す */

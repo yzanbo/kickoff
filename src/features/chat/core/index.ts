@@ -37,7 +37,8 @@ import { newChatStarter } from "./newChat";
 import { awaitingSessionIds } from "@/features/trash/core/index";
 import type { SessionHolders } from "./sessions/sessionUse";
 
-export type { ChatRunner, ChatRunPort } from "./run/runner";
+export type { ChatRunner } from "./run/runner";
+export type { ChatRunPort } from "./run/runnerTypes";
 export { requireFree, WorkplaceHeld } from "./run/workplaceHolds";
 export type { WorkplaceHold } from "./holdMark";
 export type { StartNewChat } from "./newChat";
@@ -58,10 +59,14 @@ export { resumePointBefore } from "./sessionPoints";
 export { continuationAt, copyExactly, copyPlanOf, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type CopiedSession, type SessionTrash } from "./sessionSwitch";
-export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateCheck, TrustCheck } from "./ports";
+export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, QueueGateAt, QueueGateCheck, TrustCheck } from "./ports";
+export type { ReservedMessage } from "./run/reservations";
+export { ReservedMoveError, type PlannedMove, type ReservedMover, type ReservedStop } from "./reservedMover";
 export { updateChat } from "./update";
+export { clearFamilyReservations, discardedInstead } from "./clearReservations";
 export type { ChatStoreDeps, ChatStores, SessionCopyStores } from "./stores";
 export { attachmentSourceSchema, CONTENT_REQUIRED, firstMessageShape, hasContent, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
+export { reserveMoveSchema } from "./routes/sendSchemas";
 export { assertCreateRestrictions } from "./restrictions";
 export { assertAutoCompactTokens } from "./autoCompact";
 
@@ -155,7 +160,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     for (const fn of sendHooks) fn(chatId, extras);
   };
   const chatParam = idParam((id) => store.chats.get(id), "チャットが見つかりません");
-  const startNewChat = newChatStarter({ store, runner, workplace: k.workplace, taskLinker: () => taskLinker });
+  const startNewChat = newChatStarter({ store, runner, taskLinker: () => taskLinker });
   const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, startNewChat, chatParam, projectParam: deps.projects.param, fileSnapshots };
   return {
     name: "chat",
@@ -182,6 +187,8 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       provideTrustGate: (gate) => runner.provide({ trustGate: gate }),
       provideNoteGate: (gate) => runner.provide({ noteGate: gate }),
+      provideResumeHold: (resumeHeld) => runner.provide({ resumeHeld }),
+      provideReservedMover: (reservedMover) => runner.provide({ reservedMover }),
       registerQueueGate: (gate) => runner.registerQueueGate(gate),
       addTurnContributor: (c) => void contributors.push(c),
       onForget: (fn) => runner.onForget(fn),

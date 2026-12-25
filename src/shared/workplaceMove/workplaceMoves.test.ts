@@ -43,6 +43,8 @@ test("呼び名・区切りの 1 行・AI への知らせ", () => {
   assert.equal(workplaceLabel(wtA), "ワークツリー（feat/a）");
   assert.equal(workplaceLabel(wtB), "ワークツリー（feat-b）");
   assert.equal(workplaceMoveLine({ from: main, to: wtA, reason: "user", carried: true }), "作業場所を移しました: 本体 → ワークツリー（feat/a）（コミットしていない変更も持っていきました）");
+  // 何を持っていったかは、一覧で見せる（多ければ残りの数）
+  assert.match(workplaceMoveLine({ from: main, to: wtA, reason: "user", carried: true, carried_files: ["a.ts", "src/b.ts"] }), /持っていきました: a\.ts、src\/b\.ts）/);
   assert.match(workplaceMoveLine({ from: wtA, to: main, reason: "worktree_finished", backed_up: true }), /片付けた.*ワークツリーごとゴミ箱に入れました/);
   assert.equal(workplaceMoveLine({ from: { ...main, dir: "/old" }, to: { ...main, dir: "/new" }, reason: "folder_moved" }), "プロジェクトのフォルダを変えたので、作業フォルダが変わりました: /old → /new");
   // 別のプロジェクトへ移したときは、どちらも本体になりうるのでフォルダの名前を添える
@@ -80,4 +82,14 @@ test("元の場所から外せなかった新しいファイルは、会話の 1
 test("元のブランチが消えていて、予約したときの中身から作ったことは、会話の 1 行と AI への知らせに書く", () => {
   const data = { from: main, to: wtA, reason: "ai" as const, base_gone: "origin/x" };
   for (const text of [workplaceMoveLine(data), workplaceMoveNote(data)]) assert.match(text, /元のブランチ「origin\/x」は消えていたので、予約したときの中身から作りました/);
+});
+
+test("変更を持っていかなかった理由は、会話の 1 行と AI への知らせに書く。元のフォルダがなければ、元の場所に残っているとは書かない", () => {
+  const data = { from: wtA, to: wtB, reason: "user" as const };
+  for (const of of [workplaceMoveLine, workplaceMoveNote]) {
+    assert.match(of({ ...data, carry_skipped: "moved" }), /予約したあとに作業場所が変わっていたので、コミットしていない変更は持っていきませんでした/);
+    assert.match(of({ ...data, carry_skipped: "missing" }), /元の作業場所のフォルダがなくなっていたので、コミットしていない変更は持っていけませんでした/);
+  }
+  assert.match(workplaceMoveNote({ ...data, carry_skipped: "moved" }), /元の場所に残っていて/);
+  assert.doesNotMatch(workplaceMoveNote({ ...data, carry_skipped: "missing" }), /元の場所に残っていて/);
 });

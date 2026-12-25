@@ -1,6 +1,6 @@
 // 新しいワークツリーのブランチの名前と元を聞くダイアログ（ワークツリーを作る入口で共通）
 import { errorMessage } from "@shared/foundation/errors";
-import { baseRefName, isLocalRef, unusedBranch, type NewWorktree, type WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
+import { takenNames, unusedBranch, type NewWorktree, type WorktreeBaseChoices, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { alert, prompt } from "@/foundation/ui/kit/ask";
 import { baseFieldStateOf, baseOptionsOf, baseValueOf, chosenBase, type OnExistingBranch } from "./baseFieldModel";
 import { worktreeSource } from "./worktreesStore";
@@ -10,6 +10,8 @@ interface NewWorktreeAsk {
   from: string | null;
   /** 初めに入れておくブランチの名前（手元のブランチにもうあれば、番号を付けて空いている名前にする） */
   initial?: string;
+  /** 初めに選んでおく元（前に選んだものを直すとき。一覧になければ、いつもの元） */
+  initialBase?: WorktreeStart | null;
   onExisting: OnExistingBranch;
 }
 
@@ -18,7 +20,7 @@ interface NewWorktreeAsk {
  * 一覧は開く前に読む（開いてから届くと、選んだつもりの元が入れ替わる）。読めなければ、違う元で作らないように開かずに知らせる。
  * やりたいことを書いて「AI で提案」を押すと、ブランチ名の案を AI に作ってもらえる
  */
-export async function askNewWorktree(projectId: number, { from, initial, onExisting }: NewWorktreeAsk): Promise<NewWorktree | null> {
+export async function askNewWorktree(projectId: number, { from, initial, initialBase, onExisting }: NewWorktreeAsk): Promise<NewWorktree | null> {
   let choices: WorktreeBaseChoices;
   try {
     choices = await worktreeSource().bases(projectId, from);
@@ -27,10 +29,11 @@ export async function askNewWorktree(projectId: number, { from, initial, onExist
     return null;
   }
   const options = baseOptionsOf(choices);
+  const start = [initialBase, choices.initial].flatMap((b) => (b ? [baseValueOf(b)] : [])).find((value) => options.some((o) => o.value === value));
   const answer = await prompt({
     title: "新しいワークツリーで始める",
-    // 残っている古いブランチと同じ名前だと、気づかずに決めたときに、そのブランチを取り出して始まる
-    initial: initial && unusedBranch(initial, choices.refs.filter(isLocalRef).map(baseRefName)),
+    // 残っている古いブランチと同じ名前だと、気づかずに決めたときに、そのブランチを取り出して始まる（ほかの予約が作る名前なら、断られる）
+    initial: initial && unusedBranch(initial, takenNames(choices)),
     message: "選んだ元から新しいブランチを作り、別のフォルダで作業します。ほかのチャットと並行して進めても、ファイルがぶつかりません（本体の node_modules も写すので、すぐ動かせます）。",
     label: "ブランチの名前",
     placeholder: "例: feature/login",
@@ -45,7 +48,7 @@ export async function askNewWorktree(projectId: number, { from, initial, onExist
       select: {
         label: "元のブランチ",
         options,
-        initial: choices.initial ? baseValueOf(choices.initial) : options[0].value,
+        initial: start ?? options[0].value,
         stateFor: (name) => baseFieldStateOf(name, choices, onExisting),
       },
     }),

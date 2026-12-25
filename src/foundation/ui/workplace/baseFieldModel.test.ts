@@ -5,10 +5,10 @@ import { baseFieldStateOf, baseOptionsOf, baseValueOf, chosenBase } from "./base
 
 const SHA = "4ce20bff8".padEnd(40, "0");
 const refs = ["refs/remotes/origin/main", "refs/heads/task/0136", "refs/heads/main"];
-const free = { refs, in_use: [] };
+const free = { refs, in_use: [], planned: [] };
 
 test("選択肢は手元・リモートの組に分け、組の中の並びは変えない", () => {
-  const choices: WorktreeBaseChoices = { refs, initial: { kind: "branch", ref: "refs/heads/main" }, in_use: [] };
+  const choices: WorktreeBaseChoices = { refs, initial: { kind: "branch", ref: "refs/heads/main" }, in_use: [], planned: [] };
   assert.deepEqual(baseOptionsOf(choices), [
     { value: "refs/heads/task/0136", label: "task/0136", group: "手元のブランチ" },
     { value: "refs/heads/main", label: "main", group: "手元のブランチ" },
@@ -18,12 +18,12 @@ test("選択肢は手元・リモートの組に分け、組の中の並びは�
 
 test("作業場所がブランチから外れていれば、いまのコミットを先頭に足す", () => {
   const initial = { kind: "commit", sha: SHA } as const;
-  assert.deepEqual(baseOptionsOf({ refs, initial, in_use: [] })[0], { value: baseValueOf(initial), label: "いまのコミット（4ce20bff8）" });
-  assert.deepEqual(baseOptionsOf({ refs: [], initial: null, in_use: [] }), []);
+  assert.deepEqual(baseOptionsOf({ refs, initial, in_use: [], planned: [] })[0], { value: baseValueOf(initial), label: "いまのコミット（4ce20bff8）" });
+  assert.deepEqual(baseOptionsOf({ refs: [], initial: null, in_use: [], planned: [] }), []);
 });
 
 test("使っているブランチ（本体の main など）の取り出しと、大文字・小文字だけ違う名前は、決めさせない", () => {
-  const using = { refs, in_use: ["refs/heads/main"] };
+  const using = { refs, in_use: ["refs/heads/main"], planned: [] };
   assert.deepEqual(baseFieldStateOf("main", using, "checkout"), { disabled: true, note: "本体などの作業場所で使っているブランチなので、取り出せません", blocked: true });
   assert.equal(baseFieldStateOf("task/0136", using, "checkout").blocked, false);
   assert.match(baseFieldStateOf("Main", using, "checkout").note ?? "", /「main」と大文字・小文字だけ違う/);

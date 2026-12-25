@@ -20,7 +20,7 @@ import { CONTENT_REQUIRED, firstMessageShape, hasContent, notePathSchema, restri
 import { flag, folderPath, formFields, optionalId, repoPath } from "@/foundation/core/http/zodParts";
 import type { CommonNotes } from "@/features/notes/core/commonNotes";
 import type { NoteDirs } from "@/features/notes/core/noteDir";
-import type { NoteService } from "@/features/notes/core/service";
+import type { NoteService, NoteTrash } from "@/features/notes/core/service";
 import type { NoteTransfer } from "@/features/notes/core/noteTransfer";
 import type { NoteAreaMove } from "@/features/notes/core/noteAreaMove";
 import type { NoteImport } from "@/features/notes/core/noteImport";
@@ -93,6 +93,8 @@ export interface NoteRouteDeps {
   chatParam: Param<Chat>;
   dirs: NoteDirs;
   notes: NoteService;
+  /** 人がゴミ箱へ入れる（ノートのチャットの、作業場所を移す予約を先に取りやめる） */
+  trashByUser: NoteTrash;
   /** 動かす（行き先がほかの欄なら、ノートのチャットごと） */
   transfer: NoteTransfer;
   /** 同じプロジェクトの中で置き場をまたいで動かす */
@@ -109,7 +111,7 @@ export interface NoteRouteDeps {
   heldReason(project: Project, area: NoteArea, file: string): Promise<string | null>;
 }
 
-export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat, uploads, heldReason }: NoteRouteDeps) {
+export function noteRoutes({ projectParam, chatParam, dirs, notes, trashByUser, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat, uploads, heldReason }: NoteRouteDeps) {
   /** 人が動かす・ゴミ箱に入れる前に確かめる（断るなら 409） */
   const assertMovable = async (project: Project, area: NoteArea, file: string) => {
     const reason = await heldReason(project, area, file);
@@ -189,7 +191,7 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       query: pathQuery.extend({ area }),
       run: async ({ projectId: project, query }) => {
         await assertMovable(project, areaOrNotes(query.area), query.path);
-        return { trash_id: await notes.trash(project, query.path, query.area) };
+        return { trash_id: await trashByUser(project, query.path, query.area) };
       },
     },
     // 送るときは写しと元のノートのパスを AI に伝える。写しは AI が読む置き場に入るので、ふつうのノートだけを解く（画面は AI に見せないノートでは出さない）

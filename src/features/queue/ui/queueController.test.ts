@@ -3,8 +3,10 @@ import { test } from "vitest";
 import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
 import { EMPTY_QUEUE_STATE, type QueueState } from "@shared/chat/chatLive";
 import type { QueueCommand } from "@shared/chat/queueCommand";
+import { newReservation } from "@shared/chat/reservation";
 import { makeQueuedMessage } from "@shared/chat/testing";
 import { createQueueController, queueViewOf } from "./queueController";
+import { queuedHint } from "./queuedHint";
 
 const stateOf = (ids: string[], stops: number[] = []): QueueState => ({ ...EMPTY_QUEUE_STATE, messages: ids.map((id) => makeQueuedMessage(id)), stops });
 
@@ -66,4 +68,18 @@ test("消す命令は先回りしない", () => {
   const { c } = setup();
   void c.run({ op: "remove", ids: ["a"] });
   assert.equal(c.pending().length, 0);
+});
+
+test("止まった作業を再開している間だけ止めているなら、画面では止めていることにしない（終われば続けて送るため）", () => {
+  const state = { ...stateOf(["a"]), paused: true };
+  assert.deepEqual([queueViewOf(state, []).paused, queueViewOf({ ...state, paused_until_end: true }, []).paused], [true, false]);
+});
+
+test("いまの作業が終われば自動で移る予約の間は、見出しも「順に送ります」（画面の送信待ちが、コアの見込みを落とさない）", () => {
+  const stopped = { ...makeQueuedMessage("予約"), move: { ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: "/wt", carry: false, new_chat: false, move_only: false }), wait: "stopped" as const } };
+  const hintOf = (patch: Partial<QueueState>) => {
+    const view = queueViewOf({ ...EMPTY_QUEUE_STATE, messages: [stopped], ...patch }, []);
+    return queuedHint(view, { busy: true, collapsed: false, head: view.messages.at(0) }).text;
+  };
+  assert.deepEqual([hintOf({ reserved_follows: true }), hintOf({})], ["終わったら順に送ります", "予約の答えを待っています"]);
 });

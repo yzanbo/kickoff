@@ -7,12 +7,12 @@
 |---|---|---|---|
 | AIT-001 | AI がチャット（子・兄弟・親なし）を作って頼む（ワークツリーでも。元のブランチも選べる） | childChats | T:childChats/aiCreateChat |
 | AIT-002 | チャットの名前・家系のチャットの固定・グループを変える・親から外す | chat | T:tools/aiChatEdit |
-| AIT-003 | チャットをアーカイブする・消す | chat | M |
+| AIT-003 | チャットをアーカイブする・消す（作業場所を移す予約があるチャットは断る） | chat | M |
 | AIT-004 | 家系のチャットに下書きを入れる | chat | T:chat/open |
 | AIT-005 | チャットの一覧・会話・使用枠（チャットの AI か全部）を読む | chat | T:aiChatRead,ai/tools |
 | AIT-006 | 利用者に知らせる | notifications | T:notifications/routes |
 | AIT-007 | 利用者が見ているもの（「全」の画面も）を読む | userView | M |
-| AIT-008 | AI がチャットの作業場所を移す | workplaceMove | M |
+| AIT-008 | AI がチャットの作業場所を移す（利用者の予約があれば断る） | workplaceMove | M |
 | AIT-009 | ノート・チャット・ファイル・差分・コミットを開く（ファイル・差分はツールパネル / 別ウィンドウ） | chat | T:chat/open |
 | AIT-010 | ツールパネルの DB の SQL のタブに SQL を入れて開く | database | T:database/tools |
 

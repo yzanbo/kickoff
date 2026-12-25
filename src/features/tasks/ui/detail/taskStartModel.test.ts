@@ -6,11 +6,14 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 import { makeTaskDetail, makeTaskReview } from "@shared/tasks/testing";
 import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import {
+  awayFromBusy,
   branchAskProviderOf,
+  chatMoveOf,
   chatStateTextOf,
   placeChoiceOf,
   placeKindOf,
   placeOf,
+  placedAt,
   reviewedWorkplaceOf,
   startButtonLabel,
   startChatsOf,
@@ -70,6 +73,33 @@ test("作業場所: 選ばせるのは「実行する」で Git の作業場所�
   assert.equal(placeOf("task_worktree", fresh), "new_worktree");
 });
 
+test("作業場所: 移す予約がもうあるチャットは、いまのまま（移った先で動く）だけを選べ、移す先を添える。前の実装がその移す先なら、記録が変わる注意は出さない", () => {
+  const move = { chat_id: 3, label: "ワークツリー（task/0007）", worktree_path: "/wt/run" };
+  assert.equal(chatMoveOf([move], 3), move);
+  assert.equal(chatMoveOf([move], null), null);
+  assert.equal(placedAt({ worktree_path: null }, move).worktree_path, "/wt/run");
+  const main = { worktree_path: null };
+  const blocked = "作業場所を移す予約がもうあります";
+  const impl = { path: "/wt/run", branch: "task/0007" };
+  assert.deepEqual(placeChoiceOf("execute", true, main, null, impl, move), {
+    options: [
+      { place: "new_worktree", label: "新しいワークツリー", note: null, blocked, worktreePath: null },
+      { place: "current", label: "いまのまま", note: "予約の移動先: ワークツリー（task/0007）", blocked: null, worktreePath: null },
+    ],
+    initial: "current",
+  });
+  const elsewhere = placeChoiceOf("execute", true, main, null, { path: "/wt/other", branch: null }, move);
+  assert.match(elsewhere?.options.at(-1)?.note ?? "", /^予約の移動先: .*。前の実装がない場所で始まり/);
+});
+
+test("作業場所: いまの場所が作業中で、設定が「新しいワークツリーで始める」なら、選べるときだけ新しいワークツリーを初めに選ぶ", () => {
+  const inWorktree = placeChoiceOf("execute", true, { worktree_path: "/wt/a" }, null)!;
+  assert.equal(awayFromBusy(inWorktree, null).initial, "new_worktree");
+  // 前に実装したワークツリーがある・新しいワークツリーを選べない
+  assert.equal(awayFromBusy(inWorktree, { path: "/wt/a", branch: null }).initial, "current");
+  assert.equal(awayFromBusy(placeChoiceOf("execute", true, { worktree_path: "/wt/a" }, "移せません")!, null).initial, "current");
+});
+
 test("ブランチの初めの名前は番号入りで、ワークツリーが使っていれば後ろに番号を足す", () => {
   assert.equal(taskBranchName(63, ["main", null]), "task/0063");
   assert.equal(taskBranchName(63, ["main", "task/0063"]), "task/0063-2");
@@ -101,6 +131,8 @@ test("始める手順: 新しいチャット・いまあるチャット（新し
   assert.equal(startPlanOf("new", "new_worktree", null, "実行して"), null);
   assert.equal(startButtonLabel(false), "始める");
   assert.equal(startButtonLabel(true), "送信待ちに入れる");
+  assert.equal(startButtonLabel(true, true), "予約する");
+  assert.equal(startButtonLabel(false, true), "始める");
 });
 
 test("頼む先の行: 自動の再開待ちのチャットは、状態の文の代わりに「自動の再開待ち」", () => {

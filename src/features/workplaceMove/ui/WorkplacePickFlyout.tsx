@@ -9,7 +9,7 @@ import { moveChatWorkplace, workplaceMoveBlock } from "./moveWorkplace";
 
 /**
  * チャットの右クリックの「作業場所を変更」（「プロジェクトを変更」の隣。子チャットは移らない）。乗せる・押す・→ で横に移す先の作業場所の一覧を開く。
- * ワークツリーの一覧がある = Git の作業場所を持つプロジェクトだけに出し（共通・Git でないものの一覧はコアが空で返す）、作業中・実行環境を整えるチャットは押せない（理由を説明に）
+ * ワークツリーの一覧がある = Git の作業場所を持つプロジェクトだけに出し（共通・Git でないものの一覧はコアが空で返す）、実行環境を整えるチャットは押せない（理由を説明に）。作業中なら、作業が終わってから移る予約になる
  */
 export function WorkplaceMoveItem({ chat, onDone }: { chat: Chat; onDone: () => void }) {
   const relocating = useSubmenu();
@@ -31,7 +31,7 @@ export function WorkplaceMoveItem({ chat, onDone }: { chat: Chat; onDone: () => 
 
 /**
  * 「作業場所を変更」の横に開く、移す先の一覧: 本体・いまあるワークツリー・新しいワークツリー…。
- * いまの作業場所にチェック、片付けを予約したワークツリーは押せない（理由を説明に）。選ぶと確かめてから移す（moveChatWorkplace）
+ * いまの作業場所にチェック、片付けを予約したワークツリーは押せない（理由を説明に）。選ぶと確かめてから移す予約をする（moveChatWorkplace）
  */
 function WorkplacePickFlyout({ anchor, chat, onDone, onBack }: { anchor: HTMLElement; chat: Chat; onDone: () => void; onBack: () => void }) {
   const [reserved, setReserved] = useState<string[]>([]);

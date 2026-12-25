@@ -12,8 +12,11 @@ const resume = (chatId: number): RestartResume => ({
   title: "A",
   interrupted: false,
   queued: true,
+  reserved: false,
   messages: [row("a")],
   stops: [],
+  queue: { waiting: null, handoff_held: false },
+  working: false,
   last_prompt: null,
   last_reply: null,
   last_tool: null,
@@ -89,4 +92,17 @@ test("確かめのダイアログを自動で開くか: まだ見せていない
   // すべて答えて空になったあとに届いたものも開く
   step = autoOpenRestartResumes(autoOpenRestartResumes(step.shown, []).shown, [resume(3)]);
   assert.equal(step.open, true);
+});
+
+test("起動したときの再開の確かめの一覧: 送信待ちが止まっていても、答えを待つ予約があれば中身ごと残し、予約が動き出したら外す", () => {
+  const list = [{ ...resume(1), queued: false, reserved: true }];
+  const waiting = reduceBy(reduceRestartResumes, list, { type: "chat_live", project_id: 1, chat_id: 1, live: live({ restart_resume: { interrupted: false, queued: false, reserved: true } }) });
+  assert.deepEqual(waiting.map((r) => [r.reserved, r.messages.map((m) => m.id)]), [[true, ["a"]]]);
+  assert.deepEqual(reduceBy(reduceRestartResumes, waiting, { type: "chat_live", project_id: 1, chat_id: 1, live: live({ restart_resume: null }) }), []);
+  // 予約の行のボタンは、AI の引き継ぎと作業中かで変わる
+  const queue = { ...EMPTY_QUEUE_STATE, messages: waiting[0].messages, stops: waiting[0].stops };
+  // ほかは同じで、これだけが変わる
+  const at = (over: Partial<ChatLive>) => reduceBy(reduceRestartResumes, waiting, { type: "chat_live", project_id: 1, chat_id: 1, live: live({ restart_resume: { interrupted: false, queued: false, reserved: true }, ...over }) })[0];
+  assert.equal(at({ queue }), waiting[0]);
+  assert.deepEqual([at({ queue: { ...queue, handoff_held: true } }).queue.handoff_held, at({ queue, phase: "running" }).working, at({ queue: { ...queue, workplace_held: true } }).queue.workplace_held], [true, true, true]);
 });

@@ -8,7 +8,7 @@ import { failingGit } from "@/foundation/core/testing/failingGit";
 import { addSubmodule, commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { chatOf, eventsOf } from "@/features/chat/core/testing";
-import { mainChat } from "@/features/workplaceMove/core/testing";
+import { mainChat, moveWorkplace } from "@/features/workplaceMove/core/testing";
 
 type Ctx = ReturnType<typeof setup>;
 
@@ -21,7 +21,7 @@ async function movable(files: Record<string, string>) {
 
 /** 変更を持って新しいワークツリーへ移す */
 const moveTo = (ctx: Ctx, chatId: number, branch: string, base?: string) =>
-  ctx.call("POST", `/api/chats/${chatId}/workplace`, { worktree_path: null, new_worktree_branch: branch, carry: true, ...(base ? { new_worktree_base: { kind: "branch", ref: base } } : {}) });
+  moveWorkplace(ctx, chatId, { worktree_path: null, new_worktree_branch: branch, carry: true, ...(base ? { new_worktree_base: { kind: "branch", ref: base } } : {}) });
 
 const backups = (git: ReturnType<typeof gitIn>) => git("for-each-ref", "--format=%(objectname)", "refs/kickoff/carry/").split("\n").filter(Boolean);
 
@@ -35,10 +35,10 @@ test("移した先のマージの決まり（merge=ours）で変更が入らな�
   write("a.txt", "mine\n");
   const res = await moveTo(ctx, chatId, "feat/ours", "refs/heads/theirs");
   assert.equal(res.status, 200);
-  assert.deepEqual([res.body.carry.untaken, res.body.carry.unresolved, res.body.carry.unstaged], [["lock.txt"], [], false]);
-  assert.equal(fs.readFileSync(path.join(res.body.chat.worktree_path, "a.txt"), "utf8"), "mine\n");
+  assert.deepEqual([res.body.carry?.untaken, res.body.carry?.unresolved, res.body.carry?.unstaged], [["lock.txt"], [], false]);
+  assert.equal(fs.readFileSync(path.join(res.body.chat.worktree_path!, "a.txt"), "utf8"), "mine\n");
   assert.equal(git("show", "stash@{0}:lock.txt"), "1\n2\n3\n4\nmine\n");
-  assert.deepEqual(backups(git), [res.body.carry.backup]);
+  assert.deepEqual(backups(git), [res.body.carry?.backup]);
 });
 
 test("そのまま入ったときも控えを残す（退避の一覧には残さない）", async () => {
@@ -106,7 +106,7 @@ test("元の場所から外せなかった新しいファイルは、両方に�
   const { ctx, chatId, repo } = await unwritable();
   const res = await moveTo(ctx, chatId, "feat/copies");
   assert.equal(res.status, 200);
-  assert.equal(fs.readFileSync(path.join(res.body.chat.worktree_path, "ro/new.txt"), "utf8"), "new\n");
+  assert.equal(fs.readFileSync(path.join(res.body.chat.worktree_path!, "ro/new.txt"), "utf8"), "new\n");
   assert.ok(fs.existsSync(path.join(repo, "ro/new.txt")));
   const moved = (await eventsOf(ctx, chatId)).findLast((e) => e.type === "workplace_moved");
   assert.deepEqual(moved?.type === "workplace_moved" && moved.data.copies_left, ["ro/new.txt"]);
@@ -145,8 +145,8 @@ test("ステージの状態を戻せないとき、ステージだけにあっ�
   write("b.txt", "mine\n");
   const res = await moveTo(ctx, chatId, "feat/stage", "refs/heads/theirs");
   assert.equal(res.status, 200);
-  assert.deepEqual([res.body.carry.stage_only, res.body.carry.unstaged, res.body.carry.unresolved], [["a.txt"], true, []]);
-  assert.equal(git("show", `${res.body.carry.backup}^2:a.txt`), "1\nstaged\n3\n");
+  assert.deepEqual([res.body.carry?.stage_only, res.body.carry?.unstaged, res.body.carry?.unresolved], [["a.txt"], true, []]);
+  assert.equal(git("show", `${res.body.carry?.backup}^2:a.txt`), "1\nstaged\n3\n");
   const moved = (await eventsOf(ctx, chatId)).findLast((e) => e.type === "workplace_moved");
   assert.ok(moved?.type === "workplace_moved");
   const note = workplaceMoveNote(moved.data);

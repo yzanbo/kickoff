@@ -9,7 +9,7 @@ import { createNoteAreaMove, type NoteAreaMoveDeps } from "./noteAreaMove";
 type MoveCall = [from: string, fromArea: NoteArea, to: string, toArea: NoteArea];
 
 /** 「設計/案.md」を AI に見せないノートへ入れる（deps で差し替える） */
-function hide(deps: Partial<Pick<NoteAreaMoveDeps, "occupiedBy" | "noteChats">> & { onMove?: () => void }) {
+function hide(deps: Partial<Pick<NoteAreaMoveDeps, "occupiedBy">> & { noteChats?: Partial<NoteAreaMoveDeps["noteChats"]>; onMove?: () => void }) {
   const store = testStore();
   const project = store.projects.create({ name: "案", repo_path: tempDir(), provider: "claude" });
   store.chats.create({ project_id: project.id, provider: "claude", title: "案", status: "completed", note_path: "設計/案.md" });
@@ -26,7 +26,7 @@ function hide(deps: Partial<Pick<NoteAreaMoveDeps, "occupiedBy" | "noteChats">> 
     },
     store,
     occupiedBy: deps.occupiedBy ?? (() => null),
-    noteChats: deps.noteChats ?? { unlink: (_projectId, path) => void unlinked.push(path) },
+    noteChats: { unlink: (_projectId, path) => void unlinked.push(path), clearReservations: async () => {}, ...deps.noteChats },
     forgetImages: (_projectId, path) => void forgotten.push(path),
   });
   const run = (noteChats?: HideNoteChats) => move(project, { from: "設計/案.md", fromArea: "notes", to: "控え/案.md", toArea: "ai_hidden", noteChats });

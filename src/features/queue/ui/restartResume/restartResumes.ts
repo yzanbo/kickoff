@@ -1,6 +1,6 @@
 // 起動したときの再開の確かめ（前回の終了で、作業の途中で止まった・自動で送るまま送信待ちが残ったチャット。答えるまでコアは続けず・送らない）。
 // アプリを開いたときに 1 回読み、答えた・送信待ちが変わった・チャットを消したはサーバーの知らせで直す（確かめを待つチャットは起動したときにしかできない）
-import type { RestartResume } from "@shared/chat/chatLive";
+import { isBusyPhase, type RestartResume } from "@shared/chat/chatLive";
 import type { ServerEvent } from "@/foundation/ui/api/events";
 import { createCell, useCell, type ReduceTable } from "@/foundation/ui/store";
 import { queueApi } from "@/features/queue/ui/api";
@@ -21,14 +21,16 @@ export const reduceRestartResumes: ReduceTable<RestartResume[]> = {
 function applyChatLive(list: RestartResume[], event: ServerEvent<"chat_live">): RestartResume[] {
   const index = list.findIndex((r) => r.chat_id === event.chat_id);
   if (index < 0) return list;
-  const { restart_resume: resume, queue } = event.live;
+  const { restart_resume: resume, queue, phase } = event.live;
   const queued = resume !== null && resume.queued && queue.messages.length > 0;
-  if (!resume || (!queued && !resume.interrupted)) return list.filter((r) => r.chat_id !== event.chat_id);
+  const reserved = resume?.reserved === true;
+  const listed = queued || reserved;
+  if (!resume || (!listed && !resume.interrupted)) return list.filter((r) => r.chat_id !== event.chat_id);
   const prev = list[index];
-  const next = queued
-    ? { interrupted: resume.interrupted, queued, messages: queue.messages, stops: queue.stops }
-    : { interrupted: resume.interrupted, queued, messages: [], stops: [] };
-  if (prev.interrupted === next.interrupted && prev.queued === next.queued && (queued ? prev.messages === queue.messages && prev.stops === queue.stops : prev.messages.length === 0)) return list;
+  const { waiting, handoff_held, workplace_held } = queue;
+  const next = { interrupted: resume.interrupted, queued, reserved, messages: listed ? queue.messages : [], stops: listed ? queue.stops : [], queue: { waiting, handoff_held, workplace_held }, working: isBusyPhase(phase) };
+  const sameWait = prev.queue.waiting === waiting && prev.queue.handoff_held === handoff_held && prev.queue.workplace_held === workplace_held && prev.working === next.working;
+  if (sameWait && prev.interrupted === next.interrupted && prev.queued === next.queued && prev.reserved === next.reserved && (listed ? prev.messages === queue.messages && prev.stops === queue.stops : prev.messages.length === 0)) return list;
   return list.map((r, i) => (i === index ? { ...r, ...next } : r));
 }
 

@@ -19,6 +19,9 @@ test("git worktree list --porcelain を読む（最初が本体。ブランチ�
     { path: "/repo-worktrees/gone", root: "/repo-worktrees/gone", branch: "gone", head: "dddd", main: false, locked: false, prunable: true, folder_missing: false },
   ]);
   assert.deepEqual(parseWorktrees(""), []);
+  // Kickoff の消しかけの印は、利用者のロックに数えない
+  const locked = (reason: string) => parseWorktrees(`worktree /repo\nHEAD aaaa\n\nworktree /w\nHEAD bbbb\nlocked ${reason}`)[1]?.locked;
+  assert.deepEqual([locked("kickoff-removing"), locked("使用中")], [false, true]);
 });
 
 test("履歴の 1 件を読む（親・ブランチの印は空も可。先頭の改行は読み飛ばす）", () => {

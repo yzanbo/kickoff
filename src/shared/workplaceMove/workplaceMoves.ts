@@ -1,7 +1,7 @@
 // 作業場所を移した区切り（記録の workplace_moved）の 1 行と AI への知らせ。区切りの一覧・そのときの作業場所・呼び名は @shared/chat/workplaceBoundaries。
 // コア（AI への知らせ）と画面（区切りの 1 行）とスマホで同じものを使う
 import { providerCan } from "@shared/ai/providers";
-import type { ChatEventDataOf, WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
+import type { CarrySkipped, ChatEventDataOf, WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
 import type { ProviderId } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { folderName, workplaceLabel } from "@shared/chat/workplaceBoundaries";
@@ -38,17 +38,23 @@ function fromTo(data: MoveData): string {
 /** 会話の区切りの 1 行（画面・スマホ） */
 export function workplaceMoveLine(data: MoveData): string {
   const notes: string[] = [];
-  if (data.carried) notes.push("コミットしていない変更も持っていきました", ...(data.carry ? carryLines(data.carry) : []));
+  if (data.carried) notes.push(`コミットしていない変更も持っていきました${data.carried_files?.length ? `: ${fileNames(data.carried_files)}` : ""}`, ...(data.carry ? carryLines(data.carry) : []));
   if (data.backed_up) notes.push(`コミットしていない変更はワークツリーごとゴミ箱に入れました。${TRASH_KEEP_DAYS} 日は戻せます`);
   notes.push(...situationNotes(data));
   return `${REASON_HEADS[data.reason]}: ${fromTo(data)}${notes.length ? `（${notes.join("。")}）` : ""}`;
 }
 
-/** 移したときのまわりの様子（片付けを先にした・持っていけなかったサブモジュール・元の場所で動いているもの・移した先で作業中のチャット。会話の 1 行と AI への知らせで同じ） */
+const SKIPPED_NOTES: Record<CarrySkipped, string> = {
+  moved: "予約したあとに作業場所が変わっていたので、コミットしていない変更は持っていきませんでした",
+  missing: "元の作業場所のフォルダがなくなっていたので、コミットしていない変更は持っていけませんでした",
+};
+
+/** 移したときのまわりの様子（片付けを先にした・変更を持っていかなかった理由・持っていけなかったサブモジュール・元の場所で動いているもの・移した先で作業中のチャット。会話の 1 行と AI への知らせで同じ） */
 function situationNotes(data: MoveData): string[] {
   const notes: string[] = [];
   if (data.after_finish) notes.push("先にワークツリーを片付けてから移しました");
   if (data.base_gone !== undefined) notes.push(`元のブランチ「${data.base_gone}」は消えていたので、予約したときの中身から作りました`);
+  if (data.carry_skipped) notes.push(SKIPPED_NOTES[data.carry_skipped]);
   if (data.submodules_left?.length) notes.push(submodulesNote(data.submodules_left));
   if (data.copies_left?.length) notes.push(`書き込めないフォルダにあるなどで外せず、元の作業場所にも同じものが残っている新しいファイル: ${fileNames(data.copies_left)}`);
   if (data.running?.length) notes.push(`元の作業場所で動いているもの（${data.running.join("、")}）は止めずに残しました`);
@@ -79,6 +85,7 @@ function carriedState(carry: WorkplaceCarry): string {
 function changesNote(data: MoveData): string {
   if (data.carried) return ["元の作業場所のコミットしていない変更は、移した先に持ってきました（元の場所からは消えています）。", ...(data.carry ? [carriedState(data.carry)] : [])].join("\n");
   if (data.backed_up) return "ワークツリーのコミットしていない変更は、ワークツリーごとゴミ箱に入れました（利用者がゴミ箱から戻せます）。";
+  if (data.carry_skipped === "missing") return "";
   if (data.reason === "user" || data.reason === "ai") return "元の作業場所のコミットしていない変更は元の場所に残っていて、移した先にはありません。";
   return "";
 }
