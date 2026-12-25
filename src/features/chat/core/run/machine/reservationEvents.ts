@@ -3,6 +3,7 @@ import { addLater, dropReserved, moveReservedTop } from "@shared/chat/outbox";
 import { isMoveRow, reservedRowOf, type MoveReservation, type ReservedRow, type StatusBefore } from "@shared/chat/reservation";
 import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { answerRestartQueue, deliverNext, heldByNote, parkNow, pumpLater } from "./outbox";
+import { recoveryStep } from "./recovery";
 import { beginReserved, makingReserved, markMoved, patchReserved } from "./reservation";
 import { putBack } from "./sending";
 import { isBusy, providerHandoffAllows } from "./state";
@@ -98,6 +99,8 @@ function startOf(s: ChatRunState, e: Extract<ReservedEvent, { type: "reserved_st
   restoreStatus(row, effects);
   s = { ...s, outbox: moveReservedTop(s.outbox, row.id) };
   if (row.move.stage === "moved") return parked(pumpLater(patchReserved(s, row.id, { wait: null, error: null, untrusted: false }), env, effects));
+  // 自分で移すことを選んだので、止まった作業の再開はやめる（準備を待つ間に残すと、再開が始まる・再開をやめる答えで予約まで止まる）。待つ理由が付くので、下で消す前に行う
+  s = recoveryStep(s, { type: "forget_recovery" }, env, effects);
   // 作りかけ（work）は、用意に入ってから片付ける
   s = patchReserved(s, row.id, { ...e.change, stage: "waiting", wait: null, error: null, fix: null, before: null, cleanup_failed: false, start_pressed: true });
   // 準備を待つなら、押したことを残す（済んだときに、一時停止などを見ずに始める。outbox.ts の pumpLater）

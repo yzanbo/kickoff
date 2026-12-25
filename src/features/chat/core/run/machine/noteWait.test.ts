@@ -5,7 +5,7 @@ import { EMPTY_OUTBOX, newMessage } from "@shared/chat/outbox";
 import { newReservation, reservedRowOf, restoreRow, type MoveReservation } from "@shared/chat/reservation";
 import { step } from "./step";
 import { initialRunState, noCompaction } from "./state";
-import type { ChatRunState, Effect, Env, RunEvent, TurnPhase } from "./types";
+import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnPhase } from "./types";
 
 const env: Env = { now: "2026-12-11T00:00:00.000Z", newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false, trustHold: () => null, workplaceHeld: () => false, noteWait: () => null };
 const waiting: Partial<Env> = { noteWait: () => "話者の分析が終わったら" };
@@ -119,6 +119,52 @@ test("ノートの準備の間に押した［移って始める］は、準備�
   }
   // 押していない予約は、準備が済んでも止まったまま
   assert.deepEqual(kinds(run({ ...queued(reserved()), outbox: { ...EMPTY_OUTBOX, later: [reserved()], paused: true } }, [{ type: "send_next" }], {}).effects), []);
+});
+
+/** 押したあとの出来事と、準備が済んだときに予約が始まるか。押したあとで「止める」と伝えたものだけが始まらない */
+const QUEUE = (...commands: Extract<RunEvent, { type: "queue" }>["commands"]): RunEvent => ({ type: "queue", commands });
+const AFTER_PRESS: [name: string, starts: boolean, events: RunEvent[]][] = [
+  ["何もしない", true, []],
+  ["送信待ちを止める", false, [QUEUE({ op: "set_paused", paused: true })]],
+  ["止めてから、自動で送るに戻す", true, [QUEUE({ op: "set_paused", paused: true }), QUEUE({ op: "set_paused", paused: false })]],
+  ["自動で送るを選ぶ", true, [QUEUE({ op: "set_paused", paused: false })]],
+  ["いちばん上に一時停止を挟む", false, [QUEUE({ op: "set_stops", stops: [0] })]],
+  ["予約のあとに一時停止を挟む", true, [QUEUE({ op: "set_stops", stops: [1] })]],
+  ["予約のあとに一時停止を付ける", true, [QUEUE({ op: "stop_after", id: "予約", stop: true })]],
+  ["後ろの指示と入れ替える", false, [QUEUE({ op: "set_stops", stops: [1] }), QUEUE({ op: "move", ids: ["予約"], to: { index: 1 } })]],
+  ["一時停止の下へ動かす", false, [QUEUE({ op: "set_stops", stops: [1] }), QUEUE({ op: "move", ids: ["予約"], to: "bottom" })]],
+  ["後ろの指示を消す", true, [QUEUE({ op: "remove", ids: ["後ろ"] })]],
+  ["後ろの指示を直す", true, [QUEUE({ op: "edit", id: "後ろ", text: "直した" })]],
+  ["圧縮を足す", true, [QUEUE({ op: "add_action", action: "compact", after: null })]],
+  ["起動したときの確かめに、止めておくと答える", false, [{ type: "answer_restart", action: "pause", agents: [], workflows: [] }]],
+  ["準備の失敗などで、Kickoff が送信待ちを止める", false, [{ type: "set_paused", paused: true }]],
+  ["取りやめる", false, [{ type: "reserved_cancel", id: "予約" }]],
+  ["止まった作業の再開をやめると答える", true, [{ type: "answer_recovery", allow: false }]],
+  ["止まった作業のことを忘れる（消去など）", true, [{ type: "forget_recovery" }]],
+  ["つながる", true, [{ type: "online" }]],
+];
+
+/** 押す前の送信待ち */
+const BEFORE_PRESS: [name: string, state: () => ChatRunState][] = [
+  ["止まって待つ予約だけ", () => queued(reserved({ wait: "stopped" }), row("後ろ"))],
+  ["全体を止めている", () => ({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [reserved(), row("後ろ")], paused: true } })],
+  ["予約の上に一時停止がある", () => ({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [reserved(), row("後ろ")], stops: [0] } })],
+  ["起動したときの確かめが出ている", () => ({ ...queued(reserved({ wait: "restarted" }), row("後ろ")), gates: { ...initialRunState().gates, restart: { interrupted: false, queued: true } } })],
+  ["止まった作業を再開するか聞いている", () => ({ ...queued(reserved(), row("後ろ")), gates: { ...initialRunState().gates, recovery: gateAt({ at: "asking" }) } })],
+  ["つながるのを待っている", () => ({ ...queued(reserved(), row("後ろ")), gates: { ...initialRunState().gates, recovery: gateAt({ at: "wait", for: { kind: "online" }, then: "resume" }) } })],
+];
+const gateAt = (step: RecoveryGate["step"]): RecoveryGate => ({ reason: "reconnect", holds: true, step, attempts: 0, agents: {}, workflows: [] });
+
+test.each(BEFORE_PRESS.flatMap(([before, state]) => AFTER_PRESS.map(([after, starts, events]) => [before, after, starts, state, events] as const)))("準備を待つ間に［移って始める］を押す（%s）→ %s → 準備が済んだら始まるか: %s", (before, _after, starts, state, events) => {
+  const pressed = run(state(), [{ ...start, confirmed: true }]);
+  // 押したら、止まった作業の再開はやめる（移した先で、前の場所の続きを頼まない）
+  assert.deepEqual([pressed.s.phase.kind, pressed.s.gates.recovery, kinds(pressed.effects)], ["idle", null, before.includes("聞いている") ? ["withdraw_ask"] : []]);
+  // 確かめが出ていないときの答えは届かない
+  if (events[0]?.type === "answer_restart" && !pressed.s.gates.restart) return;
+  const later = run(pressed.s, events);
+  assert.ok(!kinds(later.effects).some((k) => k === "run_reserved" || k.startsWith("start:")));
+  const done = run(later.s, [{ type: "send_next" }], {});
+  assert.equal(kinds(done.effects).includes("run_reserved"), starts, JSON.stringify(later.s.outbox));
 });
 
 test("［移って始める］を押したあとで、送信待ちを止めた・別の作業が途中で止まったら、押したことにしない", () => {

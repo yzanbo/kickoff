@@ -127,7 +127,7 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
       if (effect.do === "run_reserved") {
         // 終了に入っていれば始めない（段階は「用意に入った」のまま残り、次の起動で人に聞く）
         if (closing) return;
-        // 自分で移すことを選んだ: 止まった作業の再開の段取りをやめる（移した先で、前の場所の続きを頼まない）
+        // 止まった作業の再開の段取りをやめる（移した先で、前の場所の続きを頼まない。［移って始める］では、押した時点でやめている）
         shell.dispatch(chatId, { type: "forget_recovery" });
         begin(chatId, async (signal) => {
           const end = await make(chatId, effect.item, signal);

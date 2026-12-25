@@ -1,6 +1,6 @@
 // 送信待ち・預かりを変える命令（QueueCommand）と、その純粋な当て方 applyQueueCommand。コアが API の操作をこれに通す（画面とスマホも読める）
 import { isIndependentQueueRow, queueActionOf } from "./queueActions";
-import { isPinnedRow } from "./reservation";
+import { isPinnedRow, unpressStart } from "./reservation";
 import { addAction, clearLater, editRow, mergeLater, moveMany, moveOne, removeRows, setPaused, setStopAfter, setStops, type Outbox, type OutboxEnv } from "./outbox";
 import { QUEUE_ACTION_LABELS, type Attachment, type QueueAction, type QueuedMessage } from "./types";
 
@@ -44,6 +44,18 @@ export function crossesReserved(later: readonly QueuedMessage[], ids?: readonly 
 
 /** 命令を当てた箱（当てられなければ理由。変えるものがなければ同じ箱） */
 export function applyQueueCommand(box: Outbox, cmd: QueueCommand, env: OutboxEnv): Outbox | QueueReject {
+  const next = applied(box, cmd, env);
+  return isQueueReject(next) || !heldMore(box, next) ? next : { ...next, later: unpressStart(next.later) };
+}
+
+/** 準備を待つ間に［移って始める］を押した予約の手前に、一時停止の線が増えたか・予約を後ろへ動かしたか（全体を止めるのは outbox.ts の setPaused が見る） */
+function heldMore(before: Outbox, after: Outbox): boolean {
+  const at = (box: Outbox) => box.later.findIndex((m) => m.move?.start_pressed);
+  const lines = (box: Outbox) => box.stops.filter((k) => k <= at(box)).length;
+  return at(before) >= 0 && (at(after) > at(before) || lines(after) > lines(before));
+}
+
+function applied(box: Outbox, cmd: QueueCommand, env: OutboxEnv): Outbox | QueueReject {
   switch (cmd.op) {
     case "add_action":
       return addAction(box, cmd.action, cmd.after, env) ?? MISSING;
@@ -67,16 +79,10 @@ export function applyQueueCommand(box: Outbox, cmd: QueueCommand, env: OutboxEnv
     case "stop_after":
       return setStopAfter(box, cmd.id, cmd.stop) ?? MISSING;
     case "set_paused":
-      return setPaused(cmd.paused ? unpressStart(box) : box, cmd.paused);
+      return setPaused(box, cmd.paused);
     case "clear":
       return clearLater(box);
   }
-}
-
-/** 送信待ちを止めたら、準備を待つ間に押した［移って始める］も取り消す（残すと、止めたのに予約が始まる） */
-function unpressStart(box: Outbox): Outbox {
-  if (!box.later.some((m) => m.move?.start_pressed)) return box;
-  return { ...box, later: box.later.map((m) => (m.move?.start_pressed ? { ...m, move: { ...m.move, start_pressed: false } } : m)) };
 }
 
 /** 並べ替える（index は 1 件を移したあとの位置） */

@@ -1,7 +1,7 @@
 // 1 つのチャットの出す箱（Outbox）の純粋な操作。コアの実行が持ち、変わるたびに丸ごと保存して画面に配る。型と純粋な関数のみ
 import { moveToSlot, normalizeStops, remapStops, removeStopOnce, type QueueSlot } from "./queueStops";
 import { isIndependentQueueRow, isQueueAction, queueActionOf } from "./queueActions";
-import { isPinnedRow, restoreRow } from "./reservation";
+import { isPinnedRow, restoreRow, unpressStart } from "./reservation";
 import type { MessageMarks } from "./chatEvent";
 import type { Attachment, QueueAction, QueuedMessage, QueueGateMeta, RunOptionsPatch } from "./types";
 
@@ -116,8 +116,10 @@ export function setStopAfter(box: Outbox, id: string | null, stop: boolean): Out
   return box.stops.includes(index + 1) ? box : setStops(box, [...box.stops, index + 1]);
 }
 
-/** 止めておくかを切り替える（列が空なら止めない）。自動で送るに戻したら、先頭の上の線を 1 本越えて次の線まで送る */
+/** 止めておくかを切り替える（列が空なら止めない）。自動で送るに戻したら、先頭の上の線を 1 本越えて次の線まで送る。止めるなら、準備を待つ間に押した［移って始める］も取り消す */
 export function setPaused(box: Outbox, paused: boolean): Outbox {
+  const later = paused ? unpressStart(box.later) : box.later;
+  if (later !== box.later) box = { ...box, later };
   const next = paused && box.later.length > 0;
   if (next === box.paused) return box;
   return { ...box, paused: next, stops: next ? box.stops : removeStopOnce(box.stops, 0) };
