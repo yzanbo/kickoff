@@ -4,7 +4,7 @@ import { test } from "vitest";
 import type { MoveReservation } from "@shared/chat/reservation";
 import { settle } from "@shared/foundation/testing/async";
 import { until } from "@/app/core/testing/testCore";
-import type { ChatQueueGate } from "@/features/chat/core/ports";
+import type { ChatQueueGate, ProviderHandoffPort } from "@/features/chat/core/ports";
 import { ReservedMoveError } from "@/features/chat/core/reservedMover";
 import { createChatRunner } from "@/features/chat/core/run/runner";
 import { NEW, setupReserved, WORK } from "@/features/chat/core/run/testing/reservedChat";
@@ -155,6 +155,35 @@ test("用意の途中でアプリを終える: 片付けず行も段階も変え
   assert.deepEqual([order, again[0].work, next.reservationOf(id)?.move.wait], [["片付け", "用意"], null, "failed"]);
   assert.equal(next.live(id).restart_resume, null, "答えたら、確かめから外れる");
   assert.equal(store.projects.get(project.id)?.id, project.id);
+});
+
+test("起動したときの再開の確かめ: 予約の行のボタンが決まる様子（引き継ぎ・片付け中・作業中）を、チャットの様子と同じに添える", async () => {
+  const { runner, store, approvals, providers, usage, id, gates, making, runs } = await setupReserved();
+  await making();
+  runs[0].make();
+  await runner.turnEndWork.settle();
+  runner.shutdown();
+  const handoff = { held: false };
+  const providerHandoff = { pending: () => (handoff.held ? { eventId: 1, state: "uncertain", provider: "claude" } : null), onBoot: () => {} } as unknown as ProviderHandoffPort;
+  const next = createChatRunner({ store, approvals, providers, usage, providerHandoff });
+  await settle();
+  const seen = () => {
+    const [{ queue, working }] = next.restartResumes();
+    return { waiting: queue.waiting, handoff: queue.handoff_held, workplace: queue.workplace_held === true, working };
+  };
+  const still = { waiting: "reservation", handoff: false, workplace: false, working: false };
+  assert.deepEqual(seen(), still);
+  handoff.held = true;
+  assert.equal(seen().handoff, true);
+  handoff.held = false;
+  const hold = next.holdWorkplace({ roots: [], chatIds: [id] });
+  assert.equal(seen().workplace, true);
+  hold.release();
+  await next.message(id, { text: "先にこちら" });
+  await until(() => gates.length === 2);
+  assert.equal(seen().working, true);
+  gates[1]();
+  await until(() => !next.isBusy(id));
 });
 
 test("会話を写し始めてからアプリを終える: 移り終えるのを待ち、頼む文は送らずに残す", async () => {

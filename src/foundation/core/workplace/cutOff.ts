@@ -79,9 +79,8 @@ export async function markRemoving(repo: string, root: string, { halfMade, own }
     await fs.writeFile(path.join(admin, "locked"), `${REMOVING}\n`);
     return true;
   }
-  if (await git(repo).ok(["worktree", "lock", "--reason", REMOVING, root])) return true;
-  await fs.rm(path.join(admin, NOTE), { force: true });
-  return false;
+  // 付けられなくても、控えはそのままでよい（印と段階が合わない控えとは比べない。noteOf）
+  return git(repo).ok(["worktree", "lock", "--reason", REMOVING, root]);
 }
 
 /**
@@ -155,11 +154,10 @@ interface StatusLine {
   staged: boolean;
 }
 
-/** 「1 XY sub mH mI mW hH hI パス」・ぶつかったものは「u XY sub m1 m2 m3 mW h1 h2 h3 パス」・新しいものは「? パス」・無視しているものは「! パス」。「# 」は利用者の設定で出る見出し */
-function parseStatus(line: string): StatusLine[] {
-  if (line.startsWith("# ")) return [];
-  if (line.startsWith("? ") || line.startsWith("! ")) return [{ kind: line[0] === "?" ? "new" : "ignored", file: line.slice(2), staged: false }];
-  return [{ kind: "tracked", file: line.split(" ").slice(line.startsWith("u ") ? 10 : 8).join(" "), staged: line[2] !== "." }];
+/** 「1 XY sub mH mI mW hH hI パス」・ぶつかったものは「u XY sub m1 m2 m3 mW h1 h2 h3 パス」・新しいものは「? パス」・無視しているものは「! パス」。見出し（「# 」）は出さない（STATUS_ARGS） */
+function parseStatus(line: string): StatusLine {
+  if (line.startsWith("? ") || line.startsWith("! ")) return { kind: line[0] === "?" ? "new" : "ignored", file: line.slice(2), staged: false };
+  return { kind: "tracked", file: line.split(" ").slice(line.startsWith("u ") ? 10 : 8).join(" "), staged: line[2] !== "." };
 }
 
 /** コミットとの違いを読む。real = 索引がある（取り出し終える前はない） */
@@ -171,7 +169,7 @@ async function statusOf(admin: string, root: string, sha: string | null, scope: 
   const run: RunGit = (args, opts) => git(root).run(["--git-dir", admin, "--work-tree", root, ...args], { ...opts, env });
   if (!real) await run(["read-tree", sha ?? "HEAD"]);
   const out = await run(["status", ...STATUS_ARGS, "--no-renames", ...scope]);
-  return { real, run, lines: nulList(out).flatMap(parseStatus) };
+  return { real, run, lines: nulList(out).map(parseStatus) };
 }
 
 /** 途中で切れたせいの違いか: ファイルがない・取り出している途中で切れて、コミットの中身の途中までしかない（利用者が書いた中身は含まないので、消しても失わない） */

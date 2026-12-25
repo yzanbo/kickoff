@@ -95,8 +95,6 @@ const realEnv = (): ReturnedDraftsEnv => ({ here: thisWindowId(), timers: realTi
 /** 戻す文を受け取り始める（どのウィンドウも、パネルの店と入力欄の下書きを入れたあとに 1 回）。やめるときは返り値を呼ぶ */
 export function startReturnedDrafts({ here, timers, take, exclusive, list, tell }: ReturnedDraftsEnv = realEnv()): () => void {
   const main = here === MAIN_WINDOW_ID;
-  /** 受け取り中・待っているもの（知らせと、つなぎ直したときの一覧の両方で届いても 1 回だけ扱う） */
-  const handling = new Set<number>();
   /** 戻せなかったと知らせたもの（つなぎ直すたびに知らせない） */
   const unsaved = new Set<number>();
   let stopped = false;
@@ -171,9 +169,8 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
     if (!stopped) await run();
   };
 
+  /** 同じものが 2 回届いても（知らせと、つなぎ直したときの一覧）よい: 下書きのキーは同じで、受け取れるのは 1 回だけ */
   const settle = async (draft: ReturnedDraft): Promise<void> => {
-    if (handling.has(draft.id)) return;
-    handling.add(draft.id);
     try {
       const { chat_id, body } = draft;
       if (chat_id !== null) {
@@ -191,8 +188,6 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
       }
     } catch {
       // 受け取れなかったものはコアに残っている（つなぎ直したときにもう一度読む）
-    } finally {
-      handling.delete(draft.id);
     }
   };
   /** 受け取れたのに答えが届かなかった分の、足した印を外す（足している途中のウィンドウと重ならないように、1 つずつ見る） */

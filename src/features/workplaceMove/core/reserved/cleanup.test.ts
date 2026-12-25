@@ -192,6 +192,10 @@ test("片付けずに外すときは、ワークツリーと変更の場所を�
   const text = await leaveWork(t.repo, t.work);
   assert.ok(text.includes(t.folder) && text.includes(t.work.carry!.tag), text);
   assert.doesNotMatch(t.git("worktree", "list", "--porcelain"), /locked/);
+  // もうあったワークツリーの印は、ほかの誰かが消している途中のもの
+  t.git("worktree", "lock", "--reason", "kickoff-removing", t.folder);
+  await leaveWork(t.repo, { ...t.work, how: "reused" });
+  assert.match(t.git("worktree", "list", "--porcelain"), /locked kickoff-removing/);
 });
 
 /** 変更を持っていき、post-checkout のフックが無視するフォルダを作ったワークツリーで、消すのに 1 回失敗したところ */

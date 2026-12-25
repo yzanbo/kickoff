@@ -144,6 +144,18 @@ test("取り出しのフックが作ったものは、直後の控えと同じ�
   assert.equal(await t.touched(), true);
 });
 
+test("いまの様子を控え直せなかったら、前の控えも残さない（古い控えと比べて、手が入ったかを誤らない）", async () => {
+  const t = made({ hook: "mkdir -p dist; echo 1 > dist/out.js" });
+  await noteAdded(t.repo, t.root, own);
+  assert.equal(await t.touched(), false);
+  const index = path.join(t.repo, ".git", "worktrees", "w", "index");
+  const saved = fs.readFileSync(index);
+  fs.writeFileSync(index, "壊れた");
+  await noteAdded(t.repo, t.root, own);
+  fs.writeFileSync(index, saved);
+  assert.equal(await t.touched(), true);
+});
+
 test("消し始める前からあった .env（無視していないもの・写したもの）も、そのあとで直せば残す", async () => {
   for (const name of [".env.local", ".env"]) {
     const t = made();
@@ -153,6 +165,20 @@ test("消し始める前からあった .env（無視していないもの・写
     t.put(name, "P=1\nMINE=1\n");
     assert.equal(await t.touched(), true, name);
   }
+});
+
+test("消し始めの控えを書いたところで切れ、印がまだ付いていなければ、その控えとは比べない（控えの中にあるだけの、利用者のファイルを消さない）", async () => {
+  const t = made();
+  t.put("mine.txt", "自分の\n");
+  await markRemoving(t.repo, t.root, { halfMade: false, own });
+  t.git("worktree", "unlock", t.root);
+  assert.equal(await t.touched(), true);
+
+  const half = made({ adding: true });
+  half.put("mine.txt", "自分の\n");
+  await markRemoving(half.repo, half.root, { halfMade: true, own });
+  fs.writeFileSync(path.join(half.repo, ".git", "worktrees", "w", "locked"), "initializing");
+  assert.equal(await half.touched(), true);
 });
 
 test("サブモジュールの変更を見ない設定でも、中を直していれば残す", async () => {
@@ -182,6 +208,12 @@ test("途中で止まったものを残したら、欠けたファイルが戻�
     fs.rmSync(t.at("b.txt"));
     assert.deepEqual([await problem(), await cutOffWorktree(t.repo, t.root)], [null, null], stage);
   }
+});
+
+test("途中で止まったものを残したあとで、利用者が消すと決めて（ステージして）消したファイルは、欠けたうちに数えない", async () => {
+  const t = await STAGES.消しかけを残したあと();
+  gitIn(t.root)("rm", "-q", "b.txt");
+  assert.equal(await unfinishedProblem(t.repo, { root: t.root, branch: "x" }), null);
 });
 
 test("使い始めない理由: 作っている途中・消している途中なら返し、ふつうのワークツリーと本体は、ファイルを消していても返さない", async () => {
