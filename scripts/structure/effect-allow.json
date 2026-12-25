@@ -10,7 +10,6 @@
   "mobile/src/state/hosts.tsx": "ほかのウィンドウかメインプロセス",
   "src/app/renderer/App.tsx": "React の外の店か登録表",
   "src/app/renderer/PopoutApp.tsx": "React の外の店か登録表",
-  "src/features/ai/ui/options/useChatOptions.ts": "0117 でなくす",
   "src/features/ai/ui/settings/connectionRecheck.ts": "React の外の店か登録表",
   "src/features/ai/ui/usage/OverageBadge.tsx": "React の外の店か登録表",
   "src/features/aiConfig/ui/useAiConfigPane.ts": "読み込みの答え、サーバーからの知らせ、React の外の店か登録表",
