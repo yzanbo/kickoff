@@ -107,12 +107,8 @@ export function useAskedToolPanelWorktree(projectId: number | undefined, enabled
 export const toolPanelWorktreeAnswerHost: AppHost = {
   id: "projects.toolPanelWorktreeAnswer",
   windows: "both",
-  useEffect: () =>
-    useEffect(
-      () =>
-        onWindowMessage("toolPanelWorktreeAsk", ({ projectId, asker }) => {
-          if (drawsToolPanel()) postWindowMessage("toolPanelWorktreeIs", { projectId, asker, worktree: toolPanelWorktreeOf(projectId) ?? null });
-        }),
-      [],
-    ),
+  start: () =>
+    onWindowMessage("toolPanelWorktreeAsk", ({ projectId, asker }) => {
+      if (drawsToolPanel()) postWindowMessage("toolPanelWorktreeIs", { projectId, asker, worktree: toolPanelWorktreeOf(projectId) ?? null });
+    }),
 };

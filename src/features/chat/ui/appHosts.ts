@@ -2,11 +2,11 @@
 // 中央・右の欄のチャットの表示選択の監視・別ウィンドウへの受け渡し
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { useAiOpenRequests } from "./open/aiOpenRequests";
-import { useMainChatSelectionHost, usePopoutChatSelectionHost } from "./selection/chatSelection";
+import { receiveChatSelection, useMainChatSelectionHost } from "./selection/chatSelection";
 
 export const aiOpenRequestsHost: AppHost = { id: "aiOpenRequests", windows: "main", useEffect: useAiOpenRequests };
 
 export const chatSelectionHosts: AppHost[] = [
   { id: "chat.selectionMain", windows: "main", useEffect: useMainChatSelectionHost },
-  { id: "chat.selectionPopout", windows: "popout", useEffect: usePopoutChatSelectionHost },
+  { id: "chat.selectionPopout", windows: "popout", start: receiveChatSelection },
 ];

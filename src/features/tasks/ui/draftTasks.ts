@@ -1,5 +1,4 @@
 // 送る前の新しいチャット（下書き）がつなぐタスクの片付け（消したタスクの番号のまま送ると、コアに断られるため）
-import { useEffect } from "react";
 import { onServerEvent } from "@/foundation/ui/api/events";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { watchDraftLinks } from "@/features/composer/ui";
@@ -18,4 +17,4 @@ export const watchDraftTasks = (): (() => void) =>
   });
 
 /** アプリの根に置く物（下書きは全ウィンドウで共有なので、メインのウィンドウだけ） */
-export const draftTasksHost: AppHost = { id: "tasks.draftTasks", windows: "main", useEffect: () => useEffect(watchDraftTasks, []) };
+export const draftTasksHost: AppHost = { id: "tasks.draftTasks", windows: "main", start: watchDraftTasks };

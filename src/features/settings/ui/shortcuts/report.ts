@@ -1,7 +1,6 @@
 // いまのショートカットの一覧をコアに知らせる（AI の list_shortcuts が読む。コアは覚えるだけ）:
 // 開いたとき・変えたキーが変わったとき（ほかのウィンドウで変えたときも）・ほかのアプリの上でも効くキー（アプリの設定）が変わったとき・
 // コアにつなぎ直したとき（コアが起動し直すと忘れるため）
-import { useEffect } from "react";
 import { commands, readKeyOverrides, subscribeKeyOverrides } from "@/foundation/ui/commands";
 import { onServerOpen } from "@/foundation/ui/api/events";
 import { settingsStore } from "@/foundation/ui/settings/appSettings";
@@ -26,19 +25,17 @@ function report(): void {
   void shortcutsApi("PUT /api/shortcuts", { body: { rows } }).catch(() => {});
 }
 
-/** メインのウィンドウの殻で呼ぶ（一覧は 1 つなので、別ウィンドウからは知らせない） */
-export function useShortcutsReport(): void {
-  useEffect(() => {
-    report();
-    const offKeys = subscribeKeyOverrides(report);
-    const offOpen = onServerOpen(report);
-    const offSettings = settingsStore.subscribe(() => {
-      if (JSON.stringify(globalRows()) !== lastGlobal) report();
-    });
-    return () => {
-      offKeys();
-      offOpen();
-      offSettings();
-    };
-  }, []);
+/** メインのウィンドウだけ（一覧は 1 つなので、別ウィンドウからは知らせない） */
+export function startShortcutsReport() {
+  report();
+  const offKeys = subscribeKeyOverrides(report);
+  const offOpen = onServerOpen(report);
+  const offSettings = settingsStore.subscribe(() => {
+    if (JSON.stringify(globalRows()) !== lastGlobal) report();
+  });
+  return () => {
+    offKeys();
+    offOpen();
+    offSettings();
+  };
 }

@@ -1,6 +1,5 @@
 // 右の欄で見えている子チャットを、パネルを自分で持つ別ウィンドウ（ツールパネルの別ウィンドウ・画面だけの別ウィンドウ）へ届ける。
 // サイドバーの別ウィンドウの panelFollow は、受けたウィンドウのパネルを写しの店にする（setPanelReplica）ので、自分のパネルを操作するこれらのウィンドウには付けられない
-import { useEffect } from "react";
 import { parsePopout } from "@/foundation/ui/navigation/popout";
 import { onWindowMessage, postWindowMessage, type WindowMessageMap } from "@/foundation/ui/navigation/windowBus";
 import { createCell } from "@/foundation/ui/store";
@@ -51,11 +50,8 @@ export function receiveVisibleChildChats(
   };
 }
 
-/** 殻の hook: ツールパネルの別ウィンドウと画面だけの別ウィンドウだけで受ける（ほかの別ウィンドウは送るのが止まると古い並びが残るため受けない） */
-export function useVisibleChildChatsReceiver(): void {
-  useEffect(() => {
-    const kind = parsePopout(location.hash)?.kind;
-    if (kind !== "side" && kind !== "view") return;
-    return receiveVisibleChildChats();
-  }, []);
+/** ツールパネルの別ウィンドウと画面だけの別ウィンドウだけで受ける（ほかの別ウィンドウは送るのが止まると古い並びが残るため受けない） */
+export function startVisibleChildChatsReceiver(): (() => void) | undefined {
+  const kind = parsePopout(location.hash)?.kind;
+  return kind === "side" || kind === "view" ? receiveVisibleChildChats() : undefined;
 }

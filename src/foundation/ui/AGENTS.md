@@ -6,10 +6,10 @@
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
 - `query/`: `useQuery`（1 つの部品だけが読む値）。`api/`: `client(contract)`（呼び手は各機能の `ui/api.ts`・`ui/api/`。束ねない）・`serverApi`（接続の状態）・SSE の `useServerConnection`・`useServerEvent` / `onServerEvent`
 - `storage/`: `defineSettings(機能, {…})`（機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`writeSettingAfter`・`draftText`
-- `navigation/`: ルーター `router`（`useRoute`）・`open`（部品は `openScope`）・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・`windowId`・`windowPlace`・`windowBus`・`windowRequests`・`mainWindow`・`navigationHistory`
+- `navigation/`: ルーター `router`（`useRoute`）・`open`（部品は `openScope`）・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・`windowId`・`windowPlace`・`windowBus`・`windowRequests`・`mainWindow`・`navigationHistory`・`openRequest`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・`reveal`・`drawio/`
-- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useNow`・`useFieldMemory`・`useNamedViews`・`useOpenRequest`・`usePendingRequest`・`useModalDialog`・`useRenderFrame`（`kit/RenderFrameView`）
+- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useNow`・`useFieldMemory`・`useNamedViews`・`usePendingRequest`・`useModalDialog`・`useRenderFrame`（`kit/RenderFrameView`）
 - `lib/`（`keys`・`overlays`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`AGENTS.md`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`
 
 ## 決まり

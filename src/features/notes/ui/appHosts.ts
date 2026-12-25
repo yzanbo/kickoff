@@ -1,5 +1,4 @@
 // notes がアプリの根に置く物: 別ウィンドウから頼まれたノートを開く受け手・動かした・ゴミ箱に入れた・消したプロジェクトのノートの付け替えと片付け
-import { useEffect } from "react";
 import { onServerEvent } from "@/foundation/ui/api/events";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { focusWindow } from "@/foundation/ui/navigation/openPopouts";
@@ -18,28 +17,24 @@ import { areaOrNotes } from "@shared/notes/areas";
  * 別ウィンドウ（チャット・ノートの「ノートで開く」・⌘K）から頼まれたノートを、このウィンドウで開く。見せるノートは、メインのウィンドウの画面・欄に開いたら
  * メインのウィンドウを前に出す（ツールパネルの別ウィンドウに開いたら、そちらが前に出る。どこに見せたかは showNote が返す。projects の toolViewShow の受け手と同じ）
  */
-function useNoteWindowMessages() {
-  useEffect(() => {
-    const offs = [
-      onWindowMessage("openNote", (m) => openNoteFromChat(m)),
-      onWindowMessage("showNote", ({ projectId, area, path, line }) => {
-        if (!showNote(projectId, path, { area, ...(line ? { line } : {}) })) return;
-        revealPage();
-        focusWindow(MAIN_WINDOW_ID);
-      }),
-    ];
-    return () => offs.forEach((off) => off());
-  }, []);
+function receiveNoteWindowMessages() {
+  const offs = [
+    onWindowMessage("openNote", (m) => openNoteFromChat(m)),
+    onWindowMessage("showNote", ({ projectId, area, path, line }) => {
+      if (!showNote(projectId, path, { area, ...(line ? { line } : {}) })) return;
+      revealPage();
+      focusWindow(MAIN_WINDOW_ID);
+    }),
+  ];
+  return () => offs.forEach((off) => off());
 }
 
 // ゴミ箱に入れた知らせはコアから全部のウィンドウに届くので、どのウィンドウも自分のタブだけを閉じる
-function useTrashedNoteTabs() {
-  useEffect(() => onServerEvent("notes", (e) => void (e.trashed && closeTrashedNoteTabs(e.project_id, areaOrNotes(e.area), e.trashed))), []);
-}
+const watchTrashedNotes = () => onServerEvent("notes", (e) => void (e.trashed && closeTrashedNoteTabs(e.project_id, areaOrNotes(e.area), e.trashed)));
 
 export const notesHosts: AppHost[] = [
-  { id: "notes.windowMessages", windows: "main", useEffect: useNoteWindowMessages },
-  { id: "notes.trashedTabs", windows: "both", useEffect: useTrashedNoteTabs },
+  { id: "notes.windowMessages", windows: "main", start: receiveNoteWindowMessages },
+  { id: "notes.trashedTabs", windows: "both", start: watchTrashedNotes },
   // ノートを動かした・ゴミ箱に入れた知らせ（画面の操作でも AI の move_note・kickoff-trash でも、コアの notes に付く）で、
   // 覚えている選んだノート・開いているフォルダ・タブ・書きかけを付け替える・片付ける（ほかのウィンドウへは followMovedNote が知らせる）
   // パスは知らせの置き場のフォルダからの相対（置き場をまたいで動かしたら行き先の置き場 to_area が付く）

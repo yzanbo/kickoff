@@ -31,5 +31,5 @@ Electron のメインプロセスと preload の土台。ウィンドウ・OS �
 - ウィンドウの位置と大きさは userData の `window-bounds.json` に覚え、開く画面の作業領域に収める。メインの最小は 721×480（4 分割に収め、縦 1 列にしない）。
 - コンパイルキャッシュは `~/Library/Caches` に置かない（AI の砂場が書ける）。
 - `statusTray` の補助コマンドは標準入力が閉じたら終わり、落ちたら `restartDelay` で起こす。
-- 作ったばかりのウィンドウは IPC の知らせを落とす。開かせるものは `app/openRequest.ts` が持ち、画面が `useOpenRequest` で引く。
+- 作ったばかりのウィンドウは IPC の知らせを落とす。開かせるものは `app/openRequest.ts` が持ち、画面が `startOpenRequest` で引く。
 - 製品版の画面はコアが配る（`@/foundation/core/http/rendererCache.ts`）。`src/app/renderer/public/assets/` に置かない。

@@ -1,4 +1,4 @@
-// updates が設定に出すもの: 節「Kickoff について」（バージョンと更新）と、節が自分で描く項目・ダイアログのいちばん上の更新の知らせ・⚙ の印・メインの知らせを受ける殻の hook
+// updates が設定に出すもの: 節「Kickoff について」（バージョンと更新）と、節が自分で描く項目・ダイアログのいちばん上の更新の知らせ・⚙ の印・メインの知らせを受ける見張り
 import { Info } from "lucide-react";
 import { ABOUT_DRAWN_ITEMS, ABOUT_SECTION_NAME } from "@shared/updates/settingsNames";
 import type { SettingsSectionDef, SettingsSlotDef } from "@/features/settings/ui";
@@ -6,7 +6,7 @@ import { drawnSettingsItems, SETTINGS_SLOTS } from "@/features/settings/ui";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { AboutSettings } from "./AboutSettings";
 import { UpdateBadge, UpdateNotice } from "./UpdateNotice";
-import { useUpdatesBridge } from "./updatesStore";
+import { startUpdatesBridge } from "./updatesStore";
 
 export const aboutSection: SettingsSectionDef = { ...ABOUT_SECTION_NAME, icon: Info, order: 180, Component: AboutSettings };
 export const aboutItems = drawnSettingsItems(ABOUT_DRAWN_ITEMS);
@@ -14,4 +14,4 @@ export const aboutItems = drawnSettingsItems(ABOUT_DRAWN_ITEMS);
 export const updateNoticeSlot: SettingsSlotDef = { id: "updates.notice", slot: SETTINGS_SLOTS.dialogTop, order: 10, Component: UpdateNotice };
 export const updateBadgeSlot: SettingsSlotDef = { id: "updates.badge", slot: SETTINGS_SLOTS.buttonBadge, order: 10, Component: UpdateBadge };
 
-export const updatesHost: AppHost = { id: "updates", windows: "main", useEffect: useUpdatesBridge };
+export const updatesHost: AppHost = { id: "updates", windows: "main", start: startUpdatesBridge };
