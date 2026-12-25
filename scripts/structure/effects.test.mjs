@@ -49,6 +49,12 @@ test("すり抜けやすい書き方も見つける（親の setX・set で始�
   // 呼んだ関数の中・その場で呼ぶ関数の中に書いた関数も読む
   assert.deepEqual(found("useEffect(() => { go(); }, [a]);", "  const go = () => { const inner = () => setA(1); inner(); };\n"), ["inside"]);
   assert.deepEqual(found("useEffect(() => { (() => { const inner = () => setA(1); inner(); })(); }, [a]);"), ["inside"]);
+  // 引数が同じ名前を隠していれば、渡された物を呼んでいる。返す値を使わずに呼んだ関数の中の return f() も、f を呼んだのと同じ
+  const nested = "  const cb = () => setA(1);\n  const each = (cb) => { cb(); };\n  const send = () => { return items.save(a); };\n  const calc = () => { return items.pick(a); };\n";
+  assert.deepEqual(found("useEffect(() => { each(() => items.stop()); }, [a]);", nested), []);
+  assert.deepEqual(found("useEffect(() => { send(); setA(1); }, [a]);", nested), []);
+  assert.deepEqual(found("useEffect(() => { setA(calc()); }, [a]);", nested), ["inside"]);
+  assert.deepEqual(found("useEffect(() => { cb(); }, [a]);", nested), ["inside"]);
   // 中の関数が、外の関数と同じ名前でも読む
   assert.deepEqual(found("useEffect(() => { go(); }, [a]);", "  const go = () => { const go = () => setA(1); go(); };\n"), ["inside"]);
 });

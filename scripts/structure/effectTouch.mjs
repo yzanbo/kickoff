@@ -80,8 +80,17 @@ function visibleFunction(names, nm, at) {
     const around = names.scopes.filter((s) => s.start <= f.at && f.at < s.end);
     if (around.every((s) => s.start <= at && at < s.end) && (!found || around.length > found.depth)) found = { fn: f.fn, depth: around.length };
   }
-  return found?.fn;
+  if (!found) return undefined;
+  // 引数が同じ名前を隠していれば、手元の関数ではない（渡された物を呼んでいる）
+  const inside = names.scopes.filter((s) => s.start <= at && at < s.end);
+  return inside.some((s, i) => i >= found.depth && paramNames(s).has(nm)) ? undefined : found.fn;
 }
+
+const paramNames = (fn) => {
+  const names = new Set();
+  walk(fn.params ?? [], (m) => void (m.type === "Identifier" && names.add(m.name)));
+  return names;
+};
 
 /** effect 1 つが、何を変えて（state・親・ref）、外の何に触っているか */
 export function inspect(effect, names) {
@@ -98,13 +107,14 @@ export function inspect(effect, names) {
     else if (isParentCall(nm)) found.parent.add(nm);
     else if (localFunction(nm, at)) {
       const fn = localFunction(nm, at);
-      if (!seen.has(fn) && depth < 5) scan(fn, depth + 1, new Set([...seen, fn]));
+      if (!seen.has(fn) && depth < 5) scan(fn, depth + 1, new Set([...seen, fn]), statement);
     } else if (PURE.has(nm.split(".")[0])) return;
     // 値を受け取らない呼び出し（文として呼ぶもの）は、外の物を動かしているとみなす
     else if (statement) found.outside.add(nm);
   };
 
-  function scan(fn, depth, seen) {
+  // dropped = 返す値を使わずに呼んでいる（return f() も、f を文として呼ぶのと同じ）
+  function scan(fn, depth, seen, dropped = true) {
     if (!fn) return;
     if (!isFunction(fn)) return void (nameOf(fn) ? called(nameOf(fn), fn.start, true, depth, seen) : found.outside.add("?"));
     const block = fn.body.type === "BlockStatement";
@@ -130,6 +140,7 @@ export function inspect(effect, names) {
     }
     const statements = new Set();
     if (!block) collectStatements(fn.body, statements);
+    else if (dropped && depth > 0) for (const r of returned) collectStatements(r, statements);
     walk(fn.body, (m) => {
       if (isFunction(m)) return false;
       if (m.type === "ExpressionStatement") collectStatements(m.expression, statements);
