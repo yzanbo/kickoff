@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { onTestFinished, test } from "vitest";
-import { makeChat } from "@shared/chat/testing";
+import { onTestFinished, test, vi } from "vitest";
+import { makeAttachment, makeChat } from "@shared/chat/testing";
 import { publishServerEvent } from "@/foundation/ui/api/events";
 import { ToastHost } from "@/foundation/ui/kit/toast";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
@@ -17,7 +17,7 @@ import { chatTab, draftScope, openTab, panelStateOf, type PanelTab } from "@/fea
 import { startDraftWindows } from "./draftWindows";
 import { draftedFiles, kinds, marked, PANEL, settled, start, toChat, toScreen, uploading } from "./testing";
 
-installMemoryStorage();
+const { local } = installMemoryStorage();
 
 /** メインのウィンドウが待つ時間を過ぎさせる */
 const pass = async (timers: ReturnType<typeof start>["timers"]) => {
@@ -152,4 +152,43 @@ test("チャットのタブを別ウィンドウへ移していても、この�
     assert.deepEqual([draftedFiles(), chatComposerDraft(5).read().attachments], [["図"], []], here);
     localStorage.clear();
   }
+});
+
+// 保存がいっぱいで、名前に part の入った設定だけを残せないことにする
+function full(part = "") {
+  const save = local.setItem.bind(local);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(local, "setItem").mockImplementation((key, value) => {
+    if (key.includes(part)) throw new Error("QuotaExceededError");
+    save(key, value);
+  });
+  onTestFinished(() => void vi.restoreAllMocks());
+}
+
+test("そのチャットの入力欄へ戻す: 添付だけでも戻す。添付を残せなければ、足した文も取り消して受け取らずに知らせる", async () => {
+  const files = (text: string) => ({ ...toChat(8), body: { text, attachments: [makeAttachment("図")], new_chat: null } });
+  const ok = start();
+  ok.publish(files(""));
+  await pass(ok.timers);
+  assert.deepEqual([chatComposerDraft(8).read().attachments.map((a) => a.id), ok.rest.size, ok.told], [["図"], 0, []]);
+
+  for (const text of ["", "作って"]) {
+    chatComposerDraft(8).write({ text: "書きかけ", attachments: [] });
+    const { publish, timers, rest, told } = start();
+    full("attachments");
+    publish(files(text));
+    await pass(timers);
+    assert.deepEqual([chatComposerDraft(8).read(), rest.size, told.length], [{ text: "書きかけ", attachments: [] }, 1, 1], text);
+    vi.restoreAllMocks();
+  }
+});
+
+test("裏のタブで開くときも、画面の保存がいっぱいなら、受け取らずに 1 回だけ知らせる", async () => {
+  const { publish, timers, rest, told } = start();
+  full();
+  for (let i = 0; i < 2; i += 1) {
+    publish(toScreen());
+    await pass(timers);
+  }
+  assert.deepEqual([kinds(), rest.size, told.length], [[], 1, 1]);
 });

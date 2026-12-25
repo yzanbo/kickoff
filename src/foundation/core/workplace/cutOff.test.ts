@@ -104,6 +104,7 @@ const DROP: Shape[] = [
     },
     ["用意の途中"],
   ],
+  ["中のフォルダにも node_modules を写した", (t) => t.put("packages/p/node_modules/q/index.js", "1"), ["用意の途中"]],
   ["写した node_modules がリンク", (t) => fs.symlinkSync(t.repo, t.at("node_modules")), ["用意の途中"]],
   ["ファイルが欠けている", (t) => fs.rmSync(t.at("b.txt")), [...ADDING, ...REMOVING]],
   ["書いている途中のファイルがある", (t) => t.put("a.txt", "aaaa\nb"), ADDING],
@@ -146,7 +147,8 @@ test("取り出しのフックが作ったものは、直後の控えと同じ�
   await noteAdded(t.repo, t.root, own);
   t.put(".env", "P=1\n");
   assert.equal(await t.touched(), false);
-  t.put("gen/new.txt", "直した\n");
+  // 大きさが同じ書き換えも、更新時刻で分かる
+  t.put("gen/new.txt", "2\n");
   assert.equal(await t.touched(), true);
 });
 

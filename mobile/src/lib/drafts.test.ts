@@ -93,5 +93,5 @@ test("保管庫: 長い書きかけは分けて置いてつなぎ直し、短く
 
 test("withoutSent: 送った文だけを外し、送っている間に移ってきた書きかけは残す。書き換わっていれば触らない", () => {
   const left = (newChat: string, sent = "作って") => withoutSent({ ...EMPTY_HOST_DRAFTS, newChat }, sent).newChat;
-  assert.deepEqual([left("作って"), left("作って\n\nテストも足して"), left("作って\n", "作って\n"), left("書き直した"), left("作ってみて")], ["", "テストも足して", "", "書き直した", "作ってみて"]);
+  assert.deepEqual([left("作って"), left("作って\n\nテストも足して"), left("作って\n", "作って\n"), left("書き直した"), left("作ってみて"), left("直して"), left("直して\n\n続き")], ["", "テストも足して", "", "書き直した", "作ってみて", "直して", "直して\n\n続き"]);
 });

@@ -56,6 +56,8 @@ test("作業を止めたあとに次が送られるか: 送信待ちを止めて
     [next({ messages: [other] }), next({ messages: [other], paused: true }), next({ messages: [other], stops: [0] }), next({ messages: [other], stops: [1] }), next({ messages: [other], restart_held: true }), next({})],
     [true, false, false, true, false, false],
   );
+  // 再開した作業の間だけの止め方も、途中で止めれば残る
+  assert.equal(next({ messages: [other], paused: true, paused_until_end: true }), false);
   assert.deepEqual([next({ messages: [reserved({ stage: "moved" })], paused: true, stops: [0] }), next({ messages: [reserved()] })], [true, false]);
 });
 
@@ -69,4 +71,16 @@ test("ノートの準備・作業場所の片付けを待つ予約は、終わ�
   // 人の答えを待つ予約は、これまでどおり予約として出す
   assert.equal(look({ messages: [reserved({ wait: "stopped" })], waiting: "reservation" }, false).stall?.kind, "reservation");
   assert.equal(look({ messages: [reserved({ stage: "moved" })], waiting: "trust" }, false).stall?.kind, "reservation");
+});
+
+test("ほかの予約の後ろに並んだ依頼: 前の予約が人の答えを待っていれば始まらないと出す。いまの作業が終われば動く予約・順番を待つ予約の後ろなら、自動で始まる", () => {
+  const front = (move: Partial<MoveReservation>): QueuedMessage => ({ ...makeQueuedMessage("移る"), move: { ...newReservation(PLACE), ...move } });
+  const stuck = (move: Partial<MoveReservation>, queue: Partial<QueueState> = {}) => look({ messages: [front(move), request], waiting: "busy", ...queue }).lock?.stuck;
+  assert.deepEqual([stuck({ wait: "stopped" }), stuck({ wait: "stopped" }, { reserved_follows: true }), stuck({}), stuck({}, { stops: [1] })], ["reservation", undefined, undefined, "paused"]);
+});
+
+test("予約の用意をしているだけのチャットは、予約と関係のないタスクでは作業中に数えない。用意に失敗して待つ間に別の作業をしていれば数える", () => {
+  const other = (move: Partial<MoveReservation>): QueuedMessage => ({ ...makeQueuedMessage("移る"), move: { ...newReservation(PLACE), ...move } });
+  const kind = (move: Partial<MoveReservation>) => look({ messages: [other(move)], waiting: "busy" }).lock?.kind;
+  assert.deepEqual([kind({ stage: "making" }), kind({ stage: "moved" }), kind({ stage: "making", wait: "failed" }), kind({})], [undefined, undefined, "busy", "busy"]);
 });

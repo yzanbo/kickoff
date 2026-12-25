@@ -196,6 +196,12 @@ test("片付けずに外すときは、ワークツリーと変更の場所を�
   t.git("worktree", "lock", "--reason", "kickoff-removing", t.folder);
   await leaveWork(t.repo, { ...t.work, how: "reused" });
   assert.match(t.git("worktree", "list", "--porcelain"), /locked kickoff-removing/);
+  // 作っている途中の印を外すのは、用意が済む前にやめたときだけ（済んだあとの印は、作り直したほかの誰かのもの）
+  fs.writeFileSync(t.lockFile(), "initializing");
+  await leaveWork(t.repo, t.work);
+  assert.match(t.git("worktree", "list", "--porcelain"), /locked initializing/);
+  await leaveWork(t.repo, { ...t.work, ready: false });
+  assert.doesNotMatch(t.git("worktree", "list", "--porcelain"), /locked/);
 });
 
 /** 変更を持っていき、post-checkout のフックが無視するフォルダを作ったワークツリーで、消すのに 1 回失敗したところ */

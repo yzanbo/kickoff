@@ -5,7 +5,7 @@ import { isBusyPhase, type ChatLive, type PrepareReason } from "@shared/chat/cha
 import { compactionAtStart, holdOf, noCompaction } from "@/features/chat/core/run/machine/state";
 import type { TurnPhase } from "@/features/chat/core/run/machine/types";
 import { newMessage } from "@shared/chat/outbox";
-import { newReservation } from "@shared/chat/reservation";
+import { newReservation, type MoveReservation } from "@shared/chat/reservation";
 import type { QueuedMessage } from "@shared/chat/types";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 import { ChatRuns } from "@/features/chat/core/run/chatRuns";
@@ -126,13 +126,30 @@ test("起動したときの確かめで送信待ちを聞いている間だけ�
 
 test("止まって待つ予約が、いまの作業が最後まで終われば動くか: 自動で再開した作業の間も動く。圧縮だけの作業・止めている途中・利用者が止めた送信待ち・上の線では動かない", () => {
   const follows = (...arrange: ((r: ChatRun) => void)[]) => reservedQueue((r) => arrange.forEach((a) => a(r))).reserved_follows === true;
-  const box = (patch: Partial<ChatRun["outbox"]>) => (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, ...patch } });
   assert.deepEqual([follows(turn()), follows(turn(), recovering)], [true, true]);
   assert.equal(follows(turn(), asking(true)), false, "起動したときの確かめで送信待ちを聞いている間は、作業が終わっても送らない");
   assert.deepEqual(
-    [follows(), follows(turn({ turn: "compact" })), follows(turn({ stopRequested: true })), follows(turn(), box({ paused: true })), follows(turn(), box({ stops: [0] }))],
+    [follows(), follows(turn({ turn: "compact" })), follows(turn({ stopRequested: true })), follows(turn(), boxOf({ paused: true })), follows(turn(), boxOf({ stops: [0] }))],
     [false, false, false, false, false],
   );
+});
+
+// 予約の行を書き換える
+const moveOf = (patch: Partial<MoveReservation>) => (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, later: r.outbox.later.map((m) => (m.move ? { ...m, move: { ...m.move, ...patch } } : m)) } });
+const boxOf = (patch: Partial<ChatRun["outbox"]>) => (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, ...patch } });
+
+test("前の作業が止まったほかの理由（用意の失敗・起動し直した）で待つ予約は、別の指示が終わっても動かない", () => {
+  const follows = (wait: MoveReservation["wait"]) => reservedQueue((r) => [turn(), moveOf({ wait })].forEach((a) => a(r))).reserved_follows;
+  assert.deepEqual([follows("stopped"), follows("failed"), follows("restarted"), follows(null)], [true, undefined, undefined, undefined]);
+});
+
+test("移り終えた予約の待つ理由: 一時停止・線・起動したときの確かめは見ずに送るので出さず、ノートの準備は出す。移る前なら出す", () => {
+  const waiting = (stage: MoveReservation["stage"], ...arrange: ((r: ChatRun) => void)[]) => reservedQueue((r) => [moveOf({ stage, wait: null }), ...arrange].forEach((a) => a(r))).waiting;
+  const holds = [boxOf({ paused: true }), boxOf({ stops: [0] }), asking(true), recovering];
+  assert.deepEqual(holds.map((hold) => waiting("waiting", hold)), ["paused", "paused", "hold", "recovery"]);
+  assert.deepEqual(holds.map((hold) => waiting("moved", hold)), [null, null, null, null]);
+  const note = (r: ChatRun) => r.commit({ ...r.run, gates: { ...r.run.gates, note: true } });
+  assert.equal(waiting("moved", boxOf({ paused: true }), note), "note");
 });
 
 test("送信待ちを止めているのが、止まった作業を再開している間だけなら、そう分かる印を付ける", () => {
