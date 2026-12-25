@@ -12,8 +12,8 @@ import type { ChatStoreDeps, MoveBases } from "@/features/chat/core/index";
 import { holderFinder } from "@/foundation/core/system/paths";
 import { applyCarry, carriedFiles, carryMissing, findStash, pathsOverlap, stagedNames, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import { restoreStashed } from "@/foundation/core/workplace/carryStash";
-import { cutOffWorktree, releaseCutOff, touchedByOthers, type OwnWrites } from "@/foundation/core/workplace/cutOff";
-import { folderStateOf } from "@/foundation/core/workplace/folderState";
+import { cutOffWorktree, releaseCutOff, touchedByOthers, type CutOff, type OwnWrites } from "@/foundation/core/workplace/cutOff";
+import { dropWorktreeRecord, folderStateOf, missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import { git } from "@/foundation/core/workplace/git";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { shaOf } from "@/foundation/core/workplace/reads";
@@ -120,7 +120,7 @@ const leftNote = (branch: string) => `移すために作ったワークツリー
 const keptNote = (branch: string) => `移すために作ったワークツリー（${branch}）は、そのあとで使われているか、中身が変わっているので、消さずに残しました。要らなければ片付けてください`;
 
 const stuckNote = ({ branch, folder }: MoveWork, left: "whole" | "part") =>
-  `前に作ったワークツリー（${branch}）が使われているか、中身が変わっているので、やり直せませんでした: ${folder}${left === "part" ? PARTIAL_NOTE : ""}。片付けるか、別の名前で始めてください`;
+  `前に作ったワークツリー（${branch}）が使われているか、中身が変わっているので、やり直せませんでした: ${folder}${left === "part" ? PARTIAL_NOTE : ""}。予約をやめてから片付けるか、別の名前で始めてください`;
 
 const failedNote = (branch: string) => `移すために作ったワークツリー（${branch}）を消せませんでした`;
 
@@ -138,7 +138,8 @@ const existingNote = (branch: string) => `もとからあるブランチ「${bra
 async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, own: number | undefined): Promise<CleanupResult> {
   const { branch, folder } = work;
   const ours = work.how === "branched";
-  if (!ours && (work.how === "reused" || work.ready)) return { note: existingNote(branch), done: true, left: "whole" };
+  const existing: CleanupResult = { note: existingNote(branch), done: true, left: "whole" };
+  if (work.how === "reused") return existing;
   let list: GitWorktree[];
   try {
     list = await listWorktrees(repo, { fresh: true });
@@ -149,7 +150,16 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, 
   // 情報を残し、あとでもう一度消せるようにする
   const failed = { note: failedNote(branch), done: false };
   const tip = await shaOf(repo, localRef(branch));
-  const made = list.find((w) => w.path === folder);
+  const found = list.find((w) => w.path === folder);
+  // ブランチのない状態で使っていたら、記録を外すと中のコミットを見つけられなくなるので、下で残す
+  const gone = found !== undefined && found.branch !== null && !fs.existsSync(found.root);
+  if (gone) {
+    const stuck = await dropGone(repo, found);
+    if (stuck !== null) return { note: `${failedNote(branch)}（${stuck}）`, done: false };
+    list = list.filter((w) => w !== found);
+  }
+  if (!ours && work.ready && found && !gone) return existing;
+  const made = gone ? undefined : found;
   // 別のブランチに切り替えて使っている
   if (made && made.branch !== branch) return keep(repo, made.root, work, { ...kept, left: "part" });
   if (!made) {
@@ -176,7 +186,20 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, 
   );
 }
 
-/** 残すと決めた: 作りかけの情報はもう捨てるので、途中の印を外す（残すと、git worktree remove がロックを理由に断る） */
+/**
+ * フォルダを手で消されたワークツリーの記録を外す（残すと、消すことも同じ名前で作り直すこともできない）。外せなければ理由。
+ * 外付けのディスクが外れているだけなら外さない（つなぎ直したときに、中の作業が Git とのつながりを失う）
+ */
+async function dropGone(repo: string, { root, locked }: GitWorktree): Promise<string | null> {
+  const volume = await missingVolumeOf(root);
+  if (volume !== null) return `ワークツリーのあるディスク「${volume}」が見えません。つなぎ直してから、もう一度試してください`;
+  if (locked && (await cutOffWorktree(repo, root)) === null) return "ロックされています。git worktree unlock で外してから、もう一度試してください";
+  await dropWorktreeRecord(repo, root);
+  forgetWorktrees(repo);
+  return null;
+}
+
+/** 残すと決めた: 途中のロックを外す（残すと、git worktree remove がロックを理由に断る）。途中だったことの印は残り、欠けたファイルが戻るまで使い始めない */
 async function keep(repo: string, root: string, work: MoveWork, kept: CleanupResult): Promise<CleanupResult> {
   await releaseCutOff(repo, root, { adding: !work.ready }).catch(() => {});
   forgetWorktrees(repo);
@@ -213,8 +236,8 @@ const reserved = async ({ moveBases }: CleanupDeps, repo: string, branch: string
  * ワークツリーが、Kickoff が作ったときのままか（調べられなければ投げる。「手が入った」と決めると、作りかけの情報を捨ててしまう）。
  * 用意が済んでいれば、済んだときの様子の印と比べる。途中・消しかけなら、Kickoff が書くもののほかに何も入っていないかを見る
  */
-async function asMade(repo: string, made: GitWorktree, work: MoveWork, { tip, cut, own }: { tip: string | null; cut: "adding" | "removing" | null; own: OwnWrites }): Promise<boolean> {
-  if (!work.ready || cut === "removing") return tip === work.sha && !(await touchedByOthers(repo, made.root, { sha: work.sha, cut, own }));
+async function asMade(repo: string, made: GitWorktree, work: MoveWork, { tip, cut, own }: { tip: string | null; cut: CutOff | null; own: OwnWrites }): Promise<boolean> {
+  if (!work.ready || cut !== null) return tip === work.sha && !(await touchedByOthers(repo, made.root, { sha: work.sha, cut, own }));
   if (work.mark === null) return false;
   const now = await stateMark(work.folder);
   // 「.git」が書き換えられて読めないのは、手が入ったもの（待っても読めるようにならない）

@@ -6,6 +6,7 @@ import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import type { Project } from "@shared/projects/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import { carryChanges, carryRefusal } from "@/foundation/core/workplace/carry";
+import { unfinishedProblem } from "@/foundation/core/workplace/cutOff";
 import { findWorktree } from "@/foundation/core/workplace/worktrees";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { workdirOf } from "@/features/chat/core/index";
@@ -39,13 +40,15 @@ export async function workplaceMoveRefusal(chat: Chat | null, project: Project):
 
 export const CARRY_ONLY_NEW = "コミットしていない変更を持っていけるのは、新しいワークツリーへ移すときだけです（いまある作業場所の変更とぶつかりうるため）";
 
-/** 移す先にするいまある作業場所（本体なら null。もうない・片付けを予約しているなら投げる） */
+/** 移す先にするいまある作業場所（本体なら null。もうない・片付けを予約している・途中で止まって欠けたファイルがあるなら投げる） */
 export async function existingPlace(deps: Pick<WorkplaceUserMoveDeps, "reservedFolders">, project: Pick<Project, "repo_path">, folder: string | null): Promise<GitWorktree | null> {
   const target = folder === null ? null : await findWorktree(project.repo_path, folder);
   if (target === undefined) throw new Invalid("このプロジェクトのワークツリーではありません");
   if (target?.prunable || (target && !fs.existsSync(target.path))) throw new NotFound("移す先のワークツリーのフォルダが見つかりません");
   if (!target || target.main) return null;
   if (deps.reservedFolders().has(target.path)) throw new Invalid("このワークツリーは片付けを予約しているので、移す先にできません（片付けが済むと、そこのチャットは本体に戻ります）");
+  const problem = await unfinishedProblem(project.repo_path, target);
+  if (problem) throw new Invalid(problem);
   return target;
 }
 

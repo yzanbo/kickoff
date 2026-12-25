@@ -5,6 +5,7 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 import { worktreeBaseLabel } from "@shared/foundation/worktreeBase";
 import { runCommand } from "@/foundation/core/system/exec";
 import { Conflict, Invalid } from "@/foundation/core/errors";
+import { noteAdded, unfinishedProblem } from "@/foundation/core/workplace/cutOff";
 import { git } from "@/foundation/core/workplace/git";
 import type { WorktreeHow, WorktreeMaking } from "@/foundation/core/workplace/kit";
 import { assertBranchName, branchMatcher, gitPrefix, hasRef, isIgnored, shaOf } from "@/foundation/core/workplace/reads";
@@ -14,8 +15,8 @@ import { branchTaken, originChanged, type WorktreeOrigin } from "./bases/origin"
 /** 新しいワークツリーへ、本体から写すフォルダ（Git で無視していて、作り直すのに時間がかかるもの） */
 const CARRY_DIRS = ["node_modules"];
 
-/** 写したフォルダか（一番上からの相対。フォルダは「/」で終わる。プロジェクトのフォルダがリポジトリの中のフォルダなら、その中にも写す） */
-export const isCarriedDir = (file: string) => CARRY_DIRS.some((dir) => file === `${dir}/` || file.endsWith(`/${dir}/`));
+/** 写したフォルダか（一番上からの相対。フォルダは「/」で終わる。本体のものがリンクなら、写したものもリンクで「/」は付かない。プロジェクトのフォルダがリポジトリの中のフォルダなら、その中にも写す） */
+export const isCarriedDir = (file: string) => CARRY_DIRS.includes(path.basename(file));
 
 /**
  * 作ったばかりのワークツリーを、すぐ作業できるようにする: 本体の node_modules などを APFS の複製（cp -c。中身を共有するので容量はほぼ増えない）で写す。
@@ -74,7 +75,11 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
   if (onlyNew && exists) throw new Conflict(branchTaken(branch));
   if (origin && origin.takes !== exists) throw new Conflict(originChanged(branch));
   const existing = (await listWorktrees(repo, { fresh: true })).find((w) => w.root === target);
-  if (existing && existing.branch === branch && !existing.prunable) return { list: await listWorktrees(repo), how: "reused" };
+  if (existing && existing.branch === branch && !existing.prunable) {
+    const problem = await unfinishedProblem(repo, existing);
+    if (problem) throw new Conflict(problem);
+    return { list: await listWorktrees(repo), how: "reused" };
+  }
   if (await fs.stat(target).catch(() => null)) throw new Conflict(`フォルダがすでにあります: ${target}`);
   const same = await branchMatcher(repo);
   const user = exists ? (await branchesInUse(repo)).find((used) => same(used.branch, branch))?.worktree : undefined;
@@ -96,6 +101,8 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
   if (branched) await makeBranch(repo, branch, sha, () => making?.onMaking?.(null));
   await git(repo, { timeout: WORKTREE_TIMEOUT_MS }).run(["worktree", "add", ...(exists || branched ? [target, branch] : ["-b", branch, target])]);
   forgetWorktrees(repo);
+  // 予約の用意は途中でやめることがあるので、取り出しのフックが作ったものを、利用者が足したものと見分けられるようにする
+  if (making) await noteAdded(repo, target, isCarriedDir).catch(() => {});
   making?.signal?.throwIfAborted();
   const top = await repoTop(repo);
   if (prefix) await prepareWorktree(path.join(top, prefix), path.join(target, prefix), making?.signal);

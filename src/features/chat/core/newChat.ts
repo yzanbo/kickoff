@@ -5,6 +5,7 @@ import { COMMON_WORKTREE_CHAT_REFUSAL, isCommonProject } from "@shared/projects/
 import type { Project } from "@shared/projects/types";
 import { Conflict } from "@/foundation/core/errors";
 import type { Caller } from "@/foundation/core/http/caller";
+import { unfinishedProblem } from "@/foundation/core/workplace/cutOff";
 import { requireWorktree } from "@/foundation/core/workplace/worktrees";
 import { requireGroupOf } from "@/features/groups/core/index";
 import type { StartChatInput } from "./input";
@@ -72,8 +73,11 @@ export function newChatStarter(d: {
   };
 }
 
-/** チャットの作業場所（DB に入れる worktree_path）: フォルダの指定があればこのプロジェクトのワークツリーか確かめる（requireWorktree）。本体は空 */
+/** チャットの作業場所（DB に入れる worktree_path）: フォルダの指定があればこのプロジェクトのワークツリーか（requireWorktree）と、途中で止まって欠けたファイルがないかを確かめる。本体は空 */
 async function existingWorktree(repo: string, worktreePath?: string): Promise<string> {
   const found = await requireWorktree(repo, worktreePath);
-  return found && !found.main ? found.path : "";
+  if (!found || found.main) return "";
+  const problem = await unfinishedProblem(repo, found);
+  if (problem) throw new Conflict(problem);
+  return found.path;
 }

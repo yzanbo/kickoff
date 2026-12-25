@@ -108,15 +108,17 @@ test("もうあるブランチを取り出したワークツリーに手が入�
   const t = prepare();
   t.git("branch", "feat/old");
   t.git("branch", "feat/kept");
-  // 取り出したところへ、ほかのものを書く。取りやめるまで待つ
+  // 取り出しを、取りやめるまで待たせる
   const go = path.join(t.repo, ".git", "go");
   const hook = path.join(t.repo, ".git", "hooks", "post-checkout");
   fs.mkdirSync(path.dirname(hook), { recursive: true });
-  fs.writeFileSync(hook, `#!/bin/sh\necho x > mine.txt\nuntil [ -e '${go}' ]; do sleep 0.05; done\n`, { mode: 0o755 });
+  fs.writeFileSync(hook, `#!/bin/sh\ntouch started.txt\nuntil [ -e '${go}' ]; do sleep 0.05; done\n`, { mode: 0o755 });
   const left = /もとからあるブランチ「feat\/(old|kept)」.*残しました/;
+  // 待つ間に、ほかのものがそこでコミットする
   const written = async (branch: string) => {
-    const file = path.join(await worktreePathFor(t.repo, branch), "mine.txt");
-    await until(() => fs.existsSync(file), SLOW);
+    const folder = await worktreePathFor(t.repo, branch);
+    await until(() => fs.existsSync(path.join(folder, "started.txt")), SLOW);
+    gitIn(folder)("commit", "-q", "--allow-empty", "-m", "ほかの作業");
   };
   const { body: gone } = await t.send({ draft_key: "k1", new_worktree_branch: "feat/old" });
   await written("feat/old");

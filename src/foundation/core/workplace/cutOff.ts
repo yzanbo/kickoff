@@ -1,36 +1,46 @@
 // 作る・消す途中で切れたワークツリー: どこで切れたかの印（Git のロック）と、ほかの誰かの手が入っていないか。
-// 消し始める直前の中身を、Git の管理フォルダに控える（途中でアプリが終了しても、ワークツリーと一緒に残り、消し終えると一緒になくなる）
+// 取り出した直後・消し始める直前の中身と、途中で止まったまま残したことを、Git の管理フォルダに控える（途中でアプリが終了しても、ワークツリーと一緒に残り、消し終えると一緒になくなる）
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { adminDirFor } from "./folderState";
-import { git, nulList } from "./git";
+import { git, nulList, STATUS_ARGS, type GitRunOptions } from "./git";
 
 /** 消し始めたことを覚えるロックの理由（Git の中に残るので、途中でアプリが終了しても、欠けたのが Kickoff の消しかけだと分かる） */
 export const REMOVING = "kickoff-removing";
-/** 消し始める直前の中身の控え */
-const NOTE = "kickoff-removing.json";
+/** 取り出した直後・消し始める直前の中身の控え */
+const NOTE = "kickoff-note.json";
+/** 途中で止まったものを、消さずに残した印（中身は、どちらの途中だったか） */
+const LEFT = "kickoff-left";
 /** 取り出しの途中で索引がまだないときに、比べるためだけに作る索引 */
 const SPARE_INDEX = "kickoff-index";
 
 /** その相対パスは、作るときに Kickoff が書くものか（フォルダは「/」で終わる） */
 export type OwnWrites = (file: string) => boolean;
 
-/** 消し始める直前の様子: 索引の中身の印と、コミットと違うファイル（新しいもの・無視しているものも）の大きさと更新時刻 */
+/**
+ * 途中で切れたところ: adding = 作っている途中（git worktree add は、取り出し終えるまで「initializing」のロックを付ける）・removing = removeWorktree が消している途中。
+ * left_ が付くのは、消さないと決めて印を外したもの（releaseCutOff。欠けたファイルが戻るまで、使い始めるのを断る）
+ */
+export type CutOff = "adding" | "removing" | "left_adding" | "left_removing";
+
+/** ある時の様子: 索引の中身の印と、コミットと違うファイル（新しいもの・無視しているものも）の大きさと更新時刻 */
 interface Note {
+  /** added = 取り出した直後（あとから Kickoff が書くものは入っていない）・removing = 消し始める直前（写し終えたものも入っている） */
+  at: "added" | "removing";
   index: string | null;
   files: Record<string, string>;
 }
 
-/**
- * 途中で切れたワークツリーか: adding = 作っている途中（git worktree add は、取り出し終えるまで「initializing」のロックを付ける）・removing = removeWorktree が消している途中。
- * どちらでもなければ null（利用者のロックは理由が違う）。root はワークツリーの一番上のフォルダ
- */
-export async function cutOffWorktree(repo: string, root: string): Promise<"adding" | "removing" | null> {
+/** 途中で切れたワークツリーか。どちらでもなければ null（利用者のロックは理由が違う）。root はワークツリーの一番上のフォルダ */
+export async function cutOffWorktree(repo: string, root: string): Promise<CutOff | null> {
   const blocks = (await git(repo).run(["worktree", "list", "--porcelain"], { env: { LC_ALL: "C" } })).split("\n\n").map((block) => block.split("\n"));
   const lines = blocks.find((block) => block.includes(`worktree ${root}`)) ?? [];
   if (lines.includes("locked initializing")) return "adding";
-  return lines.includes(`locked ${REMOVING}`) ? "removing" : null;
+  if (lines.includes(`locked ${REMOVING}`)) return "removing";
+  const admin = await adminDirFor(repo, root);
+  const left = admin && (await fs.readFile(path.join(admin, LEFT), "utf8").catch(() => null));
+  return left ? (left === "adding" ? "left_adding" : "left_removing") : null;
 }
 
 const adminOf = async (repo: string, root: string): Promise<string> => {
@@ -45,98 +55,177 @@ const exists = (file: string): Promise<boolean> =>
     () => false,
   );
 
+/** いまの様子を控える（控えられなければ、前の控えも残さない。古い控えと比べると、手が入ったかを誤る） */
+async function writeNote(repo: string, root: string, at: Note["at"], cut: CutOff | null, own: OwnWrites): Promise<void> {
+  const file = path.join(await adminOf(repo, root), NOTE);
+  const now = await differing(repo, root, { sha: null, cut, own }).catch(() => null);
+  if (now === null) return fs.rm(file, { force: true });
+  const files = Object.fromEntries(now.found.map(({ name, mark }) => [name, mark]));
+  await fs.writeFile(file, JSON.stringify({ at, index: now.index, files } satisfies Note));
+}
+
+/** 取り出した直後の様子を控える（取り出しのフックが作ったものを、あとで手が入ったうちに数えない） */
+export const noteAdded = (repo: string, root: string, own: OwnWrites): Promise<void> => writeNote(repo, root, "added", null, own);
+
 /** 消し始める印を付ける（中身を控えてから）。利用者のロックがあれば付けずに false。halfMade = 作っている途中の印は、消し始めの印に替えてよい */
 export async function markRemoving(repo: string, root: string, { halfMade, own }: { halfMade: boolean; own: OwnWrites }): Promise<boolean> {
   const cut = await cutOffWorktree(repo, root);
   if (cut === "removing") return true;
   if (cut === "adding" && !halfMade) return false;
   const admin = await adminOf(repo, root);
-  const note = path.join(admin, NOTE);
-  // 控えられなくても消してよい（続きから消すときに、手が入ったかを厳しく見るだけ）
-  const state = await differing(repo, root, null, own).catch(() => null);
-  if (state) await fs.writeFile(note, JSON.stringify({ index: state.index, files: state.files } satisfies Note));
+  await writeNote(repo, root, "removing", cut, own);
   if (cut === "adding") {
     // 外してから付け直すと、間で切れたときに何の途中か分からなくなるので、理由だけを書き換える
     await fs.writeFile(path.join(admin, "locked"), `${REMOVING}\n`);
     return true;
   }
   if (await git(repo).ok(["worktree", "lock", "--reason", REMOVING, root])) return true;
-  await fs.rm(note, { force: true });
+  await fs.rm(path.join(admin, NOTE), { force: true });
   return false;
 }
 
-/** もう消さないと決めた: 途中の印を外す（残すと、利用者が片付けるときに「ロックされている」と断られる）。adding = 作っている途中の印も外す（自分が作っていたもののとき） */
+/**
+ * もう消さないと決めた: 途中のロックを外し（残すと、利用者が片付けるときに「ロックされている」と断られる）、途中で止まったものを残した印に替える。
+ * adding = 作っている途中のロックも外す（自分が作っていたもののとき）
+ */
 export async function releaseCutOff(repo: string, root: string, { adding }: { adding: boolean }): Promise<void> {
   const cut = await cutOffWorktree(repo, root);
-  if (cut === null || (cut === "adding" && !adding)) return;
+  if (cut !== "removing" && !(cut === "adding" && adding)) return;
+  const admin = await adminOf(repo, root);
+  // 先に印を付ける（外したところで切れると、途中だったことが分からなくなる）
+  await fs.writeFile(path.join(admin, LEFT), cut);
+  // 索引がないと、全部のファイルが「消した」「新しい」に見え、欠けたファイルだけを戻せない
+  if (!(await exists(path.join(admin, "index")))) await git(root).maybe(["--git-dir", admin, "--work-tree", root, "read-tree", "HEAD"]);
   await git(repo).run(["worktree", "unlock", root]);
-  await fs.rm(path.join(await adminOf(repo, root), NOTE), { force: true });
+}
+
+/**
+ * 使い始めてはいけない理由（よければ null）: 作る・消す途中か、途中で止まったまま残したもので、欠けたファイルがまだある
+ * （そのまま使うと、欠けたファイルを「消した」ものとしてコミットしうる）。戻っていれば印を外すので、そのあとで利用者が消したファイルは見ない
+ */
+export async function unfinishedProblem(repo: string, { root, branch }: { root: string; branch: string | null }): Promise<string | null> {
+  const cut = await cutOffWorktree(repo, root);
+  if (cut === null) return null;
+  const which = `${branch === null ? "この" : `ブランチ「${branch}」の`}ワークツリーは、作る途中か消す途中`;
+  if (cut === "adding" || cut === "removing") return `${which}です: ${root}。済んでいなければ待ち、止まったままなら片付けてください`;
+  const admin = await adminOf(repo, root);
+  const { real, lines, run } = await statusOf(admin, root, null, ["--untracked-files=no"]);
+  const lacking = `${which}で止まったもので、足りないファイルがあります: ${root}。ファイルを戻すか、片付けてください`;
+  if (!real) return lacking;
+  // ステージして消したものは、消すと決めたもの
+  for (const line of lines) if (!line.staged && (await isCut(root, line, run))) return lacking;
+  for (const name of [LEFT, NOTE]) await fs.rm(path.join(admin, name), { force: true });
+  return null;
 }
 
 /**
  * 作り終えていない・消しかけのワークツリーに、ほかの誰かの手が入っているか（調べられなければ投げる）。sha = 取り出した（取り出している）コミット。
- * Kickoff が書くもの・途中で切れて欠けたファイル・消し始める前からあって変わっていないものは、数えない
+ * Kickoff が書くもの・途中で切れて欠けたファイル・控えたときからあって変わっていないものは、数えない
  */
-export async function touchedByOthers(repo: string, root: string, { sha, cut, own }: { sha: string | null; cut: "adding" | "removing" | null; own: OwnWrites }): Promise<boolean> {
-  if (cut === "removing" && !(await exists(root))) return false;
+export async function touchedByOthers(repo: string, root: string, { sha, cut, own }: { sha: string | null; cut: CutOff | null; own: OwnWrites }): Promise<boolean> {
+  const adding = cut === "adding" || cut === "left_adding";
   // 「.git」がないのに中身があるなら、Kickoff が作ったフォルダではない（消しかけなら、先に消えていることがある）
-  if (cut === "adding" && !(await exists(path.join(root, ".git")))) return (await fs.readdir(root).catch(() => [])).length > 0;
-  const { index, files, staged, missing } = await differing(repo, root, sha, own);
+  if (adding && !(await exists(path.join(root, ".git")))) return (await fs.readdir(root).catch(() => [])).length > 0;
+  const { index, found, staged, missing } = await differing(repo, root, { sha, cut, own });
   if (cut === null && missing) return true;
-  const note = cut === "removing" ? await noteOf(repo, root) : null;
+  const note = await noteOf(repo, root, cut);
   if (note ? note.index !== index : staged) return true;
-  return Object.entries(files).some(([file, mark]) => note?.files[file] !== mark);
+  // 消し始める直前の控えには、Kickoff が書いたファイルも入っている（そのあとで変わっていれば、直したのは利用者）
+  return found.some(({ name, mark, ours }) => note?.files[name] !== mark && !(ours && note?.at !== "removing"));
 }
 
-/** 消し始める直前の控え（ない・書いている途中で切れたなら null。どちらも、まだ何も消していないか、控える前の形で消し始めたもの） */
-async function noteOf(repo: string, root: string): Promise<Note | null> {
+/** いまの段階で比べてよい控え（ない・書いている途中で切れたなら null。どちらも、控える前の形と比べる） */
+async function noteOf(repo: string, root: string, cut: CutOff | null): Promise<Note | null> {
+  if (cut === "adding") return null;
   try {
-    return JSON.parse(await fs.readFile(path.join(await adminOf(repo, root), NOTE), "utf8")) as Note;
+    const note = JSON.parse(await fs.readFile(path.join(await adminOf(repo, root), NOTE), "utf8")) as Note;
+    return note.at === (cut === null ? "added" : "removing") ? note : null;
   } catch {
     return null;
   }
 }
 
-interface Differing extends Note {
+type RunGit = (args: string[], opts?: GitRunOptions) => Promise<string>;
+
+/** git status の 1 行 */
+interface StatusLine {
+  kind: "tracked" | "new" | "ignored";
+  /** 一番上からの相対。無視しているフォルダと新しいフォルダは、「/」で終わる 1 行になる */
+  file: string;
+  staged: boolean;
+}
+
+/** 「1 XY sub mH mI mW hH hI パス」・ぶつかったものは「u XY sub m1 m2 m3 mW h1 h2 h3 パス」・新しいものは「? パス」・無視しているものは「! パス」。「# 」は利用者の設定で出る見出し */
+function parseStatus(line: string): StatusLine[] {
+  if (line.startsWith("# ")) return [];
+  if (line.startsWith("? ") || line.startsWith("! ")) return [{ kind: line[0] === "?" ? "new" : "ignored", file: line.slice(2), staged: false }];
+  return [{ kind: "tracked", file: line.split(" ").slice(line.startsWith("u ") ? 10 : 8).join(" "), staged: line[2] !== "." }];
+}
+
+/** コミットとの違いを読む。real = 索引がある（取り出し終える前はない） */
+async function statusOf(admin: string, root: string, sha: string | null, scope: string[]): Promise<{ real: boolean; run: RunGit; lines: StatusLine[] }> {
+  // 索引がないまま比べると全部のファイルが「消した」「新しい」に見えるので、コミットから作って比べる
+  const real = await exists(path.join(admin, "index"));
+  const env = real ? {} : { GIT_INDEX_FILE: path.join(admin, SPARE_INDEX) };
+  // 消しかけで .git がもうないことがあるので、管理フォルダを直に指す（指さないと、上のフォルダのリポジトリを読むことがある）
+  const run: RunGit = (args, opts) => git(root).run(["--git-dir", admin, "--work-tree", root, ...args], { ...opts, env });
+  if (!real) await run(["read-tree", sha ?? "HEAD"]);
+  const out = await run(["status", ...STATUS_ARGS, "--no-renames", ...scope]);
+  return { real, run, lines: nulList(out).flatMap(parseStatus) };
+}
+
+/** 途中で切れたせいの違いか: ファイルがない・取り出している途中で切れて、コミットの中身の途中までしかない（利用者が書いた中身は含まないので、消しても失わない） */
+async function isCut(root: string, { kind, file, staged }: StatusLine, run: RunGit): Promise<boolean> {
+  if (kind !== "tracked") return false;
+  const at = path.join(root, file);
+  const stat = await fs.lstat(at).catch(() => null);
+  if (stat === null) return true;
+  if (staged || !stat.isFile()) return false;
+  // 比べられなければ（大きすぎるなど）、手が入ったものとして残す
+  const whole = await run(["cat-file", "--filters", `HEAD:${file}`], { encoding: "latin1" }).catch(() => null);
+  return whole !== null && stat.size < whole.length && whole.startsWith(await fs.readFile(at, "latin1"));
+}
+
+interface Found {
+  name: string;
+  /** 大きさと更新時刻 */
+  mark: string;
+  /** 作るときに Kickoff が書くもの */
+  ours: boolean;
+}
+
+interface Differing {
+  index: string | null;
+  found: Found[];
   /** 索引がコミットと違う */
   staged: boolean;
   /** コミットにあるファイルが欠けている */
   missing: boolean;
 }
 
-/** コミットと違うところ（Kickoff が書くものは除く） */
-async function differing(repo: string, root: string, sha: string | null, own: OwnWrites): Promise<Differing> {
-  const admin = await adminOf(repo, root);
-  // 取り出し終える前は索引がない。そのまま比べると全部のファイルが「消した」「新しい」に見えるので、コミットから作って比べる
-  const real = await exists(path.join(admin, "index"));
-  const env = real ? {} : { GIT_INDEX_FILE: path.join(admin, SPARE_INDEX) };
-  // 消しかけで .git がもうないことがあるので、管理フォルダを直に指す（指さないと、上のフォルダのリポジトリを読むことがある）
-  const run = (...args: string[]) => git(root).run(["--git-dir", admin, "--work-tree", root, ...args], { env });
-  if (!real) await run("read-tree", sha ?? "HEAD");
-  // 無視しているフォルダと新しいフォルダは、「/」で終わる 1 行になる
-  const lines = nulList(await run("status", "--porcelain=v2", "-z", "--no-renames", "--untracked-files=normal", "--ignored=matching"));
-  const index = real ? createHash("sha256").update(await run("ls-files", "-s", "-z")).digest("hex") : null;
-  const found: Differing = { index, files: {}, staged: false, missing: false };
+/** コミットと違うところ（Kickoff が写したフォルダの中は見ない） */
+async function differing(repo: string, root: string, { sha, cut, own }: { sha: string | null; cut: CutOff | null; own: OwnWrites }): Promise<Differing> {
+  const { real, run, lines } = await statusOf(await adminOf(repo, root), root, sha, ["--untracked-files=normal", "--ignored=matching"]);
+  const index = real ? createHash("sha256").update(await run(["ls-files", "-s", "-z"])).digest("hex") : null;
+  const all: Differing = { index, found: [], staged: lines.some((line) => line.staged), missing: false };
+  // Kickoff が書くのは、Git で無視しているものだけ。消しかけでは .gitignore が先に消えて、新しいファイルに見えることがある
+  const unignored = cut === "removing" || cut === "left_removing";
   for (const line of lines) {
-    const extra = line.startsWith("? ") || line.startsWith("! ");
-    if (!extra && line[2] !== ".") found.staged = true;
-    // 「1 XY sub mH mI mW hH hI パス」・ぶつかったものは「u XY sub m1 m2 m3 mW h1 h2 h3 パス」
-    const file = extra ? line.slice(2) : line.split(" ").slice(line.startsWith("u ") ? 10 : 8).join(" ");
-    const marks = await marksIn(root, file, own);
-    if (marks === null) found.missing = true;
-    else Object.assign(found.files, marks);
+    const mine: OwnWrites = (file) => (line.kind === "ignored" || (line.kind === "new" && unignored)) && own(file);
+    // 途中で切れていないのに短いのは、利用者が直したもの
+    if (cut === null ? !(await exists(path.join(root, line.file))) : await isCut(root, line, run)) all.missing = true;
+    else all.found.push(...(await foundIn(root, line.file, mine)));
   }
-  return found;
+  return all;
 }
 
-/** ファイル（フォルダなら中のすべて）の大きさと更新時刻。なければ null */
-async function marksIn(root: string, file: string, own: OwnWrites): Promise<Record<string, string> | null> {
-  const stat = await fs.lstat(path.join(root, file)).catch(() => null);
-  if (stat === null) return null;
+/** ファイル（フォルダなら中のすべて） */
+async function foundIn(root: string, file: string, own: OwnWrites): Promise<Found[]> {
   const name = file.endsWith("/") ? file.slice(0, -1) : file;
-  if (own(stat.isDirectory() ? `${name}/` : name)) return {};
-  if (!stat.isDirectory()) return { [name]: `${stat.size}:${stat.mtimeMs}` };
-  const marks: Record<string, string> = {};
-  for (const inside of await fs.readdir(path.join(root, name))) Object.assign(marks, await marksIn(root, `${name}/${inside}`, own));
-  return marks;
+  const stat = await fs.lstat(path.join(root, name));
+  if (!stat.isDirectory()) return [{ name, mark: `${stat.size}:${stat.mtimeMs}`, ours: own(name) }];
+  if (own(`${name}/`)) return [];
+  const inside: Found[] = [];
+  for (const child of await fs.readdir(path.join(root, name))) inside.push(...(await foundIn(root, `${name}/${child}`, own)));
+  return inside;
 }

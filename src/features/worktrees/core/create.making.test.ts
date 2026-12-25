@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { releaseCutOff } from "@/foundation/core/workplace/cutOff";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
-import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { until } from "@/foundation/core/testing/until";
 import { addWorktree } from "./create";
@@ -71,4 +72,17 @@ test("作る直前に、ほかが同じ名前のブランチを作っていた�
   await assert.rejects(addWorktree(repo, "new", { making: { onMaking } }), /同じ名前のブランチ「new」がもうあります/);
   assert.deepEqual(plans, [{ how: "branched", sha: head }, null]);
   assert.notEqual(git("branch", "--list", "new").trim(), "");
+});
+
+test("途中で止まって欠けたファイルのあるワークツリーは、使い回さずに理由を出して断る。ファイルを戻せば使える", async () => {
+  const { repo, git, folderOf } = repoWithModules();
+  await addWorktree(repo, "new");
+  const root = folderOf("new");
+  git("worktree", "lock", "--reason", "kickoff-removing", root);
+  fs.rmSync(path.join(root, "a.txt"));
+  await assert.rejects(addWorktree(repo, "new"), /途中です/);
+  await releaseCutOff(repo, root, { adding: false });
+  await assert.rejects(addWorktree(repo, "new"), /足りないファイルがあります/);
+  gitIn(root)("restore", "a.txt");
+  assert.equal((await addWorktree(repo, "new")).how, "reused");
 });
