@@ -31,7 +31,13 @@ export function queueRoutes({ store, runner, chatParam }: Pick<ChatRouteDeps, "s
         return runner.publicQueue(chat.id);
       },
     },
-    "GET /api/reservations": { run: () => ({ chat_ids: runner.allReservations().map(({ chatId }) => chatId) }) },
+    "GET /api/reservations": {
+      run: () => {
+        const held = runner.allReservations();
+        const preparing = held.filter(({ chatId, row: { move } }) => move.wait === null && (move.stage === "making" || move.stage === "made") && runner.isBusy(chatId));
+        return { chat_ids: held.map(({ chatId }) => chatId), preparing_ids: preparing.map(({ chatId }) => chatId) };
+      },
+    },
     "GET /api/returned-drafts": { run: () => store.returnedDrafts.list() },
     "POST /api/returned-drafts/:draftId/take": { run: ({ draftId }) => ({ draft: store.returnedDrafts.take(draftId) }) },
   });

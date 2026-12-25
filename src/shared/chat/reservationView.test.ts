@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { newReservation, newWorktreeLabel, type MoveReservation, type ReservedRow } from "./reservation";
-import { overtakeNote, reservationViewOf, movingSendWait, type ReservationContext } from "./reservationView";
+import { overtakeNote, reservationProceeds, reservationViewOf, movingSendWait, type ReservationContext } from "./reservationView";
 import { makeQueuedMessage } from "./testing";
 
 const LABEL = newWorktreeLabel("feat/x", null);
@@ -28,6 +28,16 @@ test("順番を待つ間は、何が済んだら移るかを書く", () => {
   assert.match(paused.text, /^送信待ちが止まっています/);
   assert.equal(paused.start?.label, "移って始める");
   assert.equal(view({}, { queue: { waiting: "handoff" } }).start, null);
+});
+
+test("作業していないのに待つ理由がなければ、止まっていると書いて進めるボタンを出す（自動では進まない）", () => {
+  const idle = view({}, { ahead: 1 });
+  assert.deepEqual([idle.text, idle.start?.label], [`${LABEL}へ移る予約が止まっています`, "移って始める"]);
+  const proceeds = (patch: Partial<MoveReservation>, waiting: "busy" | "trust" | null) => {
+    const held = row(patch);
+    return reservationProceeds(held, { messages: [held], paused: false, stops: [], waiting });
+  };
+  assert.deepEqual([proceeds({}, null), proceeds({}, "busy"), proceeds({ stage: "making" }, null), proceeds({ stage: "moved" }, null), proceeds({ stage: "moved" }, "trust")], [false, true, true, true, false]);
 });
 
 test("待つ理由ごとに、進めるボタンの名前を変える（作りかけがあれば、起動し直したあともやり直す）", () => {

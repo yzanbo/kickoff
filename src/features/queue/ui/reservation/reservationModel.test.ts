@@ -26,7 +26,8 @@ test("並べ替えで予約が追い越す指示だけを数える（予約を�
 test("予約の後ろの指示を先に送ると、移る前の場所で動く（前の指示・移り終えた予約・新しいチャットは当たらない）", () => {
   const list = [message("1"), row(), message("2")];
   assert.deepEqual([sentBeforeMove(list, ["2"]), sentBeforeMove(list, ["1"])], [true, false]);
-  assert.equal(sentBeforeMove([row({ stage: "moved" }), message("2")], ["2"]), false);
+  // 用意に入ったあとは、移った先で頼む文のあとに動く
+  for (const stage of ["making", "made", "moved"] as const) assert.equal(sentBeforeMove([row({ stage }), message("2")], ["2"]), false);
   assert.equal(sentBeforeMove([row({ new_chat: true }), message("2")], ["2"]), false);
   assert.equal(aheadOfRow(list, { id: "予約" }), 1);
 });

@@ -85,6 +85,8 @@ export function reservationViewOf(row: ReservedRow, { queue, ahead, working }: R
     // 引き継ぎに失敗したまま移ると、頼む文に引き継ぎを添えられないので、進めるボタンを出さない
     return view(`${HELD_TEXTS[waiting]}（${place}へ移る予約）`, waiting === "handoff" ? {} : start("start"));
   }
+  // 作業していないのに待つ理由がないのは、動くきっかけがなくなったとき（前の指示を消した・送る準備の間に止めたなど）
+  if (!working && waiting === null) return view(`${place}へ移る予約が止まっています`, start("start"));
   return view(ahead > 0 ? `前の ${ahead} 件が済んだら、${place}へ移ります` : `作業が終わったら、${place}へ移ります`);
 }
 
@@ -98,8 +100,10 @@ export function reservationProceeds(row: ReservedRow, queue: Pick<QueueState, "m
   const { wait, stage } = row.move;
   if (wait !== null) return false;
   if (stage === "making" || stage === "made") return true;
+  // 移り終えた予約は、すぐ送るところ。順番を待つ予約は、作業中でないのに待つ理由がなければ、動くきっかけがない
+  if (stage === "moved" && queue.waiting === null) return true;
   if (queue.paused || queue.stops.some((k) => k <= at)) return false;
-  return queue.waiting === null || queue.waiting === "busy" || queue.waiting === "reservation";
+  return queue.waiting === "busy" || queue.waiting === "reservation";
 }
 
 /** 予約を先に動かすと、予約より前の指示が移った先で動くことを確かめる文（前に指示がなければ null） */

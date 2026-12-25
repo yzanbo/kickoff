@@ -72,10 +72,10 @@ test("1 件なら確かめの文に名前が入る（直に渡しても配列で
 
 test("作業場所を移す予約があれば、確かめを切っていても聞き、予約を取り消すことを添えて頼む。しまう確かめで聞いていなければ、取り消しを頼まない", async () => {
   const asked = answerAll();
-  const reservedIn = (ids: number[]) =>
+  const reservedIn = (ids: number[], preparing: number[] = []) =>
     vi.stubGlobal("fetch", async (url: string) => {
       if (!String(url).includes("/api/reservations")) throw new Error("つながりません");
-      return new Response(JSON.stringify({ chat_ids: ids }), { headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ chat_ids: ids, preparing_ids: preparing }), { headers: { "content-type": "application/json" } });
     });
   onTestFinished(() => void vi.unstubAllGlobals());
   writeSetting(storage.settings.confirmArchive, false);
@@ -90,6 +90,13 @@ test("作業場所を移す予約があれば、確かめを切っていても�
   assert.deepEqual(asked.map((r) => r.title), ["予約を取り消して、2 件のチャットをアーカイブしますか？", "予約を取り消して、チャット「相談」をアーカイブしますか？", "チャット「相談」を削除しますか？"]);
   for (const r of asked) assert.match((r.kind === "confirm" && r.message) || "", /作業場所を移す予約は取り消します（タスクを頼んでいたら、頼む前の状態に戻ります）/);
   assert.deepEqual([vi.mocked(chatsApi.archiveChat).mock.lastCall?.[3], vi.mocked(chatsApi.deleteChat).mock.lastCall?.[1]], [{ cancelReservations: true }, { cancelReservations: true }]);
+  // 用意の途中なら、取り消すと聞かずに理由を知らせる
+  reservedIn([1], [1]);
+  const calls = [vi.mocked(chatsApi.archiveChat).mock.calls.length, vi.mocked(chatsApi.deleteChat).mock.calls.length];
+  assert.deepEqual([await confirmArchiveChats(chat), await confirmDeleteChats(chat)], [false, false]);
+  assert.deepEqual([vi.mocked(chatsApi.archiveChat).mock.calls.length, vi.mocked(chatsApi.deleteChat).mock.calls.length], calls);
+  assert.deepEqual(asked.slice(-2).map((r) => r.title), ["アーカイブできませんでした", "削除できませんでした"]);
+  assert.match((asked.at(-1)?.kind === "confirm" && asked.at(-1)?.message) || "", /用意が済むのを待つか/);
 });
 
 test("まとめては 1 件ずつ送り、断られたものを最後に 1 回だけ知らせる", async () => {

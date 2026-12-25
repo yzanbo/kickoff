@@ -106,8 +106,8 @@ export const chatQueueContract = {
   "POST /api/chats/:chatId/reservation/start": route<ReservationStartBody, QueueState>({ access: "device" }),
   /** 予約をやめる・移り終えた予約を送らずに外す（会話を写し始めたあとは 409。作りかけの片付けは待たない） */
   "POST /api/chats/:chatId/reservation/cancel": route<ReservationCancelBody, QueueState>({ access: "device" }),
-  /** 作業場所を移す予約があるチャットの ID（画面が、しまう・消す・移す前の確かめに、予約を取りやめることを添える） */
-  "GET /api/reservations": route<never, { chat_ids: number[] }>(),
+  /** 作業場所を移す予約があるチャットの ID（画面が、しまう・消す・移す前の確かめに、予約を取りやめることを添える）。preparing_ids はそのうち用意の途中のもの（しまう・消す・移すのを断る） */
+  "GET /api/reservations": route<never, { chat_ids: number[]; preparing_ids: number[] }>(),
   /** 取りやめた予約の、まだどの画面も受け取っていない文（起動したとき・つなぎ直したときに読む） */
   "GET /api/returned-drafts": route<never, ReturnedDraft[]>(),
   /** 戻す文を受け取る（1 回だけ渡す。もう受け取られていれば draft は null） */

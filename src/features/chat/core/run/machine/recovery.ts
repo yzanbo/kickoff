@@ -4,7 +4,7 @@ import type { ReconnectState, ResumeWait } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
 import { marksOf } from "@shared/chat/handoff";
 import { addTop, newMessage, pauseBehindReserved, setPaused } from "@shared/chat/outbox";
-import { reservedRowOf } from "@shared/chat/reservation";
+import { isMoveRow, reservedRowOf } from "@shared/chat/reservation";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
 import { answerRestartQueue, deliverNext, heldByTrust, parkNow, pumpLater, startItem } from "./outbox";
 import { patchReserved, unplaced } from "./reservation";
@@ -66,7 +66,14 @@ function release(s: ChatRunState, keepPaused: boolean, effects: Effect[]): ChatR
   const gate = s.gates.recovery;
   if (!gate) return s;
   if (gate.step.at === "asking") effects.push({ do: "withdraw_ask" });
-  return withGate({ ...s, outbox: gate.holds && keepPaused ? pauseBehindReserved(s.outbox) : s.outbox }, null);
+  return withGate(gate.holds && keepPaused ? holdQueue(s) : s, null);
+}
+
+/** Kickoff が止めていた送信待ちを、止めたままにする。先頭の予約は一時停止では止めないので、待つ理由を付ける（付けないと、動くきっかけも進めるボタンもないまま残る） */
+function holdQueue(s: ChatRunState): ChatRunState {
+  const head = s.outbox.later[0];
+  const held = { ...s, outbox: pauseBehindReserved(s.outbox) };
+  return head && isMoveRow(head) && head.move.stage === "waiting" && head.move.wait === null ? patchReserved(held, head.id, { wait: "stopped" }) : held;
 }
 
 /**
@@ -126,7 +133,7 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
       if (!gate || step?.at !== "asking") return s;
       // 片付け中に「再開する」と答えた: 印が外れるまで待つ（人が答えたので、自動で再開した回数には数えない）
       if (e.allow && env.workplaceHeld()) return withGate(s, { ...gate, attempts: 0, step: { at: "wait", for: { kind: "workplace" }, then: "resume" } });
-      return e.allow ? resume(s, { ...gate, attempts: 0 }, env, effects, false) : withGate({ ...s, outbox: gate.holds ? pauseBehindReserved(s.outbox) : s.outbox }, null);
+      return e.allow ? resume(s, { ...gate, attempts: 0 }, env, effects, false) : withGate(gate.holds ? holdQueue(s) : s, null);
     case "stop_reconnect":
       if (!gate || step?.at !== "wait" || step.for.kind !== "online") return void effects.push({ do: "reject", status: 409, message: "つながるのを待っていません" }), s;
       return withGate(s, { ...gate, step: { at: "idle" } });
@@ -155,6 +162,8 @@ function dropWaiting(s: ChatRunState, effects: Effect[]): ChatRunState {
   if (isBusy(s) || s.gates.recovery?.step.at === "resuming") return s;
   s = answerRestartQueue(forgetInterrupted(release(s, true, effects), effects));
   const reserved = reservedRowOf(s.outbox.later);
+  // やめたので、あとで信頼に変わっても自動では送らない
+  if (reserved?.move.untrusted) s = patchReserved(s, reserved.id, { untrusted: false });
   if (reserved?.move.wait === null) s = patchReserved(s, reserved.id, { wait: reserved.move.stage === "moved" ? "unsent" : "stopped" });
   // 預かりもまとめて止めるので、前からの「止めておく」は線に置き換えない（自動で送るに戻したとき、預かりのあとでもう一度止まらないように）
   const wasPaused = s.outbox.paused;

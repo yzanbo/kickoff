@@ -8,7 +8,7 @@ import { putBack } from "./sending";
 import { isBusy, providerHandoffAllows } from "./state";
 import type { ChatRunState, Effect, Env, ReservedGone, RunEvent } from "./types";
 
-export type ReservedEventType = "reserve" | "reserved_start" | "reserved_cancel" | "reserved_progress" | "reserved_locked" | "reserved_moved" | "reserved_ended" | "reserved_cleaned" | "reserved_stale" | "reserved_unsent" | "reserved_misplaced" | "reserved_dropped";
+export type ReservedEventType = "reserve" | "reserved_start" | "reserved_cancel" | "reserved_progress" | "reserved_locked" | "reserved_moved" | "reserved_ended" | "reserved_cleaned" | "reserved_stale" | "reserved_trust" | "reserved_unsent" | "reserved_misplaced" | "reserved_dropped";
 type ReservedEvent = Extract<RunEvent, { type: ReservedEventType }>;
 
 const HELD_BEHIND = "予約をやめたので、その後ろの指示は送らずに止めています（移ったあとの作業を前提にしていることがあるため）";
@@ -52,6 +52,12 @@ export function reservedStep(s: ChatRunState, e: ReservedEvent, env: Env, effect
     }
     case "reserved_stale":
       return outdated(s, e, effects);
+    case "reserved_trust": {
+      const row = reservedRowOf(s.outbox.later);
+      if (row?.move.stage !== "moved" || isBusy(s)) return s;
+      if (row.move.wait === "unsent" && row.move.untrusted) s = patchReserved(s, row.id, { wait: null, error: null, untrusted: false });
+      return parked(pumpLater(s, env, effects));
+    }
     case "reserved_unsent": {
       const back = returned(s);
       return back ? parked(patchReserved(back.s, back.row.id, { wait: "unsent", error: e.error })) : idle(s);
@@ -91,7 +97,7 @@ function startOf(s: ChatRunState, e: Extract<ReservedEvent, { type: "reserved_st
   if (ahead > 0 && !e.confirmed) return reject(s, effects, 409, `予約より前にある ${ahead} 件の指示は、移った先で動くことになります。確かめてから始めてください`);
   if (row.move.before) effects.push({ do: "restore_status", before: row.move.before, error: row.move.error });
   s = { ...s, outbox: moveReservedTop(s.outbox, row.id) };
-  if (row.move.stage === "moved") return parked(pumpLater(patchReserved(s, row.id, { wait: null, error: null }), env, effects));
+  if (row.move.stage === "moved") return parked(pumpLater(patchReserved(s, row.id, { wait: null, error: null, untrusted: false }), env, effects));
   // 作りかけ（work）は、用意に入ってから片付ける
   s = patchReserved(s, row.id, { ...e.change, stage: "waiting", wait: null, error: null, fix: null, before: null, cleanup_failed: false });
   return heldByNote(s, env) ?? beginReserved(s, rowOf(s, row.id)!, effects);

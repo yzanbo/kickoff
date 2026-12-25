@@ -4,7 +4,7 @@ import { addTop, reserve, resetOptions, takeLater, takeNext, type Outbox, type O
 import { isMoveRow, type ReservedRow } from "@shared/chat/reservation";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { QueuedMessage } from "@shared/chat/types";
-import { beginReserved, unplaced } from "./reservation";
+import { beginReserved, patchReserved, unplaced } from "./reservation";
 import { compactPhase, providerHandoffAllows, isBusy, queuePaused, restartGate, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env } from "./types";
 
@@ -179,11 +179,16 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
 
 /**
  * 移り終えた予約の、頼む文を送る。一時停止・線・起動したときの確かめは見ない（［移って始める］で飛ばしたものが、残りの指示を止めるために残っているため）。
- * 送るのはこの行だけで、残りの止まり方は変えない
+ * 送るのはこの行だけで、残りの止まり方は変えない。信頼していないなど、答えを待たない理由で始められなければ、理由を出して人の［送る］を待つ
  */
 function sendMoved(s: ChatRunState, row: ReservedRow, env: Env, effects: Effect[]): ChatRunState {
   if (row.move.wait !== null) return s;
-  return heldByWorkplace(s, env) ?? heldByTrust(s, env, effects) ?? heldByNote(s, env) ?? startItem({ ...s, outbox: takeLater(s.outbox, row.id)!.box }, row, "queue", effects);
+  const cleaning = heldByWorkplace(s, env);
+  if (cleaning) return cleaning;
+  const held = heldByTrust(s, env, effects);
+  const hold = held && env.trustHold();
+  if (held) return hold && !hold.awaits ? patchReserved(held, row.id, { wait: "unsent", error: hold.message, untrusted: true }) : held;
+  return heldByNote(s, env) ?? startItem({ ...s, outbox: takeLater(s.outbox, row.id)!.box }, row, "queue", effects);
 }
 
 /** 起動したときの再開の確かめのうち、送信待ちを聞くのをやめる（送信待ちを自分で動かした・空になった。作業の途中で止まったことは聞き続ける） */

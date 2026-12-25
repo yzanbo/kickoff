@@ -134,6 +134,7 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
     case "reserved_ended":
     case "reserved_cleaned":
     case "reserved_stale":
+    case "reserved_trust":
     case "reserved_unsent":
     case "reserved_misplaced":
     case "reserved_dropped":

@@ -9,7 +9,7 @@ import { chatTitle } from "./chatTitle";
 import { choose, reportFailure } from "@/foundation/ui/kit/ask";
 import { confirmArchiveChats, confirmDeleteChats, deleteChat } from "./chatActions";
 import { readSetting, writeSetting, type SettingValue } from "@/foundation/ui/storage";
-import { reservedCountOf } from "./state/reservedChats";
+import { PREPARING_NOTE, reservationsIn } from "./state/reservedChats";
 import { storage } from "./storage";
 
 /** チャットの ✕ を押したときの扱い（ask = 毎回聞く / close = 表示だけ消す / archive = アーカイブ / delete = 削除） */
@@ -43,14 +43,16 @@ export async function closeChatWithChoice(
   if (action === "ask") {
     const archived = Boolean(chat.archived_at);
     // ここで選ぶと、アーカイブ・削除の確かめは出ないので、予約を取り消すことも添える
-    cancelReservations = (await reservedCountOf([chat], { archived: true })) > 0;
+    const { cancellable, preparing } = await reservationsIn([chat], { archived: true });
+    cancelReservations = cancellable > 0;
+    const reservedText = preparing > 0 ? `いまはアーカイブも削除もできません。${PREPARING_NOTE}` : cancelReservations ? "アーカイブか削除を選ぶと、作業場所を移す予約は取り消します。" : "";
     const picked = await choose({
       title: `チャット「${chatTitle(chat.title)}」を閉じます`,
-      message: `表示だけ消すと、チャットはサイドバーやボードに残ります。アーカイブすると一覧から隠れ、${ARCHIVED_EXPIRY_NOTE}削除すると、すぐゴミ箱に入ります（${TRASH_KEEP_DAYS} 日たつと、${PROVIDER_LABELS[knownChat(chat.id)?.provider ?? "claude"]} の側の会話ごと消えます）。${await pinnedOnClose(chat)}${cancelReservations ? "アーカイブか削除を選ぶと、作業場所を移す予約は取り消します。" : ""}`,
+      message: `表示だけ消すと、チャットはサイドバーやボードに残ります。アーカイブすると一覧から隠れ、${ARCHIVED_EXPIRY_NOTE}削除すると、すぐゴミ箱に入ります（${TRASH_KEEP_DAYS} 日たつと、${PROVIDER_LABELS[knownChat(chat.id)?.provider ?? "claude"]} の側の会話ごと消えます）。${await pinnedOnClose(chat)}${reservedText}`,
       choices: [
         { value: "close", label: "表示だけ消す", primary: true },
-        ...(archived ? [] : [{ value: "archive" as const, label: "アーカイブ" }]),
-        { value: "delete", label: "削除", danger: true },
+        ...(archived || preparing > 0 ? [] : [{ value: "archive" as const, label: "アーカイブ" }]),
+        ...(preparing > 0 ? [] : [{ value: "delete" as const, label: "削除", danger: true }]),
       ],
       remember: "次からはこれにする（設定の「チャット」で変えられます）",
     });

@@ -207,6 +207,33 @@ test("移り終えたあとの信頼の答え待ち: 行を残して待ち、信
   assert.deepEqual([kinds(dropped.effects), dropped.s.outbox.paused], [["record", "gone:stale", "record"], true]);
 });
 
+test("移った先を信頼していない: 理由を出して［送る］を待つ。信頼に変われば自動で送り、変わらないまま［送る］を押せば、また理由を出す", () => {
+  const refused = { trustHold: () => ({ message: "信頼していません", awaits: false }) };
+  const asking = { trustHold: () => ({ message: "信頼しますか", awaits: true }) };
+  const recheck: RunEvent = { type: "reserved_trust" };
+  const why = (s: ChatRunState) => [at(s), reservedRowOf(s.outbox.later)?.move.error];
+  const making = run(state([reserved(), row("後ろ")]), [{ type: "send_next" }]).s;
+  // もともと信頼していないときも、聞いたあとで「信頼しない」と答えたときも、同じところで止まる
+  const direct = run(making, moved, refused);
+  assert.deepEqual([kinds(direct.effects), why(direct.s)], [[], ["moved:unsent", "信頼していません"]]);
+  const answered = run(run(making, moved, asking).s, [recheck], refused);
+  assert.deepEqual([kinds(answered.effects), why(answered.s)], [[], ["moved:unsent", "信頼していません"]]);
+  assert.deepEqual(why(run(answered.s, [start], refused).s), ["moved:unsent", "信頼していません"]);
+  assert.deepEqual(kinds(run(answered.s, [recheck]).effects), ["start:予約"]);
+  // ほかの理由で送らなかったもの・待つのをやめたもの・起動し直したあとは、信頼に変わっても自動では送らない
+  const other = run(run(making, moved).s, [{ type: "reserved_unsent", error: "前の担当が作業中です" }]).s;
+  assert.deepEqual(kinds(run(other, [recheck]).effects), []);
+  assert.deepEqual(kinds(run(answered.s, [{ type: "drop_waiting" }, recheck]).effects), []);
+  assert.deepEqual(kinds(run(initialRunState(restoreOutbox(answered.s.outbox)), [recheck]).effects), []);
+});
+
+test("止まった作業の続きをやめた: 先頭の予約だけが残っていれば、止まったことにして［移って始める］を待つ", () => {
+  const gate = { reason: "usage_limit", holds: true, step: { at: "asking" }, attempts: 0, agents: {}, workflows: [] } as const;
+  const asked = state([reserved()], {}, { gates: { ...initialRunState().gates, recovery: { ...gate, agents: {}, workflows: [] } } });
+  assert.equal(at(run(asked, [{ type: "answer_recovery", allow: false }]).s), "waiting:stopped");
+  assert.equal(at(run(asked, [{ type: "forget_recovery" }]).s), "waiting:stopped");
+});
+
 test("起動し直した: 動かずに待ち、［送る］なら順番どおりに、［続ける］なら続けた作業が終わってから移る。作りかけの情報は残す", () => {
   const work = { branch: "feat/x" };
   const boot = (patch: Partial<MoveReservation>, interrupted = false) => {

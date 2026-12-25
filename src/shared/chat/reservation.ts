@@ -62,6 +62,8 @@ export interface MoveReservation {
   before: StatusBefore | null;
   /** ［やめる］で作りかけを片付けられなかった（片付けずに外すことを選べる） */
   cleanup_failed?: boolean;
+  /** 移った先が信頼されていない（答えを待たない理由）ので送らなかった。信頼に変わったら、この印のある予約だけを自動で送る */
+  untrusted?: boolean;
 }
 
 /** 予約するときに決めるもの（段階などは空で始まる） */
@@ -135,8 +137,9 @@ const UNREADABLE: MoveReservation = {
 export function restoreRow(m: QueuedMessage): QueuedMessage {
   if (m.move === undefined) return m;
   if (!isReadable(m.move)) return { ...m, move: UNREADABLE };
-  const { stage, wait } = m.move;
-  return { ...m, move: { ...m.move, wait: stage === "moved" ? "unsent" : wait === "failed" ? "failed" : "restarted" } };
+  const { untrusted: _asked, ...move } = m.move;
+  const { stage, wait } = move;
+  return { ...m, move: { ...move, wait: stage === "moved" ? "unsent" : wait === "failed" ? "failed" : "restarted" } };
 }
 
 /** 画面へ出す行（登録した側だけが読むものを落とす: 作りかけの情報と、照らし合わせの印の中身） */

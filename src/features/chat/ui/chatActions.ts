@@ -18,7 +18,7 @@ import { showToast } from "@/foundation/ui/kit/toast";
 import { showTrashedToast } from "@/features/trash/ui";
 import { settledOf, topmostChats } from "./state/descendants";
 import { readHolds } from "./state/readHolds";
-import { reservedCountOf, reservedNote } from "./state/reservedChats";
+import { cancellableCountOf, reservedNote } from "./state/reservedChats";
 import { storage } from "./storage";
 import { readSetting, type Setting } from "@/foundation/ui/storage";
 
@@ -111,7 +111,7 @@ export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T
     const one = targets.length === 1 ? targets[0] : null;
     const pinned = restore ? 0 : await pinnedCountOf(targets);
     const pinNote = pinnedNote(targets, pinned);
-    const reserved = restore ? 0 : await reservedCountOf(targets);
+    const reserved = restore ? 0 : await cancellableCountOf(targets);
     const options: ConfirmOptions = one
       ? restore
         ? { title: `チャット「${chatTitle(one.title)}」をアーカイブから戻しますか？`, message: `一覧に、また出るようになります。${await childNote(one, "restore")}`, confirmLabel: "戻す" }
@@ -166,7 +166,7 @@ export function confirmDeleteChats<T extends DeleteTarget>(target: T | readonly 
     const one = chats.length === 1 ? chats[0] : null;
     const pinned = await pinnedCountOf(chats);
     const pinNote = pinnedNote(chats, pinned);
-    const note = reservedNote(await reservedCountOf(chats, { archived: true }));
+    const note = reservedNote(await cancellableCountOf(chats, { archived: true }));
     const ok = await confirmRemoval(
       storage.settings.confirmDelete,
       {
@@ -231,7 +231,7 @@ export async function confirmMoveChatToProject(
     restore.length === 0 ? "" : restore.length === 1 && restore[0].id === one?.id ? `アーカイブから戻します。${await childNote(one, "restore")}` : `アーカイブ済みの ${restore.length} 件はアーカイブから戻します。`;
   const ok = await confirm({
     title: one ? `チャット「${chatTitle(one.title)}」を「${project.name}」へ移しますか？` : `${chats.length} 件のチャットを「${project.name}」へ移しますか？`,
-    message: projectMoveMessage({ chats, descendants: await allDescendantsOf(chats), project, groupName: group?.name ?? null, restoreNote, reservedNote: reservedNote(await reservedCountOf(chats, { archived: true })) }),
+    message: projectMoveMessage({ chats, descendants: await allDescendantsOf(chats), project, groupName: group?.name ?? null, restoreNote, reservedNote: reservedNote(await cancellableCountOf(chats, { archived: true })) }),
     confirmLabel: "移動する",
   });
   if (!ok) return [];

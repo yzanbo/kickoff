@@ -19,10 +19,10 @@ export function overtakenBy({ messages, stops, paused }: QueueView, command: Que
   return aheadOf(messages).filter((id) => !left.has(id)).length;
 }
 
-/** いま送ると、移る前の場所で動く指示か（予約の後ろに並んでいる。新しいチャットは移り終わるまで送られないので含めない） */
+/** いま送ると、移る前の場所で動く指示か（順番を待つ予約の後ろに並んでいる。用意に入ったあとと新しいチャットでは、移り終わってから送られるので含めない） */
 export function sentBeforeMove(messages: readonly QueuedMessage[], ids: readonly string[]): boolean {
   const row = reservedRowOf(messages);
-  if (!row || row.move.new_chat || row.move.stage === "moved") return false;
+  if (!row || row.move.new_chat || row.move.stage !== "waiting") return false;
   const at = messages.indexOf(row);
   return messages.some((m, i) => i > at && ids.includes(m.id));
 }

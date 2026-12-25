@@ -282,6 +282,8 @@ export type RunEvent =
   | { type: "reserved_cleaned"; id: string; error: string | null; back: ReservationWait; notice: string | null }
   | { type: "reserved_stale"; id: string; notice: string }
   /** 送る準備をしていた予約の行: 送らずに残す・チャットの場所が移す先と違う・依頼が古い */
+  /** 移り終えた予約を、いまの信頼の答えで見直す（信頼に変わったら送る・答えを待たない理由に変わったら理由を出して止める） */
+  | { type: "reserved_trust" }
   | { type: "reserved_unsent"; error: string | null }
   | { type: "reserved_misplaced"; error: string; fix: MoveReservation["fix"]; before: StatusBefore }
   | { type: "reserved_dropped"; notice: string }
