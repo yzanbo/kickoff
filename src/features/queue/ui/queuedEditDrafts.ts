@@ -1,16 +1,21 @@
 // 送信待ちの書き直しの書きかけの店（保存は queue の queuedEdits。チャットごと・指示の ID ごと）
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
-import { keyedDraft, type ComposerDraft } from "@/features/composer/ui";
+import { draftGone, keyedDraft, type ComposerDraft } from "@/features/composer/ui";
 import { storage } from "./storage";
 import type { QueuedEdits } from "./storedQueuedEdits";
 
 const settingOf = (chatId: number) => storage.settings.queuedEdits(chatId);
 
-/** そのチャットの書き直しを書き換える（関数で前の値から） */
+/**
+ * そのチャットの書き直しを書き換える（関数で前の値から）。閉じた欄の、アップロードの途中・失敗した添付は捨てる（店の外の draftFiles が持っているので、残すと次に開いたときに戻る）。
+ * ほかのウィンドウで閉じたことは届かないので、開くときにも捨てる
+ */
 export function writeQueuedEdits(chatId: number, change: (prev: QueuedEdits) => QueuedEdits) {
   const prev = readSetting(settingOf(chatId));
   const next = change(prev);
-  if (next !== prev) writeSetting(settingOf(chatId), next);
+  if (next === prev) return;
+  writeSetting(settingOf(chatId), next);
+  for (const id of new Set([...Object.keys(prev), ...Object.keys(next)])) if (!(id in prev) || !(id in next)) draftGone(queuedFilesDraft(chatId, id).id);
 }
 
 /**

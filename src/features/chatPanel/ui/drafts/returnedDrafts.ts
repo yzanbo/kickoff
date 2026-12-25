@@ -9,7 +9,7 @@ import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
 import { showStickyToast, showToast } from "@/foundation/ui/kit/toast";
 import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowId";
 import { appendBlock, chatQueueApi, chatsPanel, forgetChatDrafts, screenOfChat } from "@/features/chat/ui";
-import { appendToDraft, chatComposerDraft, createNewChatDraft, draftFiles, draftMoved, hasUploading, newChatComposerDraft, newChatDraft } from "@/features/composer/ui";
+import { appendToDraft, chatComposerDraft, createNewChatDraft, draftFiles, draftMoved, hasUploading, newChatComposerDraft, newChatDraft, subscribeNewChatDrafts } from "@/features/composer/ui";
 import { mergeAttachments } from "@/features/attachments/ui";
 import { addTabBehind, allPanels, chatKey, closeTab, newChatTab, replaceTab } from "@/features/panel/ui";
 import { discardDraftSidePanel, returnDraftSidePanel } from "@/features/chatPanel/ui/agents/draftSide";
@@ -56,7 +56,7 @@ function appendWhole(chatId: number, { text, attachments }: ReturnedDraft["body"
  * 文は作るときに 1 回で入れる（あとから足すと、同じ下書きを作ったもう 1 つのウィンドウも足して 2 回になる）。残せなければ null（元の書きかけはそのまま）
  */
 function draftOf({ id, project_id, body: { text, attachments } }: ReturnedDraft, chat: ReturnedNewChat, written: Written): string | null {
-  const key = `new:returned:${chat.from_chat_id}:${id}`;
+  const key = keyOf(id, chat);
   createNewChatDraft(key, { projectId: project_id }, undefined, {
     text: written.text.trim() === "" ? text : appendBlock(text, written.text),
     attachments: mergeAttachments(attachments, written.attachments),
@@ -74,6 +74,9 @@ function draftOf({ id, project_id, body: { text, attachments } }: ReturnedDraft,
   draftMoved(chatComposerDraft(chat.from_chat_id), newChatComposerDraft(key));
   return key;
 }
+
+/** 戻す内容から作る下書きのキー（どのウィンドウが作っても同じ） */
+const keyOf = (id: number, chat: ReturnedNewChat) => `new:returned:${chat.from_chat_id}:${id}`;
 
 /** そのタブのある、このウィンドウのパネル */
 const panelsWith = (tab: string): string[] => [...allPanels()].filter(([, s]) => s.tabs.some((t) => t.key === tab)).map(([panel]) => panel);
@@ -98,6 +101,19 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
   /** 戻せなかったと知らせたもの（つなぎ直すたびに知らせない） */
   const unsaved = new Set<number>();
   let stopped = false;
+  /** やめるときに外すもの */
+  const offs: (() => void)[] = [];
+  /** このウィンドウで続いているアップロードを、下書きができたところで移す（作ったのがほかのウィンドウだと、このウィンドウの途中の添付を知らない） */
+  const bringUploads = (key: string, chat: ReturnedNewChat) => {
+    const bring = () => {
+      if (newChatDraft(key) === undefined) return;
+      off();
+      draftMoved(chatComposerDraft(chat.from_chat_id), newChatComposerDraft(key));
+    };
+    const off = subscribeNewChatDrafts(bring);
+    offs.push(off);
+    bring();
+  };
   /** コアにまだ残っているか（ほかのウィンドウが受け取り終えたものを、作り直さない） */
   const isLeft = async (id: number) => (await list()).some((d) => d.id === id);
   const tellLeftovers = ({ leftovers }: ReturnedNewChat) => leftovers.forEach((message) => tell(message));
@@ -181,6 +197,7 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
         // 待つ前に読む（待つ間に受け取ったほかのウィンドウが、移し終えて消す）
         const written = chatComposerDraft(chat.from_chat_id).read();
         const uploading = hasUploading(draftFiles(chatComposerDraft(chat.from_chat_id)).list());
+        if (uploading) bringUploads(keyOf(draft.id, chat), chat);
         if (chat.written_only && isBlank(written) && !uploading) {
           // 残ったものの知らせは、メインのウィンドウに出す（チャットだけの別ウィンドウは、チャットが消えると閉じる）
           if (main) await later(() => tellOnly(draft, chat));
@@ -201,7 +218,7 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
       () => {},
     );
 
-  const offs = [onServerEvent("returned_draft", ({ draft }) => void settle(draft)), ...(main ? [onServerOpen(readLeft)] : [])];
+  offs.push(onServerEvent("returned_draft", ({ draft }) => void settle(draft)), ...(main ? [onServerOpen(readLeft)] : []));
   if (main) readLeft();
   return () => {
     stopped = true;

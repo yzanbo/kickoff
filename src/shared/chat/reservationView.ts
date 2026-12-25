@@ -1,5 +1,6 @@
 // 作業場所を移す予約の行に出す文とボタン（純粋。Mac の画面とスマホで共通）
 import type { QueueState, QueueWaitReason } from "./chatLive";
+import { heldAfter, staysPaused, type QueueHold } from "./queueHold";
 import { isMakingMove, isUnplaced, reservedRowOf, type ReservedRow } from "./reservation";
 
 /** 予約を進める操作: 移って始める / やり直す / 移り終えた予約の文を送る（どれも reservation/start） */
@@ -20,15 +21,13 @@ export interface ReservationView {
 }
 
 export interface ReservationContext {
-  queue: Pick<QueueState, "waiting" | "handoff_held" | "workplace_held" | "reserved_follows">;
+  /** 止めている様子（paused など）は、起動したときの確かめの一覧では省く（あの一覧の予約はいつも答えを待っている = wait が restarted で、見ないため） */
+  queue: Pick<QueueState, "waiting" | "handoff_held" | "workplace_held" | "reserved_follows"> & Partial<Pick<QueueState, "paused" | "paused_until_end" | "stops" | "restart_held">>;
   /** 予約より前に並んでいる指示の数 */
   ahead: number;
   /** 別の指示が作業中（予約の用意をしているだけの間は含めない） */
   working: boolean;
 }
-
-/** いまの作業が終わっても、送信待ちを止めたままか */
-const staysPaused = (queue: Pick<QueueState, "paused" | "paused_until_end">): boolean => queue.paused && !queue.paused_until_end;
 
 /**
  * 用意している間と、新しいチャットが初めの作業場所へ移り終えるまでに送ったものは、送り方に関係なく予約の後ろに並ぶ。そのときの入力欄の案内（「〇〇が終わったら」までの文）。
@@ -58,7 +57,13 @@ const HELD_TEXTS: Record<Exclude<QueueWaitReason, "busy" | "reservation">, strin
   note: "ノートの準備が終わるまで待っています",
 };
 
-const START_LABELS: Record<ReservationStart, string> = { start: "移って始める", retry: "やり直す", send: "送る" };
+/** 作業中の、いまの作業が終わっても進まない理由の文 */
+const HOLD_TEXTS: Record<QueueHold, string> = {
+  paused: "送信待ちを止めてあるので、作業が終わっても移りません",
+  hold: "起動したときの確かめに答えるまで、作業が終わっても移りません",
+};
+
+const START_LABELS:Record<ReservationStart, string> = { start: "移って始める", retry: "やり直す", send: "送る" };
 
 /** 用意している間の文 */
 function makingText({ move }: ReservedRow): string {
@@ -110,6 +115,8 @@ function viewOf(row: ReservedRow, { queue, ahead, working }: ReservationContext)
   if (held !== null && !behindAction) return view(`${held}（${place}へ移る予約）`, stuck ? {} : start("start"));
   // 作業していないのに待つ理由がないのは、動くきっかけがなくなったとき（前の指示を消した・送る準備の間に止めたなど）
   if (!working && (waiting === null || behindAction)) return view(`${place}へ移る予約が止まっています`, start("start"));
+  const hold = heldAfter(queue, ahead);
+  if (hold !== null) return view(`${HOLD_TEXTS[hold]}（${place}へ移る予約）`, start("start"));
   return view(ahead > 0 ? `前の ${ahead} 件が済んだら、${place}へ移ります` : `作業が終わったら、${place}へ移ります`);
 }
 
@@ -117,7 +124,7 @@ function viewOf(row: ReservedRow, { queue, ahead, working }: ReservationContext)
  * 人が何もしなくても、予約が進んで頼む文を送るところまで行くか（送信待ちが止まっている・確かめの答えを待っているなら false）。
  * row が列にないのは、もう送っているところ
  */
-export function reservationProceeds(row: ReservedRow, queue: Pick<QueueState, "messages" | "paused" | "paused_until_end" | "stops" | "waiting">): boolean {
+export function reservationProceeds(row: ReservedRow, queue: Pick<QueueState, "messages" | "paused" | "paused_until_end" | "stops" | "waiting" | "restart_held">): boolean {
   const at = queue.messages.findIndex((m) => m.id === row.id);
   if (at < 0) return true;
   const { wait, stage } = row.move;
@@ -125,7 +132,7 @@ export function reservationProceeds(row: ReservedRow, queue: Pick<QueueState, "m
   if (stage === "making" || stage === "made") return true;
   // 作業中でないのに待つ理由がなければ、動くきっかけがない。移り終えた予約は、一時停止・線を見ずに送る
   if (stage === "moved") return queue.waiting === "busy";
-  if (staysPaused(queue) || queue.stops.some((k) => k <= at)) return false;
+  if (heldAfter(queue, at) !== null) return false;
   return queue.waiting === "busy" || queue.waiting === "reservation";
 }
 

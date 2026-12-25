@@ -72,6 +72,7 @@ export function queueStateOf(runtime: ChatRun): QueueState {
     handoff_held: !providerHandoffAllows(runtime.handoff()?.state ?? null),
     ...(reservedRowOf(later) && runtime.workplaceHeld() ? { workplace_held: true } : {}),
     ...(reservedFollows(s) ? { reserved_follows: true } : {}),
+    ...(s.gates.restart?.queued ? { restart_held: true } : {}),
     reserved: head && !paused && stops[0] !== 0 ? queueActionOf(head) : null,
     sending: [...runtime.sending],
     note_wait: runtime.noteWait(),
@@ -82,12 +83,12 @@ export function queueStateOf(runtime: ChatRun): QueueState {
 const runsToEnd = (s: ChatRunState): boolean => turnOf(s)?.stopRequested === false;
 
 /**
- * 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮だけの作業では動かない。利用者が止めた送信待ちなら、待つ理由が消えるだけで動かない）。
+ * 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮だけの作業では動かない。利用者が止めた・起動したときの確かめで聞いている送信待ちなら、待つ理由が消えるだけで動かない）。
  * 止まった作業の再開で Kickoff が止めている分（gates.recovery）は、その作業が終われば外れるので見ない
  */
 function reservedFollows(s: ChatRunState): boolean {
   const at = s.outbox.later.findIndex((m) => m.move?.wait === "stopped");
-  return at >= 0 && turnOf(s)?.turn === "message" && runsToEnd(s) && !s.outbox.paused && !s.outbox.stops.some((k) => k <= at);
+  return at >= 0 && turnOf(s)?.turn === "message" && runsToEnd(s) && !s.gates.restart?.queued && !s.outbox.paused && !s.outbox.stops.some((k) => k <= at);
 }
 
 /** 送信待ちの頭が待っている理由（送る順が来ていれば null） */

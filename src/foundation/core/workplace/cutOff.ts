@@ -3,6 +3,8 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileNames } from "@shared/foundation/fileNames";
+import { isFileOpen } from "@/foundation/core/platform/macos/openFiles";
 import { adminDirFor } from "./folderState";
 import { git, nulList, STATUS_ARGS, type GitRunOptions } from "./git";
 
@@ -93,9 +95,23 @@ export async function releaseCutOff(repo: string, root: string, { adding }: { ad
   const admin = await adminOf(repo, root);
   // 先に印を付ける（外したところで切れると、途中だったことが分からなくなる）
   await fs.writeFile(path.join(admin, LEFT), cut);
-  // 索引がないと、全部のファイルが「消した」「新しい」に見え、欠けたファイルだけを戻せない
-  if (!(await exists(path.join(admin, "index")))) await git(root).maybe(["--git-dir", admin, "--work-tree", root, "read-tree", "HEAD"]);
+  await restoreIndex(admin, root);
   await git(repo).run(["worktree", "unlock", root]);
+}
+
+/**
+ * 取り出しの途中で切れて索引がなければ、コミットから作る（ないと、全部のファイルが「消した」「新しい」に見え、欠けたファイルだけを戻せない）。あるようになったら true。
+ * Git は取り出し終えるまで索引のロックを開いているので、強制終了で残ったロックは外す。まだ動いているのに外すと、その Git が失敗してフォルダごと消すので、外さない
+ */
+async function restoreIndex(admin: string, root: string): Promise<boolean> {
+  const index = path.join(admin, "index");
+  if (await exists(index)) return true;
+  const lock = `${index}.lock`;
+  if (await exists(lock)) {
+    if (await isFileOpen(lock).catch(() => true)) return false;
+    await fs.rm(lock, { force: true });
+  }
+  return git(root).ok(["--git-dir", admin, "--work-tree", root, "read-tree", "HEAD"]);
 }
 
 /**
@@ -106,26 +122,28 @@ export async function unfinishedProblem(repo: string, { root, branch }: { root: 
   const cut = await cutOffWorktree(repo, root);
   if (cut === null) return null;
   const which = `${branch === null ? "この" : `ブランチ「${branch}」の`}ワークツリーは、作る途中か消す途中`;
-  if (cut === "adding" || cut === "removing") return `${which}です: ${root}。済んでいなければ待ち、止まったままなら片付けてください`;
+  const going = `${which}です: ${root}。済んでいなければ待ち、止まったままなら片付けてください`;
+  if (cut === "adding" || cut === "removing") return going;
   const admin = await adminOf(repo, root);
-  const { real, lines, run } = await statusOf(admin, root, null, ["--untracked-files=no"]);
-  const lacking = `${which}で止まったもので、足りないファイルがあります: ${root}。ファイルを戻すか、片付けてください`;
-  if (!real) return lacking;
-  // ステージして消したものは、消すと決めたもの
-  for (const line of lines) if (!line.staged && (await isCut(root, line, run))) return lacking;
+  if (!(await restoreIndex(admin, root))) return going;
+  const { lines, run } = await statusOf(admin, root, null, ["--untracked-files=no"]);
+  // ステージして消したものは、消すと決めたもの。ファイルを戻したあとで利用者が消した・短くしたものは、途中で切れたものと見分けられないので、名前と進め方を出す
+  const lacking: string[] = [];
+  for (const line of lines) if (!line.staged && (await isCut(root, line, run))) lacking.push(line.file);
+  if (lacking.length > 0) return `${which}で止まったもので、足りないファイルがあります（${fileNames(lacking, 3)}）: ${root}。ファイルを戻すか、片付けてください。わざと変えたものなら、ステージすると始められます`;
   for (const name of [LEFT, NOTE]) await fs.rm(path.join(admin, name), { force: true });
   return null;
 }
 
 /**
  * 作り終えていない・消しかけのワークツリーに、ほかの誰かの手が入っているか（調べられなければ投げる）。sha = 取り出した（取り出している）コミット。
- * Kickoff が書くもの・途中で切れて欠けたファイル・控えたときからあって変わっていないものは、数えない
+ * Kickoff が書くもの・途中で切れて欠けたファイル・控えたときからあって変わっていないものは、数えない。Kickoff が書くのは取り出し終えたあとなので、取り出しの途中なら、どれもほかの誰かのもの
  */
 export async function touchedByOthers(repo: string, root: string, { sha, cut, own }: { sha: string | null; cut: CutOff | null; own: OwnWrites }): Promise<boolean> {
   const adding = cut === "adding" || cut === "left_adding";
   // 「.git」がないのに中身があるなら、Kickoff が作ったフォルダではない（消しかけなら、先に消えていることがある）
   if (adding && !(await exists(path.join(root, ".git")))) return (await fs.readdir(root).catch(() => [])).length > 0;
-  const { index, found, staged, missing } = await differing(repo, root, { sha, cut, own });
+  const { index, found, staged, missing } = await differing(repo, root, { sha, cut, own: adding ? () => false : own });
   if (cut === null && missing) return true;
   const note = await noteOf(repo, root, cut);
   if (note ? note.index !== index : staged) return true;

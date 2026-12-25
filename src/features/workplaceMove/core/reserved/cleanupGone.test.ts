@@ -13,6 +13,10 @@ test("作りかけのフォルダを手で消していたら、Git の記録と�
     assert.deepEqual([await t.retry(BRANCH, change), t.git("worktree", "list").includes(t.folder), t.branches() === ""], [CLEAN, false, !("how" in change)], JSON.stringify(change));
     t.git("worktree", "add", "-q", ...("how" in change ? [t.folder, BRANCH] : ["-b", BRANCH, t.folder]));
   }
+  // もうあるブランチの、用意の済んだワークツリーも、フォルダがなければ「残しました」と言わない
+  const old = await crashed({ "a.txt": "a\n" }, { carry: false });
+  fs.rmSync(old.folder, { recursive: true });
+  assert.deepEqual([await old.clean({ how: "checked_out" }), old.branches() !== ""], [CLEAN, true]);
   const t = await crashed({ "a.txt": "a\n" }, { carry: false });
   commitFile(t.folder, "a.txt", "進めた\n", "進めた");
   fs.rmSync(t.folder, { recursive: true });
@@ -67,4 +71,13 @@ test("用意が済む前にやめても、取り出しのフックが作った�
     },
   );
   assert.deepEqual([await t.clean({ ready: false, mark: null }), fs.existsSync(t.folder)], [CLEAN, false]);
+});
+
+test("Kickoff が作る・消す途中の印が残ったまま、フォルダを手で消していたら、利用者のロックと見ずに、記録とブランチを外す", async () => {
+  for (const [reason, change] of [["kickoff-removing", {}], ["initializing", { ready: false, mark: null }]] as const) {
+    const t = await crashed({ "a.txt": "a\n" }, { carry: false });
+    t.git("worktree", "lock", "--reason", reason, t.folder);
+    fs.rmSync(t.folder, { recursive: true });
+    assert.deepEqual([await t.clean(change), t.git("worktree", "list").includes(t.folder), t.branches()], [CLEAN, false, ""], reason);
+  }
 });

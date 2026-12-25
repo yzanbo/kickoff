@@ -2,6 +2,7 @@
 import { Pressable, Text, View } from "react-native";
 import type { QueueState } from "@shared/chat/chatLive";
 import { queueActionOf } from "@shared/chat/queueActions";
+import { staysPaused } from "@shared/chat/queueHold";
 import { isMoveRow } from "@shared/chat/reservation";
 import { QUEUE_ACTION_LABELS } from "@shared/chat/types";
 import { colors, ui } from "../ui/theme";
@@ -11,7 +12,7 @@ import { ReservationCard, type ReservationActions } from "./ReservationCard";
 export function QueueCard({ queue, working, onRemove, reservation }: { queue: QueueState; working: boolean; onRemove: ((queueId: string) => void) | null; reservation: ReservationActions | null }) {
   return (
     <View style={ui.card}>
-      <Text style={ui.muted}>送信待ち {queue.messages.length} 件{queue.paused ? "（一時停止中）" : ""}</Text>
+      <Text style={ui.muted}>送信待ち {queue.messages.length} 件{staysPaused(queue) ?"（一時停止中）" : ""}</Text>
       {queue.messages.map((m, i) => {
         if (isMoveRow(m)) return <ReservationCard key={m.id} row={m} ahead={i} queue={queue} working={working} actions={reservation} />;
         const action = queueActionOf(m);

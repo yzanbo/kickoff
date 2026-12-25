@@ -3,6 +3,7 @@
 import { asksInTurn } from "@shared/chat/approvalTypes";
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
 import type { QueueState } from "@shared/chat/chatLive";
+import { heldAfter } from "@shared/chat/queueHold";
 import type { ReservedRow } from "@shared/chat/reservation";
 import { reservationProceeds, reservationViewOf } from "@shared/chat/reservationView";
 import { chatName, type Chat, type QueuedMessage } from "@shared/chat/types";
@@ -49,10 +50,14 @@ export interface TaskLocks {
   familyOf(chatId: number | null): number[];
 }
 
-/** いまの作業を止めたあとに自動で送られる送信待ちがあるか（送信待ちを止めた・1 件目の上に一時停止の印があるなら送られない。移る前の予約も、止めると人の答えを待つ） */
+/**
+ * いまの作業を止めたあとに自動で送られる送信待ちがあるか（送信待ちを止めた・1 件目の上に一時停止の印がある・起動したときの確かめに答えていないなら送られない。
+ * 止まった作業を再開している間の止め方（paused_until_end）も、途中で止めれば残る）。移る前の予約は、止めると人の答えを待つ。移り終えた予約は、どれも見ずに送る
+ */
 function sendsAfterStop(queue: QueueState): boolean {
   const head = queue.messages[0];
-  return head !== undefined && !queue.paused && queue.stops[0] !== 0 && (!head.move || (head.move.stage === "moved" && head.move.wait === null));
+  if (head?.move) return head.move.stage === "moved" && head.move.wait === null;
+  return head !== undefined && !queue.paused && heldAfter(queue, 0) === null;
 }
 
 /** 送信待ちの at 番目が、いまの作業が最後まで終わっても送られない理由（順に送られるなら null） */
@@ -60,7 +65,7 @@ function stuckAt(queue: QueueState, at: number): QueuedStuck | null {
   const before = queue.messages.slice(0, at);
   // 前の作業が止まって待つ予約も、いまの作業が終われば動くなら待っていない
   if (!queue.reserved_follows && before.some((m) => m.move && m.move.wait !== null)) return "reservation";
-  return (queue.paused && !queue.paused_until_end) || queue.stops.some((k) => k <= at) ? "paused" : null;
+  return heldAfter(queue, at);
 }
 
 /** 送信待ちの行が、このタスクのいまの依頼か（印の行 ID がこのタスクで、番号がいまの番号と同じ。古い依頼は送る直前に外れるので、残っていても数えない） */
@@ -113,14 +118,22 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
     const worker = workerOf(task);
     return worker ? taskLockOf(task.state, factsOf(worker, task), descendantsOf(d.chats, worker.id).map((c) => factsOf(c, null))) : null;
   };
-  /** 予約が人の答えを待っている様子（予約がない・自動で進むなら null。そのチャットで別の指示が作業中でも出す） */
+  /**
+   * 予約が止まっている様子（予約がない・いまの作業が終われば進むなら null。そのチャットで別の指示が作業中でも出す）。
+   * ノートの準備・作業場所の片付けだけを待っているなら、済めば人が何もしなくても始まるので、送信待ちの依頼と同じ「順番待ち」で出す
+   */
   const reservationStall = (worker: Chat, task: LockedTask): TaskStall | null => {
     const row = reservedRowOf(worker.id, task);
     if (!row) return null;
     const queue = d.runner.queueState(worker.id);
     if (reservationProceeds(row, queue)) return null;
-    const { text, error } = reservationViewOf(row, { queue, ahead: Math.max(0, queue.messages.findIndex((m) => m.id === row.id)), working: d.runner.isBusy(worker.id) });
-    return { kind: "reservation", chat: { id: worker.id, name: chatName(worker, "ui") }, text, error };
+    const chat = { id: worker.id, name: chatName(worker, "ui") };
+    const ahead = Math.max(0, queue.messages.findIndex((m) => m.id === row.id));
+    const { waiting } = queue;
+    const follows = row.move.wait === null && (row.move.stage === "moved" || heldAfter(queue, ahead) === null);
+    if (follows && (waiting === "note" || waiting === "workplace")) return { kind: "queue", chat, reason: waiting };
+    const { text, error } = reservationViewOf(row, { queue, ahead, working: d.runner.isBusy(worker.id) });
+    return { kind: "reservation", chat, text, error };
   };
   /** いまの依頼が、作業を頼まれたチャットの送信待ちにあれば、その行 */
   const waitingRowOf = (task: LockedTask): QueuedMessage | undefined => {

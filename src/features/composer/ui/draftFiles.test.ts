@@ -50,6 +50,24 @@ test("ほかで足した・外した添付に合わせ、途中のものは残�
   assert.deepEqual(ids(draft), ["a", "b", "c"]);
 });
 
+test("途中の添付の出入りも、ほかで書き換えた添付も知らせる。同じ中身に書き直しただけなら、同じ配列のまま", async () => {
+  const draft = memoryDraft({ attachments: [makeAttachment("a")] });
+  const files = draftFiles(draft);
+  const told = vi.fn();
+  const off = files.subscribe(told);
+  const up = manualUpload("b");
+  // 途中のものは下書きに残らないので、下書きは変わらない
+  files.add(up.file, up.upload);
+  assert.equal(told.mock.calls.length, 1);
+  const before = files.list();
+  draft.write({ attachments: [makeAttachment("a")] });
+  assert.equal(told.mock.calls.length, 2);
+  assert.equal(files.list(), before);
+  off();
+  await up.finish();
+  assert.equal(told.mock.calls.length, 2);
+});
+
 test("途中で外した添付は、終わっても・書きかけを移したあとでも入れない", async () => {
   const [from, into] = [memoryDraft(), memoryDraft()];
   const files = draftFiles(from);
@@ -69,6 +87,9 @@ test("書きかけを移すと、途中・失敗した添付がチップごと�
   draftFiles(from).add(a.file, a.upload);
   draftFiles(from).add(b.file, b.upload);
   await b.fail();
+  // ほかの書きかけの移動には付いていかない
+  draftMoved(memoryDraft(), into);
+  assert.deepEqual([look(draftFiles(from).list()), look(draftFiles(into).list())], [["途中", "送れません"], []]);
   draftMoved(from, middle);
   assert.deepEqual([look(draftFiles(from).list()), look(draftFiles(middle).list()), hasUploading(draftFiles(middle).list())], [[], ["m", "途中", "送れません"], true]);
   draftMoved(middle, into);

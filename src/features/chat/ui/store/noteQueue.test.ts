@@ -23,6 +23,11 @@ test("noteQueueOf: 通信・使用枠の回復を待つ間は、コアが paused
   assert.deepEqual(noteQueueOf({ ...EMPTY_QUEUE_STATE, messages, waiting: "recovery", paused: true }), { count: 2, start: "other", blocked: true });
 });
 
+test("noteQueueOf: 止まった作業を再開している間だけ止めているなら、終われば始まる。起動したときの確かめに答えるまでは、作業が終わっても始まらない", () => {
+  assert.deepEqual(noteQueueOf({ ...EMPTY_QUEUE_STATE, messages, waiting: "busy", paused: true, paused_until_end: true }), { count: 2, start: "auto", blocked: false });
+  assert.deepEqual(noteQueueOf({ ...EMPTY_QUEUE_STATE, messages, waiting: "busy", restart_held: true }), { count: 2, start: "other", blocked: true });
+});
+
 test("noteQueueOf: これから足す指示は、止めている・途中に線がある・ほかの待ちのとき、自動では送られない", () => {
   const blocked = (patch: Partial<QueueState>) => noteQueueOf({ ...EMPTY_QUEUE_STATE, messages, waiting: "note", ...patch }).blocked;
   assert.equal(blocked({}), false);

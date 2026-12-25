@@ -2,6 +2,7 @@
 // 記録を持たずに件数だけを読む（開いたチャットの中身を持つ chatStore には入れない。入れると、開いていないチャットの記録まで抱える）
 import type { QueueState } from "@shared/chat/chatLive";
 import { isQueueAction } from "@shared/chat/queueActions";
+import { heldAfter } from "@shared/chat/queueHold";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
 import { chatsApi } from "@/features/chat/ui/api/chats";
@@ -23,10 +24,11 @@ export interface NoteQueue {
 export function noteQueueOf(queue: QueueState): NoteQueue {
   const count = queue.messages.filter((m) => !isQueueAction(m)).length;
   const auto = queue.waiting === "note" || queue.waiting === "busy";
-  const blocked = queue.paused || queue.stops.length > 0 || (queue.waiting !== null && !auto);
+  const blocked = heldAfter(queue, queue.messages.length) !== null || (queue.waiting !== null && !auto);
   if (queue.waiting === "recovery") return { count, start: "other", blocked };
-  if (queue.paused || queue.stops[0] === 0) return { count, start: "stopped", blocked };
-  return { count, start: auto ? "auto" : "other", blocked };
+  const hold = heldAfter(queue, 0);
+  if (hold === "paused") return { count, start: "stopped", blocked };
+  return { count, start: auto && hold === null ? "auto" : "other", blocked };
 }
 
 const noteQueues = createKeyedStore<number, NoteQueue>({

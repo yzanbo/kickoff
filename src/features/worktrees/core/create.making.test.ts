@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { releaseCutOff } from "@/foundation/core/workplace/cutOff";
+import { cutOffWorktree, releaseCutOff, touchedByOthers } from "@/foundation/core/workplace/cutOff";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -41,12 +41,12 @@ test("作る前に止めたら、ブランチもワークツリーも作らな�
 });
 
 test("ワークツリーを取り出す間に止めたら、取り出し終えてから止める（node_modules は写さず、実行環境の用意もしない）", async () => {
-  const { repo, folderOf } = repoWithModules();
+  const { repo, head, folderOf } = repoWithModules();
   // 取り出したあとのフックで待たせ、その間に止める
   const waiting = path.join(repo, ".git", "waiting");
   const go = path.join(repo, ".git", "go");
   fs.mkdirSync(path.join(repo, ".git", "hooks"), { recursive: true });
-  fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), `#!/bin/sh\ntouch "${waiting}"\nwhile [ ! -f "${go}" ]; do sleep 0.02; done\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), `#!/bin/sh\ntouch "${waiting}"\nwhile [ ! -f "${go}" ]; do sleep 0.02; done\necho 1 > made.txt\n`, { mode: 0o755 });
   const stop = new AbortController();
   let prepared = false;
   const made = addWorktree(repo, "new", { making: { signal: stop.signal }, onCreated: async () => void (prepared = true) });
@@ -58,8 +58,22 @@ test("ワークツリーを取り出す間に止めたら、取り出し終え�
   assert.equal(fs.readFileSync(path.join(folderOf("new"), "a.txt"), "utf8"), "a\n");
   assert.ok(!fs.existsSync(path.join(folderOf("new"), "node_modules")));
   assert.equal(prepared, false);
+  // 止める前に控えるので、フックが作ったものは手が入ったうちに数えない
+  assert.equal(await touchedByOthers(repo, folderOf("new"), { sha: head, cut: null, own: () => false }), false);
   // 一覧にはすぐ出る（片付ける側が探せる）
   assert.ok((await listWorktrees(repo)).some((w) => w.branch === "new"));
+});
+
+test("取り出しのフックがファイルを作ってから失敗したら、作れなかったと返すが、フックが作ったものは手が入ったうちに数えない（同じ名前でやり直せる）", async () => {
+  const { repo, head, folderOf } = repoWithModules();
+  fs.mkdirSync(path.join(repo, ".git", "hooks"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), "#!/bin/sh\necho 1 > made.txt\nexit 1\n", { mode: 0o755 });
+  await assert.rejects(addWorktree(repo, "new", { making: {} }));
+  const root = folderOf("new");
+  const touched = () => touchedByOthers(repo, root, { sha: head, cut: null, own: () => false });
+  assert.deepEqual([fs.existsSync(path.join(root, "made.txt")), await cutOffWorktree(repo, root), await touched()], [true, null, false]);
+  fs.writeFileSync(path.join(root, "mine.txt"), "自分の");
+  assert.equal(await touched(), true);
 });
 
 test("作る直前に、ほかが同じ名前のブランチを作っていたら断り、何も作っていないと伝え直す", async () => {

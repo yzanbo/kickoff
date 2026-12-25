@@ -74,6 +74,8 @@ export interface QueueState {
   workplace_held?: true;
   /** 前の作業が途中で止まって待つ予約（wait が stopped）が、いまの作業が最後まで終われば自動で動くか（動かないなら省く。reservedOnEnd と同じ決まり） */
   reserved_follows?: true;
+  /** 起動したときの確かめで送信待ちを送るかを聞いているので、いまの作業が終わっても送らないか（聞いていなければ省く。waiting の "hold" は、作業していないときだけ付く） */
+  restart_held?: true;
   /** 作業の終わりにすぐ行う圧縮・消去（列の頭の予約。なければ null） */
   reserved: QueueAction | null;
   /** 送信待ちから取り出して送っている途中の指示（発言を記録するまで。画面は送信待ちの下に「送信中…」で出す） */

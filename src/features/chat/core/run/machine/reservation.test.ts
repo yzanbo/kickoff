@@ -366,3 +366,10 @@ test("移り終わっていない新しいチャットでは、段階・待つ�
   }
   assert.ok(tried > 10_000);
 });
+
+test("起動したときの確かめで送信待ちを聞いている間は、自分で送った作業が終わっても、予約の用意に入らない。答えると入る", () => {
+  const asking = state([reserved()], {}, { phase: turn(), gates: { ...initialRunState().gates, restart: { interrupted: false, queued: true } } });
+  const after = run(asking, [ended()]);
+  assert.deepEqual([kinds(after.effects), at(after.s)], [["refresh_usage"], "waiting:-"]);
+  assert.deepEqual(kinds(run(after.s, [{ type: "answer_restart", action: "send", agents: [], workflows: [] }]).effects), ["run_reserved"]);
+});
