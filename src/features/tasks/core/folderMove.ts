@@ -1,7 +1,9 @@
 // フォルダの引っ越し（features/folderMove）が呼ぶ、自分の表のパスの付け替え（引っ越しのプログラムと一緒に消す）
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import type { PathMoves } from "@shared/foundation/pathMoves";
+import type { PathMoves, TextMoves } from "@shared/foundation/pathMoves";
+import { isClosedState, type TaskState } from "@shared/chat/chatTask";
+import { taskFolderPath } from "@shared/tasks/names";
 
 /** 参考資料 1 件の、いまの場所（file は作業場所からの相対なので、ノートのフォルダが本体の中にあるときだけ変わる） */
 function movedTarget(moves: PathMoves, projectId: number, repoPath: string, kind: string, target: string): string {
@@ -47,3 +49,41 @@ export function movedTaskBackup(text: string, moves: PathMoves, projectId: numbe
 
 /** そのプロジェクトにタスクがあるか（フォルダが見つからないときに、動かすものがないのか、見失っているのかを分ける） */
 export const hasTasks = (db: DatabaseSync, projectId: number): boolean => db.prepare("SELECT 1 FROM tasks WHERE project_id = ? LIMIT 1").get(projectId) !== undefined;
+
+/** 文を持つ、タスクの下の表と列 */
+const TEXT_COLUMNS = [
+  { table: "task_steps", columns: ["text"] },
+  { table: "task_review_viewpoints", columns: ["text"] },
+  { table: "task_review_findings", columns: ["title", "body", "evidence", "resolution"] },
+] as const;
+
+const mapStrings = (value: unknown, edit: (text: string) => string): unknown => {
+  if (typeof value === "string") return edit(value);
+  if (Array.isArray(value)) return value.map((v) => mapStrings(v, edit));
+  if (typeof value === "object" && value !== null) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mapStrings(v, edit)]));
+  return value;
+};
+
+/** 頼み方の文と、進行中のタスクのステップ・指摘・観点（終えたタスクの文と経緯は、そのときの記録なので変えない） */
+export function rewriteTaskTexts(db: DatabaseSync, moves: TextMoves): void {
+  for (const row of db.prepare("SELECT project_id, kind, text FROM task_prompts").all() as { project_id: number; kind: string; text: string }[]) {
+    const next = moves.prompt(row.project_id, row.text);
+    if (next !== row.text) db.prepare("UPDATE task_prompts SET text = ? WHERE project_id = ? AND kind = ?").run(next, row.project_id, row.kind);
+  }
+  for (const task of db.prepare("SELECT id, project_id, folder, state FROM tasks").all() as { id: number; project_id: number; folder: string; state: TaskState }[]) {
+    if (isClosedState(task.state) || moves.keepsOldNames(taskFolderPath(task.folder))) continue;
+    const edit = (text: string) => moves.text(task.project_id, text);
+    for (const { table, columns } of TEXT_COLUMNS) {
+      for (const column of columns) {
+        for (const row of db.prepare(`SELECT id, ${column} AS text FROM ${table} WHERE task_id = ? AND ${column} IS NOT NULL`).all(task.id) as { id: number; text: string }[]) {
+          const next = edit(row.text);
+          if (next !== row.text) db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(next, row.id);
+        }
+      }
+    }
+    for (const row of db.prepare("SELECT id, options FROM task_review_findings WHERE task_id = ? AND options IS NOT NULL").all(task.id) as { id: number; options: string }[]) {
+      const next = JSON.stringify(mapStrings(JSON.parse(row.options), edit));
+      if (next !== JSON.stringify(JSON.parse(row.options))) db.prepare("UPDATE task_review_findings SET options = ? WHERE id = ?").run(next, row.id);
+    }
+  }
+}

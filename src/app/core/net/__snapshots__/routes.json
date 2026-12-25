@@ -228,6 +228,14 @@
     "device": "none"
   },
   {
+    "route": "GET /api/folder-move/marks",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/folder-move/paths",
+    "device": "none"
+  },
+  {
     "route": "GET /api/github",
     "device": "none"
   },

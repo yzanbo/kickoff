@@ -173,7 +173,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     createMeetingRecording(k, { voice: voice().api, notes: notes().api, guard: guard().api, projects: projects().api, settings: settings().api, chat: chat().api }, env.meetingRecording),
   );
   const dbBackup = slot("dbBackup", () => createDbBackup(k, env.dbBackup));
-  const folderMove = slot("folderMove", () => createFolderMove(k, { projects: projects().api, notes: notes().api, tasks: tasks().api, meetingRecording: meetingRecording().api }, { defaultDir: env.notes.defaultDir, run: prepared.folderMove ?? null }));
+  const folderMove = slot("folderMove", () => createFolderMove(k, { chat: chat().api, projects: projects().api, notes: notes().api, tasks: tasks().api, meetingRecording: meetingRecording().api }, { defaultDir: env.notes.defaultDir, run: prepared.folderMove ?? null }));
   /** 並べる順（始める順・止める順の元） */
   const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording, dbBackup, folderMove];
   if (only) {

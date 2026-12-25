@@ -57,6 +57,16 @@ function byName(area: MovedArea, path: string): string {
   return target ? `${TASK_ROOT}/${parts[1]}/${target.to}` : parts.join("/");
 }
 
+/** いまのパスの、引っ越す前の場所（動いていなければ同じパス） */
+export function pathBefore(moves: AreaMoves, path: string): string {
+  let parts: readonly string[] = path.split("/");
+  for (const [from, to] of [...moves.renames].reverse()) {
+    const rest = restIn(parts, to.split("/"));
+    if (rest !== null) parts = [...from.split("/"), ...rest];
+  }
+  return parts.join("/");
+}
+
 /** 引っ越す前のパスの、いまの場所（動いていなければ同じパス。もういまの場所のパスに当てても変わらない） */
 export function movedPath(area: MovedArea, moves: AreaMoves, path: string): string {
   const original = path.split("/");

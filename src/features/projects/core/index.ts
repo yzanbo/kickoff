@@ -26,7 +26,7 @@ export { hasGitWorkplace } from "./gitWorkplace";
 export { compactPrompt } from "./schemas";
 
 // フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
-export { moveProjectPaths } from "./folderMove";
+export { moveProjectPaths, rewriteProjectTexts } from "./folderMove";
 export { createProjectStore } from "./db/projects";
 
 export interface ProjectsDeps {

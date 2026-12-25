@@ -1,6 +1,6 @@
 // フォルダの引っ越し（features/folderMove）が呼ぶ、自分の表のパスの付け替え（引っ越しのプログラムと一緒に消す）
 import type { DatabaseSync } from "node:sqlite";
-import type { PathMoves } from "@shared/foundation/pathMoves";
+import type { PathMoves, TextMoves } from "@shared/foundation/pathMoves";
 import type { Attachment, QueuedMessage } from "@shared/chat/types";
 import { createOutboxStore } from "./db/outbox";
 
@@ -20,5 +20,16 @@ export function moveChatPaths(db: DatabaseSync, moves: PathMoves): void {
       const box = outboxes.get(id);
       if (box) outboxes.save(id, { ...box, now: box.now.map(message), later: box.later.map(message) });
     }
+  }
+}
+
+/** 送信待ちの文（gate の付いた行は、タスクの頼むボタンなどが作った頼む文）。過去の会話は変えない */
+export function rewriteChatTexts(db: DatabaseSync, moves: TextMoves): void {
+  const outboxes = createOutboxStore(db);
+  for (const { id, project_id: projectId } of db.prepare("SELECT id, project_id FROM chats WHERE id IN (SELECT chat_id FROM chat_outbox)").all() as { id: number; project_id: number }[]) {
+    const box = outboxes.get(id);
+    if (!box) continue;
+    const message = (m: QueuedMessage): QueuedMessage => ({ ...m, text: m.gate ? moves.prompt(projectId, m.text) : moves.text(projectId, m.text) });
+    outboxes.save(id, { ...box, now: box.now.map(message), later: box.later.map(message) });
   }
 }

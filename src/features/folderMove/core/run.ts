@@ -29,6 +29,7 @@ import { isAbsent, readMark, setAbsent, writeMark } from "./marks";
 import { pathMovesOf } from "./moves";
 import { openRecord, type RecordFile, type UnitRecord } from "./record";
 import { runSteps, undoSteps } from "./steps";
+import { rewriteTexts } from "./textRewrite";
 import { collectUnits, projectInside, type MoveUnit } from "./units";
 
 /** 続けて途中で止まったら飛ばす回数（控えに戻した直後は、起動が 3 回止まると戻すのをやめてしまうので、それより前に飛ばす） */
@@ -95,6 +96,12 @@ async function moveAll(k: MoveKernel, opts: FolderMoveOptions): Promise<FolderMo
   const ctx: Ctx = { k, opts, record, again, backup: createBackup(k.db, dataDir, now), now, projects, allowedRoots: [opts.defaultDir, dataDir].map(realPathLoose) };
   const results: FolderMoveUnit[] = [];
   for (const unit of units) results.push(await moveUnit(ctx, unit));
+  try {
+    await rewriteTexts({ k, record, backup: ctx.backup, now, point: (name) => opts.hooks?.point(name) }, (await collect()).units);
+  } catch (e) {
+    if (opts.hooks?.crashed) throw e;
+    k.log.warn(`文の中のパスを直し終えられませんでした（次の起動で続けます）: ${errorMessage(e)}`);
+  }
   return { units: results, record, failed: null };
 }
 

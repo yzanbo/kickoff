@@ -40,7 +40,7 @@ export async function fixedTops(area: MovedArea, root: string): Promise<{ old: s
 }
 
 /** 決まった名前のフォルダと、その中の一覧 */
-async function listFixed(area: MovedArea, root: string): Promise<TreeEntry[]> {
+export async function listFixed(area: MovedArea, root: string): Promise<TreeEntry[]> {
   const { old, now } = await fixedTops(area, root);
   const out: TreeEntry[] = [];
   for (const top of [...old, ...now]) {

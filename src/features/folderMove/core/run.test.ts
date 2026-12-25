@@ -22,7 +22,8 @@ const fullWorld = (): World =>
     write(path.join(notes, "タスク/0002_b/仕様レビュー/仕様レビュー 1 回目.md"));
     write(path.join(notes, "タスク/タスク候補/x.md"));
     write(path.join(notes, "録音/1/1.md"));
-    write(path.join(notes, "メモ.md"));
+    write(path.join(notes, "メモ.md"), "タスク/0001_a/設計.md");
+    write(path.join(notes, "メモ 2.md"), "録音/1/1.md");
     write(path.join(hidden, "録音/2/2.md"));
     write(path.join(dataDir, "trash", IN_TRASH, "item/0003_c/設計.md"));
     write(path.join(dataDir, "trash", IN_TRASH, "item/0003_c/.kickoff-task.json"), backupJson("タスク/0003_c/設計.md"));
@@ -61,6 +62,8 @@ function breaking(n: number, crashed: boolean) {
   const hooks = {
     crashed: false,
     point(name: string) {
+      // 文の書き換えの失敗は、フォルダを戻さない（別のテストで見る）
+      if (!crashed && name.startsWith("text")) return;
       count += 1;
       if (count !== n || (!crashed && name === "undo")) return;
       hooks.crashed = crashed;
@@ -88,6 +91,7 @@ test("フォルダ・ファイル・ゴミ箱・控え・DB のパスが、全�
       "notes/p/_tasks/_candidates/x.md",
       "notes/p/_recordings/1/1.md",
       "notes/p/メモ.md",
+      "notes/p/メモ 2.md",
       `${hidden}/_recordings/2/2.md`,
       `${path.dirname(hidden)}/.trash/${HIDDEN_IN_TRASH}/item/3.md`,
       `data/trash/${IN_TRASH}/item/0003_c/_design/design.md`,

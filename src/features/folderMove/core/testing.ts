@@ -60,10 +60,14 @@ export function createWorld(fill: (w: Pick<World, "dataDir" | "notesDir" | "note
   for (const dir of [dataDir, notes, path.join(at, "repo")]) fs.mkdirSync(dir, { recursive: true });
   const withStores = <T>(use: (store: WorldStores) => T): T => {
     const store = testStore({ file });
+    let waiting = false;
     try {
-      return use(store);
+      const result = use(store);
+      if (!(result instanceof Promise)) return result;
+      waiting = true;
+      return result.finally(() => store.close()) as T;
     } finally {
-      store.close();
+      if (!waiting) store.close();
     }
   };
   const hidden = withStores((store) => {

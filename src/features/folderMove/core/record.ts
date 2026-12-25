@@ -50,6 +50,8 @@ export interface UnitRecord {
 export interface MoveRecord {
   version: 1;
   units: Record<string, UnitRecord>;
+  /** 文を直したノートの、元の指紋といまの指紋（画面の保存していない書きかけが、開いたときの中身として覚えている値を直す） */
+  noteHashes?: [before: string, after: string][];
 }
 
 const isRecord = (v: unknown): v is MoveRecord =>
@@ -59,6 +61,7 @@ export interface RecordFile {
   readonly record: MoveRecord;
   unit(key: string): UnitRecord | undefined;
   save(key: string, unit: UnitRecord): Promise<void>;
+  addNoteHashes(pairs: readonly [before: string, after: string][]): Promise<void>;
 }
 
 /** 記録を読む（ない・壊れていれば空から始める。壊れたものは別の名前で残す。古い名前と新しい名前のフォルダが両方ある形として、実物から手順を作り直せる） */
@@ -79,22 +82,29 @@ export async function openRecord(dataDir: string, now: () => number): Promise<Re
     if (isRecord(parsed)) record = parsed;
     else await fs.rename(file, `${file}.broken-${now()}`);
   }
+  const write = async () => {
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    const temp = `${file}.tmp`;
+    const handle = await fs.open(temp, "w");
+    try {
+      await handle.writeFile(JSON.stringify(record));
+      // 動かし始めてから電源が落ちても、記録だけが古いままにならないように
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await fs.rename(temp, file);
+  };
   return {
     record,
     unit: (key) => record.units[key],
-    async save(key, unit) {
+    save: (key, unit) => {
       record.units[key] = unit;
-      await fs.mkdir(path.dirname(file), { recursive: true });
-      const temp = `${file}.tmp`;
-      const handle = await fs.open(temp, "w");
-      try {
-        await handle.writeFile(JSON.stringify(record));
-        // 動かし始めてから電源が落ちても、記録だけが古いままにならないように
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
-      await fs.rename(temp, file);
+      return write();
+    },
+    addNoteHashes: (pairs) => {
+      record.noteHashes = [...(record.noteHashes ?? []), ...pairs];
+      return write();
     },
   };
 }

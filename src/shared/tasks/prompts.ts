@@ -114,7 +114,7 @@ export function renderTaskPrompt(template: string, task: TaskPromptValues): stri
  * 設計書とレビューのファイルの前の名前（いまの名前ではないので、この名前で書いても画面は探さない）。前のフォルダの中（「設計/設計.md」）と、フォルダのすぐ下（「設計.md」）の両方。
  * / のすぐ後ろ（ほかのファイルを指す「docs/設計.md」）と、ほかの言葉に続くもの（「基本設計.md」）は拾わない。タスクのフォルダを指す「{フォルダ}/設計.md」は拾う
  */
-const OLD_FILE_NAMES = (() => {
+export const OLD_FILE_NAMES = (() => {
   const round = "(?:N|\\d+)";
   const inDirs = [`${OLD_DESIGN_DIR}/${OLD_DESIGN_FILES[0].slice(0, -3)}`, ...REVIEW_SIDES.map((side) => `${OLD_REVIEW_DIRS[side]}/${OLD_REVIEW_DIRS[side]} ${round} 回目`)];
   const inRoot = [...OLD_DESIGN_FILES.map((name) => name.slice(0, -3)), ...REVIEW_SIDES.flatMap((side) => OLD_REVIEW_HEADS[side].map((head) => `${head}(?: ${round})?`))];

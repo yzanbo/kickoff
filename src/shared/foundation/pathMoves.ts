@@ -16,3 +16,13 @@ export interface PathMoves {
   /** 動かしたあとの相対パスに、ファイルがあるか（置き場にもう録音のフォルダがなければ null = 分からない） */
   hasRecording(area: MovedArea, projectId: number | null, path: string): boolean | null;
 }
+
+/** 機能ごとの「自分の表の文を直す関数」に渡すもの（projectId は文の持ち主。どのプロジェクトのものとも決まらなければ null で、絶対パスだけを直す） */
+export interface TextMoves {
+  /** 文の中に書かれた前のパスを、いまのパスにする */
+  text(projectId: number | null, text: string): string;
+  /** AI への頼み方の文。ファイルの名前だけの文字（「設計/設計.md」）も直す */
+  prompt(projectId: number | null, text: string): string;
+  /** 前の名前のことを書いているので、文を変えないタスクか（path は置き場のフォルダからの相対） */
+  keepsOldNames(path: string): boolean;
+}
