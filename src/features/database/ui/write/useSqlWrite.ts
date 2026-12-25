@@ -1,7 +1,7 @@
-import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { writeConfirmation, type SqlStatement } from "@shared/database/sqlStatements";
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import { alert, confirm, prompt } from "@/foundation/ui/kit/ask";
 
 /** 「書き込む」を何もしないまま放っておいたら、読み取り専用に戻すまでの時間 */
@@ -44,11 +44,10 @@ export function useSqlWrite(connection: DbConnection, pending: boolean) {
   useTimeout(() => setExpired(true), on ? SQL_WRITE_IDLE_MS : null, activity);
 
   // 時間が来たら戻す（トランザクションの途中なら、終わるまで待つ。読み取り専用に戻すと、DB 側の接続をつなぎ直すため）
-  useEffect(() => {
-    if (!expired || pending) return;
+  if (expired && !pending) {
     setOn(false);
     setExpired(false);
-  }, [expired, pending]);
+  }
 
   /** 何かした（流す・打つ）。10 分を数え直す */
   const touch = useCallback(() => {

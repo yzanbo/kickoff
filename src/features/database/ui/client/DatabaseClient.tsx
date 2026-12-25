@@ -1,17 +1,18 @@
 import "./DatabaseClient.css";
 import { PanelLeftOpen, Table2 } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { DbConnection, DbObjectKind, DbObjectPath, DbRowFilter } from "@shared/database/types";
 import { useShownHere } from "@/features/palette/ui";
 import { dbConnectionRecentRef, dbTableRecentRef } from "@/features/database/ui/dbPaletteModel";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
+import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { cx } from "@/foundation/ui/lib/cx";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { closeTab, keepTab } from "@/features/database/ui/tabList";
 import { databaseKeys } from "@/features/database/ui/keys";
 import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
-import { closeConnectionTabs, openErTab, openNoteTab, openNewSqlTab, openPreviewTab, openTableTab, setSqlConnection, tableTabKey, type DbClientTab } from "@/features/database/ui/dbClientTabs";
+import { closeConnectionTabs, openErTab, openNoteTab, openNewSqlTab, openPreviewTab, openTableTab, setSqlConnection, tableTabKey, type DbClientTab, type DbClientTabs } from "@/features/database/ui/dbClientTabs";
 import { storage } from "@/features/database/ui/storage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { useDbConnections } from "@/features/database/ui/state/connectionsStore";
@@ -57,7 +58,18 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
   const insideConnection = inside === undefined ? undefined : byId.get(inside.connectionId);
   /** テーブル・列を探す接続（全 DB の右では選んだ接続だけ） */
   const findIn = inside === undefined ? list : insideConnection ? [insideConnection] : [];
-  const { state, update } = useDbClientTabs(surfaceKey);
+  const { state, update: writeTabs } = useDbClientTabs(surfaceKey);
+  // 聞いている間（閉じる前の確かめなど）に選び直されていてもよいよう、いまの選びと比べる
+  const insideNow = useLatest(inside);
+  /**
+   * タブの並びを書き換える。全 DB の右で、表のタブが別の接続のものに替わったら（閉じて隣へ移る・タブを開くなども）、左の選択と木もその接続へ移す
+   * （左で選び直しても表のタブは替わらないので、残った前の接続のタブで選択を引き戻さない）
+   */
+  const update = (fn: (s: DbClientTabs) => DbClientTabs) => {
+    const { before, after } = writeTabs(fn);
+    const follow = insideAfterShown(insideNow.current?.connectionId ?? null, before.active, after.tabs.find((t) => t.key === after.active) ?? null);
+    if (follow !== null) insideNow.current?.onSelect(follow);
+  };
   const [hidden, setHidden] = useSetting(storage.settings.listHidden);
   const [dialog, setDialog] = useState<DbDialog | null>(null);
   const [mainOnly, setMainOnly] = useState<ReadonlySet<number>>(new Set());
@@ -71,8 +83,8 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
     value: state.active,
     onChange: (key) => {
       update((s) => ({ ...s, active: key }));
-      // 全 DB の右: ほかの接続のタブを押したら、左の選択と木をその接続へ（左で選び直したあと、表に出たままの前の接続のタブを押し直したときも。
-      // 表のタブが替わったときは followShownTab も同じ所へ移すが、選び直しは同じ値なので往復しない）
+      // 全 DB の右: 左で選び直したあと、表に出たままの前の接続のタブを押し直したときも、左の選択と木をその接続へ
+      // （表のタブが替わったときは update も同じ所へ移すが、選び直しは同じ値なので往復しない）
       const follow = insideAfterTab(inside?.connectionId ?? null, state.tabs.find((t) => t.key === key));
       if (follow !== null) inside?.onSelect(follow);
     },
@@ -87,17 +99,6 @@ export function DatabaseClient({ projectId, surface, worktree, inside, shown = f
     if (dbClientLayout(surface.kind, root.current?.clientWidth ?? 0, width.size).overlayList) setOverlay(true);
     else setHidden(false);
   };
-
-  // 全 DB の右: 表のタブが別の接続のものに替わったら（閉じて隣へ移る・タブを開くなども）、左の選択と木をその接続へ。
-  // 替わったときだけ見る（左で選び直しても表のタブは替わらないので、残った前の接続のタブで選択を引き戻さない。描き始めも見ない）
-  const shownTab = useRef(state.active);
-  const followShownTab = useEffectEvent((active: string | null) => {
-    const before = shownTab.current;
-    shownTab.current = active;
-    const follow = insideAfterShown(inside?.connectionId ?? null, before, state.tabs.find((t) => t.key === active) ?? null);
-    if (follow !== null) inside?.onSelect(follow);
-  });
-  useEffect(() => followShownTab(state.active), [state.active]);
 
   // 消した接続のタブは閉じる（一覧が届いてから。タブが変わっても見直さない）
   const closeGoneTabs = useEffectEvent(() => {

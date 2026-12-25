@@ -49,7 +49,7 @@ export function useErDiagram(tab: DbErTab, connection: DbConnection, onChange: (
   const failed = er.error ?? around.error;
   const error = failed ? errorMessage(failed) : null;
 
-  // 残す: 下の useMemo・useCallback を外すと、ErView の箱を作り直す effect が止まらなくなる（Maximum update depth）
+  // 残す: 下の useMemo・useCallback を外すと、ErView が描いている間に箱を作り直すのが止まらなくなる（Too many re-renders）
   const tables = useMemo(() => schema?.tables ?? [], [schema]);
   const relations = useMemo(() => erRelations(tables, { inferred }), [tables, inferred]);
 

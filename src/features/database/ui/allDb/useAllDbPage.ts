@@ -4,6 +4,7 @@ import type { DbConnection } from "@shared/database/types";
 import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useAllViewProjects, useAllViewSelection } from "@/features/projects/ui";
+import { readSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/database/ui/storage";
 import { openConnectionDialog, openCopyConnectionDialog, openImportConnectionDialog } from "@/features/database/ui/connection/connectionDialogs";
 import type { DbPrepTarget } from "@/features/database/ui/state/dbClientContext";
@@ -43,10 +44,11 @@ export function useAllDbPage() {
 
   /**
    * 右の DB クライアントで、同じプロジェクトのほかの接続のタブを押したときに、左の選択をその接続へ移す
-   * （右は同じ DB クライアントのままなので保存していない変更は聞かず、木を開く頼みも送らない = 隠した一覧は隠したまま）
+   * （右は同じ DB クライアントのままなので保存していない変更は聞かず、木を開く頼みも送らない = 隠した一覧は隠したまま）。
+   * 右が聞いている間にほかのプロジェクトへ替えていることがあるので、描いたときの値でなく、保存されているいまの選びと比べる
    */
   const follow = (s: AllDbSelection) => {
-    if (selected?.projectId === s.projectId) select(s);
+    if (parseAllDbSelected(readSetting(storage.settings.allSelected))?.projectId === s.projectId) select(s);
   };
 
   /** 一覧へ戻る（狭い所。右の DB クライアントを閉じるので、保存していない表の変更を先に聞く） */

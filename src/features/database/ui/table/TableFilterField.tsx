@@ -1,6 +1,6 @@
 import "./TableFilterField.css";
 import { Filter, Plus, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useState } from "react";
 import { DB_FILTER_OP_LABELS, DB_FILTER_OPS, type DbFilter, type DbFilterOp, type DbRowFilter } from "@shared/database/types";
 import { activeFilters, filterNeedsValue } from "@shared/database/dbFilter";
 import { matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
@@ -22,22 +22,19 @@ const blank = (column: string): DbFilter => ({ column, op: "eq", value: "" });
  */
 export function TableFilterField({ columns, applied, onApply }: { columns: string[]; applied: DbRowFilter | undefined; onApply: (filter: DbRowFilter | null) => void }) {
   const [mode, setMode] = useState<Mode>(applied?.where ? "where" : "conditions");
-  const [rows, setRows] = useState<DbFilter[]>(() => (applied?.filters.length ? applied.filters : [blank(columns[0] ?? "")]));
+  const [draftRows, setRows] = useState<DbFilter[]>(() => (applied?.filters.length ? applied.filters : [blank(columns[0] ?? "")]));
   const [where, setWhere] = useState(applied?.where ?? "");
   // ほかから絞り込みが変わったら（セルの「この値で絞る」・外部キーで移った）下書きを合わせる
   const appliedKey = JSON.stringify(applied ?? null);
-  const syncDraft = useEffectEvent(() => {
+  const [syncedKey, setSyncedKey] = useState(appliedKey);
+  if (syncedKey !== appliedKey) {
+    setSyncedKey(appliedKey);
     setMode(applied?.where ? "where" : "conditions");
     setRows(applied?.filters.length ? applied.filters : [blank(columns[0] ?? "")]);
     setWhere(applied?.where ?? "");
-  });
-  useEffect(() => {
-    syncDraft();
-  }, [appliedKey]);
-  // 列が届いたら、まだ列を選んでいない行に最初の列を入れる
-  useEffect(() => {
-    if (columns.length > 0) setRows((rs) => rs.map((r) => (r.column ? r : { ...r, column: columns[0] })));
-  }, [columns]);
+  }
+  // 列が届く前からある行は、まだ列を選んでいない。最初の列を選んだものとして見せ、当てる
+  const rows = draftRows.map((r) => (r.column ? r : { ...r, column: columns[0] ?? "" }));
 
   const apply = () => {
     if (mode === "where") return onApply(where.trim() ? { filters: [], where: where.trim() } : null);

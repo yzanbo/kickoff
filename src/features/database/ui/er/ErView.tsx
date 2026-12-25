@@ -1,11 +1,11 @@
 // ER 図のタブ（@xyflow/react の図。DatabaseClient が lazy で読み、使わない間は読み込まない）
-import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import "./ErView.css";
 import "./vendor.css";
 import { Background, ConnectionMode, Controls, MiniMap, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, type Edge, type NodeMouseHandler, type OnNodeDrag } from "@xyflow/react";
 import { Network } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DB_ER_AUTO_MAX, type DbConnection, type DbErPositions } from "@shared/database/types";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import { useAppliedTheme } from "@/foundation/ui/theme/useAppliedTheme";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { DbErTab } from "@/features/database/ui/dbClientTabs";
@@ -16,7 +16,7 @@ import { ErMarkers, edgeMarkers } from "./ErMarkers";
 import { ErPicker } from "./ErPicker";
 import { ErTableNode, type ErNode } from "./ErTableNode";
 import { ErToolbar } from "./ErToolbar";
-import { erColumnsOf } from "./erLayout";
+import { buildErNodes } from "./erNodes";
 import { useErDiagram, type ErTabPatch } from "./useErDiagram";
 
 const NODE_TYPES = { erTable: ErTableNode };
@@ -55,28 +55,14 @@ function ErCanvas({ tab, connection, active, onChange }: { tab: DbErTab; connect
     return set;
   }, [hovered, er.shownRelations]);
 
-  // 箱を作り直す（見せるテーブル・表示の細かさ・位置が変わったとき。動かしている間の位置は useNodesState が持つ）
-  useEffect(() => {
-    if (!er.ready) return;
-    setNodes((prev) => {
-      const old = new Map(prev.map((n) => [n.id, n]));
-      return er.shown.map((t) => {
-        const keys = er.keyColumns.get(t.name) ?? new Set<string>();
-        const fk = new Set(t.foreign_keys.flatMap((f) => f.columns));
-        const data = {
-          table: t,
-          columns: erColumnsOf(t, er.detail, keys),
-          fkColumns: fk,
-          keyColumns: keys,
-          tone: near ? (t.name === hovered ? "focus" : near.has(t.name) ? "near" : "dim") : null,
-          center: t.name === tab.focus,
-        } as const;
-        const before = old.get(t.name);
-        const position = er.positionOf(t.name) ?? before?.position ?? { x: 0, y: 0 };
-        return { ...(before ?? {}), id: t.name, type: "erTable" as const, position, data };
-      });
-    });
-  }, [er.ready, er.shown, er.detail, er.keyColumns, er.positionOf, near, hovered, tab.focus, setNodes]);
+  // 箱を作り直す（見せるテーブル・表示の細かさ・位置・乗せたテーブルが変わったとき。動かしている間の位置は useNodesState が持つ）。
+  // 位置がそろうまでは前の箱を出しておく。比べる物は、中身が変わらない間は同じ物が返ってくる（useErDiagram と near の useMemo）
+  const source = [er.ready, er.shown, er.detail, er.keyColumns, er.positionOf, near, hovered, tab.focus] as const;
+  const [builtFrom, setBuiltFrom] = useState<typeof source | null>(null);
+  if (!builtFrom || source.some((value, i) => value !== builtFrom[i])) {
+    setBuiltFrom(source);
+    if (er.ready) setNodes((prev) => buildErNodes(prev, { shown: er.shown, detail: er.detail, keyColumns: er.keyColumns, positionOf: er.positionOf, hovered, near, focus: tab.focus }));
+  }
 
   // 見せるものが変わったら全体を収める
   const shownKey = er.shown.map((t) => t.name).join("\n");
