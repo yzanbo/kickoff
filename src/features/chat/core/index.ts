@@ -157,7 +157,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     for (const fn of sendHooks) fn(chatId, extras);
   };
   const chatParam = idParam((id) => store.chats.get(id), "チャットが見つかりません");
-  const startNewChat = newChatStarter({ store, runner, workplace: k.workplace, taskLinker: () => taskLinker });
+  const startNewChat = newChatStarter({ store, runner, taskLinker: () => taskLinker });
   const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, startNewChat, chatParam, projectParam: deps.projects.param, fileSnapshots };
   return {
     name: "chat",

@@ -16,6 +16,12 @@ function subfolderSetup() {
   return { ...ctx, top, git, app, project, url: (p: string) => `/api/projects/${project.id}${p}` };
 }
 
+/** 新しいワークツリーで始めたチャットの用意と作業が終わるまで待って、そのフォルダを返す（用意を待たずに応答が返るため。Git を何度も起動するので長めに待つ） */
+async function untilPlaced({ call, store }: Pick<ReturnType<typeof subfolderSetup>, "call" | "store">, chatId: number): Promise<string | null> {
+  await until(async () => (await call("GET", `/api/chats/${chatId}`)).body.live.phase === "idle", 10_000);
+  return store.chats.get(chatId)?.worktree_path ?? null;
+}
+
 test("リポジトリの中のフォルダ: 状態・差分・履歴・コミットの詳細・ファイル・検索は、そのフォルダの中だけを、そのフォルダから見たパスで返す", async () => {
   const { call, top, git, app, url } = subfolderSetup();
   fs.writeFileSync(path.join(app, "a.txt"), "a\nb\n");
@@ -60,7 +66,8 @@ test("リポジトリの中のフォルダ: 状態・差分・履歴・コミッ
 });
 
 test("リポジトリの中のフォルダ: ワークツリーは一番上の隣に置き、中の同じ位置で作業する。まだコミットしていないフォルダは断る", async () => {
-  const { call, api, store, provider, top, git, url } = subfolderSetup();
+  const ctx = subfolderSetup();
+  const { call, api, store, provider, top, git, url } = ctx;
   const worktreeRoot = path.join(path.dirname(top), `${path.basename(top)}-worktrees`, "feat-a");
 
   const list = (await call("GET", url("/git/worktrees"))).body;
@@ -69,8 +76,7 @@ test("リポジトリの中のフォルダ: ワークツリーは一番上の隣
   // チャットのワークツリー: エージェントは中の app/ で動き、Git の操作もそこだけ
   const created = await call("POST", url("/chats"), { text: "並行で", new_worktree_branch: "feat/a" });
   assert.equal(created.status, 201);
-  assert.equal(created.body.worktree_path, path.join(worktreeRoot, "app"));
-  await until(() => store.chats.get(created.body.id)?.status === "completed");
+  assert.equal(await untilPlaced(ctx, created.body.id), path.join(worktreeRoot, "app"));
   assert.equal(provider.lastCwd, path.join(worktreeRoot, "app"));
   fs.writeFileSync(path.join(worktreeRoot, "app", "w.txt"), "w\n");
   fs.writeFileSync(path.join(worktreeRoot, "root-change.txt"), "x\n");
@@ -81,8 +87,7 @@ test("リポジトリの中のフォルダ: ワークツリーは一番上の隣
   const other = store.projects.create({ name: "other", repo_path: path.join(top, "other"), provider: "claude" });
   const otherChat = await api("POST /api/projects/:projectId/chats", { params: { projectId: other.id }, body: { text: "同じブランチ", new_worktree_branch: "feat/a" } });
   assert.equal(otherChat.status, 201);
-  assert.equal(otherChat.body.worktree_path, path.join(worktreeRoot, "other"));
-  await until(() => store.chats.get(otherChat.body.id)?.status === "completed");
+  assert.equal(await untilPlaced(ctx, otherChat.body.id), path.join(worktreeRoot, "other"));
 
   // 消す前の確かめは一番上ごと数え、消すと両方のプロジェクトのチャットが本体に戻る
   assert.equal((await call("GET", url(`/git/worktrees/info?path=${encodeURIComponent(path.join(worktreeRoot, "app"))}`))).body.changes, 2);
@@ -105,7 +110,8 @@ test("リポジトリの中のフォルダ: ワークツリーは一番上の隣
 });
 
 test("リポジトリの中のフォルダ: 取り込み・フォルダの変更は選んだフォルダのまま。ワークツリーのチャットは、同じリポジトリなら中の新しいフォルダへ、別なら本体へ付け替える", async () => {
-  const { call, api, store, top, project, url } = subfolderSetup();
+  const ctx = subfolderSetup();
+  const { call, api, store, top, project, url } = ctx;
   // 一番上を本体にしたプロジェクトがあっても、中のフォルダは別に登録できる
   const whole = await api("POST /api/projects/import", { body: { path: top, name: "whole" } });
   assert.equal(whole.status, 201);
@@ -116,8 +122,7 @@ test("リポジトリの中のフォルダ: 取り込み・フォルダの変更
 
   const wt = path.join(path.dirname(top), `${path.basename(top)}-worktrees`, "feat-c");
   const chat = (await call("POST", url("/chats"), { text: "wt", new_worktree_branch: "feat/c" })).body;
-  await until(() => store.chats.get(chat.id)?.status === "completed");
-  assert.equal(chat.worktree_path, path.join(wt, "app"));
+  assert.equal(await untilPlaced(ctx, chat.id), path.join(wt, "app"));
 
   // 同じリポジトリの other/ へ変える → ワークツリーの中の other/ へ
   const moved = await call("PUT", url("/repo-path"), { path: path.join(top, "other") });
@@ -133,9 +138,10 @@ test("リポジトリの中のフォルダ: 取り込み・フォルダの変更
 });
 
 test("リポジトリの中のフォルダ: フォルダの変更で git の管理を始めると、そのフォルダを親とは別のリポジトリにし、ワークツリーのチャットは本体で続ける", async () => {
-  const { call, store, top, url } = subfolderSetup();
+  const ctx = subfolderSetup();
+  const { call, store, top, url } = ctx;
   const chat = (await call("POST", url("/chats"), { text: "wt", new_worktree_branch: "feat/d" })).body;
-  await until(() => store.chats.get(chat.id)?.status === "completed");
+  await untilPlaced(ctx, chat.id);
   fs.mkdirSync(path.join(top, "fresh"));
   fs.writeFileSync(path.join(top, "fresh", "f.txt"), "f\n");
   // 親が管理しているフォルダは、別のリポジトリにできない（409。フォルダは変えない）

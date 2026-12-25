@@ -94,12 +94,12 @@ export function createTaskStart(d: TaskStartDeps) {
   };
   /**
    * 新しいチャット（chatId）をつないだあと（最初の作業の前）に、押したボタンで移し、実装の作業場所を記録し、作業を頼まれたチャットにして request（その依頼の番号）を
-   * いまの番号にし、レビューの回を始める。状態は読み直す（ワークツリーを作っている間に変わって、そのボタンがもうなければ何もしない。送信待ちに入れた依頼は、
+   * いまの番号にし、レビューの回を始める。状態は読み直す（チャットを作っている間に変わって、そのボタンがもうなければ何もしない。送信待ちに入れた依頼は、
    * いまの番号にならないので送る直前に外れる）。直すボタンはチャットを始める前に移してあるので、作業場所と作業を頼まれたチャットだけを決める
    * （作るまで分からないため。知らせは始めたあとにまとめて出す）。
    * 回は送信待ちに入らずに AI が始めるときだけここで始める（送信待ちに入ったら、送るときに依頼の印の onStart で始める）
    */
-  const afterLink = async (project: Project, number: number, kind: TaskPromptKind, moved: boolean, workplace: TaskWorkplace, queued: boolean, chatId: number, request: number): Promise<void> => {
+  const afterLink = async (project: Project, number: number, kind: TaskPromptKind, moved: boolean, workplace: TaskWorkplace | null, queued: boolean, chatId: number, request: number): Promise<void> => {
     const implWorkplace = recordsImplWorkplace(kind) ? workplace : null;
     if (moved) {
       if (implWorkplace) await d.edits.recordImplWorkplace(project, number, implWorkplace, { silent: true });
@@ -125,7 +125,7 @@ export function createTaskStart(d: TaskStartDeps) {
     const implWorkplace = recordsImplWorkplace(body.kind) ? workplaceOfChat(target) : undefined;
     const started = d.edits.startMove(project, number, body.kind, "user", { chatId: target.id, implWorkplace });
     try {
-      const gate = taskRequestMeta({ project_id: project.id, task_id: started.row.id, task_number: number, request_number: started.request, state: started.row.state });
+      const gate = taskRequestMeta({ project_id: project.id, task_id: started.row.id, task_number: number, request_number: started.request, state: started.row.state, records_workplace: recordsImplWorkplace(body.kind) });
       const sent = await d.sendChat(target.id, body.text, { ...(body.options ? { options: body.options } : {}), gate, ...(review ? { queueBehindExisting: true } : {}) });
       await d.edits.finishStartMove(project, started.row, started.cancel);
       return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };
@@ -169,7 +169,7 @@ export function createTaskStart(d: TaskStartDeps) {
       const fixStart = isFixButton(task.state, body.kind) ? d.edits.startMove(project, number, body.kind, "user", { chatId: null }) : null;
       const request = fixStart?.request ?? d.edits.reserveRequest(project, number);
       const state = fixStart?.row.state ?? startButtonOf(task.state, body.kind)?.moveTo ?? task.state;
-      const gate = taskRequestMeta({ project_id: project.id, task_id: task.id, task_number: number, request_number: request, state });
+      const gate = taskRequestMeta({ project_id: project.id, task_id: task.id, task_number: number, request_number: request, state, records_workplace: recordsImplWorkplace(body.kind) });
       const moving: Promise<unknown>[] = [];
       let chat;
       try {
@@ -182,7 +182,9 @@ export function createTaskStart(d: TaskStartDeps) {
           gate,
           beforeRun: (made, meta) => {
             d.chats.link(project, number, made.id, "user", false);
-            moving.push(afterLink(project, number, body.kind, fixStart !== null, workplaceOfChat(made), meta.queued, made.id, request));
+            // 用意を待つ新しいワークツリーは、まだ決まっていない（移ったあと、送るときに依頼の印の onStart が記録する）
+            const unplaced = body.new_worktree_branch !== undefined && made.worktree_path === null;
+            moving.push(afterLink(project, number, body.kind, fixStart !== null, unplaced ? null : workplaceOfChat(made), meta.queued, made.id, request));
           },
         });
       } catch (err) {

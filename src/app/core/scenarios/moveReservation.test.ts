@@ -82,7 +82,7 @@ test("新しいチャットの初めの作業場所: 用意が済むまで何も
   const body = newBranch("feat/x");
   const planned = await t.runner.planMove(null, t.project, body);
   const { id } = t.store.chats.create({ project_id: t.project.id, provider: "claude", title: "新しい", status: "completed" });
-  t.runner.addReserved(id, planned, { text: "はじめの依頼" }, true);
+  t.runner.addReserved(id, planned, { text: "はじめの依頼" }, { from_draft: null });
   assert.throws(() => t.runner.requirePlaced(id), /作業場所を用意しています/);
   await until(() => t.runner.reservationOf(id) === null, SLOW);
   await untilIdle(t, id);
@@ -99,11 +99,12 @@ test("新しいチャットなら、もうあるブランチを取り出せる�
   await assert.rejects(t.reserve(body), /新しいチャットを始めるときだけ/);
   const planned = await t.runner.planMove(null, t.project, body);
   const { id } = t.store.chats.create({ project_id: t.project.id, provider: "claude", title: "新しい", status: "completed" });
-  const row = t.runner.addReserved(id, planned, { text: "続きを" }, true);
+  const row = t.runner.addReserved(id, planned, { text: "続きを" }, { from_draft: null });
   await until(() => t.runner.reservationOf(id)?.move.stage === "making");
   t.runner.cancelReservation(id, row.id);
-  await untilIdle(t, id, SLOW);
-  assert.deepEqual([t.runner.reservationOf(id), t.branches().sort()], [null, ["feat/old", "main"]]);
+  // 空のまま残る新しいチャットは、取りやめるとゴミ箱へ入る
+  await until(() => t.store.chats.get(id) === undefined, SLOW);
+  assert.deepEqual(t.branches().sort(), ["feat/old", "main"]);
 });
 
 test("待っている予約の元のブランチと移す先は、消せない。元の名前が変われば、予約もついていく", async () => {

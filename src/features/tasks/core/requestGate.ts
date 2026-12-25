@@ -31,6 +31,8 @@ export interface TaskRequestMark {
   task_number: number;
   request_number: number;
   state: TaskState;
+  /** 送るときの作業場所を、実装の作業場所として記録する（予約した先へ移ってから送ることがあるので、頼んだときの場所では決まらない） */
+  records_workplace: boolean;
 }
 
 const isPositiveInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
@@ -46,9 +48,9 @@ export const taskRequestMeta = (mark: TaskRequestMark): QueueGateMeta => ({
 /** 送信待ちの行の依頼の印（印がない・形が合わなければ null。行 ID を入れる前の印も null で、送る直前に古い依頼として外す） */
 export function requestMarkOf(message: Pick<QueuedMessage, "gate">): TaskRequestMark | null {
   if (message.gate?.kind !== TASK_REQUEST_GATE_KIND) return null;
-  const { project_id, task_id, task_number, request_number, state } = message.gate.payload;
+  const { project_id, task_id, task_number, request_number, state, records_workplace } = message.gate.payload;
   if (!isPositiveInt(project_id) || !isPositiveInt(task_id) || !isPositiveInt(task_number) || !isPositiveInt(request_number) || !isTaskState(state)) return null;
-  return { project_id, task_id, task_number, request_number, state };
+  return { project_id, task_id, task_number, request_number, state, records_workplace: records_workplace === true };
 }
 
 type Dropped = Extract<QueueGateCheck, { ok: false }>;
@@ -57,7 +59,7 @@ export interface TaskRequestGateDeps {
   projectOf(id: number): Project | undefined;
   service: Pick<TaskService, "tasks">;
   review: TaskReviewCheck;
-  edits: Pick<TaskEdits, "reviews" | "releaseRequest">;
+  edits: Pick<TaskEdits, "reviews" | "releaseRequest" | "recordImplWorkplace">;
 }
 
 /** 依頼の印の照らし合わせ（chat.api.registerQueueGate で登録する。番号のない古い印のぶんも返す） */
@@ -88,6 +90,7 @@ export function createTaskRequestGates(d: TaskRequestGateDeps): ChatQueueGate[] 
     async onStart(chat, item) {
       const verdict = await verify(chat, item, chat);
       if (!verdict.ok) throw new Conflict(verdict.reason);
+      if (verdict.mark.records_workplace) await d.edits.recordImplWorkplace(verdict.project, verdict.mark.task_number, workplaceOfChat(chat));
       // 状態は頼んだときに移してあるので移さない。AI が実際にレビューを始めるのはここなので、ここでその側の回を始める
       // （押したときでなく送るときに比べるのは、送信待ちのあいだに直した分も見るため。中断中の回は見ていたものを比べ、進行中なら比べずに続ける）
       const side = reviewingSideOf(verdict.mark.state);

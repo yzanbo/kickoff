@@ -46,6 +46,8 @@ export interface MoveReservation {
   carry: boolean;
   /** 新しいチャットの初めの作業場所を用意している（移り終えるまで、このチャットでは何も始めない） */
   new_chat: boolean;
+  /** 新しいチャットの画面から送ったもの（取りやめたら、文と選んだ内容をその画面へ戻す。titled = 送る前に名前を付けていた）。ほかから始めたものは null */
+  from_draft: { titled: boolean } | null;
   /** 移すだけ（送る文がない） */
   move_only: boolean;
   stage: ReservationStage;
@@ -59,9 +61,9 @@ export interface MoveReservation {
 }
 
 /** 予約するときに決めるもの（段階などは空で始まる） */
-export type ReservedMove = Pick<MoveReservation, "to" | "from" | "carry" | "new_chat" | "move_only">;
+export type ReservedMove = Pick<MoveReservation, "to" | "from" | "carry" | "new_chat" | "move_only"> & Partial<Pick<MoveReservation, "from_draft">>;
 
-export const newReservation = (move: ReservedMove): MoveReservation => ({ ...move, stage: "waiting", wait: null, error: null, fix: null, work: null, before: null });
+export const newReservation = (move: ReservedMove): MoveReservation => ({ from_draft: null, ...move, stage: "waiting", wait: null, error: null, fix: null, work: null, before: null });
 
 /** 新しいワークツリーの呼び名 */
 export const newWorktreeLabel = (branch: string, base: WorktreeStart | null): string => `新しいワークツリー（${branch}${base ? `、元: ${worktreeBaseLabel(base)}` : ""}）`;

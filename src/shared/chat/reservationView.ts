@@ -1,6 +1,6 @@
 // 作業場所を移す予約の行に出す文とボタン（純粋。Mac の画面とスマホで共通）
 import type { QueueState, QueueWaitReason } from "./chatLive";
-import type { ReservedRow } from "./reservation";
+import { isUnplaced, reservedRowOf, type ReservedRow } from "./reservation";
 
 /** 予約を進める操作: 移って始める / やり直す / 移り終えた予約の文を送る（どれも reservation/start） */
 export type ReservationStart = "start" | "retry" | "send";
@@ -23,6 +23,15 @@ export interface ReservationContext {
   ahead: number;
   /** 別の指示が作業中（予約の用意をしているだけの間は含めない） */
   working: boolean;
+}
+
+/**
+ * 新しいチャットの初めの作業場所を用意している間に送ったものは、送り方に関係なく予約の後ろに並ぶ。そのときの入力欄の案内（「〇〇が終わったら」までの文）。
+ * blocked = 予約が人の答えを待っているので、自動では送られない
+ */
+export function unplacedSendWait(queue: Pick<QueueState, "messages" | "paused">): { text: string; blocked: boolean } | null {
+  if (!isUnplaced(queue.messages)) return null;
+  return { text: "作業場所の用意が終わったら", blocked: queue.paused || reservedRowOf(queue.messages)?.move.wait !== null };
 }
 
 /** 別の指示が作業中の間、進めるボタンを押せない理由 */

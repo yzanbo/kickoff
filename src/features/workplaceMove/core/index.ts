@@ -97,7 +97,7 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   return {
     name: "workplaceMove",
     api: { ...mover, provideRunningTerminals: (port) => void (running = port), onProjectMoved: (fn) => void projectMoved.push(fn), onMoved: (fn) => void placeMoved.push(fn) },
-    aiTools: [workplaceToolGroup({ store, reservations, isBusy: (chatId) => runner.isBusy(chatId), terminals, now })],
+    aiTools: [workplaceToolGroup({ store, reservations, runner, terminals, now })],
     routes: [workplaceMoveRoutes({ store, runner, mover, terminals, workplace, now, moveBases, chatParam: deps.chat.chatParam })],
   };
 }

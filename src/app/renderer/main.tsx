@@ -36,7 +36,7 @@ void prepareStorage(STORAGE_GROUPS)
     // パネルの店を、入れたタブの種類と欄から 1 つ作る（ツールパネルのブラウザを保存から戻す）。下書きのタブを戻してほかのウィンドウとそろえ、消したチャット・プロジェクトのタブを片付け始める
     const { createPanelStore, installPanelStore, panelSurfaces, panelTabs, startPanelServerEvents } = await import("@/features/panel/ui");
     installPanelStore(createPanelStore({ kinds: panelTabs.items(), surfaces: panelSurfaces.items() }));
-    const { startDraftWindows } = await import("@/features/chatPanel/ui");
+    const { startDraftWindows, startReturnedDrafts } = await import("@/features/chatPanel/ui");
     startDraftWindows();
     startPanelServerEvents();
     // チャットの店にサーバーの知らせを当て始める（部品の hook より先に受ける。別ウィンドウも同じ）
@@ -50,6 +50,8 @@ void prepareStorage(STORAGE_GROUPS)
     // 別ウィンドウから頼まれた、下書きへの足し込みを受ける（受けるのはメインのウィンドウだけ）
     const { loadComposerSlots, startComposerDrafts } = await import("@/features/composer/ui");
     startComposerDrafts();
+    // 取りやめた新しいチャットの文を、画面へ戻し始める（入力欄の下書きへ足すことがあるので、そのあと）
+    startReturnedDrafts();
     // 入力欄の差し込み（定型文の列・メーター・ピル・音声）を最初の描画の前に読み終える（描くときに待たない）
     await loadComposerSlots();
     const root = createRoot(document.getElementById("root")!);

@@ -84,7 +84,7 @@ test("利用者が予約すると、先に AI が頼んでいたアーカイブ�
 test("新しいチャットの場所を用意している間は、子チャットを始めない", async () => {
   const { runner, store, project, api } = await waiting();
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "新しい", status: "completed" });
-  runner.addReserved(chat.id, await runner.planMove(null, project, newBranch("feat/y")), { text: "はじめ" }, true);
+  runner.addReserved(chat.id, await runner.planMove(null, project, newBranch("feat/y")), { text: "はじめ" }, { from_draft: null });
   await until(() => runner.reservationOf(chat.id)?.move.stage === "making");
   const res = await api("POST /api/chats/:chatId/children", { params: { chatId: chat.id }, body: { text: "子で聞く", inherit: false } });
   assert.equal(res.status, 409, errorOf(res));

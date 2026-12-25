@@ -1,8 +1,8 @@
 // 殻の受け手のうち、作業場所を移してから送る予約: 用意を動かす・途中で止める・作りかけを片付ける・予約する・始める・やめる。
 // いつ動くかは純粋な machine/reservation.ts・reservationEvents.ts が決め、どう用意して移すかは登録された ReservedMover が決める
-import { newMessage } from "@shared/chat/outbox";
+import { newMessage, type Outbox } from "@shared/chat/outbox";
 import { localRef } from "@shared/foundation/worktreeBase";
-import { isMoveRow, isUnplaced, newReservation, newWorktreeLabel, reservedRowOf, type ReservedPlace, type ReservedRow, type ReserveMoveBody, type StatusBefore } from "@shared/chat/reservation";
+import { isMoveRow, isUnplaced, newReservation, newWorktreeLabel, reservedRowOf, type MoveReservation, type ReservedPlace, type ReservedRow, type ReserveMoveBody, type StatusBefore } from "@shared/chat/reservation";
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Attachment, Chat, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 import type { RunOptionsPatch } from "@shared/settings/types";
@@ -15,6 +15,7 @@ import { writeAndNotify } from "@/foundation/core/db/writeAndNotify";
 import { Conflict } from "@/foundation/core/errors";
 import { settleWork } from "@/foundation/core/lingering";
 import { requireMover, reservedWork } from "./reservedWork";
+import { leavesEmptyChat, returnDraft } from "./returnDraft";
 import type { RunShell } from "./shell";
 
 /** 予約のあとに送る指示（移すだけなら渡さない） */
@@ -26,7 +27,7 @@ export interface ReservedMessage {
   gate?: QueueGateMeta;
 }
 
-export type ReservedEffect = Extract<Effect, { do: "run_reserved" | "abort_reserved" | "clean_reserved" | "reserved_failed" | "restore_status" }>;
+export type ReservedEffect = Extract<Effect, { do: "run_reserved" | "abort_reserved" | "clean_reserved" | "reserved_failed" | "reserved_gone" | "restore_status" }>;
 
 /** 用意しているところ・片付けているところ */
 interface Job {
@@ -101,16 +102,31 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
     return project;
   };
 
-  /** 予約の行を足す（確かめ済みの移す先で。手が空いていれば、すぐ用意に入る） */
-  const addReserved = (chatId: number, planned: PlannedMove, message: ReservedMessage | null, newChat = false): QueuedMessage => {
+  /** 予約の行を足す（確かめ済みの移す先で。手が空いていれば、すぐ用意に入る）。newChat = 新しいチャットの初めの作業場所 */
+  const addReserved = (chatId: number, planned: PlannedMove, message: ReservedMessage | null, newChat: Pick<MoveReservation, "from_draft"> | null = null): QueuedMessage => {
     requireReservable(chatId);
     requireFreeName(planned.to, chatId);
     const row = newMessage(shell.outboxEnv(), message?.text ?? "", message?.options ?? {}, message?.attachments ?? [], message?.marks ?? {}, message?.gate);
-    const item: ReservedRow = { ...row, move: newReservation({ ...planned, new_chat: newChat, move_only: message === null }) };
+    const item: ReservedRow = { ...row, move: newReservation({ ...planned, ...newChat, new_chat: newChat !== null, move_only: message === null }) };
     dropRemovals(chatId);
     shell.run(chatId, { type: "reserve", item });
     return item;
   };
+
+  /** 空のまま残った新しいチャットをゴミ箱へ入れる（作業中の状態ごと捨てるので、出来事を回し終えてから） */
+  const discardEmpty = (chatId: number) =>
+    begin(chatId, async () => {
+      const chat = store.chats.get(chatId);
+      if (chat) shell.deps.chatRemover?.removeByUser("delete", chat);
+    });
+
+  /** 用意と片付けが済むのを待つ（片付けのあとに、空のチャットを捨てる仕事が続くことがある） */
+  const jobsDone = async (chatId: number) => {
+    for (let job = jobs.get(chatId); job; job = jobs.get(chatId)) await job.work;
+  };
+
+  /** 新しいチャットの初めの作業場所へ、まだ移り終えていないか */
+  const unplaced = (chatId: number) => isUnplaced(runs.peek(chatId)?.outbox.later ?? store.outbox.get(chatId)?.later ?? []);
 
   return {
     /** step の命令を実行する（shellEffects.ts から） */
@@ -131,6 +147,8 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
       } else if (effect.do === "reserved_failed") {
         store.chats.update(chatId, { status: "failed", error: effect.message, failure_handling: null });
         for (const fn of failedFns) fn(chatId);
+      } else if (effect.do === "reserved_gone") {
+        if (leavesEmptyChat(store.events, chatId, effect.gone, runs.get(chatId).outbox)) discardEmpty(chatId);
       } else {
         // 間に別の作業が終わっていれば、その結果を消さない
         const chat = store.chats.get(chatId);
@@ -139,13 +157,15 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
     },
 
     /**
-     * 予約の行が消えるときの保存: 行を外した箱と、印を登録した機能の戻し（タスクを押す前に戻す）を 1 つのトランザクションで書く
-     * （分けると、間で終了したときに、戻したうえに予約も残る）。戻しの失敗は記録だけして、行は外す
+     * 予約の行が消えるときの保存: 行を外した箱 box と、画面へ戻す文・印を登録した機能の戻し（タスクを押す前に戻す）を 1 つのトランザクションで書く
+     * （分けると、間で終了したときに、戻したうえに予約も残る）。印の戻しの失敗は記録だけして、行は外す
      */
-    commitGone(chatId: number, { item, why }: ReservedGone, commit: () => void): void {
+    commitGone(chatId: number, gone: ReservedGone, box: Outbox, commit: () => void): void {
       const { bus, log } = shell.deps;
+      const { item, why } = gone;
       const write = () => {
         commit();
+        returnDraft(store, chatId, gone, box);
         const gate = item.gate ? shell.queueGateOf(item.gate.kind) : undefined;
         if (!gate?.onCancelled) return;
         try {
@@ -229,7 +249,7 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
         return row ? [{ chatId, row }] : [];
       });
       for (const { chatId, row } of held) if (row.move.wait !== "cancelling") shell.run(chatId, { type: "reserved_cancel", id: row.id });
-      await Promise.all(held.map(({ chatId }) => jobs.get(chatId)?.work));
+      await Promise.all(held.map(({ chatId }) => jobsDone(chatId)));
       for (const { chatId } of held) {
         const left = rowOf(chatId);
         if (left) throw new Conflict(left.move.error ?? "作業場所を移す予約を取りやめられませんでした。チャットを開いて確かめてください");
@@ -241,10 +261,11 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
       if (rowOf(chatId)) throw new Conflict(`作業場所を移す予約があるチャットは${action}できません。予約をやめてから行ってください`);
     },
 
+    isUnplaced: unplaced,
+
     /** 新しいチャットの初めの作業場所へ、まだ移り終えていなければ 409（子チャット・分岐などを、用意の済んでいない本体で始めない） */
     requirePlaced(chatId: number): void {
-      const later = runs.peek(chatId)?.outbox.later ?? store.outbox.get(chatId)?.later ?? [];
-      if (isUnplaced(later)) throw new Conflict(UNPLACED_NOTE);
+      if (unplaced(chatId)) throw new Conflict(UNPLACED_NOTE);
     },
 
     /** 用意・片付けの途中の数（終わるときに待つ） */

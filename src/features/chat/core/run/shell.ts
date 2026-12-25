@@ -124,7 +124,7 @@ export class RunShell {
   /** step の答えを書く（予約の行が消えるなら、押す前に戻すのと同じトランザクションで） */
   private save(chatId: number, run: ChatRun, state: ChatRunState, effects: readonly Effect[]) {
     const gone = effects.find((e) => e.do === "reserved_gone");
-    if (gone) this.reservations.commitGone(chatId, gone.gone, () => run.commit(state));
+    if (gone) this.reservations.commitGone(chatId, gone.gone, state.outbox, () => run.commit(state));
     else run.commit(state);
   }
 

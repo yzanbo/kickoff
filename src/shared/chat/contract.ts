@@ -7,6 +7,7 @@ import type { FileRestorePlan } from "./fileRestore";
 import type { QueueState } from "./chatLive";
 import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, ReservationCancelBody, ReservationStartBody, SendBody, SendResult } from "./send";
 import type { ReadTiming } from "./readTiming";
+import type { ReturnedDraft } from "./returnedDraft";
 import type { Chat, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, RunOptionsPatch, SearchHit } from "./types";
 
 /** チャットの一覧の絞り込み（archived=1 でアーカイブ済みだけ。limit を省けばすべて。並びは最後に動いた順） */
@@ -105,4 +106,8 @@ export const chatQueueContract = {
   "POST /api/chats/:chatId/reservation/start": route<ReservationStartBody, QueueState>({ access: "device" }),
   /** 予約をやめる・移り終えた予約を送らずに外す（会話を写し始めたあとは 409。作りかけの片付けは待たない） */
   "POST /api/chats/:chatId/reservation/cancel": route<ReservationCancelBody, QueueState>({ access: "device" }),
+  /** 取りやめた予約の、まだどの画面も受け取っていない文（起動したとき・つなぎ直したときに読む） */
+  "GET /api/returned-drafts": route<never, ReturnedDraft[]>(),
+  /** 戻す文を受け取る（1 回だけ渡す。もう受け取られていれば draft は null） */
+  "POST /api/returned-drafts/:draftId/take": route<never, { draft: ReturnedDraft | null }>(),
 } as const satisfies Contract;

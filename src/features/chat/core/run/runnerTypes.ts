@@ -32,7 +32,7 @@ import type { ProviderId } from "@shared/settings/types";
 export interface RunnerDeps {
   /** 時計（省けば本物。作業を始めた時刻・書き直しの持ち時間・行の時刻） */
   clock?: Clock;
-  store: Pick<ChatStoreDeps, "chats" | "events" | "outbox" | "settings" | "projects" | "groups" | "aiDefaults" | SessionCopyStores>;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "outbox" | "returnedDrafts" | "settings" | "projects" | "groups" | "aiDefaults" | SessionCopyStores>;
   approvals: ApprovalCenter;
   providers: Record<ProviderId, AgentProvider>;
   /** 添付の API（保存先・送る文に添付のパスを書き添える。attachments が実装する。なければ添えない） */
@@ -89,7 +89,7 @@ export interface RunnerDeps {
 export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover" | "trustGate" | "noteGate" | "reservedMover">;
 
 /** 作業場所を移してから送る予約のうち、ほかの機能に出すもの（reservations.ts） */
-export type ReservationPort = Pick<Reservations, "reservationOf" | "planMove" | "addReserved" | "reserveMove" | "startReservation" | "cancelReservation" | "cancelReservations" | "requireNoReservation" | "requirePlaced" | "onReservationFailed">;
+export type ReservationPort = Pick<Reservations, "reservationOf" | "planMove" | "addReserved" | "reserveMove" | "startReservation" | "cancelReservation" | "cancelReservations" | "requireNoReservation" | "isUnplaced" | "requirePlaced" | "onReservationFailed">;
 
 /** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort extends ReservationPort {

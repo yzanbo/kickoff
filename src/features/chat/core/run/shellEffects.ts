@@ -62,6 +62,7 @@ export function executeShellEffect(shell: RunShell, chatId: number, run: ChatRun
     effect.do === "abort_reserved" ||
     effect.do === "clean_reserved" ||
     effect.do === "reserved_failed" ||
+    effect.do === "reserved_gone" ||
     effect.do === "restore_status"
   ) {
     shell.reservations.run(chatId, effect);

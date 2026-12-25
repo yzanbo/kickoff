@@ -7,7 +7,7 @@ import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import type { BusEvent } from "@shared/foundation/contract/events";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { untilIdle } from "@/features/chat/core/testing";
+import { untilIdle, untilPlaced } from "@/features/chat/core/testing";
 import { setup } from "@/app/core/testing/testServer";
 
 /** 実装した作業場所の種類とパス（本体はパスなし）・確認できない理由 */
@@ -29,9 +29,8 @@ function setupMoves() {
     await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "作る" } });
     await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_waiting", via: "menu" } });
     const ran = await newChat(number, { text: "実行して", kind: "execute", new_worktree_branch: branch });
-    await untilIdle({ call: t.call }, ran.body.chat.id);
+    const worktree = await untilPlaced({ call: t.call }, ran.body.chat.id);
     await t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body: { state: "impl_review_waiting", via: "menu" } });
-    const worktree = ran.body.chat.worktree_path as string;
     const review = await newChat(number, { text: "レビューして", kind: "review", worktree_path: worktree });
     assert.equal(review.status, 201);
     await untilIdle({ call: t.call }, review.body.chat.id);

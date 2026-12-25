@@ -106,7 +106,7 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
     "POST /api/projects/:projectId/chats": {
       body: newChatSchema,
       run: async ({ projectId: project, body: input, caller }) => {
-        // 共通のワークツリーの断り・グループの確かめ・ワークツリーを作るのは、上の機能のボタンと同じ流れ（newChat.ts）
+        // 共通のワークツリーの断り・グループの確かめ・ワークツリーの予約は、上の機能のボタンと同じ流れ（newChat.ts）
         const created = await startNewChat(
           project,
           {
@@ -120,13 +120,14 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
             github: input.github,
             provider: input.provider,
             taskNumber: input.task_number,
+            fromDraft: input.draft_key !== undefined,
             sandboxEnabled: input.sandbox_enabled,
             editScopeEnabled: input.edit_scope_enabled,
           },
           caller,
         );
         userSent(caller, created.id, input.user_view);
-        // 答えは送った画面にしか届かない。作る間（新しいワークツリーなら数秒）に、その画面が閉じた・下書きのタブをほかのウィンドウへ移したときのために知らせる
+        // 答えは送った画面にしか届かない。作る間に、その画面が閉じた・下書きのタブをほかのウィンドウへ移したときのために知らせる
         if (input.draft_key) bus.publish({ type: "draft_sent", draft_key: input.draft_key, chat: created });
         return created;
       },

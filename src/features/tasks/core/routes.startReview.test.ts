@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { test } from "vitest";
 import type { NewTaskChatBody } from "@shared/tasks/types";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
-import { untilIdle } from "@/features/chat/core/testing";
+import { untilPlaced } from "@/features/chat/core/testing";
 import { errorOf, setup } from "@/app/core/testing/testServer";
 
 function setupReview() {
@@ -25,9 +25,9 @@ function setupReview() {
     const number = await create(name);
     await confirm(number);
     const ran = await newChat(number, { text: "実行して", kind: "execute", new_worktree_branch: branch });
-    await untilIdle({ call: t.call }, ran.body.chat.id);
+    const worktree = await untilPlaced({ call: t.call }, ran.body.chat.id);
     await toReviewWaiting(number);
-    return { number, worktree: ran.body.chat.worktree_path as string };
+    return { number, worktree };
   };
   return { ...t, projectId, create, confirm, newChat, toReviewWaiting, stateOf, chatCount, implementedInWorktree };
 }

@@ -12,7 +12,7 @@ import { isLocalRef, localRef, worktreeBaseLabel, type WorktreeStart } from "@sh
 import { submodulesNote } from "@shared/workplaceMove/carryNotes";
 import { COMMON_PROJECT_LABEL, COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
-import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type ChatStoreDeps } from "@/features/chat/core/index";
+import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import { findBaseByName, resolveBase } from "@/foundation/core/workplace/bases";
 import { carryChanges, carryRefusal } from "@/foundation/core/workplace/carry";
 import { keepMoveBase } from "@/foundation/core/workplace/carryBackup";
@@ -59,7 +59,7 @@ export interface AiWorkplaceDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "settings">;
   /** 移す予約と、片付けの予約（このチャットの片付けを予約しているか・片付けるフォルダ） */
   reservations: { reserve(chatId: number, plan: WorkplaceMovePlan): boolean; cancel(chatId: number): boolean; finishing(chatId: number): boolean; reservedFolders(): Set<string> };
-  isBusy: (chatId: number) => boolean;
+  runner: Pick<ChatRunPort, "isBusy" | "isUnplaced">;
   terminals: WorkplaceUserMoveDeps["terminals"];
   /** いまの時刻（元のコミットを指しておく参照を消す時を数える） */
   now: () => number;
@@ -191,7 +191,7 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
       if (baseSha !== undefined && chosen?.kind === "branch" && !isLocalRef(chosen.ref)) await keepMoveBase(project.repo_path, baseSha, deps.now()).catch(() => {});
       const running = runningTerminals(deps, dir, project.id);
       const target = plan.body.new_worktree_branch ? undefined : plan.body.worktree_path;
-      const busy = busyChatsIn(store, deps.isBusy, project.id, chatId, target);
+      const busy = busyChatsIn(store, deps.runner, project.id, chatId, target);
       return [
         `${replaced ? "前の予約を置き換えて、" : ""}予約しました。この作業が最後まで終わったら、Kickoff がこのチャットを${plan.label}へ移し${continuation ? "、続きの指示を送ります" : "ます（続きの指示はないので、移すだけです）"}。止めた・失敗したときは移しません。`,
         finishing ? (plan.body.worktree_path === null && !plan.body.new_worktree_branch ? "片付けの予約があるので、先に片付けます（片付けると本体に戻るので、移すのはそれで済みます）。" : "片付けの予約があるので、先に片付けてから移します。") : null,

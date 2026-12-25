@@ -28,7 +28,7 @@ export interface WorkplaceMovePlan {
 
 export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
   store: WorkplaceUserMoveDeps["store"] & Pick<ChatStoreDeps, "events">;
-  runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "reservationOf" | "continuation">;
+  runner: Pick<ChatRunPort, "isBusy" | "occupiedBy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "reservationOf" | "isUnplaced" | "continuation">;
   /** 作業場所を移す関数の組（move.ts の createMover） */
   mover: WorkplaceMover;
 }
@@ -134,7 +134,7 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, lates
     if (!done) {
       const dir = workdirOf(chat, project);
       const target = body.new_worktree_branch ? undefined : body.worktree_path;
-      const busy = busyChatsIn(store, isBusy, project.id, chatId, target);
+      const busy = busyChatsIn(store, runner, project.id, chatId, target);
       const running = runningTerminals(deps, dir, project.id).map(terminalLabel);
       const { input, steps } = await planUserWorkplaceMove({ store, reservedFolders: () => runner.reservedFolders(), terminals: deps.terminals, workplace: deps.workplace, now: deps.now, moveBases: deps.moveBases }, chat, project, body, {
         reason: "ai",

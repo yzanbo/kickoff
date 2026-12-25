@@ -1,0 +1,109 @@
+// 機能をまたぐ筋書き: 新しいワークツリーで始める新しいチャット（chat）× 用意（workplaceMove）× 取りやめて画面へ戻す文（chat_returned_drafts）
+import assert from "node:assert/strict";
+import { onTestFinished, test } from "vitest";
+import type { NewChatBody } from "@shared/chat/send";
+import type { BusEvent } from "@shared/foundation/contract";
+import { errorOf, setup, until } from "@/app/core/testing/testServer";
+import { chatOf, eventsOf, liveOf, untilPlaced } from "@/features/chat/core/testing";
+import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { worktreePathFor } from "@/foundation/core/workplace/worktrees";
+
+const SLOW = 20_000;
+
+function prepare() {
+  const t = setup({ features: ["workplaceMove", "terminal", "worktrees", "childChats"] });
+  gitRepo({ dir: t.project.repo_path, files: { "a.txt": "a\n" } });
+  const repo = t.project.repo_path;
+  const events: BusEvent[] = [];
+  onTestFinished(t.bus.subscribe((e) => void events.push(e)));
+  const params = { projectId: t.project.id };
+  const send = (body: Partial<NewChatBody> = {}) => t.api("POST /api/projects/:projectId/chats", { params, body: { text: "作って", new_worktree_branch: "feat/x", ...body } });
+  const stageOf = (chatId: number) => t.runner.reservationOf(chatId)?.move.stage;
+  /** 用意の途中まで進めて、やめる */
+  const cancelMaking = async (chatId: number) => {
+    await until(() => stageOf(chatId) === "making");
+    const { id } = t.runner.reservationOf(chatId)!;
+    assert.equal((await t.api("POST /api/chats/:chatId/reservation/cancel", { params: { chatId }, body: { id } })).status, 200);
+  };
+  const returned = async () => (await t.api("GET /api/returned-drafts")).body;
+  const take = async (draftId: number) => (await t.api("POST /api/returned-drafts/:draftId/take", { params: { draftId } })).body.draft;
+  return { ...t, repo, git: gitIn(repo), events, params, send, stageOf, cancelMaking, returned, take };
+}
+
+test("用意を待たずにチャットを返し、できたらそこで最初の文を送る。用意の間は本体で何も始めない", async () => {
+  const t = prepare();
+  const made = await t.send();
+  assert.deepEqual([made.status, made.body.worktree_path, made.body.status], [201, null, "completed"]);
+  assert.equal(t.provider.prompts.length, 0);
+  const folder = await untilPlaced(t, made.body.id);
+  assert.equal(folder, await worktreePathFor(t.repo, "feat/x"));
+  assert.deepEqual([t.provider.lastCwd, t.provider.prompts], [folder, ["作って"]]);
+  assert.deepEqual((await eventsOf(t, made.body.id, { types: ["user", "workplace_moved"] })).map((e) => e.type), ["user"]);
+});
+
+test("画面から送って［やめる］: 文と選んだ内容を 1 回だけ渡し、空のチャットはゴミ箱へ入れる。戻す知らせは、チャットが消える知らせより先に届く", async () => {
+  const t = prepare();
+  const { body: chat } = await t.send({ draft_key: "k1", title: "名前", options: { model: "opus" } });
+  await t.cancelMaking(chat.id);
+  await until(() => t.store.chats.get(chat.id) === undefined, SLOW);
+  assert.deepEqual([t.git("branch", "--format=%(refname:short)").trim(), t.provider.prompts], ["main", []]);
+
+  const [draft, ...rest] = await t.returned();
+  assert.equal(rest.length, 0);
+  assert.deepEqual([draft?.project_id, draft?.chat_id, draft?.body.text], [t.project.id, null, "作って"]);
+  const screen = draft!.body.new_chat!;
+  assert.deepEqual([screen.from_chat_id, screen.title, screen.new_worktree, screen.worktree_path, screen.provider, screen.options.model], [chat.id, "名前", { branch: "feat/x", base: null }, null, "claude", "opus"]);
+  const order = t.events.filter((e) => e.type === "returned_draft" || e.type === "chat_deleted").map((e) => e.type);
+  assert.deepEqual(order, ["returned_draft", "chat_deleted"]);
+
+  assert.deepEqual([(await t.take(draft!.id))?.body.text, await t.take(draft!.id), await t.returned()], ["作って", null, []]);
+});
+
+test.each(["later", "now"] as const)("待つ間に別の指示を足していたら（%s）、チャットを残し、文はその入力欄へ戻す。足した指示は止めておく", async (when) => {
+  const t = prepare();
+  const { body: chat } = await t.send({ draft_key: "k1" });
+  await until(() => t.stageOf(chat.id) === "making");
+  assert.equal((await t.api("POST /api/chats/:chatId/messages", { params: { chatId: chat.id }, body: { text: "終わったらテストも", when } })).status, 200);
+  await t.cancelMaking(chat.id);
+  await until(() => t.runner.reservationOf(chat.id) === null && !t.runner.isBusy(chat.id), SLOW);
+  const { queue } = await liveOf(t, chat.id);
+  assert.deepEqual([queue.messages.map((m) => m.text), queue.paused, t.provider.prompts], [["終わったらテストも"], true, []]);
+  assert.deepEqual((await t.returned()).map((d) => [d.chat_id, d.body.text, d.body.new_chat]), [[chat.id, "作って", null]]);
+  assert.equal((await chatOf(t, chat.id)).worktree_path, null);
+});
+
+test("画面から送ったものでなければ、文は戻さない。始まらなかったチャットは残さない", async () => {
+  const t = prepare();
+  const { body: chat } = await t.send();
+  await t.cancelMaking(chat.id);
+  await until(() => t.store.chats.get(chat.id) === undefined, SLOW);
+  assert.deepEqual(await t.returned(), []);
+});
+
+test("もうあるブランチ: 決まった場所のワークツリーがあればすぐそこで始め、なければ取り出す。ほかの場所で使っていれば、チャットを作らずに断る", async () => {
+  const t = prepare();
+  t.git("branch", "feat/old");
+  t.git("branch", "feat/away");
+  const placed = await t.send({ new_worktree_branch: "feat/old" });
+  const folder = await untilPlaced(t, placed.body.id);
+  const again = await t.send({ new_worktree_branch: "feat/old", new_worktree_base: { kind: "checkout" } });
+  assert.deepEqual([again.status, again.body.worktree_path], [201, folder]);
+
+  t.git("worktree", "add", "-q", `${t.repo}-away`, "feat/away");
+  const before = t.store.chats.list({ projectId: t.project.id }).length;
+  for (const branch of ["feat/away", "main"]) {
+    const refused = await t.send({ new_worktree_branch: branch });
+    assert.equal(refused.status, 400);
+    assert.match(errorOf(refused), /使っているので、取り出せません/);
+  }
+  assert.equal(t.store.chats.list({ projectId: t.project.id }).length, before);
+});
+
+test("ほかの予約が使っている名前では始めない（チャットも残さない）", async () => {
+  const t = prepare();
+  const first = await t.send();
+  const second = await t.send();
+  assert.ok(second.status >= 400, String(second.status));
+  assert.deepEqual(t.store.chats.list({ projectId: t.project.id }).map((c) => c.id), [first.body.id]);
+  await untilPlaced(t, first.body.id);
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { newReservation, newWorktreeLabel, type MoveReservation, type ReservedRow } from "./reservation";
-import { overtakeNote, reservationViewOf, type ReservationContext } from "./reservationView";
+import { overtakeNote, reservationViewOf, unplacedSendWait, type ReservationContext } from "./reservationView";
 import { makeQueuedMessage } from "./testing";
 
 const LABEL = newWorktreeLabel("feat/x", null);
@@ -54,4 +54,12 @@ test("移り終えて信頼の答えを待つ間は、送らずに外すだけ�
 
 test("前に指示があるときだけ、追い越すことを確かめる", () => {
   assert.deepEqual([overtakeNote(0), overtakeNote(2)], [null, "前の 2 件は、移った先で動きます"]);
+});
+
+test("新しいチャットの初めの作業場所を用意している間だけ、入力欄の案内を替える。人の答えを待っていれば、自動では送られないと分かるようにする", () => {
+  const wait = (patch: Partial<MoveReservation>, paused = false) => unplacedSendWait({ messages: [row(patch)], paused });
+  assert.deepEqual(wait({ new_chat: true, stage: "making" }), { text: "作業場所の用意が終わったら", blocked: false });
+  assert.equal(wait({ new_chat: true, wait: "failed" })?.blocked, true);
+  assert.equal(wait({ new_chat: true }, true)?.blocked, true);
+  assert.deepEqual([wait({ stage: "making" }), wait({ new_chat: true, stage: "moved" }), unplacedSendWait({ messages: [], paused: false })], [null, null, null]);
 });

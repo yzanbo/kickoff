@@ -88,7 +88,7 @@ test("止めた送信待ちに残った依頼は、人が状態を移すと古�
   // 印の中身はコアだけが読む（画面へは出さない）
   assert.deepEqual((await liveOf(t, worker.id)).queue.messages[0].gate?.payload, {});
   const [request] = t.runner.queueState(worker.id).messages;
-  assert.deepEqual(request?.gate, { kind: "task_request", label: "タスク 0001 の依頼", payload: { project_id: projectId, task_id: taskId(), task_number: 1, request_number: 1, state: "implementing" } });
+  assert.deepEqual(request?.gate, { kind: "task_request", label: "タスク 0001 の依頼", payload: { project_id: projectId, task_id: taskId(), task_number: 1, request_number: 1, state: "implementing", records_workplace: true } });
   // 作業しているあいだは、送信待ちのいまの依頼でロックする
   assert.equal(errorOf(await patch({ state: "impl_review_waiting", via: "menu" })), "チャット「実装」の送信待ちに入っています。送信待ちから消すと移せます");
 

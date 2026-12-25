@@ -9,7 +9,6 @@ import { draftPlaceOf, placeOfDraft, startPlaceOf } from "./newChatPlaceModel";
 import { newWorktreeBaseNote, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { checkBusyWorkplace, useChats, chatsApi, BusyNeighborsNotice, ChatRestrictionsControl, RestrictionNotice, useBusyNeighbors, useDraftRestrictions, useDraftRestrictionsPopover } from "@/features/chat/ui";
 import { appendDraft, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
-import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
 import { AgentSplit } from "@/features/chatPanel/ui/agents/AgentSplit";
 import { draftScope } from "@/features/panel/ui";
@@ -45,7 +44,7 @@ export function NewChatPane({ draftKey, visible = true, onCreated, onProjectChan
 }
 
 function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit<Props, "draftKey" | "visible"> & { draft: NewChatDraft; visible: boolean }) {
-  const { key: draftKey, projectId, group, title, seed, task } = saved;
+  const { key: draftKey, projectId, group, title, seed, task, picks } = saved;
   const { projectsById, loaded: projectsLoaded } = useProjects();
   // 右の欄の操作（流れの中のカードへ移ることがないので、受け取るだけ）
   const side: MutableRefObject<SidePanelHandle | null> = useRef(null);
@@ -53,9 +52,9 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   // 共通は作業中のチャットがあっても聞かずに送る（共通のチャットはみな同じ作業フォルダ）。作業場所のチップは、共通のワークツリーの一覧をコアが空で返すので出ない
   const common = useIsCommonProject(projectId);
   // 使う AI（初めはプロジェクトの AI。チャット欄のチップで選び直せ、送ったあとは変えない）
-  const [pickedProvider, setPickedProvider] = useState<ProviderId | null>(null);
+  const [pickedProvider, setPickedProvider] = useState<ProviderId | null>(picks?.provider ?? null);
   const provider: ProviderId = pickedProvider ?? project?.provider ?? "claude";
-  const options = useChatOptions({ projectId, provider });
+  const options = useChatOptions({ projectId, provider, restored: picks });
   const chats = useChats({ projectId });
   // 作業場所（初めは本体か、作業場所別のまとまりから始めたときはそのワークツリー。並行して進めたいときにワークツリーを選ぶ）
   // 新しいワークツリーを選んだ・「AI に渡す」で選んで始めたときは、下書きに残した名前と元で、送ったときに作る
@@ -90,7 +89,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   const hints = useSendKeyHints();
 
   const ready = projectsLoaded && (chats.loaded || chats.error !== undefined);
-  const restrictions = useDraftRestrictions({ common, provider });
+  const restrictions = useDraftRestrictions({ common, provider, restored: picks?.restrictions });
   // ready になる前は Composer 自体が描かれていないため、警告クリックでポップオーバーを開かない
   const restrictionPopover = useDraftRestrictionsPopover(restrictions, options.permission, ready);
   // 入力欄の下書きは下書きの店（書くたびにすぐ残す。送る前の添付も）
@@ -133,8 +132,6 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
       ...startPlaceOf(target),
       draft_key: draftKey,
     });
-    // 新しいワークツリーを作ったときは、ブランチの一覧をすぐ取り直す
-    if (target.kind === "new") worktreesStore.invalidate(projectId);
     onCreated(chat);
   };
 

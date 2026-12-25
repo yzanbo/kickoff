@@ -700,6 +700,10 @@
     "device": "open"
   },
   {
+    "route": "GET /api/returned-drafts",
+    "device": "none"
+  },
+  {
     "route": "GET /api/search",
     "device": "open"
   },
@@ -1482,6 +1486,10 @@
   {
     "route": "POST /api/restart-resumes",
     "device": "open"
+  },
+  {
+    "route": "POST /api/returned-drafts/:draftId/take",
+    "device": "none"
   },
   {
     "route": "POST /api/snippets",

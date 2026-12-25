@@ -10,7 +10,7 @@ import type { NewTaskChatBody, TaskDetail, TaskMoveVia } from "@shared/tasks/typ
 import type { ImplWorkplaceResolution, TaskWorkplace } from "@shared/tasks/workplace";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { untilIdle } from "@/features/chat/core/testing";
+import { untilPlaced } from "@/features/chat/core/testing";
 import { errorOf, setup } from "@/app/core/testing/testServer";
 
 function setupImpl() {
@@ -96,9 +96,9 @@ test("記録を確かめられないタスクも、本体に書き換えると�
   const n = await create("消えたWT");
   await move(n, "impl_waiting");
   const ran = await newChat(n, { text: "実行して", kind: "execute", new_worktree_branch: "task/0001-gone" });
-  await untilIdle({ call }, ran.body.chat.id);
+  const worktree = await untilPlaced({ call }, ran.body.chat.id);
   await move(n, "impl_review_waiting");
-  fs.rmSync(ran.body.chat.worktree_path!, { recursive: true, force: true });
+  fs.rmSync(worktree, { recursive: true, force: true });
   assert.deepEqual((await detail(n)).impl_workplace.kind, "unavailable");
   assert.match(errorOf(await newChat(n, { text: "レビューして", kind: "review" })), /実装したワークツリーが見つからないか利用できない状態です/);
 
