@@ -1,4 +1,5 @@
-import { useInsertionEffect, useRef, useState } from "react";
+import { useLatestInto } from "@/foundation/ui/hooks/useLatest";
+import { useRef, useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { useChatFileSource, useOpenChat } from "@/features/chat/ui";
@@ -39,9 +40,7 @@ function PopoutSubagentView({ agentKey, chat, project }: { agentKey: string; cha
   // API はチャットごとに 1 回だけ作る
   const [nav] = useState(() => ({ ...windowSubagentNav(chat.id), rewind: createRewindActions(chat.id, () => scroll.follow()) }));
   const { options, send } = useChatSending(chat, scroll);
-  useInsertionEffect(() => {
-    nav.rewind.setSend({ options, sendOther: send.sendOther });
-  });
+  useLatestInto(nav.rewind.setSend, { options, sendOther: send.sendOther });
   const worktree = chat.worktree_path || undefined;
   const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path }, chat.status);
   return (

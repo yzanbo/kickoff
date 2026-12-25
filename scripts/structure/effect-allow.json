@@ -45,7 +45,6 @@
   "src/features/chatPanel/ui/childChatsRelay.ts": "ほかのウィンドウかメインプロセス",
   "src/features/chatPanel/ui/popout/ChatsTabWindowPage.tsx": "ほかのウィンドウかメインプロセス",
   "src/features/chatPanel/ui/popout/PopoutChildChat.tsx": "ほかのウィンドウかメインプロセス",
-  "src/features/chatPanel/ui/popout/PopoutSubagent.tsx": "React の外の店か登録表",
   "src/features/chatPanel/ui/state/useLinkedChats.ts": "React の外の店か登録表",
   "src/features/chatPanel/ui/tabs/NewChatPane.tsx": "ピント",
   "src/features/childChats/ui/ChildCreatedNotice.tsx": "画面の要素の大きさ、画面が消えたことの知らせ",

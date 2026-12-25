@@ -1,4 +1,5 @@
-import { useInsertionEffect, useLayoutEffect } from "react";
+import { useLatestInto } from "@/foundation/ui/hooks/useLatest";
+import { useLayoutEffect } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { relativeOf } from "@/features/chat/ui";
@@ -33,10 +34,8 @@ export function useConversationState({ chat, project, focus, beforeSend }: Conve
   const retry = useRetryChoices(chat.id, busy, options);
   // API がいつも最新の値で動くよう、描くたびに入れ直す（API そのものは作り直さない）
   // 描く中で外の値を書かない（React Compiler の決まり）。描いた結果を当てるコミットのフェーズで、どの effect よりも先に入れる
-  useInsertionEffect(() => {
-    shell.setWindow(windowPort);
-    shell.setSend({ options, sendOther: send.sendOther });
-  });
+  useLatestInto(shell.setWindow, windowPort);
+  useLatestInto(shell.setSend, { options, sendOther: send.sendOther });
   useLayoutEffect(() => {
     shell.rewind.choices.set(retry);
   }, [shell, retry]);

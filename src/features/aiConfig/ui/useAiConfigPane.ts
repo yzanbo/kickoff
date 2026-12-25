@@ -1,4 +1,5 @@
 // AI の設定タブの状態と操作の hook（一覧・開く・保存・SSE・未保存登録・AI 画面説明）
+import { useLatestInto } from "@/foundation/ui/hooks/useLatest";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { AiConfigFileContent, AiConfigList as AiConfigListData, AiConfigSaveResult } from "@shared/aiConfig/types";
 import { errorMessage } from "@shared/foundation/errors";
@@ -155,10 +156,8 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     },
   });
 
-  useEffect(() => {
-    loadSnapshotsRef.current = actions.loadSnapshots;
-    resetHistoryRef.current = actions.resetHistoryState;
-  }, [actions.loadSnapshots, actions.resetHistoryState]);
+  useLatestInto((load: (p: string) => Promise<void>) => void (loadSnapshotsRef.current = load), actions.loadSnapshots);
+  useLatestInto((reset: () => void) => void (resetHistoryRef.current = reset), actions.resetHistoryState);
 
   const cancelPendingReload = () => {
     if (!chatTimerRef.current) return;

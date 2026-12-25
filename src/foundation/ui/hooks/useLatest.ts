@@ -13,3 +13,8 @@ export function useLatest<T>(value: T) {
   });
   return ref;
 }
+
+// 外から渡された箱に、描くたびの最新の値を入れる
+export function useLatestInto<T>(set: (value: T) => void, value: T): void {
+  useInsertionEffect(() => set(value));
+}
