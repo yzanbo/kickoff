@@ -24,6 +24,9 @@ import { dbToolGroup, openSqlToolGroup } from "./tools";
 export { devWorkerEntry, forkWorker, type WorkerChannel } from "./workerClient";
 export { createDatabaseStores } from "./db/stores";
 
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { moveDatabasePaths } from "./folderMove";
+
 export interface DatabaseDeps {
   /** パスの :projectId の引き当て */
   projects: Pick<ProjectsApi, "param">;

@@ -59,6 +59,10 @@ const officeFramePage = framePage(renderFrameCsp(inlineScriptHash(OFFICE_FRAME_S
 /** プロジェクトのノートのフォルダ名（重なれば「名前-2」。新しいプロジェクトのダイアログの「ノートの保存先」で projects が使う） */
 export { projectNoteFolder } from "@shared/notes/names";
 
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { areaDirDecided, createNoteDirs } from "./noteDir";
+export { AI_HIDDEN_TRASH_FOLDER } from "./aiHiddenNotes";
+
 /** ほかの機能に出す API */
 export interface NotesApi {
   /** プロジェクトのノートのフォルダ（読むだけ。フォルダ名をまだ決めていなければ、決めるならこうなるフォルダ） */

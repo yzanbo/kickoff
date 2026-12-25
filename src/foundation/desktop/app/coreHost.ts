@@ -62,6 +62,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
       recorderHelper: RECORDER_HELPER,
       diarizerHelper: DIARIZER_HELPER,
       hostPid: process.pid,
+      packaged: app.isPackaged,
       logsDir: logsDir(),
       hostStartedAt: performance.timeOrigin,
       recoveredReason,

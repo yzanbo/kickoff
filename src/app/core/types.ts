@@ -30,6 +30,7 @@ import type { DatabaseEnv } from "@/features/database/core/index";
 import type { WorkerChannel } from "@/features/database/core/index";
 import type { SelfInfo } from "@/features/guard/core/guard/selfProtection";
 import type { DbBackupEnv } from "@/features/dbBackup/core/index";
+import type { FolderMoveOptions } from "@/features/folderMove/core/index";
 import type { MeetingRecordingEnv, MeetingRecordingHost } from "@/features/meetingRecording/core/index";
 
 export interface CoreOptions {
@@ -59,6 +60,8 @@ export interface CoreOptions {
   push?: PushSender;
   /** Electron のメインプロセスの pid（コアのプロセスで動くとき。自分を守る仕組みとポートの一覧がメインも自分として扱う。省けば process.pid = 単体のコア・テスト） */
   hostPid?: number;
+  /** 製品版か（省けば開発版とみなす: 渡し忘れたときに、製品版と同じノートのフォルダを動かさない側にするため） */
+  packaged?: boolean;
   /** 前のコアの終わり方（作業中のまま残ったチャットを中断にする文を選ぶ。省けばアプリの終了） */
   recoveredReason?: RecoveredReason;
   /** DB を開く前に行う入れ替え（控えに戻す・新しく始める・戻す前の DB に戻す） */
@@ -129,6 +132,7 @@ export interface CoreEnv {
     installCommand: boolean;
   };
   notes: { defaultDir: string };
+  folderMove: Pick<FolderMoveOptions, "scope">;
   aiConfig?: AiConfigEnv;
   attachments: AttachmentsEnv;
   /** OS の音声認識は platformParts.speech */

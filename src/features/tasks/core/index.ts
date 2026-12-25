@@ -46,6 +46,8 @@ import { createTaskLocks } from "./locks";
 import { watchTaskLocks } from "./lockWatch";
 import { createTaskStoppedWork } from "./stoppedWork";
 import { taskWaitRoutes } from "./waitRoutes";
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { hasTasks, movedTaskBackup, moveTaskPaths } from "./folderMove";
 
 /** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
 export interface TasksApi {

@@ -15,6 +15,9 @@ import { noteImageRoutes } from "./routes/noteImages";
 /** 取ってきた画像を覚えるフォルダ（保存先の image-cache。中はチャットごと、ノートの分は notes の下） */
 export const remoteImageCacheDir = (dataDir: string) => path.join(dataDir, "image-cache");
 
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { moveNoteImagePaths } from "./folderMove";
+
 /** ノートの外の画像の付け替え・片付け（ノートの機能が、動かした・ゴミ箱に入れたときに呼ぶ） */
 export interface RemoteImagesApi {
   /** ノート（かフォルダ）を動かした（ほかのプロジェクトへ移したときも） */

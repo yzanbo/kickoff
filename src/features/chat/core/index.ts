@@ -210,3 +210,6 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
 export { chatTranscript, transcriptFileName } from "./transcript";
 export { pauseOutboxes } from "./db/outbox";
 export { FILE_SNAPSHOTS_FOLDER } from "./snapshots/fileSnapshots";
+
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { moveChatPaths } from "./folderMove";

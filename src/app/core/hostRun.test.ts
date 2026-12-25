@@ -25,6 +25,7 @@ const init: CoreInit = {
   recorderHelper: "/x/kickoff-recorder",
   diarizerHelper: "/x/kickoff-diarizer",
   hostPid: 4100,
+  packaged: true,
   logsDir: "/tmp/kickoff-core-test-logs",
   hostStartedAt: 1000,
   recoveredReason: "crash",
@@ -109,6 +110,7 @@ test("runCoreHost: init を受けて startCore に渡し、ready で token・URL
   assert.deepEqual(ready.ready.timings, { processStart: 1100, modulesLoaded: 1200, dbOpened: 5000, listening: 5000 });
   const opts = received as unknown as CoreOptions;
   assert.equal(opts.hostPid, 4100);
+  assert.equal(opts.packaged, true);
   assert.equal(opts.recoveredReason, "crash");
   assert.equal(opts.staticDir, undefined);
   assert.equal(opts.drawioEditorDir, "/x/drawio");
