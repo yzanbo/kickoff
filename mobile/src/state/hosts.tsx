@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { findGoneChats } from "@shared/chat/goneChats";
 import { HostRegistry, type HostRecord } from "../lib/hosts";
+import { sameAccess } from "../lib/hostApi";
 import { HostSession, type SessionState } from "./hostSession";
 import { forgetClosedGroups } from "./closedGroups";
 import { draftBook, forgetHostDrafts } from "./drafts";
@@ -57,11 +58,12 @@ export function HostsProvider({ children }: { children: ReactNode }) {
       }
     }
     for (const h of list) {
-      const current = sessions.current.get(h.host_id);
-      if (current && current.client.access.url === h.url) continue;
-      current?.stop();
       const token = await registry.token(h.host_id);
       if (!token) continue;
+      // 登録し直すと、URL が同じでもトークンが替わる
+      const current = sessions.current.get(h.host_id);
+      if (current && sameAccess(current.client.access, { url: h.url, token })) continue;
+      current?.stop();
       const s = new HostSession(h.host_id, h.url, token);
       sessions.current.set(h.host_id, s);
       // 消したチャットの書きかけ・答えた（ほかの端末でも・時間切れも）質問の書きかけを消す（チャットの画面を開いていなくても）
