@@ -208,9 +208,11 @@ test("途中で止まったものを残したら、欠けたファイルが戻�
     const t = await STAGES[stage]();
     const problem = () => unfinishedProblem(t.repo, { root: t.root, branch: "x" });
     fs.rmSync(t.at("b.txt"));
+    // 残すときに索引を作るので、使い始めるかを見る前でも、Git や変更の画面からそのまま戻せる
+    gitIn(t.root)("restore", "b.txt");
+    fs.rmSync(t.at("b.txt"));
     const text = (await problem()) ?? "";
     assert.deepEqual([text.includes(t.root), /「x」.*足りないファイルがあります（b\.txt）.*戻すか、片付けて.*ステージ/.test(text)], [true, true], `${stage} ${text}`);
-    // 残すときに索引を作るので、Git や変更の画面からそのまま戻せる
     gitIn(t.root)("restore", "b.txt");
     assert.equal(await problem(), null, stage);
     fs.rmSync(t.at("b.txt"));
@@ -243,6 +245,16 @@ test("取り出している本物の Git: 動いている間は索引のロッ�
   assert.ok(!fs.existsSync(lock));
   gitIn(root)("restore", ".");
   assert.deepEqual([await problem(), gitIn(root)("status", "--short")], ["", ""]);
+});
+
+test("索引のロックを開いているプロセスがあるかを調べられなければ、動いているものとして外さない", async () => {
+  const t = await STAGES.取り出しの途中を残したあと();
+  const lock = path.join(t.admin, "index.lock");
+  fs.renameSync(path.join(t.admin, "index"), lock);
+  const problem = (isOpen: () => Promise<boolean>) => unfinishedProblem(t.repo, { root: t.root, branch: "x" }, isOpen);
+  assert.match((await problem(() => Promise.reject(new Error("lsof が動きません")))) ?? "", /途中です/);
+  assert.ok(fs.existsSync(lock));
+  assert.deepEqual([await problem(async () => false), fs.existsSync(lock)], [null, false]);
 });
 
 test("途中で止まったものを残したあとで、利用者が消すと決めて（ステージして）消したファイルは、欠けたうちに数えない", async () => {

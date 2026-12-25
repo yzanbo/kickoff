@@ -59,6 +59,9 @@ test("作業を止めたあとに次が送られるか: 送信待ちを止めて
   // 再開した作業の間だけの止め方も、途中で止めれば残る
   assert.equal(next({ messages: [other], paused: true, paused_until_end: true }), false);
   assert.deepEqual([next({ messages: [reserved({ stage: "moved" })], paused: true, stops: [0] }), next({ messages: [reserved()] })], [true, false]);
+  // 移ったが送れなかった予約は、人の答えを待つ
+  const unsent: QueuedMessage = { ...other, move: { ...newReservation(PLACE), stage: "moved", wait: "unsent" } };
+  assert.equal(next({ messages: [unsent, request] }), false);
 });
 
 test("ノートの準備・作業場所の片付けを待つ予約は、終わると自動で始まるので、順番待ちと出してロックはしない", () => {

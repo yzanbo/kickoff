@@ -181,6 +181,26 @@ test("戻す文のないチャットへ、メインのウィンドウが待つ�
   assert.deepEqual([kinds(), readNewChatDrafts()[0]?.text, rest.size], [["new"], "テストも", 0]);
 });
 
+test("続いているアップロード: 知らせより先に下書きができていればすぐに移し、できる前に終われば、作った下書きに入れる", async () => {
+  local.clear();
+  const early = start();
+  createNewChatDraft(KEY, { projectId: 7 }, undefined, { text: "作って" });
+  const first = uploading();
+  publishServerEvent({ type: "returned_draft", draft: toScreen() });
+  await pass(early.timers);
+  await first();
+  assert.deepEqual(readNewChatDrafts()[0]?.attachments?.map((a) => a.id), ["図"]);
+  early.stop();
+  local.clear();
+  const late = start();
+  const second = uploading();
+  late.publish(toScreen());
+  await settled();
+  await second();
+  await pass(late.timers);
+  assert.deepEqual(readNewChatDrafts()[0]?.attachments?.map((a) => a.id), ["図"]);
+});
+
 // 保存がいっぱいで、名前に part の入った設定だけを残せないことにする
 function full(part = "") {
   const save = local.setItem.bind(local);

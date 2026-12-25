@@ -142,3 +142,13 @@ test("途中で止まって欠けたファイルのあるワークツリーは�
   gitIn(root)("restore", "a.txt");
   assert.equal((await addWorktree(repo, "new")).how, "reused");
 });
+
+test("控えや印を書けなくても、作成は失敗させない（途中で切れたとき、ほかの誰かのものとして残すだけ）", async () => {
+  const { repo, folderOf } = repoWithModules();
+  // 同じ名前のフォルダを先に置いて、書けなくする
+  fs.mkdirSync(path.join(repo, ".git", "hooks"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), '#!/bin/sh\nmkdir "$(git rev-parse --git-dir)/kickoff-note.json" "$(git rev-parse --git-dir)/kickoff-env"\n', { mode: 0o755 });
+  let prepared = false;
+  await addWorktree(repo, "new", { making: {}, onCreated: async () => void (prepared = true) });
+  assert.deepEqual([prepared, fs.statSync(path.join(repo, ".git", "worktrees", "new", "kickoff-env")).isDirectory(), fs.existsSync(folderOf("new"))], [true, true, true]);
+});

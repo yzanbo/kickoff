@@ -168,3 +168,9 @@ test("［移って始める］を押して準備を待つ予約は、止めて�
   assert.deepEqual([reservationProceeds(pressed, queue), reservationProceeds(pressed, { ...queue, messages: [makeQueuedMessage("前"), pressed] })], [true, false]);
   assert.equal(view({ start_pressed: true }, { working: true, queue: { waiting: "busy", handoff_held: false, paused: true } }).text, `作業が終わったら、${LABEL}へ移ります`);
 });
+
+test("予約の手前の線は、予約の位置までを見る（後ろの線では止まらない）", () => {
+  const held = row();
+  const proceeds = (stops: number[]) => reservationProceeds(held, { messages: [makeQueuedMessage("前"), held], paused: false, stops, waiting: "busy" });
+  assert.deepEqual([proceeds([1]), proceeds([2])], [false, true]);
+});

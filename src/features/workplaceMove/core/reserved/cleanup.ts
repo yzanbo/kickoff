@@ -176,7 +176,7 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, 
   }
   const cut = await cutOffWorktree(repo, made.root);
   const partial: CleanupResult = cut !== null || !work.ready ? { ...kept, note: `${kept.note}${PARTIAL_NOTE}`, left: "part" } : { ...kept, left: "whole" };
-  const env = work.ready || (await envStarted(repo, made.root).catch(() => false));
+  const env = work.ready || (await envStarted(repo, made.root));
   const writes: OwnWrites = (file) => deps.workplace.creator().writes(file, env);
   if (!(await asMade(repo, made, work, { tip, cut, own: writes })) || (ours && (await reserved(deps, repo, branch, own)))) return keep(repo, made.root, work, partial);
   // 待ちを挟まない確かめは、消す直前に行う

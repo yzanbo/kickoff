@@ -75,8 +75,11 @@ export const noteAdded = (repo: string, root: string, own: OwnWrites): Promise<v
 /** 実行環境のファイルを書き始める印を付ける（用意の途中で切れたとき、.env を Kickoff が書いたのか、ほかの誰かが置いたのかを見分ける） */
 export const noteEnvStarted = async (repo: string, root: string): Promise<void> => fs.writeFile(path.join(await adminOf(repo, root), ENV_STARTED), "");
 
-/** 実行環境のファイルを書き始めていたか（調べられなければ投げる） */
-export const envStarted = async (repo: string, root: string): Promise<boolean> => exists(path.join(await adminOf(repo, root), ENV_STARTED));
+/** 実行環境のファイルを書き始めていたか */
+export async function envStarted(repo: string, root: string): Promise<boolean> {
+  const admin = await adminDirFor(repo, root);
+  return admin !== null && (await exists(path.join(admin, ENV_STARTED)));
+}
 
 /** 消し始める印を付ける（中身を控えてから）。利用者のロックがあれば付けずに false。halfMade = 作っている途中の印は、消し始めの印に替えてよい */
 export async function markRemoving(repo: string, root: string, { halfMade, own }: { halfMade: boolean; own: OwnWrites }): Promise<boolean> {
@@ -108,16 +111,19 @@ export async function releaseCutOff(repo: string, root: string, { adding }: { ad
   await git(repo).run(["worktree", "unlock", root]);
 }
 
+/** そのファイルを開いているプロセスがあるか（調べられなければ投げる。テストでは偽物を渡す） */
+type IsOpen = typeof isFileOpen;
+
 /**
  * 取り出しの途中で切れて索引がなければ、コミットから作る（ないと、全部のファイルが「消した」「新しい」に見え、欠けたファイルだけを戻せない）。あるようになったら true。
  * Git は取り出し終えるまで索引のロックを開いているので、強制終了で残ったロックは外す。まだ動いているのに外すと、その Git が失敗してフォルダごと消すので、外さない
  */
-async function restoreIndex(admin: string, root: string): Promise<boolean> {
+async function restoreIndex(admin: string, root: string, isOpen: IsOpen = isFileOpen): Promise<boolean> {
   const index = path.join(admin, "index");
   if (await exists(index)) return true;
   const lock = `${index}.lock`;
   if (await exists(lock)) {
-    if (await isFileOpen(lock).catch(() => true)) return false;
+    if (await isOpen(lock).catch(() => true)) return false;
     await fs.rm(lock, { force: true });
   }
   const inTree = ["--git-dir", admin, "--work-tree", root];
@@ -131,14 +137,14 @@ async function restoreIndex(admin: string, root: string): Promise<boolean> {
  * 使い始めてはいけない理由（よければ null）: 作る・消す途中か、途中で止まったまま残したもので、欠けたファイルがまだある
  * （そのまま使うと、欠けたファイルを「消した」ものとしてコミットしうる）。戻っていれば印を外すので、そのあとで利用者が消したファイルは見ない
  */
-export async function unfinishedProblem(repo: string, { root, branch }: { root: string; branch: string | null }): Promise<string | null> {
+export async function unfinishedProblem(repo: string, { root, branch }: { root: string; branch: string | null }, isOpen?: IsOpen): Promise<string | null> {
   const cut = await cutOffWorktree(repo, root);
   if (cut === null) return null;
   const which = `${branch === null ? "この" : `ブランチ「${branch}」の`}ワークツリーは、作る途中か消す途中`;
   const going = `${which}です: ${root}。済んでいなければ待ち、止まったままなら片付けてください`;
   if (cut === "adding" || cut === "removing") return going;
   const admin = await adminOf(repo, root);
-  if (!(await restoreIndex(admin, root))) return going;
+  if (!(await restoreIndex(admin, root, isOpen))) return going;
   const { lines, run } = await statusOf(admin, root, null, ["--untracked-files=no"]);
   // ステージして消したものは、消すと決めたもの。ファイルを戻したあとで利用者が消した・短くしたものは、途中で切れたものと見分けられないので、名前と進め方を出す
   const lacking: string[] = [];
