@@ -7,7 +7,7 @@ import type { Attachment, ChatRestrictionsBody, GitHubLink } from "./types";
 export interface ReturnedNewChat {
   /** 取りやめたチャット（空なのでゴミ箱へ入る。このタブのあったウィンドウが、タブを新しいチャットの画面に替える） */
   from_chat_id: number;
-  /** 送る前に付けた名前（付けていなければ null） */
+  /** 人が付けた名前（送る前か、用意を待つ間に。付けていなければ null） */
   title: string | null;
   group_id: number | null;
   pinned: boolean;
@@ -19,6 +19,10 @@ export interface ReturnedNewChat {
   provider: ProviderId;
   options: ChatOptions;
   restrictions: ChatRestrictionsBody;
+  /** 戻すのは、待つ間に入力欄へ書きかけた文だけ（タスクから始めたものなど。送った文と選んだ内容は、始めた機能が戻す）。書きかけがなければ、画面は開かない */
+  written_only: boolean;
+  /** 片付けずに残ったワークツリーと変更の場所（チャットが消えて会話では読めないので、画面のお知らせに出す） */
+  leftovers: string[];
 }
 
 export interface ReturnedDraftBody {

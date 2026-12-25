@@ -31,7 +31,8 @@ export function reservedWork(shell: RunShell, { rowOf, statusOf, closing }: Rese
   const { runs } = shell;
   const { store } = shell.deps;
 
-  const notice = (chatId: number, message: string) => recordEvent(store, runs.get(chatId), { type: "notice", message });
+  /** 片付けずに残したものを会話に残す */
+  const noteLeftover = (chatId: number, message: string) => recordEvent(store, runs.get(chatId), { type: "notice", message, leftover: true });
 
   /** 用意して移す（null = アプリの終了で抜けた。行も段階も変えない） */
   const make = async (chatId: number, item: ReservedRow, signal: AbortSignal): Promise<ReservedEnd | null> => {
@@ -52,7 +53,7 @@ export function reservedWork(shell: RunShell, { rowOf, statusOf, closing }: Rese
       if (move.work !== null) {
         const { note, done } = await mover.cleanup(chat, move);
         if (!done) return cut(note ?? "前に作りかけたワークツリーを片付けられませんでした", null);
-        if (note) notice(chatId, note);
+        if (note) noteLeftover(chatId, note);
         move = { ...move, work: null };
         save({ work: null });
       }
@@ -90,7 +91,7 @@ export function reservedWork(shell: RunShell, { rowOf, statusOf, closing }: Rese
       left = { note: errorMessage(e), done: false };
     }
     if (!store.chats.get(chatId)) return;
-    if (left.done && left.note) notice(chatId, left.note);
+    if (left.done && left.note) noteLeftover(chatId, left.note);
     shell.dispatch(chatId, { type: "reserved_cleaned", id: item.id, back, notice: outdated, error: left.done ? null : (left.note ?? "作りかけたワークツリーを片付けられませんでした") });
   };
 

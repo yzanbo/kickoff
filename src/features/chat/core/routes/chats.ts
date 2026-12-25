@@ -172,7 +172,9 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
       run: async ({ chatId, body: { title, group_id, pinned, archived, cancel_reservations } }) => {
         const chat = archived && cancel_reservations ? await clearFamilyReservations({ store, runner }, chatId, "アーカイブ", { openOnly: true }) : chatId;
         if (!chat) throw discardedInstead("アーカイブ");
-        return updateChat({ store, requireNoWork: (id, action) => runner.requireNoWork(id, action) }, chat, { title, pinned, groupId: group_id, archived });
+        const changed = updateChat({ store, requireNoWork: (id, action) => runner.requireNoWork(id, action) }, chat, { title, pinned, groupId: group_id, archived });
+        if (title !== undefined) runner.noteRenamed(chat.id);
+        return changed;
       },
     },
     // チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用）

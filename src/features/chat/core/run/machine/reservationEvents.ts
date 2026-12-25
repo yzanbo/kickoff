@@ -119,8 +119,8 @@ export function cancelReserved(s: ChatRunState, id: string, effects: Effect[], l
   }
   if (row.move.stage === "moved" || row.move.work === null) return removed(s, row, "cancelled", effects);
   if (leave !== undefined && row.move.cleanup_failed) {
-    effects.push({ do: "record", kind: "notice", message: leave });
-    return removed(s, row, "cancelled", effects);
+    effects.push({ do: "record", kind: "notice", message: leave, leftover: true });
+    return removed(s, row, "cancelled", effects, leave);
   }
   return cleaning(s, row, null, effects);
 }
@@ -142,11 +142,11 @@ function outdated(s: ChatRunState, { id, notice }: Extract<ReservedEvent, { type
 }
 
 /** 予約を外し、後ろの指示を止める（用意の間の預かりも、先に後ろへ移す） */
-function removed(s: ChatRunState, row: ReservedRow, why: ReservedGone["why"], effects: Effect[]): ChatRunState {
+function removed(s: ChatRunState, row: ReservedRow, why: ReservedGone["why"], effects: Effect[], leftover: string | null = null): ChatRunState {
   s = parked(s);
   const { box, held } = dropReserved(s.outbox, row.id);
   if (row.move.before) effects.push({ do: "restore_status", before: row.move.before, error: row.move.error });
-  effects.push({ do: "reserved_gone", gone: { item: row, why, moved: row.move.stage === "moved" } });
+  effects.push({ do: "reserved_gone", gone: { item: row, why, moved: row.move.stage === "moved", leftover } });
   if (held) effects.push({ do: "record", kind: "notice", message: HELD_BEHIND });
   s = { ...s, outbox: box };
   // 止めたので、起動したときの確かめで「送る」を聞くものはもうない

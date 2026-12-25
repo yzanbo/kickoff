@@ -27,8 +27,12 @@ const SCREEN: ReturnedNewChat = {
   provider: "claude",
   options: OPTIONS,
   restrictions: { sandbox_enabled: true, edit_scope_enabled: false },
+  written_only: false,
+  leftovers: [],
 };
 const toScreen = (id = 1): ReturnedDraft => ({ id, project_id: 7, chat_id: null, body: { text: "作って", attachments: [], new_chat: SCREEN } });
+/** タスクなどから始めたチャットの分（書きかけだけを救う） */
+const writtenOnly = (leftovers: string[] = []): ReturnedDraft => ({ id: 1, project_id: 7, chat_id: null, body: { text: "", attachments: [], new_chat: { ...SCREEN, title: null, task: null, new_worktree: null, written_only: true, leftovers } } });
 const toChat = (chatId: number): ReturnedDraft => ({ id: 1, project_id: 7, chat_id: chatId, body: { text: "作って", attachments: [], new_chat: null } });
 
 const kinds = () => panelStateOf(PANEL).tabs.map((t) => t.kind);
@@ -39,18 +43,19 @@ const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 function start({ here = MAIN_WINDOW_ID, left = [] as ReturnedDraft[] } = {}) {
   useChatPanelTestStore();
   const timers = createFakeScheduler();
+  const told: string[] = [];
   const rest = new Map(left.map((d) => [d.id, d]));
   const take = (id: number) => {
     const draft = rest.get(id) ?? null;
     rest.delete(id);
     return Promise.resolve(draft);
   };
-  onTestFinished(startReturnedDrafts({ here, timers, take, list: () => Promise.resolve([...rest.values()]) }));
+  onTestFinished(startReturnedDrafts({ here, timers, take, list: () => Promise.resolve([...rest.values()]), tell: (message) => void told.push(message) }));
   const publish = (draft: ReturnedDraft) => {
     rest.set(draft.id, draft);
     publishServerEvent({ type: "returned_draft", draft });
   };
-  return { timers, rest, publish };
+  return { timers, rest, publish, told };
 }
 
 test("そのチャットのタブがあれば、知らせを受けたその場で下書きのタブに替える（あとの、チャットが消えた知らせでタブが閉じないように）", async () => {
@@ -118,4 +123,24 @@ test("チャットに残すものは、そのチャットの入力欄へ足す",
   await settled();
   assert.equal(chatComposerDraft(8).read().text, "作って");
   assert.equal(readNewChatDrafts().length, 0);
+});
+
+test("タスクなどから始めたチャット: 書きかけがあれば、その文だけの下書きのタブに替える。なければ何も開かず、残ったワークツリーだけを知らせる", async () => {
+  const wrote = start({ here: "win" });
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  chatComposerDraft(5).write({ text: "表にもまとめて" });
+  wrote.publish(writtenOnly(["feat/x を残しました"]));
+  await settled();
+  const [draft] = readNewChatDrafts();
+  assert.deepEqual([kinds(), draft?.text.trim(), draft?.newWorktree, draft?.task, wrote.told], [["new"], "表にもまとめて", undefined, undefined, ["feat/x を残しました"]]);
+
+  // 書きかけは、チャットが消えた知らせで捨てられる
+  chatComposerDraft(5).write({ text: "" });
+  const blank = start();
+  blank.publish(writtenOnly(["feat/y を残しました"]));
+  await settled();
+  assert.deepEqual([blank.rest.size, blank.told], [1, []], "タブのあるほかのウィンドウが、先に受け取れるように待つ");
+  blank.timers.advance(1_000);
+  await settled();
+  assert.deepEqual([blank.rest.size, blank.told, readNewChatDrafts().length], [0, ["feat/y を残しました"], 1]);
 });

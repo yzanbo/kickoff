@@ -19,9 +19,10 @@ export type ChatEventData =
   | Exclude<AgentEvent, { type: "notice" }>
   /**
    * お知らせ。restrictions_changed = チャットの制限変更や引き継ぎ（次の完了ターンまで AI へ 1 回知らせる目印）/
-   * stopped_workflows = 作業の終わりとともに止まったワークフロー（task_id。記録の ID にすると、分岐で写したときに別の行を指す）
+   * stopped_workflows = 作業の終わりとともに止まったワークフロー（task_id。記録の ID にすると、分岐で写したときに別の行を指す）/
+   * leftover = 作業場所を移すのをやめて残ったもの（ワークツリー・変更）の場所。チャットごと消えるときは、画面のお知らせに出す
    */
-  | { type: "notice"; message: string; restrictions_changed?: true; stopped_workflows?: string[] }
+  | { type: "notice"; message: string; restrictions_changed?: true; stopped_workflows?: string[]; leftover?: true }
   | VisualEventData
   /**
    * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。

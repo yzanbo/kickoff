@@ -64,6 +64,8 @@ export interface MoveReservation {
   cleanup_failed?: boolean;
   /** 移った先が信頼されていない（答えを待たない理由）ので送らなかった。信頼に変わったら、この印のある予約だけを自動で送る */
   untrusted?: boolean;
+  /** 用意を待つ間に、人がチャットの名前を変えた（取りやめて新しいチャットの画面へ戻すとき、その名前も戻す） */
+  renamed?: boolean;
 }
 
 /** 予約するときに決めるもの（段階などは空で始まる） */

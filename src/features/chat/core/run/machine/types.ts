@@ -203,6 +203,8 @@ export interface ReservedGone {
   item: ReservedRow;
   why: "cancelled" | "stale";
   moved: boolean;
+  /** 片付けずに外した作りかけの場所（会話に残す文。チャットごと消えるなら、画面のお知らせに出す） */
+  leftover: string | null;
 }
 
 /** 出来事（利用者・API・プロバイダー・殻から。1 件ずつ step に渡す） */
@@ -273,7 +275,7 @@ export type RunEvent =
   /** ［やめる］［送らずに外す］（leave: ［片付けずに外す］で会話に残す文） */
   | { type: "reserved_cancel"; id: string; leave?: string }
   /** 用意の進み（段階・作りかけの情報）・会話を写し始めた・移り終えた（DB には、移すのと同じトランザクションでもう書いてある）・用意が終わった */
-  | { type: "reserved_progress"; id: string; patch: Partial<Pick<MoveReservation, "stage" | "work" | "to">> }
+  | { type: "reserved_progress"; id: string; patch: Partial<Pick<MoveReservation, "stage" | "work" | "to" | "renamed">> }
   | { type: "reserved_locked" }
   | { type: "reserved_moved"; id: string }
   | { type: "reserved_ended"; id: string; end: ReservedEnd }
@@ -319,7 +321,7 @@ export type Effect =
   | { do: "clear_session" }
   /** 書き直しの持ち時間の待ち（on: 数え直す） */
   | { do: "edit_timer"; lane: Lane; on: boolean }
-  | { do: "record"; kind: "notice" | "error"; message: string }
+  | { do: "record"; kind: "notice" | "error"; message: string; leftover?: true }
   | { do: "reply"; result: SendReply; id: string | null }
   /** 人が送信待ちから消した（remove・clear）、照らし合わせの印のある行（印を登録した機能に知らせる） */
   | { do: "queue_removed"; items: QueuedMessage[] }

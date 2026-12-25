@@ -72,12 +72,46 @@ test.each(["later", "now"] as const)("待つ間に別の指示を足していた
   assert.equal((await chatOf(t, chat.id)).worktree_path, null);
 });
 
-test("画面から送ったものでなければ、文は戻さない。始まらなかったチャットは残さない", async () => {
+test("画面から送ったものでなければ、文と選んだ内容は戻さず、入力欄への書きかけだけを救ってもらう。始まらなかったチャットは残さない", async () => {
   const t = prepare();
   const { body: chat } = await t.send();
   await t.cancelMaking(chat.id);
   await until(() => t.store.chats.get(chat.id) === undefined, SLOW);
-  assert.deepEqual(await t.returned(), []);
+  const [draft] = await t.returned();
+  const { from_chat_id, written_only, title, new_worktree, leftovers } = draft!.body.new_chat!;
+  assert.deepEqual([draft?.body.text, from_chat_id, written_only, title, new_worktree, leftovers], ["", chat.id, true, null, null, []]);
+});
+
+test("用意の間に人が付けた名前は、取りやめたら戻す", async () => {
+  const t = prepare();
+  const { body: chat } = await t.send({ draft_key: "k1" });
+  await until(() => t.stageOf(chat.id) === "making");
+  assert.equal((await t.api("PATCH /api/chats/:chatId", { params: { chatId: chat.id }, body: { title: "付けた名前" } })).status, 200);
+  await t.cancelMaking(chat.id);
+  await until(() => t.store.chats.get(chat.id) === undefined, SLOW);
+  assert.equal((await t.returned())[0]?.body.new_chat?.title, "付けた名前");
+});
+
+test("もうあるブランチを取り出したワークツリーは、取りやめても残し、場所を知らせる。チャットが消えるなら戻す内容に添え、残るなら会話に出す", async () => {
+  const t = prepare();
+  t.git("branch", "feat/old");
+  t.git("branch", "feat/kept");
+  const left = /もとからあるブランチ「feat\/(old|kept)」.*残しました/;
+  const { body: gone } = await t.send({ draft_key: "k1", new_worktree_branch: "feat/old" });
+  await t.cancelMaking(gone.id);
+  await until(() => t.store.chats.get(gone.id) === undefined, SLOW);
+  const leftovers = (await t.returned())[0]?.body.new_chat?.leftovers ?? [];
+  assert.equal(leftovers.length, 1);
+  assert.match(leftovers[0] ?? "", left);
+
+  const { body: kept } = await t.send({ new_worktree_branch: "feat/kept" });
+  await until(() => t.stageOf(kept.id) === "making");
+  await t.api("POST /api/chats/:chatId/messages", { params: { chatId: kept.id }, body: { text: "終わったらテストも", when: "later" } });
+  await t.cancelMaking(kept.id);
+  await until(() => t.runner.reservationOf(kept.id) === null && !t.runner.isBusy(kept.id), SLOW);
+  const notices = (await eventsOf(t, kept.id, { types: ["notice"] })).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+  assert.equal(notices.filter((m) => left.test(m)).length, 1);
+  assert.equal((await t.returned()).length, 1, "残ったチャットの分は、画面へ戻さない");
 });
 
 test("もうあるブランチ: 決まった場所のワークツリーがあればすぐそこで始め、なければ取り出す。ほかの場所で使っていれば、チャットを作らずに断る", async () => {

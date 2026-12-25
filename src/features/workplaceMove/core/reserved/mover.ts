@@ -5,7 +5,7 @@ import type { CarrySkipped } from "@shared/chat/chatEvent";
 import type { MoveReservation, ReservationFix } from "@shared/chat/reservation";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { ReservedMoveError, workdirOf, type ChatRunPort, type ReservedMover, type ReservedStop } from "@/features/chat/core/index";
+import { ReservedMoveError, workdirOf, type ChatRunPort, type ChatStoreDeps, type ReservedMover, type ReservedStop } from "@/features/chat/core/index";
 import type { WorkplaceMover, WorkplaceMoveSteps } from "@/features/workplaceMove/core/move";
 import { baseAtMove } from "@/features/workplaceMove/core/moveBase";
 import type { WorkplaceMoveInput } from "@/features/workplaceMove/core/moveChats";
@@ -18,6 +18,7 @@ import { makeSteps } from "./run";
 import { readWork } from "./work";
 
 export interface ReservedMoverDeps extends WorkplaceUserMoveDeps {
+  store: Pick<ChatStoreDeps, "chats" | "projects" | "events">;
   mover: Pick<WorkplaceMover, "move" | "placeNewChat">;
   runner: Pick<ChatRunPort, "isBusy" | "isUnplaced">;
   /** いまの予約の元（待つ間に、元のブランチの名前が変わることがある） */
@@ -52,6 +53,8 @@ export function createReservedMover(deps: ReservedMoverDeps): ReservedMover {
       try {
         if (to.kind === "new" && to.branch !== null && to.path !== null) {
           let ready = false;
+          /** 作りかけの情報を行に残している（あとでもう一度片付ける） */
+          let held = false;
           const skipped = carrySkip(chat, move, fromDir);
           if (skipped !== null) input.carrySkipped = skipped;
           const { base, gone } = await baseAtMove(project.repo_path, to.base, to.base_sha);
@@ -73,6 +76,7 @@ export function createReservedMover(deps: ReservedMoverDeps): ReservedMover {
               leave: () => signal.reason === ("shutdown" satisfies ReservedStop),
               save: (work) => {
                 ready = work?.ready ?? ready;
+                held = work !== null;
                 save({ stage: work?.ready ? "made" : "making", work: work && { ...work } });
               },
             },
@@ -82,7 +86,13 @@ export function createReservedMover(deps: ReservedMoverDeps): ReservedMover {
               fix = ready ? "carry" : "name";
               throw e;
             });
-          steps = { ...making, before };
+          // 残したまま終えたものは、会話に残す（いまあるチャットは move が残す。行の理由は、やり直すか、やめると消える）
+          const undo = async () => {
+            const note = await making.undo();
+            if (move.new_chat && note !== null && !held) deps.store.events.add(chat.id, { type: "notice", message: note, leftover: true });
+            return note;
+          };
+          steps = { ...making, before, undo };
         } else {
           fix = "target";
           await existingPlace(deps, project, to.path);

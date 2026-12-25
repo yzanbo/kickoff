@@ -216,6 +216,12 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
       await Promise.all(shell.run(chatId, { type: "reserved_start", id, confirmed, ...(change ? { change } : {}) }).started);
     },
 
+    /** 人がチャットの名前を変えた（AI が付けた名前と分ける。取りやめて新しいチャットの画面へ戻すとき、その名前も戻す） */
+    noteRenamed(chatId: number): void {
+      const row = rowOf(chatId);
+      if (row?.move.new_chat) shell.dispatch(chatId, { type: "reserved_progress", id: row.id, patch: { renamed: true } });
+    },
+
     /** ［やめる］［送らずに外す］（作りかけの片付けは待たない） */
     cancelReservation(chatId: number, id: string): void {
       shell.requireChat(chatId);

@@ -36,7 +36,7 @@ export function executeShellEffect(shell: RunShell, chatId: number, run: ChatRun
     run.editTimer(effect.lane, effect.on, () => shell.dispatch(chatId, { type: "edit_hold_expired", lane: effect.lane }));
   } else if (effect.do === "record") {
     if (effect.kind === "error") store.events.add(chatId, { type: "error", message: effect.message });
-    else recordEvent(store, run, { type: "notice", message: effect.message });
+    else recordEvent(store, run, { type: "notice", message: effect.message, ...(effect.leftover ? { leftover: true } : {}) });
   } else if (effect.do === "queue_removed") {
     shell.queueRemoved(effect.items);
   } else if (
