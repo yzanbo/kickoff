@@ -140,7 +140,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
             marks={s.marks}
             onStartRename={(node) => s.startRename(node.path)}
             onRename={(node, name) => void s.rename(node, name)}
-            onRenameEnd={() => s.setRenaming(null)}
+            onRenameEnd={s.endRename}
           />
         )}
         {list.data?.truncated && <p className="muted small changes-empty">ノートが多いため、途中までを表示しています。</p>}

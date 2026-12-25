@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { baseName } from "@shared/foundation/path";
 import type { NoteArea } from "@shared/notes/areas";
 import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
@@ -39,7 +39,11 @@ export function useNoteTitle({
     settled.current = null;
     setTitleState(next);
   };
-  useEffect(() => setTitleState(savedTitle), [savedTitle]);
+  const [shownTitle, setShownTitle] = useState(savedTitle);
+  if (shownTitle !== savedTitle) {
+    setShownTitle(savedTitle);
+    setTitleState(savedTitle);
+  }
   const changed = titleChanged({ title, savedTitle });
   /** 題名が変わっていれば名前を変える（変えられたかを返す） */
   const saveTitle = async (): Promise<boolean> => {

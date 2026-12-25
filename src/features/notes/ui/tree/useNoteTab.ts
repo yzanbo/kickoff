@@ -52,7 +52,7 @@ export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }:
   const hidden = useAiHiddenNotes();
   // 選んでいる欄（押した欄 = プロジェクトと置き場。ほかの欄で選んだ行はその欄が外す）
   const [activeSection, setActiveSection] = useState(sectionKey(projectId, "notes"));
-  // 空の画面の「新しいノート」で作ったノート（プロジェクトの欄が受け取って名前を変え始める）
+  // 空の画面の「新しいノート」で作ったノート（プロジェクトの欄が受け取って名前を変え始め、終わったら片付ける）
   const [renameRequest, setRenameRequest] = useState<string | null>(null);
   // キーの「新しいノート」（notes.newNote）の頼み。選んでいる欄（いま出ていなければ、このプロジェクトの欄）が受け取って作る
   const [newNoteRequest, setNewNoteRequest] = useState(false);
@@ -124,6 +124,7 @@ export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }:
       onCreated();
       setActiveSection(sectionKey(projectId, "notes"));
       void open(projectId, "notes", path, true);
+      setFold(ownerFold.place, ownerFold.key, true);
       setRenameRequest(path);
     },
     onMoved: (from, to) => followMovedNote({ projectId, area: "notes", from, to }),
