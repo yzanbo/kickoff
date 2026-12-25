@@ -18,7 +18,7 @@ async function setup() {
   }
   const m = await mount(() => <Part input={{ ...rest, ...props }} tell={(e) => (edit = e)} />, { strict: true });
   await run(() => edit.startRename("candidate", "案.md"));
-  return { editing: () => edit.editing?.path ?? null, set: (next: Partial<typeof props>) => ((props = { ...props, ...next }), m.draw()) };
+  return { edit: () => edit, editing: () => edit.editing?.path ?? null, set: (next: Partial<typeof props>) => ((props = { ...props, ...next }), m.draw()) };
 }
 
 test("候補の名前の欄: 行が出る前は残し、一度出たあとで行がなくなったら閉じて、行が戻っても開き直さない", async () => {
@@ -41,4 +41,16 @@ test("候補の名前の欄: ほかの画面・ほかのプロジェクトへ移
     await t.set(back);
     expect(t.editing()).toBeNull();
   }
+});
+
+test("書き終えた行へ動かすのを待つ間に一覧から離れたら、戻っても動かさない（一覧の中でタブを替えただけなら待つ）", async () => {
+  const t = await setup();
+  await t.set({ view: viewOf("案.md") });
+  await run(() => t.edit().cancel(t.edit().editing!, "cancel", "案"));
+  expect(t.edit().reveal).toEqual({ path: "案.md", focus: true });
+  await t.set({ view: viewOf("案.md", "ほか.md") });
+  expect(t.edit().reveal).not.toBeNull();
+  await t.set({ screen: "detail" });
+  await t.set({ screen: "candidates" });
+  expect(t.edit().reveal).toBeNull();
 });

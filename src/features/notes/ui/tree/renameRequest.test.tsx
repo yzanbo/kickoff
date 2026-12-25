@@ -3,6 +3,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { makeProject } from "@shared/projects/testing";
 import { publishServerEvent } from "@/foundation/ui/api/events";
 import { readFold, setFold } from "@/foundation/ui/hooks/useFold";
+import { setAskHost } from "@/foundation/ui/kit/ask";
 import { swapContributions } from "@/foundation/ui/points";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { mount, run } from "@/foundation/ui/testing/render";
@@ -27,7 +28,7 @@ function Screen({ listed, tellTab, tellSection }: { listed: boolean; tellTab: (t
   return listed ? <SectionPart tab={tab} tell={tellSection} /> : null;
 }
 
-async function open({ listed = true } = {}) {
+async function open({ listed = true, notes = [] as string[] } = {}) {
   installMemoryStorage();
   onTestFinished(swapContributions([]));
   const before = installPanelStore(createPanelStore({ kinds: [], surfaces: [] }));
@@ -38,7 +39,7 @@ async function open({ listed = true } = {}) {
     if ((init?.method ?? "GET") !== "GET") return Response.json({}, { status: 201 });
     if (String(url).endsWith("/api/projects")) return Response.json([]);
     if (String(url).endsWith("/api/project-groups")) return Response.json({ groups: [], ungrouped_position: null });
-    return Response.json(String(url).endsWith("/api/notes/defaults") ? {} : { dir: "/notes", entries: [] });
+    return Response.json(String(url).endsWith("/api/notes/defaults") ? {} : { dir: "/notes", entries: notes.map((path) => ({ path, dir: false })) });
   });
   forget();
   onTestFinished(forget);
@@ -69,4 +70,19 @@ test("名前の変更が終わったら頼みを片付け、欄を出し直し�
   at.listed = true;
   await draw();
   expect(at.section.renaming).toBeNull();
+});
+
+test("書いた名前がもうあって書き直してもらう間は、頼みを片付けず、欄も開いたままにする", async () => {
+  setAskHost((req) => req.kind === "confirm" && req.resolve(true, [], ""));
+  onTestFinished(() => setAskHost(undefined));
+  const { at } = await open({ notes: ["会議.md"] });
+  await run(() => at.tab.emptyActions.createNote(""));
+  const made = at.tab.renameRequest!;
+  const node = { path: made, dir: false } as Parameters<Section["rename"]>[0];
+  await vi.waitFor(() => expect(at.section.hasNotes).toBe(true));
+  await run(() => at.section.rename(node, "会議"));
+  expect([at.tab.renameRequest, at.section.renaming?.path]).toEqual([made, made]);
+  // 仮の名前のままに決めた
+  await run(() => at.section.rename(node, made.replace(/\.md$/, "")));
+  expect([at.tab.renameRequest, at.section.renaming]).toEqual([null, null]);
 });

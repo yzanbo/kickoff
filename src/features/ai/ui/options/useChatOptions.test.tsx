@@ -3,7 +3,7 @@ import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { ChatOptions, ProviderId } from "@shared/settings/types";
 import { settingsStore } from "@/foundation/ui/settings/appSettings";
 import { mount, run } from "@/foundation/ui/testing/render";
-import { useChatOptions, type ChatOptionsState } from "./useChatOptions";
+import { useChatOptions, type ChatOptionsInput, type ChatOptionsState } from "./useChatOptions";
 
 const rest = { effort: null, permission_mode: "default", fast_mode: false, ultracode: false, workflow_size: null, auto_compact_tokens: null } as const;
 // 設定で決めた Codex の既定は mini。モデルの一覧の既定は big
@@ -25,11 +25,11 @@ async function setup() {
   settingsStore.set(settings);
   // 前の値がなければ、次に使うときに読み直させる
   onTestFinished(() => (before ? settingsStore.set(before) : settingsStore.invalidate()));
-  return async (initial?: ChatOptions) => {
+  return async (initial?: ChatOptions, restored?: ChatOptionsInput["restored"]) => {
     let provider: ProviderId = "codex";
     let now!: ChatOptionsState;
     function Part({ ai, tell }: { ai: ProviderId; tell: (o: ChatOptionsState) => void }) {
-      tell(useChatOptions({ provider: ai, initial }));
+      tell(useChatOptions({ provider: ai, initial, restored }));
       return null;
     }
     const m = await mount(() => <Part ai={provider} tell={(o) => (now = o)} />);
@@ -59,4 +59,13 @@ test("既存のチャット: 既定は当てず、一覧にないモデルはそ
   const open = await setup();
   expect((await open({ ...rest, model: "mini" })).now().model).toBe("mini");
   expect((await open({ ...rest, model: "消えたモデル" })).now().options.model).toBe("big");
+});
+
+test("取りやめて戻した新しいチャット: 前の選択のまま始め、既定は当てない。AI を替えたら、その AI の既定に当て直す", async () => {
+  const chat = await (await setup())(undefined, { provider: "codex", options: { ...rest, model: "big", effort: "low" } });
+  expect([chat.now().model, chat.now().effort]).toEqual(["big", "low"]);
+  await chat.switchTo("claude");
+  expect(chat.now().model).toBe("opus");
+  await chat.switchTo("codex");
+  expect([chat.now().model, chat.now().effort]).toEqual(["mini", null]);
 });
