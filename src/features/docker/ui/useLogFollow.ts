@@ -10,15 +10,24 @@ export function useLogFollow(logs: { rows: LogRow[]; setHold: (hold: boolean) =>
   const body = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState(true);
   const [seen, setSeen] = useState({ id: 0, ts: "" });
+  /** 付いていくのをやめ、新しい行の数え始め（いまの最後の行）を覚える */
+  const stop = () => {
+    setFollowing(false);
+    logs.setHold(true);
+    setSeen({ id: Math.max(0, ...logs.rows.map((r) => r.id)), ts: shown[shown.length - 1]?.ts ?? "" });
+  };
+  const follow = () => {
+    setFollowing(true);
+    logs.setHold(false);
+  };
   /** スクロールしたとき（下端に戻ったら付いていき、離れたら止める） */
   const onScroll = () => {
     const el = body.current;
     if (!el) return;
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_SLACK_PX;
     if (bottom === following) return;
-    setFollowing(bottom);
-    logs.setHold(!bottom);
-    if (!bottom) setSeen({ id: Math.max(0, ...logs.rows.map((r) => r.id)), ts: shown[shown.length - 1]?.ts ?? "" });
+    if (bottom) follow();
+    else stop();
   };
   useLayoutEffect(() => {
     if (following && body.current) body.current.scrollTop = body.current.scrollHeight;
@@ -31,14 +40,10 @@ export function useLogFollow(logs: { rows: LogRow[]; setHold: (hold: boolean) =>
     newCount,
     onScroll,
     /** 最新へ（付いていくのに戻す） */
-    toLatest: () => {
-      setFollowing(true);
-      logs.setHold(false);
-    },
-    /** 付いていくのを止める（⌘F の一致へ移ったとき） */
+    toLatest: follow,
+    /** 付いていくのを止める（⌘F の一致へ移るとき。もう止まっていれば、数え始めを変えない） */
     pause: () => {
-      setFollowing(false);
-      logs.setHold(true);
+      if (following) stop();
     },
   };
 }

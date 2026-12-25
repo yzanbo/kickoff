@@ -12,6 +12,7 @@ import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { registerPageFind } from "@/foundation/ui/kit/pageFind";
 import { stripAnsi } from "@/foundation/ui/ansi/ansi";
+import { stepMatch } from "@/foundation/ui/lib/textFind";
 import { DockerLogRow } from "./DockerLogRow";
 import { chipOf, composeWhere, handOffChats, prettyJson, separatorText, type DockerLogTarget, type LogRow } from "./dockerLogView";
 import { useDockerLogFind } from "./useDockerLogFind";
@@ -72,15 +73,19 @@ export function DockerLogView({ target, request, onClose }: { target: DockerLogT
   useEffect(() => {
     if (find.open) findInput.current?.focus();
   }, [find.open]);
+  /** ↑↓ で前後の一致へ（移るなら、付いていくのを止めてから。一致が 1 つなら移る先が同じなので、止めない） */
+  const stepFind = (dir: 1 | -1) => {
+    const next = stepMatch(find.index, find.matches.length, dir);
+    if (next !== null && next !== find.index) pause();
+    find.step(dir);
+  };
   // ↑↓ で移った一致を真ん中に（新しい行が届いても動かさない）
   const current = find.current;
   const indexOfShown = useEffectEvent((id: number) => shown.findIndex((r) => r.id === id));
-  const pauseFollow = useEffectEvent(() => pause());
   useEffect(() => {
     if (!current) return;
     const index = indexOfShown(current.id);
     if (index < 0) return;
-    pauseFollow();
     bodyRef.current?.querySelector(`[data-row="${index}"]`)?.scrollIntoView({ block: "center" });
   }, [find.index, current?.id, current?.nth]);
 
@@ -147,7 +152,7 @@ export function DockerLogView({ target, request, onClose }: { target: DockerLogT
             onToggleOption={find.toggle}
             count={findCountText({ invalid: find.invalid, query: find.needle, total: find.matches.length, current: find.index })}
             canStep={find.matches.length > 0}
-            onStep={find.step}
+            onStep={stepFind}
             onClose={() => (find.close(), rootRef.current?.focus())}
           />
           <label className="docker-logs-only small">
