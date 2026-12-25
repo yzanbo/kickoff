@@ -181,7 +181,7 @@ export async function worktreePathFor(repo: string, branch: string): Promise<str
 
 /**
  * 新しいブランチでワークツリーを作れるかの確かめ（AI の create_chat が、承認を聞く前に断るため）。作れなければ理由の文、作れれば null。
- * 断るのは、名前に使えない文字・同じ名前（大文字・小文字だけ違うものも）のブランチがある・置き場所のフォルダがある（使い回さない。AI には新しいブランチだけを作らせる）
+ * 断るのは、名前に使えない文字・同じ名前（大文字・小文字だけ違うものも）のブランチがある・置き場所のフォルダがある（使い回さない。AI には新しいブランチだけを作らせる）・置き場所にフォルダのなくなった記録がある
  */
 export async function newWorktreeProblem(repo: string, branch: string): Promise<string | null> {
   if (!(await isBranchName(branch))) return `ブランチの名前「${branch}」に使えない文字があります`;
@@ -191,7 +191,19 @@ export async function newWorktreeProblem(repo: string, branch: string): Promise<
   if (await hasRef(repo, `refs/heads/${branch}`)) return `同じ名前のブランチ「${branch}」がもうあります。別の名前にしてください`;
   const target = await worktreeRootFor(repo, branch);
   if (await fs.stat(target).catch(() => null)) return `ワークツリーを置くフォルダがもうあります: ${target}`;
-  return null;
+  return goneRecordProblem(repo, branch);
+}
+
+/**
+ * ブランチの置き場所に、フォルダのなくなったワークツリーの記録があって、作れない理由（なければ null）。消したのか動かしたのかは分からないので、記録には触らない。
+ * 予約を受けるときにも見る（受けてからだと、その予約があるせいで、履歴の画面で片付けられない）
+ */
+export async function goneRecordProblem(repo: string, branch: string): Promise<string | null> {
+  const target = await worktreeRootFor(repo, branch);
+  const record = (await listWorktrees(repo, { fresh: true })).find((w) => w.root === target);
+  if (!record || (await fs.stat(target).catch(() => null))) return null;
+  const whose = record.branch === null ? "" : `ブランチ「${record.branch}」の`;
+  return `${target} には、${whose}ワークツリーの記録がありますが、フォルダが見つかりません。動かしたなら、動かした先で git worktree repair を流してください。消したなら、履歴の画面でそのワークツリーを片付けてください（ここへ移る予約があれば、先にやめてください）`;
 }
 
 /**

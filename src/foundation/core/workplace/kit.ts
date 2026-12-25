@@ -30,7 +30,7 @@ export type WorktreeHow = "branched" | "checked_out" | "reused";
 export interface WorktreeMaking {
   /** 止める合図（理由の例外を投げる）。止めたら、作りかけのワークツリー・ブランチ・写しかけのフォルダは残る（消してよいかは、頼んだ側が how を見て決める） */
   signal?: AbortSignal;
-  /** これから作る（まだ何も作っていない。もうあるワークツリーを使うときは呼ばない）。sha = 取り出すコミット（まだコミットがなければ null）。同じ名前のブランチをほかが先に作っていて断られたら、null でもう一度呼ぶ（何も作っていない） */
+  /** これから作る（まだ何も作っていない。もうあるワークツリーを使うときは呼ばない）。sha = 取り出すコミット（まだコミットがなければ null）。同じ名前のブランチをほかが先に作っていた・同じブランチをほかが同じ場所に取り出していたせいで断られたら、null でもう一度呼ぶ（何も作っていない） */
   onMaking?(plan: { how: Exclude<WorktreeHow, "reused">; sha: string | null } | null): void;
 }
 

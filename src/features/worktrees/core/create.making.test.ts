@@ -64,16 +64,41 @@ test("ワークツリーを取り出す間に止めたら、取り出し終え�
   assert.ok((await listWorktrees(repo)).some((w) => w.branch === "new"));
 });
 
-test("取り出しのフックがファイルを作ってから失敗したら、作れなかったと返すが、フックが作ったものは手が入ったうちに数えない（同じ名前でやり直せる）", async () => {
-  const { repo, head, folderOf } = repoWithModules();
+/** 取り出したあとのフックを置く */
+function putHook(repo: string, body: string) {
   fs.mkdirSync(path.join(repo, ".git", "hooks"), { recursive: true });
-  fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), "#!/bin/sh\necho 1 > made.txt\nexit 1\n", { mode: 0o755 });
-  await assert.rejects(addWorktree(repo, "new", { making: {} }));
+  fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+}
+
+// 128 は、git が作らずに断ったときと同じ終了コード（フックの中の git が失敗しても 128 になる）
+test.each([
+  ["終了コード 1", "exit 1"],
+  ["終了コード 128", "exit 128"],
+  ["中の git の失敗", "set -e\ngit rev-parse --verify -q nothing >/dev/null || git cat-file -p nothing"],
+])("取り出しのフックがファイルを作ってから失敗したら（%s）、作れなかったと返すが、作りかけは自分のものと伝えたままで、フックが作ったものは手が入ったうちに数えない（同じ名前でやり直せる）", async (_name, fail) => {
+  const { repo, head, folderOf } = repoWithModules();
+  putHook(repo, `echo 1 > made.txt\n${fail}`);
+  const plans: unknown[] = [];
+  await assert.rejects(addWorktree(repo, "new", { making: { onMaking: (plan) => plans.push(plan) } }));
+  assert.deepEqual(plans, [{ how: "branched", sha: head }]);
   const root = folderOf("new");
   const touched = () => touchedByOthers(repo, root, { sha: head, cut: null, own: () => false });
   assert.deepEqual([fs.existsSync(path.join(root, "made.txt")), await cutOffWorktree(repo, root), await touched()], [true, null, false]);
   fs.writeFileSync(path.join(root, "mine.txt"), "自分の");
   assert.equal(await touched(), true);
+});
+
+test("作る直前に、置き場所がほかのもの（ふつうのフォルダ・別のブランチのワークツリー）でふさがったら断るが、作ったブランチは自分のものと伝えたままにする（片付けられるように）", async () => {
+  for (const block of [(root: string) => fs.mkdirSync(path.join(root, "x"), { recursive: true }), (root: string, git: (...args: string[]) => string) => void git("worktree", "add", "-q", "-b", "other", root)]) {
+    const { repo, git, head, folderOf } = repoWithModules();
+    const plans: unknown[] = [];
+    const onMaking = (plan: unknown) => {
+      plans.push(plan);
+      if (plan) block(folderOf("new"), git);
+    };
+    await assert.rejects(addWorktree(repo, "new", { making: { onMaking } }), /already exists/);
+    assert.deepEqual([plans, git("branch", "--list", "new").trim()], [[{ how: "branched", sha: head }], "new"]);
+  }
 });
 
 test("作る直前に、ほかが同じ名前のブランチを作っていたら断り、何も作っていないと伝え直す", async () => {
@@ -118,6 +143,14 @@ test("置き場所に、フォルダのなくなったワークツリーの記�
     assert.equal(gitIn(moved)("status", "--short"), "");
     git("worktree", "remove", "--force", moved);
   }
+});
+
+test("フォルダのなくなった記録がロックされていても、使い回したことにせずに断る（Git は、ロックした記録に「フォルダがない」印を付けない）", async () => {
+  const { repo, git, folderOf } = repoWithModules();
+  await addWorktree(repo, "new");
+  git("worktree", "lock", folderOf("new"));
+  fs.renameSync(folderOf("new"), `${folderOf("new")}-moved`);
+  await assert.rejects(addWorktree(repo, "new"), /記録がありますが、フォルダが見つかりません/);
 });
 
 test("実行環境のファイルを書き始める前に、書き始めた印を付ける（印のない間の .env は、ほかの誰かが置いたもの）", async () => {

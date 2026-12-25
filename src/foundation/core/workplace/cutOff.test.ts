@@ -274,9 +274,12 @@ test("比べられないほど大きいファイルが書きかけなら、足�
   assert.equal(await touchedByOthers(repo, root, { sha: null, cut: "left_removing", own }), true);
 });
 
-test("一部のフォルダだけを取り出す設定なら、範囲の外のファイルを足りないと言わず、消したことにもしない", async () => {
-  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "in/a.txt": "a\n", "out/b.txt": "b\n" } });
-  git("sparse-checkout", "set", "in");
+test.each([
+  ["フォルダで選ぶ", ["--cone", "in"]],
+  ["パターンで選ぶ", ["--no-cone", "/in/", "/.gitignore"]],
+])("一部のフォルダだけを取り出す設定（%s）なら、範囲の外のファイルを足りないと言わず、消したことにもしない。範囲の外に利用者が置いた、無視しているファイルも消さない", async (_name, scope) => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "in/a.txt": "a\n", "out/b.txt": "b\n", ".gitignore": ".env\n" } });
+  git("sparse-checkout", "set", ...scope);
   const root = path.join(path.dirname(repo), "w");
   git("worktree", "add", "-q", "-b", "x", root);
   assert.ok(!fs.existsSync(path.join(root, "out")));
@@ -284,12 +287,17 @@ test("一部のフォルダだけを取り出す設定なら、範囲の外の�
   fs.writeFileSync(path.join(admin, "locked"), "initializing");
   fs.renameSync(path.join(admin, "index"), path.join(admin, "index.lock"));
   fs.rmSync(path.join(root, "in", "a.txt"));
-  assert.equal(await touchedByOthers(repo, root, { sha: null, cut: "adding", own }), false);
+  const touched = () => touchedByOthers(repo, root, { sha: null, cut: "adding", own });
+  assert.equal(await touched(), false);
+  fs.mkdirSync(path.join(root, "out"));
+  fs.writeFileSync(path.join(root, "out", ".env"), "MINE=1\n");
+  assert.equal(await touched(), true);
   await releaseCutOff(repo, root, { adding: true });
   const problem = async () => (await unfinishedProblem(repo, { root, branch: "x" })) ?? "";
   assert.match(await problem(), /足りないファイルがあります（in\/a\.txt）/);
   gitIn(root)("restore", ".");
-  assert.deepEqual([await problem(), gitIn(root)("status", "--short"), fs.existsSync(path.join(root, "out"))], ["", "", false]);
+  assert.deepEqual([await problem(), gitIn(root)("status", "--short"), fs.readdirSync(path.join(root, "out"))], ["", "", [".env"]]);
+  assert.deepEqual(fs.readdirSync(admin).filter((name) => name.startsWith("kickoff-empty")), []);
 });
 
 test("使い始めない理由: 作っている途中・消している途中なら返し、ふつうのワークツリーと本体は、ファイルを消していても返さない", async () => {

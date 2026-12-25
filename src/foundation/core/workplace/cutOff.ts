@@ -126,10 +126,12 @@ async function restoreIndex(admin: string, root: string, isOpen: IsOpen = isFile
     if (await isOpen(lock).catch(() => true)) return false;
     await fs.rm(lock, { force: true });
   }
-  const inTree = ["--git-dir", admin, "--work-tree", root];
-  if (!(await git(root).ok([...inTree, "read-tree", "HEAD"]))) return false;
-  // 一部のフォルダだけを取り出す設定なら、範囲の外に印を付け直す（ないと「消した」に見える）。その設定でなければ、失敗して何も変わらない
-  await git(root).ok([...inTree, "sparse-checkout", "reapply"]);
+  if (!(await git(root).ok(["--git-dir", admin, "--work-tree", root, "read-tree", "HEAD"]))) return false;
+  // 一部のフォルダだけを取り出す設定なら、範囲の外に印を付け直す（ないと「消した」に見える）。その設定でなければ、失敗して何も変わらない。
+  // ワークツリーに向けて流すと、範囲の外のフォルダを、利用者が置いた無視しているファイルごと消すので、空のフォルダに向けて索引だけを直す
+  const empty = await fs.mkdtemp(path.join(admin, "kickoff-empty-"));
+  await git(empty).ok(["--git-dir", admin, "--work-tree", empty, "sparse-checkout", "reapply"]);
+  await fs.rm(empty, { recursive: true, force: true });
   return true;
 }
 

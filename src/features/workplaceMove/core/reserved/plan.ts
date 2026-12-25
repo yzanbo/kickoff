@@ -8,7 +8,7 @@ import { keepBase } from "@/features/workplaceMove/core/moveBase";
 import { CARRY_ONLY_NEW, otherPlace, requireCarriable, workplaceMoveRefusal, type WorkplaceUserMoveDeps } from "@/features/workplaceMove/core/userMove";
 import { Invalid } from "@/foundation/core/errors";
 import { caseTwinProblem, hasRef, shaOf } from "@/foundation/core/workplace/reads";
-import { branchHolder, newWorktreeProblem, worktreePathFor, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
+import { branchHolder, goneRecordProblem, newWorktreeProblem, worktreePathFor, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import { readWork } from "./work";
 
 /** もうあるブランチを取り出せるか。もうワークツリーがあれば、そのフォルダ（作らずに使う）。unfinished = そこにあるのは自分の作りかけ（用意に入ってから片付けて、作り直す） */
@@ -35,11 +35,12 @@ export async function planReservedMove(deps: Pick<WorkplaceUserMoveDeps, "reserv
     if (to.base?.kind === "checkout" && chat) throw new Invalid("もうあるブランチを取り出せるのは、新しいチャットを始めるときだけです");
     // 新しいチャットで元を省いたら、もうあるブランチは取り出す
     const checkout = to.base?.kind === "checkout" || (!chat && !own && to.base === null && (await hasRef(project.repo_path, localRef(branch))));
+    const taken = leftover?.how === "checked_out" && leftover.branch === branch;
     if (checkout) {
-      const folder = await checkoutPlace(project.repo_path, branch, leftover?.how === "checked_out" && !leftover.ready && leftover.branch === branch);
+      const folder = await checkoutPlace(project.repo_path, branch, taken && !leftover.ready);
       if (folder !== null) return planReservedMove(deps, project, chat, { to: { kind: "existing", path: folder }, carry: false });
     }
-    const problem = checkout || own ? null : await newWorktreeProblem(project.repo_path, branch);
+    const problem = own || (checkout && taken) ? null : await (checkout ? goneRecordProblem : newWorktreeProblem)(project.repo_path, branch);
     if (problem) throw new Invalid(problem);
     // 元が同じまま予約し直すなら、待つ間に元のブランチが消えていても、予約したときのコミットから作れる
     const before = to.base?.kind === "branch" && retry?.to.base?.kind === "branch" && retry.to.base.ref === to.base.ref ? retry.to.base_sha : undefined;

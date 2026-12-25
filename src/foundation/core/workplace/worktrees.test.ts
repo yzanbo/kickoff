@@ -9,7 +9,7 @@ import { failingGit } from "@/foundation/core/testing/failingGit";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { cutOffWorktree, releaseCutOff } from "./cutOff";
 import { branchMatcher } from "./reads";
-import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
+import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir, worktreeRootFor } from "./worktrees";
 
 test("deepestWorkplace: いちばん深い作業場所。末尾の / や似た名前のフォルダで間違えない", () => {
   const wps = [{ path: "/r/app" }, { path: "/r/app/.wt/feat" }, { path: "/r/app-2" }];
@@ -106,6 +106,16 @@ test("新しいワークツリーの名前: もうあるブランチと、大文
   assert.match((await newWorktreeProblem(dir, "Main")) ?? "", /「main」と大文字・小文字だけが違います/);
   assert.match((await newWorktreeProblem(dir, "Feat/b")) ?? "", /「feat\/a」と大文字・小文字だけが違います/);
   assert.equal(await newWorktreeProblem(dir, "feat/b"), null);
+});
+
+test("新しいワークツリーの名前: 置き場所に、フォルダのなくなったワークツリーの記録があれば、理由を出して断る（動かしただけのものをつなぎ直せるように、記録には触らない）", async () => {
+  const { dir, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const root = await worktreeRootFor(dir, "feat/b");
+  git("worktree", "add", "-q", "-b", "other", root);
+  assert.match((await newWorktreeProblem(dir, "feat/b")) ?? "", /フォルダがもうあります/);
+  fs.renameSync(root, `${root}-moved`);
+  assert.match((await newWorktreeProblem(dir, "feat/b")) ?? "", /「other」のワークツリーの記録がありますが.*worktree repair/);
+  assert.ok(git("worktree", "list").includes(root));
 });
 
 const named = [
