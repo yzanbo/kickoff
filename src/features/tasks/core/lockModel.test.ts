@@ -9,6 +9,7 @@ const chat = (id: number, facts: Partial<LockChatFacts> = {}): LockChatFacts => 
   busy: false,
   answerWaiting: false,
   hasQueue: false,
+  reservation: null,
   queuedForTask: false,
   ...facts,
 });

@@ -27,6 +27,7 @@ import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
 import { taskRoutes } from "./routes";
 import { createTaskRequestGates } from "./requestGate";
+import { createReservedRequests, watchOutdatedRequests } from "./reservedRequests";
 import { createTaskReviewCheck } from "./reviewCheck";
 import { createTaskAiViews } from "./aiView";
 import { createTaskTurnParts } from "./turnParts";
@@ -62,9 +63,9 @@ export interface TasksDeps {
   notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
   /**
    * チャットを読む・知らせ直す店と、アーカイブ・削除（chatRemover）・新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先。
-   * 作業中（runner）と回答待ち（approvals）はロックを決める
+   * 予約中のタスクの、前の作業を頼まれたチャットの自動の再開を保留にする登録先。作業中（runner）と回答待ち（approvals）はロックを決める
    */
-  chat: Pick<ChatApi, "store" | "runner" | "approvals" | "chatRemover" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
+  chat: Pick<ChatApi, "store" | "runner" | "approvals" | "chatRemover" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "provideResumeHold" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移した（タスクとのつながりを外す）・作業場所を移した（ブランチを記録する） */
   workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved" | "onMoved">;
   /** 作業の終わりの通知に添える行の登録先（AI が実装後レビュー待ち・実装後レビュー確認・実装後レビュー修正済みへ移したタスク） */
@@ -100,8 +101,15 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chatsChanged: (project, taskIds, previous) => chats.changed(project, taskIds, previous),
     importChats,
     implWorkplaceOf: (project, task) => workplace.resolve(project, task),
+    chatMoveOf: (chatId) => reserved.moveOf(chatId),
     locks,
     closing: jobs,
+  });
+  // 作業場所を移してから送る予約のうち、タスクの依頼
+  const reserved = createReservedRequests({ runner, taskOf: (id) => service.tasks.byId(id) });
+  deps.chat.provideResumeHold((chatId) => {
+    const chat = store.chats.get(chatId);
+    return chat !== undefined && reserved.holdsResume(lineageUpward(store.chats, chat));
   });
   const chats = createTaskChats({
     service,
@@ -109,6 +117,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     upward: (chat) => lineageUpward(store.chats, chat),
     project: projectOf,
     linked: (chatIds) => chatIds.forEach((id) => void branches.recordChat(id)),
+    reserved,
     removeFamily: (action, chat, own) => deps.chat.chatRemover.removeByUser(action, chat, own),
   });
   deps.chat.provideTaskOf((chat) => chats.taskOf(chat));
@@ -141,7 +150,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies });
   // 頼むボタンの依頼の印を、送る直前に照らし合わせる（古い依頼は送信待ちから外す。実装後レビューは、つながりと作業場所も）
   const reviewCheck = createTaskReviewCheck({ service, chats, workplace });
-  for (const gate of createTaskRequestGates({ projectOf, service, review: reviewCheck, edits })) deps.chat.registerQueueGate(gate);
+  for (const gate of createTaskRequestGates({ projectOf, service, review: reviewCheck, edits, chatOf: (id) => store.chats.get(id) })) deps.chat.registerQueueGate(gate);
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める・既存チャットへレビュー依頼）
   const start = createTaskStart({
     db: k.db,
@@ -159,6 +168,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         { text, options: extra?.options ?? {}, attachments: [], when: "later" },
         { ...(extra?.gate ? { gate: extra.gate } : {}), ...(extra?.queueBehindExisting ? { queueBehindExisting: true } : {}) },
       ),
+    reserveMove: (chatId, move, message) => runner.reserveMove(chatId, move, message),
+    moveOf: reserved.moveOf,
     implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
     verifyReview: (project, number, chat) => reviewCheck.verify(project, number, chat, "ask"),
     providers: deps.ai.providers,
@@ -200,6 +211,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     glanceOf: createTaskGlance({ locks, service, chats, projectOf }),
     log: k.log,
   });
+  // 人・AI がほかで状態を移した・頼み直したタスクの、待っている予約を外す
+  const stopOutdatedWatch = watchOutdatedRequests({ subscribe: (fn) => k.bus.subscribe(fn), dropOutdated: reserved.dropOutdated, warn: (message, err) => k.log.warn(message, err) });
   return {
     name: "tasks",
     api: {
@@ -246,6 +259,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       branches.stop();
       stopFollowing();
       stopLockWatch();
+      stopOutdatedWatch();
     },
   };
 }

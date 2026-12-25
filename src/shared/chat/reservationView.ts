@@ -84,5 +84,19 @@ export function reservationViewOf(row: ReservedRow, { queue, ahead, working }: R
   return view(ahead > 0 ? `前の ${ahead} 件が済んだら、${place}へ移ります` : `作業が終わったら、${place}へ移ります`);
 }
 
+/**
+ * 人が何もしなくても、予約が進んで頼む文を送るところまで行くか（送信待ちが止まっている・確かめの答えを待っているなら false）。
+ * row が列にないのは、もう送っているところ
+ */
+export function reservationProceeds(row: ReservedRow, queue: Pick<QueueState, "messages" | "paused" | "stops" | "waiting">): boolean {
+  const at = queue.messages.findIndex((m) => m.id === row.id);
+  if (at < 0) return true;
+  const { wait, stage } = row.move;
+  if (wait !== null) return false;
+  if (stage === "making" || stage === "made") return true;
+  if (queue.paused || queue.stops.some((k) => k <= at)) return false;
+  return queue.waiting === null || queue.waiting === "busy" || queue.waiting === "reservation";
+}
+
 /** 予約を先に動かすと、予約より前の指示が移った先で動くことを確かめる文（前に指示がなければ null） */
 export const overtakeNote = (ahead: number): string | null => (ahead > 0 ? `前の ${ahead} 件は、移った先で動きます` : null);

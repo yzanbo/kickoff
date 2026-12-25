@@ -242,6 +242,14 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
       shell.run(chatId, { type: "reserved_cancel", id });
     },
 
+    /** 頼んだときの依頼でなくなった予約を外す（印を登録した機能が、変わったのに気づいたとき。notice は会話に残す文。用意の途中なら、送る直前の照らし合わせに任せる） */
+    dropOutdated(chatId: number, id: string, notice: string): void {
+      if (rowOf(chatId)) shell.dispatch(chatId, { type: "reserved_stale", id, notice });
+    },
+
+    /** 残っている予約のすべて（読み込んでいないチャットのものと、移り終えてまだ送っていないものも） */
+    allReservations: () => store.outbox.reservations(),
+
     /** チャットをしまう・消す・移す前に、予約を取り消して、片付けが済むのを待つ（取り消せなければ 409） */
     async cancelReservations(chatIds: readonly number[]): Promise<void> {
       const held = chatIds.flatMap((chatId) => {

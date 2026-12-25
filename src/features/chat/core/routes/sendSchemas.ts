@@ -38,7 +38,7 @@ export const queueSendSchema = z.discriminatedUnion("mode", [
 export const queueEditingSchema = editingIdsSchema.extend({ lane: z.enum(["now", "later"]).default("later") }) satisfies z.ZodType<QueueEditingBody>;
 
 /** 移す先（送る形は @shared/chat/reservation の ReserveMoveBody） */
-const reserveMoveSchema = z.object({
+export const reserveMoveSchema = z.object({
   to: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("new"), branch: branchName, base: worktreeBaseSchema.nullable() }),
     z.object({ kind: z.literal("existing"), path: z.string().min(1) }),

@@ -14,6 +14,7 @@ import type { ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
 import type { ProjectMoved } from "@/features/workplaceMove/core/index";
 import { resolveChatTaskOrigin, type ChatLinkReads, type ResolvedTaskLinkOrigin } from "./chatLinks";
 import type { TaskRow } from "./db/tasks";
+import type { ReservedRequests } from "./reservedRequests";
 import type { TaskService } from "./service";
 import { releaseWorkers } from "./workerEdits";
 
@@ -26,6 +27,8 @@ export interface TaskChatDeps {
   project(id: number): Project | undefined;
   /** タスクにつないだあと（子孫も一緒につながる。作業場所のブランチを記録する） */
   linked(chatIds: readonly number[]): void;
+  /** タスクの依頼の、作業場所を移してから送る予約（担当を外す前に取りやめる・残っていれば断る） */
+  reserved: Pick<ReservedRequests, "cancelFor" | "refuseFor">;
   /** 子孫ごとアーカイブする・ゴミ箱に入れる（作業中・片付け中のものがあれば Conflict。own = 片付けている自分の印。chat の removeByUser） */
   removeFamily(action: ChatRemoveAction, chat: Chat, own: WorkplaceHold): void;
 }
@@ -61,7 +64,9 @@ export function createTaskChats(d: TaskChatDeps) {
    * そのチャットかその子孫を作業を頼まれたチャットにしているタスクのうち、which に当たるものから外す（releaseWorkers。つながりは子孫も一緒に動くので。
    * ほかのタスクの作業に使い回したチャットに、前のタスクのロックと止まった作業の取り消しを効かせない）。外したタスクの行を返す
    */
-  const releaseFamily = (chatId: number, which: (t: TaskRow) => boolean): TaskRow[] => releaseWorkers(s, [chatId, ...d.chats.descendants(chatId).map((c) => c.id)], which);
+  const releaseFamily = (chatId: number, which: (t: TaskRow) => boolean): TaskRow[] => releaseWorkers(s, familyIds(chatId), which);
+  /** 自分と子孫 */
+  const familyIds = (chatId: number): number[] => [chatId, ...d.chats.descendants(chatId).map((c) => c.id)];
 
   /**
    * タスクのチャット（直につないだもの・その子孫・フォルダの中のノートのチャットとその子孫のうち、いまこのタスクにつながるもの。アーカイブしたものも）。
@@ -101,21 +106,31 @@ export function createTaskChats(d: TaskChatDeps) {
     for (const p of stale) if (p.task_number !== null) s.changed(project, p.task_number);
   };
 
-  /**
-   * つなぐ（直に。前のつながりがほかのタスクなら、relink のときだけつなぎ替え、前のタスクの記録にも残す。except は staleRelinks の）。
-   * 子チャットは断る（子チャットだけを親と違うタスクにしない。別のタスクで作業するなら、親から外してからつなぐ）
-   */
-  const link = (project: Project, number: number, chatId: number, actor: Actor, relink: boolean, except?: number): void => {
+  /** つなげるかを確かめる（つなげなければ断る。もう直につながっていれば null）。from = つなぎ替える前のタスク */
+  const linkable = (project: Project, number: number, chatId: number, relink: boolean): { task: TaskRow; chat: Chat; from: TaskRow | undefined } | null => {
     const task = s.require(project, number);
     const chat = d.chats.get(chatId);
     if (!chat) throw new NotFound("チャットが見つかりません");
     if (chat.project_id !== project.id) throw new Invalid("つなげるのは、同じプロジェクトのチャットだけです");
     if (chat.parent_chat_id !== null) throw new Invalid(CHILD_CHAT_LINK_NOTE);
-    if (s.links.get(chat.id)?.task_id === task.id) return;
+    if (s.links.get(chat.id)?.task_id === task.id) return null;
     const before = resolve(chat);
     const from = before && before.task_id !== task.id ? s.tasks.byId(before.task_id) : undefined;
     for (const t of [task, ...(from ? [from] : [])]) s.closing.refuse(t.id);
     if (from && !relink) throw new Conflict(`ほかのタスク（${taskTitle({ number: from.number, name: taskNameOf(from.folder) })}）につながっています`);
+    return { task, chat, from };
+  };
+
+  /**
+   * つなぐ（直に。前のつながりがほかのタスクなら、relink のときだけつなぎ替え、前のタスクの記録にも残す。except は staleRelinks の）。
+   * 子チャットは断る（子チャットだけを親と違うタスクにしない。別のタスクで作業するなら、親から外してからつなぐ）。
+   * ほかのタスクの依頼の予約が残っているチャットも断る（担当を外すと、予約がどのタスクのものでもなくなる。取りやめてからつなぐのは linkCleared）
+   */
+  const link = (project: Project, number: number, chatId: number, actor: Actor, relink: boolean, except?: number): void => {
+    const found = linkable(project, number, chatId, relink);
+    if (!found) return;
+    const { task, chat, from } = found;
+    d.reserved.refuseFor(familyIds(chat.id), (id) => id !== task.id, from ? "つなぎ替え" : "つなぐことが");
     s.links.set(chat.id, task.id, actor);
     // ほかのタスク（つなぎ替えた前のタスクも、つないでいないタスクも）の作業を頼まれたチャットのままなら、そのタスクからは外す
     for (const r of releaseFamily(chat.id, (t) => t.id !== task.id)) if (r.id !== from?.id) s.changedRow(r);
@@ -129,6 +144,25 @@ export function createTaskChats(d: TaskChatDeps) {
     republishFamily(chat.id);
     staleRelinks(project, except);
     d.linked([chat, ...d.chats.descendants(chat.id)].map((c) => c.id));
+  };
+
+  /** ほかのタスクの依頼の予約があれば、取りやめて片付けが済むのを待ってからつなぐ（つなげないときは取りやめない） */
+  const linkCleared = async (...[project, number, chatId, actor, relink, except]: Parameters<typeof link>): Promise<void> => {
+    const found = linkable(project, number, chatId, relink);
+    if (found) await d.reserved.cancelFor(familyIds(chatId), (id) => id !== found.task.id);
+    link(project, number, chatId, actor, relink, except);
+  };
+
+  /** 外せるかを確かめる（外せなければ断る） */
+  const unlinkable = (project: Project, number: number, chatId: number): { task: TaskRow; chat: Chat } => {
+    const task = s.require(project, number);
+    s.closing.refuse(task.id);
+    const chat = d.chats.get(chatId);
+    if (chat && chat.project_id === project.id && chat.parent_chat_id !== null) throw new Invalid(CHILD_CHAT_UNLINK_NOTE);
+    const now = chat && chat.project_id === project.id ? resolve(chat) : null;
+    if (!chat || now?.task_id !== task.id) throw new Conflict("このタスクにつながっていないチャットです");
+    if (fileTaskOf(chat) === task.id) throw new Conflict(FILE_CHAT_NOTE);
+    return { task, chat };
   };
 
   /** チャットがつながるタスクの行とつながり方（つながっていなければ null） */
@@ -179,19 +213,19 @@ export function createTaskChats(d: TaskChatDeps) {
     },
     republish: (chatIds: readonly number[]): void => d.chats.republish(chatIds),
     link,
+    linkCleared,
     relinkApplies,
     /**
      * 外す（直のつながりの行を消す。子孫も一緒に外れる）。子チャットは断る（親と同じタスクなので、外すなら親から外してから）。
      * フォルダの中のファイルのチャットは外せない
      */
-    unlink(project: Project, number: number, chatId: number, actor: Actor): void {
-      const task = s.require(project, number);
-      s.closing.refuse(task.id);
-      const chat = d.chats.get(chatId);
-      if (chat && chat.project_id === project.id && chat.parent_chat_id !== null) throw new Invalid(CHILD_CHAT_UNLINK_NOTE);
-      const now = chat && chat.project_id === project.id ? resolve(chat) : null;
-      if (!chat || now?.task_id !== task.id) throw new Conflict("このタスクにつながっていないチャットです");
-      if (fileTaskOf(chat) === task.id) throw new Conflict(FILE_CHAT_NOTE);
+    async unlinkCleared(project: Project, number: number, chatId: number, actor: Actor): Promise<void> {
+      const family = familyIds(unlinkable(project, number, chatId).chat.id);
+      // このタスクの依頼の予約は、担当を外す前に取りやめる（先に外すと古い依頼になり、頼む前の状態へ戻せない）
+      const own = s.require(project, number).id;
+      await d.reserved.cancelFor(family, (id) => id === own);
+      const { task, chat } = unlinkable(project, number, chatId);
+      d.reserved.refuseFor(family, (id) => id === own, "外すことが");
       s.links.remove(chat.id);
       // 外したタスクの作業を頼まれたチャットが、そのチャットかその子孫なら外す（知らせは下のタスクの知らせ）
       releaseFamily(chat.id, (t) => t.id === task.id);
@@ -201,7 +235,7 @@ export function createTaskChats(d: TaskChatDeps) {
       staleRelinks(project);
     },
     /** 確かめ「つなぎ替える」を押したとき（押したのは人。proposalId = 押した確かめ） */
-    relinkChat: async (project: Project, task: TaskRow, chatId: number, proposalId: number): Promise<void> => link(project, task.number, chatId, "user", true, proposalId),
+    relinkChat: async (project: Project, task: TaskRow, chatId: number, proposalId: number): Promise<void> => linkCleared(project, task.number, chatId, "user", true, proposalId),
     /**
      * 片付けで、つないだチャットをアーカイブする・削除する（アーカイブ済みのチャットは、削除する先祖と一緒に入るもののほかは触らない）。cleaned = 片付けた数（子孫は数えない）。
      * 作業中の家系は決まりどおり残し（kept）、ほかの理由で断られたものは理由と一緒に返す（refused）。own = 片付けている自分の印（自分の片付けの中なので断られないように）

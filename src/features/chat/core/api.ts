@@ -95,6 +95,8 @@ export interface ChatApi {
   provideTrustGate(gate: ChatTrustGate): void;
   /** ノートの準備を待つかの答えを受ける（meetingRecording が createMeetingRecording の中で登録する。なければ待たない） */
   provideNoteGate(gate: ChatNoteGate): void;
+  /** 自動の再開（つながった・枠が戻った）を保留にするチャットかの答えを受ける（tasks が createTasks の中で登録する。なければ、どのチャットも再開する） */
+  provideResumeHold(held: (chatId: number) => boolean): void;
   /** 予約した作業場所を用意して移る関数を受ける（workplaceMove が createWorkplaceMove の中で登録する。なければ、移してから送る予約はできない） */
   provideReservedMover(mover: ReservedMover): void;
   /** 送信待ち行の送信直前照合ゲートを登録する（tasks が createTasks の中で登録する） */

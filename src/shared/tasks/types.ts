@@ -2,6 +2,7 @@
 // 番号がタスクの ID（プロジェクトごとの通し番号）。名前は DB に持たず、フォルダの名前の番号より後ろを読む
 import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { Actor } from "@shared/foundation/actors";
+import type { ReserveMoveBody } from "@shared/chat/reservation";
 import type { SendResult, TellResult } from "@shared/chat/send";
 import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
@@ -14,6 +15,7 @@ import type { TaskLock } from "./lock";
 import type { TaskPromptKind } from "./prompts";
 import type { TaskReview, TaskReviewFinding, TaskReviewViewpoint } from "./reviews";
 import type { TaskStall } from "./stall";
+import type { TaskChatMove, TaskStartDraft, TaskStartDrafts } from "./startDraft";
 import type { TaskStepList } from "./steps";
 import type { TaskWait } from "./waits";
 import type { ImplWorkplaceResolution, TaskWorkplace } from "./workplace";
@@ -308,6 +310,10 @@ export interface TaskDetail {
   events: TaskEvent[];
   /** 実装した作業場所の解決結果（未記録の過去タスクは直結チャット等からの補完） */
   impl_workplace: ImplWorkplaceResolution;
+  /** 取りやめた予約の、ポップオーバーへ戻す内容（頼むボタンごと） */
+  start_drafts: TaskStartDrafts;
+  /** chats のうち、作業場所を移す予約があるもの（まだ移っていない予約だけ） */
+  chat_moves: TaskChatMove[];
 }
 
 /** 名前・タイトルの長さの上限（コアの本文の形と画面の欄で同じ） */
@@ -390,6 +396,8 @@ export interface NewTaskChatBody {
   provider?: ProviderId;
   /** 新しいチャットへ渡す設定（モデル・推論の深さ・ファストモード・ultracode と規模。権限モードは含めない） */
   options?: TaskChatOptionsPatch;
+  /** ポップオーバーで選んだ内容（新しいワークツリーの用意を取りやめたら、ポップオーバーへ戻す） */
+  draft?: TaskStartDraft;
 }
 
 /** ブランチの名前の案を聞く入力（1 プッシュ時は provider のみ、［∨］で詳細指定時は model / effort / instruction / 接頭辞設定も渡す） */
@@ -422,6 +430,10 @@ export interface FixTaskChatBody {
   kind: TaskPromptKind;
   /** 頼むチャットへ反映する設定（モデル・推論の深さ・ファストモード・ultracode と規模。権限モードは含めない） */
   options?: TaskChatOptionsPatch;
+  /** 作業場所を移してから頼む（用意を待たずに予約して返す。作業中なら、送信待ちの後ろに並ぶ） */
+  move?: ReserveMoveBody;
+  /** ポップオーバーで選んだ内容（move の予約を取りやめたら、ポップオーバーへ戻す） */
+  draft?: TaskStartDraft;
 }
 
 /** タスク詳細の各入口で選べるチャット設定（権限モードは含めない） */
@@ -429,7 +441,8 @@ export type TaskChatOptionsPatch = Pick<ChatOptionsPatch, "model" | "effort" | "
 
 /** いまあるチャットで直すボタンの修正を始めた結果 */
 export interface FixTaskChatResult {
-  result: TellResult["result"];
+  /** reserved = 作業場所を移してから送る予約に置いた */
+  result: TellResult["result"] | "reserved";
   chat: Chat;
   detail: TaskDetail;
 }

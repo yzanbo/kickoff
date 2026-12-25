@@ -53,8 +53,9 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatsOf: () => [],
     chatsChanged: () => undefined,
     importChats: () => new Map(),
+    chatMoveOf: () => null,
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
-    locks: { lockOf: () => null, stallOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false },
+    locks: { lockOf: () => null, stallOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false, holdsReservation: () => false, requestWaits: () => false },
     closing: createClosingJobs(() => undefined, clock),
   });
   const task = service.tasks.insert({ project_id: project.id, number: 1, folder: "0001_送れない", state, impl_workplace_kind: "main", impl_worktree_path: null });
@@ -80,6 +81,8 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatOf: (id) => store.chats.get(id),
     implWorkplace: async () => ({ kind: "main", recorded: true }),
     sendChat: send,
+    reserveMove: async () => undefined,
+    moveOf: () => null,
     providers: {} as never,
     visible: () => true,
     verifyReview: async () => ({ ok: true }),

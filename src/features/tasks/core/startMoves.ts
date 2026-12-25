@@ -13,6 +13,7 @@ import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
+import type { ReservedRequest } from "./requestMark";
 import type { TaskService } from "./service";
 import type { TaskStateMoves } from "./stateMoves";
 import type { TaskStoppedWork } from "./stoppedWork";
@@ -34,6 +35,14 @@ export interface StartMoveUndo {
   /** 移す前の「✓ 待ちが終わりました」の時刻と、そのときの待ち（送れるまでに待ちが変わっていたら、「✓」は戻さない） */
   prevWaits: { endedAt: string | null; ids: number[] };
   eventIds: number[];
+}
+
+/** 頼むボタンで移した結果（cancel = 取り消す、前の作業を頼まれたチャットの止まった作業） */
+export interface StartedMove {
+  row: TaskRow;
+  request: number;
+  undo: StartMoveUndo;
+  cancel: StoppedWorkPlan | null;
 }
 
 /** そのボタンで頼めないときの文（画面の古い状態で押した・ほかで状態が変わった） */
@@ -61,15 +70,16 @@ export function createStartMoves(
    * DB だけを原子的に書き、送れたら finishStartMove で控えと知らせを出し（青の状態の［続ける］でほかのチャットを選んだら、cancel で前のチャットとその子孫の
    * 止まった作業も取り消す。送れなければ取り消さない）、送れなければ rollbackStartMove で戻す。
    * いまの状態にそのボタンがなければ断り、ロック中も断る。直すボタンは、直す範囲の ☑ が 0 件なら移さずに断る（直すのは ☑ の付いた指摘だけ。
-   * チャットで頼まれたときの自動の ☑ は、入るときの決まりのまま）。入ったときに起きることは setState と同じ。implWorkplace は実装・修正の状態で記録する
+   * チャットで頼まれたときの自動の ☑ は、入るときの決まりのまま）。入ったときに起きることは setState と同じ。implWorkplace は実装・修正の状態で記録する。
+   * reserved = 作業場所を移してから送る予約: 頼んだチャットをほかのタスクから外すのも、止まった作業の取り消し（cancel）も、送るときまで行わない（requestGate.ts の onStart）
    */
   function startMove(
     project: Project,
     number: number,
     kind: TaskPromptKind,
     actor: Actor,
-    opts: { chatId: number | null; implWorkplace?: TaskWorkplace | null },
-  ): { row: TaskRow; request: number; undo: StartMoveUndo; cancel: StoppedWorkPlan | null } {
+    opts: { chatId: number | null; implWorkplace?: TaskWorkplace | null; reserved?: boolean },
+  ): StartedMove {
     const { released, ...started } = tx(
       s.db,
       () => {
@@ -88,7 +98,7 @@ export function createStartMoves(
             : { row: moves.recordInTx(t, opts.implWorkplace), eventIds: [] };
         const issued = workers.issueRequest(moved.row);
         const request = issued.last_request_number;
-        const { row, released } = workers.applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now);
+        const { row, released } = workers.applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now, { keepOthers: opts.reserved });
         const undo = { taskId: t.id, request, ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number }, prevWaits: { endedAt: t.waits_ended_at, ids: waitIdsOf(t) }, eventIds: moved.eventIds };
         return { row, request, undo, cancel: cancelPlanOf(t, row, { actor: "user" }), released };
       },
@@ -106,17 +116,18 @@ export function createStartMoves(
   }
 
   /**
-   * チャットの起動や送信に失敗したとき、頼むボタンで移したのを取り消す（移す前の状態へ戻し、足した記録・実装の作業場所・作業を頼まれたチャットといまの依頼の番号を戻す。
-   * 出した番号は戻さない）。その間にほかで移した・ほかのチャットに頼み直した（［続ける］は前後の状態が同じなので、依頼の番号も見る）なら何もしない。
-   * 戻すチャットが、その間にほかのタスクの作業を頼まれていれば、空にする（1 つのチャットが作業を頼まれるのは 1 つのタスクだけ）。
+   * 頼むボタンで移したのを取り消した行（もうその依頼でなければ null。待つところがないので、ほかの書き込みと 1 つのトランザクションにできる。控えと知らせは呼ぶ側が出す）。
+   * 移す前の状態へ戻し、足した記録・実装の作業場所・作業を頼まれたチャットといまの依頼の番号を戻す（出した番号は戻さない）。その間にほかで移した・
+   * ほかのチャットに頼み直した（［続ける］は前後の状態が同じなので、依頼の番号も見る）なら何もしない。戻すチャットが、その間にほかのタスクの作業を
+   * 頼まれていれば、空にする（1 つのチャットが作業を頼まれるのは 1 つのタスクだけ）。
    * 入ったときに作った・確定したステップのリストと完了条件の印・修正の記録は残す（空のリストと記録は次に入ったときに使い回し、確定と印は書き換えを止めない記録なので）
    */
-  async function rollbackStartMove(project: Project, number: number, undo: StartMoveUndo): Promise<void> {
-    const row = tx(
+  function undoStartMove(project: Project, number: number, undo: StartMoveUndo): TaskRow | null {
+    return tx(
       s.db,
       () => {
-        const t = s.require(project, number);
-        if (t.id !== undo.taskId || t.request_number !== undo.request || t.state !== undo.to) return t;
+        const t = s.tasks.get(project.id, number);
+        if (!t || t.id !== undo.taskId || t.request_number !== undo.request || t.state !== undo.to) return null;
         const { id, at, request } = undo.prevWorker;
         const worker = id !== null && s.tasks.workedBy([id]).some((o) => o.id !== t.id) ? { id: null, at: null, request: null } : { id, at, request };
         s.records.events.removeByIds(t.id, undo.eventIds);
@@ -136,8 +147,20 @@ export function createStartMoves(
       },
       "immediate",
     );
-    await s.afterTaskChange(project, row, { chats: true });
   }
 
-  return { checkAsk, startMove, finishStartMove, rollbackStartMove };
+  /** チャットの起動や送信に失敗したとき、頼むボタンで移したのを取り消す */
+  async function rollbackStartMove(project: Project, number: number, undo: StartMoveUndo): Promise<void> {
+    await s.afterTaskChange(project, undoStartMove(project, number, undo) ?? s.require(project, number), { chats: true });
+  }
+
+  /** 予約を取りやめたとき（行を消すのと同じトランザクションの中で呼ぶ）: 頼む前へ戻し、ポップオーバーの内容も戻す。もうその依頼でなければ何もしない */
+  function cancelReserved(project: Project, number: number, { kind, undo, draft }: ReservedRequest): void {
+    const row = undoStartMove(project, number, undo);
+    if (!row) return;
+    if (draft) s.startDrafts.put(row.id, kind, draft);
+    void s.afterTaskChange(project, row, { chats: true });
+  }
+
+  return { checkAsk, startMove, finishStartMove, undoStartMove, rollbackStartMove, cancelReserved };
 }

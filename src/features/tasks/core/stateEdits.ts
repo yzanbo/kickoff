@@ -185,7 +185,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
   /** 片付けの最後に完了へ移し、この完了で待ちが終わったほかのタスクを返す（［完了にする］だけが通る道） */
   const closeDone = async (project: Project, number: number): Promise<EndedWait[]> => (await move(project, number, "done", "user", { via: "menu", closing: true })).endedWaits;
 
-  const { reserveRequest, setWorker, claimWorker, releaseRequest } = workers;
+  const { reserveRequest, setWorker, claimWorker, takeWorker, releaseRequest } = workers;
   return {
     setState,
     closeDone,
@@ -195,6 +195,7 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
     reserveRequest,
     setWorker,
     claimWorker,
+    takeWorker,
     releaseRequest,
   };
 }

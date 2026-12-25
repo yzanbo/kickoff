@@ -92,6 +92,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/start-drafts/:kind",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId",
     "device": "none"
   },

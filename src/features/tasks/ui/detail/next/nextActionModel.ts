@@ -23,6 +23,7 @@ import {
   OPERATION_BADGE,
   QUEUE_LOOKS,
   QUEUE_STUCK,
+  reservationLookOf,
   resumeLookOf,
   REVIEW_RESULT_TITLES,
   STOPPED_BADGE,
@@ -151,6 +152,8 @@ function aiView({ projectId, detail }: NextActionInput, base: NextActionBase): N
     const step = currentStepText(detail);
     return viewOf("ai", title, WORKING_BADGE, step === null ? null : currentStepLine(step), { progress, buttons: [openChat(lock.chat_id, false)] });
   }
+  // 選ぶのはチャットの予約の行で行う（文や変更の行き先を見てから選べるように、ここには開くボタンだけを出す）
+  if (stall?.kind === "reservation") return waitingView(title, reservationLookOf(stall.text, stall.error), stall.chat, progress, []);
   // 待つ理由がないのに残っている依頼は、送る準備の間に止められたもの（自動では送られない）
   if (stall?.kind === "queue") return waitingView(title, stall.reason === null ? QUEUE_STUCK : QUEUE_LOOKS[stall.reason], stall.chat, progress, []);
   // いまの依頼も送信待ちに残っていれば、「続ける」はその依頼を外してしまうので出さない

@@ -119,8 +119,8 @@ test("待っている予約の［やめる］: 作りかけがなければその
   const asked = run(left, [cancel]);
   assert.deepEqual([kinds(asked.effects), at(asked.s)], [["clean_reserved"], "making:cancelling"]);
   assert.deepEqual(kinds(run(asked.s, [start]).effects), ["reject:409"]);
-  assert.equal(at(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: "調べられません", back: "restarted" }]).s), "making:restarted");
-  assert.deepEqual(texts(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: null, back: "restarted" }]).s), []);
+  assert.equal(at(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: "調べられません", back: "restarted", notice: null }]).s), "making:restarted");
+  assert.deepEqual(texts(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: null, back: "restarted", notice: null }]).s), []);
 });
 
 test("予約を外したときの後ろの止め方: 前に指示があれば予約の位置に線、なければ全体。後ろがなければ止めない", () => {

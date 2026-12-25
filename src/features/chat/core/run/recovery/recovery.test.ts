@@ -28,6 +28,7 @@ test("通信の切断で止まったチャットのつながったかは、そ�
   const checked = new Set<string>();
   const online: number[] = [];
   const recovery = new ChatRecovery({
+    held: () => false,
     store,
     approvals: new ApprovalCenter(bus),
     runs,
@@ -50,6 +51,7 @@ test("通信の切断からの再開: Codex・Gemini では agentId 付きサブ
   const runs = new ChatRuns({ store, bus });
   const sent: Record<number, string> = {};
   const recovery = new ChatRecovery({
+    held: () => false,
     store,
     approvals: new ApprovalCenter(bus),
     runs,

@@ -8,7 +8,7 @@ import { putBack } from "./sending";
 import { isBusy, providerHandoffAllows } from "./state";
 import type { ChatRunState, Effect, Env, ReservedGone, RunEvent } from "./types";
 
-export type ReservedEventType = "reserve" | "reserved_start" | "reserved_cancel" | "reserved_progress" | "reserved_locked" | "reserved_moved" | "reserved_ended" | "reserved_cleaned" | "reserved_unsent" | "reserved_misplaced" | "reserved_dropped";
+export type ReservedEventType = "reserve" | "reserved_start" | "reserved_cancel" | "reserved_progress" | "reserved_locked" | "reserved_moved" | "reserved_ended" | "reserved_cleaned" | "reserved_stale" | "reserved_unsent" | "reserved_misplaced" | "reserved_dropped";
 type ReservedEvent = Extract<RunEvent, { type: ReservedEventType }>;
 
 const HELD_BEHIND = "予約をやめたので、その後ろの指示は送らずに止めています（移ったあとの作業を前提にしていることがあるため）";
@@ -47,8 +47,11 @@ export function reservedStep(s: ChatRunState, e: ReservedEvent, env: Env, effect
     case "reserved_cleaned": {
       const row = rowOf(s, e.id);
       if (row?.move.wait !== "cancelling") return s;
-      return e.error === null ? removed(s, row, "cancelled", effects) : patchReserved(s, e.id, { wait: e.back, error: e.error });
+      if (e.error !== null) return patchReserved(s, e.id, { wait: e.back, error: e.error });
+      return e.notice === null ? removed(s, row, "cancelled", effects) : stale(s, row, e.notice, effects);
     }
+    case "reserved_stale":
+      return outdated(s, e, effects);
     case "reserved_unsent": {
       const back = returned(s);
       return back ? parked(patchReserved(back.s, back.row.id, { wait: "unsent", error: e.error })) : idle(s);
@@ -109,8 +112,23 @@ export function cancelReserved(s: ChatRunState, id: string, effects: Effect[]): 
     return patchReserved({ ...s, phase: { ...s.phase, stopRequested: true } }, id, { wait: "cancelling" });
   }
   if (row.move.stage === "moved" || row.move.work === null) return removed(s, row, "cancelled", effects);
-  effects.push({ do: "clean_reserved", item: row, back: row.move.wait ?? "stopped" });
-  return patchReserved(s, id, { wait: "cancelling" });
+  return cleaning(s, row, null, effects);
+}
+
+/** 作りかけを片付けてから、行を消す */
+function cleaning(s: ChatRunState, row: ReservedRow, notice: string | null, effects: Effect[]): ChatRunState {
+  effects.push({ do: "clean_reserved", item: row, back: row.move.wait ?? "stopped", notice });
+  return patchReserved(s, row.id, { wait: "cancelling" });
+}
+
+/**
+ * 順番や人の答えを待っている間に、頼んだときの依頼でなくなった（ほかで状態を移した・頼み直した）。用意の途中・送っているところ・取りやめている途中なら何もしない
+ * （用意と送るのは、送る直前の照らし合わせが外す）
+ */
+function outdated(s: ChatRunState, { id, notice }: Extract<ReservedEvent, { type: "reserved_stale" }>, effects: Effect[]): ChatRunState {
+  const row = rowOf(s, id);
+  if (!row || row.move.wait === "cancelling" || (s.phase.kind === "preparing" && s.phase.why === "reserved_move")) return s;
+  return row.move.stage === "moved" || row.move.work === null ? stale(s, row, notice, effects) : cleaning(s, row, notice, effects);
 }
 
 /** 予約を外し、後ろの指示を止める（用意の間の預かりも、先に後ろへ移す） */

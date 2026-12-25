@@ -65,6 +65,8 @@ export interface RunnerDeps {
   trustGate?: ChatTrustGate;
   /** ノートの準備を待つかの答え（chat.api.provideNoteGate で登録する。なければ待たない） */
   noteGate?: ChatNoteGate;
+  /** 自動の再開（つながった・枠が戻った）を保留にするチャットか（chat.api.provideResumeHold で登録する。人が押した再開は止めない） */
+  resumeHeld?: (chatId: number) => boolean;
   /** 予約した作業場所を用意して移る関数（workplaceMove が chat.api.provideReservedMover で登録する。なければ予約できない） */
   reservedMover?: ReservedMover;
   /** 上の機能が登録した、実行に足すもの（chat.api.addTurnContributor。登録の順に並べ、実行ごとに order の順に集める） */
@@ -86,10 +88,10 @@ export interface RunnerDeps {
 }
 
 /** 殻を作ったあとで受ける登録先（上の機能が登録するもの・殻を使うもの） */
-export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover" | "trustGate" | "noteGate" | "reservedMover">;
+export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover" | "trustGate" | "noteGate" | "reservedMover" | "resumeHeld">;
 
 /** 作業場所を移してから送る予約のうち、ほかの機能に出すもの（reservations.ts） */
-export type ReservationPort = Pick<Reservations, "reservationOf" | "planMove" | "addReserved" | "reserveMove" | "startReservation" | "cancelReservation" | "cancelReservations" | "requireNoReservation" | "isUnplaced" | "requirePlaced" | "onReservationFailed">;
+export type ReservationPort = Pick<Reservations, "reservationOf" | "planMove" | "addReserved" | "reserveMove" | "startReservation" | "cancelReservation" | "cancelReservations" | "dropOutdated" | "allReservations" | "requireNoReservation" | "isUnplaced" | "requirePlaced" | "onReservationFailed">;
 
 /** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort extends ReservationPort {

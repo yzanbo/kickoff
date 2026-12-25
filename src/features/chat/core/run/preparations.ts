@@ -72,12 +72,16 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
   /** 発言を残さずにチャットを作り、上の機能の準備（タスクにつなぐなど）を済ませる。準備ができなくてもチャットは残す（何ができなかったかは会話に残す） */
   const createWaiting = async (input: StartChatInput): Promise<Chat> => {
     const chat = await createQueuedChat(deps, input);
+    prepareWaiting(input, chat);
+    return chat;
+  };
+
+  const prepareWaiting = (input: StartChatInput, chat: Chat) => {
     try {
       input.beforeRun?.(chat, { queued: true });
     } catch (e) {
       recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）` });
     }
-    return chat;
   };
 
   /**
@@ -184,9 +188,11 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
      * planned は、作る前に確かめた移す先。予約できなければ（同じ名前の予約が、作る間に入った）、作ったチャットを残さずに断る
      */
     async startReserved(input: StartChatInput, planned: PlannedMove, fromDraft: MoveReservation["from_draft"]): Promise<Chat> {
-      const chat = await createWaiting(input);
+      const chat = await createQueuedChat(deps, input);
       try {
-        shell.reservations.addReserved(chat.id, planned, { text: input.prompt, attachments: input.attachments, gate: input.gate }, { from_draft: fromDraft });
+        const gate = input.beforeReserved ? input.beforeReserved(chat) : input.gate;
+        if (!input.beforeReserved) prepareWaiting(input, chat);
+        shell.reservations.addReserved(chat.id, planned, { text: input.prompt, attachments: input.attachments, gate }, { from_draft: fromDraft });
       } catch (e) {
         deps.chatRemover?.removeByUser("delete", chat);
         throw e;
