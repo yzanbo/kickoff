@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { releaseCutOff } from "@/foundation/core/workplace/cutOff";
+import { cutOffWorktree, releaseCutOff, touchedByOthers } from "@/foundation/core/workplace/cutOff";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -60,6 +60,18 @@ test("ワークツリーを取り出す間に止めたら、取り出し終え�
   assert.equal(prepared, false);
   // 一覧にはすぐ出る（片付ける側が探せる）
   assert.ok((await listWorktrees(repo)).some((w) => w.branch === "new"));
+});
+
+test("取り出しのフックがファイルを作ってから失敗したら、作れなかったと返すが、フックが作ったものは手が入ったうちに数えない（同じ名前でやり直せる）", async () => {
+  const { repo, head, folderOf } = repoWithModules();
+  fs.mkdirSync(path.join(repo, ".git", "hooks"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), "#!/bin/sh\necho 1 > made.txt\nexit 1\n", { mode: 0o755 });
+  await assert.rejects(addWorktree(repo, "new", { making: {} }));
+  const root = folderOf("new");
+  const touched = () => touchedByOthers(repo, root, { sha: head, cut: null, own: () => false });
+  assert.deepEqual([fs.existsSync(path.join(root, "made.txt")), await cutOffWorktree(repo, root), await touched()], [true, null, false]);
+  fs.writeFileSync(path.join(root, "mine.txt"), "自分の");
+  assert.equal(await touched(), true);
 });
 
 test("作る直前に、ほかが同じ名前のブランチを作っていたら断り、何も作っていないと伝え直す", async () => {

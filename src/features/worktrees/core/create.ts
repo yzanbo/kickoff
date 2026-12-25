@@ -99,10 +99,13 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
   // ブランチは先に作る（worktree add の -b だと、断られたとき、ほかが同じ名前で作ったのか、作ったあとで失敗したのかを見分けられない）
   const branched = !exists && sha !== null;
   if (branched) await makeBranch(repo, branch, sha, () => making?.onMaking?.(null));
-  await git(repo, { timeout: WORKTREE_TIMEOUT_MS }).run(["worktree", "add", ...(exists || branched ? [target, branch] : ["-b", branch, target])]);
-  forgetWorktrees(repo);
-  // 予約の用意は途中でやめることがあるので、取り出しのフックが作ったものを、利用者が足したものと見分けられるようにする
-  if (making) await noteAdded(repo, target, isCarriedDir).catch(() => {});
+  try {
+    await git(repo, { timeout: WORKTREE_TIMEOUT_MS }).run(["worktree", "add", ...(exists || branched ? [target, branch] : ["-b", branch, target])]);
+  } finally {
+    forgetWorktrees(repo);
+    // 予約の用意は途中でやめることがあるので、取り出しのフックが作ったものを、利用者が足したものと見分けられるようにする（フックが失敗しても、ワークツリーは残る）
+    if (making) await noteAdded(repo, target, isCarriedDir).catch(() => {});
+  }
   making?.signal?.throwIfAborted();
   const top = await repoTop(repo);
   if (prefix) await prepareWorktree(path.join(top, prefix), path.join(target, prefix), making?.signal);

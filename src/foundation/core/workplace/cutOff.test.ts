@@ -1,11 +1,13 @@
 // 作りかけ・消しかけのワークツリーに、ほかの誰かの手が入ったかの判断（本物の Git）。
 // 誤って「入っていない」と答えると利用者のファイルを消し、誤って「入った」と答えると同じ名前でやり直せない。形を足すときは、この一覧に 1 行足す
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { until } from "@/foundation/core/testing/until";
 import { cutOffWorktree, markRemoving, noteAdded, releaseCutOff, touchedByOthers, unfinishedProblem } from "./cutOff";
 
 /** 作るときに Kickoff が書くもの（worktrees の writes と同じ形） */
@@ -13,7 +15,7 @@ const own = (file: string) => /(^|\/)node_modules\/?$/.test(file) || /^\.env(\..
 
 const FILES = { "a.txt": "aaaa\nbbbb\n", "b.txt": "b\n", ".env.development": "A=1\n", ".gitignore": "node_modules\n.env\n*.log\ndist/\n" };
 
-/** 取り出したばかりのワークツリー（adding = 取り出しの途中で切れた形にする: 作っている途中の印があり、索引がまだない） */
+/** 取り出したばかりのワークツリー（adding = 取り出しの途中で Git が強制終了した形にする: 作っている途中の印と、書き終えていない索引のロックがあり、索引がまだない） */
 function made({ adding = false, hook }: { adding?: boolean; hook?: string } = {}) {
   const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: FILES });
   if (hook !== undefined) {
@@ -26,11 +28,13 @@ function made({ adding = false, hook }: { adding?: boolean; hook?: string } = {}
   if (adding) {
     fs.writeFileSync(path.join(admin, "locked"), "initializing");
     fs.rmSync(path.join(admin, "index"));
+    fs.writeFileSync(path.join(admin, "index.lock"), "");
   }
   const sha = git("rev-parse", "HEAD").trim();
   return {
     repo,
     root,
+    admin,
     git,
     at: (name: string) => path.join(root, name),
     put: (name: string, text: string) => {
@@ -72,6 +76,8 @@ type Shape = [name: string, touch: (t: Made) => void, stages?: Stage[]];
 const KEEP: Shape[] = [
   ["Git で管理しているファイルを直した", (t) => t.put("a.txt", "直した\n")],
   ["Git で管理している .env を直した", (t) => t.put(".env.development", "A=2\n")],
+  ["無視している .env を置いた", (t) => t.put(".env", "MINE=1\n"), ADDING],
+  ["node_modules を入れた", (t) => t.put("node_modules/p/index.js", "1"), ADDING],
   ["無視していない .env を置いた", (t) => t.put(".env.local", "MINE=1\n")],
   ["新しいファイルを置いた", (t) => t.put("mine.txt", "自分の\n")],
   ["無視しているファイルを置いた", (t) => t.put("mine.log", "自分の\n")],
@@ -148,7 +154,7 @@ test("いまの様子を控え直せなかったら、前の控えも残さな�
   const t = made({ hook: "mkdir -p dist; echo 1 > dist/out.js" });
   await noteAdded(t.repo, t.root, own);
   assert.equal(await t.touched(), false);
-  const index = path.join(t.repo, ".git", "worktrees", "w", "index");
+  const index = path.join(t.admin, "index");
   const saved = fs.readFileSync(index);
   fs.writeFileSync(index, "壊れた");
   await noteAdded(t.repo, t.root, own);
@@ -177,7 +183,7 @@ test("消し始めの控えを書いたところで切れ、印がまだ付い�
   const half = made({ adding: true });
   half.put("mine.txt", "自分の\n");
   await markRemoving(half.repo, half.root, { halfMade: true, own });
-  fs.writeFileSync(path.join(half.repo, ".git", "worktrees", "w", "locked"), "initializing");
+  fs.writeFileSync(path.join(half.admin, "locked"), "initializing");
   assert.equal(await half.touched(), true);
 });
 
@@ -201,13 +207,40 @@ test("途中で止まったものを残したら、欠けたファイルが戻�
     const problem = () => unfinishedProblem(t.repo, { root: t.root, branch: "x" });
     fs.rmSync(t.at("b.txt"));
     const text = (await problem()) ?? "";
-    assert.deepEqual([text.includes(t.root), /「x」.*足りないファイル.*戻すか、片付けて/.test(text)], [true, true], `${stage} ${text}`);
+    assert.deepEqual([text.includes(t.root), /「x」.*足りないファイルがあります（b\.txt）.*戻すか、片付けて.*ステージ/.test(text)], [true, true], `${stage} ${text}`);
     // 残すときに索引を作るので、Git や変更の画面からそのまま戻せる
     gitIn(t.root)("restore", "b.txt");
     assert.equal(await problem(), null, stage);
     fs.rmSync(t.at("b.txt"));
     assert.deepEqual([await problem(), await cutOffWorktree(t.repo, t.root)], [null, null], stage);
   }
+});
+
+test("取り出している本物の Git: 動いている間は索引のロックを外さず、強制終了したあとは外して、欠けたファイルを戻せるようにする", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { ...FILES, ".gitattributes": "z.txt filter=wait\n", "z.txt": "z\n" } });
+  // z.txt を書くところで待たせる
+  const waiting = path.join(repo, ".git", "waiting");
+  git("config", "filter.wait.smudge", `touch "${waiting}"; sleep 60; cat`);
+  const root = path.join(path.dirname(repo), "w");
+  const adding = spawn("git", ["worktree", "add", "-q", "-b", "x", root], { cwd: repo, detached: true, stdio: "ignore" });
+  const ended = new Promise((resolve) => adding.once("exit", resolve));
+  const lock = path.join(repo, ".git", "worktrees", "w", "index.lock");
+  const problem = async () => (await unfinishedProblem(repo, { root, branch: "x" })) ?? "";
+  try {
+    await until(() => fs.existsSync(waiting), 10_000);
+    assert.equal(await cutOffWorktree(repo, root), "adding");
+    await releaseCutOff(repo, root, { adding: true });
+    assert.match(await problem(), /途中です/);
+    assert.ok(fs.existsSync(lock));
+  } finally {
+    process.kill(-adding.pid!, "SIGKILL");
+    await ended;
+  }
+  git("config", "filter.wait.smudge", "cat");
+  await until(async () => /足りないファイルがあります（.*z\.txt/.test(await problem()), 10_000);
+  assert.ok(!fs.existsSync(lock));
+  gitIn(root)("restore", ".");
+  assert.deepEqual([await problem(), gitIn(root)("status", "--short")], ["", ""]);
 });
 
 test("途中で止まったものを残したあとで、利用者が消すと決めて（ステージして）消したファイルは、欠けたうちに数えない", async () => {
