@@ -150,6 +150,7 @@ const BEFORE_PRESS: [name: string, state: () => ChatRunState][] = [
   ["全体を止めている", () => ({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [reserved(), row("後ろ")], paused: true } })],
   ["予約の上に一時停止がある", () => ({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [reserved(), row("後ろ")], stops: [0] } })],
   ["起動したときの確かめが出ている", () => ({ ...queued(reserved({ wait: "restarted" }), row("後ろ")), gates: { ...initialRunState().gates, restart: { interrupted: false, queued: true } } })],
+  ["起動したときの確かめで、止まった作業を続けるかも聞いている", () => ({ ...queued(reserved({ wait: "restarted" }), row("後ろ")), gates: { ...initialRunState().gates, restart: { interrupted: true, queued: true } } })],
   ["止まった作業を再開するか聞いている", () => ({ ...queued(reserved(), row("後ろ")), gates: { ...initialRunState().gates, recovery: gateAt({ at: "asking" }) } })],
   ["つながるのを待っている", () => ({ ...queued(reserved(), row("後ろ")), gates: { ...initialRunState().gates, recovery: gateAt({ at: "wait", for: { kind: "online" }, then: "resume" }) } })],
 ];
@@ -158,7 +159,8 @@ const gateAt = (step: RecoveryGate["step"]): RecoveryGate => ({ reason: "reconne
 test.each(BEFORE_PRESS.flatMap(([before, state]) => AFTER_PRESS.map(([after, starts, events]) => [before, after, starts, state, events] as const)))("準備を待つ間に［移って始める］を押す（%s）→ %s → 準備が済んだら始まるか: %s", (before, _after, starts, state, events) => {
   const pressed = run(state(), [{ ...start, confirmed: true }]);
   // 押したら、止まった作業の再開はやめる（移した先で、前の場所の続きを頼まない）
-  assert.deepEqual([pressed.s.phase.kind, pressed.s.gates.recovery, kinds(pressed.effects)], ["idle", null, before.includes("聞いている") ? ["withdraw_ask"] : []]);
+  const forgot = before.includes("続けるかも") ? ["resume_pending"] : before.includes("再開するか") ? ["withdraw_ask"] : [];
+  assert.deepEqual([pressed.s.phase.kind, pressed.s.gates.recovery, pressed.s.gates.restart?.interrupted ?? false, kinds(pressed.effects)], ["idle", null, false, forgot]);
   // 確かめが出ていないときの答えは届かない
   if (events[0]?.type === "answer_restart" && !pressed.s.gates.restart) return;
   const later = run(pressed.s, events);

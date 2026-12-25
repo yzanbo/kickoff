@@ -14,6 +14,8 @@ export interface QueueView {
   stops: number[];
   /** いまの作業が終わっても止めておくか（止まった作業を再開している間だけ止めているなら false。終われば続けて送る） */
   paused: boolean;
+  /** 前の作業が止まって待つ予約が、いまの作業が終われば自動で移るか（見出しで、人の答えを待つ予約と分ける） */
+  reserved_follows?: true;
 }
 
 /** 応答が来なくても先回りをやめるまでの時間（失敗の知らせが届かないときの保険） */
@@ -33,7 +35,7 @@ export function queueViewOf(state: QueueState, pending: readonly QueueCommand[])
     const next = applyQueueCommand(box, command, NO_ENV);
     if (!isQueueReject(next)) box = next;
   }
-  return { messages: box.later, stops: box.stops, paused: staysPaused(state) };
+  return { messages: box.later, stops: box.stops, paused: staysPaused(state), ...(state.reserved_follows ? { reserved_follows: true } : {}) };
 }
 
 interface Pending {
