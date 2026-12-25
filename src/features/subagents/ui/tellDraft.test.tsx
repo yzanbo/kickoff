@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { makeAttachment } from "@shared/chat/testing";
 import { chatDrafts, forgetChatDrafts, useDraftedChatIds } from "@/features/chat/ui";
 import { useDraftFiles } from "@/features/composer/ui";
@@ -41,4 +41,24 @@ test("チャットを消したら、そのチャットのサブエージェン�
   await run(() => forgetChatDrafts(1));
   const { tellDraft, tellAttachments } = storage.settings;
   expect({ left: [...storedIds(tellDraft), ...storedIds(tellAttachments)], marked }).toEqual({ left: ["12:a"], marked: 0 });
+});
+
+test("添付のアップロードの途中でチャットを消したら、終わっても残さない（ほかのチャットの分は残す）", async () => {
+  installMemoryStorage();
+  useTestContributions([chatDrafts.item(tellDraftOwner)]);
+  const uploads: ((r: Response) => void)[] = [];
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => uploads.push(resolve)));
+  const files = new Map<number, ReturnType<typeof useDraftFiles>>();
+  function Part({ chatId, tell }: { chatId: number; tell: (f: ReturnType<typeof useDraftFiles>) => void }) {
+    tell(useDraftFiles(tellDraftOf(chatId, "up")));
+    return null;
+  }
+  await mount(() => [1, 2].map((id) => <Part key={id} chatId={id} tell={(f) => files.set(id, f)} />));
+  for (const id of [1, 2]) await run(() => files.get(id)!.addFiles([new File(["x"], "f.txt")]));
+  await vi.waitFor(() => expect(uploads).toHaveLength(2));
+  await run(() => forgetChatDrafts(1));
+  const saved = (id: number) => tellDraftOf(id, "up").read().attachments.length;
+  for (const done of uploads) await run(() => done(Response.json([makeAttachment("f")], { status: 201 })));
+  await vi.waitFor(() => expect(saved(2)).toBe(1));
+  expect(saved(1)).toBe(0);
 });

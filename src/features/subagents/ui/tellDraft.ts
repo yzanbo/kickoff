@@ -6,8 +6,12 @@ import { storage } from "./storage";
 
 const { tellDraft, tellAttachments } = storage.settings;
 
+/** このウィンドウで使った欄（添付のアップロードの途中だけだと、まだ何も残っていない） */
+const used = new Set<string>();
+
 export const tellDraftOf = (chatId: number, entryKey: string): ComposerDraft => {
   const key = `${chatId}:${entryKey}`;
+  used.add(key);
   return settingDraft(tellDraft(key), tellAttachments(key));
 };
 
@@ -18,7 +22,10 @@ export const tellDraftOwner: ChatDraftOwner = {
   marks: false,
   forget: (chatId) => {
     const prefix = `${chatId}:`;
-    const keys = new Set([tellDraft, tellAttachments].flatMap((f) => storedIds(f)).filter((id) => id.startsWith(prefix)));
-    for (const key of keys) clearDraft(tellDraftOf(chatId, key.slice(prefix.length)));
+    const keys = new Set([...used, ...[tellDraft, tellAttachments].flatMap((f) => storedIds(f))].filter((id) => id.startsWith(prefix)));
+    for (const key of keys) {
+      clearDraft(tellDraftOf(chatId, key.slice(prefix.length)));
+      used.delete(key);
+    }
   },
 };
