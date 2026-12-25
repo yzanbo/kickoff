@@ -7,7 +7,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Device from "expo-device";
 import type { PairingClaimResult, PairingPollResult } from "@shared/devices/types";
 import { hostNameOf } from "../lib/hosts";
-import { claimPairing, normalizeHostUrl, parsePairingLink, pollPairing, waitForPairing, type PairingTarget } from "../lib/pairing";
+import { claimPairing, normalizeHostUrl, parsePairingLink, pollPairing, waitForPairing, withdrawPairing, type PairingTarget } from "../lib/pairing";
 import { useHosts } from "../state/hosts";
 import { Button } from "../ui/Button";
 import { ui } from "../ui/theme";
@@ -58,11 +58,11 @@ export default function PairScreen() {
     setStep({ kind: "done" });
     router.replace(`/${encodeURIComponent(result.host_id)}`);
   });
-  // Mac の画面で答えるまで、少しずつ聞く
+  // Mac の画面で答えるまで、少しずつ聞く。その前に「やめる」を押した・画面を離れたら、頼みを取り下げる
   useEffect(() => {
     if (step.kind !== "waiting") return;
     const { target, claim } = step;
-    return waitForPairing(() => pollPairing(target.url, claim), setError, (result) => void settle(target.url, result));
+    return waitForPairing(() => pollPairing(target.url, claim), setError, (result) => void settle(target.url, result), () => void withdrawPairing(target.url, claim));
   }, [step]);
 
   if (step.kind === "waiting") {

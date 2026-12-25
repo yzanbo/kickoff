@@ -63,17 +63,26 @@ export async function pollPairing(url: string, claim: PairingClaimResult, fetchF
   return (await res.json()) as PairingPollResult;
 }
 
+/** 頼みを取り下げる（Mac の確かめを消し、すぐ頼み直せるように）。届かなくても投げない（Mac の画面で断るか、期限が切れれば消える） */
+export async function withdrawPairing(url: string, claim: PairingClaimResult, fetchFn: typeof fetch = fetch): Promise<void> {
+  await fetchFn(`${url}/pairing/requests/${encodeURIComponent(claim.request_id)}/withdraw`, {
+    method: "POST",
+    headers: { "content-type": "application/json", [API_VERSION_HEADER]: String(APP_API_VERSION) },
+    body: JSON.stringify({ secret: claim.secret }),
+  }).catch(() => {});
+}
+
 /** 答えを聞く間隔 */
 export const PAIRING_POLL_MS = 2_000;
 /** 答えが返ってこなくても、これだけたったら次を聞く（Expo の fetch には時間切れがない） */
 export const PAIRING_ANSWER_MS = 10_000;
 
 /**
- * 答えが出るまで、少しずつ聞き続ける（返す関数でやめる）。通信の失敗では待つのをやめず、tell で知らせて聞き直す（次に聞けたら null）。
+ * 答えが出るまで、少しずつ聞き続ける（返す関数でやめる。答えの出る前なら withdraw で頼みも取り下げる）。通信の失敗では待つのをやめず、tell で知らせて聞き直す（次に聞けたら null）。
  * 遅れて届いた答えも受ける（トークンは 1 回しか渡らないので、捨てると番号の出し直しになる）。
  * 本体は期限が切れたら expired を返すので、本体に届く限り、いつまでも待ち続けることはない
  */
-export function waitForPairing(poll: () => Promise<PairingPollResult>, tell: (error: string | null) => void, settle: (result: Exclude<PairingPollResult, { status: "pending" }>) => void, timers: Pick<Timers, "timer"> = realTimers): () => void {
+export function waitForPairing(poll: () => Promise<PairingPollResult>, tell: (error: string | null) => void, settle: (result: Exclude<PairingPollResult, { status: "pending" }>) => void, withdraw: () => void, timers: Pick<Timers, "timer"> = realTimers): () => void {
   let alive = true;
   let cancel = () => {};
   const stop = () => {
@@ -108,5 +117,9 @@ export function waitForPairing(poll: () => Promise<PairingPollResult>, tell: (er
     );
   };
   ask();
-  return stop;
+  return () => {
+    if (!alive) return;
+    stop();
+    withdraw();
+  };
 }

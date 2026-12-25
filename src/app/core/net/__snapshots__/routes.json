@@ -1552,6 +1552,10 @@
     "device": "none"
   },
   {
+    "route": "POST /pairing/requests/:requestId/withdraw",
+    "device": "none"
+  },
+  {
     "route": "PUT /api/chats/:chatId/auto-compact",
     "device": "none"
   },
