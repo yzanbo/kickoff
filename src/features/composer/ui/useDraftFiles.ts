@@ -37,8 +37,6 @@ export function useDraftFiles(draft?: ComposerDraft) {
   const [files, setFiles] = useState<PendingFile[]>(() => restore(draft?.read().attachments ?? []));
   const [dragging, setDragging] = useState(false);
   const draftRef = useLatest(draft);
-  /** 最後に残した（読んだ）添付の JSON（同じものを書き直さない・自分の書き換えの知らせを読み直さない） */
-  const written = useRef(JSON.stringify(uploadedOf(files)));
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -49,40 +47,42 @@ export function useDraftFiles(draft?: ComposerDraft) {
 
   // 残す先が変わったら（同じ入力欄で別のチャットへ）、その先に残した添付に入れ替える（描いている間に合わせる）
   const [draftId, setDraftId] = useState(draft?.id);
-  const [restored, setRestored] = useState<{ json: string } | null>(null);
+  const [restored, setRestored] = useState(() => ({ json: JSON.stringify(uploadedOf(files)) }));
+  /** 最後に残した（読んだ）添付の JSON（同じものを書き直さない・自分の書き換えの知らせを読み直さない）と、覚え始めた入れ替え */
+  const written = useRef({ from: restored, json: restored.json });
   if (draft?.id !== draftId) {
     setDraftId(draft?.id);
     const next = restore(draft?.read().attachments ?? []);
     setRestored({ json: JSON.stringify(uploadedOf(next)) });
     setFiles(next);
   }
-  // 入れ替えた添付は、その先に残してあるもの（書き直さない）。下の「残す」より先に覚え直す（描く中では ref に書かない）
-  useEffect(() => {
-    if (restored) written.current = restored.json;
-  }, [restored]);
 
-  // アップロードできた添付が変わったら残す（外した・送ったときは空にする）
+  // アップロードできた添付が変わったら残す（外した・送ったときは空にする）。入れ替えた添付は、その先に残してあるものなので書き直さない。
+  // 覚え直すのは入れ替えたときだけ（裏のタブから戻ったときにも覚え直すと、入れ替えた時の添付と比べ、そのあと足した・外した分を書き戻す）
   const uploadedJson = JSON.stringify(uploadedOf(files));
   useEffect(() => {
-    if (uploadedJson === written.current) return;
-    written.current = uploadedJson;
+    if (written.current.from !== restored) written.current = { from: restored, json: restored.json };
+    if (uploadedJson === written.current.json) return;
+    written.current.json = uploadedJson;
     draftRef.current?.write({ attachments: JSON.parse(uploadedJson) as Attachment[] });
-  }, [uploadedJson]);
+  }, [restored, uploadedJson]);
 
   // ほかの入力欄（同じチャットのノートの下の入力欄など）が書き換えたら、アップロードの途中のものは残したまま合わせる
-  // 見張り直すのは残す先（id）が変わったときだけ（店は同じ残す先なら同じもの）
+  // 見張り直すのは残す先（id）が変わったときだけ（店は同じ残す先なら同じもの）。裏のタブにいる間の書き換えは知らせを受けていないので、見張り始めるときにも合わせる
   const subscribeSaved = useEffectEvent((listener: () => void) => draft?.subscribe(listener));
-  useEffect(
-    () =>
-      subscribeSaved(() => {
-        const list = draftRef.current?.read().attachments ?? [];
-        const json = JSON.stringify(list);
-        if (json === written.current) return;
-        written.current = json;
-        setFiles((prev) => [...restore(list, prev), ...prev.filter((f) => !f.attachment && !f.error)]);
-      }),
-    [draft?.id],
-  );
+  useEffect(() => {
+    const sync = () => {
+      // 残す先のない欄は、合わせる相手がない（空とみなすと、裏から戻っただけで添付が消える）
+      if (!draftRef.current) return;
+      const list = draftRef.current.read().attachments;
+      const json = JSON.stringify(list);
+      if (json === written.current.json) return;
+      written.current.json = json;
+      setFiles((prev) => [...restore(list, prev), ...prev.filter((f) => !f.attachment && !f.error)]);
+    };
+    sync();
+    return subscribeSaved(sync);
+  }, [draft?.id]);
 
   // アップロードの途中は、タブを裏に回しても会話の欄を止めない（終わった添付を入力欄に入れるまで）
   const uploading = files.some((f) => !f.attachment && !f.error);
