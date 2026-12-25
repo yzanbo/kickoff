@@ -3,6 +3,7 @@ import "./SqlRunResult.css";
 import { DB_SQL_MAX_ROWS, type DbQueryResult } from "@shared/database/types";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { DataGrid } from "@/features/database/ui/table/DataGrid";
+import { useGridCell } from "@/features/database/ui/table/useGridCell";
 import { durationLabel } from "@/features/database/ui/dbFormat";
 import { runOutcome } from "./sqlResultLabels";
 import type { StatementRun } from "./sqlRuns";
@@ -48,7 +49,7 @@ export function RunResult({
   return (
     <div className="db-sql-result">
       {hasRows ? (
-        <DataGrid columns={r.columns} rows={r.rows} />
+        <ResultGrid result={r} />
       ) : (
         <p className="db-sql-note small">{r.affected != null ? `${r.affected.toLocaleString()} 行を変えました。` : "流しました。"}</p>
       )}
@@ -67,6 +68,12 @@ export function RunResult({
       </div>
     </div>
   );
+}
+
+/** 結果の表（選んだセルは、この表を出している間だけ持つ） */
+function ResultGrid({ result }: { result: DbQueryResult }) {
+  const cell = useGridCell(result.columns, result.rows.length);
+  return <DataGrid columns={result.columns} rows={result.rows} cell={cell} />;
 }
 
 /**

@@ -26,6 +26,7 @@ import { TableFilterField } from "./TableFilterField";
 import { TableRowDetail } from "./TableRowDetail";
 import type { TableEditsState } from "./useTableEdits";
 import type { useTableRows } from "./useTableRows";
+import { useGridCell, type GridCell } from "./useGridCell";
 
 /** つながった行へ移る先（外部キーの参照先・この行を指しているテーブル） */
 export interface RowLink {
@@ -63,15 +64,15 @@ export function TableData({
   onFilter: (filter: DbRowFilter | null) => void;
 }) {
   const client = useDbClient();
-  const [exact, setExact] = useState<number | "counting" | null>(null);
-  const [countError, setCountError] = useState<string>();
-  const [pickedRow, setPickedRow] = useState<number | null>(null);
+  // 正確な行数（まだ数えていなければ exact が null）。どの絞り込みの数かを一緒に持ち、数えている間に絞り込みが変わったら、あとから届いた数は使わない
+  const countKey = `${tab.key}\n${JSON.stringify(tab.filter ?? null)}`;
+  const [counted, setCounted] = useState<{ of: string; exact: number | "counting" | null; error?: string }>({ of: countKey, exact: null });
+  if (counted.of !== countKey) setCounted({ of: countKey, exact: null });
+  const { exact, error: countError } = counted;
   const [showDetail, setShowDetail] = useState(false);
   const menu = useContextMenu<{ row: number; col: number }>();
   const [importing, setImporting] = useState(false);
-  const [pickRequest, setPickRequest] = useState<{ row: number; col: number } | null>(null);
-  const filterKey = JSON.stringify(tab.filter ?? null);
-  useEffect(() => setExact(null), [tab.key, filterKey]);
+  const [revealRequest, setRevealRequest] = useState<GridCell | null>(null);
 
   const columns = detail?.columns.map((c) => c.name) ?? data.result?.columns.map((c) => c.name) ?? [];
   // 見出しの 🔑 主キー・↗ 外部キー
@@ -79,6 +80,8 @@ export function TableData({
   const result = data.result;
   const { edits, keyColumns, writable } = edit;
   const display = result ? displayRows(result.columns, result.rows, keyColumns, edits) : null;
+  const cell = useGridCell(result?.columns, display?.rows.length ?? 0);
+  const pickedRow = cell.picked?.row ?? null;
   // 残す: edit.change は描き直しごとに作り直すが、中で読むのはいちばん新しい変更なので、表は中身が変わったときだけ作り直す（決めたときにいまの change を呼ぶ）
   const changeRef = useLatest(edit.change);
   const gridEdit = useMemo((): DataGridEdit | undefined => {
@@ -100,21 +103,22 @@ export function TableData({
       },
     };
   }, [display, result, writable, changeRef]);
-  /** 行を足して、その行の頭のセルを選ぶ */
-  const addRow = () => {
+  /** 行を足し、足した初めの行の頭のセルを選んで見せる */
+  const addRows = (rows: Parameters<typeof addInserts>[1]) => {
+    edit.change((e) => addInserts(e, rows));
     if (!display) return;
-    edit.change((e) => addInserts(e, [{}]));
-    setPickRequest({ row: display.rows.length, col: 0 });
+    const first = { row: display.rows.length, col: 0 };
+    cell.setPicked(first);
+    setRevealRequest(first);
   };
 
   const count = async () => {
-    setExact("counting");
-    setCountError(undefined);
+    setCounted({ of: countKey, exact: "counting" });
+    const settle = (next: { exact: number | null; error?: string }) => setCounted((prev) => (prev.of === countKey ? { of: countKey, ...next } : prev));
     try {
-      setExact((await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/count", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, name: tab.name, filter: data.filter } })).count);
+      settle({ exact: (await dbApi("POST /api/projects/:projectId/db-connections/:connectionId/count", { ...dbAt(client.projectId, connection.id, worktree), body: { path: tab.path, name: tab.name, filter: data.filter } })).count });
     } catch (e) {
-      setCountError(errorMessage(e));
-      setExact(null);
+      settle({ exact: null, error: errorMessage(e) });
     }
   };
   /** 絞り込みに条件を足す（WHERE の文で絞っていたら、条件に切り替える） */
@@ -137,7 +141,7 @@ export function TableData({
   return (
     <div className="db-table-data">
       <TableFilterField columns={columns} applied={tab.filter} onApply={onFilter} />
-      {detail && <TableEditBar state={edit} connection={connection} onAddRow={addRow} onImportCsv={() => setImporting(true)} />}
+      {detail && <TableEditBar state={edit} connection={connection} onAddRow={() => display && addRows([{}])} onImportCsv={() => setImporting(true)} />}
       <div className="db-table-body">
         {result && display && (
           <DataGrid
@@ -145,10 +149,10 @@ export function TableData({
             rows={display.rows}
             sort={data.sort}
             onSort={data.sortBy}
-            onPickRow={setPickedRow}
+            cell={cell}
             onCellMenu={(e, row, col) => menu.open(e, { row, col })}
             edit={gridEdit}
-            pickRequest={pickRequest}
+            revealRequest={revealRequest}
             keys={keys}
           />
         )}
@@ -213,10 +217,7 @@ export function TableData({
           table={tab.name}
           columns={columns}
           room={DB_EDITS_MAX - edit.counts.total}
-          onImport={(rows) => {
-            edit.change((e) => addInserts(e, rows));
-            if (display) setPickRequest({ row: display.rows.length, col: 0 });
-          }}
+          onImport={addRows}
           onClose={() => setImporting(false)}
         />
       )}

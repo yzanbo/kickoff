@@ -89,7 +89,7 @@
   "src/features/database/ui/sql/useSqlTabLife.ts": "タイマーか描く順番",
   "src/features/database/ui/state/dbClientRequests.ts": "React の外の店か登録表",
   "src/features/database/ui/state/resultBudget.ts": "React の外の店か登録表",
-  "src/features/database/ui/table/DataGrid.tsx": "スクロールの位置、画面の要素の大きさ",
+  "src/features/database/ui/table/DataGrid.tsx": "スクロールの位置、ピント",
   "src/features/database/ui/table/TableData.tsx": "読み込みの答え",
   "src/features/database/ui/table/TableFilterField.tsx": "0117 でなくす",
   "src/features/database/ui/table/TableView.tsx": "読み込みの答え",

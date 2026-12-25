@@ -4,11 +4,13 @@ import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type K
 import type { DbColumnInfo, DbSort, DbValue } from "@shared/database/types";
 import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { useSizeObserver } from "@/foundation/ui/hooks/useSizeObserver";
 import { cx } from "@/foundation/ui/lib/cx";
 import { cellCopyText, cellKind, cellText } from "@/features/database/ui/dbFormat";
 import { databaseKeys } from "@/features/database/ui/keys";
 import type { ColumnKeys } from "./dbRowTools";
 import { editableText, type TableCellState, type TableRowState } from "./tableEdits";
+import type { GridCell, GridCellState } from "./useGridCell";
 import { COLUMN_WIDTH, INDEX_WIDTH, ROW_HEIGHT, colLeft, scrollToReveal, visibleRange } from "./gridWindow";
 
 /** 行の番号の列はいつもグリッドの 1 列目 */
@@ -42,10 +44,10 @@ export function DataGrid({
   onSort,
   rowOffset = 0,
   className,
-  onPickRow,
+  cell,
   onCellMenu,
   edit,
-  pickRequest,
+  revealRequest,
   keys,
 }: {
   columns: DbColumnInfo[];
@@ -55,38 +57,22 @@ export function DataGrid({
   /** 行の番号の始まり（テーブルの続きを読んだとき。0 なら 1 から） */
   rowOffset?: number;
   className?: string;
-  onPickRow?: (row: number | null) => void;
+  /** 選んでいるセルと書き直し中の欄（置く側が useGridCell で持つ） */
+  cell: GridCellState;
   onCellMenu?: (e: React.MouseEvent, row: number, col: number) => void;
   edit?: DataGridEdit;
-  /** このセルを選んで見せる（足した行など。新しい物を渡すたびに） */
-  pickRequest?: { row: number; col: number } | null;
+  /** このセルを見える所に出し、表にピントを置く（足した行など。新しい物を渡すたびに） */
+  revealRequest?: GridCell | null;
   /** 見出しに 🔑 主キー・↗ 外部キーを出す列（テーブルのタブだけ。SQL の結果はどのテーブルの列か分からないので渡さない） */
   keys?: ColumnKeys;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 400, left: 0, width: 1200 });
-  const [picked, setPicked] = useState<{ row: number; col: number } | null>(null);
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const measure = () => setView({ top: el.scrollTop, height: el.clientHeight, left: el.scrollLeft, width: el.clientWidth });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  const [editing, setEditing] = useState<{ row: number; col: number; text: string; initial: string } | null>(null);
+  const { picked, setPicked, editing, setEditing } = cell;
+  // 見えている範囲は、スクロールバーを除いた中の大きさで決める
+  const sizeRef = useSizeObserver<HTMLDivElement>((_, el) => setView({ top: el.scrollTop, height: el.clientHeight, left: el.scrollLeft, width: el.clientWidth }));
   // 決めるのを 1 回にする（Enter で決めたあと、欄が消えるときの blur で二度決めない）
   const editingRef = useLatest(editing);
-  // 結果が変わったら選んだセルを外す（書き直しで行が描き直されても、列が同じなら残す）
-  useEffect(() => {
-    setPicked(null);
-    setEditing(null);
-  }, [columns]);
-  useEffect(() => {
-    if (picked && picked.row >= rows.length) setPicked(null);
-  }, [rows.length, picked]);
-  useEffect(() => onPickRow?.(picked?.row ?? null), [picked?.row, onPickRow]);
 
   const { first, last, colFirst, colLast } = visibleRange(view, rows.length, columns.length);
   /** 描く列（グリッドの何列目かを指定するので、描かない列の場所は空いたまま幅を保つ） */
@@ -103,15 +89,14 @@ export function DataGrid({
   };
 
   // 頼まれたときだけ（行が増えたあとに描かれる）
-  const applyPickRequest = useEffectEvent((request: NonNullable<typeof pickRequest>) => {
+  const applyRevealRequest = useEffectEvent((request: GridCell) => {
     if (request.row >= rows.length) return;
-    setPicked(request);
     reveal(request.row, request.col);
     scroller.current?.focus();
   });
   useEffect(() => {
-    if (pickRequest) applyPickRequest(pickRequest);
-  }, [pickRequest]);
+    if (revealRequest) applyRevealRequest(revealRequest);
+  }, [revealRequest]);
 
   /** セルの書き直しを始める（書き換えられないセルなら何もしない） */
   const startEdit = (row: number, col: number) => {
@@ -162,7 +147,10 @@ export function DataGrid({
 
   return (
     <div
-      ref={scroller}
+      ref={(el) => {
+        scroller.current = el;
+        return sizeRef(el);
+      }}
       className={cx("db-grid", className)}
       style={template}
       tabIndex={0}
