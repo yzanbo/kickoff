@@ -106,11 +106,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     closing: jobs,
   });
   // 作業場所を移してから送る予約のうち、タスクの依頼
-  const reserved = createReservedRequests({ runner, taskOf: (id) => service.tasks.byId(id) });
-  deps.chat.provideResumeHold((chatId) => {
-    const chat = store.chats.get(chatId);
-    return chat !== undefined && reserved.holdsResume(lineageUpward(store.chats, chat));
-  });
+  const reserved = createReservedRequests({ runner, taskOf: (id) => service.tasks.byId(id), cancels: (plan, chatId) => stoppedWork.cancels(plan, chatId) });
+  deps.chat.provideResumeHold(reserved.holdsResume);
   const chats = createTaskChats({
     service,
     chats: store.chats,
@@ -143,6 +140,11 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       return chat ? chatName(chat, "ui") : null;
     },
     projectName: (id: number) => projectOf(id)?.name ?? null,
+    freeFor: (chatId: number, task: { id: number; project_id: number }) => {
+      const chat = store.chats.get(chatId);
+      if (chat?.project_id !== task.project_id) return false;
+      return (chats.linkOf(chat)?.task.id ?? task.id) === task.id;
+    },
   };
   const edits = createTaskEdits(service, k.clock, names, stoppedWork);
   let worktrees: TaskWorktreesSource | null = null;
@@ -218,6 +220,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     subscribe: (fn) => k.bus.subscribe(fn),
     publish: (e) => k.bus.publish(e),
     moveOf: reserved.moveOf,
+    reservedChatIds: () => runner.allReservations().map(({ chatId }) => chatId),
     taskOfChat: (id) => {
       const chat = store.chats.get(id);
       return chat ? (chats.linkOf(chat)?.task ?? null) : null;

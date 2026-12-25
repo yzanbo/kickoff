@@ -1,21 +1,23 @@
 // 作業場所を移してから送る予約のうち、タスクの依頼（頼むボタンの印のある行）: 頼んだことにして移すのを、送るときまで遅らせる分と、取りやめたら戻すもの。
 // つなぎ替える・外す前に取りやめる・古くなったものを外す・予約の間、前の作業を頼まれたチャットの自動の再開を保留にする・1 件の画面に出す移す先
-import type { Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { staleRequestNotice } from "@shared/tasks/requests";
 import type { TaskChatMove } from "@shared/tasks/startDraft";
 import type { ChatRunner } from "@/features/chat/core/index";
 import type { TaskRow } from "./db/tasks";
 import { isCurrentRequest, requestMarkOf, type TaskRequestMark } from "./requestMark";
+import type { StoppedWorkPlan } from "./stoppedWorkModel";
 
 export interface ReservedRequestDeps {
   runner: Pick<ChatRunner, "reservationOf" | "allReservations" | "cancelReservations" | "requireNoReservation" | "dropOutdated">;
   taskOf(taskId: number): TaskRow | undefined;
+  /** その予約を送るときに、そのチャットの止まった作業も取り消すか（stoppedWork.ts の cancels） */
+  cancels(plan: StoppedWorkPlan, chatId: number): boolean;
 }
 
 export type ReservedRequests = ReturnType<typeof createReservedRequests>;
 
-export function createReservedRequests({ runner, taskOf }: ReservedRequestDeps) {
+export function createReservedRequests({ runner, taskOf, cancels }: ReservedRequestDeps) {
   const current = (mark: TaskRequestMark): boolean => isCurrentRequest(mark, taskOf(mark.task_id));
   /** chatIds のうち、which に当たるタスクの依頼の予約があるもの */
   const heldBy = (chatIds: readonly number[], which: (taskId: number) => boolean): number[] =>
@@ -53,17 +55,15 @@ export function createReservedRequests({ runner, taskOf }: ReservedRequestDeps) 
         if (mark && !current(mark)) runner.dropOutdated(chatId, row.id, staleRequestNotice(mark.task_number));
       }
     },
-    /** 予約中のタスクの、前の作業を頼まれたチャットかその子孫か（upward = 自分から上への家系）。自動で再開すると、同じタスクを 2 つのチャットが作業する */
-    holdsResume(upward: Iterable<Pick<Chat, "id">>): boolean {
-      const replaced = new Set(
-        runner.allReservations().flatMap(({ row }) => {
-          const mark = requestMarkOf(row);
-          return mark?.reserved?.cancel && current(mark) ? [mark.reserved.cancel.worker] : [];
-        }),
-      );
-      if (replaced.size === 0) return false;
-      for (const { id } of upward) if (replaced.has(id)) return true;
-      return false;
+    /**
+     * 予約中のタスクの、前の作業を頼まれたチャットの家系で止まっている、そのタスクの作業か（自動で再開すると、同じタスクを 2 つのチャットが作業する）。
+     * 送るときに取り消すものと同じ決まりで見る（待つ間にそのチャットへ頼んだ、ほかの作業の再開は止めない）
+     */
+    holdsResume(chatId: number): boolean {
+      return runner.allReservations().some(({ row }) => {
+        const mark = requestMarkOf(row);
+        return mark?.reserved?.cancel ? current(mark) && cancels(mark.reserved.cancel, chatId) : false;
+      });
     },
     /** そのチャットの、まだ移っていない予約の移す先（なければ null） */
     moveOf(chatId: number): TaskChatMove | null {
@@ -102,6 +102,8 @@ export interface ReservedMoveWatchDeps {
   moveOf(chatId: number): TaskChatMove | null;
   /** つながっているタスク（なければ null） */
   taskOfChat(chatId: number): Pick<TaskRow, "project_id" | "number"> | null;
+  /** 見張りを始めるときに、もう予約のあるチャット（起動する前に予約したもの。覚えておかないと、初めに届く取りやめの知らせを「変化なし」と見る） */
+  reservedChatIds(): readonly number[];
 }
 
 /**
@@ -111,6 +113,10 @@ export interface ReservedMoveWatchDeps {
 export function watchReservedMoves(d: ReservedMoveWatchDeps): () => void {
   // 予約のあるチャットの、最後に見た移す先
   const seen = new Map<number, string>();
+  for (const id of d.reservedChatIds()) {
+    const move = d.moveOf(id);
+    if (move) seen.set(id, JSON.stringify(move));
+  }
   const touched = new Set<number>();
   let stopped = false;
   const flush = () => {

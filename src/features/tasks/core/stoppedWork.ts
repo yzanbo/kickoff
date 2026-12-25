@@ -24,12 +24,26 @@ export interface TaskStoppedWork {
   mark(taskId: number, chatId: number): void;
   /** 取り消す（トランザクションを確定したあとで呼ぶ。取り消さなければ null） */
   cancel(plan: StoppedWorkPlan | null): void;
+  /** いま取り消すなら、そのチャットの止まった作業も取り消すか（予約して頼んでいる間、自動の再開を待たせるチャットを、送るときに取り消すものとそろえる） */
+  cancels(plan: StoppedWorkPlan, chatId: number): boolean;
   /** そのチャットの待っている再開をみなやめる（送信待ちも止めて残す。作業中のものは除く）。やめた件数を返す */
   dropWaiting(chatIds: readonly number[]): number;
 }
 
 export function createTaskStoppedWork(d: TaskStoppedWorkDeps): TaskStoppedWork {
   const marks = createWorkChainMarks(d.db);
+  /** 取り消すチャット（前の作業を頼まれたチャットがもうなければ空） */
+  const targetsOf = (plan: StoppedWorkPlan): number[] => {
+    const worker = d.chats.get(plan.worker);
+    if (!worker) return [];
+    const family = [worker, ...descendantsOf(d.chats, worker.id)].map((c) => ({
+      id: c.id,
+      parentId: c.parent_chat_id,
+      stopped: d.runner.stoppedWork(c.id),
+      creatorChain: d.chats.creatorChain(c.id),
+    }));
+    return chatsToCancel(family, plan, marks.of(plan.taskId));
+  };
   return {
     mark(taskId, chatId) {
       const chain = d.runner.workChainOf(chatId);
@@ -41,22 +55,16 @@ export function createTaskStoppedWork(d: TaskStoppedWorkDeps): TaskStoppedWork {
       try {
         const worker = d.chats.get(plan.worker);
         if (!worker) return;
-        const family = [worker, ...descendantsOf(d.chats, worker.id)].map((c) => ({
-          id: c.id,
-          parentId: c.parent_chat_id,
-          stopped: d.runner.stoppedWork(c.id),
-          creatorChain: d.chats.creatorChain(c.id),
-        }));
-        const marked = marks.of(plan.taskId);
-        const cancelled = chatsToCancel(family, plan, marked);
+        const cancelled = targetsOf(plan);
         for (const id of cancelled) d.runner.forgetStoppedWork(id);
         if (plan.note === null) return;
         const text = movedWhileStoppedNote(plan.number, plan.note);
-        for (const id of chatsToNote(cancelled, plan, d.runner.workChainOf(worker.id), marked)) d.note(id, plan.taskId, text);
+        for (const id of chatsToNote(cancelled, plan, d.runner.workChainOf(worker.id), marks.of(plan.taskId))) d.note(id, plan.taskId, text);
       } catch (err) {
         d.log.warn("止まった作業を取り消せませんでした", err);
       }
     },
+    cancels: (plan, chatId) => targetsOf(plan).includes(chatId),
     dropWaiting: (chatIds) => chatIds.filter((id) => d.runner.dropWaiting(id)).length,
   };
 }

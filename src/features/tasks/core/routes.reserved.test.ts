@@ -3,6 +3,7 @@
 // 予約そのものの動きは chat の runner.reservation.test.ts と app の scenarios/moveReservation.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { RESUME_PROMPT } from "@shared/chat/prompts";
 import type { TaskStartDraft } from "@shared/tasks/startDraft";
 import type { NewTaskChatBody, StartTaskChatBody, TaskPatch } from "@shared/tasks/types";
 import { chatOf, isBusy, noticesOf, untilIdle } from "@/features/chat/core/testing";
@@ -262,4 +263,74 @@ test("実装した作業場所へ移す予約があるチャットには、移�
   await untilIdle(t, id, SLOW);
   assert.equal((await chatOf(t, id)).worktree_path, wt);
   assert.deepEqual((await t.detail()).reviews.map((r) => [r.side, r.worktree_path]), [["impl", wt]]);
+});
+
+test("止まって待つ予約があるチャットへ「いまのまま」で頼むと、手が空いていてもその後ろに並び、移った先で始まる", async () => {
+  const t = await prepare();
+  await t.waiting(1);
+  const made = await t.api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: t.projectId }, body: { branch: "feat/a" } });
+  const wt = made.body.find((w) => w.branch === "feat/a")!.path;
+  const id = t.chat("実装");
+  const release = await t.busy(id);
+  await t.api("POST /api/chats/:chatId/workplace", { params: { chatId: id }, body: { worktree_path: wt } });
+  await t.stopped(id);
+  release();
+  const asked = await t.startChat(1, { chat_id: id, text: "実装して", kind: "execute" });
+  assert.deepEqual([asked.status, asked.body.result, t.provider.prompts.includes("実装して"), (await t.detail()).impl_workplace.recorded], [200, "queued", false, false]);
+  await t.runner.startReservation(id, t.row(id)?.id ?? "");
+  await until(() => t.provider.prompts.at(-1) === "実装して", SLOW);
+  await untilIdle(t, id, SLOW);
+  const { impl_workplace: impl } = await t.detail();
+  assert.deepEqual([(await chatOf(t, id)).worktree_path, impl.kind === "worktree" && impl.worktree_path], [wt, wt]);
+});
+
+test("予約して頼んだあとに前の担当へ頼んだ別の作業は、通信が切れても自動で再開し、予約を送っても取り消さない", async () => {
+  const t = await prepare();
+  await t.waiting(1);
+  await t.patch(1, { state: "implementing", via: "start" });
+  const [before, next] = [t.chat("前の担当"), t.chat("次の担当")];
+  await t.startChat(1, { chat_id: before, text: "続けて", kind: "continue" });
+  await untilIdle(t, before);
+  const release = await t.busy(next);
+  await t.startChat(1, { chat_id: next, text: "こちらで続けて", kind: "continue", move: move("task/0001") });
+  await t.stopped(next);
+  release();
+  const reservedAt = t.k.clock.iso();
+  await until(() => t.k.clock.iso() > reservedAt);
+  /** 前の担当へ別の作業を頼み、通信が切れて再開を待つまで待つ */
+  const cutOff = async (text: string) => {
+    t.network.online = false;
+    t.provider.networkFailures = 1;
+    await t.send(before, text);
+    await until(() => t.runner.live(before).reconnect !== null);
+  };
+  await cutOff("別の相談");
+  t.network.online = true;
+  await until(() => t.provider.prompts.at(-1)?.startsWith(RESUME_PROMPT) === true && t.runner.stoppedWork(before) === null, SLOW);
+  await untilIdle(t, before);
+  await cutOff("別の相談の続き");
+  await t.runner.startReservation(next, t.row(next)?.id ?? "");
+  await t.done(next);
+  assert.deepEqual([t.provider.prompts.at(-1), t.runner.stoppedWork(before) !== null], ["こちらで続けて", true]);
+});
+
+test("取りやめたとき、待つ間にほかのタスクへつないだ前の担当は戻さず、待つ間に記録した実装の作業場所は残す", async () => {
+  const t = await prepare();
+  await t.waiting(1);
+  await t.waiting(2);
+  await t.patch(1, { state: "implementing", via: "start" });
+  const [before, next] = [t.chat("前の担当"), t.chat("次の担当")];
+  await t.startChat(1, { chat_id: before, text: "続けて", kind: "continue" });
+  await untilIdle(t, before);
+  const release = await t.busy(next);
+  await t.startChat(1, { chat_id: next, text: "こちらで続けて", kind: "continue", move: move("task/0001") });
+  assert.equal((await t.link(2, before, true)).status, 201);
+  const made = await t.api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: t.projectId }, body: { branch: "feat/a" } });
+  const wt = made.body.find((w) => w.branch === "feat/a")!.path;
+  assert.equal((await t.api("PUT /api/projects/:projectId/tasks/:number/impl-workplace", { params: { projectId: t.projectId, number: 1 }, body: { kind: "worktree", worktree_path: wt } })).status, 200);
+  assert.equal((await t.cancel(next)).status, 200);
+  const { task, impl_workplace: impl } = await t.detail();
+  assert.deepEqual([task.state, task.worker_chat_id, impl.kind === "worktree" && impl.worktree_path], ["implementing", null, wt]);
+  release();
+  await untilIdle(t, next);
 });

@@ -33,6 +33,15 @@ test("取り消すきっかけ: 青の状態で人が移す・作業を頼まれ
   );
 });
 
+test("予約して頼んだとき: 予約したあとに始まった、このタスクの印のない作業は残す。印のあるもの・予約する前に始まったもの・時刻が同じものは取り消す", () => {
+  const reservedAt = "2026-12-01T11:00:00.000Z";
+  const chainAt = (id: string, started_at: string): WorkChain => ({ id, started_at });
+  const cancelled = (chain: WorkChain | null, marked: string[] = []) =>
+    chatsToCancel([{ id: 1, parentId: null, stopped: { chain }, creatorChain: null }], { workerAt: WORKER_AT, reservedAt, except: 2 }, new Set(marked)).length === 1;
+  const later = chainAt("later", "2026-12-01T12:00:00.000Z");
+  assert.deepEqual([cancelled(later), cancelled(later, ["later"]), cancelled(chainAt("before", "2026-12-01T10:30:00.000Z")), cancelled(chainAt("same", reservedAt)), cancelled(null)], [false, true, true, true, true]);
+});
+
 test("取り消すきっかけ: 人の番の状態から・作業を頼まれたチャットがない・同じチャットの［続ける］・作業を頼まれたチャットとその子孫の AI の移し・空になっただけでは取り消さない", () => {
   const table: [string, PlanTask, PlanTask, CancelBy][] = [
     ["人の番の状態のボタンで頼んで青へ移す", task("impl_waiting", null), task("impl_step_writing", 2), USER],

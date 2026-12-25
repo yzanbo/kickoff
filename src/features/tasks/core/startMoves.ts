@@ -13,6 +13,7 @@ import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
+import type { EditNames } from "./edits";
 import type { ReservedRequest } from "./requestMark";
 import type { TaskService } from "./service";
 import type { TaskStateMoves } from "./stateMoves";
@@ -29,7 +30,8 @@ export interface StartMoveUndo {
   from: TaskState;
   to: TaskState;
   prevChangedAt: string;
-  prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null };
+  /** 前の実装の作業場所（予約は送るときに記録するので、取りやめるときに戻すものがない = null。待つ間に人が記録した場所を消さない） */
+  prevImplWorkplace: { kind: TaskWorkplaceKind | null; worktree_path: string | null } | null;
   /** 頼む前の作業を頼まれたチャットと、そのチャットになった時刻・いまの依頼の番号（出した番号は戻さない） */
   prevWorker: { id: number | null; at: string | null; request: number | null };
   /** 移す前の「✓ 待ちが終わりました」の時刻と、そのときの待ち（送れるまでに待ちが変わっていたら、「✓」は戻さない） */
@@ -54,6 +56,7 @@ export function createStartMoves(
   stopped: TaskStoppedWork,
   moves: TaskStateMoves,
   workers: ReturnType<typeof createWorkerEdits>,
+  { freeFor }: Pick<EditNames, "freeFor">,
 ) {
   const waitIdsOf = (t: TaskRow): number[] => s.waits.list(t.id).map((w) => w.id);
 
@@ -91,7 +94,7 @@ export function createStartMoves(
         if (isFixButton(t.state, kind) && checkedFixIdsOf(t.state, s.reviews.listFindings(t.id)).length === 0) throw new Conflict(NO_FIX_CHECKS);
         const to = button.moveTo ?? t.state;
         const now = clock.iso();
-        const prev = { from: t.state, to, prevChangedAt: t.state_changed_at, prevImplWorkplace: { kind: t.impl_workplace_kind, worktree_path: t.impl_worktree_path } };
+        const prev = { from: t.state, to, prevChangedAt: t.state_changed_at, prevImplWorkplace: opts.reserved ? null : { kind: t.impl_workplace_kind, worktree_path: t.impl_worktree_path } };
         const moved =
           button.moveTo !== null
             ? moves.moveInTx(t, to, { actor, now, reason: null, via: "start", implWorkplace: opts.implWorkplace })
@@ -100,7 +103,8 @@ export function createStartMoves(
         const request = issued.last_request_number;
         const { row, released } = workers.applyWorker(issued, workerOnMove(t.state, to, { actor: "user", via: "start", chatId: opts.chatId }), { kind: "button", request }, now, { keepOthers: opts.reserved });
         const undo = { taskId: t.id, request, ...prev, prevWorker: { id: t.worker_chat_id, at: t.worker_chat_at, request: t.request_number }, prevWaits: { endedAt: t.waits_ended_at, ids: waitIdsOf(t) }, eventIds: moved.eventIds };
-        return { row, request, undo, cancel: cancelPlanOf(t, row, { actor: "user" }), released };
+        const cancel = cancelPlanOf(t, row, { actor: "user" });
+        return { row, request, undo, cancel: cancel && opts.reserved ? { ...cancel, reservedAt: now } : cancel, released };
       },
       "immediate",
     );
@@ -119,7 +123,7 @@ export function createStartMoves(
    * 頼むボタンで移したのを取り消した行（もうその依頼でなければ null。待つところがないので、ほかの書き込みと 1 つのトランザクションにできる。控えと知らせは呼ぶ側が出す）。
    * 移す前の状態へ戻し、足した記録・実装の作業場所・作業を頼まれたチャットといまの依頼の番号を戻す（出した番号は戻さない）。その間にほかで移した・
    * ほかのチャットに頼み直した（［続ける］は前後の状態が同じなので、依頼の番号も見る）なら何もしない。戻すチャットが、その間にほかのタスクの作業を
-   * 頼まれていれば、空にする（1 つのチャットが作業を頼まれるのは 1 つのタスクだけ）。
+   * 頼まれた・ほかのタスクにつながった・別のプロジェクトへ移った・消えたなら、空にする（このタスクの作業をしないチャットで、ロックしないため）。
    * 入ったときに作った・確定したステップのリストと完了条件の印・修正の記録は残す（空のリストと記録は次に入ったときに使い回し、確定と印は書き換えを止めない記録なので）
    */
   function undoStartMove(project: Project, number: number, undo: StartMoveUndo): TaskRow | null {
@@ -129,7 +133,8 @@ export function createStartMoves(
         const t = s.tasks.get(project.id, number);
         if (!t || t.id !== undo.taskId || t.request_number !== undo.request || t.state !== undo.to) return null;
         const { id, at, request } = undo.prevWorker;
-        const worker = id !== null && s.tasks.workedBy([id]).some((o) => o.id !== t.id) ? { id: null, at: null, request: null } : { id, at, request };
+        const taken = id !== null && (!freeFor(id, t) || s.tasks.workedBy([id]).some((o) => o.id !== t.id));
+        const worker = taken ? { id: null, at: null, request: null } : { id, at, request };
         s.records.events.removeByIds(t.id, undo.eventIds);
         const { endedAt, ids } = undo.prevWaits;
         // 戻すのは、実装を始めて消えた分だけ（ほかの移しでは消さないので、空なら送っている間に人が開いて消したもの）
@@ -137,8 +142,7 @@ export function createStartMoves(
         return s.tasks.update(t.id, {
           state: undo.from,
           state_changed_at: undo.prevChangedAt,
-          impl_workplace_kind: undo.prevImplWorkplace.kind,
-          impl_worktree_path: undo.prevImplWorkplace.worktree_path,
+          ...(undo.prevImplWorkplace ? { impl_workplace_kind: undo.prevImplWorkplace.kind, impl_worktree_path: undo.prevImplWorkplace.worktree_path } : {}),
           worker_chat_id: worker.id,
           worker_chat_at: worker.at,
           request_number: worker.request,

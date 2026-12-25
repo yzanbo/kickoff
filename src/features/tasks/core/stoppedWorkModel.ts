@@ -20,6 +20,8 @@ export interface StoppedWorkPlan {
   workerAt: string | null;
   /** 人が状態を移したときの移した先（前の作業を頼まれたチャットと取り消したチャットの次の実行に一度だけ添える。ほかは null） */
   note: TaskState | null;
+  /** 予約して頼んだ時刻（取り消すのは送るとき。このあとに始まった、このタスクの印のない作業は、代わったチャットに頼んだほかの作業なので残す。予約でなければ省く） */
+  reservedAt?: string;
   /** 取り消さないチャット（新しく作業を頼まれたチャット。いま頼んだ依頼まで止めないため。なければ null） */
   except: number | null;
 }
@@ -39,9 +41,9 @@ export function cancelPlanOf(before: PlanTask, after: PlanTask, by: CancelBy): S
   return replaced || (by.actor === "ai" && !by.underWorker && moved) ? { ...plan, note: null } : null;
 }
 
-/** 取り消さない側の一続きの作業か: 作業を頼まれたチャットになった時刻より前に始まり、このタスクの印のないもの（分からない・時刻が同じなら取り消す側） */
-const keptChain = (chain: WorkChain | null, workerAt: string | null, marked: ReadonlySet<string>): boolean =>
-  chain !== null && workerAt !== null && chain.started_at < workerAt && !marked.has(chain.id);
+/** 取り消さない側の一続きの作業か: 作業を頼まれたチャットになった時刻より前か、予約して頼んだ時刻よりあとに始まり、このタスクの印のないもの（分からない・時刻が同じなら取り消す側） */
+const keptChain = (chain: WorkChain | null, { workerAt, reservedAt }: Pick<StoppedWorkPlan, "workerAt" | "reservedAt">, marked: ReadonlySet<string>): boolean =>
+  chain !== null && !marked.has(chain.id) && ((workerAt !== null && chain.started_at < workerAt) || (reservedAt !== undefined && chain.started_at > reservedAt));
 
 /** 前の作業を頼まれたチャットとその子孫の 1 件 */
 export interface FamilyChat {
@@ -59,11 +61,11 @@ export interface FamilyChat {
  * その中で AI がこのタスクの青の状態へ移したことも作業の書き込みをしたこともない（marked にない）ものだけ（ボタンの依頼が送信待ちのあいだにしていた、
  * ほかの作業など。子孫も同じに見る）。ただし AI が一続きの作業の中で create_chat で作った子チャット（その下に AI が作った孫も）は、作ったほうの
  * 一続きの作業が取り消す側なら、始まった時によらず取り消す（頼まれたチャットになる前に子チャットへ渡した作業を残さないため）。
- * 一続きの作業が分からないもの・時刻が同じものは、頼まれる前とは言えないので取り消す
+ * 一続きの作業が分からないもの・時刻が同じものは、頼まれる前とは言えないので取り消す。予約して頼んだあとに始まった、印のない作業も残す（reservedAt）
  */
-export function chatsToCancel(family: readonly FamilyChat[], plan: Pick<StoppedWorkPlan, "workerAt" | "except">, marked: ReadonlySet<string>): number[] {
+export function chatsToCancel(family: readonly FamilyChat[], plan: Pick<StoppedWorkPlan, "workerAt" | "reservedAt" | "except">, marked: ReadonlySet<string>): number[] {
   const byId = new Map(family.map((c) => [c.id, c]));
-  const kept = (chain: WorkChain | null): boolean => keptChain(chain, plan.workerAt, marked);
+  const kept = (chain: WorkChain | null): boolean => keptChain(chain, plan, marked);
   // 作ったほうの一続きの作業が取り消す側か（作ったほうのチャットも AI が作ったものなら、そのチャットの作業はどれも取り消す側）
   const createdOnCancelSide = (c: FamilyChat): boolean => {
     const parent = c.parentId === null ? undefined : byId.get(c.parentId);
@@ -83,10 +85,10 @@ export function chatsToCancel(family: readonly FamilyChat[], plan: Pick<StoppedW
  */
 export function chatsToNote(
   cancelled: readonly number[],
-  plan: Pick<StoppedWorkPlan, "worker" | "workerAt">,
+  plan: Pick<StoppedWorkPlan, "worker" | "workerAt" | "reservedAt">,
   workerChain: WorkChain | null,
   marked: ReadonlySet<string>,
 ): number[] {
-  const worker = keptChain(workerChain, plan.workerAt, marked) ? [] : [plan.worker];
+  const worker = keptChain(workerChain, plan, marked) ? [] : [plan.worker];
   return [...new Set([...cancelled, ...worker])].sort((a, b) => a - b);
 }

@@ -53,7 +53,7 @@ export interface TaskStartDeps {
   startChat: StartNewChat;
   /** チャットを引く */
   chatOf(chatId: number): Chat | undefined;
-  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ。依頼の印を付ける。実装後レビューは送信待ちの後ろに並べる queueBehindExisting も渡す） */
+  /** 既存チャットへ依頼を送る（作業中なら送信待ちへ。依頼の印を付ける。実装後レビューと、作業場所の予約があるチャットへの依頼は、手が空いていても送信待ちの後ろに並べる queueBehindExisting も渡す） */
   sendChat(chatId: number, text: string, opts: { options?: TaskChatOptionsPatch; gate: QueueGateMeta; queueBehindExisting?: boolean }): Promise<SendResult>;
   /** 作業場所を移してから送る予約に置く（message は移す先の確かめのあとに呼ばれる。chat の reserveMove） */
   reserveMove(chatId: number, move: ReserveMoveBody, message: () => ReservedMessage): Promise<unknown>;
@@ -87,12 +87,13 @@ export function createTaskStart(d: TaskStartDeps) {
    * review = 実装後レビュー（照らし合わせてから頼み、送信待ちがあれば後ろに並べる）
    */
   const sendAfterMove = async (project: Project, number: number, body: FixTaskChatBody, target: Chat, review = false): Promise<ReviewTaskChatResult> => {
-    // 前に作業場所の予約があれば、その後ろに並んで移った先で動くので、送るときに記録する（依頼の印の onStart）
-    const implWorkplace = recordsImplWorkplace(body.kind) && d.moveOf(target.id) === null ? workplaceOfChat(target) : undefined;
+    // 前に作業場所の予約があれば、手が空いていても（予約が人の答えを待っていても）その後ろに並び、移った先で動く。作業場所は送るときに記録する（依頼の印の onStart）
+    const behindMove = d.moveOf(target.id) !== null;
+    const implWorkplace = recordsImplWorkplace(body.kind) && !behindMove ? workplaceOfChat(target) : undefined;
     const started = d.edits.startMove(project, number, body.kind, "user", { chatId: target.id, implWorkplace });
     try {
       const gate = requestMetaOf(project, body.kind, started, undefined);
-      const sent = await d.sendChat(target.id, body.text, { ...(body.options ? { options: body.options } : {}), gate, ...(review ? { queueBehindExisting: true } : {}) });
+      const sent = await d.sendChat(target.id, body.text, { ...(body.options ? { options: body.options } : {}), gate, ...(review || behindMove ? { queueBehindExisting: true } : {}) });
       d.service.startDrafts.clear(started.row.id, body.kind);
       await d.edits.finishStartMove(project, started.row, started.cancel);
       return { result: sent.result, chat: sent.chat, detail: await d.service.detail(project, number) };

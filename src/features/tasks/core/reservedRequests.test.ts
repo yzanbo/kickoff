@@ -19,16 +19,15 @@ function reservedRow(worker: number | null): ReservedRow {
   return { id: "r1", text: "続けて", gate: requestMetaOf({ id: 1 }, "continue", started, null), move: newReservation(PLACE) } as unknown as ReservedRow;
 }
 
-test("自動の再開の保留: 予約中のタスクの前の担当と、その子孫だけ。担当が変わらない予約・古くなった予約では保留にしない", () => {
-  const holds = (worker: number | null, current: Partial<TaskRow>, upward: number[]) => {
+test("自動の再開の保留: 予約を送るときに取り消す作業のあるチャットだけ。担当が変わらない予約・古くなった予約では保留にしない", () => {
+  const holds = (worker: number | null, current: Partial<TaskRow>, chatId: number) => {
     const runner = { allReservations: () => [{ chatId: 9, row: reservedRow(worker) }] } as never;
-    return createReservedRequests({ runner, taskOf: () => ({ ...TASK, ...current }) }).holdsResume(upward.map((id) => ({ id })));
+    return createReservedRequests({ runner, taskOf: () => ({ ...TASK, ...current }), cancels: (plan, id) => plan.worker === id }).holdsResume(chatId);
   };
-  assert.equal(holds(7, {}, [7]), true);
-  assert.equal(holds(7, {}, [8, 7]), true);
-  assert.equal(holds(7, {}, [8]), false);
-  assert.equal(holds(null, {}, [7]), false);
-  assert.equal(holds(7, { request_number: 4 }, [7]), false);
+  assert.equal(holds(7, {}, 7), true);
+  assert.equal(holds(7, {}, 8), false);
+  assert.equal(holds(null, {}, 7), false);
+  assert.equal(holds(7, { request_number: 4 }, 7), false);
 });
 
 test("予約の移す先の見張り: つないだチャットの移す先が変わったとき（予約した・移った）だけ、そのタスクを取り直させる", async () => {
@@ -43,6 +42,7 @@ test("予約の移す先の見張り: つないだチャットの移す先が変
     publish: (e) => void published.push(e),
     moveOf: () => move,
     taskOfChat: (id) => (id === 9 ? { project_id: 1, number: 4 } : null),
+    reservedChatIds: () => [],
   });
   onTestFinished(stop);
   const live = async (chatId: number) => {
@@ -61,4 +61,26 @@ test("予約の移す先の見張り: つないだチャットの移す先が変
   assert.deepEqual(await live(9), []);
   move = null;
   assert.deepEqual(await live(9), changed);
+});
+
+test("予約の移す先の見張り: 起動する前からある予約を取りやめたときも、初めの知らせで取り直させる", async () => {
+  let emit: (e: BusEvent) => void = () => undefined;
+  const published: BusEvent[] = [];
+  let move: TaskChatMove | null = { chat_id: 9, label: "本体", worktree_path: null };
+  onTestFinished(
+    watchReservedMoves({
+      subscribe: (fn) => {
+        emit = fn;
+        return () => undefined;
+      },
+      publish: (e) => void published.push(e),
+      moveOf: () => move,
+      taskOfChat: () => ({ project_id: 1, number: 4 }),
+      reservedChatIds: () => [9],
+    }),
+  );
+  move = null;
+  emit({ type: "chat_live", project_id: 1, chat_id: 9 } as BusEvent);
+  await new Promise<void>((resolve) => queueMicrotask(resolve));
+  assert.deepEqual(published, [{ type: "tasks", project_id: 1, number: 4 }]);
 });
