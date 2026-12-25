@@ -1,10 +1,10 @@
-import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import "./GitHubFilterBar.css";
-import { useEffect, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { GITHUB_MINE_FILTER_LABELS, GITHUB_SORT_LABELS, GITHUB_SORTS, GITHUB_STATE_FILTER_LABELS, GITHUB_STATE_FILTERS, type GitHubListFilter, type GitHubMineFilter, type GitHubRepoMeta } from "@shared/github/types";
 import { GITHUB_KIND_LABELS, GITHUB_KINDS, type GitHubKind } from "@shared/chat/types";
 import { defaultGitHubFilter, githubSearchText, mineFiltersFor, parseGitHubSearchText } from "@shared/github/searchQuery";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import { cx } from "@/foundation/ui/lib/cx";
 import { activeFilterCount } from "./githubFilters";
 import { matchKeyOf } from "@/foundation/ui/commands";
@@ -61,9 +61,12 @@ export function GitHubFilterBar({
   const [text, setText] = useState(committed);
   const sameAsFilter = (t: string) => githubSearchText(parseGitHubSearchText(filter.kind, t)) === committed;
   // チップ・種類が変わったら欄もそろえる（同じ意味の書き方なら、打っている途中の文を崩さない）
-  useEffect(() => {
-    setText((cur) => (githubSearchText(parseGitHubSearchText(filter.kind, cur)) === committed ? cur : committed));
-  }, [committed, filter.kind]);
+  const filterKey = `${filter.kind}:${committed}`;
+  const [textFor, setTextFor] = useState(filterKey);
+  if (textFor !== filterKey) {
+    setTextFor(filterKey);
+    if (!sameAsFilter(text)) setText(committed);
+  }
   const commitText = (t: string) => {
     if (!sameAsFilter(t)) onChange(parseGitHubSearchText(filter.kind, t));
   };

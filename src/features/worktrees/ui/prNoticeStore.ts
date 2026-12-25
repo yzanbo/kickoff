@@ -30,8 +30,8 @@ export function useWorktreePrLookup(): (worktree: string | null | undefined) => 
   }, [notices]);
 }
 
-/** 印から確認を開き直す頼み（知らせのキー。PrNoticeHost が受けて空に戻す） */
-export const prNoticeRequest = createCell<string | null>(null);
+/** 印から確認を開き直す頼み（知らせのキーと、頼むたびに増える番号。PrNoticeHost は番号が変わったら受ける = 同じ知らせも何度でも開ける） */
+export const prNoticeRequest = createCell<{ key: string; nonce: number } | null>(null);
 
 /** 印から確認を開き直す */
-export const openPrNotice = (notice: WorktreePrNotice) => prNoticeRequest.set(prNoticeKey(notice));
+export const openPrNotice = (notice: WorktreePrNotice) => prNoticeRequest.set({ key: prNoticeKey(notice), nonce: (prNoticeRequest.get()?.nonce ?? 0) + 1 });

@@ -1,9 +1,9 @@
-import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
-import { useLatestInto } from "@/foundation/ui/hooks/useLatest";
 import { useRef, useState } from "react";
 import type { GitHubItemPage, GitHubListFilter } from "@shared/github/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { githubApi } from "@/features/github/ui/api/github";
+import { useLatestInto } from "@/foundation/ui/hooks/useLatest";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import { errorText, useCursorPages, useQuery } from "@/foundation/ui/query";
 import { freshItemNumbers, GITHUB_FRESH_MS } from "./githubFresh";
 import { githubRefresh } from "./githubRefresh";

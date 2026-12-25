@@ -121,8 +121,6 @@
   "src/features/git/ui/history/useHistoryRefJump.ts": "読み込みの答え",
   "src/features/git/ui/useGitStatus.ts": "読み込みの答え",
   "src/features/github/ui/GitHubDetail.tsx": "保存（設定・下書きなど）",
-  "src/features/github/ui/GitHubFilterBar.tsx": "タイマーか描く順番",
-  "src/features/github/ui/NewIssueDialog.tsx": "0117 でなくす",
   "src/features/github/ui/ci/CiJobLog.tsx": "スクロールの位置",
   "src/features/github/ui/githubPaletteHooks.ts": "読み込みの答え",
   "src/features/github/ui/prNotice/PrNoticeDialog.tsx": "React の外の店か登録表",
