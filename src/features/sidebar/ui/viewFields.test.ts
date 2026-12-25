@@ -143,7 +143,7 @@ const STORED_READS: readonly SidebarView[] = [
       projectOrder: "manual",
       projectCompact: true,
       showArchivedProjects: true,
-      grouping: "task",
+      grouping: "taskState",
       chatOrder: "status",
       chatCompact: false,
       showArchivedChats: true,
@@ -197,6 +197,14 @@ test("保存したビュー: 保存してある形が、どれも読めるはず
   assert.equal(parseSidebarViews(initial).length, initial.length);
 });
 
+test("前の値「タスク別」: 設定も保存したビューも「タスクの状態別」に読み替わり、選んでいたビューは選んだまま（変更の印は出ない）", () => {
+  const { grouping } = VIEW_SETTINGS;
+  assert.equal(grouping.decode("task"), "taskState");
+  const views = parseSidebarViews(storage.settings.savedViews.decode(STORED_JSON) ?? []);
+  const current = { ...(STORED_READS[0]!.state as SidebarViewState), grouping: grouping.decode("task") as SidebarViewState["grouping"] };
+  assert.equal(activeSidebarView(views, current, "v1")?.id, "v1");
+});
+
 test("保存したビュー: どの項目も、設定の初めの値と違う値が、保存してある形のどれかに入っている（初めの値だけだと、名前を変えて読めなくなっても、初めの値で埋まって気づけない）", () => {
   const read = parseSidebarViews(storage.settings.savedViews.decode(STORED_JSON) ?? []);
   for (const key of VIEW_KEYS) {
@@ -211,7 +219,7 @@ const STORED_VALUES: Record<ViewKey, readonly (string | boolean)[]> = {
   projectOrder: ["manual", "recent"],
   projectCompact: [true, false],
   showArchivedProjects: [true, false],
-  grouping: ["none", "group", "worktree", "task"],
+  grouping: ["none", "group", "worktree", "task", "taskState"],
   chatOrder: ["recent", "status", "manual"],
   chatCompact: [true, false],
   showArchivedChats: [true, false],

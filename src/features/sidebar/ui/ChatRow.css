@@ -190,7 +190,7 @@
   .chat-row-time {
     flex: none;
     font-size: var(--fs-11);
-    color: var(--extra-muted);
+    color: var(--muted);
   }
 
   /* 送る前の新しいチャット（下書き）の行の印（名前はほかの行と同じ字体にし、この印で見分ける） */

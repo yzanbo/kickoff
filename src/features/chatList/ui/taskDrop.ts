@@ -11,7 +11,7 @@ interface TaskTarget {
 }
 
 /**
- * タスクのまとまりを、受け手（useDropReceiver）の落とし先にする（サイドバーのタスク別の見出し・ボードのタスクのレーンで同じ。T は画面の種類の表、kind はその表のタスクの形の種類）。
+ * タスクのまとまりを、受け手（useDropReceiver）の落とし先にする（ボードのタスクのレーン。T は画面の種類の表、kind はその表のタスクの形の種類）。
  * 落とせるかは判断の表の taskRule（planTaskDrop）、落としたら dropChatsOnTask でつなぐ・外す（つなぎ替えは確かめてから）。
  * propsFor(key, target) を落とし先の要素に、classFor(key) をそのクラスに渡す（重ねている間は drop-target、落とせなければ drop-blocked）
  */

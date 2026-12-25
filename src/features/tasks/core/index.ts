@@ -39,11 +39,10 @@ import { createTurnNotes } from "./turnNotes";
 import { createTaskWorkplaceResolver } from "./workplace";
 import { createTaskRepoMoves } from "./repoMoves";
 import { createTaskGitHubStates, type TaskGitHubSource } from "./githubStates";
-import { createTaskGlance } from "./glance";
 import { createTaskLocks } from "./locks";
-import { watchTaskLocks } from "./lockWatch";
 import { createTaskStoppedWork } from "./stoppedWork";
 import { taskWaitRoutes } from "./waitRoutes";
+import { startTaskWatches } from "./watches";
 
 /** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
 export interface TasksApi {
@@ -116,6 +115,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     project: projectOf,
     linked: (chatIds) => chatIds.forEach((id) => void branches.recordChat(id)),
     removeFamily: (action, chat, own) => deps.chat.chatRemover.removeByUser(action, chat, own),
+    log: k.log,
   });
   deps.chat.provideTaskOf((chat) => chats.taskOf(chat));
   // タスクのチャットが使ったワークツリーのブランチの記録（離れたあとも、残ったものを片付けられるように）
@@ -231,14 +231,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       }, RESYNC_MS),
     );
   });
-  // 作業中・回答待ち・送信待ち・再開の待ちが変わって、ロック・止まり方・片付けの知らせのどれかが変わったタスクの要約を送り直す
-  const stopLockWatch = watchTaskLocks({
-    subscribe: (fn) => k.bus.subscribe(fn),
-    publish: (e) => k.bus.publish(e),
-    watchedRows: () => service.tasks.watched(),
-    glanceOf: createTaskGlance({ locks, service, chats, projectOf }),
-    log: k.log,
-  });
+  const stopWatches = startTaskWatches(k, { locks, service, chats, projectOf });
   return {
     name: "tasks",
     api: {
@@ -284,7 +277,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     stop: () => {
       branches.stop();
       stopFollowing();
-      stopLockWatch();
+      stopWatches();
       for (const t of timers.values()) k.clock.clearTimeout(t);
       timers.clear();
     },

@@ -26,7 +26,7 @@ export function linkBeforeGroupMove(chats: readonly Chat[], target: TaskDropTarg
 
 /**
  * プロジェクトのボードのレーン: タスクで、カードをタスクのレーンへドラッグして落とすと、そのタスクにつなぐ（ほかのタスクのものは確かめてつなぎ替える）。
- * 「タスクなし」のレーンへ落とすと外す（確かめない）。ほかのレーンは落とし先にしない。扱いはサイドバーのタスク別の見出しと同じ useTaskTargets（ボードの受け手の落とし先）。
+ * 「タスクなし」のレーンへ落とすと外す（確かめない）。ほかのレーンは落とし先にしない。扱いは chatList の useTaskTargets（ボードの受け手の落とし先）。
  * enabled でなければ何も付けない。laneProps は BoardLanes のレーンの要素に付ける（重ねている間は .drop-target、落とせなければ .drop-blocked）
  */
 export function useTaskLaneDrop(projectId: number | undefined, enabled: boolean): { laneProps?: (lane: Lane) => Record<string, unknown> } {

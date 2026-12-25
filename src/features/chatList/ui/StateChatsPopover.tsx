@@ -1,12 +1,14 @@
 import "./StateChatsPopover.css";
 import type { RefObject } from "react";
+import { nearestProgress, type ChatTaskProgress } from "@shared/chat/chatProgress";
 import type { Chat } from "@shared/chat/types";
 import { URGENCY_ORDER } from "@shared/chatList/urgency";
 import { cx } from "@/foundation/ui/lib/cx";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { COLUMN_LOOKS, type StateTone } from "@shared/chat/stateLooks";
 import { Popover } from "@/foundation/ui/kit/Popover";
-import { ChatLabel, ChatStateMark } from "@/features/chat/ui";
+import { ROW_PROGRESS_HOST } from "@/foundation/ui/kit/RowProgress";
+import { ChatLabel, ChatProgress, ChatStateMark } from "@/features/chat/ui";
 import { type ApprovalIndex } from "@shared/chat/stateCounts";
 import { bucketChats, type BucketHead, type ChatBucket } from "./buckets";
 import { BucketChip } from "./StateChip";
@@ -53,35 +55,43 @@ export function StateChatsPopover({
     onClose();
     onOpen(chat);
   };
+  const progress = nearestProgress(sections.flatMap((s) => s.chats));
   return (
     <Popover anchor={anchor} gap={6} title={title} label={title} className={cx("state-chats-popover", className)} onClose={onClose}>
       {sections.length === 0 && <p className="state-chats-empty muted">{emptyText}</p>}
       {sections.map((section) => (
-        <StateSection key={section.key} section={section} onOpen={open} />
+        <StateSection key={section.key} section={section} progress={progress} onOpen={open} />
       ))}
     </Popover>
   );
 }
 
-/** 状態の見出しのバッジと、そのチャットの行 */
-function StateSection({ section, onOpen }: { section: ChatBucket; onOpen: (chat: Chat) => void }) {
+/** 状態の見出しのバッジと、そのチャットの行（progress = 行の背景に塗る進み。チャットの ID ごと） */
+function StateSection({ section, progress, onOpen }: { section: ChatBucket; progress: ReadonlyMap<number, ChatTaskProgress>; onOpen: (chat: Chat) => void }) {
   return (
     <section className="state-chats-section">
       <h3 className="state-chats-head">
         <BucketChip bucket={section} tone={bucketTone(section)} count={section.chats.length} chats={section.chats} />
       </h3>
       {section.chats.map((chat) => (
-        <button key={chat.id} type="button" className="state-chats-row" onClick={() => onOpen(chat)}>
-          {/* サイドバーの行と同じ状態の印（見出しのバッジの印の真下。見出しの状態と同じでも、行ごとにひと目で分かるように） */}
-          <ChatStateMark chat={chat} />
-          {/* 子チャット・孫チャットは、名前の前に深さのバッジ（サイドバーの絞り込みの行・⌘⇧A と同じ。乗せると親の名前） */}
-          {chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
-          <span className="state-chats-title">
-            <ChatLabel chat={chat} />
-          </span>
-          <span className="state-chats-time muted">{relativeTime(chat.active_at, { style: "short" })}</span>
-        </button>
+        <StateChatRow key={chat.id} chat={chat} progress={progress.get(chat.id) ?? null} onOpen={onOpen} />
       ))}
     </section>
+  );
+}
+
+function StateChatRow({ chat, progress, onOpen }: { chat: Chat; progress: ChatTaskProgress | null; onOpen: (chat: Chat) => void }) {
+  return (
+    <button type="button" className={cx("state-chats-row", progress && ROW_PROGRESS_HOST)} onClick={() => onOpen(chat)}>
+      {/* サイドバーの行と同じ状態の印（見出しのバッジの印の真下。見出しの状態と同じでも、行ごとにひと目で分かるように） */}
+      <ChatStateMark chat={chat} />
+      {/* 子チャット・孫チャットは、名前の前に深さのバッジ（サイドバーの絞り込みの行・⌘⇧A と同じ。乗せると親の名前） */}
+      {chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
+      <span className="state-chats-title">
+        <ChatLabel chat={chat} />
+      </span>
+      <span className="state-chats-time muted">{relativeTime(chat.active_at, { style: "short" })}</span>
+      <ChatProgress progress={progress} />
+    </button>
   );
 }

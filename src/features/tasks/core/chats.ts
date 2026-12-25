@@ -2,6 +2,7 @@
 // 子チャットは家系のいちばん上の親チャットと同じタスクになるので（chatLinks.ts）、どの道から来ても子チャットだけをつなぐ・外すのはここで断る。
 // チャットの表は chat の店の関数だけで読む（家系は chat の lineageUpward）。知らせは SSE の tasks（タスクの記録・一覧）と chat（チャットと子孫に添えるタスク）
 import type { ChatRemoveAction } from "@shared/chat/chatCleanup";
+import type { ChatTaskProgress } from "@shared/chat/chatProgress";
 import { CHILD_CHAT_LINK_NOTE, CHILD_CHAT_UNLINK_NOTE, FILE_CHAT_NOTE, taskTitle, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -10,8 +11,10 @@ import type { Actor } from "@shared/tasks/types";
 import type { TaskWait } from "@shared/tasks/waits";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { errorMessage } from "@shared/foundation/errors";
+import type { Log } from "@/foundation/core/kernel";
 import type { ChatStoreDeps, WorkplaceHold } from "@/features/chat/core/index";
 import type { ProjectMoved } from "@/features/workplaceMove/core/index";
+import { createChatProgress } from "./chatProgress";
 import { resolveChatTaskOrigin, type ChatLinkReads, type ResolvedTaskLinkOrigin } from "./chatLinks";
 import type { TaskRow } from "./db/tasks";
 import type { TaskService } from "./service";
@@ -28,18 +31,20 @@ export interface TaskChatDeps {
   linked(chatIds: readonly number[]): void;
   /** 子孫ごとアーカイブする・ゴミ箱に入れる（作業中・片付け中のものがあれば Conflict。own = 片付けている自分の印。chat の removeByUser） */
   removeFamily(action: ChatRemoveAction, chat: Chat, own: WorkplaceHold): void;
+  log: Pick<Log, "warn">;
 }
 
 export type TaskChats = ReturnType<typeof createTaskChats>;
 
 /** チャットに添えるタスクの形（chat の Chat の task） */
-const chatTaskOf = (t: TaskRow, link: TaskLink, waits: readonly TaskWait[]): ChatTask => ({
+const chatTaskOf = (t: TaskRow, link: TaskLink, waits: readonly TaskWait[], progress: ChatTaskProgress | null): ChatTask => ({
   number: t.number,
   name: taskNameOf(t.folder),
   state: t.state,
   state_changed_at: t.state_changed_at,
   link,
   waits: waits.map(({ number, name, state, reason }) => ({ number, name, state, reason })),
+  progress,
 });
 
 export function createTaskChats(d: TaskChatDeps) {
@@ -53,6 +58,7 @@ export function createTaskChats(d: TaskChatDeps) {
   const resolveOrigin = (chat: Chat): ResolvedTaskLinkOrigin | null => resolveChatTaskOrigin(d.upward(chat), reads);
   /** チャットのつながり */
   const resolve = (chat: Chat): { task_id: number; link: TaskLink } | null => resolveOrigin(chat);
+  const progress = createChatProgress({ service: s, chatOf: (id) => d.chats.get(id), upward: d.upward, taskIdOf: (chat) => resolve(chat)?.task_id ?? null, log: d.log });
   /** 自分のノートの場所だけで決まるタスク（行と先祖を見ない。ファイルのチャットは外せない） */
   const fileTaskOf = (chat: Chat): number | null => resolveChatTaskOrigin([chat], { ...reads, rowOf: () => undefined })?.task_id ?? null;
   /** 自分と子孫を知らせ直す（子孫は親のつながりを引き継ぐ） */
@@ -75,10 +81,11 @@ export function createTaskChats(d: TaskChatDeps) {
       for (const c of [top, ...d.chats.descendants(top.id)]) if (!found.has(c.id)) found.set(c.id, c);
     }
     const waits = s.waits.list(task.id);
+    const progressFor = progress.attachOf(task);
     return [...found.values()].filter((c) => {
       const now = c.project_id === project.id ? resolve(c) : null;
       if (now?.task_id !== task.id) return false;
-      c.task = chatTaskOf(task, now.link, waits);
+      c.task = chatTaskOf(task, now.link, waits, progressFor(c.id));
       return true;
     });
   };
@@ -149,8 +156,10 @@ export function createTaskChats(d: TaskChatDeps) {
     /** チャットに添えるタスク（chat の provideTaskOf に渡す） */
     taskOf(chat: Chat): ChatTask | null {
       const found = linkOf(chat);
-      return found && chatTaskOf(found.task, found.link, s.waits.list(found.task.id));
+      return found && chatTaskOf(found.task, found.link, s.waits.list(found.task.id), progress.attachOf(found.task)(chat.id));
     },
+    /** タスクの進みと、付けるチャット（変わったら知らせ直す見張りが比べる） */
+    progressOf: progress.progressOf,
     linkOf,
     /** 直結・file 由来を含めたつながり解決（送信前チェックの file 除外判定用） */
     originOf: (chat: Chat): { task: TaskRow; link: TaskLink; origin: "direct" | "file" } | null => {

@@ -26,8 +26,7 @@ export interface VisibleRow {
 }
 
 /**
- * 見えている行（描く順）。閉じた中・スライドの裏のページ・名前を変えている行（その子と孫は入れる）・ドラッグの間だけ出すまとまり・
- * 中身の代わりに案内を出すまとまりは入れない（下書きと案内は行の表の行でないので入らない）。枠にあって行の表のないページは、行のないページとして飛ばす
+ * 見えている行（描く順）。閉じた中・スライドの裏のページ・名前を変えている行（その子と孫は入れる）・中身の代わりに案内を出すまとまりは入れない（下書きと案内は行の表の行でないので入らない）。枠にあって行の表のないページは、行のないページとして飛ばす
  * （順は枠の pageIds で決め、登録した順は使わない）
  */
 export function visibleRows(frame: SidebarFrame, tableOf: (id: RowTableId) => RegisteredRows | undefined, foldOf: FoldReader, renaming: RowKey | null): VisibleRow[] {
@@ -54,8 +53,6 @@ export function visibleRows(frame: SidebarFrame, tableOf: (id: RowTableId) => Re
   // まとまり（BucketTree の BucketSection）: 案内を出すときは中身を描かず、見出しも包みもないもの（bare）は開閉によらず中身を描く
   const buckets = (list: readonly RowBucket[], forceOpen: boolean) => {
     for (const b of list) {
-      // キーの操作の間はドラッグしていない
-      if (b.view.whileDragging) continue;
       const open = opens(b.view.open, forceOpen);
       if ((b.view.empty?.[open ? "open" : "closed"] ?? null) !== null) continue;
       if (b.view.head === "bare" || open) body(b, forceOpen);

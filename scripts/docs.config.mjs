@@ -1,5 +1,5 @@
 // 文書の検査（scripts/check-docs.mjs）の決まり。上限は文書の役目ごとに決める
-// （ルートの AGENTS.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 42KB・docs/features.md（目次と前提）4KB と頭ごとのファイル 24KB・docs/tasks.md・docs/task-asking.md・docs/task-screen.md・docs/task-waits.md・docs/worktrees.md・docs/worktree-base.md・docs/worktree-carry.md・docs/push.md・docs/chat-lists.md 16KB・docs/dev-guide.md 16KB・docs/work-rules.md 10KB・README 10KB）。上限に届いたら上げずに分ける（細かい決まりは docs/ の文書へ、受け入れは頭ごとのファイルへ）
+// （ルートの AGENTS.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 42KB・docs/features.md（目次と前提）4KB と頭ごとのファイル 24KB・docs/tasks.md・docs/task-asking.md・docs/task-screen.md・docs/task-waits.md・docs/task-progress.md・docs/worktrees.md・docs/worktree-base.md・docs/worktree-carry.md・docs/push.md・docs/chat-lists.md 16KB・docs/dev-guide.md 16KB・docs/work-rules.md 10KB・README 10KB）。上限に届いたら上げずに分ける（細かい決まりは docs/ の文書へ、受け入れは頭ごとのファイルへ）
 // 違反は 1 つも残さない（緩める差し替え・基準線は持たない）
 
 import structure, { FEATURES } from "./structure.config.mjs";
@@ -15,6 +15,7 @@ export default {
     { glob: "docs/task-asking.md", bytes: 16384 },
     { glob: "docs/task-screen.md", bytes: 16384 },
     { glob: "docs/task-waits.md", bytes: 16384 },
+    { glob: "docs/task-progress.md", bytes: 16384 },
     { glob: "docs/worktrees.md", bytes: 16384 },
     { glob: "docs/worktree-base.md", bytes: 16384 },
     { glob: "docs/worktree-carry.md", bytes: 16384 },
