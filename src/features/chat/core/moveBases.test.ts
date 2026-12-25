@@ -10,11 +10,13 @@ test("予約したチャットのリポジトリを読めなければ、消す�
   const folders = new Map([[1, dir], [2, "/Volumes/kickoff-test-no-disk/app"]]);
   const renamed: number[] = [];
   const bases = createMoveBases({
-    runner: { reservedBases: () => [1, 2].map((chatId) => ({ chatId, ref: "refs/heads/base" })), renameReservedBase: (chatId) => void renamed.push(chatId) },
+    runner: { reservedBases: () => [1, 2].map((chatId) => ({ chatId, ref: "refs/heads/base" })), renameReservedBase: (chatId) => void renamed.push(chatId), plannedFolders: () => [{ chatId: 1, folder: "/wt/a", newBranch: "feat/a" }, { chatId: 1, folder: "/wt/b", newBranch: null }, { chatId: 2, folder: "/wt/c", newBranch: "feat/c" }] },
     store: { chats: { get: (id: number) => makeChat(id, { project_id: id }) }, projects: { get: (id: number) => ({ repo_path: folders.get(id) }) } } as unknown as Parameters<typeof createMoveBases>[0]["store"],
   });
   await bases.renamed(dir, "base", "next");
   assert.deepEqual(renamed, [1]);
+  // これから作るブランチの名前は、同じ本体の予約の分だけ
+  assert.deepEqual(bases.plannedNames(dir), ["feat/a"]);
   folders.delete(1);
   folders.set(1, "/Volumes/kickoff-test-no-disk/app");
   await assert.rejects(bases.assertFree(dir, ["refs/heads/base"]), /元に移る予約/);

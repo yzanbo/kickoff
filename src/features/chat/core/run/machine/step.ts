@@ -1,10 +1,14 @@
 // チャットの実行の状態機械（純粋）: 出来事を 1 件受けて、次の状態と命令（殻の Runner が実行する）を返す。
 // 利用者・API の出来事は requests.ts、作業の終わりは turnEnd.ts、出す箱から次に出すものは outbox.ts
 import { newMessage, placeContinuation, setPaused } from "@shared/chat/outbox";
+import { reservedRowOf } from "@shared/chat/reservation";
 import { recoveryStep } from "./recovery";
 import { answerRestartQueue, deliverNext, parkNow, pumpLater, pumpNow } from "./outbox";
+import { putBack } from "./sending";
 import { clearOf, compactOf, editingOf, preCompactToldOf, queueOf, queueSendOf, sendOf } from "./requests";
-import { chained, compactionAtStart, compactPhase } from "./state";
+import { makingReserved } from "./reservation";
+import { cancelReserved, reservedStep } from "./reservationEvents";
+import { chained, compactionAtStart, compactPhase, restartGate } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
 import type { ChatRunState, Effect, Env, RunEvent, Step, TurnPhase } from "./types";
 
@@ -49,6 +53,8 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
         effects.push({ do: "abort_turn" });
         return patchTurn({ stopRequested: true });
       }
+      // 予約した作業場所の用意は途中で止められるので、［やめる］と同じ（会話を写し始めたあとは、移り終えてから送らずに止める）
+      if (makingReserved(s)) return s.outbox.later[0]?.move?.wait === "cancelling" ? s : cancelReserved(s, s.outbox.later[0]?.id ?? "", effects);
       return p.kind === "preparing" || p.kind === "settling" ? { ...s, phase: { ...p, stopRequested: true } } : s;
     case "begin":
       return p.kind === "idle" ? { ...s, phase: { kind: "preparing", why: e.why, stopRequested: false } } : s;
@@ -105,12 +111,11 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
     }
     case "send_next":
       return pumpLater(s, env, effects);
+    case "sending_done":
+      return s.sending ? { ...s, sending: null } : s;
     case "queue_restore_head": {
       const idle: ChatRunState = p.kind === "idle" ? s : { ...s, phase: { kind: "idle" } };
-      const already = idle.outbox.later.some((m) => m.id === e.item.id);
-      const later = already ? idle.outbox.later : [e.item, ...idle.outbox.later];
-      const stops = already ? idle.outbox.stops : idle.outbox.stops.map((k) => k + 1);
-      return { ...idle, outbox: { ...idle.outbox, later, stops } };
+      return { ...idle, sending: null, outbox: putBack(idle.outbox, s.sending ?? { item: e.item, from: "queue" }) };
     }
     case "park_now": {
       const outbox = parkNow(s.outbox);
@@ -120,6 +125,20 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       return { ...s, gates: { ...s.gates, ...e.patch } };
     case "set_paused":
       return { ...s, outbox: setPaused(s.outbox, e.paused) };
+    case "reserve":
+    case "reserved_start":
+    case "reserved_cancel":
+    case "reserved_progress":
+    case "reserved_locked":
+    case "reserved_moved":
+    case "reserved_ended":
+    case "reserved_cleaned":
+    case "reserved_stale":
+    case "reserved_trust":
+    case "reserved_unsent":
+    case "reserved_misplaced":
+    case "reserved_dropped":
+      return reservedStep(s, e, env, effects);
     default:
       return recoveryStep(s, e, env, effects);
   }
@@ -134,6 +153,9 @@ function normalize(s: ChatRunState): ChatRunState {
   if (gate?.holds && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, recovery: { ...gate, holds: false } } };
   // 起動したときの確かめで聞く送信待ちがなくなった（聞き続けると、答える所のないまま「返事を待っています」と出続ける）
   if (s.gates.restart?.queued && s.outbox.later.length === 0) s = answerRestartQueue(s);
+  // 答えを待つ予約がなくなった（動き出した・取りやめた）。ほかに聞くことがなければ、確かめから外す
+  const asked = s.gates.restart;
+  if (asked?.reserved && !reservedRowOf(s.outbox.later)?.move.wait) s = { ...s, gates: { ...s.gates, restart: restartGate(asked.interrupted, asked.queued, false) } };
   if (s.gates.trust && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, trust: false } };
   if (s.gates.note && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, note: false } };
   if (s.gates.workplace && s.outbox.later.length === 0 && s.outbox.now.length === 0) s = { ...s, gates: { ...s.gates, workplace: false } };

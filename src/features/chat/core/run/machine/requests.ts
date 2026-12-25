@@ -1,10 +1,13 @@
 // 利用者・API の出来事（送る・送信待ちの操作・すぐ送る・書き直し・圧縮・消去）の決まり（純粋。step.ts から呼ぶ）
 import { addAction, addLater, mergeLater, newMessage, reserve, reserveRow, setStops, takeLater } from "@shared/chat/outbox";
-import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
+import { applyQueueCommand, crossesReserved, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
 import { isClearCommand, isGatedMessage, queueActionOf } from "@shared/chat/queueActions";
+import { isMoveRow, reservedRowOf, type ReservedRow } from "@shared/chat/reservation";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
 import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust, heldByWorkplace } from "./outbox";
+import { UNPLACED_NOTE, unplaced } from "./reservation";
+import { cancelReserved } from "./reservationEvents";
 import { chained, providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env, Lane, RunEvent } from "./types";
 
@@ -54,6 +57,11 @@ export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, 
   }
   const mustQueue = Boolean(e.hold) || (Boolean(e.queueBehindExisting) && s.outbox.later.length > 0);
   if (cleaning && (e.when !== "later" || !mustQueue)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (unplaced(s) && (!isBusy(s) || e.when === "later")) {
+    if (isClearCommand(text, attachments)) return reject(s, effects, 409, UNPLACED_NOTE);
+    effects.push({ do: "reply", result: "queued", id: item.id });
+    return { ...s, outbox: addLater(s.outbox, item) };
+  }
   if (e.fromUser && !isClearCommand(text, attachments) && env.noteWait() !== null) return waitForNote(s, item, e.when, env, effects);
   if (e.when === "now") return sendNow(s, item, env, effects, true);
   if (e.when === "idle" || (!mustQueue && !isBusy(s))) return sendIdle(s, item, env, effects, true);
@@ -127,6 +135,8 @@ function sendNow(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect
  */
 export function queueOf(s: ChatRunState, cmd: QueueCommand, env: Env, effects: Effect[]): ChatRunState {
   const before = s.outbox;
+  const reserved = reservedRowOf(before.later);
+  if (reserved && (cmd.op === "clear" || (cmd.op === "remove" && cmd.ids.includes(reserved.id)))) return removeWithReserved(s, reserved, cmd, env, effects);
   if (cmd.op === "set_paused") {
     s = answerRestartQueue(s);
     const gate = s.gates.recovery;
@@ -148,6 +158,13 @@ export function queueOf(s: ChatRunState, cmd: QueueCommand, env: Env, effects: E
   if (cmd.op === "set_paused") return !outbox.paused && !isBusy(s) ? pumpLater(s, env, effects) : s;
   if (cmd.op === "edit" && (before.now.some((m) => m.id === cmd.id) || s.editing.now.includes(cmd.id))) return editingOf(s, "now", [], env, effects);
   return s;
+}
+
+/** 消す行に予約があれば、予約は［やめる］と同じに外し、ほかの行だけを消す（作りかけの片付けと、タスクの戻しを飛ばさない） */
+function removeWithReserved(s: ChatRunState, reserved: ReservedRow, cmd: Extract<QueueCommand, { op: "remove" | "clear" }>, env: Env, effects: Effect[]): ChatRunState {
+  const ids = (cmd.op === "clear" ? s.outbox.later.map((m) => m.id) : cmd.ids).filter((id) => id !== reserved.id);
+  if (ids.length > 0) s = queueOf(s, { op: "remove", ids }, env, effects);
+  return cancelReserved(s, reserved.id, effects);
 }
 
 /**
@@ -177,7 +194,15 @@ export function queueSendOf(s: ChatRunState, e: Extract<RunEvent, { type: "queue
     return queueOf({ ...s, outbox: setStops(s.outbox, []) }, { op: "set_paused", paused: false }, env, effects);
   }
   s = resetHandoffQueue(s, env);
+  if (unplaced(s) && !(e.mode === "now" && e.id === s.outbox.later[0].id)) {
+    // 移り終えたら順に送るので、並びは変えない
+    effects.push({ do: "reply", result: "queued", id: null });
+    return s;
+  }
   if (e.mode === "now") return sendQueuedNow(s, e.id, env, effects);
+  if ((e.ids === undefined && s.outbox.later.some(isMoveRow)) || crossesReserved(s.outbox.later, e.ids)) {
+    return reject(s, effects, 409, "作業場所を移す予約をまたいで、まとめて送ることはできません（移る前と移ったあとで、動く場所が違うため）");
+  }
   if (e.ids === undefined && s.outbox.later.some(isGatedMessage)) {
     return reject(s, effects, 409, "タスクの依頼などの独立した指示が含まれるため、まとめて 1 件で送れません");
   }
@@ -196,6 +221,7 @@ export function queueSendOf(s: ChatRunState, e: Extract<RunEvent, { type: "queue
 function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[]): ChatRunState {
   const found = s.outbox.later.find((m) => m.id === id);
   if (!found) return reject(s, effects, 404, MISSING);
+  if (found.move) return reject(s, effects, 409, "作業場所を移す予約は、「移って始める」から始めてください");
   const hold = isBusy(s) ? null : env.trustHold();
   if (hold) return reject(s, effects, 409, hold.message);
   const action = queueActionOf(found);
@@ -209,8 +235,9 @@ function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[])
   s = { ...s, outbox: takeLater(s.outbox, id)!.box };
   if (action === "compact") return compactOf(s, env, effects);
   if (action === "clear") return isBusy(s) ? reserveAction(s, "clear", env) : pumpLater(clearIdle(s, env, effects), { ...env, hasSession: false }, effects);
-  if (isGatedMessage(found)) return sendIdle(s, found, env, effects);
-  return sendNow(s, found, env, effects);
+  const next = isGatedMessage(found) ? sendIdle(s, found, env, effects) : sendNow(s, found, env, effects);
+  // すぐ始めたなら、発言を記録するまで保存した箱に残す
+  return !isBusy(s) && isBusy(next) ? { ...next, sending: { item: found, from: "picked" } } : next;
 }
 
 /**
@@ -218,6 +245,7 @@ function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[])
  * 作業していなければ、圧縮前指示があれば先にその指示を送り、なければすぐ圧縮する（まだ会話がなければ 409）
  */
 export function compactOf(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
+  if (unplaced(s)) return reject(s, effects, 409, UNPLACED_NOTE);
   if (env.providerHandoff !== null) return reject(s, effects, 409, "AI の引き継ぎが終わるまで圧縮できません");
   const p = s.phase;
   if (p.kind === "turn" && p.tell === "open" && env.hasSession && env.preCompact && !env.preCompactSent && !p.compaction.afterTurn && holdOf(s) === null) {
@@ -241,6 +269,7 @@ export function preCompactToldOf(s: ChatRunState, ok: boolean, env: Env): ChatRu
 
 /** コンテキストを消去する（作業中なら、いまのやり取りが終わったらすぐ消去する予約。pump なら、消したあと送信待ちの次を送る） */
 export function clearOf(s: ChatRunState, env: Env, effects: Effect[], pump: boolean): ChatRunState {
+  if (unplaced(s)) return reject(s, effects, 409, UNPLACED_NOTE);
   if (refusedByCleanup(s, env)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
   if (isBusy(s)) return reserveAction(s, "clear", env);
   s = clearIdle(s, env, effects);

@@ -44,12 +44,12 @@ async function baseRefs(repo: string): Promise<string[]> {
   });
 }
 
-/** 元に選べるもの。画面が開くたびに読むので、追いかける先との差・退避は読まない */
-export async function readBaseChoices(repo: string, fromDir: string): Promise<WorktreeBaseChoices> {
+/** 元に選べるもの（planned = 予約がこれから作るブランチの名前）。画面が開くたびに読むので、追いかける先との差・退避は読まない */
+export async function readBaseChoices(repo: string, fromDir: string, planned: string[]): Promise<WorktreeBaseChoices> {
   const [refs, initial, inUse, same] = await Promise.all([baseRefs(repo), defaultBaseOf(repo, fromDir), branchesInUse(repo), branchMatcher(repo)]);
   // 画面が綴りのまま比べられるよう、refs にある綴りでそろえる
   const listed = (ref: string) => (refs.includes(ref) ? ref : (refs.find((other) => same(other, ref)) ?? ref));
-  return { refs, initial, in_use: inUse.map(({ branch }) => listed(localRef(branch))) };
+  return { refs, initial, in_use: inUse.map(({ branch }) => listed(localRef(branch))), planned };
 }
 
 /** 名前が見つからないときに並べるブランチの数（多いリポジトリで、AI への返事を埋めない） */

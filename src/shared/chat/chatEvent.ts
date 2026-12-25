@@ -19,9 +19,10 @@ export type ChatEventData =
   | Exclude<AgentEvent, { type: "notice" }>
   /**
    * お知らせ。restrictions_changed = チャットの制限変更や引き継ぎ（次の完了ターンまで AI へ 1 回知らせる目印）/
-   * stopped_workflows = 作業の終わりとともに止まったワークフロー（task_id。記録の ID にすると、分岐で写したときに別の行を指す）
+   * stopped_workflows = 作業の終わりとともに止まったワークフロー（task_id。記録の ID にすると、分岐で写したときに別の行を指す）/
+   * leftover = 作業場所を移すのをやめて残ったもの（ワークツリー・変更）の場所。チャットごと消えるときは、画面のお知らせに出す
    */
-  | { type: "notice"; message: string; restrictions_changed?: true; stopped_workflows?: string[] }
+  | { type: "notice"; message: string; restrictions_changed?: true; stopped_workflows?: string[]; leftover?: true }
   | VisualEventData
   /**
    * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。
@@ -127,8 +128,12 @@ export type ChatEventData =
       to: WorkplaceRef;
       reason: WorkplaceMoveReason;
       carried?: true;
+      /** 持っていったファイル（元の作業フォルダからのパス） */
+      carried_files?: string[];
       /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら付けない） */
       carry?: WorkplaceCarry;
+      /** 変更を持っていく予約だったのに、持っていかなかった理由 */
+      carry_skipped?: CarrySkipped;
       /** 元に選んだブランチ（名前）が消えていたので、予約したときのコミットから作った */
       base_gone?: string;
       /** 変更を持っていったとき、元の作業場所に残った、中の別のリポジトリ（サブモジュールなど） */
@@ -136,9 +141,9 @@ export type ChatEventData =
       /** 変更を持っていったとき、元の作業場所から外せず、両方にある新しいファイル */
       copies_left?: string[];
       backed_up?: true;
-      /** 元の作業場所で動いている内蔵ターミナル（止めずに残した。AI が移したとき） */
+      /** 元の作業場所で動いている内蔵ターミナル（止めずに残した。予約で移したとき） */
       running?: string[];
-      /** 移した先で作業中だったほかのチャットの数（AI が移したとき） */
+      /** 移した先で作業中だったほかのチャットの数（予約で移したとき） */
       busy?: number;
       /** 先にこのチャットのワークツリーを片付けてから移した（AI の移す予約と片付けの予約が重なったとき） */
       after_finish?: true;
@@ -170,6 +175,9 @@ export interface WorkplaceRef {
   branch: string | null;
   dir: string;
 }
+
+/** 変更を持っていかなかった理由: moved = 予約したあとに作業場所が変わっていた / missing = 元の作業場所のフォルダがなくなっていた */
+export type CarrySkipped = "moved" | "missing";
 
 /** 持っていった変更のうち直すファイル（リポジトリの一番上からのパスと、移した直後の中身の印。ファイルがなければ null） */
 interface CarriedFile {

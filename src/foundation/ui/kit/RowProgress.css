@@ -1,0 +1,46 @@
+/*
+ * 行の背景に塗る進み（kit/RowProgress）: 左から、進んだ割合の幅まで薄い青で塗る。
+ * 行の background には書かず別の箱に描く（開いている・乗せた・選んだ行がどれも background を上書きし、青が消えるため）
+ */
+@layer ui {
+  /* 塗る行（この中だけで重なりの順を決め、行の地の上・文字の下に青を置く） */
+  .row-progress-host {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .row-progress {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  /* 0 でも細く見せて、進みを出さない行と見分けられるようにする（始めの幅を足すので、少しでも進んだ行より必ず狭い） */
+  .row-progress-fill {
+    --row-progress-start: 3px;
+    display: block;
+    width: calc(var(--row-progress-start) + (100% - var(--row-progress-start)) * var(--row-progress-ratio));
+    height: 100%;
+    background: color-mix(in srgb, var(--dot-running) 20%, transparent);
+    transition: width 0.3s ease;
+  }
+
+  /* 読み上げにだけ渡す文 */
+  .row-progress-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .row-progress-fill {
+      transition: none;
+    }
+  }
+}

@@ -1,7 +1,8 @@
 // composer が残すものの形と解析（storage.ts が読む。パッケージ・React・ほかの機能を読まない）
-import type { Attachment, GitHubLink } from "@shared/chat/types";
+import type { Attachment, ChatRestrictionsBody, GitHubLink } from "@shared/chat/types";
 import { parseAttachments } from "@shared/chat/storedAttachments";
 import { parseWorktreeBase, type NewWorktree } from "@shared/foundation/worktreeBase";
+import { PROVIDER_IDS, type ChatOptions, type ProviderId } from "@shared/settings/types";
 
 export const NO_ATTACHMENTS: readonly Attachment[] = [];
 
@@ -28,6 +29,15 @@ export interface NewChatDraft {
   seed?: { text: string; attachments: Attachment[]; github?: GitHubLink };
   /** 送ったら最初の作業の前に直につなぐタスク（タスクの「＋」・一覧の右クリックの「新しいチャット」から始めた。名前は見せるだけ） */
   task?: DraftTask;
+  /** 送って取りやめたときに選んでいたもの（ここから始め、既定は当てない。ふつうの下書きにはない） */
+  picks?: DraftPicks;
+}
+
+/** 下書きの初めの選択（使う AI・モデルなど・制限） */
+export interface DraftPicks {
+  provider: ProviderId;
+  options: ChatOptions;
+  restrictions: ChatRestrictionsBody;
 }
 
 /** 下書きをつなぐタスク（番号と、上に見せる名前） */
@@ -40,6 +50,13 @@ export interface DraftTask {
 function parseDraftTask(value: unknown): DraftTask | undefined {
   const t = value as Partial<DraftTask> | null | undefined;
   return t && typeof t.number === "number" && Number.isSafeInteger(t.number) && t.number > 0 && typeof t.name === "string" ? { number: t.number, name: t.name } : undefined;
+}
+
+/** 残しておいた選択（知らない AI・形の合わないものは捨て、既定から始める） */
+function parsePicks(value: unknown): DraftPicks | undefined {
+  const { provider, options, restrictions } = (value ?? {}) as Partial<DraftPicks>;
+  const isObject = (v: unknown) => typeof v === "object" && v !== null;
+  return provider !== undefined && PROVIDER_IDS.includes(provider) && options && isObject(options) && restrictions && isObject(restrictions) ? { provider, options, restrictions } : undefined;
 }
 
 /** 残しておいた新しく作るワークツリー（形が合わなければ捨てる） */
@@ -59,11 +76,12 @@ export function parseNewChatDrafts(value: unknown): readonly NewChatDraft[] | un
     const d = v as Partial<NewChatDraft> | null;
     if (!d || typeof d.key !== "string" || typeof d.projectId !== "number") return [];
     const attachments = parseAttachments(d.attachments);
-    const { task: storedTask, newWorktree: storedWorktree, seed: storedSeed, ...rest } = d;
+    const { task: storedTask, newWorktree: storedWorktree, seed: storedSeed, picks: storedPicks, ...rest } = d;
     // 前の形は、新しいワークツリーのブランチの名前だけを seed に持つ（元は決まっていない）
     const { newWorktreeBranch: oldBranch, ...seed } = (storedSeed ?? {}) as NonNullable<NewChatDraft["seed"]> & { newWorktreeBranch?: unknown };
     const newWorktree = rest.worktree ? undefined : (parseNewWorktree(storedWorktree) ?? parseNewWorktree({ branch: oldBranch, base: null }));
     const task = parseDraftTask(storedTask);
-    return [{ ...rest, key: d.key, projectId: d.projectId, text: typeof d.text === "string" ? d.text : "", attachments: attachments ? [...attachments] : undefined, ...(storedSeed ? { seed } : {}), ...(newWorktree ? { newWorktree } : {}), ...(task ? { task } : {}) }];
+    const picks = parsePicks(storedPicks);
+    return [{ ...rest, key: d.key, projectId: d.projectId, text: typeof d.text === "string" ? d.text : "", attachments: attachments ? [...attachments] : undefined, ...(storedSeed ? { seed } : {}), ...(newWorktree ? { newWorktree } : {}), ...(task ? { task } : {}), ...(picks ? { picks } : {}) }];
   });
 }

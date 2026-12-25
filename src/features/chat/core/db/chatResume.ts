@@ -2,7 +2,7 @@
 // 前回の終了で作業の途中で止まった印（resume_pending）・いま・最後に動かした作業の一続きの作業（work_chain_*）・
 // AI が create_chat で作ったチャットの、作ったほうの一続きの作業（creator_chain_*）
 import type { DatabaseSync } from "node:sqlite";
-import type { WorkChain } from "@shared/chat/types";
+import type { ChatStatus, WorkChain } from "@shared/chat/types";
 import { bit } from "@/foundation/core/db/common";
 
 /** ID と時刻の 2 列を一続きの作業にする（どちらかがなければ null） */
@@ -20,6 +20,10 @@ export function createChatResume(db: DatabaseSync) {
       db.prepare("UPDATE chats SET failure_handling = NULL WHERE failure_handling = 'awaiting_resume'").run();
       const rows = db.prepare("SELECT id FROM chats WHERE resume_pending = 1 AND archived_at IS NULL AND trashed_at IS NULL ORDER BY id").all() as { id: number }[];
       return rows.map((r) => r.id);
+    },
+    /** 終わった作業の結果を、画面に知らせずに書く（続けて次の準備に入るとき。作業中のままのときだけ） */
+    noteEnded(id: number, status: ChatStatus): void {
+      db.prepare("UPDATE chats SET status = ?, failure_handling = NULL WHERE id = ? AND status = 'running'").run(status, id);
     },
     /** 起動したときの再開の確かめの印を付ける・外す */
     setResumePending(ids: number[], pending: boolean): void {

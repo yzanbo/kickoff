@@ -5,6 +5,7 @@ import type { ChatEvent } from "./chatEvent";
 import type { CommandOutput, SubagentInfo } from "@shared/ai/turnEvents";
 import type { ChatLive } from "./chatLive";
 import type { ChatDraftRequest, OpenViewRequest } from "./openView";
+import type { ReturnedDraft } from "./returnedDraft";
 import type { Chat } from "./types";
 
 export const chatEvents = {
@@ -35,6 +36,8 @@ export const chatEvents = {
   chat_draft: event<{ request: ChatDraftRequest }>(),
   /** 送る前の新しいチャット（下書き）を送ってチャットができた（draft_key は送ったときに添えた下書きのキー。Mac の画面だけ） */
   draft_sent: event<{ draft_key: string; chat: Chat }>(),
+  /** 取りやめた予約の文を画面へ戻す（戻すチャットのタブ・画面のあるウィンドウが受け取る。空のチャットが消える知らせより先に届く。Mac の画面だけ） */
+  returned_draft: event<{ draft: ReturnedDraft }>(),
 } as const satisfies EventTable;
 
 declare module "@shared/foundation/contract" {

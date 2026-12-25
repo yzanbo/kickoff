@@ -32,6 +32,13 @@
     gap: 2px;
   }
 
+  /* 一覧が長くて空いている所がなくても、いちばん下まで流せば、空いている所の右クリックで作れるように */
+  .tasks-body-candidates::after {
+    flex: none;
+    height: var(--row-tight);
+    content: "";
+  }
+
   /* 始め方の案内（下に空の見出しが続くので、上下の余白を詰める） */
   .tasks-start {
     margin-block: 8px;
@@ -125,20 +132,11 @@
   }
 
   .task-row {
-    position: relative;
     gap: 6px;
     min-height: var(--row-tight);
     padding: 3px 6px;
     border-radius: var(--radius-sm);
     font-size: var(--fs-13);
-  }
-
-  /* 実行中・レビュー中の進みのバー（行の下の端に、行の幅いっぱい。横の幅を取らない） */
-  .task-row-bar {
-    position: absolute;
-    right: 6px;
-    bottom: 0;
-    left: 6px;
   }
 
   .task-row-number {

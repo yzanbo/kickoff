@@ -14,8 +14,11 @@ import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { queueActionOf } from "@shared/chat/queueActions";
+import { reservedRowOf } from "@shared/chat/reservation";
 import { nextQueuedText } from "@/features/queue/ui/queuedHint";
-import { defaultResumeChoice, resumeActionsFor, resumeChoiceLabel, resumeChoiceTip, type RestartResumeChoice } from "./restartResumeChoices";
+import { ReservationStrip } from "@/features/queue/ui/reservation/ReservationStrip";
+import { aheadOfRow } from "@/features/queue/ui/reservation/reservationModel";
+import { asksResume, defaultResumeChoice, resumeActionsFor, resumeChoiceLabel, resumeChoiceTip, type RestartResumeChoice } from "./restartResumeChoices";
 import { useProjects, ProjectMark } from "@/features/projects/ui";
 import { chatTitle } from "@/features/chat/ui";
 
@@ -26,6 +29,7 @@ const SUMMARY_LABELS: Record<RestartResumeChoice, string> = { send: "送る", co
  * ダイアログ「前回の終了で止まったチャットがあります」: チャットごとに、止まったところ（最後の指示・AI の最後の返答・最後のツール）・
  * 止まったサブエージェント・送信待ちのすべてを開いて見られ、送る（送信待ちがあるチャットだけ）/ 続ける・続けてから送る（作業の途中で止まったチャットだけ）/
  * 止めておく・止めたまま / あとで を選ぶ。「チャットで見て決める」でそのチャットを開いて閉じる（そのチャットの入力欄の上の再開の確かめで決められる）。
+ * 作業場所を移す予約が待っていれば、その場で移る・やめるを押せる（押したらすぐ動き、「この内容で決める」を待たない）。
  * 「あとで決める」・Esc は何も送らずに閉じる（決めていないものはそのまま残る）
  */
 export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResume[]; onClose: () => void }) {
@@ -34,7 +38,7 @@ export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResu
   const [choices, setChoices] = useState<Record<number, RestartResumeChoice>>({});
   const [opened, setOpened] = useState<Record<number, boolean>>({});
   const action = useAction();
-  const choiceOf = (r: RestartResume) => choices[r.chat_id] ?? defaultResumeChoice(r);
+  const choiceOf = (r: RestartResume) => (asksResume(r) ? (choices[r.chat_id] ?? defaultResumeChoice(r)) : "later");
   const decided = resumes.filter((r) => choiceOf(r) !== "later");
 
   const decide = async () => {
@@ -58,7 +62,7 @@ export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResu
         <div className="restart-resume-intro">
           <h2 className="app-dialog-title">前回の終了で止まったチャットがあります</h2>
           <p className="app-dialog-message">
-            前回アプリを終えたとき、作業の途中だった・自動で送る送信待ちが残っていたチャットです。決めるまでは続けず、送りません。中身を見て、チャットごとに選んでください。
+            前回アプリを終えたとき、作業の途中だった・自動で送る送信待ちや、作業場所を移す予約が残っていたチャットです。決めるまでは続けず、送りません。中身を見て、チャットごとに選んでください。
           </p>
         </div>
         <ul className="restart-resume-list">
@@ -79,13 +83,15 @@ export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResu
         </ul>
         <ErrorText message={action.error} />
         <DialogActions className="app-dialog-actions restart-resume-actions">
-          <span className="restart-resume-summary muted small">{summaryOf(resumes.map(choiceOf))}</span>
+          <span className="restart-resume-summary muted small">{summaryOf(resumes.filter(asksResume).map(choiceOf))}</span>
           <button type="button" className="btn" disabled={action.busy !== null} onClick={() => dialog.close()} title="何も送らずに閉じます。ステータスバーの「決めていない再開」から、また開けます">
             あとで決める
           </button>
-          <button type="submit" className="btn btn-primary" disabled={action.busy !== null || decided.length === 0}>
-            {action.busy ? "送っています…" : "この内容で決める"}
-          </button>
+          {resumes.some(asksResume) && (
+            <button type="submit" className="btn btn-primary" disabled={action.busy !== null || decided.length === 0}>
+              {action.busy ? "送っています…" : "この内容で決める"}
+            </button>
+          )}
         </DialogActions>
       </form>
     </dialog>
@@ -126,8 +132,10 @@ function RestartResumeCard({
   const title = chatTitle(r.title);
   const alsoStopped = [...(r.subagents.length > 0 ? [`サブエージェント ${r.subagents.length} 件`] : []), ...(r.workflows.length > 0 ? [`ワークフロー ${r.workflows.length} 件`] : [])];
   const options: RestartResumeChoice[] = [...resumeActionsFor(r), "later"];
+  const asks = asksResume(r);
+  const reserved = r.reserved ? reservedRowOf(r.messages) : null;
   return (
-    <li className={cx("restart-resume-row card", choice === "later" && "later")}>
+    <li className={cx("restart-resume-row card", asks && choice === "later" && "later")}>
       <div className="restart-resume-head">
         {project && <ProjectMark project={project} />}
         <span className="restart-resume-title" title={project ? `${project.name} / ${title}` : title}>
@@ -156,15 +164,23 @@ function RestartResumeCard({
         <span className="restart-resume-toggle-label muted small">{open ? "閉じる" : "詳しく見る"}</span>
       </button>
       {open && <RestartResumeDetails resume={r} />}
-      <div className="restart-resume-foot">
-        <Segmented<RestartResumeChoice>
-          className="restart-resume-choice"
-          label={`${title} をどうするか`}
-          value={choice}
-          options={options.map((c) => ({ value: c, label: resumeChoiceLabel(c, r.queued), tip: resumeChoiceTip(c, r.queued) }))}
-          onChange={onChoose}
-        />
-      </div>
+      {reserved && (
+        <div className="restart-resume-reservation">
+          <ReservationStrip chatId={r.chat_id} projectId={r.project_id} row={reserved} ahead={aheadOfRow(r.messages, reserved)} working={r.working} queue={r.queue} />
+          {reserved.text && <p className="restart-resume-next muted small">{nextQueuedText(reserved)}</p>}
+        </div>
+      )}
+      {asks && (
+        <div className="restart-resume-foot">
+          <Segmented<RestartResumeChoice>
+            className="restart-resume-choice"
+            label={`${title} をどうするか`}
+            value={choice}
+            options={options.map((c) => ({ value: c, label: resumeChoiceLabel(c, r.queued), tip: resumeChoiceTip(c, r.queued) }))}
+            onChange={onChoose}
+          />
+        </div>
+      )}
     </li>
   );
 }

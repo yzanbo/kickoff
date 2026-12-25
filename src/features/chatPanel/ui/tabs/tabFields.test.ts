@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { groupedTabField, TASK_LABEL_FIELD, tabFieldShown, toggleTabField, type TabField } from "./tabFields";
+import { groupedTabField, TAB_GROUPINGS, TASK_LABEL_FIELD, tabFieldShown, toggleTabField, type TabField } from "./tabFields";
 
 test("groupedTabField: グループ別はグループ・作業場所別は作業場所を隠し、まとめない・タスク別のときは隠さない", () => {
   assert.equal(groupedTabField("group"), "group");
@@ -30,4 +30,8 @@ test("toggleTabField: 出す・隠すを入れ替え、項目の一覧の順に�
   assert.deepEqual(toggleTabField([], "worktree"), ["worktree"]);
   assert.deepEqual(toggleTabField(["worktree"], "state"), ["state", "worktree"]);
   assert.deepEqual(toggleTabField(["state", "worktree"], "state"), ["worktree"]);
+});
+
+test("TAB_GROUPINGS: タブのまとめ方には「タスク別」が残り、「タスクの状態別」はサイドバーだけ", () => {
+  assert.deepEqual([...TAB_GROUPINGS], ["none", "group", "worktree", "task"]);
 });

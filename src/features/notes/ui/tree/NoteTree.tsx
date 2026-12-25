@@ -17,13 +17,7 @@ import { noteIconName } from "./noteRowModel";
 import type { NoteRowMark } from "@/features/notes/ui/noteAddons";
 import type { NoteTaskBadge } from "@/features/notes/ui/noteTasks";
 import { rowMarksOf } from "./rowMarkModel";
-
-/** 一覧の行で名前を変えているノート・フォルダ（initial: 書き直してもらうときの、前に書いた名前。round: 書き直すたびに増やして欄を作り直す） */
-export interface NoteRenaming {
-  path: string;
-  initial?: string;
-  round: number;
-}
+import type { RowRename } from "./rowRename";
 
 /** 押した・Space の修飾キー（⌘ / Shift ＋クリックで選ぶ） */
 type Modifiers = Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">;
@@ -54,7 +48,7 @@ interface Props {
   dropTarget: string | null;
   onDropTarget: (folder: string | null) => void;
   /** 名前を変えている行 */
-  renaming: NoteRenaming | null;
+  renaming: RowRename | null;
   /** 行の右に出すタスクの状態のバッジ（tasks の noteTaskSources。出さなければ null） */
   badgeOf: (path: string) => NoteTaskBadge | null;
   /** 行の右に出す印（会議の録音中など。noteAddons の useRowMarks。フォルダを閉じていれば、見えている親の行に出す） */

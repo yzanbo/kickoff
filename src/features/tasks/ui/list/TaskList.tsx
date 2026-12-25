@@ -4,14 +4,16 @@ import { ClipboardList, Lightbulb, SearchX, type LucideIcon } from "lucide-react
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
+import { cx } from "@/foundation/ui/lib/cx";
 import type { Tabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { candidateCount, hasCandidate, isEmptyView, taskCount, type BoardView } from "@/features/tasks/ui/boardModel";
 import { LIST_TAB_LABELS, type ListTab } from "@/features/tasks/ui/storedListTab";
 import type { TaskScreenView } from "@/features/tasks/ui/useTaskScreen";
-import { CandidateList } from "./TaskListSections";
+import { CandidateList } from "./CandidateList";
 import { AddCandidateButton } from "./TaskListTabs";
 import { PendingSection } from "./TaskPendingSection";
 import { PhaseList } from "./TaskPhaseSections";
+import { useCandidateReveal } from "./useCandidateReveal";
 import { useHighlightScroll } from "./useHighlightScroll";
 import { useTaskList, type TaskListState } from "./useTaskList";
 
@@ -33,7 +35,7 @@ function TasksTab({ s, view }: { s: TaskListState; view: BoardView }) {
             </button>
           }
         >
-          右上の「＋」でタスク候補を書き、候補の右クリックの「タスク化する」で番号付きのフォルダができます。調べたことや資料をそこに置けます。
+          右上の「新しいタスク候補」で候補を書き、候補の右クリックの「タスク化する」で番号付きのフォルダができます。調べたことや資料をそこに置けます。
         </EmptyState>
       )}
       {view.pending.length > 0 && <PendingSection s={s} pending={view.pending} />}
@@ -47,7 +49,7 @@ function CandidatesTab({ s, view }: { s: TaskListState; view: BoardView }) {
   if (view.candidates && hasCandidate(view.candidates)) return <CandidateList s={s} candidates={view.candidates} />;
   return (
     <EmptyState icon={Lightbulb} title="タスク候補はまだありません">
-      右上の「＋」でタイトルを書くと、ノートのフォルダの「タスク/タスク候補/」に候補の .md ができます。フォルダは「タスク候補」のタブの右クリックで作れます。
+      右上のボタンか、空いている所の右クリックで、新しいタスク候補やフォルダを作れます。候補は、ノートのフォルダの「タスク/タスク候補/」に .md でできます。
     </EmptyState>
   );
 }
@@ -111,13 +113,19 @@ export function TaskList({ screen, panelProps }: { screen: TaskScreenView; panel
   // 検索を始めただけでは動かさない（候補のタブから探したときに、当たりの先頭が見えなくなるため）
   const active = s.visible && !s.windowed && s.tab === "tasks";
   useHighlightScroll({ bodyRef, active, highlighted: [...s.highlighted], chats: s.visibleChats, visibleIds: s.visibleIds, projectId: s.projectId });
+  const candidates = s.screen === "candidates";
+  // 空いている所の右クリック（直下に作る）。行・フォルダの見出しは自分のメニューを開いて既定の動きを止めるので、それで見分ける
+  const openBlankMenu = (e: MouseEvent) => {
+    if (!e.defaultPrevented) s.menu.open(e, { kind: "candidates" });
+  };
+  useCandidateReveal(bodyRef, s.edit.reveal, s.edit.revealed);
   return (
     <div className="tasks-list" {...panelProps}>
       <div className="tasks-toolbar">
         <SearchField className="tasks-search" value={s.query} onChange={s.setQuery} placeholder="番号・名前・ステップ・メモで探す" label="タスクを探す" />
       </div>
       {/* タブを替えたら、上から見せる */}
-      <div key={s.tab} className="tasks-body" ref={bodyRef}>
+      <div key={s.tab} className={cx("tasks-body", candidates && "tasks-body-candidates")} ref={bodyRef} onContextMenu={candidates ? openBlankMenu : undefined}>
         <ErrorText message={s.board.error} onRetry={s.board.loaded ? undefined : s.retry} />
         <TaskListBody s={s} />
       </div>

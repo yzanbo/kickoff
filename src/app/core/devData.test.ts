@@ -38,3 +38,28 @@ test("開発版の写し: 会議の録音のフォルダを写さず、録音の
     copy.close();
   }
 });
+
+test("開発版の写し: 作業場所を移す予約の残る送信待ちは写さない（ほかの送信待ちは写す）", () => {
+  const root = tempDir();
+  const prod = path.join(root, "Kickoff");
+  fs.mkdirSync(prod);
+  const db = openDb(path.join(prod, DB_FILE), MIGRATIONS);
+  const project = Number(db.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/p', 'claude', 0, 1)").run().lastInsertRowid);
+  const chat = () => Number(db.prepare("INSERT INTO chats (project_id, provider, permission_mode, status) VALUES (?, 'claude', 'default', 'completed')").run(project).lastInsertRowid);
+  const [plain, reserved] = [chat(), chat()];
+  const add = db.prepare("INSERT INTO chat_outbox (chat_id, later) VALUES (?, ?)");
+  add.run(plain, JSON.stringify([{ id: "a", text: "次" }]));
+  add.run(reserved, JSON.stringify([{ id: "b", text: "次" }, { id: "c", text: "実装", move: { stage: "made" } }]));
+  db.prepare("INSERT INTO chat_returned_drafts (project_id, body, created_at) VALUES (?, '{}', '2026-01-01T00:00:00.000Z')").run(project);
+  db.close();
+
+  const dev = path.join(root, "Kickoff Dev");
+  assert.equal(seedDevData(prod, dev, DEV_DATA_SEED_RULES), true);
+  const copy = new DatabaseSync(path.join(dev, DB_FILE));
+  try {
+    assert.deepEqual(copy.prepare("SELECT chat_id FROM chat_outbox").all().map((r) => r.chat_id), [plain]);
+    assert.deepEqual(copy.prepare("SELECT id FROM chat_returned_drafts").all(), []);
+  } finally {
+    copy.close();
+  }
+});

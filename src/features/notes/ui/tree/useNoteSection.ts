@@ -25,7 +25,7 @@ import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
 import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
 import { hiddenRowCount, hiddenRowForcedOpen } from "./noteHiddenRowModel";
-import type { NoteRenaming } from "./NoteTree";
+import { afterRowRename, type RowRename } from "./rowRename";
 import { useNoteRowMarks } from "@/features/notes/ui/noteAddons";
 import { useNoteTasks } from "@/features/notes/ui/noteTasks";
 
@@ -97,7 +97,7 @@ export function useNoteSection(props: NoteSectionProps) {
   const menu = useContextMenu<NoteMenuTarget>();
   // ドラッグを重ねている落とす先のフォルダ（"" は欄の根 = 欄ごと示す。null は重ねていない）
   const [dropTarget, setDropTarget] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<NoteRenaming | null>(null);
+  const [renaming, setRenaming] = useState<RowRename | null>(null);
   // 隠しファイル・隠しフォルダは名前を変えない（見るだけ）
   const startRename = (path: string) => {
     if (!isHiddenNotePath(path)) setRenaming({ path, round: 0 });
@@ -176,10 +176,10 @@ export function useNoteSection(props: NoteSectionProps) {
     onTrashed: (path) => folders.forget(path),
   });
 
-  // 行で書いた名前に変える。同じ名前があれば、書いた名前のまま欄を開き直して書き直してもらう
+  // 行で書いた名前に変える。同じ名前があれば、書いた名前のまま欄を開き直して書き直してもらう（待つ間に書き始めたほかの行の欄は閉じない）
   const rename = async (node: TreeNode, name: string) => {
     const result = await actions.renameTo(node.path, node.dir, name);
-    setRenaming((r) => (result === "taken" && r?.path === node.path ? { path: node.path, initial: name, round: r.round + 1 } : null));
+    setRenaming((now) => afterRowRename(now, node.path, result, name));
     if (result !== "taken") takeRenameRequest();
   };
 

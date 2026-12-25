@@ -29,13 +29,16 @@ export function useDraftRestrictions({
   common,
   provider,
   resetKey,
+  restored,
 }: {
   common: boolean;
   provider: ProviderId;
   resetKey?: string;
+  /** 送って取りやめた新しいチャットの、前の選択（ここから始める） */
+  restored?: ChatRestrictionsBody;
 }): DraftRestrictionsState {
   const settings = useAppSettings().data;
-  const [state, setState] = useState<{ key: string | undefined; override: ChatRestrictionsBody }>({ key: resetKey, override: {} });
+  const [state, setState] = useState<{ key: string | undefined; override: ChatRestrictionsBody }>({ key: resetKey, override: restored ?? {} });
   const override = state.key === resetKey ? state.override : {};
   if (state.key !== resetKey) setState({ key: resetKey, override: {} });
 

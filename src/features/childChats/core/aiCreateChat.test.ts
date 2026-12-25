@@ -33,8 +33,9 @@ const workplace = {
       const sha = base && base.kind !== "checkout" ? (await resolveBase(target.repoPath, base)).sha : (await headSha(fromDir))!;
       await git(target.repoPath).run(["worktree", "add", "-b", branch, folder, sha]);
       forgetWorktrees(target.repoPath);
-      return { folder, base: { sha, ref: null } };
+      return { folder, base: { sha, ref: null }, how: "branched" as const };
     },
+    writes: () => false,
   }),
 };
 

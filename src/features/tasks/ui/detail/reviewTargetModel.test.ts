@@ -187,3 +187,19 @@ test("reviewPlaceOf & reviewPlanOf: 確かめられないときは選んだ作�
   assert.equal(reviewPlaceOf(onlyMain, null)?.value, "main");
   assert.deepEqual(reviewPlanOf("new", "見てください", onlyMain, null)?.record, { kind: "main", worktree_path: null });
 });
+
+test("reviewChatCandidatesOf: 作業場所を移す予約があるチャットは、移す先で選べるかを決める。まだ移っていないので、実装の作業場所の記録は書き換えさせない", () => {
+  const impl: ImplWorkplaceResolution = { kind: "worktree", worktree_path: "/wt/impl", branch: "task/0116-review", recorded: true };
+  const chats = [makeChat(1, { worktree_path: null, task: makeChatTask(116), active_at: at(2) }), makeChat(2, { worktree_path: "/wt/impl", task: makeChatTask(116), active_at: at(1) })];
+  const moves = [
+    { chat_id: 1, label: "ワークツリー（task/0116-review）", worktree_path: "/wt/impl" },
+    { chat_id: 2, label: "新しいワークツリー（feat/x）", worktree_path: "/wt/feat-x" },
+  ];
+  assert.deepEqual(
+    reviewChatCandidatesOf(chats, 116, impl, [worktree("/wt/impl")], moves).map((c) => [c.workplaceLabel, c.disabledReason, c.implHere]),
+    [
+      ["予約の移動先: ワークツリー（task/0116-review）", null, null],
+      ["予約の移動先: 新しいワークツリー（feat/x）", "実装した作業場所と異なるため選べません", null],
+    ],
+  );
+});

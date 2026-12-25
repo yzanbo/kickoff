@@ -10,8 +10,10 @@ export interface StallChat {
 
 /**
  * queue = いまの依頼が、作業を頼んだチャットの送信待ちに残っている（reason は列の頭が待っている理由。null = 理由がないのに残っている。送る準備の間に止めたときで、自動では送られない）、
+ * reservation = いまの依頼が、作業場所を移してから送る予約で、人の答えを待っている（text は待っている理由の文・error は用意に失敗した・送れなかった理由）、
  * resume = 止まった作業の再開を待っている（request_queued = いまの依頼も送信待ちに残っている。新しく頼むと、その依頼が外れる）
  */
 export type TaskStall =
+  | { kind: "reservation"; chat: StallChat; text: string; error: string | null }
   | { kind: "queue"; chat: StallChat; reason: QueueWaitReason | null }
   | { kind: "resume"; chat: StallChat; wait: ResumeWait; request_queued: boolean };

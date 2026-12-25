@@ -5,25 +5,27 @@ import { ChatRuns } from "./chatRuns";
 import type { ChatRun, TurnHandle } from "./chatRun";
 import { liveOf } from "@/features/chat/core/live";
 import { executeShellEffect } from "./shellEffects";
+import { shellEnvOf } from "./shellEnv";
+import type { Reservations } from "./reservations";
 import { step } from "@/features/chat/core/run/machine/step";
 import { isBusy } from "@/features/chat/core/run/machine/state";
-import type { ChatRunState, Effect, Env, RunEvent, TrustHold, TurnKind, TurnOutcome } from "@/features/chat/core/run/machine/types";
+import type { ChatRunState, Effect, RunEvent, TrustHold, TurnKind, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import { TrustAsks } from "./trustAsks";
 import { TellWaits } from "./tellWaits";
 import { WorkplaceHeld, WorkplaceHolds } from "./workplaceHolds";
 import type { WorkplaceHold } from "@/features/chat/core/holdMark";
 import type { Occupied } from "@shared/foundation/workplaceHold";
-import { preCompactSent } from "@/features/chat/core/run/machine/marks";
 import { awaitsResume, failureHandlingAtEnd } from "@/features/chat/core/run/machine/recovery";
 import type { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
 import { Conflict, Invalid, NotFound, type AppError } from "@/foundation/core/errors";
 import type { OutboxEnv } from "@shared/chat/outbox";
+import { reservedRowOf } from "@shared/chat/reservation";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { TellResult } from "@shared/chat/send";
 import type { Chat, QueuedMessage, WorkChain } from "@shared/chat/types";
 
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
-import type { RunnerDeps } from "./runner";
+import type { RunnerDeps } from "./runnerTypes";
 import type { Dispatched, ShellDeps, ShellHooks } from "./shellTypes";
 
 /** 決まりが断った理由を、失敗の種類の例外にする */
@@ -38,6 +40,8 @@ export class RunShell {
   readonly runs: ChatRuns;
   /** 止まったあとの再開の段取り（runner.ts が殻を作ったあとで渡す） */
   recovery!: ChatRecovery;
+  /** 作業場所を移してから送る予約の用意と片付け（runner.ts が殻を作ったあとで渡す） */
+  reservations!: Reservations;
   /** 1 回の実行に渡すもの（runner.ts が作業中かを返す関数を足して渡す） */
   turnDeps!: RunnerDeps;
   /** アプリを終えるところ（待ちの列を送らない） */
@@ -58,11 +62,16 @@ export class RunShell {
     readonly deps: ShellDeps,
     readonly hooks: ShellHooks,
   ) {
-    this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, noteWaitOf: (chat) => this.noteWaitOf(chat), dispatch: (chatId, event) => this.dispatch(chatId, event) });
+    this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, noteWaitOf: (chat) => this.noteWaitOf(chat), workplaceHeld: (chatId) => this.holds.heldChat(chatId), dispatch: (chatId, event) => this.dispatch(chatId, event) });
     this.trustAsks = new TrustAsks({ store: deps.store, approvals: deps.approvals });
     this.holds = new WorkplaceHolds({
       working: (chatId) => this.isBusy(chatId) || this.runs.peek(chatId)?.run.gates.recovery?.step.at === "resuming",
       released: (chatId, dropped) => void (this.runs.peek(chatId) && this.dispatch(chatId, { type: dropped ? "drop_waiting" : "workplace_released" })),
+      changed: (chatId) => {
+        const run = this.runs.peek(chatId);
+        // 片付け中かは状態の外にあり、出来事では配られない（様子に出るのは、予約のあるチャットだけ）
+        if (run && reservedRowOf(run.outbox.later)) run.changed();
+      },
       freed: () => hooks.workplaceFreed(),
       clock: deps.clock,
       log: deps.log,
@@ -88,8 +97,8 @@ export class RunShell {
     try {
       for (let e = queue.shift(); e; e = queue.shift()) {
         const prev = run.run;
-        const { state, effects } = step(prev, e, this.envOf(chatId, run));
-        run.commit(state);
+        const { state, effects } = step(prev, e, shellEnvOf(this, chatId, run));
+        this.save(chatId, run, state, effects);
         // chats.status は段階の写し: 作業していないに戻ったら、最後に終わった実行の結果を書く（命令の前に。命令が出す出来事は書いたあとの状態で決める）
         const idle = state.phase.kind === "idle";
         const back = idle && prev.phase.kind !== "idle";
@@ -100,6 +109,8 @@ export class RunShell {
           this.deps.store.chats.update(chatId, { status: run.endStatus, failure_handling: failureHandlingAtEnd(run.endStatus, state.gates.recovery) });
           run.endStatus = null;
         } else if (back || (idle && awaitsResume(prev.gates.recovery) !== awaitsResume(state.gates.recovery))) this.deps.store.chats.setAwaitingResume(chatId, awaitsResume(state.gates.recovery));
+        // 続けて次の準備に入る: 結果を先に書いておく（準備の間に落ちたとき、起動時に「作業中のまま」= 中断と数えないように。知らせるのは作業していないに戻ったとき）
+        if (run.endStatus !== null && state.phase.kind === "preparing" && prev.phase.kind !== "preparing") this.deps.store.chats.noteEnded(chatId, run.endStatus);
         this.trace(chatId, e, prev, state, effects);
         const started: Promise<void>[] = [];
         for (const effect of effects) this.runEffect(chatId, run, effect, started);
@@ -114,6 +125,13 @@ export class RunShell {
     if (JSON.stringify(liveOf(run)) !== before) run.changed();
     if (idled) this.hooks.becameIdle(chatId);
     return first!;
+  }
+
+  /** step の答えを書く（予約の行が消えるなら、押す前に戻すのと同じトランザクションで） */
+  private save(chatId: number, run: ChatRun, state: ChatRunState, effects: readonly Effect[]) {
+    const gone = effects.find((e) => e.do === "reserved_gone");
+    if (gone) this.reservations.commitGone(chatId, gone.gone, state.outbox, () => run.commit(state));
+    else run.commit(state);
   }
 
   /** 出来事を回し、断られたら失敗の種類の例外を投げる（答えを読むので、出来事を回している間 = 命令の実行の中からは呼ばない） */
@@ -152,33 +170,6 @@ export class RunShell {
   /** ノートの準備を待つなら「〇〇が終わったら」までの文（ノートのチャットでない・登録がなければ null） */
   noteWaitOf({ project_id, note_path }: Pick<Chat, "project_id" | "note_path">): string | null {
     return note_path === null ? null : (this.deps.noteGate?.waitOf({ project_id, note_path }) ?? null);
-  }
-
-  /** step に渡す読むだけの入力（時刻と ID・会話があるか・引き継ぎの門・圧縮前指示・信頼の門） */
-  private envOf(chatId: number, run: ChatRun): Env {
-    const { store } = this.deps;
-    // 信頼の門は作業場所の設定ファイルを読むので、始める直前に初めて呼ばれたときだけ読み、同じ出来事の中では覚えた答えを使う
-    let hold: TrustHold | null | undefined;
-    let noteWait: string | null | undefined;
-    const chat = store.chats.get(chatId);
-    const pending = this.deps.providerHandoff?.pending(chatId);
-    const switched = pending ? store.events.get(pending.eventId) : undefined;
-    return {
-      ...this.outboxEnv(),
-      shuttingDown: this.shuttingDown,
-      hasSession: Boolean(chat?.session_id),
-      hasTurnEndTasks: this.hooks.hasTurnEndTasks(chatId),
-      providerHandoff: run.handoff()?.state ?? null,
-      providerHandoffQueued: switched?.type === "provider_switched" ? (switched.data.queued_ids ?? []) : [],
-      preCompact: chat ? this.hooks.preCompactOf(chat.project_id) : null,
-      preCompactSent: preCompactSent(run.marks),
-      autoResumeOnReconnect: store.settings.get().auto_resume_on_reconnect,
-      // 終わった実行の結果は、作業していないに戻るまで chats.status に書かないので、それを先に見る
-      chatFailed: (run.endStatus ?? chat?.status) === "failed",
-      trustHold: () => (hold === undefined ? (hold = this.trustHoldOf(chatId)) : hold),
-      workplaceHeld: () => this.holds.heldChat(chatId),
-      noteWait: () => (noteWait === undefined ? (noteWait = chat ? this.noteWaitOf(chat) : null) : noteWait),
-    };
   }
 
   /** 送る直前の照らし合わせを登録・取得する */

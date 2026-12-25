@@ -18,6 +18,7 @@ import { showToast } from "@/foundation/ui/kit/toast";
 import { showTrashedToast } from "@/features/trash/ui";
 import { settledOf, topmostChats } from "./state/descendants";
 import { readHolds } from "./state/readHolds";
+import { cancellableCountOf, reservedNote } from "./state/reservedChats";
 import { storage } from "./storage";
 import { readSetting, type Setting } from "@/foundation/ui/storage";
 
@@ -98,6 +99,7 @@ interface ArchiveExtras<T> extends Settle<T> {
  * やめた・1 件もできなかったら false（できなかった理由はここで知らせ、投げない）。
  * アーカイブするのは、まだアーカイブしていないもののうち、先祖を渡していないもの（子孫は一緒にしまうので、別に送ると、先祖を戻しても戻らなくなる）。
  * 戻すのは渡したものすべて（子チャットだけを先にアーカイブしていたものは、親を戻しても戻らないため）。
+ * 作業場所を移す予約があれば、確かめを切っていても聞き、予約を取りやめてからしまう。
  * アーカイブ・戻すはどこから押してもここを通して確かめる。どちらもダイアログの「次からは確かめない」で切れる（アーカイブは chat:confirm-archive・戻すは chat:confirm-restore）
  */
 export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T[], { before, groupOf, always = false, onSettled }: ArchiveExtras<T> = {}): Promise<boolean> {
@@ -109,12 +111,13 @@ export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T
     const one = targets.length === 1 ? targets[0] : null;
     const pinned = restore ? 0 : await pinnedCountOf(targets);
     const pinNote = pinnedNote(targets, pinned);
+    const reserved = restore ? 0 : await cancellableCountOf(targets);
     const options: ConfirmOptions = one
       ? restore
         ? { title: `チャット「${chatTitle(one.title)}」をアーカイブから戻しますか？`, message: `一覧に、また出るようになります。${await childNote(one, "restore")}`, confirmLabel: "戻す" }
         : {
-            title: `チャット「${chatTitle(one.title)}」をアーカイブしますか？`,
-            message: `一覧から隠れます。${archiveExpiryNote(pinNote)}${await childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
+            title: reserved > 0 ? `予約を取り消して、チャット「${chatTitle(one.title)}」をアーカイブしますか？` : `チャット「${chatTitle(one.title)}」をアーカイブしますか？`,
+            message: `${reservedNote(reserved)}一覧から隠れます。${archiveExpiryNote(pinNote)}${await childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
             confirmLabel: "アーカイブ",
           }
       : restore
@@ -124,14 +127,14 @@ export function confirmArchiveChats<T extends ChatTarget>(target: T | readonly T
             confirmLabel: "戻す",
           }
         : {
-            title: `${targets.length} 件のチャットをアーカイブしますか？`,
-            message: `一覧から隠れます。${archiveExpiryNote(pinNote)}子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。`,
+            title: reserved > 0 ? `予約を取り消して、${targets.length} 件のチャットをアーカイブしますか？` : `${targets.length} 件のチャットをアーカイブしますか？`,
+            message: `${reservedNote(reserved)}一覧から隠れます。${archiveExpiryNote(pinNote)}子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。`,
             confirmLabel: "アーカイブ",
           };
-    const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), always || pinned > 0);
+    const ok = await confirmRemoval(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`), always || pinned > 0 || reserved > 0);
     if (!ok) return false;
     const rest = await passedBefore(targets, before);
-    const sent = await eachChat(one && rest.length > 0 ? one : rest, failed, (c) => chatsApi.archiveChat(c.id, !restore, groupOf?.(c)));
+    const sent = await eachChat(one && rest.length > 0 ? one : rest, failed, (c) => chatsApi.archiveChat(c.id, !restore, groupOf?.(c), { cancelReservations: reserved > 0 }));
     if (sent.length === 0) return false;
     onSettled?.(settledOf(chats, targets, sent, knownParentOf));
     return true;
@@ -143,10 +146,10 @@ export const togglePinChat = (chat: Pick<Chat, "id" | "pinned">) => chatsApi.pin
 
 /**
  * チャットを削除する = Kickoff のゴミ箱へ（消したチャットの入力欄の書きかけの文・添付は、入力欄が知らせ chat_deleted で消す）。label を渡すと、
- * 入れた直後に「元に戻す」の知らせを出す（まとめて消すときは出さない）
+ * 入れた直後に「元に戻す」の知らせを出す（まとめて消すときは出さない）。作業場所を移す予約は、先に取りやめる
  */
 export async function deleteChat(chatId: number, label?: string) {
-  const { trash_id } = await chatsApi.deleteChat(chatId);
+  const { trash_id } = await chatsApi.deleteChat(chatId, { cancelReservations: true });
   if (label !== undefined) showTrashedToast(trash_id, label);
 }
 
@@ -163,13 +166,14 @@ export function confirmDeleteChats<T extends DeleteTarget>(target: T | readonly 
     const one = chats.length === 1 ? chats[0] : null;
     const pinned = await pinnedCountOf(chats);
     const pinNote = pinnedNote(chats, pinned);
+    const note = reservedNote(await cancellableCountOf(chats, { archived: true }));
     const ok = await confirmRemoval(
       storage.settings.confirmDelete,
       {
         title: one ? `チャット「${chatTitle(one.title)}」を削除しますか？` : `${chats.length} 件のチャットを削除しますか？`,
         message: one
-          ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${await childNote(one, "delete")}${deleteKeepNote(pinNote)}`
-          : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。${deleteKeepNote(pinNote)}作業中のチャットは削除できません。`,
+          ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${await childNote(one, "delete")}${note}${deleteKeepNote(pinNote)}`
+          : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。${note}${deleteKeepNote(pinNote)}作業中のチャットは削除できません。`,
         confirmLabel: "削除",
         danger: true,
       },
@@ -227,7 +231,7 @@ export async function confirmMoveChatToProject(
     restore.length === 0 ? "" : restore.length === 1 && restore[0].id === one?.id ? `アーカイブから戻します。${await childNote(one, "restore")}` : `アーカイブ済みの ${restore.length} 件はアーカイブから戻します。`;
   const ok = await confirm({
     title: one ? `チャット「${chatTitle(one.title)}」を「${project.name}」へ移しますか？` : `${chats.length} 件のチャットを「${project.name}」へ移しますか？`,
-    message: projectMoveMessage({ chats, descendants: await allDescendantsOf(chats), project, groupName: group?.name ?? null, restoreNote }),
+    message: projectMoveMessage({ chats, descendants: await allDescendantsOf(chats), project, groupName: group?.name ?? null, restoreNote, reservedNote: reservedNote(await cancellableCountOf(chats, { archived: true })) }),
     confirmLabel: "移動する",
   });
   if (!ok) return [];

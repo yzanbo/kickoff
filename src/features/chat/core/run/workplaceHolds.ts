@@ -50,6 +50,8 @@ export class WorkplaceHolds {
       working(chatId: number): boolean;
       /** 印が外れたチャットの、留めたものを見直す（dropped: 再開を取り消したチャットなので、留めたものも送らずに止める） */
       released(chatId: number, dropped: boolean): void;
+      /** 片付け中かが変わった（作業中の様子を配り直す） */
+      changed(chatId: number): void;
       /** 印か登録が外れた（待たせている予約をもう一度試す） */
       freed(): void;
       clock: Pick<Clock, "setTimeout" | "clearTimeout">;
@@ -74,11 +76,15 @@ export class WorkplaceHolds {
       release: () => {
         if (!this.holds.delete(hold)) return;
         this.deps.clock.clearTimeout(slow);
-        for (const id of new Set(chatIds)) this.deps.released(id, dropped.has(id));
+        for (const id of new Set(chatIds)) {
+          this.deps.changed(id);
+          this.deps.released(id, dropped.has(id));
+        }
         this.deps.freed();
       },
     };
     this.holds.set(hold, { roots, chatIds: new Set(chatIds), dropped });
+    for (const id of new Set(chatIds)) this.deps.changed(id);
     return hold;
   }
 

@@ -1,5 +1,7 @@
 // 作業場所を移すテストの補助: 本体で話したチャット・作業中にして作業場所のツールを渡す・移したあとの続き。テストからだけ使う
-import type { ProjectMoveBody } from "@shared/workplaceMove/types";
+import type { WorkplaceCarry } from "@shared/chat/chatEvent";
+import type { Chat } from "@shared/chat/types";
+import type { ProjectMoveBody, WorkplaceMoveBody } from "@shared/workplaceMove/types";
 import { setup, watchTools } from "@/app/core/testing/testServer";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -98,3 +100,22 @@ export function sendMidway(ctx: Ctx, ids: readonly number[]) {
 
 /** 会話の中の、移した区切りと自分の発言を順に */
 export const movesAndSends = async (ctx: Ctx, chatId: number) => (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "workplace_moved" ? ["（移した）"] : e.type === "user" ? [e.data.text] : []));
+
+/** 予約した移動の結果: 移り終えたチャットと持っていった変更の様子か、断られた・用意に失敗した理由（予約はやめて、元の様子に戻しておく） */
+export type MovedResult = { status: number; body: { chat: Chat; carry: WorkplaceCarry | null; error: string } };
+
+/** 作業場所を移す予約をして（移動だけ）、移り終えるか失敗するのを待つ。止めた送信待ちの後ろに並んだら、［いま移る］で先に動かす */
+export async function moveWorkplace(ctx: Pick<Ctx, "call" | "runner" | "store">, chatId: number, body: WorkplaceMoveBody): Promise<MovedResult> {
+  const res = await ctx.call("POST", `/api/chats/${chatId}/workplace`, body);
+  if (res.status !== 200) return res;
+  const rowOf = () => ctx.runner.reservationOf(chatId);
+  const waiting = rowOf();
+  if (waiting && !ctx.runner.isBusy(chatId) && waiting.move.wait === null) await ctx.runner.startReservation(chatId, waiting.id, { confirmed: true });
+  // ワークツリーを作り、会話を写すまで待つので、混んでいるときに備えて長めにする
+  await until(() => rowOf()?.move.wait !== null && !ctx.runner.isBusy(chatId), 20_000);
+  const left = rowOf();
+  const { error } = left?.move ?? {};
+  if (left) await ctx.runner.cancelReservations([chatId]);
+  const chat = ctx.store.chats.get(chatId)!;
+  return { status: left ? 400 : 200, body: { chat, carry: left ? null : (ctx.store.events.workplaceMoves(chatId).at(-1)?.data.carry ?? null), error: error ?? "" } };
+}

@@ -10,7 +10,7 @@
 
 ## 決まり
 - 置き場所は一番上の隣の `<名前>-worktrees/<ブランチ>`。`GitWorktree` の `root` は一番上、`path` は作業するフォルダ（`worktree_path`・`?worktree=`。一番上へ戻すのはコアだけ）。
-- 作る道はどれも `WorktreeService.create`（ほかの機能は土台の `creator()`、github は `WorktreesApi.create`）。元を番号に直す・頼みとの食い違いを断るのは `core/bases/origin.ts`、何から作ったかを覚えるのは `core/bases/record.ts`、いまの様子は `facts.ts` だけ（`docs/worktree-base.md`）。`node_modules` を APFS の複製で写し、新しく作るときだけ実行環境を整える。
+- 作る道はどれも `WorktreeService.create`（ほかの機能は土台の `creator()`、github は `WorktreesApi.create`）。元を番号に直す・頼みとの食い違いを断るのは `core/bases/origin.ts`、何から作ったかを覚えるのは `core/bases/record.ts`、いまの様子は `facts.ts` だけ（`docs/worktree-base.md`）。`node_modules` を APFS の複製で写し、新しく作るときだけ実行環境を整える。途中で止める・作りかけを控えるのは `WorktreeMaking`（片付けは頼んだ側）。
 - 消すのは画面も AI も `WorktreeRemover`（画面は `confirmRemoveWorktree` で失うもの（`core/loss.ts`。git の失敗は 0 件にしない）を先に出す）。消す間は片付け中の印（`holdWorkplace`。`opts.hold` なら呼ぶ側の印）。すぐ済ませる手順でフォルダと管理フォルダをゴミ箱へ（prune しない。外付けは隣の `.kickoff-trash/`）・中のターミナルを止め（`close_terminals`）・チャットを本体へ・範囲を空ける。
 - 裏の後片付け `WorktreeCleanups` と、フォルダのないワークツリーの細かい決まりは `docs/worktrees.md`（変えたら同じコミットで直す）。
 - 実行環境はワークツリーごとにポートの範囲と Docker の組の名前を分ける（本体と同じ組なら「コンテナとデータも消す」は出さない）。決めるのは作るときだけ、書くのは Git の外のファイルだけ（管理している `.env` なら `blocked`）。

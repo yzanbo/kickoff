@@ -20,6 +20,7 @@ function importWith(rename: (from: string, to: string) => Promise<void>) {
   const notified: string[][] = [];
   const importNotes = createNoteImport({
     notes: { writableDir: async () => root, imported: (_project, items) => void notified.push(items.map((i) => i.path)), trash: async () => "trash-id" },
+    trashByUser: async () => "trash-id",
     noteRoots: () => [],
     rename,
   });

@@ -1,4 +1,5 @@
 // 送るルートの本文・答えの形（新しいチャット・POST /api/chats/:chatId/messages・POST /api/chats/:chatId/queue・POST /api/chats/:chatId/queue/send・PUT /api/chats/:chatId/queue/editing）。
+import type { ReserveMoveBody } from "./reservation";
 import type { HandoffFrom, HandoffVia } from "./chatEvent";
 import type { QueueState } from "./chatLive";
 import type { QueueCommand } from "./queueCommand";
@@ -84,4 +85,20 @@ export type QueueSendBody = { mode: "now"; ids: [string] } | { mode: "all"; ids?
 export interface QueueEditingBody {
   lane?: "now" | "later";
   ids: string[];
+}
+
+/** 作業場所を移す予約を進める（POST /api/chats/:chatId/reservation/start）。id = 予約の行（古い画面から押したとき、別の予約に効かないように） */
+export interface ReservationStartBody {
+  id: string;
+  /** 直した移す先（やり直すとき。省けば同じ内容） */
+  fix?: ReserveMoveBody;
+  /** 予約より前の指示を追い越すことを確かめた */
+  confirmed?: boolean;
+}
+
+/** 予約をやめる（POST /api/chats/:chatId/reservation/cancel） */
+export interface ReservationCancelBody {
+  id: string;
+  /** 作りかけを片付けられなかったとき、残したまま外す（［片付けずに外す］） */
+  leave?: boolean;
 }

@@ -18,7 +18,7 @@ test("Kernel.workplace.git は登録した環境変数を足し、手元の git(
 test("作る人: 登録がなければ Conflict、登録すればそれを返す", async () => {
   const kit = createWorkplaceKit();
   assert.throws(() => kit.creator(), /ワークツリーは作れません/);
-  const creator = { createWorktree: async () => ({ folder: "/r/app-worktrees/feat", base: null }) };
+  const creator = { createWorktree: async () => ({ folder: "/r/app-worktrees/feat", base: null, how: "branched" as const }), writes: () => false };
   kit.provideCreator(creator);
   assert.equal(kit.creator(), creator);
 });

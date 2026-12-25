@@ -15,6 +15,8 @@ import type { ChatRun } from "./chatRun";
 import { withIdleChat } from "./idle";
 import { imagesOf } from "./turnStart";
 import type { TurnEndTasks } from "@/features/chat/core/turnEnd";
+import type { PlannedMove } from "@/features/chat/core/reservedMover";
+import type { MoveReservation } from "@shared/chat/reservation";
 
 export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
   const { deps, runs } = shell;
@@ -67,18 +69,28 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
     recordEvent(store, run, { type: "notice", message: `親の会話をそのまま写せなかったので（${reason}）、会話の記録で引き継いで始めます` });
   };
 
+  /** 発言を残さずにチャットを作り、上の機能の準備（タスクにつなぐなど）を済ませる。準備ができなくてもチャットは残す（何ができなかったかは会話に残す） */
+  const createWaiting = async (input: StartChatInput): Promise<Chat> => {
+    const chat = await createQueuedChat(deps, input);
+    prepareWaiting(input, chat);
+    return chat;
+  };
+
+  const prepareWaiting = (input: StartChatInput, chat: Chat) => {
+    try {
+      input.beforeRun?.(chat, { queued: true });
+    } catch (e) {
+      recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）` });
+    }
+  };
+
   /**
    * プロジェクトの信頼で始められない新しいチャット: チャットを作り、最初の依頼を送信待ちに置いてから、送信待ちの次を送る（信頼で始められなければ残り、
    * 答えを待つ理由なら回答待ち。信頼したら送る）。親の会話を写すなら、写すのを先に済ませる（作業は始めない。送るとき、その続きから始める）。
    * 写す手順は、写すのに AI の CLI を動かすなら、写す作業場所で信頼の門を通ったときだけ呼ぶ側が渡す（continuation.ts の copyPlanOf）
    */
   const startQueued = async (input: StartChatInput): Promise<Chat> => {
-    const chat = await createQueuedChat(deps, input);
-    try {
-      input.beforeRun?.(chat, { queued: true });
-    } catch (e) {
-      recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）` });
-    }
+    const chat = await createWaiting(input);
     // 信頼を見直さずに入れる（見直すのは送るとき 1 回にし、作ったときと答えが変わっても順が崩れないように）
     shell.dispatch(chat.id, {
       type: "send",
@@ -170,6 +182,23 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
 
   return {
     retryProviderHandoff,
+
+    /**
+     * 作業場所を用意してから始める新しいチャット: 用意を待たずにチャットを作って返し、最初の依頼は、移り終わってから送る予約に置く（用意に失敗しても、本体では始めない）。
+     * planned は、作る前に確かめた移す先。予約できなければ（同じ名前の予約が、作る間に入った）、作ったチャットを残さずに断る
+     */
+    async startReserved(input: StartChatInput, planned: PlannedMove, fromDraft: MoveReservation["from_draft"]): Promise<Chat> {
+      const chat = await createQueuedChat(deps, input);
+      try {
+        const gate = input.beforeReserved ? input.beforeReserved(chat) : input.gate;
+        if (!input.beforeReserved) prepareWaiting(input, chat);
+        shell.reservations.addReserved(chat.id, planned, { text: input.prompt, attachments: input.attachments, gate }, { from_draft: fromDraft });
+      } catch (e) {
+        deps.chatRemover?.removeByUser("delete", chat);
+        throw e;
+      }
+      return store.chats.get(chat.id) ?? chat;
+    },
 
     /**
      * 新しいチャットを作ってすぐ動かす（親の会話を写すなら、写し終えてから）。作った直後から作業中に数える（最初の発言の下ごしらえの間に送られても、実行を 2 つ並べない）。

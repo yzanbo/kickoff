@@ -13,7 +13,6 @@ export function executeShellEffect(shell: RunShell, chatId: number, run: ChatRun
   if (effect.do === "start_turn") {
     // 始められた = もう信頼の答えを待っていない
     shell.trustAsks.withdraw(chatId);
-    if (effect.from === "queue" && effect.item) run.startSending(effect.item);
     const start = startTurn(shell, chatId, run, effect);
     start.catch(() => {});
     started.push(start);
@@ -37,7 +36,7 @@ export function executeShellEffect(shell: RunShell, chatId: number, run: ChatRun
     run.editTimer(effect.lane, effect.on, () => shell.dispatch(chatId, { type: "edit_hold_expired", lane: effect.lane }));
   } else if (effect.do === "record") {
     if (effect.kind === "error") store.events.add(chatId, { type: "error", message: effect.message });
-    else recordEvent(store, run, { type: "notice", message: effect.message });
+    else recordEvent(store, run, { type: "notice", message: effect.message, ...(effect.leftover ? { leftover: true } : {}) });
   } else if (effect.do === "queue_removed") {
     shell.queueRemoved(effect.items);
   } else if (
@@ -58,6 +57,15 @@ export function executeShellEffect(shell: RunShell, chatId: number, run: ChatRun
     if (provider) shell.deps.usage.afterTurn(provider);
   } else if (effect.do === "run_turn_end_tasks" || effect.do === "drop_turn_end_tasks") {
     shell.hooks.turnEndTasks(chatId, run, effect);
+  } else if (
+    effect.do === "run_reserved" ||
+    effect.do === "abort_reserved" ||
+    effect.do === "clean_reserved" ||
+    effect.do === "reserved_failed" ||
+    effect.do === "reserved_gone" ||
+    effect.do === "restore_status"
+  ) {
+    shell.reservations.run(chatId, effect);
   } else if (effect.do === "ask_trust") {
     shell.trustAsks.ask(chatId, effect.message);
   }

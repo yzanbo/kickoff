@@ -5,7 +5,9 @@ import path from "node:path";
 import { test } from "vitest";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { failingGit } from "@/foundation/core/testing/failingGit";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { cutOffWorktree, releaseCutOff } from "./cutOff";
 import { branchMatcher } from "./reads";
 import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
 
@@ -122,4 +124,47 @@ test("findNamedWorktree: フォルダ・一番上・ブランチの名前・フ�
   assert.equal(findNamedWorktree(named, "nope"), undefined);
   assert.equal(findNamedWorktree(named, "  "), undefined);
   assert.equal(findNamedWorktree(named, undefined), undefined);
+});
+
+test("作っている途中で切れたワークツリー（initializing のロック）は見分けて消せる。利用者がロックしたものは違う", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const [half, locked] = ["half", "locked"].map((name) => path.join(path.dirname(repo), name));
+  git("worktree", "add", "-q", "-b", "half", half);
+  git("worktree", "add", "-q", "-b", "locked", locked);
+  git("worktree", "lock", "--reason", "使う", locked);
+  fs.writeFileSync(path.join(repo, ".git", "worktrees", "half", "locked"), "initializing");
+  assert.deepEqual([await cutOffWorktree(repo, half), await cutOffWorktree(repo, locked), await cutOffWorktree(repo, repo)], ["adding", null, null]);
+  await assert.rejects(removeWorktree(repo, locked, { force: true }), "利用者のロックは外さない");
+  await assert.rejects(removeWorktree(repo, half, { force: true }));
+  await removeWorktree(repo, half, { force: true, halfMade: true, deleteBranch: true });
+  assert.ok(!fs.existsSync(half));
+  assert.equal(git("branch", "--list", "half").trim(), "");
+});
+
+test("消している途中で切れたワークツリーは、もう一度呼ぶと続きから消せる（「.git」から消えていても）。もう消さないなら、印を外す", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const [cut, kept] = ["cut", "kept"].map((name) => path.join(path.dirname(repo), name));
+  for (const dir of [cut, kept]) {
+    git("worktree", "add", "-q", "-b", path.basename(dir), dir);
+    git("worktree", "lock", "--reason", "kickoff-removing", dir);
+  }
+  fs.rmSync(path.join(cut, ".git"));
+  assert.equal(await cutOffWorktree(repo, cut), "removing");
+  await removeWorktree(repo, cut, { force: true, deleteBranch: true });
+  assert.deepEqual([fs.existsSync(cut), git("branch", "--list", "cut")], [false, ""]);
+  await releaseCutOff(repo, kept, { adding: false });
+  forgetWorktrees(repo);
+  assert.equal((await listWorktrees(repo)).find((w) => w.path === kept)?.locked, false);
+});
+
+test("消している途中で止まったら、消しかけの印が残り、もう一度呼ぶと続きから消せる", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const dir = path.join(path.dirname(repo), "cut");
+  git("worktree", "add", "-q", "-b", "cut", dir);
+  const pass = failingGit("*worktree\\ remove*");
+  await assert.rejects(removeWorktree(repo, dir, { force: true, deleteBranch: true }));
+  assert.equal(await cutOffWorktree(repo, dir), "removing");
+  pass();
+  await removeWorktree(repo, dir, { force: true, deleteBranch: true });
+  assert.deepEqual([fs.existsSync(dir), git("branch", "--list", "cut")], [false, ""]);
 });

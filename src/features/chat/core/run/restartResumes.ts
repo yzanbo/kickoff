@@ -4,8 +4,11 @@ import { providerCan } from "@shared/ai/providers";
 import { stoppedWorkflows } from "@/features/chat/core/workflowResume";
 import { workflowProgressOf } from "@shared/chat/workflows";
 import { resumeMomentsOf, stoppedSubagentsOf } from "@/features/chat/core/log/restartMoments";
-import type { RestartResume, RestartResumeAction } from "@shared/chat/chatLive";
+import { isBusyPhase, type RestartResume, type RestartResumeAction } from "@shared/chat/chatLive";
+import { liveOf } from "@/features/chat/core/live";
 import type { RunShell } from "./shell";
+import { isMoveRow, publicRow, reservedRowOf } from "@shared/chat/reservation";
+import { restartGate } from "./machine/state";
 import { stoppedTurnSince } from "./turn/result";
 import { WorkplaceHeld } from "./workplaceHolds";
 
@@ -35,7 +38,7 @@ export function restartResumes(shell: RunShell) {
   return {
     /**
      * 起動したとき: 前回の終了で作業の途中で止まったチャット（interrupted）と、自動で送るまま送信待ちが残ったチャット（先頭の上に線がなく、作業していない）は、
-     * 起動しただけでは続けず・送らず、利用者に聞く門を立てる。預かったまま残った指示は、先に送信待ちへ移す（中身を見せて一緒に聞くため）
+     * 起動しただけでは続けず・送らず、利用者に聞く門を立てる。作業場所を移す予約は、一時停止・線に関係なく聞く（起動しただけでは移らず、気づかないと待ち続けるため）。預かったまま残った指示は、先に送信待ちへ移す（中身を見せて一緒に聞くため）
      */
     askOnBoot(interrupted: number[]) {
       const stopped = new Set(interrupted);
@@ -44,10 +47,13 @@ export function restartResumes(shell: RunShell) {
       const queued = new Set(
         saved.filter((chatId) => {
           const { outbox } = shell.runs.get(chatId).run;
-          return outbox.later.length > 0 && !outbox.paused && outbox.stops[0] !== 0 && !shell.isBusy(chatId);
+          // 予約が先頭なら、先に送るものはない（後ろの指示は、予約のあとに続けて送る）
+          const first = outbox.later[0];
+          return first !== undefined && !isMoveRow(first) && !outbox.paused && outbox.stops[0] !== 0 && !shell.isBusy(chatId);
         }),
       );
-      for (const chatId of new Set([...stopped, ...queued])) shell.dispatch(chatId, { type: "gates", patch: { restart: { interrupted: stopped.has(chatId), queued: queued.has(chatId) } } });
+      const reserved = new Set(saved.filter((chatId) => reservedRowOf(shell.runs.get(chatId).run.outbox.later) !== null));
+      for (const chatId of new Set([...stopped, ...queued, ...reserved])) shell.dispatch(chatId, { type: "gates", patch: { restart: restartGate(stopped.has(chatId), queued.has(chatId), reserved.has(chatId)) } });
     },
 
     /**
@@ -68,12 +74,15 @@ export function restartResumes(shell: RunShell) {
         }
         const { later: messages, stops } = run.outbox;
         const queued = resume.queued && messages.length > 0;
-        if (!queued && !resume.interrupted) {
+        const reserved = resume.reserved === true;
+        const listed = queued || reserved;
+        if (!listed && !resume.interrupted) {
           shell.dispatch(chatId, { type: "gates", patch: { restart: null } });
           continue;
         }
-        if (queued !== resume.queued) shell.dispatch(chatId, { type: "gates", patch: { restart: { interrupted: resume.interrupted, queued } } });
-        out.push({ chat_id: chatId, project_id: chat.project_id, title: chat.title, interrupted: resume.interrupted, queued, messages: queued ? messages : [], stops: queued ? stops : [], ...resumeMomentsOf(store.events.recent(chatId, RESUME_EVENTS)), subagents: resume.interrupted ? stoppedSubagents(chatId) : [], workflows: resume.interrupted ? stoppedWorkflows(store, chatId).map((run) => ({ name: run.name, ...workflowProgressOf(run) })) : [] });
+        if (queued !== resume.queued) shell.dispatch(chatId, { type: "gates", patch: { restart: restartGate(resume.interrupted, queued, reserved) } });
+        const { queue, phase } = liveOf(run);
+        out.push({ chat_id: chatId, project_id: chat.project_id, title: chat.title, interrupted: resume.interrupted, queued, reserved, messages: listed ? messages.map(publicRow) : [], stops: listed ? stops : [], queue: { waiting: queue.waiting, handoff_held: queue.handoff_held, workplace_held: queue.workplace_held }, working: isBusyPhase(phase), ...resumeMomentsOf(store.events.recent(chatId, RESUME_EVENTS)), subagents: resume.interrupted ? stoppedSubagents(chatId) : [], workflows: resume.interrupted ? stoppedWorkflows(store, chatId).map((run) => ({ name: run.name, ...workflowProgressOf(run) })) : [] });
       }
       return out.sort((a, b) => a.chat_id - b.chat_id);
     },

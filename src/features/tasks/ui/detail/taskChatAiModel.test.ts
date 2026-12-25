@@ -7,6 +7,7 @@ import { effectiveFastMode, fastSupportOf } from "@shared/ai/models";
 import {
   fitTaskChatAiValues,
   resolveTaskChatAiValues,
+  returnedTaskChatAiEdit,
   sameTaskChatAiValues,
   showsTaskChatAiNote,
   taskChatAiBaseOf,
@@ -226,4 +227,12 @@ test("ultracode と規模: 既存のチャットの値から始めて送り、Cl
   assert.equal(lastOf(base, false)?.text, "指定しない（モデルの既定）");
   // 規模だけを変えても、チャットの設定が変わることを知らせる
   assert.equal(showsTaskChatAiNote({ isNew: false, open: false, changes: taskChatAiChangesOf({ ...base, workflow_size: "small" }, base) }), true);
+});
+
+test("取りやめた予約から戻した値: そのチャットのいまの値が届く前から使い、頼む先を選び直したら使わない", () => {
+  const edit = returnedTaskChatAiEdit("chat:3", { effort: "high", ultracode: true });
+  const base = taskChatAiBaseOf(null, null);
+  const at = (key: string) => resolveTaskChatAiValues({ key, base: { ...base, effort: "low" }, edit, models: [], provider: "claude" });
+  assert.deepEqual([at("chat:3").effort, at("chat:3").ultracode], ["high", true]);
+  assert.deepEqual([at("chat:4").effort, at("chat:4").ultracode], ["low", false]);
 });

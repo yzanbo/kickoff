@@ -69,13 +69,13 @@ export const SIDEBAR_CROSSED_KEYS: readonly (readonly ViewKey[])[] = [
 
 /**
  * 直しの履歴で壊れた組（項目と値の名前だけ。基準「標準」は要対応がオン・一覧の上に）。
- * 縦並び × 要対応 × しまったプロジェクトの見出し・要対応「プロジェクト内」× 手動の並び・タスク別 × 要対応と固定（固定は決まったデータ）・
+ * 縦並び × 要対応 × しまったプロジェクトの見出し・要対応「プロジェクト内」× 手動の並び・タスクの状態別 × 要対応と固定（固定は決まったデータ）・
  * 共通の枠が 0 件（決まったデータに共通のチャットはない。縦並びで共通のページを出す）
  */
 export const SIDEBAR_BROKEN_VIEWS: readonly Partial<SidebarViewState>[] = [
   { layout: "stack", showArchivedProjects: true },
   { waitingScope: "project", chatOrder: "manual" },
-  { grouping: "task" },
+  { grouping: "taskState" },
   { layout: "stack", waitingOn: false },
 ];
 
@@ -103,7 +103,7 @@ export function sidebarOrderCombos(): Combo<SidebarViewState>[] {
 export interface RowData {
   /** ページの絞り込み: search = 検索語「チャット1」/ state = 見出しの状態の数「回答待ち」（親 6 と子 7 が合い、孫 8 が 2 か所に出る） */
   filter: "none" | "search" | "state";
-  /** 下書き（グループ 1 へ・固定・作成先なし。手動の並びでは作成先なしをチャット 5 の後ろに置く） */
+  /** 下書き（グループ 1 へ・固定・作成先なし・タスク 1 につなぐ。手動の並びでは作成先なしをチャット 5 の後ろに置く） */
   drafts: boolean;
   /** 固定したチャット（グループ 1 の 1 と、グループなし・作業場所 /wt/a の 4） */
   pinned: boolean;
@@ -135,7 +135,7 @@ const ARCHIVED_AT = "2026-11-02T00:00:00Z";
 /** 回答待ち（承認を待つ依頼がある）チャット: 親 6 と子 7 */
 const PENDING: ReadonlySet<number> = new Set([6, 7]);
 const draft = (key: string, patch: Partial<PlacedDraft> = {}): PlacedDraft => ({ key, projectId: PROJECT, text: "", panel: "main", showing: false, pinned: false, ...patch });
-const DRAFTS = [draft("d1", { group: 1 }), draft("d2", { pinned: true }), draft("d3")];
+const DRAFTS = [draft("d1", { group: 1 }), draft("d2", { pinned: true }), draft("d3"), draft("d4", { task: { number: 1, name: "タスク1" } })];
 
 /** プロジェクト 1 のチャット（子・アーカイブ済みも。グループ 1・2、作業場所 /wt/a、タスク 1（実装中）・2（完了。チャット 3）） */
 export function rowDataChats(d: RowData): Chat[] {

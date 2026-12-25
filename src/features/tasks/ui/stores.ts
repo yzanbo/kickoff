@@ -10,18 +10,31 @@ import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
 import { useKeyedStore, useKeyedStores, useStore } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "./api";
-import { withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { withCandidateFolder, withCandidateItem, withMovedCandidates, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { candidateMoveOf, moveTargetIn, type CandidateMove } from "./candidateMoveModel";
 import { allowProjectDrafts, allowTaskDrafts, forgetProjectDrafts, forgetTaskDrafts, taskDraftRemoval, taskDraftsAllowed } from "./detail/addDrafts";
+import { followCandidateFolds } from "./list/candidateFoldFollow";
 import { refsPointToTask } from "./refModel";
 import { chatMembershipChanged, withChatUpdate, withoutChat } from "./taskChatModel";
 
 /** 取り直すまでの間隔（Kickoff の外でフォルダを変え、見張りで拾えなかったとき。一覧を読むとコアが置き場を読み直す） */
 const MAX_AGE_MS = 30_000;
 
+/** 動いた元のプロジェクトの一覧を直す */
+const movedBoard = (board: TaskBoard, move: CandidateMove): TaskBoard => withMovedCandidates(board, move.from, moveTargetIn(move, move.projectId));
+
 const boardStore = createKeyedStore<number, TaskBoard>({
   load: (projectId) => tasksApi("GET /api/projects/:projectId/tasks", { params: { projectId } }),
   maxAge: MAX_AGE_MS,
   refreshOnFocus: true,
+  // 動いた・ゴミ箱に入った候補は、取り直しを待たずに直す（フォルダの開閉の覚えは同じ知らせで付け替わるので（list/candidateFoldFollow）、
+  // 一覧だけ前のパスのままだと、閉じてあったフォルダが取り直すまで開いて見える）
+  reduce: {
+    notes: (board, e, projectId) => {
+      const move = candidateMoveOf(e);
+      return move?.projectId === projectId ? movedBoard(board, move) : board;
+    },
+  },
   // 外での変更も、コアが「タスク/」の中のノートの知らせを受けて読み直し、tasks を出す
   reloadOn: { tasks: (e, projectId) => e.project_id === projectId },
   dropOn: { project_deleted: (e) => e.id },
@@ -132,6 +145,18 @@ export function useTaskDraftCleanup(): void {
 
 /** 操作の応答の候補を一覧に入れる */
 export const putCandidateItem = (projectId: number, item: CandidateItem): void => boardStore.update(projectId, (board) => withCandidateItem(board, item));
+
+/** 作ったフォルダを一覧に入れる */
+export const putCandidateFolder = (projectId: number, heading: string): void => boardStore.update(projectId, (board) => withCandidateFolder(board, heading));
+
+/** 名前を変えた候補・フォルダを、一覧と開閉の覚えで付いていかせる（同じことの知らせ notes が先に届いていても・あとで届いてもよい） */
+export function followCandidateMove(move: CandidateMove): void {
+  boardStore.update(move.projectId, (board) => movedBoard(board, move));
+  followCandidateFolds(move);
+}
+
+/** いま届いている一覧（部品の外から。まだなら undefined） */
+export const currentTaskBoard = (projectId: number): TaskBoard | undefined => boardStore.get(projectId).data;
 
 /** タスク化した・ゴミ箱に入れた候補を一覧から外す */
 export const forgetCandidateItem = (projectId: number, path: string): void => boardStore.update(projectId, (board) => withoutCandidateItem(board, path));

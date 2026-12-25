@@ -15,6 +15,7 @@ import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
+import type { EditNames } from "./edits";
 import { closingBackOf } from "./closing/closingModel";
 import { createImplWorkplaceEdits } from "./implWorkplaceEdits";
 import { AI_REVIEW_NOT_STARTED, reviewBackOf, reviewLeaveOf, type ReviewLeave } from "./reviewRoundModel";
@@ -47,7 +48,7 @@ const reasonOf = (reason?: string | null): string | null => reason?.trim() || nu
 const causeOf = (actor: Actor, opts: SetStateOptions): RequestCause =>
   opts.request !== undefined ? { kind: "button", request: opts.request } : actor === "user" ? { kind: "user" } : { kind: "ai" };
 
-export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork) {
+export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork, chats: Pick<EditNames, "freeFor" | "linkedTo">) {
   const moves = createStateMoves(s);
   const { refuseLocked, moveInTx } = moves;
   const workers = createWorkerEdits(s, clock, stopped);
@@ -185,16 +186,17 @@ export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stop
   /** 片付けの最後に完了へ移し、この完了で待ちが終わったほかのタスクを返す（［完了にする］だけが通る道） */
   const closeDone = async (project: Project, number: number): Promise<EndedWait[]> => (await move(project, number, "done", "user", { via: "menu", closing: true })).endedWaits;
 
-  const { reserveRequest, setWorker, claimWorker, releaseRequest } = workers;
+  const { reserveRequest, setWorker, claimWorker, takeWorker, releaseRequest } = workers;
   return {
     setState,
     closeDone,
     checkMove,
-    ...createStartMoves(s, clock, stopped, moves, workers),
+    ...createStartMoves(s, clock, stopped, moves, workers, chats),
     ...createImplWorkplaceEdits(s, moves),
     reserveRequest,
     setWorker,
     claimWorker,
+    takeWorker,
     releaseRequest,
   };
 }

@@ -14,6 +14,8 @@ import type { AiWorkplaceDeps } from "./aiWorkplace";
 import { createMover, type WorkplaceMover } from "./move";
 import type { ProjectMoved } from "./moveChats";
 import { reserveMove } from "./reserve";
+import { createReservedMover } from "./reserved/mover";
+import { readWork } from "./reserved/work";
 import { workplaceMoveRoutes } from "./routes";
 import type { RunningTerminalsPort } from "./target";
 import { workplaceMoveTurnParts, workplaceToolGroup } from "./tools";
@@ -22,7 +24,7 @@ export type { RunningTerminalsPort } from "./target";
 export type { ProjectMoved } from "./moveChats";
 
 export interface WorkplaceMoveDeps {
-  chat: Pick<ChatApi, "store" | "runner" | "moveBases" | "addTurnContributor" | "sessionTrash" | "chatParam">;
+  chat: Pick<ChatApi, "store" | "runner" | "moveBases" | "provideReservedMover" | "addTurnContributor" | "sessionTrash" | "chatParam">;
   ai: Pick<AiApi, "providers">;
   /** プロジェクトの本体のフォルダを変えたら、中のチャットの作業場所を移す */
   projects: Pick<ProjectsApi, "afterRepoMove">;
@@ -65,10 +67,12 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   const terminals = () => running;
   const { workplace } = k;
   const now = () => k.clock.now();
+  deps.chat.provideReservedMover(createReservedMover({ store, runner, mover, terminals, workplace, now, moveBases, reservedFolders: () => runner.reservedFolders(), baseOf: (chatId) => runner.reservationOf(chatId)?.move.to.base }));
   deps.trash.addSweepStep(async () => {
+    const inUse = new Set(store.outbox.reservations().flatMap(({ row: { move } }) => [readWork(move.work)?.sha, move.to.base_sha].filter((sha) => typeof sha === "string")));
     for (const project of store.projects.list()) {
       // フォルダのない・Git でないプロジェクトに控えはない（1 つの失敗で、ほかのプロジェクトの片付けを止めない）
-      if (fs.existsSync(project.repo_path)) await dropCarryBackups(project.repo_path, now() - TRASH_KEEP_MS).catch(() => {});
+      if (fs.existsSync(project.repo_path)) await dropCarryBackups(project.repo_path, now() - TRASH_KEEP_MS, inUse).catch(() => {});
     }
   });
   deps.chat.addTurnContributor(workplaceMoveTurnParts(store));
@@ -93,7 +97,7 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   return {
     name: "workplaceMove",
     api: { ...mover, provideRunningTerminals: (port) => void (running = port), onProjectMoved: (fn) => void projectMoved.push(fn), onMoved: (fn) => void placeMoved.push(fn) },
-    aiTools: [workplaceToolGroup({ store, reservations, isBusy: (chatId) => runner.isBusy(chatId), terminals, now })],
+    aiTools: [workplaceToolGroup({ store, reservations, runner, terminals, now })],
     routes: [workplaceMoveRoutes({ store, runner, mover, terminals, workplace, now, moveBases, chatParam: deps.chat.chatParam })],
   };
 }

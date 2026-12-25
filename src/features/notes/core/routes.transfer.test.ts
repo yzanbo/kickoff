@@ -57,6 +57,15 @@ test("欄の間: プロジェクトのノートを共通のノートへ動かす
   assert.ok(provider.lastDirs.includes(common.note_dir!));
 });
 
+test("欄の間: 行き先のフォルダの書き方が違っても、ノートのチャットはディスクの名前のノートに付く", async () => {
+  const { project, other, store, create, move, noteChat } = await setupTransfer();
+  await create(other.id, "UI/元からある.md");
+  await create(project.id, "案.md");
+  const chatId = await noteChat(project.id, "案.md");
+  assert.deepEqual((await move(project.id, { from: "案.md", to: "ui/案.md", to_project_id: other.id })).body, { path: "UI/案.md" });
+  assert.deepEqual([store.chats.get(chatId)?.project_id, store.chats.get(chatId)?.note_path], [other.id, "UI/案.md"]);
+});
+
 test("欄の間: プロジェクトどうしでフォルダごと動かすと、中のノートのチャットも移る。チャットのないノートはファイルだけ。共通のノートからも戻せる", async () => {
   const ctx = await setupTransfer();
   const { project, other, common, store, create, move, noteChat, dirOf } = ctx;

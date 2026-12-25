@@ -8,6 +8,7 @@
 - 同じ処理は、両方から読めるいちばん下の機能に 1 つだけ置く。違い（見た目・受けられるもの）は引数に出し、共通の部品の中に「ボードなら」を書かない。
 - 引数を省いたら、安全な方に倒す（開く先はいつもの場所）。
 - 失敗は、どこでもお知らせのダイアログで知らせる（画面に文を残さない）。まとめて変えたら、断られたものを名前と理由で知らせる（`eachChat`）。
+- タスクの状態別（サイドバー）: 空の見出しは出さず、固定は見出しの中、完了・取消は初めは閉じる。下書きはつなぐタスクの状態（不明ならタスクなし）へ。見出しへ落としても状態は変えない。
 - 画面の設定は、コアに保存できてから変える（`writeSettingAfter`）。保存してある値は、読めなくても捨てない（`openViewList`）。
 
 ## 変えたいことと触る所
@@ -21,7 +22,7 @@
 | グループの見出しの操作を足す | 取り決め `@shared/groups/contract.ts`・コアのルート・`groupsApi`。動きと失敗の題は `renameGroup`・`deleteGroup` と同じ所。項目は `useGroupMenu`、つなぐのは `useGroupActions` と、パネルのまとまり `TabClusterHead` | サイドバー・ボードに直に書くと、検査 `list-shared-actions`。`TabClusterHead` は別のメニューなので、教えない |
 | グループの作り方を変える | `createGroup`。これを通らない所が 1 つ: メニューの `askNewGroup`（作ったグループへ移す） | 教えない |
 | 見出しの右クリックに共通の項目を足す | `BulkSeenItem`・`ProjectBulkSeenItem` を置いている所すべて（サイドバーのプロジェクトとまとまり、ボードの状態の列 `ColumnHead`・グループの列・No Chat Group の列・レーン） | 教えない |
-| まとめ方を足す（サイドバー・タブの列） | `chatListSettings` の `sections`・`CHAT_GROUPING_LABELS`・`GROUPING_META`・`chatListOptions`・`tabGrouping`。新しい分け方なら `BucketBy`・`levelHead`・`draftHead`。ここから後ろは要るものだけ: 分ける元を読む `useBucketContext`、見出しの順 `compareWithin`、プロジェクトにまたがるなら `crossProject`、見出しと重なる項目を隠す `ChatRow`（`headShownField`）、タブの列 `useTabClusters`・`groupedTabField`、チャットがなくても出す `seedHeads`・`KEEP_GROUPS`、見出しから始める `newChatPlaceOf`、色 `isHuedGrouping`、タブを落として移す `ChatTabStrip`・`clusterTabDrop` | `draftHead` までは型の検査。`useBucketContext` から後ろは教えない |
+| まとめ方を足す（サイドバー・タブの列） | 選べる値（別々に持つ。サイドバー `chatListSettings` の `sections`・`GROUPING_META`、タブの列 `tabGrouping`）・`CHAT_GROUPING_LABELS`・`chatListOptions`。新しい分け方なら `BucketBy`・`levelHead`・`draftHead`。ここから後ろは要るものだけ: 分ける元を読む `useBucketContext`、見出しの順 `compareWithin`、プロジェクトにまたがるなら `crossProject`、見出しと重なる項目を隠す `ChatRow`（`headShownField`）、タブの列 `useTabClusters`・`groupedTabField`、チャットがなくても出す `seedHeads`・`KEEP_GROUPS`、見出しから始める `newChatPlaceOf`、色 `isHuedGrouping`、タブを落として移す `ChatTabStrip`・`clusterTabDrop` | `draftHead` までは型の検査。`useBucketContext` から後ろは教えない |
 | まとまりの種類を足す | `BucketKind`・`PAGE_VIEWS`・`INBOX_VIEWS`・並び `KIND_RANK`・`TAIL_RANK`・同じ種類の中の順 `compareWithin`・見出し `HeadTable`・空でも出す `KEEP_GROUPS`・見出しから始める `newChatPlaceOf`・色を付けない `PLAIN_KINDS`・初めの開閉 `opensByDefault`・No Chat Group と並べる順 `arrangeBuckets`・中の階層の分け方 `bucketLevel`・サイドバーで見出しの下に並べるか `isMainBucket` | `INBOX_VIEWS` までは型の検査。`KIND_RANK` から後ろは教えない |
 | ボードのレーンを足す | `VIEW_LANES`・名前 `BOARD_LANE_LABELS`・`BOARD_LANE_SHORT_LABELS`・印 `LANE_ICONS`。新しい分け方なら、上の「まとめ方」と同じ `BucketBy` から後ろも。選べるボード `LANES_OF`・題 `LaneTitle`・色 `laneGrouping`・`boardLayout` の `sameAsColumns` と `keepEmpty`。カードを落とせるレーンなら、`boardLayout` の `groupLanes`（`taskLanes`）・つかむ側 `KanbanBoard` の `laneDrop` と `drag`・受ける側 `KanbanBody` も | 名前・印・`BucketBy` は型の検査。`LANES_OF` から後ろは教えない（`layout.test.ts` に例を足す） |
 | ボードの列の分け方を足す | `VIEW_COLUMNS`・`boardLayout`。新しい分け方なら `BucketBy` から後ろ・空でも出す `keepColumns`・見出し `columnChip`・下書きを入れる列 `draftTaskPhase` も。ボタン `ColumnToggle`・`toggleColumns`・`columnsOn`・`BoardColumnsToggle` | `BucketBy` は型の検査。ほかは教えない（`layout.test.ts` に例を足す） |
@@ -36,7 +37,7 @@
 | 状態を足す | `AGENT_STATES`・`BoardColumn`・`agentStateOf`・`STATE_ORDER`・`STATE_STRENGTH`・`URGENCY_ORDER`・`COUNTED_COLUMNS`・見た目 `STATE_LOOKS`・`COLUMN_LOOKS`・スマホの色 `TONE_COLORS`。値を直に比べている所は、`src` と `mobile` を `needs_input`・`"unread"`・`"read"`・`"running"` で、CSS は `needs-input` で探す | 順と見た目の表は型の検査、`URGENCY_ORDER` は `urgency.test.ts`、スマホの色は `npm run mobile:typecheck`（フックは `mobile/` のファイルをコミットするときしか流さないので、手で流す）。`agentStateOf`・値を直に比べている所・CSS は教えない |
 | プロジェクトの並びの決まりを変える | 先頭に出すものを足すなら `projectRank`（並べる `projectSections` と、落とす先の `projectDropPlan` が読む）と、グループがないときの見出し `pinSections`・見出しの文 `ProjectSection`・スライドの丸の間の線 `dotBreaks`。中の順を変えるなら `projectSections` | `pinSections`・`ProjectSection`・`dotBreaks` は教えない。`sidebarOrder` を読む所の並びも全部変わる（スマホ・メニューバー・録音の置き場所・ターミナル・会話の検索・プロジェクトを選ぶ一覧）。スマホの型は `npm run mobile:typecheck` を手で流す |
 | 手で並べ替えられる一覧を足す | `saveChatOrder` と同じ形の保存の関数（`writeSettingAfter` を通す）。並び順を選ぶ設定のない一覧なら、失敗を知らせるだけでよい | 検査 `reorder-through-save` に足すまで、教えない |
-| 一覧を出す所を足す | 分ける `bucketChats`・開閉 `useFold`・行の操作 `chatItemProps`（下書きは `itemProps`）・複数選択 `useChatSelectionState` と `SelectionBar`・右クリック `ChatMenuItems` と `useDraftMenu`・見出し `useGroupActions`・`NewChatItem`・`OpenTaskItem`・落とし先 `useDropReceiver` と `useGroupTargets`・アーカイブ済み `splitArchived` | 検査 `list-shared-actions` の `files` に足すまで、教えない |
+| 一覧を出す所を足す | 分ける `bucketChats`・開閉 `useFold`・行の操作 `chatItemProps`（下書きは `itemProps`）・複数選択 `useChatSelectionState` と `SelectionBar`・右クリック `ChatMenuItems` と `useDraftMenu`・見出し `useGroupActions`・`NewChatItem`・`OpenTaskItem`・落とし先 `useDropReceiver` と `useGroupTargets`・アーカイブ済み `splitArchived`・タスクの作業の進み `ChatProgress`（`docs/task-progress.md`） | 検査 `list-shared-actions` の `files` に足すまで、教えない |
 
 ## 保存したビュー
 
@@ -48,7 +49,7 @@
   - サイドバー（前からある設定）: 初めの値で読むと、前のビューを選んだだけで、利用者が変えた設定が初めに戻る。`parseSidebarViewState` で、ない項目をキーごと入れない（`undefined` を入れると、当てたときにオフを書き込む）。`sameSidebarViewState` と `describeSidebarView` で、ないときを扱う（ボードの `cardHidden` は、比べるときは初めの表示項目とみなす）。
   - どちらも、ないときの読み方をテストの表 `WHEN_MISSING` に書く（書くまで型の検査で止まる）。表にない読み方（あとで変えた初めの値と違う値で埋めるなど）は、表の選べる値に足す。
 - **選べる値を足す**: `STORED_VALUES` にも足す。
-- **項目や選べる値の名前を変える**: 前の名前からの読み替えを、読み方に書く。テストは、`STORED_READS` を新しい名前に直す。`STORED_VALUES` は、項目の名前なら直し、値の名前なら新しい名前を足す（前の値は残す）。ほかのテストの見本に使っている名前も直す。
+- **項目や選べる値の名前を変える**: 前の名前からの読み替えを、読み方に書く。テストは、`STORED_READS` を新しい名前に直す。`STORED_VALUES` は、項目の名前なら直し、値の名前なら新しい名前を足す（前の値は残す）。サイドバーの選択肢は、設定の `choice` の `renamed` に前の値を書けば、設定もビューも読み替わる。ほかのテストの見本に使っている名前も直す。
 - **項目や選べる値を消す**: 消した名前を、別の意味で使い回さない。
   - ビューの項目とカードの表示項目は、読み替えが要らない（知らない名前は読まない）。`STORED_READS` と `STORED_VALUES` からも、その項目を消す。
   - 選べる値は、残す値への読み替えを読み方に書き（書かないと、その値で保存したビューが画面から消える）、`STORED_READS` にその値があれば、残す値に直す（「初めの値と違う 〇〇 がない」で落ちたら、初めの値と違うビューを `STORED_JSON` と `STORED_READS` に 1 つ足す）。

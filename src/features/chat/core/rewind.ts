@@ -38,7 +38,7 @@ export interface FileRestoreInput {
  */
 export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId: number; text: string; options: RunOptionsPatch; cwd: string; restoreFiles?: FileRestoreInput }): Promise<Chat> {
   const { store, runner, providers } = deps;
-  runner.requireIdle(chat.id, "巻き戻し");
+  runner.requireNoWork(chat.id, "巻き戻し");
   const events = store.events.list(chat.id);
   const index = events.findIndex((e) => e.id === input.eventId);
   const target = events[index];
@@ -109,7 +109,7 @@ export function restoredSummary(r: Pick<FileRestorePlan, "files">): string {
  * 戻したら、チャットにお知らせを残す。作業中なら 409、戻せない発言（控えがない）なら 400
  */
 export async function rewindFiles(deps: RewindDeps, chat: Chat, input: { eventId: number; cwd: string; apply?: FileRestoreInput }): Promise<FileRestorePlan> {
-  deps.runner.requireIdle(chat.id, "巻き戻し");
+  deps.runner.requireNoWork(chat.id, "巻き戻し");
   const events = deps.store.events.list(chat.id);
   const result = await restoreFiles(deps, chat, events, events.findIndex((e) => e.id === input.eventId), input);
   if (input.apply) deps.store.events.add(chat.id, { type: "notice", message: `ファイルを、この発言を送る前の状態に戻しました（${restoredSummary(result)}。会話はそのまま）` });

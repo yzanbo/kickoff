@@ -5,7 +5,7 @@ import type { TaskBranchSettings } from "./branches";
 import type { ClosingBody, ClosingOutcome, ClosingPlan, RemoteCheckResult } from "./closing";
 import type { NewGitHubLinkBody, TaskGitHubStates } from "./githubLinks";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
-import type { CandidateFolderRef, CandidateFolderRenameBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
+import type { CandidateFolderRef, CandidateFolderRenameBody, CandidateMoveBody, CandidatePatch, NewCandidateBody, NewCandidateFolderBody } from "./candidateBodies";
 import type { FindingPatch, FindingSelectionBody, NewFindingBody, NewViewpointBody, ViewpointPatch } from "./reviews";
 import type {
   CandidateItem,
@@ -120,7 +120,7 @@ export const taskContract = {
    * 新しいチャットで頼む（1 件の画面の頼むボタン。kind のボタンがいまの状態になければ 409、直すボタンで直す範囲の ☑ が 0 件でも 409。
    * チャットを作って最初の作業の前に直につなぎ、ボタンの移す先へ移す（送信待ちに入れたときも。直すボタンはチャットを作る前に移し、作れなければ戻す）。
    * new_worktree_branch があれば new_worktree_base の元からワークツリーを作り、worktree_path があればいまあるそのワークツリーで動かす
-   * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）
+   * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）。新しいワークツリーは用意を待たずに返し、用意ができてから送る
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
   /** 確認の状態から、いまあるチャットで直すボタンの修正を始める（kind が直すボタンでなければ 409・☑ が 0 件でも 409。移してから送り、送れなければ戻す） */
@@ -130,9 +130,12 @@ export const taskContract = {
   /**
    * いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む（kind のボタンがいまの状態になければ 409。
    * 直すボタンは fix-chat、実装後レビューは review-chat で頼む（400））。ロック中は 409。ボタンの移す先へ移し、頼んだチャットを作業を頼まれたチャットにしてから送り、
-   * 送れなければ戻す。実行する・実装中の［続ける］などは、頼んだチャットの作業場所を実装の作業場所に記録する
+   * 送れなければ戻す。実行する・実装中の［続ける］などは、頼んだチャットの作業場所を実装の作業場所に記録する。move があれば、作業場所を移してから送る予約に置いて
+   * すぐ返す（fix-chat も。取りやめたら、移す前の状態へ戻し、draft をポップオーバーへ戻す）
    */
   "POST /api/projects/:projectId/tasks/:number/start-chat": route<StartTaskChatBody, StartTaskChatResult>(),
+  /** 取りやめた予約から戻した、頼むボタン（kind）のポップオーバーの内容を捨てる（既定に戻す。なくても 200） */
+  "DELETE /api/projects/:projectId/tasks/:number/start-drafts/:kind": route<never, TaskDetail>(),
   /**
    * 人が実装の作業場所の記録を書き換える（実装後レビューの頼む先の［実装の作業場所をここにする］と、記録を確かめられないときに新しいチャットで選んだ作業場所。
    * 状態を問わず書き換える。ワークツリーは、このプロジェクトのいまあって使えるものだけ（ほかは 400、フォルダがなければ 404）。本体のパスは本体として記録する。
@@ -157,11 +160,13 @@ export const taskContract = {
    * 名前が番号で始まるチャットをつなぎ、名前から番号と印を外す。取り込めないもの（もうない・同じ番号のタスクがある）は failed に理由を返し、ほかは続ける）
    */
   "POST /api/projects/:projectId/task-imports": route<TaskImportBody, TaskImportResult>(),
-  /** タスク候補を入れる（タスク候補/見出し/タイトル.md を作る。同じ名前があれば 409） */
+  /** タスク候補を入れる（タスク候補/見出し/タイトル.md を作る。同じ名前があれば 409。numbered なら番号を付ける） */
   "POST /api/projects/:projectId/candidates": route<NewCandidateBody, CandidateItem>({ status: 201 }),
+  /** タスク候補の名前を変える（ない候補は 404・同じ名前があれば 409。状態・記録・ノートのチャットは付いていく） */
+  "POST /api/projects/:projectId/candidates/move": route<CandidateMoveBody, CandidateItem>(),
   /** タスク候補を完了・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
   "PATCH /api/projects/:projectId/candidates": route<CandidatePatch, CandidateItem>(),
-  /** タスク候補のフォルダを作る（同じ名前があれば 409）。消すのはノートのゴミ箱の道（中のタスク候補ごと） */
+  /** タスク候補のフォルダを作る（同じ名前があれば 409。numbered なら番号を付ける）。消すのはノートのゴミ箱の道（中のタスク候補ごと） */
   "POST /api/projects/:projectId/candidate-folders": route<NewCandidateFolderBody, CandidateFolderRef>({ status: 201 }),
   /** タスク候補のフォルダの名前を変える（ないフォルダは 404・同じ名前があれば 409。中のタスク候補・状態・ノートのチャットは付いていく） */
   "PATCH /api/projects/:projectId/candidate-folders": route<CandidateFolderRenameBody, CandidateFolderRef>(),

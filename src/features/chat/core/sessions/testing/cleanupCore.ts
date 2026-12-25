@@ -31,12 +31,14 @@ export class CliProvider extends ScriptedProvider {
 
 /** 会話の片付けを通すコア（時計・もう片方の Kickoff の答え・会話の写しを動かせる） */
 export function prepare(provider: CliProvider = new CliProvider()) {
-  const time = { now: Date.now() };
+  // 会話の覚えの時刻は DB が本物の時計で付けるので、止めた時計でなく、本物から進めた長さで持つ（止めると、混んで組み立てに 1 秒かかっただけで、まだ新しい会話と見られる）
+  let ahead = 0;
+  const now = () => Date.now() + ahead;
   let elsewhere: string[] | "unreadable" = [];
   const t = setup({
     features: ["chat"],
     provider,
-    clock: { ...systemClock, now: () => time.now },
+    clock: { ...systemClock, now },
     chat: { sessionsElsewhere: (ids) => (elsewhere === "unreadable" ? (ids.length > 0 ? elsewhere : new Set()) : new Set(ids.filter((id) => elsewhere.includes(id)))) },
   });
   const { store, project } = t;
@@ -61,15 +63,17 @@ export function prepare(provider: CliProvider = new CliProvider()) {
     usedElsewhere: (ids: string[] | "unreadable") => void (elsewhere = ids),
     /** ms だけ進めて片付ける */
     sweepAfter: (ms: number) => {
-      time.now += ms;
-      t.trashClock.now += ms;
+      ahead += ms;
+      t.trashClock.now = now();
       return t.trashBin.sweep();
     },
     rows: () => store.trash.ofKind("session").map((r) => r.label).sort(),
     remembered: () => store.db.prepare("SELECT session_id FROM agent_sessions ORDER BY session_id").all().map((r) => r.session_id),
   };
 }
+/** 動かす時計の始まり（prepare を呼んだとき）と、DB が本当の時計で書く時刻とのずれの余裕（ms）。Mac が混んでいると、組み立てとチャットを作るだけで何秒もかかる */
+const CLOCK_SLACK_MS = 5 * 60 * 1000;
 /** 覚えた会話を片付けの候補にする長さ */
-export const HOUR = SESSION_SWEEP_GRACE_MS + 1000;
+export const HOUR = SESSION_SWEEP_GRACE_MS + CLOCK_SLACK_MS;
 /** ゴミ箱の行の期限が過ぎる長さ */
-export const EXPIRED = TRASH_KEEP_MS + 1000;
+export const EXPIRED = TRASH_KEEP_MS + CLOCK_SLACK_MS;

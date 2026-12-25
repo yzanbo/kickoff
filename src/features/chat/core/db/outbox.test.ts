@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
 import { EMPTY_OUTBOX, type Outbox } from "@shared/chat/outbox";
+import { isUnreadableMove, newReservation, type MoveReservation } from "@shared/chat/reservation";
 import { makeAttachment, makeQueuedMessage } from "@shared/chat/testing";
+import { pauseOutboxes } from "./outbox";
 
 const row = (id: string) => makeQueuedMessage(id, { options: { model: "opus" }, attachments: [makeAttachment("u1", { name: "a.png", size: 10 })], created_at: "2026-11-22T00:00:00.000Z" });
 
@@ -33,4 +35,24 @@ test("出す箱の保存: チャットを消したら一緒に消え、もうな
   assert.equal(store.outbox.list().length, 0);
   store.outbox.save(chat.id, { ...EMPTY_OUTBOX, later: [row("b")] });
   assert.equal(store.outbox.list().length, 0);
+});
+
+test("予約の一覧: 形を読めない予約があっても、移す先のある形にして返す（ほかのチャットの予約の確かめを止めない）", () => {
+  const { store, chat } = setup();
+  store.outbox.save(chat.id, { ...EMPTY_OUTBOX, later: [{ ...row("a"), move: { stage: "waiting", wait: null } as MoveReservation }] });
+  assert.deepEqual(store.outbox.reservations().map(({ chatId, row: r }) => [chatId, isUnreadableMove(r.move), r.move.wait]), [[chat.id, true, "failed"]]);
+});
+
+test("控えに戻したあと: 送信待ちを止める。移り終えていない予約は作りかけの情報を捨てて順番待ちに戻し、移り終えた予約は段階を変えない（もう一度移そうとしないため）", () => {
+  const { store, chat } = setup();
+  const move = (patch: Partial<MoveReservation>): MoveReservation => ({ ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: null, carry: false, new_chat: false, move_only: false }), work: { branch: "feat/x" }, ...patch });
+  const back = (patch: Partial<MoveReservation>) => {
+    store.outbox.save(chat.id, { ...EMPTY_OUTBOX, later: [{ ...row("a"), move: move(patch) }] });
+    pauseOutboxes(store.db);
+    const box = store.outbox.get(chat.id);
+    const after = box?.later[0]?.move;
+    return [box?.paused, after?.stage, after?.wait, after?.work, after?.cleanup_failed];
+  };
+  assert.deepEqual(back({ stage: "made", cleanup_failed: true }), [true, "waiting", "restarted", null, false], "片付ける作りかけがないので、片付けられなかった印も外す");
+  assert.deepEqual(back({ stage: "moved", wait: "unsent" }), [true, "moved", "unsent", null, undefined]);
 });

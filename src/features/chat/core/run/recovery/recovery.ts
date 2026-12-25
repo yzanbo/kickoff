@@ -48,6 +48,8 @@ export class ChatRecovery {
       send: (chatId: number, text: string, chain: WorkChain | null) => Promise<unknown>;
       /** 枠の使い方（Claude Code が枠の戻る時刻を知らせなかったときに使う） */
       usage?: { limitResetAt(id: ProviderId): Promise<string | null> };
+      /** 自動の再開を保留にするか（保留の間は待ったままにし、次の見張りで見直す） */
+      held: (chatId: number) => boolean;
       /** つながったかの確かめ方（url: チャットの AI の確かめ先）と間隔（テストで差し替える） */
       reconnect?: { check?: (url: string) => Promise<boolean>; intervalMs?: number };
       /** 枠が戻ったかを確かめる時計と間隔（テストで差し替える） */
@@ -64,7 +66,7 @@ export class ChatRecovery {
         // チャットの AI ごとに、その AI の先に届くかを確かめる（確かめている間に待ち始めたチャットも、いまつながっているので一緒に再開する）
         for (const url of new Set(this.waiting("online").map((chatId) => this.reachabilityOf(chatId)))) {
           if (!(await check(url).catch(() => false))) continue;
-          for (const chatId of this.waiting("online")) if (this.reachabilityOf(chatId) === url) deps.dispatch(chatId, { type: "online" });
+          for (const chatId of this.waiting("online")) if (this.reachabilityOf(chatId) === url && !deps.held(chatId)) deps.dispatch(chatId, { type: "online" });
         }
       },
     });
@@ -145,7 +147,7 @@ export class ChatRecovery {
     const waiting = this.waiting("clock");
     if (waiting.length === 0) return;
     const now = this.now();
-    for (const chatId of waiting) this.deps.dispatch(chatId, { type: "clock", now });
+    for (const chatId of waiting) if (!this.deps.held(chatId)) this.deps.dispatch(chatId, { type: "clock", now });
   }
 
   /** チャットの AI の、つながったかを確かめる先 */

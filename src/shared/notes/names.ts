@@ -9,15 +9,16 @@ const UNTITLED = "無題のノート";
 
 /**
  * ファイル名・フォルダ名に使える形にする（/・:・\・制御文字は「-」に、改行・タブなど続く空白は 1 つの空白に、前後の空白と
- * 先頭の「.」（隠しファイルになる）は除く。長すぎれば切る。空になれば「無題のノート」）
+ * 先頭の「.」（隠しファイルになる）は除く。長すぎれば切る。空になれば「無題のノート」）。そろえた名前をもう一度渡しても変わらない
+ * （変わると、そろえた名前で承認を聞いたあと、もう一度そろえて別のものを指す）
  */
 export function safeNoteName(name: string): string {
   const cleaned = name
     // 改行・タブなどの空白は 1 つの空白に（制御文字として「-」にしない）
     .replace(/\s+/g, " ")
     .replace(/[/\\:\u0000-\u001f\u007f]/g, "-")
-    .trim()
-    .replace(/^\.+/, "")
+    // 「. .案」のように「.」と空白が交ざっていても、1 回で外す
+    .replace(/^[\s.]+/, "")
     .trim();
   return [...cleaned].slice(0, MAX_NAME_CHARS).join("").trim() || UNTITLED;
 }
@@ -50,6 +51,9 @@ export const AI_HIDDEN_NOTES_FOLDER = "_ai-hidden";
 
 /** プロジェクトのノートのフォルダ名に使わない名前（共通のフォルダ。まだ共通がなくても、あとで同じフォルダを指さないように） */
 const RESERVED_FOLDERS = [COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER];
+
+/** 新しく作るフォルダの仮の名前（作ったらすぐ一覧の行で名前を変えてもらう。Finder と同じ名前） */
+export const UNTITLED_FOLDER = "名称未設定フォルダ";
 
 /** taken と重ならない名前（base・base-2・base-3 …。大文字・小文字の違いは同じ名前とみなす（macOS のファイル名）） */
 export function uniqueNoteName(base: string, taken: Iterable<string>): string {

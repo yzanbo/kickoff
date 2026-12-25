@@ -4,6 +4,7 @@ import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ReviewWorkplace } from "@shared/tasks/reviews";
+import type { TaskChatMove } from "@shared/tasks/startDraft";
 import { startButtonOf } from "@shared/tasks/startButtons";
 import { implWorkplaceUnavailableMessage, matchesImplWorkplace, workplaceOfChat } from "@shared/tasks/workplace";
 import type { TaskChats } from "./chats";
@@ -19,6 +20,8 @@ export interface ReviewCheckDeps {
   service: Pick<TaskService, "tasks">;
   chats: Pick<TaskChats, "originOf">;
   workplace: ReturnType<typeof createTaskWorkplaceResolver>;
+  /** チャットに入っている、作業場所を移す予約 */
+  moveOf(chatId: number): TaskChatMove | null;
 }
 
 /**
@@ -51,7 +54,9 @@ export function createTaskReviewCheck(d: ReviewCheckDeps) {
     if (impl.kind === "unavailable") {
       return { ok: false, reason: implWorkplaceUnavailableMessage(impl.reason) };
     }
-    if (!matchesImplWorkplace(chat, impl)) {
+    // 頼んだ文は予約の後ろに並び、移った先で動く（送る直前は、もう移っているので、いまの場所で見る）
+    const move = when === "ask" ? d.moveOf(chat.id) : null;
+    if (!matchesImplWorkplace(move ?? chat, impl)) {
       return { ok: false, reason: "実装した作業場所と異なるため送信できません" };
     }
     return { ok: true, project, task, workplace: workplaceOfChat(chat) };

@@ -3,32 +3,22 @@ import type { TaskState } from "@shared/chat/chatTask";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { NO_FIX_CHECKS } from "@shared/tasks/findings";
 import type { StartButton } from "@shared/tasks/startButtons";
+import type { TaskStartDraft } from "@shared/tasks/startDraft";
 import type { TaskDetail } from "@shared/tasks/types";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { StalePromptReset } from "@/features/tasks/ui/settings/StalePromptNote";
 import type { FrameHold } from "./next/frameHold";
+import { ReturnedDraftNotice } from "./ReturnedDraftNotice";
 import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
 import { fixButtonNoteOf, fixListOf } from "./taskReviewsModel";
-import { chatStateTextOf, taskWorktreeLabel } from "./taskStartModel";
+import { chatMoveOf, chatStateTextOf, moveNoteOf, taskWorktreeLabel } from "./taskStartModel";
+import { useReturnedDraft } from "./useReturnedDraft";
 import { useTaskReviewFix, type TaskReviewFixState } from "./useTaskReviewFix";
 
-/**
- * 確認の状態の直すボタン（［仕様修正開始］・［実装後レビュー指摘を直す］）とポップオーバー。直す範囲の ☑ が 0 件のあいだは押せない。中身は頼むボタンと同じ組み立て:
- * 先頭の説明と直す指摘の一覧（どの回で出たか。古い回の ☑ も見えるように）→［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［修正先の作業場所］の枠（仕様側は出さない）→
- * 下に固定した始めるボタン
- */
-export function TaskReviewFixButton({
-  projectId,
-  detail,
-  button,
-  state,
-  selectedIds,
-  className,
-  hold,
-}: {
+interface TaskReviewFixButtonProps {
   projectId: number;
   detail: TaskDetail;
   button: StartButton;
@@ -37,9 +27,34 @@ export function TaskReviewFixButton({
   selectedIds: readonly number[];
   className: string;
   hold: FrameHold;
-}) {
-  const { anchor, ...pop } = usePopover();
-  const f = useTaskReviewFix(projectId, detail, button, selectedIds);
+}
+
+/**
+ * 確認の状態の直すボタン（［仕様修正開始］・［実装後レビュー指摘を直す］）とポップオーバー。直す範囲の ☑ が 0 件のあいだは押せない。中身は頼むボタンと同じ組み立て:
+ * 先頭の説明と直す指摘の一覧（どの回で出たか。古い回の ☑ も見えるように）→［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［修正先の作業場所］の枠（仕様側は出さない）→
+ * 下に固定した始めるボタン。予約を取りやめて選んだ内容が戻ってきたら、中を作り直して、その内容から始める
+ */
+export function TaskReviewFixButton(props: TaskReviewFixButtonProps) {
+  const pop = usePopover();
+  const returned = props.detail.start_drafts[props.button.kind] ?? null;
+  const { key, discard } = useReturnedDraft(props.projectId, props.detail.task.number, props.button.kind, returned, pop.open);
+  return <FixPopoverButton key={key} {...props} popover={pop} returned={returned} discard={discard} />;
+}
+
+function FixPopoverButton({
+  projectId,
+  detail,
+  button,
+  state,
+  selectedIds,
+  className,
+  hold,
+  popover,
+  returned,
+  discard,
+}: TaskReviewFixButtonProps & { popover: ReturnType<typeof usePopover<HTMLButtonElement>>; returned: TaskStartDraft | null; discard: () => Promise<void> }) {
+  const { anchor, ...pop } = popover;
+  const f = useTaskReviewFix(projectId, detail, button, selectedIds, returned, discard);
   const close = () => {
     if (f.starting) return;
     pop.close();
@@ -77,6 +92,7 @@ export function TaskReviewFixButton({
       {pop.open && (
         <Popover anchor={anchor} align="end" label={button.title} title={button.title} className="task-start-pop" dismissable={!f.starting} onClose={close}>
           <TaskStartFrame submitLabel={f.submitLabel} canSubmit={f.canSubmit} error={f.error} onSubmit={submit}>
+            {f.returned && <ReturnedDraftNotice disabled={f.starting} onReset={f.discardReturned} />}
             <p className="muted small">{fixButtonNoteOf(button.kind, selectedIds.length)}</p>
             <ul className="task-fix-list" aria-label="直す指摘">
               {fixListOf(state, detail.findings, selectedIds).map((item) => (
@@ -110,30 +126,34 @@ function FixTargetField({ f }: { f: TaskReviewFixState }) {
   return (
     <fieldset className="task-start-field">
       <legend className="field-label">どのチャットで</legend>
-      {f.chats.map((c, i) => (
-        <div key={c.id} className="task-start-row">
-          <label className="check">
-            <input type="radio" name="task-fix-target" checked={f.target === c.id} onChange={() => f.pickTarget(c.id)} />
-            <span className="task-start-choice">
-              <span className="task-start-chat">
-                <ChatStateMark chat={c} />
-                <span className="task-start-chat-name">
-                  <ChatLabel chat={c} />
+      {f.chats.map((c, i) => {
+        const move = chatMoveOf(f.chatMoves, c.id);
+        return (
+          <div key={c.id} className="task-start-row">
+            <label className="check">
+              <input type="radio" name="task-fix-target" checked={f.target === c.id} onChange={() => f.pickTarget(c.id)} />
+              <span className="task-start-choice">
+                <span className="task-start-chat">
+                  <ChatStateMark chat={c} />
+                  <span className="task-start-chat-name">
+                    <ChatLabel chat={c} />
+                  </span>
+                </span>
+                <span className="muted small">
+                  {i === 0 && "いちばん最近 · "}
+                  {chatStateTextOf(c, STATE_LOOKS[stateOf(c)].label)}
+                  {move && ` · ${moveNoteOf(move)}`}
                 </span>
               </span>
-              <span className="muted small">
-                {i === 0 && "いちばん最近 · "}
-                {chatStateTextOf(c, STATE_LOOKS[stateOf(c)].label)}
-              </span>
-            </span>
-          </label>
-          {f.target === c.id && f.chatNotice && (
-            <Notice look="boxed" className="task-start-notice task-start-row-notice" role="status">
-              {f.chatNotice}
-            </Notice>
-          )}
-        </div>
-      ))}
+            </label>
+            {f.target === c.id && f.chatNotice && (
+              <Notice look="boxed" className="task-start-notice task-start-row-notice" role="status">
+                {f.chatNotice}
+              </Notice>
+            )}
+          </div>
+        );
+      })}
       <label className="check">
         <input type="radio" name="task-fix-target" checked={f.target === "new"} onChange={() => f.pickTarget("new")} />
         <span>新しいチャットで始める</span>

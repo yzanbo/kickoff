@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import { knownModel, askTitle, canAsk, type TurnImage } from "@/features/ai/core/index";
-import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import type { RunnerDeps } from "@/features/chat/core/run/runnerTypes";
 import { assertAutoCompactTokens } from "./autoCompact";
 import type { Attachment, Chat, ChatOptionsPatch, GitHubLink, QueueGateMeta, WorkChain } from "@shared/chat/types";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
@@ -66,6 +66,11 @@ export interface StartChatInput {
    * queued が true のときは信頼確認等で送信待ちに入ったため、上の機能が作業を始めたときにすることは、送る直前の印の onStart に任せる。投げてもチャットは動かす（会話にお知らせを残す）
    */
   beforeRun?: (chat: Chat, meta: { queued: boolean }) => void;
+  /**
+   * 作業場所の用意を待つチャットを作ったあと・予約を置く前に、beforeRun の代わりに呼ぶ（返した印を予約に付ける。作ったチャットの ID が要る印のため）。
+   * 投げると、予約せずにチャットをゴミ箱へ入れて断る
+   */
+  beforeReserved?: (chat: Chat) => QueueGateMeta;
 }
 
 /**

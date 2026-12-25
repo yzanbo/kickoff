@@ -32,9 +32,10 @@ export class HalfStashed extends Error {
 /**
  * dir（プロジェクトのフォルダ。リポジトリの中のフォルダならその中だけ）のコミットしていない変更を stash に入れ、作業ツリーから外す。
  * 持っていける変更がなければ（サブモジュール・別のリポジトリの中だけなら）null。label = 退避の一覧に出す名前（ぶつかったときは控えとして残るため）。
+ * onStart は、退避に入れる直前に、退避の名前などを伝える（途中でアプリが終了しても、あとで探して戻せるように）。
  * 途中で失敗したら作業ツリーを元に戻し、退避を消して投げる。戻しきれなければ、退避を残して HalfStashed を投げる
  */
-export async function stashForCarry(dir: string, label = "Kickoff の控え"): Promise<StashedChanges | null> {
+export async function stashForCarry(dir: string, label = "Kickoff の控え", onStart?: (carry: Pick<CarriedChanges, "tag" | "deleted">) => void): Promise<StashedChanges | null> {
   const { files, nested } = await changesIn(dir);
   if (files.length === 0) return null;
   const tag = `kickoff-carry-${randomUUID()}`;
@@ -43,6 +44,7 @@ export async function stashForCarry(dir: string, label = "Kickoff の控え"): P
   const root = (await repoTop(dir)) ?? dir;
   const prefix = await gitPrefix(dir);
   const scope = prefix ? `:(top,literal)${prefix}` : ".";
+  onStart?.({ tag, deleted });
   const found = () => findStash(root, tag).catch(() => null);
   try {
     await git(root, { timeout: 120_000 }).run([...STASH_CONFIG, "stash", "push", "--include-untracked", "-m", `${label} ${tag}`, "--", scope, ...nested.map((name) => `:(top,exclude,literal)${name}`)]);

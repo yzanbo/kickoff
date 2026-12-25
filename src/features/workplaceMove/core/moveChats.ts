@@ -4,7 +4,7 @@
 // 3. 移したあと: 上の機能に知らせ、古い会話記録をゴミ箱へ入れる。ここからは、何が失敗しても移したことを取り消さない
 // 全員の用意が済んでから書くので、途中で Kickoff が止まっても・1 件でも書けなくても、1 件も移らない（子チャットだけがほかのプロジェクトに残らない）
 import type { Actor } from "@shared/foundation/actors";
-import type { WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
+import type { CarrySkipped, WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import { NO_COMPACT_MEASURE, NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { replaceSession, resumePointBefore, workdirOf, type ChatStoreDeps, type SessionCopyStores, type SessionTrash } from "@/features/chat/core/index";
@@ -41,8 +41,12 @@ export interface WorkplaceMoveInput {
   fromDir?: string;
   /** コミットしていない変更を持っていった */
   carried?: boolean;
+  /** 持っていったファイル（会話の区切りに一覧で出す） */
+  carriedFiles?: string[];
   /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら null） */
   carry?: WorkplaceCarry | null;
+  /** 変更を持っていく予約だったのに、持っていかなかった理由 */
+  carrySkipped?: CarrySkipped;
   /** 変更を持っていったとき、元の作業場所に残った、中の別のリポジトリ（サブモジュールなど） */
   submodulesLeft?: string[];
   /** 変更を持っていったとき、元の作業場所から外せず、両方にある新しいファイル */
@@ -51,9 +55,9 @@ export interface WorkplaceMoveInput {
   backedUp?: boolean;
   /** ワークツリーを片付けたとき、消す直前に確かめたそのワークツリーのブランチ（ブランチから外れていれば null で、チャットが最後に作業したブランチを使う） */
   finishedBranch?: string | null;
-  /** 元の作業場所で動いている内蔵ターミナル（AI が移したとき、区切りと知らせに書く） */
+  /** 元の作業場所で動いている内蔵ターミナル（予約で移したとき、区切りと知らせに書く） */
   running?: string[];
-  /** 移した先で作業中のほかのチャットの数（AI が移したとき） */
+  /** 移した先で作業中のほかのチャットの数（予約で移したとき） */
   busy?: number;
   /** 先にこのチャットのワークツリーを片付けてから移した */
   afterFinish?: boolean;
@@ -89,19 +93,21 @@ interface PreparedMove {
   point: ReturnType<typeof resumePointBefore>;
 }
 
-/** 書く間にすること（どちらも同期だけ。投げれば 1 件も移さない） */
+/** 書く間にすること（どれも同期だけ。confirm・along が投げれば 1 件も移さない） */
 interface MoveWrites {
   /** 書く直前の、最後の確かめ */
   confirm?: () => void;
   /** 移すのと一緒に書くもの（移したあとの店の上で呼ぶ） */
   along?: () => void;
+  /** 確定した直後・知らせる前に呼ぶもの（along で書いた値を持つメモリをそろえる） */
+  committed?: () => void;
 }
 
 /**
  * チャットの作業場所を移し、移したあとのチャットを moves の順に返す。移す先がいまと同じものは、何もしない（区切りも置かない）。作業中かは呼ぶ側（move.ts の createMover）が確かめる。
  * 利用者・AI が移すときは、会話を新しいセッションに写せなければ移さずに 400（conversation.ts）
  */
-export async function moveChats(deps: WorkplaceMoveDeps, moves: readonly ChatMove[], { confirm, along }: MoveWrites = {}): Promise<Chat[]> {
+export async function moveChats(deps: WorkplaceMoveDeps, moves: readonly ChatMove[], { confirm, along, committed }: MoveWrites = {}): Promise<Chat[]> {
   const { store, bus } = deps;
   const prepared: PreparedMove[] = [];
   for (const move of moves) {
@@ -113,12 +119,30 @@ export async function moveChats(deps: WorkplaceMoveDeps, moves: readonly ChatMov
     const done = prepared.map((move) => ({ move, ...writeMove(deps, move) }));
     along?.();
     return done;
-  });
+  }, committed);
   for (const { move, eventId, replaced } of written) announceMove(deps, move, eventId, replaced?.announce);
   const moved = moves.map(({ chatId }) => store.chats.get(chatId)!);
   // 入れられなくても、使われなくなった会話として毎時の片付けが拾う
   for (const { replaced } of written) await replaced?.discardOld().catch(() => {});
   return moved;
+}
+
+/**
+ * 新しいチャットの初めの作業場所を決める（まだ何も送っていないので、写す会話も、残す区切りもない。場所とブランチだけを書く）
+ */
+export async function placeChat({ store, bus, moved }: WorkplaceMoveDeps, chatId: number, worktreePath: string | null, { confirm, along, committed }: MoveWrites): Promise<void> {
+  const chat = store.chats.get(chatId);
+  const project = chat && store.projects.get(chat.project_id);
+  if (!chat || !project) throw new NotFound("チャットが見つかりません");
+  const from: WorkplaceRef = { project_id: project.id, worktree_path: chat.worktree_path, branch: chat.branch, dir: workdirOf(chat, project) };
+  const branch = await branchAt(worktreePath ?? project.repo_path, null);
+  confirm?.();
+  writeAndNotify({ db: store.db, bus }, () => {
+    store.chats.write(chatId, { worktree_path: worktreePath, branch });
+    along?.();
+  }, committed);
+  notifySafely("workplace-move", () => store.chats.publish(store.chats.get(chatId)!));
+  notifySafely("workplace-move", () => moved?.(chatId, from));
 }
 
 /** 作業フォルダのいまのブランチ（読めなければ控えのブランチ・null） */
@@ -171,7 +195,9 @@ function writeMove(deps: WorkplaceMoveDeps, { chat, input, into, from, to, conve
     to,
     reason: input.reason,
     ...(input.carried ? { carried: true as const } : {}),
+    ...(input.carriedFiles?.length ? { carried_files: input.carriedFiles } : {}),
     ...(input.carry ? { carry: input.carry } : {}),
+    ...(input.carrySkipped ? { carry_skipped: input.carrySkipped } : {}),
     ...(input.baseGone === undefined ? {} : { base_gone: input.baseGone }),
     ...(input.submodulesLeft?.length ? { submodules_left: input.submodulesLeft } : {}),
     ...(input.copiesLeft?.length ? { copies_left: input.copiesLeft } : {}),

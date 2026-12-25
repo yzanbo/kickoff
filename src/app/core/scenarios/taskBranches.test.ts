@@ -8,6 +8,7 @@ import { setup, until } from "@/app/core/testing/testServer";
 import { chatOf, isBusy, sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { moveWorkplace } from "@/features/workplaceMove/core/testing";
 
 type Ctx = ReturnType<typeof setup>;
 
@@ -60,7 +61,7 @@ test("つなぐと記録し（親と一緒につながる子チャットの分�
   const t = setupBranches();
   const parent = await t.chatIn("feat/parent");
   const child = await sendAndWait(t, { projectId: t.projectId, text: "子", parentChatId: parent.id });
-  assert.equal((await t.api("POST /api/chats/:chatId/workplace", { params: { chatId: child }, body: { worktree_path: null, new_worktree_branch: "feat/child" } })).status, 200);
+  assert.equal((await moveWorkplace(t, child, { worktree_path: null, new_worktree_branch: "feat/child" })).status, 200);
   const { number } = await t.task({ name: "つなぐ" });
   assert.deepEqual(t.names(), []);
   assert.equal((await t.link(number, parent.id)).status, 201);
@@ -165,7 +166,7 @@ test("作業場所を移すと、移る前（最後の作業のあとに切り�
   await t.link(1, chat.id);
   await t.recorded("1:feat/a");
   gitIn(chat.wt)("switch", "-q", "-c", "feat/b");
-  const move = (body: { worktree_path: null; new_worktree_branch?: string }) => t.api("POST /api/chats/:chatId/workplace", { params: { chatId: chat.id }, body });
+  const move = (body: { worktree_path: null; new_worktree_branch?: string }) => moveWorkplace(t, chat.id, body);
   assert.equal((await move({ worktree_path: null, new_worktree_branch: "feat/c" })).status, 200);
   await t.recorded("1:feat/a", "1:feat/b", "1:feat/c");
   assert.equal((await move({ worktree_path: null })).status, 200);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { addOpened, EMPTY_FOLD_MEMO, foldKey, foldShownOpen, highlightFoldKeys, pressFold, rebuildFoldMemo, type FoldMemo } from "./foldModel";
+import { addOpened, EMPTY_FOLD_MEMO, foldKey, foldShownOpen, highlightFoldKeys, movedFoldKey, pressFold, rebuildFoldMemo, type FoldMemo } from "./foldModel";
 
 const memoOf = (memo: Partial<FoldMemo>): FoldMemo => ({ ...EMPTY_FOLD_MEMO, ...memo });
 
@@ -103,4 +103,14 @@ test("一時的に開いた見出しを押すと畳み、検索の間に 2 回�
   assert.equal(shownOf(twiceWhileSearching, true), true);
   assert.equal(shownOf(twiceWhileSearching, false), false);
   assert.equal(shownOf(press(twiceWhileSearching, false), false), true);
+});
+
+test("movedFoldKey: フォルダの名前が変わると中のフォルダのキーも変わり、なくなると消える。名前の頭が同じだけのフォルダ・ほかのまとまり・ほかのプロジェクトは変わらない", () => {
+  const move = { projectId: 1, from: "画面", to: "見た目", toProjectId: 1 };
+  const key = (heading: string, projectId = 1) => foldKey.heading(projectId, heading);
+  assert.equal(movedFoldKey(key("画面"), move), key("見た目"));
+  assert.equal(movedFoldKey(key("画面/奥"), move), key("見た目/奥"));
+  for (const same of [key("画面案"), key("見た目"), key("画面", 2), foldKey.closed(1), foldKey.pending(1)]) assert.equal(movedFoldKey(same, move), same);
+  assert.equal(movedFoldKey(key("画面/奥"), { ...move, to: null }), null);
+  assert.equal(movedFoldKey(key("画面/奥"), { ...move, to: "画面", toProjectId: 2 }), key("画面/奥", 2));
 });

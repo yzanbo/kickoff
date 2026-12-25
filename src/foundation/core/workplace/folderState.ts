@@ -31,7 +31,7 @@ const statOf = (p: string): Promise<Stats | null> => unlessAbsent(fs.stat(p));
 const sameEntry = (a: Stats | null, b: Stats | null): boolean => a !== null && b !== null && a.dev === b.dev && a.ino === b.ino;
 
 /** そのワークツリーの git の管理フォルダ（.git/worktrees/<名前>。中の gitdir が <root>/.git を指すもの。なければ null）。gitdir は相対のこともある */
-async function adminDirFor(repo: string, root: string): Promise<string | null> {
+export async function adminDirFor(repo: string, root: string): Promise<string | null> {
   const parent = path.join(await gitCommonDir(repo), "worktrees");
   const link = path.join(root, ".git");
   const want = realPathLoose(link);

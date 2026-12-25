@@ -9,7 +9,7 @@ import { configureRouter } from "@/foundation/ui/navigation/router";
 import { readSetting } from "@/foundation/ui/storage";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { loadKnownChats } from "@/features/chat/ui/testing";
+import { emptyRead, loadKnownChats } from "@/features/chat/ui/testing";
 import { groupsSettings, UNGROUPED_SORT_ID } from "@/features/groups/ui";
 import { loadProjects } from "@/features/projects/ui/testing";
 import type { DraggedDraft } from "./drag";
@@ -28,8 +28,9 @@ const dragged = (...chats: Chat[]) => ({ kind: "chats", chats, local: true }) as
 function record({ refuse = false } = {}): string[] {
   const log: string[] = [];
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-    log.push(`${init.method} ${url} ${String(init.body)}`);
-    return Promise.resolve(refuse ? Response.json({ error: "断る" }, { status: 409 }) : Response.json(url.endsWith("/move") ? makeChat(20, { project_id: 1 }) : []));
+    // 読むだけのもの（確かめに添える予約の数）は残さない
+    if (init.method !== "GET") log.push(`${init.method} ${url} ${String(init.body)}`);
+    return Promise.resolve(refuse ? Response.json({ error: "断る" }, { status: 409 }) : url.endsWith("/move") ? Response.json(makeChat(20, { project_id: 1 })) : emptyRead(url));
   });
   return log;
 }

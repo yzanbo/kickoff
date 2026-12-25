@@ -126,7 +126,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
       usageToolGroup(core.usage),
       createChatToolGroup({ store, startChat: unused("startChat"), workplace: unused("workplace"), chainOf: unused("chainOf") }),
       worktreeToolGroup(finisher),
-      workplaceToolGroup({ store, reservations: unused("reservations"), isBusy: (id) => runner.isBusy(id), terminals: () => null, now: () => 0 }),
+      workplaceToolGroup({ store, reservations: unused("reservations"), runner, terminals: () => null, now: () => 0 }),
       visualToolGroup(store),
       userViewToolGroup({ store, userViews: new UserViewRegistry() }),
       notifyToolGroup({ store: () => core.store, publish: (e) => core.bus.publish(e) }),

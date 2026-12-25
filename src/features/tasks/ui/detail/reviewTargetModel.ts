@@ -2,9 +2,10 @@
 import type { Chat } from "@shared/chat/types";
 import { folderName } from "@shared/chat/workplaceBoundaries";
 import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
+import type { StartTarget, TaskChatMove } from "@shared/tasks/startDraft";
 import { implWorkplaceUnavailableMessage, matchesImplWorkplace, workplaceOfChat, type ImplWorkplaceResolution, type TaskWorkplace } from "@shared/tasks/workplace";
 import { ancestorsOf, byActive } from "@/features/chat/ui";
-import { taskWorktreeLabel, type StartPlan, type StartTarget } from "./taskStartModel";
+import { chatMoveOf, moveNoteOf, placedAt, taskWorktreeLabel, type StartPlan } from "./taskStartModel";
 
 /** レビュー先候補 1 件の表示・選択可否情報 */
 export interface ReviewChatCandidate {
@@ -52,22 +53,25 @@ function isDirectOriginChat(chat: Chat, taskNumber: number, allById: ReadonlyMap
  * レビューの送信先に表示する既存チャット候補（最後に動いた順）。
  * 同じタスクの直結チャットおよび直結由来の inherited 子・孫チャットを含み、アーカイブ済み・別タスク・file チャットとその子孫を除く。
  * 実装した作業場所と異なるチャットは選択不可・理由付きで返し、記録を確かめられないときはどの行も選べない（理由は上の知らせ）。
- * 選べない行には、そのチャットの作業場所を記録して選べるようにする［実装の作業場所をここにする］を添える（ワークツリーが見つからないチャットは除く）
+ * 選べない行には、そのチャットの作業場所を記録して選べるようにする［実装の作業場所をここにする］を添える（ワークツリーが見つからないチャットは除く）。
+ * 作業場所を移す予約（moves）があるチャットは、移す先で見る（頼んだレビューは、移った先で動くため。まだ移っていないので、記録は書き換えさせない）
  */
 export function reviewChatCandidatesOf(
   chats: readonly Chat[],
   taskNumber: number,
   impl: ImplWorkplaceResolution,
   worktrees: readonly GitWorktree[] | undefined,
+  moves: readonly TaskChatMove[] = [],
 ): ReviewChatCandidate[] {
   const allById = new Map(chats.map((c) => [c.id, c]));
   return chats
     .filter((c) => isDirectOriginChat(c, taskNumber, allById))
     .sort(byActive)
     .map((chat) => {
-      const workplaceLabel = chatWorkplaceLabel(chat, worktrees);
-      if (impl.kind !== "unavailable" && matchesImplWorkplace(chat, impl)) return { chat, workplaceLabel, disabled: false, disabledReason: null, implHere: null };
-      const usable = usableChatWorkplace(chat, worktrees);
+      const move = chatMoveOf(moves, chat.id);
+      const workplaceLabel = move ? moveNoteOf(move) : chatWorkplaceLabel(chat, worktrees);
+      if (impl.kind !== "unavailable" && matchesImplWorkplace(placedAt(chat, move), impl)) return { chat, workplaceLabel, disabled: false, disabledReason: null, implHere: null };
+      const usable = move ? null : usableChatWorkplace(chat, worktrees);
       const differs = impl.kind === "unavailable" ? null : "実装した作業場所と異なるため選べません";
       return {
         chat,

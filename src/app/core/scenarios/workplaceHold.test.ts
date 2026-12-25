@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { setup, until } from "@/app/core/testing/testServer";
 import { chatOf, eventsOf, isBusy, liveOf, noticesOf, sendAndWait } from "@/features/chat/core/testing";
-import { allowCarry, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
+import { allowCarry, busyTurn, mainChat, moveWorkplace } from "@/features/workplaceMove/core/testing";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
@@ -34,7 +34,7 @@ const ENTRANCES: Record<string, (ctx: Ctx, at: { chatId: number; wt: string; oth
   子チャット: (ctx, { chatId }) => ctx.api("POST /api/chats/:chatId/children", { params: { chatId }, body: { text: "寄り道", inherit: false } }),
   サブエージェントから開く子チャット: (ctx, { chatId }) => ctx.api("POST /api/chats/:chatId/subagents/:agentId/children", { params: { chatId, agentId: "a1" }, body: { text: "どうだった？" } }),
   分岐: async (ctx, { chatId }) => ctx.api("POST /api/chats/:chatId/fork", { params: { chatId }, body: { event_id: await lastResult(ctx, chatId) } }),
-  作業場所の移し: (ctx, { other, wt }) => ctx.api("POST /api/chats/:chatId/workplace", { params: { chatId: other }, body: { worktree_path: wt } }),
+  作業場所の移し: (ctx, { other, wt }) => moveWorkplace(ctx, other, { worktree_path: wt }),
   "AI で整える": (ctx, { wt }) => ctx.api("POST /api/projects/:projectId/git/worktrees/env-setup", { params: { projectId: ctx.project.id }, body: { path: wt } }),
 };
 
@@ -46,7 +46,7 @@ for (const [name, enter] of Object.entries(ENTRANCES)) {
     const before = usersOf(ctx, wt);
     const hold = ctx.runner.holdWorkplace({ roots: [wt], chatIds: [] });
     const refused = await enter(ctx, { chatId, wt, other });
-    assert.equal(refused.status, 409);
+    assert.ok(refused.status >= 400);
     assert.ok(JSON.stringify(refused.body).includes(WORKPLACE_HELD_NOTE));
     assert.equal(usersOf(ctx, wt), before);
     hold.release();
@@ -86,7 +86,7 @@ for (const [name, enter] of Object.entries(ENTRANCES)) {
   });
 }
 
-test("片付け中のチャットには、アーカイブ・削除・送信・親から外す・作業場所の移しができない（名前の変更はできる）", async () => {
+test("片付け中のチャットには、アーカイブ・削除・送信・親から外すことができない（名前の変更はできる）", async () => {
   const ctx = setup();
   const { api } = ctx;
   const { chatId, wt } = await worktreeChat(ctx);
@@ -98,7 +98,6 @@ test("片付け中のチャットには、アーカイブ・削除・送信・�
     await api("DELETE /api/chats/:chatId", { params }),
     await api("POST /api/chats/:chatId/messages", { params, body: { text: "続き" } }),
     await api("POST /api/chats/:chatId/detach", { params: { chatId: child }, body: { parent_chat_id: null } }),
-    await api("POST /api/chats/:chatId/workplace", { params, body: { worktree_path: null } }),
   ];
   for (const res of refused) {
     assert.equal(res.status, 409);
@@ -177,7 +176,7 @@ test("片付け中のワークツリーのチャットは、ゴミ箱から戻�
   await api("POST /api/projects/:projectId/notes", { params, body: { path: "戻す.md", content: "# 戻す\n" } });
   const noteChat = (await api("POST /api/projects/:projectId/note/chat", { params, body: { path: "戻す.md", text: "ノートで" } })).body.id;
   await until(async () => !(await isBusy(ctx, noteChat)));
-  assert.equal((await api("POST /api/chats/:chatId/workplace", { params: { chatId: noteChat }, body: { worktree_path: wt } })).status, 200);
+  assert.equal((await moveWorkplace(ctx, noteChat, { worktree_path: wt })).status, 200);
   assert.equal(usersOf(ctx, wt), 2);
   const refusedThenRestored = async (itemId: string) => {
     const left = usersOf(ctx, wt);

@@ -9,6 +9,8 @@ export interface GitRunOptions {
   timeout?: number;
   /** 足す環境変数 */
   env?: NodeJS.ProcessEnv;
+  /** 出力の読み方（latin1 = 1 バイトを 1 文字に。文字でない中身を、そのまま比べる） */
+  encoding?: "utf8" | "latin1";
 }
 
 export interface Git {
@@ -45,6 +47,9 @@ export const isBehindRemote = (e: unknown): boolean => /\[rejected\].*\((?:non-f
  */
 export const literalUrl = (url: string): string[] => (url.includes("=") ? [] : ["-c", `url.${url}.insteadOf=${url}`]);
 
+/** 手が入ったかを見分ける git status の引数。利用者の設定（退避の数を出す・サブモジュールの変更を見ない）で答えが変わらないようにする */
+export const STATUS_ARGS = ["--porcelain=v2", "-z", "--no-show-stash", "--ignore-submodules=none"];
+
 /** NUL 区切りの出力（-z）を配列にする */
 export const nulList = (out: string) => out.split("\0").filter(Boolean);
 
@@ -57,7 +62,7 @@ const lineList = (out: string) => out.split("\n").filter(Boolean);
  */
 export function git(cwd: string, { timeout = 30_000, env: source }: GitOptions = {}): Git {
   const run = async (args: string[], opts: GitRunOptions = {}) =>
-    runCommand("git", args, { cwd, timeout: opts.timeout ?? timeout, env: { ...nonInteractiveEnv(), ...(source ? await source() : {}), ...opts.env }, okCodes: opts.okCodes ?? [] });
+    runCommand("git", args, { cwd, timeout: opts.timeout ?? timeout, env: { ...nonInteractiveEnv(), ...(source ? await source() : {}), ...opts.env }, okCodes: opts.okCodes ?? [], encoding: opts.encoding });
   return {
     run,
     ok: (args) =>

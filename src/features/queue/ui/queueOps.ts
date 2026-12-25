@@ -1,6 +1,7 @@
 // 送信待ちの行・選んだもの・別のチャットで聞くの操作（行のボタンと右クリックのメニューで共通。どれも送信待ちの API `c` の命令 1 つ）
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
 import { isGatedMessage, isIndependentQueueRow, isQueueAction } from "@shared/chat/queueActions";
+import { isMoveRow } from "@shared/chat/reservation";
 import { confirm } from "@/foundation/ui/kit/ask";
 import type { QueueController } from "./queueController";
 import type { QueueActions } from "./queueContext";
@@ -16,7 +17,7 @@ export function queuedRowSendLabel(
   return busy ? "いま送る（作業は止めない）" : "いますぐ送る";
 }
 
-/** 複数選択中の操作可否（圧縮・消去・ゲート行は結合対象から除く） */
+/** 複数選択中の操作可否（圧縮・消去・ゲート行・作業場所を移す予約は結合対象から除く。予約は書き直しもできない） */
 export interface QueueSelectionCaps {
   total: number;
   normalCount: number;
@@ -25,11 +26,14 @@ export interface QueueSelectionCaps {
   canSendTogether: boolean;
 }
 
+/** 書き直せる行か（挟む行には文がなく、予約は頼んだときの文と移す先の組のまま送る） */
+const isEditableRow = (m: QueuedMessage): boolean => !isQueueAction(m) && !isMoveRow(m);
+
 /** 選択中 ID 一覧に対する書き直し・1 つにまとめる・まとめて送るの有効判定 */
 export function selectionCapsOf(messages: readonly QueuedMessage[], selected: readonly string[]): QueueSelectionCaps {
   const picked = messages.filter((m) => selected.includes(m.id));
   const normalCount = picked.filter((m) => !isIndependentQueueRow(m)).length;
-  const editableCount = picked.filter((m) => !isQueueAction(m)).length;
+  const editableCount = picked.filter(isEditableRow).length;
   return {
     total: picked.length,
     normalCount,
@@ -37,6 +41,12 @@ export function selectionCapsOf(messages: readonly QueuedMessage[], selected: re
     canMerge: normalCount >= 2,
     canSendTogether: picked.length > 1 ? normalCount >= 2 : normalCount === 1,
   };
+}
+
+/** すべてをまとめて 1 件にできない理由（できるなら null） */
+export function mergeAllBlock(messages: readonly QueuedMessage[]): string | null {
+  if (messages.some(isMoveRow)) return "作業場所を移す予約を含むため、まとめて 1 件では送れません";
+  return messages.some(isGatedMessage) ? "タスクの依頼を含むため、まとめて 1 件では送れません" : null;
 }
 
 /** 送信待ちの 1 行への操作 */
@@ -105,7 +115,7 @@ export function groupActionsOf(q: QueueActions): QueuedGroupActions {
 
 /** 選んだ指示の書き直す欄をまとめて開き、選ぶのをやめる */
 export function editSelected(q: QueueActions): void {
-  q.edit.start(q.view.messages.filter((m) => q.selection.selected.includes(m.id)));
+  q.edit.start(q.view.messages.filter((m) => q.selection.selected.includes(m.id) && isEditableRow(m)));
   q.selection.clearSelection();
 }
 

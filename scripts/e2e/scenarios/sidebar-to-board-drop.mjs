@@ -1,6 +1,6 @@
 // サイドバーのチャットの行を、サイドバーと同じ形のキーの落とし先があるボードのレーン・列へ運ぶと、印はボードの重ねた所にだけ出て、サイドバーには出ず残らず、
-// 落とすとボードの重ねた所の動きになる。形: サイドバーのタスク別の見出し（キー p<ID>/t:<番号>）とボードのタスクのレーン（同じキー）・
-// サイドバーのグループ（キーはグループの ID）とボードのグループの列（同じキー）。タスクにつなぐ所へは落とさない（タスクの記録が残り API では消せない）
+// 落とすとボードの重ねた所の動きになる。形: サイドバーのグループ（キーはグループの ID）と、
+// ボードのタスクのレーン・その中のグループの列（同じキー）。タスクにつなぐ所へは落とさない（タスクの記録が残り API では消せない）
 import assert from "node:assert/strict";
 import { DROP_NAMES, chatUntil, inSidebarDrag, openSidebar } from "../sidebarView.mjs";
 
@@ -37,15 +37,14 @@ export default {
   async act(ctx) {
     const { chats, groups } = ctx.fixture;
     const s = ctx.state;
-    // サイドバーのタスク別: サイドバーのタスクの見出し → ボードのタスクのレーン → その中の「調べもの」の列 → タスクなしのレーンの「直しもの」の列へ落とす
-    await openBoth(ctx, { grouping: "task" });
+    // サイドバーの「直しもの」→ ボードのタスクのレーン → その中の「調べもの」の列 → タスクなしのレーンの「直しもの」の列へ落とす
+    await openBoth(ctx, { grouping: "group" });
     s.task = await ctx.eval(
       inBoth(`
-        const frame0 = [...document.querySelectorAll(".workspaces .sidebar-task-drop")].find((f) => f.querySelector(".status-group-label")?.textContent.trim() !== "タスクなし");
+        const frame0 = [...document.querySelectorAll('.workspaces .workspace-page .custom-group')].find((g) => groupName(g) === "直しもの");
         const d = drag(sidebarRow(${chats.unread}));
         await d.over(frame0);
         const onSidebar = marked();
-        const sidebarName = dropName(frame0);
         await d.over(lane(taskLane).firstElementChild);
         const onLane = marked();
         const sidebarOnLane = sidebarMarks();
@@ -55,11 +54,11 @@ export default {
         const onNone = marked();
         const sidebarOnNone = sidebarMarks();
         await d.drop(column("タスクなし", ${groups.fixes}));
-        return { taskLane, sidebarName, onSidebar, onLane, sidebarOnLane, onColumn, onNone, sidebarOnNone, left: marked() };`),
+        return { taskLane, onSidebar, onLane, sidebarOnLane, onColumn, onNone, sidebarOnNone, left: marked() };`),
     );
     s.taskResult = await chatUntil(ctx, chats.unread, (c) => c.group_id === groups.fixes, "「直しもの」へ移る");
     await ctx.api("PATCH", `/api/chats/${chats.unread}`, { group_id: groups.research });
-    // サイドバーのグループ別: サイドバーの「直しもの」→ ボードのタスクなしのレーンの「直しもの」の列へ落とす
+    // ほかのチャットでも、サイドバーの「直しもの」→ ボードのタスクなしのレーンの「直しもの」の列へ落とす
     await openBoth(ctx, { grouping: "group" });
     s.group = await ctx.eval(
       inBoth(`
@@ -77,10 +76,9 @@ export default {
   },
   async expect({ fixture: { groups, projects }, state: s }) {
     const task = s.task.taskLane;
-    assert.deepEqual(s.task.onSidebar, [s.task.sidebarName], "サイドバーのタスクの見出しに重ねると、その見出しだけ");
-    assert.match(s.task.sidebarName, new RegExp(`^p${projects.alpha}/task:`), `サイドバーのタスクの見出し（${s.task.sidebarName}）`);
+    assert.deepEqual(s.task.onSidebar, [`p${projects.alpha}/group:直しもの`], "サイドバーのグループに重ねると、そのグループだけ");
     assert.deepEqual(s.task.onLane, [`lane:${task}`], "ボードのタスクのレーンへ移ると、そのレーンだけ");
-    assert.deepEqual(s.task.sidebarOnLane, [], "同じキーのサイドバーの見出しには印が出ず、前の印も残らない");
+    assert.deepEqual(s.task.sidebarOnLane, [], "サイドバーには印が出ず、前の印も残らない");
     assert.deepEqual(s.task.onColumn, [`column:${task}/${groups.research}`, `lane:${task}`], "レーンの中の列では、その列とレーン");
     assert.deepEqual(s.task.onNone, [`column:タスクなし/${groups.fixes}`, "lane:タスクなし"], "タスクなしのレーンの列では、その列とレーンだけ");
     assert.deepEqual(s.task.sidebarOnNone, [], "サイドバーには印が出ない");

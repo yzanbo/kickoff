@@ -35,6 +35,7 @@ GET /api/search
 GET /api/status
 GET /api/terminals
 GET /api/terminals/:key/ws
+GET /api/unstarted-chats
 GET /api/uploads/:id
 GET /api/worktree-prs
 PATCH /api/chats/:chatId
@@ -48,6 +49,8 @@ POST /api/chats/:chatId/handoff
 POST /api/chats/:chatId/messages
 POST /api/chats/:chatId/queue
 POST /api/chats/:chatId/queue/send
+POST /api/chats/:chatId/reservation/cancel
+POST /api/chats/:chatId/reservation/start
 POST /api/chats/:chatId/seen
 POST /api/chats/:chatId/subagents/:agentId/children
 POST /api/chats/:chatId/unseen

@@ -17,7 +17,7 @@
 - グループの決まりは `ui/groups/AGENTS.md`（並びは `@shared/projects/groups.ts`）。
 - フォルダの被りは `folderOverlaps.ts`（ノートは `NoteOverlapNotice`）で出す。
 - `openNewProject(request)` で開く（完了後の処理は値で渡す）。0 件なら先に `NoProjectsGuide`。
-- 上の機能の力は `ProjectsApi` に登録する（作業中か・作業中に数える形・ゴミ箱は chat、ノートのフォルダを動かせない・しまえない間（`addFolderLock`）は meetingRecording、確かめの選択は notes（`addTrashChoice`・`projectTrashChoices`。値は行に持ち chat の `addProjectPurgeStep` へ）、フォルダ・設定の変更後は workplaceMove・github）。画面の拡張点: `projectGit`・`projectChats`・`projectChatGroups`・`newProjectAfters`。
+- 上の機能は `ProjectsApi` に登録する（作業中か・`addChatLock`・作業中に数える形・ゴミ箱は chat、ノートのフォルダを動かせない・しまえない間（`addFolderLock`）は meetingRecording、確かめの選択は notes（`addTrashChoice`・`projectTrashChoices`。値は行に持ち chat の `addProjectPurgeStep` へ）、変更後は workplaceMove・github）。画面の拡張点: `projectGit`・`projectChats`・`projectChatGroups`・`newProjectAfters`。
 
 ## 落とし穴
 - グループの絞り込み（`useProjectGroupFilter`）は一覧・ショートカット・要対応の数・見出しの組・⇧⌘A に効く。

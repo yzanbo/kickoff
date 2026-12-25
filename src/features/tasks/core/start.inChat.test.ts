@@ -53,8 +53,9 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatsOf: () => [],
     chatsChanged: () => undefined,
     importChats: () => new Map(),
+    chatMoveOf: () => null,
     implWorkplaceOf: (p, t) => workplace.resolve(p, t),
-    locks: { lockOf: () => null, stallOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false },
+    locks: { lockOf: () => null, stallOf: () => null, underWorker: () => false, chatLockOf: () => null, busy: () => false, familyOf: () => [], waits: () => false, holdsReservation: () => false, requestWaits: () => false, neverSent: () => false },
     closing: createClosingJobs(() => undefined, clock),
   });
   const task = service.tasks.insert({ project_id: project.id, number: 1, folder: "0001_送れない", state, impl_workplace_kind: "main", impl_worktree_path: null });
@@ -66,7 +67,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
   service.reviews.completeReview(r1.id, clock.iso());
   await service.backupTask(project, task.id);
 
-  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null }, { mark: () => undefined, cancel: () => undefined, dropWaiting: () => 0 });
+  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null, freeFor: () => true, linkedTo: () => true }, { mark: () => undefined, cancel: () => undefined, cancels: () => false, dropWaiting: () => 0 });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "作業チャット", status: "completed", worktree_path: "/tmp/wt-1" });
   const start = createTaskStart({
     db: store.db,
@@ -80,6 +81,10 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     chatOf: (id) => store.chats.get(id),
     implWorkplace: async () => ({ kind: "main", recorded: true }),
     sendChat: send,
+    reserveMove: async () => undefined,
+    moveOf: () => null,
+    heldFor: () => false,
+    whileAsking: (_taskId, ask) => ask(),
     providers: {} as never,
     visible: () => true,
     verifyReview: async () => ({ ok: true }),

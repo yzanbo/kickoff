@@ -17,11 +17,11 @@ import { tx } from "@/foundation/core/db/tx";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { PurgeContext, StoredTrashItem, TrashApi, TrashKindDef } from "@/features/trash/core/index";
 
-/** チャットをゴミ箱に入れるときに使うもの（作業中か確かめる・作業中の状態を捨てる） */
+/** チャットをゴミ箱に入れるときに使うもの（作業中か・作業場所を移す予約があるかを確かめる・作業中の状態を捨てる） */
 export interface ChatTrashDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash">;
   trashBin: Pick<TrashApi, "addRecord">;
-  runner: { isBusy(chatId: number): boolean; requireIdle(chatId: number, action: string): void; forget(chatId: number): void };
+  runner: { isBusy(chatId: number): boolean; reservationOf(chatId: number): object | null; requireNoWork(chatId: number, action: string): void; forget(chatId: number): void };
 }
 
 /** 本当に消すときに使うもの */
@@ -41,10 +41,11 @@ export interface ChatPurgeDeps {
 
 /** ゴミ箱の種類の扱いに使うもの（runner: 戻すチャットの作業場所を使い始めると登録する） */
 export interface ChatTrashKindDeps extends ChatPurgeDeps {
+  store: ChatPurgeDeps["store"] & Pick<ChatStoreDeps, "returnedDrafts">;
   runner: { enterWorkplace<T>(folder: string | null | undefined, fn: () => Promise<T>): Promise<T> };
 }
 
-/** 子孫も一緒にゴミ箱へ入れる（どれかが作業中なら 409）。入れたゴミ箱の行を返す */
+/** 子孫も一緒にゴミ箱へ入れる（どれかが作業中か、作業場所を移す予約があれば 409）。入れたゴミ箱の行を返す */
 export function trashChat(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?: number | null } = {}): StoredTrashItem {
   const { item, ids } = trashChatRows(deps, chat, opts);
   for (const id of ids) deps.runner.forget(id);
@@ -57,7 +58,7 @@ export function trashChat(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?: nu
  */
 export function trashChatRows(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?: number | null } = {}): { item: StoredTrashItem; ids: number[] } {
   const family = [chat, ...descendantsOf(deps.store.chats, chat.id)];
-  for (const c of family) deps.runner.requireIdle(c.id, "削除");
+  for (const c of family) deps.runner.requireNoWork(c.id, "削除");
   // 行を足して隠すまでを 1 つに（間で失敗すると、中身のないゴミ箱の行が残るため）
   const item = tx(deps.store.db, () => {
     const added = deps.trashBin.addRecord({
@@ -78,14 +79,14 @@ export function trashChatRows(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?
 }
 
 /**
- * ノートと一緒に、そのノートのチャット（フォルダならその中のノートのもの。子孫も）をゴミ箱の同じ行に入れる（一覧には 1 行で出る。戻すと固定も戻る。作業中のものはそのまま）。
+ * ノートと一緒に、そのノートのチャット（フォルダならその中のノートのもの。子孫も）をゴミ箱の同じ行に入れる（一覧には 1 行で出る。戻すと固定も戻る。作業中のものと、作業場所を移す予約のあるものはそのまま）。
  * 作業場所を移している間も作業中に数えるので、会話を写している途中のチャットや、プロジェクトのフォルダを変えていて順を待っているチャットも残る。入れたチャットの数を返す
  */
 export function trashNoteChats(deps: Omit<ChatTrashDeps, "trashBin">, projectId: number, notePath: string, itemId: string): number {
   const ids: number[] = [];
   for (const chat of deps.store.chats.noteChats(projectId, notePath)) {
     const family = [chat, ...descendantsOf(deps.store.chats, chat.id)];
-    if (family.some((c) => deps.runner.isBusy(c.id))) continue;
+    if (family.some((c) => deps.runner.isBusy(c.id) || deps.runner.reservationOf(c.id) !== null)) continue;
     ids.push(...family.map((c) => c.id));
   }
   if (ids.length === 0) return 0;
@@ -114,9 +115,11 @@ export function trashNoteChatsOnImport(
   return { projectId: project.id, path: note };
 }
 
-/** ゴミ箱の行と一緒に入れたチャットを戻す（親がもう消えたものは親のないチャットに） */
-export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats">, itemId: string): Chat[] {
-  return store.chats.untrash(itemId);
+/** ゴミ箱の行と一緒に入れたチャットを戻す（親がもう消えたものは親のないチャットに）。削除のときに取りやめた予約の文が残っていれば、入力欄へ戻してもらう */
+export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats" | "returnedDrafts">, itemId: string): Chat[] {
+  const restored = store.chats.untrash(itemId);
+  store.returnedDrafts.announce(restored.map((c) => c.id));
+  return restored;
 }
 
 /**

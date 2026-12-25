@@ -13,14 +13,14 @@ export function SendAllMenu({
   count,
   busy,
   holds,
-  hasGated = false,
+  mergeBlock = null,
 }: {
   count: number;
   busy: boolean;
   /** 止めている・一時停止の印がある（1 件ずつ送るときは外して最後まで送る） */
   holds: boolean;
-  /** タスクの依頼などの印のある独立行を含むとき、全件まとめは無効にする */
-  hasGated?: boolean;
+  /** まとめて 1 件にできない理由（タスクの依頼などの印のある行・作業場所を移す予約を含むとき。できるなら null） */
+  mergeBlock?: string | null;
 }) {
   const { c } = useQueueActions();
   const menu = useContextMenu({ side: "above", align: "end" });
@@ -42,17 +42,16 @@ export function SendAllMenu({
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label="送信待ちの送り方" className="send-all-menu" ignore=".send-all-button" onClose={menu.close}>
           <MenuItem
-            disabled={hasGated}
-            title={hasGated ? "タスクの依頼を含むため、まとめて 1 件では送れません" : undefined}
+            disabled={mergeBlock !== null}
+            title={mergeBlock ?? undefined}
             onSelect={() => void c.send({ mode: "all" })}
           >
             <Merge size={14} aria-hidden />
             <span className="send-all-option">
               <span>まとめて 1 件で送る</span>
               <span className="send-all-note">
-                {hasGated
-                  ? "タスクの依頼を含むため、まとめて 1 件では送れません"
-                  : `${count} 件を 1 つの指示につなげて、いま送ります${busy ? "（作業は止めずに、いまのやり取りに足す）" : ""}`}
+                {mergeBlock ??
+                  `${count} 件を 1 つの指示につなげて、いま送ります${busy ? "（作業は止めずに、いまのやり取りに足す）" : ""}`}
               </span>
             </span>
           </MenuItem>

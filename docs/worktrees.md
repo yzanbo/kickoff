@@ -1,6 +1,6 @@
 # ワークツリーとブランチの決まり
 
-作業場所・ワークツリー・ブランチの、いくつもの機能にまたがる細かい決まりと語彙。地図は `src/features/worktrees/AGENTS.md`・`src/features/git/AGENTS.md`、プッシュと PR の相手は `docs/push.md`、新しいワークツリーの元は `docs/worktree-base.md`、変更の持ち出しは `docs/worktree-carry.md`、受け入れは `docs/features/code.md`。
+作業場所・ワークツリー・ブランチの、いくつもの機能にまたがる細かい決まりと語彙。地図は `src/features/worktrees/AGENTS.md`・`src/features/git/AGENTS.md`、プッシュと PR の相手は `docs/push.md`、移してから送る予約は `docs/move-reservation.md`、新しいワークツリーの元は `docs/worktree-base.md`、変更の持ち出しは `docs/worktree-carry.md`、受け入れは `docs/features/code.md`。
 
 ## フォルダのないワークツリー
 
@@ -67,6 +67,7 @@
 |---|---|---|
 | 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
+| 作業場所を移す予約 | `MoveReservation`・`reservationViewOf` | 用意して移り、文を送る予約。送信待ちの 1 行（AI の `move_workplace` は別で、作業の終わりの予約） |
 | ワークツリーの実行環境 / 後片付け / 片付け中 | `WorktreeEnv`・`WorktreeCleanups` / `cleaning`・`holdWorkplace` | ポート番号など / 消したあと裏で進む手順 / 消している間 |
 | 元のブランチ | `WorktreeBase`・`WorktreeBaseRecords` | 新しいワークツリーのブランチを何から作るか・作ったか |
 | 変更の控え | `WorkplaceCarry`・`keepCarryBackup` | 持っていった変更を戻せるように 3 日残すもの。ぶつかった・入らなかったときは、履歴の退避にも残す |

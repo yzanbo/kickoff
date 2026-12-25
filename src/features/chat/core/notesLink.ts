@@ -4,6 +4,7 @@ import type { BusEvent } from "@shared/foundation/contract";
 import type { ChatStoreDeps } from "./stores";
 import { tx } from "@/foundation/core/db/tx";
 import { descendantsOf } from "./family";
+import { clearNoteReservations, type ClearReservationDeps } from "./clearReservations";
 import { trashChatRows, trashNoteChats, trashNoteChatsOnImport, type ChatTrashDeps } from "./sessions/chatTrash";
 
 /** ゴミ箱の行（trash の店の行） */
@@ -19,6 +20,8 @@ export interface NoteChatLink {
    * 入ったノート（かフォルダ）のプロジェクトとパスを返す（ノートのフォルダの外なら null。ノートの機能がほかの付け替えに使う）
    */
   imported(item: TrashItem, noteDirOf: (project: Project) => string): { projectId: number; path: string } | null;
+  /** 人がノートをゴミ箱へ入れる・AI に見せない場所へ移す前に: ノートのチャット（子孫も）の作業場所を移す予約を取りやめ、片付けが済むのを待つ（作業中のものには触らない。取りやめられなければ 409） */
+  clearReservations(projectId: number, path: string): Promise<void>;
   /** そのノートのチャット（アーカイブしていないもの）があるか */
   hasChat(projectId: number, path: string): boolean;
   /**
@@ -28,17 +31,18 @@ export interface NoteChatLink {
   unlink(projectId: number, path: string, how: "trash" | "keep"): void;
 }
 
-export function createNoteChatLink(deps: ChatTrashDeps & { store: Pick<ChatStoreDeps, "chats">; publish: (e: BusEvent) => void }): NoteChatLink {
+export function createNoteChatLink(deps: ChatTrashDeps & { store: Pick<ChatStoreDeps, "chats">; runner: ClearReservationDeps["runner"]; publish: (e: BusEvent) => void }): NoteChatLink {
   return {
     moved: (projectId, from, to) => deps.store.chats.remapNotePath(projectId, from, to),
     trashed: (projectId, path, itemId) => void trashNoteChats(deps, projectId, path, itemId),
     imported: (item, noteDirOf) => trashNoteChatsOnImport({ ...deps, noteDirOf }, item),
+    clearReservations: (projectId, path) => clearNoteReservations(deps, projectId, path),
     hasChat: (projectId, path) => deps.store.chats.noteChats(projectId, path).some((chat) => chat.note_path === path && !chat.archived_at),
     unlink: (projectId, path, how) => {
       const chats = deps.store.chats.noteChats(projectId, path);
       const family = chats.flatMap((chat) => [chat, ...descendantsOf(deps.store.chats, chat.id)]);
       // 変える前に全部（子孫も）を確かめる（途中で 409 になって一部だけ外れないように）
-      if (how === "trash") for (const c of family) deps.runner.requireIdle(c.id, "削除");
+      if (how === "trash") for (const c of family) deps.runner.requireNoWork(c.id, "削除");
       // 1 つの取引に（途中で失敗したら、外した・ゴミ箱に入れたチャットも全部戻す）。作業中の状態を捨てるのは取引を終えてから
       let trashed: number[];
       try {

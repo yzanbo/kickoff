@@ -6,6 +6,7 @@ export { confirmLeaveNote, confirmLeaveNotesUnder, noteDocKey } from "./noteLeav
 export { trashNote } from "./noteTrash";
 export { noteTaskSources, type NoteTaskBadge, type NoteTaskLookup, type NoteTaskSource } from "./noteTasks";
 export { NOTE_DRAG } from "./tree/noteDrag";
+export { afterRowRename, type RowRename } from "./tree/rowRename";
 export { openInDocsWindow } from "./docsWindow";
 export { movedNoteTab, noteTabOf } from "./notePanel";
 export { showNoteChat } from "./chat/showNoteChat";

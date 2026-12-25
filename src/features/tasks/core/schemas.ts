@@ -6,10 +6,11 @@ import { TASK_BRANCH_PREFIXES, type TaskBranchSettings } from "@shared/tasks/bra
 import { TASK_PROMPT_KINDS } from "@shared/tasks/prompts";
 import { FINDING_STATUSES, REVIEW_PARTS, REVIEW_SIDES } from "@shared/tasks/reviews";
 import { CANDIDATE_STATES, TASK_MOVE_VIAS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX, type TaskChatOptionsPatch } from "@shared/tasks/types";
+import { START_PLACES, type TaskStartDraft } from "@shared/tasks/startDraft";
 import { TASK_WORKPLACE_KINDS } from "@shared/tasks/workplace";
 import { branchName, folderPath, repoPath } from "@/foundation/core/http/zodParts";
 import { worktreeBaseSchema } from "@/foundation/core/workplace/bases";
-import { messageText } from "@/features/chat/core/index";
+import { messageText, reserveMoveSchema } from "@/features/chat/core/index";
 
 /** 名前・タイトル（ファイル名に使えない文字はコアが置き換える） */
 const name = z.string().max(TASK_NAME_MAX);
@@ -63,8 +64,9 @@ export const newViewpointSchema = z.object({ text, part: z.enum(REVIEW_PARTS).op
 export const viewpointPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional() });
 export const newRefSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1).max(TASK_REF_TARGET_MAX), memo: text.nullable().optional() });
 export const refPatchSchema = z.object({ memo: text.nullable() });
-export const newCandidateSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional() });
-export const newCandidateFolderSchema = z.object({ heading: repoPath });
+export const newCandidateSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional(), numbered: z.boolean().optional() });
+export const candidateMoveSchema = z.object({ path: repoPath, title: name });
+export const newCandidateFolderSchema = z.object({ heading: repoPath, numbered: z.boolean().optional() });
 export const candidateFolderRenameSchema = z.object({ heading: repoPath, name });
 export const candidatePatchSchema = z.object({ path: repoPath, state: z.enum(CANDIDATE_STATES), cancel_reason: reason.optional() });
 export const proposalAnswerSchema = z.object({ cancel_reason: reason.optional() });
@@ -104,6 +106,19 @@ export const taskChatOptionsSchema = z
   .partial()
   .default({}) satisfies z.ZodType<TaskChatOptionsPatch>;
 
+/** ポップオーバーで選んだ内容（予約を取りやめたら戻すために預かるだけで、コアは中身で動きを変えない） */
+const startDraftSchema = z.object({
+  text: messageText.nullable(),
+  stop: z.boolean(),
+  target: z.union([z.number().int().positive(), z.literal("new")]).nullable(),
+  place: z.enum(START_PLACES).nullable(),
+  branch: z.object({ prefix: taskBranchPrefixChoiceSchema, suffix: z.string().max(TASK_REF_TARGET_MAX) }).nullable(),
+  base: z.string().max(TASK_REF_TARGET_MAX).nullable(),
+  carry: z.boolean(),
+  provider: z.enum(PROVIDER_IDS).nullable(),
+  options: taskChatOptionsSchema.removeDefault().nullable(),
+}) satisfies z.ZodType<TaskStartDraft>;
+
 /** 新しいチャットで頼む文（チャットに送る文と同じ上限。空は断る）と、作るワークツリーのブランチか、いまあるワークツリーのフォルダ（両方は断る） */
 export const newTaskChatSchema = z
   .object({
@@ -114,6 +129,7 @@ export const newTaskChatSchema = z
     worktree_path: folderPath.optional(),
     provider: z.enum(PROVIDER_IDS).optional(),
     options: taskChatOptionsSchema.optional(),
+    draft: startDraftSchema.optional(),
   })
   .refine((b) => b.new_worktree_branch === undefined || b.worktree_path === undefined, "新しいワークツリーといまあるワークツリーは一緒に選べません");
 
@@ -123,6 +139,8 @@ export const taskChatAskSchema = z.object({
   text: messageText.min(1, "頼む文を書いてください"),
   kind: z.enum(TASK_PROMPT_KINDS),
   options: taskChatOptionsSchema.optional(),
+  move: reserveMoveSchema.optional(),
+  draft: startDraftSchema.optional(),
 });
 
 /** 既存チャットへレビュー依頼を送る入力 */

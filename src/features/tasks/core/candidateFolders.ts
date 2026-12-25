@@ -7,45 +7,105 @@ import type { Actor } from "@shared/foundation/actors";
 import type { Project } from "@shared/projects/types";
 import { candidateNotePath, safeTaskName } from "@shared/tasks/names";
 import { Invalid, NotFound } from "@/foundation/core/errors";
+import { nameOnDisk } from "@/foundation/core/files/diskNames";
+import { createNumbered } from "./candidateNumbering";
 import type { TaskNotes, TaskService } from "./service";
 
-/** 見出し（タスク候補の中のフォルダ）の形をそろえる（「/」で区切った名前ごとに使えない文字を置き換え、空の名前は除く。頭の「.」も外れるので外を指さない） */
-export function normalizeHeading(heading: string): string | null {
-  const parts = heading
-    .split("/")
-    .map((p) => safeTaskName(p))
-    .filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join("/") : null;
-}
+/** 見出しを「/」で区切った名前（続いた「/」と端の「/」の空だけを除く。空白だけの名前は Finder で付けられるので除かない。除くと、親のフォルダを指すことになる） */
+const headingParts = (heading: string): string[] => heading.split("/").filter((p) => p !== "");
+
+const missing = (heading: string) => new NotFound(`タスク候補のフォルダ「${heading}」はありません`);
 
 export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
-  /** いまあるフォルダ（そろえた形。リンクはたどらない。置き場の読み方 scanTaskRoot もリンクを見出しにしない） */
+  /**
+   * 親 parent（null は直下）の中の、その名前のフォルダの、ディスクに書いてある名前（なければ null。リンクは見出しにしない。置き場の読み方 scanTaskRoot と同じ）。
+   * 候補があるか（candidateExists）と DB のパスは文字のまま比べるので、渡された文字は使わない
+   */
+  const folderNameIn = async (project: Project, parent: string | null, name: string): Promise<string | null> => {
+    const dir = path.join(s.candidateDirOf(project), parent ?? "");
+    const found = await fs.lstat(path.join(dir, name)).catch(() => null);
+    return found?.isDirectory() ? nameOnDisk(dir, name) : null;
+  };
+
+  /**
+   * 渡された見出し（タスク候補の中のフォルダ）を、いまあるフォルダの名前に合わせて引く（名前が 1 つもなければ rel は null）。上から 1 つずつ、渡された名前のフォルダが
+   * あればそれを使い、なければ使える形にそろえる。Finder で付けた名前（全角の空白・長い名前など）はそろえると変わるので、いつもそろえると、一覧に見えているのと別のフォルダを指す。
+   * 頭が「.」の名前はいつもそろえる（隠しフォルダと、外を指す「..」を使わない）。使える形にできない名前（空白・「.」だけ）のフォルダがなければ 404
+   */
+  const resolve = async (project: Project, heading: string): Promise<{ rel: string | null; exists: boolean }> => {
+    let rel: string | null = null;
+    let exists = true;
+    for (const part of headingParts(heading)) {
+      const safe = safeTaskName(part);
+      let found: string | null = exists && !part.startsWith(".") ? await folderNameIn(project, rel, part) : null;
+      if (found === null && safe === null) throw missing(heading);
+      if (found === null && exists && safe !== null) found = await folderNameIn(project, rel, safe);
+      exists = found !== null;
+      rel = joinPath(rel, found ?? safe ?? part);
+    }
+    return { rel, exists: exists && rel !== null };
+  };
+
+  /** いまあるフォルダ（なければ 404） */
   const existing = async (project: Project, heading: string): Promise<string> => {
-    const rel = normalizeHeading(heading);
-    const stat = rel === null ? null : await fs.lstat(path.join(s.candidateDirOf(project), rel)).catch(() => null);
-    if (rel === null || !stat?.isDirectory()) throw new NotFound(`タスク候補のフォルダ「${heading}」はありません`);
+    const { rel, exists } = await resolve(project, heading);
+    if (rel === null || !exists) throw missing(heading);
     return rel;
   };
 
+  /** 作るフォルダの、親の見出し（渡されたまま。直下なら ""）と、使える形にそろえた名前 */
+  const newFolder = (heading: string): { parentName: string; leaf: string } => {
+    const parts = headingParts(heading);
+    const leaf = safeTaskName(parts.pop() ?? "");
+    if (leaf === null) throw new Invalid("フォルダの名前を入れてください");
+    return { parentName: parts.join("/"), leaf };
+  };
+
+  /** add（numbered でない）が作るフォルダ（親がなければ、それも作られる） */
+  const planned = async (project: Project, heading: string): Promise<string> => {
+    const { parentName, leaf } = newFolder(heading);
+    return joinPath((await resolve(project, parentName)).rel, leaf);
+  };
+
+  /** いまあるフォルダ rel（existing が返したもの）の名前を name に変えたあとのフォルダ（使える形にそろえる。空なら 400） */
+  const renamed = (rel: string, name: string): string => {
+    const leaf = safeTaskName(name);
+    if (leaf === null) throw new Invalid("名前を入れてください");
+    return joinPath(parentPath(rel), leaf);
+  };
+
   return {
+    planned,
+    renamed,
+
+    /** 候補を入れる・動かす先のフォルダ（いまあるフォルダならその名前。なければ、使える形にそろえた名前 = 作られる） */
+    target: async (project: Project, heading: string): Promise<string | null> => (await resolve(project, heading)).rel,
+
     /** いまあるフォルダか確かめる（なければ 404。AI の承認を聞く前に確かめる） */
     existing,
 
-    /** フォルダを作る（「a/b」で入れ子。途中のフォルダも作る。同じ名前があれば 409）。作ったフォルダを返す */
-    async add(project: Project, heading: string, actor: Actor): Promise<string> {
-      const rel = normalizeHeading(heading);
-      if (rel === null) throw new Invalid("フォルダの名前を入れてください");
-      await notes.create(project, candidateNotePath(rel), { dir: true }, actor);
-      s.changed(project, null);
-      return rel;
+    /**
+     * フォルダを作る（「a/b」で入れ子。途中のフォルダも作る。同じ名前があれば 409）。作ったフォルダを返す。
+     * numbered なら、同じ名前があれば番号を付け、途中のフォルダがなければ 404（NewCandidateBody の numbered と同じ）
+     */
+    async add(project: Project, heading: string, actor: Actor, { numbered = false }: { numbered?: boolean } = {}): Promise<string> {
+      const make = async (rel: string): Promise<string> => {
+        await notes.create(project, candidateNotePath(rel), { dir: true }, actor);
+        s.changed(project, null);
+        return rel;
+      };
+      if (!numbered) return make(await planned(project, heading));
+      const { parentName, leaf } = newFolder(heading);
+      return s.serial(project.id, async () => {
+        const parent = parentName !== "" ? await existing(project, parentName) : null;
+        return joinPath(parent, await createNumbered(path.join(s.candidateDirOf(project), parent ?? ""), leaf, "", (name) => make(joinPath(parent, name))));
+      });
     },
 
     /** フォルダの名前を変える（name は最後の 1 つの名前。同じ親の中のまま）。変えたあとのフォルダを返す */
     async rename(project: Project, heading: string, name: string, actor: Actor): Promise<string> {
       const rel = await existing(project, heading);
-      const leaf = safeTaskName(name);
-      if (!leaf) throw new Invalid("名前を入れてください");
-      const next = joinPath(parentPath(rel), leaf);
+      const next = renamed(rel, name);
       if (next === rel) return rel;
       await notes.move(project, candidateNotePath(rel), candidateNotePath(next), actor);
       s.changed(project, null);

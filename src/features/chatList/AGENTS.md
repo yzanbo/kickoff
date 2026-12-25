@@ -19,7 +19,7 @@
 - まとまりのキーはプロジェクトを根にした道のりの形（`p3/g5/status:read`）。開閉の記憶・React の key・タブのまとまりにも使う。
 - 数は `stateCounts`（子孫も `familyCounts`）、角の丸は `cornerCounts` で数える。バッジの印は行と同じ `StatusSlot`（`bucketMark`）。
 - 開閉は `ui:fold` 1 つに `<場所>:<キー>` で覚え、`useFold` を通す。
-- 設定は、宣言を名前で使うか値を解く関数を持つ機能のうち、いちばん下が持つ（引数で受けるものは数えない）。行の詰め方・アーカイブ済み・色は sidebar、No Chat Group の位置は groups。まとめ方（`CHAT_GROUPINGS`）とアーカイブ済みは、サイドバー・タブの列・ボードで別々。
+- 設定は、宣言を名前で使うか値を解く関数を持つ機能のうち、いちばん下が持つ（引数で受けるものは数えない）。行の詰め方・アーカイブ済み・色は sidebar、No Chat Group の位置は groups。まとめ方（`SIDEBAR_GROUPINGS`）とアーカイブ済みは、サイドバー・タブの列・ボードで別々。
 - 手動の並びはプロジェクトに 1 本（`Chat.position`。プロジェクトを移すと外れる）。どの並び順でも落とすと見えている並びで保存し手動にする。
 - 並びは `chatListOptions` → `arrangeBuckets` の 1 か所。絞り込みと No Chat Group の位置はサイドバーの描く行だけに渡し、写す `useChatOrder`（並べ替え・下書きの置き場・chatPanel のタブの列）は No Chat Group が下。
 - タスク別（`task`）はタスクの一覧の並びでタスクなし（`untasked`）が下。閉じていないタスクは空でも作り、完了・取消は閉じる（`opensByDefault`）。一覧とつなぎ方は tasks が `chatTaskSources` に登録。

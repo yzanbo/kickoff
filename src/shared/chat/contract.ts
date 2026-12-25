@@ -5,8 +5,10 @@ import type { Approval, ApprovalDecisionBody } from "./approvalTypes";
 import type { ChatDetail, ChatDetailQuery, ChatEventPage, ChatEventsQuery, ChatTexts, ChatTranscript } from "./detail";
 import type { FileRestorePlan } from "./fileRestore";
 import type { QueueState } from "./chatLive";
-import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, SendBody, SendResult } from "./send";
+import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, ReservationCancelBody, ReservationStartBody, SendBody, SendResult } from "./send";
 import type { ReadTiming } from "./readTiming";
+import type { ReservationRefusal } from "./reservation";
+import type { ReturnedDraft } from "./returnedDraft";
 import type { Chat, ChatPatch, ChatRestrictionsBody, FeedItem, GitHubLink, RunOptionsPatch, SearchHit } from "./types";
 
 /** チャットの一覧の絞り込み（archived=1 でアーカイブ済みだけ。limit を省けばすべて。並びは最後に動いた順） */
@@ -37,6 +39,8 @@ export const chatContract = {
   "GET /api/feed": route<never, FeedItem[], { limit?: number }>({ access: "device" }),
   /** 全プロジェクトのチャット（画面はこれを 1 回読み、あとは知らせで直す） */
   "GET /api/chats": route<never, Chat[], ChatListQuery>({ access: "device" }),
+  /** ids（カンマ区切り）のうち、始まらないままゴミ箱へ入ったチャット（作業場所の用意の間に取りやめたもの）と、もう記録がなく見分けられないチャット。スマホが、そこへの書きかけを消さずに「新しいチャット」の欄へ移すために聞く */
+  "GET /api/unstarted-chats": route<never, { chat_ids: number[] }, { ids: string }>({ access: "device" }),
   /** チャットの詳細（作業中の様子 live は SSE の chat_live と同じ形。記録の読み方は ChatDetailQuery） */
   "GET /api/chats/:chatId": route<never, ChatDetail, ChatDetailQuery>({ access: "device" }),
   /** 記録の一部分（パソコンの画面が末尾の前を読み足す・遠い所の前後を読む・サブエージェントの中を読む） */
@@ -57,8 +61,8 @@ export const chatContract = {
   "POST /api/chats/:chatId/unseen": route<never, Chat>({ access: "device" }),
   /** スマホが読むチャットの設定（設定の全体は端末に開かないので、要る項目だけ。変えるのはパソコンの設定の画面） */
   "GET /api/chat-settings": route<never, { read_timing: ReadTiming }>({ access: "device" }),
-  /** 削除 = Kickoff のゴミ箱へ（子孫・記録・会話記録・添付ごと。作業中のものがあれば 409）。入れたゴミ箱の ID（@shared/trash の TrashedResult と同じ形） */
-  "DELETE /api/chats/:chatId": route<never, { trash_id: string }>(),
+  /** 削除 = Kickoff のゴミ箱へ（子孫・記録・会話記録・添付ごと。作業中のものがあれば 409）。入れたゴミ箱の ID（@shared/trash の TrashedResult と同じ形）。cancel_reservations=1 なら、作業場所を移す予約（子孫のものも）を先に取りやめる（省けば、予約があると 409） */
+  "DELETE /api/chats/:chatId": route<never, { trash_id: string }, { cancel_reservations?: "0" | "1" }>(),
   /** ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は 409） */
   "POST /api/chats/:chatId/todo-resolutions": route<{ items: TodoResolutionInput[] }, ChatEventOf<"todo_resolution">[]>(),
 } as const satisfies Contract;
@@ -101,4 +105,14 @@ export const chatQueueContract = {
   "PUT /api/chats/:chatId/queue/editing": route<QueueEditingBody, QueueState>({ access: "device" }),
   /** 送信待ちをすぐ送る（now = その 1 件 / all = まとめて 1 件に / in_order = 1 件ずつ順に） */
   "POST /api/chats/:chatId/queue/send": route<QueueSendBody, QueueState>({ access: "device" }),
+  /** 作業場所を移す予約を進める（移って始める・やり直す・移り終えた予約の文を送る。前に指示が残り confirmed がなければ 409） */
+  "POST /api/chats/:chatId/reservation/start": route<ReservationStartBody, QueueState>({ access: "device" }),
+  /** 予約をやめる・移り終えた予約を送らずに外す（会話を写し始めたあとは 409。作りかけの片付けは待たない） */
+  "POST /api/chats/:chatId/reservation/cancel": route<ReservationCancelBody, QueueState>({ access: "device" }),
+  /** 作業場所を移す予約があるチャットの ID（画面が、しまう・消す・移す前の確かめに、予約を取りやめることを添える）と、その家系の、いま断られるチャット */
+  "GET /api/reservations": route<never, { chat_ids: number[]; refusals: ReservationRefusal[] }>(),
+  /** 取りやめた予約の、まだどの画面も受け取っていない文（起動したとき・つなぎ直したときに読む） */
+  "GET /api/returned-drafts": route<never, ReturnedDraft[]>(),
+  /** 戻す文を受け取る（1 回だけ渡す。もう受け取られていれば draft は null） */
+  "POST /api/returned-drafts/:draftId/take": route<never, { draft: ReturnedDraft | null }>(),
 } as const satisfies Contract;

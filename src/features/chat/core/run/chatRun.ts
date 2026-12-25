@@ -1,5 +1,6 @@
 import { systemClock, type Clock, type TimerHandle } from "@/foundation/core/clock";
 import type { ProviderCallbacks } from "@/features/ai/core/index";
+import { savedBoxOf } from "@/features/chat/core/run/machine/sending";
 import { initialRunState } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState, Lane, RunEvent, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import type { TurnMarks } from "@/features/chat/core/run/machine/marks";
@@ -66,8 +67,6 @@ export class ChatRun {
   endStatus: TurnOutcome["status"] | null = null;
   /** 足している途中の行の番号（足す命令ごとに増やす。結果より先に次の命令が出たら、前の結果は捨てる） */
   tellSeq = 0;
-  /** 送信待ちから取り出して送っている途中の指示（QueueState の sending。発言を記録したか、送れなかったら外す） */
-  private sendingRows: QueuedMessage[] = [];
   private state: ChatRunState;
   private editTimers: Partial<Record<Lane, TimerHandle>> = {};
 
@@ -87,8 +86,8 @@ export class ChatRun {
       editTtlMs?: number;
       /** 出来事を渡す（殻の dispatch。プロバイダーの知らせ・予約した移動から） */
       dispatch?: (event: RunEvent) => void;
-      /** 店から読む、チャットの状態（chats.status）と引き継ぎの門（ChatLive の status・provider_handoff） */
-      read?: { status(): ChatStatus; handoff(): ProviderHandoff | null; noteWait(): string | null };
+      /** 店から読む、チャットの状態（chats.status）と引き継ぎの門（ChatLive の status・provider_handoff）・ノートの準備を待つ文・片付け中の印 */
+      read?: { status(): ChatStatus; handoff(): ProviderHandoff | null; noteWait(): string | null; workplaceHeld(): boolean };
     },
   ) {
     this.marks = opts.marks;
@@ -102,7 +101,7 @@ export class ChatRun {
 
   /** step の答えを書く（出す箱・一続きの作業が変わったら保存する。配るのは dispatch の終わりにまとめて） */
   commit(next: ChatRunState) {
-    if (next.outbox !== this.state.outbox) this.opts.save?.(next.outbox);
+    if (next.outbox !== this.state.outbox || next.sending !== this.state.sending) this.opts.save?.(savedBoxOf(next));
     if (next.chain?.id !== this.state.chain?.id) this.opts.saveChain?.(next.chain);
     this.state = next;
   }
@@ -148,21 +147,10 @@ export class ChatRun {
     this.dispatch({ type: "tell_ready", ready: control !== null });
   }
 
-  /** 送信待ちから取り出して送っている途中の指示 */
+  /** 送信待ちの順が来て送っている途中の指示（QueueState の sending。預かり・［すぐ送る］から出したものは、押した所が送ったと分かるので出さない） */
   get sending(): readonly QueuedMessage[] {
-    return this.sendingRows;
-  }
-
-  /** 送信待ちから取り出して送り始めた（配るのは出来事を回し終えたとき） */
-  startSending(item: QueuedMessage) {
-    this.sendingRows = [item];
-  }
-
-  /** 送っている途中の指示の発言を記録した・送れなかった（変わったら配る） */
-  endSending() {
-    if (this.sendingRows.length === 0) return;
-    this.sendingRows = [];
-    this.onChange();
+    const row = this.state.sending;
+    return row?.from === "queue" ? [row.item] : [];
   }
 
   /** AI が予約した作業場所の移動（ChatLive の workplace_move） */
@@ -176,8 +164,12 @@ export class ChatRun {
     this.onChange();
   }
 
-  /** チャットの状態（chats.status の写し） */
+  /**
+   * チャットの状態（chats.status の写し）。続けて次の指示を送る準備の間は、前の作業の結果を先に書いてあっても（shell.ts の dispatch）、
+   * 一瞬だけ「終わった」と見せないよう、作業中のまま出す
+   */
   get chatStatus(): ChatStatus {
+    if (this.endStatus !== null && this.state.phase.kind === "preparing" && this.state.phase.why === "send") return "running";
     return this.opts.read?.status() ?? "completed";
   }
 
@@ -189,6 +181,11 @@ export class ChatRun {
   /** ノートの準備を待つなら「〇〇が終わったら」までの文（待たなければ null） */
   noteWait(): string | null {
     return this.opts.read?.noteWait() ?? null;
+  }
+
+  /** 作業場所の片付け中か（WorkplaceHolds の印） */
+  workplaceHeld(): boolean {
+    return this.opts.read?.workplaceHeld() ?? false;
   }
 
   /** 書き直しの持ち時間の待ちを数え直す・止める（切れたら fire） */

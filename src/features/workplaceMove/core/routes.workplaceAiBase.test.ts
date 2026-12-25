@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
+import { worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { chatOf, eventsOf, liveOf, noticesOf, untilIdle } from "@/features/chat/core/testing";
 import { allowCarry as allow, busyTurn, continuations, duringMove, mainChat } from "@/features/workplaceMove/core/testing";
 
@@ -87,6 +88,7 @@ test("確かめたあとで、ほかのチャットが同じ名前のワーク�
   const creator = ctx.k.workplace.creator();
   let theirs = "";
   ctx.k.workplace.provideCreator({
+    ...creator,
     createWorktree: async (target, branch, origin) => {
       theirs = (await creator.createWorktree(target, branch, { ...origin, onlyNew: false })).folder;
       fs.writeFileSync(path.join(theirs, "b.txt"), "ほかのチャットの作業\n");
@@ -115,6 +117,21 @@ test("用意の間に取り消し、持っていこうとした変更を元の�
   assert.equal(fs.readFileSync(file, "utf8"), "ほかのチャットの変更\n");
   assert.equal(git("show", "stash@{0}:a.txt"), "mine\n");
   assert.equal((await noticesOf(ctx, chatId)).filter((m) => /元の場所へ戻せませんでした[\s\S]*a\.txt/.test(m)).length, 1);
+});
+
+test("用意の間に取り消し、作ったワークツリーを消せなかったら、残ったものの場所を会話で知らせる（AI の移動には、もう一度片付ける機会がない）", async () => {
+  const { ctx, chatId, git, tools, finish } = await busyChat();
+  const folder = await worktreePathFor(ctx.project.repo_path, "feat/ai");
+  duringMove(ctx, {
+    committing: (id) => {
+      git("worktree", "lock", "--reason", "使う", folder);
+      ctx.runner.cancelWorkplaceMove(id);
+    },
+  });
+  await tools.move({ to: "new_worktree", branch: "feat/ai", base_branch: "base" }, allow);
+  assert.equal(await finish(), null);
+  assert.ok(fs.existsSync(folder));
+  assert.equal((await noticesOf(ctx, chatId)).filter((m) => m.includes("消せませんでした") && m.includes(`残っているかもしれません: ${folder}`)).length, 1);
 });
 
 test("リモートのブランチを元に予約したあと、GitHub 側で消えていたら、予約したときのコミットから作って移り、そのことを区切りに残して続きの指示を送る", async () => {

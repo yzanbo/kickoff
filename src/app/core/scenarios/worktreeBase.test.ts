@@ -8,8 +8,8 @@ import { TRASH_KEEP_MS } from "@shared/trash/types";
 import { errorOf, setup, until } from "@/app/core/testing/testServer";
 import { systemClock } from "@/foundation/core/clock";
 import { gitIn } from "@/foundation/core/testing/gitRepo";
-import { eventsOf, sendAndWait, untilIdle } from "@/features/chat/core/testing";
-import { busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
+import { eventsOf, sendAndWait, untilIdle, untilPlaced } from "@/features/chat/core/testing";
+import { busyTurn, mainChat, moveWorkplace } from "@/features/workplaceMove/core/testing";
 
 const CONFLICT = /ぶつかったファイル: a\.txt/;
 
@@ -18,7 +18,7 @@ const local = (branch: string): WorktreeBase => ({ kind: "branch", ref: `refs/he
 /** 移すと a.txt がぶつかるように、本体に書きかけを置いて移す。chatId のチャットの、移した先のフォルダを返す */
 async function moveInConflict({ ctx, dir }: Awaited<ReturnType<typeof setupBase>>, chatId: number, branch = "feat/m"): Promise<string> {
   fs.writeFileSync(path.join(dir, "a.txt"), "mine\n");
-  const res = await ctx.api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: null, new_worktree_branch: branch, new_worktree_base: local("base"), carry: true } });
+  const res = await moveWorkplace(ctx, chatId, { worktree_path: null, new_worktree_branch: branch, new_worktree_base: local("base"), carry: true });
   assert.equal(res.status, 200);
   return res.body.chat.worktree_path!;
 }
@@ -45,7 +45,7 @@ async function setupBase(opts: Parameters<typeof setup>[0] = {}) {
     params,
     sha: (ref: string) => git("rev-parse", ref).trim(),
     newChat: (body: { new_worktree_branch: string; new_worktree_base?: WorktreeBase }) => ctx.api("POST /api/projects/:projectId/chats", { params, body: { text: "作って", ...body } }),
-    move: (body: { new_worktree_branch: string; new_worktree_base?: WorktreeBase; carry?: boolean }) => ctx.api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: null, ...body } }),
+    move: (body: { new_worktree_branch: string; new_worktree_base?: WorktreeBase; carry?: boolean }) => moveWorkplace(ctx, chatId, { worktree_path: null, ...body }),
     say: async (text: string) => {
       await ctx.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text } });
       await untilIdle(ctx, chatId);
@@ -58,8 +58,8 @@ test("新しいチャットとタスクの頼むボタン: 選んだ元から作
   const { ctx, api, store, project, params, git, sha, newChat } = await setupBase();
   const made = await newChat({ new_worktree_branch: "feat/x", new_worktree_base: local("base") });
   assert.equal(made.status, 201);
+  await untilPlaced(ctx, made.body.id);
   assert.equal(sha("feat/x"), sha("base"));
-  await untilIdle(ctx, made.body.id);
   await sendAndWait(ctx, { projectId: project.id, text: "作って", body: { new_worktree_branch: "feat/y" } });
   assert.equal(sha("feat/y"), sha("main"));
 
@@ -68,13 +68,13 @@ test("新しいチャットとタスクの頼むボタン: 選んだ元から作
   await api("PATCH /api/projects/:projectId/tasks/:number", { ...task, body: { state: "impl_waiting", via: "menu" } });
   const asked = await api("POST /api/projects/:projectId/tasks/:number/new-chat", { ...task, body: { text: "実行して", kind: "execute", new_worktree_branch: "task/0001", new_worktree_base: local("base") } });
   assert.equal(asked.status, 201);
+  await untilPlaced(ctx, asked.body.chat.id);
   assert.equal(sha("task/0001"), sha("base"));
-  await untilIdle(ctx, asked.body.chat.id);
 
   const before = store.chats.list({ projectId: project.id }).length;
-  assert.equal((await newChat({ new_worktree_branch: "gone", new_worktree_base: { kind: "checkout" } })).status, 409);
+  assert.equal((await newChat({ new_worktree_branch: "gone", new_worktree_base: { kind: "checkout" } })).status, 400);
   git("branch", "other", "main");
-  assert.equal((await newChat({ new_worktree_branch: "other", new_worktree_base: local("base") })).status, 409);
+  assert.equal((await newChat({ new_worktree_branch: "other", new_worktree_base: local("base") })).status, 400);
   assert.equal((await newChat({ new_worktree_branch: "feat/z", new_worktree_base: { kind: "branch", ref: "base" } })).status, 400);
   assert.equal(store.chats.list({ projectId: project.id }).length, before);
 });
@@ -82,12 +82,12 @@ test("新しいチャットとタスクの頼むボタン: 選んだ元から作
 test("もうあるブランチの名前で始めるとき、そのワークツリーが片付けの予約済みなら断る（取り出すときも、元を省いたときも）", async () => {
   const { ctx, api, chatId, params, newChat, worktreeFinisher } = await setupBase();
   const wt = (await api("POST /api/projects/:projectId/git/worktrees", { params, body: { branch: "feat/done" } })).body.find((w) => !w.main)!.path;
-  await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: wt } });
+  await moveWorkplace(ctx, chatId, { worktree_path: wt });
   const { release } = await busyTurn(ctx, chatId);
   assert.match(await worktreeFinisher.finishFromChat(chatId, undefined), /予約しました/);
   for (const new_worktree_base of [{ kind: "checkout" } as const, undefined]) {
     const res = await newChat({ new_worktree_branch: "feat/done", new_worktree_base });
-    assert.equal(res.status, 409);
+    assert.equal(res.status, 400);
     assert.match(errorOf(res), /片付けを予約している/);
   }
   release();

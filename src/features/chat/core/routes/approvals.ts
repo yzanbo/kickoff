@@ -3,7 +3,7 @@ import { z } from "zod";
 import { approvalContract } from "@shared/chat/contract";
 import { answeredByCard, asksInTurn, type ApprovalDecision, type ApprovalDecisionBody } from "@shared/chat/approvalTypes";
 import { Conflict } from "@/foundation/core/errors";
-import type { ChatRunPort } from "@/features/chat/core/run/runner";
+import type { ChatRunPort } from "@/features/chat/core/run/runnerTypes";
 import { WorkplaceHeld } from "@/features/chat/core/run/workplaceHolds";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
