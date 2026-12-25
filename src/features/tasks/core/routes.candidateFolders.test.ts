@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import type { CandidateItem, TaskBoard } from "@shared/tasks/types";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { sendAndWait } from "@/features/chat/core/testing";
 import { setup, watchTools } from "@/app/core/testing/testServer";
 
@@ -131,6 +132,53 @@ test("大文字・小文字や濁点の分け方だけが違う名前で指し�
   assert.equal(of("UI/AI の候補.md")?.added_by, "ai");
   assert.equal(of("UI/済み.md")?.state, "done");
   assert.deepEqual(candidate_headings, [design, `${design}/UI`, `${design}/UI/中`]);
+});
+
+test("「.」だけの名前は、使える形にそろえた「無題のノート」を指さずに断る。「ß」と「SS」のように macOS だけが同じとみなす名前は、ディスクの名前のフォルダに入れる", async () => {
+  const { addFolder, add, board, candidateDir, chatWithTools } = setupFolders();
+  await add("大事", "画面/無題のノート");
+  const call = await chatWithTools();
+  for (const heading of ["画面/..", "画面/.", "..", "画面/. ."]) {
+    await assert.rejects(call("edit_candidate", { kind: "trash_folder", heading }), /はありません/);
+    await assert.rejects(call("edit_candidate", { kind: "add", title: "候補", heading }), /はありません/);
+    assert.equal((await addFolder(heading)).status, 400);
+  }
+  assert.deepEqual((await board()).candidates.map((i) => i.path), ["画面/無題のノート/大事.md"]);
+
+  fs.mkdirSync(path.join(candidateDir, "straße"));
+  await call("edit_candidate", { kind: "add", title: "候補", heading: "STRASSE" });
+  assert.equal((await board()).candidates.find((i) => i.path === "straße/候補.md")?.added_by, "ai");
+  assert.match(await call("edit_candidate", { kind: "rename_folder", heading: "STRASSE", name: "straße" }), /もともとその名前です/);
+});
+
+test("共通のチャットの承認: 引けたフォルダの名前で聞き、断るものは聞く前に断る。聞いている間に相手が変わったら、別のフォルダには何もしない", async () => {
+  const { store, candidateDir, add, board, project, ...t } = setupFolders();
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  await sendAndWait(t, { projectId: common.id, text: "x" });
+  const tools = watchTools(t, t.mcpTools);
+  const servers = tools.lastTools();
+  const call = (args: Record<string, unknown>) => tools.call("edit_candidate", { project: project.name, ...args }, servers);
+  const titles: string[] = [];
+  onTestFinished(t.bus.subscribe((e) => void (e.type === "approval" && titles.push(e.approval.title ?? ""))));
+  await add("案", "UI");
+
+  for (const args of [{ kind: "add", title: "候補", heading: "画面/\u3000" }, { kind: "move", path: "UI/案.md", heading: "画面/.." }, { kind: "add_folder", heading: "画面/\u3000/中" }]) await assert.rejects(call(args), /はありません/);
+  await assert.rejects(call({ kind: "add_folder", heading: "画面/.." }), /フォルダの名前を入れてください/);
+  assert.deepEqual(titles, []);
+
+  await call({ kind: "add", title: "候補", heading: "ui" });
+  assert.match(titles.at(-1) ?? "", /フォルダ「UI」にタスク候補「候補」を足す/);
+
+  // 全角の空白のフォルダが、聞いている間に消える（そろえた名前の別のフォルダが残る）
+  const spaced = "画面\u3000案";
+  for (const run of [{ kind: "trash_folder", heading: spaced }, { kind: "rename_folder", heading: spaced, name: "x" }, { kind: "add", title: "候補", heading: spaced }]) {
+    fs.mkdirSync(path.join(candidateDir, spaced), { recursive: true });
+    fs.mkdirSync(path.join(candidateDir, "画面 案"), { recursive: true });
+    tools.answer(() => (fs.rmdirSync(path.join(candidateDir, spaced)), { action: "allow" }));
+    await assert.rejects(call(run), /承認を待つ間に、タスク候補のフォルダ「画面\u3000案」が変わりました/);
+    assert.deepEqual(fs.readdirSync(path.join(candidateDir, "画面 案")), []);
+  }
+  assert.deepEqual((await board()).candidate_headings, ["UI", "画面 案"]);
 });
 
 test("隠しフォルダと外は指さない（頭の「.」は外してそろえる）", async () => {

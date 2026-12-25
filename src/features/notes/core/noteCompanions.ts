@@ -57,7 +57,7 @@ export function createNoteCompanions() {
     for (const companion of sources.flatMap((s) => s.of(from))) {
       if (companion === from.path || !(await files.exists(companion))) continue;
       const to = target ? companionTarget(from.path, target.path, companion) : companion;
-      if (target && (to === target.path || (await target.files.exists(to)))) throw new Conflict(`行き先に同じ名前のファイルがあるので、組の音声を一緒に動かせません: ${to}`);
+      if (target && (to === target.path || (await (target.files === files ? files.taken(companion, to) : target.files.exists(to))))) throw new Conflict(`行き先に同じ名前のファイルがあるので、組の音声を一緒に動かせません: ${to}`);
       moves.push({ from: companion, to });
     }
     return moves;
