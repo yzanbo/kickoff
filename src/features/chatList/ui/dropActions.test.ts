@@ -13,7 +13,7 @@ import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { defineSurface } from "@/features/panel/ui";
 import { useTestPanelStore } from "@/features/panel/ui/testing";
-import { loadKnownChats } from "@/features/chat/ui/testing";
+import { emptyRead, loadKnownChats } from "@/features/chat/ui/testing";
 import { loadProjects } from "@/features/projects/ui/testing";
 import { archiveDroppedChats, dropChatsToGroup, moveChatsToGroup } from "./dropActions";
 import type { GroupDropPlan } from "./dropPlan";
@@ -76,7 +76,7 @@ function record({ answer = true, before = [], refuse = false }: { answer?: boole
   useTestPanelStore({ surfaces: [defineSurface({ id: "agents", label: "右の欄", accepts: ["subagent", "file"], closeOnEsc: false, whenEmpty: "close" })] });
   vi.stubGlobal("window", { location: { hash: "" } });
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    if ((init?.method ?? "GET") === "GET") return Promise.resolve(Response.json([]));
+    if ((init?.method ?? "GET") === "GET") return Promise.resolve(emptyRead(url));
     const line = `${init?.method} ${url} ${String(init?.body)}`;
     log.push(line);
     const refused = refuse instanceof RegExp ? refuse.test(line) : refuse;

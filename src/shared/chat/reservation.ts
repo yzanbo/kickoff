@@ -86,6 +86,13 @@ export interface ReserveMoveBody {
   carry: boolean;
 }
 
+/** 予約を取りやめてしまう・消す・移すのを、いま断る理由: 作業中 / 作業場所の用意の途中 / 取りやめた予約の片付けの途中 / 作業場所（ワークツリー）の片付けの途中 */
+export type RefusalReason = "busy" | "preparing" | "cancelling" | "held";
+export interface ReservationRefusal {
+  chat_id: number;
+  reason: RefusalReason;
+}
+
 /** 予約の行 */
 export type ReservedRow = QueuedMessage & { move: MoveReservation };
 

@@ -1,7 +1,7 @@
 import "./reservation.css";
 import { GitBranch } from "lucide-react";
 import type { ReservedRow } from "@shared/chat/reservation";
-import { overtakeNote, RESERVATION_BUSY_NOTE, reservationViewOf, type ReservationContext } from "@shared/chat/reservationView";
+import { overtakeNote, RESERVATION_BUSY_NOTE, RESERVATION_LEAVE_NOTE, reservationViewOf, type ReservationContext } from "@shared/chat/reservationView";
 import { chatQueueApi } from "@/features/chat/ui";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { confirm } from "@/foundation/ui/kit/ask";
@@ -61,7 +61,7 @@ export function ReservationStrip({
           </button>
         )}
         {view.leave !== null && (
-          <button type="button" className="btn" data-size="sm" title="残っているかもしれないワークツリーと変更の場所を、会話に残します" disabled={action.busy !== null} onClick={() => cancel(true)}>
+          <button type="button" className="btn" data-size="sm" title={RESERVATION_LEAVE_NOTE} disabled={action.busy !== null} onClick={() => cancel(true)}>
             {view.leave}
           </button>
         )}

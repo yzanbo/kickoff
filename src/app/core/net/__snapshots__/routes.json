@@ -772,6 +772,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/unstarted-chats",
+    "device": "open"
+  },
+  {
     "route": "GET /api/uploads/:id",
     "device": "open"
   },

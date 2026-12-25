@@ -75,7 +75,7 @@ test("作業場所を移す予約があれば、確かめを切っていても�
   const reservedIn = (ids: number[], preparing: number[] = []) =>
     vi.stubGlobal("fetch", async (url: string) => {
       if (!String(url).includes("/api/reservations")) throw new Error("つながりません");
-      return new Response(JSON.stringify({ chat_ids: ids, preparing_ids: preparing }), { headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ chat_ids: ids, refusals: preparing.map((chat_id) => ({ chat_id, reason: "preparing" })) }), { headers: { "content-type": "application/json" } });
     });
   onTestFinished(() => void vi.unstubAllGlobals());
   writeSetting(storage.settings.confirmArchive, false);

@@ -41,6 +41,7 @@ export interface ChatPurgeDeps {
 
 /** ゴミ箱の種類の扱いに使うもの（runner: 戻すチャットの作業場所を使い始めると登録する） */
 export interface ChatTrashKindDeps extends ChatPurgeDeps {
+  store: ChatPurgeDeps["store"] & Pick<ChatStoreDeps, "returnedDrafts">;
   runner: { enterWorkplace<T>(folder: string | null | undefined, fn: () => Promise<T>): Promise<T> };
 }
 
@@ -114,9 +115,11 @@ export function trashNoteChatsOnImport(
   return { projectId: project.id, path: note };
 }
 
-/** ゴミ箱の行と一緒に入れたチャットを戻す（親がもう消えたものは親のないチャットに） */
-export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats">, itemId: string): Chat[] {
-  return store.chats.untrash(itemId);
+/** ゴミ箱の行と一緒に入れたチャットを戻す（親がもう消えたものは親のないチャットに）。削除のときに取りやめた予約の文が残っていれば、入力欄へ戻してもらう */
+export function restoreChatsOf(store: Pick<ChatStoreDeps, "chats" | "returnedDrafts">, itemId: string): Chat[] {
+  const restored = store.chats.untrash(itemId);
+  store.returnedDrafts.announce(restored.map((c) => c.id));
+  return restored;
 }
 
 /**

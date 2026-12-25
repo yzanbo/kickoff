@@ -4,8 +4,10 @@ import type { ReturnedDraft, ReturnedNewChat } from "@shared/chat/returnedDraft"
 import { makeChat } from "@shared/chat/testing";
 import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
 import { publishServerEvent } from "@/foundation/ui/api/events";
+import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
+import { chatDrafts } from "@/features/chat/ui";
 import { chatComposerDraft, readNewChatDrafts } from "@/features/composer/ui";
 import { chatTab, openTab, panelStateOf } from "@/features/panel/ui";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
@@ -40,8 +42,9 @@ const kinds = () => panelStateOf(PANEL).tabs.map((t) => t.kind);
 const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 /** here のウィンドウで受け取り始める（left はコアに残っているもの。1 回だけ渡す） */
-function start({ here = MAIN_WINDOW_ID, left = [] as ReturnedDraft[] } = {}) {
+function start({ here = MAIN_WINDOW_ID, left = [] as ReturnedDraft[], forget = (_id: number) => {} } = {}) {
   useChatPanelTestStore();
+  useTestContributions([chatDrafts.item({ id: "test", families: [], forget })]);
   const timers = createFakeScheduler();
   const told: string[] = [];
   const rest = new Map(left.map((d) => [d.id, d]));
@@ -134,7 +137,7 @@ test("タスクなどから始めたチャット: 書きかけがあれば、そ
   const [draft] = readNewChatDrafts();
   assert.deepEqual([kinds(), draft?.text.trim(), draft?.newWorktree, draft?.task, wrote.told], [["new"], "表にもまとめて", undefined, undefined, ["feat/x を残しました"]]);
 
-  // 書きかけは、チャットが消えた知らせで捨てられる
+  // 書きかけがない
   chatComposerDraft(5).write({ text: "" });
   const blank = start();
   blank.publish(writtenOnly(["feat/y を残しました"]));
@@ -143,4 +146,53 @@ test("タスクなどから始めたチャット: 書きかけがあれば、そ
   blank.timers.advance(1_000);
   await settled();
   assert.deepEqual([blank.rest.size, blank.told, readNewChatDrafts().length], [0, ["feat/y を残しました"], 1]);
+});
+
+test("チャットの書きかけは、受け取って移し終えたウィンドウが消す。ほかのウィンドウが受け取った・受け取れたか分からないときは消さない", async () => {
+  const forgot: number[] = [];
+  const forget = (id: number) => void forgot.push(id);
+  const here = start({ here: "win", forget });
+  const open = () => openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  open();
+  publishServerEvent({ type: "returned_draft", draft: toScreen(8) });
+  await settled();
+  assert.deepEqual(forgot, []);
+  open();
+  here.publish(toScreen(9));
+  await settled();
+  assert.deepEqual(forgot, [5]);
+
+  const { publish, timers } = start({ forget });
+  publish(toScreen(10));
+  await settled();
+  timers.advance(1_000);
+  await settled();
+  assert.deepEqual(forgot, [5, 5]);
+});
+
+test("書きかけのないチャットの、残ったワークツリーの知らせは、チャットのタブがあっても別ウィンドウには出さない（チャットが消えると閉じるため）", async () => {
+  const win = start({ here: "win" });
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  win.publish(writtenOnly(["feat/x を残しました"]));
+  win.timers.advance(5_000);
+  await settled();
+  assert.deepEqual([win.rest.size, win.told], [1, []]);
+});
+
+test("戻す文のある新しいチャットでも、残ったワークツリーを知らせる（タブを替えたとき・裏のタブで開いたとき）。ほかのウィンドウが受け取っていたら知らせない", async () => {
+  const left = (id: number): ReturnedDraft => ({ ...toScreen(id), body: { ...toScreen(id).body, new_chat: { ...SCREEN, leftovers: ["残しました"] } } });
+  const { publish, timers, told } = start();
+  publish(left(1));
+  await settled();
+  timers.advance(1_000);
+  await settled();
+  assert.deepEqual(told, ["残しました"]);
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  publish(left(2));
+  await settled();
+  assert.equal(told.length, 2);
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  publishServerEvent({ type: "returned_draft", draft: left(3) });
+  await settled();
+  assert.equal(told.length, 2);
 });

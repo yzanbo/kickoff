@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import type { ReserveMoveBody } from "@shared/chat/reservation";
+import type { BusEvent } from "@shared/foundation/contract";
 import type { ClosingBody } from "@shared/tasks/closing";
 import { errorOf, setup, until } from "@/app/core/testing/testServer";
 import { isBusy, untilIdle } from "@/features/chat/core/testing";
@@ -76,6 +77,57 @@ test("削除と、ほかのプロジェクトへの移動も、先に予約を�
   const other = t.store.projects.create({ name: "ほか", repo_path: tempDir(), provider: "claude" });
   const res = await t.api("POST /api/chats/:chatId/move", { params: { chatId: moved }, body: { project_id: other.id } });
   assert.deepEqual([res.status, t.store.chats.get(moved)?.project_id, await t.reserved()], [200, other.id, []], errorOf(res));
+});
+
+test("取り消せない家系は、作業中・用意中・取りやめ中を分けて返す（予約のない家系は返さない）", async () => {
+  const t = prepare();
+  const refusals = async () => (await t.api("GET /api/reservations")).body.refusals;
+  const [parent, other] = [t.chat("親"), t.chat("関わりのない作業")];
+  const child = t.chat("子", { parent_chat_id: parent });
+  await t.waiting(child);
+  assert.deepEqual(await refusals(), []);
+  t.provider.hold();
+  for (const chatId of [parent, other]) await t.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "作業" } });
+  for (const chatId of [parent, other]) await until(() => isBusy(t, chatId));
+  assert.deepEqual(await refusals(), [{ chat_id: parent, reason: "busy" }]);
+  for (const chatId of [parent, other]) t.runner.cancel(chatId);
+  await untilIdle(t, parent);
+  await untilIdle(t, other);
+
+  const { id } = t.runner.reservationOf(child)!;
+  await t.runner.startReservation(child, id);
+  await until(() => t.runner.reservationOf(child)?.move.stage === "making");
+  assert.deepEqual(await refusals(), [{ chat_id: child, reason: "preparing" }]);
+  t.runner.cancelReservation(child, id);
+  assert.deepEqual(await refusals(), [{ chat_id: child, reason: "cancelling" }]);
+  await until(() => t.runner.reservationOf(child) === null, SLOW);
+  await untilIdle(t, child);
+});
+
+test("待つ間に別の指示を足した新しいチャットを削除すると、戻す文は知らせずに残し、ゴミ箱から戻したときに入力欄へ戻す", async () => {
+  const t = prepare();
+  const events: BusEvent[] = [];
+  onTestFinished(t.bus.subscribe((e) => void events.push(e)));
+  const returned = () => events.flatMap((e) => (e.type === "returned_draft" ? [[e.draft.chat_id, e.draft.body.text]] : []));
+  const id = t.chat("はじめ");
+  t.runner.addReserved(id, await t.runner.planMove(null, t.project, to("feat/a")), { text: "作って" }, { from_draft: { titled: false } });
+  gitIn(t.project.repo_path)("worktree", "add", "-b", "feat/a", `${tempDir()}/w`);
+  await until(() => t.runner.reservationOf(id)?.move.wait === "failed", SLOW);
+  await t.api("POST /api/chats/:chatId/messages", { params: { chatId: id }, body: { text: "テストも", when: "later" } });
+
+  const res = await t.remove(id);
+  assert.deepEqual([res.status, t.store.chats.get(id), returned(), (await t.api("GET /api/returned-drafts")).body], [200, undefined, [], []], errorOf(res));
+  const restored = await t.api("POST /api/trash/:itemId/restore", { params: { itemId: res.body.trash_id }, body: {} });
+  assert.deepEqual([restored.status, returned()], [200, [[id, "作って"]]], errorOf(restored));
+});
+
+test("始まらないままゴミ箱へ入ったチャットだけを答える（スマホの書きかけを残すため）", async () => {
+  const t = prepare();
+  const [empty, talked, alive] = [t.chat("空"), t.chat("話した"), t.chat("ある")];
+  t.store.events.add(talked, { type: "user", text: "x", message_uuid: "u1" });
+  for (const id of [empty, talked]) assert.equal((await t.remove(id)).status, 200);
+  const { body } = await t.api("GET /api/unstarted-chats", { query: { ids: `${empty},${talked},${alive},99,x` } });
+  assert.deepEqual(body.chat_ids, [empty]);
 });
 
 test("始まる前の新しいチャット: 削除は、取りやめて入ったゴミ箱の行を返す。アーカイブは、ゴミ箱へ入れたことを知らせる", async () => {

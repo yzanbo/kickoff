@@ -7,7 +7,7 @@ import { realTimers, type Timers } from "@shared/foundation/time";
 import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
 import { showStickyToast, showToast } from "@/foundation/ui/kit/toast";
 import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowId";
-import { chatQueueApi, chatsPanel, screenOfChat } from "@/features/chat/ui";
+import { chatQueueApi, chatsPanel, forgetChatDrafts, screenOfChat } from "@/features/chat/ui";
 import { appendDraft, appendToDraft, chatComposerDraft, createNewChatDraft, discardNewChatDraft, newChatComposerDraft } from "@/features/composer/ui";
 import { addTabBehind, allPanels, chatKey, newChatTab, newTabKey, replaceTab } from "@/features/panel/ui";
 import { returnDraftSidePanel } from "@/features/chatPanel/ui/agents/draftSide";
@@ -73,9 +73,14 @@ export function startReturnedDrafts({ here, timers, take, list, tell }: Returned
     returnDraftSidePanel(chat.from_chat_id, key);
     for (const panel of panels) replaceTab(panel, from, newChatTab(key));
     // 受け取れたか分からないとき（通信の失敗）は、2 つになることがあっても、消さずに残す
-    const taken = await take(draft.id).catch(() => draft);
-    if (taken) tellLeftovers(chat);
-    else discardNewChatDraft(key);
+    const taken = await take(draft.id).catch(() => undefined);
+    if (taken === null) {
+      discardNewChatDraft(key);
+      return true;
+    }
+    // 移し終えた書きかけを消す（受け取るまでは、チャットが消えても残してある。chatDrafts.ts）
+    tellLeftovers(chat);
+    if (taken) forgetChatDrafts(chat.from_chat_id);
     return true;
   };
 
@@ -89,6 +94,7 @@ export function startReturnedDrafts({ here, timers, take, list, tell }: Returned
     addTabBehind(chatsPanel(draft.project_id), newChatTab(draftOf(draft, chat, written)));
     showToast("取りやめた新しいチャットの文を、下書きに戻しました");
     tellLeftovers(chat);
+    forgetChatDrafts(chat.from_chat_id);
   };
 
   const toComposer = async (draft: ReturnedDraft, chatId: number) => {
@@ -111,11 +117,11 @@ export function startReturnedDrafts({ here, timers, take, list, tell }: Returned
         else if (main) await later(() => toComposer(draft, chat_id));
       } else if (body.new_chat) {
         const chat = body.new_chat;
-        // 書きかけは、続けて届くチャットが消えた知らせで捨てられるので、待つ前に読む
+        // 待つ前に読む（待つ間に受け取ったほかのウィンドウが、移し終えて消す）
         const written = chatComposerDraft(chat.from_chat_id).read();
         if (chat.written_only && isBlank(written)) {
-          if (panelsWith(chatKey(chat.from_chat_id)).length > 0) await tellOnly(draft, chat);
-          else if (main) await later(() => tellOnly(draft, chat));
+          // 残ったものの知らせは、メインのウィンドウに出す（チャットだけの別ウィンドウは、チャットが消えると閉じる）
+          if (main) await later(() => tellOnly(draft, chat));
         } else if (!(await replaceHere(draft, chat, written)) && main) await later(() => openBehind(draft, chat, written));
       }
     } catch {

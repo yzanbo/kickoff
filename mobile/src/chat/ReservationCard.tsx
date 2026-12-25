@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 import type { ReservedRow } from "@shared/chat/reservation";
-import { overtakeNote, RESERVATION_BUSY_NOTE, reservationViewOf, type ReservationContext } from "@shared/chat/reservationView";
+import { overtakeNote, RESERVATION_BUSY_NOTE, RESERVATION_LEAVE_NOTE, reservationViewOf, type ReservationContext } from "@shared/chat/reservationView";
 import type { HostSession } from "../state/hostSession";
 import { colors, ui } from "../ui/theme";
 
@@ -71,6 +71,7 @@ export function ReservationCard({ row, ahead, queue, working, actions }: { row: 
           )}
         </View>
       )}
+      {actions && leave !== null && <Text style={ui.muted}>［{leave}］: {RESERVATION_LEAVE_NOTE}</Text>}
       {start?.blocked && <Text style={ui.muted}>{RESERVATION_BUSY_NOTE}</Text>}
     </View>
   );

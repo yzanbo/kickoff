@@ -40,6 +40,9 @@ export function movingSendWait(queue: Pick<QueueState, "messages" | "paused">): 
 /** 別の指示が作業中の間、進めるボタンを押せない理由 */
 export const RESERVATION_BUSY_NOTE = "作業中です。いまの作業が終わると押せます";
 
+/** ［片付けずに外す］で起きること */
+export const RESERVATION_LEAVE_NOTE = "残っているかもしれないワークツリーと変更の場所を、会話に残します";
+
 /** 送信待ちの頭が待っている理由の文（作業中・予約そのものの理由は、呼ぶ側で書く） */
 const HELD_TEXTS: Record<Exclude<QueueWaitReason, "busy" | "reservation">, string> = {
   paused: "送信待ちが止まっています",

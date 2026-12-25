@@ -148,6 +148,10 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
     "GET /api/feed": { query: z.object({ limit: optionalId }), run: ({ query }) => store.events.feed(query.limit) },
     // 全プロジェクトのチャット（画面はこれを 1 回読み、あとは知らせで直す）
     "GET /api/chats": { query: chatListQuery, run: ({ query }) => store.chats.list(chatListFilter(query)) },
+    "GET /api/unstarted-chats": {
+      query: z.object({ ids: z.string().max(10_000).default("") }),
+      run: ({ query }) => ({ chat_ids: query.ids.split(",").map(Number).filter((id) => Number.isSafeInteger(id) && store.chats.trashIdOf(id) !== null && !store.events.exists(id, { type: "user" })) }),
+    },
     // チャットの詳細（作業中の様子 live は SSE の chat_live と同じ形。画面はそれで追いかける）。
     // 記録はクエリで絞れる（ChatDetail の説明。つなぎ直したときは after、スマホは limit と before で少しずつ）
     // 開いたチャットの作業場所（ワークツリー）も、初めての控えを裏で取っておく
@@ -210,14 +214,15 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
     // 作業中のものがあれば消せない）。入れたゴミ箱の ID を返す（画面の「元に戻す」）
     "DELETE /api/chats/:chatId": {
       query: z.object({ cancel_reservations: flag.optional() }),
-      run: async ({ chatId, query }) => {
-        const chat = query.cancel_reservations === "1" ? await clearFamilyReservations({ store, runner }, chatId, "削除") : chatId;
-        if (chat) return { trash_id: trashChat({ store, trashBin, runner }, chat).id };
-        // 始める前だったチャットは、予約を取りやめたときにゴミ箱へ入っている
-        const trash_id = store.chats.trashIdOf(chatId.id);
-        if (trash_id === null) throw new NotFound("チャットが見つかりません");
-        return { trash_id };
-      },
+      run: ({ chatId, query }) =>
+        store.returnedDrafts.whileRemoving([chatId, ...store.chats.descendants(chatId.id)].map((c) => c.id), async () => {
+          const chat = query.cancel_reservations === "1" ? await clearFamilyReservations({ store, runner }, chatId, "削除") : chatId;
+          if (chat) return { trash_id: trashChat({ store, trashBin, runner }, chat).id };
+          // 始める前だったチャットは、予約を取りやめたときにゴミ箱へ入っている
+          const trash_id = store.chats.trashIdOf(chatId.id);
+          if (trash_id === null) throw new NotFound("チャットが見つかりません");
+          return { trash_id };
+        }),
     },
     // ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は断り、書いたら SSE で画面に知らせる）
     "POST /api/chats/:chatId/todo-resolutions": {

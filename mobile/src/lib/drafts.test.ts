@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { SecretStore } from "./hosts";
-import { chunkText, deleteHostDrafts, draftedChatIds, EMPTY_HOST_DRAFTS, forgetChat, parseHostDrafts, pruneQuestions, readHostDrafts, withChatText, withQuestion, writeHostDrafts } from "./drafts";
+import { chunkText, deleteHostDrafts, draftedChatIds, EMPTY_HOST_DRAFTS, forgetChat, parseHostDrafts, pruneQuestions, readHostDrafts, settleDeletedChats, type HostDrafts, withChatText, withQuestion, writeHostDrafts } from "./drafts";
 
 function memoryStore(): SecretStore & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -38,6 +38,25 @@ test("pruneQuestions・forgetChat: 回答待ちにない質問・消したチャ
   const gone = forgetChat(d, 3);
   assert.deepEqual([gone.chats, gone.questions], [{}, {}]);
   assert.equal(forgetChat(d, 9), d);
+});
+
+test("settleDeletedChats: 始まらずに消えたチャットの書きかけは「新しいチャット」の欄の後ろへ移し、ほかは消す。聞けなければ残す", async () => {
+  const bookOf = (first: HostDrafts) => {
+    let data = first;
+    return { get: () => data, update: (change: (d: HostDrafts) => HostDrafts) => void (data = change(data)) };
+  };
+  const book = bookOf(withQuestion(withChatText(withChatText(EMPTY_HOST_DRAFTS, 3, "テストも足して"), 4, "消える"), 3, "a1", q));
+  const asked: (readonly number[])[] = [];
+  const unstarted = async (ids: readonly number[]) => (asked.push(ids), [3]);
+  await assert.rejects(settleDeletedChats(book, [3], () => Promise.reject(new Error("切れました"))));
+  assert.equal(book.get().chats["3"], "テストも足して");
+  await settleDeletedChats(book, [3, 4, 5], unstarted);
+  assert.deepEqual([book.get(), asked], [{ chats: {}, newChat: "テストも足して", questions: {} }, [[3, 4]]]);
+  // もう書きかけがあれば、消さずに後ろへ足す。書きかけのないチャットのことは聞かない
+  book.update((d) => withChatText(d, 3, "表にも"));
+  await settleDeletedChats(book, [3], unstarted);
+  await settleDeletedChats(book, [3], unstarted);
+  assert.deepEqual([book.get().newChat, asked.length], ["テストも足して\n\n表にも", 2]);
 });
 
 test("parseHostDrafts: 読めない・形の合わない部分は捨てる", () => {

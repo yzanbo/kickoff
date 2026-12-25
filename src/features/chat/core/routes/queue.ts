@@ -1,6 +1,6 @@
 // 送信待ちのルート（取り決めは @shared/chat/contract.ts の chatQueueContract）
 import { chatQueueContract } from "@shared/chat/contract";
-import { isMakingMove } from "@shared/chat/reservation";
+import { reservationRefusals } from "@/features/chat/core/clearReservations";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
@@ -34,9 +34,8 @@ export function queueRoutes({ store, runner, chatParam }: Pick<ChatRouteDeps, "s
     },
     "GET /api/reservations": {
       run: () => {
-        const held = runner.allReservations();
-        const preparing = held.filter(({ chatId, row: { move } }) => isMakingMove(move) && runner.isBusy(chatId));
-        return { chat_ids: held.map(({ chatId }) => chatId), preparing_ids: preparing.map(({ chatId }) => chatId) };
+        const ids = runner.allReservations().map(({ chatId }) => chatId);
+        return { chat_ids: ids, refusals: reservationRefusals({ store, runner }, ids) };
       },
     },
     "GET /api/returned-drafts": { run: () => store.returnedDrafts.list() },

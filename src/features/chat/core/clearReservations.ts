@@ -1,5 +1,6 @@
 // チャットをしまう・消す・移す前に、作業場所を移す予約を取りやめる（待つ処理。トランザクションに入る前に、画面からの操作の入口で済ませる）。
 // 取りやめたあとに残っていれば、しまう・消す・移す処理が requireNoWork で断るので、入口を足し忘れても、作りかけのワークツリーを置き去りにしない
+import { isMakingMove, type ReservationRefusal } from "@shared/chat/reservation";
 import type { Chat } from "@shared/chat/types";
 import { Conflict } from "@/foundation/core/errors";
 import type { ChatStoreDeps } from "./stores";
@@ -9,6 +10,12 @@ export interface ClearReservationDeps {
   store: Pick<ChatStoreDeps, "chats">;
   runner: Pick<ChatRunPort, "reservationOf" | "cancelReservations" | "requireIdle" | "occupiedBy">;
 }
+
+/** いちばん上の親（ゴミ箱にある親はたどらない） */
+const rootOf = (store: ClearReservationDeps["store"], chatId: number): number => {
+  const parent = store.chats.get(store.chats.get(chatId)?.parent_chat_id ?? 0);
+  return parent ? rootOf(store, parent.id) : chatId;
+};
 
 const familyOf = (store: ClearReservationDeps["store"], chatId: number): Chat[] => {
   const chat = store.chats.get(chatId);
@@ -27,6 +34,23 @@ export async function clearFamilyReservations({ store, runner }: ClearReservatio
   for (const c of family) runner.requireIdle(c.id, action);
   await runner.cancelReservations(held);
   return store.chats.get(chat.id) ?? null;
+}
+
+/**
+ * 予約のあるチャットの家系（いちばん上の親から）のうち、作業中・用意中などで clearFamilyReservations が断るもの（画面が、取り消すと聞く前に理由を出す）。
+ * 家系のどれかが断られると、その家系の予約はどれもやめられないので、予約のないチャットも含める
+ */
+export function reservationRefusals({ store, runner }: ClearReservationDeps, held: readonly number[]): ReservationRefusal[] {
+  const roots = new Set(held.map((id) => rootOf(store, id)));
+  return [...roots].flatMap((root) =>
+    familyOf(store, root).flatMap(({ id }) => {
+      const occupied = runner.occupiedBy(id);
+      if (occupied === null) return [];
+      const move = runner.reservationOf(id)?.move;
+      const reason = occupied === "held" ? "held" : move?.wait === "cancelling" ? "cancelling" : move && isMakingMove(move) ? "preparing" : "busy";
+      return [{ chat_id: id, reason }];
+    }),
+  );
 }
 
 /** 始める前だったチャットが、予約をやめてゴミ箱へ入ったので、頼まれた操作をしなかった（action は「アーカイブ」など） */
