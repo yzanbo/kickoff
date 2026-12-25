@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { until } from "@/foundation/core/testing/until";
-import { cutOffWorktree, markRemoving, noteAdded, releaseCutOff, touchedByOthers, unfinishedProblem } from "./cutOff";
+import { cutOffWorktree, markRemoving, noteAdded, releaseCutOff, REMOVING as REMOVING_LOCK, touchedByOthers, unfinishedProblem } from "./cutOff";
 
 /** 作るときに Kickoff が書くもの（worktrees の writes と同じ形） */
 const own = (file: string) => /(^|\/)node_modules\/?$/.test(file) || /^\.env(\..+)?$/.test(path.basename(file));
@@ -249,6 +249,35 @@ test("途中で止まったものを残したあとで、利用者が消すと�
   const t = await STAGES.消しかけを残したあと();
   gitIn(t.root)("rm", "-q", "b.txt");
   assert.equal(await unfinishedProblem(t.repo, { root: t.root, branch: "x" }), null);
+});
+
+test("比べられないほど大きいファイルが書きかけなら、足りないファイルに数える（消すかどうかでは、手が入ったものとして残す）", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "big.bin": "x".repeat(21 * 1024 * 1024) } });
+  const root = path.join(path.dirname(repo), "w");
+  git("worktree", "add", "-q", "-b", "x", root);
+  git("worktree", "lock", "--reason", REMOVING_LOCK, root);
+  await releaseCutOff(repo, root, { adding: false });
+  fs.writeFileSync(path.join(root, "big.bin"), "xx");
+  assert.match((await unfinishedProblem(repo, { root, branch: "x" })) ?? "", /足りないファイルがあります（big\.bin）/);
+  assert.equal(await touchedByOthers(repo, root, { sha: null, cut: "left_removing", own }), true);
+});
+
+test("一部のフォルダだけを取り出す設定なら、範囲の外のファイルを足りないと言わず、消したことにもしない", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "in/a.txt": "a\n", "out/b.txt": "b\n" } });
+  git("sparse-checkout", "set", "in");
+  const root = path.join(path.dirname(repo), "w");
+  git("worktree", "add", "-q", "-b", "x", root);
+  assert.ok(!fs.existsSync(path.join(root, "out")));
+  const admin = path.join(repo, ".git", "worktrees", "w");
+  fs.writeFileSync(path.join(admin, "locked"), "initializing");
+  fs.renameSync(path.join(admin, "index"), path.join(admin, "index.lock"));
+  fs.rmSync(path.join(root, "in", "a.txt"));
+  assert.equal(await touchedByOthers(repo, root, { sha: null, cut: "adding", own }), false);
+  await releaseCutOff(repo, root, { adding: true });
+  const problem = async () => (await unfinishedProblem(repo, { root, branch: "x" })) ?? "";
+  assert.match(await problem(), /足りないファイルがあります（in\/a\.txt）/);
+  gitIn(root)("restore", ".");
+  assert.deepEqual([await problem(), gitIn(root)("status", "--short"), fs.existsSync(path.join(root, "out"))], ["", "", false]);
 });
 
 test("使い始めない理由: 作っている途中・消している途中なら返し、ふつうのワークツリーと本体は、ファイルを消していても返さない", async () => {

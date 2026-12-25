@@ -3,9 +3,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { worktreeBaseLabel } from "@shared/foundation/worktreeBase";
-import { runCommand } from "@/foundation/core/system/exec";
+import { CommandError, runCommand } from "@/foundation/core/system/exec";
 import { Conflict, Invalid } from "@/foundation/core/errors";
-import { noteAdded, unfinishedProblem } from "@/foundation/core/workplace/cutOff";
+import { noteAdded, noteEnvStarted, unfinishedProblem } from "@/foundation/core/workplace/cutOff";
 import { git } from "@/foundation/core/workplace/git";
 import type { WorktreeHow, WorktreeMaking } from "@/foundation/core/workplace/kit";
 import { assertBranchName, branchMatcher, gitPrefix, hasRef, isIgnored, shaOf } from "@/foundation/core/workplace/reads";
@@ -44,6 +44,13 @@ export async function prepareWorktree(repo: string, target: string, signal?: Abo
   return carried;
 }
 
+/** git が始めずに断った・作れずに自分で片付けたときの終了コード（フックの失敗は、フックの終了コードになる） */
+const GIT_REFUSED = 128;
+
+/** 置き場所に、フォルダのなくなった記録があるとき（消したのか動かしたのかは分からないので、記録には触らない） */
+const goneNote = ({ root, branch }: GitWorktree) =>
+  `${root} には、${branch === null ? "" : `ブランチ「${branch}」の`}ワークツリーの記録がありますが、フォルダが見つかりません。動かしたなら、動かした先で git worktree repair を流してください。消したなら、履歴の画面でそのワークツリーを片付けてください`;
+
 /** 新しいブランチを作る（追いかける先は付けない）。作れなければ notMade を呼んで投げる */
 async function makeBranch(repo: string, branch: string, sha: string, notMade: () => void): Promise<void> {
   try {
@@ -81,6 +88,7 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
     return { list: await listWorktrees(repo), how: "reused" };
   }
   if (await fs.stat(target).catch(() => null)) throw new Conflict(`フォルダがすでにあります: ${target}`);
+  if (existing) throw new Conflict(goneNote(existing));
   const same = await branchMatcher(repo);
   const user = exists ? (await branchesInUse(repo)).find((used) => same(used.branch, branch))?.worktree : undefined;
   if (user) throw new Conflict(`ブランチ「${branch}」は${user.main ? "本体" : `ワークツリー（${user.root}）`}で使っているので、取り出せません。別の名前にしてください`);
@@ -99,20 +107,34 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
   // ブランチは先に作る（worktree add の -b だと、断られたとき、ほかが同じ名前で作ったのか、作ったあとで失敗したのかを見分けられない）
   const branched = !exists && sha !== null;
   if (branched) await makeBranch(repo, branch, sha, () => making?.onMaking?.(null));
+  // 予約の用意は途中でやめることがあるので、取り出しのフックが作ったものを、利用者が足したものと見分けられるようにする
+  const noteMade = async () => {
+    if (making) await noteAdded(repo, target, isCarriedDir).catch(() => {});
+  };
   try {
     await git(repo, { timeout: WORKTREE_TIMEOUT_MS }).run(["worktree", "add", ...(exists || branched ? [target, branch] : ["-b", branch, target])]);
-  } finally {
+  } catch (e) {
     forgetWorktrees(repo);
-    // 予約の用意は途中でやめることがあるので、取り出しのフックが作ったものを、利用者が足したものと見分けられるようにする（フックが失敗しても、ワークツリーは残る）
-    if (making) await noteAdded(repo, target, isCarriedDir).catch(() => {});
+    // Git が断ったなら、そこにあるワークツリーは、確かめたあとでほかが作ったもの（フックの失敗なら、作ったワークツリーが残る）
+    if (e instanceof CommandError && e.code === GIT_REFUSED) {
+      const other = (await listWorktrees(repo, { fresh: true }).catch(() => [])).find((w) => w.root === target);
+      if (other?.branch === branch) making?.onMaking?.(null);
+    } else await noteMade();
+    throw e;
   }
+  forgetWorktrees(repo);
+  await noteMade();
   making?.signal?.throwIfAborted();
   const top = await repoTop(repo);
   if (prefix) await prepareWorktree(path.join(top, prefix), path.join(target, prefix), making?.signal);
   await prepareWorktree(top, target, making?.signal);
   const list = await listWorktrees(repo);
   const made = list.find((w) => w.root === target);
-  if (made && onCreated) await onCreated(made);
+  if (made && onCreated) {
+    // 印を付けられなくても作成は続ける（途中で切れたとき、.env をほかの誰かのものとして残すだけ）
+    if (making) await noteEnvStarted(repo, target).catch(() => {});
+    await onCreated(made);
+  }
   making?.signal?.throwIfAborted();
   return { list, how };
 }

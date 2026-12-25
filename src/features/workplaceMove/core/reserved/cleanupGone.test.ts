@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { noteEnvStarted } from "@/foundation/core/workplace/cutOff";
 import { commitFile, gitIn, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
 import { BRANCH, CLEAN, crashed } from "./testing";
 
@@ -45,6 +46,30 @@ test("ブランチのない状態で使っていたワークツリーは、フ�
   fs.rmSync(t.folder, { recursive: true });
   assert.match((await t.clean()).note ?? "", /消さずに残しました/);
   assert.ok(t.git("worktree", "list", "--porcelain").includes(sha));
+});
+
+test("同じ場所の記録が別のブランチのものなら、フォルダがなくても外さない（動かしただけなら、つなぎ直せるように）", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { carry: false });
+  t.git("worktree", "remove", "--force", t.folder);
+  t.git("worktree", "add", "-q", "-b", "other", t.folder);
+  const moved = `${t.folder}-moved`;
+  fs.renameSync(t.folder, moved);
+  for (const change of [{}, { ready: false, mark: null }]) assert.match((await t.clean(change)).note ?? "", /消さずに残しました/);
+  t.git("worktree", "repair", moved);
+  assert.equal(gitIn(moved)("status", "--short"), "");
+});
+
+test("用意の途中で止まったところの .env は、Kickoff が実行環境を書き始めた印がなければ、ほかの誰かが置いたものとして残す", async () => {
+  for (const [started, kept] of [[false, true], [true, false]] as const) {
+    const t = await crashed({ "a.txt": "a\n", ".gitignore": ".env\nnode_modules/\n" }, { carry: false, stopAt: () => true });
+    t.git("worktree", "add", "-q", "-b", BRANCH, t.folder);
+    fs.mkdirSync(path.join(t.folder, "node_modules"));
+    fs.writeFileSync(path.join(t.folder, "node_modules", "half.js"), "");
+    if (started) await noteEnvStarted(t.repo, t.folder);
+    fs.writeFileSync(path.join(t.folder, ".env"), "MINE=1\n");
+    const { note } = await t.clean();
+    assert.deepEqual([/消さずに残しました/.test(note ?? ""), fs.existsSync(path.join(t.folder, ".env"))], [kept, kept], String(started));
+  }
 });
 
 test("手が入って残したあとも、もう一度片付ければ、足りないファイルがあるかもしれないと伝える。置いたファイルがなくなれば、続きから消す", async () => {

@@ -14,6 +14,8 @@ export const REMOVING = "kickoff-removing";
 const NOTE = "kickoff-note.json";
 /** 途中で止まったものを、消さずに残した印（中身は、どちらの途中だったか） */
 const LEFT = "kickoff-left";
+/** 実行環境のファイル（.env など）を書き始めた印 */
+const ENV_STARTED = "kickoff-env";
 /** 取り出しの途中で索引がまだないときに、比べるためだけに作る索引 */
 const SPARE_INDEX = "kickoff-index";
 
@@ -69,6 +71,12 @@ async function writeNote(repo: string, root: string, at: Note["at"], cut: CutOff
 /** 取り出した直後の様子を控える（取り出しのフックが作ったものを、あとで手が入ったうちに数えない） */
 export const noteAdded = (repo: string, root: string, own: OwnWrites): Promise<void> => writeNote(repo, root, "added", null, own);
 
+/** 実行環境のファイルを書き始める印を付ける（用意の途中で切れたとき、.env を Kickoff が書いたのか、ほかの誰かが置いたのかを見分ける） */
+export const noteEnvStarted = async (repo: string, root: string): Promise<void> => fs.writeFile(path.join(await adminOf(repo, root), ENV_STARTED), "");
+
+/** 実行環境のファイルを書き始めていたか（調べられなければ投げる） */
+export const envStarted = async (repo: string, root: string): Promise<boolean> => exists(path.join(await adminOf(repo, root), ENV_STARTED));
+
 /** 消し始める印を付ける（中身を控えてから）。利用者のロックがあれば付けずに false。halfMade = 作っている途中の印は、消し始めの印に替えてよい */
 export async function markRemoving(repo: string, root: string, { halfMade, own }: { halfMade: boolean; own: OwnWrites }): Promise<boolean> {
   const cut = await cutOffWorktree(repo, root);
@@ -111,7 +119,11 @@ async function restoreIndex(admin: string, root: string): Promise<boolean> {
     if (await isFileOpen(lock).catch(() => true)) return false;
     await fs.rm(lock, { force: true });
   }
-  return git(root).ok(["--git-dir", admin, "--work-tree", root, "read-tree", "HEAD"]);
+  const inTree = ["--git-dir", admin, "--work-tree", root];
+  if (!(await git(root).ok([...inTree, "read-tree", "HEAD"]))) return false;
+  // 一部のフォルダだけを取り出す設定なら、範囲の外に印を付け直す（ないと「消した」に見える）。その設定でなければ、失敗して何も変わらない
+  await git(root).ok([...inTree, "sparse-checkout", "reapply"]);
+  return true;
 }
 
 /**
@@ -129,7 +141,7 @@ export async function unfinishedProblem(repo: string, { root, branch }: { root: 
   const { lines, run } = await statusOf(admin, root, null, ["--untracked-files=no"]);
   // ステージして消したものは、消すと決めたもの。ファイルを戻したあとで利用者が消した・短くしたものは、途中で切れたものと見分けられないので、名前と進め方を出す
   const lacking: string[] = [];
-  for (const line of lines) if (!line.staged && (await isCut(root, line, run))) lacking.push(line.file);
+  for (const line of lines) if (!line.staged && (await isCut(root, line, run)) !== false) lacking.push(line.file);
   if (lacking.length > 0) return `${which}で止まったもので、足りないファイルがあります（${fileNames(lacking, 3)}）: ${root}。ファイルを戻すか、片付けてください。わざと変えたものなら、ステージすると始められます`;
   for (const name of [LEFT, NOTE]) await fs.rm(path.join(admin, name), { force: true });
   return null;
@@ -190,16 +202,16 @@ async function statusOf(admin: string, root: string, sha: string | null, scope: 
   return { real, run, lines: nulList(out).map(parseStatus) };
 }
 
-/** 途中で切れたせいの違いか: ファイルがない・取り出している途中で切れて、コミットの中身の途中までしかない（利用者が書いた中身は含まないので、消しても失わない） */
-async function isCut(root: string, { kind, file, staged }: StatusLine, run: RunGit): Promise<boolean> {
+/** 途中で切れたせいの違いか: ファイルがない・取り出している途中で切れて、コミットの中身の途中までしかない（利用者が書いた中身は含まないので、消しても失わない）。比べられなければ（大きすぎるなど）null */
+async function isCut(root: string, { kind, file, staged }: StatusLine, run: RunGit): Promise<boolean | null> {
   if (kind !== "tracked") return false;
   const at = path.join(root, file);
   const stat = await fs.lstat(at).catch(() => null);
   if (stat === null) return true;
   if (staged || !stat.isFile()) return false;
-  // 比べられなければ（大きすぎるなど）、手が入ったものとして残す
   const whole = await run(["cat-file", "--filters", `HEAD:${file}`], { encoding: "latin1" }).catch(() => null);
-  return whole !== null && stat.size < whole.length && whole.startsWith(await fs.readFile(at, "latin1"));
+  if (whole === null) return null;
+  return stat.size < whole.length && whole.startsWith(await fs.readFile(at, "latin1"));
 }
 
 interface Found {
@@ -228,7 +240,7 @@ async function differing(repo: string, root: string, { sha, cut, own }: { sha: s
   const unignored = cut === "removing" || cut === "left_removing";
   for (const line of lines) {
     const mine: OwnWrites = (file) => (line.kind === "ignored" || (line.kind === "new" && unignored)) && own(file);
-    // 途中で切れていないのに短いのは、利用者が直したもの
+    // 途中で切れていないのに短いのは、利用者が直したもの。比べられないものも、手が入ったものとして残す
     if (cut === null ? !(await exists(path.join(root, line.file))) : await isCut(root, line, run)) all.missing = true;
     else all.found.push(...(await foundIn(root, line.file, mine)));
   }

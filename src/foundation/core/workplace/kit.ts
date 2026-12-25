@@ -42,8 +42,11 @@ export interface WorkplaceCreator {
    * 頼まれた元といまの様子が食い違えば作らずに断る。実行環境の用意（ポートの範囲など）もここで。base は作った元（取り出しただけなら null）。how = 作ったもの（片付けで消してよいのは branched だけ）
    */
   createWorktree(target: { projectId: number; repoPath: string }, branch: string, origin: { base: WorktreeBase | null; fromDir: string; onlyNew: boolean }, making?: WorktreeMaking): Promise<{ folder: string; base: ResolvedBase | null; how: WorktreeHow }>;
-  /** 作るときに Kickoff が書く、Git で無視しているものか（ワークツリーの一番上からの相対。フォルダは「/」で終わる）。作りかけに、ほかの人が手を入れたかを見分ける */
-  writes(file: string): boolean;
+  /**
+   * 作るときに Kickoff が書く、Git で無視しているものか（ワークツリーの一番上からの相対。フォルダは「/」で終わる）。作りかけに、ほかの人が手を入れたかを見分ける。
+   * env = 実行環境のファイルを書き始めていたか（まだなら、.env などは数えない）
+   */
+  writes(file: string, env: boolean): boolean;
 }
 
 export interface WorkplaceKit {

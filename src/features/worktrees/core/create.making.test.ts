@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { cutOffWorktree, releaseCutOff, touchedByOthers } from "@/foundation/core/workplace/cutOff";
+import { cutOffWorktree, envStarted, releaseCutOff, touchedByOthers } from "@/foundation/core/workplace/cutOff";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
@@ -86,6 +86,48 @@ test("作る直前に、ほかが同じ名前のブランチを作っていた�
   await assert.rejects(addWorktree(repo, "new", { making: { onMaking } }), /同じ名前のブランチ「new」がもうあります/);
   assert.deepEqual(plans, [{ how: "branched", sha: head }, null]);
   assert.notEqual(git("branch", "--list", "new").trim(), "");
+});
+
+test("作る直前に、ほかが同じ場所へ同じブランチを取り出していたら断り、何も作っていないと伝え直す。相手のファイルは、作った直後からあったものと数えない", async () => {
+  const { repo, git, head, folderOf } = repoWithModules();
+  git("branch", "old");
+  const root = folderOf("old");
+  const plans: unknown[] = [];
+  const onMaking = (plan: unknown) => {
+    plans.push(plan);
+    if (!plan) return;
+    git("worktree", "add", "-q", root, "old");
+    fs.writeFileSync(path.join(root, "mine.txt"), "自分の");
+  };
+  await assert.rejects(addWorktree(repo, "old", { making: { onMaking } }), /already exists/);
+  assert.deepEqual(plans, [{ how: "checked_out", sha: head }, null]);
+  assert.equal(await touchedByOthers(repo, root, { sha: head, cut: null, own: () => false }), true);
+});
+
+test("置き場所に、フォルダのなくなったワークツリーの記録があれば、ブランチを作る前に断る（動かしただけなら、つなぎ直せるように記録に触らない）", async () => {
+  const { repo, git, folderOf } = repoWithModules();
+  const root = folderOf("new");
+  for (const branch of ["other", "new"]) {
+    git("worktree", "add", "-q", "-b", branch, root);
+    const moved = `${root}-moved-${branch}`;
+    fs.renameSync(root, moved);
+    const plans: unknown[] = [];
+    await assert.rejects(addWorktree(repo, "new", { making: { onMaking: (plan) => plans.push(plan) } }), new RegExp(`「${branch}」.*記録.*worktree repair`));
+    assert.deepEqual([plans, git("branch", "--list", "new").trim() !== ""], [[], branch === "new"]);
+    gitIn(repo)("worktree", "repair", moved);
+    assert.equal(gitIn(moved)("status", "--short"), "");
+    git("worktree", "remove", "--force", moved);
+  }
+});
+
+test("実行環境のファイルを書き始める前に、書き始めた印を付ける（印のない間の .env は、ほかの誰かが置いたもの）", async () => {
+  const { repo, folderOf } = repoWithModules();
+  const started = () => envStarted(repo, folderOf("new"));
+  let before: boolean | null = null;
+  const stop = new AbortController();
+  const making = { signal: stop.signal };
+  await addWorktree(repo, "new", { making, onCreated: async () => void (before = await started()) });
+  assert.equal(before, true);
 });
 
 test("途中で止まって欠けたファイルのあるワークツリーは、使い回さずに理由を出して断る。ファイルを戻せば使える", async () => {
