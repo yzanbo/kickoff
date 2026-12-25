@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import type { ConnectionState } from "@/foundation/ui/api/serverConnection";
 
 /** つながらないまま、これだけ経ったらチップを出す（起動の直後・一瞬の切断で毎回ちらつかないように） */
@@ -12,10 +13,7 @@ const NOTICE_DELAY_MS = 2000;
 export function useConnectionNotice(state: ConnectionState): boolean {
   const down = state !== "open";
   const [late, setLate] = useState(false);
-  useEffect(() => {
-    if (!down) return setLate(false);
-    const timer = setTimeout(() => setLate(true), NOTICE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [down]);
+  if (late && !down) setLate(false);
+  useTimeout(() => setLate(true), down ? NOTICE_DELAY_MS : null);
   return down && (late || state === "closed");
 }

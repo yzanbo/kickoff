@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
+import { useLatestInto } from "@/foundation/ui/hooks/useLatest";
+import { useRef, useState } from "react";
 import type { GitHubItemPage, GitHubListFilter } from "@shared/github/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { githubApi } from "@/features/github/ui/api/github";
@@ -20,11 +22,7 @@ export function useGitHubList(projectId: number, filter: GitHubListFilter) {
   // 出している同じ絞り込みの一覧（続きも足したもの。取り直しの答えと比べる）
   const shown = useRef<GitHubItemPage | null>(null);
 
-  useEffect(() => {
-    if (fresh.size === 0) return;
-    const timer = setTimeout(() => setFresh(NO_FRESH), GITHUB_FRESH_MS);
-    return () => clearTimeout(timer);
-  }, [fresh]);
+  useTimeout(() => setFresh(NO_FRESH), fresh.size > 0 ? GITHUB_FRESH_MS : null, fresh);
 
   const list = useQuery<GitHubItemPage>(
     ["github.items", projectId, JSON.stringify(filter)],
@@ -38,9 +36,7 @@ export function useGitHubList(projectId: number, filter: GitHubListFilter) {
     },
     { keepPrevious: true, ...githubRefresh() },
   );
-  useEffect(() => {
-    shown.current = list.stale ? null : (list.data ?? null);
-  });
+  useLatestInto((page: GitHubItemPage | null) => void (shown.current = page), list.stale ? null : (list.data ?? null));
   const pages = useCursorPages(list, (cursor) => githubApi.githubItems(projectId, filter, { cursor }), (a, b) => a.number === b.number);
 
   return {

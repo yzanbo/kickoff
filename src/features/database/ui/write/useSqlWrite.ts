@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
+import { useCallback, useEffect, useState } from "react";
 import { writeConfirmation, type SqlStatement } from "@shared/database/sqlStatements";
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { alert, confirm, prompt } from "@/foundation/ui/kit/ask";
@@ -37,16 +38,10 @@ export function useSqlWrite(connection: DbConnection, pending: boolean) {
   const [on, setOn] = useState(false);
   const [expired, setExpired] = useState(false);
   const [activity, setActivity] = useState(0);
-  const timer = useRef<number | undefined>(undefined);
   const env = DB_ENVIRONMENT_LABELS[connection.environment];
 
   // 何かするたびに 10 分を数え直す
-  useEffect(() => {
-    window.clearTimeout(timer.current);
-    if (!on) return;
-    timer.current = window.setTimeout(() => setExpired(true), SQL_WRITE_IDLE_MS);
-    return () => window.clearTimeout(timer.current);
-  }, [on, activity]);
+  useTimeout(() => setExpired(true), on ? SQL_WRITE_IDLE_MS : null, activity);
 
   // 時間が来たら戻す（トランザクションの途中なら、終わるまで待つ。読み取り専用に戻すと、DB 側の接続をつなぎ直すため）
   useEffect(() => {

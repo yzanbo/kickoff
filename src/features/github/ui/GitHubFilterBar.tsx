@@ -1,5 +1,6 @@
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import "./GitHubFilterBar.css";
-import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { GITHUB_MINE_FILTER_LABELS, GITHUB_SORT_LABELS, GITHUB_SORTS, GITHUB_STATE_FILTER_LABELS, GITHUB_STATE_FILTERS, type GitHubListFilter, type GitHubMineFilter, type GitHubRepoMeta } from "@shared/github/types";
 import { GITHUB_KIND_LABELS, GITHUB_KINDS, type GitHubKind } from "@shared/chat/types";
@@ -67,13 +68,7 @@ export function GitHubFilterBar({
     if (!sameAsFilter(t)) onChange(parseGitHubSearchText(filter.kind, t));
   };
   // 打つのが止まったら当てる（待つのは文が変わったときだけ。チップが変わっても待ち直さない）
-  const isSameAsFilter = useEffectEvent((t: string) => sameAsFilter(t));
-  const commitTyped = useEffectEvent((t: string) => commitText(t));
-  useEffect(() => {
-    if (isSameAsFilter(text)) return;
-    const timer = setTimeout(() => commitTyped(text), TEXT_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
+  useTimeout(() => commitText(text), sameAsFilter(text) ? null : TEXT_DELAY_MS, text);
   /** 複数選べるチップの 1 つを切り替える */
   const toggleIn = (key: "labels" | "assignees" | "milestones", value: string) => {
     const list = filter[key];
