@@ -9,7 +9,7 @@ import { chatComposerDraft, Composer, useSendKeyHints } from "@/features/compose
 import { ChatProviderContext, useChatOptions } from "@/features/ai/ui";
 import { useChatSend } from "@/features/composer/ui";
 import { handBackFromOf } from "@/features/childChats/ui";
-import { addChat, ChatRestrictionsControl, ChatStateMark, RestrictionNotice, useChatRestrictionsControl, useChatStates, useDraftRestrictionsPopover, useNoteChatOf, useNoteQueue, type DraftRestrictionsState } from "@/features/chat/ui";
+import { addChat, ChatRestrictionsControl, ChatStateMark, RestrictionNotice, useChatDetail, useChatRestrictionsControl, useChatStates, useDraftRestrictionsPopover, useNoteChatOf, useNoteQueue, type DraftRestrictionsState } from "@/features/chat/ui";
 import { useIsCommonProject } from "@/features/projects/ui";
 import { useWideText } from "@/features/conversation/ui";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -53,7 +53,6 @@ export function NoteQuickChat({
   onHide,
   chipsRef,
   queueRef,
-  queued,
   draftRestrictions,
 }: {
   projectId: number;
@@ -68,11 +67,11 @@ export function NoteQuickChat({
   chipsRef: (el: HTMLDivElement | null) => void;
   /** 入力欄のすぐ上の、ノートのチャットの送信待ちを描いてもらう場所（ノートのチャットの画面が chipsPortal で描く） */
   queueRef: (el: HTMLDivElement | null) => void;
-  /** ノートのチャットに送信待ちがある */
-  queued: boolean;
   draftRestrictions: DraftRestrictionsState;
 }) {
   const chat = useNoteChatOf(projectId, path);
+  // 送信待ちがあるか（圧縮・消去の行も数える。閉じている欄の中のチャットの画面が、店にこのチャットを読ませている）
+  const queued = useChatDetail(chat?.id ?? 0).live.queue.messages.length > 0;
   const { stateOf } = useChatStates();
   const state = chat ? stateOf(chat) : "read";
   // 幅はノートのチャットの欄（チャットの画面）と同じ「会話の横幅」に従う（標準なら上限 820px で真ん中、広げるなら幅いっぱい。開け閉めで幅が変わらないように）
@@ -103,7 +102,7 @@ export function NoteQuickChat({
         </span>
       </div>
       {/* チャットができたら選択（モデルなど）をそのチャットのものから始め直す */}
-      <NoteQuickComposer key={chat?.id ?? "new"} projectId={projectId} path={path} chat={chat} beforeSend={beforeSend} sendWait={sendWait} queueRef={queueRef} queued={Boolean(chat) && queued} draftRestrictions={draftRestrictions} />
+      <NoteQuickComposer key={chat?.id ?? "new"} projectId={projectId} path={path} chat={chat} beforeSend={beforeSend} sendWait={sendWait} queueRef={queueRef} queued={queued} draftRestrictions={draftRestrictions} />
     </div>
   );
 }

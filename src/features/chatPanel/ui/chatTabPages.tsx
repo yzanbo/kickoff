@@ -34,7 +34,6 @@ export function ChildPage({ tab: t, panel, visible }: PageOf<"child">) {
     <SideChildChat
       chatId={t.childId}
       visible={visible}
-      onTitle={(title) => panel.patchTab(t.key, { kind: "child", fields: { title } })}
       slot={chatPaneSlot(panel.key, t.key)}
     />
   );

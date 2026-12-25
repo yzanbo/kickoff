@@ -1,12 +1,11 @@
 // 書き直し・送り直し・ファイルを戻す・再試行・ワークフローの再開・計画で進めるの API（RewindActions）の実装。チャットの画面がチャットごとに 1 回だけ作り、選択と送り方を描くたびに入れ直す
 import type { Attachment } from "@shared/chat/types";
 import { turnsApi } from "@/features/chat/ui";
-import { createCell } from "@/foundation/ui/store";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import type { ChatOptionsState } from "@/features/ai/ui";
 import { SendCancelled } from "@/features/composer/ui";
 import { confirmRewindSend, restoreFilesBefore } from "./rewindActions";
-import type { RetryChoices, RewindActions } from "@/features/conversation/ui/rewindContext";
+import type { RewindActions } from "@/features/conversation/ui/rewindContext";
 import { workflowResumeBody } from "./retryActions";
 import { retryTurn } from "./useRetryChoices";
 import { proceedWithPlan } from "@/features/conversation/ui/plan/proceedPlan";
@@ -55,7 +54,6 @@ export function createRewindActions(chatId: number, follow: () => void): RewindP
       await turnsApi.sendMessage(chatId, workflowResumeBody(runs, now().options.options));
     },
     proceedPlan: (mode) => proceedWithPlan(chatId, now().options, mode),
-    choices: createCell<RetryChoices | null>(null),
   };
   return {
     actions,

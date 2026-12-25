@@ -10,7 +10,7 @@ import { useQuickCramped } from "./useQuickCramped";
  * 開いたノートのチャットの欄の見え方: 開いているか（chatOpen）・閉じている間に下の入力欄も隠すか（quickHidden。ノートだけを広く見る）・
  * 欄が低くて下の入力欄を出せないか（quickCramped。本文を残すために自動で畳む。覚えない）・置き場所（右 / 下）・
  * 大きさ（境目のつまみ。右なら幅 px（本文を 280px は残す）、下なら本文と欄を合わせた高さの %）・下に置いたときの開け閉めの動き（useBottomChatMotion）。
- * 欄を閉じている間は、ノートのチャットの上のピルの列と送信待ちを下の入力欄の上に描く（chipsPortal。送信待ちがあれば queued。下の入力欄から送るものも送信待ちに足す）。
+ * 欄を閉じている間は、ノートのチャットの上のピルの列と送信待ちを下の入力欄の上に描く（chipsPortal）。
  * body（本文と欄を並べる要素。ドラッグ中は --note-chat-w / -h を書き換える）・pane（欄の入れ物）・slot（下の入力欄を畳む入れ物）・quickRef（下の入力欄の中身。高さを測る）は要素に付ける
  */
 export function useNoteChatLayout() {
@@ -18,7 +18,6 @@ export function useNoteChatLayout() {
   const [quickHidden, setQuickHidden] = useSetting(storage.settings.quickChatHidden);
   const [chipsHost, setChipsHost] = useState<HTMLDivElement | null>(null);
   const [queueHost, setQueueHost] = useState<HTMLDivElement | null>(null);
-  const [queued, setQueued] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -42,10 +41,9 @@ export function useNoteChatLayout() {
     quickCramped,
     /** 下の入力欄を畳んでいる（欄を開いている・隠している・低くて出せない） */
     quickFolded: chatOpen || quickAway,
-    chipsPortal: chatOpen ? null : { target: chipsHost, queueTarget: queueHost, onQueued: setQueued, reveal: () => setChatOpen(true) },
+    chipsPortal: chatOpen ? null : { target: chipsHost, queueTarget: queueHost, reveal: () => setChatOpen(true) },
     setChipsHost,
     setQueueHost,
-    queued,
     place,
     setPlace,
     size,
