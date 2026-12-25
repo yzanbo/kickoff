@@ -87,9 +87,11 @@ export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResu
           <button type="button" className="btn" disabled={action.busy !== null} onClick={() => dialog.close()} title="何も送らずに閉じます。ステータスバーの「決めていない再開」から、また開けます">
             あとで決める
           </button>
-          <button type="submit" className="btn btn-primary" disabled={action.busy !== null || decided.length === 0}>
-            {action.busy ? "送っています…" : "この内容で決める"}
-          </button>
+          {resumes.some(asksResume) && (
+            <button type="submit" className="btn btn-primary" disabled={action.busy !== null || decided.length === 0}>
+              {action.busy ? "送っています…" : "この内容で決める"}
+            </button>
+          )}
         </DialogActions>
       </form>
     </dialog>

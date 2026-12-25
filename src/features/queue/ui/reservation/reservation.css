@@ -55,14 +55,6 @@
     overflow-wrap: anywhere;
   }
 
-  .reservation-error {
-    display: block;
-    margin-top: 2px;
-    font-size: var(--fs-12);
-    color: var(--danger-fg);
-    white-space: pre-wrap;
-  }
-
   .reservation-actions {
     display: flex;
     flex: none;

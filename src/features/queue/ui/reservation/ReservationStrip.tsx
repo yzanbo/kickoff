@@ -49,8 +49,7 @@ export function ReservationStrip({
       </span>
       <span className="reservation-text">
         {view.text}
-        {view.error !== null && <span className="reservation-error">{view.error}</span>}
-        <ErrorText message={action.error} />
+        <ErrorText message={action.error ?? view.error ?? undefined} />
       </span>
       <span className="reservation-actions">
         {view.start && (
