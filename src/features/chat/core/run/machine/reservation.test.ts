@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_OUTBOX, newMessage, restoreOutbox, type Outbox } from "@shared/chat/outbox";
-import { newReservation, RESERVATION_STAGES, RESERVATION_WAITS, reservedRowOf, restoreRow, type MoveReservation, type ReservedRow } from "@shared/chat/reservation";
+import { isUnreadableMove, newReservation, RESERVATION_STAGES, RESERVATION_WAITS, reservedRowOf, restoreRow, type MoveReservation, type ReservedRow } from "@shared/chat/reservation";
 import { step } from "./step";
 import { initialRunState, noCompaction, stopsMidWork, waitsToResume } from "./state";
 import type { ChatRunState, Effect, Env, RunEvent, TurnOutcome, TurnPhase } from "./types";
@@ -161,7 +161,39 @@ test("予約を外したときの後ろの止め方: 前に指示があれば予
   assert.deepEqual(gone([row("前"), reserved(), row("後ろ")]), [[1], false]);
   assert.deepEqual(gone([reserved(), row("後ろ")]), [[], true]);
   assert.deepEqual(gone([row("前"), reserved()]), [[], false]);
-  assert.deepEqual(gone([row("前"), reserved(), row("後ろ")], { paused: true }), [[], true]);
+  assert.deepEqual(gone([row("前"), reserved(), row("後ろ")], { paused: true }), [[1], true]);
+});
+
+test("片付けに失敗した予約は、依頼が古くなっても片付け直さず、人の答えを待つ（失敗のたびに繰り返さない）", () => {
+  const stuck = state([reserved({ wait: "failed", error: "調べられません", cleanup_failed: true, work: { branch: "feat/x" } })]);
+  const old = run(stuck, [{ type: "reserved_stale", id: "予約", notice: "状態が変わりました" }]);
+  assert.deepEqual([old.effects, at(old.s)], [[], "waiting:failed"]);
+  assert.deepEqual(kinds(run(stuck, [cancel]).effects), ["clean_reserved"]);
+});
+
+test("失敗の印を戻すときは、印を付けたときの理由と比べる（片付けの失敗で、行の理由が変わったあとでも戻せる）", () => {
+  const broken = run(run(state([reserved()]), [start, { type: "reserved_progress", id: "予約", patch: { work: { branch: "feat/x" } } }]).s, [failed]).s;
+  const stuck = run(broken, [cancel, { type: "reserved_cleaned", id: "予約", error: "調べられません", notice: null }]).s;
+  const quit = state([restoreRow(reservedRowOf(run(broken, [cancel]).s.outbox.later)!)]);
+  for (const s of [broken, stuck, quit]) {
+    assert.deepEqual(run(s, [start]).effects.filter((e) => e.do === "restore_status"), [{ do: "restore_status", before, error: "作れません" }]);
+  }
+  const gone = run(stuck, [cancel, { type: "reserved_cleaned", id: "予約", error: null, notice: null }]);
+  assert.deepEqual(gone.effects.filter((e) => e.do === "restore_status"), [{ do: "restore_status", before, error: "作れません" }]);
+});
+
+test("保存した形を読めない予約も、作りかけ・新しいチャットの印・画面へ戻す印は残す（やめたときに片付けて文を戻し、移り終えるまで何も始めない）", () => {
+  const saved = reserved({ new_chat: true, from_draft: { titled: true }, renamed: true, stage: "making", work: { branch: "feat/x" }, before });
+  const read = (move: object) => restoreRow({ ...saved, move: move as MoveReservation }) as ReservedRow;
+  for (const broken of [{ ...saved.move, stage: "まだない段階" }, { ...saved.move, to: undefined }, { ...saved.move, wait: "まだない理由" }]) {
+    const { move } = read(broken);
+    assert.deepEqual([move.wait, move.new_chat, move.from_draft, move.renamed, move.work, move.before, isUnreadableMove(move)], ["failed", true, { titled: true }, true, { branch: "feat/x" }, before, true]);
+    assert.deepEqual(kinds(run(state([read(broken)]), [cancel]).effects), ["clean_reserved"]);
+    assert.equal(kinds(run(state([read(broken)]), [{ type: "send", when: "now", message: msg("別の") }]).effects).some((k) => k.startsWith("start:")), false);
+  }
+  // 移り終えていた新しいチャットは、もう初めの場所にいる
+  assert.equal(read({ ...saved.move, stage: "moved", to: null }).move.new_chat, false);
+  for (const nothing of ["こわれた", null, []]) assert.equal(isUnreadableMove(read(nothing as object).move), true);
 });
 
 test("送信待ちから消したときも［やめる］と同じ。すべて消すなら、ほかの行も消す", () => {

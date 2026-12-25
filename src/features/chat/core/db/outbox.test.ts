@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
 import { EMPTY_OUTBOX, type Outbox } from "@shared/chat/outbox";
-import { newReservation, type MoveReservation } from "@shared/chat/reservation";
+import { isUnreadableMove, newReservation, type MoveReservation } from "@shared/chat/reservation";
 import { makeAttachment, makeQueuedMessage } from "@shared/chat/testing";
 import { pauseOutboxes } from "./outbox";
 
@@ -35,6 +35,12 @@ test("出す箱の保存: チャットを消したら一緒に消え、もうな
   assert.equal(store.outbox.list().length, 0);
   store.outbox.save(chat.id, { ...EMPTY_OUTBOX, later: [row("b")] });
   assert.equal(store.outbox.list().length, 0);
+});
+
+test("予約の一覧: 形を読めない予約があっても、移す先のある形にして返す（ほかのチャットの予約の確かめを止めない）", () => {
+  const { store, chat } = setup();
+  store.outbox.save(chat.id, { ...EMPTY_OUTBOX, later: [{ ...row("a"), move: { stage: "waiting", wait: null } as MoveReservation }] });
+  assert.deepEqual(store.outbox.reservations().map(({ chatId, row: r }) => [chatId, isUnreadableMove(r.move), r.move.wait]), [[chat.id, true, "failed"]]);
 });
 
 test("控えに戻したあと: 送信待ちを止める。移り終えていない予約は作りかけの情報を捨てて順番待ちに戻し、移り終えた予約は段階を変えない（もう一度移そうとしないため）", () => {

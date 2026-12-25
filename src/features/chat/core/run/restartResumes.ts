@@ -4,7 +4,8 @@ import { providerCan } from "@shared/ai/providers";
 import { stoppedWorkflows } from "@/features/chat/core/workflowResume";
 import { workflowProgressOf } from "@shared/chat/workflows";
 import { resumeMomentsOf, stoppedSubagentsOf } from "@/features/chat/core/log/restartMoments";
-import type { RestartResume, RestartResumeAction } from "@shared/chat/chatLive";
+import { isBusyPhase, type RestartResume, type RestartResumeAction } from "@shared/chat/chatLive";
+import { liveOf } from "@/features/chat/core/live";
 import type { RunShell } from "./shell";
 import { isMoveRow, publicRow, reservedRowOf } from "@shared/chat/reservation";
 import { restartGate } from "./machine/state";
@@ -80,7 +81,8 @@ export function restartResumes(shell: RunShell) {
           continue;
         }
         if (queued !== resume.queued) shell.dispatch(chatId, { type: "gates", patch: { restart: restartGate(resume.interrupted, queued, reserved) } });
-        out.push({ chat_id: chatId, project_id: chat.project_id, title: chat.title, interrupted: resume.interrupted, queued, reserved, messages: listed ? messages.map(publicRow) : [], stops: listed ? stops : [], ...resumeMomentsOf(store.events.recent(chatId, RESUME_EVENTS)), subagents: resume.interrupted ? stoppedSubagents(chatId) : [], workflows: resume.interrupted ? stoppedWorkflows(store, chatId).map((run) => ({ name: run.name, ...workflowProgressOf(run) })) : [] });
+        const { queue, phase } = liveOf(run);
+        out.push({ chat_id: chatId, project_id: chat.project_id, title: chat.title, interrupted: resume.interrupted, queued, reserved, messages: listed ? messages.map(publicRow) : [], stops: listed ? stops : [], queue: { waiting: queue.waiting, handoff_held: queue.handoff_held }, working: isBusyPhase(phase), ...resumeMomentsOf(store.events.recent(chatId, RESUME_EVENTS)), subagents: resume.interrupted ? stoppedSubagents(chatId) : [], workflows: resume.interrupted ? stoppedWorkflows(store, chatId).map((run) => ({ name: run.name, ...workflowProgressOf(run) })) : [] });
       }
       return out.sort((a, b) => a.chat_id - b.chat_id);
     },

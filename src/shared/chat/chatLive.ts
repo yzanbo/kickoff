@@ -236,6 +236,10 @@ export interface RestartResume {
   /** 送信待ち（並び・一時停止の印は送信待ちの見た目と同じ） */
   messages: QueuedMessage[];
   stops: number[];
+  /** 予約を進められるか（予約の行のボタンは、チャットの画面と同じ決まりで出す。reservationViewOf） */
+  queue: Pick<QueueState, "waiting" | "handoff_held">;
+  /** 別の指示が作業中か（答える前に、自分で送って動かした） */
+  working: boolean;
   /** 止まったところ: 最後の自分の指示・メインエージェントの最後の返答（長ければ頭だけ）・最後に動かしたツール（なければ null） */
   last_prompt: RestartResumeMoment | null;
   last_reply: RestartResumeMoment | null;

@@ -79,6 +79,14 @@ test("移り終えた予約: 送るきっかけがなくなっていれば［送
   assert.equal(view({ stage: "moved" }, { working: true, queue: { waiting: "busy", handoff_held: false } }).start, null);
 });
 
+test("ノートの準備・作業場所の片付けを待つ間は、押しても進まないので、進めるボタンを出さない", () => {
+  for (const waiting of ["note", "workplace"] as const) {
+    const held = view({}, { ahead: 1, queue: { waiting, handoff_held: false } });
+    assert.deepEqual([held.start, held.cancel], [null, "やめる"]);
+    assert.match(held.text, /終わるまで待っています/);
+  }
+});
+
 test("AI の引き継ぎの用意ができるまでは、どの理由で待っていても進めるボタンを出さない。用意ができていれば、前に圧縮・消去があっても出す", () => {
   const held = { waiting: "reservation", handoff_held: true } as const;
   for (const patch of [{ wait: "stopped" }, { wait: "failed" }, { wait: "restarted" }, { wait: "unsent", stage: "moved" }] as const) {

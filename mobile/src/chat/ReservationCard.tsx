@@ -2,7 +2,7 @@
 // 予約を新しく作る・移す先を直すのはパソコンだけ（スマホの［やり直す］は同じ内容でやり直す）
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
-import type { ReservedRow } from "@shared/chat/reservation";
+import { isUnreadableMove, type ReservedRow } from "@shared/chat/reservation";
 import { overtakeNote, RESERVATION_BUSY_NOTE, RESERVATION_LEAVE_NOTE, reservationViewOf, type ReservationContext } from "@shared/chat/reservationView";
 import type { HostSession } from "../state/hostSession";
 import { colors, ui } from "../ui/theme";
@@ -28,7 +28,10 @@ export function ReservationCard({ row, ahead, queue, working, actions }: { row: 
       .catch((e: unknown) => Alert.alert(failed, e instanceof Error ? e.message : String(e)))
       .finally(() => setAsking(false));
   };
-  const { start, cancel, leave } = view;
+  const { cancel, leave } = view;
+  // 移す先を読めない予約は、同じ内容ではやり直せない（コアも断る）
+  const unreadable = isUnreadableMove(row.move);
+  const start = unreadable ? null : view.start;
   const begin = () => {
     const send = () => run("進められませんでした", () => actions!.start(row.id));
     const note = overtakeNote(ahead);
@@ -45,6 +48,7 @@ export function ReservationCard({ row, ahead, queue, working, actions }: { row: 
         <Text style={[ui.text, { flex: 1 }]}>{view.text}</Text>
       </View>
       {view.error !== null && <Text style={ui.error}>{view.error}</Text>}
+      {unreadable && <Text style={ui.muted}>パソコンの Kickoff で移す先を選び直してください</Text>}
       {start?.kind === "retry" && row.move.fix !== null && <Text style={ui.muted}>同じ内容でやり直します。名前や移す先を直すのは、パソコンの Kickoff で行います</Text>}
       {!row.move.move_only && (
         <Text style={ui.muted} numberOfLines={3}>

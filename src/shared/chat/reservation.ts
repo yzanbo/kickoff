@@ -60,6 +60,8 @@ export interface MoveReservation {
   /** 作りかけの情報（登録した側だけが読む。まだ何も作っていなければ null） */
   work: Record<string, unknown> | null;
   before: StatusBefore | null;
+  /** 失敗の印と一緒にチャットへ書いた理由（error は、そのあとの片付けの失敗などで変わる） */
+  marked_error?: string;
   /** ［やめる］で作りかけを片付けられなかった（片付けずに外すことを選べる） */
   cleanup_failed?: boolean;
   /** 移った先が信頼されていない（答えを待たない理由）ので送らなかった。信頼に変わったら、この印のある予約だけを自動で送る */
@@ -135,12 +137,37 @@ function isReadable(move: unknown): move is MoveReservation {
   return place && oneOf(RESERVATION_STAGES, move.stage) && (move.wait === null || oneOf(RESERVATION_WAITS, move.wait));
 }
 
-const UNREADABLE: MoveReservation = {
-  ...newReservation({ to: { kind: "new", branch: null, base: null, path: null, label: "（読めません）" }, from: null, carry: false, new_chat: false, move_only: false }),
-  wait: "failed",
-  error: "予約の内容を読めませんでした。移す先を選び直すか、やめてください",
-  fix: "name",
-};
+const isBefore = (v: unknown): v is StatusBefore => isRecord(v) && typeof v.status === "string";
+
+/**
+ * 形の読めない予約: 移す先を分からないことにして、失敗で止める。読める項目は残す
+ * （捨てると、やめたときに作りかけを片付けず文も戻らない・始まる前の新しいチャットが本体で動く）
+ */
+function salvaged(saved: unknown): MoveReservation {
+  const move = isRecord(saved) ? saved : {};
+  const { from, carry, new_chat, from_draft, move_only, renamed, work, before, marked_error } = move;
+  return {
+    ...newReservation({
+      to: { kind: "new", branch: null, base: null, path: null, label: "（読めません）" },
+      from: typeof from === "string" ? from : null,
+      carry: carry === true,
+      // 移り終えていれば、もう初めの作業場所にいる
+      new_chat: new_chat === true && move.stage !== "moved",
+      move_only: move_only === true,
+      from_draft: isRecord(from_draft) ? { titled: from_draft.titled === true } : null,
+    }),
+    work: isRecord(work) ? work : null,
+    before: isBefore(before) ? before : null,
+    ...(typeof marked_error === "string" ? { marked_error } : {}),
+    ...(renamed === true ? { renamed } : {}),
+    wait: "failed",
+    error: "予約の内容を読めませんでした。移す先を選び直すか、やめてください",
+    fix: "name",
+  };
+}
+
+/** 保存した行の予約を、読める形にする（読めればそのまま） */
+export const readableRow = (row: ReservedRow): ReservedRow => (isReadable(row.move) ? row : { ...row, move: salvaged(row.move) });
 
 /** 移す先の分からない予約か（移す先を選び直さずに進めると、本体へ移って頼む文を送ってしまう） */
 export const isUnreadableMove = ({ to }: Pick<MoveReservation, "to">): boolean => to.kind === "new" && to.path === null;
@@ -152,7 +179,7 @@ export const isUnreadableMove = ({ to }: Pick<MoveReservation, "to">): boolean =
  */
 export function restoreRow(m: QueuedMessage): QueuedMessage {
   if (m.move === undefined) return m;
-  if (!isReadable(m.move)) return { ...m, move: UNREADABLE };
+  if (!isReadable(m.move)) return { ...m, move: salvaged(m.move) };
   const { untrusted: _asked, ...move } = m.move;
   const { stage, wait } = move;
   if (wait === "cancelling" && stage !== "moved") return { ...m, move: { ...move, wait: "failed", error: "取りやめている途中で、アプリが終了しました", cleanup_failed: true } };

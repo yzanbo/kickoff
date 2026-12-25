@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { QueuedMessage } from "@shared/chat/types";
 import type { Outbox } from "@shared/chat/outbox";
-import { reservedRowOf, type ReservedRow } from "@shared/chat/reservation";
+import { readableRow, reservedRowOf, type ReservedRow } from "@shared/chat/reservation";
 import { bit } from "@/foundation/core/db/common";
 
 /** 作業場所を移す予約のある行だけを選ぶ条件 */
@@ -40,7 +40,7 @@ export function createOutboxStore(db: DatabaseSync) {
       const rows = db.prepare(`SELECT chat_id, later FROM chat_outbox WHERE ${HAS_RESERVATION}`).all() as { chat_id: number; later: string }[];
       return rows.flatMap(({ chat_id, later }) => {
         const row = reservedRowOf(JSON.parse(later) as QueuedMessage[]);
-        return row ? [{ chatId: chat_id, row }] : [];
+        return row ? [{ chatId: chat_id, row: readableRow(row) }] : [];
       });
     },
     /** 1 つのチャットの保存した箱（なければ undefined） */

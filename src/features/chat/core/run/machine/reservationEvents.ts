@@ -95,7 +95,7 @@ function startOf(s: ChatRunState, e: Extract<ReservedEvent, { type: "reserved_st
   if (!providerHandoffAllows(env.providerHandoff)) return reject(s, effects, 409, "AI の引き継ぎを確認するまで始められません");
   const ahead = s.outbox.later.indexOf(row);
   if (ahead > 0 && !e.confirmed) return reject(s, effects, 409, `予約より前にある ${ahead} 件の指示は、移った先で動くことになります。確かめてから始めてください`);
-  if (row.move.before) effects.push({ do: "restore_status", before: row.move.before, error: row.move.error });
+  restoreStatus(row, effects);
   s = { ...s, outbox: moveReservedTop(s.outbox, row.id) };
   if (row.move.stage === "moved") return parked(pumpLater(patchReserved(s, row.id, { wait: null, error: null, untrusted: false }), env, effects));
   // 作りかけ（work）は、用意に入ってから片付ける
@@ -133,19 +133,24 @@ function cleaning(s: ChatRunState, row: ReservedRow, notice: string | null, effe
 
 /**
  * 順番や人の答えを待っている間に、頼んだときの依頼でなくなった（ほかで状態を移した・頼み直した）。用意の途中・送っているところ・取りやめている途中なら何もしない
- * （用意と送るのは、送る直前の照らし合わせが外す）
+ * （用意と送るのは、送る直前の照らし合わせが外す）。片付けに失敗した予約も、人の答えを待つ（印を登録した機能は変わるたびに呼ぶので、片付けをまた始めると、失敗のたびに繰り返す）
  */
 function outdated(s: ChatRunState, { id, notice }: Extract<ReservedEvent, { type: "reserved_stale" }>, effects: Effect[]): ChatRunState {
   const row = rowOf(s, id);
-  if (!row || row.move.wait === "cancelling" || (s.phase.kind === "preparing" && s.phase.why === "reserved_move")) return s;
+  if (!row || row.move.wait === "cancelling" || row.move.cleanup_failed || (s.phase.kind === "preparing" && s.phase.why === "reserved_move")) return s;
   return row.move.stage === "moved" || row.move.work === null ? stale(s, row, notice, effects) : cleaning(s, row, notice, effects);
+}
+
+/** 用意に失敗したときに付けたチャットの印を戻す（印を付けたときの理由を渡し、間に別の作業が終わっていれば戻さない） */
+function restoreStatus({ move }: ReservedRow, effects: Effect[]): void {
+  if (move.before) effects.push({ do: "restore_status", before: move.before, error: move.marked_error ?? move.error });
 }
 
 /** 予約を外し、後ろの指示を止める（用意の間の預かりも、先に後ろへ移す） */
 function removed(s: ChatRunState, row: ReservedRow, why: ReservedGone["why"], effects: Effect[], leftover: string | null = null): ChatRunState {
   s = parked(s);
   const { box, held } = dropReserved(s.outbox, row.id);
-  if (row.move.before) effects.push({ do: "restore_status", before: row.move.before, error: row.move.error });
+  restoreStatus(row, effects);
   effects.push({ do: "reserved_gone", gone: { item: row, why, moved: row.move.stage === "moved", leftover } });
   if (held) effects.push({ do: "record", kind: "notice", message: HELD_BEHIND });
   s = { ...s, outbox: box };
@@ -161,7 +166,7 @@ function stale(s: ChatRunState, row: ReservedRow, notice: string, effects: Effec
 function failed(s: ChatRunState, row: ReservedRow, { error, fix, before }: { error: string; fix: MoveReservation["fix"]; before: StatusBefore }, effects: Effect[]): ChatRunState {
   effects.push({ do: "reserved_failed", message: error });
   // 預かりは、行が先頭に固定されている間に後ろへ移す（順番待ちに戻してからだと、預かりが前に入る）
-  return patchReserved(parked(idle(s)), row.id, { stage: "waiting", wait: "failed", error, fix, before });
+  return patchReserved(parked(idle(s)), row.id, { stage: "waiting", wait: "failed", error, fix, before, marked_error: error });
 }
 
 /** 用意が終わった（移り終えた・失敗した・取りやめた・依頼が古かった） */

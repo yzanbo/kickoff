@@ -187,7 +187,7 @@ export function pauseBehindReserved(box: Outbox): Outbox {
 
 /**
  * 作業場所を移す予約を外す。後ろの指示は、移ったあとの作業を前提に書いたものなので止めておく: 前に指示がなければ全体を止め、
- * あれば予約のあった位置に線を入れる（全体を止めると、前の指示も止まる）。後ろになければ何も止めない（線だけが残ると、あとから足した関係のない指示が止まる）
+ * あれば予約のあった位置に線を入れる（全体を止めると、前の指示も止まる。一時停止中でも入れる = ［自動で送る］で、前の指示に続けて後ろまで動かさない）。後ろになければ何も止めない（線だけが残ると、あとから足した関係のない指示が止まる）
  */
 export function dropReserved(box: Outbox, id: string): { box: Outbox; held: boolean } {
   const at = box.later.findIndex((m) => m.id === id);
@@ -195,7 +195,7 @@ export function dropReserved(box: Outbox, id: string): { box: Outbox; held: bool
   const left = setLater(box, box.later.filter((m) => m.id !== id));
   if (at === left.later.length) return { box: left, held: false };
   if (at === 0) return { box: setPaused(left, true), held: true };
-  return { box: left.paused || left.stops.includes(at) ? left : setStops(left, [...left.stops, at]), held: true };
+  return { box: left.stops.includes(at) ? left : setStops(left, [...left.stops, at]), held: true };
 }
 
 /**

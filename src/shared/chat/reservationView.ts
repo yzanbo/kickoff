@@ -99,7 +99,9 @@ function viewOf(row: ReservedRow, { queue, ahead, working }: ReservationContext)
   if (stage !== "waiting") return view(makingText(row), { working: true });
   // 引き継ぎの用意ができているのに "handoff" なのは、前に並んだ圧縮・消去が引き継ぎを待っているとき（予約は先に進められる）
   const behindAction = waiting === "handoff" && !queue.handoff_held;
-  if (held !== null && !behindAction) return view(`${held}（${place}へ移る予約）`, start("start"));
+  // ノートの準備・作業場所の片付けの間は、押しても始まらない
+  const stuck = waiting === "note" || waiting === "workplace";
+  if (held !== null && !behindAction) return view(`${held}（${place}へ移る予約）`, stuck ? {} : start("start"));
   // 作業していないのに待つ理由がないのは、動くきっかけがなくなったとき（前の指示を消した・送る準備の間に止めたなど）
   if (!working && (waiting === null || behindAction)) return view(`${place}へ移る予約が止まっています`, start("start"));
   return view(ahead > 0 ? `前の ${ahead} 件が済んだら、${place}へ移ります` : `作業が終わったら、${place}へ移ります`);
