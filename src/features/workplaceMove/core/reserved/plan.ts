@@ -7,6 +7,7 @@ import { workdirOf, type PlannedMove } from "@/features/chat/core/index";
 import { keepBase } from "@/features/workplaceMove/core/moveBase";
 import { CARRY_ONLY_NEW, otherPlace, requireCarriable, workplaceMoveRefusal, type WorkplaceUserMoveDeps } from "@/features/workplaceMove/core/userMove";
 import { Invalid } from "@/foundation/core/errors";
+import { cutOffWorktree } from "@/foundation/core/workplace/cutOff";
 import { caseTwinProblem, hasRef, shaOf } from "@/foundation/core/workplace/reads";
 import { branchHolder, newWorktreeProblem, worktreePathFor, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import { readWork } from "./work";
@@ -18,7 +19,12 @@ async function checkoutPlace(repo: string, branch: string, unfinished: boolean):
   if (!(await hasRef(repo, localRef(branch)))) throw new Invalid(`ブランチ「${branch}」が見つかりません。作業場所を選び直してください`);
   const holder = await branchHolder(repo, branch);
   if (!holder || holder.prunable) return null;
-  if (holder.root === (await worktreeRootFor(repo, branch))) return unfinished ? null : holder.path;
+  if (holder.root === (await worktreeRootFor(repo, branch))) {
+    if (unfinished) return null;
+    // 欠けたファイルがあるまま使うと、「消した」ものとしてコミットしうる
+    if ((await cutOffWorktree(repo, holder.root)) !== null) throw new Invalid(`ブランチ「${branch}」のワークツリーは、作る途中か消す途中で止まっています: ${holder.root}。片付けるか、別の名前にしてください`);
+    return holder.path;
+  }
   throw new Invalid(`ブランチ「${branch}」は${holder.main ? "本体" : `ワークツリー（${holder.root}）`}で使っているので、取り出せません。別の名前にしてください`);
 }
 

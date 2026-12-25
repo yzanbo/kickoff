@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
+import { markRemoving, REMOVING, type OwnWrites } from "./cutOff";
 import { git } from "./git";
 import { branchMatcher, caseTwinProblem, gitPrefix, hasRef, isBranchName } from "./reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
@@ -216,38 +217,17 @@ export async function worktreeMoves(oldRepo: string, newRepo: string): Promise<M
 /** ワークツリーを作る・消す Git の時間切れ（ミリ秒）。ファイルの多いリポジトリや node_modules では、ふつうの 30 秒を超える。途中で切ると、中身の欠けたワークツリーが残る */
 export const WORKTREE_TIMEOUT_MS = 10 * 60_000;
 
-/** 消し始めたことを覚えるロックの理由（Git の中に残るので、途中でアプリが終了しても、欠けたのが Kickoff の消しかけだと分かる） */
-const REMOVING = "kickoff-removing";
-
-/**
- * 途中で切れたワークツリーか: adding = 作っている途中（git worktree add は、取り出し終えるまで「initializing」のロックを付ける）・removing = removeWorktree が消している途中。
- * どちらでもなければ null（利用者のロックは理由が違う）。root はワークツリーの一番上のフォルダ
- */
-export async function cutOffWorktree(repo: string, root: string): Promise<"adding" | "removing" | null> {
-  const blocks = (await git(repo).run(["worktree", "list", "--porcelain"], { env: { LC_ALL: "C" } })).split("\n\n").map((block) => block.split("\n"));
-  const lines = blocks.find((block) => block.includes(`worktree ${root}`)) ?? [];
-  if (lines.includes("locked initializing")) return "adding";
-  return lines.includes(`locked ${REMOVING}`) ? "removing" : null;
-}
-
-/** 消しかけの印を外す（もう消さないと決めたとき。残すと、利用者が片付けるときに「ロックされている」と断られる） */
-export async function releaseRemoving(repo: string, target: string): Promise<void> {
-  const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
-  if (worktree && (await cutOffWorktree(repo, worktree.root)) === "removing") await git(repo).run(["worktree", "unlock", worktree.root]);
-  forgetWorktrees(repo);
-}
-
 /**
  * ワークツリーを消す（本体は消せない。force: コミットしていない変更があっても消す。halfMade: 作っている途中のロックが残っていても消す）。作りかけを取り消すときに使う（利用者の片付けは、ゴミ箱へ移す worktrees の WorktreeRemover）。
- * force なら、途中で切れてももう一度呼べば続きから消せるよう、消し始めの印を付ける（切れた・消せなかったら残る。もう消さないなら releaseRemoving）。
+ * force なら、途中で切れてももう一度呼べば続きから消せるよう、消し始めの印を付ける（切れた・消せなかったら残る。もう消さないなら releaseCutOff）。own = 作るときに Kickoff が書くもの（控えに入れない）。
  * deleteBranch なら、取り出していたブランチも -D で消す（プッシュしていないコミットがあっても消すので、確かめてから呼ぶ）
  */
-export async function removeWorktree(repo: string, target: string, { force = false, halfMade = false, deleteBranch = false } = {}): Promise<GitWorktree[]> {
+export async function removeWorktree(repo: string, target: string, { force = false, halfMade = false, deleteBranch = false, own = () => false }: { force?: boolean; halfMade?: boolean; deleteBranch?: boolean; own?: OwnWrites } = {}): Promise<GitWorktree[]> {
   const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   if (worktree.main) throw new Invalid("本体のフォルダは消せません");
   const { root, branch } = worktree;
-  const unlocked = halfMade || (force && ((await cutOffWorktree(repo, root)) === "removing" || (await git(repo).ok(["worktree", "lock", "--reason", REMOVING, root]))));
+  const unlocked = force && (await markRemoving(repo, root, { halfMade, own }));
   // 「.git」から消えていると、git worktree remove は「ワークツリーではない」と断る（フォルダごとなければ通る）
   if (unlocked && !existsSync(path.join(root, ".git"))) await fs.rm(root, { recursive: true, force: true });
   await git(repo, { timeout: WORKTREE_TIMEOUT_MS }).run(["worktree", "remove", ...(force || unlocked ? ["--force"] : []), ...(unlocked ? ["--force"] : []), root]);

@@ -16,7 +16,7 @@ export interface MoveWork {
   branch: string;
   /** 作業するフォルダ（チャットの worktree_path になる） */
   folder: string;
-  /** 作った（作る）もの。消してよいのは branched だけ */
+  /** 作った（作る）もの。ブランチごと消してよいのは branched だけ。checked_out は、用意の途中ならワークツリーだけを消す */
   how: WorktreeHow;
   /** 取り出したコミット（まだコミットのないリポジトリ・もうあるワークツリーを使ったなら null） */
   sha: string | null;

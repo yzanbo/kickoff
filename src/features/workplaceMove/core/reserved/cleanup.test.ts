@@ -9,7 +9,7 @@ import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
 import { worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { chatOf } from "@/features/chat/core/testing";
 import { mainChat } from "@/features/workplaceMove/core/testing";
-import { cleanupWork, leaveWork } from "./cleanup";
+import { cleanupForRetry, cleanupWork, leaveWork } from "./cleanup";
 import { makeSteps } from "./run";
 import { readWork, type MoveWork } from "./work";
 
@@ -34,7 +34,13 @@ async function crashed(files: Record<string, string>, { change = () => {}, carry
   const folder = await worktreePathFor(repo, BRANCH);
   /** 作ったワークツリーへ移る予約をしている、ほかのチャット */
   const moving = { by: null as string | null };
-  const deps = { store: ctx.store, terminals: () => null, moveBases: { reservedBy: async () => null, movingTo: () => moving.by }, workplace: ctx.k.workplace, now: () => 0 };
+  /** 予約の元のブランチを調べる所の失敗 */
+  const broken = { bases: false };
+  const reservedBy = async () => {
+    if (broken.bases) throw new Error("読めません");
+    return null;
+  };
+  const deps = { store: ctx.store, terminals: () => null, moveBases: { reservedBy, movingTo: () => moving.by }, workplace: ctx.k.workplace, now: () => 0 };
   let saved = "null";
   const save = (work: MoveWork | null) => {
     saved = JSON.stringify(work);
@@ -52,6 +58,9 @@ async function crashed(files: Record<string, string>, { change = () => {}, carry
     folder,
     work,
     moving,
+    broken,
+    lockFile: () => path.join(gitIn(folder)("rev-parse", "--absolute-git-dir").trim(), "locked"),
+    retry: (branch: string, change: Partial<MoveWork> = {}) => cleanupForRetry(deps, { repo_path: repo }, { ...work, ...change }, branch),
     clean: (change: Partial<MoveWork> = {}, repoPath = repo) => cleanupWork(deps, { repo_path: repoPath }, { ...work, ...change }),
     branches: () => git("branch", "--list", BRANCH).trim(),
     read: (name: string) => fs.readFileSync(path.join(repo, name), "utf8"),
@@ -240,4 +249,106 @@ test("片付けずに外すときは、ワークツリーと変更の場所を�
   const text = await leaveWork(t.repo, t.work);
   assert.ok(text.includes(t.folder) && text.includes(t.work.carry!.tag), text);
   assert.doesNotMatch(t.git("worktree", "list", "--porcelain"), /locked/);
+});
+
+/** 変更を持っていき、post-checkout のフックが無視するフォルダを作ったワークツリーで、消すのに 1 回失敗したところ */
+async function failedOnce() {
+  const t = await crashed(
+    { "a.txt": "a\n", ".gitignore": "dist/\n" },
+    {
+      change: (repo) => {
+        fs.mkdirSync(path.join(repo, ".git", "hooks"), { recursive: true });
+        fs.writeFileSync(path.join(repo, ".git", "hooks", "post-checkout"), "#!/bin/sh\nmkdir -p dist\necho x > dist/out.js\n", { mode: 0o755 });
+        fs.writeFileSync(path.join(repo, "a.txt"), "mine\n");
+        fs.writeFileSync(path.join(repo, "new.txt"), "new\n");
+      },
+    },
+  );
+  const pass = failingGit("*worktree\\ remove*");
+  assert.deepEqual([(await t.clean()).done, t.read("a.txt"), t.read("new.txt")], [false, "mine\n", "new\n"]);
+  pass();
+  return t;
+}
+
+test("変更を持っていったワークツリーを消すのに失敗しても、Kickoff が入れた変更とフックの作ったものは手が入ったうちに数えず、続きから消す", async () => {
+  const t = await failedOnce();
+  // 途中まで消えている（.gitignore が先に消えると、無視していたものが新しいファイルに見える）
+  for (const name of ["a.txt", ".gitignore"]) fs.rmSync(path.join(t.folder, name));
+  assert.deepEqual([await t.clean(), t.branches(), fs.existsSync(t.folder)], [CLEAN, "", false]);
+});
+
+test.each([
+  ["持っていったファイルを直した", (folder: string) => fs.writeFileSync(path.join(folder, "new.txt"), "直した\n")],
+  ["無視するフォルダに足した", (folder: string) => fs.writeFileSync(path.join(folder, "dist", "mine.js"), "自分の\n")],
+  ["ステージした", (folder: string) => void gitIn(folder)("add", "new.txt")],
+])("消すのに失敗したあとで%sなら、残す", async (_name, touch) => {
+  const t = await failedOnce();
+  touch(t.folder);
+  assert.match((await t.clean()).note ?? "", /消さずに残しました/);
+  assert.ok(fs.existsSync(path.join(t.folder, "new.txt")));
+});
+
+test("取り出している途中で切れたところへ置いたファイルと、直したファイルがあれば残し、画面から片付けられるように印を外す", async () => {
+  const t = await crashed({ "a.txt": "a\n", "b.txt": "b\n" }, { stopAt: () => true });
+  t.git("worktree", "add", "-q", "-b", BRANCH, t.folder);
+  const index = path.join(path.dirname(t.lockFile()), "index");
+  const [mine, a, b] = ["mine.txt", "a.txt", "b.txt"].map((name) => path.join(t.folder, name));
+  // 索引は、取り出し終えるまでできない
+  fs.rmSync(index);
+  fs.rmSync(b);
+  for (const how of ["branched", "checked_out"] as const) {
+    for (const [file, text] of [[mine, "自分の\n"], [a, "直した\n"]] as const) {
+      fs.writeFileSync(t.lockFile(), "initializing");
+      fs.writeFileSync(file, text);
+      const { note, done } = await t.clean({ how });
+      assert.deepEqual([done, /消さずに残しました.*足りないファイル/.test(note ?? "") || /残しました.*足りないファイル/.test(note ?? ""), fs.existsSync(file)], [true, true, true], note ?? "");
+      assert.doesNotMatch(t.git("worktree", "list", "--porcelain"), /locked/);
+      if (file === mine) fs.rmSync(file);
+      else fs.writeFileSync(file, "a\n");
+    }
+  }
+  fs.writeFileSync(t.lockFile(), "initializing");
+  assert.deepEqual([await t.clean(), t.branches(), fs.existsSync(t.folder)], [CLEAN, "", false]);
+});
+
+test("取り出しの途中のものを消している間に切れて、「.git」が先に消えていても、続きから消す", async () => {
+  const t = await crashed({ "a.txt": "a\n", "b.txt": "b\n" }, { stopAt: () => true });
+  t.git("worktree", "add", "-q", "-b", BRANCH, t.folder);
+  fs.writeFileSync(t.lockFile(), "initializing");
+  const pass = failingGit("*worktree\\ remove*");
+  assert.equal((await t.clean()).done, false);
+  pass();
+  for (const name of [".git", "a.txt"]) fs.rmSync(path.join(t.folder, name));
+  assert.deepEqual([await t.clean(), t.branches(), fs.existsSync(t.folder)], [CLEAN, "", false]);
+});
+
+test("中を調べられなければ、手が入ったとも片付いたとも決めず、理由を添えて、あとでもう一度片付ける", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { carry: false });
+  const failed = /ワークツリー（feat\/x）を消せませんでした/;
+  for (const change of [{}, { ready: false, mark: null }]) {
+    const pass = failingGit("*status*");
+    const { note, done } = await t.clean(change);
+    assert.deepEqual([done, failed.test(note ?? "")], [false, true], note ?? "");
+    pass();
+  }
+  t.broken.bases = true;
+  const { note, done } = await t.clean();
+  assert.deepEqual([done, failed.test(note ?? ""), note?.includes("読めません")], [false, true, true], note ?? "");
+  t.broken.bases = false;
+  assert.deepEqual(await t.clean(), CLEAN);
+});
+
+test("やり直すとき、同じ名前の作りかけに手が入っていれば、場所を伝えて止まる。別の名前なら残して進み、用意の済んだもうあるブランチはそのまま使う", async () => {
+  const t = await crashed({ "a.txt": "a\n", "b.txt": "b\n" }, { carry: false });
+  const half = { how: "checked_out", ready: false, mark: null } as const;
+  assert.deepEqual(await t.retry(BRANCH, { how: "checked_out" }), CLEAN);
+  fs.writeFileSync(path.join(t.folder, "a.txt"), "直した\n");
+  for (const change of [half, {}]) {
+    const stuck = await t.retry(BRANCH, change);
+    assert.deepEqual([stuck.done, stuck.fix, stuck.note?.includes(t.folder), /別の名前/.test(stuck.note ?? "")], [false, "name", true, true], stuck.note ?? "");
+    const other = await t.retry("feat/y", change);
+    assert.deepEqual([other.done, /残しました/.test(other.note ?? "")], [true, true]);
+  }
+  fs.writeFileSync(path.join(t.folder, "a.txt"), "a\n");
+  assert.deepEqual([await t.retry(BRANCH, half), fs.existsSync(t.folder)], [CLEAN, false]);
 });

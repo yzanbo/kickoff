@@ -7,8 +7,9 @@ import { makeWorktree } from "@shared/foundation/testing/data";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { failingGit } from "@/foundation/core/testing/failingGit";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { cutOffWorktree, releaseCutOff } from "./cutOff";
 import { branchMatcher } from "./reads";
-import { branchesInUse, branchHolder, cutOffWorktree, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, releaseRemoving, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
+import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
 
 test("deepestWorkplace: いちばん深い作業場所。末尾の / や似た名前のフォルダで間違えない", () => {
   const wps = [{ path: "/r/app" }, { path: "/r/app/.wt/feat" }, { path: "/r/app-2" }];
@@ -151,7 +152,8 @@ test("消している途中で切れたワークツリーは、もう一度呼�
   assert.equal(await cutOffWorktree(repo, cut), "removing");
   await removeWorktree(repo, cut, { force: true, deleteBranch: true });
   assert.deepEqual([fs.existsSync(cut), git("branch", "--list", "cut")], [false, ""]);
-  await releaseRemoving(repo, kept);
+  await releaseCutOff(repo, kept, { adding: false });
+  forgetWorktrees(repo);
   assert.equal((await listWorktrees(repo)).find((w) => w.path === kept)?.locked, false);
 });
 

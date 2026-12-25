@@ -51,8 +51,8 @@ export function reservedWork(shell: RunShell, { rowOf, statusOf, closing }: Rese
       const mover = requireMover(shell);
       let { move } = item;
       if (move.work !== null) {
-        const { note, done } = await mover.cleanup(chat, move);
-        if (!done) return cut(note ?? "前に作りかけたワークツリーを片付けられませんでした", null);
+        const { note, done, fix } = await mover.cleanup(chat, move, true);
+        if (!done) return cut(note ?? "前に作りかけたワークツリーを片付けられませんでした", fix ?? null);
         if (note) noteLeftover(chatId, note);
         move = { ...move, work: null };
         save({ work: null });

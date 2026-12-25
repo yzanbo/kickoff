@@ -28,8 +28,11 @@ export interface ReservedMover {
   plan(project: Project, chat: Chat | null, body: ReserveMoveBody, retry?: MoveReservation): Promise<PlannedMove>;
   /** 用意して移す。失敗・取りやめなら、作ったものを片付けてから投げる（直せる所が分かれば ReservedMoveError） */
   run(chat: Chat, move: MoveReservation, hooks: ReservedMoveHooks): Promise<void>;
-  /** 作りかけの片付け。note = 残したものを伝える文。done が false なら、調べられなかった（work を残し、あとでもう一度片付ける） */
-  cleanup(chat: Chat, move: MoveReservation): Promise<{ note: string | null; done: boolean }>;
+  /**
+   * 作りかけの片付け。note = 残したものを伝える文。done が false なら、調べられなかった（work を残し、あとでもう一度片付ける）。
+   * retry = このあと move.to で作り直す（同じ名前の作りかけに手が入っていれば、done: false と、直せる所 fix で止める）
+   */
+  cleanup(chat: Chat, move: MoveReservation, retry?: boolean): Promise<{ note: string | null; done: boolean; fix?: ReservationFix }>;
   /** 作りかけを片付けずにあきらめる。残っているかもしれないワークツリーと変更の場所を伝える文 */
   leave(chat: Chat, move: MoveReservation): Promise<string>;
 }
