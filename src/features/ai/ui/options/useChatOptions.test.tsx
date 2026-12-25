@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test, vi } from "vitest";
+import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { ChatOptions, ProviderId } from "@shared/settings/types";
 import { settingsStore } from "@/foundation/ui/settings/appSettings";
 import { mount, run } from "@/foundation/ui/testing/render";
@@ -6,8 +7,9 @@ import { useChatOptions, type ChatOptionsState } from "./useChatOptions";
 
 const rest = { effort: null, permission_mode: "default", fast_mode: false, ultracode: false, workflow_size: null, auto_compact_tokens: null } as const;
 // 設定で決めた Codex の既定は mini。モデルの一覧の既定は big
+const settings = { provider_chat_defaults: { claude: { model: "opus", ...rest }, codex: { model: "mini", ...rest } } } as unknown as AppSettings;
 const answers: Record<string, unknown> = {
-  "/api/settings": { provider_chat_defaults: { claude: { model: "opus", ...rest }, codex: { model: "mini", ...rest } } },
+  "/api/settings": settings,
   "/api/projects": [],
   "/api/providers/codex/models": [
     { value: "big", label: "big", efforts: ["low"], is_default: true },
@@ -19,10 +21,10 @@ const answers: Record<string, unknown> = {
 async function setup() {
   vi.stubGlobal("fetch", async (input: string) => Response.json(answers[String(input).split("?")[0]] ?? [], { status: 200 }));
   const before = settingsStore.get().data;
-  await settingsStore.reload();
-  onTestFinished(() => {
-    if (before) settingsStore.set(before);
-  });
+  // 読み込みを待たずに入れる（ほかのファイルが残した読み込みを待たない）
+  settingsStore.set(settings);
+  // 前の値がなければ、次に使うときに読み直させる
+  onTestFinished(() => (before ? settingsStore.set(before) : settingsStore.invalidate()));
   return async (initial?: ChatOptions) => {
     let provider: ProviderId = "codex";
     let now!: ChatOptionsState;

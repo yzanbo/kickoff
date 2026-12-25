@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import type { GitCommit, GitFileChange } from "@shared/git/types";
 import { swapContributions } from "@/foundation/ui/points";
+import { heldResponse } from "@/foundation/ui/testing/heldFetch";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { mount, run } from "@/foundation/ui/testing/render";
 import { CommitView } from "./CommitView";
@@ -19,7 +20,7 @@ async function openCommit() {
   vi.stubGlobal("fetch", async (url: string) => {
     const path = String(url);
     if (/\/git\/commits\/[^/]+$/.test(path.split("?")[0])) return Response.json({ body: "", committer: "a", committed_at: "2026-01-01T00:00:00Z", files: changes("a.txt", "b.txt", "c.txt") });
-    return new Promise<Response>(() => {});
+    return heldResponse();
   });
   const props = { commit: commitOf("1111111111"), focus: null as FileFocus | null };
   const m = await mount(() => (
@@ -72,7 +73,7 @@ test("コミットの詳細: 近道で頼まれたら「変更」のタブでそ
 test("比べる表示: 読み直しても選んだファイルを残し、なくなったら 1 つ目に移って、戻ってきても移らない", async () => {
   onTestFinished(swapContributions([]));
   let files = changes("a.txt", "b.txt");
-  vi.stubGlobal("fetch", async (url: string) => (String(url).split("?")[0].endsWith("/git/compare") ? Response.json({ files }) : new Promise<Response>(() => {})));
+  vi.stubGlobal("fetch", async (url: string) => (String(url).split("?")[0].endsWith("/git/compare") ? Response.json({ files }) : heldResponse()));
   let version = 1;
   const m = await mount(() => <CompareView projectId={9245} compare={{ from: commitOf("1111111111"), to: null } as never} view={{ view: "diff", setView: () => {} }} version={version} onClose={() => {}} />);
   const shows = (path: string) => vi.waitFor(() => expect(selectedIn(m.host)).toContain(path));

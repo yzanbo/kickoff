@@ -3,6 +3,7 @@ import { makeWorktreePrNotice } from "@shared/git/testing";
 import type { WorktreePrNotice } from "@shared/git/types";
 import { openPrNotice, worktreePrsStore } from "@/features/worktrees/ui";
 import { swapContributions } from "@/foundation/ui/points";
+import { heldResponse } from "@/foundation/ui/testing/heldFetch";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { mount, run } from "@/foundation/ui/testing/render";
 import { PrNoticeHost, PrNoticeRequestHost } from "./PrNoticeHost";
@@ -11,7 +12,7 @@ installMemoryStorage();
 
 async function open(notices: WorktreePrNotice[], Host = PrNoticeHost) {
   onTestFinished(swapContributions([]));
-  vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+  vi.stubGlobal("fetch", heldResponse);
   worktreePrsStore.set(notices);
   onTestFinished(() => worktreePrsStore.set([]));
   const m = await mount(() => <Host />, { strict: true });

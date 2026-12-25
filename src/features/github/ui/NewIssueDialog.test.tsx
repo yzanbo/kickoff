@@ -2,6 +2,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { DialogHost } from "@/foundation/ui/kit/openDialog";
 import { swapContributions } from "@/foundation/ui/points";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
+import { heldResponse } from "@/foundation/ui/testing/heldFetch";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { mount, run } from "@/foundation/ui/testing/render";
 import { openNewIssue } from "./NewIssueDialog";
@@ -13,7 +14,7 @@ const PROJECT = 9256;
 
 test("「issue にする」の文は、残っていた書きかけの後ろに 1 回だけ足す。閉じたら書きかけを残さない", async () => {
   onTestFinished(swapContributions([]));
-  vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+  vi.stubGlobal("fetch", heldResponse);
   // 書いた所の覚え（useFieldMemory）が、欄が見える所に来るのを見張る
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   const body = storage.settings.newIssueBody(PROJECT);

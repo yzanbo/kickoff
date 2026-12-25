@@ -6,6 +6,7 @@ import { dbSurfaceKey, type DbSurface } from "@/features/database/ui/state/surfa
 import { storage } from "@/features/database/ui/storage";
 import { swapContributions } from "@/foundation/ui/points";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
+import { heldResponse } from "@/foundation/ui/testing/heldFetch";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { mount, run } from "@/foundation/ui/testing/render";
 import { DatabaseClient } from "./DatabaseClient";
@@ -28,7 +29,7 @@ async function open(tabs: DbClientTab[]) {
     if (path.endsWith("/rows")) return Response.json({ columns: [{ name: "id", type: "int" }], rows: [[1]], truncated: false, affected: null, duration_ms: 1, in_transaction: false });
     if (path.endsWith("/table")) return Response.json({ kind: "table", columns: [], indexes: [], foreign_keys: [], referenced_by: [], triggers: [], ddl: null, estimated_rows: null, size_bytes: null, comment: null });
     // 左の木の中身などは読み終わらないままにする
-    return new Promise<Response>(() => {});
+    return heldResponse();
   });
   writeSetting(storage.settings.tabs(surfaceKey), { tabs, active: tabs[0].key });
   const selected: number[] = [];

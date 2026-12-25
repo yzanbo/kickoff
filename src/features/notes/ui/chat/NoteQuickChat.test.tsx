@@ -4,6 +4,7 @@ import type { Chat } from "@shared/chat/types";
 import type { DraftRestrictionsState } from "@/features/chat/ui";
 import { publishServerEvent } from "@/foundation/ui/api/events";
 import { swapContributions } from "@/foundation/ui/points";
+import { heldResponse } from "@/foundation/ui/testing/heldFetch";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { mount, run } from "@/foundation/ui/testing/render";
 import { NoteQuickChat } from "./NoteQuickChat";
@@ -20,7 +21,7 @@ beforeEach(() => {
   // チャットの一覧と停止の頼みだけに答える（ほかの読み込みは待たせたままにする）
   vi.stubGlobal("fetch", (url: string) => {
     if (url.endsWith("/api/chats")) return Promise.resolve(Response.json([WORKING]));
-    return url.endsWith("/cancel") ? Promise.resolve(cancel()) : new Promise(() => {});
+    return url.endsWith("/cancel") ? Promise.resolve(cancel()) : heldResponse();
   });
   // jsdom にはない（入力欄の見張りが呼ぶ）
   vi.stubGlobal(
