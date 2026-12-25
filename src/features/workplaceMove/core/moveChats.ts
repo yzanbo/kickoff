@@ -4,7 +4,7 @@
 // 3. 移したあと: 上の機能に知らせ、古い会話記録をゴミ箱へ入れる。ここからは、何が失敗しても移したことを取り消さない
 // 全員の用意が済んでから書くので、途中で Kickoff が止まっても・1 件でも書けなくても、1 件も移らない（子チャットだけがほかのプロジェクトに残らない）
 import type { Actor } from "@shared/foundation/actors";
-import type { WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
+import type { CarrySkipped, WorkplaceCarry, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import { NO_COMPACT_MEASURE, NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { replaceSession, resumePointBefore, workdirOf, type ChatStoreDeps, type SessionCopyStores, type SessionTrash } from "@/features/chat/core/index";
@@ -45,6 +45,8 @@ export interface WorkplaceMoveInput {
   carriedFiles?: string[];
   /** 持っていった変更がぶつかった・ステージが外れた（そのまま入ったなら null） */
   carry?: WorkplaceCarry | null;
+  /** 変更を持っていく予約だったのに、持っていかなかった理由 */
+  carrySkipped?: CarrySkipped;
   /** 変更を持っていったとき、元の作業場所に残った、中の別のリポジトリ（サブモジュールなど） */
   submodulesLeft?: string[];
   /** 変更を持っていったとき、元の作業場所から外せず、両方にある新しいファイル */
@@ -53,9 +55,9 @@ export interface WorkplaceMoveInput {
   backedUp?: boolean;
   /** ワークツリーを片付けたとき、消す直前に確かめたそのワークツリーのブランチ（ブランチから外れていれば null で、チャットが最後に作業したブランチを使う） */
   finishedBranch?: string | null;
-  /** 元の作業場所で動いている内蔵ターミナル（AI が移したとき、区切りと知らせに書く） */
+  /** 元の作業場所で動いている内蔵ターミナル（予約で移したとき、区切りと知らせに書く） */
   running?: string[];
-  /** 移した先で作業中のほかのチャットの数（AI が移したとき） */
+  /** 移した先で作業中のほかのチャットの数（予約で移したとき） */
   busy?: number;
   /** 先にこのチャットのワークツリーを片付けてから移した */
   afterFinish?: boolean;
@@ -195,6 +197,7 @@ function writeMove(deps: WorkplaceMoveDeps, { chat, input, into, from, to, conve
     ...(input.carried ? { carried: true as const } : {}),
     ...(input.carriedFiles?.length ? { carried_files: input.carriedFiles } : {}),
     ...(input.carry ? { carry: input.carry } : {}),
+    ...(input.carrySkipped ? { carry_skipped: input.carrySkipped } : {}),
     ...(input.baseGone === undefined ? {} : { base_gone: input.baseGone }),
     ...(input.submodulesLeft?.length ? { submodules_left: input.submodulesLeft } : {}),
     ...(input.copiesLeft?.length ? { copies_left: input.copiesLeft } : {}),

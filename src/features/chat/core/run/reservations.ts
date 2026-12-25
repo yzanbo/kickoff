@@ -227,11 +227,12 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
     async startReservation(chatId: number, id: string, { fix, confirmed = false }: { fix?: ReserveMoveBody; confirmed?: boolean } = {}): Promise<void> {
       const chat = shell.requireChat(chatId);
       const row = rowOf(chatId);
-      let change: Pick<PlannedMove, "to" | "carry"> | undefined;
+      let change: Partial<PlannedMove> | undefined;
       if (fix && row?.id === id) {
-        const { to, carry } = await requireMover(shell).plan(requireProject(chat), row.move.new_chat ? null : chat, fix, row.move);
+        const { to, from, carry } = await requireMover(shell).plan(requireProject(chat), row.move.new_chat ? null : chat, fix, row.move);
         requireFreeName(to, chatId);
-        change = { to, carry };
+        // 持っていくかを選び直したときだけ、いまの場所の変更を持っていく（名前だけを直したときに、選んだときと違う場所の変更を持っていかない）
+        change = { to, carry, ...(row.move.fix === "carry" ? { from } : {}) };
       }
       await Promise.all(shell.run(chatId, { type: "reserved_start", id, confirmed, ...(change ? { change } : {}) }).started);
     },

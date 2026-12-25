@@ -83,3 +83,13 @@ test("元のブランチが消えていて、予約したときの中身から�
   const data = { from: main, to: wtA, reason: "ai" as const, base_gone: "origin/x" };
   for (const text of [workplaceMoveLine(data), workplaceMoveNote(data)]) assert.match(text, /元のブランチ「origin\/x」は消えていたので、予約したときの中身から作りました/);
 });
+
+test("変更を持っていかなかった理由は、会話の 1 行と AI への知らせに書く。元のフォルダがなければ、元の場所に残っているとは書かない", () => {
+  const data = { from: wtA, to: wtB, reason: "user" as const };
+  for (const of of [workplaceMoveLine, workplaceMoveNote]) {
+    assert.match(of({ ...data, carry_skipped: "moved" }), /予約したあとに作業場所が変わっていたので、コミットしていない変更は持っていきませんでした/);
+    assert.match(of({ ...data, carry_skipped: "missing" }), /元の作業場所のフォルダがなくなっていたので、コミットしていない変更は持っていけませんでした/);
+  }
+  assert.match(workplaceMoveNote({ ...data, carry_skipped: "moved" }), /元の場所に残っていて/);
+  assert.doesNotMatch(workplaceMoveNote({ ...data, carry_skipped: "missing" }), /元の場所に残っていて/);
+});

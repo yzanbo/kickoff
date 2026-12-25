@@ -1,14 +1,13 @@
 // 作業場所を移してから送る予約をするときの、すぐ済む確かめ（移す先があるか・名前が使えるか・変更を持っていけるか）。用意と移すのは mover.ts
-import fs from "node:fs";
 import { newWorktreeLabel, type MoveReservation, type ReserveMoveBody } from "@shared/chat/reservation";
 import type { Chat } from "@shared/chat/types";
-import { localRef } from "@shared/foundation/worktreeBase";
+import { isLocalRef, localRef } from "@shared/foundation/worktreeBase";
 import type { Project } from "@shared/projects/types";
 import { workdirOf, type PlannedMove } from "@/features/chat/core/index";
-import { CARRY_ONLY_NEW, existingPlace, workplaceMoveRefusal, type WorkplaceUserMoveDeps } from "@/features/workplaceMove/core/userMove";
+import { keepBase } from "@/features/workplaceMove/core/moveBase";
+import { CARRY_ONLY_NEW, otherPlace, requireCarriable, workplaceMoveRefusal, type WorkplaceUserMoveDeps } from "@/features/workplaceMove/core/userMove";
 import { Invalid } from "@/foundation/core/errors";
-import { carryRefusal } from "@/foundation/core/workplace/carry";
-import { caseTwinProblem, hasRef } from "@/foundation/core/workplace/reads";
+import { caseTwinProblem, hasRef, shaOf } from "@/foundation/core/workplace/reads";
 import { branchHolder, newWorktreeProblem, worktreePathFor, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import { readWork } from "./work";
 
@@ -23,7 +22,7 @@ async function checkoutPlace(repo: string, branch: string): Promise<string | nul
   throw new Invalid(`ブランチ「${branch}」は${holder.main ? "本体" : `ワークツリー（${holder.root}）`}で使っているので、取り出せません。別の名前にしてください`);
 }
 
-export async function planReservedMove(deps: Pick<WorkplaceUserMoveDeps, "reservedFolders">, project: Project, chat: Chat | null, { to, carry }: ReserveMoveBody, retry?: MoveReservation): Promise<PlannedMove> {
+export async function planReservedMove(deps: Pick<WorkplaceUserMoveDeps, "reservedFolders" | "now">, project: Project, chat: Chat | null, { to, carry }: ReserveMoveBody, retry?: MoveReservation): Promise<PlannedMove> {
   const refusal = await workplaceMoveRefusal(chat, project);
   if (refusal) throw refusal;
   const from = chat?.worktree_path ?? null;
@@ -41,19 +40,19 @@ export async function planReservedMove(deps: Pick<WorkplaceUserMoveDeps, "reserv
     }
     const problem = checkout || own ? null : await newWorktreeProblem(project.repo_path, branch);
     if (problem) throw new Invalid(problem);
-    if (to.base?.kind === "branch" && !(await hasRef(project.repo_path, to.base.ref))) throw new Invalid("元に選んだブランチが見つかりません。選び直してください");
-    if (carry) {
-      const dir = chat ? workdirOf(chat, project) : project.repo_path;
-      const problemOfCarry = fs.existsSync(dir) ? await carryRefusal(dir) : "元の作業場所のフォルダがないので、変更は持っていけません";
-      if (problemOfCarry) throw new Invalid(problemOfCarry);
-    }
+    const sha = to.base?.kind === "branch" ? await shaOf(project.repo_path, to.base.ref) : null;
+    if (to.base?.kind === "branch" && sha === null) throw new Invalid("元に選んだブランチが見つかりません。選び直してください");
+    // 持っていくかを選び直したのでなければ、作業場所が変わったあとは持っていかない（mover.ts）ので、ここで止めない
+    const moved = retry !== undefined && retry.fix !== "carry" && retry.from !== from;
+    if (carry && !moved) await requireCarriable(chat ? workdirOf(chat, project) : project.repo_path);
     const place = { kind: "new" as const, branch, path: await worktreePathFor(project.repo_path, branch) };
     if (checkout || to.base?.kind === "checkout") return { to: { ...place, base: { kind: "checkout" }, label: `ワークツリー（${branch}）` }, from, carry };
-    return { to: { ...place, base: to.base, label: newWorktreeLabel(branch, to.base) }, from, carry };
+    const kept = to.base?.kind === "branch" && !isLocalRef(to.base.ref) && sha !== null ? { base_sha: sha } : null;
+    await keepBase(project.repo_path, to.base, kept?.base_sha, deps.now());
+    return { to: { ...place, base: to.base, ...kept, label: newWorktreeLabel(branch, to.base) }, from, carry };
   }
   if (carry) throw new Invalid(CARRY_ONLY_NEW);
-  const place = await existingPlace(deps, project, to.kind === "main" ? null : to.path);
-  if (chat && (place?.path ?? null) === from) throw new Invalid("いまと同じ作業場所です");
+  const place = await otherPlace(deps, project, chat, to.kind === "main" ? null : to.path);
   const main: PlannedMove["to"] = { kind: "main", branch: null, base: null, path: null, label: "本体" };
   return { to: place ? { kind: "existing", branch: place.branch, base: null, path: place.path, label: `ワークツリー（${place.branch ?? place.path}）` } : main, from, carry };
 }

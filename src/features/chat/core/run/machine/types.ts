@@ -269,7 +269,7 @@ export type RunEvent =
   /** 作業場所を移してから送る予約（決まりは reservationEvents.ts）: 送信待ちの後ろに置く */
   | { type: "reserve"; item: ReservedRow }
   /** ［移って始める］［やり直す］［送る］（change: 直した移す先・変更を持っていくか。confirmed: 前の指示が移った先で動くことを確かめた） */
-  | { type: "reserved_start"; id: string; change?: Partial<Pick<MoveReservation, "to" | "carry">>; confirmed: boolean }
+  | { type: "reserved_start"; id: string; change?: Partial<Pick<MoveReservation, "to" | "from" | "carry">>; confirmed: boolean }
   /** ［やめる］［送らずに外す］ */
   | { type: "reserved_cancel"; id: string }
   /** 用意の進み（段階・作りかけの情報）・会話を写し始めた・移り終えた（DB には、移すのと同じトランザクションでもう書いてある）・用意が終わった */

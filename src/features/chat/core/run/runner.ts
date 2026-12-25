@@ -54,8 +54,9 @@ export function createChatRunner(deps: RunnerDeps) {
   });
   shell.onTurnEnded((chatId) => turnEnds.turnEnded(chatId));
   const prep = preparations(shell, turnEnds);
-  const { run: runReserved, commitGone, statusOf, count, close, settle, rowBases, renameRowBase, ...reserved } = reservations(shell, turnEnds);
-  shell.reservations = { run: runReserved, commitGone, statusOf, count, close, settle, rowBases, renameRowBase, ...reserved };
+  shell.reservations = reservations(shell, turnEnds);
+  // 殻の中だけで使うものは、外へ出さない
+  const { run: _run, commitGone: _commitGone, statusOf: _statusOf, count, close, settle, rowBases, renameRowBase, ...reserved } = shell.reservations;
   const restart = restartResumes(shell);
   // チャットを消したときに聞く上の機能（守りの「このチャットでは許可」の覚えを捨てる）
   const forgetHooks: ((chatId: number) => void)[] = [];

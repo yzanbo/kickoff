@@ -1,5 +1,6 @@
 // 新しいワークツリーを作り、変更を持っていき、移せなければ元に戻す手順（移す関数 move に渡す。利用者が移すときも、AI の予約も同じ）。
 // 作りかけのものは work に覚え、進むたびに save で控える（行に保存すれば、途中でアプリが終了しても片付けられる）
+import fs from "node:fs";
 import { errorMessage } from "@shared/foundation/errors";
 import type { WorktreeBase } from "@shared/foundation/worktreeBase";
 import type { Chat } from "@shared/chat/types";
@@ -12,6 +13,7 @@ import { stashForCarry, type StashedChanges } from "@/foundation/core/workplace/
 import { dropStash } from "@/foundation/core/workplace/stashes";
 import { carryLabel, carryRecord } from "@/features/workplaceMove/core/carry";
 import type { WorkplaceMoveSteps } from "@/features/workplaceMove/core/move";
+import type { WorkplaceMoveInput } from "@/features/workplaceMove/core/moveChats";
 import { cleanupWork, type CleanupDeps } from "./cleanup";
 import { stateMark, type MoveWork } from "./work";
 
@@ -60,7 +62,9 @@ export function makeSteps(deps: MakeDeps, plan: MakePlan, { signal, save, leave 
     if (work) put({ ...work, ...change });
   };
 
-  const bring = async () => {
+  const bring = async (): Promise<Partial<WorkplaceMoveInput>> => {
+    // ワークツリーを作る間に、元の作業場所ごと消えることもある（持っていくものがないので、移すのは止めない）
+    if (!fs.existsSync(fromDir)) return { carrySkipped: "missing" };
     // ワークツリーを作る間に、マージが始まった・範囲の外でステージされたこともある
     const late = await carryRefusal(fromDir);
     if (late) throw new Invalid(late);

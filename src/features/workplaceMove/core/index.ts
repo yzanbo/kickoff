@@ -67,9 +67,9 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   const terminals = () => running;
   const { workplace } = k;
   const now = () => k.clock.now();
-  deps.chat.provideReservedMover(createReservedMover({ store, mover, terminals, workplace, now, moveBases, reservedFolders: () => runner.reservedFolders(), baseOf: (chatId) => runner.reservationOf(chatId)?.move.to.base }));
+  deps.chat.provideReservedMover(createReservedMover({ store, runner, mover, terminals, workplace, now, moveBases, reservedFolders: () => runner.reservedFolders(), baseOf: (chatId) => runner.reservationOf(chatId)?.move.to.base }));
   deps.trash.addSweepStep(async () => {
-    const inUse = new Set(store.outbox.reservations().flatMap(({ row }) => readWork(row.move.work)?.sha ?? []));
+    const inUse = new Set(store.outbox.reservations().flatMap(({ row: { move } }) => [readWork(move.work)?.sha, move.to.base_sha].filter((sha) => typeof sha === "string")));
     for (const project of store.projects.list()) {
       // フォルダのない・Git でないプロジェクトに控えはない（1 つの失敗で、ほかのプロジェクトの片付けを止めない）
       if (fs.existsSync(project.repo_path)) await dropCarryBackups(project.repo_path, now() - TRASH_KEEP_MS, inUse).catch(() => {});

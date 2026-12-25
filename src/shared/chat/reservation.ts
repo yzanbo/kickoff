@@ -25,6 +25,8 @@ export interface ReservedPlace {
   branch: string | null;
   /** 新しいブランチの元に選んだもの（選んでいなければ null = 用意するときの作業場所のブランチ） */
   base: WorktreeBase | null;
+  /** 予約したときの元のコミット（元がリモートのブランチのときだけ。移すときに元が消えていたら、ここから作る） */
+  base_sha?: string;
   /** 移す先の作業フォルダ（chats.worktree_path になる。本体なら null） */
   path: string | null;
   /** 呼び名（「本体」「ワークツリー（feat/x）」「新しいワークツリー（feat/x、元: main）」） */
@@ -40,7 +42,7 @@ export interface StatusBefore {
 
 export interface MoveReservation {
   to: ReservedPlace;
-  /** 押したときの作業場所（null = 本体） */
+  /** 予約したとき・変更を持っていくかを選び直したときの作業場所（null = 本体）。待つ間に変わっていたら、変更は持っていかない */
   from: string | null;
   /** コミットしていない変更も持っていく */
   carry: boolean;

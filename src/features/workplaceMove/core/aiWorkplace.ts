@@ -8,17 +8,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { AI_MOVE_WORKPLACE_TOOL, type AiWorkplaceTarget } from "@shared/workplaceMove/aiWorkplace";
 import type { Chat } from "@shared/chat/types";
-import { isLocalRef, localRef, worktreeBaseLabel, type WorktreeStart } from "@shared/foundation/worktreeBase";
+import { localRef, worktreeBaseLabel, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import { submodulesNote } from "@shared/workplaceMove/carryNotes";
 import { COMMON_PROJECT_LABEL, COMMON_WORKDIR_LABEL, isCommonProject } from "@shared/projects/kinds";
 import type { AiApprovalCard, AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import { findBaseByName, resolveBase } from "@/foundation/core/workplace/bases";
 import { carryChanges, carryRefusal } from "@/foundation/core/workplace/carry";
-import { keepMoveBase } from "@/foundation/core/workplace/carryBackup";
 import { branchMatcher } from "@/foundation/core/workplace/reads";
 import { findNamedWorktree, listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
 import { newWorktreeLabel } from "@shared/chat/reservation";
+import { keepBase } from "./moveBase";
 import type { WorkplaceMovePlan } from "./reserve";
 import { busyChatsIn, CHILD_PROJECT_MOVE_REFUSAL, terminalLabel } from "./target";
 import { runningTerminals, workplaceMoveBlocked, type WorkplaceUserMoveDeps } from "./userMove";
@@ -186,9 +186,7 @@ export function createAiWorkplaceTools(deps: AiWorkplaceDeps, chatId: number): A
       }
 
       const replaced = deps.reservations.reserve(chatId, plan);
-      const { baseSha, body: { new_worktree_base: chosen } } = plan;
-      // 手元のブランチは Kickoff からは消せないようにしているので、指しておくのはリモートのブランチのコミットだけ
-      if (baseSha !== undefined && chosen?.kind === "branch" && !isLocalRef(chosen.ref)) await keepMoveBase(project.repo_path, baseSha, deps.now()).catch(() => {});
+      await keepBase(project.repo_path, plan.body.new_worktree_base, plan.baseSha, deps.now());
       const running = runningTerminals(deps, dir, project.id);
       const target = plan.body.new_worktree_branch ? undefined : plan.body.worktree_path;
       const busy = busyChatsIn(store, deps.runner, project.id, chatId, target);

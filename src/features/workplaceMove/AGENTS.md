@@ -4,7 +4,7 @@
 
 ## 地図
 - `core/move.ts`（`move`・`moveToProject`）・`core/moveChats.ts`（手順）・`core/conversation.ts`・`core/routes.ts`・付け替え `afterRepoMove`
-- `core/userMove.ts`（利用者が移す）・`core/reserved/`（利用者の予約と、作る・戻す手順。`docs/move-reservation.md`）・`core/reserve.ts`（AI が移す予約）・`core/aiWorkplace.ts`（`move_workplace`）・`core/tools.ts`（組と知らせの contributor）・`core/target.ts`（`RunningTerminalsPort`）
+- `core/userMove.ts`（移す前の確かめ）・`core/moveBase.ts`（消えた元）・`core/reserved/`（利用者の予約と、作る・戻す手順。`docs/move-reservation.md`）・`core/reserve.ts`（AI が移す予約）・`core/aiWorkplace.ts`（`move_workplace`）・`core/tools.ts`（組と知らせの contributor）・`core/target.ts`（`RunningTerminalsPort`）
 - `ui/`: チップ `WorkplaceMoveChip`・予約行 `WorkplaceMoveRow`・右クリック `WorkplaceMoveItem`・移動 `moveChatWorkplace`・設定 `ui/{storage,contributes,settings/}`
 
 ## 決まり
