@@ -192,10 +192,10 @@ export class NoteService {
     return { path: file };
   }
 
-  /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か） */
-  async move(project: Project, from: string, to: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
+  /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か）。返すのは、ディスクの名前に直したパス */
+  async move(project: Project, from: string, target: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
     const files = noteFiles(await this.existingDir(project, true, area));
-    await this.companions.moveWith(files, files, { project, area, path: from }, { project, area, path: to });
+    const to = await this.companions.moveWith(files, files, { project, area, path: from }, { project, area, path: target });
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
     if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to, by });
     this.changed(project, to, { moved: { from, to, to_project_id: project.id } }, area);
@@ -204,30 +204,32 @@ export class NoteService {
 
   /**
    * ほかのプロジェクト（共通のノートを含む）のノートのフォルダへ動かす（行き先に同じ名前があれば 409）。ノートのチャットの付け替えは呼ぶ側
-   * （noteTransfer.ts。チャットもプロジェクトを移す）。DB の接続の手順ノートは元のプロジェクトの接続なので onMoved で付いていかせない
+   * （noteTransfer.ts。チャットもプロジェクトを移す）。DB の接続の手順ノートは元のプロジェクトの接続なので onMoved で付いていかせない。返すのは move と同じ
    */
-  async moveAcross(source: Project, from: string, target: Project, to: string, by: Actor | null = null): Promise<void> {
+  async moveAcross(source: Project, from: string, target: Project, given: string, by: Actor | null = null): Promise<string> {
     const files = noteFiles(await this.existingDir(source, true));
     // 行き先のノートのフォルダは、まだなければフォルダ名を決めて作る
     const dir = this.opts.dirs.ensureNoteDir(target);
     await fs.mkdir(dir, { recursive: true });
-    await this.companions.moveWith(files, noteFiles(dir), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: to });
+    const to = await this.companions.moveWith(files, noteFiles(dir), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: given });
     for (const fn of this.movedAcross) fn({ project_id: source.id, from, to_project_id: target.id, to, by });
     this.changed(source, null, { moved: { from, to, to_project_id: target.id } });
     this.changed(target, to);
+    return to;
   }
 
   /**
    * 同じプロジェクトの中で、置き場をまたいで動かす（ふつうのノート ⇔ AI に見せないノート。行き先に同じ名前があれば 409）。
-   * ノートのチャット・外の画像の許可の扱いは呼ぶ側（noteAreaMove.ts）。onMoved は出さない（同じパスのつながりを行き先の置き場へ付け替えないため）
+   * ノートのチャット・外の画像の許可の扱いは呼ぶ側（noteAreaMove.ts）。onMoved は出さない（同じパスのつながりを行き先の置き場へ付け替えないため）。返すのは move と同じ
    */
-  async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, to: string, toArea: NoteArea): Promise<void> {
+  async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, given: string, toArea: NoteArea): Promise<string> {
     const files = noteFiles(await this.existingDir(project, true, fromArea));
     const dir = this.dirFor(project, toArea, true);
     await fs.mkdir(dir, { recursive: true });
-    await this.companions.moveWith(files, noteFiles(dir), { project, area: fromArea, path: from }, { project, area: toArea, path: to });
+    const to = await this.companions.moveWith(files, noteFiles(dir), { project, area: fromArea, path: from }, { project, area: toArea, path: given });
     this.changed(project, null, { moved: { from, to, to_project_id: project.id, to_area: toArea } }, fromArea);
     this.changed(project, to, {}, toArea);
+    return to;
   }
 
   /** 外から入れる置き場のフォルダ（書く前なのでフォルダ名を決めて作る。AI に見せないノートを使えなければ 409）。入れたら imported で知らせる（noteImport.ts） */

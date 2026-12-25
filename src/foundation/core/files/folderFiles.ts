@@ -79,17 +79,21 @@ type Entity = Pick<Stats, "ino" | "dev">;
  */
 export const isRenamedSelf = (from: string, to: string, self: Entity | null, there: Entity): boolean => changesSpelling(from, to) && self !== null && self.ino === there.ino && self.dev === there.dev;
 
-/** 動かす先 to に、動かす元 from とは別のものがあるか */
-async function takenByOther(from: string, to: string): Promise<boolean> {
+/** 動かす先 to に、動かす元 from とは別のものがあるか（どちらも絶対パス。from が null なら、新しく作るとき） */
+export async function takenByOther(from: string | null, to: string): Promise<boolean> {
   const there = await lstatOrNull(to);
-  return there !== null && !isRenamedSelf(from, to, await lstatOrNull(from), there);
+  return there !== null && (from === null || !isRenamedSelf(from, to, await lstatOrNull(from), there));
 }
 
-/** 名前を変える。書き方だけを変えたとき、ディスクの名前がそのままなら断る（区別するディスクでは、濁点の分け方だけの変更が、変わらないまま成功になる） */
+/**
+ * 名前を変える。書き方だけを変えたとき、ディスクの名前がそのままなら断る（区別するディスクでは、濁点の分け方だけの変更が、変わらないまま成功になる）。
+ * 確かめる一覧を読めないだけなら成功とする（名前はもう変わっているので、失敗にすると、状態や記録が前のパスに残る）
+ */
 async function renamePath(from: string, to: string): Promise<void> {
   await fs.rename(from, to);
   if (!changesSpelling(from, to)) return;
-  const names = await fs.readdir(path.dirname(to));
+  const names = await fs.readdir(path.dirname(to)).catch(() => null);
+  if (names === null) return;
   if (names.includes(path.basename(from)) && !names.includes(path.basename(to))) throw new Invalid(`このディスクでは「${path.basename(to)}」に変えられません（濁点の書き方だけの違いのため）`);
 }
 

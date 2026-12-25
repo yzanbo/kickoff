@@ -123,6 +123,19 @@ test("名前の変更・動かす: 濁点を分けた名前を、同じ見た目
   await assert.rejects(files.move(`sub/${split}/案.md`, `sub/${joined}/案.md`), /行き先に同じ名前の/);
 });
 
+test("名前の変更・動かす: 書き方だけを変えたあと、確かめる一覧を読めなくても成功にする（名前はもう変わっている）", async () => {
+  const { root, files } = setup();
+  // 書く・開くだけができて、一覧を読めないフォルダ
+  fs.chmodSync(root, 0o300);
+  try {
+    assert.equal(await files.rename("a.md", "A.md"), "A.md");
+    await files.move("A.md", "a.md");
+  } finally {
+    fs.chmodSync(root, 0o700);
+  }
+  assert.ok(fs.readdirSync(root).includes("a.md"));
+});
+
 test("名前の変更・動かす: 名前の違うハードリンクは別のもの（同じ実体でも、重なったとする）", async () => {
   const { root, files } = setup();
   fs.linkSync(path.join(root, "a.md"), path.join(root, "b.md"));

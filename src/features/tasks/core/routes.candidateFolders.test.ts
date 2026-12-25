@@ -134,6 +134,40 @@ test("大文字・小文字や濁点の分け方だけが違う名前で指し�
   assert.deepEqual(candidate_headings, [design, `${design}/UI`, `${design}/UI/中`]);
 });
 
+test("ノートの移動で、行き先のフォルダの書き方が違い、名前も変わっても、候補の状態と記録が付いていく", async () => {
+  const { api, projectId, add, board } = setupFolders();
+  await add("案", "UI");
+  await api("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: "UI/案.md", state: "done" } });
+  const at = (rel: string) => `タスク/タスク候補/${rel}`;
+  assert.deepEqual((await api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: at("UI/案.md"), to: at("ui/案2.md") } })).body, { path: at("UI/案2.md") });
+  assert.deepEqual(
+    (await board()).candidates.map((i) => [i.path, i.state, i.added_by]),
+    [["UI/案2.md", "done", "user"]],
+  );
+});
+
+test("新しい名前・タイトルが空白と「.」だけなら、「無題のノート」にせずに断る", async () => {
+  const { api, projectId, add, renameFolder, board, chatWithTools } = setupFolders();
+  await add("案", "画面");
+  const call = await chatWithTools();
+  assert.equal((await renameFolder("画面", "..")).status, 400);
+  assert.equal((await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: ". ." } })).status, 400);
+  await assert.rejects(call("edit_candidate", { kind: "rename_folder", heading: "画面", name: ".." }), /名前を入れてください/);
+  await assert.rejects(call("edit_candidate", { kind: "move", path: "画面/案.md", title: ".." }), /タイトルを入れてください/);
+  assert.deepEqual((await board()).candidates.map((i) => i.path), ["画面/案.md"]);
+});
+
+test("「.」と空白の交ざった名前でも、引けたのと別のフォルダをゴミ箱へ入れない", async () => {
+  const { add, candidateDir, board, chatWithTools } = setupFolders();
+  await add("大事", "隠し");
+  fs.mkdirSync(path.join(candidateDir, ".隠し"));
+  const call = await chatWithTools();
+  assert.match(await call("edit_candidate", { kind: "add", title: "候補", heading: ". .隠し" }), /「隠し\/候補\.md」/);
+  assert.match(await call("edit_candidate", { kind: "trash_folder", heading: ". .隠し" }), /フォルダ「隠し」/);
+  assert.equal(fs.existsSync(path.join(candidateDir, ".隠し")), true);
+  assert.deepEqual((await board()).candidates, []);
+});
+
 test("「.」だけの名前は、使える形にそろえた「無題のノート」を指さずに断る。「ß」と「SS」のように macOS だけが同じとみなす名前は、ディスクの名前のフォルダに入れる", async () => {
   const { addFolder, add, board, candidateDir, chatWithTools } = setupFolders();
   await add("大事", "画面/無題のノート");
@@ -168,6 +202,27 @@ test("共通のチャットの承認: 引けたフォルダの名前で聞き、
 
   await call({ kind: "add", title: "候補", heading: "ui" });
   assert.match(titles.at(-1) ?? "", /フォルダ「UI」にタスク候補「候補」を足す/);
+
+  // 同じ名前があるものは、聞く前に断る。もともとその名前なら、聞かずに終える
+  await add("別", "UI/中");
+  titles.length = 0;
+  for (const args of [
+    { kind: "add", title: "案", heading: "ui" },
+    { kind: "move", path: "UI/中/別.md", title: "案", heading: "UI" },
+    { kind: "add_folder", heading: "ui/中" },
+    { kind: "rename_folder", heading: "UI/中", name: "案.md" },
+  ])
+    await assert.rejects(call(args), /はもうあります/);
+  assert.match(await call({ kind: "move", path: "UI/案.md", heading: "ui" }), /もともとその名前です/);
+  assert.match(await call({ kind: "rename_folder", heading: "ui", name: "UI" }), /もともとその名前です/);
+  assert.deepEqual(titles, []);
+
+  // 文には、決まった行き先と、使える形にそろえた名前を出す
+  await call({ kind: "move", path: "UI/中/別.md", title: "a/b", heading: null });
+  assert.match(titles.at(-1) ?? "", /タスク候補「UI\/中\/別\.md」を「a-b\.md」に動かす/);
+  await call({ kind: "rename_folder", heading: "ui/中", name: "c/d" });
+  assert.match(titles.at(-1) ?? "", /フォルダ「UI\/中」の名前を「c-d」に変える/);
+  await call({ kind: "trash_folder", heading: "UI/c-d" });
 
   // 全角の空白のフォルダが、聞いている間に消える（そろえた名前の別のフォルダが残る）
   const spaced = "画面\u3000案";
