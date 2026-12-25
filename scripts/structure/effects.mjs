@@ -1,10 +1,13 @@
-// 構造の検査の effect: useEffect・useLayoutEffect・useInsertionEffect を、理由つきの一覧にあるファイルだけで使っているか
+// 構造の検査の effect: useEffect・useLayoutEffect・useInsertionEffect を、理由つきの一覧にあるファイルだけで使い、React の外の物に触っているか
 import { Visitor } from "oxc-parser";
 import { isCodeFile, matchesAny, parseCode } from "./parse.mjs";
+import { collectNames, inspect, nameOf } from "./effectTouch.mjs";
 
 export const EFFECTS = new Set(["useEffect", "useLayoutEffect", "useInsertionEffect"]);
 // 構文木にするファイル（effect の名前が出るか、React の全部を渡すか。ほかは読まずに飛ばす）
 const MAY_USE = new RegExp(`\\b(?:${[...EFFECTS].join("|")})\\b|export\\s*\\*[^;\\n]*["']react["']`);
+// effect のすぐ上に書く、残す理由のコメント
+const KEEP = /^\s*\/\/\s*残す[:：]\s*\S/;
 
 // 名前としてだけ出る所（オブジェクトのキー・a.useEffect・型）を除いて、呼ばずに使っている effect の名前を集める
 function passedAround(program) {
@@ -56,6 +59,31 @@ export function effectImports(program) {
   return found;
 }
 
+// 行 line のすぐ上に続くコメントの行に「残す: 理由」があるか
+function isKept(lines, line) {
+  for (let i = line - 2; i >= 0 && lines[i].trim().startsWith("//"); i--) if (KEEP.test(lines[i])) return true;
+  return false;
+}
+
+// 外の物に触っていない effect（行と、代わりにしていること）と、要らなくなった「残す」
+export function insideEffects(program, source) {
+  const names = collectNames(program, source);
+  const lines = source.split("\n");
+  const out = [];
+  new Visitor({
+    CallExpression(n) {
+      if (!EFFECTS.has(nameOf(n.callee)) || !n.arguments[0]) return;
+      const found = inspect(n.arguments[0], names);
+      const what = [...found.state, ...found.parent, ...found.ref];
+      const line = source.slice(0, n.start).split("\n").length;
+      const kept = isKept(lines, line);
+      const inside = found.outside.size === 0 && what.length > 0;
+      if (inside !== kept) out.push({ line, what, kept });
+    },
+  }).visit(program);
+  return out;
+}
+
 const ASK = "effect は React の外の物（画面の要素・通信・タイマー・保存など）に合わせるときだけ使う。React の中で済むなら、描くときの計算・操作の関数・key で書く（docs/work-rules.md の「effect」）";
 
 // sources: ファイル → 中身。config.effects: { files, notTests（補助の testing は見る）, allowFile（{ ファイル: 何と合わせるか } の JSON） }
@@ -78,6 +106,9 @@ export function checkEffects(sources, config) {
     if (!uses) continue;
     using.add(file);
     if (!(file in allow)) add(`${file}:new`, `${file}: ${ASK}。使ってよいなら ${rule.allowFile} の順の所に足す: ${JSON.stringify(file)}: "何と合わせるか"`);
+    for (const { line, what, kept } of insideEffects(program, source))
+      if (kept) add(`${file}:${line}:keep`, `${file}:${line}: 「残す: 理由」は要らない（外の物に触っているので、書かなくても通る）`);
+      else add(`${file}:${line}:inside`, `${file}:${line}: 外の物に触らず ${what.join("・")} だけをしている。${ASK}。渡された関数の先で外の物を動かすなら、すぐ上に「残す: 理由」のコメント`);
   }
   const twice = keys.find((file, i) => keys.indexOf(file) !== i);
   if (twice) add(`${twice}:twice`, `${rule.allowFile}: ${twice} が 2 行ある（1 行にまとめる）`);

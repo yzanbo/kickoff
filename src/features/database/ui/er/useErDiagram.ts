@@ -43,6 +43,7 @@ export function useErDiagram(tab: DbErTab, connection: DbConnection, onChange: (
     const near = [tab.focus, ...d.foreign_keys.map((f) => f.ref_table), ...d.referenced_by.filter((r) => r.schema === tab.path.schema || r.schema === null).map((r) => r.table)];
     onChange({ names: [...new Set(near)].filter((n) => schema.names.includes(n)).slice(0, DB_ER_MAX) });
   });
+  // 残す: 渡した先が、選んだテーブルをタブに保存する
   useEffect(() => {
     if (around.data) pickAround(around.data);
   }, [around.data]);

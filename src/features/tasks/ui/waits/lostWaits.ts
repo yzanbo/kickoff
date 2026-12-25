@@ -26,6 +26,7 @@ export function lostWaitsOf(lost: readonly number[], wanted: readonly number[], 
 /** lostWaitsOf を、出している間覚える */
 export function useLostWaits(wanted: readonly number[], now: readonly TaskWait[], read: WaitsRead): readonly number[] {
   const [first, setFirst] = useState(true);
+  // 残す: 店は effect で読み直しを始めるので、初めに描いたときの答えは読み直す前のもの。始めたあとの答えと見分ける印
   useEffect(() => setFirst(false), []);
   const [lost, setLost] = useState<readonly number[]>([]);
   const next = lostWaitsOf(lost, wanted, now, isSettled(read, first));

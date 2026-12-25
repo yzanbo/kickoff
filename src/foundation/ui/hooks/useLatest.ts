@@ -8,6 +8,7 @@ import { useInsertionEffect, useRef } from "react";
  */
 export function useLatest<T>(value: T) {
   const ref = useRef(value);
+  // 残す: effect・イベントの中から読む箱に入れる、ただ 1 つの所（ほかはこの hook を使う）
   useInsertionEffect(() => {
     ref.current = value;
   });
