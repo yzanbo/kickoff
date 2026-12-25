@@ -1,6 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { blurOutcome, causeOf, clampSelection, createFieldMemory, FIELD_SCOPE_ATTR, type FieldFocusState, type FieldSelection } from "@/foundation/ui/lib/fieldMemory";
 import { isTextField } from "@/foundation/ui/lib/keys";
+import { pressedTarget, watchPress } from "@/foundation/ui/lib/pointerPress";
 import { watchViewport } from "./useNearViewport";
 
 /** 画面で使う覚え（画面を開いている間だけ。ウィンドウごと） */
@@ -19,19 +20,6 @@ const selectionOf = (el: TextField): FieldSelection => ({
   direction: el.selectionDirection ?? "none",
   scrollTop: el.scrollTop,
 });
-
-/**
- * いま押している要素（押し始めてから離すまで）。ボタン・タブでない所（ピントを受けない要素）を押すとピントの移り先がないので、押した要素で外れた先を決める。
- * 押した瞬間（mousedown の既定の動き）にピントが外れるので、離したら消す（時間では消さない）
- */
-let pressed: EventTarget | null = null;
-let watchingPress = false;
-function watchPress() {
-  if (watchingPress) return;
-  watchingPress = true;
-  window.addEventListener("pointerdown", (e) => (pressed = e.target), true);
-  for (const type of ["pointerup", "pointercancel"] as const) window.addEventListener(type, () => (pressed = null), true);
-}
 
 /** その鍵の欄を覚えから戻したばかりか（初めにピントを置く動き（文の終わりへ）が、戻したキャレットを上書きしないように） */
 export const wasFieldRestored = (key: string): boolean => memory.wasRestored(key);
@@ -89,7 +77,7 @@ export function useFieldMemory(key: string | undefined, ref: RefObject<TextField
       pending = null;
     };
     const onBlur = (e: FocusEvent) => {
-      const to = (e.relatedTarget ?? pressed) as Node | null;
+      const to = (e.relatedTarget ?? pressedTarget()) as Node | null;
       const outcome = blurOutcome({ windowFocused: document.hasFocus(), shown: isShown(el), toField: isTextField(e.relatedTarget), cause: causeOf(scope, to) });
       if (outcome === "keep") return;
       memory.settle(key);

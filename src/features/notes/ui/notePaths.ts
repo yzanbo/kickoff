@@ -63,15 +63,6 @@ export function noteTitle(path: string): string {
 }
 
 /**
- * path と同じ名前のノート・フォルダが、同じフォルダにもうあるか（作る・名前を変える前の確かめ。ファイル名は拡張子まで比べるので、
- * 拡張子が違えば同じ題名でも別の名前。大文字・小文字の違いは同じ名前とみなす（macOS のファイル名）。except は名前を変える元（大文字・小文字だけ変えるのは許す））
- */
-export function pathTaken(entries: readonly NoteEntry[], path: string, except?: string): boolean {
-  const target = path.toLowerCase();
-  return entries.some((e) => e.path !== except && e.path.toLowerCase() === target);
-}
-
-/**
  * 新しく作るノート・フォルダのパス（Finder の「新規フォルダ」と同じく、先に仮の名前で作ってから名前を変えてもらう）。
  * folder の中で、base ＋ ext と重ならない名前（base・base-2 …。大文字・小文字は同じとみなす）
  */

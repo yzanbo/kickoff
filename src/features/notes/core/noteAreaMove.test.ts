@@ -21,6 +21,7 @@ function hide(deps: Partial<Pick<NoteAreaMoveDeps, "occupiedBy">> & { noteChats?
       moveBetweenAreas: async (_project, from, fromArea, to, toArea) => {
         moves.push([from, fromArea, to, toArea]);
         deps.onMove?.();
+        return to;
       },
     },
     store,

@@ -1152,6 +1152,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/candidates/move",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/chats",
     "device": "open"
   },

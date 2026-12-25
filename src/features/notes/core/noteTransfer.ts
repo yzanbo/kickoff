@@ -48,8 +48,8 @@ function targetOf(d: NoteTransferDeps, id: number): Project {
 
 export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
   const { chats } = d.store;
-  return async (source, from, targetId, to, by) => {
-    if (targetId === source.id) return d.notes.move(source, from, to, "notes", by);
+  return async (source, from, targetId, given, by) => {
+    if (targetId === source.id) return d.notes.move(source, from, given, "notes", by);
     const target = targetOf(d, targetId);
     const refusal = d.refusalOf(source, from, target);
     if (refusal !== null) throw new Conflict(refusal);
@@ -69,8 +69,8 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
     if (by === "user") await d.clearReservations(source.id, from);
     else for (const id of ids) d.requireNoReservation(id, "ほかの欄へ移動");
     ({ noteChats, ids } = moving());
-    const moveAll = async () => {
-      await d.notes.moveAcross(source, from, target, to, by);
+    const moveAll = async (): Promise<NoteRef> => {
+      const to = await d.notes.moveAcross(source, from, target, given, by);
       const repoint = () => {
         for (const chat of noteChats) if (chat.note_path !== null) chats.setNotePath(chat.id, remap(chat.note_path, from, to));
       };
@@ -81,9 +81,9 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
         await d.notes.moveAcross(target, to, source, from).catch(() => {});
         throw e;
       }
+      return { path: to };
     };
     // ファイルを動かし始めてからチャットを移し終えるまで、全員を作業中に数える（その間に始めた作業が、動かす前のノートを見失い、途中で移らないように）
-    await d.withIdleChats(ids, "move_workplace", "移動", moveAll, { check: false });
-    return { path: to };
+    return d.withIdleChats(ids, "move_workplace", "移動", moveAll, { check: false });
   };
 }

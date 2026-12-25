@@ -1,16 +1,27 @@
 // タスク候補の入力と答えの型（ルートの本文。ルートは src/shared/tasks/contract.ts）
 import type { CandidateState } from "./types";
 
-/** タスク候補を入れる（タスク候補/見出し/タイトル.md。content は本文） */
+/**
+ * タスク候補を入れる（タスク候補/見出し/タイトル.md。content は本文）。
+ * numbered: 仮の名前で作る。同じ名前があれば断らずに番号を付け（「…-2」）、見出しのフォルダがなければ作らずに断る（名前を変えたあとの前の名前で頼まれても、空のフォルダを作り直さないように）
+ */
 export interface NewCandidateBody {
   title: string;
   heading?: string | null;
   content?: string;
+  numbered?: boolean;
 }
 
-/** タスク候補のフォルダを作る（heading = タスク候補のフォルダからの相対。「a/b」で入れ子。途中のフォルダも作る） */
+/** タスク候補の名前を変える（path はタスク候補のフォルダからの相対・title は .md を除いた新しい名前。フォルダはそのまま） */
+export interface CandidateMoveBody {
+  path: string;
+  title: string;
+}
+
+/** タスク候補のフォルダを作る（heading = タスク候補のフォルダからの相対。「a/b」で入れ子。途中のフォルダも作る。numbered は NewCandidateBody と同じ） */
 export interface NewCandidateFolderBody {
   heading: string;
+  numbered?: boolean;
 }
 
 /** タスク候補のフォルダの名前を変える（name は最後の 1 つの名前。ほかのフォルダへは動かさない） */

@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Actor } from "@shared/foundation/actors";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
-import type { AiHiddenNotesUnavailable, NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
+import type { AiHiddenNotesUnavailable, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
 import { areaField, type NoteArea } from "@shared/notes/areas";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -18,15 +18,13 @@ import { folderFiles, type FolderFiles } from "@/foundation/core/files/folderFil
 import { isDirectory } from "@/foundation/core/system/paths";
 import type { NoteDirs } from "./noteDir";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
+import { readNoteEntries } from "./noteEntries";
 import { noteSearchSources, searchNoteTexts } from "./noteSearch";
 import { NoteWatcher } from "./noteWatcher";
 import type { NoteSaveConflict } from "./noteSaveMerge";
 import { createNoteCompanions, type NoteCompanions } from "./noteCompanions";
 import { MAX_NOTE_ASSET_BYTES } from "@shared/notes/fileKinds";
 import { attachImage } from "./attachImage";
-
-/** 一覧に出す数の上限（大きなフォルダを指しても重くならないように） */
-const MAX_ENTRIES = 5000;
 
 /** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ。Finder から入れる noteImport.ts も同じ守りで置く） */
 export const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_NOTE_ASSET_BYTES, rejectDotNames: true });
@@ -100,27 +98,7 @@ export class NoteService {
     const exists = await isDirectory(dir);
     // 一覧を見ている間は、外での変更も知らせる（フォルダが変わったら見張り直す）
     if (exists) this.watchers[area].watch(projectId, dir);
-    const entries: NoteEntry[] = [];
-    let truncated = false;
-    const walk = async (rel: string) => {
-      const items = await fs.readdir(path.join(dir, rel), { withFileTypes: true });
-      items.sort((a, b) => a.name.localeCompare(b.name, "ja"));
-      for (const item of items) {
-        const dot = item.name.startsWith(".");
-        if ((dot && !hidden) || !(item.isDirectory() || item.isFile())) continue;
-        if (entries.length >= MAX_ENTRIES) {
-          truncated = true;
-          return;
-        }
-        const child = rel ? `${rel}/${item.name}` : item.name;
-        const stat = await fs.stat(path.join(dir, child));
-        entries.push({ path: child, dir: item.isDirectory(), modified_at: stat.mtime.toISOString() });
-        // 隠しフォルダは行だけ出し、中は読まない（.git などの中身の多いフォルダで一覧を重くしないため。中は Finder で見る）
-        if (item.isDirectory() && !dot) await walk(child);
-      }
-    };
-    if (exists) await walk("");
-    return { dir, exists, entries, truncated };
+    return { dir, exists, ...(exists ? await readNoteEntries(dir, { hidden }) : { entries: [], truncated: false }) };
   }
 
   /** ノートの中の文を探す（⌘K の「ノート内の文言」。探す所は noteSearchSources。人の画面だけが使う関数で、AI には渡さない） */
@@ -195,10 +173,10 @@ export class NoteService {
     return { path: file };
   }
 
-  /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か） */
-  async move(project: Project, from: string, to: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
+  /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か）。返すのは、ディスクの名前に直したパス */
+  async move(project: Project, from: string, target: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
     const files = noteFiles(await this.existingDir(project, true, area));
-    await this.companions.moveWith(files, files, { project, area, path: from }, { project, area, path: to });
+    const to = await this.companions.moveWith(files, files, { project, area, path: from }, { project, area, path: target });
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
     if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to, by });
     this.changed(project, to, { moved: { from, to, to_project_id: project.id } }, area);
@@ -207,30 +185,32 @@ export class NoteService {
 
   /**
    * ほかのプロジェクト（共通のノートを含む）のノートのフォルダへ動かす（行き先に同じ名前があれば 409）。ノートのチャットの付け替えは呼ぶ側
-   * （noteTransfer.ts。チャットもプロジェクトを移す）。DB の接続の手順ノートは元のプロジェクトの接続なので onMoved で付いていかせない
+   * （noteTransfer.ts。チャットもプロジェクトを移す）。DB の接続の手順ノートは元のプロジェクトの接続なので onMoved で付いていかせない。返すのは move と同じ
    */
-  async moveAcross(source: Project, from: string, target: Project, to: string, by: Actor | null = null): Promise<void> {
+  async moveAcross(source: Project, from: string, target: Project, given: string, by: Actor | null = null): Promise<string> {
     const files = noteFiles(await this.existingDir(source, true));
     // 行き先のノートのフォルダは、まだなければフォルダ名を決めて作る
     const dir = this.opts.dirs.ensureNoteDir(target);
     await fs.mkdir(dir, { recursive: true });
-    await this.companions.moveWith(files, noteFiles(dir), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: to });
+    const to = await this.companions.moveWith(files, noteFiles(dir), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: given });
     for (const fn of this.movedAcross) fn({ project_id: source.id, from, to_project_id: target.id, to, by });
     this.changed(source, null, { moved: { from, to, to_project_id: target.id } });
     this.changed(target, to);
+    return to;
   }
 
   /**
    * 同じプロジェクトの中で、置き場をまたいで動かす（ふつうのノート ⇔ AI に見せないノート。行き先に同じ名前があれば 409）。
-   * ノートのチャット・外の画像の許可の扱いは呼ぶ側（noteAreaMove.ts）。onMoved は出さない（同じパスのつながりを行き先の置き場へ付け替えないため）
+   * ノートのチャット・外の画像の許可の扱いは呼ぶ側（noteAreaMove.ts）。onMoved は出さない（同じパスのつながりを行き先の置き場へ付け替えないため）。返すのは move と同じ
    */
-  async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, to: string, toArea: NoteArea): Promise<void> {
+  async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, given: string, toArea: NoteArea): Promise<string> {
     const files = noteFiles(await this.existingDir(project, true, fromArea));
     const dir = this.dirFor(project, toArea, true);
     await fs.mkdir(dir, { recursive: true });
-    await this.companions.moveWith(files, noteFiles(dir), { project, area: fromArea, path: from }, { project, area: toArea, path: to });
+    const to = await this.companions.moveWith(files, noteFiles(dir), { project, area: fromArea, path: from }, { project, area: toArea, path: given });
     this.changed(project, null, { moved: { from, to, to_project_id: project.id, to_area: toArea } }, fromArea);
     this.changed(project, to, {}, toArea);
+    return to;
   }
 
   /** 外から入れる置き場のフォルダ（書く前なのでフォルダ名を決めて作る。AI に見せないノートを使えなければ 409）。入れたら imported で知らせる（noteImport.ts） */

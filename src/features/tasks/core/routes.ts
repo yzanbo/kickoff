@@ -21,6 +21,7 @@ import type { TaskStart } from "./start";
 import type { TaskStructure } from "./structure";
 import {
   candidateFolderRenameSchema,
+  candidateMoveSchema,
   candidatePatchSchema,
   findingPatchSchema,
   findingSelectionSchema,
@@ -275,7 +276,8 @@ export function taskRoutes(d: {
     "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },
     "POST /api/projects/:projectId/task-imports": { body: taskImportSchema, run: ({ projectId, body }) => imports.run(projectId, body.folders) },
     "POST /api/projects/:projectId/candidates": { body: newCandidateSchema, run: ({ projectId, body }) => structure.addCandidate(projectId, body, "user") },
-    "POST /api/projects/:projectId/candidate-folders": { body: newCandidateFolderSchema, run: async ({ projectId, body }) => ({ heading: await structure.folders.add(projectId, body.heading, "user") }) },
+    "POST /api/projects/:projectId/candidates/move": { body: candidateMoveSchema, run: ({ projectId, body }) => structure.moveCandidate(projectId, body.path, { title: body.title }, "user") },
+    "POST /api/projects/:projectId/candidate-folders": { body: newCandidateFolderSchema, run: async ({ projectId, body }) => ({ heading: await structure.folders.add(projectId, body.heading, "user", { numbered: body.numbered }) }) },
     "PATCH /api/projects/:projectId/candidate-folders": {
       body: candidateFolderRenameSchema,
       run: async ({ projectId, body }) => ({ heading: await structure.folders.rename(projectId, body.heading, body.name, "user") }),
