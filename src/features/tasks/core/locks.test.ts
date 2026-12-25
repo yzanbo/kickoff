@@ -92,6 +92,7 @@ test("［移って始める］を押して準備を待つ予約は、送信待�
   const pressed = reserved({ start_pressed: true });
   assert.deepEqual(look({ messages: [pressed], waiting: "note", paused: true }, false), { lock: null, stall: { kind: "queue", chat: CHAT, reason: "note" } });
   assert.equal(look({ messages: [pressed], waiting: "busy", paused: true }).stall, null);
-  // 前の指示が準備を待っていても、人の答えを待つ予約は、準備が済んでも動かない
-  assert.equal(look({ messages: [makeQueuedMessage("前"), reserved({ wait: "stopped" })], waiting: "note" }, false).stall?.kind, "reservation");
+  // 前の作業が止まって待つ予約も、準備を待つ前の指示が送られて終われば動くなら、順番待ち。動かないなら、人の答えを待つと出す
+  const behind = (queue: Partial<QueueState>) => look({ messages: [makeQueuedMessage("前"), reserved({ wait: "stopped" })], waiting: "note", ...queue }, false).stall?.kind;
+  assert.deepEqual([behind({ reserved_follows: true }), behind({})], ["queue", "reservation"]);
 });

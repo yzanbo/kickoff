@@ -128,7 +128,7 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
     const chat = { id: worker.id, name: chatName(worker, "ui") };
     const ahead = Math.max(0, queue.messages.findIndex((m) => m.id === row.id));
     const { waiting } = queue;
-    const follows = skipsHold(row.move, ahead) || (row.move.wait === null && heldAfter(queue, ahead) === null);
+    const follows = skipsHold(row.move, ahead) || queue.reserved_follows === true || (row.move.wait === null && heldAfter(queue, ahead) === null);
     if (follows && (waiting === "note" || waiting === "workplace")) return { kind: "queue", chat, reason: waiting };
     const { text, error } = reservationViewOf(row, { queue, ahead, working: d.runner.isBusy(worker.id) });
     return { kind: "reservation", chat, text, error };

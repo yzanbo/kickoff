@@ -3,6 +3,7 @@ import { QUEUE_ACTION_LABELS, type QueuedMessage } from "@shared/chat/types";
 import { queueActionOf } from "@shared/chat/queueActions";
 import { relayOf } from "@shared/chat/prompts";
 import { isMoveRow } from "@shared/chat/reservation";
+import { behindReservation } from "@shared/chat/queueHold";
 
 /**
  * 案内の分かれ道に使うもの（busy: 作業中・readyForEdit: 次に送る指示を書き直していて送信の準備ができている・
@@ -17,10 +18,11 @@ interface HintInput {
   head?: QueuedMessage;
 }
 
-/** 作業していないときの、1 件目が予約の案内（詳しい理由とボタンは予約の行にある） */
-function reservationHint(head: QueuedMessage | undefined): string | null {
+/** 1 件目が予約の案内（詳しい理由とボタンは予約の行にある。作業中は、いまの作業が終わっても進まないときだけ） */
+function reservationHint(head: QueuedMessage | undefined, busy: boolean, follows: boolean | undefined): string | null {
   if (!head || !isMoveRow(head)) return null;
   const { stage, wait } = head.move;
+  if (busy && !behindReservation({ messages: [head], ...(follows ? { reserved_follows: true } : {}) }, 1)) return null;
   if (wait !== null && wait !== "cancelling") return "予約の答えを待っています";
   return stage === "making" || stage === "made" ? "移り終わったら順に送ります" : "";
 }
@@ -29,7 +31,7 @@ function reservationHint(head: QueuedMessage | undefined): string | null {
  * 送信待ちの見出しの短い案内（実行中はいつも 1 件なので数えない。件数は見出しだけに出し、ボタンでくり返さない）。
  * 畳んでいても、どこで止まるか（一時停止の位置）が分かるよう、短い文で出す
  */
-export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, collapsed, readyForEdit = false, held = false, noteWait = null, head }: HintInput & { collapsed: boolean }): string {
+export function queuedHint({ paused, stops, reserved_follows }: Pick<QueueState, "paused" | "stops" | "reserved_follows">, { busy, collapsed, readyForEdit = false, held = false, noteWait = null, head }: HintInput & { collapsed: boolean }): string {
   const stopIndex = stops[0] ?? -1;
   // 詳しくは入力欄の上の確かめ（RestartResumeConfirm・TrustConfirm）に出すので、見出しは短く
   if (held) return "決めるまで送りません";
@@ -38,7 +40,7 @@ export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops
   if (paused) return collapsed ? "止めています" : busy ? "終わっても送らずに止めておきます" : "止めています。行の「すぐ送る」で 1 件ずつ送れます";
   // 作業が終わり、1 件目の上の一時停止の線で待っている（止めておくにはしない。線を消す・動かすと続きを送る）
   if (!busy && stopIndex === 0) return collapsed ? "一時停止中" : "一時停止の線まで送りました。線を消すと続きを送ります";
-  const reserved = busy ? null : reservationHint(head);
+  const reserved = reservationHint(head, busy, reserved_follows);
   if (reserved !== null) return reserved;
   if (!busy) return collapsed ? "自動で送れませんでした" : "自動で送れませんでした。行の「すぐ送る」で送れます";
   if (stopIndex === 0) return collapsed ? "1 件目の前で一時停止" : "終わっても送らずに一時停止します（1 件目の上に一時停止）";

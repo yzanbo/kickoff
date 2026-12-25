@@ -55,7 +55,7 @@ test("送信待ちの案内: ノートの準備を待つ間は、書き直しの
   assert.equal(queuedHint(noStops, { busy: false, collapsed: false, held: true, noteWait }), "決めるまで送りません");
 });
 
-test("1 件目が作業場所を移す予約なら、用意中か答えを待っているかを伝える（作業中・止めているときは、いつもの案内。移すだけの予約は移す先を名前にする）", () => {
+test("1 件目が作業場所を移す予約なら、用意中か答えを待っているかを伝える（止めているときと、作業が終われば進むときは、いつもの案内。移すだけの予約は移す先を名前にする）", () => {
   const reserved = (patch: Partial<MoveReservation>): QueuedMessage => ({
     ...makeQueuedMessage(""),
     move: { ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: "/wt", carry: false, new_chat: false, move_only: true }), ...patch },
@@ -64,7 +64,10 @@ test("1 件目が作業場所を移す予約なら、用意中か答えを待っ
   assert.equal(queuedHint(noStops, { ...idle, head: reserved({ stage: "making" }) }), "移り終わったら順に送ります");
   assert.equal(queuedHint(noStops, { ...idle, head: reserved({ wait: "failed" }) }), "予約の答えを待っています");
   assert.equal(queuedHint(noStops, { ...idle, head: reserved({}) }), "");
-  assert.equal(queuedHint(noStops, { ...base, head: reserved({ wait: "stopped" }) }), "終わったら順に送ります");
+  // 作業中: いまの作業が終わっても進まない予約だけ、答えを待っていると伝える
+  for (const wait of ["stopped", "failed", "restarted", "unsent"] as const) assert.equal(queuedHint(noStops, { ...base, head: reserved({ wait }) }), "予約の答えを待っています", wait);
+  assert.equal(queuedHint({ ...noStops, reserved_follows: true }, { ...base, head: reserved({ wait: "stopped" }) }), "終わったら順に送ります");
+  assert.equal(queuedHint(noStops, { ...base, head: reserved({}) }), "終わったら順に送ります");
   assert.equal(queuedHint({ paused: true, stops: [] }, { ...idle, collapsed: true, head: reserved({}) }), "止めています");
   assert.equal(nextQueuedText(reserved({})), "本体へ移る");
 });

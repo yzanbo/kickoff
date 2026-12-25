@@ -43,6 +43,8 @@ test("noteQueueOf: 人の答えを待つ予約の後ろに足す指示は、作�
   const move = (patch: Partial<MoveReservation>) => makeQueuedMessage("移る", { move: { ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: "/w", carry: false, new_chat: false, move_only: false }), ...patch } });
   const blocked = (patch: Partial<MoveReservation>, queue: Partial<QueueState> = {}) => noteQueueOf({ ...EMPTY_QUEUE_STATE, messages: [move(patch)], waiting: "busy", ...queue }).blocked;
   assert.deepEqual([blocked({ wait: "stopped" }), blocked({ wait: "stopped" }, { reserved_follows: true }), blocked({})], [true, false, false]);
+  const start = (patch: Partial<MoveReservation>, queue: Partial<QueueState> = {}) => noteQueueOf({ ...EMPTY_QUEUE_STATE, messages: [move(patch), ...messages], waiting: "busy", ...queue }).start;
+  assert.deepEqual([start({ wait: "stopped" }), start({ wait: "failed" }), start({ wait: "stopped" }, { reserved_follows: true }), start({})], ["other", "other", "auto", "auto"]);
   // ［移って始める］を押して準備を待つ予約は、止めてあっても始まる
   assert.equal(noteQueueOf({ ...EMPTY_QUEUE_STATE, messages: [move({ start_pressed: true })], waiting: "note", paused: true }).start, "auto");
 });

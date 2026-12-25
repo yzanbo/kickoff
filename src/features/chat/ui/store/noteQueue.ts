@@ -30,7 +30,8 @@ export function noteQueueOf(queue: QueueState): NoteQueue {
   const move = queue.messages[0]?.move;
   const hold = move && skipsHold(move, 0) ? null : heldAfter(queue, 0);
   if (hold === "paused") return { count, start: "stopped", blocked };
-  return { count, start: auto && hold === null ? "auto" : "other", blocked };
+  // 頭が人の答えを待つ予約なら、作業が終わっても始まらない
+  return { count, start: auto && hold === null && !behindReservation(queue, 1) ? "auto" : "other", blocked };
 }
 
 const noteQueues = createKeyedStore<number, NoteQueue>({
