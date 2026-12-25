@@ -11,6 +11,7 @@ import { useProjects } from "@/features/projects/ui/stores/projects";
 import type { ToolPanelController } from "./useToolPanel";
 import { ToolViewBody, ToolViewContent } from "./ToolViewBody";
 import { useToolView } from "./toolView";
+import { dropOtherToolViewRequests } from "./toolViewOpenRequests";
 import { writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/projects/ui/storage";
 import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLeave";
@@ -77,7 +78,10 @@ export function ToolPanelBody({ projectId, frame, visible = true }: { projectId:
   const view = useLeaveGuard(
     useToolView(projectId),
     (v) => projectViewSurface({ place: "toolPanel", projectId, view: v }),
-    (v) => writeSetting(storage.settings.sideView(projectId), v),
+    (v) => {
+      writeSetting(storage.settings.sideView(projectId), v);
+      dropOtherToolViewRequests(projectId, v);
+    },
     "ツールパネルの中身を切り替えます。",
   );
   useOpenedHere(visible ? viewRecentRef(projectId, view) : null);

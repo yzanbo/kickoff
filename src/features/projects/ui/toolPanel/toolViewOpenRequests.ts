@@ -50,6 +50,12 @@ export function takeToolViewOpenRequest(projectId: number, view: ToolView): void
   });
 }
 
+/** 見せている画面（view）のほかへの頼みを捨てる（画面の切り替えを、書きかけの確かめでやめた。残すと、あとでその画面を開いたときに勝手に開く） */
+export function dropOtherToolViewRequests(projectId: number, view: ToolView): void {
+  const pending = requests.get().get(projectId);
+  if (pending && pending.view !== view) takeToolViewOpenRequest(projectId, pending.view);
+}
+
 /** そのプロジェクトのその画面への頼み */
 export function useToolViewOpenRequest(projectId: number, view: ToolView): ToolViewOpenRequest | undefined {
   return useCell(requests, (m) => {
