@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
+import { failingGit } from "@/foundation/core/testing/failingGit";
 import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
 import { worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { chatOf } from "@/features/chat/core/testing";
@@ -31,7 +32,9 @@ async function crashed(files: Record<string, string>, { change = () => {}, carry
   const git = gitIn(repo);
   change(repo);
   const folder = await worktreePathFor(repo, BRANCH);
-  const deps = { store: ctx.store, terminals: () => null, moveBases: { reservedBy: async () => null, movingTo: () => null }, workplace: ctx.k.workplace, now: () => 0 };
+  /** 作ったワークツリーへ移る予約をしている、ほかのチャット */
+  const moving = { by: null as string | null };
+  const deps = { store: ctx.store, terminals: () => null, moveBases: { reservedBy: async () => null, movingTo: () => moving.by }, workplace: ctx.k.workplace, now: () => 0 };
   let saved = "null";
   const save = (work: MoveWork | null) => {
     saved = JSON.stringify(work);
@@ -48,6 +51,7 @@ async function crashed(files: Record<string, string>, { change = () => {}, carry
     git,
     folder,
     work,
+    moving,
     clean: (change: Partial<MoveWork> = {}, repoPath = repo) => cleanupWork(deps, { repo_path: repoPath }, { ...work, ...change }),
     branches: () => git("branch", "--list", BRANCH).trim(),
     read: (name: string) => fs.readFileSync(path.join(repo, name), "utf8"),
@@ -119,7 +123,30 @@ test("用意が済んだあとで手を入れていれば、残して知らせ�
   t.ctx.store.chats.write(t.chatId, { worktree_path: t.folder });
   assert.match((await t.clean()).note ?? "", /消さずに残しました/);
   t.ctx.store.chats.write(t.chatId, { worktree_path: null });
+  t.moving.by = "ほかのチャット";
+  assert.match((await t.clean()).note ?? "", /消さずに残しました/);
+  t.moving.by = null;
   assert.deepEqual([await t.clean(), t.branches()], [CLEAN, ""]);
+});
+
+test("作ったワークツリーを別のブランチに切り替えて使っていれば、中身が同じでも残して知らせる", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { carry: false });
+  gitIn(t.folder)("switch", "-q", "-c", "feat/other");
+  // 切り替えただけなら用意が済む前と見分けが付かないので、どちらの段階でも残す
+  for (const change of [{}, { ready: false, mark: null }]) assert.match((await t.clean(change)).note ?? "", /消さずに残しました/);
+  assert.ok(fs.existsSync(t.folder));
+});
+
+test("退避やワークツリーを調べられなければ、済んだことにせず、あとでもう一度片付ける", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { change: (repo) => fs.writeFileSync(path.join(repo, "a.txt"), "mine\n") });
+  const passStash = failingGit("*stash*");
+  const stash = await t.clean();
+  assert.deepEqual([stash.done, /退避「kickoff-carry-[^」]+」を調べられませんでした/.test(stash.note ?? "")], [false, true], stash.note ?? "");
+  passStash();
+  const passList = failingGit("*worktree\\ list*");
+  assert.deepEqual(await t.clean({ carry: null }), { note: "移すために作ったワークツリー（feat/x）を調べられませんでした", done: false });
+  passList();
+  assert.deepEqual([await t.clean(), t.read("a.txt"), fs.existsSync(t.folder)], [CLEAN, "mine\n", false]);
 });
 
 test("もうあるブランチを取り出したワークツリー: 用意が済んだもの・手が入ったもの・もとからあったものは残し、作りかけだけを消す。ブランチはいつも残す", async () => {

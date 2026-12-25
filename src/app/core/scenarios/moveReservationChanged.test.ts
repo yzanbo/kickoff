@@ -4,17 +4,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { ReserveMoveBody } from "@shared/chat/reservation";
+import { TRASH_KEEP_MS } from "@shared/trash/types";
 import { setup, until } from "@/app/core/testing/testServer";
 import { chatOf, eventsOf, isBusy, untilIdle } from "@/features/chat/core/testing";
 import { mainChat } from "@/features/workplaceMove/core/testing";
+import { systemClock } from "@/foundation/core/clock";
 import { bareRemote, gitIn } from "@/foundation/core/testing/gitRepo";
 import { worktreePathFor } from "@/foundation/core/workplace/worktrees";
 
 const SLOW = 20_000;
 const branchFrom = (branch: string, ref: string | null, carry = false): ReserveMoveBody => ({ to: { kind: "new", branch, base: ref === null ? null : { kind: "branch", ref } }, carry });
 
-async function prepare() {
-  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+async function prepare(opts: Parameters<typeof setup>[0] = {}) {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"], ...opts });
   const chatId = await mainChat(ctx, { "a.txt": "a\n" });
   const { runner, project, api, store } = ctx;
   const repo = project.repo_path;
@@ -57,6 +59,62 @@ test("待つ間にチャットの場所が変わっていたら、いまの場�
   const { worktree_path } = await chatOf(t, t.chatId);
   assert.equal(worktree_path, await worktreePathFor(t.repo, "feat/x"));
   assert.deepEqual([t.repo, there, worktree_path].map(t.read), ["本体の書きかけ\n", "別の作業の書きかけ\n", "a\n"]);
+});
+
+test("名前だけを直してやり直しても、待つ間に変わった、いまの場所の変更は持っていかない", async () => {
+  const t = await prepare();
+  const there = await t.makeWorktree("feat/there");
+  t.write(t.repo, "本体の書きかけ\n");
+  const release = await t.work();
+  await t.reserve(branchFrom("feat/x", null, true));
+  t.git("branch", "feat/x");
+  t.store.chats.write(t.chatId, { worktree_path: there });
+  t.write(there, "別の作業の書きかけ\n");
+  release();
+  await until(() => t.runner.reservationOf(t.chatId)?.move.wait === "failed", SLOW);
+  await t.runner.startReservation(t.chatId, t.runner.reservationOf(t.chatId)!.id, { fix: branchFrom("feat/y", null, true) });
+  assert.equal((await t.moved()).carry_skipped, "moved");
+  assert.deepEqual([t.repo, there, await worktreePathFor(t.repo, "feat/y")].map(t.read), ["本体の書きかけ\n", "別の作業の書きかけ\n", "a\n"]);
+});
+
+test("ワークツリーを作る間に元の作業場所のフォルダが消えても、移すのは止めず、変更は持っていけなかったと知らせる", async () => {
+  const t = await prepare();
+  const there = await t.makeWorktree("feat/there");
+  t.store.chats.write(t.chatId, { worktree_path: there });
+  t.write(there, "書きかけ\n");
+  const creator = t.k.workplace.creator();
+  t.k.workplace.provideCreator({
+    ...creator,
+    createWorktree: async (...args) => {
+      const made = await creator.createWorktree(...args);
+      t.git("worktree", "remove", "--force", there);
+      return made;
+    },
+  });
+  await t.reserve(branchFrom("feat/x", "refs/heads/main", true));
+  assert.equal((await t.moved()).carry_skipped, "missing");
+  assert.equal((await chatOf(t, t.chatId)).branch, "feat/x");
+});
+
+test("予約が待つ間は、日数が過ぎても、元に選んだリモートのブランチのコミットを Git の掃除から守る。取りやめたら消す", async () => {
+  let ahead = 0;
+  const now = () => Date.now() + ahead;
+  const t = await prepare({ clock: { ...systemClock, now, iso: () => new Date(now()).toISOString() } });
+  t.git("remote", "add", "origin", bareRemote(t.repo));
+  t.git("push", "-q", "origin", "main:feat/base");
+  t.git("fetch", "-q", "origin");
+  const release = await t.work();
+  await t.reserve(branchFrom("feat/x", "refs/remotes/origin/feat/base"));
+  ahead = TRASH_KEEP_MS + 60_000;
+  const kept = async () => {
+    await t.trashBin.sweep();
+    return t.git("for-each-ref", "--format=%(objectname)", "refs/kickoff/move-base").trim();
+  };
+  assert.equal(await kept(), t.git("rev-parse", "main").trim());
+  await t.runner.cancelReservations([t.chatId]);
+  assert.equal(await kept(), "");
+  release();
+  await untilIdle(t, t.chatId);
 });
 
 test("待つ間に元の作業場所のフォルダがなくなっていたら、変更は持っていけなかったと知らせて移る", async () => {

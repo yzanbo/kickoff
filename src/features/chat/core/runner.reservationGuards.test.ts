@@ -142,3 +142,36 @@ test("保存した形が読めない予約は、移す先を選び直さずに�
   await until(() => !next.isBusy(id));
   assert.deepEqual([moves, provider.calls.length], [["/w"], calls]);
 });
+
+test("移った先を信頼していないと送らずに待ち、信頼に変わったら、押さなくても頼む文を送る", async () => {
+  const { runner, project, id, making, runs, gates, row, said } = await setupReserved();
+  let trusted = false;
+  runner.provide({ trustGate: { checkOf: () => ({ hold: trusted ? null : { message: "信頼していません", awaits: false }, stopped: [] }) } });
+  await making();
+  runs[0].finish();
+  await until(() => !runner.isBusy(id));
+  runner.recheckTrust(project.id);
+  assert.deepEqual([row()?.move.wait, row()?.move.error, said()], ["unsent", "信頼していません", ["はじめ"]]);
+  trusted = true;
+  runner.recheckTrust(project.id);
+  await until(() => gates.length === 2);
+  gates[1]();
+  await until(() => !runner.isBusy(id));
+  assert.deepEqual([row(), said()], [null, ["はじめ", "実装して"]]);
+});
+
+test("新しいチャットを［片付けずに外す］と、残したものの場所を、画面へ戻す内容に添える（会話はチャットと一緒に消える）", async () => {
+  const { runner, store, project, runs, cleanup, gates, id: other } = await setupReserved();
+  gates[0]();
+  await until(() => !runner.isBusy(other));
+  const { id } = store.chats.create({ project_id: project.id, provider: "claude", title: "新しい", status: "completed" });
+  const { id: rowId } = runner.addReserved(id, await runner.planMove(null, project, NEW), { text: "作って" }, { from_draft: { titled: false } });
+  await until(() => runs.length === 1);
+  runs[0].make();
+  runs[0].fail(new Error("移せません"));
+  await until(() => !runner.isBusy(id));
+  Object.assign(cleanup, { note: "ディスクが見つかりません", done: false });
+  await assert.rejects(runner.cancelReservations([id]), /ディスクが見つかりません/);
+  await runner.leaveReservation(id, rowId);
+  assert.deepEqual(store.returnedDrafts.list().map(({ body }) => [body.text, body.new_chat?.leftovers]), [["作って", ["残したまま外しました（feat/x）"]]]);
+});

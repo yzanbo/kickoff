@@ -146,6 +146,12 @@ test("タスクなどから始めたチャット: 書きかけがあれば、そ
   blank.timers.advance(1_000);
   await settled();
   assert.deepEqual([blank.rest.size, blank.told, readNewChatDrafts().length], [0, ["feat/y を残しました"], 1]);
+  // ほかのウィンドウが先に受け取っていたら、2 回は知らせない
+  publishServerEvent({ type: "returned_draft", draft: writtenOnly(["feat/y を残しました"]) });
+  await settled();
+  blank.timers.advance(1_000);
+  await settled();
+  assert.equal(blank.told.length, 1);
 });
 
 test("チャットの書きかけは、受け取って移し終えたウィンドウが消す。ほかのウィンドウが受け取った・受け取れたか分からないときは消さない", async () => {

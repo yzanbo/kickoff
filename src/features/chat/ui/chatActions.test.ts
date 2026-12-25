@@ -99,6 +99,16 @@ test("作業場所を移す予約があれば、確かめを切っていても�
   assert.match((asked.at(-1)?.kind === "confirm" && asked.at(-1)?.message) || "", /用意が済むのを待つか/);
 });
 
+test("別のプロジェクトへ移す確かめにも、作業場所を移す予約を取り消すことを添える（予約がなければ書かない）", async () => {
+  const asked = answerConfirm(null);
+  for (const chat_ids of [[1], []]) {
+    vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(String(url).includes("/api/reservations") ? { chat_ids, refusals: [] } : []), { headers: { "content-type": "application/json" } }));
+    await confirmMoveChatToProject(makeChat(1), { id: 2, name: "移す先", kind: null });
+  }
+  onTestFinished(() => void vi.unstubAllGlobals());
+  assert.deepEqual(asked.map((r) => r.kind === "confirm" && /作業場所を移す予約は取り消します/.test(r.message ?? "")), [true, false]);
+});
+
 test("まとめては 1 件ずつ送り、断られたものを最後に 1 回だけ知らせる", async () => {
   const asked = answerAll();
   const chats = [1, 2, 3].map((id) => makeChat(id, { title: `チャット${id}`, archived_at: null }));

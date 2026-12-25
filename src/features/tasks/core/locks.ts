@@ -114,7 +114,6 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
     holdsReservation: (task) => task.worker_chat_id !== null && reservedRowOf(task.worker_chat_id, task) !== null,
     requestWaits(task) {
       if (task.worker_chat_id === null) return false;
-      if (reservedRowOf(task.worker_chat_id, task)) return true;
       const queue = d.runner.isBusy(task.worker_chat_id) ? d.runner.queueState(task.worker_chat_id) : d.runner.idleWaitOf(task.worker_chat_id)?.queue;
       return queue?.messages.some((m) => isRequestOf(m, task)) ?? false;
     },

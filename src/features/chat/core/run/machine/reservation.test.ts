@@ -241,6 +241,8 @@ test("移った先を信頼していない: 理由を出して［送る］を待
   // ほかの理由で送らなかったもの・待つのをやめたもの・起動し直したあとは、信頼に変わっても自動では送らない
   const other = run(run(making, moved).s, [{ type: "reserved_unsent", error: "前の担当が作業中です" }]).s;
   assert.deepEqual(kinds(run(other, [recheck]).effects), []);
+  const pressed = run(answered.s, [start, { type: "reserved_unsent", error: "前の担当が作業中です" }, recheck]);
+  assert.deepEqual([kinds(pressed.effects), at(pressed.s)], [["start:予約"], "moved:unsent"], "［送る］を押したあとは、信頼を待っていない");
   assert.deepEqual(kinds(run(answered.s, [{ type: "drop_waiting" }, recheck]).effects), []);
   assert.deepEqual(kinds(run(initialRunState(restoreOutbox(answered.s.outbox)), [recheck]).effects), []);
 });

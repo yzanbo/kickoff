@@ -9,8 +9,8 @@ import { gitRepo } from "@/foundation/core/testing/gitRepo";
 export const SLOW = 20_000;
 export const move = (branch: string): NonNullable<StartTaskChatBody["move"]> => ({ to: { kind: "new", branch, base: null }, carry: false });
 
-export async function prepareReserved() {
-  const t = setup({ features: ["tasks", "worktrees", "queue"] });
+export async function prepareReserved(options: Pick<NonNullable<Parameters<typeof setup>[0]>, "fakes" | "dbFile"> = {}) {
+  const t = setup({ features: ["tasks", "worktrees", "queue"], ...options });
   gitRepo({ dir: t.project.repo_path, files: { "a.txt": "a\n" } });
   const projectId = t.project.id;
   const of = (number: number) => ({ projectId, number });
