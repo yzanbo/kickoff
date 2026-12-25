@@ -9,7 +9,7 @@ import { storage } from "./storage";
 
 export interface DraftValue {
   text: string;
-  /** アップロードできた添付（アップロードの途中のものは入力欄だけが持つ） */
+  /** アップロードできた添付（アップロードの途中のものは draftFiles.ts が持つ） */
   attachments: readonly Attachment[];
 }
 
@@ -100,15 +100,6 @@ export const draftGone = (id: string) => draftEvents.emit({ gone: id });
 export const draftMoved = (from: ComposerDraft, into: ComposerDraft) => {
   if (from.id !== into.id) draftEvents.emit({ moved: [from.id, into.id], into });
 };
-
-/** 書きかけの移った先を追う（アップロードの途中の添付を、終わったときに今の残す先へ入れる）。追い終えたら stop を呼ぶ */
-export function followDraft(draft: ComposerDraft): { at(): ComposerDraft; stop(): void } {
-  let now = draft;
-  const stop = subscribeDraftEvents((e) => {
-    if ("moved" in e && e.moved[0] === now.id) now = e.into;
-  });
-  return { at: () => now, stop };
-}
 
 /** 書きかけの文と送る前の添付を残さない（作った・終えた・持ち主のチャットを消したとき） */
 export const clearDraft = (draft: ComposerDraft) => {
