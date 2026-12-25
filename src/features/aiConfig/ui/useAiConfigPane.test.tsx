@@ -100,30 +100,43 @@ test("読んでいる途中で裏へ回して戻しても、読み込み中の�
 const SNAPSHOT: AiConfigSnapshotContent = { meta: { id: "1", saved_at: "2026-01-01T00:00:00.000Z", initial: false, deleted: false, size: 1, dir_files: null, unrestorable_files: [] }, content: "本体の前の中身" };
 const ENTRY = { path: "a.md", display_path: "a.md", format: "text", scope: "project", create_warnings: [], create_folder_template: null } as unknown as AiConfigEntry;
 
-/** 本体で a.md を開いて頼み（ask）、答えの前に /w/b へ替えて同じ a.md を開いてから、前の答えを返す */
-async function answerAfterMove(ask: (p: Pane) => Promise<unknown>, answer: () => Response) {
+/** 本体の a.md を開き、前の中身を見て（復元は、見ているときだけ頼める）、その間の頼みの答えを待たせる。確かめには「はい」で答える（asked = 答える前にすること） */
+async function openThenAsk(ask: (p: Pane) => Promise<unknown>, asked: (t: Awaited<ReturnType<typeof open>>) => Promise<void> = async () => {}) {
   const t = await open();
   await run(() => void t.at.pane.openPath("a.md"));
   await t.files[0].answer("本体の中身");
-  // 復元は、前の中身を見ているときだけ頼める。削除の確かめには「削除」で答える
   await run(() => t.at.pane.setActiveSnapshot(SNAPSHOT));
-  setAskHost((req) => req.kind === "confirm" && req.resolve(true, [], ""));
-  onTestFinished(() => setAskHost(undefined));
   let reply!: (r: Response) => void;
   const real = globalThis.fetch;
-  vi.stubGlobal("fetch", () => new Promise<Response>((r) => (reply = r)));
+  const hold = () => vi.stubGlobal("fetch", () => new Promise<Response>((r) => (reply = r)));
+  setAskHost((req) => {
+    if (req.kind !== "confirm") return;
+    vi.stubGlobal("fetch", real);
+    void asked(t).then(() => (hold(), req.resolve(true, [], "")));
+  });
+  onTestFinished(() => setAskHost(undefined));
+  hold();
   let done: Promise<unknown> = Promise.resolve();
   await run(() => {
     done = ask(t.at.pane);
   });
+  await vi.waitFor(() => expect(reply).toBeDefined());
   vi.stubGlobal("fetch", real);
+  const answer = (r: Response) =>
+    run(async () => {
+      reply(r);
+      await done;
+    });
+  return { ...t, answer };
+}
+
+/** 本体で a.md を開いて頼み（ask）、答えの前に /w/b へ替えて同じ a.md を開いてから、前の答えを返す */
+async function answerAfterMove(ask: (p: Pane) => Promise<unknown>, answer: () => Response) {
+  const t = await openThenAsk(ask);
   await t.move("/w/b");
   await run(() => void t.at.pane.openPath("a.md"));
   await t.files[1].answer("b の中身");
-  await run(async () => {
-    reply(answer());
-    await done;
-  });
+  await t.answer(answer());
   const { snapshots, activeSnapshot, error, saveNotice } = t.at.pane;
   return { ...t.shown(), snapshots, activeSnapshot, error, saveNotice, opened: t.files.length };
 }
@@ -157,4 +170,114 @@ test("ファイルを開いたときに読み始めた履歴も、作業場所�
   await t.move("/w/b");
   await run(() => reply(Response.json({ snapshots: [SNAPSHOT.meta] })));
   expect(t.at.pane.snapshots).toEqual([]);
+});
+
+test.each<[string, (p: Pane) => Promise<unknown>, () => Response]>([
+  ["前の中身", (p) => p.viewSnapshot("a.md", "1"), () => Response.json(SNAPSHOT)],
+  ["前の中身の失敗", (p) => p.viewSnapshot("a.md", "1"), failed],
+  ["作成", (p) => p.createEntry(ENTRY), () => Response.json({ path: "new.md" }, { status: 201 })],
+  ["削除", (p) => p.deleteCurrent(), () => Response.json({ kind: "file" })],
+  ["復元", (p) => p.restoreActiveSnapshot(), () => Response.json({ path: "a.md" })],
+])("答えを待つ間にほかのファイルを開いて書いたら、書きかけを消さず、前のファイルの中身も見せない: %s", async (_, ask, answer) => {
+  const t = await openThenAsk(ask);
+  await run(() => void t.at.pane.openPath("b.md"));
+  await t.files[1].answer("b の中身");
+  await run(() => t.at.pane.setDraft("b の書きかけ"));
+  await t.answer(answer());
+  expect({ ...t.shown(), activeSnapshot: t.at.pane.activeSnapshot, error: t.at.pane.error, opened: t.files.length }).toEqual({ path: "b.md", content: "b の中身", draft: "b の書きかけ", loading: false, activeSnapshot: null, error: null, opened: 2 });
+});
+
+test("復元を待つ間に開いたファイルの、見ている前の中身は閉じない", async () => {
+  const t = await openThenAsk((p) => p.restoreActiveSnapshot());
+  await run(() => void t.at.pane.openPath("b.md"));
+  await t.files[1].answer("b の中身");
+  await run(() => t.at.pane.setActiveSnapshot({ ...SNAPSHOT, content: "b の前の中身" }));
+  await t.answer(Response.json({ path: "a.md" }));
+  expect(t.at.pane.activeSnapshot?.content).toBe("b の前の中身");
+});
+
+test("削除を待つ間にほかを開いて同じファイルに戻っていたら、消えたファイルなので空にする", async () => {
+  const t = await openThenAsk((p) => p.deleteCurrent());
+  await run(() => void t.at.pane.openPath("b.md"));
+  await t.files[1].answer("b の中身");
+  await run(() => void t.at.pane.openPath("a.md"));
+  await t.files[2].answer("本体の中身");
+  await t.answer(Response.json({ kind: "file" }));
+  expect(t.at.pane.file).toBeNull();
+});
+
+test.each<[string, (p: Pane) => Promise<unknown>, () => Response]>([
+  ["作成", (p) => p.createEntry({ ...ENTRY, create_warnings: ["注意"] }), () => Response.json({ path: "new.md" }, { status: 201 })],
+  ["削除", (p) => p.deleteCurrent(), () => Response.json({ kind: "file" })],
+])("確かめのダイアログの間に作業場所が替わっても、替えた先の画面は変えない: %s", async (_, ask, answer) => {
+  const t = await openThenAsk(ask, async (s) => {
+    await s.move("/w/b");
+    await run(() => void s.at.pane.openPath("a.md"));
+    await s.files[1].answer("b の中身");
+  });
+  await t.answer(answer());
+  expect({ ...t.shown(), opened: t.files.length }).toEqual({ path: "a.md", content: "b の中身", draft: "b の中身", loading: false, opened: 2 });
+});
+
+/** その道への頼みを待たせ、頼んだ順の答え方を返す（ほかの頼みは前のまま） */
+function holdRequests(path: string) {
+  const real = globalThis.fetch;
+  const held: ((r: Response) => Promise<void>)[] = [];
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) => (new URL(input, "http://localhost").pathname.endsWith(path) ? new Promise<Response>((resolve) => held.push((r) => run(() => resolve(r)))) : real(input, init)));
+  return held;
+}
+const metaOf = (id: string) => ({ ...SNAPSHOT.meta, id });
+
+test("前の中身を続けて選んだら、答えの届く順が入れ替わっても、最後に選んだものを見せる", async () => {
+  const { at, files } = await open();
+  await run(() => void at.pane.openPath("a.md"));
+  await files[0].answer("中身");
+  const held = holdRequests("/snapshot");
+  await run(() => void at.pane.viewSnapshot("a.md", "1"));
+  await run(() => void at.pane.viewSnapshot("a.md", "2"));
+  await held[1](Response.json({ ...SNAPSHOT, meta: metaOf("2") }));
+  await held[0](Response.json(SNAPSHOT));
+  expect(at.pane.activeSnapshot?.meta.id).toBe("2");
+});
+
+test("履歴の一覧: ほかのファイルを開いたら前のファイルの分をすぐ消し、遅れて届いた分・失敗でも替えない", async () => {
+  const { at, files } = await open();
+  const held = holdRequests("/snapshots");
+  const ids = () => at.pane.snapshots.map((s) => s.id);
+  await run(() => void at.pane.openPath("a.md"));
+  await files[0].answer("a");
+  await held[0](Response.json({ snapshots: [metaOf("a")] }));
+  expect(ids()).toEqual(["a"]);
+  // a.md の履歴を読み直している間に b.md を開く（成功と失敗の 2 通り）
+  await run(() => void at.pane.openPath("a.md"));
+  expect(ids()).toEqual([]);
+  await files[1].answer("a");
+  await run(() => void at.pane.openPath("a.md"));
+  await files[2].answer("a");
+  await run(() => void at.pane.openPath("b.md"));
+  await files[3].answer("b");
+  await held[3](Response.json({ snapshots: [metaOf("b")] }));
+  await held[1](Response.json({ snapshots: [metaOf("a")] }));
+  await held[2](failed());
+  expect(ids()).toEqual(["b"]);
+});
+
+test("消したファイルの履歴: 書きかけがあれば離れる前に確かめ、開いたら、読んでいる途中のファイルの答えは使わない", async () => {
+  const { at, files, shown } = await open();
+  await run(() => void at.pane.openPath("a.md"));
+  await files[0].answer("a");
+  await run(() => at.pane.setDraft("書きかけ"));
+  const answers = [null, "discard"];
+  setAskHost((req) => {
+    if (req.kind === "choice") req.resolve(answers.shift() ?? null, false, []);
+  });
+  onTestFinished(() => setAskHost(undefined));
+  await run(() => at.pane.openDeletedHistory({ ...ENTRY, path: "gone.md" }));
+  expect(shown()).toMatchObject({ path: "a.md", draft: "書きかけ" });
+  await run(() => at.pane.openDeletedHistory({ ...ENTRY, path: "gone.md" }));
+  expect(shown()).toEqual({ path: "gone.md", content: null, draft: "", loading: false });
+  await run(() => void at.pane.openPath("b.md"));
+  await run(() => at.pane.openDeletedHistory({ ...ENTRY, path: "gone.md" }));
+  await files[1].answer("b");
+  expect(shown()).toEqual({ path: "gone.md", content: null, draft: "", loading: false });
 });

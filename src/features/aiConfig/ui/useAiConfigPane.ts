@@ -86,14 +86,17 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     if (seq === listSeqRef.current) setListLoading(false);
   };
 
+  /** 書きかけのあるファイルを離れてよいか聞く（同じファイルを開き直すなら聞かない）。聞いている間に作業場所が替わったら、頼みごとやめる */
+  const mayLeave = async (filePath: string): Promise<boolean> => {
+    const cur = latestRef.current;
+    if (!cur.dirty || cur.selectedPath === filePath) return true;
+    const ok = await confirmLeave((e) => e.surface === cur.surface && e.key === `aiconfig:${cur.projectId}:${cur.selectedPath}`, { action: "別の設定ファイルを開く前に、" });
+    return ok && cur.moves === latestRef.current.moves;
+  };
+
   const openPath = async (filePath: string, line?: number, opts: { skipConfirm?: boolean; silent?: boolean } = {}) => {
     const cur = latestRef.current;
-    if (!opts.skipConfirm && cur.dirty && cur.selectedPath !== filePath) {
-      const ok = await confirmLeave((e) => e.surface === cur.surface && e.key === `aiconfig:${cur.projectId}:${cur.selectedPath}`, {
-        action: "別の設定ファイルを開く前に、",
-      });
-      if (!ok) return;
-    }
+    if (!opts.skipConfirm && !(await mayLeave(filePath))) return;
     const seq = opts.silent ? openSeqRef.current : ++openSeqRef.current;
     if (!opts.silent) {
       setLoadingFile(true);
@@ -137,6 +140,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     projectId,
     worktree,
     moves: seen.moves,
+    opens: () => openSeqRef.current,
     file,
     loadList,
     openPath,
@@ -146,11 +150,16 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
       setDraft("");
       setSaveNotice(null);
     },
-    onSelectDeleted: (filePath) => {
+    onSelectDeleted: async (filePath) => {
+      if (!(await mayLeave(filePath))) return false;
+      // 読んでいる途中のファイルの答えも使わない
+      openSeqRef.current++;
+      setLoadingFile(false);
+      clearNotices();
       setSelectedPath(filePath);
       setFile(null);
       setDraft("");
-      setRevealed(false);
+      return true;
     },
   });
 
