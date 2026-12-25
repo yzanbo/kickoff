@@ -152,3 +152,39 @@ test("ノートの一覧で作る・タスク候補のフォルダの外から�
   assert.equal(fromChat.status, 201);
   assert.equal((await itemOf("相談 チャットノート1.md"))?.added_by, "user");
 });
+
+test("candidates/move: 名前を変えると状態と記録が付いていく。80 文字で切る。ない候補は 404・同じ名前は 409・空は 400", async () => {
+  const { api, projectId, add, itemOf, eventsOf } = setupCandidate();
+  const rename = (from: string, title: string) => api("POST /api/projects/:projectId/candidates/move", { params: { projectId }, body: { path: from, title } });
+  await add("案", "設計");
+  await add("別", "設計");
+  assert.equal((await api("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: "設計/案.md", state: "done" } })).status, 200);
+
+  const renamed = await rename("設計/案.md", "通知の:音");
+  assert.ok(renamed.status < 300);
+  const item = renamed.body as CandidateItem;
+  assert.deepEqual([item.path, item.name, item.heading, item.state], ["設計/通知の-音.md", "通知の-音", "設計", "done"]);
+  assert.deepEqual(eventsOf(item)?.at(-1), ["user", { kind: "moved", from: "設計/案.md", to: "設計/通知の-音.md" }]);
+  assert.equal(await itemOf("設計/案.md"), undefined);
+
+  assert.equal((await rename("設計/案.md", "x")).status, 404);
+  assert.equal((await rename("設計/通知の-音.md", "別")).status, 409);
+  assert.equal((await rename("設計/通知の-音.md", " ")).status, 400);
+  assert.equal(((await rename("設計/別.md", "長".repeat(200))).body as CandidateItem).name, "長".repeat(80));
+});
+
+test("numbered で入れると、同じ名前があれば番号を付ける（完了の候補も数える）。ないフォルダの中には作らずに断る", async () => {
+  const { api, projectId, add, root } = setupCandidate();
+  const make = (heading?: string) => api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "無題のタスク候補", heading, numbered: true } });
+  const pathOf = async (heading?: string) => ((await make(heading)).body as CandidateItem).path;
+  assert.equal(await pathOf(), "無題のタスク候補.md");
+  await api("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: "無題のタスク候補.md", state: "done" } });
+  // 一度にいくつ頼まれても、別の番号になる。重なったときの作り直し（candidateNumbering.ts）の回数より多く頼み、1 つずつ行う（s.serial）ことも見る
+  const all = await Promise.all(Array.from({ length: 12 }, () => pathOf()));
+  assert.deepEqual(new Set(all), new Set(Array.from({ length: 12 }, (_, i) => `無題のタスク候補-${i + 2}.md`)));
+
+  await add("案", "設計");
+  assert.equal(await pathOf("設計"), "設計/無題のタスク候補.md");
+  assert.equal((await make("前の名前")).status, 404);
+  assert.equal(fs.existsSync(path.join(root, "タスク候補", "前の名前")), false);
+});

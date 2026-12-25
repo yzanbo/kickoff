@@ -29,10 +29,10 @@ test("名前の頭の印は状態として読んで外す（印だけの名前�
   assert.deepEqual(stripTaskMark("途中の【済】"), { name: "途中の【済】", mark: null });
 });
 
-test("タスクの名前はファイル名に使えない文字を置き換え、空なら null", () => {
+test("タスクの名前はファイル名に使えない文字を置き換え、空・空白と「.」だけなら null", () => {
   assert.equal(safeTaskName("a/b:c"), "a-b-c");
   assert.equal(safeTaskName("  前後の空白  "), "前後の空白");
-  assert.equal(safeTaskName("   "), null);
+  for (const name of ["", "   ", ".", "..", ". .", "\u3000"]) assert.equal(safeTaskName(name), null);
 });
 
 test("タスク候補は .md だけ。名前は拡張子を除いたもの", () => {

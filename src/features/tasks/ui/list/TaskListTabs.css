@@ -1,11 +1,10 @@
-/* タスクの一覧のタブ（features/tasks/list/TaskListTabs）: 「タスク」「タスク候補」を下線で選ぶ。名前の後ろに件数と、見ていないタブの印。右端に「＋」 */
+/* タスクの一覧のタブ（features/tasks/list/TaskListTabs）: 「タスク」「タスク候補」を下線で選ぶ。名前の後ろに件数と、見ていないタブの印。右端に作るボタン */
 @layer feature {
   .tasks-tabs-bar {
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: space-between;
-    gap: 4px;
+    gap: 2px;
     padding-right: 4px;
     border-bottom: 1px solid var(--border);
   }
@@ -13,6 +12,7 @@
   .tasks-tabs {
     display: flex;
     min-width: 0;
+    margin-right: auto;
     gap: 2px;
   }
 

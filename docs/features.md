@@ -23,6 +23,7 @@
 | `VOI` | 音声入力 | `docs/features/voi.md` |
 | `NOTE` | ノート | `docs/features/note.md` |
 | `TSK` | タスク | `docs/features/tsk.md` |
+| `CAND` | タスク候補 | `docs/features/cand.md` |
 | `WAIT` | タスクの完了待ち | `docs/features/wait.md` |
 | `PROG` | タスクの作業の進み（行の背景の青） | `docs/features/prog.md` |
 | `CODE` | コードと Git | `docs/features/code.md` |

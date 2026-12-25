@@ -1,5 +1,5 @@
 import { NEW_NOTE_EXTENSIONS, NOTE_KIND_EXTENSIONS, noteExtensionOf, newHtmlNote, newNoteContent, type NewNoteKind } from "@shared/notes/kinds";
-import { datedNoteName, safeNoteName } from "@shared/notes/names";
+import { datedNoteName, safeNoteName, UNTITLED_FOLDER } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { runEach } from "./runEach";
 import { errorMessage } from "@shared/foundation/errors";
@@ -7,8 +7,8 @@ import { invalidateNoteList, noteListStore } from "@/features/notes/ui/store";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
-import { baseName, isUnder, joinPath, remapPrefix } from "@shared/foundation/path";
-import { noteTitle, parentOf, pathTaken, renamedPath, untitledPath } from "@/features/notes/ui/notePaths";
+import { baseName, isUnder, joinPath, pathTaken, remapPrefix } from "@shared/foundation/path";
+import { noteTitle, parentOf, renamedPath, untitledPath } from "@/features/notes/ui/notePaths";
 import { showTrashedManyToast, showTrashedToast } from "@/features/trash/ui";
 import { topLevelPaths } from "@/foundation/ui/kit/list/treeModel";
 import { movedNoteTab, type NoteMove } from "@/features/notes/ui/notePanel";
@@ -17,17 +17,14 @@ import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { createOncePerMove, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
+import type { RowRenameResult } from "./rowRename";
 import { confirmTrashWith, moveNoteToTrash, noteChatsNotice, planCompanionTrash, trashNote, trashNotice } from "@/features/notes/ui/noteTrash";
 import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
-/** 新しく作るノート・フォルダの仮の名前（作ったらすぐ一覧で名前を変えてもらう。Finder の「名称未設定フォルダ」と同じ）。ノートは頭に作った日の日付を付ける（datedNoteName） */
+/** 新しく作るノートの仮の名前（作ったらすぐ一覧で名前を変えてもらう）。頭に作った日の日付を付ける（datedNoteName） */
 const UNTITLED_NOTE = "無題のノート";
 const UNTITLED_DIAGRAM = "無題の図";
-const UNTITLED_FOLDER = "名称未設定フォルダ";
-
-/** 一覧で名前を変えた結果（taken: 同じ名前があったので、書いた名前のまま書き直してもらう） */
-export type NoteRenameResult = "done" | "taken";
 
 /**
  * ノートのタブの操作（新しいノート・フォルダ・名前の変更・動かす・ゴミ箱）。新しいノート・フォルダは Finder と同じく、仮の名前ですぐ作り、
@@ -102,7 +99,7 @@ export function useNoteActions(
   };
 
   /** 一覧の行で書いた名前に変える（ノートは元の拡張子を付け直す）。同じ名前があれば知らせて "taken"（書き直してもらう） */
-  const renameTo = async (path: string, dir: boolean, typed: string): Promise<NoteRenameResult> => {
+  const renameTo = async (path: string, dir: boolean, typed: string): Promise<RowRenameResult> => {
     const to = renamedPath(path, dir, safeNoteName(typed));
     if (to === path) return "done";
     if (pathTaken(entries(), to, path)) {
