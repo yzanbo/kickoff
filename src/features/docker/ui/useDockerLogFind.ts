@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
 import { findPattern, spansIn, stepMatch, type TextSpan } from "@/foundation/ui/lib/textFind";
 import type { LogRow } from "./dockerLogView";
@@ -28,7 +28,13 @@ export function useDockerLogFind(rows: LogRow[], textOf: (row: LogRow) => string
     return { marks, matches };
   }, [rows, pattern, textOf]);
   const [index, setIndex] = useState<number | null>(null);
-  useEffect(() => setIndex(null), [pattern]);
+  // 探す言葉か探し方が変わったら、選んでいる所を外す（pattern は描くたびに作り直されうるので、文字で比べる）
+  const patternKey = `${options.caseSensitive}:${options.wholeWord}:${options.regex}:${needle}`;
+  const [indexFor, setIndexFor] = useState(patternKey);
+  if (indexFor !== patternKey) {
+    setIndexFor(patternKey);
+    setIndex(null);
+  }
   const current = index !== null ? (matches[index] ?? null) : null;
   const show = useCallback(() => setOpen(true), []);
   const close = useCallback(() => {

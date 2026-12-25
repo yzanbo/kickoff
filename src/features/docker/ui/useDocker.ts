@@ -8,13 +8,14 @@ import { useWatchedDocker } from "./useWatchedDocker";
 
 /**
  * Docker の画面の状態と操作: 取り直しと「見ています」は useWatchedDocker（そのプロジェクトの docker_changed で取り直す）。
- * 操作は待たずに始まり、別の作業場所と同じ組になる起動は確かめてから送り直す
+ * refreshNonce が変わったときも取り直す。操作は待たずに始まり、別の作業場所と同じ組になる起動は確かめてから送り直す
  */
-export function useDocker(projectId: number) {
+export function useDocker(projectId: number, refreshNonce = 0) {
   const { query, reload, openEngine } = useWatchedDocker<DockerList>(
     ["docker", projectId],
     { list: (refresh) => dockerApi.dockerList(projectId, refresh), watch: () => dockerApi.dockerWatch(projectId), openEngine: () => dockerApi.dockerOpenEngine(projectId) },
     (e) => e.project_id === projectId,
+    [refreshNonce],
   );
   const { setData } = query;
 

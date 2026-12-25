@@ -1,5 +1,5 @@
 // ログの画面の絞り込み: サービスのチップ（開いたチップを選び直す）・エラーと警告だけ・行の名前と色。絞ったあとの行を返す
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { DockerLogSource } from "@shared/docker/types";
 import { chipOf, containerInfos, logChips, logLevelOf, prettyJson, type LogLevel, type LogRow, type LogService } from "./dockerLogView";
 
@@ -29,7 +29,13 @@ export function useLogFilters(services: readonly LogService[], logs: { sources: 
   const [problemsOnly, setProblemsOnly] = useState(false);
   const chips = useMemo(() => logChips({ services }, logs.sources), [services, logs.sources]);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(request.chips && new Set(request.chips));
-  useEffect(() => setPicked(request.chips && new Set(request.chips)), [request.nonce, request.chips]);
+  // 開き直された（チップの配列は描くたびに新しいことがあるので、中身で比べる）
+  const requestKey = JSON.stringify([request.nonce, request.chips]);
+  const [pickedFor, setPickedFor] = useState(requestKey);
+  if (pickedFor !== requestKey) {
+    setPickedFor(requestKey);
+    setPicked(request.chips && new Set(request.chips));
+  }
   const isPicked = useCallback((chip: string) => picked === null || picked.has(chip), [picked]);
   const infos = useMemo(() => containerInfos({ services }, logs.sources), [services, logs.sources]);
   const chipOfContainer = useMemo(() => new Map(logs.sources.map((s) => [s.container, chipOf(s)])), [logs.sources]);
