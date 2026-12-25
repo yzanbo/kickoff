@@ -6,6 +6,7 @@ import { findHeredocs } from "@/foundation/ui/code/heredoc";
 import type { HighlightLanguage } from "./highlightLanguages";
 import { isHighlightLanguage } from "./highlightLanguages";
 import type { CodeToken } from "@/foundation/ui/lib/tokenCodec";
+import { loadOnce } from "@/foundation/ui/lib/loadOnce";
 
 type Loader = () => Promise<{ default: LanguageRegistration[] }>;
 
@@ -45,9 +46,8 @@ const LANGUAGES: Record<HighlightLanguage, Loader> = {
 };
 
 // 色付けのライブラリは大きいので、使うときに初めて読み込む。配色は VS Code の Dark+ / Light+
-let loading: Promise<HighlighterCore> | undefined;
-const loadHighlighter = () =>
-  (loading ??= Promise.all([
+const loadHighlighter = loadOnce(
+  (): Promise<HighlighterCore> => Promise.all([
     import("shiki/core"),
     import("shiki/engine/javascript"),
     import("shiki/themes/dark-plus.mjs"),

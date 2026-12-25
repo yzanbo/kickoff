@@ -9,18 +9,20 @@ import { mathRanges, mayContainMath } from "@shared/foundation/markdown/mathGuar
 import { readAppliedTheme, subscribeAppliedTheme, type AppliedTheme } from "@/foundation/ui/theme/appliedTheme";
 import { renderMermaid } from "@/foundation/ui/markdown/mermaid/renderMermaid";
 import { tidyRenderedMath } from "@shared/foundation/math/katexSettings";
+import "@/foundation/ui/markdown/math/katex.vendor.css";
 import { KATEX_OPTIONS } from "@/foundation/ui/markdown/math/katexOptions";
 import { mermaidBlocks } from "./mermaidBlocks";
 import { editorFocus, editorFocusOf } from "./editorFocus";
 import { docText, htmlBlocksOf, tablesOf } from "./noteDoc";
+import { loadOnce } from "@/foundation/ui/lib/loadOnce";
 
 // KaTeX は大きいので、数式のあるノートを開いたときに初めて読み込む
 let katex: typeof KaTeX | null = null;
-let loading: Promise<void> | undefined;
-const loadKatex = () =>
-  (loading ??= Promise.all([import("katex"), import("@/foundation/ui/markdown/math/katex.vendor.css")]).then(([m]) => {
+const loadKatex = loadOnce(() =>
+  import("katex").then((m) => {
     katex = m.default;
-  }));
+  }),
+);
 
 /** 描き直しの合図（KaTeX を読み込んだ・テーマが変わった） */
 const refresh = StateEffect.define<AppliedTheme>();
