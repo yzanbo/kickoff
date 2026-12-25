@@ -9,10 +9,12 @@ import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
 import { showStickyToast, showToast } from "@/foundation/ui/kit/toast";
 import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowId";
 import { appendBlock, chatQueueApi, chatsPanel, forgetChatDrafts, screenOfChat } from "@/features/chat/ui";
-import { appendToDraft, chatComposerDraft, createNewChatDraft, draftMoved, newChatComposerDraft } from "@/features/composer/ui";
+import { appendToDraft, chatComposerDraft, createNewChatDraft, draftFiles, draftMoved, hasUploading, newChatComposerDraft, newChatDraft } from "@/features/composer/ui";
 import { mergeAttachments } from "@/features/attachments/ui";
 import { addTabBehind, allPanels, chatKey, closeTab, newChatTab, replaceTab } from "@/features/panel/ui";
 import { discardDraftSidePanel, returnDraftSidePanel } from "@/features/chatPanel/ui/agents/draftSide";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
+import { storage } from "@/features/chatPanel/ui/storage";
 import { draftsElsewhere } from "./draftWindows";
 
 /** ほかのウィンドウにタブ・画面があれば先に受け取れるよう、メインのウィンドウが待つ時間（ミリ秒） */
@@ -28,11 +30,32 @@ type Written = ReturnType<ReturnType<typeof chatComposerDraft>["read"]>;
 
 const isBlank = ({ text, attachments }: Written) => text.trim() === "" && attachments.length === 0;
 
+/** 画面の保存がいっぱいで戻せなかった（コアに残し、次に開いたときにもう一度戻す） */
+const UNSAVED = "取りやめた新しいチャットの文を、下書きに戻せませんでした（画面の保存がいっぱいです）。文は残してあるので、要らない下書きや添付を減らしてから、Kickoff を開き直してください";
+
+/** 入力欄へ足したが、まだ受け取れていないもの（足すのと受け取るのの間で切れても、もう一度足さずに受け取る。ほかのウィンドウとも同じ値） */
+const appended = {
+  has: (id: number) => readSetting(storage.settings.returnedAppended).includes(String(id)),
+  add: (id: number) => void writeSetting(storage.settings.returnedAppended, [...readSetting(storage.settings.returnedAppended), String(id)]),
+  drop: (id: number) => void writeSetting(storage.settings.returnedAppended, readSetting(storage.settings.returnedAppended).filter((i) => i !== String(id))),
+};
+
+/** そのチャットの入力欄の後ろに足す。残せなければ、足す前に戻して false */
+function appendWhole(chatId: number, { text, attachments }: ReturnedDraft["body"]): boolean {
+  const field = chatComposerDraft(chatId);
+  const before = field.read();
+  appendToDraft(chatId, text, attachments, { focus: false });
+  const now = field.read();
+  if ((text === "" || now.text !== before.text) && attachments.every((a) => now.attachments.some((b) => b.id === a.id))) return true;
+  field.write(before);
+  return false;
+}
+
 /**
  * 戻す内容から下書きを作り、キーを返す（もうあればそのまま）。written = 用意を待つ間に、そのチャットの入力欄へ書きかけた文（チャットと一緒に消えるので、後ろに足す）。
- * 文は作るときに 1 回で入れる（あとから足すと、同じ下書きを作ったもう 1 つのウィンドウも足して 2 回になる）
+ * 文は作るときに 1 回で入れる（あとから足すと、同じ下書きを作ったもう 1 つのウィンドウも足して 2 回になる）。残せなければ null（元の書きかけはそのまま）
  */
-function draftOf({ id, project_id, body: { text, attachments } }: ReturnedDraft, chat: ReturnedNewChat, written: Written): string {
+function draftOf({ id, project_id, body: { text, attachments } }: ReturnedDraft, chat: ReturnedNewChat, written: Written): string | null {
   const key = `new:returned:${chat.from_chat_id}:${id}`;
   createNewChatDraft(key, { projectId: project_id }, undefined, {
     text: written.text.trim() === "" ? text : appendBlock(text, written.text),
@@ -46,6 +69,7 @@ function draftOf({ id, project_id, body: { text, attachments } }: ReturnedDraft,
     seed: chat.github ? { text: "", attachments: [], github: chat.github } : undefined,
     picks: { provider: chat.provider, options: chat.options, restrictions: chat.restrictions },
   });
+  if (newChatDraft(key) === undefined) return null;
   // 書きかけに付いて生きるもの（アップロードの途中の添付・要約の案）も、下書きへ移す
   draftMoved(chatComposerDraft(chat.from_chat_id), newChatComposerDraft(key));
   return key;
@@ -73,12 +97,17 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
   const main = here === MAIN_WINDOW_ID;
   /** 受け取り中・待っているもの（知らせと、つなぎ直したときの一覧の両方で届いても 1 回だけ扱う） */
   const handling = new Set<number>();
-  /** 入力欄へ足したが、まだ受け取れていないもの（通信の失敗。次につないだときに、もう一度足さずに受け取る） */
-  const appended = new Set<number>();
+  /** 戻せなかったと知らせたもの（つなぎ直すたびに知らせない） */
+  const unsaved = new Set<number>();
   let stopped = false;
   /** コアにまだ残っているか（ほかのウィンドウが受け取り終えたものを、作り直さない） */
   const isLeft = async (id: number) => (await list()).some((d) => d.id === id);
   const tellLeftovers = ({ leftovers }: ReturnedNewChat) => leftovers.forEach((message) => tell(message));
+
+  const tellUnsaved = (id: number) => {
+    if (!unsaved.has(id)) tell(UNSAVED);
+    unsaved.add(id);
+  };
 
   /** このウィンドウのタブを、その場で下書きのタブに替える（チャットのタブがなければ false）。ほかのウィンドウが先に受け取っていたら、自分のタブだけを閉じる（下書きは、受け取ったウィンドウのタブが指している） */
   const replaceHere = async (draft: ReturnedDraft, chat: ReturnedNewChat, written: Written): Promise<boolean> => {
@@ -86,11 +115,17 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
     const panels = panelsWith(from);
     if (panels.length === 0) return false;
     const key = draftOf(draft, chat, written);
+    if (key === null) {
+      tellUnsaved(draft.id);
+      return true;
+    }
     returnDraftSidePanel(chat.from_chat_id, key);
     for (const panel of panels) replaceTab(panel, from, newChatTab(key));
     // 受け取れたか分からないとき（通信の失敗）は、2 つになることがあっても、消さずに残す
     const taken = await take(draft.id).catch(() => undefined);
     if (taken === null) {
+      // 最後のタブを閉じるとウィンドウごと閉じるので、このウィンドウで続いているアップロードが下書きに入るまで待つ
+      await draftFiles(newChatComposerDraft(key)).uploaded();
       for (const panel of panelsWith(key)) closeTab(panel, key, { dismiss: false, keep: true });
       discardDraftSidePanel(key);
       return true;
@@ -111,6 +146,7 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
     // 待つ間に書き足していれば、その文を戻す（消えていれば、待つ前に読んだ文）
     const now = chatComposerDraft(chat.from_chat_id).read();
     const key = draftOf(draft, chat, isBlank(now) ? written : now);
+    if (key === null) return tellUnsaved(draft.id);
     if (!(await take(draft.id))) return;
     if (panelsWith(key).length === 0 && !draftsElsewhere().has(key)) addTabBehind(chatsPanel(draft.project_id), newChatTab(key));
     showToast("取りやめた新しいチャットの文を、下書きに戻しました");
@@ -122,11 +158,11 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
     exclusive(draft.id, async () => {
       if (!appended.has(draft.id)) {
         if (!(await isLeft(draft.id))) return;
-        appendToDraft(chatId, draft.body.text, draft.body.attachments, { focus: false });
+        if (!appendWhole(chatId, draft.body)) return tellUnsaved(draft.id);
         appended.add(draft.id);
       }
       await take(draft.id);
-      appended.delete(draft.id);
+      appended.drop(draft.id);
     });
 
   /** メインのウィンドウだけ: ほかのウィンドウが受け取るのを待ってから行う（やめていたら何もしない） */
@@ -147,7 +183,8 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
         const chat = body.new_chat;
         // 待つ前に読む（待つ間に受け取ったほかのウィンドウが、移し終えて消す）
         const written = chatComposerDraft(chat.from_chat_id).read();
-        if (chat.written_only && isBlank(written)) {
+        const uploading = hasUploading(draftFiles(chatComposerDraft(chat.from_chat_id)).list());
+        if (chat.written_only && isBlank(written) && !uploading) {
           // 残ったものの知らせは、メインのウィンドウに出す（チャットだけの別ウィンドウは、チャットが消えると閉じる）
           if (main) await later(() => tellOnly(draft, chat));
         } else if (!(await replaceHere(draft, chat, written)) && main) await later(() => openBehind(draft, chat, written));
@@ -158,7 +195,16 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
       handling.delete(draft.id);
     }
   };
-  const readLeft = () => void list().then((drafts) => drafts.forEach((d) => void settle(d)), () => {});
+  /** 受け取れたのに答えが届かなかった分の、足した印を外す（足している途中のウィンドウと重ならないように、1 つずつ見る） */
+  const forgetAppended = (id: number) => exclusive(id, async () => void ((await isLeft(id)) || appended.drop(id))).catch(() => {});
+  const readLeft = () =>
+    void list().then(
+      (drafts) => {
+        drafts.forEach((d) => void settle(d));
+        for (const id of readSetting(storage.settings.returnedAppended)) if (!drafts.some((d) => String(d.id) === id)) void forgetAppended(Number(id));
+      },
+      () => {},
+    );
 
   const offs = [onServerEvent("returned_draft", ({ draft }) => void settle(draft)), ...(main ? [onServerOpen(readLeft)] : [])];
   if (main) readLeft();

@@ -90,6 +90,13 @@ export function moveToNewChat(d: HostDrafts, chatId: number): HostDrafts {
   return { ...rest, newChat: d.newChat.trim() === "" ? text : `${d.newChat.trimEnd()}\n\n${text}` };
 }
 
+/** 新しいチャットを始めた: 送った文だけを外す（送っている間に、始まらずに消えたチャットの書きかけが後ろへ移ってくることがある）。書き足した・書き直した文は、送ったものと違うので残す */
+export function withoutSent(d: HostDrafts, sent: string): HostDrafts {
+  const head = sent.trimEnd();
+  const rest = d.newChat.slice(head.length);
+  return d.newChat.startsWith(head) && /^(\s|$)/.test(rest) ? { ...d, newChat: rest.trimStart() } : d;
+}
+
 /**
  * 消えたチャットの書きかけを片付ける: 始まらずに消えたもの（作業場所の用意の間に取りやめた新しいチャット）と、本体にもう記録がなく見分けられないものは「新しいチャット」の欄へ移し、ほかは消す。
  * 書きかけがなければ聞かない。unstarted（本体に聞く）が失敗したら投げて、書きかけを残す（次につながったときに片付ける）

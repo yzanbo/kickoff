@@ -1,19 +1,22 @@
 import assert from "node:assert/strict";
-import { onTestFinished, test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import type { ReturnedDraft, ReturnedNewChat } from "@shared/chat/returnedDraft";
-import { makeChat } from "@shared/chat/testing";
+import { makeAttachment, makeChat } from "@shared/chat/testing";
+import type { Attachment } from "@shared/chat/types";
 import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
 import { publishServerEvent } from "@/foundation/ui/api/events";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { chatDrafts } from "@/features/chat/ui";
-import { chatComposerDraft, followDraft, newChatComposerDraft, readNewChatDrafts } from "@/features/composer/ui";
+import { chatComposerDraft, draftFiles, newChatComposerDraft, readNewChatDrafts } from "@/features/composer/ui";
 import { chatTab, openTab, panelStateOf } from "@/features/panel/ui";
+import { readSetting } from "@/foundation/ui/storage";
+import { storage } from "@/features/chatPanel/ui/storage";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
 import { startReturnedDrafts } from "./returnedDrafts";
 
-installMemoryStorage();
+const { local } = installMemoryStorage();
 
 const PANEL = "kanban:7";
 const OPTIONS = { model: "opus", effort: null, permission_mode: "default", fast_mode: false, ultracode: false, workflow_size: null, auto_compact_tokens: null } as const;
@@ -38,6 +41,16 @@ const writtenOnly = (leftovers: string[] = []): ReturnedDraft => ({ id: 1, proje
 const toChat = (chatId: number): ReturnedDraft => ({ id: 1, project_id: 7, chat_id: chatId, body: { text: "作って", attachments: [], new_chat: null } });
 
 const kinds = () => panelStateOf(PANEL).tabs.map((t) => t.kind);
+/** チャット 5 の入力欄で、手で終わらせるアップロードを始める */
+function uploading() {
+  const { promise, resolve } = Promise.withResolvers<Attachment>();
+  draftFiles(chatComposerDraft(5)).add(new File([], "図.png"), () => promise);
+  return () => (resolve(makeAttachment("図")), settled());
+}
+/** ただ 1 つの下書きの、添付の ID（途中なら null） */
+const draftedFiles = () => draftFiles(newChatComposerDraft(readNewChatDrafts()[0]!.key)).list().map((f) => f.attachment?.id ?? null);
+/** 入力欄へ足した印 */
+const marked = () => readSetting(storage.settings.returnedAppended);
 /** 待っている約束の続きを済ませる */
 const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -130,16 +143,6 @@ test("裏のタブで開くとき・入力欄へ足すときは、書いてか�
   for (const draft of [...rest.values()]) publishServerEvent({ type: "returned_draft", draft });
   await settleAll();
   assert.deepEqual([rest.size, kinds(), readNewChatDrafts().length, chatComposerDraft(8).read().text], [0, ["new"], 1, "作って"]);
-});
-
-test("用意の間に始めた添付のアップロードは、移した先の下書きに入る", async () => {
-  const { publish } = start({ here: "win" });
-  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
-  const landing = followDraft(chatComposerDraft(5));
-  publish(toScreen());
-  await settled();
-  assert.equal(landing.at().id, newChatComposerDraft(readNewChatDrafts()[0]!.key).id);
-  landing.stop();
 });
 
 test("タブがどこにもなければ、メインのウィンドウが少し待ってから、裏のタブで開く。ほかのウィンドウは何もしない", async () => {
@@ -273,4 +276,82 @@ test("戻す文のある新しいチャットでも、残ったワークツリ�
   publishServerEvent({ type: "returned_draft", draft: left(3) });
   await settled();
   assert.equal(told.length, 2);
+});
+
+test("用意の間に始めた添付のアップロードは、途中のまま移した先の下書きに出て、終わったら入る。書いた文がなくても救う", async () => {
+  for (const draft of [toScreen(), writtenOnly()]) {
+    local.clear();
+    const { publish } = start({ here: "win" });
+    openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+    const finish = uploading();
+    publish(draft);
+    await settled();
+    assert.deepEqual([kinds(), draftedFiles()], [["new"], [null]]);
+    await finish();
+    assert.deepEqual([draftedFiles(), readNewChatDrafts()[0]?.attachments?.length], [["図"], 1]);
+  }
+});
+
+test("ほかのウィンドウが先に受け取っていても、このウィンドウで続いているアップロードが終わるまでは、下書きのタブを閉じない", async () => {
+  start({ here: "win" });
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  const finish = uploading();
+  publishServerEvent({ type: "returned_draft", draft: toScreen() });
+  await settled();
+  assert.deepEqual(kinds(), ["new"]);
+  await finish();
+  await settled();
+  assert.deepEqual([kinds(), draftedFiles()], [[], ["図"]]);
+});
+
+test("入力欄へ足したウィンドウが、受け取る前に閉じても、ほかのウィンドウは 2 回足さずに受け取る", async () => {
+  const taking = () => {
+    throw new Error("切れました");
+  };
+  const first = start({ taking });
+  first.publish(toChat(8));
+  await settled();
+  first.timers.advance(1_000);
+  await settled();
+  assert.deepEqual([chatComposerDraft(8).read().text, first.rest.size], ["作って", 1]);
+  const next = start({ left: [toChat(8)] });
+  await settled();
+  next.timers.advance(1_000);
+  await settled();
+  assert.deepEqual([chatComposerDraft(8).read().text, next.rest.size, marked()], ["作って", 0, []]);
+});
+
+test("受け取れたのに答えが届かなかった分の、足した印は、次に読んだときに外す", async () => {
+  const taking = () => {
+    throw new Error("切れました");
+  };
+  const first = start({ taking });
+  first.publish(toChat(8));
+  await settled();
+  first.timers.advance(1_000);
+  await settled();
+  assert.deepEqual(marked(), ["1"]);
+  start();
+  await settled();
+  assert.deepEqual(marked(), []);
+});
+
+test("画面の保存がいっぱいで戻せなければ、受け取らずに残し、1 回だけ知らせる（元の書きかけも消さない）", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => void vi.restoreAllMocks());
+  const forgot: number[] = [];
+  const { publish, rest, told, timers } = start({ forget: (id) => void forgot.push(id) });
+  chatComposerDraft(5).write({ text: "テストも" });
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  vi.spyOn(local, "setItem").mockImplementation(() => {
+    throw new Error("QuotaExceededError");
+  });
+  for (const draft of [toScreen(1), toScreen(1), { ...toChat(8), id: 2 }]) {
+    publish(draft);
+    await settled();
+    timers.advance(1_000);
+    await settled();
+  }
+  assert.deepEqual([rest.size, told.length, forgot, chatComposerDraft(5).read().text], [2, 2, [], "テストも"]);
+  assert.match(told[0] ?? "", /戻せませんでした/);
 });
