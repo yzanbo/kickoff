@@ -2,9 +2,10 @@
 // 初めは畳み、見出しを押すと開く。探しているときは畳んだ中も探し、合った行のあるまとまりを開いて出す。読み込みは節を開いたときに裏で（useEditorKeyLists）
 import "./EditorKeyGroups.css";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Command, KeyEntry, KeyOverrides } from "@/foundation/ui/commands";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
+import { useQuery } from "@/foundation/ui/query";
 import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import { editorKeyLists } from "@/features/settings/ui/points";
 import { editorKeyRowsOf, type LoadedEditorKeys } from "./editorKeysModel";
@@ -14,24 +15,17 @@ import { EDITOR_KEYS_ITEM_NAME } from "@shared/settings/settingsNames";
 
 /** 登録されたエディタのキーを、節を開いたときに裏で読み込む（読み込むまでは null。読めなかったエディタは rows が null） */
 export function useEditorKeyLists(): readonly LoadedEditorKeys[] | null {
-  const [loaded, setLoaded] = useState<readonly LoadedEditorKeys[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void Promise.all(
+  const keys = useQuery("editorKeyLists", () =>
+    Promise.all(
       editorKeyLists.items().map((list) =>
         list.load().then(
-          (rows) => ({ list, rows }),
+          (rows): LoadedEditorKeys => ({ list, rows }),
           () => ({ list, rows: null }),
         ),
       ),
-    ).then((next) => {
-      if (alive) setLoaded(next);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return loaded;
+    ),
+  );
+  return keys.data ?? null;
 }
 
 /**

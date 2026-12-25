@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ClosingPlan } from "@shared/tasks/closing";
+import { useQuery } from "@/foundation/ui/query";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { NO_CHECKS, remoteAskedOf, type RemoteChecks } from "./remoteChecksModel";
 import { onRemoteMayChange } from "./remoteRecheck";
@@ -13,25 +14,12 @@ export function useRemoteChecks(projectId: number, number: number, plan: Closing
   const [round, setRound] = useState(0);
   const recheck = useCallback(() => setRound((n) => n + 1), []);
   const items = remoteAskedOf(plan);
-  // 前の回の答えと見分ける（聞き直している間は、前の答えで消すと選べないようにする）
-  const asked = items === "" ? "" : `${round}\n${items}`;
-  const [answer, setAnswer] = useState<{ asked: string; checks: RemoteChecks } | null>(null);
-  useEffect(() => {
-    if (asked === "") return;
-    let current = true;
-    const keep = (checks: Partial<RemoteChecks>) => {
-      if (current) setAnswer({ asked, checks: { ...NO_CHECKS, ...checks } });
-    };
-    tasksApi("GET /api/projects/:projectId/tasks/:number/cleanup/remotes", { params: { projectId, number } }).then(
-      (results) => keep({ results }),
-      (e: unknown) => keep({ error: errorMessage(e) }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [projectId, number, asked]);
+  // 聞き直す前・項目が変わる前の答えは使わないので、回も鍵に入れる（前の答えで消すと選べないようにする）
+  const answer = useQuery(items === "" ? null : ["remoteChecks", projectId, number, round, items], () =>
+    tasksApi("GET /api/projects/:projectId/tasks/:number/cleanup/remotes", { params: { projectId, number } }),
+  );
   useEffect(() => onRemoteMayChange(projectId, plan, recheck), [projectId, plan, recheck]);
-  if (asked === "") return { checks: NO_CHECKS, recheck };
-  // 項目が変わる前・聞き直す前に聞いた答えは使わない
-  return { checks: answer?.asked === asked ? answer.checks : CHECKING, recheck };
+  if (items === "") return { checks: NO_CHECKS, recheck };
+  if (answer.error) return { checks: { ...NO_CHECKS, error: errorMessage(answer.error) }, recheck };
+  return { checks: answer.data ? { ...NO_CHECKS, results: answer.data } : CHECKING, recheck };
 }

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Setting } from "@/foundation/ui/storage";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 import { useOptionalSetting } from "@/foundation/ui/hooks/useSetting";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 
 /** 横幅いっぱいの切り替えで、欄の幅が動いている時間（tokens.css の --panel-motion-duration（0.24s）に少し足す） */
 const STRETCH_MS = 300;
@@ -73,8 +74,9 @@ export function useCoverableWidth({ width: widthSetting, maximized: maximizedSet
    * 枠の幅に合わせて並べ直す（開き終えたときの幅のまま左端にそろえると、広げるときは中身が左端と一緒に滑り、戻すときは右側が空いた）
    */
   const [stretching, setStretching] = useState(false);
-  const stretchTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(stretchTimer.current), []);
+  // 押した回数（動いている途中でもう一度押したら、数え直す）
+  const [toggles, setToggles] = useState(0);
+  useTimeout(() => setStretching(false), stretching ? STRETCH_MS : null, toggles);
   const [whole, setWhole] = useState(0);
 
   useEffect(() => {
@@ -109,8 +111,7 @@ export function useCoverableWidth({ width: widthSetting, maximized: maximizedSet
         setMaximized(true);
       }
       setStretching(true);
-      window.clearTimeout(stretchTimer.current);
-      stretchTimer.current = window.setTimeout(() => setStretching(false), STRETCH_MS);
+      setToggles((n) => n + 1);
     },
     stretching,
     resizing: resize.resizing,
