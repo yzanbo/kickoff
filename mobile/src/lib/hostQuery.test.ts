@@ -88,3 +88,22 @@ test("失敗は値を残し、次に読めたら消える。やめたあとの�
   await tick();
   assert.equal(q.view().data, "次");
 });
+test("後から始めた読み込みが先に失敗しても、前の読み込みが成功したらその答えを出し、失敗を消す", async () => {
+  const q = createHostQuery("初め");
+  const l = fakeLink();
+  const m = manual<string>();
+  const stop = q.start({ link: l.link, load: m.load, when: "open" }, () => {});
+  l.open();
+  m.calls[1].ng("だめ");
+  await tick();
+  assert.deepEqual([q.view().data, q.view().error?.message], ["初め", "だめ"]);
+  m.calls[0].ok("届いた");
+  await tick();
+  assert.deepEqual(q.view(), { data: "届いた", error: null, loaded: true });
+  // やめたあとの失敗は出さない
+  l.open();
+  stop();
+  m.calls[2].ng("遅い失敗");
+  await tick();
+  assert.equal(q.view().error, null);
+});

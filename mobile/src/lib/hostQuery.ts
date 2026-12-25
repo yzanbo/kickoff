@@ -47,16 +47,18 @@ export function createHostQuery<T>(initial: T) {
     const mine = ++turn;
     const during: ((value: T) => T)[] = [];
     waiting.set(mine, during);
-    const settle = (next: () => HostQueryView<T>) => {
-      waiting.delete(mine);
-      if (mine <= applied) return;
-      applied = mine;
-      show(next());
-    };
     load().then(
-      (data) => settle(() => ({ data: during.reduce((value, edit) => edit(value), data), error: null, loaded: true })),
-      // 後から始めた読み込みがあれば、失敗はそちらに任せる
-      (e: unknown) => (mine === turn ? settle(() => ({ ...view, error: toError(e), loaded: true })) : void waiting.delete(mine)),
+      (data) => {
+        waiting.delete(mine);
+        if (mine <= applied) return;
+        applied = mine;
+        show({ data: during.reduce((value, edit) => edit(value), data), error: null, loaded: true });
+      },
+      (e: unknown) => {
+        waiting.delete(mine);
+        // 後から始めた読み込みがあれば、失敗はそちらに任せる。applied は進めない（先に始めた読み込みが後で成功したら、その答えを出す）
+        if (mine === turn && mine > applied) show({ ...view, error: toError(e), loaded: true });
+      },
     );
   };
   return {
