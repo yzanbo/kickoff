@@ -37,7 +37,20 @@ test("state・親への知らせ・ref への書き込みだけの effect を見
   for (const c of ["// 残す:", "// 前の値を残す: 理由"]) assert.equal(inside("useEffect(() => setA(1), [a]);", `  ${c}\n`), 1);
   assert.deepEqual(kinds(body("useEffect(() => el.current.focus());", "  // 残す: もう要らない\n")), ["src/a.tsx:7:keep"]);
 });
+test("すり抜けやすい書き方も見つける（親の setX・set で始まらない state・startTransition・forEach・console・async・片付けの中だけ）", () => {
+  const A = (code, before = "") => `import { startTransition, useEffect, useState } from "react";\nexport function A({ setValue, items, props }) {\n  const [a, setA] = useState(0);\n  const [b, updateB] = useState(0);\n${before}  ${code}\n}`;
+  const found = (code, before) => kinds(A(code, before)).map((k) => k.split(":").at(-1));
+  for (const c of ["setValue(a)", "props.setValue(a)", "updateB(a)", "startTransition(() => setA(1))", "items.forEach((x) => setA(x))", "items.forEach(setA)", "console.log(a); setA(1)", "(async () => setA(1))()", "return () => setA(0)", "return stop"]) assert.deepEqual(found(`useEffect(() => { ${c}; }, [a]);`, "  const stop = () => setA(0);\n"), ["inside"], c);
+  assert.deepEqual(found("useEffect(() => () => setA(0), [a]);"), ["inside"]);
+  // 同じ名前の関数がほかの部品にあっても、その部品の中のものを読む
+  const other = "\nfunction B() { const go = () => document.title; return go; }";
+  assert.equal(kinds(A("useEffect(() => { go(); }, [a]);", "  const go = () => setA(1);\n") + other).length, 1);
+  assert.equal(kinds(A("useEffect(() => { setA(1); go(); }, [a]);") + "\nfunction B() { const [c, setC] = useState(0); const go = () => setC(1); return go; }").length, 0);
+});
+test("許可の一覧が JSON として読めなければ、ファイルの名前を添えて知らせる", () => {
+  assert.deepEqual(kinds(body("useEffect(() => { document.title = a; });"), "{\n<<<<<<< HEAD\n}"), ["json"]);
+});
 test("外の物に触るものは通す（要素・大きさ・タイマー・片付け・知らない関数）", () => {
-  for (const c of ["el.current.focus()", "setA(target.scrollHeight)", "setTimeout(() => setA(1), 5)", "save(a)", "void load().then(setA)", "target.title = a; setA(1)", "return target.onEvent(setA)"]) assert.deepEqual(kinds(body(`useEffect(() => { ${c}; });`)), [], c);
+  for (const c of ["el.current.focus()", "setA(target.scrollHeight)", "setTimeout(() => setA(1), 5)", "save(a)", "void load().then(setA)", "target.title = a; setA(1)", "return target.onEvent(setA)", "target.setValue(a)", "a.forEach((x) => x.focus())", "(async () => { await save(a); setA(1); })()", "return () => { n.current = 0; }", "return () => target.stop()"]) assert.deepEqual(kinds(body(`useEffect(() => { ${c}; });`)), [], c);
   assert.deepEqual(kinds(body("useEffect(() => store.subscribe(setA), []);")), []);
 });

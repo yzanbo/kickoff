@@ -5,8 +5,8 @@ const OUTSIDE = new Set([
   ..."queueMicrotask setTimeout setInterval clearTimeout clearInterval requestAnimationFrame cancelAnimationFrame getComputedStyle fetch".split(" "),
   ..."AppState Linking Keyboard Alert".split(" "),
 ]);
-/** 計算だけのグローバル（触っても外の物とはみなさない） */
-const PURE = new Set("Math JSON Object Array Number String Boolean Set Map Date Symbol parseInt parseFloat isNaN Promise RegExp BigInt".split(" "));
+/** 計算だけのグローバルと、画面に出ない記録（触っても外の物とはみなさない） */
+const PURE = new Set("console Math JSON Object Array Number String Boolean Set Map Date Symbol parseInt parseFloat isNaN Promise RegExp BigInt".split(" "));
 /** 返す set〇〇 が、自分の state でなく保存を書き換える hook */
 const SAVING_HOOKS = new Set(["useSetting", "useStoredState"]);
 // 要素の大きさ・位置を読む名前（描いた結果は描くまで分からないので、外の物とみなす）
@@ -15,6 +15,9 @@ const MEASURES = /^(getBoundingClientRect|getClientRects|(client|offset|scroll)(
 const OUTSIDE_REF = /HTML|SVG|Element|Handle|Editor|View|Observer|Terminal|Socket|Session|Recording|AbortController|Timer|Animation|=>/;
 /** hook が返した物のうち、自分の state を変える関数（popover.setOpen・menu.close など） */
 const HOOK_SETTER = /^\w+\.(set[A-Z]\w*|set|clear|close|reset|reload)$/;
+
+// 渡した関数をその場で呼ぶだけのもの（中へ進む）
+const CALLS_NOW = /^(startTransition|.+\.forEach)$/;
 
 const isFunction = (n) => ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"].includes(n?.type);
 
@@ -39,13 +42,14 @@ export function nameOf(n) {
 
 /** このファイルの中の、名前と役目の対応 */
 export function collectNames(program, text) {
-  const names = { setters: new Set(), hookObjects: new Set(), functions: new Map(), params: new Set(), valueRefs: new Set() };
+  const names = { setters: new Set(), hookObjects: new Set(), functions: new Map(), scopes: [], params: new Set(), valueRefs: new Set() };
+  const addFunction = (name, fn, at) => names.functions.set(name, [...(names.functions.get(name) ?? []), { fn, at }]);
   walk(program, (n) => {
     if (n.type === "VariableDeclarator" && n.init) {
       const callee = n.init.type === "CallExpression" ? nameOf(n.init.callee) : null;
       if (callee && /^use[A-Z]/.test(callee) && callee !== "useEffectEvent" && callee !== "useRef") {
         if (n.id.type === "ArrayPattern" && !SAVING_HOOKS.has(callee)) for (const e of n.id.elements) if (e?.name && /^set[A-Z]/.test(e.name)) names.setters.add(e.name);
-        if (n.id.type === "ArrayPattern" && callee === "useReducer" && n.id.elements[1]?.name) names.setters.add(n.id.elements[1].name);
+        if (n.id.type === "ArrayPattern" && (callee === "useReducer" || callee === "useState") && n.id.elements[1]?.name) names.setters.add(n.id.elements[1].name);
         if (n.id.type === "ObjectPattern") for (const p of n.id.properties) if (p.value?.name && /^set[A-Z]/.test(p.value.name)) names.setters.add(p.value.name);
         if (n.id.type === "Identifier") names.hookObjects.add(n.id.name);
       }
@@ -58,27 +62,41 @@ export function collectNames(program, text) {
         const holdsOutside = OUTSIDE_REF.test(type) || (!type && (!first || (first.type === "Literal" && first.value === null)));
         if (!holdsOutside) names.valueRefs.add(n.id.name);
       }
-      if ((callee === "useEffectEvent" || callee === "useCallback") && n.id.name) names.functions.set(n.id.name, n.init.arguments[0]);
-      if (isFunction(n.init) && n.id.name) names.functions.set(n.id.name, n.init);
+      if ((callee === "useEffectEvent" || callee === "useCallback") && n.id.name) addFunction(n.id.name, n.init.arguments[0], n.start);
+      if (isFunction(n.init) && n.id.name) addFunction(n.id.name, n.init, n.start);
     }
-    if (n.type === "FunctionDeclaration" && n.id) names.functions.set(n.id.name, n);
-    if (isFunction(n)) for (const p of n.params ?? []) walk(p, (m) => void (m.type === "Identifier" && names.params.add(m.name)));
+    if (n.type === "FunctionDeclaration" && n.id) addFunction(n.id.name, n, n.start - 1);
+    if (!isFunction(n)) return;
+    names.scopes.push(n);
+    for (const p of n.params ?? []) walk(p, (m) => void (m.type === "Identifier" && names.params.add(m.name)));
   });
   return names;
+}
+
+// 位置 at から見える、名前 nm の手元の関数（同じ名前がほかの部品にもあるので、いちばん内側のものを選ぶ）
+function visibleFunction(names, nm, at) {
+  let found = null;
+  for (const f of names.functions.get(nm) ?? []) {
+    const around = names.scopes.filter((s) => s.start <= f.at && f.at < s.end);
+    if (around.every((s) => s.start <= at && at < s.end) && (!found || around.length > found.depth)) found = { fn: f.fn, depth: around.length };
+  }
+  return found?.fn;
 }
 
 /** effect 1 つが、何を変えて（state・親・ref）、外の何に触っているか */
 export function inspect(effect, names) {
   const found = { state: new Set(), parent: new Set(), ref: new Set(), outside: new Set() };
   const isSetter = (nm) => names.setters.has(nm) || (HOOK_SETTER.test(nm) && names.hookObjects.has(nm.split(".")[0]));
-  const isParentCall = (nm) => /(^|\.)on[A-Z]\w*$/.test(nm) && (names.params.has(nm.split(".")[0]) || /^(props|p)\./.test(nm));
+  // 親から渡された on〇〇・set〇〇（引数で受けた物の set〇〇 は、editor.setValue のような外の物の操作なので入れない）
+  const isParentCall = (nm) => (/(^|\.)on[A-Z]\w*$/.test(nm) && names.params.has(nm.split(".")[0])) || /^(props|p)\.(on|set)[A-Z]\w*$/.test(nm) || (/^set[A-Z]\w*$/.test(nm) && names.params.has(nm));
+  const localFunction = (nm) => visibleFunction(names, nm, effect.start);
 
   /** 名前を呼んだ: 自分の state・親への知らせ・手元の関数（中へ進む）・計算・それ以外 */
   const called = (nm, statement, depth, seen) => {
     if (isSetter(nm)) found.state.add(nm);
     else if (isParentCall(nm)) found.parent.add(nm);
-    else if (names.functions.has(nm)) {
-      if (!seen.has(nm) && depth < 5) scan(names.functions.get(nm), depth + 1, new Set([...seen, nm]));
+    else if (localFunction(nm)) {
+      if (!seen.has(nm) && depth < 5) scan(localFunction(nm), depth + 1, new Set([...seen, nm]));
     } else if (PURE.has(nm.split(".")[0])) return;
     // 値を受け取らない呼び出し（文として呼ぶもの）は、外の物を動かしているとみなす
     else if (statement) found.outside.add(nm);
@@ -87,19 +105,25 @@ export function inspect(effect, names) {
   function scan(fn, depth, seen) {
     if (!fn) return;
     if (!isFunction(fn)) return void (nameOf(fn) ? called(nameOf(fn), true, depth, seen) : found.outside.add("?"));
-    if (fn.async) found.outside.add("async");
     const block = fn.body.type === "BlockStatement";
-    // 片付けを返すなら、購読・タイマーなど外の物を使っている
+    // 片付けを返すなら、購読・タイマーなど外の物を使っている（自分の state を変える・親に知らせるだけの片付けは、その分として数える）
     const returned = [];
     if (block) walk(fn.body, (m) => (isFunction(m) ? false : void (m.type === "ReturnStatement" && m.argument && returned.push(m.argument))));
     else returned.push(fn.body);
     if (depth === 0) {
       for (const r of returned) {
         const nm = r.type === "CallExpression" ? nameOf(r.callee) : null;
-        if (isFunction(r) ? !isEmptyFunction(r) : block && r.type === "Identifier" && r.name !== "undefined") found.outside.add("片付け");
+        const cleanup = isFunction(r) ? r : r.type === "Identifier" ? localFunction(r.name) : null;
+        if (isFunction(cleanup) ? !isEmptyFunction(cleanup) : block && r.type === "Identifier" && r.name !== "undefined") {
+          const inner = isFunction(cleanup) ? inspect(cleanup, names) : null;
+          if (inner && inner.outside.size + inner.ref.size === 0 && inner.state.size + inner.parent.size > 0) {
+            for (const s of inner.state) found.state.add(s);
+            for (const s of inner.parent) found.parent.add(s);
+          } else found.outside.add("片付け");
+        }
         // 引数で受けた物の onX を呼んで返す（session.onEvent(…)）のは、親への知らせでなく購読
         else if (nm && /\.on[A-Z]\w*$/.test(nm) && !/^(props|p)\./.test(nm)) found.outside.add(nm);
-        else if (nm && !isSetter(nm) && !isParentCall(nm) && !names.functions.has(nm)) found.outside.add(nm);
+        else if (nm && !isSetter(nm) && !isParentCall(nm) && !localFunction(nm) && !CALLS_NOW.test(nm)) found.outside.add(nm);
       }
     }
     const statements = new Set();
@@ -107,7 +131,7 @@ export function inspect(effect, names) {
     walk(fn.body, (m) => {
       if (isFunction(m)) return false;
       if (m.type === "ExpressionStatement") collectStatements(m.expression, statements);
-      if (m.type === "AwaitExpression") found.outside.add("await");
+      if (m.type === "AwaitExpression" || (m.type === "ForOfStatement" && m.await)) found.outside.add("await");
       if (m.type === "NewExpression" && !PURE.has(nameOf(m.callee))) found.outside.add(`new ${nameOf(m.callee)}`);
       if (m.type === "AssignmentExpression" && /\.current$/.test(nameOf(m.left) ?? "")) {
         found.ref.add(nameOf(m.left));
@@ -126,7 +150,8 @@ export function inspect(effect, names) {
     if (m.type === "Identifier" && OUTSIDE.has(m.name)) found.outside.add(m.name);
     if (m.type !== "CallExpression") return;
     const callee = m.callee.type === "ParenthesizedExpression" ? m.callee.expression : m.callee;
-    if (nameOf(callee)) called(nameOf(callee), statements.has(m), depth, seen);
+    if (CALLS_NOW.test(nameOf(callee) ?? "") && m.arguments[0]) scan(m.arguments[0], depth + 1, seen);
+    else if (nameOf(callee)) called(nameOf(callee), statements.has(m), depth, seen);
     // その場で呼ぶ関数（(async () => { … })()）は、中へ進む
     else if (isFunction(callee)) scan(callee, depth + 1, seen);
     else if (statements.has(m)) found.outside.add("?");

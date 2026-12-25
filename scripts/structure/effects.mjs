@@ -93,7 +93,13 @@ export function checkEffects(sources, config) {
   const out = [];
   const add = (key, message) => out.push({ kind: "effect", key: `effect:${key}`, message });
   const text = sources.get(rule.allowFile) ?? "{}";
-  const allow = JSON.parse(text);
+  let allow;
+  try {
+    allow = JSON.parse(text);
+  } catch (e) {
+    add("json", `${rule.allowFile}: JSON として読めない（${e instanceof Error ? e.message : String(e)}）。ほかのブランチを取り込んだときの、ぶつかりの印や「,」の抜けを直す`);
+    return out;
+  }
   // 同じファイルの行が 2 つあると、JSON の読み方では後ろだけが残るので、文字で数える
   const keys = [...text.matchAll(/^\s*"([^"]+)"\s*:/gm)].map((m) => m[1]);
   const listed = Object.keys(allow);
