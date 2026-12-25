@@ -47,7 +47,6 @@
   "src/features/composer/ui/Composer.tsx": "React の外の店か登録表",
   "src/features/composer/ui/MessageField.tsx": "ピント",
   "src/features/composer/ui/composerFields.ts": "React の外の店か登録表",
-  "src/features/composer/ui/suggest/useSuggest.ts": "0117 でなくす",
   "src/features/composer/ui/summary/useDraftSummary.ts": "React の外の店か登録表、サーバーからの知らせ、画面の要素の操作かイベント",
   "src/features/composer/ui/useDraftFiles.ts": "ほかのウィンドウかメインプロセス、画面が消えたことの知らせ、保存（設定・下書きなど）、React の外の店か登録表、画面の要素の操作かイベント",
   "src/features/composer/ui/useEditHold.ts": "タイマーか描く順番",

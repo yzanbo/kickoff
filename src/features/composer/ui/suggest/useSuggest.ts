@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
+import { useContext, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { SlashCommandOption } from "@shared/ai/types";
 import type { GitTarget } from "@/foundation/ui/api/workdir";
 import { matchKeyOf } from "@/foundation/ui/commands";
@@ -81,6 +81,15 @@ export function useSuggest({
   const [dismissed, setDismissed] = useState<number | null>(null);
 
   const trigger = target ? findTrigger(text, caret) : null;
+  // 打つたびに、先頭の候補を選び直す
+  const triggerKey = trigger && `${trigger.kind}\n${trigger.query}`;
+  const [indexFor, setIndexFor] = useState(triggerKey);
+  if (indexFor !== triggerKey) {
+    setIndexFor(triggerKey);
+    setIndex(0);
+  }
+  // 別の場所で打ち始めたら、閉じた候補をまた出す
+  if (dismissed !== null && trigger?.start !== dismissed) setDismissed(null);
   const open = !paused && trigger !== null && dismissed !== trigger.start;
   const targetKey = target === undefined ? "" : keyOf(target);
 
@@ -103,13 +112,6 @@ export function useSuggest({
   }, [open, triggerKind, triggerQuery, commands, files]);
   const shown = trigger?.kind === "slash" ? commandsState : filesState;
   const loading = open && !shown.loaded && shown.error === undefined;
-
-  // 打つたびに、先頭の候補を選び直す
-  useEffect(() => setIndex(0), [trigger?.kind, trigger?.query]);
-  // 別の場所で打ち始めたら、閉じた候補をまた出す
-  useEffect(() => {
-    if (dismissed !== null && trigger?.start !== dismissed) setDismissed(null);
-  }, [trigger?.start, dismissed]);
 
   /** 候補を入れる（/ や @ から打った分を置き換え、後ろに空白を足す） */
   const accept = (item: SuggestItem) => {

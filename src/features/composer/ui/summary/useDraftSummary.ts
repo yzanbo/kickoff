@@ -80,6 +80,11 @@ export function useDraftSummary({
   const [selection, setSelection] = useState<TextRange>({ start: 0, end: 0 });
   // 頼めない理由（キー・右クリックから頼んだとき。店に入れると出ている案を消すので、この欄だけで持ち、次に打ったら消す）
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeText, setNoticeText] = useState(text);
+  if (noticeText !== text) {
+    setNoticeText(text);
+    setNotice(null);
+  }
 
   useEffect(listenDraftEvents, []);
 
@@ -132,12 +137,11 @@ export function useDraftSummary({
     };
   }, [textareaRef, text]);
 
-  // 失敗の文・頼めない理由は、次に打ったら消す
+  // 店の失敗の記録は、次に打ったら消す
   const lastText = useRef(text);
   useEffect(() => {
     if (lastText.current === text) return;
     lastText.current = text;
-    setNotice(null);
     if (summaryStore.cell.get().get(id)?.phase === "failed") summaryStore.remove(id);
   }, [id, text]);
 
