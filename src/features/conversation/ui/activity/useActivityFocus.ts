@@ -1,4 +1,4 @@
-import { useEffectEvent, useLayoutEffect, useState, type RefObject } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { stepIndex } from "@/foundation/ui/kit/list/roving";
 import { useOptionalActivityNav, usePortValue } from "@/features/chat/ui";
 import { agentScope, focusedRowIndexes, type ActivityRow } from "./activityRows";
@@ -46,12 +46,17 @@ export function useActivityFocus(
   // 押したとき・上 / 下のボタンのときだけ移る（行が増えても、いまの行は動かさない）
   const nonce = focus?.nonce;
   const missing = currentKey === undefined;
+  // 移り終えたもの（裏のタブから戻ると effect が流れ直すので、同じ所へもう一度移って読んでいた位置を動かさない）
+  const moved = useRef<string | null>(null);
   const revealCurrent = useEffectEvent((isAlive: () => boolean) => {
-    if (currentKey === undefined || currentIndex === undefined) return;
+    const target = `${nonce}:${position}`;
+    if (currentKey === undefined || currentIndex === undefined || moved.current === target) return;
     followingRef.current = false;
     void reveal(currentIndex).then(() => {
       const el = scrollRef.current?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(currentKey)}"]`);
-      if (isAlive()) el?.scrollIntoView({ block: "center" });
+      if (!isAlive()) return;
+      moved.current = target;
+      el?.scrollIntoView({ block: "center" });
     });
   });
   useLayoutEffect(() => {

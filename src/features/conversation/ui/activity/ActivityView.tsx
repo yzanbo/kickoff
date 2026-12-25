@@ -56,10 +56,13 @@ export function ActivityView({ rel }: { rel: (s: string) => string }) {
   const following = useRef(true);
   const w = useActivityWindow({ rows: ordered, expanded, scrollRef, innerRef, chatId: view?.chatId ?? 0, filter, hasEarlier: view?.hasEarlier ?? false });
   const newestKey = ordered[0]?.key;
+  // 付いていきを戻すのは、絞り込みが替わったときだけ（裏のタブから戻ったときにも戻すと、読んでいた位置から一番上へ飛ぶ）
+  const followedFilter = useRef(filter);
   useLayoutEffect(() => {
-    following.current = true;
-  }, [filter]);
-  useLayoutEffect(() => {
+    if (followedFilter.current !== filter) {
+      followedFilter.current = filter;
+      following.current = true;
+    }
     const el = scrollRef.current;
     if (el && following.current) el.scrollTop = 0;
   }, [newestKey, ordered.length, filter]);
