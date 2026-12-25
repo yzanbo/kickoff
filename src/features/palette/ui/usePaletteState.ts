@@ -1,6 +1,6 @@
 // ⌘K の状態と操作（描くのは ./CommandPalette.tsx）: 打った言葉・ピル・探す対象ごとに届いた行と節・中の文の結果・並べた一覧（./listModel.ts）・
 // 選んだときの動き（Enter・⌘Enter・右クリック・「キーを付ける」）
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { createFoldCache } from "@shared/foundation/search/nameMatch";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
@@ -18,7 +18,7 @@ import { onPills, pillsToStore } from "./pillModel";
 import { forgetOpened, recordOpened, recordPicked, useShownKeys } from "./recents";
 import { keepsPage, rowActions, type RowAction } from "./rowModel";
 import { FEW_SIZE, sectionLimit, viewQueryOf, type SectionSize } from "./sectionModel";
-import { nextSelection, orderOf, type SelectionState } from "./selectionModel";
+import { nextSelection, orderOf, sameSelection, type SelectionState } from "./selectionModel";
 import { paletteSources, withFamily, type FamilySource, type SourceRows } from "./sources";
 import { storage } from "./storage";
 
@@ -106,15 +106,16 @@ export function usePaletteState(onClose: () => void) {
   }
   const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: (item) => go(item) });
   const { setIndex } = nav;
-  // 選んでいる行を鍵で覚える（決め方は ./selectionModel.ts）。描く前（useLayoutEffect）に直すので、ずれた選び方を一度描いてしまうことはない
+  // 選んでいる行を鍵で覚える（決め方は ./selectionModel.ts）。描いている間に直すので、ずれた選び方を一度描いてしまうことはない
   const order = orderOf(items.map((item) => item.key));
   const selected = items.at(nav.index)?.key;
-  const held = useRef<SelectionState>({ query, targetKey, order, selected, caughtUp });
-  useLayoutEffect(() => {
-    const next = nextSelection(held.current, { query, targetKey, order, selected, caughtUp });
-    held.current = next.held;
+  const selection: SelectionState = { query, targetKey, order, selected, caughtUp };
+  const [held, setHeld] = useState(selection);
+  if (!sameSelection(held, selection)) {
+    const next = nextSelection(held, selection);
+    setHeld(next.held);
     if (next.index !== null) setIndex(next.index);
-  }, [query, targetKey, order, selected, caughtUp, setIndex]);
+  }
   // 入力欄の ⌘Enter: 選んでいる行を別ウィンドウで（↑↓・Enter は nav が受ける）
   const onInputKey = (e: KeyboardEvent<HTMLInputElement>): boolean => {
     if (!matchKeyOf(e, paletteKeys.openInWindow)) return false;

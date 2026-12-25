@@ -18,13 +18,12 @@ export function useBrowserFind({ paneRef, view, visible, tabKey }: {
   const [focusSignal, setFocusSignal] = useState(0);
   const open = () => setFocusSignal((n) => n + 1);
 
+  // 隠れたら閉じる（戻したときに、勝手に開き直さない）
+  if (!visible && focusSignal !== 0) setFocusSignal(0);
+
   useEffect(() => {
-    if (!visible) {
-      setFocusSignal(0);
-      return;
-    }
     const pane = paneRef.current;
-    if (!pane || !view) return;
+    if (!visible || !pane || !view) return;
     // タブの名前のボタンにピントがあるときも、そのタブのブラウザで開く
     return registerPageFind(pane, open, {
       related: (target) => tabKey !== null && activeTabKeyOf(target) === tabKey,

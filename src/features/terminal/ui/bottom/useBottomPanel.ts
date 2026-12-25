@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { commandHandler, useCommandHandler } from "@/foundation/ui/commands";
 import { isDesktopApp, nativeTerminal } from "@/features/terminal/ui/native";
@@ -38,9 +38,7 @@ export function useBottomPanel(scope: PanelScope, targets: TerminalTarget[]) {
   });
   const available = isDesktopApp();
   // 閉じたら最大化をやめる（閉じるボタン・最後のタブを閉じた・⌃` のどれで閉じても、次は元の高さで開く）
-  useEffect(() => {
-    if (!open) setMaximized(false);
-  }, [open]);
+  if (!open && maximized) setMaximized(false);
 
   /** 開く場所が 1 つ（プロジェクトの画面）なら、そこで始めるターミナルのタブ（全の画面は場所が決まらないので undefined） */
   const soleTerminalTab = () => (targets.length === 1 && nativeTerminal() ? terminalTab(targets[0]) : undefined);

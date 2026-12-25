@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Project } from "@shared/projects/types";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useProjectChatsLoad, useProjectGroupsLoad } from "@/features/projects/ui/projectChats";
@@ -22,12 +22,11 @@ export function useProjectData(id: number) {
   const chats = useProjectChatsLoad(id);
   const groups = useProjectGroupsLoad(id);
   const ready = project !== undefined && chats.loaded && groups.loaded;
+  // 残す: 描くたびに別の物になると、下の比べ方では描き直しが止まらない
   const current = useMemo(() => (ready ? { project } : undefined), [ready, project]);
   // 前に出していたプロジェクトの画面（切り替えた直後、まだ届いていないものがある間に薄くして出す）
   const [last, setLast] = useState(current);
-  useEffect(() => {
-    if (current) setLast(current);
-  }, [current]);
+  if (current && current !== last) setLast(current);
   return {
     data: current ?? last,
     error: projectsError ?? projectGroupsError ?? chats.error ?? groups.error,

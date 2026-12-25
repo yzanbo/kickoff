@@ -1,6 +1,6 @@
 // ⌘K の 1 行（押す・右クリック・選んでいる行の「キーを付ける」）・行の右クリックのメニュー・一覧の下のキーの案内（状態と操作は ./usePaletteState.ts、出す項目の計算は ./rowModel.ts）
 import { AppWindow, CornerDownLeft, Keyboard, X, type LucideIcon } from "lucide-react";
-import { useEffect, useEffectEvent, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { KeyHint, useCommandKeys } from "@/foundation/ui/commands";
 import { useNearViewport } from "@/foundation/ui/hooks/useNearViewport";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -47,11 +47,7 @@ const NEAR_ROW_MARGIN = 200;
 
 /** 見える所の手前まで来たら 1 回 onNear を呼ぶ（描き足すと行の鍵が変わり、新しい行がまた見張る） */
 function NearTrigger({ onNear }: { onNear: () => void }) {
-  const [ref, near] = useNearViewport<HTMLSpanElement>({ margin: NEAR_ROW_MARGIN });
-  const fire = useEffectEvent(onNear);
-  useEffect(() => {
-    if (near) fire();
-  }, [near]);
+  const [ref] = useNearViewport<HTMLSpanElement>({ margin: NEAR_ROW_MARGIN, onNear });
   return <span ref={ref} aria-hidden />;
 }
 

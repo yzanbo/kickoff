@@ -19,8 +19,12 @@ export interface SelectionState {
   caughtUp: boolean;
 }
 
+/** 覚えと同じ選び方か（描いている間に、違うときだけ選び直す。いつも覚え直すと、描き直しが止まらない） */
+export const sameSelection = (a: SelectionState, b: SelectionState): boolean =>
+  a.query === b.query && a.targetKey === b.targetKey && a.order === b.order && a.selected === b.selected && a.caughtUp === b.caughtUp;
+
 /**
- * 描いたあとに選ぶ行の位置（null は動かさない）と、次に覚える選び方。
+ * 描くときに選ぶ行の位置（null は動かさない）と、次に覚える選び方。
  * - 打った言葉・ピルを変えたら先頭
  * - 前の言葉の行で並べた描画のあと、行が届き直して並びが変わったら、もう一度先頭（描く前に届き直すので、前の言葉の並びで選んだ行は見えていない。
  *   覚えたままにすると、上に入った行（名前がぴったりの操作など）より下を選んでしまう）

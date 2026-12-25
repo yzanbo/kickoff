@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLatest } from "./useLatest";
 
 /**
  * 要素が画面（スクロールする枠の見えている所）の手前まで来たかを見張る、共有の IntersectionObserver。
@@ -73,13 +74,15 @@ const NEAR_MARGIN_PX = 1200;
 
 /**
  * 返した ref を付けた要素が、スクロールする枠の見えている所の手前 margin（既定 1200px）まで来たか。一度来たら true のまま
- * （描いた図を、画面から離れるたびに捨てない。行ごと外すのは流れの仮想スクロール）。enabled が false の間は見張らない（false のまま）
+ * （描いた図を、画面から離れるたびに捨てない。行ごと外すのは流れの仮想スクロール）。enabled が false の間は見張らない（false のまま）。
+ * onNear は、来たときに 1 回呼ぶ（描き分けずに、続きを頼むだけの所）
  */
-export function useNearViewport<E extends Element>({ margin = NEAR_MARGIN_PX, enabled = true }: { margin?: number; enabled?: boolean } = {}): [
+export function useNearViewport<E extends Element>({ margin = NEAR_MARGIN_PX, enabled = true, onNear }: { margin?: number; enabled?: boolean; onNear?: () => void } = {}): [
   ref: (el: E | null) => (() => void) | undefined,
   near: boolean,
 ] {
   const [near, setNear] = useState(false);
+  const reached = useLatest(onNear);
   const watching = enabled && !near;
   const ref = (el: E | null) => {
     if (!el || !watching) return undefined;
@@ -87,6 +90,7 @@ export function useNearViewport<E extends Element>({ margin = NEAR_MARGIN_PX, en
     stop = watchViewport(el, margin, (n) => {
       if (!n) return;
       setNear(true);
+      reached.current?.();
       stop?.();
       stop = null;
     });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { projectsApi } from "@/features/projects/ui/api/projects";
 import { errorMessage } from "@shared/foundation/errors";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -24,15 +24,23 @@ export function ImportForm({ group, onCancel, onCreated }: FormProps) {
   const { busy, error, run } = useAction<"submit">();
   const submitting = busy !== null;
 
-  // フォルダが決まったら中身を点検する（入力中は少し待つ）。フォルダを変えたら git の管理の選択は初めに戻す
+  // フォルダが決まったら中身を点検する（入力中は少し待つ）
   const inspected = useQuery(folder.trim() ? ["ImportForm.inspect", folder] : null, () => projectsApi.inspectWorkspace(folder), { delay: 300 });
   const inspection = inspected.data;
   const inspecting = inspected.loading;
-  useEffect(() => setInitGit(false), [folder]);
-
-  useEffect(() => {
+  // 点検が届いたら、名前を提案する（次の点検を待つ間は、前の提案を残す）
+  const [suggestedFrom, setSuggestedFrom] = useState(inspection);
+  if (suggestedFrom !== inspection) {
+    setSuggestedFrom(inspection);
     if (inspection && !nameEdited) setName(inspection.suggested_name);
-  }, [inspection, nameEdited]);
+  }
+
+  // フォルダを変えたら、git の管理の選択は初めに戻す
+  const changeFolder = (next: string) => {
+    if (next === folder) return;
+    setFolder(next);
+    setInitGit(false);
+  };
 
   // git のリポジトリの中のフォルダも、そのまま取り込む（Git の操作はその中だけ。チェックすれば、このフォルダで別のリポジトリとして始める）
   const isSubfolder = Boolean(inspection?.is_git && inspection.git_root && inspection.git_root !== inspection.path);
@@ -50,7 +58,7 @@ export function ImportForm({ group, onCancel, onCreated }: FormProps) {
 
   return (
     <form className="dialog-form" onSubmit={importProject}>
-      <FolderField label="取り込むフォルダ" value={folder} onChange={setFolder} pickerTitle="取り込むフォルダを選択" autoFocus />
+      <FolderField label="取り込むフォルダ" value={folder} onChange={changeFolder} pickerTitle="取り込むフォルダを選択" autoFocus />
 
       {inspecting && <p className="muted small">フォルダを確認しています…</p>}
       {inspection && (
