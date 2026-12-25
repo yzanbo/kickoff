@@ -1,5 +1,5 @@
 import { Archive } from "lucide-react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { FOLD_ROW, FoldSection } from "./FoldHead";
 import { ROW_PROGRESS_HOST, RowProgress, type RowProgressValue } from "./RowProgress";
@@ -30,6 +30,7 @@ export function ArchivedFold({
   children: ReactNode;
 }) {
   const fold = useFold(place, foldKey, { defaultOpen: false });
+  const progressId = useId();
   if (count === 0) return null;
   const shown = fold.open ? null : progress;
   return (
@@ -39,12 +40,13 @@ export function ArchivedFold({
       title={shown?.label}
       icon={Archive}
       label="アーカイブ済み"
+      describedBy={shown ? progressId : undefined}
       count={count}
       open={fold.open}
       onToggle={fold.toggle}
       indent={indent}
       wrapClassName={className}
-      actions={shown && <RowProgress {...shown} />}
+      actions={shown && <RowProgress {...shown} labelId={progressId} />}
     >
       {bodyClassName ? <div className={bodyClassName}>{children}</div> : children}
     </FoldSection>

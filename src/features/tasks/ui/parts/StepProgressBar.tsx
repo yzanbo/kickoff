@@ -4,7 +4,7 @@ import type { TaskSummary } from "@shared/tasks/types";
 import { cx } from "@/foundation/ui/lib/cx";
 
 /**
- * 進みのバー（一覧の行の下の端と、1 件の画面の「次にやること」の枠。バーを出す状態（progressRatioOf）で数えるものがあるときだけ）。
+ * 進みのバー（1 件の画面の「次にやること」の枠。一覧の行は背景に塗る RowProgress。バーを出す状態（progressRatioOf）で数えるものがあるときだけ）。
  * 数（5/12）は横に残すので、バーは見るだけ（読み上げには、状態で決まる数えているもの（progressNameOf）の名前と数を渡す）
  */
 export function StepProgressBar({

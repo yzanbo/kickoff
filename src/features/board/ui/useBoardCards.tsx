@@ -14,7 +14,7 @@ import { ChatProgress, useChatStates, type useChatRename } from "@/features/chat
 export const useCardMenu = () => useContextMenu<Chat>();
 
 /** カードに乗せたときの説明（押すと何が起きるか・進み。どちらもなければ付けない）。hook の中に書くと React Compiler が式を扱えず、hook ごと最適化から外れる */
-const cardTitle = (open: string | undefined, progress: ChatTaskProgress | null) =>
+export const cardTitle = (open: string | undefined, progress: ChatTaskProgress | null) =>
   [open, progress && progressText(progress)].filter(Boolean).join("\n") || undefined;
 
 interface Options {

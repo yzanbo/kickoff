@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { isFoldOpen } from "@/foundation/ui/hooks/foldRule";
 import type { Chat } from "@shared/chat/types";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
-import { bucketChats } from "@/features/chatList/ui";
+import { bucketChats, chatListOptions, CHAT_ORDERS } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { inboxRowTable } from "./inboxRowsModel";
 import { pageRowTable, type RowBucket, type RowEntry, type RowTable } from "./rowTableModel";
@@ -132,8 +132,8 @@ test("まとめないとき: いちばん外の「固定」は開閉を覚え、
   assert.deepEqual(table.buckets.map((b) => b.bucket.kind), ["waiting", "all", "pinned", "all", "archived"]);
   const [waiting, drafts, pinned, main] = table.buckets;
   assert.deepEqual([waiting.view.head, waiting.view.open], ["fold", { kind: "fold", key: "waiting:in:1", defaultOpen: true }]);
-  // いちばん上の下書き（作成先なし。手動の並びでないので行の後ろに置かない）と、固定の下書き
-  assert.deepEqual([drafts.view.head, drafts.drafts.map((d) => d.key)], ["bare", ["d1", "d3"]]);
+  // いちばん上の下書き（作成先なし・タスクにつなぐもの。手動の並びでないので行の後ろに置かない）と、固定の下書き
+  assert.deepEqual([drafts.view.head, drafts.drafts.map((d) => d.key)], ["bare", ["d1", "d3", "d4"]]);
   assert.deepEqual(pinned.drafts.map((d) => d.key), ["d2"]);
   assert.equal(pinned.view.head, "fold");
   assert.deepEqual([main.view.head, main.view.main, main.view.open], ["none", true, { kind: "always" }]);
@@ -143,7 +143,7 @@ test("まとめないとき: いちばん外の「固定」は開閉を覚え、
 test("手動の並びでは、作成先なしの下書きをチャットの行の後ろに置き、まとまりのいちばん上からは除く", () => {
   const { table } = page({ grouping: "group", chatOrder: "manual" });
   assert.deepEqual(rowOf(table, "list/5").draftsAfter.map((d) => d.key), ["d3"]);
-  assert.deepEqual(bucketOf(table, "p1/ungrouped").drafts.map((d) => d.key), []);
+  assert.deepEqual(bucketOf(table, "p1/ungrouped").drafts.map((d) => d.key), ["d4"]);
 });
 
 test("タスクの状態別: 大グループの見出しに分け、完了は初めは閉じる。番号と状態は行に残し、チャットも下書きもない見出しは出さない", () => {
@@ -154,6 +154,9 @@ test("タスクの状態別: 大グループの見出しに分け、完了は初
   const byPhase = new Map(phases(table).map((b) => [b.bucket.taskPhase, b]));
   assert.deepEqual(byPhase.get("done")?.view.open, { kind: "fold", key: "p1/phase:done", defaultOpen: false });
   assert.equal(phases(table).every((b) => b.count + b.drafts.length + (b.pinned?.count ?? 0) > 0 || b.archived !== null), true);
+  // 下書きは、送るとつなぐタスクのいまの状態の見出しに 1 回だけ出す（つなぐタスクがなければタスクなし）
+  const draftKeys = (b: RowBucket | undefined) => [...(b?.drafts ?? []), ...(b?.pinned?.drafts ?? [])].map((d) => d.key).sort();
+  assert.deepEqual([draftKeys(byPhase.get("impl")), draftKeys(byPhase.get(null))], [["d4"], ["d1", "d2", "d3"]]);
   assert.equal(rowOf(table, "list/6").hide, null);
   assert.equal(rowOf(table, "list/6/7").hide, null);
 });
@@ -194,11 +197,15 @@ const family = (archivedKids = false) => {
 };
 /** direct = 一覧に直に並ぶチャットの ID。hidden = 親の行の下に出さないチャット（アーカイブ済みを隠しているとき） */
 function progressTable(chats: readonly Chat[], direct: readonly number[], { hidden = [], waiting = [] }: { hidden?: readonly number[]; waiting?: readonly number[] } = {}): RowTable {
-  const childrenOf = new Map<number, Chat[]>();
-  for (const c of chats) if (c.parent_chat_id !== null && !hidden.includes(c.id)) childrenOf.set(c.parent_chat_id, [...(childrenOf.get(c.parent_chat_id) ?? []), c]);
   const pick = (ids: readonly number[]) => chats.filter((c) => ids.includes(c.id));
   const main = bucketChats<PlacedDraft>(pick(direct), { by: [], project: 1, pending: new Set() });
   const buckets = [...(waiting.length > 0 ? main.map((b) => ({ ...b, key: "waiting:in:1", kind: "waiting" as const, chats: pick(waiting) })) : []), ...main];
+  return tableOf(buckets, chats.filter((c) => !hidden.includes(c.id)));
+}
+/** まとまりの表（子の行は、chats の親子から） */
+function tableOf(buckets: Parameters<typeof pageRowTable>[0], chats: readonly Chat[]): RowTable {
+  const childrenOf = new Map<number, Chat[]>();
+  for (const c of chats) if (c.parent_chat_id !== null) childrenOf.set(c.parent_chat_id, [...(childrenOf.get(c.parent_chat_id) ?? []), c]);
   return pageRowTable(buckets, { projectId: 1, layout: { ...page({ grouping: "none" }).page.layout, grouping: "none" }, forceOpen: false, childMark: false, draftsAfter: new Map(), childrenOf, reorderScope: new Map() });
 }
 /** 塗る所（並びは見ないので名前の順。行はキー、閉じているときに塗る開閉の行は「キー の子」「キー のアーカイブ済み」） */
@@ -224,6 +231,19 @@ test("進み: アーカイブ済みに分けた子の中なら、開閉の行と
   const [r, c, g] = family();
   const chats = [r!, c!, { ...g!, archived_at: "2026-11-02T00:00:00Z" }, makeChat(4, { parent_chat_id: 2 })];
   assert.deepEqual(filled(progressTable(chats, [1])), ["list/1 の子", "list/1/2 のアーカイブ済み", "list/1/2 の子", "list/1/2/3"]);
+});
+
+test("進み: 作業場所別・タスクの状態別で、親も子もアーカイブ済み（中の階層のアーカイブ済みに並ぶ）でも、開閉の行に塗る", () => {
+  const archived = family(true).map((c) => ({ ...c, archived_at: "2026-11-02T00:00:00Z" }));
+  for (const grouping of ["none", "group", "worktree", "taskState"] as const) {
+    for (const order of CHAT_ORDERS) {
+      const sections = bucketChats<PlacedDraft>(archived.slice(0, 1), { ...chatListOptions(grouping, order), project: 1, pending: new Set() });
+      // 作業場所別・タスクの状態別のページは、見出しのまとまりを中の階層に持つ 1 つの一覧（pageBuckets）
+      const nested = grouping === "worktree" || grouping === "taskState";
+      const buckets = nested ? [{ key: "p1", kind: "all" as const, label: "", chats: [], drafts: [], counts: sections[0]!.counts, children: sections }] : sections;
+      assert.deepEqual(filled(tableOf(buckets, archived)), ["list/1 の子", "list/1/2 の子", "list/1/2/3"], `${grouping} ${order}`);
+    }
+  }
 });
 
 test("進み: 要対応の置き場と一覧は別々に決め、頼まれたチャットの違うタスクどうしは影響しない", () => {

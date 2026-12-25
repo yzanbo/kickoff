@@ -10,6 +10,10 @@ import { useTasksOf } from "./chatTasks";
 
 const NO_IDS: readonly number[] = Object.freeze([]);
 
+/** タスクの一覧を読むプロジェクト（タスクで分けるなら groupIds、タスクの状態で分けるなら、つなぐタスクのある下書きのある draftIds だけ） */
+export const taskListIds = (levels: readonly string[], groupIds: readonly number[], draftIds: readonly number[]): readonly number[] =>
+  levels.includes("task") ? groupIds : levels.includes("taskState") ? draftIds : NO_IDS;
+
 /**
  * 分け方に要るものだけを読む: グループで分けるならグループ（groupIds のプロジェクト）、作業場所で分けるならワークツリーの一覧
  * （worktreeIds のプロジェクト。省けば groupIds）、タスクで分けるならタスクの一覧（groupIds のプロジェクト。チャットのないタスクも出すため）。
@@ -22,7 +26,7 @@ export function useBucketContext(by: BucketOptions["by"], groupIds: readonly num
   const groupsOf = useGroupsOf(levels.includes("group") ? groupIds : NO_IDS);
   const worktreesOf = useWorktreesOf(levels.includes("worktree") ? worktreeIds : NO_IDS);
   const worktreesOutdated = useOutdatedWorktrees(levels.includes("worktree") ? worktreeIds : NO_IDS);
-  const tasksOf = useTasksOf(levels.includes("task") ? groupIds : levels.includes("taskState") ? draftIds : NO_IDS);
+  const tasksOf = useTasksOf(taskListIds(levels, groupIds, draftIds));
   return useMemo(() => ({ pending, groupsOf, worktreesOf, worktreesOutdated, tasksOf }), [pending, groupsOf, worktreesOf, worktreesOutdated, tasksOf]);
 }
 

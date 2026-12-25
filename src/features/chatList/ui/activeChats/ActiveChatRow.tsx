@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useId, type MouseEvent } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatTaskProgress } from "@shared/chat/chatProgress";
 import { taskTitle } from "@shared/chat/chatTask";
@@ -44,6 +44,7 @@ export function ActiveChatRow({ chat, list, look, progress, option, active = fal
   const { projectName } = useProjects();
   const time = relativeTime(chat.active_at, { style: "short" });
   const task = look.showTask ? chat.task : null;
+  const progressId = useId();
   const openTask = (e: MouseEvent) => {
     // 行の「開く」に伝えない
     e.stopPropagation();
@@ -51,7 +52,7 @@ export function ActiveChatRow({ chat, list, look, progress, option, active = fal
   };
   const body = (
     <>
-      <button type="button" className="active-chat-open">
+      <button type="button" className="active-chat-open" aria-describedby={progress ? progressId : undefined}>
         {/* サイドバーの行と同じ状態の印 */}
         <ChatStateMark chat={chat} />
         {/* 子チャットも親の外に 1 行で並ぶので、深さのバッジ（「子」「孫」）を付ける */}
@@ -71,7 +72,7 @@ export function ActiveChatRow({ chat, list, look, progress, option, active = fal
         {look.showProject && <PaletteProjectMark projectId={chat.project_id} />}
         <span className="palette-hint-text">{look.showProject ? `${projectName(chat.project_id)} · ${time}` : time}</span>
       </span>
-      <ChatProgress progress={progress} />
+      <ChatProgress progress={progress} labelId={progressId} />
     </>
   );
   const className = cx("palette-item active-chat-row", active && "active", look.inTask && "active-chat-in-task", progress && ROW_PROGRESS_HOST);

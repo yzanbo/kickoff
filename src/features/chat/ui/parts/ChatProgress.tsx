@@ -9,9 +9,10 @@ export function rowProgressOf(progress: ChatTaskProgress | null | undefined): Ro
 
 /**
  * チャットの行・カードの背景に塗る、タスクの作業の進み（progress が null なら出さない）。同じ一覧のどの行に出すかは使う所が決める
- * （子チャットも並ぶ一覧は nearestProgress、サイドバーは行の表）。親の要素に ROW_PROGRESS_HOST を付ける
+ * （子チャットも並ぶ一覧は nearestProgress、サイドバーは行の表）。親の要素に ROW_PROGRESS_HOST を付ける。
+ * labelId は、押すボタンの外に置く行だけ（RowProgress と同じ）
  */
-export function ChatProgress({ progress }: { progress: ChatTaskProgress | null | undefined }) {
+export function ChatProgress({ progress, labelId }: { progress: ChatTaskProgress | null | undefined; labelId?: string }) {
   const value = rowProgressOf(progress);
-  return value && <RowProgress {...value} />;
+  return value && <RowProgress {...value} labelId={labelId} />;
 }

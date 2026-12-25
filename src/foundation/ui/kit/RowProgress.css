@@ -24,7 +24,7 @@
     display: block;
     width: calc(var(--row-progress-start) + (100% - var(--row-progress-start)) * var(--row-progress-ratio));
     height: 100%;
-    background: color-mix(in srgb, var(--dot-running) var(--row-progress-amount, 20%), transparent);
+    background: color-mix(in srgb, var(--dot-running) 20%, transparent);
     transition: width 0.3s ease;
   }
 

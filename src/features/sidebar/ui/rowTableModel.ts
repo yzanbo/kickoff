@@ -4,7 +4,7 @@ import { nearestDepths, progressOf, type ChatTaskProgress } from "@shared/chat/c
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { bucketMembers, headShownField, pinnedKey, type ChatBucket, type HeadShownField, type SidebarGrouping } from "@/features/chatList/ui";
+import { flattenBucketChats, headShownField, pinnedKey, type ChatBucket, type HeadShownField, type SidebarGrouping } from "@/features/chatList/ui";
 import { childRowKeyOf, rowKeyOf, type RowDropKind, type RowKey, type RowPlace } from "./rowKeyModel";
 import { childRowsOf, type ChildRows } from "./childRowsModel";
 import { PINNED_APART_VIEW, pageBucketView, type BucketView, type PageLayout } from "./bucketViewModel";
@@ -88,11 +88,11 @@ export function pageRowTable(buckets: readonly Bucket[], input: PageRowsInput): 
   const headField = layout.grouping === "group" && !layout.showGroups ? null : headShownField(layout.grouping);
   const topPinned = pinnedKey(input.projectId);
 
-  // 置き場ごとの、作業を頼まれたチャットの代わりに塗ってよい行の深さ（親と、親の外にも並ぶ子の両方に出さない）。閉じた見出しの中の行も数える
-  // （数えないと、見出しを開け閉めするたびに青がほかの行へ動く）
+  // 置き場ごとの、作業を頼まれたチャットの代わりに塗ってよい行の深さ（親と、親の外にも並ぶ子の両方に出さない）。閉じた見出しの中の行と、
+  // 中の階層のアーカイブ済みの行も数える（数えないと、見出しを開け閉めするたびに青がほかの行へ動く・その行だけ青が出ない）
   const nearest: Record<"waiting" | "list", ReadonlyMap<number, number>> = {
-    waiting: nearestDepths(buckets.filter((b) => b.kind === "waiting").flatMap(bucketMembers)),
-    list: nearestDepths(buckets.filter((b) => b.kind !== "waiting").flatMap(bucketMembers)),
+    waiting: nearestDepths(flattenBucketChats(buckets.filter((b) => b.kind === "waiting"))),
+    list: nearestDepths(flattenBucketChats(buckets.filter((b) => b.kind !== "waiting"))),
   };
   /** 行に出す進み。own = この行が作業を頼まれたチャット・carried = 頼まれたチャットの代わりに、この行か下の開閉の行が出すもの */
   const progressAt = (chat: Chat, place: "waiting" | "list", parent: { worker: number | null } | null) => {

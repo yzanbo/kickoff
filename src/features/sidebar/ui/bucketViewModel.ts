@@ -48,7 +48,7 @@ export interface PageLayout {
   draftCounts: ReadonlyMap<string, number>;
 }
 
-type Bucket = Pick<ChatBucket, "key" | "kind" | "task" | "chats" | "archived">;
+type Bucket = Pick<ChatBucket, "key" | "kind" | "task" | "taskPhase" | "chats" | "archived">;
 
 const BASE: BucketView = { head: "fold", open: ALWAYS_OPEN, main: false, splitPinned: false, empty: null };
 /** 覚えた開閉（覚えていなければ、アーカイブ済み・完了と取消の大グループは閉じる） */

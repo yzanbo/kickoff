@@ -71,3 +71,18 @@ test("進み: ステップにチェックを入れると、付けるチャット
   assert.ok(published().includes(`${parent}=-`));
   assert.deepEqual([await shown(child), await shown(parent)], [null, null]);
 });
+
+test("進み: 数はタスクの一覧の行と同じで、タスクをゴミ箱に入れると、付けていたチャットから消える", async () => {
+  const { api, projectId, params, child, first, check, setWorker, shown, published } = await setupProgress();
+  setWorker(child);
+  await check(first);
+  const row = async () => {
+    const t = (await api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body.tasks[0]!;
+    return `0:${t.steps_checked}/${t.steps_total}`;
+  };
+  assert.deepEqual([await shown(child), await row()], ["0:1/2", "0:1/2"]);
+  published();
+  assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number", { params })).status, 204);
+  assert.ok(published().includes(`${child}=-`));
+  assert.equal(await shown(child), null);
+});

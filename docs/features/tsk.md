@@ -34,7 +34,7 @@
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ。前に出した状態・ステップの確かめは押せない「済み」） | tasks | T:proposalModel,routes.proposals,timeline,migrations.v34,M |
 | TSK-025 | 頼む・直すボタンは押すと（送信待ちでも）移す先へ移す。チャット（実装後レビューは実装場所が同じ直結と `inherited` 子孫。仕様側・設計は直結だけ。自動の再開待ちも）・作業場所（実装場所が不明なら選んで記録。実行するは、前に実装したワークツリーがあれば初めに選び、そこで作業中のチャットがあれば確かめる）・AI（モデル・深さ・ファスト・ultracode）・頼む文を選ぶ。ステップ作成へ移すものは「ステップを書いたら止まる」 | tasks | T:routes.start,routes.startButtons,routes.implWorkplace,startButtons,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,busyWorkplace,M |
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 7 つの頼み方（送るボタンと移す先の説明はボタンの表から）・差し込み・既定復元。いまない言葉（状態の id・ファイルの名前）があれば、欄と頼むボタンのポップオーバーで知らせて既定に戻せる） | tasks | T:tasks/prompts,startButtons,routes.start,routes.branchSuggest,migrations.v28,M |
-| TSK-027 | まとめ方: タブの列の「タスク別」・サイドバーの「タスクの状態別」（タスクなしは下・完了と取消は初め閉じる） | chatList | T:taskBuckets,bucketFoldModel,M |
+| TSK-027 | まとめ方: タブの列の「タスク別」・サイドバーの「タスクの状態別」（タスクなしは下・完了と取消は初め閉じる・下書きの行にも番号） | chatList | T:taskBuckets,bucketFoldModel,chat/ChatLabel,M |
 | TSK-028 | ボードの列「タスクの状態」（大グループの 7 列を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,taskBuckets,M |
 | TSK-029 | タスクのレーン・まとまりへチャットを落とすとつなぐ（付け替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,chatTaskSource,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |

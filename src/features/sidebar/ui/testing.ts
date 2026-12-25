@@ -103,7 +103,7 @@ export function sidebarOrderCombos(): Combo<SidebarViewState>[] {
 export interface RowData {
   /** ページの絞り込み: search = 検索語「チャット1」/ state = 見出しの状態の数「回答待ち」（親 6 と子 7 が合い、孫 8 が 2 か所に出る） */
   filter: "none" | "search" | "state";
-  /** 下書き（グループ 1 へ・固定・作成先なし。手動の並びでは作成先なしをチャット 5 の後ろに置く） */
+  /** 下書き（グループ 1 へ・固定・作成先なし・タスク 1 につなぐ。手動の並びでは作成先なしをチャット 5 の後ろに置く） */
   drafts: boolean;
   /** 固定したチャット（グループ 1 の 1 と、グループなし・作業場所 /wt/a の 4） */
   pinned: boolean;
@@ -135,7 +135,7 @@ const ARCHIVED_AT = "2026-11-02T00:00:00Z";
 /** 回答待ち（承認を待つ依頼がある）チャット: 親 6 と子 7 */
 const PENDING: ReadonlySet<number> = new Set([6, 7]);
 const draft = (key: string, patch: Partial<PlacedDraft> = {}): PlacedDraft => ({ key, projectId: PROJECT, text: "", panel: "main", showing: false, pinned: false, ...patch });
-const DRAFTS = [draft("d1", { group: 1 }), draft("d2", { pinned: true }), draft("d3")];
+const DRAFTS = [draft("d1", { group: 1 }), draft("d2", { pinned: true }), draft("d3"), draft("d4", { task: { number: 1, name: "タスク1" } })];
 
 /** プロジェクト 1 のチャット（子・アーカイブ済みも。グループ 1・2、作業場所 /wt/a、タスク 1（実装中）・2（完了。チャット 3）） */
 export function rowDataChats(d: RowData): Chat[] {

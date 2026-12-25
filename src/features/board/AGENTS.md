@@ -1,13 +1,13 @@
 # ボード（`features/board`）
 
-チャットのカンバン（プロジェクトのボード `KanbanBoard` と全プロジェクトのボード `AllProjectsKanban`。中身は共通の `KanbanView`）。まとまりは chatList の `bucketChats`、受け入れ: `docs/features/lst.md`・`docs/chat-lists.md`。
+チャットのカンバン（プロジェクトのボード `KanbanBoard` と全プロジェクトのボード `AllProjectsKanban`。中身は共通の `KanbanView`）。まとまりは chatList の `bucketChats`、受け入れ: `docs/features/lst.md`、変え方: `docs/chat-lists.md`。
 
 ## 地図
 - `ui/BoardShell`・`BoardHeader`（ボードの操作の行。文言で「見出し」と呼ばない）・`KanbanBoard`・`KanbanBody`・`KanbanView`
 - `ui/boardModel.ts`・`useShownBoard`・`StateColumn`・`BoardLanes`（1 本は `BoardLane`・グループの見出しは `ProjectGroupLanes`）・`FlatTasks`・`ProjectGroupColumns`・`useBoardCards`・`ChatCard`（`docs/task-waits.md`・`docs/task-progress.md`）
 - `ui/layout.ts`（見え方 `BoardViewState`・`boardLayout`）・`BoardContext`（`useBoard`）・`savedViews.ts`
 - `ui/useFeed`・`feed.ts`・`FeedList`・`useKanbanFilters`・`archiveFilter.ts`・`worktreeFilter.ts`・`chatSort.ts`・`cardFields.ts`
-- `ui/allViews.ts`（「全」の全プロジェクト `AllProjectsPage`。初めに開く画面なので遅延読み込みにしない）
+- `ui/allViews.ts`（「全」の全プロジェクト `AllProjectsPage`。初めの画面なので遅延読み込みしない）
 
 ## 決まり
 

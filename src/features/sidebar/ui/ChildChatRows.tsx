@@ -1,7 +1,7 @@
 import "./ChildChatRows.css";
 import { MessagesSquare } from "lucide-react";
 import { summarizeStates } from "@shared/chat/stateLooks";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { progressText } from "@shared/chat/chatProgress";
 import type { Chat } from "@shared/chat/types";
 import { ChatProgress, ChatStateCounts, rowProgressOf, useChatStates, descendantStates } from "@/features/chat/ui";
@@ -40,6 +40,7 @@ export function ChildChatRows({
   const rule = rows?.open ?? childFold(parentId);
   const fold = useFold("sidebar", rule.key, { defaultOpen: rule.defaultOpen });
   const { stateOf } = useChatStates();
+  const progressId = useId();
   if (!rows) return null;
   const { onlyArchived, archived } = rows;
   const progress = fold.open ? null : rows.progress;
@@ -48,14 +49,14 @@ export function ChildChatRows({
   return (
     <div className="chat-children">
       <div className={cx("chat-children-head", progress && ROW_PROGRESS_HOST)} title={progress ? progressText(progress) : undefined}>
-        <button type="button" className={cx("chat-children-toggle", onlyArchived && "archived")} aria-expanded={fold.open} onClick={fold.toggle}>
+        <button type="button" className={cx("chat-children-toggle", onlyArchived && "archived")} aria-expanded={fold.open} aria-describedby={progress ? progressId : undefined} onClick={fold.toggle}>
           <MessagesSquare size={12} aria-hidden />
           <span>{onlyArchived ? "アーカイブ済みの子チャット" : "子チャット"}</span>
           <span className="chat-children-count">{rows.rows.length}</span>
           <ChatStateCounts counts={counts} label="子チャットの様子" />
           <Chevron open={fold.open} />
         </button>
-        <ChatProgress progress={progress} />
+        <ChatProgress progress={progress} labelId={progressId} />
       </div>
       <Collapse open={fold.open}>
         <ul className="chat-rows chat-child-rows">{rows.rows.map((row) => renderRow(row))}</ul>

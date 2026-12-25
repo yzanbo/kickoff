@@ -1,6 +1,6 @@
 # タスクの流れの決まり
 
-タスク（`src/features/tasks`）の状態・ステップ・レビュー・指摘・ロック・頼むボタンの細かい決まりと語彙。地図は `src/features/tasks/AGENTS.md`・`src/features/tasks/core/AGENTS.md`・`src/features/tasks/ui/AGENTS.md`、1 件の画面の決まりは `docs/task-screen.md`、AI に頼むときの決まり（頼む先・ポップオーバー・AI への決まりの文）は `docs/task-asking.md`、受け入れは `docs/features/tsk.md`。
+タスク（`src/features/tasks`）の状態・ステップ・レビュー・指摘・ロック・頼むボタンの細かい決まりと語彙。地図は `src/features/tasks/AGENTS.md`・`src/features/tasks/core/AGENTS.md`・`src/features/tasks/ui/AGENTS.md`、1 件の画面の決まりは `docs/task-screen.md`、AI に頼むときの決まり（頼む先・ポップオーバー・AI への決まりの文）は `docs/task-asking.md`、一覧の行に塗る進みは `docs/task-progress.md`、受け入れは `docs/features/tsk.md`。
 
 ## コア
 
