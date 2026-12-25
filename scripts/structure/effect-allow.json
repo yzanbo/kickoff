@@ -31,6 +31,7 @@
   "src/features/chat/ui/parts/useFollowScroll.ts": "スクロールの位置",
   "src/features/chat/ui/restrictions/ChatRestrictionsControl.tsx": "0117 でなくす",
   "src/features/chat/ui/screen/chatScreens.ts": "React の外の店か登録表",
+  "src/features/chat/ui/screen/keepAlive.ts": "React の外の店か登録表",
   "src/features/chat/ui/selection/chatSelection.ts": "ほかのウィンドウかメインプロセス、React の外の店か登録表",
   "src/features/chat/ui/store/knownChatHooks.ts": "読み込みの答え",
   "src/features/chat/ui/store/useChatStore.ts": "読み込みの答え、タイマーか描く順番",

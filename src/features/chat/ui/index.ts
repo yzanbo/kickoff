@@ -17,7 +17,7 @@ export { chatRoleOf, type ChatHost, type ChatRole, type NewChatPlace, type NewCh
 export { NewChatItem, NewChatPlaceBadges, startChatAt, useNewChatPlace } from "./open/NewChatItem";
 export { askInNewChatOf, ChatScreenContext, useChatScreen, useOptionalChatScreen, type ChatScreenValue } from "./screen/chatScreen";
 export { activeChatScreen, isScreenShown, lastPressedElement, lastPressedScreen, screenAt, screenOfChat, shownChatIds, useRegisterScreen, type ScreenPorts } from "./screen/chatScreens";
-export { clearKeepAlive, KeepAliveContext, setKeepAlive, useKeepAlive, useKeepAliveHold } from "./screen/keepAlive";
+export { clearKeepAlive, KeepAliveContext, setKeepAlive, useKeepAlive, useKeepAliveHold, useKeepAliveWhile } from "./screen/keepAlive";
 export { Elapsed } from "./parts/Elapsed";
 export {
   ActivityNavContext,

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useState, type RefObject } 
 import type { Attachment, QueuedMessage } from "@shared/chat/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { isQueueAction } from "@shared/chat/queueActions";
-import { chatQueueApi, useKeepAliveHold } from "@/features/chat/ui";
+import { chatQueueApi, useKeepAliveWhile } from "@/features/chat/ui";
 import { useEditHold } from "@/features/composer/ui";
 import type { QueueController } from "./queueController";
 import { storage } from "./storage";
@@ -36,9 +36,7 @@ export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: 
   // 一覧をたたんでいる間は知らせない（たたんだのがほかのチャットで、書き直しが残っていても、見えないところで次の指示を止め続けないため）
   const editingIds = active ? ids : NO_IDS;
   useEditHold(chatId, editingIds, tellEditing);
-  const hold = useKeepAliveHold("queueEdit");
-  const holding = editingIds.length > 0;
-  useEffect(() => hold(holding), [hold, holding]);
+  useKeepAliveWhile("queueEdit", editingIds.length > 0);
 
   const [editHeight, setEditHeight] = useState(0);
   // 開いている欄と、その文が変わったら測り直す
