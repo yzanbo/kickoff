@@ -109,6 +109,17 @@ test("タブがどこにもなければ、メインのウィンドウが少し�
   assert.deepEqual([kinds(), panelStateOf(PANEL).open, readNewChatDrafts().length], [["new"], false, 1]);
 });
 
+test("書きかけは、ほかのウィンドウを待つ前に読む（待つ間に、チャットと一緒に消えても失わない）", async () => {
+  const { publish, timers } = start();
+  chatComposerDraft(5).write({ text: "テストも" });
+  publish(toScreen());
+  await settled();
+  chatComposerDraft(5).write({ text: "" });
+  timers.advance(1_000);
+  await settled();
+  assert.match(readNewChatDrafts()[0]?.text ?? "", /^作って\s+テストも$/);
+});
+
 test("起動したとき、まだ受け取っていないものをメインのウィンドウが開く。待つ間に受け取られていれば開かない", async () => {
   const { timers, rest } = start({ left: [toScreen(1), toScreen(2)] });
   await settled();
