@@ -268,7 +268,6 @@
   "src/foundation/ui/hooks/useProgressiveRows.ts": "タイマーか描く順番",
   "src/foundation/ui/hooks/useRenderFrame.ts": "画面の要素の操作かイベント、タイマーか描く順番",
   "src/foundation/ui/hooks/useSavedDraft.ts": "保存（設定・下書きなど）",
-  "src/foundation/ui/hooks/useSizeObserver.ts": "0117 でなくす",
   "src/foundation/ui/hooks/useTimeout.ts": "タイマーか描く順番",
   "src/foundation/ui/hooks/useWindowEvent.ts": "画面の要素の操作かイベント",
   "src/foundation/ui/kit/AskHost.tsx": "React の外の店か登録表、ピント",
@@ -302,6 +301,5 @@
   "src/foundation/ui/shell/AppShell.tsx": "ほかのウィンドウかメインプロセス",
   "src/foundation/ui/store/useController.ts": "React の外の店か登録表",
   "src/foundation/ui/store/useStore.ts": "React の外の店か登録表",
-  "src/foundation/ui/workplace/WorktreePicker.tsx": "読み込みの答え",
-  "src/foundation/ui/workplace/workplaceDecor.ts": "0117 でなくす"
+  "src/foundation/ui/workplace/WorktreePicker.tsx": "読み込みの答え"
 }

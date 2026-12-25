@@ -14,6 +14,8 @@ export function usePageFind(
   // 検索の欄を出しているページ（閉じていれば null）と、⌘F を押した回（押すたびに欄にピントを置き直す）
   const [page, setPage] = useState<HTMLElement | null>(null);
   const [signal, setSignal] = useState(0);
+  // 使えなくなったら閉じる（また使えるようになっても、ひとりでには開かない）
+  if (!enabled && page) setPage(null);
   const nativeFind = useEffectEvent((el: HTMLElement) => native?.(el) ?? false);
 
   useEffect(() => {
@@ -28,10 +30,6 @@ export function usePageFind(
       setSignal((n) => n + 1);
     });
   }, [ref, enabled]);
-
-  useEffect(() => {
-    if (!enabled) setPage(null);
-  }, [enabled]);
 
   if (!page) return null;
   return <FindBar target={page} host={page} focusSignal={signal} placeholder={placeholder} className={className} onClose={() => setPage(null)} />;
