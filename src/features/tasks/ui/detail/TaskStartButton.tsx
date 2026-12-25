@@ -6,7 +6,7 @@ import type { TaskDetail } from "@shared/tasks/types";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import type { FrameHold } from "./next/frameHold";
 import { TaskStartForm } from "./TaskStartForm";
-import { useDraftKey } from "./useReturnedDraft";
+import { useReturnedDraft } from "./useReturnedDraft";
 import { useTaskStart } from "./useTaskStart";
 
 interface TaskStartButtonProps {
@@ -27,13 +27,14 @@ interface TaskStartButtonProps {
 export function TaskStartButton(props: TaskStartButtonProps) {
   const pop = usePopover();
   const returned = props.detail.start_drafts[props.button.kind] ?? null;
-  return <StartPopoverButton key={useDraftKey(returned, pop.open)} {...props} popover={pop} returned={returned} />;
+  const { key, discard } = useReturnedDraft(props.projectId, props.detail.task.number, props.button.kind, returned, pop.open);
+  return <StartPopoverButton key={key} {...props} popover={pop} returned={returned} discard={discard} />;
 }
 
-function StartPopoverButton({ projectId, detail, button, state, className, hold, popover, returned }: TaskStartButtonProps & { popover: ReturnType<typeof usePopover<HTMLButtonElement>>; returned: TaskStartDraft | null }) {
+function StartPopoverButton({ projectId, detail, button, state, className, hold, popover, returned, discard }: TaskStartButtonProps & { popover: ReturnType<typeof usePopover<HTMLButtonElement>>; returned: TaskStartDraft | null; discard: () => Promise<void> }) {
   // 中の ref は分けて受ける（オブジェクトのまま pop.anchor を ref に渡すと React Compiler が外す）
   const { anchor, ...pop } = popover;
-  const s = useTaskStart(projectId, detail, button, state, pop.open, returned);
+  const s = useTaskStart(projectId, detail, button, state, pop.open, returned, discard);
   const close = () => {
     if (s.working) return;
     pop.close();

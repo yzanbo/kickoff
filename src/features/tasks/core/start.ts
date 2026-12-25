@@ -59,6 +59,8 @@ export interface TaskStartDeps {
   reserveMove(chatId: number, move: ReserveMoveBody, message: () => ReservedMessage): Promise<unknown>;
   /** そのチャットの、まだ移っていない予約の移す先（reservedRequests.ts の moveOf） */
   moveOf(chatId: number): TaskChatMove | null;
+  /** そのチャットに、そのタスクのいまの依頼の予約があるか（reservedRequests.ts の heldFor） */
+  heldFor(chatId: number, taskId: number): boolean;
   /** 実装した作業場所（いまのワークツリーの一覧で確かめ直す。workplace.resolve の fresh） */
   implWorkplace(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
   /** いまあるチャットへ実装後レビューを頼む前の照らし合わせ（reviewCheck.verify の ask） */
@@ -87,6 +89,11 @@ export function createTaskStart(d: TaskStartDeps) {
    * review = 実装後レビュー（照らし合わせてから頼み、送信待ちがあれば後ろに並べる）
    */
   const sendAfterMove = async (project: Project, number: number, body: FixTaskChatBody, target: Chat, review = false): Promise<ReviewTaskChatResult> => {
+    // 同じタスクのいまの依頼が予約で待っているチャットへ頼み直すと、予約は古くなって外れ、選んだ作業場所へ移らずに始まってしまう
+    if (d.heldFor(target.id, d.service.require(project, number).id)) {
+      d.edits.checkAsk(project, number);
+      throw new Conflict("このチャットには、このタスクを始める予約があります。チャットで予約を始めるか、やめてから頼んでください");
+    }
     // 前に作業場所の予約があれば、手が空いていても（予約が人の答えを待っていても）その後ろに並び、移った先で動く。作業場所は送るときに記録する（依頼の印の onStart）
     const behindMove = d.moveOf(target.id) !== null;
     const implWorkplace = recordsImplWorkplace(body.kind) && !behindMove ? workplaceOfChat(target) : undefined;

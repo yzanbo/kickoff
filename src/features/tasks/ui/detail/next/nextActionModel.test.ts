@@ -141,6 +141,7 @@ test("AI の番で作業していないとき: 答え待ち・送信待ち・再
   assert.equal(lineOf(look("implementing", { lock: lockOf("queued") })), "ai | 実装 [順番待ち] | 前の作業が終わると、自動で始まります。（チャット「実装」の送信待ち） | チャット 7");
   // 作業中のチャットの送信待ちを止めてあれば、前の作業が終わっても始まらない
   assert.equal(look("implementing", { lock: { ...lockOf("queued"), has_queue: false } })?.badge, "送信待ちが止まっています");
+  assert.match(lineOf(look("implementing", { lock: { ...lockOf("queued"), behind_held_move: true } })), /作業場所を移す予約が待っています/);
   assert.deepEqual(
     ([{ kind: "asking" }, { kind: "reconnect" }, { kind: "usage_limit", resets_at: null }, { kind: "usage_limit", resets_at: at }, { kind: "workplace" }, { kind: "resuming" }] as const).map((w) => stall(resume(w))),
     [

@@ -13,6 +13,8 @@ export interface TaskLock {
   chat_name: string;
   /** そのチャットに自動で送られる送信待ちがあるか（止めても次が送られて、また作業中になるため） */
   has_queue: boolean;
+  /** queued の依頼の前で、作業場所を移す予約が人の答えを待っている（前の作業が終わっても始まらない。そうでなければ省く） */
+  behind_held_move?: true;
 }
 
 /** 知らせに出すチャットの名前の長さの上限（画面の chatTargetName と同じ） */

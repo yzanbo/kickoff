@@ -79,6 +79,8 @@ export interface EditNames {
   projectName(projectId: number): string | null;
   /** チャットが残っていて、タスクと同じプロジェクトにあり、ほかのタスクにつながっていないか */
   freeFor(chatId: number, task: Pick<TaskRow, "id" | "project_id">): boolean;
+  /** チャットが、いまそのタスクにつながっているか */
+  linkedTo(chatId: number, taskId: number): boolean;
 }
 
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames, stopped: TaskStoppedWork) {
@@ -126,7 +128,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     finishStartMove: states.finishStartMove,
     undoStartMove: states.undoStartMove,
     rollbackStartMove: states.rollbackStartMove,
-    cancelReserved: states.cancelReserved,
+    reservedGone: states.reservedGone,
     reserveRequest: states.reserveRequest,
     setWorker: states.setWorker,
     claimWorker: states.claimWorker,

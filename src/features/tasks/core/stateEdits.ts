@@ -48,7 +48,7 @@ const reasonOf = (reason?: string | null): string | null => reason?.trim() || nu
 const causeOf = (actor: Actor, opts: SetStateOptions): RequestCause =>
   opts.request !== undefined ? { kind: "button", request: opts.request } : actor === "user" ? { kind: "user" } : { kind: "ai" };
 
-export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork, chats: Pick<EditNames, "freeFor">) {
+export function createStateEdits(s: TaskService, clock: Pick<Clock, "iso">, stopped: TaskStoppedWork, chats: Pick<EditNames, "freeFor" | "linkedTo">) {
   const moves = createStateMoves(s);
   const { refuseLocked, moveInTx } = moves;
   const workers = createWorkerEdits(s, clock, stopped);

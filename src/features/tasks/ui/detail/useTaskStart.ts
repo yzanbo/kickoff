@@ -36,7 +36,6 @@ import {
 } from "./taskStartModel";
 import { useBranchSuggest } from "./useBranchSuggest";
 import { usePlaceNotice } from "./usePlaceNotice";
-import { discardStartDraft } from "./useReturnedDraft";
 import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 
 type Picked = Pick<TaskStartDraft, "target" | "place" | "base" | "carry">;
@@ -49,7 +48,7 @@ const NOTHING_PICKED: Picked = { target: null, place: null, base: null, carry: f
  * （開き直せば続きから。始めたら既定に戻す）。頼む先を選び直したら、作業場所と元はそのチャットの既定に戻す。頼む文は頼み方の種類ごとで、
  * ボタンの頼み方が変わったら新しいテンプレートの文に戻す。実装後レビューは、選べない行の［実装の作業場所をここにする］で記録を書き換えられる
  */
-export function useTaskStart(projectId: number, detail: TaskDetail, button: StartButton, state: TaskState, open: boolean, returned: TaskStartDraft | null) {
+export function useTaskStart(projectId: number, detail: TaskDetail, button: StartButton, state: TaskState, open: boolean, returned: TaskStartDraft | null, discard: () => Promise<void>) {
   const { task } = detail;
   const { kind } = button;
   const prompts = useTaskPrompts(projectId);
@@ -185,7 +184,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail, button: Star
   /** 取りやめた予約から戻した内容を捨てて、既定に戻す */
   const discardReturned = () => {
     void action.run("reset", async () => {
-      await discardStartDraft(projectId, task.number, kind);
+      await discard();
       clear();
     });
   };

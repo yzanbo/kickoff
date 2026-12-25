@@ -1,12 +1,13 @@
 // 作業場所を移してから送る予約のうち、タスクの依頼（頼むボタンの印のある行）: 頼んだことにして移すのを、送るときまで遅らせる分と、取りやめたら戻すもの。
 // つなぎ替える・外す前に取りやめる・古くなったものを外す・予約の間、前の作業を頼まれたチャットの自動の再開を保留にする・1 件の画面に出す移す先
 import type { BusEvent } from "@shared/foundation/contract";
+import { isMakingMove } from "@shared/chat/reservation";
 import { staleRequestNotice } from "@shared/tasks/requests";
 import type { TaskChatMove } from "@shared/tasks/startDraft";
 import type { ChatRunner } from "@/features/chat/core/index";
 import type { TaskRow } from "./db/tasks";
 import { isCurrentRequest, requestMarkOf, type TaskRequestMark } from "./requestMark";
-import type { StoppedWorkPlan } from "./stoppedWorkModel";
+import { droppedPlanOf, type StoppedWorkPlan } from "./stoppedWorkModel";
 
 export interface ReservedRequestDeps {
   runner: Pick<ChatRunner, "reservationOf" | "allReservations" | "cancelReservations" | "requireNoReservation" | "dropOutdated">;
@@ -39,10 +40,16 @@ export function createReservedRequests({ runner, taskOf, cancels }: ReservedRequ
       if (held.length > 0) await runner.cancelReservations(held);
       return held.length > 0;
     },
-    /** 予約した移動の用意（と片付け）で作業中に数えているだけか（AI の作業は動いていないので、取りやめれば空く） */
+    /** 予約した移動の用意で作業中に数えているだけか（AI の作業は動いていないので、取りやめれば空く。人の答えを待つ予約のそばの作業中は、ほかの指示の作業） */
     preparing(chatId: number): boolean {
-      const stage = runner.reservationOf(chatId)?.move.stage;
-      return stage === "making" || stage === "made";
+      const move = runner.reservationOf(chatId)?.move;
+      return move !== undefined && isMakingMove(move);
+    },
+    /** そのチャットに、そのタスクのいまの依頼の予約があるか */
+    heldFor(chatId: number, taskId: number): boolean {
+      const row = runner.reservationOf(chatId);
+      const mark = row ? requestMarkOf(row) : null;
+      return mark !== null && mark.task_id === taskId && current(mark);
     },
     /** which に当たるタスクの依頼の予約が残っていれば 409（取りやめるのを待っている間に、また予約されたとき） */
     refuseFor(chatIds: readonly number[], which: (taskId: number) => boolean, action: string): void {
@@ -57,12 +64,14 @@ export function createReservedRequests({ runner, taskOf, cancels }: ReservedRequ
     },
     /**
      * 予約中のタスクの、前の作業を頼まれたチャットの家系で止まっている、そのタスクの作業か（自動で再開すると、同じタスクを 2 つのチャットが作業する）。
-     * 送るときに取り消すものと同じ決まりで見る（待つ間にそのチャットへ頼んだ、ほかの作業の再開は止めない）
+     * 送るときに取り消すものと同じ決まりで見る（待つ間にそのチャットへ頼んだ、ほかの作業の再開は止めない）。依頼が古くなっても、行が外れて取り消すまでは止めておく
      */
     holdsResume(chatId: number): boolean {
       return runner.allReservations().some(({ row }) => {
         const mark = requestMarkOf(row);
-        return mark?.reserved?.cancel ? current(mark) && cancels(mark.reserved.cancel, chatId) : false;
+        if (!mark?.reserved?.cancel) return false;
+        const plan = current(mark) ? mark.reserved.cancel : droppedPlanOf(mark.reserved.cancel, taskOf(mark.task_id));
+        return plan !== null && cancels(plan, chatId);
       });
     },
     /** そのチャットの、まだ移っていない予約の移す先（なければ null） */

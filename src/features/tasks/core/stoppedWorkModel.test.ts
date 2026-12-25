@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskState } from "@shared/chat/chatTask";
 import type { WorkChain } from "@shared/chat/types";
-import { cancelPlanOf, chatsToCancel, chatsToNote, type CancelBy, type FamilyChat, type PlanTask } from "./stoppedWorkModel";
+import { cancelPlanOf, chatsToCancel, chatsToNote, droppedPlanOf, type CancelBy, type FamilyChat, type PlanTask } from "./stoppedWorkModel";
 
 const WORKER_AT = "2026-12-01T10:00:00.000Z";
 const task = (state: TaskState, worker: number | null): PlanTask => ({ id: 5, number: 123, state, worker_chat_id: worker, worker_chat_at: worker === null ? null : WORKER_AT });
@@ -118,4 +118,14 @@ test("移した知らせを添えるチャット: 取り消したチャットと
   // 頼まれる前に始まった印のない作業なら添えない（印があれば添える）
   assert.deepEqual(chatsToNote([2], notePlan, chain("w-before", BEFORE), new Set()), [2]);
   assert.deepEqual(chatsToNote([2], notePlan, chain("w-before", BEFORE), new Set(["w-before"])), [1, 2]);
+});
+
+test("送らずに外れた予約の取り消し: いまの担当の止まった作業は残し、前の担当へ頼み直していれば何も取り消さない。移した知らせは添えない", () => {
+  const plan = { taskId: 5, number: 123, worker: 1, workerAt: WORKER_AT, note: "implementing" as const, except: 2 };
+  assert.equal(droppedPlanOf(plan, { worker_chat_id: 1 }), null);
+  const dropped = droppedPlanOf(plan, { worker_chat_id: 3 });
+  assert.deepEqual([dropped?.note, dropped?.keep], [null, 3]);
+  assert.deepEqual([droppedPlanOf(plan, { worker_chat_id: null })?.keep, droppedPlanOf(plan, undefined)?.keep], [null, null]);
+  const stopped = (id: number): FamilyChat => ({ id, parentId: id === 1 ? null : 1, stopped: { chain: null }, creatorChain: null });
+  assert.deepEqual(dropped && chatsToCancel([1, 2, 3, 4].map(stopped), dropped, new Set()), [1, 4]);
 });

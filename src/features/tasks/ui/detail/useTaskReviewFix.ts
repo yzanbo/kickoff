@@ -10,7 +10,6 @@ import { useStalePrompt } from "@/features/tasks/ui/settings/useTaskPrompt";
 import { startInChat, startInNewChat } from "./startTask";
 import { fixChatWorkplaceNoticeOf, fixTargetOf, fixWorkplaceStateOf } from "./fixWorkplaceModel";
 import { chatMoveOf, placedAt, startButtonLabel, startChatsOf, targetOf, taskBranchName } from "./taskStartModel";
-import { discardStartDraft } from "./useReturnedDraft";
 import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
 
 /**
@@ -19,7 +18,7 @@ import { useTaskChatAiOptions } from "./useTaskChatAiOptions";
  * 作業場所を選ばず、新しいチャットは本体で始める。選んだもの（頼む先・作業場所・頼む文・ステップを書いたら止まる）はポップオーバーを閉じても覚え、頼んだら既定に戻す。
  * returned は、取りやめた予約から戻した内容（初めの選びにする。この欄で予約になるのは、作業中の確かめで新しいワークツリーに替えたときだけなので、作業場所はいつも本体）
  */
-export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: StartButton, selectedIds: readonly number[], returned: TaskStartDraft | null) {
+export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: StartButton, selectedIds: readonly number[], returned: TaskStartDraft | null, discard: () => Promise<void>) {
   const { task } = detail;
   const worktrees = useWorktrees(projectId);
   const prompts = useTaskPrompts(projectId);
@@ -97,7 +96,7 @@ export function useTaskReviewFix(projectId: number, detail: TaskDetail, button: 
   /** 取りやめた予約から戻した内容を捨てて、既定に戻す */
   const discardReturned = () => {
     void action.run("reset", async () => {
-      await discardStartDraft(projectId, task.number, button.kind);
+      await discard();
       clear();
     });
   };

@@ -24,6 +24,8 @@ export interface StoppedWorkPlan {
   reservedAt?: string;
   /** 取り消さないチャット（新しく作業を頼まれたチャット。いま頼んだ依頼まで止めないため。なければ null） */
   except: number | null;
+  /** 送らずに外れた予約のぶんを取り消すとき、いまの作業を頼まれたチャット（その止まった作業は、いまの依頼のものなので残す。ほかでは省く） */
+  keep?: number | null;
 }
 
 /**
@@ -40,6 +42,13 @@ export function cancelPlanOf(before: PlanTask, after: PlanTask, by: CancelBy): S
   if (by.actor === "user" && moved) return { ...plan, note: after.state };
   return replaced || (by.actor === "ai" && !by.underWorker && moved) ? { ...plan, note: null } : null;
 }
+
+/**
+ * 予約が送られずに外れた（依頼が古くなった）とき、遅らせていた取り消しで、いま取り消すもの（task = いまのタスク。消したなら undefined）。
+ * 前の作業を頼まれたチャットへ頼み直していれば、その止まった作業はいまの依頼のものなので null。知らせは、もう過ぎた移しの文なので添えない
+ */
+export const droppedPlanOf = (plan: StoppedWorkPlan, task: Pick<PlanTask, "worker_chat_id"> | undefined): StoppedWorkPlan | null =>
+  task?.worker_chat_id === plan.worker ? null : { ...plan, note: null, keep: task?.worker_chat_id ?? null };
 
 /** 取り消さない側の一続きの作業か: 作業を頼まれたチャットになった時刻より前か、予約して頼んだ時刻よりあとに始まり、このタスクの印のないもの（分からない・時刻が同じなら取り消す側） */
 const keptChain = (chain: WorkChain | null, { workerAt, reservedAt }: Pick<StoppedWorkPlan, "workerAt" | "reservedAt">, marked: ReadonlySet<string>): boolean =>
@@ -63,7 +72,7 @@ export interface FamilyChat {
  * 一続きの作業が取り消す側なら、始まった時によらず取り消す（頼まれたチャットになる前に子チャットへ渡した作業を残さないため）。
  * 一続きの作業が分からないもの・時刻が同じものは、頼まれる前とは言えないので取り消す。予約して頼んだあとに始まった、印のない作業も残す（reservedAt）
  */
-export function chatsToCancel(family: readonly FamilyChat[], plan: Pick<StoppedWorkPlan, "workerAt" | "reservedAt" | "except">, marked: ReadonlySet<string>): number[] {
+export function chatsToCancel(family: readonly FamilyChat[], plan: Pick<StoppedWorkPlan, "workerAt" | "reservedAt" | "except" | "keep">, marked: ReadonlySet<string>): number[] {
   const byId = new Map(family.map((c) => [c.id, c]));
   const kept = (chain: WorkChain | null): boolean => keptChain(chain, plan, marked);
   // 作ったほうの一続きの作業が取り消す側か（作ったほうのチャットも AI が作ったものなら、そのチャットの作業はどれも取り消す側）
@@ -73,7 +82,7 @@ export function chatsToCancel(family: readonly FamilyChat[], plan: Pick<StoppedW
     return !kept(c.creatorChain) || createdOnCancelSide(parent);
   };
   return family
-    .filter((c) => c.id !== plan.except && c.stopped !== null && (!kept(c.stopped.chain) || createdOnCancelSide(c)))
+    .filter((c) => c.id !== plan.except && c.id !== plan.keep && c.stopped !== null && (!kept(c.stopped.chain) || createdOnCancelSide(c)))
     .map((c) => c.id)
     .sort((a, b) => a - b);
 }

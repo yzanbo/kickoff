@@ -48,7 +48,7 @@ function setupWorkers() {
     closing: createClosingJobs(() => undefined, clock),
   });
   const cancels: (StoppedWorkPlan | null)[] = [];
-  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null, freeFor: () => true }, { mark: () => undefined, cancel: (plan) => void cancels.push(plan), cancels: () => false, dropWaiting: () => 0 });
+  const edits = createTaskEdits(service, clock, { chatTitle: () => null, projectName: () => null, freeFor: () => true, linkedTo: () => true }, { mark: () => undefined, cancel: (plan) => void cancels.push(plan), cancels: () => false, dropWaiting: () => 0 });
   const chat = (title: string) => store.chats.create({ project_id: project.id, provider: "claude", title, status: "completed" });
   /** 実装中のタスク（作業を頼まれたチャット worker） */
   const implementing = (number: number, worker: number | null) =>

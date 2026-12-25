@@ -17,6 +17,8 @@ export interface LockChatFacts {
   reservation: "auto" | "held" | null;
   /** 送信待ちに、このタスクのいまの依頼（印の番号がタスクのいまの依頼の番号と同じ行）が残っているか */
   queuedForTask: boolean;
+  /** その依頼の前で、作業場所を移す予約が人の答えを待っているか（そうでなければ省ける） */
+  behindHeldMove?: boolean;
 }
 
 /**
@@ -33,7 +35,7 @@ export function taskLockOf(state: TaskState, worker: LockChatFacts | null, desce
   const first = busy[0];
   if (first === undefined) return null;
   // 送信待ちに入れた依頼は、作業を頼まれたチャットがほかの作業をしているあいだ待つ（止めると次がすぐ送られるので、消すよう知らせる）
-  if (worker.busy && worker.queuedForTask) return lockOn("queued", worker);
+  if (worker.busy && worker.queuedForTask) return { ...lockOn("queued", worker), ...(worker.behindHeldMove ? { behind_held_move: true } : {}) };
   const waiting = busy.find((c) => c.answerWaiting);
   return lockOn(waiting ? "answer_waiting" : "busy", waiting ?? first);
 }

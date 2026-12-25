@@ -15,7 +15,7 @@ import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
 import { fixButtonNoteOf, fixListOf } from "./taskReviewsModel";
 import { chatMoveOf, chatStateTextOf, moveNoteOf, taskWorktreeLabel } from "./taskStartModel";
-import { useDraftKey } from "./useReturnedDraft";
+import { useReturnedDraft } from "./useReturnedDraft";
 import { useTaskReviewFix, type TaskReviewFixState } from "./useTaskReviewFix";
 
 interface TaskReviewFixButtonProps {
@@ -37,7 +37,8 @@ interface TaskReviewFixButtonProps {
 export function TaskReviewFixButton(props: TaskReviewFixButtonProps) {
   const pop = usePopover();
   const returned = props.detail.start_drafts[props.button.kind] ?? null;
-  return <FixPopoverButton key={useDraftKey(returned, pop.open)} {...props} popover={pop} returned={returned} />;
+  const { key, discard } = useReturnedDraft(props.projectId, props.detail.task.number, props.button.kind, returned, pop.open);
+  return <FixPopoverButton key={key} {...props} popover={pop} returned={returned} discard={discard} />;
 }
 
 function FixPopoverButton({
@@ -50,9 +51,10 @@ function FixPopoverButton({
   hold,
   popover,
   returned,
-}: TaskReviewFixButtonProps & { popover: ReturnType<typeof usePopover<HTMLButtonElement>>; returned: TaskStartDraft | null }) {
+  discard,
+}: TaskReviewFixButtonProps & { popover: ReturnType<typeof usePopover<HTMLButtonElement>>; returned: TaskStartDraft | null; discard: () => Promise<void> }) {
   const { anchor, ...pop } = popover;
-  const f = useTaskReviewFix(projectId, detail, button, selectedIds, returned);
+  const f = useTaskReviewFix(projectId, detail, button, selectedIds, returned, discard);
   const close = () => {
     if (f.starting) return;
     pop.close();

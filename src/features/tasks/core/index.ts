@@ -145,6 +145,10 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       if (chat?.project_id !== task.project_id) return false;
       return (chats.linkOf(chat)?.task.id ?? task.id) === task.id;
     },
+    linkedTo: (chatId: number, taskId: number) => {
+      const chat = store.chats.get(chatId);
+      return chat !== undefined && chats.linkOf(chat)?.task.id === taskId;
+    },
   };
   const edits = createTaskEdits(service, k.clock, names, stoppedWork);
   let worktrees: TaskWorktreesSource | null = null;
@@ -172,6 +176,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       ),
     reserveMove: (chatId, move, message) => runner.reserveMove(chatId, move, message),
     moveOf: reserved.moveOf,
+    heldFor: reserved.heldFor,
     implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
     verifyReview: (project, number, chat) => reviewCheck.verify(project, number, chat, "ask"),
     providers: deps.ai.providers,

@@ -74,13 +74,17 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
     const reservation = row === null ? null : reservationProceeds(row, d.runner.queueState(chat.id)) ? "auto" : "held";
     if (!d.runner.isBusy(chat.id) || (row === null && onlyMoving(chat.id))) return { ...idle, reservation };
     const queue = d.runner.queueState(chat.id);
+    // 人の答えを待つ予約は、前の作業が終わっても進まず、後ろに並んだものも送られない
+    const heldAt = queue.messages.findIndex((m) => m.move !== undefined && m.move !== null && m.move.wait !== null);
+    const requestAt = task === null ? -1 : queue.messages.findIndex((m) => isRequestOf(m, task));
     return {
       ...idle,
       busy: true,
       answerWaiting: d.approvals.list({ chatId: chat.id }).some(asksInTurn),
-      hasQueue: sendsAfterStop(queue),
+      hasQueue: sendsAfterStop(queue) && heldAt !== 0,
       reservation,
-      queuedForTask: task !== null && queue.messages.some((m) => isRequestOf(m, task)),
+      queuedForTask: requestAt >= 0,
+      behindHeldMove: heldAt >= 0 && requestAt > heldAt,
     };
   };
   /** 作業していないチャット 1 件の待ち（task を渡せば、送信待ちに残ったいまの依頼も見る） */

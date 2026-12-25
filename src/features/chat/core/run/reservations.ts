@@ -40,6 +40,8 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
   const { store } = shell.deps;
   const jobs = new Map<number, Job>();
   const failedFns = new Set<(chatId: number) => void>();
+  /** 予約の行を消したのを確定したあとで行う、印を登録した機能の後始末（ほかのチャットの出来事を回すので、このチャットの状態を書き終えてから呼ぶ） */
+  const afterGone = new Map<number, () => void>();
   /** 終了に入った（新しい用意を始めない） */
   let closing = false;
 
@@ -139,6 +141,13 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
         store.chats.update(chatId, { status: "failed", error: effect.message, failure_handling: null });
         for (const fn of failedFns) fn(chatId);
       } else if (effect.do === "reserved_gone") {
+        const after = afterGone.get(chatId);
+        afterGone.delete(chatId);
+        try {
+          after?.();
+        } catch (e) {
+          (shell.deps.log ?? console).warn(`外した予約の後始末ができませんでした（チャット ${chatId}）`, e);
+        }
         if (leavesEmptyChat(store.events, chatId, effect.gone, runs.get(chatId).outbox)) discardEmpty(chatId);
       } else {
         // 間に別の作業が終わっていれば、その結果を消さない
@@ -160,7 +169,8 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
         const gate = item.gate ? shell.queueGateOf(item.gate.kind) : undefined;
         if (!gate?.onCancelled) return;
         try {
-          tx(store.db, () => gate.onCancelled?.(item, why));
+          const after = tx(store.db, () => gate.onCancelled?.(item, why));
+          if (after) afterGone.set(chatId, after);
         } catch (e) {
           (log ?? console).warn(`取りやめた予約を元に戻せませんでした（チャット ${chatId}）`, e);
         }

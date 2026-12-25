@@ -3,7 +3,7 @@
 // （保留しない: 番号は戻らないので、待っても送れる時が来ず、送信待ちの後ろまで止まるため）。実装後レビューの依頼は reviewCheck.ts も通す。
 // レビュー中（仕様・実装後）の依頼は、送るとき（onStart）に回を始める。
 // 作業場所を移してから送る予約は、頼んだチャットをほかのタスクから外す・前の作業を頼まれたチャットの止まった作業を取り消すのも送るとき（takeWorker）にし、
-// 取りやめたら、頼む前の状態へ戻してポップオーバーの内容も戻す（onCancelled）。
+// 取りやめたら、頼む前の状態へ戻してポップオーバーの内容も戻す。戻さずに外れるなら、遅らせていた取り消しをそのとき行う（onCancelled）。
 // 人が送信待ちから消した依頼は、いまの依頼のときだけ作業を頼まれたチャットを空にする（workerEdits.ts の releaseRequest）
 import { chatName, type Chat, type QueuedMessage } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -26,7 +26,7 @@ export interface TaskRequestGateDeps {
   projectOf(id: number): Project | undefined;
   service: Pick<TaskService, "tasks" | "locks">;
   review: TaskReviewCheck;
-  edits: Pick<TaskEdits, "reviews" | "releaseRequest" | "recordImplWorkplace" | "takeWorker" | "cancelReserved">;
+  edits: Pick<TaskEdits, "reviews" | "releaseRequest" | "recordImplWorkplace" | "takeWorker" | "reservedGone">;
   chatOf(chatId: number): Chat | undefined;
 }
 
@@ -82,11 +82,10 @@ export function createTaskRequestGates(d: TaskRequestGateDeps): ChatQueueGate[] 
       const project = mark ? d.projectOf(mark.project_id) : undefined;
       if (mark && project) d.edits.releaseRequest(project, mark);
     },
-    // 古くなった依頼は、ほかで状態が決まっているので戻さない
     onCancelled(item, why) {
       const mark = requestMarkOf(item);
       const project = mark ? d.projectOf(mark.project_id) : undefined;
-      if (why === "cancelled" && mark?.reserved && project) d.edits.cancelReserved(project, mark.task_number, mark.reserved);
+      return mark?.reserved && project ? d.edits.reservedGone(project, mark, mark.reserved, why) : undefined;
     },
   };
   const legacy: ChatQueueGate = { kind: LEGACY_REVIEW_GATE_KIND, check: async (_chat, item) => stale(item) };

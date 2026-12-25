@@ -1,16 +1,14 @@
 // API のテスト: 頼むボタンで、作業場所を移してから頼む（予約）。押した瞬間に移して用意を待たずに返す・自動で進む間はロックし、人の答えを待つ間はロックせず
 // 止まり方に出す・取りやめたら押す前へ戻り、選んだ内容も戻る・担当を外すのと作業場所の記録は送るとき・古くなった予約は外れる・つなぎ替える前に取りやめる。
-// 予約そのものの動きは chat の runner.reservation.test.ts と app の scenarios/moveReservation.test.ts
+// 送らずに外れた予約・待つ間に変わったつながりは routes.reservedLeft.test.ts、予約そのものの動きは chat の runner.reservation.test.ts と app の scenarios/moveReservation.test.ts
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { RESUME_PROMPT } from "@shared/chat/prompts";
 import type { TaskStartDraft } from "@shared/tasks/startDraft";
-import type { NewTaskChatBody, StartTaskChatBody, TaskPatch } from "@shared/tasks/types";
 import { chatOf, isBusy, noticesOf, untilIdle } from "@/features/chat/core/testing";
-import { errorOf, setup, until } from "@/app/core/testing/testServer";
-import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { errorOf, until } from "@/app/core/testing/testServer";
+import { move, prepareReserved, SLOW } from "./testing/reservedRequests";
 
-const SLOW = 20_000;
 const DRAFT: TaskStartDraft = {
   text: "直した文",
   stop: true,
@@ -22,50 +20,9 @@ const DRAFT: TaskStartDraft = {
   provider: null,
   options: { model: "opus" },
 };
-const move = (branch: string): NonNullable<StartTaskChatBody["move"]> => ({ to: { kind: "new", branch, base: null }, carry: false });
-
-async function prepare() {
-  const t = setup({ features: ["tasks", "worktrees", "queue"] });
-  gitRepo({ dir: t.project.repo_path, files: { "a.txt": "a\n" } });
-  const projectId = t.project.id;
-  const of = (number: number) => ({ projectId, number });
-  const detail = async (number = 1) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: of(number) })).body;
-  const patch = (number: number, body: TaskPatch) => t.api("PATCH /api/projects/:projectId/tasks/:number", { params: of(number), body });
-  const startChat = (number: number, body: StartTaskChatBody) => t.api("POST /api/projects/:projectId/tasks/:number/start-chat", { params: of(number), body });
-  const newChat = (number: number, body: NewTaskChatBody) => t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: of(number), body });
-  const link = (number: number, chatId: number, relink = false) => t.api("POST /api/projects/:projectId/tasks/:number/chats", { params: of(number), body: { chat_id: chatId, relink } });
-  /** ステップを 1 つ書いて実装待ちにしたタスク */
-  const waiting = async (number: number) => {
-    await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: `作業${number}` } });
-    await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: of(number), body: { text: "作る" } });
-    assert.equal((await patch(number, { state: "impl_waiting", via: "menu" })).status, 200);
-  };
-  const chat = (title: string) => t.store.chats.create({ project_id: projectId, provider: "claude", title, status: "completed" }).id;
-  const send = (chatId: number, text: string) => t.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text } });
-  /** 作業中にする（release で終える） */
-  const busy = async (chatId: number, text = "先の作業") => {
-    const release = t.provider.hold();
-    await send(chatId, text);
-    await until(() => t.provider.prompts.at(-1) === text);
-    return release;
-  };
-  const row = (chatId: number) => t.runner.reservationOf(chatId);
-  const cancel = (chatId: number) => t.api("POST /api/chats/:chatId/reservation/cancel", { params: { chatId }, body: { id: row(chatId)?.id ?? "" } });
-  /** 頼んだチャットの作業を止めて、予約が人の答えを待つようにする */
-  const stopped = async (chatId: number) => {
-    t.runner.cancel(chatId);
-    await until(() => row(chatId)?.move.wait === "stopped");
-  };
-  /** 予約が済んで、頼んだ文の作業も終わるまで待つ */
-  const done = async (chatId: number) => {
-    await until(() => row(chatId) === null, SLOW);
-    await untilIdle(t, chatId, SLOW);
-  };
-  return { ...t, projectId, detail, patch, startChat, newChat, link, waiting, chat, send, busy, row, cancel, stopped, done };
-}
 
 test("作業中のチャットに予約して頼む: すぐ移して返し、ロックする。やめると、状態・担当が押す前へ戻り、選んだ内容が戻る。既定に戻すと消える", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   const before = await t.detail();
   const id = t.chat("相談");
@@ -91,7 +48,7 @@ test("作業中のチャットに予約して頼む: すぐ移して返し、ロ
 });
 
 test("ほかのタスクの担当のチャットに予約すると、送るまでは前のタスクの担当のまま。送るときに外れ、実装の作業場所も記録する。戻した内容は、始めると消える", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   await t.waiting(2);
   const id = t.chat("使い回す");
@@ -115,7 +72,7 @@ test("ほかのタスクの担当のチャットに予約すると、送るま�
 });
 
 test("前の作業が止まって答えを待つ間は、ロックせず、止まり方に出す。人が状態を移すと、古くなった予約が外れて知らせが残る", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   const id = t.chat("相談");
   await t.busy(id);
@@ -134,7 +91,7 @@ test("前の作業が止まって答えを待つ間は、ロックせず、止�
 });
 
 test("待っている間に［続ける］をほかのチャットへ頼み直すと、古い予約は外れ、新しい担当はそのまま", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   await t.patch(1, { state: "implementing", via: "start" });
   const [first, second] = [t.chat("前"), t.chat("後")];
@@ -152,7 +109,7 @@ test("待っている間に［続ける］をほかのチャットへ頼み直�
 });
 
 test("つなぎ替える・外すと、先に予約を取りやめ、前のタスクが押す前へ戻る。つなげないときは取りやめない", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   await t.waiting(2);
   const id = t.chat("相談");
@@ -180,7 +137,7 @@ test("つなぎ替える・外すと、先に予約を取りやめ、前のタ�
 });
 
 test("新しいチャットと新しいワークツリーで頼み、用意の間にやめると、タスクが押す前へ戻り、選んだ内容が戻る。同じ名前の予約は断り、タスクもそのまま", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   await t.waiting(2);
   const made = await t.newChat(1, { text: "実装して", kind: "execute", new_worktree_branch: "task/0001", draft: DRAFT });
@@ -198,7 +155,7 @@ test("新しいチャットと新しいワークツリーで頼み、用意の�
 });
 
 test("予約して頼む間に、前の担当がこのタスクの作業を始めていたら、送らずに残す。終わってから［送る］と始まる", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   await t.patch(1, { state: "implementing", via: "start" });
   const [before, next] = [t.chat("前の担当"), t.chat("次の担当")];
@@ -220,7 +177,7 @@ test("予約して頼む間に、前の担当がこのタスクの作業を始�
 });
 
 test("実装後レビュー: 前に作業場所の予約があれば、移す先で照らし合わせ、その後ろに並べて移った先で始める", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   const made = await t.newChat(1, { text: "実装して", kind: "execute", new_worktree_branch: "task/0001" });
   await t.done(made.body.chat.id);
@@ -243,7 +200,7 @@ test("実装後レビュー: 前に作業場所の予約があれば、移す先
 });
 
 test("実装した作業場所へ移す予約があるチャットには、移る前でも実装後レビューを頼める（予約の後ろに並び、移った先で回が始まる）", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   const made = await t.api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: t.projectId }, body: { branch: "task/0001" } });
   const wt = made.body.find((w) => w.branch === "task/0001")!.path;
@@ -266,7 +223,7 @@ test("実装した作業場所へ移す予約があるチャットには、移�
 });
 
 test("止まって待つ予約があるチャットへ「いまのまま」で頼むと、手が空いていてもその後ろに並び、移った先で始まる", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   const made = await t.api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: t.projectId }, body: { branch: "feat/a" } });
   const wt = made.body.find((w) => w.branch === "feat/a")!.path;
@@ -285,7 +242,7 @@ test("止まって待つ予約があるチャットへ「いまのまま」で�
 });
 
 test("予約して頼んだあとに前の担当へ頼んだ別の作業は、通信が切れても自動で再開し、予約を送っても取り消さない", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   await t.patch(1, { state: "implementing", via: "start" });
   const [before, next] = [t.chat("前の担当"), t.chat("次の担当")];
@@ -315,7 +272,7 @@ test("予約して頼んだあとに前の担当へ頼んだ別の作業は、�
 });
 
 test("取りやめたとき、待つ間にほかのタスクへつないだ前の担当は戻さず、待つ間に記録した実装の作業場所は残す", async () => {
-  const t = await prepare();
+  const t = await prepareReserved();
   await t.waiting(1);
   await t.waiting(2);
   await t.patch(1, { state: "implementing", via: "start" });
