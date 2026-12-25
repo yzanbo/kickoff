@@ -57,6 +57,9 @@ export interface WorkplaceMover {
   moveToProject(chatIds: readonly number[], projectId: number, opts?: ProjectMoveOptions): Promise<Chat[]>;
 }
 
+/** 移せなかった理由と、残したものの文。止める合図で終えたとき（投げるのは Error でなく合図の値 ReservedStop）は、理由は人が知っているので書かない */
+const failedText = (e: unknown, leftover: string): string => (e instanceof Error ? `${errorMessage(e)}。${leftover}` : leftover);
+
 export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner, "withIdleChat" | "withIdleChats" | "enterWorkplace" | "requireNoReservation"> }): WorkplaceMover {
   const { runner, store } = deps;
   return {
@@ -89,7 +92,7 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
       );
       return moving.catch((e: unknown) => {
         if (leftover === null || input.reason !== "user") throw e;
-        throw new Invalid(`${errorMessage(e)}。${leftover}`);
+        throw new Invalid(failedText(e, leftover));
       });
     },
 
@@ -100,7 +103,7 @@ export function createMover(deps: WorkplaceMoveDeps & { runner: Pick<ChatRunner,
           await placeChat(deps, chatId, worktreePath, steps);
         } catch (e) {
           const leftover = (await steps.undo?.()) ?? null;
-          throw leftover === null ? e : new Invalid(`${errorMessage(e)}。${leftover}`);
+          throw leftover === null ? e : new Invalid(failedText(e, leftover));
         }
         await steps.after?.().catch((e: unknown) => console.warn("[workplace-move] 移したあとの片付けに失敗しました", e));
       }),

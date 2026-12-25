@@ -59,6 +59,27 @@ test("用意の途中でやめると、変更を元へ戻し、作ったワー�
   assert.deepEqual([(await chatOf(t, t.chatId)).worktree_path, await movesAndSends(t, t.chatId)], [null, ["こんにちは"]]);
 });
 
+test("用意の途中でやめて、作ったワークツリーを消せなかったら、その理由だけを出す（止める合図の値を混ぜない）", async () => {
+  for (const newChat of [false, true]) {
+    const t = await prepare();
+    // 取り出したところで、利用者がワークツリーをロックする
+    const hook = path.join(t.repo, ".git", "hooks", "post-checkout");
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, "#!/bin/sh\ngit worktree lock --reason x .\nsleep 1\n", { mode: 0o755 });
+    let id = t.chatId;
+    if (newChat) {
+      ({ id } = t.store.chats.create({ project_id: t.project.id, provider: "claude", title: "新しい", status: "completed" }));
+      t.runner.addReserved(id, await t.runner.planMove(null, t.project, newBranch("feat/x")), { text: "はじめの依頼" }, { from_draft: null });
+    } else await t.reserve(newBranch("feat/x"));
+    const row = () => t.runner.reservationOf(id);
+    const folder = await t.folderOf("feat/x");
+    await until(() => fs.existsSync(folder), SLOW);
+    t.runner.cancelReservation(id, row()!.id);
+    await until(() => row()?.move.wait === "failed", SLOW);
+    assert.deepEqual([row()?.move.cleanup_failed, row()?.move.error], [true, "移すために作ったワークツリー（feat/x）を消せませんでした"]);
+  }
+});
+
 test("待つ間に同じ名前のブランチができていたら、消さずに失敗とし、名前を直してやり直せる", async () => {
   const t = await prepare();
   const release = await t.busy();
