@@ -228,7 +228,7 @@
   "src/features/sidebar/ui/useShownProject.ts": "保存（設定・下書きなど）",
   "src/features/sidebar/ui/useWorkspacePage.ts": "React の外の店か登録表",
   "src/features/sidebar/ui/useWorkspaceSwipe.ts": "画面の要素の操作かイベント",
-  "src/features/snippets/ui/useHorizontalScroller.ts": "画面の要素の操作かイベント、画面の要素の大きさ",
+  "src/features/snippets/ui/useHorizontalScroller.ts": "画面の要素の大きさ",
   "src/features/subagents/ui/useSubagentScope.ts": "読み込みの答え",
   "src/features/tasks/ui/TasksViewPage.tsx": "ほかの画面からの頼みを受け取る",
   "src/features/tasks/ui/closing/useRemoteChecks.ts": "読み込みの答え、React の外の店か登録表",
