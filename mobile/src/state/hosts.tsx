@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { findGoneChats } from "@shared/chat/goneChats";
+import { createSerial } from "@shared/foundation/serial";
 import { HostRegistry, planLinks, type HostRecord } from "../lib/hosts";
 import { HostSession, type SessionState } from "./hostSession";
 import { forgetClosedGroups } from "./closedGroups";
@@ -42,10 +43,11 @@ export function HostsProvider({ children }: { children: ReactNode }) {
   const [hosts, setHosts] = useState<HostRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
   const sessions = useRef(new Map<string, HostSession>());
+  const [serial] = useState(() => createSerial<string>());
 
-  const reload = useCallback(async () => {
+  const sync = useCallback(async () => {
     const list = await registry.list();
-    // トークンを読み終えてから、待たずにまとめて変える（続けて読み直しても、同じ本体に 2 つつながない）
+    // トークンを読み終えてから、待たずにまとめて変える
     const read = await Promise.all(list.map(async (h) => ({ host_id: h.host_id, url: h.url, token: await registry.token(h.host_id) })));
     const plan = planLinks(read, new Map([...sessions.current].map(([id, s]) => [id, s.client.access])));
     for (const id of plan.gone) {
@@ -72,6 +74,8 @@ export function HostsProvider({ children }: { children: ReactNode }) {
     setHosts(list);
     setLoaded(true);
   }, [registry]);
+  // 重ねて頼まれたら 1 つずつ順に読む（先に読んだ古い一覧で、あとから登録した本体を外さない）
+  const reload = useCallback(() => serial("hosts", sync), [serial, sync]);
 
   useEffect(() => {
     void reload();

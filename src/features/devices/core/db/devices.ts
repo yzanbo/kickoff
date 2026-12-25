@@ -49,10 +49,15 @@ export function createDeviceStore(db: DatabaseSync) {
     },
     /** プッシュの宛先（なければ null） */
     push: (id: number): DevicePush | null => rows.get(id)?.push ?? null,
-    /** プッシュの宛先を登録する・外す（null）。同じ宛先がほかの端末にあれば外す（同じスマホを登録し直すと、前の端末の分も届いて 2 通になる） */
+    /**
+     * プッシュの宛先を登録する・外す（null）。同じ宛先は、あとからつないだ端末だけが持つ（同じスマホを登録し直すと、前の端末の分も届いて 2 通になる。
+     * 登録し直す前に出した頼みが遅れて届いても、前の端末には戻さない）
+     */
     setPush(id: number, push: DevicePush | null): void {
-      for (const r of push ? rows.list() : []) if (r.id !== id && r.push && push && destinationOf(r.push) === destinationOf(push)) change(r.id, { push: null });
-      change(id, { push });
+      const same = push ? rows.list().filter((r) => r.id !== id && r.push && destinationOf(r.push) === destinationOf(push)) : [];
+      const taken = same.some((r) => r.id > id);
+      for (const r of same) if (r.id < id) change(r.id, { push: null });
+      change(id, { push: taken ? null : push });
     },
     /** 取り消す（あったか） */
     remove: (id: number): boolean => rows.remove(id),

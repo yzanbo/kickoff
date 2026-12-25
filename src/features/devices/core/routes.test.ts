@@ -224,6 +224,9 @@ test("プッシュの宛先: 同じスマホを登録し直したら、前の端
   store.devices.setPush(other.id, web("1"));
   store.devices.setPush(again.id, expo);
   assert.deepEqual(pushes(), [null, web("1"), expo]);
+  // 登録し直す前の頼みが遅れて届いても、宛先は移らない
+  store.devices.setPush(device.id, expo);
+  assert.deepEqual(pushes(), [null, web("1"), expo]);
   store.devices.setPush(again.id, web("2"));
   assert.deepEqual(pushes(), [null, null, web("2")]);
 });
