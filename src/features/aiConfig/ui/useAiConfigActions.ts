@@ -21,6 +21,8 @@ export function useAiConfigActions(args: {
   moves: number;
   /** ファイルを開くたびに増える番号（待つ間に増えたら、前のファイルの答えを見せない） */
   opens: () => number;
+  /** 書きかけを離れてよいか聞いている途中か */
+  leaving: () => boolean;
   file: AiConfigFileContent | null;
   loadList: () => Promise<void>;
   openPath: (filePath: string, line?: number, opts?: { skipConfirm?: boolean }) => Promise<void>;
@@ -84,11 +86,14 @@ export function useAiConfigActions(args: {
     onError(null);
     const query = worktree ? { worktree } : {};
     const body = folderName ? { path: entry.path, folder_name: folderName } : { path: entry.path };
+    // 待つ間にほかのファイルを開いた・開こうとしていたら、一覧に足すだけにする（書きかけがあれば、openPath が離れる前に確かめる）
+    const openMade = async (path: string) => {
+      if (still.file() && !latest.current.leaving()) await openPath(path);
+    };
     try {
       const created = await aiConfigApi("POST /api/projects/:projectId/ai-config/create", { params: { projectId }, query, body });
       await loadList();
-      // 待つ間にほかのファイルを開いていたら、一覧に足すだけにする（書きかけがあれば、openPath が離れる前に確かめる）
-      if (still.file()) await openPath(created.path);
+      await openMade(created.path);
     } catch (e) {
       if (still.place()) onError(errorMessage(e));
     }
@@ -103,13 +108,15 @@ export function useAiConfigActions(args: {
     if (!ok) return;
     onError(null);
     const query = worktree ? { worktree, path: file.path } : { path: file.path };
+    // 番号でなくパスを比べる（ほかを開いてから同じファイルに戻っていたら、消えたファイルなので空にする）
+    const clearIfOpen = () => {
+      if (!still.place() || latest.current.file?.path !== file.path) return;
+      setActiveSnapshot(null);
+      onClearedFile();
+    };
     try {
       await aiConfigApi("DELETE /api/projects/:projectId/ai-config/file", { params: { projectId }, query });
-      // 番号でなくパスを比べる（ほかを開いてから同じファイルに戻っていたら、消えたファイルなので空にする）
-      if (still.place() && latest.current.file?.path === file.path) {
-        setActiveSnapshot(null);
-        onClearedFile();
-      }
+      clearIfOpen();
       await loadList();
     } catch (e) {
       if (still.place()) onError(errorMessage(e));

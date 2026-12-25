@@ -6,7 +6,6 @@ import type { EditorCursor } from "@/features/userView/ui";
 import type { ProjectViewContext } from "@/features/projects/ui";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import { workdirInput } from "@/foundation/ui/api/workdir";
-import { confirmLeave } from "@/foundation/ui/document/leaveLocal";
 import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { useLatest, useLatestInto } from "@/foundation/ui/hooks/useLatest";
 import { usePendingRequest } from "@/foundation/ui/hooks/usePendingRequest";
@@ -15,6 +14,7 @@ import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { afterSave, effectNoticeText, setActiveAiConfigView, shouldReloadOnChatEvent } from "./aiConfigModel";
 import { aiConfigApi } from "./api";
 import { useAiConfigActions } from "./useAiConfigActions";
+import { useAiConfigLeave } from "./useAiConfigLeave";
 import { useAiConfigUnsaved } from "./useAiConfigUnsaved";
 import { validateConfigSyntax, type SyntaxErrorInfo } from "./validateSyntax";
 
@@ -86,13 +86,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     if (seq === listSeqRef.current) setListLoading(false);
   };
 
-  /** 書きかけのあるファイルを離れてよいか聞く（同じファイルを開き直すなら聞かない）。聞いている間に作業場所が替わったら、頼みごとやめる */
-  const mayLeave = async (filePath: string): Promise<boolean> => {
-    const cur = latestRef.current;
-    if (!cur.dirty || cur.selectedPath === filePath) return true;
-    const ok = await confirmLeave((e) => e.surface === cur.surface && e.key === `aiconfig:${cur.projectId}:${cur.selectedPath}`, { action: "別の設定ファイルを開く前に、" });
-    return ok && cur.moves === latestRef.current.moves;
-  };
+  const { mayLeave, leaving } = useAiConfigLeave(() => latestRef.current);
 
   const openPath = async (filePath: string, line?: number, opts: { skipConfirm?: boolean; silent?: boolean } = {}) => {
     const cur = latestRef.current;
@@ -141,6 +135,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     worktree,
     moves: seen.moves,
     opens: () => openSeqRef.current,
+    leaving,
     file,
     loadList,
     openPath,
@@ -151,7 +146,8 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
       setSaveNotice(null);
     },
     onSelectDeleted: async (filePath) => {
-      if (!(await mayLeave(filePath))) return false;
+      // 消えたファイルなので、開いているのと同じパスでも、書きかけは残らない
+      if (!(await mayLeave(null))) return false;
       // 読んでいる途中のファイルの答えも使わない
       openSeqRef.current++;
       setLoadingFile(false);
@@ -239,6 +235,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const saveContent = async (nextContent: string): Promise<boolean> => {
     const cur = latestRef.current;
     if (!cur.file || cur.file.read_only) return false;
+    const opened = openSeqRef.current;
     const syn = validateConfigSyntax(nextContent, cur.file.format);
     if (syn) {
       setSyntaxError(syn);
@@ -259,8 +256,13 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     }
     setSaving(false);
     if (!res) return false;
-    // 保存している間に作業場所を替えた・別のファイルへ移ったなら、いま開いているほうは触らない
-    if (cur.moves !== latestRef.current.moves || latestRef.current.file?.path !== cur.file.path) return true;
+    // 保存している間に作業場所を替えた・別のファイルへ移った（読み込み中も）なら、いま開いているほうは触らない。同じファイルに戻っていたら読み直す
+    const now = latestRef.current;
+    if (cur.moves !== now.moves || now.file?.path !== cur.file.path) return true;
+    if (opened !== openSeqRef.current) {
+      refreshFromOutside(cur.file.scope, cur.file.path);
+      return true;
+    }
     const next = afterSave(cur.file, nextContent, valueRef.current?.() ?? latestRef.current.draft, res);
     settleAt(next.file, next.draft);
     if (next.remount) setEditorGen((g) => g + 1);

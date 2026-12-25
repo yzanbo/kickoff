@@ -262,22 +262,102 @@ test("履歴の一覧: ほかのファイルを開いたら前のファイルの
   expect(ids()).toEqual(["b"]);
 });
 
+/** 書きかけを離れてよいかの確かめに、順に答える（null = キャンセル）。返す関数は、聞かれた数 */
+function answerLeave(answers: (string | null)[]) {
+  let asked = 0;
+  setAskHost((req) => {
+    if (req.kind === "choice") req.resolve(answers[asked++] ?? null, false, []);
+  });
+  onTestFinished(() => setAskHost(undefined));
+  return () => asked;
+}
+
 test("消したファイルの履歴: 書きかけがあれば離れる前に確かめ、開いたら、読んでいる途中のファイルの答えは使わない", async () => {
   const { at, files, shown } = await open();
   await run(() => void at.pane.openPath("a.md"));
   await files[0].answer("a");
   await run(() => at.pane.setDraft("書きかけ"));
-  const answers = [null, "discard"];
-  setAskHost((req) => {
-    if (req.kind === "choice") req.resolve(answers.shift() ?? null, false, []);
-  });
-  onTestFinished(() => setAskHost(undefined));
+  const asked = answerLeave([null, null, "discard"]);
+  // 書いているファイルが外で消えたときも、同じパスでも聞く
+  await run(() => at.pane.openDeletedHistory({ ...ENTRY, path: "a.md" }));
+  expect(shown()).toMatchObject({ path: "a.md", draft: "書きかけ" });
   await run(() => at.pane.openDeletedHistory({ ...ENTRY, path: "gone.md" }));
   expect(shown()).toMatchObject({ path: "a.md", draft: "書きかけ" });
   await run(() => at.pane.openDeletedHistory({ ...ENTRY, path: "gone.md" }));
   expect(shown()).toEqual({ path: "gone.md", content: null, draft: "", loading: false });
+  expect(asked()).toBe(3);
   await run(() => void at.pane.openPath("b.md"));
   await run(() => at.pane.openDeletedHistory({ ...ENTRY, path: "gone.md" }));
   await files[1].answer("b");
   expect(shown()).toEqual({ path: "gone.md", content: null, draft: "", loading: false });
+});
+
+test("消したファイルの履歴を待つ間にほかを開いたら、その履歴を見せない", async () => {
+  const { at, files } = await open();
+  const held = holdRequests("/snapshots");
+  await run(() => at.pane.setActiveSnapshot(SNAPSHOT));
+  await run(() => void at.pane.openDeletedHistory({ ...ENTRY, path: "gone.md" }));
+  // 前に見ていた中身も、すぐ閉じる
+  expect(at.pane.activeSnapshot).toBeNull();
+  await run(() => void at.pane.openPath("b.md"));
+  await held[0](Response.json({ snapshots: [metaOf("gone")] }));
+  await files[0].answer("b");
+  expect([at.pane.snapshots, at.pane.activeSnapshot, files.length]).toEqual([[], null, 1]);
+});
+
+test("作ったとき: いまのファイルに書きかけがあれば、離れる前に確かめてから開く", async () => {
+  const t = await openThenAsk((p) => p.createEntry(ENTRY));
+  await run(() => t.at.pane.setDraft("a の書きかけ"));
+  const asked = answerLeave([null]);
+  await t.answer(Response.json({ path: "new.md" }, { status: 201 }));
+  expect({ ...t.shown(), asked: asked() }).toEqual({ path: "a.md", content: "本体の中身", draft: "a の書きかけ", loading: false, asked: 1 });
+});
+
+test("ほかのファイルへ移る確かめの間に、作った答えが届いても、確かめを重ねず、選んだほうを開く", async () => {
+  const t = await openThenAsk((p) => p.createEntry(ENTRY));
+  await run(() => t.at.pane.setDraft("a の書きかけ"));
+  const waiting: (() => void)[] = [];
+  setAskHost((req) => void (req.kind === "choice" && waiting.push(() => req.resolve("discard", false, []))));
+  await run(() => void t.at.pane.openPath("b.md"));
+  await t.answer(Response.json({ path: "new.md" }, { status: 201 }));
+  expect(waiting).toHaveLength(1);
+  await run(() => waiting[0]());
+  await t.files[1].answer("b の中身");
+  expect([t.shown().path, t.files.length]).toEqual(["b.md", 2]);
+});
+
+test("離れる前の確かめの間に作業場所が替わったら、替えた先で開かない", async () => {
+  const { at, files, move, shown } = await open();
+  await run(() => void at.pane.openPath("a.md"));
+  await files[0].answer("a");
+  await run(() => at.pane.setDraft("書きかけ"));
+  let answer = () => {};
+  setAskHost((req) => void (req.kind === "choice" && (answer = () => req.resolve("discard", false, []))));
+  onTestFinished(() => setAskHost(undefined));
+  await run(() => void at.pane.openPath("b.md"));
+  await move("/w/b");
+  await run(() => answer());
+  expect([shown(), files.length]).toEqual([EMPTY, 1]);
+});
+
+const saved = () => Response.json({ hash: "新", content: "a を保存", effect: "next_chat", busy_chats: 0 });
+
+test("保存の答えが、次のファイルを読んでいる間に届いても、前のファイルの知らせと履歴を出さない", async () => {
+  const t = await openThenAsk((p) => p.saveContent("a を保存"));
+  await run(() => void t.at.pane.openPath("b.md"));
+  const held = holdRequests("/snapshots");
+  await t.answer(saved());
+  await t.files[1].answer("b の中身");
+  expect([t.at.pane.saveNotice, t.at.pane.draft, held.length]).toEqual([null, "b の中身", 1]);
+});
+
+test("保存の答えを待つ間にほかを開いて戻ったら、読み直して、触っていないのに書きかけにならない", async () => {
+  const t = await openThenAsk((p) => p.saveContent("a を保存"));
+  await run(() => void t.at.pane.openPath("b.md"));
+  await t.files[1].answer("b の中身");
+  await run(() => void t.at.pane.openPath("a.md"));
+  await t.files[2].answer("本体の中身");
+  await t.answer(saved());
+  await t.files[3].answer("a を保存");
+  expect({ ...t.shown(), dirty: t.at.pane.dirty }).toEqual({ path: "a.md", content: "a を保存", draft: "a を保存", loading: false, dirty: false });
 });
