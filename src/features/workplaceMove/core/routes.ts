@@ -10,7 +10,7 @@ import { requireProject } from "@/foundation/core/http/lookups";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { branchName } from "@/foundation/core/http/zodParts";
 import { worktreeBaseSchema } from "@/foundation/core/workplace/bases";
-import { descendantsOf, updateChat, type ChatRunner, type ChatStoreDeps } from "@/features/chat/core/index";
+import { clearFamilyReservations, descendantsOf, discardedInstead, updateChat, type ChatRunner, type ChatStoreDeps } from "@/features/chat/core/index";
 import { requireGroupOf } from "@/features/groups/core/index";
 import type { WorkplaceMover } from "./move";
 import { CHILD_PROJECT_MOVE_REFUSAL } from "./target";
@@ -24,7 +24,7 @@ const projectMoveSchema = z.object({
 
 export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace" | "now" | "moveBases"> {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "groups">;
-  runner: Pick<ChatRunner, "reserveMove" | "requireNoWork" | "reservedFolders" | "cancelWorkplaceMove">;
+  runner: Pick<ChatRunner, "reserveMove" | "requireNoWork" | "requireIdle" | "occupiedBy" | "reservationOf" | "cancelReservations" | "reservedFolders" | "cancelWorkplaceMove">;
   mover: WorkplaceMover;
   chatParam: Param<Chat>;
 }
@@ -47,6 +47,8 @@ export function workplaceMoveRoutes({ store, runner, mover, terminals, workplace
         // 子チャットだけは移さない（親を置いたまま、ほかのプロジェクトの親のないチャットになるため）。移すのはいちばん上の親チャットから
         if (chat.parent_chat_id !== null) throw new Invalid(CHILD_PROJECT_MOVE_REFUSAL);
         if (body.group_id != null) requireGroupOf(store.groups, body.group_id, target.id);
+        // 作業場所を移す予約は、移る先が前のプロジェクトのものになるので、先に取りやめる（全員を作業中に数えたあとでは、取りやめた片付けを始められない）
+        if (!(await clearFamilyReservations({ store, runner }, chat, "ほかのプロジェクトへ移動"))) throw discardedInstead("ほかのプロジェクトへ移動");
         // 子チャット（子・孫…）も一緒に移す
         const family = descendantsOf(store.chats, chat.id);
         const moved = await mover.moveToProject([chat, ...family].map((c) => c.id), target.id, {

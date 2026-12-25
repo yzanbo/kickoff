@@ -134,7 +134,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   // 本体のフォルダを変えたら、記録した作業場所をチャットと同じ表で付け替える（ノートのフォルダも一緒に変わることがあるので、変えたあとのプロジェクトで控えを書く）
   const repoMoves = createTaskRepoMoves({ db: k.db, service });
   deps.projects.afterRepoMove((before, moves) => repoMoves(projectOf(before.id) ?? before, moves));
-  const structure = createTaskStructure({ service, notes, log: k.log, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish, recordBranches: branches.recordTask });
+  const structure = createTaskStructure({ service, reserved, notes, log: k.log, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish, recordBranches: branches.recordTask });
   // 作業を頼まれたチャットが入れ替わった・人と外の AI が青の状態から移したときの止まった作業の取り消し（人が移したら、前の作業を頼まれたチャットと取り消したチャットの次の実行に知らせを添える）
   const stoppedWork = createTaskStoppedWork({ db: k.db, chats: store.chats, runner, note: (chatId, taskId, text) => turnParts.noteMoved(chatId, taskId, text), log: k.log });
   const names = {
@@ -146,7 +146,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   };
   const edits = createTaskEdits(service, k.clock, names, stoppedWork);
   let worktrees: TaskWorktreesSource | null = null;
-  const closings = createTaskClosings({ service, chats, chatStore: store.chats, edits, runner, worktrees: () => worktrees, projectOf });
+  const closings = createTaskClosings({ service, reserved, chats, chatStore: store.chats, edits, runner, worktrees: () => worktrees, projectOf });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies });
   // 頼むボタンの依頼の印を、送る直前に照らし合わせる（古い依頼は送信待ちから外す。実装後レビューは、つながりと作業場所も）
   const reviewCheck = createTaskReviewCheck({ service, chats, workplace, moveOf: (chatId) => reserved.moveOf(chatId) });

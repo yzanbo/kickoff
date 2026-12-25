@@ -38,7 +38,7 @@ export interface TaskNotes {
   dirOf(project: Project): string;
   create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor): Promise<unknown>;
   move(project: Project, from: string, to: string, by?: Actor): Promise<unknown>;
-  trash(project: Project, file: string): Promise<string>;
+  trash(project: Project, file: string, by?: Actor): Promise<string>;
   /** 外での変更も知らせの notes で知らせるよう、ノートのフォルダを見張る */
   watch(project: Project): void;
 }

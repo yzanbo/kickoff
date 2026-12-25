@@ -700,6 +700,10 @@
     "device": "open"
   },
   {
+    "route": "GET /api/reservations",
+    "device": "none"
+  },
+  {
     "route": "GET /api/restart-resumes",
     "device": "open"
   },

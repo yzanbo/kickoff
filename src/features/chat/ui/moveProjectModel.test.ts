@@ -14,7 +14,7 @@ const inWorktree = makeChat(5, { worktree_path: "/wt/a" });
 
 /** 確かめの文から、どの移し方でも同じ初めの 2 文を除いた残り */
 function noteOf(patch: Partial<Parameters<typeof projectMoveMessage>[0]>): string {
-  const message = projectMoveMessage({ chats: [plain], descendants: [], project: { kind: null }, groupName: null, restoreNote: "", ...patch });
+  const message = projectMoveMessage({ chats: [plain], descendants: [], project: { kind: null }, groupName: null, restoreNote: "", reservedNote: "", ...patch });
   assert.ok(message.startsWith(MAIN), message);
   return message.slice(MAIN.length);
 }
@@ -22,7 +22,7 @@ function noteOf(patch: Partial<Parameters<typeof projectMoveMessage>[0]>): strin
 test("projectMoveMessage: 外れるものも子チャットもなければ、作業フォルダが変わることだけを言う（共通へなら共通の作業フォルダ）", () => {
   assert.equal(noteOf({}), "");
   assert.equal(
-    projectMoveMessage({ chats: [plain], descendants: [], project: { kind: "common" }, groupName: null, restoreNote: "" }),
+    projectMoveMessage({ chats: [plain], descendants: [], project: { kind: "common" }, groupName: null, restoreNote: "", reservedNote: "" }),
     `これからの作業は、${COMMON_WORKDIR_LABEL}で行います。${FILES}`,
   );
 });

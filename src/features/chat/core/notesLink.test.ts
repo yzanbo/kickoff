@@ -23,6 +23,9 @@ function setupLink(opts: { busy?: (chatId: number) => boolean; failAddAt?: numbe
     store,
     publish: (e) => void published.push(e),
     runner: {
+      occupiedBy: () => null,
+      requireIdle: () => {},
+      cancelReservations: async () => {},
       isBusy: (chatId) => opts.busy?.(chatId) ?? false,
       reservationOf: () => null,
       requireNoWork: (chatId) => {

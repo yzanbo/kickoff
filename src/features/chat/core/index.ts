@@ -63,6 +63,7 @@ export type { ChatAttachments, ChatDetachPort, ChatQueueGate, ChatTrustGate, Pro
 export type { ReservedMessage } from "./run/reservations";
 export { ReservedMoveError, type PlannedMove, type ReservedMover, type ReservedStop } from "./reservedMover";
 export { updateChat } from "./update";
+export { clearFamilyReservations, discardedInstead } from "./clearReservations";
 export type { ChatStoreDeps, ChatStores, SessionCopyStores } from "./stores";
 export { attachmentSourceSchema, CONTENT_REQUIRED, firstMessageShape, hasContent, messageText, notePathSchema, restrictionsShape } from "./routes/schemas";
 export { reserveMoveSchema } from "./routes/sendSchemas";

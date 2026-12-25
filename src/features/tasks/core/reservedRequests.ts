@@ -31,6 +31,17 @@ export function createReservedRequests({ runner, taskOf }: ReservedRequestDeps) 
       const held = heldBy(chatIds, which);
       if (held.length > 0) await runner.cancelReservations(held);
     },
+    /** そのタスクの依頼の予約をすべて取りやめる（消す・片付ける前に。頼んだチャットは送るときにつながるので、つないだチャットからは探せない）。取りやめたものがあれば true */
+    async cancelOf(taskId: number): Promise<boolean> {
+      const held = runner.allReservations().flatMap(({ chatId, row }) => (requestMarkOf(row)?.task_id === taskId ? [chatId] : []));
+      if (held.length > 0) await runner.cancelReservations(held);
+      return held.length > 0;
+    },
+    /** 予約した移動の用意（と片付け）で作業中に数えているだけか（AI の作業は動いていないので、取りやめれば空く） */
+    preparing(chatId: number): boolean {
+      const stage = runner.reservationOf(chatId)?.move.stage;
+      return stage === "making" || stage === "made";
+    },
     /** which に当たるタスクの依頼の予約が残っていれば 409（取りやめるのを待っている間に、また予約されたとき） */
     refuseFor(chatIds: readonly number[], which: (taskId: number) => boolean, action: string): void {
       for (const id of heldBy(chatIds, which)) runner.requireNoReservation(id, action);

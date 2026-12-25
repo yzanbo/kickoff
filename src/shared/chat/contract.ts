@@ -58,8 +58,8 @@ export const chatContract = {
   "POST /api/chats/:chatId/unseen": route<never, Chat>({ access: "device" }),
   /** スマホが読むチャットの設定（設定の全体は端末に開かないので、要る項目だけ。変えるのはパソコンの設定の画面） */
   "GET /api/chat-settings": route<never, { read_timing: ReadTiming }>({ access: "device" }),
-  /** 削除 = Kickoff のゴミ箱へ（子孫・記録・会話記録・添付ごと。作業中のものがあれば 409）。入れたゴミ箱の ID（@shared/trash の TrashedResult と同じ形） */
-  "DELETE /api/chats/:chatId": route<never, { trash_id: string }>(),
+  /** 削除 = Kickoff のゴミ箱へ（子孫・記録・会話記録・添付ごと。作業中のものがあれば 409）。入れたゴミ箱の ID（@shared/trash の TrashedResult と同じ形）。cancel_reservations=1 なら、作業場所を移す予約（子孫のものも）を先に取りやめる（省けば、予約があると 409） */
+  "DELETE /api/chats/:chatId": route<never, { trash_id: string }, { cancel_reservations?: "0" | "1" }>(),
   /** ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は 409） */
   "POST /api/chats/:chatId/todo-resolutions": route<{ items: TodoResolutionInput[] }, ChatEventOf<"todo_resolution">[]>(),
 } as const satisfies Contract;
@@ -106,6 +106,8 @@ export const chatQueueContract = {
   "POST /api/chats/:chatId/reservation/start": route<ReservationStartBody, QueueState>({ access: "device" }),
   /** 予約をやめる・移り終えた予約を送らずに外す（会話を写し始めたあとは 409。作りかけの片付けは待たない） */
   "POST /api/chats/:chatId/reservation/cancel": route<ReservationCancelBody, QueueState>({ access: "device" }),
+  /** 作業場所を移す予約があるチャットの ID（画面が、しまう・消す・移す前の確かめに、予約を取りやめることを添える） */
+  "GET /api/reservations": route<never, { chat_ids: number[] }>(),
   /** 取りやめた予約の、まだどの画面も受け取っていない文（起動したとき・つなぎ直したときに読む） */
   "GET /api/returned-drafts": route<never, ReturnedDraft[]>(),
   /** 戻す文を受け取る（1 回だけ渡す。もう受け取られていれば draft は null） */

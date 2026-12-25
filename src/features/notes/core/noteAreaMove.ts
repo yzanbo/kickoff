@@ -15,7 +15,7 @@ export interface NoteAreaMoveDeps {
   notes: Pick<NoteService, "moveBetweenAreas">;
   store: Pick<ChatStoreDeps, "chats">;
   occupiedBy(chatId: number): Occupied | null;
-  noteChats: Pick<ChatApi["noteChats"], "unlink">;
+  noteChats: Pick<ChatApi["noteChats"], "unlink" | "clearReservations">;
   /** ふつうのノートのパスで覚えている外の画像の許可を忘れる */
   forgetImages(projectId: number, path: string): void;
 }
@@ -41,6 +41,8 @@ export function createNoteAreaMove(d: NoteAreaMoveDeps): NoteAreaMove {
       if (chats.length > 0 && !noteChats) throw new Conflict(`「${from}」にはノートのチャットがあります。チャットの扱いを選んでから動かしてください`, NOTE_CHATS_CHOICE_REQUIRED);
     };
     requireDetachable();
+    // 一緒にゴミ箱へ入れるチャットの、作業場所を移す予約を先に取りやめる
+    if (noteChats === "trash") await d.noteChats.clearReservations(project.id, from);
     await d.notes.moveBetweenAreas(project, from, fromArea, to, toArea);
     try {
       // ファイルを動かしている間に、作業が始まった・ノートのチャットができたかもしれない（ここから外し終えるまでは、待ちを挟まない）

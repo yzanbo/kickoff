@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { updateChat } from "@/features/chat/core/update";
+import { clearFamilyReservations, discardedInstead } from "@/features/chat/core/clearReservations";
 import { autoCompactTokensSchema } from "@/features/ai/core/index";
 import { setAutoCompactTokens } from "@/features/chat/core/autoCompact";
 import { updateChatRestrictions } from "@/features/chat/core/restrictions";
@@ -17,7 +18,7 @@ import { chatContract } from "@shared/chat/contract";
 import { CHAT_DETAIL_LIMIT_MAX, CHAT_TAIL_MAX_BYTES, type ChatDetail, type ChatDetailQuery, type ChatEventPage, type ChatEventsQuery } from "@shared/chat/detail";
 import type { Chat } from "@shared/chat/types";
 import { READ_TOGGLE_BUSY_NOTE } from "@shared/chat/readTiming";
-import { Conflict } from "@/foundation/core/errors";
+import { Conflict, NotFound } from "@/foundation/core/errors";
 import { buildIndex, pageAfter, pageAround, pageBefore, pageSince, scopeEvents, tailStart } from "@/features/chat/core/chatLogQuery";
 
 /**
@@ -60,6 +61,7 @@ const chatPatchSchema = z
     pinned: z.boolean(),
     // アーカイブ（一覧から隠す。会話の記録は残る）・戻す。作業中はアーカイブできない
     archived: z.boolean(),
+    cancel_reservations: z.boolean(),
   })
   .partial();
 
@@ -167,8 +169,11 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
     "PATCH /api/chats/:chatId": {
       body: chatPatchSchema,
       // 決まりは AI の update_chat・archive_chat と同じ update.ts（子チャットはグループに入らない・子孫ごとしまう・作業中はしまえない）
-      run: ({ chatId: chat, body: { title, group_id, pinned, archived } }) =>
-        updateChat({ store, requireNoWork: (id, action) => runner.requireNoWork(id, action) }, chat, { title, pinned, groupId: group_id, archived }),
+      run: async ({ chatId, body: { title, group_id, pinned, archived, cancel_reservations } }) => {
+        const chat = archived && cancel_reservations ? await clearFamilyReservations({ store, runner }, chatId, "アーカイブ", { openOnly: true }) : chatId;
+        if (!chat) throw discardedInstead("アーカイブ");
+        return updateChat({ store, requireNoWork: (id, action) => runner.requireNoWork(id, action) }, chat, { title, pinned, groupId: group_id, archived });
+      },
     },
     // チャットの制限（コマンドのサンドボックス・編集先の制限）を変える（ローカル Mac 専用）
     "PUT /api/chats/:chatId/restrictions": {
@@ -201,7 +206,17 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
     "GET /api/chat-settings": { run: () => ({ read_timing: store.settings.get().read_timing }) },
     // 削除 = Kickoff のゴミ箱へ（子チャット（子・孫…）・会話の記録・会話記録のファイル・添付ごと。3 日は戻せ、3 日たったら本当に消す。
     // 作業中のものがあれば消せない）。入れたゴミ箱の ID を返す（画面の「元に戻す」）
-    "DELETE /api/chats/:chatId": { run: ({ chatId: chat }) => ({ trash_id: trashChat({ store, trashBin, runner }, chat).id }) },
+    "DELETE /api/chats/:chatId": {
+      query: z.object({ cancel_reservations: flag.optional() }),
+      run: async ({ chatId, query }) => {
+        const chat = query.cancel_reservations === "1" ? await clearFamilyReservations({ store, runner }, chatId, "削除") : chatId;
+        if (chat) return { trash_id: trashChat({ store, trashBin, runner }, chat).id };
+        // 始める前だったチャットは、予約を取りやめたときにゴミ箱へ入っている
+        const trash_id = store.chats.trashIdOf(chatId.id);
+        if (trash_id === null) throw new NotFound("チャットが見つかりません");
+        return { trash_id };
+      },
+    },
     // ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は断り、書いたら SSE で画面に知らせる）
     "POST /api/chats/:chatId/todo-resolutions": {
       body: todoResolutionSchema,

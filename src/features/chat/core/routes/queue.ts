@@ -30,6 +30,7 @@ export function queueRoutes({ store, runner, chatParam }: Pick<ChatRouteDeps, "s
         return runner.publicQueue(chat.id);
       },
     },
+    "GET /api/reservations": { run: () => ({ chat_ids: runner.allReservations().map(({ chatId }) => chatId) }) },
     "GET /api/returned-drafts": { run: () => store.returnedDrafts.list() },
     "POST /api/returned-drafts/:draftId/take": { run: ({ draftId }) => ({ draft: store.returnedDrafts.take(draftId) }) },
   });

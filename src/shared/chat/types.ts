@@ -132,6 +132,8 @@ export interface ChatPatch {
   group_id?: number | null;
   pinned?: boolean;
   archived?: boolean;
+  /** アーカイブするとき、作業場所を移す予約（子孫のものも）があれば取りやめる（省けば、予約があると 409） */
+  cancel_reservations?: boolean;
 }
 
 /** チャットの制限の変更（PUT /api/chats/:chatId/restrictions。ローカル Mac 専用。少なくとも 1 項目を指定する） */

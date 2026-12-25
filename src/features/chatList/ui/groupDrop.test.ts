@@ -28,7 +28,8 @@ const dragged = (...chats: Chat[]) => ({ kind: "chats", chats, local: true }) as
 function record({ refuse = false } = {}): string[] {
   const log: string[] = [];
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
-    log.push(`${init.method} ${url} ${String(init.body)}`);
+    // 読むだけのもの（確かめに添える予約の数）は残さない
+    if (init.method !== "GET") log.push(`${init.method} ${url} ${String(init.body)}`);
     return Promise.resolve(refuse ? Response.json({ error: "断る" }, { status: 409 }) : Response.json(url.endsWith("/move") ? makeChat(20, { project_id: 1 }) : []));
   });
   return log;

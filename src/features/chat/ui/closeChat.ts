@@ -9,6 +9,7 @@ import { chatTitle } from "./chatTitle";
 import { choose, reportFailure } from "@/foundation/ui/kit/ask";
 import { confirmArchiveChats, confirmDeleteChats, deleteChat } from "./chatActions";
 import { readSetting, writeSetting, type SettingValue } from "@/foundation/ui/storage";
+import { reservedCountOf } from "./state/reservedChats";
 import { storage } from "./storage";
 
 /** チャットの ✕ を押したときの扱い（ask = 毎回聞く / close = 表示だけ消す / archive = アーカイブ / delete = 削除） */
@@ -38,11 +39,14 @@ export async function closeChatWithChoice(
   // いまの既定（設定の「チャット」で変える。未保存なら毎回聞く）
   let action = readSetting(storage.settings.closeAction);
   let confirmed = false;
+  let cancelReservations = false;
   if (action === "ask") {
     const archived = Boolean(chat.archived_at);
+    // ここで選ぶと、アーカイブ・削除の確かめは出ないので、予約を取り消すことも添える
+    cancelReservations = (await reservedCountOf([chat], { archived: true })) > 0;
     const picked = await choose({
       title: `チャット「${chatTitle(chat.title)}」を閉じます`,
-      message: `表示だけ消すと、チャットはサイドバーやボードに残ります。アーカイブすると一覧から隠れ、${ARCHIVED_EXPIRY_NOTE}削除すると、すぐゴミ箱に入ります（${TRASH_KEEP_DAYS} 日たつと、${PROVIDER_LABELS[knownChat(chat.id)?.provider ?? "claude"]} の側の会話ごと消えます）。${await pinnedOnClose(chat)}`,
+      message: `表示だけ消すと、チャットはサイドバーやボードに残ります。アーカイブすると一覧から隠れ、${ARCHIVED_EXPIRY_NOTE}削除すると、すぐゴミ箱に入ります（${TRASH_KEEP_DAYS} 日たつと、${PROVIDER_LABELS[knownChat(chat.id)?.provider ?? "claude"]} の側の会話ごと消えます）。${await pinnedOnClose(chat)}${cancelReservations ? "アーカイブか削除を選ぶと、作業場所を移す予約は取り消します。" : ""}`,
       choices: [
         { value: "close", label: "表示だけ消す", primary: true },
         ...(archived ? [] : [{ value: "archive" as const, label: "アーカイブ" }]),
@@ -61,7 +65,7 @@ export async function closeChatWithChoice(
       // 既定をアーカイブにしていても、アーカイブは確かめる（確かめを切っていなければ。いま聞いた選択肢で選んだときは、それを確かめたことにする）。
       // やめたら閉じない
       if (!chat.archived_at) {
-        if (confirmed) await chatsApi.archiveChat(chat.id, true);
+        if (confirmed) await chatsApi.archiveChat(chat.id, true, undefined, { cancelReservations });
         else if (!(await confirmArchiveChats({ id: chat.id, title: chat.title, archived_at: null }))) return;
       }
     } else if (action === "delete") {

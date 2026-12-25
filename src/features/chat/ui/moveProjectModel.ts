@@ -16,6 +16,8 @@ interface ProjectMove {
   groupName: string | null;
   /** アーカイブから戻すことの文（戻すものがなければ空） */
   restoreNote: string;
+  /** 作業場所を移す予約を取りやめることの文（なければ空） */
+  reservedNote: string;
 }
 
 /** 移すと外れるもの（has は、いまそのチャットに付いているか） */
@@ -32,7 +34,7 @@ const TASK_AND_WORKPLACE: readonly Lost[] = [
 const labelsOf = (lost: readonly Lost[]): string => lost.map((l) => l.label).join("・");
 
 /** 確かめの文。子チャットだけにあるもの（子チャットのワークツリーなど）が外れることは、移すチャットの「いまの〜」と分けて、子チャットの文に書く */
-export function projectMoveMessage({ chats, descendants, project, groupName, restoreNote }: ProjectMove): string {
+export function projectMoveMessage({ chats, descendants, project, groupName, restoreNote, reservedNote }: ProjectMove): string {
   // 移す先のグループに入れるなら、グループは外れるのでなく替わる
   const lost = groupName === null ? [GROUP, ...TASK_AND_WORKPLACE] : TASK_AND_WORKPLACE;
   const own = labelsOf(lost.filter((l) => chats.some(l.has)));
@@ -44,6 +46,7 @@ export function projectMoveMessage({ chats, descendants, project, groupName, res
     "作業したファイルは元のフォルダに残ります。会話はそのまま続けられます。",
     own && enter ? `いまの${own}は外れ、${enter}` : own ? `いまの${own}は外れます。` : enter,
     restoreNote,
+    reservedNote,
     descendants.length === 0 ? "" : childOnly ? `${children}移し、その${childOnly}は外れます。` : `${children}移します。`,
   ].join("");
 }
