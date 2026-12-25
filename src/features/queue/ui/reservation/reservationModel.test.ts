@@ -28,6 +28,8 @@ test("予約の後ろの指示を先に送ると、移る前の場所で動く�
   assert.deepEqual([sentBeforeMove(list, ["2"]), sentBeforeMove(list, ["1"])], [true, false]);
   // 用意に入ったあとは、移った先で頼む文のあとに動く
   for (const stage of ["making", "made", "moved"] as const) assert.equal(sentBeforeMove([row({ stage }), message("2")], ["2"]), false);
+  // 起動し直した・片付けられなかった作りかけの予約は動いていないので、後ろの指示はいまの場所で始まる
+  for (const wait of ["restarted", "failed"] as const) assert.equal(sentBeforeMove([row({ stage: "making", wait }), message("2")], ["2"]), true);
   assert.equal(sentBeforeMove([row({ new_chat: true }), message("2")], ["2"]), false);
   assert.equal(aheadOfRow(list, { id: "予約" }), 1);
 });

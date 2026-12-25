@@ -1,6 +1,6 @@
 // 画面に配る作業中の様子 liveOf と送信待ちの様子 publicQueueOf（チャットの詳細の live・SSE の chat_live・送信待ちを変える API の応答で同じ形）
 import { reconnectStateOf, resumeWaitOf } from "@/features/chat/core/run/machine/recovery";
-import { holdOf, isBusy, noCompaction, queuePaused, turnOf, waitingEdit } from "@/features/chat/core/run/machine/state";
+import { holdOf, isBusy, noCompaction, providerHandoffAllows, queuePaused, turnOf, waitingEdit } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState } from "@/features/chat/core/run/machine/types";
 import type { ChatLive, QueueState, WorkPhase } from "@shared/chat/chatLive";
 import { isQueueAction, queueActionOf } from "@shared/chat/queueActions";
@@ -68,6 +68,7 @@ export function queueStateOf(runtime: ChatRun): QueueState {
     waiting_edit: waitingEdit(s),
     now,
     waiting: head ? waitingOf(runtime, head) : null,
+    handoff_held: !providerHandoffAllows(runtime.handoff()?.state ?? null),
     reserved: head && !paused && stops[0] !== 0 ? queueActionOf(head) : null,
     sending: [...runtime.sending],
     note_wait: runtime.noteWait(),

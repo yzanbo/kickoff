@@ -4,7 +4,7 @@ import type { HandoffState, PrepareReason, RestartResumeAction, RestartResumeSta
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Outbox } from "@shared/chat/outbox";
 import type { QueueCommand } from "@shared/chat/queueCommand";
-import type { MoveReservation, ReservationWait, ReservedRow, StatusBefore } from "@shared/chat/reservation";
+import type { MoveReservation, ReservedRow, StatusBefore } from "@shared/chat/reservation";
 import type { Attachment, QueuedMessage, QueueGateMeta, RunOptionsPatch, WorkChain } from "@shared/chat/types";
 
 /** 作業の種類（ふつうの指示・手で圧縮する前の圧縮前指示・手で圧縮する実行・圧縮後指示の作業・再開） */
@@ -281,7 +281,7 @@ export type RunEvent =
   | { type: "reserved_ended"; id: string; end: ReservedEnd }
   /** 取りやめた予約の作りかけを片付けた（error: 片付けられなかった理由。待つ理由を back に戻して残す） */
   /** notice = 依頼が古くなって外すときの、会話に残す文（取りやめたのなら null） */
-  | { type: "reserved_cleaned"; id: string; error: string | null; back: ReservationWait; notice: string | null }
+  | { type: "reserved_cleaned"; id: string; error: string | null; notice: string | null }
   | { type: "reserved_stale"; id: string; notice: string }
   /** 送る準備をしていた予約の行: 送らずに残す・チャットの場所が移す先と違う・依頼が古い */
   /** 移り終えた予約を、いまの信頼の答えで見直す（信頼に変わったら送る・答えを待たない理由に変わったら理由を出して止める） */
@@ -349,7 +349,7 @@ export type Effect =
   /** 予約した作業場所を用意して移る（済んだら reserved_ended）・途中で止める・取りやめた予約の作りかけを片付ける（済んだら reserved_cleaned） */
   | { do: "run_reserved"; item: ReservedRow }
   | { do: "abort_reserved" }
-  | { do: "clean_reserved"; item: ReservedRow; back: ReservationWait; notice: string | null }
+  | { do: "clean_reserved"; item: ReservedRow; notice: string | null }
   /** 用意に失敗した（チャットを失敗にして知らせる）・その印を付ける前に戻す */
   | { do: "reserved_failed"; message: string }
   | { do: "restore_status"; before: StatusBefore; error: string | null }

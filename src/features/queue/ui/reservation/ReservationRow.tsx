@@ -1,6 +1,6 @@
 import { GripVertical } from "lucide-react";
-import type { QueueState } from "@shared/chat/chatLive";
 import { isPinnedMove, type ReservedRow } from "@shared/chat/reservation";
+import type { ReservationContext } from "@shared/chat/reservationView";
 import { AttachmentPeek } from "@/features/attachments/ui";
 import { useChatScreen } from "@/features/chat/ui";
 import { MoveButtons } from "@/features/queue/ui/QueueMoves";
@@ -15,7 +15,7 @@ import { ReservationStrip } from "./ReservationStrip";
  * 用意に入るまでは、ほかの行と同じくつまみと ↑↓ で並べ替えられる。書き直す・まとめる・すぐ送るは出さない（文と移す先は、予約したときの組のまま送る）。
  * alone は、送信待ちをたたんでいるときに見出しの下に 1 つだけ出すとき（並べ替えは出さない）
  */
-export function ReservationRow({ message: m, index: i, count, busy, waiting, alone = false }: { message: ReservedRow; index: number; count: number; busy: boolean; waiting: QueueState["waiting"]; alone?: boolean }) {
+export function ReservationRow({ message: m, index: i, count, busy, queue, alone = false }: { message: ReservedRow; index: number; count: number; busy: boolean; queue: ReservationContext["queue"]; alone?: boolean }) {
   const { projectId } = useChatScreen();
   const { chatId, c, dnd } = useQueueActions();
   const movable = !alone && count > 1 && !isPinnedMove(m.move);
@@ -38,7 +38,7 @@ export function ReservationRow({ message: m, index: i, count, busy, waiting, alo
         </span>
       )}
       <div className="reservation-body">
-        <ReservationStrip chatId={chatId} projectId={projectId} row={m} ahead={i} working={busy} waiting={waiting} />
+        <ReservationStrip chatId={chatId} projectId={projectId} row={m} ahead={i} working={busy} queue={queue} />
         {!m.move.move_only && (
           <div className="reservation-message">
             <span className="reservation-note">{m.move.stage === "moved" ? "送る文" : "移ったら送ります"}</span>

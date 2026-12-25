@@ -81,7 +81,7 @@ export function reservedWork(shell: RunShell, { rowOf, statusOf, closing }: Rese
   };
 
   /** 取りやめた予約の作りかけを片付ける */
-  const clean = async (chatId: number, { item, back, notice: outdated }: Extract<Effect, { do: "clean_reserved" }>) => {
+  const clean = async (chatId: number, { item, notice: outdated }: Extract<Effect, { do: "clean_reserved" }>) => {
     const chat = store.chats.get(chatId);
     if (!chat) return;
     let left: { note: string | null; done: boolean };
@@ -92,7 +92,7 @@ export function reservedWork(shell: RunShell, { rowOf, statusOf, closing }: Rese
     }
     if (!store.chats.get(chatId)) return;
     if (left.done && left.note) noteLeftover(chatId, left.note);
-    shell.dispatch(chatId, { type: "reserved_cleaned", id: item.id, back, notice: outdated, error: left.done ? null : (left.note ?? "作りかけたワークツリーを片付けられませんでした") });
+    shell.dispatch(chatId, { type: "reserved_cleaned", id: item.id, notice: outdated, error: left.done ? null : (left.note ?? "作りかけたワークツリーを片付けられませんでした") });
   };
 
   /** ［片付けずに外す］: ［やめる］で片付けられなかった作りかけを残したまま、場所を会話に残して外す（もう片付けられなかった予約でなければ、ふつうにやめる） */

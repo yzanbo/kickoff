@@ -135,7 +135,7 @@ export function QueuedMessages({
           held={resume !== null || queue.waiting === "trust" || queue.waiting === "workplace"}
           noteWait={noteWait}
         />
-        {reserved && <ReservationRow message={reserved} index={messages.indexOf(reserved)} count={messages.length} busy={busy} waiting={queue.waiting} alone />}
+        {reserved && <ReservationRow message={reserved} index={messages.indexOf(reserved)} count={messages.length} busy={busy} queue={queue} alone />}
         {/* 増えてもチャット欄を押し上げすぎないよう、決めた高さ（初めは 5 件ほど）を超えたら中でスクロールする */}
         {!collapsed && (
           <div ref={listRef} className="queued-list" style={{ maxHeight: expanded ? "none" : Math.max(resize.size, edit.editHeight) }}>
@@ -147,7 +147,7 @@ export function QueuedMessages({
             {queuedListItems(messages, stops, (id) => Boolean(edit.edits[id])).map((item) => {
               if (item.kind === "stop") return <QueuedStopLine key={`stop-${item.at}-${item.nth}`} at={item.at} nth={item.nth} here={item.here} />;
               const { message: m, index: i } = item;
-              if (isMoveRow(m)) return <ReservationRow key={m.id} message={m} index={i} count={messages.length} busy={busy} waiting={queue.waiting} />;
+              if (isMoveRow(m)) return <ReservationRow key={m.id} message={m} index={i} count={messages.length} busy={busy} queue={queue} />;
               const draft = edit.edits[m.id];
               return draft ? (
                 <QueuedEditor

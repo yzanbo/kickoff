@@ -13,7 +13,7 @@ export function QueueCard({ queue, working, onRemove, reservation }: { queue: Qu
     <View style={ui.card}>
       <Text style={ui.muted}>送信待ち {queue.messages.length} 件{queue.paused ? "（一時停止中）" : ""}</Text>
       {queue.messages.map((m, i) => {
-        if (isMoveRow(m)) return <ReservationCard key={m.id} row={m} ahead={i} waiting={queue.waiting} working={working} actions={reservation} />;
+        if (isMoveRow(m)) return <ReservationCard key={m.id} row={m} ahead={i} queue={queue} working={working} actions={reservation} />;
         const action = queueActionOf(m);
         const body = action ? QUEUE_ACTION_LABELS[action] : m.text || "（添付だけ）";
         const label = m.gate ? `[${m.gate.label}] ${body}` : body;

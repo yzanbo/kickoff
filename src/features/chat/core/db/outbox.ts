@@ -16,7 +16,7 @@ export function pauseOutboxes(db: DatabaseSync): void {
   const rows = db.prepare(`SELECT chat_id, later FROM chat_outbox WHERE ${HAS_RESERVATION}`).all() as { chat_id: number; later: string }[];
   const update = db.prepare("UPDATE chat_outbox SET later = ? WHERE chat_id = ?");
   for (const { chat_id, later } of rows) {
-    const reset = (JSON.parse(later) as QueuedMessage[]).map((m) => (m.move ? { ...m, move: { ...m.move, work: null, ...(m.move.stage === "moved" ? {} : { stage: "waiting" as const, wait: "restarted" as const }) } } : m));
+    const reset = (JSON.parse(later) as QueuedMessage[]).map((m) => (m.move ? { ...m, move: { ...m.move, work: null, ...(m.move.stage === "moved" ? {} : { stage: "waiting" as const, wait: "restarted" as const, cleanup_failed: false }) } } : m));
     update.run(JSON.stringify(reset), chat_id);
   }
 }

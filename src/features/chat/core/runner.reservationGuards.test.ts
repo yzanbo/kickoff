@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { until } from "@/app/core/testing/testCore";
 import type { ChatQueueGate } from "@/features/chat/core/ports";
-import { setupReserved } from "@/features/chat/core/run/testing/reservedChat";
+import { createChatRunner } from "@/features/chat/core/run/runner";
+import { NEW, setupReserved } from "@/features/chat/core/run/testing/reservedChat";
 
 const MARK = { kind: "g", label: "依頼", payload: {} };
 const gateOf = (over: Partial<ChatQueueGate>): ChatQueueGate => ({ kind: "g", check: async () => ({ ok: true }), ...over });
@@ -112,4 +113,32 @@ test("通信が切れて再開を待つチャットを移すと、用意に入�
   runs[0].finish();
   await until(() => !runner.isBusy(id));
   assert.equal(provider.calls.length, 2);
+});
+
+test("保存した形が読めない予約は、移す先を選び直さずに進めようとしたら断る（本体へ移って頼む文を送らない）", async () => {
+  const { runner, store, id, approvals, providers, usage, reserve, gates, provider } = await setupReserved();
+  const { id: rowId } = await reserve();
+  runner.cancel(id);
+  gates[0]();
+  await until(() => !runner.isBusy(id));
+  const box = store.outbox.get(id)!;
+  store.outbox.save(id, { ...box, later: box.later.map((m) => ({ ...m, move: { ...m.move!, to: { ...m.move!.to, path: undefined as never } } })) });
+  const calls = provider.calls.length;
+  const next = createChatRunner({ store, approvals, providers, usage });
+  const moves: string[] = [];
+  next.provide({
+    reservedMover: {
+      plan: async (_project, _chat, body) => ({ to: { ...NEW.to, kind: "new", branch: body.to.kind === "new" ? body.to.branch : null, base: null, path: "/w", label: "x" }, from: null, carry: false }),
+      run: async (_chat, move) => {
+        moves.push(move.to.path ?? "本体");
+        throw new Error("ここまで");
+      },
+      cleanup: async () => ({ note: null, done: true }),
+      leave: async () => "",
+    },
+  });
+  await assert.rejects(next.startReservation(id, rowId), /同じ内容ではやり直せません/);
+  await next.startReservation(id, rowId, { fix: NEW });
+  await until(() => !next.isBusy(id));
+  assert.deepEqual([moves, provider.calls.length], [["/w"], calls]);
 });

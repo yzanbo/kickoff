@@ -114,6 +114,9 @@ export function isUnplaced(later: readonly QueuedMessage[]): boolean {
   return row !== null && row.move.new_chat && row.move.stage !== "moved";
 }
 
+/** 作業場所を用意している途中か（人の答えを待っている・取りやめている途中なら含めない） */
+export const isMakingMove = ({ stage, wait }: Pick<MoveReservation, "stage" | "wait">): boolean => wait === null && (stage === "making" || stage === "made");
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const oneOf = (list: readonly unknown[], v: unknown) => list.includes(v);
 
@@ -132,15 +135,20 @@ const UNREADABLE: MoveReservation = {
   fix: "name",
 };
 
+/** 移す先の分からない予約か（移す先を選び直さずに進めると、本体へ移って頼む文を送ってしまう） */
+export const isUnreadableMove = ({ to }: Pick<MoveReservation, "to">): boolean => to.kind === "new" && to.path === null;
+
 /**
  * 保存した箱を読み戻すときの予約の形: 起動しただけでは動かさず、人が答えるまで待つ。段階と work は残す（作りかけを、答えたときに片付けるため）。
- * 移り終えていたものは「移ったが、まだ送っていない」、失敗したものは失敗のまま
+ * 移り終えていたものは「移ったが、まだ送っていない」、失敗したものは失敗のまま。取りやめている途中だったものは、片付けられなかったのと同じに残す
+ * （起動し直しただけの予約と同じにすると、確かめの「送る」で、やめたはずの文を送ってしまう）
  */
 export function restoreRow(m: QueuedMessage): QueuedMessage {
   if (m.move === undefined) return m;
   if (!isReadable(m.move)) return { ...m, move: UNREADABLE };
   const { untrusted: _asked, ...move } = m.move;
   const { stage, wait } = move;
+  if (wait === "cancelling" && stage !== "moved") return { ...m, move: { ...move, wait: "failed", error: "取りやめている途中で、アプリが終了しました", cleanup_failed: true } };
   return { ...m, move: { ...move, wait: stage === "moved" ? "unsent" : wait === "failed" ? "failed" : "restarted" } };
 }
 

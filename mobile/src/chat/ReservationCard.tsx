@@ -2,9 +2,8 @@
 // 予約を新しく作る・移す先を直すのはパソコンだけ（スマホの［やり直す］は同じ内容でやり直す）
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
-import type { QueueState } from "@shared/chat/chatLive";
 import type { ReservedRow } from "@shared/chat/reservation";
-import { overtakeNote, RESERVATION_BUSY_NOTE, reservationViewOf } from "@shared/chat/reservationView";
+import { overtakeNote, RESERVATION_BUSY_NOTE, reservationViewOf, type ReservationContext } from "@shared/chat/reservationView";
 import type { HostSession } from "../state/hostSession";
 import { colors, ui } from "../ui/theme";
 
@@ -20,9 +19,9 @@ export const reservationActions = ({ api }: HostSession["client"], chatId: numbe
   cancel: (id, leave = false) => api("POST /api/chats/:chatId/reservation/cancel", { params: { chatId }, body: { id, ...(leave ? { leave } : {}) } }),
 });
 
-export function ReservationCard({ row, ahead, waiting, working, actions }: { row: ReservedRow; ahead: number; waiting: QueueState["waiting"]; working: boolean; actions: ReservationActions | null }) {
+export function ReservationCard({ row, ahead, queue, working, actions }: { row: ReservedRow; ahead: number; queue: ReservationContext["queue"]; working: boolean; actions: ReservationActions | null }) {
   const [asking, setAsking] = useState(false);
-  const view = reservationViewOf(row, { queue: { waiting }, ahead, working });
+  const view = reservationViewOf(row, { queue, ahead, working });
   const run = (failed: string, action: () => Promise<unknown>) => {
     setAsking(true);
     void action()

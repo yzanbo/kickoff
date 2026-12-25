@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_OUTBOX, newMessage, restoreOutbox, type Outbox } from "@shared/chat/outbox";
-import { newReservation, RESERVATION_STAGES, RESERVATION_WAITS, reservedRowOf, type MoveReservation, type ReservedRow } from "@shared/chat/reservation";
+import { newReservation, RESERVATION_STAGES, RESERVATION_WAITS, reservedRowOf, restoreRow, type MoveReservation, type ReservedRow } from "@shared/chat/reservation";
 import { step } from "./step";
 import { initialRunState, noCompaction, stopsMidWork, waitsToResume } from "./state";
 import type { ChatRunState, Effect, Env, RunEvent, TurnOutcome, TurnPhase } from "./types";
@@ -125,14 +125,32 @@ test("待っている予約の［やめる］: 作りかけがなければその
   const asked = run(left, [cancel]);
   assert.deepEqual([kinds(asked.effects), at(asked.s)], [["clean_reserved"], "making:cancelling"]);
   assert.deepEqual(kinds(run(asked.s, [start]).effects), ["reject:409"]);
-  assert.equal(at(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: "調べられません", back: "restarted", notice: null }]).s), "making:restarted");
+  assert.equal(at(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: "調べられません", notice: null }]).s), "making:failed");
   // 片付けに失敗したあとだけ、片付けずに外せる（やり直したら、また片付けてから）
   const leave: RunEvent = { type: "reserved_cancel", id: "予約", leave: "残した場所" };
   assert.deepEqual(kinds(run(left, [leave]).effects), ["clean_reserved"]);
-  const stuck = run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: "調べられません", back: "restarted", notice: null }]).s;
+  const stuck = run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: "調べられません", notice: null }]).s;
   assert.deepEqual([kinds(run(stuck, [cancel]).effects), kinds(run(stuck, [leave]).effects)], [["clean_reserved"], ["record", "gone:cancelled"]]);
   assert.equal(reservedRowOf(run(stuck, [start]).s.outbox.later)?.move.cleanup_failed, false);
-  assert.deepEqual(texts(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: null, back: "restarted", notice: null }]).s), []);
+  assert.deepEqual(texts(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: null, notice: null }]).s), []);
+});
+
+test("［やめる］の片付けに失敗した予約は、別の作業が最後まで終わっても、起動したときの確かめで送る・続けると答えても進まない（やめたはずの文を送らない）", () => {
+  const making = run(state([reserved()]), [start]).s;
+  const cut = run(making, [cancel, { type: "reserved_ended", id: "予約", end: { how: "cancelled", error: "調べられません" } }]).s;
+  assert.deepEqual([at(cut), reservedRowOf(cut.outbox.later)?.move.cleanup_failed], ["waiting:failed", true]);
+  const cleaned = run(state([reserved({ wait: "stopped", work: { branch: "feat/x" } })]), [cancel, { type: "reserved_cleaned", id: "予約", error: "調べられません", notice: null }]).s;
+  // 取りやめている途中で終了したものも、起動し直したら同じ形になる
+  const quit = state([restoreRow(reserved({ stage: "making", wait: "cancelling", work: { branch: "feat/x" } })) as ReservedRow]);
+  for (const stuck of [cut, cleaned, quit]) {
+    const other = run({ ...stuck, phase: turn() }, [ended()]);
+    assert.deepEqual([reservedRowOf(other.s.outbox.later)?.move.wait, kinds(other.effects).includes("run_reserved")], ["failed", false]);
+    for (const action of ["send", "continue"] as const) {
+      const asked = { ...stuck, gates: { ...stuck.gates, restart: { interrupted: false, queued: true, reserved: true as const } } };
+      assert.equal(kinds(run(asked, [{ type: "answer_restart", action, agents: [], workflows: [] }]).effects).includes("run_reserved"), false);
+    }
+    assert.ok(kinds(run(stuck, [start]).effects).includes("run_reserved"));
+  }
 });
 
 test("予約を外したときの後ろの止め方: 前に指示があれば予約の位置に線、なければ全体。後ろがなければ止めない", () => {
@@ -240,7 +258,7 @@ test("起動し直した: 動かずに待ち、［送る］なら順番どおり
     const s = initialRunState(restoreOutbox({ ...EMPTY_OUTBOX, later: [reserved(patch)] }));
     return { ...s, gates: { ...s.gates, restart: { interrupted, queued: true } } };
   };
-  assert.deepEqual([at(boot({ stage: "making", work })), at(boot({ stage: "moved" })), at(boot({ wait: "failed" })), at(boot({ stage: "made", wait: "cancelling" }))], ["making:restarted", "moved:unsent", "waiting:failed", "made:restarted"]);
+  assert.deepEqual([at(boot({ stage: "making", work })), at(boot({ stage: "moved" })), at(boot({ wait: "failed" })), at(boot({ stage: "made", wait: "cancelling" })), at(boot({ stage: "moved", wait: "cancelling" }))], ["making:restarted", "moved:unsent", "waiting:failed", "made:failed", "moved:unsent"]);
   const answer = (action: "send" | "continue" | "pause"): RunEvent => ({ type: "answer_restart", action, agents: [], workflows: [] });
   const sent = run(boot({ stage: "making", work }), [answer("send")]);
   assert.deepEqual([kinds(sent.effects), reservedRowOf(sent.s.outbox.later)!.move.work], [["run_reserved"], work]);

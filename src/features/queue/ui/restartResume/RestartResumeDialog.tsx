@@ -1,7 +1,7 @@
 import "./RestartResume.css";
 import { ArrowUpRight, ChevronRight, OctagonPause } from "lucide-react";
 import { Fragment, useState } from "react";
-import { restartResumeActionLabel, type RestartResume, type RestartResumeAction } from "@shared/chat/chatLive";
+import { EMPTY_QUEUE_STATE, restartResumeActionLabel, type RestartResume, type RestartResumeAction } from "@shared/chat/chatLive";
 import { workflowLabel } from "@shared/chat/workflows";
 import { queueApi } from "@/features/queue/ui/api";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
@@ -166,7 +166,7 @@ function RestartResumeCard({
       {open && <RestartResumeDetails resume={r} />}
       {reserved && (
         <div className="restart-resume-reservation">
-          <ReservationStrip chatId={r.chat_id} projectId={r.project_id} row={reserved} ahead={aheadOfRow(r.messages, reserved)} working={false} waiting={null} />
+          <ReservationStrip chatId={r.chat_id} projectId={r.project_id} row={reserved} ahead={aheadOfRow(r.messages, reserved)} working={false} queue={EMPTY_QUEUE_STATE} />
           {reserved.text && <p className="restart-resume-next muted small">{nextQueuedText(reserved)}</p>}
         </div>
       )}

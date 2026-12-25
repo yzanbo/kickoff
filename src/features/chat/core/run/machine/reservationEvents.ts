@@ -47,7 +47,7 @@ export function reservedStep(s: ChatRunState, e: ReservedEvent, env: Env, effect
     case "reserved_cleaned": {
       const row = rowOf(s, e.id);
       if (row?.move.wait !== "cancelling") return s;
-      if (e.error !== null) return patchReserved(s, e.id, { wait: e.back, error: e.error, cleanup_failed: true });
+      if (e.error !== null) return patchReserved(s, e.id, { wait: "failed", error: e.error, cleanup_failed: true });
       return e.notice === null ? removed(s, row, "cancelled", effects) : stale(s, row, e.notice, effects);
     }
     case "reserved_stale":
@@ -125,9 +125,9 @@ export function cancelReserved(s: ChatRunState, id: string, effects: Effect[], l
   return cleaning(s, row, null, effects);
 }
 
-/** 作りかけを片付けてから、行を消す */
+/** 作りかけを片付けてから、行を消す。片付けられなければ「失敗した」で残す（やめた予約なので、別の作業の終わりや、起動したときの確かめの答えでは進めない） */
 function cleaning(s: ChatRunState, row: ReservedRow, notice: string | null, effects: Effect[]): ChatRunState {
-  effects.push({ do: "clean_reserved", item: row, back: row.move.wait ?? "stopped", notice });
+  effects.push({ do: "clean_reserved", item: row, notice });
   return patchReserved(s, row.id, { wait: "cancelling" });
 }
 
@@ -181,6 +181,6 @@ function endedOf(s: ChatRunState, { id, end }: Extract<ReservedEvent, { type: "r
     case "stale":
       return stale(s, row, end.notice, effects);
     case "cancelled":
-      return end.error === null ? removed(s, row, "cancelled", effects) : patchReserved(parked(s), id, { stage: "waiting", wait: "stopped", error: end.error, cleanup_failed: true });
+      return end.error === null ? removed(s, row, "cancelled", effects) : patchReserved(parked(s), id, { stage: "waiting", wait: "failed", error: end.error, cleanup_failed: true });
   }
 }

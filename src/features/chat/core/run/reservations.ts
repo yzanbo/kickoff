@@ -1,7 +1,7 @@
 // 殻の受け手のうち、作業場所を移してから送る予約: 用意を動かす・途中で止める・作りかけを片付ける・予約する・始める・やめる。
 // いつ動くかは純粋な machine/reservation.ts・reservationEvents.ts が決め、どう用意して移すかは登録された ReservedMover が決める
 import { newMessage, type Outbox } from "@shared/chat/outbox";
-import { isMoveRow, isUnplaced, newReservation, reservedRowOf, type MoveReservation, type ReservedRow, type ReserveMoveBody, type StatusBefore } from "@shared/chat/reservation";
+import { isMoveRow, isUnplaced, isUnreadableMove, newReservation, reservedRowOf, type MoveReservation, type ReservedRow, type ReserveMoveBody, type StatusBefore } from "@shared/chat/reservation";
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Attachment, Chat, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 import type { RunOptionsPatch } from "@shared/settings/types";
@@ -206,6 +206,7 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
     async startReservation(chatId: number, id: string, { fix, confirmed = false }: { fix?: ReserveMoveBody; confirmed?: boolean } = {}): Promise<void> {
       const chat = shell.requireChat(chatId);
       const row = rowOf(chatId);
+      if (!fix && row?.id === id && isUnreadableMove(row.move)) throw new Conflict("予約の内容を読めないので、同じ内容ではやり直せません。パソコンの Kickoff で移す先を選び直すか、やめてください");
       let change: Partial<PlannedMove> | undefined;
       if (fix && row?.id === id) {
         const { to, from, carry } = await requireMover(shell).plan(requireProject(chat), row.move.new_chat ? null : chat, fix, row.move);

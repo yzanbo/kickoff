@@ -1,6 +1,6 @@
 // 作業場所を移す予約の行に出す文とボタン（純粋。Mac の画面とスマホで共通）
 import type { QueueState, QueueWaitReason } from "./chatLive";
-import { isUnplaced, reservedRowOf, type ReservedRow } from "./reservation";
+import { isMakingMove, isUnplaced, reservedRowOf, type ReservedRow } from "./reservation";
 
 /** 予約を進める操作: 移って始める / やり直す / 移り終えた予約の文を送る（どれも reservation/start） */
 export type ReservationStart = "start" | "retry" | "send";
@@ -20,7 +20,7 @@ export interface ReservationView {
 }
 
 export interface ReservationContext {
-  queue: Pick<QueueState, "waiting">;
+  queue: Pick<QueueState, "waiting" | "handoff_held">;
   /** 予約より前に並んでいる指示の数 */
   ahead: number;
   /** 別の指示が作業中（予約の用意をしているだけの間は含めない） */
@@ -29,11 +29,11 @@ export interface ReservationContext {
 
 /**
  * 用意している間と、新しいチャットが初めの作業場所へ移り終えるまでに送ったものは、送り方に関係なく予約の後ろに並ぶ。そのときの入力欄の案内（「〇〇が終わったら」までの文）。
- * blocked = 予約が人の答えを待っているので、自動では送られない
+ * いまあるチャットの予約が人の答えを待っていれば null（ふつうに送れて、いまの場所ですぐ動く）。blocked = 予約が人の答えを待っているので、自動では送られない
  */
 export function movingSendWait(queue: Pick<QueueState, "messages" | "paused">): { text: string; blocked: boolean } | null {
   const move = reservedRowOf(queue.messages)?.move;
-  if (!move || (move.stage !== "making" && move.stage !== "made" && !isUnplaced(queue.messages))) return null;
+  if (!move || (!isMakingMove(move) && !isUnplaced(queue.messages))) return null;
   return { text: "作業場所の用意が終わったら", blocked: queue.paused || move.wait !== null };
 }
 
@@ -61,10 +61,20 @@ function makingText({ move }: ReservedRow): string {
   return to.kind === "new" && to.base?.kind !== "checkout" ? `${to.label}を作っています…` : `${to.label}を用意しています…`;
 }
 
-export function reservationViewOf(row: ReservedRow, { queue, ahead, working }: ReservationContext): ReservationView {
+/** 行の文とボタン。AI の引き継ぎの用意ができるまでは、どの理由で待っていても進められない（コアの startOf も断る）ので、進めるボタンを出さない */
+export function reservationViewOf(row: ReservedRow, context: ReservationContext): ReservationView {
+  const view = viewOf(row, context);
+  if (!context.queue.handoff_held || view.start === null) return view;
+  return { ...view, start: null, text: context.queue.waiting === "handoff" ? view.text : `${view.text}。AI の引き継ぎを確かめると、進められます` };
+}
+
+function viewOf(row: ReservedRow, { queue, ahead, working }: ReservationContext): ReservationView {
   const { move } = row;
   const { wait, stage } = move;
   const place = move.to.label;
+  const { waiting } = queue;
+  /** ほかの理由で待っている（作業中・予約そのものの理由は、別に書く） */
+  const held = !working && waiting !== null && waiting !== "busy" && waiting !== "reservation" ? HELD_TEXTS[waiting] : null;
   const start = (kind: ReservationStart) => ({ start: { kind, label: kind === "start" && move.move_only ? "いま移る" : START_LABELS[kind], blocked: working } });
   const view = (text: string, rest: Partial<ReservationView> = {}): ReservationView => ({ text, working: false, error: move.error, start: null, cancel: "やめる", leave: null, ...rest });
 
@@ -72,7 +82,11 @@ export function reservationViewOf(row: ReservedRow, { queue, ahead, working }: R
   if (stage === "moved") {
     const cancel = "送らずに外す";
     if (wait === "unsent") return view(`${place}へ移りましたが、まだ送っていません`, { cancel, ...start("send") });
-    return view(queue.waiting === "trust" ? `${place}へ移りました。信頼の確認に答えると送ります` : `${place}へ移りました。まもなく送ります`, { cancel });
+    if (waiting === "trust") return view(`${place}へ移りました。信頼の確認に答えると送ります`, { cancel });
+    if (held !== null) return view(`${place}へ移りました。${held}`, { cancel });
+    // 作業していないのに待つ理由がないのは、送るきっかけがなくなったとき（ノートの準備を待つ間に始めた圧縮が、途中で止まったなど）
+    if (!working && waiting === null) return view(`${place}へ移りましたが、まだ送っていません`, { cancel, ...start("send") });
+    return view(`${place}へ移りました。まもなく送ります`, { cancel });
   }
   if (move.cleanup_failed && wait !== null) return view(`${place}へ移る予約の作りかけを、片付けられませんでした`, { ...start("retry"), leave: "片付けずに外す" });
   if (wait === "failed") return view(`${place}へ移れませんでした`, start("retry"));
@@ -80,13 +94,11 @@ export function reservationViewOf(row: ReservedRow, { queue, ahead, working }: R
   if (wait === "restarted") return view(`アプリを起動し直したので、${place}へ移る予約を止めています`, start(stage === "waiting" ? "start" : "retry"));
   if (wait === "stopped") return view(`前の作業が途中で止まったので、${place}へ移らずに待っています`, start("start"));
   if (stage !== "waiting") return view(makingText(row), { working: true });
-  const { waiting } = queue;
-  if (!working && waiting !== null && waiting !== "busy" && waiting !== "reservation") {
-    // 引き継ぎに失敗したまま移ると、頼む文に引き継ぎを添えられないので、進めるボタンを出さない
-    return view(`${HELD_TEXTS[waiting]}（${place}へ移る予約）`, waiting === "handoff" ? {} : start("start"));
-  }
+  // 引き継ぎの用意ができているのに "handoff" なのは、前に並んだ圧縮・消去が引き継ぎを待っているとき（予約は先に進められる）
+  const behindAction = waiting === "handoff" && !queue.handoff_held;
+  if (held !== null && !behindAction) return view(`${held}（${place}へ移る予約）`, start("start"));
   // 作業していないのに待つ理由がないのは、動くきっかけがなくなったとき（前の指示を消した・送る準備の間に止めたなど）
-  if (!working && waiting === null) return view(`${place}へ移る予約が止まっています`, start("start"));
+  if (!working && (waiting === null || behindAction)) return view(`${place}へ移る予約が止まっています`, start("start"));
   return view(ahead > 0 ? `前の ${ahead} 件が済んだら、${place}へ移ります` : `作業が終わったら、${place}へ移ります`);
 }
 
@@ -100,8 +112,8 @@ export function reservationProceeds(row: ReservedRow, queue: Pick<QueueState, "m
   const { wait, stage } = row.move;
   if (wait !== null) return false;
   if (stage === "making" || stage === "made") return true;
-  // 移り終えた予約は、すぐ送るところ。順番を待つ予約は、作業中でないのに待つ理由がなければ、動くきっかけがない
-  if (stage === "moved" && queue.waiting === null) return true;
+  // 作業中でないのに待つ理由がなければ、動くきっかけがない。移り終えた予約は、一時停止・線を見ずに送る
+  if (stage === "moved") return queue.waiting === "busy";
   if (queue.paused || queue.stops.some((k) => k <= at)) return false;
   return queue.waiting === "busy" || queue.waiting === "reservation";
 }

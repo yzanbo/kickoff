@@ -9,10 +9,10 @@ const row = (patch: Partial<MoveReservation> = {}): ReservedRow => ({
   ...makeQueuedMessage("実装して"),
   move: { ...newReservation({ to: { kind: "new", branch: "feat/x", base: null, path: "/wt", label: LABEL }, from: null, carry: false, new_chat: false, move_only: false }), ...patch },
 });
-const view = (patch: Partial<MoveReservation>, context: Partial<ReservationContext> = {}) => reservationViewOf(row(patch), { queue: { waiting: null }, ahead: 0, working: false, ...context });
+const view = (patch: Partial<MoveReservation>, context: Partial<ReservationContext> = {}) => reservationViewOf(row(patch), { queue: { waiting: null, handoff_held: false }, ahead: 0, working: false, ...context });
 
 test("用意している間は、作っている・用意している・移っているを書き分け、やめるだけを出す", () => {
-  const making = view({ stage: "making" }, { queue: { waiting: "busy" } });
+  const making = view({ stage: "making" }, { queue: { waiting: "busy", handoff_held: false } });
   assert.deepEqual([making.text, making.working, making.start, making.cancel], [`${LABEL}を作っています…`, true, null, "やめる"]);
   assert.equal(view({ stage: "making", to: { kind: "new", branch: "feat/x", base: { kind: "checkout" }, path: "/wt", label: "ワークツリー（feat/x）" } }).text, "ワークツリー（feat/x）を用意しています…");
   assert.equal(view({ stage: "making", to: { kind: "main", branch: null, base: null, path: null, label: "本体" } }).text, "本体へ移っています…");
@@ -22,12 +22,12 @@ test("用意している間は、作っている・用意している・移っ�
 });
 
 test("順番を待つ間は、何が済んだら移るかを書く", () => {
-  assert.equal(view({}, { working: true, queue: { waiting: "busy" } }).text, `作業が終わったら、${LABEL}へ移ります`);
-  assert.equal(view({}, { working: true, queue: { waiting: "busy" }, ahead: 2 }).text, `前の 2 件が済んだら、${LABEL}へ移ります`);
-  const paused = view({}, { queue: { waiting: "paused" }, ahead: 1 });
+  assert.equal(view({}, { working: true, queue: { waiting: "busy", handoff_held: false } }).text, `作業が終わったら、${LABEL}へ移ります`);
+  assert.equal(view({}, { working: true, queue: { waiting: "busy", handoff_held: false }, ahead: 2 }).text, `前の 2 件が済んだら、${LABEL}へ移ります`);
+  const paused = view({}, { queue: { waiting: "paused", handoff_held: false }, ahead: 1 });
   assert.match(paused.text, /^送信待ちが止まっています/);
   assert.equal(paused.start?.label, "移って始める");
-  assert.equal(view({}, { queue: { waiting: "handoff" } }).start, null);
+  assert.equal(view({}, { queue: { waiting: "handoff", handoff_held: true } }).start, null);
 });
 
 test("作業していないのに待つ理由がなければ、止まっていると書いて進めるボタンを出す（自動では進まない）", () => {
@@ -37,7 +37,7 @@ test("作業していないのに待つ理由がなければ、止まってい�
     const held = row(patch);
     return reservationProceeds(held, { messages: [held], paused: false, stops: [], waiting });
   };
-  assert.deepEqual([proceeds({}, null), proceeds({}, "busy"), proceeds({ stage: "making" }, null), proceeds({ stage: "moved" }, null), proceeds({ stage: "moved" }, "trust")], [false, true, true, true, false]);
+  assert.deepEqual([proceeds({}, null), proceeds({}, "busy"), proceeds({ stage: "making" }, null), proceeds({ stage: "moved" }, null), proceeds({ stage: "moved" }, "trust"), proceeds({ stage: "moved" }, "busy")], [false, true, true, false, false, true]);
 });
 
 test("待つ理由ごとに、進めるボタンの名前を変える（作りかけがあれば、起動し直したあともやり直す）", () => {
@@ -66,9 +66,28 @@ test("別の指示が作業中の間は、進めるボタンを押せない", ()
 });
 
 test("移り終えて信頼の答えを待つ間は、送らずに外すだけを出す", () => {
-  const trust = view({ stage: "moved" }, { queue: { waiting: "trust" } });
+  const trust = view({ stage: "moved" }, { queue: { waiting: "trust", handoff_held: false } });
   assert.match(trust.text, /信頼の確認に答えると送ります/);
   assert.deepEqual([trust.start, trust.cancel], [null, "送らずに外す"]);
+});
+
+test("移り終えた予約: 送るきっかけがなくなっていれば［送る］を出し、ノートの準備などを待っていれば理由を出す", () => {
+  const idle = view({ stage: "moved" });
+  assert.deepEqual([idle.text, idle.start?.label, idle.cancel], [`${LABEL}へ移りましたが、まだ送っていません`, "送る", "送らずに外す"]);
+  const note = view({ stage: "moved" }, { queue: { waiting: "note", handoff_held: false } });
+  assert.deepEqual([note.text, note.start], [`${LABEL}へ移りました。ノートの準備が終わるまで待っています`, null]);
+  assert.equal(view({ stage: "moved" }, { working: true, queue: { waiting: "busy", handoff_held: false } }).start, null);
+});
+
+test("AI の引き継ぎの用意ができるまでは、どの理由で待っていても進めるボタンを出さない。用意ができていれば、前に圧縮・消去があっても出す", () => {
+  const held = { waiting: "reservation", handoff_held: true } as const;
+  for (const patch of [{ wait: "stopped" }, { wait: "failed" }, { wait: "restarted" }, { wait: "unsent", stage: "moved" }] as const) {
+    const stuck = view(patch, { queue: held });
+    assert.deepEqual([stuck.start, stuck.cancel !== null], [null, true]);
+    assert.match(stuck.text, /AI の引き継ぎを確かめると、進められます$/);
+  }
+  assert.equal(view({}, { queue: { waiting: "paused", handoff_held: true } }).start, null);
+  assert.deepEqual([view({}, { ahead: 1, queue: { waiting: "handoff", handoff_held: false } }).start?.label], ["移って始める"]);
 });
 
 test("前に指示があるときだけ、追い越すことを確かめる", () => {
@@ -82,5 +101,7 @@ test("新しいチャットの初めの作業場所を用意している間だ�
   assert.equal(wait({ new_chat: true }, true)?.blocked, true);
   // いまあるチャットは、用意に入ってから（順番を待つ間は、いま送れる）
   assert.equal(wait({ stage: "making" })?.blocked, false);
+  // 起動し直した・片付けられなかった作りかけは動いていないので、いまの場所ですぐ送れる
+  assert.deepEqual([wait({ stage: "making", wait: "restarted" }), wait({ stage: "made", wait: "failed" })], [null, null]);
   assert.deepEqual([wait({}), wait({ new_chat: true, stage: "moved" }), movingSendWait({ messages: [], paused: false })], [null, null, null]);
 });

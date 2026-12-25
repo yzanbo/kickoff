@@ -137,7 +137,7 @@ const EVENTS: Record<RunEvent["type"], RunEvent[]> = {
     { type: "reserved_ended", id: "予約", end: { how: "stale", notice: "古い依頼です" } },
     { type: "reserved_ended", id: "もうない予約", end: { how: "moved", closing: false } },
   ],
-  reserved_cleaned: [{ type: "reserved_cleaned", id: "予約", error: null, back: "stopped", notice: null }],
+  reserved_cleaned: [{ type: "reserved_cleaned", id: "予約", error: null, notice: null }],
   reserved_stale: [{ type: "reserved_stale", id: "予約", notice: "古い依頼" }],
   reserved_trust: [{ type: "reserved_trust" }],
   reserved_unsent: [{ type: "reserved_unsent", error: null }],

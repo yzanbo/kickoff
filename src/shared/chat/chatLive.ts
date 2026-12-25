@@ -66,6 +66,8 @@ export interface QueueState {
   now: QueuedMessage[];
   /** 列の頭が待っている理由（列が空・待っていなければ null） */
   waiting: QueueWaitReason | null;
+  /** AI の引き継ぎの用意ができていないので、作業場所を移す予約を進められないか（waiting の "handoff" は、用意ができていても、頭が圧縮・消去なら付く） */
+  handoff_held: boolean;
   /** 作業の終わりにすぐ行う圧縮・消去（列の頭の予約。なければ null） */
   reserved: QueueAction | null;
   /** 送信待ちから取り出して送っている途中の指示（発言を記録するまで。画面は送信待ちの下に「送信中…」で出す） */
@@ -144,7 +146,7 @@ export interface LiveCompaction {
 }
 
 /** 送信待ちが空で、待っていない様子 */
-export const EMPTY_QUEUE_STATE: QueueState = { messages: [], paused: false, stops: [], waiting_edit: false, now: [], waiting: null, reserved: null, sending: [], note_wait: null };
+export const EMPTY_QUEUE_STATE: QueueState = { messages: [], paused: false, stops: [], waiting_edit: false, now: [], waiting: null, handoff_held: false, reserved: null, sending: [], note_wait: null };
 
 /** 何も起きていない作業中の様子（画面の既定・テストの元。status はまだ知らない間の completed） */
 export const EMPTY_CHAT_LIVE: ChatLive = {

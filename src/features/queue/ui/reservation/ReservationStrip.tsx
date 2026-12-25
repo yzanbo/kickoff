@@ -1,8 +1,7 @@
 import "./reservation.css";
 import { GitBranch } from "lucide-react";
-import type { QueueState } from "@shared/chat/chatLive";
 import type { ReservedRow } from "@shared/chat/reservation";
-import { overtakeNote, RESERVATION_BUSY_NOTE, reservationViewOf } from "@shared/chat/reservationView";
+import { overtakeNote, RESERVATION_BUSY_NOTE, reservationViewOf, type ReservationContext } from "@shared/chat/reservationView";
 import { chatQueueApi } from "@/features/chat/ui";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { confirm } from "@/foundation/ui/kit/ask";
@@ -19,7 +18,7 @@ export function ReservationStrip({
   row,
   ahead,
   working,
-  waiting,
+  queue,
 }: {
   chatId: number;
   projectId: number;
@@ -28,11 +27,10 @@ export function ReservationStrip({
   ahead: number;
   /** 別の指示が作業中か */
   working: boolean;
-  /** 送信待ちの頭が待っている理由 */
-  waiting: QueueState["waiting"];
+  queue: ReservationContext["queue"];
 }) {
   const action = useAction<"start" | "cancel">();
-  const view = reservationViewOf(row, { queue: { waiting }, ahead, working });
+  const view = reservationViewOf(row, { queue, ahead, working });
   const start = () =>
     void action.run("start", async () => {
       const fix = view.start?.kind === "retry" ? await askRetry(projectId, row) : undefined;
