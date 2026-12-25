@@ -12,10 +12,10 @@ import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { chatSidePanel } from "@/features/chat/ui";
-import { chatComposerDraft, readNewChatDrafts } from "@/features/composer/ui";
+import { chatComposerDraft, createNewChatDraft, readNewChatDrafts } from "@/features/composer/ui";
 import { chatTab, draftScope, openTab, panelStateOf, type PanelTab } from "@/features/panel/ui";
 import { startDraftWindows } from "./draftWindows";
-import { kinds, marked, PANEL, settled, start, toChat, toScreen } from "./testing";
+import { draftedFiles, kinds, marked, PANEL, settled, start, toChat, toScreen, uploading } from "./testing";
 
 installMemoryStorage();
 
@@ -135,4 +135,21 @@ test("右の欄の中身も下書きの右の欄へ戻す。ほかのウィン�
   publishServerEvent({ type: "returned_draft", draft: toScreen() });
   await settled();
   assert.deepEqual([panelStateOf(side).tabs, panelStateOf(chatSidePanel(5)).tabs], [[], []]);
+});
+
+test("チャットのタブを別ウィンドウへ移していても、このウィンドウで続いているアップロードは、受け取ったウィンドウの作った下書きへ入る", async () => {
+  for (const here of [MAIN_WINDOW_ID, "win"]) {
+    const { publish, rest, timers } = start({ here });
+    const finish = uploading();
+    publish(toScreen());
+    await settled();
+    // ほかのウィンドウが下書きを作って受け取った
+    createNewChatDraft(KEY, { projectId: 7 }, undefined, { text: "作って" });
+    rest.clear();
+    await pass(timers);
+    assert.deepEqual(draftedFiles(), [null], here);
+    await finish();
+    assert.deepEqual([draftedFiles(), chatComposerDraft(5).read().attachments], [["図"], []], here);
+    localStorage.clear();
+  }
 });
