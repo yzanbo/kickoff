@@ -8,7 +8,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import type { WorktreeHow, WorktreeMaking } from "@/foundation/core/workplace/kit";
 import { assertBranchName, branchMatcher, gitPrefix, hasRef, isIgnored, shaOf } from "@/foundation/core/workplace/reads";
-import { branchesInUse, forgetWorktrees, listWorktrees, repoTop, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
+import { branchesInUse, forgetWorktrees, listWorktrees, repoTop, WORKTREE_TIMEOUT_MS, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import { branchTaken, originChanged, type WorktreeOrigin } from "./bases/origin";
 
 /** 新しいワークツリーへ、本体から写すフォルダ（Git で無視していて、作り直すのに時間がかかるもの） */
@@ -94,7 +94,7 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
   // ブランチは先に作る（worktree add の -b だと、断られたとき、ほかが同じ名前で作ったのか、作ったあとで失敗したのかを見分けられない）
   const branched = !exists && sha !== null;
   if (branched) await makeBranch(repo, branch, sha, () => making?.onMaking?.(null));
-  await git(repo).run(["worktree", "add", ...(exists || branched ? [target, branch] : ["-b", branch, target])]);
+  await git(repo, { timeout: WORKTREE_TIMEOUT_MS }).run(["worktree", "add", ...(exists || branched ? [target, branch] : ["-b", branch, target])]);
   forgetWorktrees(repo);
   making?.signal?.throwIfAborted();
   const top = await repoTop(repo);

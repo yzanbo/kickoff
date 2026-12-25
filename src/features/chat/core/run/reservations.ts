@@ -1,8 +1,7 @@
 // 殻の受け手のうち、作業場所を移してから送る予約: 用意を動かす・途中で止める・作りかけを片付ける・予約する・始める・やめる。
 // いつ動くかは純粋な machine/reservation.ts・reservationEvents.ts が決め、どう用意して移すかは登録された ReservedMover が決める
 import { newMessage, type Outbox } from "@shared/chat/outbox";
-import { localRef } from "@shared/foundation/worktreeBase";
-import { isMoveRow, isUnplaced, newReservation, newWorktreeLabel, reservedRowOf, type MoveReservation, type ReservedPlace, type ReservedRow, type ReserveMoveBody, type StatusBefore } from "@shared/chat/reservation";
+import { isMoveRow, isUnplaced, newReservation, reservedRowOf, type MoveReservation, type ReservedRow, type ReserveMoveBody, type StatusBefore } from "@shared/chat/reservation";
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Attachment, Chat, QueuedMessage, QueueGateMeta } from "@shared/chat/types";
 import type { RunOptionsPatch } from "@shared/settings/types";
@@ -14,6 +13,7 @@ import { tx } from "@/foundation/core/db/tx";
 import { writeAndNotify } from "@/foundation/core/db/writeAndNotify";
 import { Conflict } from "@/foundation/core/errors";
 import { settleWork } from "@/foundation/core/lingering";
+import { reservedPlaces } from "./reservedPlaces";
 import { requireMover, reservedWork } from "./reservedWork";
 import { leavesEmptyChat, returnDraft } from "./returnDraft";
 import type { RunShell } from "./shell";
@@ -67,7 +67,7 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
     return { status: status === "running" ? "completed" : status, error: chat?.error ?? null, failure_handling: chat?.failure_handling ?? null };
   };
 
-  const { make, clean } = reservedWork(shell, { rowOf, statusOf, closing: () => closing });
+  const { make, clean, leave } = reservedWork(shell, { rowOf, statusOf, closing: () => closing });
 
   /** 予約を足せるか（待ちを挟まずに、足す直前にも見る） */
   const requireReservable = (chatId: number) => {
@@ -85,16 +85,7 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
     }
   };
 
-  /** ほかの予約が、同じ名前のワークツリーを作ろうとしていないか（macOS のフォルダは大文字・小文字を分けない） */
-  const requireFreeName = (to: ReservedPlace, own: number | null) => {
-    if (to.kind !== "new" || to.path === null) return;
-    const folder = to.path.toLowerCase();
-    const taken = store.outbox.reservations().some(({ chatId, row }) => chatId !== own && row.move.to.kind === "new" && row.move.stage !== "moved" && row.move.to.path?.toLowerCase() === folder);
-    if (taken) throw new Conflict(`「${to.branch}」は、ほかの予約で使っています。別の名前にしてください`);
-  };
-
-  /** まだ移っていない予約のすべて（読み込んでいないチャットのものも） */
-  const waitingRows = () => store.outbox.reservations().flatMap(({ chatId, row: { move } }) => (move.stage === "moved" ? [] : [{ chatId, move }]));
+  const { requireFreeName, ...places } = reservedPlaces(shell, rowOf);
 
   const requireProject = (chat: Chat) => {
     const project = store.projects.get(chat.project_id);
@@ -189,19 +180,7 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
 
     reservationOf: rowOf,
 
-    /** 予約が使うブランチ（元に選んだものと、取り出す・作りかけのもの。まだ移っていない予約だけ） */
-    rowBases: (): { chatId: number; ref: string }[] =>
-      waitingRows().flatMap(({ chatId, move: { to, work } }) => [...(to.base?.kind === "branch" ? [{ chatId, ref: to.base.ref }] : []), ...(to.kind === "new" && to.branch !== null && (work !== null || to.base?.kind === "checkout") ? [{ chatId, ref: localRef(to.branch) }] : [])]),
-
-    /** 元に選んだブランチの名前が変わったら、予約も新しい名前にする */
-    renameRowBase(chatId: number, from: string, to: string): void {
-      const row = rowOf(chatId);
-      if (row?.move.to.base?.kind !== "branch" || row.move.to.base.ref !== from) return;
-      const base = { kind: "branch", ref: to } as const;
-      shell.dispatch(chatId, { type: "reserved_progress", id: row.id, patch: { to: { ...row.move.to, base, label: newWorktreeLabel(row.move.to.branch ?? "", base) } } });
-    },
-
-    plannedFolders: () => waitingRows().flatMap(({ chatId, move }) => (move.to.path === null ? [] : [{ chatId, folder: move.to.path, newBranch: move.to.kind === "new" ? move.to.branch : null }])),
+    ...places,
 
     /** 移す先を確かめる（新しいチャットを作る前にも。作ってから断らないため） */
     async planMove(chat: Chat | null, project: Parameters<ReservedMover["plan"]>[0], body: ReserveMoveBody): Promise<PlannedMove> {
@@ -242,6 +221,8 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
       shell.requireChat(chatId);
       shell.run(chatId, { type: "reserved_cancel", id });
     },
+
+    leaveReservation: leave,
 
     /** 頼んだときの依頼でなくなった予約を外す（印を登録した機能が、変わったのに気づいたとき。notice は会話に残す文。用意の途中なら、送る直前の照らし合わせに任せる） */
     dropOutdated(chatId: number, id: string, notice: string): void {

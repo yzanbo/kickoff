@@ -11,13 +11,13 @@ import { colors, ui } from "../ui/theme";
 /** 予約の操作（どれも行の ID を渡す。別の画面で変わったあとの予約には効かせない） */
 export interface ReservationActions {
   start: (id: string) => Promise<unknown>;
-  cancel: (id: string) => Promise<unknown>;
+  cancel: (id: string, leave?: boolean) => Promise<unknown>;
 }
 
 /** 前に指示が残っているときは、カードが確かめてから呼ぶ（なので confirmed を付ける） */
 export const reservationActions = ({ api }: HostSession["client"], chatId: number): ReservationActions => ({
   start: (id) => api("POST /api/chats/:chatId/reservation/start", { params: { chatId }, body: { id, confirmed: true } }),
-  cancel: (id) => api("POST /api/chats/:chatId/reservation/cancel", { params: { chatId }, body: { id } }),
+  cancel: (id, leave = false) => api("POST /api/chats/:chatId/reservation/cancel", { params: { chatId }, body: { id, ...(leave ? { leave } : {}) } }),
 });
 
 export function ReservationCard({ row, ahead, waiting, working, actions }: { row: ReservedRow; ahead: number; waiting: QueueState["waiting"]; working: boolean; actions: ReservationActions | null }) {
@@ -29,7 +29,7 @@ export function ReservationCard({ row, ahead, waiting, working, actions }: { row
       .catch((e: unknown) => Alert.alert(failed, e instanceof Error ? e.message : String(e)))
       .finally(() => setAsking(false));
   };
-  const { start, cancel } = view;
+  const { start, cancel, leave } = view;
   const begin = () => {
     const send = () => run("進められませんでした", () => actions!.start(row.id));
     const note = overtakeNote(ahead);
@@ -63,6 +63,11 @@ export function ReservationCard({ row, ahead, waiting, working, actions }: { row
           {cancel !== null && (
             <Pressable onPress={() => run("やめられませんでした", () => actions.cancel(row.id))} disabled={asking} style={[ui.button, { opacity: asking ? 0.5 : 1 }]}>
               <Text style={ui.buttonText}>{cancel}</Text>
+            </Pressable>
+          )}
+          {leave !== null && (
+            <Pressable onPress={() => run("外せませんでした", () => actions.cancel(row.id, true))} disabled={asking} style={[ui.button, { opacity: asking ? 0.5 : 1 }]}>
+              <Text style={ui.buttonText}>{leave}</Text>
             </Pressable>
           )}
         </View>

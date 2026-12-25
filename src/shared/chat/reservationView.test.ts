@@ -41,6 +41,15 @@ test("待つ理由ごとに、進めるボタンの名前を変える（作り�
   assert.equal(view({ wait: "failed", error: "だめ" }).error, "だめ");
 });
 
+test("作りかけを片付けられなかったときだけ、片付けずに外すボタンを足す（取りやめている間は出さない）", () => {
+  for (const wait of ["stopped", "failed", "restarted"] as const) {
+    const stuck = view({ wait, stage: "making", cleanup_failed: true, error: "調べられません" });
+    assert.deepEqual([stuck.start?.label, stuck.cancel, stuck.leave, stuck.error], ["やり直す", "やめる", "片付けずに外す", "調べられません"]);
+    assert.equal(view({ wait, stage: "making" }).leave, null);
+  }
+  assert.equal(view({ wait: "cancelling", cleanup_failed: true }).leave, null);
+});
+
 test("別の指示が作業中の間は、進めるボタンを押せない", () => {
   assert.equal(view({ wait: "stopped" }, { working: true }).start?.blocked, true);
   assert.equal(view({ wait: "stopped" }).start?.blocked, false);

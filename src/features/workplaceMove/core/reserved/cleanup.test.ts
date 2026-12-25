@@ -8,7 +8,7 @@ import { commitFile, gitIn } from "@/foundation/core/testing/gitRepo";
 import { worktreePathFor } from "@/foundation/core/workplace/worktrees";
 import { chatOf } from "@/features/chat/core/testing";
 import { mainChat } from "@/features/workplaceMove/core/testing";
-import { cleanupWork } from "./cleanup";
+import { cleanupWork, leaveWork } from "./cleanup";
 import { makeSteps } from "./run";
 import { readWork, type MoveWork } from "./work";
 
@@ -136,4 +136,34 @@ test("元の場所へ戻せない変更があれば、退避もワークツリ�
   assert.match(note ?? "", /退避「kickoff-carry-[^」]+」に残してあります[\s\S]*ワークツリー（feat\/x）も残しました/);
   assert.equal(t.read("a.txt"), "ほかのチャットの変更\n");
   assert.ok(fs.existsSync(t.folder));
+});
+
+test("消せなかったら済んだことにせず、情報を残す。途中まで消えていても、もう一度片付ければ続きから消せる", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { carry: false });
+  // 利用者がロックしたワークツリーは消せない
+  t.git("worktree", "lock", "--reason", "使う", t.folder);
+  assert.deepEqual(await t.clean(), { note: "移すために作ったワークツリー（feat/x）を消せませんでした", done: false });
+  t.git("worktree", "unlock", t.folder);
+  // 消している途中で切れたところ
+  t.git("worktree", "lock", "--reason", "kickoff-removing", t.folder);
+  fs.rmSync(path.join(t.folder, "a.txt"));
+  assert.deepEqual([await t.clean(), t.branches(), fs.existsSync(t.folder)], [CLEAN, "", false]);
+});
+
+test("ワークツリーの一覧にないフォルダが残っていたら、消さずに場所を知らせる（空なら消す）", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { stopAt: () => true });
+  fs.mkdirSync(t.folder, { recursive: true });
+  assert.deepEqual([await t.clean(), fs.existsSync(t.folder)], [CLEAN, false]);
+  fs.mkdirSync(t.folder);
+  fs.writeFileSync(path.join(t.folder, "a.txt"), "a\n");
+  const { note, done } = await t.clean();
+  assert.deepEqual([done, note?.includes(t.folder), fs.existsSync(t.folder)], [true, true, true]);
+});
+
+test("片付けずに外すときは、ワークツリーと変更の場所を伝え、あとで利用者が消せるように印を外す", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { change: (repo) => fs.writeFileSync(path.join(repo, "a.txt"), "mine\n") });
+  t.git("worktree", "lock", "--reason", "kickoff-removing", t.folder);
+  const text = await leaveWork(t.repo, t.work);
+  assert.ok(text.includes(t.folder) && text.includes(t.work.carry!.tag), text);
+  assert.doesNotMatch(t.git("worktree", "list", "--porcelain"), /locked/);
 });

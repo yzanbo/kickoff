@@ -13,7 +13,7 @@ import { git, nulList } from "@/foundation/core/workplace/git";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { shaOf } from "@/foundation/core/workplace/reads";
 import { dropStash } from "@/foundation/core/workplace/stashes";
-import { isHalfMade, listWorktrees, removeWorktree } from "@/foundation/core/workplace/worktrees";
+import { cutOffWorktree, listWorktrees, releaseRemoving, removeWorktree } from "@/foundation/core/workplace/worktrees";
 import type { RunningTerminalsPort } from "@/features/workplaceMove/core/target";
 import { stateMark, type MoveWork, type WorkCarry } from "./work";
 
@@ -100,7 +100,9 @@ const leftNote = (branch: string) => `移すために作ったワークツリー
 
 const keptNote = (branch: string) => `移すために作ったワークツリー（${branch}）は、そのあとで使われているか、中身が変わっているので、消さずに残しました。要らなければ片付けてください`;
 
-const failedNote = (branch: string) => `移すために作ったワークツリー（${branch}）を消せなかったので、残っているかもしれません。要らなければ片付けてください`;
+const failedNote = (branch: string) => `移すために作ったワークツリー（${branch}）を消せませんでした`;
+
+const folderNote = (folder: string) => `作りかけのフォルダが残っています: ${folder}（中を確かめて、要らなければ消してください）`;
 
 const existingNote = (branch: string) => `もとからあるブランチ「${branch}」を使っていたので、ワークツリーもブランチも消さずに残しました`;
 
@@ -114,24 +116,28 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, 
     return { note: `移すために作ったワークツリー（${branch}）を調べられませんでした`, done: false };
   }
   const kept = { note: keptNote(branch), done: true };
-  const failed = { note: failedNote(branch), done: true };
+  // 情報を残し、あとでもう一度消せるようにする
+  const failed = { note: failedNote(branch), done: false };
   const tip = await shaOf(repo, localRef(branch));
   const made = list.find((w) => w.path === folder);
   // 別のブランチに切り替えて使っている
   if (made && made.branch !== branch) return kept;
   if (!made) {
-    if (tip === null) return CLEAN;
+    const rest = await restFolder(folder);
+    if (tip === null) return rest;
     // ブランチを作った直後か、ワークツリーだけ消したところで止まった（残すと、同じ名前でやり直せない）
     if (tip !== work.sha || list.some((w) => w.branch === branch) || (await reserved(deps, repo, branch, own))) return kept;
     return git(repo)
       .run(["branch", "-D", branch])
       .then(
-        () => CLEAN,
+        () => rest,
         () => failed,
       );
   }
-  const halfMade = !work.ready && (await isHalfMade(repo, made.root).catch(() => false));
-  const same = work.ready ? work.mark !== null && (await stateMark(folder)) === work.mark : tip === work.sha && (halfMade || (await onlyOwnFiles(deps, made.root)));
+  const cut = await cutOffWorktree(repo, made.root).catch(() => null);
+  const halfMade = !work.ready && cut === "adding";
+  // 前に消し始めたものは、そのとき手が入っていないのを確かめてある（欠けているのは、消しかけだから）
+  const same = cut === "removing" ? tip === work.sha : work.ready ? work.mark !== null && (await stateMark(folder)) === work.mark : tip === work.sha && (halfMade || (await onlyOwnFiles(deps, made.root)));
   if (!same || (await reserved(deps, repo, branch, own))) return kept;
   // 待ちを挟まない確かめは、消す直前に行う
   if (inUse(deps, made.root) || deps.moveBases.movingTo(made.root, own) !== null || (deps.terminals()?.in(folder, null) ?? []).length > 0) return kept;
@@ -139,6 +145,21 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, 
     () => CLEAN,
     () => failed,
   );
+}
+
+/** ワークツリーの一覧にないのに残ったフォルダ（作る途中で Git が強制終了したときなど）。誰のものか確かめられないので、空のときだけ消す */
+async function restFolder(folder: string): Promise<CleanupResult> {
+  await fs.promises.rmdir(folder).catch(() => {});
+  return fs.existsSync(folder) ? { note: folderNote(folder), done: true } : CLEAN;
+}
+
+/** 片付けずにあきらめる（［片付けずに外す］・もう一度片付ける機会のないとき）。残っているかもしれないものの場所を伝える文を返す */
+export async function leaveWork(repo: string, { how, branch, folder, carry }: MoveWork): Promise<string> {
+  await releaseRemoving(repo, folder).catch(() => {});
+  return [
+    `${how === "branched" ? "移すために作った" : "使っていた"}ワークツリー（${branch}）が残っているかもしれません: ${folder}`,
+    ...(carry ? [`持っていこうとした変更が元の場所（${carry.dir}）になければ、履歴の退避「${carry.tag}」に残っています`] : []),
+  ].join("。");
 }
 
 const reserved = async ({ moveBases }: CleanupDeps, repo: string, branch: string, own: number | undefined) => (await moveBases.reservedBy(repo, [localRef(branch)], own)) !== null;

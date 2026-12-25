@@ -126,6 +126,12 @@ test("待っている予約の［やめる］: 作りかけがなければその
   assert.deepEqual([kinds(asked.effects), at(asked.s)], [["clean_reserved"], "making:cancelling"]);
   assert.deepEqual(kinds(run(asked.s, [start]).effects), ["reject:409"]);
   assert.equal(at(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: "調べられません", back: "restarted", notice: null }]).s), "making:restarted");
+  // 片付けに失敗したあとだけ、片付けずに外せる（やり直したら、また片付けてから）
+  const leave: RunEvent = { type: "reserved_cancel", id: "予約", leave: "残した場所" };
+  assert.deepEqual(kinds(run(left, [leave]).effects), ["clean_reserved"]);
+  const stuck = run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: "調べられません", back: "restarted", notice: null }]).s;
+  assert.deepEqual([kinds(run(stuck, [cancel]).effects), kinds(run(stuck, [leave]).effects)], [["clean_reserved"], ["record", "gone:cancelled"]]);
+  assert.equal(reservedRowOf(run(stuck, [start]).s.outbox.later)?.move.cleanup_failed, false);
   assert.deepEqual(texts(run(asked.s, [{ type: "reserved_cleaned", id: "予約", error: null, back: "restarted", notice: null }]).s), []);
 });
 

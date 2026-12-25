@@ -41,7 +41,7 @@ export function ReservationStrip({
       if (note !== null && !(await confirm({ title: "先に移りますか？", message: `${note}。止めたまま残し、予約だけを先に動かします。`, confirmLabel: view.start?.label }))) return;
       await chatQueueApi("POST /api/chats/:chatId/reservation/start", { params: { chatId }, body: { id: row.id, confirmed: true, ...(fix ? { fix } : {}) } });
     });
-  const cancel = () => void action.run("cancel", () => chatQueueApi("POST /api/chats/:chatId/reservation/cancel", { params: { chatId }, body: { id: row.id } }));
+  const cancel = (leave = false) => void action.run("cancel", () => chatQueueApi("POST /api/chats/:chatId/reservation/cancel", { params: { chatId }, body: { id: row.id, ...(leave ? { leave } : {}) } }));
   return (
     <div className="reservation-strip" role="status">
       <span className="reservation-icon" aria-hidden>
@@ -58,8 +58,13 @@ export function ReservationStrip({
           </button>
         )}
         {view.cancel !== null && (
-          <button type="button" className="btn" data-size="sm" disabled={action.busy !== null} onClick={cancel}>
+          <button type="button" className="btn" data-size="sm" disabled={action.busy !== null} onClick={() => cancel()}>
             {view.cancel}
+          </button>
+        )}
+        {view.leave !== null && (
+          <button type="button" className="btn" data-size="sm" title="残っているかもしれないワークツリーと変更の場所を、会話に残します" disabled={action.busy !== null} onClick={() => cancel(true)}>
+            {view.leave}
           </button>
         )}
       </span>

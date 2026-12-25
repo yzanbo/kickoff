@@ -14,7 +14,7 @@ import { dropStash } from "@/foundation/core/workplace/stashes";
 import { carryLabel, carryRecord } from "@/features/workplaceMove/core/carry";
 import type { WorkplaceMoveSteps } from "@/features/workplaceMove/core/move";
 import type { WorkplaceMoveInput } from "@/features/workplaceMove/core/moveChats";
-import { cleanupWork, type CleanupDeps } from "./cleanup";
+import { cleanupWork, leaveWork, type CleanupDeps } from "./cleanup";
 import { stateMark, type MoveWork } from "./work";
 
 export interface MakeDeps extends CleanupDeps {
@@ -103,6 +103,8 @@ export function makeSteps(deps: MakeDeps, plan: MakePlan, { signal, save, leave 
       if (work === null || leave?.()) return null;
       const { note, done } = await cleanupWork(deps, project, work, plan.chat.id);
       if (done) put(null);
+      // 控える先がなければ、もう一度片付ける機会がない
+      else if (!save) return [note, await leaveWork(project.repo_path, work)].filter(Boolean).join("。");
       return note;
     },
   };

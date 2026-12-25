@@ -15,6 +15,8 @@ export interface ReservationView {
   start: { kind: ReservationStart; label: string; blocked: boolean } | null;
   /** やめるボタンの名前（もう取りやめている途中なら null） */
   cancel: string | null;
+  /** 作りかけを片付けずに外すボタンの名前（［やめる］で片付けられなかったときだけ） */
+  leave: string | null;
 }
 
 export interface ReservationContext {
@@ -64,7 +66,7 @@ export function reservationViewOf(row: ReservedRow, { queue, ahead, working }: R
   const { wait, stage } = move;
   const place = move.to.label;
   const start = (kind: ReservationStart) => ({ start: { kind, label: kind === "start" && move.move_only ? "いま移る" : START_LABELS[kind], blocked: working } });
-  const view = (text: string, rest: Partial<ReservationView> = {}): ReservationView => ({ text, working: false, error: move.error, start: null, cancel: "やめる", ...rest });
+  const view = (text: string, rest: Partial<ReservationView> = {}): ReservationView => ({ text, working: false, error: move.error, start: null, cancel: "やめる", leave: null, ...rest });
 
   if (wait === "cancelling") return view("取りやめています…", { working: true, error: null, cancel: null });
   if (stage === "moved") {
@@ -72,6 +74,7 @@ export function reservationViewOf(row: ReservedRow, { queue, ahead, working }: R
     if (wait === "unsent") return view(`${place}へ移りましたが、まだ送っていません`, { cancel, ...start("send") });
     return view(queue.waiting === "trust" ? `${place}へ移りました。信頼の確認に答えると送ります` : `${place}へ移りました。まもなく送ります`, { cancel });
   }
+  if (move.cleanup_failed && wait !== null) return view(`${place}へ移る予約の作りかけを、片付けられませんでした`, { ...start("retry"), leave: "片付けずに外す" });
   if (wait === "failed") return view(`${place}へ移れませんでした`, start("retry"));
   // 作りかけが残っていれば、片付けてから作り直す
   if (wait === "restarted") return view(`アプリを起動し直したので、${place}へ移る予約を止めています`, start(stage === "waiting" ? "start" : "retry"));

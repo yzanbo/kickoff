@@ -12,7 +12,7 @@
 | 所 | 持つもの |
 |---|---|
 | `chat/core/run/machine/reservation.ts`・`reservationEvents.ts` | いつ動くか・待つか・後ろの指示を止めるか（純粋） |
-| `chat/core/run/reservations.ts`・`reservedWork.ts` | 裏の用意を始める・止める・終わりを状態へ返す、行の保存、同じ名前の確かめ |
+| `chat/core/run/reservations.ts`・`reservedWork.ts`・`reservedPlaces.ts` | 裏の用意を始める・止める・終わりを状態へ返す、行の保存、同じ名前の確かめと元のブランチの守り |
 | `chat/core/reservedMover.ts` | 用意・移す・片付けの登録先 `ReservedMover`（chat はワークツリーを知らない） |
 | `chat/core/routes/queue.ts` | 進める・やめるルート（`…/reservation/start`・`…/cancel`。`id` が違えば断る） |
 | `@shared/chat/reservationView.ts`・`queue/ui/reservation/` | 行の文とボタン（スマホと共通）・Mac の画面の行。スマホの行は `mobile/src/chat/ReservationCard.tsx` |
@@ -49,6 +49,8 @@
 ## 決まり
 - **勝手に元の場所で送らない**: 用意に失敗した・前の作業が止まった・起動し直した予約は、人が答えるまで動かない。起動したときは、一時停止や線に関係なく聞く（`gates.restart` の `reserved`）。
 - **やめると元に戻る**: 持っていった変更を先に元の場所へ戻し、戻せたときだけ、作ったままで手の入っていないワークツリーとブランチを消す。戻せなければ残して知らせる。もとからあったブランチは消さない（`MoveWork.how`）。
+- 片付けられなければ（外付けのディスクが外れている・Git が切れたなど）済んだことにせず、作りかけの情報 `work` を残す。［やめる］で失敗したら `cleanup_failed` を付け、［片付けずに外す］（`leaveReservation`）も出す。残っているかもしれないワークツリーと変更の場所を会話に書いて外す。
+- ワークツリーを作る・消す Git は 10 分待つ（`WORKTREE_TIMEOUT_MS`）。消し始めに Git のロックで印を付け（`kickoff-removing`）、途中で切れても続きから消す（`cutOffWorktree`）。もう消さないなら印を外す（`releaseRemoving`）。
 - 行を外す保存と、印を登録した機能の戻し（`ChatQueueGate.onCancelled`）は 1 つのトランザクションで書く。
 - 会話を写し始めたら（`locked`）取り消せない。アプリの終了では片付けず、行も段階もそのまま残す（次の起動で人に聞く）。
 - 予約の後ろの指示は、予約をやめた・失敗したときに止める（移った先のつもりで書いた指示を、元の場所で動かさない）。

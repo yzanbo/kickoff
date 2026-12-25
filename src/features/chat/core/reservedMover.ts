@@ -30,6 +30,8 @@ export interface ReservedMover {
   run(chat: Chat, move: MoveReservation, hooks: ReservedMoveHooks): Promise<void>;
   /** 作りかけの片付け。note = 残したものを伝える文。done が false なら、調べられなかった（work を残し、あとでもう一度片付ける） */
   cleanup(chat: Chat, move: MoveReservation): Promise<{ note: string | null; done: boolean }>;
+  /** 作りかけを片付けずにあきらめる。残っているかもしれないワークツリーと変更の場所を伝える文 */
+  leave(chat: Chat, move: MoveReservation): Promise<string>;
 }
 
 /** 用意に失敗した（fix = ［やり直す］で直せる所） */

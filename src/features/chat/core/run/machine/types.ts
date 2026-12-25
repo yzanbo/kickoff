@@ -270,8 +270,8 @@ export type RunEvent =
   | { type: "reserve"; item: ReservedRow }
   /** ［移って始める］［やり直す］［送る］（change: 直した移す先・変更を持っていくか。confirmed: 前の指示が移った先で動くことを確かめた） */
   | { type: "reserved_start"; id: string; change?: Partial<Pick<MoveReservation, "to" | "from" | "carry">>; confirmed: boolean }
-  /** ［やめる］［送らずに外す］ */
-  | { type: "reserved_cancel"; id: string }
+  /** ［やめる］［送らずに外す］（leave: ［片付けずに外す］で会話に残す文） */
+  | { type: "reserved_cancel"; id: string; leave?: string }
   /** 用意の進み（段階・作りかけの情報）・会話を写し始めた・移り終えた（DB には、移すのと同じトランザクションでもう書いてある）・用意が終わった */
   | { type: "reserved_progress"; id: string; patch: Partial<Pick<MoveReservation, "stage" | "work" | "to">> }
   | { type: "reserved_locked" }

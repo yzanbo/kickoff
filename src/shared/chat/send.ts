@@ -99,4 +99,6 @@ export interface ReservationStartBody {
 /** 予約をやめる（POST /api/chats/:chatId/reservation/cancel） */
 export interface ReservationCancelBody {
   id: string;
+  /** 作りかけを片付けられなかったとき、残したまま外す（［片付けずに外す］） */
+  leave?: boolean;
 }

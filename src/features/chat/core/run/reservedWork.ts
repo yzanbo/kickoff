@@ -94,5 +94,13 @@ export function reservedWork(shell: RunShell, { rowOf, statusOf, closing }: Rese
     shell.dispatch(chatId, { type: "reserved_cleaned", id: item.id, back, notice: outdated, error: left.done ? null : (left.note ?? "作りかけたワークツリーを片付けられませんでした") });
   };
 
-  return { make, clean };
+  /** ［片付けずに外す］: ［やめる］で片付けられなかった作りかけを残したまま、場所を会話に残して外す（もう片付けられなかった予約でなければ、ふつうにやめる） */
+  const leave = async (chatId: number, id: string): Promise<void> => {
+    const chat = shell.requireChat(chatId);
+    const move = rowOf(chatId)?.move;
+    const text = move?.cleanup_failed ? await requireMover(shell).leave(chat, move) : undefined;
+    shell.run(chatId, { type: "reserved_cancel", id, leave: text });
+  };
+
+  return { make, clean, leave };
 }

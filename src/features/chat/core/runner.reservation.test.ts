@@ -56,6 +56,7 @@ async function setup() {
       cleaned.push(move);
       return cleanup;
     },
+    leave: async (_chat, move) => `残したまま外しました（${String(move.work?.made)}）`,
   };
   runner.provide({ reservedMover: mover });
   const chat = await runner.start({ projectId: project.id, prompt: "はじめ" });
@@ -197,6 +198,7 @@ test("用意の途中でアプリを終える: 片付けず行も段階も変え
         throw new Error("ここまで");
       },
       cleanup: async () => (order.push("片付け"), { note: "ワークツリーを残しました", done: true }),
+      leave: () => Promise.reject(new Error("呼ばれないはず")),
     },
   });
   await settle();
@@ -241,9 +243,9 @@ test("予約は 1 件だけ。ほかのチャットの予約と同じ名前・AI
   await until(() => !runner.isBusy(id));
 });
 
-test("片付けられなければ、取り消しは断られ、作りかけの情報と予約が残る", async () => {
-  const { runner, id, making, runs, cleanup, row } = await setup();
-  await making();
+test("片付けられなければ、取り消しは断られ、作りかけの情報と予約が残る。片付けずに外せば、残したものを会話に書いて予約がなくなる", async () => {
+  const { runner, id, making, runs, cleanup, cleaned, row, notices } = await setup();
+  const rowId = await making();
   runs[0].make();
   runs[0].fail(new Error("移せません"));
   await until(() => !runner.isBusy(id));
@@ -251,7 +253,8 @@ test("片付けられなければ、取り消しは断られ、作りかけの�
   await assert.rejects(runner.cancelReservations([id]), /ディスクが見つかりません/);
   assert.deepEqual([row()?.move.wait, row()?.move.work], ["failed", WORK]);
   assert.throws(() => runner.requireNoReservation(id, "アーカイブ"), /予約があるチャットはアーカイブできません/);
-  Object.assign(cleanup, { note: null, done: true });
-  await runner.cancelReservations([id]);
-  assert.equal(row(), null);
+  assert.deepEqual([row()?.move.cleanup_failed, cleaned.length], [true, 1]);
+  await runner.leaveReservation(id, rowId);
+  assert.deepEqual([row(), cleaned.length, notices().at(-1)], [null, 1, "残したまま外しました（feat/x）"]);
+  runner.requireNoReservation(id, "アーカイブ");
 });

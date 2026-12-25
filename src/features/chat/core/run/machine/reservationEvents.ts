@@ -35,7 +35,7 @@ export function reservedStep(s: ChatRunState, e: ReservedEvent, env: Env, effect
     case "reserved_start":
       return startOf(s, e, env, effects);
     case "reserved_cancel":
-      return cancelReserved(s, e.id, effects);
+      return cancelReserved(s, e.id, effects, e.leave);
     case "reserved_progress":
       return patchReserved(s, e.id, e.patch);
     case "reserved_locked":
@@ -47,7 +47,7 @@ export function reservedStep(s: ChatRunState, e: ReservedEvent, env: Env, effect
     case "reserved_cleaned": {
       const row = rowOf(s, e.id);
       if (row?.move.wait !== "cancelling") return s;
-      if (e.error !== null) return patchReserved(s, e.id, { wait: e.back, error: e.error });
+      if (e.error !== null) return patchReserved(s, e.id, { wait: e.back, error: e.error, cleanup_failed: true });
       return e.notice === null ? removed(s, row, "cancelled", effects) : stale(s, row, e.notice, effects);
     }
     case "reserved_stale":
@@ -93,15 +93,15 @@ function startOf(s: ChatRunState, e: Extract<ReservedEvent, { type: "reserved_st
   s = { ...s, outbox: moveReservedTop(s.outbox, row.id) };
   if (row.move.stage === "moved") return parked(pumpLater(patchReserved(s, row.id, { wait: null, error: null }), env, effects));
   // 作りかけ（work）は、用意に入ってから片付ける
-  s = patchReserved(s, row.id, { ...e.change, stage: "waiting", wait: null, error: null, fix: null, before: null });
+  s = patchReserved(s, row.id, { ...e.change, stage: "waiting", wait: null, error: null, fix: null, before: null, cleanup_failed: false });
   return heldByNote(s, env) ?? beginReserved(s, rowOf(s, row.id)!, effects);
 }
 
 /**
  * ［やめる］［送らずに外す］・送信待ちから消した・用意の途中の停止。用意の途中なら止める合図を出し、済んだら消す。作りかけが残っていれば、片付けてから消す。
- * 会話を写し始めたあと・送っているところなら断る（戻せない）
+ * 会話を写し始めたあと・送っているところなら断る（戻せない）。leave = 片付けられなかった作りかけを、残したまま外すときに会話へ残す文
  */
-export function cancelReserved(s: ChatRunState, id: string, effects: Effect[]): ChatRunState {
+export function cancelReserved(s: ChatRunState, id: string, effects: Effect[], leave?: string): ChatRunState {
   if (s.sending?.item.id === id) return reject(s, effects, 409, "移り終わって送るところなので、やめられません");
   const row = rowOf(s, id);
   if (!row) return reject(s, effects, 404, MISSING);
@@ -112,6 +112,10 @@ export function cancelReserved(s: ChatRunState, id: string, effects: Effect[]): 
     return patchReserved({ ...s, phase: { ...s.phase, stopRequested: true } }, id, { wait: "cancelling" });
   }
   if (row.move.stage === "moved" || row.move.work === null) return removed(s, row, "cancelled", effects);
+  if (leave !== undefined && row.move.cleanup_failed) {
+    effects.push({ do: "record", kind: "notice", message: leave });
+    return removed(s, row, "cancelled", effects);
+  }
   return cleaning(s, row, null, effects);
 }
 
@@ -171,6 +175,6 @@ function endedOf(s: ChatRunState, { id, end }: Extract<ReservedEvent, { type: "r
     case "stale":
       return stale(s, row, end.notice, effects);
     case "cancelled":
-      return end.error === null ? removed(s, row, "cancelled", effects) : patchReserved(parked(s), id, { stage: "waiting", wait: "stopped", error: end.error });
+      return end.error === null ? removed(s, row, "cancelled", effects) : patchReserved(parked(s), id, { stage: "waiting", wait: "stopped", error: end.error, cleanup_failed: true });
   }
 }

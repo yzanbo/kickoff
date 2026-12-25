@@ -60,6 +60,8 @@ export interface MoveReservation {
   /** 作りかけの情報（登録した側だけが読む。まだ何も作っていなければ null） */
   work: Record<string, unknown> | null;
   before: StatusBefore | null;
+  /** ［やめる］で作りかけを片付けられなかった（片付けずに外すことを選べる） */
+  cleanup_failed?: boolean;
 }
 
 /** 予約するときに決めるもの（段階などは空で始まる） */

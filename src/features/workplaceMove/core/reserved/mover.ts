@@ -12,7 +12,7 @@ import type { WorkplaceMoveInput } from "@/features/workplaceMove/core/moveChats
 import { busyChatsIn, terminalLabel } from "@/features/workplaceMove/core/target";
 import { existingPlace, runningTerminals, type WorkplaceUserMoveDeps } from "@/features/workplaceMove/core/userMove";
 import { NotFound } from "@/foundation/core/errors";
-import { cleanupWork } from "./cleanup";
+import { cleanupWork, leaveWork } from "./cleanup";
 import { planReservedMove } from "./plan";
 import { makeSteps } from "./run";
 import { readWork } from "./work";
@@ -104,6 +104,11 @@ export function createReservedMover(deps: ReservedMoverDeps): ReservedMover {
     async cleanup(chat, move) {
       const work = readWork(move.work);
       return work === null ? { note: null, done: true } : cleanupWork(deps, projectOf(chat), work, chat.id);
+    },
+
+    async leave(chat, move) {
+      const work = readWork(move.work);
+      return `作りかけを片付けずに、予約を外しました${work === null ? "" : `。${await leaveWork(projectOf(chat).repo_path, work)}`}`;
     },
   };
 }

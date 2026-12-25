@@ -49,4 +49,4 @@ export const reserveMoveSchema = z.object({
 
 /** 作業場所を移す予約を進める・やめる（POST /api/chats/:id/reservation/start・cancel） */
 export const reservationStartSchema = z.object({ id: queueId, fix: reserveMoveSchema.optional(), confirmed: z.boolean().optional() }) satisfies z.ZodType<ReservationStartBody>;
-export const reservationCancelSchema = z.object({ id: queueId }) satisfies z.ZodType<ReservationCancelBody>;
+export const reservationCancelSchema = z.object({ id: queueId, leave: z.boolean().optional() }) satisfies z.ZodType<ReservationCancelBody>;

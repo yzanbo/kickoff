@@ -25,8 +25,9 @@ export function queueRoutes({ store, runner, chatParam }: Pick<ChatRouteDeps, "s
     },
     "POST /api/chats/:chatId/reservation/cancel": {
       body: reservationCancelSchema,
-      run: ({ chatId: chat, body }) => {
-        runner.cancelReservation(chat.id, body.id);
+      run: async ({ chatId: chat, body }) => {
+        if (body.leave) await runner.leaveReservation(chat.id, body.id);
+        else runner.cancelReservation(chat.id, body.id);
         return runner.publicQueue(chat.id);
       },
     },
