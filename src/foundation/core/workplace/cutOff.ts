@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileNames } from "@shared/foundation/fileNames";
+// HostPlatform を通すと、ワークツリーを作る・消す・使い回す呼び手のすべてが渡すことになるので、macOS のものを直に読む（ほかの OS を足すときは、ここで選び分ける）
 import { isFileOpen } from "@/foundation/core/platform/macos/openFiles";
 import { adminDirFor } from "./folderState";
 import { git, nulList, STATUS_ARGS, type GitRunOptions } from "./git";

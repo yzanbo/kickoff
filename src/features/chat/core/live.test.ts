@@ -171,3 +171,22 @@ test("作業場所の片付け中なら、予約を進められない印を付�
   const none = (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, later: [] } });
   assert.deepEqual([reservedQueue(() => {}, true).workplace_held, reservedQueue(() => {}).workplace_held, reservedQueue(none, true).workplace_held], [true, undefined, undefined]);
 });
+
+test("圧縮の作業でも、予約より前の送信待ちにふつうの指示が残っていれば、それが送られて終わるので予約も動く", () => {
+  const plain = newMessage(env, "前", {}, []);
+  const follows = (front: QueuedMessage[], now: QueuedMessage[] = []) =>
+    reservedQueue((r) => {
+      turn({ turn: "compact" })(r);
+      r.commit({ ...r.run, outbox: { ...r.outbox, later: [...front, ...r.outbox.later], now } });
+    }).reserved_follows === true;
+  assert.equal(follows([plain]), true);
+  // 圧縮・消去の行だけでは、頼んだ作業が終わったことにならない。預かりは、圧縮後指示の作業に足されることがあるので、動くとは言わない
+  assert.deepEqual([follows([{ ...plain, compact: true }]), follows([{ ...plain, clear: true }]), follows([], [plain])], [false, false, false]);
+});
+
+test("［移って始める］を押して準備を待つ予約の待つ理由: 一時停止・線・起動したときの確かめは見ずに、ノートの準備を出す", () => {
+  const note = (r: ChatRun) => r.commit({ ...r.run, gates: { ...r.run.gates, note: true } });
+  for (const hold of [boxOf({ paused: true }), boxOf({ stops: [0] }), asking(true)]) {
+    assert.equal(reservedQueue((r) => [moveOf({ wait: null, start_pressed: true }), hold, note].forEach((a) => a(r))).waiting, "note");
+  }
+});

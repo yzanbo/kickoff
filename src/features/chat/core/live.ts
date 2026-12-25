@@ -4,7 +4,7 @@ import { holdOf, isBusy, noCompaction, providerHandoffAllows, queuePaused, turnO
 import type { ChatRunState } from "@/features/chat/core/run/machine/types";
 import type { ChatLive, QueueState, WorkPhase } from "@shared/chat/chatLive";
 import { isQueueAction, queueActionOf } from "@shared/chat/queueActions";
-import { publicRow, reservedRowOf } from "@shared/chat/reservation";
+import { publicRow, reservedRowOf, skipsHold } from "@shared/chat/reservation";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 
 /** 画面に配る形 */
@@ -83,12 +83,15 @@ export function queueStateOf(runtime: ChatRun): QueueState {
 const runsToEnd = (s: ChatRunState): boolean => turnOf(s)?.stopRequested === false;
 
 /**
- * 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮だけの作業では動かない。利用者が止めた・起動したときの確かめで聞いている送信待ちなら、待つ理由が消えるだけで動かない）。
+ * 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮とその前後の指示の作業では動かないが、予約より前にふつうの指示が残っていれば、続けて送られて、それが終われば動く。machine/reservation.ts の reservedOnEnd。利用者が止めた・起動したときの確かめで聞いている送信待ちなら、待つ理由が消えるだけで動かない）。
  * 止まった作業の再開で Kickoff が止めている分（gates.recovery）は、その作業が終われば外れるので見ない
  */
 function reservedFollows(s: ChatRunState): boolean {
-  const at = s.outbox.later.findIndex((m) => m.move?.wait === "stopped");
-  return at >= 0 && turnOf(s)?.turn === "message" && runsToEnd(s) && !s.gates.restart?.queued && !s.outbox.paused && !s.outbox.stops.some((k) => k <= at);
+  const { later } = s.outbox;
+  const at = later.findIndex((m) => m.move?.wait === "stopped");
+  // 預かり（now）は見ない: 圧縮後指示があると、その作業に足されて終わるので、動くとは言えない
+  const sends = turnOf(s)?.turn === "message" || later.slice(0, at).some((m) => !isQueueAction(m));
+  return at >= 0 && sends && runsToEnd(s) && !s.gates.restart?.queued && !s.outbox.paused && !s.outbox.stops.some((k) => k <= at);
 }
 
 /** 送信待ちの頭が待っている理由（送る順が来ていれば null） */
@@ -97,9 +100,7 @@ function waitingOf(runtime: ChatRun, head: QueueState["messages"][number]): Queu
   const handoff = runtime.handoff();
   if (isBusy(s)) return "busy";
   if (head.move?.wait) return "reservation";
-  // 移り終えた予約は、一時停止・線・起動したときの確かめを見ずに送る（machine/outbox.ts の sendMoved）
-  const moved = head.move?.stage === "moved";
-  if (moved) return handoff && handoff.state !== "ready" ? "handoff" : gateOf(s);
+  if (head.move && skipsHold(head.move, 0)) return handoff && handoff.state !== "ready" ? "handoff" : gateOf(s);
   if (s.gates.recovery?.holds) return "recovery";
   if (s.outbox.paused || s.outbox.stops[0] === 0) return "paused";
   if (s.gates.restart?.queued) return "hold";

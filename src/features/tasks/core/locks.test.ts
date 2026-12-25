@@ -84,3 +84,11 @@ test("予約の用意をしているだけのチャットは、予約と関係�
   const kind = (move: Partial<MoveReservation>) => look({ messages: [other(move)], waiting: "busy" }).lock?.kind;
   assert.deepEqual([kind({ stage: "making" }), kind({ stage: "moved" }), kind({ stage: "making", wait: "failed" }), kind({})], [undefined, undefined, "busy", "busy"]);
 });
+
+test("［移って始める］を押して準備を待つ予約は、送信待ちを止めてあっても順番待ちと出す", () => {
+  const pressed = reserved({ start_pressed: true });
+  assert.deepEqual(look({ messages: [pressed], waiting: "note", paused: true }, false), { lock: null, stall: { kind: "queue", chat: CHAT, reason: "note" } });
+  assert.equal(look({ messages: [pressed], waiting: "busy", paused: true }).stall, null);
+  // 前の指示が準備を待っていても、人の答えを待つ予約は、準備が済んでも動かない
+  assert.equal(look({ messages: [makeQueuedMessage("前"), reserved({ wait: "stopped" })], waiting: "note" }, false).stall?.kind, "reservation");
+});

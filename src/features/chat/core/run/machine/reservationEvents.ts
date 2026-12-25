@@ -99,7 +99,8 @@ function startOf(s: ChatRunState, e: Extract<ReservedEvent, { type: "reserved_st
   s = { ...s, outbox: moveReservedTop(s.outbox, row.id) };
   if (row.move.stage === "moved") return parked(pumpLater(patchReserved(s, row.id, { wait: null, error: null, untrusted: false }), env, effects));
   // 作りかけ（work）は、用意に入ってから片付ける
-  s = patchReserved(s, row.id, { ...e.change, stage: "waiting", wait: null, error: null, fix: null, before: null, cleanup_failed: false });
+  s = patchReserved(s, row.id, { ...e.change, stage: "waiting", wait: null, error: null, fix: null, before: null, cleanup_failed: false, start_pressed: true });
+  // 準備を待つなら、押したことを残す（済んだときに、一時停止などを見ずに始める。outbox.ts の pumpLater）
   return heldByNote(s, env) ?? beginReserved(s, rowOf(s, row.id)!, effects);
 }
 

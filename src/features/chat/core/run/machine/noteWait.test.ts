@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { EMPTY_OUTBOX, newMessage } from "@shared/chat/outbox";
+import { newReservation, reservedRowOf, restoreRow, type MoveReservation } from "@shared/chat/reservation";
 import { step } from "./step";
 import { initialRunState, noCompaction } from "./state";
 import type { ChatRunState, Effect, Env, RunEvent, TurnPhase } from "./types";
@@ -91,4 +92,61 @@ test("止めている送信待ち・起動したときの確かめでは印を�
 test("信頼で留めるほうを先に見る（回答待ちを出すため）", () => {
   const done = run(initialRunState(), [user("1")], { ...waiting, trustHold: () => ({ message: "信頼するか決めるまで、AI は始められません", awaits: true }) });
   assert.deepEqual([kinds(done.effects), done.s.gates.trust, done.s.gates.note], [["reply:queued", "ask_trust"], true, false]);
+});
+
+const reserved = (patch: Partial<MoveReservation> = {}) =>
+  row("予約", { move: { ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: "/w", carry: false, new_chat: false, move_only: false }), ...patch } });
+const start: RunEvent = { type: "reserved_start", id: "予約", confirmed: false };
+
+test("ノートの準備の間に押した［移って始める］は、準備が済んだら、一時停止・線・起動したときの確かめが残っていても予約だけを始める", () => {
+  const box = queued(reserved({ wait: "stopped" }), row("後ろ"));
+  const holds: ChatRunState[] = [
+    { ...box, outbox: { ...box.outbox, paused: true } },
+    { ...box, outbox: { ...box.outbox, stops: [0] } },
+    { ...box, gates: { ...box.gates, restart: { interrupted: false, queued: true } } },
+  ];
+  for (const hold of holds) {
+    const pressed: ChatRunState = run(hold, [start]).s;
+    assert.deepEqual([pressed.phase.kind, pressed.gates.note], ["idle", true]);
+    // まだ準備が済んでいない・作業場所を片付けているなら、留めたまま
+    const still = [run(pressed, [{ type: "send_next" }]), run(pressed, [{ type: "send_next" }], { workplaceHeld: () => true })];
+    assert.deepEqual(still.map(({ s, effects }) => [kinds(effects), s.phase.kind, s.gates.workplace]), [[[], "idle", false], [[], "idle", true]]);
+    const done = run(pressed, [{ type: "send_next" }], {});
+    assert.deepEqual([kinds(done.effects), texts(done.s)], [["run_reserved"], ["予約", "後ろ"]]);
+    // 後ろの指示の止まり方は変えない（予約を線の上へ出すので、線は予約のすぐ後ろになる）
+    const { paused, stops } = done.s.outbox;
+    assert.deepEqual([paused, stops, done.s.gates.restart?.queued], [hold.outbox.paused, hold.outbox.stops.map((k) => k + 1), hold.gates.restart?.queued]);
+  }
+  // 押していない予約は、準備が済んでも止まったまま
+  assert.deepEqual(kinds(run({ ...queued(reserved()), outbox: { ...EMPTY_OUTBOX, later: [reserved()], paused: true } }, [{ type: "send_next" }], {}).effects), []);
+});
+
+test("［移って始める］を押したあとで、送信待ちを止めた・別の作業が途中で止まったら、押したことにしない", () => {
+  const pressed = run(queued(reserved({ wait: "stopped" })), [start]).s;
+  const paused = run(pressed, [{ type: "queue", commands: [{ op: "set_paused", paused: true }] }]).s;
+  assert.deepEqual(kinds(run(paused, [{ type: "send_next" }], {}).effects), []);
+  // 自動で送るに戻しただけなら、押したまま
+  assert.equal(reservedRowOf(run(pressed, [{ type: "queue", commands: [{ op: "set_paused", paused: false }] }]).s.outbox.later)?.move.start_pressed, true);
+  // 止めてある送信待ちで押したあと、別の作業が途中で止まり、その次の作業が最後まで終わっても、止めたまま
+  const held = run({ ...queued(reserved({ wait: "stopped" })), outbox: { ...EMPTY_OUTBOX, later: [reserved({ wait: "stopped" })], paused: true } }, [start]).s;
+  const halted = run({ ...held, phase: turn().phase }, [{ type: "turn_ended", outcome: { status: "cancelled", network: false } }]).s;
+  assert.equal(reservedRowOf(halted.outbox.later)?.move.wait, "stopped");
+  const again = run({ ...halted, phase: turn().phase }, [ended], {});
+  assert.deepEqual([again.s.phase.kind, reservedRowOf(again.s.outbox.later)?.move.wait], ["idle", null]);
+});
+
+test("［移って始める］を押して準備を待つ間に、取りやめた・アプリを起動し直したら、準備が済んでも始めない", () => {
+  const pressed = run(queued(reserved({ wait: "failed", work: { branch: "feat/x" } })), [start]).s;
+  const cancelling = run(pressed, [{ type: "reserved_cancel", id: "予約" }, { type: "send_next" }], {});
+  assert.deepEqual(kinds(cancelling.effects), ["clean_reserved"]);
+  const restored = restoreRow(reservedRowOf(pressed.outbox.later)!).move;
+  assert.deepEqual([restored?.wait, restored?.start_pressed], ["restarted", undefined]);
+});
+
+test("圧縮のあとに前の指示が送られるなら、その作業が最後まで終わると、止まって待つ予約も動く", () => {
+  const compacting: ChatRunState = { ...queued(row("前"), reserved({ wait: "stopped" })), phase: { ...(turn().phase as TurnPhase), turn: "compact", tell: "never" } };
+  const next = run(compacting, [ended], {});
+  assert.ok(kinds(next.effects).includes("start:前"));
+  const last = run(next.s, [{ type: "turn_started", turn: "message", compactBy: null }, { type: "sending_done" }, ended], {});
+  assert.ok(kinds(last.effects).includes("run_reserved"));
 });

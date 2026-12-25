@@ -1,7 +1,7 @@
 // 出す箱から次に出すものを決める（純粋）: 預かりの頭をいまの作業に足す・作業の終わりに預かりの頭を送る・送信待ちの頭を送る・送れない終わり方なら置いておく。
 // 行の出し入れそのものは @shared/chat/outbox
 import { addTop, reserve, resetOptions, takeLater, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
-import { isMoveRow, type ReservedRow } from "@shared/chat/reservation";
+import { isMoveRow, skipsHold, type ReservedRow } from "@shared/chat/reservation";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { QueuedMessage } from "@shared/chat/types";
 import { beginReserved, patchReserved, unplaced } from "./reservation";
@@ -136,7 +136,7 @@ export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatR
  * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・アプリを終えるところ・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
  * 聞いている間・書き直しを待つ間・止めている・先頭の上に線があるときは送らない（列が空なら、すべて送ったあとの線も外す）。
  * プロジェクトの信頼で始められない・作業場所の片付け中・ノートの準備を待つときは、取り出さずに残す（消去の行も。順を変えない）。
- * 作業場所を移す予約の行が頭なら、頼む文を送る前に用意に入る（信頼は、移った先で見る）。
+ * 作業場所を移す予約の行が頭なら、頼む文を送る前に用意に入る（信頼は、移った先で見る）。準備を待つ間に［移って始める］を押した予約は、止めていても・線や確かめが残っていても入る。
  * 圧縮の行は圧縮し（始められなければ理由を残して次へ）、消去の行はその場で消して次へ（会話がなければそのまま次へ）
  */
 export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
@@ -146,6 +146,7 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     s = resetHandoffQueue(s, env);
     const lead = s.outbox.later[0];
     if (lead && isMoveRow(lead) && lead.move.stage === "moved") return sendMoved(s, lead, env, effects);
+    if (lead && isMoveRow(lead) && skipsHold(lead.move, 0)) return heldByWorkplace(s, env) ?? heldByNote(s, env) ?? beginReserved(s, lead, effects);
     if (s.gates.restart?.queued) {
       if (s.outbox.later.length > 0) return s;
       s = answerRestartQueue(s);

@@ -67,10 +67,16 @@ export function applyQueueCommand(box: Outbox, cmd: QueueCommand, env: OutboxEnv
     case "stop_after":
       return setStopAfter(box, cmd.id, cmd.stop) ?? MISSING;
     case "set_paused":
-      return setPaused(box, cmd.paused);
+      return setPaused(cmd.paused ? unpressStart(box) : box, cmd.paused);
     case "clear":
       return clearLater(box);
   }
+}
+
+/** 送信待ちを止めたら、準備を待つ間に押した［移って始める］も取り消す（残すと、止めたのに予約が始まる） */
+function unpressStart(box: Outbox): Outbox {
+  if (!box.later.some((m) => m.move?.start_pressed)) return box;
+  return { ...box, later: box.later.map((m) => (m.move?.start_pressed ? { ...m, move: { ...m.move, start_pressed: false } } : m)) };
 }
 
 /** 並べ替える（index は 1 件を移したあとの位置） */

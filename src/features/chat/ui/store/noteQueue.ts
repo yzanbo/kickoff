@@ -2,7 +2,8 @@
 // 記録を持たずに件数だけを読む（開いたチャットの中身を持つ chatStore には入れない。入れると、開いていないチャットの記録まで抱える）
 import type { QueueState } from "@shared/chat/chatLive";
 import { isQueueAction } from "@shared/chat/queueActions";
-import { heldAfter } from "@shared/chat/queueHold";
+import { behindReservation, heldAfter } from "@shared/chat/queueHold";
+import { skipsHold } from "@shared/chat/reservation";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
 import { chatsApi } from "@/features/chat/ui/api/chats";
@@ -13,7 +14,7 @@ export interface NoteQueue {
   count: number;
   /** auto = いまの作業かノートの準備が終われば始まる / stopped = 利用者が送信待ちを止めている / other = ほかの確かめ・待ち（始まるとは言えない） */
   start: "auto" | "stopped" | "other";
-  /** これから足す指示が、作業やノートの準備が終わっても自動では送られないか（途中の線・ほかの確かめ・待ちの後ろに並ぶ） */
+  /** これから足す指示が、作業やノートの準備が終わっても自動では送られないか（途中の線・人の答えを待つ予約・ほかの確かめ・待ちの後ろに並ぶ） */
   blocked: boolean;
 }
 
@@ -24,9 +25,10 @@ export interface NoteQueue {
 export function noteQueueOf(queue: QueueState): NoteQueue {
   const count = queue.messages.filter((m) => !isQueueAction(m)).length;
   const auto = queue.waiting === "note" || queue.waiting === "busy";
-  const blocked = heldAfter(queue, queue.messages.length) !== null || (queue.waiting !== null && !auto);
+  const blocked = heldAfter(queue, queue.messages.length) !== null || behindReservation(queue, queue.messages.length) || (queue.waiting !== null && !auto);
   if (queue.waiting === "recovery") return { count, start: "other", blocked };
-  const hold = heldAfter(queue, 0);
+  const move = queue.messages[0]?.move;
+  const hold = move && skipsHold(move, 0) ? null : heldAfter(queue, 0);
   if (hold === "paused") return { count, start: "stopped", blocked };
   return { count, start: auto && hold === null ? "auto" : "other", blocked };
 }

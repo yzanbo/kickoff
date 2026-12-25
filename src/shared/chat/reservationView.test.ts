@@ -133,6 +133,10 @@ test("新しいチャットの初めの作業場所を用意している間だ�
   assert.equal(wait({ stage: "making" })?.blocked, false);
   // 起動し直した・片付けられなかった作りかけは動いていないので、いまの場所ですぐ送れる
   assert.deepEqual([wait({ stage: "making", wait: "restarted" }), wait({ stage: "made", wait: "failed" })], [null, null]);
+  // 線・起動したときの確かめが残っていれば、用意が終わっても後ろの指示は送られない
+  const making = [row({ new_chat: true, stage: "making" })];
+  const blocked = (held: Parameters<typeof movingSendWait>[0]) => movingSendWait(held)?.blocked;
+  assert.deepEqual([blocked({ messages: making, stops: [1] }), blocked({ messages: making, restart_held: true })], [true, true]);
   assert.deepEqual([wait({}), wait({ new_chat: true, stage: "moved" }), movingSendWait({ messages: [], paused: false })], [null, null, null]);
 });
 
@@ -156,4 +160,11 @@ test("起動したときの確かめに答えるまでは、作業中でも予�
     return reservationProceeds(held, { messages: [held], paused: false, stops: [], waiting: "busy", restart_held: true });
   };
   assert.deepEqual([proceeds({}), proceeds({ stage: "making" }), proceeds({ stage: "moved" })], [false, true, true]);
+});
+
+test("［移って始める］を押して準備を待つ予約は、止めてあっても、作業や準備が終われば進む。先頭でなければ、前の指示と一緒に止まっている", () => {
+  const pressed = row({ start_pressed: true });
+  const queue = { messages: [pressed], paused: true, stops: [], waiting: "busy" as const };
+  assert.deepEqual([reservationProceeds(pressed, queue), reservationProceeds(pressed, { ...queue, messages: [makeQueuedMessage("前"), pressed] })], [true, false]);
+  assert.equal(view({ start_pressed: true }, { working: true, queue: { waiting: "busy", handoff_held: false, paused: true } }).text, `作業が終わったら、${LABEL}へ移ります`);
 });
