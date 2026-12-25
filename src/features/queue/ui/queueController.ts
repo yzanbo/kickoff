@@ -2,6 +2,7 @@
 import type { QueueState } from "@shared/chat/chatLive";
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
 import type { Outbox } from "@shared/chat/outbox";
+import { staysPaused } from "@shared/chat/queueHold";
 import type { QueueSendBody } from "@shared/chat/send";
 import type { QueuedMessage } from "@shared/chat/types";
 import { createSignal } from "@/foundation/ui/store";
@@ -11,6 +12,7 @@ import { realTimers, type Timers } from "@shared/foundation/time";
 export interface QueueView {
   messages: QueuedMessage[];
   stops: number[];
+  /** いまの作業が終わっても止めておくか（止まった作業を再開している間だけ止めているなら false。終われば続けて送る） */
   paused: boolean;
 }
 
@@ -31,7 +33,7 @@ export function queueViewOf(state: QueueState, pending: readonly QueueCommand[])
     const next = applyQueueCommand(box, command, NO_ENV);
     if (!isQueueReject(next)) box = next;
   }
-  return { messages: box.later, stops: box.stops, paused: state.paused };
+  return { messages: box.later, stops: box.stops, paused: staysPaused(state) };
 }
 
 interface Pending {

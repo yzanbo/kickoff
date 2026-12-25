@@ -67,3 +67,8 @@ test("消す命令は先回りしない", () => {
   void c.run({ op: "remove", ids: ["a"] });
   assert.equal(c.pending().length, 0);
 });
+
+test("止まった作業を再開している間だけ止めているなら、画面では止めていることにしない（終われば続けて送るため）", () => {
+  const state = { ...stateOf(["a"]), paused: true };
+  assert.deepEqual([queueViewOf(state, []).paused, queueViewOf({ ...state, paused_until_end: true }, []).paused], [true, false]);
+});

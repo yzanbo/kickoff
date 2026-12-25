@@ -1,12 +1,13 @@
 // タスクのロック（AI の番（青）の状態で、作業を頼まれたチャットかその子孫が作業中のあいだ、人もほかのチャットの AI も状態を移せない決まり）の形と知らせの文。
 // コアの断り（ルート・AI のツール）と画面の知らせが同じ文を使うので、ここに 1 か所だけ置く
+import type { QueueHold } from "@shared/chat/queueHold";
 
 /** ロックの種類（reserved = このタスクの依頼が、作業場所を移してから送る予約で待っている・用意している・queued = 作業を頼まれたチャットの送信待ちにこのタスクのいまの依頼がある・answer_waiting = ターンの中で答えを待っている・busy = ほかの作業中） */
 export const TASK_LOCK_KINDS = ["busy", "answer_waiting", "queued", "reserved"] as const;
 export type TaskLockKind = (typeof TASK_LOCK_KINDS)[number];
 
-/** 送信待ちの依頼が自動で送られない理由: 前で作業場所を移す予約が人の答えを待っている・送信待ちを止めている */
-export type QueuedStuck = "reservation" | "paused";
+/** 送信待ちの依頼が自動で送られない理由: 前で作業場所を移す予約が人の答えを待っている・送信待ちを止めている・起動したときの確かめに答えていない */
+export type QueuedStuck = "reservation" | QueueHold;
 
 /** タスクのロック（ロックしていなければ要約の lock は null） */
 export interface TaskLock {

@@ -135,3 +135,25 @@ test("新しいチャットの初めの作業場所を用意している間だ�
   assert.deepEqual([wait({ stage: "making", wait: "restarted" }), wait({ stage: "made", wait: "failed" })], [null, null]);
   assert.deepEqual([wait({}), wait({ new_chat: true, stage: "moved" }), movingSendWait({ messages: [], paused: false })], [null, null, null]);
 });
+
+test("作業が終わっても動かない予約は、移りますと言わずに止まっている理由を書き、進めるボタンを（作業中なので押せない形で）出す", () => {
+  const busy = { waiting: "busy", handoff_held: false } as const;
+  const at = (queue: Partial<ReservationContext["queue"]>, ahead = 0) => {
+    const { text, start } = view({}, { working: true, ahead, queue: { ...busy, ...queue } });
+    return [text, start?.blocked];
+  };
+  const paused = [`送信待ちを止めてあるので、作業が終わっても移りません（${LABEL}へ移る予約）`, true];
+  assert.deepEqual([at({ paused: true }), at({ stops: [0] }), at({ stops: [1] }, 1)], [paused, paused, paused]);
+  assert.deepEqual(at({ restart_held: true }), [`起動したときの確かめに答えるまで、作業が終わっても移りません（${LABEL}へ移る予約）`, true]);
+  // 再開した作業の間だけ止めている・線が予約より後ろなら、終われば移る
+  const follows = [`作業が終わったら、${LABEL}へ移ります`, undefined];
+  assert.deepEqual([at({ paused: true, paused_until_end: true }), at({ stops: [1] })], [follows, follows]);
+});
+
+test("起動したときの確かめに答えるまでは、作業中でも予約は進まない（移り終えた予約は、確かめを見ずに送る）", () => {
+  const proceeds = (patch: Partial<MoveReservation>) => {
+    const held = row(patch);
+    return reservationProceeds(held, { messages: [held], paused: false, stops: [], waiting: "busy", restart_held: true });
+  };
+  assert.deepEqual([proceeds({}), proceeds({ stage: "making" }), proceeds({ stage: "moved" })], [false, true, true]);
+});

@@ -117,10 +117,18 @@ function reservedQueue(arrange: (r: ChatRun) => void, held = false) {
 /** 途中で止まった作業を再開している間、Kickoff が送信待ちを止めている */
 const recovering = (r: ChatRun) => r.commit({ ...r.run, gates: { ...r.run.gates, recovery: { reason: "reconnect", holds: true, attempts: 1, agents: {}, workflows: [], step: { at: "idle" } } } });
 
+/** 起動したときの再開の確かめを待っている（queued = 送信待ちを送るかを聞いている） */
+const asking = (queued: boolean) => (r: ChatRun) => r.commit({ ...r.run, gates: { ...r.run.gates, restart: { interrupted: true, queued } } });
+
+test("起動したときの確かめで送信待ちを聞いている間だけ、作業が終わっても送らない印を付ける", () => {
+  assert.deepEqual([reservedQueue(asking(true)).restart_held, reservedQueue(asking(false)).restart_held, reservedQueue(() => {}).restart_held], [true, undefined, undefined]);
+});
+
 test("止まって待つ予約が、いまの作業が最後まで終われば動くか: 自動で再開した作業の間も動く。圧縮だけの作業・止めている途中・利用者が止めた送信待ち・上の線では動かない", () => {
   const follows = (...arrange: ((r: ChatRun) => void)[]) => reservedQueue((r) => arrange.forEach((a) => a(r))).reserved_follows === true;
   const box = (patch: Partial<ChatRun["outbox"]>) => (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, ...patch } });
   assert.deepEqual([follows(turn()), follows(turn(), recovering)], [true, true]);
+  assert.equal(follows(turn(), asking(true)), false, "起動したときの確かめで送信待ちを聞いている間は、作業が終わっても送らない");
   assert.deepEqual(
     [follows(), follows(turn({ turn: "compact" })), follows(turn({ stopRequested: true })), follows(turn(), box({ paused: true })), follows(turn(), box({ stops: [0] }))],
     [false, false, false, false, false],

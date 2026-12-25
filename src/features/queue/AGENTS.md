@@ -7,7 +7,7 @@
 - `ui/queueController.ts`・`queueOps.ts`: API `createQueueController`（`POST …/queue`・`…/queue/send`）。`useQueue`・`useQueueActions()`・独立行の操作判定（`isIndependentQueueRow`・`queuedRowSendLabel`・`selectionCapsOf`・`askHandlersOf`）
 - `ui/reservation/`: 作業場所を移す予約の行 `ReservationRow`・様子とボタン `ReservationStrip`（文は `reservationViewOf`）・直して［やり直す］`askRetry`・追い越しの確かめ `guardReservation`（`docs/move-reservation.md`）
 - `ui/restartResume/`: 一覧と開いているか（`restartResumes.ts`・`restartResumeDialog`）・`RestartResumeHost`・入力欄の上の再開の確かめ `RestartResumeConfirm`。ステータスバーのチップ `statusBarItems.ts`
-- `@shared/chat/queueStops.ts`（止める印）・`QUEUE_ACTION_LOOKS`（挟む行の見た目）
+- `@shared/chat/queueStops.ts`（止める印）・`queueHold.ts`（いまの作業が終わっても進まない理由）・`QUEUE_ACTION_LOOKS`（挟む行の見た目）
 
 ## 決まり
 - 書き直しはチャットごとに `queuedEdits` に残す（開いていたかも）。列から消えた・保存・やめる・たたむで消す。たたんでいる間はコアに書き直し中と知らせない。
