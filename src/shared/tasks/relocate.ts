@@ -2,7 +2,7 @@
 // （古い場所の書き方が、過去のチャット・メモリー・ノートに残っていても開けるように）。コア（AI の open_note）と画面（ノートのリンク・開いたノート）で同じに決め、
 // あるかは呼ぶ側が確かめる。一覧・種類の見分けでは使わない（いまの名前だけを見る）
 import { splitExtension } from "@shared/foundation/path";
-import { CANDIDATE_FOLDER, DESIGN_DIR, DESIGN_FILE, parseTaskFolder, REVIEW_DIRS, reviewFilePath, SPEC_DIR, specFilePath, stripTaskMark, TASK_ROOT } from "./names";
+import { CANDIDATE_FOLDER, DESIGN_DIR, DESIGN_FILE, isTaskDoc, parseTaskFolder, REVIEW_DIRS, reviewFilePath, SPEC_DIR, specFilePath, stripTaskMark, TASK_ROOT } from "./names";
 import { OLD_CANDIDATE_FOLDER, OLD_DESIGN_DIR, OLD_DESIGN_FILES, OLD_HTML_SPEC_END, OLD_REVIEW_DIRS, OLD_REVIEW_HEADS, OLD_TASK_ROOT } from "./oldNames";
 import { REVIEW_SIDES } from "./reviews";
 
@@ -90,8 +90,10 @@ export function relocatedTaskPaths(path: string, folderOf: (number: number) => s
   const renamed = rest.length === 2 && rest[0] === SPEC_DIR ? sameNameFile(rest[1], old.name, newName) : null;
   const kept = [...(renamed ? [`${SPEC_DIR}/${renamed}`] : []), inPlace];
   const moved = rest.length === 0 ? [] : movedInTask(inPlace, old.name, newName);
+  // 名前からは仕様書・設計書と分からないまま、種類のフォルダへ入れたもの（「仕様.md」「〇〇 方針.html」など）。ほかの場所にないときだけ当たるように最後に置く
+  const byKind = moved.length === 0 && rest.length === 1 && isTaskDoc(inPlace) ? [`${SPEC_DIR}/${inPlace}`, `${DESIGN_DIR}/${inPlace}`] : [];
   // いまの置き場の書き方なら、前の名前と同じ名前の資料（すぐ下の「設計.md」など）を先に当てる
-  const order = parts[0] === TASK_ROOT ? [...kept, ...moved] : [...moved, ...kept];
+  const order = parts[0] === TASK_ROOT ? [...kept, ...moved] : [...moved, ...kept, ...byKind];
   const base = `${TASK_ROOT}/${folder}`;
   return [...new Set(order.map((rel) => (rel ? `${base}/${rel}` : base)))].filter((c) => c !== path);
 }

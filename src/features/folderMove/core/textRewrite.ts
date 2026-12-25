@@ -16,7 +16,7 @@ import { requireSpace, type MoveBackup } from "./backup";
 import { readMark, writeMark } from "./marks";
 import { readOldPlaces, type OldPlaces } from "./places";
 import type { RecordFile } from "./record";
-import { keepsOldNames } from "./special";
+import { keepsOldNames } from "./keepsOldNames";
 import { runSteps } from "./steps";
 import { movedNoteText } from "./textLinks";
 import type { MoveUnit } from "./units";

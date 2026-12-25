@@ -5,6 +5,7 @@ import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
 import { CANDIDATE_FOLDER, parseTaskFolder, SPEC_DIR, TASK_ROOT } from "@shared/tasks/names";
 import { OLD_CANDIDATE_FOLDER, OLD_TASK_ROOT } from "@shared/tasks/oldNames";
 import { movedInTask } from "@shared/tasks/relocate";
+import { specialTarget } from "./special";
 
 /** 置き場ごとの、いちばん上の古いフォルダ → いまのフォルダ */
 export const MOVED_ROOTS: Record<MovedArea, readonly { from: string; to: string }[]> = {
@@ -35,9 +36,11 @@ function restIn(path: readonly string[], base: readonly string[]): readonly stri
 
 /** タスクのフォルダの中のもの（rest。フォルダからの相対）の、決まった名前での場所（動かさないものは null）。kept は、その名前が使われていたときの場所 */
 export function targetInTask(folder: string, rest: string): { to: string; kept: string } | null {
-  const name = parseTaskFolder(folder.normalize("NFC"))?.name;
-  if (name === undefined) return null;
-  const [to] = movedInTask(rest, name, name);
+  const task = parseTaskFolder(folder.normalize("NFC"));
+  if (task === null) return null;
+  const special = specialTarget(task.number, rest);
+  if (special !== null) return special === rest ? null : { to: special, kept: special };
+  const [to] = movedInTask(rest, task.name, task.name);
   if (to === undefined) return null;
   const file = rest.slice(rest.lastIndexOf("/") + 1);
   // 仕様書の名前は変えない（頭の印（【済】など）が付いたままのものがあるので、タスクの名前に直さない）

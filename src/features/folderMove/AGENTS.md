@@ -3,8 +3,8 @@
 日本語の名前だったフォルダ・ファイル（`タスク`・`録音`・`設計` など）を、いまの名前（`_tasks`・`_recordings`・`_design` など）へ、最初の起動で 1 回だけ移す。**済んだら機能ごと消す**（消すものは下の一覧）。受け入れ: `docs/features/note.md`（NOTE-048〜050）。
 
 ## 地図
-- `core/run.ts`（`startCore.ts` が、DB を開いたあと・機能を組み立てる前に呼ぶ）→ `units.ts`（ノートのフォルダの実体ごとの単位）・`build.ts`・`plan.ts`（手順を作る）・`steps.ts`（進める・戻す）・`record.ts`（記録）・`backup.ts`（控え）・`marks.ts`（済んだ印）・`special.ts`（決めておいたタスク）→ `textRewrite.ts`（文の中のパス。`places.ts`・`textLinks.ts`）
-- `@shared/folderMove/`: `pathMap.ts`（前のパス → いまのパス）・`textPaths.ts`・`promptNames.ts`（文）・`types.ts`
+- `core/run.ts`（`startCore.ts` が、DB を開いたあと・機能を組み立てる前に呼ぶ）→ `units.ts`（ノートのフォルダの実体ごとの単位）・`build.ts`・`plan.ts`（手順を作る）・`steps.ts`（進める・戻す）・`record.ts`（記録）・`backup.ts`（控え）・`marks.ts`（済んだ印）→ `textRewrite.ts`（文の中のパス。`places.ts`・`textLinks.ts`）
+- `@shared/folderMove/`: `pathMap.ts`（前のパス → いまのパス。決めておいたタスクは `special.ts`）・`textPaths.ts`・`promptNames.ts`（文）・`types.ts`
 - `core/index.ts`（起動の結果を受け取る）→ `holds.ts`（止める理由）・`notice.ts`（知らせ）・`paths.ts`（画面に渡すパス）
 - `ui/`: 上の知らせ（`noticeModel.ts`）。［もう一度］はコアを起こし直す（`core.rerun`）。画面の保存は `storageMove.ts` が部品を読む前に直す（キーの表は `storageRules.ts`）
 - ほかの機能の表は、その `core/folderMove.ts` が直す

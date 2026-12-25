@@ -6,7 +6,6 @@ import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
 import { CANDIDATE_FOLDER, parseTaskFolder, TASK_ROOT } from "@shared/tasks/names";
 import { OLD_CANDIDATE_FOLDER, OLD_DESIGN_DIR, OLD_DESIGN_FILES, OLD_REVIEW_DIRS } from "@shared/tasks/oldNames";
 import { FINDER_FILE, NoteTree, type PlanStep, type TreeEntry } from "./noteTree";
-import { specialTarget } from "./special";
 
 /** 1 つの置き場の手順（パスはどれも置き場のフォルダからの相対） */
 export interface AreaPlan {
@@ -54,16 +53,14 @@ class Planner {
   /** 番号付きのフォルダの中 */
   task(folder: string): void {
     const at = `${TASK_ROOT}/${folder}`;
-    const number = parseTaskFolder(folder.normalize("NFC"))?.number;
-    if (number === undefined || !this.tree.find(at)?.dir) return;
+    if (parseTaskFolder(folder.normalize("NFC")) === null || !this.tree.find(at)?.dir) return;
     // 種類ごとのフォルダのほうが新しい形なので、すぐ下のファイルより先に決まった名前を取る
     const names = this.tree.names(at);
     for (const name of names.filter((n) => OLD_DIRS.includes(n.normalize("NFC")) && this.tree.find(`${at}/${n}`)?.dir)) this.kindDir(folder, name);
     // 設計書の名前がいくつもあるときは、前の Kickoff が設計書とみなした順
     const order = (name: string) => (OLD_DESIGN_FILES.indexOf(name.normalize("NFC")) + 1 || OLD_DESIGN_FILES.length + 1);
     for (const name of names.filter((n) => this.tree.find(`${at}/${n}`)?.dir === false).sort((a, b) => order(a) - order(b))) {
-      const special = specialTarget(number, name);
-      const target = special === null ? targetInTask(folder, name) : { to: special, kept: special };
+      const target = targetInTask(folder, name);
       if (target) this.place(`${at}/${name}`, `${at}/${target.to}`, `${at}/${target.kept}`);
     }
   }

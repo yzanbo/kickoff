@@ -66,7 +66,7 @@ test("新しいフォルダがもうあれば中を 1 つずつ移し、同じ�
   assert.equal(movedPath("notes", plan.moves, "タスク/0002_b/メモ.md"), "タスク/0002_b/メモ.md");
 });
 
-test("タスク候補・番号のないフォルダ・決めておいた 3 つ・AI に見せないノート・濁点を分けた名前", () => {
+test("タスク候補・番号のないフォルダ・決めておいたタスク・AI に見せないノート・濁点を分けた名前", () => {
   assert.deepEqual(after("notes", "タスク/タスク候補/設計/x.md", "タスク/テンプレート/設計.md", "タスク/0018_リファクタ/【済】リファクタ 計画書.html", "タスク/0018_リファクタ/計画/設計.md"), {
     "タスク/タスク候補/設計/x.md": "_tasks/_candidates/設計/x.md",
     "タスク/テンプレート/設計.md": "_tasks/テンプレート/設計.md",
@@ -78,6 +78,18 @@ test("タスク候補・番号のないフォルダ・決めておいた 3 つ�
   const plan = planArea("notes", entries(nfd));
   assert.deepEqual(plan.files, [{ was: nfd, path: `_tasks/${"0004_ガ".normalize("NFD")}/_spec-reviews/spec-review-1.md` }]);
   assert.deepEqual(plan.steps[0], { op: "rename", from: "タスク".normalize("NFD"), to: "_tasks" });
+});
+
+test("仕様の本文が別の名前のファイルにあるタスクは、本文を仕様書のフォルダに入れ、タスクと同じ名前のまとめは残す", () => {
+  const [folder, summary] = ["0119_GitHub 紐づけの AI 操作と状態表示", "GitHub 紐づけの AI 操作と状態表示.md"];
+  const { files, moves } = planArea("notes", entries(`タスク/${folder}/仕様.md`, `タスク/${folder}/${summary}`));
+  const want = { [`タスク/${folder}/仕様.md`]: `_tasks/${folder}/_spec/仕様.md`, [`タスク/${folder}/${summary}`]: `_tasks/${folder}/${summary}` };
+  assert.deepEqual(Object.fromEntries(files.map((f) => [f.was, f.path])), want);
+  // 残したまとめのパスを、名前の決まりで仕様書のフォルダへ読み替えない
+  for (const [from, to] of Object.entries(want)) assert.equal(movedPath("notes", moves, from), to);
+  assert.deepEqual(planArea("notes", entries(...Object.values(want))).steps, []);
+  // 同じ番号の、ほかのプロジェクトのタスクは、いつもの決まりのまま
+  assert.deepEqual(after("notes", "タスク/0119_別/別.md"), { "タスク/0119_別/別.md": "_tasks/0119_別/_spec/別.md" });
 });
 
 test("動かし終えた一覧からもう一度作ると、手順はない", () => {

@@ -64,6 +64,8 @@ test("探し直し: 前の名前の置き場の中のものは、いまのフォ
   ]);
   assert.deepEqual(relocatedTaskPaths("タスク/0007_前の名前/図/a.png", folderOf), ["_tasks/0007_新しい名前/図/a.png"]);
   assert.deepEqual(relocatedTaskPaths("開発履歴/0007_前の名前", folderOf), ["_tasks/0007_新しい名前"]);
+  // 名前からは種類の分からない文書は、最後に仕様書・設計のフォルダの中も見る
+  assert.deepEqual(relocatedTaskPaths("タスク/0007_前の名前/仕様.md", folderOf), ["_tasks/0007_新しい名前/仕様.md", "_tasks/0007_新しい名前/_spec/仕様.md", "_tasks/0007_新しい名前/_design/仕様.md"]);
 });
 
 test("探し直し: いまの置き場の中のものは、名前を変えたあとのフォルダを先に当て、前の名前の読み替えは後ろにする", () => {
