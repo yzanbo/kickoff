@@ -1,7 +1,9 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject, type TextareaHTMLAttributes } from "react";
+import { useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type RefObject, type TextareaHTMLAttributes } from "react";
+import { flushSync } from "react-dom";
 import { useKeyOverrides } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { useFieldMemory, wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
+import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { NO_VOICE, useFieldVoice, type FieldBridge } from "./composerSlots";
 import { fieldKeyAction, heldSubmitHow, type FieldKeys, type SubmitHow } from "./messageFieldModel";
 import { useHeldModifiers } from "./useHeldModifiers";
@@ -43,16 +45,9 @@ export function useMessageField(input: MessageFieldInput) {
   const textareaRef = input.textareaRef ?? ownRef;
   const held = useHeldModifiers();
   const keyOverrides = useKeyOverrides();
-  // 録音中に送ったときの送り方（文字にして入れ、描き直したあとで送る）
+  // 録音中に送ったときの送り方（読むのは、送ると頼んで起こした文を入れる write だけ。起こすのに失敗しても、起こし直して同じ送り方で送れるよう残す）
   const pendingSubmit = useRef<SubmitHow | null>(null);
-  const [inserted, setInserted] = useState(0);
-  const submitInserted = useEffectEvent((how: SubmitHow) => onSubmit(how));
-  useEffect(() => {
-    const how = pendingSubmit.current;
-    if (!how) return;
-    pendingSubmit.current = null;
-    submitInserted(how);
-  }, [inserted]);
+  const submitRef = useLatest(onSubmit);
   const bridge: FieldBridge = {
     read: () => {
       const el = textareaRef.current;
@@ -60,12 +55,18 @@ export function useMessageField(input: MessageFieldInput) {
       return { text, start: el?.selectionStart ?? text.length, end: el?.selectionEnd ?? text.length };
     },
     write: (text, caret, sendNow) => {
-      input.onVoiceInsert?.();
-      onChange(text);
+      const insert = () => {
+        input.onVoiceInsert?.();
+        onChange(text);
+      };
       if (sendNow) {
-        if (!pendingSubmit.current) pendingSubmit.current = "plain";
-        setInserted((n) => n + 1);
+        const how = pendingSubmit.current ?? "plain";
+        pendingSubmit.current = null;
+        // 送る関数は描いた文を読むので、入れた文と選びを描き終えてから、描き直した関数で送る
+        flushSync(insert);
+        submitRef.current(how);
       } else {
+        insert();
         requestAnimationFrame(() => {
           const el = textareaRef.current;
           el?.focus();
