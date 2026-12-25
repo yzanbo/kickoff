@@ -2,7 +2,7 @@
   "mobile/src/app/[host]/chat/[id].tsx": "保存（設定・下書きなど）",
   "mobile/src/app/[host]/terminal/[key].tsx": "サーバーからの知らせ",
   "mobile/src/app/_layout.tsx": "ほかのウィンドウかメインプロセス",
-  "mobile/src/app/pair.tsx": "読み込みの答え",
+  "mobile/src/app/pair.tsx": "画面を離れたら、本体への頼みを取り下げる",
   "mobile/src/chat/summary/useDraftSummary.ts": "タイマーか描く順番、React の外の店か登録表",
   "mobile/src/chat/useChat.ts": "サーバーからの知らせ",
   "mobile/src/chat/usePrNoticeSheet.tsx": "保存（設定・下書きなど）",

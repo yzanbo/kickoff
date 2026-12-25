@@ -4,8 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { findGoneChats } from "@shared/chat/goneChats";
-import { HostRegistry, type HostRecord } from "../lib/hosts";
-import { sameAccess } from "../lib/hostApi";
+import { HostRegistry, planLinks, type HostRecord } from "../lib/hosts";
 import { HostSession, type SessionState } from "./hostSession";
 import { forgetClosedGroups } from "./closedGroups";
 import { draftBook, forgetHostDrafts } from "./drafts";
@@ -46,28 +45,23 @@ export function HostsProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     const list = await registry.list();
-    // 外した本体のつながりは止め、新しい本体はつなぐ
-    for (const [id, s] of sessions.current) {
-      if (!list.some((h) => h.host_id === id)) {
-        s.stop();
-        sessions.current.delete(id);
-        // 外した本体の書きかけ・片付けのボトムシートを開いた覚えは残さない
-        void forgetHostDrafts(id);
-        void forgetPrNoticesSeen(id);
-        void forgetClosedGroups(id);
-      }
+    // トークンを読み終えてから、待たずにまとめて変える（続けて読み直しても、同じ本体に 2 つつながない）
+    const read = await Promise.all(list.map(async (h) => ({ host_id: h.host_id, url: h.url, token: await registry.token(h.host_id) })));
+    const plan = planLinks(read, new Map([...sessions.current].map(([id, s]) => [id, s.client.access])));
+    for (const id of plan.gone) {
+      sessions.current.get(id)?.stop();
+      sessions.current.delete(id);
+      // 外した本体の書きかけ・片付けのボトムシートを開いた覚えは残さない
+      void forgetHostDrafts(id);
+      void forgetPrNoticesSeen(id);
+      void forgetClosedGroups(id);
     }
-    for (const h of list) {
-      const token = await registry.token(h.host_id);
-      if (!token) continue;
-      // 登録し直すと、URL が同じでもトークンが替わる
-      const current = sessions.current.get(h.host_id);
-      if (current && sameAccess(current.client.access, { url: h.url, token })) continue;
-      current?.stop();
-      const s = new HostSession(h.host_id, h.url, token);
-      sessions.current.set(h.host_id, s);
+    for (const { hostId, access } of plan.open) {
+      sessions.current.get(hostId)?.stop();
+      const s = new HostSession(hostId, access.url, access.token);
+      sessions.current.set(hostId, s);
       // 消したチャットの書きかけ・答えた（ほかの端末でも・時間切れも）質問の書きかけを消す（チャットの画面を開いていなくても）
-      const book = draftBook(h.host_id);
+      const book = draftBook(hostId);
       s.onEvent((e) => {
         if (e.type === "chat_deleted") void settleDrafts(s, [e.id]).catch(() => {});
         else if (e.type === "approval_resolved") book.update((d) => withQuestion(d, e.chat_id, e.id, null));
