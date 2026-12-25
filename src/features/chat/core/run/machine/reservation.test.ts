@@ -58,6 +58,12 @@ test("作業中のチャットへ予約する: 後ろに並び、前の指示を
   assert.deepEqual([kinds(second.effects), at(second.s)], [["refresh_usage", "run_reserved"], "making:-"]);
 });
 
+test("用意の間に「止めずに伝える」で送った指示は、頼む文を先に送ってから送る", () => {
+  const { s, effects } = run(state([reserved()]), [{ type: "send_next" }, { type: "send", when: "now", message: msg("途中") }, ...moved]);
+  assert.deepEqual([kinds(effects).filter((k) => k.startsWith("start:")), s.sending?.item.text, s.outbox.now.map((m) => m.text)], [["start:予約"], "予約", ["途中"]]);
+  assert.deepEqual(kinds(run({ ...s, phase: turn(), sending: null }, [ended()]).effects), ["refresh_usage", "start:途中"]);
+});
+
 test("移すだけの予約: 移り終えたら行を消し、後ろの指示へ続ける", () => {
   const s = run(state([reserved({ move_only: true }), row("次")]), [{ type: "send_next" }, ...moved]);
   assert.deepEqual([kinds(s.effects), texts(s.s)], [["run_reserved", "start:次"], []]);
