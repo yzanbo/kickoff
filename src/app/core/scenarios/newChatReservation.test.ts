@@ -102,6 +102,8 @@ test("もうあるブランチ: 決まった場所のワークツリーがあれ
 test("ほかの予約が使っている名前では始めない（チャットも残さない）", async () => {
   const t = prepare();
   const first = await t.send();
+  const bases = await t.api("GET /api/projects/:projectId/git/worktree-bases", { params: { projectId: t.project.id }, query: {} });
+  assert.equal(bases.body.planned.length, 1, "はじめの名前が避けられるように、予約が作る名前も返す");
   const second = await t.send();
   assert.ok(second.status >= 400, String(second.status));
   assert.deepEqual(t.store.chats.list({ projectId: t.project.id }).map((c) => c.id), [first.body.id]);

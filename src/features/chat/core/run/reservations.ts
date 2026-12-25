@@ -201,7 +201,7 @@ export function reservations(shell: RunShell, turnEnds: Pick<TurnEndTasks, "has"
       shell.dispatch(chatId, { type: "reserved_progress", id: row.id, patch: { to: { ...row.move.to, base, label: newWorktreeLabel(row.move.to.branch ?? "", base) } } });
     },
 
-    plannedFolders: () => waitingRows().flatMap(({ chatId, move }) => (move.to.path === null ? [] : [{ chatId, folder: move.to.path }])),
+    plannedFolders: () => waitingRows().flatMap(({ chatId, move }) => (move.to.path === null ? [] : [{ chatId, folder: move.to.path, newBranch: move.to.kind === "new" ? move.to.branch : null }])),
 
     /** 移す先を確かめる（新しいチャットを作る前にも。作ってから断らないため） */
     async planMove(chat: Chat | null, project: Parameters<ReservedMover["plan"]>[0], body: ReserveMoveBody): Promise<PlannedMove> {

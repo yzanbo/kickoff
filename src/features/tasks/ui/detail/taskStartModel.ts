@@ -11,14 +11,10 @@ import { unusedBranch } from "@shared/foundation/worktreeBase";
 import { taskBranchBase, type TaskBranchPrefixChoice } from "@shared/tasks/branches";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskReview } from "@shared/tasks/reviews";
+import type { StartPlace, StartTarget, TaskChatMove } from "@shared/tasks/startDraft";
 import type { TaskDetail } from "@shared/tasks/types";
 import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import { byActive } from "@/features/chat/ui";
-
-/** 頼む先（チャットの ID か、新しいチャット） */
-export type StartTarget = number | "new";
-/** 作業場所（新しいワークツリーへ・前に実装した（直しなら実行した）ワークツリーで・いまのまま（新しいチャットなら本体）） */
-export type StartPlace = "new_worktree" | "task_worktree" | "current";
 
 /** 頼む先に選べるチャット（直につないだ・アーカイブしていないもの。最後に動いた順） */
 export const startChatsOf = (chats: readonly Chat[]): Chat[] => chats.filter((c) => c.task?.link === "direct" && c.archived_at === null).sort(byActive);
@@ -32,6 +28,18 @@ export function targetOf(picked: StartTarget | null, chats: readonly Chat[]): St
   if (picked !== null && chats.some((c) => c.id === picked)) return picked;
   return chats[0]?.id ?? "new";
 }
+
+/** チャットに入っている、作業場所を移す予約（なければ null） */
+export const chatMoveOf = (moves: readonly TaskChatMove[], chatId: number | null): TaskChatMove | null => moves.find((m) => m.chat_id === chatId) ?? null;
+
+/** 頼んだ文が動くときのチャットの作業場所（予約があれば移す先。頼んだ文は予約の後ろに並び、移った先で動くため） */
+export const placedAt = <T extends Pick<Chat, "worktree_path">>(chat: T, move: TaskChatMove | null): T => (move ? { ...chat, worktree_path: move.worktree_path } : chat);
+
+/** 予約があるチャットに添える文（どこで動くか） */
+export const moveNoteOf = (move: TaskChatMove): string => `予約の移動先: ${move.label}`;
+
+/** もう予約があるチャットを、別の場所へ移せない理由（予約は 1 つのチャットに 1 件だけ） */
+const ALREADY_MOVING = "作業場所を移す予約がもうあります";
 
 /** ［作業場所］の行 1 つ */
 export interface PlaceOption {
@@ -131,19 +139,20 @@ export const taskWorktreeLabel = (w: StartWorktree): string => (w.branch ? `${fo
 
 /**
  * ［実行する］の作業場所。既定は、前に実装したワークツリー（impl）があればそこ（まだ取り込んでいない実装は、そこにしかないため）、なければ新しいワークツリー。
- * 頼む先のチャットがもうそこにいれば（impl がなければ、どこかのワークツリーにいれば）いまのまま。移せないチャット（moveBlock。作業中など）は
- * いまのままだけを選べ、ほかの行は理由と一緒に見せる。もうそこにいるかを先に見るのは、そこで作業中のチャットに「前の実装がない場所で始まる」と出さないため
+ * 頼む先のチャットがもうそこにいれば（impl がなければ、どこかのワークツリーにいれば）いまのまま。移せないチャット（moveBlock。もう移す予約があるなど）は
+ * いまのままだけを選べ、ほかの行は理由と一緒に見せる。もうそこにいるかを先に見るのは、そこで動くチャットに「前の実装がない場所で始まる」と出さないため
  */
-function executePlaceOf(chat: Pick<Chat, "worktree_path"> | null, moveBlock: string | null, impl: StartWorktree | null): PlaceChoice {
+function executePlaceOf(chat: Pick<Chat, "worktree_path"> | null, moveBlock: string | null, impl: StartWorktree | null, moveNote: string | null): PlaceChoice {
   if (impl === null || chat?.worktree_path === impl.path) {
     return {
-      options: [newWorktreeOption(moveBlock), currentOption("いまのまま", null)],
+      options: [newWorktreeOption(moveBlock), currentOption("いまのまま", moveNote)],
       initial: moveBlock !== null || chat?.worktree_path ? "current" : "new_worktree",
     };
   }
   const lost = moveBlock === null ? null : "前の実装がない場所で始まり、実装した作業場所の記録もそこに変わります";
+  const note = [moveNote, lost].filter((n) => n !== null).join("。");
   return {
-    options: [worktreeOption("前に実装したワークツリー", impl, moveBlock), newWorktreeOption(moveBlock), currentOption("いまのまま", lost)],
+    options: [worktreeOption("前に実装したワークツリー", impl, moveBlock), newWorktreeOption(moveBlock), currentOption("いまのまま", note === "" ? null : note)],
     initial: moveBlock === null ? "task_worktree" : "current",
   };
 }
@@ -154,6 +163,7 @@ function executePlaceOf(chat: Pick<Chat, "worktree_path"> | null, moveBlock: str
  * - 直し: 新しいチャットで頼み、実行したチャットのワークツリー（taskWorktree）があるときだけ。既定はそこ（本体では実行した変更が見えない）。
  *   新しいワークツリーは選ばせない（はじめの元が本体のブランチで、やはり変更が見えない）。いまあるチャットは、そのチャットの作業場所のまま
  * - 仕様側（仕様レビュー開始・仕様修正開始）・設計を頼む・続けるは、いまのまま（新しいチャットなら本体）
+ * move は、チャットにもう入っている移す予約（あれば「いまのまま」だけを選べ、移す先を添える）
  */
 export function placeChoiceOf(
   kind: TaskPromptKind,
@@ -161,6 +171,7 @@ export function placeChoiceOf(
   chat: Pick<Chat, "worktree_path"> | null,
   moveBlock: string | null,
   taskWorktree: StartWorktree | null = null,
+  move: TaskChatMove | null = null,
 ): PlaceChoice | null {
   if (kind === "review") return null;
   if (kind === "review_fix") {
@@ -170,7 +181,18 @@ export function placeChoiceOf(
       initial: "task_worktree",
     };
   }
-  return kind === "execute" && hasGitWorkplace ? executePlaceOf(chat, moveBlock, taskWorktree) : null;
+  return kind === "execute" && hasGitWorkplace
+    ? executePlaceOf(chat && placedAt(chat, move), moveBlock ?? (move && ALREADY_MOVING), taskWorktree, move && moveNoteOf(move))
+    : null;
+}
+
+/**
+ * 設定が「新しいワークツリーで始める」で、いまの場所でほかのチャットが作業中のときの選び方: 新しいワークツリーを初めに選ぶ。
+ * 前に実装したワークツリーがあれば変えない（まだ取り込んでいない実装は、そこにしかないため）
+ */
+export function awayFromBusy(choice: PlaceChoice, taskWorktree: StartWorktree | null): PlaceChoice {
+  const free = choice.options.some((o) => o.place === "new_worktree" && o.blocked === null);
+  return taskWorktree === null && choice.initial === "current" && free ? { ...choice, initial: "new_worktree" } : choice;
 }
 
 /** 作業場所（選ばせないなら、いまのまま。選んでいない・選べない行や一覧にない行を選んでいたら、既定） */
@@ -194,8 +216,8 @@ export function branchAskProviderOf(chat: Pick<Chat, "provider"> | null, project
   return provider !== undefined && status?.capabilities.includes("ask") === true ? provider : null;
 }
 
-/** 始めるボタンの名前（頼む先のチャットが作業中なら、送信待ちに入れる） */
-export const startButtonLabel = (busy: boolean): string => (busy ? "送信待ちに入れる" : "始める");
+/** 始めるボタンの名前（busy = 頼む先のチャットが作業中か、移す予約を待っている・moves = 作業場所を移してから頼む） */
+export const startButtonLabel = (busy: boolean, moves = false): string => (!busy ? "始める" : moves ? "予約する" : "送信待ちに入れる");
 
 /** 始める前に移す・動かす作業場所（newWorktree = 新しく作るワークツリー・worktreePath = いまあるワークツリーのフォルダ。どちらも null なら、いまのまま・本体） */
 export interface StartAt {

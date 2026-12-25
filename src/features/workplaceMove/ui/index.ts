@@ -2,4 +2,6 @@
 export { WorkplaceMoveItem } from "./WorkplacePickFlyout";
 export { WorkplaceMoveChip } from "./WorkplaceMoveChip";
 export { WorkplaceMoveRow } from "./WorkplaceMoveRow";
-export { moveChatWorkplace, workplaceMoveBlock } from "./moveWorkplace";
+export { workplaceMoveBlock } from "./moveWorkplace";
+export { carryLabel, CARRY_LATER_NOTE, changesLeftNotes, leftNotes, movesLater, neighborNotes, RESERVED_WORKTREE, submoduleNotes } from "./moveNotes";
+export { useMoveCheck } from "./useMoveCheck";

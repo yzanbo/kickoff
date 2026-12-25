@@ -5,6 +5,7 @@
 ## 地図
 - `TaskDetailView.tsx`: 欄を並べるだけ。開いた先は `TaskOpenScope`（`related/`）が受ける
 - `TaskStartButton.tsx`・`TaskStartFrame.tsx`・`reviewTargetModel.ts`: 頼むボタン（`useTaskStart`・`startTask.ts`。移して送るのはコアの `start-chat` など）・組み立て・レビュー先候補
+- `placeNoticeModel.ts`・`usePlaceNotice.ts`・`PlaceNotes.tsx`: 作業場所の枠の注意と、変更を持っていくか。`useReturnedDraft.ts`・`ReturnedDraftNotice.tsx`: 予約を取りやめて戻した内容（`docs/task-asking.md`）
 - `BranchNameField.tsx`・`BranchSuggestPanel.tsx`・`useBranchSuggest.ts`・`branchSuggestModel.ts`: 接頭辞（8 候補＋「なし」と AI 編集可否）・1 プッシュ実効設定・［∨］詳細
 - `TaskChatAiField.tsx`・`useTaskChatAiOptions.ts`・`taskChatAiModel.ts`・`DetailsToggle.tsx`: 頼むチャットの AI
 - `sections/`: 「作業の流れ」（枠 `SectionFrame`・並べる `WorkFlow`・左の印と線 `FlowItem`・見出し `WorkSection`・済んだものを畳む `DoneFold`）。中身と見出しは `workFlowModel.ts` が一度に計算し（印と右上の数を同じ値から出すため）、部品は受け取って描く。状態ごとの印・開く欄は `workSectionModel.ts` の表、開閉は `sectionFoldModel.ts`、完了と取消の中身は `closing/closingRecordModel.ts`

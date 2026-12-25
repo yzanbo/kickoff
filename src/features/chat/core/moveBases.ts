@@ -16,6 +16,8 @@ export interface MoveBases {
   assertFree(repo: string, refs: readonly string[]): Promise<void>;
   /** 作業場所 root（とその中）へ移る予約をしたチャットの名前（なければ null。except のチャットの予約は数えない） */
   movingTo(root: string, except?: number): string | null;
+  /** 同じ本体のフォルダのプロジェクトで、予約がこれから作るブランチの名前 */
+  plannedNames(repo: string): string[];
   /** 手元のブランチの名前が変わったら、それを元にした予約を新しい名前にする */
   renamed(repo: string, from: string, to: string): Promise<void>;
 }
@@ -55,6 +57,11 @@ export function createMoveBases({ runner, store }: { runner: Pick<ChatRunPort, "
       const chat = held && store.chats.get(held.chatId);
       return chat ? chatName(chat, "ui") : null;
     },
+    plannedNames: (repo) =>
+      runner.plannedFolders().flatMap(({ chatId, newBranch }) => {
+        const chat = store.chats.get(chatId);
+        return newBranch !== null && chat && store.projects.get(chat.project_id)?.repo_path === repo ? [newBranch] : [];
+      }),
     renamed: async (repo, from, to) => {
       // 分からなければ、ほかのリポジトリの予約かもしれないので書き換えない
       for (const { chatId, ref } of await holders(repo, [localRef(from)], { unreadable: false })) runner.renameReservedBase(chatId, ref, localRef(to));

@@ -84,3 +84,45 @@ export function watchOutdatedRequests(d: { subscribe(fn: (event: BusEvent) => vo
     off();
   };
 }
+
+export interface ReservedMoveWatchDeps {
+  subscribe(fn: (event: BusEvent) => void): () => void;
+  publish(event: BusEvent): void;
+  moveOf(chatId: number): TaskChatMove | null;
+  /** つながっているタスク（なければ null） */
+  taskOfChat(chatId: number): Pick<TaskRow, "project_id" | "number"> | null;
+}
+
+/**
+ * つないだチャットの予約の移す先が変わったら（予約した・移った・取りやめた）、1 件の画面に取り直させる。ロックの見張り（watchTaskLocks）は作業を頼まれたチャットの様子しか比べず、
+ * 見出しのチップの予約などでは知らせが出ないので、頼む先の「予約の移動先」が移ったあとも残る。続けて届く知らせは 1 回にまとめる（返した関数で止める）
+ */
+export function watchReservedMoves(d: ReservedMoveWatchDeps): () => void {
+  // 予約のあるチャットの、最後に見た移す先
+  const seen = new Map<number, string>();
+  const touched = new Set<number>();
+  let stopped = false;
+  const flush = () => {
+    const chatIds = [...touched];
+    touched.clear();
+    if (stopped) return;
+    for (const id of chatIds) {
+      const move = d.moveOf(id);
+      const key = move && JSON.stringify(move);
+      if ((seen.get(id) ?? null) === key) continue;
+      if (key === null) seen.delete(id);
+      else seen.set(id, key);
+      const task = d.taskOfChat(id);
+      if (task) d.publish({ type: "tasks", project_id: task.project_id, number: task.number });
+    }
+  };
+  const off = d.subscribe((event) => {
+    if (event.type !== "chat_live") return;
+    touched.add(event.chat_id);
+    if (touched.size === 1) queueMicrotask(flush);
+  });
+  return () => {
+    stopped = true;
+    off();
+  };
+}

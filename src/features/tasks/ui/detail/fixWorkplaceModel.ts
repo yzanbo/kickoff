@@ -2,7 +2,8 @@
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { TaskReview } from "@shared/tasks/reviews";
-import { reviewedWorkplaceOf, taskWorktreeLabel, type ReviewedWorkplace, type StartTarget } from "./taskStartModel";
+import type { StartTarget } from "@shared/tasks/startDraft";
+import { reviewedWorkplaceOf, taskWorktreeLabel, type ReviewedWorkplace } from "./taskStartModel";
 
 /** レビュー指摘修正の作業場所の候補と既定値（レビュー時の作業場所が使えるなら既定、使えない/不明なら利用者が選ぶ） */
 export interface FixWorkplaceState {

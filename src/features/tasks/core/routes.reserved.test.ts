@@ -240,3 +240,26 @@ test("実装後レビュー: 前に作業場所の予約があれば、移す先
   const { task, reviews } = await t.detail();
   assert.deepEqual([task.state, reviews.length], ["impl_reviewing", 1]);
 });
+
+test("実装した作業場所へ移す予約があるチャットには、移る前でも実装後レビューを頼める（予約の後ろに並び、移った先で回が始まる）", async () => {
+  const t = await prepare();
+  await t.waiting(1);
+  const made = await t.api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: t.projectId }, body: { branch: "task/0001" } });
+  const wt = made.body.find((w) => w.branch === "task/0001")!.path;
+  await t.api("PUT /api/projects/:projectId/tasks/:number/impl-workplace", { params: { projectId: t.projectId, number: 1 }, body: { kind: "worktree", worktree_path: wt } });
+  await t.patch(1, { state: "impl_review_waiting", via: "menu" });
+  const id = t.chat("レビュー");
+  await t.link(1, id);
+  const review = () => t.api("POST /api/projects/:projectId/tasks/:number/review-chat", { params: { projectId: t.projectId, number: 1 }, body: { chat_id: id, text: "レビューして" } });
+  assert.match(errorOf(await review()), /実装した作業場所と異なる/);
+  const release = await t.busy(id);
+  await t.api("POST /api/chats/:chatId/workplace", { params: { chatId: id }, body: { worktree_path: wt } });
+  assert.deepEqual((await t.detail()).chat_moves.map((m) => m.worktree_path), [wt]);
+  const asked = await review();
+  assert.equal(asked.status, 200, errorOf(asked));
+  release();
+  await until(() => t.provider.prompts.at(-1)?.includes("レビューして") === true, SLOW);
+  await untilIdle(t, id, SLOW);
+  assert.equal((await chatOf(t, id)).worktree_path, wt);
+  assert.deepEqual((await t.detail()).reviews.map((r) => [r.side, r.worktree_path]), [["impl", wt]]);
+});

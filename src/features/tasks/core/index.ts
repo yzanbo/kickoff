@@ -27,7 +27,7 @@ import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
 import { taskRoutes } from "./routes";
 import { createTaskRequestGates } from "./requestGate";
-import { createReservedRequests, watchOutdatedRequests } from "./reservedRequests";
+import { createReservedRequests, watchOutdatedRequests, watchReservedMoves } from "./reservedRequests";
 import { createTaskReviewCheck } from "./reviewCheck";
 import { createTaskAiViews } from "./aiView";
 import { createTaskTurnParts } from "./turnParts";
@@ -149,7 +149,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const closings = createTaskClosings({ service, chats, chatStore: store.chats, edits, runner, worktrees: () => worktrees, projectOf });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies });
   // 頼むボタンの依頼の印を、送る直前に照らし合わせる（古い依頼は送信待ちから外す。実装後レビューは、つながりと作業場所も）
-  const reviewCheck = createTaskReviewCheck({ service, chats, workplace });
+  const reviewCheck = createTaskReviewCheck({ service, chats, workplace, moveOf: (chatId) => reserved.moveOf(chatId) });
   for (const gate of createTaskRequestGates({ projectOf, service, review: reviewCheck, edits, chatOf: (id) => store.chats.get(id) })) deps.chat.registerQueueGate(gate);
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める・既存チャットへレビュー依頼）
   const start = createTaskStart({
@@ -213,6 +213,16 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   });
   // 人・AI がほかで状態を移した・頼み直したタスクの、待っている予約を外す
   const stopOutdatedWatch = watchOutdatedRequests({ subscribe: (fn) => k.bus.subscribe(fn), dropOutdated: reserved.dropOutdated, warn: (message, err) => k.log.warn(message, err) });
+  // つないだチャットの予約の移す先が変わったら、開いているタスク詳細に取り直させる
+  const stopMoveWatch = watchReservedMoves({
+    subscribe: (fn) => k.bus.subscribe(fn),
+    publish: (e) => k.bus.publish(e),
+    moveOf: reserved.moveOf,
+    taskOfChat: (id) => {
+      const chat = store.chats.get(id);
+      return chat ? (chats.linkOf(chat)?.task ?? null) : null;
+    },
+  });
   return {
     name: "tasks",
     api: {
@@ -260,6 +270,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       stopFollowing();
       stopLockWatch();
       stopOutdatedWatch();
+      stopMoveWatch();
     },
   };
 }

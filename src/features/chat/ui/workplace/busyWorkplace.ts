@@ -1,5 +1,5 @@
 import { readSetting, writeSetting, type SettingValue } from "@/foundation/ui/storage";
-import { choose, confirm } from "@/foundation/ui/kit/ask";
+import { choose } from "@/foundation/ui/kit/ask";
 import { countBusyAt } from "@/foundation/ui/workplace/workplace";
 import type { NewWorktree } from "@shared/foundation/worktreeBase";
 import type { OnExistingBranch } from "@/foundation/ui/workplace/baseFieldModel";
@@ -58,19 +58,4 @@ export async function checkBusyWorkplace(
   const action = await chooseBusyWorkplaceAction();
   if (action !== "worktree") return action;
   return askNewWorktree(projectId, { from: path, initial: initialBranch, onExisting });
-}
-
-/**
- * 決まったワークツリー path へ送る・移す前の確かめ（checkBusyWorkplace と違い、新しいワークツリーには替えない。そこにある変更の続きを頼むときのため）。
- * 送ってよければ true。ほかのチャットが作業中でない・既定が「このまま送る」なら聞かない。既定が「新しいワークツリーで始める」でも、替えずに聞く。
- * 既定にするチェックは出さない（ここで選んだ「このまま送る」が、ほかの場所で送るときの既定まで変えるため）
- */
-export async function confirmBusyWorkplace(projectId: number, path: string, { except }: { except?: number } = {}): Promise<boolean> {
-  if (!isBusyAt(projectId, path, except) || readSetting(storage.settings.busyWorkplaceAction) === "here") return true;
-  const ok = await confirm({
-    title: BUSY_TITLE,
-    message: "同じファイルを書き換えると、作業がぶつかることがあります。作業が終わってから頼むか、ぶつからないと分かっているときだけ、このまま送ってください。",
-    confirmLabel: "このまま送る",
-  });
-  return ok !== null;
 }

@@ -122,7 +122,7 @@ export interface ChatRunPort extends ReservationPort {
   reservedBases(): { chatId: number; ref: string }[];
   renameReservedBase(chatId: number, from: string, to: string): void;
   /** 利用者が予約した移す先の作業フォルダ（まだ移っていないもの） */
-  plannedFolders(): { chatId: number; folder: string }[];
+  plannedFolders(): { chatId: number; folder: string; newBranch: string | null }[];
   /** その作業場所とチャットの AI を動かしてよいか（プロジェクトの信頼の門。AI の CLI を動かして会話を写す前に、continuation.ts の copyPlanOf へ渡す） */
   trustOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck;
   /** 予約した移動のあとの続きの指示を出す箱に置く（止めていて送らないときはお知らせを残す。@shared/chat/outbox の placeContinuation） */

@@ -26,12 +26,13 @@ export interface ReservationContext {
 }
 
 /**
- * 新しいチャットの初めの作業場所を用意している間に送ったものは、送り方に関係なく予約の後ろに並ぶ。そのときの入力欄の案内（「〇〇が終わったら」までの文）。
+ * 用意している間と、新しいチャットが初めの作業場所へ移り終えるまでに送ったものは、送り方に関係なく予約の後ろに並ぶ。そのときの入力欄の案内（「〇〇が終わったら」までの文）。
  * blocked = 予約が人の答えを待っているので、自動では送られない
  */
-export function unplacedSendWait(queue: Pick<QueueState, "messages" | "paused">): { text: string; blocked: boolean } | null {
-  if (!isUnplaced(queue.messages)) return null;
-  return { text: "作業場所の用意が終わったら", blocked: queue.paused || reservedRowOf(queue.messages)?.move.wait !== null };
+export function movingSendWait(queue: Pick<QueueState, "messages" | "paused">): { text: string; blocked: boolean } | null {
+  const move = reservedRowOf(queue.messages)?.move;
+  if (!move || (move.stage !== "making" && move.stage !== "made" && !isUnplaced(queue.messages))) return null;
+  return { text: "作業場所の用意が終わったら", blocked: queue.paused || move.wait !== null };
 }
 
 /** 別の指示が作業中の間、進めるボタンを押せない理由 */

@@ -132,30 +132,6 @@ test("移動確認: 既存ワークツリーへの変更残り・稼働中ター
   assert.match(workplaceMoveBlock(makeChat(1, { untracked_only: true })) ?? "", /実行環境を整えるチャット/);
 });
 
-test("行き先を変えない指定（keepPlace）: 移す先でほかのチャットが作業中なら［このまま送る］だけを聞き、やめたら移さない。送るなら、選んだワークツリーへ移す", async () => {
-  const chat = makeChat(2);
-  await loadActiveChats([makeChat(1, { worktree_path: "/repo-wt", status: "running" }), chat]);
-  const calls: { method: string; body: unknown }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (_url: string, init?: RequestInit) => {
-      calls.push({ method: init?.method ?? "GET", body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
-      return Response.json(init?.method === "POST" ? chat : makeCheck());
-    }),
-  );
-  const move = () => moveChatWorkplace(chat, { kind: "existing", path: "/repo-wt" }, "repo-wt · task/0137", { keepPlace: true });
-
-  const cancelled = answerConfirm(null);
-  assert.equal(await move(), false);
-  assert.deepEqual(cancelled.map((r) => r.kind === "confirm" && r.confirmLabel), ["このまま送る"]);
-  assert.deepEqual(calls, []);
-
-  const asked = answerConfirm(false);
-  assert.equal(await move(), true);
-  assert.deepEqual(asked.map((r) => r.title), ["この作業場所では、ほかのチャットが作業中です", "作業場所を ワークツリー（repo-wt · task/0137） に移しますか"]);
-  assert.deepEqual(calls.at(-1), { method: "POST", body: { worktree_path: "/repo-wt" } });
-});
-
 test("新しいワークツリーへ移す: 選んだ元を一緒に送る。変更を持っていけるときの確かめには、ぶつかることがあると書く", async () => {
   const chat = makeChat(2);
   await loadActiveChats([chat]);
@@ -169,7 +145,7 @@ test("新しいワークツリーへ移す: 選んだ元を一緒に送る。変
   );
   const asked = answerConfirm(true);
   const base = { kind: "branch", ref: "refs/heads/task/0136" } as const;
-  assert.equal(await moveChatWorkplace(chat, { kind: "new", branch: "task/0137", base }), true);
+  await moveChatWorkplace(chat, { kind: "new", branch: "task/0137", base });
   assert.match(asked[0]?.message ?? "", /ぶつかることがあります/);
   assert.deepEqual(bodies, [{ worktree_path: null, new_worktree_branch: "task/0137", new_worktree_base: base, carry: true }]);
 });

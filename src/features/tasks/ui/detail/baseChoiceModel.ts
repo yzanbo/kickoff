@@ -1,5 +1,5 @@
 // 頼むボタンの［作業場所］の「元のブランチ」の欄の計算（選択肢と様子の決まりは、共通のダイアログと同じ baseFieldModel）
-import { baseRefName, isLocalRef, type NewWorktree, type WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
+import { takenNames, type NewWorktree, type WorktreeBaseChoices } from "@shared/foundation/worktreeBase";
 import type { AskSelectState } from "@/foundation/ui/kit/ask";
 import type { SelectOption } from "@/foundation/ui/kit/SelectOptions";
 import { baseFieldStateOf, baseOptionsOf, baseValueOf, chosenBase, type OnExistingBranch } from "@/foundation/ui/workplace/baseFieldModel";
@@ -29,7 +29,7 @@ export function baseChoiceOf({ name, choices, picked, onExisting }: { name: stri
   return { options, value, state, newWorktree: branch === "" || state.blocked ? null : { branch, base: chosenBase(branch, choices.refs, value) } };
 }
 
-/** もうあるブランチの名前（はじめの名前と AI の案は、これと重ならない名前にする）。一覧を読む前は、ワークツリーが使っているものだけ */
+/** もうあるブランチと、予約がこれから作るブランチの名前（はじめの名前と AI の案は、これと重ならない名前にする）。一覧を読む前は、ワークツリーが使っているものだけ */
 export function takenBranchesOf(worktreeBranches: readonly (string | null)[], choices: WorktreeBaseChoices | undefined): (string | null)[] {
-  return [...worktreeBranches, ...(choices?.refs.filter(isLocalRef).map(baseRefName) ?? [])];
+  return [...worktreeBranches, ...(choices ? takenNames(choices) : [])];
 }

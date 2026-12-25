@@ -8,7 +8,9 @@ import { BaseBranchField } from "./BaseBranchField";
 import { BranchNameField } from "./BranchNameField";
 import { TaskChatAiField } from "./TaskChatAiField";
 import { StepStopField, TaskPromptField, TaskStartCard, TaskStartFrame } from "./TaskStartFrame";
-import { chatStateTextOf } from "./taskStartModel";
+import { PlaceNotes } from "./PlaceNotes";
+import { ReturnedDraftNotice } from "./ReturnedDraftNotice";
+import { chatMoveOf, chatStateTextOf, moveNoteOf } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
 /**
@@ -74,23 +76,27 @@ function TargetField({ s }: { s: TaskStartState }) {
   return (
     <fieldset className="task-start-field">
       <legend className="field-label">どのチャットで</legend>
-      {s.chats.map((chat, i) => (
-        <label key={chat.id} className="check">
-          <input type="radio" name="task-start-target" checked={s.target === chat.id} onChange={() => s.pickTarget(chat.id)} />
-          <span className="task-start-choice">
-            <span className="task-start-chat">
-              <ChatStateMark chat={chat} />
-              <span className="task-start-chat-name">
-                <ChatLabel chat={chat} />
+      {s.chats.map((chat, i) => {
+        const move = chatMoveOf(s.chatMoves, chat.id);
+        return (
+          <label key={chat.id} className="check">
+            <input type="radio" name="task-start-target" checked={s.target === chat.id} onChange={() => s.pickTarget(chat.id)} />
+            <span className="task-start-choice">
+              <span className="task-start-chat">
+                <ChatStateMark chat={chat} />
+                <span className="task-start-chat-name">
+                  <ChatLabel chat={chat} />
+                </span>
+              </span>
+              <span className="muted small">
+                {i === 0 && "いちばん最近 · "}
+                {chatStateTextOf(chat, STATE_LOOKS[stateOf(chat)].label)}
+                {move && ` · ${moveNoteOf(move)}`}
               </span>
             </span>
-            <span className="muted small">
-              {i === 0 && "いちばん最近 · "}
-              {chatStateTextOf(chat, STATE_LOOKS[stateOf(chat)].label)}
-            </span>
-          </span>
-        </label>
-      ))}
+          </label>
+        );
+      })}
       <label className="check">
         <input type="radio" name="task-start-target" checked={s.target === "new"} onChange={() => s.pickTarget("new")} />
         <span>新しいチャットで始める</span>
@@ -101,7 +107,8 @@ function TargetField({ s }: { s: TaskStartState }) {
 
 /**
  * ［作業場所］の枠（「実行する」で Git の作業場所があるとき: 前に実装したワークツリー（あれば）・新しいワークツリー・いまのまま。
- * 実装後レビュー修正中の［続ける］を新しいチャットで頼み、実行・レビュー済みワークツリーがあるとき: そのワークツリー・本体）。選ぶものがなければ枠ごと出さない
+ * 実装後レビュー修正中の［続ける］を新しいチャットで頼み、実行・レビュー済みワークツリーがあるとき: そのワークツリー・本体）。選んだ行の下に、気をつけることと
+ * 「コミットしていない変更も持っていく」を出す。選ぶものがなければ枠ごと出さない
  */
 function PlaceCard({ s }: { s: TaskStartState }) {
   const choice = s.placeChoice;
@@ -126,6 +133,7 @@ function PlaceCard({ s }: { s: TaskStartState }) {
                 <BaseBranchField base={s.base} />
               </>
             )}
+            {s.place === o.place && <PlaceNotes notice={s.notice} carry={s.carry} onCarry={s.setCarry} />}
           </Fragment>
         ))}
       </fieldset>
@@ -163,7 +171,7 @@ function ReviewPlaceCard({ s }: { s: TaskStartState }) {
 }
 
 /**
- * ポップオーバーの中身: 完了待ちの相手（実装を新しく始めるときだけ）→［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［作業場所］の枠 → 下に固定した始めるボタン。
+ * ポップオーバーの中身: 完了待ちの相手（実装を新しく始めるときだけ）→ 取りやめた予約から戻した内容の知らせ →［どのチャットで］の枠（頼む先のチャット・頼むチャットの AI・頼む文・ステップを書いたら止まる）→［作業場所］の枠 → 下に固定した始めるボタン。
  * 頼む文は選んだチャットに送るので同じ枠に入れ、作業場所は選んだチャットで選択肢が変わるのでその下に置く（上から順に決まり、下で選んでも上の選びが変わらない）。
  * ブランチの欄は Enter で始める（フォームを送る）
  */
@@ -172,6 +180,7 @@ export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: 
   return (
     <TaskStartFrame submitLabel={s.starting ? "始めています…" : s.submitLabel} canSubmit={s.canStart} error={s.error ?? s.promptsError} onSubmit={submit}>
       <TaskWaitMark task={s.waiter} look="text" />
+      {s.returned && <ReturnedDraftNotice disabled={s.working} onReset={s.discardReturned} />}
       <TaskStartCard>
         <TargetField s={s} />
         <TaskChatAiField ai={s.ai} />
