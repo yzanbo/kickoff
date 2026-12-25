@@ -7,7 +7,7 @@ import { groupsApi } from "@/features/groups/ui";
 export const watchDraftGroups = (): (() => void) =>
   watchDraftLinks({
     idOf: (draft) => draft.group,
-    cleared: { group: undefined, groupName: undefined },
+    cleared: { group: undefined },
     load: async (projectId) => (await groupsApi.groups(projectId)).map((g) => g.id),
     onDeleted: (leave) => onServerEvent("group_deleted", (e) => leave(e.project_id, e.id)),
   });

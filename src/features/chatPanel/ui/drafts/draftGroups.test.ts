@@ -24,20 +24,19 @@ function watch(groupsOf: (projectId: number) => Promise<ChatGroup[]>): number[] 
 
 /** グループ（なければグループなし）を作成先にした下書き */
 const draft = (key: string, projectId: number, group?: number) =>
-  createNewChatDraft(key, { projectId, group }, undefined, { text: `${key} の文`, ...(group === undefined ? {} : { groupName: `G${group}` }) });
+  createNewChatDraft(key, { projectId, group }, undefined, { text: `${key} の文` });
 
-/** 下書きの作成先のグループと、タブに出すその名前 */
-const groupOf = (key: string) => [newChatDraft(key)?.group, newChatDraft(key)?.groupName];
-const NO_GROUP = [undefined, undefined];
+/** 下書きの作成先のグループ */
+const groupOf = (key: string) => newChatDraft(key)?.group;
 
 test("グループを消した知らせ（ほかのウィンドウ・スマホで消したときも）: そのグループを作成先にした下書きだけを、グループなしに戻す", () => {
   const read = watch(async () => []);
   draft("a", 1, 5);
   draft("b", 1, 6);
   publishServerEvent({ type: "group_deleted", id: 5, project_id: 1 });
-  assert.deepEqual(groupOf("a"), NO_GROUP);
+  assert.equal(groupOf("a"), undefined);
   assert.equal(newChatDraft("a")?.text, "a の文");
-  assert.deepEqual(groupOf("b"), [6, "G6"]);
+  assert.equal(groupOf("b"), 6);
   assert.deepEqual(read, []);
 });
 
@@ -49,11 +48,11 @@ test("つながったとき: 知らせの届いていない間に消えたグル
   draft("d", 3);
   publishServerOpen();
   // 一覧が届くまでは外さない
-  assert.deepEqual(groupOf("a"), [5, "G5"]);
+  assert.equal(groupOf("a"), 5);
   await settle();
-  assert.deepEqual(groupOf("a"), NO_GROUP);
-  assert.deepEqual(groupOf("b"), [6, "G6"]);
-  assert.deepEqual(groupOf("c"), NO_GROUP);
+  assert.equal(groupOf("a"), undefined);
+  assert.equal(groupOf("b"), 6);
+  assert.equal(groupOf("c"), undefined);
   assert.deepEqual(read, [1, 2]);
 });
 
@@ -64,12 +63,12 @@ test("一覧を読めなければ外さず、次につながったときに確�
   draft("b", 2, 6);
   publishServerOpen();
   await settle();
-  assert.deepEqual(groupOf("a"), [5, "G5"]);
-  assert.deepEqual(groupOf("b"), NO_GROUP);
+  assert.equal(groupOf("a"), 5);
+  assert.equal(groupOf("b"), undefined);
   down = false;
   publishServerOpen();
   await settle();
-  assert.deepEqual(groupOf("a"), NO_GROUP);
+  assert.equal(groupOf("a"), undefined);
 });
 
 test("一覧を読んでいる間に、作ったばかりのグループへ移した下書きは、そのまま", async () => {
@@ -78,9 +77,9 @@ test("一覧を読んでいる間に、作ったばかりのグループへ移�
   draft("a", 1, 5);
   draft("b", 1, 5);
   publishServerOpen();
-  patchNewChatDraft("a", { group: 8, groupName: "G8" });
+  patchNewChatDraft("a", { group: 8 });
   answer.resolve([]);
   await settle();
-  assert.deepEqual(groupOf("a"), [8, "G8"]);
-  assert.deepEqual(groupOf("b"), NO_GROUP);
+  assert.equal(groupOf("a"), 8);
+  assert.equal(groupOf("b"), undefined);
 });

@@ -43,7 +43,7 @@ export function DraftMenuItems({
   // 新しいグループの名前を聞いて作り、作成先をそこにする
   const createGroupAndMove = async () => {
     const group = await askNewGroup(draft.projectId);
-    if (group) setDraftGroup(draft, group.id, group.name);
+    if (group) setDraftGroup(draft, group.id);
   };
   const written = draft.text.trim() !== "";
   return (
@@ -71,7 +71,7 @@ export function DraftMenuItems({
       <MoveToGroupItem
         projectId={draft.projectId}
         current={draft.group ?? null}
-        onPick={(group) => close(() => setDraftGroup(draft, group?.id, group?.name))}
+        onPick={(group) => close(() => setDraftGroup(draft, group?.id))}
         onCreate={() => close(() => void createGroupAndMove().catch(reportFailure("チャットのグループを作成できませんでした")))}
       />
       {/* 乗せる・押す・→ で横にプロジェクトの一覧を開く（書きかけの文・添付・名前・固定はそのままに、移す先のプロジェクトで開き直す） */}

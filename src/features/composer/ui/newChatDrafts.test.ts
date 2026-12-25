@@ -25,7 +25,7 @@ test("表示名の下に添える文は、表示名に出した最初の行を�
 
 test("何も入れていない下書き: 作成先（グループ・作業場所）だけなら空。文・添付・名前・固定・つなぐもの・新しいワークツリーのどれかがあれば空ではない", () => {
   const blank = { key: "new:e", projectId: 1, text: " \n" };
-  assert.equal(isBlankDraft({ ...blank, group: 2, groupName: "調べもの", worktree: "/wt", attachments: [], seed: { text: "消した文", attachments: [] } }), true);
+  assert.equal(isBlankDraft({ ...blank, group: 2, worktree: "/wt", attachments: [], seed: { text: "消した文", attachments: [] } }), true);
   const filled: Partial<NewChatDraft>[] = [
     { text: "書きかけ" },
     { attachments: [{ kind: "file", id: "a", name: "a.txt", mime: "text/plain", size: 1 }] },
