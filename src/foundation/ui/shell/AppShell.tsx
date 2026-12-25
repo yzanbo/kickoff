@@ -81,6 +81,12 @@ function HostEffect({ use }: { use: () => void }) {
   return null;
 }
 
+// 機能の全体の見張り（始めて、外れるときに止める。HostEffect と同じ並びに置き、登録の順に始める）
+function HostStart({ start }: { start: NonNullable<AppHost["start"]> }) {
+  useEffect(() => start(), [start]);
+  return null;
+}
+
 /**
  * 殻: ショートカット・全体の副作用・包むもの（外部リンクの開き方は土台。projectId はいま見ているプロジェクト）を置き、children を包む。
  * 根に置く部品とダイアログは AppHosts で、置きたい所に置く
@@ -97,7 +103,7 @@ export function AppShell({ window, projectId, children }: { window: ShellWindow;
   for (const { id, Provider } of [...hosts].reverse()) if (Provider) body = <Provider key={id}>{body}</Provider>;
   return (
     <>
-      {hosts.map((h) => h.useEffect && <HostEffect key={h.id} use={h.useEffect} />)}
+      {hosts.map((h) => (h.start ? <HostStart key={h.id} start={h.start} /> : h.useEffect && <HostEffect key={h.id} use={h.useEffect} />))}
       {body}
     </>
   );

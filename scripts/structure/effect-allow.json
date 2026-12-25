@@ -341,7 +341,6 @@
   "src/foundation/ui/navigation/windowPlace.ts": "React の外の店か登録表",
   "src/foundation/ui/query/useQuery.ts": "読み込みの答え",
   "src/foundation/ui/shell/AppShell.tsx": "ほかのウィンドウかメインプロセス",
-  "src/foundation/ui/shell/draftCleanup.ts": "サーバーからの知らせ",
   "src/foundation/ui/store/useController.ts": "React の外の店か登録表",
   "src/foundation/ui/store/useStore.ts": "React の外の店か登録表",
   "src/foundation/ui/workplace/WorktreePicker.tsx": "読み込みの答え",
