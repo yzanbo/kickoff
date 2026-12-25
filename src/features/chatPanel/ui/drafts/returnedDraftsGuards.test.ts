@@ -1,11 +1,8 @@
 // 取りやめた新しいチャットの文を戻すときの守り: 待つ間・受け取る間にほかのウィンドウと重なっても、2 つに増やさず・消えたものを作り直さない
 import assert from "node:assert/strict";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { onTestFinished, test, vi } from "vitest";
 import { makeAttachment, makeChat } from "@shared/chat/testing";
 import { publishServerEvent } from "@/foundation/ui/api/events";
-import { ToastHost } from "@/foundation/ui/kit/toast";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { popoutKinds, popoutPath, type PopoutKind } from "@/foundation/ui/navigation/popout";
 import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
@@ -45,18 +42,15 @@ test("待つ間に入力欄へ書き足していれば、書き足したあと�
 });
 
 test("裏で開くとき: 残っているかを見たあとでほかのウィンドウに受け取られたら、タブを開かない。開いたら知らせる", async () => {
-  // ほかのテストの知らせも残っているので、増えた数で見る
-  const toasts = () => renderToStaticMarkup(createElement(ToastHost)).split("下書きに戻しました").length - 1;
-  const before = toasts();
   let steal = true;
-  const { publish, rest, timers } = start({ taking: (id) => void (steal && rest.delete(id)) });
+  const { publish, rest, timers, notified } = start({ taking: (id) => void (steal && rest.delete(id)) });
   publish(toScreen(1));
   await pass(timers);
-  assert.deepEqual([kinds(), toasts() - before], [[], 0]);
+  assert.deepEqual([kinds(), notified.length], [[], 0]);
   steal = false;
   publish(toScreen(2));
   await pass(timers);
-  assert.deepEqual([kinds(), toasts() - before], [["new"], 1]);
+  assert.deepEqual([kinds(), notified.length], [["new"], 1]);
 });
 
 test("戻した下書きのタブがほかの欄にあれば、重ねて開かない", async () => {
@@ -238,4 +232,17 @@ test("裏のタブで開くときも、画面の保存がいっぱいなら、�
     await pass(timers);
   }
   assert.deepEqual([kinds(), rest.size, told.length], [[], 1, 1]);
+});
+
+test("保存が空くのを待つ番が来る前に、ほかのウィンドウが受け取り終えていたら、下書きを作り直さない", async () => {
+  const other = Promise.withResolvers<void>();
+  const { publish, timers, rest } = start({ turns: new Map([[1, other.promise]]) });
+  full();
+  publish(toScreen());
+  await pass(timers);
+  vi.restoreAllMocks();
+  rest.clear();
+  other.resolve();
+  await pass(timers);
+  assert.deepEqual([kinds(), readNewChatDrafts()], [[], []]);
 });

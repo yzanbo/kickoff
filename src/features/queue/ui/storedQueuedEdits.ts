@@ -9,6 +9,8 @@ export interface QueuedDraft {
   text: string;
   attachments: Attachment[];
   added: Attachment[];
+  /** どの回に開いた欄か（開くたびに変わる。閉じる前に始めたアップロードを、開き直した欄に入れないために使う） */
+  opened: string;
 }
 
 /** 1 つのチャットの書き直し（指示の ID → 書きかけ。ある = その指示の書き直しの欄を開いている） */
@@ -19,5 +21,5 @@ export const NO_QUEUED_EDITS: QueuedEdits = Object.freeze({});
 /** 残しておいた 1 件の書き直し（文のないものは null = 捨てる） */
 export function parseQueuedDraft(value: unknown): QueuedDraft | null {
   if (!isRecord(value) || typeof value.text !== "string") return null;
-  return { text: value.text, attachments: attachmentsOrEmpty(value.attachments), added: attachmentsOrEmpty(value.added) };
+  return { text: value.text, attachments: attachmentsOrEmpty(value.attachments), added: attachmentsOrEmpty(value.added), opened: typeof value.opened === "string" ? value.opened : "" };
 }

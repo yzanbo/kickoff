@@ -8,7 +8,7 @@ import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import type { OpenPopout } from "@/foundation/ui/navigation/openPopouts";
 import { onPopoutReopened, popoutKinds, popoutPath, type PopoutKind } from "@/foundation/ui/navigation/popout";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
-import { createNewChatDraft, discardNewChatDraft, newChatDraft } from "@/features/composer/ui";
+import { createNewChatDraft, discardNewChatDraft, newChatDraft, patchNewChatDraft } from "@/features/composer/ui";
 import { allPanels, chatTab, closeTab, focusedTabOf, newChatTab, openTab, panelStateOf, setPanelOpen } from "@/features/panel/ui";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
 import { startDraftWindows } from "./draftWindows";
@@ -251,4 +251,44 @@ test.each(["先に知らせ", "先にタブ"])("移した先の別ウィンド�
   assert.equal(newChatDraft("new:a"), undefined);
   // 伝えられたものを、ほかのウィンドウへ伝え返さない
   assert.equal(own.sent.some((m) => m.type === "draftsSent"), false);
+});
+
+/** window のウィンドウが、下書き key の添付をアップロードしている途中 */
+const uploadingIn = (key: string, window: string) => patchNewChatDraft(key, { waiting: [{ key: `${key}:図`, name: "図.png", mime: "image/png", window }] });
+const failed = (key: string) => newChatDraft(key)?.waiting?.map((w) => w.error !== undefined);
+
+test("アップロードの途中で別ウィンドウが閉じたら、添付だけの下書きも消さずに戻し、失敗と見せる。ほかのウィンドウの途中のものは変えない", () => {
+  const { show } = start();
+  const [closing, staying] = [popoutOf("new:a"), popoutOf("new:b")];
+  show(closing, staying);
+  draft("new:a");
+  draft("new:b");
+  draft("new:c", "メイン");
+  uploadingIn("new:a", closing.id);
+  uploadingIn("new:b", staying.id);
+  uploadingIn("new:c", MAIN_WINDOW_ID);
+  show(staying);
+  assert.deepEqual([keys(PANEL).includes("new:a"), failed("new:a"), failed("new:b"), failed("new:c")], [true, [true], [false], [false]]);
+});
+
+test("起動: 前のこのウィンドウの途中の添付は失敗にする。ほかのウィンドウの分は、開いているウィンドウの一覧が届くまで変えない", () => {
+  const w = popoutOf("new:b");
+  draft("new:a", "メイン");
+  draft("new:b", "別ウィンドウ");
+  uploadingIn("new:a", MAIN_WINDOW_ID);
+  uploadingIn("new:b", w.id);
+  const { show } = start();
+  assert.deepEqual([failed("new:a"), failed("new:b")], [[true], [false]]);
+  show(w);
+  assert.deepEqual(failed("new:b"), [false]);
+  show();
+  assert.deepEqual(failed("new:b"), [true]);
+});
+
+test("別ウィンドウは、ほかのウィンドウの途中の添付を失敗にしない（閉じたかを決めるのはメインのウィンドウだけ）", () => {
+  const { show } = start(popoutOf("new:z").id);
+  draft("new:a", "書きかけ");
+  uploadingIn("new:a", popoutOf("new:a").id);
+  show(popoutOf("new:z"));
+  assert.deepEqual(failed("new:a"), [false]);
 });

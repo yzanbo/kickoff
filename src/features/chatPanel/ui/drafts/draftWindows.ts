@@ -10,7 +10,7 @@ import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowI
 import { createCell } from "@/foundation/ui/store";
 import { addTabBehind, allPanels, closeTab, dispatchPanel, newChatTab, parsePanelKey, restorePanelTabs, subscribePanels, type PanelTab } from "@/features/panel/ui";
 import { chatsPanel } from "@/features/chat/ui";
-import { discardNewChatDraft, isBlankDraft, newChatDraft, readNewChatDrafts, subscribeNewChatDrafts } from "@/features/composer/ui";
+import { cutUploadsOf, discardNewChatDraft, isBlankDraft, newChatDraft, readNewChatDrafts, subscribeNewChatDrafts } from "@/features/composer/ui";
 import { draftTabPlaces, type DraftTabPlace } from "@/features/chatPanel/ui/panelFollow";
 import { draftBecameChat } from "./draftSent";
 
@@ -186,6 +186,8 @@ export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = real
   // 閉じたウィンドウの分は捨てる（同じ ID で開き直したウィンドウに、前の分を当てない）
   const told = new Map<string, readonly string[]>();
   let open: readonly OpenPopout[] = [];
+  // 読み込み直す前のこのウィンドウが始めたアップロードは、もう終わらない
+  cutUploadsOf((window) => window === here);
   // 一覧と知らせは別の道で届き、どちらが先になるかは決まっていないので、どちらが届いても同じ計算をする
   const refresh = () => {
     const before = open;
@@ -200,7 +202,11 @@ export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = real
   const offs = [
     sent.stop,
     closeTabsOfGoneDrafts(),
-    popouts.subscribe(refresh),
+    popouts.subscribe(() => {
+      refresh();
+      // 閉じたウィンドウのアップロードも終わらない（一覧が届いてから見る。届く前は、どの別ウィンドウも閉じて見える）
+      if (!inPopout) cutUploadsOf((window) => window !== here && !popouts.open().some((w) => w.id === window));
+    }),
     bus.on("windowDrafts", ({ window, keys }) => {
       told.set(window, keys);
       refresh();

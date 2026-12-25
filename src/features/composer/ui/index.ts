@@ -18,7 +18,7 @@ export { AttachButton } from "./AttachButton";
 export { PendingFileChips } from "./PendingFileChips";
 export { Composer } from "./Composer";
 export type { ComposerSend, OutgoingMessage } from "./composerModel";
-export { createNewChatDraft, discardNewChatDraft, draftBodyOf, draftTitleOf, isBlankDraft, newChatComposerDraft, newChatDraft, patchNewChatDraft, readNewChatDrafts, subscribeNewChatDrafts, useNewChatDraft, useNewChatDrafts, type DraftTask, type NewChatDraft, type NewChatDraftTarget } from "./newChatDrafts";
+export { createNewChatDraft, cutUploadsOf, cutWaiting, discardNewChatDraft, draftBodyOf, draftTitleOf, isBlankDraft, newChatComposerDraft, newChatDraft, patchNewChatDraft, readNewChatDrafts, subscribeNewChatDrafts, useNewChatDraft, useNewChatDrafts, type DraftTask, type NewChatDraft, type NewChatDraftTarget } from "./newChatDrafts";
 export { watchDraftLinks } from "./draftLinks";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */

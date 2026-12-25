@@ -66,7 +66,7 @@ export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: 
     start: (messages: QueuedMessage[]) => {
       const editable = messages.filter((m) => !isQueueAction(m));
       if (editable.length === 0) return;
-      setEdits((prev) => ({ ...prev, ...Object.fromEntries(editable.filter((m) => !prev[m.id]).map((m) => [m.id, { text: m.text, attachments: m.attachments, added: [] }])) }));
+      setEdits((prev) => ({ ...prev, ...Object.fromEntries(editable.filter((m) => !prev[m.id]).map((m) => [m.id, { text: m.text, attachments: m.attachments, added: [], opened: crypto.randomUUID() }])) }));
       setLast(editable.at(-1)?.id);
     },
     update: (id: string, patch: Partial<QueuedDraft>) => setEdits((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], ...patch } } : prev)),

@@ -28,10 +28,18 @@ const oneByOne = <T>(id: number, run: () => Promise<T>): Promise<T> => navigator
 
 type Written = ReturnType<ReturnType<typeof chatComposerDraft>["read"]>;
 
+const filesOf = (chat: ReturnedNewChat) => draftFiles(chatComposerDraft(chat.from_chat_id)).list();
+/** そのチャットの入力欄で、このウィンドウがアップロードしている途中か */
+const isUploading = (chat: ReturnedNewChat): boolean => hasUploading(filesOf(chat));
+const attachedTo = (chat: ReturnedNewChat) => filesOf(chat).flatMap((f) => f.attachment ?? []);
+
 const isBlank = ({ text, attachments }: Written) => text.trim() === "" && attachments.length === 0;
 
 /** 画面の保存がいっぱいで戻せなかった（コアに残し、次に開いたときにもう一度戻す） */
 const UNSAVED = "取りやめた新しいチャットの文を、下書きに戻せませんでした（画面の保存がいっぱいです）。文は残してあるので、要らない下書きや添付を減らしてから、Kickoff を開き直してください";
+
+/** アップロードの途中の添付も一緒に戻せなかった（添付はこのウィンドウしか持っていないので、下書きの保存が空くまでこのウィンドウが待つ） */
+const UNSAVED_UPLOAD = "取りやめた新しいチャットの添付を、下書きに戻せませんでした（画面の保存がいっぱいです）。このウィンドウを開いたまま、要らない新しいチャットの下書きを消すと戻ります";
 
 /** 入力欄へ足したが、まだ受け取れていないもの（足すのと受け取るのの間で切れても、もう一度足さずに受け取る。ほかのウィンドウとも同じ値） */
 const appended = {
@@ -91,12 +99,14 @@ interface ReturnedDraftsEnv {
   list: () => Promise<ReturnedDraft[]>;
   /** 片付けずに残ったワークツリーと変更を知らせる（会話はチャットと一緒に消えるので、自分で閉じるまで出しておく） */
   tell: (message: string) => void;
+  /** 裏のタブに戻したことを知らせる（しばらくで消える） */
+  notify: (message: string) => void;
 }
 
-const realEnv = (): ReturnedDraftsEnv => ({ here: thisWindowId(), timers: realTimers, take: takeFromCore, exclusive: oneByOne, list: () => chatQueueApi("GET /api/returned-drafts"), tell: showStickyToast });
+const realEnv = (): ReturnedDraftsEnv => ({ here: thisWindowId(), timers: realTimers, take: takeFromCore, exclusive: oneByOne, list: () => chatQueueApi("GET /api/returned-drafts"), tell: showStickyToast, notify: showToast });
 
 /** 戻す文を受け取り始める（どのウィンドウも、パネルの店と入力欄の下書きを入れたあとに 1 回）。やめるときは返り値を呼ぶ */
-export function startReturnedDrafts({ here, timers, take, exclusive, list, tell }: ReturnedDraftsEnv = realEnv()): () => void {
+export function startReturnedDrafts({ here, timers, take, exclusive, list, tell, notify }: ReturnedDraftsEnv = realEnv()): () => void {
   const main = here === MAIN_WINDOW_ID;
   /** 戻せなかったと知らせたもの（つなぎ直すたびに知らせない） */
   const unsaved = new Set<number>();
@@ -118,10 +128,29 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
   const isLeft = async (id: number) => (await list()).some((d) => d.id === id);
   const tellLeftovers = ({ leftovers }: ReturnedNewChat) => leftovers.forEach((message) => tell(message));
 
-  const tellUnsaved = (id: number) => {
-    if (!unsaved.has(id)) tell(UNSAVED);
+  const tellUnsaved = (id: number, uploading = false) => {
+    if (!unsaved.has(id)) tell(uploading ? UNSAVED_UPLOAD : UNSAVED);
     unsaved.add(id);
   };
+
+  /**
+   * 下書きを残せなかったとき、保存が空いて残せるまで待つ。待つ間は同じ内容の番（exclusive）を持ち続け、アップロードの途中の添付を持つウィンドウが待っていれば、
+   * メインのウィンドウに受け取らせない（メインには添付が見えず、戻すものがないと思って受け取ると、添付が黙って消える）。ウィンドウが閉じれば番は離れる
+   */
+  const waitForSpace = (draft: ReturnedDraft, chat: ReturnedNewChat, written: Written) =>
+    exclusive(draft.id, async () => {
+      // 待つ間に終わったアップロードは、保存がいっぱいで入力欄の店に入っていないことがあるので、チップの並びから読む
+      const save = () => draftOf(draft, chat, { text: written.text, attachments: attachedTo(chat) }) !== null;
+      if (!(await isLeft(draft.id)) || save()) return;
+      await new Promise<void>((resolve) => {
+        const off = subscribeNewChatDrafts(() => {
+          if (!save()) return;
+          off();
+          resolve();
+        });
+        offs.push(off);
+      });
+    });
 
   /** このウィンドウのタブを、その場で下書きのタブに替える（チャットのタブがなければ false）。ほかのウィンドウが先に受け取っていたら、自分のタブだけを閉じる（下書きは、受け取ったウィンドウのタブが指している） */
   const replaceHere = async (draft: ReturnedDraft, chat: ReturnedNewChat, written: Written): Promise<boolean> => {
@@ -130,7 +159,7 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
     if (panels.length === 0) return false;
     const key = draftOf(draft, chat, written);
     if (key === null) {
-      tellUnsaved(draft.id);
+      tellUnsaved(draft.id, isUploading(chat));
       return true;
     }
     returnDraftSidePanel(chat.from_chat_id, key);
@@ -155,10 +184,10 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
     // 待つ間に書き足していれば、その文を戻す（消えていれば、待つ前に読んだ文）
     const now = chatComposerDraft(chat.from_chat_id).read();
     const key = draftOf(draft, chat, isBlank(now) ? written : now);
-    if (key === null) return tellUnsaved(draft.id);
+    if (key === null) return tellUnsaved(draft.id, isUploading(chat));
     if (!(await take(draft.id))) return;
     if (panelsWith(key).length === 0 && !draftsElsewhere().has(key)) addTabBehind(chatsPanel(draft.project_id), newChatTab(key));
-    showToast("取りやめた新しいチャットの文を、下書きに戻しました");
+    notify("取りやめた新しいチャットの文を、下書きに戻しました");
     tellLeftovers(chat);
     forgetChatDrafts(chat.from_chat_id);
   };
@@ -166,7 +195,11 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
   /** 戻す文がない（始めた機能が戻し、書きかけもない）: 残ったものだけを知らせる。待つ間に書き足した・ほかのウィンドウがアップロードの途中の添付のために下書きを作っていれば、それを開く */
   const tellOnly = async (draft: ReturnedDraft, chat: ReturnedNewChat, written: Written) => {
     if (newChatDraft(keyOf(draft.id, chat)) !== undefined || !isBlank(chatComposerDraft(chat.from_chat_id).read())) return openBehind(draft, chat, written);
-    if (await take(draft.id)) tellLeftovers(chat);
+    // 添付を残せずに待っているウィンドウがあれば、その番が終わるまで受け取らない（残せたら下書きがあるので、それを開く）
+    await exclusive(draft.id, async () => {
+      if (newChatDraft(keyOf(draft.id, chat)) !== undefined) return openBehind(draft, chat, written);
+      if (await take(draft.id)) tellLeftovers(chat);
+    });
   };
 
   const toComposer = (draft: ReturnedDraft, chatId: number) =>
@@ -197,16 +230,23 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
         const chat = body.new_chat;
         // 待つ前に読む（待つ間に受け取ったほかのウィンドウが、移し終えて消す）
         const written = chatComposerDraft(chat.from_chat_id).read();
-        const uploading = hasUploading(draftFiles(chatComposerDraft(chat.from_chat_id)).list());
+        const uploading = isUploading(chat);
         if (uploading) bringUploads(keyOf(draft.id, chat), chat);
         if (chat.written_only && isBlank(written) && !uploading) {
           // 残ったものの知らせは、メインのウィンドウに出す（チャットだけの別ウィンドウは、チャットが消えると閉じる）
           if (main) await later(() => tellOnly(draft, chat, written));
-        } else if (!(await replaceHere(draft, chat, written))) {
+          return;
+        }
+        const place = async () => {
+          if (await replaceHere(draft, chat, written)) return;
           if (main) await later(() => openBehind(draft, chat, written));
           // 途中の添付はこのウィンドウしか知らないので、下書きだけを作って移す（受け取りとタブは、メインのウィンドウに任せる）
-          else if (uploading) draftOf(draft, chat, written);
-        }
+          else if (uploading && draftOf(draft, chat, written) === null) tellUnsaved(draft.id, true);
+        };
+        await place();
+        if (!unsaved.has(draft.id)) return;
+        await waitForSpace(draft, chat, written);
+        await place();
       }
     } catch {
       // 受け取れなかったものはコアに残っている（つなぎ直したときにもう一度読む）

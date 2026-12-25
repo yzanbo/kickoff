@@ -6,11 +6,14 @@ import { createSignal } from "@/foundation/ui/store";
 import { appendBlock } from "@/features/chat/ui";
 import { mergeAttachments } from "@/features/attachments/ui";
 import { storage } from "./storage";
+import type { WaitingFile } from "./storedDrafts";
 
 export interface DraftValue {
   text: string;
   /** アップロードできた添付（アップロードの途中のものは draftFiles.ts が持つ） */
   attachments: readonly Attachment[];
+  /** アップロードの途中・失敗した添付（ほかのウィンドウにも見せる店だけが持つ。持たない店は undefined で、書いても残さない） */
+  waiting?: readonly WaitingFile[];
 }
 
 export interface ComposerDraft {

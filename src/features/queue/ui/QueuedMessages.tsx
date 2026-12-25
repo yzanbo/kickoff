@@ -154,6 +154,7 @@ export function QueuedMessages({
                   key={m.id}
                   id={m.id}
                   chatId={chatId}
+                  opened={draft.opened}
                   focusOnOpen={edit.last === m.id}
                   index={i}
                   withGrip={messages.length > 1}

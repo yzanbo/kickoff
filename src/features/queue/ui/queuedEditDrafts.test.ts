@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeAttachment } from "@shared/chat/testing";
 import type { Attachment } from "@shared/chat/types";
-import { writeSetting } from "@/foundation/ui/storage";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { draftFiles } from "@/features/composer/ui";
 import { queuedFilesDraft, writeQueuedEdits } from "./queuedEditDrafts";
@@ -11,13 +11,17 @@ import { NO_QUEUED_EDITS } from "./storedQueuedEdits";
 
 installMemoryStorage();
 
-const open = (id: string) => writeQueuedEdits(1, (prev) => ({ ...prev, [id]: { text: "文", attachments: [], added: [] } }));
+const setting = storage.settings.queuedEdits(1);
+let round = 0;
+const blank = () => ({ text: "文", attachments: [], added: [], opened: String(++round) });
+const open = (id: string) => writeQueuedEdits(1, (prev) => ({ ...prev, [id]: blank() }));
 const close = (id: string) => writeQueuedEdits(1, ({ [id]: _, ...rest }) => rest);
-const chips = (id: string) => draftFiles(queuedFilesDraft(1, id)).list().map((f) => f.attachment?.id ?? f.error ?? "途中");
+const filesOf = (id: string) => draftFiles(queuedFilesDraft(1, id, readSetting(setting)[id]?.opened ?? ""));
+const chips = (id: string) => filesOf(id).list().map((f) => f.attachment?.id ?? f.error ?? "途中");
 /** 手で終わらせるアップロードを始める */
 function upload(id: string) {
   const { promise, resolve, reject } = Promise.withResolvers<Attachment>();
-  draftFiles(queuedFilesDraft(1, id)).add(new File([], "図.png"), () => promise);
+  filesOf(id).add(new File([], "図.png"), () => promise);
   const settled = () => new Promise<void>((done) => setImmediate(done));
   return { finish: () => (resolve(makeAttachment("図")), settled()), fail: () => (reject(new Error("送れません")), settled()) };
 }
@@ -27,9 +31,11 @@ test("書き直しをやめたら、アップロードの途中・失敗の添�
   const [a, b, c] = ["a", "b", "c"].map(upload) as [ReturnType<typeof upload>, ReturnType<typeof upload>, ReturnType<typeof upload>];
   await b.fail();
   assert.deepEqual(chips("b"), ["送れません"]);
+  const before = filesOf("b");
   close("a");
   close("b");
-  assert.deepEqual([chips("a"), chips("b")], [[], []]);
+  // 閉じた欄の並びも空にする（失敗した添付のファイルを持ち続けない）
+  assert.deepEqual(before.list(), []);
   open("a");
   open("b");
   await a.finish();
@@ -37,34 +43,29 @@ test("書き直しをやめたら、アップロードの途中・失敗の添�
   assert.deepEqual([chips("a"), chips("b"), chips("c")], [[], [], ["図"]]);
 });
 
-test("ほかのウィンドウで閉じた書き直しを開いたときも、途中の添付は戻らない", async () => {
-  open("d");
-  const { finish } = upload("d");
-  writeSetting(storage.settings.queuedEdits(1), NO_QUEUED_EDITS);
-  open("d");
-  await finish();
-  assert.deepEqual(chips("d"), []);
+// どこで閉じ、どこで開き直し、アップロードがいつ・どう終わっても、前の欄の添付は開き直した欄に出ない。
+// ほかのウィンドウの書き換えは、このウィンドウの後始末を通らないので、設定へ直に書く
+const CLOSE = { ここ: () => close("e"), ほか: () => void writeSetting(setting, NO_QUEUED_EDITS) };
+const REOPEN = { ここ: () => open("e"), ほか: () => void writeSetting(setting, { e: blank() }) };
+const WHERE = ["ここ", "ほか"] as const;
+const cases = WHERE.flatMap((by) => WHERE.flatMap((again) => (["finish", "fail"] as const).flatMap((end) => (["閉じる前", "開き直す前", "開き直したあと"] as const).map((when) => ({ by, again, end, when })))));
+
+test.each(cases)("閉じた書き直しを開き直しても、前の添付は戻らない: 閉じるのは $by / 開き直すのは $again / $end / $when", async ({ by, again, end, when }) => {
+  open("e");
+  const file = upload("e");
+  if (when === "閉じる前") await file[end]();
+  CLOSE[by]();
+  if (when === "開き直す前") await file[end]();
+  REOPEN[again]();
+  assert.deepEqual(chips("e"), []);
+  if (when === "開き直したあと") await file[end]();
+  assert.deepEqual([chips("e"), readSetting(setting).e?.added], [[], []]);
 });
 
-test("ほかのウィンドウで閉じたあとにアップロードが終わった・失敗した添付も、開き直したときに戻らない", async () => {
-  for (const end of ["finish", "fail"] as const) {
-    open("e");
-    const file = upload("e");
-    writeSetting(storage.settings.queuedEdits(1), NO_QUEUED_EDITS);
-    await file[end]();
-    open("e");
-    assert.deepEqual(chips("e"), [], end);
-  }
-});
-
-test("書き直しを開いたときに、もう残してある添付は消さない", () => {
-  open("f");
-  const files = draftFiles(queuedFilesDraft(1, "f"));
-  const added = [makeAttachment("図")];
-  const edit = { f: { text: "文", attachments: [], added } };
-  writeSetting(storage.settings.queuedEdits(1), edit);
-  assert.equal(files.list().length, 1);
-  writeSetting(storage.settings.queuedEdits(1), NO_QUEUED_EDITS);
-  writeQueuedEdits(1, () => edit);
+test("残しておいた書き直しを開いたときも、文だけを直したときも、もう残してある添付は消さない", () => {
+  const f = { text: "文", attachments: [], added: [makeAttachment("図")], opened: "前" };
+  writeQueuedEdits(1, () => ({ f }));
+  assert.deepEqual(chips("f"), ["図"]);
+  writeQueuedEdits(1, (prev) => ({ ...prev, f: { ...f, text: "直した" } }));
   assert.deepEqual(chips("f"), ["図"]);
 });

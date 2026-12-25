@@ -17,14 +17,14 @@
 - 送信ボタンの右のボタン（`ComposerSend.sendMenu`。右クリックも同じ）は置く側が渡すほかの送り先（チャットの画面は「子チャット」）。確かめでやめたら `SendCancelled`（失敗を出さない）。送れない理由 `blocked` があればどれも送らない。
 - ピルの一覧は開いたときだけ呼ぶ関数で渡し、言葉は `ChipWord`・`.chip-detail`・`.chip-short-icon` の形（狭いとアイコンと数だけ）。
 - 選択は `useChatOptions`。モデルに合わない選択は描くときに `fitChatOptions` で外す。Fast は対応が分からない間、希望を消さず実行にも渡さない。
-- 添付は選んだ時点でアップロードし、送るか外すまで残す（途中のものは残す先ごとの `draftFiles` が持つ。`mergeAttachments` で入れ替え、チップは `AttachmentChip`）。ほかのチャットを読ませるのは「参照」。
+- 添付は選んだ時点でアップロードし、送るか外すまで残す（途中・失敗は残す先ごとの `draftFiles` が持ち、新しいチャットは名前を `waiting` に残す。`mergeAttachments` で入れ替え、チップは `AttachmentChip`）。ほかのチャットを読ませるのは「参照」。
 - 高さは CSS（`field-sizing: content`）で伸ばす。`compact` のクラスは送信待ち・ピルの列にも付ける。
 
 ## 落とし穴
 - 変換中の Enter は送らない（IME）。Esc は 2 回で中断（パネルを閉じるのにも使う）。録音中・候補の一覧で先に扱ったキーは見ない。
 - 「いま」が伝えられない・圧縮を待つ間はコアが預かり、作業の終わりに送信待ちより先に送る。圧縮後指示は送信待ちに入らない（書き直しは `@/features/compact/ui/HeldEditComposer.tsx`）。
 - 書き直す間は `useEditHold` で `PUT …/queue/editing` を知らせ直す。保存の前に送られたら、書いた文をふつうのチャット欄に移す。
-- 圧縮中は停止のボタンを出さない（止めるのは Esc 2 回）。
+- 圧縮中は停止のボタンを出さない。
 - ピル・送信待ちを外の描く先（`ChatHost.chipsPortal`・`queueTarget`）に描くときは、会話へ移る前に `reveal` で画面を見せる。
 - 下の行は 1 行に収める（`useComposerBarFit`）。決め打ちの幅で切り替えず測り、中身の幅が変わったら測り直す。
 - 離れる瞬間にピントがあった欄は、戻ったらピントとキャレットを戻す（`useMessageField` の `memoryKey`）。初めにピントを置く動きは `wasFieldRestored` なら譲る。
