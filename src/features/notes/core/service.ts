@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Actor } from "@shared/foundation/actors";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
-import type { AiHiddenNotesUnavailable, NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
+import type { AiHiddenNotesUnavailable, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
 import { areaField, type NoteArea } from "@shared/notes/areas";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -18,15 +18,13 @@ import { folderFiles, type FolderFiles } from "@/foundation/core/files/folderFil
 import { isDirectory } from "@/foundation/core/system/paths";
 import type { NoteDirs } from "./noteDir";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
+import { readNoteEntries } from "./noteEntries";
 import { noteSearchSources, searchNoteTexts } from "./noteSearch";
 import { NoteWatcher } from "./noteWatcher";
 import type { NoteSaveConflict } from "./noteSaveMerge";
 import { createNoteCompanions, type NoteCompanions } from "./noteCompanions";
 import { MAX_NOTE_ASSET_BYTES } from "@shared/notes/fileKinds";
 import { attachImage } from "./attachImage";
-
-/** 一覧に出す数の上限（大きなフォルダを指しても重くならないように） */
-const MAX_ENTRIES = 5000;
 
 /** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ。Finder から入れる noteImport.ts も同じ守りで置く） */
 export const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_NOTE_ASSET_BYTES, rejectDotNames: true });
@@ -97,27 +95,7 @@ export class NoteService {
     const exists = await isDirectory(dir);
     // 一覧を見ている間は、外での変更も知らせる（フォルダが変わったら見張り直す）
     if (exists) this.watchers[area].watch(projectId, dir);
-    const entries: NoteEntry[] = [];
-    let truncated = false;
-    const walk = async (rel: string) => {
-      const items = await fs.readdir(path.join(dir, rel), { withFileTypes: true });
-      items.sort((a, b) => a.name.localeCompare(b.name, "ja"));
-      for (const item of items) {
-        const dot = item.name.startsWith(".");
-        if ((dot && !hidden) || !(item.isDirectory() || item.isFile())) continue;
-        if (entries.length >= MAX_ENTRIES) {
-          truncated = true;
-          return;
-        }
-        const child = rel ? `${rel}/${item.name}` : item.name;
-        const stat = await fs.stat(path.join(dir, child));
-        entries.push({ path: child, dir: item.isDirectory(), modified_at: stat.mtime.toISOString() });
-        // 隠しフォルダは行だけ出し、中は読まない（.git などの中身の多いフォルダで一覧を重くしないため。中は Finder で見る）
-        if (item.isDirectory() && !dot) await walk(child);
-      }
-    };
-    if (exists) await walk("");
-    return { dir, exists, entries, truncated };
+    return { dir, exists, ...(exists ? await readNoteEntries(dir, { hidden }) : { entries: [], truncated: false }) };
   }
 
   /** ノートの中の文を探す（⌘K の「ノート内の文言」。探す所は noteSearchSources。人の画面だけが使う関数で、AI には渡さない） */
