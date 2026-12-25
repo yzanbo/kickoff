@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`・`docs/task-asking.md`・`docs/task-screen.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`・`docs/worktree-base.md`・`docs/worktree-carry.md`、チャットの一覧を変えるときの手順は `docs/chat-lists.md`、プッシュと PR の相手の決まりは `docs/push.md`、コマンドは `README.md`。
+書き方の決まりはルートの `AGENTS.md`、機能の決まりは各 `AGENTS.md`、受け入れは `docs/features.md`（頭ごとに `docs/features/`）、タスクは `docs/tasks.md`・`docs/task-asking.md`・`docs/task-screen.md`、ワークツリーは `docs/worktrees.md`・`docs/worktree-base.md`・`docs/worktree-carry.md`、チャットの一覧は `docs/chat-lists.md`、プッシュと PR は `docs/push.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
@@ -34,7 +34,7 @@ scripts/  docs/    道具と文書
 ```
 
 - 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのはスマホと preload が読む範囲をフォルダ 1 つで守るため。
-- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層と `src/app` には `AGENTS.md` を置かない（検査で止める）。
+- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層と `src/app` には `AGENTS.md` を置かない。
 
 ## 2. 層と import
 
@@ -181,7 +181,7 @@ scripts/  docs/    道具と文書
 
 ## 5. 語彙
 
-チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける（頭の 3 行）。タスクの流れ（状態・ステップ・レビュー・指摘・ロック・頼むボタン）の語彙は `docs/tasks.md`、作業場所とワークツリーの語彙は `docs/worktrees.md` の「語彙」。
+チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける。タスクの流れ（状態・ステップ・レビュー・指摘・ロック・頼むボタン）の語彙は `docs/tasks.md`、作業場所とワークツリーの語彙は `docs/worktrees.md` の「語彙」。
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
@@ -285,7 +285,8 @@ scripts/  docs/    道具と文書
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
-| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は図 / 元の文字） |
+| 守る / 見つからないフォルダ / 画面の名前 | `FixedFolder` / `MissingNoteFolder` / `PathNaming` | `_tasks` など。動かさせない / 消えたら知らせる / 日本語で出す |
+| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表、draw.io は図）/ 元の文字 |
 | リンクのポップオーバー | `LinkPopover` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
@@ -362,7 +363,7 @@ scripts/  docs/    道具と文書
 測った数:
 
 - 会話の流れの仮想スクロール（`useRowWindow`）は自前（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。上へ 50 画面読んでも要素は約 200 個（なければ数千ターンで 10 万個超）。
-- 読んでいた位置はブラウザのスクロールアンカーに任せ、最上部で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれは最大 0.7px 対 3,300px。
+- 読んでいた位置はブラウザのスクロールアンカーに任せ、最上部で前に増えたときだけ JS で直す。上へ読んだときのずれは最大 0.7px（JS だけだと 3,300px）。
 - サイドバー・ボードは仮想スクロールにせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全行を前提）。1,000 チャットで表示まで約 1/3〜1/7（`scripts/perf/lists.mjs`）。
 - 記録が届いたら全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms なので、届いた分だけ計算する形は作らない。
 - 裏のタブの会話の欄は `Activity` の hidden で止める。裏に 6 つ開いて表で返答を書かせながら打つと、1 文字の遅れが中央値 22ms → 15ms。
