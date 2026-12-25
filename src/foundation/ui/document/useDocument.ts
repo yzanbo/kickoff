@@ -8,7 +8,8 @@ import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { createDraftKeeper, type DraftKeeper } from "./draftKeeper";
 import { DRAFT_LOST_TEXT, draftOf, freshAction, rebaseDocument, startDocument, statusAfterEdit, type DocumentFile, type DocumentStatus } from "./documentState";
 import type { DocumentState, UseDocumentOptions } from "./documentTypes";
-import { notifyUnsavedChange, registerUnsaved, useUnsavedSurface } from "./unsaved";
+import { useUnsavedSurface } from "./unsaved";
+import { useUnsavedEntry } from "./useUnsavedEntry";
 
 interface Opened {
   key: string;
@@ -174,7 +175,6 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
     afterSave();
     return true;
   };
-  const saveNow = useEffectEvent(() => save());
   const setText = (value: string) => {
     text.current = value;
     const now = current.current;
@@ -215,15 +215,14 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
       keepNow(now);
     };
   };
-  const discardNow = useEffectEvent(discard);
   // ほかの所（同じ文書を開いた別のタブ・ウィンドウ）が同じ文を保存した
-  const settleNow = useEffectEvent((hash: string) => {
+  const settle = (hash: string) => {
     if (current.current?.key === key && text.current !== null) adopt({ content: text.current, hash });
-  });
-  const rekeepNow = useEffectEvent(() => {
+  };
+  const rekeep = () => {
     const now = current.current;
     if (now?.key === key) keepNow(now);
-  });
+  };
   const rebase = (edit: (text: string) => string, from: string | null, to: string): string | null => {
     const now = current.current;
     const next = now?.key === key ? rebaseDocument({ base: now.base, text: text.current ?? now.base.content, status, loadedHash: loaded.data?.hash ?? null }, edit, from, to) : null;
@@ -238,9 +237,8 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
   };
 
   // ⌘⇧S・離れる前の確かめが数えるよう、この文書の様子と操作を登録簿に出す
-  useEffect(
-    () =>
-      registerUnsaved({
+  useUnsavedEntry(
+    () => ({
         key,
         surface,
         title,
@@ -248,8 +246,8 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
           const now = current.current;
           return now?.key === key && text.current !== null && text.current !== now.base.content;
         },
-        save: async () => ((await saveNow()) ? { ok: true, hash: current.current?.base.hash ?? null } : { ok: false }),
-        discard: () => discardNow(),
+        save: async () => ((await save()) ? { ok: true, hash: current.current?.base.hash ?? null } : { ok: false }),
+        discard,
         stamp: () => stampOf(text.current ?? ""),
         step: "body",
         exit,
@@ -257,16 +255,14 @@ export function useDocument<F extends DocumentFile = DocumentFile>({
           flush(key);
           return text.current !== null && (keeper.current?.keeps(text.current) ?? false);
         },
-        settle: (hash) => settleNow(hash),
-        rekeep: draft ? () => rekeepNow() : undefined,
+        settle,
+        rekeep: draft ? rekeep : undefined,
         flush: draft ? () => flush(key) : undefined,
         tab,
         file: place && { root: place.root, path: place.path },
       }),
-    [key, surface, title, draft, exit, tab, place?.root, place?.path],
+    dirty,
   );
-  // タブの「●」など、書きかけの有無を読む所に知らせる
-  useEffect(() => notifyUnsavedChange(), [dirty]);
 
   const mine = opened?.key === key;
   return {

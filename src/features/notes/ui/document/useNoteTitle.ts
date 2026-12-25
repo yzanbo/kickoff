@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { baseName } from "@shared/foundation/path";
 import type { NoteArea } from "@shared/notes/areas";
-import { registerUnsaved, useUnsavedSurface } from "@/foundation/ui/document/unsaved";
-import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
+import { useUnsavedEntry } from "@/foundation/ui/document/useUnsavedEntry";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { noteDocKey } from "@/features/notes/ui/noteLeave";
 import { noteTitle } from "@/features/notes/ui/notePaths";
@@ -55,17 +55,15 @@ export function useNoteTitle({
   };
   // ⌘S・保存のボタン: 中身を保存してから、題名が変わっていれば名前を変える（保存できたかを返す）
   const saveDoc = async () => (await save()) && saveTitle();
-  const savable = useLatest({ title, savedTitle, saveTitle });
   const surface = useUnsavedSurface("notes");
-  useEffect(
-    () =>
-      registerUnsaved({
+  useUnsavedEntry(
+    () => ({
         key: noteDocKey(projectId, area, path),
         surface,
         title: baseName(path),
-        ...noteTitleEntry(() => savable.current, settled, { show: setTitleState, rewrite: setTitle }),
+        ...noteTitleEntry(() => ({ title, savedTitle, saveTitle }), settled, { show: setTitleState, rewrite: setTitle }),
       }),
-    [projectId, area, path, surface],
+    changed,
   );
   return { title, setTitle, savedTitle, titleChanged: changed, saveDoc, saveNow: () => void saveDoc() };
 }

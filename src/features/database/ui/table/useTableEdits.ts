@@ -8,7 +8,7 @@ import { dbApi, dbAt } from "@/features/database/ui/api";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
-import { registerUnsaved } from "@/foundation/ui/document/unsaved";
+import { useUnsavedEntry } from "@/foundation/ui/document/useUnsavedEntry";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
@@ -115,9 +115,8 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
   // 未保存の登録簿に出す（⌘⇧S のすべて保存・入れ物が離れる前の確かめ。「保存しない」なら確かめずに捨てる）
   const saveRef = useLatest(save);
   const surface = client.unsavedSurface;
-  useEffect(
-    () =>
-      registerUnsaved({
+  useUnsavedEntry(
+    () => ({
         // 同じ表を 2 つのウィンドウで開いていても、変更は別々なので、開いた所ごとに分ける
         key: `${flag}\n${openId}`,
         surface,
@@ -138,7 +137,7 @@ export function useTableEdits(tab: DbTableTab, connection: DbConnection, detail:
           };
         },
       }),
-    [flag, surface, tab.name, openId],
+    counts.total > 0,
   );
 
   const isTable = detail?.kind === "table";
