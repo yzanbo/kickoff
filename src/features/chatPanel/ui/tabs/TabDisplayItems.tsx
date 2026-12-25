@@ -6,9 +6,9 @@ import { HiddenGroupItems } from "@/features/chatPanel/ui/clusters/HiddenGroupIt
 import { panelSettings, type PanelController } from "@/features/panel/ui";
 import { PANEL_TAB_GROUP_COLORS } from "@/foundation/ui/storage/storageKeys";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { groupedTabField, hiddenTabFields, TAB_FIELD_LABELS, TAB_FIELDS, toggleTabField } from "./tabFields";
+import { groupedTabField, hiddenTabFields, TAB_FIELD_LABELS, TAB_FIELDS, TAB_GROUPINGS, toggleTabField } from "./tabFields";
 import { ArchivedChatsItem } from "./ArchivedChatsItem";
-import { CHAT_GROUPING_LABELS, CHAT_GROUPINGS, BucketColorItem, CHAT_ORDERS, isHuedGrouping, ORDER_META, useChatLayout } from "@/features/chatList/ui";
+import { CHAT_GROUPING_LABELS, BucketColorItem, CHAT_ORDERS, isHuedGrouping, ORDER_META, useChatLayout } from "@/features/chatList/ui";
 
 const separator = <div className="menu-separator" role="separator" />;
 
@@ -49,7 +49,7 @@ export function TabDisplayItems({ panel }: { panel: PanelController }) {
       section(
         "チャットのまとめ方",
         <>
-          {CHAT_GROUPINGS.map((g) => (
+          {TAB_GROUPINGS.map((g) => (
             <MenuItem key={g} radio checked={g === grouping} onSelect={() => setGrouping(g)}>
               <span className="project-switch-item">{CHAT_GROUPING_LABELS[g]}</span>
             </MenuItem>

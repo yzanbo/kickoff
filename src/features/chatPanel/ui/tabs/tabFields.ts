@@ -1,6 +1,7 @@
 import { hiddenItemsOf, toggleHiddenItem } from "@/foundation/ui/lib/hiddenItems";
 import type { SettingValue } from "@/foundation/ui/storage";
-import { headShownField, type chatListSettings, type HeadShownField } from "@/features/chatList/ui";
+import { headShownField, type HeadShownField } from "@/features/chatList/ui";
+import { storage } from "@/features/chatPanel/ui/storage";
 
 // タブに出す項目（タブの列の「表示」のメニューの「タブに出す項目」で、項目ごとに出す・隠すを選ぶ）。
 // 覚えるのは隠した項目だけ（panel:tab-hidden。すべてのパネルで共通）。名前・種類のバッジ（ノート・サブ・子）はいつも出す
@@ -23,7 +24,9 @@ export const TAB_FIELD_LABELS: Record<TabField, string> = {
 export const TASK_LABEL_FIELD = "task" satisfies HeadShownField;
 
 /** タブのまとめ方（なし / グループ別 / 作業場所別 / タスク別） */
-type TabGrouping = SettingValue<typeof chatListSettings.sections>;
+export type TabGrouping = SettingValue<typeof storage.settings.tabGrouping.shape>;
+/** タブのまとめ方の選択肢（メニューの順） */
+export const TAB_GROUPINGS = storage.settings.tabGrouping.shape.choices;
 
 /**
  * まとめ方で、設定にかかわらずどのまとまりのタブにも出さない項目（まとまりのチップに出る項目 headShownField のうちタブの項目のもの:

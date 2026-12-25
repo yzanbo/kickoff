@@ -142,7 +142,8 @@ export function chatHead(
   if (chat.archived_at) {
     if (archived === "drop") return undefined;
     if (archived === "tail") return archivedHead(scope);
-  } else if (pinned && chat.pinned && (pinned !== "nested" || crossProject(by))) {
+  } else if (pinned && chat.pinned && (pinned !== "nested" || by === "status" || by === undefined)) {
+    // 中の先頭に入れる（nested）のは見出しに分けるまとめ方だけ。状態で分けるときとまとめないときは、外に抜き出す
     return pinnedHead(scope, parent);
   }
   return levelHead(chat, by, ctx, columns, project, parent);
@@ -167,7 +168,7 @@ export function draftTaskPhase(target: DraftTarget, ctx: BucketContext): TaskPha
   return state === null ? null : taskPhaseOf(state);
 }
 
-/** 下書きが入るまとまり（状態・タスクの状態で分けるときは入れない = undefined。タスクの状態の列には、ボードが draftTaskPhase で入れる） */
+/** 下書きが入るまとまり（状態で分けるときは入れない = undefined）。ボードのタスクの状態の列は、まとまりの下書きを読まず draftTaskPhase で入れる */
 export function draftHead(target: DraftTarget, by: BucketBy | undefined, ctx: BucketContext, project?: number): BucketHead | undefined {
   switch (by) {
     case undefined:
@@ -182,8 +183,9 @@ export function draftHead(target: DraftTarget, by: BucketBy | undefined, ctx: Bu
       const task = draftTask(target, ctx);
       return task ? taskHead(target.projectId, task) : untaskedHead(target.projectId);
     }
-    case "status":
     case "taskState":
+      return taskPhaseHead(draftTaskPhase(target, ctx), project, undefined);
+    case "status":
       return undefined;
     // 分け方を足して書き忘れると、ここが型の検査で落ちる（黙って undefined を返すと、下書きが一覧から消える）
     default:

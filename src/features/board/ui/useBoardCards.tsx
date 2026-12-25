@@ -1,15 +1,21 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
+import { progressOf, progressText, type ChatTaskProgress } from "@shared/chat/chatProgress";
 import type { Chat, FeedItem } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { draggedIds, openChatMenu, startChatDrag } from "@/features/chatList/ui";
 import { ChatCardContent } from "./ChatCard";
 import { useCardFields } from "./CardFieldsMenu";
+import { ROW_PROGRESS_HOST } from "@/foundation/ui/kit/RowProgress";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { chatItemProps, type ChatSelection } from "@/features/chatList/ui";
-import { useChatStates, type useChatRename } from "@/features/chat/ui";
+import { ChatProgress, useChatStates, type useChatRename } from "@/features/chat/ui";
 
 /** カードの右クリックメニュー（どこに・どのチャットの） */
 export const useCardMenu = () => useContextMenu<Chat>();
+
+/** カードに乗せたときの説明（押すと何が起きるか・進み。どちらもなければ付けない）。hook の中に書くと React Compiler が式を扱えず、hook ごと最適化から外れる */
+export const cardTitle = (open: string | undefined, progress: ChatTaskProgress | null) =>
+  [open, progress && progressText(progress)].filter(Boolean).join("\n") || undefined;
 
 interface Options {
   rename: ReturnType<typeof useChatRename>;
@@ -41,9 +47,10 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
   const show = useCardFields();
   // ドラッグしている途中のチャット（薄く出す。選んでいたカードをつかめば選んだものすべて）
   const [dragChats, setDragChats] = useState<readonly number[]>([]);
-  const cardProps = (chat: Chat) => ({
+  // progress: 背景に塗る進み（ボードには親のないチャットだけが並ぶので、チャットに添えたものをそのまま使う。フィードには出さない）
+  const cardProps = (chat: Chat, progress: ChatTaskProgress | null = null) => ({
     ...chatItemProps(chat, {
-      as: { button: true, dragHint: drag?.hint },
+      as: { button: true, dragHint: drag?.hint, progress },
       open: () => onOpen(chat),
       pick: selection && ((e) => selection.click(e, chat.id)),
       selected: selection?.ids,
@@ -58,7 +65,7 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
       },
       editing: Boolean(rename.editorFor(chat)),
     }),
-    title: openTitle?.(chat),
+    title: cardTitle(openTitle?.(chat), progress),
     style: style?.(chat),
     "data-drag-source": dragChats.includes(chat.id) ? "" : undefined,
   });
@@ -67,17 +74,25 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
     cardProps,
     cardClass,
     /** ボードのカード */
-    card: (chat: Chat) => (
-      <article key={chat.id} className={cx("board-card", cardClass(chat))} {...cardProps(chat)}>
-        <ChatCardContent layout="card" chat={chat} state={stateOf(chat)} projectName={projectName?.(chat)} pending={pendingCount(chat.id)} rename={rename.editorFor(chat)} show={show} />
-      </article>
-    ),
+    card: (chat: Chat) => {
+      const progress = progressOf(chat);
+      return (
+        <article key={chat.id} className={cx("board-card", progress && ROW_PROGRESS_HOST, cardClass(chat))} {...cardProps(chat, progress)}>
+          <ChatCardContent layout="card" chat={chat} state={stateOf(chat)} projectName={projectName?.(chat)} pending={pendingCount(chat.id)} rename={rename.editorFor(chat)} show={show} />
+          <ChatProgress progress={progress} />
+        </article>
+      );
+    },
     /** リストの行 */
-    row: (chat: Chat) => (
-      <div key={chat.id} className={cx("list-row", cardClass(chat))} {...cardProps(chat)}>
-        <ChatCardContent layout="row" chat={chat} state={stateOf(chat)} projectName={projectName?.(chat)} pending={pendingCount(chat.id)} rename={rename.editorFor(chat)} show={show} />
-      </div>
-    ),
+    row: (chat: Chat) => {
+      const progress = progressOf(chat);
+      return (
+        <div key={chat.id} className={cx("list-row", progress && ROW_PROGRESS_HOST, cardClass(chat))} {...cardProps(chat, progress)}>
+          <ChatCardContent layout="row" chat={chat} state={stateOf(chat)} projectName={projectName?.(chat)} pending={pendingCount(chat.id)} rename={rename.editorFor(chat)} show={show} />
+          <ChatProgress progress={progress} />
+        </div>
+      );
+    },
     /** フィードのカード（チャットの最新の返答。全プロジェクトのボードだけ） */
     feedCard: (chat: Chat, item: FeedItem) => (
       <article key={chat.id} className={cx("board-card feed-card", cardClass(chat))} {...cardProps(chat)}>

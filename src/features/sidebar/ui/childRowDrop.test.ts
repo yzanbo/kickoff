@@ -146,7 +146,7 @@ test("inRowOrder: 親の並びの順 → 同じ親の下は子の行（childRows
   const of = (id: number) => family.find((c) => c.id === id);
   const order = (ids: number[], ...picked: number[]) => inRowOrder(picked.map((id) => of(id)!), ids, of).map((c) => c.id);
   const kids = [of(4)!, of(5)!, of(2)!]; // 店の並び（最後に動いた順）
-  const rows = childRowsOf(of(1)!, new Map([[1, kids]]), (c) => c.id)!;
+  const rows = childRowsOf(of(1)!, new Map([[1, kids]]), (c) => c.id, null)!;
   assert.deepEqual(order([14, 1], 4, 2, 5), [...rows.rows, ...rows.archived.rows]);
   assert.deepEqual(order([14, 1], 21, 4, 3, 15, 5), [15, 5, 3, 4, 21]);
   assert.deepEqual(order([1, 14], 21, 4, 3, 15, 5), [5, 3, 4, 15, 21]);

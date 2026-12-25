@@ -33,9 +33,9 @@
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ。前に出した状態・ステップの確かめは押せない「済み」） | tasks | T:proposalModel,routes.proposals,timeline,migrations.v34,M |
 | TSK-025 | 頼む・直すボタンは押すと（送信待ちでも）移す先へ移す。チャット（実装後レビューは実装場所が同じ直結と `inherited` 子孫。ほかは直結だけ。自動の再開待ちも）・作業場所（実装場所が不明なら選んで記録。実行するは、前の実装のワークツリーを初めに選ぶ。移すなら待たずに予約（［やめる］で戻る）。注意は枠に）・AI（モデル・深さ・ファスト・ultracode）・文を選ぶ。ステップ作成へ移すものは「ステップを書いたら止まる」 | tasks | T:routes.start,routes.startButtons,routes.implWorkplace,startButtons,taskStartModel,reviewTargetModel,taskChatAiModel,startTask,placeNoticeModel,routes.reserved,M |
 | TSK-026 | ⚙ の「タスク」節（ブランチ名接頭辞・AI 編集可否。共通は非表示、と 7 つの頼み方（送るボタンと移す先の説明はボタンの表から）・差し込み・既定復元。いまない言葉（状態の id・ファイルの名前）があれば、欄と頼むボタンのポップオーバーで知らせて既定に戻せる） | tasks | T:tasks/prompts,startButtons,routes.start,routes.branchSuggest,migrations.v28,M |
-| TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketFoldModel,M |
+| TSK-027 | まとめ方: タブの列の「タスク別」・サイドバーの「タスクの状態別」（タスクなしは下・完了と取消は初め閉じる・下書きの行にも番号） | chatList | T:taskBuckets,bucketFoldModel,chat/ChatLabel,M |
 | TSK-028 | ボードの列「タスクの状態」（大グループの 7 列を流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,taskBuckets,M |
-| TSK-029 | タスクの見出し・レーン・まとまりへチャットを落とすとつなぐ（付け替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,chatTaskSource,M |
+| TSK-029 | タスクのレーン・まとまりへチャットを落とすとつなぐ（付け替えは確かめ・アーカイブ済みと子は除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,chatTaskSource,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
 | TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く・DB に入れられなければフォルダ名を戻す）。控えを読めない・新しすぎるときは行に出して確かめ、印の状態で取り込む（読めない控えは別名で残し、新しすぎる控えは書き直さない）。起動時に前の版の控えを書き直す | tasks | T:importing,routes.imports,routes.backupVersions,backup,pendingModel,boardModel,M |
@@ -43,7 +43,7 @@
 | TSK-035 | 仕様・実装後のレビュー確認の枠に、その側のいちばん新しい「仕様レビュー N 回目.md」「実装後レビュー N 回目.md」を開くリンク | tasks | T:fileTreeModel,tasks/names,nextActionModel,M |
 | TSK-036 | AI が人の番・完了・取消へ移した作業の完了の通知に「タスク 0095 を実装後レビュー待ちにしました」、ステップ作成で書いて止めたら「…のステップを書きました」（Mac だけ） | tasks | T:turnNotes,tasks/tools,notifications/routes |
 | TSK-037 | ステップは実装 N・修正 N のリスト（作った順・最後に使ったものだけ開く・進みはいまのリスト。ステップ作成へ入るとチェックのあるリストなら次を作り、実装中・修正中へ入ると確定して完了条件を補う） | tasks | T:tasks/steps,routes.stepLists,stepListModel,stepSectionModel,tasks/tools,backupSteps,migrations.v25,M |
-| TSK-038 | 一覧の行の進みは状態で決まるもの（レビュー中は観点・仕様レビュー修正中は直す指摘・ほかはいまのリスト（実装・修正の作業中は同じ種類のときだけ）。仕様作成・仕様レビュー確認と修正済み・設計・実装待ちは出さない）を数え、乗せた文で何かを言う。バーはレビュー中・修正中・実装中（一覧の行の下端） | tasks | T:tasks/steps,taskRowModel,routes.stepLists,routes.findings,M |
+| TSK-038 | 一覧の行の進みは状態で決まるもの（レビュー中は観点・仕様レビュー修正中は直す指摘・ほかはいまのリスト（実装・修正の作業中は同じ種類のときだけ）。仕様作成・仕様レビュー確認と修正済み・設計・実装待ちは出さない）を数え、乗せた文で何かを言う。割合の青は `docs/task-progress.md` | tasks | T:tasks/steps,taskRowModel,routes.stepLists,routes.findings,M |
 | TSK-039 | 一覧の行を状態の小見出し（完了確認・完了・取消は大グループの見出し）へ落として移す（AI の番は薄く落とせない。完了へ落とすと完了確認になり、取消は確かめる。運ぶ間は小見出しのある大グループを開いて見せる） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていればつなぎ替えの確かめ。子チャットはつながない） | tasks | T:tools.proposals,tasks/tools |

@@ -5,7 +5,7 @@
 ## 地図（`ui/`）
 - 殻と出し分け: `Sidebar`・`ProjectNav`・`ProjectList`（`navLayoutModel`・`navSectionsModel`）・上の行 `NavRows`・ビュー（11 項目の入口 `viewSettings`・表 `viewFields`）
 - プロジェクト: `useProjectNav`（役目ごとの `useProject*` を組む）
-- まとまりと行: 行の表 `rowTableModel` などを `useWorkspaceRows` が作り、`WorkspacePage`・`BucketTree`（見出し `*Heads.tsx`）・`ChatRow`（完了待ち `docs/task-waits.md`）・`ChildChatRows` が描く。要対応 `WaitingInbox`
+- まとまりと行: 行の表 `rowTableModel` などを `useWorkspaceRows` が作り、`WorkspacePage`・`BucketTree`（見出し `*Heads.tsx`）・`ChatRow`（`docs/task-waits.md`・`docs/task-progress.md`）・`ChildChatRows` が描く。要対応 `WaitingInbox`
 - 落とし先: 表 `sidebarDrops`・`rowDropModel`・`useWorkspaceDrops`・`projectChatDrop`
 - キーの操作: 店 `sidebarStores`・並び `rowOrderModel`・ピント `rowFocus`・メニュー `SidebarRowMenu`
 
@@ -20,7 +20,7 @@
 - 新しいチャット・「全」の行・検索は右クリックと設定の「表示」で切り替える（ビュー外。`allViewsShown`。全部隠せば区切り線も消す）。
 - 乗せたときだけ出す操作は作らない（右クリックの `useProjectMenu` に足す）。要対応では並べ替えない。空の No Chat Group は運ぶ間だけ出す。
 - 見出しのカードの印は「アイコンを表示」（`headIcon`。全プロジェクトで 1 つ）のとおり（名前が切れても隠さない）。丸の列はいつも出す（`ProjectIcon`）。
-- 言い方: 「〜順」は並べる順、「〜別」は見出しに分ける。
+- 「〜順」は並べる順、「〜別」は見出しに分ける。
 - 共通の枠は並べ方によらず先頭（丸の列も）。行は空でも出し（`CommonChatsEmpty`）、ピン・並べ替えは出さない（落とせば共通へ移す）。プロジェクトがないときも出す。
 - ウィンドウをまたぐ値: 選んでいるプロジェクトは全ウィンドウで同じ保存の値が正で、写しを持たない（`currentProjectModel`）。開いた画面のプロジェクトをサイドバーで出せないときは、それを覚えておかず保存の値に従う。切り替えて開く最後の画面はメインのウィンドウだけが覚える（`projectScreen`）。別ウィンドウの画面は写し（`useMainWindowRoute`）。
 

@@ -71,7 +71,9 @@ export function prepare(provider: CliProvider = new CliProvider()) {
     remembered: () => store.db.prepare("SELECT session_id FROM agent_sessions ORDER BY session_id").all().map((r) => r.session_id),
   };
 }
+/** 動かす時計の始まり（prepare を呼んだとき）と、DB が本当の時計で書く時刻とのずれの余裕（ms）。Mac が混んでいると、組み立てとチャットを作るだけで何秒もかかる */
+const CLOCK_SLACK_MS = 5 * 60 * 1000;
 /** 覚えた会話を片付けの候補にする長さ */
-export const HOUR = SESSION_SWEEP_GRACE_MS + 1000;
+export const HOUR = SESSION_SWEEP_GRACE_MS + CLOCK_SLACK_MS;
 /** ゴミ箱の行の期限が過ぎる長さ */
-export const EXPIRED = TRASH_KEEP_MS + 1000;
+export const EXPIRED = TRASH_KEEP_MS + CLOCK_SLACK_MS;

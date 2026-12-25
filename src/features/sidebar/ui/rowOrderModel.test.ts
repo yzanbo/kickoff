@@ -49,7 +49,6 @@ function placedRows(table: RowTable): Placed[] {
     kids.archived.rows.forEach((r) => walkRow(r, [...inner, { rule: kids.archived.open, forced: false }]));
   };
   const walkBucket = (b: RowBucket, folds: Placed["folds"]) => {
-    if (b.view.whileDragging) return;
     const inner = b.view.head === "bare" ? folds : [...folds, { rule: b.view.open, forced: table.forceOpen }];
     if (b.pinned) walkBucket(b.pinned, inner);
     b.rows.forEach((r) => walkRow(r, inner));

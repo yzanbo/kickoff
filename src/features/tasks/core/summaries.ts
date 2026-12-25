@@ -6,13 +6,13 @@ import { candidateItemName, taskNameOf } from "@shared/tasks/names";
 import type { FindingCounts } from "@shared/tasks/findings";
 import type { TaskLock } from "@shared/tasks/lock";
 import { reviewingSideOf, type ReviewSide } from "@shared/tasks/reviews";
-import { progressCountsList, progressKindOf } from "@shared/tasks/steps";
 import type { CandidateItem, TaskSummary } from "@shared/tasks/types";
 import type { TaskWait } from "@shared/tasks/waits";
 import type { CandidateRow, StoredCandidateEvent } from "./db/candidates";
 import type { StepCount } from "./db/steps";
 import type { TaskRow } from "./db/tasks";
 import type { ViewpointCount } from "./db/viewpoints";
+import { progressCountsOf } from "./progressCounts";
 import { reviewBackOf } from "./reviewRoundModel";
 import { showsWaitsEnded } from "./waitModel";
 
@@ -60,7 +60,7 @@ export function reviewGlanceOf(
 }
 
 /**
- * 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象（progressKindOf）: いまのリスト（stepCount）か、レビュー中の側のレビューの観点か、
+ * 一覧の 1 行のタスクを組み立てる（進みの数は、状態で決まる対象（progressCountsOf）: いまのリスト（stepCount）か、レビュー中の側のレビューの観点か、
  * 仕様レビュー修正中の修正の記録の対象の指摘。出さない状態は 0。lock = いまのロック・closing = 片付けの知らせ・waits = 完了を待っている相手）
  */
 export function summarizeTask(
@@ -74,11 +74,7 @@ export function summarizeTask(
   closing: TaskClosing | null,
   waits: TaskWait[],
 ): TaskSummary {
-  const kind = progressKindOf(t.state);
-  // いまのリストが、その状態で AI が進めている作業のリストと違う種類なら数えない（progressCountsList）
-  const listCount = stepCount && progressCountsList(t.state, stepCount.list.kind) ? stepCount : undefined;
-  const counts =
-    kind === "viewpoints" ? review.viewpoints : kind === "fix_targets" ? { total: findings.fixTotal, checked: findings.fixDone } : kind === "list" ? listCount : undefined;
+  const counts = progressCountsOf(t.state, { list: () => stepCount, viewpoints: () => review.viewpoints, fixTargets: () => findings });
   return {
     number: t.number,
     name: taskNameOf(t.folder),
@@ -89,7 +85,7 @@ export function summarizeTask(
     cancel_reason: t.cancel_reason,
     steps_total: counts?.total ?? 0,
     steps_checked: counts?.checked ?? 0,
-    steps_list: kind === "list" ? (listCount?.list ?? null) : null,
+    steps_list: counts?.list ?? null,
     pending_proposals: pending,
     review_completed_count: review.completed,
     review_started: review.started,

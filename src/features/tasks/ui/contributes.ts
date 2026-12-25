@@ -71,7 +71,7 @@ export const contributes = [
     order: 10,
     Items: lazyPart<ChatMenuActionProps>(() => import("./chatMenu/TaskChatMenuItems").then((m) => ({ default: m.TaskChatMenuItems }))),
   }),
-  // サイドバー・タブの「タスク別」とボードのタスクのレーンに出すタスクの一覧と、そこへ落としたチャットをつなぐ・外す
+  // タブの「タスク別」とボードのタスクのレーンに出すタスクの一覧（サイドバーの「タスクの状態別」では、下書きのつなぐタスクの状態）と、そこへ落としたチャットをつなぐ・外す
   chatTaskSources.item(chatTaskSource),
   // ノートの一覧の、タスクのフォルダと完了・取消にしたタスク候補の行の右の状態のバッジと、見つからないノートの探し直し（同じ番号のタスクのいまのフォルダ）
   noteTaskSources.item(taskNoteSource),

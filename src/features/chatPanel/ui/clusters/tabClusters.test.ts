@@ -7,7 +7,8 @@ import { TEST_TIME } from "@shared/foundation/testing/data";
 import { makeGroup } from "@shared/groups/testing";
 import { browserTab, chatTab, newChatTab, terminalTab, type PanelTab } from "@/features/panel/ui";
 import { chatCluster, OTHER_CLUSTER, clusterInitial, tabClusterOf, type ClusterResolver, clusterTabs, groupSeeds, moveClusterGroup, orderLikeSidebar, pinnedTabsFirst, shownClusters, visibleClusterTabs } from "./tabClusters";
-import { bucketChats, CHAT_GROUPINGS, CHAT_ORDERS, chatListOptions, draftHead, type BucketHead } from "@/features/chatList/ui";
+import { bucketChats, CHAT_ORDERS, chatListOptions, draftHead, type BucketHead } from "@/features/chatList/ui";
+import { TAB_GROUPINGS } from "@/features/chatPanel/ui/tabs/tabFields";
 
 const group = (id: number, position: number, hue = 0) => makeGroup(id, { position, hue });
 const head = (key: string, kind: BucketHead["kind"], extra: Partial<BucketHead> = {}): BucketHead => ({ key, kind, label: key, projectId: 1, ...extra });
@@ -96,7 +97,7 @@ test("チャットの入るまとまり: サイドバーのどのまとめ方・
     makeChat(7, { task, pinned: true, status: "running" }),
   ];
   const archived = makeChat(9, { group_id: 1, pinned: true, archived_at: TEST_TIME });
-  for (const by of CHAT_GROUPINGS)
+  for (const by of TAB_GROUPINGS)
     for (const order of CHAT_ORDERS) {
       if (by === "none") continue;
       const buckets = bucketChats([...chats, archived], { ...ctx, ...chatListOptions(by, order), project: 1 });

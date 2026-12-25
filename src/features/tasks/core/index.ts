@@ -27,7 +27,7 @@ import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
 import { taskRoutes } from "./routes";
 import { createTaskRequestGates } from "./requestGate";
-import { createReservedRequests, watchOutdatedRequests, watchReservedMoves } from "./reservedRequests";
+import { createReservedRequests } from "./reservedRequests";
 import { createTaskReviewCheck } from "./reviewCheck";
 import { createTaskAiViews } from "./aiView";
 import { createTaskTurnParts } from "./turnParts";
@@ -37,11 +37,10 @@ import { createTurnNotes } from "./turnNotes";
 import { createTaskWorkplaceResolver } from "./workplace";
 import { createTaskRepoMoves } from "./repoMoves";
 import { createTaskGitHubStates, type TaskGitHubSource } from "./githubStates";
-import { createTaskGlance } from "./glance";
 import { createTaskLocks } from "./locks";
-import { watchTaskLocks } from "./lockWatch";
 import { createTaskStoppedWork } from "./stoppedWork";
 import { taskWaitRoutes } from "./waitRoutes";
+import { startTaskWatches } from "./watches";
 
 /** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
 export interface TasksApi {
@@ -116,6 +115,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     linked: (chatIds) => chatIds.forEach((id) => void branches.recordChat(id)),
     reserved,
     removeFamily: (action, chat, own) => deps.chat.chatRemover.removeByUser(action, chat, own),
+    log: k.log,
   });
   deps.chat.provideTaskOf((chat) => chats.taskOf(chat));
   // タスクのチャットが使ったワークツリーのブランチの記録（離れたあとも、残ったものを片付けられるように）
@@ -205,21 +205,12 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     chats.forgotten(chatId);
   });
   const stopFollowing = followNotes(k, { notes: deps.notes, service, structure, projectOf });
-  // 作業中・回答待ち・送信待ち・再開の待ちが変わって、ロック・止まり方・片付けの知らせのどれかが変わったタスクの要約を送り直す
-  const stopLockWatch = watchTaskLocks({
-    subscribe: (fn) => k.bus.subscribe(fn),
-    publish: (e) => k.bus.publish(e),
-    watchedRows: () => service.tasks.watched(),
-    glanceOf: createTaskGlance({ locks, service, chats, projectOf }),
-    log: k.log,
-  });
-  // 人・AI がほかで状態を移した・頼み直したタスクの、待っている予約を外す
-  const stopOutdatedWatch = watchOutdatedRequests({ subscribe: (fn) => k.bus.subscribe(fn), dropOutdated: reserved.dropOutdated, warn: (message, err) => k.log.warn(message, err) });
-  // つないだチャットの予約の移す先が変わったら、開いているタスク詳細に取り直させる
-  const stopMoveWatch = watchReservedMoves({
-    subscribe: (fn) => k.bus.subscribe(fn),
-    publish: (e) => k.bus.publish(e),
-    moveOf: reserved.moveOf,
+  const stopWatches = startTaskWatches(k, {
+    locks,
+    service,
+    chats,
+    projectOf,
+    reserved,
     reservedChatIds: () => runner.allReservations().map(({ chatId }) => chatId),
     taskOfChat: (id) => {
       const chat = store.chats.get(id);
@@ -271,9 +262,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     stop: () => {
       branches.stop();
       stopFollowing();
-      stopLockWatch();
-      stopOutdatedWatch();
-      stopMoveWatch();
+      stopWatches();
     },
   };
 }

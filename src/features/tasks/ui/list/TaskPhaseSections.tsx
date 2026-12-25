@@ -4,35 +4,36 @@ import { formatTaskNumber, hasStateHeads, TASK_PHASE_LABELS } from "@shared/chat
 import { stepProgress } from "@shared/tasks/flow";
 import type { TaskSummary } from "@shared/tasks/types";
 import { FOLD_ROW, FoldSection, type FoldHeadProps } from "@/foundation/ui/kit/FoldHead";
+import { ROW_PROGRESS_HOST, RowProgress } from "@/foundation/ui/kit/RowProgress";
 import { cx } from "@/foundation/ui/lib/cx";
 import { TaskStateBadge } from "@/features/chat/ui";
 import { phaseOpenByDefault, phaseTaskCount, type PhaseGroupView, type StateGroupView } from "@/features/tasks/ui/boardModel";
 import { ChatStatesMark } from "@/features/tasks/ui/parts/ChatStatesMark";
 import { NoFindingsBadge } from "@/features/tasks/ui/parts/NoFindingsBadge";
-import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { startTaskDrag } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { foldKey } from "./foldModel";
 import { PHASE_ICONS } from "./phaseIcons";
 import { phaseGroupsFor } from "./stateDropModel";
 import { FOLD_GROUP, PendingMark } from "./TaskListSections";
-import { progressTipOf, rowWaitsOf } from "./taskRowModel";
+import { progressTipOf, rowFillOf, rowWaitsOf } from "./taskRowModel";
 import { useStateDrop, type StateDrops } from "./useStateDrop";
 import type { TaskListState } from "./useTaskList";
 
 /**
  * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。下に、取消は理由の 1 行目、ほかは完了待ちか「✓ 待ちが終わりました」）・「指摘なし」のバッジ・押されていない確かめのベル・進み。
- * 進みとバーは状態で決まるもの（progressKindOf・progressRatioOf）を数え、乗せた文で何を数えているかを言う）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
+ * 進みの数と背景の青は状態で決まるもの（progressKindOf・progressRatioOf）を数え、乗せた文で何を数えているかを言う）。いま見えているチャットのタスクは灰色の地（サイドバーで灰色になる行と同じ）。
  * 運んでほかのタスクの参考資料の欄・状態の小見出しへ落とせる
  */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const progress = stepProgress(task.steps_checked, task.steps_total);
   const reason = task.state === "cancelled" ? firstLine(task.cancel_reason) : null;
   const waits = rowWaitsOf(task);
+  const fill = rowFillOf(task);
   return (
     <button
       type="button"
-      className={cx("list-item task-row", s.highlighted.has(task.number) && "selected")}
+      className={cx("list-item task-row", fill && ROW_PROGRESS_HOST, s.highlighted.has(task.number) && "selected")}
       data-task-number={task.number}
       draggable
       onDragStart={(e) => startTaskDrag(e, { projectId: s.projectId, number: task.number })}
@@ -65,7 +66,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
           {progress}
         </span>
       )}
-      <StepProgressBar task={task} className="task-row-bar" />
+      {fill && <RowProgress {...fill} />}
     </button>
   );
 }
