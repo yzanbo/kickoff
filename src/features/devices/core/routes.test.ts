@@ -213,6 +213,21 @@ test("プッシュの宛先: 端末が自分の宛先を登録・外す（宛先
   assert.equal((await api("PUT /api/devices/self/push", { body: { push: null } })).status, 400);
 });
 
+test("プッシュの宛先: 同じスマホを登録し直したら、前の端末の宛先は外れる（通知が 2 通届かない）。ほかのスマホの宛先は残す", () => {
+  const { store, device } = withDevice();
+  const other = store.devices.create("iPhone", "other");
+  const again = store.devices.create("Pixel 8", "again");
+  const web = (p256dh: string) => ({ kind: "web", endpoint: "https://push.example/1", keys: { p256dh, auth: "a" } }) as const;
+  const expo = { kind: "expo", token: "ExponentPushToken[z]" } as const;
+  const pushes = () => [device, other, again].map((d) => store.devices.push(d.id));
+  store.devices.setPush(device.id, expo);
+  store.devices.setPush(other.id, web("1"));
+  store.devices.setPush(again.id, expo);
+  assert.deepEqual(pushes(), [null, web("1"), expo]);
+  store.devices.setPush(again.id, web("2"));
+  assert.deepEqual(pushes(), [null, null, web("2")]);
+});
+
 test("SSE: 端末にも、続けて流した途中の返答は 1 通（つないだ文）で、そのあとの知らせより前に届く", async () => {
   const { app, bus, project } = withDevice();
   const sse = await openSse(app, DEVICE);
