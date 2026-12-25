@@ -10,6 +10,7 @@ import { ChildCallNotice, ChildChatCard } from "../../../chat/ChildChatCard";
 import { useChildCards } from "../../../chat/useChildCards";
 import { Composer } from "../../../chat/Composer";
 import { QueueCard } from "../../../chat/QueueCard";
+import { reservationActions } from "../../../chat/ReservationCard";
 import { ReadPill } from "../../../chat/ReadPill";
 import { WorkplaceMoveCard } from "../../../chat/WorkplaceMoveCard";
 import { TrustConfirm } from "../../../chat/TrustConfirm";
@@ -33,6 +34,8 @@ import { blockReason, type TrustRequest } from "@shared/projectTrust/confirm";
 import { mcpKey, trustConfirmOf } from "@shared/projectTrust/found";
 import type { HandoffVia } from "@shared/chat/chatEvent";
 import { answeredByCard } from "@shared/chat/approvalTypes";
+import { isBusyPhase } from "@shared/chat/chatLive";
+import { isUnplaced } from "@shared/chat/reservation";
 import { childCardView, withChildCards } from "../../../lib/childCards";
 import { timelineOf, type TimelineItem } from "../../../lib/timeline";
 import { useHostState } from "../../../state/useHostState";
@@ -77,9 +80,11 @@ export default function ChatScreen() {
   const restrictions = chat ? chatRestrictions(chat, common) : null;
   const notice = restrictions ? restrictionNotice(restrictions.sandboxEnabled, restrictions.editScopeEnabled) : "";
   // プロジェクトの信頼の確かめ（パソコンと同じ決まり。信頼するか・増えた MCP を使うか決めるまで送れない。届くまでは出さない）
-  const trust = useChatTrust(session, chatId, running);
+  const trust = useChatTrust(session, chatId, running, chat?.worktree_path);
+  // 新しいチャットの初めの作業場所を用意している間は、チャットの場所がまだ本体のまま（パソコンの入力欄と同じく、本体の信頼の確かめを出さない）
+  const placing = live !== null && isUnplaced(live.queue.messages);
   const trustConfirm =
-    chat && trust.value
+    chat && trust.value && !placing
       ? trustConfirmOf({ trust: trust.value.trust.trust, found: trust.value.found, decisions: trust.value.trust.mcps, provider: chat.provider, stopsEach: providerCan(chat.provider, "mcp_stop_each") }, new Set(trust.value.stopped.map(mcpKey)))
       : null;
   const providerLabel = chat ? PROVIDER_LABELS[chat.provider] : "";
@@ -157,7 +162,12 @@ export default function ChatScreen() {
             ))}
             {live?.workplace_move && <WorkplaceMoveCard move={live.workplace_move} onCancel={client ? () => client.api("DELETE /api/chats/:chatId/workplace-move", { params: { chatId } }) : null} />}
             {live && live.queue.messages.length > 0 && (
-              <QueueCard queue={live.queue} onRemove={client ? (queueId) => void client.api("POST /api/chats/:chatId/queue", { params: { chatId }, body: { commands: [{ op: "remove", ids: [queueId] }] } }) : null} />
+              <QueueCard
+                queue={live.queue}
+                working={isBusyPhase(live.phase)}
+                onRemove={client ? (queueId) => void client.api("POST /api/chats/:chatId/queue", { params: { chatId }, body: { commands: [{ op: "remove", ids: [queueId] }] } }) : null}
+                reservation={client ? reservationActions(client, chatId) : null}
+              />
             )}
           </View>
         }

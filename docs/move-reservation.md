@@ -15,7 +15,7 @@
 | `chat/core/run/reservations.ts`・`reservedWork.ts` | 裏の用意を始める・止める・終わりを状態へ返す、行の保存、同じ名前の確かめ |
 | `chat/core/reservedMover.ts` | 用意・移す・片付けの登録先 `ReservedMover`（chat はワークツリーを知らない） |
 | `chat/core/routes/queue.ts` | 進める・やめるルート（`…/reservation/start`・`…/cancel`。`id` が違えば断る） |
-| `@shared/chat/reservationView.ts`・`queue/ui/reservation/` | 行の文とボタン（スマホと共通）・Mac の画面の行 |
+| `@shared/chat/reservationView.ts`・`queue/ui/reservation/` | 行の文とボタン（スマホと共通）・Mac の画面の行。スマホの行は `mobile/src/chat/ReservationCard.tsx` |
 | `tasks/core/reservedRequests.ts`・`requestMark.ts`・`requestGate.ts` | タスクの依頼の予約: 印に持つ戻し方・つなぎ替える前の取りやめ・古くなった予約・再開の保留 |
 | `workplaceMove/core/reserved/` | 登録する側: 確かめ `plan.ts`・作って移す `run.ts`・片付け `cleanup.ts`・作りかけの情報 `work.ts` |
 
