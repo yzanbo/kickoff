@@ -51,8 +51,8 @@ test("控えに戻したあと: 送信待ちを止める。移り終えていな
     pauseOutboxes(store.db);
     const box = store.outbox.get(chat.id);
     const after = box?.later[0]?.move;
-    return [box?.paused, after?.stage, after?.wait, after?.work];
+    return [box?.paused, after?.stage, after?.wait, after?.work, after?.cleanup_failed];
   };
-  assert.deepEqual(back({ stage: "made" }), [true, "waiting", "restarted", null]);
-  assert.deepEqual(back({ stage: "moved", wait: "unsent" }), [true, "moved", "unsent", null]);
+  assert.deepEqual(back({ stage: "made", cleanup_failed: true }), [true, "waiting", "restarted", null, false], "片付ける作りかけがないので、片付けられなかった印も外す");
+  assert.deepEqual(back({ stage: "moved", wait: "unsent" }), [true, "moved", "unsent", null, undefined]);
 });

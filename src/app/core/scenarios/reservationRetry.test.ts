@@ -40,6 +40,11 @@ test("もうあるブランチの作りかけに手が入っていれば、［�
   assert.deepEqual([t.provider.prompts, t.store.chats.get(chat.id)?.worktree_path], [[], null]);
   assert.deepEqual([fs.readFileSync(path.join(folder, "a.txt"), "utf8"), fs.existsSync(path.join(folder, "b.txt"))], ["直した\n", false]);
 
+  // 同じ名前を選び直しても、手の入った作りかけを「もうあるワークツリー」として使わない
+  await t.runner.startReservation(chat.id, row()!.id, { fix: { to: { kind: "new", branch: "feat/old", base: { kind: "checkout" } }, carry: false } });
+  await until(() => row()?.move.wait === "failed" && !t.runner.isBusy(chat.id), SLOW);
+  assert.deepEqual([row()?.move.to.kind, row()?.move.fix, t.provider.prompts], ["new", "name", []]);
+
   await t.runner.startReservation(chat.id, row()!.id, { fix: { to: { kind: "new", branch: "feat/new", base: null }, carry: false } });
   assert.equal(await untilPlaced(t, chat.id), await worktreePathFor(repo, "feat/new"));
   assert.deepEqual(t.provider.prompts, ["直して"]);

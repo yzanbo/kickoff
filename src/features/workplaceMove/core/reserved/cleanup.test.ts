@@ -165,6 +165,8 @@ test("もうあるブランチを取り出したワークツリー: 用意が済
   fs.writeFileSync(path.join(t.folder, "a.txt"), "ほか\n");
   assert.match((await t.clean(making)).note ?? "", /もとからあるブランチ.*足りないファイルがあるかもしれません/);
   fs.writeFileSync(path.join(t.folder, "a.txt"), "a\n");
+  // ブランチは消さないので、ほかの予約が元に選んでいるかは見ない
+  t.broken.bases = true;
   assert.deepEqual([await t.clean(making), fs.existsSync(t.folder)], [CLEAN, false]);
   assert.notEqual(t.branches(), "");
   // ワークツリーがもうなければ、済んでいる

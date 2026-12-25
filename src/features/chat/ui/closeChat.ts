@@ -9,7 +9,8 @@ import { chatTitle } from "./chatTitle";
 import { choose, reportFailure } from "@/foundation/ui/kit/ask";
 import { confirmArchiveChats, confirmDeleteChats, deleteChat } from "./chatActions";
 import { readSetting, writeSetting, type SettingValue } from "@/foundation/ui/storage";
-import { REFUSAL_NOTES, reservationsIn } from "./state/reservedChats";
+import { REFUSAL_LABELS } from "@shared/chat/reservation";
+import { reservationsIn } from "./state/reservedChats";
 import { storage } from "./storage";
 
 /** チャットの ✕ を押したときの扱い（ask = 毎回聞く / close = 表示だけ消す / archive = アーカイブ / delete = 削除） */
@@ -45,7 +46,7 @@ export async function closeChatWithChoice(
     // ここで選ぶと、アーカイブ・削除の確かめは出ないので、予約を取り消すことも添える
     const { cancellable, refused } = await reservationsIn([chat], { archived: true });
     cancelReservations = cancellable > 0;
-    const reservedText = refused ? `いまはアーカイブも削除もできません。${REFUSAL_NOTES[refused]}` : cancelReservations ? "アーカイブか削除を選ぶと、作業場所を移す予約は取り消します。" : "";
+    const reservedText = refused ? `いまはアーカイブも削除もできません。${REFUSAL_LABELS[refused]}` : cancelReservations ? "アーカイブか削除を選ぶと、作業場所を移す予約は取り消します。" : "";
     const picked = await choose({
       title: `チャット「${chatTitle(chat.title)}」を閉じます`,
       message: `表示だけ消すと、チャットはサイドバーやボードに残ります。アーカイブすると一覧から隠れ、${ARCHIVED_EXPIRY_NOTE}削除すると、すぐゴミ箱に入ります（${TRASH_KEEP_DAYS} 日たつと、${PROVIDER_LABELS[knownChat(chat.id)?.provider ?? "claude"]} の側の会話ごと消えます）。${await pinnedOnClose(chat)}${reservedText}`,

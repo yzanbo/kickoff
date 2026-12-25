@@ -79,6 +79,19 @@ test("戻しに失敗しても、予約の行は外れる", async () => {
   await until(() => !runner.isBusy(id));
 });
 
+test("印を登録した機能の後始末は、行を外したのを確定したあとで 1 回だけ行う（ほかのチャットの出来事を回すため）", async () => {
+  const { runner, store, id, row, saved, reserve, gates } = await setupReserved();
+  const seen: unknown[] = [];
+  runner.registerQueueGate({ kind: "g", check: async () => ({ ok: true }), onCancelled: () => () => void seen.push([store.db.isTransaction, row(), saved().length]) });
+  for (const text of ["実装して", "もう一度"]) {
+    const { id: rowId } = await reserve(text, { kind: "g", label: "依頼", payload: {} });
+    runner.cancelReservation(id, rowId);
+  }
+  assert.deepEqual(seen, [[false, null, 0], [false, null, 0]]);
+  gates[0]();
+  await until(() => !runner.isBusy(id));
+});
+
 test("依頼が古くなっていたら、用意せずに外して知らせる", async () => {
   const { runner, id, folder, reserve, gates, runs, row, notices } = await setupReserved();
   const seen: unknown[] = [];

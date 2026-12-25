@@ -1,17 +1,8 @@
 // しまう・消す・移す前の確かめに添える、作業場所を移す予約の数（予約はコアの送信待ちにあり、画面は開いたチャットの分しか持たないので、聞く直前にコアから読む）
-import type { RefusalReason } from "@shared/chat/reservation";
+import { REFUSAL_LABELS, type RefusalReason } from "@shared/chat/reservation";
 import type { Chat } from "@shared/chat/types";
-import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { chatQueueApi } from "@/features/chat/ui/api/queue";
 import { allDescendantsOf } from "@/features/chat/ui/store/chatFamilies";
-
-/** 予約のあるチャットを、いましまえない・消せない・移せない理由の文 */
-export const REFUSAL_NOTES: Record<RefusalReason, string> = {
-  busy: "作業場所を移す予約があり、チャットか子チャットが作業中です。終わってから（または中断してから）行ってください。",
-  preparing: "作業場所を用意しています。用意が済むのを待つか、チャットの［やめる］を押してから行ってください。",
-  cancelling: "作業場所を移す予約を取りやめています。片付けが済むのを待ってから行ってください。",
-  held: `${WORKPLACE_HELD_NOTE}。`,
-};
 
 interface FamilyOptions {
   /** アーカイブ済みの子孫も数える */
@@ -46,7 +37,7 @@ export async function reservationsIn(targets: readonly Pick<Chat, "id">[], { arc
  */
 export async function cancellableCountOf(targets: readonly Pick<Chat, "id">[], options?: FamilyOptions): Promise<number> {
   const { cancellable, refused } = await reservationsIn(targets, options);
-  if (refused && targets.length === 1) throw new Error(REFUSAL_NOTES[refused]);
+  if (refused && targets.length === 1) throw new Error(REFUSAL_LABELS[refused]);
   return cancellable;
 }
 

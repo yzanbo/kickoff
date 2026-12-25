@@ -214,7 +214,19 @@ test("タスクなどから始めたチャット: 書きかけがあれば、そ
   assert.equal(blank.told.length, 1);
 });
 
-test("チャットの書きかけは、受け取って移し終えたウィンドウが消す。ほかのウィンドウが受け取った・受け取れたか分からないときは消さない", async () => {
+test("受け取れたか分からないとき（通信の失敗）は、作った下書きも、元の書きかけも残す", async () => {
+  const forgot: number[] = [];
+  const taking = () => {
+    throw new Error("切れました");
+  };
+  const { publish, rest } = start({ here: "win", forget: (id) => void forgot.push(id), taking });
+  openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+  publish(toScreen());
+  await settled();
+  assert.deepEqual([kinds(), readNewChatDrafts().length, forgot, rest.size], [["new"], 1, [], 1]);
+});
+
+test("チャットの書きかけは、受け取って移し終えたウィンドウが消す。ほかのウィンドウが受け取ったときは消さない", async () => {
   const forgot: number[] = [];
   const forget = (id: number) => void forgot.push(id);
   const here = start({ here: "win", forget });

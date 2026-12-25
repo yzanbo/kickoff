@@ -62,10 +62,11 @@ test("用意の途中でやめると、変更を元へ戻し、作ったワー�
 test("用意の途中でやめて、作ったワークツリーを消せなかったら、その理由だけを出す（止める合図の値を混ぜない）", async () => {
   for (const newChat of [false, true]) {
     const t = await prepare();
-    // 取り出したところで、利用者がワークツリーをロックする
+    // 取り出したところで、利用者がワークツリーをロックする。取りやめるまで待つ
+    const go = path.join(t.repo, ".git", "go");
     const hook = path.join(t.repo, ".git", "hooks", "post-checkout");
     fs.mkdirSync(path.dirname(hook), { recursive: true });
-    fs.writeFileSync(hook, "#!/bin/sh\ngit worktree lock --reason x .\nsleep 1\n", { mode: 0o755 });
+    fs.writeFileSync(hook, `#!/bin/sh\ngit worktree lock --reason x .\nuntil [ -e '${go}' ]; do sleep 0.05; done\n`, { mode: 0o755 });
     let id = t.chatId;
     if (newChat) {
       ({ id } = t.store.chats.create({ project_id: t.project.id, provider: "claude", title: "新しい", status: "completed" }));
@@ -75,6 +76,7 @@ test("用意の途中でやめて、作ったワークツリーを消せなか�
     const folder = await t.folderOf("feat/x");
     await until(() => fs.existsSync(folder), SLOW);
     t.runner.cancelReservation(id, row()!.id);
+    fs.writeFileSync(go, "");
     await until(() => row()?.move.wait === "failed", SLOW);
     assert.deepEqual([row()?.move.cleanup_failed, row()?.move.error], [true, "移すために作ったワークツリー（feat/x）を消せませんでした"]);
   }

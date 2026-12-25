@@ -82,3 +82,16 @@ for (const c of CASES) {
     runtime.dispose();
   });
 }
+
+test("送信待ちの様子: AI の引き継ぎが済むまでは、送れない印を付ける", () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "demo", repo_path: "/tmp/demo", provider: "claude" });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "A", status: "completed", model: null });
+  const gate = { state: null as "uncertain" | "ready" | null };
+  const runtimes = new ChatRuns({ store, providerHandoff: { pending: () => (gate.state ? { eventId: 1, state: gate.state, provider: "claude" } : null) } });
+  const held = () => runtimes.live(chat.id).queue.handoff_held;
+  const seen = [held()];
+  for (gate.state of ["uncertain", "ready"] as const) seen.push(held());
+  assert.deepEqual(seen, [false, true, false]);
+  runtimes.get(chat.id).dispose();
+});

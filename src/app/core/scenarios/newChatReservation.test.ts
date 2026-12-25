@@ -108,10 +108,11 @@ test("もうあるブランチを取り出したワークツリーに手が入�
   const t = prepare();
   t.git("branch", "feat/old");
   t.git("branch", "feat/kept");
-  // 取り出したところへ、ほかのものを書く
+  // 取り出したところへ、ほかのものを書く。取りやめるまで待つ
+  const go = path.join(t.repo, ".git", "go");
   const hook = path.join(t.repo, ".git", "hooks", "post-checkout");
   fs.mkdirSync(path.dirname(hook), { recursive: true });
-  fs.writeFileSync(hook, "#!/bin/sh\necho x > mine.txt\nsleep 1\n", { mode: 0o755 });
+  fs.writeFileSync(hook, `#!/bin/sh\necho x > mine.txt\nuntil [ -e '${go}' ]; do sleep 0.05; done\n`, { mode: 0o755 });
   const left = /もとからあるブランチ「feat\/(old|kept)」.*残しました/;
   const written = async (branch: string) => {
     const file = path.join(await worktreePathFor(t.repo, branch), "mine.txt");
@@ -120,16 +121,19 @@ test("もうあるブランチを取り出したワークツリーに手が入�
   const { body: gone } = await t.send({ draft_key: "k1", new_worktree_branch: "feat/old" });
   await written("feat/old");
   await t.cancelMaking(gone.id);
+  fs.writeFileSync(go, "");
   await until(() => t.store.chats.get(gone.id) === undefined, SLOW);
   const leftovers = (await t.returned())[0]?.body.new_chat?.leftovers ?? [];
   assert.equal(leftovers.length, 1);
   assert.match(leftovers[0] ?? "", left);
 
+  fs.rmSync(go);
   const { body: kept } = await t.send({ new_worktree_branch: "feat/kept" });
   await until(() => t.stageOf(kept.id) === "making");
   await t.api("POST /api/chats/:chatId/messages", { params: { chatId: kept.id }, body: { text: "終わったらテストも", when: "later" } });
   await written("feat/kept");
   await t.cancelMaking(kept.id);
+  fs.writeFileSync(go, "");
   await until(() => t.runner.reservationOf(kept.id) === null && !t.runner.isBusy(kept.id), SLOW);
   const notices = (await eventsOf(t, kept.id, { types: ["notice"] })).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
   assert.equal(notices.filter((m) => left.test(m)).length, 1);

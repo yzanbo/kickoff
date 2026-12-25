@@ -1,5 +1,6 @@
 // 作業場所を移してから送る予約（送信待ちの行の move）の形と見分け。予約は送信待ちの 1 行なので、並べ替え・線・保存は送信待ちの仕組みのまま効く。
 // いつ動くか（段階と待つ理由の移り変わり）はコアの machine/reservation.ts が決め、画面とスマホはここの形を読むだけ
+import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import { worktreeBaseLabel, type WorktreeBase, type WorktreeStart } from "@shared/foundation/worktreeBase";
 import type { ChatStatus, FailureHandling, QueuedMessage } from "./types";
 
@@ -89,7 +90,14 @@ export interface ReserveMoveBody {
 }
 
 /** 予約を取りやめてしまう・消す・移すのを、いま断る理由: 作業中 / 作業場所の用意の途中 / 取りやめた予約の片付けの途中 / 作業場所（ワークツリー）の片付けの途中 */
-export type RefusalReason = "busy" | "preparing" | "cancelling" | "held";
+const REFUSAL_REASONS = ["busy", "preparing", "cancelling", "held"] as const;
+export type RefusalReason = (typeof REFUSAL_REASONS)[number];
+export const REFUSAL_LABELS: Record<RefusalReason, string> = {
+  busy: "作業場所を移す予約があり、チャットか子チャットが作業中です。終わってから（または中断してから）行ってください。",
+  preparing: "作業場所を用意しています。用意が済むのを待つか、チャットの［やめる］を押してから行ってください。",
+  cancelling: "作業場所を移す予約を取りやめています。片付けが済むのを待ってから行ってください。",
+  held: `${WORKPLACE_HELD_NOTE}。`,
+};
 export interface ReservationRefusal {
   chat_id: number;
   reason: RefusalReason;

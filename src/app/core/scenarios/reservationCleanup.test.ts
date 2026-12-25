@@ -121,6 +121,20 @@ test("待つ間に別の指示を足した新しいチャットを削除する�
   assert.deepEqual([restored.status, returned()], [200, [[id, "作って"]]], errorOf(restored));
 });
 
+test("親を削除して子の予約を取りやめるとき、子の入力欄へ戻す文も知らせずに残す（すぐ消えるチャットに書かれて失われないように）", async () => {
+  const t = prepare();
+  const events: BusEvent[] = [];
+  onTestFinished(t.bus.subscribe((e) => void events.push(e)));
+  const parent = t.chat("親");
+  const child = t.chat("子", { parent_chat_id: parent });
+  t.runner.addReserved(child, await t.runner.planMove(null, t.project, to("feat/a")), { text: "作って" }, { from_draft: { titled: false } });
+  gitIn(t.project.repo_path)("worktree", "add", "-b", "feat/a", `${tempDir()}/w`);
+  await until(() => t.runner.reservationOf(child)?.move.wait === "failed", SLOW);
+  await t.api("POST /api/chats/:chatId/messages", { params: { chatId: child }, body: { text: "テストも", when: "later" } });
+  const res = await t.remove(parent);
+  assert.deepEqual([res.status, t.store.chats.get(child), events.filter((e) => e.type === "returned_draft")], [200, undefined, []], errorOf(res));
+});
+
 test("始まらないままゴミ箱へ入ったチャットと、もう記録がなく見分けられないチャットを答える（スマホの書きかけを残すため）", async () => {
   const t = prepare();
   const [empty, talked, alive] = [t.chat("空"), t.chat("話した"), t.chat("ある")];
