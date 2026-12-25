@@ -11,7 +11,7 @@ export const noteTabKind = defineTabKind<NoteTab>({
   id: "note",
   icon: StickyNote,
   badge: "ノート",
-  label: (t) => pathTitle(t.path),
+  label: (t) => pathTitle(t.path, areaOrNotes(t.area)),
   // 同じ番号のタスクはほかのプロジェクトにもあり、題（「0142 設計」など）では見分けられないので、プロジェクトの名前も出す
   hint: (t) => [currentProjectsIndex().projectName(t.projectId), `${NOTE_AREA_LABELS[areaOrNotes(t.area)]}: ${t.path}`].filter(Boolean).join(" · "),
   projectOf: (t) => t.projectId,
@@ -20,6 +20,6 @@ export const noteTabKind = defineTabKind<NoteTab>({
   // 保存していない書きかけがあれば保存するかを聞く
   confirmClose: (t) => confirmLeaveNote(t.projectId, areaOrNotes(t.area), t.path),
   unsavedIn: (t) => (e) => e.key === noteDocKey(t.projectId, areaOrNotes(t.area), t.path),
-  popout: (t) => ({ route: { kind: "note", projectId: t.projectId, ...areaField(areaOrNotes(t.area)), path: t.path, ...(t.chatId !== null ? { chatId: t.chatId } : {}) }, title: `${pathTitle(t.path)} — ノート` }),
+  popout: (t) => ({ route: { kind: "note", projectId: t.projectId, ...areaField(areaOrNotes(t.area)), path: t.path, ...(t.chatId !== null ? { chatId: t.chatId } : {}) }, title: `${pathTitle(t.path, areaOrNotes(t.area))} — ノート` }),
   Page: NotePage,
 });

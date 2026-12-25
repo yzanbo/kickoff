@@ -8,12 +8,12 @@ export const pathNames = definePoint<PathNaming>("pathNames");
 
 /** 登録された全部の読み替え（純粋なモデルへ渡す） */
 export const pathNaming: PathNaming = {
-  label: (path) => joinNamings(pathNames.items()).label(path),
-  title: (path) => joinNamings(pathNames.items()).title(path),
+  label: (path, place) => joinNamings(pathNames.items()).label(path, place),
+  title: (path, place) => joinNamings(pathNames.items()).title(path, place),
 };
 
-/** 一覧の行に出す名前（読み替えなければファイル名） */
-export const pathLabel = (path: string): string => pathNaming.label(path) ?? baseName(path);
+/** 一覧の行に出す名前（読み替えなければファイル名。place は PathNaming と同じ） */
+export const pathLabel = (path: string, place?: string): string => pathNaming.label(path, place) ?? baseName(path);
 
 /** 名前だけを 1 つ出す所（タブ・題・お知らせ）の名前（読み替えなければファイル名。決まったフォルダは一覧と同じ名前） */
-export const pathTitle = (path: string): string => pathNaming.title(path) ?? pathLabel(path);
+export const pathTitle = (path: string, place?: string): string => pathNaming.title(path, place) ?? pathLabel(path, place);

@@ -1,12 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Workbook } from "exceljs";
 import { errorMessage } from "@shared/foundation/errors";
-import { baseName } from "@shared/foundation/path";
 import type { NoteArea } from "@shared/notes/areas";
 import { ApiError } from "@/foundation/ui/api/http";
 import type { DocumentStatus } from "@/foundation/ui/document/documentState";
 import { notifyUnsavedChange, registerUnsaved, useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { pathTitle } from "@/foundation/ui/pathNames";
 import { noteDocKey, noteFileRoot } from "@/features/notes/ui/noteLeave";
 import { applyXlsxInput, xlsxEditText } from "./xlsxCellModel";
 import { openXlsx, readXlsxFile, saveXlsx } from "./xlsxIo";
@@ -177,7 +177,7 @@ export function useXlsxBook({ projectId, area, path, onRenamed }: { projectId: n
       registerUnsaved({
         key,
         surface,
-        title: baseName(path),
+        title: pathTitle(path, area),
         dirty: () => entry.current.isDirty(),
         save: async () => ((await entry.current.save()) ? { ok: true, hash: base.current } : { ok: false }),
         discard: () => entry.current.discard(),

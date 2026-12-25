@@ -117,7 +117,7 @@ export function useNoteSection(props: NoteSectionProps) {
   const { badgeOf } = useNoteTasks(projectId, area, entries);
   // 会議の録音中などの印（登録先が欄ごとに答える）
   const marks = useNoteRowMarks({ projectId, area });
-  const found = searching ? filterNotes(entries ?? [], query, pathNaming) : null;
+  const found = searching ? filterNotes(entries ?? [], query, pathNaming, area) : null;
   // 行の件数のバッジ（探している間は当てはまる数）
   const count = asRow ? hiddenRowCount(entries, query, pathNaming) : null;
   // 探している間は閉じた欄も開いて見つかったものを見せる（行は当てはまるときだけ）。押すと見えている開閉を逆にする（探すのをやめると覚えた開閉に戻る）

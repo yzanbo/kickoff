@@ -12,7 +12,7 @@ import type { NoteMoveTarget } from "./NoteListMenu";
  */
 export function hiddenRowCount(entries: readonly NoteEntry[] | undefined, query: string, naming: PathNaming): number | null {
   if (!entries) return null;
-  const files = query.trim() ? filterNotes(entries, query, naming) : entries.filter((e) => !e.dir);
+  const files = query.trim() ? filterNotes(entries, query, naming, "ai_hidden") : entries.filter((e) => !e.dir);
   return files.filter((e) => !isHiddenNotePath(e.path)).length;
 }
 

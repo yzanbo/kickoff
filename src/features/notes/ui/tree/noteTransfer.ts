@@ -18,7 +18,7 @@ import { followMovedNote } from "./useNoteActions";
 const confirmShow = (paths: readonly string[]) =>
   confirm({
     title: "AI が読めるようになります",
-    message: `${paths.map((p) => `「${pathTitle(p)}」`).join("")}をふつうのノートへ移すと、Kickoff のチャットの AI が読めるようになります（チャットに添付・引用もできるようになります）。`,
+    message: `${paths.map((p) => `「${pathTitle(p, "ai_hidden")}」`).join("")}をふつうのノートへ移すと、Kickoff のチャットの AI が読めるようになります（チャットに添付・引用もできるようになります）。`,
     confirmLabel: "ふつうのノートへ移す",
   }).then(Boolean);
 

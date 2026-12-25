@@ -47,8 +47,12 @@ function roundLabelOf(rest: string, side: ReviewSide): string | null {
   return round === null ? null : `${round} 回目`;
 }
 
+/** AI に見せないノートにはタスクの置き場がない（同じ名前のフォルダは、利用者のもの） */
+const elsewhere = (place: string | undefined): boolean => place !== undefined && place !== "notes";
+
 export const taskPathNaming: PathNaming = {
-  label(path) {
+  label(path, place) {
+    if (elsewhere(place)) return null;
     if (path === TASK_ROOT) return TASK_ROOT_LABEL;
     if (path === `${TASK_ROOT}/${CANDIDATE_FOLDER}`) return CANDIDATE_FOLDER_LABEL;
     const at = inTask(path);
@@ -57,7 +61,8 @@ export const taskPathNaming: PathNaming = {
     const side = sideOfDir(at.dir);
     return side === null ? null : roundLabelOf(at.rest, side);
   },
-  title(path) {
+  title(path, place) {
+    if (elsewhere(place)) return null;
     const at = inTask(path);
     if (at === null || at.rest === "") return null;
     const number = formatTaskNumber(at.number);

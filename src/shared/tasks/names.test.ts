@@ -62,6 +62,7 @@ test("レビューのファイル: 側ごとのフォルダの中だけを、回
   assert.equal(reviewFilePath("spec", 1), "_spec-reviews/spec-review-1.md");
   assert.equal(reviewFilePath("impl", 10), "_impl-reviews/impl-review-10.md");
   assert.equal(reviewRoundOf("spec-review-10.md", "spec"), 10);
+  assert.equal(reviewRoundOf("spec-review-2.html", "spec"), 2);
   for (const name of ["spec-review-0.md", "spec-review-01.md", "spec-review-.md", "spec-review.md", "1.md", "impl-review-1.md", "古い/spec-review-1.md"])
     assert.equal(reviewRoundOf(name, "spec"), null, name);
   const paths = ["一覧.md", "spec-review-9.md", reviewFilePath("spec", 2), "_spec-reviews/b.png", reviewFilePath("spec", 10), "_spec-reviews/a/図.png", reviewFilePath("impl", 3)];

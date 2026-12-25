@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import type { FileContent } from "@shared/foundation/fileTypes";
-import { baseName } from "@shared/foundation/path";
 import { safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { ApiError } from "@/foundation/ui/api/http";
+import { pathTitle } from "@/foundation/ui/pathNames";
 import { errorText } from "@/foundation/ui/query";
 import { useDocument } from "@/foundation/ui/document/useDocument";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
@@ -37,7 +37,7 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string,
     // 書きかけを片付けたら登録先に知らせる（会議の録音が、書きかけに当て直すために残した後からの書き込みを消す）
     onSaved: () => noteAddonImpl().settled({ projectId, area, path }, null),
     onDiscarded: () => noteAddonImpl().settled({ projectId, area, path }, null),
-    title: baseName(path),
+    title: pathTitle(path, area),
     surface: "notes",
     file: { root: noteFileRoot(projectId, area), path },
   });

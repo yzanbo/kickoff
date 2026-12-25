@@ -92,6 +92,12 @@ test("探し直し: 思い当たる場所がない・いまの場所と同じな
   assert.deepEqual(relocatedTaskPaths("開発履歴/0099_ない/a.md", folderOf), []);
   assert.deepEqual(relocatedTaskPaths("_tasks/0007_新しい名前/メモ.md", folderOf), []);
   assert.deepEqual(relocatedTaskPaths("_tasks/_candidates/ない.md", folderOf), []);
+  // 番号のように見えるだけの、別の用のフォルダ
+  assert.deepEqual(relocatedTaskPaths("_tasks/_candidates/0007_案/設計.md", folderOf), []);
+  assert.deepEqual(relocatedTaskPaths("_recordings/0007_会議/設計.md", folderOf), []);
+  // 利用者のフォルダの中なら、種類のフォルダへは広げない
+  assert.deepEqual(relocatedTaskPaths("資料/0007_前の名前/設計.md", folderOf), ["_tasks/0007_新しい名前/設計.md"]);
+  assert.deepEqual(relocatedTaskPaths("資料/0007_前の名前/仕様.md", folderOf), ["_tasks/0007_新しい名前/仕様.md"]);
   assert.deepEqual(relocatedTaskPaths("議事録/0063_まとめ.md", folderOf), []);
   assert.equal(numberedFolderOf("議事録/0063_まとめ.md"), null);
   assert.equal(numberedFolderOf("開発履歴/0063_x/a.md"), 63);

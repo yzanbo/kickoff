@@ -131,7 +131,7 @@ export function openNoteFromChat({
     inPopout: Boolean(parsePopout(location.hash)),
     fromNoteChat: chatId !== null && Boolean(knownChat(chatId)?.note_path),
   });
-  if (way === "window") return openPopout({ kind: "note", projectId, ...areaField(area), path, ...(chatId !== null ? { chatId } : {}) }, `${pathTitle(path)} — ノート`);
+  if (way === "window") return openPopout({ kind: "note", projectId, ...areaField(area), path, ...(chatId !== null ? { chatId } : {}) }, `${pathTitle(path, area)} — ノート`);
   if (way === "draftSide" && draftSide) return openTab(chatSidePanel(draftSide), noteTabOf({ chatId: null, projectId, area, path }));
   if (way === "mainWindow") return postToMainWindow("openNote", { projectId, area, path, chatId });
   if (way === "rootSide" && chatId !== null && openInRootSide(chatId, (rootId, side) => openTab(side, noteTabOf({ chatId: rootId, projectId, area, path })))) return;

@@ -34,6 +34,9 @@ test("⌘K のノートの行: 決まった名前は読み替えて見せ、本�
   const [row] = paletteNoteRows([{ projectId: 1, area: "notes", entries: [entry("_design/design.md")] }], owner, naming);
   assert.deepEqual([row?.label, row?.hint, row?.path], ["0142 設計", "_設計 · kickoff", "_design/design.md"]);
   assert.equal(row?.text, "_design/design.md _設計/design.md");
+  // 置き場によっては読み替えない（読み替えに、置き場も渡す）
+  const [hidden] = paletteNoteRows([{ projectId: 1, area: "ai_hidden", entries: [entry("_design/design.md")] }], owner, { label: (path, place) => (place === "notes" ? naming.label(path) : null), title: (path, place) => (place === "notes" ? naming.title(path) : null) });
+  assert.deepEqual([hidden?.label, hidden?.text], ["design.md", "_design/design.md"]);
 });
 
 test("⌘K のノート内の文言: 見つかった行は置き場と行を持ち、AI に見せないノートには印を付ける", () => {

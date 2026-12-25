@@ -70,14 +70,14 @@ export async function moveNoteToTrash(projectId: number, area: NoteArea, path: s
  */
 export async function trashNote(projectId: number, area: NoteArea, path: string, dir: boolean, contents = "中のノートもすべてゴミ箱に入ります。"): Promise<boolean> {
   const { warning } = await planCompanionTrash(projectId, area, [{ path, dir }]);
-  const title = dir ? `フォルダ「${pathTitle(path)}」をゴミ箱に入れますか？` : `「${pathTitle(path)}」をゴミ箱に入れますか？`;
+  const title = dir ? `フォルダ「${pathTitle(path, area)}」をゴミ箱に入れますか？` : `「${pathTitle(path, area)}」をゴミ箱に入れますか？`;
   const ok = await confirmTrashWith({ title, message: `${dir ? contents : ""}${await noteChatsNotice(projectId, area, [path])}${trashNotice(projectId, area)}` }, warning);
   if (!ok) return false;
   try {
     const trashId = await moveNoteToTrash(projectId, area, path);
     if (trashId === null) return false;
     invalidateNoteList(projectId, area);
-    showTrashedToast(trashId, pathTitle(path));
+    showTrashedToast(trashId, pathTitle(path, area));
     return true;
   } catch (e) {
     void reportFailure("ゴミ箱に入れられませんでした")(e);

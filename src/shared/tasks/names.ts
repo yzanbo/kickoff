@@ -156,9 +156,9 @@ export function designFilesOf(paths: readonly string[]): string[] {
 /** AI のレビューのファイル（タスクのフォルダからの相対。n は側ごとのレビューの回の番号） */
 export const reviewFilePath = (side: ReviewSide, n: number): string => `${REVIEW_DIRS[side]}/${REVIEW_FILE_HEADS[side]}-${n}.md`;
 
-/** レビューのフォルダの中の名前から、レビューの回の番号（「spec-review-2.md」の形でなければ null） */
+/** レビューのフォルダの中の名前から、レビューの回の番号（「spec-review-2.md」の形でなければ null。HTML で書いたレビューも同じ） */
 export function reviewRoundOf(name: string, side: ReviewSide): number | null {
-  const m = /^(.+)-([1-9]\d*)\.md$/.exec(name);
+  const m = /^(.+)-([1-9]\d*)\.(?:md|html)$/.exec(name);
   return m !== null && m[1] === REVIEW_FILE_HEADS[side] ? Number(m[2]) : null;
 }
 

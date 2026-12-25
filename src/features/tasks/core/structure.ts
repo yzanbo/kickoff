@@ -66,7 +66,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
     folders,
 
     /**
-     * タスク候補を入れる（タスク候補/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
+     * タスク候補を入れる（_candidates/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
      * 状態・記録・確かめを消すのは、作った知らせ（noteCreated）がする。numbered なら、フォルダの中を読んでから作るまでを続けて行う（2 回続けて頼まれても同じ番号を選ばないように）
      */
     async addCandidate(project: Project, body: NewCandidateBody, actor: Actor): Promise<CandidateItem> {

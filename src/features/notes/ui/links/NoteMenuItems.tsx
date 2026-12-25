@@ -1,9 +1,10 @@
 import "./NoteMenuItems.css";
 import { ChevronRight, FilePlus, NotebookPen, Sparkles, WandSparkles, type LucideIcon } from "lucide-react";
-import { baseName } from "@shared/foundation/path";
+import { shownPath } from "@shared/foundation/pathNames";
 import { useMemo } from "react";
 import type { NoteKind } from "@shared/notes/kinds";
 import { useNoteList } from "@/features/notes/ui/store";
+import { pathNaming, pathTitle } from "@/foundation/ui/pathNames";
 import { MenuFlyout, useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { useOpenScope } from "@/foundation/ui/navigation/openScope";
@@ -97,8 +98,8 @@ export function RecentNoteItems({ projectId, kind, onPick }: { projectId: number
   if (recent.length === 0) return <p className="muted small note-menu-note">まだノートはありません</p>;
   return recent.map((e) => (
     <MenuItem key={e.path} title={e.path} onSelect={() => onPick(e.path)}>
-      <span className="note-menu-title">{baseName(e.path)}</span>
-      {parentOf(e.path) && <span className="note-menu-folder">{parentOf(e.path)}</span>}
+      <span className="note-menu-title">{pathTitle(e.path)}</span>
+      {parentOf(e.path) && <span className="note-menu-folder">{shownPath(parentOf(e.path), pathNaming)}</span>}
     </MenuItem>
   ));
 }

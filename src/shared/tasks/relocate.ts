@@ -3,7 +3,7 @@
 // あるかは呼ぶ側が確かめる。一覧・種類の見分けでは使わない（いまの名前だけを見る）
 import { splitExtension } from "@shared/foundation/path";
 import { CANDIDATE_FOLDER, DESIGN_DIR, DESIGN_FILE, isTaskDoc, parseTaskFolder, REVIEW_DIRS, reviewFilePath, SPEC_DIR, specFilePath, stripTaskMark, TASK_ROOT } from "./names";
-import { OLD_CANDIDATE_FOLDER, OLD_DESIGN_DIR, OLD_DESIGN_FILES, OLD_HTML_SPEC_END, OLD_REVIEW_DIRS, OLD_REVIEW_HEADS, OLD_TASK_ROOT } from "./oldNames";
+import { OLD_CANDIDATE_FOLDER, OLD_DESIGN_DIR, OLD_DESIGN_FILES, OLD_HTML_SPEC_END, OLD_REVIEW_DIRS, OLD_REVIEW_HEADS, OLD_TASK_ROOT, OLD_TASK_ROOTS } from "./oldNames";
 import { REVIEW_SIDES } from "./reviews";
 
 /** パスの中の、番号付きのフォルダの位置（なければ -1）。最後の部分は拡張子があればファイルなので見ない（「2026_議事録.md」を 2026 番にしない） */
@@ -78,9 +78,11 @@ function movedInRoot(parts: readonly string[]): string[] {
  */
 export function relocatedTaskPaths(path: string, folderOf: (number: number) => string | null): string[] {
   const parts = path.split("/");
+  const top = parts[0].normalize("NFC");
+  // タスク候補の中の番号のように見えるフォルダは見出しで、タスクではない。頭が「_」のほかのフォルダ（録音など）も、Kickoff が別の用に決めた置き場
+  if ((top === TASK_ROOT && parts[1] === CANDIDATE_FOLDER) || (top !== TASK_ROOT && top.startsWith("_"))) return [];
   const at = numberedFolderAt(parts);
   const old = at < 0 ? null : parseTaskFolder(parts[at]);
-  // タスク候補の中の、番号のように見えるフォルダは見出しで、タスクではない
   const inCandidates = parts[0] === OLD_TASK_ROOT && parts[1] === OLD_CANDIDATE_FOLDER;
   const folder = old && !inCandidates ? folderOf(old.number) : null;
   if (!old || folder === null) return movedInRoot(parts);
@@ -89,9 +91,11 @@ export function relocatedTaskPaths(path: string, folderOf: (number: number) => s
   const inPlace = rest.join("/");
   const renamed = rest.length === 2 && rest[0] === SPEC_DIR ? sameNameFile(rest[1], old.name, newName) : null;
   const kept = [...(renamed ? [`${SPEC_DIR}/${renamed}`] : []), inPlace];
-  const moved = rest.length === 0 ? [] : movedInTask(inPlace, old.name, newName);
+  // タスクの置き場だったことのないフォルダの中なら、同じ名前の資料だけを探す（利用者のフォルダの「設計.md」を、タスクの設計書と取り違えない）
+  const fromTasks = top === TASK_ROOT || OLD_TASK_ROOTS.includes(top);
+  const moved = rest.length === 0 || !fromTasks ? [] : movedInTask(inPlace, old.name, newName);
   // 名前からは仕様書・設計書と分からないまま、種類のフォルダへ入れたもの（「仕様.md」「〇〇 方針.html」など）。ほかの場所にないときだけ当たるように最後に置く
-  const byKind = moved.length === 0 && rest.length === 1 && isTaskDoc(inPlace) ? [`${SPEC_DIR}/${inPlace}`, `${DESIGN_DIR}/${inPlace}`] : [];
+  const byKind = fromTasks && moved.length === 0 && rest.length === 1 && isTaskDoc(inPlace) ? [`${SPEC_DIR}/${inPlace}`, `${DESIGN_DIR}/${inPlace}`] : [];
   // いまの置き場の書き方なら、前の名前と同じ名前の資料（すぐ下の「設計.md」など）を先に当てる
   const order = parts[0] === TASK_ROOT ? [...kept, ...moved] : [...moved, ...kept, ...byKind];
   const base = `${TASK_ROOT}/${folder}`;

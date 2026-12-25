@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { baseName } from "@shared/foundation/path";
 import type { NoteArea } from "@shared/notes/areas";
 import { registerUnsaved, useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { reportFailure } from "@/foundation/ui/kit/ask";
+import { pathTitle } from "@/foundation/ui/pathNames";
 import { noteDocKey } from "@/features/notes/ui/noteLeave";
 import { noteTitle } from "@/features/notes/ui/notePaths";
 import { noteTitleEntry, titleChanged } from "./noteTitleEntry";
@@ -62,7 +62,7 @@ export function useNoteTitle({
       registerUnsaved({
         key: noteDocKey(projectId, area, path),
         surface,
-        title: baseName(path),
+        title: pathTitle(path, area),
         ...noteTitleEntry(() => savable.current, settled, { show: setTitleState, rewrite: setTitle }),
       }),
     [projectId, area, path, surface],

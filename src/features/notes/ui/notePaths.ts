@@ -85,9 +85,9 @@ export function renamedPath(path: string, dir: boolean, name: string): string {
 }
 
 /** 絞り込んだファイル（ファイルの名前で。決まった名前のフォルダは、本当の名前と画面の名前のどちらでも中のファイルが当たる。大文字・小文字を区別しない。新しく変えた順） */
-export function filterNotes(entries: readonly NoteEntry[], query: string, naming: PathNaming): NoteEntry[] {
+export function filterNotes(entries: readonly NoteEntry[], query: string, naming: PathNaming, area: NoteArea = "notes"): NoteEntry[] {
   const q = query.trim().toLowerCase();
-  return entries.filter((e) => !e.dir && searchableName(e.path, naming).toLowerCase().includes(q)).sort((a, b) => b.modified_at.localeCompare(a.modified_at));
+  return entries.filter((e) => !e.dir && searchableName(e.path, naming, area).toLowerCase().includes(q)).sort((a, b) => b.modified_at.localeCompare(a.modified_at));
 }
 
 /**

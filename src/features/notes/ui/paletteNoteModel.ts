@@ -41,7 +41,7 @@ export function paletteNoteRows(lists: readonly PaletteNoteList[], ownerOf: (pro
       if (e.dir || !noteExtensionOf(e.path)) return [];
       const folder = parentOf(e.path);
       const owner = ownerOf(projectId);
-      return [{ key: keyOf("note", area, `${projectId}-${e.path}`), label: naming.title(e.path) ?? baseName(e.path), text: searchablePath(e.path, naming), hint: hintOf(area, folder ? [shownPath(folder, naming), owner] : [owner]), projectId, area, path: e.path }];
+      return [{ key: keyOf("note", area, `${projectId}-${e.path}`), label: naming.title(e.path, area) ?? baseName(e.path), text: searchablePath(e.path, naming, area), hint: hintOf(area, folder ? [shownPath(folder, naming, area), owner] : [owner]), projectId, area, path: e.path }];
     }),
   );
 }
@@ -52,7 +52,7 @@ export function noteHitRow(hit: NoteSearchHit, owner: string, naming: PathNaming
     key: keyOf("mt", hit.area, `${hit.project_id}-${hit.path}-${hit.line}`),
     label: hit.text,
     text: hit.text,
-    hint: hintOf(hit.area, [`${naming.title(hit.path) ?? baseName(hit.path)}:${hit.line}`, owner]),
+    hint: hintOf(hit.area, [`${naming.title(hit.path, hit.area) ?? baseName(hit.path)}:${hit.line}`, owner]),
     projectId: hit.project_id,
     area: hit.area,
     path: hit.path,

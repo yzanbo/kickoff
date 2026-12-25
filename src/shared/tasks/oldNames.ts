@@ -3,6 +3,8 @@
 import type { ReviewSide } from "./reviews";
 
 export const OLD_TASK_ROOT = "タスク";
+/** タスクの置き場だったフォルダ（「開発履歴」は、タスクの機能ができる前に手で番号を付けていた置き場） */
+export const OLD_TASK_ROOTS: readonly string[] = [OLD_TASK_ROOT, "開発履歴"];
 export const OLD_CANDIDATE_FOLDER = "タスク候補";
 
 /** 設計のフォルダ（中の設計書は OLD_DESIGN_FILES の 1 つ目） */

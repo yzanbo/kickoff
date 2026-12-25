@@ -32,6 +32,12 @@ test("taskPathNaming.label: 決まった場所のフォルダと、番号付き�
   for (const [path, label] of cases) assert.equal(taskPathNaming.label(path), label, path);
 });
 
+test("AI に見せないノートの同じ名前は、利用者のフォルダなので読み替えない", () => {
+  assert.deepEqual([taskPathNaming.label(TASK_ROOT, "ai_hidden"), taskPathNaming.title(at(DESIGN_FILE), "ai_hidden")], [null, null]);
+  assert.equal(taskPathNaming.label(TASK_ROOT, "notes"), "_タスク");
+  assert.equal(shownPath(at(DESIGN_FILE), taskPathNaming, "ai_hidden"), at(DESIGN_FILE));
+});
+
 test("taskPathNaming.title: 設計とレビューのファイルに、番号と種類を付ける", () => {
   const cases: [string, string | null][] = [
     [at(DESIGN_FILE), "0142 設計"],

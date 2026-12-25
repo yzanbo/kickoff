@@ -117,7 +117,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
           found.length === 0 ? (
             <p className="muted small changes-empty">「{query.trim()}」に合うノートはありません。</p>
           ) : (
-            <NoteFoundList found={found} isSelected={s.isSelected} onRowClick={(path, e) => s.rowClick(path, false, e)} onMenu={s.rowMenu} />
+            <NoteFoundList area={s.section.area} found={found} isSelected={s.isSelected} onRowClick={(path, e) => s.rowClick(path, false, e)} onMenu={s.rowMenu} />
           )
         ) : tree.length === 0 ? (
           <p className="muted small changes-empty">{props.emptyHint}</p>
