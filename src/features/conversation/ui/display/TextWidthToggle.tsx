@@ -1,6 +1,7 @@
 import { createLucideIcon, MoveHorizontal } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 import { storage } from "@/features/conversation/ui/storage";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 
@@ -36,9 +37,7 @@ export function TextWidthToggle({ panel }: { panel: RefObject<HTMLElement | null
     if (!el) return;
     const measure = () => setRoomy(el.clientWidth > TEXT_MAX_WIDTH);
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    return observeSize(el, measure);
   }, [panel]);
   const label = wide ? "会話の横幅を標準に戻す" : "会話の横幅を広げる";
   return (

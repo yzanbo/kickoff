@@ -5,6 +5,7 @@ import { anchorPlacement } from "@/foundation/ui/lib/floating";
 import { viewNameRefusal, type NamedView } from "@/foundation/ui/lib/namedViews";
 import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
+import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
@@ -72,9 +73,7 @@ export function NamedViewTabs<V extends NamedView>(p: Props<V>) {
       setHidden((prev) => (prev.length === next.length && prev.every((id, i) => id === next[i]) ? prev : next));
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(list);
-    return () => ro.disconnect();
+    return observeSize(list, measure);
   }, [p.overflow, views, renaming]);
 
   const remove = async (view: V) => {
