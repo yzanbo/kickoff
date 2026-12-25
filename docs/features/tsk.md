@@ -40,7 +40,7 @@
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
 | TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く・DB に入れられなければフォルダ名を戻す）。控えを読めない・新しすぎるときは行に出して確かめ、印の状態で取り込む（読めない控えは別名で残し、新しすぎる控えは書き直さない）。起動時に前の版の控えを書き直す | tasks | T:importing,routes.imports,routes.backupVersions,backup,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
-| TSK-035 | 仕様・実装後のレビュー確認の枠に、その側のいちばん新しい「仕様レビュー N 回目.md」「実装後レビュー N 回目.md」を開くリンク | tasks | T:fileTreeModel,tasks/names,nextActionModel,M |
+| TSK-035 | 仕様・実装後のレビュー確認の枠に、その側のいちばん新しいレビューのファイル（`spec-review-N`・`impl-review-N`）を開くリンク | tasks | T:fileTreeModel,tasks/names,nextActionModel,M |
 | TSK-036 | AI が人の番・完了・取消へ移した作業の完了の通知に「タスク 0095 を実装後レビュー待ちにしました」、ステップ作成で書いて止めたら「…のステップを書きました」（Mac だけ） | tasks | T:turnNotes,tasks/tools,notifications/routes |
 | TSK-037 | ステップは実装 N・修正 N のリスト（作った順・最後に使ったものだけ開く・進みはいまのリスト。ステップ作成へ入るとチェックのあるリストなら次を作り、実装中・修正中へ入ると確定して完了条件を補う） | tasks | T:tasks/steps,routes.stepLists,stepListModel,stepSectionModel,tasks/tools,backupSteps,migrations.v25,M |
 | TSK-038 | 一覧の行の進みは状態で決まるもの（レビュー中は観点・仕様レビュー修正中は直す指摘・ほかはいまのリスト（実装・修正の作業中は同じ種類のときだけ）。仕様作成・仕様レビュー確認と修正済み・設計・実装待ちは出さない）を数え、乗せた文で何かを言う。バーはレビュー中・修正中・実装中（一覧の行の下端） | tasks | T:tasks/steps,taskRowModel,routes.stepLists,routes.findings,M |

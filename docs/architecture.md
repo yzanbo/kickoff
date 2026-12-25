@@ -295,7 +295,7 @@ scripts/  docs/    道具と文書
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
-| タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
+| タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `_tasks/` の番号付きのフォルダと DB の情報の組。番号が ID |
 | タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `_tasks/_candidates/`。番号なし / 中の仕分け（コードは見出し） |
 | 一覧のタブ | `ListTab`（`LIST_TABS`） | タスクの画面の上にいつも出す「タスク」と「タスク候補」 |
 | 見出しのタスクの一覧 | `HeaderTasksPopover` | 見出しのボタンで開く一覧（ツールパネルの一覧とは別） |
@@ -306,7 +306,7 @@ scripts/  docs/    道具と文書
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | ブランチの記録 | `task_branches`・`TaskBranchRecord` | タスクのチャットが使ったワークツリーのブランチ。残ったものを片付けるため |
 | 読めない控え・新しすぎる控え | `BackupProblem`（`unreadable`・`too_new`）・`TASK_BACKUP_VERSION` | 取り込み待ちの行に出す。読めない控えは取り込むときに別の名前で残し、新しすぎる控え（新しい版）は上書きしない |
-| 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
+| 取り込み待ち | `PendingFolder` | `_tasks/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
 | タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
 | タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク（直か、子チャットはいちばん上の親から引き継ぐ）/ 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
