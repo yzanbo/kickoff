@@ -222,6 +222,35 @@ test("開発版では、既定の親フォルダと保存先の外のノート�
   assert.equal((await w.run({ scope: "devOnly" })).units[0].state, "done");
 });
 
+test("開発版でも、外のノートに前の名前のものがなければ止めない。DB のパスだけを直し、ファイルも文も変えない", async () => {
+  const w = createWorld(({ notes, dataDir }, store, projectId) => {
+    write(path.join(notes, "_tasks/0001_a/_design/design.md"));
+    write(path.join(notes, "メモ.md"), "タスク/0001_a/設計.md");
+    // 中で動かすものがあるプロジェクト（文の書き換えが全体に流れる）
+    write(path.join(dataDir, "own/タスク/0001_b/設計.md"));
+    write(path.join(dataDir, "own/メモ.md"), "タスク/0001_b/設計.md");
+    store.settings.update({ notes_dir: path.dirname(notes) });
+    const own = store.projects.create({ name: "own", repo_path: dataDir, provider: "claude" });
+    store.projects.update(own.id, { note_dir: path.join(dataDir, "own") });
+    store.db.prepare("INSERT INTO chats (project_id, title, provider, permission_mode, status, note_path) VALUES (?, 'c', 'claude', 'default', 'idle', 'タスク/0001_a/設計.md')").run(projectId);
+  });
+  const outside = () => Object.entries(w.files()).filter(([file]) => file.startsWith("notes/"));
+  const before = outside();
+  const dev = { scope: "devOnly", defaultDir: path.join(path.dirname(w.dataDir), "dev-notes") } as const;
+  assert.deepEqual((await w.run(dev)).units.map((u) => u.state), ["done", "done"]);
+  assert.deepEqual(outside(), before);
+  assert.equal(fs.readFileSync(path.join(w.dataDir, "own/メモ.md"), "utf8"), "_tasks/0001_b/_design/design.md");
+  assert.equal(w.rows().chats.map((r) => (r as { note_path: string }).note_path)[0], "_tasks/0001_a/_design/design.md");
+  // 置き場の中にだけ前の名前のファイルが残っていても、触らずに止める
+  const half = createWorld(({ notes }, store) => {
+    write(path.join(notes, "_tasks/0001_a/設計.md"));
+    store.settings.update({ notes_dir: path.dirname(notes) });
+  });
+  const kept = half.files();
+  assert.equal((await half.run(dev)).units[0].state, "outside");
+  assert.deepEqual(half.files(), kept);
+});
+
 test("タスクの記録があるのにフォルダが見つからなければ「まだ」。記録もなければ、動かすものなしで済み", async () => {
   const w = fullWorld();
   const [tasks, recordings] = [path.join(w.notes, "タスク"), path.join(w.notes, "録音")];

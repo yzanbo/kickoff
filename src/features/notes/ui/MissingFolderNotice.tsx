@@ -1,5 +1,5 @@
 import "./MissingFolderNotice.css";
-import { FolderOpen, TriangleAlert, X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import type { NoteArea } from "@shared/notes/areas";
 import { areaField } from "@shared/notes/areas";
 import type { NoteList } from "@shared/notes/types";
@@ -39,13 +39,13 @@ export function MissingFolderNotice({ projectId, area, list, only }: MissingFold
       <TriangleAlert size={14} aria-hidden />
       <div className="missing-folder-text">
         「{label}」のフォルダが見つかりません。{recreated ? "新しくできたフォルダの中身を元のフォルダへ移してから、元のフォルダを戻してください。" : "元の場所に戻してください。"}
-        {canOpenExternal() && (
-          <button type="button" className="btn btn-sm" onClick={() => void openExternal({ kind: "path", path: list.dir }).catch(reportFailure("開けませんでした"))}>
-            <FolderOpen size={13} aria-hidden /> Finder で場所を開く
-          </button>
-        )}
       </div>
       <IconButton icon={X} size="sm" iconSize={13} label="閉じる" title="閉じる（フォルダが一度戻って、また見つからなくなるまで出しません）" onClick={() => void dismiss(path)} />
+      {canOpenExternal() && (
+        <button type="button" className="btn" data-size="sm" onClick={() => void openExternal({ kind: "path", path: list.dir }).catch(reportFailure("開けませんでした"))}>
+          Finder で場所を開く
+        </button>
+      )}
     </Notice>
   ));
 }

@@ -26,6 +26,8 @@ interface TextRewriteDeps {
   record: RecordFile;
   backup: MoveBackup;
   now(): number;
+  /** 書いてよい場所か（開発版は、製品版と同じノートの文を直さない） */
+  mayTouch(target: string): boolean;
   /** 区切りのたびに呼ぶ（テストが途中で落とすのに使う） */
   point(name: string): void;
 }
@@ -57,10 +59,10 @@ interface Change {
   hashes: [before: string, after: string];
 }
 
-async function changedNotes(places: OldPlaces, done: (unit: MoveUnit) => boolean): Promise<Change[]> {
+async function changedNotes(places: OldPlaces, writable: (area: OldPlaces["areas"][number]) => boolean): Promise<Change[]> {
   const roots = new Set(places.areas.map((a) => a.root));
   const changes: Change[] = [];
-  for (const area of places.areas.filter((a) => done(a.unit))) {
+  for (const area of places.areas.filter(writable)) {
     const notes = await listNotes(area.root, roots).catch((e: NodeJS.ErrnoException) => {
       if (e.code === "ENOENT") return [];
       throw e;
@@ -149,7 +151,7 @@ export async function rewriteTexts(d: TextRewriteDeps, units: readonly MoveUnit[
   }
   const places = await readOldPlaces(units, d.record, done);
   await d.backup.database();
-  const changes = await changedNotes(places, done);
+  const changes = await changedNotes(places, (area) => done(area.unit) && d.mayTouch(area.root));
   const left = changes.length > 0 && (await rewriteNotes(d, changes));
   rewriteRows(d, textMovesOf(places), projectIds, !left);
 }

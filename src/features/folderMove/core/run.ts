@@ -62,13 +62,21 @@ interface Ctx {
   now(): number;
   /** すべてのプロジェクト（ゴミ箱のものも） */
   projects: Project[];
-  allowedRoots: string[];
+  /** 動かしてよい・書いてよい場所か（開発版が、製品版と同じノートのフォルダに触らないように） */
+  mayTouch(target: string): boolean;
 }
 
 /** 動かさずに残す理由（失敗ではないので、記録もファイルも変えない） */
 class NotYet extends Error {
   constructor(message: string, readonly missing: string[] = []) {
     super(message);
+  }
+}
+
+/** 開発版なので動かさない（製品版と同じノートのフォルダに、前の名前のものがある） */
+class Outside extends Error {
+  constructor() {
+    super("開発版なので、製品版と同じノートのフォルダは動かしません");
   }
 }
 
@@ -93,11 +101,13 @@ async function moveAll(k: MoveKernel, opts: FolderMoveOptions): Promise<FolderMo
   const { units, undecided } = await collect();
   const projects = [...units.flatMap((u) => u.projects), ...undecided];
   const again = async (key: string) => (await collect()).units.find((u) => u.key === key);
-  const ctx: Ctx = { k, opts, record, again, backup: createBackup(k.db, dataDir, now), now, projects, allowedRoots: [opts.defaultDir, dataDir].map(realPathLoose) };
+  const allowed = [opts.defaultDir, dataDir].map(realPathLoose);
+  const mayTouch = (target: string) => opts.scope === "all" || allowed.some((root) => isInside(root, target));
+  const ctx: Ctx = { k, opts, record, again, backup: createBackup(k.db, dataDir, now), now, projects, mayTouch };
   const results: FolderMoveUnit[] = [];
   for (const unit of units) results.push(await moveUnit(ctx, unit));
   try {
-    await rewriteTexts({ k, record, backup: ctx.backup, now, point: (name) => opts.hooks?.point(name) }, (await collect()).units);
+    await rewriteTexts({ k, record, backup: ctx.backup, now, mayTouch, point: (name) => opts.hooks?.point(name) }, (await collect()).units);
   } catch (e) {
     if (opts.hooks?.crashed) throw e;
     k.log.warn(`文の中のパスを直し終えられませんでした（次の起動で続けます）: ${errorMessage(e)}`);
@@ -117,13 +127,12 @@ async function moveUnit(ctx: Ctx, unit: MoveUnit): Promise<FolderMoveUnit> {
     ...more,
   });
   if (unit.projects.every((p) => readMark(ctx.k.db, p.id))) return result({});
-  if (ctx.opts.scope === "devOnly" && !ctx.allowedRoots.some((root) => isInside(root, unit.key)))
-    return result({ state: "outside", reason: "開発版なので、製品版と同じノートのフォルダは動かしません" });
   try {
     const { moved, conflicts } = await moveFiles(ctx, unit);
     return result({ moved, conflicts });
   } catch (e) {
     if (ctx.opts.hooks?.crashed) throw e;
+    if (e instanceof Outside) return result({ state: "outside", reason: e.message });
     ctx.k.log.warn(`フォルダの引っ越しが済みませんでした（${unit.key}）: ${errorMessage(e)}`);
     return result({ state: "pending", reason: errorMessage(e), missing: e instanceof NotYet ? e.missing : [] });
   }
@@ -135,6 +144,7 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
   const inside = projectInside(unit, ctx.projects);
   if (inside) throw new NotYet(`プロジェクト「${inside.name}」のフォルダが、動かすフォルダの中にあります`);
   const { found, missing } = await topsOf(ctx, unit);
+  if (found && !ctx.mayTouch(unit.key)) throw new Outside();
   let rec = ctx.record.unit(unit.key);
   if (rec && rec.phase !== "undone" && rec.starts >= MAX_STARTS) {
     await save(ctx, unit, { ...rec, starts: 0 });
@@ -148,6 +158,8 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
   if (!rec || rec.phase === "undone" || (rec.phase === "moved" && found)) {
     const before = rec?.areas ?? [];
     const built = await buildUnit(unit, before, ctx.backup);
+    // 前の名前のフォルダがなくても、中に前の名前のファイルが残っていれば手順ができる。1 つもなければ、DB のパスだけを直して済みにできる
+    if (!built.steps.every((step) => (step.op === "rename" ? [step.from, step.to] : [step.path]).every(ctx.mayTouch))) throw new Outside();
     if (built.steps.length > 0) await ctx.backup.database();
     rec = { ...built, before, phase: "moving", starts: 1, backup: built.steps.length > 0 ? ctx.backup.dir : null, updated_at: "" };
   } else rec = { ...rec, starts: rec.starts + 1 };
