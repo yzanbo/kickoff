@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test, vi } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import type { Attachment } from "@shared/chat/types";
 import { makeAttachment } from "@shared/chat/testing";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
@@ -27,6 +27,8 @@ test("並びは選んだ順で、終わった分だけを下書きに残す。�
   const draft = memoryDraft();
   const files = draftFiles(draft);
   const [a, b] = [manualUpload("a"), manualUpload("b")];
+  // 書いた知らせの中で読んでも、並べ替えない
+  onTestFinished(files.subscribe(() => void files.list()));
   files.add(a.file, a.upload);
   files.add(b.file, b.upload);
   assert.equal(files.list(), files.list());

@@ -1,0 +1,138 @@
+// 取りやめた新しいチャットの文を戻すときの守り: 待つ間・受け取る間にほかのウィンドウと重なっても、2 つに増やさず・消えたものを作り直さない
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { onTestFinished, test } from "vitest";
+import { makeChat } from "@shared/chat/testing";
+import { publishServerEvent } from "@/foundation/ui/api/events";
+import { ToastHost } from "@/foundation/ui/kit/toast";
+import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
+import { popoutKinds, popoutPath, type PopoutKind } from "@/foundation/ui/navigation/popout";
+import { fakeWindows } from "@/foundation/ui/testing/fakeWindows";
+import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { chatSidePanel } from "@/features/chat/ui";
+import { chatComposerDraft, readNewChatDrafts } from "@/features/composer/ui";
+import { chatTab, draftScope, openTab, panelStateOf, type PanelTab } from "@/features/panel/ui";
+import { startDraftWindows } from "./draftWindows";
+import { kinds, marked, PANEL, settled, start, toChat, toScreen } from "./testing";
+
+installMemoryStorage();
+
+/** メインのウィンドウが待つ時間を過ぎさせる */
+const pass = async (timers: ReturnType<typeof start>["timers"]) => {
+  await settled();
+  timers.advance(1_000);
+  await settled();
+};
+const KEY = "new:returned:5:1";
+/** チャットの別ウィンドウの種類（本物の宣言は ui/popoutKinds.ts） */
+const chatsKind: PopoutKind<"chats"> = {
+  kind: "chats",
+  fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, chatId: { kind: "number?", param: "chat" }, again: "number?" },
+  label: "",
+  Page: () => null,
+};
+
+test("待つ間に入力欄へ書き足していれば、書き足したあとの文を戻す", async () => {
+  const { publish, timers } = start();
+  chatComposerDraft(5).write({ text: "テストも" });
+  publish(toScreen());
+  await settled();
+  chatComposerDraft(5).write({ text: "テストと文書も" });
+  await pass(timers);
+  assert.match(readNewChatDrafts()[0]?.text ?? "", /^作って\s+テストと文書も$/);
+});
+
+test("裏で開くとき: 残っているかを見たあとでほかのウィンドウに受け取られたら、タブを開かない。開いたら知らせる", async () => {
+  // ほかのテストの知らせも残っているので、増えた数で見る
+  const toasts = () => renderToStaticMarkup(createElement(ToastHost)).split("下書きに戻しました").length - 1;
+  const before = toasts();
+  let steal = true;
+  const { publish, rest, timers } = start({ taking: (id) => void (steal && rest.delete(id)) });
+  publish(toScreen(1));
+  await pass(timers);
+  assert.deepEqual([kinds(), toasts() - before], [[], 0]);
+  steal = false;
+  publish(toScreen(2));
+  await pass(timers);
+  assert.deepEqual([kinds(), toasts() - before], [["new"], 1]);
+});
+
+test("戻した下書きのタブがほかの欄にあれば、重ねて開かない", async () => {
+  let broken = true;
+  const { publish, timers, rest } = start({
+    taking: () => {
+      if (broken) throw new Error("切れました");
+    },
+  });
+  openTab("kanban:9", chatTab(makeChat(5, { project_id: 7 })));
+  publish(toScreen());
+  await settled();
+  broken = false;
+  publish(toScreen());
+  await pass(timers);
+  assert.deepEqual([rest.size, kinds(), panelStateOf("kanban:9").tabs.map((t) => t.key)], [0, [], [KEY]]);
+});
+
+test("戻した下書きのタブがほかのウィンドウにあれば、重ねて開かない", async () => {
+  const { publish, rest, timers } = start();
+  useTestContributions([popoutKinds.item(chatsKind)]);
+  const route = { kind: "chats", panel: PANEL, key: KEY, projectId: 7 } as const;
+  onTestFinished(startDraftWindows({ here: MAIN_WINDOW_ID, bus: fakeWindows().join(), popouts: { open: () => [{ id: popoutPath(route), route }], subscribe: () => () => {} } }));
+  publish(toScreen());
+  await pass(timers);
+  assert.deepEqual([rest.size, kinds()], [0, []]);
+});
+
+test("入力欄へ足す前に、ほかのウィンドウに受け取られていたら足さない。受け取り始めるのをやめたら、待っていたものも行わない", async () => {
+  const { publish, rest, timers } = start();
+  publish(toChat(8));
+  await settled();
+  rest.delete(1);
+  await pass(timers);
+  assert.equal(chatComposerDraft(8).read().text, "");
+
+  const next = start();
+  next.publish(toChat(8));
+  await settled();
+  next.stop();
+  await pass(next.timers);
+  assert.deepEqual([chatComposerDraft(8).read().text, next.rest.size], ["", 1]);
+});
+
+test("足した印は、読んだ一覧になくても、まだコアに残っていれば外さない（外すと、もう一度足す）", async () => {
+  const first = start({
+    taking: () => {
+      throw new Error("切れました");
+    },
+  });
+  first.publish(toChat(8));
+  await pass(first.timers);
+  first.stop();
+  const { rest } = start();
+  // 一覧を読んだあとに、届いた形にする
+  rest.set(1, toChat(8));
+  await settled();
+  assert.deepEqual(marked(), ["1"]);
+});
+
+test("右の欄の中身も下書きの右の欄へ戻す。ほかのウィンドウが先に受け取っていたら捨てる", async () => {
+  const side = chatSidePanel(draftScope(KEY));
+  const child: PanelTab = { key: "chat:6", kind: "child", chatId: 5, childId: 6, projectId: 7, title: "子" };
+  const { publish } = start({ here: "win" });
+  const open = () => {
+    openTab(PANEL, chatTab(makeChat(5, { project_id: 7 })));
+    openTab(chatSidePanel(5), child);
+  };
+  open();
+  publish(toScreen());
+  await settled();
+  assert.deepEqual([panelStateOf(side).tabs.map((t) => t.key), panelStateOf(chatSidePanel(5)).tabs], [["chat:6"], []]);
+
+  start({ here: "win" });
+  open();
+  publishServerEvent({ type: "returned_draft", draft: toScreen() });
+  await settled();
+  assert.deepEqual([panelStateOf(side).tabs, panelStateOf(chatSidePanel(5)).tabs], [[], []]);
+});

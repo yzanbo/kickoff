@@ -4,8 +4,9 @@ import { test } from "vitest";
 import { noteKeyPath } from "@shared/notes/areas";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { draftFiles } from "@/features/composer/ui";
 import { storage } from "@/features/notes/ui/storage";
-import { moveNoteDrafts } from "./noteChatStartDraft";
+import { moveNoteDrafts, noteChatStartDraft } from "./noteChatStartDraft";
 import { noteChatStartKey } from "./noteChatStartKey";
 
 installMemoryStorage();
@@ -21,7 +22,11 @@ function seed(key: string) {
 
 test("ふつうのノートを動かすと、最初の指示と本文の書きかけが動かした先に付いていく", () => {
   seed(noteChatStartKey(1, "メモ/案.md"));
+  const files = (path: string) => draftFiles(noteChatStartDraft(1, path)).list();
+  draftFiles(noteChatStartDraft(1, "メモ/案.md")).add(new File([], "図.png"), () => new Promise(() => {}));
   moveNoteDrafts({ projectId: 1, area: "notes", from: "メモ", to: "資料/メモ" });
+  assert.deepEqual([files("メモ/案.md").length, files("資料/メモ/案.md").length], [0, 1], "アップロードの途中の添付も付いていく");
+  draftFiles(noteChatStartDraft(1, "資料/メモ/案.md")).clear();
   const to = noteChatStartKey(1, "資料/メモ/案.md");
   assert.deepEqual([readSetting(chatStartDraft(to)), readSetting(draft(to))], ["整えて", body]);
   assert.equal(readSetting(chatStartDraft(noteChatStartKey(1, "メモ/案.md"))), "");

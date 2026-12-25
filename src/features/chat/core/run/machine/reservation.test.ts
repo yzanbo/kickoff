@@ -191,6 +191,10 @@ test("保存した形を読めない予約も、作りかけ・新しいチャ�
     assert.deepEqual(kinds(run(state([read(broken)]), [cancel]).effects), ["clean_reserved"]);
     assert.equal(kinds(run(state([read(broken)]), [{ type: "send", when: "now", message: msg("別の") }]).effects).some((k) => k.startsWith("start:")), false);
   }
+  // 持っていく変更・移るだけか・失敗の印も残す（選び直してやり直すと、変更を置いていく・ない文を送ろうとする・直した失敗が戻らない）
+  const kept = { from: "/old", carry: true, move_only: true, marked_error: "作れません" };
+  const { move: read1 } = read({ ...saved.move, ...kept, to: undefined });
+  assert.deepEqual({ from: read1.from, carry: read1.carry, move_only: read1.move_only, marked_error: read1.marked_error }, kept);
   // 移り終えていた新しいチャットは、もう初めの場所にいる
   assert.equal(read({ ...saved.move, stage: "moved", to: null }).move.new_chat, false);
   for (const nothing of ["こわれた", null, []]) assert.equal(isUnreadableMove(read(nothing as object).move), true);

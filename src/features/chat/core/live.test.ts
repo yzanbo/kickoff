@@ -142,6 +142,7 @@ test("送信待ちを止めているのが、止まった作業を再開して�
   ]);
 });
 
-test("作業場所の片付け中なら、予約を進められない印を付ける", () => {
-  assert.deepEqual([reservedQueue(() => {}, true).workplace_held, reservedQueue(() => {}).workplace_held], [true, undefined]);
+test("作業場所の片付け中なら、予約を進められない印を付ける（予約がなければ付けない）", () => {
+  const none = (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, later: [] } });
+  assert.deepEqual([reservedQueue(() => {}, true).workplace_held, reservedQueue(() => {}).workplace_held, reservedQueue(none, true).workplace_held], [true, undefined, undefined]);
 });

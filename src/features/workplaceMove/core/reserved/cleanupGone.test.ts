@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { commitFile, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
+import { commitFile, gitIn, moveToMissingDisk } from "@/foundation/core/testing/gitRepo";
 import { BRANCH, CLEAN, crashed } from "./testing";
 
 test("作りかけのフォルダを手で消していたら、Git の記録とブランチを外して済みにし、同じ名前でやり直せる。ブランチのコミットが進んでいれば、ブランチは残す", async () => {
@@ -30,6 +30,17 @@ test("フォルダがなくても、外付けのディスクが外れている�
   fs.rmSync(l.folder, { recursive: true });
   const locked = await l.clean();
   assert.deepEqual([locked.done, /ロックされています/.test(locked.note ?? ""), l.branches() !== ""], [false, true, true], locked.note ?? "");
+});
+
+test("ブランチのない状態で使っていたワークツリーは、フォルダがなくても記録を外さない（外すと、中のコミットを見つけられなくなる）", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { carry: false });
+  const git = gitIn(t.folder);
+  git("checkout", "-q", "--detach");
+  git("commit", "-q", "--allow-empty", "-m", "mine");
+  const sha = git("rev-parse", "HEAD").trim();
+  fs.rmSync(t.folder, { recursive: true });
+  assert.match((await t.clean()).note ?? "", /消さずに残しました/);
+  assert.ok(t.git("worktree", "list", "--porcelain").includes(sha));
 });
 
 test("手が入って残したあとも、もう一度片付ければ、足りないファイルがあるかもしれないと伝える。置いたファイルがなくなれば、続きから消す", async () => {

@@ -100,7 +100,9 @@ test("起動したときの再開の確かめの一覧: 送信待ちが止まっ
   assert.deepEqual(waiting.map((r) => [r.reserved, r.messages.map((m) => m.id)]), [[true, ["a"]]]);
   assert.deepEqual(reduceBy(reduceRestartResumes, waiting, { type: "chat_live", project_id: 1, chat_id: 1, live: live({ restart_resume: null }) }), []);
   // 予約の行のボタンは、AI の引き継ぎと作業中かで変わる
+  const queue = { ...EMPTY_QUEUE_STATE, messages: waiting[0].messages, stops: waiting[0].stops };
+  // ほかは同じで、これだけが変わる
   const at = (over: Partial<ChatLive>) => reduceBy(reduceRestartResumes, waiting, { type: "chat_live", project_id: 1, chat_id: 1, live: live({ restart_resume: { interrupted: false, queued: false, reserved: true }, ...over }) })[0];
-  const queue = { ...EMPTY_QUEUE_STATE, messages: waiting[0].messages, stops: waiting[0].stops, waiting: "reservation" as const };
-  assert.deepEqual([at({ queue: { ...queue, handoff_held: true } }).queue.handoff_held, at({ queue, phase: "running" }).working], [true, true]);
+  assert.equal(at({ queue }), waiting[0]);
+  assert.deepEqual([at({ queue: { ...queue, handoff_held: true } }).queue.handoff_held, at({ queue, phase: "running" }).working, at({ queue: { ...queue, workplace_held: true } }).queue.workplace_held], [true, true, true]);
 });
