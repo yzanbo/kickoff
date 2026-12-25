@@ -8,6 +8,15 @@ installResizeObserver();
 // jsdom にはない（位置は測れず、メディアの条件はどれも当てはまらないことにして、呼べるだけにする）
 Element.prototype.scrollIntoView ??= () => {};
 globalThis.matchMedia ??= (media) => Object.assign(new EventTarget(), { media, matches: false, onchange: null, addListener: () => {}, removeListener: () => {} }); // test-rules-ignore: jsdom の足りない所を、テストをまたいで補う
+// <dialog> は開く・閉じるだけ（ほかを押せなくするのは確かめられない）。本物の close の知らせは遅れて届くが、ここではすぐ届ける
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  if (!this.open) return;
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
+};
 
 afterEach(async () => {
   await unmountAll();
