@@ -48,7 +48,7 @@ async function crashed(files: Record<string, string>, { change = () => {}, carry
     git,
     folder,
     work,
-    clean: (change: Partial<MoveWork> = {}) => cleanupWork(deps, project, { ...work, ...change }),
+    clean: (change: Partial<MoveWork> = {}, repoPath = repo) => cleanupWork(deps, { repo_path: repoPath }, { ...work, ...change }),
     branches: () => git("branch", "--list", BRANCH).trim(),
     read: (name: string) => fs.readFileSync(path.join(repo, name), "utf8"),
   };
@@ -122,10 +122,52 @@ test("用意が済んだあとで手を入れていれば、残して知らせ�
   assert.deepEqual([await t.clean(), t.branches()], [CLEAN, ""]);
 });
 
-test("もうあるブランチを取り出しただけなら、ワークツリーもブランチも消さない", async () => {
+test("もうあるブランチを取り出したワークツリー: 用意が済んだもの・手が入ったもの・もとからあったものは残し、作りかけだけを消す。ブランチはいつも残す", async () => {
   const t = await crashed({ "a.txt": "a\n" }, { carry: false });
-  assert.match((await t.clean({ how: "checked_out" })).note ?? "", /もとからあるブランチ/);
-  assert.ok(fs.existsSync(t.folder));
+  const making = { how: "checked_out", ready: false, mark: null } as const;
+  for (const change of [{ how: "checked_out" }, { how: "reused", sha: null }] as const) assert.match((await t.clean(change)).note ?? "", /もとからあるブランチ.*片付けてください$/);
+  fs.writeFileSync(path.join(t.folder, "a.txt"), "ほか\n");
+  assert.match((await t.clean(making)).note ?? "", /もとからあるブランチ.*足りないファイルがあるかもしれません/);
+  fs.writeFileSync(path.join(t.folder, "a.txt"), "a\n");
+  assert.deepEqual([await t.clean(making), fs.existsSync(t.folder)], [CLEAN, false]);
+  assert.notEqual(t.branches(), "");
+  // ワークツリーがもうなければ、済んでいる
+  assert.deepEqual([await t.clean(making), t.branches() !== ""], [CLEAN, true]);
+});
+
+test("消しかけの印があっても、欠けたファイルと Kickoff が書くもののほかに手が入っていれば残し、画面から片付けられるように印を外す", async () => {
+  const t = await crashed({ "a.txt": "a\n", "b.txt": "b\n", ".gitignore": "node_modules/\n" }, { carry: false });
+  const lock = () => t.git("worktree", "lock", "--reason", "kickoff-removing", t.folder);
+  const kept = async () => {
+    assert.match((await t.clean()).note ?? "", /消さずに残しました.*足りないファイルがあるかもしれません/);
+    assert.doesNotMatch(t.git("worktree", "list", "--porcelain"), /locked/);
+  };
+  lock();
+  fs.rmSync(path.join(t.folder, "b.txt"));
+  fs.writeFileSync(path.join(t.folder, "a.txt"), "直した\n");
+  await kept();
+  // 「.git」から消えたあとに、同じ場所へ自分のフォルダを作った
+  lock();
+  fs.rmSync(t.folder, { recursive: true });
+  fs.mkdirSync(t.folder);
+  fs.writeFileSync(path.join(t.folder, "mine.txt"), "自分の\n");
+  await kept();
+  assert.ok(fs.existsSync(path.join(t.folder, "mine.txt")));
+  // 消しかけのまま: .gitignore が先に消えていても、写した node_modules は手が入ったうちに数えない
+  lock();
+  fs.rmSync(path.join(t.folder, "mine.txt"));
+  fs.mkdirSync(path.join(t.folder, "node_modules"));
+  fs.writeFileSync(path.join(t.folder, "node_modules", "half.js"), "");
+  assert.deepEqual([await t.clean(), t.branches(), fs.existsSync(t.folder)], [CLEAN, "", false]);
+});
+
+test("取り出している途中の印があっても、「.git」のないフォルダに中身があれば、Kickoff が作ったものではないので残す", async () => {
+  const t = await crashed({ "a.txt": "a\n" }, { stopAt: () => true });
+  t.git("worktree", "add", "-q", "-b", BRANCH, t.folder);
+  fs.writeFileSync(path.join(gitIn(t.folder)("rev-parse", "--absolute-git-dir").trim(), "locked"), "initializing");
+  fs.rmSync(path.join(t.folder, ".git"));
+  assert.match((await t.clean()).note ?? "", /消さずに残しました/);
+  assert.ok(fs.existsSync(path.join(t.folder, "a.txt")));
 });
 
 test("元の場所へ戻せない変更があれば、退避もワークツリーも残し、両方を知らせる", async () => {
@@ -158,6 +200,11 @@ test("ワークツリーの一覧にないフォルダが残っていたら、�
   fs.writeFileSync(path.join(t.folder, "a.txt"), "a\n");
   const { note, done } = await t.clean();
   assert.deepEqual([done, note?.includes(t.folder), fs.existsSync(t.folder)], [true, true, true]);
+  // リポジトリの中のフォルダを本体にしたプロジェクトでは、作業するフォルダはワークツリーの中。残骸は一番上で見る
+  const app = path.join(t.repo, "app");
+  fs.mkdirSync(app);
+  const inner = await t.clean({ folder: path.join(t.folder, "app") }, app);
+  assert.ok(inner.note?.includes(`${t.folder}（`), inner.note ?? "");
 });
 
 test("片付けずに外すときは、ワークツリーと変更の場所を伝え、あとで利用者が消せるように印を外す", async () => {

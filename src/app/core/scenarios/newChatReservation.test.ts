@@ -1,5 +1,7 @@
 // 機能をまたぐ筋書き: 新しいワークツリーで始める新しいチャット（chat）× 用意（workplaceMove）× 取りやめて画面へ戻す文（chat_returned_drafts）
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { onTestFinished, test } from "vitest";
 import type { NewChatBody } from "@shared/chat/send";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -92,12 +94,31 @@ test("用意の間に人が付けた名前は、取りやめたら戻す", async
   assert.equal((await t.returned())[0]?.body.new_chat?.title, "付けた名前");
 });
 
-test("もうあるブランチを取り出したワークツリーは、取りやめても残し、場所を知らせる。チャットが消えるなら戻す内容に添え、残るなら会話に出す", async () => {
+test("もうあるブランチの用意を途中でやめたら、作りかけのワークツリーだけを消す（次に、半端なまま使わないように）", async () => {
+  const t = prepare();
+  t.git("branch", "feat/old");
+  const { body: chat } = await t.send({ draft_key: "k1", new_worktree_branch: "feat/old" });
+  await t.cancelMaking(chat.id);
+  await until(() => t.store.chats.get(chat.id) === undefined, SLOW);
+  assert.deepEqual([fs.existsSync(await worktreePathFor(t.repo, "feat/old")), t.git("branch", "--list", "feat/old").trim()], [false, "feat/old"]);
+  assert.deepEqual((await t.returned())[0]?.body.new_chat?.leftovers, []);
+});
+
+test("もうあるブランチを取り出したワークツリーに手が入っていたら、取りやめても残し、場所を知らせる。チャットが消えるなら戻す内容に添え、残るなら会話に出す", async () => {
   const t = prepare();
   t.git("branch", "feat/old");
   t.git("branch", "feat/kept");
+  // 取り出したところへ、ほかのものを書く
+  const hook = path.join(t.repo, ".git", "hooks", "post-checkout");
+  fs.mkdirSync(path.dirname(hook), { recursive: true });
+  fs.writeFileSync(hook, "#!/bin/sh\necho x > mine.txt\nsleep 1\n", { mode: 0o755 });
   const left = /もとからあるブランチ「feat\/(old|kept)」.*残しました/;
+  const written = async (branch: string) => {
+    const file = path.join(await worktreePathFor(t.repo, branch), "mine.txt");
+    await until(() => fs.existsSync(file), SLOW);
+  };
   const { body: gone } = await t.send({ draft_key: "k1", new_worktree_branch: "feat/old" });
+  await written("feat/old");
   await t.cancelMaking(gone.id);
   await until(() => t.store.chats.get(gone.id) === undefined, SLOW);
   const leftovers = (await t.returned())[0]?.body.new_chat?.leftovers ?? [];
@@ -107,6 +128,7 @@ test("もうあるブランチを取り出したワークツリーは、取り�
   const { body: kept } = await t.send({ new_worktree_branch: "feat/kept" });
   await until(() => t.stageOf(kept.id) === "making");
   await t.api("POST /api/chats/:chatId/messages", { params: { chatId: kept.id }, body: { text: "終わったらテストも", when: "later" } });
+  await written("feat/kept");
   await t.cancelMaking(kept.id);
   await until(() => t.runner.reservationOf(kept.id) === null && !t.runner.isBusy(kept.id), SLOW);
   const notices = (await eventsOf(t, kept.id, { types: ["notice"] })).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));

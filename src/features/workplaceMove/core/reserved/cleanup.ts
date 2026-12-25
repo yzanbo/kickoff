@@ -1,6 +1,7 @@
 // 移すために作ったものの片付け: 失敗したとき・［やめる］・アプリが途中で終了したあとの、どれも同じ手順を通る。
 // 持っていった変更を先に元の場所へ戻し、戻せたときだけワークツリーを消す（ブランチも -D で消すので、変更もコミットも戻せない。迷ったら残して知らせる）
 import fs from "node:fs";
+import path from "node:path";
 import { fileNames } from "@shared/foundation/fileNames";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { localRef } from "@shared/foundation/worktreeBase";
@@ -10,10 +11,11 @@ import { holderFinder } from "@/foundation/core/system/paths";
 import { applyCarry, carriedFiles, carryMissing, findStash, pathsOverlap, stagedNames, unresolvedFiles, type CarriedChanges } from "@/foundation/core/workplace/carry";
 import { restoreStashed } from "@/foundation/core/workplace/carryStash";
 import { git, nulList } from "@/foundation/core/workplace/git";
+import { adminDirFor } from "@/foundation/core/workplace/folderState";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { shaOf } from "@/foundation/core/workplace/reads";
 import { dropStash } from "@/foundation/core/workplace/stashes";
-import { cutOffWorktree, listWorktrees, releaseRemoving, removeWorktree } from "@/foundation/core/workplace/worktrees";
+import { cutOffWorktree, listWorktrees, releaseRemoving, removeWorktree, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import type { RunningTerminalsPort } from "@/features/workplaceMove/core/target";
 import { stateMark, type MoveWork, type WorkCarry } from "./work";
 
@@ -104,27 +106,35 @@ const failedNote = (branch: string) => `移すために作ったワークツリ�
 
 const folderNote = (folder: string) => `作りかけのフォルダが残っています: ${folder}（中を確かめて、要らなければ消してください）`;
 
+/** 作る・消す途中で止まったものを残すときの続き（そのまま使うと、足りないファイルを「消した」ものとしてコミットしうる） */
+const PARTIAL_NOTE = "。用意か片付けの途中なので、足りないファイルがあるかもしれません";
+
 const existingNote = (branch: string) => `もとからあるブランチ「${branch}」を使っていたので、ワークツリーもブランチも消さずに残しました。要らなければ片付けてください`;
 
+/**
+ * 作ったワークツリーを、手が入っていなければ消す。新しく作ったブランチは一緒に消し、もとからあったブランチ（checked_out）は残す。
+ * もとからあったブランチのワークツリーは、用意が済んでいれば残す（次にそのブランチで始めるとき、そのまま使える）。もうあったワークツリー（reused）は触らない
+ */
 async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, own: number | undefined): Promise<CleanupResult> {
   const { branch, folder } = work;
-  if (work.how !== "branched") return { note: existingNote(branch), done: true };
+  const ours = work.how === "branched";
+  if (!ours && (work.how === "reused" || work.ready)) return { note: existingNote(branch), done: true };
   let list: GitWorktree[];
   try {
     list = await listWorktrees(repo, { fresh: true });
   } catch {
     return { note: `移すために作ったワークツリー（${branch}）を調べられませんでした`, done: false };
   }
-  const kept = { note: keptNote(branch), done: true };
+  const kept = { note: ours ? keptNote(branch) : existingNote(branch), done: true };
   // 情報を残し、あとでもう一度消せるようにする
   const failed = { note: failedNote(branch), done: false };
   const tip = await shaOf(repo, localRef(branch));
   const made = list.find((w) => w.path === folder);
   // 別のブランチに切り替えて使っている
-  if (made && made.branch !== branch) return kept;
+  if (made && made.branch !== branch) return keep(repo, folder, kept);
   if (!made) {
-    const rest = await restFolder(folder);
-    if (tip === null) return rest;
+    const rest = await restFolder(repo, branch, folder);
+    if (tip === null || !ours) return rest;
     // ブランチを作った直後か、ワークツリーだけ消したところで止まった（残すと、同じ名前でやり直せない）
     if (tip !== work.sha || list.some((w) => w.branch === branch) || (await reserved(deps, repo, branch, own))) return kept;
     return git(repo)
@@ -136,21 +146,32 @@ async function discardWorktree(deps: CleanupDeps, repo: string, work: MoveWork, 
   }
   const cut = await cutOffWorktree(repo, made.root).catch(() => null);
   const halfMade = !work.ready && cut === "adding";
-  // 前に消し始めたものは、そのとき手が入っていないのを確かめてある（欠けているのは、消しかけだから）
-  const same = cut === "removing" ? tip === work.sha : work.ready ? work.mark !== null && (await stateMark(folder)) === work.mark : tip === work.sha && (halfMade || (await onlyOwnFiles(deps, made.root)));
-  if (!same || (await reserved(deps, repo, branch, own))) return kept;
+  const partial = cut !== null || !work.ready ? { ...kept, note: `${kept.note}${PARTIAL_NOTE}` } : kept;
+  const same = work.ready && cut !== "removing" ? work.mark !== null && (await stateMark(folder)) === work.mark : tip === work.sha && (await untouched(deps, repo, made.root, cut === "adding" && !halfMade ? null : cut));
+  if (!same || (ours && (await reserved(deps, repo, branch, own)))) return keep(repo, folder, partial);
   // 待ちを挟まない確かめは、消す直前に行う
-  if (inUse(deps, made.root) || deps.moveBases.movingTo(made.root, own) !== null || (deps.terminals()?.in(folder, null) ?? []).length > 0) return kept;
-  return removeWorktree(repo, folder, { force: true, halfMade, deleteBranch: true }).then(
+  if (inUse(deps, made.root) || deps.moveBases.movingTo(made.root, own) !== null || (deps.terminals()?.in(folder, null) ?? []).length > 0) return keep(repo, folder, partial);
+  return removeWorktree(repo, folder, { force: true, halfMade, deleteBranch: ours }).then(
     () => CLEAN,
     () => failed,
   );
 }
 
-/** ワークツリーの一覧にないのに残ったフォルダ（作る途中で Git が強制終了したときなど）。誰のものか確かめられないので、空のときだけ消す */
-async function restFolder(folder: string): Promise<CleanupResult> {
-  await fs.promises.rmdir(folder).catch(() => {});
-  return fs.existsSync(folder) ? { note: folderNote(folder), done: true } : CLEAN;
+/** 残すと決めた: 作りかけの情報はもう捨てるので、前の消しかけの印を外す（残すと、git worktree remove がロックを理由に断る） */
+async function keep(repo: string, folder: string, kept: CleanupResult): Promise<CleanupResult> {
+  await releaseRemoving(repo, folder).catch(() => {});
+  return kept;
+}
+
+/**
+ * ワークツリーの一覧にないのに残ったフォルダ（作る途中で Git が強制終了したときなど）。誰のものか確かめられないので、空のときだけ消す。
+ * 作業するフォルダは、ワークツリーの中のフォルダのこともあるので、一番上で見る（中だけを見ると、残骸に気づかず「片付いた」と答える）
+ */
+async function restFolder(repo: string, branch: string, folder: string): Promise<CleanupResult> {
+  const top = await worktreeRootFor(repo, branch).catch(() => folder);
+  const root = folder.startsWith(top + path.sep) ? top : folder;
+  for (const dir of [folder, root]) await fs.promises.rmdir(dir).catch(() => {});
+  return fs.existsSync(root) ? { note: folderNote(root), done: true } : CLEAN;
 }
 
 /** 片付けずにあきらめる（［片付けずに外す］・もう一度片付ける機会のないとき）。残っているかもしれないものの場所を伝える文を返す */
@@ -164,13 +185,25 @@ export async function leaveWork(repo: string, { how, branch, folder, carry }: Mo
 
 const reserved = async ({ moveBases }: CleanupDeps, repo: string, branch: string, own: number | undefined) => (await moveBases.reservedBy(repo, [localRef(branch)], own)) !== null;
 
-/** 用意の途中のワークツリーに、作る処理が書くもののほかは何もないか（読めなければ、ないとは言えない） */
-async function onlyOwnFiles({ workplace }: CleanupDeps, root: string): Promise<boolean> {
-  // 無視しているフォルダは、中を 1 つずつ出さずに「/」で終わる 1 行になる
+/**
+ * 作り終えていないワークツリーに、作る処理が書くもののほかは何も入っていないか（読めなければ、入っていないとは言えない）。
+ * cut = 途中で切れた所（cutOffWorktree）。作っている途中なら索引がまだなく、比べられないので、フォルダが Kickoff の作ったものかだけを見る。
+ * 消している途中なら、追跡しているファイルが欠けているのは手が入ったうちに数えない
+ */
+async function untouched({ workplace }: CleanupDeps, repo: string, root: string, cut: "adding" | "removing" | null): Promise<boolean> {
+  const linked = fs.existsSync(path.join(root, ".git"));
+  if (cut === "adding") return linked || (await fs.promises.readdir(root).catch(() => [])).length === 0;
+  if (cut === "removing" && !fs.existsSync(root)) return true;
+  // 消しかけで .git がもうないことがあるので、管理フォルダを直に指す（指さないと、上のフォルダのリポジトリを読むことがある）
+  const admin = await adminDirFor(repo, root).catch(() => null);
+  if (admin === null) return false;
+  // 無視しているフォルダと新しいフォルダは、中を 1 つずつ出さずに「/」で終わる 1 行になる
   const status = await git(root)
-    .run(["status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignored=matching"])
+    .run(["--git-dir", admin, "--work-tree", root, "status", "--porcelain=v2", "-z", "--untracked-files=normal", "--ignored=matching"])
     .catch(() => null);
-  return status !== null && nulList(status).every((line) => line.startsWith("! ") && workplace.creator().writes(line.slice(2)));
+  const own = (line: string) => workplace.creator().writes(line.slice(2));
+  // 消しかけでは .gitignore が先に消えて、写した node_modules などが「無視していない新しいもの」に見える
+  return status !== null && nulList(status).every((line) => (line.startsWith("! ") && own(line)) || (cut === "removing" && ((line.startsWith("? ") && own(line)) || line.startsWith("1 .D "))));
 }
 
 /** 中を作業場所や本体のフォルダにしているもの（同じリポジトリの別のフォルダを本体にしたプロジェクトも、同じワークツリーを使う） */

@@ -91,6 +91,27 @@ test("元に選んだリモートのブランチが待つ間に消えていた�
   assert.equal(t.git("rev-parse", "feat/x").trim(), tip);
 });
 
+test("元に選んだリモートのブランチが消えたあとに、名前だけを直してやり直しても、予約したときのコミットから作る", async () => {
+  const t = await prepare();
+  t.git("remote", "add", "origin", bareRemote(t.repo));
+  t.git("push", "-q", "origin", "main:feat/base");
+  t.git("fetch", "-q", "origin");
+  const tip = t.git("rev-parse", "main").trim();
+  t.git("commit", "-q", "--allow-empty", "-m", "あと");
+  const base = "refs/remotes/origin/feat/base";
+  const release = await t.work();
+  await t.reserve(branchFrom("feat/x", base));
+  t.git("update-ref", "-d", base);
+  t.runner.cancel(t.chatId);
+  await until(() => t.runner.reservationOf(t.chatId)?.move.wait === "stopped");
+  release();
+  const id = t.runner.reservationOf(t.chatId)!.id;
+  await assert.rejects(t.runner.startReservation(t.chatId, id, { fix: branchFrom("feat/y", "refs/remotes/origin/feat/other") }), /元に選んだブランチが見つかりません/);
+  await t.runner.startReservation(t.chatId, id, { fix: branchFrom("feat/y", base) });
+  assert.equal((await t.moved()).base_gone, "origin/feat/base");
+  assert.equal(t.git("rev-parse", "feat/y").trim(), tip);
+});
+
 test("移した先で作業中のほかのチャットの数を、区切りに残す", async () => {
   const t = await prepare();
   const there = await t.makeWorktree("feat/there");

@@ -29,7 +29,8 @@ export function parseWorktrees(out: string, prefix = ""): GitWorktree[] {
         branch: branch?.startsWith("refs/heads/") ? branch.slice(11) : branch,
         head: field("HEAD")?.slice(5) ?? "",
         main: i === 0,
-        locked: Boolean(field("locked")),
+        // Kickoff の消しかけの印は、利用者のロックに数えない（残ったものを画面から片付けられるように）
+        locked: ![undefined, `locked ${REMOVING}`].includes(field("locked")),
         prunable: Boolean(field("prunable")),
         // フォルダの有無は読まない（純粋な読み方にしておく）。listWorktrees が folderMissing で付ける
         folder_missing: false,
