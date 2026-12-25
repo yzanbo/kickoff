@@ -10,7 +10,7 @@ import { newNoteCommand, useNewNoteKeyReaches } from "@/features/notes/ui/newNot
 import { NoteSplit } from "./NoteSplit";
 import { NoteHiddenUnavailableRow, NoteSection, NoteSectionNotice } from "./NoteSection";
 import type { NoteMoveTarget } from "./NoteListMenu";
-import type { NoteSectionFold } from "./useNoteSection";
+import { noteOwnerFold } from "./noteSectionFold";
 import { useNoteTab, type NoteTabProps } from "./useNoteTab";
 import { sectionKey } from "./noteMoveModel";
 import { hiddenMoveTarget } from "./noteHiddenRowModel";
@@ -20,7 +20,7 @@ import { AI_HIDDEN_NOTES_EMPTY_HINT, AI_HIDDEN_NOTES_LABEL } from "@/features/no
 const FIXED_FRAME: PanelFrame = { fixed: true };
 
 /** 共通のノートの欄の開閉（どのプロジェクトのツールパネルでも同じ覚え） */
-const COMMON_FOLD: NoteSectionFold = { place: "notes", key: "common" };
+const COMMON_FOLD = noteOwnerFold(0, true);
 
 /**
  * プロジェクトの「ノート」の画面（左にノートの欄を並べた一覧、右に開いたノート。枠は NoteSplit）。ツールパネルとその画面だけの別ウィンドウで使う。
@@ -133,7 +133,7 @@ export function NoteTab(props: NoteTabProps) {
           {...sectionOf(projectId, "notes")}
           title={projectName || "このプロジェクト"}
           icon={StickyNote}
-          fold={{ place: "notes", key: `p${projectId}` }}
+          fold={noteOwnerFold(projectId, false)}
           moveTargets={[...(commonId !== null ? [toNotesOf(commonId)] : []), ...toHiddenOf(projectId)]}
           emptyHint="まだノートはありません。見出しの ＋ から作るか、チャットの文を右クリックして「ノートに追加」で作れます。"
           renameRequest={t.renameRequest}

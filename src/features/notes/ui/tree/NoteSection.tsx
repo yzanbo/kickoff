@@ -17,7 +17,8 @@ import { toggleHiddenFiles } from "./hiddenFiles";
 import { AI_HIDDEN_NOTES_LABEL, showAiHiddenHelp, showAiHiddenUnavailable } from "@/features/notes/ui/aiHiddenNotes";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { noteListDropProps, useSpringOpenHead } from "./noteDrag";
-import { useNoteSection, type NoteSectionFold, type NoteSectionProps } from "./useNoteSection";
+import type { NoteSectionFold } from "./noteSectionFold";
+import { useNoteSection, type NoteSectionProps } from "./useNoteSection";
 import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
 
 /**

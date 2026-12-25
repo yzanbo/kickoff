@@ -1,5 +1,5 @@
 // ノートの欄 1 つの状態と操作（1 つのプロジェクトの 1 つの置き場 = 1 つのフォルダの木。選択・複数選択・開いているフォルダ・新規作成の場所・名前の変更・ドラッグ・Finder から入れる。描くのは NoteSection）
-import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ancestorsOf } from "@shared/foundation/path";
 import { useFold } from "@/foundation/ui/hooks/useFold";
@@ -14,6 +14,7 @@ import { useNoteList } from "@/features/notes/ui/store";
 import { storage } from "@/features/notes/ui/storage";
 import { showAiHiddenIntro } from "@/features/notes/ui/aiHiddenNotes";
 import { buildNoteTree, filterNotes, parentOf } from "@/features/notes/ui/notePaths";
+import type { NoteSectionFold } from "./noteSectionFold";
 import { useNoteFolders } from "./useNoteFolders";
 import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { dropNotes, transferNotes } from "./noteTransfer";
@@ -27,13 +28,6 @@ import { hiddenRowCount, hiddenRowForcedOpen } from "./noteHiddenRowModel";
 import type { NoteRenaming } from "./NoteTree";
 import { useNoteRowMarks } from "@/features/notes/ui/noteAddons";
 import { useNoteTasks } from "@/features/notes/ui/noteTasks";
-
-/** 欄の開閉の覚え方（hooks/useFold の場所とキー。defaultOpen: 覚えていないときに開いているか） */
-export interface NoteSectionFold {
-  place: string;
-  key: string;
-  defaultOpen?: boolean;
-}
 
 /** ノートの欄に渡すもの（どの画面に置くかは持たない。開く先・選んでいる欄・行き先の欄は置く側が渡す） */
 export interface NoteSectionProps {
@@ -238,12 +232,15 @@ export function useNoteSection(props: NoteSectionProps) {
   const createNote = (node: TreeNode | null, kind: NewNoteKind) => void intro().then(() => actions.createNote(folderForNew(node), kind));
   const createFolder = (node: TreeNode | null) => void intro().then(() => actions.createFolder(folderForNew(node)));
   // キーの「新しいノート」の頼み（先に片付けてから作る。作るのを待つ間に同じ頼みで 2 つ作らないように）
+  // 欄は頼みを持った状態で初めて描かれることがあるので、同じ頼みを 2 回受けない（StrictMode の effect の流し直し）
+  const newNoteTaken = useRef(false);
   const takeNewNoteRequest = useEffectEvent(() => {
     props.onNewNoteRequestTaken?.();
     createNote(null, "markdown");
   });
   useEffect(() => {
-    if (props.newNoteRequest) takeNewNoteRequest();
+    if (props.newNoteRequest && !newNoteTaken.current) takeNewNoteRequest();
+    newNoteTaken.current = props.newNoteRequest === true;
   }, [props.newNoteRequest]);
   return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, marks, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }
