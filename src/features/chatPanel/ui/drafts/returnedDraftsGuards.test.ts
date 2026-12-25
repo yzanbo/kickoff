@@ -15,7 +15,7 @@ import { chatSidePanel } from "@/features/chat/ui";
 import { chatComposerDraft, createNewChatDraft, readNewChatDrafts } from "@/features/composer/ui";
 import { chatTab, draftScope, openTab, panelStateOf, type PanelTab } from "@/features/panel/ui";
 import { startDraftWindows } from "./draftWindows";
-import { draftedFiles, kinds, marked, PANEL, settled, start, toChat, toScreen, uploading } from "./testing";
+import { draftedFiles, kinds, marked, PANEL, settled, start, toChat, toScreen, uploading, writtenOnly } from "./testing";
 
 const { local } = installMemoryStorage();
 
@@ -152,6 +152,33 @@ test("チャットのタブを別ウィンドウへ移していても、この�
     assert.deepEqual([draftedFiles(), chatComposerDraft(5).read().attachments], [["図"], []], here);
     localStorage.clear();
   }
+});
+
+test("添付だけのアップロードがタブのないウィンドウで続いていれば、そのウィンドウが下書きを作り、メインのウィンドウが裏のタブで開く", async () => {
+  local.clear();
+  const draft = writtenOnly(["残しました"]);
+  const win = start({ here: "win" });
+  const finish = uploading();
+  win.publish(draft);
+  await settled();
+  // 作るだけで、受け取りとタブはメインに任せる（別ウィンドウは、チャットが消えると閉じることがある）
+  assert.deepEqual([draftedFiles(), kinds(), win.rest.size], [[null], [], 1]);
+  win.stop();
+  // メインのウィンドウには、このアップロードは見えない
+  const main = start({ left: [draft] });
+  await pass(main.timers);
+  await finish();
+  assert.deepEqual([kinds(), draftedFiles(), main.rest.size, main.told], [["new"], ["図"], 0, ["残しました"]]);
+});
+
+test("戻す文のないチャットへ、メインのウィンドウが待つ間に書き足した文も、下書きに戻す", async () => {
+  local.clear();
+  const { publish, rest, timers } = start();
+  publish(writtenOnly());
+  await settled();
+  chatComposerDraft(5).write({ text: "テストも" });
+  await pass(timers);
+  assert.deepEqual([kinds(), readNewChatDrafts()[0]?.text, rest.size], [["new"], "テストも", 0]);
 });
 
 // 保存がいっぱいで、名前に part の入った設定だけを残せないことにする

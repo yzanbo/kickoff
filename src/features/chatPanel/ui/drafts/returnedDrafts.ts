@@ -150,11 +150,6 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
     return true;
   };
 
-  /** 戻す文がない（始めた機能が戻し、書きかけもない）: 残ったものだけを知らせる */
-  const tellOnly = async (draft: ReturnedDraft, chat: ReturnedNewChat) => {
-    if (await take(draft.id)) tellLeftovers(chat);
-  };
-
   const openBehind = async (draft: ReturnedDraft, chat: ReturnedNewChat, written: Written) => {
     if (!(await isLeft(draft.id))) return;
     // 待つ間に書き足していれば、その文を戻す（消えていれば、待つ前に読んだ文）
@@ -166,6 +161,12 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
     showToast("取りやめた新しいチャットの文を、下書きに戻しました");
     tellLeftovers(chat);
     forgetChatDrafts(chat.from_chat_id);
+  };
+
+  /** 戻す文がない（始めた機能が戻し、書きかけもない）: 残ったものだけを知らせる。待つ間に書き足した・ほかのウィンドウがアップロードの途中の添付のために下書きを作っていれば、それを開く */
+  const tellOnly = async (draft: ReturnedDraft, chat: ReturnedNewChat, written: Written) => {
+    if (newChatDraft(keyOf(draft.id, chat)) !== undefined || !isBlank(chatComposerDraft(chat.from_chat_id).read())) return openBehind(draft, chat, written);
+    if (await take(draft.id)) tellLeftovers(chat);
   };
 
   const toComposer = (draft: ReturnedDraft, chatId: number) =>
@@ -200,8 +201,12 @@ export function startReturnedDrafts({ here, timers, take, exclusive, list, tell 
         if (uploading) bringUploads(keyOf(draft.id, chat), chat);
         if (chat.written_only && isBlank(written) && !uploading) {
           // 残ったものの知らせは、メインのウィンドウに出す（チャットだけの別ウィンドウは、チャットが消えると閉じる）
-          if (main) await later(() => tellOnly(draft, chat));
-        } else if (!(await replaceHere(draft, chat, written)) && main) await later(() => openBehind(draft, chat, written));
+          if (main) await later(() => tellOnly(draft, chat, written));
+        } else if (!(await replaceHere(draft, chat, written))) {
+          if (main) await later(() => openBehind(draft, chat, written));
+          // 途中の添付はこのウィンドウしか知らないので、下書きだけを作って移す（受け取りとタブは、メインのウィンドウに任せる）
+          else if (uploading) draftOf(draft, chat, written);
+        }
       }
     } catch {
       // 受け取れなかったものはコアに残っている（つなぎ直したときにもう一度読む）

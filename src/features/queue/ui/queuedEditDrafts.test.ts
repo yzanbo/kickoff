@@ -29,6 +29,7 @@ test("書き直しをやめたら、アップロードの途中・失敗の添�
   assert.deepEqual(chips("b"), ["送れません"]);
   close("a");
   close("b");
+  assert.deepEqual([chips("a"), chips("b")], [[], []]);
   open("a");
   open("b");
   await a.finish();
@@ -43,4 +44,27 @@ test("ほかのウィンドウで閉じた書き直しを開いたときも、�
   open("d");
   await finish();
   assert.deepEqual(chips("d"), []);
+});
+
+test("ほかのウィンドウで閉じたあとにアップロードが終わった・失敗した添付も、開き直したときに戻らない", async () => {
+  for (const end of ["finish", "fail"] as const) {
+    open("e");
+    const file = upload("e");
+    writeSetting(storage.settings.queuedEdits(1), NO_QUEUED_EDITS);
+    await file[end]();
+    open("e");
+    assert.deepEqual(chips("e"), [], end);
+  }
+});
+
+test("書き直しを開いたときに、もう残してある添付は消さない", () => {
+  open("f");
+  const files = draftFiles(queuedFilesDraft(1, "f"));
+  const added = [makeAttachment("図")];
+  const edit = { f: { text: "文", attachments: [], added } };
+  writeSetting(storage.settings.queuedEdits(1), edit);
+  assert.equal(files.list().length, 1);
+  writeSetting(storage.settings.queuedEdits(1), NO_QUEUED_EDITS);
+  writeQueuedEdits(1, () => edit);
+  assert.deepEqual(chips("f"), ["図"]);
 });
