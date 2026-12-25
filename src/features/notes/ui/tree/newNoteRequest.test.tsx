@@ -100,6 +100,26 @@ test("ツールパネルのノート: 閉じた見出しの中の行に作るな
   expect({ open, section: tab.newNoteSection }).toEqual({ open: true, section: sectionKey(PROJECT, "ai_hidden") });
 });
 
+test("ツールパネルのノート: 共通のノートの「AI に見せないノート」を選んでいたら、AI に見えるプロジェクトの欄でなくそこに作り、共通の見出しも開く", async () => {
+  preparePanels();
+  const COMMON = 9003;
+  stubNotes({ common_project_id: COMMON, ai_hidden_unavailable: null });
+  const owner = noteOwnerFold(COMMON, true);
+  setFold(owner.place, owner.key, false);
+  let tab!: ReturnType<typeof useNoteTab>;
+  let open = true;
+  function Tab({ asked, tell }: { asked: boolean; tell: (t: ReturnType<typeof useNoteTab>, open: boolean) => void }) {
+    tell(useNoteTab({ projectId: PROJECT, newNote: asked }), useFold(owner.place, owner.key).open);
+    return null;
+  }
+  let asked = false;
+  const m = await mount(() => <Tab asked={asked} tell={(t, o) => ((tab = t), (open = o))} />);
+  await run(() => tab.setActiveSection(sectionKey(COMMON, "ai_hidden")));
+  asked = true;
+  await m.draw();
+  expect({ open, section: tab.newNoteSection }).toEqual({ open: true, section: sectionKey(COMMON, "ai_hidden") });
+});
+
 test("全ノートの画面: 隠した一覧を出し、閉じた見出しの中の行に作るなら、見出しも開く", async () => {
   preparePanels();
   stubNotes({ common_project_id: PROJECT, ai_hidden_unavailable: null });

@@ -57,7 +57,7 @@ export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }:
   // キーの「新しいノート」（notes.newNote）の頼み。選んでいる欄（いま出ていなければ、このプロジェクトの欄）が受け取って作る
   const [newNoteRequest, setNewNoteRequest] = useState(false);
   const ownerFold = noteOwnerFold(projectId, common.state === "ready" && common.projectId === projectId);
-  const shownSections = [sectionKey(projectId, "notes"), ...(hidden.state === "ready" ? [sectionKey(projectId, "ai_hidden")] : []), ...(common.state === "ready" ? [sectionKey(common.projectId, "notes")] : [])];
+  const shownSections = [sectionKey(projectId, "notes"), ...(hidden.state === "ready" ? [sectionKey(projectId, "ai_hidden")] : []), ...(common.state === "ready" ? [sectionKey(common.projectId, "notes")] : []), ...(common.state === "ready" && hidden.state === "ready" ? [sectionKey(common.projectId, "ai_hidden")] : [])];
   const newNoteSection = !newNoteRequest ? null : shownSections.includes(activeSection) ? activeSection : sectionKey(projectId, "notes");
 
   /** ノートを右のタブの欄に開く（どの欄のノートも同じ欄に。タブは開いたノートのプロジェクトと置き場を持つ） */
@@ -101,6 +101,10 @@ export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }:
   const askNewNote = () => {
     setListHidden(false);
     if (activeSection === sectionKey(projectId, "ai_hidden")) setFold(ownerFold.place, ownerFold.key, true);
+    else if (common.state === "ready" && activeSection === sectionKey(common.projectId, "ai_hidden")) {
+      const commonFold = noteOwnerFold(common.projectId, true);
+      setFold(commonFold.place, commonFold.key, true);
+    }
     setNewNoteRequest(true);
   };
   // 新しいノートの頼み: メインのウィンドウはツールパネルへの頼み（newNote）で、別ウィンドウ（ツールパネル・この画面だけのウィンドウ）はそのウィンドウのキーで受ける
