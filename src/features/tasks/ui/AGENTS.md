@@ -1,10 +1,11 @@
 # タスクの画面（`features/tasks/ui`）
 
-受け入れ: `docs/features/tsk.md`。
+受け入れ: `docs/features/tsk.md`、タスク候補は `docs/features/cand.md`。
 
 ## 地図
 - `TasksViewPage.tsx`: いつも出すタブの下に、一覧 `list/` か 1 件 `detail/`。何を見せるかは `taskScreenModel.ts`、状態と操作は `useTaskScreen.ts`（一覧だけのものは `list/useTaskList.ts`）、覚えは `taskPlace.ts`
 - `projectViews.ts`・`openTargets.ts`・`paletteSource.tsx`: 画面の登録・開く行き先・⌘K。`useTaskChatFollow.ts`・`taskFollowModel.ts`: チャットに合わせた切り替え
+- `useCandidateEdit.ts`・`candidateEditModel.ts`・`candidateActions.ts`: タスク候補・フォルダを作る・名前を変える（行で名前を書く。決まりは `docs/task-screen.md`「タスク候補の一覧」）
 - `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・操作・計算・右クリック・小部品
 - `proposal/`: 確かめカード `ProposalCard`・ツール行の下 `ToolCards.tsx`
 - `headerTasks/`: 見出しのボタンで開く一覧

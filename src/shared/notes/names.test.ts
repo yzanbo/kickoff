@@ -10,6 +10,8 @@ test("safeNoteName: ファイル名に使えない文字を置き換え、隠し
   assert.equal([...safeNoteName("あ".repeat(200))].length, 80);
   // 切った端に空白が来ても、終わりに空白を残さない
   assert.equal(safeNoteName(`${"あ".repeat(79)} い`), "あ".repeat(79));
+  // 「.」と空白が交ざっていても 1 回で外し、もう一度そろえても変わらない
+  for (const name of [". .隠し", " . .. 隠し", ".\u3000.隠し"]) assert.equal(safeNoteName(name), "隠し");
 });
 
 test("defaultNotesFolderName: アプリ名を小文字にして空白を入れない", () => {

@@ -2,7 +2,7 @@
 import { taskTitle } from "@shared/chat/chatTask";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { candidateNotePath, taskFolderPath } from "@shared/tasks/names";
-import { TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
+import { TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 import { confirm, prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { confirmLeaveNote, noteDocKey, trashNote } from "@/features/notes/ui";
 import { tasksApi } from "./api";
@@ -26,25 +26,6 @@ const notesHeadOf = (projectId: number, task: TaskSummary): string => `${noteDoc
 async function askCancelReason(title: string, draft: string | null, confirmLabel: string): Promise<string | null> {
   const answer = await prompt({ title, label: "取消の理由", initial: draft ?? "", multiline: true, maxLength: TASK_TEXT_MAX, confirmLabel });
   return answer?.value ?? null;
-}
-
-/** 「＋」: タイトルを聞いてタスク候補（タスク候補/フォルダ/タイトル.md。heading が null なら直下）を作る。作った候補を返す（開くのは呼ぶ側） */
-export async function addCandidateItem(projectId: number, heading: string | null = null): Promise<CandidateItem | null> {
-  const answer = await prompt({
-    title: heading === null ? "タスク候補を入れる" : `「${heading}」にタスク候補を入れる`,
-    message: "思いついたことを、まずここに書いておけます。タイトルの .md を作って開きます。タスク化するかは、あとで決められます。",
-    label: "タイトル",
-    maxLength: TASK_NAME_MAX,
-    confirmLabel: "入れる",
-  });
-  if (!answer) return null;
-  try {
-    const item = await tasksApi("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: answer.value.trim(), heading } });
-    putCandidateItem(projectId, item);
-    return item;
-  } catch (e) {
-    return report("タスク候補を入れられませんでした", e);
-  }
 }
 
 /** 候補をタスク化する（次の番号のフォルダへ .md を移して仕様作成に）。作ったタスクを返す */

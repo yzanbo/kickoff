@@ -1,22 +1,22 @@
 import { useState } from "react";
-import { candidateNotePath } from "@shared/tasks/names";
 import { queryWords } from "@shared/tasks/search";
 import { TASK_SEARCH_MAX, type CandidateItem, type PendingFolder, type TaskSearchResult, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { openInDocsWindow } from "@/features/notes/ui";
 import { tasksApi } from "./api";
 import { boardView } from "./boardModel";
+import { useFoundCandidates } from "./useFoundCandidates";
 import { importPendingFolders, trashPendingFolder } from "./list/pendingActions";
 import { needsImportConfirm } from "./list/pendingModel";
 import { listTabMarksOf } from "./list/taskTabsModel";
 import { useTaskHighlight } from "./list/useTaskHighlight";
 import { reloadTaskBoard, useTaskBoard } from "./stores";
 import type { ListTab } from "./storedListTab";
-import { addCandidateItem, candidateToTask } from "./taskActions";
+import { candidateToTask } from "./taskActions";
 import { placeSettingsOf, showTask } from "./taskPlace";
 import { pressTab, screenOf } from "./taskScreenModel";
+import { useCandidateEdit } from "./useCandidateEdit";
 import { useTaskChatFollow } from "./useTaskChatFollow";
 import { markWaitsEndedSeen } from "./waits/waitActions";
 
@@ -25,7 +25,7 @@ export type ListMenuTarget =
   | { kind: "task"; task: TaskSummary }
   | { kind: "candidate"; item: CandidateItem }
   | { kind: "pending"; folder: PendingFolder }
-  /** 「タスク候補」のタブと、検索の間の見出しの行 */
+  /** 「タスク候補」のタブ・検索の間の見出しの行・候補の一覧の空いている所（直下に作る） */
   | { kind: "candidates" }
   /** タスク候補の中のフォルダの行（heading はタスク候補のフォルダからの相対） */
   | { kind: "folder"; heading: string };
@@ -74,7 +74,8 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
     board.data,
   );
   const searching = screen === "search";
-  const hits: TaskSearchResult | null = searching ? (search.results[0] ?? null) : null;
+  const found = useFoundCandidates(projectId, search.results[0] ?? null);
+  const hits: TaskSearchResult | null = searching ? found.hits : null;
   // 初めての検索の結果が届くまでは出さない（全部を出してから絞ると行が跳ねる）
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const { visible: visibleIds, chats: visibleChats, highlighted } = useTaskHighlight(projectId);
@@ -98,7 +99,13 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
     revealTask(number);
     markWaitsEndedSeen(projectId, number);
   };
-  const openCandidate = (item: CandidateItem) => openInDocsWindow(projectId, candidateNotePath(item.path));
+  /** 「タスク候補」のタブを見せる（開いている 1 件は残すので、「タスク」を押せば戻れる。pressTab は押した時点の 1 件を書き戻すので、応答を待ったあとには使えない） */
+  const showCandidates = () => {
+    cancelFollow();
+    setTab("candidates");
+    setQuery("");
+  };
+  const edit = useCandidateEdit({ projectId, visible, screen, view, menu, showCandidates, followFound: found.follow });
   return {
     projectId,
     windowed,
@@ -149,12 +156,9 @@ export function useTaskScreen({ projectId, windowed, visible, follows }: TaskScr
     /** 読めなかった一覧を読み直す */
     retry: () => reloadTaskBoard(projectId),
     menu,
-    openCandidate,
-    /** 「＋」: タスク候補を作って開く（heading のフォルダの中。null は直下） */
-    add: async (heading: string | null = null) => {
-      const item = await addCandidateItem(projectId, heading);
-      if (item) openCandidate(item);
-    },
+    openCandidate: (item: CandidateItem) => void edit.open(item.path),
+    /** タスク候補・フォルダを作る・名前を変える（一覧の行で名前を書く） */
+    edit,
     /** 候補をタスク化して、その 1 件の画面を開く */
     makeTask: async (item: CandidateItem) => {
       const detail = await candidateToTask(projectId, item);

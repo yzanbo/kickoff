@@ -4,31 +4,12 @@ import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { currentChatSelection, useChatSelection } from "@/features/chat/ui";
 import { useDraggingTask } from "@/features/tasks/ui/taskDrag";
 import { selectedTaskOf } from "./highlightModel";
-import { increasedNumbers, mergeScrollJob, nothingToWaitFor, scrollTargetOf, scrollTopToReveal, type ScrollJob } from "./scrollModel";
+import { collapsesSettled, FRAME_CAP_MS, revealRow, ROW_WAIT_MS } from "./rowReveal";
+import { increasedNumbers, mergeScrollJob, nothingToWaitFor, scrollTargetOf, type ScrollJob } from "./scrollModel";
 
 /** きっかけのあと、行き先を決めるまで待つフレームの数と時間（ms）。別ウィンドウでは、同じ操作の選択が見えているチャットの変化より後に別の知らせで届く（数十 ms） */
 const MIN_FRAMES = 2;
 const MIN_WAIT_MS = 100;
-/** 行が描かれる・行き先が決まるのを待つ上限（ms。一覧・チャット・別ウィンドウの URL が後から届くとき）。過ぎたら動かさない */
-const ROW_WAIT_MS = 3000;
-/** 1 フレームで待った時間に数える上限（ms。裏のウィンドウで描くのが止まっていた間を、待った時間に数えない） */
-const FRAME_CAP_MS = 50;
-
-/** 祖先のまとまり（Collapse）が開き終えたか（.open が付き、開く動きが動いていない。動きを減らす設定では動きがない） */
-function collapsesSettled(row: Element, body: Element): boolean {
-  for (let el = row.parentElement; el && el !== body; el = el.parentElement) {
-    if (el.classList.contains("collapse") && (!el.classList.contains("open") || el.getAnimations().length > 0)) return false;
-  }
-  return true;
-}
-
-/** 行が隠れていれば、見えるところまで body の scrollTop だけを動かす（scrollIntoView は外側の overflow: hidden の箱まで動かすおそれがある） */
-function reveal(body: HTMLElement, row: Element): void {
-  const box = body.getBoundingClientRect();
-  const top = box.top + body.clientTop;
-  const next = scrollTopToReveal({ top, bottom: top + body.clientHeight, scrollTop: body.scrollTop }, row.getBoundingClientRect());
-  if (next !== null) body.scrollTop = next;
-}
 
 interface HighlightScrollInput {
   /** スクロールする箱（.tasks-body。行は data-task-number で探す） */
@@ -98,7 +79,7 @@ export function useHighlightScroll({ bodyRef, active, highlighted, chats, visibl
       if (ready && target === null && idleNow()) return stop();
       const row = target === null ? null : body.querySelector(`[data-task-number="${target}"]`);
       if (row && collapsesSettled(row, body)) {
-        reveal(body, row);
+        revealRow(body, row);
         return stop();
       }
       // 上限は行が描かれる・行き先が決まるのを待つ間だけ（祖先のまとまりの開く動きは、終わるまで待つ。押して畳んだ中の行は描かれないので、ここで諦める）

@@ -22,6 +22,7 @@ import { headerTasksItem } from "./headerTasks/headerTasksItem";
 import { headerTasksCommand } from "./headerTasks/headerTasksKeys";
 import { taskNoteSource } from "./noteTasks";
 import { tasksKeys } from "./keys";
+import { candidateFoldHost } from "./list/candidateFoldFollow";
 import { foldMemoHosts } from "./list/foldMemo";
 import { taskTarget } from "./openTargets";
 import { taskAiItem, taskPaletteSource } from "./paletteSources";
@@ -56,6 +57,8 @@ export const contributes = [
   headerTasksCommand,
   // 一覧のまとまりの一時的な開きと押して畳んだ印を、新しいチャットが見えたら作り直す（一覧が描かれていない間も。メインのウィンドウとツールパネルの別ウィンドウ）
   ...foldMemoHosts.map((h) => appHosts.item(h)),
+  // タスク候補のフォルダの名前が変わった・なくなったら、開閉の覚えを付け替える
+  appHosts.item(candidateFoldHost),
   // タスクを開く行き先（チャットの見出しの番号・状態のチップから。ツールパネルのタスクでその 1 件を開く）
   openTargets.item(taskTarget),
   // ⌘K の「タスク」（全プロジェクトの番号の付いたタスク。↵ はツールパネル・⌘↵ はタスクの画面の別ウィンドウでその 1 件を開く）
