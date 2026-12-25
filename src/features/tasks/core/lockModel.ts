@@ -1,7 +1,7 @@
 // ロックを決める純粋な決まり（AI の番（青）の状態で、作業を頼まれたチャットかその子孫が作業中ならロック）と、作業を頼まれたチャットとその子孫の外の AI への断りの文。
 // チャットの様子（作業中・回答待ち・送信待ち）を集めるのは locks.ts
 import { isAiTurnState, type TaskState } from "@shared/chat/chatTask";
-import { lockAiNotice, type TaskLock, type TaskLockKind } from "@shared/tasks/lock";
+import { lockAiNotice, type QueuedStuck, type TaskLock, type TaskLockKind } from "@shared/tasks/lock";
 
 /** ロックを決めるのに集めた、チャット 1 件の様子 */
 export interface LockChatFacts {
@@ -17,8 +17,8 @@ export interface LockChatFacts {
   reservation: "auto" | "held" | null;
   /** 送信待ちに、このタスクのいまの依頼（印の番号がタスクのいまの依頼の番号と同じ行）が残っているか */
   queuedForTask: boolean;
-  /** その依頼の前で、作業場所を移す予約が人の答えを待っているか（そうでなければ省ける） */
-  behindHeldMove?: boolean;
+  /** その依頼が、いまの作業が終わっても送られない理由（自動で送られるなら null。依頼が残っていなければ省ける） */
+  stuck?: QueuedStuck | null;
 }
 
 /**
@@ -35,7 +35,7 @@ export function taskLockOf(state: TaskState, worker: LockChatFacts | null, desce
   const first = busy[0];
   if (first === undefined) return null;
   // 送信待ちに入れた依頼は、作業を頼まれたチャットがほかの作業をしているあいだ待つ（止めると次がすぐ送られるので、消すよう知らせる）
-  if (worker.busy && worker.queuedForTask) return { ...lockOn("queued", worker), ...(worker.behindHeldMove ? { behind_held_move: true } : {}) };
+  if (worker.busy && worker.queuedForTask) return { ...lockOn("queued", worker), ...(worker.stuck ? { stuck: worker.stuck } : {}) };
   const waiting = busy.find((c) => c.answerWaiting);
   return lockOn(waiting ? "answer_waiting" : "busy", waiting ?? first);
 }

@@ -175,3 +175,16 @@ test("新しいチャットを［片付けずに外す］と、残したもの�
   await runner.leaveReservation(id, rowId);
   assert.deepEqual(store.returnedDrafts.list().map(({ body }) => [body.text, body.new_chat?.leftovers]), [["作って", ["残したまま外しました（feat/x）"]]]);
 });
+
+test("作業場所の片付けが始まる・終わると、予約を進められるかを画面へ配り直す（印は状態の外にあり、出来事では配られない）", async () => {
+  const { runner, bus, id, making, runs, row } = await setupReserved();
+  await making();
+  runs[0].fail(new Error("作れません"));
+  await until(() => row()?.move.wait === "failed");
+  const told: (true | undefined)[] = [];
+  bus.subscribe((event) => void (event.type === "chat_live" && event.chat_id === id && told.push(event.live.queue.workplace_held)));
+  const hold = runner.holdWorkplace({ roots: [], chatIds: [id] });
+  assert.equal(told.at(-1), true);
+  hold.release();
+  assert.deepEqual([told.at(-1), row()?.move.wait], [undefined, "failed"]);
+});

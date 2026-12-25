@@ -5,6 +5,8 @@ import { isBusyPhase, type ChatLive, type PrepareReason } from "@shared/chat/cha
 import { compactionAtStart, holdOf, noCompaction } from "@/features/chat/core/run/machine/state";
 import type { TurnPhase } from "@/features/chat/core/run/machine/types";
 import { newMessage } from "@shared/chat/outbox";
+import { newReservation } from "@shared/chat/reservation";
+import type { QueuedMessage } from "@shared/chat/types";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 import { ChatRuns } from "@/features/chat/core/run/chatRuns";
 
@@ -94,4 +96,52 @@ test("送信待ちの様子: AI の引き継ぎが済むまでは、送れない
   for (gate.state of ["uncertain", "ready"] as const) seen.push(held());
   assert.deepEqual(seen, [false, true, false]);
   runtimes.get(chat.id).dispose();
+});
+
+/** 前の作業が止まって待つ予約が 1 件ある送信待ちで、様子を作る */
+function reservedQueue(arrange: (r: ChatRun) => void, held = false) {
+  const store = testStore();
+  const project = store.projects.create({ name: "demo", repo_path: "/tmp/demo", provider: "claude" });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "A", status: "running", model: null });
+  const runtimes = new ChatRuns({ store, workplaceHeld: () => held });
+  const run = runtimes.get(chat.id);
+  const to = { kind: "new", branch: "feat/x", base: null, path: "/wt", label: "ワークツリー（feat/x）" } as const;
+  const row: QueuedMessage = { ...newMessage(env, "実装して", {}, []), move: { ...newReservation({ to, from: null, carry: false, new_chat: false, move_only: false }), wait: "stopped" } };
+  run.commit({ ...run.run, outbox: { ...run.outbox, later: [row] } });
+  arrange(run);
+  const { queue } = runtimes.live(chat.id);
+  run.dispose();
+  return queue;
+}
+
+/** 途中で止まった作業を再開している間、Kickoff が送信待ちを止めている */
+const recovering = (r: ChatRun) => r.commit({ ...r.run, gates: { ...r.run.gates, recovery: { reason: "reconnect", holds: true, attempts: 1, agents: {}, workflows: [], step: { at: "idle" } } } });
+
+test("止まって待つ予約が、いまの作業が最後まで終われば動くか: 自動で再開した作業の間も動く。圧縮だけの作業・止めている途中・利用者が止めた送信待ち・上の線では動かない", () => {
+  const follows = (...arrange: ((r: ChatRun) => void)[]) => reservedQueue((r) => arrange.forEach((a) => a(r))).reserved_follows === true;
+  const box = (patch: Partial<ChatRun["outbox"]>) => (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, ...patch } });
+  assert.deepEqual([follows(turn()), follows(turn(), recovering)], [true, true]);
+  assert.deepEqual(
+    [follows(), follows(turn({ turn: "compact" })), follows(turn({ stopRequested: true })), follows(turn(), box({ paused: true })), follows(turn(), box({ stops: [0] }))],
+    [false, false, false, false, false],
+  );
+});
+
+test("送信待ちを止めているのが、止まった作業を再開している間だけなら、そう分かる印を付ける", () => {
+  const until = (...arrange: ((r: ChatRun) => void)[]) => {
+    const queue = reservedQueue((r) => arrange.forEach((a) => a(r)));
+    return [queue.paused, queue.paused_until_end ?? false];
+  };
+  const pausedByUser = (r: ChatRun) => r.commit({ ...r.run, outbox: { ...r.outbox, paused: true } });
+  assert.deepEqual([until(turn(), recovering), until(recovering), until(turn({ stopRequested: true }), recovering), until(turn(), recovering, pausedByUser), until(turn())], [
+    [true, true],
+    [true, false],
+    [true, false],
+    [true, false],
+    [false, false],
+  ]);
+});
+
+test("作業場所の片付け中なら、予約を進められない印を付ける", () => {
+  assert.deepEqual([reservedQueue(() => {}, true).workplace_held, reservedQueue(() => {}).workplace_held], [true, undefined]);
 });

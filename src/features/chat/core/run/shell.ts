@@ -19,6 +19,7 @@ import { awaitsResume, failureHandlingAtEnd } from "@/features/chat/core/run/mac
 import type { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
 import { Conflict, Invalid, NotFound, type AppError } from "@/foundation/core/errors";
 import type { OutboxEnv } from "@shared/chat/outbox";
+import { reservedRowOf } from "@shared/chat/reservation";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { TellResult } from "@shared/chat/send";
 import type { Chat, QueuedMessage, WorkChain } from "@shared/chat/types";
@@ -61,11 +62,16 @@ export class RunShell {
     readonly deps: ShellDeps,
     readonly hooks: ShellHooks,
   ) {
-    this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, noteWaitOf: (chat) => this.noteWaitOf(chat), dispatch: (chatId, event) => this.dispatch(chatId, event) });
+    this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, noteWaitOf: (chat) => this.noteWaitOf(chat), workplaceHeld: (chatId) => this.holds.heldChat(chatId), dispatch: (chatId, event) => this.dispatch(chatId, event) });
     this.trustAsks = new TrustAsks({ store: deps.store, approvals: deps.approvals });
     this.holds = new WorkplaceHolds({
       working: (chatId) => this.isBusy(chatId) || this.runs.peek(chatId)?.run.gates.recovery?.step.at === "resuming",
       released: (chatId, dropped) => void (this.runs.peek(chatId) && this.dispatch(chatId, { type: dropped ? "drop_waiting" : "workplace_released" })),
+      changed: (chatId) => {
+        const run = this.runs.peek(chatId);
+        // 片付け中かは状態の外にあり、出来事では配られない（様子に出るのは、予約のあるチャットだけ）
+        if (run && reservedRowOf(run.outbox.later)) run.changed();
+      },
       freed: () => hooks.workplaceFreed(),
       clock: deps.clock,
       log: deps.log,

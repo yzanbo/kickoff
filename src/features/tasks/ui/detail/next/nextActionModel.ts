@@ -147,7 +147,7 @@ function aiView({ projectId, detail }: NextActionInput, base: NextActionBase): N
   const keepOn = startButtonsOf(task.state);
   if (lock !== null) {
     // 前の作業が終わっても送られない（前の予約が答えを待っている・送信待ちを止めた）なら、「自動で始まります」と言わない
-    const look = lock.behind_held_move ? QUEUE_LOOKS.reservation : lock.kind === "queued" && !lock.has_queue ? QUEUE_LOOKS.paused : LOCK_LOOKS[lock.kind];
+    const look = lock.stuck ? QUEUE_LOOKS[lock.stuck] : LOCK_LOOKS[lock.kind];
     if (look !== null) return waitingView(title, look, { id: lock.chat_id, name: lock.chat_name }, progress, []);
     const step = currentStepText(detail);
     return viewOf("ai", title, WORKING_BADGE, step === null ? null : currentStepLine(step), { progress, buttons: [openChat(lock.chat_id, false)] });

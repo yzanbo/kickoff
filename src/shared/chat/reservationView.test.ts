@@ -105,6 +105,21 @@ test("AI の引き継ぎの用意ができるまでは、どの理由で待っ�
   assert.deepEqual([view({}, { ahead: 1, queue: { waiting: "handoff", handoff_held: false } }).start?.label], ["移って始める"]);
 });
 
+test("作業場所の片付け中は、どの理由で待っていても進めるボタンを出さず、終わると進められると書く", () => {
+  for (const patch of [{ wait: "stopped" }, { wait: "failed" }, { wait: "restarted" }] as const) {
+    const cleaning = view(patch, { queue: { waiting: "reservation", handoff_held: false, workplace_held: true } });
+    assert.deepEqual([cleaning.start, cleaning.cancel], [null, "やめる"]);
+    assert.match(cleaning.text, /作業場所の片付けが終わると、進められます$/);
+  }
+  assert.doesNotMatch(view({}, { queue: { waiting: "workplace", handoff_held: false, workplace_held: true } }).text, /進められます/);
+});
+
+test("送信待ちを止めているのが再開した作業の間だけなら、終われば進む", () => {
+  const held = row();
+  const queue = { messages: [held], paused: true, stops: [], waiting: "busy" as const };
+  assert.deepEqual([reservationProceeds(held, queue), reservationProceeds(held, { ...queue, paused_until_end: true })], [false, true]);
+});
+
 test("前に指示があるときだけ、追い越すことを確かめる", () => {
   assert.deepEqual([overtakeNote(0), overtakeNote(2)], [null, "前の 2 件は、移った先で動きます"]);
 });

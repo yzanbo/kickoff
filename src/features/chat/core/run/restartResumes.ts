@@ -82,7 +82,7 @@ export function restartResumes(shell: RunShell) {
         }
         if (queued !== resume.queued) shell.dispatch(chatId, { type: "gates", patch: { restart: restartGate(resume.interrupted, queued, reserved) } });
         const { queue, phase } = liveOf(run);
-        out.push({ chat_id: chatId, project_id: chat.project_id, title: chat.title, interrupted: resume.interrupted, queued, reserved, messages: listed ? messages.map(publicRow) : [], stops: listed ? stops : [], queue: { waiting: queue.waiting, handoff_held: queue.handoff_held }, working: isBusyPhase(phase), ...resumeMomentsOf(store.events.recent(chatId, RESUME_EVENTS)), subagents: resume.interrupted ? stoppedSubagents(chatId) : [], workflows: resume.interrupted ? stoppedWorkflows(store, chatId).map((run) => ({ name: run.name, ...workflowProgressOf(run) })) : [] });
+        out.push({ chat_id: chatId, project_id: chat.project_id, title: chat.title, interrupted: resume.interrupted, queued, reserved, messages: listed ? messages.map(publicRow) : [], stops: listed ? stops : [], queue: { waiting: queue.waiting, handoff_held: queue.handoff_held, workplace_held: queue.workplace_held }, working: isBusyPhase(phase), ...resumeMomentsOf(store.events.recent(chatId, RESUME_EVENTS)), subagents: resume.interrupted ? stoppedSubagents(chatId) : [], workflows: resume.interrupted ? stoppedWorkflows(store, chatId).map((run) => ({ name: run.name, ...workflowProgressOf(run) })) : [] });
       }
       return out.sort((a, b) => a.chat_id - b.chat_id);
     },

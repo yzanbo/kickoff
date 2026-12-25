@@ -4,7 +4,7 @@ import { holdOf, isBusy, noCompaction, providerHandoffAllows, queuePaused, turnO
 import type { ChatRunState } from "@/features/chat/core/run/machine/types";
 import type { ChatLive, QueueState, WorkPhase } from "@shared/chat/chatLive";
 import { isQueueAction, queueActionOf } from "@shared/chat/queueActions";
-import { publicRow } from "@shared/chat/reservation";
+import { publicRow, reservedRowOf } from "@shared/chat/reservation";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 
 /** 画面に配る形 */
@@ -64,23 +64,30 @@ export function queueStateOf(runtime: ChatRun): QueueState {
   return {
     messages: later,
     paused,
+    ...(paused && !s.outbox.paused && runsToEnd(s) ? { paused_until_end: true } : {}),
     stops,
     waiting_edit: waitingEdit(s),
     now,
     waiting: head ? waitingOf(runtime, head) : null,
     handoff_held: !providerHandoffAllows(runtime.handoff()?.state ?? null),
-    ...(reservedFollows(s, paused) ? { reserved_follows: true } : {}),
+    ...(reservedRowOf(later) && runtime.workplaceHeld() ? { workplace_held: true } : {}),
+    ...(reservedFollows(s) ? { reserved_follows: true } : {}),
     reserved: head && !paused && stops[0] !== 0 ? queueActionOf(head) : null,
     sending: [...runtime.sending],
     note_wait: runtime.noteWait(),
   };
 }
 
-/** 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮だけの作業では動かない。送信待ちが止まっていれば、待つ理由が消えるだけで動かない） */
-function reservedFollows(s: ChatRunState, paused: boolean): boolean {
+/** 作業していて、止めている途中でもないか（最後まで終わりうる） */
+const runsToEnd = (s: ChatRunState): boolean => turnOf(s)?.stopRequested === false;
+
+/**
+ * 止まって待つ予約が、いまの作業が最後まで終われば動くか（圧縮だけの作業では動かない。利用者が止めた送信待ちなら、待つ理由が消えるだけで動かない）。
+ * 止まった作業の再開で Kickoff が止めている分（gates.recovery）は、その作業が終われば外れるので見ない
+ */
+function reservedFollows(s: ChatRunState): boolean {
   const at = s.outbox.later.findIndex((m) => m.move?.wait === "stopped");
-  const turn = turnOf(s);
-  return at >= 0 && turn?.turn === "message" && !turn.stopRequested && !paused && !s.outbox.stops.some((k) => k <= at);
+  return at >= 0 && turnOf(s)?.turn === "message" && runsToEnd(s) && !s.outbox.paused && !s.outbox.stops.some((k) => k <= at);
 }
 
 /** 送信待ちの頭が待っている理由（送る順が来ていれば null） */

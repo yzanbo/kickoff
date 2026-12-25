@@ -6,7 +6,7 @@ import type { QueueState } from "@shared/chat/chatLive";
 import type { ReservedRow } from "@shared/chat/reservation";
 import { reservationProceeds, reservationViewOf } from "@shared/chat/reservationView";
 import { chatName, type Chat, type QueuedMessage } from "@shared/chat/types";
-import type { TaskLock } from "@shared/tasks/lock";
+import type { QueuedStuck, TaskLock } from "@shared/tasks/lock";
 import type { TaskStall } from "@shared/tasks/stall";
 import { descendantsOf, lineageUpward, type ChatApi, type ChatRunner, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { TaskRow } from "./db/tasks";
@@ -49,8 +49,19 @@ export interface TaskLocks {
   familyOf(chatId: number | null): number[];
 }
 
-/** 止めたあとに自動で送られる送信待ちがあるか（送信待ちを止めた・1 件目の上に一時停止の印があるなら送られない） */
-const sendsAfterStop = (queue: QueueState): boolean => queue.messages.length > 0 && !queue.paused && queue.stops[0] !== 0;
+/** いまの作業を止めたあとに自動で送られる送信待ちがあるか（送信待ちを止めた・1 件目の上に一時停止の印があるなら送られない。移る前の予約も、止めると人の答えを待つ） */
+function sendsAfterStop(queue: QueueState): boolean {
+  const head = queue.messages[0];
+  return head !== undefined && !queue.paused && queue.stops[0] !== 0 && (!head.move || (head.move.stage === "moved" && head.move.wait === null));
+}
+
+/** 送信待ちの at 番目が、いまの作業が最後まで終わっても送られない理由（順に送られるなら null） */
+function stuckAt(queue: QueueState, at: number): QueuedStuck | null {
+  const before = queue.messages.slice(0, at);
+  // 前の作業が止まって待つ予約も、いまの作業が終われば動くなら待っていない
+  if (!queue.reserved_follows && before.some((m) => m.move && m.move.wait !== null)) return "reservation";
+  return (queue.paused && !queue.paused_until_end) || queue.stops.some((k) => k <= at) ? "paused" : null;
+}
 
 /** 送信待ちの行が、このタスクのいまの依頼か（印の行 ID がこのタスクで、番号がいまの番号と同じ。古い依頼は送る直前に外れるので、残っていても数えない） */
 const isRequestOf = (message: Pick<QueuedMessage, "gate">, task: LockedTask): boolean => {
@@ -79,16 +90,14 @@ export function createTaskLocks(d: TaskLockDeps): TaskLocks {
     const requestAt = task === null ? -1 : queue.messages.findIndex((m) => isRequestOf(m, task));
     // 予約の後ろに並んだ依頼は、用意が済めば順に送られる（作業していないことにすると、ほかのチャットへ頼めてしまう）
     if (row === null && requestAt < 0 && onlyMoving(chat.id)) return { ...idle, reservation };
-    // 人の答えを待つ予約は、前の作業が終わっても進まず、後ろに並んだものも送られない（いまの作業が終われば動くなら、待っていない）
-    const heldAt = queue.reserved_follows ? -1 : queue.messages.findIndex((m) => m.move !== undefined && m.move !== null && m.move.wait !== null);
     return {
       ...idle,
       busy: true,
       answerWaiting: d.approvals.list({ chatId: chat.id }).some(asksInTurn),
-      hasQueue: sendsAfterStop(queue) && heldAt !== 0,
+      hasQueue: sendsAfterStop(queue),
       reservation,
       queuedForTask: requestAt >= 0,
-      behindHeldMove: heldAt >= 0 && requestAt > heldAt,
+      stuck: requestAt < 0 ? null : stuckAt(queue, requestAt),
     };
   };
   /** 作業していないチャット 1 件の待ち（task を渡せば、送信待ちに残ったいまの依頼も見る） */

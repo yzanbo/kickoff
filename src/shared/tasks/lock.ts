@@ -5,6 +5,9 @@
 export const TASK_LOCK_KINDS = ["busy", "answer_waiting", "queued", "reserved"] as const;
 export type TaskLockKind = (typeof TASK_LOCK_KINDS)[number];
 
+/** 送信待ちの依頼が自動で送られない理由: 前で作業場所を移す予約が人の答えを待っている・送信待ちを止めている */
+export type QueuedStuck = "reservation" | "paused";
+
 /** タスクのロック（ロックしていなければ要約の lock は null） */
 export interface TaskLock {
   kind: TaskLockKind;
@@ -13,8 +16,8 @@ export interface TaskLock {
   chat_name: string;
   /** そのチャットに自動で送られる送信待ちがあるか（止めても次が送られて、また作業中になるため） */
   has_queue: boolean;
-  /** queued の依頼の前で、作業場所を移す予約が人の答えを待っている（前の作業が終わっても始まらない。そうでなければ省く） */
-  behind_held_move?: true;
+  /** queued の依頼が、いまの作業が終わっても送られない理由（自動で送られるなら省く） */
+  stuck?: QueuedStuck;
 }
 
 /** 知らせに出すチャットの名前の長さの上限（画面の chatTargetName と同じ） */

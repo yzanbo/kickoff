@@ -167,12 +167,12 @@ test("止まって待つ予約は、別の指示の作業中なら「終わっ�
   const release = await t.busy(id, "別の指示");
   const shown = async () => {
     const [one, two] = [await t.detail(1), await t.detail(2)];
-    return [one.task.lock, one.stall?.kind === "reservation" && /作業が終わったら/.test(one.stall.text), two.task.lock?.kind, two.task.lock?.has_queue, two.task.lock?.behind_held_move ?? false];
+    return [one.task.lock, one.stall?.kind === "reservation" && /作業が終わったら/.test(one.stall.text), two.task.lock?.kind, two.task.lock?.has_queue, two.task.lock?.stuck ?? null];
   };
-  assert.deepEqual(await shown(), [null, true, "queued", true, false]);
+  assert.deepEqual(await shown(), [null, true, "queued", false, null], "作業を止めれば、予約も後ろの依頼も送られない");
   const pause = (paused: boolean) => t.runner.queue(id, [{ op: "set_paused", paused }]);
   await pause(true);
-  assert.deepEqual(await shown(), [null, false, "queued", false, true]);
+  assert.deepEqual(await shown(), [null, false, "queued", false, "reservation"]);
   await pause(false);
   release();
   await until(() => t.provider.prompts.at(-1) === "2 を実装して", SLOW);

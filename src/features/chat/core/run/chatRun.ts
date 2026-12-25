@@ -86,8 +86,8 @@ export class ChatRun {
       editTtlMs?: number;
       /** 出来事を渡す（殻の dispatch。プロバイダーの知らせ・予約した移動から） */
       dispatch?: (event: RunEvent) => void;
-      /** 店から読む、チャットの状態（chats.status）と引き継ぎの門（ChatLive の status・provider_handoff） */
-      read?: { status(): ChatStatus; handoff(): ProviderHandoff | null; noteWait(): string | null };
+      /** 店から読む、チャットの状態（chats.status）と引き継ぎの門（ChatLive の status・provider_handoff）・ノートの準備を待つ文・片付け中の印 */
+      read?: { status(): ChatStatus; handoff(): ProviderHandoff | null; noteWait(): string | null; workplaceHeld(): boolean };
     },
   ) {
     this.marks = opts.marks;
@@ -181,6 +181,11 @@ export class ChatRun {
   /** ノートの準備を待つなら「〇〇が終わったら」までの文（待たなければ null） */
   noteWait(): string | null {
     return this.opts.read?.noteWait() ?? null;
+  }
+
+  /** 作業場所の片付け中か（WorkplaceHolds の印） */
+  workplaceHeld(): boolean {
+    return this.opts.read?.workplaceHeld() ?? false;
   }
 
   /** 書き直しの持ち時間の待ちを数え直す・止める（切れたら fire） */
