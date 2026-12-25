@@ -1,6 +1,6 @@
-import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import { useState, type KeyboardEvent } from "react";
 import { matchKeyOf } from "@/foundation/ui/commands";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { type ChatOptionsState } from "@/features/ai/ui";
 import { permissionChoices } from "@shared/ai/models";
@@ -31,7 +31,7 @@ const STOP_CONFIRM_MS = 2000;
  */
 export function useComposerKeys({ busy, onStop, options }: { busy?: boolean; onStop?: () => void; options?: ChatOptionsState }) {
   const [stopArmed, setStopArmed] = useState(false);
-  // 作業が終わったら、中断の待ちは消す
+  // 作業が終わったら、中断の待ちは消す（残すと、次の作業を 1 回で中断する）
   if (stopArmed && !busy) setStopArmed(false);
   useTimeout(() => setStopArmed(false), stopArmed ? STOP_CONFIRM_MS : null);
 
