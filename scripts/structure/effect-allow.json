@@ -64,7 +64,6 @@
   "src/features/conversation/ui/promptList/useReadingPrompt.ts": "画面の要素の大きさ",
   "src/features/conversation/ui/rewind/FileRestoreDialog.tsx": "ピント",
   "src/features/conversation/ui/screen/ChatScreen.tsx": "React の外の店か登録表",
-  "src/features/conversation/ui/screen/useChatSending.ts": "0117 でなくす",
   "src/features/conversation/ui/screen/useConversationTimeline.ts": "ほかの画面からの頼みを受け取る",
   "src/features/conversation/ui/screen/useForegroundProvider.ts": "React の外の店か登録表",
   "src/features/conversation/ui/screens/NewChildPane.tsx": "ピント",

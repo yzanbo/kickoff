@@ -5,6 +5,7 @@ import { chatsApi } from "@/features/chat/ui/api/chats";
 import { EMPTY_STATE } from "@/foundation/ui/store/storeTypes";
 import { activeChats, archivedChats, NO_CHATS } from "./store/knownChats";
 
+export { startChatStore } from "./store/useChatStore";
 export { digestOf, focusLater, prefaceOf, prependTail, rangeFromDetail, shrinkTail, withFocus, type LogRange } from "./store/chatLog";
 
 /** チャットの一覧（アーカイブしていないもの）を chats で読んだことにする（テストが終わったら空に戻す） */
