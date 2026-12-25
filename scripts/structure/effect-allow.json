@@ -78,7 +78,6 @@
   "src/features/conversation/ui/tools/CommandLive.tsx": "スクロールの位置",
   "src/features/conversation/ui/tools/ReadImage.tsx": "読み込みの答え",
   "src/features/database/ui/client/DatabaseClient.tsx": "保存（設定・下書きなど）",
-  "src/features/database/ui/client/DbFindPalette.tsx": "0117 でなくす",
   "src/features/database/ui/client/useDbClientLayout.ts": "画面の要素の大きさ",
   "src/features/database/ui/connection/DbFailureDialog.tsx": "読み込みの答え",
   "src/features/database/ui/connection/DbUnlockHost.tsx": "React の外の店か登録表",

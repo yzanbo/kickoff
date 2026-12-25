@@ -1,5 +1,5 @@
 import { Columns3, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { DbConnection } from "@shared/database/types";
 import { useQuery } from "@/foundation/ui/query";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
@@ -47,8 +47,8 @@ export function DbFindPalette({ connections, activeTab, onClose }: { connections
     modal.revealPage();
     client.openTable(c, item.path, item.table, item.kind);
   };
-  const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go });
-  useEffect(() => nav.setIndex(0), [query, loaded]);
+  // 読み終えたときも戻す（候補がない間に ↓ を押すと、位置が候補の外になる）
+  const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go, resetKey: `${loaded !== null}:${query}` });
   // 接続の名前・場所は、探す元に 2 つ以上あるときだけ添える
   const manyConnections = new Set(loaded?.sources.map((s) => s.connection_id)).size > 1;
   const manyPlaces = (loaded?.sources.length ?? 0) > 1;
