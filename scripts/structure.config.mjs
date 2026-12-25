@@ -131,7 +131,7 @@ const featureImports = FEATURES.flatMap((f) => [
 /** @type {StructureConfig} */
 export default {
   files: ["src/**/*.{ts,tsx,css}", "mobile/src/**/*.{ts,tsx}", "scripts/**/*.{mjs,ts}"],
-  tests: ["**/*.test.{ts,tsx,mjs}", "**/*.dbtest.ts", "**/testing/**", "**/testing.ts", "vitest.setup.ts"],
+  tests: ["**/*.test.{ts,tsx,mjs}", "**/*.dbtest.ts", "**/testing/**", "**/testing.ts", "vitest.setup.ts", "vitest.setup.ui.ts"],
   aliases: { "@shared/": "src/shared/", "@/": "src/" },
   // プロセスの層（コア・メイン・preload・画面・共有）
   layers: {
