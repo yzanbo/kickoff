@@ -1,7 +1,9 @@
 import { expect, onTestFinished, test, vi } from "vitest";
+import type { AiConfigEntry, AiConfigSnapshotContent } from "@shared/aiConfig/types";
 import { makeProject } from "@shared/projects/testing";
 import type { ProjectViewContext } from "@/features/projects/ui";
 import { publishServerEvent } from "@/foundation/ui/api/events";
+import { setAskHost } from "@/foundation/ui/kit/ask";
 import { swapContributions } from "@/foundation/ui/points";
 import { mount, run } from "@/foundation/ui/testing/render";
 import { useAiConfigPane } from "./useAiConfigPane";
@@ -31,7 +33,7 @@ async function open() {
       const path = url.searchParams.get("path") ?? "";
       files.push({
         url: `${at}:${path}`,
-        answer: (content) => run(() => resolve(Response.json({ path, display_path: path, real_path: path, scope: "project", format: "text", content, hash: content, read_only: false, merge_on_save: false, notices: [], shared_with: [], symlink: null }))),
+        answer: (content) => run(() => resolve(Response.json({ path, display_path: path, real_path: path, scope: "project", format: "text", content, hash: content, read_only: false, merge_on_save: false, notices: [], shared_with: [], linked_by: [], symlink: null }))),
       });
     });
   });
@@ -93,4 +95,66 @@ test("読んでいる途中で裏へ回して戻しても、読み込み中の�
   await m.toFront();
   await files[0].answer("中身");
   expect(shown()).toMatchObject({ path: "a.md", content: "中身", loading: false });
+});
+
+const SNAPSHOT: AiConfigSnapshotContent = { meta: { id: "1", saved_at: "2026-01-01T00:00:00.000Z", initial: false, deleted: false, size: 1, dir_files: null, unrestorable_files: [] }, content: "本体の前の中身" };
+const ENTRY = { path: "a.md", display_path: "a.md", format: "text", scope: "project", create_warnings: [], create_folder_template: null } as unknown as AiConfigEntry;
+
+/** 本体で a.md を開いて頼み（ask）、答えの前に /w/b へ替えて同じ a.md を開いてから、前の答えを返す */
+async function answerAfterMove(ask: (p: Pane) => Promise<unknown>, answer: () => Response) {
+  const t = await open();
+  await run(() => void t.at.pane.openPath("a.md"));
+  await t.files[0].answer("本体の中身");
+  // 復元は、前の中身を見ているときだけ頼める。削除の確かめには「削除」で答える
+  await run(() => t.at.pane.setActiveSnapshot(SNAPSHOT));
+  setAskHost((req) => req.kind === "confirm" && req.resolve(true, [], ""));
+  onTestFinished(() => setAskHost(undefined));
+  let reply!: (r: Response) => void;
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", () => new Promise<Response>((r) => (reply = r)));
+  let done: Promise<unknown> = Promise.resolve();
+  await run(() => {
+    done = ask(t.at.pane);
+  });
+  vi.stubGlobal("fetch", real);
+  await t.move("/w/b");
+  await run(() => void t.at.pane.openPath("a.md"));
+  await t.files[1].answer("b の中身");
+  await run(async () => {
+    reply(answer());
+    await done;
+  });
+  const { snapshots, activeSnapshot, error, saveNotice } = t.at.pane;
+  return { ...t.shown(), snapshots, activeSnapshot, error, saveNotice, opened: t.files.length };
+}
+const KEPT = { path: "a.md", content: "b の中身", draft: "b の中身", loading: false, snapshots: [], activeSnapshot: null, error: null, saveNotice: null, opened: 2 };
+const failed = () => Response.json({ error: "失敗しました" }, { status: 500 });
+
+test.each<[string, (p: Pane) => Promise<unknown>, () => Response]>([
+  ["保存", (p) => p.saveContent("本体に保存"), () => Response.json({ hash: "x", content: "本体に保存", effect: "next_chat", busy_chats: 0 })],
+  ["保存の失敗", (p) => p.saveContent("本体に保存"), failed],
+  ["前の中身", (p) => p.viewSnapshot("a.md", "1"), () => Response.json(SNAPSHOT)],
+  ["前の中身の失敗", (p) => p.viewSnapshot("a.md", "1"), failed],
+  ["消したファイルの履歴", (p) => p.openDeletedHistory(ENTRY), () => Response.json({ snapshots: [SNAPSHOT.meta] })],
+  ["作成", (p) => p.createEntry(ENTRY), () => Response.json({ path: "new.md" }, { status: 201 })],
+  ["作成の失敗", (p) => p.createEntry(ENTRY), failed],
+  ["削除", (p) => p.deleteCurrent(), () => Response.json({ kind: "file" })],
+  ["削除の失敗", (p) => p.deleteCurrent(), failed],
+  ["復元", (p) => p.restoreActiveSnapshot(), () => Response.json({ path: "a.md" })],
+  ["復元の失敗", (p) => p.restoreActiveSnapshot(), failed],
+])("作業場所を替える前に頼んだ答えは、替えた先で同じパスのファイルを開いていても使わない: %s", async (_, ask, answer) => {
+  expect(await answerAfterMove(ask, answer)).toEqual(KEPT);
+});
+
+test("ファイルを開いたときに読み始めた履歴も、作業場所を替えたら使わない", async () => {
+  const t = await open();
+  await run(() => void t.at.pane.openPath("a.md"));
+  const real = globalThis.fetch;
+  let reply!: (r: Response) => void;
+  vi.stubGlobal("fetch", () => new Promise<Response>((r) => (reply = r)));
+  await t.files[0].answer("本体の中身");
+  vi.stubGlobal("fetch", real);
+  await t.move("/w/b");
+  await run(() => reply(Response.json({ snapshots: [SNAPSHOT.meta] })));
+  expect(t.at.pane.snapshots).toEqual([]);
 });

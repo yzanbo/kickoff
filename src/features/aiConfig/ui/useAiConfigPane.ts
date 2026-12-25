@@ -136,6 +136,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const actions = useAiConfigActions({
     projectId,
     worktree,
+    moves: seen.moves,
     file,
     loadList,
     openPath,
@@ -245,12 +246,12 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     try {
       res = await aiConfigApi("PUT /api/projects/:projectId/ai-config/file", { params: { projectId: cur.projectId }, query, body });
     } catch (e) {
-      setError(errorMessage(e));
+      if (cur.moves === latestRef.current.moves) setError(errorMessage(e));
     }
     setSaving(false);
     if (!res) return false;
-    // 保存している間に別のファイルへ移っていれば、いま開いているほうは触らない
-    if (latestRef.current.file?.path !== cur.file.path) return true;
+    // 保存している間に作業場所を替えた・別のファイルへ移ったなら、いま開いているほうは触らない
+    if (cur.moves !== latestRef.current.moves || latestRef.current.file?.path !== cur.file.path) return true;
     const next = afterSave(cur.file, nextContent, valueRef.current?.() ?? latestRef.current.draft, res);
     settleAt(next.file, next.draft);
     if (next.remount) setEditorGen((g) => g + 1);
