@@ -1,6 +1,6 @@
 import "./NoteQuickChat.css";
 import { Maximize2, MessageSquare } from "lucide-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { chatOptionsOf } from "@shared/ai/chatOptions";
 import type { AgentState, Attachment, Chat } from "@shared/chat/types";
 import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
@@ -168,11 +168,9 @@ function NoteQuickComposer({
   const draftPopover = useDraftRestrictionsPopover(draftRestrictions, options.permission);
   // プロジェクトの信頼の確かめ（信頼するか・増えた MCP を使うか決めるまで送れない）
   const trust = useTrustGate({ projectId, worktree: chat?.worktree_path ?? null, provider: options.provider, chatId: chat?.id });
-  // 停止を押して、止まるのを待っている（止まったら戻す）
-  const [stopping, setStopping] = useState(false);
-  useEffect(() => {
-    if (!busy) setStopping(false);
-  }, [busy]);
+  // 停止を押したときの作業（最後に動いた時刻。null = 押していない）。作業が終わると時刻が進むので、送信待ちの次の作業には「停止中」を出さない
+  const [stoppedAt, setStoppedAt] = useState<string | null>(null);
+  const stopping = busy && stoppedAt !== null && stoppedAt === chat?.active_at;
   // 件数と始まり方は、ノートの準備を待つ間の案内にだけ使う（ふだんは読まない）
   const waitingQueue = useNoteQueue(projectId, path, sendWait !== null);
   const send = useChatSend({
@@ -186,7 +184,7 @@ function NoteQuickComposer({
     options,
     // 裏の作業の様子は読まないので、中断の前に聞かない（流れを持たないので、送っても付いていくものもない）
     confirmStop: () => Promise.resolve(true),
-    onStopping: setStopping,
+    onStopping: (on) => setStoppedAt(on ? (chat?.active_at ?? null) : null),
     beforeSend,
     from: handBackFromOf(chat?.id ?? 0),
   });
