@@ -1,5 +1,5 @@
 // 知っているチャット（knownChat）を部品から引く hook。1 件の useKnownChat と、ID の並びの useKnownChats。どちらも引いたチャットが変わったときだけ描き直す
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Chat } from "@shared/chat/types";
 import { useStoreStatus } from "@/foundation/ui/store/useStore";
 import { activeChats, fetchChatRow, knownChat, NO_CHATS, sameItems, subscribeKnown } from "./knownChats";
@@ -23,13 +23,11 @@ export function chatsOfIds(ids: readonly number[], lookup: (id: number) => Chat 
   return next.length > 0 ? next : NO_CHATS;
 }
 
-// ID の並び（"3,10"）ごとの直前の結果。その並びを読む部品がなくなったら捨てる（ほかの部品も同じ並びを読んでいれば、次に読むときに作り直すだけ）
-const lastLists = new Map<string, readonly Chat[]>();
-
-function knownChatsOf(key: string): readonly Chat[] {
-  const next = chatsOfIds(key === "" ? [] : key.split(",").map(Number), knownChat, lastLists.get(key));
-  lastLists.set(key, next);
-  return next;
+/** ID の並び（"3,10"）のチャットを読む関数（並ぶチャットが変わったときだけ別の配列を返す。useSyncExternalStore の getSnapshot） */
+function listReader(key: string): () => readonly Chat[] {
+  const ids = key === "" ? [] : key.split(",").map(Number);
+  let last: readonly Chat[] | undefined;
+  return () => (last = chatsOfIds(ids, knownChat, last));
 }
 
 /**
@@ -39,8 +37,9 @@ function knownChatsOf(key: string): readonly Chat[] {
 export function useKnownChats(ids: readonly number[], { fetch = false }: { fetch?: boolean } = {}): readonly Chat[] {
   const { loaded } = useStoreStatus(activeChats);
   const key = ids.join(",");
-  const chats = useSyncExternalStore(subscribeKnown, () => knownChatsOf(key));
-  useEffect(() => () => void lastLists.delete(key), [key]);
+  // 残す: 直前の並びを覚える読み取り（getSnapshot。作り直すと前の並びを忘れ、同じチャットでも別の配列を返す）
+  const read = useMemo(() => listReader(key), [key]);
+  const chats = useSyncExternalStore(subscribeKnown, read);
   const missing = fetch && loaded ? ids.filter((id) => id > 0 && !chats.some((c) => c.id === id)).join(",") : "";
   useEffect(() => {
     if (missing === "") return undefined;

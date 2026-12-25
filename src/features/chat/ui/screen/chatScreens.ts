@@ -1,5 +1,6 @@
 // このウィンドウで描いているチャットの画面の登録簿（1 つだけ）: チャット・タブの置き場所で引く・見えているか・最後に押した画面・別ウィンドウからの知らせ
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
+import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import type { ActivityNav, SubagentNav, TimelineNav } from "./ports";
 
@@ -125,13 +126,6 @@ export interface ScreenPorts {
 
 /** チャットの画面を描いている間だけ登録する（ChatScreen が呼ぶ。表に出す操作が変わっても登録し直さない = 最後に押した画面のまま） */
 export function useRegisterScreen(chatId: number, ports: ScreenPorts, slot: string | undefined, bringToFront: (() => void) | undefined) {
-  const current = useRef<ShownScreen | null>(null);
-  useEffect(() => {
-    const screen: ShownScreen = { chatId, slot, ...ports };
-    current.current = screen;
-    return registerScreen(screen);
-  }, [chatId, ports, slot]);
-  useEffect(() => {
-    if (current.current) current.current.bringToFront = bringToFront;
-  }, [chatId, ports, slot, bringToFront]);
+  const bring = useLatest(bringToFront);
+  useEffect(() => registerScreen({ chatId, slot, ...ports, bringToFront: () => bring.current?.() }), [chatId, ports, slot, bring]);
 }

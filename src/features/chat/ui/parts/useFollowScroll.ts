@@ -16,11 +16,9 @@ export function useFollowScroll<E extends HTMLElement = HTMLDivElement, C extend
   const contentRef = useRef<C>(null);
   const following = useRef(live);
   const [overflowing, setOverflowing] = useState(false);
-  useLayoutEffect(() => {
-    if (!live) following.current = false;
-  }, [live]);
   // 中身が伸びたら（新しい手順・入れ子のカードを開いた・結果が届いた）、付いていく間はいちばん下へ。はみ出しているかも測り直す
   useLayoutEffect(() => {
+    if (!live) following.current = false;
     const scroller = scrollRef.current;
     const content = contentRef.current;
     if (!scroller || !content) return;
@@ -38,7 +36,7 @@ export function useFollowScroll<E extends HTMLElement = HTMLDivElement, C extend
     return () => {
       for (const off of offs) off();
     };
-  }, [paused]);
+  }, [live, paused]);
   const onScroll = (e: UIEvent<E>) => {
     const el = e.currentTarget;
     following.current = live && el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_SLACK_PX;
