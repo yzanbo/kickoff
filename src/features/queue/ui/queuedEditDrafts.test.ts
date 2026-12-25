@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeAttachment } from "@shared/chat/testing";
+import { makeAttachment, makeQueuedMessage } from "@shared/chat/testing";
 import type { Attachment } from "@shared/chat/types";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { draftFiles } from "@/features/composer/ui";
-import { queuedFilesDraft, writeQueuedEdits } from "./queuedEditDrafts";
+import { openEdits, queuedFilesDraft, writeQueuedEdits } from "./queuedEditDrafts";
 import { storage } from "./storage";
 import { NO_QUEUED_EDITS } from "./storedQueuedEdits";
 
@@ -60,6 +60,15 @@ test.each(cases)("閉じた書き直しを開き直しても、前の添付は�
   assert.deepEqual(chips("e"), []);
   if (when === "開き直したあと") await file[end]();
   assert.deepEqual([chips("e"), readSetting(setting).e?.added], [[], []]);
+});
+
+test("書き直す欄は、開くたびに別の印になる（前に開いた欄の途中の添付が入らない）。もう開いている欄は、書いた文も印も変えない", () => {
+  const [a, b] = [makeQueuedMessage("a"), makeQueuedMessage("b")];
+  const first = openEdits({}, [a]);
+  assert.notEqual(openEdits({}, [a]).a?.opened, first.a?.opened);
+  const writing = { a: { ...first.a!, text: "直した" } };
+  const both = openEdits(writing, [a, b]);
+  assert.deepEqual([both.a, both.b?.text, both.b?.opened === both.a?.opened], [writing.a, b.text, false]);
 });
 
 test("残しておいた書き直しを開いたときも、文だけを直したときも、もう残してある添付は消さない", () => {

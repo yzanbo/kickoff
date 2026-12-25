@@ -99,6 +99,8 @@ test.each(cases)("アップロードの途中でやめる: 始めたのは $wher
   if (isFull) {
     // 残せない間は、だれも受け取らず、始めたウィンドウが知らせている
     assert.deepEqual([rest.size, side.told.length, seen(main)], [1, 1, null]);
+    // 途中の添付は、このウィンドウを開き直すとなくなるので、開いたままにするよう伝える
+    if (!end.endsWith("空く前に終わる")) assert.match(side.told[0] ?? "", /このウィンドウを開いたまま/);
     free();
     // 始めたウィンドウで、要らない下書きを消した（もう一方は、その知らせより後に番が来ることがある）
     side.createNewChatDraft("new:x", { projectId: 9 });
@@ -108,7 +110,7 @@ test.each(cases)("アップロードの途中でやめる: 始めたのは $wher
     await settled();
   }
   if (end === "失敗する") file.ng();
-  else if (end === "ウィンドウが閉じる") main.cutUploadsOf(() => true);
+  else if (end === "ウィンドウが閉じる") main.cutUploads(() => true);
   else file.ok();
   await settled();
 

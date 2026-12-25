@@ -67,13 +67,13 @@ export const isBlankDraft = (d: NewChatDraft): boolean =>
 
 const UPLOAD_CUT = "アップロードが途中で切れました。もう一度付けてください";
 
-/** まだ入っていない添付のうち、アップロードしていたウィンドウがもうない（isGone）ものを、失敗にする（待っても入らない。途中のままだと、いつまでも送れない） */
-export const cutWaiting = (waiting: readonly WaitingFile[], isGone: (window: string) => boolean): WaitingFile[] =>
-  waiting.map((w) => (w.error === undefined && isGone(w.window) ? { ...w, error: UPLOAD_CUT } : w));
+/** まだ入っていない添付のうち、アップロードがもう続いていない（isGone）ものを、失敗にする（待っても入らない。途中のままだと、いつまでも送れない） */
+export const cutWaiting = (waiting: readonly WaitingFile[], isGone: (file: WaitingFile) => boolean): WaitingFile[] =>
+  waiting.map((w) => (w.error === undefined && isGone(w) ? { ...w, error: UPLOAD_CUT } : w));
 
-/** すべての下書きの、アップロードしていたウィンドウがもうない添付を失敗にする */
-export function cutUploadsOf(isGone: (window: string) => boolean): void {
-  for (const { key, waiting } of readNewChatDrafts()) if (waiting?.some((w) => w.error === undefined && isGone(w.window))) patchNewChatDraft(key, { waiting: cutWaiting(waiting, isGone) });
+/** すべての下書きの、アップロードがもう続いていない添付を失敗にする */
+export function cutUploads(isGone: (file: WaitingFile) => boolean): void {
+  for (const { key, waiting } of readNewChatDrafts()) if (waiting?.some((w) => w.error === undefined && isGone(w))) patchNewChatDraft(key, { waiting: cutWaiting(waiting, isGone) });
 }
 
 /** 本文の空でない最初の行（前後の空白を除く）と、その後ろに続く文（どの行も空なら null） */

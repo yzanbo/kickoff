@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { relayMessage } from "@shared/chat/prompts";
-import { autoWaitOf, nextQueuedText, queuedHint } from "./queuedHint";
+import { autoWaitOf, headStateOf, nextQueuedText, queuedHint } from "./queuedHint";
 import { newReservation, type MoveReservation } from "@shared/chat/reservation";
 import type { QueuedMessage } from "@shared/chat/types";
 import { makeQueuedMessage } from "@shared/chat/testing";
@@ -81,4 +81,15 @@ test("線の色を付けるのは、線のことを伝える案内だけ（作�
   // 予約の答えを待っていると伝える間は、後ろに線があっても付けない
   const failed: QueuedMessage = { ...makeQueuedMessage(""), move: { ...newReservation({ to: { kind: "main", branch: null, base: null, path: null, label: "本体" }, from: "/wt", carry: false, new_chat: false, move_only: true }), wait: "failed" } };
   assert.deepEqual(queuedHint(at(1), { ...base, head: failed }), { text: "予約の答えを待っています", stop: false });
+});
+
+test("headStateOf: 決めるまで送らないのは、信頼と起動したときの確かめだけ。書き直しの準備ができたと伝えるのは、保存すれば送れるときだけ", () => {
+  const idle = { asking: false, editingNext: true, busy: false, paused: false };
+  const queue = { waiting: null, note_wait: null, waiting_edit: true };
+  const heldBy = (waiting: Parameters<typeof headStateOf>[0]["waiting"], asking = false) => headStateOf({ ...queue, waiting }, { ...idle, asking }).held;
+  assert.deepEqual([heldBy("trust"), heldBy(null, true), heldBy("workplace"), heldBy("note"), heldBy(null)], [true, true, false, false, false]);
+  const ready = (patch: Partial<typeof idle>, core: Partial<Parameters<typeof headStateOf>[0]> = {}) => headStateOf({ ...queue, ...core }, { ...idle, ...patch }).readyForEdit;
+  assert.equal(ready({}), true);
+  assert.deepEqual([ready({ busy: true }), ready({ paused: true }), ready({ editingNext: false }), ready({}, { waiting_edit: false })], [false, false, false, false]);
+  assert.deepEqual([ready({}, { waiting: "workplace" }), ready({}, { waiting: "note", note_wait: "話者の分析が終わったら" })], [false, false]);
 });

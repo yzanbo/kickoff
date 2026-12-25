@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, onTestFinished, test, vi } from "vitest";
-import { makeChat } from "@shared/chat/testing";
+import { makeAttachment, makeChat } from "@shared/chat/testing";
+import type { Attachment } from "@shared/chat/types";
 import { publishServerEvent } from "@/foundation/ui/api/events";
 import { fakeWindows, reopenPopout } from "@/foundation/ui/testing/fakeWindows";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
@@ -8,13 +9,13 @@ import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import type { OpenPopout } from "@/foundation/ui/navigation/openPopouts";
 import { onPopoutReopened, popoutKinds, popoutPath, type PopoutKind } from "@/foundation/ui/navigation/popout";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
-import { createNewChatDraft, discardNewChatDraft, newChatDraft, patchNewChatDraft } from "@/features/composer/ui";
+import { createNewChatDraft, discardNewChatDraft, draftFiles, newChatComposerDraft, newChatDraft, patchNewChatDraft } from "@/features/composer/ui";
 import { allPanels, chatTab, closeTab, focusedTabOf, newChatTab, openTab, panelStateOf, setPanelOpen } from "@/features/panel/ui";
 import { useChatPanelTestStore } from "@/features/chatPanel/ui/testing";
 import { startDraftWindows } from "./draftWindows";
 import { openDraft, placedDrafts } from "./panelDrafts";
 
-installMemoryStorage();
+const { local } = installMemoryStorage();
 beforeEach(() => useTestContributions([popoutKinds.item(chatsKind)]));
 
 const PANEL = "kanban:7";
@@ -39,7 +40,7 @@ const popoutOf = (key: string): OpenPopout => {
   return { id: popoutPath(route), route };
 };
 
-/** here のウィンドウでそろえ始める（other はほかのウィンドウ、show は開いている別ウィンドウの一覧を変える、told はこのウィンドウが知らせた下書き） */
+/** here のウィンドウでそろえ始める（other はほかのウィンドウ、show は開いている別ウィンドウの一覧を変える、leave はこのウィンドウを閉じる間際、told はこのウィンドウが知らせた下書き） */
 function start(here = MAIN_WINDOW_ID) {
   useChatPanelTestStore();
   const windows = fakeWindows();
@@ -53,7 +54,12 @@ function start(here = MAIN_WINDOW_ID) {
       return () => void (changed = () => {});
     },
   };
-  onTestFinished(startDraftWindows({ here, bus: own, popouts }));
+  let leave = () => {};
+  const onLeave = (listener: () => void) => {
+    leave = listener;
+    return () => void (leave = () => {});
+  };
+  onTestFinished(startDraftWindows({ here, bus: own, popouts, onLeave }));
   return {
     own,
     other: windows.join(),
@@ -61,6 +67,7 @@ function start(here = MAIN_WINDOW_ID) {
       open = next;
       changed();
     },
+    leave: () => leave(),
     told: () => own.sent.flatMap((m) => (m.type === "windowDrafts" ? [(m.payload as { keys: string[] }).keys] : [])),
   };
 }
@@ -255,6 +262,8 @@ test.each(["先に知らせ", "先にタブ"])("移した先の別ウィンド�
 
 /** window のウィンドウが、下書き key の添付をアップロードしている途中 */
 const uploadingIn = (key: string, window: string) => patchNewChatDraft(key, { waiting: [{ key: `${key}:図`, name: "図.png", mime: "image/png", size: 1, window }] });
+/** このウィンドウ（thisWindowId はメイン）が、下書き key の添付をアップロードしている途中（終わらない） */
+const uploadingHere = (key: string) => draftFiles(newChatComposerDraft(key)).add(new File(["x"], "図.png"), () => new Promise(() => {}));
 const failed = (key: string) => newChatDraft(key)?.waiting?.map((w) => w.error !== undefined);
 
 test("アップロードの途中で別ウィンドウが閉じたら、添付だけの下書きも消さずに戻し、失敗と見せる。ほかのウィンドウの途中のものは変えない", () => {
@@ -266,7 +275,7 @@ test("アップロードの途中で別ウィンドウが閉じたら、添付�
   draft("new:c", "メイン");
   uploadingIn("new:a", closing.id);
   uploadingIn("new:b", staying.id);
-  uploadingIn("new:c", MAIN_WINDOW_ID);
+  uploadingHere("new:c");
   show(staying);
   assert.deepEqual([keys(PANEL).includes("new:a"), failed("new:a"), failed("new:b"), failed("new:c")], [true, [true], [false], [false]]);
 });
@@ -285,10 +294,68 @@ test("起動: 前のこのウィンドウの途中の添付は失敗にする。
   assert.deepEqual(failed("new:b"), [true]);
 });
 
-test("別ウィンドウは、ほかのウィンドウの途中の添付を失敗にしない（閉じたかを決めるのはメインのウィンドウだけ）", () => {
-  const { show } = start(popoutOf("new:z").id);
-  draft("new:a", "書きかけ");
-  uploadingIn("new:a", popoutOf("new:a").id);
-  show(popoutOf("new:z"));
+test("メインのウィンドウを閉じていても、別ウィンドウが閉じたら、残った別ウィンドウが途中の添付を失敗にする。メインの分は、別ウィンドウからは閉じたか分からないので変えない", () => {
+  const [here, closing] = [popoutOf("new:z"), popoutOf("new:a")];
+  const { show } = start(here.id);
+  draft("new:a", "移したもの");
+  draft("new:b", "メインで始めた");
+  uploadingIn("new:a", closing.id);
+  uploadingIn("new:b", MAIN_WINDOW_ID);
+  show(here, closing);
+  assert.deepEqual([failed("new:a"), failed("new:b")], [[false], [false]]);
+  show(here);
+  assert.deepEqual([failed("new:a"), failed("new:b")], [[true], [false]]);
+});
+
+test.each(["メイン", "別ウィンドウ"])("ウィンドウが閉じる間際に、そのウィンドウの途中の添付を失敗にする（%s。ほかのウィンドウの分は変えない）", (which) => {
+  const here = which === "メイン" ? MAIN_WINDOW_ID : popoutOf("new:z").id;
+  const { leave } = start(here);
+  draft("new:a", "このウィンドウ");
+  draft("new:b", "ほかのウィンドウ");
+  uploadingHere("new:a");
+  patchNewChatDraft("new:a", { waiting: newChatDraft("new:a")!.waiting!.map((w) => ({ ...w, window: here })) });
+  uploadingIn("new:b", "ほか");
   assert.deepEqual(failed("new:a"), [false]);
+  leave();
+  assert.deepEqual([failed("new:a"), failed("new:b")], [[true], [false]]);
+});
+
+test("ほかのウィンドウの古い書き込みで、終わった添付の印だけが戻ったら、失敗にする（ファイルはもうないので、待っても入らない）", async () => {
+  start();
+  draft("new:a", "書きかけ");
+  const { promise, resolve } = Promise.withResolvers<Attachment>();
+  const files = draftFiles(newChatComposerDraft("new:a"));
+  files.add(new File(["x"], "図.png"), () => promise);
+  const old = newChatDraft("new:a")!;
+  assert.deepEqual(failed("new:a"), [false]);
+  resolve(makeAttachment("図"));
+  await files.uploaded();
+  assert.deepEqual([newChatDraft("new:a")?.attachments?.length, failed("new:a")], [1, undefined]);
+  patchNewChatDraft("new:a", { attachments: old.attachments, waiting: old.waiting });
+  assert.deepEqual(failed("new:a"), [true]);
+});
+
+test("保存がいっぱいの間に終わった添付は、空いたあとも失敗にしない。次に書けたときに、添付が残って印が消える", async () => {
+  start();
+  draft("new:a", "書きかけ");
+  draft("new:x", "要らないもの");
+  const { promise, resolve } = Promise.withResolvers<Attachment>();
+  const files = draftFiles(newChatComposerDraft("new:a"));
+  files.add(new File(["x"], "図.png"), () => promise);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(local, "setItem").mockImplementation(() => {
+    throw new Error("QuotaExceededError");
+  });
+  onTestFinished(() => void vi.restoreAllMocks());
+  resolve(makeAttachment("図"));
+  await files.uploaded();
+  vi.restoreAllMocks();
+  const chips = () => files.list().map((f) => f.attachment?.id ?? f.error ?? "途中");
+  discardNewChatDraft("new:x");
+  assert.deepEqual([chips(), failed("new:a")], [["図"], [false]]);
+  // ほかのウィンドウが途中の添付を足しても、終わった添付を「途中」と二重に出さない
+  patchNewChatDraft("new:a", { waiting: [...newChatDraft("new:a")!.waiting!, { key: "ほか", name: "表.csv", mime: "", size: 1, window: "ほか" }] });
+  assert.deepEqual(chips(), ["図", "途中"]);
+  files.remove("ほか");
+  assert.deepEqual([newChatDraft("new:a")?.attachments?.map((a) => a.id), newChatDraft("new:a")?.waiting ?? []], [["図"], []]);
 });

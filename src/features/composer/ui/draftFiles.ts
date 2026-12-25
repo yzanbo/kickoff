@@ -49,6 +49,9 @@ const waitingOf = (files: readonly PendingFile[]): WaitingFile[] =>
 /** アップロードの途中・失敗した添付を、いま持っている並び（書きかけを移すと替わる。外したら消える） */
 const holders = new Map<string, DraftFiles>();
 
+/** このウィンドウが、その添付（チップのキー）のファイルを持っているか（持っていなければ、待っても入らない） */
+export const holdsFile = (key: string): boolean => holders.has(key);
+
 class DraftFiles {
   private files: readonly PendingFile[] = [];
   /** 最後に残した（読んだ）添付（自分の書き換えを読み直さない・残せなかったときにチップを消さない） */
@@ -77,7 +80,8 @@ class DraftFiles {
     const own = this.files.filter((f) => !f.attachment && !f.elsewhere);
     const kept = own.filter((f) => has(waiting, f.key) || !has(this.waiting, f.key));
     for (const f of own) if (!kept.includes(f)) this.release(f.key);
-    const others = waiting.filter((w) => !kept.some((f) => f.key === w.key));
+    const done = this.files.filter((f) => f.attachment);
+    const others = waiting.filter((w) => ![...kept, ...done].some((f) => f.key === w.key));
     return [...kept, ...others.map((w) => ({ key: w.key, file: new File([], w.name, { type: w.mime }), elsewhere: w, ...(w.error === undefined ? {} : { error: w.error }) }))];
   }
 
@@ -142,6 +146,8 @@ class DraftFiles {
       const now = this.draft.read();
       this.seen = now.attachments;
       this.waiting = now.waiting ?? NO_WAITING;
+      // 保存がいっぱいで、終わった添付の印が店に残ったら、まだ持っていることにする（手放すと、続いていない印として失敗にされる。次に書けたときに印ごと消える）
+      for (const f of next) if (this.waiting.some((w) => w.key === f.key)) holders.set(f.key, this);
     }
     this.follow(next.some((f) => !f.attachment));
     this.changed.emit();

@@ -73,7 +73,7 @@ test("戻した下書きのタブがほかのウィンドウにあれば、重�
   const { publish, rest, timers } = start();
   useTestContributions([popoutKinds.item(chatsKind)]);
   const route = { kind: "chats", panel: PANEL, key: KEY, projectId: 7 } as const;
-  onTestFinished(startDraftWindows({ here: MAIN_WINDOW_ID, bus: fakeWindows().join(), popouts: { open: () => [{ id: popoutPath(route), route }], subscribe: () => () => {} } }));
+  onTestFinished(startDraftWindows({ here: MAIN_WINDOW_ID, bus: fakeWindows().join(), popouts: { open: () => [{ id: popoutPath(route), route }], subscribe: () => () => {} }, onLeave: () => () => {} }));
   publish(toScreen());
   await pass(timers);
   assert.deepEqual([rest.size, kinds()], [0, []]);

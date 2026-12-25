@@ -9,7 +9,7 @@ import { failingGit } from "@/foundation/core/testing/failingGit";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { cutOffWorktree, releaseCutOff } from "./cutOff";
 import { branchMatcher } from "./reads";
-import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir, worktreeRootFor } from "./worktrees";
+import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, goneRecordProblem, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir, worktreeRootFor } from "./worktrees";
 
 test("deepestWorkplace: いちばん深い作業場所。末尾の / や似た名前のフォルダで間違えない", () => {
   const wps = [{ path: "/r/app" }, { path: "/r/app/.wt/feat" }, { path: "/r/app-2" }];
@@ -113,6 +113,7 @@ test("新しいワークツリーの名前: 置き場所に、フォルダのな
   const root = await worktreeRootFor(dir, "feat/b");
   git("worktree", "add", "-q", "-b", "other", root);
   assert.match((await newWorktreeProblem(dir, "feat/b")) ?? "", /フォルダがもうあります/);
+  assert.equal(await goneRecordProblem(dir, "feat/b"), null);
   fs.renameSync(root, `${root}-moved`);
   assert.match((await newWorktreeProblem(dir, "feat/b")) ?? "", /「other」のワークツリーの記録がありますが.*worktree repair/);
   assert.ok(git("worktree", "list").includes(root));

@@ -6,6 +6,7 @@ import { worktreeBaseLabel } from "@shared/foundation/worktreeBase";
 import { CommandError, runCommand } from "@/foundation/core/system/exec";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { noteAdded, noteEnvStarted, unfinishedProblem } from "@/foundation/core/workplace/cutOff";
+import { folderStateOf } from "@/foundation/core/workplace/folderState";
 import { git } from "@/foundation/core/workplace/git";
 import type { WorktreeHow, WorktreeMaking } from "@/foundation/core/workplace/kit";
 import { assertBranchName, branchMatcher, gitPrefix, hasRef, isIgnored, shaOf } from "@/foundation/core/workplace/reads";
@@ -82,8 +83,8 @@ export async function addWorktree(repo: string, branch: string, { origin, onlyNe
   if (origin && origin.takes !== exists) throw new Conflict(originChanged(branch));
   const existing = (await listWorktrees(repo, { fresh: true })).find((w) => w.root === target);
   const there = await fs.stat(target).catch(() => null);
-  // ロックした記録には、フォルダがなくても prunable が付かない
-  if (existing && there && existing.branch === branch && !existing.prunable) {
+  // ロックした記録には、フォルダがなくても、ふつうのフォルダに替わっていても prunable が付かない
+  if (existing && there && existing.branch === branch && (await folderStateOf(repo, target)) === "present") {
     const problem = await unfinishedProblem(repo, existing);
     if (problem) throw new Conflict(problem);
     return { list: await listWorktrees(repo), how: "reused" };

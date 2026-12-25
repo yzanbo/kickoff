@@ -22,6 +22,15 @@ interface HintInput {
 export const autoWaitOf = ({ waiting, note_wait }: Pick<QueueState, "waiting" | "note_wait">): string | null =>
   waiting === "note" ? note_wait : waiting === "workplace" ? "作業場所の片付けが終わったら" : null;
 
+/**
+ * 見出しの案内の分かれ道のうち、コアの様子から決まるもの（asking: 起動したときの確かめで送信待ちを聞いている・editingNext: 1 件目を書き直す欄が見えている・paused: 止めている）。
+ * held に作業場所の片付けは入れない（人が決めるものはなく、済めば送るので autoWait）。readyForEdit は、保存すれば送れるときだけ（ノートの準備などを待つ間は、保存しても送らない）
+ */
+export function headStateOf(queue: Pick<QueueState, "waiting" | "note_wait" | "waiting_edit">, { asking, editingNext, busy, paused }: { asking: boolean; editingNext: boolean; busy: boolean; paused: boolean }): Required<Pick<HintInput, "held" | "autoWait" | "readyForEdit">> {
+  const autoWait = autoWaitOf(queue);
+  return { held: asking || queue.waiting === "trust", autoWait, readyForEdit: autoWait === null && editingNext && queue.waiting_edit && !busy && !paused };
+}
+
 /** 1 件目が予約の案内（詳しい理由とボタンは予約の行にある。作業中は、いまの作業が終わっても進まないときだけ） */
 function reservationHint(head: QueuedMessage | undefined, busy: boolean, follows: boolean | undefined): string | null {
   if (!head || !isMoveRow(head)) return null;

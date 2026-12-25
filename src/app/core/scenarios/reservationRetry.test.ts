@@ -153,3 +153,35 @@ test("フォルダを消したワークツリーの記録が置き場所にあ�
     assert.equal(await untilPlaced(t, chat.id), folder);
   }
 });
+
+test("もうあるブランチを取り出す新しいチャット: ロックした記録だけが残っていたら直し方を、置き場所に別のフォルダがあればそのことを、予約を受ける前に伝える", async () => {
+  const t = setup({ features: ["workplaceMove", "terminal", "worktrees", "childChats"] });
+  const repo = t.project.repo_path;
+  gitRepo({ dir: repo, files: { "a.txt": "a\n" } });
+  const git = gitIn(repo);
+  const folder = await worktreePathFor(repo, "feat/old");
+  git("worktree", "add", "-q", "-b", "feat/old", folder);
+  git("worktree", "lock", folder);
+  fs.rmSync(folder, { recursive: true });
+  const start = async () => errorOf(await t.api("POST /api/projects/:projectId/chats", { params: { projectId: t.project.id }, body: { text: "直して", new_worktree_branch: "feat/old" } })) ?? "";
+  assert.match(await start(), /「feat\/old」のワークツリーの記録がありますが、フォルダが見つかりません.*worktree repair.*履歴の画面/);
+  fs.mkdirSync(folder);
+  assert.match(await start(), /ワークツリーを置くフォルダに、Git のワークツリーでないものがあります/);
+  assert.equal(t.store.chats.list().length, 0);
+});
+
+test("もうあるブランチの予約をやり直すとき、用意の済んだワークツリーはそのまま使い、用意の途中のものは作り直す", async () => {
+  const t = setup({ features: ["workplaceMove", "terminal", "worktrees", "childChats"] });
+  const repo = t.project.repo_path;
+  gitRepo({ dir: repo, files: { "a.txt": "a\n" } });
+  const branch = "feat/old";
+  const folder = await worktreePathFor(repo, branch);
+  gitIn(repo)("worktree", "add", "-q", "-b", branch, folder);
+  const to = { kind: "new" as const, branch, base: { kind: "checkout" as const } };
+  const retry = newReservation({ to: { ...to, path: folder, label: branch }, from: null, carry: false, new_chat: true, move_only: false });
+  const planned = async (ready: boolean) => {
+    const work = { branch, folder, how: "checked_out" as const, sha: null, ready, mark: null, carry: null };
+    return (await planReservedMove({ reservedFolders: () => new Set(), now: () => 0 }, t.project, null, { to, carry: false }, { ...retry, work })).to;
+  };
+  assert.deepEqual([(await planned(true)).kind, (await planned(false)).kind, (await planned(true)).path], ["existing", "new", folder]);
+});

@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { cutOffWorktree, envStarted, releaseCutOff, touchedByOthers } from "@/foundation/core/workplace/cutOff";
 import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { CommandError } from "@/foundation/core/system/exec";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { until } from "@/foundation/core/testing/until";
@@ -96,9 +97,21 @@ test("作る直前に、置き場所がほかのもの（ふつうのフォル�
       plans.push(plan);
       if (plan) block(folderOf("new"), git);
     };
-    await assert.rejects(addWorktree(repo, "new", { making: { onMaking } }), /already exists/);
+    await assert.rejects(addWorktree(repo, "new", { making: { onMaking } }), CommandError);
     assert.deepEqual([plans, git("branch", "--list", "new").trim()], [[{ how: "branched", sha: head }], "new"]);
   }
+});
+
+test("取り出している間に Git が止められたら（何も出さず、終了コードもない）、断られたことにせず、作りかけは自分のものと伝えたままにする", async () => {
+  const { repo, git, head, folderOf } = repoWithModules();
+  git("branch", "old");
+  // 取り出しの変換の中から、取り出している git と、それを動かしている git worktree add を止める
+  fs.mkdirSync(path.join(repo, ".git", "info"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".git", "info", "attributes"), "a.txt filter=stop\n");
+  git("config", "filter.stop.smudge", "kill -9 $(ps -o ppid= -p $PPID) $PPID");
+  const plans: unknown[] = [];
+  await assert.rejects(addWorktree(repo, "old", { making: { onMaking: (plan) => plans.push(plan) } }), (e: unknown) => e instanceof CommandError && e.stdout === "" && e.code === null);
+  assert.deepEqual([plans, fs.existsSync(folderOf("old"))], [[{ how: "checked_out", sha: head }], true]);
 });
 
 test("作る直前に、ほかが同じ名前のブランチを作っていたら断り、何も作っていないと伝え直す", async () => {
@@ -124,7 +137,7 @@ test("作る直前に、ほかが同じ場所へ同じブランチを取り出�
     git("worktree", "add", "-q", root, "old");
     fs.writeFileSync(path.join(root, "mine.txt"), "自分の");
   };
-  await assert.rejects(addWorktree(repo, "old", { making: { onMaking } }), /already exists/);
+  await assert.rejects(addWorktree(repo, "old", { making: { onMaking } }), CommandError);
   assert.deepEqual(plans, [{ how: "checked_out", sha: head }, null]);
   assert.equal(await touchedByOthers(repo, root, { sha: head, cut: null, own: () => false }), true);
 });
@@ -151,6 +164,9 @@ test("フォルダのなくなった記録がロックされていても、使�
   git("worktree", "lock", folderOf("new"));
   fs.renameSync(folderOf("new"), `${folderOf("new")}-moved`);
   await assert.rejects(addWorktree(repo, "new"), /記録がありますが、フォルダが見つかりません/);
+  // 空いた所にふつうのフォルダができていても、Git のワークツリーではないので使わない
+  fs.mkdirSync(folderOf("new"));
+  await assert.rejects(addWorktree(repo, "new"), /フォルダがすでにあります/);
 });
 
 test("実行環境のファイルを書き始める前に、書き始めた印を付ける（印のない間の .env は、ほかの誰かが置いたもの）", async () => {

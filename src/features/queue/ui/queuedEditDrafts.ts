@@ -1,4 +1,5 @@
 // 送信待ちの書き直しの書きかけの店（保存は queue の queuedEdits。チャットごと・指示の ID ごと）
+import type { QueuedMessage } from "@shared/chat/types";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
 import { draftFiles, keyedDraft, type ComposerDraft } from "@/features/composer/ui";
 import { storage } from "./storage";
@@ -17,6 +18,12 @@ export function writeQueuedEdits(chatId: number, change: (prev: QueuedEdits) => 
   writeSetting(settingOf(chatId), next);
   for (const [id, { opened }] of Object.entries(prev)) if (next[id]?.opened !== opened) draftFiles(queuedFilesDraft(chatId, id, opened)).clear();
 }
+
+/** messages の書き直す欄を開いたもの（もう開いているものは、書いている途中の文のまま）。opened は開くたびに新しくする（前に開いた欄の途中の添付が、終わったあとに入らないように） */
+export const openEdits = (prev: QueuedEdits, messages: readonly QueuedMessage[]): QueuedEdits => ({
+  ...prev,
+  ...Object.fromEntries(messages.filter((m) => !prev[m.id]).map((m) => [m.id, { text: m.text, attachments: m.attachments, added: [], opened: crypto.randomUUID() }])),
+});
 
 /**
  * その指示の書き直しの欄で足した添付を、入力欄の下書きの店の形にしたもの（useDraftFiles に渡す。アップロードの途中で欄が外れても、

@@ -10,7 +10,7 @@ import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowI
 import { createCell } from "@/foundation/ui/store";
 import { addTabBehind, allPanels, closeTab, dispatchPanel, newChatTab, parsePanelKey, restorePanelTabs, subscribePanels, type PanelTab } from "@/features/panel/ui";
 import { chatsPanel } from "@/features/chat/ui";
-import { cutUploadsOf, discardNewChatDraft, isBlankDraft, newChatDraft, readNewChatDrafts, subscribeNewChatDrafts } from "@/features/composer/ui";
+import { cutUploads, discardNewChatDraft, holdsFile, isBlankDraft, newChatDraft, readNewChatDrafts, subscribeNewChatDrafts } from "@/features/composer/ui";
 import { draftTabPlaces, type DraftTabPlace } from "@/features/chatPanel/ui/panelFollow";
 import { draftBecameChat } from "./draftSent";
 
@@ -173,12 +173,19 @@ interface DraftWindowsEnv {
   bus: WindowBus;
   /** 開いている別ウィンドウの一覧 */
   popouts: { open(): readonly OpenPopout[]; subscribe(listener: () => void): () => void };
+  /** このウィンドウが閉じる（読み込み直す）間際に呼ぶ */
+  onLeave(listener: () => void): () => void;
 }
 
-const realEnv = (): DraftWindowsEnv => ({ here: thisWindowId(), bus: windowBus, popouts: { open: openPopouts, subscribe: subscribeOpenPopouts } });
+function onPageHide(listener: () => void): () => void {
+  window.addEventListener("pagehide", listener);
+  return () => window.removeEventListener("pagehide", listener);
+}
+
+const realEnv = (): DraftWindowsEnv => ({ here: thisWindowId(), bus: windowBus, popouts: { open: openPopouts, subscribe: subscribeOpenPopouts }, onLeave: onPageHide });
 
 /** 下書きの置き場所をウィンドウの間でそろえ始める（どのウィンドウも、パネルの店を入れたあとに 1 回）。やめるときは返り値を呼ぶ */
-export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = realEnv()): () => void {
+export function startDraftWindows({ here, bus, popouts, onLeave }: DraftWindowsEnv = realEnv()): () => void {
   inPopout = here !== MAIN_WINDOW_ID;
   // このウィンドウが自分で戻したもの（起動したとき・別ウィンドウが閉じたとき）。外してよいのはこれだけ（利用者が自分で移してきたタブは、行き違いに届いた古い知らせでは外さない）
   const returned = inPopout ? new Set<string>() : restoreDraftTabs();
@@ -186,8 +193,9 @@ export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = real
   // 閉じたウィンドウの分は捨てる（同じ ID で開き直したウィンドウに、前の分を当てない）
   const told = new Map<string, readonly string[]>();
   let open: readonly OpenPopout[] = [];
-  // 読み込み直す前のこのウィンドウが始めたアップロードは、もう終わらない
-  cutUploadsOf((window) => window === here);
+  // このウィンドウの印なのにファイルを持っていないもの（読み込み直す前に始めた・終わったあとに、ほかのウィンドウの古い書き込みで印だけが戻った）は、待っても入らない
+  const cutLost = () => cutUploads(({ key, window }) => window === here && !holdsFile(key));
+  cutLost();
   // 一覧と知らせは別の道で届き、どちらが先になるかは決まっていないので、どちらが届いても同じ計算をする
   const refresh = () => {
     const before = open;
@@ -204,9 +212,13 @@ export function startDraftWindows({ here, bus, popouts }: DraftWindowsEnv = real
     closeTabsOfGoneDrafts(),
     popouts.subscribe(() => {
       refresh();
-      // 閉じたウィンドウのアップロードも終わらない（一覧が届いてから見る。届く前は、どの別ウィンドウも閉じて見える）
-      if (!inPopout) cutUploadsOf((window) => window !== here && !popouts.open().some((w) => w.id === window));
+      // 閉じる間際に知らせられなかった（落ちた）別ウィンドウのアップロードも終わらない（一覧が届いてから見る。届く前は、どの別ウィンドウも閉じて見える）。
+      // メインのウィンドウは一覧にないので、別ウィンドウからは閉じたか分からない（次に開いたメインが cutLost で失敗にする）
+      cutUploads(({ window }) => window !== here && window !== MAIN_WINDOW_ID && !popouts.open().some((w) => w.id === window));
     }),
+    subscribeNewChatDrafts(cutLost),
+    // メインのウィンドウを閉じていても、残ったウィンドウが待ち続けないように、閉じるウィンドウが自分の分を失敗にしておく
+    onLeave(() => cutUploads(({ window }) => window === here)),
     bus.on("windowDrafts", ({ window, keys }) => {
       told.set(window, keys);
       refresh();

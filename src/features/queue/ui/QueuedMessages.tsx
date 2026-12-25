@@ -13,7 +13,7 @@ import { QueuedPauseNotice } from "./QueuedPauseNotice";
 import { QueuedSendingRow } from "./QueuedSendingRow";
 import { QueueActionsContext, type QueueActions } from "./queueContext";
 import { queuedListItems, queuedShape } from "./queuedListModel";
-import { autoWaitOf } from "./queuedHint";
+import { headStateOf } from "./queuedHint";
 import { useQueue } from "./useQueue";
 import { useQueueDrag } from "./useQueueDrag";
 import { useQueuedEdits } from "./useQueuedEdits";
@@ -110,9 +110,8 @@ export function QueuedMessages({
   const actions: QueueActions = { chatId, c, view, selection, edit, dnd, open: () => setCollapsed(false), ask };
   // 次に送る指示（1 件目）を書き直していて、作業は終わり、コアが書き直しが終わる（保存・やめる・一覧をたたむ）のを待っている = 送信の準備ができている。
   // 案内は見出しに 1 か所だけ出す（送れなかったなど、ほかの理由で止まっているとき・作業中は出さない）
-  // ノートの準備・作業場所の片付けを待つ間は、書き直しを保存しても送らないので、待つ理由のほうを出す
-  const autoWait = autoWaitOf(queue);
-  const readyForEdit = autoWait === null && !collapsed && messages.length > 0 && Boolean(edit.edits[messages[0].id]) && queue.waiting_edit && !busy && !view.paused;
+  const editingNext = !collapsed && messages.length > 0 && Boolean(edit.edits[messages[0].id]);
+  const { held, autoWait, readyForEdit } = headStateOf(queue, { asking: resume !== null, editingNext, busy, paused: view.paused });
 
   return (
     <QueueActionsContext.Provider value={actions}>
@@ -133,7 +132,7 @@ export function QueuedMessages({
           overflowing={overflowing}
           sending={sending.length}
           readyForEdit={readyForEdit}
-          held={resume !== null || queue.waiting === "trust"}
+          held={held}
           autoWait={autoWait}
         />
         {reserved && <ReservationRow message={reserved} index={messages.indexOf(reserved)} count={messages.length} busy={busy} queue={queue} alone />}

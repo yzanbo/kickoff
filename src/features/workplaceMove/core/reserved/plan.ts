@@ -7,6 +7,7 @@ import { workdirOf, type PlannedMove } from "@/features/chat/core/index";
 import { keepBase } from "@/features/workplaceMove/core/moveBase";
 import { CARRY_ONLY_NEW, otherPlace, requireCarriable, workplaceMoveRefusal, type WorkplaceUserMoveDeps } from "@/features/workplaceMove/core/userMove";
 import { Invalid } from "@/foundation/core/errors";
+import { folderStateOf } from "@/foundation/core/workplace/folderState";
 import { caseTwinProblem, hasRef, shaOf } from "@/foundation/core/workplace/reads";
 import { branchHolder, goneRecordProblem, newWorktreeProblem, worktreePathFor, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import { readWork } from "./work";
@@ -18,8 +19,13 @@ async function checkoutPlace(repo: string, branch: string, unfinished: boolean):
   if (!(await hasRef(repo, localRef(branch)))) throw new Invalid(`ブランチ「${branch}」が見つかりません。作業場所を選び直してください`);
   const holder = await branchHolder(repo, branch);
   if (!holder || holder.prunable) return null;
-  // 使い始めてよいか（途中で止まって欠けたファイルがないか）は、移す先として見るときに確かめる（otherPlace）
-  if (holder.root === (await worktreeRootFor(repo, branch))) return unfinished ? null : holder.path;
+  if (holder.root === (await worktreeRootFor(repo, branch))) {
+    // ロックした記録には prunable が付かないので、フォルダを見る（ないなら、呼び出し側の goneRecordProblem が直し方を出す）
+    const state = unfinished ? "missing" : await folderStateOf(repo, holder.root);
+    if (state === "replaced") throw new Invalid(`ワークツリーを置くフォルダに、Git のワークツリーでないものがあります: ${holder.root}`);
+    // 使い始めてよいか（途中で止まって欠けたファイルがないか）は、移す先として見るときに確かめる（otherPlace）
+    return state === "missing" ? null : holder.path;
+  }
   throw new Invalid(`ブランチ「${branch}」は${holder.main ? "本体" : `ワークツリー（${holder.root}）`}で使っているので、取り出せません。別の名前にしてください`);
 }
 

@@ -1,15 +1,15 @@
 // 新しいチャットの下書きの添付を、2 つのウィンドウから見たとき（アップロードしているウィンドウと、名前だけを見るウィンドウ）
 import assert from "node:assert/strict";
-import { test, vi } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
 import { makeAttachment } from "@shared/chat/testing";
 import type { Attachment } from "@shared/chat/types";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { draftMoved, memoryDraft } from "./composerDraft";
 import { chipOf, draftFiles, hasUploading, type PendingFile } from "./draftFiles";
-import { createNewChatDraft, cutUploadsOf, discardNewChatDraft, isBlankDraft, newChatComposerDraft, newChatDraft } from "./newChatDrafts";
+import { createNewChatDraft, cutUploads, cutWaiting, discardNewChatDraft, isBlankDraft, newChatComposerDraft, newChatDraft } from "./newChatDrafts";
 
-installMemoryStorage();
+const { local } = installMemoryStorage();
 
 const settled = () => new Promise<void>((done) => setImmediate(done));
 const look = (files: readonly PendingFile[]) => files.map((f) => f.attachment?.id ?? f.error ?? `途中:${f.file.name}`);
@@ -97,9 +97,9 @@ test("自分のアップロードがなくなるのを待つ側は、ほかの�
 
 test("アップロードしていたウィンドウがなくなったら失敗にする。まだ動いていて終わったら、添付に入れる", async () => {
   const { there, finish, key } = twoWindows();
-  cutUploadsOf((window) => window !== MAIN_WINDOW_ID);
+  cutUploads(({ window }) => window !== MAIN_WINDOW_ID);
   assert.deepEqual(look(there.list()), ["途中:図.png"]);
-  cutUploadsOf((window) => window === MAIN_WINDOW_ID);
+  cutUploads(({ window }) => window === MAIN_WINDOW_ID);
   assert.deepEqual([hasUploading(there.list()), look(there.list())], [false, ["アップロードが途中で切れました。もう一度付けてください"]]);
   await finish();
   assert.deepEqual([look(there.list()), newChatDraft(key)?.waiting], [["図"], undefined]);
@@ -115,4 +115,33 @@ test("別の下書きへ移すと、このウィンドウの途中の添付は�
   draftMoved(newChatComposerDraft(to), plain);
   await finish();
   assert.deepEqual([newChatDraft(to)?.waiting, plain.read().attachments.map((a) => a.id)], [undefined, ["図"]]);
+});
+
+test("ほかのウィンドウの途中の添付の印は、自分の添付を足しても書いてあったまま（大きさも、始めたウィンドウも）", () => {
+  const { key, there } = twoWindows();
+  const before = newChatDraft(key)!.waiting![0]!;
+  there.add(new File([], "表.csv"), () => new Promise(() => {}));
+  assert.deepEqual([before.size, newChatDraft(key)!.waiting!.find((w) => w.key === before.key)], [1, before]);
+});
+
+test("保存がいっぱいで印を残せなかった途中の添付は、そのあとほかのウィンドウが添付を足しても、外したことにしない", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => void vi.restoreAllMocks());
+  const key = `new:w${++seq}`;
+  createNewChatDraft(key, { projectId: 1 });
+  vi.spyOn(local, "setItem").mockImplementation(() => {
+    throw new Error("QuotaExceededError");
+  });
+  const here = draftFiles(newChatComposerDraft(key));
+  here.add(new File(["x"], "図.png"), () => new Promise(() => {}));
+  assert.deepEqual([look(here.list()), newChatDraft(key)?.waiting], [["途中:図.png"], undefined]);
+  vi.restoreAllMocks();
+  draftFiles({ ...newChatComposerDraft(key) }).add(new File([], "表.csv"), () => new Promise(() => {}));
+  assert.deepEqual(look(here.list()).sort(), ["途中:図.png", "途中:表.csv"].sort());
+});
+
+test("アップロードが続いていないものを失敗にするとき、もう失敗しているものの理由は変えない", () => {
+  const file = { key: "a", name: "図.png", mime: "image/png", size: 1, window: "w" };
+  const [failed, cut] = cutWaiting([{ ...file, error: "大きすぎます" }, file], () => true);
+  assert.deepEqual([failed?.error, cut?.error], ["大きすぎます", "アップロードが途中で切れました。もう一度付けてください"]);
 });
