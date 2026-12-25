@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { relayMessage } from "@shared/chat/prompts";
-import { isStopHint, nextQueuedText, queuedHint } from "./queuedHint";
+import { autoWaitOf, isStopHint, nextQueuedText, queuedHint } from "./queuedHint";
 import { newReservation, type MoveReservation } from "@shared/chat/reservation";
 import type { QueuedMessage } from "@shared/chat/types";
 import { makeQueuedMessage } from "@shared/chat/testing";
@@ -50,9 +50,16 @@ test("送信待ちの案内: 起動したときの確かめを待っている間
 });
 
 test("送信待ちの案内: ノートの準備を待つ間は、書き直しの途中でも待つ理由を伝える（保存しても送らないため）。確かめを待つ間は、そちらが先", () => {
-  const noteWait = "話者の分析が終わったら";
-  assert.equal(queuedHint(noStops, { busy: false, collapsed: true, readyForEdit: true, noteWait }), "話者の分析が終わったら送ります");
-  assert.equal(queuedHint(noStops, { busy: false, collapsed: false, held: true, noteWait }), "決めるまで送りません");
+  const autoWait = "話者の分析が終わったら";
+  assert.equal(queuedHint(noStops, { busy: false, collapsed: true, readyForEdit: true, autoWait }), "話者の分析が終わったら送ります");
+  assert.equal(queuedHint(noStops, { busy: false, collapsed: false, held: true, autoWait }), "決めるまで送りません");
+});
+
+test("autoWaitOf: 済めば自動で送るのは、ノートの準備と作業場所の片付けを待つときだけ（信頼などの、人が決めるものは入れない）", () => {
+  const note_wait = "話者の分析が終わったら";
+  assert.equal(autoWaitOf({ waiting: "note", note_wait }), note_wait);
+  assert.equal(autoWaitOf({ waiting: "workplace", note_wait: null }), "作業場所の片付けが終わったら");
+  for (const waiting of ["trust", "paused", "reservation", null] as const) assert.equal(autoWaitOf({ waiting, note_wait: null }), null);
 });
 
 test("1 件目が作業場所を移す予約なら、用意中か答えを待っているかを伝える（止めているときと、作業が終われば進むときは、いつもの案内。移すだけの予約は移す先を名前にする）", () => {

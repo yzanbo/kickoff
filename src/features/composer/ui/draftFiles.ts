@@ -33,11 +33,18 @@ export const uploadedOf = (files: readonly PendingFile[]): Attachment[] => files
 /** アップロードの途中のものがあるか */
 export const hasUploading = (files: readonly PendingFile[]): boolean => files.some((f) => !f.attachment && f.error === undefined);
 
+/**
+ * チップに出すもの: 保存できたら保存した添付（大きさは保存したもの。チャットの記録は中身をあとから作るので、選んだ時点では 0。画像のサムネイルを保存先から出せる）。
+ * まだなら選んだファイルの名前と大きさ（ほかのウィンドウのものは、店に残した大きさ。ここにあるファイルは空）
+ */
+export const chipOf = ({ attachment, elsewhere, file }: PendingFile): Attachment | Pick<Attachment, "name" | "mime" | "size"> =>
+  attachment ?? { name: file.name, mime: file.type, size: elsewhere?.size ?? file.size };
+
 const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** 店に残す、まだ入っていない添付（ほかのウィンドウのものは、書いてあったまま） */
 const waitingOf = (files: readonly PendingFile[]): WaitingFile[] =>
-  files.flatMap((f) => (f.attachment ? [] : [f.elsewhere ?? { key: f.key, name: f.file.name, mime: f.file.type, window: thisWindowId(), ...(f.error === undefined ? {} : { error: f.error }) }]));
+  files.flatMap((f) => (f.attachment ? [] : [f.elsewhere ?? { key: f.key, name: f.file.name, mime: f.file.type, size: f.file.size, window: thisWindowId(), ...(f.error === undefined ? {} : { error: f.error }) }]));
 
 /** アップロードの途中・失敗した添付を、いま持っている並び（書きかけを移すと替わる。外したら消える） */
 const holders = new Map<string, DraftFiles>();

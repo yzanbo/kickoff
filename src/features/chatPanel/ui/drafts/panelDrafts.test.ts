@@ -78,7 +78,7 @@ test("下書きを別のプロジェクトへ移すと、ほかのウィンド�
   // このウィンドウのアップロードもあり、そちらは付いていく
   const own = Promise.withResolvers<Attachment>();
   draftFiles(newChatComposerDraft(key)).add(new File([], "表.csv"), () => own.promise);
-  patchNewChatDraft(key, { waiting: [...(draftOf(key)?.waiting ?? []), { key: "図", name: "図.png", mime: "image/png", window: "win" }] });
+  patchNewChatDraft(key, { waiting: [...(draftOf(key)?.waiting ?? []), { key: "図", name: "図.png", mime: "image/png", size: 1, window: "win" }] });
   moveDraftToProject({ panel: "kanban:7", key }, 8);
   const [moved] = keys("kanban:8");
   const files = draftFiles(newChatComposerDraft(moved)).list();

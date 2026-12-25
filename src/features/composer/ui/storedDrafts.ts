@@ -7,12 +7,13 @@ import { PROVIDER_IDS, type ChatOptions, type ProviderId } from "@shared/setting
 
 export const NO_ATTACHMENTS: readonly Attachment[] = [];
 
-/** 下書きにまだ入っていない添付（アップロードの途中か、失敗）。ファイルは始めたウィンドウだけが持つので、ほかのウィンドウには名前だけを見せる（draftFiles.ts） */
+/** 下書きにまだ入っていない添付（アップロードの途中か、失敗）。ファイルは始めたウィンドウだけが持つので、ほかのウィンドウには名前と大きさだけを見せる（draftFiles.ts） */
 export interface WaitingFile {
   /** チップのキー */
   key: string;
   name: string;
   mime: string;
+  size: number;
   /** アップロードしているウィンドウの ID（thisWindowId） */
   window: string;
   /** 失敗した理由（なければ途中） */
@@ -83,9 +84,9 @@ function parseWaiting(value: unknown): WaitingFile[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((v: unknown): WaitingFile[] => {
     if (!isRecord(v)) return [];
-    const { key, name, mime, window, error } = v;
-    if (typeof key !== "string" || typeof name !== "string" || typeof mime !== "string" || typeof window !== "string") return [];
-    return [{ key, name, mime, window, ...(typeof error === "string" ? { error } : {}) }];
+    const { key, name, mime, size, window, error } = v;
+    if (typeof key !== "string" || typeof name !== "string" || typeof mime !== "string" || typeof size !== "number" || typeof window !== "string") return [];
+    return [{ key, name, mime, size, window, ...(typeof error === "string" ? { error } : {}) }];
   });
 }
 

@@ -254,7 +254,7 @@ test.each(["先に知らせ", "先にタブ"])("移した先の別ウィンド�
 });
 
 /** window のウィンドウが、下書き key の添付をアップロードしている途中 */
-const uploadingIn = (key: string, window: string) => patchNewChatDraft(key, { waiting: [{ key: `${key}:図`, name: "図.png", mime: "image/png", window }] });
+const uploadingIn = (key: string, window: string) => patchNewChatDraft(key, { waiting: [{ key: `${key}:図`, name: "図.png", mime: "image/png", size: 1, window }] });
 const failed = (key: string) => newChatDraft(key)?.waiting?.map((w) => w.error !== undefined);
 
 test("アップロードの途中で別ウィンドウが閉じたら、添付だけの下書きも消さずに戻し、失敗と見せる。ほかのウィンドウの途中のものは変えない", () => {

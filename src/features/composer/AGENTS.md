@@ -17,7 +17,7 @@
 - 送信ボタンの右のボタン（`ComposerSend.sendMenu`。右クリックも同じ）は置く側が渡すほかの送り先（チャットの画面は「子チャット」）。確かめでやめたら `SendCancelled`（失敗を出さない）。送れない理由 `blocked` があればどれも送らない。
 - ピルの一覧は開いたときだけ呼ぶ関数で渡し、言葉は `ChipWord`・`.chip-detail`・`.chip-short-icon` の形（狭いとアイコンと数だけ）。
 - 選択は `useChatOptions`。モデルに合わない選択は描くときに `fitChatOptions` で外す。Fast は対応が分からない間、希望を消さず実行にも渡さない。
-- 添付は選んだ時点でアップロードし、送るか外すまで残す（途中・失敗は残す先ごとの `draftFiles` が持ち、新しいチャットは名前を `waiting` に残す。`mergeAttachments` で入れ替え、チップは `AttachmentChip`）。ほかのチャットを読ませるのは「参照」。
+- 添付は選んだ時点でアップロードし、送るか外すまで残す（途中・失敗は残す先ごとの `draftFiles` が持ち、新しいチャットは名前などを `waiting` に残す。`mergeAttachments` で入れ替え、チップは `AttachmentChip`）。ほかのチャットを読ませるのは「参照」。
 - 高さは CSS（`field-sizing: content`）で伸ばす。`compact` のクラスは送信待ち・ピルの列にも付ける。
 
 ## 落とし穴

@@ -109,12 +109,12 @@ test("残した下書きの新しいワークツリー: 決めた元ごと戻し
 });
 
 test("保存: アップロードの途中・失敗した添付も残し、形の合わないものは捨てる（なければ項目ごと持たない）", () => {
-  const ok = { key: "f1", name: "図.png", mime: "image/png", window: "main" };
+  const ok = { key: "f1", name: "図.png", mime: "image/png", size: 3, window: "main" };
   const read = (waiting: unknown) => {
     local.setItem(storage.settings.newChatDrafts.key, JSON.stringify([{ key: "new:w", projectId: 1, waiting }]));
     return newChatDraft("new:w");
   };
-  assert.deepEqual(read([ok, { ...ok, error: "送れません" }, { ...ok, window: 1 }, null])?.waiting, [ok, { ...ok, error: "送れません" }]);
+  assert.deepEqual(read([ok, { ...ok, error: "送れません" }, { ...ok, window: 1 }, { ...ok, size: "3" }, null])?.waiting, [ok, { ...ok, error: "送れません" }]);
   for (const bad of ["x", [], [{}]]) assert.equal("waiting" in read(bad)!, false);
   local.removeItem(storage.settings.newChatDrafts.key);
 });

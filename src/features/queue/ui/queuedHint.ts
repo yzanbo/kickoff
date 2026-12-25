@@ -8,15 +8,19 @@ import { behindReservation } from "@shared/chat/queueHold";
 /**
  * 案内の分かれ道に使うもの（busy: 作業中・readyForEdit: 次に送る指示を書き直していて送信の準備ができている・
  * held: 入力欄の上の確かめで決めるまで送らない = 起動したときの確かめで送信待ちを聞いている・プロジェクトの信頼で留めている・
- * noteWait: ノートの準備を待って留めている間の、「〇〇が終わったら」までの文・head: 1 件目。作業場所を移す予約なら、待っている理由は予約の行に出す）
+ * autoWait: 済めば自動で送るものを待って留めている間の、「〇〇が終わったら」までの文（autoWaitOf）・head: 1 件目。作業場所を移す予約なら、待っている理由は予約の行に出す）
  */
 interface HintInput {
   busy: boolean;
   readyForEdit?: boolean;
   held?: boolean;
-  noteWait?: string | null;
+  autoWait?: string | null;
   head?: QueuedMessage;
 }
+
+/** 人が何もしなくても、済めば送るものを待っているなら、「〇〇が終わったら」までの文（ノートの準備・作業場所の片付け。ほかは null） */
+export const autoWaitOf = ({ waiting, note_wait }: Pick<QueueState, "waiting" | "note_wait">): string | null =>
+  waiting === "note" ? note_wait : waiting === "workplace" ? "作業場所の片付けが終わったら" : null;
 
 /** 1 件目が予約の案内（詳しい理由とボタンは予約の行にある。作業中は、いまの作業が終わっても進まないときだけ） */
 function reservationHint(head: QueuedMessage | undefined, busy: boolean, follows: boolean | undefined): string | null {
@@ -31,11 +35,11 @@ function reservationHint(head: QueuedMessage | undefined, busy: boolean, follows
  * 送信待ちの見出しの短い案内（実行中はいつも 1 件なので数えない。件数は見出しだけに出し、ボタンでくり返さない）。
  * 畳んでいても、どこで止まるか（一時停止の位置）が分かるよう、短い文で出す
  */
-export function queuedHint({ paused, stops, reserved_follows }: Pick<QueueState, "paused" | "stops" | "reserved_follows">, { busy, collapsed, readyForEdit = false, held = false, noteWait = null, head }: HintInput & { collapsed: boolean }): string {
+export function queuedHint({ paused, stops, reserved_follows }: Pick<QueueState, "paused" | "stops" | "reserved_follows">, { busy, collapsed, readyForEdit = false, held = false, autoWait = null, head }: HintInput & { collapsed: boolean }): string {
   const stopIndex = stops[0] ?? -1;
   // 詳しくは入力欄の上の確かめ（RestartResumeConfirm・TrustConfirm）に出すので、見出しは短く
   if (held) return "決めるまで送りません";
-  if (noteWait) return `${noteWait}送ります`;
+  if (autoWait) return `${autoWait}送ります`;
   if (readyForEdit) return "次の指示の送信準備ができています。書き直しを保存すると送ります";
   if (paused) return collapsed ? "止めています" : busy ? "終わっても送らずに止めておきます" : "止めています。行の「すぐ送る」で 1 件ずつ送れます";
   // 作業が終わり、1 件目の上の一時停止の線で待っている（止めておくにはしない。線を消す・動かすと続きを送る）

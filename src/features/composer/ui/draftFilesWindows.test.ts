@@ -6,7 +6,7 @@ import type { Attachment } from "@shared/chat/types";
 import { MAIN_WINDOW_ID } from "@/foundation/ui/navigation/windowId";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { draftMoved, memoryDraft } from "./composerDraft";
-import { draftFiles, hasUploading, type PendingFile } from "./draftFiles";
+import { chipOf, draftFiles, hasUploading, type PendingFile } from "./draftFiles";
 import { createNewChatDraft, cutUploadsOf, discardNewChatDraft, isBlankDraft, newChatComposerDraft, newChatDraft } from "./newChatDrafts";
 
 installMemoryStorage();
@@ -36,6 +36,17 @@ test("途中の添付は、ほかのウィンドウにも途中と見え、終�
   const bad = twoWindows();
   await bad.fail();
   assert.deepEqual([look(bad.there.list()), hasUploading(bad.there.list()), isBlankDraft(newChatDraft(bad.key)!)], [["送れません"], false, false]);
+});
+
+test("ほかのウィンドウでも、途中・失敗した添付の大きさは選んだファイルのもの。終わったら保存した添付を出す", async () => {
+  const chips = ({ there }: ReturnType<typeof twoWindows>) => there.list().map(chipOf);
+  const bad = twoWindows();
+  assert.deepEqual(chips(bad), [{ name: "図.png", mime: "image/png", size: 1 }]);
+  await bad.fail();
+  assert.deepEqual(chips(bad), [{ name: "図.png", mime: "image/png", size: 1 }]);
+  const ok = twoWindows();
+  await ok.finish();
+  assert.deepEqual(chips(ok), [makeAttachment("図")]);
 });
 
 test("終わった添付を足すのと、待っている印を外すのは 1 回で書く（間に読んでも、添付なしで送れる形にならない）", async () => {
