@@ -33,8 +33,15 @@ export function plistValueOf(appPath, key) {
 /** アプリの ID（Info.plist の CFBundleIdentifier）。読めないときは null */
 export const bundleIdOf = (appPath) => plistValueOf(appPath, "CFBundleIdentifier");
 
-/** tccutil の終了コードの読み方: 0 = 消した / 64 = 一度も起動していない ID で、消す記録がない / ほか（砂場の中の 77 など）= 断られて、記録が残っているかもしれない */
-export const resetResultOf = (status) => (status === 0 ? "cleared" : status === 64 ? "nothing" : "denied");
+/**
+ * tccutil の結果の読み方: cleared = 消した / nothing = 一度も起動していない ID で、消す記録がない（64） / denied = 断られて、記録が残っているかもしれない（砂場の中の 77 など）。
+ * 同じ ID のアプリが何か所にも登録されていると（消したワークツリーの開発版も残る）1 つずつ試し、どれかが失敗すると 70 で終わる。
+ * 許可の記録は ID ごとに 1 つなので、1 つでも成功していれば消えたとみなす
+ */
+export function resetResultOf({ status, stdout }) {
+  if (status === 0 || /^Successfully reset /m.test(stdout ?? "")) return "cleared";
+  return status === 64 ? "nothing" : "denied";
+}
 
 /**
  * その ID のアクセシビリティ・画面収録の許可を消す。消した ID を返す。消す記録のない ID は黙って飛ばす。
@@ -43,7 +50,7 @@ export const resetResultOf = (status) => (status === 0 ? "cleared" : status === 
 export function resetPrivacyPermissions(bundleIds, onDenied = () => undefined) {
   return [...new Set(bundleIds)].filter((id) => {
     // 片方が断られても、もう片方は消す（some で途中で止めない）
-    const results = SERVICES.map((service) => resetResultOf(spawnSync("tccutil", ["reset", service, id], { stdio: "ignore" }).status));
+    const results = SERVICES.map((service) => resetResultOf(spawnSync("tccutil", ["reset", service, id], { encoding: "utf8" })));
     if (results.includes("denied")) onDenied(id);
     return results.includes("cleared");
   });

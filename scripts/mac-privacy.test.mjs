@@ -18,8 +18,14 @@ test("署名がないときは null", () => {
   assert.equal(parseCdhash(""), null);
 });
 
-test("tccutil の終了コード: 記録のない ID（64）と、砂場などで断られた（77）を分ける", () => {
-  assert.deepEqual([0, 64, 77, null].map(resetResultOf), ["cleared", "nothing", "denied", "denied"]);
+test("tccutil の結果: 記録のない ID（64）・砂場などで断られた（77）・一部だけ失敗した（70）を分ける", () => {
+  const partly = "Successfully reset Accessibility approval status for app.nexy.Kickoff.dev\n";
+  assert.equal(resetResultOf({ status: 0, stdout: partly }), "cleared");
+  assert.equal(resetResultOf({ status: 70, stdout: partly }), "cleared");
+  assert.equal(resetResultOf({ status: 70, stdout: "" }), "denied");
+  assert.equal(resetResultOf({ status: 64, stdout: "" }), "nothing");
+  assert.equal(resetResultOf({ status: 77, stdout: "" }), "denied");
+  assert.equal(resetResultOf({ status: null, stdout: null }), "denied");
 });
 
 test("開発版の ID は製品版と別で、製品版の ID から作る", () => {
