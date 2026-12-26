@@ -141,6 +141,8 @@ export interface BaseCoreEvents {
   awake: AwakeNeeds;
   stall: StallRecord;
   children: ChildProcessNote;
+  /** DB の 1 回だけの詰め直しを始める（ready の前。終わるまで何も答えない） */
+  compacting: null;
 }
 
 /** 機能の呼び出し・知らせ（土台は空。@/app/core/hostRemote.ts が declare module で足す） */

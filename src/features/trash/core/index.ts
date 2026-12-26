@@ -41,7 +41,7 @@ export interface TrashEnv {
 /** Kickoff のゴミ箱（置き場は保存先の trash/。片付けは待ち受けのあとに始める） */
 export function createTrash(k: Kernel, deps: TrashDeps, env: TrashEnv): CoreFeature<TrashApi> {
   const items = createTrashStore(k.db, (e) => k.bus.publish(e));
-  const trashBin = new TrashService({ items, dir: path.join(k.paths.dataDir, TRASH_FOLDER), now: env.now, clock: k.clock });
+  const trashBin = new TrashService({ items, dir: path.join(k.paths.dataDir, TRASH_FOLDER), now: env.now, clock: k.clock, onPurged: () => k.reclaim.request() });
   const first = env.projectOfPath;
   if (first) trashBin.addOriginResolver((origin) => first(origin, deps.projects().list()));
   return {

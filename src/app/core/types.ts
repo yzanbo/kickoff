@@ -72,8 +72,8 @@ export interface CoreOptions {
    * 会議の録音がメインに頼むことと、補助コマンドの場所（Electron のアプリのコアのプロセスだけが渡す。daemon・一時のコアは渡さない = 録音のボタンを出さない）
    */
   meetingRecording?: { host: MeetingRecordingHost; recorderHelper: string; diarizerHelper: string };
-  /** 起動の段階（DB を開いた・待ち受けを始めた）の時刻を受ける（起動の時刻の記録） */
-  onStage?: (stage: "dbOpened" | "listening") => void;
+  /** 起動の段階（DB の 1 回だけの詰め直しを始める・DB を開いた・待ち受けを始めた）を受ける（起動の時刻の記録と、詰め直しの間の画面の案内） */
+  onStage?: (stage: "dbCompacting" | "dbOpened" | "listening") => void;
 }
 
 export interface Core {

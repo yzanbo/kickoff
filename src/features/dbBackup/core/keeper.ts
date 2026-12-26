@@ -63,6 +63,11 @@ export class BackupKeeper {
     this.announce();
   }
 
+  /** 壊れているのを見つけていて、そのあとによい控えを取れていない */
+  damaged(): boolean {
+    return isDamaged(this.health.get(), this.last());
+  }
+
   private async runOnce(): Promise<void> {
     if (this.stopping.signal.aborted) return;
     if (this.due()) {
@@ -104,7 +109,7 @@ export class BackupKeeper {
     } else if (result.kind === "damaged") {
       this.k.log.error(`DB が壊れています（控えにせず、前の控えを残します）: ${result.detail}`);
       // 「控えを取れない」を閉じていても、新しく見つけた壊れはすぐ知らせる
-      const known = isDamaged(this.health.get(), this.last());
+      const known = this.damaged();
       this.health.set({ damagedAt: this.k.clock.now(), failure: null, ...(known ? {} : { dismissedAt: null }) });
     } else {
       this.k.log.warn(`DB の控えを取れませんでした: ${result.message}`);

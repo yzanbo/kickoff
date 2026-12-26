@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { Bus } from "./bus";
 import { systemClock, type Clock } from "./clock";
 import { DB_FILE, openDb, readDatabaseId, type Migration } from "@/foundation/core/db/db";
+import { createReclaimer, type DbReclaimer } from "@/foundation/core/db/reclaim";
 import { createSecretStore, type SecretStore } from "@/foundation/core/settings/secretStore";
 import { openAppSettings, type SettingsStore } from "@/foundation/core/settings/settingsStore";
 import type { AppSettings, SettingsPatch, SettingTable } from "@shared/foundation/contract/settings";
@@ -49,6 +50,8 @@ export interface Kernel {
   readonly clock: Clock;
   readonly bus: Bus;
   readonly db: DatabaseSync;
+  /** 消したあとの DB の空きを Mac に返す（たくさん消した機能が request を呼ぶ） */
+  readonly reclaim: DbReclaimer;
   readonly exec: Exec;
   /** 機能に依らない OS の API（機能だけが使う値は組み立てが機能へ渡す） */
   readonly platform: HostPlatform;
@@ -77,6 +80,8 @@ export interface KernelOptions {
   dbFile?: string;
   /** 版をそろえる前の写しの置き場（既定は DB の隣の before-update。控えに戻したときは分ける） */
   migrationBackup?: string;
+  /** 前からの DB の 1 回だけの詰め直しを始める前に呼ぶ（db/autoVacuum.ts。終わるまでコアは答えない） */
+  onCompacting?: () => void;
   /** スキーマの版（組み立てが全部の機能の版を並べて渡す。@/app/core/migrations.ts） */
   migrations: readonly Migration[];
   /** 設定の表（組み立てが全部の機能の表を束ねて渡す。@/app/shared/settings.ts の ALL_SETTINGS） */
@@ -97,12 +102,14 @@ export function createKernel(opts: KernelOptions): Kernel {
   fs.mkdirSync(opts.dataDir, { recursive: true });
   const bus = new Bus();
   if (opts.onChildProcess) setChildProcessReporter(opts.onChildProcess);
-  const db = openDb(opts.dbFile ?? path.join(opts.dataDir, DB_FILE), opts.migrations, opts.migrationBackup);
+  const db = openDb(opts.dbFile ?? path.join(opts.dataDir, DB_FILE), opts.migrations, opts.migrationBackup, opts.onCompacting);
   const databaseId = readDatabaseId(db);
+  const clock = opts.clock ?? systemClock;
   const k: Kernel = {
-    clock: opts.clock ?? systemClock,
+    clock,
     bus,
     db,
+    reclaim: createReclaimer({ db, clock, warn: consoleLog.warn }),
     exec: { run: runCommand, stream: streamCommand, stopAllStreams },
     platform: opts.platform,
     paths: { dataDir: opts.dataDir, port: opts.port, host: opts.host ?? "127.0.0.1", staticDir: opts.staticDir ?? null, drawioEditorDir: opts.drawioEditorDir ?? null, appDataRoot: opts.platform.appDataRoot, databaseId },
@@ -115,8 +122,9 @@ export function createKernel(opts: KernelOptions): Kernel {
   return k;
 }
 
-/** 土台を閉じる（Bus の工程にためたものを流す → DB を閉じる → 子プロセスの知らせを外す）。HTTP はその前に止める */
+/** 土台を閉じる（DB の空きを返すのをやめる → Bus の工程にためたものを流す → DB を閉じる → 子プロセスの知らせを外す）。HTTP はその前に止める */
 export function closeKernel(k: Kernel): void {
+  k.reclaim.stop();
   k.bus.flush();
   k.db.close();
   if (reporting.has(k)) setChildProcessReporter(null);

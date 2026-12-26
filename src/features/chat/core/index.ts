@@ -2,6 +2,7 @@
 import path from "node:path";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
 import type { Caller } from "@/foundation/core/http/caller";
+import { mergeSearchIndex } from "@/foundation/core/db/reclaim";
 import { idParam } from "@/foundation/core/http/implement";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { RecoveredReason } from "@/foundation/core/host/protocol";
@@ -133,6 +134,8 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: restored ? [] : recovered, clock: k.clock, trace, log: k.log, ...timing });
   // ゴミ箱に入れたチャット・プロジェクトと、不要になったセッション・添付の後片付けを設定する
   const titlesOf = chatTitlesOf(k.db);
+  // 消した会話の跡が検索の索引に残るので、DB の空きを Mac に返す前にまとめる
+  k.reclaim.addShrinkStep(() => mergeSearchIndex(k.db, "chat_event_search"));
   const { onChatsPurged, addProjectPurgeStep } = setupChatTrash({
     trash: trashBin,
     store,

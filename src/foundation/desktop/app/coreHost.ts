@@ -21,6 +21,7 @@ import { askSheet, type SheetQuestion } from "./sheet";
 import { askStartFailure } from "./startFailureAsk";
 import { startupLog } from "./startupLog";
 import { isQuitting, mainWindow } from "./window";
+import { showPreparing } from "./preparingPage";
 
 /** 使っている最中に控えに戻すとき、ターミナルなどから起動した Electron のアプリが終わるのを待つ上限 */
 const CHILD_APPS_WAIT_MS = 3000;
@@ -89,6 +90,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
   // 通知を出すかはコアが決め、Mac の通知はここで出す（notifications/notifications.ts）
   core.on("notify", notifyFromCore);
   core.on("stall", recordCoreStall);
+  core.on("compacting", showPreparing);
   return core;
 }
 

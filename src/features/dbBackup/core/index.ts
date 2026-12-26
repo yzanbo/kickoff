@@ -15,5 +15,7 @@ export interface DbBackupEnv {
 export function createDbBackup(k: Kernel, env: DbBackupEnv): CoreFeature<null> {
   const file = k.db.location();
   const keeper = file !== null && env.workerFile !== null ? new BackupKeeper(k, { file, workerFile: env.workerFile }) : null;
+  // 壊れた DB のページは動かさない（控えから戻す前に、読める所まで失わないように）
+  if (keeper) k.reclaim.addHold(() => keeper.damaged());
   return { name: "dbBackup", api: null, routes: [dbBackupRoutes(k, keeper)], start: () => keeper?.start(), stop: () => keeper?.stop() };
 }

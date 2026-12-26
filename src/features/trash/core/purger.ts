@@ -13,6 +13,8 @@ export interface PurgerDeps {
   placeOf(item: StoredTrashItem): string;
   /** いまの時刻（消せなかった行に、試した時刻として書く） */
   now(): string;
+  /** 1 件を本当に消したあとに呼ぶ（チャットの記録を消した分の DB の空きを返す） */
+  onPurged?: () => void;
 }
 
 /** まとめて消した結果（outcomes は 1 件ずつの結果。failures は投げたもの = 行は残る。どちらにもないものは、試さずに次へ回した） */
@@ -69,6 +71,7 @@ export class TrashPurger {
     }
     await fs.rm(path.join(this.deps.placeOf(item), item.id), { recursive: true, force: true });
     this.deps.items.remove(item.id);
+    this.deps.onPurged?.();
     return outcome;
   }
 

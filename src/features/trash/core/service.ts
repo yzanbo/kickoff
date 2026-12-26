@@ -27,6 +27,7 @@ export interface TrashServiceDeps {
   now?: () => number;
   /** 片付けの間隔を数える時計（省けば本物の時計） */
   clock?: Clock;
+  onPurged?: () => void;
 }
 
 /**
@@ -48,7 +49,7 @@ export class TrashService {
 
   constructor(private readonly deps: TrashServiceDeps) {
     this.poller = createPoller({ intervalMs: SWEEP_INTERVAL_MS, runAtStart: true, run: () => this.sweep(), clock: deps.clock ?? systemClock });
-    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item), now: () => this.stamp() });
+    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item), now: () => this.stamp(), onPurged: deps.onPurged });
   }
 
   /** 覚え書きの店（chat がチャットの行の中身を書く）と置き場 */

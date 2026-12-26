@@ -131,7 +131,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
     },
   });
 
-  const stages: { dbOpened?: number; listening?: number } = {};
+  const stages: { dbCompacting?: number; dbOpened?: number; listening?: number } = {};
   try {
     core = await deps.startCore({
       dataDir: init.dataDir,
@@ -152,7 +152,11 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       dbWorker: hostDbWorker(rpc, parent),
       backupWorker: deps.backupWorker,
       onChildProcess: (note) => rpc.emit("children", note),
-      onStage: (stage) => (stages[stage] = deps.now()),
+      onStage: (stage) => {
+        stages[stage] = deps.now();
+        // 詰め直しの間はコアが答えず、画面もまだ読み込めないので、メインがウィンドウに案内を出す
+        if (stage === "dbCompacting") rpc.emit("compacting", null);
+      },
     });
   } catch (e) {
     // メインは、控えに戻せる失敗ならどうするかを聞き、ほかは「Kickoff を起動できません」を出して終える（作り直さない）

@@ -39,7 +39,8 @@ export function judgeCheck(lines: readonly string[], searches: readonly string[]
 export const searchTables = (db: DatabaseSync): string[] =>
   (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%USING fts5%'").all() as { name: string }[]).map((r) => r.name);
 
-const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
+/** SQL の中の名前の引用 */
+export const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /** 索引を元の表から作り直す（DB を書いている接続で流す。別の接続から書くと、コアの書き込みが断られるため） */
 export function rebuildIndexes(db: DatabaseSync, { searches, indexes }: { searches: readonly string[]; indexes: readonly string[] }): void {
