@@ -7,7 +7,7 @@
 - 取り決め `@shared/meetingRecording/`（`types`・`contract`・設定・キー `hotkey`・置き場所 `places`・`licenses`）。
 - `core/index.ts`: `createMeetingRecording(k, { voice, notes, guard, projects, settings, chat }, env)`。`recording()` は /api/status の `meeting_recording`。文字起こしは voice（録音中はモデルを残す `addModelHold`）、登録先は chat（`provideNoteGate`）・guard・notes（`addWriteHold`・`addSaveMerge`・`addCompanions`）・projects（`addFolderLock`）・settings。
 - 話者分離のコマンド `native/kickoff-diarizer/`（Swift のパッケージ）。
-- `desktop/index.ts`: 起こす `recorderLauncher.ts`・つなぐ `recorderLink.ts`・様子と終わり方 `recorderModel.ts`・メニューバー `menubar.ts`・`menuModel.ts`・キー `hotkey.ts`。app が終了の `quitChecks`・メニューバーの `contributions`・updates の `setRecordingGate` へ渡す。
+- `desktop/index.ts`: 起こす `recorderLauncher.ts`・つなぐ `recorderLink.ts`・様子と終わり方 `recorderModel.ts`・メニューバー `menubar.ts`・`menuModel.ts`・キー `hotkey.ts`・断る理由 `startGate.ts`。app が終了の `quitChecks`・メニューバーの `contributions`・updates の `setRecordingGate` へ渡す。
 - 録音のコマンド `native/kickoff-recorder/`（Swift・14.2 以上）。形は `@shared/meetingRecording/recorderProtocol`（Swift とテストで比べる）。置き場は録音のフォルダの `recorder.sock`・`recorder.secret` と `<id>/`（区切り・`recorder.json`・`recorder.log`・`audio.m4a`）
 - `ui/`: 画面（`ui/AGENTS.md`）。
 
@@ -21,4 +21,4 @@
 - 更新は録音のコマンドが終わり、コアが話者を付け終える（`meetingRecording.busy`）まで待ち、入れ始めたら `spawn` を断る。録っていないときのキーはコアへ `meetingRecording.keyPressed`、メニューバーの置き場所はコアが `places` で送り、選べば `startAt`、コアの知らせは `meetingRecording.notice`（`openMenu` でメニューを開く）。
 - 時刻は Mac の時計に合わせ、途切れは 0 で埋める。タップは自動で始めない（何も鳴らない間マイクごと黙るため）。初めの音が 5 秒来なければマイクだけで録り `no_system_audio` を知らせる。0 のままの見込みの知らせは音が届けば `state` で取り下げる。
 - 形を変えたら Swift と TS のバージョンを上げる（`stop` の形は変えない）。
-- 知らせの文は `alerts.ts`。システム設定の許可はメインが開く（`meetingRecording.openPrivacy`）。
+- 知らせの文は `alerts.ts`。許可の画面はメインが開く（`openPrivacy`）。

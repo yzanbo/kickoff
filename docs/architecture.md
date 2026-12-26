@@ -21,7 +21,7 @@ src/
   features/<機能>/ 機能（3 章）
     core/          コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
     ui/            画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
-    desktop/       メインの部分（browser・diagnostics・updates だけ）
+    desktop/       メインの部分（browser・diagnostics・meetingRecording・notifications・updates だけ）
     worker/        別プロセスの入口（database だけ）
     AGENTS.md      地図・決まり・落とし穴（4KB まで）
   app/             組み立て（ここだけが全機能を知る。並べるだけで仕組みは書かない）
