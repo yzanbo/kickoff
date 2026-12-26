@@ -13,7 +13,7 @@ import { rewriteProjectTexts } from "@/features/projects/core/index";
 import { rewriteSnippetTexts } from "@/features/snippets/core/index";
 import { rewriteTaskTexts } from "@/features/tasks/core/index";
 import { requireSpace, type MoveBackup } from "./backup";
-import { readMark, writeMark } from "./marks";
+import { isSettledAt, readMark, writeMark } from "./marks";
 import { readOldPlaces, type OldPlaces } from "./places";
 import type { RecordFile } from "./record";
 import { keepsOldNames } from "./keepsOldNames";
@@ -63,6 +63,9 @@ async function listNotes(log: Kernel["log"], root: string, others: ReadonlySet<s
   return out;
 }
 
+/** 書き込みを止めてあるノート（Finder の「読み出しのみ」など）は、中のパスも直さない。入れ替えるだけなら書けてしまうので、先に見る */
+const isWritable = (file: string): Promise<boolean> => fs.access(file, fs.constants.W_OK).then(() => true, () => false);
+
 interface Change {
   file: string;
   text: string;
@@ -81,7 +84,7 @@ async function changedNotes(log: Kernel["log"], areas: readonly Area[], placesOf
     if (!writable(area)) continue;
     const own = placesOf(unit).textPlaces(area);
     for (const { file, rel } of await listNotes(log, area.root, roots)) {
-      if (keepsOldNames(rel)) continue;
+      if (keepsOldNames(rel) || !(await isWritable(file))) continue;
       const data = await fs.readFile(file).catch(skipUnreadable(log, file, null));
       if (data === null) continue;
       const text = data.toString("utf8");
@@ -128,6 +131,12 @@ function textMovesOf(placesOf: (projectId: number | null) => OldPlaces): TextMov
   return { text, prompt: (projectId, value) => movedPromptFileNames(text(projectId, value)), keepsOldNames };
 }
 
+/** 文を直し終えた印（フォルダの済んだ印のあるプロジェクトだけに付ける） */
+function markTexts(db: Kernel["db"], projectId: number, at: string): void {
+  const mark = readMark(db, projectId);
+  if (mark) writeMark(db, projectId, { ...mark, texts: at });
+}
+
 function rewriteRows(d: TextRewriteDeps, moves: TextMoves, projectIds: readonly number[], finished: boolean): void {
   const { db, settings } = d.k;
   tx(
@@ -143,7 +152,7 @@ function rewriteRows(d: TextRewriteDeps, moves: TextMoves, projectIds: readonly 
       d.point("textRows");
       if (!finished) return;
       const at = new Date(d.now()).toISOString();
-      for (const id of projectIds) writeMark(db, id, { folders: readMark(db, id)?.folders ?? at, texts: at });
+      for (const id of projectIds) markTexts(db, id, at);
     },
     "immediate",
   );
@@ -153,7 +162,7 @@ function rewriteRows(d: TextRewriteDeps, moves: TextMoves, projectIds: readonly 
 /** 文を直す（投げたら、済んだ印を付けないまま次の起動で続ける） */
 export async function rewriteTexts(d: TextRewriteDeps, units: readonly MoveUnit[]): Promise<void> {
   const { db } = d.k;
-  const done = (unit: MoveUnit) => unit.projects.every((p) => readMark(db, p.id));
+  const done = (unit: MoveUnit) => unit.projects.every((p) => isSettledAt(db, p.id, unit.key));
   const rewritten = (projectId: number) => Boolean(readMark(db, projectId)?.texts);
   const projectIds = units.filter(done).flatMap((u) => u.projects.map((p) => p.id));
   if (projectIds.every(rewritten)) return;
@@ -163,7 +172,7 @@ export async function rewriteTexts(d: TextRewriteDeps, units: readonly MoveUnit[
   if (waiting.size === 0) {
     // 1 つも動かしていないなら、直すパスもない
     const at = new Date(d.now()).toISOString();
-    for (const id of projectIds) if (!rewritten(id)) writeMark(db, id, { folders: readMark(db, id)?.folders ?? at, texts: at });
+    for (const id of projectIds) if (!rewritten(id)) markTexts(db, id, at);
     return;
   }
   const isNew = (unit: MoveUnit) => unit.projects.every((p) => waiting.has(p.id));

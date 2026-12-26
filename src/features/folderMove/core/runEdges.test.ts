@@ -163,6 +163,49 @@ test("印を付けた直後に落ちても、済んだ知らせは残る。あ�
   assert.deepEqual(notePaths(w), [NOW, "_tasks/0001_a/設計.md", NOW]);
 });
 
+/** 済んだあとで、プロジェクトのノートのフォルダを dir に変える */
+const changeDir = (w: World, dir: string) => w.withStores((store) => store.projects.update(1, { note_dir: dir }));
+const dirsOf = (w: World) => w.withStores((store) => readMark(store.db, 1)?.dirs);
+
+test("済んだあとで、前の名前のフォルダが残る別のフォルダに変えたら、次の起動で動かす。途中で落ちても・失敗しても、次の起動で終える", async () => {
+  for (const [stop, crashed] of [[null, false], ["step", true], ["step", false], ["rows", true], ["rows", false], ["marked", true]] as const) {
+    const w = simpleWorld();
+    await w.run();
+    const other = path.join(w.notesDir, "控え");
+    write(path.join(other, "タスク/0001_a/設計.md"), "控えの設計");
+    write(path.join(other, "メモ.md"), "タスク/0001_a/設計.md");
+    changeDir(w, other);
+    if (stop !== null) {
+      const run = w.run({ hooks: stopAt(stop, { crashed }) });
+      if (crashed) await assert.rejects(run, /止める/);
+      else assert.deepEqual([(await run).units[0].state, fs.readFileSync(path.join(other, "タスク/0001_a/設計.md"), "utf8")], ["pending", "控えの設計"]);
+    }
+    const again = (await w.run()).units[0];
+    assert.equal(again.state, "done", String(stop));
+    assert.equal(fs.readFileSync(path.join(other, NOW), "utf8"), "控えの設計");
+    assert.deepEqual([fs.existsSync(path.join(other, "タスク")), fs.readFileSync(path.join(other, "メモ.md"), "utf8")], [false, NOW]);
+    assert.deepEqual([dirsOf(w), notePaths(w)], [[w.notes, other], [NOW]]);
+    // 前のフォルダに戻しても、もう動かさない
+    changeDir(w, w.notes);
+    const files = w.files();
+    assert.deepEqual((await w.run()).units.map((u) => [u.state, u.moved]), [["done", false]]);
+    assert.deepEqual(w.files(), files);
+  }
+});
+
+test("済んだフォルダに利用者が作った「タスク」は動かさない。動かすもののないフォルダに変えただけなら、そこも済みにする（見つからない間は覚えない）", async () => {
+  const w = simpleWorld();
+  await w.run();
+  const other = path.join(w.notesDir, "別");
+  changeDir(w, other);
+  assert.deepEqual([(await w.run()).units[0].state, dirsOf(w)], ["done", [w.notes]]);
+  fs.mkdirSync(other);
+  assert.deepEqual([(await w.run()).units[0].state, dirsOf(w)], ["done", [w.notes, other]]);
+  write(path.join(other, "タスク/買い物.md"));
+  assert.equal((await w.run()).units[0].moved, false);
+  assert.equal(fs.existsSync(path.join(other, "タスク/買い物.md")), true);
+});
+
 test("開発版では、リンクの先が外にあるフォルダも動かさない", async () => {
   const w = simpleWorld();
   const [old, outside] = [path.join(w.notes, "タスク"), path.join(w.dataDir, "../外")];

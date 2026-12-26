@@ -1,10 +1,19 @@
 // フォルダの引っ越し（features/folderMove）が呼ぶ、自分の表のパスの付け替え（引っ越しのプログラムと一緒に消す）
 import type { DatabaseSync } from "node:sqlite";
 import type { PathMoves, TextMoves } from "@shared/foundation/pathMoves";
+import type { ReturnedDraftBody } from "@shared/chat/returnedDraft";
 import type { Attachment, QueuedMessage } from "@shared/chat/types";
 import { createOutboxStore } from "./db/outbox";
 
-/** ノートのチャットのつながり（ゴミ箱のチャットも）と、送信待ちに添えたノート */
+/** 取りやめて画面へ戻すのを待つ文（chat_returned_drafts）を直す */
+function editReturned(db: DatabaseSync, edit: (projectId: number, body: ReturnedDraftBody) => ReturnedDraftBody): void {
+  for (const row of db.prepare("SELECT id, project_id, body FROM chat_returned_drafts").all() as { id: number; project_id: number; body: string }[]) {
+    const next = JSON.stringify(edit(row.project_id, JSON.parse(row.body) as ReturnedDraftBody));
+    if (next !== row.body) db.prepare("UPDATE chat_returned_drafts SET body = ? WHERE id = ?").run(next, row.id);
+  }
+}
+
+/** ノートのチャットのつながり（ゴミ箱のチャットも）と、送信待ち・画面へ戻す文に添えたノート */
 export function moveChatPaths(db: DatabaseSync, moves: PathMoves): void {
   const update = db.prepare("UPDATE chats SET note_path = ? WHERE id = ?");
   const outboxes = createOutboxStore(db);
@@ -20,6 +29,7 @@ export function moveChatPaths(db: DatabaseSync, moves: PathMoves): void {
       const box = outboxes.get(id);
       if (box) outboxes.save(id, { ...box, now: box.now.map(message), later: box.later.map(message) });
     }
+    editReturned(db, (id, body) => (id === projectId ? { ...body, attachments: body.attachments.map(attachment) } : body));
   }
 }
 
@@ -27,7 +37,7 @@ export function moveChatPaths(db: DatabaseSync, moves: PathMoves): void {
 export const hasChatsIn = (db: DatabaseSync, projectId: number, roots: readonly string[]): boolean =>
   (db.prepare("SELECT note_path FROM chats WHERE project_id = ? AND note_path IS NOT NULL").all(projectId) as { note_path: string }[]).some((row) => roots.includes(row.note_path.split("/")[0].normalize("NFC")));
 
-/** 送信待ちの文（gate の付いた行は、タスクの頼むボタンなどが作った頼む文）。過去の会話は変えない */
+/** 送信待ちと、画面へ戻すのを待つ文（gate の付いた行は、タスクの頼むボタンなどが作った頼む文）。過去の会話は変えない */
 export function rewriteChatTexts(db: DatabaseSync, moves: TextMoves): void {
   const outboxes = createOutboxStore(db);
   for (const { id, project_id: projectId } of db.prepare("SELECT id, project_id FROM chats WHERE id IN (SELECT chat_id FROM chat_outbox)").all() as { id: number; project_id: number }[]) {
@@ -36,4 +46,5 @@ export function rewriteChatTexts(db: DatabaseSync, moves: TextMoves): void {
     const message = (m: QueuedMessage): QueuedMessage => ({ ...m, text: m.gate ? moves.prompt(projectId, m.text) : moves.text(projectId, m.text) });
     outboxes.save(id, { ...box, now: box.now.map(message), later: box.later.map(message) });
   }
+  editReturned(db, (projectId, body) => ({ ...body, text: moves.text(projectId, body.text) }));
 }

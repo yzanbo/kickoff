@@ -25,6 +25,9 @@ const textWorld = (): World =>
     for (const [number, folder, state] of [[1, "0001_a", "implementing"], [2, "0002_b", "done"], [142, ABOUT, "implementing"]] as const) {
       const task = run("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, ?, ?, ?)", projectId, number, folder, state);
       run("INSERT INTO task_review_findings (task_id, title, body, question, skip_reason, answer_text, answer_kind, answer_via, answered_at, options, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, 'other', 'screen', '2026-01-01T00:00:00.000Z', ?, 'ai', 'ai')", task, old, "設計.md", old, old, old, JSON.stringify([{ label: `「${old}」`, description: "" }]));
+      run("INSERT INTO task_refs (task_id, kind, target, memo, position) VALUES (?, 'url', 'https://example.com', ?, 0)", task, old);
+      run("INSERT INTO task_waits (task_id, target_number, reason, created_at) VALUES (?, 9, ?, '2026-01-01T00:00:00.000Z')", task, old);
+      run("INSERT INTO task_start_drafts (task_id, kind, body, created_at) VALUES (?, 'design', ?, '2026-01-01T00:00:00.000Z')", task, JSON.stringify({ text: "設計/設計.md", stop: false }));
     }
     run("INSERT INTO task_prompts (project_id, kind, text) VALUES (?, 'design', ?)", projectId, "設計/設計.md と タスク/0001_a/a.md");
     run("UPDATE projects SET pre_compact_prompt = ? WHERE id = ?", old, projectId);
@@ -36,6 +39,7 @@ const textWorld = (): World =>
     const item = { options: {}, attachments: [], created_at: "2026-01-01T00:00:00.000Z" };
     const gate = { kind: "task_request", label: "x", payload: {} };
     run("INSERT INTO chat_outbox (chat_id, later) VALUES (?, ?)", chat, JSON.stringify([{ ...item, id: "1", text: `設計/設計.md ${old}` }, { ...item, id: "2", text: "設計/設計.md", gate }]));
+    run("INSERT INTO chat_returned_drafts (project_id, chat_id, body, created_at) VALUES (?, ?, ?, '2026-01-01T00:00:00.000Z')", projectId, chat, JSON.stringify({ text: old, attachments: [{ id: "1", kind: "note", name: "設計", note: old }], new_chat: null }));
   });
 
 const texts = (w: World) =>
@@ -43,6 +47,8 @@ const texts = (w: World) =>
     const all = (sql: string) => store.db.prepare(sql).all().map((r) => Object.values(r));
     return {
       findings: all("SELECT title, body, question, skip_reason, answer_text, options FROM task_review_findings ORDER BY id"),
+      memos: all("SELECT r.memo, w.reason, d.body FROM task_refs r JOIN task_waits w USING (task_id) JOIN task_start_drafts d USING (task_id) ORDER BY r.id"),
+      returned: all("SELECT body FROM chat_returned_drafts").map(([body]) => JSON.parse(String(body)) as unknown),
       prompts: all("SELECT text FROM task_prompts"),
       projects: all("SELECT pre_compact_prompt FROM projects"),
       app: store.settings.get().post_compact_prompt,
@@ -76,6 +82,8 @@ test("ノートと DB の文の中の前のパスが、いまのパスになる�
   const { mark, ...rows } = texts(w);
   assert.deepEqual(rows, {
     findings: [finding(now), finding(old), finding(old)],
+    memos: [[now, now, '{"text":"_design/design.md","stop":false}'], [old, old, '{"text":"設計/設計.md","stop":false}'], [old, old, '{"text":"設計/設計.md","stop":false}']],
+    returned: [{ text: now, attachments: [{ id: "1", kind: "note", name: "設計", note: now }], new_chat: null }],
     prompts: [["_design/design.md と _tasks/0001_a/_spec/a.md"]],
     projects: [[now]],
     app: `${old} と ${path.join(w.notes, now)}`,
@@ -124,6 +132,16 @@ test("書いている間に中身が変わったノートは上書きせず、�
   onTestFinished(() => fs.chmodSync(dir, 0o700));
   await locked.run();
   assert.notEqual(texts(locked).mark, null);
+});
+
+test("書き込みを止めてあるノートは、中のパスも直さずに済みにする", async () => {
+  const w = textWorld();
+  const memo = path.join(w.notes, "読み出しのみ.md");
+  write(memo, "タスク/0001_a/a.md");
+  fs.chmodSync(memo, 0o444);
+  await w.run();
+  assert.deepEqual([fs.readFileSync(memo, "utf8"), fs.statSync(memo).mode & 0o777], ["タスク/0001_a/a.md", 0o444]);
+  assert.notEqual(texts(w).mark, null);
 });
 
 test("まだ動かしていないプロジェクトを指すパスは変えず、そのプロジェクトが済んだときに直す", async () => {

@@ -54,6 +54,9 @@ export interface Units {
   undecided: Project[];
 }
 
+/** ノートのフォルダの実体のパス（単位の鍵） */
+export const unitKeyOf = (dir: string): string => realPathLoose(path.resolve(dir));
+
 const relIn = (root: string, target: string): string | null => (target !== root && isInside(root, target) ? path.relative(root, target).split(path.sep).join("/") : null);
 
 /** 元の場所が、どの単位のどの置き場の中か（なければ、覚えているノートのパスから、いまは使っていないフォルダを割り出す） */
@@ -87,7 +90,7 @@ export async function collectUnits(d: UnitsInput): Promise<Units> {
       continue;
     }
     const dir = path.resolve(dirs.dirOf(project));
-    const key = realPathLoose(dir);
+    const key = unitKeyOf(dir);
     const unit = units.get(key) ?? { key, projects: [], common: false, areas: [{ area: "notes", projectId: null, root: key, aliases: [] }], trash: [] };
     units.set(key, unit);
     unit.projects.push(project);

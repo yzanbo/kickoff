@@ -29,17 +29,25 @@ export function shownPath(path: string, naming: PathNaming, place?: string): str
   return shown.join("/");
 }
 
+/** 読み替えたフォルダの本当の名前（英語）に当てるのに要る文字の数（頭の「_」は数えない）。1 文字でも当てると、タスクの中のファイルがほぼ全部出る */
+const MIN_REAL_NAME_QUERY = 2;
+const withoutMark = (name: string): string => name.replace(/^_/, "").toLowerCase();
+
 /**
- * 名前で絞るときに当てる文: ファイルの名前と、読み替えた名前（題と、読み替えたフォルダの本当の名前・画面の名前）。
- * 読み替えないフォルダの名前は入れない（名前での絞り込みは、もともとファイルの名前だけを見る）
+ * 名前での絞り込みに当たるか（大文字・小文字を区別しない）: ファイルの名前と画面の名前（題・読み替えたフォルダの名前）はどこかに、
+ * 読み替えたフォルダの本当の名前は頭から打ったときだけ当てる。読み替えないフォルダの名前では当てない（名前での絞り込みは、もともとファイルの名前だけを見る）
  */
-export function searchableName(path: string, naming: PathNaming, place?: string): string {
-  const words = [baseName(path), naming.title(path, place) ?? ""];
+export function matchesName(path: string, query: string, naming: PathNaming, place?: string): boolean {
+  const shown = [baseName(path), naming.title(path, place) ?? ""];
+  const real: string[] = [];
   for (let at: string | null = path; at !== null && at !== ""; at = parentPath(at)) {
     const label = naming.label(at, place);
-    if (label !== null) words.push(baseName(at), label);
+    if (label === null) continue;
+    shown.push(label);
+    real.push(withoutMark(baseName(at)));
   }
-  return words.join(" ");
+  const head = withoutMark(query);
+  return shown.join(" ").toLowerCase().includes(query.toLowerCase()) || (head.length >= MIN_REAL_NAME_QUERY && real.some((name) => name.startsWith(head)));
 }
 
 /** パスで探すときに当てる文（本当のパスと、画面に見えているパス。同じなら 1 つ） */

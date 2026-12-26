@@ -77,7 +77,7 @@ test("フォルダ・ファイル・ゴミ箱・控え・DB のパスが、全�
   const w = fullWorld();
   const before = w.files();
   const { units } = await w.run();
-  assert.deepEqual(units, [{ project_ids: [1], name: "p", state: "done", reason: null, missing: [], conflicts: [], moved: true }]);
+  assert.deepEqual(units, [{ key: w.notes, project_ids: [1], name: "p", state: "done", reason: null, missing: [], conflicts: [], moved: true }]);
   const hidden = path.relative(path.dirname(w.dataDir), w.hidden);
   assert.deepEqual(
     paths(w),

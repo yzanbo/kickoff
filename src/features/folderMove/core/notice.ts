@@ -1,5 +1,5 @@
 // 引っ越しの結果の知らせ（済んだことは閉じるまで残し、済んでいないことは起動のたびに出す）
-import type { FolderMoveStatus } from "@shared/folderMove/types";
+import type { FolderMoveStatus, FolderMoveUnit } from "@shared/folderMove/types";
 import { Conflict } from "@/foundation/core/errors";
 import type { Kernel } from "@/foundation/core/kernel";
 import { readFinished, setAbsent, writeFinished } from "./marks";
@@ -8,7 +8,7 @@ import type { FolderMoveRun } from "./run";
 
 /** run が null なのは、引っ越しを流さない起動（テスト） */
 export function createMoveNotice(k: Pick<Kernel, "db" | "bus">, run: FolderMoveRun | null): MoveNotice {
-  const waiting = run?.units.filter((u) => u.state !== "done") ?? [];
+  const waiting: FolderMoveUnit[] = (run?.units ?? []).filter((u) => u.state !== "done").map(({ key: _key, ...unit }) => unit);
   let closed = false;
   return {
     status: (): FolderMoveStatus => ({ finished: readFinished(k.db), waiting: closed ? [] : waiting, failed: closed ? null : (run?.failed ?? null) }),

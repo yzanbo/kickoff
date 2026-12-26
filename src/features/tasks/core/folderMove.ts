@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { PathMoves, TextMoves } from "@shared/foundation/pathMoves";
 import { isClosedState, type TaskState } from "@shared/chat/chatTask";
 import { taskFolderPath } from "@shared/tasks/names";
+import type { TaskStartDraft } from "@shared/tasks/startDraft";
 
 /** 参考資料 1 件の、いまの場所（file は作業場所からの相対なので、ノートのフォルダが本体の中にあるときだけ変わる） */
 function movedTarget(moves: PathMoves, projectId: number, repoPath: string, kind: string, target: string): string {
@@ -58,6 +59,8 @@ const TEXT_COLUMNS = [
   { table: "task_steps", columns: ["text"] },
   { table: "task_review_viewpoints", columns: ["text"] },
   { table: "task_review_findings", columns: ["title", "body", "evidence", "resolution", "question", "skip_reason", "answer_text"] },
+  { table: "task_refs", columns: ["memo"] },
+  { table: "task_waits", columns: ["reason"] },
 ] as const;
 
 const mapStrings = (value: unknown, edit: (text: string) => string): unknown => {
@@ -67,7 +70,7 @@ const mapStrings = (value: unknown, edit: (text: string) => string): unknown => 
   return value;
 };
 
-/** 頼み方の文と、進行中のタスクのステップ・指摘・観点（終えたタスクの文と経緯は、そのときの記録なので変えない） */
+/** 頼み方の文と、進行中のタスクのステップ・指摘・観点・参考資料のメモ・完了待ちの理由・頼むボタンへ戻した文（終えたタスクの文と、指摘の経緯は、そのときの記録なので変えない） */
 export function rewriteTaskTexts(db: DatabaseSync, moves: TextMoves): void {
   for (const row of db.prepare("SELECT project_id, kind, text FROM task_prompts").all() as { project_id: number; kind: string; text: string }[]) {
     const next = moves.prompt(row.project_id, row.text);
@@ -83,6 +86,11 @@ export function rewriteTaskTexts(db: DatabaseSync, moves: TextMoves): void {
           if (next !== row.text) db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(next, row.id);
         }
       }
+    }
+    for (const row of db.prepare("SELECT kind, body FROM task_start_drafts WHERE task_id = ?").all(task.id) as { kind: string; body: string }[]) {
+      const draft = JSON.parse(row.body) as TaskStartDraft;
+      const text = draft.text === null ? null : moves.prompt(task.project_id, draft.text);
+      if (text !== draft.text) db.prepare("UPDATE task_start_drafts SET body = ? WHERE task_id = ? AND kind = ?").run(JSON.stringify({ ...draft, text }), task.id, row.kind);
     }
     for (const row of db.prepare("SELECT id, options FROM task_review_findings WHERE task_id = ? AND options IS NOT NULL").all(task.id) as { id: number; options: string }[]) {
       const next = JSON.stringify(mapStrings(JSON.parse(row.options), edit));

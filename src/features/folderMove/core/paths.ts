@@ -1,7 +1,7 @@
 // 画面の保存の付け替えに渡すもの（引っ越したプロジェクトの、前のパスといまのパス）。画面が起動のたびに印だけを聞き、覚えている印と違うときだけ全部を読む
 import type { DatabaseSync } from "node:sqlite";
 import type { FolderMoveMarks, FolderMovePaths } from "@shared/folderMove/types";
-import { readMark } from "./marks";
+import { isSettledAt, readMark } from "./marks";
 import { readOldPlaces } from "./places";
 import type { RecordFile } from "./record";
 import type { MoveUnit } from "./units";
@@ -22,7 +22,7 @@ export interface MovePaths {
 
 export function createMovePaths(d: MovePathsDeps): MovePaths {
   /** 動かし終えた単位のうち、動かしたものがあるもの */
-  const isMoved = (record: RecordFile) => (unit: MoveUnit) => record.unit(unit.key) !== undefined && unit.projects.every((p) => readMark(d.db, p.id));
+  const isMoved = (record: RecordFile) => (unit: MoveUnit) => record.unit(unit.key) !== undefined && unit.projects.every((p) => isSettledAt(d.db, p.id, unit.key));
   /** 文を直し終えたときにも変わる印（ノートの指紋の組が増えるので、もう一度当ててもらう） */
   const markOf = (projectId: number): string => {
     const mark = readMark(d.db, projectId);

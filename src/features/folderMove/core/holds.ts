@@ -7,9 +7,10 @@ import type { MovedArea } from "@shared/foundation/pathMoves";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { areaDirDecided, type createNoteDirs, type NoteFolderHold } from "@/features/notes/core/index";
-import { readMark, writeMark } from "./marks";
+import { readMark, settleAt } from "./marks";
 import type { FolderMoveRun } from "./run";
 import { hasOldTraces } from "./tops";
+import { unitKeyOf } from "./units";
 
 const AREAS = Object.keys(MOVED_ROOTS) as MovedArea[];
 
@@ -53,21 +54,25 @@ export function createMoveHolds(d: MoveHoldsDeps) {
 
   /** 済んでいなければ、その理由（済んでいれば null） */
   const waitingOf = (projectId: number): Waiting | null => {
-    if (readMark(d.db, projectId)) return null;
-    if (d.run.failed !== null) return { reason: d.run.failed, retry: true };
-    const unit = d.run.units.find((u) => u.project_ids.includes(projectId) && u.state !== "done");
-    if (unit) return { reason: unit.reason ?? "", retry: unit.state !== "outside" };
-    // 起動のあとで作った・ノートのフォルダを決めたプロジェクト
+    const mark = readMark(d.db, projectId);
     const project = d.projectOf(projectId);
+    const dir = project ? unitKeyOf(d.dirs.dirOf(project)) : null;
+    if (mark && (dir === null || mark.dirs.includes(dir))) return null;
+    if (d.run.failed !== null && !mark) return { reason: d.run.failed, retry: true };
+    // 前にほかのフォルダで済ませていれば、起動のときと同じフォルダの結果だけを使う（起動のあとで、またほかへ変えることがある）
+    const unit = d.run.units.find((u) => u.project_ids.includes(projectId) && u.state !== "done" && (!mark || u.key === dir));
+    if (unit) return { reason: unit.reason ?? "", retry: unit.state !== "outside" };
+    // 起動のあとで作った・ノートのフォルダを決めた・変えたプロジェクト
     const at = project ? look(project) : null;
-    if (!project || !at) return null;
+    if (!project || !at || dir === null) return null;
     if (at.old.length > 0) return { reason: `前の名前のフォルダ「${at.old.join("」「")}」があります`, retry: true };
     if (!at.root) {
+      if (mark) return null;
       // 記録があるのにフォルダごとなければ、見失っている。記録もなければ、まだ何も作っていないだけなので、止めも済ませもしない
       return hasOldTraces(d.db, { projectIds: [projectId], common: isCommonProject(project) }) ? { reason: `ノートのフォルダが見つかりません: ${d.dirs.dirOf(project)}`, retry: true } : null;
     }
     // 動かすものがなければ、ここで済んだことにする（フォルダをまだ決めていなければ、決めてから）
-    if (areaDirDecided(project, "notes")) writeMark(d.db, projectId, { folders: d.now(), texts: d.now() });
+    if (areaDirDecided(project, "notes")) settleAt(d.db, projectId, dir, d.now());
     return null;
   };
 

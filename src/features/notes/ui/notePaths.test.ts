@@ -54,11 +54,12 @@ test("filterNotes: ファイルだけを名前で絞り、新しく変えた順"
   assert.deepEqual(list.map((e) => e.path), ["db2.md", "設計/DB.md"]);
 });
 
-test("filterNotes: 決まった名前のフォルダは、読み替えた名前と本当の名前のどちらでも中のものが当たる（ほかのフォルダの名前では当たらない）", () => {
+test("filterNotes: 決まった名前のフォルダは、読み替えた名前と、頭から 2 文字以上打った本当の名前で、中のものが当たる（ほかのフォルダの名前では当たらない）", () => {
   const naming = joinNamings([{ label: (path) => (path === "_reviews" ? "_レビュー" : null), title: () => null }]);
   const entries = [entry("_reviews", true), entry("_reviews/1.md"), entry("資料", true), entry("資料/ほか.md")];
   assert.deepEqual(filterNotes(entries, "資料", naming), []);
-  for (const query of ["_レビュー", "_Reviews", "1.md"]) assert.deepEqual(filterNotes(entries, query, naming).map((e) => e.path), ["_reviews/1.md"], query);
+  for (const query of ["_views", "_v", "v", "_r", "r", "views", "reviewsx"]) assert.deepEqual(filterNotes(entries, query, naming), [], query);
+  for (const query of ["_レビュー", "ビュ", "_Reviews", "re", "_re", "1.md", "1"]) assert.deepEqual(filterNotes(entries, query, naming).map((e) => e.path), ["_reviews/1.md"], query);
 });
 
 test("untitledPath: 同じフォルダの同じ名前（拡張子まで）と重ならない仮の名前", () => {

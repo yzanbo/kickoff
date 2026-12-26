@@ -58,8 +58,8 @@
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
 | NOTE-042 | AI に見せないノートの行（持ち主の中・件数）・読み書き・移動・ゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,noteHiddenRowModel,allNotesModel,M |
 | NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付） | guard | T:aiHiddenGuard,notes/turnParts,bashSandbox,codex/config,policy,noteUserView,M |
-| NOTE-046 | 決まった名前のフォルダ（`_tasks` など）は画面で日本語に読み替え（タスクのものは、プロジェクトのふつうのノートだけ）、名前の変更・移動・ゴミ箱を断って鍵の印を出す | notes | T:fixedFolders,fixedNoteFolders,M |
+| NOTE-046 | 決まった名前のフォルダ（`_tasks` など）は画面で日本語に読み替え（タスクのものは、プロジェクトのふつうのノートだけ）、名前の変更・移動・ゴミ箱を断って鍵の印を出す。絞り込みでは、画面の名前と、頭から 2 文字以上打った本当の名前で当たる | notes | T:fixedFolders,fixedNoteFolders,notePaths,M |
 | NOTE-047 | 決まった名前のフォルダが外で消えたら知らせ、× で閉じられ、中に新しく作る前に確かめる（録音は確かめずに作って知らせる） | notes | T:missingFolderModel,scenarios/missingFolders,M |
-| NOTE-048 | 前の日本語の名前のフォルダを、最初の起動で 1 回だけ新しい名前へ移す（失敗したら元に戻し、起動は続ける。記録のタスク・録音が見つからなければ、済みにしない） | folderMove | T:folderMove/core/plan,folderMove/core/run,folderMove/core/runEdges,scenarios/folderMoveStart |
+| NOTE-048 | 前の日本語の名前のフォルダを、最初の起動で 1 回だけ新しい名前へ移す（済んだあとで、前の名前の残る別のフォルダに変えたら、次の起動で移す。失敗したら元に戻し、起動は続ける。記録のタスク・録音が見つからなければ、済みにしない） | folderMove | T:folderMove/core/plan,folderMove/core/run,folderMove/core/runEdges,scenarios/folderMoveStart |
 | NOTE-049 | フォルダの引っ越しの結果を画面の上に知らせる。済むまでタスク・タスク候補・新しい録音と、新しい名前のフォルダの中へノートを作る・入れる操作を止め、［もう一度］と［フォルダがないまま済ませる］を選べる | folderMove | T:folderMove/core/routes,folderMove/ui/noticeModel,restoreInUse,coreProcess,M |
-| NOTE-050 | フォルダの引っ越しのあと、ノート・定型文・頼み方・進行中のタスクなどの文の中の前のパスとリンク、画面に保存したノートのパスと書きかけを、いまのパスに直す（済んだあとに書いた文は変えない） | folderMove | T:shared/folderMove/textPaths,folderMove/core/textLinks,folderMove/core/textRewrite,app/renderer/folderMoveStorage |
+| NOTE-050 | フォルダの引っ越しのあと、ノート・定型文・頼み方・進行中のタスクなどの文の中の前のパスとリンク、画面に保存したノートのパスと書きかけを、いまのパスに直す（済んだあとに書いた文と、書き込みを止めてあるノートは変えない） | folderMove | T:shared/folderMove/textPaths,folderMove/core/textLinks,folderMove/core/textRewrite,app/renderer/folderMoveStorage |

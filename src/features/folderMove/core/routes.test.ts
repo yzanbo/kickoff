@@ -18,14 +18,16 @@ const unitOf = (projectId: number, over: Partial<FolderMoveUnit> = {}): FolderMo
 
 /** 起動のときの引っ越しの結果を、プロジェクトの ID から作って組み立てる */
 function start(units: (projectId: number) => FolderMoveUnit[] = () => [], failed: string | null = null) {
+  /** 単位の鍵（ノートのフォルダ）は、まだ済んでいないプロジェクトでは見ない */
+  const keyed = (unit: FolderMoveUnit) => ({ ...unit, key: "" });
   const run: FolderMoveRun = { units: [], record: null, failed };
-  const t = setup({ features: FEATURES, folderMove: run, beforeStart: (_store, project) => void run.units.push(...units(project.id)) });
+  const t = setup({ features: FEATURES, folderMove: run, beforeStart: (_store, project) => void run.units.push(...units(project.id).map(keyed)) });
   const project = { projectId: t.project.id };
   const params = { ...project, number: 1 };
   /** 済んでいたプロジェクトを、済んでいないことにする（起動し直したのと同じ） */
   const holdNow = () => {
     t.k.db.prepare("DELETE FROM meta WHERE key LIKE 'folder_move:%'").run();
-    run.units.push(unitOf(t.project.id));
+    run.units.push(keyed(unitOf(t.project.id)));
   };
   const status = async () => (await t.api("GET /api/folder-move")).body;
   const createTask = (name: string) => t.api("POST /api/projects/:projectId/tasks", { params: project, body: { name } });
@@ -115,6 +117,20 @@ test("起動のあとに作ったプロジェクトは、動かすものがな�
   // ノートのフォルダをまだ決めていなくても、これから決まる場所を見る
   t.k.db.prepare("UPDATE projects SET note_dir = NULL, note_folder = NULL WHERE id = ?").run(t.project.id);
   assert.match(errorOf(await t.createTask("b")), /前の名前のフォルダ「タスク」があります/);
+});
+
+test("済んだあとでノートのフォルダを変えたら、前の名前のフォルダがあるときだけ止める", async () => {
+  const t = start();
+  assert.equal((await t.createTask("a")).status, 201);
+  const [plain, old] = [tempDir({ real: true }), tempDir({ real: true })];
+  fs.mkdirSync(path.join(old, OLD_TASK_ROOT));
+  const change = (dir: string) => t.k.db.prepare("UPDATE projects SET note_dir = ? WHERE id = ?").run(dir, t.project.id);
+  change(old);
+  assert.match(errorOf(await t.createTask("b")), /前の名前のフォルダ「タスク」があります/);
+  change(plain);
+  // 引っ越しでは止めない（タスクの置き場がないことは、作り直すかを聞く）
+  assert.equal((await t.api("POST /api/projects/:projectId/candidates", { params: t.project_, body: { title: "c", create_folder: true } })).status, 201);
+  assert.equal(readMark(t.k.db, t.project.id)?.dirs.includes(plain), true);
 });
 
 test("ノートのフォルダがまだないだけなら止めず、済んだことにもしない。記録があるのに見つからなければ止める", async () => {
