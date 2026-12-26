@@ -55,7 +55,7 @@
 | SET-046 | DB が壊れている・ないために起動できないときに、控えに戻すかを 1 回で聞く（ない・使える控えがないときは、新しく始めるかも。会議の録音を書き終えるまで待つ）。戻しても起動できなければ、1 つ前の控えか戻す前の DB を選べる | dbBackup | T:foundation/core/db/restore,foundation/core/db/startFailure,app/core/startCore,app/core/restore,startFailureDialog,startFailureAsk,holdAsking,coreProcess,M |
 | SET-047 | 控えに戻した・新しく始めたあとに、戻ったもの・なくなったもの・残したファイルの場所を、閉じるまで知らせる | dbBackup | T:dbBackup/core/routes,noticeModel,app/core/startCore,M |
 | SET-048 | 設定の「ストレージ」で、Kickoff 関連の使用容量を種類ごとに見る（前の結果を先に出し、測り直している間はそのことを出す。違うディスクの分は合計に入れない） | storage | T:storage/core/routes,foundation/core/system/diskUsage,M |
-| SET-049 | ストレージの種類の一覧で選んだものを、失うものを確かめてから、ゴミ箱に入れるか、すぐ完全に消す。1 件ずつ消して進みを出し、作業中などで残ったものと理由・途中で終わったあとの残りを、閉じるまで知らせる | storage | T:storage/core/routes,chat/core/storage/recordRemoval,worktrees/core/routes.worktreeStorage,dbBackup/core/storage/removal,trash/core/routes.trashStorage,storageModel,M |
+| SET-049 | ストレージの種類の一覧で選んだものを、失うものを確かめてから、ゴミ箱に入れるか、すぐ完全に消す。1 件ずつ消して進みを出し、作業中などで残ったものと理由・途中で終わったあとの残りを、閉じるまで知らせる | storage | T:storage/core/routes,chat/core/storage/recordRemoval,worktrees/core/routes.worktreeStorage,dbBackup/core/storage/removal,trash/core/routes.trashStorage,storageModel,StorageUsage,M |
 | SET-029 | 設定とメニューの「Kickoff について」にバージョン・ビルド番号・短い SHA・手元ビルドか | updates | T:buildLabel |
 | SET-030 | 署名した製品版だけ起動後と 1 時間ごとに更新を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
 | SET-031 | 更新の知らせに進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットと録音を待ち、保存していない書きかけを確かめる | updates | T:updateNoticeModel,updateModel,M |

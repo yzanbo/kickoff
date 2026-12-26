@@ -16,7 +16,7 @@ import { StorageRemovalNotes } from "./StorageRemovalNotes";
 import { StorageRemoveDialog } from "./StorageRemoveDialog";
 import { chosenBytes, chosenOf, itemKey, itemSizeText, KIND_TONES, kindNotes, kindSizeText, sectionsOf, selectableIn } from "./storageModel";
 
-export function StorageKindList({ summary, overview, onBack }: { summary: StorageKindSummary; overview: StorageOverview; onBack: () => void }) {
+export function StorageKindList({ summary, overview, done, onBack }: { summary: StorageKindSummary; overview: StorageOverview; done: string | null; onBack: () => void }) {
   const { kind } = summary;
   // 測り終えた・消し終えた知らせが続けて届くので、読み直しは 1 つずつにまとめる
   const { data, error } = useQuery(["storage-kind", kind], () => storageApi("GET /api/storage/kinds/:kind", { params: { kind } }), { refetchOn: { storage: true }, dedupe: "trailing" });
@@ -40,7 +40,7 @@ export function StorageKindList({ summary, overview, onBack }: { summary: Storag
         <span className="storage-size">{kindSizeText(summary)}</span>
         <MeasuredLine overview={{ ...overview, kinds: [summary] }} onMeasure={() => storageApi("POST /api/storage/measure", { body: { kinds: [kind] } })} />
       </div>
-      <StorageRemovalNotes overview={overview} />
+      <StorageRemovalNotes overview={overview} done={done} />
       {[...notes, ...kindNotes({ ...summary, measuring: false })].map((note) => (
         <p key={note} className="muted small">
           {note}

@@ -7,6 +7,7 @@ import { STORAGE_SECTION_NAME } from "@shared/storage/settingsNames";
 import { storageKindOf, type StorageKind, type StorageKindSummary, type StorageOverview } from "@shared/storage/types";
 import { SettingsItems } from "@/features/settings/ui";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { useServerEvent } from "@/foundation/ui/api/events";
 import { cx } from "@/foundation/ui/lib/cx";
 import { storageApi, useStorageOverview } from "./api";
 import { MeasuredLine } from "./MeasuredLine";
@@ -21,19 +22,26 @@ export function StorageSettings() {
 export function StorageUsage() {
   const { data, error } = useStorageOverview();
   const [opened, setOpened] = useState<StorageKind | null>(null);
+  // 消し終えた種類がなくなると全体へ戻るので、結果の文は、画面が切り替わっても残るようにここで持つ（自分で移ったら消す）
+  const [done, setDone] = useState<string | null>(null);
+  useServerEvent("storage_removed", ({ text, clean }) => setDone(clean ? text : null));
+  const open = (next: StorageKind | null) => {
+    setOpened(next);
+    setDone(null);
+  };
   if (data === undefined) return error ? <ErrorText message={error} /> : <p className="muted">読み込み中…</p>;
   // 開いている間に中身がなくなった種類（消し終えたもの）は、全体へ戻る
   const kind = data.kinds.find((k) => k.kind === opened);
-  if (kind) return <StorageKindList key={kind.kind} summary={kind} overview={data} onBack={() => setOpened(null)} />;
+  if (kind) return <StorageKindList key={kind.kind} summary={kind} overview={data} done={done} onBack={() => open(null)} />;
   return (
     <>
       <ErrorText message={error} />
-      <StorageKinds overview={data} onOpen={setOpened} />
+      <StorageKinds overview={data} done={done} onOpen={open} />
     </>
   );
 }
 
-function StorageKinds({ overview, onOpen }: { overview: StorageOverview; onOpen: (kind: StorageKind) => void }) {
+function StorageKinds({ overview, done, onOpen }: { overview: StorageOverview; done: string | null; onOpen: (kind: StorageKind) => void }) {
   const total = totalOf(overview.kinds);
   return (
     <section className="section storage-usage">
@@ -42,7 +50,7 @@ function StorageKinds({ overview, onOpen }: { overview: StorageOverview; onOpen:
         <span className="muted small">{total.partial ? "計測できた分の合計" : "Kickoff 関連の合計"}</span>
         <MeasuredLine overview={overview} onMeasure={() => storageApi("POST /api/storage/measure", { body: {} })} />
       </div>
-      <StorageRemovalNotes overview={overview} />
+      <StorageRemovalNotes overview={overview} done={done} />
       <StorageBar kinds={overview.kinds} />
       {total.external.length > 0 && <p className="muted small">{`${total.external.map((e) => `外付け（${e.disk}）に ${formatBytes(e.bytes)}`).join("、")}あります。消してもこの Mac の空きは増えないので、合計に入れていません。`}</p>}
       <ul className="storage-list">

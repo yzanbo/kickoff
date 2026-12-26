@@ -48,7 +48,7 @@ export function worktreeNotes(chosen: readonly CheckedWorktree[], devApp: boolea
     ...listed("消しかけで残っているものは、元に戻せません。ゴミ箱に入れずに、残りのフォルダを完全に消します。", each((c) => (c.leftover ? nameOf(c.worktree) : null))),
     ...listed("中に、選んでいないワークツリーがあります。中のものも一緒に選ばないと、外側は消せずに残ります。", each((c) => (nestedIn(c.worktree.root, c.list).some((w) => !roots.has(w.root)) ? nameOf(c.worktree) : null))),
     ...(external.length > 0 ? [note(`外付けのディスクのものは、ゴミ箱に入れると、Mac の中に約 ${formatBytes(external.reduce((sum, c) => sum + (c.size?.bytes ?? 0), 0))} を写します（完全に消すなら写しません）。`, "warning")] : []),
-    note("`.env` など、Git が管理していないファイルも一緒に消えます。ブランチは残ります。"),
+    note(".env など、Git が管理していないファイルも一緒に消えます。ブランチは残ります。"),
     ...(chats > 0 ? [note(`ここを使っているチャット ${chats} 件は、本体に戻します。待っている再開は取り消します。`)] : []),
     ...(terminals > 0 ? [note(`開いているターミナル ${terminals} 個を閉じます。`)] : []),
     ...(chosen.some((c) => c.extras.compose_names.length > 0) ? [note("Docker のコンテナとデータは、下で選ばなければ残ります。")] : []),
