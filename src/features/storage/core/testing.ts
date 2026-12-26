@@ -1,9 +1,15 @@
 // 使用容量の画面から消すところを試すテストの補助（種類ごとに登録する機能が使う）
 import assert from "node:assert/strict";
-import type { StorageCheck, StorageNotice, StorageRemoveHow } from "@shared/storage/types";
+import type { StorageCheck, StorageKind, StorageNotice, StorageRemoveHow } from "@shared/storage/types";
 import { until, type setup } from "@/app/core/testing/testServer";
 
 type Server = Pick<ReturnType<typeof setup>, "api">;
+
+/** その種類を測り終えるまで待つ（名前の決まった行は、中身があると分かってから一覧に出る） */
+export async function measureStorage({ api }: Server, kind: StorageKind): Promise<void> {
+  await api("POST /api/storage/measure", { body: { kinds: [kind] } });
+  await until(async () => (await api("GET /api/storage")).body.kinds.every((k) => k.kind !== kind || !k.measuring), 10_000);
+}
 
 /** 選んだものを消すと失うもの */
 export const checkStorage = async ({ api }: Server, source: string, ids: readonly (string | number)[]): Promise<StorageCheck> =>

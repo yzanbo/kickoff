@@ -6,7 +6,8 @@ import { test } from "vitest";
 import { DB_BACKUPS_FOLDER } from "@/foundation/core/db/db";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import type { StorageSource } from "@/features/storage/core/index";
-import { asideTimeOf, type BackupPlaces } from "./places";
+import { asideTimeOf } from "./places";
+import type { BackupRemovalDeps } from "./removal";
 import { registerBackupStorage } from "./storageSource";
 
 const OWN = "0123456789abcdef";
@@ -21,7 +22,7 @@ function open(files: string[]) {
     fs.writeFileSync(path.join(dataDir, file), "x");
   }
   const sources: StorageSource[] = [];
-  const places: BackupPlaces = { dataDir, databaseId: OWN, now: () => Date.UTC(2026, 11, 26), trashDirs: () => [path.join(dataDir, "trash"), hiddenTrash] };
+  const places: BackupRemovalDeps = { dataDir, databaseId: OWN, now: () => Date.UTC(2026, 11, 26), trashDirs: () => [path.join(dataDir, "trash"), hiddenTrash], fixing: () => null, replacedId: () => null, neededMoveBackups: () => [], forget: () => {} };
   registerBackupStorage({ register: (s) => void sources.push(s) }, places);
   const of = (id: string) => sources.find((s) => s.id === id)!;
   return {

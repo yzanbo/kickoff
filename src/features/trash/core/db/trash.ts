@@ -35,6 +35,8 @@ export interface TrashChats {
   nestedCount(itemId: string): number;
   /** ゴミ箱の行ごとの、一緒に入れたチャットの記録の大きさ（DB の中の分） */
   recordBytes(m: Measuring): Promise<ReadonlyMap<string, number>>;
+  /** まとめて消す間、チャットごとの重い片付けをためる（返した関数を最後に呼ぶ） */
+  holdCleanup(): () => Promise<void>;
 }
 
 /** 会話記録の行の覚え書き（ほかの種類なら null） */

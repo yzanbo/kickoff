@@ -5,6 +5,7 @@ Kickoff 関連の使用容量を種類ごとに測って見せ、選んだもの
 ## 地図
 
 - `src/shared/storage/`: 種類の一覧 `STORAGE_KINDS`（名前・並び・消し方）・取り決め・SSE（`storage` = 読み直す、`storage_removed` = 消し終えた文）。端末（スマホ）には開かない。
+- `core/fixedRows.ts`: 決まった行だけの種類の形 `removableRows`。
 - `core/sources.ts`: 登録の形 `StorageSource`（`roots`・`measure`・`list`・`check`・`order`・`remove`・`holdCleanup`）と、場所を足していくだけの測り方 `measurePlaces`。
 - `core/measurer.ts`: 1 度に 1 つずつ、速いもの（`cost`）から測って保存する。
 - `core/remover.ts`: まとめて消す（1 度に 1 つのまとまり・1 件ずつ）。文は `core/removalText.ts`。
@@ -28,5 +29,4 @@ Kickoff 関連の使用容量を種類ごとに測って見せ、選んだもの
 - ゴミ箱を通して完全に消すものは、`purgeForStorage`（trash）で、消し始める前と後の失敗を分ける。
 - 1 件ごとに呼ぶと重い片付けは `holdCleanup` でためて、最後に 1 回流す（次の起動でも）。
 - 終わるときは、いまの 1 件だけを待つ（`lingering`）。残りは `storage_job` に残り、次の起動で知らせる。
-
-- テスト: `core/*.test.ts`・`ui/storageModel.test.ts`。全部の種類に登録があるかは `src/app/core/storageKinds.test.ts`。登録の中身は各機能の storageSource.test.ts。
+- テスト: `core/*.test.ts`・`ui/storageModel.test.ts`。全部の種類の登録は `src/app/core/storageKinds.test.ts`。

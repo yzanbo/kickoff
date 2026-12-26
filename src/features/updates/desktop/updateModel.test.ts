@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { UpdateState } from "@shared/updates/types";
-import { nextUpdateState, type UpdateEvent } from "./updateModel";
+import { filesHeldReason, nextUpdateState, type UpdateEvent } from "./updateModel";
 
 const run = (state: UpdateState, ...events: UpdateEvent[]) => events.reduce(nextUpdateState, state);
 const idle: UpdateState = { kind: "idle" };
@@ -94,4 +94,11 @@ test("入れられなかった: 入れている途中の失敗だけを failed �
   assert.deepEqual(run(ready, { type: "installFailed" }), ready);
   assert.deepEqual(run(failed, { type: "found", version: "0.1.0-beta.2", manual: false, skipped: null }), failed);
   assert.deepEqual(run(failed, { type: "skipped" }), idle);
+});
+
+test("更新のファイルを消せない間: 取っている途中・入れるのを待っている間（手で確かめ直している間も）", () => {
+  assert.equal(filesHeldReason(idle), null);
+  assert.equal(filesHeldReason({ kind: "checking", previous: idle }), null);
+  assert.match(filesHeldReason({ kind: "downloading", version: "1", percent: 3 }) ?? "", /ダウンロード/);
+  assert.match(filesHeldReason({ kind: "checking", previous: ready }) ?? "", /入れるのを待っている/);
 });

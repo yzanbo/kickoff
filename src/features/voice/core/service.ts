@@ -10,7 +10,8 @@ import { macUnreadyReason, voiceUnreadyReason } from "./readiness";
 import { transcribeLocalTimed, type TimedSegment } from "./timed";
 import { findVoiceTools, type VoiceTools } from "./tools";
 import type { AudioInput, TimedOptions, TranscribeEngines } from "./types";
-import { Invalid } from "@/foundation/core/errors";
+import { firstAnswer } from "@shared/foundation/firstAnswer";
+import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { OsSpeech } from "./types";
 
 interface VoiceServiceOptions {
@@ -38,6 +39,9 @@ export class VoiceService {
   private readonly findTools: () => Promise<VoiceTools>;
   private readonly speech: OsSpeech;
   readonly downloads: ModelDownloads;
+  /** いま文字起こしをしている数 */
+  private transcribing = 0;
+  private readonly modelHolds: (() => string | null)[] = [];
 
   constructor(opts: VoiceServiceOptions) {
     this.store = opts.store;
@@ -78,8 +82,38 @@ export class VoiceService {
     };
   }
 
+  /** モデルを使っている間は消させない理由を足す（録音中・話者の分析の途中など） */
+  addModelHold(hold: () => string | null): void {
+    this.modelHolds.push(hold);
+  }
+
+  /** モデルを使っているので消せない理由（使っていなければ null） */
+  modelsBusy(): string | null {
+    return this.transcribing > 0 ? "文字起こしの途中なので消せません" : firstAnswer(this.modelHolds, (hold) => hold());
+  }
+
+  /** ダウンロードをやめる・落としたモデルを消す（落とし終えたモデルは、使っている間は 409） */
+  async removeModel(id: string): Promise<void> {
+    const busy = this.downloads.isDownloaded(id) ? this.modelsBusy() : null;
+    if (busy !== null) throw new Conflict(busy);
+    await this.downloads.remove(id);
+  }
+
+  private async whileTranscribing<T>(run: () => Promise<T>): Promise<T> {
+    this.transcribing++;
+    try {
+      return await run();
+    } finally {
+      this.transcribing--;
+    }
+  }
+
   /** 音声を文にする（language を省けば設定の言語。準備ができていなければ、その理由で 400。起こせなかったときも理由で 400） */
-  async transcribe(audio: AudioInput, language?: string): Promise<string> {
+  transcribe(audio: AudioInput, language?: string): Promise<string> {
+    return this.whileTranscribing(() => this.transcribeNow(audio, language));
+  }
+
+  private async transcribeNow(audio: AudioInput, language?: string): Promise<string> {
     const settings = this.store.settings.get();
     const lang = language ?? settings.voice_language;
     const [tools, macos] = await Promise.all([this.findTools(), this.speech.check(lang)]);
@@ -100,7 +134,11 @@ export class VoiceService {
   }
 
   /** 音声のファイルを時刻付きで起こす（会議の録音の区切り。準備ができていなければ理由で 400。起こせなかったときも理由で 400） */
-  async transcribeTimed(file: string, opts: TimedOptions): Promise<TimedSegment[]> {
+  transcribeTimed(file: string, opts: TimedOptions): Promise<TimedSegment[]> {
+    return this.whileTranscribing(() => this.transcribeTimedNow(file, opts));
+  }
+
+  private async transcribeTimedNow(file: string, opts: TimedOptions): Promise<TimedSegment[]> {
     const reason = await this.timedUnreadyReason(opts);
     if (reason) throw new Invalid(reason);
     if (opts.method === "macos") return this.speech.transcribeTimed(file, opts.language);

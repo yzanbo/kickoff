@@ -114,6 +114,8 @@ export class TrashService {
   dirs = (): string[] => [this.deps.dir, ...this.places.values()];
   /** ゴミ箱の行ごとの、一緒に入れたチャットの記録の大きさ（chat の登録がなければ空） */
   recordBytes = async (m: Measuring): Promise<ReadonlyMap<string, number>> => (await this.chats?.recordBytes(m)) ?? new Map();
+  /** まとめて消す間、チャットごとの重い片付けをためる */
+  holdChatCleanup = (): (() => Promise<void>) => this.chats?.holdCleanup() ?? (async () => {});
 
   /** チャットを読む API（chat が useChats で登録する。登録するまでは、AI の kickoff-trash で入れたもののチャットは分からない扱い） */
   private chats: TrashChats | null = null;

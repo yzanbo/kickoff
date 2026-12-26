@@ -1,11 +1,11 @@
 # 会議の録音（`features/meetingRecording`）
 
-ノートの欄から会議を録り、区切りごとに文字にして新しいノートに書く。停止のあとに話者を分ける（コアは `core/AGENTS.md`）。画面の言葉は「会議の録音」（音声入力の「録音」と呼び分ける）。
+ノートの欄から会議を録り、区切りごとに文字にして新しいノートに書く。停止のあとに話者を分ける（コアは `core/AGENTS.md`）。画面の言葉は「会議の録音」。
 
 ## 地図
 
 - 取り決め `@shared/meetingRecording/`（`types`・`contract`・設定・キー `hotkey`・置き場所 `places`・`licenses`）。
-- `core/index.ts`: `createMeetingRecording(k, { voice, notes, guard, projects, settings, chat }, env)`。`recording()` は /api/status の `meeting_recording`。文字起こしは voice、登録先は chat（`provideNoteGate`）・guard・notes（`addWriteHold`・`addSaveMerge`・`addCompanions`）・projects（`addFolderLock`）・settings。
+- `core/index.ts`: `createMeetingRecording(k, { voice, notes, guard, projects, settings, chat }, env)`。`recording()` は /api/status の `meeting_recording`。文字起こしは voice（録音中はモデルを残す `addModelHold`）、登録先は chat（`provideNoteGate`）・guard・notes（`addWriteHold`・`addSaveMerge`・`addCompanions`）・projects（`addFolderLock`）・settings。
 - 話者分離のコマンド `native/kickoff-diarizer/`（Swift のパッケージ）。
 - `desktop/index.ts`: 起こす `recorderLauncher.ts`・つなぐ `recorderLink.ts`・様子と終わり方 `recorderModel.ts`・メニューバー `menubar.ts`・`menuModel.ts`・キー `hotkey.ts`。app が終了の `quitChecks`・メニューバーの `contributions`・updates の `setRecordingGate` へ渡す。
 - 録音のコマンド `native/kickoff-recorder/`（Swift・14.2 以上）。形は `@shared/meetingRecording/recorderProtocol`（Swift とテストで比べる）。置き場は録音のフォルダの `recorder.sock`・`recorder.secret` と `<id>/`（区切り・`recorder.json`・`recorder.log`・`audio.m4a`）

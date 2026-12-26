@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
-import { rememberReplaced } from "./replaced";
+import { forgetLeftovers, rememberReplaced } from "./replaced";
 
 test("控えを取らない起動（メモリの DB）では、知らせはなく、閉じても何も起きない", async () => {
   const { api } = setup({ features: ["dbBackup"] });
@@ -45,4 +45,22 @@ test("新しく始めたあとの知らせ: 戻した控えはなく、よけた
   const notice = (await api("GET /api/db-backup")).body.notice;
   assert.ok(notice?.kind === "replaced");
   assert.deepEqual([notice.backup_at, notice.leftovers.map((l) => l.path)], [null, ["/data/trash-kept-1"]]);
+});
+
+test("残した場所を消したら知らせから外す。閉じたあとに消しても、あとから足した分は出る", async () => {
+  const { api, k } = setup({ features: ["dbBackup"] });
+  const plan = { id: "1", kind: "restore" as const, backupAt: 0, undoDb: [["kickoff.db.broken-1", "kickoff.db"] as const], undoFolders: [] };
+  const paths = async () => {
+    const { notice } = (await api("GET /api/db-backup")).body;
+    return notice?.kind === "replaced" ? notice.leftovers.map((l) => l.path) : null;
+  };
+  rememberReplaced(k.db, plan, [{ text: "ゴミ箱", path: "/data/trash-kept-1/a" }, { text: "そのほか", path: null }], "/data");
+  assert.equal(forgetLeftovers(k.db, ["/data/trash-kept-1"]), true);
+  assert.equal(forgetLeftovers(k.db, ["/data/trash-kept-1", "/data/kickoff.db.broken"]), false);
+  assert.deepEqual(await paths(), [null, "/data/kickoff.db.broken-1"]);
+  await api("POST /api/db-backup/dismiss");
+  assert.equal(forgetLeftovers(k.db, ["/data/kickoff.db.broken-1"]), true);
+  assert.equal(await paths(), null);
+  rememberReplaced(k.db, plan, [{ text: "録音", path: "/r" }], "/data");
+  assert.deepEqual(await paths(), ["/r"]);
 });

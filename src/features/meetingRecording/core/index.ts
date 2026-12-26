@@ -83,7 +83,6 @@ export interface MeetingRecordingApi {
 export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, env: MeetingRecordingEnv): CoreFeature<MeetingRecordingApi> {
   const folder = path.join(k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER);
   const modelsDir = path.join(k.paths.dataDir, "models", "diarizer");
-  registerDiarizerStorage(deps.storage, { modelsDir, cacheDir: env.diarizerCache ?? path.join(os.homedir(), "Library", "Caches", "kickoff-diarizer") });
   const store = createRecordingStore(k.db);
   const projectOf = (id: number) => deps.projects.store.get(id);
   const publish = (e: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(e);
@@ -129,6 +128,8 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
       if (before !== busy.size > 0) env.host?.setBusy(busy.size > 0);
     },
   });
+  deps.voice.addModelHold(() => (store.unfinished().length > 0 || busy.size > 0 ? "会議の録音中か、話者の分析の途中なので消せません" : null));
+  registerDiarizerStorage(deps.storage, { modelsDir, cacheDir: env.diarizerCache ?? path.join(os.homedir(), "Library", "Caches", "kickoff-diarizer"), busy: deps.voice.modelsBusy });
   // 録音中・止めたあとの続きの間の守り（AI に書かせない・人の移動とゴミ箱・プロジェクトの削除・ノートのフォルダの変更を断る）
   const holds = createRecordingHolds({ store, resolve, notes: deps.notes, projects: deps.projects, settings: deps.settings });
   const refreshHeld = holds.refresh;

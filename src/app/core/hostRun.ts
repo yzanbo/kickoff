@@ -14,7 +14,7 @@ import { RPC_TIMEOUTS, timeoutOf, type AwakeNeeds, type CoreEvents, type CoreIni
 import { StartError } from "@/foundation/core/db/startFailure";
 import type { RpcPort } from "@/foundation/core/host/ports";
 import { createRpc } from "@/foundation/core/host/rpc";
-import { hostDbWorker, remoteBrowser, remoteCipher, remoteMeetingRecording, remoteNotify } from "./hostRemote";
+import { hostDbWorker, remoteBrowser, remoteUpdates, remoteCipher, remoteMeetingRecording, remoteNotify } from "./hostRemote";
 
 export interface CoreHostDeps {
   startCore: (opts: CoreOptions) => Promise<Core>;
@@ -148,6 +148,8 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       recoveredReason: init.recoveredReason,
       choice: init.choice,
       browser: remoteBrowser(rpc),
+      clearBrowserCache: () => rpc.call("browserCache.clear"),
+      updates: remoteUpdates(rpc),
       meetingRecording: { host: remoteMeetingRecording(rpc), recorderHelper: init.recorderHelper, diarizerHelper: init.diarizerHelper },
       secretCipher: remoteCipher(rpc),
       notify: remoteNotify(rpc),

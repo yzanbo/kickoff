@@ -10,6 +10,7 @@ import { storageRoutes } from "./routes";
 import { MEASURE_COST, measurePlaces, StorageSources, type StorageSource } from "./sources";
 import { createStorageStore } from "./store";
 
+export { APP_ONLY, removableRows, type FixedRow } from "./fixedRows";
 export { clearStorageJob } from "./store";
 export { addPlace, emptyMeasured, listMeasured, MEASURE_COST, measurePlaces, storageRow } from "./sources";
 export type { Measuring, StorageListing, StorageRemoveOutcome, StorageSource } from "./sources";

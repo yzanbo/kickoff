@@ -13,7 +13,8 @@ export async function purgeForStorage(trashBin: Pick<TrashService, "items" | "pu
   onPurging();
   let why = "";
   try {
-    const { kept } = await trashBin.purgeNow([id]);
+    const { kept, released } = await trashBin.purgeNow([id]);
+    if (released > 0) return { kind: "kept", reason: "使われているので、消さずにゴミ箱から外しました" };
     why = kept[0] ? TRASH_KEPT_REASON_LABELS[kept[0].reason] : "";
   } catch (e) {
     why = errorMessage(e);

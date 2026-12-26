@@ -19,6 +19,7 @@ export function realEnv(opts: CoreOptions): CoreEnv {
     secretCipher: opts.secretCipher ?? null,
     hostPid: opts.hostPid,
     browser: opts.browser,
+    clearBrowserCache: opts.clearBrowserCache,
     mcpBaseUrl: `http://127.0.0.1:${opts.port}`,
     ai: {
       providers: (authFor, temporaryOf) => createProviders(authFor, temporaryOf),
@@ -46,7 +47,7 @@ export function realEnv(opts: CoreOptions): CoreEnv {
     database: { worker: opts.dbWorker ?? (() => forkWorker(devWorkerEntry())), cleanExports: true },
     dbBackup: { workerFile: opts.backupWorker ?? null },
     // 名前は electron-builder が決める（package.json の name ＋ -updater）。更新を確かめるのは配ったアプリだけ
-    updates: { updaterCache: opts.packaged ? path.join(os.homedir(), "Library", "Caches", "kickoff-updater") : null },
+    updates: { updaterCache: opts.packaged ? path.join(os.homedir(), "Library", "Caches", "kickoff-updater") : null, host: opts.updates ?? null },
     worktrees: { devApp: !opts.packaged },
     guard: { sandbox: true, relay: true, self },
   };

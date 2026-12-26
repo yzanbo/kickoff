@@ -53,6 +53,10 @@ export function createImageTables(db: DatabaseSync, { hosts, cache, scope }: Ima
     forget(id: number, key: string): void {
       db.prepare(`DELETE FROM ${cache} WHERE ${scope} = ? AND key = ?`).run(id, key);
     },
+    /** 覚えた画像の行を全部消す（許可は残す。ファイルは呼ぶ側が消す） */
+    forgetAll(): void {
+      db.exec(`DELETE FROM ${cache}`);
+    },
     /** 覚えている画像の大きさの合計 */
     totalSize(): number {
       return (db.prepare(`SELECT COALESCE(SUM(size), 0) AS total FROM ${cache}`).get() as { total: number }).total;

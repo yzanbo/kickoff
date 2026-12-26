@@ -171,7 +171,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const taskGitHub = slot("tasks", () => tasks().api.provideGitHub(github().api));
   const database = slot("database", () => createDatabase(k, { projects: projects().api, ai: ai().api, chat: chat().api, notes: notes().api, docker: docker().api, worktrees: worktrees().api, guard: guard().api, palette: palette().api }, { ...env.database, secretCipher: env.secretCipher }));
   const terminal = slot("terminal", () => createTerminal(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api, devices: devices().api.store, workplaceMove: workplaceMove().api }, { shell: env.platformParts.terminalShell(), ...env.terminal }));
-  const browser = slot("browser", () => createBrowser(k, { storage: storage().api, chat: chat().api }, { control: env.browser }));
+  const browser = slot("browser", () => createBrowser(k, { storage: storage().api, chat: chat().api }, { control: env.browser, clearCache: env.clearBrowserCache }));
   // チャットの 1 回の実行が終わった・予約した作業場所を用意できなかったら、通知の判断へ（通知は chat より下の機能なので、組み立てがつなぐ）
   const turnEndNotices = slot("notifications", () => {
     const { runner } = chat().api;
@@ -184,7 +184,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   );
   const dbBackup = slot("dbBackup", () => createDbBackup(k, { storage: storage().api, trash: trash().api }, env.dbBackup));
   const updates = slot("updates", () => createUpdates(k, { storage: storage().api }, env.updates));
-  const folderMove = slot("folderMove", () => createFolderMove(k, { chat: chat().api, projects: projects().api, notes: notes().api, tasks: tasks().api, meetingRecording: meetingRecording().api }, { defaultDir: env.notes.defaultDir, run: prepared.folderMove ?? null }));
+  const folderMove = slot("folderMove", () => createFolderMove(k, { chat: chat().api, projects: projects().api, notes: notes().api, tasks: tasks().api, meetingRecording: meetingRecording().api, dbBackup: dbBackup().api }, { defaultDir: env.notes.defaultDir, run: prepared.folderMove ?? null }));
   /** 並べる順（始める順・止める順の元） */
   const listed: Slot<CoreFeature>[] = [settings, palette, storage, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording, dbBackup, updates, folderMove];
   if (only) {

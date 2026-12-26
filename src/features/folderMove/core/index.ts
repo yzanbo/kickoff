@@ -2,11 +2,12 @@
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { ChatApi } from "@/features/chat/core/index";
+import type { DbBackupApi } from "@/features/dbBackup/core/index";
 import type { MeetingRecordingApi } from "@/features/meetingRecording/core/index";
 import { createNoteDirs, type NotesApi } from "@/features/notes/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { TasksApi } from "@/features/tasks/core/index";
-import { createMoveHolds } from "./holds";
+import { createMoveHolds, neededBackups } from "./holds";
 import { createMoveNotice } from "./notice";
 import { createMovePaths } from "./paths";
 import { folderMoveRoutes } from "./routes";
@@ -21,6 +22,7 @@ interface FolderMoveDeps {
   notes: NotesApi;
   tasks: TasksApi;
   meetingRecording: MeetingRecordingApi;
+  dbBackup: DbBackupApi;
 }
 
 export interface FolderMoveEnv {
@@ -33,9 +35,11 @@ export interface FolderMoveEnv {
 /** 引っ越しが済んでいないプロジェクトのタスク・録音を止め、結果を画面に知らせる */
 export function createFolderMove(k: Kernel, deps: FolderMoveDeps, env: FolderMoveEnv): CoreFeature<null> {
   const projects = deps.projects.store;
-  if (env.run) {
+  const { run } = env;
+  if (run) {
+    deps.dbBackup.addMoveBackupHold(() => neededBackups(run));
     const dirs = createNoteDirs({ projects, notesDir: () => k.settings.get().notes_dir, defaultDir: env.defaultDir, dataDir: k.paths.dataDir });
-    const holds = createMoveHolds({ db: k.db, run: env.run, dirs, projectOf: (id) => projects.get(id), now: () => new Date(k.clock.now()).toISOString() });
+    const holds = createMoveHolds({ db: k.db, run, dirs, projectOf: (id) => projects.get(id), now: () => new Date(k.clock.now()).toISOString() });
     deps.notes.addFolderHold(holds.notes);
     deps.tasks.addProjectHold(holds.reasonOf);
     deps.meetingRecording.addStartHold(holds.reasonOf);

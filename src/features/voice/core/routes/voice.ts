@@ -41,7 +41,7 @@ export function voiceRoutes({ voice }: { voice: VoiceService }) {
     },
     "DELETE /api/voice/models/:modelId": {
       run: async ({ modelId: model }) => {
-        await voice.downloads.remove(model.id);
+        await voice.removeModel(model.id);
         return voice.status();
       },
     },

@@ -1,4 +1,5 @@
 // チャット欄とノートの外の画像の機能のコアの入口（ほかの機能はここだけを読む）
+import fs from "node:fs/promises";
 import path from "node:path";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -39,9 +40,17 @@ export function createRemoteImages(
 ): CoreFeature<RemoteImagesApi> {
   const dir = remoteImageCacheDir(k.paths.dataDir);
   const publish = (e: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(e);
-  const chatImages = new ChatImageService({ store: createChatImageStore(k.db), dir, publish, fetcher: env.fetcher });
-  const noteImages = new NoteImageService({ store: createNoteImageStore(k.db), dir: path.join(dir, "notes"), publish, fetcher: env.fetcher });
-  deps.storage.register(imageStorageSource(dir));
+  const [chatStore, noteStore] = [createChatImageStore(k.db), createNoteImageStore(k.db)];
+  const chatImages = new ChatImageService({ store: chatStore, dir, publish, fetcher: env.fetcher });
+  const noteImages = new NoteImageService({ store: noteStore, dir: path.join(dir, "notes"), publish, fetcher: env.fetcher });
+  /** 取ってきた画像を全部消す。先に行を外す（途中で終わっても、行のないファイルは使われず、次に出すときに取り直せる） */
+  const clear = async () => {
+    chatStore.forgetAll();
+    noteStore.forgetAll();
+    // 消している間に新しく取った画像が入ると、フォルダが空でなくて失敗するので、何度か試す
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  };
+  deps.storage.register(imageStorageSource(dir, clear));
   deps.chat.onChatsPurged((ids) => chatImages.forgetChats(ids));
   // 分岐したチャットには元の返答がそのまま並ぶので、外の画像の表示の許可と覚えた画像も写す
   deps.childChats.onForked((from, to) => chatImages.copyChat(from, to));

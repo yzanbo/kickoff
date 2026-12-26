@@ -8,6 +8,7 @@ import type { RecoveredReason } from "@/foundation/core/host/protocol";
 import type { HostPlatform } from "@/foundation/core/platform/types";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
 import type { BrowserControl } from "@shared/browser/control";
+import type { UpdatesHost } from "@shared/updates/types";
 import type { SecretCipher } from "@/features/database/core/secrets";
 import type { DesktopNotify } from "@/features/notifications/core/index";
 import type { PushSender } from "@/features/devices/core/push";
@@ -46,6 +47,9 @@ export interface CoreOptions {
   drawioEditorDir?: string;
   /** 埋め込みブラウザの操作（デスクトップアプリのメインプロセスが渡す。AI がブラウザのタブを見る・操作するツールに使う） */
   browser?: BrowserControl;
+  /** 埋め込みブラウザのキャッシュを消す・更新のことをメインに頼む（Electron のアプリのコアのプロセスだけが渡す） */
+  clearBrowserCache?: () => Promise<void>;
+  updates?: UpdatesHost;
   /** 内蔵ターミナルのシェルに足す環境変数（どちらの Kickoff のターミナルか = KICKOFF_TERMINAL_OF。メインプロセス・daemon が渡す） */
   terminalEnv?: Record<string, string>;
   /** OS ごとに違う処理（機能に依らない API = macosPlatform と、機能だけが使う値 = ./platform.ts の macosParts。コアのプロセス・daemon が作って渡す） */
@@ -127,6 +131,7 @@ export interface CoreEnv {
   /** メインのプロセスの pid（自分を守る仕組みとポートの一覧が自分として扱う。省けば process.pid） */
   hostPid?: number;
   browser?: BrowserControl;
+  clearBrowserCache?: () => Promise<void>;
   /** AI の操作ツールの MCP の URL の頭（http://127.0.0.1:<ポート>） */
   mcpBaseUrl: string;
   /** 暗号化の関数は secretCipher から渡す */

@@ -4,7 +4,7 @@ import { BROWSER_METHODS } from "@shared/browser/control";
 import { prefixedHandlers } from "@/foundation/core/host/protocol";
 import { defineDesktopPart } from "@/foundation/desktop/parts";
 import { agentBrowser, agentBrowserHandlers } from "./agent";
-import { hardenWebviews } from "./browser";
+import { browserSession, hardenWebviews } from "./browser";
 import { browserContextHandlers } from "./contextMenu";
 import { devtoolsHandlers } from "./devtools";
 import { browserExtensionHandlers, loadSavedExtensions } from "./extensions";
@@ -16,7 +16,13 @@ export const browserDesktop = defineDesktopPart({
   ipc: { browser: browserContextHandlers, devtools: devtoolsHandlers, agentBrowser: agentBrowserHandlers, browserExtensions: browserExtensionHandlers },
   argSchemas: browserArgs,
   // コアのプロセスから呼ばれる API（RPC の "browser.<名前>"。AI が操作した印 touch はコアからの知らせで受ける）
-  hostMethods: prefixedHandlers("browser", agentBrowser, BROWSER_METHODS),
+  hostMethods: {
+    ...prefixedHandlers("browser", agentBrowser, BROWSER_METHODS),
+    "browserCache.clear": async () => {
+      await browserSession().clearCache();
+      await browserSession().clearCodeCaches({});
+    },
+  },
   start() {
     // 埋め込みブラウザの安全設定は、ウィンドウを作る前に登録しておく
     hardenWebviews();

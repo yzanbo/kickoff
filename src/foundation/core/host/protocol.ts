@@ -179,6 +179,11 @@ export const RPC_TIMEOUTS = {
   close: 4_500,
   "browser.*": 120_000,
   "dbWorker.*": 10_000,
+  // 大きなキャッシュを消し終えるまで
+  "browserCache.clear": 120_000,
+  "updates.clearPageCache": 120_000,
+  // 使用容量の画面の一覧が待つ
+  "updates.filesHeld": 2_000,
   "secret.*": null,
   "diagnostics.*": null,
   // 録音のコマンドを起こしてつながるまで（初めはマイクの許可のダイアログを待つ。待つ上限はメインが持つ）
