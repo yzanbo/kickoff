@@ -92,6 +92,7 @@ test("まとめて消す: 1 件が断られてもほかは消し、残ったも�
   assert.equal(second.status, 409);
   hold.resolve();
   await until(async () => (await t.api("GET /api/storage")).body.removal === null);
+  assert.equal(t.assembled.workBeforeQuit(), 0);
   assert.deepEqual(removedText(t.events), ["3 件中 1 件を消し、1 件をゴミ箱に入れました"]);
   assert.deepEqual(order, ["d", "c", "a", "片付け"]);
   const { notice } = (await t.api("GET /api/storage")).body;
@@ -134,6 +135,8 @@ test("終わるときは、いまの 1 件だけを待つ。次の起動で、�
   await t.api("POST /api/storage/remove", { body: { how: "purge", targets: targets("a", "b"), options: [] } });
   const lingering = t.assembled.features.find((f) => f.name === "storage")!.lingering!;
   await until(() => createStorageStore(t.k.db).job() !== null);
+  // 利用者が終えるときは、残りの全部と、そのあとの片付けが済むまで待つ
+  assert.equal(t.assembled.workBeforeQuit(), 3);
   assert.equal(lingering.count(), 1);
   const settled = lingering.settle();
   first.resolve({ kind: "purged" });

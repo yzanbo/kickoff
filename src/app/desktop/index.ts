@@ -13,7 +13,7 @@ import { watchDockPresence } from "@/foundation/desktop/app/dockPresence";
 import { startKeepAwake } from "@/foundation/desktop/app/keepAwake";
 import { logLaunch, startupLog, watchChildProcesses } from "@/foundation/desktop/app/startupLog";
 import { allowHangStacks, enableHangStacks, logDisplayEvents } from "@/foundation/desktop/app/hangWatch";
-import { isQuitting, mainWindow, openMainWindow, setMainCloseGuard, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
+import { isQuitting, mainWindow, openMainWindow, reopenHeldWindows, setMainCloseGuard, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
 import { browserDesktop } from "@/features/browser/desktop";
 import { diagnosticsDesktop } from "@/features/diagnostics/desktop";
 import { checkUpdatesFromMenu, setRecordingGate, updatesDesktop, watchUpdateNotice } from "@/features/updates/desktop";
@@ -150,9 +150,12 @@ async function start() {
     closeOwnedBy: (owner) => void coreProcess.call("terminal.closeOwnedBy", owner).catch(() => {}),
     countOwnedBy: (owner) => coreProcess.call("terminal.countOwnedBy", owner),
   });
-  // Mac では、ウィンドウを閉じたあとにもう一度起動された（Finder・Spotlight）ら作り直す（Dock はウィンドウを開くと戻る。終了の片付け中は作らない）
+  // Mac では、ウィンドウを閉じたあとにもう一度起動された（Finder・Spotlight）ら作り直す（Dock はウィンドウを開くと戻る。終了の片付け中は作らない）。
+  // 終える前に待っている間なら、隠したウィンドウを戻して終えるのをやめる
   app.on("activate", () => {
-    if (!isQuitting() && BrowserWindow.getAllWindows().length === 0) openMainWindow(url);
+    if (isQuitting()) return;
+    reopenHeldWindows();
+    if (BrowserWindow.getAllWindows().length === 0) openMainWindow(url);
   });
 }
 

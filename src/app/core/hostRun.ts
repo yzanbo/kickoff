@@ -121,6 +121,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       "terminal.countOwnedBy": async (owner) => requireCore().terminals.countOwnedBy(owner),
       runningChats: async () => requireCore().runningChats(),
       lingeringWork: async () => requireCore().lingeringWork(),
+      workBeforeQuit: async () => requireCore().workBeforeQuit(),
       restoreOffer: async () => requireCore().restoreOffer(),
       "updates.settings": async () => {
         const settings = requireCore().settings();

@@ -107,14 +107,20 @@ export function createMeetingRecordingDesktop() {
     if (!link?.send({ type: "stop" })) startupLog("会議の録音のコマンドとつながっていないので、止められませんでした");
   };
 
+  /** 録音を止め、最後の区切りを書き終えるまで待つ */
+  const stopped = async () => {
+    requestStop();
+    await link?.until((x) => x?.phase !== "recording", STOP_WAIT_MS);
+  };
+
   /** 終わり方ごとの扱い（recorderQuitAction）。止めるときは、最後の区切りを書き終えるまで待ってから閉じる（待ちきれなくても、メインがいなくなれば録音のコマンドが自分で止まる） */
   async function closing(reason: QuitReason) {
     const s = session();
     const action = recorderQuitAction(reason, s);
     if (action !== "none") startupLog(`会議の録音: 終わり方 ${reason} → ${action}`);
-    if (action === "stop") requestStop();
+    if (action === "stop") await stopped();
     if (action === "terminate" && s) signalProcess({ pid: s.pid, group: false }, "SIGTERM");
-    if (action === "stop" || action === "terminate") await link?.until((x) => x?.phase !== "recording", STOP_WAIT_MS);
+    if (action === "terminate") await link?.until((x) => x?.phase !== "recording", STOP_WAIT_MS);
     link?.detach();
   }
 
@@ -140,6 +146,10 @@ export function createMeetingRecordingDesktop() {
           return s?.phase === "recording" ? recordingQuitQuestion(elapsedOf(s, systemClock.now())) : null;
         },
         closing,
+        // 終えるつもりの利用者に聞こえないところで、録り続けない
+        beforeHold: async () => {
+          if (recorderQuitAction("user", session()) === "stop") await stopped();
+        },
       },
     ],
     // メインを作り直したあと（開発版の作り直し・落ちたあとの起動）も、動いている録音のコマンドにつなぎ直す

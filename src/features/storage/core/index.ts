@@ -69,5 +69,6 @@ export function createStorage(k: Kernel, env: StorageEnv): CoreFeature<StorageAp
       await measurer.stop();
     },
     lingering: remover.lingering,
+    finishBeforeQuit: remover.unfinished,
   };
 }

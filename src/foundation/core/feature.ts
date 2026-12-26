@@ -58,6 +58,11 @@ export interface CoreFeature<Api = unknown> {
    * 待ち切れなければ、できなかったことを機能が残して返す）
    */
   readonly lingering?: { count(): number; settle(): Promise<void> };
+  /**
+   * 利用者が ⌘Q などで終えるときに、全部済むまで待つ仕事の残りの数（利用者が頼んだまとめての削除など。0 なら待たない）。メインは、ウィンドウを隠したまま
+   * 0 になるまで終え始めない（上限なし。待つのをやめる条件は quitHold.ts）。待てない終わり方（Mac の終了・更新など）では、上の lingering だけになる
+   */
+  finishBeforeQuit?(): number;
 }
 
 /** HTTP の土台が機能から受け取るフック */
@@ -80,6 +85,9 @@ export const LINGERING_SETTLE_MS = 25_000;
 
 /** 終わるときに待つ裏の仕事の数（機能の lingering の合計） */
 export const lingeringCount = (features: readonly CoreFeature[]): number => features.reduce((sum, f) => sum + (f.lingering?.count() ?? 0), 0);
+
+/** 利用者が終えるときに、済むまで待つ仕事の残りの数（機能の finishBeforeQuit の合計） */
+export const beforeQuitCount = (features: readonly CoreFeature[]): number => features.reduce((sum, f) => sum + (f.finishBeforeQuit?.() ?? 0), 0);
 
 /** 組み立てた機能（作った順）と、HTTP の土台へのフック */
 export interface AssembledCore {

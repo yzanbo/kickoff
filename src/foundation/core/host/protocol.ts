@@ -119,6 +119,8 @@ export interface BaseCoreMethods {
   runningChats(): Promise<{ id: number; title: string }[]>;
   /** 終わるときに待つ裏の仕事の数（あれば、メインは終了の上限を延ばす） */
   lingeringWork(): Promise<number>;
+  /** 利用者が終えるときに、済むまで待つ仕事の残りの数（0 になるまで、メインは終え始めない） */
+  workBeforeQuit(): Promise<number>;
   /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
   restoreOffer(): Promise<BackupOffer | null>;
   /** コアのプロセスのメモリ（60 秒ごとの metrics.jsonl） */
@@ -164,7 +166,7 @@ export interface HostEvents {
 }
 
 /**
- * 呼び出しの時間の上限。ping は見張り・runningChats と lingeringWork はコアが詰まっていても終えられるように・terminal.countOwnedBy は固まった画面をすぐ読み込み直せるように・
+ * 呼び出しの時間の上限。ping は見張り・runningChats・lingeringWork・workBeforeQuit はコアが詰まっていても終えられるように・terminal.countOwnedBy は固まった画面をすぐ読み込み直せるように・
  * close は終了の 5 秒に収める・browser は中の待ちの外側の安全網・
  * secret と diagnostics はキーチェーンの許可の画面と記録の 10 秒を待つ
  */
@@ -173,6 +175,7 @@ export const RPC_TIMEOUTS = {
   ping: 5_000,
   runningChats: 1_000,
   lingeringWork: 1_000,
+  workBeforeQuit: 1_000,
   // 大きな DB の控えを、最大 3 つ調べる
   restoreOffer: 120_000,
   "terminal.countOwnedBy": 1_000,

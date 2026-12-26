@@ -29,5 +29,5 @@ Kickoff 関連の使用容量を種類ごとに測って見せ、選んだもの
 - ゴミ箱を通して完全に消すものは、`purgeForStorage`（trash）で、消し始める前と後の失敗を分ける。
 - 1 件ごとに呼ぶと重い片付けは `holdCleanup` でためて、最後に 1 回流す（次の起動でも）。
 - 進みを `storage_job` に書けなくても消し続ける（ディスクの空きを作るために消していることが多い）。
-- 終わるときは、いまの 1 件だけを待つ（`lingering`）。
+- ⌘Q は全部待つ（`unfinished`）。ほかは 1 件（`lingering`）。
 - テスト: `core/*.test.ts`・`ui/storageModel.test.ts`。全部の種類の登録は `src/app/core/storageKinds.test.ts`。

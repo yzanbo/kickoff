@@ -181,13 +181,19 @@ export async function flushWindows(): Promise<boolean> {
   return false;
 }
 
+/** 終える前の確かめで止めた入力を戻す（終えるときは止めたまま） */
+let releaseQuit: (() => void) | null = null;
+
 /** アプリを終える前の確かめ（registerShutdown に渡す） */
 export const quitDrafts: ShutdownDrafts = {
   ask: async () => {
     try {
       const end = await confirmWindows({ needs: mustAskOnExit, action: "Kickoff を終了します。" });
       // 終えると決まったので、入力は止めたまま捨てる
-      if (end.ok) await end.discard();
+      if (end.ok) {
+        releaseQuit = end.release;
+        await end.discard();
+      }
       return end.ok;
     } catch (e) {
       // 確かめの不具合で、終えられなくしない（控えに残る分は、このあと残す）
@@ -197,6 +203,10 @@ export const quitDrafts: ShutdownDrafts = {
   },
   front: frontAsking,
   cancel: calls.cancelAll,
+  release: () => {
+    releaseQuit?.();
+    releaseQuit = null;
+  },
   flush: flushWindows,
 };
 

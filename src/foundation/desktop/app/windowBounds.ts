@@ -52,6 +52,13 @@ export function trackWindowBounds(win: BrowserWindow, remember: () => void) {
   win.once("closed", () => rememberers.delete(remember));
 }
 
+/** ウィンドウを隠して待つ間は、隠す・フルスクリーンから出るで変わった様子を覚えない（先に、いまの様子を書き切る）。返した関数で、また覚え始める */
+export function pauseWindowBounds(): () => void {
+  for (const remember of rememberers) remember();
+  windowBounds().pause(true);
+  return () => windowBounds().pause(false);
+}
+
 /** 終了の片付けに入った: 開いているウィンドウのいまの様子を覚え直して書き切り、隠す・閉じるで変わった様子は覚えない（まだウィンドウを開いていなければ何もしない） */
 export function finishWindowBounds() {
   if (!store) return;

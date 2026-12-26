@@ -36,7 +36,10 @@ export class StorageRemover {
     return job && { kind: job.kind, total: job.targets.length, finished: job.targets.filter((t) => t.state === "done").length };
   }
 
-  /** 終わるときは、いま消している 1 件だけを待つ（残りは次の起動で知らせる） */
+  /** まだ済んでいない仕事の数（消し終えたあとの片付けも 1 つと数える）。利用者が終えるときは、これがなくなるまで待つ */
+  readonly unfinished = (): number => (this.running ? 1 + (this.job?.targets.filter((t) => t.state !== "done").length ?? 0) : 0);
+
+  /** 待てない終わり方では、いま消している 1 件だけを待つ（残りは次の起動で知らせる） */
   readonly lingering = {
     count: () => (this.running ? 1 : 0),
     settle: async () => {

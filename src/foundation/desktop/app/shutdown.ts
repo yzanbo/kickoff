@@ -1,12 +1,14 @@
-import { app, autoUpdater, BrowserWindow, dialog, powerMonitor, session } from "electron";
+import { app, autoUpdater, BrowserWindow, dialog, powerMonitor, powerSaveBlocker, session } from "electron";
+import { systemClock } from "@/foundation/core/clock";
 import type { CoreProcess } from "./coreProcess";
 import { desktopPlatform, hostPlatform } from "@/foundation/desktop/platform/index";
 import { stopChildElectronApps } from "./childApps";
 import { closingChecksOf, collectQuitQuestions, createQuitRequest, quitReasonOf, runClosing, runningChatsQuestion, type QuitCheck, type QuitLeave, type QuitQuestion, type QuitReason } from "./quitConfirm";
+import { holdQuit, type HoldEnd } from "./quitHold";
 import { shutdownLimitMs } from "./shutdownLimit";
 import { childAppsNote, coreCloseNote, createShutdownTimeline, type ShutdownTimeline } from "./shutdownTimeline";
 import { startupLog } from "./startupLog";
-import { hideWindowsForQuit } from "./window";
+import { hideWindowsForHold, hideWindowsForQuit } from "./window";
 import { sleep } from "@shared/foundation/time";
 
 /** 書きかけの確かめ（leave/leaveWindows.ts。土台のウィンドウの部品を読むので、src/app/desktop が渡す） */
@@ -14,6 +16,9 @@ export interface ShutdownDrafts extends QuitLeave {
   /** 全部のウィンドウの書きかけを控えに残させる（自分で時間を切る） */
   flush(): Promise<unknown>;
 }
+
+/** 待ち終えたわけ（起動の記録） */
+const HOLD_END_TEXTS: Record<HoldEnd, string> = { done: "済んだ", skipped: "もう一度終了を頼まれた", reopened: "開き直したので、終えるのをやめた", stuck: "進まないので、待つのをやめた" };
 
 /** 子の Electron のアプリが終わるのを待つ上限（残りの時間はコアに回す） */
 const CHILD_APPS_WAIT_MS = 3000;
@@ -29,6 +34,7 @@ const CORE_CLOSE_MARGIN_MS = 300;
  * 機能が登録した「終える前に聞くもの」（quitChecks）もチャットのあとに集め、1 つのダイアログで聞く。終了が決まったら、終わり方（QuitReason）を
  * 渡して機能の closing を、子やコアを止める前に待つ（扱いを終わり方で変える機能のため。機能の印は土台が読めないので、ここで見分ける）。
  * そのあと、保存していない書きかけを全部のウィンドウで確かめる（drafts。控えに残るものは聞かない）。終了が決まったら、片付けの前に控えを残させる。
+ * 利用者に頼まれた仕事（ストレージのまとめての削除）が残っていれば、ウィンドウを隠したまま全部済むのを待ってから片付ける（quitHold.ts。開き直したらやめる）。
  * Mac の終了・再起動・ログアウトと、アプリの中の更新と、シグナル（kill -TERM・Ctrl+C）では聞かない（止めた作業は、次に起動したときの再開の確かめで聞く）
  */
 export function registerShutdown(core: () => CoreProcess | undefined, cleanupLocalFiles: () => Promise<void>, quitChecks: readonly QuitCheck<CoreProcess>[], drafts: ShutdownDrafts) {
@@ -90,6 +96,22 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     await exitKeepingNotifications(timeline);
   };
 
+  const enterHold = (remaining: number, onReopen: () => void) => {
+    startupLog(`頼まれた仕事が ${remaining} 件残っているので、ウィンドウを隠して、済むまで待ちます`);
+    const stop = hideWindowsForHold(onReopen);
+    desktopPlatform.hideApp();
+    // ウィンドウのないアプリは macOS が処理を遅らせるので、待つ間は止める
+    const blocker = powerSaveBlocker.start("prevent-app-suspension");
+    // 待つ間に落ちても書きかけが戻るように、控えは先に残させる。長く待つことがあるので、録音なども先に止める
+    void Promise.allSettled([drafts.flush(), ...quitChecks.map((c) => c.beforeHold?.())]).then((results) => {
+      for (const result of results) if (result.status === "rejected") console.error("[main] 待つ前の処理に失敗しました", result.reason);
+    });
+    return () => {
+      stop();
+      powerSaveBlocker.stop(blocker);
+    };
+  };
+
   const requestQuit = createQuitRequest({
     begin: () => createShutdownTimeline(Date.now),
     questions: async (coreToClose: CoreProcess, timeline) => {
@@ -101,6 +123,12 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     },
     confirm: (question, timeline, signal) => timeline.measure("confirm", () => confirmQuit(question, signal), (quit) => (quit ? "終了する" : "やめる")),
     leave: drafts,
+    hold: async (coreToClose, timeline, signal) => {
+      const remaining = () => coreToClose.call("workBeforeQuit");
+      const end = await timeline.measure("hold", () => holdQuit({ remaining, enter: enterHold, clock: systemClock }, signal), (how) => HOLD_END_TEXTS[how]);
+      if (end !== "done") startupLog(`終える前の待ち: ${HOLD_END_TEXTS[end]}`);
+      return end !== "reopened";
+    },
     close: (coreToClose, timeline, reason) => void cleanupAndExit(coreToClose, timeline, reason),
   });
   app.on("before-quit", (e) => {

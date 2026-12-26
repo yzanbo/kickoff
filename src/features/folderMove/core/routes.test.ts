@@ -285,3 +285,14 @@ test("ないまま済ませる: 見つからないフォルダのある単位の
   assert.equal((await t.api("POST /api/folder-move/absent", { body: { project_id: t.project.id } })).status, 204);
   assert.deepEqual([t.project.id, 99].map((id) => isAbsent(t.k.db, id, KEY)), [true, true]);
 });
+
+test("引っ越しの控えは、記録を読めない間はストレージから消せず、要るものがなければ消せる", async () => {
+  for (const failed of ["記録を読めません", null]) {
+    const { api, k } = start(() => [], failed);
+    const backup = path.join(k.paths.dataDir, "folder-move/backups/a");
+    fs.mkdirSync(backup, { recursive: true });
+    fs.writeFileSync(path.join(backup, "kickoff.db"), "x");
+    const { items } = (await api("GET /api/storage/kinds/:kind", { params: { kind: "folderMove" } })).body;
+    assert.deepEqual(items.map((i) => i.blocked !== null), [failed !== null]);
+  }
+});
