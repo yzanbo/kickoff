@@ -1552,6 +1552,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/storage/notice/announce",
+    "device": "none"
+  },
+  {
     "route": "POST /api/storage/notice/dismiss",
     "device": "none"
   },

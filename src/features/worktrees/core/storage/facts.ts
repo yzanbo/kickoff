@@ -20,8 +20,9 @@ export interface WorktreeMark {
  * （含めると、内側から消したときに外側の数が変わり、見せた数と違うとして残る）。
  * .git のないものは数えない（上のフォルダのリポジトリを数えてしまう）
  */
-export const changesOf = async ({ worktree, list, leftover, missingVolume }: WorktreePlace): Promise<number | null> => {
+export const changesOf = async ({ worktree, list, leftover, missingVolume, unreadable }: WorktreePlace): Promise<number | null> => {
   if (leftover || missingVolume !== null) return 0;
+  if (unreadable !== null) return null;
   return changedCount(worktree.root, { without: nestedIn(worktree.root, list).map((w) => path.relative(worktree.root, w.root)) }).catch(() => null);
 };
 

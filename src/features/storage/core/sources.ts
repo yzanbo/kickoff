@@ -50,11 +50,17 @@ export interface RemovalOptions {
   seen: string | null;
   /** 選んだ足し（StorageSourceCheck.options の id） */
   options: readonly string[];
-  /** ゴミ箱に入れた（完全に消すなら、このあと消し始める） */
-  onTrashed(): void;
-  /** 完全に消し始める（ここから先で終わったら、残りは次の起動の片付けが消す） */
+  /** ゴミ箱に入れた（trashId = その行。完全に消すなら、このあと消し始める） */
+  onTrashed(trashId: string): void;
+  /** ゴミ箱を通さずに、完全に消し始める（ここから先で終わったら、消えかけていることがある） */
   onPurging(): void;
 }
+
+/** 途中で終わったものの、いまの実物。whole = そのまま / partial = 消えかけ / gone = もうない */
+export type StorageLeft = "whole" | "partial" | "gone";
+
+/** ゴミ箱の登録の ID（途中で終わったあと、ゴミ箱に入れたものがどうなったかを聞く） */
+export const TRASH_SOURCE_ID = "trash.items";
 
 /** 1 件を消した結果。note と kept の reason は利用者に見せる文。gone = もうなかった */
 export type StorageRemoveOutcome = { kind: "purged"; note?: string } | { kind: "trashed"; note?: string } | { kind: "kept"; reason: string } | { kind: "gone" };
@@ -77,6 +83,13 @@ export interface StorageSource {
   /** 消す順（入れ子のものを内側から消すなど。省けば選んだ順） */
   order?(ids: string[]): string[] | Promise<string[]>;
   remove?(id: string, how: StorageRemoveHow, opts: RemovalOptions): Promise<StorageRemoveOutcome>;
+  /**
+   * 1 件ずつでは消せない組があるとき（互いに参照し合う会話など）に、remove の代わりに全部を 1 度に受ける。1 件済むたびに onDone を呼び、
+   * signal で止められたら、手を付けていないものは答えに入れない
+   */
+  removeMany?(ids: string[], opts: { signal: AbortSignal; onDone(id: string, outcome: StorageRemoveOutcome): void }): Promise<ReadonlyMap<string, StorageRemoveOutcome>>;
+  /** 途中で終わったあとの起動で、その 1 件がどうなっているか（省けば、一覧にあればそのまま・なければもうない） */
+  leftOf?(id: string): StorageLeft;
   /** まとめて消す間、1 件ごとの重い片付けをためる。返した関数を最後に 1 回呼ぶ（途中で終わったら、次の起動でためて流す） */
   holdCleanup?(): () => Promise<void>;
   /** 完全に消したあとに、自分の種類のほかに測り直す種類（ゴミ箱は storage が足す） */

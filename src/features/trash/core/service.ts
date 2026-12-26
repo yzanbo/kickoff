@@ -266,6 +266,7 @@ export class TrashService {
   purge(item: StoredTrashItem, ctx?: PurgeContext): Promise<PurgeOutcome> { return this.purger.purge(item, ctx); }
   purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext): Promise<PurgeAllResult> { return this.purger.purgeAll(items, ctx); }
   purgeNow(ids: string[]): Promise<TrashPurgeResult> { return this.purger.purgeNow(ids); }
+  purgeChosen(...args: Parameters<TrashPurger["purgeChosen"]>): Promise<PurgeAllResult> { return this.purger.purgeChosen(...args); }
 
   /**
    * 片付け（AI が入れたものを取り込み、3 日たったものを本当に消す）。動いている片付けがあれば、それが終わってからもう一度流す

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { StorageListing, StorageRemoveOutcome } from "@/features/storage/core/index";
+import { errorMessage } from "@shared/foundation/errors";
 import type { StorageCheckNote } from "@shared/storage/types";
 import { lastBackupAt } from "@/foundation/core/db/backup";
 import { asidePlaces, asideTimeOf, folderMoveBackups, formerBackups, restoredCopy, updateBackups, type AsidePlaces, type BackupPlaces } from "./places";
@@ -37,9 +38,18 @@ export const rowOfPlan = ({ files, kept }: RemovalPlan): Pick<StorageListing["it
 
 const warnings = (texts: readonly string[]): StorageCheckNote[] => [...new Set(texts)].map((text) => ({ tone: "warning", text, items: [] }));
 
-async function removeFiles({ files, kept }: RemovalPlan): Promise<StorageRemoveOutcome> {
+async function removeFiles({ files, kept }: RemovalPlan, onPurging: () => void): Promise<StorageRemoveOutcome> {
   if (files.length === 0) return kept === null ? { kind: "gone" } : { kind: "kept", reason: kept };
-  for (const file of files) await rm(file, { recursive: true, force: true });
+  onPurging();
+  let failed = 0;
+  for (const file of files) {
+    // 1 つ消せなくても、ほかは消す
+    await rm(file, { recursive: true, force: true }).catch((e: unknown) => {
+      failed++;
+      console.warn(`[dbBackup] ${file} を消せませんでした: ${errorMessage(e)}`);
+    });
+  }
+  if (failed > 0) return { kind: "kept", reason: "一部のファイルを消せませんでした（書き込みの許可を確かめて、もう一度試してください）" };
   return kept === null ? { kind: "purged" } : { kind: "purged", note: kept };
 }
 
@@ -63,7 +73,7 @@ export function updateNotes(deps: Pick<BackupRemovalDeps, keyof BackupPlaces | "
   return warnings(["更新前の Kickoff には戻せなくなります。", ...(swappedAfter ? ["写したあとで控えに戻したか新しく始めたので、いまのデータにない会話が入っていることがあります。"] : [])]);
 }
 
-export const removeUpdate = (deps: BackupPlaces, id: string): Promise<StorageRemoveOutcome> => removeFiles(updatePlan(deps, id));
+export const removeUpdate = (deps: BackupPlaces, id: string, onPurging: () => void): Promise<StorageRemoveOutcome> => removeFiles(updatePlan(deps, id), onPurging);
 
 /** 直しが触るフォルダは、済むまで残す。DB のファイルは、起動できたあとは使わないので消せる */
 export const asidePlan = ({ id, database, folders }: AsidePlaces, fixing: string | null): RemovalPlan =>
@@ -92,10 +102,10 @@ export function replacedNotes(deps: BackupRemovalDeps, ids: readonly string[]): 
   ]);
 }
 
-export async function removeReplaced(deps: BackupRemovalDeps, id: string): Promise<StorageRemoveOutcome> {
+export async function removeReplaced(deps: BackupRemovalDeps, id: string, onPurging: () => void): Promise<StorageRemoveOutcome> {
   const plan = replacedPlan(deps, id);
   try {
-    return await removeFiles(plan);
+    return await removeFiles(plan, onPurging);
   } finally {
     // 途中で消せなくなっても、もうない場所は知らせから外す
     deps.forget(plan.files.filter((file) => !fs.existsSync(file)));
@@ -118,4 +128,4 @@ export function folderMovePlan(deps: MoveDeps): RemovalPlan {
 }
 
 export const folderMoveNotes = (): StorageCheckNote[] => warnings(["引っ越す前のデータベースとノートの文を、ここから取り出すことはできなくなります。"]);
-export const removeFolderMove = (deps: MoveDeps): Promise<StorageRemoveOutcome> => removeFiles(folderMovePlan(deps));
+export const removeFolderMove = (deps: MoveDeps, onPurging: () => void): Promise<StorageRemoveOutcome> => removeFiles(folderMovePlan(deps), onPurging);

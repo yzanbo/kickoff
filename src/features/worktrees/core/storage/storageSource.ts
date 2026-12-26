@@ -8,7 +8,7 @@ import { ttlCache } from "@/foundation/core/system/ttlCache";
 import { blockOf } from "./blocks";
 import { worktreeCheck, type WorktreeCheckDeps } from "./check";
 import { changesOf } from "./facts";
-import { nameOf, worktreePlaces, type WorktreePlace } from "./places";
+import { nameOf, readWorktreePlaces, worktreePlaces, type WorktreePlace } from "./places";
 import { worktreeRemoval, type WorktreeStorageRemovalDeps } from "./removal";
 
 /** ワークツリーにつながるタスク（答えるのは tasks。tasks を作っていなければ、どれも「タスクなし」） */
@@ -51,12 +51,13 @@ export function worktreeStorageSource(deps: WorktreeStorageDeps): StorageSource 
     },
     async list() {
       const run = limiter(PARALLEL);
-      const all = await places();
+      const { places: all, unanswered } = await readWorktreePlaces(deps.projects);
       const rows = all.map(async (place) => {
         const changed = await run(() => changes.getOrLoad(place.worktree.root, () => changesOf(place)));
         return rowOf(deps, place, changed, all);
       });
-      return { groups: GROUPS, items: await Promise.all(rows) };
+      const notes = unanswered.length === 0 ? [] : [`${unanswered.map((p) => `「${p.name}」`).join("、")}のワークツリーは、Git が答えなかったので出していません。`];
+      return { groups: GROUPS, items: await Promise.all(rows), notes };
     },
     check: worktreeCheck({ ...deps, openTasksOf }),
     // 内側のものは外側よりパスが長い（外側を先に動かすと、中のものは Git とのつながりが切れる）

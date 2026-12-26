@@ -199,6 +199,7 @@
   "src/features/sidebar/ui/useWorkspacePage.ts": "React の外の店か登録表",
   "src/features/sidebar/ui/useWorkspaceSwipe.ts": "画面の要素の操作かイベント",
   "src/features/snippets/ui/useHorizontalScroller.ts": "画面の要素の大きさ",
+  "src/features/storage/ui/storageRemovedHost.ts": "起動したあとの、コアへの問い合わせ（前の起動で消し切れなかったものの知らせ）",
   "src/features/subagents/ui/useSubagentScope.ts": "読み込みの答え",
   "src/features/tasks/ui/TasksViewPage.tsx": "ほかの画面からの頼みを受け取る",
   "src/features/tasks/ui/closing/useRemoteChecks.ts": "React の外の店か登録表",

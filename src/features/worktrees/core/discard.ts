@@ -29,12 +29,13 @@ export async function adminDirOf(root: string): Promise<string> {
 
 /**
  * フォルダを入れる置き場（null = Kickoff のゴミ箱）。ゴミ箱と違うディスク（外付け）なら、名前の変更で移せる同じディスクの隣の隠しフォルダ
- * （ふつうは <名前>-worktrees/.kickoff-trash）。そこからゴミ箱へ写すのは後片付けの手順（写し終わるまでは、ゴミ箱の件の覚え書きの place がここを指す）
+ * （ふつうは <名前>-worktrees/.kickoff-trash）。そこからゴミ箱へ写すのは後片付けの手順（写し終わるまでは、ゴミ箱の件の覚え書きの place がここを指す）。
+ * outermost = いちばん外側のワークツリー（outermostOf）。外側の中に置くと、続けて外側を消したときに置き場ごと動き、覚え書きの指す場所に中身がなくなる
  */
-export async function placeFor(root: string, trashDir: string): Promise<string | null> {
+export async function placeFor(root: string, outermost: string, trashDir: string): Promise<string | null> {
   await fs.mkdir(trashDir, { recursive: true });
   const [a, b] = await Promise.all([fs.stat(root), fs.stat(trashDir)]);
-  return a.dev === b.dev ? null : path.join(path.dirname(root), EXTERNAL_TRASH_DIR);
+  return a.dev === b.dev ? null : path.join(path.dirname(outermost), EXTERNAL_TRASH_DIR);
 }
 
 /** ゴミ箱へ移すワークツリーと、覚え書き・消すブランチ */
@@ -42,6 +43,8 @@ export interface DiscardPlan {
   repo: string;
   /** 一番上のフォルダ */
   root: string;
+  /** root を中に入れている、いちばん外側のワークツリー（入れ子でなければ root） */
+  outermost: string;
   projectId: number;
   byChatId: number | null;
   label: string;
@@ -65,7 +68,7 @@ export interface DiscardPlan {
  */
 export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Promise<{ item: StoredTrashItem; branchGone: BranchGoneError | null; branchKept: string | null; unsaved: string | null }> {
   const admin = await adminDirOf(plan.root);
-  const place = await placeFor(plan.root, trashBin.dirOf("worktree"));
+  const place = await placeFor(plan.root, plan.outermost, trashBin.dirOf("worktree"));
   const item = await trashBin.putFolder(plan.root, {
     kind: "worktree",
     place,

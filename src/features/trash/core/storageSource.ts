@@ -2,9 +2,9 @@
 import path from "node:path";
 import { purgeNotes } from "@shared/trash/purgeNotes";
 import { TRASH_KEPT_REASON_LABELS, TRASH_KIND_LABELS } from "@shared/trash/types";
-import { addPlace, emptyMeasured, MEASURE_COST, storageRow, type StorageSource } from "@/features/storage/core/index";
+import { addPlace, emptyMeasured, MEASURE_COST, storageRow, TRASH_SOURCE_ID, type StorageRemoveOutcome, type StorageSource } from "@/features/storage/core/index";
 import type { StoredTrashItem } from "./db/trash";
-import { purgeForStorage } from "./purgeForStorage";
+import { purgeAllForStorage } from "./purgeForStorage";
 import type { TrashService } from "./service";
 
 export interface TrashStorageDeps {
@@ -18,7 +18,7 @@ const ALL = "all";
 export function trashStorageSource({ trashBin, projectName }: TrashStorageDeps): StorageSource {
   const folderOf = (item: StoredTrashItem) => path.join(trashBin.placeOf(item), item.id);
   return {
-    id: "trash.items",
+    id: TRASH_SOURCE_ID,
     kind: "trash",
     cost: MEASURE_COST.data,
     // 置き場そのものも言う（覚え書きに取り込む前のもの・消し残しも、ゴミ箱に数える）
@@ -54,12 +54,22 @@ export function trashStorageSource({ trashBin, projectName }: TrashStorageDeps):
       const nested = items.reduce((sum, item) => sum + trashBin.nestedChats(item), 0);
       return { notes: purgeNotes(items.map((i) => i.kind), nested).map((text) => ({ tone: "info", text, items: [] })) };
     },
-    remove: (id, _how, { onPurging }) => purgeForStorage(trashBin, id, onPurging),
+    async removeMany(ids, opts) {
+      const outcomes = await purgeAllForStorage(trashBin, ids, opts);
+      return new Map([...outcomes].map(([id, outcome]) => [id, stillInTrash(outcome)]));
+    },
+    leftOf: (id) => {
+      const item = trashBin.items.get(id);
+      return !item ? "gone" : item.purge_started_at === null ? "whole" : "partial";
+    },
     // チャットを消すたびに、残ったファイルの控えの全部を見直さない
     holdCleanup: () => trashBin.holdChatCleanup(),
-    affects: ["aiTools", "uploads", "snapshots", "database"],
+    affects: ["chats", "aiTools", "uploads", "snapshots", "database"],
   };
 }
+
+/** もともとゴミ箱にあるので、消せなくても「ゴミ箱に入れました」とは言わない */
+const stillInTrash = (outcome: StorageRemoveOutcome): StorageRemoveOutcome => (outcome.kind === "trashed" ? { kind: "kept", reason: outcome.note ?? "ゴミ箱に残っています" } : outcome);
 
 const expiryText = ({ expires_at, kept_reason }: StoredTrashItem) => {
   if (kept_reason !== null) return `まだ消せていません（${TRASH_KEPT_REASON_LABELS[kept_reason]}）`;

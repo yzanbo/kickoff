@@ -38,6 +38,12 @@ export function storageRoutes(k: Pick<Kernel, "bus">, parts: StorageParts) {
         return overviewOf(parts);
       },
     },
+    "POST /api/storage/notice/announce": {
+      run: async () => {
+        await remover.recovered();
+        return { text: store.announce() };
+      },
+    },
     "POST /api/storage/notice/dismiss": {
       run: () => {
         store.saveNotice(null);

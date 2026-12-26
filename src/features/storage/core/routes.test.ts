@@ -8,7 +8,7 @@ import type { BusEvent } from "@shared/foundation/contract";
 import { errorOf, setup, until } from "@/app/core/testing/testServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { emptyMeasured, MEASURE_COST, measurePlaces, type StorageRemoveOutcome, type StorageSource } from "./index";
-import { createStorageStore } from "./store";
+import { createStorageStore, type JobTarget } from "./store";
 
 type Setup = ReturnType<typeof setup>;
 
@@ -141,9 +141,74 @@ test("終わるときは、いまの 1 件だけを待つ。次の起動で、�
   await t.close();
   assert.equal(cleaned, 0);
 
-  const next = open([removable({}, hold)], { dataDir, dbFile });
+  const next = open([removable({ b: async () => assert.fail("起動しただけで消しました") }, hold)], { dataDir, dbFile });
   next.startFeature("storage");
-  assert.equal((await next.api("GET /api/storage")).body.notice?.text, "前に選んだ 2 件のうち、1 件がそのまま残っています");
+  const text = "前に選んだ 2 件のうち、1 件がそのまま残っています";
+  await until(async () => (await next.api("GET /api/storage")).body.notice?.text === text);
   await until(() => createStorageStore(next.k.db).job() === null);
   assert.equal(cleaned, 1);
+  // 画面の隅で知らせるのは 1 回だけ。ストレージの画面には、閉じるまで残す
+  assert.equal((await next.api("POST /api/storage/notice/announce")).body.text, text);
+  assert.equal((await next.api("POST /api/storage/notice/announce")).body.text, null);
+  assert.equal((await next.api("GET /api/storage")).body.notice?.text, text);
+});
+
+/** 前の起動で途中になったことにして起動し、知らせの文を返す */
+async function noticeAfter(targets: Pick<JobTarget, "id" | "state" | "trash_id">[], sources: StorageSource[]): Promise<string | undefined> {
+  const t = open(sources);
+  const store = createStorageStore(t.k.db);
+  store.saveJob({ kind: "chats", how: "purge", options: [], cleanups: [], targets: targets.map((x) => ({ source: "test.items", label: x.id, mark: null, outcome: null, ...x })) });
+  t.startFeature("storage");
+  await until(() => store.job() === null);
+  return store.notice()?.text;
+}
+
+test("途中で終わったあとの起動: 覚えではなく、いまの実物と比べて残りを数える", async () => {
+  const none = async (): Promise<StorageRemoveOutcome> => ({ kind: "gone" });
+  // 消し終えたのに、覚えを書く前に終わったもの（a）は数えない
+  assert.equal(await noticeAfter([{ id: "a", state: "purging", trash_id: null }, { id: "b", state: "waiting", trash_id: null }], [removable({ b: none })]), "前に選んだ 2 件のうち、1 件がそのまま残っています");
+  assert.equal(await noticeAfter([{ id: "a", state: "purging", trash_id: null }], [removable({})]), undefined);
+  assert.equal(await noticeAfter([{ id: "a", state: "purging", trash_id: null }], [removable({ a: none })]), "前に選んだ 1 件のうち、1 件は途中まで消えていることがあります（残りは、もう一度選ぶと消せます）");
+});
+
+test("全部を 1 度に受ける登録: 1 件済むたびに進みを出し、終わるときに手を付けていないものは、次の起動で残りとして知らせる", async () => {
+  const step = Promise.withResolvers<void>();
+  let stopped = false;
+  const together: Partial<StorageSource> = {
+    remove: undefined,
+    removeMany: async (ids, { signal, onDone }) => {
+      onDone(ids[0], { kind: "purged" });
+      await step.promise;
+      stopped = signal.aborted;
+      return new Map([[ids[0], { kind: "purged" }]]);
+    },
+  };
+  const t = open([removable({ a: async () => ({ kind: "gone" }), b: async () => ({ kind: "gone" }) }, together)]);
+  await t.api("POST /api/storage/remove", { body: { how: "purge", targets: targets("a", "b"), options: [] } });
+  await until(async () => (await t.api("GET /api/storage")).body.removal?.finished === 1);
+  const settled = t.assembled.features.find((f) => f.name === "storage")!.lingering!.settle();
+  step.resolve();
+  await settled;
+  assert.equal(stopped, true);
+  assert.deepEqual(createStorageStore(t.k.db).job()?.targets.map((x) => x.state), ["done", "waiting"]);
+});
+
+test("進みを表に書けなくても（ディスクがいっぱい）、最後まで消して結果を知らせる", async () => {
+  const removed: string[] = [];
+  const t = open([removable({ a: async () => (removed.push("a"), { kind: "purged" }), b: async () => (removed.push("b"), { kind: "kept", reason: "作業中" }) })]);
+  t.k.db.exec("CREATE TRIGGER full BEFORE UPDATE ON storage_job BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END");
+  await t.api("POST /api/storage/remove", { body: { how: "purge", targets: targets("a", "b"), options: [] } });
+  await until(async () => (await t.api("GET /api/storage")).body.removal === null);
+  assert.deepEqual(removed, ["a", "b"]);
+  assert.deepEqual((await t.api("GET /api/storage")).body.notice?.details, [{ label: "名前 b", reason: "作業中" }]);
+});
+
+test("測った結果を保存できない種類があっても、ほかの種類を測り終え、もう一度測れる", async () => {
+  const t = open([source("test.a", "uploads", { cost: MEASURE_COST.quick }), source("test.b", "notes", { measure: async () => ({ ...emptyMeasured(), bytes: 7 }) })]);
+  t.k.db.exec("CREATE TRIGGER broken BEFORE INSERT ON storage_results WHEN NEW.id = 'test.a' BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END");
+  await t.api("POST /api/storage/open");
+  assert.equal(kindOf(await measured(t), "notes")?.bytes, 7);
+  t.k.db.exec("DROP TRIGGER broken");
+  await t.api("POST /api/storage/measure", { body: {} });
+  assert.equal(kindOf(await measured(t), "uploads")?.bytes, 0);
 });

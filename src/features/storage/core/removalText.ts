@@ -1,12 +1,19 @@
 // まとめて消した結果と、途中で終わったあとの知らせの文（純粋）
 import type { StorageNotice, StorageRemoveHow } from "@shared/storage/types";
 import type { StorageRemoveOutcome } from "./sources";
-import type { JobState, StorageJob } from "./store";
+import type { StorageJob } from "./store";
 
 export interface Finished {
   label: string;
   outcome: StorageRemoveOutcome;
 }
+
+/** 済んだものの結果。failure（途中で止まったわけ）があれば、済まなかったものはその理由で残ったとする */
+export const finishedOf = ({ targets }: Pick<StorageJob, "targets">, failure: string | null = null): Finished[] =>
+  targets.flatMap(({ label, outcome }) => {
+    if (outcome) return [{ label, outcome }];
+    return failure === null ? [] : [{ label, outcome: { kind: "kept" as const, reason: failure } }];
+  });
 
 /** 消し終えた結果（gone = もうなかったものは数えない） */
 export function finishedNotice(how: StorageRemoveHow, finished: readonly Finished[]): StorageNotice {
@@ -29,11 +36,21 @@ function textOf(how: StorageRemoveHow, total: number, purged: number, trashed: n
   return `${of}${n(purged)}消し、${n(trashed)}ゴミ箱に入れました`;
 }
 
-/** 消している途中で Kickoff が終わったあとの知らせ（残ったものがなければ null） */
-export function interruptedNotice(job: StorageJob): StorageNotice | null {
-  const count = (state: JobState) => job.targets.filter((t) => t.state === state).length;
-  const [trashed, waiting, purging] = [count("trashed"), count("waiting"), count("purging")];
-  const left = [trashed > 0 ? `${trashed} 件がゴミ箱に` : "", waiting > 0 ? `${waiting} 件がそのまま` : ""].filter(Boolean);
-  const texts = [left.length > 0 ? `${left.join("、")}残っています` : "", purging > 0 ? `${purging} 件は途中まで消えていて、元に戻せません（残りは自動で消します）` : ""].filter(Boolean);
-  return texts.length === 0 ? null : { text: `前に選んだ ${job.targets.length} 件のうち、${texts.join("。")}`, details: [] };
+/** 途中で終わったあとの、済んでいなかったものの数。resuming = ゴミ箱の片付けが続きを消す / partial = 消えかけで止まった */
+export type LeftCounts = Record<"trashed" | "whole" | "resuming" | "partial", number>;
+
+/** 消している途中で Kickoff が終わったあとの知らせ（残ったものも、残した理由もなければ null） */
+export function interruptedNotice(job: Pick<StorageJob, "how" | "targets">, { trashed, whole, resuming, partial }: LeftCounts): StorageNotice | null {
+  const finished = finishedOf(job);
+  const { details } = finishedNotice(job.how, finished);
+  const kept = finished.filter((f) => f.outcome.kind === "kept").length;
+  const stopped = trashed + (job.how === "purge" ? finished.filter((f) => f.outcome.kind === "trashed").length : 0);
+  const left = [stopped > 0 ? `${stopped} 件がゴミ箱に` : "", whole + kept > 0 ? `${whole + kept} 件がそのまま` : ""].filter(Boolean);
+  const texts = [
+    left.length > 0 ? `${left.join("、")}残っています` : "",
+    resuming > 0 ? `${resuming} 件は途中まで消えていて、元に戻せません（残りは自動で消します）` : "",
+    partial > 0 ? `${partial} 件は途中まで消えていることがあります（残りは、もう一度選ぶと消せます）` : "",
+  ].filter(Boolean);
+  if (texts.length > 0) return { text: `前に選んだ ${job.targets.length} 件のうち、${texts.join("。")}`, details };
+  return details.length > 0 ? { text: "前に選んだものを消しました。済まなかったことがあります", details } : null;
 }

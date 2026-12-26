@@ -79,7 +79,7 @@ export class TrashPurger {
    * まとめて本当に消す。1 つ消せなくても残りは消す。まとめ方を決める種類（purgeEach）は、その種類のものを 1 度に渡し、ほかは並びのまま消す。
    * 前のものを消した間になくなったもの（プロジェクト・親のチャットと一緒に消えた行など）は飛ばす。やめたあとは、残りを試さない（失敗にもしない）
    */
-  async purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext): Promise<PurgeAllResult> {
+  async purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext, onPurged: (id: string) => void = () => {}): Promise<PurgeAllResult> {
     const outcomes = new Map<string, PurgeOutcome>();
     const failures = new Map<string, { item: StoredTrashItem; error: unknown }>();
     const purgeOne = async (item: StoredTrashItem): Promise<PurgeOutcome | null> => {
@@ -88,6 +88,7 @@ export class TrashPurger {
         const outcome = await this.purge(item, ctx);
         outcomes.set(item.id, outcome);
         failures.delete(item.id);
+        if (outcome.kind === "purged") onPurged(item.id);
         return outcome;
       } catch (error) {
         failures.set(item.id, { item, error });
@@ -108,6 +109,12 @@ export class TrashPurger {
       }
     }
     return { outcomes, failures: [...failures.values()] };
+  }
+
+  /** 使用容量の画面から選んだものを、待たずにまとめて完全に消す。onPurged は 1 件消えるたびに呼ぶ。signal で止めたら、残りは試さない */
+  purgeChosen(ids: readonly string[], { signal, onPurged }: { signal: AbortSignal; onPurged(id: string): void }): Promise<PurgeAllResult> {
+    const items = ids.flatMap((id) => this.deps.items.get(id) ?? []);
+    return this.purgeAll(items, { limited: false, signal: AbortSignal.any([signal, this.stopping.signal]) }, onPurged);
   }
 
   /**

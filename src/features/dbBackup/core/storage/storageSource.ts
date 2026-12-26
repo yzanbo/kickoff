@@ -61,7 +61,7 @@ function updateSource(deps: BackupRemovalDeps): StorageSource {
       };
     },
     check: (ids) => ({ notes: updateNotes(deps, ids) }),
-    remove: (id) => removeUpdate(deps, id),
+    remove: (id, _how, { onPurging }) => removeUpdate(deps, id, onPurging),
   };
 }
 
@@ -88,7 +88,7 @@ function replacedSource(deps: BackupRemovalDeps): StorageSource {
       return { items: rows };
     },
     check: (ids) => ({ notes: replacedNotes(deps, ids) }),
-    remove: (id) => removeReplaced(deps, id),
+    remove: (id, _how, { onPurging }) => removeReplaced(deps, id, onPurging),
   };
 }
 
@@ -116,6 +116,6 @@ function folderMoveSource(deps: BackupRemovalDeps): StorageSource {
       return { items: [storageRow(ALL_MOVES, "引っ越す前のデータベースとノートの文", { facts: [`${count} 回分`, ...fact], blocked })] };
     },
     check: () => ({ notes: folderMoveNotes() }),
-    remove: () => removeFolderMove(deps),
+    remove: (_id, _how, { onPurging }) => removeFolderMove(deps, onPurging),
   };
 }

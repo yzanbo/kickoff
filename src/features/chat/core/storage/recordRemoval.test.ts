@@ -81,6 +81,21 @@ test("作業場所を移す予約: 確かめに出し、取りやめてから消
   assert.ok(t.runner.reservationOf(late.id));
 });
 
+test("確かめのあとで会話が進んだ・子チャットが増えたものは残し、予約がなくなっただけなら消す", async () => {
+  const t = open();
+  const [talked, grown, freed] = [t.chat("進んだ"), t.chat("子が増えた"), t.chat("予約をやめた")];
+  await reserve(t, freed.id, null);
+  const notice = await remove(t, "purge", [talked.id, grown.id, freed.id], async () => {
+    // 始まって終わったものも、見せていない会話なので残す
+    t.store.events.add(talked.id, { type: "text", text: "見せていない答え" });
+    t.chat("あとからの子", grown.id);
+    await t.runner.cancelReservations([freed.id]);
+  });
+  assert.equal(notice?.text, "3 件中 1 件を消しました");
+  assert.deepEqual(Object.fromEntries(notice!.details.map((d) => [d.label, d.reason])), { 進んだ: "確かめのあとで、会話が進んだので残しました", 子が増えた: "確かめのあとで、子チャットが増えたので残しました" });
+  assert.deepEqual([talked, grown, freed].map((c) => Boolean(t.store.chats.get(c.id))), [true, true, false]);
+});
+
 test("予約の作りかけが片付けられずに残ったら、完全に消すと頼んでもゴミ箱で止め、残った場所を出す", async () => {
   const t = open();
   const chat = t.chat("作りかけあり");

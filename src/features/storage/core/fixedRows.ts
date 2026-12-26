@@ -21,11 +21,12 @@ export function removableRows(rows: Readonly<Record<string, FixedRow>>): Require
       return { items: await Promise.all(items.map(async ({ id, label }) => storageRow(id, label, { blocked: (await rows[id]!.blocked?.()) ?? null }))) };
     },
     check: (ids) => ({ notes: [...new Set(ids.flatMap((id) => rows[id]?.note ?? []))].map((text) => ({ tone: "info", text, items: [] })) }),
-    async remove(id) {
+    async remove(id, _how, { onPurging }) {
       const row = rows[id];
       if (!row) return { kind: "gone" };
       const reason = (await row.blocked?.()) ?? null;
       if (reason !== null) return { kind: "kept", reason };
+      onPurging();
       await row.purge();
       return { kind: "purged" };
     },

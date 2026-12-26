@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { finishedNotice, interruptedNotice, type Finished } from "./removalText";
+import { finishedNotice, finishedOf, interruptedNotice, type Finished, type LeftCounts } from "./removalText";
 import type { StorageRemoveOutcome } from "./sources";
-import type { JobState, StorageJob } from "./store";
+import type { JobState, JobTarget } from "./store";
 
 const finished = (...kinds: StorageRemoveOutcome["kind"][]): Finished[] => kinds.map((kind) => ({ label: "x", outcome: kind === "kept" ? { kind, reason: "作業中" } : { kind } }));
 
@@ -20,11 +20,27 @@ test("消し終えた文: 件数・ゴミ箱で止まったもの・もうなか
   assert.deepEqual(finishedNotice("purge", [{ label: "x", outcome: { kind: "purged", note: "残ったこと" } }]).details, [{ label: "x", reason: "残ったこと" }]);
 });
 
-test("途中で終わったあとの文: 残ったものがなければ出さない", () => {
-  const job = (...states: JobState[]): StorageJob => ({ kind: "chats", how: "purge", options: [], cleanups: [], targets: states.map((state, i) => ({ source: "s", id: String(i), label: "x", mark: null, state })) });
-  assert.equal(interruptedNotice(job("done", "done")), null);
-  assert.equal(interruptedNotice(job("done", "trashed", "trashed", "waiting"))?.text, "前に選んだ 4 件のうち、2 件がゴミ箱に、1 件がそのまま残っています");
-  assert.equal(interruptedNotice(job("trashed", "done"))?.text, "前に選んだ 2 件のうち、1 件がゴミ箱に残っています");
-  assert.equal(interruptedNotice(job("purging", "waiting"))?.text, "前に選んだ 2 件のうち、1 件がそのまま残っています。1 件は途中まで消えていて、元に戻せません（残りは自動で消します）");
-  assert.equal(interruptedNotice(job("purging"))?.text, "前に選んだ 1 件のうち、1 件は途中まで消えていて、元に戻せません（残りは自動で消します）");
+test("途中で終わったあとの文: 残ったものも、残した理由もなければ出さない", () => {
+  const target = (state: JobState, outcome: StorageRemoveOutcome | null = null): JobTarget => ({ source: "s", id: "1", label: "x", mark: null, state, trash_id: null, outcome });
+  const text = (targets: JobTarget[], counts: Partial<LeftCounts>, how: "trash" | "purge" = "purge") => interruptedNotice({ how, targets }, { trashed: 0, whole: 0, resuming: 0, partial: 0, ...counts });
+  const purged = target("done", { kind: "purged" });
+  assert.equal(text([purged, target("waiting")], {}), null);
+  assert.equal(text([purged, target("trashed"), target("trashed"), target("waiting")], { trashed: 2, whole: 1 })?.text, "前に選んだ 4 件のうち、2 件がゴミ箱に、1 件がそのまま残っています");
+  assert.equal(text([target("trashed"), purged], { trashed: 1 })?.text, "前に選んだ 2 件のうち、1 件がゴミ箱に残っています");
+  assert.equal(text([target("trashed"), target("waiting")], { resuming: 1, whole: 1 })?.text, "前に選んだ 2 件のうち、1 件がそのまま残っています。1 件は途中まで消えていて、元に戻せません（残りは自動で消します）");
+  assert.equal(text([target("purging")], { partial: 1 })?.text, "前に選んだ 1 件のうち、1 件は途中まで消えていることがあります（残りは、もう一度選ぶと消せます）");
+  // 終わる前に残すと決めたもの・ゴミ箱で止めたものも、理由と一緒に伝える
+  const kept = text([target("done", { kind: "kept", reason: "作業中" }), target("done", { kind: "trashed", note: "コミットあり" }), target("waiting")], { whole: 1 });
+  assert.equal(kept?.text, "前に選んだ 3 件のうち、1 件がゴミ箱に、2 件がそのまま残っています");
+  assert.deepEqual(kept?.details.map((d) => d.reason), ["作業中", "コミットあり"]);
+  assert.equal(text([target("done", { kind: "purged", note: "戻せませんでした" })], {})?.text, "前に選んだものを消しました。済まなかったことがあります");
+});
+
+test("途中で止まったときの結果: 済まなかったものは、その理由で残ったとする", () => {
+  const targets: JobTarget[] = [
+    { source: "s", id: "1", label: "a", mark: null, state: "done", trash_id: null, outcome: { kind: "purged" } },
+    { source: "s", id: "2", label: "b", mark: null, state: "waiting", trash_id: null, outcome: null },
+  ];
+  assert.deepEqual(finishedOf({ targets }), [{ label: "a", outcome: { kind: "purged" } }]);
+  assert.deepEqual(finishedOf({ targets }, "ディスク")[1], { label: "b", outcome: { kind: "kept", reason: "ディスク" } });
 });

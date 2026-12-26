@@ -54,7 +54,7 @@ test("discardWorktree: ブランチが消えたあとに控えを直せなけれ
   const moved = git("commit-tree", `${saved}^{tree}`, "-p", saved, "-m", "あとから進んだ先").trim();
   const { item, branchGone } = await discardWorktree(ctx.trashBin, {
     repo,
-    root,
+    root, outermost: root,
     projectId: ctx.project.id,
     byChatId: null,
     label: "ワークツリー feat",
@@ -87,7 +87,7 @@ test("discardWorktree: フォルダを移したあとで、ほかがブランチ
   const saved = gitIn(root)("rev-parse", "HEAD").trim();
   const { item, branchGone } = await discardWorktree(ctx.trashBin, {
     repo,
-    root,
+    root, outermost: root,
     projectId: ctx.project.id,
     byChatId: null,
     label: "ワークツリー feat",
@@ -113,7 +113,7 @@ test("discardWorktree: ブランチが残っているか読めなければ、フ
   const [headFile, aside] = [path.join(repo, ".git", "HEAD"), path.join(repo, ".git", "HEAD.aside")];
   const { item, branchGone, branchKept } = await discardWorktree(ctx.trashBin, {
     repo,
-    root,
+    root, outermost: root,
     projectId: ctx.project.id,
     byChatId: null,
     label: "ワークツリー feat",
@@ -139,7 +139,7 @@ test("discardWorktree: ブランチを消せず、フォルダも元の場所へ
   const { root, head } = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === "feat")!;
   const { item, branchGone, branchKept } = await discardWorktree(ctx.trashBin, {
     repo,
-    root,
+    root, outermost: root,
     projectId: ctx.project.id,
     byChatId: null,
     label: "ワークツリー feat",
@@ -176,7 +176,7 @@ test("discardWorktree: 控えを作れず、フォルダも元の場所へ戻せ
       return item;
     };
     const repair = failingGit("update-ref*");
-    const plan = { repo, root, projectId: ctx.project.id, byChatId: null, label: "ワークツリー", details: { branch, head, has_branch_ref: true, has_changes_ref: false }, branchTip: head, deleteBranch: branch, moveBases, withRepoLock: <T>(run: () => Promise<T>) => run() };
+    const plan = { repo, root, outermost: root, projectId: ctx.project.id, byChatId: null, label: "ワークツリー", details: { branch, head, has_branch_ref: true, has_changes_ref: false }, branchTip: head, deleteBranch: branch, moveBases, withRepoLock: <T>(run: () => Promise<T>) => run() };
     const { item, branchKept, unsaved } = await discardWorktree(Object.assign(Object.create(ctx.trashBin) as typeof ctx.trashBin, { putFolder }), plan);
     repair();
     assert.match(branchKept ?? "", branch ? /^ブランチ「feat」を消せませんでした（/ : /^$/);
@@ -192,7 +192,7 @@ test("フォルダを移してからブランチを消すまでの間に、そ�
   git("worktree", "add", "-q", "-b", "feat", `${repo}-feat`);
   const { root, head } = (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === "feat")!;
   const asked: string[][] = [];
-  const plan = { repo, root, projectId: ctx.project.id, byChatId: null, label: "ワークツリー feat", details: { branch: "feat", head, has_branch_ref: true, has_changes_ref: false }, branchTip: head, deleteBranch: "feat" };
+  const plan = { repo, root, outermost: root, projectId: ctx.project.id, byChatId: null, label: "ワークツリー feat", details: { branch: "feat", head, has_branch_ref: true, has_changes_ref: false }, branchTip: head, deleteBranch: "feat" };
   const held = {
     assertFree: async (_repo: string, refs: readonly string[]) => {
       asked.push([...refs]);

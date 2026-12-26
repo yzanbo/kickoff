@@ -36,12 +36,14 @@ export async function blockOf(deps: BlockDeps, place: WorktreePlace, all: readon
 }
 
 async function ownBlockOf({ remover, moveBases, making }: BlockDeps, place: WorktreePlace): Promise<Block | null> {
-  const { worktree, list, trashed, missingVolume, cut } = place;
+  const { worktree, list, trashed, missingVolume, trashedHome, unreadable, cut } = place;
   const { root } = worktree;
   if (missingVolume !== null) return block(`ディスク「${missingVolume}」が見えません`);
   if (trashed) return block("ゴミ箱のプロジェクトのものです。消すときは、先にプロジェクトを戻してください");
+  if (trashedHome !== null) return block(`ゴミ箱のプロジェクト「${trashedHome}」のフォルダにしています。先に、プロジェクトを戻すか、ゴミ箱から完全に消してください`);
   const project = remover.users.projectIn(worktree);
   if (project) return block(`プロジェクト「${project.name}」のフォルダにしています`);
+  if (unreadable !== null) return block(unreadable);
   if (remover.removing(worktree.path)) return block("消している途中です");
   const moving = moveBases.movingTo(root);
   if (making(root) || (cut === "adding" && (await stillAdding(place.projects[0].repo_path, root)))) return block("作っている途中です");

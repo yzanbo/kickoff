@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import type { StorageCheck, StorageKind, StorageNotice, StorageRemoveHow } from "@shared/storage/types";
 import { until, type setup } from "@/app/core/testing/testServer";
 
+/** 前の起動で途中になったことにするため */
+export { createStorageStore, type JobTarget } from "./store";
+
 type Server = Pick<ReturnType<typeof setup>, "api">;
 
 /** その種類を測り終えるまで待つ（名前の決まった行は、中身があると分かってから一覧に出る） */

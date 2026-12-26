@@ -1,26 +1,45 @@
-// ゴミ箱の 1 件を、使用容量の画面（storage）から待たずに完全に消す
+// ゴミ箱のものを、使用容量の画面（storage）から待たずに完全に消す
 import { errorMessage } from "@shared/foundation/errors";
 import { TRASH_KEPT_REASON_LABELS } from "@shared/trash/types";
 import type { StorageRemoveOutcome } from "@/features/storage/core/index";
+import type { PurgeOutcome } from "./kinds";
 import type { TrashService } from "./service";
 
 /** 消し始めたあとで止まった件（中身が欠けているので戻せない。残りはゴミ箱の片付けが、印を見て続きから消す） */
 const HALF_PURGED = "途中まで消しました。元に戻せません。残りは自動で消します";
+const RELEASED = "使われているので、消さずにゴミ箱から外しました";
 
-/** もうなければ gone。消し始める前に失敗したらゴミ箱に残り、始めたあとなら続きは片付けに任せる */
-export async function purgeForStorage(trashBin: Pick<TrashService, "items" | "purgeNow">, id: string, onPurging: () => void): Promise<StorageRemoveOutcome> {
-  if (!trashBin.items.get(id)) return { kind: "gone" };
-  onPurging();
-  let why = "";
-  try {
-    const { kept, released } = await trashBin.purgeNow([id]);
-    if (released > 0) return { kind: "kept", reason: "使われているので、消さずにゴミ箱から外しました" };
-    why = kept[0] ? TRASH_KEPT_REASON_LABELS[kept[0].reason] : "";
-  } catch (e) {
-    why = errorMessage(e);
-  }
+type Bin = Pick<TrashService, "items" | "purgeChosen">;
+
+/** 消そうとした 1 件の結果。消し始める前に失敗したらゴミ箱に残り、始めたあとなら続きは片付けに任せる */
+function outcomeOf(trashBin: Bin, id: string, outcome: PurgeOutcome | undefined, error: unknown): StorageRemoveOutcome {
+  if (outcome?.kind === "released") return { kind: "kept", reason: RELEASED };
   const left = trashBin.items.get(id);
   if (!left) return { kind: "purged" };
+  const why = outcome?.kind === "kept" ? TRASH_KEPT_REASON_LABELS[outcome.reason] : error === undefined ? "" : errorMessage(error);
   const reason = why ? `（${why}）` : "";
   return left.purge_started_at === null ? { kind: "trashed", note: `完全に消せなかったので、ゴミ箱に残っています${reason}` } : { kind: "kept", reason: `${HALF_PURGED}${reason}` };
+}
+
+/**
+ * まとめて消す（互いに参照し合う会話は、1 件ずつ渡すと残し合って消えない）。もうなければ gone。
+ * 止められて試さなかったものは、答えに入れない
+ */
+export async function purgeAllForStorage(trashBin: Bin, ids: readonly string[], opts: { signal: AbortSignal; onDone(id: string, outcome: StorageRemoveOutcome): void }): Promise<Map<string, StorageRemoveOutcome>> {
+  const results = new Map<string, StorageRemoveOutcome>(ids.flatMap((id) => (trashBin.items.get(id) ? [] : [[id, { kind: "gone" }]])));
+  const present = ids.filter((id) => !results.has(id));
+  const { outcomes, failures } = await trashBin.purgeChosen(present, { signal: opts.signal, onPurged: (id) => opts.onDone(id, { kind: "purged" }) });
+  for (const id of present) {
+    const outcome = outcomes.get(id);
+    const failure = failures.find((f) => f.item.id === id);
+    if (opts.signal.aborted && !outcome && !failure && trashBin.items.get(id)) continue;
+    results.set(id, outcomeOf(trashBin, id, outcome, failure?.error));
+  }
+  return results;
+}
+
+/** ゴミ箱に入れたばかりの 1 件を消す（始めたら、終わるまで待つ） */
+export async function purgeForStorage(trashBin: Bin, id: string): Promise<StorageRemoveOutcome> {
+  const results = await purgeAllForStorage(trashBin, [id], { signal: new AbortController().signal, onDone: () => {} });
+  return results.get(id) ?? { kind: "gone" };
 }

@@ -154,10 +154,19 @@ async function measureByDu(root: string, exclude: readonly string[], signal: Abo
   return { bytes: Math.max(0, all.bytes), freeable: null, errors: all.errors };
 }
 
-/** その場所のあるディスクの番号（ない場所は、たどれる親で見る） */
+/** ない・読めない（権限のないフォルダの中など）なら null */
+function statOf(target: string): fs.Stats | null {
+  try {
+    return fs.statSync(target, { throwIfNoEntry: false }) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** その場所のあるディスクの番号（ない・読めない場所は、たどれる親で見る） */
 function deviceOf(target: string): number {
   for (let current = path.resolve(target); ; current = path.dirname(current)) {
-    const stat = fs.statSync(current, { throwIfNoEntry: false });
+    const stat = statOf(current);
     if (stat) return stat.dev;
     if (path.dirname(current) === current) throw new Error(`ディスクを調べられません: ${target}`);
   }

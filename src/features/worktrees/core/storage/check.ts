@@ -12,11 +12,22 @@ import { DOCKER_OPTION, type WorktreeStorageRemovalDeps } from "./removal";
 
 export interface WorktreeCheckDeps extends Pick<WorktreeStorageRemovalDeps, "projects"> {
   remover: { users: Pick<WorktreeUsers, "chatsIn"> };
+  /** その作業場所に結び付いたもの（プロジェクトごとの作業場所のパスで覚えている） */
   extrasOf(worktree: WorktreePlace["worktree"]): RemovalExtras;
   /** 終わっていないタスクの名前と状態 */
   openTasksOf(place: WorktreePlace): string[];
   /** 開発版か（製品版と同じプロジェクトを使うので、消すと製品版からも消える） */
   devApp: boolean;
+}
+
+/** 同じワークツリーを使うプロジェクトの全部の分をまとめる（ターミナルはフォルダごとなので、どれで引いても同じ） */
+function extrasIn({ extrasOf }: Pick<WorktreeCheckDeps, "extrasOf">, { worktree, uses }: Pick<WorktreePlace, "worktree" | "uses">): RemovalExtras {
+  const each = [...new Set(uses.map((u) => u.path))].map((path) => extrasOf({ ...worktree, path }));
+  return {
+    compose_names: [...new Set(each.flatMap((e) => e.compose_names))],
+    db_connections: [...new Map(each.flatMap((e) => e.db_connections).map((c) => [c.id, c])).values()],
+    terminals: each[0]?.terminals ?? [],
+  };
 }
 
 /** 選んだもの 1 つと、消すと失うもの */
@@ -64,7 +75,7 @@ export function worktreeCheck(deps: WorktreeCheckDeps): Required<Pick<StorageSou
     const chosen = await Promise.all(
       places.map(async (place): Promise<CheckedWorktree> => {
         const { worktree, list, leftover } = place;
-        return { worktree, list, leftover, mark: await run(() => markOf(place)), size: sizes[worktree.root] ?? null, tasks: deps.openTasksOf(place), chats: deps.remover.users.chatsIn(worktree, list).length, extras: deps.extrasOf(worktree) };
+        return { worktree, list, leftover, mark: await run(() => markOf(place)), size: sizes[worktree.root] ?? null, tasks: deps.openTasksOf(place), chats: deps.remover.users.chatsIn(worktree, list).length, extras: extrasIn(deps, place) };
       }),
     );
     const compose = [...new Set(chosen.flatMap((c) => c.extras.compose_names))];

@@ -105,7 +105,7 @@ test("どこにもないコミットのあるものは、完全に消すと頼�
   assert.deepEqual((await notesOf(t, lost, plain))[0]?.items, ["lost（ブランチなし）: コミット 1 個"]);
   const notice = await remove(t, "purge", [lost, plain]);
   assert.equal(notice?.text, "2 件中 1 件を消し、1 件をゴミ箱に入れました");
-  assert.match(notice?.details[0]?.reason ?? "", /どこにもないコミットがある/);
+  assert.match(notice?.details[0]?.reason ?? "", /どこにもないコミット 1 個があるので、ゴミ箱に入れました/);
   assert.deepEqual(trashed(t).map((i) => i.origin), [lost]);
 });
 

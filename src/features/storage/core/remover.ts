@@ -5,14 +5,12 @@ import type { TimerHandle } from "@/foundation/core/clock";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { Kernel } from "@/foundation/core/kernel";
 import { settleWork } from "@/foundation/core/lingering";
-import { finishedNotice, interruptedNotice, type Finished } from "./removalText";
-import type { StorageRemoveOutcome, StorageSource, StorageSources } from "./sources";
-import type { JobState, StorageJob, StorageStore } from "./store";
+import { finishedNotice, finishedOf, interruptedNotice, type LeftCounts } from "./removalText";
+import { TRASH_SOURCE_ID, type StorageRemoveOutcome, type StorageSource, type StorageSources } from "./sources";
+import type { JobTarget, StorageJob, StorageStore } from "./store";
 
 /** 進みの知らせは多くてもこの間ごと（小さなものを何百件も消すときに、画面が読み直し続けないように） */
 const PROGRESS_EVERY_MS = 300;
-
-type Target = StorageJob["targets"][number];
 
 export interface RemoverDeps {
   sources: StorageSources;
@@ -24,7 +22,8 @@ export interface RemoverDeps {
 export class StorageRemover {
   private job: StorageJob | null = null;
   private running: Promise<void> | null = null;
-  private stopping = false;
+  private recovering: Promise<void> = Promise.resolve();
+  private readonly stopping = new AbortController();
   private progressTimer: TimerHandle | null = null;
 
   constructor(
@@ -41,13 +40,13 @@ export class StorageRemover {
   readonly lingering = {
     count: () => (this.running ? 1 : 0),
     settle: async () => {
-      this.stopping = true;
+      this.stopping.abort();
       await settleWork(this.k.clock, { count: () => (this.running ? 1 : 0), pending: () => (this.running ? [this.running] : []) });
     },
   };
 
   stop(): void {
-    this.stopping = true;
+    this.stopping.abort();
     this.k.clock.clearTimeout(this.progressTimer);
   }
 
@@ -58,11 +57,15 @@ export class StorageRemover {
     if (kind === undefined || kinds.size > 1) throw new Invalid("消すものは、1 つの種類の中から選んでください");
     const { removal } = storageKindOf(kind);
     if (removal === "none" || (how === "trash" && removal !== "both")) throw new Invalid("この種類は、ここからは消せません");
-    // 初めの待ちより前に覚える（続けて届いた 2 つ目を断るため）
-    this.job = { kind, how, options, targets: targets.map((t) => ({ ...t, state: "waiting" })), cleanups: [] };
     this.deps.store.saveNotice(null);
-    this.running = this.run(this.job)
-      .catch((e: unknown) => this.k.log.error("使用容量の画面からまとめて消す処理が止まりました", e))
+    // 初めの待ちより前に覚える（続けて届いた 2 つ目を断るため）
+    const job: StorageJob = { kind, how, options, targets: targets.map((t) => ({ ...t, state: "waiting", trash_id: null, outcome: null })), cleanups: [] };
+    this.job = job;
+    this.running = this.run(job)
+      .catch((e: unknown) => {
+        this.k.log.error("使用容量の画面からまとめて消す処理が止まりました", e);
+        this.finish(job, errorMessage(e));
+      })
       .finally(() => {
         this.running = null;
         this.job = null;
@@ -71,25 +74,64 @@ export class StorageRemover {
     this.publish();
   }
 
-  /** 前の起動で途中になった分を知らせ、残っていた片付けを流す */
+  /** 前の起動で途中になった分を実物と比べて知らせ、残っていた片付けを流す */
   recover(): void {
+    const job = this.deps.store.job();
+    if (job) this.recovering = this.recoverFrom(job).catch((e: unknown) => this.k.log.warn("前の起動で消し切れなかったものを調べられませんでした", e));
+  }
+
+  /** 前の起動の残りを調べ終えるまで待つ */
+  recovered = (): Promise<void> => this.recovering;
+
+  private async recoverFrom(job: StorageJob): Promise<void> {
     const { store } = this.deps;
-    const job = store.job();
-    if (!job) return;
-    const notice = interruptedNotice(job);
-    if (notice) store.saveNotice(notice);
-    // 片付けの途中でまた終わっても、次の起動で流せるように、済むまで覚えておく
-    store.saveJob(job.cleanups.length > 0 ? { ...job, targets: [] } : null);
-    if (job.cleanups.length === 0) return;
     const releases = job.cleanups.flatMap((id) => this.deps.sources.get(id)?.holdCleanup?.() ?? []);
-    void this.cleanUp(releases).then(() => {
-      // 待つ間に新しく消し始めていたら、その覚えを消さない（同じ片付けをそちらが流す）
-      if (!this.job && !this.stopping) store.saveJob(null);
-    });
+    const left = await this.leftIn(job);
+    // 調べている間に新しく消し始めていたら、その進みと知らせを上書きしない
+    const superseded = () => this.job !== null || this.stopping.signal.aborted;
+    if (!superseded()) {
+      const notice = interruptedNotice(job, left);
+      if (notice) store.saveNotice({ ...notice, unannounced: true });
+      // 片付けの途中でまた終わっても、次の起動で流せるように、済むまで覚えておく
+      store.saveJob(job.cleanups.length > 0 ? { ...job, targets: [] } : null);
+      this.publish();
+    }
+    await this.cleanUp(releases);
+    if (job.cleanups.length > 0 && !superseded()) store.saveJob(null);
+  }
+
+  /** 済んでいなかったものの、いまの実物（覚えを書いてから終わるまでに進んだ分があるので、覚えだけでは決めない） */
+  private async leftIn({ targets }: StorageJob): Promise<LeftCounts> {
+    const counts: LeftCounts = { trashed: 0, resuming: 0, whole: 0, partial: 0 };
+    const listed = new Map<string, Promise<ReadonlySet<string> | null>>();
+    const listOf = (source: StorageSource) => {
+      const sizes = this.deps.store.results.get(source.id)?.result?.items ?? {};
+      const ids = async () => new Set((await source.list?.(sizes))?.items.map((i) => i.id));
+      if (!listed.has(source.id)) listed.set(source.id, ids().catch(() => null));
+      return listed.get(source.id)!;
+    };
+    for (const target of targets.filter((t) => t.state !== "done")) {
+      if (target.trash_id !== null) {
+        const left = this.deps.sources.get(TRASH_SOURCE_ID)?.leftOf?.(target.trash_id) ?? "whole";
+        if (left !== "gone") counts[left === "partial" ? "resuming" : "trashed"]++;
+        continue;
+      }
+      const source = this.deps.sources.get(target.source);
+      if (!source) continue;
+      if (source.leftOf) {
+        // 自分で続きを消すのは、ゴミ箱の行だけ
+        const left = source.leftOf(target.id);
+        if (left !== "gone") counts[left === "partial" ? "resuming" : "whole"]++;
+        continue;
+      }
+      const ids = await listOf(source);
+      if (ids === null || ids.has(target.id)) counts[target.state === "purging" ? "partial" : "whole"]++;
+    }
+    return counts;
   }
 
   private publish(): void {
-    if (!this.stopping) this.k.bus.publish({ type: "storage" });
+    if (!this.stopping.signal.aborted) this.k.bus.publish({ type: "storage" });
   }
 
   private publishSoon(): void {
@@ -99,10 +141,10 @@ export class StorageRemover {
     }, PROGRESS_EVERY_MS);
   }
 
-  private sourceOf(id: string): StorageSource & Required<Pick<StorageSource, "remove">> {
+  private sourceOf(id: string): StorageSource {
     const source = this.deps.sources.get(id);
-    if (!source?.remove) throw new Invalid("この種類は、ここからは消せません");
-    return source as StorageSource & Required<Pick<StorageSource, "remove">>;
+    if (!source || (!source.remove && !source.removeMany)) throw new Invalid("この種類は、ここからは消せません");
+    return source;
   }
 
   private async run(job: StorageJob): Promise<void> {
@@ -112,47 +154,76 @@ export class StorageRemover {
     job.cleanups = sources.filter((s) => s.holdCleanup).map((s) => s.id);
     store.saveJob(job);
     const releases = sources.flatMap((s) => s.holdCleanup?.() ?? []);
-    const finished: Finished[] = [];
-    for (const target of job.targets) {
-      if (this.stopping) return;
-      finished.push({ label: target.label, outcome: await this.one(job, target) });
-      this.publishSoon();
+    try {
+      for (const source of sources) await this.removeOf(job, source);
+    } finally {
+      // 終わるときは片付けを始めない（覚えが残るので、次の起動で流す）
+      if (!this.stopping.signal.aborted) await this.cleanUp(releases);
     }
-    // 終わるときは片付けを始めない（覚えが残るので、次の起動で流す）
-    if (this.stopping) return;
-    await this.cleanUp(releases);
-    if (this.stopping) return;
+    this.finish(job, null);
+  }
+
+  private async removeOf(job: StorageJob, source: StorageSource): Promise<void> {
+    const { signal } = this.stopping;
+    const mine = job.targets.filter((t) => t.source === source.id);
+    if (!source.removeMany) {
+      for (const target of mine) {
+        if (signal.aborted) return;
+        this.settled(job, target, await this.one(job, source, target));
+      }
+      return;
+    }
+    const targetOf = (id: string) => mine.find((t) => t.id === id);
+    const onDone = (id: string, outcome: StorageRemoveOutcome) => {
+      const target = targetOf(id);
+      if (target) this.settled(job, target, outcome);
+    };
+    const outcomes = await source.removeMany(mine.map((t) => t.id), { signal, onDone });
+    for (const [id, outcome] of outcomes) onDone(id, outcome);
+  }
+
+  private async one(job: StorageJob, source: StorageSource, target: JobTarget): Promise<StorageRemoveOutcome> {
+    const mark = (change: Partial<JobTarget>) => {
+      Object.assign(target, change);
+      this.deps.store.saveJob(job);
+    };
+    const { remove } = source;
+    if (!remove) return { kind: "kept", reason: "この種類は、ここからは消せません" };
+    try {
+      return await remove(target.id, job.how, {
+        seen: target.mark,
+        options: job.options,
+        onTrashed: (trashId) => mark({ state: "trashed", trash_id: trashId }),
+        onPurging: () => mark({ state: "purging" }),
+      });
+    } catch (e) {
+      return { kind: "kept", reason: errorMessage(e) };
+    }
+  }
+
+  private settled(job: StorageJob, target: JobTarget, outcome: StorageRemoveOutcome): void {
+    // 終わるときに止められて残ったものは、次の起動で残りとして知らせる
+    const complete = outcome.kind === "purged" || outcome.kind === "gone" || (outcome.kind === "trashed" && job.how === "trash");
+    if (!complete && this.stopping.signal.aborted) return;
+    Object.assign(target, { state: "done", outcome });
+    this.deps.store.saveJob(job);
+    this.publishSoon();
+  }
+
+  /** 結果を知らせて測り直す（failure = 途中で止まったわけ） */
+  private finish(job: StorageJob, failure: string | null): void {
+    if (this.stopping.signal.aborted) return;
+    const { store, sources, remeasure } = this.deps;
     store.saveJob(null);
-    const notice = finishedNotice(job.how, finished);
+    const notice = finishedNotice(job.how, finishedOf(job, failure));
     const clean = notice.details.length === 0;
     if (!clean) store.saveNotice(notice);
     this.k.bus.publish({ type: "storage_removed", text: notice.text, clean });
-    this.deps.remeasure(new Set([job.kind, ...(job.how === "purge" ? sources.flatMap((s) => s.affects ?? []) : []), ...(storageKindOf(job.kind).removal === "both" ? (["trash"] as const) : [])]));
+    const affected = job.how === "purge" ? job.targets.flatMap((t) => sources.get(t.source)?.affects ?? []) : [];
+    remeasure(new Set([job.kind, ...affected, ...(storageKindOf(job.kind).removal === "both" ? (["trash"] as const) : [])]));
   }
 
-  private async one(job: StorageJob, target: Target): Promise<StorageRemoveOutcome> {
-    const mark = (state: JobState) => {
-      target.state = state;
-      this.deps.store.saveJob(job);
-    };
-    let outcome: StorageRemoveOutcome;
-    try {
-      outcome = await this.sourceOf(target.source).remove(target.id, job.how, {
-        seen: target.mark,
-        options: job.options,
-        onTrashed: () => mark("trashed"),
-        onPurging: () => mark("purging"),
-      });
-    } catch (e) {
-      outcome = { kind: "kept", reason: errorMessage(e) };
-    }
-    // 終わるときに止められて残ったものは、次の起動で残りとして知らせる
-    const settled = outcome.kind === "purged" || outcome.kind === "gone" || (outcome.kind === "trashed" && job.how === "trash");
-    if (settled || !this.stopping) mark("done");
-    return outcome;
-  }
-
-  private async ordered(targets: readonly Target[], sources: readonly StorageSource[]): Promise<Target[]> {
+  private async ordered(targets: readonly JobTarget[], sources: readonly StorageSource[]): Promise<JobTarget[]> {
     const lists = await Promise.all(
       sources.map(async (source) => {
         const mine = targets.filter((t) => t.source === source.id);

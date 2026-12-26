@@ -69,8 +69,14 @@ export class StorageMeasurer {
     for (let source = this.next(); source; source = this.next()) {
       this.waiting.delete(source.id);
       this.current = source.id;
-      await this.one(source);
-      this.current = null;
+      try {
+        await this.one(source);
+      } catch (e) {
+        // ディスクがいっぱいで結果も失敗も書けないとき。受け手のない失敗にするとコアが終わるので、前の数字のまま次へ進む
+        this.k.log.warn(`使用容量（${source.id}）の結果を保存できませんでした: ${errorMessage(e)}`);
+      } finally {
+        this.current = null;
+      }
       this.publish();
     }
   }

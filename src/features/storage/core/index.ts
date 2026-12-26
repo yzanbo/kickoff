@@ -12,7 +12,7 @@ import { createStorageStore } from "./store";
 
 export { APP_ONLY, removableRows, type FixedRow } from "./fixedRows";
 export { clearStorageJob } from "./store";
-export { addPlace, emptyMeasured, listMeasured, MEASURE_COST, measurePlaces, storageRow } from "./sources";
+export { addPlace, emptyMeasured, listMeasured, MEASURE_COST, measurePlaces, storageRow, TRASH_SOURCE_ID } from "./sources";
 export type { Measuring, StorageListing, StorageRemoveOutcome, StorageSource } from "./sources";
 
 export interface StorageEnv {
@@ -32,7 +32,7 @@ export interface StorageApi {
 /** 使用容量を種類ごとに測り、選んだものをまとめて消す。種類の中身は、データを持つ機能が api.register で登録する */
 export function createStorage(k: Kernel, env: StorageEnv): CoreFeature<StorageApi> {
   const sources = new StorageSources();
-  const store = createStorageStore(k.db);
+  const store = createStorageStore(k.db, k.log);
   const measurer = new StorageMeasurer(k, { sources, results: store.results, meter: createDiskMeter({ helper: env.diskUsageHelper }), read: createAsideReader(k.db, env.readWorker) });
   // 空きを Mac に返すのは消したあとに少しずつ進むので、返し終えたらデータベースの分をもう一度測る
   let returning = false;
@@ -41,7 +41,8 @@ export function createStorage(k: Kernel, env: StorageEnv): CoreFeature<StorageAp
     sources,
     store,
     remeasure: (kinds) => {
-      returning = kinds.has("database");
+      // 空きを返し終えるのを待っている間に、ほかの種類を消しても、待つのをやめない
+      returning ||= kinds.has("database");
       measurer.request(ofKinds(kinds));
     },
   });
