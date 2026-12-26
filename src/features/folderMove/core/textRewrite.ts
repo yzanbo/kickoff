@@ -8,18 +8,20 @@ import { movedPromptFileNames } from "@shared/folderMove/promptNames";
 import { tx } from "@/foundation/core/db/tx";
 import { hashOf as noteHashOf } from "@/foundation/core/files/folderFiles";
 import type { Kernel } from "@/foundation/core/kernel";
+import { isInside } from "@/foundation/core/system/paths";
 import { rewriteChatTexts } from "@/features/chat/core/index";
 import { rewriteProjectTexts } from "@/features/projects/core/index";
 import { rewriteSnippetTexts } from "@/features/snippets/core/index";
-import { rewriteTaskTexts } from "@/features/tasks/core/index";
+import { rewriteRequestGate, rewriteTaskTexts } from "@/features/tasks/core/index";
 import { requireSpace, type MoveBackup } from "./backup";
-import { isSettledAt, readMark, writeMark } from "./marks";
+import { readMark, writeMark } from "./marks";
 import { readOldPlaces, type OldPlaces } from "./places";
 import type { RecordFile } from "./record";
 import { keepsOldNames } from "./keepsOldNames";
-import { runSteps } from "./steps";
+import { runSteps, type MoveStep } from "./steps";
 import { movedNoteText } from "./textLinks";
-import type { MoveUnit } from "./units";
+import { exists } from "./tops";
+import { isUnitSettled, type MoveUnit } from "./units";
 
 interface TextRewriteDeps {
   k: Pick<Kernel, "db" | "log" | "settings">;
@@ -32,35 +34,51 @@ interface TextRewriteDeps {
   point(name: string): void;
 }
 
+type Area = OldPlaces["areas"][number];
+
 interface NoteFile {
   file: string;
-  /** 置き場のフォルダからの相対 */
-  rel: string;
+  area: Area;
 }
 
-/** 読めないもの（権限がない・一覧を作ったあとに消えた）は、その 1 つだけ飛ばす（1 つのために、全部の文を直せないままにしない） */
-const UNREADABLE = new Set(["EACCES", "EPERM", "ENOENT"]);
+/** ノートを読む間に分かったこと */
+interface Reading {
+  log: Kernel["log"];
+  /** 直せなかったノートと、読めなかったフォルダ（次の起動で、これだけを直す） */
+  left: Set<string>;
+}
+
+/** 読めないものは、その 1 つだけ飛ばす（1 つのために、全部の文を直せないままにしない）。権限がないものは次の起動でも同じなので、あとに残さない */
 const skipUnreadable =
-  <T>(log: Kernel["log"], file: string, instead: T) =>
+  <T>({ log, left }: Reading, file: string, instead: T) =>
   (e: NodeJS.ErrnoException): T => {
-    if (!UNREADABLE.has(e.code ?? "")) throw e;
-    if (e.code !== "ENOENT") log.warn(`読めないので、中のパスを直しませんでした（${file}）: ${errorMessage(e)}`);
+    // 一覧を作ったあとに消えたもの
+    if (e.code === "ENOENT") return instead;
+    if (e.code !== "EACCES" && e.code !== "EPERM") left.add(file);
+    log.warn(`読めないので、中のパスを直しませんでした（${file}）: ${errorMessage(e)}`);
     return instead;
   };
 
-/** 置き場の中のノート（隠しファイル・リンクの先・別の置き場は見ない） */
-async function listNotes(log: Kernel["log"], root: string, others: ReadonlySet<string>, head = ""): Promise<NoteFile[]> {
+const isNote = (name: string): boolean => /\.(?:md|html)$/i.test(name);
+
+/** フォルダの中のノート（隠しファイル・リンクの先・別の置き場は見ない） */
+async function listNotes(r: Reading, area: Area, others: ReadonlySet<string>, dir = area.root): Promise<NoteFile[]> {
   const out: NoteFile[] = [];
-  const dir = path.join(root, head);
-  for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(skipUnreadable(log, dir, []))) {
+  for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(skipUnreadable(r, dir, []))) {
     if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
-    const rel = head ? `${head}/${entry.name}` : entry.name;
-    const file = path.join(root, rel);
+    const file = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (!others.has(file)) out.push(...(await listNotes(log, root, others, rel)));
-    } else if (entry.isFile() && /\.(?:md|html)$/i.test(entry.name)) out.push({ file, rel });
+      if (!others.has(file)) out.push(...(await listNotes(r, area, others, file)));
+    } else if (entry.isFile() && isNote(entry.name)) out.push({ file, area });
   }
   return out;
+}
+
+/** 前の起動で直せなかったもの 1 つの、いまのノート（フォルダなら、その中） */
+async function leftNotes(r: Reading, area: Area, others: ReadonlySet<string>, target: string): Promise<NoteFile[]> {
+  const st = await fs.stat(target).catch(skipUnreadable(r, target, null));
+  if (st === null) return [];
+  return st.isDirectory() ? listNotes(r, area, others, target) : [{ file: target, area }];
 }
 
 /** 書き込みを止めてあるノート（Finder の「読み出しのみ」など）は、中のパスも直さない。入れ替えるだけなら書けてしまうので、先に見る */
@@ -73,52 +91,54 @@ interface Change {
   hashes: [before: string, after: string];
 }
 
-type Area = OldPlaces["areas"][number];
-
-/** placesOf は、その単位のノートを直すときの引き方（同じ単位から作ったので、置き場の並びは同じ） */
-async function changedNotes(log: Kernel["log"], areas: readonly Area[], placesOf: (unit: MoveUnit) => OldPlaces, writable: (area: Area) => boolean): Promise<Change[]> {
-  const roots = new Set(areas.map((a) => a.root));
-  const changes: Change[] = [];
-  for (const [i, { unit }] of areas.entries()) {
-    const area = placesOf(unit).areas[i];
-    if (!writable(area)) continue;
-    const own = placesOf(unit).textPlaces(area);
-    for (const { file, rel } of await listNotes(log, area.root, roots)) {
-      if (keepsOldNames(rel) || !(await isWritable(file))) continue;
-      const data = await fs.readFile(file).catch(skipUnreadable(log, file, null));
-      if (data === null) continue;
-      const text = data.toString("utf8");
-      // UTF-8 でないファイルは、書き戻すと中身が変わるので触らない
-      if (!Buffer.from(text, "utf8").equals(data)) continue;
-      const next = movedNoteText(text, { kind: /\.html$/i.test(file) ? "html" : "markdown", from: path.join(area.root, area.before(rel)), to: file }, own);
-      if (next !== text) changes.push({ file, text: next, hashes: [noteHashOf(data), noteHashOf(Buffer.from(next, "utf8"))] });
-    }
+/** ノート 1 つを直した中身（変わらない・直さないなら null） */
+async function changeOf(r: Reading, { file, area }: NoteFile, places: OldPlaces): Promise<Change | null> {
+  const rel = path.relative(area.root, file).split(path.sep).join("/");
+  if (keepsOldNames(rel)) return null;
+  const data = await fs.readFile(file).catch(skipUnreadable(r, file, null));
+  if (data === null) return null;
+  const text = data.toString("utf8");
+  // UTF-8 でないファイルは、書き戻すと中身が変わるので触らない
+  if (!Buffer.from(text, "utf8").equals(data)) return null;
+  const next = movedNoteText(text, { kind: /\.html$/i.test(file) ? "html" : "markdown", from: path.join(area.root, area.before(rel)), to: file }, places.textPlaces(area));
+  if (next === text) return null;
+  if (!(await isWritable(file))) {
+    r.log.warn(`書き込みを止めてあるので、中のパスを直しませんでした（${file}）`);
+    return null;
   }
-  return changes;
+  return { file, text: next, hashes: [noteHashOf(data), noteHashOf(Buffer.from(next, "utf8"))] };
 }
 
 /** 書き込めないと分かったファイル（次の起動でも同じなので、あとに残さない） */
 const UNWRITABLE = new Set(["EACCES", "EPERM", "EROFS"]);
 
-/** ノートを書き換える。読んだあとに中身が変わったものは飛ばして、残りがある（true）と返す */
-async function rewriteNotes(d: TextRewriteDeps, changes: readonly Change[]): Promise<boolean> {
-  await requireSpace(d.backup.dir, changes.reduce((sum, c) => sum + Buffer.byteLength(c.text) * 2, 0));
-  const steps = [];
-  for (const c of changes) steps.push(await d.backup.rewrite(c.file, c.file, c.text));
-  // 書いている途中で落ちても、書き終えた分の組が残るように、先に記録する
-  await d.record.addNoteHashes(changes.map((c) => c.hashes));
-  let left = false;
-  for (const [i, step] of steps.entries()) {
-    d.point("text");
+/** ノートを書き換える。直せなかったもの（読んだあとに中身が変わった・控えを取れないなど）は r.left に入れて、残りを続ける */
+async function rewriteNotes(d: TextRewriteDeps, r: Reading, changes: readonly Change[]): Promise<void> {
+  const failed = (file: string, e: unknown, keep: boolean) => {
+    if (keep) r.left.add(file);
+    r.log.warn(`ノートの中のパスを直せませんでした（${file}）: ${errorMessage(e)}`);
+  };
+  const ready: { change: Change; step: MoveStep }[] = [];
+  if (changes.length > 0) await fs.mkdir(d.backup.dir, { recursive: true });
+  for (const change of changes) {
     try {
-      if (step.op === "rewrite" && noteHashOf(await fs.readFile(step.before)) !== changes[i].hashes[0]) throw new Error("読んだあとに、中身が変わりました");
-      await runSteps([step]);
+      await requireSpace(d.backup.dir, Buffer.byteLength(change.text) * 2);
+      ready.push({ change, step: await d.backup.rewrite(change.file, change.file, change.text) });
     } catch (e) {
-      if (!UNWRITABLE.has((e as NodeJS.ErrnoException).code ?? "")) left = true;
-      d.k.log.warn(`ノートの中のパスを直せませんでした（${changes[i].file}）: ${errorMessage(e)}`);
+      failed(change.file, e, true);
     }
   }
-  return left;
+  // 書いている途中で落ちても、書き終えた分の組が残るように、先に記録する
+  if (ready.length > 0) await d.record.addNoteHashes(ready.map(({ change }) => change.hashes));
+  for (const { change, step } of ready) {
+    d.point("text");
+    try {
+      if (step.op === "rewrite" && noteHashOf(await fs.readFile(step.before)) !== change.hashes[0]) throw new Error("読んだあとに、中身が変わりました");
+      await runSteps([step]);
+    } catch (e) {
+      failed(change.file, e, !UNWRITABLE.has((e as NodeJS.ErrnoException).code ?? ""));
+    }
+  }
 }
 
 /** DB の文を直す関数（placesOf は、そのプロジェクトの文の引き方）。相対のリンクは、ノートのフォルダから書いたものとして読む */
@@ -132,17 +152,23 @@ function textMovesOf(placesOf: (projectId: number | null) => OldPlaces): TextMov
 }
 
 /** 文を直し終えた印（フォルダの済んだ印のあるプロジェクトだけに付ける） */
-function markTexts(db: Kernel["db"], projectId: number, at: string): void {
-  const mark = readMark(db, projectId);
-  if (mark) writeMark(db, projectId, { ...mark, texts: at });
+function markTexts(d: TextRewriteDeps, units: readonly MoveUnit[]): void {
+  const { db } = d.k;
+  const now = new Date(d.now()).toISOString();
+  for (const { key, projects } of units) {
+    for (const { id } of projects) {
+      const mark = readMark(db, id);
+      if (mark && !mark.texts[key]) writeMark(db, id, { ...mark, texts: { ...mark.texts, [key]: now } });
+    }
+  }
 }
 
-function rewriteRows(d: TextRewriteDeps, moves: TextMoves, projectIds: readonly number[], finished: boolean): void {
+function rewriteRows(d: TextRewriteDeps, moves: TextMoves, units: readonly MoveUnit[]): void {
   const { db, settings } = d.k;
   tx(
     db,
     () => {
-      rewriteChatTexts(db, moves);
+      rewriteChatTexts(db, moves, rewriteRequestGate);
       rewriteTaskTexts(db, moves);
       rewriteProjectTexts(db, moves);
       rewriteSnippetTexts(db, moves);
@@ -150,36 +176,58 @@ function rewriteRows(d: TextRewriteDeps, moves: TextMoves, projectIds: readonly 
       const next = { pre: pre && moves.text(null, pre), post: post && moves.text(null, post) };
       if (next.pre !== pre || next.post !== post) settings.update({ pre_compact_prompt: next.pre, post_compact_prompt: next.post });
       d.point("textRows");
-      if (!finished) return;
-      const at = new Date(d.now()).toISOString();
-      for (const id of projectIds) markTexts(db, id, at);
+      markTexts(d, units);
     },
     "immediate",
   );
   d.point("textMarked");
 }
 
-/** 文を直す（投げたら、済んだ印を付けないまま次の起動で続ける） */
+/** 文を直す（投げたら、済んだ印を付けないまま次の起動で続ける。直せないノートがあるだけなら、それを覚えて済みにする） */
 export async function rewriteTexts(d: TextRewriteDeps, units: readonly MoveUnit[]): Promise<void> {
   const { db } = d.k;
-  const done = (unit: MoveUnit) => unit.projects.every((p) => isSettledAt(db, p.id, unit.key));
-  const rewritten = (projectId: number) => Boolean(readMark(db, projectId)?.texts);
-  const projectIds = units.filter(done).flatMap((u) => u.projects.map((p) => p.id));
-  if (projectIds.every(rewritten)) return;
-  const moved = units.filter((u) => done(u) && d.record.unit(u.key));
+  const settled = new Set(units.filter((u) => isUnitSettled(db, u)));
+  const done = (unit: MoveUnit) => settled.has(unit);
+  const rewritten = (unit: MoveUnit, projectId: number) => Boolean(readMark(db, projectId)?.texts[unit.key]);
+  // 1 つも動かしていないなら、直すパスもない
+  markTexts(d, units.filter((u) => done(u) && !d.record.unit(u.key)));
+  /** 動かした単位のうち、いま見えるもの（見えない間は印を付けず、つないだあとの起動で直す） */
+  const moved: MoveUnit[] = [];
+  for (const unit of units) if (done(unit) && d.record.unit(unit.key) && (await exists(unit.key))) moved.push(unit);
   /** 文を直していないプロジェクト（同じフォルダに、あとから足したものも） */
-  const waiting = new Set(moved.flatMap((u) => u.projects.map((p) => p.id)).filter((id) => !rewritten(id)));
-  if (waiting.size === 0) {
-    // 1 つも動かしていないなら、直すパスもない
-    const at = new Date(d.now()).toISOString();
-    for (const id of projectIds) if (!rewritten(id)) markTexts(db, id, at);
-    return;
-  }
+  const waiting = new Set(moved.flatMap((u) => u.projects.map((p) => p.id).filter((id) => !rewritten(u, id))));
+  const leftBefore = d.record.record.textsLeft ?? [];
+  if (waiting.size === 0 && leftBefore.length === 0) return;
+
   const isNew = (unit: MoveUnit) => unit.projects.every((p) => waiting.has(p.id));
   const all = await readOldPlaces(units, d.record, done);
   const onlyNew = moved.every(isNew) ? all : await readOldPlaces(units, d.record, (unit) => done(unit) && isNew(unit));
-  await d.backup.database();
-  const changes = await changedNotes(d.k.log, all.areas, (unit) => (isNew(unit) ? all : onlyNew), (area) => done(area.unit) && d.mayTouch(area.root));
-  const left = changes.length > 0 && (await rewriteNotes(d, changes));
-  rewriteRows(d, textMovesOf((id) => (id !== null && waiting.has(id) ? all : onlyNew)), projectIds.filter((id) => !rewritten(id)), !left);
+  const roots = new Set(all.areas.map((a) => a.root));
+  const areas = all.areas.filter((a) => moved.includes(a.unit) && d.mayTouch(a.root)).sort((a, b) => b.root.length - a.root.length);
+  const areaOf = (target: string) => areas.find((a) => isInside(a.root, target));
+  // いまは見えない・使っていない置き場のものは、見えるようになるまで持ち続ける
+  const r: Reading = { log: d.k.log, left: new Set(leftBefore.filter((target) => !areaOf(target))) };
+  /** 直すノートと、その引き方（onlyNew は、同じ単位から作ったので、置き場の並びが同じ） */
+  const targets = new Map<string, { note: NoteFile; places: OldPlaces }>();
+  if (waiting.size > 0) {
+    for (const area of areas) {
+      const places = isNew(area.unit) ? all : onlyNew;
+      const own = places.areas[all.areas.indexOf(area)];
+      for (const note of await listNotes(r, own, roots)) targets.set(note.file, { note, places });
+    }
+  }
+  for (const target of leftBefore) {
+    const area = areaOf(target);
+    if (area) for (const note of await leftNotes(r, area, roots, target)) targets.set(note.file, { note, places: all });
+  }
+  const changes: Change[] = [];
+  for (const { note, places } of targets.values()) {
+    const change = await changeOf(r, note, places);
+    if (change) changes.push(change);
+  }
+  if (waiting.size > 0) await d.backup.database();
+  await rewriteNotes(d, r, changes);
+  // 印より先に覚える（印だけが付いて落ちると、残りを二度と直せない）
+  await d.record.setTextsLeft([...r.left]);
+  if (waiting.size > 0) rewriteRows(d, textMovesOf((id) => (id !== null && waiting.has(id) ? all : onlyNew)), moved);
 }

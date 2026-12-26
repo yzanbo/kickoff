@@ -3,7 +3,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { collectUnits } from "./units";
 import { createMovePaths } from "./paths";
-import { createWorld, write } from "./testing";
+import { changeDir, createWorld, simpleWorld, write } from "./testing";
 
 test("引っ越したプロジェクトの印と、前のパスといまのパスを返す。動かしたものがないプロジェクトは入れない", async () => {
   const w = createWorld(({ notesDir, notes }, store) => {
@@ -28,4 +28,21 @@ test("引っ越したプロジェクトの印と、前のパスといまのパ�
   assert.deepEqual([area.area, area.roots[0]], ["notes", w.notes]);
   assert.deepEqual([...area.pairs].sort(), [["タスク", "_tasks"], ["タスク/0001_a", "_tasks/0001_a"], ["タスク/0001_a/_design", "_tasks/0001_a/_design"], ["タスク/0001_a/設計.md", "_tasks/0001_a/_design/design.md"]].sort());
   assert.equal(paths.note_hashes.length, 1);
+});
+
+test("済んだプロジェクトが、ほかのプロジェクトの引っ越したフォルダに変えたら、そこで済むまで印を返さない", async () => {
+  const w = simpleWorld();
+  const other = path.join(w.notesDir, "q");
+  write(path.join(other, "タスク/0001_a/設計.md"));
+  w.withStores((store) => store.projects.update(store.projects.create({ name: "q", repo_path: path.join(w.notesDir, "..", "repo-q"), provider: "claude" }).id, { note_folder: "q" }));
+  const marks = async () => {
+    const { record } = await w.run();
+    changeDir(w, other);
+    return w.withStores(async (store) => {
+      const units = async () => (await collectUnits({ db: store.db, settings: store.settings.get(), defaultDir: w.notesDir, dataDir: w.dataDir })).units;
+      return Object.keys(await createMovePaths({ db: store.db, record, units, chatIdsOf: () => [] }).marks());
+    });
+  };
+  assert.deepEqual(await marks(), []);
+  assert.deepEqual(await marks(), ["1", "2"]);
 });

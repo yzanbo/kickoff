@@ -117,8 +117,12 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const refusalOf: NoteTransferGuard = (source, from, target) => firstAnswer(transferGuards, (guard) => guard(source, from, target));
   const transfer = createNoteTransfer({ notes, store: chat.store, occupiedBy: (chatId) => chat.runner.occupiedBy(chatId), withIdleChats: chat.runner.withIdleChats, clearReservations: chat.noteChats.clearReservations, requireNoReservation: chat.runner.requireNoReservation, moveChats: deps.workplaceMove.moveToProject, common, refusalOf });
   // 人がゴミ箱へ入れる: 作業場所を移す予約のあるノートのチャットも一緒に入るように、先に予約を取りやめる（AI に見せないノートは、ノートのチャットを持たない）
-  const trashByUser: NoteTrash = async (project, file, area) => {
-    if (area !== "ai_hidden") await chat.noteChats.clearReservations(project.id, file);
+  const trashByUser: NoteTrash = async (project, file, area = "notes") => {
+    if (area !== "ai_hidden") {
+      // 守りが断るなら、予約だけが消えないように、取りやめる前に断る
+      await notes.movableFiles(project, file, area);
+      await chat.noteChats.clearReservations(project.id, file);
+    }
     return notes.trash(project, file, area);
   };
   // 同じプロジェクトの中で置き場をまたぐ（AI に見せないノートへ入れるときは、ノートのチャットをノートから外す）

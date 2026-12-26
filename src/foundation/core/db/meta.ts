@@ -14,3 +14,7 @@ export function writeMeta(db: DatabaseSync, key: string, value: string | null): 
   if (value === null) db.prepare("DELETE FROM meta WHERE key = ?").run(key);
   else db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(key, value);
 }
+
+/** 名前が prefix で始まる覚えの値を全部読む（引っ越しのプログラムだけが使う） */
+export const readMetaValues = (db: DatabaseSync, prefix: string): string[] =>
+  (db.prepare("SELECT value FROM meta WHERE substr(key, 1, length(?)) = ?").all(prefix, prefix) as { value: string }[]).map((r) => r.value);

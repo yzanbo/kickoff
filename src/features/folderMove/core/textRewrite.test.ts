@@ -37,7 +37,8 @@ const textWorld = (): World =>
     assert.ok(all > one);
     const chat = run("INSERT INTO chats (project_id, title, provider, permission_mode, status) VALUES (?, 'c', 'claude', 'default', 'idle')", projectId);
     const item = { options: {}, attachments: [], created_at: "2026-01-01T00:00:00.000Z" };
-    const gate = { kind: "task_request", label: "x", payload: {} };
+    const mark = { project_id: projectId, task_id: 1, task_number: 1, request_number: 1, state: "implementing", records_workplace: false };
+    const gate = { kind: "task_request", label: "x", payload: { ...mark, reserved: { kind: "design", undo: null, cancel: null, draft: { text: "設計/設計.md", stop: false } } } };
     run("INSERT INTO chat_outbox (chat_id, later) VALUES (?, ?)", chat, JSON.stringify([{ ...item, id: "1", text: `設計/設計.md ${old}` }, { ...item, id: "2", text: "設計/設計.md", gate }]));
     run("INSERT INTO chat_returned_drafts (project_id, chat_id, body, created_at) VALUES (?, ?, ?, '2026-01-01T00:00:00.000Z')", projectId, chat, JSON.stringify({ text: old, attachments: [{ id: "1", kind: "note", name: "設計", note: old }], new_chat: null }));
   });
@@ -53,10 +54,13 @@ const texts = (w: World) =>
       projects: all("SELECT pre_compact_prompt FROM projects"),
       app: store.settings.get().post_compact_prompt,
       snippets: all("SELECT text FROM snippets ORDER BY id"),
-      outbox: (JSON.parse(String(all("SELECT later FROM chat_outbox")[0][0])) as { text: string }[]).map((m) => m.text),
-      mark: readMark(store.db, 1)?.texts ?? null,
+      outbox: (JSON.parse(String(all("SELECT later FROM chat_outbox")[0][0])) as { text: string; gate?: { payload: { reserved: { draft: { text: string } } } } }[]).map((m) => [m.text, m.gate?.payload.reserved.draft.text]),
+      mark: readMark(store.db, 1)?.texts[w.notes] ?? null,
     };
   });
+
+/** 次の起動で直すために覚えたノート */
+const textsLeft = (w: World) => (JSON.parse(read(w.dataDir, "folder-move/record.json")) as { textsLeft?: string[] }).textsLeft ?? [];
 
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 
@@ -88,7 +92,7 @@ test("ノートと DB の文の中の前のパスが、いまのパスになる�
     projects: [[now]],
     app: `${old} と ${path.join(w.notes, now)}`,
     snippets: [[now], [old]],
-    outbox: [`設計/設計.md ${now}`, "_design/design.md"],
+    outbox: [[`設計/設計.md ${now}`, undefined], ["_design/design.md", "_design/design.md"]],
   });
   assert.notEqual(mark, null);
   // 画面の書きかけが覚えている指紋を直せるように、組を残す
@@ -119,11 +123,23 @@ test("書いている間に中身が変わったノートは上書きせず、�
   const memo = path.join(w.notes, "メモ.md");
   const hooks = { crashed: false, point: (name: string) => void (name === "text" && !fs.readFileSync(memo, "utf8").includes("追記") && fs.appendFileSync(memo, " 追記")) };
   await w.run({ hooks });
-  assert.equal(texts(w).mark, null);
+  const { mark } = texts(w);
+  assert.notEqual(mark, null);
+  assert.deepEqual(textsLeft(w), [memo]);
   assert.match(fs.readFileSync(memo, "utf8"), /^\[a\]\(タスク.* 追記$/);
+  // 残ったものだけを直す。もう直したノートと DB に、あとから書いた文は変えない
+  const later = "前は タスク/0001_a/a.md だった";
+  const [other, backups] = [path.join(w.notes, "図.html"), () => fs.readdirSync(path.join(w.dataDir, "folder-move/backups"))];
+  fs.writeFileSync(other, later);
+  w.withStores((store) => store.settings.update({ post_compact_prompt: later }));
+  assert.equal(backups().length, 1);
   await w.run();
-  assert.notEqual(texts(w).mark, null);
   assert.match(fs.readFileSync(memo, "utf8"), /^\[a\]\(_tasks.* 追記$/);
+  assert.deepEqual([fs.readFileSync(other, "utf8"), texts(w).app, texts(w).mark, textsLeft(w)], [later, later, mark, []]);
+  // 直すものがなくなれば、控えも増やさない
+  const count = backups().length;
+  await w.run();
+  assert.equal(backups().length, count);
 
   const locked = textWorld();
   const dir = path.join(locked.notes, "錠");
@@ -185,4 +201,34 @@ test("読めないノートとフォルダは、それだけを飛ばす", async
   await w.run();
   assert.notEqual(texts(w).mark, null);
   assert.match(read(w.notes, "メモ.md"), /^\[a\]\(_tasks/);
+});
+
+test("名前がとても長いノートも直せる。更新時刻は、ミリ秒より細かい分まで元のまま", async () => {
+  const w = textWorld();
+  const long = path.join(w.notes, `${"長".repeat(83)}.md`);
+  write(long, "タスク/0001_a/a.md");
+  fs.utimesSync(long, 1_700_000_000, 1_700_000_000.123456);
+  const { mtimeMs } = fs.statSync(long);
+  await w.run();
+  assert.equal(fs.readFileSync(long, "utf8"), "_tasks/0001_a/_spec/a.md");
+  assert.ok(Math.abs(fs.statSync(long).mtimeMs - mtimeMs) < 0.01);
+  assert.deepEqual([textsLeft(w), fs.readdirSync(w.notes).filter((name) => name.includes("kickoff-move"))], [[], []]);
+});
+
+test("文を直す前に別のフォルダへ変えたら、前のフォルダの文は、戻したときに直す", async () => {
+  const w = textWorld();
+  assert.equal((await w.run({ hooks: { crashed: false, point: (name) => { if (name === "textRows") throw new Error("失敗"); } } })).units[0].state, "done");
+  const memo = path.join(w.notes, "あと.md");
+  write(memo, "タスク/0001_a/a.md");
+  const other = path.join(w.notesDir, "別");
+  write(path.join(other, "_tasks/x.md"));
+  const change = (dir: string) => w.withStores((store) => store.projects.update(1, { note_dir: dir }));
+  change(other);
+  await w.run();
+  assert.equal(texts(w).mark, null);
+  assert.equal(fs.readFileSync(memo, "utf8"), "タスク/0001_a/a.md");
+  change(w.notes);
+  await w.run();
+  assert.notEqual(texts(w).mark, null);
+  assert.equal(fs.readFileSync(memo, "utf8"), "_tasks/0001_a/_spec/a.md");
 });

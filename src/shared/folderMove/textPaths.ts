@@ -55,8 +55,6 @@ export function oldPathsOf(pairs: readonly PathPair[]): OldPaths {
 
 /** 文の中の、前のフォルダの名前の始まり（別の名前の終わりには当てない: 「_録音/」「サブタスク/」「会議録音/」。ひらがなの後ろは、助詞のことが多いので当てる） */
 const ROOTS = new RegExp(`(?<![_A-Za-z0-9ー\\p{Script=Han}\\p{Script=Katakana}\\p{M}])(?:${OLD_TASK_ROOT}|${OLD_RECORDING_NOTE_FOLDER})/`, "gu");
-/** 知らない名前の番号付きのフォルダ（名前を変えたタスク）。区切りの記号・省いた書き方（…・*）・符号化した名前は、どこまでが名前か分からないので当てない */
-const NUMBERED = /^(\d{4})_[^/\n`"'<>|…*%{}]{1,200}(?=\/)/;
 /** パスの続き（ファイルの名前まで。空白は「仕様レビュー 2.md」の番号の前だけ） */
 const REST_FILE = /^\/((?:[^\s/`"'<>|)\]」』、。]+\/)*[^\s/`"'<>|)\]」』、。]+?(?: [1-9]\d*(?: 回目)?)?\.[A-Za-z0-9]{1,8})(?![A-Za-z0-9])/;
 /** 名前の終わり（続きの文字か拡張子があれば、別の名前か、名前の後ろに文が続いている） */
@@ -100,27 +98,13 @@ function readOn(text: string, from: string, end: number, paths: OldPaths): Hit |
 
 /** 前のパスの始まり（at）から、当たる所までを読む。exact なら、番号だけでは探さない（どのプロジェクトのパスか分からないとき） */
 function readPath(text: string, at: number, root: string, paths: OldPaths, exact: boolean): Hit | null {
-  const hit = readOn(text, root, at + root.length, paths);
-  if (hit !== null && (exact || root !== OLD_TASK_ROOT || NAME_ENDS.test(text.slice(hit.end, hit.end + 2)))) return furtherIn(text, hit, paths);
-  if (exact || root !== OLD_TASK_ROOT) return null;
-  // 当たった名前に続きがあるなら、いまの名前がたまたま頭と同じだけの、名前を変えたタスクかもしれない
-  const numbered = byNumber(text, at, paths);
-  return hit !== null && (numbered === null || numbered.to === TASK_ROOT) ? hit : numbered;
-}
-
-/** 名前を変えたタスクのパスは、番号からいまのフォルダを引く。中のものまで当たらなければ、どこまでが名前か分からないので、置き場の名前だけを替える（番号から探し直せる） */
-function byNumber(text: string, at: number, paths: OldPaths): Hit | null {
-  const start = at + OLD_TASK_ROOT.length + 1;
-  const rest = text.slice(start, start + 260);
-  const folder = /^\d{4}_/.test(rest) ? paths.folderOf(Number(rest.slice(0, 4))) : null;
-  if (folder === null) return null;
-  const named = NUMBERED.exec(rest);
-  if (named) {
-    const end = start + named[0].length;
-    const inside = readOn(text, `${OLD_TASK_ROOT}/${folder}`, end, paths) ?? furtherIn(text, { end, to: `${TASK_ROOT}/${folder}` }, paths);
-    if (inside.end > end) return inside;
-  }
-  return { end: start - 1, to: TASK_ROOT };
+  const end = at + root.length;
+  const hit = readOn(text, root, end, paths);
+  if (hit !== null && NAME_ENDS.test(text.slice(hit.end, hit.end + 2))) return furtherIn(text, hit, paths);
+  if (hit !== null || exact || root !== OLD_TASK_ROOT) return hit;
+  // 名前を変えたタスクの前の名前は、どこまでが名前か分からない。その先まで読むと、後ろに続く文を名前の一部とみなして消すので、置き場の名前だけを替える（番号から探し直せる）
+  const number = /^\/(\d{4})_/.exec(text.slice(end, end + 6))?.[1];
+  return number !== undefined && paths.folderOf(Number(number)) !== null ? { end, to: TASK_ROOT } : null;
 }
 
 /** タスクのフォルダまで当たったあとの続きが、もっと前の名前（「設計.md」など）なら、いまの名前の場所にする */

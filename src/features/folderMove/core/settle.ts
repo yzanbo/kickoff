@@ -7,22 +7,24 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { oldRecordings } from "@/features/meetingRecording/core/index";
 import { dismissMissingFolder } from "@/features/notes/core/index";
-import { isSettledAt, readMark, setAbsent, settleAt } from "./marks";
+import { readMark, setAbsent, settleAt } from "./marks";
 import type { AreaRecord, RecordFile } from "./record";
-import { readTops } from "./tops";
-import type { MoveUnit } from "./units";
+import { hasRecords, readTops } from "./tops";
+import { rootsOf, type MoveUnit, type UnitArea } from "./units";
 
 /**
- * 済んだあとでほかのノートのフォルダに変えただけで、動かすものがないなら、そのフォルダも済んだことにする（true）。前の名前のフォルダがある・動かしている途中なら false。
- * フォルダが見つからないときは何も覚えない（消えたことは notes が知らせる）
+ * 済んだあとでほかのノートのフォルダに変えただけで、動かすものがないなら、そのフォルダも済んだことにする（true）。open は、まだ誰も済ませていない置き場。
+ * 前の名前のフォルダがある・動かしている途中・動かし終えた記録がある（DB を前の控えに戻したので、行を直す）なら false。
+ * 覚えずに次の起動でも見直すもの: 見つからないフォルダ（消えたことは notes が知らせる）・タスクや録音の記録があるのに空のフォルダ（あとから前のノートを写し入れるかもしれない）
  */
-export async function settleChanged({ db, record, now }: { db: DatabaseSync; record: RecordFile; now(): number }, unit: MoveUnit): Promise<boolean> {
+export async function settleChanged({ db, record, now }: { db: DatabaseSync; record: RecordFile; now(): number }, unit: MoveUnit, open: readonly UnitArea[]): Promise<boolean> {
   if (!unit.projects.every((p) => readMark(db, p.id))) return false;
-  const rec = record.unit(unit.key);
-  if (rec && rec.phase !== "undone" && !(rec.phase === "moved" && rec.starts === 0)) return false;
-  const { found, root } = await readTops(db, unit, true);
-  if (found && !unit.projects.some((p) => isSettledAt(db, p.id, unit.key))) return false;
-  if (root) for (const p of unit.projects) settleAt(db, p.id, unit.key, new Date(now()).toISOString());
+  const phase = record.unit(unit.key)?.phase;
+  if (phase === "moving" || phase === "undoing") return false;
+  const { found, root, empty } = await readTops(db, unit, open, true);
+  if (!root) return true;
+  if (found || phase === "moved") return false;
+  for (const p of unit.projects) if (!(empty && hasRecords(db, p))) settleAt(db, p.id, unit.key, rootsOf(unit, p.id), new Date(now()).toISOString());
   return true;
 }
 
@@ -35,5 +37,5 @@ export function settleMissing(db: DatabaseSync, project: Project, areas: readonl
   for (const { area, projectId, recordings } of areas) {
     if (recordings === null && lost.has(area) && (projectId === null || projectId === project.id)) dismissMissingFolder(db, project.id, area, RECORDING_NOTE_FOLDER);
   }
-  setAbsent(db, project.id, false);
+  setAbsent(db, project.id, null);
 }

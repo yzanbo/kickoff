@@ -5,39 +5,9 @@ import path from "node:path";
 import { test } from "vitest";
 import { requireSpace } from "./backup";
 import { isAbsent, readFinished, readMark, setAbsent } from "./marks";
-import { createWorld, write, type World, type WorldStores } from "./testing";
+import { changeDir, chatRow, createWorld, dirsOf, NOW, notePaths, simpleWorld, stopAt, taskRow, write, type World } from "./testing";
 
-type Rows = Pick<WorldStores, "db">;
-
-const chatRow = (store: Rows, projectId: number, note: string) =>
-  store.db.prepare("INSERT INTO chats (project_id, title, provider, permission_mode, status, note_path) VALUES (?, 'c', 'claude', 'default', 'idle', ?)").run(projectId, note);
-const taskRow = (store: Rows, projectId: number) => store.db.prepare("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, 1, '0001_a', 'spec_writing')").run(projectId);
-
-/** タスク 1 件と、それを指すチャット */
-const simpleWorld = (): World =>
-  createWorld(({ notes }, store, projectId) => {
-    write(path.join(notes, "タスク/0001_a/設計.md"));
-    taskRow(store, projectId);
-    chatRow(store, projectId, "タスク/0001_a/設計.md");
-  });
-
-const NOW = "_tasks/0001_a/_design/design.md";
-const notePaths = (w: World) => w.rows().chats.map((r) => (r as { note_path: string }).note_path);
 const marked = (w: World, projectId = 1) => w.withStores((store) => readMark(store.db, projectId) !== null);
-
-/** name の区切りで止める（crashed なら、強制終了と同じ） */
-function stopAt(stop: string, { crashed = false, before = () => {} }: { crashed?: boolean; before?: () => void } = {}) {
-  const hooks = {
-    crashed: false,
-    point(name: string) {
-      if (name !== stop) return;
-      before();
-      hooks.crashed = crashed;
-      throw new Error("止める");
-    },
-  };
-  return hooks;
-}
 
 test("前の名前のフォルダが見つからない間に、新しい名前の空のフォルダができていても、済みにしない", async () => {
   const w = simpleWorld();
@@ -89,10 +59,10 @@ test("ノートのフォルダごとないまま済ませると決めたら、�
   const w = simpleWorld();
   fs.rmSync(w.notes, { recursive: true });
   assert.equal((await w.run()).units[0].state, "pending");
-  w.withStores((store) => setAbsent(store.db, 1, true));
+  w.withStores((store) => setAbsent(store.db, 1, w.notes));
   assert.equal((await w.run()).units[0].state, "done");
   assert.deepEqual([marked(w), notePaths(w)], [true, [NOW]]);
-  assert.equal(w.withStores((store) => isAbsent(store.db, 1)), false);
+  assert.equal(w.withStores((store) => isAbsent(store.db, 1, w.notes)), false);
 });
 
 test("戻している間に記録を書けなくても、フォルダは最後まで戻す。次の起動でやり直せる", async () => {
@@ -163,10 +133,6 @@ test("印を付けた直後に落ちても、済んだ知らせは残る。あ�
   assert.deepEqual(notePaths(w), [NOW, "_tasks/0001_a/設計.md", NOW]);
 });
 
-/** 済んだあとで、プロジェクトのノートのフォルダを dir に変える */
-const changeDir = (w: World, dir: string) => w.withStores((store) => store.projects.update(1, { note_dir: dir }));
-const dirsOf = (w: World) => w.withStores((store) => readMark(store.db, 1)?.dirs);
-
 test("済んだあとで、前の名前のフォルダが残る別のフォルダに変えたら、次の起動で動かす。途中で落ちても・失敗しても、次の起動で終える", async () => {
   for (const [stop, crashed] of [[null, false], ["step", true], ["step", false], ["rows", true], ["rows", false], ["marked", true]] as const) {
     const w = simpleWorld();
@@ -184,7 +150,7 @@ test("済んだあとで、前の名前のフォルダが残る別のフォル�
     assert.equal(again.state, "done", String(stop));
     assert.equal(fs.readFileSync(path.join(other, NOW), "utf8"), "控えの設計");
     assert.deepEqual([fs.existsSync(path.join(other, "タスク")), fs.readFileSync(path.join(other, "メモ.md"), "utf8")], [false, NOW]);
-    assert.deepEqual([dirsOf(w), notePaths(w)], [[w.notes, other], [NOW]]);
+    assert.deepEqual([dirsOf(w), notePaths(w)], [[w.notes, w.hidden, other], [NOW]]);
     // 前のフォルダに戻しても、もう動かさない
     changeDir(w, w.notes);
     const files = w.files();
@@ -198,9 +164,9 @@ test("済んだフォルダに利用者が作った「タスク」は動かさ�
   await w.run();
   const other = path.join(w.notesDir, "別");
   changeDir(w, other);
-  assert.deepEqual([(await w.run()).units[0].state, dirsOf(w)], ["done", [w.notes]]);
-  fs.mkdirSync(other);
-  assert.deepEqual([(await w.run()).units[0].state, dirsOf(w)], ["done", [w.notes, other]]);
+  assert.deepEqual([(await w.run()).units[0].state, dirsOf(w)], ["done", [w.notes, w.hidden]]);
+  fs.mkdirSync(path.join(other, "_tasks"), { recursive: true });
+  assert.deepEqual([(await w.run()).units[0].state, dirsOf(w)], ["done", [w.notes, w.hidden, other]]);
   write(path.join(other, "タスク/買い物.md"));
   assert.equal((await w.run()).units[0].moved, false);
   assert.equal(fs.existsSync(path.join(other, "タスク/買い物.md")), true);
@@ -219,10 +185,11 @@ test("書き換えたノートの権限は、元のまま", async () => {
   const w = simpleWorld();
   const memo = path.join(w.notes, "メモ.md");
   write(memo, "タスク/0001_a/設計.md");
-  fs.chmodSync(memo, 0o600);
+  // 控えのファイルの権限（0600）とは違う値で見る
+  fs.chmodSync(memo, 0o640);
   await w.run();
   assert.equal(fs.readFileSync(memo, "utf8"), NOW);
-  assert.equal(fs.statSync(memo).mode & 0o777, 0o600);
+  assert.equal(fs.statSync(memo).mode & 0o777, 0o640);
 });
 
 test("もともと録音のフォルダがなかった置き場は、消えたと知らせない", async () => {

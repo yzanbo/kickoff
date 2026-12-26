@@ -5,6 +5,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { FolderMoveUnit } from "@shared/folderMove/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
+import { OLD_TASK_ROOT } from "@shared/tasks/oldNames";
 import { tx } from "@/foundation/core/db/tx";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
@@ -17,14 +18,14 @@ import { moveTaskPaths } from "@/features/tasks/core/index";
 import { moveTrashPaths } from "@/features/trash/core/index";
 import { createBackup, type MoveBackup } from "./backup";
 import { buildUnit, listRecordings } from "./build";
-import { addFinished, isAbsent, isSettledAt, readMark, writeMark } from "./marks";
-import { pathMovesOf } from "./moves";
+import { addFinished, isAbsent, isSettledAt, readMark, settledRoots, writeMark } from "./marks";
+import { pathMovesOf, type MoveScope } from "./moves";
 import { openRecord, type RecordFile, type UnitRecord } from "./record";
 import { settleChanged, settleMissing } from "./settle";
-import { runSteps, undoSteps } from "./steps";
+import { placeOf, runSteps, undoSteps } from "./steps";
 import { rewriteTexts } from "./textRewrite";
-import { readTops } from "./tops";
-import { collectUnits, projectInside, type MoveUnit } from "./units";
+import { exists, readTops } from "./tops";
+import { collectUnits, decideOldDirs, isUnitSettled, projectInside, rootsOf, type MoveUnit, type UnitsInput } from "./units";
 
 /** 続けて途中で止まったら飛ばす回数（控えに戻した直後は、起動が 3 回止まると戻すのをやめてしまうので、それより前に飛ばす） */
 const MAX_STARTS = 2;
@@ -96,7 +97,9 @@ async function moveAll(k: MoveKernel, opts: FolderMoveOptions): Promise<FolderMo
   const { dataDir } = k.paths;
   const now = () => k.clock.now();
   const record = await openRecord(dataDir, now);
-  const collect = () => collectUnits({ db: k.db, settings: k.settings.get(), defaultDir: opts.defaultDir, dataDir });
+  const input = (): UnitsInput => ({ db: k.db, settings: k.settings.get(), defaultDir: opts.defaultDir, dataDir });
+  const collect = () => collectUnits(input());
+  await decideOldDirs(input());
   const { units, undecided } = await collect();
   const projects = [...units.flatMap((u) => u.projects), ...undecided];
   const again = async (key: string) => (await collect()).units.find((u) => u.key === key);
@@ -128,10 +131,12 @@ async function moveUnit(ctx: Ctx, unit: MoveUnit): Promise<RunUnit> {
     moved: false,
     ...more,
   });
-  if (unit.projects.every((p) => isSettledAt(ctx.k.db, p.id, unit.key))) return result({});
+  if (isUnitSettled(ctx.k.db, unit)) return result({});
   try {
-    if (await settleChanged({ db: ctx.k.db, record: ctx.record, now: ctx.now }, unit)) return result({});
-    const { moved, conflicts } = await moveFiles(ctx, unit);
+    const closed = settledRoots(ctx.k.db);
+    const open = unit.areas.filter((a) => !closed.has(a.root));
+    if (await settleChanged({ db: ctx.k.db, record: ctx.record, now: ctx.now }, unit, open)) return result({});
+    const { moved, conflicts } = await moveFiles(ctx, unit, closed, open);
     return result({ moved, conflicts });
   } catch (e) {
     if (ctx.opts.hooks?.crashed) throw e;
@@ -142,18 +147,24 @@ async function moveUnit(ctx: Ctx, unit: MoveUnit): Promise<RunUnit> {
 }
 
 /** 記録の進みから続きを決めて、ファイルを動かし、DB を直す。投げたら、この単位は「まだ」（動かしたものは元に戻してある） */
-async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean; conflicts: string[] }> {
+async function moveFiles(ctx: Ctx, started: MoveUnit, closed: ReadonlySet<string>, open: MoveUnit["areas"]): Promise<{ moved: boolean; conflicts: string[] }> {
   const { db } = ctx.k;
   let unit = started;
-  const inside = projectInside(unit, ctx.projects);
+  // 印はこのあと書くので、始めのうちに決めておく
+  const marked = new Set(unit.projects.filter((p) => readMark(db, p.id)).map((p) => p.id));
+  const scope = { closed, isMarked: (id: number) => marked.has(id) };
+  const inside = projectInside({ areas: open }, ctx.projects);
   if (inside) throw new NotYet(`プロジェクト「${inside.name}」のフォルダが、動かすフォルダの中にあります`);
   let rec = ctx.record.unit(unit.key);
-  const { found, root, reals, ...tops } = await readTops(db, unit, rec?.phase === "moved");
-  // 前にほかのフォルダで済ませていれば、足りないものは消えたフォルダとして notes が知らせるので、待たない
-  const missing = unit.projects.every((p) => readMark(db, p.id)) ? [] : tops.missing;
+  const { found, root, reals, missing } = await readTops(db, unit, open, rec?.phase === "moved");
   // 利用者が「ないまま済ませる」と決めていれば、見つからなくても進める
-  const absent = unit.projects.every((p) => isAbsent(db, p.id));
-  if (missing.length > 0 && !absent) throw new NotYet(root ? `「${missing.join("」「")}」のフォルダが見つかりません` : `ノートのフォルダが見つかりません: ${unit.key}`, missing);
+  const absent = unit.projects.every((p) => isAbsent(db, p.id, unit.key));
+  if (rec && (rec.phase === "moving" || rec.phase === "undoing") && (await isLost(unit, rec))) {
+    // 途中の手順は、フォルダが見えないと、済んだかどうかを決められない。記録を変えずに、つないだあとの起動で続ける
+    if (!absent) throw new NotYet(lostText(unit), missing.length > 0 ? missing : [OLD_TASK_ROOT]);
+    rec = { ...rec, phase: "undone", starts: 0, areas: rec.before };
+  }
+  if (missing.length > 0 && !absent) throw new NotYet(root ? `「${missing.join("」「")}」のフォルダが見つかりません` : lostText(unit), missing);
   const within = reals.every(ctx.mayTouch);
   if (found && !(ctx.mayTouch(unit.key) && within)) throw new Outside();
   if (rec && rec.phase !== "undone" && rec.starts >= MAX_STARTS) {
@@ -165,11 +176,11 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
     unit = (await ctx.again(unit.key)) ?? unit;
   }
   // 前に最後まで済ませた手順か（DB を前の控えに戻した・同じフォルダを使うプロジェクトを足した。行だけを直す）。印を付けた直後に止まると、記録の回数は戻っていない
-  const settled = rec?.phase === "moved" && !found && (rec.starts === 0 || unit.projects.some((p) => (readMark(db, p.id)?.folders ?? "") >= (rec?.updated_at ?? "")));
+  const settled = rec?.phase === "moved" && !found && (rec.starts === 0 || closed.has(unit.key));
   // 動かし終えたのに古いフォルダがある（控えに戻したあとに、前のフォルダを戻したなど）なら、手順を作り直して続ける
   if (!rec || rec.phase === "undone" || (rec.phase === "moved" && found)) {
     const before = rec?.areas ?? [];
-    const built = await buildUnit(unit, before, ctx.backup);
+    const built = await buildUnit(unit, { ...scope, before, backup: ctx.backup });
     // 前の名前のフォルダがなくても、中に前の名前のファイルが残っていれば手順ができる。1 つもなければ、DB のパスだけを直して済みにできる
     const inScope = within && built.steps.every((step) => (step.op === "rename" ? [step.from, step.to] : [step.path]).every(ctx.mayTouch));
     if (built.steps.length > 0 && !inScope) throw new Outside();
@@ -192,8 +203,8 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
     }
     // ファイルを動かしていなければ、もう済んでいるプロジェクトの行には触らない（引っ越しのあとに書いたパスに、前の対応を当てない）。
     // ノートのフォルダがないだけで、記録もないなら、まだ何も分からないので印を付けない（つないだあとの起動で決める）
-    const projects = fresh ? unit.projects : unit.projects.filter((p) => !isSettledAt(db, p.id, unit.key));
-    moveRows(ctx, unit, rec, { projects, fresh, settle: root || absent, missing });
+    const projects = fresh ? unit.projects : unit.projects.filter((p) => !isSettledAt(db, p.id, rootsOf(unit, p.id)));
+    moveRows(ctx, unit, rec, { ...scope, projects, fresh, settle: root || absent, missing });
   } catch (e) {
     if (ctx.opts.hooks?.crashed) throw e;
     // 前に済ませたフォルダは戻さない（ほかのプロジェクトの行は、もう新しい場所を指している）
@@ -204,20 +215,18 @@ async function moveFiles(ctx: Ctx, started: MoveUnit): Promise<{ moved: boolean;
   return { moved: fresh, conflicts: fresh ? rec.conflicts : [] };
 }
 
-interface RowsPlan {
+interface RowsPlan extends MoveScope {
   /** 行を直すプロジェクト */
   projects: readonly Project[];
-  /** ファイルを動かしたか（false = 前に動かし終えたフォルダの、行だけを直す） */
-  fresh: boolean;
   /** 済んだ印を付けるか */
   settle: boolean;
   missing: readonly string[];
 }
 
 /** DB のパスを直し、同じトランザクションで済んだ印と知らせを書く（ファイルには触らない。取り消しで戻らないため） */
-function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord, { projects, fresh, settle, missing }: RowsPlan): void {
+function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord, { projects, settle, missing, ...scope }: RowsPlan): void {
   const { db } = ctx.k;
-  const moves = pathMovesOf({ ...unit, projects: [...projects], common: projects.some(isCommonProject) }, rec.areas, { settled: !fresh && projects.length < unit.projects.length });
+  const moves = pathMovesOf({ ...unit, projects: [...projects], common: projects.some(isCommonProject) }, rec.areas, scope);
   const repos = new Map(projects.map((p) => [p.id, p.repo_path]));
   tx(
     db,
@@ -231,24 +240,35 @@ function moveRows(ctx: Ctx, unit: MoveUnit, rec: UnitRecord, { projects, fresh, 
       moveProjectPaths(db, moves);
       moveTrashPaths(db, rec.trash);
       ctx.opts.hooks?.point("rows");
-      const folders = new Date(ctx.now()).toISOString();
+      const now = new Date(ctx.now()).toISOString();
       for (const p of settle ? projects : []) {
-        const before = readMark(db, p.id);
-        const dirs = before?.dirs ?? [];
-        writeMark(db, p.id, { folders: before && dirs.includes(unit.key) ? before.folders : folders, texts: null, dirs: [...new Set([...dirs, unit.key])] });
+        const { dirs, texts, folders } = readMark(db, p.id) ?? { dirs: [], texts: {}, folders: now };
+        const roots = rootsOf(unit, p.id);
+        // 前にほかのフォルダで済ませたプロジェクトの文は、そのときに直してある（動かしたときは、このフォルダのノートを直すので、まだ付けない）
+        const done = scope.fresh || !scope.isMarked(p.id) ? {} : { [unit.key]: now };
+        writeMark(db, p.id, { folders: roots.every((root) => dirs.includes(root)) ? folders : now, dirs: [...new Set([...dirs, ...roots])], texts: { ...done, ...texts } });
       }
-      if (fresh && rec.steps.length > 0) addFinished(db, nameOf(unit), rec.conflicts);
+      if (scope.fresh && rec.steps.length > 0) addFinished(db, nameOf(unit), rec.conflicts);
     },
     "immediate",
   );
   ctx.opts.hooks?.point("marked");
 }
 
+const lostText = (unit: MoveUnit): string => `ノートのフォルダが見つかりません: ${unit.key}`;
+
+/** ノートのフォルダの中を動かす手順なのに、そのフォルダが見えないか（外付けのディスクが外れたなど。「戻すものがない」と取り違えると、半分動いたまま手順を失う） */
+const isLost = async (unit: MoveUnit, rec: UnitRecord): Promise<boolean> => rec.steps.some((step) => isInside(unit.key, placeOf(step))) && !(await exists(unit.key));
+
 /** 手順を逆にたどって元に戻す。戻しきれなければ「戻し中」のまま残して投げる（次の起動でもう一度戻す）。記録を書けなくても、戻すのはやめない（どこまで済んだかは実物から分かる） */
 async function undo(ctx: Ctx, unit: MoveUnit, from: UnitRecord): Promise<UnitRecord> {
   const rec: UnitRecord = { ...from, phase: "undoing" };
   await trySave(ctx, unit, rec);
   const problems = await undoSteps(rec.steps, () => ctx.opts.hooks?.point("undo"));
+  if (await isLost(unit, rec)) {
+    await trySave(ctx, unit, { ...rec, starts: 0 });
+    throw new NotYet(lostText(unit), [OLD_TASK_ROOT]);
+  }
   if (problems.length > 0) {
     await trySave(ctx, unit, { ...rec, starts: 0 });
     throw new Error(`元に戻せなかったものがあります: ${problems.join("・")}`);

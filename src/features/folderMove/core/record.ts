@@ -52,6 +52,8 @@ export interface MoveRecord {
   units: Record<string, UnitRecord>;
   /** 文を直したノートの、元の指紋といまの指紋（画面の保存していない書きかけが、開いたときの中身として覚えている値を直す） */
   noteHashes?: [before: string, after: string][];
+  /** 中のパスを直せなかったノートと、中を読めなかったフォルダ（絶対パス。次の起動では、これだけを直す） */
+  textsLeft?: string[];
 }
 
 const isRecord = (v: unknown): v is MoveRecord =>
@@ -62,6 +64,8 @@ export interface RecordFile {
   unit(key: string): UnitRecord | undefined;
   save(key: string, unit: UnitRecord): Promise<void>;
   addNoteHashes(pairs: readonly [before: string, after: string][]): Promise<void>;
+  /** 直せなかったノートの覚えを入れ替える（同じなら書かない） */
+  setTextsLeft(files: readonly string[]): Promise<void>;
 }
 
 /** 記録を読む（ない・壊れていれば空から始める。壊れたものは別の名前で残す。古い名前と新しい名前のフォルダが両方ある形として、実物から手順を作り直せる） */
@@ -105,6 +109,11 @@ export async function openRecord(dataDir: string, now: () => number): Promise<Re
     addNoteHashes: (pairs) => {
       record.noteHashes = [...(record.noteHashes ?? []), ...pairs];
       return write();
+    },
+    setTextsLeft: async (files) => {
+      if (files.join("\n") === (record.textsLeft ?? []).join("\n")) return;
+      record.textsLeft = [...files];
+      await write();
     },
   };
 }

@@ -6,6 +6,7 @@ import { DB_FILE } from "@/foundation/core/db/db";
 import { systemClock } from "@/foundation/core/clock";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { createNoteDirs } from "@/features/notes/core/index";
+import { readMark } from "./marks";
 import { runFolderMove, type FolderMoveOptions, type FolderMoveRun } from "./run";
 
 export type WorldStores = ReturnType<typeof openTestStores>;
@@ -115,4 +116,41 @@ export function createWorld(fill: (w: Pick<World, "dataDir" | "notesDir" | "note
     },
     rows: () => withStores((store) => Object.fromEntries(Object.entries(PATH_ROWS).map(([name, sql]) => [name, store.db.prepare(sql).all().map((r) => ({ ...r }))]))),
   };
+}
+
+type Rows = Pick<WorldStores, "db">;
+
+export const chatRow = (store: Rows, projectId: number, note: string) =>
+  store.db.prepare("INSERT INTO chats (project_id, title, provider, permission_mode, status, note_path) VALUES (?, 'c', 'claude', 'default', 'idle', ?)").run(projectId, note);
+export const taskRow = (store: Rows, projectId: number, folder = "0001_a") => store.db.prepare("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, 1, ?, 'spec_writing')").run(projectId, folder);
+
+/** タスク 1 件と、それを指すチャット */
+export const simpleWorld = (): World =>
+  createWorld(({ notes }, store, projectId) => {
+    write(path.join(notes, "タスク/0001_a/設計.md"));
+    taskRow(store, projectId);
+    chatRow(store, projectId, "タスク/0001_a/設計.md");
+  });
+
+/** simpleWorld の設計書の、引っ越したあとの場所 */
+export const NOW = "_tasks/0001_a/_design/design.md";
+export const notePaths = (w: World): string[] => w.rows().chats.map((r) => (r as { note_path: string }).note_path);
+
+/** 済んだあとで、プロジェクトのノートのフォルダを dir に変える */
+export const changeDir = (w: World, dir: string, projectId = 1) => w.withStores((store) => store.projects.update(projectId, { note_dir: dir }));
+/** 済んだ置き場 */
+export const dirsOf = (w: World, projectId = 1) => w.withStores((store) => readMark(store.db, projectId)?.dirs);
+
+/** name の区切りで止める（crashed なら、強制終了と同じ） */
+export function stopAt(stop: string, { crashed = false, before = () => {} }: { crashed?: boolean; before?: () => void } = {}) {
+  const hooks = {
+    crashed: false,
+    point(name: string) {
+      if (name !== stop) return;
+      before();
+      hooks.crashed = crashed;
+      throw new Error("止める");
+    },
+  };
+  return hooks;
 }

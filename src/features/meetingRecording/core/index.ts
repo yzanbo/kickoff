@@ -34,7 +34,7 @@ import { meetingRecordingRoutes } from "./routes/meetingRecording";
 export type { MeetingRecordingHost } from "./host";
 
 // フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
-export { moveRecordingPaths, oldRecordings } from "./folderMove";
+export { hasRecordings, moveRecordingPaths, oldRecordings } from "./folderMove";
 
 /** 会議の録音が使う下の機能（文字起こしは voice、録音のノートは notes、録音のコマンドの pid は guard） */
 export interface MeetingRecordingDeps {

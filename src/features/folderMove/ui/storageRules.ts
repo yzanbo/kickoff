@@ -50,7 +50,7 @@ export const STORAGE_RULES: readonly StorageRule[] = [
   ...rules("tasks", { promptDraft: { edit: "prompt", id: "project" }, addDraft: { edit: "text", id: "project" }, relatedWindowTab: { edit: "text" } }),
   ...rules("panel", { popoutWindowTabs: { edit: "text" } }),
   ...rules("snippets", { formDraft: { edit: "text" } }),
-  ...rules("subagents", { tellDraft: { edit: "text", id: "chat" } }),
+  ...rules("subagents", { tellDraft: { edit: "text", id: "chat" }, tellAttachments: { edit: "text", id: "chat" } }),
   // ノートのフォルダが作業場所の中にあるときだけ、キーのパスに当たる
   ...rules("files", { draft: { edit: "none", id: "project", keyPath: true } }),
 ];

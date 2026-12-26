@@ -4,46 +4,57 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { OLD_RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/relocate";
 import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
-import { parseTaskFolder, TASK_ROOT } from "@shared/tasks/names";
+import { isCommonProject } from "@shared/projects/kinds";
+import type { Project } from "@shared/projects/types";
+import { TASK_ROOT } from "@shared/tasks/names";
 import { OLD_TASK_ROOT } from "@shared/tasks/oldNames";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import { hasChatsIn } from "@/features/chat/core/index";
-import { oldRecordings } from "@/features/meetingRecording/core/index";
-import { hasClosedCandidates, taskNumbers } from "@/features/tasks/core/index";
-import { fixedTops } from "./build";
-import type { MoveUnit } from "./units";
+import { hasRecordings, oldRecordings } from "@/features/meetingRecording/core/index";
+import { hasClosedCandidates, taskFolders } from "@/features/tasks/core/index";
+import { fixedTops } from "./fixedTops";
+import { readMark } from "./marks";
+import type { MoveUnit, UnitArea } from "./units";
 
 export interface UnitTops {
-  /** 前の名前のフォルダがある */
+  /** まだ済んでいない置き場に、前の名前のフォルダがある */
   found: boolean;
   /** DB には記録があるのに見つからない、前の名前のフォルダ */
   missing: string[];
   /** ノートのフォルダそのものがある */
   root: boolean;
-  /** 決まった名前のフォルダの実体（リンクなら、指す先） */
+  /** ノートのフォルダに、決まった名前のフォルダが 1 つもない（ノートのフォルダがないときも） */
+  empty: boolean;
+  /** まだ済んでいない置き場の、決まった名前のフォルダの実体（リンクなら、指す先） */
   reals: string[];
 }
 
-const exists = (p: string): Promise<boolean> => fs.stat(p).then(() => true, () => false);
+export const exists = (p: string): Promise<boolean> => fs.stat(p).then(() => true, () => false);
 
 /** 前の名前のフォルダの中にあったはずのものを指す記録が、DB にあるか（ノートのフォルダごと見つからないときに、まだ何も作っていないプロジェクトと分ける） */
 export const hasOldTraces = (db: DatabaseSync, ids: { projectIds: readonly number[]; common: boolean }): boolean =>
-  ids.projectIds.some((id) => taskNumbers(db, id).length > 0 || hasClosedCandidates(db, id) || hasChatsIn(db, id, [OLD_TASK_ROOT, OLD_RECORDING_NOTE_FOLDER])) || oldRecordings(db, ids).length > 0;
+  ids.projectIds.some((id) => taskFolders(db, id).length > 0 || hasClosedCandidates(db, id) || hasChatsIn(db, id, [OLD_TASK_ROOT, OLD_RECORDING_NOTE_FOLDER])) || oldRecordings(db, ids).length > 0;
+
+/** タスクか録音の記録があるか（あるのにノートのフォルダが空なら、これから前のノートを写し入れるかもしれない） */
+export const hasRecords = (db: DatabaseSync, project: Project): boolean => taskFolders(db, project.id).length > 0 || hasRecordings(db, { projectIds: [project.id], common: isCommonProject(project) });
 
 /**
- * settled は、この単位を前に動かし終えた記録があるか。なければ、新しい名前のフォルダがあるだけでは信じず、中に記録のものが 1 つでもあるかまで見る
+ * open は、まだ誰も済ませていない置き場。settled は、この単位を前に動かし終えた記録があるか。なければ、新しい名前のフォルダがあるだけでは信じず、中に記録のものが 1 つでもあるかまで見る
  * （前の名前のフォルダが見つからない間に、新しい名前の空のフォルダができていることがある）
  */
-export async function readTops(db: DatabaseSync, unit: MoveUnit, settled: boolean): Promise<UnitTops> {
+export async function readTops(db: DatabaseSync, unit: MoveUnit, open: readonly UnitArea[], settled: boolean): Promise<UnitTops> {
   const tops = await Promise.all(unit.areas.map(async (area) => ({ area, ...(await fixedTops(area.area, area.root)) })));
   const names = new Set(tops.flatMap((t) => [...t.old, ...t.now]).map((n) => n.normalize("NFC")));
-  const ids = { projectIds: unit.projects.map((p) => p.id), common: unit.common };
+  // 前にほかのフォルダで済ませたプロジェクトの分は、足りなくても待たない（消えたフォルダとして notes が知らせる）
+  const waiting = unit.projects.filter((p) => !readMark(db, p.id));
+  const ids = { projectIds: waiting.map((p) => p.id), common: waiting.some(isCommonProject) };
   const root = await exists(unit.key);
   const missing: string[] = [];
 
-  const numbers = new Set(ids.projectIds.flatMap((id) => taskNumbers(db, id)));
-  const hasTaskNow = async () => (await fs.readdir(path.join(unit.key, TASK_ROOT))).some((name) => numbers.has(parseTaskFolder(name.normalize("NFC"))?.number ?? -1));
-  if (numbers.size > 0 && !names.has(OLD_TASK_ROOT) && !(names.has(TASK_ROOT) && (settled || (await hasTaskNow())))) missing.push(OLD_TASK_ROOT);
+  // 番号だけで比べると、ほかのプロジェクトが作った同じ番号のタスクを、見失ったタスクと取り違える
+  const folders = new Set(ids.projectIds.flatMap((id) => taskFolders(db, id)).map((f) => f.normalize("NFC")));
+  const hasTaskNow = async () => (await fs.readdir(path.join(unit.key, TASK_ROOT))).some((name) => folders.has(name.normalize("NFC")));
+  if (folders.size > 0 && !names.has(OLD_TASK_ROOT) && !(names.has(TASK_ROOT) && (settled || (await hasTaskNow())))) missing.push(OLD_TASK_ROOT);
 
   const recordings = oldRecordings(db, ids);
   const nowPathOf = ({ area, projectId, path: rel }: (typeof recordings)[number]) => {
@@ -61,10 +72,12 @@ export async function readTops(db: DatabaseSync, unit: MoveUnit, settled: boolea
 
   // 番号の付いたタスクがなくても、タスク候補やノートのチャットが残っていれば、フォルダごと見失っている
   if (!root && missing.length === 0 && hasOldTraces(db, ids)) missing.push(OLD_TASK_ROOT);
+  const waitingTops = tops.filter((t) => open.includes(t.area));
   return {
-    found: tops.some((t) => t.old.length > 0),
+    found: waitingTops.some((t) => t.old.length > 0),
     missing,
     root,
-    reals: tops.flatMap((t) => [...t.old, ...t.now].map((name) => realPathLoose(path.join(t.area.root, name)))),
+    empty: tops.every((t) => t.area.area !== "notes" || t.old.length + t.now.length === 0),
+    reals: waitingTops.flatMap((t) => [...t.old, ...t.now].map((name) => realPathLoose(path.join(t.area.root, name)))),
   };
 }

@@ -94,9 +94,10 @@ function movedLinks(text: string, file: TextFile, places: TextPlaces): string {
 /** コードブロックの外だけに edit を当てる（中は、コードの引用や、そのときの出力の記録なので変えない） */
 export function outsideCode(text: string, kind: "markdown" | "html", edit: (part: string) => string): string {
   if (kind === "html") {
+    // 開始タグ（<script src="…"> など）は直し、中身だけを残す。外・開始タグ・中身の順に並ぶ
     return text
-      .split(/(<(?:pre|script|style)\b[\s\S]*?<\/(?:pre|script|style)>)/i)
-      .map((part, i) => (i % 2 === 0 ? edit(part) : part))
+      .split(/(<(?:pre|script|style)\b[^>]*>)([\s\S]*?)(?=<\/(?:pre|script|style)>)/i)
+      .map((part, i) => (i % 3 === 2 ? part : edit(part)))
       .join("");
   }
   const out: string[] = [];

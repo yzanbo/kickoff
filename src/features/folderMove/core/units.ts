@@ -11,6 +11,8 @@ import { expandHome, isInside, realPathLoose } from "@/foundation/core/system/pa
 import { areaDirDecided, createNoteDirs, AI_HIDDEN_TRASH_FOLDER } from "@/features/notes/core/index";
 import { createProjectStore } from "@/features/projects/core/index";
 import { storedTrash, TRASH_FOLDER, type StoredTrash } from "@/features/trash/core/index";
+import { fixedTops } from "./fixedTops";
+import { isSettledAt } from "./marks";
 
 /** 1 つの置き場 */
 export interface UnitArea {
@@ -57,6 +59,12 @@ export interface Units {
 /** ノートのフォルダの実体のパス（単位の鍵） */
 export const unitKeyOf = (dir: string): string => realPathLoose(path.resolve(dir));
 
+/** そのプロジェクトの行とノートが入る置き場（ふつうのノートと、自分の AI に見せないノート） */
+export const rootsOf = (unit: MoveUnit, projectId: number): string[] => unit.areas.filter((a) => a.projectId === null || a.projectId === projectId).map((a) => a.root);
+
+/** 単位を使うプロジェクトが、みんな済んでいるか */
+export const isUnitSettled = (db: DatabaseSync, unit: MoveUnit): boolean => unit.projects.every((p) => isSettledAt(db, p.id, rootsOf(unit, p.id)));
+
 const relIn = (root: string, target: string): string | null => (target !== root && isInside(root, target) ? path.relative(root, target).split(path.sep).join("/") : null);
 
 /** 元の場所が、どの単位のどの置き場の中か（なければ、覚えているノートのパスから、いまは使っていないフォルダを割り出す） */
@@ -75,10 +83,26 @@ function trashPlace(units: readonly MoveUnit[], item: StoredTrash): { unit: Move
   return { unit, area: "notes", head: item.origin.slice(0, -item.note.length), rel: item.note };
 }
 
-/** DB の行と設定から、引っ越す単位を作る（機能を組み立てる前なので、場所は店と設定から計算する） */
-export async function collectUnits(d: UnitsInput): Promise<Units> {
+/** 機能を組み立てる前なので、場所は店と設定から計算する */
+function placesOf(d: UnitsInput) {
   const projects = createProjectStore(d.db, () => {});
-  const dirs = createNoteDirs({ projects, notesDir: () => d.settings.notes_dir, defaultDir: d.defaultDir, dataDir: d.dataDir });
+  return { projects, dirs: createNoteDirs({ projects, notesDir: () => d.settings.notes_dir, defaultDir: d.defaultDir, dataDir: d.dataDir }) };
+}
+
+/** 置き場をまだ決めていないプロジェクトのうち、使う予定の場所にもう前の名前のフォルダがあるものは、そこに決める（決めないと、引っ越さないまま止まり続ける） */
+export async function decideOldDirs(d: UnitsInput): Promise<void> {
+  const { projects, dirs } = placesOf(d);
+  for (const project of [...projects.list(), ...projects.trashed()]) {
+    if (isCommonProject(project)) continue;
+    const isOldIn = async (area: MovedArea, dir: string) => !areaDirDecided(project, area) && (await fixedTops(area, dir)).old.length > 0;
+    if (await isOldIn("notes", dirs.dirOf(project))) dirs.ensureNoteDir(project);
+    else if (await isOldIn("ai_hidden", dirs.hiddenDirOf(project))) dirs.ensureHiddenDir(project);
+  }
+}
+
+/** DB の行と設定から、引っ越す単位を作る */
+export async function collectUnits(d: UnitsInput): Promise<Units> {
+  const { projects, dirs } = placesOf(d);
   // 共通のノートは、行ではなく設定から決める（製品版のデータを写した直後の開発版では、行がまだ製品版のフォルダを指している）
   const commonDir = d.settings.common_notes_dir ? path.resolve(expandHome(d.settings.common_notes_dir)) : path.join(dirs.rootDir(), COMMON_NOTES_FOLDER);
   const all = [...projects.list(), ...projects.trashed()].map((p) => (isCommonProject(p) ? { ...p, note_dir: commonDir } : p));
@@ -112,7 +136,7 @@ export async function collectUnits(d: UnitsInput): Promise<Units> {
 }
 
 /** 動かすフォルダの中を本体かノートのフォルダにしているプロジェクト（動かすと、そのプロジェクトの場所が切れる）。なければ null */
-export function projectInside(unit: MoveUnit, projects: readonly Project[]): Project | null {
+export function projectInside(unit: Pick<MoveUnit, "areas">, projects: readonly Project[]): Project | null {
   const moving = unit.areas.flatMap((a) => MOVED_ROOTS[a.area].map((r) => path.join(a.root, r.from)));
   return projects.find((p) => [p.repo_path, p.note_dir].some((dir) => dir && moving.some((m) => isInside(m, realPathLoose(expandHome(dir)))))) ?? null;
 }

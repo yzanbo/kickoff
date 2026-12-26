@@ -8,7 +8,8 @@ import type { FolderMoveRun } from "./run";
 
 /** run が null なのは、引っ越しを流さない起動（テスト） */
 export function createMoveNotice(k: Pick<Kernel, "db" | "bus">, run: FolderMoveRun | null): MoveNotice {
-  const waiting: FolderMoveUnit[] = (run?.units ?? []).filter((u) => u.state !== "done").map(({ key: _key, ...unit }) => unit);
+  const units = (run?.units ?? []).filter((u) => u.state !== "done");
+  const waiting: FolderMoveUnit[] = units.map(({ key: _key, ...unit }) => unit);
   let closed = false;
   return {
     status: (): FolderMoveStatus => ({ finished: readFinished(k.db), waiting: closed ? [] : waiting, failed: closed ? null : (run?.failed ?? null) }),
@@ -18,9 +19,9 @@ export function createMoveNotice(k: Pick<Kernel, "db" | "bus">, run: FolderMoveR
       k.bus.publish({ type: "folder_move" });
     },
     settleAbsent: (projectId) => {
-      const unit = waiting.find((u) => u.project_ids.includes(projectId) && u.missing.length > 0);
+      const unit = units.find((u) => u.project_ids.includes(projectId) && u.missing.length > 0);
       if (!unit) throw new Conflict("見つからないフォルダはありません");
-      for (const id of unit.project_ids) setAbsent(k.db, id, true);
+      for (const id of unit.project_ids) setAbsent(k.db, id, unit.key);
     },
   };
 }

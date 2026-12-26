@@ -42,7 +42,7 @@ import { taskWaitRoutes } from "./waitRoutes";
 import { startTaskWatches } from "./watches";
 
 // フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
-export { hasClosedCandidates, movedTaskBackup, moveTaskPaths, rewriteTaskTexts, taskNumbers } from "./folderMove";
+export { hasClosedCandidates, movedTaskBackup, moveTaskPaths, rewriteRequestGate, rewriteTaskTexts, taskFolders } from "./folderMove";
 
 export type { TasksApi } from "./api";
 

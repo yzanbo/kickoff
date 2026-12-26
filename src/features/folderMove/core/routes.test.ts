@@ -9,17 +9,19 @@ import { TASK_ROOT } from "@shared/tasks/names";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer";
-import { addFinished, isAbsent, readMark } from "./marks";
+import { addFinished, isAbsent, readMark, settleAt } from "./marks";
 import type { FolderMoveRun } from "./run";
 
 const FEATURES = ["folderMove", "queue", "trash"] as const;
+
+const KEY = "/ノート";
 
 const unitOf = (projectId: number, over: Partial<FolderMoveUnit> = {}): FolderMoveUnit => ({ project_ids: [projectId], name: "p", state: "pending", reason: "開けません", missing: [], conflicts: [], moved: false, ...over });
 
 /** 起動のときの引っ越しの結果を、プロジェクトの ID から作って組み立てる */
 function start(units: (projectId: number) => FolderMoveUnit[] = () => [], failed: string | null = null) {
-  /** 単位の鍵（ノートのフォルダ）は、まだ済んでいないプロジェクトでは見ない */
-  const keyed = (unit: FolderMoveUnit) => ({ ...unit, key: "" });
+  /** 単位の鍵（ノートのフォルダ）は、同じフォルダを使うほかのプロジェクトのテストでだけ見る */
+  const keyed = (unit: FolderMoveUnit) => ({ ...unit, key: KEY });
   const run: FolderMoveRun = { units: [], record: null, failed };
   const t = setup({ features: FEATURES, folderMove: run, beforeStart: (_store, project) => void run.units.push(...units(project.id).map(keyed)) });
   const project = { projectId: t.project.id };
@@ -133,6 +135,47 @@ test("済んだあとでノートのフォルダを変えたら、前の名前�
   assert.equal(readMark(t.k.db, t.project.id)?.dirs.includes(plain), true);
 });
 
+test("済んだあとで変えたフォルダが、起動のときに止まったほかのプロジェクトのものなら、一緒に止める", async () => {
+  const t = start();
+  assert.equal((await t.createTask("a")).status, 201);
+  const dir = tempDir({ real: true });
+  t.run.units.push({ ...unitOf(99, { reason: "「タスク」のフォルダが見つかりません" }), key: dir });
+  assert.equal((await t.createTask("b")).status, 201);
+  t.k.db.prepare("UPDATE projects SET note_dir = ? WHERE id = ?").run(dir, t.project.id);
+  assert.match(errorOf(await t.createTask("c")), /「タスク」のフォルダが見つかりません/);
+  // 前に自分が止まっていても、済んだあとは、ほかのフォルダの結果を使わない
+  t.run.units.splice(0, 1, { ...unitOf(t.project.id), key: "/前のフォルダ" });
+  assert.equal((await t.createTask("c")).status, 409, "タスクの置き場を新しく作るかを聞く");
+  assert.doesNotMatch(errorOf(await t.createTask("c")), /引っ越し/);
+});
+
+test("AI に見せないノートに前の「録音」があれば止める。済んだ置き場のものは止めない", async () => {
+  const t = start();
+  assert.equal((await t.createTask("a")).status, 201);
+  const [, hidden] = readMark(t.k.db, t.project.id)!.dirs;
+  fs.mkdirSync(path.join(hidden, "録音"), { recursive: true });
+  const dir = tempDir({ real: true });
+  fs.mkdirSync(path.join(dir, TASK_ROOT));
+  t.k.db.prepare("UPDATE projects SET note_dir = ? WHERE id = ?").run(dir, t.project.id);
+  assert.equal((await t.createTask("b")).status, 201);
+  t.k.db.prepare("DELETE FROM meta WHERE key LIKE 'folder_move:%'").run();
+  assert.match(errorOf(await t.createTask("c")), /前の名前のフォルダ「録音」があります/);
+  // 同じフォルダを使うほかのプロジェクトが済ませていれば、そこに作られた前の名前のフォルダでは止めない
+  settleAt(t.k.db, 99, dir, [dir, hidden], "2026-01-01T00:00:00.000Z");
+  assert.equal((await t.createTask("c")).status, 201);
+});
+
+test("タスクの記録があるのに空のフォルダに変えたら、止めず、済んだとも覚えない", async () => {
+  const t = start();
+  assert.equal((await t.createTask("a")).status, 201);
+  const dir = tempDir({ real: true });
+  t.k.db.prepare("UPDATE projects SET note_dir = ? WHERE id = ?").run(dir, t.project.id);
+  assert.doesNotMatch(errorOf(await t.createTask("b")), /引っ越し/);
+  assert.equal(readMark(t.k.db, t.project.id)?.dirs.includes(dir), false);
+  fs.mkdirSync(path.join(dir, OLD_TASK_ROOT));
+  assert.match(errorOf(await t.createTask("b")), /前の名前のフォルダ「タスク」があります/);
+});
+
 test("ノートのフォルダがまだないだけなら止めず、済んだことにもしない。記録があるのに見つからなければ止める", async () => {
   const t = start();
   const clear = () => t.k.db.prepare("DELETE FROM meta WHERE key LIKE 'folder_move:%'").run();
@@ -192,5 +235,5 @@ test("ないまま済ませる: 見つからないフォルダのある単位の
   const t = start((id) => [unitOf(id, { project_ids: [id, 99], missing: [OLD_TASK_ROOT] })]);
   assert.equal((await t.api("POST /api/folder-move/absent", { body: { project_id: 98 } })).status, 409);
   assert.equal((await t.api("POST /api/folder-move/absent", { body: { project_id: t.project.id } })).status, 204);
-  assert.deepEqual([t.project.id, 99].map((id) => isAbsent(t.k.db, id)), [true, true]);
+  assert.deepEqual([t.project.id, 99].map((id) => isAbsent(t.k.db, id, KEY)), [true, true]);
 });

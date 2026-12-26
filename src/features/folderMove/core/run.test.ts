@@ -259,11 +259,11 @@ test("タスクの記録があるのにフォルダが見つからなければ�
   assert.deepEqual([units[0].state, units[0].reason, units[0].missing], ["pending", "「タスク」のフォルダが見つかりません", ["タスク"]]);
   assert.equal(fs.existsSync(recordings), true);
   // 利用者が「ないまま済ませる」と決めたら、残りを移して済みにする（決めた印は残さない。消えた知らせも出さない）
-  w.withStores((store) => setAbsent(store.db, 1, true));
+  w.withStores((store) => setAbsent(store.db, 1, w.notes));
   assert.deepEqual((await w.run()).units.map((u) => [u.state, u.missing]), [["done", []]]);
   assert.equal(fs.existsSync(path.join(w.notes, "_recordings/1/1.md")), true);
   w.withStores((store) => {
-    assert.equal(isAbsent(store.db, 1), false);
+    assert.equal(isAbsent(store.db, 1, w.notes), false);
     assert.deepEqual(store.db.prepare("SELECT area, path, dismissed FROM note_missing_folders").all().map((r) => ({ ...r })), [{ area: "notes", path: "_tasks", dismissed: 1 }]);
   });
   const empty = createWorld(() => {});

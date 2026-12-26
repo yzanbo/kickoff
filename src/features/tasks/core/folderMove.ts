@@ -3,8 +3,10 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { PathMoves, TextMoves } from "@shared/foundation/pathMoves";
 import { isClosedState, type TaskState } from "@shared/chat/chatTask";
+import type { QueueGateMeta } from "@shared/chat/types";
 import { taskFolderPath } from "@shared/tasks/names";
 import type { TaskStartDraft } from "@shared/tasks/startDraft";
+import { requestMarkOf } from "./requestMark";
 
 /** 参考資料 1 件の、いまの場所（file は作業場所からの相対なので、ノートのフォルダが本体の中にあるときだけ変わる） */
 function movedTarget(moves: PathMoves, projectId: number, repoPath: string, kind: string, target: string): string {
@@ -48,8 +50,8 @@ export function movedTaskBackup(text: string, moves: PathMoves, projectId: numbe
   return changed ? `${JSON.stringify(json, null, 2)}\n` : null;
 }
 
-/** そのプロジェクトのタスクの番号（フォルダが見つからないときに、動かすものがないのか、見失っているのかを分ける） */
-export const taskNumbers = (db: DatabaseSync, projectId: number): number[] => (db.prepare("SELECT number FROM tasks WHERE project_id = ?").all(projectId) as { number: number }[]).map((r) => r.number);
+/** そのプロジェクトのタスクのフォルダの名前（フォルダが見つからないときに、動かすものがないのか、見失っているのかを分ける） */
+export const taskFolders = (db: DatabaseSync, projectId: number): string[] => (db.prepare("SELECT folder FROM tasks WHERE project_id = ?").all(projectId) as { folder: string }[]).map((r) => r.folder);
 
 /** 完了・取消にしたタスク候補の行があるか（ほかの候補は、DB に行がない） */
 export const hasClosedCandidates = (db: DatabaseSync, projectId: number): boolean => db.prepare("SELECT 1 FROM candidate_items WHERE project_id = ? LIMIT 1").get(projectId) !== undefined;
@@ -97,4 +99,11 @@ export function rewriteTaskTexts(db: DatabaseSync, moves: TextMoves): void {
       if (next !== JSON.stringify(JSON.parse(row.options))) db.prepare("UPDATE task_review_findings SET options = ? WHERE id = ?").run(next, row.id);
     }
   }
+}
+
+/** 送信待ちの行に付いた依頼の印のうち、予約を取りやめたらポップオーバーへ戻す文を直す（ほかの印・戻す文がないものはそのまま） */
+export function rewriteRequestGate(gate: QueueGateMeta, edit: (text: string) => string): QueueGateMeta {
+  const reserved = requestMarkOf({ gate })?.reserved;
+  const text = reserved?.draft?.text ?? null;
+  return reserved?.draft && text !== null ? { ...gate, payload: { ...gate.payload, reserved: { ...reserved, draft: { ...reserved.draft, text: edit(text) } } } } : gate;
 }

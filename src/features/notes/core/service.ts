@@ -264,8 +264,8 @@ export class NoteService {
     return dir;
   }
 
-  /** 名前を変える・動かす・ゴミ箱へ入れるときの置き場（守るフォルダなら、ファイルに触る前に 409。どの入口からの操作もここを通る） */
-  private async movableFiles(project: Project, file: string, area: NoteArea): Promise<FolderFiles> {
+  /** 名前を変える・動かす・ゴミ箱へ入れるときの置き場（守るフォルダなら、ファイルに触る前に 409。どの入口からの操作もここを通る。操作の前に作業場所を移す予約を取りやめる呼ぶ側は、断られるかを先に確かめるのにも使う） */
+  async movableFiles(project: Project, file: string, area: NoteArea): Promise<FolderFiles> {
     const dir = await this.existingDir(project, true, area);
     const refusal = await this.fixed.refusalOf(project, area, file);
     if (refusal !== null) throw new Conflict(refusal);

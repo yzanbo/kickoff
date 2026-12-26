@@ -43,6 +43,12 @@ test("動いていないノートからのリンクは、元の符号化の書�
   check("html", memo, `<img src="${enc("タスク")}/0001_a/a.md?x=1&amp;y=2"><a href='タスク/0001_a/設計'>`, `<img src="_tasks/0001_a/_spec/a.md?x=1&amp;y=2"><a href='_tasks/0001_a/_design'>`);
 });
 
+test("HTML の script・style・pre は、開始タグのリンクだけを直し、中身は変えない", () => {
+  const inside = 'const a = "タスク/0001_a/a.md"';
+  check("html", memo, `<script src="タスク/0001_a/a.md"></script><script>${inside}</script><p>タスク/0001_a/a.md</p>`, `<script src="_tasks/0001_a/_spec/a.md"></script><script>${inside}</script><p>_tasks/0001_a/_spec/a.md</p>`);
+  check("html", memo, '<style>a { background: url("タスク/0001_a/a.md") }</style>', '<style>a { background: url("タスク/0001_a/a.md") }</style>');
+});
+
 test("いま開けるリンク・Web の住所・届く先のないリンク・コードブロックの中は変えない", () => {
   for (const text of [
     "[x](https://example.com/設計/設計.md) [y](mailto:a@example.com) [z](#章)",

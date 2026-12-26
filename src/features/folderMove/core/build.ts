@@ -1,25 +1,19 @@
 // 単位の中の一覧をディスクから読み、引っ越しの手順と「前の場所 → いまの場所」を作る（まだ何も動かさない。書き換える中身の控えだけを置く）
 import fs from "node:fs/promises";
 import path from "node:path";
-import { movedPath, MOVED_ROOTS } from "@shared/folderMove/pathMap";
+import { movedPath, NO_MOVES } from "@shared/folderMove/pathMap";
 import type { MovedArea } from "@shared/foundation/pathMoves";
 import { RECORDING_NOTE_FOLDER } from "@shared/meetingRecording/transcript";
 import { TASK_BACKUP_FILE } from "@shared/tasks/names";
 import { movedTaskBackup } from "@/features/tasks/core/index";
 import type { MoveBackup } from "./backup";
-import { pathMovesOf } from "./moves";
+import { fixedTops, ifMissing } from "./fixedTops";
+import { pathMovesOf, type MoveScope } from "./moves";
 import type { PlanStep, TreeEntry } from "./noteTree";
 import { planArea, planStored } from "./plan";
 import type { AreaRecord, TrashRecord, UnitRecord } from "./record";
 import type { MoveStep } from "./steps";
-import type { MoveUnit, UnitTrash } from "./units";
-
-const ifMissing =
-  <T>(value: T) =>
-  (e: NodeJS.ErrnoException): T => {
-    if (e.code === "ENOENT") return value;
-    throw e;
-  };
+import { unitKeyOf, type MoveUnit, type UnitTrash } from "./units";
 
 /** フォルダの中を全部（リンクの先は見ない。フォルダからの相対）。読めないものがあれば投げる（見えないものを残したまま動かさない） */
 async function listAll(dir: string, head = ""): Promise<TreeEntry[]> {
@@ -30,13 +24,6 @@ async function listAll(dir: string, head = ""): Promise<TreeEntry[]> {
     if (entry.isDirectory()) out.push(...(await listAll(path.join(dir, entry.name), at)));
   }
   return out;
-}
-
-/** 置き場のすぐ下の、決まった名前のフォルダ（古い名前と新しい名前。置き場がなければ空） */
-export async function fixedTops(area: MovedArea, root: string): Promise<{ old: string[]; now: string[] }> {
-  const names = await fs.readdir(root).catch(ifMissing<string[]>([]));
-  const pick = (wanted: readonly string[]) => names.filter((n) => wanted.includes(n.normalize("NFC")));
-  return { old: pick(MOVED_ROOTS[area].map((r) => r.from)), now: pick(MOVED_ROOTS[area].map((r) => r.to)) };
 }
 
 /** 決まった名前のフォルダと、その中の一覧 */
@@ -100,16 +87,26 @@ async function buildTrash({ stored, area, head, rel }: UnitTrash, moves: AreaRec
   return { steps, backups, row: { id: stored.id, origin: head + main.origin, note, companions: stored.companions.length > 0 ? companions : null } };
 }
 
-/** 単位の手順を作る。before は、前にこの単位を動かし終えたときの記録（続けて当てられるよう、その後ろに足す） */
-export async function buildUnit(unit: MoveUnit, before: readonly AreaRecord[], backup: MoveBackup): Promise<Pick<UnitRecord, "steps" | "areas" | "trash" | "conflicts">> {
+export interface BuildOptions extends Pick<MoveScope, "closed" | "isMarked"> {
+  /** 前にこの単位を動かし終えたときの記録（続けて当てられるよう、その後ろに足す） */
+  before: readonly AreaRecord[];
+  backup: MoveBackup;
+}
+
+/** 単位の手順を作る（済んだ置き場の中は動かさず、前の記録だけを引き継ぐ） */
+export async function buildUnit(unit: MoveUnit, { before, backup, closed, isMarked }: BuildOptions): Promise<Pick<UnitRecord, "steps" | "areas" | "trash" | "conflicts">> {
   const steps: MoveStep[] = [];
   const areas: AreaRecord[] = [];
   const conflicts: string[] = [];
   const files: BackupFile[] = [];
   const projectId = unit.projects[0].id;
   for (const { area, projectId: owner, root } of unit.areas) {
-    const plan = planArea(area, await listFixed(area, root));
     const old = before.find((r) => r.area === area && r.root === root);
+    if (closed.has(root)) {
+      areas.push({ area, projectId: owner, root, moves: old?.moves ?? NO_MOVES, recordings: await listRecordings(root) });
+      continue;
+    }
+    const plan = planArea(area, await listFixed(area, root));
     steps.push(...absoluteSteps(root, plan.steps));
     areas.push({
       area,
@@ -127,14 +124,16 @@ export async function buildUnit(unit: MoveUnit, before: readonly AreaRecord[], b
   const trash: TrashRecord[] = [];
   const origins: { file: string; from: string; to: string }[] = [];
   for (const item of unit.trash) {
-    const moves = areas.find((a) => a.area === item.area && (a.area === "notes" || a.projectId === item.stored.project_id))?.moves ?? { renames: [], kept: [] };
+    // 済んだ置き場から入れたものは、もう直してあるか、引っ越しのあとに入れたもの
+    if (closed.has(unitKeyOf(item.head)) && (item.stored.project_id === null || isMarked(item.stored.project_id))) continue;
+    const moves = areas.find((a) => a.area === item.area && (a.area === "notes" || a.projectId === item.stored.project_id))?.moves ?? NO_MOVES;
     const built = await buildTrash(item, moves);
     steps.push(...built.steps);
     files.push(...built.backups);
     trash.push(built.row);
     if (item.stored.originFile && built.row.origin !== item.stored.origin) origins.push({ file: item.stored.originFile, from: item.stored.origin, to: built.row.origin });
   }
-  const moves = pathMovesOf(unit, areas);
+  const moves = pathMovesOf(unit, areas, { closed, isMarked, fresh: true });
   const repoOf = (id: number | null) => unit.projects.find((p) => p.id === id)?.repo_path ?? unit.projects[0].repo_path;
   for (const f of files) {
     const text = await fs.readFile(f.source, "utf8");

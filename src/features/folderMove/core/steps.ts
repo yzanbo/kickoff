@@ -13,6 +13,9 @@ export type MoveStep =
   /** ファイルの中身を書き換える。before・after は、元の中身と新しい中身を置いた控えのファイル。hash はそれぞれの中身の指紋 */
   | { op: "rewrite"; path: string; before: string; after: string; beforeHash: string; afterHash: string; mtimeMs: number };
 
+/** 手順が触る場所（名前を変えるものは、元の場所） */
+export const placeOf = (step: MoveStep): string => (step.op === "rename" ? step.from : step.path);
+
 /** 手順を 1 つ終えるたびに呼ぶ関数（テストが途中で落とすのに使う） */
 export type StepHook = (done: number) => void;
 
@@ -38,13 +41,19 @@ const fileHash = (p: string): Promise<string | null> =>
  * 権限も元のファイルに合わせる（自分だけが読めるノートを、ほかの人にも読めるようにしない）
  */
 async function putFile(source: string, target: string, mtimeMs: number): Promise<void> {
-  const temp = path.join(path.dirname(target), `.${path.basename(target)}.kickoff-move`);
+  // 元の名前に足すと、長い名前のファイルでは名前の長さの上限を超える
+  const temp = path.join(path.dirname(target), ".kickoff-move.tmp");
   const { mode } = await fs.stat(target);
-  await fs.copyFile(source, temp);
-  await fs.chmod(temp, mode & 0o777);
-  // Date で渡すと、ミリ秒より細かい分が落ちる
-  await fs.utimes(temp, Date.now() / 1000, mtimeMs / 1000);
-  await fs.rename(temp, target);
+  try {
+    await fs.copyFile(source, temp);
+    await fs.chmod(temp, mode & 0o777);
+    // Date で渡すと、ミリ秒より細かい分が落ちる
+    await fs.utimes(temp, Date.now() / 1000, mtimeMs / 1000);
+    await fs.rename(temp, target);
+  } catch (e) {
+    await fs.rm(temp, { force: true }).catch(() => {});
+    throw e;
+  }
 }
 
 /** 空のフォルダを消す（Finder の覚えだけなら空とみなす）。中があれば残して false */

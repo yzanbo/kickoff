@@ -63,6 +63,7 @@ test("保存した前のパスが、いまのパスになる。もう一度当�
   put("composer:draft:12", `${OLD} と /n/p/${OLD}`);
   put("composer:draft:13", `${OLD} と /n/p/${OLD}`);
   put("composer:attachments:12", [note(OLD)]);
+  put("subagents:tell-attachments:12:a", [note(OLD)]);
   put("composer:new-chat-drafts", [{ key: "new:1", projectId: 3, text: OLD, attachments: [note(OLD)] }, { key: "new:2", projectId: 4, text: OLD }]);
   put("palette:opened", [{ kind: "note", id: `notes:${OLD}`, projectId: 3, at: 1, weight: 1 }]);
   put("palette:picks", [{ query: "せっけい", key: JSON.stringify(["note", 3, `notes:${OLD}`, null]), at: 1, weight: 1 }]);
@@ -82,6 +83,7 @@ test("保存した前のパスが、いまのパスになる。もう一度当�
   assert.equal(get("composer:draft:12"), `${NOW} と /n/p/${NOW}`);
   assert.equal(get("composer:draft:13"), `${OLD} と /n/p/${NOW}`);
   assert.deepEqual(JSON.parse(get("composer:attachments:12")!), [note(NOW)]);
+  assert.deepEqual(JSON.parse(get("subagents:tell-attachments:12:a")!), [note(NOW)]);
   const drafts = JSON.parse(get("composer:new-chat-drafts")!) as { text: string; attachments?: unknown[] }[];
   assert.deepEqual([drafts[0].text, drafts[0].attachments, drafts[1].text], [NOW, [note(NOW)], OLD]);
   assert.match(get("palette:opened")!, /"notes:_tasks\/0001_a\/_design\/design\.md"/);

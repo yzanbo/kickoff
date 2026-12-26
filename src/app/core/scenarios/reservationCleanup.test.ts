@@ -186,6 +186,21 @@ test("ノートをほかの欄へ動かすと、予約を取りやめてから�
   assert.deepEqual([res.status, t.store.chats.get(chatId)?.project_id, await t.reserved()], [200, other.id, []], errorOf(res));
 });
 
+test("守るフォルダなので断られるゴミ箱・移動では、中のノートのチャットの予約を取りやめない", async () => {
+  const t = prepare();
+  await t.createNote("_tasks/メモ.md");
+  const chatId = t.chat("メモ", { note_path: "_tasks/メモ.md" });
+  await t.waiting(chatId);
+  const other = t.store.projects.create({ name: "ほか", repo_path: tempDir(), provider: "claude" });
+  const params = { projectId: t.projectId };
+  const refused = [
+    await t.api("DELETE /api/projects/:projectId/note", { params, query: { path: "_tasks" } }),
+    await t.api("POST /api/projects/:projectId/notes/move", { params, body: { from: "_tasks", to: "別", to_project_id: other.id } }),
+    await t.api("POST /api/projects/:projectId/notes/move", { params, body: { from: "_tasks", to: "別", to_area: "ai_hidden", note_chats: "trash" } }),
+  ];
+  assert.deepEqual([refused.map((r) => r.status), await t.reserved()], [[409, 409, 409], [chatId]], refused.map(errorOf).join());
+});
+
 test("タスクを消す: 先に予約を取りやめ、頼んだチャットは残る", async () => {
   const t = prepare();
   const id = t.chat("相談");

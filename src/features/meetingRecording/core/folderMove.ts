@@ -32,3 +32,6 @@ export const oldRecordings = (db: DatabaseSync, moves: Pick<PathMoves, "projectI
   rowsOf(db, "WHERE trashed = 0")
     .filter((row) => inUnit(row, moves) && row.note_path.normalize("NFC").startsWith(`${OLD_RECORDING_NOTE_FOLDER}/`))
     .map((row) => ({ area: areaOf(row), projectId: row.project_id, path: row.note_path }));
+
+/** 録音の記録があるか（ゴミ箱に入れたものを除く。前の名前のフォルダのものに限らない） */
+export const hasRecordings = (db: DatabaseSync, moves: Pick<PathMoves, "projectIds" | "common">): boolean => rowsOf(db, "WHERE trashed = 0").some((row) => inUnit(row, moves));

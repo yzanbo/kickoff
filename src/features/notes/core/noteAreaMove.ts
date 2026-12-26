@@ -12,7 +12,7 @@ import { Conflict } from "@/foundation/core/errors";
 import type { NoteService } from "./service";
 
 export interface NoteAreaMoveDeps {
-  notes: Pick<NoteService, "moveBetweenAreas">;
+  notes: Pick<NoteService, "moveBetweenAreas" | "movableFiles" | "refuseTarget">;
   store: Pick<ChatStoreDeps, "chats">;
   occupiedBy(chatId: number): Occupied | null;
   noteChats: Pick<ChatApi["noteChats"], "unlink" | "clearReservations">;
@@ -38,7 +38,9 @@ export function createNoteAreaMove(d: NoteAreaMoveDeps): NoteAreaMove {
       if (chats.length > 0 && !noteChats) throw new Conflict(`「${from}」にはノートのチャットがあります。チャットの扱いを選んでから動かしてください`, NOTE_CHATS_CHOICE_REQUIRED);
     };
     requireDetachable();
-    // 一緒にゴミ箱へ入れるチャットの、作業場所を移す予約を先に取りやめる
+    // 一緒にゴミ箱へ入れるチャットの、作業場所を移す予約を先に取りやめる（守りが断るなら、予約だけが消えないように、その前に断る）
+    await d.notes.movableFiles(project, from, fromArea);
+    d.notes.refuseTarget(project, given, toArea);
     if (noteChats === "trash") await d.noteChats.clearReservations(project.id, from);
     const to = await d.notes.moveBetweenAreas(project, from, fromArea, given, toArea);
     try {
