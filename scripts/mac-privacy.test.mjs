@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { DEVELOPMENT_BUNDLE_ID, parseCdhash, PRODUCTION_BUNDLE_ID, resetResultOf } from "./mac-privacy.mjs";
+import { DEVELOPMENT_BUNDLE_ID, parseCdhash, PRODUCTION_BUNDLE_ID, resetPrivacyPermissions, resetResultOf } from "./mac-privacy.mjs";
 
 test("codesign -dvvv の出力から cdhash を取り出す", () => {
   const output = [
@@ -26,6 +26,19 @@ test("tccutil の結果: 記録のない ID（64）・砂場などで断られ�
   assert.equal(resetResultOf({ status: 64, stdout: "" }), "nothing");
   assert.equal(resetResultOf({ status: 77, stdout: "" }), "denied");
   assert.equal(resetResultOf({ status: null, stdout: null }), "denied");
+});
+
+test("resetPrivacyPermissions: どちらの許可も試し、消した ID を返し、断られたら知らせる", () => {
+  const statuses = { "Accessibility a": 0, "ScreenCapture a": 64, "Accessibility b": 77, "ScreenCapture b": 0, "Accessibility c": 64, "ScreenCapture c": 64 };
+  const asked = [];
+  const denied = [];
+  const run = ([, service, id]) => {
+    asked.push(`${service} ${id}`);
+    return { status: statuses[`${service} ${id}`], stdout: "" };
+  };
+  assert.deepEqual(resetPrivacyPermissions(["a", "b", "c", "a"], (id) => denied.push(id), run), ["a", "b"]);
+  assert.deepEqual(asked, Object.keys(statuses));
+  assert.deepEqual(denied, ["b"]);
 });
 
 test("開発版の ID は製品版と別で、製品版の ID から作る", () => {

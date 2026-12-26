@@ -43,9 +43,21 @@ export function planOf({ body, hasIdentity, running }) {
   return running === "idle" ? "identity" : "keep";
 }
 
+/** 署名を途中で止められた書きかけ（.cstemp）が残っているか。残っていると、写しても、組み立てたあとも、署名し直せない */
+function hasHalfSigned(dist) {
+  try {
+    return readdirSync(dist, { recursive: true }).some((name) => name.endsWith(".cstemp"));
+  } catch {
+    // ほかのプロセスが入れ替えている間は読めない
+    return false;
+  }
+}
+
 function currentPlan(host) {
-  const body = bodyStateOf(host.packageDir, host);
-  const hasIdentity = body === "ready" && (!host.branded || host.hasIdentity(path.join(host.packageDir, "dist")));
+  const dist = path.join(host.packageDir, "dist");
+  const state = bodyStateOf(host.packageDir, host);
+  const hasIdentity = state === "ready" && (!host.branded || host.hasIdentity(dist));
+  const body = state === "ready" && !hasIdentity && hasHalfSigned(dist) ? "broken" : state;
   // そろっていれば、プロセスは調べない（起動のたびに流れるので軽くする）
   const running = body === "ready" && hasIdentity ? "idle" : host.running();
   return { plan: planOf({ body, hasIdentity, running }), running };
@@ -62,6 +74,8 @@ function removeLeftovers(host) {
   }
 }
 
+const warnUnbranded = (host, e) => host.warn(`開発版の名前とアイコンを整えられませんでした（「Electron」と出ますが、このまま進みます）: ${e.message.split("\n")[0]}`);
+
 /** 写しで名前を整えて返す。失敗したら写しを捨てて null（整えていない本体は残る） */
 function identityCopy(host, staging) {
   const copy = path.join(staging, "dist-identity");
@@ -71,7 +85,7 @@ function identityCopy(host, staging) {
     return copy;
   } catch (e) {
     rmSync(copy, { recursive: true, force: true });
-    host.warn(`開発版の名前とアイコンを整えられませんでした（「Electron」と出ますが、このまま進みます）: ${e.message}`);
+    warnUnbranded(host, e);
     return null;
   }
 }
@@ -91,8 +105,14 @@ function clearedPermissions(host, before, after) {
 function swap(host, staging, next) {
   const dist = path.join(host.packageDir, "dist");
   const old = path.join(staging, "dist-old");
-  const hadOld = existsSync(dist);
-  if (hadOld) renameSync(dist, old);
+  let hadOld = true;
+  try {
+    renameSync(dist, old);
+  } catch (e) {
+    // もともとないか、ほかのプロセスがよけた所。あるかを先に見ると、見た直後によけられて落ちる
+    if (e.code !== "ENOENT") throw e;
+    hadOld = false;
+  }
   try {
     host.rename(next, dist);
   } catch (e) {
@@ -129,6 +149,12 @@ function attempt(host, { plan, running }) {
     if (applied) host.log("開発版の Electron.app を「Kickoff Dev」の名前とアイコンにしました");
     if (running === "running") host.log("Electron の本体を置き直しました。動いている開発版の Kickoff は、終了して開き直してください");
     return true;
+  } catch (e) {
+    // 写す・取得する間に、ほかのプロセスが入れ替えた
+    if (currentPlan(host).plan !== plan) return false;
+    if (plan === "fetch") throw e;
+    warnUnbranded(host, e);
+    return true;
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
@@ -154,8 +180,8 @@ export function ensureElectron(host = projectHost()) {
 
 const EXECUTABLES = { darwin: "Electron.app/Contents/MacOS/Electron", win32: "electron.exe" };
 
-/** 本物の electron パッケージとプロセスを使う組。root はリポジトリの一番上 */
-export function projectHost(root = path.join(import.meta.dirname, "..")) {
+/** 本物の electron パッケージとプロセスを使う組。root はリポジトリの一番上。reset は許可を消す処理（テストでは偽物を渡す） */
+export function projectHost(root = path.join(import.meta.dirname, ".."), reset = resetPrivacyPermissions) {
   const linked = path.join(root, "node_modules", "electron");
   const manifest = read(path.join(linked, "package.json"));
   if (manifest === null) throw new Error("electron のパッケージが入っていません。npm install を実行してください");
@@ -177,17 +203,17 @@ export function projectHost(root = path.join(import.meta.dirname, "..")) {
       if (status !== 0) throw new Error("Electron の本体を取得できませんでした。通信を確かめて、macOS のターミナルでもう一度実行してください");
     },
     // -c は APFS の複製（中身を共有するので、速く、容量もほぼ増えない）。リンクはリンクのまま写す
-    copyDir: (from, to) => execFileSync("cp", [...(mac ? ["-c"] : []), "-R", from, to]),
+    copyDir: (from, to) => execFileSync("cp", [...(mac ? ["-c"] : []), "-R", from, to], { stdio: ["ignore", "ignore", "pipe"] }),
     /** 名前とアイコンを整えるか（.app の形をしているのは macOS だけ） */
     branded: mac,
     hasIdentity: (dist) => hasDevIdentity(app(dist)),
     applyIdentity: (dist) => applyDevIdentity(app(dist)),
     resetPermissions(before, after) {
       if (cdhashOf(app(before)) === cdhashOf(app(after))) return;
-      const cleared = resetPrivacyPermissions(staleDevIds(bundleIdOf(app(before))), () => {
+      const cleared = reset(staleDevIds(bundleIdOf(app(before))), () => {
         throw new Error("開発版の古い許可（アクセシビリティ・画面収録）を消せませんでした");
       });
-      if (cleared.length > 0) console.log("開発版のアクセシビリティ・画面収録の許可を消しました（次に使うときに macOS が聞き直します）");
+      if (cleared.length > 0) this.log("開発版のアクセシビリティ・画面収録の許可を消しました（次に使うときに macOS が聞き直します）");
     },
     /** この作業場所の本体で動いているプロセス（Helper も）。-a がないと、開発版のターミナルから流したとき、祖先のその開発版を見落とす */
     running() {

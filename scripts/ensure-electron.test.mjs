@@ -214,6 +214,58 @@ test("用意している間に開発版が起動したら、古い本体を差�
   assert.equal(bodyStateOf(host.packageDir, host), "broken");
 });
 
+test("写している・よける間に、ほかが入れ替えても落ちない", () => {
+  // 写している間に、ほかが整えて置いた
+  const copying = fakeHost({ body: {} });
+  copying.host.copyDir = () => {
+    writeBody(copying.host.packageDir, DEV);
+    throw new Error("cp");
+  };
+  ensureElectron(copying.host);
+  assert.equal(copying.name(), "Kickoff Dev");
+  assert.deepEqual(copying.messages, []);
+  // よける直前に、ほかがよけた。空いた所へ、そのまま置く
+  const moving = fakeHost({ body: {}, resetPermissions: (before) => rmSync(before, { recursive: true }) });
+  ensureElectron(moving.host);
+  assert.deepEqual(moving.calls, ["identity", "place"]);
+  assert.equal(moving.name(), "Kickoff Dev");
+  assert.deepEqual(moving.messages.length, 1);
+});
+
+test("写せないだけなら、取得せずに知らせて進む", () => {
+  const { host, calls, messages, name } = fakeHost({
+    body: {},
+    copyDir: () => {
+      throw new Error("No space left\n詳しい行");
+    },
+  });
+  ensureElectron(host);
+  assert.equal(name(), "Electron");
+  assert.deepEqual(calls, []);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /整えられませんでした.*No space left$/);
+});
+
+test("取得に失敗しても、その間にほかがそろえていれば進む", () => {
+  const { host, name } = fakeHost();
+  host.fetch = () => {
+    writeBody(host.packageDir, DEV);
+    throw new Error("取得できませんでした");
+  };
+  ensureElectron(host);
+  assert.equal(name(), "Kickoff Dev");
+});
+
+test("署名の書きかけ（.cstemp）が残った本体は、取り直す", () => {
+  const { host, calls, name } = fakeHost({ body: {} });
+  const rest = path.join(host.packageDir, "dist", "Electron.app", "Contents", "Electron Framework.cstemp");
+  writeFileSync(rest, "x");
+  ensureElectron(host);
+  assert.deepEqual(calls, ["fetch", "identity", "reset", "place"]);
+  assert.equal(name(), "Kickoff Dev");
+  assert.equal(existsSync(rest), false);
+});
+
 test("置く直前にほかが置いたら見直し、置けないだけなら古い本体を戻して例外", () => {
   const other = fakeHost();
   other.host.rename = () => {

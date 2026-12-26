@@ -45,12 +45,12 @@ export function resetResultOf({ status, stdout }) {
 
 /**
  * その ID のアクセシビリティ・画面収録の許可を消す。消した ID を返す。消す記録のない ID は黙って飛ばす。
- * 断られたときは onDenied を呼ぶ（省けば黙って飛ばす）
+ * 断られたときは onDenied を呼ぶ（省けば黙って飛ばす）。run は tccutil の呼び出し（テストでは偽物を渡す）
  */
-export function resetPrivacyPermissions(bundleIds, onDenied = () => undefined) {
+export function resetPrivacyPermissions(bundleIds, onDenied = () => undefined, run = (args) => spawnSync("tccutil", args, { encoding: "utf8" })) {
   return [...new Set(bundleIds)].filter((id) => {
     // 片方が断られても、もう片方は消す（some で途中で止めない）
-    const results = SERVICES.map((service) => resetResultOf(spawnSync("tccutil", ["reset", service, id], { encoding: "utf8" })));
+    const results = SERVICES.map((service) => resetResultOf(run(["reset", service, id])));
     if (results.includes("denied")) onDenied(id);
     return results.includes("cleared");
   });
