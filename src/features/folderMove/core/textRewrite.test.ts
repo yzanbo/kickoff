@@ -217,7 +217,7 @@ test("名前がとても長いノートも直せる。更新時刻は、ミリ�
 
 test("文を直す前に別のフォルダへ変えたら、前のフォルダの文は、戻したときに直す", async () => {
   const w = textWorld();
-  assert.equal((await w.run({ hooks: { crashed: false, point: (name) => { if (name === "textRows") throw new Error("失敗"); } } })).units[0].state, "done");
+  assert.equal((await w.run({ hooks: { crashed: false, point: (name) => { if (name === "text") throw new Error("失敗"); } } })).units[0].state, "done");
   const memo = path.join(w.notes, "あと.md");
   write(memo, "タスク/0001_a/a.md");
   const other = path.join(w.notesDir, "別");

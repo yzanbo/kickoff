@@ -197,21 +197,27 @@ export async function rewriteTexts(d: TextRewriteDeps, units: readonly MoveUnit[
   /** 文を直していないプロジェクト（同じフォルダに、あとから足したものも） */
   const waiting = new Set(moved.flatMap((u) => u.projects.map((p) => p.id).filter((id) => !rewritten(u, id))));
   const leftBefore = d.record.record.textsLeft ?? [];
+  /** ノートの文をまだ直していない単位（DB を前の控えに戻したときは、DB の文だけを直す） */
+  const isNewNotes = (unit: MoveUnit) => !d.record.unit(unit.key)?.notesDone;
+  const isNewRows = (unit: MoveUnit) => unit.projects.every((p) => waiting.has(p.id));
+  const newNotes = moved.filter(isNewNotes).map((u) => u.key);
   if (waiting.size === 0 && leftBefore.length === 0) return;
 
-  const isNew = (unit: MoveUnit) => unit.projects.every((p) => waiting.has(p.id));
   const all = await readOldPlaces(units, d.record, done);
-  const onlyNew = moved.every(isNew) ? all : await readOldPlaces(units, d.record, (unit) => done(unit) && isNew(unit));
+  /** 直すのが初めての単位を指すパスだけの引き方 */
+  const placesFor = async (isNew: (unit: MoveUnit) => boolean) => (moved.every(isNew) ? all : await readOldPlaces(units, d.record, (unit) => done(unit) && isNew(unit)));
+  const onlyNewNotes = await placesFor(isNewNotes);
+  const onlyNewRows = await placesFor(isNewRows);
   const roots = new Set(all.areas.map((a) => a.root));
   const areas = all.areas.filter((a) => moved.includes(a.unit) && d.mayTouch(a.root)).sort((a, b) => b.root.length - a.root.length);
   const areaOf = (target: string) => areas.find((a) => isInside(a.root, target));
   // いまは見えない・使っていない置き場のものは、見えるようになるまで持ち続ける
   const r: Reading = { log: d.k.log, left: new Set(leftBefore.filter((target) => !areaOf(target))) };
-  /** 直すノートと、その引き方（onlyNew は、同じ単位から作ったので、置き場の並びが同じ） */
+  /** 直すノートと、その引き方（onlyNewNotes も、同じ単位から作ったので、置き場の並びが同じ） */
   const targets = new Map<string, { note: NoteFile; places: OldPlaces }>();
-  if (waiting.size > 0) {
+  if (newNotes.length > 0) {
     for (const area of areas) {
-      const places = isNew(area.unit) ? all : onlyNew;
+      const places = isNewNotes(area.unit) ? all : onlyNewNotes;
       const own = places.areas[all.areas.indexOf(area)];
       for (const note of await listNotes(r, own, roots)) targets.set(note.file, { note, places });
     }
@@ -227,7 +233,7 @@ export async function rewriteTexts(d: TextRewriteDeps, units: readonly MoveUnit[
   }
   if (waiting.size > 0) await d.backup.database();
   await rewriteNotes(d, r, changes);
-  // 印より先に覚える（印だけが付いて落ちると、残りを二度と直せない）
-  await d.record.setTextsLeft([...r.left]);
-  if (waiting.size > 0) rewriteRows(d, textMovesOf((id) => (id !== null && waiting.has(id) ? all : onlyNew)), moved);
+  // DB の印より先に覚える（印だけが付いて落ちると、残りを二度と直せない）
+  await d.record.finishNotes(newNotes, [...r.left]);
+  if (waiting.size > 0) rewriteRows(d, textMovesOf((id) => (id !== null && waiting.has(id) ? all : onlyNewRows)), moved);
 }

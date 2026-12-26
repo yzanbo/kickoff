@@ -8,13 +8,12 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { TASK_ROOT } from "@shared/tasks/names";
 import { OLD_TASK_ROOT } from "@shared/tasks/oldNames";
-import { realPathLoose } from "@/foundation/core/system/paths";
 import { hasChatsIn } from "@/features/chat/core/index";
 import { hasRecordings, oldRecordings } from "@/features/meetingRecording/core/index";
 import { hasClosedCandidates, taskFolders } from "@/features/tasks/core/index";
 import { fixedTops } from "./fixedTops";
 import { readMark } from "./marks";
-import type { MoveUnit, UnitArea } from "./units";
+import { realPathOf, type MoveUnit, type UnitArea } from "./units";
 
 export interface UnitTops {
   /** まだ済んでいない置き場に、前の名前のフォルダがある */
@@ -31,9 +30,9 @@ export interface UnitTops {
 
 export const exists = (p: string): Promise<boolean> => fs.stat(p).then(() => true, () => false);
 
-/** 前の名前のフォルダの中にあったはずのものを指す記録が、DB にあるか（ノートのフォルダごと見つからないときに、まだ何も作っていないプロジェクトと分ける） */
+/** ノートのフォルダの、前の名前のフォルダの中にあったはずのものを指す記録が、DB にあるか（AI に見せないノートの録音は、別の場所なので数えない。ノートのフォルダごと見つからないときに、まだ何も作っていないプロジェクトと分ける） */
 export const hasOldTraces = (db: DatabaseSync, ids: { projectIds: readonly number[]; common: boolean }): boolean =>
-  ids.projectIds.some((id) => taskFolders(db, id).length > 0 || hasClosedCandidates(db, id) || hasChatsIn(db, id, [OLD_TASK_ROOT, OLD_RECORDING_NOTE_FOLDER])) || oldRecordings(db, ids).length > 0;
+  ids.projectIds.some((id) => taskFolders(db, id).length > 0 || hasClosedCandidates(db, id) || hasChatsIn(db, id, [OLD_TASK_ROOT, OLD_RECORDING_NOTE_FOLDER])) || oldRecordings(db, ids).some((r) => r.area === "notes");
 
 /** タスクか録音の記録があるか（あるのにノートのフォルダが空なら、これから前のノートを写し入れるかもしれない） */
 export const hasRecords = (db: DatabaseSync, project: Project): boolean => taskFolders(db, project.id).length > 0 || hasRecordings(db, { projectIds: [project.id], common: isCommonProject(project) });
@@ -78,6 +77,6 @@ export async function readTops(db: DatabaseSync, unit: MoveUnit, open: readonly 
     missing,
     root,
     empty: tops.every((t) => t.area.area !== "notes" || t.old.length + t.now.length === 0),
-    reals: waitingTops.flatMap((t) => [...t.old, ...t.now].map((name) => realPathLoose(path.join(t.area.root, name)))),
+    reals: waitingTops.flatMap((t) => [...t.old, ...t.now].map((name) => realPathOf(path.join(t.area.root, name)))),
   };
 }

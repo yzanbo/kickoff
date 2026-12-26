@@ -3,29 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { DB_FILE } from "@/foundation/core/db/db";
-import { isAbsent, readMark, setAbsent } from "./marks";
-import { changeDir, chatRow, createWorld, dirsOf, NOW, notePaths, simpleWorld, stopAt, write, type World, type WorldStores } from "./testing";
-
-const stateOf = async (w: World, hooks?: ReturnType<typeof stopAt>) => (await w.run(hooks ? { hooks } : {})).units.map((u) => u.state);
-const markOf = (w: World, projectId = 1) => w.withStores((store) => readMark(store.db, projectId));
-
-/** 前の名前のタスクが入った別のフォルダ */
-function oldPlace(w: World, name: string): string {
-  const dir = path.join(w.notesDir, name);
-  write(path.join(dir, "タスク/0001_a/設計.md"), name);
-  write(path.join(dir, "タスク/0001_a/メモ.md"), "[設計](設計.md)");
-  return dir;
-}
-
-/** ノートのフォルダ dir を使うプロジェクトを足す */
-const addProject = (w: World, name: string, dir: string, fill: (store: WorldStores, id: number) => void = () => {}) =>
-  w.withStores((store) => {
-    const { id } = store.projects.create({ name, repo_path: path.join(w.dataDir, "..", `repo-${name}`), provider: "claude" });
-    store.projects.update(id, { note_dir: dir });
-    fill(store, id);
-    return id;
-  });
+import { isAbsent, setAbsent } from "./marks";
+import { addProject, changeDir, chatRow, createWorld, dirsOf, keepDb, markOf, NOW, notePaths, oldPlace, simpleWorld, stateOf, stopAt, write } from "./testing";
 
 test("動かしている間にフォルダが見えなくなったら、記録を変えずに「まだ」にし、つないだあとの起動で最後まで動かす", async () => {
   // changed = 済んだあとに変えたフォルダの引っ越し
@@ -78,12 +57,10 @@ test("変えたフォルダを引っ越す前の控えに DB を戻したら、�
     store.projects.update(1, { note_dir: other });
     chatRow(store, 1, "タスク/0001_a/設計.md");
   });
-  const db = path.join(w.dataDir, DB_FILE);
-  const old = fs.readFileSync(db);
+  const restore = keepDb(w);
   await w.run();
   const files = w.files();
-  for (const suffix of ["-wal", "-shm"]) fs.rmSync(db + suffix, { force: true });
-  fs.writeFileSync(db, old);
+  restore();
   // 前のフォルダで済んだあとに書いた、前の決まりの名前に見えるパス
   w.withStores((store) => chatRow(store, 1, "_tasks/0001_a/設計.md"));
   assert.deepEqual(await stateOf(w), ["done"]);

@@ -12,6 +12,8 @@ export interface MoveMark {
   folders: string;
   /** 済んだ置き場（実体のパス） */
   dirs: string[];
+  /** dirs のうち、決まった名前のフォルダが 1 つもないまま済んだことにしたもの（ほかのプロジェクトは、済んだ置き場とみなさない。あとから前のノートを写し入れることがある） */
+  empty: string[];
   /** 文の中のパスを書き換え終えた日時（鍵はノートのフォルダの実体のパス） */
   texts: Record<string, string>;
 }
@@ -24,10 +26,10 @@ const isText = (v: unknown): v is string => typeof v === "string";
 /** 読めない印は、ないものとして扱う（1 つのために、全部のプロジェクトを止めない） */
 function parseMark(text: string): MoveMark | null {
   try {
-    const { folders, dirs, texts } = JSON.parse(text) as Partial<Record<keyof MoveMark, unknown>>;
+    const { folders, dirs, empty, texts } = JSON.parse(text) as Partial<Record<keyof MoveMark, unknown>>;
     if (!isText(folders) || !Array.isArray(dirs) || !dirs.every(isText)) return null;
     if (typeof texts !== "object" || texts === null || Array.isArray(texts) || !Object.values(texts).every(isText)) return null;
-    return { folders, dirs, texts: texts as Record<string, string> };
+    return { folders, dirs, empty: Array.isArray(empty) ? empty.filter(isText) : [], texts: texts as Record<string, string> };
   } catch {
     return null;
   }
@@ -46,13 +48,40 @@ export function isSettledAt(db: DatabaseSync, projectId: number, roots: readonly
   return mark !== null && roots.every((root) => mark.dirs.includes(root));
 }
 
-/** どれかのプロジェクトが済ませた置き場（もう中のファイルを動かさない） */
-export const settledRoots = (db: DatabaseSync): ReadonlySet<string> => new Set(readMetaValues(db, MARK).flatMap((text) => parseMark(text)?.dirs ?? []));
+const allMarks = (db: DatabaseSync): MoveMark[] => readMetaValues(db, MARK).flatMap((text) => parseMark(text) ?? []);
 
-/** 動かすものがない置き場なので、済んだことにする（前に済ませた日時は変えない。key はノートのフォルダ） */
-export function settleAt(db: DatabaseSync, projectId: number, key: string, roots: readonly string[], now: string): void {
-  const { folders, dirs, texts } = readMark(db, projectId) ?? { folders: now, dirs: [], texts: {} };
-  writeMark(db, projectId, { folders, dirs: [...new Set([...dirs, ...roots])], texts: { [key]: now, ...texts } });
+/** どれかのプロジェクトが済ませた置き場（もう中のファイルを動かさない） */
+export const settledRoots = (db: DatabaseSync): ReadonlySet<string> => new Set(allMarks(db).flatMap(({ dirs, empty }) => dirs.filter((dir) => !empty.includes(dir))));
+
+/** 動かした記録（recorded）があるのに、文を直し終えた印がまだどこにもないノートのフォルダか（ここで済みの印を付けると、残りを二度と直せない） */
+export const areTextsWaiting = (db: DatabaseSync, key: string, recorded: boolean): boolean => recorded && !allMarks(db).some(({ texts }) => texts[key]);
+
+interface Settling {
+  /** ノートのフォルダ */
+  key: string;
+  /** 済んだことにする置き場 */
+  roots: readonly string[];
+  now: string;
+  /** ノートのフォルダに、決まった名前のフォルダが 1 つもない */
+  empty: boolean;
+  /** 文も直し終えている（直すものがない） */
+  textsDone: boolean;
+  /** 新しい置き場なら、動かし終えた日時も変える（動かすものがなかっただけなら変えない） */
+  moved: boolean;
+}
+
+/** 置き場を済んだことにする */
+export function settleAt(db: DatabaseSync, projectId: number, { key, roots, now, empty, textsDone, moved }: Settling): void {
+  const mark = readMark(db, projectId) ?? { folders: now, dirs: [], empty: [], texts: {} };
+  const isNew = roots.some((root) => !mark.dirs.includes(root));
+  // 前に中身のある形で済ませていれば、あとで空になっても、済んだ置き場のまま
+  const stillEmpty = empty && roots.includes(key) && (!mark.dirs.includes(key) || mark.empty.includes(key));
+  writeMark(db, projectId, {
+    folders: moved && isNew ? now : mark.folders,
+    dirs: [...new Set([...mark.dirs, ...roots])],
+    empty: [...mark.empty.filter((dir) => dir !== key), ...(stillEmpty ? [key] : [])],
+    texts: textsDone ? { [key]: now, ...mark.texts } : mark.texts,
+  });
 }
 
 const absentKey = (projectId: number): string => `folder_move_absent:${projectId}`;

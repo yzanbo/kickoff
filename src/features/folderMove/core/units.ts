@@ -1,13 +1,16 @@
 // 引っ越す単位を作る: ノートのフォルダの実体ごとに、そこを使うプロジェクト（ゴミ箱のものも）・AI に見せないノートのフォルダ・ゴミ箱の中のものをまとめる
+import fs from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { AppSettings } from "@shared/foundation/contract/settings";
+import { errorMessage } from "@shared/foundation/errors";
 import type { MovedArea } from "@shared/foundation/pathMoves";
 import { MOVED_ROOTS } from "@shared/folderMove/pathMap";
 import { COMMON_NOTES_FOLDER } from "@shared/notes/names";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
-import { expandHome, isInside, realPathLoose } from "@/foundation/core/system/paths";
+import { expandHome, isInside } from "@/foundation/core/system/paths";
+import type { Kernel } from "@/foundation/core/kernel";
 import { areaDirDecided, createNoteDirs, AI_HIDDEN_TRASH_FOLDER } from "@/features/notes/core/index";
 import { createProjectStore } from "@/features/projects/core/index";
 import { storedTrash, TRASH_FOLDER, type StoredTrash } from "@/features/trash/core/index";
@@ -56,8 +59,18 @@ export interface Units {
   undecided: Project[];
 }
 
+/** 実体のパス（ない場所は、たどれる親から組み立てる）。名前もディスクの上の書き方にそろえる（大文字・小文字や濁点の書き方だけが違うパスを、別の置き場とみなさない） */
+export function realPathOf(target: string): string {
+  try {
+    return fs.realpathSync.native(target);
+  } catch {
+    const parent = path.dirname(target);
+    return parent === target ? target : path.join(realPathOf(parent), path.basename(target));
+  }
+}
+
 /** ノートのフォルダの実体のパス（単位の鍵） */
-export const unitKeyOf = (dir: string): string => realPathLoose(path.resolve(dir));
+export const unitKeyOf = (dir: string): string => realPathOf(path.resolve(dir));
 
 /** そのプロジェクトの行とノートが入る置き場（ふつうのノートと、自分の AI に見せないノート） */
 export const rootsOf = (unit: MoveUnit, projectId: number): string[] => unit.areas.filter((a) => a.projectId === null || a.projectId === projectId).map((a) => a.root);
@@ -69,7 +82,7 @@ const relIn = (root: string, target: string): string | null => (target !== root 
 
 /** 元の場所が、どの単位のどの置き場の中か（なければ、覚えているノートのパスから、いまは使っていないフォルダを割り出す） */
 function trashPlace(units: readonly MoveUnit[], item: StoredTrash): { unit: MoveUnit; area: MovedArea; head: string; rel: string } | null {
-  const targets = [...new Set([item.origin, realPathLoose(item.origin)])];
+  const targets = [...new Set([item.origin, realPathOf(item.origin)])];
   const areas = units.flatMap((unit) => unit.areas.flatMap((a) => [a.root, ...a.aliases].map((root) => ({ unit, area: a.area, root }))));
   // 置き場の中に別の置き場があるときは、内側のものとして扱う
   for (const { unit, area, root } of areas.sort((a, b) => b.root.length - a.root.length)) {
@@ -89,14 +102,18 @@ function placesOf(d: UnitsInput) {
   return { projects, dirs: createNoteDirs({ projects, notesDir: () => d.settings.notes_dir, defaultDir: d.defaultDir, dataDir: d.dataDir }) };
 }
 
-/** 置き場をまだ決めていないプロジェクトのうち、使う予定の場所にもう前の名前のフォルダがあるものは、そこに決める（決めないと、引っ越さないまま止まり続ける） */
-export async function decideOldDirs(d: UnitsInput): Promise<void> {
+/** 置き場をまだ決めていないプロジェクトのうち、使う予定の場所にもう前の名前のフォルダがあるものは、そこに決める（決めないと、引っ越さないまま止まり続ける）。見られない場所は、そのプロジェクトだけを飛ばす */
+export async function decideOldDirs(d: UnitsInput, log: Kernel["log"]): Promise<void> {
   const { projects, dirs } = placesOf(d);
   for (const project of [...projects.list(), ...projects.trashed()]) {
     if (isCommonProject(project)) continue;
     const isOldIn = async (area: MovedArea, dir: string) => !areaDirDecided(project, area) && (await fixedTops(area, dir)).old.length > 0;
-    if (await isOldIn("notes", dirs.dirOf(project))) dirs.ensureNoteDir(project);
-    else if (await isOldIn("ai_hidden", dirs.hiddenDirOf(project))) dirs.ensureHiddenDir(project);
+    try {
+      if (await isOldIn("notes", dirs.dirOf(project))) dirs.ensureNoteDir(project);
+      else if (await isOldIn("ai_hidden", dirs.hiddenDirOf(project))) dirs.ensureHiddenDir(project);
+    } catch (e) {
+      log.warn(`プロジェクト「${project.name}」のノートのフォルダになる場所を見られませんでした: ${errorMessage(e)}`);
+    }
   }
 }
 
@@ -122,7 +139,7 @@ export async function collectUnits(d: UnitsInput): Promise<Units> {
     if (dir !== key && !unit.areas[0].aliases.includes(dir)) unit.areas[0].aliases.push(dir);
     if (!areaDirDecided(project, "ai_hidden")) continue;
     const hidden = path.resolve(dirs.hiddenDirOf(project));
-    const root = realPathLoose(hidden);
+    const root = realPathOf(hidden);
     unit.areas.push({ area: "ai_hidden", projectId: project.id, root, aliases: hidden === root ? [] : [hidden] });
   }
   const list = [...units.values()];
@@ -138,5 +155,5 @@ export async function collectUnits(d: UnitsInput): Promise<Units> {
 /** 動かすフォルダの中を本体かノートのフォルダにしているプロジェクト（動かすと、そのプロジェクトの場所が切れる）。なければ null */
 export function projectInside(unit: Pick<MoveUnit, "areas">, projects: readonly Project[]): Project | null {
   const moving = unit.areas.flatMap((a) => MOVED_ROOTS[a.area].map((r) => path.join(a.root, r.from)));
-  return projects.find((p) => [p.repo_path, p.note_dir].some((dir) => dir && moving.some((m) => isInside(m, realPathLoose(expandHome(dir)))))) ?? null;
+  return projects.find((p) => [p.repo_path, p.note_dir].some((dir) => dir && moving.some((m) => isInside(m, unitKeyOf(expandHome(dir)))))) ?? null;
 }

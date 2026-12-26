@@ -42,6 +42,8 @@ export interface UnitRecord {
   trash: TrashRecord[];
   /** 名前がぶつかったもの（知らせに出す文） */
   conflicts: string[];
+  /** 動かしたあと、このフォルダのノートの文も直し終えたか（DB を前の控えに戻しても、あとから書いた文をもう一度直さないように、DB の外に覚える） */
+  notesDone?: boolean;
   /** この手順を作ったときの控えのフォルダ */
   backup: string | null;
   updated_at: string;
@@ -64,8 +66,8 @@ export interface RecordFile {
   unit(key: string): UnitRecord | undefined;
   save(key: string, unit: UnitRecord): Promise<void>;
   addNoteHashes(pairs: readonly [before: string, after: string][]): Promise<void>;
-  /** 直せなかったノートの覚えを入れ替える（同じなら書かない） */
-  setTextsLeft(files: readonly string[]): Promise<void>;
+  /** 単位 keys のノートの文を直し終えたことと、直せなかったノートを覚える */
+  finishNotes(keys: readonly string[], left: readonly string[]): Promise<void>;
 }
 
 /** 記録を読む（ない・壊れていれば空から始める。壊れたものは別の名前で残す。古い名前と新しい名前のフォルダが両方ある形として、実物から手順を作り直せる） */
@@ -110,9 +112,10 @@ export async function openRecord(dataDir: string, now: () => number): Promise<Re
       record.noteHashes = [...(record.noteHashes ?? []), ...pairs];
       return write();
     },
-    setTextsLeft: async (files) => {
-      if (files.join("\n") === (record.textsLeft ?? []).join("\n")) return;
-      record.textsLeft = [...files];
+    finishNotes: async (keys, left) => {
+      if (keys.length === 0 && left.join("\n") === (record.textsLeft ?? []).join("\n")) return;
+      for (const key of keys) record.units[key] = { ...record.units[key], notesDone: true };
+      record.textsLeft = [...left];
       await write();
     },
   };

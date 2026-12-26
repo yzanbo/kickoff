@@ -10,11 +10,15 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 import { sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer";
 import { addFinished, isAbsent, readMark, settleAt } from "./marks";
+import { openRecord } from "./record";
 import type { FolderMoveRun } from "./run";
 
 const FEATURES = ["folderMove", "queue", "trash"] as const;
 
 const KEY = "/ノート";
+
+/** ほかのプロジェクトが、動かすものなしで済ませた置き場 */
+const SETTLED = { now: "2026-01-01T00:00:00.000Z", empty: false, textsDone: true, moved: false };
 
 const unitOf = (projectId: number, over: Partial<FolderMoveUnit> = {}): FolderMoveUnit => ({ project_ids: [projectId], name: "p", state: "pending", reason: "開けません", missing: [], conflicts: [], moved: false, ...over });
 
@@ -161,8 +165,52 @@ test("AI に見せないノートに前の「録音」があれば止める。�
   t.k.db.prepare("DELETE FROM meta WHERE key LIKE 'folder_move:%'").run();
   assert.match(errorOf(await t.createTask("c")), /前の名前のフォルダ「録音」があります/);
   // 同じフォルダを使うほかのプロジェクトが済ませていれば、そこに作られた前の名前のフォルダでは止めない
-  settleAt(t.k.db, 99, dir, [dir, hidden], "2026-01-01T00:00:00.000Z");
+  settleAt(t.k.db, 99, { ...SETTLED, key: dir, roots: [dir, hidden] });
   assert.equal((await t.createTask("c")).status, 201);
+});
+
+test("ほかのプロジェクトが空のまま済ませたフォルダに、あとから前のノートを写し入れたら止める", async () => {
+  const t = start();
+  assert.equal((await t.createTask("a")).status, 201);
+  const dir = tempDir({ real: true });
+  settleAt(t.k.db, 99, { ...SETTLED, key: dir, roots: [dir], empty: true });
+  t.k.db.prepare("UPDATE projects SET note_dir = ? WHERE id = ?").run(dir, t.project.id);
+  fs.mkdirSync(path.join(dir, OLD_TASK_ROOT));
+  assert.match(errorOf(await t.createTask("b")), /前の名前のフォルダ「タスク」があります/);
+});
+
+test("動いている間に済みにするとき、文の直しが残っているフォルダなら、文まで済んだことにしない", async () => {
+  const t = start();
+  assert.equal((await t.createTask("a")).status, 201);
+  const record = await openRecord(tempDir(), () => 0);
+  t.run.record = record;
+  for (const recorded of [true, false]) {
+    const dir = tempDir({ real: true });
+    fs.mkdirSync(path.join(dir, TASK_ROOT));
+    if (recorded) await record.save(dir, { phase: "moved", starts: 0, steps: [], areas: [], before: [], trash: [], conflicts: [], backup: null, updated_at: "" });
+    t.k.db.prepare("UPDATE projects SET note_dir = ? WHERE id = ?").run(dir, t.project.id);
+    assert.equal((await t.createTask("b")).status, 201);
+    const mark = readMark(t.k.db, t.project.id);
+    assert.deepEqual([mark?.dirs.includes(dir), mark?.texts[dir] === undefined], [true, recorded]);
+  }
+});
+
+test("済んだあとで変えたフォルダが、引っ越しの途中なら止める。見つからないだけなら止めない", async () => {
+  const t = start();
+  assert.equal((await t.createTask("a")).status, 201);
+  const dir = tempDir({ real: true });
+  const change = (to: string) => t.k.db.prepare("UPDATE projects SET note_dir = ? WHERE id = ?").run(to, t.project.id);
+  change(path.join(dir, "ない"));
+  assert.equal((await t.createTask("b")).status, 201);
+  const record = await openRecord(tempDir(), () => 0);
+  t.run.record = record;
+  fs.mkdirSync(path.join(dir, TASK_ROOT));
+  change(dir);
+  for (const phase of ["moving", "undoing"] as const) {
+    await record.save(dir, { phase, starts: 1, steps: [], areas: [], before: [], trash: [], conflicts: [], backup: null, updated_at: "" });
+    assert.match(errorOf(await t.createTask("b")), /引っ越しの途中です/);
+  }
+  assert.equal(readMark(t.k.db, t.project.id)?.dirs.includes(dir), false);
 });
 
 test("タスクの記録があるのに空のフォルダに変えたら、止めず、済んだとも覚えない", async () => {

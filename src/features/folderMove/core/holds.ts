@@ -7,7 +7,7 @@ import type { MovedArea } from "@shared/foundation/pathMoves";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { areaDirDecided, type createNoteDirs, type NoteFolderHold } from "@/features/notes/core/index";
-import { readMark, settleAt, settledRoots } from "./marks";
+import { areTextsWaiting, readMark, settleAt, settledRoots } from "./marks";
 import type { FolderMoveRun } from "./run";
 import { hasOldTraces, hasRecords } from "./tops";
 import { unitKeyOf } from "./units";
@@ -83,7 +83,7 @@ export function createMoveHolds(d: MoveHoldsDeps) {
     // タスクや録音の記録があるのに空なら、あとから前のノートを写し入れるかもしれないので、止めずに、覚えもしない
     if (at.empty && hasRecords(d.db, project)) return null;
     // 動かすものがなければ、ここで済んだことにする（フォルダをまだ決めていなければ、決めてから）
-    if (areaDirDecided(project, "notes")) settleAt(d.db, projectId, key, roots, d.now());
+    if (areaDirDecided(project, "notes")) settleAt(d.db, projectId, { key, roots, now: d.now(), empty: at.empty, textsDone: !areTextsWaiting(d.db, key, d.run.record?.unit(key) !== undefined), moved: false });
     return null;
   };
 

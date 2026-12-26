@@ -123,6 +123,8 @@ type Rows = Pick<WorldStores, "db">;
 export const chatRow = (store: Rows, projectId: number, note: string) =>
   store.db.prepare("INSERT INTO chats (project_id, title, provider, permission_mode, status, note_path) VALUES (?, 'c', 'claude', 'default', 'idle', ?)").run(projectId, note);
 export const taskRow = (store: Rows, projectId: number, folder = "0001_a") => store.db.prepare("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, 1, ?, 'spec_writing')").run(projectId, folder);
+export const recordingRow = (store: Rows, projectId: number, place: "notes" | "hidden", note: string) =>
+  store.db.prepare("INSERT INTO meeting_recordings (project_id, place, note_path, state, method, language, model, source) VALUES (?, ?, ?, 'done', 'macos', 'ja', 'm', '{}')").run(projectId, place, note);
 
 /** タスク 1 件と、それを指すチャット */
 export const simpleWorld = (): World =>
@@ -138,8 +140,38 @@ export const notePaths = (w: World): string[] => w.rows().chats.map((r) => (r as
 
 /** 済んだあとで、プロジェクトのノートのフォルダを dir に変える */
 export const changeDir = (w: World, dir: string, projectId = 1) => w.withStores((store) => store.projects.update(projectId, { note_dir: dir }));
+export const markOf = (w: World, projectId = 1) => w.withStores((store) => readMark(store.db, projectId));
 /** 済んだ置き場 */
-export const dirsOf = (w: World, projectId = 1) => w.withStores((store) => readMark(store.db, projectId)?.dirs);
+export const dirsOf = (w: World, projectId = 1) => markOf(w, projectId)?.dirs;
+/** 1 回起動して、単位ごとの結果 */
+export const stateOf = async (w: World, hooks?: FolderMoveOptions["hooks"]) => (await w.run(hooks ? { hooks } : {})).units.map((u) => u.state);
+
+/** 前の名前のタスクが入った別のフォルダ */
+export function oldPlace(w: World, name: string): string {
+  const dir = path.join(w.notesDir, name);
+  write(path.join(dir, "タスク/0001_a/設計.md"), name);
+  write(path.join(dir, "タスク/0001_a/メモ.md"), "[設計](設計.md)");
+  return dir;
+}
+
+/** ノートのフォルダ dir を使うプロジェクトを足す */
+export const addProject = (w: World, name: string, dir: string, fill: (store: WorldStores, id: number) => void = () => {}) =>
+  w.withStores((store) => {
+    const { id } = store.projects.create({ name, repo_path: path.join(w.dataDir, "..", `repo-${name}`), provider: "claude" });
+    store.projects.update(id, { note_dir: dir });
+    fill(store, id);
+    return id;
+  });
+
+/** いまの DB を控えに取る（返す関数で、その控えに戻す） */
+export function keepDb(w: World): () => void {
+  const file = path.join(w.dataDir, DB_FILE);
+  const kept = fs.readFileSync(file);
+  return () => {
+    for (const suffix of ["-wal", "-shm"]) fs.rmSync(file + suffix, { force: true });
+    fs.writeFileSync(file, kept);
+  };
+}
 
 /** name の区切りで止める（crashed なら、強制終了と同じ） */
 export function stopAt(stop: string, { crashed = false, before = () => {} }: { crashed?: boolean; before?: () => void } = {}) {
