@@ -35,7 +35,8 @@
   .tabbed-dialog-body {
     display: grid;
     flex: 1;
-    grid-template-columns: 210px minmax(0, 1fr);
+    /* 行を欄の高さに収める（左の項目が多いと行がダイアログより高くなり、左も右も下が切れて届かない） */
+    grid-template: minmax(0, 1fr) / 210px minmax(0, 1fr);
     min-height: 0;
   }
 
@@ -44,11 +45,13 @@
     flex-direction: column;
     gap: 2px;
     padding: 16px 10px;
+    overflow-y: auto;
     border-right: 1px solid var(--border);
   }
 
   .tabbed-dialog-tab {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 10px;
     height: 34px;
