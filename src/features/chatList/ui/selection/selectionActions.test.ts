@@ -5,7 +5,7 @@ import { makeGroup } from "@shared/groups/testing";
 import { removeKeys } from "@/foundation/ui/hooks/useMultiSelect";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { loadKnownChats } from "@/features/chat/ui/testing";
+import { emptyRead, loadKnownChats } from "@/features/chat/ui/testing";
 import { selectionActions } from "./selectionActions";
 
 installMemoryStorage();
@@ -21,7 +21,7 @@ async function selectedAfter(name: "archive" | "seen" | "remove" | "move", { ans
   await loadKnownChats(PICKED);
   answerConfirm(answer ? false : null);
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    if ((init?.method ?? "GET") === "GET") return Promise.resolve(Response.json([]));
+    if ((init?.method ?? "GET") === "GET") return Promise.resolve(emptyRead(url));
     if (/chats\/3\b/.test(url)) selected = [...selected, 5];
     return Promise.resolve(/chats\/2\b/.test(url) ? Response.json({ error: "作業中です" }, { status: 409 }) : Response.json({ ...makeChat(1), trash_id: "1" }));
   });

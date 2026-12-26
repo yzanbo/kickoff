@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { DEVICE_FORBIDDEN, MOBILE_DISABLED } from "@shared/foundation/api/deviceRefusals";
 import { EMPTY_GROUP_LAYOUT } from "@shared/projects/groups";
 import { makeProjectGroup } from "@shared/projects/testing";
-import { createHostApi, loadProjectGroups } from "./hostApi";
+import { createHostApi, loadProjectGroups, sameAccess } from "./hostApi";
 
 /** いつも同じ答えを返す本体 */
 const hostAnswering = (status: number, body: unknown) => createHostApi({ url: "https://host", token: "t" }, async () => new Response(JSON.stringify(body), { status }));
@@ -22,4 +22,11 @@ test("loadProjectGroups: ほかの失敗は投げる（スマホ連携がオフ�
     throw new TypeError("Network request failed");
   });
   await assert.rejects(loadProjectGroups(offline), TypeError);
+});
+
+test("sameAccess: URL が同じでも、登録し直してトークンが替わったら別の道", () => {
+  const access = { url: "https://host", token: "t" };
+  assert.equal(sameAccess(access, { ...access }), true);
+  assert.equal(sameAccess(access, { ...access, token: "new" }), false);
+  assert.equal(sameAccess(access, { ...access, url: "https://other" }), false);
 });

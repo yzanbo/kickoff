@@ -9,7 +9,7 @@ import { failedTurn } from "./selectors";
 
 /**
  * 失敗した作業の直し方の選択肢（作業中・失敗していなければ null）。モデルの一覧はあとから届くので、届いたら組み立て直す。
- * 記録・選択が変わったときだけ作り直す（チャットの画面の変わる様子に入れ、失敗した作業の終わりの行だけが描き直る）
+ * 記録・選択が変わったときだけ作り直す（ChatColumn が context で配り、失敗した作業の終わりの行だけが描き直る）
  */
 export function useRetryChoices(chatId: number, busy: boolean, options: ChatOptionsState): RetryChoices | null {
   const latest = failedTurn.useFor(chatId);

@@ -108,6 +108,7 @@ export function useDismiss(box: RefObject<HTMLElement | null>, onDismiss: () => 
   }, [box, enabled]);
 
   // 部品は動いたまま画面だけが隠れた（パネルを閉じた・裏のスライドになった）
+  // 残す: 画面が隠れたこと（外から決まる）を、開いているものを持つ側へ知らせる。閉じ方は持つ側ごとに違う
   useEffect(() => {
     if (enabled && !pageVisible) dismiss();
   }, [enabled, pageVisible]);

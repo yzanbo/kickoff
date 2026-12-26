@@ -9,7 +9,7 @@ import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { onAppDialogRequested, openAppDialog, type AppHost } from "@/foundation/ui/shell/points";
 import { openChatTab } from "@/features/chat/ui";
 import { projectInView, useProjects } from "@/features/projects/ui";
-import { useVisibleChildChatsReceiver } from "./childChatsRelay";
+import { startVisibleChildChatsReceiver } from "./childChatsRelay";
 import { ActiveChatsDialog } from "./drafts/ActiveChatsDialog";
 import { watchDraftGroups } from "./drafts/draftGroups";
 import { forgetDraftsOfMissingProjects, moveDraftToProject, openDraft, openDraftSplit } from "./drafts/panelDrafts";
@@ -34,21 +34,22 @@ function runPanelOp(o: PanelOp) {
   else openChatTab(o.chat, { split: o.dir });
 }
 
-function useChatPanelRequests() {
-  useEffect(() => {
-    const offs = [
-      onAppDialogRequested((r) => {
-        if (r.id === "newChat") startNewChat();
-      }),
-      onWindowMessage("panelOp", runPanelOp),
-      onWindowMessage("openSeededChat", (m) => openSeededChat(m.projectId, m.place, m)),
-      watchDraftGroups(),
-    ];
-    return () => {
-      for (const off of offs) off();
-    };
-  }, []);
-  // 消したプロジェクトの下書き（再起動しても残すもの）を片付ける（一覧が届いてから）
+function receiveChatPanelRequests() {
+  const offs = [
+    onAppDialogRequested((r) => {
+      if (r.id === "newChat") startNewChat();
+    }),
+    onWindowMessage("panelOp", runPanelOp),
+    onWindowMessage("openSeededChat", (m) => openSeededChat(m.projectId, m.place, m)),
+    watchDraftGroups(),
+  ];
+  return () => {
+    for (const off of offs) off();
+  };
+}
+
+// 消したプロジェクトの下書き（再起動しても残すもの）を片付ける（一覧が届いてから）
+function useMissingProjectDraftCleanup() {
   const { projects, loaded } = useProjects();
   useEffect(() => {
     if (loaded) forgetDraftsOfMissingProjects(new Set(projects.map((p) => p.id)));
@@ -56,9 +57,10 @@ function useChatPanelRequests() {
 }
 
 export const chatPanelHosts: AppHost[] = [
-  { id: "chatPanel.requests", windows: "main", useEffect: useChatPanelRequests },
+  { id: "chatPanel.requests", windows: "main", start: receiveChatPanelRequests },
+  { id: "chatPanel.missingProjects", windows: "main", useEffect: useMissingProjectDraftCleanup },
   // ツールパネルの別ウィンドウ・画面だけの別ウィンドウは、メインのウィンドウの右の欄で見えている子チャットを受ける（タスクの一覧で目立たせる行に使う）
-  { id: "chatPanel.visibleChildChats", windows: "popout", useEffect: useVisibleChildChatsReceiver },
+  { id: "chatPanel.visibleChildChats", windows: "popout", start: startVisibleChildChatsReceiver },
   // 別ウィンドウでは、そのウィンドウの上に開く
   { id: "activeChats", windows: "both", order: 250, dialog: { id: "activeChats", Dialog: ActiveChatsDialog } },
 ];

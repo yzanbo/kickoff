@@ -41,5 +41,5 @@ export function useTasksOf(projectIds: readonly number[]): (projectId: number) =
   return sourceImpl().useTasksOf(projectIds);
 }
 
-/** タスクのまとまり（タスクなしは外す）へ落としたチャットをつなぐ・外す（サイドバーの見出し・ボードのレーン・タブのまとまりで同じ）。できたチャットを返す */
+/** タスクのまとまり（タスクなしは外す）へ落としたチャットをつなぐ・外す（ボードのレーン・タブのまとまりで同じ）。できたチャットを返す */
 export const dropChatsOnTask = (plan: TaskDropPlan<Chat>, target: TaskDropTarget): Promise<readonly Chat[]> => sourceImpl().drop(plan, target);

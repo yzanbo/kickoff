@@ -1,6 +1,5 @@
 // ツールパネルで画面を見せる関数と、ほかの場所からツールパネル（とその別ウィンドウ・画面だけの別ウィンドウ）の画面で 1 件を開く頼み。
 // 頼みは画面ごとに持ち、中身の部品が受け取って開いたら片付ける（同じ頼みで開き直さない）。別ウィンドウへは知らせで届ける（./toolViewDelivery.ts）
-import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
 import { postToMainWindow } from "@/foundation/ui/navigation/mainWindow";
 import { navigate, parse, routeProjectId } from "@/foundation/ui/navigation/router";
@@ -48,6 +47,12 @@ export function takeToolViewOpenRequest(projectId: number, view: ToolView): void
     next.delete(projectId);
     return next;
   });
+}
+
+/** 見せている画面（view）のほかへの頼みを捨てる（画面の切り替えを、書きかけの確かめでやめた。残すと、あとでその画面を開いたときに勝手に開く） */
+export function dropOtherToolViewRequests(projectId: number, view: ToolView): void {
+  const pending = requests.get().get(projectId);
+  if (pending && pending.view !== view) takeToolViewOpenRequest(projectId, pending.view);
 }
 
 /** そのプロジェクトのその画面への頼み */
@@ -135,7 +140,7 @@ export const toolViewHosts: AppHost[] = [
   {
     id: "projects.toolViewShow",
     windows: "main",
-    useEffect: () => useEffect(() => onWindowMessage("toolViewShow", showRequested), []),
+    start: () => onWindowMessage("toolViewShow", showRequested),
   },
   ...windowDeliveryHosts(requestToolViewOpen),
 ];

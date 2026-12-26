@@ -38,12 +38,12 @@ export interface NotesApi {
   /**
    * ノートのフォルダの中のものを作る・動かす・ゴミ箱へ入れる・見張る（tasks がタスクのフォルダとタスク候補を扱う）。画面の操作と同じ道なので、
    * ノートのチャットの付け替え・一緒にゴミ箱へ入れる・知らせの notes も同じに起きる。置き場はノート（AI に見せないノートは扱わない）。
-   * by は作る・動かす知らせに添える人か AI か（上の機能の中だけの操作なら省く）
+   * by は作る・動かす知らせに添える人か AI か（上の機能の中だけの操作なら省く）。ゴミ箱へ入れるのが人なら、ノートのチャットの作業場所を移す予約を先に取りやめる（ほかは、予約のあるチャットを残す）
    */
   files: {
     create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor | null): Promise<NoteRef>;
     move(project: Project, from: string, to: string, by?: Actor | null): Promise<NoteRef>;
-    trash(project: Project, file: string): Promise<string>;
+    trash(project: Project, file: string, by?: Actor): Promise<string>;
     watch(project: Project): void;
     /** 守るフォルダの中へ作る前に確かめる（フォルダが消えていれば 409 の FOLDER_MISSING。recreate なら新しく作る） */
     ensureFolder(project: Project, folder: string, recreate: boolean): Promise<void>;

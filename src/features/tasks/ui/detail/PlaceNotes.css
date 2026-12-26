@@ -1,0 +1,32 @@
+/* 頼むボタンの［作業場所］の、選んだ行の下の知らせ（features/tasks/detail/PlaceNotes） */
+@layer feature {
+  /* どの行の話か分かるよう、ラジオの分だけ下げる（ブランチの名前の欄と同じ） */
+  .task-place-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-left: 22px;
+  }
+
+  .task-place-notes p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .task-place-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    color: var(--state-needs-input);
+  }
+
+  .task-place-note > svg {
+    flex: none;
+    margin-top: 2px;
+  }
+
+  /* チェックの説明（チェックの分だけ下げる） */
+  .task-place-notes .task-place-carry-note {
+    margin-left: 22px;
+  }
+}

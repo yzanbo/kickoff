@@ -4,6 +4,7 @@ import type { HandoffState, PrepareReason, RestartResumeAction, RestartResumeSta
 import type { MessageMarks } from "@shared/chat/chatEvent";
 import type { Outbox } from "@shared/chat/outbox";
 import type { QueueCommand } from "@shared/chat/queueCommand";
+import type { MoveReservation, ReservedRow, StatusBefore } from "@shared/chat/reservation";
 import type { Attachment, QueuedMessage, QueueGateMeta, RunOptionsPatch, WorkChain } from "@shared/chat/types";
 
 /** 作業の種類（ふつうの指示・手で圧縮する前の圧縮前指示・手で圧縮する実行・圧縮後指示の作業・再開） */
@@ -49,13 +50,13 @@ export interface StoppedAgent {
 }
 
 /**
- * 作業の段階: 作業していない / 送る準備（理由。確かめてから動かし始めるまで・長い準備の間）/ 作業中（種類・「いま」を足す関数・圧縮の様子・
+ * 作業の段階: 作業していない / 送る準備（理由。確かめてから動かし始めるまで・長い準備の間。locked = 予約した移動が会話を写し始めたので、もう取りやめられない）/ 作業中（種類・「いま」を足す関数・圧縮の様子・
  * 止めるよう頼んだか・足している途中の行）/ 作業の終わりにすること（予約した作業場所の移動）が済むのを待つ（then: 済んだら続けること。殻が済んだら settled を渡す）。
  * 作業していない以外はどれも作業中に数える（chats.status は作業していないに戻ったときに結果を書く = 画面とコアが同じ時刻に「終わった」になる）
  */
 export type Phase =
   | { kind: "idle" }
-  | { kind: "preparing"; why: PrepareReason; stopRequested: boolean }
+  | { kind: "preparing"; why: PrepareReason; stopRequested: boolean; locked?: true }
   | { kind: "turn"; id: string; turn: TurnKind; tell: TellGate; compaction: Compaction; stopRequested: boolean; telling: string | null; compactBy: CompactTrigger | null }
   | { kind: "settling"; then: AfterTurn; stopRequested: boolean };
 
@@ -118,10 +119,21 @@ export interface TrustHold {
   awaits: boolean;
 }
 
-/** 1 つのチャットの実行の状態（保存するのは出す箱と一続きの作業だけ） */
+/**
+ * 出す箱から取り出して、発言を記録するまで送っている途中の行（from: 送信待ちの順が来た・預かり・送信待ちの［すぐ送る］）。
+ * 保存する箱には元の列の先頭に戻して書く（machine/sending.ts の savedBoxOf）
+ */
+export interface SendingRow {
+  item: QueuedMessage;
+  from: "queue" | "held" | "picked";
+}
+
+/** 1 つのチャットの実行の状態（保存するのは出す箱・送っている途中の行・一続きの作業だけ） */
 export interface ChatRunState {
   phase: Phase;
   outbox: Outbox;
+  /** 送っている途中の行（なければ null。箱に入れずに新しく送った指示は入らない） */
+  sending: SendingRow | null;
   /** 画面で書き直している行（書き直しを始めた列ごと。預かりの行は、送信待ちへ移っても now に数えたまま。送る順が来ても、書き直しが終わるまでその行から後ろは送らない） */
   editing: Record<Lane, string[]>;
   gates: Gates;
@@ -179,11 +191,29 @@ export interface NewSend {
   chain?: WorkChain;
 }
 
+/** 予約の用意の終わり方（closing = 終了に入ったので、移り終えても頼む文を送らない。取りやめたときの error = 作りかけを片付けられなかった理由。行は残す） */
+export type ReservedEnd =
+  | { how: "moved"; closing: boolean }
+  | { how: "failed"; error: string; fix: MoveReservation["fix"]; before: StatusBefore }
+  | { how: "cancelled"; error: string | null }
+  | { how: "stale"; notice: string };
+
+/** なくなった予約（why: やめた・依頼が古くなった。moved: もう移り終えていた = チャットは移った先に残る） */
+export interface ReservedGone {
+  item: ReservedRow;
+  why: "cancelled" | "stale";
+  moved: boolean;
+  /** 片付けずに外した作りかけの場所（会話に残す文。チャットごと消えるなら、画面のお知らせに出す） */
+  leftover: string | null;
+}
+
 /** 出来事（利用者・API・プロバイダー・殻から。1 件ずつ step に渡す） */
 export type RunEvent =
   /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる。queueBehindExisting なら空きチャットでも待ち行列があれば末尾へ積む。keepWhenHeld なら作業場所の片付け中でも断らずに送信待ちに留める = Kickoff が中から送るもの。fromUser = 人が送ったもので、ノートの準備を待つ間は送信待ちに留める） */
   | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean; queueBehindExisting?: boolean; keepWhenHeld?: boolean; fromUser?: true }
-  /** 送信待ちから出して送る準備をしていた行を、止めるよう頼まれたので送らずに先頭へ戻す（線の位置も合わせる）。作業していないに戻る */
+  /** 送っている途中の行の発言を記録した・送れずに外した（保存する箱からも消える） */
+  | { type: "sending_done" }
+  /** 送る準備をしていた行を、止めるよう頼まれたので送らずに、取り出した列の先頭へ戻す（線の位置も合わせる）。作業していないに戻る */
   | { type: "queue_restore_head"; item: QueuedMessage }
   /** 列を変える（命令を順に applyQueueCommand。now の行は預かりの書き直し・取り消し。1 つでも断られたら、どれも変えない） */
   | { type: "queue"; commands: QueueCommand[] }
@@ -238,6 +268,26 @@ export type RunEvent =
    * 終えた、落ちたときに残る。預かりのままでは、起動したときの確かめに出ず、次に自分で送るまで送る所もない）
    */
   | { type: "park_now" }
+  /** 作業場所を移してから送る予約（決まりは reservationEvents.ts）: 送信待ちの後ろに置く */
+  | { type: "reserve"; item: ReservedRow }
+  /** ［移って始める］［やり直す］［送る］（change: 直した移す先・変更を持っていくか。confirmed: 前の指示が移った先で動くことを確かめた） */
+  | { type: "reserved_start"; id: string; change?: Partial<Pick<MoveReservation, "to" | "from" | "carry">>; confirmed: boolean }
+  /** ［やめる］［送らずに外す］（leave: ［片付けずに外す］で会話に残す文） */
+  | { type: "reserved_cancel"; id: string; leave?: string }
+  /** 用意の進み（段階・作りかけの情報）・会話を写し始めた・移り終えた（DB には、移すのと同じトランザクションでもう書いてある）・用意が終わった */
+  | { type: "reserved_progress"; id: string; patch: Partial<Pick<MoveReservation, "stage" | "work" | "to" | "renamed">> }
+  | { type: "reserved_locked" }
+  | { type: "reserved_moved"; id: string }
+  | { type: "reserved_ended"; id: string; end: ReservedEnd }
+  /** 取りやめた予約の作りかけを片付けた（error: 片付けられなかった理由。失敗と cleanup_failed にして残す。notice: 依頼が古くなって外すときの、会話に残す文。取りやめたのなら null） */
+  | { type: "reserved_cleaned"; id: string; error: string | null; notice: string | null }
+  | { type: "reserved_stale"; id: string; notice: string }
+  /** 移り終えた予約を、いまの信頼の答えで見直す（信頼に変わったら送る・答えを待たない理由に変わったら理由を出して止める） */
+  | { type: "reserved_trust" }
+  /** 送る準備をしていた予約の行: 送らずに残す・チャットの場所が移す先と違う */
+  | { type: "reserved_unsent"; error: string | null }
+  | { type: "reserved_misplaced"; error: string; fix: MoveReservation["fix"]; before: StatusBefore }
+  | { type: "reserved_dropped"; notice: string }
   /** 門を変える（起動したときの確かめ・止まったあとの再開の段取り） */
   | { type: "gates"; patch: Partial<Gates> }
   /** 止めておくかだけを変える（AI の切り替えに失敗した・起動したときの確かめに「止めておく」と答えた） */
@@ -270,7 +320,7 @@ export type Effect =
   | { do: "clear_session" }
   /** 書き直しの持ち時間の待ち（on: 数え直す） */
   | { do: "edit_timer"; lane: Lane; on: boolean }
-  | { do: "record"; kind: "notice" | "error"; message: string }
+  | { do: "record"; kind: "notice" | "error"; message: string; leftover?: true }
   | { do: "reply"; result: SendReply; id: string | null }
   /** 人が送信待ちから消した（remove・clear）、照らし合わせの印のある行（印を登録した機能に知らせる） */
   | { do: "queue_removed"; items: QueuedMessage[] }
@@ -294,7 +344,16 @@ export type Effect =
   /** 作業の終わりにすることを行う（済んだら settled で続ける） */
   | { do: "run_turn_end_tasks" }
   /** 作業の終わりにすることの予約を消す（notice: 移さなかったお知らせを残す） */
-  | { do: "drop_turn_end_tasks"; notice: boolean };
+  | { do: "drop_turn_end_tasks"; notice: boolean }
+  /** 予約した作業場所を用意して移る（済んだら reserved_ended）・途中で止める・取りやめた予約の作りかけを片付ける（済んだら reserved_cleaned） */
+  | { do: "run_reserved"; item: ReservedRow }
+  | { do: "abort_reserved" }
+  | { do: "clean_reserved"; item: ReservedRow; notice: string | null }
+  /** 用意に失敗した（チャットを失敗にして知らせる）・その印を付ける前に戻す */
+  | { do: "reserved_failed"; message: string }
+  | { do: "restore_status"; before: StatusBefore; error: string | null }
+  /** 予約がなくなった（殻は、行を消すのと同じトランザクションで、印を登録した機能に戻させる） */
+  | { do: "reserved_gone"; gone: ReservedGone };
 
 /** step の答え */
 export interface Step {

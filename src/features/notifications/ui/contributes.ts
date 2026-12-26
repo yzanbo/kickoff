@@ -2,6 +2,6 @@
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { notificationsItems, notificationsSection } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
-import { notificationsHost } from "./appHosts";
+import { notificationsHosts } from "./appHosts";
 
-export const contributes = [settingsSections.item(notificationsSection), ...notificationsItems.map((i) => settingsItems.item(i)), appHosts.item(notificationsHost)];
+export const contributes = [settingsSections.item(notificationsSection), ...notificationsItems.map((i) => settingsItems.item(i)), ...notificationsHosts.map((h) => appHosts.item(h))];

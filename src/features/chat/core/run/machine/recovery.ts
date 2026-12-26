@@ -3,11 +3,13 @@
 import type { ReconnectState, ResumeWait } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
 import { marksOf } from "@shared/chat/handoff";
-import { addTop, newMessage, setPaused } from "@shared/chat/outbox";
+import { addTop, newMessage, pauseBehindReserved, setPaused } from "@shared/chat/outbox";
+import { isMoveRow, reservedRowOf } from "@shared/chat/reservation";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
 import { answerRestartQueue, deliverNext, heldByTrust, parkNow, pumpLater, startItem } from "./outbox";
+import { patchReserved, unplaced } from "./reservation";
 import { agentsNote, clockOf, RECOVERY_RULES, resumedNote } from "./recoveryNotes";
-import { chained, isBusy } from "./state";
+import { chained, isBusy, restartGate } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WaitFor, WatchedWait } from "./types";
 
 export type { RecoveryGate };
@@ -42,7 +44,7 @@ function ask(s: ChatRunState, gate: RecoveryGate, env: Env, effects: Effect[]): 
  * 再開した作業は、止まった作業の一続きの作業を引き継ぐ（止まってから作業を動かしていないので、最後に動かした作業 = 止まった作業）
  */
 function resume(s: ChatRunState, gate: RecoveryGate, env: Env, effects: Effect[], counted: boolean): ChatRunState {
-  if (!env.chatFailed || isBusy(s)) return withGate(s, { ...gate, step: { at: "idle" } });
+  if (!env.chatFailed || isBusy(s) || unplaced(s)) return withGate(s, { ...gate, step: { at: "idle" } });
   const next = { ...gate, attempts: gate.attempts + (counted ? 1 : 0), step: { at: "resuming" as const } };
   effects.push({ do: "resume_recovery", reason: gate.reason, agents: Object.entries(gate.agents).map(([agentId, description]) => ({ agentId, description })), chain: s.chain });
   return withGate(s, next);
@@ -64,7 +66,14 @@ function release(s: ChatRunState, keepPaused: boolean, effects: Effect[]): ChatR
   const gate = s.gates.recovery;
   if (!gate) return s;
   if (gate.step.at === "asking") effects.push({ do: "withdraw_ask" });
-  return withGate({ ...s, outbox: gate.holds && keepPaused ? setPaused(s.outbox, true) : s.outbox }, null);
+  return withGate(gate.holds && keepPaused ? holdQueue(s) : s, null);
+}
+
+/** Kickoff が止めていた送信待ちを、止めたままにする。先頭の予約は一時停止では止めないので、待つ理由を付ける（付けないと、動くきっかけも進めるボタンもないまま残る） */
+function holdQueue(s: ChatRunState): ChatRunState {
+  const head = s.outbox.later[0];
+  const held = { ...s, outbox: pauseBehindReserved(s.outbox) };
+  return head && isMoveRow(head) && head.move.stage === "waiting" && head.move.wait === null ? patchReserved(held, head.id, { wait: "stopped" }) : held;
 }
 
 /**
@@ -124,7 +133,7 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
       if (!gate || step?.at !== "asking") return s;
       // 片付け中に「再開する」と答えた: 印が外れるまで待つ（人が答えたので、自動で再開した回数には数えない）
       if (e.allow && env.workplaceHeld()) return withGate(s, { ...gate, attempts: 0, step: { at: "wait", for: { kind: "workplace" }, then: "resume" } });
-      return e.allow ? resume(s, { ...gate, attempts: 0 }, env, effects, false) : withGate({ ...s, outbox: gate.holds ? setPaused(s.outbox, true) : s.outbox }, null);
+      return e.allow ? resume(s, { ...gate, attempts: 0 }, env, effects, false) : withGate(gate.holds ? holdQueue(s) : s, null);
     case "stop_reconnect":
       if (!gate || step?.at !== "wait" || step.for.kind !== "online") return void effects.push({ do: "reject", status: 409, message: "つながるのを待っていません" }), s;
       return withGate(s, { ...gate, step: { at: "idle" } });
@@ -152,9 +161,14 @@ export function recoveryStep(s: ChatRunState, e: Extract<RunEvent, { type: Recov
 function dropWaiting(s: ChatRunState, effects: Effect[]): ChatRunState {
   if (isBusy(s) || s.gates.recovery?.step.at === "resuming") return s;
   s = answerRestartQueue(forgetInterrupted(release(s, true, effects), effects));
+  const reserved = reservedRowOf(s.outbox.later);
+  // やめたので、あとで信頼に変わっても自動では送らない
+  if (reserved?.move.untrusted) s = patchReserved(s, reserved.id, { untrusted: false });
+  if (reserved?.move.wait === null) s = patchReserved(s, reserved.id, { wait: reserved.move.stage === "moved" ? "unsent" : "stopped" });
   // 預かりもまとめて止めるので、前からの「止めておく」は線に置き換えない（自動で送るに戻したとき、預かりのあとでもう一度止まらないように）
-  const outbox = parkNow(s.outbox.paused ? { ...s.outbox, paused: false } : s.outbox);
-  return { ...s, gates: { ...s.gates, workplace: false }, outbox: setPaused(outbox, true) };
+  const wasPaused = s.outbox.paused;
+  const outbox = parkNow(wasPaused ? { ...s.outbox, paused: false } : s.outbox);
+  return { ...s, gates: { ...s.gates, workplace: false }, outbox: wasPaused ? setPaused(outbox, true) : pauseBehindReserved(outbox) };
 }
 
 /**
@@ -182,7 +196,7 @@ function forgetInterrupted(s: ChatRunState, effects: Effect[]): ChatRunState {
   const resume = s.gates.restart;
   if (!resume?.interrupted) return s;
   effects.push({ do: "resume_pending", value: false });
-  return { ...s, gates: { ...s.gates, restart: resume.queued ? { interrupted: false, queued: true } : null } };
+  return { ...s, gates: { ...s.gates, restart: restartGate(false, resume.queued, resume.reserved === true) } };
 }
 
 /**
@@ -195,10 +209,13 @@ function answerRestart(s: ChatRunState, e: Extract<RunEvent, { type: "answer_res
   if (!resume) return s;
   if (resume.interrupted) effects.push({ do: "resume_pending", value: false });
   s = { ...s, gates: { ...s.gates, restart: null } };
+  // 予約は、送るなら順番どおりに、続けるなら続けた作業が最後まで終わったら動く（作りかけは残し、用意に入るときに片付ける）
+  const reserved = reservedRowOf(s.outbox.later);
+  if (reserved?.move.wait === "restarted" && e.action !== "pause") s = patchReserved(s, reserved.id, { stage: "waiting", wait: e.action === "continue" && resume.interrupted ? "stopped" : null });
   if (e.action === "pause" && resume.interrupted) effects.push({ do: "acknowledge_failure" });
   if (e.action === "pause") return resume.queued ? { ...s, outbox: setPaused(s.outbox, true) } : s;
   if (isBusy(s)) return s;
-  if (e.action === "continue" && resume.interrupted) {
+  if (e.action === "continue" && resume.interrupted && !unplaced(s)) {
     // 前回の終了で止まった作業の続きなので、保存しておいた一続きの作業を引き継ぐ
     const item = chained(newMessage(env, restartResumePrompt(e.agents), {}, [], marksOf({ resume_workflows: e.workflows })), s.chain);
     // プロジェクトの信頼で始められなければ、続ける指示を送信待ちのいちばん上に置く（信頼したら、送信待ちより先に送る）

@@ -2,11 +2,12 @@
 // どれもノートの操作の道なので、中のタスク候補の状態・記録・確かめ・ノートのチャットは noteMoved・noteTrashed が付いていかせる
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isSameFileName, joinPath, parentPath } from "@shared/foundation/path";
+import { joinPath, parentPath } from "@shared/foundation/path";
 import type { Actor } from "@shared/foundation/actors";
 import type { Project } from "@shared/projects/types";
 import { candidateNotePath, safeTaskName, TASK_ROOT } from "@shared/tasks/names";
 import { Invalid, NotFound } from "@/foundation/core/errors";
+import { nameOnDisk } from "@/foundation/core/files/diskNames";
 import { createNumbered } from "./candidateNumbering";
 import type { TaskNotes, TaskService } from "./service";
 
@@ -17,20 +18,19 @@ const missing = (heading: string) => new NotFound(`タスク候補のフォル�
 
 export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
   /**
-   * 親 parent（null は直下）の中の、その名前のフォルダの、ディスクに書いてある名前（なければ null。リンクはたどらない。置き場の読み方 scanTaskRoot もリンクを見出しにしない）。
-   * macOS は大文字・小文字や濁点の分け方だけが違う名前でも同じフォルダを開くが、候補があるか（candidateExists）と DB のパスは文字のまま比べるので、渡された文字は使わない
+   * 親 parent（null は直下）の中の、その名前のフォルダの、ディスクに書いてある名前（なければ null。リンクは見出しにしない。置き場の読み方 scanTaskRoot と同じ）。
+   * 候補があるか（candidateExists）と DB のパスは文字のまま比べるので、渡された文字は使わない
    */
   const folderNameIn = async (project: Project, parent: string | null, name: string): Promise<string | null> => {
     const dir = path.join(s.candidateDirOf(project), parent ?? "");
-    if (!(await fs.lstat(path.join(dir, name)).catch(() => null))?.isDirectory()) return null;
-    const names = await fs.readdir(dir);
-    return names.includes(name) ? name : (names.find((n) => isSameFileName(n, name)) ?? name);
+    const found = await fs.lstat(path.join(dir, name)).catch(() => null);
+    return found?.isDirectory() ? nameOnDisk(dir, name) : null;
   };
 
   /**
    * 渡された見出し（タスク候補の中のフォルダ）を、いまあるフォルダの名前に合わせて引く（名前が 1 つもなければ rel は null）。上から 1 つずつ、渡された名前のフォルダが
    * あればそれを使い、なければ使える形にそろえる。Finder で付けた名前（全角の空白・長い名前など）はそろえると変わるので、いつもそろえると、一覧に見えているのと別のフォルダを指す。
-   * 頭が「.」の名前はいつもそろえる（隠しフォルダと、外を指す「..」を使わない）。使える形にできない名前（空白だけ）のフォルダがなければ 404
+   * 頭が「.」の名前はいつもそろえる（隠しフォルダと、外を指す「..」を使わない）。使える形にできない名前（空白・「.」だけ）のフォルダがなければ 404
    */
   const resolve = async (project: Project, heading: string): Promise<{ rel: string | null; exists: boolean }> => {
     let rel: string | null = null;
@@ -53,7 +53,31 @@ export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
     return rel;
   };
 
+  /** 作るフォルダの、親の見出し（渡されたまま。直下なら ""）と、使える形にそろえた名前 */
+  const newFolder = (heading: string): { parentName: string; leaf: string } => {
+    const parts = headingParts(heading);
+    const leaf = safeTaskName(parts.pop() ?? "");
+    if (leaf === null) throw new Invalid("フォルダの名前を入れてください");
+    return { parentName: parts.join("/"), leaf };
+  };
+
+  /** add（numbered でない）が作るフォルダ（親がなければ、それも作られる） */
+  const planned = async (project: Project, heading: string): Promise<string> => {
+    const { parentName, leaf } = newFolder(heading);
+    return joinPath((await resolve(project, parentName)).rel, leaf);
+  };
+
+  /** いまあるフォルダ rel（existing が返したもの）の名前を name に変えたあとのフォルダ（使える形にそろえる。空なら 400） */
+  const renamed = (rel: string, name: string): string => {
+    const leaf = safeTaskName(name);
+    if (leaf === null) throw new Invalid("名前を入れてください");
+    return joinPath(parentPath(rel), leaf);
+  };
+
   return {
+    planned,
+    renamed,
+
     /** 候補を入れる・動かす先のフォルダ（いまあるフォルダならその名前。なければ、使える形にそろえた名前 = 作られる） */
     target: async (project: Project, heading: string): Promise<string | null> => (await resolve(project, heading)).rel,
 
@@ -65,30 +89,25 @@ export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
      * numbered なら、同じ名前があれば番号を付け、途中のフォルダがなければ 404（numbered・createFolder は NewCandidateBody の numbered・create_folder と同じ）
      */
     async add(project: Project, heading: string, actor: Actor, { numbered = false, createFolder = false }: { numbered?: boolean; createFolder?: boolean } = {}): Promise<string> {
-      const parts = headingParts(heading);
-      const leaf = safeTaskName(parts.pop() ?? "");
-      if (leaf === null) throw new Invalid("フォルダの名前を入れてください");
+      // 名前が使えないなら、置き場を作り直すかを聞く前に断る
+      const { parentName, leaf } = newFolder(heading);
       await notes.ensureFolder(project, TASK_ROOT, createFolder);
-      const make = async (parent: string | null, name: string): Promise<string> => {
-        const rel = joinPath(parent, name);
+      const make = async (rel: string): Promise<string> => {
         await notes.create(project, candidateNotePath(rel), { dir: true }, actor);
         s.changed(project, null);
         return rel;
       };
-      const parentName = parts.join("/");
-      if (!numbered) return make((await resolve(project, parentName)).rel, leaf);
+      if (!numbered) return make(await planned(project, heading));
       return s.serial(project.id, async () => {
-        const parent = parts.length > 0 ? await existing(project, parentName) : null;
-        return joinPath(parent, await createNumbered(path.join(s.candidateDirOf(project), parent ?? ""), leaf, "", (name) => make(parent, name)));
+        const parent = parentName !== "" ? await existing(project, parentName) : null;
+        return joinPath(parent, await createNumbered(path.join(s.candidateDirOf(project), parent ?? ""), leaf, "", (name) => make(joinPath(parent, name))));
       });
     },
 
     /** フォルダの名前を変える（name は最後の 1 つの名前。同じ親の中のまま）。変えたあとのフォルダを返す */
     async rename(project: Project, heading: string, name: string, actor: Actor): Promise<string> {
       const rel = await existing(project, heading);
-      const leaf = safeTaskName(name);
-      if (!leaf) throw new Invalid("名前を入れてください");
-      const next = joinPath(parentPath(rel), leaf);
+      const next = renamed(rel, name);
       if (next === rel) return rel;
       await notes.move(project, candidateNotePath(rel), candidateNotePath(next), actor);
       s.changed(project, null);

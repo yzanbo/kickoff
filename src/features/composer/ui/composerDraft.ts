@@ -6,11 +6,14 @@ import { createSignal } from "@/foundation/ui/store";
 import { appendBlock } from "@/features/chat/ui";
 import { mergeAttachments } from "@/features/attachments/ui";
 import { storage } from "./storage";
+import type { WaitingFile } from "./storedDrafts";
 
 export interface DraftValue {
   text: string;
-  /** アップロードできた添付（アップロードの途中のものは入力欄だけが持つ） */
+  /** アップロードできた添付（アップロードの途中のものは draftFiles.ts が持つ） */
   attachments: readonly Attachment[];
+  /** アップロードの途中・失敗した添付（ほかのウィンドウにも見せる店だけが持つ。持たない店は undefined で、書いても残さない） */
+  waiting?: readonly WaitingFile[];
 }
 
 export interface ComposerDraft {
@@ -37,20 +40,20 @@ export function keyedDraft(id: string, make: () => Omit<ComposerDraft, "id">): C
   return draft;
 }
 
-/** 設定（localStorage）に残す下書き（文と、渡せば添付。ほかの入力欄・別ウィンドウの書き換えも知らせる） */
-export function settingDraft(text: Setting<string>, attachments?: Setting<readonly Attachment[]>): ComposerDraft {
-  return keyedDraft(attachments ? `${text.key}\n${attachments.key}` : text.key, () => ({
-    read: () => ({ text: readSetting(text), attachments: attachments ? readSetting(attachments) : NO_ATTACHMENTS }),
+/** 設定（localStorage）に残す下書き（文と添付。添付の残し先がないと、入力欄が読み直すたびに添付が消えるので、必ず渡す。ほかの入力欄・別ウィンドウの書き換えも知らせる） */
+export function settingDraft(text: Setting<string>, attachments: Setting<readonly Attachment[]>): ComposerDraft {
+  return keyedDraft(`${text.key}\n${attachments.key}`, () => ({
+    read: () => ({ text: readSetting(text), attachments: readSetting(attachments) }),
     write: (next) => {
       if (next.text !== undefined) writeSetting(text, next.text);
-      if (next.attachments !== undefined && attachments) writeSetting(attachments, next.attachments);
+      if (next.attachments !== undefined) writeSetting(attachments, next.attachments);
     },
     subscribe: (listener) => {
       const offText = subscribeSetting(text, listener);
-      const offAttachments = attachments ? subscribeSetting(attachments, listener) : undefined;
+      const offAttachments = subscribeSetting(attachments, listener);
       return () => {
         offText();
-        offAttachments?.();
+        offAttachments();
       };
     },
   }));
@@ -85,8 +88,8 @@ export function appendDraft(draft: ComposerDraft, text: string, attachments: rea
   });
 }
 
-/** 書きかけの知らせ（gone = 書きかけごと要らなくなった・moved = 別の残す先へ移した。値は ComposerDraft.id。要約の案など、書きかけに付いて生きるものが読む） */
-export type DraftEvent = { gone: string } | { moved: readonly [from: string, to: string] };
+/** 書きかけの知らせ（gone = 書きかけごと要らなくなった・moved = 別の残す先 into へ移した。値は ComposerDraft.id。要約の案・アップロードの途中の添付など、書きかけに付いて生きるものが読む） */
+export type DraftEvent = { gone: string } | { moved: readonly [from: string, to: string]; into: ComposerDraft };
 
 const draftEvents = createSignal<DraftEvent>();
 
@@ -97,8 +100,8 @@ export const subscribeDraftEvents = (listener: (event: DraftEvent) => void): (()
 export const draftGone = (id: string) => draftEvents.emit({ gone: id });
 
 /** 書きかけを別の残す先へ移したと知らせる */
-export const draftMoved = (from: string, to: string) => {
-  if (from !== to) draftEvents.emit({ moved: [from, to] });
+export const draftMoved = (from: ComposerDraft, into: ComposerDraft) => {
+  if (from.id !== into.id) draftEvents.emit({ moved: [from.id, into.id], into });
 };
 
 /** 書きかけの文と送る前の添付を残さない（作った・終えた・持ち主のチャットを消したとき） */

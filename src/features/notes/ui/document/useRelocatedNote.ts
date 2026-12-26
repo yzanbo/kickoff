@@ -14,6 +14,7 @@ export function useRelocatedNote(projectId: number, area: NoteArea, path: string
   const follow = useEffectEvent((to: string) => {
     if (!isNoteMoving(projectId, area, path)) onRenamed(to);
   });
+  // 残す: 渡した先が、React の外の店（開いているタブ）を移った先へ付け替える
   useEffect(() => {
     if (target !== null) follow(target);
   }, [target]);

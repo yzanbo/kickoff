@@ -11,7 +11,7 @@ import type { CompactTrigger } from "@shared/ai/turnEvents";
 import { NO_COMPACT_MEASURE } from "@shared/chat/contextLimits";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderCallbacks } from "@/features/ai/core/index";
-import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import type { RunnerDeps } from "@/features/chat/core/run/runnerTypes";
 import { recordEvent } from "@/features/chat/core/run/record";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 import { STALE_AFTER_RESULTS } from "@shared/chat/todoList";

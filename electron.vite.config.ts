@@ -7,6 +7,7 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { APP_ENVS } from "./src/foundation/core/system/appEnv";
 import { nativeHelpers } from "./scripts/native-helpers";
 import { unhashedAssets } from "./src/foundation/core/http/rendererCache";
+import { reactCompilerExclude, reactCompilerOptions } from "./scripts/react-compiler.mjs";
 import { reactCompilerReport } from "./scripts/react-compiler-report.mjs";
 import { devServerConnections } from "./scripts/dev-server-connections.mjs";
 import { devTransformCache } from "./scripts/dev-transform-cache.mjs";
@@ -49,18 +50,14 @@ function hashedAssetsOnly() {
 
 // React Compiler（部品・hooks の値と描いた結果を自動で覚え、変わっていない所を描き直さない）。
 // 最適化できなかった部品・hooks は報告にまとめ、許した一覧にないものが増えたらビルドを止める（scripts/react-compiler-report.mjs）。
-// Vitest（vitest.config.ts）には入れない（画面のテストは純粋な関数だけで、通しても確かめるものが増えず遅くなるだけのため）
+// 設定は画面のテスト（vitest.config.ts の組 ui）と同じもの（scripts/react-compiler.mjs）
 const compilerReport = reactCompilerReport({ allowList: "src/app/renderer/react-compiler-skips.json" });
-// React Compiler の設定（logger のほか）。開発の変換の保存の指紋にも入れ、変えたら保存を使わずに変換し直す
-const compilerOptions = {};
-// Babel に通さないもの: node_modules（既定）と、文字として読む ?raw（Mermaid・Office の表示の部品など数 MB のスクリプトを、変換せずにそのまま文字にする）
-const babelExclude = [/[\\/]node_modules[\\/]/, /\?raw$/];
 // 開発（npm run dev）のときだけ、React Compiler の変換の結果を node_modules/.vite/dev-transform に保存し、次の起動で入力が同じなら使う
-// （Vite は変換の結果をメモリにしか持たず、起動のたびに約 2,000 ファイルを変換し直すため。scripts/dev-transform-cache.mjs）。
+// （Vite は変換の結果をメモリにしか持たず、起動のたびに約 2,000 ファイルを変換し直すため。scripts/dev-transform-cache.mjs）。設定も指紋に入れ、変えたら変換し直す。
 // 指紋に入れる版は、変換の結果を左右するパッケージ（React Compiler・Babel・babel の工程・プリセットの持ち主）
-const reactCompiler = devTransformCache(babel({ exclude: babelExclude, presets: [reactCompilerPreset({ ...compilerOptions, logger: compilerReport.logger })] }), {
+const reactCompiler = devTransformCache(babel({ exclude: reactCompilerExclude, presets: [reactCompilerPreset({ ...reactCompilerOptions, logger: compilerReport.logger })] }), {
   packages: ["babel-plugin-react-compiler", "@babel/core", "@rolldown/plugin-babel", "@vitejs/plugin-react"],
-  config: { reactCompilerPreset: compilerOptions, exclude: babelExclude.map(String) },
+  config: { reactCompilerPreset: reactCompilerOptions, exclude: reactCompilerExclude.map(String) },
 });
 
 export default defineConfig({

@@ -4,7 +4,7 @@ import type { ChatCleanupAction } from "@shared/chat/chatCleanup";
 import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { PrCleanupBody } from "@shared/worktrees/contract";
 import { removalNeedsForce } from "@shared/worktrees/removal";
-import { prNoticeRisks, type PrWorktreeAction } from "@shared/worktrees/prNotice";
+import { prNoticeKey, prNoticeRisks, type PrWorktreeAction } from "@shared/worktrees/prNotice";
 
 /** この端末で覚える知らせの数（古いものから捨てる。保管庫の 1 つの値を小さく保つ） */
 export const SEEN_MAX = 40;
@@ -19,6 +19,22 @@ export const prNoticeSeenKey = (n: Pick<WorktreePrNotice, "project_id" | "pr">) 
  */
 export const shouldAutoOpen = (notice: WorktreePrNotice | null, seen: readonly string[], covered = false): notice is WorktreePrNotice =>
   notice !== null && !covered && !notice.cleaning && !seen.includes(prNoticeSeenKey(notice));
+
+/** 開いているボトムシートの知らせの、本体の今のもの（片付いた・片付け中なら null = 閉じる） */
+export const openedNoticeOf = (notices: readonly WorktreePrNotice[], opened: WorktreePrNotice | null): WorktreePrNotice | null =>
+  (opened && notices.find((n) => !n.cleaning && prNoticeKey(n) === prNoticeKey(opened))) ?? null;
+
+/**
+ * 次に開いておく知らせ（描いている間に合わせるので、変わらなければ同じ物を返す）。ひとりでに開くのは、開いた覚えを読み終えてから
+ * （seen が null の間に開くと、前に「あとで」としたものまで開き直す）。本体の今の一覧にない知らせは開かない（開いてすぐ閉じるのを繰り返す）
+ */
+export function nextOpenedNotice(
+  opened: WorktreePrNotice | null,
+  { notices, auto, seen, covered }: { notices: readonly WorktreePrNotice[]; auto: WorktreePrNotice | null; seen: readonly string[] | null; covered: boolean },
+): WorktreePrNotice | null {
+  if (opened) return openedNoticeOf(notices, opened) && opened;
+  return seen !== null && shouldAutoOpen(auto, seen, covered) && openedNoticeOf(notices, auto) ? auto : null;
+}
 
 /** 開いた覚えを足す（新しいものを後ろに。上限を超えたら古いものから捨てる。もうあれば同じものを返す） */
 export function withSeen(seen: readonly string[], key: string): readonly string[] {

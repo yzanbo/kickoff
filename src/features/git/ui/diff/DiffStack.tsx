@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useState, type ReactNode, type RefObject } from "react";
+import { usePendingRequest } from "@/foundation/ui/hooks/usePendingRequest";
 
 /** これより多いときは、初めはファイルを畳んでおく（差分を一度に読み込みすぎない。移る先のファイルだけ開く） */
 const OPEN_ALL_MAX = 20;
@@ -42,16 +43,14 @@ export function DiffStack<F extends { path: string }>({
     requestAnimationFrame(() => scroller.current?.querySelector(`[${pathAttr}="${CSS.escape(path)}"]`)?.scrollIntoView({ block: "start" }));
   };
   // 押したファイルへ移る（一覧が届くのを待つ。同じファイルを押し直したときも focusAt が変わるので移る）
-  const pending = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    pending.current = focusAt;
-  }, [focusAt]);
-  const revealFocus = useEffectEvent((path: string) => reveal(path));
-  useEffect(() => {
-    if (!focus || pending.current === undefined || !files.some((f) => f.path === focus)) return;
-    pending.current = undefined;
-    revealFocus(focus);
-  }, [focus, focusAt, files]);
+  usePendingRequest(focusAt, {
+    apply: () => {
+      if (!focus || !files.some((f) => f.path === focus)) return false;
+      reveal(focus);
+      return true;
+    },
+    data: [focus, files],
+  });
 
   return (
     <>

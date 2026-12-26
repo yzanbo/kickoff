@@ -2,7 +2,7 @@
 import type { Effect } from "@/features/chat/core/run/machine/types";
 import type { Clock } from "@/foundation/core/clock";
 import type { ChatRun } from "./chatRun";
-import type { RunnerDeps } from "./runner";
+import type { RunnerDeps } from "./runnerTypes";
 
 /** 殻が受けるもの（殻を組み立てる runner.ts が時計を決めて渡す） */
 export interface ShellDeps extends RunnerDeps {

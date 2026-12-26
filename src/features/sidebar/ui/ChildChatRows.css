@@ -6,6 +6,12 @@
     margin: 0 0 2px 22px;
   }
 
+  /* 開閉の行（押せるのは中のボタンだけ。進みを塗るときは、字下げの内側の幅いっぱい） */
+
+  .chat-children-head {
+    border-radius: var(--radius-sm);
+  }
+
   .chat-children-toggle {
     display: inline-flex;
     align-items: center;

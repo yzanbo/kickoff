@@ -7,6 +7,7 @@ import type { BusEvent } from "@shared/foundation/contract";
 import { createSerial } from "@shared/foundation/serial";
 import type { Chat } from "@shared/chat/types";
 import { CANDIDATE_FOLDER, TASK_ROOT } from "@shared/tasks/names";
+import type { TaskChatMove } from "@shared/tasks/startDraft";
 import type { Actor } from "@shared/tasks/types";
 import type { ImplWorkplaceResolution } from "@shared/tasks/workplace";
 import type { Clock } from "@/foundation/core/clock";
@@ -18,6 +19,7 @@ import { createGitHubLinkStore } from "./db/githubLinks";
 import { createLinkStore } from "./db/links";
 import { createTaskRecords } from "./db/records";
 import { createReviewStore } from "./db/reviews";
+import { createStartDraftStore } from "./db/startDrafts";
 import { createStepStore } from "./db/steps";
 import { createTaskBranchStore } from "./db/taskBranches";
 import { createTaskStore, type TaskRow } from "./db/tasks";
@@ -35,7 +37,7 @@ export interface TaskNotes {
   dirOf(project: Project): string;
   create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor): Promise<unknown>;
   move(project: Project, from: string, to: string, by?: Actor): Promise<unknown>;
-  trash(project: Project, file: string): Promise<string>;
+  trash(project: Project, file: string, by?: Actor): Promise<string>;
   /** 外での変更も知らせの notes で知らせるよう、ノートのフォルダを見張る */
   watch(project: Project): void;
   /** 守るフォルダが消えていれば 409 で断る（recreate なら新しく作る）。中に作る前に確かめる */
@@ -56,6 +58,8 @@ export interface TaskServiceDeps {
   importChats: ImportChats;
   /** タスクの実装作業場所を解決する（記録済みの有効性検証と過去タスクの補完） */
   implWorkplaceOf(project: Project, task: TaskRow): Promise<ImplWorkplaceResolution>;
+  /** そのチャットの、まだ移っていない予約の移す先（1 件の画面に出す。なければ null） */
+  chatMoveOf(chatId: number): TaskChatMove | null;
   /** ロック（要約に載せる。状態の変更・頼むボタン・AI のツールも、ここから読む） */
   locks: TaskLocks;
   /** 片付けている途中のタスクと前回の結果（途中のタスクを変える操作は、ここで断る） */
@@ -85,6 +89,7 @@ function createServiceCore(deps: TaskServiceDeps) {
   const branchSettings = createTaskBranchSettingsStore(db);
   const branches = createTaskBranchStore(db);
   const waits = createWaitStore(db, clock);
+  const startDrafts = createStartDraftStore(db, clock);
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
   const serial = createSerial<number>();
   // 控えは同じものへの書き込みを順に流す（古い中身があとから書かれないように、前の終わりを待っていまの中身で書く）。書けなくても操作は止めず、残すだけ
@@ -217,6 +222,7 @@ function createServiceCore(deps: TaskServiceDeps) {
     branchSettings,
     branches,
     waits,
+    startDrafts,
     locks: deps.locks,
     closing: deps.closing,
     chatsOf: deps.chatsOf,

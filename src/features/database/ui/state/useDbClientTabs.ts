@@ -4,9 +4,14 @@ import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/database/ui/storage";
 import type { DbClientTabs } from "@/features/database/ui/dbClientTabs";
 
-export function useDbClientTabs(surfaceKey: string): { state: DbClientTabs; update(fn: (s: DbClientTabs) => DbClientTabs): void } {
+export function useDbClientTabs(surfaceKey: string): { state: DbClientTabs; update(fn: (s: DbClientTabs) => DbClientTabs): { before: DbClientTabs; after: DbClientTabs } } {
   const key = storage.settings.tabs(surfaceKey);
   const [state] = useSetting(key);
-  const update = (fn: (s: DbClientTabs) => DbClientTabs) => writeSetting(key, fn(readSetting(key)));
+  const update = (fn: (s: DbClientTabs) => DbClientTabs) => {
+    const before = readSetting(key);
+    const after = fn(before);
+    writeSetting(key, after);
+    return { before, after };
+  };
   return { state, update };
 }

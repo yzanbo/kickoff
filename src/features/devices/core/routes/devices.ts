@@ -50,6 +50,10 @@ export function deviceRoutes({ pairing, devices, tailscaleCli, listen }: DeviceR
       body: pollSchema,
       run: ({ requestId, body }) => pairing.poll(requestId, body.secret),
     },
+    "POST /pairing/requests/:requestId/withdraw": {
+      body: pollSchema,
+      run: ({ requestId, body }) => pairing.withdraw(requestId, body.secret),
+    },
     // ---- 端末 ----
     // 宛先は外に出さない（Device は has_push だけ）
     "PUT /api/devices/self/push": {

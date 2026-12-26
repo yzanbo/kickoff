@@ -15,7 +15,7 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 
 export interface ChatRouteDeps {
-  store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash" | "sessionUse" | "sessionSources" | "restoredSessions" | "settings">;
+  store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash" | "sessionUse" | "sessionSources" | "restoredSessions" | "returnedDrafts" | "settings">;
   bus: Bus;
   /** いまの書きかけの返答（chat の工程 chatDeltaStage が持つ。チャットの詳細の streaming_text） */
   streamingText(chatId: number): string | null;
@@ -34,7 +34,7 @@ export interface ChatRouteDeps {
   /** ほかの Kickoff（製品版と開発版）が使っているセッション（どのチャットも使っていない会話記録の一覧から除く。省けば調べない） */
   sessionsElsewhere?: SessionsUsedElsewhere;
   trashBin: TrashApi;
-  /** 新しいチャットを作って最初の依頼を送る（newChat.ts。new_worktree_branch ならワークツリーも作る） */
+  /** 新しいチャットを作って最初の依頼を送る（newChat.ts。new_worktree_branch なら、ワークツリーの用意ができてから送る） */
   startNewChat: StartNewChat;
   /** ファイルの控え（開いたプロジェクト・チャットの作業場所を前もって控える・巻き戻しでファイルを戻す。取らない設定なら null） */
   fileSnapshots: FileSnapshots | null;

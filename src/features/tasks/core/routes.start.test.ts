@@ -13,7 +13,7 @@ import { TASK_TEXT_MAX, type NewTaskChatBody } from "@shared/tasks/types";
 import type { FeatureName } from "@/foundation/core/feature";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { untilIdle } from "@/features/chat/core/testing";
+import { untilIdle, untilPlaced } from "@/features/chat/core/testing";
 import { errorOf, setup } from "@/app/core/testing/testServer";
 
 function setupStart(features: readonly FeatureName[] = ["tasks"]) {
@@ -146,10 +146,10 @@ test("新しいチャットで頼む: ブランチを書けば本体のいまの
   await confirm(n);
   const res = await newChat(n, { text: "作って", kind: "execute", new_worktree_branch: "task/0001" });
   assert.equal(res.status, 201);
-  const wt = res.body.chat.worktree_path;
-  assert.ok(wt && fs.existsSync(wt));
-  assert.equal(res.body.chat.task?.link, "direct");
-  await untilIdle({ call }, res.body.chat.id);
+  // 用意を待たずに返る（チャットはもうあり、タスクにつながっている）
+  assert.deepEqual([res.body.chat.worktree_path, res.body.chat.task?.link, res.body.detail.task.state], [null, "direct", "impl_step_writing"]);
+  const wt = await untilPlaced({ call }, res.body.chat.id);
+  assert.ok(fs.existsSync(wt));
   assert.equal(provider.lastCwd, wt);
 
   const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
@@ -165,9 +165,7 @@ test("新しいチャットで頼む: いまあるワークツリーのフォル
   const n = await create("設計");
   await confirm(n);
   const ran = await newChat(n, { text: "実行して", kind: "execute", new_worktree_branch: "task/0001" });
-  const wt = ran.body.chat.worktree_path;
-  assert.ok(wt);
-  await untilIdle({ call }, ran.body.chat.id);
+  const wt = await untilPlaced({ call }, ran.body.chat.id);
 
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "impl_review_waiting", via: "menu" } });
   const review = await newChat(n, { text: "レビューして", kind: "review", worktree_path: wt });
@@ -252,9 +250,10 @@ test("実装作業場所: 実行する（実装ステップ作成へ移すとき
   const n1 = await create("WT実装");
   await confirm(n1);
   const ran = await newChat(n1, { text: "実行して", kind: "execute", new_worktree_branch: "task/0001-wt" });
-  const wt1 = ran.body.chat.worktree_path!;
-  assert.deepEqual(ran.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
-  await untilIdle({ call }, ran.body.chat.id);
+  // 作業場所は、移って送るときに記録する（用意の間は、本体と記録しない）
+  assert.equal(ran.body.detail.impl_workplace.recorded, false);
+  const wt1 = await untilPlaced({ call }, ran.body.chat.id);
+  assert.deepEqual((await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 } })).body.impl_workplace, { kind: "worktree", worktree_path: wt1, branch: "task/0001-wt", recorded: true });
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n1 }, body: { state: "impl_review_waiting", via: "menu" } });
   const rev = await newChat(n1, { text: "実装したワークツリーでレビュー", kind: "review", worktree_path: wt1 });
   assert.equal(rev.status, 201);
@@ -278,11 +277,11 @@ test("実装作業場所: 実行する（実装ステップ作成へ移すとき
   // 3. 未記録の過去タスク（impl_workplace_kind = null）の補完
   const n3 = await create("過去WTアーカイブ");
   const cWt = await newChat(n3, { text: "昔WT", kind: "spec_review", new_worktree_branch: "task/0003-legacy" });
-  await untilIdle({ call }, cWt.body.chat.id);
+  const legacy = await untilPlaced({ call }, cWt.body.chat.id);
   await api("PATCH /api/chats/:chatId", { params: { chatId: cWt.body.chat.id }, body: { archived: true } });
   store.db.prepare("UPDATE tasks SET impl_workplace_kind = NULL, impl_worktree_path = NULL WHERE project_id = ? AND number = ?").run(projectId, n3);
   const d3 = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n3 } })).body;
-  assert.deepEqual(d3.impl_workplace, { kind: "worktree", worktree_path: cWt.body.chat.worktree_path, branch: "task/0003-legacy", recorded: false });
+  assert.deepEqual(d3.impl_workplace, { kind: "worktree", worktree_path: legacy, branch: "task/0003-legacy", recorded: false });
 
   // 直結 0 件・未記録の過去タスクは判定不能
   const n4 = await create("直結なし");

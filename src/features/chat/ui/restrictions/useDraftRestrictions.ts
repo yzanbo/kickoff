@@ -29,13 +29,16 @@ export function useDraftRestrictions({
   common,
   provider,
   resetKey,
+  restored,
 }: {
   common: boolean;
   provider: ProviderId;
   resetKey?: string;
+  /** 送って取りやめた新しいチャットの、前の選択（ここから始める） */
+  restored?: ChatRestrictionsBody;
 }): DraftRestrictionsState {
   const settings = useAppSettings().data;
-  const [state, setState] = useState<{ key: string | undefined; override: ChatRestrictionsBody }>({ key: resetKey, override: {} });
+  const [state, setState] = useState<{ key: string | undefined; override: ChatRestrictionsBody }>({ key: resetKey, override: restored ?? {} });
   const override = state.key === resetKey ? state.override : {};
   if (state.key !== resetKey) setState({ key: resetKey, override: {} });
 
@@ -62,7 +65,8 @@ export function useDraftRestrictions({
 export function useDraftRestrictionsPopover(draft: DraftRestrictionsState, permissionMode: PermissionMode, allowNoticeOpen = true) {
   const [state, setState] = useState<{ key: string | undefined; open: boolean }>({ key: draft.resetKey, open: false });
   const open = state.key === draft.resetKey ? state.open : false;
-  if (state.key !== draft.resetKey) setState({ key: draft.resetKey, open: false });
+  // 対象が替わった・変えられなくなったら閉じる（隠すだけだと、変えられるように戻ったとき勝手に開き直す）
+  if (state.key !== draft.resetKey || (open && draft.disabledReason !== null)) setState({ key: draft.resetKey, open: false });
   const setOpen = (next: boolean) => setState({ key: draft.resetKey, open: next });
   const noticeId = useId();
   const canOpen = allowNoticeOpen && draft.disabledReason === null;

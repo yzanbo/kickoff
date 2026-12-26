@@ -7,6 +7,7 @@ import { makeGroup } from "@shared/groups/testing";
 import { answerConfirm } from "@/foundation/ui/testing/askHost";
 import type { PanelTab } from "@/features/panel/ui";
 import type { BucketHead } from "@/features/chatList/ui";
+import { emptyRead } from "@/features/chat/ui/testing";
 import { dropFixture } from "@/features/chatList/ui/testing";
 import { clusterGroupOf, clusterTabDrop, runClusterTabDrop, untaskedSeeds } from "./clusterTabDrop";
 import { OTHER_CLUSTER } from "./tabClusters";
@@ -63,8 +64,8 @@ test("clusterTabDrop: 子チャットのタブは、サイドバーと同じく�
 });
 
 test("clusterTabDrop: 送る前の新しいチャットは作成先のグループを変える（同じ作成先・ほかのプロジェクトは変えない）。チャット以外のタブは移さない", () => {
-  assert.deepEqual(dropDraft(none, g5, { projectId: 1, group: 5 }), { kind: "draft", tabKey: "new:1", groupId: null, groupName: undefined });
-  assert.deepEqual(dropDraft(g5, none, { projectId: 1 }), { kind: "draft", tabKey: "new:1", groupId: 5, groupName: "実装" });
+  assert.deepEqual(dropDraft(none, g5, { projectId: 1, group: 5 }), { kind: "draft", tabKey: "new:1", groupId: null });
+  assert.deepEqual(dropDraft(g5, none, { projectId: 1 }), { kind: "draft", tabKey: "new:1", groupId: 5 });
   assert.equal(dropDraft(none, none, { projectId: 1 }), null);
   assert.equal(dropDraft(g5, { ...none, key: "p2/ungrouped", projectId: 2 }, { projectId: 2 }), null);
   // 下書きが見つからないタブは移さない
@@ -125,7 +126,7 @@ test("untaskedSeeds: タスクから外せる（アーカイブ済みなら戻�
 function recordChanges(): string[] {
   const sent: string[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    if ((init?.method ?? "GET") === "GET") return Promise.resolve(Response.json([]));
+    if ((init?.method ?? "GET") === "GET") return Promise.resolve(emptyRead(url));
     sent.push(`${init?.method} ${url} ${String(init?.body)}`);
     return Promise.resolve(Response.json(makeChat(3)));
   });

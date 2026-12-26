@@ -1,5 +1,5 @@
 import { Activity } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { DRAFT_LOOK } from "@shared/chat/stateLooks";
 import { useChatStates } from "@/features/chat/ui";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
@@ -87,11 +87,10 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
     modal.revealPage();
     openDraft(item.draft);
   }
-  const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go });
   // 選ぶ行を先頭へ戻す（打った言葉・プロジェクトの絞り込み・アーカイブ済みを出すか・並べる状態・まとめ方を変えたとき）。
   // 並べる状態は中身で比べる（Set は描くたびに作り直すので、そのまま比べると ↑↓・ポインタで選んだ行もすぐ先頭へ戻る）
-  const shownKey = [...shownStates].join(",");
-  useEffect(() => nav.setIndex(0), [query, selected, showArchived, shownKey, view.grouping]);
+  const resetKey = JSON.stringify([query, selected, showArchived, [...shownStates], view.grouping]);
+  const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go, resetKey });
   // 入力欄の絞り込みのキー（paletteFilterKeys。既定は Tab / ⇧Tab）でプロジェクトの絞り込みを順に切り替える（ほかのキーは候補の一覧のキー）
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => paletteFilterKey(e, (step) => setProject(cycleProjectFilter(selected, options, step)));
   // チャットの行の ↑↓ の位置（下書きの後ろ）

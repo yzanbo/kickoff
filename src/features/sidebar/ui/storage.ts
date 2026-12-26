@@ -25,7 +25,7 @@ export const storage = defineSettings("sidebar", {
   chatCompact: single(flag(true), { storedAs: "chatList:compact" }),
   /** アーカイブ済みのチャットを出すか（パネルのタブは chatPanel:show-archived で別。ボードのアーカイブの絞り込み（board の見え方）とは連動しない。初めは隠す） */
   showArchivedChats: single(flag(false), { storedAs: "chatList:show-archived" }),
-  /** グループ別・作業場所別のまとまりの見出しに色を付けるか（タスク別は付けない）（パネルのタブのまとまりと同じ色。初めは付ける。chatList の bucketHues.ts） */
+  /** グループ別・作業場所別のまとまりの見出しに色を付けるか（タスクの状態別は付けない）（パネルのタブのまとまりと同じ色。初めは付ける。chatList の bucketHues.ts） */
   bucketColors: single(flag(true), { storedAs: "chatList:bucket-colors" }),
   /** 上の「新しいチャット」の行を出すか（隠しても ⌘N・見出しの＋・右クリックで始められる） */
   newChatShown: flag(true),

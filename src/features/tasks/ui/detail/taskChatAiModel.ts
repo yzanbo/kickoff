@@ -15,10 +15,10 @@ export interface TaskChatAiValues extends ChatOnlyOptions {
   fast_mode: boolean;
 }
 
-/** 送信先または基底値が同じ間だけ有効な編集状態 */
+/** 送信先または基底値が同じ間だけ有効な編集状態（base が null なら、取りやめた予約から戻した値。基底値が届く前に入るので、送信先だけを見る） */
 export interface TaskChatAiEdit {
   key: string;
-  base: TaskChatAiValues;
+  base: TaskChatAiValues | null;
   value: TaskChatAiValues;
 }
 
@@ -45,6 +45,9 @@ export function taskChatAiBaseOf(
   return src ? pickValues(src) : EMPTY_AI_VALUES;
 }
 
+/** 取りやめた予約から戻した値（送信先と、そのとき送った設定から） */
+export const returnedTaskChatAiEdit = (key: string, options: TaskChatOptionsPatch): TaskChatAiEdit => ({ key, base: null, value: { ...EMPTY_AI_VALUES, ...options } });
+
 /**
  * 表示する設定値を求める。
  * 同じ対象かつ基準値（チャット現在値・プロジェクト既定）が変わっていなければ編集中の値を保ち、
@@ -58,7 +61,7 @@ export function resolveTaskChatAiValues(input: {
   provider: ProviderId;
 }): TaskChatAiValues {
   const raw =
-    input.edit !== null && input.edit.key === input.key && sameTaskChatAiValues(input.edit.base, input.base)
+    input.edit !== null && input.edit.key === input.key && (input.edit.base === null || sameTaskChatAiValues(input.edit.base, input.base))
       ? input.edit.value
       : input.base;
   return fitTaskChatAiValues(raw, input.models, input.provider);

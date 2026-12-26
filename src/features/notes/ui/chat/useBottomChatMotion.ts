@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 
 /**
  * ノートのチャットを本文の下に置いたときの開け閉めの動き（NoteChatPane.css の `.chat-bottom.chat-moved`）。
@@ -17,18 +18,14 @@ export function useBottomChatMotion(open: boolean, bottom: boolean) {
     if (!quickEl) return;
     const measure = () => setQuickHeight(quickEl.offsetHeight);
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(quickEl);
-    return () => observer.disconnect();
+    return observeSize(quickEl, measure);
   }, [quickEl]);
-  // 開け閉めしたら、描く前に動きのクラスを付ける（useLayoutEffect なので、付けずに一度描いてしまうことがない）
+  // 開け閉めしたら、描く前に動きのクラスを付ける（描いている間に合わせるので、付けずに一度描いてしまうことがない）
   const [moved, setMoved] = useState(false);
-  const last = useRef({ open, bottom });
-  useLayoutEffect(() => {
-    const prev = last.current;
-    last.current = { open, bottom };
-    if (prev.bottom !== bottom) setMoved(false);
-    else if (prev.open !== open) setMoved(true);
-  }, [open, bottom]);
+  const [last, setLast] = useState({ open, bottom });
+  if (last.open !== open || last.bottom !== bottom) {
+    setLast({ open, bottom });
+    setMoved(last.bottom === bottom);
+  }
   return { quickEl, quickRef, quickHeight, moved: moved && bottom };
 }

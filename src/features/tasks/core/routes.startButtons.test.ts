@@ -8,7 +8,7 @@ import { test } from "vitest";
 import type { FixTaskChatBody, NewTaskChatBody, StartTaskChatBody, TaskDetail, TaskPatch } from "@shared/tasks/types";
 import type { FeatureName } from "@/foundation/core/feature";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
-import { liveOf, untilIdle } from "@/features/chat/core/testing";
+import { liveOf, untilIdle, untilPlaced } from "@/features/chat/core/testing";
 import { errorOf, setup, until, watchTools } from "@/app/core/testing/testServer";
 
 function setupButtons(features: readonly FeatureName[] = ["tasks"]) {
@@ -136,7 +136,7 @@ test("いまあるチャットで頼んだ［仕様レビュー開始］は、�
 });
 
 test("実装後レビュー修正中の［続ける］は移さず、頼んだチャットの作業場所を実装の作業場所に記録する", async () => {
-  const { call, project, create, patch, newChat, addFinding } = setupButtons(["tasks", "worktrees"]);
+  const { call, project, create, detail, patch, newChat, addFinding } = setupButtons(["tasks", "worktrees"]);
   gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
   await create();
   // 修正の状態へ入るには直す指摘が要る（範囲は両方の側。人が足した指摘には ☑ が付く）
@@ -144,11 +144,9 @@ test("実装後レビュー修正中の［続ける］は移さず、頼んだ�
   assert.equal((await patch({ state: "impl_review_fixing", via: "start", impl_workplace: { kind: "main", worktree_path: null } })).status, 200);
   const cont = await newChat({ text: "続けて", kind: "continue", new_worktree_branch: "task/0001-fix" });
   assert.equal(cont.status, 201);
-  const wt = cont.body.chat.worktree_path;
-  assert.ok(wt);
   assert.equal(cont.body.detail.task.state, "impl_review_fixing");
-  assert.deepEqual(cont.body.detail.impl_workplace, { kind: "worktree", worktree_path: wt, branch: "task/0001-fix", recorded: true });
-  await untilIdle({ call }, cont.body.chat.id);
+  const wt = await untilPlaced({ call }, cont.body.chat.id);
+  assert.deepEqual((await detail()).impl_workplace, { kind: "worktree", worktree_path: wt, branch: "task/0001-fix", recorded: true });
 });
 
 test("いまあるチャットに頼む（start-chat）: ボタンの移す先へ移し、頼んだチャットを作業を頼まれたチャットにして作業場所を記録してから送る。ボタンのない状態は断り、直すボタンと実装後レビューは fix-chat・review-chat で頼む", async () => {

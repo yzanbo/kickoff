@@ -8,8 +8,8 @@
 - `core/service.ts`・`summaries.ts`: 芯（店・`sync`・控え・通知・`serial`。一覧・1 件は `serviceViews.ts`）
 - `core/structure.ts`・`candidateFolders.ts`: フォルダ作成・改名・削除・候補追従
 - `core/edits.ts`・`stateEdits.ts`（部品 `stateMoves.ts`・頼むボタン `startMoves.ts`）・`githubLinkEdits.ts`・`proposals.ts`・`chats.ts`: 状態・GitHub・確かめ
-- `core/start.ts`・`workplace.ts`・`requestGate.ts`・`branchSuggest.ts`・`db/`: 依頼と印（`start-chat`・`fix-chat`・`review-chat`）・実装場所・ブランチ案 / 店
-- `core/folders.ts`・`backup.ts`・`pending.ts`・`imports.ts`: 置き場同期・控え・取り込み
+- `core/start.ts`・`workplace.ts`・`requestGate.ts`・`branchSuggest.ts`・`db/`: 依頼と印（`…-chat`）・実装場所・ブランチ案 / 店
+- `core/folders.ts`・`noteFollow.ts`・`backup.ts`・`pending.ts`・`imports.ts`: 置き場の同期・控え
 
 ## 決まり
 

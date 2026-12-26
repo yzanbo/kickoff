@@ -1,12 +1,14 @@
 // 本体のチャット一覧（共通を先頭にプロジェクトごと。グループの見出しで区切り、押すと畳む。回答待ち → 作業中 → 未読 → 最後に動いた順）。押すとチャットへ。
 // いちばん上の「新しいチャット」は共通に作る（送る前に作成先を変えられる）。節ごとに新しいチャット・ターミナル。ワークツリーの PR の印を押すと片付けのボトムシート
 import { useMemo } from "react";
+import { progressOf, progressText } from "@shared/chat/chatProgress";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { WorktreePrNotice } from "@shared/git/types";
 import { isActiveUserProject, isCommonProject } from "@shared/projects/kinds";
 import { Pressable, SectionList, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ChatLabel } from "../../chat/ChatLabel";
+import { ChatProgressFill } from "../../chat/ChatProgressFill";
 import { ProjectGroupHead } from "../../chat/ProjectGroupHead";
 import { PrNoticeMark } from "../../chat/PrNoticeMark";
 import { TaskWaitLine } from "../../chat/TaskWaitMark";
@@ -63,18 +65,23 @@ export default function ChatListScreen() {
         renderSectionFooter={({ section }) =>
           section.project && isCommonProject(section.project) && section.rows.length === 0 ? <Text style={[ui.muted, { paddingHorizontal: 16, paddingVertical: 8 }]}>どのプロジェクトにも属さない相談・調べものはここで。始めたチャットは、ここに並びます。</Text> : null
         }
-        renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`${base}/chat/${item.chat.id}`)} style={({ pressed }) => [{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border }, pressed && { backgroundColor: colors.hover }]}>
-            <View style={ui.row}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TONE_COLORS[STATE_LOOKS[item.state].tone] }} />
-              <ChatLabel chat={item.chat} nameStyle={ui.text} style={{ flexShrink: 1 }} />
-              <RowPrMark notice={prNoticeOf(state.prNotices, item.chat)} onOpen={prSheet.open} />
-              <View style={{ flex: 1 }} />
-              {item.state !== "read" && <Text style={[ui.muted, { color: TONE_COLORS[STATE_LOOKS[item.state].tone] }]}>{STATE_LOOKS[item.state].label}</Text>}
-            </View>
-            <TaskWaitLine task={item.chat.task} />
-          </Pressable>
-        )}
+        renderItem={({ item }) => {
+          // 一覧には親のないチャットだけが並ぶので、チャットに添えた進みをそのまま塗る（子チャットの作業なら、親の行に）
+          const progress = progressOf(item.chat);
+          return (
+            <Pressable accessibilityValue={progress ? { text: progressText(progress) } : undefined} onPress={() => router.push(`${base}/chat/${item.chat.id}`)} style={({ pressed }) => [{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border }, pressed && { backgroundColor: colors.hover }]}>
+              <ChatProgressFill progress={progress} />
+              <View style={ui.row}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TONE_COLORS[STATE_LOOKS[item.state].tone] }} />
+                <ChatLabel chat={item.chat} nameStyle={ui.text} style={{ flexShrink: 1 }} />
+                <RowPrMark notice={prNoticeOf(state.prNotices, item.chat)} onOpen={prSheet.open} />
+                <View style={{ flex: 1 }} />
+                {item.state !== "read" && <Text style={[ui.muted, { color: TONE_COLORS[STATE_LOOKS[item.state].tone] }]}>{STATE_LOOKS[item.state].label}</Text>}
+              </View>
+              <TaskWaitLine task={item.chat.task} />
+            </Pressable>
+          );
+        }}
         ListEmptyComponent={connection.kind === "open" ? <Text style={[ui.muted, { padding: 16 }]}>プロジェクトがありません</Text> : undefined}
         ListFooterComponent={noUserProjects ? <Text style={[ui.muted, { padding: 16 }]}>プロジェクトがまだありません</Text> : undefined}
       />

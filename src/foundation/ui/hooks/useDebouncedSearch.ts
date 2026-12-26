@@ -8,13 +8,14 @@ export function useDebouncedSearch<T>(query: string, search: (query: string) => 
   const [results, setResults] = useState<readonly T[]>([]);
   const [loading, setLoading] = useState(false);
   const run = useEffectEvent((q: string) => search(q));
+  // 空になったら、描いている間に戻す（あとから隠すだけだと、打ち直したときに前の結果が見える）
+  if (!query.trim() && (results.length > 0 || loading)) {
+    setResults([]);
+    setLoading(false);
+  }
   useEffect(() => {
     const q = query.trim();
-    if (!q) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
+    if (!q) return;
     let alive = true;
     setLoading(true);
     const timer = setTimeout(() => {

@@ -73,7 +73,7 @@ export const contributes = [
     order: 10,
     Items: lazyPart<ChatMenuActionProps>(() => import("./chatMenu/TaskChatMenuItems").then((m) => ({ default: m.TaskChatMenuItems }))),
   }),
-  // サイドバー・タブの「タスク別」とボードのタスクのレーンに出すタスクの一覧と、そこへ落としたチャットをつなぐ・外す
+  // タブの「タスク別」とボードのタスクのレーンに出すタスクの一覧（サイドバーの「タスクの状態別」では、下書きのつなぐタスクの状態）と、そこへ落としたチャットをつなぐ・外す
   chatTaskSources.item(chatTaskSource),
   // 決まった名前のフォルダとレビューのファイルを、画面では日本語の名前で見せる
   pathNames.item(taskPathNaming),

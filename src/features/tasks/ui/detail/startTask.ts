@@ -1,24 +1,23 @@
 // 1 件の画面の頼むボタン（状態ごとの並びと移す先は @shared/tasks/startButtons）で頼む: 新しいチャットで始める（コアが最初の作業の前につなぎ、ボタンの移す先へ移す）・
-// いまあるチャットに送る（新しいワークツリーへ移してから。移す・作業を頼まれたチャットを決める・送るはコアのルートが 1 か所でする。作業中なら送信待ちへ）。始めたらチャットを開く
+// いまあるチャットに送る（作業場所を移すなら、移してから送る予約に置く。作業中なら送信待ちへ）。どちらもワークツリーの用意を待たず、すぐチャットを開く（様子はチャットの予約の行に出る）
 import type { Chat } from "@shared/chat/types";
+import type { ReserveMoveBody } from "@shared/chat/reservation";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
+import type { TaskStartDraft } from "@shared/tasks/startDraft";
 import { isFixButton, type StartButton } from "@shared/tasks/startButtons";
 import type { ProviderId } from "@shared/settings/types";
-import type { FixTaskChatResult, ReviewTaskChatResult, StartTaskChatResult, TaskChatOptionsPatch, TaskDetail, TaskSummary } from "@shared/tasks/types";
+import type { ReviewTaskChatResult, StartTaskChatResult, TaskChatOptionsPatch, TaskDetail, TaskSummary } from "@shared/tasks/types";
 import type { TaskWorkplace } from "@shared/tasks/workplace";
 import { confirm, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
-import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
-import { addChat, chatTargetName, chatsApi, checkBusyWorkplace, confirmBusyWorkplace, openChat } from "@/features/chat/ui";
-import { moveChatWorkplace } from "@/features/workplaceMove/ui";
+import { addChat, chatTargetName, checkBusyWorkplace, openChat } from "@/features/chat/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
 import type { StartAt } from "./taskStartModel";
 
 export interface StartNewChatEffects {
   checkBusy: typeof checkBusyWorkplace;
-  confirmBusy(projectId: number, path: string): Promise<boolean>;
   applyDetail(projectId: number, detail: TaskDetail): void;
   invalidateWorktrees(projectId: number): void;
   registerChat(chat: Chat): void;
@@ -27,7 +26,6 @@ export interface StartNewChatEffects {
 
 const DEFAULT_NEW_CHAT_EFFECTS: StartNewChatEffects = {
   checkBusy: checkBusyWorkplace,
-  confirmBusy: confirmBusyWorkplace,
   applyDetail: putTaskDetail,
   invalidateWorktrees: (projectId) => worktreesStore.invalidate(projectId),
   registerChat: addChat,
@@ -36,9 +34,9 @@ const DEFAULT_NEW_CHAT_EFFECTS: StartNewChatEffects = {
 
 /**
  * 新しいチャットで始める（kind = 押したボタンの頼み方。コアがいまの状態のボタンを確かめて移す。at.newWorktree があれば、選んだ元から
- * ワークツリーを作ってそこで。at.worktreePath があれば、いまあるそのワークツリーで）。hasGitWorkplace は本体で始めるときに作業中のチャットを確かめるか
- * （checkBusy: false のときは確認せず本体で始める）。confirmWorktree は、いまあるワークツリーで始めるときに作業中のチャットを確かめるか
- * （［実行する］だけ。直し・続き・レビューは確かめない）。始めたかを返す（やめたら false）
+ * ワークツリーを作ってそこで（用意を待たずに開き、できたら頼む文を送る）。at.worktreePath があれば、いまあるそのワークツリーで）。
+ * checkBusy は、本体で始めるときに、作業中のほかのチャットをダイアログで確かめるか（作業場所の枠に知らせを出すボタンは、確かめない）。
+ * draft は、用意を取りやめたらポップオーバーへ戻す内容。始めたかを返す（やめたら false）
  */
 export async function startInNewChat(
   projectId: number,
@@ -46,22 +44,19 @@ export async function startInNewChat(
   kind: TaskPromptKind,
   text: string,
   at: StartAt,
-  place: { hasGitWorkplace: boolean; initialBranch: string },
-  opts: { checkBusy?: boolean; confirmWorktree?: boolean; provider?: ProviderId; options?: TaskChatOptionsPatch; effects?: Partial<StartNewChatEffects> } = {},
+  opts: { checkBusy?: { initialBranch: string } | null; provider?: ProviderId; options?: TaskChatOptionsPatch; draft?: TaskStartDraft; effects?: Partial<StartNewChatEffects> } = {},
 ): Promise<boolean> {
   const fx = { ...DEFAULT_NEW_CHAT_EFFECTS, ...opts.effects };
   let target = at.newWorktree;
-  // 本体で始めるときは通常は作業中確認を出すが、実装後レビューと、仕様側・設計（文書だけを読み書きする）はそのまま本体で始める
-  if (target === null && at.worktreePath === null && place.hasGitWorkplace && opts.checkBusy !== false) {
-    const choice = await fx.checkBusy(projectId, null, { initialBranch: place.initialBranch, onExisting: "checkout" });
+  if (target === null && at.worktreePath === null && opts.checkBusy) {
+    const choice = await fx.checkBusy(projectId, null, { initialBranch: opts.checkBusy.initialBranch, onExisting: "checkout" });
     if (!choice) return false;
     if (choice !== "here") target = choice;
   }
-  if (at.worktreePath !== null && opts.confirmWorktree && !(await fx.confirmBusy(projectId, at.worktreePath))) return false;
   const body = {
     text,
     kind,
-    ...(target !== null ? { new_worktree_branch: target.branch, new_worktree_base: target.base } : at.worktreePath !== null ? { worktree_path: at.worktreePath } : {}),
+    ...(target !== null ? { new_worktree_branch: target.branch, new_worktree_base: target.base, ...(opts.draft ? { draft: opts.draft } : {}) } : at.worktreePath !== null ? { worktree_path: at.worktreePath } : {}),
     ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
     ...(opts.options !== undefined ? { options: opts.options } : {}),
   };
@@ -109,70 +104,37 @@ export async function reviewInExistingChat(
   return res;
 }
 
-/** 確認の状態から、いまあるチャットで直すボタンの修正を始める（コアが状態を移してから送り、送れたときだけ画面を書き換える） */
-export async function fixInExistingChat(
-  projectId: number,
-  number: number,
-  chatId: number,
-  kind: TaskPromptKind,
-  text: string,
-  effects: FixChatEffects = DEFAULT_FIX_EFFECTS,
-  options?: TaskChatOptionsPatch,
-): Promise<FixTaskChatResult> {
-  const res = await tasksApi("POST /api/projects/:projectId/tasks/:number/fix-chat", {
-    params: { projectId, number },
-    body: { chat_id: chatId, text, kind, ...(options !== undefined ? { options } : {}) },
-  });
-  effects.applyDetail(projectId, res.detail);
-  effects.showChat(res.chat);
-  if (res.result === "queued") effects.notifyQueued(res.chat);
-  return res;
+/** 作業場所を移してから頼むときの、移す先と、取りやめたらポップオーバーへ戻す内容 */
+export interface StartMove {
+  move: ReserveMoveBody;
+  draft?: TaskStartDraft;
 }
 
 /**
- * いまあるチャットに、直すボタンと実装後レビューのほかの頼むボタン（仕様レビュー開始・再レビュー・実行する・［続ける］）で頼む（コアがロックを確かめ、
- * ボタンの移す先へ移し、作業を頼まれたチャットを決めてから送る。送れたときだけ画面を書き換える。断られたらエラーを投げる）
+ * いまあるチャットに、直すボタン（fix-chat）か、直すボタンと実装後レビューのほかの頼むボタン（start-chat）で頼む。コアがロックを確かめ、ボタンの移す先へ移し、
+ * 作業を頼まれたチャットを決めてから送る（move があれば、作業場所を移してから送る予約に置く）。送れたときだけ画面を書き換え、断られたらエラーを投げる
  */
-async function askInExistingChat(
+export async function askInExistingChat(
+  route: "fix-chat" | "start-chat",
   projectId: number,
   number: number,
-  chatId: number,
-  kind: TaskPromptKind,
-  text: string,
-  effects: FixChatEffects,
-  options?: TaskChatOptionsPatch,
+  body: { chat_id: number; text: string; kind: TaskPromptKind; options?: TaskChatOptionsPatch } & Partial<StartMove>,
+  effects: FixChatEffects = DEFAULT_FIX_EFFECTS,
 ): Promise<StartTaskChatResult> {
-  const res = await tasksApi("POST /api/projects/:projectId/tasks/:number/start-chat", {
-    params: { projectId, number },
-    body: { chat_id: chatId, text, kind, ...(options !== undefined ? { options } : {}) },
-  });
+  const res = await tasksApi(`POST /api/projects/:projectId/tasks/:number/${route}`, { params: { projectId, number }, body });
   effects.applyDetail(projectId, res.detail);
   effects.showChat(res.chat);
   if (res.result === "queued") effects.notifyQueued(res.chat);
   return res;
 }
 
-export interface StartChatEffects {
-  /** label = いまあるワークツリーの呼び名（確かめの見出し） */
-  moveWorkplace(chat: Chat, place: WorkplaceChoice, label: string | undefined): Promise<boolean>;
-  applyDetail(projectId: number, detail: TaskDetail): void;
-  showChat(chat: Chat): void;
-  notifyQueued(chat: Chat): void;
-}
-
-const DEFAULT_START_EFFECTS: StartChatEffects = {
-  // いまあるワークツリーは、そこにある実装の続きを頼むために選ぶので、行き先を変えない
-  moveWorkplace: (chat, place, label) => moveChatWorkplace(chat, place, label, { keepPlace: true }),
-  applyDetail: putTaskDetail,
-  showChat: openChat,
-  notifyQueued: (chat) => showToast(`${chatTargetName(chat)}の送信待ちに入れました`),
-};
+/** 移す先（いまのままなら null） */
+const moveOf = (at: StartAt, carry: boolean): ReserveMoveBody | null =>
+  at.newWorktree !== null ? { to: { kind: "new", ...at.newWorktree }, carry } : at.worktreePath !== null ? { to: { kind: "existing", path: at.worktreePath }, carry: false } : null;
 
 /**
- * いまあるチャットに、押したボタン（button）で頼む。at に作業場所があれば、先に新しいワークツリー・いまあるワークツリーへ移す（作業場所を移すいつもの確かめ。
- * worktreeLabel はその見出しに出すワークツリーの呼び名。やめた・移せなかったら送らない）。
- * 直すボタンは fix-chat、実装後レビューは review-chat、ほかは start-chat で、コアがロックを確かめ、状態を移し、作業を頼まれたチャットを決めてから送る
- * （実行する・続けるは頼んだチャットの作業場所を実装の作業場所に記録する。送れたときだけ画面を書き換える）。作業中なら送信待ちに入れる
+ * いまあるチャットに、押したボタン（button）で頼む。at に作業場所があれば、そこへ移してから送る予約に置く（carry = コミットしていない変更も持っていく。
+ * draft = 取りやめたらポップオーバーへ戻す内容）。直すボタンは fix-chat、実装後レビューは review-chat（作業場所は選ばせない）、ほかは start-chat
  */
 export async function startInChat(
   projectId: number,
@@ -181,25 +143,26 @@ export async function startInChat(
   chat: Chat,
   text: string,
   at: StartAt,
-  opts: { options?: TaskChatOptionsPatch; worktreeLabel?: string; effects?: Partial<StartChatEffects> } = {},
+  opts: { options?: TaskChatOptionsPatch; carry?: boolean; draft?: TaskStartDraft; effects?: FixChatEffects } = {},
 ): Promise<boolean> {
-  const fx = { ...DEFAULT_START_EFFECTS, ...opts.effects };
-  let targetChat = chat;
-  const place: WorkplaceChoice | null = at.newWorktree !== null ? { kind: "new", ...at.newWorktree } : at.worktreePath !== null ? { kind: "existing", path: at.worktreePath } : null;
-  if (place !== null) {
-    if (!(await fx.moveWorkplace(chat, place, opts.worktreeLabel))) return false;
-    // moveChatWorkplace は成否のみ返すため、移動後の最新 worktree_path を取得し直してから記録に使う
-    targetChat = (await chatsApi.chatDetail(chat.id, { limit: 1 })).chat;
+  const { options, draft, effects } = opts;
+  if (button.kind === "review") {
+    await reviewInExistingChat(projectId, task.number, chat.id, text, effects, options);
+    return true;
   }
-  const effects: FixChatEffects = { applyDetail: fx.applyDetail, showChat: fx.showChat, notifyQueued: fx.notifyQueued };
-  if (isFixButton(task.state, button.kind)) await fixInExistingChat(projectId, task.number, targetChat.id, button.kind, text, effects, opts.options);
-  else if (button.kind === "review") await reviewInExistingChat(projectId, task.number, targetChat.id, text, effects, opts.options);
-  else await askInExistingChat(projectId, task.number, targetChat.id, button.kind, text, effects, opts.options);
+  const move = moveOf(at, opts.carry ?? false);
+  await askInExistingChat(
+    isFixButton(task.state, button.kind) ? "fix-chat" : "start-chat",
+    projectId,
+    task.number,
+    { chat_id: chat.id, text, kind: button.kind, ...(options !== undefined ? { options } : {}), ...(move ? { move, ...(draft ? { draft } : {}) } : {}) },
+    effects,
+  );
   return true;
 }
 
 /** 実装の作業場所の記録を書き換える（状態を問わず。確かめは呼ぶ側。応答の 1 件を入れる） */
-export async function setImplWorkplace(projectId: number, number: number, workplace: TaskWorkplace, applyDetail: StartChatEffects["applyDetail"] = putTaskDetail): Promise<void> {
+export async function setImplWorkplace(projectId: number, number: number, workplace: TaskWorkplace, applyDetail: FixChatEffects["applyDetail"] = putTaskDetail): Promise<void> {
   applyDetail(projectId, await tasksApi("PUT /api/projects/:projectId/tasks/:number/impl-workplace", { params: { projectId, number }, body: workplace }));
 }
 
@@ -212,7 +175,7 @@ export async function setImplWorkplaceHere(
   number: number,
   workplace: TaskWorkplace,
   label: string,
-  fx: { ask?: (options: ConfirmOptions) => Promise<unknown>; applyDetail?: StartChatEffects["applyDetail"] } = {},
+  fx: { ask?: (options: ConfirmOptions) => Promise<unknown>; applyDetail?: FixChatEffects["applyDetail"] } = {},
 ): Promise<boolean> {
   const ok = await (fx.ask ?? confirm)({
     title: "実装の作業場所を書き換えますか？",

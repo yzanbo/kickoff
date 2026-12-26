@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { onTestFinished, test, vi } from "vitest";
+import { newReservation } from "@shared/chat/reservation";
 import { MEETING_RECORDING_DATA_FOLDER } from "@shared/meetingRecording/types";
 import { TASK_BACKUP_FILE } from "@shared/tasks/names";
 import type { RestoreContext } from "@/foundation/core/feature";
@@ -55,7 +56,7 @@ async function restoredAfter(before: (core: Core) => Promise<void>, after: (core
 const noteDirOf = (core: Core, projectName = "p") => path.join(core.noteFake.defaultDir, projectName);
 
 test("控えのあとに進んだファイルを失わず、控えの時点の途中の仕事を続けない（始めて 3 日たっても）", async () => {
-  const at = { restored: 0, running: 0, archived: 0, queued: 0, choices: "", outside: "", session: "" };
+  const at = { restored: 0, running: 0, archived: 0, queued: 0, reserved: 0, choices: "", outside: "", session: "" };
   const { core, ctx, projectId, lastIds, repairFiles, trashDir, dataDir } = await restoredAfter(
     async (a) => {
       const params = { projectId: a.project.id };
@@ -74,6 +75,9 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
       a.store.chats.setResumePending([at.archived], true);
       a.store.chats.archive(at.archived, true);
       a.k.db.prepare(`INSERT INTO chat_outbox (chat_id, later) VALUES (?, '[{"id":"q1","text":"次の指示"}]')`).run(at.queued);
+      at.reserved = a.store.chats.create({ project_id: a.project.id, title: "移す予約", provider: "claude", status: "completed" }).id;
+      const move = { ...newReservation({ to: { kind: "new", branch: "feat/x", base: null, path: "/w/feat-x", label: "新しいワークツリー（feat/x）" }, from: null, carry: false, new_chat: false, move_only: false }), stage: "made", work: { branch: "feat/x" } };
+      a.k.db.prepare("INSERT INTO chat_outbox (chat_id, later) VALUES (?, ?)").run(at.reserved, JSON.stringify([{ id: "r1", text: "実装して", move }]));
       a.k.db.prepare("INSERT INTO chat_expiry_notices (chat_id, basis, listed_on, seen_days) VALUES (?, '2026-11-01T00:00:00.000Z', '2026-12-01', 6)").run(at.archived);
       // 会議の録音: 区切りが残っているものと、もう片付いたもの
       const recordings = createRecordingStore(a.k.db);
@@ -125,6 +129,9 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
   assert.match(core.store.chats.get(at.running)!.error ?? "", /控えに戻した/);
   assert.equal((core.k.db.prepare("SELECT count(*) AS n FROM chats WHERE resume_pending = 1").get() as { n: number }).n, 0);
   assert.equal(core.store.outbox.get(at.queued)?.paused, true);
+  // 作業場所を移す予約: 作りかけの情報を捨てて待つ（控えのあとに作り終えて使っているワークツリーを、片付けない）
+  const reserved = core.store.outbox.get(at.reserved)?.later[0].move;
+  assert.deepEqual([reserved?.stage, reserved?.wait, reserved?.work], ["waiting", "restarted", null]);
   assert.equal((core.k.db.prepare("SELECT count(*) AS n FROM chat_expiry_notices").get() as { n: number }).n, 0);
 
   // 会議の録音: どちらも続けず、行のない録音は場所を知らせる
@@ -218,11 +225,11 @@ test("AI の置き場で消すのを待つ会話は、戻した時刻から 3 �
 const REPAIRED = ["chats", "chat_outbox", "chat_expiry_notices", "trash_items", "tasks", "meeting_recordings"];
 const AS_IS = [
   "agent_sessions", "candidate_events", "candidate_items", "chat_event_search", "chat_events", "chat_groups", "chat_image_cache", "chat_image_hosts",
-  "chat_provider_handoffs", "chat_provider_sessions", "db_connections", "db_er_layouts", "db_prep_runs", "db_query_history", "devices", "file_snapshots",
+  "chat_provider_handoffs", "chat_provider_sessions", "chat_returned_drafts", "db_connections", "db_er_layouts", "db_prep_runs", "db_query_history", "devices", "file_snapshots",
   "github_ci_notices", "meeting_recording_note_ops", "meta", "note_image_cache", "note_image_hosts", "note_image_scopes", "note_missing_folders", "project_ai_defaults", "project_group_layout", "project_groups", "project_icons",
   "project_trust", "project_trust_mcps", "projects", "restored_sessions", "secrets", "session_cleanup_health", "session_disposals", "session_sources", "settings", "snippet_scopes", "snippets", "task_branch_settings", "task_branches", "task_chats", "task_events",
   "task_fix_record_findings", "task_fix_records", "task_github_links", "task_numbers", "task_prompts", "task_proposals", "task_refs", "task_review_finding_entries",
-  "task_review_findings", "task_review_viewpoints", "task_reviews", "task_step_lists", "task_steps", "task_waits", "task_work_chains", "worktree_bases", "worktree_cleanup_leftovers",
+  "task_review_findings", "task_review_viewpoints", "task_reviews", "task_start_drafts", "task_step_lists", "task_steps", "task_waits", "task_work_chains", "worktree_bases", "worktree_cleanup_leftovers",
   "worktree_pr_dismissals", "worktrees",
 ];
 

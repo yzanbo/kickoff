@@ -1,5 +1,5 @@
 import "./VoiceLocalSetup.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Square, Volume2 } from "lucide-react";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
@@ -13,21 +13,23 @@ import { VOICE_SPEECH_ITEM_NAME } from "@shared/voice/settingsNames";
 /** 試しに読む文（話す言語が英語なら英語） */
 const sampleText = (language: string) => (language === "en" ? "Hello. I will read the AI's replies in this voice." : "こんにちは。この声で AI の返答を読み上げます。");
 
-/** この Mac の声の一覧（Chromium は声の一覧をあとから読み込むので、届いたら読み直す） */
-function useSystemVoices(language: string) {
-  const [voices, setVoices] = useState(() => systemVoices(language));
-  useEffect(() => {
-    const reload = () => setVoices(systemVoices(language));
-    reload();
-    speechSynthesis.addEventListener("voiceschanged", reload);
-    return () => speechSynthesis.removeEventListener("voiceschanged", reload);
-  }, [language]);
-  return voices;
+const onVoicesChanged = (listener: () => void) => {
+  speechSynthesis.addEventListener("voiceschanged", listener);
+  return () => speechSynthesis.removeEventListener("voiceschanged", listener);
+};
+
+/**
+ * この Mac の声の名前の一覧（Chromium は声の一覧をあとから読み込むので、届いたら読み直す）。
+ * getVoices は呼ぶたびに別の配列を返すので、変わったかを比べられるよう、名前をつないだ文字で読む
+ */
+function useSystemVoiceNames(language: string): string[] {
+  const names = useSyncExternalStore(onVoicesChanged, () => systemVoices(language).map((v) => v.name).join("\n"));
+  return names === "" ? [] : names.split("\n");
 }
 
 /** 設定の「音声入力」の読み上げ（音声モード）: 自動読み上げ・この Mac の声・速さと「試しに聞く」 */
 export function VoiceSpeechSettings({ settings, apply }: { settings: AppSettings; apply: (patch: Partial<AppSettings>) => void }) {
-  const voices = useSystemVoices(settings.voice_language);
+  const voices = useSystemVoiceNames(settings.voice_language);
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latestRef = useLatest(settings);
@@ -55,9 +57,9 @@ export function VoiceSpeechSettings({ settings, apply }: { settings: AppSettings
           <span>声</span>
           <select value={settings.voice_tts_voice} onChange={(e) => apply({ voice_tts_voice: e.target.value })}>
             <option value="">話す言語の既定の声</option>
-            {voices.map((v) => (
-              <option key={v.name} value={v.name}>
-                {v.name}
+            {voices.map((name) => (
+              <option key={name} value={name}>
+                {name}
               </option>
             ))}
           </select>

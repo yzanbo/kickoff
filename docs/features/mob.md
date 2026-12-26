@@ -21,14 +21,14 @@
 ## Android のアプリ・iPhone
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| MOB-014 | QR を読んで本体をつなぐ | mobile | M |
+| MOB-014 | QR を読んで本体をつなぐ | mobile | T:lib/pairing,M |
 | MOB-015 | いくつもの本体を切り替える | mobile | M |
 | MOB-016 | チャットの一覧（並びはボードと同じ急ぎの順・先頭は共通・プロジェクトのグループの見出しで畳む） | mobile | T:lib/hostState,lib/closedGroups,lib/hostApi,M |
 | MOB-017 | チャットを読む（子チャットのカード） | mobile | T:childCards |
 | MOB-018 | 送る・伝える・止める | mobile | M |
 | MOB-019 | 承認・質問に答える | mobile | M |
 | MOB-020 | 新しいチャットを始める（上のボタンは共通・作成先を選び直す） | mobile | M |
-| MOB-021 | ターミナルを使う | mobile | M |
+| MOB-021 | ターミナルを使う（切れたら自動でつなぎ直す） | mobile | T:lib/terminalLink,M |
 | MOB-022 | 裏から戻ったら抜けた分を取る | mobile | M |
 | MOB-023 | APK を作って配る | mobile | M |
 | MOB-024 | ノート・子チャット・添付を使う（一部） | 土台:core | M |
@@ -36,5 +36,6 @@
 | MOB-027 | スマホで数式と図を描く | mobile | M |
 | MOB-026 | iPhone のブラウザから使う（一部） | devices | T:devices/pairing |
 | MOB-028 | PR の印から片付けのボトムシートを開く（1 回だけひとりでに開く・結果はプッシュ） | mobile | T:lib/prCleanup |
+| MOB-031 | 作業場所を移す予約を見る・［移って始める］［やり直す］［送る］［やめる］［片付けずに外す］（予約する・移す先を直すのはパソコンだけ）。始まる前にやめた新しいチャットの書きかけは「新しいチャット」の欄に残す | mobile | T:reservationView,lib/drafts,M |
 | MOB-029 | 入力欄の文を要約する | mobile | M |
 | MOB-030 | タスクの完了待ちを見る（一覧は 2 行目に文、会話は名前の下の印から相手・状態・理由のシート。待ちを知らない本体では出ない） | mobile | T:chatWaits,M |

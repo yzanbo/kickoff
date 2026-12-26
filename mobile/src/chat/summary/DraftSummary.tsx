@@ -50,9 +50,9 @@ export function SummaryProposal({ s }: { s: DraftSummaryState }) {
 /** 入力欄のすぐ下の要約の行と、「元に戻す」の知らせ・失敗の文 */
 export function SummaryRow({ s }: { s: DraftSummaryState }) {
   const [sheet, setSheet] = useState(false);
-  const disabled = s.waiting || s.blockReason !== null || !s.client;
+  const disabled = s.waiting || s.blockReason !== null || !s.session;
   // AI が分からない（プロジェクトが読めない）ときは ▾ も押せない（シートの既定の AI が決まらないため）
-  const pickDisabled = s.waiting || !s.client || s.provider === null;
+  const pickDisabled = s.waiting || !s.session || s.provider === null;
   return (
     <View style={{ gap: 4 }}>
       <View style={[ui.row, { gap: 6 }]}>

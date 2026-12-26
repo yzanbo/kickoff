@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
 import { reportFailure } from "./ask";
 
 /** コピーしたことを見せておく時間 */
@@ -9,11 +10,8 @@ const COPIED_MS = 1500;
  * 失敗はお知らせで出す。見せている間に外した・またコピーしたら、前のタイマーは消す
  */
 export function useCopied(): { copied: boolean; copy: (write: () => Promise<void>) => void } {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return { copied, copy: (write) => void write().then(() => setCopied(true), reportFailure("コピーできませんでした")) };
+  // 見せている回（0 は見せていない）。続けてコピーしたら、初めから数え直す
+  const [shown, setShown] = useState(0);
+  useTimeout(() => setShown(0), shown > 0 ? COPIED_MS : null, shown);
+  return { copied: shown > 0, copy: (write) => void write().then(() => setShown((n) => n + 1), reportFailure("コピーできませんでした")) };
 }

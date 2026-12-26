@@ -1,6 +1,5 @@
 // Docker の画面の「DB で開く」の受け手（open({ kind: "dockerDb" })。行き先の型は docker の useOpenDockerDb.ts が足す）:
 // 登録済みの同じ DB ならその接続を選び、なければ取り込みの画面をその案を選んだ形で開く（ツールパネルの DB で）
-import { useEffect } from "react";
 import type { DockerDbTarget } from "@shared/database/types";
 import { request, withQuery } from "@/foundation/ui/api/http";
 import { reportFailure } from "@/foundation/ui/kit/ask";
@@ -52,12 +51,8 @@ export const dockerDbTarget: OpenTargetHandler<"dockerDb"> = {
 export const dockerDbHost: AppHost = {
   id: "database.dockerDb",
   windows: "both",
-  useEffect: () =>
-    useEffect(
-      () =>
-        onWindowMessage("dbClientRequest", (m) => {
-          if (drawsToolPanel()) requestDbClient(m.surfaceKey, m.request);
-        }),
-      [],
-    ),
+  start: () =>
+    onWindowMessage("dbClientRequest", (m) => {
+      if (drawsToolPanel()) requestDbClient(m.surfaceKey, m.request);
+    }),
 };

@@ -1,5 +1,6 @@
 import { Paperclip, SquarePen } from "lucide-react";
 import { useMemo } from "react";
+import { DraftLabel } from "@/features/chat/ui";
 import { itemProps, startDraftDrag } from "@/features/chatList/ui";
 import { draftRowClass } from "./chatRowClass";
 import { draftTitleOf, hasDraftAttachments, openDraft, useAllDrafts, useDraftMenu, useDraftSelected, type PlacedDraft } from "@/features/chatPanel/ui";
@@ -27,7 +28,7 @@ export function DraftRows({ drafts }: { drafts: readonly PlacedDraft[] }) {
   );
 }
 
-/** 下書きの 1 行（チャットの行の並びの中にも置ける。手動の並びでタブの位置に合わせるとき） */
+/** 下書きの 1 行（タスクから始めたものは、名前の前にタスクの番号。チャットの行の並びの中にも置ける。手動の並びでタブの位置に合わせるとき） */
 export function DraftRow({ draft }: { draft: PlacedDraft }) {
   const { open: openMenu, rename, nameInput, item, menu } = useDraftMenu(draft);
   const selected = useDraftSelected(draft);
@@ -61,7 +62,7 @@ export function DraftRow({ draft }: { draft: PlacedDraft }) {
         {/* チャットの行と同じ中身（状態の印の代わりに鉛筆） */}
         <ChatRowFace
           mark={slot}
-          title={draftTitleOf(draft)}
+          title={<DraftLabel name={draftTitleOf(draft)} task={draft.task ?? null} />}
           after={hasDraftAttachments(draft) && !draft.text.trim() && <Paperclip size={12} aria-label="添付あり" />}
           pinned={draft.pinned}
           time={<span className="chat-row-time">下書き</span>}

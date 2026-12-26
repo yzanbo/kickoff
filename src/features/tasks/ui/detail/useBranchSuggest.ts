@@ -31,6 +31,8 @@ export interface UseBranchSuggestInput {
   statuses: readonly ProviderStatus[] | undefined;
   /** 共通プロジェクトのときはプロジェクト設定の読み込み・表示を抑止する */
   common: boolean;
+  /** 取りやめた予約から戻した名前（なければ null） */
+  returned?: { prefix: TaskBranchPrefixChoice; suffix: string } | null;
 }
 
 /**
@@ -44,12 +46,13 @@ export function useBranchSuggest({
   onePushProvider,
   statuses,
   common,
+  returned = null,
 }: UseBranchSuggestInput) {
   const settingsState = useTaskBranchSettings(common ? undefined : projectId);
   const projectSettings = settingsState.data ?? DEFAULT_TASK_BRANCH_SETTINGS;
   const aiCanEdit = projectSettings.ai_can_edit_prefix;
 
-  const [draft, setDraft] = useState<{ prefix: TaskBranchPrefixChoice; suffix: string } | null>(null);
+  const [draft, setDraft] = useState<{ prefix: TaskBranchPrefixChoice; suffix: string } | null>(returned);
   const effective = draft ?? initialBranchParts(taskNumber, usedBranches, projectSettings.default_prefix);
   const prefix = effective.prefix;
   const suffix = effective.suffix;

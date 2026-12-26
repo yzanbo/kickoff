@@ -316,7 +316,7 @@ scripts/  docs/    道具と文書
 | タスク関連ウィンドウ | `taskRelated`・`TaskOpenScope` | 1 件の画面で押したもの |
 | ブランチの名前の案 | `suggestTaskBranch`・`aiTaskBranch` | ［実行する］で AI に考えてもらう新しいワークツリーの名前（task/0095-英語） |
 | 接頭辞 / AI編集可・AI編集不可 / 1 プッシュ・提案に使う AI | `TASK_BRANCH_PREFIXES` / `ai_can_edit_prefix` / `askDefault` | ブランチ名の左端（8 候補と「なし」）/ AI が接頭辞を変えてよいか / ［AI に考えてもらう］で軽い設定に 1 回聞く・聞く AI |
-| タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
+| タスク別 / タスクの状態別 / タスクなし | まとめ方 `task` / `taskState` / `untasked` | タスク / その状態で分ける / つながりなし |
 | 状態ごとの一覧 / そのまとめ方 | `ActiveChatsList` / `ActiveChatsGrouping` | 作業中・回答待ち・未読・失敗のチャットの一覧（⇧⌘A と見出しの組の下に置く）/ まとめない・プロジェクト別・タスク別 |
 | 組 / 範囲 / 状態のタブ | `StateScopeGroup` / `ActiveScope` / `StateTabs` | 見出しの範囲（このプロジェクト・すべて）ごとの状態の数のまとまり / 数えて並べるプロジェクト / 組の下の一覧で状態を 1 つ選ぶタブ |
 | 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 頼むボタン・直すボタンで送る文のもと（7 種。⚙ で直す）/ そこから作り、直して送る文 |

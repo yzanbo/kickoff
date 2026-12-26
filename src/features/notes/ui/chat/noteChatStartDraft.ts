@@ -54,7 +54,7 @@ export function moveNoteDrafts({ projectId, area, from, to, toProjectId = projec
   for (const key of storedIds(storage.settings.chatStartDraft)) {
     const next = movedStartKey(key, move);
     if (next === null || next === key) continue;
-    if (keepsStartDraft(toArea)) draftMoved(startDraftOfKey(key).id, startDraftOfKey(next).id);
+    if (keepsStartDraft(toArea)) draftMoved(startDraftOfKey(key), startDraftOfKey(next));
     else draftGone(startDraftOfKey(key).id);
   }
   for (const family of START_FAMILIES) moveIds(family, move, keepsStartDraft(toArea));

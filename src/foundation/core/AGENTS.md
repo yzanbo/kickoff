@@ -8,7 +8,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`・`drawioEditorPage.ts`（閉じた枠。Mermaid・draw.io）・`fileStream.ts`（流す。Range に 206）
 - `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）・先に答える `answerInTime`
 - `system/`: `runCommand`・`streamCommand`・`paths.ts`（`toApiPath`・字面と実体 `pathAndReal`・それで中か `isInsideAnyLoose`）・`appEnv.ts`・`stallWatch.ts`・`childProcesses.ts`・同時に流す数 `limiter.ts`。`platform/`: `HostPlatform`（macOS は `macos/`）
-- `workplace/`（git・ワークツリー・`bases.ts`・`carry*.ts`・`folderState.ts`。`prunable`・`folder_missing` は不可 = `isUsableWorktree`）・`files/`（`folderFiles`。別ディスクへも `movePath`）・`shell/shellWords.ts`・`watch/`（`Poller`・`Lease`・`DirWatcher`）・`host/`（RPC）
+- `workplace/`（git・ワークツリー・`bases.ts`・`carry*.ts`・`folderState.ts`。`prunable`・`folder_missing` は不可 = `isUsableWorktree`）・`files/`（`folderFiles`・`nameOnDisk`。別ディスクは `movePath`）・`shell/shellWords.ts`・`watch/`（`Poller`・`Lease`・`DirWatcher`）・`host/`（RPC）
 - `testing/`: `memoryDb`・`until`・`manualClock`・`tempDir`・`gitRepo`・`sse`・`testClient`・`quietShell`・`record`
 
 ## 決まり
@@ -18,7 +18,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - 読み書きは表ごとの店（機能の `core/db/<表>.ts`）を通し、ルートで SQL を書かない。変える操作は `onChange` で知らせる（秘密の値は知らせない）。
 - ルートは機能の取り決めを `implement.ts` で受けて `CoreFeature.routes` で出す。本文とクエリは zod で確かめる。失敗は `errors.ts` のものを投げ包み直さない（外は `.catch(asInvalid)`）。
 - 応答は、変えたら変えたあとの資源・作ったら 201・待たずに始めたら 202・返すものがなければ 204。API・SSE の形は足すだけ（壊すなら `API_VERSION` を上げる）。
-- 外部コマンドは `runCommand`（`execFileAsync` を直に使わない）。git・gh は聞かれても待たない（`nonInteractiveEnv()`）。OS ごとの違いは `HostPlatform` に関数を足す。
+- 外部コマンドは `runCommand`（`execFileAsync` は使わない）。git・gh は聞かれても待たない（`nonInteractiveEnv()`）。OS ごとの違いは `HostPlatform` に関数を足す（`cutOff.ts` は例外）。
 - API・SSE・DB に出す相対パスの区切りはいつも「/」（`toApiPath`）。
 - SSE の種類は `@shared/<機能>/events.ts` に足す（端末に届けるなら `access: "device"`）。設定は `k.settings.get` が既定とまぜ（知らないキーは捨てる）、`update` は送ったキーだけ変える。
 - AI の操作ツールは `defineAiTool` で作り、組 `AiToolGroup` を `CoreFeature.aiTools` で出す。`autoAllow` は承認をツールの中で行う・読むだけのもの。権限モードによらず聞くものはツールの中で `turn.ask`。使い方とデータを信頼しないことは組の `instructions`（作業によって足す文は `(turn) => …` で。ツールを出さず文だけの組を作らない）。
@@ -26,7 +26,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 ## 落とし穴
 - 終わるときの順: 裏の仕事 `lingering` を待つ → `stopPhase: "first"` → 流れ続けている外部コマンド → 残りの機能を作った順の逆 → `bus.flush` → HTTP → DB（`serve.ts`）。
 - 知らない版の DBは開かずに止まる（WAL にする前に `inspectSchema` が投げる）。
-- `chat_delta` はほかの知らせより先に流す（`@/features/chat/core/deltaStage.ts`）。どの購読者から見ても順が同じになるよう `Bus` 1 本。
+- `chat_delta` はほかの知らせより先に流す（`@/features/chat/core/deltaStage.ts`）。順が同じになるよう `Bus` 1 本。
 - 子のプロセスは `reportChildProcess` で知らせる（コアが落ちたらメインが止める）。重い同期の処理は `timed` / `noteSync` で名前を付ける。
 - `/api/*` は認証より前に、Origin が本体と違う書き換え・WebSocket を 403、本文 `MAX_BODY_BYTES` 超えを 413 で断る（`http/app.ts`）。JSON の本文は content-type を確かめる（`jsonBody`）。
 - MCP のルートは `/api/*` の認証の外で、実行ごとの鍵だけを受ける（違えば 401）。鍵は環境変数で渡さない（AI が Bash で読めない）。終わったら失敗でも鍵を捨てる。

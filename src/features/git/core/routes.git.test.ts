@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo, bareRemote, cloneOf, commitFile, changedRepo } from "@/foundation/core/testing/gitRepo";
 import { gitLog } from "./history";
-import { chatOf } from "@/features/chat/core/testing";
+import { chatOf, untilPlaced } from "@/features/chat/core/testing";
 
 test("Git の変更の API（状態・ファイルごとの差分・ステージ・元に戻す・コミット・プッシュ）", async () => {
   const ctx = setup({ features: ["git", "files", "worktrees"] });
@@ -176,9 +176,8 @@ test("チャットの作業場所: 新しいワークツリーを作って、そ
   // 新しいワークツリー
   const created = await call("POST", `/api/projects/${project.id}/chats`, { text: "並行で", new_worktree_branch: "feat/a" });
   assert.equal(created.status, 201);
-  const worktree = created.body.worktree_path;
+  const worktree = await untilPlaced(ctx, created.body.id);
   assert.ok(worktree.endsWith(path.join(`${path.basename(fs.realpathSync(repo))}-worktrees`, "feat-a")));
-  await until(async () => (await chatOf(ctx, created.body.id)).status === "completed");
   assert.equal(provider.lastCwd, worktree);
 
   // いまあるワークツリーを選ぶ・知らないフォルダは断る
@@ -224,20 +223,20 @@ test("チャットの作業場所: 新しいワークツリーを作って、そ
 
   // エディタタブの履歴から消したときも、チャットは本体に戻る（ブランチの名前は残す）
   const other = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "別の作業", new_worktree_branch: "feat/b" } })).body;
-  await until(async () => (await chatOf(ctx, other.id)).status === "completed");
-  assert.equal((await call("POST", `/api/projects/${project.id}/git/worktrees/remove`, { path: other.worktree_path })).status, 200);
+  const otherWorktree = await untilPlaced(ctx, other.id);
+  assert.equal((await call("POST", `/api/projects/${project.id}/git/worktrees/remove`, { path: otherWorktree })).status, 200);
   assert.deepEqual(await chatOf(ctx, other.id).then((c) => [c.worktree_path, c.branch]), [null, "feat/b"]);
 
   // アプリの外でフォルダを消したワークツリー: 続きを送ると分かる文で失敗し、片付けると Git の記録を消してチャットは本体に戻る
   const gone = (await call("POST", `/api/projects/${project.id}/chats`, { text: "消える所", new_worktree_branch: "feat/c" })).body;
-  await until(async () => (await chatOf(ctx, gone.id)).status === "completed");
-  fs.rmSync(gone.worktree_path, { recursive: true, force: true });
+  const goneWorktree = await untilPlaced(ctx, gone.id);
+  fs.rmSync(goneWorktree, { recursive: true, force: true });
   // フォルダが消えた作業場所の Git の操作は 404（「Git で管理されていません」と紛らわしく出さない）
-  assert.equal((await call("GET", `/api/projects/${project.id}/git/status?worktree=${encodeURIComponent(gone.worktree_path)}`)).status, 404);
+  assert.equal((await call("GET", `/api/projects/${project.id}/git/status?worktree=${encodeURIComponent(goneWorktree)}`)).status, 404);
   assert.equal((await api("POST /api/chats/:chatId/messages", { params: { chatId: gone.id }, body: { text: "続き" } })).status, 200);
   await until(async () => (await chatOf(ctx, gone.id)).status === "failed");
   assert.match((await chatOf(ctx, gone.id)).error ?? "", /作業場所のフォルダが見つかりません/);
-  assert.equal((await call("POST", removeUrl, { path: gone.worktree_path, delete_branch: true })).status, 200);
+  assert.equal((await call("POST", removeUrl, { path: goneWorktree, delete_branch: true })).status, 200);
   assert.deepEqual(await chatOf(ctx, gone.id).then((c) => [c.worktree_path, c.branch]), [null, "feat/c"]);
 });
 

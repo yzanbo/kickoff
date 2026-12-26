@@ -76,10 +76,8 @@ export function GitCommandPalette({ anchor, ops, onClose }: { anchor: RefObject<
     onClose();
     void c.run();
   };
-  const nav = useRovingList({ mode: "activeDescendant", keys: commands, onPick: pick });
-  const { setIndex } = nav;
   // 絞り込みを変えたら、いちばん上を選び直す
-  useEffect(() => setIndex(0), [query, setIndex]);
+  const nav = useRovingList({ mode: "activeDescendant", keys: commands, onPick: pick, resetKey: query });
   useEffect(() => inputRef.current?.focus(), []);
 
   return (

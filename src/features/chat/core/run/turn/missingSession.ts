@@ -4,7 +4,7 @@ import type { ProviderTurnResult } from "@/features/ai/core/index";
 import { NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { errorMessage } from "@shared/foundation/errors";
 import { appendSections } from "@/features/chat/core/prompt/compose";
-import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import type { RunnerDeps } from "@/features/chat/core/run/runnerTypes";
 import type { TurnKind } from "@/features/chat/core/run/machine/types";
 import { prepareTranscriptHandoff, transcriptHandoffData } from "@/features/chat/core/transcriptHandoffPrepare";
 import type { TurnContext, TurnRun } from "./contributor";

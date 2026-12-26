@@ -4,7 +4,7 @@ import type { WorktreeRemovalInfo } from "@shared/git/types";
 import { makeWorktreePrNotice } from "@shared/git/testing";
 import { makeChat } from "@shared/chat/testing";
 import { applyHostEvent, emptyHostState, prNoticeOf } from "./hostState";
-import { cleanupBodyOf, parseSeen, prNoticeSeenKey, riskConfirmText, SEEN_MAX, shouldAutoOpen, withSeen, type PrCleanupChoice } from "./prCleanup";
+import { cleanupBodyOf, nextOpenedNotice, openedNoticeOf, parseSeen, prNoticeSeenKey, riskConfirmText, SEEN_MAX, shouldAutoOpen, withSeen, type PrCleanupChoice } from "./prCleanup";
 
 const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, detached_commits: 0, changes_unknown: false, commits_unknown: false, pushed: true, has_remote: true, moving_from: null, db_connections: [], terminals: [], ...patch });
 const choice: PrCleanupChoice = { worktreeAction: "both", chatAction: "archive", downVolumes: true, dropConnections: false, closeTerminals: false };
@@ -26,6 +26,22 @@ test("ひとりでに開くのは、この端末でまだ開いていない・�
   assert.equal(shouldAutoOpen({ ...n, cleaning: true }, []), false);
   assert.equal(shouldAutoOpen(null, []), false);
   assert.equal(shouldAutoOpen(n, [], true), false, "ほかのシートを出している間は待つ");
+});
+
+test("開いておく知らせ: 覚えを読み終えてから 1 回だけひとりでに開き、片付いた・片付け中になったら閉じる", () => {
+  const n = makeWorktreePrNotice(3);
+  const at = { notices: [n], auto: n, seen: [], covered: false };
+  assert.equal(nextOpenedNotice(null, { ...at, seen: null }), null, "覚えを読むまで待つ");
+  assert.equal(nextOpenedNotice(null, { ...at, covered: true }), null, "ほかのシートを出している間は待つ");
+  assert.equal(nextOpenedNotice(null, at), n);
+  assert.equal(nextOpenedNotice(null, { ...at, seen: [prNoticeSeenKey(n)] }), null, "「あとで」で閉じたら開き直さない");
+  assert.equal(nextOpenedNotice(null, { ...at, notices: [] }), null, "今の一覧にない知らせは開かない");
+  // 開いている間は、覚えに入っても・ほかのシートが出ても、そのまま（同じ物を返す）
+  const updated = { ...n, dismissed: true };
+  assert.equal(nextOpenedNotice(n, { ...at, notices: [updated], auto: updated, seen: [prNoticeSeenKey(n)], covered: true }), n);
+  assert.equal(openedNoticeOf([updated], n), updated, "描くのは本体の今のもの");
+  assert.equal(nextOpenedNotice(n, { ...at, notices: [] }), null);
+  assert.equal(nextOpenedNotice(n, { ...at, notices: [{ ...n, cleaning: true }] }), null);
 });
 
 test("この端末の開いた覚え: 重ねて足さず、上限を超えたら古いものから捨てる。読めない値は空", () => {

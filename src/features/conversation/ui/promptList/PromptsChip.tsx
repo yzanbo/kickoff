@@ -1,6 +1,6 @@
 import "./PromptsChip.css";
 import { CornerDownLeft, Eraser, History, MessageCircleQuestion } from "lucide-react";
-import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { keyHints, matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { pickerKeys } from "@/foundation/ui/kit/keys";
@@ -60,12 +60,8 @@ export function PromptsChip({ prompts }: { prompts: PromptEntry[] }) {
     close();
     timeline.jumpTo(p.id);
   };
-  const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: reuse });
-  // 開いた・絞り込んだら、いちばん新しい（下の）指示を選ぶ
-  const selectNewest = useEffectEvent(() => nav.setIndex(items.length - 1));
-  useLayoutEffect(() => {
-    if (open) selectNewest();
-  }, [open, items]);
+  // 開いた・絞り込んだ・新しい指示が届いたら、いちばん新しい（下の）指示を選ぶ
+  const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: reuse, resetKey: `${open}\n${items.at(-1)?.id}\n${q}`, resetTo: "last" });
 
   // ⌃R（このチャットにピントがあるとき）: 開いて絞り込みの欄にピントを置く（開いていれば 1 つ前の一致へ）
   useChatHotkey(root, conversationKeys.openPromptHistory, (e) => {
@@ -150,7 +146,8 @@ function PromptRows({
   const activeRef = useRef<HTMLDivElement>(null);
   // 行に出す番号（会話の中で何番目の指示か。質問への回答・コンテキストの消去は数えない。絞り込んでも変えない）
   const numbers = new Map(prompts.filter((p) => !p.answers && !p.cleared).map((p, i) => [p.id, i + 1]));
-  useLayoutEffect(() => {
+  // 一覧は外側の layout effect で出すので、そのあとに動かす（出す前に動かしても効かない）
+  useEffect(() => {
     activeRef.current?.scrollIntoView({ block: "nearest" });
   }, [active]);
   return (

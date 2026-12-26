@@ -10,7 +10,7 @@ test("renamedCandidatePath: 同じフォルダの中のまま最後の名前だ�
   assert.equal(renamedCandidatePath("candidate", "案.md", "長".repeat(200)), `${"長".repeat(80)}.md`);
   assert.equal(renamedCandidatePath("candidate", "画面/案.md", " 案 "), null);
   assert.equal(renamedCandidatePath("folder", "画面/奥", "奥"), null);
-  assert.equal(renamedCandidatePath("folder", "画面/奥", " "), null);
+  for (const typed of [" ", "..", ". ."]) assert.equal(renamedCandidatePath("folder", "画面/奥", typed), null);
 });
 
 test("afterPendingRename: 名前が変わったら頼まれたパスを読み替え、同じ名前で断られたらやめ、変えなかったならそのまま続ける", () => {

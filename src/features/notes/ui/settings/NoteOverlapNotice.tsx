@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import type { Project } from "@shared/projects/types";
 import { notesApi } from "@/features/notes/ui/api";
+import { useQuery } from "@/foundation/ui/query";
 import { useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { InspectionList, noteOverlapLines, useProjects } from "@/features/projects/ui";
 
@@ -15,20 +15,15 @@ export function NoteOverlapNotice({ dir, except }: { dir: string | undefined; ex
 function useNoteDirUsers(dir: string | undefined, except?: number): Project[] {
   const { projects, projectsById } = useProjects();
   const root = useAppSettings().data?.notes_dir;
-  const [ids, setIds] = useState<number[]>([]);
   const target = dir?.trim() ?? "";
-  useEffect(() => {
-    if (!target) return setIds([]);
-    let alive = true;
-    const timer = setTimeout(() => {
-      notesApi("GET /api/notes/users", { query: { path: target, except } })
-        .then((r) => alive && setIds(r.project_ids))
-        .catch(() => alive && setIds([]));
-    }, 300);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [target, except, projects, root]);
-  return ids.flatMap((id) => projectsById.get(id) ?? []);
+  // 答えを決めるもの（各プロジェクトのノートのフォルダ）だけを、調べ直すきっかけにする。
+  // 場所が空のときも空の答えを読む（読まないと、次の場所を調べる間、空にする前の場所の答えが出る）
+  const owners = projects.map((p) => [p.id, p.note_dir, p.note_folder]);
+  const users = useQuery(["noteDirUsers", target, except], async () => (target ? (await notesApi("GET /api/notes/users", { query: { path: target, except } })).project_ids : []), {
+    deps: [owners, root],
+    delay: 300,
+    keepPrevious: true,
+  });
+  if (!target || users.error || !users.data) return [];
+  return users.data.flatMap((id) => projectsById.get(id) ?? []);
 }

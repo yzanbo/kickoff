@@ -17,6 +17,8 @@ export interface Shape<T> {
 /** 決まった文字列のどれか（choices は選べる値。並びは画面に並べる順に使ってよい） */
 export interface ChoiceShape<T extends string> extends Shape<T> {
   readonly choices: readonly T[];
+  /** 保存した値を、いまの値にする（名前を変えた値は読み替える。知らない値は undefined）。ほかの入れ物（名前を付けて保存した見え方など）の中の値を読むときも使う */
+  read(value: unknown): T | undefined;
 }
 
 type Area = "local" | "session";
@@ -64,9 +66,14 @@ export function optionalFlag(): Shape<boolean | undefined> {
   return { initial: undefined, decode: (raw) => (raw === "1" ? true : raw === "0" ? false : undefined), encode: (value) => (value === undefined ? null : value ? "1" : "0") };
 }
 
-/** 決まった文字列のどれか（知らない値は初めの値） */
-export function choice<const T extends string>(choices: readonly T[], initial: NoInfer<T>): ChoiceShape<T> {
-  return { initial, choices, decode: (raw) => (choices.includes(raw as T) ? (raw as T) : undefined), encode: (value) => value };
+/** 決まった文字列のどれか（知らない値は初めの値）。renamed は、名前を変えた値の前の値 → いまの値（保存した値は書き直さず、読むたびに読み替えるので、前の値は消さない） */
+export function choice<const T extends string>(choices: readonly T[], initial: NoInfer<T>, { renamed = {} }: { renamed?: Readonly<Record<string, NoInfer<T>>> } = {}): ChoiceShape<T> {
+  const read = (value: unknown): T | undefined => {
+    if (typeof value !== "string") return undefined;
+    if (choices.includes(value as T)) return value as T;
+    return Object.hasOwn(renamed, value) ? renamed[value] : undefined;
+  };
+  return { initial, choices, read, decode: read, encode: (value) => value };
 }
 
 /** 数（0・数でない値は初めの値） */

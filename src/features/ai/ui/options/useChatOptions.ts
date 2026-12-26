@@ -1,5 +1,5 @@
 // チャット欄の選択（モデル・推論の深さ・権限モード・ファストモード・ultracode と規模・送る前のチャットの自動圧縮の上限）の状態と操作。決まりは chatOptionsRules.ts
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useState } from "react";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { EffortDefault } from "@shared/ai/types";
 import { providerCan } from "@shared/ai/providers";
@@ -50,6 +50,8 @@ export interface ChatOptionsInput {
   worktree?: string;
   /** そのチャットの AI（モデルの一覧をその AI から読む。省けばプロジェクトの AI） */
   provider?: ProviderId;
+  /** 送って取りやめた新しいチャットの、前の選択（ここから始め、既定は当てない。AI を替えたら、ふつうの新しいチャットと同じく当て直す） */
+  restored?: { provider: ProviderId; options: ChatOptions };
 }
 
 /**
@@ -58,7 +60,7 @@ export interface ChatOptionsInput {
  * 新しいチャットでプロジェクトを替えたら（全プロジェクトのボード）、そのプロジェクトの既定に当て直す。AI を替えたら、モデル・推論の深さ・自動圧縮の上限をその AI の既定に当て直す
  * （前の AI のモデルの名前を残すと、その AI に知らない名前を渡す）。選択は描くたびに fitChatOptions でモデルに合わせる（外したものは戻さない）。
  */
-export function useChatOptions({ initial, projectId, worktree, provider: providerArg }: ChatOptionsInput) {
+export function useChatOptions({ initial, projectId, worktree, provider: providerArg, restored }: ChatOptionsInput) {
   const settings = useAppSettings().data;
   const { projectsById, loaded: projectsLoaded } = useProjects();
   const project = projectId === undefined ? undefined : projectsById.get(projectId);
@@ -68,7 +70,7 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
   // モデルの一覧（AI ごとにアプリ全体で 1 回だけ取る）
   const modelState = useModelsState(provider);
   const models = modelState.data ?? NO_MODELS;
-  const [picked, setPicked] = useState<ChatOptions>(() => pickedFrom(initial));
+  const [picked, setPicked] = useState<ChatOptions>(() => pickedFrom(initial ?? restored?.options));
   // 既存のチャットで AI または前回 initial の作業ごとの項目（sameChatOptions）が変わったら追従する。
   // 無関係な再描画や SSE 更新では編集中の未送信選択を消さない
   const [synced, setSynced] = useState<ReceivedChatOptions | null>(() => (initial ? { provider, options: pickedFrom(initial) } : null));
@@ -76,24 +78,23 @@ export function useChatOptions({ initial, projectId, worktree, provider: provide
   // 追従する値も合わせてから 1 回で選択にする（決まりは nextChatOptions）
   const next = nextChatOptions(picked, synced, initial ? { provider, options: pickedFrom(initial) } : null, models, provider);
   if (next.received) setSynced(next.received);
-  if (next.picked !== picked) setPicked(next.picked);
+  // 新しいチャットで、まだ一度も既定を当てていない間は、合わせた結果を選択に書き戻さない（画面と送信には合わせた結果を使う）。
+  // 書き戻すと、先に届いたモデルの一覧の既定が「自分で選んだモデル」に見え、設定した既定のモデルが当たらない
+  const [fresh] = useState(!initial);
+  const [defaultedFor, setDefaultedFor] = useState<DefaultedFor | null>(restored ? { target: projectId ?? "app", provider: restored.provider } : null);
+  const kept = fresh && defaultedFor === null ? picked : next.picked;
+  if (kept !== picked) setPicked(kept);
   const { model, effort, permission_mode: permission, fast_mode: fastMode, ultracode, workflow_size: workflowSize } = next.picked;
 
   // 新しいチャットは、設定とプロジェクト（と AI ごとの既定）が届いたら、その既定から始める（どれも店から）。既定を当てたプロジェクトと AI を覚え、替わったら当て直す
-  const [fresh] = useState(!initial);
-  const defaultedFor = useRef<DefaultedFor | null>(null);
-  // 選んでいる値が変わっても当て直さない（プロジェクト・AI・既定が届いたときだけ）
-  const applyDefaults = useEffectEvent(() => {
-    if (!fresh || !settings || (projectId !== undefined && (!projectsLoaded || !projectDefaultsLoaded))) return;
+  if (fresh && settings && (projectId === undefined || (projectsLoaded && projectDefaultsLoaded))) {
     const target: DefaultedFor = { target: projectId ?? "app", provider };
-    const next = initialChatOptions(picked, resolveChatOptions(settings, provider, projectDefaults), defaultedFor.current, target);
-    if (!next) return;
-    defaultedFor.current = target;
-    setPicked(next);
-  });
-  useEffect(() => {
-    applyDefaults();
-  }, [settings, projectId, projectsLoaded, project, projectDefaults, provider]);
+    const defaulted = initialChatOptions(kept, resolveChatOptions(settings, provider, projectDefaults), defaultedFor, target);
+    if (defaulted) {
+      setDefaultedFor(target);
+      setPicked(defaulted);
+    }
+  }
 
   const current = models.find((m) => m.value === model);
   const fastSupport = fastSupportOf(current, modelState.loading, provider);

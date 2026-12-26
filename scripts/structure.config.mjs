@@ -132,7 +132,7 @@ const featureImports = FEATURES.flatMap((f) => [
 /** @type {StructureConfig} */
 export default {
   files: ["src/**/*.{ts,tsx,css}", "mobile/src/**/*.{ts,tsx}", "scripts/**/*.{mjs,ts}"],
-  tests: ["**/*.test.{ts,tsx,mjs}", "**/*.dbtest.ts", "**/testing/**", "**/testing.ts", "vitest.setup.ts"],
+  tests: ["**/*.test.{ts,tsx,mjs}", "**/*.dbtest.ts", "**/testing/**", "**/testing.ts", "vitest.setup.ts", "vitest.setup.ui.ts"],
   aliases: { "@shared/": "src/shared/", "@/": "src/" },
   // プロセスの層（コア・メイン・preload・画面・共有）
   layers: {
@@ -270,6 +270,8 @@ export default {
       message: "「帯」と書かない（形しか表さない。読んでいる指示・定型文の列・ステータスバー・系譜の行・〇〇の知らせ・〇〇の範囲・〇〇の色の線・タイムゾーンなど、何をするものかで呼ぶ）",
     },
   ],
+  // effect は理由つきの一覧のファイルだけで使う（scripts/structure/effects.mjs）
+  effects: { files: ["src/**/*.{ts,tsx}", "mobile/src/**/*.{ts,tsx}"], notTests: ["**/*.{test,dbtest}.{ts,tsx}"], allowFile: "scripts/structure/effect-allow.json" },
   placement: [
     { name: "feature-root-no-code", deny: ["src/features/*/*.{ts,tsx,css}"], message: "機能の直下にコードを置かない（core・ui・desktop・worker の下へ。直下はどの tsconfig にも入らない）" },
     { name: "middle-no-agents-md", deny: ["src/features/AGENTS.md", "src/foundation/AGENTS.md", "src/shared/AGENTS.md"], message: "中間の層に AGENTS.md を置かない（祖先の AGENTS.md は毎回読み込まれる）" },

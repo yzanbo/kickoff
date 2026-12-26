@@ -1,8 +1,8 @@
 /**
- * 消えた守るフォルダの覚え（v54）。path は置き場（area）のフォルダからの相対で、lost は消えたと分かったときに見つからなかったもの（同じく相対。JSON の配列）。
+ * 消えた守るフォルダの覚え（v55）。path は置き場（area）のフォルダからの相対で、lost は消えたと分かったときに見つからなかったもの（同じく相対。JSON の配列）。
  * dismissed は、知らせを × で閉じたか（起動し直しても出し直さないため、メモリではなく表に置く）
  */
-export const NOTES_SCHEMA_V54 = `
+export const NOTES_SCHEMA_V55 = `
 CREATE TABLE note_missing_folders (
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   area TEXT NOT NULL CHECK (area <> ''),

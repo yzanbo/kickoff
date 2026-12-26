@@ -16,6 +16,9 @@ const toDevice = (r: RowOf<typeof devicesTable.columns>): Device => ({
   has_push: r.push !== null,
 });
 
+/** 宛先の見分け（同じなら、同じスマホの同じアプリ・ブラウザに届く） */
+const destinationOf = (push: DevicePush): string => (push.kind === "expo" ? push.token : push.endpoint);
+
 export type DeviceStore = ReturnType<typeof createDeviceStore>;
 
 /**
@@ -46,9 +49,15 @@ export function createDeviceStore(db: DatabaseSync) {
     },
     /** プッシュの宛先（なければ null） */
     push: (id: number): DevicePush | null => rows.get(id)?.push ?? null,
-    /** プッシュの宛先を登録する・外す（null） */
+    /**
+     * プッシュの宛先を登録する・外す（null）。同じ宛先は、あとからつないだ端末だけが持つ（同じスマホを登録し直すと、前の端末の分も届いて 2 通になる。
+     * 登録し直す前に出した頼みが遅れて届いても、前の端末には戻さない）
+     */
     setPush(id: number, push: DevicePush | null): void {
-      change(id, { push });
+      const same = push ? rows.list().filter((r) => r.id !== id && r.push && destinationOf(r.push) === destinationOf(push)) : [];
+      const taken = same.some((r) => r.id > id);
+      for (const r of same) if (r.id < id) change(r.id, { push: null });
+      change(id, { push: taken ? null : push });
     },
     /** 取り消す（あったか） */
     remove: (id: number): boolean => rows.remove(id),

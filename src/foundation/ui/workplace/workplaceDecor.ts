@@ -1,6 +1,6 @@
 // 作業場所の飾りの拡張点: 作業場所のチップ・選ぶ欄に、持ち主の機能が印・説明の行・名前に添える文を足す
 // （github が PR の知らせ、worktrees が実行環境のポート・ワークツリーの行・作る / 消す。土台は作業場所の機能を読まない）
-import { createElement, useEffect, useState, type ComponentType } from "react";
+import { createElement, useSyncExternalStore, type ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import type { useWorktrees } from "./worktreesStore";
 
@@ -55,6 +55,19 @@ export const WorkplaceBars = (props: WorkplaceBarProps) => workplaceDecor.items(
 export const workplaceDecorLines = (projectId: number, path: string | null, list: WorktreeList): string[] =>
   workplaceDecor.items().flatMap((d) => d.lines?.(projectId, path, list) ?? []);
 
+/** 飾りの文が変わった回数（見ている部品がいくつもあれば、その数だけ増える。変わったことが分かればよい） */
+let noteVersion = 0;
+const readNoteVersion = () => noteVersion;
+/** 登録された飾りの見張りをまとめて受け、回数を増やしてから知らせる（見る部品ごとに作ると、描くたびに見張り直しになる） */
+function watchNotes(notify: () => void): () => void {
+  const changed = () => {
+    noteVersion++;
+    notify();
+  };
+  const offs = workplaceDecor.items().flatMap((d) => (d.note ? [d.note.watch(changed)] : []));
+  return () => offs.forEach((off) => off());
+}
+
 /** version は描き直しのきっかけ（飾りの文が変わるたびに増える。同じ version の間は同じ答え） */
 function noteLookup(_version: number): (path: string) => string | null {
   const notes = workplaceDecor.items().flatMap((d) => (d.note ? [d.note] : []));
@@ -69,10 +82,5 @@ function noteLookup(_version: number): (path: string) => string | null {
 
 /** 作業場所を選ぶ欄の名前に添える文を引く関数（飾りの文が変わったら新しい関数になる） */
 export function useWorkplaceNotes(): (path: string) => string | null {
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const offs = workplaceDecor.items().flatMap((d) => (d.note ? [d.note.watch(() => setVersion((v) => v + 1))] : []));
-    return () => offs.forEach((off) => off());
-  }, []);
-  return noteLookup(version);
+  return noteLookup(useSyncExternalStore(watchNotes, readNoteVersion, readNoteVersion));
 }

@@ -1,4 +1,5 @@
 // 一覧の上の要対応の行の表（純粋）: 要対応の見出し（inboxOrder の inboxBuckets）ごとの出し方と行。置き場は inbox で、行は落とし先にならず、子を描かない
+import { nearestProgress } from "@shared/chat/chatProgress";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
@@ -23,6 +24,7 @@ export interface InboxTable extends RowTable {
  * 行にどのプロジェクトかの印を添える（projectOf。プロジェクト別は見出しで分かるので null）。子チャットも親の外に 1 行で並ぶので、子だと分かるバッジを付ける
  */
 export function inboxRowTable(buckets: readonly ChatBucket<PlacedDraft>[], variant: "top" | "list", projectOf: ((chat: Chat) => Project | null) | null): InboxTable {
+  const progress = nearestProgress(buckets.flatMap((b) => b.chats));
   const entry = (chat: Chat): RowEntry => ({
     key: rowKeyOf("inbox", chat.id),
     chat,
@@ -30,6 +32,7 @@ export function inboxRowTable(buckets: readonly ChatBucket<PlacedDraft>[], varia
     drop: null,
     childMark: chat.parent_chat_id !== null,
     project: projectOf?.(chat) ?? null,
+    progress: progress.get(chat.id) ?? null,
     draftsAfter: [],
     children: null,
   });

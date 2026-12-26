@@ -9,7 +9,6 @@ import { draftPlaceOf, placeOfDraft, startPlaceOf } from "./newChatPlaceModel";
 import { newWorktreeBaseNote, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { checkBusyWorkplace, useChats, chatsApi, BusyNeighborsNotice, ChatRestrictionsControl, RestrictionNotice, useBusyNeighbors, useDraftRestrictions, useDraftRestrictionsPopover } from "@/features/chat/ui";
 import { appendDraft, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
-import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
 import { AgentSplit } from "@/features/chatPanel/ui/agents/AgentSplit";
 import { draftScope } from "@/features/panel/ui";
@@ -45,7 +44,7 @@ export function NewChatPane({ draftKey, visible = true, onCreated, onProjectChan
 }
 
 function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit<Props, "draftKey" | "visible"> & { draft: NewChatDraft; visible: boolean }) {
-  const { key: draftKey, projectId, group, title, seed, task } = saved;
+  const { key: draftKey, projectId, group, title, seed, task, picks } = saved;
   const { projectsById, loaded: projectsLoaded } = useProjects();
   // 右の欄の操作（流れの中のカードへ移ることがないので、受け取るだけ）
   const side: MutableRefObject<SidePanelHandle | null> = useRef(null);
@@ -53,9 +52,9 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   // 共通は作業中のチャットがあっても聞かずに送る（共通のチャットはみな同じ作業フォルダ）。作業場所のチップは、共通のワークツリーの一覧をコアが空で返すので出ない
   const common = useIsCommonProject(projectId);
   // 使う AI（初めはプロジェクトの AI。チャット欄のチップで選び直せ、送ったあとは変えない）
-  const [pickedProvider, setPickedProvider] = useState<ProviderId | null>(null);
+  const [pickedProvider, setPickedProvider] = useState<ProviderId | null>(picks?.provider ?? null);
   const provider: ProviderId = pickedProvider ?? project?.provider ?? "claude";
-  const options = useChatOptions({ projectId, provider });
+  const options = useChatOptions({ projectId, provider, restored: picks });
   const chats = useChats({ projectId });
   // 作業場所（初めは本体か、作業場所別のまとまりから始めたときはそのワークツリー。並行して進めたいときにワークツリーを選ぶ）
   // 新しいワークツリーを選んだ・「AI に渡す」で選んで始めたときは、下書きに残した名前と元で、送ったときに作る
@@ -75,13 +74,6 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   // 作成先のグループ（作る・名前を変える・消すと、サーバーの知らせで選択肢も直る）
   const groups = useGroups(projectId);
   const groupName = groupNameIn(groups, group);
-  // 作成先のグループを変える（グループ名はタブの表示に使う）
-  const changeGroup = (next: number | undefined, name: string | undefined) => patchNewChatDraft(draftKey, { group: next, groupName: name });
-  // グループ名が分かったら、タブにも出す
-  const tellGroupName = useEffectEvent((name: string) => changeGroup(group, name));
-  useEffect(() => {
-    if (groupName) tellGroupName(groupName);
-  }, [groupName]);
 
   // 見出しに出す項目（チャットの見出しと同じ設定）
   const shows = useChatHeaderItems();
@@ -90,7 +82,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   const hints = useSendKeyHints();
 
   const ready = projectsLoaded && (chats.loaded || chats.error !== undefined);
-  const restrictions = useDraftRestrictions({ common, provider });
+  const restrictions = useDraftRestrictions({ common, provider, restored: picks?.restrictions });
   // ready になる前は Composer 自体が描かれていないため、警告クリックでポップオーバーを開かない
   const restrictionPopover = useDraftRestrictionsPopover(restrictions, options.permission, ready);
   // 入力欄の下書きは下書きの店（書くたびにすぐ残す。送る前の添付も）
@@ -133,8 +125,6 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
       ...startPlaceOf(target),
       draft_key: draftKey,
     });
-    // 新しいワークツリーを作ったときは、ブランチの一覧をすぐ取り直す
-    if (target.kind === "new") worktreesStore.invalidate(projectId);
     onCreated(chat);
   };
 
@@ -162,7 +152,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           {/* チャットの見出しと同じバッジ・同じ順（プロジェクト → グループ → 作業場所）。どれも押すと選び直せる（作成先は共通と各プロジェクト）。
               作成先のチップは送る前に作成先を選び直す手段なので、見出しの「プロジェクト」を隠していても出す（見出しの項目は初めプロジェクトを隠している） */}
           {project && <ProjectPicker value={project.id} onPick={onProjectChange} />}
-          {groupBadge && <GroupPicker groups={groups} value={group} onChange={(next) => changeGroup(next, groupNameIn(groups, next))} />}
+          {groupBadge && <GroupPicker groups={groups} value={group} onChange={(next) => patchNewChatDraft(draftKey, { group: next })} />}
           {shows("worktree") && <WorkplacePicker projectId={projectId} value={place} onChange={changePlace} />}
         </>
       }

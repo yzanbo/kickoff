@@ -1,15 +1,16 @@
 // つないだ本体の一覧と、本体ごとのつながり（HostSession）をアプリ全体で 1 つずつ持つ。
 // 表に出ている間だけつなぎ、裏に回したら止める（裏の知らせはプッシュに頼る）
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { findGoneChats } from "@shared/chat/goneChats";
-import { HostRegistry, type HostRecord } from "../lib/hosts";
+import { createSerial } from "@shared/foundation/serial";
+import { HostRegistry, planLinks, type HostRecord } from "../lib/hosts";
 import { HostSession, type SessionState } from "./hostSession";
 import { forgetClosedGroups } from "./closedGroups";
 import { draftBook, forgetHostDrafts } from "./drafts";
 import { forgetPrNoticesSeen } from "./prNoticeSeen";
-import { draftedChatIds, forgetChat, withQuestion } from "../lib/drafts";
+import { draftedChatIds, settleDeletedChats, withQuestion } from "../lib/drafts";
 
 interface HostsValue {
   hosts: HostRecord[];
@@ -22,12 +23,19 @@ interface HostsValue {
 
 const HostsContext = createContext<HostsValue | null>(null);
 
-/** もうないチャットの書きかけを消す（切れていた間に消えたチャットは、知らせ chat_deleted が届かない。一覧を読めなければ、次につながったときに確かめる） */
+/** 消えたチャットの書きかけを片付ける（始まらずに消えたチャットと、もう見分けられないチャットの分は「新しいチャット」の欄へ移す） */
+async function settleDrafts(s: HostSession, ids: readonly number[]): Promise<void> {
+  const book = draftBook(s.hostId);
+  await book.load();
+  await settleDeletedChats(book, ids, async (gone) => (await s.client.api("GET /api/unstarted-chats", { query: { ids: gone.join(",") } })).chat_ids);
+}
+
+/** もうないチャットの書きかけを片付ける（切れていた間に消えたチャットは、知らせ chat_deleted が届かない。一覧を読めなければ、次につながったときに確かめる） */
 async function forgetGoneChats(s: HostSession): Promise<void> {
   const book = draftBook(s.hostId);
   await book.load();
   const gone = await findGoneChats(draftedChatIds(book.get()), (archived) => s.client.api("GET /api/chats", { query: { archived: archived ? "1" : "0" } }));
-  for (const id of gone) book.update((d) => forgetChat(d, id));
+  await settleDrafts(s, gone);
 }
 
 export function HostsProvider({ children }: { children: ReactNode }) {
@@ -35,32 +43,29 @@ export function HostsProvider({ children }: { children: ReactNode }) {
   const [hosts, setHosts] = useState<HostRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
   const sessions = useRef(new Map<string, HostSession>());
+  const [serial] = useState(() => createSerial<string>());
 
-  const reload = useCallback(async () => {
+  const sync = useCallback(async () => {
     const list = await registry.list();
-    // 外した本体のつながりは止め、新しい本体はつなぐ
-    for (const [id, s] of sessions.current) {
-      if (!list.some((h) => h.host_id === id)) {
-        s.stop();
-        sessions.current.delete(id);
-        // 外した本体の書きかけ・片付けのボトムシートを開いた覚えは残さない
-        void forgetHostDrafts(id);
-        void forgetPrNoticesSeen(id);
-        void forgetClosedGroups(id);
-      }
+    // トークンを読み終えてから、待たずにまとめて変える
+    const read = await Promise.all(list.map(async (h) => ({ host_id: h.host_id, url: h.url, token: await registry.token(h.host_id) })));
+    const plan = planLinks(read, new Map([...sessions.current].map(([id, s]) => [id, s.client.access])));
+    for (const id of plan.gone) {
+      sessions.current.get(id)?.stop();
+      sessions.current.delete(id);
+      // 外した本体の書きかけ・片付けのボトムシートを開いた覚えは残さない
+      void forgetHostDrafts(id);
+      void forgetPrNoticesSeen(id);
+      void forgetClosedGroups(id);
     }
-    for (const h of list) {
-      const current = sessions.current.get(h.host_id);
-      if (current && current.client.access.url === h.url) continue;
-      current?.stop();
-      const token = await registry.token(h.host_id);
-      if (!token) continue;
-      const s = new HostSession(h.host_id, h.url, token);
-      sessions.current.set(h.host_id, s);
+    for (const { hostId, access } of plan.open) {
+      sessions.current.get(hostId)?.stop();
+      const s = new HostSession(hostId, access.url, access.token);
+      sessions.current.set(hostId, s);
       // 消したチャットの書きかけ・答えた（ほかの端末でも・時間切れも）質問の書きかけを消す（チャットの画面を開いていなくても）
-      const book = draftBook(h.host_id);
+      const book = draftBook(hostId);
       s.onEvent((e) => {
-        if (e.type === "chat_deleted") book.update((d) => forgetChat(d, e.id));
+        if (e.type === "chat_deleted") void settleDrafts(s, [e.id]).catch(() => {});
         else if (e.type === "approval_resolved") book.update((d) => withQuestion(d, e.chat_id, e.id, null));
       });
       s.onOpen(() => void forgetGoneChats(s).catch(() => {}));
@@ -69,6 +74,8 @@ export function HostsProvider({ children }: { children: ReactNode }) {
     setHosts(list);
     setLoaded(true);
   }, [registry]);
+  // 重ねて頼まれたら 1 つずつ順に読む（先に読んだ古い一覧で、あとから登録した本体を外さない）
+  const reload = useCallback(() => serial("hosts", sync), [serial, sync]);
 
   useEffect(() => {
     void reload();
@@ -91,15 +98,14 @@ export function useHosts(): HostsValue {
   return value;
 }
 
+/** つながりがない（一覧を読む前・外した本体）ときの様子（読むたびに同じ物を返す。作り直すと、React が変わったとみなして描き直しが止まらない） */
+const STOPPED: SessionState = { kind: "stopped" };
+const NEVER_CHANGES = () => () => {};
+
 /** その本体のつながりと、つながりの様子（変わったら描き直す） */
 export function useHostSession(hostId: string): { session: HostSession | null; state: SessionState } {
   const { session: get, hosts } = useHosts();
   const session = useMemo(() => get(hostId), [get, hostId, hosts]);
-  const [state, setState] = useState<SessionState>(session?.state ?? { kind: "stopped" });
-  useEffect(() => {
-    if (!session) return;
-    setState(session.state);
-    return session.onState(setState);
-  }, [session]);
+  const state = useSyncExternalStore(session?.onState ?? NEVER_CHANGES, () => session?.state ?? STOPPED);
   return { session, state };
 }

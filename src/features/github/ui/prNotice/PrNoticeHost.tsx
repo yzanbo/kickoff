@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { WorktreePrNotice } from "@shared/git/types";
 import { prNoticeKey } from "@shared/worktrees/prNotice";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
@@ -26,24 +26,18 @@ function PrNoticeDialogs({ auto }: { auto: boolean }) {
   // 開いている確認の知らせ（片付けて一覧から消えても、閉じるまでは開いたときのものを出す）
   const [opened, setOpened] = useState<WorktreePrNotice | null>(null);
   // このウィンドウで一度開いた知らせ（閉じたあと、DB に覚えるのが届く前に開き直さない）
-  const shown = useRef(new Set<string>());
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
   const requested = useCell(prNoticeRequest);
-  useEffect(() => {
-    if (!auto) return;
-    const next = nextAutoNotice(notices, shown.current, opened !== null);
-    if (!next) return;
-    shown.current.add(prNoticeKey(next));
+  // 受けた頼みの番号（もうない知らせの頼みも受けたことにし、あとで知らせが戻っても開かない）
+  const [taken, setTaken] = useState(requested?.nonce);
+  const asked = requested && requested.nonce !== taken ? requested : null;
+  if (asked) setTaken(asked.nonce);
+  // 次に開く知らせ: 印から頼まれたもの、なければ（auto なら）まだ開いていないもの
+  const next = (asked && requestedNotice(notices, asked.key)) || (auto && nextAutoNotice(notices, shown, opened !== null));
+  if (next) {
+    setShown(new Set(shown).add(prNoticeKey(next)));
     setOpened(next);
-  }, [auto, notices, opened]);
-  // 印から開き直す
-  useEffect(() => {
-    if (requested === null) return;
-    prNoticeRequest.set(null);
-    const notice = requestedNotice(notices, requested);
-    if (!notice) return;
-    shown.current.add(requested);
-    setOpened(notice);
-  }, [requested, notices]);
+  }
   if (!opened) return null;
   const current = notices.find((n) => prNoticeKey(n) === prNoticeKey(opened));
   // ほかのウィンドウ・スマホで片付け始めたら、片付いたのと同じく閉じる（重ねて片付けると 409。閉じた覚えも残さない）

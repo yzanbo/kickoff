@@ -2,13 +2,11 @@
 // ブラウザの別ウィンドウは、タブが変わるたびと聞かれたときに自分のタブを知らせ、閉じるときは空で知らせる。どのウィンドウも届いたものを写しとして持つ
 // （知らせは送ったウィンドウには届かないので、ブラウザの別ウィンドウは自分のタブも写しに入れる。その別ウィンドウの ⌘K にも自分のタブを出すため）。
 // ツールパネルのタブは知らせない（持ち主のウィンドウ = メインかツールパネルの別ウィンドウが保存するのを読む。panel/browserSession.ts）
-import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { parsePopout, popoutPath } from "@/foundation/ui/navigation/popout";
 import { useOpenPopouts, windowIsOpen } from "@/foundation/ui/navigation/openPopouts";
 import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowId";
-import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { canPopOut, declaredWindowPanel, isSidePanel, ownsPanel, panelStateOf, peekPanel, popOutTab, projectOfPanel, showTab, sidePanelsHandedOut, subscribePanels, tabWindowPanel, type PanelTab } from "@/features/panel/ui";
 import type { BrowserWindowTabs, SharedBrowserTab } from "./browserPaletteModel";
@@ -91,35 +89,37 @@ export function useBrowserWindowTabs(on: boolean): readonly BrowserWindowTabs[] 
 }
 
 /** どのウィンドウも: 届いたタブを覚え、頼まれたタブを前に出す・移す。ブラウザの別ウィンドウ: 自分のタブを知らせる（変わったときだけ） */
-function useBrowserWindowTabsBridge() {
-  useEffect(() => {
-    let last = "";
-    const publish = (force: boolean) => {
-      // 欄が決まるのは中身を描いたあとのこともあるので、そのたびに見る
-      const panel = ownWindowPanel();
-      if (panel === null) return;
-      const tabs = windowTabsOf(panel);
-      const text = JSON.stringify(tabs);
-      if (!force && text === last) return;
-      last = text;
-      receive(tabs);
-      postWindowMessage("browserWindowTabs", tabs);
-    };
-    const offs = [
-      onWindowMessage("browserWindowTabs", receive),
-      onWindowMessage("browserWindowTabsAsk", () => publish(true)),
-      onWindowMessage("browserTabAct", (m) => void (m.window === thisWindowId() && actOnOwnedTab(m.panel, m.key, m.popOut))),
-      subscribePanels(() => publish(false)),
-    ];
-    publish(true);
-    postWindowMessage("browserWindowTabsAsk", null);
-    return () => offs.forEach((off) => off());
-  }, []);
+function startBrowserWindowTabsBridge() {
+  let last = "";
+  const publish = (force: boolean) => {
+    // 欄が決まるのは中身を描いたあとのこともあるので、そのたびに見る
+    const panel = ownWindowPanel();
+    if (panel === null) return;
+    const tabs = windowTabsOf(panel);
+    const text = JSON.stringify(tabs);
+    if (!force && text === last) return;
+    last = text;
+    receive(tabs);
+    postWindowMessage("browserWindowTabs", tabs);
+  };
+  const offs = [
+    onWindowMessage("browserWindowTabs", receive),
+    onWindowMessage("browserWindowTabsAsk", () => publish(true)),
+    onWindowMessage("browserTabAct", (m) => void (m.window === thisWindowId() && actOnOwnedTab(m.panel, m.key, m.popOut))),
+    subscribePanels(() => publish(false)),
+  ];
+  publish(true);
+  postWindowMessage("browserWindowTabsAsk", null);
   // 閉じるときは空で知らせる（ほかのウィンドウの写しから消す。落ちたときは、読む側が開いているウィンドウで絞る）
-  useWindowEvent("pagehide", () => {
+  const leave = () => {
     const panel = ownWindowPanel();
     if (panel !== null) postWindowMessage("browserWindowTabs", { ...windowTabsOf(panel), tabs: [] });
-  });
+  };
+  window.addEventListener("pagehide", leave);
+  return () => {
+    offs.forEach((off) => off());
+    window.removeEventListener("pagehide", leave);
+  };
 }
 
-export const browserWindowTabsHost: AppHost = { id: "browser.windowTabs", windows: "both", useEffect: useBrowserWindowTabsBridge };
+export const browserWindowTabsHost: AppHost = { id: "browser.windowTabs", windows: "both", start: startBrowserWindowTabsBridge };

@@ -19,6 +19,11 @@ export function moveDraftSidePanel(tabKey: string, chatId: number): void {
   movePanel(chatSidePanel(draftScope(tabKey)), chatSidePanel(chatId), (tab) => (tab.kind === "note" && tab.chatId === null ? { ...tab, chatId } : tab));
 }
 
+/** 送ったチャットを取りやめて下書きに戻すときに、右の欄の中身を下書きの右の欄へ戻す（moveDraftSidePanel の逆。空のチャットは消えるので、置いておくと閉じる） */
+export function returnDraftSidePanel(chatId: number, tabKey: string): void {
+  movePanel(chatSidePanel(chatId), chatSidePanel(draftScope(tabKey)), (tab) => (tab.kind === "note" && tab.chatId === chatId ? { ...tab, chatId: null } : tab));
+}
+
 /** 送らずに閉じた下書きの右の欄を捨てる（中のタブの後始末もする。送ったときは、先にできたチャットの右の欄へ移してある） */
 export function discardDraftSidePanel(tabKey: string): void {
   const side = chatSidePanel(draftScope(tabKey));

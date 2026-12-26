@@ -106,26 +106,6 @@ export function useTaskChatFollow({ enabled, visible, projectId, open, switchTo 
     };
   }, []);
 
-  // 同じ部品のまま projectId だけが変わった場合も、前プロジェクトの消費位置を引き継いで初期化する
-  const prevProjectRef = useRef(projectId);
-  useEffect(() => {
-    if (prevProjectRef.current === projectId) return;
-    const prevProjectId = prevProjectRef.current;
-    prevProjectRef.current = projectId;
-    const prevOwnSeq = stateRef.current?.ownProjectSettledSeq;
-    const handoff: PanelProjectHandoff | null =
-      enabled && visible && prevOwnSeq !== undefined ? { fromProjectId: prevProjectId, settledSeq: prevOwnSeq } : null;
-    const initialSeq = resolveInitialSettledSeq({
-      handoff,
-      projectId,
-      currentSeq: currentChatSelection()?.seq ?? 0,
-      enabled,
-      visible,
-    });
-    stateRef.current = initialTaskFollowState(initialSeq);
-    setSettledSeq(initialSeq);
-  }, [projectId, enabled, visible]);
-
   const runIntent = useEffectEvent((intent: TaskFollowIntent) => {
     if (isFollowIntentValid(intent, {
       selection: currentChatSelection(),

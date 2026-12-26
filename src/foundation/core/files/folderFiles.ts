@@ -1,6 +1,7 @@
 // フォルダの中のファイルの操作（読む・保存・作る・名前の変更・動かす・ゴミ箱へ・中身をそのまま）。ファイルのタブとノートが同じ関数を使う。
 // パスは root からの相対（区切りは /）で受け、外を指さないか（リンクの先も）必ず確かめる
 import { createHash } from "node:crypto";
+import type { Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
@@ -25,6 +26,8 @@ export interface FolderFiles {
   /** リンクをたどった実体も中か（実体のパスを返す）。なければ NotFound */
   resolve(rel: string): Promise<string>;
   exists(rel: string): Promise<boolean>;
+  /** from を動かす先 to に、from とは別のものがあるか（大文字・小文字や濁点の分け方だけを変えるときの from 自身は数えない） */
+  taken(from: string, to: string): Promise<boolean>;
   /** 中身（MAX_FILE_BYTES まで。NUL があればバイナリ） */
   read(rel: string): Promise<FileContent>;
   /**
@@ -34,9 +37,9 @@ export interface FolderFiles {
   write(rel: string, content: string | Uint8Array, baseHash: string | null, o?: { beforeWrite?: (real: string) => Promise<unknown> }): Promise<SavedFile>;
   /** 作る。beforeCreate を渡した場合は親を作らず、名前と境界を確認してから作成直前に呼ぶ。 */
   create(rel: string, kind: { dir: boolean; content?: string | Uint8Array }, beforeCreate?: () => Promise<void>): Promise<void>;
-  /** 同じフォルダの中で名前を変える（大文字・小文字だけの変更は許す）。変えたあとの相対パスを返す */
+  /** 同じフォルダの中で名前を変える（大文字・小文字や濁点の分け方だけの変更は許す）。変えたあとの相対パスを返す */
   rename(rel: string, name: string): Promise<string>;
-  /** ほかのフォルダへ動かす（フォルダをその中へは動かさない。行き先に同じ名前があれば Conflict。大文字・小文字だけなら動かす。行き先の途中のフォルダのリンクが外を指せば Invalid） */
+  /** ほかのフォルダへ動かす（フォルダをその中へは動かさない。行き先に同じ名前があれば Conflict。同じフォルダの中で、大文字・小文字や濁点の分け方だけを変えるなら動かす。行き先の途中のフォルダのリンクが外を指せば Invalid） */
   move(from: string, to: string): Promise<void>;
   /** ほかのフォルダ（dest）の中へ動かす（名前の決まりは move と同じ。行き先に同じ名前があれば Conflict。片方がもう片方の中なら Invalid。別のディスクなら写してから消す） */
   moveTo(from: string, dest: FolderFiles, to: string): Promise<void>;
@@ -64,15 +67,34 @@ const notFound = (rel: string) => (e: unknown) => {
 
 const lstatOrNull = (abs: string) => fs.lstat(abs).catch(() => null);
 
+/** 同じフォルダの中で、大文字・小文字や濁点の分け方だけを変えるか（フォルダは文字のまま比べる: 親の書き方だけを変えて動かしても、ディスクの親の名前は変わらないため） */
+const changesSpelling = (from: string, to: string) => path.dirname(from) === path.dirname(to) && isSameFileName(path.basename(from), path.basename(to));
+
+/** ディスクの中の実体（ファイル・フォルダ・リンクそのもの）の見分け */
+type Entity = Pick<Stats, "ino" | "dev">;
+
 /**
- * 名前を変える先 to に、動かす元 from とは別のものがあるか。大文字・小文字や濁点の分け方だけを変えるときは、macOS では to でも from 自身が見つかるので、同じ実体なら別のものとしない
- * （実体だけで比べないのは、名前の違うハードリンクも同じ実体になるため）
+ * from の名前を to に変えるとき、to で見つかったもの there は from 自身 self か（macOS では、書き方だけが違う名前でも from 自身が見つかる）。
+ * 名前と実体の両方で比べる: 名前の違うハードリンクも同じ実体になり、大文字・小文字を区別するディスクでは、書き方だけが違う別のものがある
  */
-async function takenByOther(from: string, to: string): Promise<boolean> {
+export const isRenamedSelf = (from: string, to: string, self: Entity | null, there: Entity): boolean => changesSpelling(from, to) && self !== null && self.ino === there.ino && self.dev === there.dev;
+
+/** 動かす先 to に、動かす元 from とは別のものがあるか（どちらも絶対パス。from が null なら、新しく作るとき） */
+export async function takenByOther(from: string | null, to: string): Promise<boolean> {
   const there = await lstatOrNull(to);
-  if (!there) return false;
-  const self = isSameFileName(from, to) ? await lstatOrNull(from) : null;
-  return self?.ino !== there.ino || self.dev !== there.dev;
+  return there !== null && (from === null || !isRenamedSelf(from, to, await lstatOrNull(from), there));
+}
+
+/**
+ * 名前を変える。書き方だけを変えたとき、ディスクの名前がそのままなら断る（区別するディスクでは、濁点の分け方だけの変更が、変わらないまま成功になる）。
+ * 確かめる一覧を読めないだけなら成功とする（名前はもう変わっているので、失敗にすると、状態や記録が前のパスに残る）
+ */
+async function renamePath(from: string, to: string): Promise<void> {
+  await fs.rename(from, to);
+  if (!changesSpelling(from, to)) return;
+  const names = await fs.readdir(path.dirname(to)).catch(() => null);
+  if (names === null) return;
+  if (names.includes(path.basename(from)) && !names.includes(path.basename(to))) throw new Invalid(`このディスクでは「${path.basename(to)}」に変えられません（濁点の書き方だけの違いのため）`);
 }
 
 /** 移す（同じディスクなら名前の変更、別のディスクなら写してから消す。onProgress を渡すと、写すときに写した量を知らせる） */
@@ -137,6 +159,7 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
     inside,
     resolve,
     exists: async (rel) => (await lstatOrNull(await inside(rel))) !== null,
+    taken: async (from, to) => takenByOther(await inside(from), await inside(to)),
     async read(rel) {
       const { real, size } = await fileOf(rel);
       const handle = await fs.open(real, "r");
@@ -181,7 +204,7 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
       const to = path.join(path.dirname(from), trimmed);
       if (to === from) return rel;
       if (await takenByOther(from, to)) throw new Conflict(`「${trimmed}」はもうあります`);
-      await fs.rename(from, to);
+      await renamePath(from, to);
       return relativeApiPath(await realRoot(), to);
     },
     async move(from, to) {
@@ -194,7 +217,7 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
       if (await takenByOther(source, target)) throw new Conflict(`行き先に同じ名前の「${baseName(to)}」があります`);
       await assertParentsInside(target);
       await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.rename(source, target);
+      await renamePath(source, target);
     },
     async placeFor(rel) {
       const target = await named(rel);

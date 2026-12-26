@@ -21,7 +21,7 @@ import type { WorkplaceHold } from "@/features/chat/core/holdMark";
 export interface ChatRemoverDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "settings" | "projects" | "groups" | "trash" | "snippets">;
   /** チャットの実行の殻（作業中か・作業中の状態を捨てる・作業の終わりの予約） */
-  runner: { isBusy(chatId: number): boolean; occupiedBy(chatId: number): Occupied | null; requireIdle(chatId: number, action: string, own?: WorkplaceHold): void; forget(chatId: number): void; reserveAtTurnEnd(chatId: number, task: TurnEndTask): void };
+  runner: { isBusy(chatId: number): boolean; occupiedBy(chatId: number): Occupied | null; reservationOf(chatId: number): object | null; requireNoWork(chatId: number, action: string, own?: WorkplaceHold): void; forget(chatId: number): void; reserveAtTurnEnd(chatId: number, task: TurnEndTask): void };
   trashBin: Pick<TrashApi, "addRecord">;
 }
 
@@ -48,6 +48,11 @@ export class ChatRemover {
       throw new Error(
         `作業中のチャット（${busy.map((c) => `「${chatName(c, "ui")}」`).join("・")}）が含まれているので${CHAT_CLEANUP_ACTION_LABELS[action]}できません（待たずに断りました）。作業が終わってから、もう一度頼んでください`,
       );
+    }
+    // 利用者が選んだ移動を、AI の片付けで黙って取りやめない
+    const reserved = family.filter((c) => runner.reservationOf(c.id) !== null);
+    if (reserved.length > 0) {
+      throw new Error(`作業場所を移す予約をしたチャット（${reserved.map((c) => `「${chatName(c, "ui")}」`).join("・")}）が含まれているので${CHAT_CLEANUP_ACTION_LABELS[action]}できません。利用者が予約をやめるか、移り終えてから、もう一度頼んでください`);
     }
     // 片付け中なら、予約もせずに断る（片付けが済めば頼み直せる）
     if (family.some((c) => runner.occupiedBy(c.id) === "held")) throw new Error(WORKPLACE_HELD_NOTE);
@@ -84,17 +89,17 @@ export class ChatRemover {
   /** その場で行う（作業中のものがあれば Conflict）。AI に返す文を返す */
   private perform(action: ChatRemoveAction, target: Chat, byChatId: number | null, own?: WorkplaceHold): string {
     const { store, runner, trashBin } = this.deps;
-    const requireIdle = (id: number, why: string) => runner.requireIdle(id, why, own);
+    const requireNoWork = (id: number, why: string) => runner.requireNoWork(id, why, own);
     const others = withOthers(this.familyOf(action, target).length - 1);
     const label = `チャット「${chatName(target, "ui")}」（ID ${target.id}）`;
     const pinned = this.pinnedCount(target);
     const released = pinned > 0 ? `固定していた ${pinned} 件は、固定も外れました。` : "";
     if (action === "archive") {
       // 子孫ごとしまう（作業中のものがあれば断る。決まりは PATCH /api/chats/:id と同じ update.ts）
-      archiveChatFamily({ store, requireIdle }, target);
+      archiveChatFamily({ store, requireNoWork }, target);
       return `${label}${others}をアーカイブしました。${released}利用者はサイドバーのアーカイブから戻せます。${ARCHIVED_EXPIRY_NOTE}`;
     }
-    trashChat({ store, trashBin, runner: { isBusy: (id) => runner.isBusy(id), requireIdle, forget: (id) => runner.forget(id) } }, target, { byChatId });
+    trashChat({ store, trashBin, runner: { isBusy: (id) => runner.isBusy(id), reservationOf: (id) => runner.reservationOf(id), requireNoWork, forget: (id) => runner.forget(id) } }, target, { byChatId });
     return `${label}${others}を Kickoff のゴミ箱に入れました。${released}${TRASH_KEEP_DAYS} 日間はツールパネルの「ゴミ箱」から戻せます。`;
   }
 

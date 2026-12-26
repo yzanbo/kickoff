@@ -34,7 +34,7 @@ export const ALPHA_WORKTREE = { dir: "repos/alpha-wt", branch: "feature/list" };
 const TASK = { number: 1, name: "一覧を直す" };
 export const TASK_FOLDER = taskFolderName(TASK.number, TASK.name);
 /** タスクの仕様書（alpha のリポジトリの notes/ からの相対パスと中身） */
-export const TASK_NOTE = { path: taskFolderPath(TASK_FOLDER, specFilePath(TASK.name)), text: `# ${TASK.name}\n\nサイドバーのタスク別の確かめ用のタスク。\n` };
+export const TASK_NOTE = { path: taskFolderPath(TASK_FOLDER, specFilePath(TASK.name)), text: `# ${TASK.name}\n\nサイドバーのタスクの状態別の確かめ用のタスク。\n` };
 
 export const SIDEBAR_CHATS: SidebarChatSpec[] = [
   // 作業場所（ワークツリー）のチャット（作業場所別の見出し）

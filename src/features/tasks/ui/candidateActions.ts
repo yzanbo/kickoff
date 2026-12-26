@@ -36,13 +36,17 @@ export async function createCandidate(projectId: number, kind: CandidateKind, he
 const TAKEN_TITLE = "同じ名前があります";
 const RENAME_FAILED_TITLE = "名前を変更できませんでした";
 
-/** 一覧に同じ名前があるか（あれば知らせる）。書きかけを聞く前に確かめる: 「保存しない」と答えたあとで断られると、書きかけだけが消えるため */
-async function reportTaken(projectId: number, from: string, to: string, kind: CandidateKind): Promise<boolean> {
+/** 一覧に同じ名前があるか */
+function isTaken(projectId: number, from: string, to: string): boolean {
   const board = currentTaskBoard(projectId);
-  if (!board || !pathTaken([...board.candidates, ...board.candidate_headings.map((path) => ({ path }))], to, from)) return false;
+  return board !== undefined && pathTaken([...board.candidates, ...board.candidate_headings.map((path) => ({ path }))], to, from);
+}
+
+/** 同じ名前があることを知らせ、読み終える（お知らせを閉じる）まで待つ */
+async function reportTaken(kind: CandidateKind, to: string): Promise<"taken"> {
   const parent = parentPath(to);
   await alert(TAKEN_TITLE, `${parent === null ? "" : `「${baseName(parent)}」に`}「${candidateRowName(kind, to)}」がもうあります。別の名前にしてください。`);
-  return true;
+  return "taken";
 }
 
 /** 名前を変えて、変えたあとのパスと、候補ならその行を返す（コアが使える形にそろえるので、書いた名前とは違うことがある） */
@@ -59,11 +63,17 @@ async function requestRename(projectId: number, kind: CandidateKind, from: strin
  * 書きかけの確かめでやめた・失敗した（お知らせを出す）なら null。開いているノートの書きかけは、ほかのウィンドウのものも先に聞く（タスクの名前の変更 renameTask と同じ順番）
  */
 export async function renameCandidate(projectId: number, kind: CandidateKind, from: string, to: string): Promise<{ path: string } | "taken" | null> {
-  if (await reportTaken(projectId, from, to, kind)) return "taken";
+  // 書きかけを聞く前に確かめる（「保存しない」と答えたあとで断られると、書きかけだけが消えるため）
+  if (isTaken(projectId, from, to)) return reportTaken(kind, to);
   const key = noteDocKey(projectId, "notes", candidateNotePath(from));
   try {
     const leave = await prepareLeave({ windows: [], under: [kind === "folder" ? `${key}/` : key] }, kind === "folder" ? "フォルダの名前を変えます。" : "タスク候補の名前を変えます。");
     if (!leave) return null;
+    // 聞いている間に、ほかでその名前ができていることがある（このまま進むと、書きかけと、そのフォルダの開閉の覚えを消してから断られる）。入力を戻してから知らせる
+    if (isTaken(projectId, from, to)) {
+      await leave.release();
+      return await reportTaken(kind, to);
+    }
     try {
       // 変えたあとは開いているノートの見分け（パス）が変わり、捨てるものを引けなくなるので、先に捨てる（変えられなければ戻す）
       await leave.discard();

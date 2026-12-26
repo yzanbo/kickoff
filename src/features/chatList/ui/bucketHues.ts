@@ -4,7 +4,7 @@ import { PROJECT_HUES } from "@shared/foundation/hues";
 import type { BucketContext, BucketHead } from "./buckets";
 import { archivedKey, groupKey, pinnedKey, workplaceHead } from "./bucketHeads";
 
-/** 色を付けるまとめ方（グループ別・作業場所別。タスク別はタスクの状態の色のバッジで見分けるので、まとまりに色を付けない） */
+/** 色を付けるまとめ方（グループ別・作業場所別。タスク別・タスクの状態別はタスクの状態の色のバッジで見分けるので、まとまりに色を付けない） */
 export type HuedGrouping = "group" | "worktree";
 
 /** そのまとめ方でまとまりに色を付けるか */

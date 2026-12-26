@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { pairingLink } from "@shared/devices/pairing";
+import type { PairingPollResult } from "@shared/devices/types";
+import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
 import { API_VERSION_HEADER } from "@shared/foundation/api/version";
 import { ApiError, createHostApi } from "./hostApi";
-import { claimPairing, normalizeHostUrl, parsePairingLink } from "./pairing";
+import { claimPairing, normalizeHostUrl, PAIRING_ANSWER_MS, PAIRING_POLL_MS, parsePairingLink, waitForPairing, withdrawPairing } from "./pairing";
 import { hostMismatch } from "./version";
 
 test("parsePairingLink: 本体の画面の QR（pairingLink）を読み、つなぐ先・番号・本体の ID に分ける。ほかの QR・http は読まない", () => {
@@ -58,4 +60,59 @@ test("claimPairing: 番号と名前で頼み、断られたら本体の文で失
   const ok = await claimPairing({ url: "https://m.ts.net", code: "123456", host_id: "h" }, "Pixel", fakeFetch);
   assert.equal(ok.request_id, "r");
   await assert.rejects(claimPairing({ url: "https://m.ts.net", code: "000000", host_id: null }, "Pixel", fakeFetch), /番号が違います/);
+});
+
+test("waitForPairing: 通信が失敗しても聞き続け、聞けたら知らせを消し、答えが出たら終わる", async () => {
+  const clock = createFakeScheduler();
+  const answers: (() => Promise<PairingPollResult>)[] = [
+    async () => ({ status: "pending" }),
+    async () => Promise.reject(new Error("Network request failed")),
+    async () => ({ status: "pending" }),
+    async () => ({ status: "denied" }),
+  ];
+  const told: (string | null)[] = [];
+  const settled: string[] = [];
+  const stop = waitForPairing(() => answers.shift()!(), (e) => told.push(e), (r) => settled.push(r.status), () => assert.fail("答えが出たら取り下げない"), clock);
+  for (let i = 0; i < 4; i++) {
+    await Promise.resolve().then(() => {}).then(() => {});
+    clock.advance(PAIRING_POLL_MS);
+  }
+  assert.deepEqual([told, settled, clock.pending.timers], [[null, "Network request failed", null, null], ["denied"], 0]);
+  stop();
+});
+
+test("waitForPairing: 答えの出る前にやめたら、待っていた答えも次の聞き直しも捨て、本体の頼みを 1 回だけ取り下げる", async () => {
+  const clock = createFakeScheduler();
+  const told: (string | null)[] = [];
+  let withdrawn = 0;
+  const stop = waitForPairing(async () => ({ status: "pending" }), (e) => told.push(e), () => assert.fail("答えは出ない"), () => withdrawn++, clock);
+  stop();
+  stop();
+  await Promise.resolve();
+  assert.deepEqual([told, withdrawn, clock.pending.timers], [[], 1, 0]);
+});
+
+test("waitForPairing: 答えが返ってこなければ次を聞き、遅れて届いた承認も 1 回だけ受ける", async () => {
+  const clock = createFakeScheduler();
+  const answers: ((r: PairingPollResult) => void)[] = [];
+  const settled: string[] = [];
+  waitForPairing(() => new Promise((r) => answers.push(r)), () => {}, (r) => settled.push(r.status), () => assert.fail("取り下げない"), clock);
+  clock.advance(PAIRING_ANSWER_MS);
+  assert.equal(answers.length, 2);
+  answers[0]({ status: "approved", token: "t", device_id: 1, host_id: "h" });
+  await new Promise((r) => setImmediate(r));
+  answers[1]({ status: "expired" });
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([settled, clock.pending.timers], [["approved"], 0]);
+});
+
+test("withdrawPairing: 頼みの鍵を添えて取り下げ、本体に届かなくても投げない", async () => {
+  const calls: [string, unknown][] = [];
+  const claim = { request_id: "r/1", secret: "s", host_id: "h" };
+  await withdrawPairing("https://m.ts.net", claim, (async (url: string, init: RequestInit) => {
+    calls.push([url, JSON.parse(String(init.body))]);
+    return new Response(null, { status: 204 });
+  }) as unknown as typeof fetch);
+  assert.deepEqual(calls, [["https://m.ts.net/pairing/requests/r%2F1/withdraw", { secret: "s" }]]);
+  await withdrawPairing("https://m.ts.net", claim, async () => Promise.reject(new Error("Network request failed")));
 });

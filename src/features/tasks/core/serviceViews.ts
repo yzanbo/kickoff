@@ -22,7 +22,7 @@ import { candidateItemOf, countBy, eventsByPath, reviewGlanceOf, summarizeTask }
 export const publicProposal = ({ task_id: _taskId, ...p }: StoredProposal): TaskProposal => p;
 
 export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps) {
-  const { tasks, steps, records, reviews, githubLinks, waits, candidates, rootOf, folderPathOf, require, sync } = core;
+  const { tasks, steps, records, reviews, githubLinks, waits, startDrafts, candidates, rootOf, folderPathOf, require, sync } = core;
 
   /**
    * 片付けの知らせ（出さなければ null）。戻す先のロックは移した AI のチャットとその子孫で見る。作業中と再開待ちには、アーカイブしたチャットも数える
@@ -96,6 +96,7 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
     async detail(project: Project, number: number): Promise<TaskDetail> {
       const { row, summary } = await summaryOf(project, number);
       const bases = { notesDir: deps.notes.dirOf(project), project };
+      const chats = deps.chatsOf(project, row);
       return {
         task: summary,
         stall: deps.locks.stallOf(row),
@@ -107,10 +108,12 @@ export function createServiceViews(core: TaskServiceCore, deps: TaskServiceDeps)
         fix_target_ids: reviews.fixRecords.targetIdsOf(row.id, row.state),
         github_links: githubLinks.list(row.id),
         refs: await Promise.all(tasks.refs.list(row.id).map((r) => refViewOf(bases, r, tasks.get))),
-        chats: deps.chatsOf(project, row),
+        chats,
         proposals: records.proposals.ofTask(row.id).map(publicProposal),
         events: records.events.list(row.id),
         impl_workplace: await deps.implWorkplaceOf(project, row),
+        start_drafts: startDrafts.of(row.id),
+        chat_moves: chats.flatMap((c) => deps.chatMoveOf(c.id) ?? []),
       };
     },
     /** 一覧を探す（タスク候補はファイルの名前だけ。資料の中身は見ない。candidateFiles = もう読んだ置き場のタスク候補。省けば読む） */

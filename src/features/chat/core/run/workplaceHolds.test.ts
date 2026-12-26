@@ -15,6 +15,7 @@ function setup(working: number[] = []) {
   const holds = new WorkplaceHolds({
     working: (id) => working.includes(id),
     released: (id, dropped) => void (released.push(id), dropped && droppedIds.push(id)),
+    changed: () => {},
     freed: () => void (freed += 1),
     clock,
     log: { warn: (message: string) => void log.push(message) },

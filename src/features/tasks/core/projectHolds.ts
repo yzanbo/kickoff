@@ -41,6 +41,7 @@ const HELD_ROUTES: Record<ChangingRoute, boolean | ((body: unknown) => boolean)>
   "POST /api/projects/:projectId/tasks/:number/fix-chat": true,
   "POST /api/projects/:projectId/tasks/:number/review-chat": true,
   "POST /api/projects/:projectId/tasks/:number/start-chat": true,
+  "DELETE /api/projects/:projectId/tasks/:number/start-drafts/:kind": false,
   "PUT /api/projects/:projectId/tasks/:number/impl-workplace": false,
   "POST /api/projects/:projectId/tasks/:number/branch-name": false,
   "PUT /api/projects/:projectId/task-branch-settings": false,

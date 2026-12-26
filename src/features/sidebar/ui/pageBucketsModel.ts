@@ -5,7 +5,7 @@ import { boardColumnOf, needsAttention } from "@shared/chat/state";
 import { EMPTY_STATE_COUNTS, type CountedColumn } from "@shared/chat/stateCounts";
 import type { AgentState, Chat } from "@shared/chat/types";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { pinnedKey, projectKey, type BucketHead, type ChatBucket, type ChatGrouping } from "@/features/chatList/ui";
+import { pinnedKey, projectKey, type BucketHead, type ChatBucket, type SidebarGrouping } from "@/features/chatList/ui";
 import { unplacedDrafts, type DraftSlot, type DraftsAfter } from "./sidebarDrafts";
 import type { EmptyGuide, EmptyGuides, PageLayout } from "./bucketViewModel";
 import type { SidebarViewState } from "./viewSettings";
@@ -81,12 +81,12 @@ export function pageChats(chats: readonly Chat[], counted: readonly Chat[], f: P
 }
 
 // 空でも作るまとまりの決まりは 2 つだけ作って使い回す（useChatBuckets は keepEmpty が替わるとまとまり分けをやり直すため）
-const KEEP_GROUPS = (head: BucketHead) => head.kind === "group" || head.kind === "ungrouped" || head.kind === "task" || head.kind === "untasked";
+const KEEP_GROUPS = (head: BucketHead) => head.kind === "group" || head.kind === "ungrouped";
 const KEEP_UNGROUPED = (head: BucketHead) => head.kind === "ungrouped";
 
 /**
- * 空でも作るまとまり（bucketChats の keepEmpty）: チャットのないグループ・まだ閉じていないタスクも落とし先として出す（グループなし・タスクなしは、
- * 出すかを見出しの決まりで決めるので、いつも作っておく）。絞り込み中は「No Chat Group」だけ
+ * 空でも作るまとまり（bucketChats の keepEmpty）: チャットのないグループも落とし先として出す（グループなしは、出すかを
+ * 見出しの決まりで決めるので、いつも作っておく。タスクの状態の見出しは落とし先でないので、チャットか下書きのあるものだけ）。絞り込み中は「No Chat Group」だけ
  */
 export const keepEmptyBucket = (filtering: boolean) => (filtering ? KEEP_UNGROUPED : KEEP_GROUPS);
 
@@ -110,7 +110,7 @@ export interface PageBucketsInput {
   /** 並べ直したまとまりの並び（chatList の useChatListBuckets。固定 → グループと No Chat Group（覚えた位置）→ アーカイブ済み） */
   buckets: readonly Bucket[];
   mainRows: readonly Chat[];
-  grouping: ChatGrouping;
+  grouping: SidebarGrouping;
   /** プロジェクトにグループがあるか（絞り込みで出していなくても。No Chat Group の見出しを出すかに使う） */
   hasGroups: boolean;
   /** プロジェクト内の要対応（状態順。出さないときは空） */
@@ -130,7 +130,7 @@ export interface PageBucketsInput {
 export interface PageBuckets {
   /** 上から並ぶまとまり: 要対応 → いちばん上の下書き → 固定 → No Chat Group より前のグループ → 見出しの下の一覧 → 後ろのグループ → アーカイブ済み */
   buckets: Bucket[];
-  layout: PageLayout & { grouping: ChatGrouping };
+  layout: PageLayout & { grouping: SidebarGrouping };
 }
 
 /**

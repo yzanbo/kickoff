@@ -23,8 +23,12 @@ function setupLink(opts: { busy?: (chatId: number) => boolean; failAddAt?: numbe
     store,
     publish: (e) => void published.push(e),
     runner: {
+      occupiedBy: () => null,
+      requireIdle: () => {},
+      cancelReservations: async () => {},
       isBusy: (chatId) => opts.busy?.(chatId) ?? false,
-      requireIdle: (chatId) => {
+      reservationOf: () => null,
+      requireNoWork: (chatId) => {
         if (opts.busy?.(chatId)) throw new Conflict("作業中");
       },
       forget: (chatId) => void forgotten.push(chatId),

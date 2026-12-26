@@ -17,7 +17,8 @@ export const DEVICE_NAME_MAX = 60;
 interface PendingRequest extends PairingRequest {
   /** 結果を聞くときに添える鍵の hash（頼んだ端末だけが知る） */
   secretHash: string;
-  status: "pending" | "approved" | "denied";
+  /** taken = つないで、端末がトークンを受け取った（入れ違いの取り下げで端末を消せるように、期限まで覚えておく） */
+  status: "pending" | "approved" | "denied" | "taken";
   /** 確かめたら作る端末のトークン（結果を聞かれたら 1 回だけ渡して捨てる） */
   token: string | null;
   deviceId: number | null;
@@ -131,15 +132,27 @@ export class PairingCenter {
     return this.changed();
   }
 
-  /** 端末が結果を聞く（頼みがない・鍵が合わなければ expired。つないだらトークンを 1 回だけ渡し、頼みを捨てる） */
+  /** 端末が結果を聞く（頼みがない・鍵が合わない・もう渡したなら expired。つないだらトークンを 1 回だけ渡して捨てる） */
   poll(id: string, secret: string): PairingPollResult {
-    this.sweep();
-    const request = this.requests.get(id);
-    if (!request || !sameHash(hashToken(secret), request.secretHash)) return { status: "expired" };
+    const request = this.ownRequest(id, secret);
+    if (!request || request.status === "taken") return { status: "expired" };
     if (request.status === "pending") return { status: "pending" };
+    if (request.status === "denied") {
+      this.requests.delete(id);
+      return { status: "denied" };
+    }
+    const token = request.token!;
+    Object.assign(request, { status: "taken", token: null });
+    return { status: "approved", token, device_id: request.deviceId!, host_id: this.hostId };
+  }
+
+  /** 端末が頼みを取り下げる（番号はそのまま。入れ違いに Mac で「つなぐ」を押していたら、使われない端末を消す） */
+  withdraw(id: string, secret: string): void {
+    const request = this.ownRequest(id, secret);
+    if (!request) return;
     this.requests.delete(id);
-    if (request.status === "denied") return { status: "denied" };
-    return { status: "approved", token: request.token!, device_id: request.deviceId!, host_id: this.hostId };
+    if (request.deviceId !== null && this.devices.remove(request.deviceId)) this.publish({ type: "devices" });
+    this.changed();
   }
 
   /** 端末を取り消す（そのトークンはすぐ使えなくなる） */
@@ -151,6 +164,13 @@ export class PairingCenter {
   /** スマホ連携がオンか（オフなら 409。端末の登録を受け付けない） */
   private requireMobile(): void {
     if (!this.settings.get().mobile_enabled) throw new Conflict(MOBILE_DISABLED_MESSAGE, MOBILE_DISABLED);
+  }
+
+  /** 頼んだ端末の頼み（鍵が合わなければ、ないのと同じ） */
+  private ownRequest(id: string, secret: string): PendingRequest | null {
+    this.sweep();
+    const request = this.requests.get(id);
+    return request && sameHash(hashToken(secret), request.secretHash) ? request : null;
   }
 
   private pendingRequest(id: string): PendingRequest {

@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { nearestProgress } from "@shared/chat/chatProgress";
 import type { Chat } from "@shared/chat/types";
 import type { OptionProps } from "@/foundation/ui/kit/list/useRovingList";
 import { TaskStateBadge, TaskWaitMark } from "@/features/chat/ui";
@@ -25,12 +26,13 @@ export type ActiveChatSectionsLook = {
  */
 export function ActiveChatSections({ sections, list, look }: { sections: readonly ChatBucket[]; list: ActiveChatsListState; look: ActiveChatSectionsLook }) {
   const listbox = look.form === "listbox";
+  const progress = nearestProgress(sections.flatMap((s) => s.chats));
   return sections.map((section) => {
     const inTask = section.kind === "task" || section.kind === "untasked";
     const rowLook = { showProject: look.showProject && section.kind === "all", showTask: !inTask, inTask };
     const head = <SectionHead section={section} showProject={look.showProject} listbox={listbox} />;
     const rows = section.chats.map((chat) => (
-      <ActiveChatRow key={chat.id} chat={chat} list={list} look={rowLook} option={listbox ? look.optionOf(chat) : undefined} active={listbox && look.activeId === chat.id} />
+      <ActiveChatRow key={chat.id} chat={chat} list={list} look={rowLook} progress={progress.get(chat.id) ?? null} option={listbox ? look.optionOf(chat) : undefined} active={listbox && look.activeId === chat.id} />
     ));
     if (listbox) {
       return (

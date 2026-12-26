@@ -19,12 +19,19 @@ export interface OptionProps {
   onMouseMove(): void;
 }
 
-/** 入力欄にピントを置いたまま、候補の位置（index）を動かす（候補・パレット）。候補が変わったら、呼ぶ側で setIndex(0) する */
+/** 入力欄にピントを置いたまま、候補の位置（index）を動かす（候補・パレット） */
 export interface ActiveDescendantOptions<K> {
   mode: "activeDescendant";
   keys: readonly K[];
   /** Enter で決める（位置に候補がなければ undefined） */
   onPick(key: K | undefined): void;
+  /**
+   * 位置を戻す条件の鍵（打った言葉・絞り込みなど。=== で比べ、変わったら resetTo の端へ戻す）。
+   * 描くたびに作り直す物を渡さない（描き直しが止まらない。いくつもの条件は 1 つの文字につなぐ）
+   */
+  resetKey?: unknown;
+  /** 戻す端（省けば先頭。新しいものを下に並べる一覧は末尾） */
+  resetTo?: "first" | "last";
 }
 
 export interface ActiveDescendantList {
@@ -66,6 +73,13 @@ function useActiveDescendant<K>(o: ActiveDescendantOptions<K> | null): ActiveDes
   const [index, setIndex] = useState(0);
   const baseId = useId();
   const count = o?.keys.length ?? 0;
+  const resetKey = o?.resetKey;
+  const [resetFor, setResetFor] = useState(() => resetKey);
+  if (resetKey !== resetFor) {
+    // 関数の鍵を、値を作る関数とみなさせない
+    setResetFor(() => resetKey);
+    setIndex(o?.resetTo === "last" ? count - 1 : 0);
+  }
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     // 変換中の ↑↓（候補を選ぶ）・Enter（確定する）は、変換に使う（matchKeyOf が合わせない）
     if (!o) return;

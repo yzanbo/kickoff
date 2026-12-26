@@ -1,4 +1,4 @@
-// サイドバーのまとまりの出し方（純粋）: 見出しの形・開閉の決まり・固定を分けるか・空のときの案内・ドラッグの間だけ出すか。
+// サイドバーのまとまりの出し方（純粋）: 見出しの形・開閉の決まり・固定を分けるか・空のときの案内。
 // 描く部品（BucketTree）はこの結果を描くだけで、見出しの表（*Heads.tsx）は見出しの見た目だけを返す
 import { ALWAYS_OPEN, foldRule, type FoldRule } from "@/foundation/ui/hooks/foldRule";
 import type { DragFrom } from "@/foundation/ui/kit/drag/dragKind";
@@ -29,15 +29,10 @@ export interface BucketView {
   splitPinned: boolean;
   /** 中身の代わりの案内（null = 案内のないまとまり） */
   empty: EmptyGuides | null;
-  /** まとまりごと、このウィンドウのチャットをドラッグしている間だけ出す（空の「タスクなし」。タスクから外す落とし先として） */
-  whileDragging: boolean;
 }
 
 /** 見出しを描くか（from は運んでいるチャットが来た所。運んでいなければ null。グループの落とし先は、ほかのウィンドウから運んだものも受ける） */
 export const showsHead = (view: BucketView, from: DragFrom | null): boolean => view.head === "fold" || (view.head === "dragging" && from !== null);
-
-/** まとまりを描くか（タスクの落とし先は、このウィンドウで運んでいるものだけを受ける） */
-export const showsBucket = (view: BucketView, from: DragFrom | null): boolean => !view.whileDragging || from === "local";
 
 /** ページのまとまりの出し方を決めるのに要る、ページの組み立ての結果（pageBucketsModel） */
 export interface PageLayout {
@@ -53,10 +48,10 @@ export interface PageLayout {
   draftCounts: ReadonlyMap<string, number>;
 }
 
-type Bucket = Pick<ChatBucket, "key" | "kind" | "task" | "chats" | "archived">;
+type Bucket = Pick<ChatBucket, "key" | "kind" | "task" | "taskPhase" | "chats" | "archived">;
 
-const BASE: BucketView = { head: "fold", open: ALWAYS_OPEN, main: false, splitPinned: false, empty: null, whileDragging: false };
-/** 覚えた開閉（覚えていなければ、アーカイブ済み・完了と取消のタスクは閉じる） */
+const BASE: BucketView = { head: "fold", open: ALWAYS_OPEN, main: false, splitPinned: false, empty: null };
+/** 覚えた開閉（覚えていなければ、アーカイブ済み・完了と取消の大グループは閉じる） */
 const remembered = (b: Bucket): FoldRule => foldRule(b.key, opensByDefault(b));
 const folded = (b: Bucket): BucketView => ({ ...BASE, open: remembered(b) });
 const section = (b: Bucket): BucketView => ({ ...folded(b), splitPinned: true });
@@ -78,13 +73,13 @@ const PAGE_VIEWS: Record<BucketKind, (b: Bucket, parent: Bucket | null, page: Pa
   ungrouped: (b, _parent, page) => (page.showGroups ? { ...section(b), head: page.ungroupedHead ? "fold" : "dragging", empty: page.guides } : mainView(page, true)),
   worktree: section,
   status: section,
-  task: section,
-  // 空の「タスクなし」は、ドラッグの間だけ外す落とし先として出す
-  untasked: (b, _parent, page) => ({ ...section(b), whileDragging: b.chats.length + (page.draftCounts.get(b.key) ?? 0) === 0 && !b.archived }),
+  taskPhase: section,
   archived: folded,
   project: bare,
   other: bare,
-  taskPhase: bare,
+  // タスク別に分けるのはタブとボードだけ（サイドバーには来ない）
+  task: bare,
+  untasked: bare,
 };
 
 export const pageBucketView = (b: Bucket, parent: Bucket | null, page: PageLayout): BucketView => PAGE_VIEWS[b.kind](b, parent, page);

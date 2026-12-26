@@ -23,12 +23,14 @@ import {
 import { chatsPanel, type NewChatSeed } from "@/features/chat/ui";
 import {
   createNewChatDraft,
+  cutWaiting,
   discardNewChatDraft,
   draftBodyOf,
+  draftFiles,
   draftMoved,
   draftTitleOf,
+  newChatComposerDraft,
   newChatDraft,
-  newChatDraftId,
   patchNewChatDraft,
   readNewChatDrafts,
   subscribeNewChatDrafts,
@@ -62,11 +64,10 @@ const refOf = (draft: DraftRef): DraftRef => ({ panel: draft.panel, key: draft.k
 /** 送る前の添付があるか */
 export const hasDraftAttachments = (draft: Pick<NewChatDraft, "attachments">) => (draft.attachments ?? []).length > 0;
 
-/** 下書きの作成先のグループ（プロジェクトのグループになければ、分かっているグループ名だけ） */
+/** 下書きの作成先のグループ（プロジェクトのグループになければ出さない。消えたグループの名前を見せない） */
 export function draftGroupOf(key: string, groupOf: TabGroupLookup): TabGroupBadge | undefined {
   const draft = newChatDraft(key);
-  if (!draft) return undefined;
-  return groupOf(draft.projectId, draft.group) ?? (draft.groupName ? { name: draft.groupName, hue: null } : undefined);
+  return draft && groupOf(draft.projectId, draft.group);
 }
 
 let snapshot: { drafts: readonly NewChatDraft[]; version: number | PanelFollowSnapshot; away: ReadonlySet<string>; list: PlacedDraft[] } | undefined;
@@ -192,10 +193,18 @@ export function moveDraftToProject(draft: DraftRef, projectId: number) {
   const from = newChatDraft(draft.key);
   if (!from || from.projectId === projectId) return;
   const key = newTabKey("new");
+  const elsewhere = draftFiles(newChatComposerDraft(draft.key)).list().flatMap((f) => f.elsewhere ?? []);
   // 送信待ちから始めたとき（seed）の案内は出さないよう、書きかけの文と添付は下書きの中身として入れる
-  createNewChatDraft(key, { projectId }, undefined, { text: from.text, attachments: from.attachments, title: from.title, pinned: from.pinned });
+  createNewChatDraft(key, { projectId }, undefined, {
+    text: from.text,
+    attachments: from.attachments,
+    title: from.title,
+    pinned: from.pinned,
+    // ほかのウィンドウのアップロードは、移した先を知らないので入らない（このウィンドウのものは、下の draftMoved で付いていく）
+    ...(elsewhere.length > 0 ? { waiting: cutWaiting(elsewhere, () => true) } : {}),
+  });
   // 書きかけに付いて生きるもの（要約の案）も移る先の下書きへ移す（元の下書きを消す前に）
-  draftMoved(newChatDraftId(draft.key), newChatDraftId(key));
+  draftMoved(newChatComposerDraft(draft.key), newChatComposerDraft(key));
   const chats = chatsPanel(projectId);
   const panel = ownsPanel(chats) ? chats : draft.panel;
   // 元のタブと同じ欄なら、同じ位置で入れ替える（ほかの欄なら何も変わらず、次の openTab が足す）
@@ -207,8 +216,8 @@ export function moveDraftToProject(draft: DraftRef, projectId: number) {
 }
 
 /** 下書きの作成先のグループを変える（サイドバーでグループへドラッグしたとき。undefined ならグループなし） */
-export function setDraftGroup(draft: DraftRef, group: number | undefined, groupName: string | undefined) {
-  patchNewChatDraft(draft.key, { group, groupName });
+export function setDraftGroup(draft: DraftRef, group: number | undefined) {
+  patchNewChatDraft(draft.key, { group });
 }
 
 /** 下書きの固定を付け外しする（サイドバーの「固定」に出す。外したら pinned を残さない） */

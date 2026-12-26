@@ -43,13 +43,14 @@ export function useErDiagram(tab: DbErTab, connection: DbConnection, onChange: (
     const near = [tab.focus, ...d.foreign_keys.map((f) => f.ref_table), ...d.referenced_by.filter((r) => r.schema === tab.path.schema || r.schema === null).map((r) => r.table)];
     onChange({ names: [...new Set(near)].filter((n) => schema.names.includes(n)).slice(0, DB_ER_MAX) });
   });
+  // 残す: 渡した先が、選んだテーブルをタブに保存する
   useEffect(() => {
     if (around.data) pickAround(around.data);
   }, [around.data]);
   const failed = er.error ?? around.error;
   const error = failed ? errorMessage(failed) : null;
 
-  // 残す: 下の useMemo・useCallback を外すと、ErView の箱を作り直す effect が止まらなくなる（Maximum update depth）
+  // 残す: 下の useMemo・useCallback を外すと、ErView が描いている間に箱を作り直すのが止まらなくなる（Too many re-renders）
   const tables = useMemo(() => schema?.tables ?? [], [schema]);
   const relations = useMemo(() => erRelations(tables, { inferred }), [tables, inferred]);
 

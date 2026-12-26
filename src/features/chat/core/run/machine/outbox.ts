@@ -1,9 +1,11 @@
 // 出す箱から次に出すものを決める（純粋）: 預かりの頭をいまの作業に足す・作業の終わりに預かりの頭を送る・送信待ちの頭を送る・送れない終わり方なら置いておく。
 // 行の出し入れそのものは @shared/chat/outbox
-import { addTop, reserve, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
+import { addTop, reserve, resetOptions, takeLater, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
+import { isMoveRow, skipsHold, type ReservedRow } from "@shared/chat/reservation";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { QueuedMessage } from "@shared/chat/types";
-import { compactPhase, providerHandoffAllows, isBusy, queuePaused, waitingEdit } from "./state";
+import { beginReserved, patchReserved, unplaced } from "./reservation";
+import { compactPhase, providerHandoffAllows, isBusy, queuePaused, restartGate, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env } from "./types";
 
 /** まだ会話がないので行えないとき */
@@ -47,7 +49,7 @@ export function heldByWorkplace(s: ChatRunState, env: Env): ChatRunState | null 
 }
 
 /** ノートの準備を待つなら、留めた印（gates.note）を付けた状態を返す（始めてよければ null）。準備が済んだら、殻の recheckNote が見直す */
-function heldByNote(s: ChatRunState, env: Env): ChatRunState | null {
+export function heldByNote(s: ChatRunState, env: Env): ChatRunState | null {
   if (env.noteWait() === null) return null;
   return s.gates.note ? s : { ...s, gates: { ...s.gates, note: true } };
 }
@@ -61,11 +63,12 @@ const preparing = (s: ChatRunState): ChatRunState => ({
 
 /**
  * 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業。fresh: 送信待ちに入れずに新しく送った指示）。
- * 止まった作業の続きの行は、その一続きの作業を引き継ぐ
+ * 止まった作業の続きの行は、その一続きの作業を引き継ぐ。初めの作業場所へまだ移り終えていないチャットでは、始めずに予約の後ろへ置く（呼ぶ側が先に断る。最後の守り）
  */
 export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[], fresh = false): ChatRunState {
+  if (unplaced(s)) return { ...s, outbox: addTop(s.outbox, [item]) };
   effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from, ...(fresh ? { fresh: true as const } : {}), ...(item.work_chain ? { chain: item.work_chain } : {}) });
-  return preparing(s);
+  return { ...preparing(s), sending: from === "user" ? null : { item, from } };
 }
 
 /**
@@ -83,6 +86,7 @@ export function reserveCompactAfter(box: Outbox, trigger: CompactTrigger, env: O
  * trigger を渡すのは、圧縮前指示の作業がもう終わっているとき（その始まり方で圧縮だけをする。その作業の続きなので、一続きの作業を引き継ぐ）
  */
 export function startCompact(s: ChatRunState, env: Env, trigger: CompactTrigger | null, effects: Effect[]): ChatRunState {
+  if (unplaced(s)) return s;
   if (trigger === null && env.preCompact) effects.push({ do: "start_turn", turn: "pre_compact", item: null, text: env.preCompact, from: "user" });
   else effects.push({ do: "start_turn", turn: "compact", item: null, trigger: trigger ?? "manual", from: "user", ...(trigger !== null && s.chain ? { chain: s.chain } : {}) });
   return preparing(s);
@@ -109,6 +113,7 @@ export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
 export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   const head = s.outbox.now[0];
   if (!head || env.shuttingDown || isBusy(s) || s.editing.now.includes(head.id)) return s;
+  if (unplaced(s)) return { ...s, outbox: parkNow(s.outbox) };
   const cleaning = heldByWorkplace(s, env);
   if (cleaning) return cleaning;
   const held = heldByTrust(s, env, effects);
@@ -122,6 +127,8 @@ export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRu
  */
 export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   const head = s.outbox.now[0];
+  // 移り終えた予約の頼む文は、預かりより先に送る（預かりは、その作業の初めに伝わる）
+  if (s.outbox.later[0]?.move?.stage === "moved") return pumpLater(s, env, effects);
   return head && !head.post_compact ? deliverNow(s, env, effects) : pumpLater(s, env, effects);
 }
 
@@ -129,6 +136,7 @@ export function deliverNext(s: ChatRunState, env: Env, effects: Effect[]): ChatR
  * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・アプリを終えるところ・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
  * 聞いている間・書き直しを待つ間・止めている・先頭の上に線があるときは送らない（列が空なら、すべて送ったあとの線も外す）。
  * プロジェクトの信頼で始められない・作業場所の片付け中・ノートの準備を待つときは、取り出さずに残す（消去の行も。順を変えない）。
+ * 作業場所を移す予約の行が頭なら、頼む文を送る前に用意に入る（信頼は、移った先で見る）。準備を待つ間に［移って始める］を押した予約は、止めていても・線や確かめが残っていても入る。
  * 圧縮の行は圧縮し（始められなければ理由を残して次へ）、消去の行はその場で消して次へ（会話がなければそのまま次へ）
  */
 export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
@@ -136,12 +144,20 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
   for (;;) {
     if (env.shuttingDown || isBusy(s) || !providerHandoffAllows(env.providerHandoff)) return s;
     s = resetHandoffQueue(s, env);
+    const lead = s.outbox.later[0];
+    if (lead && isMoveRow(lead) && lead.move.stage === "moved") return sendMoved(s, lead, env, effects);
+    if (lead && isMoveRow(lead) && skipsHold(lead.move, 0)) return heldByWorkplace(s, env) ?? heldByNote(s, env) ?? beginReserved(s, lead, effects);
     if (s.gates.restart?.queued) {
       if (s.outbox.later.length > 0) return s;
       s = answerRestartQueue(s);
     }
     const head = s.outbox.later[0];
     if ((head && !providerHandoffAllows(env.providerHandoff, head)) || waitingEdit(s) || queuePaused(s)) return s;
+    if (head && isMoveRow(head)) {
+      if (head.move.wait !== null || s.outbox.stops[0] === 0) return s;
+      return heldByWorkplace(s, env) ?? heldByNote(s, env) ?? beginReserved(s, head, effects);
+    }
+    if (unplaced(s)) return s;
     const taken = takeNext(s.outbox);
     const next = taken.item;
     const held = next ? (heldByWorkplace(s, env) ?? heldByTrust(s, env, effects) ?? heldByNote(s, env)) : null;
@@ -162,9 +178,23 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
   }
 }
 
+/**
+ * 移り終えた予約の、頼む文を送る。一時停止・線・起動したときの確かめは見ない（［移って始める］で飛ばしたものが、残りの指示を止めるために残っているため）。
+ * 送るのはこの行だけで、残りの止まり方は変えない。信頼していないなど、答えを待たない理由で始められなければ、理由を出して人の［送る］を待つ
+ */
+function sendMoved(s: ChatRunState, row: ReservedRow, env: Env, effects: Effect[]): ChatRunState {
+  if (row.move.wait !== null) return s;
+  const cleaning = heldByWorkplace(s, env);
+  if (cleaning) return cleaning;
+  const held = heldByTrust(s, env, effects);
+  const hold = held && env.trustHold();
+  if (held) return hold && !hold.awaits ? patchReserved(held, row.id, { wait: "unsent", error: hold.message, untrusted: true }) : held;
+  return heldByNote(s, env) ?? startItem({ ...s, outbox: takeLater(s.outbox, row.id)!.box }, row, "queue", effects);
+}
+
 /** 起動したときの再開の確かめのうち、送信待ちを聞くのをやめる（送信待ちを自分で動かした・空になった。作業の途中で止まったことは聞き続ける） */
 export function answerRestartQueue(s: ChatRunState): ChatRunState {
   const resume = s.gates.restart;
   if (!resume) return s;
-  return { ...s, gates: { ...s.gates, restart: resume.interrupted ? { interrupted: true, queued: false } : null } };
+  return { ...s, gates: { ...s.gates, restart: restartGate(resume.interrupted, false, resume.reserved === true) } };
 }

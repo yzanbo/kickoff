@@ -19,11 +19,12 @@ export function useProjectMoves({ layout, ordered, index, current, go }: {
   current: Project | undefined;
   go: (to: number) => void;
 }) {
-  // 縦並びでは、選んだプロジェクト（ショートカット・開いた画面）が見えるところまでスクロールする
+  // 縦並びでは、選んだプロジェクト（ショートカット・開いた画面）が見えるところまでスクロールする（同じプロジェクトの名前などが変わっただけでは動かさない）
+  const currentId = current?.id;
   useEffect(() => {
-    if (layout !== "stack" || !current) return;
+    if (layout !== "stack" || currentId === undefined) return;
     const scroll = () => {
-      const page = document.querySelector(`.workspace-stack [data-project-id="${current.id}"]`);
+      const page = document.querySelector(`.workspace-stack [data-project-id="${currentId}"]`);
       page?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       return page !== null;
     };
@@ -41,10 +42,10 @@ export function useProjectMoves({ layout, ordered, index, current, go }: {
     };
     window.addEventListener("transitionend", opened);
     return stop;
-  }, [layout, current]);
+  }, [layout, currentId]);
 
   // トラックパッドの 2 本指スワイプ・タッチのドラッグで隣のプロジェクトへ（縦スライドは縦方向で受け取る）
-  const swipe = useWorkspaceSwipe({ index, count: ordered.length, current: current?.id, go, active: layout !== "stack", axis: layout === "rail" ? "y" : "x" });
+  const swipe = useWorkspaceSwipe({ index, count: ordered.length, current: currentId, go, active: layout !== "stack", axis: layout === "rail" ? "y" : "x" });
 
   // ショートカット（コマンドの表は ./commands.ts）: ⌥⌘← / ⌥⌘→（縦スライドは ↑ / ↓ も）・⌃Tab / ⌃⇧Tab で前後、⌃1〜9 で n 番目
   useCommandHandler(projectMoves, (move) => {

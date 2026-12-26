@@ -1,4 +1,5 @@
 // 送信待ちの、指示の代わりに挟む行（会話の圧縮・コンテキストの消去）の見分け
+import { isMoveRow } from "@shared/chat/reservation";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
 
 /** 指示の代わりに挟む行ならその種類（ふつうの指示なら null） */
@@ -18,9 +19,9 @@ export function isGatedMessage(m: Pick<QueuedMessage, "gate">): boolean {
   return m.gate !== undefined;
 }
 
-/** まとめる結合で他の通常指示と混ぜず独立行のまま残す行か（圧縮・消去・ゲート付き行） */
+/** まとめる結合で他の通常指示と混ぜず独立行のまま残す行か（圧縮・消去・ゲート付き行・作業場所を移す予約） */
 export function isIndependentQueueRow(m: QueuedMessage): boolean {
-  return isQueueAction(m) || isGatedMessage(m);
+  return isQueueAction(m) || isGatedMessage(m) || isMoveRow(m);
 }
 
 /**

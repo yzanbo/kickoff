@@ -1,6 +1,6 @@
-import { useInsertionEffect, useLayoutEffect } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
+import { useLatestInto } from "@/foundation/ui/hooks/useLatest";
 import { relativeOf } from "@/features/chat/ui";
 import { useChatSubagentsView } from "@/features/subagents/ui";
 import { useRetryChoices } from "@/features/conversation/ui/rewind/useRetryChoices";
@@ -29,16 +29,11 @@ export function useConversationState({ chat, project, focus, beforeSend }: Conve
   // 流れの各項目の memo が効くよう、作業場所が変わらない間は同じ関数にする
   const rel = relativeOf(project?.repo_path);
   const { timeline, prompts, windowPort } = useConversationTimeline(chat.id, focus, shell);
-  // 失敗した作業の直し方（変わる様子として配り、失敗した作業の終わりの行だけが描き直る）
+  // 失敗した作業の直し方（ChatColumn が context で配り、失敗した作業の終わりの行だけが描き直る）
   const retry = useRetryChoices(chat.id, busy, options);
   // API がいつも最新の値で動くよう、描くたびに入れ直す（API そのものは作り直さない）
   // 描く中で外の値を書かない（React Compiler の決まり）。描いた結果を当てるコミットのフェーズで、どの effect よりも先に入れる
-  useInsertionEffect(() => {
-    shell.setWindow(windowPort);
-    shell.setSend({ options, sendOther: send.sendOther });
-  });
-  useLayoutEffect(() => {
-    shell.rewind.choices.set(retry);
-  }, [shell, retry]);
-  return { options, live, subagentsView, prompts, rel, timeline, send };
+  useLatestInto(shell.setWindow, windowPort);
+  useLatestInto(shell.setSend, { options, sendOther: send.sendOther });
+  return { retry, options, live, subagentsView, prompts, rel, timeline, send };
 }

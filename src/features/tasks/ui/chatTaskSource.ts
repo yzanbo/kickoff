@@ -1,5 +1,5 @@
 // tasks が chatList の登録先 chatTaskSources に渡すもの: タスク別のまとまりに出すタスクの一覧と、
-// タスクのまとまり（サイドバーの見出し・ボードのレーン・タブのまとまり）へ落としたチャットをつなぐ・外す操作
+// タスクのまとまり（ボードのレーン・タブのまとまり）へ落としたチャットをつなぐ・外す操作
 import type { Chat } from "@shared/chat/types";
 import type { TaskSummary } from "@shared/tasks/types";
 import { confirm } from "@/foundation/ui/kit/ask";

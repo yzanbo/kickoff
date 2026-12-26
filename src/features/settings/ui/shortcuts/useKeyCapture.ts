@@ -1,7 +1,8 @@
 // 押したキーを受ける欄（キーを覚える欄 KeyCaptureField・押したキーで探す欄 ShortcutSearch）のキーの受け方と、押している修飾キーの表示。
 // 押したキーは captureStep で振り分け、Tab・⇧Tab のほかはここで使い切る（どこでも効くキー・ダイアログの Esc・アプリのメニューのキーとしては走らせない）。
 // 2 回押すキー（修飾キー 2 回・1 つ目のあとに続きを待つ）は sequenceCaptureModel.ts の決まりで受ける
-import { useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
+import { useTimeout } from "@/foundation/ui/hooks/useTimeout";
+import { useState, type KeyboardEvent } from "react";
 import { createDoubleTap, type TapKey } from "@shared/foundation/doubleTap";
 import { doubleTap, modifiersLabel, type KeyCombo, type KeyEntry } from "@/foundation/ui/commands";
 import { consumeKey, IS_MAC, isModifierKey } from "@/foundation/ui/lib/keys";
@@ -30,16 +31,15 @@ export function useKeyCapture(
   const sequences = takesSequences(entry);
 
   // 待つ時間が過ぎたら 1 回押しに決める
-  const finishWaiting = useEffectEvent(() => {
-    if (waiting === null) return;
-    setWaiting(null);
-    set([waiting]);
-  });
-  useEffect(() => {
-    if (waiting === null) return;
-    const timer = setTimeout(finishWaiting, SECOND_KEY_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [waiting]);
+  useTimeout(
+    () => {
+      if (waiting === null) return;
+      setWaiting(null);
+      set([waiting]);
+    },
+    waiting === null ? null : SECOND_KEY_WAIT_MS,
+    waiting,
+  );
 
   const apply = (step: CaptureStep) => {
     if (step.kind === "hold") setHeld(step.held);

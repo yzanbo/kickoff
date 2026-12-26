@@ -25,7 +25,7 @@ test("表示名の下に添える文は、表示名に出した最初の行を�
 
 test("何も入れていない下書き: 作成先（グループ・作業場所）だけなら空。文・添付・名前・固定・つなぐもの・新しいワークツリーのどれかがあれば空ではない", () => {
   const blank = { key: "new:e", projectId: 1, text: " \n" };
-  assert.equal(isBlankDraft({ ...blank, group: 2, groupName: "調べもの", worktree: "/wt", attachments: [], seed: { text: "消した文", attachments: [] } }), true);
+  assert.equal(isBlankDraft({ ...blank, group: 2, worktree: "/wt", attachments: [], seed: { text: "消した文", attachments: [] } }), true);
   const filled: Partial<NewChatDraft>[] = [
     { text: "書きかけ" },
     { attachments: [{ kind: "file", id: "a", name: "a.txt", mime: "text/plain", size: 1 }] },
@@ -62,7 +62,7 @@ test("新しいチャットの入力欄の下書き: 文と添付を下書きの
   assert.equal(newChatComposerDraft("new:c1"), draft);
   draft.write({ text: "書きかけ" });
   assert.equal(newChatDraft("new:c1")?.text, "書きかけ");
-  assert.deepEqual(draft.read(), { text: "書きかけ", attachments: [] });
+  assert.deepEqual(draft.read(), { text: "書きかけ", attachments: [], waiting: [] });
   discardNewChatDraft("new:c1");
 });
 
@@ -105,5 +105,16 @@ test("残した下書きの新しいワークツリー: 決めた元ごと戻し
   assert.deepEqual(read({ seed: { ...seed, newWorktreeBranch: "feat/old" } }), { ...none, seed, newWorktree: { branch: "feat/old", base: null } });
   // いまあるワークツリーと両方あれば、いまあるほうを使う
   assert.deepEqual(read({ worktree: "/wt", newWorktree: { branch: "feat/a", base } }), { ...none, worktree: "/wt" });
+  local.removeItem(storage.settings.newChatDrafts.key);
+});
+
+test("保存: アップロードの途中・失敗した添付も残し、形の合わないものは捨てる（なければ項目ごと持たない）", () => {
+  const ok = { key: "f1", name: "図.png", mime: "image/png", size: 3, window: "main" };
+  const read = (waiting: unknown) => {
+    local.setItem(storage.settings.newChatDrafts.key, JSON.stringify([{ key: "new:w", projectId: 1, waiting }]));
+    return newChatDraft("new:w");
+  };
+  assert.deepEqual(read([ok, { ...ok, error: "送れません" }, { ...ok, window: 1 }, { ...ok, size: "3" }, null])?.waiting, [ok, { ...ok, error: "送れません" }]);
+  for (const bad of ["x", [], [{}]]) assert.equal("waiting" in read(bad)!, false);
   local.removeItem(storage.settings.newChatDrafts.key);
 });

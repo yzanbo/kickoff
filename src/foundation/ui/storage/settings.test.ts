@@ -166,3 +166,9 @@ test("writeSetting: 保存できたかを返す（容量の上限で書けなけ
   assert.equal(writeSetting(DRAFT, "b"), false);
   assert.equal(readSetting(DRAFT), "a");
 });
+
+test("choice: 名前を変えた値は、読むたびにいまの値へ読み替える（保存した文字は書き直さない）。ほかの前の値・知らない値は初めの値", () => {
+  const shape = choice(["none", "byState"], "none", { renamed: { byTask: "byState" } });
+  assert.deepEqual([shape.decode("byTask"), shape.decode("byState"), shape.decode("other"), shape.decode("toString")], ["byState", "byState", undefined, undefined]);
+  assert.deepEqual([shape.read("byTask"), shape.read(1), shape.read(null)], ["byState", undefined, undefined]);
+});

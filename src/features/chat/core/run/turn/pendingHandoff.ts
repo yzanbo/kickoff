@@ -1,7 +1,7 @@
 // 記録で引き継いだ会話で、まだ最後まで終わった作業がないチャットに、次の指示と一緒に渡す文を決める
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { errorMessage } from "@shared/foundation/errors";
-import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import type { RunnerDeps } from "@/features/chat/core/run/runnerTypes";
 import { prepareTranscriptHandoff, transcriptHandoffData } from "@/features/chat/core/transcriptHandoffPrepare";
 import type { TurnContext, TurnRequest } from "./contributor";
 

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 
 /**
  * 流れの上に重ねるボタン（一番下へ戻るボタン・既読ボタン・既読の表示）の置き場所。
@@ -26,17 +27,20 @@ export function usePillDock(dock: HTMLElement | null) {
       setDocked(used + button.getBoundingClientRect().width <= row.clientWidth);
     };
     // 列の幅・ピルの幅（数が変わる）・ボタンの幅（文が変わる）が変わったら測り直す。ピルが増えた・減ったら見張り直す
-    const resize = new ResizeObserver(check);
+    let offs: (() => void)[] = [];
+    const unwatch = () => {
+      for (const off of offs) off();
+    };
     const watch = () => {
-      resize.disconnect();
-      for (const el of [row, button, ...chips()]) resize.observe(el);
+      unwatch();
+      offs = [row, button, ...chips()].map((el) => observeSize(el, check));
       check();
     };
     const mutation = new MutationObserver(watch);
     mutation.observe(row, { childList: true });
     watch();
     return () => {
-      resize.disconnect();
+      unwatch();
       mutation.disconnect();
     };
   }, [dock, button]);

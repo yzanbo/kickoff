@@ -1,6 +1,6 @@
 import "./ChatRestrictionsControl.css";
 import { ChevronDown, Lock, LockOpen } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { chatRestrictions } from "@shared/chat/restrictionNotice";
 import type { Chat, ChatRestrictionsBody } from "@shared/chat/types";
 import type { PermissionMode, ProviderId } from "@shared/settings/types";
@@ -36,7 +36,7 @@ export interface ChatRestrictionsControlProps {
 
 /**
  * 入力欄の下のバーに置く「制限 ▾」／「制限オフ ▾」ボタンとポップオーバー。
- * オフにするときだけ確認ダイアログを出し、開いている最中に変更不可になった場合は自動で閉じる
+ * オフにするときだけ確認ダイアログを出す。開いている間に変更不可になったら、開閉を持つ側（useChatRestrictionsControl・useDraftRestrictionsPopover）が閉じる
  */
 export function ChatRestrictionsControl({
   provider,
@@ -53,28 +53,15 @@ export function ChatRestrictionsControl({
 }: ChatRestrictionsControlProps) {
   const anchor = useRef<HTMLButtonElement>(null);
   const busyRef = useRef(false);
-  const mountedRef = useRef(true);
   const [confirming, setConfirming] = useState(false);
-  const close = useEffectEvent(() => onOpenChange(false));
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  // ポップオーバーを開いている最中に作業中・アーカイブ済み等の変更不可状態へ移ったら自動で閉じる
-  useEffect(() => {
-    if (open && disabledReason !== null) close();
-  }, [open, disabledReason]);
 
   const disabled = disabledReason !== null;
   const view = restrictionButtonView({ sandboxEnabled, editScopeEnabled, disabledReason });
   const sandboxState = sandboxCheckState({ provider, effectiveSandbox: sandboxEnabled, permissionMode });
   const latest = useLatest({ disabled, open, sandboxDisabled: sandboxState.disabled, onChange });
 
-  // 再レンダー前の連打による二重確認・二重送信を ref で同期ガードし、確認後に閉じ・アンマウント・変更不可へ移っていたら中断する
+  // 再レンダー前の連打による二重確認・二重送信を ref で同期ガードし、確認後に閉じ・消えた・隠れた・変更不可へ移っていたら中断する
+  // （消えた・裏のタブに隠れたかは、いつも描いているボタンの ref が空になったかで見る。確認中の印は、隠れていても必ず外す）
   const toggle = (kind: "sandbox" | "editScope", next: boolean) => {
     if (busyRef.current || disabled || saving || confirming) return;
     busyRef.current = true;
@@ -82,12 +69,10 @@ export function ChatRestrictionsControl({
     const run = async () => {
       if (!next) {
         setConfirming(true);
-        const ok = await confirm(confirmDisableRestriction(kind, draft)).finally(() => {
-          if (mountedRef.current) setConfirming(false);
-        });
+        const ok = await confirm(confirmDisableRestriction(kind, draft)).finally(() => setConfirming(false));
         if (!ok) return;
         const cur = latest.current;
-        if (!mountedRef.current || !cur.open || cur.disabled || (kind === "sandbox" && cur.sandboxDisabled)) return;
+        if (!anchor.current || !cur.open || cur.disabled || (kind === "sandbox" && cur.sandboxDisabled)) return;
         await cur.onChange(patch);
         return;
       }
@@ -181,6 +166,8 @@ export function useChatRestrictionsControl({
     common,
     untrackedOnly: chat.untracked_only,
   });
+  // 開いている間に作業中・アーカイブ済みなどで変えられなくなったら閉じる（隠すだけだと、変えられるように戻ったとき勝手に開き直す）
+  if (open && disabledReason !== null) setOpenState({ chatId, open: false });
   const onChange = (patch: ChatRestrictionsBody) => {
     setSaving(true);
     return chatsApi

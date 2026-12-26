@@ -19,7 +19,9 @@ import { WorktreeBaseRecords } from "./bases/record";
 import { registerBranchTrash } from "./branchTrash";
 import { WorktreeCleanups } from "./cleanup";
 import { resumeTrashCopies } from "./cleanupSteps";
+import { isCarriedDir } from "./create";
 import { createWorktreeStores, type WorktreeStores } from "./db/stores";
+import { isWorktreeEnvFile } from "./env/files";
 import { WorktreeEnvService } from "./env/service";
 import { createWorktreeEvents, type WorktreeEvents } from "./events";
 import { HeadWatch, unwatchedProject } from "./headWatch";
@@ -162,13 +164,14 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   });
   // ワークツリーを作る人（新しいチャット・AI の create_chat・作業場所の移動が、作業場所の土台から呼ぶ。作ったら実行環境を整える）
   k.workplace.provideCreator({
-    createWorktree: async (target, branch, origin) => {
+    createWorktree: async (target, branch, origin, making) => {
       const project = projects.get(target.projectId);
       if (!project) throw new NotFound("プロジェクトが見つかりません");
-      const { worktree, base } = await create(project, branch, origin);
+      const { worktree, base, how } = await create(project, branch, { ...origin, making });
       if (!worktree) throw new Conflict(`ワークツリー（${branch}）を作れませんでした`);
-      return { folder: worktree.path, base };
+      return { folder: worktree.path, base, how };
     },
+    writes: (file, env) => isCarriedDir(file) || (env && isWorktreeEnvFile(file)),
   });
   // 作業場所がポートの範囲を持つワークツリーなら、AI に PORT を渡す
   deps.chat.addTurnContributor(worktreeTurnParts(envs));

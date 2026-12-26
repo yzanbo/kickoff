@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskWait } from "@shared/tasks/waits";
-import { progressTipOf, rowWaitsOf } from "./taskRowModel";
+import { progressTipOf, rowFillOf, rowWaitsOf } from "./taskRowModel";
 
 const tip = (patch: Parameters<typeof makeTaskSummary>[1]) => progressTipOf(makeTaskSummary(1, patch));
 
@@ -21,6 +21,16 @@ test("進みの乗せた文: 出さない状態（仕様作成・確認・修正
     assert.equal(tip({ state, steps_checked: 1, steps_total: 2, steps_list: { kind: "impl", number: 1 } }), null);
   }
   assert.equal(tip({ state: "implementing", steps_checked: 0, steps_total: 0 }), null);
+});
+
+test("背景に塗る進み: 割合を出す状態だけ。読み上げの文は数えているものと数で、数えるものがなければ出さない", () => {
+  const fill = (patch: Parameters<typeof makeTaskSummary>[1]) => rowFillOf(makeTaskSummary(1, patch));
+  const list = { kind: "impl", number: 1 } as const;
+  assert.deepEqual(fill({ state: "implementing", steps_checked: 3, steps_total: 4, steps_list: list }), { ratio: 0.75, label: "実装 1 のステップ 3/4" });
+  assert.deepEqual(fill({ state: "spec_reviewing", steps_checked: 0, steps_total: 4 }), { ratio: 0, label: "仕様レビューの観点 0/4" });
+  // 数は出すが割合は出さない状態・数えるものがない
+  assert.equal(fill({ state: "impl_review_waiting", steps_checked: 4, steps_total: 4, steps_list: list }), null);
+  assert.equal(fill({ state: "implementing", steps_checked: 0, steps_total: 0, steps_list: list }), null);
 });
 
 const wait = (number: number, patch: Partial<TaskWait> = {}): TaskWait => ({ id: number, number, name: `タスク${number}`, state: "implementing", reason: null, created_at: "2026-12-01T00:00:00Z", ...patch });

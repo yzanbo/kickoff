@@ -1,5 +1,5 @@
 import "./sidebarHeads.css";
-import { Archive, GitBranch, Inbox, Pin, SquarePen } from "lucide-react";
+import { Archive, ClipboardList, GitBranch, Inbox, Pin, SquarePen } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
@@ -16,7 +16,6 @@ import { huedHeadProps } from "./bucketColor";
 import { HeadCounts } from "./HeadCounts";
 import type { useGroupSections } from "./useGroupSections";
 import { useBucketArchiveDrop, type useWorkspaceDrops } from "./useWorkspaceDrops";
-import { taskHeads } from "./sidebarTaskHeads";
 import { groupHeads } from "./sidebarGroupHeads";
 import type { HeadContext, HeadLook, HeadTable } from "./BucketTree";
 
@@ -25,9 +24,10 @@ type Drop = ReturnType<typeof useWorkspaceDrops>["archiveFoot"];
 /** 落とし先の印（落とせないときは、落とせる見た目にせず赤くする。アーカイブ・戻す・まとまりのアーカイブ済みで同じ） */
 const dropClass = (drop: Drop) => targetMarkClass(drop.mark);
 
-/** まとまりの見出しの印（状態 = 列の色の点 / 作業場所 = ブランチ。ワークツリーは色付き、フォルダなしは薄く） */
+/** まとまりの見出しの印（状態 = 列の色の点 / タスクの状態 = タスクの印。タスクなしには付けない / 作業場所 = ブランチ。ワークツリーは色付き、フォルダなしは薄く） */
 function BucketMark({ bucket }: { bucket: Bucket }) {
   if (bucket.column) return <span className="status-group-dot" data-state={COLUMN_LOOKS[bucket.column].tone} aria-hidden />;
+  if (bucket.kind === "taskPhase") return bucket.taskPhase ? <ClipboardList size={13} aria-hidden /> : null;
   const kind = bucket.place?.kind;
   if (!kind) return null;
   return <GitBranch size={13} className={cx(kind === "worktree" && "status-group-worktree", kind === "missing" && "status-group-gone")} />;
@@ -92,7 +92,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable {
   const headMenu = (bucket: Bucket, lead?: ReactNode) => (e: MouseEvent) => colors.onContextMenu(e, [lead, seen(bucket)]);
   // 見出しの下の一覧（グループの見出しを出していないときの一覧・まとめないときの all。アーカイブ済みを落とすと戻す）
   const main: HeadLook = { wrap: cx("restore-drop", dropClass(drops.restoreDrop)), wrapProps: drops.restoreDrop.props, indent: false };
-  // 作業場所・状態のまとまり（いちばん外の階層だけ色。作業場所のいちばん外の見出しの右クリックは、いちばん上にその作業場所で始める「新しいチャット」）
+  // 作業場所・状態・タスクの状態のまとまり（いちばん外の階層だけ色。作業場所のいちばん外の見出しの右クリックは、いちばん上にその作業場所で始める「新しいチャット」）
   const section = (bucket: Bucket, fold: Fold, parent?: Bucket): HeadLook => {
     const outer = !parent || parent.kind === "all";
     const place = outer ? newChatPlaceOf(bucket) : null;
@@ -139,7 +139,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable {
           },
     ...groupHeads({ projectId, sections, hueOf: colors.hueOf, count, closedCounts, seen, headMenu, main }),
     worktree: (bucket, ctx) => section(bucket, ctx, ctx.parent),
-    ...taskHeads({ projectId, count, closedCounts, headMenu }),
+    taskPhase: (bucket, ctx) => section(bucket, ctx, ctx.parent),
     status: (bucket, ctx) => section(bucket, ctx, ctx.parent),
     archived: (bucket, { parent }) =>
       parent

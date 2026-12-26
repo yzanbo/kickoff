@@ -12,7 +12,8 @@
  * - もうないグループ（消した・まだ読み込んでいない）のチャット・下書きは「No Chat Group」に入れる
  * - プロジェクトで分けるときに並び projects を渡したら、そこにあるプロジェクトのまとまりだけを作る（全プロジェクトのボード: しまったものは出さない）
  * - 下書きの行き先: グループ = 作成先のグループ / プロジェクト = そのプロジェクト / 作業場所 = 始める作業場所
- *   （選んだワークツリー。選んでいなければ本体）/ タスク = 送るとつなぐタスク（なければタスクなし）/ 状態・タスクの状態 = 入れない（下書きは別に並べる）
+ *   （選んだワークツリー。選んでいなければ本体）/ タスク = 送るとつなぐタスク（なければタスクなし）/
+ *   タスクの状態 = 送るとつなぐタスクのいまの状態（タスクがない・まだ分からなければタスクなし）/ 状態 = 入れない（下書きは別に並べる）
  * - タスク・タスクの状態はチャットに添えたタスク（Chat.task。同じプロジェクトのタスクだけ）で分ける
  * - 並び: プロジェクトの順（渡した並び → ほかは出てきた順）、その中は 固定 → グループ（サイドバーと同じ並び）・作業場所（本体 → ワークツリー
  *   （名前順）→ フォルダなし）・状態（作業中 → 回答待ち → 未読 → 既読 → 失敗）・タスク（タスクの一覧と同じ compareTasks）・タスクの大グループ（流れの順）
@@ -39,7 +40,7 @@ export type BucketBy = "project" | "group" | "worktree" | "status" | "task" | "t
  * まとまりの種類。group = 自分で作ったグループ / ungrouped = グループなし / worktree = 作業場所（ブランチ）/ status = 状態（カンバンの列）/
  * project = プロジェクト / pinned = 固定（抜き出したもの）/ archived = アーカイブ済み（抜き出したもの）/ all = まとめないときの見出しのないまとまり /
  * other = どのまとまりにも入らないもの（パネルのブラウザのタブなど。bucketChats は作らない）/ waiting = 要対応（サイドバーが作る。bucketChats は作らない）/
- * task = タスク / untasked = タスクなし / taskPhase = タスクの状態の大グループ（ボードのタスクの状態の列。タスクなしの列も）
+ * task = タスク / untasked = タスクなし / taskPhase = タスクの状態の大グループ（サイドバーの見出し・ボードの列。タスクなしも）
  */
 export type BucketKind = "project" | "group" | "ungrouped" | "worktree" | "status" | "pinned" | "archived" | "all" | "other" | "waiting" | "task" | "untasked" | "taskPhase";
 
@@ -84,7 +85,7 @@ export interface BucketHead {
   state?: AgentState;
   /** task のときのタスク */
   task?: HeadTask;
-  /** taskPhase のときの大グループ（null はタスクなしの列） */
+  /** taskPhase のときの大グループ（null はタスクなし） */
   taskPhase?: TaskPhase | null;
 }
 
@@ -125,11 +126,11 @@ export interface BucketOptions<D extends DraftTarget = DraftTarget> extends Buck
   project?: number;
   /** 状態で分けるときの列（既定はカンバンのすべての列 URGENCY_ORDER。ここにない列のチャットは入れない） */
   columns?: readonly BoardColumn[];
-  /** true = プロジェクトごとの「固定」に抜き出す / nested = 所属するグループ・作業場所の先頭（状態で分けるときは、その手前の「固定」） */
+  /** true = プロジェクトごとの「固定」に抜き出す / nested = 所属するグループ・作業場所・タスクの状態の先頭（状態で分けるときは、その手前の「固定」） */
   pinned?: boolean | "nested";
   /**
    * アーカイブ済みのチャット: keep = ほかと同じく分ける（既定）/ tail = 「アーカイブ済み」に抜き出す（いちばん後ろ。中はグループを除いた階層で分ける）/
-   * perBucket = いちばん外の階層のまとまりごとに、その中の archived に入れる（サイドバーのグループ別・作業場所別。階層がなければ tail と同じ）/
+   * perBucket = いちばん外の階層のまとまりごとに、その中の archived に入れる（サイドバーのグループ別・作業場所別・タスクの状態別。階層がなければ tail と同じ）/
    * drop = 入れない
    */
   archived?: "keep" | "tail" | "perBucket" | "drop";

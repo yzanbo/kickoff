@@ -5,9 +5,11 @@ import path from "node:path";
 import { test } from "vitest";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { failingGit } from "@/foundation/core/testing/failingGit";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { cutOffWorktree, releaseCutOff } from "./cutOff";
 import { branchMatcher } from "./reads";
-import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir } from "./worktrees";
+import { branchesInUse, branchHolder, deepestWorkplace, findNamedWorktree, forgetWorktrees, listWorktrees, goneRecordProblem, newWorktreeProblem, otherSpellingHolder, removeWorktree, requireWorktree, resolveWorkdir, worktreeRootFor } from "./worktrees";
 
 test("deepestWorkplace: いちばん深い作業場所。末尾の / や似た名前のフォルダで間違えない", () => {
   const wps = [{ path: "/r/app" }, { path: "/r/app/.wt/feat" }, { path: "/r/app-2" }];
@@ -106,6 +108,17 @@ test("新しいワークツリーの名前: もうあるブランチと、大文
   assert.equal(await newWorktreeProblem(dir, "feat/b"), null);
 });
 
+test("新しいワークツリーの名前: 置き場所に、フォルダのなくなったワークツリーの記録があれば、理由を出して断る（動かしただけのものをつなぎ直せるように、記録には触らない）", async () => {
+  const { dir, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const root = await worktreeRootFor(dir, "feat/b");
+  git("worktree", "add", "-q", "-b", "other", root);
+  assert.match((await newWorktreeProblem(dir, "feat/b")) ?? "", /フォルダがもうあります/);
+  assert.equal(await goneRecordProblem(dir, "feat/b"), null);
+  fs.renameSync(root, `${root}-moved`);
+  assert.match((await newWorktreeProblem(dir, "feat/b")) ?? "", /「other」のワークツリーの記録がありますが.*worktree repair/);
+  assert.ok(git("worktree", "list").includes(root));
+});
+
 const named = [
   makeWorktree("/r/app", { main: true, branch: "main" }),
   makeWorktree("/r/app-worktrees/feat-x/web", { root: "/r/app-worktrees/feat-x", branch: "feat/x" }),
@@ -122,4 +135,47 @@ test("findNamedWorktree: フォルダ・一番上・ブランチの名前・フ�
   assert.equal(findNamedWorktree(named, "nope"), undefined);
   assert.equal(findNamedWorktree(named, "  "), undefined);
   assert.equal(findNamedWorktree(named, undefined), undefined);
+});
+
+test("作っている途中で切れたワークツリー（initializing のロック）は見分けて消せる。利用者がロックしたものは違う", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const [half, locked] = ["half", "locked"].map((name) => path.join(path.dirname(repo), name));
+  git("worktree", "add", "-q", "-b", "half", half);
+  git("worktree", "add", "-q", "-b", "locked", locked);
+  git("worktree", "lock", "--reason", "使う", locked);
+  fs.writeFileSync(path.join(repo, ".git", "worktrees", "half", "locked"), "initializing");
+  assert.deepEqual([await cutOffWorktree(repo, half), await cutOffWorktree(repo, locked), await cutOffWorktree(repo, repo)], ["adding", null, null]);
+  await assert.rejects(removeWorktree(repo, locked, { force: true }), "利用者のロックは外さない");
+  await assert.rejects(removeWorktree(repo, half, { force: true }));
+  await removeWorktree(repo, half, { force: true, halfMade: true, deleteBranch: true });
+  assert.ok(!fs.existsSync(half));
+  assert.equal(git("branch", "--list", "half").trim(), "");
+});
+
+test("消している途中で切れたワークツリーは、もう一度呼ぶと続きから消せる（「.git」から消えていても）。もう消さないなら、印を外す", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const [cut, kept] = ["cut", "kept"].map((name) => path.join(path.dirname(repo), name));
+  for (const dir of [cut, kept]) {
+    git("worktree", "add", "-q", "-b", path.basename(dir), dir);
+    git("worktree", "lock", "--reason", "kickoff-removing", dir);
+  }
+  fs.rmSync(path.join(cut, ".git"));
+  assert.equal(await cutOffWorktree(repo, cut), "removing");
+  await removeWorktree(repo, cut, { force: true, deleteBranch: true });
+  assert.deepEqual([fs.existsSync(cut), git("branch", "--list", "cut")], [false, ""]);
+  await releaseCutOff(repo, kept, { adding: false });
+  forgetWorktrees(repo);
+  assert.equal((await listWorktrees(repo)).find((w) => w.path === kept)?.locked, false);
+});
+
+test("消している途中で止まったら、消しかけの印が残り、もう一度呼ぶと続きから消せる", async () => {
+  const { dir: repo, git } = gitRepo({ dir: path.join(tempDir({ real: true }), "app"), files: { "a.txt": "a\n" } });
+  const dir = path.join(path.dirname(repo), "cut");
+  git("worktree", "add", "-q", "-b", "cut", dir);
+  const pass = failingGit("*worktree\\ remove*");
+  await assert.rejects(removeWorktree(repo, dir, { force: true, deleteBranch: true }));
+  assert.equal(await cutOffWorktree(repo, dir), "removing");
+  pass();
+  await removeWorktree(repo, dir, { force: true, deleteBranch: true });
+  assert.deepEqual([fs.existsSync(dir), git("branch", "--list", "cut")], [false, ""]);
 });

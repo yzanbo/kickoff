@@ -5,8 +5,8 @@ import { choice, defineSettings } from "@/foundation/ui/storage";
 import { ACTIVE_CHATS_GROUPINGS } from "@shared/chatList/activeChats";
 
 export const storage = defineSettings("chatList", {
-  /** チャットのまとめ方（none = まとめない / group = グループ別 / worktree = 作業場所別 / task = タスク別。初めはまとめない） */
-  sections: choice(["none", "group", "worktree", "task"], "none"),
+  /** サイドバーのチャットのまとめ方（none = まとめない / group = グループ別 / worktree = 作業場所別 / taskState = タスクの状態別。初めはまとめない）。前の値 task（タスク別）は taskState と読む */
+  sections: choice(["none", "group", "worktree", "taskState"], "none", { renamed: { task: "taskState" } }),
   /** チャットの並び順（recent = 最近動いた順 / status = 状態順 / manual = 手動） */
   order: choice(["recent", "status", "manual"], "recent"),
   /** 状態ごとの一覧（⌘⇧A と見出しの組の下の一覧）のまとめ方（none = まとめない / project = プロジェクト別 / task = タスク別。初めはまとめない） */

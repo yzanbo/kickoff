@@ -58,7 +58,7 @@ function setup() {
     along?.();
     return ids.map((id) => store.chats.get(id)!);
   };
-  const transfer = createNoteTransfer({ notes: service, store, occupiedBy: (chatId) => (busy.has(chatId) ? "busy" : null), withIdleChats: (_ids, _why, _action, fn) => fn(), moveChats, common, refusalOf: () => null });
+  const transfer = createNoteTransfer({ notes: service, store, occupiedBy: (chatId) => (busy.has(chatId) ? "busy" : null), withIdleChats: (_ids, _why, _action, fn) => fn(), clearReservations: async () => {}, requireNoReservation: () => {}, moveChats, common, refusalOf: () => null });
   // AI に見せないノートの場所（テストが足す）
   const hidden: string[] = [];
   // 見つからないノートの探し方（テストが足す）

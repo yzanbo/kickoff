@@ -58,6 +58,7 @@ export function TableView({
   const bytes = data.result && edit.counts.total === 0 ? estimateRowsBytes(data.result.rows) : 0;
   useResultBudget(`${client.surfaceKey}:${tab.key}`, bytes, active, data.evict);
   const reloadRows = useEffectEvent(() => data.reload());
+  // 残す: 裏にいる間に捨てた表を、DB から読み直す
   useEffect(() => {
     if (active && data.evicted) reloadRows();
   }, [active, data.evicted]);

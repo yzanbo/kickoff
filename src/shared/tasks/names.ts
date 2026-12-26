@@ -50,9 +50,9 @@ export function stripTaskMark(name: string): { name: string; mark: TaskState | n
 /** タスクのフォルダの名前 */
 export const taskFolderName = (number: number, name: string): string => `${formatTaskNumber(number)}_${name}`;
 
-/** タスクの名前に使える形（ファイル名に使えない文字を置き換える。空なら null） */
+/** タスク・タスク候補・候補のフォルダの名前に使える形（ファイル名に使えない文字を置き換える。空・空白と「.」だけなら null。safeNoteName は「..」を「無題のノート」にするので、別のものを指してしまう） */
 export function safeTaskName(name: string): string | null {
-  return name.trim() ? safeNoteName(name) : null;
+  return /^[\s.]*$/.test(name) ? null : safeNoteName(name);
 }
 
 /** タスクのフォルダの、ノートのフォルダからの相対パス（rest を書けば、その中のもの） */

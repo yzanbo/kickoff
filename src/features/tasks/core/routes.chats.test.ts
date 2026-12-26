@@ -72,7 +72,7 @@ test("つなぐと、1 件の画面のチャット・記録と、チャットの
   assert.equal(await taskOf(parent.id), `${n}:direct`);
   assert.equal(await taskOf(grandchild.id), `${n}:inherited`);
   const listed = ((await api("GET /api/projects/:projectId/chats", { params: { projectId } })).body as Chat[]).find((c) => c.id === child.id);
-  assert.deepEqual({ ...listed?.task, state_changed_at: null }, { number: n, name: "設計", state: "spec_writing", state_changed_at: null, link: "inherited", waits: [] });
+  assert.deepEqual({ ...listed?.task, state_changed_at: null }, { number: n, name: "設計", state: "spec_writing", state_changed_at: null, link: "inherited", waits: [], progress: null });
   // 知らせ: このタスクの tasks と、チャットと子孫の chat（添えたタスク付き）
   assert.ok(events.some((e) => e.type === "tasks" && e.number === n));
   assert.deepEqual(published(parent.id), [`${n}:direct`]);

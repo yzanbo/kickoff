@@ -5,77 +5,80 @@ import { Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Device from "expo-device";
-import type { PairingClaimResult } from "@shared/devices/types";
 import { hostNameOf } from "../lib/hosts";
-import { claimPairing, normalizeHostUrl, parsePairingLink, pollPairing, type PairingTarget } from "../lib/pairing";
+import { claimPairing, normalizeHostUrl, parsePairingLink, pollPairing, withdrawPairing, type PairingTarget } from "../lib/pairing";
+import { startPairing } from "../lib/pairingFlow";
 import { useHosts } from "../state/hosts";
 import { Button } from "../ui/Button";
 import { ui } from "../ui/theme";
 
-const POLL_MS = 2_000;
-
-type Step = { kind: "scan" } | { kind: "waiting"; target: PairingTarget; claim: PairingClaimResult } | { kind: "done" };
+/** 読み取る → 本体に頼んで答えを待つ → Mac の画面で「つなぐ」を押すのを待つ */
+type Step = "scan" | "claiming" | "waiting";
 
 export default function PairScreen() {
   const router = useRouter();
   const { registry, reload } = useHosts();
   const [permission, requestPermission] = useCameraPermissions();
-  const [step, setStep] = useState<Step>({ kind: "scan" });
+  const [step, setStep] = useState<Step>("scan");
   const [error, setError] = useState<string | null>(null);
   const [manualUrl, setManualUrl] = useState("");
   const [manualCode, setManualCode] = useState("");
   const scanned = useRef(false);
+  const [paused, setPaused] = useState(false);
 
-  const claim = async (target: PairingTarget) => {
+  /** つないでいる途中の流れをやめる関数（つないでいなければ null。続けて押しても、頼むのは 1 回だけ） */
+  const pairing = useRef<(() => void) | null>(null);
+
+  // 読み取りの画面に戻す。カメラは止めておき、押してから読む（写ったままの同じ QR で、すぐ頼み直さないように）
+  const backToScan = (message: string | null) => {
+    pairing.current = null;
+    setPaused(true);
+    setStep("scan");
+    setError(message);
+  };
+  const scanAgain = () => {
+    scanned.current = false;
+    setPaused(false);
     setError(null);
-    try {
-      const name = Device.deviceName ?? Device.modelName ?? "Android";
-      setStep({ kind: "waiting", target, claim: await claimPairing(target, name) });
-    } catch (e) {
-      scanned.current = false;
-      setError(e instanceof Error ? e.message : String(e));
-    }
   };
 
-  // Mac の画面で答えるまで、少しずつ聞く
-  useEffect(() => {
-    if (step.kind !== "waiting") return;
-    let alive = true;
-    const tick = async () => {
-      try {
-        const result = await pollPairing(step.target.url, step.claim);
-        if (!alive) return;
-        if (result.status === "pending") return void setTimeout(() => alive && void tick(), POLL_MS);
-        if (result.status === "approved") {
-          await registry.add(
-            { host_id: result.host_id, url: step.target.url, name: hostNameOf(step.target.url), device_id: result.device_id, paired_at: new Date().toISOString() },
-            result.token,
-          );
-          await reload();
-          setStep({ kind: "done" });
-          router.replace(`/${encodeURIComponent(result.host_id)}`);
-          return;
-        }
-        scanned.current = false;
-        setStep({ kind: "scan" });
-        setError(result.status === "denied" ? "Mac の画面で断られました" : "期限が切れました。Mac の画面で番号を出し直してください");
-      } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : String(e));
-      }
-    };
-    void tick();
-    return () => {
-      alive = false;
-    };
-  }, [step, registry, reload, router]);
+  const connect = (target: PairingTarget) => {
+    if (pairing.current) return;
+    setError(null);
+    setStep("claiming");
+    const { url } = target;
+    pairing.current = startPairing(
+      {
+        claim: () => claimPairing(target, Device.deviceName ?? Device.modelName ?? "Android"),
+        poll: (claim) => pollPairing(url, claim),
+        withdraw: (claim) => void withdrawPairing(url, claim),
+        save: async (r) => {
+          await registry.add({ host_id: r.host_id, url, name: hostNameOf(url), device_id: r.device_id, paired_at: new Date().toISOString() }, r.token);
+          await reload().catch(() => {});
+        },
+      },
+      {
+        claimed: () => setStep("waiting"),
+        told: setError,
+        failed: backToScan,
+        done: (hostId) => router.replace(`/${encodeURIComponent(hostId)}`),
+      },
+    );
+  };
+  const giveUp = () => {
+    pairing.current?.();
+    backToScan(null);
+  };
+  // 画面を離れたら、頼みも取り下げる
+  useEffect(() => () => pairing.current?.(), []);
 
-  if (step.kind === "waiting") {
+  if (step !== "scan") {
     return (
       <View style={[ui.screen, ui.pad]}>
-        <Text style={ui.title}>Mac の画面で「つなぐ」を押してください</Text>
-        <Text style={ui.muted}>Mac の Kickoff の設定の「スマホ連携」に「この端末をつなぎますか」が出ています。</Text>
+        <Text style={ui.title}>{step === "claiming" ? "Mac に頼んでいます…" : "Mac の画面で「つなぐ」を押してください"}</Text>
+        {step === "waiting" && <Text style={ui.muted}>Mac の Kickoff の設定の「スマホ連携」に「この端末をつなぎますか」が出ています。</Text>}
         {error && <Text style={ui.error}>{error}</Text>}
-        <Button label="やめる" onPress={() => setStep({ kind: "scan" })} />
+        <Button label="やめる" onPress={giveUp} />
       </View>
     );
   }
@@ -85,13 +88,15 @@ export default function PairScreen() {
     const code = manualCode.replace(/\D/g, "");
     if (!url) return setError("つなぐ先の URL は https:// の URL を入れてください（Tailscale Serve の https://<Mac の名前>.ts.net）");
     if (code.length !== 6) return setError("番号は 6 桁です");
-    void claim({ url, code, host_id: null });
+    connect({ url, code, host_id: null });
   };
 
   return (
     <View style={[ui.screen, ui.pad]}>
       <Text style={ui.muted}>Mac の Kickoff の設定の「スマホ連携」で「端末をつなぐ」を押し、出た QR を読みます。</Text>
-      {permission?.granted ? (
+      {paused ? (
+        <Button label="もう一度読み取る" onPress={scanAgain} />
+      ) : permission?.granted ? (
         <View style={{ height: 280, borderRadius: 12, overflow: "hidden" }}>
           <CameraView
             style={{ flex: 1 }}
@@ -106,7 +111,7 @@ export default function PairScreen() {
                     const target = parsePairingLink(data);
                     if (!target) return setError("Kickoff の QR ではありません");
                     scanned.current = true;
-                    void claim(target);
+                    connect(target);
                   }
             }
           />

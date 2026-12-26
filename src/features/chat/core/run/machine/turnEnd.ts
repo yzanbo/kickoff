@@ -1,6 +1,7 @@
 // 作業の終わりに次にすることを決める純粋な関数（命令は殻の Runner が実行する）
 import { deliverNow, heldByTrust, heldByWorkplace, parkNow, pumpLater, reserveCompactAfter, startCompact } from "./outbox";
 import { recoveryOnEnd } from "./recovery";
+import { reservedOnEnd } from "./reservation";
 import { providerHandoffAllows } from "./state";
 import type { AfterTurn, ChatRunState, Effect, Env, Step, TurnOutcome } from "./types";
 
@@ -27,7 +28,7 @@ export function onTurnEnded(s: ChatRunState, outcome: TurnOutcome, env: Env): St
   const then: AfterTurn = { compact: compactNext ? (manual ? "manual" : "auto") : null, send };
   const effects: Effect[] = [{ do: "refresh_usage" }];
   const idle: ChatRunState = { ...s, phase: { kind: "idle" } };
-  const state = handoff ? recoveryOnEnd(idle, outcome, env, effects) : idle;
+  const state = reservedOnEnd(handoff ? recoveryOnEnd(idle, outcome, env, effects) : idle, outcome.status, ended?.turn ?? null);
   if (env.hasTurnEndTasks && completed) return { state: { ...state, phase: { kind: "settling", then, stopRequested: false } }, effects: [...effects, { do: "run_turn_end_tasks" }] };
   if (env.hasTurnEndTasks) effects.push({ do: "drop_turn_end_tasks", notice: !env.shuttingDown });
   return { state: afterTurn(state, then, env, effects), effects };

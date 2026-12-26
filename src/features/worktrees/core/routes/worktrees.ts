@@ -20,7 +20,7 @@ interface WorktreeRouteDeps {
   projectParam: Param<Project>;
   service: WorktreeService;
   remover: WorktreeRemover;
-  moveBases: Pick<MoveBases, "reservedBy">;
+  moveBases: Pick<MoveBases, "reservedBy" | "plannedNames">;
   /** ワークツリーの DB から作った接続（database が登録する。名前だけ） */
   connectionsIn: (folder: string) => { id: number; name: string }[];
   /** 内蔵ターミナル（terminal が登録した関数。なければ数えない） */
@@ -37,7 +37,7 @@ export function worktreeRoutes({ projectParam, service, remover, moveBases, conn
     "GET /api/projects/:projectId/git/worktrees": { run: ({ projectId }) => service.list(projectId) },
     "POST /api/projects/:projectId/git/branch-suggestions": { body: branchSuggestSchema, run: ({ projectId, body }) => service.suggestBranches(projectId, body.summary) },
     // 元に選べるブランチと、その作業場所のはじめの元（履歴の git/refs は、追いかける先との差や退避まで読むので使わない）
-    "GET /api/projects/:projectId/git/worktree-bases": { query: workdirQuery, run: ({ projectId, workdir }) => readBaseChoices(projectId.repo_path, workdir) },
+    "GET /api/projects/:projectId/git/worktree-bases": { query: workdirQuery, run: ({ projectId, workdir }) => readBaseChoices(projectId.repo_path, workdir, moveBases.plannedNames(projectId.repo_path)) },
     // 作ったら、ポートの範囲と組の名前を割り当てる（ワークツリーの実行環境）
     "POST /api/projects/:projectId/git/worktrees": {
       body: z.object({ branch: branchName, base: worktreeBaseSchema.nullable().default(null) }),

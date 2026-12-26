@@ -9,6 +9,9 @@ export const KICKOFF_DIR = ".kickoff";
 /** 上書きファイル（compose のフォルダからの相対） */
 export const OVERRIDE_FILE = `${KICKOFF_DIR}/compose.worktree.yaml`;
 
+/** 実行環境の用意が書く、Git で無視しているものか（写した .env と、上書きファイルのフォルダ。一番上からの相対で、フォルダは「/」で終わる） */
+export const isWorktreeEnvFile = (file: string) => isEnvFile(path.basename(file)) || path.basename(file) === KICKOFF_DIR;
+
 export const exists = (p: string) => fs.stat(p).then(() => true, () => false);
 
 /** フォルダの直下の .env たち（.env・.env.local など。見本は除く。名前の順） */

@@ -1,5 +1,6 @@
 import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
 import { chatLabelText } from "@shared/chat/chatLabel";
+import { progressText, type ChatTaskProgress } from "@shared/chat/chatProgress";
 import type { Chat } from "@shared/chat/types";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { matchKeyOf } from "@/foundation/ui/commands";
@@ -54,9 +55,10 @@ export interface ChatItemOptions extends ItemActions {
   editing?: boolean;
   /**
    * 描く要素: link = サイドバーの行（<a>。押したときの移動を止め、ダブルクリックでも名前を変える）/
-   * button = ボードのカード・リストの行（role="button"・Tab で移れる・読み上げの説明。dragHint はその「（ドラッグで…）」）
+   * button = ボードのカード・リストの行（role="button"・Tab で移れる・読み上げの説明。dragHint はその「（ドラッグで…）」、
+   * progress は背景に塗っている進み（名前 aria-label があると中の文は読まれないので、名前の後ろに足す））
    */
-  as: { link: true } | { button: true; dragHint?: string };
+  as: { link: true } | { button: true; dragHint?: string; progress?: ChatTaskProgress | null };
 }
 
 /**
@@ -86,7 +88,7 @@ export function chatItemProps(chat: Chat, { open, rename, menu, pick, selected, 
       role: "button",
       tabIndex: 0,
       // 読み上げの名前も、カードに見える名前と同じくタスクの番号と状態を添える
-      "aria-label": `チャット「${chatLabelText(chat, "ui")}」を開く${as.dragHint ? `（${as.dragHint}）` : ""}`,
+      "aria-label": `チャット「${chatLabelText(chat, "ui")}」を開く${as.dragHint ? `（${as.dragHint}）` : ""}${as.progress ? `・${progressText(as.progress)}` : ""}`,
     }),
     // 確かめ用のスクリプト（scripts/e2e・scripts/perf）が、行とカードを数え、並びを読む印（画面の部品は DOM でなくモデルの並びを読む）
     "data-chat-id": chat.id,

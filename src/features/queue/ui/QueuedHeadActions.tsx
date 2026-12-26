@@ -1,12 +1,12 @@
 import "./QueuedHeadActions.css";
 import { OctagonPause, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { QUEUE_ACTIONS, type QueueAction } from "@shared/chat/types";
-import { isGatedMessage } from "@shared/chat/queueActions";
 import { cx } from "@/foundation/ui/lib/cx";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { QUEUE_ACTION_LOOKS } from "@/features/compact/ui";
 import { useQueueActions } from "./queueContext";
 import { QueueHeadButton } from "./QueueHeadButton";
+import { mergeAllBlock } from "./queueOps";
 import { SendAllMenu } from "./SendAllMenu";
 
 /**
@@ -36,7 +36,7 @@ export function QueuedHeadTools({ busy }: { busy: boolean }) {
       <span className="queued-head-group queued-head-send" role="group" aria-label="送り方">
         <QueuedModeButton busy={busy} />
         {/* 押すと、まとめて 1 件で送るか・1 件ずつ順に送るかを選ぶ */}
-        {count > 1 && <SendAllMenu count={count} busy={busy} holds={view.paused || view.stops.length > 0} hasGated={view.messages.some(isGatedMessage)} />}
+        {count > 1 && <SendAllMenu count={count} busy={busy} holds={view.paused || view.stops.length > 0} mergeBlock={mergeAllBlock(view.messages)} />}
       </span>
       {count > 1 && <QueuedRemoveAllButton count={count} />}
     </div>

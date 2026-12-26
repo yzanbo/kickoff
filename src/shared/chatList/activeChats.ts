@@ -3,7 +3,7 @@
 /** まとめ方（none = まとめない / project = プロジェクト別 / task = タスク別。並びは切り替えと設定の欄の順） */
 export const ACTIVE_CHATS_GROUPINGS = ["none", "project", "task"] as const;
 export type ActiveChatsGrouping = (typeof ACTIVE_CHATS_GROUPINGS)[number];
-/** 「タスク別」「タスクなし」はサイドバーのまとめ方と同じ言葉 */
+/** 「タスク別」「タスクなし」はタブのまとめ方と同じ言葉 */
 export const ACTIVE_CHATS_GROUPING_LABELS: Record<ActiveChatsGrouping, string> = { none: "まとめない", project: "プロジェクト別", task: "タスク別" };
 
 /** 見出しの組と、組の下の一覧の範囲（project = このプロジェクト / all = すべて。並びは見出しの組の左からの順） */

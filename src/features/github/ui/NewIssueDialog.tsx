@@ -1,6 +1,6 @@
 import "./NewIssueDialog.css";
-import { useEffect, useRef, useState } from "react";
-import { writeSetting } from "@/foundation/ui/storage";
+import { useRef, useState } from "react";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
 import { storage } from "./storage";
@@ -15,9 +15,13 @@ import { useGitHubConnection } from "./GitHubConnectionGate";
 import { GitHubLabelPicker } from "./GitHubLabelPicker";
 import { GitHubMarkdownField } from "./GitHubMarkdownField";
 
-/** 新しい issue のダイアログを開く（body は初めに入れておく本文。ノート・チャットの「issue にする」は選んだ文か全体） */
-export const openNewIssue = (projectId: number, opts: { body?: string; onCreated?: (number: number) => void } = {}) =>
-  openDialog((close) => <NewIssueDialog projectId={projectId} initialBody={opts.body ?? ""} onCreated={opts.onCreated} onClose={close} />);
+/** 新しい issue のダイアログを開く（body は本文に入れておく文。ノート・チャットの「issue にする」は選んだ文か全体。残っていた書きかけがあれば、その後ろに足す） */
+export function openNewIssue(projectId: number, { body, onCreated }: { body?: string; onCreated?: (number: number) => void } = {}) {
+  const bodyDraft = storage.settings.newIssueBody(projectId);
+  const left = readSetting(bodyDraft).trimEnd();
+  if (body) writeSetting(bodyDraft, left ? `${left}\n\n${body}` : body);
+  return openDialog((close) => <NewIssueDialog projectId={projectId} onCreated={onCreated} onClose={close} />);
+}
 
 /**
  * 新しい issue（GitHub の画面の「新しい issue」と、ノート・チャットの発言の右クリックの「issue にする」から）:
@@ -25,7 +29,7 @@ export const openNewIssue = (projectId: number, opts: { body?: string; onCreated
  * 作ったら onCreated（GitHub の画面はその issue を開く）。連携先が使えなければ、その理由を出して作らせない。
  * 題名と本文の書きかけはプロジェクトごとに残し（閉じずに画面ごと外れた・開き直したときに戻す）、作った・やめた（閉じた）ら消す
  */
-export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: { projectId: number; initialBody: string; onCreated?: (number: number) => void; onClose: () => void }) {
+export function NewIssueDialog({ projectId, onCreated, onClose }: { projectId: number; onCreated?: (number: number) => void; onClose: () => void }) {
   const titleDraft = storage.settings.newIssueTitle(projectId);
   const bodyDraft = storage.settings.newIssueBody(projectId);
   // 閉じたら（作った・やめた・Esc）書きかけを残さない
@@ -38,13 +42,6 @@ export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: {
   const connection = useGitHubConnection(projectId);
   const [title, setTitle] = useSetting(titleDraft);
   const [body, setBody] = useSetting(bodyDraft);
-  // 「issue にする」で渡された文は、残っていた書きかけの後ろに足す（開いたときに 1 回だけ）
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (seeded.current || !initialBody) return;
-    seeded.current = true;
-    setBody(body.trim() ? `${body.replace(/\s+$/, "")}\n\n${initialBody}` : initialBody);
-  }, [initialBody, body, setBody]);
   const titleRef = useRef<HTMLInputElement>(null);
   useFieldMemory(titleDraft.key, titleRef);
   const [labels, setLabels] = useState<string[]>([]);

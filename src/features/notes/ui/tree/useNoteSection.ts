@@ -1,5 +1,5 @@
 // ノートの欄 1 つの状態と操作（1 つのプロジェクトの 1 つの置き場 = 1 つのフォルダの木。選択・複数選択・開いているフォルダ・新規作成の場所・名前の変更・ドラッグ・Finder から入れる。描くのは NoteSection）
-import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ancestorsOf } from "@shared/foundation/path";
 import { useFold } from "@/foundation/ui/hooks/useFold";
@@ -15,6 +15,7 @@ import { useNoteList } from "@/features/notes/ui/store";
 import { storage } from "@/features/notes/ui/storage";
 import { showAiHiddenIntro } from "@/features/notes/ui/aiHiddenNotes";
 import { buildNoteTree, filterNotes, parentOf } from "@/features/notes/ui/notePaths";
+import type { NoteSectionFold } from "./noteSectionFold";
 import { useNoteFolders } from "./useNoteFolders";
 import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { dropNotes, transferNotes } from "./noteTransfer";
@@ -28,13 +29,6 @@ import { hiddenRowCount, hiddenRowForcedOpen } from "./noteHiddenRowModel";
 import { afterRowRename, type RowRename } from "./rowRename";
 import { useNoteRowMarks } from "@/features/notes/ui/noteAddons";
 import { useNoteTasks } from "@/features/notes/ui/noteTasks";
-
-/** 欄の開閉の覚え方（hooks/useFold の場所とキー。defaultOpen: 覚えていないときに開いているか） */
-export interface NoteSectionFold {
-  place: string;
-  key: string;
-  defaultOpen?: boolean;
-}
 
 /** ノートの欄に渡すもの（どの画面に置くかは持たない。開く先・選んでいる欄・行き先の欄は置く側が渡す） */
 export interface NoteSectionProps {
@@ -68,7 +62,7 @@ export interface NoteSectionProps {
   asRow?: boolean;
   /** 見出しの「…」に欄のゴミ箱を出す（共通のノートと共通の AI に見せないノート。プロジェクトの欄はプロジェクトの「ゴミ箱」の画面があるので出さない） */
   showTrash?: boolean;
-  /** 欄の外（空の画面の「新しいノート」）で作ったノートの、名前を変え始める頼み。受け取ったら onRenameRequestTaken */
+  /** 欄の外（空の画面の「新しいノート」）で作ったノートの、名前を変え始める頼み。名前の変更が終わったら onRenameRequestTaken（残すと、欄を出し直したときにまた変え始める） */
   renameRequest?: string | null;
   onRenameRequestTaken?: () => void;
   /** キーの「新しいノート」（notes.newNote）で、見出しの「新しいノート」と同じ所に Markdown のノートを作る頼み。受け取ったら onNewNoteRequestTaken */
@@ -94,7 +88,11 @@ export function useNoteSection(props: NoteSectionProps) {
   const list = showHidden && !shownList.loaded && plainList.loaded ? plainList : shownList;
   // 欄で選んでいる行（null = 表示中のノートに合わせる、"" = 何も選んでいない、パス = 押したフォルダ）。表示中のノートが変わったら合わせ直す
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => setPicked(null), [shownPath]);
+  const [lastShown, setLastShown] = useState(shownPath);
+  if (lastShown !== shownPath) {
+    setLastShown(shownPath);
+    setPicked(null);
+  }
   const highlighted = picked ?? shownPath;
   const folders = useNoteFolders(projectId, area);
   const menu = useContextMenu<NoteMenuTarget>();
@@ -105,6 +103,20 @@ export function useNoteSection(props: NoteSectionProps) {
   // 隠しファイル・隠しフォルダは名前を変えない（見るだけ）。守るフォルダも変えない（理由は行の鍵とメニューに出す）
   const startRename = (path: string) => {
     if (!isHiddenNotePath(path) && fixedOf(path) === null) setRenaming({ path, round: 0 });
+  };
+  // 欄の外で作ったノートの名前を変え始める（一覧が届く前でも、届いて行ができたら欄になる）。欄は頼みを持った状態で初めて描かれることがあるので、null から比べる
+  const renameRequest = props.renameRequest ?? null;
+  const [lastRequest, setLastRequest] = useState<string | null>(null);
+  if (lastRequest !== renameRequest) {
+    setLastRequest(renameRequest);
+    if (renameRequest !== null) startRename(renameRequest);
+  }
+  const takeRenameRequest = () => {
+    if (renameRequest !== null) props.onRenameRequestTaken?.();
+  };
+  const endRename = () => {
+    setRenaming(null);
+    takeRenameRequest();
   };
   const [planning, setPlanning] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
@@ -135,13 +147,14 @@ export function useNoteSection(props: NoteSectionProps) {
   };
 
   // ほかの欄を押したら、この欄で選んだフォルダ・いくつかの行を外す（選んでいる行が欄をまたいで残らないように）
-  const leave = useEffectEvent(() => {
-    setPicked(null);
-    multi.clear();
-  });
-  useEffect(() => {
-    if (!active) leave();
-  }, [active]);
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (!active) {
+      setPicked(null);
+      multi.clear();
+    }
+  }
 
   const select = async (path: string, newTab = false) => {
     await onOpen(projectId, area, path, newTab);
@@ -165,20 +178,11 @@ export function useNoteSection(props: NoteSectionProps) {
     onTrashed: (path) => folders.forget(path),
   });
 
-  // 欄の外で作ったノートの名前を変え始める（一覧が届く前でも、届いて行ができたら欄になる）
-  const takeRenameRequest = useEffectEvent((path: string) => {
-    fold.set(true);
-    startRename(path);
-    props.onRenameRequestTaken?.();
-  });
-  useEffect(() => {
-    if (props.renameRequest) takeRenameRequest(props.renameRequest);
-  }, [props.renameRequest]);
-
   // 行で書いた名前に変える。同じ名前があれば、書いた名前のまま欄を開き直して書き直してもらう（待つ間に書き始めたほかの行の欄は閉じない）
   const rename = async (node: TreeNode, name: string) => {
     const result = await actions.renameTo(node.path, node.dir, name);
     setRenaming((now) => afterRowRename(now, node.path, result, name));
+    if (result !== "taken") takeRenameRequest();
   };
 
   // 新しいノート・フォルダを作る場所: 右クリックした行（フォルダならその中、ノートならその入ったフォルダ）、なければ欄で選んでいる行（同じ決まり。何も選んでいなければ欄の根）
@@ -240,12 +244,15 @@ export function useNoteSection(props: NoteSectionProps) {
   const createNote = (node: TreeNode | null, kind: NewNoteKind) => void intro().then(() => actions.createNote(folderForNew(node), kind));
   const createFolder = (node: TreeNode | null) => void intro().then(() => actions.createFolder(folderForNew(node)));
   // キーの「新しいノート」の頼み（先に片付けてから作る。作るのを待つ間に同じ頼みで 2 つ作らないように）
+  // 欄は頼みを持った状態で初めて描かれることがあるので、同じ頼みを 2 回受けない（StrictMode の effect の流し直し）
+  const newNoteTaken = useRef(false);
   const takeNewNoteRequest = useEffectEvent(() => {
     props.onNewNoteRequestTaken?.();
     createNote(null, "markdown");
   });
   useEffect(() => {
-    if (props.newNoteRequest) takeNewNoteRequest();
+    if (props.newNoteRequest && !newNoteTaken.current) takeNewNoteRequest();
+    newNoteTaken.current = props.newNoteRequest === true;
   }, [props.newNoteRequest]);
-  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fixedOf, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, marks, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
+  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, endRename, fixedOf, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, marks, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, startRename, tree };
 }

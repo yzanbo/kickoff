@@ -55,7 +55,7 @@ export const restoreRule: TargetRule<ProjectTargetContext, Chat[]> = {
   otherWindow: false,
 };
 
-/** タスクのまとまり（サイドバーのタスク別の見出し・ボードのタスクのレーン）へ、つなぐ・外す（planTaskDrop） */
+/** タスクのまとまり（ボードのタスクのレーン）へ、つなぐ・外す（planTaskDrop） */
 export const taskRule: TargetRule<TaskDropTarget, TaskDropPlan<Chat>> = {
   plan: chatsOnly((chats, target, lookup) => planTaskDrop(chats, target, lookup)),
   otherWindow: false,

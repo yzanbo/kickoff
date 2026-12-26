@@ -1,5 +1,6 @@
 // つないだ本体（Mac・Windows の Kickoff）の一覧。本体の ID で分け、手元に持つものは本体ごとに分ける（同じ番号のチャットでも別の本体なら別もの）。
 // 置き場所は端末の安全な保管庫（SecureStore = Android の Keystore）。保管庫は差し替えられる形にしてテストする
+import { sameAccess, type HostAccess } from "./hostApi";
 
 /** つないだ本体 1 つ（トークンは別のキーに置く） */
 export interface HostRecord {
@@ -32,6 +33,25 @@ export const hostNameOf = (url: string): string => {
   }
 };
 
+/** つながりをどう変えるか（gone = 止めて、手元に残したものも消す本体・open = 新しくつなぐ本体。前のつながりがあれば止める） */
+export interface LinkPlan {
+  gone: string[];
+  open: { hostId: string; access: HostAccess }[];
+}
+
+/**
+ * 登録の一覧（トークンの読めないものは null）と、いまのつながりから決める。URL もトークンも同じならそのまま使う
+ * （同じ本体を登録し直すと、URL が同じでもトークンが替わる）。トークンを読めない本体は、いまのつながりを触らない
+ */
+export function planLinks(hosts: readonly { host_id: string; url: string; token: string | null }[], current: ReadonlyMap<string, HostAccess>): LinkPlan {
+  const listed = new Set(hosts.map((h) => h.host_id));
+  const open = hosts.flatMap(({ host_id, url, token }) => {
+    const now = current.get(host_id);
+    return token === null || (now && sameAccess(now, { url, token })) ? [] : [{ hostId: host_id, access: { url, token } }];
+  });
+  return { gone: [...current.keys()].filter((id) => !listed.has(id)), open };
+}
+
 export class HostRegistry {
   constructor(private readonly store: SecretStore) {}
 
@@ -50,12 +70,19 @@ export class HostRegistry {
     return this.store.getItemAsync(tokenKey(hostId));
   }
 
-  /** 足す（同じ本体ならつなぎ直したものとして置き換える） */
+  /** 足す（同じ本体ならつなぎ直したものとして置き換える）。一覧に書けなければトークンも元に戻す（前の登録が、使えないトークンで残らないように） */
   async add(record: HostRecord, token: string): Promise<HostRecord[]> {
-    await this.store.setItemAsync(tokenKey(record.host_id), token);
-    const next = [...(await this.list()).filter((h) => h.host_id !== record.host_id), record];
-    await this.store.setItemAsync(LIST_KEY, JSON.stringify(next));
-    return next;
+    const key = tokenKey(record.host_id);
+    const before = await this.store.getItemAsync(key);
+    await this.store.setItemAsync(key, token);
+    try {
+      const next = [...(await this.list()).filter((h) => h.host_id !== record.host_id), record];
+      await this.store.setItemAsync(LIST_KEY, JSON.stringify(next));
+      return next;
+    } catch (e) {
+      await (before === null ? this.store.deleteItemAsync(key) : this.store.setItemAsync(key, before));
+      throw e;
+    }
   }
 
   async update(hostId: string, patch: Partial<Omit<HostRecord, "host_id">>): Promise<HostRecord[]> {

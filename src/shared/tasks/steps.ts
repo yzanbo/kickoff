@@ -1,5 +1,6 @@
 // ステップのリスト（実装 N・修正 N）の決まり。リストの名前・いまのリスト・進みの数え方を、
 // コア（一覧の数・AI の文）・画面（ステップの欄）で同じにする
+import { ratioOf } from "@shared/chat/chatProgress";
 import type { TaskState } from "@shared/chat/chatTask";
 import { REVIEW_SIDE_LABELS, reviewingSideOf } from "./reviews";
 
@@ -107,11 +108,11 @@ export const progressCountsList = (state: TaskState, kind: StepListKind): boolea
   return want === undefined || want === kind;
 };
 
+/** 進みの割合を出す状態か（作業を進めている状態だけ） */
+export const showsProgressBar = (state: TaskState): boolean => PROGRESS[state]?.bar === true;
+
 /** 進みのバーの割合（0〜1。バーを出す状態で、数える項目があるときだけ。ほかは null）。割合はチェック・対応済みの数で、かかる時間の目安ではない */
-export function progressRatioOf(state: TaskState, checked: number, total: number): number | null {
-  if (PROGRESS[state]?.bar !== true) return null;
-  return total > 0 ? Math.min(1, Math.max(0, checked / total)) : null;
-}
+export const progressRatioOf = (state: TaskState, checked: number, total: number): number | null => (showsProgressBar(state) ? ratioOf(checked, total) : null);
 
 /**
  * 進みに数えているものの名前（「実装 2 のステップ」「仕様レビューの観点」「直す指摘」。list = 数えているリストの種類と番号で、分からなければ「ステップ」。

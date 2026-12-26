@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { errorOf, setup } from "@/app/core/testing/testServer";
 import type { GitBranchAction } from "@shared/git/types";
 import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
-import { allowCarry as allow, busyTurn, mainChat } from "@/features/workplaceMove/core/testing";
+import { allowCarry as allow, busyTurn, mainChat, moveWorkplace } from "@/features/workplaceMove/core/testing";
 import { sendAndWait } from "@/features/chat/core/testing";
 import { shaOf } from "@/foundation/core/workplace/reads";
 
@@ -87,7 +87,7 @@ test("リモートのブランチが元なら、履歴の「リモートのブ�
 test("AI の片付け: 本体のチャットからのその場の片付けも、ワークツリーのチャットの片付けの予約も断る", async () => {
   const t = await held();
   await assert.rejects(t.worktreeFinisher.finishFromChat(t.other, "feat/base"), HELD);
-  await t.api("POST /api/chats/:chatId/workplace", { params: { chatId: t.other }, body: { worktree_path: t.wt } });
+  await moveWorkplace(t, t.other, { worktree_path: t.wt });
   await assert.rejects(t.worktreeFinisher.finishFromChat(t.other, undefined), HELD);
   assert.equal(t.runner.hasTurnEnd(t.other, "finish_worktree"), false);
   assert.equal(fs.existsSync(t.wt), true);

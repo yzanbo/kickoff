@@ -1,6 +1,7 @@
 // 画面の拡張点: 入れ物が点を宣言し（definePoint）、機能が ui/contributes.ts で項目を出し、app/renderer/registry.ts が全機能ぶんを 1 回だけ入れる。
 // import したときの副作用では入れない（入れるのは installContributions だけ）
 import { lazy, type ComponentType } from "react";
+import { loadOnce } from "@/foundation/ui/lib/loadOnce";
 
 export interface Point<T> {
   readonly name: string;
@@ -82,8 +83,7 @@ export type LazyPart<P> = ComponentType<P> & { preload(): Promise<void> };
 
 export function lazyPart<P>(load: () => Promise<{ default: ComponentType<P> }>): LazyPart<P> {
   // 先に読んだ（preload）ものを描くときにも使う（読み込みは 1 回）
-  let loading: Promise<{ default: ComponentType<P> }> | undefined;
-  const once = () => (loading ??= load());
+  const once = loadOnce(load);
   const preload = () => once().then(() => undefined);
   return Object.assign(lazy(once), { preload }) as unknown as LazyPart<P>;
 }

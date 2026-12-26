@@ -110,6 +110,15 @@
     padding: 6px 8px;
   }
 
+  /* 取りやめた内容が入っている知らせ（右に［既定に戻す］） */
+  .task-start-returned {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
   /* 選ぶ行の文（1 行目が名前、2 行目が補足。長い名前は省く） */
   .task-start-choice {
     min-width: 0;

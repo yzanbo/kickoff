@@ -49,6 +49,8 @@ export interface ProjectsApi {
   param: Param<Project>;
   /** チャットに触れない理由を返す確かめを足す（chat が登録。フォルダを変える・git の管理を始める・ゴミ箱に入れるのを 409 で断る） */
   addOccupiedCheck(check: ProjectHooks["occupiedBy"]): void;
+  /** チャットの待っている仕事のために、フォルダごと変わる操作を断る理由を足す（chat が登録。理由の文を返すと 409） */
+  addChatLock(check: ProjectHooks["chatLock"]): void;
   /** プロジェクトのチャットを、まとめて作業中に数える形を受ける（chat が登録。本体のフォルダを変えている間に使う） */
   provideChatHold(hold: ProjectHooks["holdChats"]): void;
   /** 触れないチャットがあるか（作業中・作業場所の片付け中。登録された確かめが初めに返した理由） */
@@ -77,6 +79,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   deps.palette.addAiItems(trashAiItems({ list: (id) => deps.trash.list(id) }));
   const occupiedChecks: ProjectHooks["occupiedBy"][] = [];
   let holdChats: ProjectHooks["holdChats"] = (_projectId, fn) => fn();
+  const chatLocks: ProjectHooks["chatLock"][] = [];
   const folderLocks: ProjectHooks["folderLock"][] = [];
   const updated: ProjectHooks["afterUpdate"][] = [];
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];
@@ -86,6 +89,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   const hooks: ProjectHooks = {
     occupiedBy: (projectId) => firstAnswer(occupiedChecks, (check) => check(projectId)),
     holdChats: (projectId, fn) => holdChats(projectId, fn),
+    chatLock: (projectId) => firstAnswer(chatLocks, (check) => check(projectId)),
     folderLock: (projectId) => firstAnswer(folderLocks, (check) => check(projectId)),
     afterUpdate: (project, changed) => {
       for (const fn of updated) fn(project, changed);
@@ -110,6 +114,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       param,
       addOccupiedCheck: (check) => void occupiedChecks.push(check),
       provideChatHold: (hold) => void (holdChats = hold),
+      addChatLock: (check) => void chatLocks.push(check),
       addFolderLock: (check) => void folderLocks.push(check),
       occupiedBy: hooks.occupiedBy,
       changeOwnedFolder: (project, folders) => changeOwnedProjectFolder(ctx, project, folders),

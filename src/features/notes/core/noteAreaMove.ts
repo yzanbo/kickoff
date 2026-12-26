@@ -15,7 +15,7 @@ export interface NoteAreaMoveDeps {
   notes: Pick<NoteService, "moveBetweenAreas">;
   store: Pick<ChatStoreDeps, "chats">;
   occupiedBy(chatId: number): Occupied | null;
-  noteChats: Pick<ChatApi["noteChats"], "unlink">;
+  noteChats: Pick<ChatApi["noteChats"], "unlink" | "clearReservations">;
   /** ふつうのノートのパスで覚えている外の画像の許可を忘れる */
   forgetImages(projectId: number, path: string): void;
 }
@@ -24,11 +24,8 @@ export interface NoteAreaMoveDeps {
 export type NoteAreaMove = (project: Project, move: { from: string; fromArea: NoteArea; to: string; toArea: NoteArea; noteChats?: HideNoteChats }) => Promise<NoteRef>;
 
 export function createNoteAreaMove(d: NoteAreaMoveDeps): NoteAreaMove {
-  return async (project, { from, fromArea, to, toArea, noteChats }) => {
-    if (toArea !== "ai_hidden") {
-      await d.notes.moveBetweenAreas(project, from, fromArea, to, toArea);
-      return { path: to };
-    }
+  return async (project, { from, fromArea, to: given, toArea, noteChats }) => {
+    if (toArea !== "ai_hidden") return { path: await d.notes.moveBetweenAreas(project, from, fromArea, given, toArea) };
     /** ノートのチャットを外せるか（作業中・扱いを選んでいないなら 409） */
     const requireDetachable = () => {
       const chats = d.store.chats.noteChats(project.id, from);
@@ -41,7 +38,9 @@ export function createNoteAreaMove(d: NoteAreaMoveDeps): NoteAreaMove {
       if (chats.length > 0 && !noteChats) throw new Conflict(`「${from}」にはノートのチャットがあります。チャットの扱いを選んでから動かしてください`, NOTE_CHATS_CHOICE_REQUIRED);
     };
     requireDetachable();
-    await d.notes.moveBetweenAreas(project, from, fromArea, to, toArea);
+    // 一緒にゴミ箱へ入れるチャットの、作業場所を移す予約を先に取りやめる
+    if (noteChats === "trash") await d.noteChats.clearReservations(project.id, from);
+    const to = await d.notes.moveBetweenAreas(project, from, fromArea, given, toArea);
     try {
       // ファイルを動かしている間に、作業が始まった・ノートのチャットができたかもしれない（ここから外し終えるまでは、待ちを挟まない）
       requireDetachable();

@@ -10,18 +10,23 @@ import { useTasksOf } from "./chatTasks";
 
 const NO_IDS: readonly number[] = Object.freeze([]);
 
+/** タスクの一覧を読むプロジェクト（タスクで分けるなら groupIds、タスクの状態で分けるなら、つなぐタスクのある下書きのある draftIds だけ） */
+export const taskListIds = (levels: readonly string[], groupIds: readonly number[], draftIds: readonly number[]): readonly number[] =>
+  levels.includes("task") ? groupIds : levels.includes("taskState") ? draftIds : NO_IDS;
+
 /**
  * 分け方に要るものだけを読む: グループで分けるならグループ（groupIds のプロジェクト）、作業場所で分けるならワークツリーの一覧
  * （worktreeIds のプロジェクト。省けば groupIds）、タスクで分けるならタスクの一覧（groupIds のプロジェクト。チャットのないタスクも出すため）。
+ * タスクの状態で分けるときの状態はチャットに添えてあるので、一覧は下書きのつなぐタスクの状態を知るためだけに読む（draftIds = そういう下書きのあるプロジェクト）。
  * どれもプロジェクトごとに 1 回。渡したプロジェクトの一覧が変わったときだけ新しい形を返す（ほかのプロジェクトの一覧も、読んであれば引ける）
  */
-export function useBucketContext(by: BucketOptions["by"], groupIds: readonly number[], worktreeIds: readonly number[] = groupIds): Omit<BucketContext, "projects"> {
+export function useBucketContext(by: BucketOptions["by"], groupIds: readonly number[], worktreeIds: readonly number[] = groupIds, draftIds: readonly number[] = NO_IDS): Omit<BucketContext, "projects"> {
   const levels: readonly string[] = typeof by === "string" ? [by] : by;
   const { pending } = useChatStates();
   const groupsOf = useGroupsOf(levels.includes("group") ? groupIds : NO_IDS);
   const worktreesOf = useWorktreesOf(levels.includes("worktree") ? worktreeIds : NO_IDS);
   const worktreesOutdated = useOutdatedWorktrees(levels.includes("worktree") ? worktreeIds : NO_IDS);
-  const tasksOf = useTasksOf(levels.includes("task") ? groupIds : NO_IDS);
+  const tasksOf = useTasksOf(taskListIds(levels, groupIds, draftIds));
   return useMemo(() => ({ pending, groupsOf, worktreesOf, worktreesOutdated, tasksOf }), [pending, groupsOf, worktreesOf, worktreesOutdated, tasksOf]);
 }
 
@@ -39,7 +44,8 @@ export function useChatBuckets<D extends DraftTarget = DraftTarget>(
   // 読むのは、チャット・下書きのあるプロジェクトの分（グループは、チャットがなくても出すグループのために並びのプロジェクトの分も）
   const used = project !== undefined ? [project] : [...new Set([...chats.map((c) => c.project_id), ...(drafts ?? []).map((d) => d.projectId)])];
   const groupIds = project !== undefined ? used : [...new Set([...used, ...(projects ?? []).map((p) => p.id)])];
-  const ctx = useBucketContext(by, idle ? NO_IDS : groupIds, idle ? NO_IDS : used);
+  const draftIds = [...new Set((drafts ?? []).filter((d) => d.task !== undefined).map((d) => d.projectId))];
+  const ctx = useBucketContext(by, idle ? NO_IDS : groupIds, idle ? NO_IDS : used, idle ? NO_IDS : draftIds);
   // by は分け方の並びが変わったときだけ分け直す（配列を毎回作って渡しても、分け直さない）
   const levels = JSON.stringify(by);
   const stableBy = useMemo(() => JSON.parse(levels) as typeof by, [levels]);
@@ -50,7 +56,7 @@ export function useChatBuckets<D extends DraftTarget = DraftTarget>(
 }
 
 /**
- * まとまりの色を引く関数（サイドバーのまとまりの見出し・パネルのタブのまとまりで同じ色。bucketHues.ts）。まとめない・タスク別・色を付けない（on が false）なら
+ * まとまりの色を引く関数（サイドバーのまとまりの見出し・パネルのタブのまとまりで同じ色。bucketHues.ts）。まとめない・タスク別・タスクの状態別・色を付けない（on が false）なら
  * いつも null。グループ・ワークツリーの一覧は、渡したプロジェクトの分を読む
  */
 export function useBucketHueOf(grouping: ChatGrouping, projectIds: readonly number[], on: boolean): (head: Pick<BucketHead, "key" | "kind" | "group" | "hue">) => number | null {

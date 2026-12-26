@@ -5,7 +5,11 @@ import { chatsApi } from "@/features/chat/ui/api/chats";
 import { EMPTY_STATE } from "@/foundation/ui/store/storeTypes";
 import { activeChats, archivedChats, NO_CHATS } from "./store/knownChats";
 
+export { startChatStore } from "./store/useChatStore";
 export { digestOf, focusLater, prefaceOf, prependTail, rangeFromDetail, shrinkTail, withFocus, type LogRange } from "./store/chatLog";
+
+/** 通信の偽物が、読み取り（GET）に返す空の応答（予約の一覧だけは、配列ではない） */
+export const emptyRead = (url: string): Response => Response.json(url.includes("/api/reservations") ? { chat_ids: [], refusals: [] } : []);
 
 /** チャットの一覧（アーカイブしていないもの）を chats で読んだことにする（テストが終わったら空に戻す） */
 export async function loadActiveChats(chats: Chat[]): Promise<void> {

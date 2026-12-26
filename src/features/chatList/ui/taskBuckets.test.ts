@@ -116,16 +116,31 @@ test("タスクの状態: keepEmpty なら、チャットのない大グルー�
     bucketChats([], { pending, by: "taskState", keepEmpty }).map((b) => b.key),
     ["phase:spec", "phase:design", "phase:impl", "phase:review", "phase:done_checking", "phase:done", "phase:cancelled", "phase:none"],
   );
-  // プロジェクトの中で分けるときは、プロジェクトの下のキー。下書きは入れない
+  // プロジェクトの中で分けるときは、プロジェクトの下のキー
   const inProject = bucketChats([chat(1, implementing)], { pending, by: "taskState", project: 1, drafts: [{ projectId: 1 }] });
-  assert.deepEqual(shape(inProject), [["p1/phase:impl", [1]]]);
-  assert.equal(draftHead({ projectId: 1 }, "taskState", { pending }), undefined);
+  assert.deepEqual(shape(inProject), [["p1/phase:impl", [1]], ["p1/phase:none", []]]);
   // タスクのレーンの中の列
   const lanes = bucketChats([chat(1, implementing), chat(2, null)], { pending, by: ["task", "taskState"], project: 1 });
   assert.deepEqual(
     lanes.map((lane) => shape(lane.children ?? [])),
     [[["p1/t:70/phase:impl", [1]]], [["p1/t:none/phase:none", [2]]]],
   );
+});
+
+test("タスクの状態: 下書きは、つなぐタスクの状態の見出しに入る（つながない・一覧がまだ届かない・もうないタスクなら、タスクなし）", () => {
+  const keyOf = (number: number | undefined, tasks: BucketTask[] | undefined) =>
+    draftHead({ projectId: 1, task: number === undefined ? undefined : { number, name: `t${number}` } }, "taskState", { pending, tasksOf: () => tasks }, 1)?.key;
+  assert.equal(keyOf(63, [implWaiting]), "p1/phase:impl");
+  assert.equal(keyOf(undefined, [implWaiting]), "p1/phase:none");
+  assert.equal(keyOf(63, undefined), "p1/phase:none");
+  assert.equal(keyOf(63, []), "p1/phase:none");
+});
+
+test("タスクの状態: 中の先頭に入れる固定（nested）は、それぞれの見出しの中に残る（状態で分けるときは外へ抜き出す）", () => {
+  const pinned = chat(1, implWaiting, { pinned: true });
+  assert.equal(chatHead(pinned, "taskState", { pending }, { pinned: "nested", project: 1 })?.key, "p1/phase:impl");
+  assert.equal(chatHead(pinned, "status", { pending }, { pinned: "nested", project: 1 })?.kind, "pinned");
+  assert.equal(chatHead(pinned, "taskState", { pending }, { pinned: true, project: 1 })?.kind, "pinned");
 });
 
 test("タスクのまとまり: タブと同じ決め方（chatHead）。タスク・タスクなしでは新しいチャットを始めない", () => {

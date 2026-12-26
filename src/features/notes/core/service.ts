@@ -18,13 +18,13 @@ import { folderFiles, type FolderFiles } from "@/foundation/core/files/folderFil
 import { isDirectory } from "@/foundation/core/system/paths";
 import type { NoteDirs } from "./noteDir";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
+import { readNoteEntries } from "./noteEntries";
 import { noteSearchSources, searchNoteTexts } from "./noteSearch";
 import { NoteWatcher } from "./noteWatcher";
 import type { NoteSaveConflict } from "./noteSaveMerge";
 import { createNoteCompanions, type NoteCompanions } from "./noteCompanions";
 import { MAX_NOTE_ASSET_BYTES } from "@shared/notes/fileKinds";
 import { attachImage } from "./attachImage";
-import { readNoteEntries } from "./noteEntries";
 import { createFixedFolders, type FixedFolders } from "./fixedFolders";
 import type { MissingFolders } from "./missingFolders";
 
@@ -48,6 +48,9 @@ interface NoteServiceOptions {
   /** 見つからない守るフォルダ（省けば知らせない） */
   missing?: Pick<MissingFolders, "list">;
 }
+
+/** ノートをゴミ箱へ入れる関数（入れたゴミ箱の ID を返す） */
+export type NoteTrash = NoteService["trash"];
 
 export class NoteService {
   private readonly created: ((e: NoteCreated) => void)[] = [];
@@ -104,19 +107,14 @@ export class NoteService {
     const exists = await isDirectory(dir);
     // 一覧を見ている間は、外での変更も知らせる（フォルダが変わったら見張り直す）
     if (exists) this.watchers[area].watch(projectId, dir);
-    const read = exists ? await readNoteEntries(dir, hidden) : { entries: [], truncated: false };
+    const read = exists ? await readNoteEntries(dir, { hidden }) : { entries: [], truncated: false };
     return { dir, exists, ...read, fixed: this.fixed.listOf(area) };
   }
 
   /** ノートの中の文を探す（⌘K の「ノート内の文言」。探す所は noteSearchSources。人の画面だけが使う関数で、AI には渡さない） */
   async search(query: string): Promise<NoteSearchResult> {
-    const sources = await noteSearchSources({
-      projects: this.opts.projects.list(),
-      hidden: this.opts.hiddenUnavailable() === null,
-      dirOf: (project, area) => this.peekDirOf(project, area),
-      list: (projectId, area, dir) => this.listIn(projectId, area, dir),
-    });
-    return searchNoteTexts(sources, query);
+    const places = { dirOf: (project: Project, area: NoteArea) => this.peekDirOf(project, area), list: (projectId: number, area: NoteArea, dir: string) => this.listIn(projectId, area, dir) };
+    return searchNoteTexts(await noteSearchSources({ projects: this.opts.projects.list(), hidden: this.opts.hiddenUnavailable() === null, ...places }), query);
   }
 
   /** ノートの中身（なければ 404） */
@@ -177,11 +175,11 @@ export class NoteService {
     return { path: file };
   }
 
-  /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か） */
-  async move(project: Project, from: string, to: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
+  /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か）。返すのは、ディスクの名前に直したパス */
+  async move(project: Project, from: string, target: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
     const files = await this.movableFiles(project, from, area);
-    this.refuseTarget(project, to, area);
-    await this.companions.moveWith(files, files, { project, area, path: from }, { project, area, path: to });
+    this.refuseTarget(project, target, area);
+    const to = await this.companions.moveWith(files, files, { project, area, path: from }, { project, area, path: target });
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
     if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to, by });
     this.changed(project, to, { moved: { from, to, to_project_id: project.id } }, area);
@@ -190,25 +188,27 @@ export class NoteService {
 
   /**
    * ほかのプロジェクト（共通のノートを含む）のノートのフォルダへ動かす（行き先に同じ名前があれば 409）。ノートのチャットの付け替えは呼ぶ側
-   * （noteTransfer.ts。チャットもプロジェクトを移す）。DB の接続の手順ノートは元のプロジェクトの接続なので onMoved で付いていかせない
+   * （noteTransfer.ts。チャットもプロジェクトを移す）。DB の接続の手順ノートは元のプロジェクトの接続なので onMoved で付いていかせない。返すのは move と同じ
    */
-  async moveAcross(source: Project, from: string, target: Project, to: string, by: Actor | null = null): Promise<void> {
+  async moveAcross(source: Project, from: string, target: Project, given: string, by: Actor | null = null): Promise<string> {
     const files = await this.movableFiles(source, from, "notes");
-    await this.companions.moveWith(files, await this.targetFiles(target, to, "notes"), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: to });
+    const to = await this.companions.moveWith(files, await this.targetFiles(target, given, "notes"), { project: source, area: "notes", path: from }, { project: target, area: "notes", path: given });
     for (const fn of this.movedAcross) fn({ project_id: source.id, from, to_project_id: target.id, to, by });
     this.changed(source, null, { moved: { from, to, to_project_id: target.id } });
     this.changed(target, to);
+    return to;
   }
 
   /**
    * 同じプロジェクトの中で、置き場をまたいで動かす（ふつうのノート ⇔ AI に見せないノート。行き先に同じ名前があれば 409）。
-   * ノートのチャット・外の画像の許可の扱いは呼ぶ側（noteAreaMove.ts）。onMoved は出さない（同じパスのつながりを行き先の置き場へ付け替えないため）
+   * ノートのチャット・外の画像の許可の扱いは呼ぶ側（noteAreaMove.ts）。onMoved は出さない（同じパスのつながりを行き先の置き場へ付け替えないため）。返すのは move と同じ
    */
-  async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, to: string, toArea: NoteArea): Promise<void> {
+  async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, given: string, toArea: NoteArea): Promise<string> {
     const files = await this.movableFiles(project, from, fromArea);
-    await this.companions.moveWith(files, await this.targetFiles(project, to, toArea), { project, area: fromArea, path: from }, { project, area: toArea, path: to });
+    const to = await this.companions.moveWith(files, await this.targetFiles(project, given, toArea), { project, area: fromArea, path: from }, { project, area: toArea, path: given });
     this.changed(project, null, { moved: { from, to, to_project_id: project.id, to_area: toArea } }, fromArea);
     this.changed(project, to, {}, toArea);
+    return to;
   }
 
   /** 外から入れる置き場のフォルダ（書く前なのでフォルダ名を決めて作る。AI に見せないノートを使えなければ 409）。入れたら imported で知らせる（noteImport.ts） */

@@ -1,6 +1,5 @@
 // 別ウィンドウ（ツールパネルの別ウィンドウ・画面だけの別ウィンドウ）の画面へ、1 件を開く頼みを知らせで届ける。
 // 開いたばかりのウィンドウは読み込みが済むまで知らせを受けられないので、受けられるようになったら（toolViewReady）送った側が送り直す
-import { useEffect } from "react";
 import { parsePopout } from "@/foundation/ui/navigation/popout";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import type { AppHost } from "@/foundation/ui/shell/points";
@@ -59,35 +58,30 @@ export function windowDeliveryHosts(take: (projectId: number, view: string, requ
     {
       id: "projects.toolViewDeliveryTake",
       windows: "popout",
-      useEffect: () =>
-        useEffect(() => {
-          const target = ownTarget();
-          if (target === null) return;
-          // 送り直しと元の知らせが両方届くことがあるので、前に受けたものより新しい頼みだけを受ける
-          let last = 0;
-          const off = onWindowMessage("toolViewOpenRequest", (m) => {
-            if (m.target !== target || m.at <= last) return;
-            last = m.at;
-            take(m.projectId, m.view, m.request);
-          });
-          postWindowMessage("toolViewReady", { target });
-          return off;
-        }, []),
+      start: () => {
+        const target = ownTarget();
+        if (target === null) return;
+        // 送り直しと元の知らせが両方届くことがあるので、前に受けたものより新しい頼みだけを受ける
+        let last = 0;
+        const off = onWindowMessage("toolViewOpenRequest", (m) => {
+          if (m.target !== target || m.at <= last) return;
+          last = m.at;
+          take(m.projectId, m.view, m.request);
+        });
+        postWindowMessage("toolViewReady", { target });
+        return off;
+      },
     },
     {
       id: "projects.toolViewDeliveryResend",
       windows: "both",
-      useEffect: () =>
-        useEffect(
-          () =>
-            onWindowMessage("toolViewReady", ({ target }) => {
-              const waiting = unsent.get(target);
-              if (!waiting) return;
-              unsent.delete(target);
-              if (waiting.until > Date.now()) postWindowMessage("toolViewOpenRequest", waiting.message);
-            }),
-          [],
-        ),
+      start: () =>
+        onWindowMessage("toolViewReady", ({ target }) => {
+          const waiting = unsent.get(target);
+          if (!waiting) return;
+          unsent.delete(target);
+          if (waiting.until > Date.now()) postWindowMessage("toolViewOpenRequest", waiting.message);
+        }),
     },
   ];
 }

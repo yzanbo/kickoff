@@ -1,5 +1,5 @@
 import "./NoteFolderField.css";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
@@ -31,15 +31,14 @@ export function NoteFolderField({
   const [typed, setTyped] = useState(value ?? "");
   const save = useAction<"save">();
   /** 断られた保存の、打った値と戻る先の値（saveSettings は先に店へ入れ、断られると読み直して戻すので、戻ったときに入力欄を空にしない） */
-  const rejected = useRef<{ typed: string; revertTo: string | null } | null>(null);
-  const latest = useRef(value);
+  const [rejected, setRejected] = useState<{ typed: string; revertTo: string | null } | null>(null);
   // ほかで変わったら（保存したあとの知らせ・ほかのウィンドウ）、入力欄もそろえる。断られて前の値へ戻っただけなら、打った値を残す
-  useEffect(() => {
-    latest.current = value;
-    const kept = rejected.current;
-    rejected.current = null;
-    setTyped(kept && kept.revertTo === value ? kept.typed : (value ?? ""));
-  }, [value]);
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    setRejected(null);
+    setTyped(rejected && rejected.revertTo === value ? rejected.typed : (value ?? ""));
+  }
   const next = typed.trim() || null;
   const submit = (target: string | null) =>
     save.run(
@@ -51,8 +50,8 @@ export function NoteFolderField({
           await onSave(target);
         } catch (e) {
           setTyped(attempt);
-          // まだ戻っていなければ、戻ったときにも打った値を残す
-          if (latest.current !== before) rejected.current = { typed: attempt, revertTo: before };
+          // まだ戻っていなければ、戻ったときにも打った値を残す（もう戻っていれば、次にほかの値へ変わったときに捨てる）
+          setRejected({ typed: attempt, revertTo: before });
           throw e;
         }
       },

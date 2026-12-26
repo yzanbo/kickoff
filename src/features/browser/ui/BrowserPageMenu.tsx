@@ -25,11 +25,10 @@ export function useBrowserPageMenu(view: WebviewTag | null, visible: boolean) {
     menu.openAt({ x: params.x, y: params.y }, params);
   });
   const close = useEffectEvent(() => menu.close());
+  // 隠れた・ページがなくなったら閉じる（戻したときに、勝手に開き直さない）
+  if ((!visible || !view) && menu.isOpen) menu.close();
   useEffect(() => {
-    if (!visible || !view) {
-      close();
-      return;
-    }
+    if (!visible || !view) return;
     const onMenu = (event: ContextMenuEvent) => open(event);
     const onNavigate = () => close();
     view.addEventListener("context-menu", onMenu);

@@ -45,6 +45,17 @@ export function ChatLabel({ chat, withTask = true, nameClassName, project = null
   );
 }
 
+/** 下書き（送る前の新しいチャット）の名前。送るとつなぐタスクがあれば、チャットの行と同じ番号を前に付ける（タスクのいまの状態は下書きが持たないので出さない） */
+export function DraftLabel({ name, task }: { name: string; task: Pick<ChatTask, "number"> | null }) {
+  if (!task) return name;
+  return (
+    <span className="chat-label">
+      <TaskNumber number={taskNumberLabel(task.number, null)} />
+      <span className="chat-label-name">{name}</span>
+    </span>
+  );
+}
+
 /** 押すとツールパネルのタスクでそのタスクを開くチップの説明と操作（番号のチップと状態のチップで同じ。label は番号の書き方） */
 const taskOpener = (projectId: number, number: number, label: string) => ({
   "data-tip": `タスク ${label} を開く`,

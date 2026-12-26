@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { onTestFinished, test, vi } from "vitest";
+import type { ChatTaskProgress } from "@shared/chat/chatProgress";
 import { makeChat } from "@shared/chat/testing";
 import { setKeysOf } from "@/foundation/ui/commands";
 import { keyInput } from "@/foundation/ui/testing/keyInput";
@@ -148,4 +149,13 @@ test("chatItemProps: アーカイブのキーで選んだチャットをしま�
   press(new Set([2, 3, 4]));
   await vi.waitFor(() => assert.deepEqual(settled, [[3, 4]]));
   assert.deepEqual(sent, [1, 2, 3]);
+});
+
+test("chatItemProps: カードの読み上げの名前は、背景に進みを塗っているときだけ後ろに進みを足す（子チャットの代わりなら、そう言う）", () => {
+  const nameOf = (progress?: ChatTaskProgress | null) => setup({ as: { button: true, progress } }).props["aria-label"];
+  const progress = { checked: 6, total: 9, name: "実装 1 のステップ", worker_chat_id: 1, depth: 0 };
+  assert.equal(nameOf(), "チャット「調べもの」を開く");
+  assert.equal(nameOf(null), "チャット「調べもの」を開く");
+  assert.equal(nameOf(progress), "チャット「調べもの」を開く・実装 1 のステップ 6/9");
+  assert.equal(nameOf({ ...progress, depth: 1 }), "チャット「調べもの」を開く・子チャットの作業: 実装 1 のステップ 6/9");
 });

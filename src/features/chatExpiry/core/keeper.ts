@@ -178,7 +178,7 @@ export class ExpiryKeeper {
       }
       const family = [...unit.memberIds, ...unit.alsoTrashedIds].flatMap((id) => byId.get(id) ?? []);
       try {
-        if (family.some((c) => c.pinned || waiting.has(c.id) || this.chat.runner.occupiedBy(c.id) !== null || this.hasOpenTask(c))) continue;
+        if (family.some((c) => c.pinned || waiting.has(c.id) || this.chat.runner.occupiedBy(c.id) !== null || this.chat.runner.reservationOf(c.id) !== null || this.hasOpenTask(c))) continue;
       } catch (e) {
         // 読めないのに「タスクがない」とみなして消さない。一時的な失敗で 7 日を数え直すといつまでも消えないので、数えは残す
         this.k.log.warn(`チャット ${unit.rootId} を消してよいか調べられませんでした`, e);

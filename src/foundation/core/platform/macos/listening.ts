@@ -3,7 +3,7 @@ import { runCommand } from "@/foundation/core/system/exec";
 import type { ListeningSocket } from "@/foundation/core/platform/types";
 
 /** lsof の実行ファイル（macOS に入っている） */
-const LSOF = "/usr/sbin/lsof";
+export const LSOF = "/usr/sbin/lsof";
 
 /**
  * `lsof -nP +c 0 -iTCP -sTCP:LISTEN` を流す（+c 0 がないとコマンド名が 9 文字で切られる。待っているものがなければ終了コード 1）。

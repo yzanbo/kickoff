@@ -166,8 +166,12 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const database = slot("database", () => createDatabase(k, { projects: projects().api, ai: ai().api, chat: chat().api, notes: notes().api, docker: docker().api, worktrees: worktrees().api, guard: guard().api, palette: palette().api }, { ...env.database, secretCipher: env.secretCipher }));
   const terminal = slot("terminal", () => createTerminal(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api, devices: devices().api.store, workplaceMove: workplaceMove().api }, { shell: env.platformParts.terminalShell(), ...env.terminal }));
   const browser = slot("browser", () => createBrowser(k, { chat: chat().api }, { control: env.browser }));
-  // チャットの 1 回の実行が終わったら、通知の判断へ（通知は chat より下の機能なので、組み立てがつなぐ）
-  const turnEndNotices = slot("notifications", () => chat().api.runner.onTurnEnded((chatId, outcome) => notifications().api.turnEnded(chatId, outcome.status)));
+  // チャットの 1 回の実行が終わった・予約した作業場所を用意できなかったら、通知の判断へ（通知は chat より下の機能なので、組み立てがつなぐ）
+  const turnEndNotices = slot("notifications", () => {
+    const { runner } = chat().api;
+    runner.onTurnEnded((chatId, outcome) => notifications().api.turnEnded(chatId, outcome.status));
+    runner.onReservationFailed((chatId) => notifications().api.turnEnded(chatId, "failed"));
+  });
   const ports = slot("ports", () => createPorts(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api }, { selfPid: env.hostPid, ...env.ports }));
   const meetingRecording = slot("meetingRecording", () =>
     createMeetingRecording(k, { voice: voice().api, notes: notes().api, guard: guard().api, projects: projects().api, settings: settings().api, chat: chat().api }, env.meetingRecording),

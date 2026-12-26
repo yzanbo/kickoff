@@ -4,6 +4,7 @@ import path from "node:path";
 import type { NoteArea } from "@shared/notes/areas";
 import type { Project } from "@shared/projects/types";
 import { Conflict } from "@/foundation/core/errors";
+import { withParentOnDisk } from "@/foundation/core/files/diskNames";
 import type { FolderFiles } from "@/foundation/core/files/folderFiles";
 
 /** ノート（かフォルダ）の場所（path は置き場のフォルダからの相対） */
@@ -47,6 +48,17 @@ export function companionTarget(noteFrom: string, noteTo: string, companion: str
   return dir === "." ? renamed : `${dir}/${renamed}`;
 }
 
+/**
+ * 動かす先のパス（親のフォルダは、ディスクに書いてある名前に直す。渡された書き方のまま知らせると、DB だけが別のパスになり、状態と記録が外れる）。
+ * 直すと元と同じパスになるなら、渡されたまま（動かないのに成功とせず、folderFiles が重なりとして断る）
+ */
+async function landingOf(files: FolderFiles, dest: FolderFiles, from: string, to: string): Promise<string> {
+  // 元と同じフォルダの中なら、元のパスの書き方に合わせる（親の書き方が分かれると、書き方だけの変更が自分自身と重なる）
+  if (dest === files && path.posix.dirname(from) === path.posix.dirname(to)) return to;
+  const landing = await withParentOnDisk(dest.root, to);
+  return dest === files && landing === from ? to : landing;
+}
+
 export function createNoteCompanions() {
   const sources: NoteCompanionSource[] = [];
 
@@ -59,7 +71,7 @@ export function createNoteCompanions() {
     for (const companion of sources.flatMap((s) => s.of(from))) {
       if (companion === from.path || !(await files.exists(companion))) continue;
       const to = target ? companionTarget(from.path, target.path, companion) : companion;
-      if (target && (to === target.path || (await target.files.exists(to)))) throw new Conflict(`行き先に同じ名前のファイルがあるので、組の音声を一緒に動かせません: ${to}`);
+      if (target && (to === target.path || (await (target.files === files ? files.taken(companion, to) : target.files.exists(to))))) throw new Conflict(`行き先に同じ名前のファイルがあるので、組の音声を一緒に動かせません: ${to}`);
       moves.push({ from: companion, to });
     }
     return moves;
@@ -69,15 +81,27 @@ export function createNoteCompanions() {
     add: (source: NoteCompanionSource) => void sources.push(source),
     /**
      * ノートを組のファイルと一緒に動かし、動かし終えたら登録の順に知らせて待つ（持ち主が本文のリンク・表を付け替える）。
-     * files は元の置き場、dest は行き先の置き場（files と同じなら同じ置き場の中で動かす）
+     * files は元の置き場、dest は行き先の置き場（files と同じなら同じ置き場の中で動かす）。動かした先のパスを返す（親のフォルダの書き方が、渡したものと違うことがある）
      */
-    async moveWith(files: FolderFiles, dest: FolderFiles, from: NoteSpot, to: NoteSpot): Promise<void> {
+    async moveWith(files: FolderFiles, dest: FolderFiles, from: NoteSpot, target: NoteSpot): Promise<string> {
+      const to = { ...target, path: await landingOf(files, dest, from.path, target.path) };
       const pairs = await plan(files, from, { files: dest, path: to.path });
       const move = (a: string, b: string) => (dest === files ? files.move(a, b) : files.moveTo(a, dest, b));
-      await move(from.path, to.path);
-      for (const p of pairs) await move(p.from, p.to);
+      const back = (a: string, b: string) => (dest === files ? files.move(a, b) : dest.moveTo(a, files, b));
+      const done: CompanionMove[] = [];
+      try {
+        for (const p of [{ from: from.path, to: to.path }, ...pairs]) {
+          await move(p.from, p.to);
+          done.unshift(p);
+        }
+      } catch (e) {
+        // 組の 1 つを動かせなければ、動かした分を戻してから断る（ノートだけが動くと、録音とのつながりが切れる）。戻せないものがあっても、残りは戻す
+        for (const p of done) await back(p.to, p.from).catch(() => {});
+        throw e;
+      }
       const moved: NoteFollowMoved = { from, to, companions: pairs };
       for (const source of sources) await source.moved(moved);
+      return to.path;
     },
     /** ゴミ箱へ入れ終えたことを、登録の順に知らせる */
     trashed(note: NoteSpot): void {

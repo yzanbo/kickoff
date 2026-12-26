@@ -204,6 +204,10 @@ export function createChatStore(
     trashedWith(itemId: string): Chat[] {
       return db.prepare("SELECT * FROM chats WHERE trashed_with = ? ORDER BY id DESC").all(itemId).map(toChat);
     },
+    /** ゴミ箱に入っているチャットの、ゴミ箱の行の ID（入っていなければ null） */
+    trashIdOf(id: number): string | null {
+      return (db.prepare("SELECT trashed_with FROM chats WHERE id = ?").get(id) as { trashed_with: string | null } | undefined)?.trashed_with ?? null;
+    },
     /** そのゴミ箱の行のチャットの子孫で、先に別の行に入れたもの（親を完全に消すと、親子のつながりで行ごと消えるので、一緒に片付ける） */
     trashedBelow(itemId: string): { id: number; trashed_with: string }[] {
       return db

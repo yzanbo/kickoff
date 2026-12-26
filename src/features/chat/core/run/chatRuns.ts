@@ -33,6 +33,8 @@ export class ChatRuns implements ChatRunLookup {
       clock?: Pick<Clock, "setTimeout" | "clearTimeout">;
       /** ノートの準備を待つ文（殻の noteWaitOf。なければ待たない） */
       noteWaitOf?: (chat: Pick<Chat, "project_id" | "note_path">) => string | null;
+      /** 作業場所の片付け中か（殻の WorkplaceHolds。なければ片付けない） */
+      workplaceHeld?: (chatId: number) => boolean;
       /** 出来事を渡す先（殻の dispatch） */
       dispatch?: (chatId: number, event: RunEvent) => void;
     },
@@ -77,6 +79,7 @@ export class ChatRuns implements ChatRunLookup {
             const chat = this.deps.store.chats.get(chatId);
             return chat ? (this.deps.noteWaitOf?.(chat) ?? null) : null;
           },
+          workplaceHeld: () => this.deps.workplaceHeld?.(chatId) ?? false,
         },
       });
       this.runtimes.set(chatId, runtime);

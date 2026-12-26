@@ -8,7 +8,7 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 import type { BucketKind, ChatBucket } from "@/features/chatList/ui";
 import { ChatRowList } from "./ChatRowList";
 import { AFTER_PINNED } from "./foldLooks";
-import { showsBucket, showsHead, type BucketView } from "./bucketViewModel";
+import { showsHead, type BucketView } from "./bucketViewModel";
 import type { RowBucket, RowEntry } from "./rowTableModel";
 
 type Bucket = ChatBucket<PlacedDraft>;
@@ -57,7 +57,7 @@ export interface BucketTreeProps {
   place: string;
   /** 覚えた開閉によらず開いて見せる（行の表の forceOpen） */
   forceOpen?: boolean;
-  /** 運んでいるチャットが来た所（運んでいなければ null。ドラッグの間だけ出すまとまりと見出しを出すか: showsBucket・showsHead） */
+  /** 運んでいるチャットが来た所（運んでいなければ null。ドラッグの間だけ出す見出しを出すか: showsHead） */
   dragging?: DragFrom | null;
   /** 中の階層のとき、外のまとまり（BucketTree が自分で渡す） */
   parent?: RowBucket;
@@ -71,18 +71,17 @@ const noop = () => {};
  * まとまりのキーで覚える。中の階層（sections）とまとまりのアーカイブ済み（archived）は同じ形で再帰する。最初に描く行の上限は、上から並ぶ順に配る（閉じているまとまりは 0）
  */
 export function BucketTree(props: BucketTreeProps) {
-  const { buckets, heads, place, forceOpen = false, dragging = null, parent } = props;
+  const { buckets, heads, place, forceOpen = false, parent } = props;
   // 「すべて閉じる・開く」は、見出しを出していないまとまり（まとめない all を除く）のキーもそろえる（あとで見出しが出たとき、そろえた開閉で出るように）
   const folds = useFolds(
     place,
     buckets.filter((b) => b.bucket.kind !== "all").map((b) => b.key),
   );
-  const items = buckets.flatMap((row) => {
-    if (!showsBucket(row.view, dragging)) return [];
+  const items = buckets.map((row) => {
     const open = folds.openOf(row.view.open, forceOpen);
     const toggle = () => folds.set(row.key, !open);
     const look = heads[row.bucket.kind]?.(row.bucket, { open, toggle, view: row.view, parent: parent?.bucket }) ?? BARE;
-    return [{ row, look, open, toggle }];
+    return { row, look, open, toggle };
   });
   const budgets = useRowBudgets(items.map((item) => (item.open ? item.row.bucket.chats.length : 0)));
   return items.map((item, i) => (

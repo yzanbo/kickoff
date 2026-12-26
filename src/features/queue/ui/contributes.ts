@@ -2,10 +2,10 @@
 import { chatDrafts } from "@/features/chat/ui";
 import { keyItems } from "@/foundation/ui/commands";
 import { appHosts, statusBarItems } from "@/foundation/ui/shell/points";
-import { writeSetting } from "@/foundation/ui/storage";
 import { restartResumeStatusBarItem } from "./statusBarItems";
 import { restartResumeHost } from "./appHosts";
 import { queueKeys } from "./keys";
+import { writeQueuedEdits } from "./queuedEditDrafts";
 import { storage } from "./storage";
 import { NO_QUEUED_EDITS } from "./storedQueuedEdits";
 
@@ -14,5 +14,5 @@ export const contributes = [
   appHosts.item(restartResumeHost),
   ...keyItems(queueKeys),
   // 送信待ちの書き直し
-  chatDrafts.item({ id: "queue", families: [storage.settings.queuedEdits], forget: (chatId) => writeSetting(storage.settings.queuedEdits(chatId), NO_QUEUED_EDITS) }),
+  chatDrafts.item({ id: "queue", families: [storage.settings.queuedEdits], forget: (chatId) => writeQueuedEdits(chatId, () => NO_QUEUED_EDITS) }),
 ];

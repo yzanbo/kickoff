@@ -1,7 +1,7 @@
 // 作業の始めに残す、推論の深さの予定（送ったときの値）。実際の値を知らせる AI だけ（画面は出さず、実際の値が予定と違うかを見るのに使う。作業の区切りの印にもなる）
 import { providerCan } from "@shared/ai/providers";
 import type { Chat } from "@shared/chat/types";
-import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import type { RunnerDeps } from "@/features/chat/core/run/runnerTypes";
 import { recordEvent } from "@/features/chat/core/run/record";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 

@@ -6,15 +6,17 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { NewCandidateBody } from "@shared/tasks/candidateBodies";
 import type { Actor, CandidateEvent, CandidateItem, NewTaskBody } from "@shared/tasks/types";
-import { SPEC_DIR, TASK_ROOT, candidateNotePath, candidateRelOf, parseTaskFolder, safeTaskName, specFilePath, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
+import { SPEC_DIR, TASK_ROOT, candidateItemName, candidateNotePath, candidateRelOf, parseTaskFolder, safeTaskName, specFilePath, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import { isUnder, joinPath } from "@shared/foundation/path";
 import { Conflict, Invalid } from "@/foundation/core/errors";
+import { takenByOther } from "@/foundation/core/files/folderFiles";
 import type { Log } from "@/foundation/core/kernel";
 import type { TaskRow } from "./db/tasks";
 import { hasSpecNamed, moveTaskFolder } from "./folderRename";
 import { createCandidateFollow } from "./candidateFollow";
 import { createCandidateFolders } from "./candidateFolders";
 import { createNumbered } from "./candidateNumbering";
+import type { ReservedRequests } from "./reservedRequests";
 import type { TaskNotes, TaskService } from "./service";
 
 /**
@@ -35,6 +37,8 @@ export function transferRefusalOf(from: string, source: Pick<Project, "name">, t
 export interface TaskStructureDeps {
   service: TaskService;
   notes: TaskNotes;
+  /** 作業場所を移してから始める予約（タスクを消す前に取りやめる） */
+  reserved: Pick<ReservedRequests, "cancelOf">;
   log: Log;
   /** プロジェクトを引く（ノートの知らせから。消したプロジェクトは undefined） */
   project(id: number): Project | undefined;
@@ -61,28 +65,54 @@ export function createTaskStructure(d: TaskStructureDeps) {
   const candidates = createCandidateFollow(s);
   const folders = createCandidateFolders(s, notes);
 
+  /** 足す候補のパス（入れるフォルダは、いまあるものならその名前） */
+  const newCandidatePath = async (project: Project, to: Pick<NewCandidateBody, "title" | "heading">): Promise<string> => {
+    const title = safeTaskName(to.title);
+    if (!title) throw new Invalid("タイトルを入れてください");
+    return joinPath(to.heading ? await folders.target(project, to.heading) : null, `${title}.md`);
+  };
+
+  /** 候補 rel を動かしたあとのパス（title を省けば同じ名前・heading を省けば同じフォルダ、null は直下。候補がなければ 404） */
+  const movedCandidatePath = async (project: Project, rel: string, to: { title?: string; heading?: string | null }): Promise<string> => {
+    const item = await s.candidateItem(project, rel);
+    const title = to.title === undefined ? item.name : safeTaskName(to.title);
+    if (!title) throw new Invalid("タイトルを入れてください");
+    const heading = to.heading === undefined ? item.heading : to.heading === null ? null : await folders.target(project, to.heading);
+    return joinPath(heading, `${title}.md`);
+  };
+
   return {
     /** タスク候補の中のフォルダを作る・名前を変える・ゴミ箱へ入れる */
     folders,
+
+    newCandidatePath,
+    movedCandidatePath,
+
+    /** タスク候補のフォルダの中の at に、動かす元 from（新しく作るなら null）とは別のものがあれば 409（AI の承認を聞く前に確かめる。どれもタスク候補のフォルダからの相対） */
+    async refuseTaken(project: Project, from: string | null, at: string): Promise<void> {
+      const dir = s.candidateDirOf(project);
+      if (await takenByOther(from === null ? null : path.join(dir, from), path.join(dir, at))) throw new Conflict(`タスク候補のフォルダに「${at}」はもうあります`);
+    },
 
     /**
      * タスク候補を入れる（_candidates/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
      * 状態・記録・確かめを消すのは、作った知らせ（noteCreated）がする。numbered なら、フォルダの中を読んでから作るまでを続けて行う（2 回続けて頼まれても同じ番号を選ばないように）
      */
     async addCandidate(project: Project, body: NewCandidateBody, actor: Actor): Promise<CandidateItem> {
-      const title = safeTaskName(body.title);
-      if (!title) throw new Invalid("タイトルを入れてください");
+      // 名前が使えないなら、置き場を作り直すかを聞く前に断る
+      if (!safeTaskName(body.title)) throw new Invalid("タイトルを入れてください");
       await notes.ensureFolder(project, TASK_ROOT, body.create_folder ?? false);
       const make = async (rel: string): Promise<string> => {
         await notes.create(project, candidateNotePath(rel), { dir: false, content: body.content ?? "" }, actor);
         return rel;
       };
       const makeNumbered = async (): Promise<string> => {
+        const title = candidateItemName(await newCandidatePath(project, { title: body.title }));
         const heading = body.heading ? await folders.existing(project, body.heading) : null;
         const dir = path.join(s.candidateDirOf(project), heading ?? "");
         return joinPath(heading, await createNumbered(dir, title, ".md", (file) => make(joinPath(heading, file))));
       };
-      const rel = body.numbered ? await s.serial(project.id, makeNumbered) : await make(joinPath(body.heading ? await folders.target(project, body.heading) : null, `${title}.md`));
+      const rel = body.numbered ? await s.serial(project.id, makeNumbered) : await make(await newCandidatePath(project, body));
       s.changed(project, null);
       return s.candidateItem(project, rel);
     },
@@ -92,12 +122,8 @@ export function createTaskStructure(d: TaskStructureDeps) {
      * 変えたのが人か AI かの記録も noteMoved が足す（ノートの一覧で変えたときと同じ）
      */
     async moveCandidate(project: Project, rel: string, to: { title?: string; heading?: string | null }, actor: Actor): Promise<CandidateItem> {
-      const item = await s.candidateItem(project, rel);
-      const title = to.title === undefined ? item.name : safeTaskName(to.title);
-      if (!title) throw new Invalid("タイトルを入れてください");
-      const heading = to.heading === undefined ? item.heading : to.heading === null ? null : await folders.target(project, to.heading);
-      const next = joinPath(heading, `${title}.md`);
-      if (next === rel) return item;
+      const next = await movedCandidatePath(project, rel, to);
+      if (next === rel) return s.candidateItem(project, rel);
       await notes.move(project, candidateNotePath(rel), candidateNotePath(next), actor);
       s.changed(project, null);
       return s.candidateItem(project, next);
@@ -182,11 +208,13 @@ export function createTaskStructure(d: TaskStructureDeps) {
         const { row, summary } = await s.summaryOf(project, number);
         // 片付けの途中で消すと、結果の行き先がなくなる
         s.closing.refuse(row.id);
+        // 作業場所を移してから始める予約は、行を消す前に取りやめる（消したあとでは、頼む前の状態へ戻せない）。始める前の空のチャットはゴミ箱へ入るので、つないだチャットはあとで数える
+        await d.reserved.cancelOf(row.id);
         const chatIds = d.chatIdsOf(project, row);
         if (!summary.folder_missing) {
           // ゴミ箱から戻して取り込めるように、DB の行を消す前のいまの中身で控えを書き終えてから移す（待たずに移すと、書く先のフォルダがなくなる。書けなくても消すのは止めない）
           await s.backupTask(project, row.id);
-          await notes.trash(project, taskFolderPath(row.folder));
+          await notes.trash(project, taskFolderPath(row.folder), "user");
         }
         s.tasks.remove(row.id);
         s.deleted(project, number);

@@ -1,5 +1,6 @@
 import { NEW_NOTE_EXTENSIONS, NOTE_KIND_EXTENSIONS, noteExtensionOf, newHtmlNote, newNoteContent, type NewNoteKind } from "@shared/notes/kinds";
 import { datedNoteName, safeNoteName, UNTITLED_FOLDER } from "@shared/notes/names";
+import { ApiError } from "@/foundation/ui/api/http";
 import { notesApi } from "@/features/notes/ui/api";
 import { runEach } from "./runEach";
 import { errorMessage } from "@shared/foundation/errors";
@@ -26,6 +27,8 @@ import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 /** 新しく作るノートの仮の名前（作ったらすぐ一覧で名前を変えてもらう）。頭に作った日の日付を付ける（datedNoteName） */
 const UNTITLED_NOTE = "無題のノート";
 const UNTITLED_DIAGRAM = "無題の図";
+// 仮の名前が使われていたときに、番号を変えて試す回数（一覧に載らない同じ名前が、これより多く続くことはまずない）
+const UNTITLED_TRIES = 20;
 
 /**
  * ノートのタブの操作（新しいノート・フォルダ・名前の変更・動かす・ゴミ箱）。新しいノート・フォルダは Finder と同じく、仮の名前ですぐ作り、
@@ -55,6 +58,22 @@ export function useNoteActions(
   const store = noteListStore(area, withHidden);
   const refresh = () => invalidateNoteList(projectId, area);
   const entries = () => store.get(projectId).data?.entries ?? [];
+  // 作る前に一覧を読み直す（閉じた欄はまだ読んでいないか、古いことがある。空いている名前を選べない）
+  const freshEntries = async () => (await store.reload(projectId)).entries;
+  // 仮の名前で作る。同じ名前がもうある（続けて作った・一覧に載る件数を超えたフォルダ）と断られたら、次の番号で作り直す
+  const createUntitled = async (folder: string, base: string, ext: string, make: (path: string) => Promise<unknown>): Promise<string> => {
+    const list = [...(await freshEntries())];
+    for (let left = UNTITLED_TRIES; ; left--) {
+      const path = untitledPath(list, folder, base, ext);
+      try {
+        await make(path);
+        return path;
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 409) || left <= 1) throw e;
+        list.push({ path, dir: ext === "", modified_at: "" });
+      }
+    }
+  };
   const areaBody = areaField(area);
   // 名前を変える・動かす前に、開いているノート（とその入ったフォルダ。右の欄・別ウィンドウも）の書きかけをどうするか聞く（やめたら false。ゴミ箱は moveNoteToTrash が同じく聞く）
   const beforeChange = (path: string) => confirmLeaveNotesUnder(projectId, area, path);
@@ -64,17 +83,17 @@ export function useNoteActions(
    * draw.io の図は空の図の .drawio（仮の名前は「無題の図」）
    */
   const createNote = async (folder: string, kind: NewNoteKind = "markdown") => {
-    const path = untitledPath(entries(), folder, datedNoteName(kind === "drawio" ? UNTITLED_DIAGRAM : UNTITLED_NOTE, new Date()), NEW_NOTE_EXTENSIONS[kind]);
-    const content = newNoteContent(kind, noteTitle(path));
-    await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, ...areaBody, ...(content === null ? {} : { content }) } }).then(() => {
+    await createUntitled(folder, datedNoteName(kind === "drawio" ? UNTITLED_DIAGRAM : UNTITLED_NOTE, new Date()), NEW_NOTE_EXTENSIONS[kind], (path) => {
+      const content = newNoteContent(kind, noteTitle(path));
+      return notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, ...areaBody, ...(content === null ? {} : { content }) } });
+    }).then((path) => {
       refresh();
       onCreated?.(path, false);
     }, reportFailure("ノートを作れませんでした"));
   };
 
   const createFolder = async (folder: string) => {
-    const path = untitledPath(entries(), folder, UNTITLED_FOLDER);
-    await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, dir: true, ...areaBody } }).then(() => {
+    await createUntitled(folder, UNTITLED_FOLDER, "", (path) => notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, dir: true, ...areaBody } })).then((path) => {
       refresh();
       onCreated?.(path, true);
     }, reportFailure("フォルダを作れませんでした"));

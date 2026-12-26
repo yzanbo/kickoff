@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { useCommandHandler } from "@/foundation/ui/commands";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { storage } from "@/features/notes/ui/storage";
+import { setFold } from "@/foundation/ui/hooks/useFold";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { invalidateNoteList, noteListStore, useNoteList } from "@/features/notes/ui/store";
 import { noteKeyPath, noteOfKeyPath, type NoteArea } from "@shared/notes/areas";
@@ -16,6 +17,7 @@ import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { usePruneNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 import { revealNoteFolders } from "./useNoteFolders";
 import { sectionKey } from "./noteMoveModel";
+import { noteOwnerFold } from "./noteSectionFold";
 import { shownNoteViews } from "@/features/notes/ui/newNote";
 
 /** ノートの画面に渡すもの */
@@ -50,11 +52,12 @@ export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }:
   const hidden = useAiHiddenNotes();
   // 選んでいる欄（押した欄 = プロジェクトと置き場。ほかの欄で選んだ行はその欄が外す）
   const [activeSection, setActiveSection] = useState(sectionKey(projectId, "notes"));
-  // 空の画面の「新しいノート」で作ったノート（プロジェクトの欄が受け取って名前を変え始める）
+  // 空の画面の「新しいノート」で作ったノート（プロジェクトの欄が受け取って名前を変え始め、終わったら片付ける）
   const [renameRequest, setRenameRequest] = useState<string | null>(null);
   // キーの「新しいノート」（notes.newNote）の頼み。選んでいる欄（いま出ていなければ、このプロジェクトの欄）が受け取って作る
   const [newNoteRequest, setNewNoteRequest] = useState(false);
-  const shownSections = [sectionKey(projectId, "notes"), ...(hidden.state === "ready" ? [sectionKey(projectId, "ai_hidden")] : []), ...(common.state === "ready" ? [sectionKey(common.projectId, "notes")] : [])];
+  const ownerFold = noteOwnerFold(projectId, common.state === "ready" && common.projectId === projectId);
+  const shownSections = [sectionKey(projectId, "notes"), ...(hidden.state === "ready" ? [sectionKey(projectId, "ai_hidden")] : []), ...(common.state === "ready" ? [sectionKey(common.projectId, "notes")] : []), ...(common.state === "ready" && hidden.state === "ready" ? [sectionKey(common.projectId, "ai_hidden")] : [])];
   const newNoteSection = !newNoteRequest ? null : shownSections.includes(activeSection) ? activeSection : sectionKey(projectId, "notes");
 
   /** ノートを右のタブの欄に開く（どの欄のノートも同じ欄に。タブは開いたノートのプロジェクトと置き場を持つ） */
@@ -93,15 +96,26 @@ export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }:
   useEffect(() => {
     if (openNote) openRequested(openNote);
   }, [openNote]);
+  // 作るのは一覧の中の欄なので、隠していたら出す（出さないと頼みが残り、あとで一覧を出したときに作られる）。
+  // 選んでいるのが AI に見せないノートの行なら、入っている持ち主の見出しも開く（閉じている間は、その行を描かない）
+  const askNewNote = () => {
+    setListHidden(false);
+    if (activeSection === sectionKey(projectId, "ai_hidden")) setFold(ownerFold.place, ownerFold.key, true);
+    else if (common.state === "ready" && activeSection === sectionKey(common.projectId, "ai_hidden")) {
+      const commonFold = noteOwnerFold(common.projectId, true);
+      setFold(commonFold.place, commonFold.key, true);
+    }
+    setNewNoteRequest(true);
+  };
   // 新しいノートの頼み: メインのウィンドウはツールパネルへの頼み（newNote）で、別ウィンドウ（ツールパネル・この画面だけのウィンドウ）はそのウィンドウのキーで受ける
   const takeNewNote = useEffectEvent(() => {
-    setNewNoteRequest(true);
+    askNewNote();
     takeRequest?.();
   });
   useEffect(() => {
     if (newNote) takeNewNote();
   }, [newNote]);
-  useCommandHandler(shownNoteViews, () => setNewNoteRequest(true), isPopoutWindow());
+  useCommandHandler(shownNoteViews, askNewNote, isPopoutWindow());
 
   // 欄でノート・フォルダを作ったら、探している文を消して一覧を出す（作った行を見せる）
   const onCreated = () => {
@@ -114,6 +128,7 @@ export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }:
       onCreated();
       setActiveSection(sectionKey(projectId, "notes"));
       void open(projectId, "notes", path, true);
+      setFold(ownerFold.place, ownerFold.key, true);
       setRenameRequest(path);
     },
     onMoved: (from, to) => followMovedNote({ projectId, area: "notes", from, to }),

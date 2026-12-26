@@ -1,4 +1,3 @@
-import { useEffect, useEffectEvent, useRef } from "react";
 import type { DockerProjectCount } from "@shared/docker/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { AllViewError, AllViewNote, AllViewOwner } from "@/features/projects/ui";
@@ -63,13 +62,8 @@ export function OutsideSectionBody({ t }: { t: AllDockerPageState }) {
  * 画面の［↻］（refreshNonce が変わる）で取り直す（コアが覚えた compose の設定を捨てたあとに届く）
  */
 export function ProjectSectionBody({ projectId, refreshNonce, onLogs }: { projectId: number; refreshNonce: number; onLogs: (compose: string, chips: string[] | null) => void }) {
-  const docker = useDocker(projectId);
+  const docker = useDocker(projectId, refreshNonce);
   const { list, error } = docker;
-  const opened = useRef(refreshNonce);
-  const reloadNow = useEffectEvent(() => void docker.reload());
-  useEffect(() => {
-    if (refreshNonce !== opened.current) reloadNow();
-  }, [refreshNonce]);
   return (
     <>
       <AllViewError message={error} />

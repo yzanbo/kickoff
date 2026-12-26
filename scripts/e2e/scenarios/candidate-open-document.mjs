@@ -1,7 +1,9 @@
 // タスク候補の名前を書き終えたあとの動き（資料のウィンドウ・お知らせ・ピント。DOM のないテストでは見られない所）:
 // .md が自動で開くのは、作った候補を Enter で決めたときだけ。フォルダの名前を書いている途中で中の候補を押すと、変わったあとの場所で開く。待つ間にツールパネルを閉じたら開かない。
+// 閉じたまま同じ名前で断られたら、書き直しにせず、次に作るときに名前を書ける。待つ間に「タスク」のタブへ移ったら、戻っても欄は開かない。
 // 変えられなかったら、お知らせを閉じたあと行にピントが戻る。同じ名前で断られて空にしたら、元の名前で終える。もうない行の名前を変えようとしたら知らせ、次の入力は止めない
 import assert from "node:assert/strict";
+import { rendererModule } from "../../devtools/cdp.mjs";
 import { MENU_HELPER } from "../sidebarView.mjs";
 
 const PLACE = "_tasks/_candidates";
@@ -73,7 +75,22 @@ const patchFetch = (ctx, part, how) =>
 const restoreFetch = (ctx) => ctx.eval(`(window.fetch = window.__realFetch ?? window.fetch, 1)`);
 
 const route = (ctx, rest) => `/api/projects/${ctx.fixture.projects.alpha}/${rest}`;
+const tab = (name) => `[...document.querySelectorAll(".tasks-tab")].find((t) => t.textContent.replace(/[\\d\\s]/g, "") === ${JSON.stringify(name)})`;
+
+/** 閉じたツールパネルを、タスクの画面で開き直す */
+async function openTasks(ctx) {
+  const module = rendererModule("src/features/projects/ui/toolPanel/toolViewOpenRequests.ts");
+  await ctx.eval(`(async () => { (await import(${JSON.stringify(module)})).openToolView(${ctx.fixture.projects.alpha}, "tasks", null); return 1; })()`);
+  await ctx.waitFor(`!document.querySelector("aside.tool-panel").inert`, "ツールパネルが開く");
+}
+
 const notePaths = async (ctx) => (await ctx.api("GET", route(ctx, "notes"))).entries.map((e) => e.path);
+
+/** ノートの一覧に path が出るまで待つ（画面に候補の一覧が出ていない間に） */
+async function waitForPath(ctx, path) {
+  for (const until = Date.now() + 5000; Date.now() < until; await pause(100)) if ((await notePaths(ctx)).includes(path)) return;
+  throw new Error(`「${path}」ができません`);
+}
 
 export default {
   name: "candidate-open-document",
@@ -84,9 +101,8 @@ export default {
     for (const title of ["通知", "別"]) await ctx.api("POST", route(ctx, "candidates"), { title, heading: "画面" });
     await ctx.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await ctx.openSide(ctx.fixture.projects.alpha, "tasks");
-    const tab = `[...document.querySelectorAll(".tasks-tab")].find((t) => t.textContent.startsWith("タスク候補"))`;
-    await ctx.waitFor(`(() => { const t = ${tab}; if (!t) return false; const r = t.getBoundingClientRect(); return t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`, "タスクの画面のタブが押せる所に出る");
-    await ctx.click(tab);
+    await ctx.waitFor(`(() => { const t = ${tab("タスク候補")}; if (!t) return false; const r = t.getBoundingClientRect(); return t.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`, "タスクの画面のタブが押せる所に出る");
+    await ctx.click(tab("タスク候補"));
     await ctx.waitFor(row("画面/通知.md"), "候補の一覧が出る");
   },
   async act(ctx) {
@@ -166,7 +182,41 @@ export default {
     await ctx.waitFor(`document.querySelector("aside.tool-panel").inert`, "ツールパネルが閉じる");
     await ctx.eval(`(window.__release(), 1)`);
     await restoreFetch(ctx);
+    // 変わり終えてから見る（応答が遅いと、開く前に見て「開いていない」になる）
+    await ctx.waitFor(row("閉じる.md"), "名前が変わる");
     state.quietClosed = await noDocument(ctx);
+
+    // もうある名前を書いて、ツールパネルを閉じる: 書き直しにせず、開き直して作ると名前を書ける
+    await openTasks(ctx);
+    await pick(ctx, "見た目/別.md", "名前を変更");
+    await ctx.waitFor(writing("見た目/別.md"), "候補の名前を書き始める");
+    await write(ctx, "通知");
+    await ctx.eval(`(() => { const close = document.querySelector('aside.tool-panel button[aria-label^="ツールパネルを閉じる"]'); document.activeElement.blur(); close.click(); return 1; })()`);
+    await dismiss(ctx, "同じ名前があります");
+    await openTasks(ctx);
+    await ctx.waitFor(`${row("見た目/別.md")} && !${field("見た目/別.md")}`, "書き直しの欄は残らない");
+    await ctx.click(button("新しいフォルダ"));
+    await ctx.waitFor(writing("名称未設定フォルダ-3"), "次に作ったフォルダの名前を書ける");
+    await ctx.press("Escape");
+
+    // 名前の変更の応答を待つ間に、ほかの行の「名前を変更」を選び、「タスク」のタブへ移る
+    await patchFetch(ctx, "/candidate-folders", `await new Promise((resolve) => { window.__release = resolve; });`);
+    await ctx.eval(`(delete window.__release, 1)`);
+    await pick(ctx, "見た目", "名前を変更");
+    await ctx.waitFor(writing("見た目"), "フォルダの名前を書き始める");
+    await write(ctx, "外見");
+    await ctx.press("Enter");
+    await ctx.waitFor(`typeof window.__release === "function"`, "名前の変更を頼む");
+    await pick(ctx, "いつか.md", "名前を変更");
+    await ctx.eval(`(${tab("タスク")}.click(), 1)`);
+    await ctx.waitFor(`${row("いつか.md")} === null`, "「タスク」のタブに替わる");
+    await ctx.eval(`(window.__release(), 1)`);
+    await restoreFetch(ctx);
+    await waitForPath(ctx, `${PLACE}/外見`);
+    await pause(500);
+    await ctx.eval(`(${tab("タスク候補")}.click(), 1)`);
+    await ctx.waitFor(row("外見/別.md"), "候補のタブに戻る");
+    state.leftField = await ctx.eval(`document.querySelector(".tasks-body input.inline-name") !== null`);
   },
   async expect(ctx) {
     const { state } = ctx;
@@ -178,8 +228,9 @@ export default {
     assert.doesNotMatch(state.moved, /見つかりません/, "変わったあとの場所で開く");
     assert.match(state.created, /すぐ開く/, "作った候補を Enter で決めると開く");
     assert.equal(state.quietClosed, true, "待つ間にツールパネルを閉じたら開かない");
+    assert.equal(state.leftField, false, "待つ間に離れたら、戻っても名前の欄は開かない");
     const made = (await notePaths(ctx)).filter((p) => p.startsWith(`${PLACE}/`)).map((p) => p.slice(PLACE.length + 1));
-    assert.deepEqual(made.sort(), ["いつか.md", "すぐ開く.md", "閉じる.md", "見た目", "見た目/別.md", "見た目/通知.md", "名称未設定フォルダ", "名称未設定フォルダ-2"].sort(), "決めた名前になっている");
+    assert.deepEqual(made.sort(), ["いつか.md", "すぐ開く.md", "閉じる.md", "外見", "外見/別.md", "外見/通知.md", "名称未設定フォルダ", "名称未設定フォルダ-2", "名称未設定フォルダ-3"].sort(), "決めた名前になっている");
   },
   async cleanup(ctx) {
     await ctx.page.send("Emulation.setFocusEmulationEnabled", { enabled: false });

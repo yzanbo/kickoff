@@ -16,8 +16,11 @@ async function keep(repo: string, prefix: string, sha: string, now: number): Pro
   await git(repo).run(["update-ref", `${prefix}/${now}/${randomUUID()}`, sha]);
 }
 
-/** before（ミリ秒）より前に作った専用の参照を消す（退避の一覧は利用者のものなので触らない） */
-export async function dropCarryBackups(repo: string, before: number): Promise<void> {
-  const refs = await git(repo).lines(["for-each-ref", "--format=%(refname)", `${CARRY_REFS}/`, `${BASE_REFS}/`]);
-  for (const ref of refs) if (Number(ref.split("/")[3]) < before) await git(repo).run(["update-ref", "-d", ref]);
+/**
+ * before（ミリ秒）より前に作った専用の参照を消す（退避の一覧は利用者のものなので触らない）。inUse のコミットを指すものは残す
+ * （待っている予約は、何日もあとに動くことがある）
+ */
+export async function dropCarryBackups(repo: string, before: number, inUse: ReadonlySet<string> = new Set()): Promise<void> {
+  const refs = await git(repo).lines(["for-each-ref", "--format=%(objectname) %(refname)", `${CARRY_REFS}/`, `${BASE_REFS}/`]);
+  for (const [sha, ref] of refs.map((line) => line.split(" "))) if (Number(ref.split("/")[3]) < before && !inUse.has(sha)) await git(repo).run(["update-ref", "-d", ref]);
 }

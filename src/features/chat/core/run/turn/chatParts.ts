@@ -8,7 +8,7 @@ import { trashCommandEnv } from "@/features/trash/core/index";
 import { projectSection, referenceSection, TRASH_SECTION, workSection } from "@/features/chat/core/prompt/system";
 import { switchAfterCompact } from "@/features/chat/core/sessionSwitch";
 import { readOnlyReferences, referenceDirectories } from "@/features/chat/core/turnFolders";
-import type { RunnerDeps } from "@/features/chat/core/run/runner";
+import type { RunnerDeps } from "@/features/chat/core/run/runnerTypes";
 import type { ChatRun } from "@/features/chat/core/run/chatRun";
 import { userProjectsForCommonChat } from "@/features/chat/core/tools/projectScope";
 import { turnProjects, type TurnContributor } from "./contributor";

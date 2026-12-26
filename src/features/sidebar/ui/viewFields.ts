@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { activeViewOf, parseNamedViews, viewNameRefusal, type NamedView } from "@/foundation/ui/lib/namedViews";
-import { CHAT_GROUPINGS, CHAT_ORDERS, GROUPING_META, ORDER_META } from "@/features/chatList/ui";
+import { CHAT_ORDERS, GROUPING_META, ORDER_META, SIDEBAR_GROUPINGS } from "@/features/chatList/ui";
 import { VIEW_KEYS, VIEW_SETTINGS, type SidebarView, type SidebarViewState, type ViewKey } from "./viewSettings";
 
 type Value = string | boolean;
@@ -120,8 +120,8 @@ export const VIEW_FIELDS: { [K in ViewKey]: ViewField<SidebarViewState[K]> } = {
   grouping: {
     row: "chat",
     label: "チャットのまとめ方",
-    head: { id: "grouping", label: "まとめ方", menu: "チャットのまとめ方", title: (v) => `チャットのまとめ方（すべてのプロジェクト。いまは「${GROUPING_META[v].label}」）` },
-    choices: CHAT_GROUPINGS,
+    head: { id: "grouping", label: "まとめ方", menu: "チャットのまとめ方", title: (v) => `チャットのまとめ方（すべてのプロジェクト。タスクの状態別 = 仕様・設計・実装などの見出しに分ける。いまは「${GROUPING_META[v].label}」）` },
+    choices: SIDEBAR_GROUPINGS,
     meta: GROUPING_META,
   },
   chatOrder: {
@@ -132,7 +132,7 @@ export const VIEW_FIELDS: { [K in ViewKey]: ViewField<SidebarViewState[K]> } = {
       label: "並び順",
       menu: "チャットの並び順",
       title: (v) =>
-        `チャットの並び順（まとめ方の見出しの中で並べる。状態順 = 作業中・回答待ち・未読・既読・失敗の見出しに分ける / 手動 = ドラッグで並べた順。いまは「${ORDER_META[v].label}」）`,
+        `チャットの並び順（まとめ方の見出しの中で並べる。状態順 = チャットの状態（作業中・回答待ち・未読・既読・失敗）の見出しに分ける / 手動 = ドラッグで並べた順。いまは「${ORDER_META[v].label}」）`,
     },
     choices: CHAT_ORDERS,
     meta: ORDER_META,
@@ -204,11 +204,18 @@ export const patchOf = (key: ViewKey, value: Value): Partial<SidebarViewState> =
 
 const isValue = (key: ViewKey, value: unknown) => viewField(key).choices.includes(value as Value);
 
+/** 保存した項目の値を、いまの値にする（ない項目は設定の初めの値。選択肢の項目は設定と同じ読み方で、名前を変えた値を読み替える） */
+function storedValue(key: ViewKey, value: unknown): unknown {
+  const setting = VIEW_SETTINGS[key];
+  if (value === undefined) return setting.initial;
+  return "read" in setting ? setting.read(value) : value;
+}
+
 /** 保存した見え方を読む（知らない値の項目があれば undefined。そのビューは画面に出さない。保存には残る）。ない項目（あとから足した項目）は、その設定の初めの値で埋める */
 export function parseSidebarViewState(value: unknown): SidebarViewState | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const v = value as Record<string, unknown>;
-  const state = Object.fromEntries(VIEW_KEYS.map((k) => [k, v[k] === undefined ? VIEW_SETTINGS[k].initial : v[k]]));
+  const state = Object.fromEntries(VIEW_KEYS.map((k) => [k, storedValue(k, v[k])]));
   return VIEW_KEYS.every((k) => isValue(k, state[k])) ? (state as SidebarViewState) : undefined;
 }
 

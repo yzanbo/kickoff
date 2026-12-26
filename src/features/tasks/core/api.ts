@@ -34,9 +34,9 @@ export interface TasksDeps {
   notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addNameNotes" | "addTransferGuard" | "addFixedFolder" | "addPlanExclusion">;
   /**
    * チャットを読む・知らせ直す店と、アーカイブ・削除（chatRemover）・新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先。
-   * 作業中（runner）と回答待ち（approvals）はロックを決める
+   * 予約中のタスクの、前の作業を頼まれたチャットの自動の再開を保留にする登録先。作業中（runner）と回答待ち（approvals）はロックを決める
    */
-  chat: Pick<ChatApi, "store" | "runner" | "approvals" | "chatRemover" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "addTurnContributor" | "onForget">;
+  chat: Pick<ChatApi, "store" | "runner" | "approvals" | "chatRemover" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "provideResumeHold" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移した（タスクとのつながりを外す）・作業場所を移した（ブランチを記録する） */
   workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved" | "onMoved">;
   /** 作業の終わりの通知に添える行の登録先（AI が実装後レビュー待ち・実装後レビュー確認・実装後レビュー修正済みへ移したタスク） */

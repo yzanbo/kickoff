@@ -57,12 +57,12 @@ export function uploadIdsInChats(db: DatabaseSync, chatIds: readonly number[]): 
   return ids;
 }
 
-/** uploadIds のうち、記録か送信待ち・預かりが使っているもの。記録と出す箱を 1 回だけ読んで uuid を集める（添付ごとに全部の記録を探さない） */
+/** uploadIds のうち、記録か送信待ち・預かり・画面へ戻す文が使っているもの。記録と出す箱を 1 回だけ読んで uuid を集める（添付ごとに全部の記録を探さない） */
 export function uploadIdsAmong(db: DatabaseSync, uploadIds: readonly string[]): Set<string> {
   const used = new Set<string>();
   if (uploadIds.length === 0) return used;
   const wanted = new Set(uploadIds);
-  const rows = db.prepare(`SELECT data AS text FROM chat_events WHERE ${UPLOAD_EVENTS} UNION ALL SELECT now || later FROM chat_outbox`).all() as { text: string }[];
+  const rows = db.prepare(`SELECT data AS text FROM chat_events WHERE ${UPLOAD_EVENTS} UNION ALL SELECT now || later FROM chat_outbox UNION ALL SELECT body FROM chat_returned_drafts`).all() as { text: string }[];
   for (const { text } of rows) for (const m of text.matchAll(UUID_PATTERN)) if (wanted.has(m[0])) used.add(m[0]);
   return used;
 }

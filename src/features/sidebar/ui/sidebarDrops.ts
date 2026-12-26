@@ -4,15 +4,12 @@ import {
   groupRule,
   projectMoveRule,
   restoreRule,
-  taskRule,
   type ArchivePlan,
   type ArchiveTargetContext,
   type GroupTargetContext,
   type GroupTargetPlan,
   type ProjectTargetContext,
   type TargetRules,
-  type TaskDropPlan,
-  type TaskDropTarget,
 } from "@/features/chatList/ui";
 import { childRowRule, rowRule, type RowDropPlan, type RowTargetContext } from "./rowDropModel";
 
@@ -36,8 +33,6 @@ export interface SidebarDropTypes {
   group: { context: GroupTargetContext; plan: GroupTargetPlan };
   /** No Chat Group（下書きも） */
   ungrouped: { context: GroupTargetContext; plan: GroupTargetPlan };
-  /** タスクのまとまり（タスク・タスクなし） */
-  taskBucket: { context: TaskDropTarget; plan: TaskDropPlan<Chat> };
   /** 行（並べ替えと子の行） */
   row: { context: RowTargetContext; plan: RowDropPlan };
   /** 子の行だけの行 */
@@ -53,7 +48,6 @@ export const SIDEBAR_DROP_RULES = {
   restoreList: restoreRule,
   group: groupRule,
   ungrouped: groupRule,
-  taskBucket: taskRule,
   row: rowRule,
   childRow: childRowRule,
 } satisfies TargetRules<SidebarDropTypes>;

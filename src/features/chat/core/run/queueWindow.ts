@@ -1,5 +1,5 @@
 import type { RunShell } from "./shell";
-import { queueStateOf } from "@/features/chat/core/live";
+import { publicQueueOf, queueStateOf } from "@/features/chat/core/live";
 import { stoppedWorkflows } from "@/features/chat/core/workflowResume";
 import type { QueueCommand } from "@shared/chat/queueCommand";
 import type { Chat, QueueGateMeta, WorkChain } from "@shared/chat/types";
@@ -49,7 +49,7 @@ export function queueWindow(shell: RunShell) {
     });
     const reply = done.effects.find((e) => e.do === "reply");
     const result = await shell.answer(chatId, done);
-    return { result, chat: shell.requireChat(chatId), queue: queueStateOf(shell.runs.get(chatId)), id: reply?.result === "queued" ? reply.id : null };
+    return { result, chat: shell.requireChat(chatId), queue: publicQueueOf(shell.runs.get(chatId)), id: reply?.result === "queued" ? reply.id : null };
   };
   return {
     message,
@@ -58,7 +58,7 @@ export function queueWindow(shell: RunShell) {
     async queue(chatId: number, commands: QueueCommand[]): Promise<QueueState> {
       shell.requireChat(chatId);
       await shell.answer(chatId, shell.run(chatId, { type: "queue", commands }));
-      return queueStateOf(shell.runs.get(chatId));
+      return publicQueueOf(shell.runs.get(chatId));
     },
 
     /** 送信待ちをすぐ送る（now = その 1 件・all = まとめて 1 件に・in_order = 1 件ずつ順に）。そのあとの送信待ち */
@@ -66,17 +66,20 @@ export function queueWindow(shell: RunShell) {
       shell.requireChat(chatId);
       const event: RunEvent = body.mode === "now" ? { type: "queue_send", mode: "now", id: body.ids[0] } : body.mode === "all" ? { type: "queue_send", mode: "all", ...(body.ids ? { ids: body.ids } : {}) } : { type: "queue_send", mode: "in_order" };
       await shell.answer(chatId, shell.run(chatId, event));
-      return queueStateOf(shell.runs.get(chatId));
+      return publicQueueOf(shell.runs.get(chatId));
     },
 
     /** 画面で書き直している行を丸ごと置き換える（空なら外す。開いている間、画面は持ち時間 EDIT_HOLD_TTL_MS より短い間隔で知らせ直す）。そのあとの送信待ち */
     editing(chatId: number, lane: Lane, ids: string[]): QueueState {
       shell.dispatch(chatId, { type: "editing", lane, ids });
-      return queueStateOf(shell.runs.get(chatId));
+      return publicQueueOf(shell.runs.get(chatId));
     },
 
-    /** 送信待ちの様子（チャットの詳細・SSE の chat_live・送信待ちを変える API の応答で同じ形） */
+    /** 送信待ちの様子（コアの中で読む形。画面へは publicQueueOf を通す） */
     queueState: (chatId: number) => queueStateOf(shell.runs.get(chatId)),
+
+    /** 送信待ちの様子（画面へ出す形） */
+    publicQueue: (chatId: number) => publicQueueOf(shell.runs.get(chatId)),
 
     /** 送信待ちのうち、渡した行だけを消す（もうない行は飛ばす） */
     removeQueued(chatId: number, ids: readonly string[]): void {

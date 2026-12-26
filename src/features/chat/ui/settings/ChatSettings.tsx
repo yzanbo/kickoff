@@ -80,7 +80,7 @@ export function ChatSettings() {
         <SettingsMark id={BUSY_WORKPLACE_ITEM_NAME.id}>
           <ChoiceField<BusyWorkplaceAction>
             label={BUSY_WORKPLACE_ITEM_NAME.label}
-            help="同じ作業場所（本体・ワークツリー）でほかのチャットが作業中のときに、新しいチャットを送ったときの扱いです（選んだらすぐ反映）。毎回聞くときは確かめのダイアログを出し、「次からはこれにする」でここを変えられます。新しいワークツリーで始めるときは、ブランチ名を聞いてから作ります。"
+            help="同じ作業場所（本体・ワークツリー）でほかのチャットが作業中のときに、新しいチャットを送ったときの扱いです（選んだらすぐ反映）。毎回聞くときは確かめのダイアログを出し、「次からはこれにする」でここを変えられます。新しいワークツリーで始めるときは、ブランチ名を聞いてから作ります。タスクの頼むボタンでは、ダイアログの代わりに作業場所の欄に注意を出します（新しいワークツリーで始めるなら、それを初めから選びます）。"
             value={busyAction}
             onChange={setBusyAction}
             options={BUSY_WORKPLACE_ACTIONS.map((value) => ({ value, label: BUSY_WORKPLACE_ACTION_LABELS[value] }))}

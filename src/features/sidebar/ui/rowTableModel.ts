@@ -1,9 +1,10 @@
 // サイドバーの行の表（純粋）: まとまりの木の、まとまりごとの出し方（bucketViewModel）と行ごとの判断（行のキー・隠す項目・行の落とし先の種類・
 // 子のバッジ・行の後ろの下書き・子の行）。描く部品（BucketTree・ChatRow・ChildChatRows）は表を描くだけで、キーの操作も同じ表を読む
+import { nearestDepths, progressOf, type ChatTaskProgress } from "@shared/chat/chatProgress";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { headShownField, pinnedKey, type ChatBucket, type ChatGrouping, type HeadShownField } from "@/features/chatList/ui";
+import { flattenBucketChats, headShownField, pinnedKey, type ChatBucket, type HeadShownField, type SidebarGrouping } from "@/features/chatList/ui";
 import { childRowKeyOf, rowKeyOf, type RowDropKind, type RowKey, type RowPlace } from "./rowKeyModel";
 import { childRowsOf, type ChildRows } from "./childRowsModel";
 import { PINNED_APART_VIEW, pageBucketView, type BucketView, type PageLayout } from "./bucketViewModel";
@@ -16,14 +17,16 @@ type Bucket = ChatBucket<PlacedDraft>;
 export interface RowEntry {
   key: RowKey;
   chat: Chat;
-  /** 見出しと同じことを言うので出さない項目（null = 出す。まとまりの外の行・見出しと違うタスクの子の行には当てない） */
-  hide: HeadShownField | null;
+  /** 見出しと同じことを言うので出さない項目（null = 出す。まとまりの外の行には当てない） */
+  hide: HeadShownField<SidebarGrouping> | null;
   /** 行の落とし先（null = 受けない: 要対応の置き場の行。並べ替えると見えていないグループの中の並びが変わり、手動の並びに切り替わるため） */
   drop: RowDropKind | null;
   /** 名前の前に子チャットの深さのバッジを付ける（状態・要対応で絞って、子チャットが親の外に 1 行で並ぶとき） */
   childMark: boolean;
   /** どのプロジェクトのチャットかの印（プロジェクトをまたぐ一覧の行。null = 付けない） */
   project: Project | null;
+  /** 行に塗る進み（作業を頼まれたチャットか、その代わりに出す先祖の行だけ） */
+  progress: ChatTaskProgress | null;
   /** 行のすぐ後ろに置く下書き（手動の並びで、タブの列の位置に合わせたもの） */
   draftsAfter: readonly PlacedDraft[];
   /** 子の行（null = 子を描かない） */
@@ -64,7 +67,7 @@ const NO_DRAFTS: readonly PlacedDraft[] = [];
 
 export interface PageRowsInput {
   projectId: number;
-  layout: PageLayout & { grouping: ChatGrouping };
+  layout: PageLayout & { grouping: SidebarGrouping };
   forceOpen: boolean;
   /** 状態・要対応で絞っている（子チャットも親の外に 1 行で並ぶので、子だと分かるバッジを付ける） */
   childMark: boolean;
@@ -85,30 +88,46 @@ export function pageRowTable(buckets: readonly Bucket[], input: PageRowsInput): 
   const headField = layout.grouping === "group" && !layout.showGroups ? null : headShownField(layout.grouping);
   const topPinned = pinnedKey(input.projectId);
 
-  // parent: 子の行なら親の行のキー。headTask: 子の行の上のタスク別の見出しのタスク（子は親と同じタスクにつながるが、比べるのは行ごと）
-  const entry = (chat: Chat, place: RowPlace, outside: boolean, parent: RowKey | null, headTask: number | undefined): RowEntry => {
-    const key = parent ? childRowKeyOf(parent, chat.id) : rowKeyOf(place, chat.id);
+  // 置き場ごとの、作業を頼まれたチャットの代わりに塗ってよい行の深さ（親と、親の外にも並ぶ子の両方に出さない）。閉じた見出しの中の行と、
+  // 中の階層のアーカイブ済みの行も数える（数えないと、見出しを開け閉めするたびに青がほかの行へ動く・その行だけ青が出ない）
+  const nearest: Record<"waiting" | "list", ReadonlyMap<number, number>> = {
+    waiting: nearestDepths(flattenBucketChats(buckets.filter((b) => b.kind === "waiting"))),
+    list: nearestDepths(flattenBucketChats(buckets.filter((b) => b.kind !== "waiting"))),
+  };
+  /** 行に出す進み。own = この行が作業を頼まれたチャット・carried = 頼まれたチャットの代わりに、この行か下の開閉の行が出すもの */
+  const progressAt = (chat: Chat, place: "waiting" | "list", parent: { worker: number | null } | null) => {
+    const p = progressOf(chat);
+    if (!p || p.depth === 0) return { own: p, carried: null };
+    const allowed = parent ? parent.worker === p.worker_chat_id : nearest[place].get(p.worker_chat_id) === p.depth;
+    return { own: null, carried: allowed ? p : null };
+  };
+
+  // parent: 子の行なら親の行のキーと、代わりに出してよい作業を頼まれたチャット（worker。null = 代わりは出さない）
+  const entry = (chat: Chat, place: RowPlace, outside: boolean, parent: { key: RowKey; worker: number | null } | null): RowEntry => {
+    const key = parent ? childRowKeyOf(parent.key, chat.id) : rowKeyOf(place, chat.id);
     const inWaiting = place === "waiting";
-    // タスク別では、まとまりの外でない行は自分のタスクの見出し（中の固定・状態の小見出しも）の下にある。子の行は親の見出しの下
-    const head = parent ? headTask : layout.grouping === "task" && !outside ? chat.task?.number : undefined;
+    const { own, carried } = progressAt(chat, inWaiting ? "waiting" : "list", parent);
+    // 子の行は、要対応の下なら要対応の置き場のまま（まとまりの外）
+    const children = childRowsOf(chat, input.childrenOf, (child) => entry(child, place, inWaiting, { key, worker: carried?.worker_chat_id ?? null }), carried);
     return {
       key,
       chat,
-      hide: outside ? null : headField === "task" ? (head !== undefined && chat.task?.number === head ? "task" : null) : headField,
+      hide: outside ? null : headField,
       // 子チャットの行は並べ替えない（親から外す落とし先だけ）
       drop: inWaiting ? null : chat.parent_chat_id !== null || !input.reorderScope.has(chat.id) ? "child" : "reorder",
       childMark: input.childMark && chat.parent_chat_id !== null,
       project: null,
       // 要対応の行の後ろには下書きを並べない
       draftsAfter: inWaiting ? NO_DRAFTS : (input.draftsAfter.get(chat.id) ?? NO_DRAFTS),
-      // 子の行は、要対応の下なら要対応の置き場のまま（まとまりの外）
-      children: childRowsOf(chat, input.childrenOf, (child) => entry(child, place, inWaiting, key, head)),
+      // 下の行が引き受けたら（開閉の行か、その中の行が塗る）、この行には塗らない
+      progress: own ?? (children?.progress ? null : carried),
+      children,
     };
   };
   const rowsOf = (chats: readonly Chat[], at: Bucket): readonly RowEntry[] => {
     const place: RowPlace = at.kind === "waiting" ? "waiting" : "list";
     const outside = place === "waiting" || at.key === topPinned;
-    return chats.length === 0 ? NO_ROWS : chats.map((chat) => entry(chat, place, outside, null, undefined));
+    return chats.length === 0 ? NO_ROWS : chats.map((chat) => entry(chat, place, outside, null));
   };
 
   const rowBucket = (b: Bucket, parent: Bucket | null): RowBucket => {

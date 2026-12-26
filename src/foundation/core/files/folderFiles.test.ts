@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { folderFiles, hashOf } from "./folderFiles";
+import { folderFiles, hashOf, isRenamedSelf } from "./folderFiles";
 
 const OUTSIDE = "フォルダの外のファイルです";
 
@@ -117,6 +117,43 @@ test("名前の変更・動かす: 濁点を分けた名前を、同じ見た目
   assert.deepEqual(names(), [split]);
   fs.mkdirSync(path.join(root, "sub", "別"));
   await assert.rejects(files.move("sub/別", `sub/${joined}`), /行き先に同じ名前の/);
+
+  // 親のフォルダの書き方だけが違う所へは動かさない（ディスクの親の名前は変わらないのに、呼んだ側が新しいパスで覚えるため）
+  await files.create(`sub/${split}/案.md`, { dir: false });
+  await assert.rejects(files.move(`sub/${split}/案.md`, `sub/${joined}/案.md`), /行き先に同じ名前の/);
+});
+
+test("名前の変更・動かす: 書き方だけを変えたあと、確かめる一覧を読めなくても成功にする（名前はもう変わっている）", async () => {
+  const { root, files } = setup();
+  // 書く・開くだけができて、一覧を読めないフォルダ
+  fs.chmodSync(root, 0o300);
+  try {
+    assert.equal(await files.rename("a.md", "A.md"), "A.md");
+    await files.move("A.md", "a.md");
+  } finally {
+    fs.chmodSync(root, 0o700);
+  }
+  assert.ok(fs.readdirSync(root).includes("a.md"));
+});
+
+test("名前の変更・動かす: 名前の違うハードリンクは別のもの（同じ実体でも、重なったとする）", async () => {
+  const { root, files } = setup();
+  fs.linkSync(path.join(root, "a.md"), path.join(root, "b.md"));
+  await assert.rejects(files.rename("a.md", "b.md"), /「b.md」はもうあります/);
+  await assert.rejects(files.move("a.md", "b.md"), /行き先に同じ名前の/);
+  assert.equal(await files.taken("a.md", "b.md"), true);
+  assert.equal(await files.taken("a.md", "A.md"), false);
+});
+
+test("isRenamedSelf: 同じフォルダの・書き方だけが違う・同じ実体のときだけ自分自身", () => {
+  const [self, other] = [{ ino: 1, dev: 1 }, { ino: 2, dev: 1 }];
+  assert.equal(isRenamedSelf("/x/a.md", "/x/A.md", self, self), true);
+  // 大文字・小文字を区別するディスクの別のファイル・別のディスク・元がない
+  assert.equal(isRenamedSelf("/x/a.md", "/x/A.md", self, other), false);
+  assert.equal(isRenamedSelf("/x/a.md", "/x/A.md", self, { ino: 1, dev: 2 }), false);
+  assert.equal(isRenamedSelf("/x/a.md", "/x/A.md", null, self), false);
+  assert.equal(isRenamedSelf("/x/a.md", "/x/b.md", self, self), false);
+  assert.equal(isRenamedSelf("/x/a.md", "/X/a.md", self, self), false);
 });
 
 test("動かす: 行き先の途中のフォルダのリンクが外を指せば断る（外へ動かさない）", async () => {

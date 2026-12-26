@@ -4,13 +4,14 @@ import { takePendingNote } from "./turn/execute";
 import { followupPrompt, isLocalCommand, nameOnFirstMessage } from "@/features/chat/core/input";
 import type { QueueGateCheck } from "@/features/chat/core/ports";
 import type { Effect } from "@/features/chat/core/run/machine/types";
-import { recordEvent } from "./record";
+import { recordEvent, recordSent } from "./record";
 import { Conflict } from "@/foundation/core/errors";
 import { errorMessage } from "@shared/foundation/errors";
 import { manualPreCompactMessage, postCompactMessage } from "@shared/chat/prompts";
 import { NO_CONTEXT_LIMITS } from "@shared/chat/contextLimits";
 import { marksOf } from "@shared/chat/handoff";
 import { pickRunOptions } from "@shared/ai/chatOptions";
+import { isMoveRow } from "@shared/chat/reservation";
 import type { ChatRun } from "./chatRun";
 import type { RunShell } from "./shell";
 import type { TurnImage } from "@/features/ai/core/index";
@@ -33,42 +34,59 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   const m = effect.item!;
   const post = effect.turn === "post_compact";
   const gate = m.gate ? shell.queueGateOf(m.gate.kind) : undefined;
+  const move = isMoveRow(m) ? m.move : null;
+  const stopRequested = () => run.run.phase.kind === "preparing" && run.run.phase.stopRequested;
+  /** 移り終えた予約の頼む文は、送れなくても捨てない（人が［送る］［送らずに外す］を選ぶ） */
+  const keep = (error: string | null) => void shell.dispatch(chatId, { type: "reserved_unsent", error });
+  if (move && store.chats.get(chatId)?.worktree_path !== move.to.path) {
+    // 移ったあとにワークツリーを片付けて、本体へ戻ったなど。ここで送ると、頼んだ所と違う場所で動く
+    shell.dispatch(chatId, { type: "reserved_misplaced", error: `移した先（${move.to.label}）からチャットが移っているので、送りませんでした`, fix: "target", before: shell.reservations.statusOf(chatId) });
+    return;
+  }
   if (gate) {
     const chat = store.chats.get(chatId);
     if (!chat) {
-      run.endSending();
+      shell.dispatch(chatId, { type: "sending_done" });
       shell.dispatch(chatId, { type: "prepared" });
       return;
     }
     let verdict: QueueGateCheck;
     try {
-      verdict = await gate.check(chat, m);
+      verdict = await gate.check(chat, m, { when: "send", worktree_path: chat.worktree_path });
     } catch (e) {
       const reason = errorMessage(e);
       verdict = { ok: false, reason, notice: `${m.gate!.label}を、送信待ちから外しました（${reason}）` };
     }
     if (!store.chats.get(chatId)) {
-      run.endSending();
+      shell.dispatch(chatId, { type: "sending_done" });
       shell.dispatch(chatId, { type: "prepared" });
       return;
     }
-    if (run.run.phase.kind === "preparing" && run.run.phase.stopRequested) {
-      run.endSending();
+    if (stopRequested()) {
+      if (move) return keep(null);
       shell.dispatch(chatId, { type: "queue_restore_head", item: m });
       return;
     }
-    if (!verdict.ok) return verdict.hold && !effect.fresh ? holdGated(shell, chatId, run, effect, verdict) : dropGated(shell, chatId, run, effect, verdict);
+    if (!verdict.ok) {
+      if (!move) return verdict.hold && !effect.fresh ? holdGated(shell, chatId, run, effect, verdict) : dropGated(shell, chatId, run, effect, verdict);
+      // いまは送れないだけの予約も、頼む文を残して人が送り直せるようにする
+      return verdict.keep || verdict.hold ? keep(verdict.reason) : void shell.dispatch(chatId, { type: "reserved_dropped", notice: verdict.notice });
+    }
   }
   let prepared: Awaited<ReturnType<typeof followupPrompt>>;
   try {
     prepared = await followupPrompt(shell.deps, chatId, post ? postCompactMessage(m.text) : m.text, m.attachments, m.resume_workflows);
   } catch (e) {
-    run.endSending();
+    if (move) return keep(errorMessage(e));
+    shell.dispatch(chatId, { type: "sending_done" });
     // 送れなかった間に届いた指示（待ちの列）は取り残さない
     shell.dispatch(chatId, { type: "prepared", next: "send_next" });
     if (effect.from !== "user") store.events.add(chatId, { type: "error", message: `${effect.from === "queue" ? "待ちの指示を送れませんでした" : "圧縮のあとに指示を送れませんでした"}: ${errorMessage(e)}` });
     throw e;
   }
+  // アプリを終えるところ: 出す箱から出した行は保存した箱に残っているので、始めずに置いておく（起動したときに送信待ちとして聞く）
+  if (shell.shuttingDown && run.run.sending) return;
+  if (move && stopRequested()) return keep(null);
   if (gate?.onStart) {
     try {
       const currentChat = store.chats.get(chatId);
@@ -76,6 +94,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
       await gate.onStart(currentChat, m);
     } catch (e) {
       const reason = errorMessage(e);
+      if (move) return keep(reason);
       return dropGated(shell, chatId, run, effect, { ok: false, reason, notice: `${m.gate!.label}を、送信待ちから外しました（${reason}）` });
     }
   }
@@ -85,9 +104,9 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   const messageUuid = randomUUID();
   // 聞かずに開いた子チャット（名前も発言もない）は、最初に送った文から名前を付ける
   if (!post) nameOnFirstMessage(shell.deps, chatId, m.text, m.attachments);
-  recordEvent(store, run, { type: "user", text: m.text, ...(m.attachments.length ? { attachments: m.attachments } : {}), ...prepared.handover, ...(post ? { post_compact: true } : {}), ...marksOf({ ...m, ...prepared.resumed }), message_uuid: messageUuid });
+  recordSent(store, run, { type: "user", text: m.text, ...(m.attachments.length ? { attachments: m.attachments } : {}), ...prepared.handover, ...(post ? { post_compact: true } : {}), ...marksOf({ ...m, ...prepared.resumed }), message_uuid: messageUuid }, run.outbox);
   // 発言の記録を配ってから、送信中を外す（画面で送った指示が消えて見える間を作らない）
-  run.endSending();
+  shell.dispatch(chatId, { type: "sending_done" });
   // チャット欄でモデルや権限モードを変えた場合は、この続きから反映する
   const options = pickRunOptions(m.options);
   // モデルが変わったら、前のモデルのコンテキストの上限は当てにならない（この作業で読み直す）。書いていない（undefined）は「変えない」、null は「AI の既定のモデル」
@@ -101,7 +120,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
  * チャットに知らせを残して次を送る（［すぐ送る］で出した行なら、押した所にも知らせの文で 409 を返す）
  */
 function dropGated(shell: RunShell, chatId: number, run: ChatRun, effect: Extract<Effect, { do: "start_turn" }>, verdict: Extract<QueueGateCheck, { ok: false }>): void {
-  run.endSending();
+  shell.dispatch(chatId, { type: "sending_done" });
   if (effect.fresh) {
     shell.dispatch(chatId, { type: "prepared" });
     throw new Conflict(verdict.reason);
@@ -113,7 +132,6 @@ function dropGated(shell: RunShell, chatId: number, run: ChatRun, effect: Extrac
 
 /** いまは送れないだけの印のある行を、送信待ちの先頭に戻し、送信待ちを止めて知らせる（送れるようになったら、利用者が再開する） */
 function holdGated(shell: RunShell, chatId: number, run: ChatRun, effect: Extract<Effect, { do: "start_turn" }>, verdict: Extract<QueueGateCheck, { ok: false }>): void {
-  run.endSending();
   // 戻してから止める（逆だと、戻すまでの間は送信待ちが空で、止めた印が残らないことがある）
   shell.dispatch(chatId, { type: "queue_restore_head", item: effect.item! });
   shell.dispatch(chatId, { type: "set_paused", paused: true });
@@ -163,7 +181,7 @@ export async function tellItem(shell: RunShell, chatId: number, run: ChatRun, { 
       shell.dispatch(chatId, { type: "forget_recovery" });
       shell.dispatch(chatId, { type: "forget_interrupted" });
     }
-    recordEvent(store, run, { type: "user", text: item.text, ...(item.attachments.length ? { attachments: item.attachments } : {}), ...prepared.handover, ...(post ? { post_compact: true } : {}), ...marksOf({ ...item, ...prepared.resumed }), message_uuid: messageUuid });
+    recordSent(store, run, { type: "user", text: item.text, ...(item.attachments.length ? { attachments: item.attachments } : {}), ...prepared.handover, ...(post ? { post_compact: true } : {}), ...marksOf({ ...item, ...prepared.resumed }), message_uuid: messageUuid }, { ...run.outbox, now: run.outbox.now.filter((m) => m.id !== item.id) });
     if (!post && store.chats.get(chatId)?.unread) store.chats.setUnread(chatId, false);
     shell.markTold(chatId, item.id);
   }

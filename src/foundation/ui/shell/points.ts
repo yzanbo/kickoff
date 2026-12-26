@@ -34,19 +34,21 @@ export interface AppDialogProps {
 }
 
 /** アプリの根に置く物 */
-export interface AppHost {
+interface AppHostBase {
   id: string;
   windows: "main" | "popout" | "both";
   /** 根に置く部品（ダイアログの受け手・知らせ）。並びは order（ドラッグ領域より後ろに置くものは大きい数） */
   Host?: ComponentType;
-  /** 殻の中で呼ぶ hook（全体の副作用。ウィンドウ間の知らせの受け手もここで onWindowMessage） */
-  useEffect?: () => void;
   /** 殻の中身を包むもの（外部リンクの開き先など） */
   Provider?: ComponentType<{ children: ReactNode }>;
   /** アプリのダイアログ（openAppDialog(id) で開く。detail は開くときに渡したもの） */
   dialog?: { id: AppDialogId; Dialog: LazyPart<AppDialogProps> | ComponentType<AppDialogProps> };
   order?: number;
 }
+// 殻の中で動かす全体の副作用は、どちらか 1 つだけ:
+// start = 見張りを始める関数（返す関数で止める）。React の値（hook）を使わないなら、こちら / useEffect = 殻の中で呼ぶ hook。React の値が要るときだけ
+type HostWork = { start?: () => (() => void) | void; useEffect?: never } | { start?: never; useEffect?: () => void };
+export type AppHost = AppHostBase & HostWork;
 /** アプリの根に置く物（key は id、order で並べる） */
 export const appHosts = definePoint<AppHost>("appHosts", { key: (h) => h.id, order: (a, b) => (a.order ?? 0) - (b.order ?? 0) });
 

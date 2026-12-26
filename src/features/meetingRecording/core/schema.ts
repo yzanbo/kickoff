@@ -57,9 +57,9 @@ UPDATE meeting_recordings SET result_seen = 1;
 `;
 
 /**
- * 会議の録音（v54）。trashed は、ノートを Kickoff でゴミ箱に入れたか（期限が過ぎて本当に消えたあとも残す: 消したと分かっている録音で、
+ * 会議の録音（v55）。trashed は、ノートを Kickoff でゴミ箱に入れたか（期限が過ぎて本当に消えたあとも残す: 消したと分かっている録音で、
  * 「録音のフォルダが見つかりません」と知らせないため）
  */
-export const MEETING_RECORDING_SCHEMA_V54 = `
+export const MEETING_RECORDING_SCHEMA_V55 = `
 ALTER TABLE meeting_recordings ADD COLUMN trashed INTEGER NOT NULL DEFAULT 0 CHECK (trashed IN (0, 1));
 `;

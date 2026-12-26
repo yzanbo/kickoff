@@ -54,8 +54,9 @@ export function useCandidateEdit({ projectId, visible, screen, view, menu, showC
   const [edit, setEdit] = useState<CandidateEdit | null>(null);
   const [reveal, setReveal] = useState<CandidateReveal | null>(null);
   const shown = edit && isEditShown(edit, screen, view);
+  const away = screen === "tasks" || screen === "detail";
   // 書いている行が出ていなければ、書いていないものとして渡す（書き始める前に消された行の覚えが、次の入力を止めないように）
-  const latest = useLatest({ projectId, visible, writing: edit !== null && shown !== false, menu });
+  const latest = useLatest({ projectId, visible, away, writing: edit !== null && shown !== false, menu });
   const pending = useRef<{ projectId: number; outcome: Promise<RenameOutcome> } | null>(null);
   const lastId = useRef(0);
   const mounted = useRef(false);
@@ -71,17 +72,15 @@ export function useCandidateEdit({ projectId, visible, screen, view, menu, showC
 
   // 書いている行が一度出たあとで出なくなったら（⌘K でほかのタスクを開いた・消された・親のフォルダの名前が変わった）片付ける。戻ってきたときに欄が開いたまま残らないように。
   // 「一度出たあとで」とするのは、作った直後に、一覧・タブ・検索の文がそろって描かれる前の 1 回で片付けないため。開く入口の側には書かない（入口が増えても直さなくてよい）
-  const seenId = useRef(0);
-  useEffect(() => {
-    if (!edit) return;
-    if (shown) seenId.current = edit.id;
-    if (edit.projectId !== projectId || (shown === false && seenId.current === edit.id)) setEdit(null);
-  }, [edit, shown, projectId]);
+  const [seenId, setSeenId] = useState(0);
+  if (edit && shown && seenId !== edit.id) setSeenId(edit.id);
+  if (edit && (edit.projectId !== projectId || (shown === false && seenId === edit.id))) setEdit(null);
   // 一覧から離れたら、スクロールとピントを待つのもやめる
-  const away = screen === "tasks" || screen === "detail";
-  useEffect(() => {
+  const [place, setPlace] = useState({ away, projectId });
+  if (place.away !== away || place.projectId !== projectId) {
+    setPlace({ away, projectId });
     if (away) setReveal(null);
-  }, [away, projectId]);
+  }
 
   const begin = (kind: CandidateKind, path: string, created: boolean) => {
     lastId.current += 1;
@@ -117,7 +116,9 @@ export function useCandidateEdit({ projectId, visible, screen, view, menu, showC
     }
     const result = await renameCandidate(projectId, kind, from, to);
     if (result === "taken") {
-      setEdit((now) => afterRowRename(now, from, "taken", typed));
+      // 待つ間に離れていたら、書き直しにせず元の名前で終える（隠れた画面では欄にピントが入らず、開いたまま残って次の入力を止める）
+      const next = here() ? "taken" : "done";
+      setEdit((now) => afterRowRename(now, from, next, typed));
       return { result };
     }
     if (result === null) {
@@ -172,7 +173,8 @@ export function useCandidateEdit({ projectId, visible, screen, view, menu, showC
     },
     startRename: async (kind: CandidateKind, path: string) => {
       const next = await settle(path);
-      if (!next?.path || !here()) return;
+      // 待つ間に一覧から離れていたら書き始めない（出ていない行の覚えが残り、一覧に戻ったときに欄が開く）
+      if (!next?.path || !here() || latest.current.away) return;
       // 描き直しを待たずに分かるように、店の一覧で見る
       if (isOnBoard(currentTaskBoard(projectId), kind, next.path)) begin(kind, next.path, false);
       else reportMissing(projectId, kind, next.path);

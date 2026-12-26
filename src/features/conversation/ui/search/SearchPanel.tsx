@@ -1,6 +1,6 @@
 import "./SearchPanel.css";
 import { Bot, Search, User } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import type { SearchHit } from "@shared/chat/types";
 import { chatTitle, chatsApi } from "@/features/chat/ui";
 import { sidebarOrder } from "@shared/projects/order";
@@ -39,8 +39,7 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
   const modal = usePaletteDialog(onClose);
   // 入力が止まったら検索する（範囲を変えても探し直す）
   const { results: hits, loading } = useDebouncedSearch(query, (q) => chatsApi.search(q, scope === "chat" ? { chatId } : scope === "all" ? {} : { projectId: scope }), 200, scope);
-  const nav = useRovingList({ mode: "activeDescendant", keys: hits, onPick: open });
-  useEffect(() => nav.setIndex(0), [hits]);
+  const nav = useRovingList({ mode: "activeDescendant", keys: hits, onPick: open, resetKey: hits });
 
   function open(hit: SearchHit | undefined) {
     if (!hit) return;
