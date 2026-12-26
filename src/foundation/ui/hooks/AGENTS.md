@@ -1,6 +1,6 @@
 # 共有の hook（`src/foundation/ui/hooks`）
 
-effect を書く前に、ここで足りないか探す。使ってよい場面の決まりは `docs/work-rules.md` の「effect」。
+effect を書く前に、ここで足りないか探す。使ってよい場面の決まりは `docs/effects.md`。
 
 ## 一覧
 - 時間: `useTimeout`（`ms` が null の間は止まる。`key` が変わったら数え直す）・`useNow`（いまの時刻）・`useDebouncedSearch`（打ち終わりを待って探す）
