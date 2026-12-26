@@ -13,6 +13,6 @@ export const storageContract = {
   /** 消し始める（待たずに返す。進みは GET /api/storage、終わりは SSE の storage_removed。消している間の 2 つ目は 409） */
   "POST /api/storage/remove": route<StorageRemoveBody, StorageOverview>({ status: 202 }),
   "POST /api/storage/notice/dismiss": empty<never>(),
-  /** 前の起動で消し切れなかったことを、起動のあとに 1 回だけ画面の隅で知らせる文（なければ null。答えるのは、残りを調べ終えてから） */
+  /** 残ったものがあることを、画面の隅で 1 回だけ知らせる文（なければ null。前の起動の分は、残りを調べ終えてから答える）。見えているウィンドウだけが頼む */
   "POST /api/storage/notice/announce": route<never, { text: string | null }>(),
 } as const satisfies Contract;

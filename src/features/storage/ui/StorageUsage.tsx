@@ -48,7 +48,7 @@ function StorageKinds({ overview, done, onOpen }: { overview: StorageOverview; d
       <div className="storage-total">
         <span className="storage-total-size">{formatBytes(total.bytes)}</span>
         <span className="muted small">{total.partial ? "計測できた分の合計" : "Kickoff 関連の合計"}</span>
-        <MeasuredLine overview={overview} onMeasure={() => storageApi("POST /api/storage/measure", { body: {} })} />
+        <MeasuredLine kinds={overview.kinds} measuredAt={overview.measured_at} onMeasure={() => storageApi("POST /api/storage/measure", { body: {} })} />
       </div>
       <StorageRemovalNotes overview={overview} done={done} />
       <StorageBar kinds={overview.kinds} />

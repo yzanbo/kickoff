@@ -18,6 +18,8 @@ export interface MeasurerDeps {
 
 export class StorageMeasurer {
   private readonly waiting = new Set<string>();
+  /** いまの続きの測りで、頼まれたもの（測り終えたものも） */
+  private readonly asked = new Set<string>();
   private current: string | null = null;
   private running: Promise<void> | null = null;
   private shared = new Map<string, Promise<unknown>>();
@@ -30,18 +32,22 @@ export class StorageMeasurer {
 
   measuring = (id: string): boolean => this.current === id || this.waiting.has(id);
 
-  /** 全部を測る。測っている間は相乗りする（別のウィンドウが開いても、初めからやり直さない） */
+  /** 全部を測る。測っている間は相乗りし（別のウィンドウが開いても、初めからやり直さない）、頼まれていないものだけを足す */
   open(): void {
-    if (!this.running) this.request(this.deps.sources.all());
+    this.request(this.deps.sources.all().filter((s) => !this.asked.has(s.id)));
   }
 
   /** 測り直す（いま測っているものも、頼んだあとの様子でもう一度） */
   request(sources: readonly StorageSource[]): void {
     if (this.stopping.signal.aborted || sources.length === 0) return;
-    for (const { id } of sources) this.waiting.add(id);
+    for (const { id } of sources) {
+      this.waiting.add(id);
+      this.asked.add(id);
+    }
     this.shared = new Map();
     this.running ??= this.drain().finally(() => {
       this.running = null;
+      this.asked.clear();
       // 終わり際に届いた頼みを取りこぼさない
       if (this.waiting.size > 0) this.request(this.deps.sources.all().filter((s) => this.waiting.has(s.id)));
       else this.publish();

@@ -67,8 +67,11 @@ export type StorageLeft = "whole" | "partial" | "gone";
 /** ゴミ箱の登録の ID（途中で終わったあと、ゴミ箱に入れたものがどうなったかを聞く） */
 export const TRASH_SOURCE_ID = "trash.items";
 
+/** 残ったが、途中まで消えている。resuming = 残りはゴミ箱の片付けが消す / stopped = 自動では消えない（もう一度選んで消す） */
+export type PartlyRemoved = "resuming" | "stopped";
+
 /** 1 件を消した結果。note と kept の reason は利用者に見せる文。gone = もうなかった */
-export type StorageRemoveOutcome = { kind: "purged"; note?: string } | { kind: "trashed"; note?: string } | { kind: "kept"; reason: string } | { kind: "gone" };
+export type StorageRemoveOutcome = { kind: "purged"; note?: string } | { kind: "trashed"; note?: string } | { kind: "kept"; reason: string; partly?: PartlyRemoved } | { kind: "gone" };
 
 /** 測る順（速いものから。済んだ種類から画面に出る） */
 export const MEASURE_COST = { quick: 0, data: 1, large: 2, slowest: 3 } as const;

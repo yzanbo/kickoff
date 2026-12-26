@@ -54,6 +54,7 @@ test("新しい DB は、初めから空きを少しずつ返せる。4 MB 以�
   const { reclaim, seen, reach } = reclaimer(db);
   reclaim.addShrinkStep(() => mergeSearchIndex(db, "note_search"));
   assert.ok(reclaim.status().freeBytes > 10 * MB);
+  assert.equal(reclaim.status().state, "queued");
   reclaim.request();
   await reach("idle");
   assert.ok(seen.includes("running"));

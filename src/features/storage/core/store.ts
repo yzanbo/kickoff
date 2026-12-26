@@ -28,8 +28,8 @@ export interface StorageJob {
   cleanups: string[];
 }
 
-/** 保存する知らせ。unannounced = 起動のあと、まだ画面の隅で知らせていない */
-type StoredNotice = StorageNotice & { unannounced?: true };
+/** 保存する知らせ。unannounced = まだ画面の隅で知らせていない（⌘Q で待つ間は、だれも見ていない） */
+export type StoredNotice = StorageNotice & { unannounced?: true };
 
 const JOB = table("storage_job", { id: col.int(), job: col.json<StorageJob>().nullable(), notice: col.json<StoredNotice>().nullable() });
 
@@ -74,14 +74,18 @@ export function createStorageStore(db: DatabaseSync, log: Pick<Log, "warn"> = co
         for (const { id } of results.list()) if (!sourceIds.includes(id)) results.remove(id);
       },
     },
-    job: () => jobs.get(1)?.job ?? null,
+    job(): StorageJob | null {
+      const job = jobs.get(1)?.job;
+      // 項目の足りない古い形も読む（読めないと、起動のたびに残りを調べる所で止まる）
+      return job ? { ...job, cleanups: job.cleanups ?? [], targets: job.targets.map((t) => ({ ...t, trash_id: t.trash_id ?? null, outcome: t.outcome ?? null })) } : null;
+    },
     saveJob: (job: StorageJob | null) => void write({ job }),
     notice(): StorageNotice | null {
       const notice = stored();
       return notice && { text: notice.text, details: notice.details };
     },
     saveNotice,
-    /** 起動のあとに 1 回だけ、画面の隅で知らせる文（もう知らせた・なければ null） */
+    /** 1 回だけ、画面の隅で知らせる文（もう知らせた・なければ null） */
     announce(): string | null {
       const notice = stored();
       if (!notice?.unannounced) return null;

@@ -40,7 +40,7 @@ export function storageRoutes(k: Pick<Kernel, "bus">, parts: StorageParts) {
     },
     "POST /api/storage/notice/announce": {
       run: async () => {
-        await remover.recovered();
+        await remover.surveyed();
         return { text: store.announce() };
       },
     },

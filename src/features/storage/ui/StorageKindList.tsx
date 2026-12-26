@@ -38,7 +38,7 @@ export function StorageKindList({ summary, overview, done, onBack }: { summary: 
         <span className="storage-swatch" data-tone={KIND_TONES[kind]} aria-hidden />
         <h2 className="storage-kind-title">{storageKindOf(kind).label}</h2>
         <span className="storage-size">{kindSizeText(summary)}</span>
-        <MeasuredLine overview={{ ...overview, kinds: [summary] }} onMeasure={() => storageApi("POST /api/storage/measure", { body: { kinds: [kind] } })} />
+        <MeasuredLine kinds={[summary]} measuredAt={summary.measured_at} onMeasure={() => storageApi("POST /api/storage/measure", { body: { kinds: [kind] } })} />
       </div>
       <StorageRemovalNotes overview={overview} done={done} />
       {[...notes, ...kindNotes({ ...summary, measuring: false })].map((note) => (

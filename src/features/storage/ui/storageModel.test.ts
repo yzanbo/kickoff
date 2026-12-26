@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { StorageItem, StorageKindSummary } from "@shared/storage/types";
 import { chosenBytes, chosenOf, itemKey, itemSizeText, kindNotes, kindSizeText, measuredText, removalText, sectionsOf, selectableIn, totalOf } from "./storageModel";
 
-const kind = (over: Partial<StorageKindSummary> = {}): StorageKindSummary => ({ kind: "notes", bytes: 1024, external: [], measuring: false, failed: false, errors: 0, freeable_unknown: false, ...over });
+const kind = (over: Partial<StorageKindSummary> = {}): StorageKindSummary => ({ kind: "notes", bytes: 1024, external: [], measured_at: null, measuring: false, failed: false, errors: 0, freeable_unknown: false, ...over });
 const item = (id: string, group: string | null, size: StorageItem["size"]): StorageItem => ({ source: "s", id, label: id, size, facts: [], group, blocked: null, command: null, select_alone: false });
 const GB = 1024 ** 3;
 
@@ -14,7 +14,7 @@ test("合計: 外付けの分は別に数え、まだ測っていない種類が
 
 test("測った時刻: 初めて・測り直し・済んだ", () => {
   const at = (iso: string) => `<${iso}>`;
-  const text = (measuring: boolean, measured_at: string | null) => measuredText({ kinds: [kind({ measuring })], measured_at, removal: null, notice: null }, at);
+  const text = (measuring: boolean, measured_at: string | null) => measuredText([kind({ measuring })], measured_at, at);
   assert.deepEqual([text(true, null), text(true, "t"), text(false, "t"), text(false, null)], ["計算中…", "再計測中…（前回: <t>）", "<t> に計測", "まだ計測していません"]);
 });
 

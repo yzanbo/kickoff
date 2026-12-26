@@ -27,7 +27,7 @@ function outcomeOf(trashBin: Bin, id: string, outcome: PurgeOutcome | undefined,
   if (!left) return { kind: "purged" };
   const why = outcome?.kind === "kept" ? TRASH_KEPT_REASON_LABELS[outcome.reason] : error === undefined ? "" : errorMessage(error);
   const reason = why ? `（${why}）` : "";
-  return left.purge_started_at === null ? { kind: "trashed", note: `完全に消せなかったので、ゴミ箱に残っています${reason}` } : { kind: "kept", reason: `${HALF_PURGED}${reason}` };
+  return left.purge_started_at === null ? { kind: "trashed", note: `完全に消せなかったので、ゴミ箱に残っています${reason}` } : { kind: "kept", reason: `${HALF_PURGED}${reason}`, partly: "resuming" };
 }
 
 /**

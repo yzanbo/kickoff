@@ -49,7 +49,7 @@ async function removeFiles({ files, kept }: RemovalPlan, onPurging: () => void):
       console.warn(`[dbBackup] ${file} を消せませんでした: ${errorMessage(e)}`);
     });
   }
-  if (failed > 0) return { kind: "kept", reason: "一部のファイルを消せませんでした（書き込みの許可を確かめて、もう一度試してください）" };
+  if (failed > 0) return { kind: "kept", reason: "一部のファイルを消せませんでした（書き込みの許可を確かめて、もう一度試してください）", partly: "stopped" };
   return kept === null ? { kind: "purged" } : { kind: "purged", note: kept };
 }
 

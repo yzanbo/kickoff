@@ -224,3 +224,76 @@ test("測った結果を保存できない種類があっても、ほかの種�
   await t.api("POST /api/storage/measure", { body: {} });
   assert.equal(kindOf(await measured(t), "uploads")?.bytes, 0);
 });
+
+test("残ったものは、見えているウィンドウが受け取るまで覚えておく。全部消えたら覚えない", async () => {
+  const t = open([removable({ a: async () => ({ kind: "purged" }), b: async () => ({ kind: "kept", reason: "作業中" }) })]);
+  const remove = async (...ids: string[]) => {
+    await t.api("POST /api/storage/remove", { body: { how: "purge", targets: targets(...ids), options: [] } });
+    await until(async () => (await t.api("GET /api/storage")).body.removal === null);
+    return (await t.api("POST /api/storage/notice/announce")).body.text;
+  };
+  assert.deepEqual([await remove("a", "b"), await remove("a")], ["2 件中 1 件を消しました", null]);
+});
+
+test("件数が多くても、進みを 1 件ごとに書かない", async () => {
+  const ids = Array.from({ length: 1000 }, (_, i) => `x${i}`);
+  const all = new Map(ids.map((id) => [id, { kind: "purged" } as const]));
+  const t = open([
+    removable(Object.fromEntries(ids.map((id) => [id, async () => ({ kind: "purged" })])), {
+      remove: undefined,
+      removeMany: async (_, { onDone }) => {
+        for (const [id, outcome] of all) onDone(id, outcome);
+        return all;
+      },
+    }),
+  ]);
+  t.k.db.exec("CREATE TEMP TABLE writes (n INTEGER); CREATE TEMP TRIGGER counted AFTER UPDATE ON storage_job BEGIN INSERT INTO writes VALUES (1); END");
+  await t.api("POST /api/storage/remove", { body: { how: "purge", targets: targets(...ids), options: [] } });
+  await until(async () => (await t.api("GET /api/storage")).body.removal === null);
+  assert.deepEqual(removedText(t.events), ["1000 件中 1000 件を消しました"]);
+  assert.ok(Number(t.k.db.prepare("SELECT count(*) AS n FROM writes").get()?.n) < 10);
+});
+
+test("起動してすぐ消し始めても、前の残りを調べ終えてから消し、両方を知らせる", async () => {
+  const survey = Promise.withResolvers<void>();
+  const order: string[] = [];
+  const items = removable({ a: async () => (order.push("消す"), { kind: "kept", reason: "作業中" }) });
+  const t = open([{ ...items, list: async () => (await survey.promise, order.push("調べる"), items.list!({})), holdCleanup: () => async () => void order.push("片付け") }]);
+  const store = createStorageStore(t.k.db);
+  store.saveJob({ kind: "chats", how: "purge", options: [], cleanups: ["test.items"], targets: [{ ...targets("a")[0], state: "waiting", trash_id: null, outcome: null }] });
+  t.startFeature("storage");
+  await t.api("POST /api/storage/remove", { body: { how: "purge", targets: targets("a"), options: [] } });
+  survey.resolve();
+  await until(async () => (await t.api("GET /api/storage")).body.removal === null);
+  assert.deepEqual(order, ["調べる", "片付け", "消す", "片付け"]);
+  assert.deepEqual((await t.api("GET /api/storage")).body.notice, { text: "前に選んだ 1 件のうち、1 件がそのまま残っています。消せませんでした", details: [{ label: "名前 a", reason: "作業中" }] });
+});
+
+test("項目の足りない古い形の進みがあっても、残りを調べて片付けを戻す", async () => {
+  const t = open([removable({ a: async () => ({ kind: "gone" }) })]);
+  const store = createStorageStore(t.k.db);
+  store.saveJob(JSON.parse(JSON.stringify({ kind: "chats", how: "purge", options: [], targets: [{ ...targets("a")[0], state: "waiting" }] })));
+  t.startFeature("storage");
+  await until(() => store.notice() !== null);
+  assert.equal(store.notice()?.text, "前に選んだ 1 件のうち、1 件がそのまま残っています");
+});
+
+test("測った時刻は種類ごとに出し、一部を測り直している間に開いたら、ほかの種類も測る", async () => {
+  const hold = { a: Promise.withResolvers<void>(), b: Promise.withResolvers<void>() };
+  const count = { a: 0, b: 0 };
+  const counting = (id: "a" | "b") => ({ measure: async () => (count[id]++, await hold[id].promise, emptyMeasured()) });
+  const t = open([source("test.a", "uploads", { cost: MEASURE_COST.quick, ...counting("a") }), source("test.b", "notes", counting("b"))]);
+  await t.api("POST /api/storage/measure", { body: { kinds: ["uploads"] } });
+  await until(() => count.a === 1);
+  await t.api("POST /api/storage/open");
+  hold.a.resolve();
+  await until(() => count.b === 1);
+  const during = (await t.api("GET /api/storage")).body;
+  assert.ok(kindOf(during, "uploads")?.measured_at);
+  assert.deepEqual([kindOf(during, "notes")?.measured_at, during.measured_at], [null, null]);
+  // 全部を測っている間にもう一度開いても、済んだものを測り直さない
+  await t.api("POST /api/storage/open");
+  hold.b.resolve();
+  await measured(t);
+  assert.deepEqual(count, { a: 1, b: 1 });
+});

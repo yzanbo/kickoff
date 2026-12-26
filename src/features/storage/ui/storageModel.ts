@@ -1,6 +1,6 @@
 // 使用容量の画面の計算（色・合計・横棒・測った時刻と大きさの文）
 import { formatBytes } from "@shared/foundation/text/bytes";
-import { storageKindOf, type StorageItem, type StorageItemGroup, type StorageKind, type StorageKindDetail, type StorageKindSummary, type StorageOverview, type StorageRemovalProgress } from "@shared/storage/types";
+import { storageKindOf, type StorageItem, type StorageItemGroup, type StorageKind, type StorageKindDetail, type StorageKindSummary, type StorageRemovalProgress } from "@shared/storage/types";
 
 /** 色のまとまり（CSS の data-tone）。見分けられる色は 8 つまでなので、近いものは同じ色にし、見るだけの残りは灰にする */
 export type StorageTone = "chats" | "worktrees" | "backups" | "trash" | "files" | "notes" | "aiTools" | "rebuildable" | "rest";
@@ -38,7 +38,7 @@ export function totalOf(kinds: readonly StorageKindSummary[]): StorageTotal {
 }
 
 /** 測った時刻の文。測っている間は、まだ測り直していないものの前回の時刻を添える（at は時刻の書き方） */
-export function measuredText({ kinds, measured_at }: StorageOverview, at: (iso: string) => string): string {
+export function measuredText(kinds: readonly StorageKindSummary[], measured_at: string | null, at: (iso: string) => string): string {
   if (kinds.some((k) => k.measuring)) return measured_at === null ? "計算中…" : `再計測中…（前回: ${at(measured_at)}）`;
   return measured_at === null ? "まだ計測していません" : `${at(measured_at)} に計測`;
 }

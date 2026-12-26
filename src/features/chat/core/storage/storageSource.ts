@@ -71,6 +71,7 @@ function recordRow({ store, runner }: ChatStorageDeps, family: ChatFamily<Chat>)
 /** 空きを返していない理由 */
 const FREE_REASONS: Record<ReclaimState, string> = {
   idle: "少ないので、次の記録に使います",
+  queued: "このあと、少しずつ Mac に返します",
   running: "少しずつ Mac に返しています",
   waiting: "ほかの読み書きが済んだら、続きを Mac に返します",
   held: "データベースの壊れを見つけたので、返すのを止めています",
@@ -88,10 +89,10 @@ function freeSource({ reclaim }: Pick<Kernel, "reclaim">): StorageSource {
       const { freeBytes } = reclaim.status();
       return { ...emptyMeasured(), bytes: freeBytes, items: { free: { bytes: freeBytes, freeable: null, disk: null } } };
     },
-    list(sizes) {
-      const { state } = reclaim.status();
-      const bytes = sizes.free?.bytes ?? 0;
-      return { items: [], notes: bytes > 0 ? [`消したあとの空きが、まだ ${formatBytes(bytes)} あります: ${FREE_REASONS[state]}。`] : [] };
+    // 大きさも理由と同じく、いまの値にする（測ったときの大きさでは、返し終えたあとの理由と食い違う）
+    list() {
+      const { state, freeBytes } = reclaim.status();
+      return { items: [], notes: freeBytes > 0 ? [`消したあとの空きが、まだ ${formatBytes(freeBytes)} あります: ${FREE_REASONS[state]}。`] : [] };
     },
   };
 }

@@ -8,7 +8,7 @@ import { StorageUsage } from "./StorageUsage";
 installMemoryStorage();
 
 const overviewOf = (...kinds: StorageKind[]): StorageOverview => ({
-  kinds: kinds.map((kind) => ({ kind, bytes: 1000, external: [], measuring: false, failed: false, errors: 0, freeable_unknown: false })),
+  kinds: kinds.map((kind) => ({ kind, bytes: 1000, external: [], measured_at: null, measuring: false, failed: false, errors: 0, freeable_unknown: false })),
   measured_at: "2026-01-01T00:00:00Z",
   removal: null,
   notice: null,

@@ -19,10 +19,10 @@ const FIRST_RUN_MS = 60_000;
 const BLOCKED = [5, 6];
 
 /**
- * idle = 返すものがない / running = 返している / waiting = ほかの接続が読み終えるのを待つ / held = 止める理由がある（DB の壊れ）/
+ * idle = 返すものがない / queued = 空きは多いが、まだ返し始めていない（起動の少しあとか、次に頼まれたとき） / running = 返している / waiting = ほかの接続が読み終えるのを待つ / held = 止める理由がある（DB の壊れ）/
  * no_space・unsupported = まだ詰め直せていない（autoVacuum.ts。ディスクの空きが足りない・そのほか）/ failed = 失敗して止めた
  */
-export type ReclaimState = "idle" | "running" | "waiting" | "held" | "no_space" | "unsupported" | "failed";
+export type ReclaimState = "idle" | "queued" | "running" | "waiting" | "held" | "no_space" | "unsupported" | "failed";
 
 export interface ReclaimStatus {
   state: ReclaimState;
@@ -135,7 +135,7 @@ export function createReclaimer({ db, clock, warn }: ReclaimDeps): DbReclaimer {
     addShrinkStep: (step) => void steps.push(step),
     addHold: (held) => void holds.push(held),
     onChange: (fn) => void listeners.push(fn),
-    status: () => ({ state: blocked() ?? state, freeBytes: pragma("freelist_count") * pragma("page_size") }),
+    status: () => ({ state: blocked() ?? (state === "idle" && enough() ? "queued" : state), freeBytes: pragma("freelist_count") * pragma("page_size") }),
     settled: async () => {
       while (running) await running;
     },

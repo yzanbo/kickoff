@@ -17,10 +17,14 @@ const FREES = {
   purge: "待たずに消します。元には戻せません。",
 };
 
+/** 測った時刻。測っている間は、まだ測り直していないものの時刻だけを見る（済んだ分の「いま」を「前回」と出さない） */
+function measuredAt(sources: readonly StorageSource[], { store, measurer }: Pick<StorageParts, "store" | "measurer">): string | null {
+  const waiting = sources.filter((s) => measurer.measuring(s.id));
+  const measured = (waiting.length > 0 ? waiting : sources).flatMap((s) => store.results.get(s.id)?.measured_at ?? []);
+  return measured.toSorted().at(-1) ?? null;
+}
+
 export function overviewOf({ sources, store, measurer, remover }: StorageParts): StorageOverview {
-  // 測っている間は、まだ測り直していないものの時刻だけを見る（済んだ分の「いま」を「前回」と出さない）
-  const waiting = sources.all().filter((s) => measurer.measuring(s.id));
-  const measured = (waiting.length > 0 ? waiting : sources.all()).flatMap((s) => store.results.get(s.id)?.measured_at ?? []);
   return {
     kinds: STORAGE_KINDS.flatMap(({ id, whenPresent }) => {
       const mine = sources.ofKind(id);
@@ -29,7 +33,7 @@ export function overviewOf({ sources, store, measurer, remover }: StorageParts):
       const present = (summary.bytes ?? 0) > 0 || summary.external.length > 0;
       return whenPresent && !present ? [] : [summary];
     }),
-    measured_at: measured.toSorted().at(-1) ?? null,
+    measured_at: measuredAt(sources.all(), { store, measurer }),
     removal: remover.progress(),
     notice: store.notice(),
   };
@@ -47,6 +51,7 @@ function summaryOf(kind: StorageKind, sources: readonly StorageSource[], store: 
     ...sum,
     kind,
     bytes: results.length > 0 ? sum.bytes : null,
+    measured_at: measuredAt(sources, { store, measurer }),
     measuring: sources.some((s) => measurer.measuring(s.id)),
     failed: rows.some((r) => r.failed),
     freeable_unknown: results.some((r) => r.freeable_unknown),

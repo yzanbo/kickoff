@@ -57,6 +57,8 @@ export interface StorageKindSummary {
   bytes: number | null;
   /** ほかのディスクの分（合計には入れない） */
   external: { disk: string; bytes: number }[];
+  /** 最後に測り終えた時刻（StorageOverview.measured_at と同じ決まりで、この種類だけの分） */
+  measured_at: string | null;
   /** 測っている（待っている）か */
   measuring: boolean;
   /** 最後の測りが失敗した（bytes は前の数字） */
