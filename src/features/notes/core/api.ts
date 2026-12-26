@@ -9,6 +9,7 @@ import type { AttachmentsApi } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { SettingsApi } from "@/features/settings/core/index";
+import type { StorageApi } from "@/features/storage/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
@@ -92,6 +93,8 @@ export interface NotesApi {
 }
 
 export interface NotesDeps {
+  /** 使用容量の登録先 */
+  storage: StorageApi;
   trash: TrashApi;
   /** パスの :projectId の引き当て・ノートのフォルダ名を覚える・共通のノートのプロジェクトを用意して付け替える・ゴミ箱に入れる確かめの選択 */
   projects: Pick<ProjectsApi, "param" | "store" | "occupiedBy" | "changeOwnedFolder" | "addTrashChoice">;

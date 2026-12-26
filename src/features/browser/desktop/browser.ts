@@ -1,4 +1,5 @@
 import { app, session, shell, type Session, type WebContents } from "electron";
+import { BROWSER_PARTITION_FOLDER } from "@shared/browser/partition";
 import { webLinkOf } from "@shared/foundation/linkTarget";
 import { isEmbeddableUrl } from "@/foundation/desktop/urls";
 
@@ -8,7 +9,7 @@ import { isEmbeddableUrl } from "@/foundation/desktop/urls";
 export const isOurWebview = (host: WebContents, c: WebContents | undefined): c is WebContents => Boolean(c && c.getType() === "webview" && c.hostWebContents === host);
 
 /** 埋め込みブラウザ用のセッション（ログイン状態は保持するが、Kickoff 本体とは分ける） */
-const BROWSER_PARTITION = "persist:kickoff-browser";
+const BROWSER_PARTITION = `persist:${BROWSER_PARTITION_FOLDER}`;
 
 /** 埋め込みブラウザのセッション（拡張機能はここに読み込む） */
 export const browserSession = (): Session => session.fromPartition(BROWSER_PARTITION);

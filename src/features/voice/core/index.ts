@@ -2,8 +2,10 @@
 import path from "node:path";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
+import type { StorageApi } from "@/features/storage/core/index";
 import { voiceRoutes } from "./routes/voice";
 import { VoiceService } from "./service";
+import { voiceStorageSource } from "./storageSource";
 import type { TimedSegment } from "./timed";
 import type { TimedOptions } from "./types";
 
@@ -22,8 +24,10 @@ export interface VoiceApi {
 }
 
 /** 音声入力の文字起こし（モデルは保存先の models/ に置く。開発版と製品版で別） */
-export function createVoice(k: Kernel, env: VoiceEnv): CoreFeature<VoiceApi> {
-  const voice = new VoiceService({ store: k, modelsDir: path.join(k.paths.dataDir, "models"), publish: (e) => k.bus.publish(e), ...env });
+export function createVoice(k: Kernel, deps: { storage: StorageApi }, env: VoiceEnv): CoreFeature<VoiceApi> {
+  const modelsDir = path.join(k.paths.dataDir, "models");
+  deps.storage.register(voiceStorageSource(modelsDir));
+  const voice = new VoiceService({ store: k, modelsDir, publish: (e) => k.bus.publish(e), ...env });
   return {
     name: "voice",
     api: { timedUnreadyReason: (opts) => voice.timedUnreadyReason(opts), transcribeTimed: (file, opts) => voice.transcribeTimed(file, opts) },

@@ -4,6 +4,7 @@
 // 画面の登録と同じ名前を読むので、登録と合うかは src/app/renderer/registry.test.ts、並びは settingsOrder.test.ts が見る
 import type { PaletteNames } from "@shared/palette/names";
 import { SETTINGS_SETTINGS_NAMES, type FeatureSettingsNames } from "@shared/settings/settingsNames";
+import { STORAGE_SETTINGS_NAMES } from "@shared/storage/settingsNames";
 import { TRASH_SETTINGS_NAMES } from "@shared/trash/settingsNames";
 import { PROJECTS_SETTINGS_NAMES } from "@shared/projects/settingsNames";
 import { AI_SETTINGS_NAMES } from "@shared/ai/settingsNames";
@@ -48,6 +49,7 @@ import { BROWSER_VIEW_NAME } from "@shared/browser/viewNames";
 const SETTINGS_NAMES: readonly FeatureSettingsNames[] = [
   SETTINGS_SETTINGS_NAMES,
   TRASH_SETTINGS_NAMES,
+  STORAGE_SETTINGS_NAMES,
   PROJECTS_SETTINGS_NAMES,
   AI_SETTINGS_NAMES,
   CHAT_SETTINGS_NAMES,

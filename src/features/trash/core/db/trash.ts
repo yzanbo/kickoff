@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { TRASH_KEEP_MS, type SessionKeptReason, type SessionTrashDetails, type TrashDetails, type TrashItem, type TrashKind } from "@shared/trash/types";
+import type { Measuring } from "@/features/storage/core/index";
 import type { Notify } from "@/foundation/core/db/common";
 import type { RowOf } from "@/foundation/core/db/table";
 import { trashItemsTable } from "@/features/trash/core/schema";
@@ -32,6 +33,8 @@ export interface TrashChats {
   projectOf(chatId: number): number | null;
   /** その行と一緒に入れたチャットの子孫で、先に別の行に入れたものの数 */
   nestedCount(itemId: string): number;
+  /** ゴミ箱の行ごとの、一緒に入れたチャットの記録の大きさ（DB の中の分） */
+  recordBytes(m: Measuring): Promise<ReadonlyMap<string, number>>;
 }
 
 /** 会話記録の行の覚え書き（ほかの種類なら null） */

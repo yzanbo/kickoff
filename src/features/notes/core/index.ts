@@ -32,6 +32,7 @@ import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
 import { noteTurnParts } from "./turnParts";
+import { noteStorageSource } from "./storageSource";
 
 export type { NotesApi } from "./api";
 export type { NoteSaveConflict } from "./noteSaveMerge";
@@ -56,6 +57,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const projects = deps.projects.store;
   const publish = (e: Parameters<typeof bus.publish>[0]) => bus.publish(e);
   const dirs = createNoteDirs({ projects, notesDir: () => k.settings.get().notes_dir, defaultDir: env.defaultDir, dataDir: k.paths.dataDir });
+  deps.storage.register(noteStorageSource({ projects, dirs }));
   const hiddenUnavailable = () => aiHiddenUnavailable({ projects, dirs });
   // AI に読ませない場所（実行の hiddenDirs・AI のツールが断る場所。AI に見せないノートのゴミ箱の置き場も中にある）
   const hiddenDirs = () => aiHiddenDirs(dirs.hiddenRoot());

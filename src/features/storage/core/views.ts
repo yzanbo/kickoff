@@ -18,7 +18,9 @@ const FREES = {
 };
 
 export function overviewOf({ sources, store, measurer, remover }: StorageParts): StorageOverview {
-  const measured = sources.all().flatMap((s) => store.results.get(s.id)?.measured_at ?? []);
+  // 測っている間は、まだ測り直していないものの時刻だけを見る（済んだ分の「いま」を「前回」と出さない）
+  const waiting = sources.all().filter((s) => measurer.measuring(s.id));
+  const measured = (waiting.length > 0 ? waiting : sources.all()).flatMap((s) => store.results.get(s.id)?.measured_at ?? []);
   return {
     kinds: STORAGE_KINDS.flatMap(({ id, whenPresent }) => {
       const mine = sources.ofKind(id);
@@ -70,12 +72,12 @@ export async function detailOf({ sources, store }: Pick<StorageParts, "sources" 
 const weight = ({ size }: StorageItem): number => (size ? (size.freeable ?? size.bytes) : 0);
 
 /** 選んだものを消すと失うもの（もうないものは除く） */
-export async function checkOf({ sources }: Pick<StorageParts, "sources">, targets: readonly StorageTarget[]): Promise<StorageCheck> {
+export async function checkOf({ sources, store }: Pick<StorageParts, "sources" | "store">, targets: readonly StorageTarget[]): Promise<StorageCheck> {
   const check: StorageCheck = { notes: [], options: [], frees: { ...FREES }, seen: [] };
   for (const source of sources.all()) {
     const wanted = new Set(targets.filter((t) => t.source === source.id).map((t) => t.id));
     if (wanted.size === 0) continue;
-    const items = (await source.list?.({}))?.items.filter((i) => wanted.has(i.id)) ?? [];
+    const items = (await source.list?.(store.results.get(source.id)?.result?.items ?? {}))?.items.filter((i) => wanted.has(i.id)) ?? [];
     const own = await source.check?.(items.map((i) => i.id));
     check.notes.push(...(own?.notes ?? []));
     check.options.push(...(own?.options ?? []));

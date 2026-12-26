@@ -11,6 +11,7 @@ import type { SessionsUsedElsewhere } from "./sessions/siblingSessions";
 import type { AgentProvider, SessionDisposer } from "@/features/ai/core/index";
 import type { ProviderId } from "@shared/settings/types";
 import type { ChatStoreDeps } from "./stores";
+import { trashedRecordBytes } from "./storage/recordSizes";
 import type { TrashApi } from "@/features/trash/core/index";
 
 /** チャットとプロジェクトのゴミ箱・定期掃除・完全に消したときの後始末フックを組む */
@@ -61,7 +62,7 @@ export function setupChatTrash(input: {
   if (fileSnapshots) purged.push(() => fileSnapshots.sweep());
   const projectPurgeSteps: ProjectPurgeStep[] = [];
   for (const def of [sessionTrashKind({ store, remover, now }), ...chatTrashKinds(trashBin, purgeDeps), projectTrashKind(trashBin, purgeDeps, projectPurgeSteps)]) trashBin.registerKind(def);
-  trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null, nestedCount: (itemId) => store.chats.trashedBelow(itemId).length });
+  trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null, nestedCount: (itemId) => store.chats.trashedBelow(itemId).length, recordBytes: (m) => trashedRecordBytes(store.chats, m) });
   return {
     onChatsPurged: (fn) => void purged.push(fn),
     addProjectPurgeStep: (step) => void projectPurgeSteps.push(step),

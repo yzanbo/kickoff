@@ -16,6 +16,7 @@ import type { NotesApi } from "@/features/notes/core/index";
 import type { GuardApi } from "@/features/guard/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { SettingsApi } from "@/features/settings/core/index";
+import type { StorageApi } from "@/features/storage/core/index";
 import { createRecordingHolds } from "./holds";
 import { expectedRecordings, noteCompanionSource } from "./noteFollow";
 import { createAfterStop } from "./afterStop";
@@ -30,6 +31,7 @@ import { createLiveAlerts } from "./liveAlerts";
 import { renameSpeakers } from "./speakerNames";
 import { createRecordingStore, summaryOf, untranscribedOf, type RecordingRow } from "./store";
 import { meetingRecordingRoutes } from "./routes/meetingRecording";
+import { registerDiarizerStorage } from "./storageSource";
 
 export type { MeetingRecordingHost } from "./host";
 
@@ -38,6 +40,8 @@ export { hasRecordings, moveRecordingPaths, oldRecordings } from "./folderMove";
 
 /** 会議の録音が使う下の機能（文字起こしは voice、録音のノートは notes、録音のコマンドの pid は guard） */
 export interface MeetingRecordingDeps {
+  /** 使用容量の登録先 */
+  storage: StorageApi;
   voice: VoiceApi;
   notes: Pick<NotesApi, "areaFiles" | "commonProject" | "addWriteHold" | "addSaveMerge" | "addCompanions" | "addFixedFolder" | "addRelocator">;
   guard: Pick<GuardApi, "addProtectedPid" | "removeProtectedPid">;
@@ -62,6 +66,8 @@ export interface MeetingRecordingEnv {
   extract?: ExtractAudio;
   /** 録る音に選べるアプリ（省けば録音のコマンドに聞く） */
   listApps?: () => Promise<MeetingRecordingApp[]>;
+  /** 話者分離のコマンドを動かすと Mac が作るキャッシュ（省けば ~/Library/Caches/kickoff-diarizer） */
+  diarizerCache?: string;
   /** Darwin のリリース（省けば os.release()。null は Mac でない） */
   darwinRelease?: string | null;
 }
@@ -76,6 +82,8 @@ export interface MeetingRecordingApi {
 
 export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, env: MeetingRecordingEnv): CoreFeature<MeetingRecordingApi> {
   const folder = path.join(k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER);
+  const modelsDir = path.join(k.paths.dataDir, "models", "diarizer");
+  registerDiarizerStorage(deps.storage, { modelsDir, cacheDir: env.diarizerCache ?? path.join(os.homedir(), "Library", "Caches", "kickoff-diarizer") });
   const store = createRecordingStore(k.db);
   const projectOf = (id: number) => deps.projects.store.get(id);
   const publish = (e: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(e);
@@ -106,7 +114,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     writer,
     notes: deps.notes,
     resolve,
-    diarize: env.diarize ?? helperDiarize(env.diarizerHelper ?? null, path.join(k.paths.dataDir, "models", "diarizer")),
+    diarize: env.diarize ?? helperDiarize(env.diarizerHelper ?? null, modelsDir),
     merge: env.merge ?? helperMerge(env.recorderHelper ?? null),
     extract: env.extract ?? helperExtract(env.recorderHelper ?? null),
     voice: deps.voice,

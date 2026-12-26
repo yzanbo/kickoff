@@ -45,6 +45,8 @@ export function realEnv(opts: CoreOptions): CoreEnv {
     // DB ワーカー（Electron のアプリはメインが起動する。渡されなければソースの worker を node ＋ tsx で fork）
     database: { worker: opts.dbWorker ?? (() => forkWorker(devWorkerEntry())), cleanExports: true },
     dbBackup: { workerFile: opts.backupWorker ?? null },
+    // 名前は electron-builder が決める（package.json の name ＋ -updater）。更新を確かめるのは配ったアプリだけ
+    updates: { updaterCache: opts.packaged ? path.join(os.homedir(), "Library", "Caches", "kickoff-updater") : null },
     guard: { sandbox: true, relay: true, self },
   };
 }

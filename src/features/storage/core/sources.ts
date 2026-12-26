@@ -97,6 +97,14 @@ export class StorageSources {
 /** 何もない結果 */
 export const emptyMeasured = (): StorageMeasured => ({ bytes: 0, external: [], errors: 0, freeable_unknown: false, items: {} });
 
+/** 一覧の 1 行（分けず・そのまま消せる行。違うところだけ渡す） */
+export const storageRow = (id: string, label: string, more: Partial<StorageListing["items"][number]> = {}): StorageListing["items"][number] => ({ id, label, facts: [], group: null, blocked: null, command: null, select_alone: false, ...more });
+
+/** 名前の決まった行を、中身のあるものだけ出す一覧（キャッシュ・モデルなど。ID → 名前） */
+export const listMeasured = (labels: Readonly<Record<string, string>>): Required<Pick<StorageSource, "list">> => ({
+  list: (sizes) => ({ items: Object.entries(labels).flatMap(([id, label]) => ((sizes[id]?.bytes ?? 0) > 0 ? [storageRow(id, label)] : [])) }),
+});
+
 /** 1 つの場所を合計に足す（ほかのディスクの分は external へ） */
 export function addPlace(sum: Pick<StorageMeasured, "bytes" | "external" | "errors">, { bytes, errors, disk }: Omit<PlaceUsage, "freeable">): void {
   sum.errors += errors;

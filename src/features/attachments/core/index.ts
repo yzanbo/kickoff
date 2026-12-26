@@ -3,9 +3,11 @@ import path from "node:path";
 import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
+import type { StorageApi } from "@/features/storage/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 import { sweepUnusedUploads } from "./attachmentsCleanup";
+import { uploadStorageSource } from "./storageSource";
 import { UploadStore } from "./uploads";
 import { uploadRoutes, type UploadSourceCheck } from "./routes/uploads";
 import { chatAttachmentsOf } from "./chatAttachments";
@@ -35,8 +37,10 @@ export interface AttachmentsApi {
 export const UPLOADS_FOLDER = "uploads";
 
 /** 添付の置き場と、添付・ツールの結果の画像の表示 */
-export function createAttachments(k: Kernel, deps: { trash: TrashApi; chatStore: () => Pick<ChatStoreDeps, "chats" | "events" | "projects" | "groups"> }, env: AttachmentsEnv): CoreFeature<AttachmentsApi> {
-  const uploads = new UploadStore(env.dir ?? path.join(k.paths.dataDir, UPLOADS_FOLDER));
+export function createAttachments(k: Kernel, deps: { storage: StorageApi; trash: TrashApi; chatStore: () => Pick<ChatStoreDeps, "chats" | "events" | "projects" | "groups"> }, env: AttachmentsEnv): CoreFeature<AttachmentsApi> {
+  const dir = env.dir ?? path.join(k.paths.dataDir, UPLOADS_FOLDER);
+  deps.storage.register(uploadStorageSource(dir));
+  const uploads = new UploadStore(dir);
   // 入力欄に付けたまま送らなかった添付は、どこからも使われないまま 30 日たったら消す（ゴミ箱には入れない）
   deps.trash.addSweepStep(() => sweepUnusedUploads({ store: deps.chatStore(), uploads }));
   const imageDirs: ((project: Project) => string)[] = [];

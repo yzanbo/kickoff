@@ -147,7 +147,10 @@ export async function worktreeRootFor(repo: string, branch: string): Promise<str
   return rootIn(await repoTop(repo), branch);
 }
 
-const rootIn = (top: string, branch: string) => path.join(path.dirname(top), `${path.basename(top)}-worktrees`, branch.replace(/[\\/]+/g, "-"));
+/** Kickoff がワークツリーを置くフォルダ（top はリポジトリの一番上。その隣の <名前>-worktrees） */
+export const worktreesDirOf = (top: string): string => path.join(path.dirname(top), `${path.basename(top)}-worktrees`);
+
+const rootIn = (top: string, branch: string) => path.join(worktreesDirOf(top), branch.replace(/[\\/]+/g, "-"));
 
 /** 決まった置き場所（worktreeRootFor）でない作業場所が使っているブランチと、その作業場所（Git は 1 つのブランチを 2 か所で取り出せない）。作業場所の答える綴りは、ブランチの名前と大文字・小文字が違うことがある（比べるのは branchMatcher） */
 export async function branchesInUse(repo: string, { fresh = false } = {}): Promise<{ branch: string; worktree: GitWorktree }[]> {

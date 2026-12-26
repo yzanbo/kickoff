@@ -8,6 +8,7 @@ import type { Project } from "@shared/projects/types";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { DockerApi } from "@/features/docker/core/index";
 import type { GitApi } from "@/features/git/core/index";
+import type { StorageApi } from "@/features/storage/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { ChatRunPort, MoveBases, TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
@@ -33,6 +34,7 @@ import { allChangesRoutes } from "./routes/allChanges";
 import { cleanupRoutes } from "./routes/cleanups";
 import { createWorktreeRemoval, type WorktreeRemoval } from "./removal";
 import { WorktreeService } from "./service";
+import { worktreeStorageSource, type TasksOfWorktree } from "./storage/storageSource";
 import { worktreeToolGroup, worktreeTurnParts } from "./tools";
 import { registerWorktreeTrash } from "./trash";
 import { externalPlacesOf } from "./trashCopy";
@@ -46,9 +48,12 @@ export type { LinkedRemote };
 export type { RemoteBranchAnswer, RemoteBranchPort } from "./remoteBranches";
 export type { WorktreeCleanups } from "./cleanup";
 export type { WorktreeTerminalsPort } from "./remove";
+export type { TasksOfWorktree } from "./storage/storageSource";
 export { createWorktreeStores, type WorktreeStores } from "./db/stores";
 
 export interface WorktreesDeps {
+  /** 使用容量の登録先 */
+  storage: StorageApi;
   trash: TrashApi;
   /** ルートの :projectId の引き当て */
   projects: Pick<ProjectsApi, "param">;
@@ -91,6 +96,8 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onBeforeRemove" | "o
   useDbConnections(fn: (folder: string) => { id: number; name: string }[]): void;
   /** そのフォルダの内蔵ターミナルを数える・止める関数を受ける（terminal が createTerminal の中で登録する。消す前の確かめと「開いているターミナルも閉じる」） */
   provideTerminals(port: WorktreeTerminalsPort): void;
+  /** ワークツリーにつながるタスクを答える関数を受ける（使用容量の一覧の分け方。タスクは上の機能なので、組み立てがつなぐ） */
+  provideTasks(fn: TasksOfWorktree): void;
 }
 
 /** ワークツリー（作る・一覧・実行環境・後始末と、ブランチの切り替え・コミット・プッシュ・ワークツリーの足し引きの見張り・全変更の数） */
@@ -153,6 +160,8 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     mergeChecks,
     events: worktreeEvents,
   });
+  let tasksOf: TasksOfWorktree = () => [];
+  deps.storage.register(worktreeStorageSource({ projects, users: remover.users, tasksOf: (e) => tasksOf(e) }));
   const aiFinish = new AiWorktreeFinish({ store: { projects, chats, events }, runner: deps.chat.runner, remover, moveBases, remoteBranches });
   // ゴミ箱から戻す: フォルダと git の管理フォルダを元の場所へ戻す（前の形の件は控えから作り直す）。3 日たったら控えの参照を消す
   registerWorktreeTrash(deps.trash, { projects, create, events: worktreeEvents, cleanups, withRepoLock: deps.git.withRepoLock, publish: (e) => k.bus.publish(e) });
@@ -201,6 +210,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       remoteBranches,
       useDbConnections: (fn) => void (connectionsIn = fn),
       provideTerminals: (port) => void (terminalPort = port),
+      provideTasks: (fn) => void (tasksOf = fn),
     },
     aiTools: [worktreeToolGroup(aiFinish)],
     routes: [

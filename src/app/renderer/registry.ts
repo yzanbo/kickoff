@@ -40,6 +40,7 @@ import { contributes as diagnostics } from "@/features/diagnostics/ui/contribute
 import { contributes as dbBackup } from "@/features/dbBackup/ui/contributes";
 import { contributes as folderMove } from "@/features/folderMove/ui/contributes";
 import { contributes as updates } from "@/features/updates/ui/contributes";
+import { contributes as storage } from "@/features/storage/ui/contributes";
 import { contributes as subagents } from "@/features/subagents/ui/contributes";
 import { contributes as queue } from "@/features/queue/ui/contributes";
 import { contributes as projectTrust } from "@/features/projectTrust/ui/contributes";
@@ -60,7 +61,7 @@ import { AI_TOOL_VIEWS } from "@/app/shared/aiToolViews";
  * AI のツールの表示の表（src/app/shared/aiToolViews.ts）は最後。registry.test.ts が網羅を確かめる
  */
 export const registryContributions = () => [
-  ...settings, ...panel, ...palette, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...providerSwitch, ...workplaceMove, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...chatExpiry, ...files, ...aiConfig, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...meetingRecording, ...devices, ...diagnostics, ...dbBackup, ...updates, ...sidebar, ...board, ...folderMove,
+  ...settings, ...panel, ...palette, ...storage, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...providerSwitch, ...workplaceMove, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...chatExpiry, ...files, ...aiConfig, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...meetingRecording, ...devices, ...diagnostics, ...dbBackup, ...updates, ...sidebar, ...board, ...folderMove,
   ...appCommands, settingsItems.item(statusBarModeItem), statusBarItems.item(offlineStatusBarItem), ...AI_TOOL_VIEWS.map((v) => aiToolViews.item(v)),
 ];
 

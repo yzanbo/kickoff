@@ -5,12 +5,14 @@ import type { Kernel } from "@/foundation/core/kernel";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ChildChatsApi } from "@/features/childChats/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
+import type { StorageApi } from "@/features/storage/core/index";
 import { ChatImageService, type ChatImageServiceOptions } from "./chatImageService";
 import { NoteImageService } from "./noteImageService";
 import { createChatImageStore } from "./db/chatImages";
 import { createNoteImageStore } from "./db/noteImages";
 import { chatImageRoutes } from "./routes/chatImages";
 import { noteImageRoutes } from "./routes/noteImages";
+import { imageStorageSource } from "./storageSource";
 
 /** 取ってきた画像を覚えるフォルダ（保存先の image-cache。中はチャットごと、ノートの分は notes の下） */
 export const remoteImageCacheDir = (dataDir: string) => path.join(dataDir, "image-cache");
@@ -32,13 +34,14 @@ export interface RemoteImagesApi {
  */
 export function createRemoteImages(
   k: Kernel,
-  deps: { chat: Pick<ChatApi, "onChatsPurged" | "chatParam">; childChats: ChildChatsApi; projects: Pick<ProjectsApi, "param"> },
+  deps: { storage: StorageApi; chat: Pick<ChatApi, "onChatsPurged" | "chatParam">; childChats: ChildChatsApi; projects: Pick<ProjectsApi, "param"> },
   env: Pick<ChatImageServiceOptions, "fetcher">,
 ): CoreFeature<RemoteImagesApi> {
   const dir = remoteImageCacheDir(k.paths.dataDir);
   const publish = (e: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(e);
   const chatImages = new ChatImageService({ store: createChatImageStore(k.db), dir, publish, fetcher: env.fetcher });
   const noteImages = new NoteImageService({ store: createNoteImageStore(k.db), dir: path.join(dir, "notes"), publish, fetcher: env.fetcher });
+  deps.storage.register(imageStorageSource(dir));
   deps.chat.onChatsPurged((ids) => chatImages.forgetChats(ids));
   // 分岐したチャットには元の返答がそのまま並ぶので、外の画像の表示の許可と覚えた画像も写す
   deps.childChats.onForked((from, to) => chatImages.copyChat(from, to));

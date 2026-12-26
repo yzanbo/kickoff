@@ -70,7 +70,7 @@ export interface StorageKindSummary {
 /** 画面の全体（測っている間・消している間は、SSE の storage のたびに読み直す） */
 export interface StorageOverview {
   kinds: StorageKindSummary[];
-  /** 最後に測り終えた時刻（ISO。1 度も測っていなければ null） */
+  /** 最後に測り終えた時刻（ISO。測っている間は、まだ測り直していないものの前回の時刻。1 度も測っていなければ null） */
   measured_at: string | null;
   removal: StorageRemovalProgress | null;
   notice: StorageNotice | null;

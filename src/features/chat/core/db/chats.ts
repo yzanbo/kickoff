@@ -7,7 +7,7 @@ import { bit, updateRow, type Notify } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
 import { Conflict } from "@/foundation/core/errors";
 import { chatsTable } from "@/features/chat/core/schema";
-import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat } from "./types";
+import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat, type TrashedChat } from "./types";
 import { createChatArchive } from "./chatArchive";
 import { createChatParents } from "./chatParents";
 import { createChatNotes } from "./chatNotes";
@@ -204,6 +204,8 @@ export function createChatStore(
     trashedWith(itemId: string): Chat[] {
       return db.prepare("SELECT * FROM chats WHERE trashed_with = ? ORDER BY id DESC").all(itemId).map(toChat);
     },
+    /** ゴミ箱に入っているチャットの全部の、親とゴミ箱の行 */
+    trashedRows: () => db.prepare("SELECT id, parent_chat_id, trashed_with FROM chats WHERE trashed_with IS NOT NULL").all() as unknown as TrashedChat[],
     /** ゴミ箱に入っているチャットの、ゴミ箱の行の ID（入っていなければ null） */
     trashIdOf(id: number): string | null {
       return (db.prepare("SELECT trashed_with FROM chats WHERE id = ?").get(id) as { trashed_with: string | null } | undefined)?.trashed_with ?? null;

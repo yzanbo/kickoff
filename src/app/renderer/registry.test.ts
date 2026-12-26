@@ -69,8 +69,8 @@ test("設定の項目の名前: どの欄も入る節があり、after を指す
     named.filter((n) => (/\p{Script=Han}/u.test(n.label) && !readsWhole(n.label, n.words)) || !n.words.some((w) => /[a-z]/i.test(w))).map((n) => n.key),
     [],
   );
-  assert.equal(settingsSections.items().length, 29);
-  assert.equal(items.length, 137);
+  assert.equal(settingsSections.items().length, 30);
+  assert.equal(items.length, 138);
 });
 
 test("AI の探すツールに渡す名前（paletteNames.ts）: ツールパネルの画面・設定の節と欄の登録と、id・名前・探す言葉・共通にも出すかがそろう（足した画面・欄を束ね忘れないように）", async () => {

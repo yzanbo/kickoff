@@ -11,12 +11,12 @@ vi.mock("@/features/github/ui/GitHubHtml", () => ({ GitHubHtml: () => null })); 
 // 全部の機能の部品を読み込むので、同じプロセスで続けて流れるファイルのモック（vi.mock）が効くよう、読み込んだものを捨てる
 afterAll(() => vi.resetModules());
 
-test("設定の画面: アプリの節 20 がいまの並びで重ならず、どの節の欄もいまの順と order（節が自分で描く欄は持ち主の settingsNames.ts の …_DRAWN_ITEMS の順に 0 から。⌘K の行もこの order の順）", async () => {
+test("設定の画面: アプリの節 21 がいまの並びで重ならず、どの節の欄もいまの順と order（節が自分で描く欄は持ち主の settingsNames.ts の …_DRAWN_ITEMS の順に 0 から。⌘K の行もこの order の順）", async () => {
   useTestContributions(registryContributions());
   const { settingsItems, settingsSections, settingsSectionsOf } = await import("@/features/settings/ui");
   assert.deepEqual(
     settingsSectionsOf("app").map((s) => s.id),
-    ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "meetingRecording", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"],
+    ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "meetingRecording", "notifications", "terminal", "browser", "mobile", "trash", "storage", "diagnostics", "about"],
   );
   const itemsOf = (scope: string, section: string) =>
     settingsItems
@@ -43,6 +43,7 @@ test("設定の画面: アプリの節 20 がいまの並びで重ならず、�
     "app:browser": "browser.addedExtensions@0 browser.knownExtensions@1 browser.extensionFolder@2",
     "app:mobile": "devices.mobileEnabled@0 devices.openAtLogin@1 devices.tailscale@2 devices.mobileUrl@3 devices.pairing@4 devices.pairedDevices@5",
     "app:trash": "chat-session-cleanup@5 projects-trashed@10 chat-orphan-sessions@30 notes.commonTrash@35 trash-unassigned@40",
+    "app:storage": "storage-usage@0",
     "app:diagnostics": "diagnostics.record@0 diagnostics.alwaysRecorded@1 diagnostics.saveDir@2 diagnostics.recentRecords@3",
     "app:about": "updates.version@0 updates.autoCheck@1 updates.check@2",
     "project:basic": "projects.name@0 projects.folder@1 projects.icon@2 projects.color@3 projects.group@4 notes.noteDir@10",

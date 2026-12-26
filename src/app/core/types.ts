@@ -31,6 +31,7 @@ import type { DatabaseEnv } from "@/features/database/core/index";
 import type { WorkerChannel } from "@/features/database/core/index";
 import type { SelfInfo } from "@/features/guard/core/guard/selfProtection";
 import type { DbBackupEnv } from "@/features/dbBackup/core/index";
+import type { UpdatesEnv } from "@/features/updates/core/index";
 import type { FolderMoveOptions } from "@/features/folderMove/core/index";
 import type { MeetingRecordingEnv, MeetingRecordingHost } from "@/features/meetingRecording/core/index";
 
@@ -157,6 +158,7 @@ export interface CoreEnv {
   /** 暗号化の関数は secretCipher から渡す */
   database: Omit<DatabaseEnv, "secretCipher">;
   dbBackup: DbBackupEnv;
+  updates: UpdatesEnv;
 
   guard: {
     /** AI の Bash の砂場を付けるか */

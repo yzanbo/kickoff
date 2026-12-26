@@ -11,8 +11,8 @@ import { MEASURE_COST, measurePlaces, StorageSources, type StorageSource } from 
 import { createStorageStore } from "./store";
 
 export { clearStorageJob } from "./store";
-export { emptyMeasured, MEASURE_COST, measurePlaces } from "./sources";
-export type { StorageRemoveOutcome, StorageSource } from "./sources";
+export { addPlace, emptyMeasured, listMeasured, MEASURE_COST, measurePlaces, storageRow } from "./sources";
+export type { Measuring, StorageListing, StorageRemoveOutcome, StorageSource } from "./sources";
 
 export interface StorageEnv {
   /** フォルダの使用量を測る補助コマンド（null なら du で測る） */
