@@ -131,6 +131,7 @@ export function EditorTab({
     setOpenFolders((prev) => new Set([...prev, ...parentFolders(path)]));
     void setSelected(line ? { path, line } : { path }, true);
   });
+  // 残す: ほかの画面からの頼みを受け、選んだファイルを保存する
   useEffect(() => {
     if (openFile) revealOpenFile(openFile.path, openFile.line);
   }, [openFile]);

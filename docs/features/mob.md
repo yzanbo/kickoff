@@ -21,14 +21,14 @@
 ## Android のアプリ・iPhone
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| MOB-014 | QR を読んで本体をつなぐ | mobile | M |
+| MOB-014 | QR を読んで本体をつなぐ | mobile | T:lib/pairing,M |
 | MOB-015 | いくつもの本体を切り替える | mobile | M |
 | MOB-016 | チャットの一覧（並びはボードと同じ急ぎの順・先頭は共通・プロジェクトのグループの見出しで畳む） | mobile | T:lib/hostState,lib/closedGroups,lib/hostApi,M |
 | MOB-017 | チャットを読む（子チャットのカード） | mobile | T:childCards |
 | MOB-018 | 送る・伝える・止める | mobile | M |
 | MOB-019 | 承認・質問に答える | mobile | M |
 | MOB-020 | 新しいチャットを始める（上のボタンは共通・作成先を選び直す） | mobile | M |
-| MOB-021 | ターミナルを使う | mobile | M |
+| MOB-021 | ターミナルを使う（切れたら自動でつなぎ直す） | mobile | T:lib/terminalLink,M |
 | MOB-022 | 裏から戻ったら抜けた分を取る | mobile | M |
 | MOB-023 | APK を作って配る | mobile | M |
 | MOB-024 | ノート・子チャット・添付を使う（一部） | 土台:core | M |

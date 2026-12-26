@@ -1,3 +1,4 @@
+import { useUnsavedEntry } from "@/foundation/ui/document/useUnsavedEntry";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Workbook } from "exceljs";
 import { errorMessage } from "@shared/foundation/errors";
@@ -5,7 +6,7 @@ import { baseName } from "@shared/foundation/path";
 import type { NoteArea } from "@shared/notes/areas";
 import { ApiError } from "@/foundation/ui/api/http";
 import type { DocumentStatus } from "@/foundation/ui/document/documentState";
-import { notifyUnsavedChange, registerUnsaved, useUnsavedSurface } from "@/foundation/ui/document/unsaved";
+import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { noteDocKey, noteFileRoot } from "@/features/notes/ui/noteLeave";
 import { applyXlsxInput, xlsxEditText } from "./xlsxCellModel";
@@ -171,16 +172,14 @@ export function useXlsxBook({ projectId, area, path, onRenamed }: { projectId: n
   const surface = useUnsavedSurface("notes");
   const key = noteDocKey(projectId, area, path);
   const root = noteFileRoot(projectId, area);
-  const entry = useLatest({ isDirty, save, discard });
-  useEffect(
-    () =>
-      registerUnsaved({
+  useUnsavedEntry(
+    () => ({
         key,
         surface,
         title: baseName(path),
-        dirty: () => entry.current.isDirty(),
-        save: async () => ((await entry.current.save()) ? { ok: true, hash: base.current } : { ok: false }),
-        discard: () => entry.current.discard(),
+        dirty: () => isDirty(),
+        save: async () => ((await save()) ? { ok: true, hash: base.current } : { ok: false }),
+        discard: () => discard(),
         // ブックの中身は比べられないので、開いた所ごとに別のものとして扱う
         stamp: () => `${openId}:${edits.current}`,
         step: "body",
@@ -188,9 +187,8 @@ export function useXlsxBook({ projectId, area, path, onRenamed }: { projectId: n
         kept: () => false,
         file: { root, path },
       }),
-    [key, surface, root, path, openId],
+    dirty,
   );
-  useEffect(() => notifyUnsavedChange(), [dirty]);
 
   return {
     file,

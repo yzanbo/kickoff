@@ -1,8 +1,7 @@
 // AI の設定で開いているファイルを、未保存の登録簿に出す hook（⌘⇧S・離れる前の確かめ・アプリの終了が数える）
-import { useEffect, useEffectEvent } from "react";
 import type { AiConfigFileContent } from "@shared/aiConfig/types";
 import { stampOf } from "@shared/foundation/leave";
-import { notifyUnsavedChange, registerUnsaved } from "@/foundation/ui/document/unsaved";
+import { useUnsavedEntry } from "@/foundation/ui/document/useUnsavedEntry";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 
 interface Options {
@@ -21,39 +20,34 @@ interface Options {
 }
 
 export function useAiConfigUnsaved({ projectId, worktree, surface, file, dirty, current, save, settleAt, onDiscarded }: Options): void {
-  const now = useEffectEvent(current);
-  const saveNow = useEffectEvent(save);
-  const settle = useEffectEvent((hash: string) => {
-    const { file: open, draft } = current();
-    if (open) settleAt({ ...open, content: draft, hash }, draft);
-  });
-  const discard = useEffectEvent(() => {
-    const { file: open, draft } = current();
-    if (!open) return;
-    settleAt(open, open.content);
-    onDiscarded();
-    return () => {
-      settleAt(open, draft);
-      onDiscarded();
-    };
-  });
-  useEffect(() => {
-    if (!file || file.read_only) return;
+  useUnsavedEntry(() => {
+    if (!file || file.read_only) return null;
     const root = file.scope === "project" ? workplaceKey({ projectId, worktree }) : null;
-    return registerUnsaved({
+    return {
       key: `aiconfig:${projectId}:${file.path}`,
       surface,
       title: file.display_path,
-      dirty: () => now().dirty,
-      save: async () => ((await saveNow()) ? { ok: true, hash: now().file?.hash ?? null } : { ok: false }),
-      discard: () => discard(),
-      settle: (hash) => settle(hash),
-      stamp: () => stampOf(now().draft),
+      dirty: () => current().dirty,
+      save: async () => ((await save()) ? { ok: true, hash: current().file?.hash ?? null } : { ok: false }),
+      discard: () => {
+        const { file: open, draft } = current();
+        if (!open) return;
+        settleAt(open, open.content);
+        onDiscarded();
+        return () => {
+          settleAt(open, draft);
+          onDiscarded();
+        };
+      },
+      settle: (hash) => {
+        const { file: open, draft } = current();
+        if (open) settleAt({ ...open, content: draft, hash }, draft);
+      },
+      stamp: () => stampOf(current().draft),
       step: "body",
       exit: "ask",
       kept: () => false,
       ...(root ? { file: { root, path: file.path } } : {}),
-    });
-  }, [file, projectId, surface, worktree]);
-  useEffect(() => notifyUnsavedChange(), [dirty]);
+    };
+  }, dirty);
 }

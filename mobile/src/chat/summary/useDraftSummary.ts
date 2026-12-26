@@ -1,3 +1,4 @@
+import type { HostSession } from "../../state/hostSession";
 // スマホの入力欄の要約の状態と操作（入力欄 1 つにつき 1 つ）。決まりと店の作りはパソコンと同じ @shared/composer（draftSummaryFlow・summaryStore）。
 // 答えが届いた時に描かれていれば、この欄が 1 回だけ決める。スマホは変換中かを知れないので、頼んでから文が変わっていたら案で待つ（holdIfTyped）。
 // TextInput には ⌘Z がないので、置き換えたら前の文を覚え「元に戻す」を少しの間出す
@@ -49,14 +50,14 @@ export function failureText(e: unknown): string {
 }
 
 export function useDraftSummary({
-  client,
+  session,
   summaryKey,
   provider,
   unknownProvider,
   text,
   setText,
 }: {
-  client: HostApi | null;
+  session: HostSession | null;
   summaryKey: string;
   /** 欄の AI（分からなければ null = 押せない） */
   provider: ProviderId | null;
@@ -65,6 +66,7 @@ export function useDraftSummary({
   text: string;
   setText: (text: string) => void;
 }) {
+  const client = session?.client ?? null;
   const entry = useSyncExternalStore(store.cell.subscribe, () => store.cell.get().get(summaryKey));
   // 選んだ範囲（押せるかを選んだ範囲の長さで決めるため state に持つ）
   const [selection, setSelection] = useState<TextRange>({ start: 0, end: 0 });
@@ -112,13 +114,13 @@ export function useDraftSummary({
     setUndo({ before: current, after: next });
   };
 
-  // 「元に戻す」は少しの間だけ出し、その間に書き換えたら消す（書いた分を前の文で消さない）
+  // 「元に戻す」は少しの間だけ出し、その間に書き換えたら消す（書いた分を前の文で消さない。隠すだけだと、同じ文に打ち直したときにまた出る）
+  if (undo && text !== undo.after) setUndo(null);
   useEffect(() => {
     if (!undo) return;
-    if (text !== undo.after) return setUndo(null);
     const timer = setTimeout(() => setUndo(null), UNDO_NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [undo, text]);
+  }, [undo]);
 
   // 失敗の文は、次に打ったら消す
   const lastText = useRef(text);
@@ -198,7 +200,7 @@ export function useDraftSummary({
   const blockReason = waiting ? null : provider === null ? unknownProvider : summaryBlockReason({ target: summaryTarget(text, selection), askable, providerLabel });
 
   return {
-    client,
+    session,
     entry,
     provider,
     providerLabel,

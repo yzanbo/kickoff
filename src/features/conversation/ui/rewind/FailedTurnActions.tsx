@@ -1,20 +1,20 @@
 import { Brain, ChevronDown, History, RotateCcw } from "lucide-react";
+import { useContext } from "react";
 import { EFFORT_LABELS } from "@shared/settings/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { ProviderIcon } from "@/features/ai/ui";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { usePortValue } from "@/features/chat/ui";
-import { useRewindActions } from "@/features/conversation/ui/rewindContext";
+import { RetryChoicesContext, useRewindActions } from "@/features/conversation/ui/rewindContext";
 
 /**
  * 失敗した作業の終わりの行の下に出す直す操作（いちばん新しい作業が失敗で終わったときだけ）:
  * 続きから再試行・深さを下げて再試行・別のモデルで再試行・巻き戻して再試行（その作業を始めた発言から、同じ文で送り直す。確かめは巻き戻しと同じ）。
- * 選択肢はチャットの画面の変わる様子から読む（チャットの画面の外では出さない）
+ * 選択肢は会話の欄が配る（会話の欄の外では出さない）
  */
 export function FailedTurnActions({ resultId }: { resultId: number }) {
   const actions = useRewindActions();
-  const choices = usePortValue(actions?.choices, (c) => c, null);
+  const choices = useContext(RetryChoicesContext);
   // 別のモデルの一覧（終わりの行はチャット欄の近く（画面の下のほう）にあるので、下に収まらなければボタンの上に開く）
   const menu = useContextMenu();
   if (!actions || !choices || choices.failed.resultId !== resultId) return null;

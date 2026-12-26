@@ -1,6 +1,5 @@
 // 右の欄の DB がチャットごとに残していた保存（chat-<チャット> の tabs・treeOpen・sqlDraft）を、起動のたびに片付ける。
 // ツールパネル（side-）・DB だけの別ウィンドウ（window-）・全 DB（all-）は残す
-import { useEffect } from "react";
 import { clearStoredIds } from "@/foundation/ui/storage";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { storage } from "@/features/database/ui/storage";
@@ -18,9 +17,5 @@ export function cleanupChatDbStorage(): void {
 export const chatDbCleanupHost: AppHost = {
   id: "database.chatSurfaceCleanup",
   windows: "main",
-  useEffect() {
-    useEffect(() => {
-      cleanupChatDbStorage();
-    }, []);
-  },
+  start: cleanupChatDbStorage,
 };

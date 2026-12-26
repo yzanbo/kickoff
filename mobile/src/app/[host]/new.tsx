@@ -1,6 +1,6 @@
 // 新しいチャット（作成先の本体で、作成先の既定の選択で始める。共通なら共通の作業フォルダ）。送る前に作成先をチップで変えられる。
 // 最初の指示の書きかけは本体ごとに端末に残す（作ったら消す）。入力欄の下に要約の行（AI は作成先のプロジェクトの AI）
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { EMPTY_GROUP_LAYOUT, type ProjectGroupLayout } from "@shared/projects/groups";
@@ -11,31 +11,36 @@ import { summaryKeyOf, useDraftSummary } from "../../chat/summary/useDraftSummar
 import { withoutSent } from "../../lib/drafts";
 import { loadProjectGroups } from "../../lib/hostApi";
 import { useHostSession } from "../../state/hosts";
+import { useHostQuery } from "../../state/useHostQuery";
 import { useHostDrafts } from "../../state/drafts";
 import { Button } from "../../ui/Button";
 import { ui } from "../../ui/theme";
+
+const NO_CHOICES: { projects: Project[]; groupLayout: ProjectGroupLayout } = { projects: [], groupLayout: EMPTY_GROUP_LAYOUT };
 
 export default function NewChatScreen() {
   const { host, project } = useLocalSearchParams<{ host: string; project: string }>();
   const router = useRouter();
   const { session } = useHostSession(host);
   const [target, setTarget] = useState(Number(project));
-  const [{ projects, groupLayout }, setChoices] = useState<{ projects: Project[]; groupLayout: ProjectGroupLayout }>({ projects: [], groupLayout: EMPTY_GROUP_LAYOUT });
+  // 作成先の選択肢（読めなくても、URL の作成先でそのまま始められる。グループだけ読めなければ、グループなしの並びで出す）
+  const { projects, groupLayout } = useHostQuery(
+    session,
+    "choices",
+    async (client) => {
+      const [projects, groupLayout] = await Promise.all([client.api("GET /api/projects"), loadProjectGroups(client).catch(() => EMPTY_GROUP_LAYOUT)]);
+      return { projects, groupLayout };
+    },
+    { initial: NO_CHOICES, when: "now" },
+  ).data;
   const [drafts, updateDrafts] = useHostDrafts(host);
   const text = drafts.newChat;
   const setText = (next: string) => updateDrafts((d) => ({ ...d, newChat: next }));
   // 作成先のプロジェクトが読めなければ AI が分からないので、要約は押せない
   const provider = projects.find((p) => p.id === target)?.provider ?? null;
-  const summary = useDraftSummary({ client: session?.client ?? null, summaryKey: summaryKeyOf(host, null), provider, unknownProvider: "作成先のプロジェクトを読めないので、要約に使う AI が分かりません", text, setText });
+  const summary = useDraftSummary({ session, summaryKey: summaryKeyOf(host, null), provider, unknownProvider: "作成先のプロジェクトを読めないので、要約に使う AI が分かりません", text, setText });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 作成先の選択肢（読めなくても、URL の作成先でそのまま始められる。グループだけ読めなければ、グループなしの並びで出す）
-  useEffect(() => {
-    if (!session) return;
-    void Promise.all([session.client.api("GET /api/projects"), loadProjectGroups(session.client).catch(() => EMPTY_GROUP_LAYOUT)])
-      .then(([projects, groupLayout]) => setChoices({ projects, groupLayout }))
-      .catch(() => {});
-  }, [session]);
   const start = async () => {
     if (!session) return;
     setBusy(true);

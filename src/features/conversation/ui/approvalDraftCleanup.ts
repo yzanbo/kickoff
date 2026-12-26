@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { readApprovals, subscribeApprovals } from "@/features/chat/ui";
 import { pruneStoredApprovalDrafts } from "./approvals/approvalDraftStore";
 
@@ -8,13 +7,11 @@ import { pruneStoredApprovalDrafts } from "./approvals/approvalDraftStore";
  * 一覧がまだ届いていない間は消さない（届く前の空の一覧で、残すべき書きかけまで消さないように）。
  * チャットが消えたときの片付けは、chat の chatDrafts に登録したもの（contributes.ts）
  */
-export function useDraftCleanup() {
-  useEffect(() => {
-    const prune = () => {
-      const list = readApprovals();
-      if (list) pruneStoredApprovalDrafts(new Set(list.map((a) => a.id)));
-    };
-    prune();
-    return subscribeApprovals(prune);
-  }, []);
+export function startApprovalDraftCleanup() {
+  const prune = () => {
+    const list = readApprovals();
+    if (list) pruneStoredApprovalDrafts(new Set(list.map((a) => a.id)));
+  };
+  prune();
+  return subscribeApprovals(prune);
 }

@@ -1,5 +1,5 @@
 // 裏に回しても止めない会話の欄（keepAlive）
-import { createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 /**
  * 会話の欄を止めない理由: 音声モード・音声入力の録音と文字起こし・添付のアップロード・送信待ちの書き直し・預かった指示の書き直し。
@@ -81,4 +81,10 @@ export function useKeepAliveHold(reason: KeepAliveReason): (on: boolean) => void
   return useCallback((on: boolean) => {
     if (chatId !== null) keepAlive.set(chatId, owner, reason, on);
   }, [chatId, owner, reason]);
+}
+
+// on の間だけ理由を立てる
+export function useKeepAliveWhile(reason: KeepAliveReason, on: boolean): void {
+  const hold = useKeepAliveHold(reason);
+  useEffect(() => hold(on), [hold, on]);
 }

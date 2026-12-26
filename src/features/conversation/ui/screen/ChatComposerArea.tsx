@@ -1,5 +1,4 @@
 import { MessageSquarePlus, MessagesSquare } from "lucide-react";
-import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { isBusyPhase, type ChatLive } from "@shared/chat/chatLive";
 import { isUnplaced } from "@shared/chat/reservation";
@@ -129,8 +128,6 @@ export function ChatComposerArea({
   // 起動したときの再開の確かめ: 送信待ちを聞いていれば送信待ちの上に、作業の途中で止まったことだけなら入力欄の上に出す
   const resume = live.restart_resume;
   const queuedList = <QueuedMessages queue={live.queue} busy={busy} childChats={!noteOrArchived} resume={resume?.queued ? resume : null} />;
-  // 外の入力欄（ノートの下）にも、送信待ちがあるかを知らせる（あれば、チャット欄と同じく送るものを送信待ちに足す）
-  useEffect(() => portal?.onQueued(queued), [portal, queued]);
   return (
     <div className="chat-composer">
       {/*

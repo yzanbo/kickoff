@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Attachment } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 import { storage } from "@/features/conversation/ui/storage";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -49,9 +50,7 @@ export function ReadingPrompt({
     if (!el || expanded) return;
     const measure = () => setOverflowing(el.scrollWidth > el.clientWidth + 1 || text.includes("\n"));
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    return observeSize(el, measure);
   }, [text, expanded]);
   // 回答は、たたんでいる間は質問の文を隠しているので、いつも全文を開ける
   const canExpand = overflowing || (answers?.length ?? 0) > 0;

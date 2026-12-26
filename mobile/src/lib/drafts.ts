@@ -53,11 +53,13 @@ export function withChatText(d: HostDrafts, chatId: number, text: string): HostD
 
 const isBlankQuestion = (q: QuestionDraft) => Object.values(q.picked).every((l) => l.length === 0) && Object.values(q.other).every((t) => t === "");
 
-/** 質問の書きかけを変える（null・何も選んでいない・書いていないなら消す） */
+/** 質問の書きかけを変える（null・何も選んでいない・書いていないなら消す。変わらなければ同じもの） */
 export function withQuestion(d: HostDrafts, chatId: number, approvalId: string, q: QuestionDraft | null): HostDrafts {
   const key = String(chatId);
+  const kept = q && !isBlankQuestion(q) ? q : null;
+  if (!kept && !d.questions[key]?.[approvalId]) return d;
   const { [approvalId]: _old, ...others } = d.questions[key] ?? {};
-  const byApproval = q && !isBlankQuestion(q) ? { ...others, [approvalId]: q } : others;
+  const byApproval = kept ? { ...others, [approvalId]: kept } : others;
   const { [key]: _chat, ...restChats } = d.questions;
   return { ...d, questions: Object.keys(byApproval).length > 0 ? { ...restChats, [key]: byApproval } : restChats };
 }

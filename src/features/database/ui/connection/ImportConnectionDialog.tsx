@@ -1,5 +1,5 @@
 import "./ImportConnectionDialog.css";
-import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { DB_ENGINE_LABELS, DB_ENVIRONMENT_LABELS, DB_ENVIRONMENTS, DB_IMPORT_SOURCE_LABELS, type DbConnection, type DbEnvironment, type DbImportCandidate } from "@shared/database/types";
 import { dbApi } from "@/features/database/ui/api";
 import { errorText, useQuery } from "@/foundation/ui/query";
@@ -30,22 +30,15 @@ export function ImportConnectionDialog({
   onClose: () => void;
 }) {
   const found = useQuery(["ImportConnectionDialog.found", projectId], () => dbApi("GET /api/projects/:projectId/db-connections/import", { params: { projectId } }), { keepPrevious: true });
-  const [picks, setPicks] = useState<Record<string, ImportChoice>>({});
+  // 初めの選びから直した分だけ（案の鍵ごと）
+  const [edited, setEdited] = useState<Record<string, Partial<ImportChoice>>>({});
   const action = useAction<"submit">();
   const list = found.data && preselect ? withPreselect(found.data, preselect) : (found.data ?? []);
+  const picks: Record<string, ImportChoice> = found.data ? Object.fromEntries(list.map((c) => [c.key, { ...firstChoiceOf(c, preselect ?? null), ...edited[c.key] }])) : {};
   // 書きかけは黙って消さない。取り込んでいる間も閉じない（失敗の文を出す所がなくなる）
   const { ref: dialogRef, ...dialog } = useModalDialog({ onClose, closeOnBackdrop: !isImportWritten(list, picks, preselect ?? null) && action.busy === null });
 
-  // 届いたら、初めの選びで始める
-  const startPicks = useEffectEvent(() => {
-    if (!found.data) return;
-    setPicks(Object.fromEntries(list.map((c) => [c.key, firstChoiceOf(c, preselect ?? null)])));
-  });
-  useEffect(() => {
-    startPicks();
-  }, [list]);
-
-  const update = (key: string, patch: Partial<ImportChoice>) => setPicks((p) => ({ ...p, [key]: { ...p[key], ...patch } }));
+  const update = (key: string, patch: Partial<ImportChoice>) => setEdited((p) => ({ ...p, [key]: { ...p[key], ...patch } }));
   const chosen = list.filter((c) => picks[c.key]?.on && picks[c.key].name.trim());
 
   const submit = async (e: FormEvent) => {

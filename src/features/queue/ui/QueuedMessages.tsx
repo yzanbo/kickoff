@@ -1,5 +1,6 @@
 import "./QueuedMessages.css";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 import type { ChatLive, QueueState } from "@shared/chat/chatLive";
 import { isGatedMessage } from "@shared/chat/queueActions";
 import { isMoveRow, reservedRowOf } from "@shared/chat/reservation";
@@ -99,11 +100,17 @@ export function QueuedMessages({
   // 書き直す欄（いくつでも同時に開ける。指示ごとに書いている途中の文を持つ）
   const edit = useQueuedEdits(chatId, messages, listRef, c, { active: !collapsed });
   // 一覧の高さが上限を超えたか（超えたときだけ「すべて表示」を出す。すべて出している間は「縮める」を出したまま）
-  useLayoutEffect(() => {
+  const measureOverflow = useEffectEvent(() => {
     const el = listRef.current;
     setOverflowing(Boolean(el && !expanded && el.scrollHeight > el.clientHeight + 1));
-  }, [messages, edit.edits, collapsed, expanded, resize.size]);
+  });
+  useLayoutEffect(() => {
+    measureOverflow();
+  }, [messages, edit.edits, edit.editHeight, collapsed, expanded, resize.size]);
   const shape = queuedShape(messages.length, sending.length, busy, stops);
+  // 幅が変わって行が折り返したときも測り直す
+  const listShown = shape === "list" && !collapsed;
+  useEffect(() => (listShown && listRef.current ? observeSize(listRef.current, () => measureOverflow()) : undefined), [listShown]);
   // 空のときは出さない。いまの作業が終わったら止める印だけがあれば、その予定の 1 行だけ出す
   if (shape !== "list") return shape === "pause" ? <QueuedPauseNotice compact={compact} onCancel={() => void c.run({ op: "set_stops", stops: [] })} /> : null;
   const reserved = collapsed ? reservedRowOf(messages) : null;

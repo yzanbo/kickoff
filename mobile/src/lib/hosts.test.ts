@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { HostRegistry, hostNameOf, type HostRecord, type SecretStore } from "./hosts";
+import { HostRegistry, hostNameOf, planLinks, type HostRecord, type SecretStore } from "./hosts";
 
 function memoryStore(): SecretStore & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -39,4 +39,30 @@ test("HostRegistry: 本体ごとに足し、トークンは別のキーに置く
 test("hostNameOf: URL のホスト名の最初の「.」より前", () => {
   assert.equal(hostNameOf("https://mac.tailnet.ts.net:8443"), "mac");
   assert.equal(hostNameOf("bad"), "bad");
+});
+
+test("HostRegistry: 一覧に書けなければ、トークンも元に戻して失敗する（初めての本体なら残さない）", async () => {
+  const store = memoryStore();
+  const hosts = new HostRegistry(store);
+  await hosts.add(record("mac-1", "https://mac.ts.net"), "前");
+  const write = store.setItemAsync;
+  store.setItemAsync = async (k, v) => (k === "kickoff.hosts" ? Promise.reject(new Error("書けません")) : write(k, v));
+  await assert.rejects(hosts.add(record("mac-1", "https://mac.ts.net"), "新"), /書けません/);
+  await assert.rejects(hosts.add(record("win-2", "https://win.ts.net"), "新"), /書けません/);
+  assert.deepEqual([await hosts.token("mac-1"), await hosts.token("win-2")], ["前", null]);
+});
+
+test("planLinks: 外した本体は止め、新しい本体と、URL かトークンの替わった本体だけをつなぎ、ほかはそのまま使う", () => {
+  const host = (host_id: string, token: string | null, url = "https://h") => ({ host_id, url, token });
+  const now = new Map(["same", "token", "url", "locked", "gone"].map((id) => [id, { url: "https://h", token: "t" }]));
+  const plan = planLinks([host("same", "t"), host("token", "新"), host("url", "t", "https://other"), host("locked", null), host("new", "t"), host("noToken", null)], now);
+  assert.deepEqual(plan.gone, ["gone"]);
+  assert.deepEqual(
+    plan.open.map((o) => [o.hostId, o.access.url, o.access.token]),
+    [
+      ["token", "https://h", "新"],
+      ["url", "https://other", "t"],
+      ["new", "https://h", "t"],
+    ],
+  );
 });

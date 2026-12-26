@@ -1,6 +1,6 @@
 // チャットごとの書きかけの持ち主（拡張点 chatDrafts）と、消えたチャットの書きかけの片付け。
 // 書きかけは入力欄・送信待ち・会話の欄などの上の機能が別々に残すので、それぞれが登録し、消す時機はここで 1 つにそろえる
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
 import { findGoneChats } from "@shared/chat/goneChats";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
@@ -16,13 +16,15 @@ export interface ChatDraftOwner {
   families: readonly SettingFamily<unknown>[];
   /** そのチャットの書きかけを消す（なければ何もしない） */
   forget(chatId: number): void;
+  /** false なら、残っていても「書きかけのあるチャット」（useDraftedChatIds）に数えない（省けば数える） */
+  marks?: boolean;
 }
 
 export const chatDrafts = definePoint<ChatDraftOwner>("chatDrafts", { key: (o) => o.id });
 
 /** 書きかけの残っているチャット（番号の小さい順） */
-function draftedChatIds(): number[] {
-  const ids = chatDrafts.items().flatMap((o) => o.families.flatMap((f) => storedIds(f).map((id) => Number.parseInt(id, 10))));
+function draftedChatIds(owners: readonly ChatDraftOwner[] = chatDrafts.items()): number[] {
+  const ids = owners.flatMap((o) => o.families.flatMap((f) => storedIds(f).map((id) => Number.parseInt(id, 10))));
   return [...new Set(ids)].filter((id) => id > 0).sort((a, b) => a - b);
 }
 
@@ -60,19 +62,17 @@ export function startChatDraftCleanup({ sweeps }: { sweeps: boolean }): () => vo
   return () => offs.forEach((off) => off());
 }
 
-function useChatDraftCleanup() {
-  useEffect(() => startChatDraftCleanup({ sweeps: !isPopoutWindow() }), []);
-}
+export const chatDraftCleanupHost: AppHost = { id: "chat.draftCleanup", windows: "both", start: () => startChatDraftCleanup({ sweeps: !isPopoutWindow() }) };
 
-export const chatDraftCleanupHost: AppHost = { id: "chat.draftCleanup", windows: "both", useEffect: useChatDraftCleanup };
+const markingOwners = () => chatDrafts.items().filter((o) => o.marks !== false);
 
 function subscribeDrafts(listener: () => void): () => void {
-  const offs = chatDrafts.items().flatMap((o) => o.families.map((f) => subscribeFamily(f, listener)));
+  const offs = markingOwners().flatMap((o) => o.families.map((f) => subscribeFamily(f, listener)));
   return () => offs.forEach((off) => off());
 }
 
 /** 書きかけの残っているチャット（書いた・消したら描き直す） */
 export function useDraftedChatIds(): ReadonlySet<number> {
-  const key = useSyncExternalStore(subscribeDrafts, () => draftedChatIds().join(","));
+  const key = useSyncExternalStore(subscribeDrafts, () => draftedChatIds(markingOwners()).join(","));
   return new Set(key === "" ? [] : key.split(",").map(Number));
 }

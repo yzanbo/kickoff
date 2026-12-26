@@ -35,6 +35,9 @@ export interface HostAccess {
   token: string;
 }
 
+/** 同じ道か（違えば、つながりを作り直す） */
+export const sameAccess = (a: HostAccess, b: HostAccess): boolean => a.url === b.url && a.token === b.token;
+
 /** 頼みに付ける見出し（トークンと API の版） */
 export const authHeaders = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}`, [API_VERSION_HEADER]: String(APP_API_VERSION) });
 

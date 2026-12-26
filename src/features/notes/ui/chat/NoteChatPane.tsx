@@ -104,7 +104,6 @@ export function NoteQuickSlot({
               onHide={() => layout.setQuickHidden(true)}
               chipsRef={layout.setChipsHost}
               queueRef={layout.setQueueHost}
-              queued={layout.queued}
               draftRestrictions={draftRestrictions}
             />
           </PageVisible>

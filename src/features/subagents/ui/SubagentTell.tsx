@@ -12,12 +12,13 @@ import { storage } from "./storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
-import { Composer, composerKeys, settingDraft, type SendWhen, useQueueMode } from "@/features/composer/ui";
+import { Composer, composerKeys, type SendWhen, useQueueMode } from "@/features/composer/ui";
 import { ChatProviderContext, useChatOptions, useFeatureBlock } from "@/features/ai/ui";
 import { openCreatedChild, turnsApi } from "@/features/chat/ui";
 import type { SubagentsView } from "./subagentsContext";
 import { subagentsKeys } from "./keys";
 import { askInNewChild } from "./askInNewChild";
+import { tellDraftOf } from "./tellDraft";
 
 type AskMode = "relay" | "child";
 
@@ -37,7 +38,7 @@ const ASK_MODE_HELP: Record<AskMode, string> = {
  *   終わったサブエージェントに伝えると、終わったところから再開する（案内に出す）。
  * - 子チャットで聞く: サブエージェントの会話の記録（コアが Claude Code の記録から読む）を添付にした子チャットを作って聞く（askInNewChild）。
  *   メインエージェントにもサブエージェント本人にも伝わらず、メインエージェントが作業中でもすぐ送る。作った子チャットは設定の「子チャットを作ったとき」で開く。
- * 書きかけの文はサブエージェントごとに残す（storage.settings.tellDraft。送り先によらず共通）。Claude Code がサブエージェントの ID を知らせていなければどちらも送れないので、その旨を出す。
+ * 書きかけの文と添付はサブエージェントごとに残す（tellDraftOf。送り先によらず共通）。Claude Code がサブエージェントの ID を知らせていなければどちらも送れないので、その旨を出す。
  * 入力欄はチャット欄と同じ形にそろえ、効くものだけを出す: 定型文の列・ほかのチャットの参照はどちらでも。伝えるときは、メインエージェントの作業中に いま / あとで
  * （チャット欄と同じ composer:queue-mode。あとで = メインのチャットの送信待ちに伝える文を入れる）。子チャットで聞くときは、モデル・深さ・権限・ファスト（作る子チャットに効かせる。
  * 初めは設定どおりの既定）。伝えるときのモデルなど（サブエージェントのモデルはメインエージェントが起動したときに決まり、変えられない）とコンテキストのメーター
@@ -111,7 +112,7 @@ export function SubagentTellComposer({ entry, view, autoFocus, onSent }: { entry
           }}
           // 子チャットで聞くときだけ、作る子チャットのモデルなどを選ぶ
           options={child ? options : undefined}
-          draft={settingDraft(storage.settings.tellDraft(`${view.chatId}:${entry.key}`))}
+          draft={tellDraftOf(view.chatId, entry.key)}
         />
       </ChatProviderContext.Provider>
     </>

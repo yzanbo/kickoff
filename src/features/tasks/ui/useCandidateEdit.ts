@@ -72,16 +72,15 @@ export function useCandidateEdit({ projectId, visible, screen, view, menu, showC
 
   // 書いている行が一度出たあとで出なくなったら（⌘K でほかのタスクを開いた・消された・親のフォルダの名前が変わった）片付ける。戻ってきたときに欄が開いたまま残らないように。
   // 「一度出たあとで」とするのは、作った直後に、一覧・タブ・検索の文がそろって描かれる前の 1 回で片付けないため。開く入口の側には書かない（入口が増えても直さなくてよい）
-  const seenId = useRef(0);
-  useEffect(() => {
-    if (!edit) return;
-    if (shown) seenId.current = edit.id;
-    if (edit.projectId !== projectId || (shown === false && seenId.current === edit.id)) setEdit(null);
-  }, [edit, shown, projectId]);
+  const [seenId, setSeenId] = useState(0);
+  if (edit && shown && seenId !== edit.id) setSeenId(edit.id);
+  if (edit && (edit.projectId !== projectId || (shown === false && seenId === edit.id))) setEdit(null);
   // 一覧から離れたら、スクロールとピントを待つのもやめる
-  useEffect(() => {
+  const [place, setPlace] = useState({ away, projectId });
+  if (place.away !== away || place.projectId !== projectId) {
+    setPlace({ away, projectId });
     if (away) setReveal(null);
-  }, [away, projectId]);
+  }
 
   const begin = (kind: CandidateKind, path: string, created: boolean) => {
     lastId.current += 1;

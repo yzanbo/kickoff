@@ -32,7 +32,7 @@ export function Composer({ hostId, chatId, running, stopping, onSend, onTell, on
   const text = drafts.chats[String(chatId)] ?? "";
   const setText = (next: string) => updateDrafts((d) => withChatText(d, chatId, next));
   const { session } = useHostSession(hostId);
-  const summary = useDraftSummary({ client: session?.client ?? null, summaryKey: summaryKeyOf(hostId, chatId), provider, unknownProvider: "チャットを読み込んでいます", text, setText });
+  const summary = useDraftSummary({ session, summaryKey: summaryKeyOf(hostId, chatId), provider, unknownProvider: "チャットを読み込んでいます", text, setText });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run = async (name: string, fn: () => Promise<void>, clear = true) => {

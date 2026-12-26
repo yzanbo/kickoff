@@ -9,7 +9,7 @@ import { type Route } from "@/foundation/ui/navigation/router";
 /**
  * 通知（チャットの完了・失敗・回答待ち・CI の失敗）を出すかはコアが決める（src/features/notifications/core/center.ts。だれも見ていなければ、
  * この Mac の通知とつないだ端末のプッシュへ）。画面がするのは 2 つだけ: いま見ているものをコアに知らせる（ここの useViewingReport）と、
- * Mac の通知が押されたら、そのチャット・CI の実行を開く（notificationClicks.ts の useNotificationTargets）。
+ * Mac の通知が押されたら、そのチャット・CI の実行を開く（notificationClicks.ts の startNotificationClicks）。
  * ブラウザで開いた画面の通知は、Web Push を作るまで出さない
  */
 

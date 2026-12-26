@@ -1,8 +1,8 @@
 import { Check, ChevronRight, GitBranch } from "lucide-react";
-import { useEffect, useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import { workplaceMoveApi } from "./api";
 import { MenuFlyout, useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
+import { useQuery } from "@/foundation/ui/query";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { useWorkplaceChoices } from "./WorkplaceMoveChip";
 import { moveChatWorkplace, workplaceMoveBlock } from "./moveWorkplace";
@@ -29,23 +29,16 @@ export function WorkplaceMoveItem({ chat, onDone }: { chat: Chat; onDone: () => 
   );
 }
 
+/** 片付けを予約したワークツリーが、まだ分からない・読めない */
+const NONE_RESERVED: string[] = [];
+
 /**
  * 「作業場所を変更」の横に開く、移す先の一覧: 本体・いまあるワークツリー・新しいワークツリー…。
  * いまの作業場所にチェック、片付けを予約したワークツリーは押せない（理由を説明に）。選ぶと確かめてから移す予約をする（moveChatWorkplace）
  */
 function WorkplacePickFlyout({ anchor, chat, onDone, onBack }: { anchor: HTMLElement; chat: Chat; onDone: () => void; onBack: () => void }) {
-  const [reserved, setReserved] = useState<string[]>([]);
-  useEffect(() => {
-    let alive = true;
-    workplaceMoveApi("GET /api/chats/:chatId/workplace", { params: { chatId: chat.id } }).then(
-      (c) => alive && setReserved(c.reserved),
-      () => {},
-    );
-    return () => {
-      alive = false;
-    };
-  }, [chat.id]);
-  const choices = useWorkplaceChoices(chat, reserved);
+  const workplace = useQuery(["chatWorkplace", chat.id], () => workplaceMoveApi("GET /api/chats/:chatId/workplace", { params: { chatId: chat.id } }));
+  const choices = useWorkplaceChoices(chat, workplace.data?.reserved ?? NONE_RESERVED);
   const pick = (value: string) => {
     onDone();
     void choices.resolve(value).then((picked) => {

@@ -52,6 +52,8 @@ export function useVoiceMode({
   const [muted, setMuted] = useState(false);
   const [delivery, setDelivery] = useSetting(storage.settings.modeDelivery);
   const session = useRef<VoiceSession | null>(null);
+  // 準備を確かめている start（止めた・画面を閉じたら null。押し直したら新しいほう）
+  const starting = useRef<symbol | null>(null);
   const [levels] = useState(createLevelChannel);
   const latest = useLatest({ replies, busy, send, fill, settings, speechEnabled, delivery });
   // 音声モードの間は、タブを裏に回しても会話の欄を止めない（裏でも聞き続け、届いた返答を読み上げる。止めると下の片付けで終わる）
@@ -63,10 +65,19 @@ export function useVoiceMode({
 
   async function start({ readAll = false }: { readAll?: boolean } = {}) {
     if (session.current) return;
+    const mine = Symbol("start");
+    starting.current = mine;
     // 準備を確かめている間にタブを裏に回しても止めないよう、待つ前に立てる
     hold(true);
     // 準備ができていなければ、設定を開いて案内する
-    if (!(await ensureVoiceReady(status))) return hold(false);
+    const ready = await ensureVoiceReady(status, { wanted: () => starting.current === mine });
+    // 待つ間に止めた・画面を閉じたら始めない（始めると、止める相手のいないままマイクが開く）。押し直したなら、あとの start に任せる
+    if (starting.current !== mine) {
+      if (starting.current === null && !session.current) hold(false);
+      return;
+    }
+    starting.current = null;
+    if (!ready) return hold(false);
     setError(null);
     setHeard(null);
     setMuted(false);
@@ -98,6 +109,7 @@ export function useVoiceMode({
 
   function stop() {
     if (draft) disarmVoiceHandoff();
+    starting.current = null;
     session.current?.stop();
     session.current = null;
     hold(false);
@@ -116,6 +128,7 @@ export function useVoiceMode({
     return () => {
       // 受け取ってすぐ作り直された（StrictMode など）なら、作り直したチャット欄に引き継ぎ直す
       if (mounted.resumedAt !== null && mounted.chatId !== undefined && Date.now() - mounted.resumedAt < RETURN_MS) returnVoiceHandoff(mounted.chatId);
+      starting.current = null;
       session.current?.stop();
       session.current = null;
       // 新しいチャットを閉じた（送ってチャットができたときは、閉じる前に引き継ぎ先を決めている）

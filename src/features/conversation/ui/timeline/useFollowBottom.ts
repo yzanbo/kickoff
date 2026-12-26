@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
+import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 import { fromInnerOverlay } from "@/foundation/ui/lib/overlays";
 import { scrollsUpKey, snapTarget } from "@/features/chat/ui";
@@ -14,10 +15,7 @@ import type { TimelineScroll } from "./timelineScroll";
  * スクロールし終えたら（scrollend・スクロールバーを離した）settle を呼ぶ（上へ戻している途中の印を外し、一番下の近くならまた付いていく）
  */
 export function useFollowBottom(scroll: TimelineScroll, inner: RefObject<HTMLElement | null>, settle: (el: HTMLElement) => void) {
-  const settleRef = useRef(settle);
-  useLayoutEffect(() => {
-    settleRef.current = settle;
-  });
+  const settleRef = useLatest(settle);
   useLayoutEffect(() => {
     const el = scroll.ref.current;
     const content = inner.current;
@@ -56,7 +54,7 @@ export function useFollowBottom(scroll: TimelineScroll, inner: RefObject<HTMLEle
       el.removeEventListener("pointerdown", onPointerDown);
       el.removeEventListener("scrollend", onScrollEnd);
     };
-  }, [scroll, inner]);
+  }, [scroll, inner, settleRef]);
 }
 
 /** ホイールを回した所が、流れの中のまだ上へ動ける欄（サブエージェントの手順の欄・出力の欄など）の中か（そちらが動くので、流れは動かない） */

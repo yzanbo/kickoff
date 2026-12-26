@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { LoginItemState } from "@shared/foundation/ipc";
 import { useAction } from "@/foundation/ui/hooks/useAction";
+import { useQuery } from "@/foundation/ui/query";
 import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { loginItemState, setLoginItem as saveLoginItem } from "@/features/devices/ui/native";
@@ -34,13 +34,9 @@ function useOnBattery(): boolean {
  */
 export function useMobileSwitches() {
   const settings = useAppSettings().data;
-  const [loginItem, setLoginItem] = useState<LoginItemState | null>(null);
+  const { data: loginItem = null, setData: setLoginItem } = useQuery("useMobileSwitches.loginItem", loginItemState);
   const onBattery = useOnBattery();
   const action = useAction<"mobile" | "login">();
-
-  useEffect(() => {
-    void loginItemState().then(setLoginItem);
-  }, []);
 
   const setLogin = (open: boolean) => action.run("login", async () => setLoginItem(await saveLoginItem(open)));
 

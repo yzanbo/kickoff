@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLatest } from "./useLatest";
 
 /** 要素の大きさ（枠を含む。ResizeObserver の borderBoxSize） */
 export interface ElementSize {
@@ -97,9 +97,6 @@ export const observeSize = shared.observeSize;
  * （要素が替わったら見張り直す）。listener は描くたびに替わってよい（いつも最新のものを呼ぶ）
  */
 export function useSizeObserver<E extends Element>(listener: SizeListener): (el: E | null) => (() => void) | undefined {
-  const latest = useRef(listener);
-  useLayoutEffect(() => {
-    latest.current = listener;
-  });
+  const latest = useLatest(listener);
   return (el: E | null) => (el ? observeSize(el, (size, target) => latest.current(size, target)) : undefined);
 }

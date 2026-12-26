@@ -11,8 +11,6 @@ export interface ChipsPortal {
   target: HTMLElement | null;
   /** 送信待ちを描く先の要素（外の入力欄のすぐ上。まだ描いていなければ null） */
   queueTarget: HTMLElement | null;
-  /** 送信待ちがあるかを知らせる（外の入力欄も、チャット欄と同じく送信待ちがあれば送信待ちに足す） */
-  onQueued: (queued: boolean) => void;
   /** チャットの画面を見せる（ノートのチャットの欄を開く） */
   reveal: () => void;
 }

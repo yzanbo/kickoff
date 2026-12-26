@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { baseName } from "@shared/foundation/path";
 import type { NoteArea } from "@shared/notes/areas";
-import { registerUnsaved, useUnsavedSurface } from "@/foundation/ui/document/unsaved";
-import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
+import { useUnsavedEntry } from "@/foundation/ui/document/useUnsavedEntry";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { noteDocKey } from "@/features/notes/ui/noteLeave";
 import { noteTitle } from "@/features/notes/ui/notePaths";
@@ -39,7 +39,11 @@ export function useNoteTitle({
     settled.current = null;
     setTitleState(next);
   };
-  useEffect(() => setTitleState(savedTitle), [savedTitle]);
+  const [shownTitle, setShownTitle] = useState(savedTitle);
+  if (shownTitle !== savedTitle) {
+    setShownTitle(savedTitle);
+    setTitleState(savedTitle);
+  }
   const changed = titleChanged({ title, savedTitle });
   /** 題名が変わっていれば名前を変える（変えられたかを返す） */
   const saveTitle = async (): Promise<boolean> => {
@@ -55,17 +59,15 @@ export function useNoteTitle({
   };
   // ⌘S・保存のボタン: 中身を保存してから、題名が変わっていれば名前を変える（保存できたかを返す）
   const saveDoc = async () => (await save()) && saveTitle();
-  const savable = useLatest({ title, savedTitle, saveTitle });
   const surface = useUnsavedSurface("notes");
-  useEffect(
-    () =>
-      registerUnsaved({
+  useUnsavedEntry(
+    () => ({
         key: noteDocKey(projectId, area, path),
         surface,
         title: baseName(path),
-        ...noteTitleEntry(() => savable.current, settled, { show: setTitleState, rewrite: setTitle }),
+        ...noteTitleEntry(() => ({ title, savedTitle, saveTitle }), settled, { show: setTitleState, rewrite: setTitle }),
       }),
-    [projectId, area, path, surface],
+    changed,
   );
   return { title, setTitle, savedTitle, titleChanged: changed, saveDoc, saveNow: () => void saveDoc() };
 }

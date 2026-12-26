@@ -5,7 +5,7 @@ Android から Tailscale 経由で本体（Mac の Kickoff）のチャットを�
 ## 地図
 - `src/app/`: 画面（Expo Router。1 ファイル = 1 画面。画面でないものは外へ）
 - `src/lib/`: 純粋な関数（API `hostApi.ts`・SSE `sse.ts`・つながり `connection.ts`・版 `version.ts`）
-- `src/state/`（本体ごとのつながり・本体の一覧・プッシュ）・`src/chat/`（会話の部品。決まりは `src/chat/AGENTS.md`）・`src/ui/colors.ts`
+- `src/state/`（本体ごとのつながり・読み込み・書きかけ・プッシュ）・`src/chat/`（会話の部品）。決まりは、それぞれの `AGENTS.md`。`src/ui/colors.ts`
 
 ## 決まり
 - 別の npm のまとまり（`package.json`・`node_modules` も別。React の版・依存が違うので混ぜない）。本体からは import しない。
@@ -13,7 +13,7 @@ Android から Tailscale 経由で本体（Mac の Kickoff）のチャットを�
 - パソコンと同じ決まりは `@shared` の関数を使い、写さない（書いている途中の返答・作業場所の区切り・数式・図・信頼の確かめ。図は `collectVisuals`・`planVisualBindings` で未知ラッパー置換・末尾フォールバックの「描いた AI は不明」・60 件範囲外の `update_visual` 確定題名表示・サブエージェント図非表示を揃える）。
 - 数式・Mermaid のページ（`src/lib/richPages.ts`）は CDN から本体のスクリプトだけを読み、画像は data: と blob: だけ。スクリプト・判定・守りの設定（`MERMAID_SAFE_CONFIG`）・マクロ・整えはパソコンと同じ（`@shared/foundation/mermaidResources`・`mermaidSvg`・`math`）。
 - 数式・図の中のリンクは WebView で開かず、ページが知らせ（`LINK_MESSAGE`）、パソコンと同じ文（`linkConfirmMessage`）を `Alert` で毎回確かめて OS で開く（コアの一覧を読まないため）。
-- 書きかけ（チャット欄・新しいチャット・質問）は本体ごとに `src/state/drafts.ts` へ（裏に回ったら書き出す。パソコンとは同期しない。つながるたびに、もうないチャットの分を消す）。
+- 書きかけ（チャット欄・新しいチャット・質問）は本体ごとに `src/state/drafts.ts` へ（パソコンとは同期しない）。
 - 入力欄の要約は `src/chat/summary/`（パソコンと同じ `aiAskContract` のルートと `@shared/composer`。決まりは `src/chat/AGENTS.md`）。
 - つないだ端末はどれも同じことができる（送る・答える・作るを分けない）。本体は本体の ID で分ける。
 - 既読はパソコンと同じ設定（`GET /api/chat-settings`）に従い、開いた・届いただけでは付けない（`useReadState`）。

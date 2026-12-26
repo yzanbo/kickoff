@@ -1,5 +1,4 @@
 import { ChevronDown, StickyNote } from "lucide-react";
-import { useEffect } from "react";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useOpenScope } from "@/foundation/ui/navigation/openScope";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -30,7 +29,10 @@ export function SelectionNoteButton({
 }) {
   const scope = useOpenScope();
   const menu = useContextMenu<true>({ gap: 6 });
-  useEffect(() => onHold(menu.isOpen), [menu.isOpen, onHold]);
+  const closeMenu = () => {
+    menu.close();
+    onHold(false);
+  };
   const add = (mode: NoteAddMode, target: string | null) => {
     void addToNote({ projectId, chatId, text, mode, target, scope });
     onDone();
@@ -45,14 +47,17 @@ export function SelectionNoteButton({
         aria-expanded={menu.isOpen}
         // 押してもピントが移って選択が消えないように
         onMouseDown={(e) => e.preventDefault()}
-        onClick={(e) => menu.toggle(e, true)}
+        onClick={(e) => {
+          menu.toggle(e, true);
+          onHold(!menu.isOpen);
+        }}
       >
         <StickyNote size={13} aria-hidden />
         ノート
         <ChevronDown size={13} aria-hidden className="selection-note-chevron" />
       </button>
       {menu.menu && (
-        <PopupMenu at={menu.menu.at} label="ノートへの追加" ignore={BUTTON_SELECTOR} onClose={menu.close}>
+        <PopupMenu at={menu.menu.at} label="ノートへの追加" ignore={BUTTON_SELECTOR} onClose={closeMenu}>
           <NoteModeItems projectId={projectId} onAdd={add} />
         </PopupMenu>
       )}

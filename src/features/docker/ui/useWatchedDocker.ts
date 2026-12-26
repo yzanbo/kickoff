@@ -23,9 +23,10 @@ export interface WatchedDockerLoad<T> {
 /**
  * Docker の画面の取り直しと「見ています」（プロジェクトの Docker の画面 useDocker と全 Docker が同じ決まりで使う）:
  * 開いている間は 20 秒ごとに「見ています」を送り（ウィンドウが隠れている間は送らず、戻ったらすぐ送る）、SSE の docker_changed で取り直す
- * （重なった取り直しは 1 回にまとめ、終わってからもう 1 回）。エンジンを開いたら 2 秒ごとに 30 秒まで調べ直す
+ * （重なった取り直しは 1 回にまとめ、終わってからもう 1 回）。エンジンを開いたら 2 秒ごとに 30 秒まで調べ直す。
+ * deps が変わったときも取り直す（全 Docker の［↻］の回数）
  */
-export function useWatchedDocker<T extends { engine: string }>(key: QueryKey, load: WatchedDockerLoad<T>, refetchWhen: (event: ServerEvent<"docker_changed">) => boolean) {
+export function useWatchedDocker<T extends { engine: string }>(key: QueryKey, load: WatchedDockerLoad<T>, refetchWhen: (event: ServerEvent<"docker_changed">) => boolean, deps?: readonly unknown[]) {
   // 次の取り直しで送る頼み（開いた瞬間は「見ています」。取りに行くときに読んでふつうに戻す）
   const mode = useRef<LoadMode>("watch");
   const refetchOn: { [E in ServerEventType]?: (event: ServerEvent<E>) => boolean } = { docker_changed: refetchWhen };
@@ -36,7 +37,7 @@ export function useWatchedDocker<T extends { engine: string }>(key: QueryKey, lo
       mode.current = "list";
       return next === "watch" ? load.watch() : load.list(next === "refresh");
     },
-    { dedupe: "trailing", keepPrevious: true, refetchOn, refetchOnOpen: false },
+    { dedupe: "trailing", keepPrevious: true, refetchOn, refetchOnOpen: false, deps },
   );
   const { setData } = query;
 

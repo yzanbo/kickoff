@@ -74,13 +74,6 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   // 作成先のグループ（作る・名前を変える・消すと、サーバーの知らせで選択肢も直る）
   const groups = useGroups(projectId);
   const groupName = groupNameIn(groups, group);
-  // 作成先のグループを変える（グループ名はタブの表示に使う）
-  const changeGroup = (next: number | undefined, name: string | undefined) => patchNewChatDraft(draftKey, { group: next, groupName: name });
-  // グループ名が分かったら、タブにも出す
-  const tellGroupName = useEffectEvent((name: string) => changeGroup(group, name));
-  useEffect(() => {
-    if (groupName) tellGroupName(groupName);
-  }, [groupName]);
 
   // 見出しに出す項目（チャットの見出しと同じ設定）
   const shows = useChatHeaderItems();
@@ -159,7 +152,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           {/* チャットの見出しと同じバッジ・同じ順（プロジェクト → グループ → 作業場所）。どれも押すと選び直せる（作成先は共通と各プロジェクト）。
               作成先のチップは送る前に作成先を選び直す手段なので、見出しの「プロジェクト」を隠していても出す（見出しの項目は初めプロジェクトを隠している） */}
           {project && <ProjectPicker value={project.id} onPick={onProjectChange} />}
-          {groupBadge && <GroupPicker groups={groups} value={group} onChange={(next) => changeGroup(next, groupNameIn(groups, next))} />}
+          {groupBadge && <GroupPicker groups={groups} value={group} onChange={(next) => patchNewChatDraft(draftKey, { group: next })} />}
           {shows("worktree") && <WorkplacePicker projectId={projectId} value={place} onChange={changePlace} />}
         </>
       }

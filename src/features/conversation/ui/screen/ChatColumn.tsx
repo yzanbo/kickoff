@@ -16,6 +16,7 @@ import { ChatHeader } from "./ChatHeader";
 import { chatRoleOf, useActivityNav } from "@/features/chat/ui";
 import { useCell } from "@/foundation/ui/store";
 import { useWideText } from "@/features/conversation/ui/display/TextWidthToggle";
+import { RetryChoicesContext } from "@/features/conversation/ui/rewindContext";
 import { useConversationState } from "./useConversationState";
 import { useForegroundProvider } from "./useForegroundProvider";
 import type { ChatShellHandles } from "./useChatShell";
@@ -36,7 +37,7 @@ interface ChatColumnProps {
  * チャットの会話の欄（見出し・流れ・チャット欄）。殻（ChatView）の中の Activity の内側に置き、裏のタブでは止まる（effect を片付け、
  * 記録が届いても描き直さない。表に戻したら最新の記録で 1 回描く）。記録・回答待ち・作業中の様子・記録全体から作るものは、ここで
  * チャットの店のチャンネルを読む（殻は読まない）。状態は useConversationState にあり、ここは描くだけ。
- * 流れの部品が読むサブエージェント・図・裏の呼び出しは、ここから context で配る（右の欄のサブエージェントの画面は、同じチャンネルを自分で読む）
+ * 流れの部品が読むサブエージェント・図・裏の呼び出し・失敗した作業の直し方は、ここから context で配る（右の欄のサブエージェントの画面は、同じチャンネルを自分で読む）
  */
 export const ChatColumn = memo(function ChatColumn({ chat, project, focus, visible, beforeSend, shell }: ChatColumnProps) {
   const view = useConversationState({ chat, project, focus, beforeSend }, shell);
@@ -55,43 +56,45 @@ export const ChatColumn = memo(function ChatColumn({ chat, project, focus, visib
     <SubagentsContext.Provider value={view.subagentsView}>
       <VisualsContext.Provider value={visuals}>
         <BackgroundCallsContext.Provider value={backgroundCallIds}>
-          {/* data-chat-id・data-chat-role: 右の欄・別ウィンドウで、選んだ所・右クリックした所のチャット（子チャット・ノートのチャット）を見分ける */}
-          <div
-            ref={paneRoot}
-            className={cx("chat-page chat-panel", wide && "wide")}
-            data-chat-id={chat.id}
-            data-chat-role={chatRoleOf(chat)}
-            onPointerDownCapture={noteForeground}
-          >
-            <ChatHeader chat={chat} project={project} />
-            <ProviderHandoffNotice key={chat.id} chatId={chat.id} visible={visible} />
-            {/* 返答の一部を選んで、チャット欄に引用を足す（右の欄・別ウィンドウの中では SideSelectionAttach が出す） */}
-            <SelectionAttach />
-            <ChatBody
-              activity={<ActivityView rel={view.rel} />}
-              conversation={(shown) => (
-                <ChatTimeline
-                  window={view.timeline}
-                  rel={view.rel}
-                  chat={chat}
-                  focus={focus}
-                  scroll={shell.scroll}
-                  prompts={view.prompts}
-                  visible={visible && shown}
-                  pillDock={pillDock}
-                  hidden={!shown}
-                />
-              )}
-            />
-            <ChatComposerArea
-              chat={chat}
-              prompts={view.prompts}
-              live={view.live}
-              options={view.options}
-              send={view.send}
-              onDock={setPillDock}
-            />
-          </div>
+          <RetryChoicesContext.Provider value={view.retry}>
+            {/* data-chat-id・data-chat-role: 右の欄・別ウィンドウで、選んだ所・右クリックした所のチャット（子チャット・ノートのチャット）を見分ける */}
+            <div
+              ref={paneRoot}
+              className={cx("chat-page chat-panel", wide && "wide")}
+              data-chat-id={chat.id}
+              data-chat-role={chatRoleOf(chat)}
+              onPointerDownCapture={noteForeground}
+            >
+              <ChatHeader chat={chat} project={project} />
+              <ProviderHandoffNotice key={chat.id} chatId={chat.id} visible={visible} />
+              {/* 返答の一部を選んで、チャット欄に引用を足す（右の欄・別ウィンドウの中では SideSelectionAttach が出す） */}
+              <SelectionAttach />
+              <ChatBody
+                activity={<ActivityView rel={view.rel} />}
+                conversation={(shown) => (
+                  <ChatTimeline
+                    window={view.timeline}
+                    rel={view.rel}
+                    chat={chat}
+                    focus={focus}
+                    scroll={shell.scroll}
+                    prompts={view.prompts}
+                    visible={visible && shown}
+                    pillDock={pillDock}
+                    hidden={!shown}
+                  />
+                )}
+              />
+              <ChatComposerArea
+                chat={chat}
+                prompts={view.prompts}
+                live={view.live}
+                options={view.options}
+                send={view.send}
+                onDock={setPillDock}
+              />
+            </div>
+          </RetryChoicesContext.Provider>
         </BackgroundCallsContext.Provider>
       </VisualsContext.Provider>
     </SubagentsContext.Provider>

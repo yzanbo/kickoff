@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent } from "react";
 import { uploadsApi } from "@/features/attachments/ui";
-import { chatTitle, useKeepAliveHold } from "@/features/chat/ui";
+import { chatTitle, useKeepAliveWhile } from "@/features/chat/ui";
 import { memoryDraft, type ComposerDraft } from "./composerDraft";
 import { draftFiles, hasUploading, uploadedOf } from "./draftFiles";
 import { createFilePreviews } from "./filePreviews";
@@ -17,8 +17,7 @@ export function useDraftFiles(draft?: ComposerDraft) {
 
   // アップロードの途中は、タブを裏に回しても会話の欄を止めない（終わった添付を入力欄に入れるまで）
   const uploading = hasUploading(files);
-  const hold = useKeepAliveHold("upload");
-  useEffect(() => hold(uploading), [uploading, hold]);
+  useKeepAliveWhile("upload", uploading);
 
   // 画像のプレビューの URL は描いている間だけ持つ（入力欄が外れた・裏のタブに隠れたら解放し、表に戻ったら選んだファイルから作り直す）
   const [previews, setPreviews] = useState(() => createFilePreviews());

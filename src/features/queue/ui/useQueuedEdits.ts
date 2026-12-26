@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useState, type RefObject } from "react";
 import type { Attachment, QueuedMessage } from "@shared/chat/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
 import { isQueueAction } from "@shared/chat/queueActions";
-import { chatQueueApi, useKeepAliveHold } from "@/features/chat/ui";
+import { chatQueueApi, useKeepAliveWhile } from "@/features/chat/ui";
 import { useEditHold } from "@/features/composer/ui";
 import type { QueueController } from "./queueController";
 import { storage } from "./storage";
@@ -36,17 +37,27 @@ export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: 
   // 一覧をたたんでいる間は知らせない（たたんだのがほかのチャットで、書き直しが残っていても、見えないところで次の指示を止め続けないため）
   const editingIds = active ? ids : NO_IDS;
   useEditHold(chatId, editingIds, tellEditing);
-  const hold = useKeepAliveHold("queueEdit");
-  const holding = editingIds.length > 0;
-  useEffect(() => hold(holding), [hold, holding]);
+  useKeepAliveWhile("queueEdit", editingIds.length > 0);
 
   const [editHeight, setEditHeight] = useState(0);
   // 開いている欄と、その文が変わったら測り直す
   const editKey = JSON.stringify(ids.map((id) => [id, edits[id].text]));
-  useLayoutEffect(() => {
-    const rows = [...(listRef.current?.querySelectorAll<HTMLElement>(".queued-row.editing") ?? [])];
+  const editingRows = () => [...(listRef.current?.querySelectorAll<HTMLElement>(".queued-row.editing") ?? [])];
+  const measure = useEffectEvent(() => {
+    const rows = editingRows();
     const total = rows.reduce((sum, row) => sum + row.offsetHeight + 2, 0);
     setEditHeight(rows.length ? Math.min(total + 8, window.innerHeight * 0.6) : 0);
+  });
+  // 幅が変わって折り返しが変わった・添付が増えたときも測り直す（見えるところへ動かすのは、開いた・打ったときだけ）
+  const openKey = JSON.stringify(editingIds);
+  const watchRows = useEffectEvent(() => editingRows().map((row) => observeSize(row, () => measure())));
+  useEffect(() => {
+    if (openKey === "[]") return;
+    const offs = watchRows();
+    return () => offs.forEach((off) => off());
+  }, [openKey]);
+  useLayoutEffect(() => {
+    measure();
     listRef.current?.querySelector<HTMLElement>(`.queued-row.editing[data-id="${last}"]`)?.scrollIntoView({ block: "nearest" });
   }, [editKey, last, listRef]);
 

@@ -141,6 +141,46 @@ test("ペアリング: 番号が違う・期限切れは断り、5 回続けて�
   assert.equal((await claim(app, second.code!)).status, 404);
 });
 
+/** 端末が頼みを取り下げる（認証の外のルート） */
+const withdraw = async (app: ReturnType<typeof setup>["app"], id: string, secret: string) =>
+  (await app.request(`/pairing/requests/${id}/withdraw`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ secret }) })).status;
+
+test("ペアリング: 端末がやめたら Mac の確かめも消え、同じ番号ですぐ頼み直せる。鍵が違えば取り下げない", async () => {
+  const { app, api } = mobileSetup();
+  const { code } = (await api("POST /api/pairing")).body;
+  const first = (await claim(app, code!)).body;
+  assert.equal(await withdraw(app, first.request_id, "wrong"), 204, "あるかどうかも教えない");
+  assert.equal((await api("GET /api/pairing")).body.request?.id, first.request_id);
+  assert.equal(await withdraw(app, first.request_id, first.secret), 204);
+  assert.equal((await api("GET /api/pairing")).body.request, null);
+  assert.deepEqual(await poll(app, first.request_id, first.secret), { status: "expired" });
+  assert.equal((await claim(app, code!)).status, 201);
+});
+
+test("ペアリング: やめるのと入れ違いに Mac で「つなぐ」を押しても、使えない端末を残さない（答えを渡す前も、渡したあとも）", async () => {
+  const { app, api, store } = mobileSetup();
+  for (const polled of [false, true]) {
+    const { code } = (await api("POST /api/pairing")).body;
+    const req = (await claim(app, code!)).body;
+    await api("POST /api/pairing/requests/:requestId/approve", { params: { requestId: req.request_id } });
+    if (polled) assert.equal((await poll(app, req.request_id, req.secret)).status, "approved");
+    assert.equal(store.devices.list().length, 1);
+    await withdraw(app, req.request_id, req.secret);
+    assert.equal(store.devices.list().length, 0);
+  }
+});
+
+test("ペアリング: 結果を受け取った端末は、頼みの期限が過ぎても残る", async () => {
+  const { app, api, store, pairingClock } = mobileSetup();
+  const { code } = (await api("POST /api/pairing")).body;
+  const req = (await claim(app, code!)).body;
+  await api("POST /api/pairing/requests/:requestId/approve", { params: { requestId: req.request_id } });
+  await poll(app, req.request_id, req.secret);
+  pairingClock.now += 5 * 60_000 + 1;
+  await api("GET /api/pairing");
+  assert.equal(store.devices.list().length, 1);
+});
+
 test("ペアリング: つないだのに結果を聞かれないまま期限を過ぎたら、作った端末を消す", async () => {
   const { app, api, store, pairingClock } = mobileSetup();
   const { code } = (await api("POST /api/pairing")).body;
@@ -171,6 +211,24 @@ test("プッシュの宛先: 端末が自分の宛先を登録・外す（宛先
   assert.equal((await put({ push: null })).status, 204);
   assert.equal(store.devices.push(device.id), null);
   assert.equal((await api("PUT /api/devices/self/push", { body: { push: null } })).status, 400);
+});
+
+test("プッシュの宛先: 同じスマホを登録し直したら、前の端末の宛先は外れる（通知が 2 通届かない）。ほかのスマホの宛先は残す", () => {
+  const { store, device } = withDevice();
+  const other = store.devices.create("iPhone", "other");
+  const again = store.devices.create("Pixel 8", "again");
+  const web = (p256dh: string) => ({ kind: "web", endpoint: "https://push.example/1", keys: { p256dh, auth: "a" } }) as const;
+  const expo = { kind: "expo", token: "ExponentPushToken[z]" } as const;
+  const pushes = () => [device, other, again].map((d) => store.devices.push(d.id));
+  store.devices.setPush(device.id, expo);
+  store.devices.setPush(other.id, web("1"));
+  store.devices.setPush(again.id, expo);
+  assert.deepEqual(pushes(), [null, web("1"), expo]);
+  // 登録し直す前の頼みが遅れて届いても、宛先は移らない
+  store.devices.setPush(device.id, expo);
+  assert.deepEqual(pushes(), [null, web("1"), expo]);
+  store.devices.setPush(again.id, web("2"));
+  assert.deepEqual(pushes(), [null, null, web("2")]);
 });
 
 test("SSE: 端末にも、続けて流した途中の返答は 1 通（つないだ文）で、そのあとの知らせより前に届く", async () => {

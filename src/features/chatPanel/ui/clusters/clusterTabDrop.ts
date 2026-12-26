@@ -29,7 +29,7 @@ import { setDraftGroup } from "@/features/chatPanel/ui/drafts/panelDrafts";
  */
 export type ClusterTabDrop =
   | { kind: "group"; target: GroupDropTarget; plan: GroupDropPlan<Chat> }
-  | { kind: "draft"; tabKey: string; groupId: number | null; groupName: string | undefined }
+  | { kind: "draft"; tabKey: string; groupId: number | null }
   | { kind: "task"; target: TaskDropTarget; plan: TaskDropPlan<Chat> }
   | { kind: "restore"; chat: Chat };
 
@@ -74,7 +74,7 @@ export function clusterTabDrop(cluster: BucketHead, { tab, own, chat, draft }: D
   if (projectId === undefined || groupId === undefined) return null;
   if (tab.kind === "new") {
     if (!draft || draft.projectId !== projectId || (draft.group ?? null) === groupId) return null;
-    return { kind: "draft", tabKey: tab.key, groupId, groupName: group?.name };
+    return { kind: "draft", tabKey: tab.key, groupId };
   }
   if (tab.kind !== "chat" || !chat) return null;
   const v = planGroupDrop([chat], { projectId, groupId, handles: GROUP_HANDLES }, lookup);
@@ -95,5 +95,5 @@ export function runClusterTabDrop(drop: ClusterTabDrop, panel: string): void {
   if (drop.kind === "group") runWithAlert(() => dropChatsToGroup(drop.plan, drop.target), "グループを移せませんでした");
   else if (drop.kind === "task") void dropChatsOnTask(drop.plan, drop.target);
   else if (drop.kind === "restore") void restoreDroppedChats([drop.chat]);
-  else setDraftGroup({ panel, key: drop.tabKey }, drop.groupId ?? undefined, drop.groupName);
+  else setDraftGroup({ panel, key: drop.tabKey }, drop.groupId ?? undefined);
 }

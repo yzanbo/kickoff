@@ -118,12 +118,8 @@ export function useMainChatSelectionHost(): void {
 }
 
 /** 別ウィンドウ: メインのウィンドウから届く表示選択を受け取って店に入れる */
-export function usePopoutChatSelectionHost(): void {
-  useEffect(
-    () =>
-      onWindowMessage("chatSelection", (msg) => {
-        selectionCell.set(msg ? { ...msg, seq: nextPopoutSeq() } : null);
-      }),
-    [],
-  );
+export function receiveChatSelection(): () => void {
+  return onWindowMessage("chatSelection", (msg) => {
+    selectionCell.set(msg ? { ...msg, seq: nextPopoutSeq() } : null);
+  });
 }

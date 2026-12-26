@@ -9,6 +9,8 @@ export const devicesContract = {
   "POST /pairing/claim": route<PairingClaimBody, PairingClaimResult>({ status: 201, access: "public" }),
   /** 結果を聞く（つないだら端末のトークンを 1 回だけ渡す。頼みがない・鍵が合わなければ expired） */
   "POST /pairing/requests/:requestId": route<PairingPollBody, PairingPollResult>({ access: "public" }),
+  /** 頼みを取り下げる（端末で「やめる」を押した・登録の画面を離れた。つないだあとなら、作った端末も消す。頼みがない・鍵が合わなくても 204 = あるかどうかも教えない） */
+  "POST /pairing/requests/:requestId/withdraw": empty<PairingPollBody>({ access: "public" }),
   /** 端末が自分のプッシュの宛先を登録する・外す（null。この Mac の画面からは 400） */
   "PUT /api/devices/self/push": empty<DevicePushBody>({ access: "device" }),
   /** ペアリングの様子 */

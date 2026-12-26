@@ -1,5 +1,5 @@
 // 全 Docker の画面の状態と操作（欄の並び・Mac 全体と Kickoff の外の様子・いちばん下のアーカイブと共通・外のコンテナの操作・右に出すログとその覚え・2 欄の出し方。欄の中は AllDockerSections。描くのは AllDockerPage）
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { DockerOutsideActionBody, DockerOverview } from "@shared/docker/types";
 import { COMMON_PROJECT_LABEL, isCommonProject } from "@shared/projects/kinds";
 import { errorText } from "@/foundation/ui/query";
@@ -33,12 +33,7 @@ export function useAllDockerPage() {
     isLiveSelection(s, (id) => names.has(id), outside),
   );
   const [nonce, setNonce] = useState(0);
-  // 残す: 覚えた文は描くたびに読み直すので、文が変わったときだけ作り直す（チップの配列が毎回新しいと、ログの画面がチップを選び直してしまう）
-  const selectedText = selected && allDockerSelectedText(selected);
-  const logs = useMemo((): AllDockerLogs | null => {
-    const s = selectedText ? parseAllDockerSelected(selectedText) : null;
-    return s && { ...s, nonce };
-  }, [selectedText, nonce]);
+  const logs: AllDockerLogs | null = selected && { ...selected, nonce };
   const open = (s: AllDockerSelection) => {
     select(s);
     setNonce(Date.now());

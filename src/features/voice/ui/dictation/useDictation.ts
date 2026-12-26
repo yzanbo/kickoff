@@ -7,7 +7,7 @@ import { openMic, recordStream, watchLevel, type Recording } from "@/features/vo
 import { useVoiceStatus } from "@/features/voice/ui/store";
 import { ensureVoiceReady } from "@/features/voice/ui/capture/ensureVoiceReady";
 import { createLevelChannel } from "@/features/voice/ui/capture/levelChannel";
-import { useKeepAliveHold } from "@/features/chat/ui";
+import { useKeepAliveWhile } from "@/features/chat/ui";
 
 /** これより長く押していたら長押し（離したところで止めて起こす）。短ければ 1 回押し（もう一度押すまで録る） */
 const HOLD_MS = 400;
@@ -42,9 +42,8 @@ export function useDictation({ onText }: { onText: (text: string, send: boolean)
   const textRef = useLatest(onText);
 
   // 録音の準備・録音・文字起こしの間は、タブを裏に回しても会話の欄を止めない（止めると下の片付けで録音が切れる）
-  const hold = useKeepAliveHold("dictation");
   const busy = state.kind === "starting" || state.kind === "recording" || state.kind === "transcribing";
-  useEffect(() => hold(busy), [busy, hold]);
+  useKeepAliveWhile("dictation", busy);
 
   // チャット欄を閉じたら、録音をやめてマイクを放す
   useEffect(

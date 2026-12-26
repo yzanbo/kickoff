@@ -37,6 +37,7 @@ export function QuestionOtherField({
   // 添付が変わったら知らせる（ID の並びとアップロードの途中かで比べ、描き直しのたびには知らせない）
   const key = `${files.attachments.map((a) => a.id).join(",")}|${files.uploading}`;
   const reportFiles = useEffectEvent(() => onFiles({ attachments: files.attachments, uploading: files.uploading }));
+  // 残す: 渡した先が、書きかけの答えとして保存する。アップロードは操作の関数のあとで終わるので、そろった一覧は描いたあとにしか分からない
   useEffect(() => reportFiles(), [key]);
 
   // 決めるキーで回答する（変換中のキーは確定に使い、送らない）・⇧Enter で改行。

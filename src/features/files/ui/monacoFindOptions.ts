@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { readFindOptions, subscribeFindOptions, writeFindOption } from "@/foundation/ui/hooks/useFindOptions";
 import type * as monaco from "./monacoEditor";
 
@@ -41,6 +42,33 @@ export interface MonacoFindController extends monaco.editor.IEditorContribution 
   replace(): boolean;
   replaceAll(): boolean;
   closeFindWidget(): void;
+}
+
+/** 検索の欄が描く様子（Monaco の様子は同じ物の中身が書き換わるので、描くのに使う所だけを写す） */
+export type MonacoFindView = Pick<MonacoFindState, "searchString" | "replaceString" | "isRevealed" | "isReplaceRevealed" | "matchesCount" | "matchesPosition">;
+
+/** 前に写したもの */
+const views = new WeakMap<MonacoFindState, MonacoFindView>();
+
+/** いまの様子を写す。中身が同じなら前と同じ物を返す（useSyncExternalStore が、変わったかを物で比べる） */
+function monacoFindView(state: MonacoFindState): MonacoFindView {
+  const { searchString, replaceString, isRevealed, isReplaceRevealed, matchesCount, matchesPosition } = state;
+  const next: MonacoFindView = { searchString, replaceString, isRevealed, isReplaceRevealed, matchesCount, matchesPosition };
+  const last = views.get(state);
+  if (last && (Object.keys(next) as (keyof MonacoFindView)[]).every((k) => last[k] === next[k])) return last;
+  views.set(state, next);
+  return next;
+}
+
+/** 描くのに使う Monaco の検索の様子（件数・何番目か・開け閉め・文。変わったら描き直す。検索の仕組みがなければ null） */
+export function useMonacoFindView(state: MonacoFindState | undefined): MonacoFindView | null {
+  return useSyncExternalStore(
+    (notify) => {
+      const sub = state?.onFindReplaceStateChange(notify);
+      return () => sub?.dispose();
+    },
+    () => (state ? monacoFindView(state) : null),
+  );
 }
 
 /** Monaco が一致を数えるのをやめる数（findModel.js の MATCHES_LIMIT） */

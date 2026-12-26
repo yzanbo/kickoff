@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useKeyOverrides } from "@/foundation/ui/commands";
 import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
@@ -8,7 +8,7 @@ import { registerEditorFind } from "@/foundation/ui/code/editorFind";
 import { editorKeybindings } from "./codeEditorParts";
 import { filesKeys } from "./keys";
 import * as monaco from "./monacoEditor";
-import { MONACO_MATCHES_LIMIT, monacoFindController } from "./monacoFindOptions";
+import { MONACO_MATCHES_LIMIT, monacoFindController, useMonacoFindView } from "./monacoFindOptions";
 
 /**
  * ファイルのエディタ（Monaco。ファイル・検索・変更のタブ・別ウィンドウ）の検索の欄。ほかの検索の欄と同じ部品（ui/FindField）で、
@@ -21,19 +21,13 @@ import { MONACO_MATCHES_LIMIT, monacoFindController } from "./monacoFindOptions"
 export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandaloneCodeEditor; host: HTMLElement }) {
   const controller = monacoFindController(editor);
   const state = controller?.getState();
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const view = useMonacoFindView(state);
   const { options, toggle } = useFindOptions();
   const inputRef = useRef<HTMLInputElement>(null);
   // 開くたびに増やす（欄にピントを置いて文を選ぶ）
   const [focusSignal, setFocusSignal] = useState(0);
   // 利用者がキーを変えたら、検索・置換のキーを付け直す（Monaco は登録したときのキーで受ける）
   const overrides = useKeyOverrides();
-
-  // Monaco の検索の様子が変わったら描き直す（件数・何番目か・開け閉め・文）
-  useEffect(() => {
-    const sub = state?.onFindReplaceStateChange(rerender);
-    return () => sub?.dispose();
-  }, [state]);
 
   // 開く: Monaco の検索を始め（一致を探す仕組みを作り、選んでいる 1 行の文を入れる）、この欄にピントを置く
   useEffect(() => {
@@ -71,11 +65,11 @@ export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandal
 
   useFindFieldFocus(inputRef, focusSignal);
 
-  if (!controller || !state?.isRevealed || !host.isConnected) return null;
-  const query = state.searchString;
+  if (!controller || !state || !view?.isRevealed || !host.isConnected) return null;
+  const query = view.searchString;
   const pattern = findPattern(query, options);
   const invalid = pattern !== null && "error" in pattern;
-  const total = state.matchesCount;
+  const total = view.matchesCount;
   const close = () => {
     controller.closeFindWidget();
     editor.focus();
@@ -90,7 +84,7 @@ export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandal
       invalid={invalid}
       options={options}
       onToggleOption={toggle}
-      count={findCountText({ invalid, query, total, current: state.matchesPosition > 0 ? state.matchesPosition - 1 : null, capped: total >= MONACO_MATCHES_LIMIT })}
+      count={findCountText({ invalid, query, total, current: view.matchesPosition > 0 ? view.matchesPosition - 1 : null, capped: total >= MONACO_MATCHES_LIMIT })}
       canStep={total > 0}
       onStep={(step) => (step === 1 ? controller.moveToNextMatch() : controller.moveToPrevMatch())}
       onClose={close}
@@ -98,9 +92,9 @@ export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandal
         editor.getOption(monaco.editor.EditorOption.readOnly)
           ? undefined
           : {
-              open: state.isReplaceRevealed,
+              open: view.isReplaceRevealed,
               onOpenChange: (open) => state.change({ isReplaceRevealed: open }, false),
-              value: state.replaceString,
+              value: view.replaceString,
               onChange: (v) => state.change({ replaceString: v }, false),
               onReplace: () => controller.replace(),
               onReplaceAll: () => controller.replaceAll(),

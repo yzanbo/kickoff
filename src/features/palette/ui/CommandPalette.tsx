@@ -97,6 +97,7 @@ function SourceReport({
   onReport: (id: string, rows: SourceRows, forQuery: string) => void;
 }) {
   const rows = useSourceRows(source, enabled, query, wanted);
+  // 残す: 探す相手の数だけ hook を呼ぶために部品を並べているので、結果は親へ渡すしかない（外の物に触らない、ただ 1 つの例外）
   useLayoutEffect(() => onReport(source.id, rows, query), [source.id, rows, query, onReport]);
   return null;
 }

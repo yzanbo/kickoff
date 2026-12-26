@@ -66,6 +66,7 @@ export function ChatScreen({ chatId, host, visible, resting = false, focus, onCh
 
   // パネルのタブに、チャット（名前・状態・固定など）を知らせる（変わったらタブとその右クリックのメニューもすぐ変わる。会話の欄の外なので、裏のタブでも届く）
   const notifyChat = useEffectEvent((current: Chat) => onChatChange?.(current));
+  // 残す: 渡した先が、React の外の店（パネルのタブ）を書き換える
   useEffect(() => {
     if (chat) notifyChat(chat);
   }, [chat]);

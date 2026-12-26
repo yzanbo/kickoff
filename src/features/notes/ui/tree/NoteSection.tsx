@@ -17,7 +17,8 @@ import { toggleHiddenFiles } from "./hiddenFiles";
 import { AI_HIDDEN_NOTES_LABEL, showAiHiddenHelp, showAiHiddenUnavailable } from "@/features/notes/ui/aiHiddenNotes";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { noteListDropProps, useSpringOpenHead } from "./noteDrag";
-import { useNoteSection, type NoteSectionFold, type NoteSectionProps } from "./useNoteSection";
+import type { NoteSectionFold } from "./noteSectionFold";
+import { useNoteSection, type NoteSectionProps } from "./useNoteSection";
 import { noteAddonImpl } from "@/features/notes/ui/noteAddons";
 
 /**
@@ -139,7 +140,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
             marks={s.marks}
             onStartRename={(node) => s.startRename(node.path)}
             onRename={(node, name) => void s.rename(node, name)}
-            onRenameEnd={() => s.setRenaming(null)}
+            onRenameEnd={s.endRename}
           />
         )}
         {list.data?.truncated && <p className="muted small changes-empty">ノートが多いため、途中までを表示しています。</p>}

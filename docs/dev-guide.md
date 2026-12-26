@@ -1,6 +1,6 @@
 # Kickoff 開発・確かめガイド
 
-開発版・フィクスチャの起動と停止、CDP や画面の確かめ、テスト、AI CLI の更新確認、砂場・ワークツリーの操作手順をまとめる。基本の書き方はルートの `AGENTS.md`、運用・設計の決まりは `docs/work-rules.md` を参照。
+開発版・フィクスチャの起動と停止、画面の確かめ、テスト、AI CLI の更新、砂場・ワークツリーの手順。書き方はルートの `AGENTS.md`、運用・設計は `docs/work-rules.md`。
 
 ## 1. 開発版とフィクスチャの起動・停止
 
@@ -51,8 +51,9 @@
 
 ## 3. テスト・録音・スマホの確認
 
-- **時間を測るテスト**: 決め打ちの ms は高負荷時に落ちてフックを止めるため、`@/foundation/ui/testing/timeLimit` の `assertWithin(空いているときの上限, 名前, 測る関数)` で確かめる。高負荷の再現は `node -e 'const end = Date.now() + 100000; while (Date.now() < end);'` を 10〜14 個裏で動かして `npm test`。
-- **録音・音声タップの確認**: 砂場内ではマイク入力がすべて 0 で Metal / Neural Engine も使えない。またシステム音声タップの許可は実行元アプリにひも付くため、タップの実機確認は利用者に macOS 標準「ターミナル」から流してもらう（他ターミナルや Kickoff 内ターミナルは許可の主が異なるため、不具合報告時はまず実行元を聞く）。
+- **画面のテスト（`*.test.tsx`）**: effect まで動かす（`mount`・`run`）。大きさは `resizeTo`、答えない読み込みは `heldResponse`。
+- **時間を測るテスト**: 決め打ちの ms は高負荷時に落ちてフックを止めるため、`@/foundation/ui/testing/timeLimit` の `assertWithin(空いているときの上限, 名前, 測る関数)` で確かめる。高負荷の再現は `node -e 'const e=Date.now()+1e5;while(Date.now()<e);'` を 10〜14 個裏で動かして `npm test`。
+- **録音・音声タップの確認**: 砂場内ではマイク入力がすべて 0 で Metal / Neural Engine も使えない。システム音声タップの許可は実行元アプリにひも付くので、確認は利用者に macOS 標準「ターミナル」から流してもらう（ほかは許可の主が違う。不具合なら先に実行元を聞く）。
 - **スマホの Expo Web 確認**:
   - `mobile/` で `npm ci` → `npx expo install react-native-web @expo/metro-runtime -- --no-save`（`package.json` の変更は `git checkout` で戻す）。
   - 一時的に `mobile/node_modules/expo-secure-store/build/` の `ExpoSecureStore.web.js` を `localStorage` 実装に、`mobile/node_modules/expo-notifications/build/` の `NotificationsEmitter.js` の `getLastNotificationResponse` を web では `null` に変える。

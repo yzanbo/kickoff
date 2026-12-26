@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { ClipboardItems } from "@/foundation/ui/kit/ClipboardItems";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -7,10 +7,8 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 export function useBrowserTextMenu(visible: boolean) {
   const menu = useContextMenu<{ input: HTMLInputElement; text: string; start: number; end: number }>();
   const shown = menu.menu;
-  const close = useEffectEvent(() => menu.close());
-  useEffect(() => {
-    if (!visible) close();
-  }, [visible]);
+  // 隠れたら閉じる（戻したときに、勝手に開き直さない）
+  if (!visible && menu.isOpen) menu.close();
   const replace = (insert: string) => {
     if (!shown) return;
     const { input, start, end } = shown.value;

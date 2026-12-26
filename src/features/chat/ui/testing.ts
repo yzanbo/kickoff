@@ -5,6 +5,7 @@ import { chatsApi } from "@/features/chat/ui/api/chats";
 import { EMPTY_STATE } from "@/foundation/ui/store/storeTypes";
 import { activeChats, archivedChats, NO_CHATS } from "./store/knownChats";
 
+export { startChatStore } from "./store/useChatStore";
 export { digestOf, focusLater, prefaceOf, prependTail, rangeFromDetail, shrinkTail, withFocus, type LogRange } from "./store/chatLog";
 
 /** 通信の偽物が、読み取り（GET）に返す空の応答（予約の一覧だけは、配列ではない） */

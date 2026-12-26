@@ -12,9 +12,11 @@ const CLOSE_FALLBACK_MS = 400;
 export function Collapse({ open, indent = false, children }: { open: boolean; indent?: boolean; children: ReactNode }) {
   const [mounted, setMounted] = useState(open);
   const [expanded, setExpanded] = useState(open);
+  // 開くときは中身を先に出し（高さは下の effect が、閉じた高さで一度描いてから開く）、閉じるときはすぐ閉じる動きを始める
+  if (open && !mounted) setMounted(true);
+  if (!open && expanded) setExpanded(false);
   useEffect(() => {
     if (!open) {
-      setExpanded(false);
       // 動きを減らす設定のときは、動きの終わりの知らせが来ないので、すぐ外す
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
         setMounted(false);
@@ -24,7 +26,6 @@ export function Collapse({ open, indent = false, children }: { open: boolean; in
       const timer = setTimeout(() => setMounted(false), CLOSE_FALLBACK_MS);
       return () => clearTimeout(timer);
     }
-    setMounted(true);
     // 閉じた高さで一度描いてから開く（そうしないと動かない）
     let inner = 0;
     const outer = requestAnimationFrame(() => {

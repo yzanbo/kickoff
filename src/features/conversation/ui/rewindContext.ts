@@ -2,7 +2,6 @@
 import { createContext, useContext } from "react";
 import type { Attachment } from "@shared/chat/types";
 import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
-import type { Cell } from "@/foundation/ui/store";
 
 /** 直す操作を出す失敗の作業: いちばん新しい作業の終わりが失敗で、そのあと発言していないもの（その作業の終わりの記録と、元の自分の発言） */
 export interface FailedTurn {
@@ -44,11 +43,12 @@ export interface RewindActions {
   resumeWorkflows: (runs: readonly { task_id: string; name: string }[]) => Promise<void>;
   /** 計画モードを mode に戻して、計画で進めるよう送る（チャット欄のモードも同じに変える。計画の承認のカードがない AI の計画モードの作業の終わり） */
   proceedPlan: (mode: PermissionMode) => void;
-  /** 失敗した作業の直し方（作業中・失敗していなければ null） */
-  readonly choices: Cell<RetryChoices | null>;
 }
 
 export const RewindActionsContext = createContext<RewindActions | null>(null);
 
 /** 書き直し・再試行の API（チャットの画面の外では null で、書き直し・再試行を出さない） */
 export const useRewindActions = (): RewindActions | null => useContext(RewindActionsContext);
+
+/** 失敗した作業の直し方の選択肢（会話の欄が配り、失敗した作業の終わりの行だけが読む。作業中・失敗していない・会話の欄の外では null） */
+export const RetryChoicesContext = createContext<RetryChoices | null>(null);

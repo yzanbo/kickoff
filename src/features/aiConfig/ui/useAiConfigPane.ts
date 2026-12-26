@@ -4,16 +4,17 @@ import type { AiConfigFileContent, AiConfigList as AiConfigListData, AiConfigSav
 import { errorMessage } from "@shared/foundation/errors";
 import type { EditorCursor } from "@/features/userView/ui";
 import type { ProjectViewContext } from "@/features/projects/ui";
-import { onServerEvent } from "@/foundation/ui/api/events";
+import { useServerEvent } from "@/foundation/ui/api/events";
 import { workdirInput } from "@/foundation/ui/api/workdir";
-import { confirmLeave } from "@/foundation/ui/document/leaveLocal";
 import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
-import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { useLatest, useLatestInto } from "@/foundation/ui/hooks/useLatest";
 import { usePendingRequest } from "@/foundation/ui/hooks/usePendingRequest";
+import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { afterSave, effectNoticeText, setActiveAiConfigView, shouldReloadOnChatEvent } from "./aiConfigModel";
 import { aiConfigApi } from "./api";
 import { useAiConfigActions } from "./useAiConfigActions";
+import { useAiConfigLeave } from "./useAiConfigLeave";
 import { useAiConfigUnsaved } from "./useAiConfigUnsaved";
 import { validateConfigSyntax, type SyntaxErrorInfo } from "./validateSyntax";
 
@@ -49,7 +50,9 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const chatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dirty = file !== null && !file.read_only && draft !== file.content;
-  const latestRef = useLatest({ projectId, worktree, file, draft, dirty, selectedPath, surface });
+  // 見ている作業場所と、替えた回数（行って戻っても、前に頼んだ答えと見分ける）
+  const [seen, setSeen] = useState({ projectId, worktree, moves: 0 });
+  const latestRef = useLatest({ projectId, worktree, moves: seen.moves, file, draft, dirty, selectedPath, surface });
 
   /** 保存の元と書いている文を入れ直す（未保存の登録簿が、描き直しを待たずに読めるように latestRef にも入れる） */
   const settleAt = (nextFile: AiConfigFileContent, nextDraft: string) => {
@@ -58,19 +61,13 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     setDraft(nextDraft);
   };
 
-  const clearViewState = (dropFile: boolean) => {
+  const clearNotices = () => {
     setError(null);
     setSyntaxError(null);
     setSaveNotice(null);
     setExternalChanged(false);
     resetHistoryRef.current?.();
     setRevealed(false);
-    if (!dropFile) return;
-    setLoadingFile(false);
-    setSelectedPath(null);
-    setOpenLine(undefined);
-    setFile(null);
-    setDraft("");
   };
 
   const loadList = async () => {
@@ -89,18 +86,15 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     if (seq === listSeqRef.current) setListLoading(false);
   };
 
+  const { mayLeave, leaving } = useAiConfigLeave(() => latestRef.current);
+
   const openPath = async (filePath: string, line?: number, opts: { skipConfirm?: boolean; silent?: boolean } = {}) => {
     const cur = latestRef.current;
-    if (!opts.skipConfirm && cur.dirty && cur.selectedPath !== filePath) {
-      const ok = await confirmLeave((e) => e.surface === cur.surface && e.key === `aiconfig:${cur.projectId}:${cur.selectedPath}`, {
-        action: "別の設定ファイルを開く前に、",
-      });
-      if (!ok) return;
-    }
+    if (!opts.skipConfirm && !(await mayLeave(filePath))) return;
     const seq = opts.silent ? openSeqRef.current : ++openSeqRef.current;
     if (!opts.silent) {
       setLoadingFile(true);
-      clearViewState(false);
+      clearNotices();
       setSelectedPath(filePath);
       setOpenLine(line);
     }
@@ -112,7 +106,8 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     } catch (e) {
       fetchError = errorMessage(e);
     }
-    if (seq !== openSeqRef.current) return;
+    // 待つ間にほかのファイルを開いた・作業場所を替えたら使わない（静かな読み直しは番号を進めないので、作業場所も比べる）
+    if (seq !== openSeqRef.current || cur.moves !== latestRef.current.moves) return;
     if (opts.silent) {
       // 静かな読み直しでは、開いたままの中身と一致していれば画面の状態を触らない
       const now = latestRef.current;
@@ -138,6 +133,9 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const actions = useAiConfigActions({
     projectId,
     worktree,
+    moves: seen.moves,
+    opens: () => openSeqRef.current,
+    leaving,
     file,
     loadList,
     openPath,
@@ -147,18 +145,37 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
       setDraft("");
       setSaveNotice(null);
     },
-    onSelectDeleted: (filePath) => {
+    onSelectDeleted: async (filePath) => {
+      // 消えたファイルなので、開いているのと同じパスでも、書きかけは残らない
+      if (!(await mayLeave(null))) return false;
+      // 読んでいる途中のファイルの答えも使わない
+      openSeqRef.current++;
+      setLoadingFile(false);
+      clearNotices();
       setSelectedPath(filePath);
       setFile(null);
       setDraft("");
-      setRevealed(false);
+      return true;
     },
   });
 
-  useEffect(() => {
-    loadSnapshotsRef.current = actions.loadSnapshots;
-    resetHistoryRef.current = actions.resetHistoryState;
-  }, [actions.loadSnapshots, actions.resetHistoryState]);
+  useLatestInto((load: (p: string) => Promise<void>) => void (loadSnapshotsRef.current = load), actions.loadSnapshots);
+  useLatestInto((reset: () => void) => void (resetHistoryRef.current = reset), actions.resetHistoryState);
+  // 作業場所を替えたら、右側の中身を空に戻す（描いている間に ref は読めないので、clearNotices を使わずに直に戻す）
+  if (seen.projectId !== projectId || seen.worktree !== worktree) {
+    setSeen({ projectId, worktree, moves: seen.moves + 1 });
+    setError(null);
+    setSyntaxError(null);
+    setSaveNotice(null);
+    setExternalChanged(false);
+    setRevealed(false);
+    setLoadingFile(false);
+    setSelectedPath(null);
+    setOpenLine(undefined);
+    setFile(null);
+    setDraft("");
+    actions.resetHistoryState();
+  }
 
   const cancelPendingReload = () => {
     if (!chatTimerRef.current) return;
@@ -166,14 +183,9 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     chatTimerRef.current = null;
   };
   const reloadListEffect = useEffectEvent(() => void loadList());
-  const resetAndReload = useEffectEvent(() => {
-    openSeqRef.current++;
-    cancelPendingReload();
-    clearViewState(true);
-    void loadList();
-  });
   useEffect(() => {
-    resetAndReload();
+    reloadListEffect();
+    return () => cancelPendingReload();
   }, [projectId, worktree]);
 
   usePendingRequest(ctx.request, {
@@ -185,7 +197,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     },
   });
 
-  const refreshFromOutside = useEffectEvent((changedScope: string, changedPath: string | null) => {
+  const refreshFromOutside = (changedScope: string, changedPath: string | null) => {
     void loadList();
     const cur = latestRef.current;
     if (!cur.file) return;
@@ -193,33 +205,23 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     if (changedPath && changedPath !== cur.file.path && changedPath !== cur.file.display_path) return;
     if (!cur.dirty) void openPath(cur.file.path, undefined, { skipConfirm: true, silent: true });
     else if (!cur.file.merge_on_save) setExternalChanged(true);
-  });
+  };
 
-  const scheduleReloadList = useEffectEvent(() => {
+  const scheduleReloadList = () => {
     cancelPendingReload();
     chatTimerRef.current = setTimeout(() => {
       chatTimerRef.current = null;
       void loadList();
     }, 400);
-  });
+  };
 
-  useEffect(() => {
-    const offConfig = onServerEvent("ai_config_changed", (e) => {
-      if (e.project_id !== null && e.project_id !== projectId) return;
-      refreshFromOutside(e.scope, e.path);
-    });
-    const offChat = onServerEvent(["chat", "chat_event"], (e) => {
-      if (shouldReloadOnChatEvent(projectId, e)) scheduleReloadList();
-    });
-    const onFocus = () => reloadListEffect();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      offConfig();
-      offChat();
-      window.removeEventListener("focus", onFocus);
-      cancelPendingReload();
-    };
-  }, [projectId]);
+  useServerEvent("ai_config_changed", (e) => {
+    if (e.project_id === null || e.project_id === projectId) refreshFromOutside(e.scope, e.path);
+  });
+  useServerEvent(["chat", "chat_event"], (e) => {
+    if (shouldReloadOnChatEvent(projectId, e)) scheduleReloadList();
+  });
+  useWindowEvent("focus", () => void loadList());
 
   useEffect(() => {
     setActiveAiConfigView(viewSurface, {
@@ -233,6 +235,7 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
   const saveContent = async (nextContent: string): Promise<boolean> => {
     const cur = latestRef.current;
     if (!cur.file || cur.file.read_only) return false;
+    const opened = openSeqRef.current;
     const syn = validateConfigSyntax(nextContent, cur.file.format);
     if (syn) {
       setSyntaxError(syn);
@@ -249,12 +252,17 @@ export function useAiConfigPane(ctx: ProjectViewContext) {
     try {
       res = await aiConfigApi("PUT /api/projects/:projectId/ai-config/file", { params: { projectId: cur.projectId }, query, body });
     } catch (e) {
-      setError(errorMessage(e));
+      if (cur.moves === latestRef.current.moves) setError(errorMessage(e));
     }
     setSaving(false);
     if (!res) return false;
-    // 保存している間に別のファイルへ移っていれば、いま開いているほうは触らない
-    if (latestRef.current.file?.path !== cur.file.path) return true;
+    // 保存している間に作業場所を替えた・別のファイルへ移った（読み込み中も）なら、いま開いているほうは触らない。同じファイルに戻っていたら読み直す
+    const now = latestRef.current;
+    if (cur.moves !== now.moves || now.file?.path !== cur.file.path) return true;
+    if (opened !== openSeqRef.current) {
+      refreshFromOutside(cur.file.scope, cur.file.path);
+      return true;
+    }
     const next = afterSave(cur.file, nextContent, valueRef.current?.() ?? latestRef.current.draft, res);
     settleAt(next.file, next.draft);
     if (next.remount) setEditorGen((g) => g + 1);

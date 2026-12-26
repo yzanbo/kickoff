@@ -64,8 +64,8 @@ test("clusterTabDrop: 子チャットのタブは、サイドバーと同じく�
 });
 
 test("clusterTabDrop: 送る前の新しいチャットは作成先のグループを変える（同じ作成先・ほかのプロジェクトは変えない）。チャット以外のタブは移さない", () => {
-  assert.deepEqual(dropDraft(none, g5, { projectId: 1, group: 5 }), { kind: "draft", tabKey: "new:1", groupId: null, groupName: undefined });
-  assert.deepEqual(dropDraft(g5, none, { projectId: 1 }), { kind: "draft", tabKey: "new:1", groupId: 5, groupName: "実装" });
+  assert.deepEqual(dropDraft(none, g5, { projectId: 1, group: 5 }), { kind: "draft", tabKey: "new:1", groupId: null });
+  assert.deepEqual(dropDraft(g5, none, { projectId: 1 }), { kind: "draft", tabKey: "new:1", groupId: 5 });
   assert.equal(dropDraft(none, none, { projectId: 1 }), null);
   assert.equal(dropDraft(g5, { ...none, key: "p2/ungrouped", projectId: 2 }, { projectId: 2 }), null);
   // 下書きが見つからないタブは移さない

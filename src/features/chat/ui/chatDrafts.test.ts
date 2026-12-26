@@ -17,8 +17,8 @@ const none = async () => [];
 const left = (ids: number[]) => ids.filter((id) => readSetting(settings.draft(id)) !== "");
 
 /** 書きかけの持ち主を 1 つ登録し、チャットの一覧（アーカイブしていない・アーカイブ済み）を偽物にする */
-function setup(list: (archived: boolean) => Promise<number[]>) {
-  useTestContributions([chatDrafts.item({ id: "test", families: [settings.draft], forget: (id) => writeSetting(settings.draft(id), "") })]);
+function setup(list: (archived: boolean) => Promise<number[]>, more: { marks?: boolean } = {}) {
+  useTestContributions([chatDrafts.item({ id: "test", families: [settings.draft], forget: (id) => writeSetting(settings.draft(id), ""), ...more })]);
   const spy = vi.spyOn(chatsApi, "allChats").mockImplementation(async ({ archived = false } = {}) => (await list(archived)).map((id) => makeChat(id)));
   onTestFinished(() => spy.mockRestore());
 }
@@ -28,6 +28,13 @@ test("つながったとき: もうないチャットの書きかけだけを消
   [1, 2, 3].forEach(write);
   await forgetGoneChatDrafts(none);
   assert.deepEqual(left([1, 2, 3]), [1, 2]);
+});
+
+test("印に数えない持ち主（marks: false）の書きかけも、もうないチャットの分を消す", async () => {
+  setup(async (archived) => (archived ? [] : [1]), { marks: false });
+  [1, 3].forEach(write);
+  await forgetGoneChatDrafts(none);
+  assert.deepEqual(left([1, 3]), [1]);
 });
 
 test("一覧を読めなければ、何も消さない", async () => {

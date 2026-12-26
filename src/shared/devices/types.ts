@@ -57,7 +57,7 @@ export interface PairingClaimResult {
   host_id: string;
 }
 
-/** 結果を聞く本文（POST /pairing/requests/:requestId。頼んだときに受け取った鍵） */
+/** 結果を聞く・頼みを取り下げる本文（POST /pairing/requests/:requestId と …/withdraw。頼んだときに受け取った鍵） */
 export interface PairingPollBody {
   secret: string;
 }

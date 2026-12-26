@@ -1,7 +1,6 @@
 import "./SideChildChat.css";
-import { useEffect, useEffectEvent } from "react";
 import { ChatScreen } from "@/features/conversation/ui/screen/ChatScreen";
-import { useChatOf, useMainChat } from "@/features/chat/ui";
+import { useMainChat } from "@/features/chat/ui";
 import { useTabPage } from "@/features/panel/ui";
 import { LineageRow } from "@/features/childChats/ui";
 
@@ -12,25 +11,16 @@ import { LineageRow } from "@/features/childChats/ui";
 export function SideChildChat({
   chatId,
   visible,
-  onTitle,
   slot,
 }: {
   chatId: number;
   visible: boolean;
-  onTitle: (title: string) => void;
   /** パネルのタブの置き場所（chatPaneSlot。タブの右クリックから会話 / 動きを切り替える） */
   slot?: string;
 }) {
-  const chat = useChatOf(chatId);
-  const title = chat?.title;
   // 足す先は、この右の欄を持つチャット（外の MainChatContext）
   const mainChatId = useMainChat();
   const tabPage = useTabPage();
-  // タブの名前を最新に（名前の自動生成・変更。渡される関数は描くたびに変わるので、名前が変わったときだけ呼ぶ）
-  const setTitle = useEffectEvent(onTitle);
-  useEffect(() => {
-    if (title !== undefined) setTitle(title);
-  }, [title]);
   return (
     <ChatScreen
       chatId={chatId}

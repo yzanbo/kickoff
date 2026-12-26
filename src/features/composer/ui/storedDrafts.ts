@@ -29,8 +29,6 @@ export interface NewChatDraft {
   projectId: number;
   /** 作成先のグループ（グループの＋から始めた・サイドバーでグループへ落とした） */
   group?: number;
-  /** 作成先のグループ名（タブに出す。パネルの中で分かりしだい入れる） */
-  groupName?: string;
   /** 始める作業場所のワークツリーのフォルダ（なければ本体） */
   worktree?: string;
   /** 送ったときに新しく作るワークツリー（worktree とはどちらか一方。元は、決めたときに見えていたものを残す） */

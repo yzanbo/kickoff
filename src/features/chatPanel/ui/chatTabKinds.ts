@@ -68,7 +68,7 @@ export const newChatTabKind = defineTabKind<TabOf<"new">>({
   icon: SquarePen,
   // 表示だけ本文の冒頭にする（手動の名前があれば優先）。中身は下書きの店（変わったら Face が描き直す）
   label: (t) => draftTitleOf(newChatDraft(t.key)),
-  // 作成先のグループ名（パネルの中で分かりしだい入れる。送ったあとのチャットのタブも同じく添える）
+  // 作成先のグループ名（下書きが持つのは番号だけなので、名前はグループの店から引く。送ったあとのチャットのタブも同じ）
   group: (t, groupOf) => draftGroupOf(t.key, groupOf),
   projectOf: (t) => newChatDraft(t.key)?.projectId,
   // 送らずに閉じたら下書きとその右の欄も捨てる（送ったときは、先にできたチャットの右の欄へ移してある。別ウィンドウへ移すときは呼ばれない）

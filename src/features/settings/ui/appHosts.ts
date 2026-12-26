@@ -3,13 +3,13 @@ import { createElement } from "react";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { SettingsDialog } from "./SettingsDialog";
 import type { SettingsRequest } from "./openSettings";
-import { useShortcutsReport } from "./shortcuts/report";
+import { startShortcutsReport } from "./shortcuts/report";
 
 export const settingsHost: AppHost = {
   id: "settings",
   windows: "main",
   order: 90,
-  useEffect: useShortcutsReport,
+  start: startShortcutsReport,
   dialog: {
     id: "settings",
     Dialog: ({ detail, onClose }) => {

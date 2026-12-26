@@ -40,20 +40,20 @@ export function keyedDraft(id: string, make: () => Omit<ComposerDraft, "id">): C
   return draft;
 }
 
-/** 設定（localStorage）に残す下書き（文と、渡せば添付。ほかの入力欄・別ウィンドウの書き換えも知らせる） */
-export function settingDraft(text: Setting<string>, attachments?: Setting<readonly Attachment[]>): ComposerDraft {
-  return keyedDraft(attachments ? `${text.key}\n${attachments.key}` : text.key, () => ({
-    read: () => ({ text: readSetting(text), attachments: attachments ? readSetting(attachments) : NO_ATTACHMENTS }),
+/** 設定（localStorage）に残す下書き（文と添付。添付の残し先がないと、入力欄が読み直すたびに添付が消えるので、必ず渡す。ほかの入力欄・別ウィンドウの書き換えも知らせる） */
+export function settingDraft(text: Setting<string>, attachments: Setting<readonly Attachment[]>): ComposerDraft {
+  return keyedDraft(`${text.key}\n${attachments.key}`, () => ({
+    read: () => ({ text: readSetting(text), attachments: readSetting(attachments) }),
     write: (next) => {
       if (next.text !== undefined) writeSetting(text, next.text);
-      if (next.attachments !== undefined && attachments) writeSetting(attachments, next.attachments);
+      if (next.attachments !== undefined) writeSetting(attachments, next.attachments);
     },
     subscribe: (listener) => {
       const offText = subscribeSetting(text, listener);
-      const offAttachments = attachments ? subscribeSetting(attachments, listener) : undefined;
+      const offAttachments = subscribeSetting(attachments, listener);
       return () => {
         offText();
-        offAttachments?.();
+        offAttachments();
       };
     },
   }));

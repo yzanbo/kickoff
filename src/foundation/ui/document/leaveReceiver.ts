@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { onLeaveRequest, replyLeave } from "@/foundation/ui/lib/desktopApp";
 import { realTimers } from "@shared/foundation/time";
 import { hideHoldCover, showHoldCover, watchDialogs } from "./holdCover";
@@ -11,7 +10,5 @@ const receive = createLeaveReceiver({
   timer: realTimers.timer,
 });
 
-/** メインからの書きかけの確かめの頼みを、このウィンドウで受ける（殻が置く） */
-export function useLeaveRequests(): void {
-  useEffect(() => onLeaveRequest((window, id, request) => void receive(window, id, request)), []);
-}
+/** メインからの書きかけの確かめの頼みを、このウィンドウで受ける（殻が始める） */
+export const receiveLeaveRequests = () => onLeaveRequest((window, id, request) => void receive(window, id, request));

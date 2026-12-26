@@ -21,12 +21,14 @@ export function usePendingRequest<T>(request: T | undefined, { apply, data, onRe
     setPending({ wanted });
     onReceive?.(wanted);
   });
+  // 残す: ほかの画面からの頼みを受け取る、ただ 1 つの所（受け取ったことを、頼みを持つ店へ知らせる）
   useEffect(() => {
     if (request !== undefined) receive(request);
   }, [request]);
   const attempt = useEffectEvent((wanted: T) => {
     if (apply(wanted)) setPending(null);
   });
+  // 残す: 受け取った頼みを、読み込みが済んでから画面に当てる（当て方は使う側が渡し、外の物も動かす）
   useEffect(() => {
     if (pending) attempt(pending.wanted);
   }, [pending, data]);

@@ -1,4 +1,5 @@
 // ペアリングの QR・手で打った番号の読み方。QR は本体の画面が出す <つなぐ先>/pair?code=…&host=<本体の ID>（@shared/devices/pairing の pairingLink）
+import { realTimers, type Timers } from "@shared/foundation/time";
 import type { PairingClaimBody, PairingClaimResult, PairingPollResult } from "@shared/devices/types";
 import { API_VERSION_HEADER } from "@shared/foundation/api/version";
 import { APP_API_VERSION } from "./version";
@@ -60,4 +61,65 @@ export async function pollPairing(url: string, claim: PairingClaimResult, fetchF
   });
   if (!res.ok) throw new Error(`結果を聞けません（${res.status}）`);
   return (await res.json()) as PairingPollResult;
+}
+
+/** 頼みを取り下げる（Mac の確かめを消し、すぐ頼み直せるように）。届かなくても投げない（Mac の画面で断るか、期限が切れれば消える） */
+export async function withdrawPairing(url: string, claim: PairingClaimResult, fetchFn: typeof fetch = fetch): Promise<void> {
+  await fetchFn(`${url}/pairing/requests/${encodeURIComponent(claim.request_id)}/withdraw`, {
+    method: "POST",
+    headers: { "content-type": "application/json", [API_VERSION_HEADER]: String(APP_API_VERSION) },
+    body: JSON.stringify({ secret: claim.secret }),
+  }).catch(() => {});
+}
+
+/** 答えを聞く間隔 */
+export const PAIRING_POLL_MS = 2_000;
+/** 答えが返ってこなくても、これだけたったら次を聞く（Expo の fetch には時間切れがない） */
+export const PAIRING_ANSWER_MS = 10_000;
+
+/**
+ * 答えが出るまで、少しずつ聞き続ける（返す関数でやめる。答えの出る前なら withdraw で頼みも取り下げる）。通信の失敗では待つのをやめず、tell で知らせて聞き直す（次に聞けたら null）。
+ * 遅れて届いた答えも受ける（トークンは 1 回しか渡らないので、捨てると番号の出し直しになる）。
+ * 本体は期限が切れたら expired を返すので、本体に届く限り、いつまでも待ち続けることはない
+ */
+export function waitForPairing(poll: () => Promise<PairingPollResult>, tell: (error: string | null) => void, settle: (result: Exclude<PairingPollResult, { status: "pending" }>) => void, withdraw: () => void, timers: Pick<Timers, "timer"> = realTimers): () => void {
+  let alive = true;
+  let cancel = () => {};
+  const stop = () => {
+    alive = false;
+    cancel();
+  };
+  const ask = () => {
+    let waiting = true;
+    const next = (ms: number) => {
+      cancel();
+      cancel = timers.timer(ask, ms);
+    };
+    const answered = (error: string | null) => {
+      if (!alive) return;
+      tell(error);
+      if (waiting) next(PAIRING_POLL_MS);
+      waiting = false;
+    };
+    cancel = timers.timer(() => {
+      waiting = false;
+      ask();
+    }, PAIRING_ANSWER_MS);
+    poll().then(
+      (result) => {
+        if (result.status === "pending") return answered(null);
+        if (!alive) return;
+        stop();
+        tell(null);
+        settle(result);
+      },
+      (e: unknown) => answered(e instanceof Error ? e.message : String(e)),
+    );
+  };
+  ask();
+  return () => {
+    if (!alive) return;
+    stop();
+    withdraw();
+  };
 }
