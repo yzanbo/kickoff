@@ -84,7 +84,7 @@ export function insideEffects(program, source) {
   return out;
 }
 
-const ASK = "effect は React の外の物（画面の要素・通信・タイマー・保存など）に合わせるときだけ使う。React の中で済むなら、描くときの計算・操作の関数・key で書く（docs/work-rules.md の「effect」）";
+const ASK = "effect は React の外の物（画面の要素・通信・タイマー・保存など）に合わせるときだけ使う。React の中で済むなら、描くときの計算・操作の関数・key で書く（docs/effects.md）";
 
 // sources: ファイル → 中身。config.effects: { files, notTests（補助の testing は見る）, allowFile（{ ファイル: 何と合わせるか } の JSON） }
 export function checkEffects(sources, config) {
