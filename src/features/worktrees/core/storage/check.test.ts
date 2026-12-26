@@ -5,9 +5,10 @@ import { worktreeNotes, type CheckedWorktree } from "./check";
 
 const worktree = (branch: string, more: Partial<CheckedWorktree> = {}): CheckedWorktree => ({
   worktree: { path: `/w/${branch}`, root: `/w/${branch}`, branch, head: "abc", main: false, locked: false, prunable: false } as CheckedWorktree["worktree"],
-  list: [],
+  inner: [],
   leftover: false,
   mark: { branch, tip: "abc", changes: 0, onlyHere: 0 },
+  hidden: [],
   size: null,
   tasks: [],
   chats: 0,

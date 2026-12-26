@@ -54,6 +54,16 @@ export function isGitWorkTree(dir: string): Promise<boolean> {
   );
 }
 
+/** isGitWorkTree と同じことを、Git が動かない・答えないなら null で返す（「Git でない」とみなすと、残っているものを見落とす所で使う） */
+export async function askGitWorkTree(dir: string): Promise<boolean | null> {
+  try {
+    return (await git(dir).run(["rev-parse", "--is-inside-work-tree"], { env: { LC_ALL: "C" } })).trim() === "true";
+  } catch (e) {
+    if (e instanceof CommandError && e.stderr.includes("not a git repository")) return false;
+    return (await fs.stat(dir).catch(() => null)) === null ? false : null;
+  }
+}
+
 /**
  * フォルダがリポジトリの一番上から見てどこにあるか（「app/web」の形。一番上なら空。Git でなければ null）。
  * プロジェクトのフォルダはリポジトリの中のフォルダでもよく、そのときは Git の操作をこの中だけに絞る

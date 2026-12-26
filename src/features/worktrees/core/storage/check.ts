@@ -2,12 +2,11 @@
 import { formatBytes } from "@shared/foundation/text/bytes";
 import type { StorageCheckNote, StorageItemSize } from "@shared/storage/types";
 import type { StorageSource } from "@/features/storage/core/index";
-import { nestedIn } from "@/features/worktrees/core/placement";
 import type { RemovalExtras } from "@/features/worktrees/core/removal";
 import type { WorktreeUsers } from "@/features/worktrees/core/users";
 import { limiter } from "@/foundation/core/system/limiter";
-import { markOf, type WorktreeMark } from "./facts";
-import { nameOf, worktreePlaces, type WorktreePlace } from "./places";
+import { hiddenOf, markOf, type WorktreeMark } from "./facts";
+import { nameOf, readWorktreePlaces, type WorktreePlace } from "./places";
 import { DOCKER_OPTION, type WorktreeStorageRemovalDeps } from "./removal";
 
 export interface WorktreeCheckDeps extends Pick<WorktreeStorageRemovalDeps, "projects"> {
@@ -31,8 +30,10 @@ function extrasIn({ extrasOf }: Pick<WorktreeCheckDeps, "extrasOf">, { worktree,
 }
 
 /** 選んだもの 1 つと、消すと失うもの */
-export interface CheckedWorktree extends Pick<WorktreePlace, "worktree" | "list" | "leftover"> {
+export interface CheckedWorktree extends Pick<WorktreePlace, "worktree" | "inner" | "leftover"> {
   mark: WorktreeMark;
+  /** 変更の数にもブランチのコミットにも出ないもの（調べられなければ null） */
+  hidden: string[] | null;
   size: StorageItemSize | null;
   tasks: string[];
   chats: number;
@@ -56,8 +57,10 @@ export function worktreeNotes(chosen: readonly CheckedWorktree[], devApp: boolea
     ...listed("終わっていないタスクのものが入っています。", each((c) => (c.tasks.length > 0 ? `${nameOf(c.worktree)}: ${c.tasks.join("、")}` : null))),
     ...listed("コミットしていない変更が残っています。完全に消すと、変更も戻せません。", each(({ worktree, mark: { changes } }) => (changes === 0 ? null : `${nameOf(worktree)}: ${changes === null ? "調べられませんでした" : `${changes} 件`}`))),
     ...listed("ブランチから外れていて、どこにもないコミットがあります。完全に消すを選んでも、これはゴミ箱に入れます。", each(({ worktree, mark: { onlyHere } }) => (onlyHere === 0 ? null : `${nameOf(worktree)}: ${onlyHere === null ? "コミットの数を調べられませんでした" : `コミット ${onlyHere} 個`}`))),
+    ...listed("途中の操作やサブモジュールに、ここにしかないものがあります。完全に消すを選んでも、これはゴミ箱に入れます。", each(({ worktree, hidden }) => (hidden?.length === 0 ? null : `${nameOf(worktree)}: ${hidden?.join("、") ?? "調べられませんでした"}`))),
+    ...listed("ブランチの先を調べられませんでした。これは消さずに残します。", each((c) => (c.mark.unread ? nameOf(c.worktree) : null))),
     ...listed("消しかけで残っているものは、元に戻せません。ゴミ箱に入れずに、残りのフォルダを完全に消します。", each((c) => (c.leftover ? nameOf(c.worktree) : null))),
-    ...listed("中に、選んでいないワークツリーがあります。中のものも一緒に選ばないと、外側は消せずに残ります。", each((c) => (nestedIn(c.worktree.root, c.list).some((w) => !roots.has(w.root)) ? nameOf(c.worktree) : null))),
+    ...listed("中に、選んでいないワークツリーがあります。中のものも一緒に選ばないと、外側は消せずに残ります。", each((c) => (c.inner.some((w) => !roots.has(w.root)) ? nameOf(c.worktree) : null))),
     ...(external.length > 0 ? [note(`外付けのディスクのものは、ゴミ箱に入れると、Mac の中に約 ${formatBytes(external.reduce((sum, c) => sum + (c.size?.bytes ?? 0), 0))} を写します（完全に消すなら写しません）。`, "warning")] : []),
     note(".env など、Git が管理していないファイルも一緒に消えます。ブランチは残ります。"),
     ...(chats > 0 ? [note(`ここを使っているチャット ${chats} 件は、本体に戻します。待っている再開は取り消します。`)] : []),
@@ -70,12 +73,13 @@ export function worktreeNotes(chosen: readonly CheckedWorktree[], devApp: boolea
 
 export function worktreeCheck(deps: WorktreeCheckDeps): Required<Pick<StorageSource, "check">>["check"] {
   return async (ids, sizes) => {
-    const places = (await worktreePlaces(deps.projects)).filter((p) => ids.includes(p.worktree.root));
+    const places = (await readWorktreePlaces(deps.projects)).places.filter((p) => ids.includes(p.worktree.root));
     const run = limiter(PARALLEL);
     const chosen = await Promise.all(
       places.map(async (place): Promise<CheckedWorktree> => {
-        const { worktree, list, leftover } = place;
-        return { worktree, list, leftover, mark: await run(() => markOf(place)), size: sizes[worktree.root] ?? null, tasks: deps.openTasksOf(place), chats: deps.remover.users.chatsIn(worktree, list).length, extras: extrasIn(deps, place) };
+        const { worktree, list, inner, leftover } = place;
+        const [mark, hidden] = await run(() => Promise.all([markOf(place), hiddenOf(place)]));
+        return { worktree, inner, leftover, mark, hidden, size: sizes[worktree.root] ?? null, tasks: deps.openTasksOf(place), chats: deps.remover.users.chatsIn(worktree, list).length, extras: extrasIn(deps, place) };
       }),
     );
     const compose = [...new Set(chosen.flatMap((c) => c.extras.compose_names))];

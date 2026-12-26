@@ -6,7 +6,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import { missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import { realBranchName } from "@/foundation/core/workplace/reads";
 import type { inspectWorktree } from "./inspect";
-import { isSubagentWorktree, nestedIn } from "./placement";
+import { isSubagentWorktree, nestedFinder } from "./placement";
 import type { FinishOptions } from "./removeTypes";
 import type { WorktreeUsers } from "./users";
 
@@ -18,9 +18,9 @@ export async function assertSpelling(repo: string, branch: string): Promise<void
   if (real !== branch) throw new Invalid(`このワークツリーは、ブランチ「${real}」を「${branch}」という綴りで取り出しているので、ブランチごと消せません。ワークツリーの中で git switch ${real} を実行してからもう一度試すか、ブランチを残してワークツリーだけを消してください`);
 }
 
-/** フォルダごと動かしてよいか: 中に別の作業場所があるもの・ほかのチャットのサブエージェントが使っているかもしれないものは断る */
-export function assertMovable(target: GitWorktree, list: GitWorktree[], users: Pick<WorktreeUsers, "busyInRepo">, byChatId: number | null): void {
-  const inner = nestedIn(target.root, list);
+/** フォルダごと動かしてよいか: 中に別の作業場所（elsewhere = ほかのプロジェクトのものも）があるもの・ほかのチャットのサブエージェントが使っているかもしれないものは断る */
+export function assertMovable(target: GitWorktree, list: GitWorktree[], elsewhere: readonly GitWorktree[], users: Pick<WorktreeUsers, "busyInRepo">, byChatId: number | null): void {
+  const inner = nestedFinder([...list, ...elsewhere])(target.root);
   if (inner.length > 0) throw new Invalid(`このワークツリーの中に、別の作業場所があるので消せません（${inner.map((w) => w.branch ?? w.root).join("、")}）。先に中のものを片付けてください`);
   const busy = isSubagentWorktree(target.root) ? users.busyInRepo(list, byChatId) : null;
   if (busy !== null) throw new Conflict(`同じリポジトリのチャット「${busy}」が作業中です。サブエージェントが使っているかもしれないので、終わってから消してください`);

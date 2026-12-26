@@ -48,6 +48,8 @@ export interface FinishOptions {
   quiet?: boolean;
   /** 同じワークツリーを使う、ほかのプロジェクトの作業場所（ポートの範囲・Docker の組・DB の接続の覚えはプロジェクトの作業場所ごとにあるので、一緒に片付ける） */
   alsoFor?: readonly { projectId: number; path: string }[];
+  /** 全部のプロジェクトの作業場所（中にあれば断る。まとめて消す呼ぶ側が、読んだものを渡す。省けば読む） */
+  elsewhere?: readonly GitWorktree[];
   /** 呼ぶ側が付けた片付け中の印（その印のまま消し、外すのも呼ぶ側。省けば、消す間だけ自分で付ける） */
   hold?: WorkplaceHold;
 }

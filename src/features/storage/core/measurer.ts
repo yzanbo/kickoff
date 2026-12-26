@@ -102,15 +102,17 @@ export class StorageMeasurer {
       if (!shared.has(key)) shared.set(key, make());
       return shared.get(key) as Promise<T>;
     };
+    const before = () => results.get(sourceId)?.result?.items ?? {};
     return {
       once,
+      before,
       read: (sql) => read(sql, signal),
       folder: async (root, id) => {
         signal.throwIfAborted();
         const missing = await missingVolumeOf(root);
         if (missing !== null) {
-          const before = id === undefined ? undefined : results.get(sourceId)?.result?.items[id];
-          return { bytes: before?.bytes ?? 0, freeable: before ? before.freeable : 0, errors: 0, disk: before?.disk ?? missing };
+          const last = id === undefined ? undefined : before()[id];
+          return { bytes: last?.bytes ?? 0, freeable: last ? last.freeable : 0, errors: 0, disk: last?.disk ?? missing };
         }
         const real = realPathLoose(root);
         const held = await once("storage.roots", () => this.roots());

@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import type { ChatRunner, ChatStoreDeps } from "@/features/chat/core/index";
 import { isCarriedDir } from "@/features/worktrees/core/create";
-import { nestedIn } from "@/features/worktrees/core/placement";
 import { isWorktreeEnvFile } from "@/features/worktrees/core/env/files";
 import type { WorktreeRemover } from "@/features/worktrees/core/remove";
 import type { FinishResult } from "@/features/worktrees/core/removeTypes";
@@ -11,8 +10,9 @@ import type { StorageRemoveOutcome, StorageSource } from "@/features/storage/cor
 import { purgeForStorage, type TrashApi } from "@/features/trash/core/index";
 import type { ProjectStore } from "@/features/projects/core/index";
 import { touchedByOthers } from "@/foundation/core/workplace/cutOff";
+import { missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import { blockOf, type BlockDeps } from "./blocks";
-import { readMark } from "./facts";
+import { hiddenOf, readMark } from "./facts";
 import { readWorktreePlaces, type WorktreePlace } from "./places";
 
 /** 確かめに出す「コンテナとデータも消す」 */
@@ -42,26 +42,31 @@ const withNote = (outcome: StorageRemoveOutcome, notes: readonly string[]): Stor
 export function worktreeRemoval(deps: WorktreeStorageRemovalDeps): Remove {
   const { remover, runner, trashBin } = deps;
   return async (id, how, { seen, options, onTrashed, onPurging }) => {
-    const { places: all, unanswered } = await readWorktreePlaces(deps.projects);
+    const { places: all, unanswered, worktrees } = await readWorktreePlaces(deps.projects, id);
     const place = all.find((p) => p.worktree.root === id);
     if (!place) {
+      const volume = await missingVolumeOf(id);
+      if (volume !== null) return kept(`ディスク「${volume}」が見えないので残しました`);
       if (!existsSync(id)) return { kind: "gone" };
       return kept(unanswered.length > 0 ? "Git が答えなくて確かめられなかったので残しました。もう一度試してください" : "いまはワークツリーとして見つからないので、フォルダを残しました");
     }
     const block = await blockOf(deps, place, all);
     if (block) return kept(block.reason);
     const mark = readMark(seen);
-    if (!mark) return kept("失うものを確かめられなかったので残しました");
-    const { worktree, list, leftover, projects, uses } = place;
+    if (!mark || mark.unread) return kept("失うものを確かめられなかったので残しました");
+    const { worktree, list, inner, leftover, projects, uses } = place;
     // 使っているチャットを集めてから印を付けるまでは、待ちを挟まない（挟むと、集めたあとに来たチャットに印が付かない）
     const users = remover.users.chatsIn(worktree, list).map((c) => c.id);
     const hold = runner.holdWorkplace({ roots: [worktree.root], chatIds: users });
     let result: FinishResult;
+    let hidden: string[] | null;
     try {
+      // 管理フォルダごとゴミ箱へ移すと、読めなくなる
+      hidden = await hiddenOf(place);
       if (leftover) {
         if (await changedSince(place)) return kept(`消しかけのあとで変わったファイルがあるので残しました: ${worktree.root}`);
         // .git のないものは、下の remove の入れ子の守りを通らない
-        if (nestedIn(worktree.root, list).length > 0) return kept("中に別の作業場所があるので残しました");
+        if (inner.length > 0) return kept("中に別の作業場所があるので残しました");
         onPurging();
         await fs.rm(worktree.root, { recursive: true, force: true });
       }
@@ -78,7 +83,8 @@ export function worktreeRemoval(deps: WorktreeStorageRemovalDeps): Remove {
         pullMain: false,
         byChatId: null,
         windowId: null,
-        skipCopy: how === "purge",
+        skipCopy: how === "purge" && hidden?.length === 0,
+        elsewhere: worktrees,
         alsoFor: uses,
         quiet: true,
         hold,
@@ -92,11 +98,12 @@ export function worktreeRemoval(deps: WorktreeStorageRemovalDeps): Remove {
     // 確かめのあとでブランチが消えて、どこにもなくなったものもあるので、消したときに数えた数で決める（null = 数えられなかった）
     const onlyHere = branch === null ? unmerged : 0;
     const commits = `どこにもないコミット${onlyHere ? ` ${onlyHere} 個` : ""}`;
+    const onlyInTrash = [...(onlyHere !== 0 ? [commits] : []), ...(hidden ?? ["調べられなかった Git の管理フォルダ"])];
     const notes = troublesOf(result);
     if (!folderInTrash || trashId === null) return withNote({ kind: "purged" }, [...(trashId === null ? [] : [`${commits}は、ゴミ箱に入れました`]), ...notes]);
     onTrashed(trashId);
     if (how === "trash") return withNote({ kind: "trashed" }, notes);
-    if (onlyHere !== 0) return withNote({ kind: "trashed" }, [`${commits}があるので、ゴミ箱に入れました`, ...notes]);
+    if (onlyInTrash.length > 0) return withNote({ kind: "trashed" }, [`${onlyInTrash.join("、")}があるので、ゴミ箱に入れました`, ...notes]);
     return withNote(await purgeForStorage(trashBin, trashId), notes);
   };
 }

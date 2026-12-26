@@ -15,10 +15,12 @@ import { folderKey, remoteBranchKey } from "./cleanup";
 import { cleanupSteps } from "./cleanupSteps";
 import { discardWorktree } from "./discard";
 import { dropGoneWorktree } from "./dropGone";
+import { composeNamesFor } from "./env/composeNames";
 import { inspectWorktree } from "./inspect";
 import { outermostOf } from "./placement";
 import { assertMovable, assertRemovable, assertSpelling } from "./removeChecks";
 import type { FailedMove, FinishOptions, FinishResult, WorktreeRemoverDeps } from "./removeTypes";
+import { worktreesOfAll } from "./repoLists";
 import { finishedText, lossText, type FinishOutcome } from "./report";
 import { awaitingCopy } from "./trashCopy";
 import { WorktreeUsers } from "./users";
@@ -104,7 +106,8 @@ export class WorktreeRemover {
     // 別のものに替わっていれば、記録だけを外してフォルダには触らないので、いまそこを本体にしているプロジェクトがあってもよい
     const owner = facts.folder === "replaced" ? undefined : this.users.projectIn(target);
     if (owner) throw new Invalid(`プロジェクト「${owner.name}」のフォルダなので消せません`);
-    if (facts.folder === "present") assertMovable(target, list, this.users, opts.byChatId);
+    const elsewhere = facts.folder === "present" ? (opts.elsewhere ?? (await worktreesOfAll(store.projects))) : [];
+    if (facts.folder === "present") assertMovable(target, list, elsewhere, this.users, opts.byChatId);
     if (opts.folder !== undefined && opts.folder !== facts.folder) throw new Invalid("ワークツリーのフォルダの様子が変わりました。もう一度確かめてください");
     if (opts.deleteBranch && facts.branch !== null) await assertSpelling(repo, facts.branch);
     if (opts.seen && (opts.seen.branch !== facts.branch || (opts.seen.tip !== undefined && opts.seen.tip !== facts.tip))) {
@@ -127,7 +130,7 @@ export class WorktreeRemover {
     // 組の名前も先に読む（フォルダを移したあとに画面が一覧を取り直すと、一覧にないワークツリーの覚えとして消える = 範囲を空ける時には残っていないことがある）
     const uses = [{ projectId: project.id, path: folder }, ...(opts.alsoFor ?? []).filter((u) => u.path !== folder)];
     const folders = [...new Set(uses.map((u) => u.path))];
-    const composeNames = [...new Set(folders.flatMap((f) => store.worktreeEnvs.get(f)?.compose_names.map((c) => c.name) ?? []))];
+    const compose = await composeNamesFor(store.worktreeEnvs, target.root, folders);
     const hasCompose = facts.folder === "present" && this.deps.compose.findFiles(target.path).length > 0;
     const moved = this.users.chatsAt(places);
     const failedMoves: FailedMove[] = [];
@@ -151,13 +154,14 @@ export class WorktreeRemover {
     } else {
       // フォルダと git の管理フォルダをゴミ箱の 1 件へ移す（失敗したら元へ戻して投げる = 何も変えない）
       const deleteBranch = opts.deleteBranch ? facts.branch : null;
-      const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, outermost: outermostOf(target.root, list), projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, moveBases: this.deps.moveBases, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
+      const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, outermost: outermostOf(target.root, [...list, ...elsewhere]), projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, moveBases: this.deps.moveBases, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
       ({ branchGone, branchKept, unsaved } = left);
       trashId = item.id;
       if ((!opts.skipCopy || loseCommits) && awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
     }
     // ここから先の失敗を投げると「消せませんでした」と伝わり、残りの手順も飛ぶ。1 つずつ試し、できなかったことは結果に添える
     const troubles: string[] = [branchGone?.message, branchKept, unsaved].filter((text) => typeof text === "string");
+    if (opts.downVolumes) troubles.push(...compose.shared.map(({ name, path: other }) => `Docker の組「${name}」は、ほかのワークツリー（${other}）も使っているので残しました`));
     // 手元のブランチが残ったなら、GitHub 側にも触らない
     const remoteToo = branchKept === null ? remote : null;
     const attempt = async <T>(what: string, run: () => T | Promise<T>): Promise<T | null> => {
@@ -174,12 +178,12 @@ export class WorktreeRemover {
     await attempt("チャットを本体へ戻すこと", clearChats);
     // 範囲を空ける。コンテナとデータ（選ばれたとき。Kickoff が割り当てた組だけ。組の名前で消すのでフォルダがなくてよい）は後片付けで下ろす
     await attempt("ポートの範囲を空けること", () => folders.forEach((f) => envs.release(f)));
-    const docker: FinishOutcome["docker"] = !opts.downVolumes ? "none" : composeNames.length > 0 ? "removed" : hasCompose ? "kept_shared" : "none";
+    const docker: FinishOutcome["docker"] = !opts.downVolumes ? "none" : compose.own.length > 0 ? "removed" : hasCompose && compose.shared.length === 0 ? "kept_shared" : "none";
     // このワークツリーの DB から作った接続（選ばれたら消す。残すなら結び付きだけ外す。database が受ける）
     for (const use of uses) await attempt("DB の接続の片付け", () => events.removed({ project_id: use.projectId, path: use.path, branch: facts.branch, drop_db_connections: opts.dropDbConnections }));
     // そのワークツリーの PR の知らせ・印を消す（GitHub には聞き直さない。github が受ける）
     await attempt("PR の知らせの更新", () => events.changed());
-    const steps = cleanupSteps(this.deps, { composeNames: opts.downVolumes ? composeNames : [], removeRemote: remoteToo && (() => this.deps.remoteBranches.remove(project, remoteToo)), pullDir: opts.pullMain ? repo : null, copyTrashId });
+    const steps = cleanupSteps(this.deps, { composeNames: opts.downVolumes ? compose.own : [], removeRemote: remoteToo && (() => this.deps.remoteBranches.remove(project, remoteToo)), pullDir: opts.pullMain ? repo : null, copyTrashId });
     const cleanupId = opts.quiet && steps.length === 0 ? null : this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, keys: cleanupKeys, steps });
     const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: branchKept === null ? facts.unmerged : 0, branchKept: branchKept !== null, trashId, folderInTrash: facts.folder === "present", docker, remote: remoteToo && `${remoteToo.target.remote}/${remoteToo.target.branch}`, chats: moved.length, handover_failed: failedMoves.length };
     return { worktrees: worktrees ?? list.filter((w) => w !== target), outcome, text: finishedText(outcome), cleanupId, failedMoves, warning: troubles.length > 0 ? troubles.join("\n") : null };

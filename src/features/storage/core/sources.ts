@@ -27,6 +27,8 @@ export interface Measuring {
    * id = その場所だけで大きさの決まる一覧の 1 件。外付けのディスクが外れていれば、前に測ったその大きさを返す（省けば 0）
    */
   folder(root: string, id?: string): Promise<PlaceUsage>;
+  /** 前に測った 1 件ごとの大きさ（いま読めないものを、0 とせずに引き継ぐ） */
+  before(): Readonly<Record<string, StorageItemSize>>;
   /** DB を別のスレッドで読む（大きな表を数えてもコアを止めない） */
   read<Row>(sql: string): Promise<Row[]>;
   /** 同じ測りの中で、何人かの登録が使う答えを 1 回だけ作る（測り直しを頼まれたら作り直す） */

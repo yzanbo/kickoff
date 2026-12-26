@@ -13,7 +13,7 @@ import { createStorageStore } from "./store";
 export { APP_ONLY, removableRows, type FixedRow } from "./fixedRows";
 export { clearStorageJob } from "./store";
 export { addPlace, emptyMeasured, listMeasured, MEASURE_COST, measurePlaces, storageRow, TRASH_SOURCE_ID } from "./sources";
-export type { Measuring, StorageListing, StorageRemoveOutcome, StorageSource } from "./sources";
+export type { Measuring, StorageListing, StorageMeasured, StorageRemoveOutcome, StorageSource } from "./sources";
 
 export interface StorageEnv {
   /** フォルダの使用量を測る補助コマンド（null なら du で測る） */

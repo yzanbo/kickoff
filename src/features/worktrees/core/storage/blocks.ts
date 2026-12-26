@@ -1,7 +1,7 @@
 // 使用容量の画面から、ワークツリーを消せない理由（一覧に出し、消す直前にもう一度見る）
 import { shellQuote } from "@shared/foundation/text/shellQuote";
 import type { MoveBases } from "@/features/chat/core/index";
-import { isSubagentWorktree, nestedIn } from "@/features/worktrees/core/placement";
+import { isSubagentWorktree } from "@/features/worktrees/core/placement";
 import type { WorktreeRemover } from "@/features/worktrees/core/remove";
 import { stillAdding } from "@/foundation/core/workplace/cutOff";
 import type { WorktreePlace } from "./places";
@@ -28,7 +28,7 @@ export async function blockOf(deps: BlockDeps, place: WorktreePlace, all: readon
   const own = await ownBlockOf(deps, place);
   if (own) return own;
   // 中のものは一緒に選べば内側から消せるので、中に消せないものがあるときだけ断る
-  for (const inner of nestedIn(place.worktree.root, place.list)) {
+  for (const inner of place.inner) {
     const found = all.find((p) => p.worktree.root === inner.root);
     if (!found || (await ownBlockOf(deps, found))) return block(`中にある別の作業場所（${inner.branch ?? inner.root}）を消せないので、消せません`);
   }
