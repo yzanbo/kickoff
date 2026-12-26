@@ -3,6 +3,7 @@
 import { addTop, reserve, resetOptions, takeLater, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
 import { isMoveRow, skipsHold, type ReservedRow } from "@shared/chat/reservation";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
+import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
 import type { QueuedMessage } from "@shared/chat/types";
 import { beginReserved, patchReserved, unplaced } from "./reservation";
 import { compactPhase, providerHandoffAllows, isBusy, queuePaused, restartGate, waitingEdit } from "./state";
@@ -41,6 +42,9 @@ export function heldByTrust(s: ChatRunState, env: Env, effects: Effect[]): ChatR
   if (hold.awaits) effects.push({ do: "ask_trust", message: hold.message });
   return s.gates.trust ? s : { ...s, gates: { ...s.gates, trust: true } };
 }
+
+/** 始められないので断る文 */
+export const heldNoteOf = (env: Env): string => env.heldNote ?? WORKPLACE_HELD_NOTE;
 
 /** 作業場所の片付け中なら、留めた印（gates.workplace）を付けた状態を返す（始めてよければ null）。指示は動かさない（印が外れたら workplace_released が見直す） */
 export function heldByWorkplace(s: ChatRunState, env: Env): ChatRunState | null {

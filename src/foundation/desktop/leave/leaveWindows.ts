@@ -181,8 +181,8 @@ export async function flushWindows(): Promise<boolean> {
   return false;
 }
 
-/** 終える前の確かめで止めた入力を戻す（終えるときは止めたまま） */
-let releaseQuit: (() => void) | null = null;
+/** 終える前の確かめの終わり（終えるのをやめたら、捨てた書きかけと止めた入力を戻す。終えるときはそのまま） */
+let quitEnd: Extract<LeaveEnd, { ok: true }> | null = null;
 
 /** アプリを終える前の確かめ（registerShutdown に渡す） */
 export const quitDrafts: ShutdownDrafts = {
@@ -191,7 +191,7 @@ export const quitDrafts: ShutdownDrafts = {
       const end = await confirmWindows({ needs: mustAskOnExit, action: "Kickoff を終了します。" });
       // 終えると決まったので、入力は止めたまま捨てる
       if (end.ok) {
-        releaseQuit = end.release;
+        quitEnd = end;
         await end.discard();
       }
       return end.ok;
@@ -203,9 +203,17 @@ export const quitDrafts: ShutdownDrafts = {
   },
   front: frontAsking,
   cancel: calls.cancelAll,
-  release: () => {
-    releaseQuit?.();
-    releaseQuit = null;
+  release: async () => {
+    const end = quitEnd;
+    quitEnd = null;
+    try {
+      // 入力より先に戻す（書き足したあとに戻すと、書き足した分が消える）
+      await end?.undo();
+    } catch (e) {
+      startupLog(`捨てた書きかけを戻せませんでした: ${errorMessage(e)}`);
+    } finally {
+      end?.release();
+    }
   },
   flush: flushWindows,
 };

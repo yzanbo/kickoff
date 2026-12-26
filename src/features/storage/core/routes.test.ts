@@ -137,6 +137,7 @@ test("終わるときは、いまの 1 件だけを待つ。次の起動で、�
   await until(() => createStorageStore(t.k.db).job() !== null);
   // 利用者が終えるときは、残りの全部と、そのあとの片付けが済むまで待つ
   assert.equal(t.assembled.workBeforeQuit(), 3);
+  assert.equal((await t.call("GET", "/api/status")).body.work_before_quit, 3);
   assert.equal(lingering.count(), 1);
   const settled = lingering.settle();
   first.resolve({ kind: "purged" });

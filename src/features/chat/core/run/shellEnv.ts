@@ -2,6 +2,7 @@
 import { preCompactSent } from "@/features/chat/core/run/machine/marks";
 import type { Env, TrustHold } from "@/features/chat/core/run/machine/types";
 import type { ChatRun } from "./chatRun";
+import { QUITTING_NOTE } from "./quitPause";
 import type { RunShell } from "./shell";
 
 /** step に渡す読むだけの入力（時刻と ID・会話があるか・引き継ぎの門・圧縮前指示・信頼の門） */
@@ -26,7 +27,8 @@ export function shellEnvOf(shell: RunShell, chatId: number, run: ChatRun): Env {
     // 終わった実行の結果は、作業していないに戻るまで chats.status に書かないので、それを先に見る
     chatFailed: (run.endStatus ?? chat?.status) === "failed",
     trustHold: () => (hold === undefined ? (hold = shell.trustHoldOf(chatId)) : hold),
-    workplaceHeld: () => shell.holds.heldChat(chatId),
+    workplaceHeld: () => shell.quitPause.holds(chatId) || shell.holds.heldChat(chatId),
+    ...(shell.quitPause.holds(chatId) ? { heldNote: QUITTING_NOTE } : {}),
     noteWait: () => (noteWait === undefined ? (noteWait = chat ? shell.noteWaitOf(chat) : null) : noteWait),
   };
 }

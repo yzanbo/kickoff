@@ -75,6 +75,8 @@ export interface AppAssembly extends AssembledCore {
   lingeringWork(): number;
   /** 利用者が終えるときに、済むまで待つ仕事の残りの数 */
   workBeforeQuit(): number;
+  /** 終えるのを待つ間（on）はチャットの作業を止めておく */
+  pauseForQuit(on: boolean): void;
   awakeNeeds(): { running: number; mobileEnabled: boolean };
   terminals: TerminalApi;
 }
@@ -212,6 +214,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
         mobile_enabled: devices.built && devices().api.mobileEnabled(),
         agents: chat.built ? chat().api.runner.stats() : { running: 0 },
         meeting_recording: meetingRecording.built && meetingRecording().api.recording(),
+        work_before_quit: beforeQuitCount(features),
       }),
       ...(chat.built ? { mcp: chat().api.mcpTools } : {}),
     },
@@ -262,6 +265,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     runningChats: () => (chat.built ? chat().api.runner.busyChats() : []),
     lingeringWork: () => lingeringCount(features),
     workBeforeQuit: () => beforeQuitCount(features),
+    pauseForQuit: (on) => void (chat.built && chat().api.runner.pauseForQuit(on)),
     awakeNeeds: () => ({ running: chat.built ? chat().api.runner.stats().running : 0, mobileEnabled: devices.built && devices().api.mobileEnabled() }),
     get terminals() {
       return existing(terminal).api;

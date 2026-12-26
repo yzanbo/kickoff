@@ -122,6 +122,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       runningChats: async () => requireCore().runningChats(),
       lingeringWork: async () => requireCore().lingeringWork(),
       workBeforeQuit: async () => requireCore().workBeforeQuit(),
+      pauseForQuit: async (on) => requireCore().pauseForQuit(on),
       restoreOffer: async () => requireCore().restoreOffer(),
       "updates.settings": async () => {
         const settings = requireCore().settings();

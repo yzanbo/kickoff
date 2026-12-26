@@ -1,6 +1,6 @@
 # メインプロセスの土台（`src/foundation/desktop`）
 
-Electron のメインプロセスと preload の土台。ウィンドウ・OS の API・仲立ちだけを持ち、コアは別のプロセス（`utilityProcess`）で動かす（メインの糸は画面の入力の道なので重さを乗せない）。入口は `src/app/desktop/index.ts`。
+Electron のメインプロセスと preload の土台。ウィンドウ・OS の API・仲立ちだけを持ち、コアは別のプロセス（`utilityProcess`）で動かす。入口は `src/app/desktop/index.ts`。
 
 ## API の一覧
 - `parts.ts`（`DesktopPart`。土台は `foundationPart.ts`、機能は各機能の `desktop/index.ts`。app が `mergeParts` で並べる）
@@ -23,7 +23,7 @@ Electron のメインプロセスと preload の土台。ウィンドウ・OS �
 
 ## 落とし穴
 - メインはコアを直接止めない（RPC の `close` を頼んで待つ）。片付けは `registerShutdown` 1 か所（`quitChecks` を 1 回で聞く → 待ち `quitHold.ts` → `closing` → 子の Electron → コアの `close`。上限 5 秒、裏の仕事があれば 30 秒）。`reallyExit` の前にコアを必ず終わらせる。`app.quit()` を呼び直さない。
-- 利用者が終えるとき、コアの `finishBeforeQuit` が残っていれば、隠して済むまで待つ（上限なし。開き直し・もう一度の終了でやめる）。
+- 利用者が終えるとき、コアの `finishBeforeQuit` が残っていれば、隠して済むまで待つ（上限なし。開き直し・もう一度の終了でやめる）。間は `pauseForQuit`・`beforeHold` でチャットなどを止める。
 - 終了が決まったらウィンドウを閉じずに隠し、アプリも隠す（Dock は残す）。片付け中は出さない（`isQuitting`）。
 - 終了時のファイル片付け（機能が渡す）は終了が確定してから始め、同じ上限に収める。
 - 子の Electron のアプリはメインプロセスにだけ SIGTERM（シェルを先に止めると開発版の localStorage が消える）。

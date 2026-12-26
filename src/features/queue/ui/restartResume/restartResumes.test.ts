@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { onTestFinished, test, vi } from "vitest";
+import { settle } from "@shared/foundation/testing/async";
 import { EMPTY_QUEUE_STATE, type ChatLive, type RestartResume } from "@shared/chat/chatLive";
 import { makeChatLive } from "@shared/chat/testing";
-import { autoOpenRestartResumes, reduceRestartResumes } from "./restartResumes";
+import { publishServerEvent } from "@/foundation/ui/api/events";
 import { reduceBy } from "@/foundation/ui/store";
+import { autoOpenRestartResumes, reduceRestartResumes, restartResumesStore } from "./restartResumes";
 
 const row = (id: string) => ({ id, text: id, options: {}, attachments: [], created_at: "2026-11-07T00:00:00.000Z" });
 const resume = (chatId: number): RestartResume => ({
@@ -105,4 +107,21 @@ test("起動したときの再開の確かめの一覧: 送信待ちが止まっ
   const at = (over: Partial<ChatLive>) => reduceBy(reduceRestartResumes, waiting, { type: "chat_live", project_id: 1, chat_id: 1, live: live({ restart_resume: { interrupted: false, queued: false, reserved: true }, ...over }) })[0];
   assert.equal(at({ queue }), waiting[0]);
   assert.deepEqual([at({ queue: { ...queue, handoff_held: true } }).queue.handoff_held, at({ queue, phase: "running" }).working, at({ queue: { ...queue, workplace_held: true } }).queue.workplace_held], [true, true, true]);
+});
+
+test("起動したあとに確かめを待つチャットが増えたら（終えるのをやめて開き直した）、一覧を読み直す。もう一覧にあるチャットの知らせでは読み直さない", async () => {
+  let rows: RestartResume[] = [];
+  let loads = 0;
+  vi.stubGlobal("fetch", () => (loads++, Promise.resolve(Response.json(rows))));
+  onTestFinished(restartResumesStore.retain());
+  await settle();
+  rows = [resume(5)];
+  const asked = { type: "chat_live", project_id: 1, chat_id: 5, live: live({}) } as const;
+  publishServerEvent(asked);
+  await settle();
+  assert.deepEqual(restartResumesStore.get().data?.map((r) => r.chat_id), [5]);
+  const before = loads;
+  publishServerEvent(asked);
+  await settle();
+  assert.equal(loads, before);
 });

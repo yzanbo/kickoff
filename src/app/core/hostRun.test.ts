@@ -51,6 +51,7 @@ function fakeCore() {
     runningChats: () => [{ id: 7, title: "作業中" }],
     lingeringWork: () => 0,
     workBeforeQuit: () => 0,
+    pauseForQuit: () => {},
     restoreOffer: async () => null,
     menubar: {
       snapshot: () => EMPTY_MENUBAR,

@@ -21,7 +21,7 @@
 - 挟む行（圧縮・消去）の見た目は `QUEUE_ACTION_LOOKS` 1 か所。`/clear` は送らずコアが消去にする（`isClearCommand`）。
 
 ## 落とし穴
-- 起動したときは、決めるまでコアが続けず送らない。ダイアログはメインのウィンドウだけで、コアを作り直したあとに止まったチャットでも開く（`autoOpenRestartResumes`）。
+- 起動したときは、決めるまでコアが続けず送らない。ダイアログはメインのウィンドウだけで、コアを作り直した・⌘Q の待ちから開き直したあとに増えたチャットでも開く（`autoOpenRestartResumes`）。
 - 書き直している間は composer の `useEditHold` で知らせ直す（落ちたら持ち時間で外れて送る）。一覧をたたんだら書きかけを捨てる（`discardAll`）。
 - 線は保つ: 次の線は先回りした並びから作る。
 - テスト: `core/routes.test.ts`・`ui/*.test.ts`・`@shared/chat/queueStops.test.ts`。

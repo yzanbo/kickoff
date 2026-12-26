@@ -5,6 +5,7 @@ import { restartResumes } from "./restartResumes";
 import { workChains } from "./workChains";
 import { waitingWork } from "./waitingWork";
 import { reservations } from "./reservations";
+import { quitPause } from "./quitPause";
 import { rechecks } from "./rechecks";
 import type { HoldTarget } from "./workplaceHolds";
 import type { WorkplaceHold } from "@/features/chat/core/holdMark";
@@ -38,7 +39,10 @@ export function createChatRunner(deps: RunnerDeps) {
       },
       turnEndTasks: (chatId, _run, effect) => (effect.do === "drop_turn_end_tasks" ? turnEnds.drop(chatId, effect.notice) : turnEnds.settle(chatId)),
       hasTurnEndTasks: (chatId) => turnEnds.hasSettling(chatId),
-      becameIdle: () => turnEnds.retry(),
+      becameIdle: (chatId) => {
+        turnEnds.retry();
+        shell.quitPause.becameIdle(chatId);
+      },
       workplaceFreed: () => turnEnds.retry(),
     },
   );
@@ -64,7 +68,12 @@ export function createChatRunner(deps: RunnerDeps) {
   const lateTools = new LateToolAnswers({ send: (chatId, text) => window.message(chatId, { text, when: "now" }, { keepWhenHeld: true }), exists: (chatId) => deps.store.chats.get(chatId) !== undefined, clock: shell.deps.clock, log: deps.log });
   // 1 回の実行に渡すもの（上の機能の API は attach で両方に足す）
   shell.turnDeps = { ...shell.deps, lateTools };
-  shell.recovery = new ChatRecovery({ held: (chatId) => shell.deps.resumeHeld?.(chatId) ?? false, store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text, chain) => window.message(chatId, { text, resume_workflows: "stopped" }, chain ? { chain } : {}), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
+  const cancel = (chatId: number) => {
+    lateTools.stop(chatId);
+    shell.dispatch(chatId, { type: "cancel" });
+  };
+  shell.quitPause = quitPause(shell, cancel);
+  shell.recovery = new ChatRecovery({ held: (chatId) => shell.quitPause.holds(chatId) || (shell.deps.resumeHeld?.(chatId) ?? false), store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text, chain) => window.message(chatId, { text, resume_workflows: "stopped" }, chain ? { chain } : {}), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
   // 前回、AI が指示を受け取る途中でアプリが終了した場合、自動再送せず確認を待つ。
   deps.providerHandoff?.onBoot();
   // 再起動しても送信待ちの列は残す。作業の途中で止まった・自動で送るまま残ったチャットは、利用者に聞くまで続けない・送らない
@@ -153,10 +162,10 @@ export function createChatRunner(deps: RunnerDeps) {
     registerQueueGate: (gate: ChatQueueGate) => shell.registerQueueGate(gate),
 
     /** 止めるよう頼む（Claude Code のプロセスがサブエージェント・裏のコマンドごと終わるまで、画面は停止ボタンを「停止中…」にする） */
-    cancel(chatId: number) {
-      lateTools.stop(chatId);
-      shell.dispatch(chatId, { type: "cancel" });
-    },
+    cancel,
+
+    /** 利用者が終えるのを、頼まれた仕事が済むまで待つ間（on）は作業を止めておく。開き直したら（off）、止めた作業を続けるかを聞く */
+    pauseForQuit: (on: boolean): void => (on ? shell.quitPause.begin() : shell.quitPause.end()),
 
     /** チャットを消したとき: 作業中の状態（送信待ちの列も）を捨て、再開の段取りもやめる */
     forget(chatId: number) {
@@ -164,6 +173,7 @@ export function createChatRunner(deps: RunnerDeps) {
       turnEnds.forget(chatId);
       lateTools.stop(chatId);
       shell.forget(chatId);
+      shell.quitPause.forget(chatId);
       for (const fn of forgetHooks) fn(chatId);
     },
 

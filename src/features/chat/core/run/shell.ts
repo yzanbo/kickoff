@@ -6,6 +6,7 @@ import type { ChatRun, TurnHandle } from "./chatRun";
 import { liveOf } from "@/features/chat/core/live";
 import { executeShellEffect } from "./shellEffects";
 import { shellEnvOf } from "./shellEnv";
+import type { QuitPause } from "./quitPause";
 import type { Reservations } from "./reservations";
 import { step } from "@/features/chat/core/run/machine/step";
 import { isBusy } from "@/features/chat/core/run/machine/state";
@@ -42,6 +43,8 @@ export class RunShell {
   recovery!: ChatRecovery;
   /** 作業場所を移してから送る予約の用意と片付け（runner.ts が殻を作ったあとで渡す） */
   reservations!: Reservations;
+  /** 終えるのを待つ間、作業を止めておく（runner.ts が殻を作ったあとで渡す） */
+  quitPause!: QuitPause;
   /** 1 回の実行に渡すもの（runner.ts が作業中かを返す関数を足して渡す） */
   turnDeps!: RunnerDeps;
   /** アプリを終えるところ（待ちの列を送らない） */

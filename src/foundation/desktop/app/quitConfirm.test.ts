@@ -14,7 +14,7 @@ test("終了してよいかの文: 件数を見出しに、名前を 5 件まで
 });
 
 // 書きかけがなく、いつも終えてよい
-const NO_DRAFTS: QuitLeave = { ask: async () => true, front: () => {}, cancel: () => {}, release: () => {} };
+const NO_DRAFTS: QuitLeave = { ask: async () => true, front: () => {}, cancel: () => {}, release: async () => {} };
 /** 待つ仕事がない */
 const hold = async () => true;
 /** 聞くもの 1 つ（見出しで見分ける） */
@@ -157,7 +157,7 @@ test("書きかけの確かめ: やめたら片付けず、確かめている間
     begin: () => null,
     questions: async () => [],
     confirm: async () => true,
-    leave: { ask: () => (log.push("聞く"), waiting.shift()!.promise), front: () => void log.push("前に出す"), cancel: () => void log.push("やめさせる"), release: () => {} },
+    leave: { ask: () => (log.push("聞く"), waiting.shift()!.promise), front: () => void log.push("前に出す"), cancel: () => void log.push("やめさせる"), release: async () => {} },
     hold,
     close: (_core: string, _attempt, reason) => void log.push(reason),
   });
@@ -181,7 +181,7 @@ test("書きかけを確かめている間に Mac の終了が来たら、確か
     begin: () => null,
     questions: async () => [],
     confirm: async () => true,
-    leave: { ask: () => (log.push("聞く"), answer.promise), front: () => {}, cancel: () => (log.push("やめさせる"), answer.resolve(false)), release: () => {} },
+    leave: { ask: () => (log.push("聞く"), answer.promise), front: () => {}, cancel: () => (log.push("やめさせる"), answer.resolve(false)), release: async () => {} },
     hold,
     close: (_core: string, _attempt, reason) => void log.push(reason),
   });
@@ -235,7 +235,7 @@ function holding() {
     begin: () => null,
     questions: async () => [question("作業中")],
     confirm: async () => (log.push("聞く"), true),
-    leave: { ask: async () => (log.push("書きかけ"), true), front: () => void log.push("前に出す"), cancel: () => void log.push("やめさせる"), release: () => void log.push("入力を戻す") },
+    leave: { ask: async () => (log.push("書きかけ"), true), front: () => void log.push("前に出す"), cancel: () => void log.push("やめさせる"), release: async () => void log.push("入力を戻す") },
     hold: async (_core: string, _attempt, signal) => {
       log.push("待つ");
       const answer = deferred<boolean>();

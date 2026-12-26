@@ -24,6 +24,8 @@ import { elapsedOf, PRIVACY_URLS, recorderQuitAction, recordingQuitQuestion, spa
 
 /** 止めて最後の区切りを書き終えるのを待つ上限（終了の片付けの 5 秒に収める） */
 const STOP_WAIT_MS = 3000;
+/** 終える前に頼まれた仕事が済むのを待つ間（ウィンドウは隠れている）に、録り始めさせない理由 */
+const QUITTING_TEXT = "Kickoff を終了するところなので、会議の録音を始められません";
 
 export function createMeetingRecordingDesktop() {
   const dev = !app.isPackaged;
@@ -35,9 +37,11 @@ export function createMeetingRecordingDesktop() {
   let place: { id: string; label: string } | null = null;
   /** コアが止まって作り直されない（起動のときに起こせなかったときも） */
   let coreDown = false;
-  /** 録り始めさせない理由（アプリの中の更新を入れ始めた・控えに戻している。持ち主ごとに分け、片方が外してももう片方は残す） */
-  const startBlocks = new Map<"updates" | "restore", string>();
+  /** 録り始めさせない理由（アプリの中の更新を入れ始めた・控えに戻している・終えるのを待っている。持ち主ごとに分け、片方が外してももう片方は残す） */
+  const startBlocks = new Map<"updates" | "restore" | "quit", string>();
   let spawning = false;
+  /** 起こし終えたのを待つ（起こしていなければ済んでいる） */
+  let spawned: Promise<unknown> = Promise.resolve();
   let busy = false;
   /** コアが停止のあとの仕事（話者分離など）をしている間。コアが落ちたら仕事も止まるので false に戻す */
   let coreBusy = false;
@@ -54,7 +58,7 @@ export function createMeetingRecordingDesktop() {
     openPrivacy: () => openPrivacy("system_audio"),
     // 始めるかの判断（音・方法の準備）はコア。できなければコアが Mac の通知で知らせる
     startAt: (chosen) => {
-      if (!session() && !spawning) core?.emit("meetingRecording.startAt", chosen);
+      if (!session() && !spawning && !refused()) core?.emit("meetingRecording.startAt", chosen);
     },
   });
 
@@ -77,6 +81,22 @@ export function createMeetingRecordingDesktop() {
     return true;
   };
 
+  /** 終えるのを待つ間は、メニューバーとキーからも始めない（コアもチャットを止めていて、準備を始めさせないため）。断ったら知らせる */
+  const refused = (): boolean => {
+    const reason = startBlocks.get("quit");
+    if (reason) notifyFromMain("会議の録音", reason);
+    return reason !== undefined;
+  };
+
+  /** 終えるつもりの利用者に聞こえないところで、録り続けない・録り始めない（起こしている途中のものは、起き終えたら止める） */
+  const beforeHold = async () => {
+    startBlocks.set("quit", QUITTING_TEXT);
+    if (recorderQuitAction("user", session()) === "stop") await stopped();
+    await spawned;
+    // 起き終えるまでに開き直していたら、そのまま録らせる
+    if (startBlocks.has("quit") && recorderQuitAction("user", session()) === "stop") await stopped();
+  };
+
   /** コアの頼みで録音のコマンドを起こし、録り始めたのを受けるまで待つ（録音は同時に 1 つ） */
   async function spawnRecorder(request: MeetingRecordingSpawnRequest): Promise<MeetingRecordingSpawnResult> {
     const [startBlock] = startBlocks.values();
@@ -86,7 +106,7 @@ export function createMeetingRecordingDesktop() {
     spawning = true;
     changed();
     try {
-      return await startRecorder({
+      const starting = startRecorder({
         helper: RECORDER_HELPER,
         dir: dir(),
         request,
@@ -96,6 +116,8 @@ export function createMeetingRecordingDesktop() {
         log: startupLog,
         launched: () => (place = { id: request.id, label: request.place }),
       });
+      spawned = starting.catch(() => {});
+      return await starting;
     } finally {
       spawning = false;
       changed();
@@ -128,7 +150,7 @@ export function createMeetingRecordingDesktop() {
   const pressed = () => {
     const s = session();
     if (s?.phase === "recording") return requestStop();
-    if (s || spawning) return;
+    if (s || spawning || refused()) return;
     core?.emit("meetingRecording.keyPressed", null);
   };
   const openPrivacy = (pane: keyof typeof PRIVACY_URLS) => void shell.openExternal(PRIVACY_URLS[pane]).catch((e: unknown) => startupLog(`システム設定を開けません: ${errorMessage(e)}`));
@@ -146,10 +168,8 @@ export function createMeetingRecordingDesktop() {
           return s?.phase === "recording" ? recordingQuitQuestion(elapsedOf(s, systemClock.now())) : null;
         },
         closing,
-        // 終えるつもりの利用者に聞こえないところで、録り続けない
-        beforeHold: async () => {
-          if (recorderQuitAction("user", session()) === "stop") await stopped();
-        },
+        beforeHold,
+        onReopen: () => void startBlocks.delete("quit"),
       },
     ],
     // メインを作り直したあと（開発版の作り直し・落ちたあとの起動）も、動いている録音のコマンドにつなぎ直す

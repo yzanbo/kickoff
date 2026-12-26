@@ -69,6 +69,7 @@ async function start(opts: CoreOptions, envOf: (opts: CoreOptions) => CoreEnv): 
     runningChats: assembled.runningChats,
     lingeringWork: assembled.lingeringWork,
     workBeforeQuit: assembled.workBeforeQuit,
+    pauseForQuit: assembled.pauseForQuit,
     // 別スレッドを渡されない起動（テスト）では控えも取らないので、戻す先もない
     restoreOffer: async () => (opts.backupWorker ? findUsable(listBackups(k.paths.dataDir, k.paths.databaseId, Date.now()), LATEST, opts.backupWorker) : null),
     awakeNeeds: assembled.awakeNeeds,

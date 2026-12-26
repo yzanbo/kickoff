@@ -1,11 +1,11 @@
-// Kickoff の様子（kickoff-status.mjs）: /api/status の会議の録音中かを読む・止める文
+// Kickoff の様子（kickoff-status.mjs）: /api/status の会議の録音中か・消している途中の数を読む・止める文
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { onTestFinished, test } from "vitest";
-import { meetingRecordingMessage, meetingRecordingOf, runningChatsOf } from "./kickoff-status.mjs";
+import { meetingRecordingMessage, meetingRecordingOf, runningChatsOf, workBeforeQuitMessage, workBeforeQuitOf } from "./kickoff-status.mjs";
 
 /** /api/status に body を返す偽の Kickoff（token を置いた保存先とポート）。終わったら閉じる */
 async function fakeKickoff(body) {
@@ -34,6 +34,15 @@ test("runningChatsOf: 会議の録音の欄を足しても、作業中の数の�
   assert.equal(await runningChatsOf(await fakeKickoff(JSON.stringify({ agents: { running: 2 }, meeting_recording: true }))), 2);
   assert.equal(await runningChatsOf(await fakeKickoff("not json")), null);
   assert.equal(await runningChatsOf({ label: "製品版", dir: mkdtempSync(path.join(os.tmpdir(), "kickoff-status-")), port: 1 }), 0);
+});
+
+test("workBeforeQuitOf: 消している途中の数。欄がない（前の版）・読めない・動いていないときは 0。残っていれば止める文", async () => {
+  assert.equal(await workBeforeQuitOf(await fakeKickoff(JSON.stringify({ agents: { running: 0 }, work_before_quit: 3 }))), 3);
+  assert.equal(await workBeforeQuitOf(await fakeKickoff(JSON.stringify({ agents: { running: 0 } }))), 0);
+  assert.equal(await workBeforeQuitOf(await fakeKickoff("not json")), 0);
+  assert.equal(await workBeforeQuitOf({ label: "製品版", dir: mkdtempSync(path.join(os.tmpdir(), "kickoff-status-")), port: 1 }), 0);
+  assert.equal(workBeforeQuitMessage(0), null);
+  assert.match(workBeforeQuitMessage(3), /残り 3 件/);
 });
 
 test("meetingRecordingMessage: 録音中なら止める文（メニューバーで停止してから）、そうでなければ null", () => {

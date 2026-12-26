@@ -1,8 +1,7 @@
 // 作業場所を移してから送る予約の出来事（純粋。step.ts から呼ぶ）: 置く・始める・やめる・用意の進みと終わり・頼む文を送れなかった
 import { addLater, dropReserved, moveReservedTop } from "@shared/chat/outbox";
 import { isMoveRow, reservedRowOf, type MoveReservation, type ReservedRow, type StatusBefore } from "@shared/chat/reservation";
-import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
-import { answerRestartQueue, deliverNext, heldByNote, parkNow, pumpLater } from "./outbox";
+import { answerRestartQueue, deliverNext, heldByNote, heldNoteOf, parkNow, pumpLater } from "./outbox";
 import { recoveryStep } from "./recovery";
 import { beginReserved, makingReserved, markMoved, patchReserved } from "./reservation";
 import { putBack } from "./sending";
@@ -92,7 +91,7 @@ function startOf(s: ChatRunState, e: Extract<ReservedEvent, { type: "reserved_st
   if (!row) return reject(s, effects, 404, MISSING);
   if (row.move.wait === "cancelling") return reject(s, effects, 409, CANCELLING);
   if (isBusy(s)) return reject(s, effects, 409, "作業中のチャットでは始められません。終わってから（または中断してから）行ってください");
-  if (env.workplaceHeld()) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (env.workplaceHeld()) return reject(s, effects, 409, heldNoteOf(env));
   if (!providerHandoffAllows(env.providerHandoff)) return reject(s, effects, 409, "AI の引き継ぎを確認するまで始められません");
   const ahead = s.outbox.later.indexOf(row);
   if (ahead > 0 && !e.confirmed) return reject(s, effects, 409, `予約より前にある ${ahead} 件の指示は、移った先で動くことになります。確かめてから始めてください`);

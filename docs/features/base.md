@@ -9,7 +9,7 @@
 | BASE-002 | 片付けてから終える | 土台:desktop | M |
 | BASE-003 | 作業中のチャットがあれば終える前に確かめる | 土台:desktop | T:quitConfirm |
 | BASE-063 | ⌘Q・本体を閉じる・更新・控えに戻す前に、保存していない書きかけを全部のウィンドウで確かめる（控えに残るノートは ⌘Q では聞かない） | 土台:desktop | T:leaveSession,leaveCalls,leaveRequests,closeGuard,quitConfirm,M |
-| BASE-066 | ⌘Q のとき、ストレージの削除が残っていれば、ウィンドウをすぐ隠し、全部消してから終わる（上限なし）。開き直せば終えるのをやめ、もう一度の終了・Mac の終了・更新では 1 件だけ待つ | 土台:desktop | T:quitHold,quitConfirm,storage/core/routes,windowBoundsStore,M |
+| BASE-066 | ⌘Q のとき、ストレージの削除が残っていれば、ウィンドウをすぐ隠し、全部消してから終わる（上限なし）。待つ間はチャットと会議の録音を止める。開き直せば終えるのをやめ（チャットは続けるかを聞く）、もう一度の終了・Mac の終了・更新では 1 件だけ待つ | 土台:desktop | T:quitHold,quitConfirm,runner.quitPause,storage/core/routes,windowBoundsStore,M |
 | BASE-064 | 別ウィンドウから本体に頼んだこと（下書き・チャット・ノート・ツールパネルの画面を開く、右の欄などに戻す）は、本体を閉じていても、開いて準備ができてから届く（届くまで、戻す別ウィンドウは中身を持ったまま閉じない） | 土台:ui | T:mainWindow,windowRequests,popoutDock,M |
 | BASE-004 | コアを別のプロセスで動かし落ちたら作り直す | 土台:desktop | M |
 | BASE-005 | 起動直後に地の色と骨組みをすぐ描く | 道具 | M |

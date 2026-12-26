@@ -1,10 +1,11 @@
 // 起動したときの再開の確かめ（前回の終了で、作業の途中で止まった・自動で送るまま送信待ちが残ったチャット。答えるまでコアは続けず・送らない）。
-// アプリを開いたときに 1 回読み、答えた・送信待ちが変わった・チャットを消したはサーバーの知らせで直す（確かめを待つチャットは起動したときにしかできない）
+// アプリを開いたときに 1 回読み、答えた・送信待ちが変わった・チャットを消したはサーバーの知らせで直す。確かめを待つチャットが増えたら読み直す
 import { isBusyPhase, type RestartResume } from "@shared/chat/chatLive";
 import type { ServerEvent } from "@/foundation/ui/api/events";
 import { createCell, useCell, type ReduceTable } from "@/foundation/ui/store";
 import { queueApi } from "@/features/queue/ui/api";
 import { createStore } from "@/foundation/ui/store/createStore";
+import type { Store } from "@/foundation/ui/store/storeTypes";
 import { useStore } from "@/foundation/ui/store/useStore";
 
 const NONE: RestartResume[] = Object.freeze([]) as unknown as RestartResume[];
@@ -43,7 +44,12 @@ export function autoOpenRestartResumes(shown: ReadonlySet<number>, list: readonl
   return { open: list.some((r) => !shown.has(r.chat_id)), shown: new Set(list.map((r) => r.chat_id)) };
 }
 
-export const restartResumesStore = createStore<RestartResume[]>({ load: () => queueApi("GET /api/restart-resumes"), reduce: reduceRestartResumes });
+export const restartResumesStore: Store<RestartResume[]> = createStore<RestartResume[]>({
+  load: () => queueApi("GET /api/restart-resumes"),
+  reduce: reduceRestartResumes,
+  // 終えるのをやめて開き直すと、起動したあとにも増える
+  reloadOn: { chat_live: (e) => e.live.restart_resume !== null && !(restartResumesStore.get().data ?? NONE).some((r) => r.chat_id === e.chat_id) },
+});
 
 /** 起動したときの再開の確かめを待っているチャット（届くまでは空） */
 export const useRestartResumes = (): RestartResume[] => useStore(restartResumesStore).data ?? NONE;

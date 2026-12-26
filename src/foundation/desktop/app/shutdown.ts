@@ -9,6 +9,7 @@ import { shutdownLimitMs } from "./shutdownLimit";
 import { childAppsNote, coreCloseNote, createShutdownTimeline, type ShutdownTimeline } from "./shutdownTimeline";
 import { startupLog } from "./startupLog";
 import { hideWindowsForHold, hideWindowsForQuit } from "./window";
+import { errorMessage } from "@shared/foundation/errors";
 import { sleep } from "@shared/foundation/time";
 
 /** 書きかけの確かめ（leave/leaveWindows.ts。土台のウィンドウの部品を読むので、src/app/desktop が渡す） */
@@ -35,6 +36,7 @@ const CORE_CLOSE_MARGIN_MS = 300;
  * 渡して機能の closing を、子やコアを止める前に待つ（扱いを終わり方で変える機能のため。機能の印は土台が読めないので、ここで見分ける）。
  * そのあと、保存していない書きかけを全部のウィンドウで確かめる（drafts。控えに残るものは聞かない）。終了が決まったら、片付けの前に控えを残させる。
  * 利用者に頼まれた仕事（ストレージのまとめての削除）が残っていれば、ウィンドウを隠したまま全部済むのを待ってから片付ける（quitHold.ts。開き直したらやめる）。
+ * 待つ間は、チャットの作業（コアの pauseForQuit）と機能の仕事（beforeHold）を止めておく。
  * Mac の終了・再起動・ログアウトと、アプリの中の更新と、シグナル（kill -TERM・Ctrl+C）では聞かない（止めた作業は、次に起動したときの再開の確かめで聞く）
  */
 export function registerShutdown(core: () => CoreProcess | undefined, cleanupLocalFiles: () => Promise<void>, quitChecks: readonly QuitCheck<CoreProcess>[], drafts: ShutdownDrafts) {
@@ -96,9 +98,16 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     await exitKeepingNotifications(timeline);
   };
 
-  const enterHold = (remaining: number, onReopen: () => void) => {
-    startupLog(`頼まれた仕事が ${remaining} 件残っているので、ウィンドウを隠して、済むまで待ちます`);
-    const stop = hideWindowsForHold(onReopen);
+  const enterHold = (coreToClose: CoreProcess, remaining: number | null, onReopen: () => void) => {
+    startupLog(remaining === null ? "頼まれた仕事が残っているかをコアが答えないので、ウィンドウを隠して聞き直します" : `頼まれた仕事が ${remaining} 件残っているので、ウィンドウを隠して、済むまで待ちます`);
+    // 待つ間は見えないところで動くので、チャットの作業は止めておく
+    const pauseChats = (on: boolean) => void coreToClose.call("pauseForQuit", on).catch((e: unknown) => startupLog(`待つ間のチャットを${on ? "止め" : "戻せ"}ませんでした: ${errorMessage(e)}`));
+    pauseChats(true);
+    const stop = hideWindowsForHold(() => {
+      pauseChats(false);
+      for (const check of quitChecks) check.onReopen?.();
+      onReopen();
+    });
     desktopPlatform.hideApp();
     // ウィンドウのないアプリは macOS が処理を遅らせるので、待つ間は止める
     const blocker = powerSaveBlocker.start("prevent-app-suspension");
@@ -125,7 +134,8 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     leave: drafts,
     hold: async (coreToClose, timeline, signal) => {
       const remaining = () => coreToClose.call("workBeforeQuit");
-      const end = await timeline.measure("hold", () => holdQuit({ remaining, enter: enterHold, clock: systemClock }, signal), (how) => HOLD_END_TEXTS[how]);
+      const alive = () => coreToClose.state === "ready" || coreToClose.state === "unresponsive";
+      const end = await timeline.measure("hold", () => holdQuit({ remaining, alive, enter: (left, onReopen) => enterHold(coreToClose, left, onReopen), clock: systemClock }, signal), (how) => HOLD_END_TEXTS[how]);
       if (end !== "done") startupLog(`終える前の待ち: ${HOLD_END_TEXTS[end]}`);
       return end !== "reopened";
     },

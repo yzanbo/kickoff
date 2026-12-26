@@ -41,8 +41,10 @@ export interface QuitCheck<Core> {
    * まとめずに止め、ほかの終わり方では止めてまとめるなど）。終了の機能は土台にあり、機能の印（更新など）を読めないので、終わり方は土台が見分けて渡す
    */
   closing?(reason: QuitReason): Promise<void>;
-  /** 終える前に待つ間（quitHold.ts。長くかかることがある）に入るとき、先に止めるもの（会議の録音など）。待つ間に開き直しても、止めたままにする */
+  /** 終える前に待つ間（quitHold.ts。長くかかることがある）に入るとき、先に止めるもの（会議の録音など）。待つ間は、新しく始めさせない */
   beforeHold?(): Promise<void>;
+  /** 待つ間に開き直した（始められるように戻す。止めたものは止めたまま） */
+  onReopen?(): void;
 }
 
 /** 終了してよいかを聞くダイアログの見出しと本文（作業中のチャットの名前を LISTED_CHATS 件まで並べる） */
@@ -92,8 +94,8 @@ export interface QuitLeave {
   front(): void;
   /** 確かめをやめる（待ってもらえない終わり方が来た） */
   cancel(): void;
-  /** ask で止めた入力を戻す（確かめたあとで、終えるのをやめた） */
-  release(): void;
+  /** ask で捨てた書きかけと、止めた入力を戻す（確かめたあとで、終えるのをやめた） */
+  release(): Promise<void>;
 }
 
 /** 確かめている頼み */
@@ -151,7 +153,7 @@ export function createQuitRequest<Core, Attempt>({ begin, questions, confirm, le
       now.stage = "hold";
       const goes = await hold(core, attempt, skipHold.signal);
       if (closing) return;
-      if (!goes) return leave.release();
+      if (!goes) return await leave.release();
       closing = true;
       close(core, attempt, "user");
     } finally {

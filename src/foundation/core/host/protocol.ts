@@ -121,6 +121,8 @@ export interface BaseCoreMethods {
   lingeringWork(): Promise<number>;
   /** 利用者が終えるときに、済むまで待つ仕事の残りの数（0 になるまで、メインは終え始めない） */
   workBeforeQuit(): Promise<number>;
+  /** その仕事を待つ間（on）はチャットの作業を止めておく。開き直したら（off）、続けるかを聞く */
+  pauseForQuit(on: boolean): Promise<void>;
   /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
   restoreOffer(): Promise<BackupOffer | null>;
   /** コアのプロセスのメモリ（60 秒ごとの metrics.jsonl） */

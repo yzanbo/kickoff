@@ -156,6 +156,7 @@ let reopen: (() => void) | null = null;
  */
 export function hideWindowsForHold(onReopen: () => void): () => void {
   const resumeBounds = pauseWindowBounds();
+  const focused = BrowserWindow.getFocusedWindow();
   const hidden = BrowserWindow.getAllWindows()
     .filter((win) => !win.isDestroyed() && win.isVisible() && !win.isMinimized())
     .map((win) => ({ win, fullScreen: win.isFullScreen() }));
@@ -173,6 +174,9 @@ export function hideWindowsForHold(onReopen: () => void): () => void {
       win.showInactive();
       if (fullScreen && !win.isFullScreen()) win.setFullScreen(true);
     }
+    // 前に出すだけでは入力を受けないので、隠す前に使っていたウィンドウに戻す
+    const shown = hidden.map(({ win }) => win).filter((win) => !win.isDestroyed());
+    (shown.find((win) => win === focused) ?? shown.at(-1))?.focus();
     resumeBounds();
     onReopen();
   };

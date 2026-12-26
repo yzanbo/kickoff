@@ -105,6 +105,8 @@ export interface Core {
   lingeringWork(): number;
   /** 利用者が終えるときに、済むまで待つ仕事（ストレージのまとめての削除）の残りの数 */
   workBeforeQuit(): number;
+  /** 終えるのを待つ間（on）はチャットの作業を止めておく */
+  pauseForQuit(on: boolean): void;
   /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
   restoreOffer(): Promise<BackupOffer | null>;
   /** 作業中のチャットの数と、スマホ連携がオンか（メインプロセスが本体を眠らせないかを決める。変わったら turns の知らせか bus の settings が届く） */

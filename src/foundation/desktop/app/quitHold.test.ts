@@ -2,20 +2,22 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { manualClock } from "@/foundation/core/testing/manualClock";
-import { HOLD_POLL_MS, HOLD_SILENT_MS, HOLD_STILL_MS, holdQuit } from "./quitHold";
+import { HOLD_ASK_MS, HOLD_POLL_MS, HOLD_SILENT_MS, HOLD_STILL_MS, holdQuit } from "./quitHold";
 
-/** 残りの数を手で変えられる待ち。left が null なら、コアが答えない */
-function start(first: number | null) {
+/** 残りの数を手で変えられる待ち。left が null なら、コアが答えない。askMs = 1 回聞くのにかかる時間 */
+function start(first: number | null, { alive = true, askMs = 0 } = {}) {
   const clock = manualClock();
-  const t = { left: first, entered: [] as number[], leaves: 0, reopen: () => {} };
+  const t = { left: first, entered: [] as (number | null)[], leaves: 0, reopen: () => {} };
   const skip = new AbortController();
   let end: string | null = null;
   const done = holdQuit(
     {
       remaining: async () => {
+        if (askMs > 0) await clock.sleep(askMs);
         if (t.left === null) throw new Error("答えません");
         return t.left;
       },
+      alive: () => alive,
       enter: (n, onReopen) => {
         t.entered.push(n);
         t.reopen = onReopen;
@@ -35,12 +37,32 @@ function start(first: number | null) {
   return { t, skip, done, end: () => end, advance };
 }
 
-test("待つものがない・コアに聞けないときは、ウィンドウを隠さずにすぐ終える", async () => {
-  for (const first of [0, null]) {
-    const h = start(first);
+test("待つものがない・コアが動いていないときは、ウィンドウを隠さずにすぐ終える", async () => {
+  for (const h of [start(0), start(null, { alive: false })]) {
     assert.equal(await h.done, "done");
     assert.deepEqual(h.t.entered, []);
   }
+});
+
+test("動いているコアが初めに答えなくても、隠して聞き直す。答えたら残りが済むまで待ち、答えないままなら終える", async () => {
+  const late = start(null);
+  await late.advance(HOLD_SILENT_MS / 2);
+  assert.deepEqual([late.end(), late.t.entered], [null, [null]]);
+  late.t.left = 2;
+  await late.advance(HOLD_SILENT_MS);
+  assert.equal(late.end(), null);
+  late.t.left = 0;
+  await late.advance(1000);
+  assert.equal(await late.done, "done");
+  const never = start(null);
+  await never.advance(HOLD_SILENT_MS + 1000);
+  assert.equal(await never.done, "stuck");
+});
+
+test("聞くのにかかった時間も、答えない時間に数える", async () => {
+  const h = start(null, { askMs: HOLD_ASK_MS });
+  await h.advance(HOLD_SILENT_MS + 2 * HOLD_ASK_MS);
+  assert.equal(await h.done, "stuck");
 });
 
 test("進んでいる間は、いくら長くても待ち、全部済んだら終える", async () => {

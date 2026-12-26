@@ -1,6 +1,6 @@
 // 製品版・開発版の Kickoff の様子（npm run install-app・npm run publish が使う）: どの Kickoff のターミナルから流したか・プロセスが動いているか・
-// 実行中のチャットの数（/api/status の agents.running。子チャットも入る）・会議の録音中か（/api/status の meeting_recording）。
-// 金庫を開ける前と製品版を終了する前に、AI が動いていないこと・製品版が録音中でないことを確かめる
+// 実行中のチャットの数（/api/status の agents.running。子チャットも入る）・会議の録音中か（/api/status の meeting_recording）・まとめて消している途中の数（work_before_quit）。
+// 金庫を開ける前と製品版を終了する前に、AI が動いていないこと・製品版が録音中でも消している途中でもないことを確かめる
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import os from "node:os";
@@ -76,6 +76,13 @@ export async function meetingRecordingOf(app) {
   return status !== DOWN && status?.meeting_recording === true;
 }
 
+/** その Kickoff でまとめて消している途中の数（終える前に済むまで待つ仕事）。動いていない・答えが読めない・欄がない（ストレージのない前の版）ときは 0 */
+export async function workBeforeQuitOf(app) {
+  const status = await statusOf(app);
+  const count = status === DOWN ? 0 : status?.work_before_quit;
+  return Number.isInteger(count) ? count : 0;
+}
+
 /** 実行中のチャットがあれば止める理由の文（なければ null） */
 export function busyMessage(results) {
   const busy = results.filter((r) => r.running !== 0);
@@ -94,6 +101,21 @@ export const meetingRecordingMessage = (recording) =>
  */
 export async function assertNoMeetingRecording(app = KICKOFF_APPS[0]) {
   const message = meetingRecordingMessage(await meetingRecordingOf(app));
+  if (message) {
+    console.error(message);
+    process.exit(1);
+  }
+}
+
+/** まとめて消している途中で止める理由の文（なければ null） */
+export const workBeforeQuitMessage = (count) => (count > 0 ? `ストレージで選んだものを消しています（残り ${count} 件）。終わってからもう一度実行してください` : null);
+
+/**
+ * 製品版がストレージで消している途中でないことを確かめる（途中なら終了コード 1 で止める。終了を頼むと、全部消し終えるまで終わらず、
+ * 待つ上限を過ぎて入れ替えが途中で止まるため）
+ */
+export async function assertNoWorkBeforeQuit(app = KICKOFF_APPS[0]) {
+  const message = workBeforeQuitMessage(await workBeforeQuitOf(app));
   if (message) {
     console.error(message);
     process.exit(1);
