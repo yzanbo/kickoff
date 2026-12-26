@@ -748,6 +748,14 @@
     "device": "open"
   },
   {
+    "route": "GET /api/storage",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/storage/kinds/:kind",
+    "device": "none"
+  },
+  {
     "route": "GET /api/tailscale",
     "device": "none"
   },
@@ -1533,6 +1541,30 @@
   },
   {
     "route": "POST /api/snippets",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/storage/check",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/storage/measure",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/storage/notice/announce",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/storage/notice/dismiss",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/storage/open",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/storage/remove",
     "device": "none"
   },
   {

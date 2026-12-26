@@ -10,7 +10,7 @@ export default {
   /** ファイルごとの上限（バイト）。上から最初に合ったものを当てる */
   limits: [
     { glob: "AGENTS.md", bytes: 8192 },
-    { glob: "docs/architecture.md", bytes: 43008 },
+    { glob: "docs/architecture.md", bytes: 44032 },
     { glob: "docs/tasks.md", bytes: 16384 },
     { glob: "docs/task-asking.md", bytes: 16384 },
     { glob: "docs/task-screen.md", bytes: 16384 },

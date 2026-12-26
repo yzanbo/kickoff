@@ -5,7 +5,7 @@
 ## 地図
 - `core/run.ts`（`startCore.ts` が、DB を開いたあと・機能を組み立てる前に呼ぶ）→ `units.ts`（フォルダごとの単位）・`tops.ts`・`fixedTops.ts`（古いものの有無）・`build.ts`・`plan.ts`（手順を作る）・`steps.ts`（進める・戻す）・`record.ts`・`backup.ts`・`marks.ts`・`settle.ts`（済んだ印）→ `textRewrite.ts`（文の中のパス）
 - `@shared/folderMove/`: `pathMap.ts`（前 → いまのパス。決めておいたタスクは `special.ts`）・`textPaths.ts`・`promptNames.ts`
-- `core/index.ts` → `holds.ts`（止める理由）・`notice.ts`（知らせ）・`paths.ts`（画面に渡すパス）
+- `core/index.ts` → `holds.ts`（止める理由・まだ要る控え）・`notice.ts`（知らせ）・`paths.ts`（画面に渡すパス）
 - `ui/`: 上の知らせ。［もう一度］は `core.rerun`。画面の保存は `storageMove.ts` が部品を読む前に直し（表は `storageRules.ts`）、つなぎ直して印が変わっていれば読み込み直す（`followFolderMoves`）
 - ほかの機能の表は、その `core/folderMove.ts` が直す
 
@@ -19,7 +19,7 @@
 - 途中でフォルダが見えなければ、手順は残す。
 - 済んだ手順を使い回すときは、行だけを直す。
 - 中のファイルの名前は、フォルダより先に変える。上書きしない（`conflicts`）。
-- 文は全部の単位のあとに直す。新しく動かした単位の文は全部、ほかはその単位を指すパスだけ（済んだあとの文を変えない）。ノートを直し終えたこと（`notesDone`）と直せなかったもの（`textsLeft`）は、記録に覚える。
+- 文は全部の単位のあとに直す。新しく動かした単位の文は全部、ほかはその単位を指すパスだけ。ノートを直し終えたこと（`notesDone`）と直せなかったもの（`textsLeft`）は、記録に覚える。
 - 開発版（`devOnly`）は、既定の親フォルダと保存先の中だけに書く（リンクの先も見る）。
 - 済んでいないプロジェクトは、タスクの操作（`addProjectHold`）・新しい録音（`addStartHold`）・古いフォルダを動かすことと新しい名前の中へ作ること（`addFolderHold`）を 409 で断る。送信待ちは先頭へ戻す（`QueueGateCheck.hold`）。
 - 記録があるのにフォルダがなければ動かさず、［フォルダがないまま済ませる］（`setAbsent`）で次の起動に済ませる。
@@ -27,7 +27,7 @@
 ## 消すとき
 - 丸ごと: このフォルダ・`src/shared/folderMove`・`pathMoves.ts`・各機能の `core/folderMove.ts`・名前が `folderMove` で始まるテスト。
 - `git grep -iE "folder[_-]?move|引っ越しのプログラム"` に出る `src/app`・入口・`feature.ts`・`devData.ts`・`scripts`・`docs`（NOTE-048〜050）の行。
-- 登録先と受け手: 上の 4 つ・`projectHolds.ts`・`startHeld`・`heldRequestNotice`・`holdGated`・`NoteNames.pending`・`packaged`・`core.rerun`・`rerunCore`・`rerunInUseConfirm`・入口の `createNoteDirs` と `createProjectStore`。
+- 登録先と受け手: 上の 4 つ・`addMoveBackupHold`・`projectHolds.ts`・`startHeld`・`heldRequestNotice`・`holdGated`・`NoteNames.pending`・`packaged`・`core.rerun`・`rerunCore`・`rerunInUseConfirm`・入口の `createNoteDirs` と `createProjectStore`。
 - 利用者の Mac: `<保存先>/folder-move`・`meta` の `folder_move%`。
 
 ## テスト

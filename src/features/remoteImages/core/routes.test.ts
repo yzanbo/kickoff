@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
 import { AUTH, setup } from "@/app/core/testing/testServer";
+import { checkStorage, measureStorage, removeFromStorage } from "@/features/storage/core/testing";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { remoteImageCacheDir } from "@/features/remoteImages/core/index";
 import { eventsOf, sendAndWait } from "@/features/chat/core/testing";
@@ -153,4 +154,22 @@ test("作業場所を移したチャットでは、区切りより前の記録�
   assert.equal((await get("docs/b.png")).status, 404);
   // 移す前の作業場所の絶対パスも読める場所に入る（読んだ画像の呼び出しは絶対パス）
   assert.equal((await get(path.join(old, "docs", "b.png"))).status, 200);
+});
+
+test("使用容量の画面から消すと、覚えた画像のファイルと行が全部消え、許可は残って、次に出すときに取り直す", async () => {
+  const ctx = setup({ features: ["remoteImages"] });
+  const { app, api, imageFake, k } = ctx;
+  const chatId = await doneChat(ctx);
+  const url = "https://images.example.com/a.png";
+  imageFake.images[url] = { contentType: "image/png", body: Buffer.concat([PNG, Buffer.alloc(100_000, 1)]) };
+  await api("PUT /api/chats/:chatId/image-hosts", { params: { chatId }, body: { host: "images.example.com" } });
+  const show = () => app.request(imageUrl(chatId, url), { headers: AUTH });
+  await show();
+  await measureStorage(ctx, "caches");
+  assert.match((await checkStorage(ctx, "remoteImages.images", ["images"])).notes[0]!.text, /元のページから消えた画像は、見られなくなります/);
+  assert.equal(await removeFromStorage(ctx, "remoteImages.images", "purge", ["images"]), null);
+  assert.equal(fs.existsSync(remoteImageCacheDir(k.paths.dataDir)), false);
+  assert.deepEqual({ ...k.db.prepare("SELECT count(*) AS n FROM chat_image_cache").get() }, { n: 0 });
+  assert.equal((await show()).status, 200);
+  assert.equal(imageFake.fetched.length, 2);
 });

@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { errorMessage } from "@shared/foundation/errors";
 import { timed } from "@/foundation/core/system/stallWatch";
+import { startIncremental, switchToIncremental } from "./autoVacuum";
 
 /** 保存先の中のデータベースのファイル名 */
 export const DB_FILE = "kickoff.db";
@@ -105,13 +106,15 @@ export function readDatabaseId(db: Pick<DatabaseSync, "prepare">): string {
 
 /**
  * Kickoff のデータベースを開く: 何のデータベースかを触る前に調べる（違えば例外）→ WAL・外部キー → 版をそろえる（前の版の DB なら先に写す）→
- * 詰まりの見張りの名前付け。backupFile = 版をそろえる前の写しの置き場
+ * 空きを少しずつ返せる設定に切り替える（前からの DB で 1 回だけ）→ 詰まりの見張りの名前付け。
+ * backupFile = 版をそろえる前の写しの置き場、onCompacting = 切り替えの詰め直しを始める前に呼ぶ
  */
-export const openDb = timed("boot:openDatabase", (file: string, migrations: readonly Migration[], backupFile: string = migrationBackupOf(file)): DatabaseSync => {
+export const openDb = timed("boot:openDatabase", (file: string, migrations: readonly Migration[], backupFile: string = migrationBackupOf(file), onCompacting: () => void = () => {}): DatabaseSync => {
   const db = new DatabaseSync(file);
   try {
     // WAL にするとファイルが変わるので、その前に調べる
     const state = inspectSchema(db, migrations.at(-1)?.version ?? 0);
+    if (state.kind === "empty") startIncremental(db);
     db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     const from = state.kind === "current" ? state.version : 0;
     const latest = migrations.at(-1)?.version ?? 0;
@@ -122,6 +125,7 @@ export const openDb = timed("boot:openDatabase", (file: string, migrations: read
     } catch (e) {
       throw backup === null ? e : migrationFailure(e, file, backup, from, latest);
     }
+    timed("boot:compact", switchToIncremental)(db, onCompacting);
     return timeStatements(db);
   } catch (e) {
     db.close();

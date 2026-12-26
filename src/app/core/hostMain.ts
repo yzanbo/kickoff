@@ -37,6 +37,7 @@ if (!parentPort) {
     platformParts: (init, platform) => macosParts(platform, { speechHelper: init.speechHelper }),
     // 入口（out/main/core.js）の隣に作る（electron.vite.config.ts の main の入口）
     backupWorker: path.join(import.meta.dirname, "backupWorker.js"),
+    readWorker: path.join(import.meta.dirname, "readWorker.js"),
     now: epochNow,
     // 終わる前にも書き出す（起動のあとに読んだモジュールの分）
     exit: (code) => {

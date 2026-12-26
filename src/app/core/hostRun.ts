@@ -14,7 +14,7 @@ import { RPC_TIMEOUTS, timeoutOf, type AwakeNeeds, type CoreEvents, type CoreIni
 import { StartError } from "@/foundation/core/db/startFailure";
 import type { RpcPort } from "@/foundation/core/host/ports";
 import { createRpc } from "@/foundation/core/host/rpc";
-import { hostDbWorker, remoteBrowser, remoteCipher, remoteMeetingRecording, remoteNotify } from "./hostRemote";
+import { hostDbWorker, remoteBrowser, remoteUpdates, remoteCipher, remoteMeetingRecording, remoteNotify } from "./hostRemote";
 
 export interface CoreHostDeps {
   startCore: (opts: CoreOptions) => Promise<Core>;
@@ -24,6 +24,8 @@ export interface CoreHostDeps {
   platformParts: (init: CoreInit, platform: HostPlatform) => CorePlatformParts;
   /** DB の控えを取る別スレッドのファイル（テストでは渡さない = 控えを取らない） */
   backupWorker?: string;
+  /** DB を読むだけの別スレッドのファイル（テストでは渡さない = コアの接続で読む） */
+  readWorker?: string;
   now: () => number;
   /** プロセスを終える（テストでは覚えるだけ） */
   exit: (code: number) => void;
@@ -119,6 +121,8 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       "terminal.countOwnedBy": async (owner) => requireCore().terminals.countOwnedBy(owner),
       runningChats: async () => requireCore().runningChats(),
       lingeringWork: async () => requireCore().lingeringWork(),
+      workBeforeQuit: async () => requireCore().workBeforeQuit(),
+      pauseForQuit: async (on) => requireCore().pauseForQuit(on),
       restoreOffer: async () => requireCore().restoreOffer(),
       "updates.settings": async () => {
         const settings = requireCore().settings();
@@ -131,7 +135,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
     },
   });
 
-  const stages: { dbOpened?: number; listening?: number } = {};
+  const stages: { dbCompacting?: number; dbOpened?: number; listening?: number } = {};
   try {
     core = await deps.startCore({
       dataDir: init.dataDir,
@@ -146,13 +150,21 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       recoveredReason: init.recoveredReason,
       choice: init.choice,
       browser: remoteBrowser(rpc),
+      clearBrowserCache: () => rpc.call("browserCache.clear"),
+      updates: remoteUpdates(rpc),
       meetingRecording: { host: remoteMeetingRecording(rpc), recorderHelper: init.recorderHelper, diarizerHelper: init.diarizerHelper },
       secretCipher: remoteCipher(rpc),
       notify: remoteNotify(rpc),
       dbWorker: hostDbWorker(rpc, parent),
       backupWorker: deps.backupWorker,
+      readWorker: deps.readWorker,
+      diskUsageHelper: init.diskUsageHelper,
       onChildProcess: (note) => rpc.emit("children", note),
-      onStage: (stage) => (stages[stage] = deps.now()),
+      onStage: (stage) => {
+        stages[stage] = deps.now();
+        // 詰め直しの間はコアが答えず、画面もまだ読み込めないので、メインがウィンドウに案内を出す
+        if (stage === "dbCompacting") rpc.emit("compacting", null);
+      },
     });
   } catch (e) {
     // メインは、控えに戻せる失敗ならどうするかを聞き、ほかは「Kickoff を起動できません」を出して終える（作り直さない）

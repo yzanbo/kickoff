@@ -12,7 +12,7 @@ import { asInvalid, Invalid } from "@/foundation/core/errors";
 import type { ResolvedBase } from "@/foundation/core/workplace/bases";
 import type { WorktreeHow, WorktreeMaking } from "@/foundation/core/workplace/kit";
 import { assertBranchName } from "@/foundation/core/workplace/reads";
-import { listWorktrees } from "@/foundation/core/workplace/worktrees";
+import { listWorktrees, worktreeRootFor } from "@/foundation/core/workplace/worktrees";
 import type { WorktreeBaseStatuses } from "./bases/facts";
 import { worktreeOriginOf } from "./bases/origin";
 import type { WorktreeBaseRecords } from "./bases/record";
@@ -48,7 +48,15 @@ export interface CreatedWorktree {
 }
 
 export class WorktreeService {
+  /** 作っている途中のワークツリーの一番上のフォルダ */
+  private readonly makingRoots: string[] = [];
+
   constructor(private readonly deps: WorktreeServiceDeps) {}
+
+  /** いま作っている途中か（取り出し終えて Git の印が外れたあとの、node_modules を写す・実行環境を整える間も） */
+  making(root: string): boolean {
+    return this.makingRoots.includes(root);
+  }
 
   /**
    * 画面に返す一覧（ワークツリーの実行環境・作業場所の色・元のブランチの様子を付ける。一覧を返す所はどれもここを通す = 答えによって元の行が出たり消えたりしないように）。
@@ -84,6 +92,16 @@ export class WorktreeService {
    */
   async create(project: Project, branch: string, { base = null, fromDir = project.repo_path, onlyNew = false, making }: { base?: WorktreeBase | null; fromDir?: string; onlyNew?: boolean; making?: WorktreeMaking } = {}): Promise<CreatedWorktree> {
     await assertBranchName(branch);
+    const root = await worktreeRootFor(project.repo_path, branch);
+    this.makingRoots.push(root);
+    try {
+      return await this.createAt(project, branch, { base, fromDir, onlyNew, making });
+    } finally {
+      this.makingRoots.splice(this.makingRoots.indexOf(root), 1);
+    }
+  }
+
+  private async createAt(project: Project, branch: string, { base, fromDir, onlyNew, making }: { base: WorktreeBase | null; fromDir: string; onlyNew: boolean; making?: WorktreeMaking }): Promise<CreatedWorktree> {
     const repo = project.repo_path;
     const origin = await worktreeOriginOf(repo, branch, { base, fromDir, onlyNew, recorded: await this.deps.bases.of(repo, branch) });
     const { list, how } = await addWorktree(repo, branch, {

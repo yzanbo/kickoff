@@ -86,3 +86,10 @@ export function nextUpdateState(state: UpdateState, event: UpdateEvent): UpdateS
       return hasUpdateVersion(base) ? { kind: "idle" } : state;
   }
 }
+
+/** 更新のファイルを消せない理由（取っている途中・入れるのを待っている。使っていなければ null。入れられなかったあとは、もう使わない） */
+export function filesHeldReason(state: UpdateState): string | null {
+  const now = settled(state);
+  if (!hasUpdateVersion(now) || now.kind === "failed") return null;
+  return now.kind === "downloading" ? "更新をダウンロードしているので消せません" : "更新を入れるのを待っているので消せません";
+}

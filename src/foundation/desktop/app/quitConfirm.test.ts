@@ -14,7 +14,9 @@ test("終了してよいかの文: 件数を見出しに、名前を 5 件まで
 });
 
 // 書きかけがなく、いつも終えてよい
-const NO_DRAFTS: QuitLeave = { ask: async () => true, front: () => {}, cancel: () => {} };
+const NO_DRAFTS: QuitLeave = { ask: async () => true, front: () => {}, cancel: () => {}, release: async () => {} };
+/** 待つ仕事がない */
+const hold = async () => true;
 /** 聞くもの 1 つ（見出しで見分ける） */
 const question = (message: string, quitLabel = "終了する"): QuitQuestion => ({ message, detail: `${message}の本文`, quitLabel });
 
@@ -77,6 +79,7 @@ test("⌘Q などは聞くものを 1 つのダイアログで聞いてから片
       questions: async () => [question("チャット"), question("書き出し")],
       confirm: async (q) => (shown.push(q.message), true),
       leave: NO_DRAFTS,
+      hold,
     close: (_core: string, _attempt, reason) => void closed.push(reason),
     });
   for (const reason of ["user", "system", "update", "signal"] as const) await make()("core", reason);
@@ -92,6 +95,7 @@ test("聞くものがなければ確かめずに終える", async () => {
     questions: async () => [],
     confirm: async () => (++confirmations, false),
     leave: NO_DRAFTS,
+    hold,
     close: (core: string) => void closed.push(core),
   });
   await quit("core", "user");
@@ -108,6 +112,7 @@ test("終了をやめたときは片付けず、次に了承したときだけ�
     questions: async (core: string) => [question(core)],
     confirm: async () => ++confirmations === 1 ? answer.promise : true,
     leave: NO_DRAFTS,
+    hold,
     close: (core) => void closed.push(core),
   });
   const cancelled = quit("最初", "user");
@@ -132,6 +137,7 @@ test("ダイアログの間の再度の終了は「終了する」と同じ: ダ
       return answer.promise;
     },
     leave: { ...NO_DRAFTS, ask: async () => (log.push("書きかけ"), true) },
+    hold,
     close: (core) => void log.push(core),
   });
   const first = quit("最初", "user");
@@ -151,7 +157,8 @@ test("書きかけの確かめ: やめたら片付けず、確かめている間
     begin: () => null,
     questions: async () => [],
     confirm: async () => true,
-    leave: { ask: () => (log.push("聞く"), waiting.shift()!.promise), front: () => void log.push("前に出す"), cancel: () => void log.push("やめさせる") },
+    leave: { ask: () => (log.push("聞く"), waiting.shift()!.promise), front: () => void log.push("前に出す"), cancel: () => void log.push("やめさせる"), release: async () => {} },
+    hold,
     close: (_core: string, _attempt, reason) => void log.push(reason),
   });
   const first = quit("core", "user");
@@ -174,7 +181,8 @@ test("書きかけを確かめている間に Mac の終了が来たら、確か
     begin: () => null,
     questions: async () => [],
     confirm: async () => true,
-    leave: { ask: () => (log.push("聞く"), answer.promise), front: () => {}, cancel: () => (log.push("やめさせる"), answer.resolve(false)) },
+    leave: { ask: () => (log.push("聞く"), answer.promise), front: () => {}, cancel: () => (log.push("やめさせる"), answer.resolve(false)), release: async () => {} },
+    hold,
     close: (_core: string, _attempt, reason) => void log.push(reason),
   });
   const first = quit("core", "user");
@@ -199,6 +207,7 @@ test("終了の頼みごとに持ち物を作り、確認中の再度の終了�
       return answer.promise;
     },
     leave: NO_DRAFTS,
+    hold,
     close: (_core, attempt) => void seen.push({ stage: "close", attempt }),
   });
   // 1 回目はやめる → 2 回目は新しい持ち物で聞き、確認中の再度の終了は 2 回目の持ち物で片付ける
@@ -216,4 +225,59 @@ test("終了の頼みごとに持ち物を作り、確認中の再度の終了�
     { stage: "confirm", attempt: 2 },
     { stage: "close", attempt: 2 },
   ]);
+});
+
+/** 頼まれた仕事が済むのを待つところまで進め、待ちの答えを手で返せるようにする */
+function holding() {
+  const log: string[] = [];
+  const waits: { signal: AbortSignal; answer(goes: boolean): void }[] = [];
+  const quit = createQuitRequest({
+    begin: () => null,
+    questions: async () => [question("作業中")],
+    confirm: async () => (log.push("聞く"), true),
+    leave: { ask: async () => (log.push("書きかけ"), true), front: () => void log.push("前に出す"), cancel: () => void log.push("やめさせる"), release: async () => void log.push("入力を戻す") },
+    hold: async (_core: string, _attempt, signal) => {
+      log.push("待つ");
+      const answer = deferred<boolean>();
+      waits.push({ signal, answer: answer.resolve });
+      signal.addEventListener("abort", () => answer.resolve(true));
+      return answer.promise;
+    },
+    close: (_core, _attempt, reason) => void log.push(`終える:${reason}`),
+  });
+  return { log, waits, quit, started: async (count = 1) => until(() => waits.length === count) };
+}
+
+test("聞いて確かめたあと、頼まれた仕事が済むのを待ってから片付ける", async () => {
+  const t = holding();
+  const first = t.quit("core", "user");
+  await t.started();
+  assert.deepEqual(t.log, ["聞く", "書きかけ", "待つ"]);
+  t.waits[0].answer(true);
+  await first;
+  assert.equal(t.log.at(-1), "終える:user");
+});
+
+test("待つ間に開き直したら、止めた入力を戻して終えるのをやめる。次の終了は初めから聞く", async () => {
+  const t = holding();
+  const first = t.quit("core", "user");
+  await t.started();
+  t.waits[0].answer(false);
+  await first;
+  assert.deepEqual(t.log.splice(0), ["聞く", "書きかけ", "待つ", "入力を戻す"]);
+  void t.quit("core", "user");
+  await t.started(2);
+  assert.deepEqual(t.log, ["聞く", "書きかけ", "待つ"]);
+});
+
+test("待つ間にもう一度終了を頼まれたら、待たずに 1 回だけ終える。Mac の終了などなら、その終わり方で終える", async () => {
+  for (const reason of ["user", "system"] as const) {
+    const t = holding();
+    const first = t.quit("core", "user");
+    await t.started();
+    await t.quit("core", reason);
+    await first;
+    assert.equal(t.waits[0].signal.aborted, true);
+    assert.deepEqual(t.log, ["聞く", "書きかけ", "待つ", `終える:${reason}`]);
+  }
 });

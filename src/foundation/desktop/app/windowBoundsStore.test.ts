@@ -115,6 +115,21 @@ test("終了の片付けに入ったら書き切り、そのあと（隠す・�
   assert.deepEqual(store.main(), main);
 });
 
+test("隠して待つ間は変化を覚えず、戻したらまた覚える", async () => {
+  const { writes, clock, store } = setup();
+  store.setMain(main);
+  store.pause(true);
+  assert.equal(writes.length, 1);
+  store.setMain({ ...main, fullScreen: true });
+  await clock.advance(WRITE_DELAY_MS);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(store.main(), main);
+  store.pause(false);
+  store.setMain({ ...main, maximized: true });
+  await clock.advance(WRITE_DELAY_MS);
+  assert.equal(writes.length, 2);
+});
+
 test("欄は上限を超えたら、長く動かしていないものから捨てる", () => {
   const { writes, store } = setup();
   for (let i = 0; i <= MAX_PANES; i++) store.setPane(`/popout/view?view=${i}`, rect);

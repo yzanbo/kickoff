@@ -15,6 +15,7 @@ import type { UpdatesSnapshot } from "@shared/updates/types";
 import { buildInfo, setAboutPanel } from "./buildInfo";
 import { clearCacheIfBuildChanged } from "./cacheReset";
 import { updatesArgs } from "./ipcArgs";
+import { filesHeldReason } from "./updateModel";
 import { createUpdateController, type UpdateController } from "./updater";
 
 const info = buildInfo();
@@ -115,6 +116,14 @@ export const updatesDesktop = defineDesktopPart({
     },
   },
   argSchemas: updatesArgs,
+  // 設定の「ストレージ」から消すとき（コアから呼ばれる）
+  hostMethods: {
+    "updates.clearPageCache": async () => {
+      await session.defaultSession.clearCache();
+      await session.defaultSession.clearCodeCaches({});
+    },
+    "updates.filesHeld": async () => (controller ? filesHeldReason(controller.state()) : null),
+  },
   appMenu: [{ label: "アップデートを確認…", click: checkUpdatesFromMenu }],
   connectCore(core) {
     setAboutPanel(info);

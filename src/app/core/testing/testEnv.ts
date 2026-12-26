@@ -170,6 +170,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
     // テストは app.request で /mcp/<名前> を呼ぶので、URL の頭は使わない
     mcpBaseUrl: "http://127.0.0.1",
     ai: {
+      homeDir: f.aiConfigFake.homeDir,
       providers: () => ({ ...sameProvider(provider), ...(claudeSdk ? { claude: new ClaudeProvider({ sdk: claudeSdk.sdk, executable: "claude" }) } : {}) }),
       // 使用状況は、ネットワークに出ない偽物にする（Copilot・Gemini は出さない）
       usage: {
@@ -192,6 +193,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
       ...chat,
     },
     trash: { now: () => f.trashClock.now, installCommand: false, projectOfPath: (origin, projects) => projects.find((p) => origin === p.repo_path || origin.startsWith(`${p.repo_path}/`))?.id ?? null },
+    storage: { diskUsageHelper: null, readWorker: null, appBundle: null },
     notes: { defaultDir: f.noteFake.defaultDir },
     folderMove: { scope: "devOnly" },
     attachments: { dir: tempDir() },
@@ -289,6 +291,8 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
     // DB クライアントは同じプロセスのワーカーで動かす（中身は本物と同じ）
     database: { worker: inProcessWorker, exportRoot: tempDir(), cleanExports: false },
     dbBackup: { workerFile: null },
+    updates: { updaterCache: null, host: null },
+    worktrees: { devApp: false },
     guard: { sandbox: false, relay: false },
     aiConfig: f.aiConfigFake,
   };

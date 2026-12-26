@@ -96,6 +96,7 @@ export type ReservationPort = Pick<Reservations, "reservationOf" | "planMove" | 
 /** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort extends ReservationPort {
   isBusy(chatId: number): boolean;
+  busyChats(): { id: number; title: string }[];
   /** チャットに触れない理由（作業中・作業場所の片付け中。いくつかを続けて変える前に、全部を見るのに使う） */
   occupiedBy(chatId: number): Occupied | null;
   requireIdle(chatId: number, action: string, own?: WorkplaceHold): void;
@@ -127,6 +128,8 @@ export interface ChatRunPort extends ReservationPort {
   trustOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck;
   /** 予約した移動のあとの続きの指示を出す箱に置く（止めていて送らないときはお知らせを残す。@shared/chat/outbox の placeContinuation） */
   continuation(chatId: number, text: string, afterFinish: boolean): void;
+  /** 終えるのを待つ間（on）は作業を止めておき、開き直したら（off）続けるかを聞く（quitPause.ts） */
+  pauseForQuit(on: boolean): void;
   forget(chatId: number): void;
   /** 作業を動かし始めた・1 回の実行が終わった（作業の終わりにすることより前。やめる関数を返す） */
   onTurnStarted(fn: (chatId: number) => void): () => void;

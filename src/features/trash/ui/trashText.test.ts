@@ -44,9 +44,11 @@ test("purgeMessage: 元に戻せないことと、入っている種類ごとに
   assert.equal(purgeMessage(["chat", "file", "chat"]), "3 日を待たずに、いますぐ消します。元に戻せません。チャットは会話の記録ごと消えます。");
   assert.match(purgeMessage(["session"]), /ターミナルで開いて続きを話していても、その続きごと消えます/);
   // 先に別の行でゴミ箱に入れた子チャットがあるときだけ、1 文足す
-  assert.equal(purgeMessage(["chat"], 0), "3 日を待たずに、いますぐ消します。元に戻せません。チャットは会話の記録ごと消えます。");
-  assert.match(purgeMessage(["chat"], 1), /会話の記録ごと消えます。先にゴミ箱に入れた子チャット 1 件も、一緒に消えます。$/);
+  assert.equal(purgeMessage(["chat"], { nestedChats: 0 }), "3 日を待たずに、いますぐ消します。元に戻せません。チャットは会話の記録ごと消えます。");
+  assert.match(purgeMessage(["chat"], { nestedChats: 1 }), /会話の記録ごと消えます。先にゴミ箱に入れた子チャット 1 件も、一緒に消えます。$/);
   assert.match(purgeMessage(["project"]), /プロジェクトのフォルダは消えません/);
+  assert.match(purgeMessage(["project"], { projectItems: ["a.txt", "b.txt"] }), /このプロジェクトのもの 2 件も、一緒に消えます。（a\.txt、b\.txt）$/);
+  assert.match(purgeMessage(["project"], { projectItems: Array.from({ length: 23 }, (_, i) => `${i}.txt`) }), /19\.txt、ほか 3 件）$/);
   // ワークツリーはフォルダごと入っているので、変更・無視しているファイルも消えることを言う
   assert.match(purgeMessage(["worktree"]), /フォルダは、コミットしていない変更・無視しているファイルごと消えます/);
 });

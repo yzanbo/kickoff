@@ -49,6 +49,7 @@ async function start(opts: CoreOptions, envOf: (opts: CoreOptions) => CoreEnv): 
     platform: opts.platform,
     onChildProcess: opts.onChildProcess,
     migrationBackup: plan?.kind === "restore" ? restoredMigrationBackupOf(path.join(opts.dataDir, DB_FILE)) : undefined,
+    onCompacting: () => opts.onStage?.("dbCompacting"),
     migrations: MIGRATIONS,
     settings: ALL_SETTINGS,
   });
@@ -56,6 +57,7 @@ async function start(opts: CoreOptions, envOf: (opts: CoreOptions) => CoreEnv): 
   const assembled = await assemble(k, envOf(plan?.state === "fix" && plan.kind === "restore" ? { ...opts, recoveredReason: "restored" } : opts), plan);
   const served = await serveCore(k, assembled, { listen: { host: k.paths.host, port: k.paths.port } });
   opts.onStage?.("listening");
+  k.reclaim.start();
   const localUrl = `http://127.0.0.1:${k.paths.port}`;
   return {
     port: k.paths.port,
@@ -66,6 +68,8 @@ async function start(opts: CoreOptions, envOf: (opts: CoreOptions) => CoreEnv): 
     databaseStats: () => assembled.apis.chat.stats(),
     runningChats: assembled.runningChats,
     lingeringWork: assembled.lingeringWork,
+    workBeforeQuit: assembled.workBeforeQuit,
+    pauseForQuit: assembled.pauseForQuit,
     // 別スレッドを渡されない起動（テスト）では控えも取らないので、戻す先もない
     restoreOffer: async () => (opts.backupWorker ? findUsable(listBackups(k.paths.dataDir, k.paths.databaseId, Date.now()), LATEST, opts.backupWorker) : null),
     awakeNeeds: assembled.awakeNeeds,

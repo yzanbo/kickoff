@@ -23,6 +23,8 @@ export interface CoreInit {
   /** 会議の録音のコマンドと話者分離の補助コマンドの場所（コアは merge と話者分離に使う。録音を起こすのはメイン） */
   recorderHelper: string;
   diarizerHelper: string;
+  /** フォルダの使用量を測る補助コマンドの場所（作れなかったビルドではファイルがない） */
+  diskUsageHelper: string;
   /** メインプロセスの pid（自分を守る仕組み・ポートの一覧が、メインも自分として扱う） */
   hostPid: number;
   /** 製品版か（開発版は false） */
@@ -117,6 +119,10 @@ export interface BaseCoreMethods {
   runningChats(): Promise<{ id: number; title: string }[]>;
   /** 終わるときに待つ裏の仕事の数（あれば、メインは終了の上限を延ばす） */
   lingeringWork(): Promise<number>;
+  /** 利用者が終えるときに、済むまで待つ仕事の残りの数（0 になるまで、メインは終え始めない） */
+  workBeforeQuit(): Promise<number>;
+  /** その仕事を待つ間（on）はチャットの作業を止めておく。開き直したら（off）、続けるかを聞く */
+  pauseForQuit(on: boolean): Promise<void>;
   /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
   restoreOffer(): Promise<BackupOffer | null>;
   /** コアのプロセスのメモリ（60 秒ごとの metrics.jsonl） */
@@ -141,6 +147,8 @@ export interface BaseCoreEvents {
   awake: AwakeNeeds;
   stall: StallRecord;
   children: ChildProcessNote;
+  /** DB の 1 回だけの詰め直しを始める（ready の前。終わるまで何も答えない） */
+  compacting: null;
 }
 
 /** 機能の呼び出し・知らせ（土台は空。@/app/core/hostRemote.ts が declare module で足す） */
@@ -160,7 +168,7 @@ export interface HostEvents {
 }
 
 /**
- * 呼び出しの時間の上限。ping は見張り・runningChats と lingeringWork はコアが詰まっていても終えられるように・terminal.countOwnedBy は固まった画面をすぐ読み込み直せるように・
+ * 呼び出しの時間の上限。ping は見張り・runningChats・lingeringWork・workBeforeQuit はコアが詰まっていても終えられるように・terminal.countOwnedBy は固まった画面をすぐ読み込み直せるように・
  * close は終了の 5 秒に収める・browser は中の待ちの外側の安全網・
  * secret と diagnostics はキーチェーンの許可の画面と記録の 10 秒を待つ
  */
@@ -169,12 +177,18 @@ export const RPC_TIMEOUTS = {
   ping: 5_000,
   runningChats: 1_000,
   lingeringWork: 1_000,
+  workBeforeQuit: 1_000,
   // 大きな DB の控えを、最大 3 つ調べる
   restoreOffer: 120_000,
   "terminal.countOwnedBy": 1_000,
   close: 4_500,
   "browser.*": 120_000,
   "dbWorker.*": 10_000,
+  // 大きなキャッシュを消し終えるまで
+  "browserCache.clear": 120_000,
+  "updates.clearPageCache": 120_000,
+  // 使用容量の画面の一覧が待つ
+  "updates.filesHeld": 2_000,
   "secret.*": null,
   "diagnostics.*": null,
   // 録音のコマンドを起こしてつながるまで（初めはマイクの許可のダイアログを待つ。待つ上限はメインが持つ）

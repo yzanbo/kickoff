@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DbPrep } from "./types";
-import { allPrepCommands, expandPrepCommand, hasConnectCommands, isCheckDue, normalizePrep, prepConfirmKey, prepPlaceholders, shellQuote, usesMyIp } from "./dbPrep";
+import { shellQuote } from "@shared/foundation/text/shellQuote";
+import { allPrepCommands, expandPrepCommand, hasConnectCommands, isCheckDue, normalizePrep, prepConfirmKey, prepPlaceholders, usesMyIp } from "./dbPrep";
 
 const prep = (patch: Partial<DbPrep> = {}): DbPrep => ({ prepare: [], cleanup: [], tunnel: null, password: null, my_ip_url: null, ...patch });
 

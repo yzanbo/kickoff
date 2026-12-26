@@ -69,3 +69,10 @@ export const CHAT_COLUMNS = [
 
 /** チャットの変えられる項目 */
 export type ChatPatch = Partial<Pick<Chat, (typeof CHAT_COLUMNS)[number]>>;
+
+/** ゴミ箱に入っているチャットの、親とゴミ箱の行の ID */
+export interface TrashedChat {
+  id: number;
+  parent_chat_id: number | null;
+  trashed_with: string;
+}

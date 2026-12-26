@@ -8,6 +8,7 @@ import type { RecoveredReason } from "@/foundation/core/host/protocol";
 import type { HostPlatform } from "@/foundation/core/platform/types";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
 import type { BrowserControl } from "@shared/browser/control";
+import type { UpdatesHost } from "@shared/updates/types";
 import type { SecretCipher } from "@/features/database/core/secrets";
 import type { DesktopNotify } from "@/features/notifications/core/index";
 import type { PushSender } from "@/features/devices/core/push";
@@ -15,6 +16,7 @@ import type { TerminalApi, TerminalEnv } from "@/features/terminal/core/index";
 import type { ChatRunPort } from "@/features/chat/core/index";
 import type { CorePlatformParts } from "./platform";
 import type { TrashEnv } from "@/features/trash/core/index";
+import type { StorageEnv } from "@/features/storage/core/index";
 import type { AiEnv } from "@/features/ai/core/index";
 import type { AiConfigEnv } from "@/features/aiConfig/core/index";
 import type { AttachmentsEnv } from "@/features/attachments/core/index";
@@ -30,6 +32,8 @@ import type { DatabaseEnv } from "@/features/database/core/index";
 import type { WorkerChannel } from "@/features/database/core/index";
 import type { SelfInfo } from "@/features/guard/core/guard/selfProtection";
 import type { DbBackupEnv } from "@/features/dbBackup/core/index";
+import type { WorktreesEnv } from "@/features/worktrees/core/index";
+import type { UpdatesEnv } from "@/features/updates/core/index";
 import type { FolderMoveOptions } from "@/features/folderMove/core/index";
 import type { MeetingRecordingEnv, MeetingRecordingHost } from "@/features/meetingRecording/core/index";
 
@@ -43,6 +47,9 @@ export interface CoreOptions {
   drawioEditorDir?: string;
   /** 埋め込みブラウザの操作（デスクトップアプリのメインプロセスが渡す。AI がブラウザのタブを見る・操作するツールに使う） */
   browser?: BrowserControl;
+  /** 埋め込みブラウザのキャッシュを消す・更新のことをメインに頼む（Electron のアプリのコアのプロセスだけが渡す） */
+  clearBrowserCache?: () => Promise<void>;
+  updates?: UpdatesHost;
   /** 内蔵ターミナルのシェルに足す環境変数（どちらの Kickoff のターミナルか = KICKOFF_TERMINAL_OF。メインプロセス・daemon が渡す） */
   terminalEnv?: Record<string, string>;
   /** OS ごとに違う処理（機能に依らない API = macosPlatform と、機能だけが使う値 = ./platform.ts の macosParts。コアのプロセス・daemon が作って渡す） */
@@ -52,6 +59,10 @@ export interface CoreOptions {
   dbWorker?: () => WorkerChannel;
   /** DB の控えを取る・調べる別スレッドのファイル（アプリはビルドした backupWorker.js、daemon はソースの backupWorker.ts。渡さなければ控えを取らない） */
   backupWorker?: string;
+  /** DB を読むだけの別スレッドのファイル（backupWorker と同じ置き方。渡さなければコアの接続で読む） */
+  readWorker?: string;
+  /** フォルダの使用量を測る補助コマンド（渡さない・ファイルがなければ du で測る） */
+  diskUsageHelper?: string;
   /** DB のパスワードの暗号化（Electron の safeStorage。渡さなければ、暗号化せずに置く） */
   secretCipher?: SecretCipher;
   /** この Mac の通知を出す関数（Mac のアプリのメインプロセスが渡す。出すかはコアが決める = notifications の center.ts。単体のコアにはない） */
@@ -72,8 +83,8 @@ export interface CoreOptions {
    * 会議の録音がメインに頼むことと、補助コマンドの場所（Electron のアプリのコアのプロセスだけが渡す。daemon・一時のコアは渡さない = 録音のボタンを出さない）
    */
   meetingRecording?: { host: MeetingRecordingHost; recorderHelper: string; diarizerHelper: string };
-  /** 起動の段階（DB を開いた・待ち受けを始めた）の時刻を受ける（起動の時刻の記録） */
-  onStage?: (stage: "dbOpened" | "listening") => void;
+  /** 起動の段階（DB の 1 回だけの詰め直しを始める・DB を開いた・待ち受けを始めた）を受ける（起動の時刻の記録と、詰め直しの間の画面の案内） */
+  onStage?: (stage: "dbCompacting" | "dbOpened" | "listening") => void;
 }
 
 export interface Core {
@@ -92,6 +103,10 @@ export interface Core {
   runningChats(): { id: number; title: string }[];
   /** 終わるときに待つ裏の仕事（ワークツリーの後片付けなど）の数（メインプロセスが、あれば終了の上限を延ばす） */
   lingeringWork(): number;
+  /** 利用者が終えるときに、済むまで待つ仕事（ストレージのまとめての削除）の残りの数 */
+  workBeforeQuit(): number;
+  /** 終えるのを待つ間（on）はチャットの作業を止めておく */
+  pauseForQuit(on: boolean): void;
   /** いま使っている DB を戻せる控え（中身を確かめた、いちばん新しいもの。なければ null） */
   restoreOffer(): Promise<BackupOffer | null>;
   /** 作業中のチャットの数と、スマホ連携がオンか（メインプロセスが本体を眠らせないかを決める。変わったら turns の知らせか bus の settings が届く） */
@@ -120,13 +135,14 @@ export interface CoreEnv {
   /** メインのプロセスの pid（自分を守る仕組みとポートの一覧が自分として扱う。省けば process.pid） */
   hostPid?: number;
   browser?: BrowserControl;
+  clearBrowserCache?: () => Promise<void>;
   /** AI の操作ツールの MCP の URL の頭（http://127.0.0.1:<ポート>） */
   mcpBaseUrl: string;
   /** 暗号化の関数は secretCipher から渡す */
   ai: Omit<AiEnv, "secretCipher">;
   /** 前の終わり方・置いた kickoff-trash・MCP の URL は、ほかの欄から組み立てで渡す */
   chat: Omit<ChatEnv, "recoveredReason" | "trashCommandFile" | "mcpBaseUrl">;
-
+  storage: StorageEnv;
   trash: TrashEnv & {
     /** AI の rm の代わりの kickoff-trash を bin/ に置くか */
     installCommand: boolean;
@@ -152,6 +168,8 @@ export interface CoreEnv {
   /** 暗号化の関数は secretCipher から渡す */
   database: Omit<DatabaseEnv, "secretCipher">;
   dbBackup: DbBackupEnv;
+  updates: UpdatesEnv;
+  worktrees: WorktreesEnv;
 
   guard: {
     /** AI の Bash の砂場を付けるか */

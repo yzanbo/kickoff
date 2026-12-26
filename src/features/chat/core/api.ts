@@ -25,9 +25,12 @@ import type { SessionsUsedElsewhere, SiblingSessionCheck } from "./sessions/sibl
 import type { SessionTrash } from "./sessionSwitch";
 import type { FileSnapshots } from "./snapshots/fileSnapshots";
 import type { ChatStoreDeps } from "./stores";
+import type { StorageApi } from "@/features/storage/core/index";
 import type { ChatRemover } from "./tools/aiChatRemove";
 
 export interface ChatDeps {
+  /** 使用容量の登録先 */
+  storage: StorageApi;
   trash: TrashApi;
   projects: ProjectsApi;
   groups: GroupsApi;

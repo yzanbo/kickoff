@@ -3,8 +3,8 @@
 会話（`Chat`・表 `chats`）と記録（`ChatEvent`・表 `chat_events`）、実行（`core/AGENTS.md`）、画面（`ui/AGENTS.md`）。受け入れ: `docs/features/`の`cht.md`・`run.md`。
 
 ## 地図
-- `@shared/chat/`: `contract.ts`・`chatEvent.ts`（`visualEvent.ts`）・`state.ts`・`chatIndex.ts`・`visualReplies.ts`・`outbox.ts`・`streamingRules.ts`・`openView.ts`（`WORK_OPEN_PLACES`: `tool_panel`/`window`）
-- `core/`: `run/`・`routes/`・`family.ts`・`chatLogQuery.ts`・`rewind.ts`・`tools/`
+- `@shared/chat/`: `contract.ts`・`chatEvent.ts`（`visualEvent.ts`）・`state.ts`・`chatIndex.ts`・`visualReplies.ts`・`outbox.ts`・`streamingRules.ts`・`openView.ts`（`WORK_OPEN_PLACES`）
+- `core/`: `run/`・`routes/`・`family.ts`・`chatLogQuery.ts`・`rewind.ts`・`storage/`・`tools/`
 
 ## 決まり
 - 記録は `type` の判別共用体。`e.type` で絞り、`data as …` と書かない（`ChatEventOf<T>`）。AI が出す記録は `@shared/ai/turnEvents.ts`、コアが作るのは `chatEvent.ts` に足す。
@@ -16,7 +16,7 @@
 - `prompt/system.ts` は、共通（`!isUserProject`）に作業フォルダを、共通チャット（ノート除く）に利用者プロジェクト名を伝える。共通にはワークツリーを作らない（`startNewChat` 409）。
 - 他プロジェクトを指せる AI ツールは共通チャットのみ（`tools/projectScope.ts`。`move_workplace` 先除く）。読むのは無承認、書く（`create_chat`・`update_chat`・`write_project_note`・`move_note`・自己移動）のは設定（`@shared/chat/aiWritePolicy`）で `aiWriteApproval.ts` が聞く。
 - 既読は最下部記録 ID を渡し（`button` なら付けない）新結果は残す。`setChatRead`（`readToggleOf`）は失敗も確認済みにし、まとめて既読（`planBulkSeen`）は残す。並びは変えない。
-- アーカイブ・削除は固定も外す（プロジェクト・ノートごとは残す）。`chatActions.ts` で確認（省けるのは固定なしだけ）。名前は `useChatRename`＋`ChatTitleInput`（上限 `CHAT_TITLE_MAX`）。
+- アーカイブ・削除は固定も外す（プロジェクト・ノートごとは残す）。`chatActions.ts` で確認（省けるのは固定なしだけ）。消す手順は `removeFamily` 1 つ。名前は `useChatRename`＋`ChatTitleInput`。
 - `task` は `provideTaskOf` が決め（失敗は `null`。見分けは `requireTaskOf`）、親・ノート変更時は子孫も再通知。作成時の `task_number` は `provideTaskLinker` が初回実行前につなぐ。表示だけ `ChatLabel`（完了待ちの印は `docs/task-waits.md`）。
 - ✕ は `closeChatWithChoice`、Esc・タブ閉じるは無確認。
 

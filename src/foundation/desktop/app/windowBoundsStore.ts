@@ -34,6 +34,8 @@ export interface WindowBoundsStore {
   setPopout(bounds: Rect): void;
   /** まとめて書くのを待たずに、いま書く（ウィンドウを閉じたとき。変わっていなければ書かない） */
   flush(): void;
+  /** true の間は、変化を覚えない（始めるときに書き切る） */
+  pause(on: boolean): void;
   /** 終了の片付けに入った: 書き切り、以後の変化は覚えない（隠す・閉じるで変わった様子ではなく、その前の様子を次の起動で使う） */
   finish(): void;
 }
@@ -126,6 +128,7 @@ export function createWindowBoundsStore({ read, write, clock }: WindowBoundsStor
   /** 書いていない変化があるか */
   let dirty = false;
   let finished = false;
+  let paused = false;
   let timer: TimerHandle | null = null;
 
   const flush = () => {
@@ -141,7 +144,7 @@ export function createWindowBoundsStore({ read, write, clock }: WindowBoundsStor
   };
   /** 変わったら覚え、止まってから書く（同じ値なら何もしない） */
   const changed = (apply: () => boolean) => {
-    if (finished || !apply()) return;
+    if (finished || paused || !apply()) return;
     dirty = true;
     clock.clearTimeout(timer);
     timer = clock.setTimeout(flush, WRITE_DELAY_MS);
@@ -173,6 +176,10 @@ export function createWindowBoundsStore({ read, write, clock }: WindowBoundsStor
         return true;
       }),
     flush,
+    pause: (on) => {
+      if (on) flush();
+      paused = on;
+    },
     finish: () => {
       flush();
       finished = true;

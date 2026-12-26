@@ -1,5 +1,5 @@
 -- application_id: 1263092555
--- user_version: 355
+-- user_version: 356
 CREATE INDEX idx_candidate_events_path ON candidate_events(project_id, path, id);
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
 CREATE INDEX idx_chat_events_session ON chat_events(json_extract(data, '$.session_id')) WHERE type IN ('init', 'result', 'workplace_moved');
@@ -104,6 +104,8 @@ CREATE TABLE session_sources ( session_id TEXT NOT NULL CHECK (session_id <> '')
 CREATE TABLE settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL CHECK (json_valid(value)) ) STRICT;
 CREATE TABLE snippet_scopes ( snippet_id INTEGER NOT NULL REFERENCES snippets(id) ON DELETE CASCADE, project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, project_group_id INTEGER REFERENCES project_groups(id) ON DELETE CASCADE, CHECK ((project_id IS NULL) <> (project_group_id IS NULL)) ) STRICT;
 CREATE TABLE snippets ( id INTEGER PRIMARY KEY AUTOINCREMENT, all_projects INTEGER NOT NULL CHECK (all_projects IN (0, 1)), label TEXT CHECK (label <> ''), text TEXT NOT NULL CHECK (text <> ''), position INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
+CREATE TABLE storage_job ( id INTEGER PRIMARY KEY CHECK (id = 1), job TEXT CHECK (json_valid(job) AND json_type(job) = 'object'), notice TEXT CHECK (json_valid(notice) AND json_type(notice) = 'object') ) STRICT;
+CREATE TABLE storage_results ( id TEXT PRIMARY KEY CHECK (id <> ''), measured_at TEXT CHECK (measured_at <> ''), result TEXT CHECK (json_valid(result) AND json_type(result) = 'object'), failed INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1)) ) STRICT;
 CREATE TABLE task_branch_settings ( project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, default_prefix TEXT CHECK (default_prefix <> ''), ai_can_edit_prefix INTEGER NOT NULL DEFAULT 1 CHECK (ai_can_edit_prefix IN (0, 1)), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE task_branches ( id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK (name <> ''), tip TEXT CHECK (tip <> ''), remote TEXT CHECK (remote <> ''), remote_branch TEXT CHECK (remote_branch <> ''), remote_repo TEXT CHECK (remote_repo <> ''), recorded_at TEXT NOT NULL, UNIQUE (task_id, name), CHECK ((remote IS NULL) = (remote_branch IS NULL)) ) STRICT;
 CREATE TABLE task_chats ( chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE, task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE, linked_by TEXT NOT NULL, linked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;

@@ -12,7 +12,7 @@ export interface ChatPlace {
 }
 
 export class WorktreeUsers {
-  constructor(private readonly deps: { store: Pick<ChatStoreDeps, "projects" | "chats">; runner: Pick<ChatRunPort, "isBusy" | "live"> }) {}
+  constructor(private readonly deps: { store: Pick<ChatStoreDeps, "projects" | "chats">; runner: Pick<ChatRunPort, "isBusy" | "busyChats" | "live"> }) {}
 
   /**
    * そのワークツリーの中にある、チャットの作業場所。同じリポジトリの中の別のフォルダを本体にしているプロジェクトも、同じワークツリーの中で作業していることがある
@@ -45,6 +45,17 @@ export class WorktreeUsers {
   /** そのワークツリーを使っているチャット */
   chatsIn(worktree: GitWorktree, list: GitWorktree[]): Chat[] {
     return this.chatsAt(this.placesIn(worktree, list));
+  }
+
+  /** 同じリポジトリのどこかで作業中のチャットの名前（except は数えない）。サブエージェントのワークツリーは、どのチャットが使っているか分からないので、これで見る */
+  busyInRepo(list: readonly GitWorktree[], except: number | null = null): string | null {
+    const holderOf = holderFinder(list.map((w) => w.root));
+    const { chats, projects } = this.deps.store;
+    const inRepo = (chatId: number) => {
+      const project = projects.get(chats.get(chatId)?.project_id ?? 0);
+      return project !== undefined && holderOf(project.repo_path) !== null;
+    };
+    return this.deps.runner.busyChats().find((c) => c.id !== except && inRepo(c.id))?.title ?? null;
   }
 
   /** 作業中のチャットがあるか（settling: 作業の終わりにすること（この片付けを待つ予約した移動）の間は数えないチャット） */

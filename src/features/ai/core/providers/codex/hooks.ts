@@ -1,3 +1,4 @@
+import { shellQuote } from "@shared/foundation/text/shellQuote";
 import type { JsonValue } from "./protocol";
 import { APPROVAL_WAIT_S } from "@/features/ai/core/providers/shared/turnLifecycle";
 
@@ -27,9 +28,6 @@ export function hookDeny(reason: string): { hookSpecificOutput: { hookEventName:
   return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
 }
 
-/** sh の 1 語に囲む（' を '\'' にする） */
-const shQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
-
 /**
  * フックのコマンド: 標準入力の JSON をフックの URL へ渡し、答えの JSON をそのまま出す（空なら何も言わない = 通す）。
  * フックの URL に届かない・失敗したら断る答えを出す（守りを当てずに通さない）。curl は macOS に入っている /usr/bin/curl（利用者の HTTP_PROXY などで 127.0.0.1 を中継に送らないよう --noproxy）。
@@ -38,9 +36,9 @@ const shQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const HOOK_SCRIPT = [
   `out=$(/usr/bin/curl -sS --fail --noproxy '*' -X POST -H "Authorization: Bearer $${HOOK_TOKEN_ENV}" -H "Content-Type: application/json" --data-binary @- "$${HOOK_URL_ENV}")`,
   `&& { printf '%s' "$out"; exit 0; };`,
-  `printf '%s' ${shQuote(JSON.stringify(hookDeny(HOOK_UNREACHABLE)))}`,
+  `printf '%s' ${shellQuote(JSON.stringify(hookDeny(HOOK_UNREACHABLE)))}`,
 ].join(" ");
-export const HOOK_COMMAND = `/bin/sh -c ${shQuote(HOOK_SCRIPT)}`;
+export const HOOK_COMMAND = `/bin/sh -c ${shellQuote(HOOK_SCRIPT)}`;
 
 /** スレッドの上書きに足すフックの設定（点区切りのキー。フックの機能も明示して有効にする） */
 export function hookConfig(): Record<string, JsonValue> {

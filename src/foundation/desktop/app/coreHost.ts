@@ -13,7 +13,7 @@ import { stopChildElectronApps } from "./childApps";
 import { prepareCoreCompileCache } from "./compileCache";
 import { broadcast } from "./popouts";
 import { CoreProcess, type HostHandlers } from "./coreProcess";
-import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELPER, RECORDER_HELPER, DIARIZER_HELPER } from "./environment";
+import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELPER, RECORDER_HELPER, DIARIZER_HELPER, DISK_USAGE_HELPER } from "./environment";
 import { logsDir } from "./logs";
 import { safeStorageCipher } from "./secretCipher";
 import { rerunCore, restoreLatestBackup, type RestoreGate, type RestoreInUseDeps } from "./restoreInUse";
@@ -21,6 +21,7 @@ import { askSheet, type SheetQuestion } from "./sheet";
 import { askStartFailure } from "./startFailureAsk";
 import { startupLog } from "./startupLog";
 import { isQuitting, mainWindow } from "./window";
+import { showPreparing } from "./preparingPage";
 
 /** 使っている最中に控えに戻すとき、ターミナルなどから起動した Electron のアプリが終わるのを待つ上限 */
 const CHILD_APPS_WAIT_MS = 3000;
@@ -61,6 +62,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
       speechHelper: SPEECH_HELPER,
       recorderHelper: RECORDER_HELPER,
       diarizerHelper: DIARIZER_HELPER,
+      diskUsageHelper: DISK_USAGE_HELPER,
       hostPid: process.pid,
       packaged: app.isPackaged,
       logsDir: logsDir(),
@@ -89,6 +91,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
   // 通知を出すかはコアが決め、Mac の通知はここで出す（notifications/notifications.ts）
   core.on("notify", notifyFromCore);
   core.on("stall", recordCoreStall);
+  core.on("compacting", showPreparing);
   return core;
 }
 

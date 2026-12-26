@@ -9,10 +9,10 @@ import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 
 /** 機能の名前 */
 export type FeatureName =
-  | "settings" | "palette" | "trash" | "projects" | "groups" | "ai" | "chat" | "guard" | "attachments" | "snippets" | "compact" | "subagents"
+  | "settings" | "palette" | "storage" | "trash" | "projects" | "groups" | "ai" | "chat" | "guard" | "attachments" | "snippets" | "compact" | "subagents"
   | "childChats" | "visuals" | "remoteImages" | "providerSwitch" | "workplaceMove" | "queue" | "projectTrust" | "userView" | "notifications"
   | "files" | "aiConfig" | "git" | "worktrees" | "github" | "docker" | "database" | "notes" | "tasks" | "terminal" | "browser" | "ports" | "voice"
-  | "meetingRecording" | "devices" | "diagnostics" | "chatExpiry" | "dbBackup"
+  | "meetingRecording" | "devices" | "diagnostics" | "chatExpiry" | "dbBackup" | "updates"
   | "folderMove";
 
 /** 控えに戻したときの日時と、よけたものの名前に付ける ID（直しを流し直しても同じ結果になるよう、機能は「いま」を使わずこれを見る） */
@@ -58,6 +58,11 @@ export interface CoreFeature<Api = unknown> {
    * 待ち切れなければ、できなかったことを機能が残して返す）
    */
   readonly lingering?: { count(): number; settle(): Promise<void> };
+  /**
+   * 利用者が ⌘Q などで終えるときに、全部済むまで待つ仕事の残りの数（利用者が頼んだまとめての削除など。0 なら待たない）。メインは、ウィンドウを隠したまま
+   * 0 になるまで終え始めない（上限なし。待つのをやめる条件は quitHold.ts）。待てない終わり方（Mac の終了・更新など）では、上の lingering だけになる
+   */
+  finishBeforeQuit?(): number;
 }
 
 /** HTTP の土台が機能から受け取るフック */
@@ -66,8 +71,8 @@ export interface ServeHooks {
   deviceAuth?: DeviceAuth;
   /** 端末の SSE に届けてよい知らせか（機能の SSE の表の access。この Mac の画面への頼み・端末に開いていない知らせは届けない） */
   deviceMaySee(event: BusEvent): boolean;
-  /** /api/status の機能の分（作業中の数・スマホ連携のオン・会議の録音中か） */
-  status(): Pick<ServerStatus, "agents" | "mobile_enabled" | "meeting_recording">;
+  /** /api/status の機能の分（作業中の数・スマホ連携のオン・会議の録音中か・終える前に済ませる仕事の数） */
+  status(): Pick<ServerStatus, "agents" | "mobile_enabled" | "meeting_recording" | "work_before_quit">;
   /** AI の操作ツールの MCP のルート（/mcp/<名前>。実行ごとの鍵で受ける） */
   mcp?: { handle(server: string, req: Request): Response | Promise<Response> };
 }
@@ -80,6 +85,9 @@ export const LINGERING_SETTLE_MS = 25_000;
 
 /** 終わるときに待つ裏の仕事の数（機能の lingering の合計） */
 export const lingeringCount = (features: readonly CoreFeature[]): number => features.reduce((sum, f) => sum + (f.lingering?.count() ?? 0), 0);
+
+/** 利用者が終えるときに、済むまで待つ仕事の残りの数（機能の finishBeforeQuit の合計） */
+export const beforeQuitCount = (features: readonly CoreFeature[]): number => features.reduce((sum, f) => sum + (f.finishBeforeQuit?.() ?? 0), 0);
 
 /** 組み立てた機能（作った順）と、HTTP の土台へのフック */
 export interface AssembledCore {

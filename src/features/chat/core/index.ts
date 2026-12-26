@@ -2,6 +2,7 @@
 import path from "node:path";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
 import type { Caller } from "@/foundation/core/http/caller";
+import { mergeSearchIndex } from "@/foundation/core/db/reclaim";
 import { idParam } from "@/foundation/core/http/implement";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { RecoveredReason } from "@/foundation/core/host/protocol";
@@ -34,6 +35,7 @@ import { snapshotTurnParts } from "./snapshots/turnSnapshots";
 import { createNoteChatLink } from "./notesLink";
 import { createMoveBases } from "./moveBases";
 import { newChatStarter } from "./newChat";
+import { registerChatStorage } from "./storage/storageSource";
 import { awaitingSessionIds } from "@/features/trash/core/index";
 import type { SessionHolders } from "./sessions/sessionUse";
 
@@ -133,7 +135,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: restored ? [] : recovered, clock: k.clock, trace, log: k.log, ...timing });
   // ゴミ箱に入れたチャット・プロジェクトと、不要になったセッション・添付の後片付けを設定する
   const titlesOf = chatTitlesOf(k.db);
-  const { onChatsPurged, addProjectPurgeStep } = setupChatTrash({
+  // 消した会話の跡が検索の索引に残るので、DB の空きを Mac に返す前にまとめる
+  k.reclaim.addShrinkStep(() => mergeSearchIndex(k.db, "chat_event_search"));
+  const { onChatsPurged, addProjectPurgeStep, holdSnapshotSweep } = setupChatTrash({
     trash: trashBin,
     store,
     providers,
@@ -149,6 +153,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     runner,
   });
   registerProjectHooks(deps.projects, store, runner);
+  registerChatStorage(k, deps.storage, { store, runner, trashBin, holdSnapshotSweep, snapshotsDir: path.join(k.paths.dataDir, FILE_SNAPSHOTS_FOLDER) });
   // チャットのアーカイブ・削除（自分・自分の祖先を頼まれたら作業の終わりに行う予約）
   const chatRemover = new ChatRemover({ store, runner, trashBin });
   runner.provide({ chatRemover });

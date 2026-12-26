@@ -5,7 +5,7 @@ import { BROWSER_METHODS, type BrowserControl } from "@shared/browser/control";
 import type { WorkerChannel } from "@/features/database/core/index";
 import type { WorkerEvent, WorkerMessage, WorkerResponse } from "@shared/database/workerProtocol";
 import type { Notice } from "@shared/foundation/ipc/notifications";
-import type { UpdatePrefs } from "@shared/updates/types";
+import type { UpdatePrefs, UpdatesHost } from "@shared/updates/types";
 import type { MeetingRecordingMenuPlace, MeetingRecordingPlace, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
 import type { PrivacyPane } from "@shared/meetingRecording/alerts";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
@@ -27,6 +27,8 @@ declare module "@/foundation/core/host/protocol" {
   /** コア → メイン: 埋め込みブラウザの操作とキーチェーンの鍵と、会議の録音のコマンドを起こす（起こすのはメインだけ。コアの子にしないため） */
   interface HostFeatureMethods
     extends Prefixed<"browser", Omit<BrowserControl, "touch">>,
+      Prefixed<"browserCache", { clear(): Promise<void> }>,
+      Prefixed<"updates", UpdatesHost>,
       Prefixed<"secret", SecretCipher>,
       Prefixed<"meetingRecording", { spawn(request: MeetingRecordingSpawnRequest): Promise<MeetingRecordingSpawnResult> }> {}
   /**
@@ -56,6 +58,9 @@ export const remoteBrowser = (rpc: HostRpc): BrowserControl => prefixedClient<Br
 
 /** DB のパスワード・AI の API キーの暗号化（safeStorage はメインだけ。キーチェーンの許可の画面を待つので時間の上限なし） */
 export const remoteCipher = (rpc: HostRpc): SecretCipher => prefixedClient<SecretCipher>(rpc, "secret", SECRET_METHODS);
+
+/** 画面のキャッシュを消す・更新のファイルを使っているかを聞く */
+export const remoteUpdates = (rpc: HostRpc): UpdatesHost => ({ clearPageCache: () => rpc.call("updates.clearPageCache"), filesHeld: () => rpc.call("updates.filesHeld") });
 
 /** 会議の録音がメインに頼むこと（録音のコマンドを起こす・キーとメニューバーの選択を受ける・止めたあとの続きの間とメニューバーの置き場所を知らせる・Mac の通知） */
 export function remoteMeetingRecording(rpc: HostRpc): MeetingRecordingHost {

@@ -54,6 +54,16 @@ export function isGitWorkTree(dir: string): Promise<boolean> {
   );
 }
 
+/** isGitWorkTree と同じことを、Git が動かない・答えないなら null で返す（「Git でない」とみなすと、残っているものを見落とす所で使う） */
+export async function askGitWorkTree(dir: string): Promise<boolean | null> {
+  try {
+    return (await git(dir).run(["rev-parse", "--is-inside-work-tree"], { env: { LC_ALL: "C" } })).trim() === "true";
+  } catch (e) {
+    if (e instanceof CommandError && e.stderr.includes("not a git repository")) return false;
+    return (await fs.stat(dir).catch(() => null)) === null ? false : null;
+  }
+}
+
 /**
  * フォルダがリポジトリの一番上から見てどこにあるか（「app/web」の形。一番上なら空。Git でなければ null）。
  * プロジェクトのフォルダはリポジトリの中のフォルダでもよく、そのときは Git の操作をこの中だけに絞る
@@ -166,9 +176,10 @@ export async function readStashes(repo: string): Promise<{ ref: string; sha: str
   });
 }
 
-/** コミットしていない変更の数（git status の行。scope を渡すとその中だけ）。まだ Git にないファイルも、利用者の設定（status.showUntrackedFiles）に関わらず数える（失うものを 0 件と取り違えないため） */
-export async function changedCount(dir: string, opts: { scope?: string } = {}): Promise<number> {
-  return (await git(dir).lines(["status", "--porcelain", "--untracked-files=normal", ...(opts.scope ? ["--", opts.scope] : [])])).length;
+/** コミットしていない変更の数（git status の行。scope を渡すとその中だけ、without のパス（dir からの相対）は除く）。まだ Git にないファイルも、利用者の設定（status.showUntrackedFiles）に関わらず数える（失うものを 0 件と取り違えないため） */
+export async function changedCount(dir: string, { scope, without = [] }: { scope?: string; without?: readonly string[] } = {}): Promise<number> {
+  const paths = [...(scope ? [scope] : []), ...without.map((p) => `:(exclude,literal)${p}`)];
+  return (await git(dir).lines(["status", "--porcelain", "--untracked-files=normal", ...(paths.length > 0 ? ["--", ...paths] : [])])).length;
 }
 
 /** Git が追いかけているファイルか */

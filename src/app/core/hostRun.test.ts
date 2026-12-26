@@ -24,6 +24,7 @@ const init: CoreInit = {
   speechHelper: "/x/kickoff-speech",
   recorderHelper: "/x/kickoff-recorder",
   diarizerHelper: "/x/kickoff-diarizer",
+  diskUsageHelper: "/x/kickoff-diskusage",
   hostPid: 4100,
   packaged: true,
   logsDir: "/tmp/kickoff-core-test-logs",
@@ -49,6 +50,8 @@ function fakeCore() {
     turns: { onTurnStarted: () => () => {}, onTurnEnded: () => () => {} },
     runningChats: () => [{ id: 7, title: "作業中" }],
     lingeringWork: () => 0,
+    workBeforeQuit: () => 0,
+    pauseForQuit: () => {},
     restoreOffer: async () => null,
     menubar: {
       snapshot: () => EMPTY_MENUBAR,

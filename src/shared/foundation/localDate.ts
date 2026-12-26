@@ -6,6 +6,9 @@ export function localDateOf(at = new Date()): string {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
+/** この Mac のタイムゾーンの日付と時刻（YYYY-MM-DD HH:MM。コアが文に入れるとき） */
+export const localDateTimeOf = (at: Date): string => `${localDateOf(at)} ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+
 /** from から to まで何日か（to が前なら負）。時刻の差を割ると、夏時間のある地域や夜中の前後で 1 日ずれるので、日付どうしで引く */
 export function daysBetween(from: string, to: string): number {
   const day = (date: string) => {

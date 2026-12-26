@@ -31,6 +31,7 @@ import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/rem
 import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V49, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
 import { TASKS_SCHEMA_V10, TASKS_SCHEMA_V14, TASKS_SCHEMA_V15, TASKS_SCHEMA_V16, TASKS_SCHEMA_V21, TASKS_SCHEMA_V22, TASKS_SCHEMA_V23, TASKS_SCHEMA_V24, TASKS_SCHEMA_V25, TASKS_SCHEMA_V27, TASKS_SCHEMA_V28, TASKS_SCHEMA_V29, TASKS_SCHEMA_V30, TASKS_SCHEMA_V32, TASKS_SCHEMA_V34, TASKS_SCHEMA_V35, TASKS_SCHEMA_V36, TASKS_SCHEMA_V46, TASKS_SCHEMA_V52, TASKS_SCHEMA_V54, TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
 import { TASKS_SCHEMA_V26 } from "@/features/tasks/core/reviewSidesSchema";
+import { STORAGE_SCHEMA_V56 } from "@/features/storage/core/schema";
 import { TRASH_SCHEMA_V1, TRASH_SCHEMA_V39 } from "@/features/trash/core/schema";
 import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V12, WORKTREES_SCHEMA_V45, WORKTREES_SCHEMA_V51, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
 
@@ -162,4 +163,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 54, sql: `${TASKS_SCHEMA_V54}${CHAT_SCHEMA_V54}` },
   // Kickoff が作るフォルダの名前も変わった（「_tasks」など）。前の名前で探す前の Kickoff が開くと、空の「タスク」を作り直すので、この番号で開かせない
   { version: 55, sql: `${MEETING_RECORDING_SCHEMA_V55}${NOTES_SCHEMA_V55}` },
+  { version: 56, sql: STORAGE_SCHEMA_V56 },
 ];

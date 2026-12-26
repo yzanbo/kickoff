@@ -2,13 +2,14 @@
 // 片付けの間はウィンドウを隠すので、遅かったときにどの手順で待ったかを後から追えるようにする
 import type { CoreCloseResult } from "./coreProcess";
 
-export const SHUTDOWN_STEPS = ["running_chats", "quit_checks", "confirm", "drafts", "before_close", "lingering", "child_apps", "core", "local_files", "storage"] as const;
+export const SHUTDOWN_STEPS = ["running_chats", "quit_checks", "confirm", "hold", "drafts", "before_close", "lingering", "child_apps", "core", "local_files", "storage"] as const;
 export type ShutdownStep = (typeof SHUTDOWN_STEPS)[number];
 
 export const SHUTDOWN_STEP_LABELS: Record<ShutdownStep, string> = {
   running_chats: "作業中のチャットを聞く",
   quit_checks: "終える前に聞くもの",
   confirm: "終了の確認",
+  hold: "頼まれた仕事が済むのを待つ",
   drafts: "書きかけの控え",
   before_close: "終える前の処理",
   lingering: "裏の仕事を聞く",

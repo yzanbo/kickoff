@@ -7,6 +7,7 @@ import type { NotificationsApi } from "@/features/notifications/core/index";
 import type { PaletteApi } from "@/features/palette/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
+import type { TasksOfWorktree } from "@/features/worktrees/core/index";
 import type { RemovingWorktree } from "./branches/recorder";
 import type { TaskWorktreesSource } from "./closing/index";
 import type { TaskGitHubSource } from "./githubStates";
@@ -21,6 +22,8 @@ export interface TasksApi {
   provideGitHub(source: TaskGitHubSource): void;
   /** ワークツリーを調べる・消す関数をつなぐ（片付けで使う。つながなければ、ワークツリーは「ない」として動く） */
   provideWorktrees(source: TaskWorktreesSource): void;
+  /** ワークツリーにつながるタスク（使用容量の一覧。worktrees へは組み立てがつなぐ） */
+  tasksOfWorktree: TasksOfWorktree;
   /** タスクの置き場をいま使えないプロジェクトを答える関数を足す（理由を返すと、置き場に触る操作・頼むボタン・AI の書き込みを断り、送信待ちの依頼を止める） */
   addProjectHold(hold: TaskProjectHold): void;
 }

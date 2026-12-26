@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import { TRASH_KEEP_MS, type SessionKeptReason, type SessionTrashDetails, type TrashDetails, type TrashItem, type TrashKind } from "@shared/trash/types";
+import { TRASH_KEEP_MS, type SessionTrashDetails, type TrashDetails, type TrashItem, type TrashKeptReason, type TrashKind } from "@shared/trash/types";
+import type { Measuring } from "@/features/storage/core/index";
 import type { Notify } from "@/foundation/core/db/common";
 import type { RowOf } from "@/foundation/core/db/table";
 import { trashItemsTable } from "@/features/trash/core/schema";
@@ -18,8 +19,8 @@ export interface NewTrashItem {
   trashed_at: string;
 }
 
-/** 店の中だけで使う形（種類ごとの覚え書き details と、完全に消し始めた時刻も持つ。一緒に消えるチャットの数は、画面に返すときに数える） */
-export type StoredTrashItem = Omit<TrashItem, "nested_chats"> & { details: TrashDetails; purge_started_at: string | null };
+/** 店の中だけで使う形（種類ごとの覚え書き details と、完全に消し始めた時刻も持つ。一緒に消えるものは、画面に返すときに調べる） */
+export type StoredTrashItem = Omit<TrashItem, "nested_chats" | "project_items"> & { details: TrashDetails; purge_started_at: string | null };
 
 /** チャットの名前（ゴミ箱のチャットも。もうないチャットは入れない） */
 type ChatTitles = (ids: readonly number[]) => Map<number, string>;
@@ -30,8 +31,12 @@ export interface TrashChats {
   titlesOf: ChatTitles;
   /** チャットのプロジェクト（ゴミ箱のもの・もうないものは null。AI の kickoff-trash で入れたものを出すゴミ箱） */
   projectOf(chatId: number): number | null;
-  /** その行と一緒に入れたチャットの子孫で、先に別の行に入れたものの数 */
-  nestedCount(itemId: string): number;
+  /** その行と一緒に入れたチャットの子孫で、先に別の行に入れたもの（チャットごとに、その行の ID） */
+  nestedItems(itemId: string): string[];
+  /** ゴミ箱の行ごとの、一緒に入れたチャットの記録の大きさ（DB の中の分） */
+  recordBytes(m: Measuring): Promise<ReadonlyMap<string, number>>;
+  /** まとめて消す間、チャットごとの重い片付けをためる（返した関数を最後に呼ぶ） */
+  holdCleanup(): () => Promise<void>;
 }
 
 /** 会話記録の行の覚え書き（ほかの種類なら null） */
@@ -64,7 +69,7 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
         by_chat_title: title,
         expires_at: new Date(Date.parse(r.trashed_at) + TRASH_KEEP_MS).toISOString(),
         session_cause: sessionDetails(r)?.cause ?? null,
-        kept_reason: sessionDetails(r)?.kept_reason ?? null,
+        kept_reason: ("kept_reason" in r.details && r.details.kept_reason) || null,
       };
     });
   };
@@ -118,7 +123,7 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
       if (rows.get(id)) rows.update(id, { details });
     },
     /** 本当に消せなかった理由と、試した時刻を書く（知らせも出す） */
-    setKept(id: string, reason: SessionKeptReason, triedAt: string): void {
+    setKept(id: string, reason: TrashKeptReason, triedAt: string): void {
       const item = rows.get(id);
       if (!item) return;
       rows.update(id, { details: { ...item.details, kept_reason: reason, tried_at: triedAt } });

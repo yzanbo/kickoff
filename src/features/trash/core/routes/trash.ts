@@ -19,7 +19,7 @@ export function trashRoutes<P extends { id: number }>({ projectParam, items, tra
   /** 画面に返す形（店の中だけの覚え書きは出さない） */
   const toApi = (stored: StoredTrashItem): TrashItem => {
     const { details: _details, purge_started_at: _started, ...item } = stored;
-    return { ...item, nested_chats: trashBin.nestedChats(stored) };
+    return { ...item, nested_chats: trashBin.nestedChats(stored), project_items: stored.kind === "project" ? trashBin.purgedAlong(stored).map((i) => i.label) : [] };
   };
   /** 一覧に出すもの（完全に消している途中のものは、もう戻せないので出さない） */
   const listed = (list: StoredTrashItem[]): TrashItem[] => list.filter((i) => i.purge_started_at === null).map(toApi);

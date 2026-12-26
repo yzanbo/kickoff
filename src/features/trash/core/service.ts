@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
 import { TRASH_KEEP_MS, type FileTrashDetails, type SessionTrashDetails, type TrashKind, type TrashPurgeResult, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
+import type { Measuring } from "@/features/storage/core/index";
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import { Conflict, NotFound } from "@/foundation/core/errors";
@@ -12,6 +13,7 @@ import type { PurgeContext, PurgeOutcome, TrashKindDef, TrashKindHandler } from 
 import { TrashPurger, type PurgeAllResult } from "./purger";
 import { move } from "./trashFiles";
 import { restoreStored } from "./restoreFiles";
+import { runAgainAfter } from "./runAgainAfter";
 import { readInbox } from "./inbox";
 import { createRepairSources, repairTrash } from "./afterRestore";
 import { hold, measureLater, moveCompanions, moveTogether, storedParts, type StoredParts } from "./holder";
@@ -27,6 +29,7 @@ export interface TrashServiceDeps {
   now?: () => number;
   /** 片付けの間隔を数える時計（省けば本物の時計） */
   clock?: Clock;
+  onPurged?: () => void;
 }
 
 /**
@@ -41,14 +44,11 @@ export class TrashService {
   private readonly places = new Map<TrashKind, string>();
   /** 起動したときと 1 時間ごとの片付け */
   private readonly poller: Poller;
-  private sweeping: Promise<void> | null = null;
-  /** 動いている片付けのあとに、もう一度流す片付け（待っている頼みは 1 つにまとめる） */
-  private sweepAgain: Promise<void> | null = null;
   private readonly purger: TrashPurger;
 
   constructor(private readonly deps: TrashServiceDeps) {
     this.poller = createPoller({ intervalMs: SWEEP_INTERVAL_MS, runAtStart: true, run: () => this.sweep(), clock: deps.clock ?? systemClock });
-    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item), now: () => this.stamp() });
+    this.purger = new TrashPurger({ items: deps.items, handlerOf: (kind) => this.handlers.get(kind), placeOf: (item) => this.placeOf(item), now: () => this.stamp(), onPurged: deps.onPurged });
   }
 
   /** 覚え書きの店（chat がチャットの行の中身を書く）と置き場 */
@@ -91,7 +91,7 @@ export class TrashService {
   /** 控えに戻したあとの直し（afterRestore.ts）。投げたら、次の起動で直し終えるまで片付けを止めたままにする */
   async repairAfterRestore(ctx: RestoreContext): Promise<RestoreLeftover[]> {
     this.held = true;
-    const left = await repairTrash({ items: this.deps.items, dir: this.deps.dir, otherDirs: [...this.places.values()], sources: this.repairSources, placeOf: (item) => this.placeOf(item), handlerOf: (kind) => this.handlers.get(kind) }, ctx);
+    const left = await repairTrash({ items: this.deps.items, dir: this.deps.dir, otherDirs: this.dirs().slice(1), sources: this.repairSources, placeOf: (item) => this.placeOf(item), handlerOf: (kind) => this.handlers.get(kind) }, ctx);
     this.held = false;
     // 控えのあとに AI が入れたものは、入れた時刻のファイルから取り込むので、日数はそのあとで数え直す
     await this.importInbox();
@@ -110,6 +110,13 @@ export class TrashService {
     return this.places.get(kind) ?? this.deps.dir;
   }
 
+  /** 中身を置くフォルダの全部（件ごとに差し替えた置き場は除く） */
+  dirs = (): string[] => [this.deps.dir, ...this.places.values()];
+  /** ゴミ箱の行ごとの、一緒に入れたチャットの記録の大きさ（chat の登録がなければ空） */
+  recordBytes = async (m: Measuring): Promise<ReadonlyMap<string, number>> => (await this.chats?.recordBytes(m)) ?? new Map();
+  /** まとめて消す間、チャットごとの重い片付けをためる */
+  holdChatCleanup = (): (() => Promise<void>) => this.chats?.holdCleanup() ?? (async () => {});
+
   /** チャットを読む API（chat が useChats で登録する。登録するまでは、AI の kickoff-trash で入れたもののチャットは分からない扱い） */
   private chats: TrashChats | null = null;
   useChats(chats: TrashChats): void {
@@ -118,7 +125,12 @@ export class TrashService {
   }
   /** 完全に消すと一緒に消える、先に別の行に入れたチャットの数（TrashItem.nested_chats） */
   nestedChats(item: StoredTrashItem): number {
-    return item.kind === "project" ? 0 : (this.chats?.nestedCount(item.id) ?? 0);
+    return item.kind === "project" ? 0 : (this.chats?.nestedItems(item.id).length ?? 0);
+  }
+  /** 完全に消すと一緒に消える、先に別に入れた行（プロジェクトは、そのプロジェクトのほかの行の全部） */
+  purgedAlong(item: StoredTrashItem): StoredTrashItem[] {
+    if (item.kind !== "project") return [...new Set(this.chats?.nestedItems(item.id))].flatMap((id) => this.deps.items.get(id) ?? []);
+    return item.project_id === null ? [] : this.deps.items.list(item.project_id).filter((other) => other.id !== item.id);
   }
 
   /** ファイル・フォルダを置き場へ移して覚える（なければ 404） */
@@ -259,32 +271,19 @@ export class TrashService {
   purge(item: StoredTrashItem, ctx?: PurgeContext): Promise<PurgeOutcome> { return this.purger.purge(item, ctx); }
   purgeAll(items: readonly StoredTrashItem[], ctx: PurgeContext): Promise<PurgeAllResult> { return this.purger.purgeAll(items, ctx); }
   purgeNow(ids: string[]): Promise<TrashPurgeResult> { return this.purger.purgeNow(ids); }
+  purgeChosen(...args: Parameters<TrashPurger["purgeChosen"]>): Promise<PurgeAllResult> { return this.purger.purgeChosen(...args); }
 
   /**
    * 片付け（AI が入れたものを取り込み、3 日たったものを本当に消す）。動いている片付けがあれば、それが終わってからもう一度流す
    * （動いている片付けは頼まれる前の時計と中身で数えているので、その結果で済ませると、頼んだときに 3 日たっていたものが残る。起動のときの片付けが長引くと起きた）。
    * 待っている頼みは 1 つにまとめる
    */
-  sweep(): Promise<void> {
-    if (this.held) return Promise.resolve();
-    if (this.sweeping) {
-      this.sweepAgain ??= this.sweeping.then(() => {
-        this.sweepAgain = null;
-        return this.sweep();
-      });
-      return this.sweepAgain;
-    }
-    this.sweeping = (async () => {
-      try {
-        await this.importInbox();
-        for (const step of this.sweepSteps) await step().catch((e: unknown) => console.warn(`[trash] 片付けの途中で失敗しました: ${errorMessage(e)}`));
-        await this.purger.purgeExpired(new Date(this.now() - TRASH_KEEP_MS).toISOString());
-      } finally {
-        this.sweeping = null;
-      }
-    })();
-    return this.sweeping;
-  }
+  readonly sweep = runAgainAfter(async () => {
+    if (this.held) return;
+    await this.importInbox();
+    for (const step of this.sweepSteps) await step().catch((e: unknown) => console.warn(`[trash] 片付けの途中で失敗しました: ${errorMessage(e)}`));
+    await this.purger.purgeExpired(new Date(this.now() - TRASH_KEEP_MS).toISOString());
+  });
 
   /** 起動したときと 1 時間ごとに片付ける */
   start(): void {

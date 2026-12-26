@@ -18,7 +18,8 @@ import { BranchGoneError, removeBranch, type BranchRemoveDeps } from "./branchRe
 import { remoteBranchKey, type WorktreeCleanups } from "./cleanup";
 import { cleanupSteps, type CleanupStepDeps } from "./cleanupSteps";
 import type { RemoteBranches } from "./remoteBranches";
-import type { FailedMove, WorktreeRemover, WorktreeTerminalsPort } from "./remove";
+import type { WorktreeRemover } from "./remove";
+import type { FailedMove, WorktreeTerminalsPort } from "./removeTypes";
 
 /** 消すときに、一緒に消すかを選べるもの */
 export interface RemovalExtras {

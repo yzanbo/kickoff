@@ -50,7 +50,7 @@ export async function copyIntoTrash(trashBin: TrashApi, id: string, progress: (r
     await copyTree(source, partial, ratioProgress(progress));
     await fs.rename(partial, dest);
   }
-  trashBin.items.setDetails(id, { ...details, place: null });
+  trashBin.items.setDetails(id, { ...details, place: null, kept_reason: undefined, tried_at: undefined });
   // 写し終えたあとの消し残しは中身を失わないので、失敗しても後片付けは済んだことにする
   await fs.rm(source, { recursive: true, force: true }).catch(() => {});
   await fs.rmdir(from).catch(() => {});

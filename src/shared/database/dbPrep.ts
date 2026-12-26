@@ -1,3 +1,4 @@
+import { shellQuote } from "@shared/foundation/text/shellQuote";
 import type { DbPrep } from "./types";
 
 // つなぐ前の準備のコマンド: 中の {名前} の埋め方・確かめた中身の写し・次に確かめる日
@@ -17,9 +18,6 @@ export const DB_PREP_PLACEHOLDER_LABELS: Record<DbPrepPlaceholder, string> = {
 export type DbPrepVars = Partial<Record<DbPrepPlaceholder, string | null>>;
 
 const PLACEHOLDER = new RegExp(`\\{(${DB_PREP_PLACEHOLDERS.join("|")})\\}`, "g");
-
-/** シェルの 1 つの語にする（' で囲み、中の ' は '\'' にする） */
-export const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /** コマンドが使う名前 */
 export function prepPlaceholders(command: string): DbPrepPlaceholder[] {

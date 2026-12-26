@@ -4,8 +4,7 @@ import { applyQueueCommand, crossesReserved, isQueueReject, type QueueCommand } 
 import { isClearCommand, isGatedMessage, queueActionOf } from "@shared/chat/queueActions";
 import { isMoveRow, reservedRowOf, type ReservedRow } from "@shared/chat/reservation";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
-import { WORKPLACE_HELD_NOTE } from "@shared/foundation/workplaceHold";
-import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust, heldByWorkplace } from "./outbox";
+import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust, heldByWorkplace, heldNoteOf } from "./outbox";
 import { UNPLACED_NOTE, unplaced } from "./reservation";
 import { cancelReserved } from "./reservationEvents";
 import { chained, providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
@@ -56,7 +55,7 @@ export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, 
     return { ...held, outbox: addLater(held.outbox, item) };
   }
   const mustQueue = Boolean(e.hold) || (Boolean(e.queueBehindExisting) && s.outbox.later.length > 0);
-  if (cleaning && (e.when !== "later" || !mustQueue)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (cleaning && (e.when !== "later" || !mustQueue)) return reject(s, effects, 409, heldNoteOf(env));
   if (unplaced(s) && (!isBusy(s) || e.when === "later")) {
     if (isClearCommand(text, attachments)) return reject(s, effects, 409, UNPLACED_NOTE);
     effects.push({ do: "reply", result: "queued", id: item.id });
@@ -95,7 +94,7 @@ function waitForNote(s: ChatRunState, item: QueuedMessage, when: "idle" | "now" 
  */
 function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[], fresh = false): ChatRunState {
   if (isBusy(s)) return reject(s, effects, 409, BUSY);
-  if (env.workplaceHeld()) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (env.workplaceHeld()) return reject(s, effects, 409, heldNoteOf(env));
   if (!providerHandoffAllows(env.providerHandoff)) return reject(s, effects, 409, HANDOFF_PENDING);
   s = resetHandoffQueue(s, env);
   const clear = isClearCommand(item.text, item.attachments);
@@ -187,7 +186,7 @@ export function editingOf(s: ChatRunState, lane: Lane, ids: string[], env: Env, 
 /** すぐ送る（1 件・まとめて・順に）。引き継ぎを確かめるまで・AI の交代の準備中・作業場所の片付け中は 409 */
 export function queueSendOf(s: ChatRunState, e: Extract<RunEvent, { type: "queue_send" }>, env: Env, effects: Effect[]): ChatRunState {
   if (!providerHandoffAllows(env.providerHandoff) || isSwitching(s.phase)) return reject(s, effects, 409, HANDOFF_PENDING);
-  if (refusedByCleanup(s, env)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (refusedByCleanup(s, env)) return reject(s, effects, 409, heldNoteOf(env));
   if (e.mode === "in_order") {
     // 止めている・「ここまで」の印があっても順に送るよう、印を外して自動で送るに戻す
     if (s.outbox.later.length === 0) return reject(s, effects, 409, "送信待ちの指示がありません");
@@ -252,7 +251,7 @@ export function compactOf(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     effects.push({ do: "tell_pre_compact", text: env.preCompact });
     return s;
   }
-  if (refusedByCleanup(s, env)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (refusedByCleanup(s, env)) return reject(s, effects, 409, heldNoteOf(env));
   if (isBusy(s)) return reserveAction(s, "compact", env);
   if (!env.hasSession) return reject(s, effects, 409, NO_SESSION.compact);
   const hold = env.trustHold();
@@ -270,7 +269,7 @@ export function preCompactToldOf(s: ChatRunState, ok: boolean, env: Env): ChatRu
 /** コンテキストを消去する（作業中なら、いまのやり取りが終わったらすぐ消去する予約。pump なら、消したあと送信待ちの次を送る） */
 export function clearOf(s: ChatRunState, env: Env, effects: Effect[], pump: boolean): ChatRunState {
   if (unplaced(s)) return reject(s, effects, 409, UNPLACED_NOTE);
-  if (refusedByCleanup(s, env)) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (refusedByCleanup(s, env)) return reject(s, effects, 409, heldNoteOf(env));
   if (isBusy(s)) return reserveAction(s, "clear", env);
   s = clearIdle(s, env, effects);
   return pump && !effects.some((e) => e.do === "reject") ? pumpLater(s, { ...env, hasSession: false }, effects) : s;
@@ -278,7 +277,7 @@ export function clearOf(s: ChatRunState, env: Env, effects: Effect[], pump: bool
 
 /** 作業していないときにコンテキストを消去する（作業場所の片付け中・引き継ぎが終わるまで・まだ会話がなければ 409） */
 function clearIdle(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
-  if (env.workplaceHeld()) return reject(s, effects, 409, WORKPLACE_HELD_NOTE);
+  if (env.workplaceHeld()) return reject(s, effects, 409, heldNoteOf(env));
   if (env.providerHandoff !== null) return reject(s, effects, 409, "AI の引き継ぎが終わるまでコンテキストを消去できません");
   if (!env.hasSession) return reject(s, effects, 409, NO_SESSION.clear);
   effects.push({ do: "clear_session" });

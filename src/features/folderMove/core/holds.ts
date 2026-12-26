@@ -16,6 +16,12 @@ const AREAS = Object.keys(MOVED_ROOTS) as MovedArea[];
 
 const oldNames = (area: MovedArea): string[] => MOVED_ROOTS[area].map((r) => r.from);
 
+/** 続ける・戻すのにまだ要る控え（記録を読めなければ、どれが要るか分からない） */
+export function neededBackups({ record, failed }: Pick<FolderMoveRun, "record" | "failed">): readonly string[] | "all" {
+  if (record === null) return failed === null ? [] : "all";
+  return Object.values(record.record.units).flatMap(({ phase, starts, backup }) => (backup !== null && (phase === "moving" || phase === "undoing" || (phase === "moved" && starts > 0)) ? [backup] : []));
+}
+
 interface MoveHoldsDeps {
   db: DatabaseSync;
   /** 起動のときの引っ越しの結果 */

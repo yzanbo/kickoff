@@ -46,6 +46,8 @@
   "snippet",
   "snippet_deleted",
   "snippet_form",
+  "storage",
+  "storage_removed",
   "task_branch_settings",
   "task_prompts",
   "tasks",

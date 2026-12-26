@@ -1,4 +1,5 @@
 // 会議の録音のテストの補助（区切りのファイルを作る・録音のコマンドの偽物）。テストからだけ使う
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { writeFile } from "node:fs/promises";
 import type { RecorderEvent, RecorderRequest, RecorderState } from "@shared/meetingRecording/recorderProtocol";
 import type { MeetingRecordingApp, MeetingRecordingMenuPlace, MeetingRecordingPlace, MeetingRecordingSpawnRequest, MeetingRecordingSpawnResult } from "@shared/meetingRecording/types";
@@ -58,6 +59,7 @@ export function fakeMeetingRecording() {
     },
     env(): MeetingRecordingEnv {
       return {
+        diarizerCache: tempDir(),
         host: !fake.available
           ? null
           : {

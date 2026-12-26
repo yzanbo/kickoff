@@ -59,6 +59,14 @@ export interface UpdatesSnapshot {
   state: UpdateState;
 }
 
+/** コアがメインに頼むこと（設定の「ストレージ」。RPC の updates.*） */
+export interface UpdatesHost {
+  /** 画面のキャッシュを消す */
+  clearPageCache(): Promise<void>;
+  /** 更新のファイルを使っているので消せない理由（使っていなければ null） */
+  filesHeld(): Promise<string | null>;
+}
+
 /** 更新の設定のうちメインが読む所（コアのアプリの設定 auto_check_updates・skipped_update_version。RPC の updates.settings） */
 export interface UpdatePrefs {
   autoCheck: boolean;

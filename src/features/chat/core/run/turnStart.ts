@@ -86,6 +86,12 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   }
   // アプリを終えるところ: 出す箱から出した行は保存した箱に残っているので、始めずに置いておく（起動したときに送信待ちとして聞く）
   if (shell.shuttingDown && run.run.sending) return;
+  // 終えるのを待つ間に入った: 行を戻す（開き直したら聞く）
+  if (shell.quitPause.holds(chatId) && run.run.sending) {
+    if (move) return keep(null);
+    shell.dispatch(chatId, { type: "queue_restore_head", item: m });
+    return;
+  }
   if (move && stopRequested()) return keep(null);
   if (gate?.onStart) {
     try {

@@ -17,6 +17,7 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { SecretCipher } from "@/foundation/core/system/sealedSecret";
 import type { ProjectsApi } from "@/features/projects/core/index";
+import type { StorageApi } from "@/features/storage/core/index";
 import type { TemporarySessions } from "./providers/sessionRemoval";
 import type { AgentProvider, CommandsScope } from "./providers/types";
 import { ProviderKeyVault, type ProviderAuth } from "./providers/keys";
@@ -29,9 +30,12 @@ import { createProjectAiDefaultsStore, type ProjectAiDefaultsStore } from "./db/
 import { createSessionDisposalStore } from "./db/sessionDisposals";
 import { SessionDisposer } from "./sessionDisposer";
 import { usageRoutes } from "./routes/usage";
+import { aiStorageSource } from "./storageSource";
 import { usageToolGroup } from "./tools";
 
 export interface AiEnv {
+  /** AI のツールが会話・設定を置くホームのフォルダ（使用容量を測る。省けば本物） */
+  homeDir?: string;
   /** AI のつなぎ込み（本物は自分の情報と API キーを渡した各 AI。テストは偽のプロバイダー）。temporaryOf は裏で開いた一時の会話の控え */
   providers(authFor: (id: ProviderId) => Promise<ProviderAuth>, temporaryOf: (id: ProviderId) => TemporarySessions): Record<ProviderId, AgentProvider>;
   /** 使用状況の取り方（省けば本物。テストはネットワークに出ない偽物） */
@@ -58,7 +62,8 @@ export interface AiApi {
 export type CommandsScopeOf = (project: Project, workdir: string, provider: ProviderId) => CommandsScope;
 
 /** AI のつなぎ込み（プロバイダー・API キー・使用状況。使用枠の見張りは待ち受けのあとに始める） */
-export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv): CoreFeature<AiApi> {
+export function createAi(k: Kernel, deps: { projects: ProjectsApi; storage: StorageApi }, env: AiEnv): CoreFeature<AiApi> {
+  deps.storage.register(aiStorageSource(env.homeDir));
   const keys = new ProviderKeyVault(k, env.secretCipher);
   // 消す係はプロバイダーを使い、プロバイダーは控えを使う。控えを呼ぶのは会話を開いたあとなので、先に関数で渡す
   const temporaryOf = (id: ProviderId): TemporarySessions => ({ begin: (sessionId) => sessions.temporaryOf(id).begin(sessionId), finish: (sessionId) => sessions.temporaryOf(id).finish(sessionId) });

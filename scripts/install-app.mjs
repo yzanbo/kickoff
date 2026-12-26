@@ -1,13 +1,13 @@
 // 手元ビルドを作って、この Mac の /Applications/Kickoff.app（製品版）を入れ替える: npm run install-app（印鑑なしは ADHOC=1 npm run install-app）
 // 配る版と同じ ID・同じ金庫の印鑑で署名するので、Mac からも更新の仕組みからも同じアプリに見える（配った版のほうが新しければ知らせが出る）。
-// 順番: 実行中のチャット・製品版の会議の録音がないか → Electron の本体をそろえる → ビルド → 製品版を終了（片付けを待つ）→ 開発版にも実行中のチャットがないか → 金庫を開けて組み立てと署名 → 金庫を閉める → 入れ替えて開き直す。
+// 順番: 実行中のチャット・製品版の会議の録音・ストレージの削除がないか → Electron の本体をそろえる → ビルド → 製品版を終了（片付けを待つ）→ 開発版にも実行中のチャットがないか → 金庫を開けて組み立てと署名 → 金庫を閉める → 入れ替えて開き直す。
 // 金庫は AI が動いていない間だけ開けるので、製品版を終了してから開ける。開発アプリ（Kickoff Dev）の名前が整っていなければ、本体をそろえるときに整える。
 // macOS のターミナルか開発版のターミナルから流す（製品版の中のチャット・ターミナルからは止める）
 import { execFileSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { checkAgentUpdates } from "./check-agent-updates.mjs";
 import { ensureElectron } from "./ensure-electron.mjs";
-import { assertNoMeetingRecording, assertNoRunningChats, kickoffTerminalOf, processRunning } from "./kickoff-status.mjs";
+import { assertNoMeetingRecording, assertNoRunningChats, assertNoWorkBeforeQuit, kickoffTerminalOf, processRunning } from "./kickoff-status.mjs";
 import { bundleIdOf, cdhashOf, PRODUCTION_BUNDLE_ID, resetPrivacyPermissions } from "./mac-privacy.mjs";
 import { buildCode, builtApp, packageApp } from "./package-app.mjs";
 import { adhocRequested } from "./signing.mjs";
@@ -39,8 +39,9 @@ if (adhoc) {
 }
 
 await assertNoRunningChats();
-// 製品版が会議の録音中なら、ビルドの前に止める（入れ替えは録音を止めてから）
+// 製品版が会議の録音中・ストレージで消している途中なら、ビルドの前に止める（入れ替えは録音を止めて・消し終えてから）
 await assertNoMeetingRecording();
+await assertNoWorkBeforeQuit();
 // 組み立てに使う Electron の本体がなければ、製品版を終了して金庫を開ける前に、ここで止める
 try {
   ensureElectron();
@@ -56,13 +57,15 @@ await assertNoRunningChats();
 const installed = existsSync(target);
 const previousId = installed ? bundleIdOf(target) : null;
 const previousHash = installed ? cdhashOf(target) : null;
-// ビルドの間に始まった会議の録音がないか、終了を頼む直前にもう一度確かめる
+// ビルドの間に始まった会議の録音・まとめての削除がないか、終了を頼む直前にもう一度確かめる
 await assertNoMeetingRecording();
+await assertNoWorkBeforeQuit();
 const wasRunning = isRunning();
 if (wasRunning) {
-  // ⌘Q と同じ終わり方（before-quit の片付けが走る。片付けは 5 秒で打ち切られる）
+  // ⌘Q と同じ終わり方（before-quit の片付けが走る。片付けは 5 秒、裏の仕事があれば 30 秒で打ち切られる）
   execFileSync("osascript", ["-e", `tell application id "${previousId ?? PRODUCTION_BUNDLE_ID}" to quit`]);
-  for (let i = 0; i < 30 && isRunning(); i++) await sleep(500);
+  // 裏の仕事があるときの上限（30 秒）より少し長く待つ
+  for (let i = 0; i < 70 && isRunning(); i++) await sleep(500);
   if (isRunning()) {
     console.error("製品版の Kickoff が終了しませんでした。手で終了してから、もう一度実行してください");
     process.exit(1);

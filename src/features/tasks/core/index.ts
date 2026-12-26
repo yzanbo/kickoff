@@ -40,6 +40,7 @@ import { createTaskLocks } from "./locks";
 import { createTaskStoppedWork } from "./stoppedWork";
 import { taskWaitRoutes } from "./waitRoutes";
 import { startTaskWatches } from "./watches";
+import { createWorktreeTasks } from "./worktreeTasks";
 
 // フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
 export { hasClosedCandidates, movedTaskBackup, moveTaskPaths, rewriteRequestGate, rewriteTaskTexts, taskFolders } from "./folderMove";
@@ -215,6 +216,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       onBeforeWorktreeRemove: branches.recordRemoving,
       provideGitHub: (source) => githubStates.provide(source),
       provideWorktrees: (source) => void (worktrees = source),
+      tasksOfWorktree: createWorktreeTasks({ linkOf: chats.linkOf, named: service.branches.named, byId: service.tasks.byId }),
       addProjectHold: holds.add,
     },
     routes: [holds.guard(taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, closings, branches })), taskWaitRoutes({ projectParam: deps.projects.param, service, edits })],

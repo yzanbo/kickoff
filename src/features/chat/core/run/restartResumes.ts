@@ -9,11 +9,19 @@ import { liveOf } from "@/features/chat/core/live";
 import type { RunShell } from "./shell";
 import { isMoveRow, publicRow, reservedRowOf } from "@shared/chat/reservation";
 import { restartGate } from "./machine/state";
+import type { ChatRunState } from "./machine/types";
 import { stoppedTurnSince } from "./turn/result";
 import { WorkplaceHeld } from "./workplaceHolds";
 
 /** 起動したときの再開の確かめで、止まったところを探す記録の数（新しいほうから） */
 const RESUME_EVENTS = 300;
+
+/** 起動したとき・終えるのをやめたときに、勝手に送らず聞くもの（自動で送るまま残った送信待ち・作業場所を移す予約） */
+export function leftForRestart({ outbox }: ChatRunState): { queued: boolean; reserved: boolean } {
+  // 予約が先頭なら、先に送るものはない（後ろの指示は、予約のあとに続けて送る）
+  const first = outbox.later[0];
+  return { queued: first !== undefined && !isMoveRow(first) && !outbox.paused && outbox.stops[0] !== 0, reserved: reservedRowOf(outbox.later) !== null };
+}
 
 export function restartResumes(shell: RunShell) {
   const { store } = shell.deps;
@@ -44,16 +52,11 @@ export function restartResumes(shell: RunShell) {
       const stopped = new Set(interrupted);
       const saved = store.outbox.list().map((s) => s.chatId);
       for (const chatId of saved) shell.dispatch(chatId, { type: "park_now" });
-      const queued = new Set(
-        saved.filter((chatId) => {
-          const { outbox } = shell.runs.get(chatId).run;
-          // 予約が先頭なら、先に送るものはない（後ろの指示は、予約のあとに続けて送る）
-          const first = outbox.later[0];
-          return first !== undefined && !isMoveRow(first) && !outbox.paused && outbox.stops[0] !== 0 && !shell.isBusy(chatId);
-        }),
-      );
-      const reserved = new Set(saved.filter((chatId) => reservedRowOf(shell.runs.get(chatId).run.outbox.later) !== null));
-      for (const chatId of new Set([...stopped, ...queued, ...reserved])) shell.dispatch(chatId, { type: "gates", patch: { restart: restartGate(stopped.has(chatId), queued.has(chatId), reserved.has(chatId)) } });
+      for (const chatId of new Set([...stopped, ...saved])) {
+        const { queued, reserved } = leftForRestart(shell.runs.get(chatId).run);
+        const restart = restartGate(stopped.has(chatId), queued && !shell.isBusy(chatId), reserved);
+        if (restart) shell.dispatch(chatId, { type: "gates", patch: { restart } });
+      }
     },
 
     /**

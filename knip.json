@@ -6,6 +6,7 @@
     "src/app/renderer/main.tsx",
     "src/app/core/hostMain.ts",
     "src/foundation/core/db/backupWorker.ts",
+    "src/foundation/core/db/readWorker.ts",
     "src/**/*.dbtest.ts",
     "src/features/ai/core/mcpProbe/cli.ts",
     "src/features/terminal/core/xtermTypes.d.ts",

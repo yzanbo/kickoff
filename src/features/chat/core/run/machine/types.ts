@@ -176,6 +176,8 @@ export interface Env {
   trustHold: () => TrustHold | null;
   /** 作業場所の片付け中の印が付いているか（workplaceHolds.ts）。付いている間は新しい作業を始めず、指示は順番も変えずに留める */
   workplaceHeld: () => boolean;
+  /** workplaceHeld のわけが片付けでないとき（終えるのを待つ間）の、断る文 */
+  heldNote?: string;
   /** ノートの準備を待つなら「〇〇が終わったら」までの文（待たなければ null）。人が送った指示と、送信待ちから出すものだけを留める */
   noteWait: () => string | null;
 }

@@ -21,6 +21,7 @@ import { settingsEvents } from "@shared/settings/events";
 import { snippetEvents } from "@shared/snippets/events";
 import { taskEvents } from "@shared/tasks/events";
 import { terminalEvents } from "@shared/terminal/events";
+import { storageEvents } from "@shared/storage/events";
 import { trashEvents } from "@shared/trash/events";
 import { voiceEvents } from "@shared/voice/events";
 import { meetingRecordingEvents } from "@shared/meetingRecording/events";
@@ -29,6 +30,7 @@ import { worktreeEvents } from "@shared/worktrees/events";
 /** SSE の種類の表（機能の並びの順。端末に届ける種類と、種類の網羅の記録が読む） */
 export const ALL_EVENT_TABLES = [
   settingsEvents,
+  storageEvents,
   trashEvents,
   projectEvents,
   groupEvents,

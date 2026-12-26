@@ -6,7 +6,7 @@ import { denyNewWindows, guardAppNavigation } from "./windowGuard";
 import { watchWindowLoad } from "./startupLog";
 import { watchRendererHang } from "./hangWatch";
 import { markMain } from "@/foundation/desktop/app/bootRecorder";
-import { finishWindowBounds, screenAreaFor, snapshotOf, trackWindowBounds, windowBounds } from "./windowBounds";
+import { finishWindowBounds, pauseWindowBounds, screenAreaFor, snapshotOf, trackWindowBounds, windowBounds } from "./windowBounds";
 import { rememberMain } from "./windowBoundsStore";
 import { centerIn, placeIn } from "./windowPlacement";
 
@@ -147,12 +147,58 @@ export function hideWindowsForQuit() {
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.hide();
 }
 
+/** 終える前に待つ間に、隠したウィンドウを戻して、終えるのをやめる手（null = 待っていない） */
+let reopen: (() => void) | null = null;
+
+/**
+ * 終える前に待つ間（quitHold.ts）、見えているウィンドウを隠す（最小化したものは Dock に残す）。まだ終わらないので、Dock・⌘Tab・通知・2 つ目の起動などで
+ * 開き直したら、隠したものを戻して onReopen を呼ぶ。返した関数は、待ち終えたら呼ぶ（以後は開き直しを受けない）
+ */
+export function hideWindowsForHold(onReopen: () => void): () => void {
+  const resumeBounds = pauseWindowBounds();
+  const focused = BrowserWindow.getFocusedWindow();
+  const hidden = BrowserWindow.getAllWindows()
+    .filter((win) => !win.isDestroyed() && win.isVisible() && !win.isMinimized())
+    .map((win) => ({ win, fullScreen: win.isFullScreen() }));
+  for (const { win } of hidden) win.hide();
+  const stop = () => {
+    reopen = null;
+    app.off("did-become-active", back);
+  };
+  const back = () => {
+    // 待つ間に Mac の終了などで片付けに入ったら、もう戻さない
+    if (quitting) return;
+    stop();
+    for (const { win, fullScreen } of hidden) {
+      if (win.isDestroyed()) continue;
+      win.showInactive();
+      if (fullScreen && !win.isFullScreen()) win.setFullScreen(true);
+    }
+    // 前に出すだけでは入力を受けないので、隠す前に使っていたウィンドウに戻す
+    const shown = hidden.map(({ win }) => win).filter((win) => !win.isDestroyed());
+    (shown.find((win) => win === focused) ?? shown.at(-1))?.focus();
+    resumeBounds();
+    onReopen();
+  };
+  reopen = back;
+  app.on("did-become-active", back);
+  return stop;
+}
+
+/** 終える前に待っているところを開き直した（待っていなければ何もせずに false） */
+export function reopenHeldWindows(): boolean {
+  if (!reopen) return false;
+  reopen();
+  return true;
+}
+
 /** 終了の片付け中か（Dock を押したときにウィンドウを作り直さないため） */
 export const isQuitting = (): boolean => quitting;
 
 /** メインのウィンドウを前に出す（2 つ目を起動しようとしたとき・通知を押したとき。終了の片付け中は出さない）。before = なければ作るウィンドウの、画面を読み込む前に待つもの */
 export function showMainWindow(hash = "", before = mainBefore): boolean {
   if (quitting) return false;
+  reopenHeldWindows();
   const existed = current !== undefined;
   if (current) {
     if (current.isMinimized()) current.restore();
