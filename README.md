@@ -74,7 +74,7 @@ node scripts/ui-snapshot.mjs take <名前>   # 画面 DOM・スタイル記録�
 
 ### 製品版を作る（作る人向け。macOS のターミナルで流す）
 
-- `npm run install-app`: 手元ビルドを金庫の印鑑で作って製品版を入れ替える（製品版を終了してから金庫のパスワードを聞く）。
+- `npm run install-app`: 手元ビルドで製品版を入れ替える（Electron の本体がなければ取得 → 製品版を終了 → 金庫のパスワード）。
 - `ADHOC=1 npm run install-app`: 金庫のない Mac（clone した人）が、印鑑なしで製品版を作る。入れ替えるたびに許可を聞き直し、新しい版の知らせは出ない。
 - `npm run publish`: 配る（`release-notes/<版>.md` が要る。dmg と zip を Releases へ、版の一覧を Pages へ置く）。
 - データを引き継がない版へ上げるときは、先に保存先の `Kickoff` を `Kickoff.old` に退避する（知らない版の DB は開かない）。

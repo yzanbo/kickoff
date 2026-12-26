@@ -1,5 +1,5 @@
 // 決まったデータの開発版。データを作るのは npm run fixture:seed（このファイル。砂場の中で流してよい）、起動は npm run dev:fixture
-// （package.json の中で electron-vite dev を直接呼ぶ。AI の砂場は Electron を起動するスクリプトだけを砂場の外で流すため）。
+// （package.json の中で、Electron の本体をそろえてから electron-vite dev を直接呼ぶ。AI の砂場は Electron を起動するスクリプトだけを砂場の外で流すため）。
 // データは /private/tmp/kickoff-fixture（開発版の保存先はその中の data）・コア 4319・CDP 9335 で、利用者の開発版（4318・9333・Kickoff Dev）と同時に動かせる。
 // 置き場所は TMPDIR を使わない決まった場所（砂場の中と外で TMPDIR が違いうるため。/private/tmp は砂場の中でも書ける）。
 // 止めるときは node scripts/perf/quit-dev.mjs --fixture（CDP の Browser.close）

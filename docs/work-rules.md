@@ -22,7 +22,7 @@ Kickoff 固有の設計判断・配布方針・Git と PR の運用・禁則語�
 - **署名とセキュリティ**: 会社化まで Developer ID と公証は使わず、配布用は金庫の自己署名証明書（`nexy Release Signing`）、開発版はアドホック署名のままにする。DB パスワードの `safeStorage`・Electron fuses・AI の SQL 制限は維持する。金庫のパスを含むコマンドはガードで止まる。
 - **リポジトリとバージョン表記**: 当面は `yzanbo/kickoff` で作業し、利用者の指示なしに `nexy-apps/kickoff` を作ったり `origin` を変えたりしない。バージョン上げコミットは `feat: バージョンを … に上げ、リリースノート（…）を書く` の形式にする。
 - **製品版への反映（`npm run install-app`）**: 利用者が任意のタイミングで手動実行するため、毎回の作業報告にコマンドを付けない。データ形式の変更や反映後に確かめてほしい点があるときだけ一言添える。
-- **依存追加 PR のマージ後**: ワークツリーで `package.json` や lock を変えた PR を `main` へ取り込んだら、本体側でも `npm install --ignore-scripts` と `npx electron-vite build` が通るまで済ませる（`npm ci` は起動中の開発版を壊すため禁止、`--ignore-scripts` は `postinstall` による `core.hooksPath` 書き換えを防ぐため）。
+- **依存追加 PR のマージ後**: ワークツリーで `package.json` や lock を変えた PR を `main` へ取り込んだら、本体側でも `npm install --ignore-scripts` と `npx electron-vite build` が通るまで済ませ、`node scripts/ensure-electron.mjs` で Electron の本体をそろえる（`npm ci` は起動中の開発版を壊すため禁止、`--ignore-scripts` は `postinstall` による `core.hooksPath` 書き換えを防ぐため）。
 
 ## 3. Git・PR・ワークツリー運用
 
