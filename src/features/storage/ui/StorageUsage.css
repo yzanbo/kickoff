@@ -173,7 +173,48 @@
     gap: 6px;
   }
 
+  .storage-removing,
+  .storage-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .storage-notice {
+    align-items: flex-start;
+    padding: 8px 10px;
+  }
+
+  .storage-notice-text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .storage-notice-text ul {
+    max-height: 160px;
+    margin: 4px 0 0;
+    padding-left: 18px;
+    overflow-y: auto;
+  }
+
+  /* 長い一覧の途中でも、選んだ数と［消す…］が見えるように下に留める */
+  .storage-remove-bar {
+    position: sticky;
+    /* 設定の欄の下の余白（.tabbed-dialog-content の 32px）の分だけ下げる（0 だと、余白の所に後ろの行がのぞく） */
+    bottom: -32px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 8px 0;
+    background: var(--bg-elev);
+  }
+
   .storage-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: var(--fs-13);
   }
 

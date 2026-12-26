@@ -1,0 +1,56 @@
+/* ==== 使用容量の、消す前の確かめ（StorageRemoveDialog） ==== */
+@layer feature {
+  .storage-remove {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .storage-remove :is(p, ul, dl, dd) {
+    margin: 0;
+  }
+
+  .storage-remove ul {
+    padding-left: 18px;
+  }
+
+  .storage-remove-names {
+    max-height: 120px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .storage-remove-note {
+    overflow-wrap: anywhere;
+  }
+
+  .storage-remove-note ul {
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  .storage-remove-note[data-tone="warning"] {
+    color: var(--state-needs-input);
+  }
+
+  .storage-remove-option {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .storage-remove-option > span {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .storage-remove-frees {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .storage-remove-frees dt {
+    font-weight: 600;
+  }
+}

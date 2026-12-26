@@ -11,6 +11,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { storageApi, useStorageOverview } from "./api";
 import { MeasuredLine } from "./MeasuredLine";
 import { StorageKindList } from "./StorageKindList";
+import { StorageRemovalNotes } from "./StorageRemovalNotes";
 import { KIND_TONES, kindNotes, kindSizeText, totalOf } from "./storageModel";
 
 export function StorageSettings() {
@@ -41,6 +42,7 @@ function StorageKinds({ overview, onOpen }: { overview: StorageOverview; onOpen:
         <span className="muted small">{total.partial ? "計測できた分の合計" : "Kickoff 関連の合計"}</span>
         <MeasuredLine overview={overview} onMeasure={() => storageApi("POST /api/storage/measure", { body: {} })} />
       </div>
+      <StorageRemovalNotes overview={overview} />
       <StorageBar kinds={overview.kinds} />
       {total.external.length > 0 && <p className="muted small">{`${total.external.map((e) => `外付け（${e.disk}）に ${formatBytes(e.bytes)}`).join("、")}あります。消してもこの Mac の空きは増えないので、合計に入れていません。`}</p>}
       <ul className="storage-list">

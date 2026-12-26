@@ -11,6 +11,7 @@ Kickoff 関連の使用容量を種類ごとに測って見せ、選んだもの
 - `core/views.ts`: 画面に返す形。`core/store.ts`・`schema.ts`: 表 `storage_results`（前の結果）・`storage_job`（消している途中と知らせ）。
 - 測る補助コマンドは `native/kickoff-diskusage`（`@/foundation/core/system/diskUsage.ts`）、DB の集計は `@/foundation/core/db/readAside.ts`、消したあとの空きは `k.reclaim`。
 - 各機能の登録は、その機能のコアの storageSource.ts（chat・dbBackup・worktrees は `core/storage/`）。ワークツリーに添えるタスクは、tasks が答えを `src/app` 経由で worktrees に渡す。
+- 選んで消す画面: `StorageKindList.tsx`（選ぶ）→ `StorageRemoveDialog.tsx`（確かめ）→ `StorageRemovalNotes.tsx`（進みと残ったもの）。終わりのトーストは `storageRemovedHost.ts`。
 - `ui/StorageUsage.tsx`: 全体（合計・横棒・種類の行）と、開いた種類の一覧 `StorageKindList.tsx` の切り替え。測った時刻と［測り直す］は `MeasuredLine.tsx`、文と合計の計算は `storageModel.ts`、店は `api.ts`。
 
 ## 決まり
@@ -24,7 +25,8 @@ Kickoff 関連の使用容量を種類ごとに測って見せ、選んだもの
 - 画面は種類を知らずに描く。行（`StorageItem`）と確かめ（`StorageCheck`）の文は、持ち主が作る。
 - `remove` は持ち主の既存の消し方を呼び、消す直前にもう一度確かめる。見せたとき（`check` の `marks` → `seen`）と違えば `kept` を理由つきで返す。
 - ゴミ箱に入れたら `onTrashed`、完全に消し始めるときに `onPurging` を呼ぶ（途中で終わったあとの知らせが、これで変わる）。
-- 1 件ごとに呼ぶと重い片付けは `holdCleanup` でためて、最後に 1 回流す。
+- ゴミ箱を通して完全に消すものは、`purgeForStorage`（trash）で、消し始める前と後の失敗を分ける。
+- 1 件ごとに呼ぶと重い片付けは `holdCleanup` でためて、最後に 1 回流す（次の起動でも）。
 - 終わるときは、いまの 1 件だけを待つ（`lingering`）。残りは `storage_job` に残り、次の起動で知らせる。
 
 - テスト: `core/*.test.ts`・`ui/storageModel.test.ts`。全部の種類に登録があるかは `src/app/core/storageKinds.test.ts`。登録の中身は各機能の storageSource.test.ts。

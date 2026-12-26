@@ -16,6 +16,7 @@ export const TRASH_FOLDER = "trash";
 export type TrashApi = TrashService;
 export { restartTrashPeriods, sessionDetails, type StoredTrashItem, type TrashStore } from "./db/trash";
 export { awaitingSessionIds } from "./db/sessionItems";
+export { purgeForStorage } from "./purgeForStorage";
 export type { PurgeContext, PurgeOutcome, TrashKindDef } from "./kinds";
 export { TRASH_COMMAND, trashCommandEnv, trashKeepEnv, type TrashCommand } from "./command";
 

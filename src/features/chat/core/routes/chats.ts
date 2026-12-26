@@ -11,14 +11,14 @@ import { chatTitle, githubLinkSchema, newChatSchema } from "./schemas";
 import { flag, optionalId } from "@/foundation/core/http/zodParts";
 import { chatTranscript } from "@/features/chat/core/transcript";
 import { workdirOf } from "@/features/chat/core/workdir";
-import { trashChat } from "@/features/chat/core/sessions/chatTrash";
+import { removeFamily } from "@/features/chat/core/sessions/removeFamily";
 import { TODO_CONTENT_MAX } from "@shared/ai/todoStatus";
 import { TODO_RESOLUTIONS, type ChatEvent, type ChatEventOf } from "@shared/chat/chatEvent";
 import { chatContract } from "@shared/chat/contract";
 import { CHAT_DETAIL_LIMIT_MAX, CHAT_TAIL_MAX_BYTES, type ChatDetail, type ChatDetailQuery, type ChatEventPage, type ChatEventsQuery } from "@shared/chat/detail";
 import type { Chat } from "@shared/chat/types";
 import { READ_TOGGLE_BUSY_NOTE } from "@shared/chat/readTiming";
-import { Conflict, NotFound } from "@/foundation/core/errors";
+import { Conflict } from "@/foundation/core/errors";
 import { buildIndex, pageAfter, pageAround, pageBefore, pageSince, scopeEvents, tailStart } from "@/features/chat/core/chatLogQuery";
 
 /**
@@ -218,15 +218,7 @@ export function chatRoutes({ store, bus, streamingText, runner, approvals, start
     // 作業中のものがあれば消せない）。入れたゴミ箱の ID を返す（画面の「元に戻す」）
     "DELETE /api/chats/:chatId": {
       query: z.object({ cancel_reservations: flag.optional() }),
-      run: ({ chatId, query }) =>
-        store.returnedDrafts.whileRemoving([chatId, ...store.chats.descendants(chatId.id)].map((c) => c.id), async () => {
-          const chat = query.cancel_reservations === "1" ? await clearFamilyReservations({ store, runner }, chatId, "削除") : chatId;
-          if (chat) return { trash_id: trashChat({ store, trashBin, runner }, chat).id };
-          // 始める前だったチャットは、予約を取りやめたときにゴミ箱へ入っている
-          const trash_id = store.chats.trashIdOf(chatId.id);
-          if (trash_id === null) throw new NotFound("チャットが見つかりません");
-          return { trash_id };
-        }),
+      run: async ({ chatId, query }) => ({ trash_id: (await removeFamily({ store, trashBin, runner }, chatId, { cancelReservations: query.cancel_reservations === "1" })).trashId }),
     },
     // ToDo に手で印を付ける（できたにする・隠す・戻す。作業中は断り、書いたら SSE で画面に知らせる）
     "POST /api/chats/:chatId/todo-resolutions": {

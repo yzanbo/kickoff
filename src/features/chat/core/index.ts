@@ -137,7 +137,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const titlesOf = chatTitlesOf(k.db);
   // 消した会話の跡が検索の索引に残るので、DB の空きを Mac に返す前にまとめる
   k.reclaim.addShrinkStep(() => mergeSearchIndex(k.db, "chat_event_search"));
-  const { onChatsPurged, addProjectPurgeStep } = setupChatTrash({
+  const { onChatsPurged, addProjectPurgeStep, holdSnapshotSweep } = setupChatTrash({
     trash: trashBin,
     store,
     providers,
@@ -153,7 +153,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     runner,
   });
   registerProjectHooks(deps.projects, store, runner);
-  registerChatStorage(k, deps.storage, { store, runner, snapshotsDir: path.join(k.paths.dataDir, FILE_SNAPSHOTS_FOLDER) });
+  registerChatStorage(k, deps.storage, { store, runner, trashBin, holdSnapshotSweep, snapshotsDir: path.join(k.paths.dataDir, FILE_SNAPSHOTS_FOLDER) });
   // チャットのアーカイブ・削除（自分・自分の祖先を頼まれたら作業の終わりに行う予約）
   const chatRemover = new ChatRemover({ store, runner, trashBin });
   runner.provide({ chatRemover });

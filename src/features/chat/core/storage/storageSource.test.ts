@@ -27,8 +27,7 @@ async function measure({ api }: Setup) {
   assert.deepEqual(kinds.filter((k) => k.failed), []);
   return (kind: StorageKind) => kinds.find((k) => k.kind === kind)?.bytes ?? 0;
 }
-/** 一覧の行（チャットの記録は、データベースの空きの行を除く） */
-const rows = async ({ api }: Setup, kind: StorageKind) => (await api("GET /api/storage/kinds/:kind", { params: { kind } })).body.items.filter((i) => i.source !== "chat.free");
+const rows = async ({ api }: Setup, kind: StorageKind) => (await api("GET /api/storage/kinds/:kind", { params: { kind } })).body.items;
 
 test("子チャットの分は親の 1 行に足し、大きい順に並べる。使用中のデータベースは記録を除いた残り", async () => {
   const t = open();

@@ -11,6 +11,7 @@ import type { SessionsUsedElsewhere } from "./sessions/siblingSessions";
 import type { AgentProvider, SessionDisposer } from "@/features/ai/core/index";
 import type { ProviderId } from "@shared/settings/types";
 import type { ChatStoreDeps } from "./stores";
+import { heldCleanup } from "./storage/heldCleanup";
 import { trashedRecordBytes } from "./storage/recordSizes";
 import type { TrashApi } from "@/features/trash/core/index";
 
@@ -29,7 +30,7 @@ export function setupChatTrash(input: {
   fileSnapshots: FileSnapshots | null;
   titlesOf: ReturnType<typeof chatTitlesOf>;
   runner: ChatTrashKindDeps["runner"];
-}): { onChatsPurged: (fn: (ids: number[]) => void | Promise<void>) => void; addProjectPurgeStep: (step: ProjectPurgeStep) => void } {
+}): { onChatsPurged: (fn: (ids: number[]) => void | Promise<void>) => void; addProjectPurgeStep: (step: ProjectPurgeStep) => void; holdSnapshotSweep: () => () => Promise<void> } {
   const { trash: trashBin, store, providers, disposer, now, log, attachments, clock, remembered, sessionsElsewhere, fileSnapshots, titlesOf, runner } = input;
   const remover = createSessionRemover({ store, providers, disposer, sessionsElsewhere, now, log });
   // ゴミ箱の片付けのたびに: 消し残した一時の会話を消す → どのチャットからも使われなくなった会話をゴミ箱へ → 余った覚えを消す（ほかの Kickoff を調べられない組み立てでは、会話を片付けない）
@@ -59,12 +60,14 @@ export function setupChatTrash(input: {
       for (const fn of purged) await Promise.resolve().then(() => fn(ids)).catch(() => {});
     },
   };
-  if (fileSnapshots) purged.push(() => fileSnapshots.sweep());
+  const snapshotSweep = heldCleanup(async () => fileSnapshots?.sweep());
+  purged.push(snapshotSweep.run);
   const projectPurgeSteps: ProjectPurgeStep[] = [];
   for (const def of [sessionTrashKind({ store, remover, now }), ...chatTrashKinds(trashBin, purgeDeps), projectTrashKind(trashBin, purgeDeps, projectPurgeSteps)]) trashBin.registerKind(def);
   trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null, nestedCount: (itemId) => store.chats.trashedBelow(itemId).length, recordBytes: (m) => trashedRecordBytes(store.chats, m) });
   return {
     onChatsPurged: (fn) => void purged.push(fn),
     addProjectPurgeStep: (step) => void projectPurgeSteps.push(step),
+    holdSnapshotSweep: snapshotSweep.hold,
   };
 }

@@ -1,6 +1,6 @@
 // 使用容量の画面の計算（色・合計・横棒・測った時刻と大きさの文）
 import { formatBytes } from "@shared/foundation/text/bytes";
-import type { StorageItem, StorageItemGroup, StorageKind, StorageKindDetail, StorageKindSummary, StorageOverview } from "@shared/storage/types";
+import { storageKindOf, type StorageItem, type StorageItemGroup, type StorageKind, type StorageKindDetail, type StorageKindSummary, type StorageOverview, type StorageRemovalProgress } from "@shared/storage/types";
 
 /** 色のまとまり（CSS の data-tone）。見分けられる色は 8 つまでなので、近いものは同じ色にし、見るだけの残りは灰にする */
 export type StorageTone = "chats" | "worktrees" | "backups" | "trash" | "files" | "notes" | "aiTools" | "rebuildable" | "rest";
@@ -65,6 +65,18 @@ export function itemSizeText(kind: StorageKind, size: StorageItem["size"]): { ma
   if (size.freeable === null) return { main: `${kind === "chats" ? "約 " : ""}${formatBytes(size.bytes)}`, sub: outside[0] ?? null };
   return { main: `約 ${formatBytes(size.freeable)}`, sub: [`使用量 ${formatBytes(size.bytes)}`, ...outside].join("・") };
 }
+
+export const itemKey = ({ source, id }: Pick<StorageItem, "source" | "id">): string => `${source}\n${id}`;
+
+/** 選んだもの（一覧から消えた・消せなくなったものは、選んだ中から外れる） */
+export const chosenOf = (items: readonly StorageItem[], picked: ReadonlySet<string>): StorageItem[] => items.filter((i) => i.blocked === null && picked.has(itemKey(i)));
+/** 選んだものの大きさ（消すと空く量。ほかのディスクの分は入れない） */
+export const chosenBytes = (items: readonly StorageItem[]): number => items.reduce((sum, i) => sum + weightOf(i), 0);
+/** 見出しの［すべて選ぶ］で選ぶもの */
+export const selectableIn = (items: readonly StorageItem[]): StorageItem[] => items.filter((i) => i.blocked === null && !i.select_alone);
+
+/** 消している途中の文 */
+export const removalText = ({ kind, total, finished }: StorageRemovalProgress): string => `${storageKindOf(kind).label}: ${total} 件中 ${Math.min(finished + 1, total)} 件を消しています…`;
 
 export interface StorageItemSection {
   group: StorageItemGroup | null;

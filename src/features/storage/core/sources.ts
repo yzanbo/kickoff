@@ -78,7 +78,7 @@ export interface StorageSource {
   remove?(id: string, how: StorageRemoveHow, opts: RemovalOptions): Promise<StorageRemoveOutcome>;
   /** まとめて消す間、1 件ごとの重い片付けをためる。返した関数を最後に 1 回呼ぶ（途中で終わったら、次の起動でためて流す） */
   holdCleanup?(): () => Promise<void>;
-  /** 消したあとに、自分の種類のほかに測り直す種類 */
+  /** 完全に消したあとに、自分の種類のほかに測り直す種類（ゴミ箱は storage が足す） */
   readonly affects?: readonly StorageKind[];
 }
 

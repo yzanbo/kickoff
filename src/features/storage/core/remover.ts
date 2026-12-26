@@ -127,7 +127,7 @@ export class StorageRemover {
     const clean = notice.details.length === 0;
     if (!clean) store.saveNotice(notice);
     this.k.bus.publish({ type: "storage_removed", text: notice.text, clean });
-    this.deps.remeasure(new Set([job.kind, ...sources.flatMap((s) => s.affects ?? []), ...(storageKindOf(job.kind).removal === "both" ? (["trash"] as const) : [])]));
+    this.deps.remeasure(new Set([job.kind, ...(job.how === "purge" ? sources.flatMap((s) => s.affects ?? []) : []), ...(storageKindOf(job.kind).removal === "both" ? (["trash"] as const) : [])]));
   }
 
   private async one(job: StorageJob, target: Target): Promise<StorageRemoveOutcome> {
@@ -146,7 +146,9 @@ export class StorageRemover {
     } catch (e) {
       outcome = { kind: "kept", reason: errorMessage(e) };
     }
-    mark("done");
+    // 終わるときに止められて残ったものは、次の起動で残りとして知らせる
+    const settled = outcome.kind === "purged" || outcome.kind === "gone" || (outcome.kind === "trashed" && job.how === "trash");
+    if (settled || !this.stopping) mark("done");
     return outcome;
   }
 

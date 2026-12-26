@@ -1,24 +1,28 @@
 // チャットの使用容量（設定の「ストレージ」）: チャットの記録・まだ Mac に返していない空き・使用中のデータベースの残り・ファイルの控え。
 // 記録も空きも同じ DB のファイルの中にあるので、2 回数えないよう、データベースの残りから引く
+import { formatBytes } from "@shared/foundation/text/bytes";
 import { localDateOf } from "@shared/foundation/localDate";
 import { formatTaskNumber, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
-import type { ChatRunPort } from "@/features/chat/core/run/runnerTypes";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import { emptyMeasured, MEASURE_COST, measurePlaces, storageRow, type StorageApi, type StorageListing, type StorageSource } from "@/features/storage/core/index";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { ReclaimState } from "@/foundation/core/db/reclaim";
 import { chatFamilies, type ChatFamily } from "./familyModel";
+import { blockedOf, recordRemoval, type RecordRemovalDeps } from "./recordRemoval";
 import { recordSizes } from "./recordSizes";
 
 export interface ChatStorageDeps {
-  store: Pick<ChatStoreDeps, "chats" | "projects">;
-  runner: Pick<ChatRunPort, "isBusy">;
+  store: RecordRemovalDeps["store"] & Pick<ChatStoreDeps, "projects">;
+  runner: RecordRemovalDeps["runner"];
+  trashBin: RecordRemovalDeps["trashBin"];
+  /** まとめて消す間、ファイルの控えの片付けをためる */
+  holdSnapshotSweep(): () => Promise<void>;
   /** ファイルの控えの置き場 */
   snapshotsDir: string;
 }
 
-const familiesOf = ({ chats }: ChatStorageDeps["store"]) => chatFamilies(chats.list({ includeArchived: true }), chats.trashedRows());
+const familiesOf = ({ chats }: Pick<ChatStoreDeps, "chats">) => chatFamilies(chats.list({ includeArchived: true }), chats.trashedRows());
 
 export function registerChatStorage(k: Pick<Kernel, "db" | "reclaim">, storage: StorageApi, deps: ChatStorageDeps): void {
   for (const source of [recordsSource(deps), freeSource(k), databaseSource(k)]) storage.register(source);
@@ -41,12 +45,15 @@ function recordsSource(deps: ChatStorageDeps): StorageSource {
       return sum;
     },
     list: () => ({ items: familiesOf(deps.store).map((family) => recordRow(deps, family)) }),
+    ...recordRemoval(deps, () => familiesOf(deps.store)),
+    holdCleanup: deps.holdSnapshotSweep,
+    affects: ["aiTools", "uploads", "snapshots", "database"],
   };
 }
 
-function recordRow({ store, runner }: ChatStorageDeps, { root, below, trashed_items }: ChatFamily<Chat>): StorageListing["items"][number] {
-  const members = [root, ...below];
-  const active = members.map((c) => c.active_at).toSorted().at(-1)!;
+function recordRow({ store, runner }: ChatStorageDeps, family: ChatFamily<Chat>): StorageListing["items"][number] {
+  const { root, below, trashed_items } = family;
+  const active = [root, ...below].map((c) => c.active_at).toSorted().at(-1)!;
   const { task } = root;
   return storageRow(String(root.id), chatName(root, "ui"), {
     facts: [
@@ -57,7 +64,7 @@ function recordRow({ store, runner }: ChatStorageDeps, { root, below, trashed_it
       trashed_items > 0 ? `ほかにゴミ箱に ${trashed_items} 件` : "",
       root.archived_at === null ? "" : "アーカイブ済み",
     ].filter(Boolean),
-    blocked: members.some((c) => runner.isBusy(c.id)) ? "作業中なので消せません" : null,
+    blocked: blockedOf(runner, family),
   });
 }
 
@@ -82,7 +89,8 @@ function freeSource({ reclaim }: Pick<Kernel, "reclaim">): StorageSource {
     },
     list(sizes) {
       const { state } = reclaim.status();
-      return { items: (sizes.free?.bytes ?? 0) > 0 ? [storageRow("free", "消したあとの空き（まだ Mac に返していない分）", { blocked: FREE_REASONS[state] })] : [] };
+      const bytes = sizes.free?.bytes ?? 0;
+      return { items: [], notes: bytes > 0 ? [`消したあとの空きが、まだ ${formatBytes(bytes)} あります: ${FREE_REASONS[state]}。`] : [] };
     },
   };
 }
