@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { DEVELOPMENT_BUNDLE_ID, parseCdhash, PRODUCTION_BUNDLE_ID } from "./mac-privacy.mjs";
+import { DEVELOPMENT_BUNDLE_ID, parseCdhash, PRODUCTION_BUNDLE_ID, resetResultOf } from "./mac-privacy.mjs";
 
 test("codesign -dvvv の出力から cdhash を取り出す", () => {
   const output = [
@@ -16,6 +16,10 @@ test("codesign -dvvv の出力から cdhash を取り出す", () => {
 test("署名がないときは null", () => {
   assert.equal(parseCdhash("/tmp/x.app: code object is not signed at all\n"), null);
   assert.equal(parseCdhash(""), null);
+});
+
+test("tccutil の終了コード: 記録のない ID（64）と、砂場などで断られた（77）を分ける", () => {
+  assert.deepEqual([0, 64, 77, null].map(resetResultOf), ["cleared", "nothing", "denied", "denied"]);
 });
 
 test("開発版の ID は製品版と別で、製品版の ID から作る", () => {

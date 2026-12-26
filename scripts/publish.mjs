@@ -1,5 +1,5 @@
 // 配る: npm run publish（利用者が macOS のターミナルで流す。AI は流さない = 守りの門が断る）。
-// 確かめ（コミット済み・タグ・版・実行中のチャット）→ ビルド → 金庫を開けて dmg と zip を作って署名 → 金庫を閉める → 署名・fuses の確かめ →
+// 確かめ（コミット済み・タグ・版・実行中のチャット）→ Electron の本体をそろえる → ビルド → 金庫を開けて dmg と zip を作って署名 → 金庫を閉める → 署名・fuses の確かめ →
 // タグ v<版> → Releases（β 版はプレリリース）→ 版の一覧 latest-mac.yml を GitHub Pages の置き場所へ。
 // 版の一覧は最後に置く（先に置くと、本体がまだない版を使う人の Kickoff が取りに行くため）。配る版は必ず金庫の印鑑（ADHOC は見ない）
 import { execFileSync, spawnSync } from "node:child_process";
@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
 import distribution from "../src/shared/updates/distribution.json" with { type: "json" };
+import { ensureElectron } from "./ensure-electron.mjs";
 import { assertNoRunningChats, kickoffTerminalOf } from "./kickoff-status.mjs";
 import { buildCode, builtApp, packageApp, root } from "./package-app.mjs";
 import { dirtyProblem, fusesProblem, isPrerelease, releaseTagOf, rewriteLatestMac } from "./release.mjs";
@@ -44,6 +45,12 @@ if (!existsSync(notesFile)) fail(`リリースの説明 ${path.relative(root, no
 const vault = vaultOf();
 if (!vaultExists(vault)) fail(missingVaultMessage(vault, { adhocHint: false }));
 await assertNoRunningChats();
+// 組み立てに使う Electron の本体がなければ、dist を空にする前に止める
+try {
+  ensureElectron();
+} catch (e) {
+  fail(e.message);
+}
 
 // 2. ビルド（金庫はまだ開けない）。前の版の dmg・zip を混ぜないよう dist を空にする
 rmSync(dist, { recursive: true, force: true });

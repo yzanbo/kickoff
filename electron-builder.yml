@@ -4,7 +4,7 @@ appId: app.nexy.Kickoff
 productName: Kickoff
 directories:
   output: dist
-# Electron は npm で入れた node_modules/electron/dist（package.json の版と同じ）をそのまま使う。
+# Electron は node_modules/electron/dist（package.json の版と同じ。scripts/ensure-electron.mjs が組み立ての前にそろえる）をそのまま使う。
 # 指定しないと electron-builder がビルドのたびに GitHub から取り直し（確かめの SHASUMS も）、GitHub が 504 などを返すと入れ替えが止まる
 electronDist: node_modules/electron/dist
 # Electron の fuses（作った製品版の実行ファイルにだけ効き、開発版の node_modules の Electron には効かない。確かめは node node_modules/@electron/fuses/dist/bin.js read --app <作った .app>）。

@@ -27,10 +27,13 @@ test("Electron を起動するスクリプトだけを見分ける（ビルド�
 test("前に VAR=値 を並べて electron-vite dev を直接呼ぶスクリプトは Electron を起動するものに数え、Node の補助から起動するものは数えない", () => {
   const scripts = {
     "dev:fixture": "KICKOFF_REMOTE_DEBUG=9335 KICKOFF_PORT=4319 KICKOFF_USER_DATA_DIR=/private/tmp/kickoff-fixture electron-vite dev",
+    // 前に別のコマンドを && でつないでも、起動するものに数える
+    "dev:cdp": "node scripts/ensure-electron.mjs && KICKOFF_REMOTE_DEBUG=9333 electron-vite dev",
+    dist: "node scripts/ensure-electron.mjs && electron-vite build && electron-builder --mac",
     // 中で electron-vite を起動しても、スクリプトの文字に出ていなければ見分けられない（砂場の中で流れる）
     "fixture:seed": "node scripts/devtools/fixture.mjs",
   };
-  assert.deepEqual(electronLaunchScripts(scripts), ["dev:fixture"]);
+  assert.deepEqual(electronLaunchScripts(scripts), ["dev:fixture", "dev:cdp"]);
   assert.ok(scriptRunCommands(electronLaunchScripts(scripts)).includes("npm run dev:fixture:*"));
 });
 
