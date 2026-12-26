@@ -6,7 +6,7 @@ import { Invalid } from "@/foundation/core/errors";
 import { missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import { realBranchName } from "@/foundation/core/workplace/reads";
 import type { inspectWorktree } from "./inspect";
-import type { FinishOptions } from "./remove";
+import type { FinishOptions } from "./removeTypes";
 
 type Facts = Pick<Awaited<ReturnType<typeof inspectWorktree>>, "folder" | "branch" | "changes">;
 

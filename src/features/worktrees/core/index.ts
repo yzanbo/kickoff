@@ -28,7 +28,8 @@ import { createWorktreeEvents, type WorktreeEvents } from "./events";
 import { HeadWatch, unwatchedProject } from "./headWatch";
 import type { MergeCheck } from "./inspect";
 import { RemoteBranches } from "./remoteBranches";
-import { WorktreeRemover, type WorktreeTerminalsPort } from "./remove";
+import { WorktreeRemover } from "./remove";
+import type { WorktreeTerminalsPort } from "./removeTypes";
 import { worktreeRoutes } from "./routes/worktrees";
 import { allChangesRoutes } from "./routes/allChanges";
 import { cleanupRoutes } from "./routes/cleanups";
@@ -47,7 +48,7 @@ export type { BasePull } from "./bases/pulls";
 export type { LinkedRemote };
 export type { RemoteBranchAnswer, RemoteBranchPort } from "./remoteBranches";
 export type { WorktreeCleanups } from "./cleanup";
-export type { WorktreeTerminalsPort } from "./remove";
+export type { WorktreeTerminalsPort } from "./removeTypes";
 export type { TasksOfWorktree } from "./storage/storageSource";
 export { createWorktreeStores, type WorktreeStores } from "./db/stores";
 
