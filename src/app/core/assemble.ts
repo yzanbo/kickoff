@@ -4,6 +4,7 @@ import { lingeringCount, type AssembledCore, type CoreFeature, type FeatureName 
 import type { Kernel } from "@/foundation/core/kernel";
 import { createSettings } from "@/features/settings/core/index";
 import { createPalette } from "@/features/palette/core/index";
+import { createStorage, type StorageApi } from "@/features/storage/core/index";
 import { createTrash, type TrashApi } from "@/features/trash/core/index";
 import { createProjects } from "@/features/projects/core/index";
 import { createGroups } from "@/features/groups/core/index";
@@ -53,6 +54,7 @@ import { SETTING_SCHEMAS } from "./settings";
 export interface AppAssembly extends AssembledCore {
   /** 機能の API（テストが中のサービスを見る） */
   apis: {
+    storage: StorageApi;
     trash: TrashApi;
     ai: AiApi;
     uploads: UploadStore;
@@ -111,6 +113,8 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const settings = slot("settings", () => createSettings(k, { schemas: SETTING_SCHEMAS }));
   // Kickoff の中を探して開く AI のツール（チャットの所と画面の中の 1 件は、上の機能が作るときに登録する。所にはチャットのプロジェクトを入れて渡す）
   const palette = slot("palette", () => createPalette<Project>({ names: PALETTE_NAMES }));
+  // 使用容量（種類ごとの測り方・消し方は、データを持つ機能が作るときに登録する）
+  const storage = slot("storage", () => createStorage(k, env.storage));
   // 下の機能があとで作る上の機能の店を読む所は、呼ばれたときに引く関数を渡す（仮の関数。作る順は止める順も決めるので変えない）
   const trash: Slot<ReturnType<typeof createTrash>> = slot("trash", () => createTrash(k, { projects: () => existing(projects).api.store }, env.trash));
   const projects: Slot<ReturnType<typeof createProjects>> = slot("projects", () => createProjects(k, { trash: trash().api, palette: palette().api, noteFolderName: projectNoteFolder }));
@@ -179,7 +183,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const dbBackup = slot("dbBackup", () => createDbBackup(k, env.dbBackup));
   const folderMove = slot("folderMove", () => createFolderMove(k, { chat: chat().api, projects: projects().api, notes: notes().api, tasks: tasks().api, meetingRecording: meetingRecording().api }, { defaultDir: env.notes.defaultDir, run: prepared.folderMove ?? null }));
   /** 並べる順（始める順・止める順の元） */
-  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording, dbBackup, folderMove];
+  const listed: Slot<CoreFeature>[] = [settings, palette, storage, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording, dbBackup, folderMove];
   if (only) {
     for (const name of only) {
       const found = listed.find((s) => s.label === name);
@@ -191,7 +195,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     if (tasks.built && github.built) taskGitHub();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktrees, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording, dbBackup, folderMove]) make();
+    for (const make of [settings, palette, storage, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktrees, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording, dbBackup, folderMove]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {
@@ -207,6 +211,9 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
       ...(chat.built ? { mcp: chat().api.mcpTools } : {}),
     },
     apis: {
+      get storage() {
+        return existing(storage).api;
+      },
       get trash() {
         return existing(trash).api;
       },

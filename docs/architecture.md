@@ -18,7 +18,7 @@ src/
     core/          コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
     ui/            画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
     desktop/       メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
-  features/<機能>/ 機能（3 章の 46 個）
+  features/<機能>/ 機能（3 章）
     core/          コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
     ui/            画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
     desktop/       メインの部分（browser・diagnostics・updates だけ）
@@ -65,51 +65,52 @@ scripts/  docs/    道具と文書
 | 1 | `settings` | 設定の画面（入れ物。節と項目は各機能が登録）・ショートカット・設定のルート |
 | 2 | `panel` | タブの入れ物（欄・ペインの分割・タブの列・種類の登録） |
 | 3 | `palette` | コマンドパレット（⌘K・全文検索。対象は各機能が登録）と AI の探す・開くツール |
-| 4 | `trash` | ゴミ箱（一覧・戻す・消す。種類は各機能が登録） |
-| 5 | `projects` | プロジェクト（印・並び・新規・編集・プロジェクトの画面とその表・ツールパネル） |
-| 6 | `groups` | グループ |
-| 7 | `ai` | AI のつなぎ込み（プロバイダー・ログイン・モデルと選択・使用状況・CLI の更新の知らせ） |
-| 8 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・AI のツール・開く頼み・状態の印） |
-| 9 | `guard` | 守り（書き込み・見せない DB・自分を守る・砂場） |
-| 10 | `attachments` | 添付と「AI に渡す」 |
-| 11 | `composer` | 入力欄（文を書く欄の芯・下書きの店・送る関数・登録先） |
-| 12 | `snippets` | 定型文 |
-| 13 | `compact` | 圧縮と、圧縮前・圧縮後の指示 |
-| 14 | `subagents` | サブエージェント |
-| 15 | `childChats` | 子チャット（作る・分岐・親へ渡す） |
-| 16 | `visuals` | AI が描く図 |
-| 17 | `remoteImages` | チャット欄とノートの外の画像とリンク |
-| 18 | `providerSwitch` | AI を替えて会話を続ける |
-| 19 | `workplaceMove` | チャットの作業場所を変える |
-| 20 | `queue` | 送信待ちの画面と、起動したときの再開の確かめ |
-| 21 | `projectTrust` | プロジェクトの信頼（AI の設定の置き場を聞く・各 AI に渡す・MCP の様子） |
-| 22 | `userView` | AI が利用者の画面を知る |
-| 23 | `notifications` | 通知 |
-| 24 | `conversation` | 会話の画面（流れ・発言・ツールの表示・検索・状態の行・動き・承認・巻き戻し） |
-| 25 | `chatList` | チャットの並べ方と見せ方（まとめ方・カードと行・操作・選択・状態ごとの一覧） |
-| 26 | `chatPanel` | チャットのパネル（タブのまとまり・新しいチャット・右の欄・連動・別ウィンドウ） |
-| 27 | `chatExpiry` | もうすぐ消えるチャット（30 日の一覧・片付け） |
-| 28 | `files` | ファイル（木・開く・保存・検索・置換・リンク） |
-| 29 | `aiConfig` | AI の設定（各 AI の設定ファイルの一覧・編集・伏せ字・前の中身・見張り） |
-| 30 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
-| 31 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い・全 Docker） |
-| 32 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
-| 33 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
-| 34 | `notes` | ノート |
-| 35 | `tasks` | タスク（候補・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツール） |
-| 36 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
-| 37 | `terminal` | ターミナルと下のパネル |
-| 38 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
-| 39 | `ports` | ポートを使っているプロセス |
-| 40 | `voice` | 音声入力・音声モード（この Mac の声で読み上げ）・時刻付きの文字起こし |
-| 41 | `meetingRecording` | 会議の録音（ノートに録りながら文字にする・話者を分ける） |
-| 42 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
-| 43 | `diagnostics` | 診断 |
-| 44 | `dbBackup` | DB の控え |
-| 45 | `updates` | 版と更新（番号の表示・新しい版を確かめて入れる） |
-| 46 | `sidebar` | サイドバー |
-| 47 | `board` | ボード |
-| 48 | `folderMove` | 前の名前のフォルダの引っ越し |
+| 4 | `storage` | ストレージ（使用容量を測る・消す。種類は各機能が登録） |
+| 5 | `trash` | ゴミ箱（一覧・戻す・消す。種類は各機能が登録） |
+| 6 | `projects` | プロジェクト（印・並び・新規・編集・プロジェクトの画面とその表・ツールパネル） |
+| 7 | `groups` | グループ |
+| 8 | `ai` | AI のつなぎ込み（プロバイダー・ログイン・モデルと選択・使用状況・CLI の更新の知らせ） |
+| 9 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・AI のツール・開く頼み・状態の印） |
+| 10 | `guard` | 守り（書き込み・見せない DB・自分を守る・砂場） |
+| 11 | `attachments` | 添付と「AI に渡す」 |
+| 12 | `composer` | 入力欄（文を書く欄の芯・下書きの店・送る関数・登録先） |
+| 13 | `snippets` | 定型文 |
+| 14 | `compact` | 圧縮と、圧縮前・圧縮後の指示 |
+| 15 | `subagents` | サブエージェント |
+| 16 | `childChats` | 子チャット（作る・分岐・親へ渡す） |
+| 17 | `visuals` | AI が描く図 |
+| 18 | `remoteImages` | チャット欄とノートの外の画像とリンク |
+| 19 | `providerSwitch` | AI を替えて会話を続ける |
+| 20 | `workplaceMove` | チャットの作業場所を変える |
+| 21 | `queue` | 送信待ちの画面と、起動したときの再開の確かめ |
+| 22 | `projectTrust` | プロジェクトの信頼（AI の設定の置き場を聞く・各 AI に渡す・MCP の様子） |
+| 23 | `userView` | AI が利用者の画面を知る |
+| 24 | `notifications` | 通知 |
+| 25 | `conversation` | 会話の画面（流れ・発言・ツールの表示・検索・状態の行・動き・承認・巻き戻し） |
+| 26 | `chatList` | チャットの並べ方と見せ方（まとめ方・カードと行・操作・選択・状態ごとの一覧） |
+| 27 | `chatPanel` | チャットのパネル（タブのまとまり・新しいチャット・右の欄・連動・別ウィンドウ） |
+| 28 | `chatExpiry` | もうすぐ消えるチャット（30 日の一覧・片付け） |
+| 29 | `files` | ファイル（木・開く・保存・検索・置換・リンク） |
+| 30 | `aiConfig` | AI の設定（各 AI の設定ファイルの一覧・編集・伏せ字・前の中身・見張り） |
+| 31 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
+| 32 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い・全 Docker） |
+| 33 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
+| 34 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
+| 35 | `notes` | ノート |
+| 36 | `tasks` | タスク（候補・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツール） |
+| 37 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
+| 38 | `terminal` | ターミナルと下のパネル |
+| 39 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
+| 40 | `ports` | ポートを使っているプロセス |
+| 41 | `voice` | 音声入力・音声モード（この Mac の声で読み上げ）・時刻付きの文字起こし |
+| 42 | `meetingRecording` | 会議の録音（ノートに録りながら文字にする・話者を分ける） |
+| 43 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
+| 44 | `diagnostics` | 診断 |
+| 45 | `dbBackup` | DB の控え |
+| 46 | `updates` | 版と更新（番号の表示・新しい版を確かめて入れる） |
+| 47 | `sidebar` | サイドバー |
+| 48 | `board` | ボード |
+| 49 | `folderMove` | 前の名前のフォルダの引っ越し |
 
 機能ではなく土台に置くもの:
 
@@ -328,6 +329,7 @@ scripts/  docs/    道具と文書
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
+| ストレージ / 消すと空く量 | `STORAGE_KINDS` / `freeable` | 種類の中身は各機能が登録 / 複製と共有する分を除く |
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 外はどのプロジェクトにも入らないコンテナ |
 | ポートを使っているプロセス | `PortProcess` | |

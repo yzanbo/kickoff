@@ -88,7 +88,7 @@ import { UI_PATTERNS } from "./structure/uiPatterns.mjs";
 
 /** 機能（下の層から。上の機能は下の機能を読んでよく、逆は読めない） */
 export const FEATURES = [
-  "settings", "panel", "palette", "trash", "projects", "groups", "ai", "chat", "guard", "attachments",
+  "settings", "panel", "palette", "storage", "trash", "projects", "groups", "ai", "chat", "guard", "attachments",
   "composer", "snippets", "compact", "subagents", "childChats", "visuals", "remoteImages", "providerSwitch",
   "workplaceMove", "queue", "projectTrust", "userView", "notifications", "conversation", "chatList", "chatPanel", "chatExpiry", "files", "aiConfig",
   "git", "docker", "worktrees", "github", "notes", "tasks", "database", "terminal", "browser", "ports", "voice",

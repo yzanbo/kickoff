@@ -9,7 +9,7 @@ import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 
 /** 機能の名前 */
 export type FeatureName =
-  | "settings" | "palette" | "trash" | "projects" | "groups" | "ai" | "chat" | "guard" | "attachments" | "snippets" | "compact" | "subagents"
+  | "settings" | "palette" | "storage" | "trash" | "projects" | "groups" | "ai" | "chat" | "guard" | "attachments" | "snippets" | "compact" | "subagents"
   | "childChats" | "visuals" | "remoteImages" | "providerSwitch" | "workplaceMove" | "queue" | "projectTrust" | "userView" | "notifications"
   | "files" | "aiConfig" | "git" | "worktrees" | "github" | "docker" | "database" | "notes" | "tasks" | "terminal" | "browser" | "ports" | "voice"
   | "meetingRecording" | "devices" | "diagnostics" | "chatExpiry" | "dbBackup"

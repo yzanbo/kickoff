@@ -1,0 +1,131 @@
+// 使用容量の登録先。種類ごとの「測る・一覧・失うもの・消す」は、データを持つ機能が登録する（storage は中身を知らない）。
+// 登録のないものは、保存先の残りとして「その他」に必ず出るので、登録を忘れても合計から漏れない
+import type { StorageCheckNote, StorageItem, StorageItemGroup, StorageItemSize, StorageKind, StorageRemoveHow, StorageRemoveOption } from "@shared/storage/types";
+import type { DiskUsage } from "@/foundation/core/system/diskUsage";
+
+/** 測った結果（そのまま保存する） */
+export interface StorageMeasured {
+  /** 保存先と同じディスクの分 */
+  bytes: number;
+  external: { disk: string; bytes: number }[];
+  errors: number;
+  /** 消すと空く量を測れず、使用量で数えた */
+  freeable_unknown: boolean;
+  /** 一覧に出す 1 件ごとの大きさ（登録の中の ID → 大きさ） */
+  items: Record<string, StorageItemSize>;
+}
+
+/** 1 つの場所の大きさと、保存先と違うディスクにあるならその名前 */
+export interface PlaceUsage extends DiskUsage {
+  disk: string | null;
+}
+
+/** measure に渡す、測る手段 */
+export interface Measuring {
+  /** フォルダ・ファイル（ないものは 0）。中にあるほかの登録（自分のほかの分も）の場所は自動で除くので、2 回数えない */
+  folder(root: string): Promise<PlaceUsage>;
+  /** DB を別のスレッドで読む（大きな表を数えてもコアを止めない） */
+  read<Row>(sql: string): Promise<Row[]>;
+  /** 同じ測りの中で、何人かの登録が使う答えを 1 回だけ作る（測り直しを頼まれたら作り直す） */
+  once<T>(key: string, make: () => Promise<T>): Promise<T>;
+}
+
+export interface StorageListing {
+  groups?: StorageItemGroup[];
+  items: Omit<StorageItem, "source" | "size">[];
+  notes?: string[];
+}
+
+export interface StorageSourceCheck {
+  notes: StorageCheckNote[];
+  options?: StorageRemoveOption[];
+  /** 見せた様子（ID → 印）。消すときに seen で戻る */
+  marks?: Record<string, string>;
+  /** 「いつ空くか」の文（省けば共通の文） */
+  frees?: Partial<Record<StorageRemoveHow, string>>;
+}
+
+export interface RemovalOptions {
+  /** 確かめで見せたときの様子（marks の値） */
+  seen: string | null;
+  /** 選んだ足し（StorageSourceCheck.options の id） */
+  options: readonly string[];
+  /** ゴミ箱に入れた（完全に消すなら、このあと消し始める） */
+  onTrashed(): void;
+  /** 完全に消し始める（ここから先で終わったら、残りは次の起動の片付けが消す） */
+  onPurging(): void;
+}
+
+/** 1 件を消した結果。trashed の note と kept の reason は利用者に見せる文。gone = もうなかった */
+export type StorageRemoveOutcome = { kind: "purged" } | { kind: "trashed"; note?: string } | { kind: "kept"; reason: string } | { kind: "gone" };
+
+/** 測る順（速いものから。済んだ種類から画面に出る） */
+export const MEASURE_COST = { quick: 0, data: 1, large: 2, slowest: 3 } as const;
+
+export interface StorageSource {
+  /** 前の結果を引く鍵（付けたら変えない） */
+  readonly id: string;
+  readonly kind: StorageKind;
+  readonly cost: (typeof MEASURE_COST)[keyof typeof MEASURE_COST];
+  /** 自分が数える場所（外側の登録と「その他」から除く） */
+  roots?(): string[] | Promise<string[]>;
+  measure(m: Measuring): Promise<StorageMeasured>;
+  /** 一覧（いまの名前・状態・消せない理由。大きさは storage が足す）。sizes は前に測った分 */
+  list?(sizes: Readonly<Record<string, StorageItemSize>>): StorageListing | Promise<StorageListing>;
+  check?(ids: string[]): StorageSourceCheck | Promise<StorageSourceCheck>;
+  /** 消す順（入れ子のものを内側から消すなど。省けば選んだ順） */
+  order?(ids: string[]): string[] | Promise<string[]>;
+  remove?(id: string, how: StorageRemoveHow, opts: RemovalOptions): Promise<StorageRemoveOutcome>;
+  /** まとめて消す間、1 件ごとの重い片付けをためる。返した関数を最後に 1 回呼ぶ（途中で終わったら、次の起動でためて流す） */
+  holdCleanup?(): () => Promise<void>;
+  /** 消したあとに、自分の種類のほかに測り直す種類 */
+  readonly affects?: readonly StorageKind[];
+}
+
+export class StorageSources {
+  private readonly byId = new Map<string, StorageSource>();
+
+  register = (source: StorageSource): void => {
+    if (this.byId.has(source.id)) throw new Error(`使用容量の登録 ${source.id} が 2 つあります`);
+    this.byId.set(source.id, source);
+  };
+  all = (): StorageSource[] => [...this.byId.values()];
+  get = (id: string): StorageSource | undefined => this.byId.get(id);
+  ofKind = (kind: StorageKind): StorageSource[] => this.all().filter((s) => s.kind === kind);
+}
+
+/** 何もない結果 */
+export const emptyMeasured = (): StorageMeasured => ({ bytes: 0, external: [], errors: 0, freeable_unknown: false, items: {} });
+
+/** 1 つの場所を合計に足す（ほかのディスクの分は external へ） */
+export function addPlace(sum: Pick<StorageMeasured, "bytes" | "external" | "errors">, { bytes, errors, disk }: Omit<PlaceUsage, "freeable">): void {
+  sum.errors += errors;
+  if (disk === null) {
+    sum.bytes += bytes;
+    return;
+  }
+  const found = sum.external.find((e) => e.disk === disk);
+  if (found) found.bytes += bytes;
+  else if (bytes > 0) sum.external.push({ disk, bytes });
+}
+
+/** 一覧の 1 件ごとの場所（ID → 場所）を足していくだけの測り方 */
+export function measurePlaces(places: () => Record<string, string[]> | Promise<Record<string, string[]>>): Required<Pick<StorageSource, "roots">> & Pick<StorageSource, "measure"> {
+  return {
+    roots: async () => Object.values(await places()).flat(),
+    async measure(m) {
+      const sum = emptyMeasured();
+      for (const [id, roots] of Object.entries(await places())) {
+        const one: StorageItemSize = { bytes: 0, freeable: null, disk: null };
+        for (const root of roots) {
+          const usage = await m.folder(root);
+          addPlace(sum, usage);
+          one.bytes += usage.bytes;
+          one.disk ??= usage.disk;
+        }
+        sum.items[id] = one;
+      }
+      return sum;
+    },
+  };
+}

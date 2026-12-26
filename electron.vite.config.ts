@@ -71,9 +71,9 @@ export default defineConfig({
       outDir: "out/main",
       // コアのプロセス（out/main/core.js。メインが utilityProcess で起動する）と
       // DB クライアントの DB ワーカー（out/main/dbWorker.js。メインが作り、コアと直結する）、
-      // DB の控えを取る別スレッド（out/main/backupWorker.js。コアが起こす）もメインプロセスと一緒に作る
+      // DB の控えを取る別スレッド（out/main/backupWorker.js）・DB を読むだけの別スレッド（out/main/readWorker.js。どちらもコアが起こす）もメインプロセスと一緒に作る
       rolldownOptions: {
-        input: { index: resolve("src/app/desktop/index.ts"), core: resolve("src/app/core/hostMain.ts"), dbWorker: resolve("src/features/database/worker/main.ts"), backupWorker: resolve("src/foundation/core/db/backupWorker.ts") },
+        input: { index: resolve("src/app/desktop/index.ts"), core: resolve("src/app/core/hostMain.ts"), dbWorker: resolve("src/features/database/worker/main.ts"), backupWorker: resolve("src/foundation/core/db/backupWorker.ts"), readWorker: resolve("src/foundation/core/db/readWorker.ts") },
       },
     },
   },

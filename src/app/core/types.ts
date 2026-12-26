@@ -15,6 +15,7 @@ import type { TerminalApi, TerminalEnv } from "@/features/terminal/core/index";
 import type { ChatRunPort } from "@/features/chat/core/index";
 import type { CorePlatformParts } from "./platform";
 import type { TrashEnv } from "@/features/trash/core/index";
+import type { StorageEnv } from "@/features/storage/core/index";
 import type { AiEnv } from "@/features/ai/core/index";
 import type { AiConfigEnv } from "@/features/aiConfig/core/index";
 import type { AttachmentsEnv } from "@/features/attachments/core/index";
@@ -52,6 +53,8 @@ export interface CoreOptions {
   dbWorker?: () => WorkerChannel;
   /** DB の控えを取る・調べる別スレッドのファイル（アプリはビルドした backupWorker.js、daemon はソースの backupWorker.ts。渡さなければ控えを取らない） */
   backupWorker?: string;
+  /** DB を読むだけの別スレッドのファイル（backupWorker と同じ置き方。渡さなければコアの接続で読む） */
+  readWorker?: string;
   /** フォルダの使用量を測る補助コマンド（渡さない・ファイルがなければ du で測る） */
   diskUsageHelper?: string;
   /** DB のパスワードの暗号化（Electron の safeStorage。渡さなければ、暗号化せずに置く） */
@@ -128,7 +131,7 @@ export interface CoreEnv {
   ai: Omit<AiEnv, "secretCipher">;
   /** 前の終わり方・置いた kickoff-trash・MCP の URL は、ほかの欄から組み立てで渡す */
   chat: Omit<ChatEnv, "recoveredReason" | "trashCommandFile" | "mcpBaseUrl">;
-
+  storage: StorageEnv;
   trash: TrashEnv & {
     /** AI の rm の代わりの kickoff-trash を bin/ に置くか */
     installCommand: boolean;

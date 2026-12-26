@@ -4,7 +4,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 
 ## API の一覧
 - `kernel.ts`（`Kernel`）・`bus.ts`（知らせ `Bus`。SSE で配る）・`errors.ts`（`Invalid` / `Forbidden` / `NotFound` / `Conflict`）・`clock.ts`（`Clock`）・`undo.ts`・`feature.ts`（`CoreFeature`）・`lingering.ts`（`settleWork`）・`serve.ts`
-- `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・書いて知らせる `writeAndNotify`・`inspectSchema`・フォルダの中の条件 `pathOrInside`・空きは `k.reclaim`・控えは `dbBackup` の文書。`settings/`: 設定と秘密の値
+- `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・書いて知らせる `writeAndNotify`・`inspectSchema`・フォルダの中の条件 `pathOrInside`・空きは `k.reclaim`・重い集計は `readAside`・控えは `dbBackup` の文書。`settings/`: 設定と秘密の値
 - `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`・`drawioEditorPage.ts`（閉じた枠。Mermaid・draw.io）・`fileStream.ts`（流す。Range に 206）
 - `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）・先に答える `answerInTime`
 - `system/`: `runCommand`・`streamCommand`・`paths.ts`（`toApiPath`・字面と実体 `pathAndReal`・それで中か `isInsideAnyLoose`）・`appEnv.ts`・`stallWatch.ts`・`childProcesses.ts`・同時に流す数 `limiter.ts`。`platform/`: `HostPlatform`（macOS は `macos/`）
@@ -12,7 +12,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - `testing/`: `memoryDb`・`until`・`manualClock`・`tempDir`・`gitRepo`・`sse`・`testClient`・`quietShell`・`record`
 
 ## 決まり
-- 時間に頼る処理は `Clock` を受ける（`setTimeout`・`Date.now()` を直に書かない）。知らせはすべて `Bus` を通す（SSE へ直に書かない）。
+- 時間に頼る処理は `Clock` を受ける（`setTimeout`・`Date.now()` を直に書かない）。知らせは `Bus` だけを通す。
 - 版は `@/app/core/migrations.ts` の末尾に足し、版ごとに 1 つのトランザクション。前の版の DB は先に `migrationBackupOf` へ写す（1 世代。失敗の文に戻し方）。
 - コアで `kickoff.db` を `fs` で開かない（ロックが外れる。`stat` は可）。
 - 読み書きは表ごとの店（機能の `core/db/<表>.ts`）を通し、ルートで SQL を書かない。変える操作は `onChange` で知らせる（秘密の値は知らせない）。

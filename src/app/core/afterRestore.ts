@@ -10,6 +10,7 @@ import type { CoreFeature, FeatureName, RestoreContext, RestoreLeftover } from "
 import type { Log } from "@/foundation/core/kernel";
 import { pauseOutboxes } from "@/features/chat/core/index";
 import { clearExpiryNotices } from "@/features/chatExpiry/core/index";
+import { clearStorageJob } from "@/features/storage/core/index";
 import { restartTrashPeriods } from "@/features/trash/core/index";
 
 /**
@@ -36,6 +37,7 @@ export function repairRestoredDb(db: DatabaseSync, { id, kind, decidedAt }: Pick
     advanceSequences(db, decidedAt);
     if (kind === "fresh") return;
     clearExpiryNotices(db);
+    clearStorageJob(db);
     pauseOutboxes(db);
     restartTrashPeriods(db, new Date(decidedAt).toISOString());
   });

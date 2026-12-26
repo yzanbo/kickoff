@@ -26,6 +26,7 @@ export function realEnv(opts: CoreOptions): CoreEnv {
     // 製品版と開発版は同じ ~/.claude/projects に会話記録を置く（開発版のデータは製品版から写す）ので、会話記録を片付ける前に、ほかの Kickoff が使っていないか確かめる
     chat: { sessionsElsewhere: siblingSessionCheck(opts.dataDir, opts.platform.appDataRoot) },
     trash: { installCommand: true },
+    storage: { diskUsageHelper: opts.diskUsageHelper ?? null, readWorker: opts.readWorker ?? null, appBundle: opts.packaged ? opts.platform.appBundleOf(process.execPath) : null },
     // ノートの親フォルダの既定は ~/Documents/kickoff（保存先のフォルダ名のアプリ名を空白のない小文字に。開発版は kickoff-dev で、製品版のノートに触らない）
     notes: { defaultDir: defaultNotesDir(opts.dataDir, path.join(os.homedir(), "Documents")) },
     folderMove: { scope: opts.packaged ? "all" : "devOnly" },

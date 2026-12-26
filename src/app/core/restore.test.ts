@@ -222,12 +222,12 @@ test("AI の置き場で消すのを待つ会話は、戻した時刻から 3 �
 });
 
 /** DB を控えに戻したあとに直す表（afterRestore.ts か、機能の組み立て・afterRestore が直す）と、控えの時点のままでよい表 */
-const REPAIRED = ["chats", "chat_outbox", "chat_expiry_notices", "trash_items", "tasks", "meeting_recordings"];
+const REPAIRED = ["chats", "chat_outbox", "chat_expiry_notices", "storage_job", "trash_items", "tasks", "meeting_recordings"];
 const AS_IS = [
   "agent_sessions", "candidate_events", "candidate_items", "chat_event_search", "chat_events", "chat_groups", "chat_image_cache", "chat_image_hosts",
   "chat_provider_handoffs", "chat_provider_sessions", "chat_returned_drafts", "db_connections", "db_er_layouts", "db_prep_runs", "db_query_history", "devices", "file_snapshots",
   "github_ci_notices", "meeting_recording_note_ops", "meta", "note_image_cache", "note_image_hosts", "note_image_scopes", "note_missing_folders", "project_ai_defaults", "project_group_layout", "project_groups", "project_icons",
-  "project_trust", "project_trust_mcps", "projects", "restored_sessions", "secrets", "session_cleanup_health", "session_disposals", "session_sources", "settings", "snippet_scopes", "snippets", "task_branch_settings", "task_branches", "task_chats", "task_events",
+  "project_trust", "project_trust_mcps", "projects", "restored_sessions", "secrets", "session_cleanup_health", "session_disposals", "session_sources", "settings", "snippet_scopes", "snippets", "storage_results", "task_branch_settings", "task_branches", "task_chats", "task_events",
   "task_fix_record_findings", "task_fix_records", "task_github_links", "task_numbers", "task_prompts", "task_proposals", "task_refs", "task_review_finding_entries",
   "task_review_findings", "task_review_viewpoints", "task_reviews", "task_start_drafts", "task_step_lists", "task_steps", "task_waits", "task_work_chains", "worktree_bases", "worktree_cleanup_leftovers",
   "worktree_pr_dismissals", "worktrees",

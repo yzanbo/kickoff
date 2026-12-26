@@ -24,6 +24,8 @@ export interface CoreHostDeps {
   platformParts: (init: CoreInit, platform: HostPlatform) => CorePlatformParts;
   /** DB の控えを取る別スレッドのファイル（テストでは渡さない = 控えを取らない） */
   backupWorker?: string;
+  /** DB を読むだけの別スレッドのファイル（テストでは渡さない = コアの接続で読む） */
+  readWorker?: string;
   now: () => number;
   /** プロセスを終える（テストでは覚えるだけ） */
   exit: (code: number) => void;
@@ -151,6 +153,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       notify: remoteNotify(rpc),
       dbWorker: hostDbWorker(rpc, parent),
       backupWorker: deps.backupWorker,
+      readWorker: deps.readWorker,
       diskUsageHelper: init.diskUsageHelper,
       onChildProcess: (note) => rpc.emit("children", note),
       onStage: (stage) => {

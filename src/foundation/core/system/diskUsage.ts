@@ -2,6 +2,7 @@
 // 補助コマンドがない（作れなかったビルド・Swift のない Mac の開発版）・2 回落ちたときは du に替え、空く量は分からないとする
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import { runCommand } from "./exec";
 import { isInside, realPathLoose } from "./paths";
 import { lineSplitter } from "./stream";
@@ -151,4 +152,20 @@ async function measureByDu(root: string, exclude: readonly string[], signal: Abo
   // 除くものどうしが入れ子なら、外側だけを引く
   for (const inner of exclude.filter((p) => !exclude.some((q) => q !== p && isInside(q, p)))) all.bytes -= (await sizeOf(inner)).bytes;
   return { bytes: Math.max(0, all.bytes), freeable: null, errors: all.errors };
+}
+
+/** その場所のあるディスクの番号（ない場所は、たどれる親で見る） */
+function deviceOf(target: string): number {
+  for (let current = path.resolve(target); ; current = path.dirname(current)) {
+    const stat = fs.statSync(current, { throwIfNoEntry: false });
+    if (stat) return stat.dev;
+    if (path.dirname(current) === current) throw new Error(`ディスクを調べられません: ${target}`);
+  }
+}
+
+/** target が base と違うディスクにあれば、そのディスクの名前（同じなら null）。外れているディスクも、置き場（/Volumes/<名前>）から名前で返す */
+export function diskNameFrom(base: string, target: string): string | null {
+  const [, volumes, name] = realPathLoose(target).split(path.sep);
+  if (deviceOf(target) === deviceOf(base)) return null;
+  return volumes === "Volumes" && name ? name : "別のディスク";
 }
