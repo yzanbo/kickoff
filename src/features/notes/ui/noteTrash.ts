@@ -1,10 +1,10 @@
 // ノートをゴミ箱に入れる手順（ノートのタブの操作と、ほかの機能の一覧から入れるときで同じもの）
 import { pinnedIncludedNote } from "@shared/chat/family";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
-import { baseName } from "@shared/foundation/path";
 import { areaField, type NoteArea } from "@shared/notes/areas";
 import { confirm, reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
+import { pathTitle } from "@/foundation/ui/pathNames";
 import { mapTabs } from "@/features/panel/ui";
 import { noteChatsOf, pinnedCountOf } from "@/features/chat/ui";
 import { isCommonProjectId } from "@/features/projects/ui";
@@ -70,14 +70,14 @@ export async function moveNoteToTrash(projectId: number, area: NoteArea, path: s
  */
 export async function trashNote(projectId: number, area: NoteArea, path: string, dir: boolean, contents = "中のノートもすべてゴミ箱に入ります。"): Promise<boolean> {
   const { warning } = await planCompanionTrash(projectId, area, [{ path, dir }]);
-  const title = dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`;
+  const title = dir ? `フォルダ「${pathTitle(path, area)}」をゴミ箱に入れますか？` : `「${pathTitle(path, area)}」をゴミ箱に入れますか？`;
   const ok = await confirmTrashWith({ title, message: `${dir ? contents : ""}${await noteChatsNotice(projectId, area, [path])}${trashNotice(projectId, area)}` }, warning);
   if (!ok) return false;
   try {
     const trashId = await moveNoteToTrash(projectId, area, path);
     if (trashId === null) return false;
     invalidateNoteList(projectId, area);
-    showTrashedToast(trashId, baseName(path));
+    showTrashedToast(trashId, pathTitle(path, area));
     return true;
   } catch (e) {
     void reportFailure("ゴミ箱に入れられませんでした")(e);

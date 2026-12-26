@@ -7,6 +7,7 @@ import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { openableFolders, topLevelPaths, visibleTreePaths, type TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { openExternal } from "@/foundation/ui/external/native";
+import { pathNaming } from "@/foundation/ui/pathNames";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { NoteArea } from "@shared/notes/areas";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
@@ -23,7 +24,7 @@ import { firstImportedFile, foldersShowingImported } from "./noteImportModel";
 import type { NewNoteKind } from "@shared/notes/kinds";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
-import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
+import { creatableFolder, fixedReasonOf, type NoteMenuTarget } from "./noteRowModel";
 import { hiddenRowCount, hiddenRowForcedOpen } from "./noteHiddenRowModel";
 import { afterRowRename, type RowRename } from "./rowRename";
 import { useNoteRowMarks } from "@/features/notes/ui/noteAddons";
@@ -98,9 +99,10 @@ export function useNoteSection(props: NoteSectionProps) {
   // ドラッグを重ねている落とす先のフォルダ（"" は欄の根 = 欄ごと示す。null は重ねていない）
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<RowRename | null>(null);
-  // 隠しファイル・隠しフォルダは名前を変えない（見るだけ）
+  const fixedOf = fixedReasonOf(list.data?.fixed);
+  // 隠しファイル・隠しフォルダは名前を変えない（見るだけ）。守るフォルダも変えない（理由は行の鍵とメニューに出す）
   const startRename = (path: string) => {
-    if (!isHiddenNotePath(path)) setRenaming({ path, round: 0 });
+    if (!isHiddenNotePath(path) && fixedOf(path) === null) setRenaming({ path, round: 0 });
   };
   // 欄の外で作ったノートの名前を変え始める（一覧が届く前でも、届いて行ができたら欄になる）。欄は頼みを持った状態で初めて描かれることがあるので、null から比べる
   const renameRequest = props.renameRequest ?? null;
@@ -127,9 +129,9 @@ export function useNoteSection(props: NoteSectionProps) {
   const { badgeOf } = useNoteTasks(projectId, area, entries);
   // 会議の録音中などの印（登録先が欄ごとに答える）
   const marks = useNoteRowMarks({ projectId, area });
-  const found = searching ? filterNotes(entries ?? [], query) : null;
+  const found = searching ? filterNotes(entries ?? [], query, pathNaming, area) : null;
   // 行の件数のバッジ（探している間は当てはまる数）
-  const count = asRow ? hiddenRowCount(entries, query) : null;
+  const count = asRow ? hiddenRowCount(entries, query, pathNaming) : null;
   // 探している間は閉じた欄も開いて見つかったものを見せる（行は当てはまるときだけ）。押すと見えている開閉を逆にする（探すのをやめると覚えた開閉に戻る）
   const open = asRow ? stored.open || hiddenRowForcedOpen(query, count) : stored.open || searching;
   const fold = { open, set: stored.set, toggle: () => stored.set(!open) };
@@ -211,8 +213,8 @@ export function useNoteSection(props: NoteSectionProps) {
     multi.clear();
     menu.open(e, { node, many: null });
   };
-  // 選んだ行をつかめば、選んでいるものすべてを運ぶ（フォルダとその中を両方選んでいれば、フォルダだけ。隠しファイルは動かさないので運ばない）
-  const dragPaths = (node: TreeNode) => (multi.has(node.path) && multi.selected.length > 1 ? topLevelPaths(multi.selected).filter((p) => !isHiddenNotePath(p)) : [node.path]);
+  // 選んだ行をつかめば、選んでいるものすべてを運ぶ（フォルダとその中を両方選んでいれば、フォルダだけ。隠しファイル・守るフォルダは動かさないので運ばない）
+  const dragPaths = (node: TreeNode) => (multi.has(node.path) && multi.selected.length > 1 ? topLevelPaths(multi.selected.filter((p) => !isHiddenNotePath(p) && fixedOf(p) === null)) : [node.path]);
   // 落とした: 同じ欄なら動かす、ほかの欄からならノートのチャットごと移す
   const section = { projectId, area };
   const dropInto = (drag: NoteDragData, folder: string) => dropNotes(section, actions.moveAllInto, drag, folder);
@@ -252,5 +254,5 @@ export function useNoteSection(props: NoteSectionProps) {
     if (props.newNoteRequest && !newNoteTaken.current) takeNewNoteRequest();
     newNoteTaken.current = props.newNoteRequest === true;
   }, [props.newNoteRequest]);
-  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, endRename, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, marks, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, startRename, tree };
+  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, endRename, fixedOf, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, marks, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, startRename, tree };
 }

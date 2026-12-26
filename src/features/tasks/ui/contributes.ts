@@ -1,10 +1,12 @@
 // tasks が拡張点に出すもの（app/renderer/registry.ts が入れる）
 import { aiToolId } from "@shared/foundation/aiToolView";
 import { PROPOSING_TOOLS, proposalMade, TASK_TOOLS, waitsMarkOf } from "@shared/tasks/tools";
+import { taskPathNaming } from "@shared/tasks/pathNames";
 import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
+import { pathNames } from "@/foundation/ui/pathNames";
 import { panelSurfaces } from "@/features/panel/ui";
 import { projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
 import { appHosts } from "@/foundation/ui/shell/points";
@@ -73,6 +75,8 @@ export const contributes = [
   }),
   // タブの「タスク別」とボードのタスクのレーンに出すタスクの一覧（サイドバーの「タスクの状態別」では、下書きのつなぐタスクの状態）と、そこへ落としたチャットをつなぐ・外す
   chatTaskSources.item(chatTaskSource),
+  // 決まった名前のフォルダとレビューのファイルを、画面では日本語の名前で見せる
+  pathNames.item(taskPathNaming),
   // ノートの一覧の、タスクのフォルダと完了・取消にしたタスク候補の行の右の状態のバッジと、見つからないノートの探し直し（同じ番号のタスクのいまのフォルダ）
   noteTaskSources.item(taskNoteSource),
   // AI の propose_task と、作ったタスクへのつなぎ替えを確かめる create_task の行の下の、押す確かめのカード（まとまりを閉じていても出す。押したあとは結果の 1 行）

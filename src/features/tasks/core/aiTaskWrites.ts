@@ -8,11 +8,11 @@ import { CHILD_CHAT_LINK_NOTE, type TaskState } from "@shared/chat/chatTask";
 import { errorMessage } from "@shared/foundation/errors";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { taskNameOf } from "@shared/tasks/names";
+import { specFilePath, taskNameOf } from "@shared/tasks/names";
 import { TASK_TOOLS, type TaskEditKind } from "@shared/tasks/tools";
 import type { TaskRefKind } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
-import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
+import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, writeTarget, type TaskToolDeps } from "./aiTaskBase";
 import { runCandidateTool, type CandidateToolInput } from "./aiTaskCandidates";
 import { runFindingTool } from "./aiTaskFindings";
 import { runGitHubLinkTool } from "./aiTaskGitHub";
@@ -89,20 +89,20 @@ export function createTaskWrites(d: TaskToolDeps) {
 
     /** タスクを作る（名前かタスク候補から。番号付きのフォルダを作って仕様作成に） */
     async create(input: { project?: ProjectRef; name?: string; from_candidate?: string }, turn: Turn): Promise<string> {
-      const { self, project } = toolTarget(d, turn, input.project);
+      const { self, project } = writeTarget(d, turn, input.project);
       const name = input.name?.trim() || null;
       const from = input.from_candidate?.trim() || null;
       if ((name === null) === (from === null)) throw new Error("name か from_candidate のどちらか 1 つを渡してください");
       if (from !== null && (await d.service.candidateItem(project, from)).state !== "open") throw new Error(`タスク候補「${from}」は完了・取消なので、タスク化できません（戻すのは利用者）`);
       await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `タスク候補「${from}」をタスク化する` : `タスク「${name}」を作る`);
       const row = await d.structure.create(project, from !== null ? { from_candidate: from } : { name: name! }, "ai");
-      const made = `${taskRef(row, otherProjectName(self, project))}を作りました（仕様作成。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。`;
+      const made = `${taskRef(row, otherProjectName(self, project))}を作りました（仕様作成。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`。仕様書は中の「${specFilePath(taskNameOf(row.folder))}」）。番号と名前を利用者に伝えてください。`;
       return made + (await linkCreated(self, project, row));
     },
 
     /** タスクを変える（ステップ・レビューの観点と回・レビュー指摘・参考資料・GitHub の紐づけ・完了待ち・名前・取消の理由・状態を移す） */
     async edit(input: EditTaskInput, turn: Turn): Promise<string> {
-      const { self, project } = toolTarget(d, turn, input.project);
+      const { self, project } = writeTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
       const label = taskRef(row, otherProjectName(self, project));
       // 状態を移すのと、いまの状態の作業の書き込みは、ロック中なら作業を頼まれたチャットとその子孫の外の AI を断る（承認を聞く前と、聞いているあいだにロックがかかったとき）
@@ -173,7 +173,7 @@ export function createTaskWrites(d: TaskToolDeps) {
      * 次へ移すよう案内する）
      */
     async check(input: { number: number; step_id?: number; viewpoint_id?: number; checked?: boolean; project?: ProjectRef }, turn: Turn): Promise<string> {
-      const { self, project } = toolTarget(d, turn, input.project);
+      const { self, project } = writeTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
       const label = taskRef(row, otherProjectName(self, project));
       const checked = input.checked ?? true;
@@ -200,7 +200,7 @@ export function createTaskWrites(d: TaskToolDeps) {
      * 子チャットは親と同じタスクなので、つなぐ・外すはコアが断る（つなぐほうは、つなぎ替えの確かめを案内しないよう先に断る）
      */
     async link(input: { number: number; action?: "link" | "unlink"; project?: ProjectRef }, turn: Turn): Promise<string> {
-      const { self, project } = toolTarget(d, turn, input.project);
+      const { self, project } = writeTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
       if (self.project_id !== project.id) throw new Error(OTHER_PROJECT_LINK);
       if (input.action === "unlink") {

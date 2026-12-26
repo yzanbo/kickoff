@@ -7,6 +7,7 @@ import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
 import { clearPicksOnKey } from "@/foundation/ui/kit/list/itemKeyActions";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { canOpenExternal } from "@/foundation/ui/external/native";
+import { MissingFolderNotice } from "@/features/notes/ui/MissingFolderNotice";
 import { NoteFoundList } from "./NoteFoundList";
 import { NoteListMenu } from "./NoteListMenu";
 import { NotePlanDialog } from "./NotePlanDialog";
@@ -107,6 +108,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
           </>
         }
       />
+      <MissingFolderNotice projectId={projectId} area={s.section.area} list={list.data} />
       <Collapse open={s.fold.open}>
         {props.children}
         <ErrorText message={list.error} />
@@ -116,7 +118,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
           found.length === 0 ? (
             <p className="muted small changes-empty">「{query.trim()}」に合うノートはありません。</p>
           ) : (
-            <NoteFoundList found={found} isSelected={s.isSelected} onRowClick={(path, e) => s.rowClick(path, false, e)} onMenu={s.rowMenu} />
+            <NoteFoundList area={s.section.area} found={found} isSelected={s.isSelected} onRowClick={(path, e) => s.rowClick(path, false, e)} onMenu={s.rowMenu} />
           )
         ) : tree.length === 0 ? (
           <p className="muted small changes-empty">{props.emptyHint}</p>
@@ -133,6 +135,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
             onDropInto={s.dropInto}
             onImport={s.importFiles}
             dragPaths={s.dragPaths}
+            fixedOf={s.fixedOf}
             dropTarget={s.dropTarget}
             onDropTarget={s.setDropTarget}
             renaming={s.renaming}
@@ -149,6 +152,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
         <NoteListMenu
           at={menu.menu.at}
           target={menu.menu.value}
+          fixedOf={s.fixedOf}
           dir={s.dir}
           onClose={menu.close}
           onCreate={(node, kind) => (kind === "folder" ? s.createFolder(node) : s.createNote(node, kind))}

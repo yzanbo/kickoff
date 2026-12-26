@@ -6,7 +6,7 @@ export function makeRecordingSummary(patch: Partial<MeetingRecordingSummary> = {
   return {
     id: 1,
     place: { kind: "notes", project_id: 3 },
-    note_path: "録音/2026-12-13 10-00.md",
+    note_path: "_recordings/2026-12-13 10-00.md",
     state: "recording",
     source: { kind: "all" },
     audio_files: [{ name: "2026-12-13 10-00.m4a", duration_ms: null }],

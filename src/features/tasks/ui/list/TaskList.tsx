@@ -1,6 +1,7 @@
 import "./TaskList.css";
 import { useRef, type MouseEvent, type ReactNode } from "react";
 import { ClipboardList, Lightbulb, SearchX, type LucideIcon } from "lucide-react";
+import { CANDIDATE_FOLDER_LABEL, TASK_ROOT_LABEL } from "@shared/tasks/pathNames";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
@@ -49,7 +50,7 @@ function CandidatesTab({ s, view }: { s: TaskListState; view: BoardView }) {
   if (view.candidates && hasCandidate(view.candidates)) return <CandidateList s={s} candidates={view.candidates} />;
   return (
     <EmptyState icon={Lightbulb} title="タスク候補はまだありません">
-      右上のボタンか、空いている所の右クリックで、新しいタスク候補やフォルダを作れます。候補は、ノートのフォルダの「タスク/タスク候補/」に .md でできます。
+      右上のボタンか、空いている所の右クリックで、新しいタスク候補やフォルダを作れます。候補は、ノートの「{TASK_ROOT_LABEL}」の「{CANDIDATE_FOLDER_LABEL}」に .md でできます。
     </EmptyState>
   );
 }

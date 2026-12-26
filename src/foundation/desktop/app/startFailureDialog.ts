@@ -3,7 +3,7 @@ import type { RestoreChoice } from "@/foundation/core/db/restore";
 import type { StartFailure } from "@/foundation/core/db/startFailure";
 
 /** 押す前に確かめる文 */
-interface FailureConfirm {
+export interface FailureConfirm {
   message: string;
   detail: string;
   /** 進むボタンの文（もう一方は「やめる」） */
@@ -36,12 +36,21 @@ const restoreEffects = (at: number, kept: string): string =>
     `プロジェクトのファイルは変わりません。${kept}`,
   ].join("\n");
 
+/** コアを止めると止まるもの */
+const stoppingOf = (runningChats: number): string => (runningChats > 0 ? `作業中のチャット ${runningChats} 件とターミナル` : "ターミナル");
+
+/** 使っている最中に起動し直す前の確かめ */
+export const rerunInUseConfirm = (runningChats: number): FailureConfirm => ({
+  message: "Kickoff を起動し直しますか？",
+  detail: `${stoppingOf(runningChats)}を止めて起動し直します。ウィンドウは開いたまま、読み込み直します。`,
+  label: "起動し直す",
+});
+
 /** 使っている最中に控えに戻す前の確かめ（終わるまで待たずに止める。待つ間の会話も、戻すとなくなるため） */
 export function restoreInUseConfirm(at: number, runningChats: number): FailureConfirm {
-  const stopping = runningChats > 0 ? `作業中のチャット ${runningChats} 件とターミナル` : "ターミナル";
   return {
     message: `${backupDay(at)} の控えに戻しますか？`,
-    detail: `${stopping}を止めて戻します。\n${restoreEffects(at, "いまのデータベースは、別の名前で残します。")}`,
+    detail: `${stoppingOf(runningChats)}を止めて戻します。\n${restoreEffects(at, "いまのデータベースは、別の名前で残します。")}`,
     label: "控えに戻す",
   };
 }

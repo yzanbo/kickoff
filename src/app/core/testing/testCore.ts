@@ -20,6 +20,7 @@ import type { ToolServer } from "@/foundation/core/aiTools/tool";
 import type { Bus } from "@/foundation/core/bus";
 import type { FeatureName } from "@/foundation/core/feature";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import type { FolderMoveRun } from "@/features/folderMove/core/index";
 import type { AgentProvider, GuardMaterials, ToolGateFactory } from "@/features/ai/core/providers/types";
 import { ApprovalCenter } from "@/features/chat/core/approvals";
 import { chatDeltaStage } from "@/features/chat/core/deltaStage";
@@ -86,12 +87,12 @@ function featureParts<T extends Record<string, unknown>>(built: (name: FeatureNa
  * features を渡すと、その機能と作るのに要る下の機能だけを組み立てる（省けば全部。機能をまたぐ筋書きと網だけ）。
  * 起動し直しを試すときは、同じ dbFile（保存先のファイルも見るなら dataDir も）と fakes を渡してもう一度組み立てる（プロジェクトは組み立てるたびに 1 つ足す）
  */
-export function createTestCore(opts: { features?: readonly FeatureName[]; staticDir?: string; drawioEditorDir?: string; beforeStart?: BeforeStart; dbFile?: string; dataDir?: string; fakes?: TestFakes; clock?: Clock } & Omit<TestEnvOptions, "secretCipher"> & { secretCipher?: SecretCipher } = {}) {
+export function createTestCore(opts: { features?: readonly FeatureName[]; staticDir?: string; drawioEditorDir?: string; beforeStart?: BeforeStart; dbFile?: string; dataDir?: string; fakes?: TestFakes; clock?: Clock; folderMove?: FolderMoveRun } & Omit<TestEnvOptions, "secretCipher"> & { secretCipher?: SecretCipher } = {}) {
   const dataDir = opts.dataDir ?? tempDir();
   const fakes = opts.fakes ?? testFakes(dataDir);
   const { k, store, project } = testKernel(dataDir, testPlatform(fakes), { staticDir: opts.staticDir, drawioEditorDir: opts.drawioEditorDir }, opts.dbFile, opts.clock);
   opts.beforeStart?.(store, project);
-  const assembled = assembleCore(k, testEnv(fakes, { secretCipher: opts.secretCipher, claudeSdk: opts.claudeSdk, provider: opts.provider, chat: opts.chat, recoveredReason: opts.recoveredReason }), undefined, opts.features);
+  const assembled = assembleCore(k, testEnv(fakes, { secretCipher: opts.secretCipher, claudeSdk: opts.claudeSdk, provider: opts.provider, chat: opts.chat, recoveredReason: opts.recoveredReason }), { relay: null, folderMove: opts.folderMove }, opts.features);
   const browserLogin = new BrowserLogin();
   const { app, routes } = appOf(k, assembled, { token: TOKEN, browserLogin });
   // 止めるのは 1 回だけ（テストの途中で止めて確かめたあと、テストの終わりにもう一度呼ばれる）

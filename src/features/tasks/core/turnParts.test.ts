@@ -58,7 +58,7 @@ test("タスクにつながったチャットには、指示に添える文脈�
     context,
     /^Kickoff からのタスクの文脈（利用者の発言ではありません。変わったときだけ Kickoff が添え直します。添えていない回は、最後に添えたものがいまの中身です）:\nこのチャットは、Kickoff のタスク「0001 設計」（ツールパネルの「タスク」の 1 件）のチャット（このタスクに直につないだ）です。/,
   );
-  assert.match(context, /- 状態: 仕様作成\n- フォルダ（資料の置き場。中の資料は要るときに読む）: `.*0001_設計`/);
+  assert.match(context, /- 状態: 仕様作成\n- フォルダ（資料の置き場。中の資料は要るときに読む。「_spec」が仕様書・「_design」が設計・「_spec-reviews」が仕様レビュー・「_impl-reviews」が実装後レビュー。ほかは利用者の資料）: `.*0001_設計`/);
   assert.match(context, /  - \[ \] ID \d+: 調べる/);
   assert.match(context, /すぐ check_step でチェックを入れてください/);
   assert.ok(!provider.lastSystemPrompt.includes("0001 設計"), "システムプロンプトには入れない");

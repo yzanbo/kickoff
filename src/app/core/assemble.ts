@@ -24,6 +24,7 @@ import { createChildChats } from "@/features/childChats/core/index";
 import { createWorkplaceMove, type WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { createQueue } from "@/features/queue/core/index";
 import { createDbBackup } from "@/features/dbBackup/core/index";
+import { createFolderMove } from "@/features/folderMove/core/index";
 import { createChatExpiry } from "@/features/chatExpiry/core/index";
 import { createProjectTrust } from "@/features/projectTrust/core/index";
 import { createFiles } from "@/features/files/core/index";
@@ -176,8 +177,9 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     createMeetingRecording(k, { voice: voice().api, notes: notes().api, guard: guard().api, projects: projects().api, settings: settings().api, chat: chat().api }, env.meetingRecording),
   );
   const dbBackup = slot("dbBackup", () => createDbBackup(k, env.dbBackup));
+  const folderMove = slot("folderMove", () => createFolderMove(k, { chat: chat().api, projects: projects().api, notes: notes().api, tasks: tasks().api, meetingRecording: meetingRecording().api }, { defaultDir: env.notes.defaultDir, run: prepared.folderMove ?? null }));
   /** 並べる順（始める順・止める順の元） */
-  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording, dbBackup];
+  const listed: Slot<CoreFeature>[] = [settings, palette, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports, meetingRecording, dbBackup, folderMove];
   if (only) {
     for (const name of only) {
       const found = listed.find((s) => s.label === name);
@@ -189,7 +191,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     if (tasks.built && github.built) taskGitHub();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktrees, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording, dbBackup]) make();
+    for (const make of [settings, palette, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, projectTrust, chatExpiry, files, aiConfig, git, docker, worktrees, github, notes, tasks, taskWorktrees, taskGitHub, database, terminal, browser, turnEndNotices, ports, meetingRecording, dbBackup, folderMove]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

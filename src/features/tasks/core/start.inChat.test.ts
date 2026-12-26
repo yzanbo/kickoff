@@ -36,6 +36,7 @@ async function setupInChat(state: TaskState, selected: boolean, send: TaskStartD
     create: async () => undefined,
     move: async () => undefined,
     trash: async () => "",
+    ensureFolder: async () => undefined,
     watch: () => undefined,
   };
   /** 頼み直している間として動かしたタスク */

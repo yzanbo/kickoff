@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { joinNamings } from "@shared/foundation/pathNames";
 import { test } from "vitest";
 import { childrenText, daysText, isWaiting, placeText } from "./expiryModel";
 
@@ -23,8 +24,10 @@ test("一緒に消える子: いなければ出さず、アーカイブ済みの
 
 test("場所: プロジェクト（アーカイブ済みも書く）とノート", () => {
   const open = { name: "旅行", archived_at: null };
-  assert.equal(placeText({ note_path: null }, open), "旅行");
-  assert.equal(placeText({ note_path: "家/買い物メモ.md" }, open), "旅行 ・ ノート: 買い物メモ");
-  assert.equal(placeText({ note_path: null }, { name: "旧サイト", archived_at: "2026-12-01T00:00:00Z" }), "旧サイト（アーカイブ済み）");
-  assert.equal(placeText({ note_path: null }, undefined), "");
+  const naming = joinNamings([{ label: () => null, title: (path) => (path === "_design/design.md" ? "0142 設計" : null) }]);
+  assert.equal(placeText({ note_path: "_design/design.md" }, open, naming), "旅行 ・ ノート: 0142 設計");
+  assert.equal(placeText({ note_path: null }, open, naming), "旅行");
+  assert.equal(placeText({ note_path: "家/買い物メモ.md" }, open, naming), "旅行 ・ ノート: 買い物メモ");
+  assert.equal(placeText({ note_path: null }, { name: "旧サイト", archived_at: "2026-12-01T00:00:00Z" }, naming), "旧サイト（アーカイブ済み）");
+  assert.equal(placeText({ note_path: null }, undefined, naming), "");
 });

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
 import { until } from "@/foundation/core/testing/until";
 import { setup } from "@/app/core/testing/testServer";
@@ -11,7 +11,7 @@ import { setup } from "@/app/core/testing/testServer";
 function setupMoves() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   // 知らせは SSE と同じく配った時点で JSON にする（チャットに添えるタスクは JSON にするときに決まるため）
   const events: BusEvent[] = [];
   t.bus.subscribe((e) => events.push(JSON.parse(JSON.stringify(e)) as BusEvent));
@@ -50,23 +50,47 @@ test("ノートの一覧でタスクのフォルダの名前を変えたとき�
   const n = await create("古い");
   const chat = await linkedChat(n);
   events.length = 0;
-  await api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: "タスク/0001_古い", to: "タスク/0001_外で" } });
-  await until(() => fs.existsSync(path.join(root, "0001_外で", "外で.md")) && backupName("0001_外で") === "外で");
+  await api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: "_tasks/0001_古い", to: "_tasks/0001_外で" } });
+  await until(() => fs.existsSync(path.join(root, "0001_外で", "_spec", "外で.md")) && backupName("0001_外で") === "外で");
   await until(() => chatTasks(chat.id).includes("外で"));
   assert.ok(taskNotices(n) >= 1);
   assert.ok(listed() >= 1);
 });
 
-test("名前を変える途中で止まっても（行き先に同じ名前のフォルダがある）、変わった分の一覧の知らせは出す", async () => {
+test("行き先に同じ名前のフォルダか仕様書があれば、何も変えずに断る", async () => {
   const { root, events, create, rename, listed, taskNotices } = setupMoves();
   const n = await create("古い");
-  fs.mkdirSync(path.join(root, "0001_新しい"));
+  const spec = path.join(root, "0001_古い", "_spec");
   events.length = 0;
+  fs.mkdirSync(path.join(root, "0001_新しい"));
   assert.equal((await rename(n, "新しい")).status, 409);
-  // 中の同じ名前のファイルだけ変わり、フォルダは変わらない（タスクの知らせ・控えは出さない）
-  assert.equal(fs.existsSync(path.join(root, "0001_古い", "新しい.md")), true);
+  fs.writeFileSync(path.join(spec, "別の.md"), "");
+  assert.equal((await rename(n, "別の")).status, 409);
+  assert.deepEqual(fs.readdirSync(spec).sort(), ["別の.md", "古い.md"].sort());
+  assert.deepEqual([listed(), taskNotices(n)], [0, 0]);
+});
+
+test("名前を変える途中で止まっても（フォルダを動かせない）、変わった分の一覧の知らせは出す", async () => {
+  const { root, events, create, rename, listed, taskNotices } = setupMoves();
+  const n = await create("古い");
+  events.length = 0;
+  fs.chmodSync(root, 0o500);
+  onTestFinished(() => fs.chmodSync(root, 0o700));
+  assert.notEqual((await rename(n, "新しい")).status, 200);
+  // 仕様書だけ変わり、フォルダは変わらない（タスクの知らせ・控えは出さない）
+  assert.equal(fs.existsSync(path.join(root, "0001_古い", "_spec", "新しい.md")), true);
   assert.equal(listed(), 1);
   assert.equal(taskNotices(n), 0);
+});
+
+test("濁点を分けた名前の仕様書も、一緒に変わる", async () => {
+  const { root, create, rename } = setupMoves();
+  const n = await create("ガイド");
+  const spec = path.join(root, "0001_ガイド", "_spec");
+  fs.renameSync(path.join(spec, "ガイド.md"), path.join(spec, "一時.md"));
+  fs.renameSync(path.join(spec, "一時.md"), path.join(spec, "ガイド.md".normalize("NFD")));
+  assert.equal((await rename(n, "手引き")).status, 200);
+  assert.deepEqual(fs.readdirSync(path.join(root, "0001_手引き", "_spec")), ["手引き.md"]);
 });
 
 test("まとめて取り込むと、一覧の知らせは終わりに 1 回だけ（控えはどのタスクにも書く）", async () => {

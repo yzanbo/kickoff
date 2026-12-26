@@ -20,8 +20,9 @@ import { CHAT_EXPIRY_SCHEMA_V39 } from "@/features/chatExpiry/core/schema";
 import { DATABASE_SCHEMA_V1 } from "@/features/database/core/schema";
 import { DEVICES_SCHEMA_V1, DEVICES_SCHEMA_V13 } from "@/features/devices/core/schema";
 import { GITHUB_SCHEMA_V1 } from "@/features/github/core/schema";
-import { MEETING_RECORDING_SCHEMA_V17, MEETING_RECORDING_SCHEMA_V18, MEETING_RECORDING_SCHEMA_V43 } from "@/features/meetingRecording/core/schema";
+import { MEETING_RECORDING_SCHEMA_V17, MEETING_RECORDING_SCHEMA_V18, MEETING_RECORDING_SCHEMA_V43, MEETING_RECORDING_SCHEMA_V55 } from "@/features/meetingRecording/core/schema";
 import { GROUPS_SCHEMA_V1 } from "@/features/groups/core/schema";
+import { NOTES_SCHEMA_V55 } from "@/features/notes/core/schema";
 import { PROJECTS_SCHEMA_V1, PROJECTS_SCHEMA_V19, PROJECTS_SCHEMA_V2, PROJECTS_SCHEMA_V4, PROJECTS_SCHEMA_V50 } from "@/features/projects/core/schema";
 import { PROJECT_GROUPS_SCHEMA_V48 } from "@/features/projects/core/groups/schema";
 import { PROJECT_TRUST_SCHEMA_V11 } from "@/features/projectTrust/core/schema";
@@ -159,4 +160,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 53, sql: CHAT_SCHEMA_V53 },
   // 送信待ちの行に、作業場所を移す予約も入る。予約を知らない前の Kickoff は、頼む文を元の場所で送ってしまうので、開かせない
   { version: 54, sql: `${TASKS_SCHEMA_V54}${CHAT_SCHEMA_V54}` },
+  // Kickoff が作るフォルダの名前も変わった（「_tasks」など）。前の名前で探す前の Kickoff が開くと、空の「タスク」を作り直すので、この番号で開かせない
+  { version: 55, sql: `${MEETING_RECORDING_SCHEMA_V55}${NOTES_SCHEMA_V55}` },
 ];

@@ -7,7 +7,7 @@ import { candidateItemName } from "@shared/tasks/names";
 import { TASK_TOOLS, type CandidateEditKind } from "@shared/tasks/tools";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { Conflict } from "@/foundation/core/errors";
-import { approveTaskWrite, need, toolTarget, type TaskToolDeps } from "./aiTaskBase";
+import { approveTaskWrite, need, writeTarget, type TaskToolDeps } from "./aiTaskBase";
 
 type Turn = Pick<AiTurn, "chatId" | "ask" | "workdir">;
 type ProjectRef = string | number;
@@ -24,7 +24,7 @@ export interface CandidateToolInput {
 
 /** タスク候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
 export async function runCandidateTool(d: TaskToolDeps, input: CandidateToolInput, turn: Turn): Promise<string> {
-  const { self, project }: { self: Chat; project: Project } = toolTarget(d, turn, input.project);
+  const { self, project }: { self: Chat; project: Project } = writeTarget(d, turn, input.project);
   const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.candidate, input as unknown as Record<string, unknown>, what);
   const candidateDir = d.service.candidateDirOf(project);
   const { folders, newCandidatePath, movedCandidatePath, refuseTaken } = d.structure;

@@ -28,6 +28,7 @@ export function realEnv(opts: CoreOptions): CoreEnv {
     trash: { installCommand: true },
     // ノートの親フォルダの既定は ~/Documents/kickoff（保存先のフォルダ名のアプリ名を空白のない小文字に。開発版は kickoff-dev で、製品版のノートに触らない）
     notes: { defaultDir: defaultNotesDir(opts.dataDir, path.join(os.homedir(), "Documents")) },
+    folderMove: { scope: opts.packaged ? "all" : "devOnly" },
     attachments: {},
     voice: {},
     devices: { push: opts.push ?? expoPushSender() },

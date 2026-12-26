@@ -4,15 +4,13 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
 import { chatName } from "@shared/chat/types";
-import type { AiApi } from "@/features/ai/core/index";
-import { lineageUpward, type ChatApi } from "@/features/chat/core/index";
-import type { NotesApi } from "@/features/notes/core/index";
-import type { NotificationsApi } from "@/features/notifications/core/index";
-import type { PaletteApi } from "@/features/palette/core/index";
-import type { ProjectsApi } from "@/features/projects/core/index";
-import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
+import { isTaskKindPath, taskFolderPath } from "@shared/tasks/names";
+import { TASK_NAME_NOTES } from "@shared/tasks/pathNames";
+import { lineageUpward } from "@/features/chat/core/index";
 import { keepTaskBackups } from "./afterRestore";
+import type { TasksApi, TasksDeps } from "./api";
 import { createTaskService, type TaskNotes } from "./service";
+import { taskFixedFolders } from "./folders";
 import { createTaskStructure } from "./structure";
 import { createTaskEdits } from "./edits";
 import { followNotes } from "./noteFollow";
@@ -20,11 +18,12 @@ import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
 import { createTaskClosings, type TaskWorktreesSource } from "./closing/index";
 import { createClosingJobs } from "./closing/jobs";
-import { createBranchRecorder, type RemovingWorktree } from "./branches/recorder";
+import { createBranchRecorder } from "./branches/recorder";
 import { branchTurnPart } from "./branches/turnPart";
 import { createTaskStart } from "./start";
 import { createTaskImports } from "./imports";
 import { importChatsOf } from "./pending";
+import { createProjectHolds } from "./projectHolds";
 import { taskRoutes } from "./routes";
 import { createTaskRequestGates } from "./requestGate";
 import { createReservedRequests } from "./reservedRequests";
@@ -36,44 +35,18 @@ import { taskToolGroup } from "./tools";
 import { createTurnNotes } from "./turnNotes";
 import { createTaskWorkplaceResolver } from "./workplace";
 import { createTaskRepoMoves } from "./repoMoves";
-import { createTaskGitHubStates, type TaskGitHubSource } from "./githubStates";
+import { createTaskGitHubStates } from "./githubStates";
 import { createTaskLocks } from "./locks";
 import { createTaskStoppedWork } from "./stoppedWork";
 import { taskWaitRoutes } from "./waitRoutes";
 import { startTaskWatches } from "./watches";
 
-/** ほかの機能（assemble 経由の worktrees 削除連携）に出す API */
-export interface TasksApi {
-  onWorktreeRemoved(projectId: number): void;
-  /** ワークツリーを消す直前（使っていたブランチを記録する。投げず、3 秒より長くは待たせない） */
-  onBeforeWorktreeRemove(e: RemovingWorktree): Promise<void>;
-  /** GitHub の紐づけの状態を聞く関数をつなぐ（github は tasks より下だが、組み立てが両方を作ったときだけつなぐ） */
-  provideGitHub(source: TaskGitHubSource): void;
-  /** ワークツリーを調べる・消す関数をつなぐ（片付けで使う。つながなければ、ワークツリーは「ない」として動く） */
-  provideWorktrees(source: TaskWorktreesSource): void;
-}
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { hasClosedCandidates, movedTaskBackup, moveTaskPaths, rewriteRequestGate, rewriteTaskTexts, taskFolders } from "./folderMove";
 
-export interface TasksDeps {
-  /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く。本体のフォルダを変えたときの登録先（記録した作業場所の付け替え） */
-  projects: Pick<ProjectsApi, "param" | "store" | "afterRepoMove">;
-  /** 新しいワークツリーのブランチの名前の案を 1 回だけ聞くプロバイダー */
-  ai: Pick<AiApi, "providers">;
-  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
-  notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
-  /**
-   * チャットを読む・知らせ直す店と、アーカイブ・削除（chatRemover）・新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先・送信直前照合ゲート登録先。
-   * 予約中のタスクの、前の作業を頼まれたチャットの自動の再開を保留にする登録先。作業中（runner）と回答待ち（approvals）はロックを決める
-   */
-  chat: Pick<ChatApi, "store" | "runner" | "approvals" | "chatRemover" | "startNewChat" | "provideTaskOf" | "provideTaskLinker" | "registerQueueGate" | "provideResumeHold" | "addTurnContributor" | "onForget">;
-  /** チャットをほかのプロジェクトへ移した（タスクとのつながりを外す）・作業場所を移した（ブランチを記録する） */
-  workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved" | "onMoved">;
-  /** 作業の終わりの通知に添える行の登録先（AI が実装後レビュー待ち・実装後レビュー確認・実装後レビュー修正済みへ移したタスク） */
-  notifications: Pick<NotificationsApi, "addTurnNote">;
-  /** Kickoff の中を探して開く AI のツール（下の palette。「タスク」の画面の 1 件を番号で引くものを登録する） */
-  palette: Pick<PaletteApi<Project>, "addAiItems">;
-}
+export type { TasksApi } from "./api";
 
-/** タスク（ツールパネルの「タスク」・タスク候補・確かめ）。置き場はノートのフォルダの「タスク/」で、管理の情報は DB */
+/** タスク（ツールパネルの「タスク」・タスク候補・確かめ）。置き場はノートのフォルダの `_tasks/` で、管理の情報は DB */
 export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const notes: TaskNotes = { dirOf: deps.notes.dirOf, ...deps.notes.files };
   const projectOf = (id: number) => deps.projects.store.get(id);
@@ -155,8 +128,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const closings = createTaskClosings({ service, reserved, chats, chatStore: store.chats, edits, runner, worktrees: () => worktrees, projectOf });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies });
   // 頼むボタンの依頼の印を、送る直前に照らし合わせる（古い依頼は送信待ちから外す。実装後レビューは、つながりと作業場所も）
+  const holds = createProjectHolds();
   const reviewCheck = createTaskReviewCheck({ service, chats, workplace, moveOf: (chatId) => reserved.moveOf(chatId) });
-  for (const gate of createTaskRequestGates({ projectOf, service, review: reviewCheck, edits, chatOf: (id) => store.chats.get(id) })) deps.chat.registerQueueGate(gate);
+  for (const gate of createTaskRequestGates({ projectOf, service, review: reviewCheck, edits, heldReason: holds.reasonOf, chatOf: (id) => store.chats.get(id) })) deps.chat.registerQueueGate(gate);
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める・既存チャットへレビュー依頼）
   const start = createTaskStart({
     db: k.db,
@@ -210,6 +184,11 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     turnNotes.forget(chatId);
     chats.forgotten(chatId);
   });
+  // タスクの置き場とタスク候補は、名前で探すので動かさせない。AI のノートの整理案には、仕様書・設計・レビューのファイルを入れない
+  for (const folder of taskFixedFolders((project) => service.tasks.list(project.id).map((t) => taskFolderPath(t.folder)))) deps.notes.addFixedFolder(folder);
+  deps.notes.addPlanExclusion(isTaskKindPath);
+  // 利用者は画面の名前（「_仕様レビュー」など）で頼むので、本当の名前を AI に伝える
+  deps.notes.addNameNotes(TASK_NAME_NOTES);
   const stopFollowing = followNotes(k, { notes: deps.notes, service, structure, projectOf });
   const stopWatches = startTaskWatches(k, {
     locks,
@@ -236,8 +215,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       onBeforeWorktreeRemove: branches.recordRemoving,
       provideGitHub: (source) => githubStates.provide(source),
       provideWorktrees: (source) => void (worktrees = source),
+      addProjectHold: holds.add,
     },
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, closings, branches }), taskWaitRoutes({ projectParam: deps.projects.param, service, edits })],
+    routes: [holds.guard(taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports, githubStates, closings, branches })), taskWaitRoutes({ projectParam: deps.projects.param, service, edits })],
     aiTools: [
       taskToolGroup({
         store,
@@ -249,19 +229,18 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
         views,
         github: githubStates,
         turnNotes,
+        heldReason: holds.reasonOf,
         implWorkplace: (project, task) => workplace.resolve(project, task, { fresh: true }),
       }),
     ],
     afterRestore: (ctx) => keepTaskBackups(service, [...deps.projects.store.list(), ...deps.projects.store.trashed()], ctx),
     // 途中で終えると、消えたのに状態も結果も残らない片付けを待つ
     lingering: jobs.lingering,
-    // 前の呼び名の置き場（タスク/受け箱/）は、タスクの画面を開く前でもノートの一覧で新しい名前に見えるよう、起動したら引き継ぐ（読み直しも同じ引き継ぎを待つ）。
-    // 引き継いだら、DB にあるタスクの前の版の控えを、いまの版に書き直す（前の版の読み替えに頼る控えを残さない）
+    // DB にあるタスクの前の版の控えを、いまの版に書き直す（前の版の読み替えに頼る控えを残さない）
     start: () => {
       for (const project of deps.projects.store.list())
         void service
-          .carryOver(project)
-          .then(() => service.refreshBackups(project))
+          .refreshBackups(project)
           .catch((err: unknown) => k.log.warn("タスクの控えを書き直せませんでした", err));
       void branches.catchUp();
     },

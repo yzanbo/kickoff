@@ -142,6 +142,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       platform,
       platformParts: deps.platformParts(init, platform),
       hostPid: init.hostPid,
+      packaged: init.packaged,
       recoveredReason: init.recoveredReason,
       choice: init.choice,
       browser: remoteBrowser(rpc),

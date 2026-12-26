@@ -31,7 +31,7 @@ test("差し込みは番号（4 桁）・名前・フォルダの場所に入れ
   const task = { number: 63, name: "ツールパネルでタスクを管理する", folder: "0063_ツールパネルでタスクを管理する" };
   assert.equal(
     renderTaskPrompt("{番号} {名前}（{フォルダ}）{番号} {日付} {名前", task),
-    "0063 ツールパネルでタスクを管理する（タスク/0063_ツールパネルでタスクを管理する）0063 {日付} {名前",
+    "0063 ツールパネルでタスクを管理する（_tasks/0063_ツールパネルでタスクを管理する）0063 {日付} {名前",
   );
   // 名前の $ は置き換えの記号として読まない・5 桁はそのまま
   assert.equal(renderTaskPrompt("{名前}/{番号}", { number: 10000, name: "$& と $1", folder: "10000_x" }), "$& と $1/10000");
@@ -45,7 +45,7 @@ test("⚙ の欄に並べる差し込みの説明は、どれも送るときに�
 test("既定の文はどれもタスクの場所を示して差し込みを使い、入れ替えると {…} が残らない。途中まで済んでいれば続きからと書く", () => {
   for (const kind of TASK_PROMPT_KINDS) {
     const text = renderTaskPrompt(DEFAULT_TASK_PROMPTS[kind], { number: 7, name: "名前", folder: "0007_名前" });
-    assert.match(text, /^ノートフォルダの「タスク\/0007_名前」にあるタスク 0007「名前」/, kind);
+    assert.match(text, /^ノートフォルダの「_tasks\/0007_名前」にあるタスク 0007「名前」/, kind);
     assert.ok(!/[{}]/.test(text), kind);
     assert.ok(text.includes("途中まで済んでいれば"), kind);
   }
@@ -113,9 +113,10 @@ test("保存した文に既定を重ねる（変えたものは custom。並び�
   assert.equal(prompts[0]?.text, DEFAULT_TASK_PROMPTS.spec_review);
 });
 
-test("いまない言葉: 差し込みでタスクのフォルダの直下を指す、前の名前の設計書とレビューのファイルも拾う（いまの場所とほかのフォルダは拾わない）", () => {
+test("いまない言葉: 差し込みでタスクのフォルダの直下を指す、前の名前の設計書とレビューのファイルも拾う（いまの名前とほかのフォルダは拾わない）", () => {
   assert.deepEqual(stalePromptWordsOf("{フォルダ}/設計.md と {フォルダ}/仕様レビュー.md を読む"), ["設計.md", "仕様レビュー.md"]);
-  assert.deepEqual(stalePromptWordsOf("{フォルダ}/設計/設計.md と docs/設計.md を読む"), []);
+  assert.deepEqual(stalePromptWordsOf("{フォルダ}/設計/設計.md と docs/設計.md を読む"), ["設計/設計.md"]);
+  assert.deepEqual(stalePromptWordsOf("{フォルダ}/_design/design.md と {フォルダ}/_spec-reviews/spec-review-1.md を読む"), []);
 });
 
 test("いまない言葉（stalePromptWordsOf）: 前の状態の id と、edit_task の知らない種類を文に出た順で拾う。いまの id・種類と、いまの id の中の一部は拾わない", () => {
@@ -133,7 +134,7 @@ test("いまない言葉: ステップのリストの前の名前「直し N」�
   assert.deepEqual(stalePromptWordsOf("読み直し 2 回・手直し 2 件・組み直し 1 回。指摘を直し 1 件ごとにコミット。1 つずつ直し 12 件を終える。直し\n1. 始めに"), []);
 });
 
-test("いまない言葉: 設計書とレビューのファイルの前の名前も拾う。いまの置き場所と、ほかのファイルの名前は拾わない", () => {
+test("いまない言葉: 設計書とレビューのファイルの前の名前も拾う。前のフォルダの中のものはフォルダごと拾う。ほかのファイルの名前は拾わない", () => {
   assert.deepEqual(
     stalePromptWordsOf("設計はフォルダの「設計.md」に書きます。前の名前（「実装設計.md」「設計書.md」「設計と実装計画.md」）。フォルダの設計.md"),
     ["設計.md", "実装設計.md", "設計書.md", "設計と実装計画.md"],
@@ -145,5 +146,6 @@ test("いまない言葉: 設計書とレビューのファイルの前の名前
     "実装後レビュー N.md",
     "レビュー 3.md",
   ]);
-  assert.deepEqual(stalePromptWordsOf("設計/設計.md・docs/設計.md・基本設計.md・設計の下書き.md・コードレビュー.md・仕様レビュー/仕様レビュー 1 回目.md"), []);
+  assert.deepEqual(stalePromptWordsOf("「設計/設計.md」と、仕様レビュー/仕様レビュー 1 回目.md・実装後レビュー/実装後レビュー N 回目.md"), ["設計/設計.md", "仕様レビュー/仕様レビュー 1 回目.md", "実装後レビュー/実装後レビュー N 回目.md"]);
+  assert.deepEqual(stalePromptWordsOf("docs/設計.md・docs/設計/設計.md・基本設計.md・設計の下書き.md・コードレビュー.md"), []);
 });

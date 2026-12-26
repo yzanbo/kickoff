@@ -103,7 +103,7 @@ test("いまあるチャットで頼んだ［仕様レビュー開始］は、�
   const t = setupButtons(["tasks", "queue"]);
   const { api, call, provider, store, project, projectId, create, detail, patch, newChat, startChat } = t;
   await create();
-  const taskMd = path.join(t.noteFake.defaultDir, project.name, "タスク", "0001_ボタン", "ボタン.md");
+  const taskMd = path.join(t.noteFake.defaultDir, project.name, "_tasks", "0001_ボタン", "ボタン.md");
   const rounds = async () => (await detail()).reviews.map((r) => `${r.side} ${r.review_number} ${r.status}`);
   // 1 回目の仕様レビュー（すぐ送ったので、そのとき回が始まる）を、中断して仕様作成へ戻す
   const first = await newChat({ text: "仕様を見て", kind: "spec_review" });

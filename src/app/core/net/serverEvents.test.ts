@@ -65,6 +65,7 @@ const SSE_TYPES = {
   ai_config_changed: true,
   chat_expiry: true,
   db_backup: true,
+  folder_move: true,
 } satisfies Record<BusEvent["type"], true>;
 
 /** まだコアのテストに名前が出ない種類（減らすだけ。テストを足したら消す） */

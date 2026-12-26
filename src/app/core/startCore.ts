@@ -9,6 +9,7 @@ import { serveCore, stopFeatures } from "@/foundation/core/serve";
 import { UPLOADS_FOLDER } from "@/features/attachments/core/index";
 import { FILE_SNAPSHOTS_FOLDER } from "@/features/chat/core/index";
 import { rememberReplaced } from "@/features/dbBackup/core/index";
+import { runFolderMove } from "@/features/folderMove/core/index";
 import { TRASH_FOLDER } from "@/features/trash/core/index";
 import { ALL_SETTINGS } from "@/app/shared/settings";
 import { repairRestoredDb, repairRestoredFiles, RESTORE_FILE_STEPS } from "./afterRestore";
@@ -83,7 +84,9 @@ async function assemble(k: Kernel, env: CoreEnv, plan: RestorePlan | null): Prom
   let assembled: AppAssembly | null = null;
   try {
     if (plan?.state === "fix") repairRestoredDb(k.db, plan);
-    assembled = assembleCore(k, env, await prepareCore(k, env));
+    // 前の名前のフォルダの引っ越し（chat は組み立てのときに送信待ちを読み込み、あとから書き戻すので、それより前に DB のパスを直す）
+    const folderMove = await runFolderMove(k, { defaultDir: env.notes.defaultDir, scope: env.folderMove.scope });
+    assembled = assembleCore(k, env, { ...(await prepareCore(k, env)), folderMove });
     if (plan) await repairFiles(k, assembled, plan);
     return assembled;
   } catch (e) {

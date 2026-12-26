@@ -30,7 +30,7 @@ function setupTools(withChildren = false) {
   };
   /** 記録の最後の 1 件（人か AI かと中身） */
   const lastEvent = async (number: number): Promise<TaskEvent> => (await detail(number)).events.at(-1)!;
-  return { ...t, projectId, notesDir, root: path.join(notesDir, "タスク"), create, detail, addStep, toWaiting, chatWithTools, lastEvent };
+  return { ...t, projectId, notesDir, root: path.join(notesDir, "_tasks"), create, detail, addStep, toWaiting, chatWithTools, lastEvent };
 }
 
 test("8 つのツールをどのチャットにも出す。一覧は既定で完了・取消を除き（頼まれたら理由付きで出す）、探せて、タスク候補も並ぶ", async () => {
@@ -66,7 +66,7 @@ test("read_task: 状態・フォルダ・ステップと参考資料の ID・こ
   assert.ok(text.includes(`[ ] ID ${s1}: 調べる`), text);
   assert.match(text, /- ID \d+ URL https:\/\/example\.com\/ — 仕様/);
   assert.match(text, /- このチャット: どのタスクにもつながっていません。.*link_chat でつないでください（読むだけではつながりません）/);
-  assert.match(text, /仕様作成のタスクです（利用者と仕様を考えます）。仕様レビューを頼まれたら edit_task の state で仕様レビュー中（spec_reviewing）にしてから始め/);
+  assert.match(text, /仕様作成のタスクです（利用者と仕様を考えます）。仕様書は、タスクのフォルダの「_spec」の中の「タスクの名前.md」に書きます（ほかの名前の仕様書がもうあれば、それを直します）。仕様レビューを頼まれたら edit_task の state で仕様レビュー中（spec_reviewing）にしてから始め/);
   assert.deepEqual((await detail(n)).chats, []);
   await assert.rejects(call("read_task", { number: 9 }), /タスク 9 が見つかりません/);
 });
@@ -295,18 +295,25 @@ test("AI に見せないノートの場所: 指す参考資料は read_task に�
   await assert.rejects(call("edit_task", { kind: "add_ref", number: n, ref_kind: "file", target: path.join(hidden, "秘密.md") }), /AI に見せないノート/);
 });
 
-test("open_note の探し直し: 外で名前を変える前の場所・「タスク/」へ移す前の場所でも、同じ番号のタスクのいまのフォルダ（同じ名前のファイルは新しい名前）で開く", async () => {
+test("open_note の探し直し: 外で名前を変える前の場所・`_tasks/` へ移す前の場所でも、同じ番号のタスクのいまのフォルダ（同じ名前のファイルは新しい名前）で開く", async () => {
   const { root, create, chatWithTools } = setupTools();
   const n = await create("設計");
   // Finder で名前を変えた（中の同じ名前のファイルも）。置き場を読み直す前に AI が古い場所で開こうとする
-  fs.renameSync(path.join(root, "0001_設計", "設計.md"), path.join(root, "0001_設計", "仕様.md"));
+  fs.renameSync(path.join(root, "0001_設計", "_spec", "設計.md"), path.join(root, "0001_設計", "_spec", "仕様.md"));
   fs.renameSync(path.join(root, "0001_設計"), path.join(root, "0001_仕様"));
   const { call } = await chatWithTools();
-  assert.match(await call("open_note", { path: "タスク/0001_設計/設計.md" }), /「タスク\/0001_設計\/設計\.md」は見つからなかったため、同じ番号のタスクのフォルダのノート「タスク\/0001_仕様\/仕様\.md」を/);
-  assert.match(await call("open_note", { path: "開発履歴/0001_【仕様済】設計/【仕様済】設計.md" }), /ノート「タスク\/0001_仕様\/仕様\.md」を/);
+  assert.match(await call("open_note", { path: "_tasks/0001_設計/_spec/設計.md" }), /「_tasks\/0001_設計\/_spec\/設計\.md」は見つからなかったため、同じ番号のタスクのフォルダのノート「_tasks\/0001_仕様\/_spec\/仕様\.md」を/);
+  assert.match(await call("open_note", { path: "開発履歴/0001_【仕様済】設計/_spec/【仕様済】設計.md" }), /ノート「_tasks\/0001_仕様\/_spec\/仕様\.md」を/);
+  // 前の名前のフォルダとファイル（過去の会話のリンク）は、番号のあるもの・ないもの（候補）とも、いまの名前で探す
+  fs.mkdirSync(path.join(root, "0001_仕様", "_design"));
+  fs.writeFileSync(path.join(root, "0001_仕様", "_design", "design.md"), "");
+  fs.mkdirSync(path.join(root, "_candidates"), { recursive: true });
+  fs.writeFileSync(path.join(root, "_candidates", "案.md"), "");
+  assert.match(await call("open_note", { path: "タスク/0001_設計/設計/設計.md" }), /ノート「_tasks\/0001_仕様\/_design\/design\.md」を/);
+  assert.match(await call("open_note", { path: "タスク/タスク候補/案.md" }), /ノート「_tasks\/_candidates\/案\.md」を/);
   // 番号のタスクがない・中にないものは見つからないまま
   await assert.rejects(call("open_note", { path: "開発履歴/0009_ない/ない.md" }), /見つかりません/);
-  await assert.rejects(call("open_note", { path: "タスク/0001_設計/ない.md" }), /見つかりません/);
+  await assert.rejects(call("open_note", { path: "_tasks/0001_設計/ない.md" }), /見つかりません/);
   assert.equal(n, 1);
 });
 

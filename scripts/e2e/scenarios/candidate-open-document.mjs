@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { rendererModule } from "../../devtools/cdp.mjs";
 import { MENU_HELPER } from "../sidebarView.mjs";
 
-const PLACE = "タスク/タスク候補";
+const PLACE = "_tasks/_candidates";
 const row = (path) => `document.querySelector(${JSON.stringify(`.tasks-body [data-candidate-path="${path}"]`)})`;
 const button = (label) => `document.querySelector(${JSON.stringify(`.tasks-screen button[aria-label="${label}"]`)})`;
 const field = (path) => `${row(path)}?.querySelector("input.inline-name")`;
@@ -97,7 +97,7 @@ export default {
   title: "タスク候補の名前を書き終えたあと、.md が開く条件・お知らせのあとのピント・もうない行の扱いが合う",
   async setup(ctx) {
     ctx.state.before = await notePaths(ctx);
-    assert.ok(!ctx.state.before.includes(PLACE), "決まったデータに、タスク候補の置き場はない");
+    assert.ok(!ctx.state.before.some((p) => p.startsWith(`${PLACE}/`)), "決まったデータに、タスク候補はない");
     for (const title of ["通知", "別"]) await ctx.api("POST", route(ctx, "candidates"), { title, heading: "画面" });
     await ctx.page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await ctx.openSide(ctx.fixture.projects.alpha, "tasks");
@@ -236,10 +236,11 @@ export default {
     await ctx.page.send("Emulation.setFocusEmulationEnabled", { enabled: false });
     await closeDocument(ctx);
     if (!ctx.state.before) return;
-    const paths = await notePaths(ctx);
-    const made = ["タスク", PLACE].find((p) => paths.includes(p) && !ctx.state.before.includes(p));
-    if (!made) return;
-    const { trash_id } = await ctx.api("DELETE", route(ctx, `note?path=${encodeURIComponent(made)}`));
-    await ctx.api("DELETE", `/api/trash/${trash_id}`);
+    // 置き場そのものは守られていて消せないので、中のものだけを消す
+    const made = (await notePaths(ctx)).filter((p) => p.startsWith(`${PLACE}/`) && !p.slice(PLACE.length + 1).includes("/"));
+    for (const path of made) {
+      const { trash_id } = await ctx.api("DELETE", route(ctx, `note?path=${encodeURIComponent(path)}`));
+      await ctx.api("DELETE", `/api/trash/${trash_id}`);
+    }
   },
 };

@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `AGENTS.md`、機能の地図と決まりは各 `AGENTS.md`、受け入れの一覧は `docs/features.md`（頭ごとのファイルは `docs/features/`）、タスクの流れの決まりは `docs/tasks.md`・`docs/task-asking.md`・`docs/task-screen.md`、ワークツリーとブランチの決まりは `docs/worktrees.md`・`docs/worktree-base.md`・`docs/worktree-carry.md`、チャットの一覧を変えるときの手順は `docs/chat-lists.md`、プッシュと PR の相手の決まりは `docs/push.md`、コマンドは `README.md`。
+書き方の決まりはルートの `AGENTS.md`、機能の決まりは各 `AGENTS.md`、受け入れは `docs/features.md`（頭ごとに `docs/features/`）、タスクは `docs/tasks.md`・`docs/task-asking.md`・`docs/task-screen.md`、ワークツリーは `docs/worktrees.md`・`docs/worktree-base.md`・`docs/worktree-carry.md`、チャットの一覧は `docs/chat-lists.md`、プッシュと PR は `docs/push.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
@@ -34,7 +34,7 @@ scripts/  docs/    道具と文書
 ```
 
 - 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのはスマホと preload が読む範囲をフォルダ 1 つで守るため。
-- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層と `src/app` には `AGENTS.md` を置かない（検査で止める）。
+- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層と `src/app` には `AGENTS.md` を置かない。
 
 ## 2. 層と import
 
@@ -76,17 +76,17 @@ scripts/  docs/    道具と文書
 | 12 | `snippets` | 定型文 |
 | 13 | `compact` | 圧縮と、圧縮前・圧縮後の指示 |
 | 14 | `subagents` | サブエージェント |
-| 15 | `childChats` | 子チャット（作る・分岐・親から外す・親へ渡す） |
+| 15 | `childChats` | 子チャット（作る・分岐・親へ渡す） |
 | 16 | `visuals` | AI が描く図 |
 | 17 | `remoteImages` | チャット欄とノートの外の画像とリンク |
 | 18 | `providerSwitch` | AI を替えて会話を続ける |
 | 19 | `workplaceMove` | チャットの作業場所を変える |
 | 20 | `queue` | 送信待ちの画面と、起動したときの再開の確かめ |
-| 21 | `projectTrust` | プロジェクトの信頼（AI の設定の置き場を見つけて聞く・各 AI に渡す・MCP の様子） |
+| 21 | `projectTrust` | プロジェクトの信頼（AI の設定の置き場を聞く・各 AI に渡す・MCP の様子） |
 | 22 | `userView` | AI が利用者の画面を知る |
 | 23 | `notifications` | 通知 |
 | 24 | `conversation` | 会話の画面（流れ・発言・ツールの表示・検索・状態の行・動き・承認・巻き戻し） |
-| 25 | `chatList` | チャットの並べ方と見せ方（まとめ方・カードと行・その操作・選択・状態ごとの一覧） |
+| 25 | `chatList` | チャットの並べ方と見せ方（まとめ方・カードと行・操作・選択・状態ごとの一覧） |
 | 26 | `chatPanel` | チャットのパネル（タブのまとまり・新しいチャット・右の欄・連動・別ウィンドウ） |
 | 27 | `chatExpiry` | もうすぐ消えるチャット（30 日の一覧・片付け） |
 | 28 | `files` | ファイル（木・開く・保存・検索・置換・リンク） |
@@ -96,7 +96,7 @@ scripts/  docs/    道具と文書
 | 32 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
 | 33 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 34 | `notes` | ノート |
-| 35 | `tasks` | タスク（候補・フォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツール） |
+| 35 | `tasks` | タスク（候補・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツール） |
 | 36 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
 | 37 | `terminal` | ターミナルと下のパネル |
 | 38 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
@@ -106,9 +106,10 @@ scripts/  docs/    道具と文書
 | 42 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
 | 43 | `diagnostics` | 診断 |
 | 44 | `dbBackup` | DB の控え |
-| 45 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
+| 45 | `updates` | 版と更新（番号の表示・新しい版を確かめて入れる） |
 | 46 | `sidebar` | サイドバー |
 | 47 | `board` | ボード |
+| 48 | `folderMove` | 前の名前のフォルダの引っ越し |
 
 機能ではなく土台に置くもの:
 
@@ -180,7 +181,7 @@ scripts/  docs/    道具と文書
 
 ## 5. 語彙
 
-チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける（頭の 3 行）。タスクの流れ（状態・ステップ・レビュー・指摘・ロック・頼むボタン）の語彙は `docs/tasks.md`、作業場所とワークツリーの語彙は `docs/worktrees.md` の「語彙」。
+チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける。タスクの流れ（状態・ステップ・レビュー・指摘・ロック・頼むボタン）の語彙は `docs/tasks.md`、作業場所とワークツリーの語彙は `docs/worktrees.md` の「語彙」。
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
@@ -284,7 +285,8 @@ scripts/  docs/    道具と文書
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
-| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は図 / 元の文字） |
+| 守る / 見つからないフォルダ / 画面の名前 | `FixedFolder` / `MissingNoteFolder` / `PathNaming` | `_tasks` など。動かさせない / 消えたら知らせる / 日本語で出す |
+| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表、draw.io は図）/ 元の文字 |
 | リンクのポップオーバー | `LinkPopover` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
@@ -294,8 +296,8 @@ scripts/  docs/    道具と文書
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
-| タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
-| タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
+| タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `_tasks/` の番号付きのフォルダと DB の情報の組。番号が ID |
+| タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `_tasks/_candidates/`。番号なし / 中の仕分け（コードは見出し） |
 | 一覧のタブ | `ListTab`（`LIST_TABS`） | タスクの画面の上にいつも出す「タスク」と「タスク候補」 |
 | 見出しのタスクの一覧 | `HeaderTasksPopover` | 見出しのボタンで開く一覧（ツールパネルの一覧とは別） |
 | 最大表示を解く | `unmaximizePanels` | 真ん中を隠すパネルを元の大きさへ戻す |
@@ -305,7 +307,7 @@ scripts/  docs/    道具と文書
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | ブランチの記録 | `task_branches`・`TaskBranchRecord` | タスクのチャットが使ったワークツリーのブランチ。残ったものを片付けるため |
 | 読めない控え・新しすぎる控え | `BackupProblem`（`unreadable`・`too_new`）・`TASK_BACKUP_VERSION` | 取り込み待ちの行に出す。読めない控えは取り込むときに別の名前で残し、新しすぎる控え（新しい版）は上書きしない |
-| 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
+| 取り込み待ち | `PendingFolder` | `_tasks/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
 | タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
 | タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク（直か、子チャットはいちばん上の親から引き継ぐ）/ 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
@@ -361,7 +363,7 @@ scripts/  docs/    道具と文書
 測った数:
 
 - 会話の流れの仮想スクロール（`useRowWindow`）は自前（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。上へ 50 画面読んでも要素は約 200 個（なければ数千ターンで 10 万個超）。
-- 読んでいた位置はブラウザのスクロールアンカーに任せ、最上部で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれは最大 0.7px 対 3,300px。
+- 読んでいた位置はブラウザのスクロールアンカーに任せ、最上部で前に増えたときだけ JS で直す。上へ読んだときのずれは最大 0.7px（JS だけだと 3,300px）。
 - サイドバー・ボードは仮想スクロールにせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全行を前提）。1,000 チャットで表示まで約 1/3〜1/7（`scripts/perf/lists.mjs`）。
 - 記録が届いたら全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms なので、届いた分だけ計算する形は作らない。
 - 裏のタブの会話の欄は `Activity` の hidden で止める。裏に 6 つ開いて表で返答を書かせながら打つと、1 文字の遅れが中央値 22ms → 15ms。

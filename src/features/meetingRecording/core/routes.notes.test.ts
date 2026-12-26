@@ -28,13 +28,13 @@ test("組の音声も一緒に動かす: 名前を変えれば音声の名前と
   assert.deepEqual(await filesOf(s), [`${stem}.m4a`, `${stem}.md`]);
   // 名前を変える: 音声も同じ名前にし、本文の時刻のリンクを付け替え、録音は新しいパスで引ける（済んだ様子が守りに届くまで待つ。動かせたら 2 回目は動かさない）
   let moved = false;
-  await until(async () => (moved ||= (await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: at.recording.note_path, to: "録音/定例.md" } })).status === 200));
-  assert.deepEqual(await filesOf(s), ["録音/定例.m4a", "録音/定例.md"]);
-  assert.match(await readNote(s, "録音/定例.md"), /\[0:00:00\]\(定例\.m4a#t=0\) 時刻付きの文/);
-  assert.deepEqual((await ofNote(s, "録音/定例.md"))?.audio_files.map((f) => f.name), ["定例.m4a"]);
+  await until(async () => (moved ||= (await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: at.recording.note_path, to: "_recordings/定例.md" } })).status === 200));
+  assert.deepEqual(await filesOf(s), ["_recordings/定例.m4a", "_recordings/定例.md"]);
+  assert.match(await readNote(s, "_recordings/定例.md"), /\[0:00:00\]\(定例\.m4a#t=0\) 時刻付きの文/);
+  assert.deepEqual((await ofNote(s, "_recordings/定例.md"))?.audio_files.map((f) => f.name), ["定例.m4a"]);
   assert.equal(await ofNote(s, at.recording.note_path), null);
   // ほかのフォルダへ: 音声も付いていく（同じフォルダからのリンクなので本文はそのまま）。フォルダごと動かしても録音を見失わない
-  await move("録音/定例.md", "会議/定例.md");
+  await move("_recordings/定例.md", "会議/定例.md");
   await move("会議", "会議2");
   assert.deepEqual(await filesOf(s), ["会議2/定例.m4a", "会議2/定例.md"]);
   assert.equal((await ofNote(s, "会議2/定例.md"))?.id, at.recording.id);
@@ -68,11 +68,11 @@ test("録音ごとのフォルダ: 作ったあとはふつうのフォルダ。
   let moved = false;
   await until(async () => (moved ||= (await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: at.recording.note_path, to: `${folder}/定例.md` } })).status === 200));
   assert.deepEqual(await filesOf(s), [summary, `${folder}/定例.m4a`, `${folder}/定例.md`].sort());
-  assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: folder, to: "録音/定例会議" } })).status, 200);
-  assert.equal((await ofNote(s, "録音/定例会議/定例.md"))?.id, at.recording.id);
+  assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: folder, to: "_recordings/定例会議" } })).status, 200);
+  assert.equal((await ofNote(s, "_recordings/定例会議/定例.md"))?.id, at.recording.id);
   const next = await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params: { recordingId: at.recording.id } });
   assert.equal(next.status, 201, JSON.stringify(next.body));
-  assert.equal(next.body.note_path, "録音/定例会議/定例.md");
+  assert.equal(next.body.note_path, "_recordings/定例会議/定例.md");
   assert.deepEqual(next.body.audio_files.map((f) => f.name), ["定例-続き2.m4a"]);
 });
 
@@ -80,14 +80,14 @@ test("フォルダに分ける前の録音（録音の直下のノートと音�
   const s = setup({ features: ["meetingRecording", "settings"] });
   const at = await doneRecording(s);
   const params = { projectId: s.project.id };
-  const old = `録音/${path.posix.basename(at.recording.note_path)}`;
+  const old = `_recordings/${path.posix.basename(at.recording.note_path)}`;
   let moved = false;
   await until(async () => (moved ||= (await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: at.recording.note_path, to: old } })).status === 200));
-  assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: old, to: "録音/定例.md" } })).status, 200);
-  assert.deepEqual(await filesOf(s), ["録音/定例.m4a", "録音/定例.md"]);
+  assert.equal((await s.api("POST /api/projects/:projectId/notes/move", { params, body: { from: old, to: "_recordings/定例.md" } })).status, 200);
+  assert.deepEqual(await filesOf(s), ["_recordings/定例.m4a", "_recordings/定例.md"]);
   const next = await s.api("POST /api/meeting-recordings/:recordingId/continuation", { params: { recordingId: at.recording.id } });
   assert.equal(next.status, 201, JSON.stringify(next.body));
-  assert.equal(next.body.note_path, "録音/定例.md");
+  assert.equal(next.body.note_path, "_recordings/定例.md");
 });
 
 test("録音中・話者を付けている間は、そのプロジェクトの削除・アーカイブ・ノートのフォルダの変更・ノートの親フォルダの設定の変更を断る。済めばできる", async () => {

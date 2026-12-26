@@ -6,6 +6,7 @@ import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import { Chevron } from "@/foundation/ui/kit/Chevron";
 import { TreeView } from "@/foundation/ui/kit/list/TreeView";
 import { useTree } from "@/foundation/ui/kit/list/useTree";
+import { pathLabel } from "@/foundation/ui/pathNames";
 import { useNoteList } from "@/features/notes/ui";
 import { taskFileTree, type TaskFileNode } from "@/features/tasks/ui/fileTreeModel";
 
@@ -22,7 +23,7 @@ function indexNodes(nodes: readonly TaskFileNode[], out = new Map<string, TaskFi
 export function useTaskFiles(projectId: number, task: TaskSummary, enabled: boolean): { nodes: TaskFileNode[] | undefined; count: number | undefined } {
   const list = useNoteList(projectId, enabled && !task.folder_missing);
   if (!list.data) return { nodes: undefined, count: undefined };
-  const nodes = taskFileTree(list.data.entries, task.folder, task.name);
+  const nodes = taskFileTree(list.data.entries, task.folder);
   return { nodes, count: [...indexNodes(nodes).values()].filter((n) => !n.dir).length };
 }
 
@@ -50,7 +51,7 @@ export function TaskFileTree({ task, nodes, onOpen }: { task: TaskSummary; nodes
         <>
           <span className="tree-chevron">{row.hasChildren && <Chevron open={row.open} />}</span>
           <FileIcon name={row.node.name} dir={row.node.dir} open={row.open} />
-          <span className="tree-name">{row.node.name}</span>
+          <span className="tree-name">{pathLabel(taskFolderPath(task.folder, row.key))}</span>
         </>
       )}
     />

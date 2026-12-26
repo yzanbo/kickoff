@@ -7,13 +7,13 @@ const own = { projectId: 1, number: 63 };
 const app = "http://localhost:5173";
 
 test("planRefDrop: このプロジェクトのノート・ファイル・フォルダは何件でもまとめて足し、もうある先と落としたものの中の重なりは足さない", () => {
-  const existing = [{ kind: "note" as const, target: "設計/画面.md" }];
-  assert.deepEqual(planRefDrop({ kind: "note", projectId: 1, area: "notes", paths: ["設計/画面.md", "設計", "メモ.md"] }, own, existing, app), {
+  const existing = [{ kind: "note" as const, target: "_design/画面.md" }];
+  assert.deepEqual(planRefDrop({ kind: "note", projectId: 1, area: "notes", paths: ["_design/画面.md", "設計", "メモ.md"] }, own, existing, app), {
     add: [
       { kind: "note", target: "設計" },
       { kind: "note", target: "メモ.md" },
     ],
-    refused: [{ kind: "note", target: "設計/画面.md", reason: R.already }],
+    refused: [{ kind: "note", target: "_design/画面.md", reason: R.already }],
   });
   assert.deepEqual(planRefDrop({ kind: "file", projectId: 1, paths: ["src", "src/a.ts", "src"] }, own, [], app), {
     add: [

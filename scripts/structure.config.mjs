@@ -93,6 +93,7 @@ export const FEATURES = [
   "workplaceMove", "queue", "projectTrust", "userView", "notifications", "conversation", "chatList", "chatPanel", "chatExpiry", "files", "aiConfig",
   "git", "docker", "worktrees", "github", "notes", "tasks", "database", "terminal", "browser", "ports", "voice",
   "meetingRecording", "devices", "diagnostics", "dbBackup", "updates", "sidebar", "board",
+  "folderMove",
 ];
 
 /** f と、f より下の機能の glob の { } */

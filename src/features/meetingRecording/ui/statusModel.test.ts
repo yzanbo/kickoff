@@ -52,12 +52,12 @@ test("続けて再生: 1 本目を鳴らし終えたら続きの音声の頭へ�
   const first = recording({ id: 1, state: "done", audio_files: [{ name: "2026-12-13 10-00.m4a", duration_ms: 45_000 }] });
   const second = recording({ id: 2, state: "done", audio_files: [{ name: "2026-12-13 10-00-続き2.m4a", duration_ms: 30_000 }] });
   const data = { recording: second, earlier: [first] };
-  assert.equal(nextAudioOf(data, "録音/2026-12-13 10-00.m4a"), "録音/2026-12-13 10-00-続き2.m4a");
-  assert.equal(nextAudioOf(data, "録音/2026-12-13 10-00-続き2.m4a"), null);
-  assert.equal(nextAudioOf(data, "録音/ほか.m4a"), null);
+  assert.equal(nextAudioOf(data, "_recordings/2026-12-13 10-00.m4a"), "_recordings/2026-12-13 10-00-続き2.m4a");
+  assert.equal(nextAudioOf(data, "_recordings/2026-12-13 10-00-続き2.m4a"), null);
+  assert.equal(nextAudioOf(data, "_recordings/ほか.m4a"), null);
   const merging = { recording: recording({ id: 2, state: "processing", audio_files: [{ name: "2026-12-13 10-00-続き2.m4a", duration_ms: null }] }), earlier: [first] };
-  assert.equal(nextAudioOf(merging, "録音/2026-12-13 10-00.m4a"), null);
-  assert.equal(nextAudioOf(null, "録音/2026-12-13 10-00.m4a"), null);
+  assert.equal(nextAudioOf(merging, "_recordings/2026-12-13 10-00.m4a"), null);
+  assert.equal(nextAudioOf(null, "_recordings/2026-12-13 10-00.m4a"), null);
   // 録音の様子の知らせは、前の録音にも当てる（知らない録音は当てない）
   const named = { ...first, error: "x" };
   assert.deepEqual(withNoteRecording(data, named)?.earlier, [named]);

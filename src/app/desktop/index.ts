@@ -22,7 +22,7 @@ import { createMenubarDesktop, createPinstageBadges } from "@/features/notificat
 import { watchMainStalls } from "@/foundation/desktop/app/stalls";
 import { markMain, startMetricsLog } from "@/foundation/desktop/app/bootRecorder";
 import { coreDesktop, foundationDesktop, registerIpc } from "@/foundation/desktop/foundationPart";
-import { confirmForRestore, confirmMainClose, quitDrafts } from "@/foundation/desktop/leave/leaveWindows";
+import { confirmForRestart, confirmMainClose, quitDrafts } from "@/foundation/desktop/leave/leaveWindows";
 import { mergeParts, type DesktopPart } from "@/foundation/desktop/parts";
 import { NATIVE_API } from "@/app/shared/ipc";
 import { DEV_DATA_SEED_RULES } from "@/app/shared/devData";
@@ -94,9 +94,9 @@ async function start() {
   // 本体を閉じる前に、保存していない書きかけを確かめる
   setMainCloseGuard(confirmMainClose);
   const restoreGate = {
-    blockedBy: () => (meetingRecording.busy() ? "会議の録音とまとめが終わってから戻してください" : null),
-    hold: (held: boolean) => meetingRecording.setStartBlock("restore", held ? "控えに戻しています" : null),
-    confirmLeave: confirmForRestore,
+    blockedBy: () => (meetingRecording.busy() ? "会議の録音とまとめが終わってから、もう一度行ってください" : null),
+    hold: (held: boolean) => meetingRecording.setStartBlock("restore", held ? "Kickoff を起動し直しています" : null),
+    confirmLeave: confirmForRestart,
   };
   const merged = mergeParts([...parts, coreDesktop(coreProcess, restoreGate)]);
   registerIpc(url, NATIVE_API, merged);

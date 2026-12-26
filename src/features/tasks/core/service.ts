@@ -26,7 +26,6 @@ import { createTaskStore, type TaskRow } from "./db/tasks";
 import { createWaitStore } from "./db/waits";
 import { backupNumberOf, readTaskBackup, refreshOutdatedBackup, taskBackupOf, writeCandidateBackup, writeTaskBackup, type TaskBackupRead } from "./backup";
 import { largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
-import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import type { ImportChats } from "./pending";
 import { createSelfMoves } from "./selfMoves";
 import type { TaskLocks } from "./locks";
@@ -41,6 +40,8 @@ export interface TaskNotes {
   trash(project: Project, file: string, by?: Actor): Promise<string>;
   /** 外での変更も知らせの notes で知らせるよう、ノートのフォルダを見張る */
   watch(project: Project): void;
+  /** 守るフォルダが消えていれば 409 で断る（recreate なら新しく作る）。中に作る前に確かめる */
+  ensureFolder(project: Project, folder: string, recreate: boolean): Promise<void>;
 }
 
 export interface TaskServiceDeps {
@@ -172,26 +173,12 @@ function createServiceCore(deps: TaskServiceDeps) {
     announceWaiters(project, [t.number]);
   };
 
-  // 前の呼び名の置き場の引き継ぎ（プロジェクトごとに 1 回。同時に読み直しても 1 つの引き継ぎを待つ。できなければ次の読み直しでもう一度）
-  const carrying = new Map<number, Promise<void>>();
-  const carryOver = (project: Project): Promise<void> => {
-    const running = carrying.get(project.id);
-    if (running) return running;
-    const work = carryOverLegacyCandidates(deps.notes, project, rootOf(project)).catch((err: unknown) => {
-      carrying.delete(project.id);
-      log.warn("タスク候補の前の置き場を引き継げませんでした", err);
-    });
-    carrying.set(project.id, work);
-    return work;
-  };
-
   /**
    * 置き場を読み、DB のタスクのフォルダと合わせる（名前の変わったフォルダは覚え直し、控えとチャットの表示も直す）。
    * 覚えたフォルダでないものだけ控えを読む（取り込み待ち・名前の変わったもの。読んだ控えは取り込み待ちの一覧と取り込みが使い回す）
    */
   const sync = async (project: Project): Promise<TaskSync> => {
     deps.notes.watch(project);
-    await carryOver(project);
     const root = rootOf(project);
     const scan = await scanTaskRoot(root);
     const known = tasks.list(project.id);
@@ -249,7 +236,6 @@ function createServiceCore(deps: TaskServiceDeps) {
     deleted,
     changedRow,
     sync,
-    carryOver,
     backupTask,
     refreshBackups,
     backupCandidate,

@@ -4,6 +4,7 @@ import { FolderInput } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
 import { importStateOf } from "@shared/tasks/importing";
+import { TASK_ROOT_LABEL } from "@shared/tasks/pathNames";
 import { BACKUP_PROBLEM_LABELS, type PendingFolder } from "@shared/tasks/types";
 import { FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { TaskStateBadge } from "@/features/chat/ui";
@@ -56,7 +57,7 @@ export function PendingSection({ s, pending }: { s: TaskListState; pending: Pend
     <FoldSection
       look={FOLD_GROUP}
       icon={FolderInput}
-      label={<span data-tip="「タスク/」にあるのに、まだタスクになっていない番号付きのフォルダ（ゴミ箱から戻した・外から置いたものなど）">取り込み待ち</span>}
+      label={<span data-tip={`「${TASK_ROOT_LABEL}」にあるのに、まだタスクになっていない番号付きのフォルダ（ゴミ箱から戻した・外から置いたものなど）`}>取り込み待ち</span>}
       count={pending.length}
       open={s.isOpen(key)}
       onToggle={() => s.toggle(key)}

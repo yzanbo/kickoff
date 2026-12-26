@@ -2,7 +2,7 @@
 // チャットからは設定の開き方（storage.settings.openIn）で: 別ウィンドウ / 送る前の新しいチャット（draftSide）ならその下書きのタブの右の欄 /
 // 別ウィンドウの中ならメインのウィンドウに頼む / ノートのチャットからならツールパネルのノート / そのチャット（子チャットなら、いちばん上の親）の右の欄 / だめならツールパネルのノート
 import { canPopout, openPopout, parsePopout } from "@/foundation/ui/navigation/popout";
-import { baseName } from "@shared/foundation/path";
+import { pathTitle } from "@/foundation/ui/pathNames";
 import type { OpenScope } from "@/foundation/ui/navigation/openScope";
 import { navigate, parse, routeProjectId } from "@/foundation/ui/navigation/router";
 import { setFold } from "@/foundation/ui/hooks/useFold";
@@ -131,7 +131,7 @@ export function openNoteFromChat({
     inPopout: Boolean(parsePopout(location.hash)),
     fromNoteChat: chatId !== null && Boolean(knownChat(chatId)?.note_path),
   });
-  if (way === "window") return openPopout({ kind: "note", projectId, ...areaField(area), path, ...(chatId !== null ? { chatId } : {}) }, `${baseName(path)} — ノート`);
+  if (way === "window") return openPopout({ kind: "note", projectId, ...areaField(area), path, ...(chatId !== null ? { chatId } : {}) }, `${pathTitle(path, area)} — ノート`);
   if (way === "draftSide" && draftSide) return openTab(chatSidePanel(draftSide), noteTabOf({ chatId: null, projectId, area, path }));
   if (way === "mainWindow") return postToMainWindow("openNote", { projectId, area, path, chatId });
   if (way === "rootSide" && chatId !== null && openInRootSide(chatId, (rootId, side) => openTab(side, noteTabOf({ chatId: rootId, projectId, area, path })))) return;

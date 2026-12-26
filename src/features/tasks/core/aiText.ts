@@ -7,6 +7,8 @@ import type { TaskGitHubLink, TaskGitHubLinkState } from "@shared/tasks/githubLi
 import { stepProgress } from "@shared/tasks/flow";
 import { reviewingSideOf, type TaskReview, type TaskReviewFinding, type TaskReviewViewpoint } from "@shared/tasks/reviews";
 import { currentStepList, stepListSummary, stepListTitle, stepsOfList, type TaskStepList } from "@shared/tasks/steps";
+import { TASK_ROOT } from "@shared/tasks/names";
+import { TASK_DIRS_GUIDE } from "@shared/tasks/promptRules";
 import { proposalMark } from "@shared/tasks/tools";
 import { rowWaitTexts } from "@shared/tasks/waits";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
@@ -182,7 +184,7 @@ export function taskBodyLines(v: AiTaskView, use: "context" | "read" = "context"
   const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}`];
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
   lines.push(...waitLines(t, use));
-  lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
+  lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む。${TASK_DIRS_GUIDE}）: \`${v.folder}\``);
   lines.push(...implWorkplaceLines(v.implWorkplace), ...stepLines(v));
   lines.push(...reviewLines(t, v.reviews ?? [], v.findings ?? [], v.viewpoints ?? [], use === "read" ? "full" : "brief"));
   lines.push(...githubLinkLines(v.githubLinks ?? [], v.githubStates, { reasons: use === "read" }));
@@ -193,7 +195,7 @@ export function taskBodyLines(v: AiTaskView, use: "context" | "read" = "context"
 /** list_tasks の結果（タスク・タスク候補・取り込み待ちの数） */
 export function taskListText(input: {
   project: string;
-  /** 「タスク/」がない（まだタスクがない） */
+  /** タスクの置き場がない（まだタスクがない） */
   empty: boolean;
   query: string | null;
   tasks: readonly TaskSummary[];
@@ -204,7 +206,7 @@ export function taskListText(input: {
   candidateDir: string;
   pendingFolders: number;
 }): string {
-  if (input.empty) return `プロジェクト「${input.project}」には、まだタスクがありません（ノートのフォルダに「タスク/」がない）。`;
+  if (input.empty) return `プロジェクト「${input.project}」には、まだタスクがありません（ノートのフォルダに「${TASK_ROOT}/」がない）。`;
   const notes = [input.query ? `「${input.query}」で探した結果` : null, input.closedHidden > 0 ? `完了・取消の ${input.closedHidden} 件は除いています（include_closed: true で出します）` : null].filter(Boolean);
   const lines = [`プロジェクト「${input.project}」のタスク${notes.length > 0 ? `（${notes.join("。")}）` : ""}:`];
   lines.push(...(input.tasks.length > 0 ? input.tasks.map(taskListLine) : ["- なし"]));

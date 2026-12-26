@@ -5,7 +5,7 @@ import path from "node:path";
 import { joinPath, parentPath } from "@shared/foundation/path";
 import type { Actor } from "@shared/foundation/actors";
 import type { Project } from "@shared/projects/types";
-import { candidateNotePath, safeTaskName } from "@shared/tasks/names";
+import { candidateNotePath, safeTaskName, TASK_ROOT } from "@shared/tasks/names";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { nameOnDisk } from "@/foundation/core/files/diskNames";
 import { createNumbered } from "./candidateNumbering";
@@ -86,16 +86,18 @@ export function createCandidateFolders(s: TaskService, notes: TaskNotes) {
 
     /**
      * フォルダを作る（「a/b」で入れ子。途中のフォルダも作る。同じ名前があれば 409）。作ったフォルダを返す。
-     * numbered なら、同じ名前があれば番号を付け、途中のフォルダがなければ 404（NewCandidateBody の numbered と同じ）
+     * numbered なら、同じ名前があれば番号を付け、途中のフォルダがなければ 404（numbered・createFolder は NewCandidateBody の numbered・create_folder と同じ）
      */
-    async add(project: Project, heading: string, actor: Actor, { numbered = false }: { numbered?: boolean } = {}): Promise<string> {
+    async add(project: Project, heading: string, actor: Actor, { numbered = false, createFolder = false }: { numbered?: boolean; createFolder?: boolean } = {}): Promise<string> {
+      // 名前が使えないなら、置き場を作り直すかを聞く前に断る
+      const { parentName, leaf } = newFolder(heading);
+      await notes.ensureFolder(project, TASK_ROOT, createFolder);
       const make = async (rel: string): Promise<string> => {
         await notes.create(project, candidateNotePath(rel), { dir: true }, actor);
         s.changed(project, null);
         return rel;
       };
       if (!numbered) return make(await planned(project, heading));
-      const { parentName, leaf } = newFolder(heading);
       return s.serial(project.id, async () => {
         const parent = parentName !== "" ? await existing(project, parentName) : null;
         return joinPath(parent, await createNumbered(path.join(s.candidateDirOf(project), parent ?? ""), leaf, "", (name) => make(joinPath(parent, name))));

@@ -206,7 +206,7 @@ test("チャットを作るときの task_number: 最初の作業の前に人が
 test("ブランチの名前の案: タスクの名前と .md の頭を軽い AI に 1 回だけ聞き、task/0001-<英語の短い名前> に整える。作れない・聞けない・聞けない AI は 400、ないタスクは 404", async () => {
   const { api, call, provider, noteFake, project, projectId, create } = setupStart();
   const n = await create("チャットとタスク");
-  fs.writeFileSync(path.join(noteFake.defaultDir, project.name, "タスク", "0001_チャットとタスク", "チャットとタスク.md"), "# 仕様\n新しいチャットをタスクにつなぐ\n");
+  fs.writeFileSync(path.join(noteFake.defaultDir, project.name, "_tasks", "0001_チャットとタスク", "_spec", "チャットとタスク.md"), "# 仕様\n新しいチャットをタスクにつなぐ\n");
   const ask = (provider_: "claude" | "codex" = "claude", number = n) => api("POST /api/projects/:projectId/tasks/:number/branch-name", { params: { projectId, number }, body: { provider: provider_ } });
 
   provider.askReply = "`task/Link New Chats`\n説明";
@@ -220,6 +220,13 @@ test("ブランチの名前の案: タスクの名前と .md の頭を軽い AI 
   assert.equal(asked?.model, undefined);
   assert.equal(asked?.modelId, undefined);
   assert.equal(asked?.effort, undefined);
+
+  // 「タスクの名前.md」がなければ、新しい文書（HTML なら画面に見える文だけ）を渡す
+  const specDir = path.join(noteFake.defaultDir, project.name, "_tasks", "0001_チャットとタスク", "_spec");
+  fs.renameSync(path.join(specDir, "チャットとタスク.md"), path.join(specDir, "前の案.txt"));
+  fs.writeFileSync(path.join(specDir, "画面.html"), `<html><head><title>題</title><style>${"p{margin:0}".repeat(300)}</style></head><body><h1>画面の仕様</h1><p>枠を足す</p></body></html>`);
+  assert.equal((await ask()).status, 200);
+  assert.match(provider.asked.at(-1)?.prompt ?? "", /タスク「チャットとタスク」\n\n画面の仕様 枠を足す/);
 
   provider.askReply = "ブランチ";
   assert.match(errorOf(await ask()), /AI の答えからブランチの名前を作れませんでした/);

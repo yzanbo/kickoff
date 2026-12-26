@@ -1,0 +1,22 @@
+.missing-folder-notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 8px;
+  margin: 6px 8px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.missing-folder-notice > svg {
+  margin-top: 2px;
+  color: var(--warn);
+}
+
+/* ノートの一覧は狭いので、文の横ではなく下に、知らせの幅いっぱいを使って置く */
+.missing-folder-notice > .btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}

@@ -1,10 +1,10 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { installTrashCommand, trashCommandEnv } from "./command";
+import { installTrashCommand, trashCommandEnv, trashKeepEnv } from "./command";
 
 test("trashCommandEnv: コマンドのフォルダを PATH の前に足し、置き場・チャット・コマンドの場所を渡す", () => {
   const env = trashCommandEnv({ path: "/data/bin/kickoff-trash", dir: "/data/trash" }, 12, "/usr/bin:/bin");
@@ -27,4 +27,26 @@ test("kickoff-trash は置き場の上（AI の砂場が中を見ることも止
   const [id] = fs.readdirSync(dir);
   assert.equal(fs.readFileSync(path.join(dir, id, "item", "a.txt"), "utf8"), "a");
   assert.equal(fs.readFileSync(path.join(dir, id, "origin"), "utf8"), path.join(work, "a.txt"));
+});
+
+test("kickoff-trash は渡されたフォルダと、それを中に持つフォルダを断り、中のものは入れる（大文字・小文字の違いや相対パスでも当たる）", async () => {
+  const data = tempDir({ real: true });
+  const bin = await installTrashCommand(path.join(data, "bin"));
+  const work = tempDir({ real: true });
+  const inner = path.join(work, "ノート 1", "_box", "中");
+  fs.mkdirSync(inner, { recursive: true });
+  const keep = [path.join(work, "まだない"), path.join(work, "ノート 1", "_box")];
+  const env = { ...process.env, ...trashCommandEnv({ path: bin, dir: path.join(data, "trash") }, 3, "/usr/bin:/bin"), ...trashKeepEnv(keep) };
+  const run = (arg: string) => spawnSync("sh", ["-c", 'kickoff-trash "$1"', "sh", arg], { cwd: work, env, encoding: "utf8" });
+  // 大文字・小文字を区別しないディスクだけで確かめる
+  const upper = fs.existsSync(path.join(work, "ノート 1", "_BOX")) ? ["ノート 1/_BOX"] : [];
+  for (const arg of ["ノート 1/_box", "ノート 1/_box/", "./ノート 1/../ノート 1/_box", "ノート 1", ...upper]) {
+    const refused = run(arg);
+    assert.equal(refused.status, 1, arg);
+    assert.match(refused.stderr, /Kickoff が使うフォルダ/, arg);
+  }
+  assert.equal(fs.existsSync(inner), true);
+  assert.equal(run("ノート 1/_box/中").status, 0);
+  assert.equal(fs.existsSync(inner), false);
+  assert.deepEqual(trashKeepEnv([]), {});
 });

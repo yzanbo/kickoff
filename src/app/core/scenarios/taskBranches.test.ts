@@ -132,29 +132,29 @@ test("候補をタスクにした・ノートをタスクのフォルダに入�
     return t.store.chats.create({ project_id: t.projectId, provider: "claude", title: notePath, status: "completed", note_path: notePath, worktree_path: wt });
   };
   const candidates = (await t.api("POST /api/projects/:projectId/candidates", { params: { projectId: t.projectId }, body: { title: "候補から" } })).body;
-  await noteChat(`タスク/タスク候補/${candidates.path}`, "feat/candidate");
+  await noteChat(`_tasks/_candidates/${candidates.path}`, "feat/candidate");
   await t.task({ from_candidate: candidates.path });
   await t.recorded("1:feat/candidate");
 
   await noteChat("メモ.md", "feat/note");
-  assert.equal((await t.api("POST /api/projects/:projectId/notes/move", { params: { projectId: t.projectId }, body: { from: "メモ.md", to: "タスク/0001_候補から/メモ.md" } })).status, 200);
+  assert.equal((await t.api("POST /api/projects/:projectId/notes/move", { params: { projectId: t.projectId }, body: { from: "メモ.md", to: "_tasks/0001_候補から/メモ.md" } })).status, 200);
   await t.recorded("1:feat/candidate", "1:feat/note");
   // タスクのフォルダの外へ出しても残る
-  assert.equal((await t.api("POST /api/projects/:projectId/notes/move", { params: { projectId: t.projectId }, body: { from: "タスク/0001_候補から/メモ.md", to: "メモ.md" } })).status, 200);
+  assert.equal((await t.api("POST /api/projects/:projectId/notes/move", { params: { projectId: t.projectId }, body: { from: "_tasks/0001_候補から/メモ.md", to: "メモ.md" } })).status, 200);
   assert.deepEqual(t.names(), ["1:feat/candidate", "1:feat/note"]);
   // タスクのフォルダどうしで動かしたら、移った先のタスクにも記録する。フォルダの名前を変えただけなら、記録は増えない
   const move = async (from: string, to: string) => assert.equal((await t.api("POST /api/projects/:projectId/notes/move", { params: { projectId: t.projectId }, body: { from, to } })).status, 200);
   await t.task({ name: "移った先" });
-  await noteChat("タスク/0001_候補から/続き.md", "feat/across");
-  await move("タスク/0001_候補から/続き.md", "タスク/0002_移った先/続き.md");
+  await noteChat("_tasks/0001_候補から/続き.md", "feat/across");
+  await move("_tasks/0001_候補から/続き.md", "_tasks/0002_移った先/続き.md");
   await t.recorded("1:feat/candidate", "1:feat/note", "2:feat/across");
   t.k.db.exec("DELETE FROM task_branches WHERE name = 'feat/across'");
-  await move("タスク/0002_移った先/続き.md", "メモ 2.md");
-  await move("メモ 2.md", "タスク/タスク候補/続き.md");
-  await move("タスク/タスク候補/続き.md", "タスク/0002_移った先/続き.md");
+  await move("_tasks/0002_移った先/続き.md", "メモ 2.md");
+  await move("メモ 2.md", "_tasks/_candidates/続き.md");
+  await move("_tasks/_candidates/続き.md", "_tasks/0002_移った先/続き.md");
   await t.recorded("1:feat/candidate", "1:feat/note", "2:feat/across");
 
-  await noteChat("タスク/0005_取り込む/取り込む.md", "feat/imported");
+  await noteChat("_tasks/0005_取り込む/取り込む.md", "feat/imported");
   assert.deepEqual((await t.api("POST /api/projects/:projectId/task-imports", { params: { projectId: t.projectId }, body: { folders: ["0005_取り込む"] } })).body.imported, [5]);
   await t.recorded("1:feat/candidate", "1:feat/note", "2:feat/across", "5:feat/imported");
 });
@@ -244,7 +244,7 @@ test("消す直前に、最後の先と追いかけ先を記録してから消�
     { number: 3, name: "feat/x", tip: started, remote: null, remote_branch: null },
   ]);
   // 控えにも書いてある
-  const backup = JSON.parse(fs.readFileSync(path.join(t.noteFake.defaultDir, t.project.name, "タスク", "0001_使っている", ".kickoff-task.json"), "utf8")) as { branches: { name: string; tip: string }[] };
+  const backup = JSON.parse(fs.readFileSync(path.join(t.noteFake.defaultDir, t.project.name, "_tasks", "0001_使っている", ".kickoff-task.json"), "utf8")) as { branches: { name: string; tip: string }[] };
   assert.deepEqual(backup.branches.map((b) => [b.name, b.tip]), [["feat/x", last]]);
 });
 

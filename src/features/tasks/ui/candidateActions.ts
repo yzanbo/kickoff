@@ -6,23 +6,25 @@ import type { CandidateItem } from "@shared/tasks/types";
 import { ApiError } from "@/foundation/ui/api/http";
 import { prepareLeave } from "@/foundation/ui/document/prepareLeave";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
-import { noteDocKey } from "@/features/notes/ui";
+import { askToRecreateFolder, noteDocKey } from "@/features/notes/ui";
 import { tasksApi } from "./api";
 import { candidateRowName, type CandidateKind } from "./candidateEditModel";
 import { forgetCandidateFolds } from "./list/candidateFoldFollow";
 import { currentTaskBoard, followCandidateMove, putCandidateFolder, putCandidateItem, reloadTaskBoard } from "./stores";
 
-/** heading のフォルダ（null は直下）に、番号を付けた仮の名前で作って一覧に入れる。作ったもののパスを返す（失敗はお知らせで出して null） */
+/** heading のフォルダ（null は直下）に、番号を付けた仮の名前で作って一覧に入れる。作ったもののパスを返す（失敗はお知らせで出して null。元のフォルダが消えていて、新しく作るのをやめたときも null） */
 export async function createCandidate(projectId: number, kind: CandidateKind, heading: string | null): Promise<string | null> {
   const params = { projectId };
   try {
     if (kind === "folder") {
-      const made = await tasksApi("POST /api/projects/:projectId/candidate-folders", { params, body: { heading: joinPath(heading, UNTITLED_FOLDER), numbered: true } });
+      const made = await askToRecreateFolder((create_folder) => tasksApi("POST /api/projects/:projectId/candidate-folders", { params, body: { heading: joinPath(heading, UNTITLED_FOLDER), numbered: true, create_folder } }));
+      if (!made) return null;
       forgetCandidateFolds(projectId, made.heading);
       putCandidateFolder(projectId, made.heading);
       return made.heading;
     }
-    const item = await tasksApi("POST /api/projects/:projectId/candidates", { params, body: { title: UNTITLED_CANDIDATE, heading, numbered: true } });
+    const item = await askToRecreateFolder((create_folder) => tasksApi("POST /api/projects/:projectId/candidates", { params, body: { title: UNTITLED_CANDIDATE, heading, numbered: true, create_folder } }));
+    if (!item) return null;
     putCandidateItem(projectId, item);
     return item.path;
   } catch (e) {

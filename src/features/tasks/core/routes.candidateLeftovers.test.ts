@@ -26,7 +26,7 @@ function setupLeftovers() {
     (t.k.db.prepare("INSERT INTO task_proposals (project_id, task_id, candidate_path, kind, payload, status) VALUES (?, NULL, ?, 'candidate_done', '{}', 'pending') RETURNING id").get(projectId, candidatePath) as { id: number }).id;
   const proposalOf = async (id: number) => (await t.api("GET /api/task-proposals/:proposalId", { params: { proposalId: id } })).body as { status: string; candidate_path: string };
   /** タスク候補のフォルダ */
-  const candidateDir = async (projectId: number) => path.join((await t.api("GET /api/projects/:projectId/notes", { params: { projectId } })).body.dir as string, "タスク", "タスク候補");
+  const candidateDir = async (projectId: number) => path.join((await t.api("GET /api/projects/:projectId/notes", { params: { projectId } })).body.dir as string, "_tasks", "_candidates");
   /** タスク候補のもの（ファイル・フォルダ）を Kickoff の外で消す */
   const removeOutside = async (projectId: number, rel: string) => fs.rmSync(path.join(await candidateDir(projectId), rel), { recursive: true });
   /** 外で消える前の候補（入れた記録・完了の状態の行・まだ押されていない確かめ）を作って消し、記録の ID と確かめの ID を返す */
@@ -53,7 +53,7 @@ test("外で消しただけでは残りを消さない。同じパスにノー�
   assert.deepEqual(stateOf(await itemOf(project.id, "候補.md")), ["cancelled", "前の理由"]);
   fs.rmSync(path.join(await candidateDir(project.id), "候補.md"));
 
-  assert.equal((await createNote(project.id, "タスク/タスク候補/候補.md")).status, 201);
+  assert.equal((await createNote(project.id, "_tasks/_candidates/候補.md")).status, 201);
   const created = await itemOf(project.id, "候補.md");
   assert.deepEqual(stateOf(created), ["open", null]);
   assert.ok(created?.events.every((e) => !old.eventIds.includes(e.id)));
@@ -61,7 +61,7 @@ test("外で消しただけでは残りを消さない。同じパスにノー�
 
   // フォルダを作ったときは、その中の残りも引き継がない（あとで外から置いた候補も、前の状態・記録にならない）
   const inFolder = await leaveLeftover(project.id, "中の候補", "見出し");
-  assert.equal((await createNote(project.id, "タスク/タスク候補/見出し", true)).status, 201);
+  assert.equal((await createNote(project.id, "_tasks/_candidates/見出し", true)).status, 201);
   assert.equal((await proposalOf(inFolder.proposal)).status, "stale");
   fs.writeFileSync(path.join(await candidateDir(project.id), "見出し", "中の候補.md"), "");
   const placed = await itemOf(project.id, "見出し/中の候補.md");
@@ -75,7 +75,7 @@ test("タスク候補の中で動かすと、行き先の残りは消し、動�
   const mover = await add(project.id, "動かす");
   await setState(project.id, "動かす.md", "done");
   const own = propose(project.id, "動かす.md");
-  assert.equal((await moveNote(project.id, "タスク/タスク候補/動かす.md", "タスク/タスク候補/行き先.md")).status, 200);
+  assert.equal((await moveNote(project.id, "_tasks/_candidates/動かす.md", "_tasks/_candidates/行き先.md")).status, 200);
   const moved = await itemOf(project.id, "行き先.md");
   assert.deepEqual(stateOf(moved), ["done", null]);
   assert.equal(moved?.events[0]?.id, mover.events[0]?.id);
@@ -87,7 +87,7 @@ test("タスク候補の中で動かすと、行き先の残りは消し、動�
   const oldInFolder = await leaveLeftover(project.id, "案", "新");
   await add(project.id, "案", "旧");
   await setState(project.id, "旧/案.md", "done");
-  assert.equal((await moveNote(project.id, "タスク/タスク候補/旧", "タスク/タスク候補/新")).status, 200);
+  assert.equal((await moveNote(project.id, "_tasks/_candidates/旧", "_tasks/_candidates/新")).status, 200);
   const inFolder = await itemOf(project.id, "新/案.md");
   assert.deepEqual(stateOf(inFolder), ["done", null]);
   assert.deepEqual(inFolder?.events[0]?.detail, { kind: "added", path: "旧/案.md" });
@@ -99,7 +99,7 @@ test("タスク候補のフォルダの外から動かし入れると、その�
   const { project, createNote, moveNote, itemOf, leaveLeftover, proposalOf, stateOf } = setupLeftovers();
   const old = await leaveLeftover(project.id, "メモから");
   await createNote(project.id, "メモ/メモから.md");
-  assert.equal((await moveNote(project.id, "メモ/メモから.md", "タスク/タスク候補/メモから.md")).status, 200);
+  assert.equal((await moveNote(project.id, "メモ/メモから.md", "_tasks/_candidates/メモから.md")).status, 200);
   const moved = await itemOf(project.id, "メモから.md");
   assert.deepEqual(stateOf(moved), ["open", null]);
   assert.ok(moved?.events.every((e) => !old.eventIds.includes(e.id)));
@@ -110,7 +110,7 @@ test("ほかのプロジェクトから運ぶと、行き先の残りを引き�
   const { project, other, add, createNote, moveNote, itemOf, leaveLeftover, proposalOf, stateOf } = setupLeftovers();
   const old = await leaveLeftover(other.id, "運ぶ");
   const mover = await add(project.id, "運ぶ");
-  assert.equal((await moveNote(project.id, "タスク/タスク候補/運ぶ.md", "タスク/タスク候補/運ぶ.md", other.id)).status, 200);
+  assert.equal((await moveNote(project.id, "_tasks/_candidates/運ぶ.md", "_tasks/_candidates/運ぶ.md", other.id)).status, 200);
   const carried = await itemOf(other.id, "運ぶ.md");
   assert.deepEqual(stateOf(carried), ["open", null]);
   assert.deepEqual(carried?.events.map((e) => [e.actor, e.created_at, e.detail]), mover.events.map((e) => [e.actor, e.created_at, e.detail]));
@@ -119,7 +119,7 @@ test("ほかのプロジェクトから運ぶと、行き先の残りを引き�
 
   const outside = await leaveLeftover(other.id, "外から");
   await createNote(project.id, "メモ/外から.md");
-  assert.equal((await moveNote(project.id, "メモ/外から.md", "タスク/タスク候補/外から.md", other.id)).status, 200);
+  assert.equal((await moveNote(project.id, "メモ/外から.md", "_tasks/_candidates/外から.md", other.id)).status, 200);
   assert.deepEqual(stateOf(await itemOf(other.id, "外から.md")), ["open", null]);
   assert.equal((await proposalOf(outside.proposal)).status, "stale");
 });

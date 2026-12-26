@@ -68,8 +68,9 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
       return;
     }
     if (!verdict.ok) {
-      if (!move) return dropGated(shell, chatId, run, effect, verdict);
-      return verdict.keep ? keep(verdict.reason) : void shell.dispatch(chatId, { type: "reserved_dropped", notice: verdict.notice });
+      if (!move) return verdict.hold && !effect.fresh ? holdGated(shell, chatId, run, effect, verdict) : dropGated(shell, chatId, run, effect, verdict);
+      // いまは送れないだけの予約も、頼む文を残して人が送り直せるようにする
+      return verdict.keep || verdict.hold ? keep(verdict.reason) : void shell.dispatch(chatId, { type: "reserved_dropped", notice: verdict.notice });
     }
   }
   let prepared: Awaited<ReturnType<typeof followupPrompt>>;
@@ -126,6 +127,15 @@ function dropGated(shell: RunShell, chatId: number, run: ChatRun, effect: Extrac
   }
   recordEvent(shell.deps.store, run, { type: "notice", message: verdict.notice });
   shell.dispatch(chatId, { type: "prepared", next: "send_next" });
+  if (effect.from === "user") throw new Conflict(verdict.notice);
+}
+
+/** いまは送れないだけの印のある行を、送信待ちの先頭に戻し、送信待ちを止めて知らせる（送れるようになったら、利用者が再開する） */
+function holdGated(shell: RunShell, chatId: number, run: ChatRun, effect: Extract<Effect, { do: "start_turn" }>, verdict: Extract<QueueGateCheck, { ok: false }>): void {
+  // 戻してから止める（逆だと、戻すまでの間は送信待ちが空で、止めた印が残らないことがある）
+  shell.dispatch(chatId, { type: "queue_restore_head", item: effect.item! });
+  shell.dispatch(chatId, { type: "set_paused", paused: true });
+  recordEvent(shell.deps.store, run, { type: "notice", message: verdict.notice });
   if (effect.from === "user") throw new Conflict(verdict.notice);
 }
 

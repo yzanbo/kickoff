@@ -1,13 +1,13 @@
-# 画面の土台（`src/foundation/ui`）
+# 画面の土台
 
-画面の部品と仕組み（2 つ以上の機能が使い、機能の言葉・型・クラス名を持たない）。CSS・Markdown は `styles/`・`markdown/` の AGENTS.md、App・起動・ステータスバーは `@/app/renderer/`。
+部品と仕組み（2 つ以上の機能が使い、機能の言葉・型・クラス名を持たない）。CSS・Markdown は `styles/`・`markdown/` の AGENTS.md、App・起動・ステータスバーは `@/app/renderer/`。
 
 ## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
 - `query/`: `useQuery`（1 つの部品だけが読む値）。`api/`: `client(contract)`（呼び手は各機能の `ui/api.ts`・`ui/api/`。束ねない）・`serverApi`（接続の状態）・SSE の `useServerConnection`・`useServerEvent` / `onServerEvent`
 - `storage/`: `defineSettings(機能, {…})`（機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`writeSettingAfter`・`draftText`
 - `navigation/`: ルーター `router`（`useRoute`）・`open`（部品は `openScope`）・別ウィンドウ `popout`・`popoutDock`・`openPopouts`・`windowId`・`windowPlace`・`windowBus`・`windowRequests`・`mainWindow`・`navigationHistory`・`openRequest`
-- `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
+- `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）。名前の読み替え `pathNames`
 - `kit/`: `IconButton`・`useCopied`・`useRovingList`・`useTree`・`useDragSize`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・`reveal`・`drawio/`
 - `hooks/`: 共有の hook（`AGENTS.md`。effect を書く前に探す）
 - `lib/`（`keys`・`overlays`・`time`・`textFind`・`desktopApp`・`download`・`loadOnce`）・`document/`（`AGENTS.md`）・`workplace/`（`worktreeSource`・`listWorkplaceFiles`）・`external/`・`code/`（`useCodeMirror`・`CodeSelection`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`。React の値を使わない見張りは `start`、使うときだけ `useEffect`・`openAppDialog`/`closeAppDialog`・`statusBarItems`・`draftCleanup`）・`testing/`

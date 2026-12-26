@@ -23,7 +23,9 @@ export const implWorkplaceSchema = z
   .object({ kind: z.enum(TASK_WORKPLACE_KINDS), worktree_path: folderPath.nullable() })
   .refine((w) => (w.kind === "worktree") === (w.worktree_path !== null), "作業場所の指定が正しくありません");
 
-export const newTaskSchema = z.union([z.object({ name }).strict(), z.object({ from_candidate: repoPath }).strict()]);
+/** タスクの置き場のフォルダが消えていても、新しく作る */
+const createFolder = z.boolean().optional();
+export const newTaskSchema = z.union([z.object({ name, create_folder: createFolder }).strict(), z.object({ from_candidate: repoPath, create_folder: createFolder }).strict()]);
 export const taskPatchSchema = z.object({
   state: z.enum(TASK_STATES).optional(),
   via: z.enum(TASK_MOVE_VIAS).optional(),
@@ -64,9 +66,9 @@ export const newViewpointSchema = z.object({ text, part: z.enum(REVIEW_PARTS).op
 export const viewpointPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional() });
 export const newRefSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1).max(TASK_REF_TARGET_MAX), memo: text.nullable().optional() });
 export const refPatchSchema = z.object({ memo: text.nullable() });
-export const newCandidateSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional(), numbered: z.boolean().optional() });
+export const newCandidateSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional(), numbered: z.boolean().optional(), create_folder: createFolder });
 export const candidateMoveSchema = z.object({ path: repoPath, title: name });
-export const newCandidateFolderSchema = z.object({ heading: repoPath, numbered: z.boolean().optional() });
+export const newCandidateFolderSchema = z.object({ heading: repoPath, numbered: z.boolean().optional(), create_folder: createFolder });
 export const candidateFolderRenameSchema = z.object({ heading: repoPath, name });
 export const candidatePatchSchema = z.object({ path: repoPath, state: z.enum(CANDIDATE_STATES), cancel_reason: reason.optional() });
 export const proposalAnswerSchema = z.object({ cancel_reason: reason.optional() });

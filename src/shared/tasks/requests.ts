@@ -9,6 +9,9 @@ export const staleRequestNotice = (task: number | null): string => `${task === n
 /** いまの依頼だが、送る直前の確かめ（実装後レビューのつながり・作業場所など）に合わなかった依頼（reason = 合わなかったわけ） */
 export const droppedRequestNotice = (task: number, reason: string): string => `${formatTaskNumber(task)} の依頼を、送信待ちから外しました（${reason}）`;
 
+/** いまは送れないだけの依頼（送信待ちに戻して止める。reason = 送れないわけ） */
+export const heldRequestNotice = (task: number, reason: string): string => `${formatTaskNumber(task)} の依頼を送らずに、送信待ちを止めました。${reason}`;
+
 /** 新しく送った依頼が、送る直前の照らし合わせで古くなっていたとき（409。送信待ちには入れない） */
 export const STALE_REQUEST_REASON = "頼んだあとでタスクの状態か依頼が変わったため、送れません。もう一度頼んでください";
 

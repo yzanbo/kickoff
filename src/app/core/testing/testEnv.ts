@@ -193,6 +193,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
     },
     trash: { now: () => f.trashClock.now, installCommand: false, projectOfPath: (origin, projects) => projects.find((p) => origin === p.repo_path || origin.startsWith(`${p.repo_path}/`))?.id ?? null },
     notes: { defaultDir: f.noteFake.defaultDir },
+    folderMove: { scope: "devOnly" },
     attachments: { dir: tempDir() },
     voice: {
       engines: {

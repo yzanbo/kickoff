@@ -5,6 +5,7 @@ import { useOpen } from "@/foundation/ui/navigation/openScope";
 import { knownChat, useOptionalChatScreen } from "@/features/chat/ui";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import { formatDayTime } from "@/foundation/ui/lib/time";
+import { pathNaming } from "@/foundation/ui/pathNames";
 import { cx } from "@/foundation/ui/lib/cx";
 import { AttachmentCard } from "./AttachmentCard";
 import { ATTACHMENT_CARDS, type ChipAttachment, type FileChip } from "./attachmentCards";
@@ -71,7 +72,7 @@ function FileAttachmentChip({
   const viewer = useAttachmentViewer(at >= 0 ? siblingImages : src ? [{ src, name: attachment.name, uploadId: saved?.id }] : []);
   const fileMenu = useFileMenu();
   const index = Math.max(0, at);
-  const text = ATTACHMENT_CARDS.file(attachment, { clock: formatDayTime, uploading });
+  const text = ATTACHMENT_CARDS.file(attachment, { clock: formatDayTime, naming: pathNaming, uploading });
   return (
     <AttachmentCard
       className={cx("file-attachment", uploading && "uploading")}
@@ -121,7 +122,7 @@ function NoteAttachmentChip({ attachment, onRemove }: { attachment: NoteAttachme
   const screen = useOptionalChatScreen();
   const open = useOpen();
   const chat = screen && !onRemove ? knownChat(screen.chatId) : undefined;
-  const text = ATTACHMENT_CARDS.note(attachment, { clock: formatDayTime });
+  const text = ATTACHMENT_CARDS.note(attachment, { clock: formatDayTime, naming: pathNaming });
   return (
     <AttachmentCard
       className="note-attachment"

@@ -60,7 +60,7 @@ export function reservedWork(shell: RunShell, { rowOf, statusOf, closing }: Rese
       const gate = item.gate ? shell.queueGateOf(item.gate.kind) : undefined;
       const verdict = await gate?.check(chat, item, { when: "before_move", worktree_path: move.to.path });
       if (stopped()) return cut("", null);
-      if (verdict?.ok === false && !verdict.keep) return { how: "stale", notice: verdict.notice };
+      if (verdict?.ok === false && !verdict.keep && !verdict.hold) return { how: "stale", notice: verdict.notice };
       await mover.run(chat, move, {
         signal,
         save,

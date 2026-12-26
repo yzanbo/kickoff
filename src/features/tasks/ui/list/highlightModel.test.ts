@@ -16,7 +16,7 @@ test("highlightedTaskNumbers: 中央と右の欄で別のタスクなら両方�
     makeChat(2, { task: makeChatTask(1) }),
     makeChat(3, { parent_chat_id: 2, task: makeChatTask(2) }),
     makeChat(4, { parent_chat_id: 2, task: makeChatTask(1, "inherited") }),
-    makeChat(5, { note_path: "タスク/0007_x/メモ.md", task: makeChatTask(7, "file") }),
+    makeChat(5, { note_path: "_tasks/0007_x/メモ.md", task: makeChatTask(7, "file") }),
     makeChat(6),
   ];
   assert.deepEqual([...highlightedTaskNumbers(chats, 1)].sort((a, b) => a - b), [1, 2, 7]);

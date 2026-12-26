@@ -24,7 +24,7 @@ function setupWorkers() {
   const rootDir = tempDir();
   const project = store.projects.create({ name: "p", repo_path: tempDir(), provider: "claude" });
   const events: BusEvent[] = [];
-  const notes: TaskNotes = { dirOf: (p) => path.join(rootDir, p.name), create: async () => undefined, move: async () => undefined, trash: async () => "", watch: () => undefined };
+  const notes: TaskNotes = { dirOf: (p) => path.join(rootDir, p.name), create: async () => undefined, move: async () => undefined, trash: async () => "", watch: () => undefined, ensureFolder: async () => undefined };
   const noopLog: Log = { info: () => undefined, warn: () => undefined, error: () => undefined };
   const workplace = createTaskWorkplaceResolver({
     directChatIdsOf: (taskId) => service.links.directChatIdsOf(taskId),

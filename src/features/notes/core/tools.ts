@@ -105,7 +105,7 @@ export function openNoteToolGroup(d: NoteToolDeps): AiToolGroup {
   return {
     server: "kickoff_chat",
     order: 40,
-    instructions: ["open_note は、このプロジェクトのノート（ノートのフォルダの .md・.html）か、共通のノート（scope: common）を Kickoff の画面に開く。path はノートのフォルダ（共通のノートなら共通のノートのフォルダ）からの相対パスか、その中の絶対パス。"],
+    instructions: ["open_note は、このプロジェクトのノート（ノートのフォルダの .md・.html）か、共通のノート（scope: common）を Kickoff の画面に開く。path はノートのフォルダ（共通のノートなら共通のノートのフォルダ）からの相対パスか、その中の絶対パス。どちらも、画面の名前（「_タスク」など）ではなく本当の名前（`_tasks` など。システムプロンプトの「ノート」の節にある）で書く。"],
     open: ({ chatId }) => [
       defineAiTool({
         server: "kickoff_chat",
@@ -117,7 +117,7 @@ export function openNoteToolGroup(d: NoteToolDeps): AiToolGroup {
           const { project, dir, rel } = noteTarget(d, chatId, { scope: input.scope }, input.path, "開けません");
           if (!noteExtensionOf(rel)) throw new Error(`${rel} はノート（.md・.markdown・.html・.htm）ではありません`);
           const stat = await fs.stat(path.join(dir, rel)).catch(() => null);
-          // 見つからなければ、上の機能が登録した探し方で探し直す（tasks なら、名前を変える前・「タスク/」へ移す前のタスクのフォルダの場所でも開ける）
+          // 見つからなければ、上の機能が登録した探し方で探し直す（tasks なら、名前を変える前・`_tasks/` へ移す前のタスクのフォルダの場所でも開ける）
           const moved = stat?.isFile() ? null : await d.relocation.findFile(project, rel);
           if (!stat?.isFile() && moved === null) throw new Error(`ノート ${rel} が見つかりません（ノートのフォルダ: ${dir}）`);
           const opened = moved?.path ?? rel;
@@ -138,7 +138,7 @@ export function moveNoteToolGroup(d: NoteToolDeps): AiToolGroup {
     server: "kickoff_chat",
     order: 61,
     instructions: [
-      "move_note は、このプロジェクトのノート（ノートのフォルダの .md・.html とフォルダ）か、共通のノート（scope: common）の名前を変える・別のフォルダへ移す。行き先に同じ名前があれば断る（上書きしない）。拡張子は変えられない。ノートの名前の変更・移動は Bash の mv ではなく必ずこれを使う（mv だとノートのチャットとのつながりが切れる）。",
+      "move_note は、このプロジェクトのノート（ノートのフォルダの .md・.html とフォルダ）か、共通のノート（scope: common）の名前を変える・別のフォルダへ移す。行き先に同じ名前があれば断る（上書きしない）。拡張子は変えられない。Kickoff が決まった名前で使うフォルダそのもの（システムプロンプトの「ノート」の節にある「動かせない」もの）も断る（中のものは動かせる）。ノートの名前の変更・移動は Bash の mv ではなく必ずこれを使う（mv だとノートのチャットとのつながりが切れる）。",
       "共通のノートとこのプロジェクトのノートの間でも移せる（from と to の片方を共通のノートのフォルダの中の絶対パスにする）。そのノートのチャットも移った先へ移る。ノートのチャット（か、その子チャット）が作業中なら断られる（このチャット自身がそのノートのチャットなら、いまは移せない）。",
       "共通のチャットからは、project（from のノートのプロジェクト）・to_project（移す先のプロジェクト。省くと from と同じ）で、利用者のプロジェクトのノートも動かせる（ほかのプロジェクトへの書き込みなので、利用者の設定によっては承認を聞く）。",
     ],

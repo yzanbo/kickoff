@@ -187,9 +187,21 @@ export function createRecordingStore(db: DatabaseSync) {
       many("WHERE state IN ('recording', 'processing', 'diarizing') AND place = ? AND project_id IS ? AND note_path = ? ORDER BY id DESC", place.kind, projectIdOf(place), notePath),
     /** その置き場所の録音（動かしたノート・音声の付け替えで、パスの前の部分で探す） */
     inPlace: (place: MeetingRecordingPlace): RecordingRow[] => many("WHERE place = ? AND project_id IS ? ORDER BY id", place.kind, projectIdOf(place)),
-    /** Kickoff の中でノートを動かした（置き場所・ノートのパス・音声の名前を付け替える） */
+    /** その置き場所の、フォルダ folder の中のノート（録音を始めている途中のものは、ノートがまだないことがあるので入れない。同じノートの録音は 1 つにまとめる） */
+    notesIn: (place: MeetingRecordingPlace, folder: string): { note_path: string; trashed: boolean }[] =>
+      (
+        db
+          .prepare("SELECT note_path, MIN(trashed) AS trashed FROM meeting_recordings WHERE place = ? AND project_id IS ? AND state <> 'recording' AND substr(note_path, 1, length(?)) = ? GROUP BY note_path ORDER BY note_path")
+          .all(place.kind, projectIdOf(place), `${folder}/`, `${folder}/`) as { note_path: string; trashed: number }[]
+      ).map((r) => ({ note_path: r.note_path, trashed: r.trashed === 1 })),
+    /** ノート（かフォルダ）をゴミ箱に入れた印を付ける・外す（フォルダなら中のノートの録音すべて） */
+    setTrashed: (place: MeetingRecordingPlace, path: string, on: boolean) =>
+      void db
+        .prepare(`UPDATE meeting_recordings SET trashed = ?, updated_at = ${NOW} WHERE place = ? AND project_id IS ? AND (note_path = ? OR substr(note_path, 1, length(?)) = ?)`)
+        .run(bit(on), place.kind, projectIdOf(place), path, `${path}/`, `${path}/`),
+    /** Kickoff の中でノートを動かした（動かせたなら、あるので、ゴミ箱に入れた印も外す。置き場所・ノートのパス・音声の名前を付け替える） */
     relocate(id: number, place: MeetingRecordingPlace, notePath: string, audioFiles: StoredAudioFile[]): void {
-      db.prepare(`UPDATE meeting_recordings SET project_id = ?, place = ?, note_path = ?, audio_files = ?, updated_at = ${NOW} WHERE id = ?`).run(
+      db.prepare(`UPDATE meeting_recordings SET project_id = ?, place = ?, note_path = ?, audio_files = ?, trashed = 0, updated_at = ${NOW} WHERE id = ?`).run(
         projectIdOf(place),
         place.kind,
         notePath,

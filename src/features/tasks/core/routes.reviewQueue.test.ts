@@ -71,7 +71,7 @@ test("投入時照合: アーカイブ・別タスク・file 由来と子孫・�
   // 別タスク（n）に紐づいたチャットは otherTask には拒否される
   assert.match(errorOf(await reviewChat(otherTask, { chat_id: wtMainChat.id, text: "見て" })), /紐づいていない/);
 
-  const noteFolder = `タスク/${(await detail(otherTask)).task.folder}/メモ.md`;
+  const noteFolder = `_tasks/${(await detail(otherTask)).task.folder}/メモ.md`;
   const fileChat = store.chats.create({ project_id: projectId, provider: "claude", title: "ノート", status: "completed", note_path: noteFolder });
   const fileChild = store.chats.create({ project_id: projectId, provider: "claude", title: "ノートの子", status: "completed", parent_chat_id: fileChat.id });
   const fileGrandChild = store.chats.create({ project_id: projectId, provider: "claude", title: "ノートの孫", status: "completed", parent_chat_id: fileChild.id });

@@ -26,13 +26,14 @@ export function followNotes(k: Pick<Kernel, "bus" | "clock" | "log">, { notes, s
   notes.onMoved((e) => structure.noteMoved(e));
   notes.onMovedAcross((e) => structure.noteMovedAcross(e));
   notes.onTrashed((e) => structure.noteTrashed(e));
-  // 番号付きのタスクのフォルダとタスクの置き場は、ほかのプロジェクトへ移さない（タスク候補は移せる）
+  // 番号付きのタスクのフォルダは、ほかのプロジェクトへ移さない（タスク候補は移せる）
   notes.addTransferGuard((source, from, target) => transferRefusalOf(from, source, target));
-  // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
+  // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）。
+  // 番号のないパスも、前の Kickoff の名前（タスク候補など）ならいまの名前で探す
   notes.addRelocator(async (project, path) => {
-    if (numberedFolderOf(path) === null) return null;
-    await service.sync(project);
-    return { reason: "同じ番号のタスクのフォルダ", paths: relocatedTaskPaths(path, (number) => service.tasks.get(project.id, number)?.folder ?? null) };
+    const numbered = numberedFolderOf(path) !== null;
+    if (numbered) await service.sync(project);
+    return { reason: numbered ? "同じ番号のタスクのフォルダ" : "名前の変わったタスクの置き場", paths: relocatedTaskPaths(path, (number) => service.tasks.get(project.id, number)?.folder ?? null) };
   });
   // Kickoff の外（Finder・AI のシェル）でタスクの置き場が変わったら、読み直してフォルダの名前を覚え直す（続けて届く知らせはまとめる）
   const timers = new Map<number, TimerHandle>();

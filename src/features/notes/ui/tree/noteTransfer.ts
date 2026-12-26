@@ -1,7 +1,7 @@
 // ノート・フォルダを別の欄（共通のノート・ほかのプロジェクト・同じプロジェクトの AI に見せないノート）へ動かす（ドラッグと右クリックの「〜へ移す」で共通。
 // ふつうのノートどうしはノートのチャットもコアが一緒に移す。置き場をまたぐときは確かめてから: 入れるときはノートのチャットがあれば扱いを、出すときは AI が読めるようになることを）
 import { errorMessage } from "@shared/foundation/errors";
-import { baseName } from "@shared/foundation/path";
+import { pathTitle } from "@/foundation/ui/pathNames";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { areaField, NOTE_CHATS_CHOICE_REQUIRED, type HideNoteChats } from "@shared/notes/areas";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
@@ -18,14 +18,14 @@ import { followMovedNote } from "./useNoteActions";
 const confirmShow = (paths: readonly string[]) =>
   confirm({
     title: "AI が読めるようになります",
-    message: `${paths.map((p) => `「${baseName(p)}」`).join("")}をふつうのノートへ移すと、Kickoff のチャットの AI が読めるようになります（チャットに添付・引用もできるようになります）。`,
+    message: `${paths.map((p) => `「${pathTitle(p, "ai_hidden")}」`).join("")}をふつうのノートへ移すと、Kickoff のチャットの AI が読めるようになります（チャットに添付・引用もできるようになります）。`,
     confirmLabel: "ふつうのノートへ移す",
   }).then(Boolean);
 
 /** 入れるノートにノートのチャットがあったときに扱いを聞く（初めは一緒にゴミ箱へ。やめたら null） */
 async function askNoteChats(path: string): Promise<HideNoteChats | null> {
   const picked = await confirm({
-    title: `「${baseName(path)}」にはノートのチャットがあります`,
+    title: `「${pathTitle(path)}」にはノートのチャットがあります`,
     message: `${AI_HIDDEN_NOTES_LABEL}にはノートのチャットを置けないので、チャットをノートから外します。ゴミ箱へ入れたチャットは ${TRASH_KEEP_DAYS} 日のうちなら戻せます（戻すとふつうのチャット）。ふつうのチャットとして残すと、会話に入ったノートの中身はそのまま残り、そのチャットの AI から読めます。`,
     select: {
       label: "ノートのチャット",

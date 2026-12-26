@@ -13,7 +13,7 @@ import type { CommonNotes } from "./commonNotes";
 import type { NoteService } from "./service";
 
 export interface NoteTransferDeps {
-  notes: Pick<NoteService, "move" | "moveAcross">;
+  notes: Pick<NoteService, "move" | "moveAcross" | "movableFiles" | "refuseTarget">;
   store: Pick<ChatStoreDeps, "chats" | "projects">;
   occupiedBy(chatId: number): Occupied | null;
   /** 移すチャットをまとめて作業中に数えている間に行う（chat の run/idle.ts） */
@@ -65,6 +65,9 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
       (chatId) => d.occupiedBy(chatId),
       `「${from}」のノートのチャット（か、その子チャット）が作業中なので、ほかの欄へ動かせません。終わってから（または中断してから）動かしてください`,
     );
+    // 守りが断るなら、予約だけが消えないように、取りやめる前に断る
+    await d.notes.movableFiles(source, from, "notes");
+    d.notes.refuseTarget(target, given, "notes");
     // 作業場所を移す予約は、人が動かすなら先に取りやめる（始める前の空のチャットはゴミ箱へ入るので、移すものを数え直す）。AI が動かすときは、ファイルを動かす前に断る
     if (by === "user") await d.clearReservations(source.id, from);
     else for (const id of ids) d.requireNoReservation(id, "ほかの欄へ移動");

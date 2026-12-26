@@ -16,7 +16,7 @@ import { CoreProcess, type HostHandlers } from "./coreProcess";
 import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELPER, RECORDER_HELPER, DIARIZER_HELPER } from "./environment";
 import { logsDir } from "./logs";
 import { safeStorageCipher } from "./secretCipher";
-import { restoreLatestBackup, type RestoreGate } from "./restoreInUse";
+import { rerunCore, restoreLatestBackup, type RestoreGate, type RestoreInUseDeps } from "./restoreInUse";
 import { askSheet, type SheetQuestion } from "./sheet";
 import { askStartFailure } from "./startFailureAsk";
 import { startupLog } from "./startupLog";
@@ -62,6 +62,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
       recorderHelper: RECORDER_HELPER,
       diarizerHelper: DIARIZER_HELPER,
       hostPid: process.pid,
+      packaged: app.isPackaged,
       logsDir: logsDir(),
       hostStartedAt: performance.timeOrigin,
       recoveredReason,
@@ -93,10 +94,12 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
 
 /** コアの状態の知らせの操作（IPC の core。foundationPart.ts の coreDesktop） */
 export function coreIpcHandlers(core: CoreProcess, restoreGate: RestoreGate): IpcHandlers["core"] {
+  const deps: RestoreInUseDeps = { core, gate: restoreGate, ask: askSheet, stopChildApps: () => stopChildElectronApps(CHILD_APPS_WAIT_MS, hostPlatform, desktopPlatform) };
   return {
     state: () => ({ state: core.state }),
     restart: () => core.restart(),
     wait: () => core.wait(),
-    restoreBackup: () => restoreLatestBackup({ core, gate: restoreGate, ask: askSheet, stopChildApps: () => stopChildElectronApps(CHILD_APPS_WAIT_MS, hostPlatform, desktopPlatform) }),
+    restoreBackup: () => restoreLatestBackup(deps),
+    rerun: () => rerunCore(deps),
   };
 }

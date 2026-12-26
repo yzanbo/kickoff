@@ -5,7 +5,7 @@
 ## 一覧とタスク候補・1 件の画面
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| TSK-001 | ツールパネルの「タスク」（ノートの「タスク/番号_名前」と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
+| TSK-001 | ツールパネルの「タスク」（ノートの `_tasks/番号_名前`と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
 | TSK-002 | 「タスク」「タスク候補」のタブ（いつも出す・検索中は両方の結果・見えていないタブに印。`docs/task-screen.md`）。タスクは大グループの見出し（空でも出す。完了・取消ははじめ畳む）の下に状態の小見出しを流れの順（完了確認・完了・取消は行を直に）。行に番号・進み・確かめのベル・取消の理由 | tasks | T:boardModel,taskScreenModel,taskTabsModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
@@ -40,7 +40,7 @@
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
 | TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前の親のないチャットをつなぐ・同じ番号は除く・DB に入れられなければフォルダ名を戻す）。控えを読めない・新しすぎるときは行に出して確かめ、印の状態で取り込む（読めない控えは別名で残し、新しすぎる控えは書き直さない）。起動時に前の版の控えを書き直す | tasks | T:importing,routes.imports,routes.backupVersions,backup,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
-| TSK-035 | 仕様・実装後のレビュー確認の枠に、その側のいちばん新しい「仕様レビュー N 回目.md」「実装後レビュー N 回目.md」を開くリンク | tasks | T:fileTreeModel,tasks/names,nextActionModel,M |
+| TSK-035 | 仕様・実装後のレビュー確認の枠に、その側のいちばん新しいレビューのファイル（`spec-review-N`・`impl-review-N`）を開くリンク | tasks | T:fileTreeModel,tasks/names,nextActionModel,M |
 | TSK-036 | AI が人の番・完了・取消へ移した作業の完了の通知に「タスク 0095 を実装後レビュー待ちにしました」、ステップ作成で書いて止めたら「…のステップを書きました」（Mac だけ） | tasks | T:turnNotes,tasks/tools,notifications/routes |
 | TSK-037 | ステップは実装 N・修正 N のリスト（作った順・最後に使ったものだけ開く・進みはいまのリスト。ステップ作成へ入るとチェックのあるリストなら次を作り、実装中・修正中へ入ると確定して完了条件を補う） | tasks | T:tasks/steps,routes.stepLists,stepListModel,stepSectionModel,tasks/tools,backupSteps,migrations.v25,M |
 | TSK-038 | 一覧の行の進みは状態で決まるもの（レビュー中は観点・仕様レビュー修正中は直す指摘・ほかはいまのリスト（実装・修正の作業中は同じ種類のときだけ）。仕様作成・仕様レビュー確認と修正済み・設計・実装待ちは出さない）を数え、乗せた文で何かを言う。割合の青は `docs/task-progress.md` | tasks | T:tasks/steps,taskRowModel,routes.stepLists,routes.findings,M |
@@ -69,5 +69,5 @@
 | TSK-048 | 実装場所の記録（DB・控え・古いタスクの補完）。実装側の頼むボタン（予約は移ったあと）とステップ作成を通った実装中・修正中への移しで上書きし、AI が直に入るときは確かめられる記録を残す。AI に場所を伝え、チャットで頼まれて違う場所で始めるときは移るかを聞かせる。頼む先の行の［実装の作業場所をここにする］ | tasks | T:tasks/workplace,routes.start,routes.implWorkplace,routes.imports,tools.implWorkplace,migrations.v23 |
 | TSK-066 | チャットが使ったワークツリーのブランチをタスクに記録する（離れても残り、控えにも書く） | tasks | T:recordModel,branches/reads,taskBranches,backup,migrations.v46 |
 | TSK-049 | 頼むボタンの依頼にタスクの行 ID と番号の印（押すたびに新しい番号。人の移しとチャットの入れ替えで消す）を付け、送る直前に行 ID・番号か状態（実装後レビューは実装場所も）が合わない依頼（取り込み直す前の行・前の印も）は送信待ちから外して知らせる。送信待ちから消すと作業を頼まれたチャットを空にする（回は送るとき） | tasks | T:routes.requests,routes.reviewQueue,routes.queueGate,queueGate,start.inChat,queueOps,M |
-| TSK-067 | 設計: ［設計を頼む］で設計中、AI が書き終えると設計確認（「設計/設計.md」 と、番号の印を付けた仕様書。枠から両方を開く）、［実行する］で実装へ。設計中を指定し直した AI のチャットが作業を引き継ぐ | tasks | T:tasks/promptRules,tasks/names,fileTreeModel,aiTextTables,routes.design,tools.locks,workerEdits,routes.stoppedWork,backup,migrations.v47,M |
+| TSK-067 | 設計: ［設計を頼む］で設計中、AI が書き終えると設計確認（「_design/design.md」 と、番号の印を付けた仕様書。枠から両方を開く）、［実行する］で実装へ。設計中を指定し直した AI のチャットが作業を引き継ぐ | tasks | T:tasks/promptRules,tasks/names,fileTreeModel,aiTextTables,routes.design,tools.locks,workerEdits,routes.stoppedWork,backup,migrations.v47,M |
 | TSK-068 | 「次にやること」の枠: 何の作業か（すること）・いまの様子のバッジ・進み・次へ進めるボタン（全部済むと次の状態へ）を 1 か所に出し、下へ流すと 1 行に縮む | tasks | T:nextActionModel,taskNoticesModel,tasks/flow,aiText,tools.findings,M |

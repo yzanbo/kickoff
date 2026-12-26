@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { candidateMoveOf, moveTargetIn, remapFoundPaths, type CandidateMove } from "./candidateMoveModel";
 
-const inside = (rel: string) => `タスク/タスク候補/${rel}`;
+const inside = (rel: string) => `_tasks/_candidates/${rel}`;
 const movedEvent = (from: string, to: string, more: { to_project_id?: number; to_area?: "notes" | "ai_hidden" } = {}) => candidateMoveOf({ project_id: 1, path: to, moved: { from, to, to_project_id: 1, ...more } });
 
 test("candidateMoveOf: タスク候補の中で動いたら前後のパス、外・AI に見せないノートへ出た・ゴミ箱に入ったら行き先は null", () => {
@@ -18,7 +18,7 @@ test("candidateMoveOf: 関係のない知らせは null（ただの書き込み�
   assert.equal(candidateMoveOf({ project_id: 1, path: inside("a.md") }), null);
   assert.equal(movedEvent("メモ/a.md", "メモ/b.md"), null);
   assert.equal(movedEvent("メモ/a.md", inside("a.md")), null);
-  assert.equal(movedEvent("タスク/タスク候補", "タスク/前の候補"), null);
+  assert.equal(movedEvent("_tasks/_candidates", "_tasks/前の候補"), null);
   assert.equal(candidateMoveOf({ project_id: 1, path: null, trashed: inside("a.md"), area: "ai_hidden" }), null);
 });
 

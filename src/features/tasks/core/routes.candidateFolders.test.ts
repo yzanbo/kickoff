@@ -12,7 +12,7 @@ import { setup, watchTools } from "@/app/core/testing/testServer";
 function setupFolders() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
-  const candidateDir = path.join(t.noteFake.defaultDir, t.project.name, "タスク", "タスク候補");
+  const candidateDir = path.join(t.noteFake.defaultDir, t.project.name, "_tasks", "_candidates");
   const addFolder = (heading: string, numbered?: boolean) => t.api("POST /api/projects/:projectId/candidate-folders", { params: { projectId }, body: { heading, numbered } });
   const renameFolder = (heading: string, name: string) => t.api("PATCH /api/projects/:projectId/candidate-folders", { params: { projectId }, body: { heading, name } });
   const add = async (title: string, heading?: string) => (await t.api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title, heading } })).body as CandidateItem;
@@ -138,7 +138,7 @@ test("ノートの移動で、行き先のフォルダの書き方が違い、�
   const { api, projectId, add, board } = setupFolders();
   await add("案", "UI");
   await api("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: "UI/案.md", state: "done" } });
-  const at = (rel: string) => `タスク/タスク候補/${rel}`;
+  const at = (rel: string) => `_tasks/_candidates/${rel}`;
   assert.deepEqual((await api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: at("UI/案.md"), to: at("ui/案2.md") } })).body, { path: at("UI/案2.md") });
   assert.deepEqual(
     (await board()).candidates.map((i) => [i.path, i.state, i.added_by]),

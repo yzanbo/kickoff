@@ -61,7 +61,7 @@ test("いちばん大きい番号は、名前の頭と控えの両方から", ()
 
 test("タスク候補はノートの一覧と同じ順（フォルダを先に・大文字と小文字を区別しない・数は数として）", async () => {
   const root = tempDir();
-  const candidateDir = path.join(root, "タスク候補");
+  const candidateDir = path.join(root, "_candidates");
   for (const rel of ["手順10.md", "手順2.md", "b.md", "A.md", "見出し/案10.md", "見出し/案9.md"]) {
     fs.mkdirSync(path.dirname(path.join(candidateDir, rel)), { recursive: true });
     fs.writeFileSync(path.join(candidateDir, rel), "");
@@ -72,15 +72,15 @@ test("タスク候補はノートの一覧と同じ順（フォルダを先に�
 });
 
 test("タスク候補が 1 つあるかは、置き場を読んだ candidateFiles に入るかと同じ（「.」・リンク・.md 以外・名前の文字の違いは当たらない）", async () => {
-  const root = path.join(tempDir(), "タスク");
-  const candidateDir = path.join(root, "タスク候補");
+  const root = path.join(tempDir(), "_tasks");
+  const candidateDir = path.join(root, "_candidates");
   fs.mkdirSync(path.join(candidateDir, "見出し", "下"), { recursive: true });
   fs.mkdirSync(path.join(candidateDir, ".隠し"));
   for (const file of ["案.md", "が.md", "メモ.txt", "見出し/中.md", "見出し/.隠れ.md", "見出し/下/深い.MD", ".隠し/外.md"]) fs.writeFileSync(path.join(candidateDir, file), "");
   fs.symlinkSync(path.join(candidateDir, "案.md"), path.join(candidateDir, "リンク.md"));
   fs.symlinkSync(path.join(candidateDir, "見出し"), path.join(candidateDir, "リンクの見出し"));
   const { candidateFiles } = await scanTaskRoot(root);
-  const asked = ["案.md", "が.md", "が.md".normalize("NFD"), "案.MD", "メモ.txt", "見出し", "見出し/中.md", "見出し/.隠れ.md", "見出し/下/深い.MD", ".隠し/外.md", "リンク.md", "リンクの見出し/中.md", "見出し//中.md", "../タスク候補/案.md", "ない.md", ""];
+  const asked = ["案.md", "が.md", "が.md".normalize("NFD"), "案.MD", "メモ.txt", "見出し", "見出し/中.md", "見出し/.隠れ.md", "見出し/下/深い.MD", ".隠し/外.md", "リンク.md", "リンクの見出し/中.md", "見出し//中.md", "../_candidates/案.md", "ない.md", ""];
   for (const rel of asked) assert.equal(await candidateExists(root, rel), candidateFiles.includes(rel), rel);
   assert.equal(await candidateExists(path.join(tempDir(), "ない"), "案.md"), false);
 });

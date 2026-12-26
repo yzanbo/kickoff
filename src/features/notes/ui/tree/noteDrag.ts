@@ -1,5 +1,6 @@
 import { useEffect, useRef, type DragEvent, type HTMLAttributes } from "react";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
+import type { FixedReasonOf } from "./noteRowModel";
 import { parentOf } from "@/features/notes/ui/notePaths";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragKind, jsonCodec } from "@/foundation/ui/kit/drag/dragKind";
@@ -57,6 +58,8 @@ interface RowDragOptions extends DropHandlers {
   onExpand: (path: string) => void;
   /** その行をつかんだときに運ぶもの（ノートのタブの一覧で選んだ行をつかめば、選んだものすべて。省けばその行だけ） */
   dragPaths?: (node: TreeNode) => string[];
+  /** 守るフォルダの理由（守るフォルダはつかめない） */
+  fixedOf: FixedReasonOf;
 }
 
 /**
@@ -64,7 +67,7 @@ interface RowDragOptions extends DropHandlers {
  * （ファイルの行に落とすと、そのファイルのあるフォルダへ。閉じたフォルダに重ねて待つと開く）。onImport を渡せば Finder のファイル・フォルダも同じ所へ落とせる。
  * 返す `rowProps(node)` を行の要素に広げる
  */
-export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTarget, onImport, dragPaths }: RowDragOptions) {
+export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTarget, onImport, dragPaths, fixedOf }: RowDragOptions) {
   const folderOfNode = (node: TreeNode) => (node.dir ? node.path : parentOf(node.path));
   // 閉じたフォルダにドラッグを重ねて待ったら開く
   const spring = useRef<{ path: string; timer: number } | null>(null);
@@ -80,8 +83,8 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
   useEffect(() => stopSpring, []);
 
   const rowProps = (node: TreeNode): DragProps => ({
-    // 隠しファイル・隠しフォルダ（ignored）は動かさない（見るだけ）
-    draggable: !node.ignored,
+    // 隠しファイル・隠しフォルダ（ignored。見るだけ）と、守るフォルダは動かさない
+    draggable: !node.ignored && fixedOf(node.path) === null,
     onDragStart: (e) => {
       const paths = dragPaths?.(node) ?? [node.path];
       const data: NoteDragData = { projectId: section.projectId, area: section.area, paths };

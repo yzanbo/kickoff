@@ -25,6 +25,15 @@
     align-items: center;
   }
 
+  /* 守るフォルダの鍵の印（名前のすぐ右） */
+
+  .note-row-lock {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: var(--muted);
+  }
+
   /* 行の右の、会議の録音中（点滅する赤い丸）・止めたあとの続き（回る印）の印 */
 
   .note-row-mark {

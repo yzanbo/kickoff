@@ -4,6 +4,7 @@ import { test } from "vitest";
 import type { HideNoteChats, NoteArea } from "@shared/notes/areas";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { testStore } from "@/app/core/testing/testStore";
+import { noteFiles } from "./service";
 import { createNoteAreaMove, type NoteAreaMoveDeps } from "./noteAreaMove";
 
 type MoveCall = [from: string, fromArea: NoteArea, to: string, toArea: NoteArea];
@@ -23,6 +24,8 @@ function hide(deps: Partial<Pick<NoteAreaMoveDeps, "occupiedBy">> & { noteChats?
         deps.onMove?.();
         return to;
       },
+      movableFiles: async () => noteFiles("/"),
+      refuseTarget: () => {},
     },
     store,
     occupiedBy: deps.occupiedBy ?? (() => null),

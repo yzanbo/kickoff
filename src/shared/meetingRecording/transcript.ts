@@ -7,7 +7,7 @@ import { joinPath, parentPath } from "@shared/foundation/path";
 export const TRANSCRIPT_HEADING = "## 文字起こし";
 
 /** 録音のノートを入れるフォルダ（ノートのフォルダから） */
-export const RECORDING_NOTE_FOLDER = "録音";
+export const RECORDING_NOTE_FOLDER = "_recordings";
 
 /** ノートのフォルダからの音声のパス（ノートと同じフォルダ。コアの置き場と、画面の声の見本で同じ） */
 export const audioPathFor = (notePath: string, audioName: string): string => joinPath(parentPath(notePath), audioName);

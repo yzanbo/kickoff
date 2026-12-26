@@ -12,7 +12,7 @@ import { TASK_GITHUB_MISSING } from "./githubStates";
 function setupGitHubLinks(withGitHub = false) {
   const t = setup({ features: withGitHub ? ["github", "tasks"] : ["tasks"] });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const create = async (name: string) => (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } })).body.task.number as number;
   const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
   const addLink = (number: number, url: string) =>

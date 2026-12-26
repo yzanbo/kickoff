@@ -21,3 +21,6 @@ export function createSnippets(k: Kernel, deps: { projects: Pick<ProjectsApi, "r
     aiTools: [snippetToolGroup({ chatOf: deps.chatOf, projects: () => deps.projects.store.list(), projectGroups: () => deps.projects.groups.layout().groups, publish })],
   };
 }
+
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { rewriteSnippetTexts } from "./folderMove";

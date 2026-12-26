@@ -2,6 +2,7 @@
 import { noteExtensionOf, noteKindOf, type NoteKind } from "@shared/notes/kinds";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import { uniqueNoteName } from "@shared/notes/names";
+import { matchesName, type PathNaming } from "@shared/foundation/pathNames";
 import { baseName, compareNames, joinPath, parentPath } from "@shared/foundation/path";
 import type { NoteEntry } from "@shared/notes/types";
 import type { NoteArea } from "@shared/notes/areas";
@@ -83,10 +84,10 @@ export function renamedPath(path: string, dir: boolean, name: string): string {
   return joinPath(parentOf(path), dir || keepAsTyped ? name : `${name}${ext ?? ".md"}`);
 }
 
-/** 名前で絞り込んだファイル（大文字・小文字を区別しない。新しく変えた順） */
-export function filterNotes(entries: readonly NoteEntry[], query: string): NoteEntry[] {
-  const q = query.trim().toLowerCase();
-  return entries.filter((e) => !e.dir && baseName(e.path).toLowerCase().includes(q)).sort((a, b) => b.modified_at.localeCompare(a.modified_at));
+/** 絞り込んだファイル（ファイルの名前で。決まった名前のフォルダの名前でも、中のファイルが当たる。当て方は matchesName。新しく変えた順） */
+export function filterNotes(entries: readonly NoteEntry[], query: string, naming: PathNaming, area: NoteArea = "notes"): NoteEntry[] {
+  const q = query.trim();
+  return entries.filter((e) => !e.dir && matchesName(e.path, q, naming, area)).sort((a, b) => b.modified_at.localeCompare(a.modified_at));
 }
 
 /**

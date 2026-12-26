@@ -119,6 +119,15 @@ test("移ったあとに送れなければ、行を残す。送らずに外す�
   assert.deepEqual([row(), store.chats.get(id)?.worktree_path], [null, folder]);
 });
 
+test("いまは送れないだけ（hold）の予約は、移る前でも送る前でも、古い依頼として外さずに残す", async () => {
+  const { runner, id, making, runs, row, said } = await setupReserved();
+  runner.registerQueueGate({ kind: "g", check: async () => ({ ok: false, hold: true, reason: "置き場を使えません", notice: "" }) });
+  await making("実装して", { kind: "g", label: "依頼", payload: {} });
+  runs[0].finish();
+  await until(() => !runner.isBusy(id));
+  assert.deepEqual([row()?.move.stage, row()?.move.wait, row()?.move.error, said()], ["moved", "unsent", "置き場を使えません", ["はじめ"]]);
+});
+
 test("用意の途中でアプリを終える: 片付けず行も段階も変えずに抜け、起動したら動かさずに待ち、始めると先に片付ける", async () => {
   const { runner, store, approvals, providers, usage, id, making, runs, cleaned, saved, project } = await setupReserved();
   const rowId = await making();

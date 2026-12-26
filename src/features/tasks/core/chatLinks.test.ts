@@ -24,17 +24,17 @@ const line = (...chats: LinkChat[]): LinkChat[] => chats.map((c, i) => ({ ...c, 
 
 test("親のないチャットは、自分の行（task_id があれば直のつながり。null の行はタスクなし）をノートの場所より先に見る", () => {
   assert.deepEqual(resolveChatTask([chat(1)], readsOf({ 1: 10 })), { task_id: 10, link: "direct" });
-  assert.deepEqual(resolveChatTask([chat(1, { note_path: "タスク/0002_実装/実装.md" })], readsOf({ 1: 10 })), { task_id: 10, link: "direct" });
+  assert.deepEqual(resolveChatTask([chat(1, { note_path: "_tasks/0002_実装/実装.md" })], readsOf({ 1: 10 })), { task_id: 10, link: "direct" });
   assert.equal(resolveChatTask([chat(1)], readsOf({ 1: null })), null);
-  assert.equal(resolveChatTask([chat(1, { note_path: "タスク/0001_設計/設計.md" })], readsOf({ 1: null })), null);
+  assert.equal(resolveChatTask([chat(1, { note_path: "_tasks/0001_設計/設計.md" })], readsOf({ 1: null })), null);
 });
 
 test("タスクのフォルダの中のノートのチャットはファイルのつながり（タスク候補・フォルダそのもの・番号のないフォルダは除く）", () => {
-  assert.deepEqual(resolveChatTask([chat(1, { note_path: "タスク/0001_設計/設計.md" })], readsOf()), { task_id: 10, link: "file" });
-  assert.deepEqual(resolveChatTask([chat(1, { note_path: "タスク/0001_設計/図/全体.md" })], readsOf()), { task_id: 10, link: "file" });
-  assert.equal(resolveChatTask([chat(1, { note_path: "タスク/タスク候補/案.md" })], readsOf()), null);
-  assert.equal(resolveChatTask([chat(1, { note_path: "タスク/0001_設計" })], readsOf()), null);
-  assert.equal(resolveChatTask([chat(1, { note_path: "タスク/0009_取り込み待ち/a.md" })], readsOf()), null);
+  assert.deepEqual(resolveChatTask([chat(1, { note_path: "_tasks/0001_設計/設計.md" })], readsOf()), { task_id: 10, link: "file" });
+  assert.deepEqual(resolveChatTask([chat(1, { note_path: "_tasks/0001_設計/図/全体.md" })], readsOf()), { task_id: 10, link: "file" });
+  assert.equal(resolveChatTask([chat(1, { note_path: "_tasks/_candidates/案.md" })], readsOf()), null);
+  assert.equal(resolveChatTask([chat(1, { note_path: "_tasks/0001_設計" })], readsOf()), null);
+  assert.equal(resolveChatTask([chat(1, { note_path: "_tasks/0009_取り込み待ち/a.md" })], readsOf()), null);
   assert.equal(resolveChatTask([chat(1, { note_path: "メモ/0001_設計/設計.md" })], readsOf()), null);
 });
 
@@ -46,8 +46,8 @@ test("子チャット・孫チャットは、家系のいちばん上の親チ�
   assert.deepEqual(resolveChatTask(line(chat(3), chat(2), chat(1)), readsOf({ 3: 11, 2: null, 1: 10 })), { task_id: 10, link: "inherited" });
   assert.equal(resolveChatTask(line(chat(3), chat(2), chat(1)), readsOf({ 3: 11, 2: 11 })), null);
   // いちばん上がタスクのフォルダの中のノートのチャットなら、そのタスク。子チャットのノートは見ない
-  assert.deepEqual(resolveChatTask(line(chat(2), chat(1, { note_path: "タスク/0002_実装/実装.md" })), readsOf({ 2: 10 })), { task_id: 11, link: "inherited" });
-  assert.equal(resolveChatTask(line(chat(2, { note_path: "タスク/0001_設計/設計.md" }), chat(1)), readsOf()), null);
+  assert.deepEqual(resolveChatTask(line(chat(2), chat(1, { note_path: "_tasks/0002_実装/実装.md" })), readsOf({ 2: 10 })), { task_id: 11, link: "inherited" });
+  assert.equal(resolveChatTask(line(chat(2, { note_path: "_tasks/0001_設計/設計.md" }), chat(1)), readsOf()), null);
   // いちばん上までたどれない（親が見つからない）ならタスクなし
   assert.equal(resolveChatTask([chat(2, { parent_chat_id: 1 })], readsOf({ 2: 10 })), null);
 });

@@ -277,7 +277,7 @@ export function taskRoutes(d: {
     "POST /api/projects/:projectId/task-imports": { body: taskImportSchema, run: ({ projectId, body }) => imports.run(projectId, body.folders) },
     "POST /api/projects/:projectId/candidates": { body: newCandidateSchema, run: ({ projectId, body }) => structure.addCandidate(projectId, body, "user") },
     "POST /api/projects/:projectId/candidates/move": { body: candidateMoveSchema, run: ({ projectId, body }) => structure.moveCandidate(projectId, body.path, { title: body.title }, "user") },
-    "POST /api/projects/:projectId/candidate-folders": { body: newCandidateFolderSchema, run: async ({ projectId, body }) => ({ heading: await structure.folders.add(projectId, body.heading, "user", { numbered: body.numbered }) }) },
+    "POST /api/projects/:projectId/candidate-folders": { body: newCandidateFolderSchema, run: async ({ projectId, body }) => ({ heading: await structure.folders.add(projectId, body.heading, "user", { numbered: body.numbered, createFolder: body.create_folder }) }) },
     "PATCH /api/projects/:projectId/candidate-folders": {
       body: candidateFolderRenameSchema,
       run: async ({ projectId, body }) => ({ heading: await structure.folders.rename(projectId, body.heading, body.name, "user") }),

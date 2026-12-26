@@ -12,7 +12,8 @@ export type FeatureName =
   | "settings" | "palette" | "trash" | "projects" | "groups" | "ai" | "chat" | "guard" | "attachments" | "snippets" | "compact" | "subagents"
   | "childChats" | "visuals" | "remoteImages" | "providerSwitch" | "workplaceMove" | "queue" | "projectTrust" | "userView" | "notifications"
   | "files" | "aiConfig" | "git" | "worktrees" | "github" | "docker" | "database" | "notes" | "tasks" | "terminal" | "browser" | "ports" | "voice"
-  | "meetingRecording" | "devices" | "diagnostics" | "chatExpiry" | "dbBackup";
+  | "meetingRecording" | "devices" | "diagnostics" | "chatExpiry" | "dbBackup"
+  | "folderMove";
 
 /** 控えに戻したときの日時と、よけたものの名前に付ける ID（直しを流し直しても同じ結果になるよう、機能は「いま」を使わずこれを見る） */
 export interface RestoreContext {

@@ -25,6 +25,8 @@ export interface CoreInit {
   diarizerHelper: string;
   /** メインプロセスの pid（自分を守る仕組み・ポートの一覧が、メインも自分として扱う） */
   hostPid: number;
+  /** 製品版か（開発版は false） */
+  packaged: boolean;
   /** ログの場所（~/Library/Logs/<アプリ名>。コアの詰まりの記録 stalls.jsonl を書き足す） */
   logsDir: string;
   /** メインのプロセスが始まった時刻（epoch ms。起動の時刻の記録） */

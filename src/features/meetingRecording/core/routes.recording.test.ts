@@ -46,7 +46,7 @@ const readNote = async (s: Setup, notePath: string) => (await s.api("GET /api/pr
 test("録り始める: 録音のノートを作り、メインに録音のコマンドを起こしてもらい、前回の置き場所と音を覚える。録音は同時に 1 つ", async () => {
   const s = setup({ features: ["meetingRecording", "settings"] });
   const { recording } = await startRecording(s);
-  assert.match(recording.note_path, /^録音\/(\d{4}-\d{2}-\d{2} \d{2}-\d{2})\/\1\.md$/);
+  assert.match(recording.note_path, /^_recordings\/(\d{4}-\d{2}-\d{2} \d{2}-\d{2})\/\1\.md$/);
   assert.equal(recording.state, "recording");
   assert.deepEqual(recording.audio_files, [{ name: `${path.posix.basename(recording.note_path, ".md")}.m4a`, duration_ms: null }]);
   const spawned = s.meetingRecordingFake.spawned[0];

@@ -8,6 +8,7 @@ import { databaseEvents } from "@shared/database/events";
 import { dbBackupEvents } from "@shared/dbBackup/events";
 import { deviceEvents } from "@shared/devices/events";
 import { dockerEvents } from "@shared/docker/events";
+import { folderMoveEvents } from "@shared/folderMove/events";
 import { githubEvents } from "@shared/github/events";
 import { groupEvents } from "@shared/groups/events";
 import { noteEvents } from "@shared/notes/events";
@@ -52,4 +53,5 @@ export const ALL_EVENT_TABLES = [
   meetingRecordingEvents,
   deviceEvents,
   dbBackupEvents,
+  folderMoveEvents,
 ] as const;

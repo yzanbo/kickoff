@@ -2,6 +2,7 @@
 import { CHAT_EXPIRY_DAYS } from "@shared/chat/expiry";
 import type { ChatExpiryItem } from "@shared/chatExpiry/types";
 import { baseName } from "@shared/foundation/path";
+import type { PathNaming } from "@shared/foundation/pathNames";
 
 /** あと何日か。0 日は、確かめて消す組なら答え待ち、確認なしの組なら次の片付け（1 時間ごと）で入る */
 export function daysText({ kind, days_left }: Pick<ChatExpiryItem, "kind" | "days_left">): string {
@@ -18,9 +19,9 @@ export function childrenText({ descendant_ids, archived_descendants }: Pick<Chat
 }
 
 /** どこのチャットか（プロジェクトがまだ分からなければ、その分は書かない） */
-export function placeText(item: Pick<ChatExpiryItem, "note_path">, project: { name: string; archived_at: string | null } | undefined): string {
+export function placeText(item: Pick<ChatExpiryItem, "note_path">, project: { name: string; archived_at: string | null } | undefined, naming: PathNaming): string {
   const owner = project ? `${project.name}${project.archived_at === null ? "" : "（アーカイブ済み）"}` : "";
-  const note = item.note_path === null ? "" : `ノート: ${baseName(item.note_path).replace(/\.(md|html)$/i, "")}`;
+  const note = item.note_path === null ? "" : `ノート: ${naming.title(item.note_path) ?? baseName(item.note_path).replace(/\.(md|html)$/i, "")}`;
   return [owner, note].filter(Boolean).join(" ・ ");
 }
 

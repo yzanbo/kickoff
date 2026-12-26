@@ -1,4 +1,5 @@
 // 持ち主の見出しの中の「AI に見せないノート」の行の計算（件数のバッジ・探している間に開くか・移す先。純粋）
+import type { PathNaming } from "@shared/foundation/pathNames";
 import type { NoteEntry } from "@shared/notes/types";
 import { NOTE_AREA_LABELS } from "@shared/notes/areas";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
@@ -9,9 +10,9 @@ import type { NoteMoveTarget } from "./NoteListMenu";
  * 行の件数のバッジ: 探していなければ中のノート（ファイル。フォルダの中も数え、フォルダそのものと「.」で始まる隠しファイルは数えない。
  * 隠しファイルを出しているときも同じ数にする）、探していれば名前の当てはまる数。一覧がまだ届いていなければ null（0 と見分ける）
  */
-export function hiddenRowCount(entries: readonly NoteEntry[] | undefined, query: string): number | null {
+export function hiddenRowCount(entries: readonly NoteEntry[] | undefined, query: string, naming: PathNaming): number | null {
   if (!entries) return null;
-  const files = query.trim() ? filterNotes(entries, query) : entries.filter((e) => !e.dir);
+  const files = query.trim() ? filterNotes(entries, query, naming, "ai_hidden") : entries.filter((e) => !e.dir);
   return files.filter((e) => !isHiddenNotePath(e.path)).length;
 }
 

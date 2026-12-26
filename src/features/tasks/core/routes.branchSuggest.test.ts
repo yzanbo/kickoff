@@ -124,7 +124,7 @@ test("ブランチ名提案拡張: 詳細設定（model/effort/instruction）・
   const hiddenProj = store.projects.create({ name: "非公開", repo_path: tempDir(), provider: "claude" });
   store.projects.update(hiddenProj.id, { note_dir: hiddenNotesDir });
   const hiddenTask = (await api("POST /api/projects/:projectId/tasks", { params: { projectId: hiddenProj.id }, body: { name: "秘密" } })).body.task;
-  fs.writeFileSync(path.join(hiddenNotesDir, "タスク", hiddenTask.folder, "秘密.md"), "SECRET_TOKEN_12345\n");
+  fs.writeFileSync(path.join(hiddenNotesDir, "_tasks", hiddenTask.folder, "_spec", "秘密.md"), "SECRET_TOKEN_12345\n");
   provider.askReply = "secret-work";
   const hiddenRes = await api("POST /api/projects/:projectId/tasks/:number/branch-name", {
     params: { projectId: hiddenProj.id, number: hiddenTask.number },

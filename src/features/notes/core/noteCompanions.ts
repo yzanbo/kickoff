@@ -33,6 +33,8 @@ export interface NoteCompanionSource {
   of(note: NoteSpot): string[];
   /** 動かし終えたあと（どの置き場の・ファイルでもフォルダでも呼ぶ。中で受け止めて投げない: ファイルはもう動いているので、操作を失敗にしないため） */
   moved(e: NoteFollowMoved): Promise<void>;
+  /** Kickoff のゴミ箱へ入れ終えたあと（画面からでも、AI の kickoff-trash でも。フォルダなら中のものも一緒に入っている） */
+  trashed?(note: NoteSpot): void;
 }
 
 const stemOf = (p: string) => path.posix.basename(p).replace(/\.[^.]*$/, "");
@@ -100,6 +102,10 @@ export function createNoteCompanions() {
       const moved: NoteFollowMoved = { from, to, companions: pairs };
       for (const source of sources) await source.moved(moved);
       return to.path;
+    },
+    /** ゴミ箱へ入れ終えたことを、登録の順に知らせる */
+    trashed(note: NoteSpot): void {
+      for (const source of sources) source.trashed?.(note);
     },
     /** ゴミ箱へ一緒に入れる組のファイルの実体のパス（ノートと同じ行に入れ、戻すと一緒に戻るように） */
     async trashPaths(files: FolderFiles, note: NoteSpot): Promise<string[]> {

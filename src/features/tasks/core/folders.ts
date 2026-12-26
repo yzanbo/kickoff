@@ -1,8 +1,20 @@
-// タスクの置き場（ノートのフォルダの「タスク/」）を読む: 直下のフォルダと、タスク候補・見出し。DB のタスクと合わせるのは resolveFolders（純粋）
+// タスクの置き場（ノートのフォルダの `_tasks/`）を読む: 直下のフォルダと、タスク候補・見出し。DB のタスクと合わせるのは resolveFolders（純粋）
 import fs from "node:fs/promises";
 import path from "node:path";
 import { compareNames, compareTreeItems, joinPath } from "@shared/foundation/path";
-import { CANDIDATE_FOLDER, isCandidateFile, parseTaskFolder } from "@shared/tasks/names";
+import { CANDIDATE_FOLDER, TASK_ROOT, isCandidateFile, parseTaskFolder } from "@shared/tasks/names";
+import { CANDIDATE_FOLDER_LABEL, TASK_ROOT_LABEL } from "@shared/tasks/pathNames";
+import type { Project } from "@shared/projects/types";
+import type { FixedFolder } from "@/features/notes/core/index";
+
+/**
+ * 動かさせないフォルダ（名前で探すので、名前を変える・動かす・消すと、中のタスクと候補を見失う）。folderPaths は DB にあるタスクのフォルダ。
+ * タスク候補は DB にないものもあり、初めからないのか消えたのかを見分けられないので、あるはずのものは答えない
+ */
+export const taskFixedFolders = (folderPaths: (project: Project) => string[]): readonly FixedFolder[] => [
+  { path: TASK_ROOT, label: TASK_ROOT_LABEL, areas: ["notes"], reason: `「${TASK_ROOT_LABEL}」は Kickoff がタスクを入れるフォルダなので、名前の変更・移動・削除はできません`, expected: folderPaths },
+  { path: `${TASK_ROOT}/${CANDIDATE_FOLDER}`, label: CANDIDATE_FOLDER_LABEL, areas: ["notes"], reason: `「${CANDIDATE_FOLDER_LABEL}」は Kickoff がタスク候補を入れるフォルダなので、名前の変更・移動・削除はできません（中の候補は動かせます）` },
+];
 
 /** 置き場の直下のフォルダ（タスク候補と「.」で始まるものを除く） */
 export interface ScannedFolder {

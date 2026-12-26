@@ -25,6 +25,10 @@ export type { GroupRemovalStep } from "./groups/service";
 export { hasGitWorkplace } from "./gitWorkplace";
 export { compactPrompt } from "./schemas";
 
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { moveProjectPaths, rewriteProjectTexts } from "./folderMove";
+export { createProjectStore } from "./db/projects";
+
 export interface ProjectsDeps {
   trash: TrashApi;
   /** Kickoff の中を探して開く AI のツール（下の palette。ゴミ箱の中身を登録する） */

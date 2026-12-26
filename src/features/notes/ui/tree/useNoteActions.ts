@@ -9,6 +9,7 @@ import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
 import { baseName, isUnder, joinPath, pathTaken, remapPrefix } from "@shared/foundation/path";
+import { pathTitle } from "@/foundation/ui/pathNames";
 import { noteTitle, parentOf, renamedPath, untitledPath } from "@/features/notes/ui/notePaths";
 import { showTrashedManyToast, showTrashedToast } from "@/features/trash/ui";
 import { topLevelPaths } from "@/foundation/ui/kit/list/treeModel";
@@ -182,7 +183,7 @@ export function useNoteActions(
       return true;
     });
     refresh();
-    await reportMany("動かせなかったものがあります", failed.map(({ item, error }) => `${baseName(item)}: ${errorMessage(error)}`));
+    await reportMany("動かせなかったものがあります", failed.map(({ item, error }) => `${pathTitle(item, area)}: ${errorMessage(error)}`));
   };
 
   /** 一覧で選んだいくつかのノート・フォルダを、1 回だけ確かめてからまとめてゴミ箱に入れる（1 つならほかの機能の一覧からと同じ trashNote） */
@@ -194,7 +195,7 @@ export function useNoteActions(
       if (targets[0] && (await trashNote(projectId, area, targets[0].path, targets[0].dir))) onTrashed?.(targets[0].path);
       return;
     }
-    const names = targets.slice(0, 10).map((n) => `・${baseName(n.path)}${n.dir ? "（フォルダ）" : ""}`);
+    const names = targets.slice(0, 10).map((n) => `・${pathTitle(n.path, area)}${n.dir ? "（フォルダ）" : ""}`);
     if (targets.length > names.length) names.push(`ほか ${targets.length - names.length} 件`);
     const ok = await confirmTrashWith(
       {
@@ -208,7 +209,7 @@ export function useNoteActions(
     const { failed } = await runEach(targets, async ({ path }) => {
       const trashId = await moveNoteToTrash(projectId, area, path);
       if (trashId === null) return false;
-      trashed.push({ id: trashId, label: baseName(path) });
+      trashed.push({ id: trashId, label: pathTitle(path, area) });
       onTrashed?.(path);
       return true;
     });
@@ -216,7 +217,7 @@ export function useNoteActions(
     // 入れたものは「元に戻す」でまとめて戻せる（1 件だけなら 1 件のときと同じ知らせ）
     if (trashed.length === 1 && trashed[0]) showTrashedToast(trashed[0].id, trashed[0].label);
     else if (trashed.length > 1) showTrashedManyToast(trashed);
-    await reportMany("ゴミ箱に入れられなかったものがあります", failed.map(({ item, error }) => `${baseName(item.path)}: ${errorMessage(error)}`));
+    await reportMany("ゴミ箱に入れられなかったものがあります", failed.map(({ item, error }) => `${pathTitle(item.path, area)}: ${errorMessage(error)}`));
   };
 
   return { createNote, createFolder, renameTo, moveInto, moveAllInto, moveMany, trashMany };

@@ -5,7 +5,7 @@
 import path from "node:path";
 import { z } from "zod";
 import { notesContract } from "@shared/notes/contract";
-import { NOTE_IMPORT_CONFLICTS, type NoteAiPlanBody, type NoteChatBody, type NoteCreateBody, type NoteFromChatBody, type NoteImportBody, type NoteMoveBody, type NoteWriteBody } from "@shared/notes/api";
+import { NOTE_IMPORT_CONFLICTS, type NoteAiPlanBody, type NoteChatBody, type NoteCreateBody, type NoteFromChatBody, type NoteImportBody, type NoteMissingDismissBody, type NoteMoveBody, type NoteWriteBody } from "@shared/notes/api";
 import { isHiddenNotePath, noteFileKindOf, textNoteMimeOf } from "@shared/notes/fileKinds";
 import { areaOrNotes, HIDE_NOTE_CHATS, NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { Chat } from "@shared/chat/types";
@@ -19,6 +19,7 @@ import { streamFileResponse } from "@/foundation/core/http/fileStream";
 import { CONTENT_REQUIRED, firstMessageShape, hasContent, notePathSchema, restrictionsShape } from "@/features/chat/core/index";
 import { flag, folderPath, formFields, optionalId, repoPath } from "@/foundation/core/http/zodParts";
 import type { CommonNotes } from "@/features/notes/core/commonNotes";
+import type { MissingFolders } from "@/features/notes/core/missingFolders";
 import type { NoteDirs } from "@/features/notes/core/noteDir";
 import type { NoteService, NoteTrash } from "@/features/notes/core/service";
 import type { NoteTransfer } from "@/features/notes/core/noteTransfer";
@@ -41,6 +42,7 @@ const area = z.enum(NOTE_AREAS).optional();
 const pathQuery = z.object({ path: repoPath });
 const writeSchema = z.object({ path: repoPath, content: z.string().max(MAX_NOTE_CHARS), base_hash: z.string().max(100).nullable(), area }) satisfies z.ZodType<NoteWriteBody>;
 const createSchema = z.object({ path: repoPath, dir: z.boolean().optional(), content: z.string().max(MAX_NOTE_CHARS).optional(), area }) satisfies z.ZodType<NoteCreateBody>;
+const missingDismissSchema = z.object({ path: repoPath, area }) satisfies z.ZodType<NoteMissingDismissBody>;
 const moveSchema = z.object({
   from: repoPath,
   to: repoPath,
@@ -93,6 +95,8 @@ export interface NoteRouteDeps {
   chatParam: Param<Chat>;
   dirs: NoteDirs;
   notes: NoteService;
+  /** 見つからない守るフォルダの知らせ */
+  missing: Pick<MissingFolders, "dismiss" | "list">;
   /** 人がゴミ箱へ入れる（ノートのチャットの、作業場所を移す予約を先に取りやめる） */
   trashByUser: NoteTrash;
   /** 動かす（行き先がほかの欄なら、ノートのチャットごと） */
@@ -111,7 +115,7 @@ export interface NoteRouteDeps {
   heldReason(project: Project, area: NoteArea, file: string): Promise<string | null>;
 }
 
-export function noteRoutes({ projectParam, chatParam, dirs, notes, trashByUser, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat, uploads, heldReason }: NoteRouteDeps) {
+export function noteRoutes({ projectParam, chatParam, dirs, notes, missing, trashByUser, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat, uploads, heldReason }: NoteRouteDeps) {
   /** 人が動かす・ゴミ箱に入れる前に確かめる（断るなら 409） */
   const assertMovable = async (project: Project, area: NoteArea, file: string) => {
     const reason = await heldReason(project, area, file);
@@ -152,6 +156,13 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, trashByUser, 
     "GET /api/projects/:projectId/notes": {
       query: z.object({ area, hidden: flag.optional() }),
       run: ({ projectId: project, query }) => notes.list(project, query.area, { hidden: query.hidden === "1" }),
+    },
+    "POST /api/projects/:projectId/notes/missing-folder/dismiss": {
+      body: missingDismissSchema,
+      run: async ({ projectId: project, body }) => {
+        await missing.dismiss(project, areaOrNotes(body.area), body.path);
+        return { missing: await missing.list(project, areaOrNotes(body.area)) };
+      },
     },
     "GET /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: ({ projectId: project, query }) => notes.read(project, query.path, query.area) },
     "GET /api/projects/:projectId/note/file/*": asset("notes"),

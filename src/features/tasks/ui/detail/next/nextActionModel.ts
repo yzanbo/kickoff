@@ -3,8 +3,9 @@ import { isAiTurnState, taskTurnOf, type TaskState } from "@shared/chat/chatTask
 import type { SideCounts } from "@shared/tasks/findingHome";
 import { lockChatLabel } from "@shared/tasks/lock";
 import { baseName } from "@shared/foundation/path";
-import { DESIGN_FILE, reviewFilePath } from "@shared/tasks/names";
-import { completedReviewCountOf, type ReviewSide } from "@shared/tasks/reviews";
+import { nameInDir, reviewRoundOf } from "@shared/tasks/names";
+import { DESIGN_DIR_LABEL, reviewDirLabel } from "@shared/tasks/pathNames";
+import { completedReviewCountOf, reviewTitle, type ReviewSide } from "@shared/tasks/reviews";
 import { fixButtonOf, startButtonsOf, type StartButton } from "@shared/tasks/startButtons";
 import { currentStepList, isStepWritingState, progressCountsList, progressKindOf, stepsOfList } from "@shared/tasks/steps";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
@@ -172,7 +173,8 @@ function aiView({ projectId, detail }: NextActionInput, base: NextActionBase): N
 /** レビュー確認: 直す範囲に未対応があれば直すボタン、なければ次へ進むボタン */
 function checkingView({ detail: { task, reviews }, counts, files }: NextActionInput, base: NextActionBase, side: ReviewSide): NextActionView {
   const file = files?.review ?? null;
-  const links = file === null ? [] : [{ label: baseName(file).replace(/\.md$/i, ""), path: file }];
+  const round = file === null ? null : reviewRoundOf(nameInDir(file), side);
+  const links = file === null ? [] : [{ label: round === null ? baseName(file) : reviewTitle(side, round), path: file }];
   const open = task.fix_scope_open_count;
   const fix = fixButtonOf(task.state);
   if (open > 0 && fix !== null) {
@@ -187,7 +189,7 @@ function checkingView({ detail: { task, reviews }, counts, files }: NextActionIn
   if (recorded) return viewOf("human", title, OPERATION_BADGE, NOTHING_TO_FIX[side], { links, buttons: moveTo(task, base.move, true) });
   if (file !== null) return viewOf("human", title, OPERATION_BADGE, ONLY_REVIEW_FILE, { links, buttons: moveTo(task, base.move, true) });
   // レビューした跡がなければ、進むボタンを目立たせない。ファイルの一覧を読めていなければ、ファイルがあるかには触れない
-  const text = files === null ? NO_FINDINGS_YET : `レビューのファイル（${reviewFilePath(side, 1)}）も指摘も、まだありません。`;
+  const text = files === null ? NO_FINDINGS_YET : `レビューのファイル（「${reviewDirLabel(side)}」の中）も指摘も、まだありません。`;
   return viewOf("human", title, OPERATION_BADGE, text, { buttons: moveTo(task, base.move, false) });
 }
 
@@ -200,7 +202,7 @@ function humanView(input: NextActionInput, base: NextActionBase): NextActionView
   const both = taskTurnOf(task.state) === "both";
   const starts = startButtonsOf(task.state).map((b) => start(b, b.kind === base.primary));
   const design = task.state === "design_checking" ? files : null;
-  const text = design !== null && design.design === null ? `設計書（${DESIGN_FILE}）がまだありません。` : base.text;
+  const text = design !== null && design.design === null ? `設計書（「${DESIGN_DIR_LABEL}」の中の .md か .html）がまだありません。` : base.text;
   return viewOf(both ? "both" : "human", base.title, both ? TOGETHER_BADGE : OPERATION_BADGE, text, {
     links: design === null ? [] : [design.design, design.spec].flatMap((path) => (path === null ? [] : [{ label: baseName(path), path }])),
     buttons: [...moveTo(task, base.move, false), ...starts.filter((b) => !b.primary), ...starts.filter((b) => b.primary)],

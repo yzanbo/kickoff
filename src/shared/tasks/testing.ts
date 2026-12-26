@@ -165,7 +165,7 @@ export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}):
   };
 }
 
-/** ツールパネルの一覧（「タスク/」がある・空） */
+/** ツールパネルの一覧（タスクの置き場がある・空） */
 export function makeTaskBoard(patch: Partial<TaskBoard> = {}): TaskBoard {
   return { exists: true, tasks: [], candidates: [], candidate_headings: [], pending: [], ...patch };
 }

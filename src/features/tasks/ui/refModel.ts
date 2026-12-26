@@ -2,6 +2,7 @@
 import { formatTaskNumber, taskNumberLabel } from "@shared/chat/chatTask";
 import { webUrlOf } from "@shared/foundation/linkTarget";
 import { baseName } from "@shared/foundation/path";
+import { taskPathNaming } from "@shared/tasks/pathNames";
 import { parseTaskRefTarget, positiveIdOf, type TaskRefTarget } from "@shared/tasks/refs";
 import type { TaskRef, TaskRefKind } from "@shared/tasks/types";
 
@@ -65,7 +66,7 @@ function taskHead(ref: Pick<TaskRef, "target">, pointed: TaskRefTarget | null, p
 }
 
 /**
- * 行の名前と乗せたときの全文。ノート・ファイルはファイル名（全文はパス）、URL はホストと道（全文は URL）、
+ * 行の名前と乗せたときの全文。ノート・ファイルはファイル名（全文はパス。タスクの設計とレビューのノートは「0142 設計」）、URL はホストと道（全文は URL）、
  * タスクは番号と名前（ほかのプロジェクトは番号の前にその名前）、チャットは名前。named は部品が引いたタスクの名前・チャットの名前
  * （見つからなければ null、一覧がまだ届かず分からなければ undefined）。見つからない先は名前に添え、押せなくする（missing）
  */
@@ -73,7 +74,7 @@ export function refLabelOf(ref: Pick<TaskRef, "kind" | "target">, named: string 
   switch (ref.kind) {
     case "note":
     case "file": {
-      const name = baseName(ref.target) || ref.target;
+      const name = (ref.kind === "note" ? taskPathNaming.title(ref.target) : null) ?? (baseName(ref.target) || ref.target);
       return extra.missing ? { label: `${name}（見つかりません）`, tip: `${ref.target}（見つかりません）`, missing: true } : { label: name, tip: ref.target, missing: false };
     }
     case "url": {
@@ -95,7 +96,7 @@ export function refLabelOf(ref: Pick<TaskRef, "kind" | "target">, named: string 
 
 /** 足す欄の「先」の書き方の例（種類ごと） */
 export const REF_TARGET_HINTS: Record<TaskRefKind, string> = {
-  note: "ノートのフォルダからのパス（例: 設計/画面.md）",
+  note: "ノートのフォルダからのパス（例: 資料/画面.md）",
   task: "タスクの番号（例: 12）",
   file: "プロジェクトのフォルダからのパス（例: src/index.ts）",
   url: "https:// で始まる URL",

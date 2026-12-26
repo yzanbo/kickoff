@@ -182,7 +182,7 @@ test("人の移動・ゴミ箱を断る: 録音中は録音のノートと音声
   const move = (from: string, to: string) => s.api("POST /api/projects/:projectId/notes/move", { params, body: { from, to } });
   // 守りはノートを作る前に付く（始めた応答のすぐあとに動かしても断る）
   assert.equal((await move(at.recording.note_path, "ほか.md")).status, 409);
-  assert.equal((await move("録音", "録音2")).status, 409);
+  assert.equal((await move("_recordings", "録音2")).status, 409);
   assert.equal((await s.api("DELETE /api/projects/:projectId/note", { params, query: { path: at.recording.note_path } })).status, 409);
   await stopWith(s, { ...at, recordingId: at.recording.id }, "user");
   // 済んだら動かせる（動かせたら 2 回目は動かさない）

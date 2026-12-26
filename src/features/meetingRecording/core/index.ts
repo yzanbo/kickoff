@@ -1,8 +1,10 @@
 // 会議の録音の機能のコアの入口（ほかの機能はここだけを読む）
 import os from "node:os";
 import path from "node:path";
+import { firstAnswer } from "@shared/foundation/firstAnswer";
 import { MEETING_RECORDING_DATA_FOLDER, type MeetingRecordingApp } from "@shared/meetingRecording/types";
 import { noteWaitText } from "@shared/meetingRecording/noteRecordings";
+import { relocatedRecordingPaths } from "@shared/meetingRecording/relocate";
 import { audioPathFor } from "@shared/meetingRecording/transcript";
 import type { NoteArea } from "@shared/notes/areas";
 import type { CoreFeature } from "@/foundation/core/feature";
@@ -15,12 +17,12 @@ import type { GuardApi } from "@/features/guard/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { SettingsApi } from "@/features/settings/core/index";
 import { createRecordingHolds } from "./holds";
-import { noteCompanionSource } from "./noteFollow";
+import { expectedRecordings, noteCompanionSource } from "./noteFollow";
 import { createAfterStop } from "./afterStop";
 import { helperApps, helperDiarize, helperExtract, helperMerge, macSupport, type Diarize, type ExtractAudio, type MergeSegments } from "./helpers";
 import type { MeetingRecordingHost } from "./host";
 import { connectKeyAndMenu } from "./keyAndMenu";
-import { placeOfNote, projectIdOfPlace, resolvePlace } from "./notePlace";
+import { RECORDING_FIXED_FOLDER, placeOfNote, projectIdOfPlace, resolvePlace } from "./notePlace";
 import { createNoteWriter } from "./noteWriter";
 import { socketRecorderConnect, type RecorderConnect } from "./recorderClient";
 import { createRecordingSession } from "./service";
@@ -31,10 +33,13 @@ import { meetingRecordingRoutes } from "./routes/meetingRecording";
 
 export type { MeetingRecordingHost } from "./host";
 
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { hasRecordings, moveRecordingPaths, oldRecordings } from "./folderMove";
+
 /** 会議の録音が使う下の機能（文字起こしは voice、録音のノートは notes、録音のコマンドの pid は guard） */
 export interface MeetingRecordingDeps {
   voice: VoiceApi;
-  notes: Pick<NotesApi, "areaFiles" | "commonProject" | "addWriteHold" | "addSaveMerge" | "addCompanions">;
+  notes: Pick<NotesApi, "areaFiles" | "commonProject" | "addWriteHold" | "addSaveMerge" | "addCompanions" | "addFixedFolder" | "addRelocator">;
   guard: Pick<GuardApi, "addProtectedPid" | "removeProtectedPid">;
   /** プロジェクトの引き当て・一覧（メニューバーの「会議の録音を始める」に並べる）と、録音中のノートのあるプロジェクトの削除・ノートのフォルダの変更を断る登録先 */
   projects: Pick<ProjectsApi, "store" | "groups" | "addFolderLock">;
@@ -65,6 +70,8 @@ export interface MeetingRecordingEnv {
 export interface MeetingRecordingApi {
   /** 会議の録音中か（/api/status の meeting_recording。npm run install-app が入れ替えを断る） */
   recording(): boolean;
+  /** 新しい録音を始めさせないプロジェクトを答える関数を足す（理由を返すと断る。止まった録音の続きは断らない） */
+  addStartHold(hold: (projectId: number) => string | null): void;
 }
 
 export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, env: MeetingRecordingEnv): CoreFeature<MeetingRecordingApi> {
@@ -117,9 +124,11 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
   // 録音中・止めたあとの続きの間の守り（AI に書かせない・人の移動とゴミ箱・プロジェクトの削除・ノートのフォルダの変更を断る）
   const holds = createRecordingHolds({ store, resolve, notes: deps.notes, projects: deps.projects, settings: deps.settings });
   const refreshHeld = holds.refresh;
+  const startHolds: ((projectId: number) => string | null)[] = [];
   const session = createRecordingSession({
     k,
     refreshHeld,
+    startHeld: (projectId) => firstAnswer(startHolds, (hold) => hold(projectId)),
     store,
     writer,
     afterStop,
@@ -147,6 +156,8 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
     noteCompanionSource({ store, notes: deps.notes, changed: publishRow, warn: (m, e) => k.log.warn(m, e) }),
   );
   deps.notes.addSaveMerge((e) => writer.merge(e));
+  deps.notes.addFixedFolder({ ...RECORDING_FIXED_FOLDER, expected: (project, area) => expectedRecordings({ store, notes: deps.notes }, project, area) });
+  deps.notes.addRelocator(async (_project, path) => ({ reason: "名前の変わった録音のフォルダ", paths: relocatedRecordingPaths(path) }));
   // 止めたあとの続きが済むまで、ノートのチャットの指示を待たせる（待つかは毎回いまの録音から決め、写しを持たない。AI に見せないノートにはチャットがない）
   deps.chat.provideNoteGate({
     waitOf: ({ project_id, note_path }) => {
@@ -171,7 +182,7 @@ export function createMeetingRecording(k: Kernel, deps: MeetingRecordingDeps, en
 
   return {
     name: "meetingRecording",
-    api: { recording: session.recording },
+    api: { recording: session.recording, addStartHold: (hold) => void startHolds.push(hold) },
     routes: [
       meetingRecordingRoutes({
         session,

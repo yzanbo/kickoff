@@ -107,7 +107,7 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
         fs.mkdirSync(path.join(a.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, name), { recursive: true });
         fs.writeFileSync(path.join(a.k.paths.dataDir, MEETING_RECORDING_DATA_FOLDER, name, "1.wav"), "音声");
       }
-      const root = path.join(noteDirOf(a), "タスク");
+      const root = path.join(noteDirOf(a), "_tasks");
       fs.utimesSync(path.join(root, "0002_そのまま", TASK_BACKUP_FILE), new Date(Date.now() - HOUR), new Date(Date.now() - HOUR));
       fs.writeFileSync(path.join(root, "0001_控えのあとに進める", TASK_BACKUP_FILE), "控えのあとの記録");
       const later = new Date(Date.now() + 1000);
@@ -120,7 +120,7 @@ test("控えのあとに進んだファイルを失わず、控えの時点の�
   assert.deepEqual(result.pending, []);
 
   // タスク: 新しい控えだけ、別の名前で残る
-  const root = path.join(noteDirOf(core), "タスク");
+  const root = path.join(noteDirOf(core), "_tasks");
   const kept = `.kickoff-task.before-restore-${ctx.id}.json`;
   assert.equal(fs.readFileSync(path.join(root, "0001_控えのあとに進める", kept), "utf8"), "控えのあとの記録");
   assert.equal(fs.existsSync(path.join(root, "0002_そのまま", kept)), false);
@@ -226,7 +226,7 @@ const REPAIRED = ["chats", "chat_outbox", "chat_expiry_notices", "trash_items", 
 const AS_IS = [
   "agent_sessions", "candidate_events", "candidate_items", "chat_event_search", "chat_events", "chat_groups", "chat_image_cache", "chat_image_hosts",
   "chat_provider_handoffs", "chat_provider_sessions", "chat_returned_drafts", "db_connections", "db_er_layouts", "db_prep_runs", "db_query_history", "devices", "file_snapshots",
-  "github_ci_notices", "meeting_recording_note_ops", "meta", "note_image_cache", "note_image_hosts", "note_image_scopes", "project_ai_defaults", "project_group_layout", "project_groups", "project_icons",
+  "github_ci_notices", "meeting_recording_note_ops", "meta", "note_image_cache", "note_image_hosts", "note_image_scopes", "note_missing_folders", "project_ai_defaults", "project_group_layout", "project_groups", "project_icons",
   "project_trust", "project_trust_mcps", "projects", "restored_sessions", "secrets", "session_cleanup_health", "session_disposals", "session_sources", "settings", "snippet_scopes", "snippets", "task_branch_settings", "task_branches", "task_chats", "task_events",
   "task_fix_record_findings", "task_fix_records", "task_github_links", "task_numbers", "task_prompts", "task_proposals", "task_refs", "task_review_finding_entries",
   "task_review_findings", "task_review_viewpoints", "task_reviews", "task_start_drafts", "task_step_lists", "task_steps", "task_waits", "task_work_chains", "worktree_bases", "worktree_cleanup_leftovers",
@@ -287,13 +287,13 @@ test("書きかけで止まったタスクの記録の写しは、次の起動�
   const { core, ctx, repairFiles } = await restoredAfter(
     async (a) => void (await a.api("POST /api/projects/:projectId/tasks", { params: { projectId: a.project.id }, body: { name: "進める" } })),
     async (a) => {
-      const file = path.join(noteDirOf(a), "タスク", "0001_進める", TASK_BACKUP_FILE);
+      const file = path.join(noteDirOf(a), "_tasks", "0001_進める", TASK_BACKUP_FILE);
       fs.writeFileSync(file, "控えのあとの記録");
       const later = new Date(Date.now() + 1000);
       fs.utimesSync(file, later, later);
     },
   );
-  const folder = path.join(noteDirOf(core), "タスク", "0001_進める");
+  const folder = path.join(noteDirOf(core), "_tasks", "0001_進める");
   const kept = `.kickoff-task.before-restore-${ctx.id}.json`;
   fs.writeFileSync(path.join(folder, `${kept}.tmp`), "控え");
   assert.deepEqual((await repairFiles(["tasks"])).pending, []);

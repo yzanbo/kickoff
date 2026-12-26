@@ -10,7 +10,7 @@ import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { proposalText } from "./aiText";
-import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
+import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, writeTarget, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
 
 /** propose_task の引数（承認カードにそのまま見せるので、型の別名にして Record に渡せるようにする） */
@@ -54,7 +54,7 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
 
 /** 確かめを出す（同じ対象・種類のまだ押されていないものは置き換わる） */
 export async function proposeTask(d: TaskToolDeps, input: ProposeTaskInput, turn: Pick<AiTurn, "chatId" | "ask">): Promise<string> {
-  const { self, project } = toolTarget(d, turn, input.project);
+  const { self, project } = writeTarget(d, turn, input.project);
   const candidateKind = isCandidateKind(input.kind);
   const row = candidateKind ? null : d.service.require(project, need(input.number, "number", input.kind));
   const candidatePath = candidateKind ? need(input.candidate_path, "candidate_path", input.kind) : null;

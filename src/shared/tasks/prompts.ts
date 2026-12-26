@@ -5,6 +5,8 @@ import { nextStateOf, taskStateRef } from "./flow";
 import { LEGACY_TASK_STATES } from "./legacyStates";
 import { taskFolderPath } from "./names";
 import { DESIGN_FINISHED_CHECK, DESIGN_RULES, FIX_WITH_DESIGN, FOLLOW_DESIGN, IMPL_REVIEW_FOCUS, REVIEW_WITH_DESIGN, reviewFileRule, SPEC_FILES } from "./promptRules";
+import { OLD_DESIGN_DIR, OLD_DESIGN_FILES, OLD_REVIEW_DIRS, OLD_REVIEW_HEADS } from "./oldNames";
+import { REVIEW_SIDES } from "./reviews";
 import { TASK_EDIT_KINDS } from "./tools";
 
 /**
@@ -43,12 +45,12 @@ export interface TaskPromptBody {
 export const TASK_PROMPT_PLACEHOLDERS: readonly { key: string; meaning: string }[] = [
   { key: "{番号}", meaning: "タスクの番号（0063 の形）" },
   { key: "{名前}", meaning: "タスクの名前" },
-  { key: "{フォルダ}", meaning: "タスクのフォルダの、ノートのフォルダからの場所（タスク/0063_名前）" },
+  { key: "{フォルダ}", meaning: "タスクのフォルダの、ノートのフォルダからの場所（_tasks/0063_名前）" },
 ];
 
 /** 実装の作業の進め方（実行する・続ける・実装後レビュー指摘を直すで同じ） */
 const WORK_RULES =
-  "区切りごとに日本語の「種類: 内容」でコミットし、フックは飛ばしません。進みはフォルダの .md の更新記録に書きます。画面は開発版で確かめ、終わったら止めます。push と PR は聞いてから行います。";
+  "区切りごとに日本語の「種類: 内容」でコミットし、フックは飛ばしません。進みは仕様書の更新記録に書きます。画面は開発版で確かめ、終わったら止めます。push と PR は聞いてから行います。";
 
 /** 指摘のチップの選び方（仕様レビュー開始・実装後レビューを頼むで同じ） */
 const CHIP_RULES =
@@ -80,8 +82,8 @@ export const DEFAULT_TASK_PROMPTS: Record<TaskPromptKind, string> = {
   spec_review: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の仕様をレビューしてください。${SPEC_FILES}と参考資料を読んで点検し、コードも仕様書も直さずに、見つけたことをまとめるだけにします。${REVIEW_WITH_DESIGN}途中まで済んでいれば、観点のチェックと登録した指摘で済んだところを確かめ、続きから進めます。始めに、このタスクで見る観点を書き（edit_task の write_viewpoints。チェックのない観点だけが書き直ります）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding でレビュー指摘として登録します。${CHIP_RULES}必要に応じて${reviewFileRule("spec")}にもまとめ、要点はチャットにも答えます。終えたら、指摘が 0 件でも edit_task の state で${nextRef("spec_reviewing")}にしてください。`,
   spec_fix: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の、☑ の付いた仕様側のレビュー指摘を直してください。直すのは${SPEC_FILES}で、コードは変えません。${FIX_WITH_DESIGN}途中まで済んでいれば、修正済みにした指摘で済んだところを確かめ、続きから進めます。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにします。☑ の付いた指摘を全部直したら、edit_task の state で${nextRef("spec_review_fixing")}にしてください。`,
   design: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を設計してください。\n\n${DESIGN_RULES}\n\n終えたら、edit_task の state で${nextRef("design_writing")}にしてください。`,
-  execute: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を実行してください。仕様は${SPEC_FILES}です。${FOLLOW_DESIGN}${DESIGN_FINISHED_CHECK}タスクはいま${L.impl_step_writing}なので、まず仕様書をもとに、いまのリスト（「実装 N」）にステップを書きます（${GOAL_RULES}）。途中まで済んでいれば、ステップのチェックとフォルダの .md の更新記録で済んだところを確かめ、続きから進めます。ステップを書けたら edit_task の state で${nextRef("impl_step_writing")}にして、ステップの順に進め、1 つ終えるたびに check_step でチェックを入れます。${WORK_RULES}全部終えたら edit_task の state で${nextRef("implementing")}にしてください。`,
-  continue: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の続きを進めてください。仕様は${SPEC_FILES}、やることはタスクのいまのリストのステップです。${FOLLOW_DESIGN}途中まで済んでいれば、いまのリストのステップのチェックとフォルダの .md の更新記録で済んだところを確かめ、残りのステップを順に進めます。1 つ終えるたびに check_step でチェックを入れます。${WORK_RULES}${L.implementing}なら、全部終えたら edit_task の state で${nextRef("implementing")}にします。${L.impl_review_fixing}なら、ステップの順に ☑ の付いた指摘を直します。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにし、ステップと ☑ の付いた指摘が全部済んだら${nextRef("impl_review_fixing")}にしてください。`,
+  execute: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を実行してください。仕様は${SPEC_FILES}です。${FOLLOW_DESIGN}${DESIGN_FINISHED_CHECK}タスクはいま${L.impl_step_writing}なので、まず仕様書をもとに、いまのリスト（「実装 N」）にステップを書きます（${GOAL_RULES}）。途中まで済んでいれば、ステップのチェックと仕様書の更新記録で済んだところを確かめ、続きから進めます。ステップを書けたら edit_task の state で${nextRef("impl_step_writing")}にして、ステップの順に進め、1 つ終えるたびに check_step でチェックを入れます。${WORK_RULES}全部終えたら edit_task の state で${nextRef("implementing")}にしてください。`,
+  continue: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の続きを進めてください。仕様は${SPEC_FILES}、やることはタスクのいまのリストのステップです。${FOLLOW_DESIGN}途中まで済んでいれば、いまのリストのステップのチェックと仕様書の更新記録で済んだところを確かめ、残りのステップを順に進めます。1 つ終えるたびに check_step でチェックを入れます。${WORK_RULES}${L.implementing}なら、全部終えたら edit_task の state で${nextRef("implementing")}にします。${L.impl_review_fixing}なら、ステップの順に ☑ の付いた指摘を直します。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにし、ステップと ☑ の付いた指摘が全部済んだら${nextRef("impl_review_fixing")}にしてください。`,
   review: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の実装後レビューをしてください。仕様は${SPEC_FILES}、やったことはタスクのステップと変更・コミットです。コードも仕様書も直さずに見て、見つけたことをまとめるだけにします。途中まで済んでいれば、観点のチェックと登録した指摘で済んだところを確かめ、続きから進めます。始めに、このタスクで見る観点を書き（edit_task の write_viewpoints。part でコードと仕様に分け、チェックのない観点だけが書き直ります）、1 つ見たら check_step の viewpoint_id でチェックを入れます。見つけた問題は edit_task の add_finding でレビュー指摘として登録し、part でコードか仕様かを分けます。${IMPL_REVIEW_FOCUS}${CHIP_RULES}修正済みや見送りの指摘に同じ問題が残っていれば、edit_task の update_finding で未対応に戻します（見送りの指摘は「人の判断が要る」にし、前に直さないと決めたことに触れた問いと選択肢を添えます）。必要に応じて${reviewFileRule("impl")}にもまとめ、要点はチャットにも答えます。終えたら、指摘が 0 件でも edit_task の state で${nextRef("impl_reviewing")}にしてください。`,
   review_fix: `ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」の、☑ の付いたレビュー指摘（仕様・コードの両方の側）を直してください。仕様は${SPEC_FILES}です。${FOLLOW_DESIGN}タスクはいま${L.impl_review_fix_step_writing}なので、まず ☑ の付いた指摘をもとに、いまのリスト（「修正 N」）に直すステップを書きます（${GOAL_RULES}）。途中まで済んでいれば、ステップのチェックと修正済みにした指摘で済んだところを確かめ、続きから進めます。ステップを書けたら edit_task の state で${nextRef("impl_review_fix_step_writing")}にして、ステップの順に直し、1 つ終えるたびに check_step でチェックを入れます。${ASK_RULES}1 件直すたびに edit_task の update_finding（finding_status: fixed、note に修正内容）で修正済みにします。${WORK_RULES}ステップと ☑ の付いた指摘が全部済んだら、edit_task の state で${nextRef("impl_review_fixing")}にしてください。`,
 };
@@ -109,10 +111,15 @@ export function renderTaskPrompt(template: string, task: TaskPromptValues): stri
 }
 
 /**
- * 設計書とレビューのファイルの前の名前（いまはフォルダに分けたので、この名前で書いても画面は探さない）。/ のすぐ後ろ（いまの「設計/設計.md」や、
- * ほかのファイルを指す「docs/設計.md」）と、ほかの言葉に続くもの（「基本設計.md」）は拾わない。タスクのフォルダの直下を指す「{フォルダ}/設計.md」は拾う
+ * 設計書とレビューのファイルの前の名前（いまの名前ではないので、この名前で書いても画面は探さない）。前のフォルダの中（「設計/設計.md」）と、フォルダのすぐ下（「設計.md」）の両方。
+ * / のすぐ後ろ（ほかのファイルを指す「docs/設計.md」）と、ほかの言葉に続くもの（「基本設計.md」）は拾わない。タスクのフォルダを指す「{フォルダ}/設計.md」は拾う
  */
-const OLD_FILE_NAMES = "(?:(?<=\\{フォルダ\\}/)|(?<![/\\p{Script=Han}\\p{Script=Katakana}ーA-Za-z0-9_-]))(?:設計|実装設計|設計書|設計と実装計画|(?:仕様|実装後)?レビュー(?: (?:N|\\d+))?)\\.md";
+export const OLD_FILE_NAMES = (() => {
+  const round = "(?:N|\\d+)";
+  const inDirs = [`${OLD_DESIGN_DIR}/${OLD_DESIGN_FILES[0].slice(0, -3)}`, ...REVIEW_SIDES.map((side) => `${OLD_REVIEW_DIRS[side]}/${OLD_REVIEW_DIRS[side]} ${round} 回目`)];
+  const inRoot = [...OLD_DESIGN_FILES.map((name) => name.slice(0, -3)), ...REVIEW_SIDES.flatMap((side) => OLD_REVIEW_HEADS[side].map((head) => `${head}(?: ${round})?`))];
+  return `(?:(?<=\\{フォルダ\\}/)|(?<![/\\p{Script=Han}\\p{Script=Katakana}ーA-Za-z0-9_-]))(?:${[...inDirs, ...inRoot].join("|")})\\.md`;
+})();
 /** 「edit_task の 〇〇」（1 つ目の括弧）・ステップのリストの前の名前「直し N」・英数字と _ の言葉 */
 const EDIT_KIND = "edit_task\\s*の\\s*([A-Za-z0-9_]+)";
 const OLD_LIST_NAME = "(?<![見りしきけみ手を])直し[ \\u3000](?:N(?![A-Za-z0-9_])|\\d+(?![\\d件回つ]| [件回つ]))";

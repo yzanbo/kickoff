@@ -3,6 +3,7 @@ import type { ChatExpiryItem } from "@shared/chatExpiry/types";
 import { openChatById } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
 import { useAction } from "@/foundation/ui/hooks/useAction";
+import { pathNaming } from "@/foundation/ui/pathNames";
 import { ToneChip } from "@/foundation/ui/kit/ToneChip";
 import { keepChat, trashWaiting } from "./expiryActions";
 import { childrenText, daysText, isWaiting, placeText } from "./expiryModel";
@@ -25,7 +26,7 @@ export function ExpiryRow({ item, hasDraft }: { item: ChatExpiryItem; hasDraft: 
         </div>
         <div className="expiry-row-meta muted small">
           <span className="expiry-row-days">{daysText(item)}</span>
-          <span>{placeText(item, projectsById.get(item.project_id))}</span>
+          <span>{placeText(item, projectsById.get(item.project_id), pathNaming)}</span>
           {children && <span>{children}</span>}
         </div>
       </div>

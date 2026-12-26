@@ -60,6 +60,7 @@ POST /api/projects/:projectId/note/snapshot
 POST /api/projects/:projectId/notes
 POST /api/projects/:projectId/notes/ai-plan
 POST /api/projects/:projectId/notes/from-chat
+POST /api/projects/:projectId/notes/missing-folder/dismiss
 POST /api/projects/:projectId/notes/move
 POST /api/projects/:projectId/terminals
 POST /api/projects/:projectId/trust/mcps

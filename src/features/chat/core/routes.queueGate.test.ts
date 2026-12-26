@@ -9,12 +9,12 @@ const meta = { kind: "test_gate", label: "テストの依頼", payload: {} };
 const NOTICE = "テストの古い依頼を、送信待ちから外しました";
 
 /** 照らし合わせでいつも止める印を登録したチャット（最初の作業が終わって空いている） */
-async function setupGatedChat() {
+async function setupGatedChat(hold = false) {
   const t = setup({ features: ["chat", "queue"] });
   const removed: QueuedMessage[] = [];
   t.runner.registerQueueGate({
     kind: "test_gate",
-    check: async () => ({ ok: false, reason: "照らし合わせで止めました", notice: NOTICE }),
+    check: async () => ({ ok: false, reason: "照らし合わせで止めました", notice: NOTICE, hold }),
     onRemoved: (item) => void removed.push(item),
   });
   const chatId: number = (await t.api("POST /api/projects/:projectId/chats", { params: { projectId: t.project.id }, body: { text: "1" } })).body.id;
@@ -72,4 +72,17 @@ test("人が送信待ちから消した印のある行（1 件ずつ・全部）
   const clear = await api("POST /api/chats/:chatId/queue", { params: { chatId }, body: { commands: [{ op: "clear" }] } });
   assert.equal(clear.status, 200);
   assert.deepEqual(removed.map((m) => m.id), [a.id, b.id]);
+});
+
+test("いまは送れないだけの行（hold）は、外さずに先頭へ戻して送信待ちを止める。後ろの行も送らず、新しく送った指示は 409 で断る", async () => {
+  const { runner, chatId, queue, provider, notices, removed } = await setupGatedChat(true);
+  const gated = await runner.message(chatId, { text: "待つ依頼", when: "later", hold: true }, { gate: meta });
+  const plain = await runner.message(chatId, { text: "ふつうの指示", when: "later", hold: true });
+  await runner.queueSend(chatId, { mode: "in_order" });
+  await until(() => notices().length === 1 && !runner.isBusy(chatId));
+  assert.deepEqual((await queue()).messages.map((m) => m.id), [gated.id, plain.id]);
+  assert.notEqual((await queue()).paused, null);
+  assert.deepEqual([notices(), provider.prompts.length, removed], [[NOTICE], 1, []]);
+  await assert.rejects(runner.message(chatId, { text: "新しい依頼" }, { gate: meta }), /照らし合わせで止めました/);
+  assert.equal((await queue()).messages.length, 2);
 });

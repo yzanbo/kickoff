@@ -7,6 +7,7 @@ import { uploadsApi, attachmentUrl } from "@/features/attachments/ui/api/uploads
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { formatDayTime } from "@/foundation/ui/lib/time";
+import { pathNaming } from "@/foundation/ui/pathNames";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { AttachmentCard } from "./AttachmentCard";
@@ -36,7 +37,7 @@ const isImage = (a: CaptureAttachment) => a.mime.startsWith("image/");
 export function CaptureAttachmentChip({ attachment, onRemove }: { attachment: CaptureAttachment; onRemove?: () => void }) {
   const [viewing, setViewing] = useState(false);
   const Icon = ATTACHMENT_SOURCE_ICONS[attachment.source.type];
-  const text = ATTACHMENT_CARDS.capture(attachment, { clock: formatDayTime });
+  const text = ATTACHMENT_CARDS.capture(attachment, { clock: formatDayTime, naming: pathNaming });
   return (
     <AttachmentCard
       className="capture-attachment"

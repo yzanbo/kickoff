@@ -1,4 +1,4 @@
-// tasks がプロジェクトの画面の表（projectViews）に出す画面: タスク（ノートのフォルダの「タスク/」。作業場所には関係しない）
+// tasks がプロジェクトの画面の表（projectViews）に出す画面: タスク（ノートのフォルダの `_tasks/`。作業場所には関係しない）
 import { ClipboardList } from "lucide-react";
 import { TASKS_VIEW_NAME } from "@shared/tasks/viewNames";
 import type { ProjectViewDef } from "@/features/projects/ui";

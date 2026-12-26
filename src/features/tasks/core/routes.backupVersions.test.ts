@@ -12,7 +12,7 @@ import { TASK_BACKUP_VERSION } from "./backupSchema";
 function setupBackups() {
   const t = setup({ features: ["tasks"] });
   const projectId = t.project.id;
-  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "_tasks");
   const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body;
   const pendingOf = async (folder: string): Promise<PendingFolder | undefined> => (await board()).pending.find((p) => p.folder === folder);
   const importFolders = async (...folders: string[]) => (await t.api("POST /api/projects/:projectId/task-imports", { params: { projectId }, body: { folders } })).body;

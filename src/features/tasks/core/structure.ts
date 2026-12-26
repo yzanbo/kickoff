@@ -6,14 +6,13 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { NewCandidateBody } from "@shared/tasks/candidateBodies";
 import type { Actor, CandidateEvent, CandidateItem, NewTaskBody } from "@shared/tasks/types";
-import { TASK_ROOT, candidateItemName, candidateNotePath, candidateRelOf, parseTaskFolder, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
+import { SPEC_DIR, TASK_ROOT, candidateItemName, candidateNotePath, candidateRelOf, parseTaskFolder, safeTaskName, specFilePath, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import { isUnder, joinPath } from "@shared/foundation/path";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { takenByOther } from "@/foundation/core/files/folderFiles";
 import type { Log } from "@/foundation/core/kernel";
 import type { TaskRow } from "./db/tasks";
-import { hasNamedFile, moveTaskFolder } from "./folderRename";
-import { legacyCandidateRelOf } from "./candidateCarryOver";
+import { hasSpecNamed, moveTaskFolder } from "./folderRename";
 import { createCandidateFollow } from "./candidateFollow";
 import { createCandidateFolders } from "./candidateFolders";
 import { createNumbered } from "./candidateNumbering";
@@ -21,15 +20,14 @@ import type { ReservedRequests } from "./reservedRequests";
 import type { TaskNotes, TaskService } from "./service";
 
 /**
- * ほかのプロジェクト（共通のノートを含む）へ動かせない理由。番号はプロジェクトごとなので、番号付きのタスクのフォルダ（取り込み待ちも）と、
- * それを入れたタスクの置き場は移さない。タスク候補と、タスクのフォルダの中のファイルは動かせる（動かせるなら null）。
+ * ほかのプロジェクト（共通のノートを含む）へ動かせない理由。番号はプロジェクトごとなので、番号付きのタスクのフォルダ（取り込み待ちも）は移さない
+ * （タスクの置き場そのものは、守るフォルダとして notes が断る）。タスク候補と、タスクのフォルダの中のファイルは動かせる（動かせるなら null）。
  * 移す先で作ったタスクの参考資料に、元のタスクを足せる（ほかのプロジェクトのタスクは番号の前に元のプロジェクトの名前）と案内する
  */
 export function transferRefusalOf(from: string, source: Pick<Project, "name">, target: Pick<Project, "kind">): string | null {
   // 利用者には共通はプロジェクトに見えないので、行き先の呼び方を分ける
   const common = isCommonProject(target);
   const where = common ? "共通のノート" : "ほかのプロジェクト";
-  if (from === TASK_ROOT) return `タスクの置き場（「${TASK_ROOT}」のフォルダ）は、${where}へ移せません。タスク候補は 1 つずつ移せます`;
   const folder = taskFolderItself(from);
   const parsed = folder === null ? null : parseTaskFolder(folder);
   if (folder === null || parsed === null) return null;
@@ -97,10 +95,13 @@ export function createTaskStructure(d: TaskStructureDeps) {
     },
 
     /**
-     * タスク候補を入れる（タスク候補/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
+     * タスク候補を入れる（_candidates/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
      * 状態・記録・確かめを消すのは、作った知らせ（noteCreated）がする。numbered なら、フォルダの中を読んでから作るまでを続けて行う（2 回続けて頼まれても同じ番号を選ばないように）
      */
     async addCandidate(project: Project, body: NewCandidateBody, actor: Actor): Promise<CandidateItem> {
+      // 名前が使えないなら、置き場を作り直すかを聞く前に断る
+      if (!safeTaskName(body.title)) throw new Invalid("タイトルを入れてください");
+      await notes.ensureFolder(project, TASK_ROOT, body.create_folder ?? false);
       const make = async (rel: string): Promise<string> => {
         await notes.create(project, candidateNotePath(rel), { dir: false, content: body.content ?? "" }, actor);
         return rel;
@@ -134,7 +135,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       await notes.trash(project, candidateNotePath(rel));
     },
 
-    /** タスクを作る（次の番号のフォルダを作って仕様作成に。タスク候補からなら .md をフォルダへ移し、候補のノートのチャットも付いてくる） */
+    /** タスクを作る（次の番号のフォルダと仕様書のフォルダを作って仕様作成に。タスク候補からなら .md を仕様書にし、候補のノートのチャットも付いてくる） */
     create(project: Project, body: NewTaskBody, actor: Actor): Promise<TaskRow> {
       return s.serial(project.id, async () => {
         let fromRel: string | null = null;
@@ -149,12 +150,14 @@ export function createTaskStructure(d: TaskStructureDeps) {
           candidateEvents = item.events;
         } else name = safeTaskName(body.name);
         if (!name) throw new Invalid("名前を入れてください");
+        await notes.ensureFolder(project, TASK_ROOT, body.create_folder ?? false);
         const number = await s.nextNumber(project);
         const folder = taskFolderName(number, name);
         await notes.create(project, taskFolderPath(folder), { dir: true });
         try {
-          if (fromRel !== null) await notes.move(project, candidateNotePath(fromRel), taskFolderPath(folder, `${name}.md`));
-          else await notes.create(project, taskFolderPath(folder, `${name}.md`), { dir: false, content: "" });
+          await notes.create(project, taskFolderPath(folder, SPEC_DIR), { dir: true });
+          if (fromRel !== null) await notes.move(project, candidateNotePath(fromRel), taskFolderPath(folder, specFilePath(name)));
+          else await notes.create(project, taskFolderPath(folder, specFilePath(name)), { dir: false, content: "" });
         } catch (err) {
           // 作りかけのフォルダは残さない（番号付きのフォルダが取り込み待ちに出ないように）
           await notes.trash(project, taskFolderPath(folder)).catch(() => undefined);
@@ -171,7 +174,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       });
     },
 
-    /** 名前を変える（フォルダと、中のフォルダと同じ名前のファイル。番号は変えない） */
+    /** 名前を変える（フォルダと、タスクと同じ名前の仕様書。番号は変えない） */
     rename(project: Project, number: number, newName: string, actor: Actor): Promise<TaskRow> {
       return s.serial(project.id, async () => {
         const t = s.require(project, number);
@@ -237,14 +240,10 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const self = s.selfMoves.claim(project.id, e.from);
       const fromRel = candidateRelOf(e.from);
       const toRel = candidateRelOf(e.to);
-      // タスク候補そのもの（""）も見出しのフォルダと同じに扱う（外へ出れば中の候補はタスク候補のフォルダから出て、外から来れば現れる）。
-      // 前の置き場から同じ相対パスへ引き継いだもの（candidateCarryOver.ts）は、行がそのまま当たるので何もしない
-      const carried = toRel !== null && legacyCandidateRelOf(e.from) === toRel;
-      if (!carried) {
-        if (fromRel !== null && toRel !== null) candidates.movedWithin(project, fromRel, toRel, e.by);
-        else if (fromRel !== null) candidates.left(project, fromRel);
-        else if (toRel !== null) candidates.appeared(project, toRel, e.by);
-      }
+      // タスク候補そのもの（""）も見出しのフォルダと同じに扱う（外へ出れば中の候補はタスク候補のフォルダから出て、外から来れば現れる）
+      if (fromRel !== null && toRel !== null) candidates.movedWithin(project, fromRel, toRel, e.by);
+      else if (fromRel !== null) candidates.left(project, fromRel);
+      else if (toRel !== null) candidates.appeared(project, toRel, e.by);
       const fromFolder = taskFolderItself(e.from);
       const task = fromFolder ? s.tasks.byFolder(project.id, fromFolder) : undefined;
       const toFolder = taskFolderItself(e.to);
@@ -253,13 +252,13 @@ export function createTaskStructure(d: TaskStructureDeps) {
         // 名前を変える操作・取り込みは中のファイルを先に変え、控えと知らせも自分で出すので、ここでは行を覚え直すだけ
         if (!self) {
           void s.afterTaskChange(project, row, { chats: true });
-          // ノートの一覧で名前を変えたときも、中のフォルダと同じ名前のファイルを合わせる（名前を変える操作と同じ）。ノートの操作の中なので、終わってから 1 つずつ流す。
+          // ノートの一覧で名前を変えたときも、タスクと同じ名前の仕様書を合わせる（名前を変える操作と同じ）。ノートの操作の中なので、終わってから 1 つずつ流す。
           // 同じ名前のファイルがもうあれば上書きせずに残す
           const [fromName, toName] = [taskNameOf(task.folder), taskNameOf(toFolder)];
-          if (fromName !== toName && hasNamedFile(s.folderPathOf(project, toFolder), fromName))
+          if (fromName !== toName && hasSpecNamed(s.folderPathOf(project, toFolder), fromName))
             void s
               .serial(project.id, () => moveTaskFolder(notes, project, { dir: s.folderPathOf(project, toFolder), from: toFolder, to: toFolder, fromName, toName }))
-              .catch((err) => d.log.warn("タスクのフォルダの中の同じ名前のファイルを変えられませんでした", err));
+              .catch((err) => d.log.warn("タスクと同じ名前の仕様書の名前を変えられませんでした", err));
         }
       }
       // ノートのチャットは、タスクのフォルダに入るだけでつながる（候補・ほかのタスクのフォルダからも）。タスクのフォルダそのものの名前を変えたときは、つながりは変わらない

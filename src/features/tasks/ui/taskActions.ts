@@ -4,7 +4,7 @@ import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { candidateNotePath, taskFolderPath } from "@shared/tasks/names";
 import { TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskMoveVia, type TaskSummary } from "@shared/tasks/types";
 import { confirm, prompt, reportFailure } from "@/foundation/ui/kit/ask";
-import { confirmLeaveNote, noteDocKey, trashNote } from "@/features/notes/ui";
+import { askToRecreateFolder, confirmLeaveNote, noteDocKey, trashNote } from "@/features/notes/ui";
 import { tasksApi } from "./api";
 import { askCancelTask } from "./closing/CancelTaskDialog";
 import { taskDraftRemoval } from "./detail/addDrafts";
@@ -33,7 +33,8 @@ export async function candidateToTask(projectId: number, item: CandidateItem): P
   // .md がフォルダへ移るので、開いている書きかけを先に聞く
   if (!(await confirmLeaveNote(projectId, "notes", candidateNotePath(item.path)))) return null;
   try {
-    const detail = await tasksApi("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { from_candidate: item.path } });
+    const detail = await askToRecreateFolder((create_folder) => tasksApi("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { from_candidate: item.path, create_folder } }));
+    if (!detail) return null;
     forgetCandidateItem(projectId, item.path);
     putTaskDetail(projectId, detail);
     return detail;

@@ -5,7 +5,7 @@ import { initialNames, namesToSave, readCount, recordingHeading, sampleOf, speak
 
 const recording = makeRecordingSummary({
   place: { kind: "notes", project_id: 1 },
-  note_path: "録音/2026-12-13 10-00.md",
+  note_path: "_recordings/2026-12-13 10-00.md",
   state: "done",
   source: { kind: "all" },
   audio_files: [{ name: "2026-12-13 10-00.m4a", duration_ms: 60_000 }],
@@ -36,7 +36,7 @@ test("readCount: 空は任せる・1〜20 の整数だけを受ける", () => {
 });
 
 test("sampleOf: 1 本目の音声のノートの隣のパスと時刻（見本のない話者は null）", () => {
-  assert.deepEqual(sampleOf(recording, "話者 1"), { audio: "録音/2026-12-13 10-00.m4a", ms: 1500 });
+  assert.deepEqual(sampleOf(recording, "話者 1"), { audio: "_recordings/2026-12-13 10-00.m4a", ms: 1500 });
   assert.equal(sampleOf(recording, "話者 2"), null);
 });
 

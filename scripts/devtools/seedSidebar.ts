@@ -4,7 +4,7 @@
 // 前からあるチャットの ID を動かさないよう、新しく足すものは表の最後に足す。
 // 終わりの時刻は seed.ts の 12 件（いちばん古いもので 412 分前）より古くして、前からあるチャットの時刻と ID を動かさない
 import type { DatabaseSync } from "node:sqlite";
-import { taskFolderName, taskFolderPath } from "@shared/tasks/names";
+import { specFilePath, taskFolderName, taskFolderPath } from "@shared/tasks/names";
 import { openTaskStores } from "../../src/app/core/testing/testStore.js";
 
 /** 足すチャット（seed.ts の ChatSpec と同じ形。project・group・worktree は名前で書き、seed.ts が ID・パスに直す） */
@@ -33,8 +33,8 @@ export const ALPHA_WORKTREE = { dir: "repos/alpha-wt", branch: "feature/list" };
 /** タスク（alpha の 1 番。フォルダの .md は alpha のノートにコミットする） */
 const TASK = { number: 1, name: "一覧を直す" };
 export const TASK_FOLDER = taskFolderName(TASK.number, TASK.name);
-/** タスクのフォルダの .md（alpha のリポジトリの notes/ からの相対パスと中身） */
-export const TASK_NOTE = { path: taskFolderPath(TASK_FOLDER, `${TASK.name}.md`), text: `# ${TASK.name}\n\nサイドバーのタスクの状態別の確かめ用のタスク。\n` };
+/** タスクの仕様書（alpha のリポジトリの notes/ からの相対パスと中身） */
+export const TASK_NOTE = { path: taskFolderPath(TASK_FOLDER, specFilePath(TASK.name)), text: `# ${TASK.name}\n\nサイドバーのタスクの状態別の確かめ用のタスク。\n` };
 
 export const SIDEBAR_CHATS: SidebarChatSpec[] = [
   // 作業場所（ワークツリー）のチャット（作業場所別の見出し）

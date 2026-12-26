@@ -1,6 +1,6 @@
 # 会議の録音のコア
 
-録り始める・区切りを文字にしてノートに書く・止めたあとに音声を置いて話者を分ける。ノートの形は `@shared/meetingRecording/transcript.ts`、書き込みの操作は `noteOps.ts`。
+区切りを文字にしてノートに書き、止めたあとに音声を置いて話者を分ける。ノートの形は `@shared/meetingRecording/transcript.ts`、書き込みの操作は `noteOps.ts`。
 
 ## 地図
 
@@ -11,7 +11,7 @@
 | `segmentTranscriber.ts`・`transcriptModel.ts`・`echoModel.ts`・`caf.ts` | 側ごとに起こし、二重を落とす |
 | `noteWriter.ts`・`store.ts` | ノートへの書き込み・表の店 |
 | `afterStop.ts`・`speakers.ts`・`speakerModel.ts`・`speakerNames.ts`・`helpers.ts`・`recorderLogs.ts` | 音声を置く・話者分離（`kickoff-diarizer`）・起こし直す・ログ |
-| `notePlace.ts`・`holds.ts`・`noteFollow.ts` | 置き場所（作るときだけ録音ごとのフォルダ）・済むまでの守り・ノートの移動 |
+| `notePlace.ts`・`holds.ts`・`noteFollow.ts` | 置き場所（作るときだけ録音ごとのフォルダ）・済むまでの守り・ノートの移動とゴミ箱（`trashed`） |
 
 偽物は `testing.ts` の `fakeMeetingRecording`。
 

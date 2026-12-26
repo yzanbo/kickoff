@@ -15,7 +15,10 @@ export type TrashApi = TrashService;
 export { restartTrashPeriods, sessionDetails, type StoredTrashItem, type TrashStore } from "./db/trash";
 export { awaitingSessionIds } from "./db/sessionItems";
 export type { PurgeContext, PurgeOutcome, TrashKindDef } from "./kinds";
-export { TRASH_COMMAND, trashCommandEnv, type TrashCommand } from "./command";
+export { TRASH_COMMAND, trashCommandEnv, trashKeepEnv, type TrashCommand } from "./command";
+
+// フォルダの引っ越し（features/folderMove）だけが使う。引っ越しのプログラムと一緒に消す
+export { moveTrashPaths, storedTrash, type StoredTrash } from "./folderMove";
 
 /** ゴミ箱が見るプロジェクトの項目（上の projects の Project の一部。:id の引き当てと、元の場所からプロジェクトを引くテストの前方一致） */
 interface TrashProject {
