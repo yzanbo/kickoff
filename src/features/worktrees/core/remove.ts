@@ -16,7 +16,7 @@ import { cleanupSteps } from "./cleanupSteps";
 import { discardWorktree } from "./discard";
 import { dropGoneWorktree } from "./dropGone";
 import { inspectWorktree } from "./inspect";
-import { assertRemovable, assertSpelling } from "./removeChecks";
+import { assertMovable, assertRemovable, assertSpelling } from "./removeChecks";
 import type { FailedMove, FinishOptions, FinishResult, WorktreeRemoverDeps } from "./removeTypes";
 import { finishedText, lossText, type FinishOutcome } from "./report";
 import { awaitingCopy } from "./trashCopy";
@@ -103,6 +103,7 @@ export class WorktreeRemover {
     // 別のものに替わっていれば、記録だけを外してフォルダには触らないので、いまそこを本体にしているプロジェクトがあってもよい
     const owner = facts.folder === "replaced" ? undefined : this.users.projectIn(target);
     if (owner) throw new Invalid(`プロジェクト「${owner.name}」のフォルダなので消せません`);
+    if (facts.folder === "present") assertMovable(target, list, this.users, opts.byChatId);
     if (opts.folder !== undefined && opts.folder !== facts.folder) throw new Invalid("ワークツリーのフォルダの様子が変わりました。もう一度確かめてください");
     if (opts.deleteBranch && facts.branch !== null) await assertSpelling(repo, facts.branch);
     if (opts.seen && (opts.seen.branch !== facts.branch || (opts.seen.tip !== undefined && opts.seen.tip !== facts.tip))) {
@@ -150,7 +151,7 @@ export class WorktreeRemover {
       const { item, ...left } = await discardWorktree(trashBin, { repo, root: target.root, projectId: project.id, byChatId: opts.byChatId, label, details, branchTip: savedTip, deleteBranch, moveBases: this.deps.moveBases, withRepoLock: (run) => this.deps.withRepoLock(repo, "user", run) });
       ({ branchGone, branchKept, unsaved } = left);
       trashId = item.id;
-      if (awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
+      if (!opts.skipCopy && awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
     }
     // ここから先の失敗を投げると「消せませんでした」と伝わり、残りの手順も飛ぶ。1 つずつ試し、できなかったことは結果に添える
     const troubles: string[] = [branchGone?.message, branchKept, unsaved].filter((text) => typeof text === "string");
@@ -176,7 +177,7 @@ export class WorktreeRemover {
     // そのワークツリーの PR の知らせ・印を消す（GitHub には聞き直さない。github が受ける）
     await attempt("PR の知らせの更新", () => events.changed());
     const steps = cleanupSteps(this.deps, { composeNames: opts.downVolumes ? composeNames : [], removeRemote: remoteToo && (() => this.deps.remoteBranches.remove(project, remoteToo)), pullDir: opts.pullMain ? repo : null, copyTrashId });
-    const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, keys: cleanupKeys, steps });
+    const cleanupId = opts.quiet && steps.length === 0 ? null : this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, keys: cleanupKeys, steps });
     const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: branchKept === null ? facts.unmerged : 0, branchKept: branchKept !== null, trashId, folderInTrash: facts.folder === "present", docker, remote: remoteToo && `${remoteToo.target.remote}/${remoteToo.target.branch}`, chats: moved.length, handover_failed: failedMoves.length };
     return { worktrees: worktrees ?? list.filter((w) => w !== target), outcome, text: finishedText(outcome), cleanupId, failedMoves, warning: troubles.length > 0 ? troubles.join("\n") : null };
   }

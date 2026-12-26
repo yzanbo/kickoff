@@ -5,7 +5,7 @@
 ## 地図
 - `core/service.ts`・`create.ts`: 一覧（`present`）・作る・ブランチ名の案・［AI で整える］。
 - 消す `core/remove.ts`（確かめ `inspect.ts`・使っているチャット `users.ts`・tasks へ `removal.ts`・ゴミ箱へ `discard.ts`・戻す `trash.ts`。ブランチだけは `branchRemove.ts`・`branchTrash.ts`）・後片付け `cleanup.ts`（手順 `cleanupSteps.ts`・外付けの写し `trashCopy.ts`）・AI の後始末 `aiFinish.ts`。消した知らせ `events.ts`（`onRemoved` は database・`onChanged`・`onRemoving`・`mergeChecks` は github）。`core/headWatch.ts`: `.git` と `refs/` を見て `worktrees_changed`（先に `forgetWorktrees`）。
-- `core/env/`: 実行環境（範囲 `ranges.ts`・区切り `envRewrite.ts`）。`core/tools.ts`: `finish_worktree` と `PORT`。
+- `core/storage/`: 使用容量。`core/env/`: 実行環境（範囲 `ranges.ts`・区切り `envRewrite.ts`）。`core/tools.ts`: `finish_worktree` と `PORT`。
 - `ui/`: ワークツリーの行 `WorktreeBar`・作る / 消す（`removeWorktreeFlow.ts`・トースト `removalToasts.ts`・`cleanupNotices.ts`）・実行環境は作業場所の飾り。PR の知らせの店 `prNoticeStore.ts`。全変更 `ui/allChanges/`・`core/allChanges.ts`（git は同時に 4 つ）。
 
 ## 決まり

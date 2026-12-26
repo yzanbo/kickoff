@@ -1,22 +1,21 @@
 // ワークツリーの使用容量（設定の「ストレージ」）。本体と中身を共有しているので、合計は「消すと空く量」で数える
-import path from "node:path";
 import { isClosedState, NO_TASK_LABEL, TASK_STATE_LABELS, taskTitle, type ChatTask } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
-import type { ProjectStore } from "@/features/projects/core/index";
 import { addPlace, emptyMeasured, MEASURE_COST, storageRow, type StorageListing, type StorageSource } from "@/features/storage/core/index";
-import type { WorktreeUsers } from "@/features/worktrees/core/users";
+import { isMadeHere, nestedIn } from "@/features/worktrees/core/placement";
 import { limiter } from "@/foundation/core/system/limiter";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
-import { changedCount } from "@/foundation/core/workplace/reads";
-import { isMadeHere, worktreePlaces, type WorktreePlace } from "./places";
+import { blockOf } from "./blocks";
+import { worktreeCheck, type WorktreeCheckDeps } from "./check";
+import { changesOf } from "./facts";
+import { nameOf, worktreePlaces, type WorktreePlace } from "./places";
+import { worktreeRemoval, type WorktreeStorageRemovalDeps } from "./removal";
 
 /** ワークツリーにつながるタスク（答えるのは tasks。tasks を作っていなければ、どれも「タスクなし」） */
 export type WorktreeTask = Pick<ChatTask, "number" | "name" | "state">;
 export type TasksOfWorktree = (e: { branch: string | null; projectIds: ReadonlySet<number>; chats: readonly Chat[] }) => WorktreeTask[];
 
-export interface WorktreeStorageDeps {
-  projects: Pick<ProjectStore, "list" | "trashed">;
-  users: Pick<WorktreeUsers, "chatsIn" | "projectIn">;
+export interface WorktreeStorageDeps extends WorktreeStorageRemovalDeps, Pick<WorktreeCheckDeps, "extrasOf" | "devApp"> {
   tasksOf: TasksOfWorktree;
 }
 
@@ -34,6 +33,7 @@ const PARALLEL = 4;
 export function worktreeStorageSource(deps: WorktreeStorageDeps): StorageSource {
   const changes = ttlCache<string, number | null>({ ms: CHANGES_MS });
   const places = () => worktreePlaces(deps.projects);
+  const openTasksOf = (place: WorktreePlace) => tasksIn(deps, place).flatMap((t) => (isClosedState(t.state) ? [] : [taskText(t)]));
   return {
     id: "worktrees.folders",
     kind: "worktrees",
@@ -51,37 +51,44 @@ export function worktreeStorageSource(deps: WorktreeStorageDeps): StorageSource 
     },
     async list() {
       const run = limiter(PARALLEL);
-      const rows = (await places()).map(async (place) => {
-        const { root } = place.worktree;
-        // 数えられなければ 0 件とせず、そのことを出す
-        const changed = place.missingVolume === null ? await run(() => changes.getOrLoad(root, () => changedCount(root).catch(() => null))) : 0;
-        return rowOf(deps, place, changed);
+      const all = await places();
+      const rows = all.map(async (place) => {
+        const changed = await run(() => changes.getOrLoad(place.worktree.root, () => changesOf(place)));
+        return rowOf(deps, place, changed, all);
       });
       return { groups: GROUPS, items: await Promise.all(rows) };
     },
+    check: worktreeCheck({ ...deps, openTasksOf }),
+    // 内側のものは外側よりパスが長い（外側を先に動かすと、中のものは Git とのつながりが切れる）
+    order: (ids) => ids.toSorted((a, b) => b.length - a.length),
+    remove: worktreeRemoval(deps),
   };
 }
 
-function rowOf(deps: WorktreeStorageDeps, place: WorktreePlace, changed: number | null): StorageListing["items"][number] {
-  const { worktree, list, projects, trashed } = place;
-  const tasks = deps.tasksOf({ branch: worktree.branch, projectIds: new Set(projects.map((p) => p.id)), chats: deps.users.chatsIn(worktree, list) });
-  const outside = !isMadeHere(place);
-  return storageRow(worktree.root, worktree.branch ?? `${path.basename(worktree.root)}（ブランチなし）`, {
+const tasksIn = ({ tasksOf, remover }: WorktreeStorageDeps, { worktree, list, projects }: WorktreePlace): WorktreeTask[] =>
+  tasksOf({ branch: worktree.branch, projectIds: new Set(projects.map((p) => p.id)), chats: remover.users.chatsIn(worktree, list) });
+
+const taskText = (t: WorktreeTask): string => `${taskTitle(t)}（${TASK_STATE_LABELS[t.state]}）`;
+
+async function rowOf(deps: WorktreeStorageDeps, place: WorktreePlace, changed: number | null, all: readonly WorktreePlace[]): Promise<StorageListing["items"][number]> {
+  const { worktree, list, projects, trashed, leftover } = place;
+  const tasks = tasksIn(deps, place);
+  const outside = !isMadeHere(worktree.root, list);
+  const inner = nestedIn(worktree.root, list).length;
+  const block = await blockOf(deps, place, all);
+  return storageRow(worktree.root, nameOf(worktree), {
     facts: [
       `${projects.map((p) => p.name).join("、")}${trashed ? "（ゴミ箱のプロジェクト）" : ""}`,
-      ...tasks.map((t) => `${taskTitle(t)}（${TASK_STATE_LABELS[t.state]}）`),
+      ...tasks.map(taskText),
+      ...(leftover ? ["消しかけで残っています"] : []),
+      // 数えられなければ 0 件とせず、そのことを出す
       ...(changed === null ? ["コミットしていない変更を調べられませんでした"] : changed > 0 ? [`コミットしていない変更 ${changed} 件`] : []),
+      ...(inner > 0 ? [`中に別のワークツリーが ${inner} 個あります（一緒に選ぶと消せます）`] : []),
       ...(outside ? ["Kickoff の外で作ったもの"] : []),
     ],
     group: tasks.length === 0 ? "none" : tasks.every((t) => isClosedState(t.state)) ? "closed" : "open",
-    blocked: blockedOf(deps, place),
+    blocked: block?.reason ?? null,
+    command: block?.command ?? null,
     select_alone: outside,
   });
-}
-
-function blockedOf({ users }: WorktreeStorageDeps, { worktree, trashed, missingVolume }: WorktreePlace): string | null {
-  if (missingVolume !== null) return `ディスク「${missingVolume}」が見えません`;
-  if (trashed) return "ゴミ箱のプロジェクトのものです。消すときは、先にプロジェクトを戻してください";
-  const project = users.projectIn(worktree);
-  return project ? `プロジェクト「${project.name}」のフォルダにしています` : null;
 }

@@ -54,7 +54,8 @@ export function sessionTrashKind(deps: { store: Pick<ChatStoreDeps, "restoredSes
         { id: (item) => sessionOfRow(item)?.id ?? null, provider: limitedBy },
         async (item) => {
           const outcome = await purge(item);
-          return outcome && { gone: outcome.kind === "purged", reason: outcome.kind === "kept" ? outcome.reason : null };
+          // ディスクの理由は、外付けに置くワークツリーだけのもの
+          return outcome && { gone: outcome.kind === "purged", reason: outcome.kind === "kept" && outcome.reason !== "disk_missing" ? outcome.reason : null };
         },
         ctx,
       ),

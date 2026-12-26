@@ -77,8 +77,9 @@ export async function checkOf({ sources, store }: Pick<StorageParts, "sources" |
   for (const source of sources.all()) {
     const wanted = new Set(targets.filter((t) => t.source === source.id).map((t) => t.id));
     if (wanted.size === 0) continue;
-    const items = (await source.list?.(store.results.get(source.id)?.result?.items ?? {}))?.items.filter((i) => wanted.has(i.id)) ?? [];
-    const own = await source.check?.(items.map((i) => i.id));
+    const sizes = store.results.get(source.id)?.result?.items ?? {};
+    const items = (await source.list?.(sizes))?.items.filter((i) => wanted.has(i.id)) ?? [];
+    const own = await source.check?.(items.map((i) => i.id), sizes);
     check.notes.push(...(own?.notes ?? []));
     check.options.push(...(own?.options ?? []));
     Object.assign(check.frees, own?.frees);

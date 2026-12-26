@@ -16,6 +16,8 @@ test("消し終えた文: 件数・ゴミ箱で止まったもの・もうなか
   assert.equal(purge("kept", "kept"), "2 件とも消せませんでした");
   assert.equal(purge("gone"), "選んだものは、もうありませんでした");
   assert.equal(finishedNotice("trash", finished("trashed", "trashed", "gone")).text, "2 件中 2 件をゴミ箱に入れました");
+  assert.equal(finishedNotice("trash", finished("trashed", "purged")).text, "2 件中 1 件を消し、1 件をゴミ箱に入れました");
+  assert.deepEqual(finishedNotice("purge", [{ label: "x", outcome: { kind: "purged", note: "残ったこと" } }]).details, [{ label: "x", reason: "残ったこと" }]);
 });
 
 test("途中で終わったあとの文: 残ったものがなければ出さない", () => {

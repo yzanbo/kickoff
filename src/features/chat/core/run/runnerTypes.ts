@@ -96,6 +96,7 @@ export type ReservationPort = Pick<Reservations, "reservationOf" | "planMove" | 
 /** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort extends ReservationPort {
   isBusy(chatId: number): boolean;
+  busyChats(): { id: number; title: string }[];
   /** チャットに触れない理由（作業中・作業場所の片付け中。いくつかを続けて変える前に、全部を見るのに使う） */
   occupiedBy(chatId: number): Occupied | null;
   requireIdle(chatId: number, action: string, own?: WorkplaceHold): void;

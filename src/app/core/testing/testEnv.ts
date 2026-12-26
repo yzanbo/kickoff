@@ -292,6 +292,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
     database: { worker: inProcessWorker, exportRoot: tempDir(), cleanExports: false },
     dbBackup: { workerFile: null },
     updates: { updaterCache: null },
+    worktrees: { devApp: false },
     guard: { sandbox: false, relay: false },
     aiConfig: f.aiConfigFake,
   };

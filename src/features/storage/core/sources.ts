@@ -56,8 +56,8 @@ export interface RemovalOptions {
   onPurging(): void;
 }
 
-/** 1 件を消した結果。trashed の note と kept の reason は利用者に見せる文。gone = もうなかった */
-export type StorageRemoveOutcome = { kind: "purged" } | { kind: "trashed"; note?: string } | { kind: "kept"; reason: string } | { kind: "gone" };
+/** 1 件を消した結果。note と kept の reason は利用者に見せる文。gone = もうなかった */
+export type StorageRemoveOutcome = { kind: "purged"; note?: string } | { kind: "trashed"; note?: string } | { kind: "kept"; reason: string } | { kind: "gone" };
 
 /** 測る順（速いものから。済んだ種類から画面に出る） */
 export const MEASURE_COST = { quick: 0, data: 1, large: 2, slowest: 3 } as const;
@@ -72,7 +72,8 @@ export interface StorageSource {
   measure(m: Measuring): Promise<StorageMeasured>;
   /** 一覧（いまの名前・状態・消せない理由。大きさは storage が足す）。sizes は前に測った分 */
   list?(sizes: Readonly<Record<string, StorageItemSize>>): StorageListing | Promise<StorageListing>;
-  check?(ids: string[]): StorageSourceCheck | Promise<StorageSourceCheck>;
+  /** 確かめに出すもの。sizes は前に測った分 */
+  check?(ids: string[], sizes: Readonly<Record<string, StorageItemSize>>): StorageSourceCheck | Promise<StorageSourceCheck>;
   /** 消す順（入れ子のものを内側から消すなど。省けば選んだ順） */
   order?(ids: string[]): string[] | Promise<string[]>;
   remove?(id: string, how: StorageRemoveHow, opts: RemovalOptions): Promise<StorageRemoveOutcome>;

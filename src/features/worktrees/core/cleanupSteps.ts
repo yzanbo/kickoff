@@ -54,7 +54,8 @@ export function cleanupSteps(deps: CleanupStepDeps, needs: CleanupNeeds): Cleanu
 export function resumeTrashCopies(trashBin: TrashApi, cleanups: Pick<WorktreeCleanups, "start">): void {
   for (const item of trashBin.items.ofKind("worktree")) {
     const details = item.details as WorktreeTrashDetails;
-    if (item.project_id === null || !item.origin || !awaitingCopy(details)) continue;
+    // 完全に消している途中のものは、消しかけの中身を写さない（ゴミ箱の片付けが続きを消す）
+    if (item.project_id === null || !item.origin || !awaitingCopy(details) || item.purge_started_at !== null) continue;
     cleanups.start({ projectId: item.project_id, path: item.origin, branch: details.branch, windowId: null, byChatId: null, trashId: item.id, keys: [folderKey(item.origin)], steps: [trashCopyStep(trashBin, item.id)] });
   }
 }

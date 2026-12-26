@@ -37,12 +37,22 @@ interface Note {
   files: Record<string, string>;
 }
 
+/** 作る・消す途中の印（Git のロック）が付いたワークツリーの、一番上のフォルダ → どちらの途中か */
+export async function cutOffLocks(repo: string): Promise<Map<string, "adding" | "removing">> {
+  const blocks = (await git(repo).run(["worktree", "list", "--porcelain"], { env: { LC_ALL: "C" } })).split("\n\n").map((block) => block.split("\n"));
+  const found = new Map<string, "adding" | "removing">();
+  for (const lines of blocks) {
+    const root = lines[0]?.replace(/^worktree /, "") ?? "";
+    if (lines.includes("locked initializing")) found.set(root, "adding");
+    if (lines.includes(`locked ${REMOVING}`)) found.set(root, "removing");
+  }
+  return found;
+}
+
 /** 途中で切れたワークツリーか。どちらでもなければ null（利用者のロックは理由が違う）。root はワークツリーの一番上のフォルダ */
 export async function cutOffWorktree(repo: string, root: string): Promise<CutOff | null> {
-  const blocks = (await git(repo).run(["worktree", "list", "--porcelain"], { env: { LC_ALL: "C" } })).split("\n\n").map((block) => block.split("\n"));
-  const lines = blocks.find((block) => block.includes(`worktree ${root}`)) ?? [];
-  if (lines.includes("locked initializing")) return "adding";
-  if (lines.includes(`locked ${REMOVING}`)) return "removing";
+  const cut = (await cutOffLocks(repo)).get(root);
+  if (cut) return cut;
   const admin = await adminDirFor(repo, root);
   const left = admin && (await fs.readFile(path.join(admin, LEFT), "utf8").catch(() => null));
   return left ? (left === "adding" ? "left_adding" : "left_removing") : null;
@@ -113,6 +123,13 @@ export async function releaseCutOff(repo: string, root: string, { adding }: { ad
 
 /** そのファイルを開いているプロセスがあるか（調べられなければ投げる。テストでは偽物を渡す） */
 type IsOpen = typeof isFileOpen;
+
+/** 作っている途中の印が付いたものを、いま Git が取り出しているか（索引のロックを開いているプロセスがあるか。調べられなければ、動いているものとして扱う） */
+export async function stillAdding(repo: string, root: string, isOpen: IsOpen = isFileOpen): Promise<boolean> {
+  const admin = await adminDirFor(repo, root).catch(() => null);
+  if (admin === null) return true;
+  return isOpen(path.join(admin, "index.lock")).catch(() => true);
+}
 
 /**
  * 取り出しの途中で切れて索引がなければ、コミットから作る（ないと、全部のファイルが「消した」「新しい」に見え、欠けたファイルだけを戻せない）。あるようになったら true。

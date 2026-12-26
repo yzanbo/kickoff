@@ -24,6 +24,8 @@ export interface FinishOptions {
   folder?: FolderState;
   /** 頼んだ人に見せたブランチと先（消す直前に違っていれば断る。先を見せていなければ tip を、どちらも見せていなければ seen を省く） */
   seen?: { branch: string | null; tip?: string | null };
+  /** 頼んだ人に見せた変更の数（null = 数えられなかった。消す直前に違っていれば断る。見せていなければ省く） */
+  seenChanges?: number | null;
   /** 取り出していたブランチも消す（先は、取り込み済みでも控えに入れる） */
   deleteBranch: boolean;
   /** Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも消す */
@@ -40,6 +42,10 @@ export interface FinishOptions {
   byChatId: number | null;
   /** 頼んだウィンドウ（後片付けの知らせに載せる。AI・付けなかったら null） */
   windowId: string | null;
+  /** 外付けのディスクのものを Mac の中へ写さない（呼ぶ側が、ゴミ箱に入れてすぐ完全に消すとき） */
+  skipCopy?: boolean;
+  /** 消したことを画面に知らせない（呼ぶ側が、まとめて 1 つの知らせを出すとき。裏の後片付けがあれば、その知らせは出す） */
+  quiet?: boolean;
   /** 呼ぶ側が付けた片付け中の印（その印のまま消し、外すのも呼ぶ側。省けば、消す間だけ自分で付ける） */
   hold?: WorkplaceHold;
 }

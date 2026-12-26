@@ -14,7 +14,7 @@ export function finishedNotice(how: StorageRemoveHow, finished: readonly Finishe
   const count = (kind: StorageRemoveOutcome["kind"]) => found.filter((f) => f.outcome.kind === kind).length;
   const details = found.flatMap(({ label, outcome }) => {
     if (outcome.kind === "kept") return [{ label, reason: outcome.reason }];
-    return outcome.kind === "trashed" && outcome.note ? [{ label, reason: outcome.note }] : [];
+    return outcome.kind !== "gone" && outcome.note ? [{ label, reason: outcome.note }] : [];
   });
   return { text: textOf(how, found.length, count("purged"), count("trashed")), details };
 }
@@ -24,9 +24,8 @@ function textOf(how: StorageRemoveHow, total: number, purged: number, trashed: n
   const of = total === 1 ? "" : `${total} 件中 `;
   const n = (count: number) => (total === 1 ? "" : `${count} 件を`);
   if (purged + trashed === 0) return total === 1 ? "消せませんでした" : `${total} 件とも消せませんでした`;
-  if (how === "trash") return `${of}${n(trashed)}ゴミ箱に入れました`;
   if (trashed === 0) return `${of}${n(purged)}消しました`;
-  if (purged === 0) return `${of}${n(trashed)}ゴミ箱に入れました（完全には消していません）`;
+  if (purged === 0) return `${of}${n(trashed)}ゴミ箱に入れました${how === "purge" ? "（完全には消していません）" : ""}`;
   return `${of}${n(purged)}消し、${n(trashed)}ゴミ箱に入れました`;
 }
 

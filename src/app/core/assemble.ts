@@ -156,7 +156,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   });
   const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api, trash: trash().api, palette: palette().api }));
   const docker = slot("docker", () => createDocker(k, { projects: projects().api, guard: guard().api, palette: palette().api }, { engine: env.platformParts.dockerEngine, ...env.docker }));
-  const worktrees = slot("worktrees", () => createWorktrees(k, { storage: storage().api, trash: trash().api, projects: projects().api, ai: ai().api, git: git().api, docker: docker().api, chat: chat().api, workplaceMove: workplaceMove().api }));
+  const worktrees = slot("worktrees", () => createWorktrees(k, { storage: storage().api, trash: trash().api, projects: projects().api, ai: ai().api, git: git().api, docker: docker().api, chat: chat().api, workplaceMove: workplaceMove().api }, env.worktrees));
   const github = slot("github", () => createGitHub(k, { git: git().api, worktrees: worktrees().api, projects: projects().api, chat: chat().api, notifications: notifications().api, palette: palette().api }, env.github));
   const notes = slot("notes", () => createNotes(k, { storage: storage().api, settings: settings().api, trash: trash().api, projects: projects().api, ai: ai().api, chat: chat().api, attachments: attachments().api, workplaceMove: workplaceMove().api, remoteImages: remoteImages().api, guard: guard().api }, env.notes));
   const tasks = slot("tasks", () => createTasks(k, { projects: projects().api, ai: ai().api, notes: notes().api, chat: chat().api, workplaceMove: workplaceMove().api, notifications: notifications().api, palette: palette().api }));

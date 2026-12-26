@@ -47,6 +47,7 @@ export function realEnv(opts: CoreOptions): CoreEnv {
     dbBackup: { workerFile: opts.backupWorker ?? null },
     // 名前は electron-builder が決める（package.json の name ＋ -updater）。更新を確かめるのは配ったアプリだけ
     updates: { updaterCache: opts.packaged ? path.join(os.homedir(), "Library", "Caches", "kickoff-updater") : null },
+    worktrees: { devApp: !opts.packaged },
     guard: { sandbox: true, relay: true, self },
   };
 }

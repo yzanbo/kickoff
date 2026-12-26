@@ -1,5 +1,6 @@
 // ゴミ箱の 1 件を、使用容量の画面（storage）から待たずに完全に消す
 import { errorMessage } from "@shared/foundation/errors";
+import { TRASH_KEPT_REASON_LABELS } from "@shared/trash/types";
 import type { StorageRemoveOutcome } from "@/features/storage/core/index";
 import type { TrashService } from "./service";
 
@@ -13,7 +14,7 @@ export async function purgeForStorage(trashBin: Pick<TrashService, "items" | "pu
   let why = "";
   try {
     const { kept } = await trashBin.purgeNow([id]);
-    why = kept[0]?.reason ?? "";
+    why = kept[0] ? TRASH_KEPT_REASON_LABELS[kept[0].reason] : "";
   } catch (e) {
     why = errorMessage(e);
   }

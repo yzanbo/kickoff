@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { TRASH_KEEP_MS, type SessionKeptReason, type SessionTrashDetails, type TrashDetails, type TrashItem, type TrashKind } from "@shared/trash/types";
+import { TRASH_KEEP_MS, type SessionTrashDetails, type TrashDetails, type TrashItem, type TrashKeptReason, type TrashKind } from "@shared/trash/types";
 import type { Measuring } from "@/features/storage/core/index";
 import type { Notify } from "@/foundation/core/db/common";
 import type { RowOf } from "@/foundation/core/db/table";
@@ -67,7 +67,7 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
         by_chat_title: title,
         expires_at: new Date(Date.parse(r.trashed_at) + TRASH_KEEP_MS).toISOString(),
         session_cause: sessionDetails(r)?.cause ?? null,
-        kept_reason: sessionDetails(r)?.kept_reason ?? null,
+        kept_reason: ("kept_reason" in r.details && r.details.kept_reason) || null,
       };
     });
   };
@@ -121,7 +121,7 @@ export function createTrashStore(db: DatabaseSync, onChange: Notify) {
       if (rows.get(id)) rows.update(id, { details });
     },
     /** 本当に消せなかった理由と、試した時刻を書く（知らせも出す） */
-    setKept(id: string, reason: SessionKeptReason, triedAt: string): void {
+    setKept(id: string, reason: TrashKeptReason, triedAt: string): void {
       const item = rows.get(id);
       if (!item) return;
       rows.update(id, { details: { ...item.details, kept_reason: reason, tried_at: triedAt } });

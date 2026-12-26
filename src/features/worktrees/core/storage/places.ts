@@ -1,13 +1,14 @@
 // 使用容量に出すワークツリーを集める。同じリポジトリを何人かのプロジェクトが使っていても、フォルダごとに 1 つにまとめる
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import { hasGitWorkplace, type ProjectStore } from "@/features/projects/core/index";
 import { limiter } from "@/foundation/core/system/limiter";
-import { isInside, realPathLoose } from "@/foundation/core/system/paths";
+import { realPathLoose } from "@/foundation/core/system/paths";
+import { cutOffLocks } from "@/foundation/core/workplace/cutOff";
 import { missingVolumeOf } from "@/foundation/core/workplace/folderState";
-import { listWorktrees, worktreesDirOf } from "@/foundation/core/workplace/worktrees";
+import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 
 export interface WorktreePlace {
   worktree: GitWorktree;
@@ -19,36 +20,51 @@ export interface WorktreePlace {
   trashed: boolean;
   /** 外れている外付けのディスクの名前 */
   missingVolume: string | null;
+  /** 作る・消す途中の印（止まって残ったものにも付いている） */
+  cut: "adding" | "removing" | null;
+  /** 消しかけで .git がもうない（戻せないので、残りのフォルダごと消すしかない） */
+  leftover: boolean;
 }
 
 /** 同時に git を流すプロジェクトの数 */
 const PARALLEL = 4;
 
-/** Git が答えないプロジェクト（フォルダが消えているなど）は飛ばす。フォルダのなくなった記録は、測るものがないので出さない（ディスクが外れているものは出す） */
+/** ワークツリーの .git（ふつうはファイル。フォルダなら、同じ場所が別のリポジトリに替わっている） */
+function dotGitOf(root: string): "file" | "none" | "other" {
+  const stat = lstatSync(path.join(root, ".git"), { throwIfNoEntry: false });
+  return stat ? (stat.isFile() ? "file" : "other") : "none";
+}
+
+/**
+ * Git が答えないプロジェクト（フォルダが消えているなど）は飛ばす。フォルダのなくなった記録と、同じ場所が別のものに替わった記録は、
+ * ワークツリーの中身がないので出さない（ディスクが外れているものと、消しかけで残ったものは出す）
+ */
 export async function worktreePlaces(projects: Pick<ProjectStore, "list" | "trashed">): Promise<WorktreePlace[]> {
   const run = limiter(PARALLEL);
   const trashed = projects.trashed();
   const all = [...projects.list(), ...trashed];
-  const lists = await Promise.all(all.map((p) => run(async () => ((await hasGitWorkplace(p)) ? listWorktrees(p.repo_path) : [])).catch((): GitWorktree[] => [])));
+  const read = async (p: Project) => ((await hasGitWorkplace(p)) ? { list: await listWorktrees(p.repo_path), cuts: await cutOffLocks(p.repo_path) } : null);
+  const repos = await Promise.all(all.map((p) => run(() => read(p)).catch(() => null)));
   const found = new Map<string, WorktreePlace>();
   for (const [i, project] of all.entries()) {
     const inTrash = i >= all.length - trashed.length;
-    for (const worktree of lists[i]) {
+    const { list = [], cuts } = repos[i] ?? {};
+    for (const worktree of list) {
       if (worktree.main) continue;
-      const key = realPathLoose(worktree.root);
+      const { root } = worktree;
+      const key = realPathLoose(root);
       const known = found.get(key);
       if (known && !inTrash) known.projects.push(project);
       if (known) continue;
-      const missingVolume = existsSync(worktree.root) ? null : await missingVolumeOf(worktree.root);
-      if (missingVolume !== null || existsSync(worktree.root)) found.set(key, { worktree, list: lists[i], projects: [project], trashed: inTrash, missingVolume });
+      const cut = cuts?.get(root) ?? null;
+      const missingVolume = existsSync(root) ? null : await missingVolumeOf(root);
+      const dotGit = missingVolume === null ? dotGitOf(root) : "file";
+      const leftover = cut === "removing" && dotGit === "none" && existsSync(root);
+      if (dotGit === "file" || leftover) found.set(key, { worktree, list, projects: [project], trashed: inTrash, missingVolume, cut, leftover });
     }
   }
   return [...found.values()];
 }
 
-/** AI のサブエージェントのワークツリー（Claude Code が、作業場所の中のここに作る） */
-export const isSubagentWorktree = (root: string): boolean => root.includes(`${path.sep}.claude${path.sep}worktrees${path.sep}`);
-
-/** Kickoff（とそのサブエージェント）が作る場所にあるか。ほかは、ターミナルやほかのアプリで作ったもの */
-export const isMadeHere = ({ worktree, list }: Pick<WorktreePlace, "worktree" | "list">): boolean =>
-  isSubagentWorktree(worktree.root) || list.some((w) => w.main && isInside(realPathLoose(worktreesDirOf(w.root)), realPathLoose(worktree.root)));
+/** 画面に出す名前 */
+export const nameOf = ({ branch, root }: Pick<GitWorktree, "branch" | "root">): string => branch ?? `${path.basename(root)}（ブランチなし）`;

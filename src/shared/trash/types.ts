@@ -53,6 +53,10 @@ export const SESSION_KEPT_REASON_LABELS: Record<SessionKeptReason, string> = {
   cleanup_off: "この AI の会話の片付けは止めています",
 };
 
+/** 本当に消せなかった理由の全部（disk_missing = 中身を置いた外付けのディスクが見えない） */
+export type TrashKeptReason = SessionKeptReason | "disk_missing";
+export const TRASH_KEPT_REASON_LABELS: Record<TrashKeptReason, string> = { ...SESSION_KEPT_REASON_LABELS, disk_missing: "ディスクが見えません" };
+
 /**
  * 会話記録の覚え書き。session_id・provider・cwd はその会話（前からの行にはない。cwd は、行を外して覚え（agent_sessions）に戻すときに使う作業フォルダ）
  */
@@ -74,6 +78,9 @@ export interface SessionTrashDetails extends FileTrashDetails {
  */
 export interface TrashPlaceDetails {
   place?: string | null;
+  /** 本当に消そうとして消せなかった理由と、最後に試した時刻（まだ試していなければない） */
+  kept_reason?: "disk_missing";
+  tried_at?: string;
 }
 
 /**
@@ -152,8 +159,8 @@ export interface TrashItem {
   expires_at: string;
   /** 会話記録なら、入れた理由（ほかの種類・前からの行は null） */
   session_cause: SessionTrashCause | null;
-  /** 本当に消そうとして消せなかった理由（消せずに残っている会話記録だけ。なければ null） */
-  kept_reason: SessionKeptReason | null;
+  /** 本当に消そうとして消せなかった理由（消せずに残っている会話記録と、外付けのディスクのワークツリーだけ。なければ null） */
+  kept_reason: TrashKeptReason | null;
   /** 完全に消すと一緒に消える、先に別の行でゴミ箱に入れた子孫のチャットの数（プロジェクトは、中のチャットごと消えると伝えるので 0） */
   nested_chats: number;
 }
@@ -189,7 +196,7 @@ export interface TrashPurgeResult {
   /** 使われていると分かり、消さずにゴミ箱の行だけを外した数 */
   released: number;
   /** 消せずにゴミ箱に残したもの */
-  kept: { id: string; label: string; reason: SessionKeptReason }[];
+  kept: { id: string; label: string; reason: TrashKeptReason }[];
 }
 
 /** 元に戻せないとき（元の場所に同じ名前がある）の印。画面が「別の名前で戻す」を聞く */

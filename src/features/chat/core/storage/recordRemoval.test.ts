@@ -5,6 +5,7 @@ import { test } from "vitest";
 import type { ReservedRow } from "@shared/chat/reservation";
 import type { StorageRemoveHow } from "@shared/storage/types";
 import { setup, until } from "@/app/core/testing/testServer";
+import { checkStorage, removeFromStorage } from "@/features/storage/core/testing";
 import { draftFate } from "./recordRemoval";
 
 type Setup = ReturnType<typeof open>;
@@ -18,16 +19,8 @@ function open() {
   };
   return { ...t, chat };
 }
-const check = async ({ api }: Setup, ...ids: number[]) => (await api("POST /api/storage/check", { body: { targets: ids.map((id) => ({ source: "chat.records", id: String(id) })) } })).body;
-
-/** 確かめてから消し、終わるまで待つ。残ったものの知らせを返す */
-async function remove(t: Setup, how: StorageRemoveHow, ids: number[], between: () => unknown = () => {}) {
-  const { seen } = await check(t, ...ids);
-  await between();
-  assert.equal((await t.api("POST /api/storage/remove", { body: { how, targets: seen, options: [] } })).status, 202);
-  await until(async () => (await t.api("GET /api/storage")).body.removal === null);
-  return (await t.api("GET /api/storage")).body.notice;
-}
+const check = (t: Setup, ...ids: number[]) => checkStorage(t, "chat.records", ids);
+const remove = (t: Setup, how: StorageRemoveHow, ids: number[], between?: () => unknown) => removeFromStorage(t, "chat.records", how, ids, { between });
 const trashed = (t: Setup) => t.store.trash.list(t.project.id).map((i) => i.label);
 
 /** 用意に失敗して待っている予約を付ける（取りやめると、作りかけの片付けが note を返す） */
