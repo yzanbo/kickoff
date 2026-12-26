@@ -139,6 +139,9 @@ test("ディスクの空きが足りなければ、詰め直しを見送って�
   assert.equal(reclaimsIncrementally(db), false);
   const { reclaim } = reclaimer(db);
   reclaim.request();
+  assert.equal(reclaim.status().state, "no_space");
+  // 空きはあるのに詰め直しに失敗したなら、空きのせいにしない
+  switchToIncremental(db, () => { throw new Error("失敗"); }, () => Number.MAX_SAFE_INTEGER);
   assert.equal(reclaim.status().state, "unsupported");
   switchToIncremental(db, () => {}, () => Number.MAX_SAFE_INTEGER);
   assert.equal(reclaimsIncrementally(db), true);

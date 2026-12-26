@@ -153,6 +153,15 @@ test("終わるときは、いまの 1 件だけを待つ。次の起動で、�
   assert.equal((await next.api("GET /api/storage")).body.notice?.text, text);
 });
 
+test("外付けのディスクが外れている間は、前に測った大きさのまま出す（0 にしない）", async () => {
+  const dir = "/Volumes/つないでいないテスト用のディスク/notes";
+  const t = open([source("test.notes", "notes", measurePlaces(() => ({ [dir]: [dir], ほか: ["/Volumes/つないでいないテスト用のディスク/初めて"] })))]);
+  createStorageStore(t.k.db).results.save("test.notes", new Date().toISOString(), { ...emptyMeasured(), items: { [dir]: { bytes: 500, freeable: null, disk: "つないでいないテスト用のディスク" } } });
+  await t.api("POST /api/storage/measure", { body: {} });
+  const notes = kindOf(await measured(t), "notes");
+  assert.deepEqual([notes?.bytes, notes?.external, notes?.failed], [0, [{ disk: "つないでいないテスト用のディスク", bytes: 500 }], false]);
+});
+
 /** 前の起動で途中になったことにして起動し、知らせの文を返す */
 async function noticeAfter(targets: Pick<JobTarget, "id" | "state" | "trash_id">[], sources: StorageSource[]): Promise<string | undefined> {
   const t = open(sources);

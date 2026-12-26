@@ -5,6 +5,7 @@ import type { Project } from "@shared/projects/types";
 import type { ProjectStore } from "@/features/projects/core/index";
 import { MEASURE_COST, measurePlaces, storageRow, type StorageSource } from "@/features/storage/core/index";
 import { realPathLoose } from "@/foundation/core/system/paths";
+import { missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import { areaDirDecided, type NoteDirs } from "./noteDir";
 
 export function noteStorageSource({ projects, dirs }: { projects: Pick<ProjectStore, "list" | "trashed">; dirs: Pick<NoteDirs, "dirsOf"> }): StorageSource {
@@ -24,7 +25,15 @@ export function noteStorageSource({ projects, dirs }: { projects: Pick<ProjectSt
     kind: "notes",
     cost: MEASURE_COST.large,
     ...measurePlaces(() => Object.fromEntries([...places().keys()].map((dir) => [dir, [dir]]))),
-    list: (sizes) => ({ items: [...places()].flatMap(([dir, names]) => (sizes[dir]?.bytes === 0 ? [] : [storageRow(dir, names.join("、"), { facts: [dir] })])) }),
+    async list(sizes) {
+      const rows = [...places()].map(async ([dir, names]) => {
+        const missing = await missingVolumeOf(dir);
+        // 外付けのディスクが外れている間は、大きさが分からなくても、ないものとしない
+        if (missing === null && sizes[dir]?.bytes === 0) return [];
+        return [storageRow(dir, names.join("、"), { facts: [dir, ...(missing === null ? [] : [`ディスク「${missing}」が見えません`])] })];
+      });
+      return { items: (await Promise.all(rows)).flat() };
+    },
   };
 }
 

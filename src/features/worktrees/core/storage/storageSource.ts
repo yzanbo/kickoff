@@ -42,7 +42,7 @@ export function worktreeStorageSource(deps: WorktreeStorageDeps): StorageSource 
     async measure(m) {
       const sum = emptyMeasured();
       for (const { worktree } of await places()) {
-        const { bytes, freeable, errors, disk } = await m.folder(worktree.root);
+        const { bytes, freeable, errors, disk } = await m.folder(worktree.root, worktree.root);
         addPlace(sum, { bytes: freeable ?? bytes, errors, disk });
         if (freeable === null && bytes > 0) sum.freeable_unknown = true;
         sum.items[worktree.root] = { bytes, freeable, disk };

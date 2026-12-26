@@ -2,7 +2,7 @@
 // 丸ごと詰める VACUUM は 1 GB で数秒コアを止めるので使わず、1 回を 20ms ほどに分けて、間にほかの処理へ順番を渡す
 import type { DatabaseSync } from "node:sqlite";
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
-import { reclaimsIncrementally } from "./autoVacuum";
+import { notSwitchedReason, reclaimsIncrementally } from "./autoVacuum";
 import { errcodeOf, quoted } from "./damage";
 
 /** 1 回に返すページ */
@@ -20,9 +20,9 @@ const BLOCKED = [5, 6];
 
 /**
  * idle = 返すものがない / running = 返している / waiting = ほかの接続が読み終えるのを待つ / held = 止める理由がある（DB の壊れ）/
- * unsupported = まだ詰め直せていない（autoVacuum.ts）/ failed = 失敗して止めた
+ * no_space・unsupported = まだ詰め直せていない（autoVacuum.ts。ディスクの空きが足りない・そのほか）/ failed = 失敗して止めた
  */
-export type ReclaimState = "idle" | "running" | "waiting" | "held" | "unsupported" | "failed";
+export type ReclaimState = "idle" | "running" | "waiting" | "held" | "no_space" | "unsupported" | "failed";
 
 export interface ReclaimStatus {
   state: ReclaimState;
@@ -66,6 +66,8 @@ export function createReclaimer({ db, clock, warn }: ReclaimDeps): DbReclaimer {
   let again = false;
   let first: TimerHandle | null = null;
 
+  /** 返せる形になっていない理由（返せるなら null） */
+  const blocked = (): ReclaimState | null => (reclaimsIncrementally(db) ? null : notSwitchedReason(db) === "no_space" ? "no_space" : "unsupported");
   const pragma = (name: "freelist_count" | "page_size") => (db.prepare(`PRAGMA ${name}`).get() as Record<string, number>)[name] ?? 0;
   const enough = () => pragma("freelist_count") >= MIN_FREE_PAGES;
   const announce = () => listeners.forEach((fn) => fn());
@@ -116,7 +118,8 @@ export function createReclaimer({ db, clock, warn }: ReclaimDeps): DbReclaimer {
     if (stopping.signal.aborted) return;
     again = true;
     if (running) return;
-    if (!reclaimsIncrementally(db)) return become("unsupported");
+    const reason = blocked();
+    if (reason) return become(reason);
     running = run()
       .catch((e: unknown) => {
         if (stopping.signal.aborted) return;
@@ -132,7 +135,7 @@ export function createReclaimer({ db, clock, warn }: ReclaimDeps): DbReclaimer {
     addShrinkStep: (step) => void steps.push(step),
     addHold: (held) => void holds.push(held),
     onChange: (fn) => void listeners.push(fn),
-    status: () => ({ state: reclaimsIncrementally(db) ? state : "unsupported", freeBytes: pragma("freelist_count") * pragma("page_size") }),
+    status: () => ({ state: blocked() ?? state, freeBytes: pragma("freelist_count") * pragma("page_size") }),
     settled: async () => {
       while (running) await running;
     },

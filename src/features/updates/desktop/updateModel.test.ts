@@ -101,4 +101,6 @@ test("更新のファイルを消せない間: 取っている途中・入れる
   assert.equal(filesHeldReason({ kind: "checking", previous: idle }), null);
   assert.match(filesHeldReason({ kind: "downloading", version: "1", percent: 3 }) ?? "", /ダウンロード/);
   assert.match(filesHeldReason({ kind: "checking", previous: ready }) ?? "", /入れるのを待っている/);
+  // 入れられなかったあとに残ったファイルは、消してやり直せる
+  assert.equal(filesHeldReason({ kind: "failed", version: "1" }), null);
 });

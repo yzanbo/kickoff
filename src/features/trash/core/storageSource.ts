@@ -27,7 +27,7 @@ export function trashStorageSource({ trashBin, projectName }: TrashStorageDeps):
       const sum = emptyMeasured();
       const records = await trashBin.recordBytes(m);
       for (const item of trashBin.items.all()) {
-        const { bytes, freeable, errors, disk } = await m.folder(folderOf(item));
+        const { bytes, freeable, errors, disk } = await m.folder(folderOf(item), item.id);
         const inDb = records.get(item.id) ?? 0;
         // ワークツリーは本体と中身を共有しているので、消すと空く量で数える
         const counted = item.kind === "worktree" ? (freeable ?? bytes) : bytes;

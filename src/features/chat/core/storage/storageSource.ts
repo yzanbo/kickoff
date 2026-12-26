@@ -74,7 +74,8 @@ const FREE_REASONS: Record<ReclaimState, string> = {
   running: "少しずつ Mac に返しています",
   waiting: "ほかの読み書きが済んだら、続きを Mac に返します",
   held: "データベースの壊れを見つけたので、返すのを止めています",
-  unsupported: "ディスクの空きが足りないので、まだ Mac に返せません",
+  no_space: "ディスクの空きが足りないので、まだ Mac に返せません",
+  unsupported: "データベースを詰め直せていないので、まだ Mac に返せません。次に Kickoff を起動したときに、もう一度試します",
   failed: "Mac に返せませんでした。次に Kickoff を起動したときに、もう一度試します",
 };
 

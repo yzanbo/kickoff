@@ -59,6 +59,11 @@ test("続けて頼んだ分は 1 つの補助コマンドに順に渡し、終�
   assert.equal(helper.starts(), 1);
 });
 
+test("空く量を測れないディスク（APFS でない外付けなど）では、0 とせずに分からないとする", async () => {
+  const helper = fakeHelper(tempDir(), `echo '{"id":"","bytes":5,"errors":0}'`);
+  assert.deepEqual(await meterWith(helper.file).measure("/usr"), { bytes: 5, freeable: null, errors: 0 });
+});
+
 test("補助コマンドが落ちたら 1 回だけ起こし直し、また落ちたら du に替える", async () => {
   const dir = tempDir();
   write(path.join(dir, "data", "one"), 1);

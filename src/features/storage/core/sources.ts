@@ -22,8 +22,11 @@ export interface PlaceUsage extends DiskUsage {
 
 /** measure に渡す、測る手段 */
 export interface Measuring {
-  /** フォルダ・ファイル（ないものは 0）。中にあるほかの登録（自分のほかの分も）の場所は自動で除くので、2 回数えない */
-  folder(root: string): Promise<PlaceUsage>;
+  /**
+   * フォルダ・ファイル（ないものは 0）。中にあるほかの登録（自分のほかの分も）の場所は自動で除くので、2 回数えない。
+   * id = その場所だけで大きさの決まる一覧の 1 件。外付けのディスクが外れていれば、前に測ったその大きさを返す（省けば 0）
+   */
+  folder(root: string, id?: string): Promise<PlaceUsage>;
   /** DB を別のスレッドで読む（大きな表を数えてもコアを止めない） */
   read<Row>(sql: string): Promise<Row[]>;
   /** 同じ測りの中で、何人かの登録が使う答えを 1 回だけ作る（測り直しを頼まれたら作り直す） */
@@ -140,7 +143,8 @@ export function measurePlaces(places: () => Record<string, string[]> | Promise<R
       for (const [id, roots] of Object.entries(await places())) {
         const one: StorageItemSize = { bytes: 0, freeable: null, disk: null };
         for (const root of roots) {
-          const usage = await m.folder(root);
+          // 何か所もあるものは、前の大きさを場所ごとに分けられない
+          const usage = await m.folder(root, roots.length === 1 ? id : undefined);
           addPlace(sum, usage);
           one.bytes += usage.bytes;
           one.disk ??= usage.disk;

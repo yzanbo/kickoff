@@ -5,6 +5,7 @@ import type { AsideReader } from "@/foundation/core/db/readAside";
 import type { Kernel } from "@/foundation/core/kernel";
 import { diskNameFrom, type DiskMeter } from "@/foundation/core/system/diskUsage";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
+import { missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import type { Measuring, StorageSource, StorageSources } from "./sources";
 import type { StorageStore } from "./store";
 
@@ -84,7 +85,7 @@ export class StorageMeasurer {
   private async one(source: StorageSource): Promise<void> {
     const { results } = this.deps;
     try {
-      const result = await source.measure(this.tools());
+      const result = await source.measure(this.tools(source.id));
       if (!this.stopping.signal.aborted) results.save(source.id, this.k.clock.iso(), result);
     } catch (e) {
       if (this.stopping.signal.aborted) return;
@@ -93,8 +94,8 @@ export class StorageMeasurer {
     }
   }
 
-  private tools(): Measuring {
-    const { meter, read } = this.deps;
+  private tools(sourceId: string): Measuring {
+    const { meter, read, results } = this.deps;
     const { signal } = this.stopping;
     const shared = this.shared;
     const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
@@ -104,8 +105,13 @@ export class StorageMeasurer {
     return {
       once,
       read: (sql) => read(sql, signal),
-      folder: async (root) => {
+      folder: async (root, id) => {
         signal.throwIfAborted();
+        const missing = await missingVolumeOf(root);
+        if (missing !== null) {
+          const before = id === undefined ? undefined : results.get(sourceId)?.result?.items[id];
+          return { bytes: before?.bytes ?? 0, freeable: before ? before.freeable : 0, errors: 0, disk: before?.disk ?? missing };
+        }
         const real = realPathLoose(root);
         const held = await once("storage.roots", () => this.roots());
         const usage = await meter.measure(real, held.filter((p) => p !== real && isInside(real, p)));

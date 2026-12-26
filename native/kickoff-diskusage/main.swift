@@ -3,7 +3,7 @@
 //
 //   kickoff-diskusage
 //       標準入力に 1 行ずつ {"id":…,"root":絶対パス,"exclude":[絶対パス,…]} を受け、測り終えるごとに 1 行ずつ
-//       {"id":…,"bytes":使用量,"freeable":消すと空く量,"errors":読めなかった数} を書く。入力が閉じたら終わる
+//       {"id":…,"bytes":使用量,"freeable":消すと空く量,"errors":読めなかった数} を書く（空く量を測れないディスクなら freeable を書かない）。入力が閉じたら終わる
 //
 // APFS は複製（cp -c・git worktree の node_modules の写しなど）の中身を共有するので、使用量を足しただけでは、消しても空かない分まで数える。
 // ATTR_CMNEXT_PRIVATESIZE は、そのファイルだけが使っている量を返す。du や Finder には出ない
@@ -19,15 +19,26 @@ struct Request: Decodable {
 struct Answer: Encodable {
   let id: String
   var bytes: Int64 = 0
-  var freeable: Int64 = 0
+  /** そのファイルだけの量を答えないディスク（APFS でない外付けなど）なら nil */
+  var freeable: Int64? = 0
   var errors = 0
+
+  /** privateSize が nil のものを足すと、全体も分からなくなる。中身のないもの（空のファイル・小さなリンク）は、答えがなくても 0 と分かる */
+  mutating func free(_ privateSize: Int64?, of allocated: Int64) {
+    guard let now = freeable, let more = privateSize ?? (allocated == 0 ? 0 : nil) else {
+      freeable = nil
+      return
+    }
+    freeable = now + more
+  }
 }
 
 /** ハードリンクの 1 つの中身（測ったフォルダの中で見つけたリンクの数が全部の数にそろえば、消すと空く） */
 struct Linked {
   var seen: UInt32
   let total: UInt32
-  let freeable: Int64
+  let allocated: Int64
+  let privateSize: Int64?
 }
 
 /** getattrlistbulk が 1 件に書く値の並び（頼んだ属性の順。returned の印がない値は書かれないので、読みながら進める） */
@@ -38,7 +49,8 @@ struct Entry {
   var fileId: UInt64 = 0
   var links: UInt32 = 1
   var allocated: Int64 = 0
-  var privateSize: Int64 = 0
+  /** nil = 答えがない */
+  var privateSize: Int64?
 }
 
 let BUFFER_BYTES = 256 * 1024
@@ -103,7 +115,7 @@ final class Meter {
     device = st.st_dev
     if exclude.contains(root) { return answer }
     if st.st_mode & S_IFMT == S_IFDIR { walk(root) } else { single(root, st) }
-    for one in linked.values where one.seen >= one.total { answer.freeable += one.freeable }
+    for one in linked.values where one.seen >= one.total { answer.free(one.privateSize, of: one.allocated) }
     return answer
   }
 
@@ -113,8 +125,11 @@ final class Meter {
     var list = attributes()
     list.commonattr = attrgroup_t(ATTR_CMN_RETURNED_ATTRS)
     list.fileattr = 0
-    guard getattrlist(path, &list, buffer, BUFFER_BYTES, UInt32(FSOPT_ATTR_CMN_EXTENDED) | UInt32(FSOPT_NOFOLLOW)) == 0 else { return }
-    if st.st_nlink == 1 { answer.freeable += parse(buffer).entry.privateSize }
+    guard getattrlist(path, &list, buffer, BUFFER_BYTES, UInt32(FSOPT_ATTR_CMN_EXTENDED) | UInt32(FSOPT_NOFOLLOW)) == 0 else {
+      answer.free(nil, of: Int64(st.st_blocks) * 512)
+      return
+    }
+    if st.st_nlink == 1 { answer.free(parse(buffer).entry.privateSize, of: Int64(st.st_blocks) * 512) }
   }
 
   /** 中を順に測る（深いフォルダでも積み重ならないように、待ちの列で回す）。別のディスクのつなぎ目とリンクの先へは入らない */
@@ -159,7 +174,7 @@ final class Meter {
     if !exclude.isEmpty && exclude.contains(dir + "/" + entry.name) { return }
     if entry.links < 2 {
       answer.bytes += entry.allocated
-      answer.freeable += entry.privateSize
+      answer.free(entry.privateSize, of: entry.allocated)
       return
     }
     if var one = linked[entry.fileId] {
@@ -167,7 +182,7 @@ final class Meter {
       linked[entry.fileId] = one
       return
     }
-    linked[entry.fileId] = Linked(seen: 1, total: entry.links, freeable: entry.privateSize)
+    linked[entry.fileId] = Linked(seen: 1, total: entry.links, allocated: entry.allocated, privateSize: entry.privateSize)
     answer.bytes += entry.allocated
   }
 }

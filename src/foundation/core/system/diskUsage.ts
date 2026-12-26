@@ -107,7 +107,8 @@ function openHelper(file: string): HelperSession {
     if (p) fn(p);
   };
   const lines = lineSplitter((line) => {
-    const { bytes, freeable, errors } = JSON.parse(line) as DiskUsage;
+    // 空く量を測れないディスク（APFS でない外付けなど）では、freeable が書かれない
+    const { bytes, freeable = null, errors } = JSON.parse(line) as Omit<DiskUsage, "freeable"> & { freeable?: number };
     settle((p) => p.resolve({ bytes, freeable, errors }));
   });
   child.stdout?.setEncoding("utf8").on("data", (chunk: string) => lines.push(chunk));
