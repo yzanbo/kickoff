@@ -12,6 +12,8 @@ import { buildInPlace, buildPackageHelpers, sourceFingerprint, type PackageHelpe
 const HELPERS = [
   // 音声入力の「macOS の音声認識」（コアが呼ぶ。src/features/voice/core/macos.ts）。新しい API は実行のときに確かめて使う
   { name: "kickoff-speech", lost: "音声入力の「macOS の音声認識」は使えません", macos: "12.0" },
+  // フォルダの使用量（コアが設定の「ストレージ」で呼ぶ。src/foundation/core/system/diskUsage.ts）
+  { name: "kickoff-diskusage", lost: "設定の「ストレージ」で、消すと空く量を測れません", macos: "12.0" },
   // メニューバーの項目（メインが起動して話す。src/foundation/desktop/app/statusTray.ts）
   { name: "kickoff-menubar", lost: "メニューバーにアイコンが出ません", macos: "12.0" },
   // 会議の録音（メインが切り離して起こし、メインとコアがソケットでつなぐ。src/features/meetingRecording/AGENTS.md）。

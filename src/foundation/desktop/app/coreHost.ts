@@ -13,7 +13,7 @@ import { stopChildElectronApps } from "./childApps";
 import { prepareCoreCompileCache } from "./compileCache";
 import { broadcast } from "./popouts";
 import { CoreProcess, type HostHandlers } from "./coreProcess";
-import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELPER, RECORDER_HELPER, DIARIZER_HELPER } from "./environment";
+import { CORE_FILE, DB_WORKER_FILE, DRAWIO_EDITOR_DIR, RENDERER_DIR, SPEECH_HELPER, RECORDER_HELPER, DIARIZER_HELPER, DISK_USAGE_HELPER } from "./environment";
 import { logsDir } from "./logs";
 import { safeStorageCipher } from "./secretCipher";
 import { rerunCore, restoreLatestBackup, type RestoreGate, type RestoreInUseDeps } from "./restoreInUse";
@@ -62,6 +62,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
       speechHelper: SPEECH_HELPER,
       recorderHelper: RECORDER_HELPER,
       diarizerHelper: DIARIZER_HELPER,
+      diskUsageHelper: DISK_USAGE_HELPER,
       hostPid: process.pid,
       packaged: app.isPackaged,
       logsDir: logsDir(),

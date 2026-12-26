@@ -24,6 +24,7 @@ const init: CoreInit = {
   speechHelper: "/x/kickoff-speech",
   recorderHelper: "/x/kickoff-recorder",
   diarizerHelper: "/x/kickoff-diarizer",
+  diskUsageHelper: "/x/kickoff-diskusage",
   hostPid: 4100,
   packaged: true,
   logsDir: "/tmp/kickoff-core-test-logs",

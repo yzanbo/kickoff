@@ -23,6 +23,8 @@ export interface CoreInit {
   /** 会議の録音のコマンドと話者分離の補助コマンドの場所（コアは merge と話者分離に使う。録音を起こすのはメイン） */
   recorderHelper: string;
   diarizerHelper: string;
+  /** フォルダの使用量を測る補助コマンドの場所（作れなかったビルドではファイルがない） */
+  diskUsageHelper: string;
   /** メインプロセスの pid（自分を守る仕組み・ポートの一覧が、メインも自分として扱う） */
   hostPid: number;
   /** 製品版か（開発版は false） */

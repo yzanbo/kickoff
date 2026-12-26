@@ -52,6 +52,8 @@ export interface CoreOptions {
   dbWorker?: () => WorkerChannel;
   /** DB の控えを取る・調べる別スレッドのファイル（アプリはビルドした backupWorker.js、daemon はソースの backupWorker.ts。渡さなければ控えを取らない） */
   backupWorker?: string;
+  /** フォルダの使用量を測る補助コマンド（渡さない・ファイルがなければ du で測る） */
+  diskUsageHelper?: string;
   /** DB のパスワードの暗号化（Electron の safeStorage。渡さなければ、暗号化せずに置く） */
   secretCipher?: SecretCipher;
   /** この Mac の通知を出す関数（Mac のアプリのメインプロセスが渡す。出すかはコアが決める = notifications の center.ts。単体のコアにはない） */

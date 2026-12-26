@@ -151,6 +151,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       notify: remoteNotify(rpc),
       dbWorker: hostDbWorker(rpc, parent),
       backupWorker: deps.backupWorker,
+      diskUsageHelper: init.diskUsageHelper,
       onChildProcess: (note) => rpc.emit("children", note),
       onStage: (stage) => {
         stages[stage] = deps.now();

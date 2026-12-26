@@ -23,6 +23,8 @@ export const MENUBAR_HELPER = nativeHelper("kickoff-menubar");
 export const RECORDER_HELPER = nativeHelper("kickoff-recorder");
 /** 会議の録音の話者分離の補助コマンド（コアが停止のあとに呼ぶ） */
 export const DIARIZER_HELPER = nativeHelper("kickoff-diarizer");
+/** フォルダの使用量を測る補助コマンド（コアが設定の「ストレージ」で呼ぶ） */
+export const DISK_USAGE_HELPER = nativeHelper("kickoff-diskusage");
 /** DB クライアントの DB ワーカー（ビルドが out/main/dbWorker.js に作る。作るのはメイン（utilityProcess）、話すのはコアのプロセス） */
 export const DB_WORKER_FILE = path.join(outDir, "main", "dbWorker.js");
 /** コアのプロセス（ビルドが out/main/core.js に作る。メインが utilityProcess で起動する。src/app/core/hostMain.ts） */
