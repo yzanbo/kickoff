@@ -2,13 +2,13 @@
 import { formatTaskNumber, isClosedState, TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { RefusalReason, ReservedRow } from "@shared/chat/reservation";
 import type { Chat } from "@shared/chat/types";
-import type { StorageCheckNote } from "@shared/storage/types";
+import type { StorageCheckNote, StorageRemoveHow } from "@shared/storage/types";
 import { refusalOf, type ClearReservationDeps } from "@/features/chat/core/clearReservations";
 import { removeFamily, type RemoveFamilyDeps } from "@/features/chat/core/sessions/removeFamily";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { StorageRemoveOutcome, StorageSource } from "@/features/storage/core/index";
 import { purgeForStorage, type TrashApi } from "@/features/trash/core/index";
-import type { ChatFamily } from "./familyModel";
+import { chatFamilies, type ChatFamily } from "./familyModel";
 
 export interface RecordRemovalDeps {
   store: RemoveFamilyDeps["store"] & Pick<ChatStoreDeps, "outbox">;
@@ -63,7 +63,7 @@ function reservationNote({ store, runner }: CheckNotes, chats: readonly Chat[]):
 export function recordNotes(deps: CheckNotes, families: readonly ChatFamily<Chat>[]): StorageCheckNote[] {
   const chats = families.flatMap(membersOf);
   const below = families.reduce((sum, f) => sum + f.below.length, 0);
-  const trashed = families.reduce((sum, f) => sum + f.trashed_items, 0);
+  const trashed = families.reduce((sum, f) => sum + f.trashed_items.length, 0);
   const pinned = chats.filter((c) => c.pinned).length;
   const tasks = new Set(chats.flatMap(({ task }) => (task && !isClosedState(task.state) ? [`${formatTaskNumber(task.number)} ${task.name}（${TASK_STATE_LABELS[task.state]}）`] : [])));
   const note = (text: string, tone: StorageCheckNote["tone"] = "info", items: string[] = []): StorageCheckNote => ({ tone, text, items });
@@ -82,21 +82,31 @@ interface RecordMark {
   reservations: string[];
   /** 一緒に消えるチャットと、その最後の記録（まだなければ null） */
   latest: [chatId: number, eventId: number | null][];
+  /** 完全に消すと一緒に消える、先にゴミ箱に入れた子チャットの行 */
+  trashed: string[];
 }
 
 const markOf = ({ store, runner }: CheckNotes, family: ChatFamily<Chat>): RecordMark => ({
   reservations: membersOf(family).flatMap(({ id }) => runner.reservationOf(id)?.id ?? []),
   latest: membersOf(family).map(({ id }) => [id, store.events.latestId(id)]),
+  trashed: family.trashed_items,
 });
 
 /** 確かめのあとで増えたもの（なければ null。減っただけなら、見せたものの一部なので消してよい） */
-function addedSince(seen: string | null, now: RecordMark): string | null {
+function addedSince(seen: string | null, now: RecordMark, how: StorageRemoveHow): string | null {
   if (seen === null) return "失うものを確かめられなかったので残しました";
   const before = JSON.parse(seen) as RecordMark;
   if (now.reservations.some((id) => !before.reservations.includes(id))) return "確かめのあとで、作業場所を移す予約が入ったので残しました";
   const latest = new Map(before.latest);
   if (now.latest.some(([id]) => !latest.has(id))) return "確かめのあとで、子チャットが増えたので残しました";
+  if (how === "purge" && now.trashed.some((id) => !before.trashed.includes(id))) return "確かめのあとで、子チャットがゴミ箱に入ったので残しました";
   return now.latest.some(([id, event]) => latest.get(id) !== event) ? "確かめのあとで、会話が進んだので残しました" : null;
+}
+
+/** 確かめのあとで見つからなくなったチャット。ほかの画面からゴミ箱に入ったものは、まだ容量を使っている */
+function goneOf({ chats }: Pick<ChatStoreDeps, "chats">, id: number, how: StorageRemoveHow): StorageRemoveOutcome {
+  if (chats.trashIdOf(id) === null) return { kind: "gone" };
+  return how === "trash" ? { kind: "trashed" } : { kind: "trashed", note: "確かめのあとでゴミ箱に入ったので、ゴミ箱に残っています" };
 }
 
 export function recordRemoval(deps: RecordRemovalDeps, families: () => ChatFamily<Chat>[]): Required<Pick<StorageSource, "check" | "remove">> {
@@ -112,11 +122,11 @@ export function recordRemoval(deps: RecordRemovalDeps, families: () => ChatFamil
     },
     async remove(id, how, { seen, onTrashed }): Promise<StorageRemoveOutcome> {
       const chat = store.chats.get(Number(id));
-      if (!chat) return { kind: "gone" };
-      const family = { root: chat, below: store.chats.descendants(chat.id), trashed_items: 0 };
+      if (!chat) return goneOf(store, Number(id), how);
+      const [family] = chatFamilies([{ ...chat, parent_chat_id: null }, ...store.chats.descendants(chat.id)], store.chats.trashedRows());
       const blocked = blockedOf(runner, family);
       if (blocked) return { kind: "kept", reason: blocked };
-      const added = addedSince(seen, markOf(deps, family));
+      const added = addedSince(seen, markOf(deps, family), how);
       if (added !== null) return { kind: "kept", reason: added };
       const { trashId, leftovers } = await removeFamily({ store, runner, trashBin }, chat, { cancelReservations: true });
       onTrashed(trashId);

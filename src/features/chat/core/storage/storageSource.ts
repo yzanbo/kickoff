@@ -61,7 +61,7 @@ function recordRow({ store, runner }: ChatStorageDeps, family: ChatFamily<Chat>)
       `最後に動いた日 ${localDateOf(new Date(active))}`,
       task ? `${formatTaskNumber(task.number)} ${task.name}（${TASK_STATE_LABELS[task.state]}）` : "",
       below.length > 0 ? `子チャット ${below.length} 個も一緒` : "",
-      trashed_items > 0 ? `ほかにゴミ箱に ${trashed_items} 件` : "",
+      trashed_items.length > 0 ? `ほかにゴミ箱に ${trashed_items.length} 件` : "",
       root.archived_at === null ? "" : "アーカイブ済み",
     ].filter(Boolean),
     blocked: blockedOf(runner, family),

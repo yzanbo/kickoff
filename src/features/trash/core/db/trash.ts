@@ -19,8 +19,8 @@ export interface NewTrashItem {
   trashed_at: string;
 }
 
-/** 店の中だけで使う形（種類ごとの覚え書き details と、完全に消し始めた時刻も持つ。一緒に消えるチャットの数は、画面に返すときに数える） */
-export type StoredTrashItem = Omit<TrashItem, "nested_chats"> & { details: TrashDetails; purge_started_at: string | null };
+/** 店の中だけで使う形（種類ごとの覚え書き details と、完全に消し始めた時刻も持つ。一緒に消えるものは、画面に返すときに調べる） */
+export type StoredTrashItem = Omit<TrashItem, "nested_chats" | "project_items"> & { details: TrashDetails; purge_started_at: string | null };
 
 /** チャットの名前（ゴミ箱のチャットも。もうないチャットは入れない） */
 type ChatTitles = (ids: readonly number[]) => Map<number, string>;
@@ -31,8 +31,8 @@ export interface TrashChats {
   titlesOf: ChatTitles;
   /** チャットのプロジェクト（ゴミ箱のもの・もうないものは null。AI の kickoff-trash で入れたものを出すゴミ箱） */
   projectOf(chatId: number): number | null;
-  /** その行と一緒に入れたチャットの子孫で、先に別の行に入れたものの数 */
-  nestedCount(itemId: string): number;
+  /** その行と一緒に入れたチャットの子孫で、先に別の行に入れたもの（チャットごとに、その行の ID） */
+  nestedItems(itemId: string): string[];
   /** ゴミ箱の行ごとの、一緒に入れたチャットの記録の大きさ（DB の中の分） */
   recordBytes(m: Measuring): Promise<ReadonlyMap<string, number>>;
   /** まとめて消す間、チャットごとの重い片付けをためる（返した関数を最後に呼ぶ） */

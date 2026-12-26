@@ -64,7 +64,7 @@ export function setupChatTrash(input: {
   purged.push(snapshotSweep.run);
   const projectPurgeSteps: ProjectPurgeStep[] = [];
   for (const def of [sessionTrashKind({ store, remover, now }), ...chatTrashKinds(trashBin, purgeDeps), projectTrashKind(trashBin, purgeDeps, projectPurgeSteps)]) trashBin.registerKind(def);
-  trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null, nestedCount: (itemId) => store.chats.trashedBelow(itemId).length, recordBytes: (m) => trashedRecordBytes(store.chats, m), holdCleanup: snapshotSweep.hold });
+  trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null, nestedItems: (itemId) => store.chats.trashedBelow(itemId).map((c) => c.trashed_with), recordBytes: (m) => trashedRecordBytes(store.chats, m), holdCleanup: snapshotSweep.hold });
   return {
     onChatsPurged: (fn) => void purged.push(fn),
     addProjectPurgeStep: (step) => void projectPurgeSteps.push(step),

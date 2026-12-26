@@ -1,5 +1,5 @@
 // ゴミ箱の一覧の文（純粋な関数）
-import { purgeNotes } from "@shared/trash/purgeNotes";
+import { purgeNotes, type PurgedAlong } from "@shared/trash/purgeNotes";
 import { TRASH_KEEP_DAYS, TRASH_KEPT_REASON_LABELS, type TrashItem, type TrashKind, type TrashPurgeResult } from "@shared/trash/types";
 
 /** 消えるまでの残り（「あと 2 日 5 時間」「あと 3 時間」「あと 12 分」） */
@@ -38,8 +38,9 @@ export function purgedText({ purged, released, kept }: TrashPurgeResult, name?: 
 
 /**
  * 完全に消す前の確かめの文（1 件なら種類ごとに一緒に消えるもの、いくつもなら入っている種類の分を添える）。
- * nestedChats は、先に別の行でゴミ箱に入れた子孫のチャットの数（まとめて消すときは、その行も並んでいるので添えない）
+ * along は、選んでいないのに一緒に消える行（まとめて消すときの子孫のチャットは、その行も並んでいるので渡さない）
  */
-export function purgeMessage(kinds: readonly TrashKind[], nestedChats = 0): string {
-  return [`${TRASH_KEEP_DAYS} 日を待たずに、いますぐ消します。元に戻せません。`, ...purgeNotes(kinds, nestedChats)].join("");
+export function purgeMessage(kinds: readonly TrashKind[], along?: PurgedAlong): string {
+  const notes = purgeNotes(kinds, along).map(({ text, items }) => (items.length === 0 ? text : `${text}（${items.join("、")}）`));
+  return [`${TRASH_KEEP_DAYS} 日を待たずに、いますぐ消します。元に戻せません。`, ...notes].join("");
 }

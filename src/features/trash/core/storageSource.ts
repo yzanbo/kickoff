@@ -3,6 +3,7 @@ import path from "node:path";
 import { purgeNotes } from "@shared/trash/purgeNotes";
 import { TRASH_KEPT_REASON_LABELS, TRASH_KIND_LABELS } from "@shared/trash/types";
 import { addPlace, emptyMeasured, MEASURE_COST, storageRow, TRASH_SOURCE_ID, type StorageRemoveOutcome, type StorageSource } from "@/features/storage/core/index";
+import { missingVolumeOf } from "@/foundation/core/workplace/folderState";
 import type { StoredTrashItem } from "./db/trash";
 import { purgeAllForStorage } from "./purgeForStorage";
 import type { TrashService } from "./service";
@@ -17,6 +18,7 @@ const ALL = "all";
 
 export function trashStorageSource({ trashBin, projectName }: TrashStorageDeps): StorageSource {
   const folderOf = (item: StoredTrashItem) => path.join(trashBin.placeOf(item), item.id);
+  const alongIds = (item: StoredTrashItem) => trashBin.purgedAlong(item).map((i) => i.id);
   return {
     id: TRASH_SOURCE_ID,
     kind: "trash",
@@ -39,23 +41,32 @@ export function trashStorageSource({ trashBin, projectName }: TrashStorageDeps):
       for (const dir of trashBin.dirs()) addPlace(sum, await m.folder(dir));
       return sum;
     },
-    list() {
-      const items = trashBin.items.all().map((item) =>
-        storageRow(item.id, item.label, {
-          facts: [TRASH_KIND_LABELS[item.kind], ...(item.project_id === null ? [] : [projectName(item.project_id)].flatMap((name) => name ?? [])), expiryText(item)],
-          group: ALL,
-          blocked: item.purge_started_at === null ? null : "消している途中です。残りは自動で消します",
+    async list() {
+      const items = await Promise.all(
+        trashBin.items.all().map(async (item) => {
+          const missing = await missingVolumeOf(trashBin.placeOf(item));
+          return storageRow(item.id, item.label, {
+            facts: [TRASH_KIND_LABELS[item.kind], ...(item.project_id === null ? [] : [projectName(item.project_id)].flatMap((name) => name ?? [])), missing === null ? expiryText(item) : `ディスク「${missing}」が見えません`],
+            group: ALL,
+            blocked: item.purge_started_at === null ? null : "消している途中です。残りは自動で消します",
+          });
         }),
       );
       return { groups: items.length === 0 ? [] : [{ id: ALL, label: "ゴミ箱に入っているもの", select_all: true }], items };
     },
     check(ids) {
       const items = ids.flatMap((id) => trashBin.items.get(id) ?? []);
-      const nested = items.reduce((sum, item) => sum + trashBin.nestedChats(item), 0);
-      return { notes: purgeNotes(items.map((i) => i.kind), nested).map((text) => ({ tone: "info", text, items: [] })) };
+      const unchosen = (kind: "project" | "chat") => new Map(items.filter((i) => i.kind === kind).flatMap((i) => trashBin.purgedAlong(i)).filter((i) => !ids.includes(i.id)).map((i) => [i.id, i.label]));
+      const notes = purgeNotes(items.map((i) => i.kind), { nestedChats: unchosen("chat").size, projectItems: [...unchosen("project").values()] });
+      return { notes: notes.map((note) => ({ tone: note.items.length > 0 ? "warning" : "info", ...note })), marks: Object.fromEntries(items.map((i) => [i.id, JSON.stringify(alongIds(i))])) };
     },
-    async removeMany(ids, opts) {
-      const outcomes = await purgeAllForStorage(trashBin, ids, opts);
+    async removeMany(ids, { seen, ...opts }) {
+      const grown = (item: StoredTrashItem) => {
+        const mark = seen(item.id);
+        const before = mark === null ? [] : (JSON.parse(mark) as string[]);
+        return alongIds(item).some((id) => !before.includes(id));
+      };
+      const outcomes = await purgeAllForStorage(trashBin, ids, { ...opts, grown });
       return new Map([...outcomes].map(([id, outcome]) => [id, stillInTrash(outcome)]));
     },
     leftOf: (id) => {

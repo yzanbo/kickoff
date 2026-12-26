@@ -181,7 +181,7 @@ export class StorageRemover {
       const target = targetOf(id);
       if (target) this.settled(job, target, outcome);
     };
-    const outcomes = await source.removeMany(mine.map((t) => t.id), { signal, onDone });
+    const outcomes = await source.removeMany(mine.map((t) => t.id), { signal, seen: (id) => targetOf(id)?.mark ?? null, onDone });
     for (const [id, outcome] of outcomes) onDone(id, outcome);
   }
 

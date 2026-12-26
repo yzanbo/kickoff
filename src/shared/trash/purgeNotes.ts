@@ -11,8 +11,24 @@ const PURGE_EXTRAS: Partial<Record<TrashKind, string>> = {
   reset_commits: "控えに入れた、リセットで外れたコミットも消えます。",
 };
 
-/** 入っている種類の分を 1 回ずつ。nestedChats は、先に別の行でゴミ箱に入れた子孫のチャットの数 */
-export function purgeNotes(kinds: readonly TrashKind[], nestedChats = 0): string[] {
-  const extras = [...new Set(kinds)].flatMap((kind) => PURGE_EXTRAS[kind] ?? []);
-  return [...extras, ...(nestedChats > 0 ? [`先にゴミ箱に入れた子チャット ${nestedChats} 件も、一緒に消えます。`] : [])];
+/** 名前を並べる数（会話の記録などが何百件も入っていることがある） */
+const NAMES_SHOWN = 20;
+
+/** 選んでいないのに、一緒に消える行 */
+export interface PurgedAlong {
+  /** 先に別の行でゴミ箱に入れた子孫のチャットの数 */
+  nestedChats?: number;
+  /** 選んだプロジェクトの、先に別の行でゴミ箱に入れたものの名前 */
+  projectItems?: readonly string[];
+}
+
+/** 入っている種類の分を 1 回ずつ。items は名前の一覧 */
+export function purgeNotes(kinds: readonly TrashKind[], { nestedChats = 0, projectItems = [] }: PurgedAlong = {}): { text: string; items: string[] }[] {
+  const note = (text: string, items: string[] = []) => ({ text, items });
+  const more = projectItems.length - NAMES_SHOWN;
+  return [
+    ...[...new Set(kinds)].flatMap((kind) => PURGE_EXTRAS[kind] ?? []).map((text) => note(text)),
+    ...(nestedChats > 0 ? [note(`先にゴミ箱に入れた子チャット ${nestedChats} 件も、一緒に消えます。`)] : []),
+    ...(projectItems.length > 0 ? [note(`先にゴミ箱に入れた、このプロジェクトのもの ${projectItems.length} 件も、一緒に消えます。`, [...projectItems.slice(0, NAMES_SHOWN), ...(more > 0 ? [`ほか ${more} 件`] : [])])] : []),
+  ];
 }

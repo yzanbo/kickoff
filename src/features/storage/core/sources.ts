@@ -88,9 +88,9 @@ export interface StorageSource {
   remove?(id: string, how: StorageRemoveHow, opts: RemovalOptions): Promise<StorageRemoveOutcome>;
   /**
    * 1 件ずつでは消せない組があるとき（互いに参照し合う会話など）に、remove の代わりに全部を 1 度に受ける。1 件済むたびに onDone を呼び、
-   * signal で止められたら、手を付けていないものは答えに入れない
+   * signal で止められたら、手を付けていないものは答えに入れない。seen は、確かめで見せたときの様子（marks の値）
    */
-  removeMany?(ids: string[], opts: { signal: AbortSignal; onDone(id: string, outcome: StorageRemoveOutcome): void }): Promise<ReadonlyMap<string, StorageRemoveOutcome>>;
+  removeMany?(ids: string[], opts: { signal: AbortSignal; seen(id: string): string | null; onDone(id: string, outcome: StorageRemoveOutcome): void }): Promise<ReadonlyMap<string, StorageRemoveOutcome>>;
   /** 途中で終わったあとの起動で、その 1 件がどうなっているか（省けば、一覧にあればそのまま・なければもうない） */
   leftOf?(id: string): StorageLeft;
   /** まとめて消す間、1 件ごとの重い片付けをためる。返した関数を最後に 1 回呼ぶ（途中で終わったら、次の起動でためて流す） */

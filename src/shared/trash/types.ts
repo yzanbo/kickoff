@@ -163,6 +163,8 @@ export interface TrashItem {
   kept_reason: TrashKeptReason | null;
   /** 完全に消すと一緒に消える、先に別の行でゴミ箱に入れた子孫のチャットの数（プロジェクトは、中のチャットごと消えると伝えるので 0） */
   nested_chats: number;
+  /** プロジェクトを完全に消すと一緒に消える、先に別の行でゴミ箱に入れたものの名前（ほかの種類は空） */
+  project_items: string[];
 }
 
 /** ゴミ箱に入れた結果（画面の「元に戻す」で使うゴミ箱の ID） */

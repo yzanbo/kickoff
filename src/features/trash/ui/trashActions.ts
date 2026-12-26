@@ -1,6 +1,6 @@
 // Kickoff のゴミ箱の操作（元に戻す・3 日を待たずに完全に消す・ゴミ箱に入れた直後の「元に戻す」の知らせ）。プロジェクトの「ゴミ箱」の画面・
 // 会話の中の kickoff-trash の行・ゴミ箱のプロジェクト・ファイル / ノート / チャット / プロジェクトを消したあとの知らせで共通に使う
-import { TRASH_KEEP_DAYS, TRASH_RESTORE_EXISTS, type TrashItem, type TrashKind } from "@shared/trash/types";
+import { TRASH_KEEP_DAYS, TRASH_RESTORE_EXISTS, type TrashItem } from "@shared/trash/types";
 import { ApiError } from "@/foundation/ui/api/http";
 import { trashApi } from "./api";
 import { confirm, reportFailure } from "@/foundation/ui/kit/ask";
@@ -61,8 +61,8 @@ export function showTrashedManyToast(items: readonly { id: string; label: string
 }
 
 /** 3 日を待たずに 1 件を完全に消す（確かめてから。済んだら、消した・残した理由を知らせて true。やめた・失敗したら false。失敗はお知らせ） */
-export async function purgeFromTrash(item: Pick<TrashItem, "id" | "label" | "kind" | "nested_chats">): Promise<boolean> {
-  const ok = await confirm({ title: `「${item.label}」を完全に消しますか？`, message: purgeMessage([item.kind], item.nested_chats), confirmLabel: "完全に消す", danger: true });
+export async function purgeFromTrash(item: Pick<TrashItem, "id" | "label" | "kind" | "nested_chats" | "project_items">): Promise<boolean> {
+  const ok = await confirm({ title: `「${item.label}」を完全に消しますか？`, message: purgeMessage([item.kind], { nestedChats: item.nested_chats, projectItems: item.project_items }), confirmLabel: "完全に消す", danger: true });
   if (!ok) return false;
   try {
     showToast(purgedText(await trashApi("DELETE /api/trash/:itemId", { params: { itemId: item.id } }), item.label));
@@ -77,9 +77,9 @@ export async function purgeFromTrash(item: Pick<TrashItem, "id" | "label" | "kin
  * 3 日を待たずに、並んでいるものをまとめて完全に消す（「ゴミ箱を空にする」。確かめてから。消すのは確かめたときに並んでいたものだけ
  * = あとから入ったものは消さない）。済んだら、消した数と残した理由を知らせて true（やめた・失敗したら false。失敗はお知らせ）
  */
-export async function emptyTrash(items: readonly { id: string; kind: TrashKind }[], title: string): Promise<boolean> {
+export async function emptyTrash(items: readonly Pick<TrashItem, "id" | "kind" | "project_items">[], title: string): Promise<boolean> {
   if (items.length === 0) return false;
-  const ok = await confirm({ title, message: purgeMessage(items.map((i) => i.kind)), confirmLabel: "完全に消す", danger: true });
+  const ok = await confirm({ title, message: purgeMessage(items.map((i) => i.kind), { projectItems: items.flatMap((i) => i.project_items) }), confirmLabel: "完全に消す", danger: true });
   if (!ok) return false;
   try {
     showToast(purgedText(await trashApi("POST /api/trash/purge", { body: { ids: items.map((i) => i.id) } })));

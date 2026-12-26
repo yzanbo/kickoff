@@ -125,7 +125,12 @@ export class TrashService {
   }
   /** 完全に消すと一緒に消える、先に別の行に入れたチャットの数（TrashItem.nested_chats） */
   nestedChats(item: StoredTrashItem): number {
-    return item.kind === "project" ? 0 : (this.chats?.nestedCount(item.id) ?? 0);
+    return item.kind === "project" ? 0 : (this.chats?.nestedItems(item.id).length ?? 0);
+  }
+  /** 完全に消すと一緒に消える、先に別に入れた行（プロジェクトは、そのプロジェクトのほかの行の全部） */
+  purgedAlong(item: StoredTrashItem): StoredTrashItem[] {
+    if (item.kind !== "project") return [...new Set(this.chats?.nestedItems(item.id))].flatMap((id) => this.deps.items.get(id) ?? []);
+    return item.project_id === null ? [] : this.deps.items.list(item.project_id).filter((other) => other.id !== item.id);
   }
 
   /** ファイル・フォルダを置き場へ移して覚える（なければ 404） */

@@ -52,7 +52,7 @@ test("ゴミ箱に入れる・完全に消す: 子チャットも一緒に消え
   assert.deepEqual([parent, child, gone].map((c) => t.store.events.list(c.id).length), [0, 0, 0]);
 });
 
-test("確かめのあとで作業が始まったチャットは残して理由を出し、もうないものは数えない", async () => {
+test("確かめのあとで作業が始まったチャットは残して理由を出し、先にゴミ箱に入ったものは入れたと数える", async () => {
   const t = open();
   const [busy, ok, gone] = [t.chat("作業中になる"), t.chat("消える"), t.chat("先に消える")];
   let release = () => {};
@@ -62,7 +62,7 @@ test("確かめのあとで作業が始まったチャットは残して理由�
     await t.api("POST /api/chats/:chatId/messages", { params: { chatId: busy.id }, body: { text: "続けて" } });
     await until(() => t.runner.isBusy(busy.id));
   });
-  assert.deepEqual(notice, { text: "2 件中 1 件をゴミ箱に入れました", details: [{ label: "作業中になる", reason: "作業中なので消せません" }] });
+  assert.deepEqual(notice, { text: "3 件中 2 件をゴミ箱に入れました", details: [{ label: "作業中になる", reason: "作業中なので消せません" }] });
   release();
   await until(() => !t.runner.isBusy(busy.id));
   assert.ok(t.store.chats.get(busy.id));
@@ -94,6 +94,22 @@ test("確かめのあとで会話が進んだ・子チャットが増えたも�
   assert.equal(notice?.text, "3 件中 1 件を消しました");
   assert.deepEqual(Object.fromEntries(notice!.details.map((d) => [d.label, d.reason])), { 進んだ: "確かめのあとで、会話が進んだので残しました", 子が増えた: "確かめのあとで、子チャットが増えたので残しました" });
   assert.deepEqual([talked, grown, freed].map((c) => Boolean(t.store.chats.get(c.id))), [true, true, false]);
+});
+
+test("確かめのあとでゴミ箱に入った子チャットは、完全に消すと一緒に消えるので残し、ゴミ箱に入れるなら入れる。自分がゴミ箱に入ったものは、まだ残っていると伝える", async () => {
+  const t = open();
+  const [purged, binned, moved] = [t.chat("完全に"), t.chat("ゴミ箱へ"), t.chat("先にゴミ箱へ")];
+  const [a, b] = [t.chat("子 a", purged.id), t.chat("子 b", binned.id)];
+  const trash = (id: number) => t.api("DELETE /api/chats/:chatId", { params: { chatId: id } });
+  const notice = await remove(t, "purge", [purged.id, moved.id], async () => void (await Promise.all([trash(a.id), trash(moved.id)])));
+  assert.equal(notice?.text, "2 件中 1 件をゴミ箱に入れました（完全には消していません）");
+  assert.deepEqual(Object.fromEntries(notice!.details.map((d) => [d.label, d.reason])), {
+    完全に: "確かめのあとで、子チャットがゴミ箱に入ったので残しました",
+    先にゴミ箱へ: "確かめのあとでゴミ箱に入ったので、ゴミ箱に残っています",
+  });
+  assert.equal(await remove(t, "trash", [binned.id], () => trash(b.id)), null);
+  assert.equal(await remove(t, "purge", [purged.id]), null);
+  assert.deepEqual(trashed(t).toSorted(), ["ゴミ箱へ", "先にゴミ箱へ", "子 b"].toSorted());
 });
 
 test("予約の作りかけが片付けられずに残ったら、完全に消すと頼んでもゴミ箱で止め、残った場所を出す", async () => {
